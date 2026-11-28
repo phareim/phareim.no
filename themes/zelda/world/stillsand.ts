@@ -34,7 +34,7 @@ export const STILLSAND: MapDef = {
   track: 'beach',
   look: 'dune',
   realm: 'stillsand',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   away: true,
   rows: [
     '##########################,,,###########################################################',

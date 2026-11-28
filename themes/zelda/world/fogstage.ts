@@ -40,7 +40,7 @@ export const FOGSTAGE: MapDef = {
   track: 'indoor',
   look: 'fog',
   realm: 'fogstage',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   away: true,
   physics: true,
   rows: [

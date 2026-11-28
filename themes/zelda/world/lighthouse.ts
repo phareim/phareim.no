@@ -23,7 +23,7 @@
  * - The Foot is the hub: no foe in it, nor in the Parlour, the cellar's Ice Store or the Lamp Room. Three foes a room
  *   at most.
  * - Holes: the Quarters' rotten boards drop the hero, unhurt, onto the Foot at the same place (`below`).
- * - Both views: `views: ['iso']` as the land and the Underglow; the 8-bit painter is the fallback.
+ * - Both views: `views: ['iso', 'classic']`, as the land and the Underglow.
  * - `resume`: a reload of the tab inside the tower continues at its last stair or door (not `away`: no seen:<id>
  *   flag, no area words, no MAP page world).
  */
@@ -77,7 +77,7 @@ export const LIGHTHOUSE1: MapDef = {
   track: 'dungeon',
   look: 'snow',
   realm: 'yulefjord',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'lighthouse',
   resume: true,
   lamplit: true,
@@ -152,7 +152,7 @@ export const LIGHTHOUSE0: MapDef = {
   track: 'dungeon',
   look: 'snow',
   realm: 'yulefjord',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'lighthouse',
   resume: true,
   lamplit: true,
@@ -230,7 +230,7 @@ export const LIGHTHOUSE2: MapDef = {
   track: 'dungeon',
   look: 'snow',
   realm: 'yulefjord',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'lighthouse',
   resume: true,
   lamplit: true,
@@ -319,7 +319,7 @@ export const LIGHTHOUSE3: MapDef = {
   track: 'dungeon',
   look: 'snow',
   realm: 'yulefjord',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'lighthouse',
   resume: true,
   lamplit: true,

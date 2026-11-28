@@ -40,7 +40,7 @@ export const YULEFJORD: MapDef = {
   look: 'snow',
   realm: 'yulefjord',
   kits: ['landing'],
-  views: ['iso'],
+  views: ['iso', 'classic'],
   away: true,
   rows: [
     '########################################################################################',

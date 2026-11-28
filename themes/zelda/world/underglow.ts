@@ -156,7 +156,7 @@ export const UNDERGLOW1: MapDef = {
   track: 'dungeon',
   look: 'quarry',
   realm: 'underglow',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'underglow',
   cell: { w: 16, h: 12 },
   cells: {
@@ -332,7 +332,7 @@ export const UNDERGLOW2: MapDef = {
   track: 'dungeon',
   look: 'quarry',
   realm: 'underglow',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'underglow',
   crystal: 'underglow2',
   cell: { w: 16, h: 12 },
@@ -505,7 +505,7 @@ export const UNDERGLOW3: MapDef = {
   track: 'static',
   look: 'quarry',
   realm: 'underglow',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'underglow',
   cell: { w: 16, h: 12 },
   cells: {

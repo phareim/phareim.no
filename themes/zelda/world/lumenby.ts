@@ -42,7 +42,7 @@ export const LUMENBY: MapDef = {
   track: 'static',
   look: 'quarry',
   realm: 'lumenby',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   away: true,
   rows: [
     '######################################################,,,###########################',
