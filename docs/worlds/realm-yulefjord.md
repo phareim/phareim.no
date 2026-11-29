@@ -38,7 +38,7 @@ where the sun would not set.
 - Light: night ambient all day; at noon a 90-second blue hour (ambient up, no sun disc); lamps are the main light and
   the hero's lantern is a carried one; the aurora is a moving band that lays faint coloured light.
 - Music: a slow fiddle air over a sympathetic-string drone and music bells; a crackle rises as the Ride nears.
-- `views:` iso only (fjord walls, tide heights and stilt-huts need the height).
+- `views:` iso, classic (the isometric view stands the fjord walls, tide heights and stilt-huts up; flat they read by their tiles).
 
 ## Procedural recipe
 

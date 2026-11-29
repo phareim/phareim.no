@@ -386,7 +386,9 @@ export const titanBox = (feet: Vec, px: number): Box => ({ x: feet.x - TITAN_HAL
  * place has opened (over its head before a side, its middle before aside), so a hero walking round it does not toss
  * them about.
  */
-export function titanCardBoxes(feet: Vec, hero: Vec, px: number, area: CardArea, was?: [Vec, Vec]): [Box, Box] {
+export function titanCardBoxes(feet: Vec, hero: Vec, px: number, area: CardArea, was?: [Vec, Vec], mayMove = true): [Box, Box] {
+  // (A place found afresh keeps a little further from the hero than a held one needs, so that it holds when he walks on.)
+  const slack = mayMove ? 6 : 0
   const w = CARD_W + 4
   const h = CARD_H + 4
   const titan = titanBox(feet, px)
@@ -394,7 +396,7 @@ export function titanCardBoxes(feet: Vec, hero: Vec, px: number, area: CardArea,
   const bottom = area.vh - area.bottom
   const keep: Box[] = [
     titan,
-    { x: hero.x - 14 * px, y: hero.y - 24 * px, w: 28 * px, h: 34 * px },
+    { x: hero.x - 14 * px - slack, y: hero.y - 24 * px - slack, w: 28 * px + 2 * slack, h: 34 * px + 2 * slack },
     { x: area.left, y: area.top, w: HEARTS_WIDE, h: UNDER_HEARTS },
     { x: right - CORNER_WIDE, y: area.top, w: CORNER_WIDE, h: UNDER_CORNER },
     ...(area.pads ? [{ x: right - area.pads.w, y: bottom - area.pads.h, ...area.pads }] : []),
@@ -430,7 +432,8 @@ export function titanCardBoxes(feet: Vec, hero: Vec, px: number, area: CardArea,
     const heldOver = held.every(b => b.y + h <= titan.y + 1)
     // (From a side they go up only when that is near the middle: a hero walking by does not toss them to and fro.)
     const better = over && Math.abs(aside.x - clamped) <= (heldOver ? 1 : w / 3)
-    if (held.every(free) && !better) return [held[0]!, held[1]!]
+    // (`mayMove` false: a place that is free is kept, better one or not.)
+    if (held.every(free) && (!better || !mayMove)) return [held[0]!, held[1]!]
   }
   if (aside && over) return [{ x: aside.x, y: headY, w, h }, { x: aside.x + w + CARD_GAP, y: headY, w, h }]
   const ideal = [Math.floor(titan.x) - w, Math.ceil(titan.x + titan.w)]
@@ -445,8 +448,43 @@ export function titanCardBoxes(feet: Vec, hero: Vec, px: number, area: CardArea,
   return [{ x: a!.x, y: a!.y, w, h }, { x: b!.x, y: b!.y, w, h }]
 }
 
-/** Where each Titan's cards hung in the last frame painted, from its feet. */
-const hung = new WeakMap<Enemy, [Vec, Vec]>()
+/** The cards glide to a new place over this long, and change place at most this often unless something comes under them. */
+export const CARD_GLIDE = 0.15
+export const CARD_MOVE_GAP = 0.5
+
+/** Where a Titan's cards hang (offsets from its feet), where the last glide began, and when the place last changed. */
+export interface CardHang { off: [Vec, Vec]; from: [Vec, Vec]; at: number }
+
+const lerpV = (a: Vec, b: Vec, k: number): Vec => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k })
+
+/**
+ * One frame of the cards' places: `titanCardBoxes`, but a place changes at most every `CARD_MOVE_GAP` s (sooner only
+ * when what they hang on is no longer free) and the cards glide there over `CARD_GLIDE` s (they jump under reduced
+ * motion). Returns the boxes to draw and the hang to hand back next frame.
+ */
+export function hangCards(feet: Vec, hero: Vec, px: number, area: CardArea, time: number, reduced: boolean, was?: CardHang): { boxes: [Box, Box]; hang: CardHang; forced: boolean } {
+  const shownAt = (h: CardHang): [Vec, Vec] => {
+    const k = reduced ? 1 : Math.max(0, Math.min(1, (time - h.at) / CARD_GLIDE))
+    return [lerpV(h.from[0], h.off[0], k), lerpV(h.from[1], h.off[1], k)]
+  }
+  const offs = (bs: readonly Box[]) => bs.map(b => ({ x: b.x - feet.x, y: b.y - feet.y })) as [Vec, Vec]
+  const same = (a: readonly Vec[], b: readonly Vec[]) => a.every((o, i) => Math.abs(o.x - b[i]!.x) < 0.5 && Math.abs(o.y - b[i]!.y) < 0.5)
+  // The held place, kept while it is free (`mayMove` false): if the answer is not the held place, something is on it.
+  const held = was ? titanCardBoxes(feet, hero, px, area, was.off, false) : undefined
+  const forced = !!was && !!held && !same(offs(held), was.off)
+  const fresh = was && !forced && time - was.at < CARD_MOVE_GAP ? held! : titanCardBoxes(feet, hero, px, area, was?.off)
+  const off = offs(fresh)
+  let hang: CardHang
+  if (!was) hang = { off, from: off, at: -1e9 }
+  else if (same(off, was.off)) hang = was
+  else hang = { off, from: shownAt(was), at: time }
+  const at = shownAt(hang)
+  const [a, b] = fresh
+  return { boxes: [{ ...a, x: Math.round(feet.x + at[0].x), y: Math.round(feet.y + at[0].y) }, { ...b, x: Math.round(feet.x + at[1].x), y: Math.round(feet.y + at[1].y) }], hang, forced: forced && hang !== was }
+}
+
+/** Where each Titan's cards hung in the last frame painted. */
+const hung = new WeakMap<Enemy, CardHang>()
 
 /**
  * The two cards by the Titan, the older and the newer, each a picture over the kind's word: gold-framed while it is
@@ -464,8 +502,8 @@ export function drawTitanCards(g: G, s: GameState, at: (x: number, y: number) =>
   const wide = Math.max(2, Math.round(CARD_W * (flip > 0 ? Math.abs(flip - 0.5) * 2 : 1)))
   const open = titanOpen(e)
   const feet = at(e.x, e.y + e.r)
-  const boxes = titanCardBoxes(feet, at(s.hero.x, s.hero.y), px, area, hung.get(e))
-  hung.set(e, [{ x: boxes[0].x - feet.x, y: boxes[0].y - feet.y }, { x: boxes[1].x - feet.x, y: boxes[1].y - feet.y }])
+  const { boxes, hang } = hangCards(feet, at(s.hero.x, s.hero.y), px, area, time, reduced, hung.get(e))
+  hung.set(e, hang)
   kinds.forEach((kind, i) => {
     const x = boxes[i]!.x + 2 + Math.round((CARD_W - wide) / 2)
     const y = boxes[i]!.y + 2

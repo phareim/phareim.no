@@ -37,7 +37,7 @@ cabinets, and at the bottom the Sun Below itself.
   with **cyan** crystal masts; 5 **rose** bone and **gold** cabinet marquees; 6 white-**gold** core light.
 - Ground mix: ledges and slopes 50 %, the shaft's lip 10 %, water 15 % (sea layer 50 %), props/POIs 25 %.
 - Light: from below (the Sun Below), every shadow cast up and out. Music: one theme, a semitone lower per layer.
-- `views: iso` (the descent is heights, and up/down is the story).
+- `views: iso, classic` (the descent is heights in the isometric view; flat the floors are rooms on a chart).
 
 ## Procedural recipe
 

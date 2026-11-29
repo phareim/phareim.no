@@ -9,8 +9,8 @@ and its Weight (REASONS): `docs/worlds/sacred-weights.md`, section 2. This page 
 ### The tower
 
 Four maps of two rooms, each 32×12 (two cells of 16×12), `kind: 'dungeon'`, one keyring `lighthouse`, `realm:
-'yulefjord'` (the skulls are draugs; the land's art kit loads), `look: 'snow'`, `views: ['iso']` (the 8-bit painter is
-the fallback and draws every room), track `dungeon`. The cellar counts as a floor.
+'yulefjord'` (the skulls are draugs; the land's art kit loads), `look: 'snow'`, `views: ['iso', 'classic']` (both draw every
+room), track `dungeon`. The cellar counts as a floor.
 
 ```
  FLOOR 3  lighthouse3   (0,0) THE GALLERY (dark)       (1,0) THE LAMP ROOM (dark, boss track)
@@ -23,7 +23,7 @@ the fallback and draws every room), track `dungeon`. The cellar counts as a floo
 warp to `lighthouse1:door`); the way out lands on the path before it (entry `lighthousedoor`, 4.5, 32.5). The land
 keeps its size. The tile lies inside the landmark's `cover`, as the Stillsand pyramid's door does. The isometric
 picture stands at (4.5, 31.15), south of its footprint's middle, so that its painted door is at that tile; the 8-bit
-fallback shows the footprint's own tiles with their door.
+view shows the footprint's own tiles with their door.
 
 **Reload.** `MapDef.resume` (on all four maps): a tab reloaded in the tower continues at its last stair or door
 with its opened doors as saved (`awayMap`: `!!def.away || !!def.resume`). The tower is not `away`: no `seen:<id>`
@@ -215,6 +215,6 @@ WENT. I'LL MISS WORRYING."; without it, "THE LIGHT USED TO WORRY ABOUT THE BOATS
 
 ### Views
 
-The four maps are `views: ['iso']`. The isometric view draws with WebGL2, and with a canvas painter (`render/iso/
-legacy.ts`) where there is none; the 8-bit picture shows only if the isometric module never arrives. All three draw
-every room, tell and number of the tower.
+The four maps are `views: ['iso', 'classic']`. The isometric view draws with WebGL2, and with a canvas painter (`render/iso/
+legacy.ts`) where there is none; the 8-bit view is a visitor's own choice, and where the isometric module never
+arrives. All three draw every room, tell and number of the tower.

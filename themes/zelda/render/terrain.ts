@@ -31,7 +31,9 @@ function hash(x: number, y: number, s: number): number {
 
 /** The map being painted: its heights draw the edges of what stands up. */
 let painting: MapState | null = null
-export function setTerrainPaint(m: MapState | null) { painting = m && m.terrain ? m : null }
+/** The 8-bit view's layers also paint a cliff face under a bench (`edges`); the isometric view's do not. */
+let cliffs = false
+export function setTerrainPaint(m: MapState | null, faces = false) { painting = m && m.terrain ? m : null; cliffs = faces }
 function rise(tx: number, ty: number): number {
   const m = painting
   if (!m || tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return 0
@@ -106,12 +108,25 @@ function ramp(g: G, t: TileChar, px: number, py: number, tx: number, ty: number)
   }
 }
 
-/** The edges of what stands: a lit lip where the ground falls away north, a dark one south (both views read them). */
-function edges(g: G, px: number, py: number, tx: number, ty: number) {
+/**
+ * The edges of what stands (both views read them): a lit lip where the ground falls away north, a dark one east and
+ * west, and a cliff face along the south edge, where the tile looks down on lower ground, so a bench reads as a
+ * step up (not as another flat floor). A higher bench is a little lighter. `flat`: a ramp, which has no face.
+ */
+function edges(g: G, px: number, py: number, tx: number, ty: number, flat: boolean) {
   const h = rise(tx, ty)
   if (h <= 0) return
+  const face = cliffs && !flat
+  if (face) r(g, `rgba(255,244,255,${0.04 * h})`, px, py, T, T)
   if (rise(tx, ty - 1) < h) r(g, 'rgba(255,244,255,0.22)', px, py, T, 1)
-  if (rise(tx, ty + 1) < h) r(g, 'rgba(11,6,22,0.45)', px, py + T - 1, T, 1)
+  const drop = h - rise(tx, ty + 1)
+  if (drop > 0 && face) {
+    const f = Math.min(7, 4 + drop)
+    r(g, C.stoneD, px, py + T - f, T, f)
+    r(g, C.stoneDD, px, py + T - f, T, 1)
+    for (let x = (tx % 2) * 4; x < T; x += 8) r(g, C.stoneDD, px + x, py + T - f + 1, 1, f - 2)
+    r(g, 'rgba(11,6,22,0.6)', px, py + T - 1, T, 1)
+  } else if (drop > 0) r(g, 'rgba(11,6,22,0.45)', px, py + T - 1, T, 1)
   if (rise(tx - 1, ty) < h) r(g, 'rgba(255,244,255,0.12)', px, py, 1, T)
   if (rise(tx + 1, ty) < h) r(g, 'rgba(11,6,22,0.3)', px + T - 1, py, 1, T)
 }
@@ -137,6 +152,6 @@ export function paintTerrainTile(kind: MapKind, g: G, t: TileChar, px: number, p
     case 'к': hole(g, px, py, at); break
     default: ramp(g, t, px, py, tx, ty)
   }
-  edges(g, px, py, tx, ty)
+  edges(g, px, py, tx, ty, isRamp(t))
   return true
 }

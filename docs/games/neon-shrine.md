@@ -183,12 +183,13 @@ classic picture. `/?view=<id>` asks for one.
   plays the refusal's sound (a press is kept as this browser's choice once
   its view can be shown). **Where the round holds only one view this map
   allows** (`pinName` over its `MapDef.views` and the live round: with the
-  two built-in views, Yule Fjord, Stillsand, Lumenby, Fogstage and the
-  Underglow; a studio's second isometric view would give them a view to turn
-  to), the Prism is pinned: dull, and where it hangs free of the glass (the
+  two built-in views, the side maps, which allow 8-bit only; every other
+  place allows both, the lands and the dungeons alike, and a map that allowed
+  the isometric view only would be pinned the other way), the Prism is
+  pinned: dull, and where it hangs free of the glass (the
   diamond's tip, beside the stub) on a chain over a plate with the view's
-  name (ISO), its target reaching over the plate; a press bumps it and says
-  ISO ONLY HERE on the tag for 1.6 s ("Isometric only here" in the live
+  name (8-BIT), its target reaching over the plate; a press bumps it and says
+  8-BIT ONLY HERE on the tag for 1.6 s ("Classic only here" in the live
   region, said again at every press, and in the Prism's own name), with the
   refusal's sound. A round of one view (the studio may take all but one out)
   has no Prism at all: no gem, no plate, no V, no button. The first time a touch player stands where both views
@@ -491,6 +492,15 @@ classic picture. `/?view=<id>` asks for one.
   `shadow` (0 turns them off), `shadowColor`. The isometric view still
   fades its own shadows in over the turn, so they are gone for a moment at
   the cut from the classic picture.
+- **Every place is walked in the 8-bit view too.** The lands, the Underglow, the Lighthouse, the Examination and the
+  Heap allow both views (`views: ['iso', 'classic']`); only the side maps are the 8-bit view's alone. What the
+  isometric view draws as landmarks has a classic picture where it is in the way or says something: a solid landmark
+  stands as a small stand-in on each tile (`render/standIns.ts`: crate, post, mushroom cap, stone, fire, torch,
+  crystal, tent, basin, headframe, tank, loudspeaker, sandbags, spotlight, lens, drawn in `render/tiles.ts`), Lumenby's
+  hill sign is seven boards on legs that light as their sockets are fed (`signLetters`, a live paint for the 8-bit view
+  only), and on a map with heights a bench has a cliff face along its south edge, a lit lip north and a dark one east
+  and west (`render/terrain.ts`; the layers the isometric view paints are without the faces: `createTileLayer`'s
+  `cliffs`). The isometric picture is the same as before.
 - **Three layers, kept apart.** The engine and `world/` never import from
   `render/`, and world data names tones (`Tone` in `types.ts`), never a hex
   colour; `test:portal` fails on either. A second look for the same world
@@ -1982,11 +1992,11 @@ squares. Two of it:
   - **The Sun Prism** on the square's top right corner or the diamond's right
     tip, its window showing the hour, with the view's name on a plate (`8-BIT`
     beside it on the square; under the diamond's tip `ISO`, or where the land
-    allows one view dull facets and `ISO ONLY`, by the corner's own rule),
+    allows one view dull facets and `8-BIT ONLY`, by the corner's own rule),
     and, beside a keyboard, a cap by the plate with the view key (`V`; none
     where the view is pinned, since the key does nothing there, nor where the
     key's name is longer than one letter; the plate stands where it did). Under the tip the plate
-    hangs 3 L at most (`PLATE_HANG`), on a chain when pinned; `ISO ONLY` goes
+    hangs 3 L at most (`PLATE_HANG`), on a chain when pinned; `ISO ONLY` (a land that allowed the isometric view only) goes
     on two rows where one would lie on the land. **It is a button**, as in the
     corner: the shell lays a bare `<button>` over it (`.zelda-page-prism`,
     44 × 44 CSS px or more, from the layout's `gemHit`, under the deck) which

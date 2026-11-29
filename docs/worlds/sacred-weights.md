@@ -85,6 +85,7 @@ turning. The shapes are the corner's own (square frame, diamond frame).
 - Where the isometric engine cannot load, V and the Prism still turn the rule; the 8-bit painter draws both kinds of
   block in both states and a badge says which rule is on. No room can lock a player out.
 - Every room that uses the rule is entered on a tile that is free in both states, and its solved gates are saved.
+- Every place allows both views (side maps are seen from the side, in the 8-bit picture only).
 - A map that uses the rule allows both views. The rooms that need it are in the Echo Barrow, the Steamhouse and the
   last dungeon, and it is taught in THE TURN ROOM, a new room behind a door in the Puzzle Lab.
 - Off every route, a place that opens or shuts with the view (decided 2026-11-29) waits in Lumenby, Stillsand, Yule

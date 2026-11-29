@@ -62,7 +62,7 @@ import { queueWildlife } from './wildlife'
 import { queueLife } from './life'
 import { frontierNpcLook, type FrontierCreature } from './frontierSprites'
 import { treeNow } from './tree'
-import { paintSide, sideScale, type SideKit } from './side'
+import { drawStairPush, paintSide, sideScale, type SideKit } from './side'
 import { BARD_SCALE, drawBard, drawHallucinator, hallucinatorMarks } from './actthreePaint'
 import { bardOut } from '../engine/bossBard'
 import { eraFoes, eraLight, toneSprite } from './eras'
@@ -2208,7 +2208,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const kind = info.def.kind
     const side = kind === 'side'
     if (!side) {
-      if (!layer || layer.mapId !== s.map.id) layer = createTileLayer(world, s.map)
+      if (!layer || layer.mapId !== s.map.id) layer = createTileLayer(world, s.map, 'all', true)
       else updateTileLayer(layer, world, s.map)
     }
 
@@ -2230,7 +2230,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     g.fillStyle = ground ?? (kind === 'overworld' ? '#0e2a3c' : '#07040f')
     g.fillRect(0, 0, vw, vh)
     g.drawImage(layer!.canvas, -cx, -cy)
-    drawLiveTiles(g, world, s, cx, cy, vw, vh, time, lights, ui.reducedMotion, kind === 'overworld' ? nightOf(dayOf('classic')) : 0)
+    drawLiveTiles(g, world, s, cx, cy, vw, vh, time, lights, ui.reducedMotion, kind === 'overworld' ? nightOf(dayOf('classic')) : 0, 'flat', true)
     drawDecals(g, info.def.decals, cx, cy, vw, vh, { t: time, reduced: ui.reducedMotion, maxW: decalMaxW }, lights)
 
     const items = queue(g, s, ui, cx, cy, vw, vh, lights)
@@ -2424,6 +2424,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (timeStands(s)) { const at = place(h.x, h.y); drawStillWash(g, at.x, at.y - 6) }
     // THE BALANCE's beam, counter and labels, under every effect (`squash` under 1: another view than from above).
     if (h.x > -10) drawBalanceOver(g, s, place, squash >= 1)
+    // A hero held on a stair by a blow is told to push (`side.ts`).
+    if (s.map.shoved) drawStairPush(g, s, world, place, time, frameReduced)
     // Dust at the hero's heels: off a roll, behind the finisher's lunge, where a run turns round.
     for (const what of heroFx) {
       const a = h.swing?.a ?? Math.atan2(h.vy, h.vx)

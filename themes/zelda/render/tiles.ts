@@ -6,7 +6,7 @@
  * per frame by `drawLiveTiles`. Look: an 80s neon night — teal-indigo
  * grass, rose paths, teal canopies with magenta rim light, violet stone.
  */
-import type { MapKind, MapState, TileChar, ViewSide, World } from '../types'
+import type { MapDef, MapKind, MapState, TileChar, ViewSide, World } from '../types'
 import { TILE } from '../types'
 import { cellIndex, crystalAt, has, mapInfo, raised } from '../engine/index'
 import type { GameState } from '../types'
@@ -24,6 +24,7 @@ import { TILE_INFO, blockUp } from '../world/tiles'
 import { BLOCK_INK, viewBlockPixels, type BlockShape } from './viewBlocks'
 import { CLASSIC, MOOD, realmLook } from './looks'
 import { standIns, standsIn, type StandIn } from './standIns'
+import { drawText } from '../../base/pixel/font'
 
 /** The Wildwood's deeper night: darker grass, more moonlit violet crowns. Set per paint. */
 let wild = false
@@ -736,6 +737,233 @@ function standIn(g: G, kind: StandIn, px: number, py: number) {
       disc(g, OW.stone, px + 7, py + 8, 4)
       disc(g, OW.stoneL, px + 6, py + 6, 1)
       break
+    case 'fire':
+      // A ring of stones round a few logs and a flame.
+      r(g, 'rgba(0,0,0,0.3)', px + 1, py + 12, 15, 4)
+      for (const [x, y] of [[3, 12], [8, 13], [13, 12], [2, 9], [14, 9]] as const) { disc(g, ink, px + x, py + y, 2); disc(g, OW.stone, px + x, py + y - 1, 1) }
+      r(g, ink, px + 4, py + 10, 8, 3)
+      r(g, OW.woodL, px + 5, py + 10, 6, 1)
+      r(g, '#ff5fd0', px + 6, py + 4, 4, 1)
+      r(g, '#ff8a3d', px + 5, py + 5, 6, 4)
+      r(g, '#ff8a3d', px + 7, py + 3, 2, 2)
+      r(g, '#ffd23f', px + 6, py + 7, 4, 3)
+      r(g, '#fff4c0', px + 7, py + 8, 2, 2)
+      break
+    case 'torch':
+      r(g, 'rgba(0,0,0,0.3)', px + 4, py + 13, 9, 3)
+      r(g, ink, px + 7, py + 7, 3, 8)
+      r(g, '#8a7ab8', px + 8, py + 8, 1, 6)
+      r(g, ink, px + 4, py + 5, 9, 4)
+      r(g, '#5a4c88', px + 5, py + 6, 7, 2)
+      r(g, '#ff8a3d', px + 6, py + 2, 5, 4)
+      r(g, '#ffd23f', px + 7, py + 3, 3, 3)
+      r(g, '#ff5fd0', px + 8, py + 1, 1, 2)
+      break
+    case 'crystal':
+      // Shards of glass standing out of the floor.
+      r(g, 'rgba(0,0,0,0.3)', px + 2, py + 13, 13, 3)
+      for (const [x, h, c] of [[4, 8, '#2a8fc4'], [8, 11, '#6fe6ff'], [11, 7, '#ff5fd0']] as const) {
+        r(g, ink, px + x - 1, py + 14 - h, 5, h + 1)
+        r(g, c, px + x, py + 15 - h, 3, h - 1)
+        r(g, ink, px + x, py + 13 - h, 3, 1)
+        r(g, '#f4ffff', px + x, py + 15 - h, 1, Math.max(1, h - 4))
+      }
+      break
+    case 'tent': case 'tentL': case 'tentR': {
+      // A tent: a pitched cloth with a dark door; two tiles wide it is one tent, the left half and the right.
+      const whole = kind === 'tent'
+      const half = kind === 'tentL' ? -1 : 1
+      r(g, 'rgba(0,0,0,0.3)', px + 1, py + 13, 15, 3)
+      for (let y = 2; y < 15; y++) {
+        const hw = Math.round((y - 1) * (whole ? 0.55 : 1))
+        const x0 = whole ? 8 - hw : half < 0 ? Math.max(0, 16 - hw) : 0
+        const x1 = whole ? 8 + hw + 1 : half < 0 ? 16 : Math.min(16, hw + 1)
+        r(g, y < 5 ? OW.roofL : OW.roof, px + x0, py + y, x1 - x0, 1)
+        if (whole || half < 0) r(g, ink, px + x0, py + y, 1, 1)
+        if (whole || half > 0) r(g, ink, px + x1 - 1, py + y, 1, 1)
+      }
+      r(g, ink, px + (whole ? 6 : half < 0 ? 11 : 1), py + 9, 4, 6)
+      r(g, OW.roofD, px + (whole ? 7 : half < 0 ? 12 : 2), py + 10, 2, 5)
+      break
+    }
+    case 'basin':
+      r(g, 'rgba(0,0,0,0.3)', px + 1, py + 12, 15, 4)
+      disc(g, ink, px + 8, py + 9, 7)
+      disc(g, OW.stoneL, px + 8, py + 9, 6)
+      disc(g, OW.stoneD, px + 8, py + 10, 5)
+      disc(g, '#2a6fd0', px + 8, py + 9, 4)
+      r(g, '#7ce4ff', px + 6, py + 7, 3, 1)
+      break
+    case 'basinTL': case 'basinTR': case 'basinBL': case 'basinBR': {
+      // One round basin over its four tiles: each tile holds a quarter, centred on the footprint's middle.
+      const cx = kind.endsWith('L') ? 16 : 0
+      const cy = kind[5] === 'T' ? 16 : 0
+      g.save()
+      g.beginPath()
+      g.rect(px, py, T, T)
+      g.clip()
+      disc(g, ink, px + cx, py + cy, 15)
+      disc(g, OW.stoneL, px + cx, py + cy, 14)
+      disc(g, OW.stoneD, px + cx, py + cy + 1, 12)
+      disc(g, '#2a6fd0', px + cx, py + cy, 10)
+      disc(g, '#3f8cf0', px + cx - 2, py + cy - 2, 6)
+      r(g, '#7ce4ff', px + cx - 6, py + cy - 5, 4, 1)
+      r(g, '#7ce4ff', px + cx + 3, py + cy + 4, 3, 1)
+      disc(g, ink, px + cx, py + cy, 3)
+      disc(g, OW.stoneL, px + cx, py + cy - 1, 2)
+      g.restore()
+      break
+    }
+    case 'frameL': case 'frameM': case 'frameR': {
+      // A headframe: two legs leaning in to a wheel, three tiles wide.
+      r(g, 'rgba(0,0,0,0.3)', px, py + 13, 16, 3)
+      if (kind === 'frameM') {
+        r(g, ink, px + 4, py + 1, 8, 3)
+        r(g, OW.wood, px + 5, py + 2, 6, 1)
+        disc(g, ink, px + 8, py + 8, 5)
+        disc(g, '#c9a14a', px + 8, py + 8, 4)
+        disc(g, ink, px + 8, py + 8, 2)
+        r(g, '#ffd23f', px + 8, py + 4, 1, 8)
+        r(g, '#ffd23f', px + 4, py + 8, 9, 1)
+        r(g, '#ff5fd0', px + 8, py + 12, 1, 3)
+      } else {
+        const left = kind === 'frameL'
+        for (let y = 1; y < 15; y++) {
+          const x = left ? 15 - Math.round((y - 1) * 0.9) : Math.round((y - 1) * 0.9)
+          r(g, ink, px + (left ? x - 1 : x - 1), py + y, 4, 1)
+          r(g, OW.woodL, px + x, py + y, 2, 1)
+        }
+        r(g, ink, px + (left ? 3 : 0), py + 11, 13, 2)
+        r(g, OW.wood, px + (left ? 4 : 0), py + 11, 12, 1)
+      }
+      break
+    }
+    case 'tank':
+      r(g, 'rgba(0,0,0,0.3)', px + 2, py + 13, 13, 3)
+      r(g, ink, px + 3, py + 2, 10, 13)
+      r(g, '#7a8aa8', px + 4, py + 3, 8, 11)
+      r(g, '#b8c6e0', px + 4, py + 3, 3, 11)
+      r(g, '#4a587a', px + 4, py + 6, 8, 1)
+      r(g, '#4a587a', px + 4, py + 11, 8, 1)
+      r(g, ink, px + 3, py + 2, 10, 1)
+      r(g, '#ff5fd0', px + 9, py + 8, 2, 2)
+      break
+    case 'speaker':
+      r(g, 'rgba(0,0,0,0.3)', px + 2, py + 13, 13, 3)
+      r(g, ink, px + 3, py + 1, 10, 14)
+      r(g, '#2c2548', px + 4, py + 2, 8, 12)
+      disc(g, ink, px + 8, py + 10, 4)
+      disc(g, '#6f6aa0', px + 8, py + 10, 3)
+      disc(g, '#ff2fa0', px + 8, py + 10, 1)
+      disc(g, '#2ff3ff', px + 8, py + 5, 1)
+      break
+    case 'sacks':
+      r(g, 'rgba(0,0,0,0.3)', px + 1, py + 13, 15, 3)
+      for (const [x, y] of [[1, 9], [8, 9], [4, 4]] as const) {
+        r(g, ink, px + x, py + y, 8, 5)
+        r(g, '#b89a6a', px + x + 1, py + y + 1, 6, 3)
+        r(g, '#d8bc8a', px + x + 1, py + y + 1, 6, 1)
+        r(g, '#8a6e48', px + x + 1, py + y + 3, 6, 1)
+      }
+      break
+    case 'lamp':
+      // A stage spotlight on its stand: a lens in a dark hood.
+      r(g, 'rgba(0,0,0,0.3)', px + 4, py + 13, 9, 3)
+      r(g, ink, px + 7, py + 7, 3, 8)
+      r(g, '#8a7ab8', px + 8, py + 8, 1, 6)
+      r(g, ink, px + 3, py + 1, 10, 7)
+      r(g, '#443f72', px + 4, py + 2, 8, 5)
+      r(g, '#fff4c0', px + 5, py + 3, 6, 3)
+      r(g, '#ffd23f', px + 6, py + 4, 4, 1)
+      break
+    case 'lens':
+      r(g, 'rgba(0,0,0,0.3)', px + 2, py + 13, 13, 3)
+      r(g, ink, px + 5, py + 11, 7, 4)
+      r(g, OW.stone, px + 6, py + 12, 5, 2)
+      disc(g, ink, px + 8, py + 7, 6)
+      disc(g, '#5fc8e8', px + 8, py + 7, 5)
+      disc(g, '#d8f8ff', px + 7, py + 6, 3)
+      r(g, '#ffffff', px + 5, py + 4, 2, 1)
+      break
+  }
+}
+
+/**
+ * The hill sign's seven letters (Lumenby), which only the isometric view draws as landmarks: each a board on two legs,
+ * dark until its socket is fed (`q.lumenby.sign<n>`), then hot pink. Painted for the 8-bit view only.
+ */
+function signLetters(g: G, s: GameState, def: MapDef, cx: number, cy: number, tm: number) {
+  for (const lm of def.isoLandmarks ?? []) {
+    const m = /^quarry_letter_([a-z])_off$/.exec(lm.art)
+    if (!m || !lm.lit) continue
+    const on = !!s.flags[lm.lit.flag]
+    const x = Math.round(lm.x * T - cx)
+    const y = Math.round(lm.y * T - cy)
+    if (x < -16 || y < -24 || x > g.canvas.width + 16 || y > g.canvas.height + 24) continue
+    r(g, 'rgba(0,0,0,0.3)', x - 7, y - 1, 15, 3)
+    r(g, '#140a22', x - 5, y - 5, 2, 5)
+    r(g, '#140a22', x + 3, y - 5, 2, 5)
+    r(g, '#140a22', x - 8, y - 22, 16, 18)
+    r(g, on ? '#ff2fa0' : '#3a2f66', x - 7, y - 21, 14, 16)
+    r(g, on ? '#ff8ae0' : '#4f4488', x - 7, y - 21, 14, 1)
+    g.save()
+    g.translate(x - 5, y - 19)
+    g.scale(2, 2)
+    drawText(g, m[1]!.toUpperCase(), 0, 0, on ? '#fff4ff' : '#7a6cb8')
+    g.restore()
+    if (on) {
+      g.fillStyle = `rgba(255,47,160,${0.14 + 0.06 * Math.sin(tm * 3 + lm.x)})`
+      g.fillRect(x - 11, y - 26, 22, 26)
+    }
+  }
+}
+
+/**
+ * What the isometric view draws above a building that the 8-bit tiles draw as a plain house: the Yule Fjord lighthouse's
+ * tower, the Stillsand pyramid's point and the stave church's spire. Rising from the top of the building's footprint
+ * (`cover`); 8-bit view only.
+ */
+function landmarkTops(g: G, def: MapDef, cx: number, cy: number, tm: number) {
+  const tri = (x: number, base: number, half: number, h: number, c: string, edge: string) => {
+    for (let i = 0; i < h; i++) {
+      const w = Math.round(half * (1 - i / h))
+      r(g, edge, x - w - 1, base - i, 1, 1)
+      r(g, edge, x + w, base - i, 1, 1)
+      r(g, c, x - w, base - i, w * 2, 1)
+    }
+  }
+  for (const lm of def.isoLandmarks ?? []) {
+    const c = lm.cover
+    if (!c) continue
+    const kind = lm.art === 'fjord_lighthouse' ? 'tower' : lm.art === 'stillsand_pyramid' ? 'pyramid' : lm.art === 'fjord_church' ? 'spire' : null
+    if (!kind) continue
+    const x = Math.round((c.x + c.w / 2) * T - cx)
+    const top = Math.round(c.y * T - cy)
+    if (x < -90 || x > g.canvas.width + 90 || top < -70 || top > g.canvas.height + 70) continue
+    if (kind === 'tower') {
+      // A tapering tower, banded red and white, with a lantern room that shines.
+      for (let i = 0; i < 44; i++) {
+        const w = 7 - Math.floor(i / 11)
+        r(g, '#140a22', x - w - 1, top + 6 - i, w * 2 + 2, 1)
+        r(g, Math.floor(i / 6) % 2 ? '#e8e0f4' : '#d0509e', x - w, top + 6 - i, w * 2, 1)
+      }
+      r(g, '#140a22', x - 8, top - 40, 16, 7)
+      r(g, '#2ff3ff', x - 6, top - 39, 12, 4)
+      r(g, '#ffffff', x - 3 + (Math.floor(tm * 2) % 2) * 2, top - 38, 2, 2)
+      tri(x, top - 41, 8, 9, '#8c2e72', '#140a22')
+      g.fillStyle = `rgba(47,243,255,${0.12 + 0.05 * Math.sin(tm * 2)})`
+      g.fillRect(x - 20, top - 44, 40, 12)
+    } else if (kind === 'pyramid') {
+      const half = (c.w * T) / 2
+      tri(x, top + 8, half, 56, '#c9a14a', '#140a22')
+      tri(x - Math.round(half * 0.3), top + 8, Math.round(half * 0.7), 46, '#e8c86a', '#c9a14a')
+      for (let i = 1; i < 5; i++) r(g, '#8a6e30', x - Math.round(half * (1 - i / 5)), top + 8 - i * 11, Math.round(half * (1 - i / 5)) * 2, 1)
+    } else {
+      tri(x, top + 4, 12, 36, '#443f72', '#140a22')
+      tri(x, top - 24, 5, 12, '#6f6aa0', '#140a22')
+      r(g, '#ffd23f', x, top - 38, 1, 5)
+      r(g, '#ffd23f', x - 2, top - 36, 5, 1)
+    }
   }
 }
 
@@ -941,6 +1169,8 @@ export interface TileLayer {
   version: number
   painted: TileChar[]
   pass: LayerPass
+  /** Painted for the 8-bit view: a cliff face under a bench (`terrain.ts`). The isometric view's layers stand the heights up themselves. */
+  cliffs?: boolean
 }
 
 function atFor(m: MapState, tx: number, ty: number, kind: MapKind, near?: Beyond | null): At {
@@ -971,7 +1201,7 @@ export function paintField(kind: MapKind, look: string | undefined, g: G, tile: 
   }
 }
 
-function paintRegion(world: World, m: MapState, g: G, x0: number, y0: number, x1: number, y1: number, pass: LayerPass = 'all') {
+function paintRegion(world: World, m: MapState, g: G, x0: number, y0: number, x1: number, y1: number, pass: LayerPass = 'all', cliffs = false) {
   const kind = mapInfo(world, m.id).def.kind
   const look = mapInfo(world, m.id).def.look
   const near = atlasBeyond(world, m.id)
@@ -981,7 +1211,7 @@ function paintRegion(world: World, m: MapState, g: G, x0: number, y0: number, x1
   // Only the arcade's signs are high-score marquees; other rooms get a plain plaque.
   const marquee = m.id === 'arcade'
   // Terrain's heights draw the edges of what stands (`terrain.ts`).
-  setTerrainPaint(m)
+  setTerrainPaint(m, cliffs)
   // Walls behind painted lettering keep their windows dark.
   const cover = decalCover(mapInfo(world, m.id).def, m.w)
   const X0 = Math.max(0, x0)
@@ -1013,12 +1243,12 @@ function paintRegion(world: World, m: MapState, g: G, x0: number, y0: number, x1
   setTerrainPaint(null)
 }
 
-export function createTileLayer(world: World, m: MapState, pass: LayerPass = 'all'): TileLayer {
+export function createTileLayer(world: World, m: MapState, pass: LayerPass = 'all', cliffs = false): TileLayer {
   const canvas = makeCanvas(m.w * T, m.h * T)
   const g = canvas.getContext('2d')!
   g.imageSmoothingEnabled = false
-  paintRegion(world, m, g, 0, 0, m.w - 1, m.h - 1, pass)
-  return { mapId: m.id, canvas, version: m.version, painted: m.tiles.slice(), pass }
+  paintRegion(world, m, g, 0, 0, m.w - 1, m.h - 1, pass, cliffs)
+  return { mapId: m.id, canvas, version: m.version, painted: m.tiles.slice(), pass, ...(cliffs ? { cliffs } : {}) }
 }
 
 /** Repaint the neighbourhood of every tile that changed since the last paint. */
@@ -1030,7 +1260,7 @@ export function updateTileLayer(layer: TileLayer, world: World, m: MapState) {
     if (m.tiles[i] === layer.painted[i]) continue
     const tx = i % m.w
     const ty = Math.floor(i / m.w)
-    paintRegion(world, m, g, tx - 1, ty - 1, tx + 1, ty + 1, layer.pass)
+    paintRegion(world, m, g, tx - 1, ty - 1, tx + 1, ty + 1, layer.pass, layer.cliffs)
   }
   layer.painted = m.tiles.slice()
 }
@@ -1097,7 +1327,7 @@ function viewBlockArt(shape: BlockShape, up: boolean, face: ViewSide): HTMLCanva
  * `face`: which picture the view blocks are drawn for (`viewBlocks.ts`): 'iso' once the isometric view is past the
  * half of its turn. A view that stands the up ones as upright cards and lays the down ones flat names the two apart.
  */
-export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: number, vw: number, vh: number, time: number, lights: Light[], reduced: boolean, night = 0, face: ViewSide | { up: ViewSide; down: ViewSide } = 'flat') {
+export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: number, vw: number, vh: number, time: number, lights: Light[], reduced: boolean, night = 0, face: ViewSide | { up: ViewSide; down: ViewSide } = 'flat', eight = false) {
   const m = s.map
   const info = mapInfo(world, m.id)
   const kind = info.def.kind
@@ -1108,6 +1338,7 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
   const x1 = Math.min(m.w - 1, Math.floor((cx + vw) / T) + 1)
   const y1 = Math.min(m.h - 1, Math.floor((cy + vh) / T) + 1)
   const tm = reduced ? 0 : time
+  if (eight) { signLetters(g, s, info.def, cx, cy, tm); landmarkTops(g, info.def, cx, cy, tm) }
   const own = exitTiles(world, m.id)
   const cover = decalCover(info.def, m.w)
   let pools = 0
