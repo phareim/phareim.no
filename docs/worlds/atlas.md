@@ -159,6 +159,8 @@ FLATS hold the realm's puzzles (ice, beams). A sea cave under the cliffs. The
 lighthouse's door (tile (4, 31), back out at the entry `lighthousedoor`) leads
 into THE LIGHTHOUSE, a four-floor dungeon (`lighthouse0`…`lighthouse3`,
 `docs/games/neon-shrine-lighthouse.md`) with the Storm Lamp.
+View blocks: THE OLD SKERRY off the harbour's west shore, 50 bits at the end of a jetty that takes both views, and
+the keeper's tin in the Lighthouse's Foot, 20 bits behind square blocks.
 
 ### THE SPORELIGHT (`sporelight`)
 Giant glowing fungus over clean white roots. From the market gate THE CAPS
@@ -206,6 +208,8 @@ TENDER'S BED with its lens. North the dunes climb to the Sporelight's roots;
 south they fall to Rerun's lawns.
 Fights: dashers, blobs, drones and a sentry out on the sand, and a tough
 sentry, the warden of the chest south of it.
+View blocks: THE SQUARE GARDEN south of the Bone Road, 20 bits inside a wall of square blocks; and in the
+Examination's Marking Room the answer key, 50 bits behind a line of diamonds and a line of squares.
 
 ### RERUN ESTATES (`rerun`)
 One nice street, over and over, down to the sea. From the lake gate the
@@ -226,6 +230,7 @@ heart piece on its stack (bombs, then the hook); THE DEEP DRIFT under its
 headframe (MOTHER MAG) down to THE UNDERGLOW; chalk lots waiting for houses.
 The ground has heights (`terrain`), and the realm's system is relighting the
 hill sign letter by letter (`docs/games/neon-shrine-sign.md`).
+View blocks: the BLASTING STORE on the pit floor, 20 bits behind a front of diamond blocks.
 
 ### FOGSTAGE (`fogstage`)
 A lowland drowned in pink stage fog, hill towns standing out of it like
@@ -238,6 +243,7 @@ Fights, by the water (`physics`): two blobs on the cut-grass bank of the Flats
 pond and two skulls on the western shore, which drown when knocked in; two
 bats by the ghost lights' nook, where the water is no help; a tough sentry on
 the Flats meadow stands in the open west of the reeds chest.
+View blocks: a short way through the Ticket Hill's rock, north-east of the houses, open in the 8-bit view.
 
 ### ACT THREE (`actunder` … `actgondola`)
 Nine side maps under and above Fogstage's stage, on one keyring (`actthree`),
@@ -256,6 +262,8 @@ and the HERDSMAN live down there. A bomb at the east of THE RAILS opens THE
 HEAP (`heap1`, `heap2`): the scrapyard dungeon on the Underglow's keyring, with
 THE MAGNET, GROK, PHI, the Scrape Golem and the Weight CREDIT
 (`docs/games/neon-shrine-heap.md`).
+View blocks: the Delvers' cache in Echo Ledges, 50 bits behind squares and then diamonds, and a locker in the
+Heap's Hollow, 20 bits behind diamonds.
 
 ### THE ECHO BARROW (`echobarrow`)
 The hidden folk's hall under the Mounds, where every call comes back: a dungeon

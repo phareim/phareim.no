@@ -85,9 +85,11 @@ turning. The shapes are the corner's own (square frame, diamond frame).
 - Where the isometric engine cannot load, V and the Prism still turn the rule; the 8-bit painter draws both kinds of
   block in both states and a badge says which rule is on. No room can lock a player out.
 - Every room that uses the rule is entered on a tile that is free in both states, and its solved gates are saved.
-- A dungeon that uses the rule allows both views, whatever its land allows outdoors. Used in Seter Fell, the
-  Sporelight and the last dungeon, and taught in THE TURN ROOM, a new room behind a door in the Puzzle Lab.
-- Outdoors only Lumenby's Pit is opened by rule (decided 2026-11-27); the other iso-only lands stay as they are.
+- A map that uses the rule allows both views. The rooms that need it are in the Echo Barrow, the Steamhouse and the
+  last dungeon, and it is taught in THE TURN ROOM, a new room behind a door in the Puzzle Lab.
+- Off every route, a place that opens or shuts with the view (decided 2026-11-29) waits in Lumenby, Stillsand, Yule
+  Fjord, Fogstage, the Underglow, the Lighthouse, the Examination and the Heap: bits, or a short way. The list:
+  `docs/games/neon-shrine.md`, "Where the view blocks are".
 
 ## The side view
 

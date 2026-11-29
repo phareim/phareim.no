@@ -46,10 +46,10 @@ const FOOT = [
   '#I..I......I...#',
   '#Ve.............',
   '#V..............',
-  '#I.............#',
-  '#.W............#',
-  '#...a..........#',
-  '#......@.......#',
+  '#I.........□□□□#',
+  '#.W........□..o#',
+  '#...a......□...#',
+  '#......@...□..1#',
   '#######D########',
 ]
 
@@ -102,6 +102,8 @@ export const LIGHTHOUSE1: MapDef = {
     j: sign('NIGHT 1: BEAM OUT. BEAM BACK.\nNIGHT 90: BEAM OUT.\nSOMETHING BACK.'),
     u: { ent: { t: 'receiver', flag: 'lighthouse.parlour' } },
     k: { ent: { t: 'chest', id: 'lighthouse1.keyA', item: 'smallKey', appear: { flag: 'lighthouse.parlour' } } },
+    // The keeper's tin, in the Foot's south-east corner, walled with square blocks.
+    '1': { ent: { t: 'chest', id: 'lighthouse1.tin', item: 'bits20' } },
   },
 }
 

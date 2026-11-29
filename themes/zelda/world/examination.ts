@@ -126,10 +126,10 @@ const MARKING = [
   '#..............#',
   '#...............',
   '#...............',
-  '#..............#',
-  '#..............#',
-  '#....}.........#',
-  '#..............#',
+  '#.......+#######',
+  '#........◇..□..#',
+  '#....}...◇..□..#',
+  '#........◇..□.a#',
   '#######$X#######',
 ]
 
@@ -256,6 +256,9 @@ export const EXAMINATION: MapDef = {
     P: { tile: 'σ', ent: { t: 'plate', id: 'exam.r4.scale' } },
     G: { ent: { t: 'pad', worth: 5, when: { plates: ['exam.r4.heavy'] } } },
     C: { ent: { t: 'pad', worth: 5, when: { plates: ['exam.r4.scale'] } } },
+    // The answer key, in the Marking Room's south-east corner: a line of diamond blocks, then a line of square ones.
+    'a': { ent: { t: 'chest', id: 'examination.answers', item: 'bits50' } },
+    '+': sign('ANSWER KEY.\nNOBODY GETS IT\nFROM ONE SIDE.'),
   },
 }
 

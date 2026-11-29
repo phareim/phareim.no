@@ -275,7 +275,10 @@ classic picture. `/?view=<id>` asks for one.
     stone with a square or a diamond cut into its top in cyan. Down: the same
     shape as a dim cyan outline on the floor. The shape is the one on screen: a
     square looks square and a diamond a diamond in both views. The charts draw
-    an up block as wall and a down one as floor.
+    an up block as wall and a down one as floor. The isometric view paints the
+    land's ground over any darker cyan on turf and snow, so there the cut is
+    pale, and the down outline is paler still with a violet shade a pixel under
+    it (a violet dungeon floor paints the shade out).
   - *The validator* (`world/validate.ts`) walks a map with view blocks in both
     states, a turn allowed on any tile free in both; wants every entry, the
     step out of a door and every landing on such a tile; and wants both views
@@ -290,6 +293,24 @@ classic picture. `/?view=<id>` asks for one.
   the diamonds, turn again on the ground between them and the squares, cross
   those. Four turns at the fewest from the isometric view, three from the
   8-bit one. The chest holds 20 bits (`turnroom.prize`); two signs; no foes.
+- **Where the view blocks are.** The Turn Room; the Echo Barrow's rooms; the
+  Steamhouse's folding screens; the Dark Store under the Shrine; and eight
+  places off every route, in the lands and their dungeons. Each of the eight
+  holds bits or saves a walk, and is shut, or the long way round, until the view
+  is right. A turn can be made inside every one, so nobody is stranded.
+  `tests/zelda-view-rule.test.mjs` holds the fewest turns into each.
+
+  | map | place | opens | what is there |
+  |---|---|---|---|
+  | `lumenby` | the blasting store, a rock shed on the pit floor | 8-bit (diamonds) | 20 bits (`lumenby.store`) |
+  | `stillsand` | the square garden, south of the Bone Road | isometric (squares) | 20 bits (`stillsand.walled`) |
+  | `yulefjord` | the old skerry, off the harbour's west shore | 8-bit, then a turn to isometric on the jetty | 50 bits (`yulefjord.skerry`) |
+  | `fogstage` | a gap in the Ticket Hill's rock, north-east of the houses | 8-bit (diamonds) | a short way: 4 steps for 58 |
+  | `underglow1` | the Delvers' cache, south-east in the first room of Echo Ledges | isometric, then a turn to 8-bit | 50 bits (`underglow1.cache`) |
+  | `lighthouse1` | the keeper's tin, south-east in the Foot | isometric (squares) | 20 bits (`lighthouse1.tin`) |
+  | `examination` | the answer key, south-east in the Marking Room | 8-bit, then a turn to isometric | 50 bits (`examination.answers`) |
+  | `heap1` | a locker, south-west in the Hollow | 8-bit (diamonds) | 20 bits (`heap1.locker`) |
+
 - **The side view** (`MapDef.kind` 'side'; `engine/side.ts`, `render/side.ts`;
   the Late Show's reels use it). A dungeon seen from the side:
   rows run down the room, camera rooms, room activation, foe clamping and
