@@ -1,5 +1,6 @@
 <!-- DEV MODE's feedback button, in the top-left corner over the canvas: the hearts are painted there, and no other
-  control stands there. It takes its press at the pointer's first touch, so the picture is of that moment, and no
+  control stands there. Its lilac tag stands in DEV MODE's row, above the game's own picture, so it is easy to find
+  and is never in the report's picture (that copies the canvas only). It takes its press at the pointer's first touch, so the picture is of that moment, and no
   stick starts under it (`input.ts` leaves presses on buttons alone). -->
 <template>
   <button
@@ -13,7 +14,9 @@
     @mousedown.prevent
     @click="$event.detail === 0 && emit('press')"
     @contextmenu.prevent
-  >FB</button>
+  >
+    <span class="zelda-fb-tag">FB</span>
+  </button>
 </template>
 
 <script setup lang="ts">
@@ -54,13 +57,24 @@ function down(e: PointerEvent) {
   font-weight: 400;
   line-height: 12px;
   -webkit-font-smoothing: none;
-  color: rgba(185, 168, 217, 0.8);
+  color: #1a1030;
   cursor: pointer;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+}
+.zelda-fb-tag {
+  display: block;
+  height: 12px;
+  padding: 0 4px;
+  background: #b9a8d9;
+  box-shadow: 0 0 6px rgba(185, 168, 217, 0.6);
+}
+.zelda-fb:hover .zelda-fb-tag,
+.zelda-fb:active .zelda-fb-tag {
+  background: #e3d8ff;
 }
 .zelda-fb:focus-visible {
   outline: 2px solid #ffd23f;

@@ -11,9 +11,10 @@ answered `200 {"ok":true}` for this page load. The service refuses everybody but
 alike. A yes is kept while the page lives; a no is asked again the next time DEV MODE is switched on. With DEV MODE
 off the game makes no feedback request and fetches none of the feature's code.
 
-It is a 44 × 44 button in the top-left corner inside the safe area, the letters `FB` in DEV MODE's row and lilac. The
-hearts are painted under it (they take no press); no other control stands there. It steps away under the menu, a
-panel, a dialog and a way out. It has no key of its own; reached by Tab, Enter or Space press it.
+It is a 44 × 44 button in the top-left corner inside the safe area: a lilac tag with dark letters `FB`, in DEV MODE's
+row above the game's picture, so the report's picture (the canvas only) never holds it. The hearts are painted under
+the rest of the button (they take no press); no other control stands there. It steps away under the menu, a panel, a
+dialog and a way out, so it shows once the game runs again after DEV MODE is switched on in the menu. It has no key of its own; reached by Tab, Enter or Space press it.
 
 ## The window
 
