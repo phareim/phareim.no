@@ -2,7 +2,7 @@
  * Prism hares (docs/art/life-catalog.json → quartzhare). A sand hare at the foot of a Still Sand quartz island
  * tips one glassy ear and then the other into the sun; when both line up, a four-colour spectrum lands on the
  * sand in front of it and slides sideways. Come within 1.4 tiles and it sits low, the rainbow gone. Any hour,
- * and the Still Sand is isometric only. Frames drawn by Codex (scripts/life-lab/draw.sh).
+ * in either view. Frames drawn by Codex (scripts/life-lab/draw.sh).
  * Placement: every second `stillsand_island_*` landmark (the quartz stands on the islands; the catalogue's 1 in 7
  * would leave a region with none), on the first open sand tile south of its cliff.
  */

@@ -4,7 +4,7 @@
  * which seems to be exactly what it wanted. Near the hero it turns its face his way (mirrors itself).
  * Frames drawn by Codex (scripts/life-lab/draw.sh).
  * Placement: root tiles 'T' with open cave floor '.' directly south, one in two (the layer has only ten roots).
- * The Underglow is iso only and a dungeon, so `kinds` says so.
+ * The Underglow is a dungeon, so `kinds` says so.
  */
 import type { Critter } from './types'
 

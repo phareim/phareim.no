@@ -52,7 +52,7 @@ Priority: **P1** makes a realm read as itself; **P2** gives it its people; **P3*
   `image_gen` concept, with per-pixel depth and normals. The boat bobs one pixel
   between two frames and stays still with reduced motion.
 
-## LUMENBY QUARRY (`lumenby`, dig & build, iso only)
+## LUMENBY QUARRY (`lumenby`, dig & build)
 
 - [x] **Q1 · The hill sign (P1, `62ad0c9`).**
   Fourteen scaffolded LUMENBY letter sprites, with grey-violet and lit-pink states. The sign
@@ -109,7 +109,7 @@ Priority: **P1** makes a realm read as itself; **P2** gives it its people; **P3*
   The draug rows a half-boat, and the nøkk has submerged eyes and risen poses. ORCA has
   rowing and stranded boss art.
 
-## STILLSAND (`stillsand`, physical puzzles, iso only)
+## STILLSAND (`stillsand`, physical puzzles)
 
 - [x] **D1 · Floating islands (P1, `62ad0c9`).**
   Three sizes of hovering violet island and a lowered variant, with a quartz-bearing root

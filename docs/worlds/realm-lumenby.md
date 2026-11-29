@@ -34,7 +34,7 @@ dig the stone, rebuild the town lot by lot: each house brings a resident home an
   Features: rusted haul trucks, a gantry, the whistle tower, the sign (7 letters, grey violet / lit pink).
 - Light: a low sun by day; at night only lamps, veins and lit letters (each pools pink on the slope below).
 - Music: a slow work-song for synth and anvil clanks, the bassline gaining a voice per lit letter.
-- `views: iso` (dig & build realms are iso-only: the heights are the game).
+- `views: iso, classic` (the pit's benches stand up in the isometric view; flat, a bench has a cliff face along its south edge and the ramps are stairs).
 
 ## Procedural recipe
 

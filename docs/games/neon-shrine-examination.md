@@ -17,8 +17,8 @@ wash, the stones' lanes, the Titan's cards and fall),
 The way in is a stair in the Puzzle Lab's last room, beside a sign (the Lab's
 own way to that room is unchanged; the test needs only the blade). Two maps,
 both `kind: 'dungeon'`, cells of 16×12, keyring `examination` (no key, no
-locked door), `realm: 'stillsand'`, look `dune`, ambient `sandstone`, isometric
-(`views: ['iso']`; the 8-bit painter draws it where that engine does not load),
+locked door), `realm: 'stillsand'`, look `dune`, ambient `sandstone`, in both
+views (`views: ['iso', 'classic']`; the 8-bit view draws every pad, pane, strip and card),
 `physics`.
 
 **Warm sandstone.** A dungeon with look `dune` is painted in browns with gold
@@ -315,7 +315,10 @@ hearts and the item box, the corner chart or the touch pads. `titanCardBoxes`
 by one card at most; else one either side at head height, each at the free spot
 nearest to that (against a side wall both may stand on one side, one above the
 other). Placed, they stay where they hang (from its feet) while that is free,
-and move only to come back over its head. With the Titan off the screen (the
+and move only to come back over its head. `hangCards` (pure) adds the time: a place changes at most every
+0.5 s unless the hero, a bar or the chart has come under the place they hold, and the cards glide to a new place over
+0.15 s (they jump under reduced motion). A place found afresh keeps 6 px clear of the hero, so it holds as he walks
+on. With the Titan off the screen (the
 isometric camera follows the hero) they stay at the nearest edge.
 
 ## Drawing

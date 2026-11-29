@@ -2,7 +2,7 @@
  * Ore fiddlers (docs/art/life-catalog.json → orefiddler). A quartz beetle sits below a lumen-ore column in
  * Lumenby Quarry and plucks it with its forelegs like a harp string; the rock answers with two ripples of cyan
  * light. Frames drawn by Codex (scripts/life-lab/draw.sh).
- * Placement: one in five lumen-ore tiles 'е' with quarry floor '-' directly south. Lumenby is iso only.
+ * Placement: one in five lumen-ore tiles 'е' with quarry floor '-' directly south.
  */
 import type { Critter } from '../types'
 

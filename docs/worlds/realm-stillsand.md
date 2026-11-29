@@ -34,7 +34,7 @@ Sources: Mœbius (*Arzach*, *The Airtight Garage*, *The World of Edena*, his des
 - **Light:** a fixed low sun per region (its azimuth is in the region seed), long hard shadows; night violet-black
   with gold quartz glowing above like low stars, cyan oasis lamps, one pink lantern per Quiet.
 - **Music:** day silent (wind, quartz hum); dusk and night a slow synth pad with one plucked line, a far signal.
-- **views:** `iso` only (stacked heights and floating islands are the point; flat they read as blobs).
+- **views:** `iso` and `classic` (the islands and the pyramid stand up in the isometric view; flat they are stand-in stones and the pyramid's footprint).
 
 ## Procedural recipe
 

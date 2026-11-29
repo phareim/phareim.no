@@ -31,7 +31,7 @@ stole the last act, and the fog is rising.
 - Ground mix (lowland): ground 45 %, tall grass 20 %, water 10 %, path/bridge 10 %, rock 5 %, flats 5 %, lamp 1 %.
 - Light: footlights from below on the cliffs, fog lit pink from within, the blimp's searchlight sweeping a hill.
 - Music: a slow waltz on a detuned theatre organ.
-- `views: iso` (the fog is a volume and needs height; it does not read flat).
+- `views: iso, classic` (the fog is a volume in the isometric view; flat it is a wash over the tiles).
 
 ## Procedural recipe
 

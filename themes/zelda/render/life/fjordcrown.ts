@@ -3,7 +3,7 @@
  * Fjord beside the ice floes. Every few seconds one presses its bell to the ice, lifts three little prongs like a
  * crown, and the ice shows a three-pixel reflection of it a beat later. Cyan and violet glow colours alternate.
  * Frames drawn by Codex (scripts/life-lab/draw.sh). Placement: up to three open-water tiles around each
- * `fjord_floe_*` landmark (the floes are landmarks; the tiles under them are water). Yule Fjord is iso only.
+ * `fjord_floe_*` landmark (the floes are landmarks; the tiles under them are water).
  */
 import type { Critter } from './types'
 

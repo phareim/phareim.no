@@ -128,6 +128,23 @@ describe('the Examination', () => {
       }
     }
     assert.deepEqual(covered, [])
+    // A hero walking round it for 11 s: unless something comes under them, the cards change place at most twice in
+    // any second, and they glide there (no card moves far in a frame).
+    const { hangCards } = await painter()
+    const screen = { vw: 320, vh: 200, top: 0, left: 0, right: 0, bottom: 0 }
+    let hang
+    let prev
+    const free = []
+    for (let k = 0; k < 11 * 60; k++) {
+      const time = k / 60
+      const a = time * 0.9
+      const got = hangCards({ x: 160, y: 120 }, { x: 160 + Math.cos(a) * 70, y: 110 + Math.sin(a) * 40 }, 1, screen, time, false, hang)
+      if (hang && got.hang !== hang && !got.forced) free.push(time)
+      hang = got.hang
+      if (prev) assert.ok(Math.abs(got.boxes[0].x - prev[0].x) < 14 && Math.abs(got.boxes[0].y - prev[0].y) < 14, 'a card jumped, not glided')
+      prev = got.boxes
+    }
+    for (const t of free) assert.ok(free.filter(c => c >= t && c < t + 1).length <= 2, `the cards changed place on their own ${free.length} times, too fast near ${t.toFixed(2)} s`)
   })
 
   it('keeps the smaller rules: the Duck is never saved nor draws a foe out of a blow, Falcon follows its hit points and rises, a stone never buries the Weight', () => {

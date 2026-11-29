@@ -8,14 +8,38 @@
 import type { MapDef, MapState, World } from '../types'
 import { mapInfo } from '../engine/index'
 
-/** A box (carts, crates, churns, sandbags, wagons, mowers), a thing on a pole, a mushroom, a lump of stone. */
+/**
+ * A box (carts, crates, churns, wagons, mowers), a thing on a pole, a mushroom, a lump of stone; and what a box would
+ * lie about: a fire, a torch, crystal, a tent, a basin, a headframe, a tank, a loudspeaker, sandbags, a spotlight and a
+ * lens. A landmark of several tiles is told apart by where each tile lies in it (`tentL`, `tentR`, `frameL` ...).
+ */
 export type StandIn = 'crate' | 'post' | 'cap' | 'stone'
+  | 'fire' | 'torch' | 'crystal' | 'tent' | 'tentL' | 'tentR' | 'basin' | 'basinTL' | 'basinTR' | 'basinBL' | 'basinBR' | 'frameL' | 'frameM' | 'frameR' | 'tank' | 'speaker' | 'sacks' | 'lamp' | 'lens'
 
 const KINDS: Array<[RegExp, StandIn]> = [
   [/mushroom/, 'cap'],
   [/island|grazer|troll|varde/, 'stone'],
-  [/mailbox|flamingo|sprinkler|spotlight|headframe|mill|waystone|screen/, 'post'],
+  [/headframe/, 'frameM'],
+  [/tent/, 'tent'],
+  [/fountain/, 'basin'],
+  [/camp_?fire/, 'fire'],
+  [/torch/, 'torch'],
+  [/shards/, 'crystal'],
+  [/tank/, 'tank'],
+  [/speaker/, 'speaker'],
+  [/sandbags/, 'sacks'],
+  [/spotlight/, 'lamp'],
+  [/lens/, 'lens'],
+  [/mailbox|flamingo|sprinkler|mill|waystone|screen|mast/, 'post'],
 ]
+
+/** The stand-in for tile `i` of `n` along a landmark's width (a tent two wide has a left and a right half; a headframe three a left, a middle and a right; a basin two by two its four quarters). */
+function part(kind: StandIn, i: number, n: number, j = 0, rows = 1): StandIn {
+  if (kind === 'basin' && n > 1 && rows > 1) return `basin${j === 0 ? 'T' : 'B'}${i === 0 ? 'L' : 'R'}` as StandIn
+  if (kind === 'tent' && n > 1) return i === 0 ? 'tentL' : i === n - 1 ? 'tentR' : 'tent'
+  if (kind === 'frameM' && n > 1) return i === 0 ? 'frameL' : i === n - 1 ? 'frameR' : 'frameM'
+  return kind
+}
 
 export function standInOf(art: string): StandIn {
   return KINDS.find(([re]) => re.test(art))?.[1] ?? 'crate'
@@ -35,7 +59,7 @@ export function standIns(world: World, mapId: string): ReadonlyMap<number, Stand
       if (!r) continue
       for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
         const i = y * info.w + x
-        if (info.scenery.has(i) && !out.has(i)) out.set(i, standInOf(lm.art))
+        if (info.scenery.has(i) && !out.has(i)) out.set(i, part(standInOf(lm.art), x - r.x, r.w, y - r.y, r.h))
       }
     }
   }

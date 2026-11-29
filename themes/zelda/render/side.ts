@@ -24,6 +24,7 @@ import { diveStreak, lateshowOver, lateshowUnder } from './lateshowPaint'
 import { actBackdrop, actInk, actStage, glassHides, glassRing, glassThingsPaint, veiledTiles } from './actthreePaint'
 import { CHASE } from '../engine/chase'
 import { frameCount, hasSprite, makeCanvas, paintRows, sprite } from './sheet'
+import { arrow as edgeArrow } from './balance'
 
 type G = CanvasRenderingContext2D
 const T = TILE
@@ -455,4 +456,25 @@ const ARROW = [
 let arrow: HTMLCanvasElement | null = null
 export function jumpIcon(): HTMLCanvasElement {
   return arrow ??= paintRows(ARROW, { k: '#0b0616', C: '#2ff3ff', c: '#1a9fc4' })
+}
+
+/**
+ * A hero a blow has thrown onto a stair or door (`MapState.shoved`, which no stair takes until he steps off and on
+ * again, or lets go and pushes): a small cyan arrow blinks over his head, pointing into the stair, until it takes him
+ * or he steps off. It is the Balance's arrow (`balance.ts`); under reduced motion it stands still. `place`: a world
+ * point on the picture.
+ */
+export function drawStairPush(g: CanvasRenderingContext2D, s: GameState, world: World, place: (x: number, y: number) => { x: number; y: number }, time: number, reduced: boolean) {
+  const h = s.hero
+  if (!s.map.shoved || !s.map.side || h.knock || h.act === 'hurt') return
+  const info = mapInfo(world, s.map.id)
+  const w = info.warps.find(k => h.x >= k.x && h.x < k.x + k.w && h.y >= k.y && h.y < k.y + k.h)
+  if (!w) return
+  if (!reduced && Math.floor(time * 3) % 2) return
+  // Into the wall the stair stands in; a stair up near the ceiling is climbed.
+  const way = w.y + w.h <= 4 ? 'up' : w.x + w.w / 2 < info.w / 2 ? 'left' : 'right'
+  const at = place(h.x, h.y)
+  const x = Math.round(at.x) + (way === 'left' ? -12 : way === 'right' ? 12 : 0)
+  const y = Math.round(at.y) - (way === 'up' ? 22 : 10)
+  edgeArrow(g, x, y, way, 6)
 }

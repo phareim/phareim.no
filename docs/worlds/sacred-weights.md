@@ -87,7 +87,7 @@ turning. The shapes are the corner's own (square frame, diamond frame).
 - Every room that uses the rule is entered on a tile that is free in both states, and its solved gates are saved.
 - A dungeon that uses the rule allows both views, whatever its land allows outdoors. Used in Seter Fell, the
   Sporelight and the last dungeon, and taught in THE TURN ROOM, a new room behind a door in the Puzzle Lab.
-- Outdoors only Lumenby's Pit is opened by rule (decided 2026-11-27); the other iso-only lands stay as they are.
+- Outdoors only Lumenby's Pit is opened by rule (decided 2026-11-27); the other lands and the dungeons allow both views, and a block that stands in one view only is a place of the world there, never a lock.
 
 ## The side view
 

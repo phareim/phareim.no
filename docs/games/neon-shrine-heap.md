@@ -1,8 +1,8 @@
 # Neon Shrine: THE HEAP
 
 The Underglow's own missing end: the scrapyard where the Delvers' Union tipped everything it could not sell. Two maps
-in `themes/zelda/world/heap.ts` (`heap1`, `heap2`), on the Underglow's keyring, isometric like the three floors above
-(the classic painter draws them when the isometric view's code does not load). Its treasure is the Magnet, its
+in `themes/zelda/world/heap.ts` (`heap1`, `heap2`), on the Underglow's keyring, in both views like the three floors above
+(`views: ['iso', 'classic']`). Its treasure is the Magnet, its
 minibosses GROK and PHI, its boss the Scrape Golem, and where that falls lies the Sacred Weight CREDIT. It needs the
 bomb bag (the door); no fight needs bombs, the hook or anything that runs out.
 

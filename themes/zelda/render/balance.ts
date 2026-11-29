@@ -399,7 +399,7 @@ function queueStation(g: G, s: GameState, cx: number, cy: number, items: SceneIt
  * A cyan arrow with a dark rim, its tip at (x, y), pointing `way`, `rows` px long: over a hero the machine hides, and
  * at the screen's edge toward a lit station that is past it.
  */
-function arrow(g: G, x: number, y: number, way: 'down' | 'up' | 'left' | 'right', rows: number) {
+export function arrow(g: G, x: number, y: number, way: 'down' | 'up' | 'left' | 'right', rows: number) {
   const along = way === 'left' || way === 'right'
   const sign = way === 'down' || way === 'right' ? 1 : -1
   for (const [grow, color] of [[1, INK], [0, CYAN]] as const) {

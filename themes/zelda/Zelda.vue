@@ -816,7 +816,7 @@ let sideCut = false
 /** A side map pinned the picture, or gave the visitor's own back: the corner does not announce it. */
 let quietTurn = false
 
-/** May this map be shown in that view? (MapDef.views; Lumenby's terrain is isometric only.) */
+/** May this map be shown in that view? (MapDef.views: the lands and the dungeons allow both; a side map only the 8-bit one.) */
 function allows(id: ViewId): boolean {
   const only = state ? viewsOf(mapInfo(WORLD, state.map.id).def) : undefined
   const def = viewDef(id)

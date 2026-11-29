@@ -55,7 +55,8 @@ A land is an ordinary `MapDef` in `themes/zelda/world/<land>.ts` that exports it
 - Scenery: `world/scenery.ts` has the helpers (`prop`, `light`, `at`, `cycle`, `lantern`) and the presets the
   realms' places were drawn with (`sceneryAt(realm, place, x, y)`); the classic tiles under a building are an `H`
   block its landmark covers, a body on open ground gets a `solid` footprint and a classic stand-in
-  (`render/standIns.ts`).
+  (`render/standIns.ts`; a kind for each thing a crate would lie about: add one there, and its painter in
+  `render/tiles.ts`, when a new landmark is solid).
 - The questlines' people keep their old ids (`q.…`, `l.…`), so their flags and saves still work; each story's first
   step stands on the hand-made coast or in the Wildwood (atlas.md, "The stories start in the old world").
 

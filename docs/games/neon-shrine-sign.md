@@ -7,7 +7,8 @@ open, and the letter lights on the hill.
 
 Code: `themes/zelda/world/tubes.ts` (the tiles as data), `engine/puzzles/tubes.ts` (the rules),
 `engine/puzzles/info.ts` (sockets, boards), `render/puzzleTiles.ts` (the classic tubes, tap and socket, and the gas
-in every view: `drawGas`), `render/iso/puzzleProps.ts` (the tap and socket in the round). Tests:
+in every view: `drawGas`), `render/iso/puzzleProps.ts` (the tap and socket in the round), `render/tiles.ts` `signLetters` (the hill sign's seven
+boards in the 8-bit view). Tests:
 `tests/zelda-sign.test.mjs`. Other ideas weighed for Lumenby: `docs/worlds/mechanic-ideas.md`.
 
 ## The tiles
