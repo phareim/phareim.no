@@ -309,8 +309,9 @@ export function play(engine, g, opts = {}) {
     const comes = near.ai.mode === 'lunge' && d < 3
     if ((comes || reels) && !h.swing) h.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')
     const press = (comes && !h.swing) || (reels && k % 8 === 0)
-    // (A reeling hound a step off is walked up to.)
-    const go = near.stun > 0 && d >= 1.2 ? { x: dx / d, y: dy / d } : { x: 0, y: 0 }
+    // (A reeling hound a step off is walked up to; a hero carried into the doorway's mouth steps back into the room,
+    // where a hound can see him.)
+    const go = near.stun > 0 && d >= 1.2 ? { x: dx / d, y: dy / d } : h.y > 11 && !comes ? { x: 0, y: -1 } : { x: 0, y: 0 }
     const got = step(s, { move: go, a: press, aPress: press })
     refused += got.filter(e => e.type === 'refuse').length
     blows += got.filter(e => e.type === 'hurt').length
