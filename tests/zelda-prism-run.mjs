@@ -114,7 +114,18 @@ export function prismRun(s, { Z, OX, inp, step, settle, walkTo, face, pressA, ki
   walkTo(s, 22, 8)
   settle(s)
   assert.equal(s.hero.maxHp, hearts + 2)
-  walkTo(s, 25, 8)
+  // (Up to the pedestal by hand: `walkTo` would talk the find's words away, and they are looked at first.)
+  const prism = s.map.pickups.find(p => p.item === 'prism')
+  for (let k = 0; k < 600 && s.mode === 'play'; k++) {
+    const dx = prism.x - s.hero.x, dy = prism.y - s.hero.y, d = Math.hypot(dx, dy) || 1
+    s.hero.invuln = 1
+    step(s, inp({ move: { x: dx / d, y: dy / d } }))
+  }
+  // A tab closed while the Prism is held up loses nothing: the save has it on its pedestal again.
+  assert.equal(s.get?.item, 'prism')
+  const held = Z.createGame(Z.WORLD, { save: Z.parseSave(JSON.parse(JSON.stringify(Z.toSave(s)))) })
+  assert.ok(!held.inv.prism && !held.flags['item:prism'] && !held.flags['took:shrine.prism'] && !held.flags.won)
+  assert.ok(held.flags.boss && held.flags.gateShut, 'the pedestal still offers it')
   settle(s)
   assert.equal(s.mode, 'won')
   // The sun can set at last: the day starts at the dusk the world was stuck in.

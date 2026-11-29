@@ -2454,7 +2454,9 @@ session has not saved yet. A new game (a cleared slot, remembered locally
 as `zeldaClearedAt`) is not undone by an older copy. Winning keeps the run
 (since 2026-09-24): the save is written with the prism taken, the win is
 counted and the best time sent; after the ending the hero plays on where
-the prism was, and only the NEW GAME machine clears the save. Best
+the prism was, and only the NEW GAME machine clears the save. While the Prism
+is still held up the ending has not come, so a save made then (`toSave`) has
+it on its pedestal, to be taken again. Best
 times meet at the lower (`zeldaBest` locally, `best_seconds` on the slot,
 which also counts clears). The Hangar shows QUEST n/12 from the slot. A player is
 still one browser, so the save does not follow a person to another device unless

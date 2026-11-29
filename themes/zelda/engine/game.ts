@@ -693,14 +693,17 @@ export function respawn(world: World, s: GameState, ev: GameEvent[] = []): GameE
 
 export function toSave(s: GameState): SaveData | null {
   if (s.demo) return null
+  // (The Sun Prism still held up: the ending has not come. The save has it on its pedestal, to be taken again; else a
+  // tab closed here would keep the Prism and lose the ending.)
+  const held = s.get?.item === 'prism'
   return {
     v: SAVE_VERSION,
     map: s.entry.map,
     entry: s.entry.entry,
     hp: s.hero.maxHp,
     maxHp: s.hero.maxHp,
-    inv: { ...s.inv },
-    flags: Object.keys(s.flags),
+    inv: held ? { ...s.inv, prism: false } : { ...s.inv },
+    flags: Object.keys(s.flags).filter(f => !held || (f !== 'item:prism' && f !== 'took:shrine.prism')),
     rng: s.rng,
     elapsed: s.elapsed,
     ...(s.daytime !== null ? { day: Math.round(s.daytime * 10) / 10 } : {}),
