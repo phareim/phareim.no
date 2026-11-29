@@ -13,7 +13,12 @@
  *   The up block is its top face alone (the whole tile); its sides are cut from a plain patch of it (`SIDE_PATCH`).
  *
  * The block's stone is the Shrine's wall colours, so the isometric view lays its own wall materials over it as it
- * does over a wall; the cyan is no stone colour, and stays.
+ * does over a wall, indoors and out; the cyan is no stone colour, and stays.
+ *
+ * The isometric view lays its materials over every colour it takes for the land's own ground (`iso/shaders.ts`
+ * `fits`, `fitsBuilt`), and outdoors, on turf and snow, that is any cyan darker than 0.78 in luma. So the cut and
+ * the 'iso' picture's outline are paler than that. The outline's shade, a px below it on screen, is the other way
+ * round: dark enough to show on snow and sand, and a colour a violet dungeon floor takes for its own and paints out.
  */
 import type { ViewSide } from '../types'
 import { TILE } from '../types'
@@ -23,9 +28,11 @@ export type BlockShape = 'square' | 'diamond'
 export const BLOCK_INK = {
   ink: '#0b0616', top: '#1f1a3c', face: '#3a2f70', faceL: '#4a3d88', faceD: '#271f50',
   /** The cut, up: the light cyan of the dungeon's neon, with its dark inside edge. */
-  cut: '#3ff0ff', groove: '#0f4a60',
+  cut: '#6ffaff', groove: '#0f4a60',
   /** The outline, down: dim, so it lies on the floor and glows nothing. */
   floor: '#2596b6',
+  /** The same in the 'iso' picture, and its shade (above). */
+  floorTurned: '#96dce8', shade: '#241c4a',
 } as const
 
 /** The up block's south face in the 'flat' picture: its first row. */
@@ -89,8 +96,14 @@ export function viewBlockPixels(shape: BlockShape, up: boolean, face: ViewSide):
     const dv = y + 0.5 - cy
     const d = reach(shape, face, du, dv)
     const line = !up && face === 'iso' && shape === 'square' ? isoSquareLine(du, dv) : d <= out && d > inn
-    if (line) set(x, y, up ? BLOCK_INK.cut : BLOCK_INK.floor)
+    if (line) set(x, y, up ? BLOCK_INK.cut : face === 'iso' ? BLOCK_INK.floorTurned : BLOCK_INK.floor)
     else if (up && d <= inn && d > inn - 1) set(x, y, BLOCK_INK.groove)
+  }
+  // The shade: where a px of the outline lies one up and one left, which is straight above on the turned screen.
+  if (!up && face === 'iso') {
+    for (let y = T - 1; y > 0; y--) for (let x = T - 1; x > 0; x--) {
+      if (!px[y * T + x] && px[(y - 1) * T + x - 1] === BLOCK_INK.floorTurned) set(x, y, BLOCK_INK.shade)
+    }
   }
   return px
 }

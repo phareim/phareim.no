@@ -51,10 +51,10 @@ const HOLLOW = [
   '#o.............#',
   '#..6............',
   '#...............',
-  '#..............#',
-  '#..............#',
-  '#..............#',
-  '#t............t#',
+  '#◇◇◇◇◇.........#',
+  '#o...◇.........#',
+  '#o?..◇.........#',
+  '#t...◇........t#',
   '################',
 ]
 
@@ -140,7 +140,7 @@ export const HEAP1: MapDef = {
   track: 'dungeon',
   look: 'quarry',
   realm: 'underglow',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'underglow',
   resume: true,
   cell: { w: 16, h: 12 },
@@ -208,6 +208,8 @@ export const HEAP1: MapDef = {
     U: phi(3),
     '0': phi(4),
     '5': phi(5),
+    // The first sorter's locker, in the hollow's south-west corner, walled with diamond blocks.
+    '?': { ent: { t: 'chest', id: 'heap1.locker', item: 'bits20' } },
   },
 }
 
@@ -250,7 +252,7 @@ export const HEAP2: MapDef = {
   track: 'dungeon',
   look: 'quarry',
   realm: 'underglow',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'underglow',
   resume: true,
   cell: { w: 16, h: 12 },

@@ -23,7 +23,7 @@ before(async () => {
         `export { spawnEnemy } from './engine/spawn'`,
         `export { enterMap } from './engine/game'`,
         `export { WORLD } from './world/index'`,
-        `export { blockUp } from './world/tiles'`,
+        `export { blockUp, isViewBlock, TILE_INFO } from './world/tiles'`,
         `export { validateWorld } from './world/validate'`,
         `export { NO_INPUT, HERO_R } from './types'`,
         `export { createTurn, viewSide } from './render/turn'`,
@@ -559,13 +559,72 @@ describe('the moment of a turn', () => {
   })
 })
 
+// ---- the places out in the world ----------------------------------------------------------------------------
+
+/**
+ * The fewest turns from `from` to `to` on one of the world's maps, arriving in `side`: walking and hooking, inside a
+ * box of four tiles round the two (a long way round does not count), a turn on any tile that is no view block.
+ */
+function fewestTurns(map, from, to, side) {
+  const info = Z.mapInfo(Z.WORLD, map)
+  const box = [0, 1].map(k => [Math.min(from[k], to[k]) - 4, Math.max(from[k], to[k]) + 4])
+  const tile = (x, y) => info.base[y * info.w + x]
+  const inside = (x, y) => x >= 0 && y >= 0 && x < info.w && y < info.h && x >= box[0][0] && x <= box[0][1] && y >= box[1][0] && y <= box[1][1]
+  const open = (x, y, v) => inside(x, y) && (Z.isViewBlock(tile(x, y)) ? !Z.blockUp(tile(x, y), v) : !Z.TILE_INFO[tile(x, y)].solid && tile(x, y) !== 'O' && !info.scenery.has(y * info.w + x))
+  const seen = new Set()
+  let now = [[...from, side]]
+  for (let turns = 0; now.length; turns++) {
+    const next = []
+    for (let k = 0; k < now.length; k++) {
+      const [x, y, v] = now[k]
+      if (seen.has(`${x},${y},${v}`)) continue
+      seen.add(`${x},${y},${v}`)
+      if (x === to[0] && y === to[1]) return turns
+      if (!Z.isViewBlock(tile(x, y))) next.push([x, y, v === 'flat' ? 'iso' : 'flat'])
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (open(x + dx, y + dy, v)) now.push([x + dx, y + dy, v])
+        for (let n = 1; n <= 8 && inside(x + dx * n, y + dy * n); n++) {
+          const t = tile(x + dx * n, y + dy * n)
+          if (Z.TILE_INFO[t].hook) { if (n > 1 && open(x + dx * (n - 1), y + dy * (n - 1), v)) now.push([x + dx * (n - 1), y + dy * (n - 1), v]); break }
+          if (Z.isViewBlock(t) ? Z.blockUp(t, v) : Z.TILE_INFO[t].wall) break
+        }
+      }
+    }
+    now = next
+  }
+  return Infinity
+}
+
+describe('the places that open or shut with the view', () => {
+  // [map, a tile outside, a tile inside (or past the short way), the fewest turns in arriving 8-bit and isometric]
+  const PLACES = [
+    ['lumenby', [21, 24], [21, 22], [0, 1]],
+    ['stillsand', [8, 18], [4, 18], [1, 0]],
+    ['yulefjord', [9, 24], [9, 14], [1, 2]],
+    ['fogstage', [80, 13], [80, 17], [0, 1]],
+    ['underglow1', [14, 7], [10, 10], [2, 1]],
+    ['lighthouse1', [9, 9], [13, 10], [1, 0]],
+    ['examination', [8, 9], [13, 10], [1, 2]],
+    ['heap1', [7, 8], [3, 9], [0, 1]],
+  ]
+
+  it('is each reached with the turns it asks for and no fewer, and left again with three at most', () => {
+    for (const [map, out, inn, turns] of PLACES) {
+      assert.deepEqual(SIDES.map(v => fewestTurns(map, out, inn, v)), turns, `${map}: in`)
+      for (const v of SIDES) assert.ok(fewestTurns(map, inn, out, v) <= 3, `${map}: out again, from ${v}`)
+    }
+  })
+})
+
 // ---- the pictures -------------------------------------------------------------------------------------------
 
 describe('the blocks\' pictures', () => {
+  /** A down block's outline is paler in the isometric picture, which also lays a shade under it. */
+  const floorInk = face => (face === 'iso' ? Z.BLOCK_INK.floorTurned : Z.BLOCK_INK.floor)
   /** Where the cyan lies, as the screen shows it: straight down, or in the isometric picture's own measure. */
   function onScreen(shape, up, face) {
     const px = Z.viewBlockPixels(shape, up, face)
-    const ink = up ? Z.BLOCK_INK.cut : Z.BLOCK_INK.floor
+    const ink = up ? Z.BLOCK_INK.cut : floorInk(face)
     const pts = []
     px.forEach((c, i) => {
       if (c !== ink) return
@@ -601,8 +660,9 @@ describe('the blocks\' pictures', () => {
         const down = Z.viewBlockPixels(shape, false, face)
         assert.ok(up.every(c => c !== null))
         assert.ok(up.includes(Z.BLOCK_INK.cut) && up.includes(Z.BLOCK_INK.top))
-        assert.deepEqual([...new Set(down)].sort(), [Z.BLOCK_INK.floor, null].sort())
-        assert.ok(down.filter(Boolean).length < 80, 'an outline, not a slab')
+        const inks = face === 'iso' ? [floorInk(face), Z.BLOCK_INK.shade, null] : [floorInk(face), null]
+        assert.deepEqual([...new Set(down)].sort(), inks.sort())
+        assert.ok(down.filter(c => c === floorInk(face)).length < 80, 'an outline, not a slab')
       }
     }
   })

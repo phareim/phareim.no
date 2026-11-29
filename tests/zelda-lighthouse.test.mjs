@@ -29,7 +29,7 @@ describe('the Lighthouse', () => {
       assert.equal(def.kind, 'dungeon')
       assert.equal(def.keyring, 'lighthouse')
       assert.equal(def.realm, 'yulefjord')
-      assert.deepEqual(def.views, ['iso'])
+      assert.deepEqual(def.views, ['iso', 'classic'])
       // A reload continues in the tower, but the tower is not a land out past the coast: no seen: flag, no area words.
       assert.equal(def.resume, true)
       assert.ok(!def.away)

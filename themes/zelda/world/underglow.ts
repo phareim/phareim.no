@@ -67,10 +67,10 @@ const SHAFT_FOOT = [
   '#...OOOO.......#',
   '#...OOOO.=======',
   '#...OOOO........',
-  '#..............#',
-  '#.1............#',
-  '#..............#',
-  '#t....3.......t#',
+  '#...........7..#',
+  '#.1......####□□#',
+  '#........#5◇...#',
+  '#t....3..#.◇..t#',
   '#######%%#######',
 ]
 
@@ -156,7 +156,7 @@ export const UNDERGLOW1: MapDef = {
   track: 'dungeon',
   look: 'quarry',
   realm: 'underglow',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'underglow',
   cell: { w: 16, h: 12 },
   cells: {
@@ -230,6 +230,9 @@ export const UNDERGLOW1: MapDef = {
     h: { ent: { t: 'item', id: 'underglow1.piece', item: 'heartPiece' } },
     a: foe('bat'),
     A: foe('bat', 'O'),
+    // The Delvers' cache: square blocks in the way in from the north, then diamond blocks westward.
+    '5': { ent: { t: 'chest', id: 'underglow1.cache', item: 'bits50' } },
+    '7': sign('DELVERS\' CACHE.\nTHE WAY IN CHANGES\nITS MIND HALFWAY.'),
   },
 }
 
@@ -332,7 +335,7 @@ export const UNDERGLOW2: MapDef = {
   track: 'dungeon',
   look: 'quarry',
   realm: 'underglow',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'underglow',
   crystal: 'underglow2',
   cell: { w: 16, h: 12 },
@@ -505,7 +508,7 @@ export const UNDERGLOW3: MapDef = {
   track: 'static',
   look: 'quarry',
   realm: 'underglow',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'underglow',
   cell: { w: 16, h: 12 },
   cells: {

@@ -40,7 +40,7 @@ export const FOGSTAGE: MapDef = {
   track: 'indoor',
   look: 'fog',
   realm: 'fogstage',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   away: true,
   physics: true,
   rows: [
@@ -57,10 +57,10 @@ export const FOGSTAGE: MapDef = {
     '~~~;...........,,.........###.....,t,......####.........,;....###......,###.........TTTT',
     '~~~~......####,,.#.;.....######...:,.....#######........,.....:...#####R######......TTTT',
     '~~~~.....####,,######.:...###.............####......;...,.......#######,..######.....TTT',
-    '~~~.....#####,..######...;;..;................:.........,:..;...####...,.....###...;.TTT',
-    '~~~~..####...,,....####.......;..;......;....FF.FF.FF..:,......###HHH..,.HHH...#####TTTT',
-    '~~~...##......,......##..;...:;~~~~;.......:.=========..,......###HHH..,.HHH...####TTTTT',
-    '~~~~.###.............##.....;~~~~~~~;.:......====4====..,...:;###.HHH..,.HHH.HHH###TTTTT',
+    '~~~.....#####,..######...;;..;................:.........,:..;...####...,.....###..p;.TTT',
+    '~~~~..####...,,....####.......;..;......;....FF.FF.FF..:,......###HHH..,.HHH...#..##TTTT',
+    '~~~...##......,......##..;...:;~~~~;.......:.=========..,......###HHH..,.HHH...#◇◇#TTTTT',
+    '~~~~.###.............##.....;~~~~~~~;.:......====4====..,...:;###.HHH..,.HHH.HHH..#TTTTT',
     '~~~~###...............##.....;~~~~;;.:.......=========.k,::...##.......,.....HHH.###TTTT',
     '~~~~###...............###......;;............=========..,..;..##.....,f,,,,,.HHH.....TTT',
     '~~~~###...............###................:......a......:,....###.....,,,,,,,..........TT',
@@ -217,6 +217,8 @@ export const FOGSTAGE: MapDef = {
     'h': npc('fogstage.stagehand', 'smoker', [{ lines: ['STAGEHAND: SAME SHOW EVERY NIGHT. I COULD DO IT IN MY SLEEP. LAST NIGHT I DID.'] }]),
     'i': npc('fogstage.nightwatch', 'stagemanager', [{ when: { flag: 'item:prism' }, lines: ['NIGHT WATCH: ONE LAMP ON AN EMPTY STAGE KEEPS THE GHOSTS FROM PUTTING ON A SHOW.', 'NIGHT WATCH: I CHECK EVERY GHOST LIGHT TWICE A NIGHT. ONCE FOR ME, ONCE FOR THEM.', "NIGHT WATCH: THE SUN WENT DOWN FOR REAL. THE GHOSTS CAME EARLY. I'VE ASKED THEM TO WAIT FOR A CUE."] }, { lines: ['NIGHT WATCH: ONE LAMP ON AN EMPTY STAGE KEEPS THE GHOSTS FROM PUTTING ON A SHOW.', 'NIGHT WATCH: I CHECK EVERY GHOST LIGHT TWICE A NIGHT. ONCE FOR ME, ONCE FOR THEM.', 'NIGHT WATCH: THREE NIGHTS OF EVENING. THE GHOSTS WANT THE SHOW TO END. SO DO I.'] }]),
     'k': npc('fogstage.understudy', 'stagepuppet', [{ lines: ["UNDERSTUDY: I'M VILLAGER #3. I HAVE NO LINES YET.", "UNDERSTUDY: MY CARD SAYS: ENTER, LOOK WORRIED, EXIT. I'VE BEEN PRACTISING WORRIED.", "UNDERSTUDY: THE BANGS FOR THE FINALE ARE UNDER THE STAGE. I'M NOT ALLOWED NEAR THEM."] }]),
+    // The short way down through the Ticket Hill's rock, behind diamond blocks (the 8-bit view walks through).
+    'p': sign('SHORT WAY DOWN.\nFLAT SCENERY ONLY.'),
   },
 }
 

@@ -23,7 +23,7 @@
  * - The Foot is the hub: no foe in it, nor in the Parlour, the cellar's Ice Store or the Lamp Room. Three foes a room
  *   at most.
  * - Holes: the Quarters' rotten boards drop the hero, unhurt, onto the Foot at the same place (`below`).
- * - Both views: `views: ['iso']` as the land and the Underglow; the 8-bit painter is the fallback.
+ * - Both views: `views: ['iso', 'classic']`, as the land and the Underglow.
  * - `resume`: a reload of the tab inside the tower continues at its last stair or door (not `away`: no seen:<id>
  *   flag, no area words, no MAP page world).
  */
@@ -46,10 +46,10 @@ const FOOT = [
   '#I..I......I...#',
   '#Ve.............',
   '#V..............',
-  '#I.............#',
-  '#.W............#',
-  '#...a..........#',
-  '#......@.......#',
+  '#I.........□□□□#',
+  '#.W........□..o#',
+  '#...a......□...#',
+  '#......@...□..1#',
   '#######D########',
 ]
 
@@ -77,7 +77,7 @@ export const LIGHTHOUSE1: MapDef = {
   track: 'dungeon',
   look: 'snow',
   realm: 'yulefjord',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'lighthouse',
   resume: true,
   lamplit: true,
@@ -102,6 +102,8 @@ export const LIGHTHOUSE1: MapDef = {
     j: sign('NIGHT 1: BEAM OUT. BEAM BACK.\nNIGHT 90: BEAM OUT.\nSOMETHING BACK.'),
     u: { ent: { t: 'receiver', flag: 'lighthouse.parlour' } },
     k: { ent: { t: 'chest', id: 'lighthouse1.keyA', item: 'smallKey', appear: { flag: 'lighthouse.parlour' } } },
+    // The keeper's tin, in the Foot's south-east corner, walled with square blocks.
+    '1': { ent: { t: 'chest', id: 'lighthouse1.tin', item: 'bits20' } },
   },
 }
 
@@ -152,7 +154,7 @@ export const LIGHTHOUSE0: MapDef = {
   track: 'dungeon',
   look: 'snow',
   realm: 'yulefjord',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'lighthouse',
   resume: true,
   lamplit: true,
@@ -230,7 +232,7 @@ export const LIGHTHOUSE2: MapDef = {
   track: 'dungeon',
   look: 'snow',
   realm: 'yulefjord',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'lighthouse',
   resume: true,
   lamplit: true,
@@ -319,7 +321,7 @@ export const LIGHTHOUSE3: MapDef = {
   track: 'dungeon',
   look: 'snow',
   realm: 'yulefjord',
-  views: ['iso'],
+  views: ['iso', 'classic'],
   keyring: 'lighthouse',
   resume: true,
   lamplit: true,

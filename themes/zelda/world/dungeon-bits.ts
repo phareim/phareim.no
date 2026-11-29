@@ -6,4 +6,7 @@
 export const DUNGEON_BITS: Record<string, number> = {
   'chest:actunder.bits': 20,
   'chest:lateshow.nook': 20,
+  'chest:heap1.locker': 20,
+  'chest:lighthouse1.tin': 20,
+  'chest:examination.answers': 50,
 }
