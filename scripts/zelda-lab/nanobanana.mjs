@@ -361,118 +361,20 @@ function generateViaWavespeed({ model, prompt, refs = [], aspect = '3:2', size =
   }
 }
 
-function findBrainImage(convId) {
-  if (!convId) return null
-  for (const root of ['.gemini/antigravity-cli/brain', '.gemini/antigravity/brain']) {
-    const brainDir = path.join(os.homedir(), root, convId)
-    if (!fs.existsSync(brainDir)) continue
-    const found = fs
-      .readdirSync(brainDir)
-      .filter((f) => /\.(png|jpe?g|webp)$/i.test(f))
-      .map((f) => {
-        const p = path.join(brainDir, f)
-        return { p, mtime: fs.statSync(p).mtimeMs, size: fs.statSync(p).size }
-      })
-      .filter((x) => x.size > 0)
-      .sort((a, b) => b.mtime - a.mtime)
-    if (found.length) return found[0].p
-  }
-  return null
-}
-
 async function generateViaAgy({ prompt, refs = [], aspect = '3:2', out }) {
-  const agyBin = process.env.AGY_BIN || 'agy'
-  const agyModel = process.env.AGY_IMAGE_WRAPPER_MODEL || 'gemini-3.8-flash-low'
-  const absRefs = refs.map((r) => {
-    const abs = path.resolve(r)
-    if (!fs.existsSync(abs)) throw new Error(`Reference image not found: ${r}`)
-    return abs
-  })
-  const t0 = Date.now()
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nb-agy-'))
+  const bin = process.env.AGY_IMAGE_BIN || 'agy-image'
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nb-agy-p-'))
+  const promptFile = path.join(tmpDir, 'prompt.txt')
+  fs.writeFileSync(promptFile, prompt, 'utf8')
   try {
-    const refLines = absRefs.length
-      ? `\nReference images (pass ALL of these exact paths in ImagePaths in this order):\n${absRefs.map((p) => `- ${p}`).join('\n')}\n`
-      : ''
-    const wrapperPrompt = [
-      'Do not run any shell commands.',
-      'Invoke the built-in image-generator subagent (Nano Banana) ONCE to make exactly one image from the brief below.',
-      `Target aspect ratio: ${aspect}.`,
-      refLines,
-      'Brief:',
-      prompt,
-      '',
-      'After the image-generator subagent replies, output ONLY the exact absolute file path of the generated image on a single line and nothing else.',
-    ].join('\n')
-
-    const addDirs = [...new Set(absRefs.map((p) => path.dirname(p)))]
-    const args = [
-      '--disable-slash-commands',
-      '--model',
-      agyModel,
-      '--print-timeout',
-      '180s',
-      '--output-format',
-      'json',
-    ]
-    for (const d of addDirs) args.push('--add-dir', d)
-    // Put --print=<prompt> last so prompts beginning with '-' are never parsed as flags
-    args.push(`--print=${wrapperPrompt}`)
-
-    const raw = execFileSync(agyBin, args, {
-      cwd: tmpDir,
+    const args = ['-o', path.resolve(out), '-f', promptFile, '-a', aspect, '--json']
+    for (const r of refs) args.push('-r', path.resolve(r))
+    const raw = execFileSync(bin, args, {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       maxBuffer: 20 * 1024 * 1024,
     })
-
-    // Parse JSON payload (agy may print warnings before the final JSON line)
-    let respText = raw
-    let convId = null
-    for (const line of raw.split(/\r?\n/).reverse()) {
-      const trimmed = line.trim()
-      if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-        try {
-          const obj = JSON.parse(trimmed)
-          if (typeof obj.response === 'string') {
-            respText = obj.response
-            convId = obj.conversation_id || null
-            break
-          }
-        } catch {
-          // keep scanning
-        }
-      }
-    }
-
-    const matches = [...respText.matchAll(/(\/[^\s"'<>`]+\.(?:png|jpe?g|webp))/gi)].map((m) => m[1])
-    let imgPath = matches.reverse().find((p) => fs.existsSync(p))
-    // --print can occasionally return before the image-generator subagent finishes writing to the brain dir: poll up to 60s
-    if (!imgPath && convId) {
-      const deadline = Date.now() + 60_000
-      while (!imgPath && Date.now() < deadline) {
-        imgPath = findBrainImage(convId)
-        if (!imgPath) await new Promise((r) => setTimeout(r, 1000))
-      }
-    }
-    if (!imgPath || !fs.existsSync(imgPath)) {
-      throw new Error(`agy image-generator produced no readable image path. Response: ${respText.slice(0, 400)}`)
-    }
-
-    const srcBuf = fs.readFileSync(imgPath)
-    saveImageBuffer(srcBuf, guessMime(imgPath), out)
-    const elapsed_ms = Date.now() - t0
-    const dims = getImageDimensions(out)
-    return {
-      provider: 'agy',
-      model: 'antigravity:image-generator',
-      elapsed_ms,
-      width: dims.width,
-      height: dims.height,
-      out: path.resolve(out),
-      agy_conversation_id: convId || undefined,
-      agy_source: imgPath,
-    }
+    return JSON.parse(raw.trim())
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   }
