@@ -50,6 +50,8 @@ import { DRAWN_LOOK, GIRL_LOOK, parseHeroLook } from ${JSON.stringify(join(repo,
 import isoView, { pinQuality } from ${JSON.stringify(join(repo, 'themes/zelda/render/iso/view.ts'))}
 import { kitsFor, loadRealmArt } from ${JSON.stringify(join(repo, 'themes/zelda/render/iso/frontierArt/index.ts'))}
 import { loadMachineArt } from ${JSON.stringify(join(repo, 'themes/zelda/render/iso/machines.ts'))}
+import { loadThingsArt } from ${JSON.stringify(join(repo, 'themes/zelda/render/iso/things.ts'))}
+import { ensureFolkPack } from ${JSON.stringify(join(repo, 'themes/zelda/render/iso/folkPack.ts'))}
 import { mapDef } from ${JSON.stringify(join(repo, 'themes/zelda/engine/index.ts'))}
 import { setTreeCounts } from ${JSON.stringify(join(repo, 'themes/zelda/render/tree.ts'))}
 import { setSpriteOverrides } from ${JSON.stringify(join(repo, 'themes/zelda/render/sheet.ts'))}
@@ -672,10 +674,15 @@ function wild(luna = false) {
 function go(map, x, y, dir) { enterMap(world, s, map, '', ev, { x, y }); s.hero.dir = dir; s.hero.auto = null; s.mode = 'play'; s.dialog = null }
 // Several frames so fades (exit labels) settle and the clock moves.
 ;(async () => {
-  // (A realm's scenery is an art pack of its own, fetched when the view first needs it: the lab waits for it.)
-  await Promise.all(kitsFor(mapDef(world, s.map.id)).map(loadRealmArt))
-  // (So are the machines drawn by hand, part 25.)
-  await loadMachineArt()
+  // (A realm's scenery, base things, machines and folk packs are external art packs: the lab waits for them.)
+  const def = mapDef(world, s.map.id)
+  await Promise.all([
+    ...kitsFor(def).map(loadRealmArt),
+    loadThingsArt(),
+    loadMachineArt(),
+    ensureFolkPack('frontier-folk'),
+    ensureFolkPack('bosses-weights'),
+  ])
   if (q.get('t')) r.draw(s, ui, +q.get('t'))
   const frames = +(q.get('frames') || 40)
   for (let k = 0; k < frames; k++) {

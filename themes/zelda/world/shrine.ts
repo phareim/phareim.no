@@ -18,15 +18,22 @@ export const SHRINE: MapDef = {
   cells: {
     '1,0': {
       track: 'boss',
-      // He fell before the Gate in the Deep Lab was shut: the prism waits for it.
-      events: [{
-        when: { flags: ['boss'], not: ['gateShut'] },
-        lines: [
-          'THE STATIC KING FALLS. THE SUN PRISM FLICKERS ON ITS PEDESTAL, DARK.',
-          'HIS DOOR IS STILL OPEN: THE DEEP LAB, WEST IN THE WILDWOOD. SHUT IT, THEN COME BACK FOR THE PRISM.',
-        ],
-        set: 'king.warned',
-      }],
+      events: [
+        {
+          when: { notFlag: 'boss' },
+          lines: ['THE STATIC KING. HE DOES NOT SPEAK. THE STATIC IS HIS VOICE.'],
+          set: 'king.met',
+        },
+        // He fell before the Gate in the Deep Lab was shut: the prism waits for it.
+        {
+          when: { flags: ['boss'], not: ['gateShut'] },
+          lines: [
+            'THE STATIC KING FALLS. THE SUN PRISM FLICKERS ON ITS PEDESTAL, DARK.',
+            'HIS DOOR IS STILL OPEN: THE DEEP LAB, WEST IN THE WILDWOOD. SHUT IT, THEN COME BACK FOR THE PRISM.',
+          ],
+          set: 'king.warned',
+        },
+      ],
     },
     '2,1': { dark: true },
   },

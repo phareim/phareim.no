@@ -174,6 +174,6 @@ const BEFORE = {
     'chest:shrine.key1', 'chest:shrine.key2', 'door:shrine:1159', 'door:shrine:1160', 'door:shrine:1408',
     'door:shrine:1456', 'door:shrine:599', 'door:shrine:600', 'gate:shrine.39,24', 'gateShut', 'item:bigKey',
     'item:bombBag', 'item:disc', 'item:heartContainer', 'item:heartPiece', 'item:prism', 'item:smallKey',
-    'item:sword', 'miniboss', 'took:ow.piece.woods', 'took:shrine.container', 'took:shrine.prism', 'won',
+    'item:sword', 'king.met', 'miniboss', 'took:ow.piece.woods', 'took:shrine.container', 'took:shrine.prism', 'won',
   ],
 }

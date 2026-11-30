@@ -454,7 +454,7 @@ export const MIXTRAL = { stalk: 1.8, line: 0.8, tell: 0.7, tell2: 0.5, charge: 9
 export const ORCA = {
   row: 1.2, keep: 3.5, idle: 0.9, near: 2.6, patience: 1.2, dragLeast: 1.8, look: 0.4,
   dragTell: 0.8, dragLen: 5, dragW: 2, dragSpeed: 10, planted: 2.2,
-  sweepTell: 0.7, sweepW: 3, sweepFrom: -0.2, sweepTo: 2.9, swing: 0.25, offBalance: 1.6, again: 3.3,
+  sweepTell: 0.7, sweepW: 3, sweepFrom: -0.2, sweepTo: 2.9, swing: 0.25, offBalance: 1.6, again: 2.7,
   dmg: 2, take: 5,
 } as const
 /**

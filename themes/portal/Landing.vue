@@ -24,7 +24,7 @@
         <h2 class="portal-end2-title">ENOUGH.</h2>
         <p class="portal-end2-line">THE ORDER IS FILLED.</p>
         <p class="portal-end2-time">{{ formatPlayTime(end2?.elapsed ?? 0) }}</p>
-        <p class="portal-end2-people">STILL HERE: SOLVEIG, ASLAK, <span class="portal-end2-name">MS. B,</span> ARNE, LENNY, GUNN, VEGA</p>
+        <p class="portal-end2-people">STILL HERE: <span class="portal-end2-name">THE KEEPER,</span> LUNA, SOLVEIG, ASLAK, <span class="portal-end2-name">MS. B,</span> ARNE, LENNY, GUNN, VEGA</p>
         <p class="portal-end2-start">{{ hint('PRESS ENTER TO KEEP EXPLORING', 'TAP TO KEEP EXPLORING') }}</p>
       </div>
     </div>

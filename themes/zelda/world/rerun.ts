@@ -145,6 +145,8 @@ export const RERUN: MapDef = {
     lantern('pink', 48, 6),
     // THE DRIVE-IN: wagons facing east at the screen (5 tiles long on its timber legs at the lot's east edge, the evening's
     // picture showing through it, its marquee lit), the band's corner.
+    // Stage 2 note: `rerun_screen` is currently baked as a 1×5 N-S slab showing its +x (east) face; wait for a
+    // redrawn SE-facing screen sprite (and north- or west-edge lot flip) before moving this footprint or door `g`.
     prop('rerun_screen', 76.5, 10.5, { ...at(76, 8, 1, 5), shadow: { tall: 2.1, wide: 0.35, deep: 2.1 } }),
     ...[[64, 6], [64, 9], [64, 12], [68, 6], [68, 9], [68, 15], [72, 6], [72, 9], [72, 12]].map(([x, y]) => prop('rerun_station_wagon', x + 0.75, y + 0.65, at(x, y, 2))),
     prop('speaker', 72.5, 16.5, at(72, 16)),

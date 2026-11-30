@@ -243,14 +243,15 @@ export const MOOD: Record<RealmLook, Mood> = {
     particles: 'petals', colors: ['#ffb0e0', '#ffffff', '#b4e484'], count: 14, leaves: ['#7ad890', '#ff9ad4'],
     lamps: 0.85, glow: 0.6, lamp: ['#ffd23f', '#ffb13f'], raysColor: '#fff0c0', flies: { color: '#e8ff8a', light: '#b6ff4a', count: 10 }, life: ['butterflies', 'birds', 'fish'], hero: 0,
   },
-  // Crisp highland pasture: warm late-afternoon light, slate granite shade, cobalt tarn, hearth lanterns.
+  // Highland mountain pasture: warm amber/heather twilight dusk pre-Prism (distinct from Wildwood's cold night),
+  // opening into luminous golden late-summer Norwegian highland daylight once the Sun Prism restores the day.
   seter: {
-    sky: ['#2b3e7c', '#f4a878'], water: '#16468a', haze: 0.75, hazeColor: '#e8c4a0', hazeMix: 0.6,
-    mist: 0.18, mistColor: '#98a8d8', clear: 0, rays: 0.65,
-    ambient: [1.04, 1.06, 0.96], sun: [1.1, 1.0, 0.82], shadowLength: 1.25, shadowColor: '#4a4688',
-    particles: 'petals', colors: ['#fff0b8', '#e4d88a', '#ffffff'], count: 16, leaves: ['#d8bc58', '#78a850'],
-    lamps: 0.95, glow: 0.65, lamp: ['#ffb13f', '#ffd23f'], raysColor: '#ffe0a0',
-    flies: { color: '#ffe88a', light: '#ffb13f', count: 8 }, life: ['birds', 'butterflies', 'fish'], hero: 0.15,
+    sky: ['#24194a', '#e87a64'], water: '#15346e', haze: 1.05, hazeColor: '#d98878', hazeMix: 0.68,
+    mist: 0.36, mistColor: '#8e6c9c', clear: 0, rays: 0.85,
+    ambient: [0.88, 0.78, 0.82], sun: [1.14, 0.86, 0.66], shadowLength: 1.5, shadowColor: '#3f2e6e',
+    particles: 'petals', colors: ['#ffe6a8', '#e0b878', '#f0c8e0'], count: 16, leaves: ['#d8aa50', '#709848'],
+    lamps: 1.15, glow: 0.85, lamp: ['#ffb13f', '#ffd23f'], raysColor: '#ffbe78',
+    flies: { color: '#ffe48a', light: '#ffb13f', count: 12 }, life: ['birds', 'butterflies', 'fish'], hero: 0.32,
   },
 }
 

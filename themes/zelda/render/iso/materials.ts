@@ -688,8 +688,8 @@ export const LOOK_SHEETS: Record<RealmLook, Partial<Record<Material, () => Sheet
     shingles: () => shingles(251, ramp('#1e2440', '#3a4466', '#465276', '#546088', '#6e7ca4')),
   },
   seter: {
-    // Warm olive-gold highland tussock pasture, tan sheep-track stones, lichen granite cliff face, red timber seter walls.
-    grass: () => lawn({ ramp: ramp('#324e2a', '#486a34', '#62863e', '#8ca64a', '#c8c860'), blades: 12, bloom: [rgb('#ffd860'), rgb('#b86ca0')], blooms: 6, seed: 257 }),
+    // Warm olive-gold highland tussock pasture with heather blooms, tan sheep-track stones, lichen granite cliff face, red timber seter walls.
+    grass: () => lawn({ ramp: ramp('#2e4828', '#446432', '#5e803c', '#86a048', '#c4be5c'), blades: 12, bloom: [rgb('#ffd260'), rgb('#c868a8')], blooms: 6, seed: 257 }),
     cobbles: () => paving({ ramp: ramp('#504238', '#86725a', '#9c866a', '#b29a7c', '#ccb696'), across: 8, moss: ramp('#4a6a34', '#728e42'), seed: 263 }),
     sand: () => sand(269, ramp('#6c5c4e', '#8a7662', '#a69076', '#c6b092')),
     rockface: () => paving({ ramp: ramp('#2a283c', '#4c4a62', '#605e76', '#76748c', '#9896ae'), across: 8, moss: ramp('#5e7c44', '#8ea858'), light: { x: -0.45, y: 0.89 }, seed: 271 }),

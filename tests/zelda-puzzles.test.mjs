@@ -624,7 +624,7 @@ describe('the older maps', () => {
     // only lumen tubes (Relight the Sign): the rules run, its combat stays as it was.
     const PUZZLE_REALMS = new Set(['yulefjord', 'stillsand'])
     // (The maps as they stood when the rules came: a map built since brings what it needs.)
-    const OLDER = ['overworld', 'shrine', 'hut', 'shop', 'cave', 'arcade', 'vip', 'home', 'wildwood', 'mossa', 'radio', 'lab1', 'lab1b', 'deep1', 'deep2', 'turnroom',
+    const OLDER = ['overworld', 'shrine', 'hut', 'shop', 'cave', 'arcade', 'vip', 'home', 'wildwood', 'mossa', 'radio', 'lab1', 'lab1b', 'deep1', 'deep2',
       'seterfell', 'fellcave', 'seacave', 'sporelight', 'sporeunder', 'makersbox', 'rerun', 'bombshelter', 'lumenby', 'unionhall', 'fogstage', 'understage', 'underglow1', 'underglow2', 'underglow3']
     for (const id of OLDER) {
       const def = Z.WORLD.maps[id]

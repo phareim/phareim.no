@@ -477,6 +477,45 @@ describe('the Turn Room', () => {
       assert.ok(granted + refused > 300 && granted > 100 && refused > 20 && north < 3, said)
     }
   })
+
+  it('hosts THE LIGHT TURN east of its middle floor: mirror + dual-view beam receivers open the vault while view blocks shield from the eye turret', () => {
+    const s = start('flat')
+    // Cross the diamond row in 8-bit and walk through the east doorway into cell 1,0 (THE LIGHT TURN).
+    assert.ok(walkTo(s, 7.5, 6.5))
+    assert.ok(walkTo(s, 17.5, 6.5))
+    for (let i = 0; i < 60 && s.scroll; i++) Z.stepGame(Z.WORLD, s, 1 / 60, inp())
+    assert.equal(s.zoneIndex, 1, 'entered THE LIGHT TURN')
+    // Before turning the mirror at (23, 8): beam bounces south into the wall, neither receiver is lit, gate stays shut.
+    run(Z.WORLD, s, 5, {})
+    assert.ok(!s.flags['turnroom.left'] && !s.flags['turnroom.right'])
+    assert.equal(at(s, 29, 8), 'X', 'vault gate starts shut')
+    // Eye turret at (26.5, 6.5) is shielded west along row 6 by □ at (24, 6) in 8-bit, and sees through it in iso;
+    // ◇ at (24, 7) does the reverse (rays start just outside the statue's own I tile).
+    assert.equal(Z.lineClear(Z.WORLD, s.map, 25.9, 6.5, 22.5, 6.5), false, '□ shields row 6 in 8-bit')
+    assert.equal(Z.lineClear(Z.WORLD, s.map, 25.9, 6.9, 23.5, 7.6), true, '◇ is down in 8-bit')
+    assert.equal(Z.setViewRule(s, 'iso'), true)
+    assert.equal(Z.lineClear(Z.WORLD, s.map, 25.9, 6.5, 22.5, 6.5), true, '□ is down in iso')
+    assert.equal(Z.lineClear(Z.WORLD, s.map, 25.9, 6.9, 23.5, 7.6), false, '◇ shields the mirror lane in iso')
+    // Walk to the mirror at (23, 8) and turn it from μ to ν with the blade (invuln guards the scripted walk).
+    Object.assign(s.hero, { x: 22.5, y: 8.5, dir: 'right', invuln: 5 })
+    run(Z.WORLD, s, 12, { aPress: true, a: true })
+    assert.equal(at(s, 23, 8), 'ν', 'mirror turned toward the prism')
+    // In iso, □ lowers so the east receiver lights while ◇ keeps the west receiver dark; gate stays shut.
+    run(Z.WORLD, s, 6, {})
+    assert.equal(!!s.flags['turnroom.right'], true, 'east receiver lit in iso')
+    assert.equal(!!s.flags['turnroom.left'], false, 'west receiver blocked by ◇ in iso')
+    assert.equal(at(s, 29, 8), 'X', 'gate waits for both receivers')
+    // Flip to 8-bit: ◇ lowers, west receiver lights, and the vault gate opens.
+    assert.equal(Z.setViewRule(s, 'flat'), true)
+    run(Z.WORLD, s, 6, {})
+    assert.equal(!!s.flags['turnroom.left'], true, 'west receiver lit in 8-bit')
+    assert.equal(at(s, 29, 8), '.', 'vault gate opened')
+    // Claim the 50-bit chest inside the vault.
+    Object.assign(s.hero, { x: 29.5, y: 7.4, dir: 'up', invuln: 5 })
+    run(Z.WORLD, s, 2, { aPress: true, a: true })
+    assert.ok(s.flags['chest:turnroom.beam'], 'vault chest opened')
+    assert.equal(s.inv.bits, 50)
+  })
 })
 
 // ---- the moment of the turn ---------------------------------------------------------------------------------

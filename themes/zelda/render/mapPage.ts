@@ -28,7 +28,8 @@ import {
 } from './corner'
 import {
   chartInks, chartLayer, chartMarks, chartNight, chartPixels, chartTally, dimInk, drawChartMarks, hasChart,
-  landPasses, nightLevel, stampMark, tileRank, MARK_ART, MARK_INKS, WORLD_SHORT, type Box, type ChartMark, type ChartView, type MarkInks,
+  HERO_BODY, HERO_CORE, landPasses, nightLevel, stampMark, tileRank, MARK_ART, MARK_INKS, WORLD_SHORT,
+  type Box, type ChartMark, type ChartView, type MarkInks,
 } from './worldMap'
 
 type G = CanvasRenderingContext2D
@@ -1069,8 +1070,8 @@ export function glyphPicture(kind: LegendKind, iso: boolean): CornerPicture {
   const size = legendGlyphSize(kind, iso)
   const B = new Buf(size.w, size.h)
   const put = (x: number, y: number, c: string) => B.set(x, y, c)
-  // (`P` is pink in the hero's art and pale in the door's.)
-  const pal = { ...MARK_INKS, G: SKIN.prize, C: SKIN.cool, K: SKIN.outline, ...(kind === 'hero' ? { P: SKIN.hot } : {}) }
+  // (`P` is cyan in the hero's art and pale in the door's; `W` is the hero's crisp white core.)
+  const pal = { ...MARK_INKS, G: SKIN.prize, C: SKIN.cool, K: SKIN.outline, ...(kind === 'hero' ? { P: HERO_BODY, W: HERO_CORE } : {}) }
   if (kind === 'pip') stampMark(put, MARK_ART.socket, 1, 1, pal, SKIN.outline)
   else if (kind === 'door') stampMark(put, MARK_ART.door, 1, 1, pal, SKIN.outline)
   else if (kind === 'pass') stampMark(put, MARK_ART.gate, 1, 1, pal, SKIN.outline)
@@ -1164,16 +1165,17 @@ export function worldPicture(world: World, s: GameState, o: { k: number; density
   }
   let pip: Box | null = null
   if (here) {
-    // Two L of pink in a ring of ink, inside the frame; on a land too low or narrow for the ring, the pink alone.
+    // High-contrast cyan pip with white core in a ring of ink, inside the frame; on a tiny land, the cyan alone.
     const inside = Math.min(here.w, here.h) - 2 * f
     const ringed = inside >= 4 * f
     const side = ringed ? 4 * f : Math.min(2 * f, inside)
     const at = (v: number, from: number, size: number) => Math.max(from + f, Math.min(from + size - f - side, from + Math.round(v / k) - Math.floor(side / 2)))
     pip = { x: at(o.here.x, here.x, here.w), y: at(o.here.y, here.y, here.h), w: side, h: side }
-    if (!ringed) fill(pip, SKIN.hot)
+    if (!ringed) fill(pip, HERO_BODY)
     else for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
       if ((i === 0 || i === 3) && (j === 0 || j === 3)) continue
-      fill({ x: pip.x + i * f, y: pip.y + j * f, w: f, h: f }, i === 0 || j === 0 || i === 3 || j === 3 ? SKIN.outline : SKIN.hot)
+      const rim = i === 0 || j === 0 || i === 3 || j === 3
+      fill({ x: pip.x + i * f, y: pip.y + j * f, w: f, h: f }, rim ? SKIN.outline : i === 1 && j === 1 ? HERO_CORE : HERO_BODY)
     }
   }
   return Object.assign(B, { lands, pip })
@@ -1358,7 +1360,7 @@ export function drawMapPage(g: G, world: World, s: GameState, vw: number, vh: nu
   for (const e of p.legend?.entries ?? []) {
     const glyph = glyphPicture(e.kind, iso)
     blit(g, glyph, e.x, e.y + Math.floor((LINE - glyph.h) / 2), 1)
-    if (e.text) text(e.text, e.x + glyph.w + 2, e.y, e.kind === 'hero' ? SKIN.hot : SKIN.dim)
+    if (e.text) text(e.text, e.x + glyph.w + 2, e.y, e.kind === 'hero' ? HERO_BODY : SKIN.dim)
   }
   if (p.world && c.world) {
     const pic = worldPicture(world, s, { k: p.world.k, density: f, here: c.world })

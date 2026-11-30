@@ -9,7 +9,7 @@
 //   node scripts/zelda-lab/art-pack.mjs unpack <group> [<out.json>]
 //   node scripts/zelda-lab/art-pack.mjs unpack --kit <kit> [<out.json>]
 //
-// <group> is a pack: stalls, machines, or a realm kit (coast fjord fogstage landing meadow quarry rerun seter
+// <group> is a pack: things, stalls, machines, or a realm kit (coast fjord fogstage landing meadow quarry rerun seter
 // sporelight stillsand underglow; a kit's pack holds its realm's gate arches too). Without --from-json the table is
 // the old TS table while it is in the tree, else the pinned pack's (lib/artcache.mjs, the .art-cache).
 // --kit takes a table of one frontierArt/ kit module (kit-bake.mjs, frontier-art.mjs) and puts it into its pack(s):

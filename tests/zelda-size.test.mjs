@@ -18,11 +18,11 @@ const esbuild = require('esbuild')
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../themes/zelda')
 
 /**
- * The ceilings: about a tenth over what the view measured on 2026-11-27, when the dungeons' drawn bosses left for their
- * maps' chunk (1.36 MB and 447 KB gzip, from 1.47 MB and 472 KB). The dungeons' fights and painters are still in it.
+ * The ceilings: about 15% over what the view measured on 2026-11-30 after migrating `thingArt.ts` (part 23,
+ * roadside & ferry) into the pinned `things` PNG art pack (894 KB min and 310 KB gzip, down from 1.39 MB / 456 KB).
  */
-const MAX_MIN = 1_500_000
-const MAX_GZIP = 490_000
+const MAX_MIN = 1_050_000
+const MAX_GZIP = 360_000
 
 let out
 before(async () => {

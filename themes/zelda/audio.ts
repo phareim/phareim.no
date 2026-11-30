@@ -957,75 +957,11 @@ export function spcEchoTime(bpm: number): number {
 
 const SPC_DRUM_SECONDS: Record<SpcDrum, number> = { kick: 0.26, snare: 0.3, hat: 0.07, openHat: 0.34, tom: 0.36 }
 
-/**
- * One drum of the 16-bit kit as a mono sample, peak 0.9, ending on silence.
- * The same every time (its noise is seeded), so the kit is data, not chance.
- */
-export function renderSpcDrum(name: SpcDrum, rate = SPC_RATE): Float32Array {
-  const n = Math.max(8, Math.floor(rate * SPC_DRUM_SECONDS[name]))
-  const out = new Float32Array(n)
-  let seed = 0x2f6e2b1 + name.length * 7919
-  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2147483648 - 1 }
-  const TAU = Math.PI * 2
-  // One-pole lowpass states; a highpass is the input minus its lowpass.
-  let lpA = 0
-  let lpB = 0
-  let ph = 0
-  let ph2 = 0
-  const pole = (hzCut: number) => 1 - Math.exp(-TAU * hzCut / rate)
-  // The six squares of a drum machine's cymbal, pushed up into the hat's range.
-  const metal = [205.3, 304.4, 369.6, 522.7, 540, 800].map(f => f * 11.5)
-  for (let i = 0; i < n; i++) {
-    const t = i / rate
-    let v = 0
-    if (name === 'kick') {
-      // The beater's click, then a body that falls from 165 Hz and settles near 58: low, but where a small speaker still has it.
-      ph += TAU * (58 + 107 * Math.exp(-t / 0.03)) / rate
-      lpA += pole(2600) * (rnd() - lpA)
-      v = Math.tanh(1.5 * (Math.sin(ph) * Math.exp(-t / 0.045) + lpA * 0.5 * Math.exp(-t / 0.004)))
-    } else if (name === 'snare') {
-      // A shell (two detuned modes) under the wires (noise with the bottom taken out).
-      ph += TAU * (176 + 70 * Math.exp(-t / 0.018)) / rate
-      ph2 += TAU * 331 / rate
-      const x = rnd()
-      lpA += pole(900) * (x - lpA)
-      lpB += pole(7200) * (x - lpA - lpB)
-      const wires = lpB * (0.75 * Math.exp(-t / 0.07) + 0.4 * Math.exp(-t / 0.014))
-      v = Math.sin(ph) * 0.62 * Math.exp(-t / 0.05) + Math.sin(ph2) * 0.22 * Math.exp(-t / 0.03) + wires * 1.5
-    } else if (name === 'tom') {
-      ph += TAU * (112 + 74 * Math.exp(-t / 0.045)) / rate
-      lpA += pole(1800) * (rnd() - lpA)
-      v = Math.sin(ph) * Math.exp(-t / 0.11) + lpA * 0.4 * Math.exp(-t / 0.008)
-    } else {
-      let m = 0
-      for (const f of metal) m += Math.sin(TAU * f * t) >= 0 ? 1 : -1
-      const x = m / 6 * 0.65 + rnd() * 0.45
-      lpA += pole(6500) * (x - lpA)
-      const hp = x - lpA
-      lpB += pole(5000) * (hp - lpB)
-      v = (hp - lpB) * (name === 'hat' ? Math.exp(-t / 0.011) : 0.8 * Math.exp(-t / 0.085) + 0.2 * Math.exp(-t / 0.012))
-    }
-    out[i] = v
-  }
-  // End on silence, and bring the peak to 0.9.
-  const fade = Math.min(n, Math.floor(rate * 0.004))
-  for (let i = 0; i < fade; i++) out[n - 1 - i] = out[n - 1 - i]! * (i / fade)
-  let peak = 0
-  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(out[i]!))
-  if (peak > 0) for (let i = 0; i < n; i++) out[i] = out[i]! * (0.9 / peak)
-  return out
-}
+/** The codec's four predictors: how much of the last two samples each one expects to hear again. */
+const BRR_FILTERS: readonly (readonly [number, number])[] = [[0, 0], [15 / 16, 0], [61 / 32, -15 / 16], [115 / 64, -13 / 16]]
 
-// ---- the chip's samples -------------------------------------------------------
-//
-// The SNES played recordings: a second or less of an instrument, its sustained
-// part looped, repitched by playing it faster or slower. That is where the
-// sound comes from: a tone that speaks (breath, a pluck, a lip finding the
-// note), a body whose resonances move with the pitch, and the grain of the
-// chip's codec. Each instrument here is "recorded" once per octave or so, in
-// code: the sustained part is laid out as a spectrum and turned into a loop
-// that closes on itself, the attack is the same loop with another colour that
-// fades, a pitch that arrives and a burst of noise on top.
+/** How much of the codec's error is kept (1 = the chip's own grain). */
+export const SPC_GRAIN = 1
 
 export type SpcVoice = SpcLead | SpcBass | SpcArp | SpcPad
 
@@ -1081,105 +1017,390 @@ export function spcRoot(voice: SpcVoice, midi: number): number {
 /** Nothing in a recording sits above this (Hz): played half an octave up it still fits under the browser's own limit. */
 const SPC_TOP = 11000
 
-/** In-place FFT (radix 2), for turning a spectrum into a loop. */
-function fft(re: Float32Array, im: Float32Array): void {
-  const n = re.length
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1
-    for (; j & bit; bit >>= 1) j ^= bit
-    j ^= bit
-    if (i < j) {
-      const a = re[i]!; re[i] = re[j]!; re[j] = a
-      const b = im[i]!; im[i] = im[j]!; im[j] = b
-    }
-  }
-  const cos = new Float32Array(n / 2)
-  const sin = new Float32Array(n / 2)
-  for (let k = 0; k < n / 2; k++) { cos[k] = Math.cos(2 * Math.PI * k / n); sin[k] = -Math.sin(2 * Math.PI * k / n) }
-  for (let len = 2; len <= n; len <<= 1) {
-    const half = len >> 1
-    const stride = n / len
-    for (let i = 0; i < n; i += len) {
-      for (let k = 0; k < half; k++) {
-        const wr = cos[k * stride]!
-        const wi = sin[k * stride]!
-        const a = i + k
-        const b = a + half
-        const xr = re[b]! * wr - im[b]! * wi
-        const xi = re[b]! * wi + im[b]! * wr
-        re[b] = re[a]! - xr; im[b] = im[a]! - xi
-        re[a] = re[a]! + xr; im[a] = im[a]! + xi
-      }
-    }
-  }
-}
-
-/** A spectrum to be turned into a loop of `n` samples: partials and bands of air are laid into it. */
-interface Spectrum {
-  mag: Float32Array
-  /** A partial at `f` Hz. `cents` is how far its players spread either side: 0 for one player, 20 and more for a section. */
-  tone(f: number, amp: number, cents?: number): void
-  /** Noise between two frequencies, `level` loud against a partial of 1. */
-  air(level: number, lo: number, hi: number): void
-}
-
-function spectrum(n: number, rate: number): Spectrum {
-  const mag = new Float32Array(n / 2)
-  const bin = rate / n
-  return {
-    mag,
-    tone(f, amp, cents = 0) {
-      if (f >= SPC_TOP || f < bin || amp <= 0) return
-      const sigma = f * (Math.pow(2, cents / 1200) - 1)
-      const mid = Math.round(f / bin)
-      if (sigma < bin * 0.6) { mag[mid] = mag[mid]! + amp; return }
-      // A bell curve of neighbours with the partial's power shared between them.
-      const reach = Math.ceil(sigma * 3 / bin)
-      let power = 0
-      for (let d = -reach; d <= reach; d++) power += Math.exp(-(((mid + d) * bin - f) ** 2) / (sigma * sigma))
-      const scale = amp / Math.sqrt(power)
-      for (let d = -reach; d <= reach; d++) {
-        const k = mid + d
-        if (k >= 1 && k < n / 2) mag[k] = mag[k]! + scale * Math.exp(-0.5 * ((k * bin - f) ** 2) / (sigma * sigma))
-      }
-    },
-    air(level, lo, hi) {
-      const a = Math.max(1, Math.ceil(lo / bin))
-      const b = Math.min(n / 2 - 1, Math.floor(Math.min(hi, SPC_TOP) / bin))
-      let power = 0
-      for (let k = a; k <= b; k++) power += Math.sin(Math.PI * (k - a + 0.5) / (b - a + 1)) ** 2
-      const scale = level * Math.sqrt(2 / Math.max(1e-9, power))
-      for (let k = a; k <= b; k++) mag[k] = mag[k]! + scale * Math.sin(Math.PI * (k - a + 0.5) / (b - a + 1))
-    },
-  }
+interface SpcSynthConfig {
+  waves: Record<SpcWave, readonly number[]>
+  drums: Record<SpcDrum, number>
+  samples: Record<SpcVoice, { roots: readonly number[]; size: number; attack: number }>
+  top: number
+  grain: number
+  brr: readonly (readonly [number, number])[]
 }
 
 /**
- * The loop a spectrum makes. Each bin's phase comes from its number alone, so
- * two spectra over the same partials stay in step and one can fade into the
- * other without the two cancelling.
+ * Self-contained pure SPC700 synthesis core (zero closed-over module symbols so `toString()` stays valid after
+ * minification and runs identically on the main thread and inside an inline Blob Web Worker).
  */
-function loopOf(mag: Float32Array): Float32Array {
-  const n = mag.length * 2
-  const re = new Float32Array(n)
-  const im = new Float32Array(n)
-  for (let k = 1; k < n / 2; k++) {
-    const m = mag[k]!
-    if (!m) continue
-    let h = Math.imul(k, 0x9e3779b1)
-    h ^= h >>> 15
-    h = Math.imul(h, 0x85ebca77)
-    h ^= h >>> 13
-    const phase = 2 * Math.PI * (h >>> 0) / 4294967296
-    re[k] = m / 2 * Math.cos(phase); im[k] = m / 2 * Math.sin(phase)
-    re[n - k] = re[k]!; im[n - k] = -im[k]!
+function spcSynthCore(cfg: SpcSynthConfig) {
+  const noteHz = (m: number): number => 440 * Math.pow(2, (m - 69) / 12)
+  const bump = (x: number, at: number, wide: number) => Math.exp(-0.5 * ((x - at) / wide) ** 2)
+  const roll = (x: number, at: number, steep: number) => 1 / (1 + Math.pow(x / at, steep))
+
+  function renderSpcDrum(name: SpcDrum, rate: number): Float32Array {
+    const n = Math.max(8, Math.floor(rate * cfg.drums[name]))
+    const out = new Float32Array(n)
+    let seed = 0x2f6e2b1 + name.length * 7919
+    const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2147483648 - 1 }
+    const TAU = Math.PI * 2
+    let lpA = 0
+    let lpB = 0
+    let ph = 0
+    let ph2 = 0
+    const pole = (hzCut: number) => 1 - Math.exp(-TAU * hzCut / rate)
+    const metal = [205.3, 304.4, 369.6, 522.7, 540, 800].map(f => f * 11.5)
+    for (let i = 0; i < n; i++) {
+      const t = i / rate
+      let v = 0
+      if (name === 'kick') {
+        ph += TAU * (58 + 107 * Math.exp(-t / 0.03)) / rate
+        lpA += pole(2600) * (rnd() - lpA)
+        v = Math.tanh(1.5 * (Math.sin(ph) * Math.exp(-t / 0.045) + lpA * 0.5 * Math.exp(-t / 0.004)))
+      } else if (name === 'snare') {
+        ph += TAU * (176 + 70 * Math.exp(-t / 0.018)) / rate
+        ph2 += TAU * 331 / rate
+        const x = rnd()
+        lpA += pole(900) * (x - lpA)
+        lpB += pole(7200) * (x - lpA - lpB)
+        const wires = lpB * (0.75 * Math.exp(-t / 0.07) + 0.4 * Math.exp(-t / 0.014))
+        v = Math.sin(ph) * 0.62 * Math.exp(-t / 0.05) + Math.sin(ph2) * 0.22 * Math.exp(-t / 0.03) + wires * 1.5
+      } else if (name === 'tom') {
+        ph += TAU * (112 + 74 * Math.exp(-t / 0.045)) / rate
+        lpA += pole(1800) * (rnd() - lpA)
+        v = Math.sin(ph) * Math.exp(-t / 0.11) + lpA * 0.4 * Math.exp(-t / 0.008)
+      } else {
+        let m = 0
+        for (const f of metal) m += Math.sin(TAU * f * t) >= 0 ? 1 : -1
+        const x = m / 6 * 0.65 + rnd() * 0.45
+        lpA += pole(6500) * (x - lpA)
+        const hp = x - lpA
+        lpB += pole(5000) * (hp - lpB)
+        v = (hp - lpB) * (name === 'hat' ? Math.exp(-t / 0.011) : 0.8 * Math.exp(-t / 0.085) + 0.2 * Math.exp(-t / 0.012))
+      }
+      out[i] = v
+    }
+    const fade = Math.min(n, Math.floor(rate * 0.004))
+    for (let i = 0; i < fade; i++) out[n - 1 - i] = out[n - 1 - i]! * (i / fade)
+    let peak = 0
+    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(out[i]!))
+    if (peak > 0) for (let i = 0; i < n; i++) out[i] = out[i]! * (0.9 / peak)
+    return out
   }
-  fft(re, im)
-  return re
+
+  function fft(re: Float32Array, im: Float32Array): void {
+    const n = re.length
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1
+      for (; j & bit; bit >>= 1) j ^= bit
+      j ^= bit
+      if (i < j) {
+        const a = re[i]!; re[i] = re[j]!; re[j] = a
+        const b = im[i]!; im[i] = im[j]!; im[j] = b
+      }
+    }
+    const cos = new Float32Array(n / 2)
+    const sin = new Float32Array(n / 2)
+    for (let k = 0; k < n / 2; k++) { cos[k] = Math.cos(2 * Math.PI * k / n); sin[k] = -Math.sin(2 * Math.PI * k / n) }
+    for (let len = 2; len <= n; len <<= 1) {
+      const half = len >> 1
+      const stride = n / len
+      for (let i = 0; i < n; i += len) {
+        for (let k = 0; k < half; k++) {
+          const wr = cos[k * stride]!
+          const wi = sin[k * stride]!
+          const a = i + k
+          const b = a + half
+          const xr = re[b]! * wr - im[b]! * wi
+          const xi = re[b]! * wi + im[b]! * wr
+          re[b] = re[a]! - xr; im[b] = im[a]! - xi
+          re[a] = re[a]! + xr; im[a] = im[a]! + xi
+        }
+      }
+    }
+  }
+
+  function spectrum(n: number, rate: number) {
+    const mag = new Float32Array(n / 2)
+    const bin = rate / n
+    return {
+      mag,
+      tone(f: number, amp: number, cents = 0) {
+        if (f >= cfg.top || f < bin || amp <= 0) return
+        const sigma = f * (Math.pow(2, cents / 1200) - 1)
+        const mid = Math.round(f / bin)
+        if (sigma < bin * 0.6) { mag[mid] = mag[mid]! + amp; return }
+        const reach = Math.ceil(sigma * 3 / bin)
+        let power = 0
+        for (let d = -reach; d <= reach; d++) power += Math.exp(-(((mid + d) * bin - f) ** 2) / (sigma * sigma))
+        const scale = amp / Math.sqrt(power)
+        for (let d = -reach; d <= reach; d++) {
+          const k = mid + d
+          if (k >= 1 && k < n / 2) mag[k] = mag[k]! + scale * Math.exp(-0.5 * ((k * bin - f) ** 2) / (sigma * sigma))
+        }
+      },
+      air(level: number, lo: number, hi: number) {
+        const a = Math.max(1, Math.ceil(lo / bin))
+        const b = Math.min(n / 2 - 1, Math.floor(Math.min(hi, cfg.top) / bin))
+        let power = 0
+        for (let k = a; k <= b; k++) power += Math.sin(Math.PI * (k - a + 0.5) / (b - a + 1)) ** 2
+        const scale = level * Math.sqrt(2 / Math.max(1e-9, power))
+        for (let k = a; k <= b; k++) mag[k] = mag[k]! + scale * Math.sin(Math.PI * (k - a + 0.5) / (b - a + 1))
+      },
+    }
+  }
+
+  function loopOf(mag: Float32Array): Float32Array {
+    const n = mag.length * 2
+    const re = new Float32Array(n)
+    const im = new Float32Array(n)
+    for (let k = 1; k < n / 2; k++) {
+      const m = mag[k]!
+      if (!m) continue
+      let h = Math.imul(k, 0x9e3779b1)
+      h ^= h >>> 15
+      h = Math.imul(h, 0x85ebca77)
+      h ^= h >>> 13
+      const phase = 2 * Math.PI * (h >>> 0) / 4294967296
+      re[k] = m / 2 * Math.cos(phase); im[k] = m / 2 * Math.sin(phase)
+      re[n - k] = re[k]!; im[n - k] = -im[k]!
+    }
+    fft(re, im)
+    return re
+  }
+
+  function renderSpcSample(name: SpcVoice, root: number, rate: number): SpcSample {
+    const spec = cfg.samples[name]
+    const n = 1 << spec.size
+    const bin = rate / n
+    const f = Math.max(1, Math.round(noteHz(root) / bin)) * bin
+    const rest = spectrum(n, rate)
+    const bite = spectrum(n, rate)
+    const each = (max: number, lay: (k: number, kf: number) => void) => { for (let k = 1; k <= max && k * f < cfg.top; k++) lay(k, k * f) }
+    const table = (s: ReturnType<typeof spectrum>, amps: readonly number[], scale: (k: number) => number = () => 1) => amps.forEach((a, i) => s.tone((i + 1) * f, a * scale(i + 1)))
+    let fade = (t: number) => Math.exp(-t / 0.1)
+    let scoop: [number, number] = [0, 0]
+    let chiff: [number, number, number] = [0, 1000, 0.01]
+    let rise = 0
+
+    switch (name) {
+      case 'flute':
+      case 'pan': {
+        const pipes = name === 'pan'
+        table(rest, cfg.waves[name])
+        rest.air(pipes ? 0.085 : 0.04, 1600, 8000)
+        table(bite, cfg.waves[name], k => (k === 1 ? 0.8 : 0.35))
+        bite.air(pipes ? 0.34 : 0.17, 1600, 8000)
+        fade = t => Math.exp(-t / 0.045)
+        scoop = pipes ? [-28, 0.055] : [-16, 0.045]
+        chiff = [pipes ? 0.75 : 0.45, Math.max(1500, Math.min(5200, f * 2.2)), 0.028]
+        rise = pipes ? 0.03 : 0.04
+        break
+      }
+      case 'reed': {
+        const body = (kf: number) => 0.3 + bump(kf, 1050, 330) + 0.35 * bump(kf, 2600, 520)
+        each(24, (k, kf) => rest.tone(kf, Math.pow(k, -0.5) * body(kf) * roll(kf, 2600, 3)))
+        each(24, (k, kf) => bite.tone(kf, Math.pow(k, -0.5) * body(kf) * roll(kf, 6500, 3) * (kf > 1500 ? 2 : 1)))
+        rest.air(0.012, 2200, 6500)
+        bite.air(0.05, 2200, 6500)
+        fade = t => Math.exp(-t / 0.028)
+        scoop = [9, 0.03]
+        chiff = [0.1, 3000, 0.012]
+        rise = 0.018
+        break
+      }
+      case 'brass': {
+        each(28, (_, kf) => rest.tone(kf, roll(kf, 800, 2.6) * (1 + 0.5 * bump(kf, 1150, 450)), 5))
+        each(28, (_, kf) => bite.tone(kf, roll(kf, 1900, 2.3) * (1 + 0.5 * bump(kf, 1150, 450)), 5))
+        fade = t => (t < 0.045 ? 0.25 + 0.75 * t / 0.045 : Math.exp(-(t - 0.045) / 0.085))
+        scoop = [-22, 0.04]
+        chiff = [0.08, 2400, 0.015]
+        rise = 0.028
+        break
+      }
+      case 'keys': {
+        table(rest, [1, 0.3, 0.1, 0.05, 0.02])
+        table(bite, [1, 0.85, 0.5, 0.36, 0.2, 0.12, 0.07])
+        bite.tone(f * 7, 0.1)
+        bite.tone(f * 10, 0.03)
+        fade = t => Math.exp(-t / 0.1)
+        chiff = [0.07, 1200, 0.006]
+        break
+      }
+      case 'chime': {
+        rest.tone(f, 1)
+        rest.tone(f + bin, 0.35)
+        for (const [ratio, a] of [[2.5, 0.3], [4.5, 0.12], [6, 0.05]] as const) rest.tone(f * ratio, a)
+        bite.tone(f, 1)
+        bite.tone(f + bin, 0.35)
+        for (const [ratio, a] of [[2.5, 0.9], [4.5, 0.7], [6, 0.4], [8, 0.16], [10.5, 0.06]] as const) bite.tone(f * ratio, a)
+        fade = t => Math.exp(-t / 0.2)
+        chiff = [0.1, 6000, 0.004]
+        break
+      }
+      case 'glass': {
+        rest.tone(f, 1)
+        rest.tone(f + bin, 0.3)
+        for (const [ratio, a] of [[3, 0.07], [4, 0.04]] as const) rest.tone(f * ratio, a)
+        bite.tone(f, 1)
+        bite.tone(f + bin, 0.3)
+        for (const [ratio, a] of [[2, 0.45], [4, 0.6], [5, 0.3], [7, 0.2], [8, 0.1]] as const) bite.tone(f * ratio, a)
+        fade = t => Math.exp(-t / 0.11)
+        break
+      }
+      case 'harp': {
+        each(8, (k, kf) => rest.tone(kf, (k % 2 ? 1 : 0.7) / Math.pow(k, 2.3)))
+        table(bite, cfg.waves.harp)
+        fade = t => Math.exp(-t / 0.1)
+        chiff = [0.14, 2500, 0.005]
+        break
+      }
+      case 'mallet': {
+        rest.tone(f, 1)
+        rest.tone(f * 4, 0.03)
+        bite.tone(f, 1)
+        bite.tone(f * 4, 0.5)
+        bite.tone(f * 9.2, 0.18)
+        fade = t => Math.exp(-t / 0.03)
+        chiff = [0.3, 900, 0.006]
+        break
+      }
+      case 'strings': {
+        each(30, (k, kf) => rest.tone(kf, Math.pow(k, -1.15) * roll(kf, 2500, 2), 24))
+        rest.air(0.016, 2500, 7500)
+        break
+      }
+      case 'choir': {
+        const mouth = (kf: number) => 0.45 + bump(kf, 720, 150) + 0.75 * bump(kf, 1150, 170) + 0.3 * bump(kf, 2750, 260) + 0.14 * bump(kf, 3500, 300)
+        each(40, (k, kf) => rest.tone(kf, Math.pow(k, -1.5) * mouth(kf), 30))
+        rest.air(0.008, 2500, 7000)
+        break
+      }
+      case 'fretless': {
+        table(rest, cfg.waves.fretless)
+        table(bite, [1, 0.7, 0.5, 0.36, 0.22, 0.14, 0.08, 0.05])
+        fade = t => Math.exp(-t / 0.09)
+        scoop = [-30, 0.05]
+        chiff = [0.1, 700, 0.008]
+        break
+      }
+      case 'slap': {
+        each(8, (k, kf) => rest.tone(kf, Math.pow(k, -1.7)))
+        table(bite, cfg.waves.slap)
+        fade = t => Math.exp(-t / 0.045)
+        chiff = [0.45, 2000, 0.005]
+        break
+      }
+    }
+
+    const a = loopOf(rest.mag)
+    const attack = Math.round(spec.attack * rate / 16) * 16
+    const data = new Float32Array(attack + n)
+    data.set(a, attack)
+    if (attack) {
+      const b = loopOf(bite.mag)
+      const pos = new Float64Array(attack + 1)
+      for (let i = attack - 1; i >= 0; i--) {
+        const t = i / rate
+        const off = t < scoop[1] ? scoop[0] * (1 - t / scoop[1]) ** 2 : 0
+        pos[i] = pos[i + 1]! - Math.pow(2, off / 1200)
+      }
+      let seed = 0x51ed27 + name.length * 7919 + root * 104729
+      const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2147483648 - 1 }
+      const pole = (cut: number) => 1 - Math.exp(-2 * Math.PI * Math.min(cut, rate * 0.45) / rate)
+      const hi = pole(chiff[1] * 1.7)
+      const lo = pole(chiff[1] / 1.7)
+      let lpA = 0
+      let lpB = 0
+      const out = 0.015 * rate
+      for (let i = 0; i < attack; i++) {
+        const t = i / rate
+        const p = ((pos[i]! % n) + n) % n
+        const i0 = Math.floor(p)
+        const i1 = (i0 + 1) % n
+        const fr = p - i0
+        const tone = a[i0]! + (a[i1]! - a[i0]!) * fr
+        const bright = b[i0]! + (b[i1]! - b[i0]!) * fr
+        const w = fade(t) * Math.min(1, (attack - i) / out)
+        const x = rnd()
+        lpA += hi * (x - lpA)
+        lpB += lo * (lpA - lpB)
+        const up = rise ? Math.min(1, t / rise) : 1
+        data[i] = (tone + w * (bright - tone)) * up * up * (3 - 2 * up) + (lpA - lpB) * chiff[0] * 3 * Math.exp(-t / chiff[2])
+      }
+    }
+    let peak = 0
+    for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]!))
+    if (peak > 0) for (let i = 0; i < data.length; i++) data[i] = data[i]! * (0.9 / peak)
+    return { data, loop: attack, hz: f }
+  }
+
+  function spcCodec(data: Float32Array, loop = -1): Float32Array {
+    const n = data.length
+    const S = 16000
+    const dec = new Float32Array(n)
+    const trial = new Float64Array(16)
+    const best = new Float64Array(16)
+    const xs = new Float64Array(18)
+    let p1 = 0
+    let p2 = 0
+    for (let at = 0; at < n; at += 16) {
+      for (let i = -2; i < 16; i++) xs[i + 2] = at + i >= 0 && at + i < n ? data[at + i]! * S : 0
+      let bestErr = Infinity
+      for (let fi = 0; fi < (at === 0 ? 1 : 4); fi++) {
+        const [c1, c2] = cfg.brr[fi]!
+        let most = 0
+        for (let i = 2; i < 18; i++) most = Math.max(most, Math.abs(xs[i]! - c1 * xs[i - 1]! - c2 * xs[i - 2]!))
+        const guess = Math.ceil(Math.log2(Math.max(1, most) / 7)) + 1
+        for (let shift = Math.max(0, guess - 1); shift <= Math.min(12, guess + 1); shift++) {
+          const step = (1 << shift) * 0.5
+          const invStep = 1 / step
+          let h1 = p1
+          let h2 = p2
+          let err = 0
+          for (let i = 0; i < 16 && err < bestErr; i++) {
+            const pred = c1 * h1 + c2 * h2
+            const want = xs[i + 2]!
+            const nib = Math.max(-8, Math.min(7, Math.round((want - pred) * invStep)))
+            const v = Math.max(-32768, Math.min(32767, Math.round(pred + nib * step)))
+            err += (want - v) * (want - v)
+            h2 = h1
+            h1 = v
+            trial[i] = v
+          }
+          if (err < bestErr) { bestErr = err; best.set(trial) }
+        }
+      }
+      for (let i = 0; i < 16 && at + i < n; i++) dec[at + i] = data[at + i]! + cfg.grain * (best[i]! / S - data[at + i]!)
+      p1 = best[15]!
+      p2 = best[14]!
+    }
+    const out = new Float32Array(n)
+    for (let i = 0; i < n; i++) {
+      const before = i > 0 ? dec[i - 1]! : dec[0]!
+      const after = i + 1 < n ? dec[i + 1]! : loop >= 0 ? dec[loop]! : 0
+      out[i] = 0.18 * before + 0.64 * dec[i]! + 0.18 * after
+    }
+    return out
+  }
+
+  return { renderSpcDrum, renderSpcSample, spcCodec }
 }
 
-const bump = (x: number, at: number, wide: number) => Math.exp(-0.5 * ((x - at) / wide) ** 2)
-const roll = (x: number, at: number, steep: number) => 1 / (1 + Math.pow(x / at, steep))
+const SPC_SYNTH_CFG: SpcSynthConfig = {
+  waves: SPC_WAVES,
+  drums: SPC_DRUM_SECONDS,
+  samples: SPC_SAMPLES,
+  top: SPC_TOP,
+  grain: SPC_GRAIN,
+  brr: BRR_FILTERS,
+}
+const SPC_CORE = spcSynthCore(SPC_SYNTH_CFG)
+
+/**
+ * One drum of the 16-bit kit as a mono sample, peak 0.9, ending on silence.
+ * The same every time (its noise is seeded), so the kit is data, not chance.
+ */
+export function renderSpcDrum(name: SpcDrum, rate = SPC_RATE): Float32Array {
+  return SPC_CORE.renderSpcDrum(name, rate)
+}
 
 /**
  * One recording of an instrument at `root` (MIDI): mono, peak 0.9, the same
@@ -1187,195 +1408,8 @@ const roll = (x: number, at: number, steep: number) => 1 / (1 + Math.pow(x / at,
  * the note; the player tunes by it).
  */
 export function renderSpcSample(name: SpcVoice, root: number = SPC_SAMPLES[name].roots[0]!, rate = SPC_RATE): SpcSample {
-  const spec = SPC_SAMPLES[name]
-  const n = 1 << spec.size
-  const bin = rate / n
-  const f = Math.max(1, Math.round(hz(root) / bin)) * bin
-  /** The sustained tone, and the colour it speaks with. */
-  const rest = spectrum(n, rate)
-  const bite = spectrum(n, rate)
-  const each = (max: number, lay: (k: number, kf: number) => void) => { for (let k = 1; k <= max && k * f < SPC_TOP; k++) lay(k, k * f) }
-  const table = (s: Spectrum, amps: readonly number[], scale: (k: number) => number = () => 1) => amps.forEach((a, i) => s.tone((i + 1) * f, a * scale(i + 1)))
-  /** How much of the bite is left `t` seconds in (1 = all bite, 0 = the sustained tone). */
-  let fade = (t: number) => Math.exp(-t / 0.1)
-  /** The pitch it starts from, in cents off the note, and the seconds it takes to arrive. */
-  let scoop: [number, number] = [0, 0]
-  /** The noise it speaks with: level, the band's middle (Hz), seconds it lasts. */
-  let chiff: [number, number, number] = [0, 1000, 0.01]
-  /** Seconds the tone takes to arrive under that noise (0 = it is there at once: struck and plucked things). */
-  let rise = 0
-
-  switch (name) {
-    case 'flute':
-    case 'pan': {
-      // Breath first: the air is there before the tone, and the upper partials come last.
-      const pipes = name === 'pan'
-      table(rest, SPC_WAVES[name])
-      rest.air(pipes ? 0.085 : 0.04, 1600, 8000)
-      table(bite, SPC_WAVES[name], k => (k === 1 ? 0.8 : 0.35))
-      bite.air(pipes ? 0.34 : 0.17, 1600, 8000)
-      fade = t => Math.exp(-t / 0.045)
-      // The lip finds the note from just below.
-      scoop = pipes ? [-28, 0.055] : [-16, 0.045]
-      chiff = [pipes ? 0.75 : 0.45, Math.max(1500, Math.min(5200, f * 2.2)), 0.028]
-      rise = pipes ? 0.03 : 0.04
-      break
-    }
-    case 'reed': {
-      // A double reed: little fundamental, a nasal ridge near 1 kHz and another under 3. It quacks as it speaks.
-      const body = (kf: number) => 0.3 + bump(kf, 1050, 330) + 0.35 * bump(kf, 2600, 520)
-      each(24, (k, kf) => rest.tone(kf, Math.pow(k, -0.5) * body(kf) * roll(kf, 2600, 3)))
-      each(24, (k, kf) => bite.tone(kf, Math.pow(k, -0.5) * body(kf) * roll(kf, 6500, 3) * (kf > 1500 ? 2 : 1)))
-      rest.air(0.012, 2200, 6500)
-      bite.air(0.05, 2200, 6500)
-      fade = t => Math.exp(-t / 0.028)
-      scoop = [9, 0.03]
-      chiff = [0.1, 3000, 0.012]
-      rise = 0.018
-      break
-    }
-    case 'brass': {
-      // Horns: dark as the lips start, a blare as the note fills, then settled.
-      each(28, (_, kf) => rest.tone(kf, roll(kf, 800, 2.6) * (1 + 0.5 * bump(kf, 1150, 450)), 5))
-      each(28, (_, kf) => bite.tone(kf, roll(kf, 1900, 2.3) * (1 + 0.5 * bump(kf, 1150, 450)), 5))
-      fade = t => (t < 0.045 ? 0.25 + 0.75 * t / 0.045 : Math.exp(-(t - 0.045) / 0.085))
-      scoop = [-22, 0.04]
-      chiff = [0.08, 2400, 0.015]
-      rise = 0.028
-      break
-    }
-    case 'keys': {
-      // An electric piano: the tine rings bright against the bar, then only the bar hums.
-      table(rest, [1, 0.3, 0.1, 0.05, 0.02])
-      table(bite, [1, 0.85, 0.5, 0.36, 0.2, 0.12, 0.07])
-      bite.tone(f * 7, 0.1)
-      bite.tone(f * 10, 0.03)
-      fade = t => Math.exp(-t / 0.1)
-      chiff = [0.07, 1200, 0.006]
-      break
-    }
-    case 'chime': {
-      // A bell: partials no string has, and two a hair apart at the bottom so it shimmers.
-      rest.tone(f, 1)
-      rest.tone(f + bin, 0.35)
-      for (const [ratio, a] of [[2.5, 0.3], [4.5, 0.12], [6, 0.05]] as const) rest.tone(f * ratio, a)
-      bite.tone(f, 1)
-      bite.tone(f + bin, 0.35)
-      for (const [ratio, a] of [[2.5, 0.9], [4.5, 0.7], [6, 0.4], [8, 0.16], [10.5, 0.06]] as const) bite.tone(f * ratio, a)
-      fade = t => Math.exp(-t / 0.2)
-      chiff = [0.1, 6000, 0.004]
-      break
-    }
-    case 'glass': {
-      rest.tone(f, 1)
-      rest.tone(f + bin, 0.3)
-      for (const [ratio, a] of [[3, 0.07], [4, 0.04]] as const) rest.tone(f * ratio, a)
-      bite.tone(f, 1)
-      bite.tone(f + bin, 0.3)
-      for (const [ratio, a] of [[2, 0.45], [4, 0.6], [5, 0.3], [7, 0.2], [8, 0.1]] as const) bite.tone(f * ratio, a)
-      fade = t => Math.exp(-t / 0.11)
-      break
-    }
-    case 'harp': {
-      // A plucked string: every partial there as the finger lets go, the high ones gone first.
-      each(8, (k, kf) => rest.tone(kf, (k % 2 ? 1 : 0.7) / Math.pow(k, 2.3)))
-      table(bite, SPC_WAVES.harp)
-      fade = t => Math.exp(-t / 0.1)
-      chiff = [0.14, 2500, 0.005]
-      break
-    }
-    case 'mallet': {
-      // A mallet on wood: the bar's note, and for a moment the knock two octaves up.
-      rest.tone(f, 1)
-      rest.tone(f * 4, 0.03)
-      bite.tone(f, 1)
-      bite.tone(f * 4, 0.5)
-      bite.tone(f * 9.2, 0.18)
-      fade = t => Math.exp(-t / 0.03)
-      chiff = [0.3, 900, 0.006]
-      break
-    }
-    case 'strings': {
-      // A section: every partial a little cloud of players, and the bows' hiss under them.
-      each(30, (k, kf) => rest.tone(kf, Math.pow(k, -1.15) * roll(kf, 2500, 2), 24))
-      rest.air(0.016, 2500, 7500)
-      break
-    }
-    case 'choir': {
-      // "Aah": many throats, and the mouth's three resonances where a mouth has them (they move with the pitch, as on the chip).
-      const mouth = (kf: number) => 0.45 + bump(kf, 720, 150) + 0.75 * bump(kf, 1150, 170) + 0.3 * bump(kf, 2750, 260) + 0.14 * bump(kf, 3500, 300)
-      each(40, (k, kf) => rest.tone(kf, Math.pow(k, -1.5) * mouth(kf), 30))
-      rest.air(0.008, 2500, 7000)
-      break
-    }
-    case 'fretless': {
-      // The finger slides up into the note and the string sings ("mwah") before it settles.
-      table(rest, SPC_WAVES.fretless)
-      table(bite, [1, 0.7, 0.5, 0.36, 0.22, 0.14, 0.08, 0.05])
-      fade = t => Math.exp(-t / 0.09)
-      scoop = [-30, 0.05]
-      chiff = [0.1, 700, 0.008]
-      break
-    }
-    case 'slap': {
-      // A thumb on the string: bright for a moment, then round, with the pop of the slap.
-      each(8, (k, kf) => rest.tone(kf, Math.pow(k, -1.7)))
-      table(bite, SPC_WAVES.slap)
-      fade = t => Math.exp(-t / 0.045)
-      chiff = [0.45, 2000, 0.005]
-      break
-    }
-  }
-
-  const a = loopOf(rest.mag)
-  const attack = Math.round(spec.attack * rate / 16) * 16
-  const data = new Float32Array(attack + n)
-  data.set(a, attack)
-  if (attack) {
-    const b = loopOf(bite.mag)
-    // Where in the loop each attack sample reads: walked back from the loop's start, slower or faster while the pitch arrives.
-    const pos = new Float64Array(attack + 1)
-    for (let i = attack - 1; i >= 0; i--) {
-      const t = i / rate
-      const off = t < scoop[1] ? scoop[0] * (1 - t / scoop[1]) ** 2 : 0
-      pos[i] = pos[i + 1]! - Math.pow(2, off / 1200)
-    }
-    let seed = 0x51ed27 + name.length * 7919 + root * 104729
-    const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2147483648 - 1 }
-    const pole = (cut: number) => 1 - Math.exp(-2 * Math.PI * Math.min(cut, rate * 0.45) / rate)
-    const hi = pole(chiff[1] * 1.7)
-    const lo = pole(chiff[1] / 1.7)
-    let lpA = 0
-    let lpB = 0
-    // The bite has gone before the loop begins: the last 15 ms take what is left of it away.
-    const out = 0.015 * rate
-    for (let i = 0; i < attack; i++) {
-      const t = i / rate
-      const p = ((pos[i]! % n) + n) % n
-      const i0 = Math.floor(p)
-      const i1 = (i0 + 1) % n
-      const fr = p - i0
-      const tone = a[i0]! + (a[i1]! - a[i0]!) * fr
-      const bright = b[i0]! + (b[i1]! - b[i0]!) * fr
-      const w = fade(t) * Math.min(1, (attack - i) / out)
-      const x = rnd()
-      lpA += hi * (x - lpA)
-      lpB += lo * (lpA - lpB)
-      const up = rise ? Math.min(1, t / rise) : 1
-      data[i] = (tone + w * (bright - tone)) * up * up * (3 - 2 * up) + (lpA - lpB) * chiff[0] * 3 * Math.exp(-t / chiff[2])
-    }
-  }
-  let peak = 0
-  for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]!))
-  if (peak > 0) for (let i = 0; i < data.length; i++) data[i] = data[i]! * (0.9 / peak)
-  return { data, loop: attack, hz: f }
+  return SPC_CORE.renderSpcSample(name, root, rate)
 }
-
-/** The codec's four predictors: how much of the last two samples each one expects to hear again. */
-const BRR_FILTERS: readonly (readonly [number, number])[] = [[0, 0], [15 / 16, 0], [61 / 32, -15 / 16], [115 / 64, -13 / 16]]
-
-/** How much of the codec's error is kept (1 = the chip's own grain). */
-export const SPC_GRAIN = 1
 
 /**
  * A recording as the chip plays it. It is packed the way the chip stored
@@ -1386,57 +1420,26 @@ export const SPC_GRAIN = 1
  * comes round, so the blur closes on itself there too.
  */
 export function spcCodec(data: Float32Array, loop = -1): Float32Array {
-  const n = data.length
-  // Recorded at half the codec's range: its plainest predictor reaches no further, and a bright sample needs that one.
-  const S = 16000
-  const dec = new Float32Array(n)
-  const trial = new Float64Array(16)
-  const best = new Float64Array(16)
-  const xs = new Float64Array(18)
-  let p1 = 0
-  let p2 = 0
-  for (let at = 0; at < n; at += 16) {
-    // The block and the two samples before it (silence past either end).
-    for (let i = -2; i < 16; i++) xs[i + 2] = at + i >= 0 && at + i < n ? data[at + i]! * S : 0
-    let bestErr = Infinity
-    // The first block has nothing to predict from.
-    for (let fi = 0; fi < (at === 0 ? 1 : 4); fi++) {
-      const [c1, c2] = BRR_FILTERS[fi]!
-      // The step this block needs: from what the predictor leaves over, with the true samples as its past.
-      let most = 0
-      for (let i = 2; i < 18; i++) most = Math.max(most, Math.abs(xs[i]! - c1 * xs[i - 1]! - c2 * xs[i - 2]!))
-      const guess = Math.ceil(Math.log2(Math.max(1, most) / 7)) + 1
-      for (let shift = Math.max(0, guess - 1); shift <= Math.min(12, guess + 1); shift++) {
-        const step = (1 << shift) * 0.5
-        const invStep = 1 / step
-        let h1 = p1
-        let h2 = p2
-        let err = 0
-        // A try that is already worse than the best so far is dropped where it stands.
-        for (let i = 0; i < 16 && err < bestErr; i++) {
-          const pred = c1 * h1 + c2 * h2
-          const want = xs[i + 2]!
-          const nib = Math.max(-8, Math.min(7, Math.round((want - pred) * invStep)))
-          const v = Math.max(-32768, Math.min(32767, Math.round(pred + nib * step)))
-          err += (want - v) * (want - v)
-          h2 = h1
-          h1 = v
-          trial[i] = v
-        }
-        if (err < bestErr) { bestErr = err; best.set(trial) }
-      }
+  return SPC_CORE.spcCodec(data, loop)
+}
+
+function spcWorkerSource(): string {
+  return `const core=(${spcSynthCore.toString()})(${JSON.stringify(SPC_SYNTH_CFG)});
+self.onmessage=function(e){
+  const jobs=e.data.jobs,rate=e.data.rate;
+  for(let i=0;i<jobs.length;i++){
+    const j=jobs[i];
+    if(j.kind==='drum'){
+      const data=core.spcCodec(core.renderSpcDrum(j.name,rate),-1);
+      self.postMessage({key:j.key,data:data,loop:-1,hz:0},[data.buffer]);
+    }else{
+      const rec=core.renderSpcSample(j.name,j.root,rate);
+      const data=core.spcCodec(rec.data,rec.loop);
+      self.postMessage({key:j.key,data:data,loop:rec.loop,hz:rec.hz},[data.buffer]);
     }
-    for (let i = 0; i < 16 && at + i < n; i++) dec[at + i] = data[at + i]! + SPC_GRAIN * (best[i]! / S - data[at + i]!)
-    p1 = best[15]!
-    p2 = best[14]!
   }
-  const out = new Float32Array(n)
-  for (let i = 0; i < n; i++) {
-    const before = i > 0 ? dec[i - 1]! : dec[0]!
-    const after = i + 1 < n ? dec[i + 1]! : loop >= 0 ? dec[loop]! : 0
-    out[i] = 0.18 * before + 0.64 * dec[i]! + 0.18 * after
-  }
-  return out
+  self.postMessage({done:true});
+};`
 }
 
 const compiledTracks = new Map<TrackId, CompiledTrack>()
@@ -2129,13 +2132,20 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     return spc
   }
 
-  /** A recording as a buffer the chip can play. */
-  function hold(s: Spc, key: string, data: Float32Array, loop: number, pitch: number): Zone {
-    const buf = ac!.createBuffer(1, data.length, s.rate)
-    buf.getChannelData(0).set(spcCodec(data, loop))
-    const z = { buf, loop: Math.max(0, loop) / s.rate, end: data.length / s.rate, hz: pitch }
+  /** An already BRR-encoded recording as a buffer the chip can play. */
+  function holdEncoded(s: Spc, key: string, encoded: Float32Array, loop: number, pitch: number): Zone {
+    const have = s.zones.get(key)
+    if (have) return have
+    const buf = ac!.createBuffer(1, encoded.length, s.rate)
+    buf.getChannelData(0).set(encoded)
+    const z = { buf, loop: Math.max(0, loop) / s.rate, end: encoded.length / s.rate, hz: pitch }
     s.zones.set(key, z)
     return z
+  }
+
+  /** A recording as a buffer the chip can play. */
+  function hold(s: Spc, key: string, data: Float32Array, loop: number, pitch: number): Zone {
+    return holdEncoded(s, key, spcCodec(data, loop), loop, pitch)
   }
 
   /** The recording a note of an instrument is played from; made the first time it is asked for. */
@@ -2155,31 +2165,73 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     return (s.zones.get(name) ?? hold(s, name, renderSpcDrum(name, s.rate), -1, 0)).buf
   }
 
-  /** What is still to be recorded, soonest needed first. */
+  type WarmJob = { kind: 'drum'; key: string; name: SpcDrum } | { kind: 'sample'; key: string; name: SpcVoice; root: number }
+  let spcWorker: Worker | null = null
+  let spcWorkerUrl: string | null = null
+  const spcInflight = new Set<string>()
+  const canSpcWorker = (): boolean => !host && typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+
+  function stopSpcWorker(): void {
+    if (spcWorker) { try { spcWorker.terminate() } catch { /* gone */ } spcWorker = null }
+    if (spcWorkerUrl) { try { URL.revokeObjectURL(spcWorkerUrl) } catch { /* gone */ } spcWorkerUrl = null }
+    spcInflight.clear()
+  }
+
+  /** Offload SPC700 sample synthesis + BRR codec to an inline Blob Web Worker with zero-copy Transferable buffers. */
+  function dispatchSpcWorker(s: Spc, jobs: WarmJob[]): boolean {
+    if (!canSpcWorker()) return false
+    const todo = jobs.filter(j => !s.zones.has(j.key) && !spcInflight.has(j.key))
+    if (!todo.length) return true
+    try {
+      if (!spcWorker) {
+        const url = URL.createObjectURL(new Blob([spcWorkerSource()], { type: 'text/javascript' }))
+        const w = new Worker(url)
+        spcWorker = w
+        spcWorkerUrl = url
+        w.onmessage = (e: MessageEvent<{ key?: string; data?: Float32Array; loop?: number; hz?: number; done?: boolean }>) => {
+          const msg = e.data
+          if (!msg || !ac || !spc) return
+          if (msg.key && msg.data) {
+            spcInflight.delete(msg.key)
+            try { holdEncoded(spc, msg.key, msg.data, msg.loop ?? -1, msg.hz ?? 0) } catch { /* context closed */ }
+          }
+        }
+        w.onerror = () => { stopSpcWorker() }
+      }
+      for (const j of todo) spcInflight.add(j.key)
+      spcWorker.postMessage({ jobs: todo, rate: s.rate })
+      return true
+    } catch {
+      stopSpcWorker()
+      return false
+    }
+  }
+
+  /** What is still to be recorded, soonest needed first (main-thread fallback when Workers are unavailable). */
   let warmQueue: Array<() => void> = []
   let warming = false
 
   /**
-   * Record the whole chip in the background, a sample at a time between
-   * frames, the playing track's instruments first: so no note has to wait
-   * for its recording, and a new track or a new octave does not make the
-   * game stutter. The lab's context is rendered faster than time passes and
-   * records as it goes.
+   * Record the whole chip in the background, off the main thread in a Blob Web Worker when available (or one sample
+   * per idle turn as fallback), the playing track's instruments first: so no note has to wait for its recording,
+   * and a new track or a new octave does not make the game stutter.
    */
   function warm16(first: TrackId | null): void {
     if (host || !ac || flavor !== '16-bit') return
     const s = ensure16()
     const seen = new Set<string>()
-    const jobs: Array<() => void> = []
+    const specs: WarmJob[] = []
     const want = (voice: SpcVoice) => {
       for (const root of SPC_SAMPLES[voice].roots) {
         const key = voice + root
         if (seen.has(key) || s.zones.has(key)) continue
         seen.add(key)
-        jobs.push(() => { zone(voice, root) })
+        specs.push({ kind: 'sample', key, name: voice, root })
       }
     }
-    for (const name of Object.keys(SPC_GAIN.drums) as SpcDrum[]) if (!s.zones.has(name)) jobs.push(() => { drum(name) })
+    for (const name of Object.keys(SPC_GAIN.drums) as SpcDrum[]) {
+      if (!s.zones.has(name)) specs.push({ kind: 'drum', key: name, name })
+    }
     const ids = Object.keys(SPC_PATCHES) as TrackId[]
     for (const id of first ? [first, ...ids] : ids) {
       const patch = SPC_PATCHES[id]
@@ -2192,6 +2244,8 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     for (const lead of Object.values(SPC_JINGLE_LEAD)) want(lead)
     want('flute')
     want('chime')
+    if (specs.length && dispatchSpcWorker(s, specs)) return
+    const jobs = specs.map(j => j.kind === 'drum' ? () => { drum(j.name) } : () => { zone(j.name, j.root) })
     warmQueue = jobs
     if (warming || !jobs.length) return
     warming = true
@@ -2208,27 +2262,48 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
 
   /**
    * Make sure the recordings a bar plays from are there (and with `next`,
-   * the bar after it), before anything is put on the clock: so the time it
-   * takes to make one the background has not reached yet is not taken out
-   * of the first notes.
+   * the bar after it), before anything is put on the clock. When Web Workers
+   * are available, dispatches them off the main thread immediately (falling
+   * back synchronously in `zone`/`drum` only if a note actually arrives first).
    */
   function prime16(id: TrackId, comp: CompiledTrack, from: number, next: boolean): void {
+    const s = ensure16()
     const patch = SPC_PATCHES[id]
+    const seen = new Set<string>()
+    const specs: WarmJob[] = []
+    const addVoice = (voice: SpcVoice, midi: number) => {
+      const root = spcRoot(voice, midi)
+      const key = voice + root
+      if (seen.has(key) || s.zones.has(key)) return
+      seen.add(key)
+      specs.push({ kind: 'sample', key, name: voice, root })
+    }
+    const addDrum = (name: SpcDrum) => {
+      if (seen.has(name) || s.zones.has(name)) return
+      seen.add(name)
+      specs.push({ kind: 'drum', key: name, name })
+    }
     for (const i of next ? [from, from + 1 < comp.bars.length ? from + 1 : comp.loopBar] : [from]) {
       const bar = comp.bars[i]
       if (!bar) continue
-      for (const e of bar.lead) zone(patch.lead, e.midi)
-      for (const e of bar.bass) zone(patch.bass, e.midi)
-      for (const e of bar.counter) zone('strings', e.midi)
+      for (const e of bar.lead) addVoice(patch.lead, e.midi)
+      for (const e of bar.bass) addVoice(patch.bass, e.midi)
+      for (const e of bar.counter) addVoice('strings', e.midi)
       for (const ch of bar.chords) {
-        if (bar.pad) for (const m of padVoicing(ch.c)) zone(patch.pad, m)
-        if (bar.arp) for (const m of arpTones(ch.c)) zone(patch.arp, m)
+        if (bar.pad) for (const m of padVoicing(ch.c)) addVoice(patch.pad, m)
+        if (bar.arp) for (const m of arpTones(ch.c)) addVoice(patch.arp, m)
       }
-      if (/[^.]/.test(bar.drums.k)) drum('kick')
-      if (/[^.t]/.test(bar.drums.s)) drum('snare')
-      if (bar.drums.s.includes('t')) drum('tom')
-      if (/[^.o]/.test(bar.drums.h)) drum('hat')
-      if (bar.drums.h.includes('o')) drum('openHat')
+      if (/[^.]/.test(bar.drums.k)) addDrum('kick')
+      if (/[^.t]/.test(bar.drums.s)) addDrum('snare')
+      if (bar.drums.s.includes('t')) addDrum('tom')
+      if (/[^.o]/.test(bar.drums.h)) addDrum('hat')
+      if (bar.drums.h.includes('o')) addDrum('openHat')
+    }
+    if (!specs.length) return
+    if (dispatchSpcWorker(s, specs)) return
+    for (const j of specs) {
+      if (j.kind === 'drum') drum(j.name)
+      else zone(j.name, j.root)
     }
   }
 
@@ -3417,6 +3492,8 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       verb8On = false
       paused = false
       warmQueue = []
+      warming = false
+      stopSpcWorker()
     },
   }
 }

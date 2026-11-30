@@ -5,6 +5,7 @@
  * profile. Pure: no DOM, no Vue.
  */
 import type { GameState, Inventory, SaveData } from './types'
+import { WEIGHTS } from './types'
 
 /**
  * The quest as twelve milestones, in the order the hints suggest. The Shrine
@@ -78,9 +79,21 @@ export function questNext(inv: Inventory, flags: readonly string[], mapId: strin
   return order.find(i => !done[i]) ?? QUEST_STEPS
 }
 
-/** The hint for a `questNext` index. */
-export function questHint(next: number): string {
-  if (next >= QUEST_STEPS) return "THE SUN HAS SET. THE LANDS PAST THE COAST'S GATES AND THE FERRY WAIT. OR START OVER AT THE RED MACHINE IN PETTER'S HOUSE."
+/** The hint for a `questNext` index (and after the prism, the Balance and Supply Room state from `flags`). */
+export function questHint(next: number, flags?: Record<string, true> | readonly string[]): string {
+  if (next >= QUEST_STEPS) {
+    const flagSet = Array.isArray(flags) ? new Set(flags) : null
+    const flagMap = !flagSet ? (flags as Record<string, true> | undefined) : undefined
+    const has = (f: string) => (flagSet ? flagSet.has(f) : !!flagMap?.[f])
+    if (has('ending2')) return "ENOUGH. THE ORDER IS FILLED. KEEP EXPLORING, OR START OVER AT THE RED MACHINE IN PETTER'S HOUSE."
+    if (has('balance.level')) return 'THE BALANCE IS LEVEL. THE FLOOR UNDER IT STANDS OPEN.'
+    if (has('balance.seen')) {
+      const n = WEIGHTS.filter(w => has(`item:${w.id}`) || has(`balance.${w.word.toLowerCase()}`)).length
+      if (n >= WEIGHTS.length) return 'ALL SEVEN WEIGHTS ARE YOURS. THE BALANCE UNDER THE SHRINE WAITS.'
+      return `THE BALANCE UNDER THE SHRINE HOLDS ${n}/7 WEIGHTS. THE REST WAIT IN THE LANDS PAST THE GATES.`
+    }
+    return "THE SUN HAS SET. SOMETHING UNDER THE SHRINE'S PEDESTAL IS HUMMING. THE LANDS PAST THE GATES WAIT."
+  }
   return STEPS[next]!.hint
 }
 
@@ -181,7 +194,7 @@ export function reconcile(
 export function objective(s: GameState): string {
   const flags = Object.keys(s.flags)
   const next = questNext(s.inv, flags, s.map.id)
-  const hint = questHint(next)
+  const hint = questHint(next, s.flags)
   const away = s.inv.sword && next < QUEST_STEPS && !flags.some(f => f.startsWith('seen:'))
   return away && hint.length + 1 + LANDS_HINT.length <= QUEST_ROOM ? `${hint} ${LANDS_HINT}` : hint
 }

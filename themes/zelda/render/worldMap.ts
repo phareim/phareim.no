@@ -348,10 +348,13 @@ export const SOCKET = '#54259e'
 const PALE = '#f2e9ff'
 /** The colours the marks' art is painted in (`MARK_ART`), besides the skin's own. */
 export const MARK_INKS = /* @__PURE__ */ Object.freeze({ L: '#fff1b0', R: '#ff5a6a', D: FAINT, P: PALE })
-export const HERO_NOSE = '#ffe4f6'
-export const HERO_BLINK = '#ff86cc'
+/** Accessible high-contrast hero marker: deep `#0b0616` ink ring + bright `#2ff3ff` cyan body + crisp `#ffffff` core. */
+export const HERO_BODY = '#2ff3ff'
+export const HERO_CORE = '#ffffff'
+export const HERO_NOSE = '#d8fcff'
+export const HERO_BLINK = '#7ff8ff'
 
-/** The marks' pixels (`.` clear). `A` is the arch's or chest's own colour, `K` ink. */
+/** The marks' pixels (`.` clear). `A` is the arch's or chest's own colour, `K` ink, `W` crisp white core. */
 export const MARK_ART = {
   chest: ['LLL', 'GKG', 'GGG'],
   opened: ['DDD', 'DKD', 'DDD'],
@@ -361,8 +364,8 @@ export const MARK_ART = {
   gate: ['CCC', 'CKC', 'CKC'],
   // A letter of the sign where it stands on the land: a tall lamp, nothing like a chest.
   socket: ['GG', 'GG', 'GG', 'GG'],
-  hero: ['PPP', 'PPP', 'PPP'],
-  heroIso: ['.PP.', 'PPPP', '.PP.'],
+  hero: ['PPP', 'PWP', 'PPP'],
+  heroIso: ['.PP.', 'PWWP', '.PP.'],
 } as const
 
 /** Art with a one-px ink line round it, its top left at (x, y). */
@@ -405,8 +408,8 @@ export function drawChartMarks(put: Put, marks: readonly ChartMark[], view: Char
       taken.push({ x: x - 1, y: y - 1, w: w + 2, h: art.length + 2 })
       const [dx, dy] = facing(m.state, view.iso)
       jobs.push(() => {
-        const body = lit ? c.hot : HERO_BLINK
-        stampMark(put, art, x, y, { P: body }, c.ink)
+        const body = lit ? HERO_BODY : HERO_BLINK
+        stampMark(put, art, x, y, { P: body, W: HERO_CORE }, c.ink)
         // The nose: a pale px just past the body, the way they face, in an ink line of its own.
         const nx = view.iso ? x + (dx > 0 ? w : -1) : x + 1 + dx * 2
         const ny = view.iso ? y + (dy > 0 ? 2 : 0) : y + 1 + dy * 2

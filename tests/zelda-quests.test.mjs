@@ -122,3 +122,31 @@ describe('NPC talk with live map enemies present (S1)', () => {
     })
   }
 })
+
+describe('cross-land whispers between quests and dungeons', () => {
+  it('weaves Aslak, Arne, Gunn and Solveig into their lands\' dungeons without spoiling solutions', () => {
+    // Aslak: glances at the lighthouse beam upstairs after ringing the bell until REASONS is home.
+    const aslakBefore = P.talkTo(hero('q.bell.rung'), 'q.bell.ringer').join(' ')
+    assert.match(aslakBefore, /LIGHTHOUSE BEAM/)
+    const aslakAfter = P.talkTo(hero('q.bell.rung', 'item:weightReasons'), 'q.bell.ringer').join(' ')
+    assert.doesNotMatch(aslakAfter, /LIGHTHOUSE BEAM/)
+
+    // Arne: dry irritation about the examination inside his pyramid once his map is done, until SURPRISE is home.
+    const arneBefore = P.talkTo(hero('q.map.done'), 'q.map.surveyor').join(' ')
+    assert.match(arneBefore, /EXAMINATION INSIDE MY PYRAMID/)
+    const arneAfter = P.talkTo(hero('q.map.done', 'item:weightSurprise'), 'q.map.surveyor').join(' ')
+    assert.doesNotMatch(arneAfter, /EXAMINATION/)
+
+    // Gunn: warm one-shot notice that the deep wall past Bror's rails went quiet once CREDIT is home.
+    const g = hero('q.lamp.done', 'q.lumenby.sign.done', 'item:weightCredit')
+    assert.match(P.talkTo(g, 'q.gunn').join(' '), /DEEP WALL PAST BROR'S RAILS WENT QUIET/)
+    assert.ok(g.flags['lumenby.wall.quiet'])
+    assert.doesNotMatch(P.talkTo(g, 'q.gunn').join(' '), /DEEP WALL/)
+
+    // Solveig: folklore nod to Echo Barrow after Sigrid is home, until MEANING is held.
+    const solveigBefore = P.talkTo(hero('q.bell.rung'), 'q.bell.tail').join(' ')
+    assert.match(solveigBefore, /BARROW WEST OF HERE/)
+    const solveigAfter = P.talkTo(hero('q.bell.rung', 'item:weightMeaning'), 'q.bell.tail').join(' ')
+    assert.doesNotMatch(solveigAfter, /BARROW WEST OF HERE/)
+  })
+})

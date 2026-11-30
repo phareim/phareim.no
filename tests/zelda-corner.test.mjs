@@ -17,7 +17,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { WORLD } from './world/index'; export { createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal, seenTile } from './engine/explore'; export { TILE_INFO } from './world/tiles'; export { REALM_LOOKS } from './render/looks'; export * from './render/corner'; export { CHART_INKS, chartLook } from './render/worldMap'; export { textWidth } from '../base/pixel/font'`,
+      contents: `export { WORLD } from './world/index'; export { createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal, seenTile } from './engine/explore'; export { TILE_INFO } from './world/tiles'; export { REALM_LOOKS } from './render/looks'; export * from './render/corner'; export { CHART_INKS, chartLook, HERO_BODY, HERO_CORE } from './render/worldMap'; export { textWidth } from '../base/pixel/font'`,
       resolveDir: root, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
@@ -116,8 +116,29 @@ describe('the corner\'s chart', () => {
     for (const e of [0, 1]) assert.ok(gold(e) > dark[e], `e ${e}`)
   })
 
-  it('shows the hero whole in every corner of every land, in both shapes, and nothing else in pink', () => {
-    const pink = (s, e) => Z.renderCorner(Z.WORLD, s, { e }).px.filter(c => c === Z.CORNER_SKIN.hot).length
+  it('shows the hero whole in every corner of every land, in both shapes, in high-contrast cyan+white core', () => {
+    /** Count the hero's connected cyan+white cluster seeded from its unique white core (surrounded by dark ink ring). */
+    const heroPx = (s, e) => {
+      const pic = Z.renderCorner(Z.WORLD, s, { e })
+      const cores = []
+      for (let i = 0; i < pic.px.length; i++) if (pic.px[i] === Z.HERO_CORE) cores.push(i)
+      if (!cores.length) return { core: 0, total: 0 }
+      const seen = new Set(cores)
+      const q = [...cores]
+      while (q.length) {
+        const i = q.pop()
+        const x = i % pic.w, y = Math.floor(i / pic.w)
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          const nx = x + dx, ny = y + dy
+          if (nx < 0 || ny < 0 || nx >= pic.w || ny >= pic.h) continue
+          const ni = ny * pic.w + nx
+          if (seen.has(ni)) continue
+          const c = pic.px[ni]
+          if (c === Z.HERO_BODY || c === Z.HERO_CORE) { seen.add(ni); q.push(ni) }
+        }
+      }
+      return { core: cores.length, total: seen.size }
+    }
     for (const id of chartedMaps()) {
       const s = game(id)
       seeAll(s)
@@ -131,8 +152,10 @@ describe('the corner\'s chart', () => {
       for (const [x, y] of spots) {
         s.hero.x = x + 0.5
         s.hero.y = y + 0.5
-        // Nine px of pink on the square, eight once it is a diamond.
-        for (const [e, n] of [[0, 9], [1, 8]]) assert.equal(pink(s, e), n, `${id} at ${x},${y}, e ${e}`)
+        // Nine px (8 cyan + 1 white core) on the square, eight (6 cyan + 2 white core) once it is a diamond.
+        for (const [e, core, total] of [[0, 1, 9], [1, 2, 8]]) {
+          assert.deepEqual(heroPx(s, e), { core, total }, `${id} at ${x},${y}, e ${e}`)
+        }
       }
     }
     // The case found in review: Stillsand's east edge a step into the turn, on a land pinned to one view.
@@ -140,7 +163,7 @@ describe('the corner\'s chart', () => {
     seeAll(s)
     s.hero.x = 87.5
     s.hero.y = 29.5
-    assert.equal(pink(s, 0.2), 9)
+    assert.deepEqual(heroPx(s, 0.2), { core: 1, total: 9 })
   })
 })
 

@@ -20,7 +20,7 @@ import { mapDef, mapInfo } from '../engine/map'
 import { DAY, DAY_LENGTH } from '../engine/day'
 import { glyphAbove, glyphRows, textWidth } from '../../base/pixel/font'
 import {
-  CHART_INKS, chartLayer, chartLook, chartMarks, drawChartMarks, hasChart, HERO_BLINK,
+  CHART_INKS, chartLayer, chartLook, chartMarks, drawChartMarks, hasChart, HERO_BLINK, HERO_BODY, HERO_CORE,
   type Box, type ChartView, type MarkInks,
 } from './worldMap'
 import type { HudSkin } from './hud'
@@ -746,14 +746,17 @@ function paintStub(B: Buf, parts: Parts, st: CornerState, skin: CornerSkin) {
       else if (j > 0 && j < DOOR_ART.length - 1 && i > row.indexOf('L') && i < row.lastIndexOf('L')) B.set(ax + i, ay + j, skin.outline)
     }
   })
-  // The hero in the doorway: the chart's own pink mark, a px larger.
-  const body = blinkOn(st) ? skin.hot : HERO_BLINK
+  // The hero in the doorway: the chart's own high-contrast cyan mark with white core.
+  const body = blinkOn(st) ? HERO_BODY : HERO_BLINK
   HERO_IN_DOOR.forEach((row, j) => {
-    for (let i = 0; i < row.length; i++) if (row[i] === 'P') B.set(ax + 3 + i, ay + 6 + j, body)
+    for (let i = 0; i < row.length; i++) {
+      if (row[i] === 'P') B.set(ax + 3 + i, ay + 6 + j, body)
+      else if (row[i] === 'W') B.set(ax + 3 + i, ay + 6 + j, HERO_CORE)
+    }
   })
 }
 
-const HERO_IN_DOOR = ['.PP.', 'PPPP', 'PPPP', '.PP.']
+const HERO_IN_DOOR = ['.PP.', 'PWWP', 'PWWP', '.PP.']
 /** The hero's blink, in steps; steady when motion is reduced. */
 const blinkOn = (st: CornerState) => !!st.reduced || Math.floor((st.time ?? 0) * 2.5) % 2 === 0
 

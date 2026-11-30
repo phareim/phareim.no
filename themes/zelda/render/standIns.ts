@@ -13,7 +13,7 @@ import { mapInfo } from '../engine/index'
  * lie about: a fire, a torch, crystal, a tent, a basin, a headframe, a tank, a loudspeaker, sandbags, a spotlight and a
  * lens. A landmark of several tiles is told apart by where each tile lies in it (`tentL`, `tentR`, `frameL` ...).
  */
-export type StandIn = 'crate' | 'post' | 'cap' | 'stone'
+export type StandIn = 'crate' | 'post' | 'cap' | 'capTeal' | 'capViolet' | 'capBigTeal' | 'capBigViolet' | 'stone' | 'varde'
   | 'fire' | 'torch' | 'crystal' | 'tent' | 'tentL' | 'tentR' | 'basin' | 'basinTL' | 'basinTR' | 'basinBL' | 'basinBR'
   | 'frameL' | 'frameM' | 'frameR' | 'tank' | 'speaker' | 'sacks' | 'lamp' | 'lens'
   | 'screen' | 'screenT' | 'screenB' | 'car' | 'carL' | 'carR' | 'van' | 'vanL' | 'vanR'
@@ -22,8 +22,13 @@ export type StandIn = 'crate' | 'post' | 'cap' | 'stone'
   | 'sofa' | 'sofaL' | 'sofaR' | 'bench' | 'benchL' | 'benchR' | 'shelf' | 'potted' | 'table'
 
 const KINDS: Array<[RegExp, StandIn]> = [
+  [/mushroom_large_teal/, 'capBigTeal'],
+  [/mushroom_large_violet/, 'capBigViolet'],
+  [/mushroom.*_teal/, 'capTeal'],
+  [/mushroom.*_violet/, 'capViolet'],
   [/mushroom/, 'cap'],
-  [/island|grazer|troll|varde/, 'stone'],
+  [/varde/, 'varde'],
+  [/island|grazer|troll/, 'stone'],
   [/headframe/, 'frameM'],
   [/tent/, 'tent'],
   [/fountain/, 'basin'],

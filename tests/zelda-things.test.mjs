@@ -25,6 +25,8 @@ async function load() {
 }
 
 let M
+/** The core things pack, unpacked to rows and palettes (same art pack loaded by `loadThingsArt`). */
+let THINGS_ART
 /** Every realm's kit, each loaded from its own art pack (`frontierArt/index.ts`, `artPack.ts`) as the view does. */
 let REALM_KIT
 /** The same packs unpacked to rows and palettes (tests/helpers/art.mjs), for the checks on what is drawn. */
@@ -32,6 +34,8 @@ let REALM_THING_ART
 before(async () => {
   installArtFetch()
   M = await load()
+  await M.loadThingsArt()
+  THINGS_ART = await kitTable('things')
   REALM_KIT = Object.fromEntries(await Promise.all(Object.keys(M.REALM_ART_LOADERS).map(async r => [r, await M.loadRealmArt(r)])))
   REALM_THING_ART = Object.fromEntries(await Promise.all(Object.entries(REALM_KIT).map(async ([r, kit]) => [r, await kitTable(Object.values(kit)[0].pack)])))
 })
@@ -42,8 +46,8 @@ const bytes = b64 => Buffer.from(b64, 'base64')
 
 describe('things drawn by hand', () => {
   it('draws each as a rectangle in its palette with a normal and a depth for every px, fresh against the classic sprites', () => {
-    for (const [id, t] of Object.entries(M.THING_ART)) {
-      const geo = t.like ? M.THING_ART[t.like] : t
+    for (const [id, t] of Object.entries(THINGS_ART)) {
+      const geo = t.like ? THINGS_ART[t.like] : t
       assert.ok(geo && !geo.like, `${id}: like`)
       assert.deepEqual([geo.w, geo.h, t.rows.length], [t.w, t.h, t.h], id)
       const deep = bytes(geo.deep)
@@ -71,7 +75,7 @@ describe('things drawn by hand', () => {
       assert.deepEqual(Object.keys(REALM_KIT[realm]), Object.keys(art), realm)
       // The built things stand as they were, the kit under them, nothing on anything else.
       assert.deepEqual(atlas.albedo.subarray(0, props.albedo.length), props.albedo, realm)
-      const boxes = [...Object.keys(M.THING_ART), ...Object.keys(art)].map(id => [id, atlas.sprites[M.thingKey(id)]])
+      const boxes = [...Object.keys(THINGS_ART), ...Object.keys(art)].map(id => [id, atlas.sprites[M.thingKey(id)]])
       for (const [i, [id, p]] of boxes.entries()) {
         assert.ok(p && p.y >= props.h && p.x >= 0 && p.x + p.w <= atlas.w && p.y + p.h <= atlas.h, `${realm}: ${id} outside the atlas`)
         for (const [other, q] of boxes.slice(i + 1)) assert.ok(p === q || p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y, `${realm}: ${id} on ${other}`)
@@ -92,7 +96,7 @@ describe('things drawn by hand', () => {
           const names = lm.motion && !lm.motion.bob
             ? Array.from({ length: lm.motion.frames }, (_, i) => `${variant}_${i}`)
             : [variant]
-          for (const name of names) assert.ok(M.THING_ART[name] || kits.some(k => k?.[name]), `${id}: ${name}`)
+          for (const name of names) assert.ok(THINGS_ART[name] || kits.some(k => k?.[name]), `${id}: ${name}`)
         }
       }
     }
@@ -102,7 +106,7 @@ describe('things drawn by hand', () => {
       for (const lm of M.sceneryAt(realm, place, 0, 0)) {
         found++
         const names = lm.motion && !lm.motion.bob ? Array.from({ length: lm.motion.frames }, (_, i) => `${lm.art}_${i}`) : [lm.art]
-        for (const name of names) assert.ok(M.THING_ART[name] || REALM_THING_ART[realm]?.[name] || REALM_THING_ART.coast?.[name], `${realm}/${place}: ${name}`)
+        for (const name of names) assert.ok(THINGS_ART[name] || REALM_THING_ART[realm]?.[name] || REALM_THING_ART.coast?.[name], `${realm}/${place}: ${name}`)
       }
     }
     assert.ok(found > 30, `${found} preset landmarks`)

@@ -37,7 +37,7 @@ async function fetchFile(f: ArtFile): Promise<Uint8Array> {
   return new Uint8Array(buf)
 }
 
-const PINNED_PACKS = new Set(['stalls', 'machines'])
+const PINNED_PACKS = new Set(['things', 'stalls', 'machines'])
 /** Keep the pinned packs plus the four most recently used realm packs, bounding decoded RGBA heap on mobile. */
 const MAX_REALM_PACKS = 4
 

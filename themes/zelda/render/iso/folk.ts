@@ -37,7 +37,10 @@
 import { FOLK_ART, type FolkFamily } from './folkArt'
 import { BOSS_ART } from './bossArt'
 import { bladePic, heroPic } from './hero'
+import { ensureFolkPack, folkPackEntry, folkPackFrame, folkPackReady, folkPackSettled, folkPackTop, hasFolkPacks } from './folkPack'
 import { echoTones, frameCount, makeCanvas, spriteRevision, spriteRows, spriteTag as spriteTagOf, type SpriteTag } from '../sheet'
+
+export { ensureFolkPack, folkPackSettled }
 
 export type Facing = 'front' | 'back'
 
@@ -71,7 +74,9 @@ export function rowsHash(rows: readonly string[] | undefined): string {
 export function familyOf(name: string, art: Record<string, FolkFamily> = ART): string | null {
   const i = name.indexOf('_')
   const fam = i < 0 ? name : name.slice(0, i)
-  return art[fam]?.src[name] ? fam : null
+  if (art[fam]?.src[name]) return fam
+  if (art === ART && packFrameFor(name, false)) return fam
+  return null
 }
 
 const facingCache = new Map<string, { key: string; flip: boolean } | null>()
@@ -101,9 +106,9 @@ export function facingOf(name: string, fam: string, flip: boolean, idle = false)
         else if (four[1] === 'up') out = { key: `back_${f}`, flip: true }
         else out = flip ? { key: `back_${f}`, flip: false } : { key: `front_${f}`, flip: true }
       } else if (/^\d+$/.test(rest)) out = { key: `${idle ? 'idle' : 'front'}_${rest}`, flip }
-      else if (/^[a-z]+$/.test(rest)) out = { key: `front_${rest}`, flip }
-      // One of a pair drawn apart (part 22: `gemini_a_0`, `gemini_b_down`): a front frame by the rest of its name.
-      else if (/^[a-z]_[a-z0-9]+$/.test(rest)) out = { key: `front_${rest}`, flip }
+      else if (/^[a-z][a-z0-9]*$/.test(rest)) out = { key: `front_${rest}`, flip }
+      // One of a pair or sized boss pose (`gemini_a_0`, `gemini_b_down`, `golem_m_spit_tell`): a front frame by the rest of its name.
+      else if (/^[a-z]_[a-z0-9_]+$/.test(rest)) out = { key: `front_${rest}`, flip }
     }
   }
   facingCache.set(ck, out)
@@ -185,11 +190,47 @@ function frameFor(name: string, flip: boolean): { famId: string; fam: FolkFamily
   return f ? { famId, fam, ...f } : null
 }
 
+/** Resolve a sprite against any registered external PNG folk/boss pack (zero cost when `FOLK_PACKS` is empty). */
+function packFrameFor(name: string, flip: boolean): { packId: string; famId: string; key: string; flip: boolean } | null {
+  if (!hasFolkPacks()) return null
+  const i = name.indexOf('_')
+  const famId = i < 0 ? name : name.slice(0, i)
+  const entry = folkPackEntry(famId)
+  if (!entry) return null
+  const { packId, fam } = entry
+  if (fam.src && Object.keys(fam.src).length) {
+    syncRevision()
+    const fk = `pack:${packId}:${famId}`
+    let ok = fresh.get(fk)
+    if (ok === undefined) {
+      ok = Object.entries(fam.src).every(([n, h]) => rowsHash(spriteRows(n)) === h)
+      fresh.set(fk, ok)
+    }
+    if (!ok) return null
+  }
+  const f = facingOf(name, famId, flip, !!fam.idle)
+  if (!f) return null
+  if (fam.frames[f.key]) return { packId, famId, ...f }
+  // Front-only frontier folk fall back from `back_*` to `front_*` (matching townsfolk) so they never revert to Solids.
+  if (f.key.startsWith('back_')) {
+    const frontKey = `front_${f.key.slice(5)}`
+    if (fam.frames[frontKey]) return { packId, famId, key: frontKey, flip: f.flip }
+  }
+  return null
+}
+
 /**
  * How far the top of a sprite's isometric figure stands above its foot point, in classic px (half the art's), read
  * off the drawn frame; null where the view draws the classic sprite instead.
  */
 export function folkTop(name: string, flip: boolean): number | null {
+  if (hasFolkPacks()) {
+    const pf = packFrameFor(name, flip)
+    if (pf && folkPackReady(pf.packId)) {
+      const top = folkPackTop(pf.packId, pf.famId, pf.key)
+      if (top !== null) return top
+    }
+  }
   syncRevision()
   const ck = `${name}|${flip ? 1 : 0}`
   const hit = topCache.get(ck)
@@ -223,6 +264,12 @@ export function folkPic(tag: SpriteTag, robe = false): FolkPic | null {
   if (tag.name.startsWith('hero_')) return heroPic(tag, robe)
   if (tag.name.startsWith('sword')) return bladePic(tag)
   if (tag.flipV) return null
+  // External PNG packs (Stage 2 bosses & frontier NPCs) take precedence once loaded; fall back while loading.
+  const pf = packFrameFor(tag.name, tag.flip)
+  if (pf) {
+    const packed = folkPackFrame(pf.packId, pf.famId, pf.key, pf.flip, tag.color)
+    if (packed) return packed
+  }
   const f = frameFor(tag.name, tag.flip)
   if (!f) return null
   const { famId, fam } = f

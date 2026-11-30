@@ -919,20 +919,30 @@ void main() {
     shoal = floor(shoal * 3.0 + bayer(s) * 0.99) / 3.0;
     wcol = mix(wcol, wcol * vec3(1.05, 1.75, 1.45) + vec3(0.0, 0.035, 0.03), shoal * 0.75);
     wcol = mix(wcol, wcol * 0.72 + skyc * 0.26, uWater * (0.35 + 0.45 * deep));
-    // What stands by the water, upside down in it.
+    // What stands by the water, upside down in it (coarse 4px steps with 2px refinement on hit: half the fetches).
     if (uMirror > 0.001) {
       float sway = floor((wob - 0.5) * 5.0 + line * 0.8);
-      for (int i = 1; i <= 28; i++) {
-        float up = float(i) * 2.0;
+      for (int i = 1; i <= 14; i++) {
+        float up = float(i) * 4.0;
         ivec2 p2 = ivec2(vec2(gl_FragCoord.x + sway, gl_FragCoord.y + up));
         if (p2.y >= int(uSize.y) || p2.x < 0 || p2.x >= int(uSize.x)) break;
         vec4 h2 = texelFetch(uG2, p2, 0);
         if (h2.a < 0.5 || int(h2.r * 255.0 + 0.5) == 1) continue;
         float hz = texelFetch(uG1, p2, 0).a * 4.0 * uZs;
         // A point that high shows in the water twice its height below itself.
-        if (hz > 1.5 && abs(hz * 2.0 - up) <= 2.5 + hz * 0.12) {
-          vec3 rc = texelFetch(uLit, p2, 0).rgb;
-          float fade = 1.0 - float(i) / 30.0;
+        if (hz > 1.5 && abs(hz * 2.0 - up) <= 4.5 + hz * 0.12) {
+          ivec2 hitP = p2;
+          float hitUp = up;
+          // Refine 2px closer if the intermediate row matches tighter.
+          float up1 = up - 2.0;
+          ivec2 p1 = ivec2(p2.x, int(gl_FragCoord.y + up1));
+          vec4 h1 = texelFetch(uG2, p1, 0);
+          if (h1.a >= 0.5 && int(h1.r * 255.0 + 0.5) != 1) {
+            float hz1 = texelFetch(uG1, p1, 0).a * 4.0 * uZs;
+            if (hz1 > 1.5 && abs(hz1 * 2.0 - up1) <= 2.5 + hz1 * 0.12) { hitP = p1; hitUp = up1; }
+          }
+          vec3 rc = texelFetch(uLit, hitP, 0).rgb;
+          float fade = 1.0 - hitUp / 60.0;
           wcol = mix(wcol, rc * 0.85 + skyc * 0.08, uMirror * 0.8 * fade);
           break;
         }
@@ -950,17 +960,30 @@ void main() {
     em = max(em, crest * luma(irr) * 0.8 * uWater);
   }
   if (g2.a >= 0.5 && mat == 0 && uWet > 0.001 && g2.b > 0.02) {
-    // Wet pavement and polished floors: the lamps and signs above them show in them, pulled out into a streak.
+    // Wet pavement and polished floors: lamps and signs pulled into a streak (10 coarse 6px steps, refined at -3px on hit).
     vec3 acc = vec3(0.0);
-    for (int i = 1; i <= 20; i++) {
-      float up = float(i) * 3.0;
+    for (int i = 1; i <= 10; i++) {
+      float up = float(i) * 6.0;
       ivec2 p2 = pix + ivec2(0, int(up));
       if (p2.y >= int(uSize.y)) break;
       vec4 l = texelFetch(uLit, p2, 0);
       if (l.a < 0.6) continue;
       float hz = texelFetch(uG1, p2, 0).a * 4.0 * uZs;
-      float fit = 1.0 - abs(hz * 2.0 - up) / (9.0 + hz * 0.25);
-      if (hz > 2.0 && fit > 0.0) acc += l.rgb * fit * (1.0 - float(i) / 21.0);
+      float fit = 1.0 - abs(hz * 2.0 - up) / (10.5 + hz * 0.25);
+      if (hz > 2.0 && fit > 0.0) {
+        vec3 contrib = l.rgb * fit * (1.0 - up / 63.0);
+        acc += contrib;
+        float upM = up - 3.0;
+        ivec2 pm = pix + ivec2(0, int(upM));
+        vec4 lm = texelFetch(uLit, pm, 0);
+        if (lm.a >= 0.6) {
+          float hzm = texelFetch(uG1, pm, 0).a * 4.0 * uZs;
+          float fitm = 1.0 - abs(hzm * 2.0 - upM) / (9.0 + hzm * 0.25);
+          if (hzm > 2.0 && fitm > 0.0) acc += lm.rgb * fitm * (1.0 - upM / 63.0);
+        } else {
+          acc += contrib * 0.85;
+        }
+      }
     }
     c += acc * g2.b * uWet * 0.11;
   }

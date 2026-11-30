@@ -20,11 +20,35 @@
  * (tmp/iso-figures-23/tools on the Mac). A realm's kit, the machines and the stalls are art packs (`artPack.ts`): their
  * pieces are rects of a decoded pack, copied into the atlas as they are (`paintPacked`).
  */
-import { THING_ART, type ThingArt } from './thingArt'
-import type { PackedThing } from './artPack'
+import type { ThingArt } from './thingArt'
+import { ART_INDEX } from './artIndex'
+import { loadKit, peekKit, type PackedKit, type PackedThing } from './artPack'
 import type { PropAtlas, PropSprite } from './props'
 import { rowsHash } from './folk'
 import { spriteRevision, spriteRows } from '../sheet'
+
+/** A fetch that failed (offline) is tried again after this long, not every frame. */
+const RETRY_MS = 10_000
+let thingsPending: Promise<PackedKit | undefined> | null = null
+let thingsFailedAt = -Infinity
+
+/** Fetch the base things art pack (`things` in `artIndex.ts`), pinned for the session once loaded. */
+export function loadThingsArt(): Promise<PackedKit | undefined> {
+  const have = peekKit('things')
+  if (have) return Promise.resolve(have)
+  return (thingsPending ??= loadKit('things').then(
+    k => { thingsPending = null; return k },
+    () => { thingsFailedAt = Date.now(); thingsPending = null; return undefined },
+  ))
+}
+
+/** The base things kit if it is here; otherwise undefined, and its fetch is started (once, or again after RETRY_MS). */
+export function thingsKit(): PackedKit | undefined {
+  const have = peekKit('things')
+  if (have) return have
+  if (!thingsPending && Date.now() - thingsFailedAt > RETRY_MS) void loadThingsArt()
+  return undefined
+}
 
 /** The name a drawn thing stands under in the atlas. */
 export const thingKey = (id: string): `thing:${string}` => `thing:${id}`
@@ -44,7 +68,7 @@ const hex = (s: string): [number, number, number] => {
 /** Paints one thing into the atlas at (ox, oy): colour, its depth in the colour's alpha, its normal and its glow. */
 export function paintThing(t: ThingArt, albedo: Uint8ClampedArray, normal: Uint8ClampedArray, aw: number, ox: number, oy: number, kit?: Record<string, ThingArt>): void {
   // (A frame of a kit's drawing, a machine's style (part 25), finds the drawing in its kit.)
-  const geo = t.like ? (THING_ART[t.like] ?? kit?.[t.like])! : t
+  const geo = t.like ? kit?.[t.like]! : t
   const deep = bytes(geo.deep!)
   const pal = new Map(Object.entries(t.pal).map(([k, v]) => [k, hex(v)]))
   const npal = geo.npal!.map(hex)
@@ -84,15 +108,24 @@ export function paintPacked(t: PackedThing, albedo: Uint8ClampedArray, normal: U
 export type KitThing = ThingArt | PackedThing
 const isPacked = (t: KitThing): t is PackedThing => 'img' in t
 
-let made: { from: PropAtlas; atlas: PropAtlas } | null = null
+let made: { from: PropAtlas; base: PackedKit; atlas: PropAtlas } | null = null
 let expanded: { from: PropAtlas; extra: Record<string, KitThing>; atlas: PropAtlas } | null = null
 
-/** Pack the base art below the built things and extend it with the visible realm's kit. */
+/** Pack the base `things` art pack (once loaded) below the built things and extend it with the visible realm's kit. */
 export function withThings(props: PropAtlas, extra?: Record<string, KitThing>): PropAtlas {
-  if (made?.from !== props) made = { from: props, atlas: packThings(props, THING_ART) }
-  if (!extra) { expanded = null; return made.atlas }
-  if (expanded?.from !== made.atlas || expanded.extra !== extra) {
-    expanded = { from: made.atlas, extra, atlas: packThings(made.atlas, extra) }
+  const base = peekKit('things')
+  if (!extra) {
+    expanded = null
+    if (!base) return props
+    if (made?.from !== props || made.base !== base) made = { from: props, base, atlas: packThings(props, base) }
+    return made.atlas
+  }
+  const hasBaseInExtra = !!base && Object.keys(base).every(id => Object.prototype.hasOwnProperty.call(extra, id))
+  const root = !base || hasBaseInExtra
+    ? props
+    : (made?.from === props && made.base === base ? made.atlas : (made = { from: props, base, atlas: packThings(props, base) }).atlas)
+  if (expanded?.from !== root || expanded.extra !== extra) {
+    expanded = { from: root, extra, atlas: packThings(root, extra) }
   }
   return expanded.atlas
 }
@@ -137,19 +170,19 @@ let seen = -1
  * of the people is. A thing with no classic sprite (a booth's parts, painted in code) always is.
  */
 export function thingFresh(id: string): boolean {
-  const t = THING_ART[id]
-  if (!t) return false
+  const r = ART_INDEX[id]
+  if (!r || r.pack !== 'things') return false
   if (seen !== spriteRevision()) { seen = spriteRevision(); fresh.clear() }
   let ok = fresh.get(id)
   if (ok === undefined) {
-    ok = Object.entries(t.src ?? {}).every(([name, hash]) => rowsHash(spriteRows(name)) === hash)
+    ok = Object.entries(r.src ?? {}).every(([name, hash]) => rowsHash(spriteRows(name)) === hash)
     fresh.set(id, ok)
   }
   return ok
 }
 
-/** Does the view have a drawn thing by this id, still fresh. */
-export const hasThing = (id: string): boolean => !!THING_ART[id] && thingFresh(id)
+/** Does the view have a drawn thing by this id in the `things` pack, still fresh against the classic sprites. */
+export const hasThing = (id: string): boolean => ART_INDEX[id]?.pack === 'things' && thingFresh(id)
 
 /** A piece of furniture drawn by hand, standing for a run of tiles indoors: which, and the point of ground under its middle (tiles). */
 export interface FurniturePiece { id: string; x: number; y: number }

@@ -15,6 +15,7 @@ import { TILE } from '../types'
 import { drawText, textWidth } from '../../base/pixel/font'
 import { hash2 } from './tiles'
 import { makeCanvas } from './sheet'
+import { backdropImage, drawBackdropImage } from './backdropPack'
 import type { Ink, SideKit } from './side'
 
 type G = CanvasRenderingContext2D
@@ -178,7 +179,7 @@ export function toneSprite(src: Canvas, tones: readonly string[]): Canvas {
 
 const r = (g: G, c: string, x: number, y: number, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h) }
 
-/** A quiet town at night: stars and a moon, a water tower, and a street of gabled roofs sliding at half pace. */
+/** A quiet town at night: pixel-art cinema street when loaded, or procedural stars, moon, water tower and roofs. */
 function town(k: SideKit, z: Rect) {
   const { g, cx, cy, vw, vh } = k
   const x = z.x * T - cx
@@ -191,6 +192,12 @@ function town(k: SideKit, z: Rect) {
   g.beginPath()
   g.rect(x, y, w, h)
   g.clip()
+  const img = backdropImage('era1958')
+  if (img) {
+    drawBackdropImage(g, img, x, y, w, h, cx, cy, vw, vh, z, { color: BLACK, alpha: 0.16 })
+    g.restore()
+    return
+  }
   r(g, BLACK, x, y, w, h)
   for (let i = 0; i < 5; i++) r(g, i % 2 ? '#19191c' : '#141417', x, ground - 130 + i * 30, w, 140 - i * 28)
   for (let i = 0; i < 70; i++) r(g, i % 4 ? MID : LIGHT, x + Math.floor(hash2(i, z.x, 61) * w), y + Math.floor(hash2(i, z.x, 62) * (h - 130)), 1, 1)
@@ -292,9 +299,14 @@ const SLATE = ['#141b2c', '#1a2236', '#232d45', '#303c58'] as const
 const OLIVE = ['#3c3d2a', '#58593a', '#8a8a52'] as const
 const IVORY = '#cfc6a8'
 
-/** The video store: strip lights, a lit sign, posters, and bays of tapes from the floor up. */
+/** The video store: pixel-art video store backdrop when loaded, or procedural strip lights, sign, posters and bays. */
 function store(k: SideKit, z: Rect) {
   boxed(k, z, (g, x, y, w, h, dx, dy) => {
+    const img = backdropImage('era1986')
+    if (img) {
+      drawBackdropImage(g, img, x, y, w, h, k.cx, k.cy, k.vw, k.vh, z, { color: SLATE[0], alpha: 0.2 })
+      return
+    }
     const floor = y + h - 3 * T
     r(g, SLATE[0], x, y, w, h)
     // The ceiling's tiles, and two strip lights hung under it.
@@ -423,6 +435,18 @@ function overgrown(k: SideKit, z: Rect) {
   boxed(k, z, (g, x, y, w, h, dx, dy) => {
     const floor = y + h - 3 * T
     const seed = z.x
+    const img = backdropImage('era2086')
+    if (img) {
+      drawBackdropImage(g, img, x, y, w, h, k.cx, k.cy, k.vw, k.vh, z, { color: VIOLET[0], alpha: 0.28 })
+      // Spores adrift over the ruined drive-in.
+      for (let i = 0; i < 18; i++) {
+        const t = reduced ? 0 : time
+        const px = x + Math.floor((hash2(i, seed, 98) * w + t * (3 + (i % 3))) % w)
+        const py = floor - 12 - Math.floor((hash2(i, seed, 99) * 240 + t * (4 + (i % 4))) % 240)
+        r(g, i % 3 ? '#8f80c8' : LILAC, px, py, 1, 1)
+      }
+      return
+    }
     r(g, VIOLET[0], x, y, w, h)
     for (let i = 0; i < 5; i++) r(g, i % 2 ? VIOLET[1] : '#160d28', x, floor - 150 + i * 30, w, 160 - i * 30)
     for (let i = 0; i < 80; i++) r(g, i % 4 ? VIOLET[3] : LILAC, x + Math.floor(hash2(i, seed, 91) * w), y + Math.floor(hash2(i, seed, 92) * (h - 120)), 1, 1)

@@ -235,6 +235,7 @@ export const YULEFJORD: MapDef = {
     'y': { ent: { t: 'plate', id: 'yulefjord.icehouse' }, tile: 'η' },
     // ASLAK and the cracked bell (`q.bell.*`, docs/worlds/quests.md): the Clinker lies south-east past Seter Fell; the seters south.
     'a': npc('q.bell.ringer', 'keeper', [
+      { when: { flags: ['q.bell.rung'], not: ['item:weightReasons'] }, lines: ['ASLAK: IT RINGS EVERY HOUR NOW. EVEN WHEN ASKED NOT TO.', 'ASLAK: ONLY THE LIGHTHOUSE BEAM STILL BENDS WRONG. SOMETHING UPSTAIRS.'] },
       { when: { flag: 'q.bell.rung' }, lines: ['ASLAK: IT RINGS EVERY HOUR NOW. EVEN WHEN ASKED NOT TO.'] },
       { when: { flag: 'q.bell.cast' }, lines: ['ASLAK: RECAST! UP IT GOES.', '(DONG. THE WHOLE FJORD GOES QUIET TO LISTEN.)', 'ASLAK: SOMEWHERE SOUTH, ON SETER FELL, A GIRL WITH HAY IN HER HAIR JUST LOOKED UP.'], set: 'q.bell.rung', give: 'heartPiece' },
       { when: { flag: 'q.bell.crack' }, lines: ['ASLAK: THE CLINKER. ASK FOR RAGNA. SHE WILL NOT SMILE.'] },

@@ -23,13 +23,13 @@ export const BALANCE = {
  * the Assessor that had it. Kept here, not with the map, so the painter and the engine need no map data.
  */
 export const PANS: ReadonlyArray<{ weight: WeightId; x: number; y: number; by: string }> = [
-  { weight: 'weightMeaning', x: 2, y: 7, by: 'PARROT' },
-  { weight: 'weightReasons', x: 3, y: 4, by: 'BLACK BOX' },
-  { weight: 'weightNo', x: 5, y: 2, by: 'SYCOPHANT' },
-  { weight: 'weightSurprise', x: 8, y: 1, by: 'TITAN' },
-  { weight: 'weightFingers', x: 11, y: 2, by: 'WEAVER' },
-  { weight: 'weightCredit', x: 13, y: 4, by: 'GOLEM' },
-  { weight: 'weightSources', x: 14, y: 7, by: 'HALLUCINATOR' },
+  { weight: 'weightMeaning', x: 2, y: 7, by: 'PARROT · FELL' },
+  { weight: 'weightReasons', x: 3, y: 4, by: 'BLACK BOX · FJORD' },
+  { weight: 'weightNo', x: 5, y: 2, by: 'SYCOPHANT · SPORE' },
+  { weight: 'weightSurprise', x: 8, y: 1, by: 'TITAN · SAND' },
+  { weight: 'weightFingers', x: 11, y: 2, by: 'WEAVER · RERUN' },
+  { weight: 'weightCredit', x: 13, y: 4, by: 'GOLEM · LUMENBY' },
+  { weight: 'weightSources', x: 14, y: 7, by: 'HALLUCINATOR · FOG' },
 ]
 
 /** The flag of a Weight lying on its pan: `balance.meaning` … `balance.sources`. */

@@ -230,9 +230,9 @@ describe('the boss gauntlet', () => {
     Object.assign(s, { mode: 'play', dialog: null })
     for (const x of [23, 24]) s.map.tiles[12 * s.map.w + x] = '.'
     s.map.version++
-    const step = move => { s.hero.invuln = 1; Z.stepGame(Z.WORLD, s, 1 / FPS, inp({ move: { x: 0, y: move } })) }
+    const step = (move, f = 0) => { s.hero.invuln = 1; Z.stepGame(Z.WORLD, s, 1 / FPS, s.mode === 'dialog' ? inp({ aPress: f % 10 === 0, a: f % 10 === 0 }) : inp({ move: { x: 0, y: move } })) }
     const walk = (move, inThrone) => {
-      for (let f = 0; f < 5 * FPS && !((s.zoneIndex === 1) === inThrone && s.mode === 'play'); f++) step(move)
+      for (let f = 0; f < 5 * FPS && !((s.zoneIndex === 1) === inThrone && s.mode === 'play'); f++) step(move, f)
       assert.equal(s.zoneIndex === 1, inThrone)
     }
     walk(-1, true)

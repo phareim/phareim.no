@@ -298,6 +298,7 @@ export const UNIONHALL: MapDef = {
       { when: { flags: ['q.bell.ore'], not: ['q.bell.chrome'] }, lines: ["GUNN: CHROME FOR A BELL? TAKE A SHIFT'S WORTH. IT ISN'T DOING ANYTHING HERE.", 'GUNN: AND TELL RAGNA FROM ME: NOT ONE TREE.'], set: 'q.bell.chrome', give: 'bits20' },
       { when: { flags: SIGN_LIT, not: ['q.lumenby.sign.done'] }, lines: ['GUNN: SEVEN LETTERS, ALL LIT. I WATCHED THEM COME ON FROM THE STEPS.', 'GUNN: THE SHIFT WHISTLE WOULD HAVE BLOWN FOR THAT. TAKE THIS INSTEAD.'], set: 'q.lumenby.sign.done', give: 'heartPiece' },
       { when: { flags: ['item:prism', 'q.lumenby.sign.done'], not: ['lumenby.sunset'] }, lines: ["GUNN: THE SUN SET. EVERY LETTER ON THE HILL IS LIT. I'M NOT CRYING. IT'S LUMEN DUST."], set: 'lumenby.sunset' },
+      { when: { flags: ['item:weightCredit'], not: ['lumenby.wall.quiet'] }, lines: ["GUNN: THE DEEP WALL PAST BROR'S RAILS WENT QUIET TODAY.", 'GUNN: FIRST GOOD SLEEP THIS TOWN HAS HAD.'], set: 'lumenby.wall.quiet' },
       { when: { flags: ['q.lamp.done', 'q.lumenby.sign.done'] }, lines: ["GUNN: BROR IS FINE. THE LETTERS ARE LIT. I'VE RUN OUT OF THINGS TO WAIT FOR."] },
       { when: { flags: ['item:prism', 'q.lamp.done'], not: ['lumenby.dark'] }, set: 'lumenby.dark', lines: ['GUNN: THE SUN SET. NOW THE ORDERS COME. I HAVE SEVEN DARK LETTERS AND TWO HANDS.'] },
       { when: { flag: 'q.lamp.done' }, lines: ["GUNN: THE RAILS HOLD. I HEARD. I'D LIKE TO HEAR IT IN HIS OWN VOICE."] },

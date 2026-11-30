@@ -12,8 +12,8 @@ export const GATE_REALM = { fogstage: 'fogstage', rerun: 'rerun', sporelight: 's
 /** The realm kits by their module in frontierArt/ (each a pack of the same name), in pin order. */
 export const KIT_GROUPS = ['coast', 'fjord', 'fogstage', 'landing', 'meadow', 'quarry', 'rerun', 'seter', 'sporelight', 'stillsand', 'underglow']
 
-/** Every pack, in the order artIndex.ts lists them: part 26's stalls, part 25's machines, the realm kits. */
-export const GROUPS = ['stalls', 'machines', ...KIT_GROUPS]
+/** Every pack, in the order artIndex.ts lists them: part 23/roadside things, part 26's stalls, part 25's machines, the realm kits. */
+export const GROUPS = ['things', 'stalls', 'machines', ...KIT_GROUPS]
 
 /**
  * A kit module of frontierArt/ (what kit-bake.mjs and frontier-art.mjs bake) to the packs its pieces live in: a realm
@@ -25,8 +25,9 @@ export function kitParts(kit) {
   return null
 }
 
-/** Where a pack's pieces were as TS (until phase 3b of ART-PLAN: the files it deleted). */
+/** Where a pack's pieces were as TS (until phase 3b/3c of ART-PLAN: the files it deleted or stubbed). */
 export const LEGACY = {
+  things: { file: 'themes/zelda/render/iso/thingArt.ts', name: 'THING_ART' },
   stalls: { file: 'themes/zelda/render/iso/stallArt.ts', name: 'STALL_ART' },
   machines: { file: 'themes/zelda/render/iso/machineArt.ts', name: 'MACHINE_ART' },
   ...Object.fromEntries(KIT_GROUPS.map(k => [k, { file: `themes/zelda/render/iso/frontierArt/${k}Data.ts`, name: `${k.toUpperCase()}_ART` }])),
@@ -60,8 +61,12 @@ function legacyExport(key) {
   return v
 }
 
-/** Is a pack's TS table still in the worktree (before the deletion)? */
-export const legacyInTree = group => existsSync(join(repo, LEGACY[group].file))
+/** Is a pack's TS table still populated in the worktree (before deletion or stubbing)? */
+export const legacyInTree = group => {
+  if (!existsSync(join(repo, LEGACY[group].file))) return false
+  const t = legacyExport(group)
+  return !!t && Object.keys(t).length > 0
+}
 
 /**
  * A pack's table as the TS had it, as the game put it together: a realm kit with its realm's gate arches after its

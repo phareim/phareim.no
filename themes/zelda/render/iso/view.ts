@@ -52,8 +52,8 @@ import { standsIn } from '../standIns'
 import { DENSITY, fitDepth, makeCam, toGround, toScene, type Cam } from './camera'
 import { BVERT, createEngine, LVERT, VERT, type Engine, type Look } from './engine'
 import { rgb } from './gl'
-import { folkMix, folkRouter, folkTop } from './folk'
-import { furnitureAt, hasThing, LANDMARKS, thingKey, withThings } from './things'
+import { ensureFolkPack, folkMix, folkPackSettled, folkRouter, folkTop } from './folk'
+import { furnitureAt, hasThing, LANDMARKS, thingKey, thingsKit, withThings } from './things'
 import { machineArt, machineKit, machineLooks, MACHINE_SCREENS, screenFit, withMachines } from './machines'
 import { kitsFor, realmArt as realmKit } from './frontierArt'
 import { buildFlora, floraWithVisitor, stepFlora, type FloraAtlas, type FloraKind, type FloraLook } from './flora'
@@ -205,15 +205,18 @@ export default function isoView(kit: Kit): View {
   let realmArt = ''
   /** The looks whose machines drawn by hand (parts 25–26, `machines.ts`) are packed beside the realm's kit ('' none). */
   let machinesIn = ''
+  /** Whether the base `things` art pack (`things.ts`) is packed on the GPU. */
+  let thingsIn = false
   let coverDef: ReturnType<typeof mapInfo>['def'] | null = null
   const covered = new Set<number>()
   /** Solid scenery whose art is on the GPU: its classic stand-in (`../standIns.ts`) stands down for it. */
   const propped = new Set<number>()
   /** The realm look whose materials are on the GPU ('' the coast's). */
   let matLook = ''
-  const sendProps = (kits: string, machines = machinesIn) => {
+  const sendProps = (kits: string, machines = machinesIn, things = !!thingsKit()) => {
     realmArt = kits
     machinesIn = machines
+    thingsIn = things
     // WeakMap-memoized kit merge (`withMachines`) preserves object identity for `withThings`'s cache.
     const art = kits ? kits.split('+').reduce<ReturnType<typeof realmKit>>((acc, k) => withMachines(acc, realmKit(k)), undefined) : undefined
     propAtlas = withThings(buildProps(), withMachines(art, machineKit(machines)))
@@ -229,11 +232,12 @@ export default function isoView(kit: Kit): View {
     sendProps(realmArt)
   }
   /**
-   * Puts the map's kits on the GPU once their art packs are here (`frontierArt/index.ts`); until then the atlas has
-   * none of them, and their landmarks are left out (the classic scenery under them stays). False while one is
+   * Puts the map's kits on the GPU once their art packs are here (`frontierArt/index.ts`, `things.ts`); until then the
+   * atlas has none of them, and their landmarks are left out (the classic scenery under them stays). False while one is
    * still on its way.
    */
   const prepareProps = (def: MapDef): boolean => {
+    const things = !!thingsKit()
     // (The hand-made maps' waymarks and barriers by the gates are a kit of their own, `coast`.)
     const want = kitsFor(def)
     const here = want.map(k => !!realmKit(k)).every(Boolean)
@@ -242,8 +246,12 @@ export default function isoView(kit: Kit): View {
     // packed they stay where no realm's kit comes in, so a door out of the arcade does not pack and send the atlas again.)
     const looks = machineLooks(def) || (have ? '' : machinesIn)
     const machines = looks && machineArt(looks) ? looks : ''
-    if (have !== realmArt || machines !== machinesIn) sendProps(have, machines)
-    return here
+    if (have !== realmArt || machines !== machinesIn || things !== thingsIn) sendProps(have, machines, things)
+    const wantFrontier = !!(def.away || def.realm)
+    const wantBosses = !!(def.resume || def.id === 'balance' || def.id === 'supply' || def.id.startsWith('store') || def.kind === 'dungeon')
+    if (wantFrontier) void ensureFolkPack('frontier-folk')
+    if (wantBosses) void ensureFolkPack('bosses-weights')
+    return here && things && (!wantFrontier || folkPackSettled('frontier-folk')) && (!wantBosses || folkPackSettled('bosses-weights'))
   }
   /**
    * Paints the view's own pictures, the materials and the things. All of it at once is a pause one can feel
@@ -252,6 +260,8 @@ export default function isoView(kit: Kit): View {
    * waits for nothing) does it in one go.
    */
   function paint(all: boolean, hurry: boolean): boolean {
+    // Kick off the pinned `things` pack download immediately so it overlaps with shader compilation.
+    thingsKit()
     if (propAtlas) return true
     const t0 = performance.now()
     while (!(stepMaterials() && stepProps())) if (!all && performance.now() - t0 > (hurry ? 40 : 8)) return false
@@ -354,6 +364,11 @@ export default function isoView(kit: Kit): View {
   /** The atlas rows in use last frame: what must be cleared, and what is sent to the GPU. */
   let atlasUsed = ATLAS
   let quality = 2
+  /**
+   * Intermediate trim sub-step under Q2: keeps water reflections, AO, lamp shadows and terrain fray while scaling
+   * lightmaps 512→320 and dropping wet-floor streaks so phones stay lush much longer before stepping down to Q1.
+   */
+  let trim = false
   let lastDraw = 0
   /** The gaps between the last frames that count, ms. */
   const gaps = new Float32Array(120)
@@ -374,7 +389,7 @@ export default function isoView(kit: Kit): View {
     const now = performance.now()
     const gap = now - lastDraw
     lastDraw = now
-    if (pinned !== null) { quality = pinned; return }
+    if (pinned !== null) { quality = pinned; trim = false; return }
     if (paused || gap > 120 || gap <= 0) return
     if (settle > 0) { settle--; return }
     gaps[gapN++] = gap
@@ -382,10 +397,17 @@ export default function isoView(kit: Kit): View {
     gapN = 0
     const sorted = Array.from(gaps).sort((a, b) => a - b)
     const median = sorted[sorted.length >> 1]!
-    // 30 a second can be a display holding back (low power mode): give up the extras, keep the pixels.
-    if (quality === 2 && median > 24) { quality = 1; good = 0 }
+    // 30 a second can be a display holding back (low power mode): shed wet-floor + lightmap res first, keeping AO & fray.
+    if (quality === 2 && !trim && median > 22) { trim = true; good = 0 }
+    else if (quality === 2 && trim && median > 28) { quality = 1; trim = false; good = 0 }
     else if (quality === 1 && median > 42) { quality = 0; good = 0 }
-    else if (quality < 2 && !climbed && median < 18.5 && ++good >= 4) { quality++; climbed = true; good = 0 }
+    else if ((quality < 2 || trim) && !climbed && median < 18.5 && ++good >= 4) {
+      if (quality === 2 && trim) trim = false
+      else if (quality === 1) { quality = 2; trim = true }
+      else quality = 1
+      climbed = true
+      good = 0
+    }
   }
 
   /** Grow a top-down picture in steps, so walking does not reallocate it. */
@@ -1270,7 +1292,7 @@ export default function isoView(kit: Kit): View {
       // (A counter or a fence that runs north lies flat as a card, and stands as a thing of this view's own.)
       const ownThing = solid && ((t === 'n' && def.look !== 'lab') || (t === 'F' && outdoors))
       /** Furniture drawn by hand for this view stands for this tile (part 23, `furnitureAt`). */
-      const piece = drawn && (kind === 'interior' || def.look === 'lab') && !(tx >= 0 && ty >= 0 && tx < m.w && ty < m.h && exitTiles(world, m.id).has(ty * m.w + tx)) ? furnitureAt(tileOf, tx, ty, room) : null
+      const piece = drawn && thingsIn && (kind === 'interior' || def.look === 'lab') && !(tx >= 0 && ty >= 0 && tx < m.w && ty < m.h && exitTiles(world, m.id).has(ty * m.w + tx)) ? furnitureAt(tileOf, tx, ty, room) : null
       if (m.terrain && terrainTile(tx, ty, t, shp)) continue
       if (shp.k === 'flat' && !ownThing && !piece && !(green && (t === '.' || t === ';' || t === ':'))) continue
       // The ground rectangle is the box round a diamond: about half of it is off the screen.
@@ -1449,7 +1471,7 @@ export default function isoView(kit: Kit): View {
         continue
       }
       const up = shapeAt(tx, ty - 1).k === 'flat' ? UP : 0
-      if (drawn && t === 'I' && def.look === 'lab') {
+      if (drawn && thingsIn && t === 'I' && def.look === 'lab') {
         // A lab's specimen tank, drawn by hand in the round (part 23, `things.ts`); its bubbles as the classic tile's.
         const id = `tank_${Math.floor((reduced ? 0 : time) * 3 + tx) % 2}`
         if (hasThing(id)) {
@@ -1497,7 +1519,7 @@ export default function isoView(kit: Kit): View {
             const pair = outdoors && mood ? mood.lamp : null
             prop = pair ? LAMP_PROPS[pair[hash2(tx, ty, 11) < 0.5 ? 0 : 1]] ?? 'lampPink' : hash2(tx, ty, 11) < 0.5 ? 'lampPink' : 'lampCyan'
           }
-          else if (drawn) {
+          else if (drawn && thingsIn) {
             // The tiki torch drawn by hand, its flame leaning with the breeze as the classic one's (part 23).
             const id = `torch_${1 + (reduced ? 0 : Math.round(Math.sin(time * 5 + tx * 1.7)))}`
             if (hasThing(id)) {
@@ -1583,7 +1605,7 @@ export default function isoView(kit: Kit): View {
       let back = 0
       /** A machine drawn by hand (part 25, value `machines`) stands, and the classic painter's screens go in its glass. */
       let lit = false
-      if (drawn && it.things?.every(p => it.screens ? machinesIn && thingKey(p.id) in propAtlas!.sprites : hasThing(p.id)) && (!it.screens || par.machines !== false)) {
+      if (drawn && it.things?.every(p => it.screens ? machinesIn && thingKey(p.id) in propAtlas!.sprites : thingsIn && hasThing(p.id)) && (!it.screens || par.machines !== false)) {
         for (const p of it.things) stand(thingKey(p.id), it.x + (p.dx ?? 0), ay + (p.dy ?? 0), px, rise)
         if (it.shade) cards.push({ x: it.x + it.shade.dx, y: ay + it.shade.dy, tall: it.shade.tall * rise, wide: it.shade.wide, deep: it.shade.deep, dark: 0.9 })
         if (rise >= 0.5) {
@@ -1710,7 +1732,7 @@ export default function isoView(kit: Kit): View {
 
     atlasUsed = used
     // The fountain in the square's pool and the ferries alongside the piers.
-    if (drawn) for (const lm of LANDMARKS[m.id] ?? []) {
+    if (drawn && thingsIn) for (const lm of LANDMARKS[m.id] ?? []) {
       const frame = Math.floor((reduced ? 0 : time) * lm.fps) % lm.frames
       const id = lm.bob ? lm.id : `${lm.id}_${frame}`
       if (hasThing(id)) stand(thingKey(id), lm.x, lm.y, px, rise, lm.bob ? frame / (T * DENSITY) : 0)
@@ -2148,7 +2170,7 @@ export default function isoView(kit: Kit): View {
       cloudDrift: reduced ? 0 : time * 0.02 * (par.cloudSpeed as number),
       water: k,
       mirror: quality < 2 ? 0 : (par.reflections as number) * k,
-      wet: quality < 2 ? 0 : (par.wet as number) * k,
+      wet: quality < 2 || trim ? 0 : (par.wet as number) * k,
       haze: (par.haze as number) * k,
       hazeColor: rgb(par.hazeColor as string),
       skyTop: rgb(par.skyTop as string),
@@ -2200,6 +2222,7 @@ export default function isoView(kit: Kit): View {
       veil: ui.attract ? [0, 0, 0, 0] : [heroAt.x, heroAt.y - 14 * zoom, s.hero.x * cam.dv[0] + (s.hero.y + 6 / T) * cam.dv[1], 38 * zoom * k],
       cast: moody ? [1 - 0.153 * 1, 1 - 0.459 * 1, 1 - 0.278 * 1] : [1, 1, 1],
       W: scr.W, H: scr.H, hs, offX, offY, scanStep: scr.scale, hasFx: fxDirty,
+      lightRes: quality < 2 ? 256 : trim ? 320 : 512,
     })
     const g = scr.g
     g.setTransform(1, 0, 0, 1, 0, 0)

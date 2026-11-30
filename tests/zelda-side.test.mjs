@@ -258,9 +258,9 @@ describe('the side view', () => {
   it('leaves a scripted minute on the Shrine ending as it did before', () => {
     const run = shrineMinute()
     // (The numbers first: they say what moved where the digest only says that something did. Re-recorded 2026-11-30
-    // after adding the B-button input buffer `bufB` and combat fixes. A change to the Shrine, its foes or the blade means recording it again.)
-    assert.deepEqual({ rooms: run.rooms, ...run.tally }, { rooms: 6, kills: 8, hurts: 15, hits: 29, scrolls: 6 })
-    assert.equal(run.digest, 'e185959eae5e9abdb542caae1529809849a7be443fb753e730fb8381b10d92f0')
+    // after adding bufB, Static King's entrance card and Chrome Knight combo/HP tuning. A change to the Shrine, its foes or the blade means recording it again.)
+    assert.deepEqual({ rooms: run.rooms, ...run.tally }, { rooms: 6, kills: 7, hurts: 15, hits: 22, scrolls: 6 })
+    assert.equal(run.digest, '5f77c51da3d1325f449bf28dbaa5dc5e0640d830c3cb2c5e7a781153d199b56e')
   })
 })
 

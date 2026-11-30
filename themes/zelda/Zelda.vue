@@ -140,7 +140,7 @@
     :class="{ 'zelda-deck--paused': paused, px16: dress16 }"
   >
     <template v-if="!paused">
-      <button v-if="hasItem && !sideRoom" class="zelda-pad zelda-pad-swap" aria-label="Swap item" @pointerdown.prevent.stop="cycle" @contextmenu.prevent>
+      <button v-if="hasItem && !sideRoom" class="zelda-pad zelda-pad-swap" aria-label="Swap item" @pointerdown.prevent.stop="pressSwap" @pointerup.prevent.stop="releaseSwap" @pointercancel="cancelSwap" @contextmenu.prevent>
         <img v-if="swapIcon" :src="swapIcon" alt="" class="zelda-pad-icon">
       </button>
       <div class="zelda-deck-btns" :class="{ 'zelda-deck-btns--solo': !hasItem && !sideRoom, 'zelda-deck-btns--roll': hasSword, 'zelda-deck-btns--side': sideRoom }">
@@ -1409,7 +1409,34 @@ function releaseB(e?: PointerEvent) {
   input.releaseB()
 }
 function pressRoll() { input.pressRoll() }
-function cycle() { input.cycle() }
+/** Tap cycles B-items forward; a 350 ms long-press cycles backward (`cycleBack`). */
+const SWAP_HOLD_MS = 350
+let swapPadPtr: number | null = null
+let swapHoldT: ReturnType<typeof setTimeout> | undefined
+let swapHeld = false
+function pressSwap(e?: PointerEvent) {
+  if (e) {
+    if (swapPadPtr !== null && swapPadPtr !== e.pointerId) return
+    swapPadPtr = e.pointerId
+    try { (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId) } catch { /* pointer gone */ }
+  }
+  clearTimeout(swapHoldT)
+  swapHeld = false
+  swapHoldT = setTimeout(() => { swapHoldT = undefined; swapHeld = true; input.cycle(true) }, SWAP_HOLD_MS)
+}
+function releaseSwap(e?: PointerEvent) {
+  if (e && swapPadPtr !== null && e.pointerId !== swapPadPtr) return
+  const wasHeld = swapHeld
+  cancelSwap()
+  if (!wasHeld) input.cycle()
+}
+function cancelSwap(e?: PointerEvent) {
+  if (e && swapPadPtr !== null && e.pointerId !== swapPadPtr) return
+  clearTimeout(swapHoldT)
+  swapHoldT = undefined
+  swapPadPtr = null
+  swapHeld = false
+}
 
 // ---- where to start -------------------------------------------------------------
 
@@ -1543,7 +1570,7 @@ function syncDeck() {
   if (rest !== padRest.value) padRest.value = rest
   const item = hasUseItem(state)
   if (item !== hasItem.value) hasItem.value = item
-  if (!!state.map.side !== sideRoom.value) { sideRoom.value = !!state.map.side; releaseB() }
+  if (!!state.map.side !== sideRoom.value) { sideRoom.value = !!state.map.side; releaseB(); cancelSwap() }
   if (state.inv.sword !== hasSword.value) {
     hasSword.value = state.inv.sword
     if (hasSword.value && !rollIcon.value) rollIcon.value = rollIconUrl()
@@ -1551,8 +1578,8 @@ function syncDeck() {
   if (leaving.value !== (state.mode === 'exit')) leaving.value = state.mode === 'exit'
   if (talking.value !== (state.mode === 'dialog')) {
     talking.value = state.mode === 'dialog'
-    // The floating A (and B) unmount under the finger; their pointerup never comes.
-    if (talking.value) { releaseA(); releaseB() }
+    // The floating A (and B, swap) unmount under the finger; their pointerup never comes.
+    if (talking.value) { releaseA(); releaseB(); cancelSwap() }
   }
 }
 
@@ -2266,6 +2293,7 @@ onBeforeUnmount(() => {
   keysStop = []
   cancelAnimationFrame(raf)
   clearTimeout(pausedWordsT)
+  clearTimeout(swapHoldT)
   observer?.disconnect()
   muteStop?.()
   walletStop?.()

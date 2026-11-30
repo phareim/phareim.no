@@ -128,6 +128,8 @@ export interface FrameIn {
   scanStep: number
   /** False when nothing drew onto the `fx` canvas this frame, so composite skips sampling `uFx`. */
   hasFx?: boolean
+  /** Light and blob shadow target side in px (128..512, default 512): scaled down on trimmed/lower quality tiers. */
+  lightRes?: number
 }
 
 export interface Engine {
@@ -320,9 +322,12 @@ function build(canvas: HTMLCanvasElement, gl: GL): Engine {
     resizeTarget(g, bloomB, Math.ceil(qw / 2), Math.ceil(qh / 2))
     resizeTarget(g, bloomB2, Math.ceil(qw / 2), Math.ceil(qh / 2))
 
-    // How many light-buffer px a tile gets: all of R must fit.
-    const lr = Math.min(LB_PER_TILE, Math.floor(LB / Math.max(R.w, R.h)))
-    const lscale = lr / LB
+    // How many light-buffer px a tile gets: all of R must fit; scaled with `lightRes` for finer quality tiers.
+    const lb = Math.max(128, Math.min(LB, Math.round(f.lightRes ?? LB)))
+    resizeTarget(g, lights, lb, lb)
+    resizeTarget(g, blob, lb, lb)
+    const lr = Math.min(LB_PER_TILE, Math.max(1, Math.floor(lb / Math.max(R.w, R.h))))
+    const lscale = lr / lb
 
     // --- 1. geometry -------------------------------------------------------------
     bindTarget(g, gbuf)
@@ -419,7 +424,7 @@ function build(canvas: HTMLCanvasElement, gl: GL): Engine {
 
     // --- 2. lamps and blob shadows, top-down ---------------------------------------
     g.bindFramebuffer(g.FRAMEBUFFER, lights.fb)
-    g.viewport(0, 0, LB, LB)
+    g.viewport(0, 0, lb, lb)
     g.clearColor(0, 0, 0, 0)
     g.clear(g.COLOR_BUFFER_BIT)
     if (f.lightCount > 0) {
@@ -438,7 +443,7 @@ function build(canvas: HTMLCanvasElement, gl: GL): Engine {
       g.drawArrays(g.TRIANGLES, 0, f.lightCount * 6)
     }
     g.bindFramebuffer(g.FRAMEBUFFER, blob.fb)
-    g.viewport(0, 0, LB, LB)
+    g.viewport(0, 0, lb, lb)
     g.clear(g.COLOR_BUFFER_BIT)
     if (f.blobCount > 0) {
       g.enable(g.BLEND)

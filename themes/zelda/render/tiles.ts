@@ -725,17 +725,63 @@ function standIn(g: G, kind: StandIn, px: number, py: number) {
       r(g, OW.roof, px + 5, py + 2, 7, 4)
       r(g, OW.roofL, px + 5, py + 2, 7, 1)
       break
-    case 'cap':
-      r(g, 'rgba(0,0,0,0.3)', px + 2, py + 13, 13, 3)
-      r(g, ink, px + 6, py + 8, 5, 7)
-      r(g, OW.sandL, px + 7, py + 8, 3, 6)
-      r(g, ink, px + 5, py + 2, 7, 1)
-      r(g, ink, px + 3, py + 3, 11, 6)
-      r(g, OW.roof, px + 6, py + 3, 5, 1)
-      r(g, OW.roof, px + 4, py + 4, 9, 4)
-      r(g, OW.roofD, px + 4, py + 7, 9, 1)
-      r(g, OW.roofL, px + 6, py + 4, 3, 1)
-      r(g, OW.tip, px + 10, py + 5, 1, 1)
+    case 'cap': case 'capTeal': case 'capViolet': case 'capBigTeal': case 'capBigViolet': {
+      // Sporelight bioluminescent mushrooms: pale stalks, glowing gill rim, and spotted teal or violet caps.
+      const big = kind === 'capBigTeal' || kind === 'capBigViolet'
+      const teal = kind === 'capTeal' || kind === 'capBigTeal'
+      const violet = kind === 'capViolet' || kind === 'capBigViolet'
+      const capM = teal ? '#249aa8' : violet ? '#7438b8' : OW.roof
+      const capL = teal ? '#4ad8e0' : violet ? '#b468f0' : OW.roofL
+      const capD = teal ? '#145a78' : violet ? '#441e78' : OW.roofD
+      const spot = teal ? '#b4fbff' : violet ? '#ffd0ff' : OW.tip
+      const gill = teal ? '#6ff6ff' : violet ? '#e098ff' : OW.sandL
+      r(g, 'rgba(0,0,0,0.34)', px + (big ? 1 : 2), py + 13, big ? 14 : 13, 3)
+      // Pale luminous stalk + gill underside.
+      r(g, ink, px + (big ? 5 : 6), py + (big ? 7 : 8), big ? 6 : 5, big ? 8 : 7)
+      r(g, '#b8b0d8', px + (big ? 6 : 7), py + (big ? 8 : 8), big ? 4 : 3, 6)
+      r(g, '#e4e0f8', px + (big ? 6 : 7), py + (big ? 8 : 8), 2, 6)
+      if (big) {
+        r(g, ink, px + 3, py + 1, 10, 2)
+        r(g, ink, px + 1, py + 2, 14, 7)
+        r(g, capL, px + 4, py + 2, 8, 2)
+        r(g, capM, px + 2, py + 3, 12, 4)
+        r(g, capD, px + 2, py + 7, 12, 1)
+        r(g, gill, px + 4, py + 8, 8, 1)
+        // Bioluminescent spots across the broad cap.
+        r(g, spot, px + 4, py + 3, 2, 2); r(g, spot, px + 10, py + 4, 2, 2); r(g, spot, px + 7, py + 5, 2, 1)
+      } else {
+        r(g, ink, px + 5, py + 2, 7, 1)
+        r(g, ink, px + 3, py + 3, 11, 6)
+        r(g, capL, px + 6, py + 3, 5, 1)
+        r(g, capM, px + 4, py + 4, 9, 4)
+        r(g, capD, px + 4, py + 7, 9, 1)
+        r(g, gill, px + 5, py + 8, 7, 1)
+        r(g, spot, px + 6, py + 4, 2, 1); r(g, spot, px + 10, py + 5, 2, 1)
+      }
+      break
+    }
+    case 'varde':
+      // Seter Fell stone varde cairn: tapered stacked highland slate stones + red painted trail T mark.
+      r(g, 'rgba(0,0,0,0.32)', px + 2, py + 13, 12, 3)
+      // Wide base slab
+      r(g, ink, px + 2, py + 10, 12, 5)
+      r(g, '#5c5878', px + 3, py + 11, 10, 3)
+      r(g, '#8884a4', px + 3, py + 11, 6, 1)
+      // Mid stacked stones
+      r(g, ink, px + 3, py + 7, 10, 4)
+      r(g, '#6a6688', px + 4, py + 8, 8, 2)
+      r(g, '#9a96b8', px + 4, py + 8, 5, 1)
+      // Upper stone + red Norwegian DNT trail T
+      r(g, ink, px + 4, py + 4, 8, 4)
+      r(g, '#7c789c', px + 5, py + 5, 6, 2)
+      r(g, '#a8a4c4', px + 5, py + 5, 3, 1)
+      // Crown pointer stone
+      r(g, ink, px + 6, py + 1, 4, 4)
+      r(g, '#a8a4c4', px + 7, py + 2, 2, 2)
+      // Painted red trail T on mid stone
+      r(g, '#e04858', px + 6, py + 8, 4, 1); r(g, '#e04858', px + 7, py + 9, 2, 2)
+      // Tiny moss/lichen fleck
+      r(g, '#78a854', px + 10, py + 11, 2, 1)
       break
     case 'stone':
       r(g, 'rgba(0,0,0,0.3)', px + 1, py + 12, 15, 4)
@@ -822,26 +868,38 @@ function standIn(g: G, kind: StandIn, px: number, py: number) {
       break
     }
     case 'frameL': case 'frameM': case 'frameR': {
-      // A headframe: two legs leaning in to a wheel, three tiles wide.
-      r(g, 'rgba(0,0,0,0.3)', px, py + 13, 16, 3)
+      // Lumenby timber A-frame headframe: cross-braced hoist legs, iron sheave wheel, shaft cables & cyan lumen glints.
+      r(g, 'rgba(0,0,0,0.32)', px, py + 13, 16, 3)
       if (kind === 'frameM') {
-        r(g, ink, px + 4, py + 1, 8, 3)
-        r(g, OW.wood, px + 5, py + 2, 6, 1)
-        disc(g, ink, px + 8, py + 8, 5)
-        disc(g, '#c9a14a', px + 8, py + 8, 4)
-        disc(g, ink, px + 8, py + 8, 2)
-        r(g, '#ffd23f', px + 8, py + 4, 1, 8)
-        r(g, '#ffd23f', px + 4, py + 8, 9, 1)
-        r(g, '#ff5fd0', px + 8, py + 12, 1, 3)
+        // Crown crossbeam + pulley block
+        r(g, ink, px + 2, py + 1, 12, 3)
+        r(g, OW.woodL, px + 3, py + 2, 10, 1)
+        // Iron hoist sheave wheel with spokes
+        disc(g, ink, px + 8, py + 7, 5)
+        disc(g, '#8a7ab0', px + 8, py + 7, 4)
+        disc(g, '#2a2244', px + 8, py + 7, 3)
+        r(g, '#cfc6ff', px + 8, py + 3, 1, 9)
+        r(g, '#cfc6ff', px + 4, py + 7, 9, 1)
+        r(g, '#ffd23f', px + 7, py + 6, 3, 3)
+        // Taut hoist cable + glowing cyan lumen ore bucket glint
+        r(g, '#cfc6ff', px + 7, py + 11, 1, 4)
+        r(g, '#8a7ab0', px + 9, py + 11, 1, 4)
+        r(g, '#2ff3ff', px + 6, py + 12, 4, 2)
+        r(g, '#ffffff', px + 7, py + 12, 2, 1)
       } else {
         const left = kind === 'frameL'
         for (let y = 1; y < 15; y++) {
           const x = left ? 15 - Math.round((y - 1) * 0.9) : Math.round((y - 1) * 0.9)
-          r(g, ink, px + (left ? x - 1 : x - 1), py + y, 4, 1)
-          r(g, OW.woodL, px + x, py + y, 2, 1)
+          r(g, ink, px + x - 1, py + y, 4, 1)
+          r(g, OW.wood, px + x, py + y, 2, 1)
+          r(g, OW.woodL, px + x, py + y, 1, 1)
         }
+        // Horizontal cross-braces + lumen lantern glint on outer leg
+        r(g, ink, px + (left ? 7 : 0), py + 6, 9, 2)
+        r(g, OW.woodL, px + (left ? 8 : 0), py + 6, 8, 1)
         r(g, ink, px + (left ? 3 : 0), py + 11, 13, 2)
         r(g, OW.wood, px + (left ? 4 : 0), py + 11, 12, 1)
+        r(g, '#2ff3ff', px + (left ? 5 : 9), py + 10, 2, 1)
       }
       break
     }
@@ -893,30 +951,58 @@ function standIn(g: G, kind: StandIn, px: number, py: number) {
       r(g, '#ffffff', px + 5, py + 4, 2, 1)
       break
     case 'screen': case 'screenT': case 'screenB': {
-      // Drive-in movie screen spanning 5 vertical tiles: timber posts + glowing cyan-white projection panel.
-      r(g, 'rgba(0,0,0,0.3)', px + 3, py, 12, T)
-      r(g, ink, px + 4, py, 9, T)
-      r(g, OW.woodD, px + 5, py, 7, T)
-      r(g, '#c8f0ff', px + 6, py, 4, T)
-      r(g, '#ffffff', px + 7, py, 2, T)
-      r(g, '#7cc8e8', px + 6, py + 4, 4, 1); r(g, '#7cc8e8', px + 6, py + 11, 4, 1)
-      if (kind === 'screenT') { r(g, ink, px + 3, py, 11, 3); r(g, OW.woodL, px + 4, py + 1, 9, 1); r(g, '#ff5fd0', px + 5, py + 2, 6, 1) }
-      if (kind === 'screenB') { r(g, ink, px + 3, py + 13, 11, 3); r(g, OW.woodL, px + 4, py + 14, 9, 1) }
+      // Rerun Estates drive-in movie screen spanning 5 vertical tiles: steel scaffolding + bright cyan/white movie frame.
+      r(g, 'rgba(0,0,0,0.32)', px + 2, py, 13, T)
+      // Back truss struts
+      r(g, ink, px + 11, py, 3, T)
+      r(g, '#6a5a8a', px + 12, py, 1, T)
+      r(g, ink, px + 9, py + 3, 4, 2); r(g, ink, px + 9, py + 11, 4, 2)
+      // Main projection frame
+      r(g, ink, px + 2, py, 10, T)
+      r(g, '#3c3460', px + 3, py, 8, T)
+      r(g, '#a8e8ff', px + 4, py, 5, T)
+      r(g, '#ffffff', px + 5, py, 3, T)
+      // Subtle cinema scanline / frame horizon accents
+      r(g, '#2ff3ff', px + 4, py + 4, 5, 1); r(g, '#6fd8f8', px + 4, py + 11, 5, 1)
+      if (kind === 'screenT') {
+        r(g, ink, px + 1, py, 13, 4)
+        r(g, '#544a7c', px + 2, py + 1, 11, 2)
+        r(g, '#ff5fd0', px + 3, py + 1, 8, 1)
+        r(g, '#ffd23f', px + 4, py + 2, 6, 1)
+      }
+      if (kind === 'screenB') {
+        r(g, ink, px + 1, py + 12, 13, 4)
+        r(g, '#544a7c', px + 2, py + 13, 11, 2)
+        r(g, OW.woodL, px + 3, py + 13, 9, 1)
+      }
       break
     }
     case 'car': case 'carL': case 'carR': {
-      // Station wagon (2 tiles wide, facing east): cabin + roof rack left, hood + windshield + headlights right.
-      r(g, 'rgba(0,0,0,0.3)', px, py + 12, T, 4)
+      // Rerun Estates station wagon (2 tiles wide, facing east): roof rack, teal body, woodgrain paneling, whitewalls & lights.
+      r(g, 'rgba(0,0,0,0.32)', px, py + 12, T, 4)
       const left = kind === 'carL'
       const right = kind === 'carR'
       const x0 = right ? 0 : 1
       const w = left || right ? 15 : 14
       r(g, ink, px + x0, py + 3, w, 10)
-      r(g, '#3d7280', px + x0 + (right ? 0 : 1), py + 4, w - (left || right ? 1 : 2), 8)
-      r(g, '#7eb4bc', px + x0 + (right ? 0 : 1), py + 4, w - (left || right ? 1 : 2), 2)
-      r(g, '#b06440', px + x0 + (right ? 0 : 1), py + 8, w - (left || right ? 1 : 2), 3) // woodgrain side trim
-      if (!right) { r(g, '#9fdcf0', px + 4, py + 5, 10, 3); r(g, ink, px + 3, py + 12, 4, 3); r(g, '#cfc6ff', px + 4, py + 13, 2, 1) }
-      if (!left) { r(g, '#9fdcf0', px + 1, py + 5, 6, 3); r(g, '#ffd23f', px + 13, py + 7, 2, 2); r(g, ink, px + 9, py + 12, 4, 3); r(g, '#cfc6ff', px + 10, py + 13, 2, 1) }
+      r(g, '#326878', px + x0 + (right ? 0 : 1), py + 4, w - (left || right ? 1 : 2), 8)
+      r(g, '#72b0bc', px + x0 + (right ? 0 : 1), py + 4, w - (left || right ? 1 : 2), 2)
+      r(g, '#b06440', px + x0 + (right ? 0 : 1), py + 8, w - (left || right ? 1 : 2), 3) // faux woodgrain side trim
+      r(g, '#d8905a', px + x0 + (right ? 0 : 1), py + 8, w - (left || right ? 1 : 2), 1)
+      if (!right) {
+        // Roof rack rail + rear cargo glass + red taillight + rear whitewall wheel
+        r(g, '#cfc6ff', px + 4, py + 2, 10, 1)
+        r(g, '#9fdcf0', px + 4, py + 5, 10, 3); r(g, '#2a3860', px + 9, py + 5, 1, 3)
+        r(g, '#ff3b5c', px + 1, py + 7, 2, 2)
+        r(g, ink, px + 3, py + 11, 5, 4); r(g, '#ffffff', px + 4, py + 12, 3, 2); r(g, '#6a628a', px + 5, py + 12, 1, 1)
+      }
+      if (!left) {
+        // Windshield + chrome hood trim + warm headlights + front whitewall wheel
+        r(g, '#9fdcf0', px + 1, py + 5, 6, 3); r(g, '#ffffff', px + 2, py + 5, 2, 1)
+        r(g, '#ffd23f', px + 13, py + 7, 2, 2); r(g, '#fff8c8', px + 14, py + 7, 1, 1)
+        r(g, '#cfc6ff', px + 14, py + 10, 1, 2)
+        r(g, ink, px + 8, py + 11, 5, 4); r(g, '#ffffff', px + 9, py + 12, 3, 2); r(g, '#6a628a', px + 10, py + 12, 1, 1)
+      }
       break
     }
     case 'van': case 'vanL': case 'vanR': {
@@ -1074,7 +1160,8 @@ function standIn(g: G, kind: StandIn, px: number, py: number) {
 }
 
 interface SignLetterEntry { lm: IsoLandmark; letter: string; flag: string }
-interface LandmarkTopEntry { lm: IsoLandmark; kind: 'tower' | 'pyramid' | 'spire'; c: NonNullable<IsoLandmark['cover']> }
+type LandmarkOverlayKind = 'tower' | 'pyramid' | 'spire' | 'ribs' | 'ribsSmall' | 'seterHut' | 'seterByre' | 'bathhouse' | 'raincheck'
+interface LandmarkTopEntry { lm: IsoLandmark; kind: LandmarkOverlayKind; c?: NonNullable<IsoLandmark['cover']> }
 const signLetterCache = new WeakMap<MapDef, SignLetterEntry[]>()
 const landmarkTopCache = new WeakMap<MapDef, LandmarkTopEntry[]>()
 
@@ -1096,9 +1183,19 @@ function landmarkTopEntries(def: MapDef): LandmarkTopEntry[] {
   if (!out) {
     out = []
     for (const lm of def.isoLandmarks ?? []) {
+      if (lm.art === 'fogstage_raincheck') { out.push({ lm, kind: 'raincheck' }); continue }
       const c = lm.cover
       if (!c) continue
-      const kind = lm.art === 'fjord_lighthouse' ? 'tower' : lm.art === 'stillsand_pyramid' ? 'pyramid' : lm.art === 'fjord_church' ? 'spire' : null
+      const kind: LandmarkOverlayKind | null =
+        lm.art === 'fjord_lighthouse' ? 'tower'
+        : lm.art === 'stillsand_pyramid' ? 'pyramid'
+        : lm.art === 'fjord_church' ? 'spire'
+        : lm.art === 'stillsand_ribs' ? 'ribs'
+        : lm.art === 'stillsand_ribs_small' ? 'ribsSmall'
+        : lm.art === 'seter_hut' ? 'seterHut'
+        : lm.art === 'seter_byre' ? 'seterByre'
+        : lm.art === 'sporelight_bathhouse' ? 'bathhouse'
+        : null
       if (kind) out.push({ lm, kind, c })
     }
     landmarkTopCache.set(def, out)
@@ -1116,13 +1213,15 @@ function drawTri(g: G, x: number, base: number, half: number, h: number, c: stri
 }
 
 /**
- * Queue 8-bit classic tall landmark tops (lighthouse tower, pyramid peak, stave church spire) and Lumenby's
- * hill sign letters into the entity depth-sort list so walking north behind them properly occludes the hero.
+ * Queue bespoke handcrafted 8-bit classic landmarks (Yule Fjord stave church & lighthouse, Stillsand gold pyramid
+ * & bleached ribcage arches, Seter Fell turf-roofed seter huts & byres, Sporelight steam bathhouse, Fogstage
+ * moored RAINCHECK blimp, and Lumenby's hill sign letters) into the entity depth-sort list.
  */
 export function queueEightOverlays(g: G, s: GameState, def: MapDef, cx: number, cy: number, time: number, reduced: boolean, items: Item[]) {
   const tm = reduced ? 0 : time
   const cw = g.canvas.width
   const ch = g.canvas.height
+  const ink = '#140a22'
   for (const { lm, letter, flag } of signLetterEntries(def)) {
     const x = Math.round(lm.x * T - cx)
     const y = Math.round(lm.y * T - cy)
@@ -1134,9 +1233,9 @@ export function queueEightOverlays(g: G, s: GameState, def: MapDef, cx: number, 
       tile: true,
       draw: () => {
         r(g, 'rgba(0,0,0,0.3)', x - 7, y - 1, 15, 3)
-        r(g, '#140a22', x - 5, y - 5, 2, 5)
-        r(g, '#140a22', x + 3, y - 5, 2, 5)
-        r(g, '#140a22', x - 8, y - 22, 16, 18)
+        r(g, ink, x - 5, y - 5, 2, 5)
+        r(g, ink, x + 3, y - 5, 2, 5)
+        r(g, ink, x - 8, y - 22, 16, 18)
         r(g, on ? '#ff2fa0' : '#3a2f66', x - 7, y - 21, 14, 16)
         r(g, on ? '#ff8ae0' : '#4f4488', x - 7, y - 21, 14, 1)
         g.save()
@@ -1151,37 +1250,213 @@ export function queueEightOverlays(g: G, s: GameState, def: MapDef, cx: number, 
       },
     })
   }
-  for (const { kind, c } of landmarkTopEntries(def)) {
+  for (const { lm, kind, c } of landmarkTopEntries(def)) {
+    if (kind === 'raincheck') {
+      // Fogstage moored RAINCHECK blimp + suspended gondola hovering above its pier.
+      const x = Math.round(lm.x * T - cx)
+      const baseY = Math.round(lm.y * T - cy)
+      if (x < -80 || x > cw + 80 || baseY < -70 || baseY > ch + 70) continue
+      const bob = Math.round(Math.sin(tm * 1.4) * 2)
+      items.push({
+        x: lm.x,
+        y: lm.y + 0.4,
+        tile: true,
+        draw: () => {
+          const y = baseY - 22 + bob
+          // Shadow on the fogstage deck below
+          r(g, 'rgba(0,0,0,0.22)', x - 20, baseY - 3, 40, 6)
+          // Mooring lines down to the pier
+          r(g, '#54467c', x - 14, y + 6, 1, 18 - bob)
+          r(g, '#54467c', x + 13, y + 6, 1, 18 - bob)
+          // Tail fins
+          r(g, ink, x - 28, y - 12, 8, 12)
+          r(g, '#7c326c', x - 27, y - 11, 6, 10)
+          r(g, '#ff5fd0', x - 27, y - 11, 6, 2)
+          // Cigar-shaped dirigible envelope
+          for (let dy = -9; dy <= 9; dy++) {
+            const hw = Math.round(24 * Math.sqrt(Math.max(0, 1 - (dy / 9.5) ** 2)))
+            r(g, ink, x - hw - 1, y + dy, hw * 2 + 2, 1)
+            const col = dy < -5 ? '#dcd2f0' : dy < 0 ? '#a898c8' : dy < 5 ? '#7a6898' : '#524472'
+            r(g, col, x - hw, y + dy, hw * 2, 1)
+          }
+          // Neon hull stripe (pink + cyan)
+          r(g, '#ff5fd0', x - 21, y - 1, 42, 2)
+          r(g, '#2ff3ff', x - 19, y + 1, 38, 1)
+          // Highlight sheen
+          r(g, '#ffffff', x - 12, y - 7, 16, 1)
+          // Gondola cables + suspended brass/glass cabin with glowing gold portholes
+          r(g, ink, x - 7, y + 9, 1, 4); r(g, ink, x + 6, y + 9, 1, 4)
+          r(g, ink, x - 10, y + 12, 20, 8)
+          r(g, '#4a3868', x - 9, y + 13, 18, 6)
+          r(g, '#8a6c44', x - 9, y + 17, 18, 2)
+          for (const px0 of [-6, -1, 4]) { r(g, '#ffd23f', x + px0, y + 14, 3, 2); r(g, '#fff8c8', x + px0, y + 14, 1, 1) }
+        },
+      })
+      continue
+    }
+    if (!c) continue
     const x = Math.round((c.x + c.w / 2) * T - cx)
     const top = Math.round(c.y * T - cy)
-    if (x < -90 || x > cw + 90 || top < -70 || top > ch + 70) continue
+    if (x < -100 || x > cw + 100 || top < -90 || top > ch + 90) continue
+    const sortY = kind === 'ribs' || kind === 'ribsSmall' ? c.y + c.h - 0.5 : c.y + 0.6
     items.push({
       x: c.x + c.w / 2,
-      y: c.y + 0.6,
+      y: sortY,
       tile: true,
       draw: () => {
         if (kind === 'tower') {
-          for (let i = 0; i < 44; i++) {
-            const w = 7 - Math.floor(i / 11)
-            r(g, '#140a22', x - w - 1, top + 6 - i, w * 2 + 2, 1)
-            r(g, Math.floor(i / 6) % 2 ? '#e8e0f4' : '#d0509e', x - w, top + 6 - i, w * 2, 1)
+          // Yule Fjord lighthouse: red-and-cream striped tapered tower, gallery rail, rotating warm gold lantern room.
+          for (let i = 0; i < 46; i++) {
+            const w = 8 - Math.floor(i / 14)
+            const red = Math.floor(i / 7) % 2 === 0
+            r(g, ink, x - w - 1, top + 6 - i, w * 2 + 2, 1)
+            r(g, red ? '#d83a5a' : '#f4eef8', x - w, top + 6 - i, w + 1, 1)
+            r(g, red ? '#9e2444' : '#c2b8dc', x + 1, top + 6 - i, w - 1, 1)
           }
-          r(g, '#140a22', x - 8, top - 40, 16, 7)
-          r(g, '#2ff3ff', x - 6, top - 39, 12, 4)
-          r(g, '#ffffff', x - 3 + (Math.floor(tm * 2) % 2) * 2, top - 38, 2, 2)
-          drawTri(g, x, top - 41, 8, 9, '#8c2e72', '#140a22')
-          g.fillStyle = `rgba(47,243,255,${0.12 + 0.05 * Math.sin(tm * 2)})`
-          g.fillRect(x - 20, top - 44, 40, 12)
+          // Stone plinth & warm lantern doorway at base
+          r(g, ink, x - 9, top + 1, 18, 7)
+          r(g, '#5a5080', x - 8, top + 2, 16, 5)
+          r(g, ink, x - 3, top + 2, 6, 5); r(g, '#ffd23f', x - 2, top + 3, 4, 3)
+          // Iron gallery deck & balustrade
+          r(g, ink, x - 10, top - 40, 20, 4)
+          r(g, '#6a5e94', x - 9, top - 39, 18, 2)
+          for (let rx = -8; rx <= 8; rx += 4) r(g, '#c2b8dc', x + rx, top - 42, 1, 2)
+          // Rotating gold lantern room
+          r(g, ink, x - 7, top - 48, 14, 8)
+          r(g, '#ffd23f', x - 6, top - 47, 12, 6)
+          const sweep = Math.round(Math.sin(tm * 2.1) * 4)
+          r(g, '#fff8c8', x - 2 + sweep, top - 46, 4, 4)
+          r(g, '#2ff3ff', x - 6, top - 47, 1, 6); r(g, '#2ff3ff', x + 5, top - 47, 1, 6)
+          // Domed red cupola + gold finial
+          drawTri(g, x, top - 49, 8, 8, '#9e2444', ink)
+          r(g, '#ffd23f', x, top - 59, 1, 3)
+          // Rotating golden-cyan lantern sweep glow
+          g.fillStyle = `rgba(255,210,63,${0.14 + 0.06 * Math.sin(tm * 2.1)})`
+          g.fillRect(x - 24 + sweep * 2, top - 50, 48, 11)
         } else if (kind === 'pyramid') {
-          const half = (c.w * T) / 2
-          drawTri(g, x, top + 8, half, 56, '#c9a14a', '#140a22')
-          drawTri(g, x - Math.round(half * 0.3), top + 8, Math.round(half * 0.7), 46, '#e8c86a', '#c9a14a')
-          for (let i = 1; i < 5; i++) r(g, '#8a6e30', x - Math.round(half * (1 - i / 5)), top + 8 - i * 11, Math.round(half * (1 - i / 5)) * 2, 1)
-        } else {
-          drawTri(g, x, top + 4, 12, 36, '#443f72', '#140a22')
-          drawTri(g, x, top - 24, 5, 12, '#6f6aa0', '#140a22')
-          r(g, '#ffd23f', x, top - 38, 1, 5)
-          r(g, '#ffd23f', x - 2, top - 36, 5, 1)
+          // Stillsand gold pyramid: 6 stepped sunlit sandstone tiers, dark temple portal & gleaming gold capstone.
+          const half = Math.round((c.w * T) / 2)
+          const h = 62
+          const base = top + 12
+          drawTri(g, x, base, half, h, '#9e6c38', ink)
+          // Sunlit west facet
+          for (let i = 0; i < h; i++) {
+            const w = Math.round(half * (1 - i / h))
+            const litW = Math.max(1, Math.round(w * 1.15))
+            r(g, i % 10 < 2 ? '#f4d87c' : '#e0b454', x - w, base - i, litW, 1)
+          }
+          // Stepped masonry courses
+          for (let step = 1; step < 6; step++) {
+            const sy = base - step * 10
+            const sw = Math.round(half * (1 - (step * 10) / h))
+            r(g, '#6a4424', x - sw, sy, sw * 2, 1)
+            r(g, '#f8e294', x - sw, sy - 1, Math.round(sw * 1.1), 1)
+          }
+          // Gleaming gold capstone (top 12px) + glint
+          drawTri(g, x, base - (h - 13), Math.round(half * 0.22), 13, '#ffd23f', ink)
+          drawTri(g, x - 2, base - (h - 13), Math.round(half * 0.12), 11, '#fff8c8', '#ffd23f')
+          // Recessed temple stairway & lintel at base
+          r(g, ink, x - 8, base - 10, 16, 11)
+          r(g, '#52341c', x - 7, base - 9, 14, 9)
+          r(g, '#ffd23f', x - 7, base - 9, 14, 1)
+          r(g, '#241432', x - 4, base - 7, 8, 7)
+        } else if (kind === 'spire') {
+          // Yule Fjord Borgund-style Norwegian stave church: tiered dark-timber roofs, dragon finials & warm lantern door.
+          const base = top + 10
+          // Lower nave walls + warm gold lantern porch door
+          r(g, ink, x - 18, base - 10, 36, 14)
+          r(g, '#32264e', x - 17, base - 9, 34, 12)
+          r(g, '#4a3a70', x - 16, base - 9, 4, 12); r(g, '#4a3a70', x + 12, base - 9, 4, 12)
+          r(g, ink, x - 5, base - 7, 10, 10)
+          r(g, '#ffd23f', x - 4, base - 6, 8, 8)
+          r(g, '#fff8c8', x - 2, base - 5, 4, 5)
+          // Tier 1 wide pitched timber roof + curled dragon gable finials
+          drawTri(g, x, base - 10, 22, 16, '#261e44', ink)
+          for (let sy = 4; sy < 15; sy += 4) r(g, '#443670', x - (22 - sy), base - 10 - sy, (22 - sy) * 2, 1)
+          r(g, '#ffd23f', x - 24, base - 12, 3, 2); r(g, '#ffd23f', x + 21, base - 12, 3, 2)
+          // Tier 2 upper stave roof + dragon finials
+          drawTri(g, x, base - 23, 15, 16, '#34285a', ink)
+          for (let sy = 4; sy < 14; sy += 4) r(g, '#5a4a8a', x - (15 - sy), base - 23 - sy, (15 - sy) * 2, 1)
+          r(g, '#ffd23f', x - 17, base - 25, 3, 2); r(g, '#ffd23f', x + 14, base - 25, 3, 2)
+          // Tier 3 ridge turret + gold cross spire
+          drawTri(g, x, base - 36, 8, 14, '#4a3c7c', ink)
+          r(g, '#ffd23f', x, base - 55, 1, 7)
+          r(g, '#ffd23f', x - 3, base - 53, 7, 1)
+        } else if (kind === 'ribs' || kind === 'ribsSmall') {
+          // Stillsand bleached ivory ribcage arch curving over the sand corridor.
+          const big = kind === 'ribs'
+          const span = Math.round((c.h * T) / 2)
+          const midY = Math.round((c.y + c.h / 2) * T - cy)
+          const archH = big ? 26 : 19
+          for (let k = -1; k <= 1; k += 2) {
+            for (let t = 0; t <= 16; t++) {
+              const p = t / 16
+              const ry = midY + k * Math.round(span * (1 - p * 0.85))
+              const rx = x + Math.round(Math.sin(p * Math.PI * 0.5) * (big ? 5 : 3)) * k
+              const lift = Math.round(Math.sin(p * Math.PI * 0.65) * archH)
+              const bw = Math.max(2, Math.round((big ? 5 : 4) * (1 - p * 0.45)))
+              r(g, ink, rx - bw, ry - lift - 1, bw * 2, 4)
+              r(g, '#ece2d0', rx - bw + 1, ry - lift, bw * 2 - 2, 2)
+              r(g, '#b8a090', rx - bw + 1, ry - lift + 2, bw * 2 - 2, 1)
+            }
+          }
+        } else if (kind === 'seterHut' || kind === 'seterByre') {
+          // Seter Fell Norwegian turf-roofed seter hut / byre: red-brown timber walls, mossy sod roof & drifting smoke.
+          const wide = kind === 'seterByre' ? 22 : 18
+          const base = top + 14
+          // Timber log wall + corner notches
+          r(g, ink, x - wide, base - 10, wide * 2, 14)
+          r(g, '#7c2c24', x - wide + 1, base - 9, wide * 2 - 2, 12)
+          for (let ly = -7; ly <= 1; ly += 3) r(g, '#581c18', x - wide + 1, base + ly, wide * 2 - 2, 1)
+          r(g, '#9c3e32', x - wide + 1, base - 9, 2, 12); r(g, '#9c3e32', x + wide - 3, base - 9, 2, 12)
+          // Door + warm glowing amber hearth window
+          r(g, ink, x - 4, base - 6, 8, 10); r(g, '#441a18', x - 3, base - 5, 6, 8)
+          if (kind === 'seterHut') {
+            r(g, ink, x + 7, base - 6, 6, 6); r(g, '#ffd23f', x + 8, base - 5, 4, 4); r(g, '#fff8c8', x + 8, base - 5, 2, 2)
+            r(g, ink, x - 13, base - 6, 6, 6); r(g, '#ffd23f', x - 12, base - 5, 4, 4)
+          }
+          // Lush mossy green turf roof + heather/buttercup roof flowers
+          drawTri(g, x, base - 9, wide + 3, 14, '#4c7e3a', ink)
+          drawTri(g, x - 2, base - 10, wide, 11, '#6ca248', '#4c7e3a')
+          r(g, '#90c458', x - wide + 4, base - 14, wide - 2, 2)
+          r(g, '#ffd23f', x - 8, base - 13, 2, 1); r(g, '#e08ac8', x + 5, base - 15, 2, 1); r(g, '#ffd23f', x + 10, base - 12, 2, 1)
+          // Stone chimney + gentle animated pixel smoke wisps on seter huts
+          if (kind === 'seterHut') {
+            r(g, ink, x + 6, base - 27, 6, 9); r(g, '#7c789c', x + 7, base - 26, 4, 7); r(g, '#a8a4c4', x + 7, base - 26, 2, 7)
+            for (let k = 0; k < 3; k++) {
+              const p = ((tm * 0.45 + k / 3) % 1)
+              const sx = x + 9 + Math.round(Math.sin(p * 5 + k) * 2 + p * 5)
+              const sy = base - 29 - Math.round(p * 12)
+              g.fillStyle = `rgba(224,218,242,${(1 - p) * 0.65})`
+              g.fillRect(sx, sy, p > 0.5 ? 4 : 3, 2)
+            }
+          }
+        } else if (kind === 'bathhouse') {
+          // Sporelight cedar-timber steam bathhouse: tiled gable roof, glowing teal/magenta lantern awning & rising steam.
+          const base = top + 14
+          r(g, ink, x - 20, base - 10, 40, 14)
+          r(g, '#6a4434', x - 19, base - 9, 38, 12)
+          r(g, '#8a5a44', x - 19, base - 9, 38, 2)
+          // Warm cedar doorway + steamy window glow
+          r(g, ink, x - 5, base - 6, 10, 10); r(g, '#ffd23f', x - 4, base - 5, 8, 8); r(g, '#fff8c8', x - 2, base - 4, 4, 4)
+          // Indigo-violet tiled gable roof
+          drawTri(g, x, base - 10, 23, 15, '#3a2c6e', ink)
+          for (let sy = 4; sy < 14; sy += 4) r(g, '#5a489a', x - (22 - sy), base - 10 - sy, (22 - sy) * 2, 1)
+          r(g, '#6ff6ff', x - 3, base - 25, 6, 2)
+          // Hanging bioluminescent teal & magenta paper lanterns along the awning
+          for (const [lx, lc] of [[-15, '#6ff6ff'], [-9, '#ff5fd0'], [9, '#ff5fd0'], [15, '#6ff6ff']] as const) {
+            r(g, ink, x + lx - 1, base - 9, 4, 5)
+            r(g, lc, x + lx, base - 8, 2, 3)
+            r(g, '#ffffff', x + lx, base - 8, 1, 1)
+          }
+          // Rising pixel steam clouds above the bathhouse vent
+          for (let k = 0; k < 4; k++) {
+            const p = ((tm * 0.55 + k * 0.25) % 1)
+            const sx = x - 8 + k * 5 + Math.round(Math.sin(p * 6 + k) * 2)
+            const sy = base - 26 - Math.round(p * 14)
+            g.fillStyle = `rgba(180,251,255,${(1 - p) * 0.65})`
+            g.fillRect(sx, sy, p > 0.5 ? 5 : 3, 3)
+          }
         }
       },
     })

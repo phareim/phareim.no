@@ -27,6 +27,7 @@ import { PLATFORM } from '../world/tiles'
 import { has, mapInfo, type MapInfo } from '../engine/map'
 import { hash2 } from './tiles'
 import { makeCanvas, silhouette, sprite } from './sheet'
+import { backdropImage, drawBackdropImage } from './backdropPack'
 import { chest, doorway, platform, type Ink, type SideKit } from './side'
 
 type G = CanvasRenderingContext2D
@@ -127,12 +128,15 @@ const night: Scene = (g, x, y, w, h, dx, z, time) => {
   fog(g, x, y + 8, w, h, z, time * 1.7)
 }
 const SCENES: Record<string, Scene> = { actunder: joists, actdoors: joists, actbard: flats, actflats: flats, actwings: flats, actloft: rigging, actstudy: rigging, actcable: night, actgondola: night }
+/** The backstage rooms that wear the painted rigging & flats pixel-art backdrop (cable & gondola stay in open night). */
+const STAGE_ROOMS: ReadonlySet<string> = new Set(['actunder', 'actdoors', 'actbard', 'actflats', 'actwings', 'actloft', 'actstudy'])
 
 export function actBackdrop(def: MapDef): ((k: SideKit, z: Rect) => void) | null {
   if (!ofAct(def)) return null
   const scene = SCENES[def.id] ?? flats
+  const usePack = STAGE_ROOMS.has(def.id)
   return (k, z) => {
-    const { g, cx, cy, vw, time, reduced } = k
+    const { g, cx, cy, vw, vh, time, reduced } = k
     const x = z.x * T - cx
     const y = z.y * T - cy
     const w = z.w * T
@@ -141,6 +145,13 @@ export function actBackdrop(def: MapDef): ((k: SideKit, z: Rect) => void) | null
     g.beginPath()
     g.rect(x, y, w, h)
     g.clip()
+    const img = usePack ? backdropImage('actthree') : null
+    if (img) {
+      drawBackdropImage(g, img, x, y, w, h, cx, cy, vw, vh, z, { color: STAGE_INK.sky, alpha: 0.24 })
+      fog(g, x, y, w, h, z, reduced ? 0 : time)
+      g.restore()
+      return
+    }
     r(g, STAGE_INK.sky, x, y, w, h)
     r(g, STAGE_INK.sky2, x, y + Math.round(h * 0.55), w, h)
     // (Half the camera's way sideways, as every side map's near layer.)

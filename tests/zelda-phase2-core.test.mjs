@@ -23,6 +23,7 @@ before(async () => {
         `export { createInput } from './input'`,
         `export { createLogShell } from './logShell'`,
         `export { spawnDrop } from './engine/combat'`,
+        `export { PANS } from './engine/balance'`,
         `export { wrapText } from '../base/pixel/font'`,
         `export { subst, TOUCH_KEYS } from './keys'`,
       ].join('\n'),
@@ -218,5 +219,79 @@ describe('Phase 2 core gameplay fixes', () => {
     const discLines = Z.itemText(s, 'disc')
     assert.equal(discLines[2], '{CYCLE} SWAPS BETWEEN YOUR ITEMS.')
     for (const l of discLines) assert.ok(EXTRA.wrapText(EXTRA.subst(l, EXTRA.TOUCH_KEYS), 180).length <= 3, `wraps <= 3 rows: ${l}`)
+  })
+
+  it('Cohesive coast: post-Prism QUEST tracker, Static King card, Balance wayfinding, Act 1 boss combos & ORCA again tighten', () => {
+    // Post-Prism QUEST progression (all <= QUEST_ROOM).
+    const post = [
+      [{}, /UNDER THE SHRINE'S PEDESTAL IS HUMMING/],
+      [{ 'balance.seen': true }, /HOLDS 0\/7 WEIGHTS/],
+      [{ 'balance.seen': true, 'item:weightMeaning': true, 'item:weightReasons': true, 'item:weightNo': true, 'item:weightSurprise': true, 'item:weightFingers': true }, /HOLDS 5\/7 WEIGHTS/],
+      [{ 'balance.seen': true, ...Object.fromEntries(Z.WEIGHTS.map(w => [`item:${w.id}`, true])) }, /ALL SEVEN WEIGHTS ARE YOURS/],
+      [{ 'balance.seen': true, 'balance.level': true }, /FLOOR UNDER IT STANDS OPEN/],
+      [{ 'balance.seen': true, 'balance.level': true, ending2: true }, /ENOUGH\. THE ORDER IS FILLED/],
+    ]
+    for (const [flags, re] of post) {
+      const text = Z.questHint(Z.QUEST_STEPS, flags)
+      assert.match(text, re)
+      assert.ok(text.length <= Z.QUEST_ROOM, `fits QUEST_ROOM: ${text}`)
+    }
+
+    // Balance sign connects Department of Sunsets & lists the seven lands; PANS carry land tags.
+    const bSign = Z.WORLD.maps.balance.marks.S.ent
+    assert.match(bSign.lines[0], /DEPARTMENT OF SUNSETS/)
+    assert.match(bSign.lines[1], /FELL, FJORD, SPORE, SAND, RERUN, LUMENBY, FOG/)
+    assert.deepEqual(EXTRA.PANS.map(p => p.by), [
+      'PARROT · FELL', 'BLACK BOX · FJORD', 'SYCOPHANT · SPORE', 'TITAN · SAND',
+      'WEAVER · RERUN', 'GOLEM · LUMENBY', 'HALLUCINATOR · FOG',
+    ])
+
+    // Static King entrance card fires once before boss falls, never after.
+    const kGame = Z.createGame(Z.WORLD, { seed: 3, at: { map: 'shrine', entry: 'start' } })
+    Z.enterMap(Z.WORLD, kGame, 'shrine', 'start', [], { x: 23.5, y: 9.5 })
+    kGame.mode = 'play'
+    kGame.dialog = null
+    P.step(kGame)
+    assert.deepEqual(kGame.dialog?.lines, ['THE STATIC KING. HE DOES NOT SPEAK. THE STATIC IS HIS VOICE.'])
+    assert.ok(kGame.flags['king.met'])
+
+    // 3-hit sword combo lands cleanly on Chrome Knight (and King) when open.
+    const kn = Z.createGame(Z.WORLD, { seed: 4, at: { map: 'shrine', entry: 'start' } })
+    kn.inv.sword = true
+    const knight = kn.map.enemies.find(e => e.kind === 'knight')
+    assert.ok(knight)
+    kn.zoneIndex = knight.cell
+    kn.zone = Z.cellRect(Z.mapInfo(Z.WORLD, 'shrine'), knight.cell)
+    knight.ai.mode = 'dazed'
+    knight.ai.t = 3
+    knight.invuln = 0
+    const kStart = knight.hp
+    Object.assign(kn.hero, { x: knight.x - 1.1, y: knight.y, dir: 'right', auto: null })
+    let kHits = 0
+    for (let k = 0; k < 45; k++) {
+      kn.hero.invuln = 2
+      knight.ai.mode = 'dazed'
+      knight.ai.t = 3
+      const aPress = k === 0 || k === 8 || k === 18
+      for (const e of P.step(kn, P.inp({ aPress, a: aPress }))) if (e.type === 'hit' && e.kind === 'knight') kHits++
+    }
+    assert.equal(kHits, 3, 'all 3 hits of combo land on Chrome Knight')
+    assert.equal(kStart - knight.hp, 4, 'full 1+1+2 combo damage on Chrome Knight')
+
+    // ORCA.again tightened to 2.7: dodging to distance 2.9 after Sweep 1 earns offBalance instead of Sweep 2.
+    assert.equal(Z.ORCA.again, 2.7)
+    const os = Z.createGame(Z.WORLD, { seed: 2, at: { map: 'lighthouse0', entry: 'stair' } })
+    os.flags['lighthouse.orca.met'] = true
+    const orca = os.map.enemies.find(e => e.kind === 'orca')
+    os.zoneIndex = orca.cell
+    os.zone = Z.cellRect(Z.mapInfo(Z.WORLD, 'lighthouse0'), orca.cell)
+    orca.ai.mode = 'swing'
+    orca.ai.t = 0.01
+    orca.ai.again = false
+    orca.ai.struck = true
+    Object.assign(os.hero, { x: orca.x - 2.9, y: orca.y, auto: null, invuln: 2 })
+    P.step(os)
+    P.step(os)
+    assert.equal(orca.ai.mode, 'off', 'dodging outside 2.7 earns offBalance instead of Sweep 2')
   })
 })

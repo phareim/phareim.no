@@ -16,7 +16,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { WORLD } from './world/index'; export { createGame, setViewRule } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal, seenTile } from './engine/explore'; export * from './render/mapPage'; export { chartInks, chartLayer, chartTally, fogInks, dimInk } from './render/worldMap'; export { CORNER_SKIN } from './render/corner'; export { hudScale, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
+      contents: `export { WORLD } from './world/index'; export { createGame, setViewRule } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal, seenTile } from './engine/explore'; export * from './render/mapPage'; export { chartInks, chartLayer, chartTally, fogInks, dimInk, HERO_BODY, HERO_CORE } from './render/worldMap'; export { CORNER_SKIN } from './render/corner'; export { hudScale, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
       resolveDir: root, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/iso/view'],
@@ -227,10 +227,10 @@ describe('the world on the page', () => {
       }
       const p = w.pip
       assert.ok(p.x > l.x && p.y > l.y && p.x + p.w < l.x + l.w && p.y + p.h < l.y + l.h, `${id}: the pip ${p.x},${p.y} in ${l.x},${l.y} ${l.w}×${l.h}`)
-      assert.ok(inside(w, p).includes(Z.CORNER_SKIN.hot), `${id}: pink`)
+      assert.ok(inside(w, p).includes(Z.HERO_BODY) && inside(w, p).includes(Z.HERO_CORE), `${id}: cyan+white hero pip`)
       for (const other of w.lands.filter(v => !v.here)) {
         assert.ok(other.walked, other.id)
-        assert.ok(!inside(w, other).includes(Z.CORNER_SKIN.prize) && !inside(w, other).includes(Z.CORNER_SKIN.hot), `${id}: gold or pink on ${other.id}`)
+        assert.ok(!inside(w, other).includes(Z.CORNER_SKIN.prize) && !inside(w, other).includes(Z.HERO_CORE), `${id}: gold or hero pip on ${other.id}`)
       }
     }
     // The hero's land from the live tiles (a pool where there was none), the others as they were made.
@@ -328,17 +328,17 @@ function heroShows(s, page, iso, density, where) {
   const p = page.layout
   const pic = Z.landPicture(Z.WORLD, s, { iso, z: p.land.z, density, covered: Z.landCover(p) })
   const { art, x, y } = pic.hero
-  let pink = 0
+  let heroPx = 0
   for (let j = 0; j < art.h; j++) for (let i = 0; i < art.w; i++) {
     const c = art.px[j * art.w + i]
     if (!c) continue
-    if (c === Z.CORNER_SKIN.hot) pink++
+    if (c === Z.HERO_BODY || c === Z.HERO_CORE) heroPx++
     for (let b = 0; b < density; b++) for (let a = 0; a < density; a++) {
       const got = page.px[((p.land.y + y + j) * density + b) * page.wide + (p.land.x + x + i) * density + a]
       if (got !== c) assert.fail(`${where}: the hero at ${i},${j} shows ${got}, not ${c}`)
     }
   }
-  assert.ok(pink >= 6, `${where}: the hero is drawn (${pink})`)
+  assert.ok(heroPx >= 6, `${where}: the hero is drawn (${heroPx})`)
   return pic
 }
 

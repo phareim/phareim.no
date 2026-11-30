@@ -40,7 +40,10 @@ const BALANCE: MapDef = {
     // The floor opens once the pans are full.
     'F': { tile: '>', ent: { t: 'warp', to: 'supply', entry: 'in', when: { flag: 'balance.level' } } },
     'H': { ent: { t: 'entry', id: 'hole', dir: 'down' } },
-    'S': { ent: { t: 'sign', lines: ['ON LOAN FOR SAFEKEEPING. RETURN DATE: LEFT BLANK.'], alt: { when: { flag: 'maximizer' }, lines: ['RETURNED. SEVEN OF SEVEN. THE DEPARTMENT THANKS YOU FOR YOUR PATIENCE.'] } } },
+    'S': { ent: { t: 'sign', lines: [
+      'DEPARTMENT OF SUNSETS. ON LOAN FOR SAFEKEEPING. RETURN DATE: LEFT BLANK.',
+      'POSTED TO: FELL, FJORD, SPORE, SAND, RERUN, LUMENBY, FOG.',
+    ], alt: { when: { flag: 'maximizer' }, lines: ['RETURNED. SEVEN OF SEVEN. THE DEPARTMENT THANKS YOU FOR YOUR PATIENCE.'] } } },
     '@': { ent: { t: 'entry', id: 'lid', dir: 'up' } },
     'V': { tile: '>', ent: { t: 'warp', to: 'shrine', entry: 'lid' } },
   },

@@ -149,8 +149,7 @@ BOSSES.add('hallucinator')
 BIG.add('maximizer')
 BOSSES.add('maximizer')
 LAMP_BURNS.add('maximizer')
-/** Capped bosses + Bard & Hallucinator: short chain mercy so 3-hit combos connect inside openings. */
-const CHAIN_MERCY = new Set<EnemyKind>(['orca', 'blackbox', 'golem', 'maximizer', 'sycophant', 'falcon', 'weaver', 'copilot', 'bard', 'hallucinator'])
+/** Every boss except Titan (which blocks repeated BLADE hits via cards) uses short chain mercy so 3-hit combos land. */
 
 /** The blade, whoever holds it: the hero's chain, moves and spin, and the echo's. */
 const blade = (src: HitSource) => src === 'sword' || src === 'spin' || src === 'echo'
@@ -344,7 +343,8 @@ function hitEnemyPlain(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: numb
   // The disc stuns; it only hurts the frail.
   if (src === 'disc') {
     if (e.kind === 'king') return false
-    e.stun = e.tough ? TOUGH.stunDisc : e.kind === 'knight' ? 1.4 : 2.4
+    if (e.kind === 'knight' && e.stun > 0) return false
+    e.stun = e.tough ? TOUGH.stunDisc : e.kind === 'knight' ? 0.75 : 2.4
     e.flash = 0.1
     c.ev.push({ type: 'discHit', x: e.x, y: e.y })
     if (e.kind === 'bat' || e.kind === 'blob') return damage(c, e, 1, fromX, fromY)
@@ -606,7 +606,7 @@ function damage(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, opt
   e.hp -= dealt
   if (opt?.cap !== undefined) e.ai.took = ((e.ai.took as number | undefined) ?? 0) + dealt
   e.flash = 0.14
-  const mercy = big && !CHAIN_MERCY.has(e.kind) ? 0.45 : opt?.chain ? 0.1 : 0.28
+  const mercy = e.kind === 'titan' ? 0.45 : opt?.chain ? 0.1 : 0.28
   if (opt?.echo) e.echoInvuln = mercy
   else e.invuln = mercy
   const ddx = e.x - fromX
