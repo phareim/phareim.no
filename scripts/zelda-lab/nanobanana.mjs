@@ -361,7 +361,26 @@ function generateViaWavespeed({ model, prompt, refs = [], aspect = '3:2', size =
   }
 }
 
-function generateViaAgy({ prompt, refs = [], aspect = '3:2', out }) {
+function findBrainImage(convId) {
+  if (!convId) return null
+  for (const root of ['.gemini/antigravity-cli/brain', '.gemini/antigravity/brain']) {
+    const brainDir = path.join(os.homedir(), root, convId)
+    if (!fs.existsSync(brainDir)) continue
+    const found = fs
+      .readdirSync(brainDir)
+      .filter((f) => /\.(png|jpe?g|webp)$/i.test(f))
+      .map((f) => {
+        const p = path.join(brainDir, f)
+        return { p, mtime: fs.statSync(p).mtimeMs, size: fs.statSync(p).size }
+      })
+      .filter((x) => x.size > 0)
+      .sort((a, b) => b.mtime - a.mtime)
+    if (found.length) return found[0].p
+  }
+  return null
+}
+
+async function generateViaAgy({ prompt, refs = [], aspect = '3:2', out }) {
   const agyBin = process.env.AGY_BIN || 'agy'
   const agyModel = process.env.AGY_IMAGE_WRAPPER_MODEL || 'gemini-3.8-flash-low'
   const absRefs = refs.map((r) => {
@@ -376,7 +395,8 @@ function generateViaAgy({ prompt, refs = [], aspect = '3:2', out }) {
       ? `\nReference images (pass ALL of these exact paths in ImagePaths in this order):\n${absRefs.map((p) => `- ${p}`).join('\n')}\n`
       : ''
     const wrapperPrompt = [
-      'Invoke the built-in image-generator subagent ONCE with the following brief.',
+      'Do not run any shell commands.',
+      'Invoke the built-in image-generator subagent (Nano Banana) ONCE to make exactly one image from the brief below.',
       `Target aspect ratio: ${aspect}.`,
       refLines,
       'Brief:',
@@ -387,8 +407,6 @@ function generateViaAgy({ prompt, refs = [], aspect = '3:2', out }) {
 
     const addDirs = [...new Set(absRefs.map((p) => path.dirname(p)))]
     const args = [
-      '-p',
-      wrapperPrompt,
       '--disable-slash-commands',
       '--model',
       agyModel,
@@ -398,6 +416,8 @@ function generateViaAgy({ prompt, refs = [], aspect = '3:2', out }) {
       'json',
     ]
     for (const d of addDirs) args.push('--add-dir', d)
+    // Put --print=<prompt> last so prompts beginning with '-' are never parsed as flags
+    args.push(`--print=${wrapperPrompt}`)
 
     const raw = execFileSync(agyBin, args, {
       cwd: tmpDir,
@@ -427,20 +447,12 @@ function generateViaAgy({ prompt, refs = [], aspect = '3:2', out }) {
 
     const matches = [...respText.matchAll(/(\/[^\s"'<>`]+\.(?:png|jpe?g|webp))/gi)].map((m) => m[1])
     let imgPath = matches.reverse().find((p) => fs.existsSync(p))
-    // Fallback: inspect conversation brain dir if response truncated the path
+    // --print can occasionally return before the image-generator subagent finishes writing to the brain dir: poll up to 60s
     if (!imgPath && convId) {
-      for (const root of ['.gemini/antigravity-cli/brain', '.gemini/antigravity/brain']) {
-        const brainDir = path.join(os.homedir(), root, convId)
-        if (fs.existsSync(brainDir)) {
-          const found = fs
-            .readdirSync(brainDir)
-            .filter((f) => /\.(png|jpe?g|webp)$/i.test(f))
-            .map((f) => path.join(brainDir, f))
-          if (found.length) {
-            imgPath = found[0]
-            break
-          }
-        }
+      const deadline = Date.now() + 60_000
+      while (!imgPath && Date.now() < deadline) {
+        imgPath = findBrainImage(convId)
+        if (!imgPath) await new Promise((r) => setTimeout(r, 1000))
       }
     }
     if (!imgPath || !fs.existsSync(imgPath)) {
@@ -643,7 +655,7 @@ export async function generateImage(opts) {
 
   let res
   if (provider === 'agy') {
-    res = generateViaAgy({
+    res = await generateViaAgy({
       prompt,
       refs: opts.refs || [],
       aspect: opts.aspect || '3:2',
@@ -670,7 +682,7 @@ export async function generateImage(opts) {
   } else if (provider === 'auto') {
     // Subscription-first: Antigravity (agy) -> direct Gemini API. Never falls back to paid WaveSpeed silently.
     try {
-      res = generateViaAgy({
+      res = await generateViaAgy({
         prompt,
         refs: opts.refs || [],
         aspect: opts.aspect || '3:2',
