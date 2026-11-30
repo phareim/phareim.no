@@ -74,6 +74,8 @@ export function familyOf(name: string, art: Record<string, FolkFamily> = ART): s
   return art[fam]?.src[name] ? fam : null
 }
 
+const facingCache = new Map<string, { key: string; flip: boolean } | null>()
+
 /**
  * Which drawn frame stands for a classic sprite, and mirrored or not. `spitter_side_1` mirrored (walking west)
  * is the back as drawn, frame 1; `keeper_0` is the front, mirrored when the classic one is.
@@ -83,21 +85,29 @@ export function familyOf(name: string, art: Record<string, FolkFamily> = ART): s
  *   a sprite of one picture (`eye`) is `front_0`.
  */
 export function facingOf(name: string, fam: string, flip: boolean, idle = false): { key: string; flip: boolean } | null {
-  if (name === fam) return { key: 'front_0', flip }
-  const rest = name.slice(fam.length + 1)
-  if (rest === 'up_hurt') return { key: 'back_hurt', flip: true }
-  const four = /^(down|up|side)_(\d+)$/.exec(rest)
-  if (four) {
-    const f = four[2]
-    if (four[1] === 'down') return { key: `front_${f}`, flip: false }
-    if (four[1] === 'up') return { key: `back_${f}`, flip: true }
-    return flip ? { key: `back_${f}`, flip: false } : { key: `front_${f}`, flip: true }
+  const ck = `${name}|${fam}|${flip ? 1 : 0}|${idle ? 1 : 0}`
+  const hit = facingCache.get(ck)
+  if (hit !== undefined) return hit
+  let out: { key: string; flip: boolean } | null = null
+  if (name === fam) out = { key: 'front_0', flip }
+  else {
+    const rest = name.slice(fam.length + 1)
+    if (rest === 'up_hurt') out = { key: 'back_hurt', flip: true }
+    else {
+      const four = /^(down|up|side)_(\d+)$/.exec(rest)
+      if (four) {
+        const f = four[2]
+        if (four[1] === 'down') out = { key: `front_${f}`, flip: false }
+        else if (four[1] === 'up') out = { key: `back_${f}`, flip: true }
+        else out = flip ? { key: `back_${f}`, flip: false } : { key: `front_${f}`, flip: true }
+      } else if (/^\d+$/.test(rest)) out = { key: `${idle ? 'idle' : 'front'}_${rest}`, flip }
+      else if (/^[a-z]+$/.test(rest)) out = { key: `front_${rest}`, flip }
+      // One of a pair drawn apart (part 22: `gemini_a_0`, `gemini_b_down`): a front frame by the rest of its name.
+      else if (/^[a-z]_[a-z0-9]+$/.test(rest)) out = { key: `front_${rest}`, flip }
+    }
   }
-  if (/^\d+$/.test(rest)) return { key: `${idle ? 'idle' : 'front'}_${rest}`, flip }
-  if (/^[a-z]+$/.test(rest)) return { key: `front_${rest}`, flip }
-  // One of a pair drawn apart (part 22: `gemini_a_0`, `gemini_b_down`): a front frame by the rest of its name.
-  if (/^[a-z]_[a-z0-9]+$/.test(rest)) return { key: `front_${rest}`, flip }
-  return null
+  facingCache.set(ck, out)
+  return out
 }
 
 /**
@@ -154,13 +164,19 @@ function paint(fam: FolkFamily, key: string, flip: boolean): FolkPic | null {
 
 const pics = new Map<string, FolkPic | null>()
 const fresh = new Map<string, boolean>()
+const topCache = new Map<string, number | null>()
 let seen = -1
+
+function syncRevision(): void {
+  const rev = spriteRevision()
+  if (seen !== rev) { seen = rev; fresh.clear(); topCache.clear() }
+}
 
 /** The drawn frame that stands for a classic sprite, or null when it has none, or has none that is still fresh. */
 function frameFor(name: string, flip: boolean): { famId: string; fam: FolkFamily; key: string; flip: boolean } | null {
   const famId = familyOf(name)
   if (!famId) return null
-  if (seen !== spriteRevision()) { seen = spriteRevision(); fresh.clear() }
+  syncRevision()
   const fam = ART[famId]!
   let ok = fresh.get(famId)
   if (ok === undefined) { ok = familyFresh(fam); fresh.set(famId, ok) }
@@ -174,22 +190,37 @@ function frameFor(name: string, flip: boolean): { famId: string; fam: FolkFamily
  * off the drawn frame; null where the view draws the classic sprite instead.
  */
 export function folkTop(name: string, flip: boolean): number | null {
+  syncRevision()
+  const ck = `${name}|${flip ? 1 : 0}`
+  const hit = topCache.get(ck)
+  if (hit !== undefined) return hit
   const f = frameFor(name, flip)
   const fr = f?.fam.frames[f.key]
-  if (!fr) return null
-  const first = fr.rows.findIndex(r => [...r].some(ch => !!f!.fam.pal[ch]))
-  return first < 0 ? null : (fr.ay - first) / 2
+  let out: number | null = null
+  if (fr) {
+    const pal = f!.fam.pal
+    let first = -1
+    rows: for (let y = 0; y < fr.rows.length; y++) {
+      const r = fr.rows[y]!
+      for (let x = 0; x < r.length; x++) {
+        if (pal[r[x]!]) { first = y; break rows }
+      }
+    }
+    if (first >= 0) out = (fr.ay - first) / 2
+  }
+  topCache.set(ck, out)
+  return out
 }
 
 /**
  * The isometric picture for what the classic painter is drawing (a sprite, or its silhouette in a colour), or
  * null when it has none, or has none that is still fresh: then the classic sprite is drawn.
  */
-export function folkPic(tag: SpriteTag): FolkPic | null {
+export function folkPic(tag: SpriteTag, robe = false): FolkPic | null {
   // The echo: the hero's own art (or its blade's), in two tones.
   if (tag.echo) return echoPic(tag)
   // The hero and its blade have art of their own (`hero.ts`, part 21).
-  if (tag.name.startsWith('hero_')) return heroPic(tag)
+  if (tag.name.startsWith('hero_')) return heroPic(tag, robe)
   if (tag.name.startsWith('sword')) return bladePic(tag)
   if (tag.flipV) return null
   const f = frameFor(tag.name, tag.flip)
@@ -209,6 +240,49 @@ export function folkPic(tag: SpriteTag): FolkPic | null {
     pics.set(key, p)
   }
   return p
+}
+
+const normPics = new WeakMap<Canvas, Canvas>()
+
+/**
+ * Pre-baked silhouette swell vector (`far.xy` in [-1.6, 1.6]) for a cached folk/hero sprite canvas, matching
+ * `GEOM_FS`'s 6-radius silhouette loop once in JS so the fragment shader needs 1 `texelFetch` instead of 24.
+ */
+function folkNormal(c: Canvas): Canvas {
+  let nc = normPics.get(c)
+  if (nc) return nc
+  const w = c.width
+  const h = c.height
+  nc = makeCanvas(w, h)
+  const ng = nc.getContext('2d')!
+  const src = c.getContext('2d')!.getImageData(0, 0, w, h).data
+  const nimg = ng.createImageData(w, h)
+  const dst = nimg.data
+  for (let y = 0; y < h; y++) {
+    const row = y * w
+    for (let x = 0; x < w; x++) {
+      const o = (row + x) << 2
+      if (src[o + 3]! < 128) continue
+      let fx = 0
+      let fy = 0
+      for (let r = 2; r <= 12; r += 2) {
+        const wt = 0.42 - r * 0.022
+        const aR = x + r < w && src[((row + x + r) << 2) + 3]! >= 128 ? 1 : 0
+        const aL = x - r >= 0 && src[((row + x - r) << 2) + 3]! >= 128 ? 1 : 0
+        const aD = y + r < h && src[(((y + r) * w + x) << 2) + 3]! >= 128 ? 1 : 0
+        const aU = y - r >= 0 && src[(((y - r) * w + x) << 2) + 3]! >= 128 ? 1 : 0
+        fx += wt * (aR - aL)
+        fy += wt * (aD - aU)
+      }
+      dst[o] = Math.max(0, Math.min(255, Math.round((fx / 1.6 * 0.5 + 0.5) * 255)))
+      dst[o + 1] = Math.max(0, Math.min(255, Math.round((fy / 1.6 * 0.5 + 0.5) * 255)))
+      dst[o + 2] = 128
+      dst[o + 3] = 255
+    }
+  }
+  ng.putImageData(nimg, 0, 0)
+  normPics.set(c, nc)
+  return nc
 }
 
 const echoes = new WeakMap<FolkPic, FolkPic>()
@@ -243,17 +317,47 @@ export const BOSS_FAMILIES = Object.keys(SHOWN_BOSSES)
  */
 export interface FolkRouter {
   /** `mix` < 1: both are drawn, the classic sprite at 1 − mix of its alpha and the art at mix (a turn's cross-fade). */
-  begin(cellX: number, cellY: number, w: number, h: number, mix?: number): void
+  begin(cellX: number, cellY: number, w: number, h: number, mix?: number, baseTx?: number, baseTy?: number, robe?: boolean): void
   end(): boolean
 }
-export function folkRouter(ag: CanvasRenderingContext2D, hg: CanvasRenderingContext2D, density: number): FolkRouter {
+export function folkRouter(ag: CanvasRenderingContext2D, hg: CanvasRenderingContext2D, density: number, hng?: CanvasRenderingContext2D): FolkRouter {
   let on = false
   let hit = false
   let share = 1
+  let robeOn = false
+  let hasBase = false
+  let tx0 = 0
+  let ty0 = 0
+  let dirtyT = false
+  const markTransform = <K extends 'translate' | 'rotate' | 'scale' | 'transform' | 'setTransform'>(k: K) => {
+    const orig = ag[k].bind(ag) as (...a: unknown[]) => void
+    ;(ag as unknown as Record<string, unknown>)[k] = (...a: unknown[]) => {
+      if (on) dirtyT = true
+      orig(...a)
+    }
+  }
+  markTransform('translate')
+  markTransform('rotate')
+  markTransform('scale')
+  markTransform('transform')
+  markTransform('setTransform')
+  const classicFillRect = ag.fillRect.bind(ag)
+  ag.fillRect = (x: number, y: number, w: number, h: number) => {
+    // Inside the Steamhouse robe, suppress classic 8-bit `drawRobe` rectangles once the iso robed hero was routed.
+    if (on && robeOn && hit && ag.fillStyle !== '#ffffff') {
+      if (share >= 1) return
+      const was = ag.globalAlpha
+      ag.globalAlpha = was * (1 - share)
+      classicFillRect(x, y, w, h)
+      ag.globalAlpha = was
+      return
+    }
+    classicFillRect(x, y, w, h)
+  }
   const classicDraw = ag.drawImage.bind(ag) as (...a: unknown[]) => void
   ;(ag as { drawImage: unknown }).drawImage = (...a: unknown[]) => {
     const tag = on && (a.length === 3 || a.length === 5) ? spriteTagOf(a[0]) : undefined
-    const pic = tag ? folkPic(tag) : null
+    const pic = tag ? folkPic(tag, robeOn) : null
     if (!pic) { classicDraw(...a); return }
     if (share < 1) {
       const was = ag.globalAlpha
@@ -267,32 +371,61 @@ export function folkRouter(ag: CanvasRenderingContext2D, hg: CanvasRenderingCont
     // (Drawn at another size: scaled as the classic sprite would be. The foot point is the sprite's bottom centre.)
     const sx = a.length === 5 ? (a[3] as number) / src.width : 1
     const sy = a.length === 5 ? (a[4] as number) / src.height : 1
-    const t = ag.getTransform()
-    hg.save()
-    hg.setTransform(density * t.a, density * t.b, density * t.c, density * t.d, density * t.e, density * t.f)
-    hg.globalAlpha = ag.globalAlpha * share
-    hg.globalCompositeOperation = ag.globalCompositeOperation
-    hg.filter = ag.filter
+    let ta: number, tb: number, tc: number, td: number, te: number, tf: number
+    if (!dirtyT && hasBase) {
+      ta = density; tb = 0; tc = 0; td = density; te = density * tx0; tf = density * ty0
+    } else {
+      const t = ag.getTransform()
+      ta = density * t.a; tb = density * t.b; tc = density * t.c; td = density * t.d; te = density * t.e; tf = density * t.f
+    }
     const fx = dx + (src.width / 2) * sx - (pic.ax / density) * sx
     const fy = dy + src.height * sy - (pic.ay / density) * sy
-    hg.drawImage(pic.c, fx, fy, (pic.c.width / density) * sx, (pic.c.height / density) * sy)
+    const dw = (pic.c.width / density) * sx
+    const dh = (pic.c.height / density) * sy
+    hg.save()
+    hg.setTransform(ta, tb, tc, td, te, tf)
+    hg.globalAlpha = ag.globalAlpha * share
+    const op = ag.globalCompositeOperation
+    if (op !== 'source-over') hg.globalCompositeOperation = op
+    const af = ag.filter
+    if (af && af !== 'none' && hg.filter !== af) hg.filter = af
+    hg.drawImage(pic.c, fx, fy, dw, dh)
     hg.restore()
+    if (hng) {
+      hng.save()
+      hng.setTransform(ta, tb, tc, td, te, tf)
+      hng.drawImage(folkNormal(pic.c), fx, fy, dw, dh)
+      hng.restore()
+    }
     hit = true
   }
   return {
-    begin(cellX, cellY, w, h, mix = 1) {
+    begin(cellX, cellY, w, h, mix = 1, baseTx, baseTy, robe = false) {
       on = true
       hit = false
       share = Math.max(0, Math.min(1, mix))
+      robeOn = robe
+      hasBase = baseTx !== undefined && baseTy !== undefined
+      tx0 = baseTx ?? 0
+      ty0 = baseTy ?? 0
+      dirtyT = !hasBase
       hg.save()
       hg.beginPath()
       hg.rect((cellX + 1) * density, (cellY + 1) * density, (w - 2) * density, (h - 2) * density)
       hg.clip()
+      if (hng) {
+        hng.save()
+        hng.beginPath()
+        hng.rect((cellX + 1) * density, (cellY + 1) * density, (w - 2) * density, (h - 2) * density)
+        hng.clip()
+      }
     },
     end() {
       if (!on) return false
       hg.restore()
+      if (hng) hng.restore()
       on = false
+      robeOn = false
       return hit
     },
   }

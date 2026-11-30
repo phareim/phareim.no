@@ -1,6 +1,20 @@
-import { loadKit, type PackedKit } from '../artPack'
+import { loadKit, peekKit, type PackedKit } from '../artPack'
 
 type Kit = PackedKit
+
+const PACK_OF: Record<string, string> = {
+  fogstage: 'fogstage',
+  rerun: 'rerun',
+  sporelight: 'sporelight',
+  stillsand: 'stillsand',
+  lumenby: 'quarry',
+  underglow: 'underglow',
+  seterfell: 'seter',
+  yulefjord: 'fjord',
+  meadow: 'meadow',
+  landing: 'landing',
+  coast: 'coast',
+}
 
 /**
  * Each realm's scenery is an art pack of its own (`../artPack.ts`, pinned in `../artIndex.ts`), fetched the first time
@@ -10,24 +24,13 @@ type Kit = PackedKit
  * `coast` is the hand-made maps' waymarks and barriers by the gates. The packs are baked by
  * `scripts/zelda-lab/art-pack.mjs` (docs/games/neon-shrine.md, "The art packs").
  */
-export const REALM_ART_LOADERS: Record<string, () => Promise<Kit>> = {
-  fogstage: () => loadKit('fogstage'),
-  rerun: () => loadKit('rerun'),
-  sporelight: () => loadKit('sporelight'),
-  stillsand: () => loadKit('stillsand'),
-  lumenby: () => loadKit('quarry'),
-  underglow: () => loadKit('underglow'),
-  seterfell: () => loadKit('seter'),
-  yulefjord: () => loadKit('fjord'),
-  meadow: () => loadKit('meadow'),
-  landing: () => loadKit('landing'),
-  coast: () => loadKit('coast'),
-}
+export const REALM_ART_LOADERS: Record<string, () => Promise<Kit>> = Object.fromEntries(
+  Object.entries(PACK_OF).map(([realm, pack]) => [realm, () => loadKit(pack)]),
+)
 
 /** A fetch that failed (offline) is tried again after this long, not every frame. */
 const RETRY_MS = 10_000
 
-const loaded = new Map<string, Kit>()
 const pending = new Map<string, Promise<Kit | undefined>>()
 const failedAt = new Map<string, number>()
 
@@ -37,12 +40,12 @@ export const hasRealmArt = (realm: string | undefined): realm is string => !!rea
 /** Fetch a realm's kit; resolves to it, or undefined for a realm with none or a fetch that failed. */
 export function loadRealmArt(realm: string | undefined): Promise<Kit | undefined> {
   if (!hasRealmArt(realm)) return Promise.resolve(undefined)
-  const have = loaded.get(realm)
+  const have = peekKit(PACK_OF[realm]!)
   if (have) return Promise.resolve(have)
   let p = pending.get(realm)
   if (!p) {
     p = REALM_ART_LOADERS[realm]!().then(
-      kit => { loaded.set(realm, kit); pending.delete(realm); return kit },
+      kit => { pending.delete(realm); return kit },
       () => { failedAt.set(realm, Date.now()); pending.delete(realm); return undefined },
     )
     pending.set(realm, p)
@@ -53,7 +56,7 @@ export function loadRealmArt(realm: string | undefined): Promise<Kit | undefined
 /** A realm's kit if it is here; otherwise undefined, and its fetch is started (once, or again after a failure). */
 export function realmArt(realm: string | undefined): Kit | undefined {
   if (!hasRealmArt(realm)) return undefined
-  const have = loaded.get(realm)
+  const have = peekKit(PACK_OF[realm]!)
   if (have) return have
   const failed = failedAt.get(realm)
   if (!pending.has(realm) && (failed === undefined || Date.now() - failed > RETRY_MS)) void loadRealmArt(realm)

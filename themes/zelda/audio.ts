@@ -1407,7 +1407,8 @@ export function spcCodec(data: Float32Array, loop = -1): Float32Array {
       for (let i = 2; i < 18; i++) most = Math.max(most, Math.abs(xs[i]! - c1 * xs[i - 1]! - c2 * xs[i - 2]!))
       const guess = Math.ceil(Math.log2(Math.max(1, most) / 7)) + 1
       for (let shift = Math.max(0, guess - 1); shift <= Math.min(12, guess + 1); shift++) {
-        const step = Math.pow(2, shift - 1)
+        const step = (1 << shift) * 0.5
+        const invStep = 1 / step
         let h1 = p1
         let h2 = p2
         let err = 0
@@ -1415,7 +1416,7 @@ export function spcCodec(data: Float32Array, loop = -1): Float32Array {
         for (let i = 0; i < 16 && err < bestErr; i++) {
           const pred = c1 * h1 + c2 * h2
           const want = xs[i + 2]!
-          const nib = Math.max(-8, Math.min(7, Math.round((want - pred) / step)))
+          const nib = Math.max(-8, Math.min(7, Math.round((want - pred) * invStep)))
           const v = Math.max(-32768, Math.min(32767, Math.round(pred + nib * step)))
           err += (want - v) * (want - v)
           h2 = h1
@@ -1436,6 +1437,13 @@ export function spcCodec(data: Float32Array, loop = -1): Float32Array {
     out[i] = 0.18 * before + 0.64 * dec[i]! + 0.18 * after
   }
   return out
+}
+
+const compiledTracks = new Map<TrackId, CompiledTrack>()
+function getCompiledTrack(id: TrackId): CompiledTrack {
+  let t = compiledTracks.get(id)
+  if (!t) { t = compileTrack(TRACKS[id]).track; compiledTracks.set(id, t) }
+  return t
 }
 
 /** What is wrong with the 16-bit tables (empty = fine). Pure; used by tests. */
@@ -1478,7 +1486,7 @@ export function validateSpc(): string[] {
   for (const id of Object.keys(TRACKS) as TrackId[]) {
     const p = SPC_PATCHES[id]
     if (!p) continue
-    for (const bar of compileTrack(TRACKS[id]).track.bars) {
+    for (const bar of getCompiledTrack(id).bars) {
       for (const e of bar.lead) reach(id, p.lead, e.midi)
       for (const e of bar.bass) reach(id, p.bass, e.midi)
       for (const e of bar.counter) reach(id, 'strings', e.midi)
@@ -1605,6 +1613,10 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
   let duckUntil = 0
   let flavor: AudioFlavor = '8-bit'
   let spc: Spc | null = null
+  let verb8On = false
+  let verbTimer: ReturnType<typeof setTimeout> | null = null
+  let muteTimer: ReturnType<typeof setTimeout> | null = null
+  let paused = false
 
   const client = () => typeof window !== 'undefined'
 
@@ -1655,11 +1667,14 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
 
     hall = c.createConvolver()
     hall.buffer = impulse(2.4, t => Math.pow(1 - t, 3) * 0.6)
-    hall.connect(musicBus)
     gatedVerb = c.createConvolver()
     // The 80s gated snare: dense for ~0.25 s, then cut dead.
     gatedVerb.buffer = impulse(0.3, t => (t < 0.8 ? 0.55 : Math.max(0, (1 - t) * 2.5)))
-    gatedVerb.connect(musicBus)
+    if (flavor === '8-bit') {
+      hall.connect(musicBus)
+      gatedVerb.connect(musicBus)
+      verb8On = true
+    } else verb8On = false
     sfxVerb = c.createConvolver()
     sfxVerb.buffer = impulse(1.1, t => Math.pow(1 - t, 2.5) * 0.4)
     const sfxVerbGain = c.createGain()
@@ -1992,6 +2007,8 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     /** Where its music goes in: the chip's voice (soft top, a little warmth), then the music bus. */
     in: GainNode
     room: ConvolverNode
+    roomTone: BiquadFilterNode
+    roomOn: boolean
     /** The same three sends for SFX and jingles. */
     sfx: SpcOut
     /** The rate its recordings are held at: the chip's, or the context's own where a browser will not hold that. */
@@ -2090,8 +2107,11 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     const room = c.createConvolver()
     room.buffer = impulse(1.7, t => Math.pow(1 - t, 2.4) * 0.5)
     const roomTone = biquad('lowpass', 4200)
-    room.connect(roomTone)
-    roomTone.connect(input)
+    const roomOn = flavor === '16-bit'
+    if (roomOn) {
+      room.connect(roomTone)
+      roomTone.connect(input)
+    }
 
     // Effects keep more of their top than the music: they have to be heard over it.
     const sfxIn = voice(sfxBus, -2, 12500, 1)
@@ -2105,7 +2125,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     let rate = SPC_RATE
     // A browser that will not hold a 32 kHz buffer gets the recordings at its own rate.
     try { c.createBuffer(1, 16, SPC_RATE) } catch { rate = c.sampleRate }
-    spc = { in: input, room, sfx: { dry: sfxIn, echo: sfxSend, room: sfxVerb }, rate, zones: new Map(), waves: {} }
+    spc = { in: input, room, roomTone, roomOn, sfx: { dry: sfxIn, echo: sfxSend, room: sfxVerb }, rate, zones: new Map(), waves: {} }
     return spc
   }
 
@@ -2631,7 +2651,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     const c = ac!
     const def = TRACKS[id]
     const sixteen = flavor === '16-bit'
-    const comp = compileTrack(def).track
+    const comp = getCompiledTrack(id)
     // The first bar only: the background has the rest long before the second comes.
     if (sixteen) prime16(id, comp, 0, false)
     // A track that starts on the 16-bit chip keeps its 8-bit sends silent until a change of flavour asks for them.
@@ -3318,15 +3338,27 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     },
 
     pause(on) {
+      paused = on
       if (!live) return
       if (on) live.suspend().catch(() => {})
-      else live.resume().catch(() => {})
+      else if (!muted) live.resume().catch(() => {})
     },
 
     setMuted(m) {
       muted = m
+      if (muteTimer) { clearTimeout(muteTimer); muteTimer = null }
       if (!ac) return
       master.gain.setTargetAtTime(m ? 0 : MASTER_LEVEL, ac.currentTime, 0.02)
+      if (live) {
+        if (m) {
+          muteTimer = setTimeout(() => {
+            muteTimer = null
+            if (muted && live && live.state === 'running') live.suspend().catch(() => {})
+          }, 80)
+        } else if (!paused && live.state === 'suspended') {
+          live.resume().catch(() => {})
+        }
+      }
     },
 
     setFlavor(f) {
@@ -3334,7 +3366,31 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       flavor = f
       if (!ac) return
       try {
+        if (verbTimer) { clearTimeout(verbTimer); verbTimer = null }
+        const sixteen = f === '16-bit'
+        if (sixteen) {
+          if (spc && !spc.roomOn) { spc.room.connect(spc.roomTone); spc.roomTone.connect(spc.in); spc.roomOn = true }
+        } else if (!verb8On) {
+          hall.connect(musicBus)
+          gatedVerb.connect(musicBus)
+          verb8On = true
+        }
         if (current) crossFlavor(current)
+        const dropUnused = () => {
+          verbTimer = null
+          if (!ac) return
+          if (flavor === '16-bit' && verb8On) {
+            try { hall.disconnect() } catch { /* gone */ }
+            try { gatedVerb.disconnect() } catch { /* gone */ }
+            verb8On = false
+          } else if (flavor === '8-bit' && spc && spc.roomOn) {
+            try { spc.room.disconnect() } catch { /* gone */ }
+            try { spc.roomTone.disconnect() } catch { /* gone */ }
+            spc.roomOn = false
+          }
+        }
+        if (!current) dropUnused()
+        else verbTimer = setTimeout(dropUnused, XFADE * 1000 + 400)
         warm16(current?.id ?? null)
       } catch { /* context closed */ }
     },
@@ -3347,6 +3403,8 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
 
     dispose() {
       if (timer) { clearInterval(timer); timer = null }
+      if (verbTimer) { clearTimeout(verbTimer); verbTimer = null }
+      if (muteTimer) { clearTimeout(muteTimer); muteTimer = null }
       current = null
       fading.length = 0
       unparkRadio()
@@ -3356,6 +3414,8 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       grit16 = null
       ringing = []
       spc = null
+      verb8On = false
+      paused = false
       warmQueue = []
     },
   }

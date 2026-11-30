@@ -95,6 +95,7 @@
  * Escape / Backspace / K / X leave without changing anything.
  */
 import type { HeroColors } from '../miniworld/types'
+import { actionOf, stepOf } from './bindings'
 import { lookCanvases } from './render/sheet'
 import {
   DRAWN_LOOK, GIRL_LOOK, LOOK_OPTIONS, choiceName, lookFromColors, optionApplies, randomLook, stepLook,
@@ -122,12 +123,8 @@ type PresetId = 'boy' | 'girl' | 'random' | 'figure'
 
 /** Presses this soon after opening are the ones that opened it (a held Enter, a tap lifting off): ignored. */
 const GRACE_MS = 350
-const UP = new Set(['ArrowUp', 'KeyW'])
-const DOWN = new Set(['ArrowDown', 'KeyS'])
-const LEFT = new Set(['ArrowLeft', 'KeyA'])
-const RIGHT = new Set(['ArrowRight', 'KeyD'])
-const PRESS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyJ', 'KeyZ'])
-const CLOSE = new Set(['Escape', 'Backspace', 'KeyK', 'KeyX'])
+const isPress = (code: string) => code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || actionOf(code) === 'a'
+const isClose = (code: string) => code === 'Escape' || code === 'Backspace' || actionOf(code) === 'b'
 
 const PRESET_ROW = 0
 const FOOT_ROW = LOOK_OPTIONS.length + 1
@@ -256,18 +253,19 @@ function onKey(e: KeyboardEvent) {
   const c = e.code
   if (e.type === 'keyup') {
     // A Space let go on a focused button would click it.
-    if (PRESS.has(c)) e.preventDefault()
+    if (isPress(c)) e.preventDefault()
     return
   }
-  if (UP.has(c)) { e.preventDefault(); move(-1) }
-  else if (DOWN.has(c)) { e.preventDefault(); move(1) }
+  const s = stepOf(c)
+  if (s && s[1] < 0) { e.preventDefault(); move(-1) }
+  else if (s && s[1] > 0) { e.preventDefault(); move(1) }
   else if (c === 'Tab') { e.preventDefault(); move(e.shiftKey ? -1 : 1) }
-  else if (LEFT.has(c)) { e.preventDefault(); side(-1) }
-  else if (RIGHT.has(c)) { e.preventDefault(); side(1) }
-  else if (PRESS.has(c)) {
+  else if (s && s[0] < 0) { e.preventDefault(); side(-1) }
+  else if (s && s[0] > 0) { e.preventDefault(); side(1) }
+  else if (isPress(c)) {
     e.preventDefault()
     if (!e.repeat && !early()) press()
-  } else if (CLOSE.has(c)) {
+  } else if (isClose(c)) {
     e.preventDefault()
     if (!e.repeat) emit('close')
   }

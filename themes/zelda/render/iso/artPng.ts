@@ -15,14 +15,6 @@ const SIG = [137, 80, 78, 71, 13, 10, 26, 10]
 
 const u32 = (b: Uint8Array, o: number): number => ((b[o]! << 24) | (b[o + 1]! << 16) | (b[o + 2]! << 8) | b[o + 3]!) >>> 0
 
-function paeth(a: number, b: number, c: number): number {
-  const p = a + b - c
-  const pa = Math.abs(p - a)
-  const pb = Math.abs(p - b)
-  const pc = Math.abs(p - c)
-  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c
-}
-
 /** Decode an 8-bit RGBA PNG to its straight (not premultiplied) bytes, four a px, rows top down. */
 export function decodePng(input: ArrayBuffer | Uint8Array): Rgba {
   const b = input instanceof Uint8Array ? input : new Uint8Array(input)
@@ -64,21 +56,47 @@ export function decodePng(input: ArrayBuffer | Uint8Array): Rgba {
     const src = y * (stride + 1) + 1
     const row = y * stride
     const up = row - stride
-    for (let i = 0; i < stride; i++) {
-      const x = raw[src + i]!
-      const a = i >= 4 ? out[row + i - 4]! : 0
-      const u = y > 0 ? out[up + i]! : 0
-      const c = i >= 4 && y > 0 ? out[up + i - 4]! : 0
-      let v: number
-      switch (f) {
-        case 0: v = x; break
-        case 1: v = x + a; break
-        case 2: v = x + u; break
-        case 3: v = x + ((a + u) >> 1); break
-        case 4: v = x + paeth(a, u, c); break
-        default: throw new Error(`png: row filter ${f}`)
-      }
-      out[row + i] = v & 255
+    switch (f) {
+      case 0:
+        out.set(raw.subarray(src, src + stride), row)
+        break
+      case 1:
+        for (let i = 0; i < 4; i++) out[row + i] = raw[src + i]!
+        for (let i = 4; i < stride; i++) out[row + i] = raw[src + i]! + out[row + i - 4]!
+        break
+      case 2:
+        if (y === 0) out.set(raw.subarray(src, src + stride), row)
+        else for (let i = 0; i < stride; i++) out[row + i] = raw[src + i]! + out[up + i]!
+        break
+      case 3:
+        if (y === 0) {
+          for (let i = 0; i < 4; i++) out[row + i] = raw[src + i]!
+          for (let i = 4; i < stride; i++) out[row + i] = raw[src + i]! + (out[row + i - 4]! >> 1)
+        } else {
+          for (let i = 0; i < 4; i++) out[row + i] = raw[src + i]! + (out[up + i]! >> 1)
+          for (let i = 4; i < stride; i++) out[row + i] = raw[src + i]! + ((out[row + i - 4]! + out[up + i]!) >> 1)
+        }
+        break
+      case 4:
+        if (y === 0) {
+          for (let i = 0; i < 4; i++) out[row + i] = raw[src + i]!
+          for (let i = 4; i < stride; i++) out[row + i] = raw[src + i]! + out[row + i - 4]!
+        } else {
+          for (let i = 0; i < 4; i++) out[row + i] = raw[src + i]! + out[up + i]!
+          for (let i = 4; i < stride; i++) {
+            const a = out[row + i - 4]!
+            const u = out[up + i]!
+            const c = out[up + i - 4]!
+            const p = a + u - c
+            const pa = p >= a ? p - a : a - p
+            const pb = p >= u ? p - u : u - p
+            const pc = p >= c ? p - c : c - p
+            out[row + i] = raw[src + i]! + (pa <= pb && pa <= pc ? a : pb <= pc ? u : c)
+          }
+        }
+        break
+      default:
+        throw new Error(`png: row filter ${f}`)
     }
   }
   return { w, h, data: out }

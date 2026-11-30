@@ -80,6 +80,7 @@ const RAYS: [number, number, number] = [1, 0.72, 0.5]
 /** The coast's open water. */
 const WATER: [number, number, number] = [0.058, 0.17, 0.41]
 const NO_REFS = new Float32Array(8)
+const ZERO_FOG: readonly [number, number, number, number] = [0, 0, 0, 0]
 
 export interface FrameIn {
   cam: Cam
@@ -125,18 +126,20 @@ export interface FrameIn {
   offX: number
   offY: number
   scanStep: number
+  /** False when nothing drew onto the `fx` canvas this frame, so composite skips sampling `uFx`. */
+  hasFx?: boolean
 }
 
 export interface Engine {
   canvas: HTMLCanvasElement
   /** The picture the ground quad shows (16 px to the tile, covering R). */
-  flat(c: HTMLCanvasElement): void
+  flat(c: HTMLCanvasElement, w?: number, h?: number): void
   /** Everything standing, top-down, same size. */
-  objs(c: HTMLCanvasElement): void
+  objs(c: HTMLCanvasElement, w?: number, h?: number): void
   /** The frame's people and things, one cell each, in the canvas's top h rows. */
   atlas(c: HTMLCanvasElement, h: number): void
   /** The figures in the view's own art (`folk.ts`), cell for cell with the atlas at twice its size, in the top h rows. */
-  folk(c: HTMLCanvasElement, h: number): void
+  folk(c: HTMLCanvasElement, h: number, n?: HTMLCanvasElement): void
   /** Shots, sparks and the flash, scene-sized. */
   fx(c: HTMLCanvasElement): void
   /** The backdrop behind the map's edge, scene-sized. */
@@ -241,6 +244,7 @@ function build(canvas: HTMLCanvasElement, gl: GL): Engine {
   const objsT = texture(gl, 1, 1)
   const atlasT = texture(gl, 1, 1)
   const folkT = texture(gl, 1, 1)
+  const folkNT = texture(gl, 1, 1)
   const fxT = texture(gl, 1, 1)
   const skyT = texture(gl, 1, 1, { linear: false })
   const floraT = texture(gl, 1, 1)
@@ -350,7 +354,10 @@ function build(canvas: HTMLCanvasElement, gl: GL): Engine {
     bindTex(g, 0, flatT, ground.u('uFlat'))
     bindTex(g, 1, tilesT, ground.u('uTiles'))
     bindTex(g, 2, matT, ground.u('uMats'))
-    groundVerts.set([R.x, R.y, R.x + R.w, R.y, R.x, R.y + R.h, R.x + R.w, R.y + R.h])
+    groundVerts[0] = R.x; groundVerts[1] = R.y
+    groundVerts[2] = R.x + R.w; groundVerts[3] = R.y
+    groundVerts[4] = R.x; groundVerts[5] = R.y + R.h
+    groundVerts[6] = R.x + R.w; groundVerts[7] = R.y + R.h
     g.bindVertexArray(groundB.vao)
     fill(groundB, groundVerts, 8)
     g.drawArrays(g.TRIANGLE_STRIP, 0, 4)
@@ -380,6 +387,7 @@ function build(canvas: HTMLCanvasElement, gl: GL): Engine {
         bindTex(g, 7, propsT, p.u('uProps'))
         bindTex(g, 8, propsNT, p.u('uPropsN'))
         bindTex(g, 9, folkT, p.u('uFolk'))
+        bindTex(g, 10, folkNT, p.u('uFolkN'))
         g.uniform1f(p.u('uMaterials'), matT.w > 1 ? look.materials : 0)
         g.uniform1f(p.u('uSand'), look.sand ? 1 : 0)
         // One px of a thing toward the viewer along the ground, in depth: a px is 1/32 of a tile at k = 1.
@@ -396,9 +404,9 @@ function build(canvas: HTMLCanvasElement, gl: GL): Engine {
       if (deep) {
         use(geomDeep)
         g.drawArrays(g.TRIANGLES, deep.start, deep.count)
-        use(geom)
       }
       if (f.ghost && f.ghost.count > 0) {
+        if (deep) use(geom)
         g.depthFunc(g.GREATER)
         g.depthMask(false)
         g.uniform1f(geom.u('uGhost'), 1)
@@ -516,11 +524,12 @@ function build(canvas: HTMLCanvasElement, gl: GL): Engine {
     g.uniform1f(compP.u('uWet'), look.wet)
     g.uniform1f(compP.u('uMist'), look.mist)
     g.uniform3f(compP.u('uMistColor'), look.mistColor[0], look.mistColor[1], look.mistColor[2])
-    const fog = look.fog ?? [0, 0, 0, 0]
+    const fog = look.fog ?? ZERO_FOG
     g.uniform4f(compP.u('uFog'), fog[0], fog[1], fog[2], fog[3])
     g.uniform1f(compP.u('uRays'), look.rays)
     const rc = look.raysColor ?? RAYS
     g.uniform3f(compP.u('uRaysColor'), rc[0], rc[1], rc[2])
+    g.uniform1f(compP.u('uHasFx'), f.hasFx === false ? 0 : 1)
     fullscreen()
 
     // --- 5. bloom and the finish ---------------------------------------------------------
@@ -587,10 +596,10 @@ function build(canvas: HTMLCanvasElement, gl: GL): Engine {
   return {
     canvas,
     directional,
-    flat: c => upload(gl, flatT, c),
-    objs: c => upload(gl, objsT, c),
+    flat: (c, w = c.width, h = c.height) => uploadPart(gl, flatT, c, w, h),
+    objs: (c, w = c.width, h = c.height) => uploadPart(gl, objsT, c, w, h),
     atlas: (c, h) => uploadPart(gl, atlasT, c, c.width, h),
-    folk: (c, h) => uploadPart(gl, folkT, c, c.width, h),
+    folk: (c, h, n) => { uploadPart(gl, folkT, c, c.width, h); if (n) uploadPart(gl, folkNT, n, n.width, h) },
     fx: c => upload(gl, fxT, c),
     sky: c => upload(gl, skyT, c),
     flora(albedo, normal) { upload(gl, floraT, albedo); upload(gl, floraNT, normal) },

@@ -169,11 +169,7 @@ export function deepseek(c: Ctx, e: Enemy, dt: number) {
   }
   if (ai.mode === 'up' || ai.mode === 'hauled') {
     e.dir = toDir(h.x - e.x, h.y - e.y, e.dir)
-    if (ai.mode === 'up' && seesHero(c, e, 3) && ai.tell <= 0 && ai.t > 0.8 && !ai.snapped) {
-      ai.snapped = true
-      ai.tell = 0.3
-    }
-    if (ai.t <= 0) { ai.mode = 'under'; ai.t = rndRange(s, 1.6, 2.6); ai.snapped = false }
+    if (ai.t <= 0) { ai.mode = 'under'; ai.t = rndRange(s, 1.6, 2.6) }
   }
 }
 

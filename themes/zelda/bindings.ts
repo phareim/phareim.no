@@ -47,7 +47,7 @@ const STEPS: ReadonlyArray<readonly [ActionId, string, readonly [number, number]
 ]
 
 /** The keys an action may be given: everything else belongs to the browser, to the menu or to the always-on keys. */
-const ALLOWED = /^(Key[A-XZ]|Digit[0-9]|Numpad([0-9]|Add|Subtract|Multiply|Divide|Decimal)|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Backquote|Comma|Period|Slash|IntlBackslash|Space|ShiftLeft|ShiftRight|Insert|Delete|Home|End)$/
+const ALLOWED = /^(Key[A-Z]|Digit[0-9]|Numpad([0-9]|Add|Subtract|Multiply|Divide|Decimal)|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Backquote|Comma|Period|Slash|IntlBackslash|Space|ShiftLeft|ShiftRight|Insert|Delete|Home|End)$/
 /** D is the LOG page's DEV MODE switch, so no key of the menu's may be it. */
 const MENU_REFUSED = 'KeyD'
 

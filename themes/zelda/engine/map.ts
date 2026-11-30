@@ -20,12 +20,23 @@ export interface ChestInfo { id: string; item: import('../types').ItemId; big: b
 /** `trap`: a gate that starts open and shuts behind the hero (`open` is then the room's `clear`). */
 /** `latch`: a held gate, open while `open` holds until the latch does. */
 export interface GateInfo { id: string; tiles: number[]; open: Cond; cell: number; trap?: boolean; latch?: Cond }
+export interface WaitingWarpGroup {
+  key: string
+  when: Cond
+  warps: Array<Required<Omit<Warp, 'when'>> & Pick<Warp, 'when'>>
+}
 
 export interface MapInfo {
   def: MapDef
   w: number
   h: number
   base: TileChar[]
+  /** Static check: whether the map has any square/diamond view blocks (`isViewBlock`). */
+  hasViewBlocks: boolean
+  /** The map's joinable follower mark (Luna's fort), if any. */
+  lunaHome: MarkAt | null
+  /** Warps gated by a `when` condition, pre-grouped by target + condition. */
+  waitingWarps: WaitingWarpGroup[]
   marks: MarkAt[]
   entries: Record<string, Spot>
   warps: Array<Required<Omit<Warp, 'when'>> & Pick<Warp, 'when'>>
@@ -112,7 +123,11 @@ function buildInfo(def: MapDef): MapInfo {
   const cw = def.cell?.w ?? w
   const chh = def.cell?.h ?? h
   const info: MapInfo = {
-    def, w, h, base, marks,
+    def, w, h, base,
+    hasViewBlocks: base.some(isViewBlock),
+    lunaHome: marks.find(mk => mk.ent.t === 'npc' && mk.ent.join) ?? null,
+    waitingWarps: [],
+    marks,
     entries: { ...(def.entries ?? {}) },
     warps: (def.warps ?? []).map(wp => ({ w: 1, h: 1, ...wp })),
     chests: new Map(), chestList: [], signs: new Map(), exits: new Map(), exitLines: new Map(), gates: [], plates: new Map(), stands: [],
@@ -172,6 +187,15 @@ function buildInfo(def: MapDef): MapInfo {
     info.blocks.set(cell, list)
   })
   info.scenery = sceneryOf(info)
+  const wgroups = new Map<string, WaitingWarpGroup>()
+  for (const wp of info.warps) {
+    if (!wp.when) continue
+    const key = `${wp.to} ${wp.entry} ${JSON.stringify(wp.when)}`
+    let g = wgroups.get(key)
+    if (!g) { g = { key, when: wp.when, warps: [] }; wgroups.set(key, g) }
+    g.warps.push(wp)
+  }
+  info.waitingWarps = [...wgroups.values()]
   return info
 }
 
@@ -331,7 +355,14 @@ export function cellDef(info: MapInfo, i: number) {
 // ---------------------------------------------------------------------------
 
 export const has = (s: GameState, f: string) => s.flags[f] === true
-export function setFlag(s: GameState, f: string) { if (!s.demo || !f.startsWith('item:')) s.flags[f] = true }
+export function setFlag(s: GameState, f: string) {
+  if (!s.demo || !f.startsWith('item:')) {
+    if (!s.flags[f]) { s.flags[f] = true; s.flagsVersion = (s.flagsVersion ?? 0) + 1 }
+  }
+}
+export function clearFlag(s: GameState, f: string) {
+  if (s.flags[f]) { delete s.flags[f]; s.flagsVersion = (s.flagsVersion ?? 0) + 1 }
+}
 
 export function condMet(s: GameState, world: World, c: Cond | undefined, cell: number): boolean {
   if (!c) return true

@@ -50,7 +50,7 @@ export interface GameInput {
   releaseB(): void
   /** The touch deck's roll pad. */
   pressRoll(): void
-  cycle(): void
+  cycle(back?: boolean): void
   attach(): void
   detach(): void
 }
@@ -78,6 +78,7 @@ export function createInput(hooks: InputHooks): GameInput {
   let aPress = false
   let bPress = false
   let cyclePress = false
+  let cycleBack = false
   let rollPress = false
   // The side map's jump is B: pressed this frame, and held (a key or the pad).
   const bKeys = new Set<string>()
@@ -111,6 +112,7 @@ export function createInput(hooks: InputHooks): GameInput {
       aPress,
       bPress,
       cycle: cyclePress,
+      ...(cycleBack ? { cycleBack } : {}),
       ...(rollPress ? { rollPress } : {}),
       ...(bPress ? { jumpPress: true } : {}),
       ...(bKeys.size || bHeldTouch ? { jumpHeld: true } : {}),
@@ -123,6 +125,7 @@ export function createInput(hooks: InputHooks): GameInput {
     aPress = false
     bPress = false
     cyclePress = false
+    cycleBack = false
     rollPress = false
     return input
   }
@@ -134,6 +137,7 @@ export function createInput(hooks: InputHooks): GameInput {
     aPress = false
     bPress = false
     cyclePress = false
+    cycleBack = false
     rollPress = false
     bKeys.clear()
     bHeldTouch = false
@@ -245,7 +249,7 @@ export function createInput(hooks: InputHooks): GameInput {
     const action = actionOf(e.code)
     if (action === 'a') { aPress = true; aHeldKey = true }
     else if (action === 'b') { bPress = true; bKeys.add(e.code) }
-    else if (action === 'cycle') cyclePress = true
+    else if (action === 'cycle') { cyclePress = true; if (e.shiftKey) cycleBack = true }
     else if (action === 'roll') rollPress = true
   }
 
@@ -284,7 +288,7 @@ export function createInput(hooks: InputHooks): GameInput {
     pressB() { if (live()) { bPress = true; bHeldTouch = true } },
     releaseB() { bHeldTouch = false },
     pressRoll() { if (live()) rollPress = true },
-    cycle() { if (live()) cyclePress = true },
+    cycle(back = false) { if (live()) { cyclePress = true; if (back) cycleBack = true } },
     attach,
     detach,
   }

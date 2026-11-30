@@ -6,7 +6,7 @@
 import type { GameState, World } from '../types'
 import { KEYBOARD_KEYS, TOUCH_KEYS, shortKeys, subst, type HudKeys } from '../keys'
 import { drawText, textWidth, wrapText, GLYPH_H } from '../../base/pixel/font'
-import { sprite } from './sheet'
+import { makeCanvas, sprite } from './sheet'
 import { hasBigKey, keyCount, mapDef } from '../engine/map'
 import { jumpIcon } from './side'
 import { asksChoice } from '../engine/game'
@@ -110,12 +110,12 @@ export const NEON_SKIN: HudSkin = {
   outline: '#0b0616', veil: 'rgba(11,6,22,0.78)', slot: 'rgba(47,243,255,0.08)', off: '#3a2a5a',
 }
 
-/**
- * A 16-bit window: a blue gradient in bands (the machine had the colours for
- * it, and a dither where two bands meet), a white bevel, corners cut round.
- */
-function windowPanel(g: G, x: number, y: number, w: number, h: number, tone: 'hot' | 'cool' = 'hot') {
-  const bands = tone === 'hot' ? ['#3a46c8', '#2f38b0', '#262c98', '#1d2180', '#151868'] : ['#1f7a9a', '#1a6888', '#155676', '#104464', '#0b3252']
+const WINDOW_HOT = ['#3a46c8', '#2f38b0', '#262c98', '#1d2180', '#151868'] as const
+const WINDOW_COOL = ['#1f7a9a', '#1a6888', '#155676', '#104464', '#0b3252'] as const
+const windowCache = new Map<string, HTMLCanvasElement>()
+
+function paintWindowPanel(g: G, x: number, y: number, w: number, h: number, tone: 'hot' | 'cool') {
+  const bands = tone === 'hot' ? WINDOW_HOT : WINDOW_COOL
   for (let r = 0; r < h; r++) {
     const f = (r / Math.max(1, h - 1)) * (bands.length - 1)
     const i = Math.min(bands.length - 1, Math.floor(f))
@@ -143,6 +143,28 @@ function windowPanel(g: G, x: number, y: number, w: number, h: number, tone: 'ho
   g.fillStyle = 'rgba(6,8,40,0.45)'
   g.fillRect(x + 2, y + h - 2, w - 4, 1)
   g.fillRect(x + w - 2, y + 2, 1, h - 4)
+}
+
+/**
+ * A 16-bit window: a blue gradient in bands (the machine had the colours for
+ * it, and a dither where two bands meet), a white bevel, corners cut round.
+ * Cached by size and tone in a small LRU so dithered borders aren't drawn pixel-by-pixel each frame.
+ */
+function windowPanel(g: G, x: number, y: number, w: number, h: number, tone: 'hot' | 'cool' = 'hot') {
+  const iw = Math.max(4, Math.round(w))
+  const ih = Math.max(4, Math.round(h))
+  const key = `${iw}:${ih}:${tone}`
+  let c = windowCache.get(key)
+  if (c) {
+    windowCache.delete(key)
+    windowCache.set(key, c)
+  } else {
+    if (windowCache.size >= 16) windowCache.delete(windowCache.keys().next().value!)
+    c = makeCanvas(iw + 2, ih + 2)
+    paintWindowPanel(c.getContext('2d')!, 1, 1, iw, ih, tone)
+    windowCache.set(key, c)
+  }
+  g.drawImage(c, Math.round(x) - 1, Math.round(y) - 1)
 }
 
 /** The isometric view's 16-bit windows. */

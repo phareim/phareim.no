@@ -1342,6 +1342,17 @@ const REALM_SKY: Record<RealmLook, RealmSky> = {
     ],
     near: 'wood', floor: '#123a30', wood: { start: '#1a4a3a', crest: '#4aa060', rim: '#ffd08a', leaf: '#b4e484', firs: 0 },
   },
+  seter: {
+    // Layered blue-violet highland ridges under warm late-afternoon sun, descending to golden birch pasture.
+    glow: '#ffe4a8', pull: 2.8, sun: ['#fffbe4', '#fff0b8', '#ffd888', '#ffb86c', '#f49668', '#dc7678'], veil: 0.05, stars: 0.45,
+    hills: [
+      { salt: 1210, tall: 86, lift: 24, under: 2, cells: 3, trees: 0, crown: 0, firs: 0, dip: 0.6, peaks: 0.85, body: '#464e8e', crest: '#8894c8', crestRows: 5, rim: '#ffd89c' },
+      { salt: 1220, tall: 56, lift: 16, under: 2, cells: 5, trees: 14, crown: 3.2, firs: 0.4, dip: 0.5, peaks: 0.5, body: '#364470', crest: '#6a7894', crestRows: 4, rim: '#ffe0a0' },
+      { salt: 1230, tall: 32, lift: 10, under: 12, cells: 6, trees: 36, crown: 3.8, firs: 0.3, dip: 0.3, peaks: 0.15, body: '#2e4638', crest: '#6e8a42', crestRows: 4, rim: '#ffd278' },
+    ],
+    near: 'wood', floor: '#26422a', wood: { start: '#2e4c30', crest: '#8aa444', rim: '#ffd278', leaf: '#d8cc64', firs: 0.25 },
+    mist: ['#6878a8', '#8aa0c8', 1],
+  },
 }
 
 /** Northern lights: curtains hanging from high up, green at their foot and violet above, every other pixel lit. */

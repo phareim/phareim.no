@@ -6,10 +6,11 @@
  * per frame by `drawLiveTiles`. Look: an 80s neon night — teal-indigo
  * grass, rose paths, teal canopies with magenta rim light, violet stone.
  */
-import type { MapDef, MapKind, MapState, TileChar, ViewSide, World } from '../types'
+import type { IsoLandmark, MapDef, MapKind, MapState, TileChar, ViewSide, World } from '../types'
 import { TILE } from '../types'
 import { cellIndex, crystalAt, has, mapInfo, raised } from '../engine/index'
 import type { GameState } from '../types'
+import type { Item } from './wild'
 import { makeCanvas, sprite } from './sheet'
 import { drawMetalGlint } from './heapMarks'
 import { exitTiles } from './exits'
@@ -563,8 +564,8 @@ function building(g: G, t: TileChar, px: number, py: number, tx: number, ty: num
       const off = row % 2 ? 2 : 0
       for (let i = off; i < T; i += 4) r(g, OW.roofL, px + i, py + row * 4, 2, 1)
     }
-    if (!b(at(0, -1))) { r(g, '#e070b0', px, py, T, 1); r(g, OW.roofL, px, py + 1, T, 1) }
-    if (!b(at(-1, 0))) r(g, '#e070b0', px, py, 1, T)
+    if (!b(at(0, -1))) r(g, OW.roofL, px, py, T, 2)
+    if (!b(at(-1, 0))) r(g, OW.roofL, px, py, 1, T)
     if (!b(at(1, 0))) r(g, OW.roofD, px + T - 2, py, 2, T)
     if (b(at(0, 2)) && !b(at(0, 3))) { r(g, OW.roofD, px, py + T - 2, T, 2); r(g, '#2a0f28', px, py + T - 1, T, 1) }
   }
@@ -614,7 +615,7 @@ function stairs(kind: MapKind, g: G, px: number, py: number) {
   r(g, '#3ff0ff', px + 1, py + 1, 14, 1)
 }
 
-function pillar(kind: MapKind, g: G, px: number, py: number) {
+function pillar(kind: MapKind, g: G, px: number, py: number, look?: string) {
   r(g, 'rgba(0,0,0,0.35)', px + 2, py + 12, 13, 4)
   const L = kind === 'overworld' ? OW.stoneL : DG.faceL
   const M = kind === 'overworld' ? OW.stone : DG.face
@@ -624,7 +625,13 @@ function pillar(kind: MapKind, g: G, px: number, py: number) {
   r(g, L, px + 3, py + 1, 2, 14)
   r(g, L, px + 2, py, 12, 2)
   r(g, D, px + 2, py + 13, 12, 3)
-  r(g, '#ff2fa0', px + 3, py + 6, 10, 1)
+  if (kind !== 'overworld' && look !== 'dune') {
+    r(g, '#ff2fa0', px + 3, py + 6, 10, 1)
+  } else {
+    // Plain stone outdoors and in Examination: a carved stone bevel instead of neon.
+    r(g, kind === 'overworld' ? '#7d739e' : L, px + 3, py + 5, 9, 1)
+    r(g, D, px + 3, py + 6, 9, 1)
+  }
 }
 
 function sign(g: G, px: number, py: number, kind: MapKind, marquee: boolean) {
@@ -885,85 +892,299 @@ function standIn(g: G, kind: StandIn, px: number, py: number) {
       disc(g, '#d8f8ff', px + 7, py + 6, 3)
       r(g, '#ffffff', px + 5, py + 4, 2, 1)
       break
+    case 'screen': case 'screenT': case 'screenB': {
+      // Drive-in movie screen spanning 5 vertical tiles: timber posts + glowing cyan-white projection panel.
+      r(g, 'rgba(0,0,0,0.3)', px + 3, py, 12, T)
+      r(g, ink, px + 4, py, 9, T)
+      r(g, OW.woodD, px + 5, py, 7, T)
+      r(g, '#c8f0ff', px + 6, py, 4, T)
+      r(g, '#ffffff', px + 7, py, 2, T)
+      r(g, '#7cc8e8', px + 6, py + 4, 4, 1); r(g, '#7cc8e8', px + 6, py + 11, 4, 1)
+      if (kind === 'screenT') { r(g, ink, px + 3, py, 11, 3); r(g, OW.woodL, px + 4, py + 1, 9, 1); r(g, '#ff5fd0', px + 5, py + 2, 6, 1) }
+      if (kind === 'screenB') { r(g, ink, px + 3, py + 13, 11, 3); r(g, OW.woodL, px + 4, py + 14, 9, 1) }
+      break
+    }
+    case 'car': case 'carL': case 'carR': {
+      // Station wagon (2 tiles wide, facing east): cabin + roof rack left, hood + windshield + headlights right.
+      r(g, 'rgba(0,0,0,0.3)', px, py + 12, T, 4)
+      const left = kind === 'carL'
+      const right = kind === 'carR'
+      const x0 = right ? 0 : 1
+      const w = left || right ? 15 : 14
+      r(g, ink, px + x0, py + 3, w, 10)
+      r(g, '#3d7280', px + x0 + (right ? 0 : 1), py + 4, w - (left || right ? 1 : 2), 8)
+      r(g, '#7eb4bc', px + x0 + (right ? 0 : 1), py + 4, w - (left || right ? 1 : 2), 2)
+      r(g, '#b06440', px + x0 + (right ? 0 : 1), py + 8, w - (left || right ? 1 : 2), 3) // woodgrain side trim
+      if (!right) { r(g, '#9fdcf0', px + 4, py + 5, 10, 3); r(g, ink, px + 3, py + 12, 4, 3); r(g, '#cfc6ff', px + 4, py + 13, 2, 1) }
+      if (!left) { r(g, '#9fdcf0', px + 1, py + 5, 6, 3); r(g, '#ffd23f', px + 13, py + 7, 2, 2); r(g, ink, px + 9, py + 12, 4, 3); r(g, '#cfc6ff', px + 10, py + 13, 2, 1) }
+      break
+    }
+    case 'van': case 'vanL': case 'vanR': {
+      // Boxy TV/camper van (2 tiles wide): tall roof, stripe, windshield.
+      r(g, 'rgba(0,0,0,0.3)', px, py + 12, T, 4)
+      const left = kind === 'vanL'
+      const right = kind === 'vanR'
+      const x0 = right ? 0 : 1
+      const w = left || right ? 15 : 14
+      r(g, ink, px + x0, py + 1, w, 12)
+      r(g, '#cfc6ff', px + x0 + (right ? 0 : 1), py + 2, w - (left || right ? 1 : 2), 10)
+      r(g, '#ffffff', px + x0 + (right ? 0 : 1), py + 2, w - (left || right ? 1 : 2), 2)
+      r(g, '#2ff3ff', px + x0 + (right ? 0 : 1), py + 7, w - (left || right ? 1 : 2), 2)
+      if (!right) { r(g, '#2a3860', px + 4, py + 4, 8, 3); r(g, ink, px + 3, py + 12, 4, 3); r(g, '#8f86b8', px + 4, py + 13, 2, 1) }
+      if (!left) { r(g, '#7ce4ff', px + 8, py + 3, 5, 4); r(g, '#ffd23f', px + 13, py + 9, 2, 2); r(g, ink, px + 9, py + 12, 4, 3); r(g, '#8f86b8', px + 10, py + 13, 2, 1) }
+      break
+    }
+    case 'hay':
+      r(g, 'rgba(0,0,0,0.3)', px + 1, py + 12, 14, 4)
+      r(g, ink, px + 2, py + 4, 12, 10)
+      r(g, '#c89c46', px + 3, py + 5, 10, 8)
+      r(g, '#e8c468', px + 3, py + 5, 10, 3)
+      r(g, '#fff1b0', px + 4, py + 6, 4, 1)
+      r(g, '#8a6424', px + 5, py + 5, 1, 8); r(g, '#8a6424', px + 10, py + 5, 1, 8)
+      r(g, '#8a6424', px + 3, py + 11, 10, 2)
+      break
+    case 'cart': case 'cartFull':
+      r(g, 'rgba(0,0,0,0.3)', px + 1, py + 13, 14, 3)
+      if (kind === 'cartFull') {
+        r(g, ink, px + 3, py + 2, 10, 5)
+        r(g, '#2ff3ff', px + 4, py + 3, 8, 4)
+        r(g, '#b4fbff', px + 5, py + 3, 3, 2)
+        r(g, '#ffffff', px + 9, py + 4, 2, 1)
+      }
+      r(g, ink, px + 2, py + 5, 12, 7)
+      r(g, '#6f6aa0', px + 3, py + 6, 10, 5)
+      r(g, '#9690c4', px + 3, py + 6, 10, 1)
+      r(g, '#443f72', px + 3, py + 10, 10, 1)
+      r(g, ink, px + 3, py + 11, 4, 4); r(g, '#cfc6ff', px + 4, py + 12, 2, 2)
+      r(g, ink, px + 9, py + 11, 4, 4); r(g, '#cfc6ff', px + 10, py + 12, 2, 2)
+      break
+    case 'mower':
+      r(g, 'rgba(0,0,0,0.3)', px + 2, py + 13, 12, 3)
+      r(g, ink, px + 3, py + 1, 2, 8); r(g, '#cfc6ff', px + 4, py + 2, 1, 6)
+      r(g, ink, px + 2, py + 1, 5, 2)
+      r(g, ink, px + 4, py + 7, 10, 6)
+      r(g, '#d83a5a', px + 5, py + 8, 8, 4)
+      r(g, '#ff7a90', px + 5, py + 8, 8, 1)
+      r(g, ink, px + 4, py + 12, 3, 3); r(g, ink, px + 11, py + 12, 3, 3)
+      break
+    case 'bike':
+      r(g, 'rgba(0,0,0,0.3)', px + 1, py + 13, 14, 3)
+      disc(g, ink, px + 4, py + 11, 3); disc(g, '#cfc6ff', px + 4, py + 11, 2); r(g, ink, px + 4, py + 11, 1, 1)
+      disc(g, ink, px + 12, py + 11, 3); disc(g, '#cfc6ff', px + 12, py + 11, 2); r(g, ink, px + 12, py + 11, 1, 1)
+      r(g, '#ff5fd0', px + 4, py + 8, 8, 1); r(g, '#ff5fd0', px + 6, py + 5, 2, 4); r(g, '#ff5fd0', px + 10, py + 5, 2, 5)
+      r(g, ink, px + 5, py + 4, 4, 2); r(g, '#cfc6ff', px + 10, py + 4, 4, 1)
+      break
+    case 'churns':
+      r(g, 'rgba(0,0,0,0.3)', px + 1, py + 13, 14, 3)
+      for (const ox of [2, 8]) {
+        r(g, ink, ox + px + 1, py + 4, 4, 2)
+        r(g, ink, ox + px, py + 6, 6, 8)
+        r(g, '#8f86b8', ox + px + 1, py + 7, 4, 6)
+        r(g, '#e4e8f8', ox + px + 1, py + 5, 2, 8)
+        r(g, '#5a5285', ox + px + 1, py + 10, 4, 1)
+      }
+      break
+    case 'netrack':
+      r(g, 'rgba(0,0,0,0.3)', px + 1, py + 13, 14, 3)
+      r(g, ink, px + 2, py + 2, 2, 12); r(g, ink, px + 12, py + 2, 2, 12)
+      r(g, ink, px + 1, py + 2, 14, 2); r(g, OW.woodL, px + 2, py + 3, 12, 1)
+      r(g, '#3f7884', px + 4, py + 4, 8, 8)
+      for (let y = 5; y < 12; y += 2) for (let x = 4; x < 12; x += 2) r(g, '#7cc8d0', px + x + (y % 4 ? 0 : 1), py + y, 1, 1)
+      break
+    case 'mill':
+      r(g, 'rgba(0,0,0,0.3)', px + 3, py + 13, 10, 3)
+      r(g, ink, px + 5, py + 6, 6, 9); r(g, OW.wood, px + 6, py + 7, 4, 7); r(g, OW.woodL, px + 6, py + 7, 2, 7)
+      // Crossed windmill sails.
+      for (let i = -5; i <= 5; i++) {
+        r(g, ink, px + 7 + i, py + 5 + i, 3, 2); r(g, '#e8e0f4', px + 8 + i, py + 5 + i, 1, 1)
+        r(g, ink, px + 7 + i, py + 5 - i, 3, 2); r(g, '#e8e0f4', px + 8 + i, py + 5 - i, 1, 1)
+      }
+      r(g, '#ffd23f', px + 7, py + 5, 2, 2)
+      break
+    case 'flamingo':
+      r(g, 'rgba(0,0,0,0.3)', px + 5, py + 13, 7, 3)
+      r(g, '#8f86b8', px + 7, py + 9, 1, 6); r(g, '#8f86b8', px + 9, py + 10, 1, 4)
+      r(g, ink, px + 4, py + 5, 8, 5); r(g, '#ff5fd0', px + 5, py + 6, 6, 3); r(g, '#ff8ae0', px + 5, py + 6, 4, 1)
+      r(g, ink, px + 9, py + 1, 3, 5); r(g, '#ff5fd0', px + 10, py + 2, 1, 4)
+      r(g, '#ff8ae0', px + 10, py + 1, 3, 2); r(g, ink, px + 12, py + 2, 2, 1)
+      break
+    case 'mailbox':
+      r(g, 'rgba(0,0,0,0.3)', px + 5, py + 13, 7, 3)
+      r(g, ink, px + 7, py + 7, 3, 8); r(g, OW.woodL, px + 8, py + 8, 1, 6)
+      r(g, ink, px + 3, py + 2, 10, 6); r(g, '#7a8aa8', px + 4, py + 3, 8, 4); r(g, '#cfc6ff', px + 4, py + 3, 8, 1)
+      r(g, '#ff3b5c', px + 11, py + 1, 2, 3)
+      break
+    case 'waystone':
+      r(g, 'rgba(0,0,0,0.3)', px + 3, py + 13, 10, 3)
+      r(g, ink, px + 4, py + 2, 8, 13); r(g, ink, px + 5, py + 1, 6, 1)
+      r(g, OW.stone, px + 5, py + 3, 6, 11); r(g, OW.stoneL, px + 5, py + 2, 2, 11)
+      r(g, '#2ff3ff', px + 7, py + 5, 2, 1); r(g, '#2ff3ff', px + 8, py + 6, 1, 4); r(g, '#2ff3ff', px + 7, py + 8, 2, 1)
+      break
+    case 'sofa': case 'sofaL': case 'sofaR': {
+      r(g, 'rgba(0,0,0,0.3)', px, py + 12, T, 4)
+      const left = kind === 'sofaL'
+      const right = kind === 'sofaR'
+      const x0 = right ? 0 : 1
+      const w = left || right ? 15 : 14
+      r(g, ink, px + x0, py + 3, w, 11)
+      r(g, '#6a2e62', px + x0 + (right ? 0 : 1), py + 4, w - (left || right ? 1 : 2), 4)
+      r(g, '#9a4488', px + x0 + (right ? 0 : 1), py + 8, w - (left || right ? 1 : 2), 5)
+      r(g, '#c86ab8', px + x0 + (right ? 0 : 1), py + 8, w - (left || right ? 1 : 2), 1)
+      if (!right) r(g, '#4a1c44', px + 1, py + 5, 3, 8)
+      if (!left) r(g, '#4a1c44', px + 12, py + 5, 3, 8)
+      break
+    }
+    case 'bench': case 'benchL': case 'benchR': {
+      r(g, 'rgba(0,0,0,0.3)', px, py + 13, T, 3)
+      const left = kind === 'benchL'
+      const right = kind === 'benchR'
+      const x0 = right ? 0 : 1
+      const w = left || right ? 15 : 14
+      r(g, ink, px + x0, py + 5, w, 7)
+      r(g, OW.woodL, px + x0 + (right ? 0 : 1), py + 6, w - (left || right ? 1 : 2), 2)
+      r(g, OW.wood, px + x0 + (right ? 0 : 1), py + 9, w - (left || right ? 1 : 2), 2)
+      if (!right) r(g, ink, px + 2, py + 11, 2, 4)
+      if (!left) r(g, ink, px + 12, py + 11, 2, 4)
+      break
+    }
+    case 'shelf':
+      r(g, 'rgba(0,0,0,0.3)', px + 2, py + 13, 12, 3)
+      r(g, ink, px + 2, py + 1, 12, 14)
+      r(g, OW.woodD, px + 3, py + 2, 10, 12)
+      for (const y of [3, 7, 11]) {
+        r(g, '#ff5fd0', px + 4, py + y, 2, 3); r(g, '#2ff3ff', px + 6, py + y, 2, 3)
+        r(g, '#ffd23f', px + 8, py + y, 2, 3); r(g, '#b6ff4a', px + 10, py + y, 2, 3)
+        r(g, OW.woodL, px + 3, py + y + 2, 10, 1)
+      }
+      break
+    case 'potted':
+      r(g, 'rgba(0,0,0,0.3)', px + 4, py + 13, 8, 3)
+      r(g, ink, px + 5, py + 9, 6, 6); r(g, '#b0543a', px + 6, py + 10, 4, 4); r(g, '#e07a4e', px + 6, py + 10, 4, 1)
+      disc(g, ink, px + 8, py + 6, 5); disc(g, OW.bush, px + 8, py + 6, 4); disc(g, OW.bushL, px + 7, py + 5, 2)
+      break
+    case 'table':
+      r(g, 'rgba(0,0,0,0.3)', px + 1, py + 13, 14, 3)
+      r(g, ink, px + 2, py + 4, 12, 8); r(g, OW.wood, px + 3, py + 5, 10, 6); r(g, OW.woodL, px + 3, py + 5, 10, 1)
+      r(g, ink, px + 3, py + 11, 2, 4); r(g, ink, px + 11, py + 11, 2, 4)
+      // Vinyl sleeves on the table.
+      r(g, '#ff5fd0', px + 4, py + 6, 4, 4); r(g, ink, px + 5, py + 7, 2, 2)
+      r(g, '#2ff3ff', px + 9, py + 7, 3, 3)
+      break
+  }
+}
+
+interface SignLetterEntry { lm: IsoLandmark; letter: string; flag: string }
+interface LandmarkTopEntry { lm: IsoLandmark; kind: 'tower' | 'pyramid' | 'spire'; c: NonNullable<IsoLandmark['cover']> }
+const signLetterCache = new WeakMap<MapDef, SignLetterEntry[]>()
+const landmarkTopCache = new WeakMap<MapDef, LandmarkTopEntry[]>()
+
+function signLetterEntries(def: MapDef): SignLetterEntry[] {
+  let out = signLetterCache.get(def)
+  if (!out) {
+    out = []
+    for (const lm of def.isoLandmarks ?? []) {
+      const m = /^quarry_letter_([a-z])_off$/.exec(lm.art)
+      if (m && lm.lit) out.push({ lm, letter: m[1]!.toUpperCase(), flag: lm.lit.flag })
+    }
+    signLetterCache.set(def, out)
+  }
+  return out
+}
+
+function landmarkTopEntries(def: MapDef): LandmarkTopEntry[] {
+  let out = landmarkTopCache.get(def)
+  if (!out) {
+    out = []
+    for (const lm of def.isoLandmarks ?? []) {
+      const c = lm.cover
+      if (!c) continue
+      const kind = lm.art === 'fjord_lighthouse' ? 'tower' : lm.art === 'stillsand_pyramid' ? 'pyramid' : lm.art === 'fjord_church' ? 'spire' : null
+      if (kind) out.push({ lm, kind, c })
+    }
+    landmarkTopCache.set(def, out)
+  }
+  return out
+}
+
+function drawTri(g: G, x: number, base: number, half: number, h: number, c: string, edge: string) {
+  for (let i = 0; i < h; i++) {
+    const w = Math.round(half * (1 - i / h))
+    r(g, edge, x - w - 1, base - i, 1, 1)
+    r(g, edge, x + w, base - i, 1, 1)
+    r(g, c, x - w, base - i, w * 2, 1)
   }
 }
 
 /**
- * The hill sign's seven letters (Lumenby), which only the isometric view draws as landmarks: each a board on two legs,
- * dark until its socket is fed (`q.lumenby.sign<n>`), then hot pink. Painted for the 8-bit view only.
+ * Queue 8-bit classic tall landmark tops (lighthouse tower, pyramid peak, stave church spire) and Lumenby's
+ * hill sign letters into the entity depth-sort list so walking north behind them properly occludes the hero.
  */
-function signLetters(g: G, s: GameState, def: MapDef, cx: number, cy: number, tm: number) {
-  for (const lm of def.isoLandmarks ?? []) {
-    const m = /^quarry_letter_([a-z])_off$/.exec(lm.art)
-    if (!m || !lm.lit) continue
-    const on = !!s.flags[lm.lit.flag]
+export function queueEightOverlays(g: G, s: GameState, def: MapDef, cx: number, cy: number, time: number, reduced: boolean, items: Item[]) {
+  const tm = reduced ? 0 : time
+  const cw = g.canvas.width
+  const ch = g.canvas.height
+  for (const { lm, letter, flag } of signLetterEntries(def)) {
     const x = Math.round(lm.x * T - cx)
     const y = Math.round(lm.y * T - cy)
-    if (x < -16 || y < -24 || x > g.canvas.width + 16 || y > g.canvas.height + 24) continue
-    r(g, 'rgba(0,0,0,0.3)', x - 7, y - 1, 15, 3)
-    r(g, '#140a22', x - 5, y - 5, 2, 5)
-    r(g, '#140a22', x + 3, y - 5, 2, 5)
-    r(g, '#140a22', x - 8, y - 22, 16, 18)
-    r(g, on ? '#ff2fa0' : '#3a2f66', x - 7, y - 21, 14, 16)
-    r(g, on ? '#ff8ae0' : '#4f4488', x - 7, y - 21, 14, 1)
-    g.save()
-    g.translate(x - 5, y - 19)
-    g.scale(2, 2)
-    drawText(g, m[1]!.toUpperCase(), 0, 0, on ? '#fff4ff' : '#7a6cb8')
-    g.restore()
-    if (on) {
-      g.fillStyle = `rgba(255,47,160,${0.14 + 0.06 * Math.sin(tm * 3 + lm.x)})`
-      g.fillRect(x - 11, y - 26, 22, 26)
-    }
+    if (x < -16 || y < -24 || x > cw + 16 || y > ch + 24) continue
+    const on = !!s.flags[flag]
+    items.push({
+      x: lm.x,
+      y: lm.y,
+      tile: true,
+      draw: () => {
+        r(g, 'rgba(0,0,0,0.3)', x - 7, y - 1, 15, 3)
+        r(g, '#140a22', x - 5, y - 5, 2, 5)
+        r(g, '#140a22', x + 3, y - 5, 2, 5)
+        r(g, '#140a22', x - 8, y - 22, 16, 18)
+        r(g, on ? '#ff2fa0' : '#3a2f66', x - 7, y - 21, 14, 16)
+        r(g, on ? '#ff8ae0' : '#4f4488', x - 7, y - 21, 14, 1)
+        g.save()
+        g.translate(x - 5, y - 19)
+        g.scale(2, 2)
+        drawText(g, letter, 0, 0, on ? '#fff4ff' : '#7a6cb8')
+        g.restore()
+        if (on) {
+          g.fillStyle = `rgba(255,47,160,${0.14 + 0.06 * Math.sin(tm * 3 + lm.x)})`
+          g.fillRect(x - 11, y - 26, 22, 26)
+        }
+      },
+    })
   }
-}
-
-/**
- * What the isometric view draws above a building that the 8-bit tiles draw as a plain house: the Yule Fjord lighthouse's
- * tower, the Stillsand pyramid's point and the stave church's spire. Rising from the top of the building's footprint
- * (`cover`); 8-bit view only.
- */
-function landmarkTops(g: G, def: MapDef, cx: number, cy: number, tm: number) {
-  const tri = (x: number, base: number, half: number, h: number, c: string, edge: string) => {
-    for (let i = 0; i < h; i++) {
-      const w = Math.round(half * (1 - i / h))
-      r(g, edge, x - w - 1, base - i, 1, 1)
-      r(g, edge, x + w, base - i, 1, 1)
-      r(g, c, x - w, base - i, w * 2, 1)
-    }
-  }
-  for (const lm of def.isoLandmarks ?? []) {
-    const c = lm.cover
-    if (!c) continue
-    const kind = lm.art === 'fjord_lighthouse' ? 'tower' : lm.art === 'stillsand_pyramid' ? 'pyramid' : lm.art === 'fjord_church' ? 'spire' : null
-    if (!kind) continue
+  for (const { kind, c } of landmarkTopEntries(def)) {
     const x = Math.round((c.x + c.w / 2) * T - cx)
     const top = Math.round(c.y * T - cy)
-    if (x < -90 || x > g.canvas.width + 90 || top < -70 || top > g.canvas.height + 70) continue
-    if (kind === 'tower') {
-      // A tapering tower, banded red and white, with a lantern room that shines.
-      for (let i = 0; i < 44; i++) {
-        const w = 7 - Math.floor(i / 11)
-        r(g, '#140a22', x - w - 1, top + 6 - i, w * 2 + 2, 1)
-        r(g, Math.floor(i / 6) % 2 ? '#e8e0f4' : '#d0509e', x - w, top + 6 - i, w * 2, 1)
-      }
-      r(g, '#140a22', x - 8, top - 40, 16, 7)
-      r(g, '#2ff3ff', x - 6, top - 39, 12, 4)
-      r(g, '#ffffff', x - 3 + (Math.floor(tm * 2) % 2) * 2, top - 38, 2, 2)
-      tri(x, top - 41, 8, 9, '#8c2e72', '#140a22')
-      g.fillStyle = `rgba(47,243,255,${0.12 + 0.05 * Math.sin(tm * 2)})`
-      g.fillRect(x - 20, top - 44, 40, 12)
-    } else if (kind === 'pyramid') {
-      const half = (c.w * T) / 2
-      tri(x, top + 8, half, 56, '#c9a14a', '#140a22')
-      tri(x - Math.round(half * 0.3), top + 8, Math.round(half * 0.7), 46, '#e8c86a', '#c9a14a')
-      for (let i = 1; i < 5; i++) r(g, '#8a6e30', x - Math.round(half * (1 - i / 5)), top + 8 - i * 11, Math.round(half * (1 - i / 5)) * 2, 1)
-    } else {
-      tri(x, top + 4, 12, 36, '#443f72', '#140a22')
-      tri(x, top - 24, 5, 12, '#6f6aa0', '#140a22')
-      r(g, '#ffd23f', x, top - 38, 1, 5)
-      r(g, '#ffd23f', x - 2, top - 36, 5, 1)
-    }
+    if (x < -90 || x > cw + 90 || top < -70 || top > ch + 70) continue
+    items.push({
+      x: c.x + c.w / 2,
+      y: c.y + 0.6,
+      tile: true,
+      draw: () => {
+        if (kind === 'tower') {
+          for (let i = 0; i < 44; i++) {
+            const w = 7 - Math.floor(i / 11)
+            r(g, '#140a22', x - w - 1, top + 6 - i, w * 2 + 2, 1)
+            r(g, Math.floor(i / 6) % 2 ? '#e8e0f4' : '#d0509e', x - w, top + 6 - i, w * 2, 1)
+          }
+          r(g, '#140a22', x - 8, top - 40, 16, 7)
+          r(g, '#2ff3ff', x - 6, top - 39, 12, 4)
+          r(g, '#ffffff', x - 3 + (Math.floor(tm * 2) % 2) * 2, top - 38, 2, 2)
+          drawTri(g, x, top - 41, 8, 9, '#8c2e72', '#140a22')
+          g.fillStyle = `rgba(47,243,255,${0.12 + 0.05 * Math.sin(tm * 2)})`
+          g.fillRect(x - 20, top - 44, 40, 12)
+        } else if (kind === 'pyramid') {
+          const half = (c.w * T) / 2
+          drawTri(g, x, top + 8, half, 56, '#c9a14a', '#140a22')
+          drawTri(g, x - Math.round(half * 0.3), top + 8, Math.round(half * 0.7), 46, '#e8c86a', '#c9a14a')
+          for (let i = 1; i < 5; i++) r(g, '#8a6e30', x - Math.round(half * (1 - i / 5)), top + 8 - i * 11, Math.round(half * (1 - i / 5)) * 2, 1)
+        } else {
+          drawTri(g, x, top + 4, 12, 36, '#443f72', '#140a22')
+          drawTri(g, x, top - 24, 5, 12, '#6f6aa0', '#140a22')
+          r(g, '#ffd23f', x, top - 38, 1, 5)
+          r(g, '#ffd23f', x - 2, top - 36, 5, 1)
+        }
+      },
+    })
   }
 }
 
@@ -1127,7 +1348,7 @@ function paintObject(kind: MapKind, g: G, t: TileChar, px: number, py: number, t
       break
     case 'D': if (kind === 'overworld' && isBuilding(at(0, -1))) doorway(kind, g, px, py, at); else if (kind !== 'overworld') doorway(kind, g, px, py, at); break
     case '>': stairs(kind, g, px, py); break
-    case 'I': pillar(kind, g, px, py); break
+    case 'I': pillar(kind, g, px, py, look); break
     case 'n': counter(g, px, py, at); break
     case 'q': backBar(g, px, py, tx, ty); break
     case 'L': lockedDoor(g, px, py, false); break
@@ -1278,6 +1499,8 @@ export function updateTileLayer(layer: TileLayer, world: World, m: MapState) {
 export interface Light { x: number; y: number; r: number; color: string; a: number; z?: number; fire?: boolean }
 
 const LAMP_COLORS = ['#ff4fb8', '#3ff0ff', '#ffd23f']
+const ARCADE_HUES = ['#2ff3ff', '#ff2fa0', '#b6ff4a'] as const
+const CARDINAL = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
 
 /** A closed chest's glint: a four-pointed star that comes and goes (none under reduced motion). */
 export function chestStar(g: G, x: number, y: number, time: number, seed: number, size = 1) {
@@ -1294,7 +1517,7 @@ export function chestStar(g: G, x: number, y: number, time: number, seed: number
 
 /** Whether a tree tile has open ground beside it (the edge of a wood), so what lights it can be seen. */
 function openBeside(m: GameState['map'], tx: number, ty: number) {
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+  for (const [dx, dy] of CARDINAL) {
     const x = tx + dx
     const y = ty + dy
     if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue
@@ -1338,7 +1561,7 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
   const x1 = Math.min(m.w - 1, Math.floor((cx + vw) / T) + 1)
   const y1 = Math.min(m.h - 1, Math.floor((cy + vh) / T) + 1)
   const tm = reduced ? 0 : time
-  if (eight) { signLetters(g, s, info.def, cx, cy, tm); landmarkTops(g, info.def, cx, cy, tm) }
+  void eight
   const own = exitTiles(world, m.id)
   const cover = decalCover(info.def, m.w)
   let pools = 0
@@ -1362,8 +1585,14 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
         case 't': {
           const col = kind === 'dungeon' ? '#ff4fb8' : lampCols[Math.floor(hash2(tx, ty, 11) * 2)]!
           const flick = reduced ? 1 : 0.85 + 0.15 * Math.sin(time * 9 + tx * 3.1 + ty)
-          const tiki = kind === 'overworld' && [m.tiles[ty * m.w + tx + 1], m.tiles[ty * m.w + tx - 1], m.tiles[(ty + 1) * m.w + tx], m.tiles[(ty - 1) * m.w + tx]].filter(c => c === '-').length >= 2
-          if (tiki) {
+          let sandN = 0
+          if (kind === 'overworld') {
+            if (m.tiles[ty * m.w + tx + 1] === '-') sandN++
+            if (m.tiles[ty * m.w + tx - 1] === '-') sandN++
+            if (m.tiles[(ty + 1) * m.w + tx] === '-') sandN++
+            if (m.tiles[(ty - 1) * m.w + tx] === '-') sandN++
+          }
+          if (sandN >= 2) {
             // A flame that licks up and leans with the breeze.
             const lean = reduced ? 0 : Math.round(Math.sin(time * 5 + tx * 1.7))
             const tall = Math.round(flick * 3)
@@ -1398,7 +1627,7 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
             }
           } else if (kind === 'interior') {
             const hue = Math.floor(time * 2 + tx * 3) % 3
-            g.fillStyle = ['#2ff3ff', '#ff2fa0', '#b6ff4a'][hue]!
+            g.fillStyle = ARCADE_HUES[hue]!
             g.fillRect(px + 4, py + 4, 8, 5)
             g.fillStyle = '#0b0616'
             g.fillRect(px + 5 + Math.floor(time * 4 + tx) % 6, py + 6, 1, 1)

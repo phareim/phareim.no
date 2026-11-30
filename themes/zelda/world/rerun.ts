@@ -116,7 +116,7 @@ export const RERUN: MapDef = {
   },
   isoLandmarks: [
     // The realm's arch over the gate road, lit at night.
-    prop('gate_rerun_ew_off', 3.5, 5.5, { night: 'gate_rerun_ew_on' }),
+    prop('gate_rerun_ew_off', 3.5, 5.5, { night: 'gate_rerun_ew_on', shadow: { tall: 1.6, wide: 0.35, deep: 1.2 } }),
     // THE AVENUE: one lot, seven times over (and the sold one with no house, where the path goes down to the maze).
     ...[6, 14, 22, 30].flatMap(x => lot(x, 1)),
     ...[6, 22, 30].flatMap(x => lot(x, 8)),
@@ -145,7 +145,7 @@ export const RERUN: MapDef = {
     lantern('pink', 48, 6),
     // THE DRIVE-IN: wagons facing east at the screen (5 tiles long on its timber legs at the lot's east edge, the evening's
     // picture showing through it, its marquee lit), the band's corner.
-    prop('rerun_screen', 76.5, 10.5, at(76, 8, 1, 5)),
+    prop('rerun_screen', 76.5, 10.5, { ...at(76, 8, 1, 5), shadow: { tall: 2.1, wide: 0.35, deep: 2.1 } }),
     ...[[64, 6], [64, 9], [64, 12], [68, 6], [68, 9], [68, 15], [72, 6], [72, 9], [72, 12]].map(([x, y]) => prop('rerun_station_wagon', x + 0.75, y + 0.65, at(x, y, 2))),
     prop('speaker', 72.5, 16.5, at(72, 16)),
     prop('speaker', 75.5, 16.5, at(75, 16)),
@@ -206,16 +206,16 @@ export const RERUN: MapDef = {
     // The phone booth: you pick up, and the line sounds relieved once the Gate is shut.
     'e': { tile: 'S', ent: { t: 'sign', lines: ['(YOU PICK UP. THE DIAL TONE HAS A HISS UNDER IT, LIKE SOMETHING WAITING ITS TURN.)'], alt: { when: { flag: 'gateShut' }, lines: ['(YOU PICK UP. JUST THE DIAL TONE. IT SOUNDS RELIEVED.)'] } } },
     'k': sign('THE ISLAND. MEMBERS ONLY.\nMEMBERS ARE ASKED NOT TO SWIM.'),
-    'p': sign('→ THE PHONE BOOTH.\n→ THE DRIVE-IN.\n↓ THE MARINA.'),
+    'p': sign('→ THE PHONE BOOTH, THE DRIVE-IN.\n↓ THE MARINA.'),
     'a': npc('q.map.paperboy', 'toby', [{ when: { flag: 'q.map.p4' }, lines: ['OTTO: THE MAP MAN IN STILLSAND WANTS THAT PAGE. HE SAYS THE WIND TOOK IT. IT DID.'] }, { lines: ['OTTO: EXTRA! A MAP PAGE FELL OUT OF THE SKY.', 'OTTO: I FOLDED IT INTO TODAY\'S PAPER. HERE. NO CHARGE.'], set: 'q.map.p4' }], { wander: true }),
-    'd': npc('rerun.bikekid', 'kid', [{ lines: ['BIKE KID: I BRAKE AT THE SAME CRACK EVERY LAP. TODAY IT WAS A LITTLE BIGGER.', "BIKE KID: IT'S IN THE SEA WALL UNDER THE DRIVE-IN. ONE BANG AND I'D RIDE UP."] }], { wander: true }),
-    'h': npc('q.act.repairman', 'max', [{ when: { flag: 'q.act.tape' }, lines: ['RALF: EVERY SET ON THE STREET SHOWS THE PLAY NOW, RIGHT TO THE END.'] }, { when: { flag: 'q.act.trap' }, lines: ['RALF: A STOLEN LAST ACT? IT WENT OUT ON THE AIR, AND I TAPED IT. I TAPE EVERYTHING.', "RALF: ACT THREE IS ON TAPE. I'VE SEEN IT NINE TIMES. THE BLIMP IN FOGSTAGE NEEDS IT MORE THAN I DO."], set: 'q.act.tape' }, { lines: ['RALF: TV REPAIRS. EVERY SET ON THE STREET SHOWS THE SAME PLAY. IT STOPS BEFORE THE END.', 'RALF: I HAVE CHECKED THE TUBES TWICE. THE TUBES ARE FINE.'] }]),
+    'd': npc('rerun.bikekid', 'kid', [{ lines: ['BIKE KID: I BRAKE AT THE SAME CRACK EVERY LAP. TODAY IT WAS A LITTLE BIGGER.', "BIKE KID: IT'S IN THE SEA WALL UNDER THE DRIVE-IN. ONE MORE WINTER AND I'D RIDE RIGHT UP."] }], { wander: true }),
+    'h': npc('q.act.repairman', 'max', [{ when: { flag: 'q.act.done' }, lines: ['RALF: EVERY SET ON THE STREET SHOWS THE PLAY NOW, RIGHT TO THE END.'] }, { when: { flag: 'q.act.tape' }, lines: ['RALF: TAKE THAT TAPE TO THE BLIMP IN FOGSTAGE. TELL THEM TO RETURN THE CASSETTE.'] }, { when: { flag: 'q.act.trap' }, lines: ['RALF: A STOLEN LAST ACT? IT WENT OUT ON THE AIR, AND I TAPED IT. I TAPE EVERYTHING.', "RALF: ACT THREE IS ON TAPE. I'VE SEEN IT NINE TIMES. THE BLIMP IN FOGSTAGE NEEDS IT MORE THAN I DO."], set: 'q.act.tape' }, { lines: ['RALF: TV REPAIRS. EVERY SET ON THE STREET SHOWS THE SAME PLAY. IT STOPS BEFORE THE END.', 'RALF: I HAVE CHECKED THE TUBES TWICE. THE TUBES ARE FINE.'] }]),
     'j': npc('rerun.seller', 'vendor', [{ lines: ["YARD SELLER: EVERYTHING'S A BIT. EVEN THE DOG.", "YARD SELLER: THE DOG IS STILL HERE. I'VE LOWERED HIM TO HALF A BIT."] }]),
     'y': { tile: 'n', ent: { t: 'shop', id: 'rerun.sale', item: 'heart', price: 1 } },
     // The door in the screen's middle, and its sign.
     'g': { tile: 'D', ent: { t: 'warp', to: 'showbooth', entry: 'door' } },
-    'V': { tile: 'S', ent: { t: 'sign', lines: ['THE LATE SHOW. DOORS OPEN AT DUSK.', 'IT IS ALWAYS DUSK.'] } },
-    'u': npc('l.band', 'guitar', [{ when: { item: 'weightFingers' }, lines: ['LENNY: THE PICTURE STOPPED REPEATING. WE DO NOT KNOW WHAT TO PLAY AFTER.'] }, { when: { notFlag: 'lateshow.seen' }, lines: ['LENNY: THREE NIGHTS, SAME PICTURE. THERE IS A DOOR IN IT. WE GO ON AT NINE.'] }, { lines: ['LENNY: OVERDUE FOUR. WE OWE THIS DRIVE-IN ONE GIG. THE SIGN SAYS TONIGHT.', 'LENNY: THREE OF US ARE HERE. THE BASSIST WANDERED OFF WITH THE BASS. AND THE VAN.'] }]),
+    'V': { tile: 'S', ent: { t: 'sign', lines: ['THE LATE SHOW. DOORS OPEN AT DUSK.', 'IT IS ALWAYS DUSK.'], alt: { when: { item: 'prism' }, lines: ['THE LATE SHOW. DOORS OPEN AT DUSK.', '(NOW WE HAVE TO CHECK A WATCH.)'] } } },
+    'u': npc('l.band', 'guitar', [{ when: { flags: ['item:weightFingers'], not: ['rerun.lenny.done'] }, set: 'rerun.lenny.done', lines: ['LENNY: THE PICTURE STOPPED REPEATING. WE DO NOT KNOW WHAT TO PLAY AFTER.'] }, { when: { flags: [], not: ['item:weightFingers', 'lateshow.seen', 'rerun.lenny.told'] }, set: 'rerun.lenny.told', lines: ['LENNY: THREE NIGHTS, SAME PICTURE. THERE IS A DOOR IN IT. WE GO ON AT NINE.'] }, { lines: ['LENNY: OVERDUE FOUR. WE OWE THIS DRIVE-IN ONE GIG. THE SIGN SAYS TONIGHT.', 'LENNY: THREE OF US ARE HERE. THE BASSIST WANDERED OFF WITH THE BASS. AND THE VAN.'] }]),
     'm': npc('l.rose', 'mossa', [{ lines: ['ROSE: I PLANTED THAT OAK WHEN I WAS SMALL. MIND THE ROOTS.', 'ROSE: THE STREET LOOKS THE SAME EVERY YEAR. THE OAK IS HOW I KNOW IT ISN\'T.'] }]),
     'z': npc('rerun.rocker', 'guitar', [{ lines: ['TEEN ROCKER: MY BAND PRACTISES IN THE GARAGE. THE NEIGHBOURS PRACTISE COMPLAINING.'] }]),
     '0': npc('rerun.cat', 'cat', [{ lines: ['MRRP.', '(THE CAT HAS FOUND THE MIDDLE OF THE MAZE. IT HAS NO PLANS TO LEAVE.)'] }]),

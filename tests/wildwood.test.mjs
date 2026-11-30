@@ -201,6 +201,7 @@ describe('full run through the Wildwood', () => {
 
     // The lab door: Luna slides the block away.
     P.walkTo(s, 51, 21)
+    calm(s)
     P.face(s, 'right'); P.pressA(s)
     P.frames(s, 60)
     P.walkTo(s, 52, 20)

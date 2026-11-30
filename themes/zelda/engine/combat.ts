@@ -136,8 +136,8 @@ BIG.add('falcon')
 BOSSES.add('falcon')
 BIG.add('titan')
 BOSSES.add('titan')
-/** The `BIG` ones the storm lamp's beam burns and stuns (`engine/lamp.ts`): a boss is left alone unless it is named here. */
-export const LAMP_BURNS = new Set<EnemyKind>(['orca'])
+/** The `BIG` ones the storm lamp's beam burns (`engine/lamp.ts`): a boss is left alone unless it is named here. */
+export const LAMP_BURNS = new Set<EnemyKind>(['orca', 'titan'])
 // Act Three's BARD (`bossBard.ts`): heavy, but no boss: the gate it holds shut is its reward.
 BIG.add('bard')
 BIG.add('golem')
@@ -149,6 +149,8 @@ BOSSES.add('hallucinator')
 BIG.add('maximizer')
 BOSSES.add('maximizer')
 LAMP_BURNS.add('maximizer')
+/** Capped bosses + Bard & Hallucinator: short chain mercy so 3-hit combos connect inside openings. */
+const CHAIN_MERCY = new Set<EnemyKind>(['orca', 'blackbox', 'golem', 'maximizer', 'sycophant', 'falcon', 'weaver', 'copilot', 'bard', 'hallucinator'])
 
 /** The blade, whoever holds it: the hero's chain, moves and spin, and the echo's. */
 const blade = (src: HitSource) => src === 'sword' || src === 'spin' || src === 'echo'
@@ -240,6 +242,20 @@ export function burnFoe(c: Ctx, e: Enemy, dmg: number): boolean {
   if (e.dead || STATS[e.kind].invulnerable || (BIG.has(e.kind) && !LAMP_BURNS.has(e.kind))) return false
   // (Gold means open: a shut PHI takes no burn.)
   if (e.kind === 'phi' && !phiOpen(e)) { c.ev.push({ type: 'clank', x: e.x, y: e.y, white: true }); return false }
+  // (The Benchmark Titan: open and BEAM not on either card; 1 damage, never stunned, clanks if closed or card-blocked.)
+  if (e.kind === 'titan') {
+    if (!titanOpen(e)) { c.ev.push({ type: 'clank', x: e.x, y: e.y }); return false }
+    const kind = titanTakes(c, e, 'beam')
+    if (!kind) return false
+    const dealt = Math.min(dmg, 1)
+    e.hp -= dealt
+    e.flash = 0.14
+    const killed = e.hp <= 0
+    c.ev.push({ type: 'hit', x: e.x, y: e.y, kind: e.kind, killed })
+    if (killed) killEnemy(c, e)
+    titanStruck(c, e, kind)
+    return true
+  }
   // (The Maximizer's: only while it is open, inside the opening's cap.)
   const cap = e.kind === 'maximizer' ? maximizerCap(e) : Infinity
   if (!cap) { c.ev.push({ type: 'clank', x: e.x, y: e.y }); return false }
@@ -496,7 +512,7 @@ function bossRules(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, 
       const cap = bardRule(c, e, blade(src) || src === 'stomp')
       if (cap === null) { turned(e, src, 0.2); return false }
       const hit = damage(c, e, dmg, fromX, fromY, { ...opt, cap })
-      bardStruck(e, opt)
+      bardStruck(e)
       return hit
     }
     // THE SCRAPE GOLEM: the blade in a choke, and nothing else (`bossGolem.ts`). Nothing shoves it off its spot.
@@ -513,7 +529,7 @@ function bossRules(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, 
       const cap = halluRule(c, e, blade(src))
       if (cap === null) { halluMercy(e, src === 'echo', opt); return false }
       const hit = damage(c, e, dmg, fromX, fromY, { ...opt, cap })
-      halluStruck(c, e, src === 'echo', opt)
+      halluStruck(c, e)
       return hit
     }
     // THE PAPERCLIP MAXIMIZER: any blow while it is open, as much as the opening still allows (never past the part's
@@ -590,7 +606,7 @@ function damage(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, opt
   e.hp -= dealt
   if (opt?.cap !== undefined) e.ai.took = ((e.ai.took as number | undefined) ?? 0) + dealt
   e.flash = 0.14
-  const mercy = big ? 0.45 : opt?.chain ? 0.1 : 0.28
+  const mercy = big && !CHAIN_MERCY.has(e.kind) ? 0.45 : opt?.chain ? 0.1 : 0.28
   if (opt?.echo) e.echoInvuln = mercy
   else e.invuln = mercy
   const ddx = e.x - fromX
@@ -675,7 +691,10 @@ export function killEnemy(c: Ctx, e: Enemy) {
 
 export function spawnDrop(c: Ctx, x: number, y: number, kind: DropKind) {
   const m = c.s.map
-  if (m.drops.length > 24) m.drops.shift()
+  if (m.drops.length > 24) {
+    const idx = m.drops.findIndex(d => d.kind !== 'key')
+    if (idx >= 0) m.drops.splice(idx, 1)
+  }
   m.drops.push({ id: nextId(c.s), kind, x, y, t: 0, z: 0, vz: 5, life: kind === 'key' ? Infinity : 10 })
   c.ev.push({ type: 'drop', kind })
 }
@@ -715,12 +734,15 @@ export function itemText(s: GameState, item: ItemId): string[] {
     case 'sword': return ['YOU GOT THE NEON BLADE!', 'PRESS {A} TO SWING, AND AGAIN FOR THE NEXT BLOW. HOLD {A}, THEN LET GO, FOR A SPIN ATTACK.', '{ROLL} ROLLS YOU OUT OF HARM\'S WAY. {A} IN A ROLL FLIPS YOU OVER. PAUSE FOR YOUR MOVES.', 'THE KEEPER WANTS A WORD BEFORE YOU GO.']
     case 'bombBag': return ['YOU GOT BOMBS!', 'PRESS {B} TO SET ONE. A BLAST BREAKS CRACKED ROCK AND WALLS.']
     case 'bombs5': return ['FIVE BOMBS. HANDLE WITH CARE.']
-    case 'disc': return ['YOU GOT THE PRISM DISC!', 'PRESS {B} TO THROW IT. IT STUNS FOES, FETCHES LOOT AND FLIPS FAR SWITCHES.', '{CYCLE} SWAPS BETWEEN BOMBS AND THE DISC.']
+    case 'disc': return ['YOU GOT THE PRISM DISC!', 'PRESS {B} TO THROW IT. IT STUNS FOES, FETCHES LOOT AND FLIPS FAR SWITCHES.', '{CYCLE} SWAPS BETWEEN YOUR ITEMS.']
     case 'smallKey': return ['A SMALL KEY. WALK INTO A LOCKED DOOR TO OPEN IT.']
     // (The Shrine's ring is the one with the King behind its great door.)
     case 'bigKey':
       if (s.map.ring === 'underglow') return ['THE BIG KEY! IT OPENS THE DOOR AT THE FOOT OF THE HEAP.']
       if (s.map.ring === 'lateshow') return ['THE LAST REEL! THE BOOTH HAS A SLOT FOR IT.']
+      if (s.map.ring === 'echobarrow') return ['THE BARROW KEY! IT OPENS THE HALL WHERE THE VOICE LIVES.']
+      if (s.map.ring === 'lighthouse') return ['THE LANTERN KEY! IT OPENS THE LAMP ROOM ABOVE.']
+      if (s.map.ring === 'actthree') return ['THE STAGE KEY! IT OPENS THE WAY UP TO THE CABLE.']
       return [s.map.ring === 'shrine' ? 'THE BIG KEY! IT OPENS THE GREAT DOOR TO THE KING.' : 'THE BIG KEY! IT OPENS THE GREAT DOOR HERE.']
     case 'heartPiece': return s.inv.pieces === 0
       ? ['A PIECE OF HEART!', 'THAT MAKES FOUR. YOUR LIFE GREW BY ONE HEART!']

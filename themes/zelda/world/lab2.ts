@@ -385,6 +385,6 @@ export const DEEP2: MapDef = {
     h: { ent: { t: 'enemy', kind: 'hound' } },
     z: { ent: { t: 'enemy', kind: 'hound' } },
     s: NOTE(['THE AIR HERE TASTES OF BATTERIES. THE WALLS BREATHE.', 'SOMEONE HAS SCRATCHED: WE ARE UNDER THE LAB. WE ARE ALSO SOMEWHERE ELSE.']),
-    r: NOTE(['A SIGN, UPSIDE DOWN: GATE ANTECHAMBER. PINK RELAY HOLDS THE DOOR.']),
+    r: NOTE(['A SIGN, UPSIDE DOWN: GATE ANTECHAMBER. CHECK THE RELAY.']),
   },
 }

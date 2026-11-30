@@ -5,7 +5,7 @@
  */
 import type { Dir, ExitSpot, GameState, Input, TileChar, ToolId, UseItem, World } from '../types'
 import {
-  ARC_REACH, B_ITEMS, BUFFER_A, CARRY_SPEED, CHAIN_CANCEL, CHARGE_SPEED, CHARGE_TIME, COMBO, COMBO_WINDOW, HERO_ACCEL, HERO_R,
+  ARC_REACH, B_ITEMS, BUFFER_A, BUFFER_B, CARRY_SPEED, CHAIN_CANCEL, CHARGE_SPEED, CHARGE_TIME, COMBO, COMBO_WINDOW, HERO_ACCEL, HERO_R,
   HERO_SPEED, HOP, LIFT_TIME, LUNGE_TIME, PSI_SPEED, PUSH_DELAY, ROLL_CANCEL, ROLL_COOLDOWN, ROLL_DIST, ROLL_TIME, SPIN_REACH,
   SPIN_TIME, SWING_COOLDOWN, SWORD_ARC, SWORD_REACH, TALK_REST, TEMPEST_WINDOW, THROW_SPEED, WINDUP, roomed,
 } from '../types'
@@ -17,9 +17,9 @@ import { hangRobe, ROBE_SPEED } from './attendants'
 import { faceGift } from './gifts'
 import { useLamp } from './lamp'
 import { TILE_INFO, isViewBlock } from '../world/tiles'
-import { acquire, collectDrop, hitEnemy, hurtHero, rollDrop, type Ctx, type HitOpts } from './combat'
+import { acquire, bombMax, collectDrop, hitEnemy, hurtHero, rollDrop, type Ctx, type HitOpts } from './combat'
 import { breakShards, enemyActive } from './enemies'
-import { addKeys, circleBlocked, condMet, floodRun, hasBigKey, keyCount, has, lineClear, moveCircle, setFlag, setTile, stepClear, tileAt, cellIndex } from './map'
+import { addKeys, circleBlocked, clearFlag, condMet, floodRun, hasBigKey, keyCount, has, lineClear, moveCircle, setFlag, setTile, stepClear, tileAt, cellIndex } from './map'
 import { fireHook } from './hook'
 import { useMagnet } from './magnet'
 import { badRest, hitPuzzle, iceUnder, pushPuzzle, puzzleFloor, slideHero } from './puzzles/index'
@@ -76,11 +76,13 @@ export function stepHero(c: Ctx, inp: Input, dt: number) {
     }
     return
   }
-  // Presses that cannot act yet wait a moment (BUFFER_A): through a shove, a swing, a roll.
+  // Presses that cannot act yet wait a moment (BUFFER_A / BUFFER_B): through a shove, a swing, a roll.
   if ((h.bufA ?? 0) > 0) h.bufA! -= dt
   if (inp.rollPress) h.bufRoll = BUFFER_A
   else if ((h.bufRoll ?? 0) > 0) h.bufRoll! -= dt
   const side = c.info.def.kind === 'side'
+  if (inp.bPress && !side) h.bufB = BUFFER_B
+  else if ((h.bufB ?? 0) > 0) h.bufB! -= dt
   if (side) sideTick(c, inp, dt)
   // THE STOMP: a press in the air may be a dive instead of a cut (`stomp.ts`).
   if (side) inp = stompPress(c, inp, dt)
@@ -119,7 +121,8 @@ export function stepHero(c: Ctx, inp: Input, dt: number) {
     if (inp.aPress && s.inv.sword && startFlip(c, inp)) return
     if (inp.aPress && s.inv.sword) h.bufA = BUFFER_A
     // The hop straight out of the roll's second half.
-    if (inp.bPress && !side && isArt(s.inv.selected) && h.roll.t > 0.12) {
+    if ((h.bufB ?? 0) > 0 && !side && isArt(s.inv.selected) && h.roll.t > 0.12) {
+      h.bufB = 0
       h.roll = null
       h.rollCool = ROLL_COOLDOWN
       h.act = 'idle'
@@ -145,7 +148,7 @@ export function stepHero(c: Ctx, inp: Input, dt: number) {
     else if (a.do === 'throw') throwCarried(c)
     else useThing(c, a)
     // Talking, reading or an item-get pose freezes the rest of the step.
-    if (s.mode !== 'play') { h.bufA = 0; return }
+    if (s.mode !== 'play') { h.bufA = 0; h.bufB = 0; return }
   }
   // Charge while A stays held after a swing; release for the spin.
   if (h.charge >= 0) {
@@ -163,10 +166,10 @@ export function stepHero(c: Ctx, inp: Input, dt: number) {
 
   // --- B item + cycling -------------------------------------------------------
   // (On a side map B is the jump: the items rest, and nothing is swapped.)
-  if (inp.cycle && !side) cycleItem(c)
+  if (inp.cycle && !side) cycleItem(c, inp.cycleBack ? -1 : 1)
   // (The hop may cut a hit of the chain short, as the roll may.)
   const cuts = !!h.swing && isArt(s.inv.selected) && h.swing.t / swingDur(h.swing) >= ROLL_CANCEL
-  if (inp.bPress && !side && !h.carry && !h.spin && (!h.swing || cuts)) useItem(c, inp)
+  if ((h.bufB ?? 0) > 0 && !side && !h.carry && !h.spin && (!h.swing || cuts)) { h.bufB = 0; useItem(c, inp) }
   if (h.air) return
 
   if (h.swing) stepSwing(c, inp, dt)
@@ -472,6 +475,7 @@ export function openDialog(c: Ctx, lines: string[], who: string | null, after: i
   h.roll = null
   endMoves(h)
   h.bufA = 0
+  h.bufB = 0
   h.charge = -1
   if (h.act === 'walk' || h.act === 'push') h.act = 'idle'
 }
@@ -486,6 +490,7 @@ export function beginExit(c: Ctx, exit: Pick<ExitSpot, 'id' | 'to'>) {
   h.spin = null
   h.roll = null
   endMoves(h)
+  h.bufB = 0
   h.charge = -1
   h.vx = 0
   h.vy = 0
@@ -498,16 +503,18 @@ function buy(c: Ctx, id: string) {
   const p = s.map.pickups.find(q => q.id === id)
   if (!p || !p.shop) return
   const price = p.shop.price
+  const who = s.map.id === 'rerun' ? 'YARD SELLER' : 'VENDOR'
+  const unit = price === 1 ? 'BIT' : 'BITS'
   const full =
-    (p.item === 'bombs5' && (!s.inv.bombBag || s.inv.bombs >= 12)) ||
+    (p.item === 'bombs5' && (!s.inv.bombBag || s.inv.bombs >= bombMax(s))) ||
     (p.item === 'heart' && s.hero.hp >= s.hero.maxHp)
   if (full) {
-    openDialog(c, [p.item === 'bombs5' && !s.inv.bombBag ? "VENDOR: YOU'LL NEED A BOMB BAG FOR THOSE, FRIEND." : 'VENDOR: YOU ARE ALREADY FULL UP.'], 'vendor')
+    openDialog(c, [p.item === 'bombs5' && !s.inv.bombBag ? `${who}: YOU'LL NEED A BOMB BAG FOR THOSE, FRIEND.` : `${who}: YOU ARE ALREADY FULL UP.`], 'vendor')
     c.ev.push({ type: 'buy', ok: false })
     return
   }
   if (s.inv.bits < price) {
-    openDialog(c, [`VENDOR: THAT'S ${price} BITS. COME BACK RICHER.`], 'vendor')
+    openDialog(c, [`${who}: THAT'S ${price} ${unit}. COME BACK RICHER.`], 'vendor')
     c.ev.push({ type: 'buy', ok: false })
     return
   }
@@ -940,8 +947,8 @@ export function toggleCrystal(c: Ctx, tx: number, ty: number) {
   if (group) {
     // One state for the whole group, on every floor: kept in a flag.
     m.crystalAll = next
-    if (next === 'cyan') s.flags[`crystal:${group}`] = true
-    else delete s.flags[`crystal:${group}`]
+    if (next === 'cyan') setFlag(s, `crystal:${group}`)
+    else clearFlag(s, `crystal:${group}`)
   } else m.crystal[cell] = next
   // Blocks rising under the hero wait until he steps off.
   const raise: TileChar = next === 'pink' ? 'P' : 'C'
@@ -999,17 +1006,23 @@ function tryPush(c: Ctx, tx: number, ty: number, d: Dir) {
 // B items
 // ---------------------------------------------------------------------------
 
+/** Whether the hero owns at least one B item (no array allocation). */
+export function hasUseItem(s: GameState): boolean {
+  return B_ITEMS.some(b => b.owned(s.inv))
+}
+
 /** The B items the hero has, in the cycle's order (`B_ITEMS`: the hook, the disc, bombs, then the hop). */
 export function useItems(s: GameState): UseItem[] {
   return B_ITEMS.filter(b => b.owned(s.inv)).map(b => b.id)
 }
 
-export function cycleItem(c: Ctx) {
+export function cycleItem(c: Ctx, dir: 1 | -1 = 1) {
   const inv = c.s.inv
   const owned = useItems(c.s)
   if (!owned.length) return
   const i = inv.selected ? owned.indexOf(inv.selected) : -1
-  inv.selected = owned[(i + 1) % owned.length]!
+  const next = i < 0 ? (dir > 0 ? 0 : owned.length - 1) : (i + dir + owned.length) % owned.length
+  inv.selected = owned[next]!
   c.ev.push({ type: 'cycle', item: inv.selected })
 }
 
@@ -1131,8 +1144,8 @@ export function psiPush(c: Ctx, tx: number, ty: number, d: Dir) {
   if (!roomed(c.info.def.kind)) {
     const key = Object.keys(s.flags).find(f => f.startsWith(`psi:${m.id}:`) && f.endsWith(`:${ty * m.w + tx}`))
     const home = key ? key.split(':')[2] : String(ty * m.w + tx)
-    if (key) delete s.flags[key]
-    s.flags[`psi:${m.id}:${home}:${y * m.w + x}`] = true
+    if (key) clearFlag(s, key)
+    setFlag(s, `psi:${m.id}:${home}:${y * m.w + x}`)
   }
 }
 

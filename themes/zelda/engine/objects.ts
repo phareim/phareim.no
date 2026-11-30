@@ -3,7 +3,7 @@
  * Prism Disc, thrown pots, drops, projectiles, sliding blocks, pressure
  * plates, gates, chests/items that appear, and wandering NPCs.
  */
-import type { Bomb, Cond } from '../types'
+import type { Bomb, Cond, MapState } from '../types'
 import { BOMB_FUSE, BOMB_RADIUS, DISC_RANGE, DISC_SPEED, HERO_R, PUSH_TIME, STAND_WAIT, THROW_RANGE } from '../types'
 import { echoOnTile } from './echo'
 import { PARROT } from './parrot'
@@ -247,6 +247,8 @@ function stepProjectiles(c: Ctx, dt: number) {
         const len = Math.hypot(p.vx, p.vy) || 1
         h.knock = { vx: (p.vx / len) * 9, vy: (p.vy / len) * 9, t: 0.32 }
         h.swing = null
+        h.roll = null
+        h.act = 'idle'
         h.charge = -1
         c.ev.push({ type: 'gust', x: p.x, y: p.y })
         dead = true
@@ -363,19 +365,24 @@ function stepPuzzles(c: Ctx, dt: number) {
  * soon as the hero stands on none of its tiles (the tiles to the same place on the same condition open together).
  */
 function stepWaitingWarps(c: Ctx) {
+  const groups = c.info.waitingWarps
+  if (!groups.length) return
   const s = c.s
   const m = s.map
   const h = s.hero
-  const shut = c.info.warps.filter(w => w.when && m.tiles[w.y * m.w + w.x] !== c.info.base[w.y * m.w + w.x])
-  const done = new Set<string>()
-  for (const w of shut) {
-    const key = `${w.to} ${w.entry} ${JSON.stringify(w.when)}`
-    if (done.has(key)) continue
-    done.add(key)
-    if (!condMet(s, c.w, w.when, -1)) continue
-    const group = shut.filter(o => `${o.to} ${o.entry} ${JSON.stringify(o.when)}` === key)
-    if (group.some(o => circleOnTile(h.x, h.y, HERO_R, o.x, o.y))) continue
-    for (const o of group) m.tiles[o.y * m.w + o.x] = c.info.base[o.y * m.w + o.x]!
+  for (const g of groups) {
+    let shut = false
+    for (const w of g.warps) {
+      const i = w.y * m.w + w.x
+      if (m.tiles[i] !== c.info.base[i]) { shut = true; break }
+    }
+    if (!shut) continue
+    if (!condMet(s, c.w, g.when, -1)) continue
+    if (g.warps.some(o => circleOnTile(h.x, h.y, HERO_R, o.x, o.y))) continue
+    for (const o of g.warps) {
+      const i = o.y * m.w + o.x
+      if (m.tiles[i] !== c.info.base[i]) m.tiles[i] = c.info.base[i]!
+    }
     m.version++
     c.ev.push({ type: 'secret' })
   }
@@ -482,6 +489,8 @@ function stepHeld(c: Ctx, g: GateInfo, latch: Cond) {
   c.ev.push({ type: 'gate', ...at, shut: true })
 }
 
+const standCache = new WeakMap<MapState, { v: number; cell: number; hasPot: boolean; stands: number[] }>()
+
 /**
  * Pot stands: while the hero's room holds no pot at all (none standing, none in the hands, none in the air), the
  * clock runs; at `STAND_WAIT`, with every stand of the room free to stand on, each gets a pot back.
@@ -490,11 +499,24 @@ function stepStands(c: Ctx, dt: number) {
   const s = c.s
   const m = s.map
   if (!c.info.stands.length) return
-  const stands = c.info.stands.filter(i => cellIndex(c.info, (i % m.w) + 0.5, Math.floor(i / m.w) + 0.5) === s.zoneIndex)
+  let cached = standCache.get(m)
+  if (!cached || cached.v !== m.version || cached.cell !== s.zoneIndex) {
+    const stands = cached && cached.cell === s.zoneIndex
+      ? cached.stands
+      : c.info.stands.filter(i => cellIndex(c.info, (i % m.w) + 0.5, Math.floor(i / m.w) + 0.5) === s.zoneIndex)
+    let hasPot = false
+    if (stands.length) {
+      const z = s.zone
+      for (let y = z.y; y < z.y + z.h && !hasPot; y++) {
+        for (let x = z.x; x < z.x + z.w; x++) if (m.tiles[y * m.w + x] === 'o') { hasPot = true; break }
+      }
+    }
+    cached = { v: m.version, cell: s.zoneIndex, hasPot, stands }
+    standCache.set(m, cached)
+  }
+  const stands = cached.stands
   if (!stands.length) { m.standT = 0; return }
-  const z = s.zone
-  let any = s.hero.carry === 'pot' || m.thrown.some(o => o.kind === 'pot')
-  for (let y = z.y; y < z.y + z.h && !any; y++) for (let x = z.x; x < z.x + z.w; x++) if (m.tiles[y * m.w + x] === 'o') { any = true; break }
+  const any = cached.hasPot || s.hero.carry === 'pot' || m.thrown.some(o => o.kind === 'pot')
   if (any) { m.standT = 0; return }
   m.standT = (m.standT ?? 0) + dt
   if (m.standT < STAND_WAIT) return

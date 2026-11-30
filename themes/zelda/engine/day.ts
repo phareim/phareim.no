@@ -233,16 +233,20 @@ export function stepFoes(world: World, s: GameState) {
     if (want && e.away) {
       // Called back: out of sight it is simply home; in sight it walks in from past the edge.
       if (!inSight(s, e.home.x, e.home.y, MARGIN)) { freshAt(e, e.home.x, e.home.y); continue }
+      if (((e.ai.wayTry as number | undefined) ?? 0) > s.elapsed) continue
       const from = wayOut(world, s, e, e.home.x, e.home.y)
-      if (!from) continue
+      if (!from) { e.ai.wayTry = s.elapsed + 0.5; continue }
+      delete e.ai.wayTry
       freshAt(e, from.x, from.y)
       e.trek = { x: e.home.x, y: e.home.y, out: false, stuck: 0 }
     } else if (!want && !e.away) {
       if (e.trek?.out) continue
       if (e.dead || !inSight(s, e.x, e.y)) { goAway(e); continue }
+      if (((e.ai.wayTry as number | undefined) ?? 0) > s.elapsed) continue
       const to = wayOut(world, s, e, e.x, e.y)
       // Walled in where the hero can see it: it waits until it is not.
-      if (!to) continue
+      if (!to) { e.ai.wayTry = s.elapsed + 0.5; continue }
+      delete e.ai.wayTry
       e.trek = { x: to.x, y: to.y, out: true, stuck: 0 }
     } else if (want && e.trek?.out) {
       // Called back on its way out: it turns round.

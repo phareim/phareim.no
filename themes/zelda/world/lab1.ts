@@ -296,6 +296,6 @@ export const LAB1B: MapDef = {
     '}': { ent: { t: 'lever', flag: 'lab1.power' } },
     d: { ent: { t: 'enemy', kind: 'drone' } },
     h: { ent: { t: 'enemy', kind: 'hound' } },
-    s: NOTE(['MAIN BREAKER. HIT IT HARD.', '(SOMEONE HAS SCRATCHED UNDER IT: THE OTHER DOOR IS IN THE DEEP LAB, PAST THE RAVINE. DO NOT GO.)']),
+    s: NOTE(['MAIN BREAKER. STUCK SINCE TUESDAY.', '(SOMEONE HAS SCRATCHED UNDER IT: THE OTHER DOOR IS IN THE DEEP LAB, PAST THE RAVINE. DO NOT GO.)']),
   },
 }

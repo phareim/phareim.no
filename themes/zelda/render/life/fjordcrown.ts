@@ -6,8 +6,27 @@
  * `fjord_floe_*` landmark (the floes are landmarks; the tiles under them are water).
  */
 import type { Critter } from './types'
+import { makeCanvas } from '../sheet'
 
 const LOOP = 3.4
+
+let glows: { cyan: HTMLCanvasElement; violet: HTMLCanvasElement } | null = null
+function jellyGlow(violet: boolean): HTMLCanvasElement {
+  if (!glows) {
+    const bake = (col: string) => {
+      const c = makeCanvas(20, 20)
+      const cg = c.getContext('2d')!
+      const gr = cg.createRadialGradient(10, 10, 0, 10, 10, 10)
+      gr.addColorStop(0, col)
+      gr.addColorStop(1, 'rgba(0,0,0,0)')
+      cg.fillStyle = gr
+      cg.fillRect(0, 0, 20, 20)
+      return c
+    }
+    glows = { cyan: bake('#2ff3ff'), violet: bake('#c698ff') }
+  }
+  return violet ? glows.violet : glows.cyan
+}
 
 type Pose = 'Bell' | 'Lift' | 'Crown'
 function poseAt(t: number): { pose: Pose, age: number } {
@@ -129,13 +148,9 @@ const jelly: Critter = {
         const bloom = crowning ? 0.6 : pose === 'Lift' ? 0.45 : 0.35
         ctx.draw(jx, jy, lift + 4, (g, x, y) => {
           const r = crowning ? 9 : 7
-          const gr = g.createRadialGradient(x, y, 0, x, y, r)
-          gr.addColorStop(0, col)
-          gr.addColorStop(1, 'rgba(0,0,0,0)')
           g.globalCompositeOperation = 'lighter'
           g.globalAlpha = bloom * 0.6
-          g.fillStyle = gr
-          g.fillRect(x - r, y - r, r * 2, r * 2)
+          g.drawImage(jellyGlow(violet), x - r, y - r, r * 2, r * 2)
         })
         if (!crowning || ctx.reduced || age < 0.18 || age > 0.7) continue
         // The ice's reflection: three pixels along the edge, cyan and cream.

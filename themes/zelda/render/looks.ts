@@ -19,8 +19,8 @@
  */
 import type { Material } from './iso/materials'
 
-export type RealmLook = 'snow' | 'dune' | 'spore' | 'fog' | 'quarry' | 'suburb'
-export const REALM_LOOKS: readonly RealmLook[] = ['snow', 'dune', 'spore', 'fog', 'quarry', 'suburb']
+export type RealmLook = 'snow' | 'dune' | 'spore' | 'fog' | 'quarry' | 'suburb' | 'seter'
+export const REALM_LOOKS: readonly RealmLook[] = ['snow', 'dune', 'spore', 'fog', 'quarry', 'suburb', 'seter']
 
 /** The realm look a map's `look` names, or null (the coast, the Wildwood, the labs). */
 export function realmLook(look: string | undefined): RealmLook | null {
@@ -108,6 +108,19 @@ export const CLASSIC: Record<RealmLook, Record<string, string>> = {
     tallD: '#2a6a4a', tallM: '#4a9a5a', tallL: '#a8e070',
     sand: '#c49a7c', sandL: '#d8b094', sandD: '#a07c64', sandW: '#6a5060',
   },
+  // Highland mountain pasture: olive-moss turf, dusty stone sheep-tracks, lichen granite cliffs, birch & spruce, cobalt tarn.
+  seter: {
+    g0: '#3c7650', g1: '#4c865e', g2: '#306444', g3: '#224c38', blade: '#569468', tip: '#6eb082', bloom: '#ffd23f',
+    path: '#9c8090', pathL: '#b296a6', pathD: '#7a6070', pebble: '#c4aab8',
+    canopyD: '#24482e', canopyM: '#427038', canopyL: '#88aa44', canopyH: '#e4cc68', rim: '#ffb85c',
+    moonD: '#1a383a', moonM: '#285448', moonL: '#4c8058', moonH: '#a4cc7a',
+    trunk: '#9a8c84', trunkD: '#5a4c48',
+    rock: '#6c6684', rockL: '#8680a0', rockD: '#4c4664', rockDD: '#302a46', plateau: '#38704c', plateauL: '#48825c',
+    water: '#164284', waterD: '#0e2d62', bank: '#4888c8', foam: '#d4f2ff',
+    bush: '#3c6e46', bushL: '#78aa54', bushD: '#204432', bushO: '#122820', berry: '#ffd23f',
+    tallD: '#385c36', tallM: '#6e8c44', tallL: '#d4c064',
+    sand: '#b09472', sandL: '#c8ac88', sandD: '#8a7058', sandW: '#5e4c4a',
+  },
 }
 
 /**
@@ -122,6 +135,7 @@ export const GROUND: Record<RealmLook, { grass: Material; path: Material; sand: 
   fog: { grass: 'cobbles', path: 'lane', sand: 'sand', top: 'grass' },
   quarry: { grass: 'cobbles', path: 'lane', sand: 'sand', top: 'sand' },
   suburb: { grass: 'grass', path: 'cobbles', sand: 'sand', top: 'grass' },
+  seter: { grass: 'grass', path: 'cobbles', sand: 'sand', top: 'grass' },
 }
 
 export type Particles = 'snow' | 'spores' | 'dust' | 'petals' | 'none'
@@ -228,6 +242,15 @@ export const MOOD: Record<RealmLook, Mood> = {
     ambient: [1.22, 1.14, 1.06], sun: [1.15, 1.02, 0.88], shadowLength: 1.15, shadowColor: '#6a4aa8',
     particles: 'petals', colors: ['#ffb0e0', '#ffffff', '#b4e484'], count: 14, leaves: ['#7ad890', '#ff9ad4'],
     lamps: 0.85, glow: 0.6, lamp: ['#ffd23f', '#ffb13f'], raysColor: '#fff0c0', flies: { color: '#e8ff8a', light: '#b6ff4a', count: 10 }, life: ['butterflies', 'birds', 'fish'], hero: 0,
+  },
+  // Crisp highland pasture: warm late-afternoon light, slate granite shade, cobalt tarn, hearth lanterns.
+  seter: {
+    sky: ['#2b3e7c', '#f4a878'], water: '#16468a', haze: 0.75, hazeColor: '#e8c4a0', hazeMix: 0.6,
+    mist: 0.18, mistColor: '#98a8d8', clear: 0, rays: 0.65,
+    ambient: [1.04, 1.06, 0.96], sun: [1.1, 1.0, 0.82], shadowLength: 1.25, shadowColor: '#4a4688',
+    particles: 'petals', colors: ['#fff0b8', '#e4d88a', '#ffffff'], count: 16, leaves: ['#d8bc58', '#78a850'],
+    lamps: 0.95, glow: 0.65, lamp: ['#ffb13f', '#ffd23f'], raysColor: '#ffe0a0',
+    flies: { color: '#ffe88a', light: '#ffb13f', count: 8 }, life: ['birds', 'butterflies', 'fish'], hero: 0.15,
   },
 }
 

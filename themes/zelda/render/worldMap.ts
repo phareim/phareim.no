@@ -70,7 +70,8 @@ export const CHART_INKS: Readonly<Record<string, ChartInks>> = /* @__PURE__ */ O
   coast: /* @__PURE__ */ inks('23536c 2a5e76 1f5e66 8c6c94 7c5258 b49272 102a66 2c62b4 4a90b8 123c46 17504e 1f6a5c 7862ac 46387a 2e2858 b0623c 74402e 8a6a96 dccbee 08050f 55447e', ['#19244a', '#222f5a'], '#4fd0c0'),
   // The Wildwood: moonlit blue woods, near black under the crowns, violet in them.
   wild: /* @__PURE__ */ inks('2c566c 33607a 2c6264 826082 74484c 806a64 0c2058 2a50a0 4a80a8 0e2a2c 2a2864 1a4a50 66549a 3e3270 241e4c 9a5640 663628 76587e c8b8e0 06030c 4c3c70', ['#24203e', '#2e2a4e'], '#2f8a58'),
-  // Seter Fell (the `wild` look, but a mountain pasture of its own): green meadow, tan tracks, grey-violet stone.
+  // Seter Fell: green mountain pasture, tan tracks, grey-violet granite stone.
+  seter: /* @__PURE__ */ inks('35664c 3e7254 4a8050 b29878 8a5e50 a08c70 163e7c 3474bc 4a90b8 15383a 1c4a40 286850 8a84a8 565078 6a648a ac623a 74402c 6c4a44 dcd0e8 0a0614 8e88a4', ['#1c3236', '#254042'], '#55a058'),
   seterfell: /* @__PURE__ */ inks('35664c 3e7254 4a8050 b29878 8a5e50 a08c70 163e7c 3474bc 4a90b8 15383a 1c4a40 286850 8a84a8 565078 6a648a ac623a 74402c 6c4a44 dcd0e8 0a0614 8e88a4', ['#1c3236', '#254042'], '#55a058'),
   // Yule Fjord: snow and ice, navy pines, dark fjord, red timber.
   snow: /* @__PURE__ */ inks('93a6d0 a4b6dc 8292c0 8a688e 7a4448 8c7488 123274 3e78c4 5aaad2 223460 2e4a76 405e8c 7068a4 4a4078 b4c0e2 9a443a 662c2a 6c4c62 3a2a50 0a0a22 5c5a8c', ['#2a3668', '#36447a'], '#8fd0ff'),

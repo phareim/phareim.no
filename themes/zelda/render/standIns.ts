@@ -14,7 +14,12 @@ import { mapInfo } from '../engine/index'
  * lens. A landmark of several tiles is told apart by where each tile lies in it (`tentL`, `tentR`, `frameL` ...).
  */
 export type StandIn = 'crate' | 'post' | 'cap' | 'stone'
-  | 'fire' | 'torch' | 'crystal' | 'tent' | 'tentL' | 'tentR' | 'basin' | 'basinTL' | 'basinTR' | 'basinBL' | 'basinBR' | 'frameL' | 'frameM' | 'frameR' | 'tank' | 'speaker' | 'sacks' | 'lamp' | 'lens'
+  | 'fire' | 'torch' | 'crystal' | 'tent' | 'tentL' | 'tentR' | 'basin' | 'basinTL' | 'basinTR' | 'basinBL' | 'basinBR'
+  | 'frameL' | 'frameM' | 'frameR' | 'tank' | 'speaker' | 'sacks' | 'lamp' | 'lens'
+  | 'screen' | 'screenT' | 'screenB' | 'car' | 'carL' | 'carR' | 'van' | 'vanL' | 'vanR'
+  | 'hay' | 'cart' | 'cartFull' | 'mower' | 'bike' | 'churns' | 'netrack'
+  | 'mill' | 'flamingo' | 'mailbox' | 'waystone'
+  | 'sofa' | 'sofaL' | 'sofaR' | 'bench' | 'benchL' | 'benchR' | 'shelf' | 'potted' | 'table'
 
 const KINDS: Array<[RegExp, StandIn]> = [
   [/mushroom/, 'cap'],
@@ -22,7 +27,7 @@ const KINDS: Array<[RegExp, StandIn]> = [
   [/headframe/, 'frameM'],
   [/tent/, 'tent'],
   [/fountain/, 'basin'],
-  [/camp_?fire/, 'fire'],
+  [/camp_?fire|bonfire/, 'fire'],
   [/torch/, 'torch'],
   [/shards/, 'crystal'],
   [/tank/, 'tank'],
@@ -30,14 +35,38 @@ const KINDS: Array<[RegExp, StandIn]> = [
   [/sandbags/, 'sacks'],
   [/spotlight/, 'lamp'],
   [/lens/, 'lens'],
-  [/mailbox|flamingo|sprinkler|mill|waystone|screen|mast/, 'post'],
+  [/rerun_screen/, 'screen'],
+  [/station_wagon/, 'car'],
+  [/^van$/, 'van'],
+  [/meadow_hay/, 'hay'],
+  [/cart_full/, 'cartFull'],
+  [/cart/, 'cart'],
+  [/lawnmower/, 'mower'],
+  [/^bike$/, 'bike'],
+  [/churns/, 'churns'],
+  [/net_rack/, 'netrack'],
+  [/meadow_mill/, 'mill'],
+  [/flamingo/, 'flamingo'],
+  [/mailbox/, 'mailbox'],
+  [/waystone/, 'waystone'],
+  [/^sofa/, 'sofa'],
+  [/^bench/, 'bench'],
+  [/^shelf/, 'shelf'],
+  [/^plant$/, 'potted'],
+  [/table_records/, 'table'],
+  [/sprinkler|mast/, 'post'],
 ]
 
 /** The stand-in for tile `i` of `n` along a landmark's width (a tent two wide has a left and a right half; a headframe three a left, a middle and a right; a basin two by two its four quarters). */
 function part(kind: StandIn, i: number, n: number, j = 0, rows = 1): StandIn {
   if (kind === 'basin' && n > 1 && rows > 1) return `basin${j === 0 ? 'T' : 'B'}${i === 0 ? 'L' : 'R'}` as StandIn
+  if (kind === 'screen' && rows > 1) return j === 0 ? 'screenT' : j === rows - 1 ? 'screenB' : 'screen'
   if (kind === 'tent' && n > 1) return i === 0 ? 'tentL' : i === n - 1 ? 'tentR' : 'tent'
   if (kind === 'frameM' && n > 1) return i === 0 ? 'frameL' : i === n - 1 ? 'frameR' : 'frameM'
+  if (kind === 'car' && n > 1) return i === 0 ? 'carL' : 'carR'
+  if (kind === 'van' && n > 1) return i === 0 ? 'vanL' : 'vanR'
+  if (kind === 'sofa' && n > 1) return i === 0 ? 'sofaL' : 'sofaR'
+  if (kind === 'bench' && n > 1) return i === 0 ? 'benchL' : 'benchR'
   return kind
 }
 

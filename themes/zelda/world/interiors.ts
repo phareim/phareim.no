@@ -118,6 +118,7 @@ export const MOSSA: MapDef = {
       ent: {
         t: 'npc', id: 'mossa', look: 'mossa', dir: 'down',
         talk: [
+          { when: { flags: ['maximizer', 'luna'], not: ['mossa.waffles'] }, set: 'mossa.waffles', lines: ['MOSSA: FRESH WAFFLES ON THE TABLE, DEARS. NO RUSH. THE SUN WILL WAIT.'] },
           { when: { flag: 'got:mossa:heartPiece' }, lines: ['MOSSA: THE GLOWSHROOMS ARE SIMMERING. THE WHOLE HOUSE WILL GLOW FOR A WEEK.', 'MOSSA: YOU AND THAT GIRL COME BY FOR WAFFLES ANY TIME.'] },
           {
             when: { flags: ['took:ww.shroom1', 'took:ww.shroom2', 'took:ww.shroom3'] },
@@ -169,6 +170,10 @@ export const RADIO: MapDef = {
         t: 'npc', id: 'dusty', look: 'dusty', dir: 'down',
         talk: [
           {
+            when: { flags: ['got:dusty:heartPiece', 'gateShut'] },
+            lines: ['DUSTY: THE NUMBERS STATION STOPPED. JUST JAZZ AND WEATHER NOW. KIND OF MISS THE CREEPY VOICE.'],
+          },
+          {
             when: { flag: 'got:dusty:heartPiece' },
             lines: [
               'DUSTY: CEREBRO IS ONLINE! I CAN HEAR THE WHOLE COAST. AND THE LAB\'S OLD NUMBERS STATION.',
@@ -178,7 +183,7 @@ export const RADIO: MapDef = {
           },
           {
             when: { item: 'tube' },
-            lines: ['DUSTY: IS THAT A 6L6 TUBE? FROM THE LAB? YOU ABSOLUTE LEGEND.', '(HE SLOTS IT IN. THE WHOLE TOWER HUMS.)', 'DUSTY: TAKE THIS. I WAS SAVING IT FOR A GIRLFRIEND IN CANADA. SHE\'S… REAL. PROBABLY.'],
+            lines: ['DUSTY: IS THAT A 6L6 TUBE? FROM THE LAB? YOU ABSOLUTE LEGEND.', '(HE SLOTS IT IN. THE WHOLE TOWER HUMS.)', 'DUSTY: TAKE THIS. I WAS SAVING IT FOR A GIRLFRIEND IN CANADA. SHE\'S... REAL. PROBABLY.'],
             give: 'heartPiece',
           },
           {

@@ -11,7 +11,7 @@ import { HERO_R, MAX_HP, MOVES, NO_INPUT, SAVE_VERSION, SCROLL_TIME, SLIP_SCALE,
 import { acquire, BIG, ctx, type Ctx } from './combat'
 import { stepEnemies } from './enemies'
 import { beginExit, openDialog, stepHero, WALK_OUT_TIME } from './hero'
-import { cellDef, cellIndex, cellRect, condMet, has, loadMap, mapDef, mapInfo, moveCircle, stepClear } from './map'
+import { cellDef, cellIndex, cellRect, clearFlag, condMet, has, loadMap, mapDef, mapInfo, moveCircle, setFlag, stepClear } from './map'
 import { stepObjects } from './objects'
 import { bathArrive, keepRobe, startBath } from './attendants'
 import { stepBeat, sycophantFocus, sycophantFrame, sycophantGone } from './bossSycophant'
@@ -96,7 +96,7 @@ export function createGame(
   }
   const seen = save ? cleanExplored(save.explored) : null
   if (seen) s.explored = seen
-  if (save) for (const f of save.flags) s.flags[f] = true
+  if (save) for (const f of save.flags) setFlag(s, f)
   const ev: GameEvent[] = []
   enterMap(world, s, map, entry, ev)
   // A new game's intro waits until the hero has stepped out of the start door.
@@ -143,6 +143,7 @@ export function enterMap(world: World, s: GameState, mapId: string, entryId: str
   resetMoves(s)
   h.bufA = 0
   h.bufRoll = 0
+  h.bufB = 0
   h.charge = -1
   h.knock = null
   h.carry = null
@@ -160,7 +161,7 @@ export function enterMap(world: World, s: GameState, mapId: string, entryId: str
   if (!at) s.entry = { map: mapId, entry: entryId }
   keepRobe(s, mapId)
   // A land walked into is drawn on the MAP page's chart of the world (and the QUEST line stops pointing at the gates).
-  if (info.def.away) s.flags[`seen:${mapId}`] = true
+  if (info.def.away) setFlag(s, `seen:${mapId}`)
   placeLuna(s)
   setZone(world, s, cellIndex(info, h.x, h.y))
   settleFoes(world, s)
@@ -358,6 +359,7 @@ function play(c: Ctx, dt: number, inp: Input) {
       if (s.map.shoved) { onStair = true; break }
       s.mode = 'warp'
       s.warp = { t: 0, to: w.to, entry: w.entry, swapped: false }
+      h.bufB = 0
       h.act = 'walk'
       c.ev.push({ type: 'warp' })
       return
@@ -385,6 +387,7 @@ function play(c: Ctx, dt: number, inp: Input) {
       h.spin = null
       h.roll = null
       endMoves(h)
+      h.bufB = 0
       h.charge = -1
       h.dir = dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up'
       c.ev.push({ type: 'scroll' })
@@ -395,7 +398,7 @@ function play(c: Ctx, dt: number, inp: Input) {
   if (roomed(c.info.def.kind)) {
     const ev = cellDef(c.info, s.zoneIndex)?.events?.find(e => !has(s, e.set) && condMet(s, c.w, e.when, s.zoneIndex))
     if (ev) {
-      s.flags[ev.set] = true
+      setFlag(s, ev.set)
       openDialog(c, ev.lines, ev.who ?? null)
       return
     }
@@ -416,7 +419,7 @@ function play(c: Ctx, dt: number, inp: Input) {
 function areaIntro(c: Ctx, a: { intro?: AreaIntro }) {
   const s = c.s
   if (a.intro && !has(s, a.intro.flag) && condMet(s, c.w, a.intro.when, -1)) {
-    s.flags[a.intro.flag] = true
+    setFlag(s, a.intro.flag)
     openDialog(c, a.intro.lines, a.intro.who ?? null)
   }
 }
@@ -596,8 +599,8 @@ function dialog(c: Ctx, dt: number, inp: Input) {
   s.mode = 'play'
   s.hero.talkRest = TALK_REST
   if (d.after) {
-    for (const f of d.after.set ?? []) s.flags[f] = true
-    for (const f of d.after.clear ?? []) delete s.flags[f]
+    for (const f of d.after.set ?? []) setFlag(s, f)
+    for (const f of d.after.clear ?? []) clearFlag(s, f)
     if (d.after.exit) { beginExit(c, d.after.exit); return }
     if (d.after.startOver) { c.ev.push({ type: 'startOver' }); return }
     if (d.after.bath) { startBath(c); return }
@@ -611,7 +614,7 @@ function dialog(c: Ctx, dt: number, inp: Input) {
     s.hero.act = 'idle'
     if (item === 'prism') {
       s.mode = 'won'
-      s.flags.won = true
+      setFlag(s, 'won')
       // The sun can set at last: the day starts at the dusk it was stuck in.
       if (s.daytime === null) s.daytime = 0
       c.ev.push({ type: 'won', elapsed: s.elapsed })

@@ -342,9 +342,8 @@ describe('portal world', () => {
     assert.match(paint, /^CABS\.horizon = \{/m, 'no cabinet style for Vector Horizon')
     assert.match(paint, /case 'horizon':/, 'no screen for Vector Horizon')
     assert.doesNotMatch(paint, /testingCanvas|mini\(g, 'TEST'/, 'the testing dressing is still drawn')
-    // The pitch opens on the game's name, says it is still being tested and how to come back.
+    // The pitch opens on the game's name and says how to come back.
     assert.match(spot.ent.lines[0], /^VECTOR HORIZON\. NOVA & MAX IN SPACE/)
-    assert.match(spot.ent.lines.join(' '), /STILL BEING TESTED: EXPECT BUGS/)
     assert.match(spot.ent.lines.join(' '), /PICK ARCADE THERE TO WALK BACK IN HERE/)
     // Just inside the door, a stool in front, off the door's own column; the robot points it out.
     const rows = W.maps.arcade.rows
@@ -353,7 +352,7 @@ describe('portal world', () => {
     assert.ok(spot.y + 1 === Math.floor(door.y) && Math.abs(spot.x - Math.floor(door.x)) <= 4, 'it does not stand by the door')
     assert.notEqual(spot.x, Math.floor(door.x))
     const robot = Object.values(W.maps.arcade.marks).find(m => m.ent.t === 'npc' && m.ent.id === 'robot').ent.talk[0].lines.join(' ')
-    assert.match(robot, /THE TAPED-OFF ONE BY THE DOOR IS VECTOR HORIZON\. STILL BEING TESTED/)
+    assert.match(robot, /LEFT OF THE DOOR IS VECTOR HORIZON/)
     // Using it leaves for the address; coming back stands the hero in front of it.
     const { event } = useExit('horizon')
     assert.deepEqual(event.to, { url: LINK_CABINETS.horizon })
@@ -616,7 +615,7 @@ describe('portal world', () => {
       assert.equal(g.events.filter(e => e.type === 'panel').length, 2)
     }
     // Petter mentions it.
-    const petter = Object.values(W.maps.home.marks).find(m => m.ent.t === 'npc').ent.talk[0].lines.join(' ')
+    const petter = Object.values(W.maps.home.marks).find(m => m.ent.t === 'npc').ent.talk.find(b => !b.when).lines.join(' ')
     assert.match(petter, /SLEEPER/)
   })
 
@@ -799,7 +798,11 @@ describe('portal world', () => {
   })
 
   it('talks: the kid explains, Petter introduces himself', () => {
-    const talk = (map, id) => Object.values(W.maps[map].marks).find(m => m.ent.t === 'npc' && m.ent.id === id).ent.talk[0].lines.join(' ')
+    const s0 = P.createGame(W, { seed: 1 })
+    const talk = (map, id) => {
+      const t = Object.values(W.maps[map].marks).find(m => m.ent.t === 'npc' && m.ent.id === id).ent.talk
+      return t.find(b => P.condMet(s0, W, b.when, -1)).lines.join(' ')
+    }
     assert.match(talk('overworld', 'townkid'), /PRESS \{A\}/)
     const petter = talk('home', 'petter')
     assert.match(petter, /FATHER, HUSBAND, GEEK, ASPIRING GOOD GUY\./)

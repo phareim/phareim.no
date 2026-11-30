@@ -366,20 +366,20 @@ describe('a big key', () => {
   const HERE = 'THE BIG KEY! IT OPENS THE GREAT DOOR HERE.'
   const FOOT = 'THE BIG KEY! IT OPENS THE DOOR AT THE FOOT OF THE HEAP.'
   const REEL = 'THE LAST REEL! THE BOOTH HAS A SLOT FOR IT.'
+  const BARROW = 'THE BARROW KEY! IT OPENS THE HALL WHERE THE VOICE LIVES.'
+  const LANTERN = 'THE LANTERN KEY! IT OPENS THE LAMP ROOM ABOVE.'
+  const STAGE = 'THE STAGE KEY! IT OPENS THE WAY UP TO THE CABLE.'
 
-  it('names the King in the Shrine\'s ring, and "here" in every other', () => {
+  it('names the King in the Shrine\'s ring, bespoke rings where set, and "here" in every other', () => {
     const rings = new Map()
     for (const [id, def] of Object.entries(Z.WORLD.maps)) rings.set(def.keyring ?? 'shrine', id)
     assert.ok(rings.has('shrine') && rings.has('lab1') && rings.has('deep'))
+    const byRing = { shrine: KING, underglow: FOOT, lateshow: REEL, echobarrow: BARROW, lighthouse: LANTERN, actthree: STAGE }
     for (const [ring, id] of rings) {
       const s = Z.createGame(Z.WORLD, { seed: 1, at: { map: id, entry: Object.keys(Z.mapInfo(Z.WORLD, id).entries)[0] } })
-      // (A ring with a line of its own: the Underglow's great door is at the foot of the Heap, the Late Show's in its booth.)
-      assert.deepEqual(Z.itemText(s, 'bigKey'), [ring === 'shrine' ? KING : ring === 'underglow' ? FOOT : ring === 'lateshow' ? REEL : HERE], `${id} (${ring})`)
+      assert.deepEqual(Z.itemText(s, 'bigKey'), [byRing[ring] ?? HERE], `${id} (${ring})`)
     }
-    fits(KING)
-    fits(HERE)
-    fits(FOOT)
-    fits(REEL)
+    for (const line of [KING, HERE, FOOT, REEL, BARROW, LANTERN, STAGE]) fits(line)
   })
 })
 

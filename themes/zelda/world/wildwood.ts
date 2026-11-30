@@ -153,13 +153,13 @@ export const WILDWOOD: MapDef = {
     'Ɗ': gateWarp('fog'),
     'Ȣ': sign(['← THE DEEP WOODS GATE: FOGSTAGE.', 'THE FOG OUT THERE COMES IN ON CUE.', 'GATE WARDEN ON DUTY.']),
     // Their wardens: bombs open the town's thicket before the blade, so the Wildwood's gates wait for it too.
-    'Ʒ': { tile: ',', ent: { t: 'npc', id: 'warden.grove', look: 'guard', hide: { item: 'sword' }, talk: [{ lines: ['WARDEN: LUMENBY. A TOWN THAT DIGS ALL NIGHT. MIND THE HOLES.', 'NO BLADE, NO GATE. THE KEEPER, EAST PAST THE TOWN, HAS ONE.'] }] } },
-    'Ƕ': { tile: ',', ent: { t: 'npc', id: 'warden.deep', look: 'guard', dir: 'right', hide: { item: 'sword' }, talk: [{ lines: ['WARDEN: FOGSTAGE. THE FOG OUT THERE FOLLOWS A SCRIPT, AND I NEVER LEARNED MY LINES.', 'BRING A BLADE. THE KEEPER, EAST PAST THE TOWN, HAS ONE.'] }] } },
+    'Ʒ': { tile: ',', ent: { t: 'npc', id: 'warden.grove', look: 'guard', hide: { item: 'sword' }, talk: [{ lines: ['WARDEN: LUMENBY. A TOWN THAT DIGS ALL NIGHT. MIND THE HOLES.', 'WARDEN: NO BLADE, NO GATE. THE KEEPER, EAST PAST THE TOWN, HAS ONE.'] }] } },
+    'Ƕ': { tile: ',', ent: { t: 'npc', id: 'warden.deep', look: 'guard', dir: 'right', hide: { item: 'sword' }, talk: [{ lines: ['WARDEN: FOGSTAGE. THE FOG OUT THERE FOLLOWS A SCRIPT, AND I NEVER LEARNED MY LINES.', 'WARDEN: BRING A BLADE. THE KEEPER, EAST PAST THE TOWN, HAS ONE.'] }] } },
     // ---- Signs ----
     '!': sign(['THE WILDWOOD.   ↑ MOSSA\'S COTTAGE   ← THE CAMP   → PHAREIM.NO', 'KEEP TO THE TRAIL. THE WOODS ARE OLDER THAN THE TOWN.']),
     '?': sign(['CAMP OF THE PARTY. NO GROWN-UPS. (EXCEPT MOSSA. MOSSA IS OK.)']),
-    s: sign(['PROJECT HORIZON — RESTRICTED AREA.', 'BY ORDER OF THE DEPARTMENT OF SUNSETS.']),
-    k: sign(['A NOTICE, HALF TORN:', '…THE GATE STAYS OPEN UNTIL THE TEST IS DONE. IF SUBJECT L ESCAPES, DO NOT FOLLOW HER INTO THE BRAMBLES…']),
+    s: sign(['PROJECT HORIZON - RESTRICTED AREA.', 'BY ORDER OF THE DEPARTMENT OF SUNSETS.']),
+    k: sign(['A NOTICE, HALF TORN:', '...THE GATE STAYS OPEN UNTIL THE TEST IS DONE.', 'IF SUBJECT L ESCAPES, DO NOT FOLLOW HER INTO THE BRAMBLES...']),
     '&': sign(['RADIO HILL. DUSTY\'S TOWER.', 'IF THE LIGHT ON THE MAST BLINKS, HE IS ON THE AIR.']),
     ']': sign(['HORIZON DEEP SITE. ELEVATOR TO THE DEEP LAB.', 'THE GRILLE OPENS WHEN THE WIND IN THE UPPER LAB IS STILLED.']),
     V: sign(['TROLL BRIDGE. (THE BRIDGE IS GONE. THE TROLL IS NOT.)']),
@@ -195,6 +195,7 @@ export const WILDWOOD: MapDef = {
       { lines: ['OWL: HOO. YOU ARE WISER THAN YOU LOOK. THAT IS A COMPLIMENT, FROM AN OWL.'] },
     ]),
     y: npc('toby', 'toby', [
+      { when: { flags: ['got:toby:bits50', 'item:prism'] }, lines: ['TOBY: MAX, COME IN. THE SUN ACTUALLY SET. OVER.', 'MAX (ON THE WALKIE): I HAVE EYES, TOBY.'] },
       { when: { flag: 'got:toby:bits50' }, lines: ['TOBY: MAX, COME IN. THE HERO BROUGHT MY WALKIE BACK. OVER.', 'MAX (ON THE WALKIE): I\'M RIGHT NEXT TO YOU, TOBY.'] },
       {
         when: { item: 'walkie' },
@@ -220,6 +221,7 @@ export const WILDWOOD: MapDef = {
       { when: { notFlag: 'luna' }, lines: ['MAX: THE GIRL IN THE BRAMBLES? SHE MOVED A ROCK BY LOOKING AT IT. I SAW IT.', 'MAX: CUT THROUGH THE BUSHES, THEN BE NICE. AND BRING FOOD.'] },
       { when: { notFlag: 'item:hook' }, lines: ['MAX: HI, LUNA.', '(LUNA DOES NOT SAY HI BACK. MAX LOOKS DELIGHTED ANYWAY.)'] },
       { when: { notFlag: 'mistral' }, lines: ['MAX: A HOOK! CAN I TRY IT? NO? OK.'] },
+      { when: { flag: 'gateShut' }, lines: ['MAX: TWO FLOORS, RIGHT? I KNEW IT. TOBY OWES ME FIVE BITS.'] },
       { lines: ['MAX: THE DEEP LAB IS PAST THE RAVINE. TOBY SAYS IT GOES DOWN FOREVER.', 'MAX: I SAY IT GOES DOWN TWO FLOORS. WE\'LL SEE.'] },
     ]),
     q: npc('troll', 'troll', [
@@ -242,16 +244,16 @@ export const WILDWOOD: MapDef = {
         t: 'npc', id: 'luna', look: 'luna', dir: 'down', hide: { flags: ['luna.fed'], not: ['luna.home'] }, join: true,
         talk: [
           // Left at her fort (walk her back to it): talk to her and she comes along again.
-          { when: { flag: 'luna.home' }, lines: ['LUNA: OUT AGAIN? OK. I\'M COMING.'], clear: 'luna.home' },
-          { when: { notFlag: 'item:waffle' }, lines: ['…', '(THE GIRL HUGS HER KNEES AND WATCHES YOU. HER STOMACH GROWLS.)'] },
+          { when: { flag: 'luna.home' }, lines: ['LUNA: OUT AGAIN? OK. I AM COMING.'], clear: 'luna.home' },
+          { when: { notFlag: 'item:waffle' }, lines: ['...', '(THE GIRL HUGS HER KNEES AND WATCHES YOU. HER STOMACH GROWLS.)'] },
           {
             lines: [
-              '… WAFFLE?',
+              '... WAFFLE?',
               '(SHE EATS IT IN FOUR BITES.)',
               'LUNA: I AM LUNA. I RAN FROM THE LAB. THEY OPENED A DOOR TO THE OTHER SIDE. SOMETHING CAME THROUGH.',
               'LUNA: THE STATIC KING. HE TOOK YOUR SUN. THE DOOR IS STILL OPEN, DEEP UNDER THE LAB.',
               'LUNA: I CAN MOVE THINGS. (SHE STARES AT A PEBBLE. IT SLIDES AWAY.) I WILL HELP. WE CLOSE THE DOOR.',
-              'LUNA: IF YOU WANT TO GO ALONE FOR A BIT, WALK ME BACK TO MY FORT. I\'LL WAIT THERE.',
+              'LUNA: IF YOU WANT TO GO ALONE FOR A BIT, WALK ME BACK TO MY FORT. I WILL WAIT THERE.',
             ],
             set: 'luna.fed',
           },

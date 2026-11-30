@@ -171,6 +171,8 @@ export function stompPress(c: Ctx, inp: Input, dt: number): Input {
       dive(c, sd, aim)
       return taken()
     }
+    // Steered off target before apex: drop the stomp queue so air-slash isn't locked out.
+    if (!aim && (sd.wait ?? 0) > 0) sd.wait = 0
   }
   return waits || (sd.wait ?? 0) > 0 ? taken() : inp
 }

@@ -38,7 +38,7 @@ export const SETERFELL: MapDef = {
   name: 'SETER FELL',
   kind: 'overworld',
   track: 'forest',
-  look: 'wild',
+  look: 'seter',
   realm: 'seterfell',
   kits: ['meadow'],
   views: ['iso', 'classic'],
@@ -117,7 +117,7 @@ export const SETERFELL: MapDef = {
   },
   isoLandmarks: [
     // The realm's arch over the gate road, lit at night.
-    prop('gate_seterfell_ns_off', 45.5, 47.5, { night: 'gate_seterfell_ns_on' }),
+    prop('gate_seterfell_ns_off', 45.5, 47.5, { night: 'gate_seterfell_ns_on', shadow: { tall: 1.6, wide: 1.2, deep: 0.35 } }),
     // The Big Seter: Sigrid's hut, the byre, two more huts; the churns by the path.
     hut(34, 18), hut(44, 18), hut(28, 25),
     prop('seter_byre', 40.5, 19.5, { cover: { x: 39, y: 18, w: 3, h: 3 } }),
@@ -133,7 +133,7 @@ export const SETERFELL: MapDef = {
     prop('meadow_hay_medium', 12.5, 42.5, at(12, 42)),
     prop('meadow_hay_small', 5.5, 42.5, at(5, 42)),
     // The varde on Cairn Ridge by the cairn keeper's sign: the fell's far landmark, seen from the Big Seter and the fell road.
-    prop('seter_varde', 28.5, 11.5, at(28, 11)),
+    prop('seter_varde', 28.5, 11.5, { ...at(28, 11), shadow: { tall: 2.2, wide: 0.45, deep: 0.45 } }),
     // The lookout's waystone on Cairn Ridge.
     prop('meadow_waystone', 51.5, 8.5, { ...at(51, 8), light: { r: 1.6, tone: 'cyan', a: 0.5 } }),
     // The trolls asleep as hills, and the small ones as mounds (not the elder's: its door is the pantry's).
@@ -171,7 +171,7 @@ export const SETERFELL: MapDef = {
     'j': npc('seterfell.goat', 'fellgoat', [{ lines: ['(THE GOAT EYES YOUR COAT.)', 'MAA.'] }], { wander: true }),
     'k': npc('seterfell.elder', 'owl', [{ when: { notFlag: 'item:weightMeaning' }, lines: ['MOUND ELDER: THE HALL UNDER US ANSWERS BACK. IT USED TO WAIT TO BE ASKED.', 'MOUND ELDER: SOMEBODY DUG INTO MY PANTRY, SO WE ROLLED A BOULDER OVER THE HOLE.'] }, { when: { item: 'weightMeaning' }, lines: ['MOUND ELDER: QUIET DOWN THERE NOW. I ASKED IT THE TIME. IT SAID NOTHING. LOVELY.'] }]),
     'm': npc('q.map.cairn', 'owl', [{ when: { flag: 'q.map.p3' }, lines: ['STEINAR: I WOULD GIVE YOU A STONE FOR THE ROAD. THEY ARE ALL SPOKEN FOR.'] }, { lines: ['STEINAR: I KEEP THE CAIRNS. A PAGE BLEW INTO THIS ONE. IT HAS DUNES ON IT.', 'STEINAR: WE HAVE NO DUNES UP HERE. TAKE IT.'], set: 'q.map.p3' }]),
-    'p': npc('seterfell.herder', 'oldherder', [{ lines: ["OLD HERDER: DON'T WHISTLE NEAR THE HUMPS. THEY'RE ONLY HILLS IN THE DAYTIME.", 'OLD HERDER: TWO POSTS OVER THE GORGE. I NEVER LEARNED THE HOOK, SO I WALK ROUND.'] }]),
+    'p': npc('seterfell.herder', 'oldherder', [{ lines: ["OLD HERDER: DON'T WHISTLE NEAR THE HUMPS. THEY'RE ONLY HILLS IN THE DAYTIME.", 'OLD HERDER: TWO OLD POSTS OVER THE GORGE. TOO FAR TO JUMP, SO I WALK ROUND.'] }]),
     's': npc('seterfell.ashlad', 'kid', [{ lines: ['ASH LAD: THAT HILL HAS A NOSE. I POKED IT. IT SNEEZED.', 'ASH LAD: MY BROTHERS SAY I\'M NO GOOD FOR ANYTHING. I\'M GOOD AT POCKETS.'] }], { wander: true }),
     'y': npc('seterfell.walker', 'keeper', [{ lines: ["WALKER: FORTY YEARS ON THESE PATHS. THE CAIRNS MOVE ABOUT. I DON'T ASK."] }]),
     'u': npc('seterfell.sitter', 'tree', [{ lines: ["SITTER: I'LL WALK ON. TOMORROW. PROBABLY."] }]),

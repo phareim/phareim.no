@@ -12,7 +12,7 @@ import type { Dir, GameState } from '../types'
 import { HERO_SPEED } from '../types'
 import type { Ctx } from './combat'
 import { TILE_INFO } from '../world/tiles'
-import { condMet, has, tileAt } from './map'
+import { condMet, has, setFlag, tileAt } from './map'
 import type { MarkAt } from './map'
 import { openDialog } from './hero'
 import { LUNA_GAP, dirVec, toDir, trailPoint } from './util'
@@ -41,7 +41,7 @@ export function stepLuna(c: Ctx, dt: number) {
   if (!L) return
   if (L.psi > 0) L.psi = Math.max(0, L.psi - dt)
   const h = s.hero
-  const home = c.info.marks.find(mk => mk.ent.t === 'npc' && mk.ent.join)
+  const home = c.info.lunaHome
   if (home) {
     const d = Math.hypot(h.x - home.x - 0.5, h.y - home.y - 0.5)
     if (!L.armed) { if (d > HOME_AWAY) L.armed = true }
@@ -71,12 +71,12 @@ export function stepLuna(c: Ctx, dt: number) {
 function sitDown(c: Ctx, home: MarkAt) {
   const s = c.s
   if (home.ent.t !== 'npc') return
-  s.flags['luna.home'] = true
+  setFlag(s, 'luna.home')
   s.luna = null
   const x = home.x + 0.5
   const y = home.y + 0.5
   s.map.npcs.push({ id: home.ent.id, look: home.ent.look, x, y, dir: 'down', home: { x, y }, wander: false, t: 0, vx: 0, vy: 0 })
-  openDialog(c, ['LUNA: MY FORT. I\'LL WAIT HERE.', 'LUNA: COME AND GET ME WHEN YOU NEED ME.'], 'luna')
+  openDialog(c, ['LUNA: MY FORT. I WILL WAIT HERE.', 'LUNA: COME AND GET ME WHEN YOU NEED ME.'], 'luna')
   c.ev.push({ type: 'wait' })
 }
 
@@ -92,7 +92,7 @@ export function refreshNpcs(c: Ctx) {
     const n = m.npcs[i]!
     m.npcs.splice(i, 1)
     if (e.join) {
-      s.flags.luna = true
+      setFlag(s, 'luna')
       s.luna = { x: n.x, y: n.y, dir: n.dir, walkT: 0, trail: [{ x: s.hero.x, y: s.hero.y }], psi: 0, armed: false }
       c.ev.push({ type: 'join' })
     }

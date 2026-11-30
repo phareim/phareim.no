@@ -153,7 +153,7 @@ export const LUMENBY: MapDef = {
   },
   isoLandmarks: [
     // The realm's arch over the gate road, lit at night.
-    prop('gate_lumenby_ns_off', 39.5, 36.5, { night: 'gate_lumenby_ns_on' }),
+    prop('gate_lumenby_ns_off', 39.5, 36.5, { night: 'gate_lumenby_ns_on', shadow: { tall: 1.6, wide: 1.2, deep: 0.35 } }),
     // The hill sign.
     ...LETTERS,
     // On the terrace's east end, the apprentice's glass bench and the crates of tubes for the letters.
@@ -228,7 +228,7 @@ export const LUMENBY: MapDef = {
     '⑦': { ent: { t: 'socket', flag: 'q.lumenby.sign7', letter: 'Y' } },
     'V': { ent: { t: 'warp', to: 'underglow1', entry: 'up' }, tile: '>' },
     'U': { ent: { t: 'warp', to: 'unionhall', entry: 'door' }, tile: 'D' },
-    'B': sign('LUMENBY QUARRY.\nOUR TUBES LIT THE COAST.\nNOBODY LIT US.'),
+    'B': { tile: 'S', ent: { t: 'sign', lines: ['LUMENBY QUARRY.\nOUR TUBES LIT THE COAST.\nNOBODY LIT US.'], alt: { when: { flag: 'q.lumenby.sign.done' }, lines: ['LUMENBY QUARRY.\nOUR TUBES LIT THE COAST.\nSOMEBODY LIT US BACK.'] } } },
     'J': sign('↑ THE UNION HALL.\n← THE PIT.  → SETER FELL.\n↓ THE WILDWOOD.'),
     'N': sign('↑ YULE FJORD, OVER THE TOPS.'),
     'L': sign('THE HILL SIGN.\nSEVEN LETTERS, SEVEN LINES.\nTHE TAPS ARE ALL OVER TOWN.'),
@@ -239,7 +239,7 @@ export const LUMENBY: MapDef = {
     'i': sign('LOT FOR A MINER\'S HOUSE.\nTHE MINER LEFT FIRST.'),
     'g': npc('l.deep.mag', 'mossa', [{ lines: ["MOTHER MAG: DELVERS' CLUB RULES. ROSE STICK, ROSE LEDGE, HOME BY TEA.", 'MOTHER MAG: THE CLUB HAS ONE MEMBER AND THREE COLOURS. ROSE, THEN PINK, THEN CYAN.'] }]),
     'h': npc('lumenby.liftop', 'liftlady', [{ lines: ['LIFT OPERATOR: THE LIFT IS OUT. THE CABLE WENT TO THE CITY WITH EVERYTHING ELSE.', 'LIFT OPERATOR: THE STAIR IN THE SHAFT STILL GOES DOWN. MIND YOUR THUMBS ON THE RAIL.'] }]),
-    'k': npc('lumenby.miner', 'dusty', [{ lines: ['OLD MINER: PINK IN THE ROCK MEANS LUMEN. PINK ON YOUR HANDS MEANS YOU TOUCHED IT.', "OLD MINER: THE TALL STACK IN THE PIT HAS A CHEST ON TOP. THIRTY YEARS I'VE WANTED A HOOK."] }]),
+    'k': npc('lumenby.miner', 'dusty', [{ lines: ['OLD MINER: PINK IN THE ROCK MEANS LUMEN. PINK ON YOUR HANDS MEANS YOU TOUCHED IT.', 'OLD MINER: THE TALL STACK IN THE PIT HAS A CHEST ON TOP. THE RAMP FELL IN THIRTY YEARS AGO.'] }]),
     'v': npc('lumenby.vending', 'robot', [
       { when: { flags: SIGN_LIT, not: ['lumenby.vended'] }, lines: ['VENDING UNIT: POWER RESTORED. THANK YOU FOR THE LIGHT.', 'VENDING UNIT: DISPENSING THE LAST OF THE STOCK. NO CHARGE.'], set: 'lumenby.vended', give: 'bits20' },
       { when: { flag: 'lumenby.vended' }, lines: ['VENDING UNIT: LUMEN ACCEPTED. FEELINGS, ALSO, NOW. NO STOCK, THOUGH.'] },
@@ -247,7 +247,7 @@ export const LUMENBY: MapDef = {
     ]),
     'y': npc('lumenby.cat', 'cat', [{ lines: ['(A QUARRY CAT. IT WATCHES THE PIT AS IF THE PIT OWES IT MONEY.)'] }], { wander: true }),
     'p': { tile: 'д', ...npc('lumenby.apprentice', 'tubeblower', [{ lines: ['APPRENTICE: THIS WHOLE HILL IS SET IN CAPITALS. THE LOWER CASE WENT WITH THE LAST SHIFT.', 'APPRENTICE: NILS SAYS I BLOW GLASS LIKE A KETTLE. HE MEANS IT KINDLY. I THINK.'] }]) },
-    's': npc('lumenby.detector', 'kid', [{ lines: ['DETECTOR KID: BEEP. BEEP. THAT\'S A SPOON. IT\'S ALWAYS A SPOON.', "DETECTOR KID: THERE'S A PATH BEHIND THE TREES BY THE SPOIL HEAP. IT BEEPS BACK THERE."] }], { wander: true }),
+    's': npc('lumenby.detector', 'kid', [{ lines: ['DETECTOR KID: BEEP. BEEP. THAT\'S A SPOON. IT\'S ALWAYS A SPOON.', 'DETECTOR KID: EXCEPT BY THE SPOIL HEAP. SOMETHING BIGGER BEEPS OVER THERE.'] }], { wander: true }),
     'u': npc('lumenby.prospector', 'foreman', [{ lines: ['PROSPECTOR: CAME FOR THE LUMEN. FOUND BATS, BLOBS AND A VERY UNFRIENDLY HILL.', 'PROSPECTOR: GUNN AT THE UNION HALL SAYS I DIG LIKE A DOG. A DOG WOULD BE FASTER, SHE SAYS.'] }]),
     '1': { ent: { t: 'chest', id: 'lumenby.stack', item: 'heartPiece' } },
     '2': { ent: { t: 'chest', id: 'lumenby.island', item: 'bits50' } },
@@ -299,6 +299,7 @@ export const UNIONHALL: MapDef = {
       { when: { flags: SIGN_LIT, not: ['q.lumenby.sign.done'] }, lines: ['GUNN: SEVEN LETTERS, ALL LIT. I WATCHED THEM COME ON FROM THE STEPS.', 'GUNN: THE SHIFT WHISTLE WOULD HAVE BLOWN FOR THAT. TAKE THIS INSTEAD.'], set: 'q.lumenby.sign.done', give: 'heartPiece' },
       { when: { flags: ['item:prism', 'q.lumenby.sign.done'], not: ['lumenby.sunset'] }, lines: ["GUNN: THE SUN SET. EVERY LETTER ON THE HILL IS LIT. I'M NOT CRYING. IT'S LUMEN DUST."], set: 'lumenby.sunset' },
       { when: { flags: ['q.lamp.done', 'q.lumenby.sign.done'] }, lines: ["GUNN: BROR IS FINE. THE LETTERS ARE LIT. I'VE RUN OUT OF THINGS TO WAIT FOR."] },
+      { when: { flags: ['item:prism', 'q.lamp.done'], not: ['lumenby.dark'] }, set: 'lumenby.dark', lines: ['GUNN: THE SUN SET. NOW THE ORDERS COME. I HAVE SEVEN DARK LETTERS AND TWO HANDS.'] },
       { when: { flag: 'q.lamp.done' }, lines: ["GUNN: THE RAILS HOLD. I HEARD. I'D LIKE TO HEAR IT IN HIS OWN VOICE."] },
       { when: { flag: 'q.lumenby.sign.done' }, lines: ['GUNN: THE SIGN IS LIT. NOW ALL IT NEEDS IS A TOWN UNDER IT.'] },
       { when: { flag: 'item:prism' }, lines: ['GUNN: MY BROTHER BROR WENT DOWN THE DEEP DRIFT, NORTH-WEST PAST THE HILL SIGN, AND NEVER CAME UP.', 'GUNN: BRING ME WORD OF HIM. ANY WORD.', 'GUNN: THE SUN SET. NOW THE ORDERS COME. I HAVE SEVEN DARK LETTERS AND TWO HANDS.'], set: 'q.lamp.ask' },

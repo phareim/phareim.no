@@ -37,9 +37,33 @@ async function fetchFile(f: ArtFile): Promise<Uint8Array> {
   return new Uint8Array(buf)
 }
 
+const PINNED_PACKS = new Set(['stalls', 'machines'])
+/** Keep the pinned packs plus the four most recently used realm packs, bounding decoded RGBA heap on mobile. */
+const MAX_REALM_PACKS = 4
+
 const packs = new Map<string, DecodedPack>()
 const pending = new Map<string, Promise<DecodedPack>>()
 const failedAt = new Map<string, number>()
+const kits = new Map<string, PackedKit>()
+
+function touchPack(name: string): void {
+  const p = packs.get(name)
+  if (p) { packs.delete(name); packs.set(name, p) }
+  const k = kits.get(name)
+  if (k) { kits.delete(name); kits.set(name, k) }
+}
+
+function evictPacks(): void {
+  let realmCount = 0
+  for (const name of packs.keys()) if (!PINNED_PACKS.has(name)) realmCount++
+  if (realmCount <= MAX_REALM_PACKS) return
+  for (const name of packs.keys()) {
+    if (PINNED_PACKS.has(name)) continue
+    packs.delete(name)
+    kits.delete(name)
+    if (--realmCount <= MAX_REALM_PACKS) break
+  }
+}
 
 /** Is there a pinned pack of this name? */
 export const hasPack = (name: string): boolean => Object.prototype.hasOwnProperty.call(PACKS, name)
@@ -47,7 +71,7 @@ export const hasPack = (name: string): boolean => Object.prototype.hasOwnPropert
 /** Fetch and decode a pack (once; again only RETRY_MS after a failure, which rejects meanwhile). */
 export function loadPack(name: string): Promise<DecodedPack> {
   const have = packs.get(name)
-  if (have) return Promise.resolve(have)
+  if (have) { touchPack(name); return Promise.resolve(have) }
   let p = pending.get(name)
   if (p) return p
   const pin = PACKS[name]
@@ -59,9 +83,11 @@ export function loadPack(name: string): Promise<DecodedPack> {
     const normal = decodePng(n)
     if (albedo.w !== pin.w || albedo.h !== pin.h || normal.w !== pin.w || normal.h !== pin.h) throw new Error(`art pack ${name}: not ${pin.w}x${pin.h}`)
     const d: DecodedPack = { name, w: pin.w, h: pin.h, albedo: albedo.data, normal: normal.data }
+    packs.delete(name)
     packs.set(name, d)
     pending.delete(name)
     failedAt.delete(name)
+    evictPacks()
     return d
   }).catch((e: unknown) => {
     // (A fetch, a hash, a decode or a size that failed: all retried after RETRY_MS.)
@@ -73,19 +99,24 @@ export function loadPack(name: string): Promise<DecodedPack> {
   return p
 }
 
-const kits = new Map<string, PackedKit>()
+/** A loaded pack's kit if still cached (marks it recently used), or undefined when not loaded or evicted. */
+export function peekKit(name: string): PackedKit | undefined {
+  const have = kits.get(name)
+  if (have) touchPack(name)
+  return have
+}
 
-/** A pack's pieces in its index's order (the same object every time), once its pixels are here. */
+/** A pack's pieces in its index's order (the same object every time while cached), once its pixels are here. */
 export function loadKit(name: string): Promise<PackedKit> {
   const have = kits.get(name)
-  if (have) return Promise.resolve(have)
+  if (have) { touchPack(name); return Promise.resolve(have) }
   return loadPack(name).then(img => {
     let k = kits.get(name)
     if (!k) {
       k = {}
       for (const [id, r] of Object.entries(ART_INDEX)) if (r.pack === name) k[id] = { ...r, img }
-      kits.set(name, k)
-    }
+      if (packs.has(name)) { kits.delete(name); kits.set(name, k) }
+    } else touchPack(name)
     return k
   })
 }

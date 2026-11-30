@@ -19,10 +19,14 @@ export const A_PAD: Record<AWould, { icon: string; label: string }> = {
 
 /** How long an answer must hold before the button follows it (ms). */
 export const A_PAD_HOLD = 150
+/** High-intent actions follow sooner than brushing past pots/bushes (`lift`). */
+export const A_PAD_FAST = 50
+const FAST = new Set<AWould>(['talk', 'open', 'door', 'key', 'buy', 'pull', 'throw'])
 
 /**
- * What the button shows, frame by frame. An answer is taken up once it has held for `A_PAD_HOLD` (walking past a row
- * of pots does not flicker it); what is no longer true leaves at once, for the sword.
+ * What the button shows, frame by frame. An answer is taken up once it has held for `A_PAD_HOLD` (`A_PAD_FAST` for
+ * high-intent targets; walking past a row of pots does not flicker it); what is no longer true leaves at once, for
+ * the sword.
  */
 export function createAPad() {
   let shown: AWould = 'blade'
@@ -31,7 +35,8 @@ export function createAPad() {
   return {
     step(would: AWould, nowMs: number): AWould {
       if (would !== next) { next = would; since = nowMs }
-      if (would !== shown) shown = would !== 'blade' && nowMs - since >= A_PAD_HOLD ? would : 'blade'
+      const hold = FAST.has(would) ? A_PAD_FAST : A_PAD_HOLD
+      if (would !== shown) shown = would !== 'blade' && nowMs - since >= hold ? would : 'blade'
       return shown
     },
     reset() { shown = next = 'blade' },

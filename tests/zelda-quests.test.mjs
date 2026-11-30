@@ -95,3 +95,30 @@ describe('Arne, on the story', () => {
     assert.match(P.talkTo(s, 'q.map.surveyor').at(-1), /THE NEEDLE IS BACK ON NORTH/)
   })
 })
+
+describe('NPC talk with live map enemies present (S1)', () => {
+  for (const id of ['q.bell.girl', 'sporelight.smelter2']) {
+    it(`allows talking to ${id} without clearing s.map.enemies`, () => {
+      const at = P.whereIs(id)
+      assert.ok(at, `${id} exists`)
+      const entries = Z.mapInfo(Z.WORLD, at.map).entries
+      const entry = Object.entries(entries).sort(([, a], [, b]) => Math.abs(a.x - at.x) + Math.abs(a.y - at.y) - (Math.abs(b.x - at.x) + Math.abs(b.y - at.y)))[0][0]
+      const s = hero()
+      Z.enterMap(Z.WORLD, s, at.map, entry, [])
+      assert.ok(s.map.enemies.length > 0, `${at.map} keeps its live enemies`)
+      s.mode = 'play'
+      s.dialog = null
+      s.hero.auto = null
+      const npc = s.map.npcs.find(n => n.id === id)
+      assert.ok(npc, `${id} spawned`)
+      const spots = [[0, 1, 'up'], [0, -1, 'down'], [1, 0, 'left'], [-1, 0, 'right']]
+      const spot = spots.find(([dx, dy]) => !Z.circleBlocked(Z.WORLD, s.map, Math.floor(npc.x) + dx + 0.5, Math.floor(npc.y) + dy + 0.5, Z.HERO_R))
+      assert.ok(spot, `open tile beside ${id}`)
+      s.hero.x = Math.floor(npc.x) + spot[0] + 0.5
+      s.hero.y = Math.floor(npc.y) + spot[1] + 0.5
+      s.hero.dir = spot[2]
+      s.hero.talkRest = 0
+      assert.equal(Z.aWould(Z.WORLD, s), 'talk', `${id} is talkable with live enemies present`)
+    })
+  }
+})

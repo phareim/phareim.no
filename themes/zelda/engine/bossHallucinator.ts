@@ -115,10 +115,9 @@ export function halluMercy(e: Enemy, echo: boolean, opt?: HitOpts) {
   else e.invuln = mercy
 }
 
-/** After a blow that bit: it stays where it stands, shows the hurt, and at half the fight turns. */
-export function halluStruck(c: Ctx, e: Enemy, echo: boolean, opt?: HitOpts) {
+/** After a blow that bit: it stays where it stands, shows the hurt, and at half the fight turns (chain mercy comes from `combat.ts`). */
+export function halluStruck(c: Ctx, e: Enemy) {
   e.knock = null
-  halluMercy(e, echo, opt)
   e.ai.hurt = HALLU.hurt
   if (e.dead || !half(e) || e.ai.phase === 2) return
   e.ai.phase = 2

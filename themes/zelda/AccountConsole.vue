@@ -84,6 +84,7 @@
  * `leave`, and freezes the hero while the panel is open.
  */
 import { AUTH_BASE, authPageUrl, fetchSession, signOut, type AuthUser } from './account'
+import { actionOf, stepOf } from './bindings'
 
 const props = defineProps<{
   /** The touch deck is showing: no key hints. */
@@ -108,10 +109,8 @@ interface Action { id: ActionId; label: string; href?: string; pink?: boolean }
 
 /** Presses this soon after opening are the ones that opened it (a held Enter, a tap lifting off): ignored. */
 const GRACE_MS = 350
-const PREV = new Set(['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA'])
-const NEXT = new Set(['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD'])
-const PRESS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyJ', 'KeyZ'])
-const CLOSE = new Set(['Escape', 'Backspace', 'KeyK', 'KeyX'])
+const isPress = (code: string) => code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || actionOf(code) === 'a'
+const isClose = (code: string) => code === 'Escape' || code === 'Backspace' || actionOf(code) === 'b'
 
 const view = ref<View>('dialing')
 const user = ref<AuthUser | null>(null)
@@ -218,18 +217,19 @@ function onKey(e: KeyboardEvent) {
   const c = e.code
   if (e.type === 'keyup') {
     // A Space let go on a focused button would click it.
-    if (PRESS.has(c)) e.preventDefault()
+    if (isPress(c)) e.preventDefault()
     return
   }
-  if (PREV.has(c)) { e.preventDefault(); move(-1) }
-  else if (NEXT.has(c)) { e.preventDefault(); move(1) }
+  const s = stepOf(c)
+  if (s && (s[1] < 0 || s[0] < 0)) { e.preventDefault(); move(-1) }
+  else if (s && (s[1] > 0 || s[0] > 0)) { e.preventDefault(); move(1) }
   else if (c === 'Tab') { e.preventDefault(); move(e.shiftKey ? -1 : 1) }
-  else if (PRESS.has(c)) {
+  else if (isPress(c)) {
     e.preventDefault()
     if (e.repeat || early()) return
     const a = actions.value[sel.value]
     if (a) run(a.id)
-  } else if (CLOSE.has(c)) {
+  } else if (isClose(c)) {
     e.preventDefault()
     if (!e.repeat) emit('close')
   }

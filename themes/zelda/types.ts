@@ -55,6 +55,8 @@ export const CHAIN_CANCEL = 0.6
 export const WINDUP = 0.15
 /** A press of A (or the roll) that cannot act yet is kept this long (s). */
 export const BUFFER_A = 0.18
+/** A press of B that cannot act yet is kept this long (s). */
+export const BUFFER_B = 0.14
 /** A chain swing steps forward over its first this many seconds. */
 export const LUNGE_TIME = 0.07
 /** Tiles/s² the hero speeds up by from a stand (stopping is instant). */
@@ -874,7 +876,7 @@ export interface MapDef {
    */
   keyring?: string
   /** The painter's palette: Project Horizon's labs, the deep Wildwood; the lands' looks (`render/looks.ts`). */
-  look?: 'lab' | 'wild' | 'snow' | 'dune' | 'spore' | 'fog' | 'quarry' | 'suburb'
+  look?: 'lab' | 'wild' | 'snow' | 'dune' | 'spore' | 'fog' | 'quarry' | 'suburb' | 'seter'
   /** Crystal switches of every map in this group share one state (a flag), across rooms and floors. */
   crystal?: string
   /** Pits drop to this map (same size) at the same spot instead of hurting. */
@@ -1394,9 +1396,10 @@ export interface Hero {
   safe: Vec
   /** Walking out of a door after spawning on a `Spot.out` entry: input is ignored until it ends at (x, y). */
   auto?: null | { dir: Dir; t: number; x: number; y: number; intro?: boolean }
-  /** Seconds a press of A, or of the roll, still waits to be acted on (BUFFER_A). */
+  /** Seconds a press of A, the roll, or B still waits to be acted on (BUFFER_A / BUFFER_B). */
   bufA?: number
   bufRoll?: number
+  bufB?: number
   /** The chain's last hit, and how long a press may still follow it (COMBO_WINDOW). */
   combo?: { n: 0 | 1 | 2; t: number }
   /** The dodge roll under way: seconds in, and its velocity (tiles/s, at the start). */
@@ -1557,6 +1560,8 @@ export interface GameState {
   inv: Inventory
   /** Permanent progress. */
   flags: Record<string, true>
+  /** Monotonic counter bumped whenever `flags` changes (`setFlag`/`clearFlag`). Never saved. */
+  flagsVersion?: number
   /** Logged in on auth.phareim.no right now (the shell tells the engine). Not progress: never saved. */
   session: boolean
   /**
@@ -1626,6 +1631,9 @@ export interface GameState {
   explored?: Record<string, string>
   /** The hero's last place as explore.ts noted it (map and 2-tile square); nothing is looked at again until it changes. */
   exploreAt?: string
+  exploreMap?: string
+  exploreGx?: number
+  exploreGy?: number
   /** SLIP: seconds left of the world running slow (the hero at full pace). Never saved. */
   slow?: number
   /** An intertitle card up now. Never saved. */
@@ -1652,8 +1660,9 @@ export interface Input {
   aPress: boolean
   /** B (selected item). */
   bPress: boolean
-  /** Next item. */
+  /** Next item (or previous when `cycleBack` is set). */
   cycle: boolean
+  cycleBack?: boolean
   /** The dodge roll (L, C, the roll pad): pressed this frame. */
   rollPress?: boolean
   /** The jump of a side map (B on keys, the B pad on touch; up never jumps): pressed this frame, and held. */

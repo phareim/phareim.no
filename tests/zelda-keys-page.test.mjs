@@ -77,7 +77,7 @@ test('keys through the real input: the first ones, a change, a swap, what is ref
   assert.deepEqual([does('KeyJ'), Z.actionOf('KeyJ'), [...Z.codesOf('a')]], ['', 'sound', ['KeyF', 'KeyZ', 'Enter']])
   assert.equal(new Set(Object.values(Z.bindings())).size, Z.ACTIONS.length, 'one key, one action')
 
-  for (const code of ['Escape', 'Tab', 'Enter', 'KeyY', 'F5', 'AudioVolumeUp', 'PageUp', 'ArrowUp', 'Backspace', 'ControlLeft', 'MetaLeft', 'AltRight', 'Unidentified', '']) {
+  for (const code of ['Escape', 'Tab', 'Enter', 'F5', 'AudioVolumeUp', 'PageUp', 'ArrowUp', 'Backspace', 'ControlLeft', 'MetaLeft', 'AltRight', 'Unidentified', '']) {
     assert.deepEqual(Z.bindKey(Z.bindings(), 'a', code), { refused: true }, code)
   }
   assert.equal(press('KeyF', { ctrlKey: true }).a, false, 'a chord is the browser\'s')

@@ -52,7 +52,7 @@ import { standsIn } from '../standIns'
 import { DENSITY, fitDepth, makeCam, toGround, toScene, type Cam } from './camera'
 import { BVERT, createEngine, LVERT, VERT, type Engine, type Look } from './engine'
 import { rgb } from './gl'
-import { folkMix, folkRouter } from './folk'
+import { folkMix, folkRouter, folkTop } from './folk'
 import { furnitureAt, hasThing, LANDMARKS, thingKey, withThings } from './things'
 import { machineArt, machineKit, machineLooks, MACHINE_SCREENS, screenFit, withMachines } from './machines'
 import { kitsFor, realmArt as realmKit } from './frontierArt'
@@ -63,7 +63,7 @@ import { nightOf, skyGrade, type DayLook } from '../daylight'
 import { atlasBeyond, BEYOND, beyondTile, massifHeight } from '../beyond'
 import { createLands, type Lands } from './lands'
 import { buildLookMaterials, buildMaterials, materialId, stepLookMaterials, stepMaterials, type Material } from './materials'
-import { CLASSIC, GROUND, lumaOf, MOOD, realmLook, type Life, type RealmLook } from '../looks'
+import { CLASSIC, GROUND, lumaOf, MOOD, realmLook, type RealmLook } from '../looks'
 import { realmAir, realmLife } from './air'
 import { buildProps, COUNTER_TOP, stepProps, type PropAtlas, type PropKind, type PropSprite } from './props'
 import { puzzlePropOf, rollKind } from './puzzleProps'
@@ -87,12 +87,13 @@ const PILE_H = 0.4
 
 /** The lamp post whose glass is a street lamp's colour (`tiles.ts`; a realm's are `looks.ts` `MOOD.lamp`). */
 const LAMP_PROPS: Record<string, PropKind> = { '#ff4fb8': 'lampPink', '#3ff0ff': 'lampCyan', '#ffd23f': 'lampGold', '#ffb13f': 'lampAmber', '#c87ae0': 'lampViolet' }
-/** The life in the air of the frontier's maps without a realm look of their own (`air.ts` `realmLife`). */
-const FRONTIER_LIFE: readonly Life[] = ['birds', 'fish']
+/** Ground-flush / walkable landmarks that take architectural lighting, hero blob shadows, and AO instead of character rims. */
+const GROUND_LANDMARK = /^(?:fjord_(?:floe|edge)_|landing_(?:pier|breakwater)|fogstage_gangway|sporelight_(?:rootstair|glow_moss)|quarry_ramp_|underglow_ledge_|stillsand_island_)|(?:pier|boardwalk|bridge|deck|carpet|rug|stair|ramp|floe|gangway)/
 /** How far into its cycle a shooting star is, in seconds (`backdrop.ts` `streak`): it shows for the first `on` of them. */
 const streakOf = (k: { every: number; phase: number }, time: number) => (time + k.phase) % k.every
 /** Dithered fills for the visible beams, one per colour (a checker in the colour, hi-res px). */
 const beamPatterns = new Map<string, CanvasPattern | null>()
+let beamMatrix: DOMMatrix | null = null
 function beamPattern(g: G, color: string, zoom: number): CanvasPattern | null {
   let p = beamPatterns.get(color)
   if (p === undefined) {
@@ -105,7 +106,12 @@ function beamPattern(g: G, color: string, zoom: number): CanvasPattern | null {
     beamPatterns.set(color, p)
   }
   // (One cell of the checker is one hi-res px, however large a classic px is.)
-  if (p && typeof DOMMatrix !== 'undefined') p.setTransform(new DOMMatrix([1 / zoom, 0, 0, 1 / zoom, 0, 0]))
+  if (p && typeof DOMMatrix !== 'undefined') {
+    if (!beamMatrix) beamMatrix = new DOMMatrix()
+    const inv = 1 / zoom
+    beamMatrix.a = inv; beamMatrix.b = 0; beamMatrix.c = 0; beamMatrix.d = inv; beamMatrix.e = 0; beamMatrix.f = 0
+    p.setTransform(beamMatrix)
+  }
   return p
 }
 
@@ -208,7 +214,8 @@ export default function isoView(kit: Kit): View {
   const sendProps = (kits: string, machines = machinesIn) => {
     realmArt = kits
     machinesIn = machines
-    const art = kits ? Object.assign({}, ...kits.split('+').map(k => realmKit(k))) : undefined
+    // WeakMap-memoized kit merge (`withMachines`) preserves object identity for `withThings`'s cache.
+    const art = kits ? kits.split('+').reduce<ReturnType<typeof realmKit>>((acc, k) => withMachines(acc, realmKit(k)), undefined) : undefined
     propAtlas = withThings(buildProps(), withMachines(art, machineKit(machines)))
     engine.props(propAtlas.albedo, propAtlas.normal, propAtlas.w, propAtlas.h)
     // (The landmarks that cover classic scenery are counted again with the kits that are on the GPU now.)
@@ -282,10 +289,20 @@ export default function isoView(kit: Kit): View {
   const folkAtlas = makeCanvas(ATLAS * DENSITY, FOLK_ROWS * DENSITY)
   const hg = folkAtlas.getContext('2d')!
   hg.imageSmoothingEnabled = false
+  const folkNormAtlas = makeCanvas(ATLAS * DENSITY, 256)
+  const hng = folkNormAtlas.getContext('2d')!
+  hng.imageSmoothingEnabled = false
   let folkUsed = 0
-  const router = folkRouter(ag, hg, DENSITY)
+  const router = folkRouter(ag, hg, DENSITY, hng)
   /** Shots, sparks, the flash: over the lit scene, in hi-res px. */
   const fx = makeCanvas(1, 1)
+  const xg = fx.getContext('2d')!
+  let fxDirty = false
+  let fxHadPixels = false
+  for (const fn of ['fillRect', 'strokeRect', 'fill', 'stroke', 'drawImage', 'fillText', 'strokeText', 'putImageData'] as const) {
+    const orig = (xg[fn] as (...a: unknown[]) => unknown).bind(xg)
+    ;(xg as unknown as Record<string, unknown>)[fn] = (...a: unknown[]) => { fxDirty = true; return orig(...a) }
+  }
   const sky = makeCanvas(1, 1)
   let skyKey = ''
   let tilesKey = ''
@@ -759,7 +776,8 @@ export default function isoView(kit: Kit): View {
       const top = foot + up / (T * DENSITY)
       const l = -sp.ax * px
       const r = (sp.w - sp.ax) * px
-      quad(x, y, top, l, x, y, top, r, x, y, foot, r, x, y, foot, l, sp.x, sp.y + sp.top, sp.x + sp.w, sp.y + sp.top + up, 3, 4)
+      const groundFlat = kind.startsWith('thing:') && GROUND_LANDMARK.test(kind.slice(6))
+      quad(x, y, top, l, x, y, top, r, x, y, foot, r, x, y, foot, l, sp.x, sp.y + sp.top, sp.x + sp.w, sp.y + sp.top + up, groundFlat ? 6 : 3, 4)
     }
     stood.length = 0
     return { start, count: nv - start }
@@ -1134,7 +1152,11 @@ export default function isoView(kit: Kit): View {
     kit.setSpan((x1, y1, x2, y2) => ({ x: (x2 - x1) * P.ex.x + (y2 - y1) * P.ey.x, y: (x2 - x1) * P.ex.y + (y2 - y1) * P.ey.y }))
     ag.setTransform(1, 0, 0, 1, 0, 0)
     ag.clearRect(0, 0, ATLAS, Math.max(atlasUsed, 1))
-    if (folkUsed) { hg.setTransform(1, 0, 0, 1, 0, 0); hg.clearRect(0, 0, folkAtlas.width, folkUsed); folkUsed = 0 }
+    if (folkUsed) {
+      hg.setTransform(1, 0, 0, 1, 0, 0); hg.clearRect(0, 0, folkAtlas.width, folkUsed)
+      hng.setTransform(1, 0, 0, 1, 0, 0); hng.clearRect(0, 0, folkNormAtlas.width, Math.min(folkNormAtlas.height, folkUsed))
+      folkUsed = 0
+    }
     // The figures in this view's own art (`folk.ts`, the hero's `hero.ts`) take over from the classic sprites through
     // the middle of the turn, crossing in a stipple, about when the modelled hero does.
     const folk = par.figures !== 'classic' ? folkMix(k) : 0
@@ -1237,7 +1259,7 @@ export default function isoView(kit: Kit): View {
     // From the near corner to the far one, so what stands in front is drawn first and hides the rest early.
     for (let ty = R.y + R.h - 1; ty >= R.y; ty--) for (let tx = R.x + R.w - 1; tx >= R.x; tx--) {
       if (!inRoom(tx, ty)) continue
-      if (drawn && k >= 1 && tx >= 0 && tx < m.w && (covered.has(ty * m.w + tx) || (propped.has(ty * m.w + tx) && standsIn(m, ty * m.w + tx)))) {
+      if (drawn && rise >= 0.5 && tx >= 0 && tx < m.w && (covered.has(ty * m.w + tx) || (propped.has(ty * m.w + tx) && standsIn(m, ty * m.w + tx)))) {
         bare((tx - R.x) * T, (ty - R.y) * T, T, T)
         continue
       }
@@ -1521,12 +1543,8 @@ export default function isoView(kit: Kit): View {
       else if (it.big) large.push(it)
       else small.push(it)
     }
-    const bigTop = Math.ceil(small.length / smallPerRow) * SMALL.h
-    if (bigTop + Math.ceil(large.length / bigPerRow) * BIG.h > ATLAS) {
-      const hx = s.hero.x
-      const hy = s.hero.y
-      large.sort((a, b) => Math.hypot(a.x - hx, a.y - hy) - Math.hypot(b.x - hx, b.y - hy))
-    }
+    const needFolkH = Math.min(FOLK_ROWS, Math.max(128, Math.ceil((Math.ceil(small.length / smallPerRow) * SMALL.h + Math.ceil(large.length / bigPerRow) * BIG.h) / 128) * 128)) * DENSITY
+    if (folkNormAtlas.height < needFolkH) { folkNormAtlas.height = needFolkH; hng.imageSmoothingEnabled = false }
     let used = 1
     // (The hero's height on terrain, eased down off a ledge.)
     heroFoot = m.terrain ? heroFootEase(yawMap === m.id ? heroFoot : null, s, ui.paused ? 0 : dt) : null
@@ -1534,15 +1552,23 @@ export default function isoView(kit: Kit): View {
     standing.length = 0
     bearers.length = 0
     let ghost: { start: number; count: number } | null = null
+    let smallSlot = 0
+    let largeSlot = 0
+    let bigTop = 0
+    let largeSorted = false
     for (let n = 0; n < small.length + large.length; n++) {
       const big = n >= small.length
+      if (big && !largeSorted) {
+        largeSorted = true
+        bigTop = Math.ceil(smallSlot / smallPerRow) * SMALL.h
+        if (bigTop + Math.ceil(large.length / bigPerRow) * BIG.h > ATLAS) {
+          const hx = s.hero.x
+          const hy = s.hero.y
+          large.sort((a, b) => Math.hypot(a.x - hx, a.y - hy) - Math.hypot(b.x - hx, b.y - hy))
+        }
+      }
       const it = big ? large[n - small.length]! : small[n]!
-      const i = big ? n - small.length : n
       const C = big ? BIG : SMALL
-      const cellX = (i % (big ? bigPerRow : smallPerRow)) * C.w
-      const cellY = (big ? bigTop : 0) + Math.floor(i / (big ? bigPerRow : smallPerRow)) * C.h
-      if (cellY + C.h > ATLAS) continue
-      used = Math.max(used, cellY + C.h)
       const ay = (it.ay ?? it.y) + (it.foot ?? 0)
       // The beach tree: the painted one, a plant like the wood's (once the turn has the plants up; part 17).
       if (it.tree && green && flora?.sprites.visitor?.length) {
@@ -1572,16 +1598,22 @@ export default function isoView(kit: Kit): View {
           }
         }
       }
+      const i = big ? largeSlot : smallSlot
+      const cellX = (i % (big ? bigPerRow : smallPerRow)) * C.w
+      const cellY = (big ? bigTop : 0) + Math.floor(i / (big ? bigPerRow : smallPerRow)) * C.h
+      if (cellY + C.h > ATLAS) continue
+      if (big) largeSlot++; else smallSlot++
+      used = Math.max(used, cellY + C.h)
       // The item draws itself the classic way; its anchor lands on the cell's.
+      const baseTx = Math.round(cellX + C.ax - (it.x * T - bx))
+      const baseTy = Math.round(cellY + C.ay - (ay * T - by))
       ag.save()
       ag.beginPath()
       ag.rect(cellX + 1, cellY + 1, C.w - 2, C.h - 2)
       ag.clip()
-      ag.setTransform(1, 0, 0, 1, Math.round(cellX + C.ax - (it.x * T - bx)), Math.round(cellY + C.ay - (ay * T - by)))
-      // (The hero too, in its own art (`hero.ts`, part 21), unless the modelled hero is drawn instead. In the
-      // Steamhouse's robe it is the classic figure: the robe is painted on that card, and art behind it would show
-      // through it as a figure seen through a wall does.)
-      if (folk > 0 && cellY + C.h <= FOLK_ROWS && !(it.hero && (modelled || s.hero.robe))) router.begin(cellX, cellY, C.w, C.h, folk)
+      ag.setTransform(1, 0, 0, 1, baseTx, baseTy)
+      // (The hero too, in its own art (`hero.ts`, part 21, including the Steamhouse robe), unless the modelled hero is drawn instead.)
+      if (folk > 0 && cellY + C.h <= FOLK_ROWS && !(it.hero && modelled)) router.begin(cellX, cellY, C.w, C.h, folk, baseTx, baseTy, !!(it.hero && s.hero.robe))
       draw()
       const folkHit = router.end()
       if (folkHit) folkUsed = Math.max(folkUsed, (cellY + C.h) * DENSITY)
@@ -1684,6 +1716,7 @@ export default function isoView(kit: Kit): View {
       if (hasThing(id)) stand(thingKey(id), lm.x, lm.y, px, rise, lm.bob ? frame / (T * DENSITY) : 0)
     }
     if (drawn) for (const lm of def.isoLandmarks ?? []) {
+      if (lm.x < R.x - 9 || lm.x > R.x + R.w + 9 || lm.y < R.y - 9 || lm.y > R.y + R.h + 10) continue
       const tx = Math.floor(lm.x)
       const ty = Math.floor(lm.y)
       if (!inRoom(tx, ty)) continue
@@ -1755,13 +1788,56 @@ export default function isoView(kit: Kit): View {
     if (s.hook) drawHookChain(fg, s, bx, by, lights)
     drawLatchLines(fg, s, bx, by, time, reduced, lights)
     if (m.id === 'overworld') kit.lakeSun(fg, s, bx, by, reduced, bw, bh)
+    // Footprints in spore moss (glowing cyan) and snow (cool shadow): drawn onto the ground layer so foreground
+    // trees, roofs and giant mushrooms occlude them cleanly by depth instead of bleeding through on `fx` (Art 2.13).
+    if (!reduced && k > 0.5 && (par.air as boolean)) {
+      const printing = outdoors && (realm === 'spore' || realm === 'snow')
+      if (printMap !== m.id) { prints.length = 0; printMap = m.id }
+      if (printing && !ui.paused) {
+        const h = s.hero
+        for (let i = prints.length - 1; i >= 0; i--) { prints[i]!.t += dt; if (prints[i]!.t > (realm === 'snow' ? 5 : 2.2)) prints.splice(i, 1) }
+        if (h.act === 'walk' && !ui.attract && (h.vx || h.vy)) {
+          printT += dt
+          if (printT > 0.2) {
+            printT = 0
+            const n = Math.hypot(h.vx, h.vy) || 1
+            const side = prints.length % 2 ? 1 : -1
+            prints.push({ x: h.x - (h.vy / n) * 0.1 * side, y: h.y + 0.36 + (h.vx / n) * 0.1 * side, t: 0 })
+            if (prints.length > 16) prints.shift()
+          }
+        }
+      }
+      if (printing && prints.length) {
+        for (const p of prints) {
+          const px0 = Math.round(p.x * T - bx)
+          const py0 = Math.round(p.y * T - by)
+          if (px0 < -2 || py0 < -2 || px0 >= bw + 2 || py0 >= bh + 2) continue
+          if (realm === 'spore') {
+            const f = 1 - p.t / 2.2
+            fg.globalAlpha = 0.9 * f
+            fg.fillStyle = '#a8fff0'
+            fg.fillRect(px0 - 1, py0 - 1, 2, 2)
+            lights.push({ x: p.x, y: p.y, z: 0.05, r: 0.75, color: '#6ff6ff', a: 0.55 * f })
+          } else {
+            fg.globalAlpha = 0.7 * Math.min(1, (5 - p.t) / 1.5)
+            // Cool violet-indigo stays outside `fits(1, c)` on snow so `GROUND_FS` preserves the print.
+            fg.fillStyle = '#503a8a'
+            fg.fillRect(px0 - 1, py0 - 1, 2, 2)
+          }
+        }
+        fg.globalAlpha = 1
+      }
+    }
 
     // --- shots, sparks, the flash: over the lit scene ------------------------------------
-    if (fx.width !== sw || fx.height !== sh) { fx.width = sw; fx.height = sh }
-    const xg = fx.getContext('2d')!
+    if (fx.width !== sw || fx.height !== sh) { fx.width = sw; fx.height = sh; fxHadPixels = false }
     xg.imageSmoothingEnabled = false
-    xg.setTransform(1, 0, 0, 1, 0, 0)
-    xg.clearRect(0, 0, sw, sh)
+    if (fxHadPixels) {
+      xg.setTransform(1, 0, 0, 1, 0, 0)
+      xg.clearRect(0, 0, sw, sh)
+      fxHadPixels = false
+    }
+    fxDirty = false
     xg.setTransform(zoom, 0, 0, zoom, 0, 0)
     // The view's own camera in classic terms, for what is placed on the screen and not in the world.
     const vx = Math.round(c.x - vw / 2)
@@ -1791,9 +1867,8 @@ export default function isoView(kit: Kit): View {
       if (mood.flies) fireflies(vx, vy, Math.ceil(vw), Math.ceil(vh), reduced ? 0 : time, lights, xg, mood.flies.still ? 1 : kit.day('iso')?.fireflies ?? 1, mood.flies.color, mood.flies.light, mood.flies.count)
       for (const L of lights.splice(n)) loose.push({ ...L, x: L.x * T - vx, y: L.y * T - vy })
     }
-    // A realm's life: lanterns, glints, butterflies, birds, fish (in the world, where they are). The rest of the
-    // frontier has birds and fish.
-    const airLife = outdoors && !ui.attract && k > 0.5 ? mood ? mood.life : def.realm ? FRONTIER_LIFE : null : null
+    // Atmospheric accents (`lanterns`, `glints`): wildlife sprites are drawn by `../wildlife.ts`.
+    const airLife = outdoors && !ui.attract && k > 0.5 && mood && (mood.life.includes('lanterns') || mood.life.includes('glints')) ? mood.life : null
     if (airLife) {
       realmLife(xg, airLife, {
         place: (x, y, z) => { const p = toScene(cam, x, y, z); return { x: Math.round(p.x) / zoom, y: Math.round(p.y) / zoom } },
@@ -1839,7 +1914,7 @@ export default function isoView(kit: Kit): View {
     }
     kit.projectiles(xg, s, S1, (dx, dy) => ({ x: dx * P.ex.x + dy * P.ey.x, y: dx * P.ex.y + dy * P.ey.y }))
     // (The tough foes' and bosses' bars stand over this view's own figures, on terrain at the height their cards stand.)
-    kit.fx(xg, s, dt, S1, ui.paused, 1 - 0.5 * k, { art: folk, lift: m.terrain ? (x, y) => terrainFoot(m, x, y) : undefined })
+    kit.fx(xg, s, dt, S1, ui.paused, 1 - 0.5 * k, { art: folk, lift: m.terrain ? (x, y) => terrainFoot(m, x, y) : undefined, folkTop })
     // --- the air: dust at the hero's heels, sparks rising in the lamplight, leaves on the wind ----
     if (!reduced && k > 0.5 && (par.air as boolean)) {
       const h = s.hero
@@ -1866,34 +1941,6 @@ export default function isoView(kit: Kit): View {
         xg.fillRect(Math.round(p.x) / zoom, Math.round(p.y) / zoom, size / zoom, size / zoom)
       }
       for (const p of motes) dot(p.x, p.y, Math.max(0, p.z), p.t < p.life * 0.5 ? 2 : 1, p.color, 0.7 * (1 - p.t / p.life))
-      // Prints in the spore moss glow a while; in the snow they are dark, and stay longer.
-      const printing = outdoors && (realm === 'spore' || realm === 'snow')
-      if (printMap !== m.id) { prints.length = 0; printMap = m.id }
-      if (printing && !ui.paused) {
-        for (let i = prints.length - 1; i >= 0; i--) { prints[i]!.t += dt; if (prints[i]!.t > (realm === 'snow' ? 5 : 2.2)) prints.splice(i, 1) }
-        if (h.act === 'walk' && !ui.attract && (h.vx || h.vy)) {
-          printT += dt
-          if (printT > 0.2) {
-            printT = 0
-            const n = Math.hypot(h.vx, h.vy) || 1
-            const side = prints.length % 2 ? 1 : -1
-            prints.push({ x: h.x - (h.vy / n) * 0.1 * side, y: h.y + 0.36 + (h.vx / n) * 0.1 * side, t: 0 })
-            if (prints.length > 16) prints.shift()
-          }
-        }
-      }
-      if (printing) for (const p of prints) {
-        if (realm === 'spore') {
-          const f = 1 - p.t / 2.2
-          dot(p.x, p.y, 0, 3, '#8ffce0', 0.85 * f)
-          lights.push({ x: p.x, y: p.y, z: 0.05, r: 0.75, color: '#6ff6ff', a: 0.55 * f })
-        } else {
-          const p0 = toScene(cam, p.x, p.y)
-          xg.globalAlpha = 0.6 * Math.min(1, (5 - p.t) / 1.5)
-          xg.fillStyle = '#3a3a8a'
-          xg.fillRect(Math.round(p0.x) / zoom, Math.round(p0.y) / zoom, 3 / zoom, 2 / zoom)
-        }
-      }
       // A fire throws embers that wink out as they climb, and a pale smoke that goes higher. Only a real fire's
       // light (`Light.fire`), whatever its flicker; each keeps its own embers (hashed on where it burns).
       let fires = 0
@@ -2025,18 +2072,23 @@ export default function isoView(kit: Kit): View {
       let sum = outdoors ? 0.5 : 0.15
       for (let li = 0; li < nPlaced; li++) {
         const L = placed[li]!
+        const lr = L.r
         const lx = L.x - x
+        if (lx > lr || lx < -lr) continue
         const ly = L.y - y
-        const d = Math.hypot(lx, ly)
-        if (d >= L.r || d < 0.05) continue
-        const w = L.a * (1 - d / L.r) * (L.c[0] * 0.3 + L.c[1] * 0.59 + L.c[2] * 0.11)
+        if (ly > lr || ly < -lr) continue
+        const d2 = lx * lx + ly * ly
+        if (d2 >= lr * lr || d2 < 0.0025) continue
+        const d = Math.sqrt(d2)
+        const w = L.a * (1 - d / lr) * (L.c[0] * 0.3 + L.c[1] * 0.59 + L.c[2] * 0.11)
         dx += (lx / d) * w
         dy += (ly / d) * w
         sum += w
       }
       // Lit from all sides, the shadow is a pool under the feet; from one, it is long.
-      const co = Math.min(1, Math.hypot(dx, dy) / sum)
-      const n = Math.hypot(dx, dy) || 1
+      const lenD = Math.hypot(dx, dy)
+      const co = Math.min(1, lenD / sum)
+      const n = lenD || 1
       const ux = -dx / n
       const uy = -dy / n
       const len = tall * (0.25 + reach * 0.75 * co) * k
@@ -2062,11 +2114,11 @@ export default function isoView(kit: Kit): View {
     // The backdrop is painted in the view's own dusk; the hour moves its sun and stars and grades the rest.
     paintSky(outdoors ? (realm ?? (def.look === 'wild' ? 'wild' : 'coast')) : 'void', sw, sh, mood ? mood.sky[0] : own.skyTop as string, mood ? mood.sky[1] : own.skyHorizon as string, c.x * DENSITY, reduced ? 0 : time, day)
     const grade = day ? skyGrade(own.skyTop as string, own.skyHorizon as string, par.skyTop as string, par.skyHorizon as string) : null
-    engine.flat(flat)
-    engine.objs(objs)
+    engine.flat(flat, Math.min(flat.width, bw + 6), Math.min(flat.height, bh + 6))
+    engine.objs(objs, Math.min(objs.width, bw + 8), Math.min(objs.height, bh + 8))
     engine.atlas(atlas, atlasUsed)
-    if (folkUsed) engine.folk(folkAtlas, folkUsed)
-    engine.fx(fx)
+    if (folkUsed) engine.folk(folkAtlas, folkUsed, folkNormAtlas)
+    if (fxDirty) { engine.fx(fx); fxHadPixels = true }
     // The finish turns with the picture too: the classic view's scanlines thin out as this one comes in.
     const f0 = kit.finish('classic')
     const f1 = kit.finish('iso')
@@ -2147,7 +2199,7 @@ export default function isoView(kit: Kit): View {
       iris,
       veil: ui.attract ? [0, 0, 0, 0] : [heroAt.x, heroAt.y - 14 * zoom, s.hero.x * cam.dv[0] + (s.hero.y + 6 / T) * cam.dv[1], 38 * zoom * k],
       cast: moody ? [1 - 0.153 * 1, 1 - 0.459 * 1, 1 - 0.278 * 1] : [1, 1, 1],
-      W: scr.W, H: scr.H, hs, offX, offY, scanStep: scr.scale,
+      W: scr.W, H: scr.H, hs, offX, offY, scanStep: scr.scale, hasFx: fxDirty,
     })
     const g = scr.g
     g.setTransform(1, 0, 0, 1, 0, 0)

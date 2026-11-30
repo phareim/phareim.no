@@ -88,9 +88,13 @@ export function revealAround(s: GameState, def: Pick<MapDef, 'kind'>, w: number,
   if (s.demo || !charted(def)) return
   const hx = s.hero.x
   const hy = s.hero.y
-  const at = `${s.map.id}@${Math.floor(hx / 2)},${Math.floor(hy / 2)}`
-  if (s.exploreAt === at) return
-  s.exploreAt = at
+  const gx = Math.floor(hx / 2)
+  const gy = Math.floor(hy / 2)
+  if (s.exploreAt !== undefined && s.exploreMap === s.map.id && s.exploreGx === gx && s.exploreGy === gy) return
+  s.exploreAt = ''
+  s.exploreMap = s.map.id
+  s.exploreGx = gx
+  s.exploreGy = gy
   const { cw, ch } = chunkGrid(w, h)
   const x0 = Math.max(0, Math.floor((hx - SIGHT) / CHUNK))
   const y0 = Math.max(0, Math.floor((hy - SIGHT) / CHUNK))

@@ -23,7 +23,7 @@
  * the face's wounds are lost.
  */
 import type { Enemy, TileChar } from '../types'
-import { HERO_R, SPIN_TIME, SWORD_REACH, WINDUP } from '../types'
+import { ARC_REACH, HERO_R, SPIN_TIME, SWORD_REACH, WINDUP } from '../types'
 import { hitEnemy, hurtHero, type Ctx } from './combat'
 import { swingDur } from './hero'
 import { has, setFlag, solidTile, tileAt, type MapInfo } from './map'
@@ -179,7 +179,7 @@ function swatted(c: Ctx, p: { x: number; y: number }): boolean {
   const h = c.s.hero
   const dx = p.x - h.x
   const dy = p.y - h.y
-  const near = Math.hypot(dx, dy) <= SWORD_REACH + WEAVER.scribble.r
+  const near = Math.hypot(dx, dy) <= (c.s.inv.arc ? ARC_REACH : SWORD_REACH) + WEAVER.scribble.r
   if (h.spin) return near && h.spin.t < SPIN_TIME
   const sw = h.swing
   return !!sw && near && sw.t / swingDur(sw) >= WINDUP && inSideCut(h.dir, dx, dy, WEAVER.scribble.r)
@@ -225,7 +225,7 @@ function handClank(c: Ctx, e: Enemy) {
   // (The hand's own body, half a tile over the slot: the finger stands higher.)
   const y = f.y + WEAVER.up - 0.5
   const dy = y - h.y
-  if (Math.hypot(dx, dy) > SWORD_REACH + 0.4 || !inSideCut(h.dir, dx, dy, 0.4)) return
+  if (Math.hypot(dx, dy) > (c.s.inv.arc ? ARC_REACH : SWORD_REACH) + 0.4 || !inSideCut(h.dir, dx, dy, 0.4)) return
   sw.hit.push('hand')
   c.ev.push({ type: 'clank', x, y })
 }

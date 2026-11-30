@@ -178,20 +178,27 @@ function drawRift(g: G, p: Prop, x0: number, y0: number, tm: number, lights: Lig
   const cx = x0 + w / 2
   const cy = y0 + h / 2
   const breathe = 1 + Math.sin(tm * 1.7) * 0.06
-  for (let yy = -h / 2; yy < h / 2; yy++) {
-    const f = 1 - (2 * yy / h) ** 2
-    if (f <= 0) continue
-    const half = Math.sqrt(f) * (w / 2) * breathe
-    const y = Math.round(cy + yy)
-    g.fillStyle = '#3a0820'
-    g.fillRect(Math.round(cx - half - 2), y, Math.round(half * 2 + 4), 1)
-    g.fillStyle = '#8a1440'
-    g.fillRect(Math.round(cx - half), y, Math.round(half * 2), 1)
-    const inner = half * 0.72
-    for (let xx = -inner; xx < inner; xx += 2) {
-      const n = hash2(Math.round(xx + cx), y, Math.floor(tm * 12))
-      g.fillStyle = n < 0.33 ? '#cfc6ff' : n < 0.66 ? '#5a5285' : '#0b0616'
-      g.fillRect(Math.round(cx + xx), y, 2, 1)
+  const rx = (w / 2) * breathe
+  const ry = h / 2
+  const tick = Math.floor(tm * 12)
+  g.fillStyle = '#3a0820'
+  g.beginPath(); g.ellipse(cx, cy, rx + 2, ry, 0, 0, Math.PI * 2); g.fill()
+  g.fillStyle = '#8a1440'
+  g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill()
+  g.fillStyle = '#0b0616'
+  g.beginPath(); g.ellipse(cx, cy, rx * 0.72, ry, 0, 0, Math.PI * 2); g.fill()
+  // Static flecks batched into 2 passes instead of per-pixel fillStyle switches.
+  for (let pass = 0; pass < 2; pass++) {
+    g.fillStyle = pass === 0 ? '#cfc6ff' : '#5a5285'
+    for (let yy = -ry; yy < ry; yy++) {
+      const f = 1 - (yy / ry) ** 2
+      if (f <= 0) continue
+      const inner = Math.sqrt(f) * rx * 0.72
+      const y = Math.round(cy + yy)
+      for (let xx = -inner; xx < inner; xx += 2) {
+        const n = hash2(Math.round(xx + cx), y, tick)
+        if (pass === 0 ? n < 0.33 : (n >= 0.33 && n < 0.66)) g.fillRect(Math.round(cx + xx), y, 2, 1)
+      }
     }
   }
   lights.push({ x: p.x + (p.w ?? 6) / 2, y: p.y + (p.h ?? 2.5) / 2, r: 6, color: '#ff3b5c', a: 0.8 + 0.2 * Math.sin(tm * 1.7) })

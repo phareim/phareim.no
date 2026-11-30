@@ -8,7 +8,7 @@
  */
 import type { Enemy, MapState } from '../types'
 import { HERO_R } from '../types'
-import { hurtHero, type Ctx, type HitOpts } from './combat'
+import { hurtHero, type Ctx } from './combat'
 import { column, inBoxes, type Box } from './sandbag'
 import { rnd } from './util'
 
@@ -55,12 +55,9 @@ export function bardRule(c: Ctx, e: Enemy, blade: boolean): number | null {
   return null
 }
 
-/** After a blow that bit: it stays where it stands, and its mercy is short enough for the whole chain. */
-export function bardStruck(e: Enemy, opt?: HitOpts) {
+/** After a blow that bit: it stays where it stands (chain mercy comes from `combat.ts`). */
+export function bardStruck(e: Enemy) {
   e.knock = null
-  const mercy = opt?.chain ? 0.1 : 0.28
-  if (opt?.echo) e.echoInvuln = mercy
-  else e.invuln = mercy
 }
 
 /** The middles of the three bags' columns: the first at the hero's x (to the whole tile), the others where there is room. */

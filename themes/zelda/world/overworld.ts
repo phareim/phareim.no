@@ -171,10 +171,11 @@ export const OVERWORLD: MapDef = {
     ] }, tile: '-' },
     // BO, who plays in the RAINCHECK's show: the stolen last act (`q.act.*`).
     'Ș': { ent: { t: 'npc', id: 'q.act.busker', look: 'guitar', talk: [
+      { when: { flag: 'item:weightSources' }, lines: ['BO: VEGA GOT THE ORIGINAL ACT THREE BACK. EVEN BETTER THAN THE TAPE.'] },
       { when: { flag: 'q.act.done' }, lines: ['BO: THE SHOW HAS AN ENDING NOW. IT IS VERY SAD. GO AND SEE IT TWICE.'] },
       { lines: ["BO: I PLAY IN THE RAINCHECK'S SHOW. THE RAINCHECK IS A BLIMP, A FLYING THEATRE.", 'BO: OUR SHOW HAS NO ENDING. SOMEONE STOLE ACT THREE, SO I HUM THE GAP.', "BO: SHE IS MOORED IN FOGSTAGE, FAR WEST, PAST THE WILDWOOD'S DEEP WOODS.", 'BO: OUR OLD PROMPTER SAW EVERYTHING.'], set: 'q.act.heard' },
     ] }, tile: '-' },
-    'Ƥ': { ent: { t: 'npc', id: 'ferryman', look: 'guard', hide: { item: 'sword' }, talk: [{ lines: ['NO BLADE, NO BOAT.', 'YULE FJORD BITES.', 'THE KEEPER EAST OF TOWN HAS ONE.'] }] }, tile: '=' },
+    'Ƥ': { ent: { t: 'npc', id: 'ferryman', look: 'guard', hide: { item: 'sword' }, talk: [{ lines: ['FERRYMAN: NO BLADE, NO BOAT.', 'FERRYMAN: YULE FJORD BITES.', 'FERRYMAN: THE KEEPER EAST OF TOWN HAS ONE.'] }] }, tile: '=' },
     // ---- The gates into the lands (gates.ts): each warp's entry over there is `gate-<id>` ----
     'Ƨ': gateWarp('fell'),
     'Ɓ': { tile: 'S', ent: { t: 'sign', lines: ['↑ THE WOODS GATE: SETER FELL, AND THE COLD PAST IT.', 'A BOULDER HAS ROLLED INTO THE GATE.', 'GATE WARDEN ON DUTY.'] } },
@@ -183,7 +184,7 @@ export const OVERWORLD: MapDef = {
       tile: ',',
       ent: {
         t: 'npc', id: 'warden.woods', look: 'guard', hide: { item: 'sword' },
-        talk: [{ lines: ['WARDEN: SETER FELL IS UP THIS ROAD. GOATS, TROLLS AND WEATHER.', 'NOBODY GOES UP WITHOUT A BLADE. THE KEEPER, SOUTH OF THE WOODS, HAS ONE.'] }],
+        talk: [{ lines: ['WARDEN: SETER FELL IS UP THIS ROAD. GOATS, TROLLS AND WEATHER.', 'WARDEN: NOBODY GOES UP WITHOUT A BLADE. THE KEEPER, SOUTH OF THE WOODS, HAS ONE.'] }],
       },
     },
     'Ɗ': gateWarp('spore'),
@@ -192,7 +193,7 @@ export const OVERWORLD: MapDef = {
       tile: ',',
       ent: {
         t: 'npc', id: 'warden.market', look: 'guard', hide: { item: 'sword' },
-        talk: [{ lines: ['WARDEN: THE SPORELIGHT. MUSHROOMS THE SIZE OF HOUSES, AND THEY HOLD GRUDGES.', 'COME BACK WITH A BLADE. THE KEEPER, SOUTH-WEST OF HERE, HAS ONE.'] }],
+        talk: [{ lines: ['WARDEN: THE SPORELIGHT. MUSHROOMS THE SIZE OF HOUSES, AND THEY HOLD GRUDGES.', 'WARDEN: COME BACK WITH A BLADE. THE KEEPER, SOUTH-WEST OF HERE, HAS ONE.'] }],
       },
     },
     'Ɋ': gateWarp('sand'),
@@ -200,7 +201,7 @@ export const OVERWORLD: MapDef = {
       tile: ',',
       ent: {
         t: 'npc', id: 'warden.graves', look: 'guard', dir: 'left', hide: { item: 'sword' },
-        talk: [{ lines: ['WARDEN: STILLSAND IS PAST THIS WALL. I HAVE NEVER LOOKED. I LIKE IT THAT WAY.', 'NOBODY GOES THROUGH WITHOUT A BLADE. THE KEEPER, FAR SOUTH-WEST, HAS ONE.'] }],
+        talk: [{ lines: ['WARDEN: STILLSAND IS PAST THIS WALL. I HAVE NEVER LOOKED. I LIKE IT THAT WAY.', 'WARDEN: NOBODY GOES THROUGH WITHOUT A BLADE. THE KEEPER, FAR SOUTH-WEST, HAS ONE.'] }],
       },
     },
     'Ʉ': gateWarp('lawns'),
@@ -209,7 +210,7 @@ export const OVERWORLD: MapDef = {
       tile: ',',
       ent: {
         t: 'npc', id: 'warden.lake', look: 'guard', dir: 'left', hide: { item: 'sword' },
-        talk: [{ lines: ['WARDEN: RERUN ESTATES. NICE LAWNS. THE LAWNMOWERS MOW BACK.', 'NOT WITHOUT A BLADE, KID. THE KEEPER, WEST OF THE CROSSROADS, HAS ONE.'] }],
+        talk: [{ lines: ['WARDEN: RERUN ESTATES. NICE LAWNS. THE LAWNMOWERS MOW BACK.', 'WARDEN: NOT WITHOUT A BLADE, KID. THE KEEPER, WEST OF THE CROSSROADS, HAS ONE.'] }],
       },
     },
     // ---- The town ----
@@ -225,10 +226,10 @@ export const OVERWORLD: MapDef = {
         talk: [
           {
             when: { session: true },
-            lines: ['GUARD: EVENING. THE ROPE IS DOWN FOR YOU. GO RIGHT IN.', 'THE KIDS\' GAMES ARE INSIDE. NO TROUBLE FROM ME.'],
+            lines: ['GUARD: EVENING. THE ROPE IS DOWN FOR YOU. GO RIGHT IN.', 'GUARD: THE KIDS\' GAMES ARE INSIDE. NO TROUBLE FROM ME.'],
           },
           {
-            lines: ['GUARD: HOLD ON. THE VIP HALL IS FOR PEOPLE WITH AN ACCOUNT.', 'LOG IN AND THE ROPE COMES DOWN. THE CONSOLE IS RIGHT HERE.'],
+            lines: ['GUARD: HOLD ON. THE VIP HALL IS FOR PEOPLE WITH AN ACCOUNT.', 'GUARD: LOG IN AND THE ROPE COMES DOWN. THE CONSOLE IS RIGHT HERE.'],
             panel: 'account',
           },
         ],
@@ -263,16 +264,17 @@ export const OVERWORLD: MapDef = {
       ent: {
         t: 'npc', id: 'beach.smoker', look: 'smoker', dir: 'right',
         talk: [
+          { when: { flag: 'item:prism' }, lines: ['(A LONG, SLOW EXHALE.)', 'SMOKER: LOOK AT THAT. IT ALL WORKED OUT. SIT DOWN ANYWAY.'] },
           { when: { notFlag: 'item:sword' }, lines: ['(A LONG, SLOW EXHALE.)', 'SMOKER: EASY, LITTLE ONE. WHATEVER IT IS, IT CAN WAIT UNTIL THE SONG IS OVER.'] },
           { lines: ['(A LONG, SLOW EXHALE.)', 'SMOKER: A STATIC KING, YOU SAY? SIT DOWN A MINUTE. HE ISN\'T GOING ANYWHERE.'] },
         ],
       },
     },
     'ø': { tile: '-', ent: { t: 'npc', id: 'beach.guitar', look: 'guitar', dir: 'left', talk: [{ lines: ['GUITAR: I KNOW THREE CHORDS. THE SEA DOESN\'T MIND.'] }] } },
-    'Æ': { tile: '-', ent: { t: 'npc', id: 'beach.hippie1', look: 'hippie', dir: 'right', talk: [{ lines: ['HIPPIE: THE SUN HAS BEEN SETTING FOR THREE NIGHTS. BEST SUNSET I EVER SAW.'] }] } },
+    'Æ': { tile: '-', ent: { t: 'npc', id: 'beach.hippie1', look: 'hippie', dir: 'right', talk: [{ when: { flag: 'item:prism' }, lines: ['HIPPIE: IT FINALLY SET. GOOD FOR IT. WE WILL CATCH THE NEXT ONE.'] }, { lines: ['HIPPIE: THE SUN HAS BEEN SETTING FOR THREE NIGHTS. BEST SUNSET I EVER SAW.'] }] } },
     'Å': { tile: '-', ent: { t: 'npc', id: 'beach.hippie2', look: 'hippie', dir: 'left', talk: [{ lines: ['HIPPIE: THE ONE WITH THE RECORDS HAS PLAYED THE RADIO SINCE BEFORE THE SUN GOT STUCK. NOBODY HAS ASKED THEM TO STOP.'] }] } },
     'ü': { tile: '-', ent: { t: 'npc', id: 'beach.twirler', look: 'twirler', talk: [{ lines: ['DANCER: YOU DON\'T DANCE TO THIS. YOU LET IT DANCE YOU.'] }] } },
-    'é': { tile: '-', ent: { t: 'npc', id: 'beach.sleeper', look: 'sleeper', talk: [{ lines: ['ZZZ…', '(SOMEBODY HAS BUILT A SANDCASTLE ON THEIR STOMACH.)'] }] } },
+    'é': { tile: '-', ent: { t: 'npc', id: 'beach.sleeper', look: 'sleeper', talk: [{ lines: ['ZZZ...', '(SOMEBODY HAS BUILT A SANDCASTLE ON THEIR STOMACH.)'] }] } },
     '8': {
       ent: {
         t: 'npc', id: 'townkid', look: 'kid', wander: true,
@@ -281,11 +283,12 @@ export const OVERWORLD: MapDef = {
             when: { notFlag: 'item:sword' },
             lines: [
               'KID: NEW HERE? WALK UP TO ANYTHING THAT GLOWS AND PRESS {A}.',
-              "THE ARCADE IS WEST, ONE CABINET PER GAME. THE VIP HALL NEXT TO IT IS FOR PEOPLE WHO LOG IN. THE COAST ROAD, DOWN BY THE WATER, GOES EAST TO THE KEEPER'S HUT. THERE'S A JOB WAITING THERE.",
-              'PETTER LIVES RIGHT THERE, UNDER HIS NAME. HE LIKES VISITORS.',
+              'KID: THE ARCADE IS WEST, ONE CABINET PER GAME. THE VIP HALL IS NEXT TO IT.',
+              "KID: THE COAST ROAD GOES EAST TO THE KEEPER'S HUT. THERE'S A JOB WAITING THERE.",
+              'KID: PETTER LIVES RIGHT THERE, UNDER HIS NAME. HE LIKES VISITORS.',
             ],
           },
-          { lines: ['KID: IS THAT A REAL BLADE? DON\'T SWING IT AT THE CAT.', 'THE ARCADE IS WEST. PETTER LIVES UNDER HIS NAME.'] },
+          { lines: ['KID: IS THAT A REAL BLADE? DON\'T SWING IT AT THE CAT.', 'KID: THE ARCADE IS WEST. PETTER LIVES UNDER HIS NAME.'] },
         ],
       },
     },
@@ -305,7 +308,7 @@ export const OVERWORLD: MapDef = {
     ')': { tile: 'S', ent: { t: 'sign', lines: ['← THE WILDWOOD', 'THE THICKET HAS GROWN OVER THE ROAD AGAIN. YOU WOULD NEED A BLADE.'] } },
     J: { tile: 'S', ent: { t: 'sign', lines: ['THE NEON COAST.   ← SLEEPER NEWS   ↓ THE BEACH', "FOLLOW THE ROAD EAST TO THE KEEPER'S HUT."] } },
     u: { tile: 'S', ent: { t: 'sign', lines: ['THE FOUNTAIN. MAKE A WISH.', 'NO COINS, PLEASE. THOSE ARE FOR THE ARCADE.'] } },
-    v: { tile: 'S', ent: { t: 'sign', lines: ["THE KEEPER'S HUT: DOWN TO THE COAST, THEN EAST ALONG THE ROAD.", 'THE SUN WON\'T SET. THE KEEPER IS LOOKING FOR SOMEONE TO GO GET IT BACK.'] } },
+    v: { tile: 'S', ent: { t: 'sign', lines: ["THE KEEPER'S HUT: DOWN TO THE COAST, THEN EAST ALONG THE ROAD.", 'THE SUN WON\'T SET. THE KEEPER IS LOOKING FOR SOMEONE TO GO GET IT BACK.'], alt: { when: { item: 'prism' }, lines: ["THE KEEPER'S HUT: DOWN TO THE COAST, THEN EAST ALONG THE ROAD.", 'THE SUN SETS AGAIN. SOMEBODY GOT IT BACK.'] } } },
     // The viewfinder on the square, east of the fountain: a coin telescope that takes no coins. A turns the
     // world to its next view (`views.ts`: the shell's `view` panel opens nothing), so the views are found on foot too.
     'Ω': { tile: 'Z', ent: { t: 'exit', id: 'view', to: { panel: 'view' }, look: 'scope', label: 'VIEWFINDER', side: 'down' } },
@@ -321,8 +324,9 @@ export const OVERWORLD: MapDef = {
         t: 'exit', id: 'kata', to: { url: 'https://kata.phareim.no/?from=phareim' }, look: 'stall', art: 'kata', label: 'KODING KATA', side: 'down',
         lines: [
           'ADA: PSST. YOU LOOK LIKE SOMEONE WHO CAN WRITE A LOOP.',
-          'LINUS: SMALL PUZZLES IN JAVASCRIPT OR JAVA. PIXEL MONSTERS WANT TO BE SORTED, TIDIED AND MOVED, AND YOUR CODE DOES IT. THE TASKS ARE IN NORWEGIAN.',
-          '(THE COMPUTERS LOOK OLDER THAN THE TOWN. NONE OF THEM IS PLUGGED IN. ALL OF THEM ARE ON.)',
+          'LINUS: SMALL PUZZLES IN JAVASCRIPT OR JAVA. SORT, TIDY AND MOVE PIXEL MONSTERS WITH CODE.',
+          'LINUS: THE TASKS ARE IN NORWEGIAN.',
+          '(THE COMPUTERS LOOK OLDER THAN THE TOWN. NONE OF THEM ARE PLUGGED IN. ALL OF THEM ARE ON.)',
           'PULL UP A CHAIR?',
         ],
       },
@@ -338,8 +342,8 @@ export const OVERWORLD: MapDef = {
             when: { notFlag: 'item:sword' },
             lines: [
               'KEEPER: THERE YOU ARE. THE SUN HAS HUNG ON THE HORIZON FOR THREE NIGHTS NOW.',
-              'THE STATIC KING CRAWLED OUT OF THE OLD NEON SHRINE AND TOOK THE SUN PRISM.',
-              'OPEN THAT CHEST. THE BLADE INSIDE IS YOURS NOW.',
+              'KEEPER: THE STATIC KING CRAWLED OUT OF THE OLD NEON SHRINE AND TOOK THE SUN PRISM.',
+              'KEEPER: OPEN THAT CHEST. THE BLADE INSIDE IS YOURS NOW.',
             ],
           },
           {
@@ -361,8 +365,10 @@ export const OVERWORLD: MapDef = {
           {
             when: { flags: ['item:bombBag'], not: ['boss', 'gateShut'] },
             lines: [
-              'KEEPER: BOMBS! GOOD. THE SHRINE ROAD IS OPEN: THE HOLLOW GRAVES, THEN NORTH. BLAST THE RUBBLE AND FACE THE KING. MIND THE JELLIES. THEY BITE BACK.',
-              "KEEPER: THE STATIC COMES FROM THE WEST. THE OLD LAB IN THE WILDWOOD, PAST THE TOWN. THEY OPENED SOMETHING THERE THEY COULDN'T SHUT.",
+              'KEEPER: BOMBS! GOOD. THE SHRINE ROAD IS OPEN: HOLLOW GRAVES, THEN NORTH.',
+              'KEEPER: BLAST THE RUBBLE AND FACE THE KING. MIND THE JELLIES. THEY BITE BACK.',
+              'KEEPER: THE STATIC COMES FROM THE WEST, PAST THE TOWN IN THE WILDWOOD.',
+              "KEEPER: THEY OPENED SOMETHING AT THE OLD LAB THEY COULDN'T SHUT.",
               'KEEPER: SHUT IT AND THE SUN PRISM IS YOURS. KING FIRST OR DOOR FIRST, YOUR CALL.',
             ],
           },
@@ -376,6 +382,27 @@ export const OVERWORLD: MapDef = {
           {
             when: { notFlag: 'boss' },
             lines: ['KEEPER: THE DOOR IS SHUT! NOW TO THE SHRINE, NORTH OF THE HOLLOW GRAVES. MIND THE JELLIES. THEY BITE BACK.'],
+          },
+          {
+            when: { notFlag: 'item:prism' },
+            lines: [
+              'KEEPER: THE KING IS DOWN AND THE DOOR IS SHUT.',
+              'KEEPER: THE SUN PRISM WAITS IN THE SHRINE. GO GET IT.',
+            ],
+          },
+          {
+            when: { flag: 'maximizer' },
+            lines: [
+              'KEEPER: THE HUM UNDER THE SHRINE IS GONE. NEVER KNEW IT WAS THERE TILL IT STOPPED.',
+              'KEEPER: WELL DONE, KID. TWICE.',
+            ],
+          },
+          {
+            when: { flag: 'balance.seen' },
+            lines: [
+              'KEEPER: SO THE PEDESTAL WAS A LID. ALWAYS WONDERED WHY THE FLOOR WAS WARM.',
+              'KEEPER: SEVEN WEIGHTS. ONE IN EACH LAND PAST THE GATES. GO ON, THEN.',
+            ],
           },
           { lines: ['KEEPER: LOOK AT THAT SKY. WELL DONE, KID.'] },
         ],
@@ -401,7 +428,7 @@ export const OVERWORLD: MapDef = {
       },
     },
     'y': { ent: { t: 'npc', id: 'cat', look: 'cat', wander: true, talk: [{ lines: ['MRRROW.'] }] } },
-    '&': { tile: 'S', ent: { t: 'sign', lines: ['NIGHT MARKET. OPEN ALL NIGHT.', '(IT IS ALWAYS NIGHT.)'] } },
+    '&': { tile: 'S', ent: { t: 'sign', lines: ['NIGHT MARKET. OPEN ALL NIGHT.', '(IT IS ALWAYS NIGHT.)'], alt: { when: { item: 'prism' }, lines: ['NIGHT MARKET. OPEN ALL NIGHT.', '(AND ALL DAY. WE KEPT THE HABIT.)'] } } },
     // ---- Hollow Graves ----
     'V': { tile: '>', ent: { t: 'warp', to: 'shrine', entry: 'start' } },
     'W': { ent: { t: 'entry', id: 'shrine', dir: 'down' } },
@@ -409,8 +436,9 @@ export const OVERWORLD: MapDef = {
       ent: {
         t: 'npc', id: 'ghost', look: 'ghost', dir: 'left',
         talk: [
-          { when: { notFlag: 'item:bombBag' }, lines: ['GHOST: BOO. SORRY. HABIT.', 'THE SHRINE IS SEALED BY RUBBLE. ONLY A BLAST WILL MOVE IT.'] },
+          { when: { notFlag: 'item:bombBag' }, lines: ['GHOST: BOO. SORRY. HABIT.', 'GHOST: THE SHRINE IS SEALED BY RUBBLE. ONLY A BLAST WILL MOVE IT.'] },
           { when: { notFlag: 'gateShut' }, lines: ['GHOST: THE STATIC HUMS IN THE GROUND HERE, LIKE A DEAD CHANNEL.', 'GHOST: IT COMES FROM SOMEWHERE FAR WEST. A DOOR THAT WON\'T SHUT. THE KING IS ONLY THE FIRST THING THROUGH IT.'] },
+          { when: { flag: 'item:prism' }, lines: ['GHOST: DAYLIGHT AGAIN. TERRIBLE FOR THE COMPLEXION. NICE THOUGH.'] },
           { lines: ['GHOST: THE JELLIES SPARK WHEN STRUCK. ASK ME HOW I KNOW.'] },
         ],
       },

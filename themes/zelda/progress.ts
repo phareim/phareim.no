@@ -15,7 +15,7 @@ const STEPS: Array<{ short: string; hint: string }> = [
   { short: 'THE BLADE', hint: "OPEN THE CHEST BY THE KEEPER'S HUT." },
   { short: 'THE BOMB BAG', hint: 'SEARCH WHISPER WOODS, NORTH OF HOME, FOR SOMETHING THAT GOES BOOM.' },
   { short: 'THE WILDWOOD', hint: "CUT INTO THE WILDWOOD, WEST OF TOWN ALONG THE SHORE. SOMEONE HIDES IN THE BRAMBLES. MOSSA KNOWS WHAT SHE LIKES. (OR GO FOR THE KING: THE SHRINE IS NORTH OF THE HOLLOW GRAVES.)" },
-  { short: 'THE HOOK', hint: 'THE LAB IS NORTH OF THE CAMP. LUNA MOVES THE BLOCK; THE POWER IS DOWNSTAIRS; THE LLAMA HAS THE HOOK.' },
+  { short: 'THE HOOK', hint: 'THE LAB IS NORTH OF THE CAMP. THE DOOR IS BLOCKED AND THE POWER IS OUT.' },
   { short: 'MISTRAL', hint: "THE BIG KEY IS IN THE LAB'S COOLANT VAULT. MISTRAL WAITS NORTH OF THE HUB." },
   { short: 'THE ARC BLADE', hint: 'CROSS THE RAVINE TO THE DEEP LAB. THE VAULT LISTENS FOR A WORD.' },
   { short: 'GEMINI', hint: 'FIND THE STAIRS UNDER THE VINES. GEMINI GUARDS THE GATE. SHUT IT.' },
@@ -33,11 +33,14 @@ const KING = 10
 const GATE = 6
 const PRISM = 11
 
+/** The two rubble tiles ('R') blocking the Shrine entrance in Hollow Graves (`overworld.ts`, row 4 cols 97-98). */
+const SHRINE_RUBBLE_FLAGS = new Set(['bomb:overworld:513', 'bomb:overworld:514'])
+
 /** Which of the twelve are done. The prism needs the king down and the Gate shut. */
 function doneSteps(inv: Inventory, flags: readonly string[], mapId: string): boolean[] {
   const has = (f: string) => flags.includes(f)
   const king = has('boss')
-  const inShrine = mapId === 'shrine' || flags.some(f => f.startsWith('bomb:overworld:'))
+  const inShrine = mapId === 'shrine' || flags.some(f => SHRINE_RUBBLE_FLAGS.has(f))
   return [
     inv.sword,
     inv.bombBag,

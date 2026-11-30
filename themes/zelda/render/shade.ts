@@ -110,9 +110,12 @@ export function blobOf(x: number, y: number, tall: number, wide: number, lights:
   let sum = sun ? 0.5 : 0.15
   for (const L of lights) {
     const lx = L.x - x
+    if (lx >= L.r || lx <= -L.r) continue
     const ly = L.y - y
-    const d = Math.hypot(lx, ly)
-    if (d >= L.r || d < 0.75) continue
+    if (ly >= L.r || ly <= -L.r) continue
+    const d2 = lx * lx + ly * ly
+    if (d2 >= L.r * L.r || d2 < 0.5625) continue
+    const d = Math.sqrt(d2)
     const w = Math.max(0, Math.min(1, L.a)) * (1 - d / L.r) * luma(L.color)
     dx += (lx / d) * w
     dy += (ly / d) * w
@@ -207,6 +210,7 @@ export function createShade(world: World): Shade {
     const ty0 = Math.max(0, castWin.y - reach)
     const tx1 = Math.min(f.w, castWin.x + castWin.w + reach)
     const ty1 = Math.min(f.h, castWin.y + castWin.h + reach)
+    g.beginPath()
     for (let y = ty0; y < ty1; y++) for (let x = tx0; x < tx1; x++) {
       const h = f.height[y * f.w + x]!
       if (h <= 0) continue
@@ -215,51 +219,25 @@ export function createShade(world: World): Shade {
       const oy = vy * h
       const x0 = (x - castWin.x) * T
       const y0 = (y - castWin.y) * T
-      g.beginPath()
-      for (const [ax, ay, bx, by] of [[0, 0, T, 0], [T, 0, T, T], [T, T, 0, T], [0, T, 0, 0]] as const) {
-        g.moveTo(x0 + ax, y0 + ay)
-        g.lineTo(x0 + bx, y0 + by)
-        g.lineTo(x0 + bx + ox, y0 + by + oy)
-        g.lineTo(x0 + ax + ox, y0 + ay + oy)
-        g.closePath()
-      }
+      g.moveTo(x0, y0); g.lineTo(x0 + T, y0); g.lineTo(x0 + T + ox, y0 + oy); g.lineTo(x0 + ox, y0 + oy); g.closePath()
+      g.moveTo(x0 + T, y0); g.lineTo(x0 + T, y0 + T); g.lineTo(x0 + T + ox, y0 + T + oy); g.lineTo(x0 + T + ox, y0 + oy); g.closePath()
+      g.moveTo(x0 + T, y0 + T); g.lineTo(x0, y0 + T); g.lineTo(x0 + ox, y0 + T + oy); g.lineTo(x0 + T + ox, y0 + T + oy); g.closePath()
+      g.moveTo(x0, y0 + T); g.lineTo(x0, y0); g.lineTo(x0 + ox, y0 + oy); g.lineTo(x0 + ox, y0 + T + oy); g.closePath()
       g.rect(x0 + ox, y0 + oy, T, T)
-      g.fill('nonzero')
     }
-    // Hard pixels: a shadow's edge is a stair, not a blur.
-    const img = g.getImageData(0, 0, W, H)
-    const d = img.data
-    for (let i = 3; i < d.length; i += 4) d[i] = d[i]! >= 128 ? 255 : 0
-    g.putImageData(img, 0, 0)
+    g.fill('nonzero')
     return cast
   }
 
-  function blob(g: G, b: Blob, cx: number, cy: number, vw: number, vh: number) {
+  function addBlob(g: G, b: Blob, cx: number, cy: number, vw: number, vh: number) {
     const px = b.x * T - cx
     const py = b.y * T - cy
-    const L = b.long * T
-    const Wd = b.wide * T
-    const ext = Math.max(L, Wd)
-    const x0 = Math.max(0, Math.floor(px - ext))
-    const x1 = Math.min(vw - 1, Math.ceil(px + ext))
-    const y0 = Math.max(0, Math.floor(py - ext))
-    const y1 = Math.min(vh - 1, Math.ceil(py + ext))
-    const lim = BLOB_EDGE * BLOB_EDGE
-    for (let y = y0; y <= y1; y++) {
-      let from = -1
-      for (let x = x0; x <= x1 + 1; x++) {
-        let inside = false
-        if (x <= x1) {
-          const qx = x + 0.5 - px
-          const qy = y + 0.5 - py
-          const a = (qx * b.ux + qy * b.uy) / L
-          const c = (-qx * b.uy + qy * b.ux) / Wd
-          inside = a * a + c * c < lim
-        }
-        if (inside && from < 0) from = x
-        else if (!inside && from >= 0) { g.fillRect(from, y, x - from, 1); from = -1 }
-      }
-    }
+    const rx = b.long * T * BLOB_EDGE
+    const ry = b.wide * T * BLOB_EDGE
+    const ext = Math.max(rx, ry)
+    if (px + ext < 0 || px - ext > vw || py + ext < 0 || py - ext > vh) return
+    g.moveTo(px + b.ux * rx, py + b.uy * rx)
+    g.ellipse(px, py, rx, ry, Math.atan2(b.uy, b.ux), 0, Math.PI * 2)
   }
 
   return {
@@ -287,6 +265,7 @@ export function createShade(world: World): Shade {
       const ty0 = Math.max(0, Math.floor(cy / T) - 3)
       const tx1 = Math.min(m.w - 1, Math.floor((cx + vw) / T) + 3)
       const ty1 = Math.min(m.h - 1, Math.floor((cy + vh) / T) + 3)
+      g.beginPath()
       for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
         if (f.kind[ty * m.w + tx] !== 2) continue
         const t = m.tiles[ty * m.w + tx]!
@@ -294,7 +273,7 @@ export function createShade(world: World): Shade {
         // (A view block casts only while it is up.)
         if (isViewBlock(t!) && !blockUp(t!, m.view)) continue
         const tree = t === 'T'
-        blob(g, blobOf(tx + 0.5, ty + 1 - FOOT / T, tree ? 1.4 : 0.9, tree ? 0.42 : 0.22, lights, sun, reach), cx, cy, vw, vh)
+        addBlob(g, blobOf(tx + 0.5, ty + 1 - FOOT / T, tree ? 1.4 : 0.9, tree ? 0.42 : 0.22, lights, sun, reach), cx, cy, vw, vh)
       }
       // People and things: at their feet.
       const tiles = m.tiles
@@ -303,8 +282,9 @@ export function createShade(world: World): Shade {
         if (it.hero && s.hero.act === 'fall') continue
         const ay = (it.ay ?? it.y) + (it.foot ?? 0)
         if (it.x * T - cx < -3 * T || it.x * T - cx > vw + 3 * T || ay * T - cy < -3 * T || ay * T - cy > vh + 3 * T) continue
-        blob(g, blobOf(it.x, ay - 0.1, 0.85, it.big ? 0.4 : 0.26, lights, sun, reach), cx, cy, vw, vh)
+        addBlob(g, blobOf(it.x, ay - 0.1, 0.85, it.big ? 0.4 : 0.26, lights, sun, reach), cx, cy, vw, vh)
       }
+      g.fill()
       // A mass's own picture takes no shadow: the light there is the art's. A tree's crown reaches over its tile's edge.
       for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
         const k = f.kind[ty * m.w + tx]

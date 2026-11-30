@@ -144,6 +144,10 @@ const NEEDLE = ramp('#100a24', '#1a1238', '#281c50', '#3a286a', '#523a88', '#6e5
 const RUST = ramp('#160a0a', '#2a1210', '#441e18', '#642c20', '#88402a', '#ac5a38', '#d4844e')
 const OAK = ramp('#0c2020', '#10342c', '#164c34', '#22683c', '#348a44', '#5cb050', '#a0d870')
 const CHERRY = ramp('#2a0a24', '#4a1238', '#701e52', '#982e6c', '#c04888', '#e070a8', '#ffb0d4')
+const BIRCH_LEAF = ramp('#142818', '#224420', '#386428', '#568632', '#82aa40', '#b4c652', '#e4dc74')
+const BIRCH_GOLD = ramp('#221c10', '#423418', '#685020', '#927028', '#bc9434', '#deb84a', '#f8dc78')
+const JUNIPER = ramp('#0c1e1e', '#14302a', '#1e4638', '#2c6044', '#407c52', '#649e64', '#94c07c')
+const BIRCH_BARK = ramp('#26222c', '#4a4652', '#74707c', '#9e9aa4', '#c4c0c8', '#e2dfe6', '#f8f6fa')
 
 const REALM_FLORA: Record<RealmLook, Look> = {
   snow: {
@@ -180,6 +184,12 @@ const REALM_FLORA: Record<RealmLook, Look> = {
     shrub: ramp('#10200c', '#1a3412', '#2a4c18', '#406a20', '#5e8c2c', '#88b43c', '#c0dc60'),
     bark: BARK, grass: ramp('#0e2a1a', '#14482a', '#1e6a38', '#2e8c44', '#56b85a', '#b4f08c'),
     frond: blend(TEAL, LIME, 0.65), stem: HUSK, husk: HUSK, barkTop: 4, stemTop: 4, rim: rgb('#ff7ab0'), hot: rgb('#ffd08a'), dense: 1, glow: null,
+  },
+  seter: {
+    leaf: [BIRCH_LEAF, BIRCH_LEAF, BIRCH_GOLD, JUNIPER],
+    shrub: ramp('#162418', '#243c22', '#3a582e', '#54783c', '#74984c', '#9cba64', '#cad884'),
+    bark: BIRCH_BARK, grass: ramp('#243018', '#425624', '#687e32', '#94a644', '#c8c45c', '#f4e88c'),
+    frond: BIRCH_LEAF, stem: BIRCH_BARK, husk: HUSK, barkTop: 5, stemTop: 5, rim: rgb('#ffb85c'), hot: rgb('#fff0a8'), dense: 0.95, glow: null,
   },
 }
 Object.assign(LOOKS, REALM_FLORA)
@@ -1117,10 +1127,161 @@ function huddles(p: Plot, R: () => number, mass: Lobe, n: number, c: Neon, rows:
 const CROWN_SHADE: Shade = { mid: 3.2, mass: 2, bough: 1.95, belly: 0.55, under: 0.58, bellyAt: 0.42 }
 const BUSH_SHADE: Shade = { mid: 3.8, mass: 2, bough: 1.5, belly: 0.4, under: 0.95, bellyAt: 0.66 }
 
-function paintTree(L: Look, v: number, seed: number): Cut {
+/**
+ * Giant mushroom tree for Sporelight (`form: 'cap'`): organic domed cap with gentle scalloped rim, ribbed
+ * bioluminescent gill underside, glowing cap speckles, and a curved tapered fungal stem so procedural woods
+ * harmonize with Sporelight's Codex giant mushrooms.
+ */
+function paintMushroom(L: Look, v: number, seed: number, W: number, H: number, scale: number): Cut {
   const R = seeded(seed)
+  const p = plot(W, H, [L.leaf[v], L.bark])
+  const cx = W / 2
+  const foot = H - 4
+  const lean = [2.2, -2.5, 2.8, -1.8][v]! * scale
+  const stemH = Math.round([25, 29, 21, 20][v]! * scale)
+  const bottom = foot - stemH
+  const rBase = [5.2, 4.4, 5.8, 4.1][v]! * scale
+  const rNeck = [2.9, 2.4, 3.3, 2.3][v]! * scale
+
+  // Curved tapered stem (smooth quadratic arc from bulbous base up into the gill cavity).
+  const midX = cx + lean * 1.45
+  const midY = foot - stemH * 0.48
+  const topX = cx + lean
+  const topY = bottom + 2 * scale
+  const segs = 6
+  let px0 = cx
+  let py0 = foot - 1.5
+  let pr0 = rBase
+  for (let s = 1; s <= segs; s++) {
+    const t = s / segs
+    const omt = 1 - t
+    const px1 = omt * omt * cx + 2 * omt * t * midX + t * t * topX
+    const py1 = omt * omt * (foot - 1.5) + 2 * omt * t * midY + t * t * topY
+    const pr1 = rBase + (rNeck - rBase) * Math.pow(t, 0.72)
+    limb(p, px0, py0, pr0, px1, py1, pr1, 15 + (1 - t) * 0.6, 1, { cap: L.barkTop, shade: bottom + stemH * 0.36 })
+    px0 = px1; py0 = py1; pr0 = pr1
+  }
+  // Bulbous fungal base and subtle veil collar ring.
+  clump(p, cx, foot - 2.4 * scale, rBase * 1.12, 3.0 * scale, 15.8, 2.5, 1, -0.05)
+  const ringT = 0.66
+  const rxC = (1 - ringT) * (1 - ringT) * cx + 2 * (1 - ringT) * ringT * midX + ringT * ringT * topX
+  const ryC = (1 - ringT) * (1 - ringT) * (foot - 1.5) + 2 * (1 - ringT) * ringT * midY + ringT * ringT * topY
+  const rrC = rNeck * 1.28
+  limb(p, rxC - rrC * 0.55, ryC, 1.3 * scale, rxC + rrC * 0.55, ryC + 0.6, 1.2 * scale, 16.5, 1, { cap: L.barkTop + 1, lift: 0.6 })
+
+  // Domed cap & ribbed gill underside.
+  const capCx = topX
+  const capRx = [19, 15.5, 22.5, 13.5][v]! * scale
+  const capRy = [13, 14.5, 11.2, 11][v]! * scale
+  const capCy = bottom - 0.5 * scale
+  const gCy = capCy + 1.8 * scale
+  const gRx = capRx * 0.94
+  const gRy = capRy * 0.42
+  const gillMask = new Uint8Array(W * H)
+  const gillRib = new Float32Array(W * H)
+  const capId = ++p.parts
+  const gillId = ++p.parts
+  const topStep = p.ramps[0].length - 1
+
+  // 1. Ribbed gill underside (behind front lip of cap, in front of upper stem).
+  for (let y = Math.floor(gCy - gRy); y <= Math.ceil(gCy + gRy); y++) {
+    for (let x = Math.floor(capCx - gRx); x <= Math.ceil(capCx + gRx); x++) {
+      if (x < 0 || y < 0 || x >= W || y >= H) continue
+      const gx = (x + 0.5 - capCx) / gRx
+      const gy = (y + 0.5 - gCy) / gRy
+      const d2 = gx * gx + gy * gy
+      if (d2 > 1) continue
+      const ang = Math.atan2(gy * 1.35, gx)
+      const rib = 0.5 + 0.5 * Math.cos(ang * (14 + (v % 2) * 4))
+      const edgeF = Math.sqrt(d2)
+      const z = 19.2 + gy * 1.5
+      if (put(p, x, y, z, 0, gx * 0.35, -0.45, 0.82, gillId, 0, 0, 2.2 + edgeF * 1.6)) {
+        const i = y * W + x
+        gillMask[i] = 1
+        gillRib[i] = edgeF * 0.72 + rib * 0.28
+      }
+    }
+  }
+
+  // 2. Smooth organic domed cap with scalloped lower lip.
+  const bell = v === 1 ? 0.16 : v === 2 ? -0.08 : 0.04
+  for (let y = Math.floor(capCy - capRy - 2); y <= Math.ceil(capCy + capRy * 0.38 + 2); y++) {
+    for (let x = Math.floor(capCx - capRx - 1); x <= Math.ceil(capCx + capRx + 1); x++) {
+      if (x < 0 || y < 0 || x >= W || y >= H) continue
+      const dx = (x + 0.5 - capCx) / capRx
+      if (Math.abs(dx) >= 1) continue
+      const arch = Math.sqrt(1 - dx * dx)
+      const yTop = capCy - capRy * Math.pow(arch, 0.82 - bell)
+      const wave = Math.sin(dx * 5.4 + v * 1.9) * 0.85 * scale * (1 - dx * dx * 0.5)
+      const yRim = capCy + (1 - dx * dx * 0.74) * (capRy * 0.22) + wave
+      if (y + 0.5 < yTop || y + 0.5 > yRim) continue
+      const ey = clamp((y + 0.5 - capCy) / capRy, -1, 0.35)
+      const nx = dx * 0.86
+      const ny = -ey * 0.82 + 0.24
+      const nz = Math.sqrt(Math.max(0.1, 1 - Math.min(0.92, nx * nx * 0.72 + Math.max(0, -ey) * Math.max(0, -ey) * 0.5)))
+      const nl = Math.hypot(nx, ny, nz) || 1
+      const lam = (nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) / nl
+      // Gently lift the lower rim where the glowing gills bounce light up.
+      const rimGlow = clamp((y + 0.5 - (yRim - 2.6 * scale)) / (2.6 * scale), 0, 1) * 0.65
+      const tone = clamp(2.35 + lam * 3.1 + rimGlow, 1.1, topStep + 0.6)
+      const z = 22.5 + arch * capRy * 0.45 + (y - capCy) * 0.12
+      if (put(p, x, y, z, 0, nx, ny, nz, capId, 0, 0, tone)) gillMask[y * W + x] = 0
+    }
+  }
+
+  ink(p, { outline: 'in', shadow: 2, gamma: 1.2, merge: [0] })
+
+  // Paint ribbed bioluminescent gills cleanly (preserving outer dark outline).
+  const glow = L.glow ?? CYAN
+  const spotTone = v % 2 === 1 ? { deep: rgb('#8a42c8'), main: rgb('#c87ae0'), light: rgb('#f0b8ff'), core: rgb('#fff4ff') } : glow
+  for (let i = 0; i < W * H; i++) {
+    if (!gillMask[i] || p.z[i] === NONE) continue
+    const g = gillRib[i]!
+    p.fix[i] = packed(p.ix[i] === 0 ? glow.deep : g > 0.72 ? glow.light : g > 0.42 ? glow.main : glow.deep)
+  }
+
+  // Soft bioluminescent cap speckles (foreshortened ellipses distributed across the dome).
+  const spotCount = 6 + (v % 3) * 2
+  const placedSpots: Array<[number, number, number]> = []
+  for (let tries = 0; tries < 48 && placedSpots.length < spotCount; tries++) {
+    const sx = (R() - 0.5) * 1.48
+    const sy = -0.15 - R() * 0.68
+    if (sx * sx + sy * sy > 0.74) continue
+    const x0 = Math.round(capCx + sx * capRx)
+    const y0 = Math.round(capCy + sy * capRy)
+    const rSpot = (1.3 + R() * 1.2) * scale
+    if (placedSpots.some(([ox, oy, or]) => Math.hypot(ox - x0, oy - y0) < (or + rSpot) * 1.75)) continue
+    let ok = true
+    const rxS = rSpot * (1 - Math.abs(sx) * 0.25)
+    const ryS = rSpot * (0.68 + (1 + sy) * 0.22)
+    for (let oy = -Math.ceil(ryS) - 1; oy <= Math.ceil(ryS) + 1 && ok; oy++) {
+      for (let ox = -Math.ceil(rxS) - 1; ox <= Math.ceil(rxS) + 1 && ok; ox++) {
+        const xx = x0 + ox
+        const yy = y0 + oy
+        const i = yy * W + xx
+        if (xx < 1 || yy < 1 || xx >= W - 1 || yy >= H - 1 || p.z[i] === NONE || p.ramp[i] !== 0 || gillMask[i] || p.ix[i] === 0) ok = false
+      }
+    }
+    if (!ok) continue
+    placedSpots.push([x0, y0, rSpot])
+    const bright = sx < 0.15
+    for (let oy = -Math.ceil(ryS); oy <= Math.ceil(ryS); oy++) {
+      for (let ox = -Math.ceil(rxS); ox <= Math.ceil(rxS); ox++) {
+        const d2 = (ox / rxS) * (ox / rxS) + (oy / ryS) * (oy / ryS)
+        if (d2 > 1) continue
+        const i = (y0 + oy) * W + x0 + ox
+        p.fix[i] = packed(d2 < 0.28 && bright ? spotTone.core : d2 < 0.65 ? spotTone.light : spotTone.main)
+      }
+    }
+  }
+  return cut(p, cx, foot)
+}
+
+function paintTree(L: Look, v: number, seed: number): Cut {
   const W = 64
   const H = 72
+  if (L.form === 'cap') return paintMushroom(L, v, seed, W, H, 1)
+  const R = seeded(seed)
   const p = plot(W, H, [L.leaf[v], L.bark])
   const cx = 32
   const foot = H - 4
@@ -1130,7 +1291,7 @@ function paintTree(L: Look, v: number, seed: number): Cut {
   const bottom = foot - bare
   const c = crownForm(formOf(L, TREES, v), R, cx + lean, bottom, 0.94)
   underside(p, c.mass, bottom, 2.5)
-  const toes = trunk(p, cx, foot, bottom - 4, [4.3, 3.4, 5, 3.8][v]! * girthOf(L), [3.1, 2.5, 3.5, 2.8][v]! * girthOf(L), lean, 1, 15, bottom + bare * 0.4, L.barkTop, ROOTS[v], L.form === 'cap' ? 0.3 : 2.7)
+  const toes = trunk(p, cx, foot, bottom - 4, [4.3, 3.4, 5, 3.8][v]! * girthOf(L), [3.1, 2.5, 3.5, 2.8][v]! * girthOf(L), lean, 1, 15, bottom + bare * 0.4, L.barkTop, ROOTS[v], 2.7)
   crown(p, R, c, 3.3 / Math.sqrt(L.dense), 0, CROWN_SHADE)
   plug(p, 0, bottom - 3)
   ink(p, { outline: 'in', shadow: 3, gamma: 1.25, crease: 1.7, merge: [0] })
@@ -1140,14 +1301,15 @@ function paintTree(L: Look, v: number, seed: number): Cut {
   rimLight(p, L, 0, c.mass, 2)
   if (v === 3 && !L.glow) huddles(p, R, c.mass, 6, PINK, CROSS, 6, [0.25, -0.45, 0.05])
   if (L.glow && v % 2 === 1) huddles(p, R, c.mass, 4, L.glow, GLOW, 3, [0.3, 0.25, 0.25])
-  if (L.frost || L.form === 'cap') realmFinish(p, L, Math.round(c.mass.cy + c.mass.ry * 0.35), bottom)
+  if (L.frost) realmFinish(p, L, Math.round(c.mass.cy + c.mass.ry * 0.35), bottom)
   return cut(p, cx, foot)
 }
 
 function paintCanopy(L: Look, v: number, seed: number): Cut {
-  const R = seeded(seed)
   const W = 76
   const H = 90
+  if (L.form === 'cap') return paintMushroom(L, v, seed, W, H, 1.22)
+  const R = seeded(seed)
   const p = plot(W, H, [L.leaf[v], L.bark])
   const cx = 38
   const foot = H - 4
@@ -1160,7 +1322,7 @@ function paintCanopy(L: Look, v: number, seed: number): Cut {
   const c = crownForm(formOf(L, CANOPIES, v), R, cx + lean, bottom, (v === 1 ? 1 : 0.93) * grow, (v === 1 ? 0.95 : 1) * grow)
   underside(p, c.mass, bottom, 3)
   // No two of them have the same girth, so a row of them is not a fence.
-  const toes = trunk(p, cx, foot, bottom - 5, [5.4, 4.5, 6.4, 5][v]! * girthOf(L), [4.2, 3.5, 4.9, 3.8][v]! * girthOf(L), lean, 1, 17, bottom + bare * 0.4, L.barkTop, ROOTS[(v + 2) % 4], L.form === 'cap' ? 0.3 : 3.4)
+  const toes = trunk(p, cx, foot, bottom - 5, [5.4, 4.5, 6.4, 5][v]! * girthOf(L), [4.2, 3.5, 4.9, 3.8][v]! * girthOf(L), lean, 1, 17, bottom + bare * 0.4, L.barkTop, ROOTS[(v + 2) % 4], 3.4)
   crown(p, R, c, 3.7 / Math.sqrt(L.dense), 0, CROWN_SHADE)
   plug(p, 0, bottom - 4)
   ink(p, { outline: 'in', shadow: 3, gamma: 1.25, crease: 1.7, merge: [0] })
@@ -1169,7 +1331,7 @@ function paintCanopy(L: Look, v: number, seed: number): Cut {
   leafTips(p, R, 0)
   rimLight(p, L, 0, c.mass, 2)
   if (L.glow && v % 2 === 0) huddles(p, R, c.mass, 5, L.glow, GLOW, 3, [0.3, 0.25, 0.25])
-  if (L.frost || L.form === 'cap') realmFinish(p, L, Math.round(c.mass.cy + c.mass.ry * 0.35), bottom)
+  if (L.frost) realmFinish(p, L, Math.round(c.mass.cy + c.mass.ry * 0.35), bottom)
   return cut(p, cx, foot)
 }
 

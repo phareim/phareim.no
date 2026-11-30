@@ -175,31 +175,115 @@ function turned(p: HeroPart, q: number): HeroPart {
   return { x, y, rows }
 }
 
+/** Towelling robe and head-towel palette overlaid on the hero inside the Steamhouse (Art 2.14). */
+const ROBE_TOWEL_SHADES: readonly string[] = ['#241c3c', '#b8b2d8', '#dcd8f4', '#fff4ff']
+const ROBE_BELT_SHADES: readonly string[] = ['#1e3a78', '#3a6ae0', '#5a8cff']
+const ROBE_EXTRA: Record<string, string> = {
+  '0': '#241c3c', '1': '#b8b2d8', '2': '#dcd8f4', '3': '#fff4ff',
+  '4': '#1e3a78', '5': '#3a6ae0', '6': '#5a8cff', '7': '#9ad7ff',
+}
+function robeArtPalette(base: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = { ...base, ...ROBE_EXTRA }
+  for (const r of ['top', 'stripe', 'bottom'] as const) {
+    const letters = HERO_LETTERS[r]
+    for (let i = 0; i < letters.length; i++) {
+      if (i < HERO_DRAWN[r].length) out[letters[i]!] = ROBE_TOWEL_SHADES[Math.min(i, ROBE_TOWEL_SHADES.length - 1)]!
+    }
+  }
+  const belt = HERO_LETTERS.belt
+  for (let i = 0; i < belt.length; i++) {
+    if (i < HERO_DRAWN.belt.length) out[belt[i]!] = ROBE_BELT_SHADES[Math.min(i, ROBE_BELT_SHADES.length - 1)]!
+  }
+  return out
+}
+
+/** Wrapped white towelling turban with side knot and blue band, anchored at the neck point. */
+const ROBE_TOWEL: Record<ArtFacing, HeroPart> = {
+  front: { x: -10, y: -22, rows: [
+    '..........000000......',
+    '.........03333220.....',
+    '.....000033332210.....',
+    '...003333333221100....',
+    '..03333333322211120...',
+    '.0333322233322111120..',
+    '.0332211223322211120..',
+    '03333222222222111110..',
+    '0222222222111111110...',
+    '0777777777666666660...',
+    '.06666666655555550....',
+    '..000000000000000.....',
+  ] },
+  back: { x: -9, y: -22, rows: [
+    '......000000..........',
+    '.....02233330.........',
+    '.....012233330000.....',
+    '....001122333333300...',
+    '...02111222333333330..',
+    '..0211112233322233330.',
+    '..0211122233221122330.',
+    '..01111122222222233330',
+    '...0111111112222222220',
+    '...0666666667777777770',
+    '....05555555666666660.',
+    '.....000000000000000..',
+  ] },
+}
+
+/** Crossed bathrobe V-collar and knotted blue sash belt, anchored at the neck point. */
+const ROBE_SASH: Record<ArtFacing, HeroPart> = {
+  front: { x: -7, y: 0, rows: [
+    '....0331.1330...',
+    '.....0331330....',
+    '......03230.....',
+    '.......020......',
+    '................',
+    '................',
+    '...04666666540..',
+    '...04566665540..',
+    '....044565440...',
+    '.......0650.....',
+    '.......0540.....',
+  ] },
+  back: { x: -5, y: 6, rows: [
+    '..045566665540..',
+    '..045556655540..',
+    '...0444554440...',
+  ] },
+}
+
 /** A drawn pose, facing front or back, in a shape (null: not drawn). An extra pose the shape lacks falls back. */
-function composed(pose: string, f: ArtFacing, s: HeroShape, P: HeroParts): ArtFrame | null {
-  let body: HeroPosePart | undefined = P.bodies[`${pose}/${f}/${kindOf(s)}`]
+function composed(pose: string, f: ArtFacing, s: HeroShape, P: HeroParts, robe = false): ArtFrame | null {
+  const bottom: Kind = robe ? 'skirt' : kindOf(s)
+  let body: HeroPosePart | undefined = P.bodies[`${pose}/${f}/${bottom}`]
   if (!body && !REQUIRED.has(pose) && !(f === 'front' && REQUIRED_FRONT.has(pose))) {
     pose = extraFallback(pose)
-    body = P.bodies[`${pose}/${f}/${kindOf(s)}`] ?? P.bodies[`0/${f}/${kindOf(s)}`]
+    body = P.bodies[`${pose}/${f}/${bottom}`] ?? P.bodies[`0/${f}/${bottom}`]
   }
   let head = P.heads[`${s.hair}/${s.head}/${f}`]
   if (!body || !head) return null
   let over = P.overs[`${s.hair}/${s.head}/${f}`]
   // Over the head: the arms of the pose (the roll's ball: its knees and hands, per bottom).
-  const arms = P.arms[`${pose}/${f}/${kindOf(s)}`] ?? P.arms[`${pose}/${f}`]
+  const arms = P.arms[`${pose}/${f}/${bottom}`] ?? P.arms[`${pose}/${f}`]
   const nx = body.nx ?? 0
   const ny = body.ny ?? 0
+  let towel: HeroPart | undefined = robe ? ROBE_TOWEL[f] : undefined
+  const sash: HeroPart | undefined = robe && !body.nr ? ROBE_SASH[f] : undefined
   if (body.nr) {
     head = turned({ ...head, rows: face(head.rows, pose) }, body.nr)
     if (over) over = turned(over, body.nr)
+    if (towel) towel = turned(towel, body.nr)
   }
   const parts: Array<[HeroPart, number, number]> = [[body, 0, 0], [head, nx, ny]]
   if (over) parts.push([over, nx, ny])
+  if (sash) parts.push([sash, nx, ny])
+  if (towel) parts.push([towel, nx, ny])
   if (arms) parts.push([arms, 0, 0])
   const G = grid(parts)
   lay(G, body, 0, 0)
   lay(G, head, nx, ny, body.nr ? head.rows : face(head.rows, pose))
   if (over) lay(G, over, nx, ny)
+  if (sash) lay(G, sash, nx, ny)
+  if (towel) lay(G, towel, nx, ny)
   if (arms) lay(G, arms, 0, 0)
   return { rows: G.g.map(r => r.join('')), ax: -G.x0, ay: -G.y0 }
 }
@@ -242,20 +326,20 @@ function lying(fr: ArtFrame): ArtFrame {
  * The frame for a classic hero sprite's name, mirrored or not, in a shape (null: no art for it). A frame of a pose
  * drawn both ways is the front or the back, mirrored, as `facingOf` maps the folk's four-way frames.
  */
-export function heroArtFrame(name: string, flip: boolean, s: HeroShape, P: HeroParts = HERO_PARTS): { frame: ArtFrame; flip: boolean } | null {
+export function heroArtFrame(name: string, flip: boolean, s: HeroShape, P: HeroParts = HERO_PARTS, robe = false): { frame: ArtFrame; flip: boolean } | null {
   const m = /^hero_(down|up|side)_(.+)$/.exec(name)
   if (m) {
     const pose = m[2]!
     // (Facing the viewer or away, a mirrored frame is the pose turned the other way: the chain's backhand.)
     const four = m[1] === 'down' ? { f: 'front' as const, flip } : m[1] === 'up' ? { f: 'back' as const, flip: !flip } : flip ? { f: 'back' as const, flip: false } : { f: 'front' as const, flip: true }
-    const fr = composed(pose, four.f, s, P)
+    const fr = composed(pose, four.f, s, P, robe)
     return fr ? { frame: fr, flip: four.flip } : null
   }
   if (name === 'hero_get' || name === 'hero_hurt') {
-    const fr = composed(name.slice(5), 'front', s, P)
+    const fr = composed(name.slice(5), 'front', s, P, robe)
     return fr ? { frame: fr, flip } : null
   }
-  const stand = () => composed('0', 'front', s, P)
+  const stand = () => composed('0', 'front', s, P, robe)
   const fall = /^hero_fall_(\d)$/.exec(name)
   if (fall) {
     const st = stand()
@@ -273,8 +357,8 @@ export function heroArtFrame(name: string, flip: boolean, s: HeroShape, P: HeroP
  * The art for a classic hero sprite in a shape, or null for the classic sprite: for every frame of a shape that is not
  * wholly drawn (never a drawn head on classic legs, nor a drawn walk with a classic swing).
  */
-export function heroArtFor(name: string, flip: boolean, s: HeroShape, P: HeroParts = HERO_PARTS): { frame: ArtFrame; flip: boolean } | null {
-  return heroArtCovers(s, P) ? heroArtFrame(name, flip, s, P) : null
+export function heroArtFor(name: string, flip: boolean, s: HeroShape, P: HeroParts = HERO_PARTS, robe = false): { frame: ArtFrame; flip: boolean } | null {
+  return heroArtCovers(s, P) ? heroArtFrame(name, flip, s, P, robe) : null
 }
 
 /** Every frame name the art draws, for the lab and the tests. */
@@ -312,21 +396,22 @@ function paint(fr: ArtFrame, pal: Record<string, string>, flip: boolean, color?:
 const pics = new Map<string, HeroPic | null>()
 let picsLook = ''
 let pal: Record<string, string> = {}
+let robePal: Record<string, string> = {}
 
 /**
  * The isometric picture for a classic hero sprite the painter is drawing (or its silhouette in a colour), in what the
  * hero wears now; null when the art has none for it: a shape not drawn, or a hero the studio has redrawn.
  */
-export function heroPic(tag: SpriteTag): HeroPic | null {
+export function heroPic(tag: SpriteTag, robe = false): HeroPic | null {
   if (tag.flipV || heroStudioEdited()) return null
   const look = heroStyle()
   const lk = heroLookKey(look)
-  if (lk !== picsLook) { picsLook = lk; pics.clear(); pal = heroArtPalette(look) }
-  const key = `${tag.name}|${tag.flip ? 'f' : ''}|${tag.color ?? ''}`
+  if (lk !== picsLook) { picsLook = lk; pics.clear(); pal = heroArtPalette(look); robePal = robeArtPalette(pal) }
+  const key = `${robe ? 'R|' : ''}${tag.name}|${tag.flip ? 'f' : ''}|${tag.color ?? ''}`
   let p = pics.get(key)
   if (p === undefined) {
-    const a = heroArtFor(tag.name, tag.flip, look)
-    p = a ? paint(a.frame, pal, a.flip, tag.color) : null
+    const a = heroArtFor(tag.name, tag.flip, look, HERO_PARTS, robe)
+    p = a ? paint(a.frame, robe ? robePal : pal, a.flip, tag.color) : null
     pics.set(key, p)
   }
   return p

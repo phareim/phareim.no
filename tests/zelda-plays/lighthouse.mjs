@@ -47,7 +47,7 @@ export function at(map, entry, { seed = 7, inv = {}, flags = [] } = {}) {
  * in and cuts; else he keeps three to four tiles off. With `lamp`, he also sets it: ORCA's as it announces a drag, to
  * shine across the lane; the hound's, in line with it, to shine at it. Every blow taken is counted.
  */
-export function duel(s, e, seconds, { lamp = false, until = () => false } = {}) {
+export function duel(s, e, seconds, { lamp = false, holdKill = false, until = () => false } = {}) {
   const mem = { seen: 0, laid: -999 }
   const policy = f => {
     const h = s.hero
@@ -70,7 +70,7 @@ export function duel(s, e, seconds, { lamp = false, until = () => false } = {}) 
       }
     }
     if (strip) return inp()
-    if (open) return d < Z.SWORD_REACH + e.r - 0.15 ? inp({ move: toward(0.05), aPress: f % 4 === 0, a: true }) : inp({ move: toward() })
+    if (open && !(holdKill && e.hp <= 5)) return d < Z.SWORD_REACH + e.r - 0.15 ? inp({ move: toward(0.05), aPress: f % 4 === 0, a: true }) : inp({ move: toward() })
     // (The lamp left out a while and of no use now: back to it, and take it up.)
     if (s.lamp && f - mem.laid > 1.5 * FPS) {
       const l = { x: (s.lamp.idx % s.map.w) + 0.5, y: Math.floor(s.lamp.idx / s.map.w) + 0.5 }
@@ -272,7 +272,7 @@ export function play(engine, g, opts = {}) {
   assert.equal(tile(s, 16, 5), 'X', 'shut in')
   const orca = s.map.enemies.find(e => e.kind === 'orca' && e.cell === 1)
   assert.ok(orca && orca.once === 'lighthouse.orca')
-  const lit = duel(s, orca, 60, { lamp: true, until: () => orca.stun > 0 })
+  const lit = duel(s, orca, 60, { lamp: true, holdKill: true, until: () => orca.stun > 0 })
   assert.ok(orca.stun > 0 && Z.bossOpen(orca) && orca.hp < 10, `the beam across the lane stops the drag and opens it (${lit.seconds.toFixed(1)} s)`)
   assert.equal(Z.stencilsOf(orca).length, 0, 'and its strike is off the floor')
   const fought = duel(s, orca, 60)

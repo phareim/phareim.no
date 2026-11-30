@@ -191,7 +191,7 @@ void main() {
  * aMeta: x = kind, y = which picture, z = shade (0 as painted .. 1 dark), w = how far down a side (0 top .. 1 foot).
  * Kinds: 0 lies flat (a wall's top), 1 faces south, 2 faces east,
  * 3 a billboard facing the viewer, 4 a thing on a south wall, 5 a roof that rises toward the north
- * (z = its pitch), 7 a plant.
+ * (z = its pitch), 6 a walkable ground-flush landmark (architectural mat = 2, no character rim), 7 a plant.
  * Pictures: 0 the map's standing things, 1 the atlas of people and things, 2 the plants, 3 the hero's figure,
  * 4 the things built for this view (props.ts), 5 the figures in this view's own art (folk.ts), a texel to the px;
  * y also carries 8 × the material a roof or a wall is made of (materials.ts, 0: as painted).
@@ -212,6 +212,7 @@ uniform sampler2D uFigN;
 uniform sampler2D uProps;
 uniform sampler2D uPropsN;
 uniform sampler2D uFolk;
+uniform sampler2D uFolkN;
 uniform float uDeep;
 uniform float uSoft;
 uniform float uBump;
@@ -234,6 +235,8 @@ bool fitsBuilt(int m, vec3 c) {
   if (m == 12 || m == 14) return c.b > c.r + 0.05 && l < 0.22;
   if (m == 15) return c.b > c.r + 0.04 && c.g >= c.r && l < 0.16;
   if (m == 16) return c.b > c.r + 0.1 && c.g > c.r + 0.02 && l > 0.14 && l < 0.5 && c.b < 0.7;
+  // Cliff rims in Stillsand (dune.plateauL/rockL) and Snow (snow.rockL) sit above l = 0.55; keep neon & cyan excluded.
+  if (m == 3 || m == 10) return c.b > c.r + 0.06 && c.r >= c.g + 0.01 && l < 0.72 && c.b < 0.88 && neon(c) < 0.1;
   return c.b > c.r + 0.06 && c.r > c.g + 0.015 && l < 0.55 && c.b < 0.75;
 }
 void main() {
@@ -306,18 +309,11 @@ void main() {
   else if (kind == 5) { N = normalize(vec3(0.0, vMeta.z, 1.0)); Tu = vec3(1, 0, 0); Tv = normalize(vec3(0.0, 1.0, -vMeta.z)); }
   else if (kind == 1 || kind == 4) { N = vec3(0, 1, 0); Tu = vec3(1, 0, 0); Tv = vec3(0, 0, -1); }
   else if (kind == 2) { N = vec3(1, 0, 0); Tu = vec3(0, 1, 0); Tv = vec3(0, 0, -1); }
-  else { N = uViewN; Tu = uRight; Tv = vec3(0, 0, -1); mat = 3.0; }
+  else { N = uViewN; Tu = uRight; Tv = vec3(0, 0, -1); mat = kind == 6 ? 2.0 : 3.0; }
   vec3 n;
   if (pic == 5) {
-    // Its outline says how round it is, as for a classic figure, read over twice the px: the whole figure
-    // swells toward the viewer, and its light falls in steps like any figure's (material 3).
-    ivec2 i = ivec2(floor(vUV));
-    vec2 far = vec2(0.0);
-    for (int r = 2; r <= 12; r += 2) {
-      float w = 0.42 - float(r) * 0.022;
-      far.x += w * (step(0.5, px(uFolk, i + ivec2(r, 0)).a) - step(0.5, px(uFolk, i - ivec2(r, 0)).a));
-      far.y += w * (step(0.5, px(uFolk, i + ivec2(0, r)).a) - step(0.5, px(uFolk, i - ivec2(0, r)).a));
-    }
+    // Pre-baked silhouette swell vector (folk.ts): far.xy in [-1.6, 1.6] packed into uFolkN.rg (1 fetch vs 24).
+    vec2 far = (px(uFolkN, ivec2(floor(vUV))).rg * 2.0 - 1.0) * 1.6;
     n = normalize(N - uRound * (far.x * Tu + far.y * Tv));
   } else if (pic == 2) {
     // A plant brings its own normals, in its own space: right, up, toward the viewer.
@@ -727,9 +723,9 @@ float heightAt(vec2 w) {
 }
 /** 1 where something stands between this point and the low sun. */
 float sunShadow(vec2 w, float z, float jit) {
-  float far = (2.0 - z) * uShadowLen;
+  float far = (4.0 - z) * uShadowLen;
   if (far <= 0.0 || uShadowLen <= 0.0) return 0.0;
-  const int N = 22;
+  const int N = 24;
   float st = far / float(N);
   for (int i = 0; i < N; i++) {
     float t = (float(i) + jit) * st + 0.01;
@@ -784,7 +780,7 @@ void main() {
     if (mat == 4) sunny = clamp(dot(n, uSun) * 0.6 + 0.62, 0.0, 1.35);
     // A figure is lit from above and from the sun's side, in steps.
     if (mat == 3) sunny = floor(clamp(dot(n, normalize(uSun + vec3(0.0, 0.0, 0.9))) * 0.75 + 0.5, 0.0, 1.25) * 5.0 + 0.5) / 5.0;
-    float inShadow = uShadow > 0.0 ? sunShadow(w + n.xy * 0.06, z, dith) : 0.0;
+    float inShadow = (uShadow > 0.001 && (sunny > 0.01 || edgePx)) ? sunShadow(w + n.xy * 0.06, z, dith) : 0.0;
     float lit = min(1.0, sunny) * (1.0 - inShadow);
     shade = max(uShadow * inShadow, uShading * (1.0 - min(1.0, sunny)) * 0.75);
     shade = max(shade, uShadow * inShadow * (1.0 - lit));
@@ -816,7 +812,7 @@ void main() {
   }
   // Corner shade: darker where a wall meets the floor.
   float occ = 0.0;
-  if (uAo > 0.0 && mat <= 2) {
+  if (uAo > 0.001 && mat <= 2) {
     float hl = texture(uTilesLin, (w + n.xy * 0.2 - uOrg) / uMap).r * 4.0;
     occ = smoothstep(z + 0.05, z + 0.85, hl) * (1.0 - smoothstep(z + 0.9, z + 1.0, heightAt(w)));
     occ *= uAo * 0.6;
@@ -879,6 +875,7 @@ uniform vec4 uFog;
 uniform float uRays;
 uniform vec3 uRaysColor;
 uniform float uWet;
+uniform float uHasFx;
 out vec4 o0;
 
 vec3 skyColor(vec2 s) {
@@ -923,7 +920,7 @@ void main() {
     wcol = mix(wcol, wcol * vec3(1.05, 1.75, 1.45) + vec3(0.0, 0.035, 0.03), shoal * 0.75);
     wcol = mix(wcol, wcol * 0.72 + skyc * 0.26, uWater * (0.35 + 0.45 * deep));
     // What stands by the water, upside down in it.
-    if (uMirror > 0.0) {
+    if (uMirror > 0.001) {
       float sway = floor((wob - 0.5) * 5.0 + line * 0.8);
       for (int i = 1; i <= 28; i++) {
         float up = float(i) * 2.0;
@@ -952,7 +949,7 @@ void main() {
     c = wcol;
     em = max(em, crest * luma(irr) * 0.8 * uWater);
   }
-  if (g2.a >= 0.5 && mat == 0 && uWet > 0.0 && g2.b > 0.02) {
+  if (g2.a >= 0.5 && mat == 0 && uWet > 0.001 && g2.b > 0.02) {
     // Wet pavement and polished floors: the lamps and signs above them show in them, pulled out into a streak.
     vec3 acc = vec3(0.0);
     for (int i = 1; i <= 20; i++) {
@@ -1019,9 +1016,11 @@ void main() {
   // A mood's colour cast over the whole picture (the Other Side's red-violet).
   c *= uCast;
   // Shots, sparks and the screen's flash lie over everything, at full brightness.
-  vec4 fx = px(uFx, ivec2(s));
-  c = c * (1.0 - fx.a) + fx.rgb;
-  em = max(em * (1.0 - fx.a), fx.a * step(0.25, luma(fx.rgb / max(fx.a, 0.004))) * 0.8);
+  if (uHasFx > 0.5) {
+    vec4 fx = px(uFx, ivec2(s));
+    c = c * (1.0 - fx.a) + fx.rgb;
+    em = max(em * (1.0 - fx.a), fx.a * step(0.25, luma(fx.rgb / max(fx.a, 0.004))) * 0.8);
+  }
   // The machine's colours: five bits a channel, the rest is a dither.
   if (uColorBits > 0.0) {
     float lv = exp2(uColorBits) - 1.0;

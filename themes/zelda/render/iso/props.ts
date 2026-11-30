@@ -411,10 +411,16 @@ function sign(b: Solids) {
   b.box(-9.4, -1.3, 12.5, 9.4, 1.3, 25, face)
 }
 
-/** A pillar: a shaft on a foot under a slab, a band of neon round it. */
-function pillar(b: Solids, stone: 'stone' | 'shrine') {
+/** A pillar: a shaft on a foot under a slab; Shrine pillars wear a neon band, stone ones a carved bevel. */
+function pillar(b: Solids, stone: 'stone' | 'shrine', neon = stone === 'shrine') {
   b.box(-6.5, -6.5, 0, 6.5, 6.5, 2.5, stone)
-  b.box(-5, -5, 2.5, 5, 5, 25, (_x, _y, z, _nx, _ny, nz) => (nz < 0.5 && z > 14 && z < 16 ? 'neon' : stone))
+  b.box(-5, -5, 2.5, 5, 5, 25, (_x, _y, z, _nx, _ny, nz) => {
+    if (nz >= 0.5) return stone
+    if (neon) return z > 14 && z < 16 ? 'neon' : stone
+    if (z > 13.5 && z < 15.2) return 'carve'
+    if (z >= 15.2 && z < 16.5) return 'rock'
+    return stone
+  })
   b.box(-6.5, -6.5, 25, 6.5, 6.5, 28, stone)
 }
 

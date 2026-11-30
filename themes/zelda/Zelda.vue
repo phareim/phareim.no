@@ -147,8 +147,8 @@
         <button v-if="hasSword" class="zelda-pad zelda-pad-roll" aria-label="Roll" @pointerdown.prevent.stop="pressRoll" @contextmenu.prevent>
           <img v-if="rollIcon" :src="rollIcon" alt="" class="zelda-pad-icon">
         </button>
-        <!-- (In a side room B is the jump, whatever is owned: held is higher, so it listens for the finger leaving.) -->
-        <button v-if="hasItem || sideRoom" class="zelda-pad zelda-pad-b" :class="{ 'zelda-pad--rest': padRest < 1 }" :style="padRest < 1 ? { '--rest': padRest } : undefined" :aria-label="sideRoom ? 'Jump' : 'Use item or hop'" @pointerdown.prevent.stop="pressB" @pointerup.prevent.stop="releaseB" @pointercancel="releaseB" @pointerleave="releaseB" @contextmenu.prevent>
+        <!-- (In a side room B is the jump, whatever is owned: held is higher, so it captures the pointer until release.) -->
+        <button v-if="hasItem || sideRoom" class="zelda-pad zelda-pad-b" :class="{ 'zelda-pad--rest': padRest < 1 }" :style="padRest < 1 ? { '--rest': padRest } : undefined" :aria-label="sideRoom ? 'Jump' : 'Use item or hop'" @pointerdown.prevent.stop="pressB" @pointerup.prevent.stop="releaseB" @pointercancel="releaseB" @contextmenu.prevent>
           <img v-if="itemIcon" :src="itemIcon" alt="" class="zelda-pad-icon">
         </button>
         <button
@@ -158,7 +158,6 @@
           @pointerdown.prevent.stop="pressA"
           @pointerup.prevent.stop="releaseA"
           @pointercancel="releaseA"
-          @pointerleave="releaseA"
           @contextmenu.prevent
         ><img v-if="aIcon" ref="aImg" :src="aIcon" alt="" class="zelda-pad-icon zelda-pad-icon--big"></button>
       </div>
@@ -261,9 +260,7 @@
  * Re-read on `storage` and when the tab comes back.
  */
 import EscHold from '../base/EscHold.vue'
-import AccountConsole from './AccountConsole.vue'
-import LookBooth from './LookBooth.vue'
-import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, createGame, hasViewBlocks, HOURS, isArt, isWeight, loadSpot, magnetRest, mapInfo, resumeAfterEnd2, resumeAfterWin, risesUnderHero, setDaytime, setSession, setViewRule, stepGame, toSave, useItems, type AWould } from './engine/index'
+import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, createGame, hasUseItem, hasViewBlocks, HOURS, isArt, isWeight, loadSpot, magnetRest, mapInfo, resumeAfterEnd2, resumeAfterWin, risesUnderHero, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
 import { jumpIcon } from './render/side'
 import { A_PAD, createAPad } from './aPad'
 import { fetchSession } from './account'
@@ -287,7 +284,7 @@ import { createKeysShell } from './keysShell'
 import { loadKeys, saveKeys, syncKeys, watchKeyNames } from './keysStore'
 import { CHANGE_LOG } from './changes.gen'
 import { cursorStart, moveCursor, pickCell, sockets } from './render/itemsPage'
-import { CORNER_H, CORNER_W, PRESS_TIME, RULE_TAGS, STAND_CLEAR, TAG_TIME, VIEW_NOT_LOADED, awayStep, backStep, chartNight, chromeAlpha, cornerLayout, cornerShape, cornerTargets, hasChart, oneViewWords, paintCorner, sunPhase, turnAmount, type CornerState } from './render/corner'
+import { CORNER_H, CORNER_W, PRESS_TIME, RULE_TAGS, STAND_CLEAR, TAG_TIME, VIEW_NOT_LOADED, awayStep, backStep, chartNight, chromeAlpha, cornerLayout, cornerShape, cornerTargets, hasChart, oneViewWords, paintCorner, sunPhase, turnAmount, turnStep, type CornerState } from './render/corner'
 import { resolveParams } from './viewParams'
 import { sprite } from './render/sheet'
 import { itemIconName } from './render/itemIcon'
@@ -309,7 +306,9 @@ import { readWallet, addToWallet, onWalletChange } from '../../composables/useWa
 import type { ExitTarget, GameState, GameEvent, PanelId, SaveData, TrackId, ViewSide, World } from './types'
 import { viewsOf } from './types'
 
-/** The newsstand's reader stays out of the entry (what `/` costs): nobody pays for it before using the stand. */
+/** Modals stay out of the `/` entry chunk: nobody pays for them before interacting with a booth/console/stand. */
+const AccountConsole = defineAsyncComponent(() => import('./AccountConsole.vue'))
+const LookBooth = defineAsyncComponent(() => import('./LookBooth.vue'))
 const NewsStand = defineAsyncComponent(() => import('./NewsStand.vue'))
 const FeedbackButton = defineAsyncComponent(() => import('./feedback/FeedbackButton.vue'))
 const FeedbackPanel = defineAsyncComponent(() => import('./feedback/FeedbackPanel.vue'))
@@ -988,8 +987,21 @@ let menuSeen = false
 /** How long a lesson stands, and the pause before the next one. */
 const LESSON_MS = 3600
 const LESSON_GAP_MS = 1500
+type HitBox = { x: number; y: number; w: number; h: number }
+const boxEq = (a: HitBox | null, b: HitBox | null) =>
+  a === b || (!!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h)
+
 const cn = {
-  sig: '', layKey: '', unit: '', chrome: 1, firstAt: 0, el: null as HTMLCanvasElement | null,
+  sig: '', unit: '', chrome: 1, firstAt: 0, el: null as HTMLCanvasElement | null,
+  cssW: 0, cssH: 0,
+  rawPlace: '',
+  layIn: '',
+  lay: null as ReturnType<typeof cornerLayout> | null,
+  hit: null as ReturnType<typeof cornerTargets> | null,
+  prevLayX: NaN, prevLayY: NaN, prevU: NaN, prevStep: -1,
+  prevClip: '' as string | null | undefined,
+  prevPause: null as HitBox | null,
+  prevView: null as HitBox | null,
   /** When the first picture stood whole (after its slow first paint, which `firstAt` comes before). */
   upAt: 0,
   /** The safe area's insets, CSS px (`safeInsets`, at each resize). */
@@ -1057,7 +1069,7 @@ function pressCorner(what: 'chart' | 'gem', e?: PointerEvent): boolean {
  */
 function cornerFocus(): 'chart' | 'gem' | null {
   const el = document.activeElement
-  if (!el || !el.matches('.zelda-chip:not(:disabled), .zelda-mini:not(:disabled), .zelda-turn:not(:disabled)')) return null
+  if (!el || el === document.body || !el.matches('.zelda-chip:not(:disabled), .zelda-mini:not(:disabled), .zelda-turn:not(:disabled)')) return null
   try { if (!el.matches(':focus-visible')) return null } catch { /* an old browser: any focus */ }
   return el.matches('.zelda-turn') ? 'gem' : 'chart'
 }
@@ -1086,12 +1098,17 @@ function stepCorner(nowMs: number) {
   const host = canvas.value?.parentElement
   if (chrome !== cn.chrome) { cn.chrome = chrome; host?.style.setProperty('--zelda-chrome-a', String(chrome)) }
   const s = state
-  const def = mapInfo(WORLD, s.map.id).def
+  const info = mapInfo(WORLD, s.map.id)
+  const def = info.def
   const chart = hasChart(WORLD, s)
   if (chart !== chartShown.value) chartShown.value = chart
-  const place = (s.area || def.name || '').toLowerCase().replace(/(^|[\s-])(\S)/g, (_, a: string, b: string) => a + b.toUpperCase())
-  const label = `Map: ${place}`
-  if (label !== mapLabel.value) mapLabel.value = label
+  const rawPlace = s.area || def.name || ''
+  if (rawPlace !== cn.rawPlace) {
+    cn.rawPlace = rawPlace
+    const place = rawPlace.toLowerCase().replace(/(^|[\s-])(\S)/g, (_, a: string, b: string) => a + b.toUpperCase())
+    const label = `Map: ${place}`
+    if (label !== mapLabel.value) mapLabel.value = label
+  }
   // Pinned exactly when the round holds a view to turn to, and only one this map allows (`pinName`); the painter
   // takes the same round, so its plate and these words never disagree.
   const round = viewList()
@@ -1100,7 +1117,7 @@ function stepCorner(nowMs: number) {
   if (flat !== onChart.value) onChart.value = flat
   const words = flat ? null : oneViewWords(def, round)
   if (words?.tag !== pinnedWords.value?.tag) pinnedWords.value = words
-  const rule = hasViewBlocks(s.map) && rulesAlone() ? s.view : null
+  const rule = info.hasViewBlocks && rulesAlone() ? s.view : null
   if (rule !== ruleBadge.value) ruleBadge.value = rule
 
   const waiting = vs.waiting || viewId.value !== viewShown
@@ -1156,7 +1173,7 @@ function stepCorner(nowMs: number) {
   if (unit !== cn.unit) { cn.unit = unit; host?.style.setProperty('--zelda-corner-u', unit) }
   const cv = cornerCanvas.value
   if (!cv || !canvas.value) return
-  if (cv !== cn.el) { cn.el = cv; cn.sig = ''; cn.layKey = '' }
+  if (cv !== cn.el) { cn.el = cv; cn.sig = ''; cn.layIn = ''; cn.prevLayX = NaN }
   const tagOn = nowMs - cn.tagAt < TAG_TIME * 1000
   const st: CornerState = {
     e: flat ? 0 : turnAmount(vs.turn),
@@ -1172,11 +1189,33 @@ function stepCorner(nowMs: number) {
     round,
   }
   const shape = cornerShape(WORLD, s, st)
-  const lay = cornerLayout(canvas.value.clientWidth, canvas.value.clientHeight, u, shape, cn.safe)
-  const hit = cornerTargets(lay)
-  const layKey = [lay.canvas.x, lay.canvas.y, u, lay.step, hit.clip ?? '', JSON.stringify(hit.pause), JSON.stringify(hit.view)].join('|')
-  if (layKey !== cn.layKey) {
-    cn.layKey = layKey
+  const cw = cn.cssW || canvas.value.clientWidth
+  const ch = cn.cssH || canvas.value.clientHeight
+  const step = turnStep(shape.e)
+  const layIn = `${cw}|${ch}|${u}|${cn.safe.top}|${cn.safe.right}|${+shape.chart}|${step}|${shape.pinned ?? ''}|${+(shape.gem !== false)}|${shape.tag ?? ''}`
+  if (layIn !== cn.layIn || !cn.lay || !cn.hit) {
+    cn.layIn = layIn
+    cn.lay = cornerLayout(cw, ch, u, shape, cn.safe)
+    cn.hit = cornerTargets(cn.lay)
+  }
+  const lay = cn.lay
+  const hit = cn.hit
+  if (
+    lay.canvas.x !== cn.prevLayX
+    || lay.canvas.y !== cn.prevLayY
+    || u !== cn.prevU
+    || lay.step !== cn.prevStep
+    || hit.clip !== cn.prevClip
+    || !boxEq(hit.pause, cn.prevPause)
+    || !boxEq(hit.view, cn.prevView)
+  ) {
+    cn.prevLayX = lay.canvas.x
+    cn.prevLayY = lay.canvas.y
+    cn.prevU = u
+    cn.prevStep = lay.step
+    cn.prevClip = hit.clip
+    cn.prevPause = hit.pause
+    cn.prevView = hit.view
     cornerAt.value = {
       canvas: boxStyle(lay.canvas),
       map: { ...boxStyle(hit.map), ...(hit.clip ? { clipPath: hit.clip } : {}) },
@@ -1187,7 +1226,7 @@ function stepCorner(nowMs: number) {
   const blink = reduced ? 0 : Math.floor(nowMs / 400) % 2
   const sig = [
     uDev, s.map.id, s.map.version, s.explored?.[s.map.id] ?? '', Math.floor(s.hero.x), Math.floor(s.hero.y), s.hero.dir, lay.step, blink,
-    sunPhase(s.daytime), chartNight(WORLD, s), Object.keys(s.flags).length, +s.session, +!!s.demo,
+    sunPhase(s.daytime), chartNight(WORLD, s), s.flagsVersion ?? 0, +s.session, +!!s.demo,
     st.pressed, st.focus, st.nudge, st.tag, st.away, shape.pinned, +!!shape.gem, +reduced, s.view, rule,
   ].join('|')
   if (sig === cn.sig) return
@@ -1341,10 +1380,34 @@ function backsOut() {
   return state.mode === 'dialog' && !!(after?.exit || after?.startOver)
 }
 
-function pressA() { input.pressA() }
-function releaseA() { input.releaseA() }
-function pressB() { input.pressB() }
-function releaseB() { input.releaseB() }
+let aPadPtr: number | null = null
+let bPadPtr: number | null = null
+function pressA(e?: PointerEvent) {
+  if (e) {
+    if (aPadPtr !== null && aPadPtr !== e.pointerId) return
+    aPadPtr = e.pointerId
+    try { (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId) } catch { /* pointer gone */ }
+  }
+  input.pressA()
+}
+function releaseA(e?: PointerEvent) {
+  if (e && aPadPtr !== null && e.pointerId !== aPadPtr) return
+  aPadPtr = null
+  input.releaseA()
+}
+function pressB(e?: PointerEvent) {
+  if (e) {
+    if (bPadPtr !== null && bPadPtr !== e.pointerId) return
+    bPadPtr = e.pointerId
+    try { (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId) } catch { /* pointer gone */ }
+  }
+  input.pressB()
+}
+function releaseB(e?: PointerEvent) {
+  if (e && bPadPtr !== null && e.pointerId !== bPadPtr) return
+  bPadPtr = null
+  input.releaseB()
+}
 function pressRoll() { input.pressRoll() }
 function cycle() { input.cycle() }
 
@@ -1478,7 +1541,7 @@ function syncDeck() {
   const sel = state.inv.selected
   const rest = state.map.side ? 1 : Math.floor((isArt(sel) ? artRest(state, sel) : sel === 'magnet' ? magnetRest(state) : 1) * 20) / 20
   if (rest !== padRest.value) padRest.value = rest
-  const item = useItems(state).length > 0
+  const item = hasUseItem(state)
   if (item !== hasItem.value) hasItem.value = item
   if (!!state.map.side !== sideRoom.value) { sideRoom.value = !!state.map.side; releaseB() }
   if (state.inv.sword !== hasSword.value) {
@@ -1881,6 +1944,8 @@ function frame(nowMs: number) {
   { const f = renderer.viewState().failed; if (f !== failedSeen) { failedSeen = f; viewFailed() } }
   // A visit's first dark moments: the view is on its way (`arrive`), and nothing steps until there is a picture.
   if (renderer.viewState().dark) { renderer.draw(state, ui, 0); dev.painted(); return }
+  // Check view-rule before snapping a mid-turn pause so standing on a rising block reverses cleanly without a 1-frame snap.
+  stepRule(renderer.viewState())
   // A turn caught by a pause, a panel or the ending would hang half done (the world is drawn once, or five times a
   // second): finish it. The picture follows in this frame, not at the next slow tick, and a view that threw being
   // asked is followed before the dress and the corner are stepped for it.
@@ -1901,7 +1966,7 @@ function frame(nowMs: number) {
   ui.paused = paused.value
   ui.page = menuPage.value
   ui.itemCursor = itemCursor
-  ui.log = logPage.view(devOn.value)
+  ui.log = paused.value && menuPage.value === 'log' ? logPage.view(devOn.value) : undefined
   ui.keysPage = paused.value && menuPage.value === 'keys' ? keysPage.view() : undefined
   ui.turn = turnAmount(renderer.viewState().turn)
   ui.confirmReset = confirmReset.value
@@ -1922,8 +1987,16 @@ function frame(nowMs: number) {
   // it once more in case the pause was what changed it, then leave the pixels
   // alone until something resumes.
   // (A first picture still coming up out of the dark is drawn until it is up.)
-  // (The MAP page keeps above the deck, which is on the page only after the first paused frame: drawn again when its top is known or moves.)
-  if (paused.value) { const top = deckTop(); if (top !== ui.deckTop) { ui.deckTop = top; pausedDrawn = false } }
+  // (The MAP page keeps above the deck, which is on the page only after the first paused frame: measured on mount/change, not every frame.)
+  if (paused.value) {
+    const row = pausedRow.value
+    if (deckTopDirty || row !== deckTopRow) {
+      deckTopRow = row
+      deckTopDirty = false
+      const top = deckTop()
+      if (top !== ui.deckTop) { ui.deckTop = top; pausedDrawn = false }
+    }
+  }
   // (And when the keyboard's focus comes to its Prism or leaves it: the ring is part of the picture.)
   if (paused.value) { const on = pagePrismFocused(); if (on !== !!ui.prismFocus) { ui.prismFocus = on; pausedDrawn = false } }
   if (paused.value) { if (!pausedDrawn || renderer.viewState().dawn) { pausedDrawn = true; drawFrame(nowMs, 0); placePagePrism(); placeItemCells(); logPage.place(renderer.logTargets()); keysPage.place(renderer.keysTargets()) } return }
@@ -2042,15 +2115,22 @@ function onPageShow(e: PageTransitionEvent) {
   lastT = 0
 }
 
+let deckTopDirty = true
+let deckTopRow: HTMLElement | null = null
+watch([menuPage, confirmReset, touchUI, paused], () => { deckTopDirty = true })
+
 function resize() {
   if (!canvas.value || !renderer) return
   const w = canvas.value.clientWidth
   const h = canvas.value.clientHeight
-  renderer.resize(w, h, canvasPixelRatio(3), safeInsets())
+  cn.cssW = w
+  cn.cssH = h
+  const safe = safeInsets()
+  renderer.resize(w, h, canvasPixelRatio(3), safe)
   syncUnit()
   // (The corner keeps inside the same safe area as the HUD: `cornerLayout`.)
-  const safe = safeInsets()
   cn.safe = { top: safe.top, right: safe.right }
+  deckTopDirty = true
   // (A paused picture is painted once, and the canvas is new: paint it again, and its button moves with it.)
   pausedDrawn = false
 }
@@ -2602,6 +2682,26 @@ onBeforeUnmount(() => {
 .px16 .zelda-pad-icon--big {
   width: 64px;
   height: 64px;
+}
+
+/* Narrow portrait phones: keep live deck <= 195 px (< 52% of 375 px) so the left floating stick stays clear, with >= 44 px touch targets. */
+@media (max-width: 420px) {
+  .zelda-deck:not(.zelda-deck--paused) {
+    gap: 8px;
+    padding-right: calc(10px + env(safe-area-inset-right, 0px));
+  }
+  .zelda-pad-swap { width: 46px; height: 46px; }
+  .zelda-deck-btns { width: 131px; height: 120px; }
+  .zelda-deck-btns--solo { width: 76px; height: 76px; }
+  .zelda-deck-btns--solo.zelda-deck-btns--roll { width: 130px; }
+  .zelda-pad-a { width: 76px; height: 76px; }
+  .zelda-pad-b { width: 64px; height: 64px; }
+  .zelda-pad-roll { left: 4px; width: 46px; height: 46px; }
+  .zelda-pad-icon--big { width: 42px; height: 42px; }
+  .px16 .zelda-pad-icon--big { width: 52px; height: 52px; }
+  .zelda-deck-btns.zelda-deck-btns--side { width: 160px; }
+  .zelda-deck-btns--side .zelda-pad-b { width: 76px; height: 76px; }
+  .zelda-deck-btns--side .zelda-pad-roll { left: 14px; width: 46px; height: 46px; }
 }
 
 /*

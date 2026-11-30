@@ -48,8 +48,8 @@ export function createLogShell(o: LogShellHooks) {
     newer: () => turn(-1),
     /** The page's own keys, while the menu is open on it. */
     key(e: KeyboardEvent): boolean {
-      const dev = e.code === 'KeyD'
-      const by = dev ? undefined : turnOf(e.code)
+      const by = turnOf(e.code)
+      const dev = !by && e.code === 'KeyD'
       if (!by && !dev) return false
       e.preventDefault()
       if (e.repeat) return true

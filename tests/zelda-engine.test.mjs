@@ -214,7 +214,7 @@ describe('saves', () => {
       assert.equal(q.step, 2)
       assert.equal(q.goal, 'THE WILDWOOD')
       Object.assign(s.inv, { hook: true, arc: true })
-      for (const f of ['luna', 'mistral', 'gateShut', 'bomb:overworld:3,4']) s.flags[f] = true
+      for (const f of ['luna', 'mistral', 'gateShut', 'bomb:overworld:513']) s.flags[f] = true
       q = Z.summarizeRaw(JSON.parse(JSON.stringify(Z.toSave(s))))
       assert.equal(q.step, 8)
       assert.equal(q.goal, 'THE DISC')

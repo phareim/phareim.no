@@ -165,6 +165,14 @@ const FURNISHED: Record<string, Record<string, string>> = {
 /** Where a room is, for `furnitureAt`: the map, whether it is one of Project Horizon's labs, and the animation's tick. */
 export interface RoomAt { map: string; lab: boolean; /** Whole steps of the clock (the frames of a console's lights, a screen's colour). */ tick: number }
 
+const FURNISHED_OFFSETS: readonly (readonly [number, number])[] = [[0, 0], [-1, 0], [0, -1], [-1, -1]]
+const FURNITURE_RUNS: Record<string, readonly (readonly [string, number])[]> = {
+  '[': [['shelf_1', 1], ['shelf_2', 2]],
+  '(': [['sofa_3', 3]],
+  'w': [['desk_2', 2]],
+  '~': [['glass_2', 2]],
+}
+
 /**
  * Which piece drawn by hand stands for an indoor tile (part 23). In a room: a bookshelf `[` (one or two tiles), the
  * sofa `(` (three), the desk `w` (two), the glass table `~` (two), a potted plant `Y`, a machine with a screen `M`
@@ -175,10 +183,9 @@ export interface RoomAt { map: string; lab: boolean; /** Whole steps of the cloc
  */
 export function furnitureAt(tileOf: (x: number, y: number) => string, tx: number, ty: number, room: RoomAt): FurniturePiece | 'part' | null {
   const t = tileOf(tx, ty)
-  const own = (id: string, x: number, y: number): FurniturePiece | null => (hasThing(id) ? { id, x, y } : null)
   if (room.lab) {
-    if (t === 'M') return own(`console_${(room.tick + tx) % 2}`, tx + 0.5, ty + 0.5)
-    if (t === 'S') return own('terminal', tx + 0.5, ty + 0.55)
+    if (t === 'M') { const id = `console_${(room.tick + tx) % 2}`; return hasThing(id) ? { id, x: tx + 0.5, y: ty + 0.5 } : null }
+    if (t === 'S') return hasThing('terminal') ? { id: 'terminal', x: tx + 0.5, y: ty + 0.55 } : null
     if (t !== 'n' || !hasThing('bench_2')) return null
     let x0 = tx
     while (tileOf(x0 - 1, ty) === 'n') x0--
@@ -187,23 +194,26 @@ export function furnitureAt(tileOf: (x: number, y: number) => string, tx: number
     if (n % 2) return null
     return (tx - x0) % 2 ? 'part' : { id: 'bench_2', x: tx + 1, y: ty + 0.5 }
   }
-  if (t === 'M') return own(`machine_${(room.tick + tx * 3) % 3}`, tx + 0.5, ty + 0.5)
+  if (t === 'M') { const id = `machine_${(room.tick + tx * 3) % 3}`; return hasThing(id) ? { id, x: tx + 0.5, y: ty + 0.5 } : null }
   if (t === 'n') {
-    for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]] as const) {
-      const id = FURNISHED[room.map]?.[`${tx + dx},${ty + dy}`]
+    const mapFurn = FURNISHED[room.map]
+    if (!mapFurn) return null
+    for (let i = 0; i < FURNISHED_OFFSETS.length; i++) {
+      const [dx, dy] = FURNISHED_OFFSETS[i]!
+      const id = mapFurn[`${tx + dx},${ty + dy}`]
       if (id) return !hasThing(id) ? null : dx === 0 && dy === 0 ? { id, x: tx + 1, y: ty + 1 } : 'part'
     }
     return null
   }
-  if (t === 'Y') return own('plant', tx + 0.5, ty + 0.55)
-  const run: Record<string, [string, number][]> = { '[': [['shelf_1', 1], ['shelf_2', 2]], '(': [['sofa_3', 3]], 'w': [['desk_2', 2]], '~': [['glass_2', 2]] }
-  const kinds = run[t]
+  if (t === 'Y') return hasThing('plant') ? { id: 'plant', x: tx + 0.5, y: ty + 0.55 } : null
+  const kinds = FURNITURE_RUNS[t]
   if (!kinds) return null
   let x0 = tx
   while (tileOf(x0 - 1, ty) === t) x0--
   let n = 1
   while (tileOf(x0 + n, ty) === t) n++
-  const id = kinds.find(([, len]) => len === n)?.[0]
+  let id: string | undefined
+  for (let i = 0; i < kinds.length; i++) if (kinds[i]![1] === n) { id = kinds[i]![0]; break }
   if (!id || !hasThing(id)) return null
   if (tx !== x0) return 'part'
   // (A shelf stands against the wall behind it; the rest in the middle of their row.)

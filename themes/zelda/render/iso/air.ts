@@ -88,24 +88,16 @@ export interface LifeView {
 
 const isWater = (t: string) => t === '~' || t === 'ω'
 const isOpen = (t: string) => t !== '~' && t !== 'ω' && t !== '#' && t !== '%' && t !== '^' && t !== 'T' && t !== 'H' && t !== 'M'
-const FLY = ['#ffb0e0', '#ffd23f', '#ffffff', '#9ff4ff']
 
 /**
- * More life in a realm's air (`looks.ts` `Life`), each thing a pure function of the time and of where it is
- * in the world, so it stays put when the camera moves and nothing is kept between frames: lanterns rise off
- * the water and light it, quartz glints on the sand, butterflies wander over the lawns, a few birds cross high
- * up now and then, fish jump in open water. Under reduced motion the time is 0 and all of it stands still (the
- * glints, the birds and the jumps are then not there at all).
+ * Atmospheric accents in a realm's air (`looks.ts` `Life`), each a pure function of time and world position:
+ * paper lanterns rising off open water and quartz glinting on the sand. Ambient wildlife (birds, gulls,
+ * butterflies, jumping fish) is drawn as crisp pixel sprites by `../wildlife.ts`. Under reduced motion the
+ * time is 0 and transient glints are omitted.
  */
 export function realmLife(g: G, life: readonly Life[], v: LifeView, time: number, lights: Light[]): void {
   const t = time
   const u = v.px
-  const dot = (x: number, y: number, z: number, c: string, a: number, w = 1, h = 1) => {
-    const p = v.place(x, y, z)
-    g.globalAlpha = a
-    g.fillStyle = c
-    g.fillRect(p.x, p.y, w * u, h * u)
-  }
   /** Each cell of `n` tiles in view, with the cell's own hash. */
   const cells = (n: number, salt: number, each: (cx: number, cy: number, h: number) => void) => {
     for (let cy = Math.floor(v.y0 / n); cy <= Math.floor(v.y1 / n); cy++) {
@@ -162,86 +154,8 @@ export function realmLife(g: G, life: readonly Life[], v: LifeView, time: number
           }
         })
         break
-      case 'butterflies':
-        // A few butterflies, each round a patch of the lawn of its own.
-        cells(6, 99, (cx, cy, h) => {
-          if (h > 0.4) return
-          const hx = cx * 6 + 1 + hash2(cx, cy, 100) * 4
-          const hy = cy * 6 + 1 + hash2(cx, cy, 101) * 4
-          if (!isOpen(v.tile(Math.floor(hx), Math.floor(hy)))) return
-          const x = hx + Math.sin(t * 0.7 + h * 9) * 1.3 + Math.sin(t * 1.9 + h * 3) * 0.3
-          const y = hy + Math.cos(t * 0.5 + h * 5) * 1 + Math.cos(t * 1.7 + h) * 0.25
-          const z = 0.45 + 0.18 * Math.sin(t * 2.6 + h * 4)
-          const c = FLY[Math.floor(hash2(cx, cy, 102) * FLY.length)]!
-          const p = v.place(x, y, z)
-          g.globalAlpha = 0.95
-          g.fillStyle = c
-          // Wings open (two of them, either side of the body), or shut (up over it).
-          if (Math.sin(t * 16 + h * 30) > 0) { g.fillRect(p.x - 3 * u, p.y - 2 * u, 3 * u, 3 * u); g.fillRect(p.x + u, p.y - 2 * u, 3 * u, 3 * u) }
-          else g.fillRect(p.x - u, p.y - 4 * u, 3 * u, 3 * u)
-          g.fillStyle = '#2a1f4a'
-          g.fillRect(p.x, p.y - 2 * u, u, 3 * u)
-        })
-        break
-      case 'birds': case 'gulls': {
-        // Now and then a few birds cross the sky in a ragged V, high over everything.
-        if (!t) break
-        const col = kind === 'gulls' ? '#f4f0ff' : '#2a1f4a'
-        for (let k = 0; k < 2; k++) {
-          const cyc = (t + k * 11) / 22
-          const ph = cyc % 1
-          if (ph > 0.5) continue
-          const n = Math.floor(cyc)
-          const q = ph / 0.5
-          const back = hash2(n, k, 103) > 0.5
-          const x0 = back ? v.vw + 12 - q * (v.vw + 24) : -12 + q * (v.vw + 24)
-          const y0 = v.vh * (0.1 + 0.25 * hash2(n, k, 104)) + Math.sin(q * 5 + k) * 3
-          const flock = 2 + Math.floor(hash2(n, k, 105) * 3)
-          g.globalAlpha = 0.9
-          g.fillStyle = col
-          for (let i = 0; i < flock; i++) {
-            const x = Math.round(x0 + (back ? 1 : -1) * Math.ceil(i / 2) * 6)
-            const y = Math.round(y0 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 3 + Math.sin(t * 2 + i))
-            const up = Math.floor(t * 5 + i * 1.7) % 2 === 0
-            g.fillRect(x, y, 1, 1)
-            g.fillRect(x - 1, up ? y - 1 : y, 1, 1)
-            g.fillRect(x + 1, up ? y - 1 : y, 1, 1)
-          }
-        }
-        break
-      }
-      case 'fish':
-        // A fish jumps in open water: up in an arc, back in with a ring.
-        if (!t) break
-        cells(5, 107, (cx, cy, h) => {
-          if (h > 0.5) return
-          const bx = cx * 5 + Math.floor(hash2(cx, cy, 108) * 5)
-          const by = cy * 5 + Math.floor(hash2(cx, cy, 109) * 5)
-          if (!isWater(v.tile(bx, by)) || !isWater(v.tile(bx + 1, by)) || !isWater(v.tile(bx - 1, by)) || !isWater(v.tile(bx, by + 1))) return
-          const ph = (t / 7 + h * 11) % 1
-          const dir = h > 0.25 ? 1 : -1
-          if (ph < 0.09) {
-            const q = ph / 0.09
-            const x = bx + 0.5 + (q - 0.5) * 0.7 * dir
-            const p = v.place(x, by + 0.5, Math.sin(q * Math.PI) * 0.5)
-            const nose = q < 0.5 ? -u : q > 0.6 ? u : 0
-            g.globalAlpha = 1
-            g.fillStyle = '#9fb8d8'
-            g.fillRect(p.x - 3 * u * dir, p.y - nose, 3 * u, 2 * u)
-            g.fillStyle = '#e8f4ff'
-            g.fillRect(p.x, p.y, 3 * u, 2 * u)
-            if (q < 0.2) dot(bx + 0.5 - 0.35 * dir, by + 0.5, 0, '#e4f4ff', 0.8, 2, 1)
-          } else if (ph < 0.2) {
-            // The ring where it went back in.
-            const q = (ph - 0.09) / 0.11
-            const p = v.place(bx + 0.5 + 0.35 * dir, by + 0.5, 0)
-            const r = (2 + Math.round(q * 5)) * u
-            g.globalAlpha = 0.7 * (1 - q)
-            g.fillStyle = '#e4f4ff'
-            g.fillRect(p.x - r, p.y, u, u); g.fillRect(p.x + r, p.y, u, u)
-            g.fillRect(p.x - r / 2, p.y - r / 2, r, u); g.fillRect(p.x - r / 2, p.y + r / 2, r, u)
-          }
-        })
+      // Wildlife (`butterflies`, `birds`, `gulls`, `fish`) is handled by `../wildlife.ts`.
+      case 'butterflies': case 'birds': case 'gulls': case 'fish':
         break
     }
   }

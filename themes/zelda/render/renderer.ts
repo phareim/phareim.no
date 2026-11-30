@@ -16,7 +16,7 @@
  * light map.
  */
 import type { Dir, Enemy, GameEvent, GameState, ViewSide, World } from '../types'
-import { BOMB_FUSE, FALCON, FLIP_CHOP, ORCA, ROLL_TIME, SPIN_TIME, TEMPEST, TILE, WARP_TIME, WINDUP, roomed } from '../types'
+import { BOMB_FUSE, FALCON, FLIP_CHOP, KNOCK_TIME, ORCA, ROLL_TIME, SPIN_TIME, TEMPEST, TILE, WARP_TIME, WINDUP, roomed } from '../types'
 import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, heroZ, HOURS, mapDef, mapInfo, shardPos, swingAngle, swingDur, toughOpen, unseen } from '../engine/index'
 import { itemSpriteName } from './itemIcon'
 import { dayLook, nightOf, type DayLook } from './daylight'
@@ -45,10 +45,9 @@ import { drawClipFlights } from './clipHearts'
 import { trickSway } from './maximizerTricks'
 import { toDir } from '../engine/util'
 import { PARROT } from '../engine/parrot'
-import { folkTop } from './iso/folk'
 import type { HeroLook } from './heroLook'
 import type { HeroColors } from '../../miniworld/types'
-import { chestStar, createTileLayer, drawBlock, drawLiveTiles, hash2, updateTileLayer, type Light, type TileLayer } from './tiles'
+import { chestStar, createTileLayer, drawBlock, drawLiveTiles, hash2, queueEightOverlays, updateTileLayer, type Light, type TileLayer } from './tiles'
 import { MOOD, realmLook } from './looks'
 import { drawPsiBlock } from './labTiles'
 import { drawHookChain, drawStaticMood, facingDir, fireflies, queueLuna, queueProps, setLunaFacing, type Item } from './wild'
@@ -117,7 +116,7 @@ const TOUGH_LOST = '#3b2466'
  * How a view draws the figures the bars stand over: `art` how much of the isometric figure shows (0 the classic
  * sprite, 1 the view's own art, between in a turn), `lift` the ground's height under a foot point, in tiles.
  */
-export interface FoeView { art: number; lift?: (x: number, y: number) => number }
+export interface FoeView { art: number; lift?: (x: number, y: number) => number; folkTop?: (name: string, flip: boolean) => number | null }
 /**
  * Where a view that does not look from above has put the world, for what the HUD hangs over a foe: a ground point in
  * the scene's px (as `heroY` is), and how many of those one classic px of a standing figure comes to.
@@ -937,8 +936,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       case 'lift': name = `hero_${key}_carry_0`; break
       case 'carry': name = `hero_${key}_carry_${h.vx || h.vy ? walkFrame % 2 : 0}`; break
       case 'push': name = `hero_${key}_push`; break
-      // Hurt from every side (down is the front `hero_hurt`).
-      case 'hurt': name = key === 'down' ? 'hero_hurt' : `hero_${key}_hurt`; mirror = flip; break
+      // Hurt from every side (down is the front `hero_hurt`), transitioning to stagger in the recovery half.
+      case 'hurt': name = h.actT >= KNOCK_TIME * 0.5 ? `hero_${key}_stagger` : key === 'down' ? 'hero_hurt' : `hero_${key}_hurt`; mirror = flip; break
       case 'get': name = 'hero_get'; break
     }
     const blade = h.swing || (h.charge > 0.12 && s.inv.sword && !h.carry)
@@ -1117,20 +1116,21 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const prefix = `${frontier}_${key}`
       return { name: `${prefix}_${f(prefix)}`, flip }
     }
+    const hurt = e.flash > 0 || (e.stagger ?? 0) > 0
     switch (e.kind) {
-      case 'blob': return { name: `blob_${e.ai.mode === 'hop' ? 1 : f('blob')}`, flip: false }
-      case 'spitter': return { name: `spitter_${key}_${e.ai.tell > 0 ? 1 : f(`spitter_${key}`)}`, flip }
-      case 'sentry': return { name: `sentry_${key}_${f(`sentry_${key}`)}`, flip }
-      case 'bat': return { name: `bat_${e.ai.mode === 'rest' ? 1 : f('bat')}`, flip: false }
-      case 'dasher': return { name: `dasher_${key}_${f(`dasher_${key}`)}`, flip }
-      case 'zapper': return { name: `zapper_${e.stun > 0 ? 0 : f('zapper')}`, flip: false }
-      case 'skull': return { name: e.ai.mode === 'hop' || e.ai.mode === 'dodge' ? 'skull_jump' : `skull_${f('skull')}`, flip: false }
+      case 'blob': return { name: hurt ? 'blob_hurt' : `blob_${e.ai.mode === 'hop' ? 1 : f('blob')}`, flip: false }
+      case 'spitter': return { name: hurt ? 'spitter_hurt' : `spitter_${key}_${e.ai.tell > 0 ? 1 : f(`spitter_${key}`)}`, flip }
+      case 'sentry': return { name: hurt ? 'sentry_hurt' : `sentry_${key}_${f(`sentry_${key}`)}`, flip }
+      case 'bat': return { name: hurt ? 'bat_hurt' : `bat_${e.ai.mode === 'rest' ? 1 : f('bat')}`, flip: false }
+      case 'dasher': return { name: hurt ? 'dasher_hurt' : `dasher_${key}_${f(`dasher_${key}`)}`, flip }
+      case 'zapper': return { name: hurt ? 'zapper_hurt' : `zapper_${e.stun > 0 ? 0 : f('zapper')}`, flip: false }
+      case 'skull': return { name: hurt ? 'skull_hurt' : e.ai.mode === 'hop' || e.ai.mode === 'dodge' ? 'skull_jump' : `skull_${f('skull')}`, flip: false }
       case 'eye': return { name: 'eye', flip: false }
       case 'blade': return { name: 'blade', flip: false }
-      case 'knight': return { name: `knight_${key}_${e.ai.mode === 'charge' ? fast(`knight_${key}`) : f(`knight_${key}`)}`, flip }
+      case 'knight': return { name: hurt ? (key === 'up' ? 'knight_up_hurt' : 'knight_hurt') : `knight_${key}_${e.ai.mode === 'charge' ? fast(`knight_${key}`) : f(`knight_${key}`)}`, flip }
       case 'king': return { name: e.flash > 0 || e.ai.mode === 'down' ? 'king_hurt' : `king_${f('king')}`, flip: false }
-      case 'hound': return { name: e.ai.mode === 'tell' ? 'hound_open' : `hound_${key}_${e.ai.mode === 'lunge' ? 1 : f(`hound_${key}`)}`, flip }
-      case 'drone': return { name: `drone_${fast('drone')}`, flip: false }
+      case 'hound': return { name: hurt ? 'hound_hurt' : e.ai.mode === 'tell' ? 'hound_open' : `hound_${key}_${e.ai.mode === 'lunge' ? 1 : f(`hound_${key}`)}`, flip }
+      case 'drone': return { name: hurt ? 'drone_hurt' : `drone_${fast('drone')}`, flip: false }
       case 'llama': return { name: e.ai.mode === 'aim' ? 'llama_spit' : `llama_${key}_${e.ai.mode === 'charge' ? fast(`llama_${key}`) : f(`llama_${key}`)}`, flip }
       case 'mistral': return { name: e.ai.mode === 'down' ? 'mistral_down' : `mistral_${Math.floor(time * (e.ai.mode === 'blow' ? 14 : 7)) % frameCount('mistral', 4)}`, flip: false }
       case 'deepseek': return { name: e.ai.tell > 0 && e.ai.mode === 'up' ? 'deepseek_bite' : `deepseek_${f('deepseek')}`, flip: e.dir === 'left' }
@@ -1433,26 +1433,59 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) put(g, name, x + dx, y + dy, flip, false, sx, sy, color)
   }
 
+  const classicTopCache = new Map<string, number>()
+  const drawnTopCache = new WeakMap<(name: string, flip: boolean) => number | null, Map<string, number>>()
+
+  function poseNames(name: string): string[] {
+    const walk = /^(.*)_\d+$/.exec(name)
+    if (walk) return Array.from({ length: frameCount(walk[1]!, 2) }, (_, i) => `${walk[1]}_${i}`)
+    if (/^grazer_angry[ab]$/.test(name)) return ['grazer_angrya', 'grazer_angryb']
+    return [name]
+  }
+
+  function rowTop(rows: readonly string[]): number {
+    for (let y = 0; y < rows.length; y++) {
+      const row = rows[y]!
+      for (let x = 0; x < row.length; x++) if (PAL[row[x]!]) return rows.length - y
+    }
+    return 0
+  }
+
   /**
    * How far the top of a foe's figure stands above its foot point, in classic px, as the view draws it: read off the
    * art's own rows (the classic sprite's, or the isometric figure's), the tallest frame of the pose, so a bar over it
-   * does not bob with the walk.
+   * does not bob with the walk. Memoized per pose so bars don't scan sprite strings every frame.
    */
-  function figureTop(name: string, flip: boolean, art: number, size = 1): number {
-    const walk = /^(.*)_\d+$/.exec(name)
-    const pose = walk ? Array.from({ length: frameCount(walk[1]!, 2) }, (_, i) => `${walk[1]}_${i}`)
-      : /^grazer_angry[ab]$/.test(name) ? ['grazer_angrya', 'grazer_angryb'] : [name]
-    let classic = 0
-    let drawn = 0
-    for (const n of pose) {
-      const rows = spriteRows(n)
-      if (!rows) continue
-      const first = rows.findIndex(r => [...r].some(ch => !!PAL[ch]))
-      const own = first < 0 ? 0 : rows.length - first
-      classic = Math.max(classic, own * size)
-      if (art > 0) drawn = Math.max(drawn, folkTop(n, flip) ?? own)
+  function figureTop(name: string, flip: boolean, art: number, size = 1, folkTopFn?: (name: string, flip: boolean) => number | null): number {
+    const cKey = `${name}:${size}`
+    let classic = classicTopCache.get(cKey)
+    let pose: string[] | null = null
+    if (classic === undefined) {
+      pose = poseNames(name)
+      classic = 0
+      for (const n of pose) {
+        const rows = spriteRows(n)
+        if (!rows) continue
+        classic = Math.max(classic, rowTop(rows) * size)
+      }
+      if (classic > 0) classicTopCache.set(cKey, classic)
     }
-    return art > 0 ? classic + (drawn - classic) * art : classic
+    if (art <= 0 || !folkTopFn) return classic
+    let perFn = drawnTopCache.get(folkTopFn)
+    if (!perFn) drawnTopCache.set(folkTopFn, perFn = new Map())
+    const dKey = `${name}:${flip ? 1 : 0}`
+    let drawn = perFn.get(dKey)
+    if (drawn === undefined) {
+      pose ??= poseNames(name)
+      drawn = 0
+      for (const n of pose) {
+        const rows = spriteRows(n)
+        if (!rows) continue
+        drawn = Math.max(drawn, folkTopFn(n, flip) ?? rowTop(rows))
+      }
+      if (drawn > 0) perFn.set(dKey, drawn)
+    }
+    return classic + (drawn - classic) * art
   }
 
   /**
@@ -1495,7 +1528,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const fx = stood?.x ?? e.x
       const foot = (stood?.y ?? e.y + e.r) + 1 / T
       const at = place(fx, foot, view.lift?.(fx, foot - 0.01) ?? 0)
-      const head = Math.round(at.y) - Math.round(figureTop(name, flip, view.art, e.kind === 'mixtral' || e.kind === 'orca' || e.kind === 'falcon' ? 2 : e.kind === 'bard' ? BARD_SCALE : 1)) - standsAbove(e)
+      const head = Math.round(at.y) - Math.round(figureTop(name, flip, view.art, e.kind === 'mixtral' || e.kind === 'orca' || e.kind === 'falcon' ? 2 : e.kind === 'bard' ? BARD_SCALE : 1, view.folkTop)) - standsAbove(e)
       // Stunned: its stars turn in the gap between its head and the bar.
       const dazed = ((e.kind === 'knight' || e.kind === 'llama' || e.kind === 'mixtral' || e.kind === 'grok') && e.ai.mode === 'dazed') || (e.kind === 'mistral' && e.ai.mode === 'down')
       if (e.stun > 0 || dazed) drawStars(g, at.x, head - 1)
@@ -1618,7 +1651,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (s.map.id === 'rerun') queueScreenDoor(g, cx, cy, flat !== g, items, lights)
     if (s.map.id === 'showbooth') queueLenses(g, world, s.map.id, cx, cy, items)
     if (!ui.attract && kind === 'overworld') {
-      queueWildlife(g, s, cx, cy, time, ui.reducedMotion, (dayOf(drawing)?.sun ?? 0.12) <= 0.12, items, def.isoLandmarks)
+      queueWildlife(g, s, cx, cy, time, ui.reducedMotion, (dayOf(drawing)?.sun ?? 0.12) < 0.08, items, def.isoLandmarks)
     }
     if (!ui.attract) queueLife({ g, s, cx, cy, time, reduced: ui.reducedMotion, sun: kind === 'overworld' ? dayOf(drawing)?.sun ?? 0.12 : -1, kind, realm: def.realm, look: def.look, items, lights, landmarks: def.isoLandmarks ?? [] })
     if (!ui.attract) queueLuna(g, s, cx, cy, items, lights)
@@ -2234,6 +2267,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     drawDecals(g, info.def.decals, cx, cy, vw, vh, { t: time, reduced: ui.reducedMotion, maxW: decalMaxW }, lights)
 
     const items = queue(g, s, ui, cx, cy, vw, vh, lights)
+    queueEightOverlays(g, s, info.def, cx, cy, time, ui.reducedMotion, items)
     floorMarks(g, s, ui, cx, cy)
     items.sort((a, b) => a.y - b.y)
     for (const it of items) it.draw()
@@ -2393,6 +2427,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     g.globalAlpha = 1
   }
 
+  const LAKE_SUN_COLS = ['#ffd23f', '#ffb13f', '#ff8a3d', '#ff5f7a', '#ff2fa0', '#c42a9a'] as const
+
   /** The striped synthwave sun, reflected in Mirror Lake. */
   function drawLakeSun(g: G, s: GameState, cx: number, cy: number, reduced: boolean, qw = vw, qh = vh) {
     const sx = 55 * T - cx
@@ -2401,18 +2437,20 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const glare = dayOf(drawing)?.glare ?? 1
     if (glare <= 0.02) return
     const m = s.map
-    const cols = ['#ffd23f', '#ffb13f', '#ff8a3d', '#ff5f7a', '#ff2fa0', '#c42a9a']
     for (let i = 0; i < 14; i++) {
       const y = sy + i * 3
+      const ty = Math.floor((y + cy) / T)
+      if (ty < 0 || ty >= m.h) continue
+      const rowOff = ty * m.w
       const half = Math.round(Math.sqrt(Math.max(0, 1 - (i / 14) ** 2)) * 48)
       const wob = reduced ? 0 : Math.round(Math.sin(time * 2 + i * 0.9) * 2)
-      g.fillStyle = cols[Math.min(cols.length - 1, Math.floor(i / 2))]!
+      const ry = Math.round(y)
+      g.fillStyle = LAKE_SUN_COLS[Math.min(LAKE_SUN_COLS.length - 1, Math.floor(i / 2))]!
+      g.globalAlpha = (0.8 - i * 0.04) * glare
       for (let x = -half; x < half; x += 2) {
         const tx = Math.floor((sx + x + cx) / T)
-        const ty = Math.floor((y + cy) / T)
-        if (m.tiles[ty * m.w + tx] !== '~') continue
-        g.globalAlpha = (0.8 - i * 0.04) * glare
-        g.fillRect(Math.round(sx + x + wob), Math.round(y), 2, 1)
+        if (m.tiles[rowOff + tx] !== '~') continue
+        g.fillRect(Math.round(sx + x + wob), ry, 2, 1)
       }
     }
     g.globalAlpha = 1
@@ -2638,43 +2676,42 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const hand = place(hx, hy + 6 / T, 7 / T + lift)
     const px = hand.x
     const py = hand.y
-    const t = g.getTransform()
-    const cell = 1 / Math.max(1, Math.round(Math.hypot(t.a, t.b)))
-    const ext = rOut + 1
-    const eyt = rOut + 1
-    const x0 = Math.floor((px - ext) / cell) * cell
-    const y0 = Math.floor((py - eyt) / cell) * cell
     const mid = arc ? '#ffd23f' : '#2ff3ff'
     const deep = arc ? '#9a4ff0' : '#1a9fc4'
-    const TAU = Math.PI * 2
-    let style = ''
-    for (let y = y0; y <= py + eyt; y += cell) {
-      const v = y + cell / 2 - py
-      for (let x = x0; x <= px + ext; x += cell) {
-        const u = x + cell / 2 - px
-        const wx = (u * by - v * bx) / det
-        const wy = (v * ax - u * ay) / det
-        const r = Math.hypot(u, v)
-        if (r > rOut || r < 4) continue
-        let off = ((Math.atan2(wy, wx) - tail) * dirS) % TAU
-        if (off < 0) off += TAU
-        if (off > span0) continue
-        // 0 at the blade, 1 at the end of the trail.
-        const age = 1 - off / span0
-        // A crescent: the trail thins toward the blade's tip as it ages.
-        if (r < Math.max(5 + rOut * 0.45 * age, rim)) continue
-        const ix = Math.round(x / cell)
-        const iy = Math.round(y / cell)
-        // Fading out (the finisher's linger): fewer and fewer cells.
-        if (fade < 1 && ((ix * 7 + iy * 13) % 10) / 10 > fade) continue
-        let col: string
-        if (age < 0.15) col = '#fff4ff'
-        else if (age < 0.55) col = mid
-        else { if ((ix + iy) & 1) continue; col = deep }
-        if (col !== style) { g.fillStyle = col; style = col }
-        g.fillRect(x, y, cell, cell)
+    // Crisp 3-band crescent polygon along the swept arc (white head, bright mid, soft deep tail).
+    const band = (ageStart: number, ageEnd: number, steps: number, col: string, alpha: number) => {
+      if (alpha <= 0.01) return
+      g.beginPath()
+      for (let i = 0; i <= steps; i++) {
+        const age = ageStart + (ageEnd - ageStart) * (i / steps)
+        const ang = head - dirS * span0 * age
+        const cs = Math.cos(ang), sn = Math.sin(ang)
+        const sx = ax * cs + bx * sn, sy = ay * cs + by * sn
+        const inv = 1 / (Math.hypot(sx, sy) || 1)
+        const ox = px + sx * inv * rOut
+        const oy = py + sy * inv * rOut
+        if (i === 0) g.moveTo(ox, oy)
+        else g.lineTo(ox, oy)
       }
+      for (let i = steps; i >= 0; i--) {
+        const age = ageStart + (ageEnd - ageStart) * (i / steps)
+        const ang = head - dirS * span0 * age
+        const cs = Math.cos(ang), sn = Math.sin(ang)
+        const sx = ax * cs + bx * sn, sy = ay * cs + by * sn
+        const inv = 1 / (Math.hypot(sx, sy) || 1)
+        const rIn = Math.min(rOut - 0.5, Math.max(5 + rOut * 0.45 * age, rim))
+        g.lineTo(px + sx * inv * rIn, py + sy * inv * rIn)
+      }
+      g.closePath()
+      g.fillStyle = col
+      g.globalAlpha = alpha
+      g.fill()
     }
+    const segs = Math.max(4, Math.min(14, Math.ceil(span0 * 4)))
+    band(0.55, 1, segs, deep, fade * 0.52)
+    band(0.15, 0.55, segs, mid, fade * 0.94)
+    band(0, 0.15, Math.max(3, Math.ceil(segs * 0.5)), '#fff4ff', fade)
+    g.globalAlpha = 1
   }
 
   /** The Other Side's mood: a dungeon room marked 'static', or an overworld area with the 'static' track. */

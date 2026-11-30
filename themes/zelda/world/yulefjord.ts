@@ -18,8 +18,8 @@ type Npc = Extract<EntDef, { t: 'npc' }>
 const npc = (id: string, look: Npc['look'], talk: TalkBranch[], more: Partial<Npc> = {}): Mark => ({ ent: { t: 'npc', id, look, talk, ...more } })
 const sign = (text: string): Mark => ({ tile: 'S', ent: { t: 'sign', lines: [text] } })
 
-/** The lighthouse's beam still going out to sea: once, and only while the Gate stands open. */
-const BEAM: AreaIntro = { lines: ['(A BEAM GOES OUT TO SEA AND COMES BACK WITH A HISS.)'], who: null, flag: 'yulefjord.beam', when: { notFlag: 'gateShut' } }
+/** The lighthouse's beam still going out to sea and coming back wrong: once, until the Black Box falls. */
+const BEAM: AreaIntro = { lines: ['(A BEAM GOES OUT TO SEA AND COMES BACK WRONG.)'], who: null, flag: 'yulefjord.beam', when: { notFlag: 'lighthouse.box' } }
 
 /** A red cottage under snow, its windows lit at night; cover is its 3×3 of H. */
 const cottage = (x: number, y: number): IsoLandmark => prop('fjord_cottage', x + 1.5, y + 1.5, { night: 'fjord_cottage_night', cover: { x, y, w: 3, h: 3 }, lights: COTTAGE })
@@ -236,7 +236,7 @@ export const YULEFJORD: MapDef = {
     // ASLAK and the cracked bell (`q.bell.*`, docs/worlds/quests.md): the Clinker lies south-east past Seter Fell; the seters south.
     'a': npc('q.bell.ringer', 'keeper', [
       { when: { flag: 'q.bell.rung' }, lines: ['ASLAK: IT RINGS EVERY HOUR NOW. EVEN WHEN ASKED NOT TO.'] },
-      { when: { flag: 'q.bell.cast' }, lines: ['ASLAK: RECAST! UP IT GOES.', '(DONG. THE WHOLE FJORD GOES QUIET TO LISTEN.)', 'ASLAK: SOMEWHERE SOUTH, ON THE SETERS, A GIRL WITH HAY IN HER HAIR JUST LOOKED UP.'], set: 'q.bell.rung', give: 'heartPiece' },
+      { when: { flag: 'q.bell.cast' }, lines: ['ASLAK: RECAST! UP IT GOES.', '(DONG. THE WHOLE FJORD GOES QUIET TO LISTEN.)', 'ASLAK: SOMEWHERE SOUTH, ON SETER FELL, A GIRL WITH HAY IN HER HAIR JUST LOOKED UP.'], set: 'q.bell.rung', give: 'heartPiece' },
       { when: { flag: 'q.bell.crack' }, lines: ['ASLAK: THE CLINKER. ASK FOR RAGNA. SHE WILL NOT SMILE.'] },
       { lines: ['ASLAK: THE BELL CRACKED IN THE COLD. A BELL THAT CANNOT RING CALLS NOBODY HOME.', 'ASLAK: NO FIRE ON THE FJORD IS BIG ENOUGH. I TRIED THE STOVE. THE BELL DID NOT FIT.', 'ASLAK: THE CLINKER, IN THE SPORELIGHT. THEY HAVE A FIRE THEY ARE PROUD OF.'], set: 'q.bell.crack' },
     ]),
@@ -247,7 +247,7 @@ export const YULEFJORD: MapDef = {
     'e': npc('yulefjord.sweeper', 'lamplighter', [{ lines: ["SWEEPER: SUCH BRIGHT LAMPS. SUCH A SHAME. NOBODY NEEDS A LAMP WHEN THEY'RE ASLEEP.", 'SWEEPER: I SWEEP THE DOORSTEPS, DEAR. AND WHATEVER I FIND ON THEM.'] }]),
     'm': npc('yulefjord.musician', 'guitar', [{ when: { flag: 'yulefjord.lamp.lit' }, lines: ['(THE MUSICIAN PLAYS THE LAST BAR. IT IS ONE NOTE.)'] }, { lines: ['MUSICIAN: SOMETHING IN THE RAPID TAUGHT ME ONE TUNE. NOT THE END OF IT.', 'MUSICIAN: HUM ME THE LAST BAR, IF YOU KNOW IT. NOBODY KNOWS IT.'] }]),
     'f': npc('yulefjord.fishwife', 'fjordfisher', [{ lines: ['FISHWIFE: SOMETHING ATE MY FISH. SOMETHING WET.'] }]),
-    'd': npc('yulefjord.grandad', 'keeper', [{ when: { flags: ['gateShut'], not: ['yulefjord.hiss'] }, lines: ['GRANDAD: THE BEAM CAME BACK EMPTY TODAY. FIRST TIME IN THREE NIGHTS. I MISS THE HISS.'], set: 'yulefjord.hiss' }, { when: { flags: ['item:weightReasons'], not: ['yulefjord.beam.thanked'] }, lines: ["GRANDAD: THE BEAM COMES BACK AS IT WENT. I'LL MISS WORRYING."], set: 'yulefjord.beam.thanked' }, { when: { flags: [], not: ['item:weightReasons', 'yulefjord.beam.told'] }, lines: ['GRANDAD: THE LIGHT USED TO WORRY ABOUT THE BOATS. NOW I WORRY ABOUT THE LIGHT.'], set: 'yulefjord.beam.told' }, { lines: ['GRANDAD: THREE CRIES OUT ON THE WATER LAST NIGHT. NOBODY ROWS IN THE DARK.', "GRANDAD: HALF A BOAT WENT PAST IN THE FOG. HALF A MAN ROWING IT. DON'T WAVE."] }]),
+    'd': npc('yulefjord.grandad', 'keeper', [{ when: { flags: ['gateShut'], not: ['yulefjord.hiss'] }, lines: ['GRANDAD: THE FJORD STOPPED HUMMING TODAY. FIRST TIME IN THREE NIGHTS. TOO QUIET.'], set: 'yulefjord.hiss' }, { when: { flags: ['item:weightReasons'], not: ['yulefjord.beam.thanked'] }, lines: ["GRANDAD: THE BEAM GOES STRAIGHT OUT AGAIN. I'LL MISS WORRYING."], set: 'yulefjord.beam.thanked' }, { when: { flags: [], not: ['item:weightReasons', 'yulefjord.beam.told'] }, lines: ['GRANDAD: THE LIGHT USED TO WORRY ABOUT THE BOATS. NOW I WORRY ABOUT THE LIGHT.'], set: 'yulefjord.beam.told' }, { lines: ['GRANDAD: THREE CRIES OUT ON THE WATER LAST NIGHT. NOBODY ROWS IN THE DARK.', "GRANDAD: HALF A BOAT WENT PAST IN THE FOG. HALF A MAN ROWING IT. DON'T WAVE."] }]),
     // Field foes: seals on the far shore, bats under the cliffs, wisps on the pass, skulls in the spruce.
     '7': { ent: { t: 'enemy', kind: 'dasher' } },
     '8': { ent: { t: 'enemy', kind: 'bat' } },

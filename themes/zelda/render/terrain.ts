@@ -18,7 +18,7 @@ const C = {
   stone: '#6f6aa0', stoneL: '#9690c4', stoneD: '#443f72', stoneDD: '#2c2852',
   dirt: '#4e3148', dirtL: '#654061', dirtD: '#352137', pebble: '#8a6a86',
   wood: '#6e3d4e', woodL: '#8e5566', woodD: '#472536',
-  vein: '#ff2fa0', veinL: '#ff8ae0', veinW: '#fff4ff',
+  vein: '#2ff3ff', veinL: '#b4fbff', veinD: '#0e5d73', veinW: '#ffffff',
   hole: '#0b0616', lip: '#271a33',
 }
 
@@ -81,9 +81,13 @@ function timber(g: G, px: number, py: number, tx: number, ty: number) {
 
 function ore(g: G, px: number, py: number, tx: number, ty: number) {
   stone(g, px, py, tx, ty)
-  // A vein of lumen: pink crystals with a white glint.
+  // A vein of lumen: cyan crystals set in dark teal sockets with a white glint.
   const pts: Array<[number, number]> = [[3, 4], [5, 6], [7, 7], [9, 9], [11, 10], [12, 4], [4, 11]]
-  for (const [x, y] of pts) { r(g, C.vein, px + x, py + y, 2, 2); r(g, C.veinL, px + x, py + y, 1, 1) }
+  for (const [x, y] of pts) {
+    r(g, C.veinD, px + x, py + y + 1, 2, 2)
+    r(g, C.vein, px + x, py + y, 2, 2)
+    r(g, C.veinL, px + x, py + y, 1, 1)
+  }
   r(g, C.veinW, px + 7 + Math.floor(hash(tx, ty, 2) * 3), py + 7, 1, 1)
 }
 

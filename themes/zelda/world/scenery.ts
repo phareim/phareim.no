@@ -38,17 +38,18 @@ export const at = (x: number, y: number, w = 1, h = 1) => ({ solid: { x, y, w, h
 
 const GATE_REALMS = new Set(['lumenby', 'seterfell', 'sporelight', 'stillsand', 'fogstage', 'rerun'])
 
-const CAMP: IsoLandmark[] = [
-  prop('camp_board_cyan', 4.4, 1.05),
-  prop('camp_fire', 2.1, 2.48, { motion: cycle(4, 5), light: { r: 2.2, tone: 'gold', a: 0.6 } }),
-  prop('camp_tripod', 2.1, 2.48),
-  prop('camp_log', 1.66, 3.11),
-  prop('camp_log', 2.64, 3.05),
-  prop('camp_shelter', 5.3, 0.48),
-]
+function buildPresets(): { camp: IsoLandmark[]; scenery: Record<string, Record<string, IsoLandmark[]>> } {
+  const camp: IsoLandmark[] = [
+    prop('camp_board_cyan', 4.4, 1.05),
+    prop('camp_fire', 2.1, 2.48, { motion: cycle(4, 5), light: { r: 2.2, tone: 'gold', a: 0.6 } }),
+    prop('camp_tripod', 2.1, 2.48),
+    prop('camp_log', 1.66, 3.11),
+    prop('camp_log', 2.64, 3.05),
+    prop('camp_shelter', 5.3, 0.48),
+  ]
 
-/** Shared stamp ids such as 'house' are scoped to a realm. Anchors and cover are in stamp tiles. */
-const SCENERY: Record<string, Record<string, IsoLandmark[]>> = {
+  /** Shared stamp ids such as 'house' are scoped to a realm. Anchors and cover are in stamp tiles. */
+  const scenery: Record<string, Record<string, IsoLandmark[]>> = {
   meadow: {
     camp: [prop('meadow_bus_stop', 0.47, 1.78), prop('meadow_cart', 5.6, 2.28)],
     'q.crossroads': [
@@ -205,7 +206,12 @@ const SCENERY: Record<string, Record<string, IsoLandmark[]>> = {
       prop('rerun_station_wagon', 7.75, 2.8, at(7, 2, 2)),
     ],
   },
+  }
+  return { camp, scenery }
 }
+
+let cachedPresets: ReturnType<typeof buildPresets> | null = null
+const presets = () => (cachedPresets ??= buildPresets())
 
 function seterFarm(fenceY: number): IsoLandmark[] {
   const wall = (x: number, y: number) => prop('seter_fence_ew', x + 0.5, y + 0.5, { cover: { x, y, w: 1, h: 1 } })
@@ -224,7 +230,7 @@ function seterFarm(fenceY: number): IsoLandmark[] {
 /** Every preset there is, as [realm, place] (the gate arches as `gate` and `gate:ew` of each realm that has them). */
 export function sceneryPlaces(): Array<[string, string]> {
   const out: Array<[string, string]> = []
-  for (const [realm, places] of Object.entries(SCENERY)) for (const place of Object.keys(places)) out.push([realm, place])
+  for (const [realm, places] of Object.entries(presets().scenery)) for (const place of Object.keys(places)) out.push([realm, place])
   for (const realm of GATE_REALMS) out.push([realm, 'gate'], [realm, 'gate:ew'])
   return out
 }
@@ -233,10 +239,11 @@ export function sceneryAt(realm: string, stamp: string, x: number, y: number): I
   if (GATE_REALMS.has(realm) && (stamp === 'gate' || stamp === 'gate:ew')) {
     const road = stamp === 'gate' ? 'ns' : 'ew'
     const stem = `gate_${realm}_${road}`
-    return [prop(`${stem}_off`, x + 1.5, y + 1.5, { night: `${stem}_on` })]
+    return [prop(`${stem}_off`, x + 1.5, y + 1.5, { night: `${stem}_on`, shadow: road === 'ns' ? { tall: 1.6, wide: 1.2, deep: 0.35 } : { tall: 1.6, wide: 0.35, deep: 1.2 } })]
   }
-  const scenery = SCENERY[realm]?.[stamp] ?? []
-  return (stamp === 'camp' ? [...CAMP, ...scenery] : scenery).map(lm => ({
+  const { camp, scenery: table } = presets()
+  const scenery = table[realm]?.[stamp] ?? []
+  return (stamp === 'camp' ? [...camp, ...scenery] : scenery).map(lm => ({
     ...lm,
     x: lm.x + x,
     y: lm.y + y,

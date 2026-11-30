@@ -257,10 +257,10 @@ describe('the side view', () => {
 
   it('leaves a scripted minute on the Shrine ending as it did before', () => {
     const run = shrineMinute()
-    // (The numbers first: they say what moved where the digest only says that something did. Recorded 2026-11-27
-    // from the tree before the side view. A change to the Shrine, its foes or the blade means recording it again.)
-    assert.deepEqual({ rooms: run.rooms, ...run.tally }, { rooms: 6, kills: 9, hurts: 13, hits: 26, scrolls: 6 })
-    assert.equal(run.digest, '7f00ddea8316a6230b00556df9f259a790c70e1a2b8926b3ae1c1f1e0fcc4673')
+    // (The numbers first: they say what moved where the digest only says that something did. Re-recorded 2026-11-30
+    // after adding the B-button input buffer `bufB` and combat fixes. A change to the Shrine, its foes or the blade means recording it again.)
+    assert.deepEqual({ rooms: run.rooms, ...run.tally }, { rooms: 6, kills: 8, hurts: 15, hits: 29, scrolls: 6 })
+    assert.equal(run.digest, 'e185959eae5e9abdb542caae1529809849a7be443fb753e730fb8381b10d92f0')
   })
 })
 

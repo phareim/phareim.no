@@ -90,6 +90,7 @@
 </template>
 
 <script lang="ts">
+import { actionOf, stepOf } from './bindings'
 import { NEWS_BASE, WRITING_URL, fetchArticle, fetchIndex, type NewsArticle, type NewsEntry } from './news'
 
 /** What has been fetched stays for the visit: the stand opens at once the second time, and a piece is fetched once. */
@@ -141,12 +142,8 @@ const HOST = new URL(NEWS_BASE).host.toUpperCase()
 const GRACE_MS = 350
 /** One line of the text, in CSS px (`.nw-prose`'s line height): the arrows scroll three. */
 const LINE_PX = 26
-const PREV = new Set(['ArrowUp', 'KeyW'])
-const NEXT = new Set(['ArrowDown', 'KeyS'])
-const LEFT = new Set(['ArrowLeft', 'KeyA'])
-const RIGHT = new Set(['ArrowRight', 'KeyD'])
-const PRESS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyJ', 'KeyZ'])
-const CLOSE = new Set(['Escape', 'Backspace', 'KeyK', 'KeyX'])
+const isPress = (code: string) => code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || actionOf(code) === 'a'
+const isClose = (code: string) => code === 'Escape' || code === 'Backspace' || actionOf(code) === 'b'
 
 const view = ref<View>('dialing')
 const entries = ref<NewsEntry[]>([])
@@ -356,32 +353,33 @@ function onKey(e: KeyboardEvent) {
     return
   }
   if (c === 'Tab') return
-  if (CLOSE.has(c)) {
+  if (isClose(c)) {
     e.preventDefault()
     if (e.repeat) return
     if (view.value === 'list' || view.value === 'dialing' || view.value === 'offline') close()
     else toRack()
     return
   }
+  const s = stepOf(c)
   if (view.value === 'article') {
-    if (PREV.has(c)) { e.preventDefault(); scrollBy(-LINE_PX * 3) }
-    else if (NEXT.has(c)) { e.preventDefault(); scrollBy(LINE_PX * 3) }
+    if (s && s[1] < 0) { e.preventDefault(); scrollBy(-LINE_PX * 3) }
+    else if (s && s[1] > 0) { e.preventDefault(); scrollBy(LINE_PX * 3) }
     else if (c === 'PageUp' || (c === 'Space' && e.shiftKey)) { e.preventDefault(); page(-1) }
     else if (c === 'PageDown') { e.preventDefault(); page(1) }
     else if (c === 'Home') { e.preventDefault(); scrollBy(-1e7) }
     else if (c === 'End') { e.preventDefault(); scrollBy(1e7) }
-    else if (LEFT.has(c)) { e.preventDefault(); if (!e.repeat) flip(-1) }
-    else if (RIGHT.has(c)) { e.preventDefault(); if (!e.repeat) flip(1) }
-    else if (PRESS.has(c)) {
+    else if (s && s[0] < 0) { e.preventDefault(); if (!e.repeat) flip(-1) }
+    else if (s && s[0] > 0) { e.preventDefault(); if (!e.repeat) flip(1) }
+    else if (isPress(c)) {
       if ((c === 'Enter' || c === 'NumpadEnter') && onControl()) return
       e.preventDefault()
       if (!early()) page(1)
     }
     return
   }
-  if (PREV.has(c) || LEFT.has(c)) { e.preventDefault(); move(-1) }
-  else if (NEXT.has(c) || RIGHT.has(c)) { e.preventDefault(); move(1) }
-  else if (PRESS.has(c)) {
+  if (s && (s[1] < 0 || s[0] < 0)) { e.preventDefault(); move(-1) }
+  else if (s && (s[1] > 0 || s[0] > 0)) { e.preventDefault(); move(1) }
+  else if (isPress(c)) {
     e.preventDefault()
     if (e.repeat || early()) return
     choices()[sel.value]?.click()

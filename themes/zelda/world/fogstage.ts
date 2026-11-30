@@ -29,7 +29,7 @@ const INTRO: AreaIntro = { lines: ['(A SPOTLIGHT SWINGS OVER THE FOG, FINDS YOU,
 /** A stage spotlight on its stand, its head turned `dir` eighths of a turn from east, its beam swinging over the fog. */
 const spot = (dir: number, x: number, y: number): IsoLandmark => prop(`fogstage_spotlight_${dir}`, x + 0.5, y + 0.6, { lights: SPOT, ...at(x, y) })
 /** A house of the Ticket Hill on its 3×3 of H: a narrow painted house behind a stage-flat false front, its marquee bulbs always lit, its windows lit after dusk. */
-const house = (x: number, y: number): IsoLandmark => prop('fogstage_house', x + 1.5, y + 1.5, { night: 'fogstage_house_night', cover: { x, y, w: 3, h: 3 }, lights: COTTAGE })
+const house = (x: number, y: number): IsoLandmark => prop('fogstage_house', x + 1.5, y + 1.5, { night: 'fogstage_house_night', cover: { x, y, w: 3, h: 3 }, shadow: { tall: 1.8, wide: 1.2, deep: 1.25 }, lights: COTTAGE })
 /** A painted flat standing in the fog, its two tiles of 'F' at (x, y) under it. */
 const flat = (x: number, y: number): IsoLandmark => prop('fogstage_flat', x + 1, y + 0.75, { cover: { x, y, w: 2, h: 1 }, shadow: { tall: 1.15, wide: 0.7, deep: 0.06 } })
 
@@ -116,7 +116,7 @@ export const FOGSTAGE: MapDef = {
     'trap': { x: 49.5, y: 17.5, dir: 'down' },
   },
   isoLandmarks: [
-    prop('gate_fogstage_ew_off', 83.5, 20.5, { night: 'gate_fogstage_ew_on' }),
+    prop('gate_fogstage_ew_off', 83.5, 20.5, { night: 'gate_fogstage_ew_on', shadow: { tall: 1.6, wide: 0.35, deep: 1.2 } }),
     // The Ticket Hill's houses, up the hill either side of its road.
     house(66, 14), house(73, 14), house(77, 16), house(66, 23), house(75, 23),
     prop('camp_fire', 70.1, 24.5, { motion: cycle(4, 5), light: { r: 2.2, tone: 'gold', a: 0.6 } }),
@@ -210,7 +210,7 @@ export const FOGSTAGE: MapDef = {
     'a': npc('q.act.prompter', 'sleeper', [{ when: { flags: ['q.act.trap', 'item:weightSources'] }, lines: ["BIRGER: IT'S QUIET UP THERE. I CHECKED. FROM MY BUCKET."] }, { when: { flag: 'item:weightSources' }, lines: ['BIRGER: I SAW YOU COME DOWN WITH A BRASS WEIGHT. FROM MY BUCKET.', "BIRGER: A TV MAN IN RERUN, FAR EAST, TAPES EVERYTHING. I'M STILL COMFORTABLE."], set: 'q.act.trap' }, { when: { flag: 'q.act.trap' }, lines: ["BIRGER: THE TV MAN IN RERUN TAPES EVERYTHING. I'M STILL COMFORTABLE.", 'BIRGER: UNDER THE STAGE HAS STAIRS NOW. THEY GO UP.'] }, { lines: ['BIRGER: PSST. I SAW IT FROM MY BUCKET. ACT THREE WENT DOWN THE TRAP.', "BIRGER: A TV MAN IN RERUN, FAR EAST, TAPES EVERYTHING. I'D ASK, BUT I'M COMFORTABLE."], set: 'q.act.trap' }]),
     'b': npc('q.act.director', 'stagemanager', [{ when: { flags: ['q.act.done', 'item:weightSources'] }, lines: ['VEGA: SOURCES. SO IT WAS WRITTEN DOWN. AND SIGNED. LOVELY.', 'VEGA: PLACES, EVERYONE. ACT THREE, FROM THE TOP.'] }, { when: { flag: 'q.act.done' }, lines: ['VEGA: WE END EVERY NIGHT NOW. THE AUDIENCE CRIES. GOOD.', "VEGA: THE TV MAN'S COPY IS A COPY, THOUGH. I WANT THE ORIGINAL."] }, { when: { flag: 'q.act.tape' }, lines: ['VEGA: YOU BROUGHT THE ENDING. NOBODY HERE HAS SEEN IT. SIT, SIT, ALL OF YOU.'], give: 'heartPiece', set: 'q.act.done' }, { when: { flag: 'item:weightSources' }, lines: ['VEGA: A BRASS WEIGHT. STAMPED SOURCES. I ASKED FOR AN ACT.'] }, { lines: ['VEGA: THE RAINCHECK. YES, THE BLIMP. BEST SEATS IN THE FOG.', 'VEGA: ACT THREE IS GONE. I SAY "AND SCENE" AFTER ACT TWO AND WE ALL LOOK AT BIRGER.', 'VEGA: HE SAW IT HAPPEN. HE NEVER LEAVES HIS BUCKET, SO YOU WILL HAVE TO GO TO HIM.'] }]),
     'c': npc('q.act.cast', 'smoker', [{ lines: ['FINGERS: LOVELY SHOW. CHECK YOUR POCKETS.'] }]),
-    'd': npc('q.map.programs', 'kid', [{ when: { flag: 'q.map.p2' }, lines: ['PIA: PROGRAMS. STILL NO ACT THREE. STILL HALF PRICE.'] }, { lines: ['PIA: PROGRAMS! ACT THREE IS TORN OUT, SO I GLUED IN A MAP PAGE INSTEAD.', 'PIA: NOBODY READS THEM ANYWAY. HAVE THE PAGE.'], set: 'q.map.p2' }]),
+    'd': npc('q.map.programs', 'kid', [{ when: { flags: ['q.map.p2', 'q.act.done'] }, lines: ['PIA: PROGRAMS! FULL PRICE NOW. ACT THREE IS BACK IN. STILL NOBODY READS THEM.'] }, { when: { flag: 'q.map.p2' }, lines: ['PIA: PROGRAMS. STILL NO ACT THREE. STILL HALF PRICE.'] }, { lines: ['PIA: PROGRAMS! ACT THREE IS TORN OUT, SO I GLUED IN A MAP PAGE INSTEAD.', 'PIA: NOBODY READS THEM ANYWAY. HAVE THE PAGE.'], set: 'q.map.p2' }]),
     'e': npc('fogstage.tickettaker', 'vendor', [{ lines: ["TICKET-TAKER: NO TICKET? THEN YOU'RE IN THE SHOW.", 'TICKET-TAKER: I TEAR EVERY TICKET IN HALF. THERE ARE NO TICKETS. I HAVE NEVER MISSED.'] }]),
     'f': npc('fogstage.usher', 'kid', [{ lines: ['USHER: THIS WAY, PLEASE. MIND THE FOG. MIND THE STEP. THERE IS NO STEP.'] }], { wander: true }),
     'g': npc('fogstage.stoker', 'dusty', [{ lines: ["FOG STOKER: EVERY WISP OF THIS FOG CAME OUT OF MY ENGINES. YOU'RE WELCOME.", 'FOG STOKER: ONE PUFF WENT WEST AND CAME BACK SHINING. LOOK OFF THE OLD PIER.'] }]),

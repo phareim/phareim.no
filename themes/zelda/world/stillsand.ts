@@ -98,12 +98,12 @@ export const STILLSAND: MapDef = {
     // at its apex catching the light.
     prop('stillsand_pyramid', 45.5, 14, { cover: { x: 41, y: 12, w: 9, h: 4 }, lights: [light('gold', 2.4, 0.45, { z: 6, anim: 'pulse' })] }),
     // The realm's arch over the gate road, lit at night.
-    prop('gate_stillsand_ew_off', 3.5, 12.5, { night: 'gate_stillsand_ew_on' }),
+    prop('gate_stillsand_ew_off', 3.5, 12.5, { night: 'gate_stillsand_ew_on', shadow: { tall: 1.6, wide: 0.35, deep: 1.2 } }),
     // THE RIBS: the stone bird's rib pairs arching over the Bone Road, each over its two pillars (I, x 7..17), their
     // vertebrae joining into one backbone along the road; the big pairs mid-cage, the small at its ends.
     ...[7, 9, 11, 13, 15, 17].map(x => {
       const big = x >= 9 && x <= 13
-      return prop(big ? 'stillsand_ribs' : 'stillsand_ribs_small', x + 0.5, 12.5, { cover: big ? { x, y: 8, w: 1, h: 9 } : { x, y: 9, w: 1, h: 7 } })
+      return prop(big ? 'stillsand_ribs' : 'stillsand_ribs_small', x + 0.5, 12.5, { cover: big ? { x, y: 8, w: 1, h: 9 } : { x, y: 9, w: 1, h: 7 }, shadow: big ? { tall: 1.8, wide: 0.55, deep: 1.8 } : { tall: 1.4, wide: 0.45, deep: 1.4 } })
     }),
     // The quartz islands over the dunes, and the one that fell: it sits on its rock at the back of its crater.
     island('large', 50, 3, 2), island('medium', 45, 4), island('small', 55, 6),
@@ -157,18 +157,19 @@ export const STILLSAND: MapDef = {
     'Q': { ent: { t: 'plate', id: 'stillsand.scale' }, tile: 'σ' },
     '!': sign('THE TENDER\'S BED.\nPLEASE DO NOT STAND\nIN THE BED.'),
     '?': sign('THE SALT FLAT.\nDO NOT FEED THE REFLECTIONS.'),
-    'a': npc('q.map.surveyor', 'smoker', [{ when: { flags: ['q.map.p1', 'q.map.p2', 'q.map.p3', 'q.map.p4'], not: ['q.map.done'] }, lines: ['ARNE: ALL FOUR PAGES. THE MAP IS WHOLE, AND IT IS RIGHT.', 'ARNE: TAKE THIS BEFORE I LOOK UP AGAIN.'], give: 'heartPiece', set: 'q.map.done' }, { when: { flag: 'q.map.done' }, lines: ['ARNE: MY MAP IS RIGHT. I DARE NOT LOOK UP.'] }, { when: { flags: ['q.map.asked'], not: ['gateShut'] }, lines: ['ARNE: ANY PAGES? I AM DRAWING THE WIND FROM MEMORY. IT KEEPS COMING OUT AS A SHOE.', 'ARNE: WHICH WAY IS WEST OF NORTH? ASKING FOR MY NEEDLE.'] }, { when: { flag: 'q.map.asked' }, lines: ['ARNE: ANY PAGES? I AM DRAWING THE WIND FROM MEMORY. IT KEEPS COMING OUT AS A SHOE.', 'ARNE: THE NEEDLE IS BACK ON NORTH. I FEEL OBSCURELY LET DOWN.'] }, { lines: ['ARNE: MY MAP WAS RIGHT. THEN THE WIND TURNED AND TOOK FOUR PAGES.', 'ARNE: SETER FELL, RERUN, FOGSTAGE, THE PIER. THE WIND LIKES A TOUR. HERE, FOR BOOTS.'], give: 'bits20', set: 'q.map.asked' }]),
+    'a': npc('q.map.surveyor', 'smoker', [{ when: { flags: ['q.map.p1', 'q.map.p2', 'q.map.p3', 'q.map.p4'], not: ['q.map.done'] }, lines: ['ARNE: ALL FOUR PAGES. THE MAP IS WHOLE, AND IT IS RIGHT.', 'ARNE: TAKE THIS BEFORE I LOOK UP AGAIN.'], give: 'heartPiece', set: 'q.map.done' }, { when: { flags: ['q.map.done', 'gateShut'], not: ['stillsand.needle'] }, set: 'stillsand.needle', lines: ['ARNE: MY MAP IS RIGHT. AND THE NEEDLE IS BACK ON NORTH. I FEEL OBSCURELY LET DOWN.'] }, { when: { flag: 'q.map.done' }, lines: ['ARNE: MY MAP IS RIGHT. I DARE NOT LOOK UP.'] }, { when: { flags: ['q.map.asked'], not: ['gateShut'] }, lines: ['ARNE: ANY PAGES? I AM DRAWING THE WIND FROM MEMORY. IT KEEPS COMING OUT AS A SHOE.', 'ARNE: WHICH WAY IS WEST OF NORTH? ASKING FOR MY NEEDLE.'] }, { when: { flag: 'q.map.asked' }, lines: ['ARNE: ANY PAGES? I AM DRAWING THE WIND FROM MEMORY. IT KEEPS COMING OUT AS A SHOE.', 'ARNE: THE NEEDLE IS BACK ON NORTH. I FEEL OBSCURELY LET DOWN.'] }, { lines: ['ARNE: MY MAP WAS RIGHT. THEN THE WIND TURNED AND TOOK FOUR PAGES.', 'ARNE: SETER FELL, RERUN, FOGSTAGE, THE PIER. THE WIND LIKES A TOUR. HERE, FOR BOOTS.'], give: 'bits20', set: 'q.map.asked' }]),
     'd': npc('q.seed.bed', 'gardenbot', [{ when: { flag: 'q.seed.planted' }, lines: ['BED TENDER: GROWING. YOU ARE STILL NOT A FLOWER. THAT IS ALL RIGHT.'] }, { when: { flag: 'q.seed.got' }, lines: ['BED TENDER: A CLEAN SEED. PLANTING.', '(A SHOOT. THEN A LEAF. THE TENDER HUMS.)', 'BED TENDER: TELL MY PARTNER AT THE CROSSROADS IT CAN STOP WATERING. IT WILL NOT BELIEVE YOU.'], give: 'heartPiece', set: 'q.seed.planted' }, { lines: ['BED TENDER: SCANNING. YOU ARE NOT A FLOWER.', 'BED TENDER: THIS BED WANTS A SEED FROM CLEAN SOIL. I ASKED THE SAND. IT SAID NOTHING.'] }]),
     'g': npc('l.caravan.cook', 'vendor', [{ lines: ['ABEL: THE OASIS PALMS DROP REAL FRUIT. IS IT SAFE TO BITE?', 'ABEL: WE EAT RATION BRICKS. NOBODY HERE HAS EVER CHEWED. WE ARE NOT SURE HOW.'] }]),
     'h': npc('stillsand.quiet', 'ghost', [{ lines: ['(SHE HOLDS UP A PAINTED STONE: AN ARROW, POINTING SOUTH TO THE GOLD PYRAMID.)', '(THEN SHE PUTS A FINGER TO HER LIPS.)'] }], { wander: true }),
     'm': npc('stillsand.quiet2', 'ghost', [{ lines: ['(HE HOLDS UP A STONE: A STAR. THEN A SHRUG.)', '(HE TURNS THE STONE OVER. ON THE BACK, A BOX WITH A DOOR.)'] }], { wander: true }),
     'k': npc('stillsand.gardenunit', 'gardenbot', [{ lines: ['GARDEN UNIT: MY ISLAND FELL. I KEPT WATERING THE SPOT. IT SEEMED POLITE.', 'GARDEN UNIT: THE SURVEYOR LEFT A STAKE ON EACH SIDE OF THE CRACK. I WATER THOSE TOO.'] }]),
-    's': npc('stillsand.roostkid', 'kid', [{ lines: ["ROOST KID: THE BIRDS ARE STONE. DON'T TELL THEM.", 'ROOST KID: THEY NEST FAR WEST, SOUTH OF THE RIBS. THE EGG IS NOT STONE. I CHECKED.'] }]),
+    's': npc('stillsand.roostkid', 'kid', [{ lines: ["ROOST KID: THE BIRDS ARE STONE. DON'T TELL THEM.", 'ROOST KID: THEY NEST SOUTH OF THE RIBS. THEY ARE VERY TOUCHY ABOUT IT.'] }]),
     'u': npc('stillsand.hermit', 'smoker', [{ lines: ['SALT HERMIT: SHH. OH. IT\'S ONLY YOU. I THOUGHT YOU WERE THE WIND.', 'SALT HERMIT: I TALK TO MY REFLECTION IN THE SALT. IT AGREES WITH EVERYTHING. GOOD COMPANY.'] }]),
     'j': npc('stillsand.tourist', 'hippie', [
       // The Examination (`examination.ts`): said once before its Weight is held, once after.
       { when: { flags: [], not: ['item:weightSurprise', 'stillsand.exam.told'] }, lines: ['TOURIST: THERE IS A TEST AT THE BACK OF THE LAB. I AM NOT ON THE LIST.'], set: 'stillsand.exam.told' },
       { when: { flags: ['item:weightSurprise'], not: ['stillsand.exam.thanked'] }, lines: ['TOURIST: SOMEONE PASSED. THEY GOT A SMALL BRASS WEIGHT. STILL NO GIFT SHOP.'], set: 'stillsand.exam.thanked' },
+      { when: { flag: 'item:prism' }, lines: ['TOURIST: THE SUN FINALLY MOVED. STILL NO GIFT SHOP. FOUR STARS.'] },
       { lines: ['TOURIST: I CAME THROUGH THE GRAVES FOR AN AFTERNOON. THE SUN HASN\'T MOVED SINCE.', 'TOURIST: A GOLD PYRAMID, AND NOT ONE GIFT SHOP. FIVE STARS FOR THE VIEW, THOUGH.'] },
     ]),
     '1': { ent: { t: 'chest', id: 'stillsand.garden', item: 'heartPiece' } },

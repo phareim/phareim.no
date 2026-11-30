@@ -7,7 +7,8 @@ import { HERO_R } from '../types'
 import { TILE_INFO } from '../world/tiles'
 import { ctx, type Ctx } from './combat'
 import { enemyActive } from './enemies'
-import { condMet, has, hasBigKey, keyCount, tileAt } from './map'
+import { condMet, has, hasBigKey, keyCount, lineClear, tileAt } from './map'
+import { STATS } from './spawn'
 import { canComet, canTempest } from './moves'
 import { iceUnder, puzzlePart, tubeWords } from './puzzles/index'
 import { outOfReach, terrainLevel } from './terrain'
@@ -88,9 +89,15 @@ function aThing(c: Ctx): AThing | null {
   // spot he stands on now: `m.terrain.z` is a step old between frames.)
   if (s.map.terrain && outOfReach(s, tx, ty, terrainLevel(s.map, h.x, h.y, HERO_R))) return null
 
-  // Luna, a step behind — she talks only when nothing is attacking (in a fight, A swings).
+  // Luna, a step behind — she talks only when no hostile foe is attacking nearby with clear line of sight (in a fight, A swings).
   const L = s.luna
-  const calm = !s.map.enemies.some(e => enemyActive(c, e) && Math.hypot(e.x - h.x, e.y - h.y) < 8)
+  const calm = !s.map.enemies.some(e =>
+    enemyActive(c, e)
+    && !(e.calm && !e.ai.angry)
+    && !STATS[e.kind].invulnerable
+    && Math.hypot(e.x - h.x, e.y - h.y) < 5
+    && lineClear(c.w, s.map, h.x, h.y, e.x, e.y),
+  )
   if (L && calm && Math.hypot(L.x - fx, L.y - fy) < 0.75 && c.w.luna) {
     const br = c.w.luna.find(b => condMet(s, c.w, b.when, -1))
     if (br) return { do: 'luna', lines: br.lines, set: br.set }

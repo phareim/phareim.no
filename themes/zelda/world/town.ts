@@ -98,7 +98,7 @@ export const ARCADE: MapDef = {
       'DO A BARREL ROLL.',
     ]),
     '7': cabinet('outrun', 'DRIVE TO THE MOUNTAINS', [
-      "NOVA & REX' DRIVE TO THE MOUNTAINS. A RED CONVERTIBLE, ONE NIGHT AND A CLOCK THAT NEVER STOPS.",
+      "NOVA & REX'S DRIVE TO THE MOUNTAINS. A RED CONVERTIBLE, ONE NIGHT AND A CLOCK THAT NEVER STOPS.",
       'LEFT AT EVERY FORK IS EASIER. RIGHT IS HIGHER AND HARDER.',
     ]),
     '8': cabinet('russian', 'RUSSIAN BLOCK GAME', [
@@ -155,7 +155,7 @@ export const ARCADE: MapDef = {
         t: 'exit', id: 'horizon', to: { url: 'https://space.phareim.no/?from=phareim' }, look: 'cabinet', art: 'horizon', label: 'VECTOR HORIZON', side: 'down',
         lines: [
           'VECTOR HORIZON. NOVA & MAX IN SPACE, IN A DURANDURAN CLASS FIGHTER. ONE STICK FLIES, THE OTHER AIMS, AND EVERYTHING GLOWS.',
-          'STILL BEING TESTED: EXPECT BUGS. IT LIVES ON ITS OWN PAGE. PICK ARCADE THERE TO WALK BACK IN HERE.',
+          'IT LIVES ON ITS OWN PAGE. PICK ARCADE THERE TO WALK BACK IN HERE.',
           COIN,
         ],
       },
@@ -188,10 +188,10 @@ export const ARCADE: MapDef = {
     v: {
       ent: {
         t: 'npc', id: 'vendor', look: 'vendor', dir: 'down',
-        talk: [{ lines: ['VENDOR: PRIZE COUNTER! THE ONLY PRIZE IS YOUR NAME ON THAT BOARD.', 'NO TICKETS NEEDED. JUST BEAT THE PERSON ABOVE YOU.'] }],
+        talk: [{ lines: ['VENDOR: PRIZE COUNTER! THE ONLY PRIZE IS YOUR NAME ON THAT BOARD.', 'VENDOR: NO TICKETS NEEDED. JUST BEAT THE PERSON ABOVE YOU.'] }],
       },
     },
-    S: { tile: 'S', ent: { t: 'sign', lines: ['HOUSE RULES:', 'NO FOOD NEAR THE CABINETS. NO SPILLS ON THE CARPET. NO RAGE QUITS. (HOLD ESC IF YOU MUST.)'] } },
+    S: { tile: 'S', ent: { t: 'sign', lines: ['HOUSE RULES:', 'NO FOOD NEAR THE CABINETS. NO SPILLS ON THE CARPET. NO RAGE QUITS. (PAUSE IF YOU MUST.)'] } },
     u: {
       ent: {
         t: 'npc', id: 'robot', look: 'robot', dir: 'left',
@@ -200,12 +200,12 @@ export const ARCADE: MapDef = {
             when: { notFlag: 'item:sword' },
             lines: [
               'ROBOT: BEEP. WELCOME TO THE ARCADE. FIFTEEN CABINETS. FREE PLAY. BOOP.',
-              'THE FOUR IN THE MIDDLE ARE THE LONG ONES: PIZZA RESCUE, SOLO RESCUE, ADVENTURE, NIGHT OF THE DEAD BATTERY.',
-              'THE TAPED-OFF ONE BY THE DOOR IS VECTOR HORIZON. STILL BEING TESTED. IF IT CRASHES, IT WAS NOT ME. BOOP.',
-              'THE PALE ONE ON THE OTHER SIDE IS ETENE. IT IS NOT LIT. IT IS DRAWN. I DO NOT UNDERSTAND ART. BEEP.',
-              'FACE A CABINET AND PRESS {A}. SCORES GO UP ON THE BOARD AT THE BACK.',
-              'THE HANGAR DOOR BACK THERE IS FOR PILOTS. YOUR SHIP AND YOUR RECORDS LIVE IN IT.',
-              'THE KIDS\' GAMES MOVED NEXT DOOR, TO THE VIP HALL. ACCOUNT HOLDERS ONLY.',
+              'ROBOT: THE FOUR IN THE MIDDLE ARE THE LONG ONES: PIZZA RESCUE, SOLO RESCUE, ADVENTURE, NIGHT OF THE DEAD BATTERY.',
+              'ROBOT: THE ONE LEFT OF THE DOOR IS VECTOR HORIZON. SPACE, LASERS, DRAMA. BOOP.',
+              'ROBOT: THE PALE ONE ON THE OTHER SIDE IS ETENE. IT IS NOT LIT. IT IS DRAWN. I DO NOT UNDERSTAND ART. BEEP.',
+              'ROBOT: FACE A CABINET AND PRESS {A}. SCORES GO UP ON THE BOARD AT THE BACK.',
+              'ROBOT: THE HANGAR DOOR BACK THERE IS FOR PILOTS. YOUR SHIP AND YOUR RECORDS LIVE IN IT.',
+              'ROBOT: THE KIDS\' GAMES MOVED NEXT DOOR, TO THE VIP HALL. ACCOUNT HOLDERS ONLY.',
             ],
           },
           { when: { notFlag: 'item:disc' }, lines: ['ROBOT: BEEP. THE KING HAS NEVER PLAYED A SINGLE CABINET. SUSPICIOUS. BOOP.'] },
@@ -269,14 +269,15 @@ export const VIP: MapDef = {
             when: { flag: 'boss' },
             lines: [
               'BARTENDER: WELL, LOOK WHO IT IS. THE ONE WHO PUT THE KING IN HIS PLACE!',
-              'THE LAST HIT IS ON THE HOUSE: SUN IN A GLASS. IT IS WARM AND IT GLOWS. DO NOT ASK WHAT IS IN IT.',
+              'BARTENDER: THE LAST HIT IS ON THE HOUSE: SUN IN A GLASS. IT IS WARM AND IT GLOWS. DO NOT ASK WHAT IS IN IT.',
             ],
           },
           {
             lines: [
               'BARTENDER: WELCOME TO THE VIP BAR, HONEY! WHAT CAN I GET YOU?',
-              'TODAY: THE LASER SUNSET, THE GLITCHY MOJITO, THE LAG SPIKE (IT ARRIVES LATE), AND THE EXTRA LIFE. IT FIZZES AND TASTES LIKE MUSHROOM.',
-              'ALL ON THE HOUSE. THE COLOURS ARE NOT NATURAL. THEY ARE BETTER.',
+              'BARTENDER: TODAY: THE LASER SUNSET, THE GLITCHY MOJITO, AND THE LAG SPIKE (IT ARRIVES LATE).',
+              'BARTENDER: PLUS THE EXTRA LIFE. IT FIZZES AND TASTES LIKE MUSHROOM.',
+              'BARTENDER: ALL ON THE HOUSE. THE COLOURS ARE NOT NATURAL. THEY ARE BETTER.',
             ],
           },
         ],
@@ -385,16 +386,20 @@ export const HOME: MapDef = {
     p: {
       ent: {
         t: 'npc', id: 'petter', look: 'petter', dir: 'left',
-        talk: [{
-          lines: [
-            "PETTER: OH, HI! I'M PETTER HAREIM. WELCOME TO MY LITTLE TOWN.",
-            'FATHER, HUSBAND, GEEK, ASPIRING GOOD GUY.',
-            'HELP FOLKS. WRITE CODE. BUILD THINGS.',
-            "I'M ON LINKEDIN, GITHUB AND BLUESKY. THE TERMINALS ON THE WALL WILL TAKE YOU THERE.",
-            'THE RED MACHINE BY THE TERMINALS STARTS YOUR QUEST OVER. ONLY IF YOU MEAN IT.',
-            'THE TALL ONE BY THE FISH IS SLEEPER, MY SERVER. LOG IN THERE, IF YOU HAVE AN ACCOUNT.',
-          ],
-        }],
+        talk: [
+          { when: { flag: 'ending2' }, lines: ['PETTER: ENOUGH. YOU ACTUALLY SAW THE WHOLE THING! THANKS FOR WALKING ROUND MY LITTLE TOWN.'] },
+          { when: { flag: 'item:prism' }, lines: ['PETTER: YOU ACTUALLY FINISHED IT! THANKS FOR WALKING ROUND MY LITTLE TOWN.'] },
+          {
+            lines: [
+              "PETTER: OH, HI! I'M PETTER HAREIM. WELCOME TO MY LITTLE TOWN.",
+              'PETTER: FATHER, HUSBAND, GEEK, ASPIRING GOOD GUY.',
+              'PETTER: HELP FOLKS. WRITE CODE. BUILD THINGS.',
+              "PETTER: I'M ON LINKEDIN, GITHUB AND BLUESKY. THE TERMINALS ON THE WALL WILL TAKE YOU THERE.",
+              'PETTER: THE RED MACHINE BY THE TERMINALS STARTS YOUR QUEST OVER. ONLY IF YOU MEAN IT.',
+              'PETTER: THE TALL ONE BY THE FISH IS SLEEPER, MY SERVER. LOG IN THERE, IF YOU HAVE AN ACCOUNT.',
+            ],
+          },
+        ],
       },
     },
   },
