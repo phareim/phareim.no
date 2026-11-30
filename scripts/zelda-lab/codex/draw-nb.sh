@@ -5,7 +5,7 @@
 #   NB_MODEL=pro|2.1|2|<id>   (default: pro -> gemini-3-pro-image)
 #   NB_SIZE=2K|1K             (default: 2K)
 #   NB_ASPECT=3:2|2:3|1:1|... (default: inferred from cells.json size, else 3:2)
-#   NB_PROVIDER=gemini|wavespeed (default: gemini)
+#   NB_PROVIDER=agy|gemini|wavespeed|auto (default: agy — Antigravity subscription, $0)
 #   PROMPT=<file>             (override $S/prompt.txt)
 set -u
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../../.." && pwd)
@@ -37,7 +37,7 @@ fi
 aspect="${aspect:-3:2}"
 model="${NB_MODEL:-pro}"
 size="${NB_SIZE:-2K}"
-provider="${NB_PROVIDER:-auto}"
+provider="${NB_PROVIDER:-agy}"
 prompt_file="${PROMPT:-$S/prompt.txt}"
 out_png="$S/raw/out-$n.png"
 log_file="$S/raw/nb-$n.log"

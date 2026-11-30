@@ -361,6 +361,111 @@ function generateViaWavespeed({ model, prompt, refs = [], aspect = '3:2', size =
   }
 }
 
+function generateViaAgy({ prompt, refs = [], aspect = '3:2', out }) {
+  const agyBin = process.env.AGY_BIN || 'agy'
+  const agyModel = process.env.AGY_IMAGE_WRAPPER_MODEL || 'gemini-3.8-flash-low'
+  const absRefs = refs.map((r) => {
+    const abs = path.resolve(r)
+    if (!fs.existsSync(abs)) throw new Error(`Reference image not found: ${r}`)
+    return abs
+  })
+  const t0 = Date.now()
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nb-agy-'))
+  try {
+    const refLines = absRefs.length
+      ? `\nReference images (pass ALL of these exact paths in ImagePaths in this order):\n${absRefs.map((p) => `- ${p}`).join('\n')}\n`
+      : ''
+    const wrapperPrompt = [
+      'Invoke the built-in image-generator subagent ONCE with the following brief.',
+      `Target aspect ratio: ${aspect}.`,
+      refLines,
+      'Brief:',
+      prompt,
+      '',
+      'After the image-generator subagent replies, output ONLY the exact absolute file path of the generated image on a single line and nothing else.',
+    ].join('\n')
+
+    const addDirs = [...new Set(absRefs.map((p) => path.dirname(p)))]
+    const args = [
+      '-p',
+      wrapperPrompt,
+      '--disable-slash-commands',
+      '--model',
+      agyModel,
+      '--print-timeout',
+      '180s',
+      '--output-format',
+      'json',
+    ]
+    for (const d of addDirs) args.push('--add-dir', d)
+
+    const raw = execFileSync(agyBin, args, {
+      cwd: tmpDir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 20 * 1024 * 1024,
+    })
+
+    // Parse JSON payload (agy may print warnings before the final JSON line)
+    let respText = raw
+    let convId = null
+    for (const line of raw.split(/\r?\n/).reverse()) {
+      const trimmed = line.trim()
+      if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+        try {
+          const obj = JSON.parse(trimmed)
+          if (typeof obj.response === 'string') {
+            respText = obj.response
+            convId = obj.conversation_id || null
+            break
+          }
+        } catch {
+          // keep scanning
+        }
+      }
+    }
+
+    const matches = [...respText.matchAll(/(\/[^\s"'<>`]+\.(?:png|jpe?g|webp))/gi)].map((m) => m[1])
+    let imgPath = matches.reverse().find((p) => fs.existsSync(p))
+    // Fallback: inspect conversation brain dir if response truncated the path
+    if (!imgPath && convId) {
+      for (const root of ['.gemini/antigravity-cli/brain', '.gemini/antigravity/brain']) {
+        const brainDir = path.join(os.homedir(), root, convId)
+        if (fs.existsSync(brainDir)) {
+          const found = fs
+            .readdirSync(brainDir)
+            .filter((f) => /\.(png|jpe?g|webp)$/i.test(f))
+            .map((f) => path.join(brainDir, f))
+          if (found.length) {
+            imgPath = found[0]
+            break
+          }
+        }
+      }
+    }
+    if (!imgPath || !fs.existsSync(imgPath)) {
+      throw new Error(`agy image-generator produced no readable image path. Response: ${respText.slice(0, 400)}`)
+    }
+
+    const srcBuf = fs.readFileSync(imgPath)
+    saveImageBuffer(srcBuf, guessMime(imgPath), out)
+    const elapsed_ms = Date.now() - t0
+    const dims = getImageDimensions(out)
+    return {
+      provider: 'agy',
+      model: 'antigravity:image-generator',
+      elapsed_ms,
+      width: dims.width,
+      height: dims.height,
+      out: path.resolve(out),
+      agy_conversation_id: convId || undefined,
+      agy_source: imgPath,
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+  }
+}
+
 export function analyzeParity(pngPath, cellsJson = null) {
   const pyScript = `
 import json, os, sys, subprocess
@@ -531,13 +636,20 @@ export function uploadToFixerArt({ filePath, slug, game = 'neon-shrine', role = 
 
 export async function generateImage(opts) {
   const model = resolveModel(opts.model || 'pro')
-  const provider = (opts.provider || 'gemini').toLowerCase()
+  const provider = (opts.provider || 'agy').toLowerCase()
   const prompt = opts.prompt || (opts.promptFile ? fs.readFileSync(opts.promptFile, 'utf8').trim() : '')
   if (!prompt) throw new Error('Missing prompt (use --prompt or --prompt-file)')
   if (!opts.out) throw new Error('Missing output path (use --out <path.png>)')
 
   let res
-  if (provider === 'gemini') {
+  if (provider === 'agy') {
+    res = generateViaAgy({
+      prompt,
+      refs: opts.refs || [],
+      aspect: opts.aspect || '3:2',
+      out: opts.out,
+    })
+  } else if (provider === 'gemini') {
     res = await generateViaGemini({
       model,
       prompt,
@@ -556,7 +668,16 @@ export async function generateImage(opts) {
       out: opts.out,
     })
   } else if (provider === 'auto') {
+    // Subscription-first: Antigravity (agy) -> direct Gemini API. Never falls back to paid WaveSpeed silently.
     try {
+      res = generateViaAgy({
+        prompt,
+        refs: opts.refs || [],
+        aspect: opts.aspect || '3:2',
+        out: opts.out,
+      })
+    } catch (err) {
+      process.stderr.write(`[nanobanana] agy unavailable (${err.message.slice(0, 140)}); falling back to gemini API...\n`)
       res = await generateViaGemini({
         model,
         prompt,
@@ -565,24 +686,10 @@ export async function generateImage(opts) {
         size: opts.size || '2K',
         out: opts.out,
       })
-    } catch (err) {
-      if (/HTTP (402|429)/.test(err.message)) {
-        process.stderr.write(`[nanobanana] Gemini quota/billing unavailable (${err.message.slice(0, 120)}); falling back to wavespeed...\n`)
-        res = generateViaWavespeed({
-          model,
-          prompt,
-          refs: opts.refs || [],
-          aspect: opts.aspect || '3:2',
-          size: opts.size || '2K',
-          out: opts.out,
-        })
-        res.fallback_from = 'gemini'
-      } else {
-        throw err
-      }
+      res.fallback_from = 'agy'
     }
   } else {
-    throw new Error(`Unknown provider "${provider}" (expected gemini, wavespeed, or auto)`)
+    throw new Error(`Unknown provider "${provider}" (expected agy, gemini, wavespeed, or auto)`)
   }
 
   if (opts.parity) {
@@ -605,7 +712,7 @@ export async function generateImage(opts) {
 function parseArgs(argv) {
   const opts = {
     model: 'pro',
-    provider: 'gemini',
+    provider: 'agy',
     aspect: '3:2',
     size: '2K',
     refs: [],
@@ -652,7 +759,7 @@ Options:
   --aspect, -a <ratio>     1:1 | 3:2 (default) | 2:3 | 16:9 | 4:3 | 3:4 | 9:16
   --size, -s <tier>        1K | 2K (default) | 4K
   --out, -o <path.png>     Output image path
-  --provider <name>        gemini (default) | wavespeed | auto (gemini with wavespeed fallback)
+  --provider <name>        agy (default, Antigravity subscription $0) | gemini | wavespeed (opt-in) | auto (agy -> gemini)
   --parity                 Analyze pixel pitch, parity x/y, block flatness, and bg cleanliness
   --cells <cells.json>     With --parity, also run codex/cut2.py + codex/parity.py
   --upload-slug <slug>     Upload output via fixerart put --asset <slug>
