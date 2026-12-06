@@ -312,15 +312,30 @@ classic picture. `/?view=<id>` asks for one.
   | `examination` | the answer key, south-east in the Marking Room | 8-bit, then a turn to isometric | 50 bits (`examination.answers`) |
   | `heap1` | a locker, south-west in the Hollow | 8-bit (diamonds) | 20 bits (`heap1.locker`) |
 
-- **The side view** (`MapDef.kind` 'side'; `engine/side.ts`, `render/side.ts`;
-  the Late Show's reels use it). A dungeon seen from the side:
+- **The side view** (`MapDef.kind` 'side'; `engine/side.ts`, `render/side.ts`,
+  `render/sideArt.ts`, `render/sideActors.ts`; the Late Show's reels and Act
+  Three use it). A dungeon seen from the side at 2× 16-bit density (32 px/tile)
+  with 16-bit HUD windows (`HIRES_WINDOW_SKIN` / `px16`):
   rows run down the room, camera rooms, room activation, foe clamping and
   checkpoints as in a dungeon (`roomed`), and a room may be several cells high
-  (`CellDef.tall`; it scrolls up and down only). It is not a view: the map is the
-  classic engine's (`viewsOf`), V and the Prism are pinned, the stick is not
-  turned, the picture cuts over behind the warp's fade and the visitor's view
-  comes back on the way out, neither with a word from the corner. The corner
-  shows its stub, the MAP page the room's name.
+  (`CellDef.tall`). It is not a view: the map is the classic engine's (`viewsOf`),
+  V and the Prism are pinned, the stick is not turned, the picture cuts over
+  behind the warp's fade and the visitor's view comes back on the way out,
+  neither with a word from the corner. The corner shows its stub, the MAP page
+  the room's name.
+  - **Framing and picture (`sideScale`, `sideArt.ts`, `sideActors.ts`).** On
+    landscape screens the camera zooms in to fill width cleanly with 10 rows in
+    view (12 rows in the Weaver and Gondola boss arenas, framed to keep boss,
+    ceiling and floor together) instead of shrinking a 24-row room into a
+    narrow pillarboxed strip; on upright phones non-autoscroll rooms show 12
+    tiles across and scroll smoothly horizontally. Static tiles bake at 32×32 px
+    with era-specific stonework, curbs, moss overhangs, ladders, springs,
+    doorways and cached 2× chests; painted backdrops (`backdropPack.ts`) are
+    EPX-sharpened to 768×432 and drawn with viewport-locked parallax; the 2×
+    16-bit hero, blade and foes are lazily imported from `render/iso/hero.ts`
+    and `render/iso/folk.ts` on first side-map entry (keeping `/` static weight
+    unchanged), with EPX `scale2x` smoothing for bosses and props. Live tile
+    lights and bloom clip strictly to the active room / chase frame.
   - **Moving.** Gravity and a jump (B only, up climbs and aims; the B pad on
     touch, which says JUMP whatever is owned and is as large as A, so that a
     thumb can let go of one and reach the other): 3.2 tiles held, 1.6 tapped,

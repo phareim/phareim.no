@@ -28,7 +28,9 @@ import { has, mapInfo, type MapInfo } from '../engine/map'
 import { hash2 } from './tiles'
 import { makeCanvas, silhouette, sprite } from './sheet'
 import { backdropImage, drawBackdropImage } from './backdropPack'
-import { chest, doorway, platform, type Ink, type SideKit } from './side'
+import { chest, type Ink, type SideKit } from './side'
+import { scale2x } from './sideActors'
+import { chestPic2x, paintDoorway2x, paintPlatform2x, T2 } from './sideArt'
 
 type G = CanvasRenderingContext2D
 type Canvas = HTMLCanvasElement
@@ -93,39 +95,133 @@ const rigging: Scene = (g, x, y, w, h, dx, z, time) => {
   for (let row = 28; row < h; row += 72) { r(g, '#142e36', x, y + row, w, 3); r(g, '#1c4048', x, y + row, w, 1) }
   fog(g, x, y, w, h, z, time)
 }
-/** Slow banks of fog, thickest low down. */
+/** Slow luminous banks of stage fog, thickest low down, drifting smoothly in layered wisps. */
 function fog(g: G, x: number, y: number, w: number, h: number, z: Rect, time: number) {
   const was = g.globalAlpha
   for (let i = 0; i < 4; i++) {
-    g.globalAlpha = was * (0.05 + i * 0.02)
-    const top = y + h - 64 + i * 15
-    const drift = Math.round(time * (3 + i) + hash2(i, z.x, 81) * 60)
-    for (let k = -1; k < w / 48 + 1; k++) {
-      const px = x + k * 48 + (drift % 48)
-      r(g, '#8fb4bc', px, top, 34, 5)
-      r(g, '#8fb4bc', px + 6, top - 2, 20, 2)
+    g.globalAlpha = was * (0.045 + i * 0.018)
+    const top = y + h - 62 + i * 14
+    const drift = time * (2.6 + i * 0.9) + hash2(i, z.x, 81) * 64
+    for (let k = -1; k < w / 52 + 2; k++) {
+      const px = x + k * 52 + (drift % 52)
+      g.fillStyle = '#9ac0c8'
+      g.beginPath()
+      g.ellipse(px + 20, top, 24, 5 + i * 0.6, 0, 0, Math.PI * 2)
+      g.fill()
     }
   }
   g.globalAlpha = was
 }
-/** Scene four: night over the fog, the great cable going up through it, and the fog thick at the bottom. */
+/** Scene four (`actcable`, `actgondola`): moonlit night over the Fogstage sea of clouds, distant theatre skyline, sweeping spotlights and heavy braided steel cable. */
 const night: Scene = (g, x, y, w, h, dx, z, time) => {
-  for (let i = 0; i < (w * h) / 900; i++) r(g, i % 5 ? '#2a4a56' : '#7fa0aa', x + Math.floor(hash2(i, z.x, 91) * w), y + Math.floor(hash2(i, z.x, 92) * h * 0.8), 1, 1)
-  // The cable: from low on the left to high on the right, with a clip here and there.
-  for (let k = 0; k <= h; k += 2) {
-    const px = x + dx + Math.round(w * 0.3 + (1 - k / h) * w * 0.42)
-    r(g, '#1c3a44', px, y + k, 5, 2)
-    r(g, '#2c5560', px, y + k, 1, 2)
-    if (k % 56 === 28) r(g, '#2c5560', px - 2, y + k, 9, 3)
+  const visTop = Math.max(y, 0)
+  const skyH = Math.max(80, y + h - visTop)
+  // Deep theatrical night-teal sky gradient.
+  const grad = g.createLinearGradient(0, visTop, 0, y + h)
+  grad.addColorStop(0, '#060c14')
+  grad.addColorStop(0.45, '#0b1824')
+  grad.addColorStop(0.78, '#132a36')
+  grad.addColorStop(1, '#20424e')
+  g.fillStyle = grad
+  g.fillRect(x, y, w, h)
+
+  // Layered twinkling stars (0.5 logical px = 1 hi-res px).
+  for (let i = 0; i < 72; i++) {
+    const sx = x + hash2(i, z.x, 91) * w
+    const sy = visTop + 4 + hash2(i, z.x, 92) * (skyH * 0.72)
+    const tw = 0.55 + 0.45 * Math.sin(time * (1.5 + (i % 4)) + i * 1.9)
+    g.globalAlpha = (i % 5 === 0 ? 0.9 : 0.45) * tw
+    r(g, i % 5 ? '#487482' : '#c6e2e8', sx, sy, i % 11 === 0 ? 1 : 0.5, i % 11 === 0 ? 1 : 0.5)
   }
+  g.globalAlpha = 1
+
+  // Luminous crescent moon & soft mist halo in upper-left sky (clean crescent path so halo stays unbroken!).
+  const mx = x + w * 0.22
+  const my = visTop + Math.min(34, skyH * 0.22)
+  const halo = g.createRadialGradient(mx, my, 4, mx, my, 30)
+  halo.addColorStop(0, 'rgba(180,224,232,0.24)')
+  halo.addColorStop(0.55, 'rgba(130,180,196,0.08)')
+  halo.addColorStop(1, 'rgba(12,26,38,0)')
+  g.fillStyle = halo
+  g.fillRect(mx - 30, my - 30, 60, 60)
+  g.fillStyle = '#d8eef2'
+  g.beginPath()
+  g.arc(mx, my, 9, 0.55, Math.PI * 2 - 1.15, false)
+  g.quadraticCurveTo(mx - 2.5, my + 0.5, mx + Math.cos(0.55) * 9, my + Math.sin(0.55) * 9)
+  g.closePath()
+  g.fill()
+
+  // Faint sweeping stage searchlights rising from the Fogstage below.
+  g.save()
+  for (const [bx, speed, phase] of [[0.28, 0.35, 0.4], [0.74, -0.28, 2.1]] as const) {
+    const ox = x + w * bx
+    const oy = y + h - 18
+    const ang = -Math.PI / 2 + Math.sin(time * speed + phase) * 0.36
+    const len = skyH * 1.15
+    const beam = g.createLinearGradient(ox, oy, ox + Math.cos(ang) * len, oy + Math.sin(ang) * len)
+    beam.addColorStop(0, 'rgba(154,198,210,0.12)')
+    beam.addColorStop(1, 'rgba(154,198,210,0)')
+    g.fillStyle = beam
+    g.beginPath()
+    g.moveTo(ox - 2, oy)
+    g.lineTo(ox + Math.cos(ang - 0.08) * len, oy + Math.sin(ang - 0.08) * len)
+    g.lineTo(ox + Math.cos(ang + 0.08) * len, oy + Math.sin(ang + 0.08) * len)
+    g.lineTo(ox + 2, oy)
+    g.closePath()
+    g.fill()
+  }
+  g.restore()
+
+  // Distant Fogstage theater domes & rigging tower silhouettes emerging from the cloud sea.
+  const horiz = y + h - 42
+  for (let i = 0; i < 6; i++) {
+    const bw = 22 + hash2(i, z.x, 94) * 28
+    const bh = 16 + hash2(i, z.x, 95) * 26
+    const bx = x + i * 44 + (dx >> 2)
+    r(g, '#0e222e', bx, horiz - bh, bw, bh + 44)
+    r(g, '#1a3b48', bx, horiz - bh, bw, 1)
+    if (i % 2 === 0) {
+      // Spire / rigging mast with tiny dim signal light.
+      r(g, '#163240', bx + bw * 0.5, horiz - bh - 12, 1, 12)
+      r(g, '#8fb4bc', bx + bw * 0.5, horiz - bh - 13, 1, 1)
+    }
+  }
+
+  // Heavy braided steel suspension cable with riveted clamps & thin guide wire.
+  const xTop = x + dx + w * 0.72
+  const xBot = x + dx + w * 0.28
+  g.strokeStyle = '#071119'
+  g.lineWidth = 6.5
+  g.beginPath(); g.moveTo(xBot, y + h); g.lineTo(xTop, y); g.stroke()
+  g.strokeStyle = '#1f414d'
+  g.lineWidth = 4.5
+  g.beginPath(); g.moveTo(xBot, y + h); g.lineTo(xTop, y); g.stroke()
+  g.strokeStyle = '#3f6e7c'
+  g.lineWidth = 1.2
+  g.beginPath(); g.moveTo(xBot - 1.2, y + h); g.lineTo(xTop - 1.2, y); g.stroke()
+  // Secondary thin parallel guide cable.
+  g.strokeStyle = 'rgba(63,110,124,0.45)'
+  g.lineWidth = 0.75
+  g.beginPath(); g.moveTo(xBot + 14, y + h); g.lineTo(xTop + 14, y); g.stroke()
+  // Heavy steel cable clamps & bolts spaced cleanly along the main line.
+  for (let k = 24; k < h; k += 44) {
+    const t = k / h
+    const cx2 = xTop + (xBot - xTop) * t
+    const cy2 = y + k
+    r(g, '#071119', cx2 - 5, cy2 - 2, 10, 4.5)
+    r(g, '#2e5866', cx2 - 4, cy2 - 1.5, 8, 3)
+    r(g, '#6fa0ae', cx2 - 3.5, cy2 - 1.5, 7, 1)
+  }
+
+  // Rolling moonlit sea of stage mist along the bottom.
   fog(g, x, y, w, h, z, time)
-  const was = g.globalAlpha
-  for (let i = 0; i < 5; i++) {
-    g.globalAlpha = was * 0.1
-    r(g, '#8fb4bc', x, y + h - 44 + i * 8, w, 44 - i * 8)
-  }
-  g.globalAlpha = was
-  fog(g, x, y + 8, w, h, z, time * 1.7)
+  const mist = g.createLinearGradient(0, y + h - 54, 0, y + h)
+  mist.addColorStop(0, 'rgba(143,180,188,0)')
+  mist.addColorStop(0.55, 'rgba(143,180,188,0.16)')
+  mist.addColorStop(1, 'rgba(143,180,188,0.34)')
+  g.fillStyle = mist
+  g.fillRect(x, y + h - 54, w, 54)
+  fog(g, x, y + 6, w, h, z, time * 1.6)
 }
 const SCENES: Record<string, Scene> = { actunder: joists, actdoors: joists, actbard: flats, actflats: flats, actwings: flats, actloft: rigging, actstudy: rigging, actcable: night, actgondola: night }
 /** The backstage rooms that wear the painted rigging & flats pixel-art backdrop (cable & gondola stay in open night). */
@@ -188,7 +284,7 @@ export function outlineOf(src: Canvas): Canvas {
 /** A platform's or a doorway's picture, on a sheet of its own: (dx, dy) from the first tile's corner. */
 interface Cut { canvas: Canvas; dy: number; w: number }
 const cuts = new WeakMap<MapInfo, Map<number, Cut | null>>()
-/** The cut for a false or hidden ledge (a whole run, on its first tile; null on the others) or a false door. */
+/** The cut for a false or hidden ledge (a whole run, on its first tile; null on the others) or a false door, at 2× hi-res. */
 function cutOf(info: MapInfo, ink: Ink, t: GlassThing): Cut | null {
   let all = cuts.get(info)
   if (!all) cuts.set(info, all = new Map())
@@ -198,15 +294,15 @@ function cutOf(info: MapInfo, ink: Ink, t: GlassThing): Cut | null {
   const like = (x: number) => list.some(o => o.is === t.is && o.y === t.y && o.x === x)
   let cut: Cut | null = null
   if (t.is === 'door') {
-    const canvas = makeCanvas(T, T + 2)
-    doorway(canvas.getContext('2d')!, ink, 0, 2)
-    cut = { canvas, dy: -2, w: 1 }
+    const canvas = makeCanvas(T2, T2 + 6)
+    paintDoorway2x(canvas.getContext('2d')!, ink, 0, 6, 'stage')
+    cut = { canvas, dy: -3, w: 1 }
   } else if (!like(t.x - 1)) {
     let n = 1
     while (like(t.x + n)) n++
-    const canvas = makeCanvas(n * T, T)
+    const canvas = makeCanvas(n * T2, T2)
     const g = canvas.getContext('2d')!
-    for (let k = 0; k < n; k++) platform(g, ink, k * T, 0, k === 0, k === n - 1)
+    for (let k = 0; k < n; k++) paintPlatform2x(g, ink, k * T2, 0, k === 0, k === n - 1, 'stage')
     cut = { canvas, dy: 0, w: n }
   }
   all.set(t.i, cut)
@@ -253,13 +349,13 @@ export function glassThingsPaint(k: SideKit, s: GameState, ink: Ink) {
       if (t.is === 'chest' && lieGone(s, t.i)) continue
       if (t.is === 'cache' && has(s, `chest:${t.id}`)) continue
       faded(g, a, () => chest(k, px, py, t.x, t.y, false, false, a))
-      if (lie) faded(g, mine, () => { const o = outlineOf(chest.picture(false, false)); g.drawImage(o, Math.round(px + 8 - o.width / 2), py + T - o.height); glint(k, t, 1, mine) })
+      if (lie) faded(g, mine, () => { const o = outlineOf(chestPic2x(false, false)); g.drawImage(o, px + 8 - o.width / 4, py + T - o.height / 2, o.width / 2, o.height / 2); glint(k, t, 1, mine) })
       continue
     }
     const cut = cutOf(info, ink, t)
     if (!cut) continue
-    faded(g, a, () => g.drawImage(cut.canvas, px, py + cut.dy))
-    if (lie) faded(g, mine, () => { g.drawImage(outlineOf(cut.canvas), px, py + cut.dy); glint(k, t, cut.w, mine) })
+    faded(g, a, () => g.drawImage(cut.canvas, px, py + cut.dy, cut.canvas.width / 2, cut.canvas.height / 2))
+    if (lie) faded(g, mine, () => { const o = outlineOf(cut.canvas); g.drawImage(o, px, py + cut.dy, o.width / 2, o.height / 2); glint(k, t, cut.w, mine) })
   }
   // A false chest opened: it was paint and air.
   for (const gone of s.map.lensGone ?? []) {
@@ -611,23 +707,25 @@ type BodyKit = { g: G; lights: SideKit['lights']; time: number; reduced: boolean
 function body(k: BodyKit, s: GameState, bodies: Enemy[], e: Enemy, x: number, dy: number) {
   const lead = bodies[0]!
   const { g, time, reduced } = k
-  const c = sprite(bodyFrame(bodies, e, time), e.dir === 'left')
+  const c = scale2x(sprite(bodyFrame(bodies, e, time), e.dir === 'left'))
+  const cw = c.width / 2
+  const ch = c.height / 2
   // (It floats and bobs; bowing, it stands.)
   const bowing = lead.ai.mode === 'bow' || lead.ai.mode === 'open'
   const bob = reduced || bowing ? 0 : Math.round(1 + Math.sin(time * 3))
-  const px = Math.round(x - c.width / 2)
-  const py = Math.round((e.y + BODY_FEET) * T) + dy - c.height - bob
+  const px = x - cw / 2
+  const py = Math.round((e.y + BODY_FEET) * T) + dy - ch - bob
   const lie = e !== lead
   const q = lie ? bossGlass(s, lead) : 0
   const hurt = !lie && ((e.ai.hurt as number | undefined) ?? 0) > 0
   if (hurt) {
     const gold = silhouetteOf(c, GOLD)
-    for (const [ox, oy] of [[-2, 0], [2, 0], [0, -2], [0, 2]] as const) g.drawImage(gold, px + ox, py + oy)
+    for (const [ox, oy] of [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]] as const) g.drawImage(gold, px + ox, py + oy, cw, ch)
   }
-  faded(g, 1 - q, () => g.drawImage(c, px, py))
+  faded(g, 1 - q, () => g.drawImage(c, px, py, cw, ch))
   // (It blinks gold as the hurt starts, where other foes blink white: gold says it was the real one.)
-  if (hurt && e.flash > 0.08) faded(g, 0.8, () => g.drawImage(silhouetteOf(c, GOLD), px, py))
-  faded(g, q, () => g.drawImage(outlineOf(c), px, py))
+  if (hurt && e.flash > 0.08) faded(g, 0.8, () => g.drawImage(silhouetteOf(c, GOLD), px, py, cw, ch))
+  faded(g, q, () => g.drawImage(outlineOf(c), px, py, cw, ch))
   k.lights.push(hurt ? { x: e.x, y: e.y, r: 3, color: GOLD, a: 0.85 } : { x: e.x, y: e.y - 0.3, r: 2.2, color: q > 0.5 ? '#2ff3ff' : '#c4fbff', a: 0.55 })
 }
 

@@ -24,13 +24,24 @@ export function drawCard(g: G, card: Card, vw: number, vh: number, a: string, re
   const was = g.globalAlpha
   g.globalAlpha = reduced ? 1 : Math.min(1, card.t / CARD.fade)
   r(g, tone.plate, 0, 0, vw, vh)
-  // The double rule, round the middle of the stage: narrow enough for a phone, no wider than a card on a desk.
+  // Soft cinema vignette over the title plate.
+  const vig = g.createRadialGradient(vw / 2, vh * 0.45, Math.min(vw, vh) * 0.25, vw / 2, vh * 0.45, Math.max(vw, vh) * 0.75)
+  vig.addColorStop(0, 'rgba(255,255,255,0.03)')
+  vig.addColorStop(1, 'rgba(0,0,0,0.45)')
+  g.fillStyle = vig
+  g.fillRect(0, 0, vw, vh)
+  // The double rule, round the middle of the stage: narrow enough for a phone, crisp cinema proportion on desktop.
   const w = Math.min(vw - 16, 224)
-  const h = Math.min(Math.round(vh * 0.5), 132)
+  const h = Math.min(Math.round(vh * 0.54), 132)
   const x = Math.round((vw - w) / 2)
   const y = Math.round((vh - h) * 0.42)
   frame(g, tone.rule, x, y, w, h, 2)
   frame(g, tone.rule, x + 5, y + 5, w - 10, h - 10, 1)
+  // Ornamental corner squares on the double rule (classic silent-film title card motif).
+  for (const [cx, cy] of [[x + 3, y + 3], [x + w - 7, y + 3], [x + 3, y + h - 7], [x + w - 7, y + h - 7]] as const) {
+    r(g, tone.plate, cx, cy, 4, 4)
+    frame(g, tone.rule, cx, cy, 4, 4, 1)
+  }
   const mid = x + w / 2
   const rows = card.lines.length * 12
   const top = Math.round(y + (h - (GLYPH_H * 2 + 14 + rows)) / 2)
@@ -39,14 +50,15 @@ export function drawCard(g: G, card: Card, vw: number, vh: number, a: string, re
   g.scale(2, 2)
   drawText(g, card.title, 0, 0, tone.title)
   g.restore()
-  r(g, tone.rule, Math.round(mid - 16), top + GLYPH_H * 2 + 6, 32, 1)
+  r(g, tone.rule, Math.round(mid - 20), top + GLYPH_H * 2 + 6, 40, 1)
+  r(g, tone.title, Math.round(mid - 2), top + GLYPH_H * 2 + 5, 4, 3)
   card.lines.forEach((line, i) => drawText(g, line, Math.round(mid - textWidth(line) / 2), top + GLYPH_H * 2 + 14 + i * 12, tone.text))
   if (card.t >= CARD.pass) {
-    const bw = textWidth(a) + 10
+    const bw = textWidth(a) + 12
     const bx = Math.round((vw - bw) / 2)
-    const by = Math.round(vh * 0.75) - 7
+    const by = Math.round(vh * 0.76) - 7
     frame(g, tone.rule, bx, by, bw, 15, 1)
-    drawText(g, a, bx + 5, by + 4, tone.title)
+    drawText(g, a, bx + 6, by + 4, tone.title)
   }
   g.globalAlpha = was
 }

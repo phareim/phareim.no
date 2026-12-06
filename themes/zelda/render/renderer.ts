@@ -21,7 +21,7 @@ import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, hero
 import { itemSpriteName } from './itemIcon'
 import { dayLook, nightOf, type DayLook } from './daylight'
 import { drawText, textWidth } from '../../base/pixel/font'
-import { CALLOUT_TIME, drawBanner, drawCallout, drawDialog, drawHud, drawMoves, drawPause, drawSlow, drawViewStrip, hudScale, NEON_SKIN, type Callout, type HudSkin, type MenuPage } from './hud'
+import { CALLOUT_TIME, drawBanner, drawCallout, drawDialog, drawHud, drawMoves, drawPause, drawSlow, drawViewStrip, HIRES_WINDOW_SKIN, hudScale, NEON_SKIN, type Callout, type HudSkin, type MenuPage } from './hud'
 import { drawMapPage, targetOnScreen } from './mapPage'
 import { drawItemsPage } from './itemsPage'
 import { drawLogPage, type ChangeLog } from './logPage'
@@ -62,6 +62,8 @@ import { queueLife } from './life'
 import { frontierNpcLook, type FrontierCreature } from './frontierSprites'
 import { treeNow } from './tree'
 import { drawStairPush, paintSide, sideScale, type SideKit } from './side'
+import { ensureSideActors, scale2x, sideBladePic, sideFolkPic, sideHeroPic } from './sideActors'
+import { paintContactShadow2x } from './sideArt'
 import { BARD_SCALE, drawBard, drawHallucinator, hallucinatorMarks } from './actthreePaint'
 import { bardOut } from '../engine/bossBard'
 import { eraFoes, eraLight, toneSprite } from './eras'
@@ -421,6 +423,27 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let hgFine: G | null = null
   let bloom = makeCanvas(1, 1)
   let bg = bloom.getContext('2d')!
+  /** Dedicated 2× hi-res buffers for side-view (`kind: 'side'`) maps (32 px/tile), allocated lazily. */
+  let sideScene: HTMLCanvasElement | null = null
+  let ssg: G | null = null
+  let sideLight: HTMLCanvasElement | null = null
+  let slg: G | null = null
+  /** True while drawing onto the 2× hi-res side-view buffer (`put`, `blit`, `drawEnemy` emit 2× 16-bit art). */
+  let sideHiRes = false
+  function ensureSideBuffers() {
+    const sw = vw * 2
+    const sh = vh * 2
+    if (!sideScene || !ssg || sideScene.width !== sw || sideScene.height !== sh) {
+      sideScene = makeCanvas(sw, sh)
+      ssg = sideScene.getContext('2d')!
+      ssg.imageSmoothingEnabled = false
+      sideLight = makeCanvas(sw, sh)
+      slg = sideLight.getContext('2d')!
+      slg.imageSmoothingEnabled = false
+    }
+    ssg.setTransform(2, 0, 0, 2, 0, 0)
+    slg!.setTransform(2, 0, 0, 2, 0, 0)
+  }
   let W = 1
   let H = 1
   let insets: SafeInsets = NO_INSETS
@@ -762,11 +785,43 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** While a foe of a film's year is drawn: the tones that year dresses it in (`eras.ts`), or null. */
   let foeTones: readonly string[] | null = null
   function put(g: G, name: string, x: number, y: number, flip = false, flash = false, sx = 1, sy = 1, color?: string) {
+    if (sideHiRes && !color) {
+      const fp = sideFolkPic(name, flip, flash)
+      if (fp) {
+        const img = !flash && foeTones ? toneSprite(fp.c, foeTones) : fp.c
+        const w = (img.width / 2) * sx
+        const h = (img.height / 2) * sy
+        const ax = (fp.ax / 2) * sx
+        const ay = (fp.ay / 2) * sy
+        g.drawImage(img, x - ax, y - ay, w, h)
+        return
+      }
+      const raw = flash ? silhouette(name, '#ffffff', flip) : foeTones ? toneSprite(sprite(name, flip), foeTones) : sprite(name, flip)
+      const c2 = scale2x(raw)
+      const w = (c2.width / 2) * sx
+      const h = (c2.height / 2) * sy
+      g.drawImage(c2, x - w / 2, y - h, w, h)
+      return
+    }
     const c = color ? silhouette(name, color, flip) : flash ? silhouette(name, '#ffffff', flip) : foeTones ? toneSprite(sprite(name, flip), foeTones) : sprite(name, flip)
     if (sx === 1 && sy === 1) { g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height)); return }
     const w = Math.max(1, Math.round(c.width * sx))
     const h = Math.max(1, Math.round(c.height * sy))
     g.drawImage(c, Math.round(x - w / 2), Math.round(y - h), w, h)
+  }
+
+  /** Draws the 2× 16-bit hero sprite in side view (3/4 face left/right, back on ladders, fallback to EPX 2×). */
+  function putSideHero(g: G, name: string, x: number, y: number, flip: boolean, ladder: boolean, flash = false, sx = 1, sy = 1) {
+    const hp = sideHeroPic(name, flip, ladder, flash)
+    if (hp) {
+      const w = (hp.c.width / 2) * sx
+      const h = (hp.c.height / 2) * sy
+      const ax = (hp.ax / 2) * sx
+      const ay = (hp.ay / 2) * sy
+      g.drawImage(hp.c, x - ax, y - ay, w, h)
+      return
+    }
+    put(g, name, x, y, flip, flash, sx, sy)
   }
 
   /** The hero's squash and stretch: pulled down into a blow's windup, up as it lands, low into a roll, flat when hurt. */
@@ -982,6 +1037,18 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   }
 
   function blit(g: G, name: string, fh: boolean, fv: boolean, x: number, y: number) {
+    if (sideHiRes) {
+      const bp = sideBladePic({ name, flip: fh, flipV: fv })
+      if (bp) {
+        const w = bp.c.width / 2
+        const h = bp.c.height / 2
+        g.drawImage(bp.c, x - w / 2, y - h / 2, w, h)
+        return
+      }
+      const c2 = scale2x(spriteT(name, fh, fv))
+      g.drawImage(c2, x - c2.width / 4, y - c2.height / 4, c2.width / 2, c2.height / 2)
+      return
+    }
     const c = spriteT(name, fh, fv)
     g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2))
   }
@@ -1299,6 +1366,12 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       return
     }
     if (e.kind !== 'eye' && e.kind !== 'blade' && !flat) shadow(g, x, feet - 1, Math.round(e.r * T * 1.6))
+    if (sideHiRes && flat && !flying && e.kind !== 'eye' && e.kind !== 'blade' && e.kind !== 'weaver' && e.kind !== 'copilot' && e.kind !== 'bard' && e.kind !== 'hallucinator') {
+      g.save()
+      g.scale(0.5, 0.5)
+      paintContactShadow2x(g, x * 2, (feet - 1) * 2, Math.max(8, Math.round(e.r * T * 1.9)), 3, 0.42)
+      g.restore()
+    }
     if (flying && !flat) feet -= 6 + Math.round(Math.sin(time * 6 + e.home.x) * 1.5)
     if (e.kind === 'skull' && (e.ai.mode === 'hop' || e.ai.mode === 'dodge')) feet -= Math.round(Math.sin(Math.max(0, 1 - e.ai.t / 0.34) * Math.PI) * 5)
     if (e.kind === 'blob' && e.ai.mode === 'hop') feet -= Math.round(Math.sin(Math.max(0, 1 - e.ai.t / 0.38) * Math.PI) * 3)
@@ -1331,17 +1404,21 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     if (e.kind === 'weaver') {
       // The face, about its middle; gold round it (in a dark rim) while its yawn is open to the blade.
-      const c = sprite(name, flip)
-      const left = Math.round(x + shiver(e) - c.width / 2)
-      const top = Math.round(feet - 1 - e.r * T - c.height / 2)
+      const raw = sprite(name, flip)
+      const c = sideHiRes ? scale2x(raw) : raw
+      const cw = sideHiRes ? c.width / 2 : c.width
+      const ch = sideHiRes ? c.height / 2 : c.height
+      const left = x + shiver(e) - cw / 2
+      const top = feet - 1 - e.r * T - ch / 2
       const open = e.ai.mode === 'yawn' && bossOpen(e)
       if (open) {
         for (const [color, d] of [[TOUGH_RIM, 3], [TOUGH_GOLD, 2], [TOUGH_GOLD, 1]] as const) {
-          const edge = silhouette(name, color, flip)
-          for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]] as const) g.drawImage(edge, left + dx, top + dy)
+          const edgeRaw = silhouette(name, color, flip)
+          const edge = sideHiRes ? scale2x(edgeRaw) : edgeRaw
+          for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]] as const) g.drawImage(edge, left + dx, top + dy, cw, ch)
         }
       }
-      g.drawImage(c, left, top)
+      g.drawImage(c, left, top, cw, ch)
       lights.push({ x: e.x, y: e.y, r: 3.6, color: open ? TOUGH_GOLD : '#c4fbff', a: open ? 0.7 : 0.45 })
       return
     }
@@ -2242,7 +2319,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   // ---------------------------------------------------------------------------
 
   /** The top-down world, unlit, on the scene: tiles, lettering, everything standing, the hook's chain, fireflies. */
-  function classicWorld(s: GameState, ui: FrameUI, ground?: string): Picture {
+  function classicWorld(s: GameState, ui: FrameUI, ground?: string, target: G = sg): Picture {
     const info = mapInfo(world, s.map.id)
     const kind = info.def.kind
     const side = kind === 'side'
@@ -2264,7 +2341,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     cx -= Math.round(kn.x * T)
     cy -= Math.round(kn.y * T)
     const lights: Light[] = []
-    const g = sg
+    const g = target
     if (side) { sidePicture(g, s, ui, cx, cy, lights); return { cx, cy, lights } }
     g.fillStyle = ground ?? (kind === 'overworld' ? '#0e2a3c' : '#07040f')
     g.fillRect(0, 0, vw, vh)
@@ -2286,8 +2363,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     return { cx, cy, lights, items }
   }
 
-  /** A side map's picture (`side.ts`), with this renderer's foes, blade and lights. (No shadows: no sun from the side.) */
+  /** A side map's picture (`side.ts`), with 2× 16-bit hero, foes, blade and lights. */
   function sidePicture(g: G, s: GameState, ui: FrameUI, cx: number, cy: number, lights: Light[]) {
+    ensureSideActors()
     camX = cx
     camY = cy
     arc = s.inv.arc
@@ -2296,6 +2374,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const kit: SideKit = {
       g, world, cx, cy, vw, vh, time, reduced: ui.reducedMotion, lights,
       put: (name, x, y, flip, flash, sx, sy) => put(g, name, x, y, flip, flash, sx, sy),
+      heroPut: (name, x, y, flip, ladder, flash, sx, sy) => putSideHero(g, name, x, y, flip, ladder, flash, sx, sy),
       blade: (x, y) => drawBlade(g, s, x, y, lights),
       spin: (x, y) => drawSpinBlade(g, s, x, y, lights),
       // (A px lower than from above: its feet on the floor's lit edge.)
@@ -2311,13 +2390,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   }
 
   /** The light map for that picture; returns the ambient colour it starts from. */
-  function classicLight(s: GameState, ui: FrameUI, pic: Picture): string {
+  function classicLight(s: GameState, ui: FrameUI, pic: Picture, targetLg: G = lg): string {
     const info = mapInfo(world, s.map.id)
     const { cx, cy, lights } = pic
     const amb = ambient(s, ui, lights)
-    lg.globalCompositeOperation = 'source-over'
-    lg.fillStyle = amb
-    lg.fillRect(0, 0, vw, vh)
+    targetLg.globalCompositeOperation = 'source-over'
+    targetLg.fillStyle = amb
+    targetLg.fillRect(0, 0, vw, vh)
     // Shadows take from the dusk's light only: the lamps are added after, and shine into them.
     const par = dayParams('classic')
     // The sun's shadows over the whole map are cast again whenever it moves: by the hour it moves in steps of 3° and a tenth of a tile, a hard-pixel tick every few seconds.
@@ -2327,23 +2406,23 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const sunLen = par.shadowLength === own.shadowLength ? own.shadowLength as number : Math.round((par.shadowLength as number) * 10) / 10
     const shadows = pic.items ? shade.frame(s, { angle: (sunDeg * Math.PI) / 180, length: sunLen, strength: par.shadow as number, color: par.shadowColor as string, moving: !!dayOf('classic') }, pic.items, lights, cx, cy, vw, vh) : null
     if (shadows) {
-      lg.globalCompositeOperation = 'multiply'
-      lg.drawImage(shadows, 0, 0)
+      targetLg.globalCompositeOperation = 'multiply'
+      targetLg.drawImage(shadows, 0, 0)
     }
-    lg.globalCompositeOperation = 'lighter'
+    targetLg.globalCompositeOperation = 'lighter'
     for (const L of lights) {
       const rad = L.r * T
       const px = L.x * T - cx
       const py = L.y * T - cy
       if (px < -rad || py < -rad || px > vw + rad || py > vh + rad) continue
-      lg.globalAlpha = Math.max(0, Math.min(1, L.a))
-      lg.drawImage(glow(L.color), px - rad, py - rad, rad * 2, rad * 2)
+      targetLg.globalAlpha = Math.max(0, Math.min(1, L.a))
+      targetLg.drawImage(glow(L.color), px - rad, py - rad, rad * 2, rad * 2)
     }
-    lg.globalAlpha = 1
-    lg.fillStyle = '#ffffff'
-    for (const e of emit) lg.fillRect(e.x, e.y, e.w, e.h)
-    lightDecals(lg, info.def.decals, cx, cy, vw, vh, { t: time, reduced: ui.reducedMotion, maxW: decalMaxW })
-    lg.globalCompositeOperation = 'source-over'
+    targetLg.globalAlpha = 1
+    targetLg.fillStyle = '#ffffff'
+    for (const e of emit) targetLg.fillRect(e.x, e.y, e.w, e.h)
+    lightDecals(targetLg, info.def.decals, cx, cy, vw, vh, { t: time, reduced: ui.reducedMotion, maxW: decalMaxW })
+    targetLg.globalCompositeOperation = 'source-over'
     return amb
   }
 
@@ -2356,21 +2435,33 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     drawFx(g, s, dt, (x, y, z = 0) => ({ x: x * T - cx, y: (y - z) * T - cy }), ui.paused || still)
   }
 
-  /** Cover the world outside the current dungeon room. */
+  /** Cover the world outside the current dungeon room (and outside the chase frame on autoscroll). */
   function classicRooms(g: G, s: GameState, pic: Picture, color: string) {
     if (!roomed(mapInfo(world, s.map.id).def.kind) || s.scroll) return
     const z = s.zone
     g.fillStyle = color
-    const zx = z.x * T - pic.cx
+    const zx = (s.map.chase ? Math.round(s.map.chase.left * T) : z.x * T) - pic.cx
+    const zw = (s.map.chase ? CHASE.screen : z.w) * T
     const zy = z.y * T - pic.cy
     g.fillRect(0, 0, vw, Math.max(0, zy))
     g.fillRect(0, zy + z.h * T, vw, vh)
     g.fillRect(0, 0, Math.max(0, zx), vh)
-    g.fillRect(zx + z.w * T, 0, vw, vh)
+    g.fillRect(zx + zw, 0, vw, vh)
   }
 
   function classicBloom(bg: G, s: GameState, ui: FrameUI, pic: Picture) {
     const { cx, cy, lights } = pic
+    const clipRoom = roomed(mapInfo(world, s.map.id).def.kind) && !s.scroll
+    if (clipRoom) {
+      const z = s.zone
+      const zx = (s.map.chase ? Math.round(s.map.chase.left * T) : z.x * T) - cx
+      const zw = (s.map.chase ? CHASE.screen : z.w) * T
+      const zy = z.y * T - cy
+      bg.save()
+      bg.beginPath()
+      bg.rect(zx, zy, zw, z.h * T)
+      bg.clip()
+    }
     for (const L of lights) {
       if (L.a < 0.3) continue
       const rad = L.r * T * 0.9
@@ -2382,10 +2473,32 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     bg.globalAlpha = 1
     bloomDecals(bg, mapInfo(world, s.map.id).def.decals, cx, cy, vw, vh, { t: time, reduced: ui.reducedMotion, maxW: decalMaxW })
+    if (clipRoom) bg.restore()
   }
 
   /** `still`: a second picture of a frame another view draws (the hand-off), in which nothing moves on. */
   function drawClassic(s: GameState, ui: FrameUI, dt: number, still = false) {
+    const side = mapInfo(world, s.map.id).def.kind === 'side'
+    if (side) {
+      ensureSideBuffers()
+      const g = ssg!
+      const lg2 = slg!
+      sideHiRes = true
+      const pic = classicWorld(s, ui, undefined, g)
+      classicLight(s, ui, pic, lg2)
+      g.setTransform(1, 0, 0, 1, 0, 0)
+      g.globalCompositeOperation = 'multiply'
+      g.drawImage(sideLight!, 0, 0)
+      g.globalCompositeOperation = 'source-over'
+      g.setTransform(2, 0, 0, 2, 0, 0)
+      classicGlows(g, s, ui, dt, pic, still)
+      classicRooms(g, s, pic, '#05030c')
+      const fade = flashFade(g, s, ui, dt)
+      sideHiRes = false
+      present(fade, bg => classicBloom(bg, s, ui, pic), { ...finishOf('classic'), scanlines: 0 }, sideScene!)
+      hudLayer(s, ui, dt, pic.cx, pic.cy, s.hero.y * T - pic.cy, HIRES_WINDOW_SKIN)
+      return
+    }
     const g = sg
     const pic = classicWorld(s, ui)
     classicLight(s, ui, pic)

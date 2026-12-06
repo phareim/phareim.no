@@ -520,9 +520,9 @@ const askedHour = ((): number | null => {
 let dressWanted = dress16.value
 let dressK = 0
 
-/** After the view or its values changed. */
+/** After the view, map or its values changed: side maps wear the 16-bit HUD dress too (`HIRES_WINDOW_SKIN`). */
 function syncDress() {
-  dressWanted = wears16(viewShown)
+  dressWanted = wears16(viewShown) || !!state?.map.side
 }
 
 /**
@@ -1570,7 +1570,7 @@ function syncDeck() {
   if (rest !== padRest.value) padRest.value = rest
   const item = hasUseItem(state)
   if (item !== hasItem.value) hasItem.value = item
-  if (!!state.map.side !== sideRoom.value) { sideRoom.value = !!state.map.side; releaseB(); cancelSwap() }
+  if (!!state.map.side !== sideRoom.value) { sideRoom.value = !!state.map.side; releaseB(); cancelSwap(); syncDress() }
   if (state.inv.sword !== hasSword.value) {
     hasSword.value = state.inv.sword
     if (hasSword.value && !rollIcon.value) rollIcon.value = rollIconUrl()

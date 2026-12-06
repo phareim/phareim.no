@@ -247,6 +247,10 @@ export function furnitureAt(tileOf: (x: number, y: number) => string, tx: number
   while (tileOf(x0 + n, ty) === t) n++
   let id: string | undefined
   for (let i = 0; i < kinds.length; i++) if (kinds[i]![1] === n) { id = kinds[i]![0]; break }
+  // Even runs of 4+ bookshelves tile cleanly into 2-wide `shelf_2` units instead of falling back to flat cards.
+  if (!id && t === '[' && n >= 4 && n % 2 === 0 && hasThing('shelf_2')) {
+    return (tx - x0) % 2 ? 'part' : { id: 'shelf_2', x: tx + 1, y: ty + 0.3 }
+  }
   if (!id || !hasThing(id)) return null
   if (tx !== x0) return 'part'
   // (A shelf stands against the wall behind it; the rest in the middle of their row.)

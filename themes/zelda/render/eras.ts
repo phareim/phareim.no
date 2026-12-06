@@ -7,8 +7,8 @@
  * white-lilac light (a violet far from the pink of danger); `screen` is the blank screen with the projector off, dark
  * slate and pale-grey pencil, so that pink and gold read on it. A map without a year wears its own look.
  *
- * Every year dresses the whole height of a room: its upper half is the film's set, not empty sky (the studio's rig in
- * 1958, the video store's ceiling and shelves, the night road's poles and boards, the grown-over drive-in).
+ * Backdrops adapt cleanly to the visible camera window (both zoomed-in widescreen desktop and tall portrait phone)
+ * and render at full 2× hi-res detail on the side-view buffer.
  */
 import type { Era, MapDef, Rect } from '../types'
 import { TILE } from '../types'
@@ -42,33 +42,33 @@ interface Year {
 const YEARS: Partial<Record<Era, Year>> = {
   1958: {
     ink: { sky: BLACK, sky2: '#17171a', far: DARK, face: MID, shade: DARK, mortar: '#343438', top: LIGHT, lip: BONE, wood: '#6c6a68', woodL: '#b9b4a6', coil: LIGHT },
-    ambient: '#d6d6d6',
-    lamp: '#8c8c8c',
+    ambient: '#dcdcdc',
+    lamp: '#909090',
     card: { plate: BLACK, rule: LIGHT, title: BONE, text: BONE },
     backdrop: town,
     foes: [BLACK, '#6c6a68', LIGHT, '#b9b4a6', BONE],
   },
   1986: {
     ink: { sky: '#141b2c', sky2: '#1a2236', far: '#263149', face: '#48587a', shade: '#2f3b57', mortar: '#3d4b6a', top: '#8a8a52', lip: '#e4dabc', wood: '#6a6a3e', woodL: '#c6bf96', coil: '#9a9ea8' },
-    ambient: '#d6d6d6',
-    lamp: '#8c8c8c',
+    ambient: '#dcdcdc',
+    lamp: '#909090',
     card: { plate: '#141b2c', rule: '#8a8a52', title: '#e4dabc', text: '#e4dabc' },
     backdrop: (k, z, id) => (id === 'chase1986' ? road : store)(k, z),
   },
   2086: {
     ink: { sky: '#120a22', sky2: '#190f2e', far: '#291b4a', face: '#473274', shade: '#2d1f4e', mortar: '#3b2a62', top: '#5c8c28', lip: '#b6f23c', wood: '#4c6a22', woodL: '#c4ea66', coil: '#a58cff' },
-    ambient: '#d6d6d6',
-    lamp: '#8c8c8c',
+    ambient: '#dcdcdc',
+    lamp: '#909090',
     card: { plate: '#120a22', rule: '#a58cff', title: '#e8e0ff', text: '#e8e0ff' },
     backdrop: overgrown,
     // Violet foes on violet stone read poorly: acid green here.
     foes: ['#0b0616', '#3d5a1c', '#6c9a2a', '#a6d83c', '#e8e0ff'],
   },
   screen: {
-    ink: { sky: '#252a32', sky2: '#2a3039', far: '#363e49', face: '#4a525f', shade: '#343b46', mortar: '#414954', top: '#8d949e', lip: '#cdd1d6', wood: '#68707b', woodL: '#cdd1d6', coil: '#cdd1d6' },
-    ambient: '#d6d6d6',
-    lamp: '#8c8c8c',
-    card: { plate: '#252a32', rule: '#8d949e', title: '#e8eaec', text: '#cdd1d6' },
+    ink: { sky: '#222730', sky2: '#282e38', far: '#343c48', face: '#4a525f', shade: '#323944', mortar: '#3f4753', top: '#8d949e', lip: '#d2d6dc', wood: '#68707b', woodL: '#cdd1d6', coil: '#cdd1d6' },
+    ambient: '#dcdcdc',
+    lamp: '#909090',
+    card: { plate: '#222730', rule: '#8d949e', title: '#e8eaec', text: '#cdd1d6' },
     backdrop: blank,
   },
 }
@@ -90,54 +90,65 @@ export const eraCard = (era: Era | 'stage') => era === 'stage' ? STAGE_CARD : ye
 // ---------------------------------------------------------------------------
 
 /**
- * What the film itself does to a year's room, laid over its sky and its tiles and under every warning, every gold
- * mark and everyone in it: 1958 has grain at twelve pictures a second, a scratch now and then and a dark rim; 1986
- * has a tracking band rolling down. A few rects and one slice of the picture drawn aslant, nothing by the pixel.
- * Reduced motion keeps only the rim.
+ * Subtle cinema and VHS atmosphere laid over the set and under actors/signals:
+ * - 1958: smooth cinema vignette around the visible room frame, delicate silver-halide dust motes and occasional
+ *   hairline vertical film scratch (at 0.5-logical-px hi-res precision).
+ * - 1986: warm subtle CRT scanline sheen and a gentle, delicate translucent VHS shimmer band that never tears or
+ *   corrupts ledges or doorways.
+ * Reduced motion keeps only the still vignette.
  */
 export function eraFilm(k: SideKit, def: Pick<MapDef, 'era'>, z: Rect) {
   const { g, cx, cy, vw, vh, time, reduced } = k
   if (def.era !== '1958' && def.era !== '1986') return
-  // The room, as much of it as is on the screen.
   const x = Math.max(0, z.x * T - cx)
   const y = Math.max(0, z.y * T - cy)
   const w = Math.min(vw, (z.x + z.w) * T - cx) - x
   const h = Math.min(vh, (z.y + z.h) * T - cy) - y
   if (w <= 0 || h <= 0) return
+
   if (def.era === '1986') {
+    // Subtle phosphor edge vignette.
+    const grad = g.createRadialGradient(x + w / 2, y + h / 2, Math.min(w, h) * 0.38, x + w / 2, y + h / 2, Math.max(w, h) * 0.72)
+    grad.addColorStop(0, 'rgba(20,27,44,0)')
+    grad.addColorStop(1, 'rgba(10,14,26,0.28)')
+    g.fillStyle = grad
+    g.fillRect(x, y, w, h)
     if (reduced) return
-    // Down the picture in some seven seconds, then a rest.
-    const at = Math.floor((time * 62) % (h + 170)) - 10
-    if (at < 0 || at + 9 > h) return
-    g.drawImage(g.canvas, x, y + at, w - 4, 8, x + 4, y + at, w - 4, 8)
-    g.globalAlpha = 0.28
-    r(g, '#e4dabc', x, y + at - 1, w, 1)
-    r(g, '#e4dabc', x, y + at + 8, w, 1)
-    g.globalAlpha = 0.5
-    const beat = Math.floor(time * 12)
-    for (let i = 0; i < 5; i++) r(g, '#e4dabc', x + Math.floor(hash2(i, beat, 71) * (w - 14)), y + at + 1 + ((i * 3) % 6), 4 + Math.floor(hash2(i, beat, 72) * 10), 1)
-    g.globalAlpha = 1
+    // Delicate translucent VHS head-switch shimmer rolling softly down every ~9 seconds (never tearing tiles).
+    const at = ((time * 28) % (h + 150)) - 12
+    if (at >= 0 && at + 4 <= h) {
+      g.globalAlpha = 0.09
+      r(g, '#e4dabc', x, y + at, w, 1.5)
+      g.globalAlpha = 0.05
+      r(g, '#8fa6cc', x, y + at + 1.5, w, 2)
+      const beat = Math.floor(time * 14)
+      g.globalAlpha = 0.22
+      for (let i = 0; i < 4; i++) {
+        r(g, '#e4dabc', x + hash2(i, beat, 71) * (w - 16), y + at + (i % 3) * 0.5, 4 + hash2(i, beat, 72) * 9, 0.5)
+      }
+      g.globalAlpha = 1
+    }
     return
   }
-  // The rim, in three steps on each side.
-  g.globalAlpha = 0.22
-  for (const d of [18, 10, 4]) {
-    r(g, '#000000', x, y, w, d)
-    r(g, '#000000', x, y + h - d, w, d)
-    r(g, '#000000', x, y + d, d, h - 2 * d)
-    r(g, '#000000', x + w - d, y + d, d, h - 2 * d)
-  }
-  g.globalAlpha = 1
+
+  // 1958: smooth cinema frame vignette + delicate projector dust & hairline scratch.
+  const grad = g.createRadialGradient(x + w / 2, y + h / 2, Math.min(w, h) * 0.34, x + w / 2, y + h / 2, Math.max(w, h) * 0.74)
+  grad.addColorStop(0, 'rgba(0,0,0,0)')
+  grad.addColorStop(0.75, 'rgba(0,0,0,0.16)')
+  grad.addColorStop(1, 'rgba(0,0,0,0.48)')
+  g.fillStyle = grad
+  g.fillRect(x, y, w, h)
   if (reduced) return
   const beat = Math.floor(time * 12)
-  g.globalAlpha = 0.5
-  for (let i = 0; i < 44; i++) {
-    r(g, i % 3 ? BONE : BLACK, x + Math.floor(hash2(i, beat, 73) * (w - 2)), y + Math.floor(hash2(i, beat, 74) * (h - 2)), i % 11 === 0 ? 2 : 1, i % 7 === 0 ? 2 : 1)
+  g.globalAlpha = 0.28
+  for (let i = 0; i < 28; i++) {
+    const sz = i % 9 === 0 ? 1 : 0.5
+    r(g, i % 3 ? BONE : BLACK, x + hash2(i, beat, 73) * (w - 1), y + hash2(i, beat, 74) * (h - 1), sz, sz)
   }
-  // A scratch down the print, one picture in five.
-  if (hash2(beat, 1, 75) > 0.8) {
-    g.globalAlpha = 0.22
-    r(g, BONE, x + Math.floor(hash2(beat, 2, 76) * (w - 1)), y, 1, h)
+  // Occasional fine vertical hair scratch (0.5 logical px = 1 hi-res px).
+  if (hash2(beat, 1, 75) > 0.84) {
+    g.globalAlpha = 0.16
+    r(g, BONE, x + hash2(beat, 2, 76) * (w - 1), y, 0.5, h)
   }
   g.globalAlpha = 1
 }
@@ -174,19 +185,17 @@ export function toneSprite(src: Canvas, tones: readonly string[]): Canvas {
 }
 
 // ---------------------------------------------------------------------------
-// 1958's sky: a stand-in for the backdrop to be drawn
+// 1958: noir cinema town at night
 // ---------------------------------------------------------------------------
 
 const r = (g: G, c: string, x: number, y: number, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h) }
 
-/** A quiet town at night: pixel-art cinema street when loaded, or procedural stars, moon, water tower and roofs. */
 function town(k: SideKit, z: Rect) {
-  const { g, cx, cy, vw, vh } = k
+  const { g, cx, cy, vw, vh, time, reduced } = k
   const x = z.x * T - cx
   const y = z.y * T - cy
   const w = z.w * T
   const h = z.h * T
-  // The floor's top, three tiles up from the room's bottom.
   const ground = y + h - 3 * T
   g.save()
   g.beginPath()
@@ -194,90 +203,57 @@ function town(k: SideKit, z: Rect) {
   g.clip()
   const img = backdropImage('era1958')
   if (img) {
-    drawBackdropImage(g, img, x, y, w, h, cx, cy, vw, vh, z, { color: BLACK, alpha: 0.16 })
+    drawBackdropImage(g, img, x, y, w, h, cx, cy, vw, vh, z, { color: BLACK, alpha: 0.12 })
+    // Gentle warm drifting street dust motes in the lamp glow.
+    const visTop = Math.max(y, 0)
+    const visH = Math.max(32, ground - visTop)
+    g.globalAlpha = 0.24
+    for (let i = 0; i < 16; i++) {
+      const t = reduced ? 0 : time
+      const px = x + ((hash2(i, z.x, 68) * w + t * (2 + (i % 3))) % w)
+      const py = visTop + ((hash2(i, z.x, 69) * visH + Math.sin(t + i) * 3 + visH) % visH)
+      r(g, i % 3 ? BONE : LIGHT, px, py, 0.5, 0.5)
+    }
+    g.globalAlpha = 1
     g.restore()
     return
   }
-  r(g, BLACK, x, y, w, h)
-  for (let i = 0; i < 5; i++) r(g, i % 2 ? '#19191c' : '#141417', x, ground - 130 + i * 30, w, 140 - i * 28)
-  for (let i = 0; i < 70; i++) r(g, i % 4 ? MID : LIGHT, x + Math.floor(hash2(i, z.x, 61) * w), y + Math.floor(hash2(i, z.x, 62) * (h - 130)), 1, 1)
+  // Procedural fallback when offline/SSR.
+  const visTop = Math.max(y, 0)
+  const visH = Math.max(60, ground - visTop)
+  const grad = g.createLinearGradient(0, visTop, 0, ground)
+  grad.addColorStop(0, BLACK)
+  grad.addColorStop(0.65, '#19191d')
+  grad.addColorStop(1, '#26262c')
+  g.fillStyle = grad
+  g.fillRect(x, y, w, h)
+  for (let i = 0; i < 60; i++) r(g, i % 4 ? MID : LIGHT, x + hash2(i, z.x, 61) * w, visTop + hash2(i, z.x, 62) * (visH * 0.7), 0.5, 0.5)
   const dx = Math.round((cx - (z.x * T + (w - vw) / 2)) / 2)
-  const dy = Math.round((cy - (z.y * T + (h - vh) / 2)) / 2)
-  // The moon, high up and still.
-  const mx = x + (z.x % 32 ? 52 : 184)
-  const my = y + 74
-  for (let j = -11; j <= 11; j++) {
-    const half = Math.round(Math.sqrt(121 - j * j))
-    r(g, LIGHT, mx - half, my + j, half * 2, 1)
-  }
-  r(g, MID, mx - 4, my - 5, 5, 3)
-  r(g, MID, mx + 2, my + 3, 3, 3)
-  // The water tower.
-  const tx = x + dx + (z.x % 32 ? 150 : 74)
-  const ty = ground + dy - 150
-  for (const leg of [2, 22]) r(g, DARK, tx + leg, ty + 22, 2, 140)
-  r(g, DARK, tx + 4, ty + 60, 18, 1)
-  r(g, DARK, tx, ty, 26, 22)
-  r(g, MID, tx, ty, 26, 1)
-  r(g, DARK, tx + 5, ty - 4, 16, 4)
-  // Wires between two poles.
-  r(g, DARK, x, ground + dy - 96, w, 1)
-  for (let i = 12; i < w; i += 118) r(g, DARK, x + dx + i, ground + dy - 100, 2, 100)
-  // Roofs.
-  for (let i = -2; i < w / 46 + 2; i++) {
-    const wide = 30 + Math.floor(hash2(i, z.x, 63) * 14)
-    const tall = 20 + Math.floor(hash2(i, z.x, 64) * 34)
-    const bx = x + dx + i * 46
-    const by = ground + dy - tall
-    for (let j = 0; j < wide / 2; j += 2) r(g, DARK, bx + j, by - j / 2 - 2, wide - 2 * j, 2)
+  // Full moon in upper sky.
+  const mx = x + (z.x % 32 ? 52 : 188)
+  const my = visTop + Math.min(46, visH * 0.28)
+  g.fillStyle = 'rgba(220,213,194,0.12)'
+  g.beginPath(); g.arc(mx, my, 18, 0, Math.PI * 2); g.fill()
+  g.fillStyle = BONE
+  g.beginPath(); g.arc(mx, my, 10, 0, Math.PI * 2); g.fill()
+  // Town silhouettes.
+  for (let i = -1; i < w / 44 + 2; i++) {
+    const wide = 28 + Math.floor(hash2(i, z.x, 63) * 14)
+    const tall = 22 + Math.floor(hash2(i, z.x, 64) * 34)
+    const bx = x + dx + i * 44
+    const by = ground - tall
     r(g, DARK, bx + 2, by, wide - 4, tall + 40)
+    r(g, MID, bx + 1, by, wide - 2, 1.5)
     if (hash2(i, z.x, 65) > 0.45) {
-      r(g, MID, bx + 8, by + 6, 5, 6)
-      r(g, DARK, bx + 10, by + 6, 1, 6)
+      r(g, LIGHT, bx + 8, by + 6, 5, 7)
+      r(g, DARK, bx + 10, by + 6, 1, 7)
     }
   }
-  rig(g, x, y, w, z.x)
   g.restore()
 }
 
-/** The studio over the set: a truss with its lamps, two painted clouds hung on wires, a microphone on its boom. */
-function rig(g: G, x: number, y: number, w: number, seed: number) {
-  // The truss.
-  r(g, MID, x, y + 26, w, 2)
-  r(g, MID, x, y + 38, w, 2)
-  for (let i = 0; i < w; i += 12) for (let j = 0; j < 12; j += 2) { r(g, DARK, x + i + j, y + 28 + (j * 10) / 12, 2, 2); r(g, DARK, x + i + 12 - j, y + 28 + (j * 10) / 12, 2, 2) }
-  for (let i = 20; i < w; i += 76) {
-    r(g, DARK, x + i, y, 2, 26)
-    // A lamp under it, and the little it throws.
-    r(g, MID, x + i + 24, y + 40, 2, 6)
-    for (let k = 0; k < 8; k++) r(g, k < 2 ? LIGHT : MID, x + i + 21 - k, y + 46 + k, 8 + 2 * k, 1)
-    r(g, BONE, x + i + 16, y + 54, 18, 2)
-    g.globalAlpha = 0.07
-    for (let k = 0; k < 40; k += 2) r(g, BONE, x + i + 16 - k / 2, y + 56 + k, 18 + k, 2)
-    g.globalAlpha = 1
-  }
-  // Clouds: flats on two wires each.
-  for (const [cx, cyy, cw] of [[30, 112, 54], [150, 140, 66]] as const) {
-    const px = x + cx + (seed % 32 ? 24 : 0)
-    const py = y + cyy
-    for (const at of [10, cw - 12]) r(g, DARK, px + at, y + 40, 1, py - y - 38)
-    r(g, MID, px + 4, py + 4, cw - 8, 10)
-    r(g, MID, px + 12, py - 2, 16, 8)
-    r(g, MID, px + cw - 26, py + 1, 14, 6)
-    r(g, MID, px, py + 8, cw, 5)
-    r(g, LIGHT, px + 13, py - 3, 14, 1)
-    r(g, LIGHT, px + cw - 25, py, 12, 1)
-    r(g, DARK, px + 2, py + 13, cw - 4, 2)
-  }
-  // The boom, from the wings.
-  for (let k = 0; k < 70; k++) r(g, MID, x + w - k, y + 176 + (k >> 3), 1, 2)
-  r(g, LIGHT, x + w - 82, y + 182, 13, 8)
-  r(g, DARK, x + w - 80, y + 184, 9, 1)
-  r(g, DARK, x + w - 80, y + 187, 9, 1)
-}
-
 // ---------------------------------------------------------------------------
-// 1986's skies: stand-ins for the backdrops to be drawn
+// 1986: Video Store & The Midnight Highway (high-res 2× parallax!)
 // ---------------------------------------------------------------------------
 
 /** The room's box on the picture, clipped to: `paint` gets its corner and size, and how far the camera has slid it. */
@@ -295,135 +271,225 @@ function boxed(k: SideKit, z: Rect, paint: (g: G, x: number, y: number, w: numbe
   g.restore()
 }
 
-const SLATE = ['#141b2c', '#1a2236', '#232d45', '#303c58'] as const
+const SLATE = ['#111828', '#1a2338', '#25314d', '#344468'] as const
 const OLIVE = ['#3c3d2a', '#58593a', '#8a8a52'] as const
-const IVORY = '#cfc6a8'
+const IVORY = '#e4dabc'
 
-/** The video store: pixel-art video store backdrop when loaded, or procedural strip lights, sign, posters and bays. */
 function store(k: SideKit, z: Rect) {
-  boxed(k, z, (g, x, y, w, h, dx, dy) => {
+  boxed(k, z, (g, x, y, w, h, dx) => {
     const img = backdropImage('era1986')
     if (img) {
-      drawBackdropImage(g, img, x, y, w, h, k.cx, k.cy, k.vw, k.vh, z, { color: SLATE[0], alpha: 0.2 })
+      drawBackdropImage(g, img, x, y, w, h, k.cx, k.cy, k.vw, k.vh, z, { color: SLATE[0], alpha: 0.14 })
       return
     }
     const floor = y + h - 3 * T
+    const visTop = Math.max(y, 0)
     r(g, SLATE[0], x, y, w, h)
-    // The ceiling's tiles, and two strip lights hung under it.
-    for (let i = 0; i < w; i += 24) r(g, SLATE[1], x + i, y, 1, 22)
-    r(g, SLATE[2], x, y + 22, w, 3)
+    // Ceiling tiles and glowing fluorescent strip fixtures.
+    for (let i = 0; i < w; i += 24) r(g, SLATE[1], x + i, visTop, 0.5, 16)
+    r(g, SLATE[2], x, visTop + 16, w, 2)
     for (const at of [30, 162]) {
-      r(g, SLATE[3], x + at + 8, y + 25, 1, 9)
-      r(g, SLATE[3], x + at + 54, y + 25, 1, 9)
-      r(g, IVORY, x + at, y + 34, 64, 3)
-      g.globalAlpha = 0.05
-      for (let j = 0; j < 30; j += 3) r(g, IVORY, x + at - j, y + 37 + j, 64 + 2 * j, 3)
-      g.globalAlpha = 1
+      r(g, IVORY, x + at, visTop + 20, 64, 2.5)
+      const cone = g.createLinearGradient(0, visTop + 22, 0, visTop + 70)
+      cone.addColorStop(0, 'rgba(228,218,188,0.14)')
+      cone.addColorStop(1, 'rgba(228,218,188,0)')
+      g.fillStyle = cone
+      g.fillRect(x + at - 14, visTop + 22, 92, 48)
     }
-    // The sign.
-    const sx = x + Math.round(w / 2) - 44 + (dx >> 2)
-    r(g, SLATE[3], sx + 12, y + 25, 1, 27)
-    r(g, SLATE[3], sx + 76, y + 25, 1, 27)
-    r(g, OLIVE[0], sx, y + 52, 88, 30)
-    r(g, OLIVE[2], sx + 2, y + 54, 84, 1)
-    r(g, OLIVE[2], sx + 2, y + 79, 84, 1)
-    g.save()
-    g.translate(sx + 44 - textWidth('VIDEO'), y + 60)
-    g.scale(2, 2)
-    drawText(g, 'VIDEO', 0, 0, IVORY)
-    g.restore()
-    // Posters in a row.
-    for (let i = 0; i < 5; i++) {
-      const px = x + 14 + i * 50 + (dx >> 1)
-      const py = y + 100 + (dy >> 2) + (i % 2) * 6
-      r(g, SLATE[3], px, py, 30, 42)
-      r(g, i % 2 ? OLIVE[1] : SLATE[2], px + 2, py + 2, 26, 30)
-      // A moon, a road, a figure: three films nobody returned.
-      if (i % 3 === 0) { r(g, IVORY, px + 17, py + 7, 6, 6); r(g, SLATE[0], px + 2, py + 24, 26, 8) }
-      else if (i % 3 === 1) { for (let k2 = 0; k2 < 14; k2++) r(g, IVORY, px + 15 - (k2 >> 1), py + 18 + k2, 1 + k2, 1) }
-      else { r(g, IVORY, px + 12, py + 10, 6, 6); r(g, IVORY, px + 10, py + 17, 10, 15) }
-      r(g, IVORY, px + 4, py + 35, 22, 2)
-      r(g, SLATE[0], px + 8, py + 39, 14, 1)
-    }
-    // Bays of tapes.
+    // Tape bays along the back wall.
     for (let bay = -1; bay < 5; bay++) {
       const bx = x + bay * 66 + (dx >> 1)
-      const top = y + 160 + (dy >> 2)
-      r(g, SLATE[1], bx, top, 58, floor - top + 16)
+      const top = floor - 96
+      r(g, SLATE[1], bx, top, 58, 112)
       r(g, SLATE[3], bx, top, 58, 2)
-      for (let row = 0; top + 8 + row * 20 < floor + 8; row++) {
+      for (let row = 0; row < 5; row++) {
         const sy = top + 6 + row * 20
         for (let t = 0; t < 17; t++) {
           const n = hash2(bay * 31 + t, row, 71)
           if (n > 0.86) continue
           const tall = 11 + Math.floor(n * 4)
           r(g, [SLATE[3], OLIVE[0], OLIVE[1], SLATE[2]][Math.floor(hash2(t, bay + row * 7, 72) * 4)]!, bx + 3 + t * 3, sy + 14 - tall, 2, tall)
-          if (n < 0.25) r(g, '#8c876f', bx + 3 + t * 3, sy + 17 - tall, 2, 2)
         }
-        r(g, SLATE[3], bx + 1, sy + 14, 56, 2)
+        r(g, SLATE[3], bx + 1, sy + 14, 56, 1.5)
       }
     }
   })
 }
 
 /**
- * The road at night: a moon, far mesas and near hills sliding slowly under the screen, boards on stilts, and poles
- * with their wires standing in the world, so that the scroll is seen. `z` is the screen: its left edge is the camera's.
+ * 1986 Midnight Highway (`chase1986`): rich multi-depth hi-res parallax anchored cleanly to the visible camera window
+ * and road floor so moon, stars, clouds, rim-lit desert mesas, distant town glow, floodlit billboards, steel highway
+ * guardrail and catenary utility poles fill the frame with genuine 16-bit depth at any zoom level.
  */
 function road(k: SideKit, z: Rect) {
+  const { time, reduced } = k
   boxed(k, z, (g, x, y, w, h) => {
     const floor = y + h - 3 * T
+    const visTop = Math.max(y, 0)
+    const skyH = Math.max(72, floor - visTop)
     const left = z.x * T
-    /** Where a thing `far` times as fast as the world, `every` px apart, first stands left of the screen. */
+
+    /** Where a thing `far` times as fast as the world, `every` logical px apart, stands across the screen. */
     const slide = (far: number, every: number, each: (px: number, i: number) => void) => {
       const off = left * far
-      for (let i = Math.floor(off / every) - 1; i * every - off < w + every; i++) each(x + Math.round(i * every - off), i)
+      for (let i = Math.floor(off / every) - 1; i * every - off < w + every; i++) each(x + (i * every - off), i)
     }
-    r(g, SLATE[0], x, y, w, h)
-    for (let i = 0; i < 6; i++) r(g, i % 2 ? SLATE[1] : '#172033', x, floor - 168 + i * 28, w, 170 - i * 28)
-    for (let i = 0; i < 90; i++) r(g, i % 5 ? SLATE[3] : IVORY, x + Math.floor(hash2(i, 3, 81) * w), y + Math.floor(hash2(i, 3, 82) * (h - 150)), 1, 1)
-    for (let j = -13; j <= 13; j++) {
-      const half = Math.round(Math.sqrt(169 - j * j))
-      r(g, IVORY, x + 196 - half, y + 46 + j, half * 2, 1)
+
+    // 1. Multi-stop midnight desert twilight gradient sky.
+    const grad = g.createLinearGradient(0, visTop, 0, floor)
+    grad.addColorStop(0, '#0a0f1d')
+    grad.addColorStop(0.45, '#131c31')
+    grad.addColorStop(0.8, '#1e2b45')
+    grad.addColorStop(1, '#2b3a58')
+    g.fillStyle = grad
+    g.fillRect(x, y, w, h)
+
+    // 2. Layered twinkling starfield (0.5 logical px = crisp 1 hi-res px).
+    for (let i = 0; i < 85; i++) {
+      const tw = reduced ? 1 : 0.55 + 0.45 * Math.sin(time * (1.8 + (i % 4)) + i * 2.1)
+      const sx = x + ((hash2(i, 3, 81) * w - left * 0.015) % w + w) % w
+      const sy = visTop + 4 + hash2(i, 3, 82) * (skyH * 0.65)
+      g.globalAlpha = (i % 5 === 0 ? 0.9 : 0.48) * tw
+      const sz = i % 13 === 0 ? 1 : 0.5
+      r(g, i % 5 ? '#9ab0d4' : IVORY, sx, sy, sz, sz)
     }
-    r(g, '#a9a48c', x + 190, y + 40, 6, 4)
-    r(g, '#a9a48c', x + 200, y + 50, 4, 3)
-    // Long thin clouds high up.
-    slide(0.06, 150, (px, i) => { const cy = y + 70 + Math.floor(hash2(i, 1, 83) * 60); r(g, SLATE[2], px, cy, 70, 3); r(g, SLATE[2], px + 16, cy - 3, 34, 3); r(g, SLATE[1], px + 30, cy + 3, 60, 2) })
-    // Mesas.
-    slide(0.14, 110, (px, i) => {
-      const tall = 40 + Math.floor(hash2(i, 2, 84) * 46)
-      const wide = 46 + Math.floor(hash2(i, 2, 85) * 40)
-      r(g, SLATE[2], px, floor - tall, wide, tall)
-      for (let k2 = 0; k2 < 12; k2++) { r(g, SLATE[2], px - 12 + k2, floor - k2 * 3, 1, k2 * 3); r(g, SLATE[2], px + wide + 11 - k2, floor - k2 * 3, 1, k2 * 3) }
-      r(g, SLATE[3], px, floor - tall, wide, 1)
+    g.globalAlpha = 1
+
+    // 3. Luminous cratered full moon with soft atmospheric halo.
+    const mx = x + w * 0.78
+    const my = visTop + Math.min(34, skyH * 0.24)
+    const halo = g.createRadialGradient(mx, my, 6, mx, my, 30)
+    halo.addColorStop(0, 'rgba(228,218,188,0.28)')
+    halo.addColorStop(0.5, 'rgba(130,154,196,0.10)')
+    halo.addColorStop(1, 'rgba(20,27,44,0)')
+    g.fillStyle = halo
+    g.fillRect(mx - 30, my - 30, 60, 60)
+    g.fillStyle = IVORY
+    g.beginPath(); g.arc(mx, my, 11.5, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#c4baa0'
+    g.beginPath(); g.arc(mx - 3.5, my - 2.5, 3, 0, Math.PI * 2); g.fill()
+    g.beginPath(); g.arc(mx + 4, my + 3, 2, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#d4cbb0'
+    g.beginPath(); g.arc(mx + 2, my - 5, 1.5, 0, Math.PI * 2); g.fill()
+
+    // 4. Slow twilight stratus clouds.
+    slide(0.05, 140, (px, i) => {
+      const cy2 = visTop + Math.min(skyH * 0.45, 22 + hash2(i, 1, 83) * (skyH * 0.34))
+      r(g, '#1f2b46', px, cy2, 68, 2.5)
+      r(g, '#293859', px + 14, cy2 - 2, 36, 2)
+      r(g, '#192338', px + 24, cy2 + 2.5, 58, 1.5)
     })
-    slide(0.34, 84, (px, i) => { const tall = 14 + Math.floor(hash2(i, 4, 86) * 26); for (let k2 = 0; k2 < tall; k2 += 2) r(g, '#202941', px - (k2 << 1), floor - tall + k2, 24 + (k2 << 2), 2) })
-    // Boards on stilts.
-    slide(0.6, 300, (px, i) => {
-      const bx = px + 90
-      const by = y + 138 + (i & 1) * 26
-      for (const leg of [10, 72]) r(g, SLATE[2], bx + leg, by + 40, 3, floor - by - 40)
-      r(g, SLATE[3], bx - 2, by - 2, 90, 44)
-      r(g, OLIVE[0], bx, by, 86, 40)
+
+    // 5. Far desert mesas & buttes with cool moonlit rim highlights.
+    slide(0.14, 108, (px, i) => {
+      const tall = Math.min(skyH * 0.56, 30 + hash2(i, 2, 84) * 34)
+      const wide = 44 + hash2(i, 2, 85) * 38
+      const topY = floor - tall
+      g.fillStyle = '#1b2640'
+      g.beginPath()
+      g.moveTo(px - 14, floor)
+      g.lineTo(px, topY)
+      g.lineTo(px + wide, topY)
+      g.lineTo(px + wide + 14, floor)
+      g.closePath()
+      g.fill()
+      // Subtle stepped cliff strata & rim light.
+      r(g, '#3b4e74', px, topY, wide, 1)
+      r(g, '#243252', px + 4, topY + 6, wide - 8, 1)
+      r(g, '#162036', px + wide * 0.6, topY + 1, wide * 0.4 + 2, tall - 1)
+    })
+
+    // 6. Distant highway town lights twinkling along the valley horizon.
+    slide(0.24, 92, (px, i) => {
+      if (hash2(i, 7, 89) < 0.35) return
+      const ly = floor - 14
+      for (let k2 = 0; k2 < 5; k2++) {
+        const lx = px + k2 * 7 + hash2(i, k2, 90) * 4
+        r(g, k2 % 2 ? '#e4dabc' : '#8fa6cc', lx, ly - (k2 % 2), 1, 1)
+      }
+    })
+
+    // 7. Mid-parallax rolling scrubland hills.
+    slide(0.32, 76, (px, i) => {
+      const tall = 12 + hash2(i, 4, 86) * 18
+      g.fillStyle = '#151e34'
+      g.beginPath()
+      g.moveTo(px - 24, floor)
+      g.quadraticCurveTo(px + 20, floor - tall * 1.4, px + 64, floor)
+      g.closePath()
+      g.fill()
+      r(g, '#23304f', px + 6, floor - tall * 0.68, 28, 0.5)
+    })
+
+    // 8. Floodlit 1986 highway billboards on twin steel truss legs.
+    slide(0.58, 260, (px, i) => {
+      const bx = Math.round(px + 64)
+      const bw = 78
+      const bh = 32
+      const by = Math.round(floor - Math.min(skyH * 0.72, 76 + (i & 1) * 10))
+      // Steel legs & diagonal cross-bracing.
+      for (const leg of [10, bw - 13]) {
+        r(g, '#0e1422', bx + leg, by + bh, 3, floor - by - bh)
+        r(g, '#2f3d5c', bx + leg + 2, by + bh, 1, floor - by - bh)
+      }
+      // Outer metallic frame & olive signboard.
+      r(g, '#0a0f1c', bx - 2.5, by - 2.5, bw + 5, bh + 5)
+      r(g, '#4b5c82', bx - 1.5, by - 1.5, bw + 3, bh + 3)
+      r(g, OLIVE[0], bx, by, bw, bh)
+      r(g, '#4b4c33', bx + 1, by + 1, bw - 2, 1.5)
+      // Overhead gooseneck floodlights casting soft cones onto the billboard.
+      for (const lx of [18, bw - 18]) {
+        r(g, '#4b5c82', bx + lx - 0.5, by - 6, 1, 5)
+        r(g, IVORY, bx + lx - 2, by - 6.5, 4, 1.5)
+        const lamp = g.createRadialGradient(bx + lx, by - 4, 1, bx + lx, by + 12, 26)
+        lamp.addColorStop(0, 'rgba(228,218,188,0.22)')
+        lamp.addColorStop(1, 'rgba(228,218,188,0)')
+        g.fillStyle = lamp
+        g.fillRect(bx, by, bw, bh)
+      }
       const word = i & 1 ? 'DRIVE ON' : 'NEXT REEL'
-      drawText(g, word, bx + 43 - Math.round(textWidth(word) / 2), by + 9, IVORY)
-      r(g, OLIVE[2], bx + 8, by + 25, 70, 2)
-      r(g, OLIVE[2], bx + 18, by + 31, 50, 2)
+      drawText(g, word, Math.round(bx + bw / 2 - textWidth(word) / 2), by + 8, IVORY)
+      r(g, OLIVE[2], bx + 10, by + 20, bw - 20, 1.5)
+      r(g, OLIVE[1], bx + 18, by + 25, bw - 36, 1)
     })
-    // Poles and wires, as fast as the road itself.
-    slide(1, 116, px => {
-      const top = y + 96
-      r(g, '#0c111e', px, top, 3, floor - top)
-      r(g, SLATE[3], px + 3, top, 1, floor - top)
-      for (const [at, half] of [[6, 14], [16, 10]] as const) { r(g, '#0c111e', px - half + 1, top + at, half * 2 + 1, 2); r(g, IVORY, px - half + 1, top + at - 2, 2, 2); r(g, IVORY, px + half, top + at - 2, 2, 2) }
-      for (let k2 = 0; k2 < 116; k2 += 4) r(g, SLATE[3], px + k2, top + 4 + Math.round(Math.sin((k2 / 116) * Math.PI) * 11), 4, 1)
+
+    // 9. Steel highway guardrail with posts and subtle reflectors behind the road.
+    r(g, '#101624', x, floor - 10, w, 10)
+    r(g, '#293652', x, floor - 9, w, 3.5)
+    r(g, '#44557a', x, floor - 9, w, 1)
+    r(g, '#182136', x, floor - 6.5, w, 1)
+    slide(0.85, 22, px => {
+      r(g, '#141c2e', px, floor - 10, 2, 10)
+      r(g, '#39486b', px, floor - 10, 0.5, 10)
+      r(g, IVORY, px + 0.5, floor - 8, 1, 1)
+    })
+
+    // 10. Foreground utility poles & sagging catenary power lines (1:1 world scroll!).
+    slide(1, 112, px => {
+      const top = visTop + Math.min(18, skyH * 0.14)
+      r(g, '#090d18', px, top, 2.5, floor - top)
+      r(g, '#354566', px + 2.5, top, 1, floor - top)
+      for (const [at, half] of [[5, 13], [14, 9]] as const) {
+        r(g, '#090d18', px - half + 1, top + at, half * 2 + 1, 1.5)
+        r(g, '#354566', px - half + 1, top + at, half * 2 + 1, 0.5)
+        r(g, IVORY, px - half + 1, top + at - 1.5, 1.5, 1.5)
+        r(g, IVORY, px + half, top + at - 1.5, 1.5, 1.5)
+      }
+      // Smooth dual sagging catenary wires.
+      g.strokeStyle = 'rgba(72, 92, 130, 0.85)'
+      g.lineWidth = 0.75
+      for (const [wy, sag] of [[top + 5, 10], [top + 14, 13]] as const) {
+        g.beginPath()
+        g.moveTo(px + 2, wy)
+        g.quadraticCurveTo(px + 58, wy + sag, px + 114, wy)
+        g.stroke()
+      }
     })
   })
 }
 
 // ---------------------------------------------------------------------------
-// 2086: the drive-in, grown over (a stand-in)
+// 2086: the overgrown drive-in
 // ---------------------------------------------------------------------------
 
 const VIOLET = ['#120a22', '#190f2e', '#241842', '#33245c'] as const
@@ -432,88 +498,52 @@ const LILAC = '#d9d0ff'
 
 function overgrown(k: SideKit, z: Rect) {
   const { time, reduced } = k
-  boxed(k, z, (g, x, y, w, h, dx, dy) => {
+  boxed(k, z, (g, x, y, w, h, dx) => {
     const floor = y + h - 3 * T
+    const visTop = Math.max(y, 0)
+    const visH = Math.max(60, floor - visTop)
     const seed = z.x
     const img = backdropImage('era2086')
     if (img) {
-      drawBackdropImage(g, img, x, y, w, h, k.cx, k.cy, k.vw, k.vh, z, { color: VIOLET[0], alpha: 0.28 })
-      // Spores adrift over the ruined drive-in.
-      for (let i = 0; i < 18; i++) {
+      drawBackdropImage(g, img, x, y, w, h, k.cx, k.cy, k.vw, k.vh, z, { color: VIOLET[0], alpha: 0.22 })
+      // Drifting bioluminescent spores with soft glow halos over the ruined drive-in.
+      for (let i = 0; i < 22; i++) {
         const t = reduced ? 0 : time
-        const px = x + Math.floor((hash2(i, seed, 98) * w + t * (3 + (i % 3))) % w)
-        const py = floor - 12 - Math.floor((hash2(i, seed, 99) * 240 + t * (4 + (i % 4))) % 240)
-        r(g, i % 3 ? '#8f80c8' : LILAC, px, py, 1, 1)
+        const px = x + ((hash2(i, seed, 98) * w + t * (2.6 + (i % 3))) % w)
+        const py = floor - 6 - ((hash2(i, seed, 99) * visH + t * (3.2 + (i % 4))) % visH)
+        const col = i % 3 === 0 ? '#b6f23c' : i % 3 === 1 ? LILAC : '#8f80c8'
+        g.globalAlpha = 0.24
+        r(g, col, px - 1, py - 1, 2.5, 2.5)
+        g.globalAlpha = 0.85
+        r(g, col, px, py, 0.5, 0.5)
       }
+      g.globalAlpha = 1
       return
     }
-    r(g, VIOLET[0], x, y, w, h)
-    for (let i = 0; i < 5; i++) r(g, i % 2 ? VIOLET[1] : '#160d28', x, floor - 150 + i * 30, w, 160 - i * 30)
-    for (let i = 0; i < 80; i++) r(g, i % 4 ? VIOLET[3] : LILAC, x + Math.floor(hash2(i, seed, 91) * w), y + Math.floor(hash2(i, seed, 92) * (h - 120)), 1, 1)
-    // A ringed world, high up.
-    const mx = x + (seed % 32 ? 70 : 178)
-    const my = y + 62
-    for (let j = -17; j <= 17; j++) {
-      const half = Math.round(Math.sqrt(289 - j * j))
-      r(g, j > 6 ? '#8f80c8' : LILAC, mx - half, my + j, half * 2, 1)
-    }
-    // Its ring, tipped: the far side hidden by the world, the near side across it.
-    for (let k = 0; k < 220; k++) {
-      const a = (k / 220) * Math.PI * 2
-      const u = Math.cos(a) * 29
-      const v = Math.sin(a) * 7
-      const px = mx + Math.round(u * 0.94 - v * 0.34)
-      const py = my + Math.round(u * 0.34 + v * 0.94)
-      if (v < 0 && Math.hypot(px - mx, py - my) < 17.5) continue
-      r(g, v > 0 ? '#6f5fb0' : '#a99ae0', px, py, 1, v > 0 ? 2 : 1)
-    }
-    // The old screen on its frame, torn.
-    const sx = x + (seed % 32 ? 118 : 22) + (dx >> 1)
-    const sy = y + 118 + (dy >> 2)
-    for (const leg of [6, 52, 96]) r(g, VIOLET[3], sx + leg, sy + 74, 4, floor - sy - 74)
-    for (let k2 = 0; k2 < 44; k2++) { r(g, VIOLET[2], sx + 8 + k2, sy + 78 + k2, 2, 2); r(g, VIOLET[2], sx + 54 + k2, sy + 122 - k2, 2, 2) }
-    r(g, VIOLET[2], sx, sy, 106, 76)
-    r(g, VIOLET[3], sx + 3, sy + 3, 100, 70)
-    for (let i = 0; i < 100; i += 4) r(g, VIOLET[0], sx + 3 + i, sy + 3, 4, Math.floor(hash2(i, seed, 93) * (i > 56 && i < 84 ? 52 : 14)))
-    for (let i = 14; i < 100; i += 30) r(g, VIOLET[2], sx + i, sy + 3, 1, 70)
-    // Growth along the ground, behind everything: clumps of fronds, each bending its own way (nothing like a rung).
-    for (let i = -2; i < w / 11 + 2; i++) {
-      const px = x + i * 11 + (dx >> 1) + Math.floor(hash2(i, seed, 100) * 6)
-      for (let f = 0; f < 3; f++) {
-        const n = hash2(i, seed + f, 94)
-        const tall = 7 + Math.floor(n * n * 34)
-        const lean = (hash2(i, f, 101) - 0.5) * 18
-        for (let j = 0; j < tall + 6; j += 2) {
-          const q = Math.max(0, j - 6) / tall
-          r(g, f === 2 ? ACID[1] : ACID[0], px + Math.round(lean * q * q), floor + 6 - j, q > 0.7 ? 1 : 3 - f, 2)
-        }
-      }
-      if (hash2(i, seed, 102) > 0.8) r(g, '#8f80c8', px + 1, floor - 8 - Math.floor(hash2(i, seed, 103) * 18), 2, 2)
-    }
-    // Vines hung from the dark above.
-    for (let i = 0; i < w / 17; i++) {
-      const len = 30 + Math.floor(hash2(i, seed, 95) * 150)
-      const px = x + i * 17 + 4 + Math.floor(hash2(i, seed, 96) * 9) + (dx >> 2)
-      const near = hash2(i, seed, 97) > 0.6
-      for (let j = 0; j < len; j += 3) {
-        const sway = Math.round(Math.sin(j / 19 + i) * 2)
-        r(g, near ? ACID[1] : ACID[0], px + sway, y + j, near ? 2 : 1, 3)
-        if (j % 12 === 6) r(g, near ? ACID[1] : ACID[0], px + sway + (j % 24 > 12 ? -3 : 2), y + j, 3, 2)
-      }
-      if (near) { r(g, ACID[2], px + Math.round(Math.sin(len / 19 + i) * 2) - 1, y + len, 3, 3) }
-    }
-    // Spores adrift.
+    // Procedural fallback when offline/SSR.
+    const grad = g.createLinearGradient(0, visTop, 0, floor)
+    grad.addColorStop(0, VIOLET[0])
+    grad.addColorStop(1, VIOLET[2])
+    g.fillStyle = grad
+    g.fillRect(x, y, w, h)
+    for (let i = 0; i < 70; i++) r(g, i % 4 ? VIOLET[3] : LILAC, x + hash2(i, seed, 91) * w, visTop + hash2(i, seed, 92) * (visH * 0.7), 0.5, 0.5)
+    // Torn drive-in skeleton.
+    const sx = x + (seed % 32 ? 112 : 24) + (dx >> 1)
+    const sy = floor - 86
+    for (const leg of [6, 52, 96]) r(g, VIOLET[3], sx + leg, sy + 56, 4, 34)
+    r(g, VIOLET[2], sx, sy, 106, 58)
+    r(g, VIOLET[3], sx + 3, sy + 3, 100, 52)
     for (let i = 0; i < 18; i++) {
       const t = reduced ? 0 : time
-      const px = x + Math.floor((hash2(i, seed, 98) * w + t * (3 + (i % 3))) % w)
-      const py = floor - 12 - Math.floor((hash2(i, seed, 99) * 240 + t * (4 + (i % 4))) % 240)
-      r(g, i % 3 ? '#8f80c8' : LILAC, px, py, 1, 1)
+      const px = x + ((hash2(i, seed, 98) * w + t * (3 + (i % 3))) % w)
+      const py = floor - 8 - ((hash2(i, seed, 99) * visH + t * (4 + (i % 4))) % visH)
+      r(g, i % 3 ? '#8f80c8' : LILAC, px, py, 0.5, 0.5)
     }
   })
 }
 
 // ---------------------------------------------------------------------------
-// The blank screen
+// The blank screen (THE WEAVER)
 // ---------------------------------------------------------------------------
 
 /** A hand as a pencil would leave it: its outline, open, fingers up. */
@@ -542,20 +572,77 @@ export function pencilHand(g: G, c: string, x: number, y: number, size = 1, flip
 
 function blank(k: SideKit, z: Rect) {
   boxed(k, z, (g, x, y, w, h) => {
-    r(g, '#252a32', x, y, w, h)
-    // The weave of the cloth, and the seams of its panels.
-    for (let j = 8; j < h; j += 8) r(g, '#272d36', x, y + j, w, 1)
-    for (let i = 64; i < w; i += 64) r(g, '#2d333d', x + i, y + 16, 1, h - 16)
-    // Where the picture would end, ruled in pencil, with its sprocket holes.
-    r(g, '#4b535f', x + 24, y + 24, w - 48, 1)
-    for (const at of [24, w - 25]) r(g, '#4b535f', x + at, y + 24, 1, h - 72)
-    for (let j = 32; j < h - 60; j += 18) for (const at of [18, w - 22]) r(g, '#3d444f', x + at, y + j, 4, 7)
-    // A thousand hands, or the first few of them, each tried again.
-    const tries = [[40, 40, 3, 0], [150, 56, 2, 1], [100, 100, 2, 0], [186, 112, 1, 0], [38, 132, 2, 1], [146, 158, 3, 1], [76, 176, 1, 0], [196, 196, 2, 0], [48, 212, 1, 1], [108, 224, 2, 0]] as const
+    const floor = y + h - 3 * T
+    const visTop = Math.max(y, 0)
+    // Tactile dark slate projection cloth with subtle radial projector glow from above.
+    const grad = g.createRadialGradient(x + w / 2, visTop + (floor - visTop) * 0.32, 12, x + w / 2, visTop + (floor - visTop) * 0.45, Math.max(w, floor - visTop) * 0.72)
+    grad.addColorStop(0, '#2c333e')
+    grad.addColorStop(0.55, '#242a34')
+    grad.addColorStop(1, '#1a1f27')
+    g.fillStyle = grad
+    g.fillRect(x, y, w, h)
+
+    // Subtle overhead projector beam cone from top center.
+    const beam = g.createLinearGradient(0, visTop, 0, floor)
+    beam.addColorStop(0, 'rgba(205,212,224,0.08)')
+    beam.addColorStop(0.5, 'rgba(205,212,224,0.03)')
+    beam.addColorStop(1, 'rgba(205,212,224,0)')
+    g.fillStyle = beam
+    g.beginPath()
+    g.moveTo(x + w * 0.36, visTop)
+    g.lineTo(x + w * 0.64, visTop)
+    g.lineTo(x + w * 0.9, floor)
+    g.lineTo(x + w * 0.1, floor)
+    g.closePath()
+    g.fill()
+
+    // Fine woven canvas cloth grain & panel seams (0.5 logical px = 1 hi-res px).
+    g.fillStyle = 'rgba(255,255,255,0.022)'
+    for (let j = 4; j < h; j += 4) g.fillRect(x, y + j, w, 0.5)
+    g.fillStyle = 'rgba(0,0,0,0.12)'
+    for (let i = 64; i < w; i += 64) g.fillRect(x + i, y + 16, 0.5, h - 16)
+
+    // Subtle dark theater proscenium curtain pleats framing the left & right edges inside the walls.
+    for (const side of [0, 1] as const) {
+      const cx0 = side === 0 ? x + T : x + w - T - 10
+      for (let i = 0; i < 10; i += 2) {
+        r(g, i % 4 === 0 ? '#181c24' : '#1e232d', cx0 + i, y, 2, h)
+      }
+    }
+
+    // Cinema 35mm film-strip frame border & sprocket holes running neatly along the visible screen.
+    const frameL = x + 24
+    const frameR = x + w - 25
+    const frameT = y + 20
+    const frameB = floor - 4
+    r(g, '#4f5866', frameL, frameT, frameR - frameL, 0.5)
+    r(g, '#4f5866', frameL, frameT, 0.5, frameB - frameT)
+    r(g, '#4f5866', frameR, frameT, 0.5, frameB - frameT)
+    for (let j = 28; j < frameB - y; j += 14) {
+      for (const at of [17.5, w - 21.5]) {
+        r(g, '#161a22', x + at, y + j, 4, 6)
+        r(g, '#3e4654', x + at + 0.5, y + j + 0.5, 3, 5)
+      }
+    }
+
+    // Charcoal drafting studies of hands scattered thoughtfully across both upper and playable zones.
+    const tries = [
+      [42, 42, 2, 0], [156, 54, 1.5, 1], [102, 102, 1.5, 0],
+      [40, 178, 1.5, 1], [174, 186, 2, 1], [96, 204, 1, 0],
+      [194, 244, 1.5, 0], [44, 250, 1, 1], [118, 256, 1.5, 0],
+    ] as const
     tries.forEach(([hx, hy, s, f], i) => {
-      pencilHand(g, i % 3 ? '#39414c' : '#444c58', x + hx, y + hy, s, !!f)
-      // A guide line struck through some of them.
-      if (i % 3 === 0) for (let n = 0; n < 18 * s; n += 2) r(g, '#444c58', x + hx - 4 + n, y + hy + 17 * s - n, 1, 1)
+      const col = i % 3 ? '#363e4b' : '#424b5a'
+      pencilHand(g, col, x + hx, y + hy, s, !!f)
+      // Fine drafting cross-out line on rejected sketches.
+      if (i % 3 === 0) {
+        g.strokeStyle = '#485263'
+        g.lineWidth = 0.5
+        g.beginPath()
+        g.moveTo(x + hx - 3, y + hy + 16 * s)
+        g.lineTo(x + hx + 18 * s, y + hy - 2)
+        g.stroke()
+      }
     })
   })
 }

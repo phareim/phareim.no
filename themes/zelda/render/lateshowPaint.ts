@@ -18,6 +18,8 @@ import type { Item } from './wild'
 import type { SideKit } from './side'
 import { sprite } from './sheet'
 import { pencilHand, toneSprite } from './eras'
+import { scale2x } from './sideActors'
+import { paintWagon2x } from './sideArt'
 
 type G = CanvasRenderingContext2D
 
@@ -29,19 +31,20 @@ const T = TILE
 
 /** The dive (the hero's feet at (x, feet) px): the blade pointed down under them, and the air torn behind. */
 export function diveStreak(g: G, x: number, feet: number, time: number, reduced: boolean) {
-  // The blade: a dark rim, cyan, a white core, to its point.
-  r(g, OUT, x - 3, feet - 4, 7, 11)
-  r(g, OUT, x - 2, feet + 7, 5, 2)
-  r(g, OUT, x - 1, feet + 9, 3, 2)
-  r(g, CYAN, x - 2, feet - 3, 5, 9)
-  r(g, CYAN, x - 1, feet + 6, 3, 2)
-  r(g, CYAN, x, feet + 8, 1, 2)
-  r(g, '#ffffff', x, feet - 3, 1, 10)
-  const shift = reduced ? 0 : Math.floor(time * 30) % 3
-  for (const [dx, from, len] of [[-8, 22, 12], [7, 26, 15], [-2, 34, 9]] as const) {
+  // Crisp hi-res tapered energy blade beneath the hero's boots.
+  r(g, OUT, x - 3.5, feet - 4.5, 7, 10.5)
+  r(g, OUT, x - 2.5, feet + 6, 5, 2.5)
+  r(g, OUT, x - 1.5, feet + 8.5, 3, 2.5)
+  r(g, CYAN, x - 2.5, feet - 3.5, 5, 9)
+  r(g, CYAN, x - 1.5, feet + 5.5, 3, 2.5)
+  r(g, CYAN, x - 0.5, feet + 8, 1, 2)
+  r(g, '#ffffff', x - 0.5, feet - 3.5, 1, 10.5)
+  const shift = reduced ? 0 : (time * 32) % 3
+  for (const [dx, from, len] of [[-8.5, 22, 13], [7.5, 26, 16], [-3, 34, 10], [3.5, 30, 11]] as const) {
     const y = feet - from - len + shift * 2
-    r(g, OUT, x + dx - 1, y - 1, 3, len + 2)
+    r(g, OUT, x + dx - 0.5, y - 0.5, 2, len + 1)
     r(g, CYAN, x + dx, y, 1, len)
+    r(g, '#ffffff', x + dx, y + len * 0.5, 0.5, len * 0.45)
   }
 }
 
@@ -120,27 +123,12 @@ function road(k: SideKit, s: GameState) {
   }
 }
 
-/** A station wagon parked, from its side, 48 × 16: its roof is the step one stands on. */
+/** A station wagon parked, from its side, 48 × 16 logical (96 × 32 hi-res): its roof is the step one stands on. */
 function wagon(g: G, x: number, y: number) {
-  // (The sky shows round its nose and tail, which the tile layer drew as stone.)
-  r(g, '#1a2236', x, y, 48, 16)
-  const body = '#6f7046'
-  r(g, OUT, x + 4, y, 36, 8)
-  r(g, OUT, x, y + 6, 48, 8)
-  // The roof, lit: where one stands. Then its windows and their pillars.
-  r(g, '#e4dabc', x + 5, y, 34, 1)
-  r(g, body, x + 5, y + 1, 34, 2)
-  r(g, '#9db0cc', x + 6, y + 3, 32, 4)
-  for (const at of [16, 27]) r(g, body, x + at, y + 3, 2, 4)
-  r(g, '#c9d6ea', x + 8, y + 3, 4, 1)
-  r(g, body, x + 1, y + 7, 46, 6)
-  r(g, '#c9c09c', x + 1, y + 9, 46, 1)
-  r(g, '#4d4e30', x + 3, y + 11, 42, 2)
-  r(g, '#e4dabc', x + 45, y + 8, 2, 2)
-  r(g, '#9a9ea8', x, y + 12, 3, 2)
-  r(g, '#9a9ea8', x + 45, y + 12, 3, 2)
-  // Wheels.
-  for (const at of [7, 31]) { r(g, OUT, x + at, y + 10, 10, 6); r(g, OUT, x + at + 1, y + 9, 8, 7); r(g, '#9a9ea8', x + at + 3, y + 11, 4, 3); r(g, OUT, x + at + 4, y + 12, 2, 1) }
+  g.save()
+  g.scale(0.5, 0.5)
+  paintWagon2x(g, Math.round(x * 2), Math.round(y * 2))
+  g.restore()
 }
 
 /** A pink block with its dark rim. */
@@ -218,9 +206,9 @@ export function lateshowOver(k: SideKit, s: GameState) {
     if (!e.dead || t >= COPILOT.spin) continue
     const q = t / COPILOT.spin
     const turn = reduced ? 1 : Math.cos(t * 22)
-    const c = sprite('copilot_side_rust', turn < 0)
-    const w = Math.max(2, Math.round(c.width * Math.abs(turn) * (1 - q * 0.5)))
-    const h = Math.round(c.height * (1 - q * 0.5))
+    const c = scale2x(sprite('copilot_side_rust', turn < 0))
+    const w = Math.max(2, Math.round((c.width / 2) * Math.abs(turn) * (1 - q * 0.5)))
+    const h = Math.round((c.height / 2) * (1 - q * 0.5))
     g.globalAlpha = 1 - q * q
     g.drawImage(c, Math.round(x - w / 2), road - h - Math.round(q * 10), w, h)
     g.globalAlpha = 1
@@ -271,11 +259,6 @@ function capsule(g: G, c: string, x0: number, y0: number, x1: number, y1: number
   }
 }
 
-/** A ring of hard px, `w` thick, its middle at (x, y). */
-function ring(g: G, c: string, x: number, y: number, rad: number, w: number) {
-  capsule(g, c, x, y, x, y, rad + w / 2, rad - w / 2)
-}
-
 /** How far under the struck circle's middle the finger's gold ring is painted, classic px. */
 const SIT = 6
 
@@ -305,7 +288,11 @@ function screen(k: SideKit, s: GameState) {
     const x = slot.x * T - cx
     const y = slot.y * T - cy
     // A hand put right is the ledge (its level top is where one stands).
-    if (s.flags[info.def.stamps![n]!.flag]) { g.drawImage(toneSprite(sprite('weaver_hand_right'), RIGHT), x - 2, y); continue }
+    if (s.flags[info.def.stamps![n]!.flag]) {
+      const hr = scale2x(toneSprite(sprite('weaver_hand_right'), RIGHT))
+      g.drawImage(hr, x - 2, y, hr.width / 2, hr.height / 2)
+      continue
+    }
     // Pencilled faint from the first: where a hand will lie.
     for (let i = 1; i < 47; i += 5) { r(g, pencil, x + i, y - 31, 3, 1); r(g, pencil, x + i, y - 1, 3, 1) }
     for (let j = 1; j < 31; j += 5) { r(g, pencil, x + 1, y - 32 + j, 1, 3); r(g, pencil, x + 46, y - 32 + j, 1, 3) }
@@ -348,7 +335,8 @@ function screen(k: SideKit, s: GameState) {
       arm(g, x + 16, up, foot - tall + 6)
       g.globalAlpha = 1
       // (The resting hand is drawn turned about, so that its gold finger is at the near end.)
-      g.drawImage(sprite(name, name === 'weaver_hand_rest'), x + (name === 'weaver_hand_rest' ? 3 : 0), foot - tall)
+      const hs = scale2x(sprite(name, name === 'weaver_hand_rest'))
+      g.drawImage(hs, x + (name === 'weaver_hand_rest' ? 3 : 0), foot - tall, hs.width / 2, hs.height / 2)
     }
   }
   // The arm drawn up from the hand just put right.
@@ -402,28 +390,58 @@ function screen(k: SideKit, s: GameState) {
       }
     }
   }
-  // The finger: a gold ring that pulses, and the chevron bobbing over it.
+  // The finger: a golden beam rising cleanly from the resting hand's raised fingertip into the pulsing stomp ring.
   const f = weaverFinger(info, e)
   if (f) {
+    const slot = weaverSlot(info, now)
+    const tipX = slot.x * T - cx + 5.5
+    const tipY = slot.y * T - cy - 13.5
     const x = Math.round(f.x * T) - cx
-    // (Painted `SIT` px under the middle of what a stomp strikes, so that it sits on the hand's gold fingertip and
-    // does not float: the struck circle, `WEAVER.finger` round, holds the painted middle well inside it.)
     const y = Math.round(f.y * T) - cy + SIT
-    const pulse = reduced ? 0 : Math.round(Math.sin(time * 7) * 1.5)
-    const rad = Math.round(WEAVER.finger * T) - 2 + pulse
-    ring(g, OUT, x, y, rad, 5)
-    ring(g, GOLD, x, y, rad, 2)
-    chevron(g, x, y - Math.round(WEAVER.finger * T) - 4 - (reduced ? 0 : Math.round(Math.abs(Math.sin(time * 4)) * 4)))
-    lights.push({ x: f.x, y: f.y + SIT / T, r: 2.4, color: GOLD, a: 0.9 })
+    // Rising golden gleam connecting the crooked fingertip straight into the stomp target ring.
+    g.save()
+    const beam = g.createLinearGradient(tipX, tipY, x, y)
+    beam.addColorStop(0, 'rgba(255,210,63,0.85)')
+    beam.addColorStop(0.55, 'rgba(255,232,120,0.48)')
+    beam.addColorStop(1, 'rgba(255,210,63,0.12)')
+    g.strokeStyle = beam
+    g.lineWidth = 3.5
+    g.beginPath()
+    g.moveTo(tipX, tipY)
+    g.quadraticCurveTo((tipX + x) / 2, (tipY + y) / 2 + 2, x, y)
+    g.stroke()
+    g.strokeStyle = '#fff8c4'
+    g.lineWidth = 1
+    g.beginPath()
+    g.moveTo(tipX, tipY)
+    g.quadraticCurveTo((tipX + x) / 2, (tipY + y) / 2 + 2, x, y)
+    g.stroke()
+    // Soft radial golden halo at fingertip and ring.
+    const pulse = reduced ? 0 : Math.sin(time * 7) * 1.2
+    const rad = WEAVER.finger * T - 2.5 + pulse
+    g.lineWidth = 3.5
+    g.strokeStyle = OUT
+    g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.stroke()
+    g.lineWidth = 1.6
+    g.strokeStyle = GOLD
+    g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.stroke()
+    g.lineWidth = 0.6
+    g.strokeStyle = '#fff8c4'
+    g.beginPath(); g.arc(x, y, rad - 0.6, -Math.PI * 0.85, -Math.PI * 0.15); g.stroke()
+    g.restore()
+    chevron(g, x, y - Math.round(WEAVER.finger * T) - 3 - (reduced ? 0 : Math.round(Math.abs(Math.sin(time * 4)) * 3.5)))
+    lights.push({ x: f.x, y: f.y + SIT / T, r: 2.6, color: GOLD, a: 0.95 })
   }
 }
 
-/** The arm: its picture tiled down from the ceiling (`from`) to `to`, px. */
+/** The arm: its 2× smoothed picture tiled down from the ceiling (`from`) to `to`, px. */
 function arm(g: G, x: number, from: number, to: number) {
-  const c = sprite('weaver_arm')
-  for (let y = to; y > from; y -= c.height) {
-    const h = Math.min(c.height, y - from)
-    g.drawImage(c, 0, c.height - h, c.width, h, x, y - h, c.width, h)
+  const c = scale2x(sprite('weaver_arm'))
+  const ch = c.height / 2
+  const cw = c.width / 2
+  for (let y = to; y > from; y -= ch) {
+    const h = Math.min(ch, y - from)
+    g.drawImage(c, 0, Math.round((ch - h) * 2), c.width, Math.round(h * 2), x, y - h, cw, h)
   }
 }
 

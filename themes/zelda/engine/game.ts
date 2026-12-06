@@ -839,7 +839,15 @@ const isArtId = (x: unknown): x is ArtId => (ART_IDS as readonly unknown[]).incl
 export function cameraFor(s: GameState, vw: number, vh: number): { x: number; y: number } {
   // (A side map's camera keeps a row of its own through a jump, `engine/side.ts`; a room change goes by the hero.)
   const at = boxFocus(s, vw / 2, vh / 2, false) ?? golemFocus(s, sycophantFocus(s))
-  const h = { x: at.x, y: (!s.scroll && s.hero.side?.cam) || at.y }
+  let focusY = (!s.scroll && s.hero.side?.cam) || at.y
+  // Zoomed-in side-view framing: keep tall boss arenas (`weaver`, `actgondola`) framing boss + ceiling + floor together,
+  // and give regular platforming rooms gentle headroom above the hero so ledges, signs and backdrops breathe.
+  if (!s.scroll && s.map.side) {
+    if (s.map.id === 'weaver') focusY = Math.min(focusY, 15.35)
+    else if (s.map.id === 'actgondola') focusY = Math.min(focusY, 6.75)
+    else focusY -= 1.0
+  }
+  const h = { x: at.x, y: focusY }
   const clampTo = (z: { x: number; y: number; w: number; h: number }) => {
     const cx = z.w <= vw ? z.x + (z.w - vw) / 2 : Math.max(z.x, Math.min(z.x + z.w - vw, h.x - vw / 2))
     const cy = z.h <= vh ? z.y + (z.h - vh) / 2 : Math.max(z.y, Math.min(z.y + z.h - vh, h.y - vh / 2))
