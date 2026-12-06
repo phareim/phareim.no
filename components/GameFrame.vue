@@ -7,7 +7,7 @@
       class="game-frame__view"
       :src="src"
       :title="game.name"
-      allow="autoplay; fullscreen; gamepad; screen-wake-lock; accelerometer; gyroscope; magnetometer"
+      allow="autoplay; fullscreen; gamepad; microphone; screen-wake-lock; accelerometer; gyroscope; magnetometer"
       @load="focusGame"
     />
     <!-- Measures the screen's safe edges for the game (it cannot be trusted to see them itself). -->

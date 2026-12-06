@@ -290,21 +290,23 @@ the roof, door `Ł` at 27,7; the room is `LIBRARY` in `town.ts`, 17×11, back ou
 to entry `library`). Inside: warm reading-lamp lighting (`ambient: 'library'`
 plus amber/gold/cyan glows), four double bookshelves along the back wall with
 an unobstructed `LIBRARY` neon sign between them, framed prints, two velvet
-sofas over patterned rugs, potted plants, and three exits (not framed in the
-installed app; returning restores the hero in front of each via `portal.return`):
+sofas over patterned rugs, potted plants, and three exits (framed inside the
+installed app on `/?frame=primer`, `/?frame=carmen` and `/?frame=dyrewow`,
+`docs/games/frame.md`; returning restores the hero in front of each via
+`portal.return`):
 
 - *A Young Lady's Primer* (left, tile 3,4, id `primer`, look `lectern`): an oak
   and brass reading lectern with an open gilded linen folio and rising golden
-  motes (`https://a-young-ladys-primer.phareim.no/`).
+  motes (`https://a-young-ladys-primer.phareim.no/?from=phareim`).
 - *Carmen's Atlas* (centre, tile 8,4 on a patterned rug, id `carmen`, look
   `globe`): a large magical spinning Earth globe (rotating continent map,
   drifting clouds on and around the sphere, brass meridian ring, twinkling
   sparkles, and a cratered Moon orbiting behind and in front of the planet)
-  opening straight into the atlas (`https://a-young-ladys-primer.phareim.no/#carmen`).
+  opening straight into the atlas (`https://a-young-ladys-primer.phareim.no/?from=phareim#carmen`).
 - *Dyrewow* (right, 3×2 wooden library table cols 12–14 rows 3–4, exit id
   `dyrewow` at 13,4, look `booktable`): a large open illustrated book on the
   tabletop with four tiny animated animals (elephant, horse, giraffe, hamster)
-  walking around it (`https://dyrewow.phareim.no/`).
+  walking around it (`https://dyrewow.phareim.no/?from=phareim`).
 
 The classic 8-bit drawings and animations live in `themes/zelda/render/library.ts`;
 the isometric 16-bit view replaces the Primer lectern+book, the seamless 3×2

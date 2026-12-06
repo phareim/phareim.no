@@ -1,16 +1,19 @@
 # The frame: a game on another address, inside this page
 
-Seven cabinets lead to games on their own addresses: Adventure
-(`adventure.phareim.no`), Pizza Rescue (`fighter.phareim.no`), its sequel
-Solo Rescue (`nova.phareim.no`, since 2026-10-13), Eventyrland
+Seven cabinets and three library stations lead to pages on their own addresses:
+Adventure (`adventure.phareim.no`), Pizza Rescue (`fighter.phareim.no`), its
+sequel Solo Rescue (`nova.phareim.no`, since 2026-10-13), Eventyrland
 (`eventyrland.phareim.no`), Supermusene (`maileg.phareim.no`, since
-2026-10-21), Vector Horizon (`space.phareim.no`, since 2026-10-28) and
-Etene (`game.phareim.no`, since 2026-11-27, behind auth.phareim.no's sign-in). In a browser tab the cabinet loads the address, as
-before. Installed as a web app (Home Screen), leaving the app's own address
-makes the phone open its browser sheet over the game, with an address bar and
-a Done button. No manifest setting avoids that on iOS: an app's scope is one
-origin. So the installed app never leaves: the game is shown in an `<iframe>`
-that fills the screen, on `/?frame=<id>` (2026-10-12).
+2026-10-21), Vector Horizon (`space.phareim.no`, since 2026-10-28), Etene
+(`game.phareim.no`, since 2026-11-27, behind auth.phareim.no's sign-in),
+A Young Lady's Primer (`a-young-ladys-primer.phareim.no`, since 2026-12-06),
+Carmen's Atlas (`a-young-ladys-primer.phareim.no/#carmen`, since 2026-12-06),
+and Dyrewow (`dyrewow.phareim.no`, since 2026-12-06). In a browser tab the exit
+loads the address, as before. Installed as a web app (Home Screen), leaving the
+app's own address makes the phone open its browser sheet over the page, with an
+address bar and a Done button. No manifest setting avoids that on iOS: an app's
+scope is one origin. So the installed app never leaves: the destination is shown
+in an `<iframe>` that fills the screen, on `/?frame=<id>` (2026-10-12).
 
 ## Files
 
@@ -52,9 +55,10 @@ home: Eventyrland does when its sign-in window comes up over the game, and the
 ⌂ returns. Escape leaves too while the game does not hold the keys.
 
 **What the game may use.** The iframe's `allow` list: `autoplay`,
-`fullscreen`, `gamepad`, `screen-wake-lock`, and `accelerometer`, `gyroscope`,
-`magnetometer` for Eventyrland's tilt steering. A feature a game adds later
-(the camera, sharing) needs its word there, or the frame refuses it.
+`fullscreen`, `gamepad`, `microphone` (for Varde voice input in A Young Lady's
+Primer), `screen-wake-lock`, and `accelerometer`, `gyroscope`, `magnetometer`
+for Eventyrland's tilt steering. A feature a game adds later (the camera,
+sharing) needs its word there, or the frame refuses it.
 
 **The insets.** The frame measures `env(safe-area-inset-*)` itself and sends
 them, because a page in a frame may read them as 0. Each game takes the larger
@@ -70,6 +74,8 @@ of its own reading and the frame's.
 | Supermusene (`~/github/maileg`) | no header: any page may frame it | `src/game/arcade.ts`, at boot when the address says `from=phareim` | "Til arkaden" on the title and in the pause menu |
 | Etene (`~/github/game`, 2026-11-27) | no header: any page may frame it | `site/gate.js`, the one script a signed-out visitor gets: hello at boot, the four insets into `--safe-t`/`-r`/`-b`/`-l`, ready once its way back is on screen (the sign-in card or the title) | "Back to the arcade" on the sign-in card, the title and the pause veil |
 | Vector Horizon (`~/github/space`, 2026-10-28) | no header: any page may frame it | `src/main.ts`: `phareim:ready` at boot, the four insets into `--safe-top`/`-bottom`/`-left`/`-right` (left and right since 2026-10-29, for a phone on its side) | ARCADE on the title and the pause panel, through the frame when framed |
+| A Young Lady's Primer & Carmen's Atlas (`~/github/a-young-ladys-primer`, 2026-12-06) | no header on `/` or `#carmen` (`?stage=carmen` keeps its own `studio.phareim.no` header and skips the bridge) | `src/lib/phareimFrame.ts` via `src/main.tsx`: `phareim:hello` at boot, insets into `--safe-top`/`-right`/`-bottom`/`-left` and `data-pwa="standalone"` when `installed`, `phareim:ready` on BookShelf/Carmen/Varde mount (and `phareim:hello` before leaving for auth login) | «Til byen» on the BookShelf, «Byen» top-right in Carmen's Atlas and in Varde's top margin (only when `?from=phareim` or framed) |
+| Dyrewow (`~/github/dyrewow`, 2026-12-06) | no header: any page may frame it | `src/ramme.ts` via `src/main.ts`: `phareim:hello` at boot, insets into `--safe-top`/`-right`/`-bottom`/`-left` (plus a soft top scrim in light mode when `installed` and `top > 0` so white iOS status-bar text stays legible), `phareim:ready` once «Byen» is mounted | «Byen» in the bottom bar `.dw-bar` (only when `?from=phareim` or framed) |
 
 ## Adding a game
 

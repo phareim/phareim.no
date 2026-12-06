@@ -463,7 +463,7 @@ export const LIBRARY: MapDef = {
       ent: {
         t: 'exit',
         id: 'primer',
-        to: { url: 'https://a-young-ladys-primer.phareim.no/' },
+        to: { url: 'https://a-young-ladys-primer.phareim.no/?from=phareim' },
         look: 'lectern',
         label: "A YOUNG LADY'S PRIMER",
         side: 'down',
@@ -478,7 +478,7 @@ export const LIBRARY: MapDef = {
       ent: {
         t: 'exit',
         id: 'carmen',
-        to: { url: 'https://a-young-ladys-primer.phareim.no/#carmen' },
+        to: { url: 'https://a-young-ladys-primer.phareim.no/?from=phareim#carmen' },
         look: 'globe',
         label: "CARMEN'S ATLAS",
         side: 'down',
@@ -493,7 +493,7 @@ export const LIBRARY: MapDef = {
       ent: {
         t: 'exit',
         id: 'dyrewow',
-        to: { url: 'https://dyrewow.phareim.no/' },
+        to: { url: 'https://dyrewow.phareim.no/?from=phareim' },
         look: 'booktable',
         label: 'DYREWOW',
         side: 'down',

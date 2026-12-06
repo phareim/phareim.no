@@ -36,6 +36,12 @@ const LINK_CABINETS = {
   horizon: 'https://space.phareim.no/?from=phareim',
   etene: 'https://game.phareim.no/?from=phareim',
 }
+const LIBRARY_LINKS = {
+  primer: 'https://a-young-ladys-primer.phareim.no/?from=phareim',
+  carmen: 'https://a-young-ladys-primer.phareim.no/?from=phareim#carmen',
+  dyrewow: 'https://dyrewow.phareim.no/?from=phareim',
+}
+const FRAMED_LINKS = { ...LINK_CABINETS, ...LIBRARY_LINKS }
 const AWAY = LINK_CABINETS
 const ARCADE_ARTS = [...GAMES, 'adventure', 'pizzarescue', 'nova', 'horizon', 'etene']
 const EXPECTED = {
@@ -70,9 +76,9 @@ const EXPECTED = {
   // shows «Til byen» back here when the address says where the visit came from.
   kata: { map: 'overworld', to: { url: 'https://kata.phareim.no/?from=phareim' }, look: 'stall' },
   // The town library: A Young Lady's Primer (lectern), Carmen's Atlas (spinning magical globe), Dyrewow (open book + tiny animals).
-  primer: { map: 'library', to: { url: 'https://a-young-ladys-primer.phareim.no/' }, look: 'lectern' },
-  carmen: { map: 'library', to: { url: 'https://a-young-ladys-primer.phareim.no/#carmen' }, look: 'globe' },
-  dyrewow: { map: 'library', to: { url: 'https://dyrewow.phareim.no/' }, look: 'booktable' },
+  primer: { map: 'library', to: { url: LIBRARY_LINKS.primer }, look: 'lectern' },
+  carmen: { map: 'library', to: { url: LIBRARY_LINKS.carmen }, look: 'globe' },
+  dyrewow: { map: 'library', to: { url: LIBRARY_LINKS.dyrewow }, look: 'booktable' },
 }
 
 const inp = (o = {}) => ({ move: { x: 0, y: 0 }, a: false, aPress: false, bPress: false, cycle: false, autoFace: false, ...o })
@@ -393,10 +399,10 @@ describe('portal world', () => {
     assert.deepEqual([back.map.id, Math.floor(back.hero.x), Math.floor(back.hero.y), back.hero.dir], ['arcade', spot.x, spot.y + 1, 'up'])
   })
 
-  it('frames the seven cabinets that leave the site when installed, by exit id, at the exit\'s own address', () => {
+  it('frames the ten exits (seven cabinets + three library stations) that leave the site when installed, by exit id, at the exit\'s own address', () => {
     // docs/games/frame.md: `/?frame=<id>` shows the game inside the page. The table and the town must agree.
-    assert.deepEqual(Object.keys(P.FRAMED_GAMES).sort(), Object.keys(LINK_CABINETS).sort())
-    for (const [id, url] of Object.entries(LINK_CABINETS)) {
+    assert.deepEqual(Object.keys(P.FRAMED_GAMES).sort(), Object.keys(FRAMED_LINKS).sort())
+    for (const [id, url] of Object.entries(FRAMED_LINKS)) {
       assert.deepEqual(placedExits().find(e => e.id === id)?.ent.to, { url }, `${id} is not an exit for ${url}`)
       assert.equal(P.framedGame(id).url, url)
       assert.ok(P.framedGame(id).name)
@@ -415,7 +421,7 @@ describe('portal world', () => {
     const frame = readFileSync(new URL('../components/GameFrame.vue', import.meta.url), 'utf8')
     assert.match(frame, /ready\.value = type === FRAME_READY/)
     assert.match(frame, /e\.source !== view\.value\?\.contentWindow \|\| e\.origin !== new URL\(src\.value\)\.origin/)
-    for (const word of ['autoplay', 'fullscreen', 'gamepad', 'screen-wake-lock', 'accelerometer', 'gyroscope']) assert.match(frame, new RegExp(`allow="[^"]*\\b${word}\\b`), word)
+    for (const word of ['autoplay', 'fullscreen', 'gamepad', 'microphone', 'screen-wake-lock', 'accelerometer', 'gyroscope']) assert.match(frame, new RegExp(`allow="[^"]*\\b${word}\\b`), word)
   })
 
   it('stands Pizza Rescue, Solo Rescue, Adventure and Night of the Dead Battery on the island straight ahead of the door', () => {
@@ -832,9 +838,9 @@ describe('portal world', () => {
     assert.equal(g.s.map.id, 'library')
     const m = g.s.map
     for (const [id, look, url] of [
-      ['primer', 'lectern', 'https://a-young-ladys-primer.phareim.no/'],
-      ['carmen', 'globe', 'https://a-young-ladys-primer.phareim.no/#carmen'],
-      ['dyrewow', 'booktable', 'https://dyrewow.phareim.no/'],
+      ['primer', 'lectern', LIBRARY_LINKS.primer],
+      ['carmen', 'globe', LIBRARY_LINKS.carmen],
+      ['dyrewow', 'booktable', LIBRARY_LINKS.dyrewow],
     ]) {
       const spot = placedExits().find(e => e.id === id)
       assert.ok(spot, `missing library exit ${id}`)
