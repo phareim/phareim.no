@@ -1,6 +1,6 @@
 /**
- * The town's rooms: the arcade hall and Petter's house. Their doors open
- * onto the town at the west end of the overworld.
+ * The town's rooms: the arcade hall, the VIP hall, Petter's house and the
+ * library. Their doors open onto the town at the west end of the overworld.
  */
 import type { ExitDef, MapDef } from '../types'
 
@@ -399,6 +399,107 @@ export const HOME: MapDef = {
               'PETTER: THE TALL ONE BY THE FISH IS SLEEPER, MY SERVER. LOG IN THERE, IF YOU HAVE AN ACCOUNT.',
             ],
           },
+        ],
+      },
+    },
+  },
+}
+
+/**
+ * The town library, beside Petter's house on the north side of the square:
+ * bookshelves along the back wall, warm reading lamps, two velvet sofas over
+ * patterned rugs, and three stations:
+ * - A Young Lady's Primer (illuminated book lectern, left: a-young-ladys-primer.phareim.no);
+ * - Carmen's Atlas (a big magical spinning Earth globe with drifting clouds and an
+ *   orbiting Moon in the middle of the room: direct access to #carmen);
+ * - Dyrewow (a wide wooden table with a big open illustrated animal book and tiny
+ *   animals walking around on the tabletop: dyrewow.phareim.no).
+ * 17×11, matching the arcade and the VIP hall.
+ */
+export const LIBRARY: MapDef = {
+  id: 'library',
+  name: 'THE LIBRARY',
+  kind: 'interior',
+  track: 'indoor',
+  ambient: 'library',
+  rows: [
+    '###^#########^###',
+    '#[[.t[[.S.[[t.[[#',
+    '#...............#',
+    '#......fff..ZZZ.#',
+    '#..P...fGf..ZAZ.#',
+    '#......fff......#',
+    '#...............#',
+    '#Y.(((.....(((.Y#',
+    '#..fff.....fff..#',
+    '#t......@......t#',
+    '########d########',
+  ],
+  props: [
+    { kind: 'glow', x: 3.5, y: 4, w: 3.8, tone: 'amber' },
+    { kind: 'glow', x: 8.5, y: 4, w: 4.5, tone: 'cyan' },
+    { kind: 'glow', x: 13.5, y: 4, w: 4.2, tone: 'gold' },
+    { kind: 'glow', x: 4.5, y: 7.8, w: 3.6, tone: 'amber' },
+    { kind: 'glow', x: 12.5, y: 7.8, w: 3.6, tone: 'amber' },
+  ],
+  decals: [
+    { x: 8.5, y: 0.3, text: 'LIBRARY', tone: 'amber', scale: 1, align: 'center' },
+  ],
+  marks: {
+    '@': { ent: { t: 'entry', id: 'door', dir: 'up' } },
+    d: { tile: 'D', ent: { t: 'warp', to: 'overworld', entry: 'library' } },
+    S: {
+      tile: 'S',
+      ent: {
+        t: 'sign',
+        lines: [
+          'THE PHAREIM LIBRARY. QUIET VOICES, CURIOUS MINDS.',
+          "LEFT: A YOUNG LADY'S PRIMER.   CENTER: CARMEN'S ATLAS.   RIGHT: DYREWOW.",
+        ],
+      },
+    },
+    P: {
+      tile: 'Z',
+      ent: {
+        t: 'exit',
+        id: 'primer',
+        to: { url: 'https://a-young-ladys-primer.phareim.no/' },
+        look: 'lectern',
+        label: "A YOUNG LADY'S PRIMER",
+        side: 'down',
+        lines: [
+          "A YOUNG LADY'S PRIMER. ILLUSTRATED FIELD BOOKS SIDE BY SIDE: VARDE AND CARMEN'S ATLAS.",
+          'DRAW, LISTEN AND EXPLORE THE WORLD ON ITS OWN PAGE. OPEN THE SHELF?',
+        ],
+      },
+    },
+    G: {
+      tile: 'Z',
+      ent: {
+        t: 'exit',
+        id: 'carmen',
+        to: { url: 'https://a-young-ladys-primer.phareim.no/#carmen' },
+        look: 'globe',
+        label: "CARMEN'S ATLAS",
+        side: 'down',
+        lines: [
+          "CARMEN'S ATLAS. A SPINNING 3D WORLD IN REAL TIME: LIVE FLIGHTS, NORWEGIAN SHIPS, WEATHER, COUNTRIES AND ANIMALS.",
+          "DIRECT TO THE ATLAS IN A YOUNG LADY'S PRIMER. SPIN THE GLOBE?",
+        ],
+      },
+    },
+    A: {
+      tile: 'Z',
+      ent: {
+        t: 'exit',
+        id: 'dyrewow',
+        to: { url: 'https://dyrewow.phareim.no/' },
+        look: 'booktable',
+        label: 'DYREWOW',
+        side: 'down',
+        lines: [
+          'DYREWOW. AN ANIMAL BOOK MADE WITH A SEVEN-YEAR-OLD: ANIMAL OF THE DAY, A HAMSTER CLOCK, CALM GAMES AND A DRAWING SCHOOL.',
+          'IN NORWEGIAN, ON ITS OWN PAGE. OPEN THE BOOK?',
         ],
       },
     },

@@ -591,7 +591,12 @@ switch (bossHit ? scene.slice(0, -4) : bossDown ? 'l-mistral' : scene) {
   // The newsstand on the coast road: from beside it (the roof's neon in the clear) and at its counter (the label up).
   case 'r-kiosk': s.hero.x = 18.5; s.hero.y = 26.5; s.hero.dir = 'left'; run(20); break
   case 'r-kioskat': s.hero.x = 15.5; s.hero.y = 26.5; s.hero.dir = 'up'; run(5); break
-  case 'r-kata': s.hero.x = 33.5; s.hero.y = 7.5; s.hero.dir = 'up'; run(5); break
+  case 'r-kata': s.hero.x = 35.5; s.hero.y = 7.5; s.hero.dir = 'up'; run(5); break
+  case 'r-library-out': s.hero.x = 27.5; s.hero.y = 8.5; s.hero.dir = 'up'; run(20); break
+  case 'r-library': place('library', 'door'); run(20); break
+  case 'r-library-globe': place('library', 'carmen'); run(15); break
+  case 'r-library-dyrewow': place('library', 'dyrewow'); run(15); break
+  case 'r-library-primer': place('library', 'primer'); run(15); break
   case 'r-road': s.hero.x = 39.5; s.hero.y = 26.5; s.hero.dir = 'right'; run(20); break
   case 'r-beach': s.hero.x = 29.5; s.hero.y = 28.5; s.hero.dir = 'down'; run(40); break
   // By the beach tree on the coast road (part 17).
@@ -782,6 +787,12 @@ const SHOTS = [
   ['r-kioskat-1280', 'r-kioskat', 1280, 800, 1, 0],
   ['r-kata-1280', 'r-kata', 1280, 800, 1, 0],
   ['r-kata-390', 'r-kata', 390, 844, 3, 0],
+  ['r-library-out-1280', 'r-library-out', 1280, 800, 1, 0],
+  ['r-library-1280', 'r-library', 1280, 800, 1, 0],
+  ['r-library-390', 'r-library', 390, 844, 3, 0],
+  ['r-library-globe-1280', 'r-library-globe', 1280, 800, 1, 0],
+  ['r-library-dyrewow-1280', 'r-library-dyrewow', 1280, 800, 1, 0],
+  ['r-library-primer-1280', 'r-library-primer', 1280, 800, 1, 0],
   ['r-road-1280', 'r-road', 1280, 800, 1, 0],
   ['r-road-390', 'r-road', 390, 844, 3, 0],
   ['r-beach-1280', 'r-beach', 1280, 800, 1, 0],

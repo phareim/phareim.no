@@ -733,7 +733,7 @@ export type ExitTarget = { theme: string } | { home: true } | { url: string } | 
 export type PanelId = 'account' | 'look' | 'news' | 'view' | 'feedback'
 
 /** How the renderer draws an exit. The engine ignores it. */
-export type ExitLook = 'door' | 'cabinet' | 'board' | 'kiosk' | 'terminal' | 'console' | 'sign' | 'booth' | 'stall' | 'scope'
+export type ExitLook = 'door' | 'cabinet' | 'board' | 'kiosk' | 'terminal' | 'console' | 'sign' | 'booth' | 'stall' | 'scope' | 'globe' | 'booktable' | 'lectern'
 
 /**
  * A way out of the game: the town's cabinets, doors, kiosk and terminals.
@@ -765,8 +765,8 @@ export interface ExitDef {
  */
 export type Tone = 'pink' | 'cyan' | 'violet' | 'gold' | 'rose' | 'teal' | 'lilac' | 'amber' | 'fire' | 'cream' | 'ice' | 'red'
 
-/** A named light level for a room, instead of its kind's default. 'dim': a lounge whose lamps show. */
-export type Ambience = 'dim' | 'sandstone'
+/** A named light level for a room, instead of its kind's default. 'dim': a lounge whose lamps show; 'library': warm reading-lamp glow. */
+export type Ambience = 'dim' | 'sandstone' | 'library'
 
 /** Neon lettering painted into the world (Petter's name over the town). */
 export interface Decal {

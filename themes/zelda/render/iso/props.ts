@@ -35,6 +35,8 @@ export type PropKind = 'lampPink' | 'lampCyan' | 'lampGold' | 'lampAmber' | 'lam
   | 'counter' | 'counterN' | 'counterS' | 'counterNS' | 'counterY'
   | 'chest' | 'chestOpen' | 'bigChest' | 'bigChestOpen' | 'blockPink' | 'blockCyan'
   | 'potHollow'
+  | 'libGlobeBase' | 'libLectern'
+  | 'libTableNW' | 'libTableN' | 'libTableNE' | 'libTableSW' | 'libTableS' | 'libTableSE'
   | FenceKind
   | PuzzlePropKind // the physical puzzles' things (`puzzleProps.ts`)
 export const PROP_KINDS: readonly PropKind[] = [
@@ -44,10 +46,14 @@ export const PROP_KINDS: readonly PropKind[] = [
   ...Array.from({ length: 16 }, (_, i): FenceKind => `fence${i}`),
   ...PUZZLE_PROP_KINDS,
   'potHollow',
+  'libGlobeBase', 'libLectern',
+  'libTableNW', 'libTableN', 'libTableNE', 'libTableSW', 'libTableS', 'libTableSE',
 ]
 
 /** How high a counter's top lies, in scene px: what stands on a counter stands there. */
 export const COUNTER_TOP = 17
+/** How high the library's reading table top lies, in scene px (matched by `render/library.ts`). */
+export const LIB_TABLE_TOP = 17
 
 /** A sprite's cell, in scene px. (ax, ay) is the point on the ground under the middle of the thing. */
 export const PROP = { w: 80, h: 88, ax: 40, ay: 70 } as const
@@ -501,6 +507,68 @@ function fence(b: Solids, sides: number) {
   b.post(0, 0, 17.5, 18.6, 2.6, 'wood')
 }
 
+/** Ornate mahogany & brass floor pedestal that holds the Library's magical spinning globe. */
+function libGlobeBase(b: Solids) {
+  b.box(-10.5, -10.5, 0, 10.5, 10.5, 2.4, (x, y, z, _nx, _ny, nz) => (nz > 0.5 && (Math.abs(x) > 8.6 || Math.abs(y) > 8.6) ? 'gold' : z < 1.2 ? 'wood' : 'chestWood'))
+  b.post(0, 0, 2.4, 4.6, 8.2, 'gold')
+  b.post(0, 0, 4.6, 13.5, 4.2, 'wood')
+  b.ball(0, 0, 9.2, 5.5, 5.5, 2.3, 'chestWood')
+  b.post(0, 0, 13.5, 15.6, 6.4, 'gold')
+  b.post(0, 0, 15.6, 17.5, 8.2, (x, y, _z, _nx, _ny, nz) => (nz > 0.5 && Math.hypot(x, y) < 6.2 ? 'dark' : 'gold'))
+}
+
+/** Carved wooden & brass reading lectern for A Young Lady's Primer in the Library. */
+function libLectern(b: Solids) {
+  b.box(-9, -8, 0, 9, 8, 2.4, 'chestWood')
+  b.box(-6.6, -6, 2.4, 6.6, 6, 4.2, 'gold')
+  b.box(-3.8, -3.5, 4.2, 3.8, 3.5, 19.5, 'wood')
+  // Side shelf with a resting linen book.
+  b.box(-7.5, -5.5, 11.5, 7.5, 5.5, 13.2, 'chestWood')
+  b.box(-6.2, -3.8, 13.2, 1.5, 3.8, 15.2, (_x, _y, z, _nx, _ny, nz) => (nz > 0.5 ? 'pale' : z > 14.5 ? 'gold' : 'velvet'))
+  // Sloped reading desk top and brass book ledge.
+  b.box(-12, -9.5, 19.5, 12, -1, 25.5, (_x, _y, z, _nx, _ny, nz) => (nz > 0.5 ? 'lip' : z > 24.2 ? 'gold' : 'chestWood'))
+  b.box(-12, -1, 19.2, 12, 8.8, 22.8, (_x, _y, z, _nx, _ny, nz) => (nz > 0.5 ? 'lip' : z > 21.5 ? 'gold' : 'chestWood'))
+  b.box(-12, 7.4, 22.8, 12, 9.2, 24.4, 'gold')
+}
+
+/**
+ * One tile of the Library's 3×2 wooden animal-book table. Outer edges have carved bevels and corner legs with
+ * brass feet; inner edges reach ±16 so adjacent tiles join with no seam (`Bench.open`).
+ */
+function libTable(b: Solids, west: boolean, east: boolean, north: boolean, south: boolean) {
+  // Extend inner tile joins by 0.5 px past ±16 so adjacent tiles overlap cleanly without a hairline seam.
+  const x0 = west ? -13 : -16.5
+  const x1 = east ? 13 : 16.5
+  const y0 = north ? -12 : -16.5
+  const y1 = south ? 12 : 16.5
+  const H = LIB_TABLE_TOP
+  // Tabletop slab with beveled lip and warm wooden plank grain.
+  b.box(x0, y0, H - 3, x1, y1, H, (x, y, z, _nx, _ny, nz) => {
+    if (nz > 0.5) {
+      const edge = (west && x < x0 + 2) || (east && x > x1 - 2) || (north && y < y0 + 2) || (south && y > y1 - 2)
+      if (edge) return 'lip'
+      return Math.abs(((y % 7) + 7) % 7 - 3.5) > 3.1 ? 'wood' : 'chestWood'
+    }
+    if (z > H - 1.2) return 'lip'
+    return 'wood'
+  })
+  // Apron under the slab.
+  const ax0 = west ? x0 + 2 : -16.5
+  const ax1 = east ? x1 - 2 : 16.5
+  const ay0 = north ? y0 + 2 : -16.5
+  const ay1 = south ? y1 - 2 : 16.5
+  b.box(ax0, ay0, H - 6, ax1, ay1, H - 3, 'wood')
+  // Carved corner legs with brass caps on the four outer corners only.
+  const leg = (lx: number, ly: number) => {
+    b.box(lx - 1.8, ly - 1.8, 0, lx + 1.8, ly + 1.8, 2, 'gold')
+    b.box(lx - 1.8, ly - 1.8, 2, lx + 1.8, ly + 1.8, H - 5.5, 'chestWood')
+  }
+  if (west && north) leg(x0 + 3.4, y0 + 3.4)
+  if (east && north) leg(x1 - 3.4, y0 + 3.4)
+  if (west && south) leg(x0 + 3.4, y1 - 3.4)
+  if (east && south) leg(x1 - 3.4, y1 - 3.4)
+}
+
 /** How each thing is built. */
 export const BUILD: Record<PropKind, (b: Solids) => void> = {
   lampPink: b => lamp(b, 'glassPink'),
@@ -530,6 +598,14 @@ export const BUILD: Record<PropKind, (b: Solids) => void> = {
   ...Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`fence${i}`, (b: Solids) => fence(b, i)])),
   ...PUZZLE_BUILD,
   potHollow,
+  libGlobeBase,
+  libLectern,
+  libTableNW: b => libTable(b, true, false, true, false),
+  libTableN: b => libTable(b, false, false, true, false),
+  libTableNE: b => libTable(b, false, true, true, false),
+  libTableSW: b => libTable(b, true, false, false, true),
+  libTableS: b => libTable(b, false, false, false, true),
+  libTableSE: b => libTable(b, false, true, false, true),
 }
 
 let built: PropAtlas | null = null
@@ -558,7 +634,7 @@ export function stepProps(): boolean {
   BUILD[kind]!(b)
   const x = (k % PROP_COLS) * W
   const y = Math.floor(k / PROP_COLS) * H
-  b.paint(a.albedo, a.normal, w, x, y, !kind.startsWith('counter'))
+  b.paint(a.albedo, a.normal, w, x, y, !kind.startsWith('counter') && !kind.startsWith('libTable'))
   // The first row with anything on it: a thing that rises out of the ground starts there (`view.ts`).
   let top = 0
   rows: for (; top < H; top++) for (let u = 0; u < W; u++) if (a.albedo[((y + top) * w + x + u) * 4 + 3]) break rows

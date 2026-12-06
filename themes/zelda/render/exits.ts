@@ -26,8 +26,9 @@ import { lookCanvases, makeCanvas, sprite } from './sheet'
 import { DRAWN_LOOK, GIRL_LOOK, type HeroLook } from './heroLook'
 import { PAL } from './sprites'
 import type { Light } from './tiles'
-import type { ThingPart, ThingScreen, ThingShade } from './wild'
+import type { Item, ThingPart, ThingScreen, ThingShade } from './wild'
 import { hudFont, NEON_SKIN, type HudSkin } from './hud'
+import { BOOKTABLE_H, GLOBE_H, LECTERN_H, queueBookTable, queueGlobe, queueLectern } from './library'
 
 type G = CanvasRenderingContext2D
 type Canvas = HTMLCanvasElement
@@ -46,7 +47,7 @@ function r(g: G, c: string, x: number, y: number, w = 1, h = 1) {
 // ---------------------------------------------------------------------------
 
 /** Looks that bring their own sprite and replace the tile's painted object. */
-const OWN_SPRITE: ReadonlySet<ExitLook> = new Set<ExitLook>(['cabinet', 'board', 'kiosk', 'terminal', 'console', 'stall'])
+const OWN_SPRITE: ReadonlySet<ExitLook> = new Set<ExitLook>(['cabinet', 'board', 'kiosk', 'terminal', 'console', 'stall', 'globe', 'booktable', 'lectern'])
 const tileCache = new WeakMap<object, Map<number, ExitLook>>()
 
 /** Tile index → look, for exits whose sprite replaces the tile's object. */
@@ -1501,6 +1502,9 @@ function lookTop(look: ExitLook): number {
     case 'booth': return LIGHTS_TOP
     case 'stall': return STALL_H
     case 'scope': return SCOPE_H
+    case 'globe': return GLOBE_H
+    case 'booktable': return BOOKTABLE_H
+    case 'lectern': return LECTERN_H
     default: return T + 2
   }
 }
@@ -1509,7 +1513,7 @@ function lookTop(look: ExitLook): number {
 // Drawing
 // ---------------------------------------------------------------------------
 
-interface SortItem { y: number; draw: () => void; x: number; foot?: number; ay?: number; wall?: boolean; tile?: boolean; box?: { w: number; h: number; d: number; px?: readonly [number, number] }; things?: readonly ThingPart[]; bare?: () => void; bareBack?: number; shade?: ThingShade; screens?: readonly ThingScreen[] }
+type SortItem = Item
 
 /**
  * Queue every visible exit's sprite into the y-sorted list and collect its
@@ -1851,6 +1855,15 @@ export function queueExits(
         )
         break
       }
+      case 'globe':
+        queueGlobe(g, e, px, bottom, cy, t, reduced, items, lights, emit)
+        break
+      case 'booktable':
+        queueBookTable(g, e, px, bottom, cx, cy, t, reduced, items, lights, emit)
+        break
+      case 'lectern':
+        queueLectern(g, e, px, bottom, cy, t, reduced, items, lights, emit)
+        break
       default:
         break
     }

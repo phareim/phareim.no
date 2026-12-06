@@ -1619,6 +1619,16 @@ export default function isoView(kit: Kit): View {
             back = it.bareBack ?? 0
           }
         }
+      } else if (drawn && it.props?.length && it.props.every(p => p.id in propAtlas!.sprites)) {
+        for (const p of it.props) stand(p.id as PropKind, it.x + (p.dx ?? 0), ay + (p.dy ?? 0), px, rise, p.z ?? 0)
+        if (it.shade) cards.push({ x: it.x + it.shade.dx, y: ay + it.shade.dy, tall: it.shade.tall * rise, wide: it.shade.wide, deep: it.shade.deep, dark: 0.9 })
+        if (rise >= 0.5) {
+          if (!it.bare) continue
+          draw = it.bare
+          back = it.bareBack ?? 0
+        }
+      } else if (it.z && it.bare && rise >= 0.5) {
+        draw = it.bare
       }
       const i = big ? largeSlot : smallSlot
       const cellX = (i % (big ? bigPerRow : smallPerRow)) * C.w
@@ -1684,12 +1694,12 @@ export default function isoView(kit: Kit): View {
       }
       let fx0 = it.x
       let fy0 = ay
-      let z0 = 0
+      let z0 = it.z ?? 0
       if (it.tile) {
         // On its tile's picture, wherever that went, and in front of it: goods on a counter, a sign's neon frame.
         const p = world3(it.x, ay - 0.01)
         if (p[2] > 0 || shapeAt(Math.floor(it.x), Math.floor(ay - 0.01)).k !== 'flat') { fx0 = p[0]; fy0 = p[1]; z0 = p[2] + 0.04 }
-      } else if (!it.hero || s.hero.act !== 'fall') standing.push(it.x, ay)
+      } else if ((!it.hero || s.hero.act !== 'fall') && !it.z) standing.push(it.x, ay)
       // Terrain: on raised ground, up a ramp, down in a hole (`terrain.ts`).
       if (m.terrain && !it.tile) z0 += it.hero ? heroLift : terrainFoot(m, it.x, ay - 0.01)
       fx0 -= back

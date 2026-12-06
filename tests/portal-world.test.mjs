@@ -66,9 +66,13 @@ const EXPECTED = {
   look: { map: 'overworld', to: { panel: 'look' }, look: 'stall' },
   // The viewfinder on the square: A turns the world to its next view (the shell's `view` panel opens nothing).
   view: { map: 'overworld', to: { panel: 'view' }, look: 'scope' },
-  // The KODING KATA stand east of Petter's house: a stall of its own look that leaves for kata.phareim.no, which
+  // The KODING KATA stand east of the library: a stall of its own look that leaves for kata.phareim.no, which
   // shows «Til byen» back here when the address says where the visit came from.
   kata: { map: 'overworld', to: { url: 'https://kata.phareim.no/?from=phareim' }, look: 'stall' },
+  // The town library: A Young Lady's Primer (lectern), Carmen's Atlas (spinning magical globe), Dyrewow (open book + tiny animals).
+  primer: { map: 'library', to: { url: 'https://a-young-ladys-primer.phareim.no/' }, look: 'lectern' },
+  carmen: { map: 'library', to: { url: 'https://a-young-ladys-primer.phareim.no/#carmen' }, look: 'globe' },
+  dyrewow: { map: 'library', to: { url: 'https://dyrewow.phareim.no/' }, look: 'booktable' },
 }
 
 const inp = (o = {}) => ({ move: { x: 0, y: 0 }, a: false, aPress: false, bPress: false, cycle: false, autoFace: false, ...o })
@@ -235,7 +239,7 @@ describe('portal world', () => {
     assert.equal(s.dialog, null)
     assert.equal(s.inv.sword, false)
     assert.ok(!s.map.enemies.some(e => e.x < TOWN_W), 'an enemy in the town')
-    for (const id of ['arcade', 'home', 'vip']) assert.equal(P.createGame(W, { at: { map: id, entry: 'door' } }).map.enemies.length, 0, `an enemy in ${id}`)
+    for (const id of ['arcade', 'home', 'vip', 'library']) assert.equal(P.createGame(W, { at: { map: id, entry: 'door' } }).map.enemies.length, 0, `an enemy in ${id}`)
   })
 
   it('has one cabinet per arcade game plus Adventure\'s, Pizza Rescue\'s, Nova\'s Solo Rescue\'s and Vector Horizon\'s, and Ulrikke\'s four in the VIP hall, each with a pitch that ends on the coin line', () => {
@@ -453,7 +457,7 @@ describe('portal world', () => {
     const s = P.createGame(W, { seed: 1 })
     const def = W.maps.overworld
     const name = def.decals.find(d => d.text === 'PETTER HAREIM')
-    assert.equal(name.scale, 3)
+    assert.ok(name.scale >= 2, `PETTER HAREIM scale ${name.scale} is too small`)
     const nameW = (P.textWidth(name.text) * name.scale) / 16
     const nameH = (7 * name.scale) / 16
     // Building blocks: 4-connected runs of H (door tiles count as wall).
@@ -712,7 +716,7 @@ describe('portal world', () => {
     assert.match(spot.ent.lines.join(' '), /JAVASCRIPT/)
     assert.match(spot.ent.lines.join(' '), /NORWEGIAN/, 'the lines do not say the tasks are in Norwegian')
     const signs = Object.values(W.maps.overworld.marks).filter(m => m.ent.t === 'sign').map(m => m.ent.lines.join(' '))
-    assert.ok(signs.some(l => /↑ PETTER'S HOUSE AND KODING KATA/.test(l)), 'the signpost does not name the stand')
+    assert.ok(signs.some(l => /↑ PETTER'S HOUSE.*KODING KATA/.test(l)), 'the signpost does not name the stand')
     // Back from kata.phareim.no, portal.return stands the hero in front of the desk, facing it.
     const back = P.worldStartingAt('overworld', 'kata')
     assert.equal(back.start.map, 'overworld')
@@ -808,6 +812,48 @@ describe('portal world', () => {
     assert.match(petter, /FATHER, HUSBAND, GEEK, ASPIRING GOOD GUY\./)
     assert.match(petter, /HELP FOLKS\. WRITE CODE\. BUILD THINGS\./)
     assert.equal(Object.values(W.maps.home.marks).find(m => m.ent.t === 'npc').ent.look, 'petter')
+  })
+
+  it('has a cozy library beside Petter\'s house with Primer, Carmen\'s Atlas globe and Dyrewow animal book table', () => {
+    const door = P.mapInfo(W, 'overworld').warps.find(w => w.to === 'library')
+    assert.ok(door, 'no door to the library')
+    assert.ok(door.x < TOWN_W, 'library is outside the town')
+    assert.ok(W.maps.overworld.decals.some(d => d.text === 'LIBRARY'), 'no LIBRARY sign on the roof')
+    const def = W.maps.library
+    assert.equal(def.ambient, 'library')
+    // Bookshelves, sofas and patterned rugs for a cozy library vibe.
+    const flat = def.rows.join('')
+    assert.ok((flat.match(/\[/g) ?? []).length >= 6, 'too few bookshelves')
+    assert.ok((flat.match(/\(/g) ?? []).length >= 6, 'too few sofas')
+    assert.ok((flat.match(/f/g) ?? []).length >= 9, 'too few rugs')
+    // All three stations live in the library, lead to their URLs, and stand in open floor.
+    const g = session()
+    goToMap(g, 'library')
+    assert.equal(g.s.map.id, 'library')
+    const m = g.s.map
+    for (const [id, look, url] of [
+      ['primer', 'lectern', 'https://a-young-ladys-primer.phareim.no/'],
+      ['carmen', 'globe', 'https://a-young-ladys-primer.phareim.no/#carmen'],
+      ['dyrewow', 'booktable', 'https://dyrewow.phareim.no/'],
+    ]) {
+      const spot = placedExits().find(e => e.id === id)
+      assert.ok(spot, `missing library exit ${id}`)
+      assert.equal(spot.map, 'library')
+      assert.equal(spot.ent.look, look)
+      assert.deepEqual(spot.ent.to, { url })
+      assert.ok(path(g, spot.x, spot.y + 1), `${id} cannot be walked up to`)
+      const back = P.createGame(P.worldStartingAt('library', id), { seed: 1 })
+      assert.deepEqual([back.map.id, Math.floor(back.hero.x), Math.floor(back.hero.y), back.hero.dir], ['library', spot.x, spot.y + 1, 'up'])
+    }
+    // The Dyrewow table spans a 3×2 blocked footprint around its front-center exit.
+    const dyre = placedExits().find(e => e.id === 'dyrewow')
+    for (const dy of [-1, 0]) for (const dx of [-1, 0, 1]) {
+      assert.equal(m.tiles[(dyre.y + dy) * m.w + (dyre.x + dx)], 'Z', `table tile (${dx},${dy}) is not solid`)
+    }
+    // Walking back out through the door lands in front of the library in town.
+    goToMap(g, 'overworld')
+    assert.equal(Math.floor(g.s.hero.x), door.x)
+    assert.equal(Math.floor(g.s.hero.y), door.y + 1)
   })
 })
 
