@@ -28,6 +28,17 @@
  */
 
 import { PUZZLE_BUILD, PUZZLE_PROP_KINDS, type PuzzlePropKind } from './puzzleProps'
+import {
+  LIBRARY_BUILD,
+  LIBRARY_MINI_BUILD,
+  LIBRARY_MINI_KINDS,
+  LIBRARY_PROP_KINDS,
+  LIB_TABLE_TOP,
+  type LibraryMiniKind,
+  type LibraryPropKind,
+} from './libraryProps'
+
+export { LIB_TABLE_TOP }
 
 /** A fence's part of one tile, by where the fence goes on: 1 west, 2 east, 4 north, 8 south, added up. */
 export type FenceKind = `fence${number}`
@@ -35,28 +46,29 @@ export type PropKind = 'lampPink' | 'lampCyan' | 'lampGold' | 'lampAmber' | 'lam
   | 'counter' | 'counterN' | 'counterS' | 'counterNS' | 'counterY'
   | 'chest' | 'chestOpen' | 'bigChest' | 'bigChestOpen' | 'blockPink' | 'blockCyan'
   | 'potHollow'
-  | 'libGlobeBase' | 'libLectern'
-  | 'libTableNW' | 'libTableN' | 'libTableNE' | 'libTableSW' | 'libTableS' | 'libTableSE'
   | FenceKind
   | PuzzlePropKind // the physical puzzles' things (`puzzleProps.ts`)
-export const PROP_KINDS: readonly PropKind[] = [
+  | LibraryPropKind // the town library's lectern, seamless 3×2 table and 3D open books (`libraryProps.ts`)
+  | LibraryMiniKind // tiny 3D animated tabletop animals (`libraryProps.ts`, packed in a compact 32×32 strip)
+/** Standard 80×88 grid props. */
+const FULL_PROP_KINDS: readonly Exclude<PropKind, LibraryMiniKind>[] = [
   'lampPink', 'lampCyan', 'lampGold', 'lampAmber', 'lampViolet', 'grave', 'pot', 'rock', 'boulder', 'sign', 'pillarStone', 'pillarShrine', 'stool',
   'counter', 'counterN', 'counterS', 'counterNS', 'counterY',
   'chest', 'chestOpen', 'bigChest', 'bigChestOpen', 'blockPink', 'blockCyan',
   ...Array.from({ length: 16 }, (_, i): FenceKind => `fence${i}`),
   ...PUZZLE_PROP_KINDS,
   'potHollow',
-  'libGlobeBase', 'libLectern',
-  'libTableNW', 'libTableN', 'libTableNE', 'libTableSW', 'libTableS', 'libTableSE',
+  ...LIBRARY_PROP_KINDS,
 ]
+export const PROP_KINDS: readonly PropKind[] = [...FULL_PROP_KINDS, ...LIBRARY_MINI_KINDS]
 
 /** How high a counter's top lies, in scene px: what stands on a counter stands there. */
 export const COUNTER_TOP = 17
-/** How high the library's reading table top lies, in scene px (matched by `render/library.ts`). */
-export const LIB_TABLE_TOP = 17
 
 /** A sprite's cell, in scene px. (ax, ay) is the point on the ground under the middle of the thing. */
 export const PROP = { w: 80, h: 88, ax: 40, ay: 70 } as const
+/** Compact cell for tiny 3D tabletop figurines (packed 20 to a row below the standard prop grid). */
+export const MINI_PROP = { w: 32, h: 32, ax: 16, ay: 26 } as const
 
 export interface PropSprite { x: number; y: number; w: number; h: number; ax: number; ay: number; /** The first row of the cell with anything drawn on it. */ top: number }
 export interface PropAtlas {
@@ -126,18 +138,50 @@ export const MATS = {
   gold: mat(0.3, '#7a4e0c', '#c4861c', '#ffd23f', '#fff1b0', '#ffffff'),
   blockPink: mat(0, '#3a0830', '#6a1050', '#8a1868', '#b01874', '#ff2fa0'),
   blockCyan: mat(0, '#083846', '#0f5a70', '#147890', '#1a9fc4', '#2ff3ff'),
+  // Library books, binding, antique brass, felt runner and tiny tabletop animals (`libraryProps.ts`).
+  parchment: mat(0.02, '#4d3b29', '#8a7254', '#bda480', '#d9c5a0', '#eedec0'),
+  pageEdge: mat(0, '#3a2a1e', '#725d44', '#a48d6e', '#c6b08e', '#decba8'),
+  tealCover: mat(0, '#0b2026', '#153b45', '#215966', '#317988', '#4fa0ad'),
+  runner: mat(0, '#0a1f1a', '#13382e', '#1d5646', '#2a765e', '#3e9678'),
+  antiqueGold: mat(0.08, '#4a2e0a', '#7c5014', '#b47c24', '#dca440', '#f4ce6e'),
+  crimsonCover: mat(0, '#2e0c18', '#5e1a2e', '#8e2842', '#c43e5e', '#f27894'),
+  eleGrey: mat(0, '#242a3a', '#48526a', '#74809c', '#a2aec8', '#d2dcf0'),
+  ivory: mat(0, '#5a5042', '#9e927c', '#dcd2be', '#f4eee0', '#ffffff'),
+  horseCoat: mat(0, '#2e140a', '#642c16', '#9e4c24', '#cc743e', '#f0a66c'),
+  maneDark: mat(0, '#120806', '#24120c', '#3c2016', '#563224', '#724836'),
+  giraffeGold: mat(0, '#4e2c0c', '#985c18', '#d6962c', '#f4be48', '#ffe284'),
+  hamsterFur: mat(0, '#4a2810', '#965624', '#d48c40', '#f4bc68', '#ffdfa0'),
+  rosy: mat(0, '#5a1e34', '#9a3c5c', '#d8688c', '#ff98b8', '#ffd0e0'),
+  meadowGreen: mat(0.05, '#123422', '#205e3a', '#328e54', '#52b872', '#8ee0a0'),
+  waterBlue: mat(0.06, '#0e2448', '#1a4888', '#2a74c0', '#4ca2e4', '#96d4f8'),
 } as const
 export type MatName = keyof typeof MATS
 const MAT_NAMES = Object.keys(MATS) as MatName[]
 
 /** Which material a point of a solid is: one, or a rule by where the point is and which way it faces. */
 export type Pick = MatName | ((x: number, y: number, z: number, nx: number, ny: number, nz: number) => MatName)
+/** Which inner faces of a tiled `box` to skip so adjacent tiles join with no internal wall poking through. */
+export interface BoxOpen { east?: boolean; south?: boolean }
+/** Which face of a curved 3D open-book page block was hit. */
+export type ArchSide = 'top' | 'east' | 'south'
+/** Material rule for an arched open-book page spread, in local book coords (u across spine, v top-to-bottom, w height). */
+export type ArchPick = MatName | ((u: number, v: number, w: number, side: ArchSide) => MatName)
 
 /** What a thing is built with: boxes, posts and balls, in scene px (32 to the tile) about the point of ground under its middle. */
 export interface Solids {
   ball(cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, pick: Pick): void
   post(cx: number, cy: number, z0: number, z1: number, r: number, pick: Pick): void
-  box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, pick: Pick): void
+  box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, pick: Pick, open?: BoxOpen): void
+}
+
+/** Extended 3D solids supported directly by `Bench` (oriented boxes, tapered capsules and curved open book pages). */
+export interface RichSolids extends Solids {
+  /** Oriented box centred at (cx, cy, cz) with half-extents (hx, hy, hz), rotated by `yaw` (around Z) and `pitch` (tilting +Z toward +Y). `pick` receives local (u, v, w, lnx, lny, lnz). */
+  obox(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, yaw: number, pitch: number, pick: Pick): void
+  /** Tapered 3D capsule from (x0,y0,z0) radius r0 to (x1,y1,z1) radius r1. */
+  cap(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r0: number, r1: number, pick: Pick): void
+  /** Arched 3D open-book page spread centred at (cx, cy, cz), half-width hw across both pages, half-depth hd, edge thickness thick, arch rise arch, tilted by pitch toward +Y. */
+  archPage(cx: number, cy: number, cz: number, hw: number, hd: number, thick: number, arch: number, pitch: number, pick: ArchPick): void
 }
 
 const W: number = PROP.w
@@ -147,7 +191,7 @@ const FAR = -1e9
 const LIGHT = (() => { const v = [-0.36, 0.26, 0.9]; const n = Math.hypot(v[0]!, v[1]!, v[2]!); return [v[0]! / n, v[1]! / n, v[2]! / n] as const })()
 
 /** One thing on the bench: for every pixel how near it is, what it is made of and which way it faces. */
-class Bench {
+class Bench implements RichSolids {
   readonly t: Float32Array
   readonly m: Int8Array
   readonly nx: Float32Array
@@ -167,12 +211,21 @@ class Bench {
   }
 
   /** A point of a solid at pixel i, `t` along the line of sight (larger is nearer). */
-  private hit(i: number, t: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, pick: Pick) {
+  private hit(i: number, t: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, pick: Pick, markOpen = true) {
     if (t <= this.t[i]!) return
     this.t[i] = t
     this.m[i] = MAT_NAMES.indexOf(typeof pick === 'string' ? pick : pick(x, y, z, nx, ny, nz))
     this.nx[i] = nx; this.ny[i] = ny; this.nz[i] = nz
-    this.open[i] = Math.abs(x) > 15.2 || Math.abs(y) > 15.2 ? 1 : 0
+    this.open[i] = markOpen && (Math.abs(x) > 15.2 || Math.abs(y) > 15.2) ? 1 : 0
+  }
+
+  /** Direct hit when material has already been chosen (used by local-space primitives). */
+  private hitMat(i: number, t: number, nx: number, ny: number, nz: number, matName: MatName) {
+    if (t <= this.t[i]!) return
+    this.t[i] = t
+    this.m[i] = MAT_NAMES.indexOf(matName)
+    this.nx[i] = nx; this.ny[i] = ny; this.nz[i] = nz
+    this.open[i] = 0
   }
 
   /** Every pixel's line of sight: it passes through (x0, y0, 0) and runs along (1, 1, 1) toward the viewer. */
@@ -185,12 +238,26 @@ class Bench {
     }
   }
 
+  /** Only the screen pixels whose line of sight can intersect the world bounding box [x0..x1]×[y0..y1]×[z0..z1]. */
+  private eachIn(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, fn: (i: number, rx: number, ry: number) => void) {
+    const { w, h, ax, ay } = this.grid
+    const px0 = Math.max(0, Math.floor(ax + x0 - y1) - 1)
+    const px1 = Math.min(w - 1, Math.ceil(ax + x1 - y0) + 1)
+    const py0 = Math.max(0, Math.floor(ay + (x0 + y0) / 2 - z1) - 1)
+    const py1 = Math.min(h - 1, Math.ceil(ay + (x1 + y1) / 2 - z0) + 1)
+    for (let py = py0; py <= py1; py++) for (let px = px0; px <= px1; px++) {
+      const sx = px + 0.5 - ax
+      const sy = py + 0.5 - ay
+      fn(py * w + px, sx / 2 + sy, sy - sx / 2)
+    }
+  }
+
   /** An ellipsoid. */
   ball(cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, pick: Pick) {
     const ax = 1 / (rx * rx)
     const ay = 1 / (ry * ry)
     const az = 1 / (rz * rz)
-    this.each((i, x0, y0) => {
+    this.eachIn(cx - rx, cy - ry, cz - rz, cx + rx, cy + ry, cz + rz, (i, x0, y0) => {
       const ox = x0 - cx
       const oy = y0 - cy
       const oz = -cz
@@ -211,7 +278,7 @@ class Bench {
 
   /** A post: a standing cylinder from z0 to z1, flat on top. */
   post(cx: number, cy: number, z0: number, z1: number, r: number, pick: Pick) {
-    this.each((i, x0, y0) => {
+    this.eachIn(cx - r, cy - r, z0, cx + r, cy + r, z1, (i, x0, y0) => {
       const ox = x0 - cx
       const oy = y0 - cy
       const B = 2 * (ox + oy)
@@ -229,16 +296,194 @@ class Bench {
   }
 
   /** A box with its sides along the ground's axes. */
-  box(x0b: number, y0b: number, z0b: number, x1b: number, y1b: number, z1b: number, pick: Pick) {
-    this.each((i, x0, y0) => {
+  box(x0b: number, y0b: number, z0b: number, x1b: number, y1b: number, z1b: number, pick: Pick, open?: BoxOpen) {
+    this.eachIn(x0b, y0b, z0b, x1b, y1b, z1b, (i, x0, y0) => {
       const tx = x1b - x0
       const ty = y1b - y0
       const out = Math.min(tx, ty, z1b)
       const into = Math.max(x0b - x0, y0b - y0, z0b)
       if (into > out) return
       if (out === z1b) this.hit(i, out, x0 + out, y0 + out, out, 0, 0, 1, pick)
-      else if (out === ty) this.hit(i, out, x0 + out, y0 + out, out, 0, 1, 0, pick)
-      else this.hit(i, out, x0 + out, y0 + out, out, 1, 0, 0, pick)
+      else if (out === ty) { if (!open?.south) this.hit(i, out, x0 + out, y0 + out, out, 0, 1, 0, pick) }
+      else if (!open?.east) this.hit(i, out, x0 + out, y0 + out, out, 1, 0, 0, pick)
+    })
+  }
+
+  /** An oriented 3D box rotated by `yaw` (around Z) and `pitch` (tilting +Z toward +Y). */
+  obox(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, yaw: number, pitch: number, pick: Pick) {
+    const cyw = Math.cos(yaw), syw = Math.sin(yaw)
+    const cp = Math.cos(pitch), sp = Math.sin(pitch)
+    // Local basis in world coordinates.
+    const ux = cyw, uy = syw, uz = 0
+    const vx = -syw * cp, vy = cyw * cp, vz = -sp
+    const wx = -syw * sp, wy = cyw * sp, wz = cp
+    const ex = Math.abs(ux) * hx + Math.abs(vx) * hy + Math.abs(wx) * hz
+    const ey = Math.abs(uy) * hx + Math.abs(vy) * hy + Math.abs(wy) * hz
+    const ez = Math.abs(uz) * hx + Math.abs(vz) * hy + Math.abs(wz) * hz
+    const du = ux + uy + uz
+    const dv = vx + vy + vz
+    const dw = wx + wy + wz
+    this.eachIn(cx - ex, cy - ey, cz - ez, cx + ex, cy + ey, cz + ez, (i, x0, y0) => {
+      const rx = x0 - cx, ry = y0 - cy, rz = -cz
+      const ou = ux * rx + uy * ry + uz * rz
+      const ov = vx * rx + vy * ry + vz * rz
+      const ow = wx * rx + wy * ry + wz * rz
+      let into = -1e9
+      let out = 1e9
+      let axis = 2
+      let sign = 1
+      const slab = (o: number, d: number, h: number, a: number): boolean => {
+        if (Math.abs(d) < 1e-6) return o >= -h && o <= h
+        let t0 = (-h - o) / d
+        let t1 = (h - o) / d
+        let s = 1
+        if (t0 > t1) { const tmp = t0; t0 = t1; t1 = tmp; s = -1 }
+        if (t0 > into) into = t0
+        if (t1 < out) { out = t1; axis = a; sign = s }
+        return into <= out
+      }
+      if (!slab(ou, du, hx, 0) || !slab(ov, dv, hy, 1) || !slab(ow, dw, hz, 2)) return
+      if (out < 0 || out <= this.t[i]!) return
+      const lu = ou + du * out
+      const lv = ov + dv * out
+      const lw = ow + dw * out
+      const lnx = axis === 0 ? sign : 0
+      const lny = axis === 1 ? sign : 0
+      const lnz = axis === 2 ? sign : 0
+      const nx = axis === 0 ? ux * sign : axis === 1 ? vx * sign : wx * sign
+      const ny = axis === 0 ? uy * sign : axis === 1 ? vy * sign : wy * sign
+      const nz = axis === 0 ? uz * sign : axis === 1 ? vz * sign : wz * sign
+      const name = typeof pick === 'string' ? pick : pick(lu, lv, lw, lnx, lny, lnz)
+      this.hitMat(i, out, nx, ny, nz, name)
+    })
+  }
+
+  /** A tapered 3D capsule between two points, sphere-traced from the viewer side. */
+  cap(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r0: number, r1: number, pick: Pick) {
+    const rMax = Math.max(r0, r1)
+    const bx0 = Math.min(x0, x1) - rMax, bx1 = Math.max(x0, x1) + rMax
+    const by0 = Math.min(y0, y1) - rMax, by1 = Math.max(y0, y1) + rMax
+    const bz0 = Math.min(z0, z1) - rMax, bz1 = Math.max(z0, z1) + rMax
+    const ax = x1 - x0, ay = y1 - y0, az = z1 - z0
+    const len2 = ax * ax + ay * ay + az * az
+    const dr = r1 - r0
+    const invS3 = 1 / Math.sqrt(3)
+    const sdf = (px: number, py: number, pz: number): number => {
+      const s = len2 > 1e-6 ? Math.max(0, Math.min(1, ((px - x0) * ax + (py - y0) * ay + (pz - z0) * az) / len2)) : 0
+      return Math.hypot(px - (x0 + ax * s), py - (y0 + ay * s), pz - (z0 + az * s)) - (r0 + dr * s)
+    }
+    this.eachIn(bx0, by0, bz0, bx1, by1, bz1, (i, rx, ry) => {
+      const tOut = Math.min(bx1 - rx, by1 - ry, bz1)
+      const tIn = Math.max(bx0 - rx, by0 - ry, bz0, 0)
+      if (tIn > tOut || tOut <= this.t[i]!) return
+      let t = tOut
+      let hit = false
+      for (let step = 0; step < 22; step++) {
+        const d = sdf(rx + t, ry + t, t)
+        if (d < 0.04) { hit = true; break }
+        t -= d * invS3
+        if (t < tIn || t <= this.t[i]!) return
+      }
+      if (!hit || t <= this.t[i]!) return
+      const px = rx + t, py = ry + t, pz = t
+      const e = 0.08
+      const gx = sdf(px + e, py, pz) - sdf(px - e, py, pz)
+      const gy = sdf(px, py + e, pz) - sdf(px, py - e, pz)
+      const gz = sdf(px, py, pz + e) - sdf(px, py, pz - e)
+      const gn = Math.hypot(gx, gy, gz) || 1
+      const nx = gx / gn, ny = gy / gn, nz = gz / gn
+      const name = typeof pick === 'string' ? pick : pick(px, py, pz, nx, ny, nz)
+      this.hitMat(i, t, nx, ny, nz, name)
+    })
+  }
+
+  /** A true 3D curved open-book page spread, dipping into a center spine gutter and arching gracefully on both sides. */
+  archPage(cx: number, cy: number, cz: number, hw: number, hd: number, thick: number, arch: number, pitch: number, pick: ArchPick) {
+    const cp = Math.cos(pitch), sp = Math.sin(pitch)
+    // Local basis: U = (1,0,0), V = (0, cp, -sp), W = (0, sp, cp).
+    const maxH = thick + arch
+    const pageH = (u: number): number => {
+      const s = Math.min(1, Math.abs(u) / hw)
+      const curve = Math.sin(Math.pow(s, 0.72) * Math.PI)
+      const gutter = 1 - 0.56 * Math.exp(-s * s * 26)
+      return thick * gutter + arch * curve
+    }
+    const ey = hd * cp + maxH * sp
+    const ezBot = hd * sp
+    const ezTop = hd * sp + maxH * cp
+    const du = 1
+    const dv = cp - sp
+    const dw = sp + cp
+    this.eachIn(cx - hw, cy - ey, cz - ezBot, cx + hw, cy + ey, cz + ezTop, (i, rx, ry) => {
+      const ox = rx - cx, oy = ry - cy, oz = -cz
+      const ou = ox
+      const ov = cp * oy - sp * oz
+      const ow = sp * oy + cp * oz
+      // Intersect bounding box u ∈ [-hw, hw], v ∈ [-hd, hd], w ∈ [0, maxH].
+      let tIn = -1e9
+      let tOut = 1e9
+      let outSide: ArchSide = 'top'
+      const slab = (o: number, d: number, lo: number, hi: number, side: ArchSide): boolean => {
+        if (Math.abs(d) < 1e-6) return o >= lo && o <= hi
+        let a = (lo - o) / d
+        let b = (hi - o) / d
+        if (a > b) { const tmp = a; a = b; b = tmp }
+        if (a > tIn) tIn = a
+        if (b < tOut) { tOut = b; outSide = side }
+        return tIn <= tOut
+      }
+      if (!slab(ou, du, -hw, hw, 'east') || !slab(ov, dv, -hd, hd, 'south') || !slab(ow, dw, 0, maxH, 'top')) return
+      if (tOut < 0 || tOut <= this.t[i]!) return
+      // Check if the ray already hits the cut page edge on the outer south or east boundary.
+      const u0 = ou + du * tOut
+      const v0 = ov + dv * tOut
+      const w0 = ow + dw * tOut
+      if (outSide !== 'top' && w0 <= pageH(u0)) {
+        const nx = outSide === 'east' ? 1 : 0
+        const ny = outSide === 'south' ? cp : 0
+        const nz = outSide === 'south' ? -sp : 0
+        const name = typeof pick === 'string' ? pick : pick(u0, v0, w0, outSide)
+        this.hitMat(i, tOut, nx, ny, nz, name)
+        return
+      }
+      // March from camera side (tOut) downward toward tIn to intersect the arched page top surface w = pageH(u).
+      const steps = 24
+      const dt = (tOut - Math.max(tIn, 0)) / steps
+      if (dt <= 1e-5) return
+      let prevT = tOut
+      let prevF = w0 - pageH(u0)
+      let hitT = -1
+      for (let s = 1; s <= steps; s++) {
+        const curT = tOut - s * dt
+        const curF = (ow + dw * curT) - pageH(ou + du * curT)
+        if (curF <= 0) {
+          // Binary refine between prevT (above) and curT (below).
+          let hi = prevT, lo = curT
+          for (let b = 0; b < 5; b++) {
+            const mid = (hi + lo) * 0.5
+            if ((ow + dw * mid) - pageH(ou + du * mid) <= 0) lo = mid
+            else hi = mid
+          }
+          hitT = (hi + lo) * 0.5
+          break
+        }
+        prevT = curT
+        prevF = curF
+        if (prevF < 0) break
+      }
+      if (hitT < 0 || hitT <= this.t[i]!) return
+      const lu = ou + du * hitT
+      const lv = ov + dv * hitT
+      const lw = ow + dw * hitT
+      // Finite-difference slope dz/du for smooth curved surface normal.
+      const duStep = 0.2
+      const dh = (pageH(Math.min(hw, lu + duStep)) - pageH(Math.max(-hw, lu - duStep))) / (2 * duStep)
+      const invN = 1 / Math.hypot(dh, 1)
+      const lnx = -dh * invN
+      const lnz = invN
+      // Transform local normal (lnx, 0, lnz) -> world (lnx, lnz * sp, lnz * cp).
+      const name = typeof pick === 'string' ? pick : pick(lu, lv, lw, 'top')
+      this.hitMat(i, hitT, lnx, lnz * sp, lnz * cp, name)
     })
   }
 
@@ -286,7 +531,7 @@ class Bench {
 }
 
 /** Rasterise one prop at scene density for the art exporter, including space around its ground anchor. */
-export function rasterThing(build: (solids: Solids) => void) {
+export function rasterThing(build: (solids: RichSolids) => void) {
   const draw: ((bench: Bench) => void)[] = []
   let left = 0
   let right = 0
@@ -299,9 +544,9 @@ export function rasterThing(build: (solids: Solids) => void) {
     bottom = Math.max(bottom, (x1 + y1) / 2 - z0)
   }
   build({
-    box(x0, y0, z0, x1, y1, z1, pick) {
+    box(x0, y0, z0, x1, y1, z1, pick, open) {
       bounds(x0, y0, z0, x1, y1, z1)
-      draw.push(bench => bench.box(x0, y0, z0, x1, y1, z1, pick))
+      draw.push(bench => bench.box(x0, y0, z0, x1, y1, z1, pick, open))
     },
     post(x, y, z0, z1, r, pick) {
       bounds(x - r, y - r, z0, x + r, y + r, z1)
@@ -310,6 +555,23 @@ export function rasterThing(build: (solids: Solids) => void) {
     ball(x, y, z, rx, ry, rz, pick) {
       bounds(x - rx, y - ry, z - rz, x + rx, y + ry, z + rz)
       draw.push(bench => bench.ball(x, y, z, rx, ry, rz, pick))
+    },
+    obox(cx, cy, cz, hx, hy, hz, yaw, pitch, pick) {
+      const r = Math.hypot(hx, hy, hz)
+      bounds(cx - r, cy - r, cz - r, cx + r, cy + r, cz + r)
+      draw.push(bench => bench.obox(cx, cy, cz, hx, hy, hz, yaw, pitch, pick))
+    },
+    cap(x0, y0, z0, x1, y1, z1, r0, r1, pick) {
+      const r = Math.max(r0, r1)
+      bounds(Math.min(x0, x1) - r, Math.min(y0, y1) - r, Math.min(z0, z1) - r, Math.max(x0, x1) + r, Math.max(y0, y1) + r, Math.max(z0, z1) + r)
+      draw.push(bench => bench.cap(x0, y0, z0, x1, y1, z1, r0, r1, pick))
+    },
+    archPage(cx, cy, cz, hw, hd, thick, arch, pitch, pick) {
+      const m = thick + arch
+      const ey = hd * Math.cos(pitch) + m * Math.sin(pitch)
+      const ez = hd * Math.sin(pitch) + m * Math.cos(pitch)
+      bounds(cx - hw, cy - ey, cz - hd * Math.sin(pitch), cx + hw, cy + ey, cz + ez)
+      draw.push(bench => bench.archPage(cx, cy, cz, hw, hd, thick, arch, pitch, pick))
     },
   })
   if (!draw.length) throw new Error('A thing needs at least one solid')
@@ -507,70 +769,8 @@ function fence(b: Solids, sides: number) {
   b.post(0, 0, 17.5, 18.6, 2.6, 'wood')
 }
 
-/** Ornate mahogany & brass floor pedestal that holds the Library's magical spinning globe. */
-function libGlobeBase(b: Solids) {
-  b.box(-10.5, -10.5, 0, 10.5, 10.5, 2.4, (x, y, z, _nx, _ny, nz) => (nz > 0.5 && (Math.abs(x) > 8.6 || Math.abs(y) > 8.6) ? 'gold' : z < 1.2 ? 'wood' : 'chestWood'))
-  b.post(0, 0, 2.4, 4.6, 8.2, 'gold')
-  b.post(0, 0, 4.6, 13.5, 4.2, 'wood')
-  b.ball(0, 0, 9.2, 5.5, 5.5, 2.3, 'chestWood')
-  b.post(0, 0, 13.5, 15.6, 6.4, 'gold')
-  b.post(0, 0, 15.6, 17.5, 8.2, (x, y, _z, _nx, _ny, nz) => (nz > 0.5 && Math.hypot(x, y) < 6.2 ? 'dark' : 'gold'))
-}
-
-/** Carved wooden & brass reading lectern for A Young Lady's Primer in the Library. */
-function libLectern(b: Solids) {
-  b.box(-9, -8, 0, 9, 8, 2.4, 'chestWood')
-  b.box(-6.6, -6, 2.4, 6.6, 6, 4.2, 'gold')
-  b.box(-3.8, -3.5, 4.2, 3.8, 3.5, 19.5, 'wood')
-  // Side shelf with a resting linen book.
-  b.box(-7.5, -5.5, 11.5, 7.5, 5.5, 13.2, 'chestWood')
-  b.box(-6.2, -3.8, 13.2, 1.5, 3.8, 15.2, (_x, _y, z, _nx, _ny, nz) => (nz > 0.5 ? 'pale' : z > 14.5 ? 'gold' : 'velvet'))
-  // Sloped reading desk top and brass book ledge.
-  b.box(-12, -9.5, 19.5, 12, -1, 25.5, (_x, _y, z, _nx, _ny, nz) => (nz > 0.5 ? 'lip' : z > 24.2 ? 'gold' : 'chestWood'))
-  b.box(-12, -1, 19.2, 12, 8.8, 22.8, (_x, _y, z, _nx, _ny, nz) => (nz > 0.5 ? 'lip' : z > 21.5 ? 'gold' : 'chestWood'))
-  b.box(-12, 7.4, 22.8, 12, 9.2, 24.4, 'gold')
-}
-
-/**
- * One tile of the Library's 3×2 wooden animal-book table. Outer edges have carved bevels and corner legs with
- * brass feet; inner edges reach ±16 so adjacent tiles join with no seam (`Bench.open`).
- */
-function libTable(b: Solids, west: boolean, east: boolean, north: boolean, south: boolean) {
-  // Extend inner tile joins by 0.5 px past ±16 so adjacent tiles overlap cleanly without a hairline seam.
-  const x0 = west ? -13 : -16.5
-  const x1 = east ? 13 : 16.5
-  const y0 = north ? -12 : -16.5
-  const y1 = south ? 12 : 16.5
-  const H = LIB_TABLE_TOP
-  // Tabletop slab with beveled lip and warm wooden plank grain.
-  b.box(x0, y0, H - 3, x1, y1, H, (x, y, z, _nx, _ny, nz) => {
-    if (nz > 0.5) {
-      const edge = (west && x < x0 + 2) || (east && x > x1 - 2) || (north && y < y0 + 2) || (south && y > y1 - 2)
-      if (edge) return 'lip'
-      return Math.abs(((y % 7) + 7) % 7 - 3.5) > 3.1 ? 'wood' : 'chestWood'
-    }
-    if (z > H - 1.2) return 'lip'
-    return 'wood'
-  })
-  // Apron under the slab.
-  const ax0 = west ? x0 + 2 : -16.5
-  const ax1 = east ? x1 - 2 : 16.5
-  const ay0 = north ? y0 + 2 : -16.5
-  const ay1 = south ? y1 - 2 : 16.5
-  b.box(ax0, ay0, H - 6, ax1, ay1, H - 3, 'wood')
-  // Carved corner legs with brass caps on the four outer corners only.
-  const leg = (lx: number, ly: number) => {
-    b.box(lx - 1.8, ly - 1.8, 0, lx + 1.8, ly + 1.8, 2, 'gold')
-    b.box(lx - 1.8, ly - 1.8, 2, lx + 1.8, ly + 1.8, H - 5.5, 'chestWood')
-  }
-  if (west && north) leg(x0 + 3.4, y0 + 3.4)
-  if (east && north) leg(x1 - 3.4, y0 + 3.4)
-  if (west && south) leg(x0 + 3.4, y1 - 3.4)
-  if (east && south) leg(x1 - 3.4, y1 - 3.4)
-}
-
 /** How each thing is built. */
-export const BUILD: Record<PropKind, (b: Solids) => void> = {
+export const BUILD: Record<PropKind, (b: RichSolids) => void> = {
   lampPink: b => lamp(b, 'glassPink'),
   lampCyan: b => lamp(b, 'glassCyan'),
   lampGold: b => lamp(b, 'glassGold'),
@@ -598,14 +798,8 @@ export const BUILD: Record<PropKind, (b: Solids) => void> = {
   ...Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`fence${i}`, (b: Solids) => fence(b, i)])),
   ...PUZZLE_BUILD,
   potHollow,
-  libGlobeBase,
-  libLectern,
-  libTableNW: b => libTable(b, true, false, true, false),
-  libTableN: b => libTable(b, false, false, true, false),
-  libTableNE: b => libTable(b, false, true, true, false),
-  libTableSW: b => libTable(b, true, false, false, true),
-  libTableS: b => libTable(b, false, false, false, true),
-  libTableSE: b => libTable(b, false, true, false, true),
+  ...LIBRARY_BUILD,
+  ...LIBRARY_MINI_BUILD,
 }
 
 let built: PropAtlas | null = null
@@ -626,19 +820,25 @@ let wip: PropAtlas | null = null
 export function stepProps(): boolean {
   if (built) return true
   const w = W * PROP_COLS
-  const h = H * Math.ceil(PROP_KINDS.length / PROP_COLS)
+  const fullRows = Math.ceil(FULL_PROP_KINDS.length / PROP_COLS)
+  const fullH = H * fullRows
+  const miniCols = Math.floor(w / MINI_PROP.w)
+  const miniRows = Math.ceil(LIBRARY_MINI_KINDS.length / miniCols)
+  const h = fullH + miniRows * MINI_PROP.h
   const a = wip ??= { w, h, albedo: new Uint8ClampedArray(w * h * 4), normal: new Uint8ClampedArray(w * h * 4), sprites: {} as Record<PropKind, PropSprite> }
   const k = cells++
   const kind = PROP_KINDS[k]!
-  const b = new Bench()
+  const isMini = k >= FULL_PROP_KINDS.length
+  const cell = isMini ? MINI_PROP : PROP
+  const b = new Bench(cell)
   BUILD[kind]!(b)
-  const x = (k % PROP_COLS) * W
-  const y = Math.floor(k / PROP_COLS) * H
+  const x = isMini ? ((k - FULL_PROP_KINDS.length) % miniCols) * cell.w : (k % PROP_COLS) * W
+  const y = isMini ? fullH + Math.floor((k - FULL_PROP_KINDS.length) / miniCols) * cell.h : Math.floor(k / PROP_COLS) * H
   b.paint(a.albedo, a.normal, w, x, y, !kind.startsWith('counter') && !kind.startsWith('libTable'))
   // The first row with anything on it: a thing that rises out of the ground starts there (`view.ts`).
   let top = 0
-  rows: for (; top < H; top++) for (let u = 0; u < W; u++) if (a.albedo[((y + top) * w + x + u) * 4 + 3]) break rows
-  a.sprites[kind] = { x, y, w: W, h: H, ax: PROP.ax, ay: PROP.ay, top }
+  rows: for (; top < cell.h; top++) for (let u = 0; u < cell.w; u++) if (a.albedo[((y + top) * w + x + u) * 4 + 3]) break rows
+  a.sprites[kind] = { x, y, w: cell.w, h: cell.h, ax: cell.ax, ay: cell.ay, top }
   if (cells < PROP_KINDS.length) return false
   built = a
   wip = null

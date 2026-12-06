@@ -29,7 +29,7 @@ Design and the reasoning behind the layout: `themes/portal/DESIGN.md`.
 | File | Job |
 |---|---|
 | `themes/zelda/world/overworld.ts` | The overworld, 104×48. The town is columns 0–39 (`TOWN_W`): house and name (cols 12–22, door `p` at 17,7), the Library beside it (cols 24–30, door `Ł` at 27,7), arcade, fountain, the NEW LOOK stall east of it (where the hero's hair, clothes and colours are changed: `docs/games/neon-shrine.md` → "The hero's look"), the KODING KATA stand east of the Library ("The Koding Kata stand" below), newsstand, signpost, pier (its end is the ferry to the frontier), the beach east of it (two DJ booths, a bonfire and the people round it, tiki torches), the kid and the cat, the coast road east, the thicket and warp west into the Wildwood. East of the town the old coast, with four gates on foot into the lands at its edges (Whisper Woods, the Night Market, the Hollow Graves, Mirror Lake: `docs/worlds/atlas.md`) |
-| `themes/zelda/world/town.ts` | The arcade, 17×11 (fifteen cabinets: ten games and five that leave the site, Adventure for `adventure.phareim.no`, Eventyrland's open instance, Pizza Rescue for `fighter.phareim.no`, Solo Rescue for `nova.phareim.no`, Vector Horizon for `space.phareim.no` and Etene for `game.phareim.no`; the board, HANGAR door, prize counter and vendor, the robot, the HIGH SCORES sign, a chest), the VIP hall, 17×11 (Mini World, Lag Din Figur, Eventyrland and Supermusene, a bar with its bartender, a mirror ball, a sign), Petter's house, 15×10 (LinkedIn, GitHub and Bluesky terminals, the red NEW GAME machine, the login console, no email on purpose, Petter at his desk), and the Library, 17×11 (`ambient: 'library'`, bookshelves, sofas, rugs, and three stations: `primer`, `carmen` and `dyrewow`; custom animated drawing in `render/library.ts` + 3D iso solids in `render/iso/props.ts`) |
+| `themes/zelda/world/town.ts` | The arcade, 17×11 (fifteen cabinets: ten games and five that leave the site, Adventure for `adventure.phareim.no`, Eventyrland's open instance, Pizza Rescue for `fighter.phareim.no`, Solo Rescue for `nova.phareim.no`, Vector Horizon for `space.phareim.no` and Etene for `game.phareim.no`; the board, HANGAR door, prize counter and vendor, the robot, the HIGH SCORES sign, a chest), the VIP hall, 17×11 (Mini World, Lag Din Figur, Eventyrland and Supermusene, a bar with its bartender, a mirror ball, a sign), Petter's house, 15×10 (LinkedIn, GitHub and Bluesky terminals, the red NEW GAME machine, the login console, no email on purpose, Petter at his desk), and the Library, 17×11 (`ambient: 'library'`, bookshelves, sofas, rugs, and three stations: `primer`, `carmen` and `dyrewow`; classic drawing in `render/library.ts` and procedural 3D solids in `render/iso/libraryProps.ts`) |
 | `themes/zelda/engine/map.ts` | `setSession`: the shell's word on the login; the rope tiles follow it |
 | `themes/zelda/world/index.ts` | `WORLD` (the one world), `worldExits()`, `worldStartingAt()` |
 | `themes/zelda/Zelda.vue` | The shell: loop, input, touch deck, audio, saves, pause menu, exits, the way back, the account panel |
@@ -307,11 +307,15 @@ installed app; returning restores the hero in front of each via `portal.return`)
   walking around it (`https://dyrewow.phareim.no/`).
 
 The classic 8-bit drawings and animations live in `themes/zelda/render/library.ts`;
-the isometric 16-bit view pairs them with procedural 3D solids (`libGlobeBase`,
-`libLectern`, `libTableNW..SE` in `render/iso/props.ts`) and elevates the open
-book and walking animals onto the tabletop (`Item.z`). Look lab scenes:
-`r-library-out`, `r-library`, `r-library-globe`, `r-library-dyrewow`,
-`r-library-primer` (verified 2026-12-06 in both classic and iso views).
+the isometric 16-bit view replaces the Primer lectern+book, the seamless 3×2
+wooden table with its felt runner, the giant open illustrated animal book, and
+all four walking tabletop animals (4 facing directions × 2 walk frames each in
+a compact 32×32 atlas strip) with procedural 3D solids (`libGlobeBase`,
+`libLectern`, `libAnimalBook`, `libTableNW..SE`, `libEle_*`, `libHorse_*`,
+`libGiraffe_*`, `libHamster_*` in `render/iso/libraryProps.ts`, raycasted via
+`render/iso/props.ts`). Look lab scenes: `r-library-out`, `r-library`,
+`r-library-globe`, `r-library-dyrewow`, `r-library-primer` (verified 2026-12-06
+in both classic and iso views).
 
 **The Koding Kata stand** (2026-10-27; shifted two tiles east to 35,6 on
 2026-12-06 for the Library). East of the Library, in the open ground north of

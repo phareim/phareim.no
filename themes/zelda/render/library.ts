@@ -23,11 +23,18 @@ const T = TILE
 
 /** Heights (classic px above tile bottom) used by `drawExitLabels`. */
 export const GLOBE_H = 44
-export const BOOKTABLE_H = 28
-export const LECTERN_H = 28
+export const BOOKTABLE_H = 34
+export const LECTERN_H = 30
 
-/** Isometric tabletop height (tiles): matches `LIB_TABLE_TOP = 17` in `iso/props.ts`. */
-const TABLE_Z = 17 / 32
+/** Isometric tabletop surface height (tiles): 0.5 scene px above `LIB_TABLE_TOP = 17` in `iso/libraryProps.ts`. */
+const TABLE_Z = 17.5 / 32
+
+const ANIMAL_PROP: Record<MiniAnimal, string> = {
+  elephant: 'libEle',
+  horse: 'libHorse',
+  giraffe: 'libGiraffe',
+  hamster: 'libHamster',
+}
 
 function r(g: G, c: string, x: number, y: number, w = 1, h = 1) {
   g.fillStyle = c
@@ -506,41 +513,41 @@ export function queueBookTable(
   // Helper to sort tabletop items in classic view: always above the table (e.y + 0.5), ordered by their tabletop y.
   const sortOnTable = (wy: number) => e.y + 0.52 + (wy - (tcy - 1)) * 0.02
 
-  // 2. The big open illustrated book on the center-back of the tabletop
+  // 2. The giant open illustrated animal book on the center of the tabletop
   const bookX = tcx
-  const bookY = tcy - 0.08
+  const bookY = tcy - 0.04
   const bpx = Math.round(bookX * T - cx)
   const bpy = Math.round(bookY * T - cy)
   items.push({
     x: bookX,
     y: sortOnTable(bookY),
     ay: bookY,
-    z: TABLE_Z,
-    bare: () => drawOpenBook(g, bpx, bpy, t, reduced),
+    big: true,
+    props: [{ id: 'libAnimalBook', z: TABLE_Z }],
     draw: () => drawOpenBook(g, bpx, bpy - 8, t, reduced),
   })
 
-  // 3. Tiny animated animals strolling around the open book on the tabletop!
+  // 3. Tiny animated 3D animals strolling around the open book on the tabletop!
   const animals: Array<{ kind: MiniAnimal; x: number; y: number; vx: number; vy: number; speed: number }> = [
     // Little elephant strolling a stately clockwise outer loop
     (() => {
       const a = tm * 0.42
-      return { kind: 'elephant', x: tcx + Math.cos(a) * 1.04, y: tcy + 0.04 + Math.sin(a) * 0.56, vx: -Math.sin(a) * 1.04, vy: Math.cos(a) * 0.56, speed: 3.2 }
+      return { kind: 'elephant', x: tcx + Math.cos(a) * 1.08, y: tcy + 0.02 + Math.sin(a) * 0.62, vx: -Math.sin(a) * 1.08, vy: Math.cos(a) * 0.62, speed: 3.2 }
     })(),
-    // Little horse trotting briskly the other way (offset cleanly clear of the open book)
+    // Little horse trotting briskly the other way
     (() => {
-      const a = -tm * 0.66 + 2.85
-      return { kind: 'horse', x: tcx + Math.cos(a) * 1.02, y: tcy + 0.08 + Math.sin(a) * 0.54, vx: Math.sin(a) * 1.02, vy: -Math.cos(a) * 0.54, speed: 5.2 }
+      const a = -tm * 0.64 + 2.85
+      return { kind: 'horse', x: tcx + Math.cos(a) * 1.05, y: tcy + 0.05 + Math.sin(a) * 0.60, vx: Math.sin(a) * 1.05, vy: -Math.cos(a) * 0.60, speed: 5.2 }
     })(),
-    // Little giraffe wandering calmly along the rim
+    // Little giraffe wandering calmly along the outer rim
     (() => {
-      const a = tm * 0.48 + 4.1
-      return { kind: 'giraffe', x: tcx + Math.cos(a) * 1.08, y: tcy + Math.sin(a) * 0.54, vx: -Math.sin(a) * 1.08, vy: Math.cos(a) * 0.54, speed: 3.6 }
+      const a = tm * 0.46 + 4.15
+      return { kind: 'giraffe', x: tcx + Math.cos(a) * 1.13, y: tcy - 0.02 + Math.sin(a) * 0.62, vx: -Math.sin(a) * 1.13, vy: Math.cos(a) * 0.62, speed: 3.6 }
     })(),
     // Little golden hamster scurrying cheerfully along the front edge of the table
     (() => {
       const u = tm * 0.62
-      return { kind: 'hamster', x: tcx + Math.sin(u) * 0.86, y: tcy + 0.52 + Math.sin(u * 2) * 0.10, vx: Math.cos(u) * 0.86, vy: Math.cos(u * 2) * 0.20, speed: 6.5 }
+      return { kind: 'hamster', x: tcx + Math.sin(u) * 0.94, y: tcy + 0.56 + Math.sin(u * 2) * 0.08, vx: Math.cos(u) * 0.94, vy: Math.cos(u * 2) * 0.16, speed: 6.5 }
     })(),
   ]
 
@@ -549,22 +556,20 @@ export function queueBookTable(
     const apy = Math.round(a.y * T - cy)
     const step = reduced ? 0 : Math.floor(tm * a.speed) % 2
     const flipClassic = a.vx < 0
-    // In iso view (+x goes right-down, +y goes left-down), screen velocity is (vx - vy).
-    const flipIso = (a.vx - a.vy) < 0
+    const dir = ((Math.round(Math.atan2(a.vy, a.vx) / (Math.PI / 2)) % 4) + 4) % 4
     items.push({
       x: a.x,
       y: sortOnTable(a.y),
       ay: a.y,
-      z: TABLE_Z,
-      bare: () => drawMiniAnimal(g, a.kind, apx, apy, flipIso, step),
+      props: [{ id: `${ANIMAL_PROP[a.kind]}_${dir}_${step}`, z: TABLE_Z }],
       draw: () => drawMiniAnimal(g, a.kind, apx, apy - 8, flipClassic, step),
     })
   }
 
   emit.push({ x: bpx - 10, y: bpy - 17, w: 20, h: 10 })
   lights.push(
-    { x: tcx, y: tcy - 0.1, r: 2.6, color: '#fff1b0', a: 0.45 },
-    { x: tcx, y: tcy + 0.8, r: 2.2, color: '#ffb13f', a: 0.35 },
+    { x: tcx, y: tcy + 0.3, r: 2.8, color: '#fff1b0', a: 0.32 },
+    { x: tcx, y: tcy + 0.9, r: 2.3, color: '#ffb13f', a: 0.28 },
   )
 }
 
@@ -621,6 +626,18 @@ function drawPrimerFolio(g: G, cx: number, cy: number, t: number, reduced: boole
   }
 }
 
+/** Gentle golden & cyan sparkles rising off the 3D illuminated Primer lectern in isometric view. */
+function drawPrimerSparkles(g: G, cx: number, cy: number, t: number, reduced: boolean) {
+  for (let i = 0; i < 4; i++) {
+    const ph = (reduced ? 0.35 : t) * 1.15 + i * 1.7
+    const rise = reduced ? i * 2 : ((t * 4.2 + i * 3.5) % 10)
+    const mx = Math.round(cx - 5 + i * 3.4 + Math.sin(ph) * 1.6)
+    const my = Math.round(cy - 14 - rise)
+    const col = i === 2 ? '#7ef8ff' : i === 1 ? '#fff1b0' : '#ffd23f'
+    r(g, col, mx, my, 1, 1)
+  }
+}
+
 export function queueLectern(
   g: G, e: ExitSpot, px: number, bottom: number, cy: number,
   t: number, reduced: boolean, items: Item[], lights: Light[], emit: Emit[],
@@ -632,8 +649,8 @@ export function queueLectern(
     y: e.y + 0.5,
     ay: e.y,
     props: [{ id: 'libLectern' }],
-    shade: { dx: 0, dy: 0, tall: 1.0, wide: 0.45, deep: 0.35 },
-    bare: () => drawPrimerFolio(g, px, cy0 - 9, t, reduced),
+    shade: { dx: 0, dy: 0, tall: 1.05, wide: 0.5, deep: 0.4 },
+    bare: () => drawPrimerSparkles(g, px, cy0 - 6, t, reduced),
     draw: () => {
       drawClassicLecternBase(g, px, bottom)
       drawPrimerFolio(g, px, bottom - 18, t, reduced)
@@ -641,7 +658,7 @@ export function queueLectern(
   })
   emit.push({ x: px - 7, y: bottom - 26, w: 14, h: 10 })
   lights.push(
-    { x: e.x, y: e.y - 0.6, r: 2.2, color: '#ffd23f', a: 0.5 * glow },
-    { x: e.x, y: e.y + 0.5, r: 1.8, color: '#fff1b0', a: 0.35 * glow },
+    { x: e.x, y: e.y - 0.4, r: 2.4, color: '#ffd23f', a: 0.36 * glow },
+    { x: e.x, y: e.y + 0.6, r: 2.0, color: '#fff1b0', a: 0.26 * glow },
   )
 }

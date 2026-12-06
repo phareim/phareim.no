@@ -276,6 +276,22 @@ test('the KEYS page lays out on every screen, and the play picture names no key 
     Z.drawExitLabels(nowhere(), s, labels, 0, 0, 320, 200, 0, word, true, true, 2, ear.skin)
     assert.deepEqual(ear.said, wanted)
   }
+  // Standing at an exit keeps its label settled at alpha = 1 and a steady row (never bouncing at low fps),
+  // and passing an isometric `place` callback anchors the plate to the exit even while it fades out.
+  const solid = s.map.exits.find(x => x.label && !x.walk)
+  s.hero.x = solid.x; s.hero.y = solid.y + 0.9; s.hero.dir = 'up'
+  const steady = Z.createLabels()
+  const ys = []
+  const rec = { ...nowhere(), fillRect(_x, y, w, h) { if (w > 20 && h >= 10) ys.push(y) } }
+  const isoPlace = (x, y) => ({ x: 160 + (x - y) * 16, y: 120 + (x + y) * 8 })
+  for (let f = 0; f < 10; f++) Z.drawExitLabels(rec, s, steady, 0, 0, 640, 400, 1 / 25, '', false, true, 2, undefined, 2, isoPlace, 2)
+  assert.equal(steady.alpha.get(solid.id), 1, 'label stays at full alpha instead of oscillating')
+  assert.equal(new Set(ys.slice(-4)).size, 1, `settled label y bounced: ${ys.slice(-4)}`)
+  const settledY = ys.at(-1)
+  s.hero.dir = 'right'
+  ys.length = 0
+  Z.drawExitLabels(rec, s, steady, 0, 0, 640, 400, 1 / 25, '', false, true, 2, undefined, 2, isoPlace, 2)
+  assert.ok(Math.abs(ys[0] - settledY) <= 3, `fading label jumped from ${settledY} to ${ys[0]}`)
 })
 
 // ---- 3: the profile's route and the merge --------------------------------------------------------------------

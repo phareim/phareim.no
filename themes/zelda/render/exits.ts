@@ -1915,6 +1915,7 @@ export function nearExit(s: GameState): ExitSpot | null {
 export function drawExitLabels(
   g: G, s: GameState, st: LabelState, cx: number, cy: number, vw: number, vh: number,
   dt: number, keyA: string, reduced: boolean, show: boolean, minY = 2, skin?: HudSkin, zoom = 1,
+  place?: (x: number, y: number) => { x: number; y: number }, unit = zoom,
 ) {
   const F = hudFont(skin)
   const near = show && s.mode === 'play' ? nearExit(s) : null
@@ -1923,7 +1924,7 @@ export function drawExitLabels(
     if (!e.label) continue
     const cur = st.alpha.get(e.id) ?? 0
     const target = near === e ? 1 : 0
-    const next = target > cur ? Math.min(1, cur + dt * 7) : Math.max(0, cur - dt * 5)
+    const next = target > 0 ? Math.min(1, cur + dt * 7) : Math.max(0, cur - dt * 5)
     if (next === 0 && cur === 0) continue
     st.alpha.set(e.id, next)
     if (next <= 0) continue
@@ -1933,13 +1934,26 @@ export function drawExitLabels(
     const kw = Math.ceil(F.width(key))
     const w = 4 + tw + (key ? 3 + 2 + 3 + kw : 0) + 4
     const h = GLYPH_H + 6
-    const ax = Math.round((e.x * T - cx) * zoom)
-    const topPx = e.walk ? (e.y - 0.5) * T - 2 : (e.y + 0.5) * T - lookTop(e.look)
     const lift = reduced ? 0 : Math.round((1 - next) * 3)
-    let y = Math.round((topPx - cy) * zoom) - h - 5 + lift
+    let ax: number
+    let yBase: number
+    let heroBelowY: number
+    if (place) {
+      const at = place(e.x, e.y)
+      const above = e.walk ? T * 0.5 + 2 : lookTop(e.look) - T * 0.5
+      ax = Math.round(at.x)
+      yBase = Math.round(at.y - above * unit) - h - 5
+      heroBelowY = Math.round(place(s.hero.x, s.hero.y).y + T * 0.5 * unit) + 4
+    } else {
+      ax = Math.round((e.x * T - cx) * zoom)
+      const topPx = e.walk ? (e.y - 0.5) * T - 2 : (e.y + 0.5) * T - lookTop(e.look)
+      yBase = Math.round((topPx - cy) * zoom) - h - 5
+      heroBelowY = Math.round(((s.hero.y + 0.5) * T - cy) * zoom) + 4
+    }
     // No room above (a tall look at the top of the view, or the HUD there): show it under the hero instead.
-    const below = y < minY
-    if (below) y = Math.round(((s.hero.y + 0.5) * T - cy) * zoom) + 4 - lift
+    // Check `yBase` without `lift` so a fading plate never flips across `minY` mid-fade.
+    const below = yBase < minY
+    let y = below ? heroBelowY - lift : yBase + lift
     let x = ax - Math.round(w / 2)
     x = Math.max(2, Math.min(vw - w - 2, x))
     y = Math.max(2, Math.min(vh - h - 2, y))

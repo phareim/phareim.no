@@ -2205,7 +2205,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         if (callout.t > CALLOUT_TIME) callout = null
         else drawCallout(g, callout, sp.vw, sp.vh, skin, heroRow - 46)
       }
-      if (!pageUp) drawExitLabels(g, s, labels, lx, ly, sp.vw, sp.vh, ui.paused ? 0 : dt, ui.keys.touch ? 'TAP' : '', ui.reducedMotion, !ui.paused, (hud ? 30 : 2) + top, skin, zoom)
+      if (!pageUp) {
+        const place = (x: number, y: number) => {
+          const at = stands.at(x, y)
+          return { x: (ox - sp.ox + at.x * scale) / sp.scale, y: (oy - sp.oy + at.y * scale) / sp.scale }
+        }
+        drawExitLabels(g, s, labels, lx, ly, sp.vw, sp.vh, ui.paused ? 0 : dt, ui.keys.touch ? 'TAP' : '', ui.reducedMotion, !ui.paused, (hud ? 30 : 2) + top, skin, zoom, place, (stands.px * scale) / sp.scale)
+      }
       // The view strip has the banner's place while it is up.
       if (ui.banner && !pageUp && !s.card && s.mode !== 'dialog' && !(ui.strip && !ui.paused)) drawBanner(g, ui.banner.text, ui.banner.t, sp.vw, sp.vh, skin)
       if (s.dialog && !pageUp) {
