@@ -20,7 +20,7 @@
     <!-- The second ending: over the Supply Room, where the machine fell. A panel of its own, nothing of the first's. -->
     <div v-if="phase === 'end2'" class="portal-end2">
       <div class="portal-end2-panel" role="status">
-        <img v-if="clipHeart" class="portal-end2-clip" :src="clipHeart" alt="" aria-hidden="true">
+        <img v-if="clipHeart" class="portal-end2-clip" :src="clipHeart" alt="" aria-hidden="true" draggable="false">
         <h2 class="portal-end2-title">ENOUGH.</h2>
         <p class="portal-end2-line">THE ORDER IS FILLED.</p>
         <p class="portal-end2-time">{{ formatPlayTime(end2?.elapsed ?? 0) }}</p>
@@ -333,6 +333,7 @@ const contacts = urlExits.filter(e => e.look === 'terminal')
   background: #1b1830;
   image-rendering: pixelated;
   box-sizing: content-box;
+  pointer-events: none;
 }
 
 .portal-end2-title {

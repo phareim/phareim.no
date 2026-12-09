@@ -49,6 +49,7 @@ function noRepeat(e: KeyboardEvent) {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
 .zelda-key-row:focus { outline: none; }

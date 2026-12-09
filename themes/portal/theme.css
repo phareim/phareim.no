@@ -24,6 +24,9 @@
   height: var(--app-height, 100dvh);
   overflow: hidden;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   background: var(--portal-bg);
   color: var(--portal-text);
   font-family: var(--portal-font);
@@ -39,4 +42,13 @@
   --theme-card-shadow: var(--portal-card-shadow);
   --theme-card-radius: 8px;
   --theme-font-body: var(--portal-font);
+}
+
+/* Pictures inside the town and its game UI (pad icons, ending art, feed figures) never lift, drag or open iOS's image menu on a long press. */
+.portal-page img {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
 }

@@ -6,7 +6,7 @@
       <h2 id="fbk-title" class="fbk-title">FEEDBACK</h2>
       <p class="fbk-where">{{ where }}</p>
       <div class="fbk-shot">
-        <img v-if="picture" class="fbk-img" :src="picture" alt="The picture of the screen that goes along">
+        <img v-if="picture" class="fbk-img" :src="picture" alt="The picture of the screen that goes along" draggable="false">
         <span v-else class="fbk-dim">{{ making ? 'PICTURE...' : 'NO PICTURE' }}</span>
       </div>
       <textarea
@@ -245,6 +245,11 @@ onBeforeUnmount(() => {
   height: 100%;
   min-height: 0;
   object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
 }
 .fbk-dim { color: #6f5ca6; }
 
@@ -266,6 +271,7 @@ onBeforeUnmount(() => {
   /* (The page lets nothing be selected; a field that is typed in does.) */
   user-select: text;
   -webkit-user-select: text;
+  -webkit-touch-callout: default;
 }
 .fbk-text:focus { outline: none; border-color: #ff2fa0; }
 .fbk-text::placeholder { color: #6f5ca6; }

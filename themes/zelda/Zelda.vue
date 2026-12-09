@@ -1,7 +1,7 @@
 <template>
   <!-- `px16` on every root (and on the canvas, for the page's hint beside it): the HTML wears the 16-bit dress while the canvas HUD does.
     The canvas also says when the game is paused or someone is talking, so that hint can step aside. -->
-  <canvas ref="canvas" class="zelda-canvas" :class="{ px16: dress16, 'zelda-canvas--paused': paused, 'zelda-canvas--talking': talking, 'zelda-canvas--banner': bannered }" />
+  <canvas ref="canvas" class="zelda-canvas" :class="{ px16: dress16, 'zelda-canvas--paused': paused, 'zelda-canvas--talking': talking, 'zelda-canvas--banner': bannered }" @contextmenu.prevent />
   <!-- Measures the notch and status-bar insets for the HUD (installed web app, landscape). -->
   <div ref="safeProbe" class="zelda-safe" aria-hidden="true" />
   <EscHold :class="{ px16: dress16 }" :data-dev="devOn || undefined" class="zelda-esc" :is-active="() => phase === 'play' && !panel" :paused="paused" :show-paused="false" label="HOLD ESC FOR TOWN" @tap="escTap" @hold="toTown" />
@@ -161,15 +161,15 @@
   >
     <template v-if="!paused">
       <button v-if="hasItem && !sideRoom" class="zelda-pad zelda-pad-swap" aria-label="Swap item" @pointerdown.prevent.stop="pressSwap" @pointerup.prevent.stop="releaseSwap" @pointercancel="cancelSwap" @contextmenu.prevent>
-        <img v-if="swapIcon" :src="swapIcon" alt="" class="zelda-pad-icon">
+        <img v-if="swapIcon" :src="swapIcon" alt="" aria-hidden="true" draggable="false" class="zelda-pad-icon">
       </button>
       <div class="zelda-deck-btns" :class="{ 'zelda-deck-btns--solo': !hasItem && !sideRoom, 'zelda-deck-btns--roll': hasSword, 'zelda-deck-btns--side': sideRoom }">
         <button v-if="hasSword" class="zelda-pad zelda-pad-roll" aria-label="Roll" @pointerdown.prevent.stop="pressRoll" @contextmenu.prevent>
-          <img v-if="rollIcon" :src="rollIcon" alt="" class="zelda-pad-icon">
+          <img v-if="rollIcon" :src="rollIcon" alt="" aria-hidden="true" draggable="false" class="zelda-pad-icon">
         </button>
         <!-- (In a side room B is the jump, whatever is owned: held is higher, so it captures the pointer until release.) -->
         <button v-if="hasItem || sideRoom" class="zelda-pad zelda-pad-b" :class="{ 'zelda-pad--rest': padRest < 1 }" :style="padRest < 1 ? { '--rest': padRest } : undefined" :aria-label="sideRoom ? 'Jump' : 'Use item or hop'" @pointerdown.prevent.stop="pressB" @pointerup.prevent.stop="releaseB" @pointercancel="releaseB" @contextmenu.prevent>
-          <img v-if="itemIcon" :src="itemIcon" alt="" class="zelda-pad-icon">
+          <img v-if="itemIcon" :src="itemIcon" alt="" aria-hidden="true" draggable="false" class="zelda-pad-icon">
         </button>
         <button
           class="zelda-pad zelda-pad-a"
@@ -179,7 +179,7 @@
           @pointerup.prevent.stop="releaseA"
           @pointercancel="releaseA"
           @contextmenu.prevent
-        ><img v-if="aIcon" ref="aImg" :src="aIcon" alt="" class="zelda-pad-icon zelda-pad-icon--big"></button>
+        ><img v-if="aIcon" ref="aImg" :src="aIcon" alt="" aria-hidden="true" draggable="false" class="zelda-pad-icon zelda-pad-icon--big"></button>
       </div>
     </template>
     <div v-else-if="confirmReset" class="zelda-deck-paused">
@@ -2385,6 +2385,9 @@ onBeforeUnmount(() => {
   height: 100%;
   background: #0b0616;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   image-rendering: pixelated;
 }
 
@@ -2422,6 +2425,9 @@ onBeforeUnmount(() => {
   /* Neon Shrine's letters and hard edges; round pads, like a SNES pad. */
   font-family: var(--font-pixel);
   -webkit-font-smoothing: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* The pause buttons sit centred across the bottom. */
@@ -2483,6 +2489,7 @@ onBeforeUnmount(() => {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
 .zelda-mini { z-index: 1; }
@@ -2543,6 +2550,7 @@ onBeforeUnmount(() => {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
 .zelda-page-prism:focus { outline: none; }
@@ -2560,6 +2568,7 @@ onBeforeUnmount(() => {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
 .zelda-page-cell:disabled { cursor: default; }
@@ -2599,6 +2608,7 @@ onBeforeUnmount(() => {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
   background: rgba(11, 6, 22, 0.35);
 }
@@ -2686,6 +2696,11 @@ onBeforeUnmount(() => {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
 }
 
 .zelda-pad-icon--big {
