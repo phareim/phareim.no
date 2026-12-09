@@ -97,6 +97,8 @@ export const STILLSAND: MapDef = {
     // its middle at (45.5, 14); its drawn doorway sits over the door tile (5, the Puzzle Lab) at (45, 15), the quartz
     // at its apex catching the light.
     prop('stillsand_pyramid', 45.5, 14, { cover: { x: 41, y: 12, w: 9, h: 4 }, lights: [light('gold', 2.4, 0.45, { z: 6, anim: 'pulse' })] }),
+    prop('stillsand_warden_colossus', 14.0, 27.5, at(11, 25, 6, 4)),
+    prop('stillsand_sundial', 80.5, 15.5, at(78, 13, 5, 4)),
     // The realm's arch over the gate road, lit at night.
     prop('gate_stillsand_ew_off', 3.5, 12.5, { night: 'gate_stillsand_ew_on', shadow: { tall: 1.6, wide: 0.35, deep: 1.2 } }),
     // THE RIBS: the stone bird's rib pairs arching over the Bone Road, each over its two pillars (I, x 7..17), their

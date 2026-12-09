@@ -149,6 +149,8 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
 - *Monster Book (`BOOK` tab, default key `B`)*: `bestiary.ts` (catalog + boss veteran-save backfill), `kills.ts` (lightweight engine kill tracking kept separate from `world/core.ts` to preserve `/` bundle budget), `render/bookPage.ts` (filterable `ALL`/`FOES`/`BOSS` grid + portrait/lore detail panel in both 8-bit and 16-bit dresses), `bookShell.ts`, and `BookPageButtons.vue`. Clickable top menu tabs let mouse/touch players switch directly between `ITEMS`, `MOVES`, `MAP`, `BOOK`, `LOG`, and `KEYS`.
 - *Tests*: `tests/zelda-book-page.test.mjs`, `tests/zelda-new-combat.test.mjs`, and `tests/zelda-wild-monsters.test.mjs`. Generate a hero contact sheet with `node scripts/zelda-lab/hero-poses.mjs sheet /tmp/hero-poses.png`.
 
+**Massive zone monuments** (2026-12-09). Every zone in the world carries 3–5 massive Nano Banana 3 environmental monuments (171–356 px × 178–316 px, 32 placed across all 10 zones plus 2 stateful `lit` story variants = 34 renders), baked into each zone's pinned iso art pack (`coast`, `wildwood`, `seter`, `fjord`, `sporelight`, `stillsand`, `rerun`, `quarry`, `fogstage`, `underglow`). Visual dressing (`MONUMENT_STYLES`) and purely scenic/arch landmarks (`MAP_MONUMENTS`) live in `render/iso/monuments.ts` (merged via `allIsoLandmarks` in `render/iso/view.ts`) outside `world/core.ts` so the `/` world bundle stays under `62,000 B` gz; ground-colliding monuments keep minimal `solid` anchors in `world/*.ts` with Classic 8-bit stand-ins in `render/standIns.ts`. `PROP_COLS` in `render/iso/props.ts` was widened from `8` to `16` (`1280 px` wide prop atlas) so every realm atlas fits well under `2048 px` tall. Generate, bake, and splice with `scripts/zelda-lab/nb3-monuments.mjs` and `scripts/zelda-lab/lib/monument_bake.py`; verified by `tests/zelda-monuments.test.mjs`.
+
 **Views** (2026-10-07; engines and values 2026-11-11). The game can
 be shown in more than one way, and the player can change it in the middle of
 a room. The state, the engine and the world are the same; a view is how
@@ -1708,11 +1710,12 @@ classic picture. `/?view=<id>` asks for one.
   depth byte holds ±32 px), and the town now fetches their pack (about 60 KB); the eight keyboard directions are the
   eight world directions, so walking along a wall takes two keys. Not
   measured on a phone: the lab's GPU is software.
-- **The art packs** (`iso/artPack.ts`, `iso/artPng.ts`, `iso/artIndex.ts`; ART-PLAN phase 3b, 2026-11-26).
-  The stalls, the machines and every realm's kit (with its realm's gate arches) are not TS: each is an art
-  pack in the fixer art library (project `neon-shrine`, asset `neon-shrine-pack-<group>`), thirteen in all
-  (`stalls`, `machines`, `coast`, `fjord`, `fogstage`, `landing`, `meadow`, `quarry` for Lumenby, `rerun`,
-  `seter`, `sporelight`, `stillsand`, `underglow`). A pack is two RGBA8 PNGs: `albedo.png` (the colour, and
+- **The art packs** (`iso/artPack.ts`, `iso/artPng.ts`, `iso/artIndex.ts`; ART-PLAN phase 3b, 2026-11-26; updated 2026-12-09).
+  The base things, the stalls, the machines and every realm's kit (with its realm's gate arches and massive zone
+  monuments) are not TS: each is an art pack in the fixer art library (project `neon-shrine`, asset
+  `neon-shrine-pack-<group>`), fifteen in all (`things`, `stalls`, `machines`, `coast`, `wildwood`, `fjord`,
+  `fogstage`, `landing`, `meadow`, `quarry` for Lumenby, `rerun`, `seter`, `sporelight`, `stillsand`,
+  `underglow`). A pack is two RGBA8 PNGs: `albedo.png` (the colour, and
   the px's depth in the alpha: at least 1 where drawn, 0 where clear) and `normal.png` (which way the px
   faces, and its glow in the alpha), pieces shelf-packed in sorted-id order, a `like` frame expanded to its
   own px; and an index file (rects, anchors, `src`, `drawn`) for the tools. The files are named by their

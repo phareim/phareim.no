@@ -360,9 +360,10 @@ export const UNDERGLOW2: MapDef = {
     prop('underglow_shards_0', 3.5, 4.5, at(3, 4)),
     prop('underglow_shards_1', 5.5, 9.5, at(5, 9)),
     prop('underglow_shards_0', 13.5, 8.5),
-    prop('underglow_shards_1', 20.5, 3.5),
-    prop('underglow_shards_0', 24.5, 2.5),
+    prop('underglow_shards_1', 18.5, 3.5),
+    prop('underglow_shards_0', 26.5, 2.5),
     prop('underglow_shards_1', 27.5, 10.5),
+    prop('underglow_broadcast_dish', 6.5, 20.5, at(4, 19, 5, 3)),
     prop('underglow_shards_0', 41.5, 8.5, at(41, 8)),
     prop('underglow_shards_1', 37.5, 2.5, at(37, 2)),
     // The masts: dead, crackling with static, tuned.
@@ -535,6 +536,7 @@ export const UNDERGLOW3: MapDef = {
     ...([[37, 14, 6], [42, 21, 5], [45, 16, 4], [36, 19, 5.5]] as const).map(([x, y, fps]) =>
       prop('torch', x + 0.5, y + 0.5, { ...at(x, y), motion: cycle(3, fps), lights: [light('gold', 3, 0.8, { z: 0.9, anim: 'fire' })] })),
     // The herd.
+    prop('underglow_arcade_titan', 23.5, 3.5, at(21, 2, 5, 2)),
     jukebox(20, 3, 2), jukebox(26, 3, 1.5), jukebox(19, 8, 1), jukebox(27, 7, 2.5), jukebox(24, 9, 1.2),
     // The Sun Below, and the cyan stick by it.
     prop('underglow_sun', 24, 21, { motion: cycle(2, 1), lights: [light('gold', 6.5, 0.9, { z: 1.2, anim: 'pulse' }), light('cream', 2.4, 0.8, { z: 0.4 })] }),

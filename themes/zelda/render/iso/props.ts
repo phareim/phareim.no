@@ -804,8 +804,8 @@ export const BUILD: Record<PropKind, (b: RichSolids) => void> = {
 
 let built: PropAtlas | null = null
 
-/** Cells to a row of the atlas: it stays narrower than the smallest texture a WebGL2 device promises. */
-export const PROP_COLS = 8
+/** Cells to a row of the atlas (16 × 80 = 1280 px): well within WebGL2's 2048 px minimum while leaving room for massive zone monuments. */
+export const PROP_COLS = 16
 
 /** Every thing in a grid, a cell each. */
 export function buildProps(): PropAtlas {

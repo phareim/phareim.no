@@ -36,7 +36,7 @@ export const PORCH = [light('gold', 2, 0.6, { z: 0.6, dy: 1.8 })]
 /** The tiles a thing stands on, solid to walkers (`IsoLandmark.solid`): w × h from tile (x, y). */
 export const at = (x: number, y: number, w = 1, h = 1) => ({ solid: { x, y, w, h } })
 
-const GATE_REALMS = new Set(['lumenby', 'seterfell', 'sporelight', 'stillsand', 'fogstage', 'rerun'])
+const GATE_REALMS = /* @__PURE__ */ new Set(['lumenby', 'seterfell', 'sporelight', 'stillsand', 'fogstage', 'rerun'])
 
 function buildPresets(): { camp: IsoLandmark[]; scenery: Record<string, Record<string, IsoLandmark[]>> } {
   const camp: IsoLandmark[] = [

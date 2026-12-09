@@ -128,6 +128,8 @@ export const SPORELIGHT: MapDef = {
     prop('meadow_hay_large', 43.5, 5.5, at(43, 5)),
     prop('meadow_hay_small', 44.6, 7.4, at(44, 7)),
     // The Clinker: the smelting fire the dancers' bellows keep hot, the cook fire, the van, the tents.
+    prop('sporelight_smelter', 12.5, 6.5, at(10, 5, 5, 3)),
+    prop('sporelight_carapace', 72.0, 18.5, at(69, 16, 6, 4)),
     prop('bonfire', 13.5, 9.6, { motion: cycle(3, 6), lights: [light('fire', 3.4, 0.85, { z: 0.6, anim: 'fire' })], ...at(13, 9) }),
     prop('campfire', 7.5, 12.5, { motion: cycle(3, 6), lights: [light('fire', 2.2, 0.6, { z: 0.3, anim: 'fire' })] }),
     prop('camp_tripod', 7.5, 12.5),

@@ -10,7 +10,7 @@ import { repo } from './artpack.mjs'
 export const GATE_REALM = { fogstage: 'fogstage', rerun: 'rerun', sporelight: 'sporelight', stillsand: 'stillsand', quarry: 'lumenby', seter: 'seterfell' }
 
 /** The realm kits by their module in frontierArt/ (each a pack of the same name), in pin order. */
-export const KIT_GROUPS = ['coast', 'fjord', 'fogstage', 'landing', 'meadow', 'quarry', 'rerun', 'seter', 'sporelight', 'stillsand', 'underglow']
+export const KIT_GROUPS = ['coast', 'wildwood', 'fjord', 'fogstage', 'landing', 'meadow', 'quarry', 'rerun', 'seter', 'sporelight', 'stillsand', 'underglow']
 
 /** Every pack, in the order artIndex.ts lists them: part 23/roadside things, part 26's stalls, part 25's machines, the realm kits. */
 export const GROUPS = ['things', 'stalls', 'machines', ...KIT_GROUPS]

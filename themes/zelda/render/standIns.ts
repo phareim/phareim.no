@@ -22,17 +22,17 @@ export type StandIn = 'crate' | 'post' | 'cap' | 'capTeal' | 'capViolet' | 'capB
   | 'sofa' | 'sofaL' | 'sofaR' | 'bench' | 'benchL' | 'benchR' | 'shelf' | 'potted' | 'table'
 
 const KINDS: Array<[RegExp, StandIn]> = [
-  [/mushroom_large_teal/, 'capBigTeal'],
+  [/mushroom_large_teal|mothercap/, 'capBigTeal'],
   [/mushroom_large_violet/, 'capBigViolet'],
   [/mushroom.*_teal/, 'capTeal'],
   [/mushroom.*_violet/, 'capViolet'],
   [/mushroom/, 'cap'],
   [/varde/, 'varde'],
-  [/island|grazer|troll/, 'stone'],
-  [/headframe/, 'frameM'],
+  [/island|grazer|troll|glacier|geode|carapace|colossus|sundial|gorge_titan/, 'stone'],
+  [/headframe|derrick|water_tower/, 'frameM'],
   [/tent/, 'tent'],
   [/fountain/, 'basin'],
-  [/camp_?fire|bonfire/, 'fire'],
+  [/camp_?fire|bonfire|smelter|kiln/, 'fire'],
   [/torch/, 'torch'],
   [/shards/, 'crystal'],
   [/tank/, 'tank'],
@@ -40,7 +40,7 @@ const KINDS: Array<[RegExp, StandIn]> = [
   [/sandbags/, 'sacks'],
   [/spotlight/, 'lamp'],
   [/lens/, 'lens'],
-  [/rerun_screen/, 'screen'],
+  [/rerun_screen|arcade_titan/, 'screen'],
   [/station_wagon/, 'car'],
   [/^van$/, 'van'],
   [/meadow_hay/, 'hay'],
@@ -53,13 +53,13 @@ const KINDS: Array<[RegExp, StandIn]> = [
   [/meadow_mill/, 'mill'],
   [/flamingo/, 'flamingo'],
   [/mailbox/, 'mailbox'],
-  [/waystone/, 'waystone'],
+  [/waystone|proscenium/, 'waystone'],
   [/^sofa/, 'sofa'],
   [/^bench/, 'bench'],
   [/^shelf/, 'shelf'],
   [/^plant$/, 'potted'],
   [/table_records/, 'table'],
-  [/sprinkler|mast/, 'post'],
+  [/sprinkler|mast|dish/, 'post'],
 ]
 
 /** The stand-in for tile `i` of `n` along a landmark's width (a tent two wide has a left and a right half; a headframe three a left, a middle and a right; a basin two by two its four quarters). */

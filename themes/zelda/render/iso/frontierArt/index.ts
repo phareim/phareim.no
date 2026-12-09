@@ -14,6 +14,7 @@ const PACK_OF: Record<string, string> = {
   meadow: 'meadow',
   landing: 'landing',
   coast: 'coast',
+  wildwood: 'wildwood',
 }
 
 /**

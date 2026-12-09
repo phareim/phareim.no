@@ -148,6 +148,8 @@ export const RERUN: MapDef = {
     // Stage 2 note: `rerun_screen` is currently baked as a 1×5 N-S slab showing its +x (east) face; wait for a
     // redrawn SE-facing screen sprite (and north- or west-edge lot flip) before moving this footprint or door `g`.
     prop('rerun_screen', 76.5, 10.5, { ...at(76, 8, 1, 5), shadow: { tall: 2.1, wide: 0.35, deep: 2.1 } }),
+    prop('rerun_static_dish', 66.5, 25.5, at(64, 24, 5, 3)),
+    prop('rerun_water_tower', 68.0, 4.0, at(66, 3, 4, 2)),
     ...[[64, 6], [64, 9], [64, 12], [68, 6], [68, 9], [68, 15], [72, 6], [72, 9], [72, 12]].map(([x, y]) => prop('rerun_station_wagon', x + 0.75, y + 0.65, at(x, y, 2))),
     prop('speaker', 72.5, 16.5, at(72, 16)),
     prop('speaker', 75.5, 16.5, at(75, 16)),

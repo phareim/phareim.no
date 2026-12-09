@@ -54,6 +54,7 @@ import { BVERT, createEngine, LVERT, VERT, type Engine, type Look } from './engi
 import { rgb } from './gl'
 import { ensureFolkPack, folkMix, folkPackSettled, folkPacksForMap, folkRouter, folkTop } from './folk'
 import { furnitureAt, hasThing, LANDMARKS, thingKey, thingsKit, withThings } from './things'
+import { allIsoLandmarks } from './monuments'
 import { machineArt, machineKit, machineLooks, MACHINE_SCREENS, screenFit, withMachines } from './machines'
 import { kitsFor, realmArt as realmKit } from './frontierArt'
 import { buildFlora, floraWithVisitor, stepFlora, type FloraAtlas, type FloraKind, type FloraLook } from './flora'
@@ -1006,7 +1007,7 @@ export default function isoView(kit: Kit): View {
       covered.clear()
       propped.clear()
       const sprites = propAtlas!.sprites
-      for (const { art, cover, solid, motion } of def.isoLandmarks ?? []) {
+      for (const { art, cover, solid, motion } of allIsoLandmarks(def)) {
         if (!(cover || solid) || !Object.prototype.hasOwnProperty.call(sprites, thingKey(motion && !motion.bob ? `${art}_0` : art))) continue
         if (cover) for (let y = cover.y; y < cover.y + cover.h; y++) {
           for (let x = cover.x; x < cover.x + cover.w; x++) covered.add(y * m.w + x)
@@ -1760,8 +1761,8 @@ export default function isoView(kit: Kit): View {
       const id = lm.bob ? lm.id : `${lm.id}_${frame}`
       if (hasThing(id)) stand(thingKey(id), lm.x, lm.y, px, rise, lm.bob ? frame / (T * DENSITY) : 0)
     }
-    if (drawn) for (const lm of def.isoLandmarks ?? []) {
-      if (lm.x < R.x - 9 || lm.x > R.x + R.w + 9 || lm.y < R.y - 9 || lm.y > R.y + R.h + 10) continue
+    if (drawn) for (const lm of allIsoLandmarks(def)) {
+      if (lm.x < R.x - 9 || lm.x > R.x + R.w + 9 || lm.y < R.y - 9 || lm.y > R.y + R.h + 12) continue
       const tx = Math.floor(lm.x)
       const ty = Math.floor(lm.y)
       if (!inRoom(tx, ty)) continue

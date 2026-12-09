@@ -96,6 +96,7 @@ export const WILDWOOD: MapDef = {
     { name: 'WILDWOOD SHORE', x: 62, y: 0, w: 22, h: 52, entry: 'town' },
   ],
   // By the gates (gates.ts), in the isometric view: a neon waymark naming the realm past each one.
+  kits: ['wildwood'],
   isoLandmarks: [
     { art: 'waymark_lumenby_n', x: 41.4, y: 2.4, motion: { frames: 2, fps: 0.75 } },
     { art: 'waymark_fogstage_w', x: 2.6, y: 19.3, motion: { frames: 2, fps: 0.75 } },
