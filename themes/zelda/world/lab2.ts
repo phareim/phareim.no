@@ -299,7 +299,7 @@ export const DEEP1: MapDef = {
     Q: { ent: { t: 'enemy', kind: 'deepseek', once: 'deepseek' } },
     d: { ent: { t: 'enemy', kind: 'drone' } },
     h: { ent: { t: 'enemy', kind: 'hound' } },
-    a: { tile: '~', ent: { t: 'enemy', kind: 'bat' } },
+    a: { tile: '~', ent: { t: 'enemy', kind: 'floater' } },
     // The letter floor: D A W N / S U N K / M O O N — the word is DUSK.
     '1': letter('D'), '2': letter('A'), '3': letter('W'), '4': letter('N'), '5': letter('S'),
     '6': letter('U'), '7': letter('K'), '8': letter('M'), '9': letter('O'),
@@ -383,7 +383,7 @@ export const DEEP2: MapDef = {
     '0': { ent: { t: 'item', id: 'deep.container', item: 'heartContainer', appear: { flag: 'gemini' } } },
     d: { ent: { t: 'enemy', kind: 'drone' } },
     h: { ent: { t: 'enemy', kind: 'hound' } },
-    z: { ent: { t: 'enemy', kind: 'hound' } },
+    z: { ent: { t: 'enemy', kind: 'glitch' } },
     s: NOTE(['THE AIR HERE TASTES OF BATTERIES. THE WALLS BREATHE.', 'SOMEONE HAS SCRATCHED: WE ARE UNDER THE LAB. WE ARE ALSO SOMEWHERE ELSE.']),
     r: NOTE(['A SIGN, UPSIDE DOWN: GATE ANTECHAMBER. CHECK THE RELAY.']),
   },

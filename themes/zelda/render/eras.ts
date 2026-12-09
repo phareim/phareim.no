@@ -572,6 +572,11 @@ export function pencilHand(g: G, c: string, x: number, y: number, size = 1, flip
 
 function blank(k: SideKit, z: Rect) {
   boxed(k, z, (g, x, y, w, h) => {
+    const img = backdropImage('weaver')
+    if (img) {
+      drawBackdropImage(g, img, x, y, w, h, k.cx, k.cy, k.vw, k.vh, z, { color: '#141822', alpha: 0.2 })
+      return
+    }
     const floor = y + h - 3 * T
     const visTop = Math.max(y, 0)
     // Tactile dark slate projection cloth with subtle radial projector glow from above.

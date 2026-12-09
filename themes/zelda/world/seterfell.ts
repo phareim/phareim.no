@@ -183,9 +183,9 @@ export const SETERFELL: MapDef = {
     // The way down into THE ECHO BARROW, in the little garden south of a small mound, and its sign.
     '4': { ent: { t: 'warp', to: 'echobarrow', entry: 'start' }, tile: '>' },
     '0': sign('THE ECHO BARROW.\nKNOCK, AND IT KNOCKS FIRST.'),
-    '6': { ent: { t: 'enemy', kind: 'blob' } },
-    '7': { ent: { t: 'enemy', kind: 'hound' } },
-    '8': { ent: { t: 'enemy', kind: 'bat' } },
+    '6': { ent: { t: 'enemy', kind: 'trollkin' } },
+    '7': { ent: { t: 'enemy', kind: 'boar' } },
+    '8': { ent: { t: 'enemy', kind: 'tusse' } },
     '9': { ent: { t: 'enemy', kind: 'sentry' } },
     // A tough sentry on the spur to the heart-piece chute.
     '!': { tile: ',', ent: { t: 'enemy', kind: 'sentry', tough: true } },

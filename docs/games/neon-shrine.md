@@ -142,15 +142,12 @@ deck, audio, saves, pause menu, exits, navigation lock; `aPad.ts` the A pad's pi
 three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
 `/api/leaderboard` without a player id; offline it keeps the KNG joke).
 
-**Combat art.** Both views quantise the sword sweep to sixteen angles
-(`render/bladeAngles.ts`). The small foes have dedicated hurt frames in both
-atlases, with a separate back frame for the knight. Cyan and gold impact
-stars and fading slash marks are registered for the combat effects. Small
-animals appear around nearby water, flowers, trees and lights. The combo,
-roll, six-frame run, held charge and stagger have classic and isometric
-frames for the combat rework. The modelled figure also supports backhand,
-lunge and roll. Generate a contact sheet with
-`node scripts/zelda-lab/hero-poses.mjs sheet /tmp/hero-poses.png`.
+**Combat art, hero moves, wild monsters & Monster Book** (2026-12-09).
+- *Hero poses & combat patterns*: Both views quantise the sword sweep to sixteen angles (`render/bladeAngles.ts`), with 7 extra hero poses across all 48 shapes (`idle_blink`, `idle_look`, `idle_ready`, `push_1`, `hop`, `dive`, `atk_up`; expressive idle breathing, low-HP sweat, snow-biome shiver + breath puff). Six expanded combat patterns live in `engine/hero.ts`, `engine/moves.ts`, `engine/echo.ts`, and `engine/side.ts`: **Heavy Cleave** (delayed 3rd hit with `CLEAVE_RING` shockwave), **Parry Riposte** (counter-cut after `THE NO` refusal or during `SLIP` edge), **Lance Thrust** (Roll from full sword charge), **Super Whirl** (hold A `>= 1.15s` for a 2-turn double spin), **Echo Resonance** (bonus damage + burst when Hero and Echo strike the same foe in one lap), and **Side-View Rising Uppercut** (midair `Up + A` once-per-jump lift).
+- *Nano Banana 3 16-bit art packs*: Three pinned `media.fixer.ink` folk atlases (`bosses-frontier`, `frontier-foes`, `monsters-wild` in `render/iso/folkPack.ts`) plus two side-view backdrops (`weaver`, `actsky` in `render/backdropPack.ts`) supply 2× 16-bit art across isometric and side views. Generate or repack with `scripts/zelda-lab/nanobanana.mjs` (`'3'` alias) and `scripts/zelda-lab/nb3-pack.mjs`.
+- *Wild monster expansion*: 36 regular monster species + 22 bosses/minibosses (58 killable species live across the biomes; 27 new/promoted species in `engine/wildFoes.ts` and `render/spritesExpandedFoes.ts` with distinct behaviours, armour/phase/flip/shock/underground rules, and floor stencils).
+- *Monster Book (`BOOK` tab, default key `B`)*: `bestiary.ts` (catalog + boss veteran-save backfill), `kills.ts` (lightweight engine kill tracking kept separate from `world/core.ts` to preserve `/` bundle budget), `render/bookPage.ts` (filterable `ALL`/`FOES`/`BOSS` grid + portrait/lore detail panel in both 8-bit and 16-bit dresses), `bookShell.ts`, and `BookPageButtons.vue`. Clickable top menu tabs let mouse/touch players switch directly between `ITEMS`, `MOVES`, `MAP`, `BOOK`, `LOG`, and `KEYS`.
+- *Tests*: `tests/zelda-book-page.test.mjs`, `tests/zelda-new-combat.test.mjs`, and `tests/zelda-wild-monsters.test.mjs`. Generate a hero contact sheet with `node scripts/zelda-lab/hero-poses.mjs sheet /tmp/hero-poses.png`.
 
 **Views** (2026-10-07; engines and values 2026-11-11). The game can
 be shown in more than one way, and the player can change it in the middle of

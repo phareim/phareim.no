@@ -198,7 +198,7 @@ export function createKeysShell(o: KeysShellHooks) {
         // Beside each other: across to the same row of the other section.
         const half = ACTIONS.filter(a => a.section === 'PLAY').length
         if (dx > 0 && cursor < half) moveTo(Math.min(RESET - 1, cursor + half))
-        else if (dx < 0 && cursor >= half && cursor < RESET) moveTo(cursor - half)
+        else if (dx < 0 && cursor >= half && cursor < RESET) moveTo(Math.min(half - 1, cursor - half))
       } else {
         // One column: left and right turn the page.
         const row = pages[pageOf(cursor) + dx]?.[0]

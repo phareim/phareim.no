@@ -5,7 +5,7 @@
  * Read-only on the game state.
  */
 import type { Enemy, GameState, MapDef, MapState, Rect, TileChar, World } from '../types'
-import { HERO_R, ROLL_TIME, SPIN_TIME, TILE, WINDUP } from '../types'
+import { HERO_R, KNOCK_TIME, ROLL_TIME, SPIN_TIME, TILE, WINDUP } from '../types'
 import { has, mapInfo } from '../engine/map'
 import { swingDur } from '../engine/hero'
 import { PLATFORM, TILE_INFO } from '../world/tiles'
@@ -315,26 +315,51 @@ function hero(k: SideKit, s: GameState) {
   const onLadder = !!sd?.ladder
   let name = 'hero_side_0'
   if (h.spin) {
-    flip = Math.floor((h.spin.t / SPIN_TIME) * 4) % 2 === (face === 'left' ? 0 : 1)
+    const dur = h.spin.super ? SPIN_TIME * 1.45 : SPIN_TIME
+    const turns = h.spin.super ? 2 : 1
+    flip = Math.floor((h.spin.t / dur) * 4 * turns) % 2 === (face === 'left' ? 0 : 1)
     k.heroPut('hero_side_atk', x, feet, flip, false)
     k.spin(x, feet - 7)
     return
   }
-  if (h.act === 'roll' && h.roll) name = `hero_side_roll_${Math.floor(Math.min(0.999, h.roll.t / ROLL_TIME) * 4)}`
-  else if (h.act === 'get') name = 'hero_get'
-  else if (h.act === 'hurt') name = 'hero_side_hurt'
-  else if (sw) {
+  let sx = 1
+  let sy = 1
+  if (h.act === 'roll' && h.roll) {
+    name = `hero_side_roll_${Math.floor(Math.min(0.999, h.roll.t / ROLL_TIME) * 4)}`
+    if (h.roll.t < 0.06) { sx = 1.1; sy = 0.88 }
+  } else if (h.act === 'get') name = 'hero_get'
+  else if (h.act === 'hurt') {
+    name = h.actT >= KNOCK_TIME * 0.5 ? 'hero_side_stagger' : 'hero_side_hurt'
+    if (h.actT < 0.08) { sx = 1.12; sy = 0.88 }
+  } else if (sw) {
     const p = sw.t / swingDur(sw)
-    name = p < WINDUP ? 'hero_side_atk_wind' : sw.n === 1 ? 'hero_side_atk_back' : sw.n === 2 ? (p < 0.7 ? 'hero_side_atk_lunge' : 'hero_side_atk_land') : 'hero_side_atk'
-  } else if (sd?.dive) name = 'hero_side_carry_0'
-  else if (onLadder) name = Math.floor(h.walkT * 6) % 2 ? 'hero_side_carry_0' : 'hero_side_push'
-  else if (sd && !sd.ground) name = sd.vy < 0 ? 'hero_side_run_2' : 'hero_side_carry_0'
-  else if (charging) name = 'hero_side_charge'
+    if (sw.dir === 'up') name = p < WINDUP ? 'hero_side_atk_wind' : 'hero_side_atk_up'
+    else if (sw.cleave) name = p < WINDUP ? 'hero_side_atk_up' : p < 0.65 ? 'hero_side_dive' : 'hero_side_atk_land'
+    else if (sw.riposte) name = p < WINDUP ? 'hero_side_atk_wind' : 'hero_side_atk_lunge'
+    else name = p < WINDUP ? 'hero_side_atk_wind' : sw.n === 1 ? 'hero_side_atk_back' : sw.n === 2 ? (p < 0.7 ? 'hero_side_atk_lunge' : 'hero_side_atk_land') : 'hero_side_atk'
+    if (p < WINDUP) { sx = 1.06; sy = 0.94 }
+    else if (p < WINDUP + 0.28) { sx = 0.94; sy = 1.08 }
+  } else if (sd?.dive) {
+    name = 'hero_side_dive'
+    sx = 0.92; sy = 1.1
+  } else if (onLadder) name = Math.floor(h.walkT * 6) % 2 ? 'hero_side_carry_0' : 'hero_side_push'
+  else if (sd && !sd.ground) {
+    name = sd.vy < -1.5 ? 'hero_side_hop' : sd.vy > 3.5 ? 'hero_side_dive' : 'hero_side_hop'
+    if (sd.vy < -5) { sx = 0.92; sy = 1.1 }
+  } else if (charging) name = 'hero_side_charge'
   else if (Math.abs(h.vx) > 0.5) name = Math.abs(h.vx) >= 4.5 ? `hero_side_run_${Math.floor(h.walkT * 12) % 6}` : `hero_side_${[1, 0, 2, 0][Math.floor(h.walkT * 8.5) % 4]}`
-  else if (!reduced && Math.floor(time / 0.7) % 2 === 1) name = 'hero_side_idle_1'
+  else if (!reduced) {
+    const nearFoe = s.inv.sword && s.map.enemies.some(e => !e.dead && !e.away && !e.calm && e.cell === s.zoneIndex && Math.hypot(e.x - h.x, e.y - h.y) < 5.5)
+    const c = time % 7.4
+    const blink = (c >= 1.8 && c < 1.94) || (c >= 4.9 && c < 5.04) || (c >= 5.18 && c < 5.30)
+    if (blink) name = 'hero_side_idle_blink'
+    else if (nearFoe || s.lens?.up) name = 'hero_side_idle_ready'
+    else if (c >= 3.2 && c < 4.0) name = 'hero_side_idle_look'
+    else if (Math.floor(time / 0.7) % 2 === 1) name = 'hero_side_idle_1'
+  }
   const armed = !!sw || charging
   if (armed && !sw) k.blade(x, feet - 7)
-  k.heroPut(name, x, feet, flip, onLadder)
+  k.heroPut(name, x, feet, flip, onLadder, false, sx, sy)
   if (sd?.dive) {
     diveStreak(k.g, x, feet, time, reduced)
     lights.push({ x: h.x, y: h.y + 0.5, r: 2.3, color: '#2ff3ff', a: 0.85 })

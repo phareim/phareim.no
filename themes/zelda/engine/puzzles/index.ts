@@ -19,7 +19,7 @@ import { HERO_R, PUSH_TIME, roomed } from '../../types'
 import { TILE_INFO, isIron } from '../../world/tiles'
 import { WEIGHT_PLATES, isMirror } from '../../world/puzzles'
 import { STATS } from '../spawn'
-import { BIG, footing, hitEnemy, hurtHero, killEnemy, type Ctx } from '../combat'
+import { BIG, footing, hitEnemy, hurtHero, killEnemy, recordKill, type Ctx } from '../combat'
 import { cellDef, cellIndex, cellRect, circleBlocked, circleOnTile, condMet, has, moveCircle, setFlag, solidTile, tileAt } from '../map'
 import { dirVec, nextId, toDir } from '../util'
 import { echoOnTile } from '../echo'
@@ -358,8 +358,9 @@ export function knockHazard(c: Ctx, e: Enemy): boolean {
     e.dead = true
     e.knock = null
     if (e.once) setFlag(c.s, e.once)
+    const first = recordKill(c, e)
     c.ev.push({ type: 'fall' })
-    c.ev.push({ type: 'kill', x: e.x, y: e.y, kind: e.kind })
+    c.ev.push({ type: 'kill', x: e.x, y: e.y, kind: e.kind, ...(first ? { first: true } : {}) })
     return true
   }
   if (t === 'x') {
@@ -712,7 +713,8 @@ function drown(c: Ctx, tx: number, ty: number) {
     if (Math.floor(e.x) !== tx || Math.floor(e.y) !== ty) continue
     e.dead = true
     if (e.once) setFlag(c.s, e.once)
-    c.ev.push({ type: 'kill', x: e.x, y: e.y, kind: e.kind })
+    const first = recordKill(c, e)
+    c.ev.push({ type: 'kill', x: e.x, y: e.y, kind: e.kind, ...(first ? { first: true } : {}) })
   }
 }
 

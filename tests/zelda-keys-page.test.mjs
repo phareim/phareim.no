@@ -237,19 +237,19 @@ test('the KEYS page lays out on every screen, and the play picture names no key 
     if (scr.short && scr.w === 360) assert.ok(Math.min(...pagesSeen) > 1, `${size}: pages`)
   }
 
-  // The tabs at 360 wide, four (the deck's) and five.
+  // The tabs at 360 wide, five (the deck's) and six.
   for (const dpr of [2, 3]) for (const density of [1, 2]) for (const keys of [Z.TOUCH_KEYS, Z.KEYBOARD_KEYS, { ...Z.KEYBOARD_KEYS, menu: { ...Z.KEYBOARD_KEYS.menu, map: 'L SHIFT' } }]) {
     const { vw, vh } = grid({ w: 360, h: 640, dpr }, density)
     const F = Z.hudFont(density === 2 ? Z.HIRES_WINDOW_SKIN : Z.NEON_SKIN)
     const tabs = Z.menuTabs(F, vw, Z.menuTabsY(vh), keys)
-    assert.equal(tabs.length, keys.touch ? 4 : 5)
+    assert.equal(tabs.length, keys.touch ? 5 : 6)
     for (const [i, t] of tabs.entries()) {
       assert.ok(t.x >= 0 && t.x + t.w <= vw, `${vw} wide: ${t.label} at ${t.x}`)
       if (i) assert.ok(t.x - (tabs[i - 1].x + tabs[i - 1].w) >= 6, `${vw} wide: ${t.label} runs into ${tabs[i - 1].label}`)
     }
-    if (keys.menu?.map === 'L SHIFT') assert.deepEqual(tabs.map(t => t.label), ['ITEMS', 'MOVES', 'MAP', 'LOG', 'KEYS'])
+    if (keys.menu?.map === 'L SHIFT') assert.deepEqual(tabs.map(t => t.label), ['ITEMS', 'MOVES', 'MAP', 'BOOK', 'LOG', 'KEYS'])
   }
-  assert.deepEqual(Z.menuTabs(Z.hudFont(Z.NEON_SKIN), 320, 2, Z.KEYBOARD_KEYS).map(t => t.label), ['P ITEMS', 'N MOVES', 'M MAP', 'G LOG', 'H KEYS'])
+  assert.deepEqual(Z.menuTabs(Z.hudFont(Z.NEON_SKIN), 320, 2, Z.KEYBOARD_KEYS).map(t => t.label), ['P ITEMS', 'N MOVES', 'M MAP', 'B BOOK', 'G LOG', 'H KEYS'])
 
   // The play picture: the item box draws no letter, the corner holds no cap and its tag hangs right under the frame,
   // an exit's plate says its name alone (the touch deck's its TAP too).

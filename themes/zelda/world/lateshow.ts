@@ -35,7 +35,7 @@ import { joinCells } from './cells'
 const sign = (text: string): Mark => ({ tile: 'S', ent: { t: 'sign', lines: [text] } })
 const warp = (tile: 'D' | '>', to: string, entry: string): Mark => ({ tile, ent: { t: 'warp', to, entry } })
 const chest = (id: string, item: Extract<EntDef, { t: 'chest' }>['item'], big = false): Mark => ({ ent: { t: 'chest', id, item, ...(big ? { big: true } : {}) } })
-const foe = (kind: 'blob' | 'bat'): Mark => ({ ent: { t: 'enemy', kind } })
+const foe = (kind: 'blob' | 'bat' | 'crawler' | 'swooper'): Mark => ({ ent: { t: 'enemy', kind } })
 
 // ---------------------------------------------------------------------------
 // The booth: the one place seen from above
@@ -311,7 +311,7 @@ export const REEL1986: MapDef = {
     d: warp('D', 'showbooth', 'lens2'),
     r: warp('>', 'chase1986', 'start'),
     k: sign('BE KIND. REWIND. THIS ONE REWINDS ITSELF.'),
-    '2': foe('blob'),
+    '2': foe('crawler'),
     '6': chest('lateshow.piece', 'heartPiece'),
   },
 }
@@ -368,7 +368,7 @@ export const REEL2086: MapDef = {
     d: warp('D', 'showbooth', 'lens3'),
     f: warp('D', 'showbooth', 'lens3'),
     '3': chest('lateshow.key3', 'smallKey'),
-    '4': foe('bat'),
+    '4': foe('swooper'),
     '2': foe('blob'),
     '7': chest('lateshow.bigkey', 'bigKey', true),
   },

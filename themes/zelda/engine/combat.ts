@@ -5,6 +5,7 @@
 import type { DropKind, Enemy, EnemyKind, GameEvent, GameState, ItemId, WeightId, World } from '../types'
 import { FALCON, HERO_R, INVULN, KNOCK_SPEED, KNOCK_TIME, MAX_BITS, ORCA, ROLL_IFRAMES, TITAN, TOUGH, WEIGHTS } from '../types'
 import { STATS } from './spawn'
+import { bestiaryKeyOf } from '../kills'
 import { PARROT, parrotStruck } from './parrot'
 import { sycophantHit } from './bossSycophant'
 import { bardOpen, bardRule, bardStruck } from './bossBard'
@@ -18,6 +19,7 @@ import { heapRule, phiOpen } from './heapFoes'
 import { COPILOT, copilotStill } from './bossCopilot'
 import { golemCap, golemFell, golemOpen } from './bossGolem'
 import { maximizerCap, maximizerStruck } from './bossMaximizer'
+import { WILD_KINDS, wildFoeOnKill, wildFoeRule } from './wildFoes'
 import { WEAVER } from './bossWeaver'
 import { chance, clamp, nextId, rnd } from './util'
 import { addKeys, cellRect, circleBlocked, mapInfo, setFlag, type MapInfo } from './map'
@@ -239,6 +241,7 @@ export interface HitOpts {
  */
 export function burnFoe(c: Ctx, e: Enemy, dmg: number): boolean {
   if (e.dead || STATS[e.kind].invulnerable || (BIG.has(e.kind) && !LAMP_BURNS.has(e.kind))) return false
+  if (e.kind === 'wraith' && e.ai.mode === 'phase') { e.ai.mode = 'solid'; e.ai.t = 1.6; e.stun = 0.9 }
   // (Gold means open: a shut PHI takes no burn.)
   if (e.kind === 'phi' && !phiOpen(e)) { c.ev.push({ type: 'clank', x: e.x, y: e.y, white: true }); return false }
   // (The Benchmark Titan: open and BEAM not on either card; 1 damage, never stunned, clanks if closed or card-blocked.)
@@ -324,6 +327,26 @@ function hitEnemyAny(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number
 function hitEnemyPlain(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, src: HitSource, opt?: HitOpts): boolean {
   const special = bossRules(c, e, dmg, fromX, fromY, src, opt)
   if (special !== null) return special
+  if (WILD_KINDS.has(e.kind)) {
+    const heavy = !!opt?.finisher || !!opt?.crit || (opt?.stop ?? 0) >= 50
+    const rule = wildFoeRule(c, e, src, fromX, fromY, heavy)
+    if (rule === 'ignore') return false
+    if (rule === 'clank') {
+      c.ev.push({ type: 'clank', x: e.x, y: e.y })
+      turned(e, src, 0.2)
+      return false
+    }
+    if (rule === 'shock') {
+      if (own(src)) hurtHero(c, 1, e.x, e.y, true, true)
+      c.ev.push({ type: 'clank', x: e.x, y: e.y })
+      return false
+    }
+    if (rule === 'flip') {
+      c.ev.push({ type: 'discHit', x: e.x, y: e.y })
+      if (src === 'hook' || src === 'disc') return true
+      return damage(c, e, Math.max(1, dmg), fromX, fromY, opt)
+    }
+  }
   // A calm sentry struck or stunned turns angry for good, and goes for the hero as soon as it can.
   if (e.calm && !e.ai.angry) { e.ai.angry = true; e.ai.mode = 'alert'; e.ai.t = 0.45 }
   // A tough one that is stunned, or has just shaken a stun off, turns the disc and the hook away.
@@ -654,12 +677,24 @@ function damage(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, opt
   return true
 }
 
+/** Record a player-earned monster or boss kill in `GameState.kills` (`bestiary.ts`). Returns true on first discovery. */
+export function recordKill(c: Ctx, e: Enemy): boolean {
+  if (c.s.demo) return false
+  const key = bestiaryKeyOf(e)
+  if (!key) return false
+  const kills = c.s.kills ?? (c.s.kills = {})
+  const prev = kills[key] ?? 0
+  kills[key] = Math.min(999, prev + 1)
+  return prev === 0
+}
+
 export function killEnemy(c: Ctx, e: Enemy) {
   e.dead = true
   e.deathT = 0
   e.stagger = 0
   e.knock = null
-  c.ev.push({ type: 'kill', x: e.x, y: e.y, kind: e.kind })
+  const first = recordKill(c, e)
+  c.ev.push({ type: 'kill', x: e.x, y: e.y, kind: e.kind, ...(first ? { first: true } : {}) })
   if (e.once) setFlag(c.s, e.once)
   // A reward that waits on this fall and is to lie where it happened.
   for (const p of c.s.map.pickups) if (p.atFall && p.appear && 'flag' in p.appear && p.appear.flag === e.once) Object.assign(p, footing(c, e))
@@ -682,6 +717,7 @@ export function killEnemy(c: Ctx, e: Enemy) {
     return
   }
   if (e.carries === 'smallKey') { spawnDrop(c, e.x, e.y, 'key'); return }
+  wildFoeOnKill(c, e)
   rollDrop(c, e.x, e.y, 0.55)
 }
 

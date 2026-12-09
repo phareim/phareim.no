@@ -407,6 +407,47 @@ const RECIPES = {
     bladeArm: { hand: [0.1, 1.5, -2.5], layer: 'front' },
     offArm: { hand: [-0.1, 1.5, -2.5], layer: 'front' },
   },
+  // Expressive idle beats (face() blinks/glances/focuses the eyes; subtle stance motion).
+  idle_blink: { body: [0, 0], lean: [0, 0] },
+  idle_look: {
+    body: [0, 0], lean: [-0.5, 0.5],
+    bladeArm: { hand: [-0.1, -0.5, 0.5], layer: 'front' },
+    offArm: { hand: [0.1, 0.5, 0.5], layer: 'back' },
+  },
+  idle_ready: {
+    body: [0.5, -1.5], lean: [0.5, 0],
+    blade: { ankle: [1.5, 0], bend: 0.8 }, off: { ankle: [-1.5, 0], bend: 0.4 },
+    bladeArm: { hand: [0.15, 2.5, 1.5], layer: 'front' },
+    offArm: { hand: [-0.15, -1.5, 2], layer: 'back' },
+  },
+  // Animated push second step: leaning hard with opposite stride.
+  push_1: {
+    body: [1.5, -1.5], lean: [1.5, 0],
+    blade: { ankle: [-2.5, 0], bend: 0.5 }, off: { ankle: [3, 0], bend: 1.5 },
+    bladeArm: { hand: [0.1, 5.5, 3], layer: 'front' },
+    offArm: { hand: [-0.1, 5.5, 3], layer: 'front' },
+  },
+  // Poised aerial hop / side-view jump tuck (knees lifted, arms balanced).
+  hop: {
+    body: [0.5, 1.5], lean: [0.5, 0.5],
+    blade: { ankle: [1.5, 4.5], bend: 2.5, shoe: 'sole' }, off: { ankle: [-2.5, 3.5], bend: 2, shoe: 'sole' },
+    bladeArm: { hand: [0.15, 2.5, 4.5], layer: 'front' },
+    offArm: { hand: [-0.15, -2.5, 4], layer: 'back' },
+  },
+  // Streamlined stomp-dive / lance-thrust pose: tucked low driving blade downward/forward.
+  dive: {
+    body: [1.5, -2], lean: [2, -1],
+    blade: { ankle: [-1, 3.5], bend: 2.5, shoe: 'sole' }, off: { ankle: [-3, 2.5], bend: 2, shoe: 'sole' },
+    bladeArm: { hand: [0.1, 5, -1.5], layer: 'front' },
+    offArm: { hand: [-0.2, -3.5, 3.5], layer: 'back' },
+  },
+  // Overhead / upward sky-slash: blade arm lifted high sweeping above the crown.
+  atk_up: {
+    body: [0.5, 0.5], lean: [-0.5, 1],
+    blade: { ankle: [2, 0], bend: 0.5 }, off: { ankle: [-1.5, 0], bend: 0 },
+    bladeArm: { hand: [0.25, 2, 10], layer: 'over' },
+    offArm: { hand: [-0.15, -2, 2.5], layer: 'back' },
+  },
 }
 /** Which facings a recipe is drawn in (hurt: from behind only; heroArt.ts draws it from the front). */
 const FACINGS = { hurt: ['back'] }

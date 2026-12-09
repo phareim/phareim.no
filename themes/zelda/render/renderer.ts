@@ -16,14 +16,15 @@
  * light map.
  */
 import type { Dir, Enemy, GameEvent, GameState, ViewSide, World } from '../types'
-import { BOMB_FUSE, FALCON, FLIP_CHOP, KNOCK_TIME, ORCA, ROLL_TIME, SPIN_TIME, TEMPEST, TILE, WARP_TIME, WINDUP, roomed } from '../types'
+import { BOMB_FUSE, CLEAVE_WINDOW, FALCON, FLIP_CHOP, KNOCK_TIME, ORCA, ROLL_TIME, SPIN_TIME, SUPER_CHARGE_TIME, TEMPEST, TILE, WARP_TIME, WINDUP, roomed } from '../types'
 import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, heroZ, HOURS, mapDef, mapInfo, shardPos, swingAngle, swingDur, toughOpen, unseen } from '../engine/index'
 import { itemSpriteName } from './itemIcon'
 import { dayLook, nightOf, type DayLook } from './daylight'
 import { drawText, textWidth } from '../../base/pixel/font'
-import { CALLOUT_TIME, drawBanner, drawCallout, drawDialog, drawHud, drawMoves, drawPause, drawSlow, drawViewStrip, HIRES_WINDOW_SKIN, hudScale, NEON_SKIN, type Callout, type HudSkin, type MenuPage } from './hud'
+import { CALLOUT_TIME, drawBanner, drawCallout, drawDialog, drawHud, drawMoves, drawPause, drawSlow, drawViewStrip, HIRES_WINDOW_SKIN, hudFont, hudScale, menuTabs, menuTabsY, NEON_SKIN, type Callout, type HudSkin, type MenuPage } from './hud'
 import { drawMapPage, targetOnScreen } from './mapPage'
 import { drawItemsPage } from './itemsPage'
+import { drawBookPage, type BookFilter, type BookView } from './bookPage'
 import { drawLogPage, type ChangeLog } from './logPage'
 import { drawKeysPage, type KeysView } from './keysPage'
 import { shortKeys, type HudKeys } from '../keys'
@@ -154,6 +155,8 @@ export interface FrameUI {
   itemCursor?: number
   /** What the LOG page shows (`logPage.ts`): the change list, the page of it and the dev switch. */
   log?: { changes: ChangeLog; page: number; dev: boolean }
+  /** What the BOOK page shows (`bookPage.ts`): the filter, the page and the selected monster index. */
+  book?: BookView
   /** What the KEYS page shows (`keysPage.ts`): the rows with their keys' names, the cursor and what it waits for. */
   keysPage?: KeysView
   /** The keyboard's focus is on the MAP page's Prism button: the page rings the Prism in gold. */
@@ -167,6 +170,17 @@ export interface FrameUI {
 type CssBox = { x: number; y: number; w: number; h: number }
 export interface LogTargets { page: number; pages: number; older: CssBox | null; newer: CssBox | null; dev: CssBox }
 export interface KeysTargets { wide: boolean; pages: number[][]; rows: Array<{ index: number; box: CssBox }>; reset: CssBox | null; more: CssBox | null }
+export interface BookTargets {
+  page: number
+  pages: number
+  cols: number
+  perPage: number
+  filters: Array<{ id: BookFilter; active: boolean; box: CssBox }>
+  cards: Array<{ index: number; label: string; selected: boolean; box: CssBox }>
+  prev: CssBox | null
+  next: CssBox | null
+}
+export interface MenuTabTarget { id: MenuPage; label: string; active: boolean; box: CssBox }
 
 /** Puts a world point (tiles; `z` tiles up off the ground) on the scene (logical px). */
 export type Place = (x: number, y: number, z?: number) => Vec
@@ -261,6 +275,10 @@ export interface Renderer {
   logTargets(): LogTargets | null
   /** The KEYS page's buttons as last painted, in CSS px from the canvas's top left, and what each of its pages holds (null: not on screen). */
   keysTargets(): KeysTargets | null
+  /** The BOOK page's buttons as last painted, in CSS px from the canvas's top left (null: not on screen). */
+  bookTargets(): BookTargets | null
+  /** The Esc-menu top tab bar's clickable targets in CSS px from the canvas's top left (null: menu not open). */
+  menuTabTargets(): MenuTabTarget[] | null
 }
 
 /**
@@ -458,6 +476,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let decalMaxW = Infinity
   let layer: TileLayer | null = null
   let time = 0
+  /** Seconds the hero has stood calm and idle (drives organic blinks, glances, weapon-check & cold shivers). */
+  let idleT = 0
   /** The frame's reduced-motion setting (`begin`), for parts drawn without the frame's UI. */
   let frameReduced = false
   let fx: Fx[] = []
@@ -481,6 +501,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let logAt: LogTargets | null = null
   /** The KEYS page's buttons as last painted (`Renderer.keysTargets`). */
   let keysAt: KeysTargets | null = null
+  /** The BOOK page's buttons as last painted (`Renderer.bookTargets`). */
+  let bookAt: BookTargets | null = null
+  /** The Esc-menu top tab bar's clickable boxes (`Renderer.menuTabTargets`). */
+  let menuTabsAt: MenuTabTarget[] | null = null
   let flashColor = '#ffffff'
   const glowCache = new Map<string, HTMLCanvasElement>()
   let scan: CanvasPattern | null = null
@@ -617,7 +641,12 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           break
         }
         case 'swing': {
-          if (e.n === 2) heroFx.push('lunge')
+          if (e.n === 2 || e.cleave || e.riposte) heroFx.push('lunge')
+          if (e.riposte) {
+            flashT = Math.max(flashT, 0.08)
+            flashColor = '#ffd23f'
+            fx.push({ kind: 'ring', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0.22, color: '#ffd23f', size: 1.1, name: 'hero' })
+          }
           // The HOP CUT springs back in: a streak where it goes (`engine/moves.ts`).
           const sp = e.spring
           if (sp) {
@@ -629,7 +658,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         case 'roll': heroFx.push('roll'); break
         // The acrobatics (`engine/moves.ts`): off the ground, down again.
         case 'air':
-          heroFx.push(e.kind === 'comet' ? 'lunge' : 'roll')
+          heroFx.push(e.kind === 'comet' || e.kind === 'lance' ? 'lunge' : 'roll')
+          if (e.kind === 'lance') {
+            fx.push({ kind: 'ring', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0.25, color: '#ffd23f', size: 1.1, name: 'hero' })
+          }
           break
         case 'touchdown': {
           dust(e.x, e.y, e.heavy ? 8 : e.kind === 'hop' ? 3 : 4)
@@ -690,8 +722,28 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         case 'crystal': flashT = 0.08; flashColor = e.state === 'pink' ? '#ff2fa0' : '#2ff3ff'; break
         case 'reflect': spark(e.x, e.y, 6, '#2ff3ff', 5); pulse(e.x, e.y, 2, '#2ff3ff', 0.12); break
         case 'discHit': spark(e.x, e.y, 6, '#2ff3ff', 4); pulse(e.x, e.y, 2, '#2ff3ff', 0.12); break
-        case 'charged': fx.push({ kind: 'ring', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0.3, color: '#2ff3ff', size: 0.6, name: 'hero' }); break
-        case 'spin': fx.push({ kind: 'ring', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: SPIN_TIME, color: '#2ff3ff', size: 1.6, name: 'hero' }); break
+        case 'charged':
+          fx.push({ kind: 'ring', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: e.super ? 0.42 : 0.3, color: e.super ? '#ffd23f' : '#2ff3ff', size: e.super ? 1.1 : 0.6, name: 'hero' })
+          if (e.super) fx.push({ kind: 'ring', x: 0, y: 0, vx: 0, vy: 0, t: -0.06, life: 0.38, color: '#ff2fa0', size: 1.45, name: 'hero' })
+          break
+        case 'spin':
+          fx.push({ kind: 'ring', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: e.super ? SPIN_TIME * 1.45 : SPIN_TIME, color: e.super ? '#ffd23f' : '#2ff3ff', size: e.super ? 2.3 : 1.6, name: 'hero' })
+          if (e.super) fx.push({ kind: 'ring', x: 0, y: 0, vx: 0, vy: 0, t: -0.08, life: SPIN_TIME * 1.35, color: '#ff2fa0', size: 2.6, name: 'hero' })
+          break
+        case 'cleaveRing':
+          fx.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.28, color: '#ffd23f', size: 1.65, lift: 2 })
+          fx.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, t: -0.05, life: 0.26, color: '#ff2fa0', size: 1.95, lift: 2 })
+          dust(e.x, e.y, 8)
+          spark(e.x, e.y, 10, '#ffd23f', 6, 0.3)
+          pulse(e.x, e.y, 3.4, '#ffd23f', 0.22)
+          kick = { x: 0, y: 4 / T, at: time, life: 0.14 }
+          break
+        case 'resonance':
+          fx.push({ kind: 'star', x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.16, color: '#2ff3ff', size: 13, lift: 5 })
+          fx.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.25, color: '#ff8ae0', size: 1.3, lift: 5 })
+          spark(e.x, e.y, 10, '#2ff3ff', 6, 0.3)
+          pulse(e.x, e.y, 3.0, '#ff8ae0', 0.18)
+          break
         // (Phase 3 is the Golem swelling: a white flash, for nothing in it hurts.)
         case 'bossPhase': flashT = 0.3; flashColor = e.phase === 3 ? '#ffffff' : '#ff2fa0'; break
         // The Parrot's move comes: stars along its blade, a ring where it spins or lands, a burst where it rushes off.
@@ -830,15 +882,15 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const sw = h.swing
     if (sw && sw.n !== undefined) {
       const p = sw.t / swingDur(sw)
-      const fin = sw.n === 2
-      if (p < WINDUP) return fin ? [1.1, 0.9] : [1.04, 0.94]
-      if (p < WINDUP + 0.3) return fin ? [0.92, 1.1] : [0.96, 1.06]
+      const fin = sw.n === 2 || !!sw.cleave || !!sw.riposte
+      if (p < WINDUP) return sw.cleave ? [1.14, 0.86] : fin ? [1.1, 0.9] : [1.04, 0.94]
+      if (p < WINDUP + 0.3) return sw.cleave ? [0.88, 1.14] : fin ? [0.92, 1.1] : [0.96, 1.06]
       return [1, 1]
     }
     if (h.act === 'roll' && h.roll && h.roll.t < 0.06) return [1.1, 0.88]
     // Off the ground low, and down again into a crouch.
-    if (h.air && h.air.t < 0.04 && h.air.kind !== 'comet') return [1.12, 0.86]
-    if (h.air?.kind === 'comet') return [1.12, 0.9]
+    if (h.air && h.air.t < 0.04 && h.air.kind !== 'comet' && h.air.kind !== 'lance') return [1.12, 0.86]
+    if (h.air?.kind === 'comet' || h.air?.kind === 'lance') return [1.14, 0.88]
     if (chopAt && time - chopAt.at < 0.06 && time >= chopAt.at) return [1.14, 0.86]
     if (h.act === 'hurt' && h.actT < 0.08) return [1.12, 0.88]
     return [1, 1]
@@ -876,6 +928,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         return ball(Math.floor(((p - 0.1) / 0.78) * 4))
       }
       case 'comet': return { name: `hero_${key}_atk_lunge`, flip, rot: 0, blade: { a: a.a, reach: 13 } }
+      case 'lance': return { name: `hero_${key}_dive`, flip, rot: 0, blade: { a: a.a, reach: 14 } }
       case 'tempest': {
         const turn = a.a + Math.PI * 2 * TEMPEST.turns * p
         const seq: Dir[] = ['down', 'left', 'up', 'right']
@@ -883,7 +936,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         const dd = dirKey(seq[(start + Math.floor(p * 4 * TEMPEST.turns)) % 4]!)
         return { name: `hero_${dd.key}_atk`, flip: dd.flip, rot: 0, blade: { a: turn, reach: 12 } }
       }
-      case 'hop': return { name: `hero_${key}_run_${p < 0.14 ? 1 : p < 0.82 ? 2 : 4}`, flip, rot: 0, blade: null }
+      case 'hop': return { name: p < 0.14 ? `hero_${key}_run_1` : p < 0.82 ? `hero_${key}_hop` : `hero_${key}_run_4`, flip, rot: 0, blade: null }
     }
   }
 
@@ -939,12 +992,14 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const away = facingDir(h.dir, facing) === 'up'
       if (f.blade && away) drawBlade(g, s, x, feet - 7, lights, f.blade)
       if (!heroBare) putRot(g, f.name, x, feet, f.flip, f.rot)
+      if (h.robe) drawRobe(g, x, feet)
       if (f.blade && !away) drawBlade(g, s, x, feet - 7, lights, f.blade)
       return
     }
     // FLIP CUT's chop, held a moment after landing.
     if (chopAt && (h.act === 'idle' || h.act === 'walk') && time - chopAt.at < 0.14 && time >= chopAt.at) {
       if (!heroBare) put(g, `hero_${key}_atk_land`, x, feet, flip, false, ...heroSquash(s))
+      if (h.robe) drawRobe(g, x, feet)
       drawBlade(g, s, x, feet - 7, lights, { a: chopAt.a, reach: 12 })
       return
     }
@@ -954,21 +1009,48 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const step = Math.floor(h.walkT * 8.5) % 4
     const walkFrame = [1, 0, 2, 0][step]!
     const speed = Math.hypot(h.vx, h.vy)
+    let idleShiver = 0
+    let idleSweat = false
+    let idleGlint = false
     switch (h.act) {
-      case 'idle':
-        // Held charge: braced low, the blade behind. Otherwise a slow breath (none under reduced motion).
-        if (h.charge > 0.12 && s.inv.sword && !h.carry) name = `hero_${key}_charge`
-        else if (!frameReduced && Math.floor(time / 0.7) % 2 === 1) name = `hero_${key}_idle_1`
+      case 'idle': {
+        // Held charge: braced low, the blade behind. Otherwise expressive idle (breathing, blinks, glances, ready stance).
+        if (h.charge > 0.12 && s.inv.sword && !h.carry) {
+          name = `hero_${key}_charge`
+        } else if (!frameReduced) {
+          const def = mapInfo(world, s.map.id).def
+          const nearFoe = s.inv.sword && s.map.enemies.some(e => !e.dead && !e.away && !e.calm && (!roomed(def.kind) || e.cell === s.zoneIndex) && Math.hypot(e.x - h.x, e.y - h.y) < 5.5)
+          const lowHp = s.inv.sword && h.hp > 0 && h.hp <= 2
+          const cold = def.look === 'snow'
+          const c = idleT % 7.4
+          const blink = (c >= 1.8 && c < 1.94) || (c >= 4.9 && c < 5.04) || (c >= 5.18 && c < 5.30)
+          const glance = !nearFoe && !s.lens?.up && !lowHp && c >= 3.2 && c < 4.05
+          const flourish = s.inv.sword && !nearFoe && !s.lens?.up && !lowHp && c >= 5.6 && c < 6.45
+          const breathPeriod = lowHp || nearFoe ? 0.38 : 0.7
+          if (blink) name = `hero_${key}_idle_blink`
+          else if (nearFoe || s.lens?.up || flourish) {
+            name = `hero_${key}_idle_ready`
+            if (flourish && c >= 5.85 && c < 6.1) idleGlint = true
+          } else if (glance) name = `hero_${key}_idle_look`
+          else if (Math.floor(time / breathPeriod) % 2 === 1) name = `hero_${key}_idle_1`
+          if (lowHp) idleSweat = true
+          if (cold && (idleT % 4.6) >= 2.1 && (idleT % 4.6) < 2.34) idleShiver = Math.floor(time * 24) % 2 ? 1 : -1
+        }
         break
+      }
       // At full stride the run (six frames, one in the air); slowed (a held charge, a slope) the walk.
       case 'walk': name = speed >= 4.5 ? `hero_${key}_run_${Math.floor(h.walkT * 12) % 6}` : `hero_${key}_${walkFrame}`; break
       case 'swing': {
-        // The chain (`COMBO`): the wind-up, then the forehand, the backhand, and the finisher's lunge and landing.
+        // The chain (`COMBO`): wind-up, forehand, backhand, finisher lunge/landing, delayed overhead cleave, or parry riposte.
         const sw = h.swing
         const p = sw ? sw.t / swingDur(sw) : 1
         const n = sw?.n
         name = `hero_${key}_atk`
-        if (n !== undefined) {
+        if (sw?.cleave) {
+          name = p < WINDUP ? `hero_${key}_atk_up` : p < 0.65 ? `hero_${key}_dive` : `hero_${key}_atk_land`
+        } else if (sw?.riposte) {
+          name = p < WINDUP ? `hero_${key}_atk_wind` : `hero_${key}_atk_lunge`
+        } else if (n !== undefined) {
           if (p < WINDUP) name = `hero_${key}_atk_wind`
           else if (n === 1) name = `hero_${key}_atk_back`
           else if (n === 2) name = p < 0.7 ? `hero_${key}_atk_lunge` : `hero_${key}_atk_land`
@@ -978,19 +1060,21 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       case 'throw': case 'use': case 'hook': name = `hero_${key}_atk`; break
       case 'roll': { const r = rollFrame(s); name = r.name; mirror = r.flip; break }
       case 'spin': {
-        const order: Dir[] = [h.dir, h.dir === 'down' ? 'left' : h.dir === 'left' ? 'up' : h.dir === 'up' ? 'right' : 'down']
-        const p = h.spin ? h.spin.t / SPIN_TIME : 0
+        const dur = h.spin?.super ? SPIN_TIME * 1.45 : SPIN_TIME
+        const turns = h.spin?.super ? 2 : 1
+        const p = h.spin ? h.spin.t / dur : 0
         const seq: Dir[] = ['down', 'left', 'up', 'right']
-        const start = seq.indexOf(order[0]!)
-        const dd = dirKey(seq[(start + Math.floor(p * 4)) % 4]!)
+        const start = seq.indexOf(h.dir)
+        const dd = dirKey(seq[(start + Math.floor(p * 4 * turns)) % 4]!)
         name = `hero_${dd.key}_atk`
         if (!heroBare) put(g, name, x, feet, dd.flip)
+        if (h.robe) drawRobe(g, x, feet)
         drawSpinBlade(g, s, x, feet - 7, lights)
         return
       }
       case 'lift': name = `hero_${key}_carry_0`; break
-      case 'carry': name = `hero_${key}_carry_${h.vx || h.vy ? walkFrame % 2 : 0}`; break
-      case 'push': name = `hero_${key}_push`; break
+      case 'carry': name = `hero_${key}_carry_${h.vx || h.vy ? step % 2 : 0}`; break
+      case 'push': name = Math.floor(time * 6) % 2 ? `hero_${key}_push_1` : `hero_${key}_push`; break
       // Hurt from every side (down is the front `hero_hurt`), transitioning to stagger in the recovery half.
       case 'hurt': name = h.actT >= KNOCK_TIME * 0.5 ? `hero_${key}_stagger` : key === 'down' ? 'hero_hurt' : `hero_${key}_hurt`; mirror = flip; break
       case 'get': name = 'hero_get'; break
@@ -998,13 +1082,30 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const blade = h.swing || (h.charge > 0.12 && s.inv.sword && !h.carry)
     // Blade behind the body when facing up (on the screen: a turned camera may see another side).
     const away = facingDir(h.dir, facing) === 'up'
-    if (blade && away) drawBlade(g, s, x, feet - 7, lights)
+    if (blade && away) drawBlade(g, s, x + idleShiver, feet - 7, lights)
     // While time waits, one px of cyan pulses round the hero (steady under reduced motion).
-    if (!heroBare && timeStands(s) && (frameReduced || Math.floor(time * 3) % 2 === 0)) for (const [dx, dy] of AROUND) put(g, name, x + dx, feet + dy, mirror, false, sx, sy, '#2ff3ff')
-    if (!heroBare) put(g, name, x, feet, mirror, false, sx, sy)
+    if (!heroBare && timeStands(s) && (frameReduced || Math.floor(time * 3) % 2 === 0)) for (const [dx, dy] of AROUND) put(g, name, x + idleShiver + dx, feet + dy, mirror, false, sx, sy, '#2ff3ff')
+    if (!heroBare) put(g, name, x + idleShiver, feet, mirror, false, sx, sy)
     // The Steamhouse's robe, over the figure the view draws.
-    if (h.robe) drawRobe(g, x, feet)
-    if (blade && !away) drawBlade(g, s, x, feet - 7, lights)
+    if (h.robe) drawRobe(g, x + idleShiver, feet)
+    if (blade && !away) drawBlade(g, s, x + idleShiver, feet - 7, lights)
+    // Delayed Heavy Cleave sweet-spot glint (between hit 2 and hit 3) or calm weapon-check sparkle.
+    const cleaveWindow = h.combo?.n === 1 && h.combo.t > 0 && h.combo.t <= CLEAVE_WINDOW && !h.swing
+    if (!heroBare && (cleaveWindow || idleGlint)) {
+      const gx = Math.round(x + (mirror ? -5 : 5))
+      const gy = Math.round(feet - 9)
+      g.fillStyle = cleaveWindow ? '#ffd23f' : '#2ff3ff'
+      g.fillRect(gx - 2, gy, 5, 1)
+      g.fillRect(gx, gy - 2, 1, 5)
+      g.fillStyle = '#ffffff'
+      g.fillRect(gx, gy, 1, 1)
+    }
+    // Low-HP sweat droplet beside forehead.
+    if (!heroBare && idleSweat) {
+      const drop = Math.floor((time * 4) % 3)
+      g.fillStyle = '#2ff3ff'
+      g.fillRect(Math.round(x + (mirror ? -6 : 6)), Math.round(feet - 16 + drop), 1, 2)
+    }
     if (h.carry || h.act === 'lift') {
       const lift = h.act === 'lift' ? Math.min(1, h.actT / 0.18) : 1
       const spr = sprite(h.carry === 'rock' ? 'rock' : h.carryHollow ? 'pot_hollow' : 'pot')
@@ -1071,10 +1172,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     // The lights stand in the world, so they go by the world's angle; the sprite by the one the view shows.
     const a = at?.screen ? wa : aim(wa)
     const charged = !at && !h.swing && h.charge >= 0.55
+    const superCharged = !at && !h.swing && h.charge >= SUPER_CHARGE_TIME
     const hx = (x + camX) / T
     const hy = (y + camY) / T
-    const color = arc ? '#ffd23f' : '#2ff3ff'
-    lights.push({ x: hx + (at?.screen ? 0 : Math.cos(wa)), y: hy + (at?.screen ? 0 : Math.sin(wa)), r: charged ? 2.6 : h.swing || at ? 2.4 : 1.8, color, a: charged ? (Math.floor(time * 12) % 2 ? 1 : 0.5) : 0.7 })
+    const color = superCharged ? '#ff2fa0' : (arc || h.swing?.cleave || h.swing?.riposte) ? '#ffd23f' : '#2ff3ff'
+    lights.push({ x: hx + (at?.screen ? 0 : Math.cos(wa)), y: hy + (at?.screen ? 0 : Math.sin(wa)), r: superCharged ? 3.2 : charged ? 2.6 : h.swing || at ? 2.4 : 1.8, color, a: charged ? (Math.floor(time * 12) % 2 ? 1 : 0.5) : 0.7 })
     // The sweep's trail lights the ground behind the blade.
     if (h.swing && !at) for (let k = 1; k <= 2; k++) {
       const q = p - 0.12 * k
@@ -1088,9 +1190,16 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const by = y + Math.sin(a) * reach
     blit(g, bs.name, bs.fh, bs.fv, bx, by)
     if (charged && Math.floor(time * 12) % 2 === 0) {
-      g.fillStyle = '#ffffff'
       const tx = Math.round(x + Math.cos(a) * 17)
       const ty = Math.round(y + Math.sin(a) * 17)
+      if (superCharged) {
+        g.fillStyle = '#ff2fa0'
+        g.fillRect(tx - 2, ty, 5, 1)
+        g.fillRect(tx, ty - 2, 1, 5)
+        g.fillStyle = '#ffd23f'
+        g.fillRect(tx - 1, ty - 1, 3, 3)
+      }
+      g.fillStyle = '#ffffff'
       g.fillRect(tx - 1, ty, 3, 1)
       g.fillRect(tx, ty - 1, 1, 3)
     }
@@ -1156,13 +1265,17 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   function drawSpinBlade(g: G, s: GameState, x: number, y: number, lights: Light[]) {
     const h = s.hero
-    const p = h.spin ? h.spin.t / SPIN_TIME : 0
+    const sup = !!h.spin?.super
+    const dur = sup ? SPIN_TIME * 1.45 : SPIN_TIME
+    const turns = sup ? 2 : 1
+    const p = h.spin ? h.spin.t / dur : 0
     const base = { up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 }[h.dir]
-    const a = aim(base) + p * Math.PI * 2
-    lights.push({ x: h.x, y: h.y, r: 3.2, color: '#2ff3ff', a: 0.8 })
+    const a = aim(base) + p * Math.PI * 2 * turns
+    lights.push({ x: h.x, y: h.y, r: sup ? 4.2 : 3.2, color: sup ? '#ffd23f' : '#2ff3ff', a: sup ? 0.95 : 0.8 })
     if (heroBare) return
     const bs = bladeSprite(a)
-    blit(g, bs.name, bs.fh, bs.fv, x + Math.cos(a) * 12, y + Math.sin(a) * 11)
+    const reach = sup ? 14 : 12
+    blit(g, bs.name, bs.fh, bs.fv, x + Math.cos(a) * reach, y + Math.sin(a) * (reach - 1))
   }
 
   function enemySprite(e: Enemy, realm?: string): { name: string; flip: boolean } {
@@ -1172,18 +1285,23 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const f = (prefix: string) => tick % frameCount(prefix, 2)
     const fast = (prefix: string) => Math.floor(time * 10) % frameCount(prefix, 2)
     const { key, flip } = dirKey(e.dir)
+    const hurt = e.flash > 0 || (e.stagger ?? 0) > 0
+    // THE USHER (showbooth snack-bar miniboss): own cinema-usher sprite & Nano Banana 3 pack art.
+    if (e.once === 'lateshow.usher') {
+      return { name: hurt ? 'usher_hurt' : e.ai.tell > 0 ? 'usher_tell' : `usher_${f('usher')}`, flip }
+    }
     // The cactus that walks (Stillsand's spitter, round two of the Examination): it faces the viewer, two steps.
-    if (realm === 'stillsand' && e.kind === 'spitter') return { name: `cactus_walk_${f('cactus_walk')}`, flip }
+    if (realm === 'stillsand' && e.kind === 'spitter') return { name: hurt ? 'cactus_hurt' : `cactus_walk_${f('cactus_walk')}`, flip }
     const frontier = realm ? FRONTIER_FOE_LOOKS[realm]?.[e.kind] : undefined
     if (frontier) {
-      if (frontier === 'stonebird') return { name: e.ai.mode === 'rest' ? 'stonebird_perch' : 'stonebird_fly', flip }
+      if (hurt) return { name: `${frontier}_hurt`, flip }
+      if (frontier === 'stonebird') return { name: e.ai.mode === 'rest' ? 'stonebird_perch' : `stonebird_fly_${tick % 2}`, flip }
       if (frontier === 'nokk' && e.ai.mode === 'idle') return { name: 'nokk_eyes', flip }
       // Pink eyes: every grazer but a calm one that nobody has struck.
       if (frontier === 'grazer' && (!e.calm || e.ai.angry)) return { name: tick % 2 ? 'grazer_angryb' : 'grazer_angrya', flip }
       const prefix = `${frontier}_${key}`
       return { name: `${prefix}_${f(prefix)}`, flip }
     }
-    const hurt = e.flash > 0 || (e.stagger ?? 0) > 0
     switch (e.kind) {
       case 'blob': return { name: hurt ? 'blob_hurt' : `blob_${e.ai.mode === 'hop' ? 1 : f('blob')}`, flip: false }
       case 'spitter': return { name: hurt ? 'spitter_hurt' : `spitter_${key}_${e.ai.tell > 0 ? 1 : f(`spitter_${key}`)}`, flip }
@@ -1265,6 +1383,28 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         const swung = e.ai.mode === 'swing' && e.ai.t < ORCA.swing / 2
         return { name: down ? 'orca_strand' : 'orca_row', flip: (e.dir === 'left') !== swung }
       }
+      // Expanded wild & promoted frontier species (`engine/wildFoes.ts`, `monsters-wild` & `frontier-foes` Nano Banana 3 packs)
+      case 'stonebird':
+        return { name: hurt ? 'stonebird_hurt' : e.ai.mode === 'rest' ? 'stonebird_perch' : `stonebird_fly_${tick % 2}`, flip }
+      case 'nokk':
+        return { name: hurt ? 'nokk_hurt' : e.ai.mode === 'idle' ? 'nokk_eyes' : e.ai.tell > 0 ? 'nokk_tell' : `nokk_${tick % 2}`, flip }
+      case 'beetle':
+        return { name: hurt ? 'beetle_hurt' : e.ai.mode === 'flip' ? 'beetle_flip' : `beetle_${tick % 2}`, flip }
+      case 'flamingo':
+        return { name: hurt ? 'flamingo_hurt' : e.ai.mode === 'calm' ? 'flamingo_0' : e.ai.tell > 0 ? 'flamingo_tell' : `flamingo_${tick % 2}`, flip }
+      case 'mailbox':
+        return { name: hurt ? 'mailbox_hurt' : e.ai.mode === 'hide' ? 'mailbox_0' : e.ai.tell > 0 ? 'mailbox_tell' : `mailbox_${tick % 2}`, flip }
+      case 'cactus':
+        return { name: hurt ? 'cactus_hurt' : e.ai.tell > 0 ? 'cactus_tell' : `cactus_walk_${tick % 2}`, flip }
+      case 'crab': case 'wisp': case 'wraith': case 'boar': case 'toad': case 'glitch':
+      case 'coil': case 'trollkin': case 'tusse': case 'skater': case 'burstcap': case 'puffball':
+      case 'burrower': case 'oremimic': case 'floater': case 'heckler': case 'crawler': case 'swooper':
+      case 'draug': case 'mower': case 'orehopper': {
+        if (hurt) return { name: `${e.kind}_hurt`, flip }
+        if (e.ai.tell > 0 || e.ai.mode === 'swell' || e.ai.mode === 'blink') return { name: `${e.kind}_tell`, flip }
+        if (e.ai.mode === 'hide' || e.ai.mode === 'under' || e.ai.mode === 'hang') return { name: `${e.kind}_0`, flip }
+        return { name: `${e.kind}_${tick % 2}`, flip }
+      }
     }
   }
 
@@ -1305,12 +1445,29 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         lights.push({ x: (e.x + other.x) / 2, y: (e.y + other.y) / 2 - 0.6, r: 3, color: '#ff2fa0', a: 0.6 })
       }
     }
+    if (e.kind === 'burrower' && e.ai.mode === 'under') {
+      // Underground sand ripple + low crown peeking out.
+      g.strokeStyle = 'rgba(255,210,63,0.65)'
+      g.lineWidth = 1
+      const rad = 5 + Math.sin(time * 9 + e.home.x) * 1.5
+      g.beginPath(); g.ellipse(Math.round(x), Math.round(e.y * T - cy + 3), rad, rad * 0.45, 0, 0, Math.PI * 2); g.stroke()
+      put(g, 'burrower_0', x, e.y * T - cy + 5, e.dir === 'left')
+      return
+    }
     if (e.kind === 'golem') { drawGolem(g, e, golemStand(e, span), cx, cy, time, frameReduced, flashing(e), lights, span); return }
     const { name, flip } = enemySprite(e, mapInfo(world, s.map.id).def.realm)
-    const flying = e.kind === 'bat' || e.kind === 'king' || e.kind === 'drone' || (e.kind === 'mistral' && e.ai.mode !== 'down') || (e.kind === 'gemini' && e.ai.mode !== 'down')
+    const flying = e.kind === 'bat' || e.kind === 'king' || e.kind === 'drone' || e.kind === 'wisp' || e.kind === 'wraith' || e.kind === 'floater' || e.kind === 'heckler' || (e.kind === 'stonebird' && e.ai.mode !== 'rest') || (e.kind === 'swooper' && e.ai.mode !== 'hang') || (e.kind === 'mistral' && e.ai.mode !== 'down') || (e.kind === 'gemini' && e.ai.mode !== 'down')
     if (e.kind === 'mistral') lights.push({ x: e.x, y: e.y - 1, r: 4, color: '#9ff6ff', a: e.ai.mode === 'down' ? 1 : 0.6 })
     if (e.kind === 'gemini') lights.push({ x: e.x, y: e.y - 1, r: 2.4, color: e.home.x < (this_map_twin(e)?.home.x ?? Infinity) ? '#2ff3ff' : '#ff2fa0', a: e.ai.mode === 'down' ? 0.3 : 0.8 })
     if (e.kind === 'drone') lights.push({ x: e.x, y: e.y - 0.6, r: 1.2, color: '#ff3b5c', a: 0.7 })
+    if (e.kind === 'wisp') lights.push({ x: e.x, y: e.y - 0.5, r: 2.2, color: e.ai.tell > 0 ? '#ff2fa0' : '#2ff3ff', a: 0.75 })
+    if (e.kind === 'wraith') lights.push({ x: e.x, y: e.y - 0.4, r: 1.8, color: e.ai.mode === 'phase' ? '#2ff3ff' : '#ff2fa0', a: e.ai.mode === 'phase' ? 0.45 : 0.75 })
+    if (e.kind === 'floater') lights.push({ x: e.x, y: e.y - 0.5, r: 2.4, color: e.ai.tell > 0 ? '#ff2fa0' : '#2ff3ff', a: 0.7 })
+    if (e.kind === 'coil' && e.stun <= 0) lights.push({ x: e.x, y: e.y - 0.4, r: 2.0, color: '#2ff3ff', a: 0.65 })
+    if (e.kind === 'glitch') lights.push({ x: e.x, y: e.y - 0.4, r: 1.6, color: Math.floor(time * 16) % 2 ? '#ff2fa0' : '#2ff3ff', a: 0.6 })
+    if (e.kind === 'oremimic') lights.push({ x: e.x, y: e.y - 0.3, r: 1.8, color: '#ff8ae0', a: 0.6 })
+    if (e.kind === 'burstcap') lights.push({ x: e.x, y: e.y - 0.4, r: e.ai.mode === 'swell' ? 2.6 : 1.5, color: e.ai.mode === 'swell' ? '#ff2fa0' : '#b6ff4a', a: e.ai.mode === 'swell' ? 0.9 : 0.55 })
+    if (e.kind === 'heckler') lights.push({ x: e.x, y: e.y - 0.5, r: 1.6, color: '#ffd23f', a: 0.6 })
     if (e.kind === 'king') {
       const down = e.ai.mode === 'down'
       const hover = down ? 0 : 6 + Math.sin(time * 2) * 2
@@ -1374,7 +1531,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     if (flying && !flat) feet -= 6 + Math.round(Math.sin(time * 6 + e.home.x) * 1.5)
     if (e.kind === 'skull' && (e.ai.mode === 'hop' || e.ai.mode === 'dodge')) feet -= Math.round(Math.sin(Math.max(0, 1 - e.ai.t / 0.34) * Math.PI) * 5)
-    if (e.kind === 'blob' && e.ai.mode === 'hop') feet -= Math.round(Math.sin(Math.max(0, 1 - e.ai.t / 0.38) * Math.PI) * 3)
+    if ((e.kind === 'blob' || e.kind === 'toad' || e.kind === 'orehopper' || e.kind === 'oremimic') && e.ai.mode === 'hop') feet -= Math.round(Math.sin(Math.max(0, 1 - e.ai.t / 0.38) * Math.PI) * (e.kind === 'orehopper' ? 7 : 4))
     const [sx, sy] = foeSquash(e)
     if (e.kind === 'sycophant') {
       // Steam: it floats and bobs, and wears gold round it while its smile is slipped.
@@ -1404,8 +1561,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     if (e.kind === 'weaver') {
       // The face, about its middle; gold round it (in a dark rim) while its yawn is open to the blade.
-      const raw = sprite(name, flip)
-      const c = sideHiRes ? scale2x(raw) : raw
+      const pic = sideHiRes ? sideFolkPic(name, flip) : null
+      const c = pic ? pic.c : sideHiRes ? scale2x(sprite(name, flip)) : sprite(name, flip)
       const cw = sideHiRes ? c.width / 2 : c.width
       const ch = sideHiRes ? c.height / 2 : c.height
       const left = x + shiver(e) - cw / 2
@@ -1413,8 +1570,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const open = e.ai.mode === 'yawn' && bossOpen(e)
       if (open) {
         for (const [color, d] of [[TOUGH_RIM, 3], [TOUGH_GOLD, 2], [TOUGH_GOLD, 1]] as const) {
-          const edgeRaw = silhouette(name, color, flip)
-          const edge = sideHiRes ? scale2x(edgeRaw) : edgeRaw
+          const edgePic = pic ? sideFolkPic(name, flip, false, color) : null
+          const edge = edgePic ? edgePic.c : sideHiRes ? scale2x(silhouette(name, color, flip)) : silhouette(name, color, flip)
           for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]] as const) g.drawImage(edge, left + dx, top + dy, cw, ch)
         }
       }
@@ -1479,7 +1636,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (e.kind === 'maximizer') lights.push({ x: e.x, y: e.y + 0.4, r: 3.2, color: bossOpen(e) ? TOUGH_GOLD : '#c4fbff', a: bossOpen(e) ? 0.6 : 0.45 })
     // While time waits, a foe wears a pale outline.
     if (timeStands(s)) for (const [dx, dy] of AROUND) put(g, name, x + shiver(e) + dx, feet + dy, flip, false, sx, sy, STILL_PALE)
+    const phased = (e.kind === 'wraith' && e.ai.mode === 'phase') || (e.kind === 'tusse' && e.ai.mode === 'hide') || (e.kind === 'glitch' && e.ai.mode === 'blink')
+    if (phased) g.globalAlpha = e.kind === 'tusse' ? 0.35 : 0.45
     put(g, name, x + shiver(e) + trickSway(e, time, frameReduced), feet, flip, flashing(e), sx, sy)
+    if (phased) g.globalAlpha = 1
     if (e.kind === 'eye') {
       const a = e.ai.ang as number ?? 0
       const hot = e.ai.tell > 0 || e.ai.mode === 'aim'
@@ -1489,7 +1649,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     if (e.kind === 'zapper' && e.stun <= 0) lights.push({ x: e.x, y: e.y - 0.4, r: 2, color: '#b6ff4a', a: 0.5 + 0.3 * Math.sin(time * 15) })
     // (A tough one's stars and a boss's go with its bar, over its head as this view draws it: `foeBars`.)
-    if (e.stun > 0 && !e.tough && !BIG.has(e.kind)) drawStars(g, x, feet - 16)
+    if ((e.stun > 0 || (e.kind === 'boar' && e.ai.mode === 'dazed') || (e.kind === 'beetle' && e.ai.mode === 'flip')) && !e.tough && !BIG.has(e.kind)) drawStars(g, x, feet - 16)
     // (A tough one tells by its outline.)
     // (GROK tells by its lane and its pose.)
     if (e.ai.tell > 0 && !e.tough && e.kind !== 'eye' && (e.kind !== 'spitter' || name.startsWith('cactus')) && e.kind !== 'hound' && e.kind !== 'llama' && e.kind !== 'deepseek' && e.kind !== 'grok') {
@@ -1605,7 +1765,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const fx = stood?.x ?? e.x
       const foot = (stood?.y ?? e.y + e.r) + 1 / T
       const at = place(fx, foot, view.lift?.(fx, foot - 0.01) ?? 0)
-      const head = Math.round(at.y) - Math.round(figureTop(name, flip, view.art, e.kind === 'mixtral' || e.kind === 'orca' || e.kind === 'falcon' ? 2 : e.kind === 'bard' ? BARD_SCALE : 1, view.folkTop)) - standsAbove(e)
+      const sideFp = def.kind === 'side' && e.kind !== 'weaver' ? sideFolkPic(name, flip) : null
+      const topH = sideFp ? Math.round(sideFp.ay / 2) : Math.round(figureTop(name, flip, view.art, e.kind === 'mixtral' || e.kind === 'orca' || e.kind === 'falcon' ? 2 : e.kind === 'bard' ? BARD_SCALE : 1, view.folkTop))
+      const head = Math.round(at.y) - topH - standsAbove(e)
       // Stunned: its stars turn in the gap between its head and the bar.
       const dazed = ((e.kind === 'knight' || e.kind === 'llama' || e.kind === 'mixtral' || e.kind === 'grok') && e.ai.mode === 'dazed') || (e.kind === 'mistral' && e.ai.mode === 'down')
       if (e.stun > 0 || dazed) drawStars(g, at.x, head - 1)
@@ -1695,6 +1857,17 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** Advance the clock and fit the scale to the map. */
   function begin(s: GameState, ui: FrameUI, dt: number) {
     time += ui.paused ? 0 : dt
+    const h = s.hero
+    const still = !ui.paused && s.mode === 'play' && !s.dialog && h.act === 'idle' && h.charge <= 0.12 && Math.abs(h.vx) < 0.05 && Math.abs(h.vy) < 0.05
+    if (still) {
+      const prev = idleT
+      idleT += dt
+      // Cold snow biomes: gentle rising breath puff every ~2.4 s while standing still.
+      if (!ui.reducedMotion && mapInfo(world, s.map.id).def.look === 'snow' && Math.floor(idleT / 2.4) > Math.floor(prev / 2.4)) {
+        const dx = h.dir === 'left' ? -0.35 : h.dir === 'right' ? 0.35 : 0
+        fx.push({ kind: 'dust', x: h.x + dx, y: h.y - 0.1, vx: dx * 1.1, vy: -0.4, t: 0, life: 0.45, color: '#eef6ff', size: 1, lift: 10 })
+      }
+    } else idleT = 0
     frameN++
     frameHitStop = !!ui.hitStop
     frameReduced = ui.reducedMotion
@@ -1920,8 +2093,17 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (h.act === 'roll') return { every: 0.035, life: 0.15, color: '#2ff3ff', frame: { ...rollFrame(s), rot: 0 } }
     if (h.act === 'air' && h.air) {
       const f = airFrame(s)
-      const fast = h.air.kind === 'comet'
-      return { every: fast ? 0.012 : 0.03, life: fast ? 0.22 : h.air.kind === 'hop' ? 0.12 : 0.18, color: fast ? '#fff4ff' : '#2ff3ff', frame: { name: f.name, flip: f.flip, rot: f.rot } }
+      const fast = h.air.kind === 'comet' || h.air.kind === 'lance'
+      const color = h.air.kind === 'lance' ? '#ffd23f' : fast ? '#fff4ff' : '#2ff3ff'
+      return { every: fast ? 0.012 : 0.03, life: fast ? 0.22 : h.air.kind === 'hop' ? 0.12 : 0.18, color, frame: { name: f.name, flip: f.flip, rot: f.rot } }
+    }
+    if (h.act === 'swing' && (h.swing?.riposte || h.swing?.cleave)) {
+      const { key, flip } = dirKey(h.dir)
+      return { every: 0.02, life: 0.18, color: h.swing.riposte ? '#ffd23f' : '#ff8ae0', frame: { name: `hero_${key}_atk_lunge`, flip, rot: 0 } }
+    }
+    if (h.act === 'spin' && h.spin?.super) {
+      const { key, flip } = dirKey(h.dir)
+      return { every: 0.025, life: 0.18, color: '#ffd23f', frame: { name: `hero_${key}_atk`, flip, rot: 0 } }
     }
     // The HOP CUT's spring back in, blade drawn back: a white streak.
     if (h.act === 'swing' && h.swing?.spring !== undefined && h.swing.t < 0) {
@@ -2208,6 +2390,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     prismAt = null
     logAt = null
     keysAt = null
+    bookAt = null
+    menuTabsAt = null
     askAt = null
     const to = wearable(skin)
     const old = from ? wearable(from.skin) : to
@@ -2261,7 +2445,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       // it has no window of its own (a label, a banner, a line).
       const pageUp = ui.paused && !ui.confirmReset
       // An intertitle card: over the stage, under the hearts (`card.ts`).
-      if (s.card && !pageUp) drawCard(g, s.card, sp.vw, sp.vh, shortKeys(ui.keys).a, ui.reducedMotion)
+      if (s.card && !pageUp) drawCard(g, s.card, sp.vw, sp.vh, shortKeys(ui.keys).a, ui.reducedMotion, (skin.density ?? 1) > 1)
       if (hud && !pageUp) {
         // THE BENCHMARK TITAN's two cards, over its head or either side of it: never over it, the hero, the hearts or the pads.
         drawTitanCards(g, s, (x, y) => {
@@ -2299,10 +2483,21 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       }
       // A heart on its way to being a clip, over everything.
       if (s.clips && !pageUp) drawClipFlights(g, s, { x: s.hero.x * T - lx, y: heroRow - 8 }, skin, left, top)
+      if (pageUp) {
+        const curPage: MenuPage = ui.page ?? 'items'
+        const tabs = menuTabs(hudFont(skin), sp.vw, menuTabsY(sp.vh, top), ui.keys)
+        menuTabsAt = tabs.map(t => ({
+          id: t.id,
+          label: t.label,
+          active: t.id === curPage,
+          box: targetOnScreen({ x: t.x - 3, y: Math.max(0, t.y - 3), w: t.w + 6, h: t.h + 6 }, sp, dpr, { w: W / dpr, h: H / dpr }),
+        }))
+      }
       if (ui.paused && ui.page === 'moves' && !ui.confirmReset) drawMoves(g, s, sp.vw, sp.vh, ui.keys, skin, top)
       // (The MAP page lies on this skin's grid: the deck's top comes to it from the shell's CSS px.)
       else if (ui.paused && ui.page === 'map' && !ui.confirmReset) drawMapPage(g, world, s, sp.vw, sp.vh, { keys: ui.keys, e: ui.turn ?? 0, css: sp.scale / dpr, deck: ui.deckTop == null ? null : Math.floor((ui.deckTop * dpr - sp.oy) / sp.scale), safe: { top, left, right, bottom }, focus: ui.prismFocus, rule: ui.rule, placed: p => { prismAt = p.gemHit && targetOnScreen(p.gemHit, sp, dpr, { w: W / dpr, h: H / dpr }) } }, skin)
       else if (ui.paused && ui.confirmReset) drawPause(g, sp.vw, sp.vh, ui.keys, skin)
+      else if (ui.paused && ui.page === 'book' && ui.book && !ui.confirmReset) drawBookPage(g, s, sp.vw, sp.vh, { keys: ui.keys, view: ui.book, css: sp.scale / dpr, deck: ui.deckTop == null ? null : Math.floor((ui.deckTop * dpr - sp.oy) / sp.scale), safe: { top, left, right, bottom }, placed: p => { const at = (b: CssBox) => targetOnScreen(b, sp, dpr, { w: W / dpr, h: H / dpr }); bookAt = { page: p.page, pages: p.pages, cols: p.cols, perPage: p.perPage, filters: p.filters.map(f => ({ id: f.id, active: f.active, box: at(f.hit) })), cards: p.cards.map(c => ({ index: c.index, label: c.count > 0 ? `${c.entry.name}, slain ${c.count}` : `Unknown foe, ${c.entry.habitat}`, selected: c.selected, box: at(c.hit) })), prev: p.prev && at(p.prev.hit), next: p.next && at(p.next.hit) } } }, skin)
       else if (ui.paused && ui.page === 'log' && ui.log && !ui.confirmReset) drawLogPage(g, sp.vw, sp.vh, { keys: ui.keys, log: ui.log.changes, page: ui.log.page, dev: ui.log.dev, css: sp.scale / dpr, deck: ui.deckTop == null ? null : Math.floor((ui.deckTop * dpr - sp.oy) / sp.scale), safe: { top, left, right, bottom }, placed: p => { const at = (b: CssBox) => targetOnScreen(b, sp, dpr, { w: W / dpr, h: H / dpr }); logAt = { page: p.page, pages: p.pages, older: p.older && at(p.older.hit), newer: p.newer && at(p.newer.hit), dev: at(p.dev.hit) } } }, skin)
       else if (ui.paused && ui.page === 'keys' && ui.keysPage && !ui.confirmReset) drawKeysPage(g, sp.vw, sp.vh, { keys: ui.keys, view: ui.keysPage, css: sp.scale / dpr, safe: { top, left, right, bottom }, placed: p => { const at = (b: CssBox) => targetOnScreen(b, sp, dpr, { w: W / dpr, h: H / dpr }); keysAt = { wide: p.wide, pages: p.pages, rows: p.rows.map(r => ({ index: r.index, box: at(r.box) })), reset: p.reset && at(p.reset.box), more: p.pager && at(p.pager.hit) } } }, skin)
       // (The ITEMS page keeps above the deck as the MAP page does, and says where its cells came to lie.)
@@ -2733,22 +2928,30 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     let rim = 0
     let lift = 0
     let hx = h.x, hy = h.y
+    let smearMid = arc ? '#ffd23f' : '#2ff3ff'
+    let smearDeep = arc ? '#9a4ff0' : '#1a9fc4'
     if (h.swing) {
       const sw = h.swing
       const p = Math.min(1, sw.t / swingDur(sw))
       const from = sw.n === undefined ? 0 : WINDUP
       if (p <= from + 0.02) { lastSwing = null; return }
       head = swingAngle(sw, p)
-      tail = swingAngle(sw, Math.max(from, p - (sw.n === 2 ? 0.5 : 0.35)))
-      rOut = (arc ? 18 : 16) * (sw.n === 2 ? 1.15 : 1)
-      lastSwing = sw.n === 2 ? { sw: { ...sw }, x: h.x, y: h.y } : null
+      tail = swingAngle(sw, Math.max(from, p - (sw.cleave ? 0.62 : sw.n === 2 || sw.riposte ? 0.5 : 0.35)))
+      rOut = (arc ? 18 : 16) * (sw.cleave ? 1.32 : sw.riposte ? 1.24 : sw.n === 2 ? 1.15 : 1)
+      if (sw.cleave) { smearMid = '#ffd23f'; smearDeep = '#ff2fa0' }
+      else if (sw.riposte) { smearMid = '#ffd23f'; smearDeep = '#fff4ff' }
+      lastSwing = sw.n === 2 || sw.cleave ? { sw: { ...sw }, x: h.x, y: h.y } : null
       lingerAt = -1
     } else if (h.spin) {
-      const p = Math.min(1, h.spin.t / SPIN_TIME)
+      const sup = !!h.spin.super
+      const dur = sup ? SPIN_TIME * 1.45 : SPIN_TIME
+      const turns = sup ? 2 : 1
+      const p = Math.min(1, h.spin.t / dur)
       const base = { up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 }[h.dir]
-      head = base + Math.PI * 2 * p
-      tail = head - Math.min(Math.PI * 2 * p, Math.PI * 1.25)
-      rOut = arc ? 20 : 18
+      head = base + Math.PI * 2 * turns * p
+      tail = head - Math.min(Math.PI * 2 * turns * p, sup ? Math.PI * 1.65 : Math.PI * 1.25)
+      rOut = (arc ? 20 : 18) * (sup ? 1.25 : 1)
+      if (sup) { smearMid = '#ffd23f'; smearDeep = '#ff2fa0' }
       lastSwing = null
     } else if (h.air?.kind === 'tempest') {
       // The tempest's whirl, round and round, in the air.
@@ -2795,8 +2998,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const hand = place(hx, hy + 6 / T, 7 / T + lift)
     const px = hand.x
     const py = hand.y
-    const mid = arc ? '#ffd23f' : '#2ff3ff'
-    const deep = arc ? '#9a4ff0' : '#1a9fc4'
+    const mid = smearMid
+    const deep = smearDeep
     // Crisp 3-band crescent polygon along the swept arc (white head, bright mid, soft deep tail).
     const band = (ageStart: number, ageEnd: number, steps: number, col: string, alpha: number) => {
       if (alpha <= 0.01) return
@@ -3168,5 +3371,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     askAnswers: () => askAt,
     logTargets: () => logAt,
     keysTargets: () => keysAt,
+    bookTargets: () => bookAt,
+    menuTabTargets: () => menuTabsAt,
   }
 }

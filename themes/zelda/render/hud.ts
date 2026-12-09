@@ -424,7 +424,7 @@ function drawConfirmReset(g: G, vw: number, vh: number, keys: HudKeys, skin: Hud
 }
 
 /** The menu's pages. */
-export type MenuPage = 'items' | 'moves' | 'map' | 'log' | 'keys'
+export type MenuPage = 'items' | 'moves' | 'map' | 'book' | 'log' | 'keys'
 
 /**
  * The row the menu's tabs stand on, ITEMS and MOVES alike: a small margin under the safe area, smaller on a short
@@ -432,10 +432,10 @@ export type MenuPage = 'items' | 'moves' | 'map' | 'log' | 'keys'
  */
 export const menuTabsY = (vh: number, safeTop = 0) => safeTop + (vh < 340 ? 2 : 4)
 
-const TAB_NAMES: Record<MenuPage, string> = { items: 'ITEMS', moves: 'MOVES', map: 'MAP', log: 'LOG', keys: 'KEYS' }
+const TAB_NAMES: Record<MenuPage, string> = { items: 'ITEMS', moves: 'MOVES', map: 'MAP', book: 'BOOK', log: 'LOG', keys: 'KEYS' }
 
 /** The pages there are, in the menu's order. KEYS is a keyboard's: there is none on the touch deck. */
-export const menuPages = (touch: boolean): MenuPage[] => (touch ? ['items', 'moves', 'map', 'log'] : ['items', 'moves', 'map', 'log', 'keys'])
+export const menuPages = (touch: boolean): MenuPage[] => (touch ? ['items', 'moves', 'map', 'book', 'log'] : ['items', 'moves', 'map', 'book', 'log', 'keys'])
 
 /** What the tabs read of the keys; or whether there is a keyboard at all, with its first keys. */
 export type TabKeys = boolean | Pick<HudKeys, 'touch' | 'menu'>

@@ -18,7 +18,7 @@ import type { Item } from './wild'
 import type { SideKit } from './side'
 import { sprite } from './sheet'
 import { pencilHand, toneSprite } from './eras'
-import { scale2x } from './sideActors'
+import { scale2x, sideFolkPic } from './sideActors'
 import { paintWagon2x } from './sideArt'
 
 type G = CanvasRenderingContext2D
@@ -206,7 +206,7 @@ export function lateshowOver(k: SideKit, s: GameState) {
     if (!e.dead || t >= COPILOT.spin) continue
     const q = t / COPILOT.spin
     const turn = reduced ? 1 : Math.cos(t * 22)
-    const c = scale2x(sprite('copilot_side_rust', turn < 0))
+    const c = sideFolkPic('copilot_side_rust', turn < 0)?.c ?? scale2x(sprite('copilot_side_rust', turn < 0))
     const w = Math.max(2, Math.round((c.width / 2) * Math.abs(turn) * (1 - q * 0.5)))
     const h = Math.round((c.height / 2) * (1 - q * 0.5))
     g.globalAlpha = 1 - q * q

@@ -223,12 +223,11 @@ export const RERUN: MapDef = {
     '0': npc('rerun.cat', 'cat', [{ lines: ['MRRP.', '(THE CAT HAS FOUND THE MIDDLE OF THE MAZE. IT HAS NO PLANS TO LEAVE.)'] }]),
     '9': npc('rerun.gardener', 'mossa', [{ lines: ['GARDENER: THE MOWER LEFT FOR THE CUL-DE-SAC ON ITS OWN. I LET IT. IT KNOWS THE WAY.', "GARDENER: MY ROSES WIN THE SHOW. NOBODY ELSE ENTERS. THAT'S NOT MY FAULT."] }]),
     '8': npc('rerun.kid', 'kid', [{ lines: ['NEIGHBOUR KID: I DUG A HOLE IN THE COMMON. NEXT DAY IT WAS FILLED IN. NOBODY DID IT.'] }]),
-    // The lawn answers back: a mailbox spitter on each of the avenue's lots, flamingo drones at the drive-in, mower
-    // hounds by the fountain (the skins: `render/renderer.ts`).
-    '6': { tile: ':', ent: { t: 'enemy', kind: 'spitter', dir: 'down' } },
-    '+': { tile: ',', ent: { t: 'enemy', kind: 'spitter', dir: 'down' } },
-    '&': { ent: { t: 'enemy', kind: 'drone' } },
-    '7': { ent: { t: 'enemy', kind: 'hound' } },
+    // The lawn answers back: biting mailboxes on the avenue's lots, lawn flamingos at the drive-in, rogue mowers by the fountain.
+    '6': { tile: ':', ent: { t: 'enemy', kind: 'mailbox', dir: 'down' } },
+    '+': { tile: ',', ent: { t: 'enemy', kind: 'mailbox', dir: 'down' } },
+    '&': { ent: { t: 'enemy', kind: 'flamingo' } },
+    '7': { ent: { t: 'enemy', kind: 'mower' } },
     // The west mower of the two is a tough one.
     '!': { ent: { t: 'enemy', kind: 'hound', tough: true } },
     '1': { ent: { t: 'chest', id: 'rerun.island', item: 'heartPiece' } },

@@ -262,8 +262,8 @@ export const WILDWOOD: MapDef = {
     },
     // ---- Foes ----
     z: { ent: { t: 'enemy', kind: 'hound' } },
-    e: { ent: { t: 'enemy', kind: 'blob' } },
-    a: { ent: { t: 'enemy', kind: 'bat' } },
-    '`': { ent: { t: 'enemy', kind: 'spitter' } },
+    e: { ent: { t: 'enemy', kind: 'toad' } },
+    a: { ent: { t: 'enemy', kind: 'wisp' } },
+    '`': { ent: { t: 'enemy', kind: 'boar' } },
   },
 }

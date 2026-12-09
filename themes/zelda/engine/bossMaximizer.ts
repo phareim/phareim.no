@@ -29,7 +29,7 @@ import type { Enemy, GameEvent, GameState, MapState, TalkAsk, Vec, WeightId } fr
 import { HERO_R, ROLL_IFRAMES } from '../types'
 import { CLIP_PILE } from '../world/tiles'
 import { clipHeart, clipLimit, setClips, unclipHeart } from './clips'
-import { type Ctx, hurtHero } from './combat'
+import { type Ctx, hurtHero, recordKill } from './combat'
 import { duckHop } from './duck'
 import type { LaneWorld } from './gifts'
 import { openDialog } from './hero'
@@ -688,6 +688,7 @@ function fall(c: Ctx, e: Enemy) {
   e.ai.sent = 0
   sweep(s.map, () => true)
   mode(e, 'down', MAXI.fall + MAXI.after)
+  recordKill(c, e)
   c.ev.push({ type: 'bossDown', kind: e.kind })
   s.shake = Math.max(s.shake, 0.6)
 }

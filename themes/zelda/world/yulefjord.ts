@@ -249,11 +249,11 @@ export const YULEFJORD: MapDef = {
     'm': npc('yulefjord.musician', 'guitar', [{ when: { flag: 'yulefjord.lamp.lit' }, lines: ['(THE MUSICIAN PLAYS THE LAST BAR. IT IS ONE NOTE.)'] }, { lines: ['MUSICIAN: SOMETHING IN THE RAPID TAUGHT ME ONE TUNE. NOT THE END OF IT.', 'MUSICIAN: HUM ME THE LAST BAR, IF YOU KNOW IT. NOBODY KNOWS IT.'] }]),
     'f': npc('yulefjord.fishwife', 'fjordfisher', [{ lines: ['FISHWIFE: SOMETHING ATE MY FISH. SOMETHING WET.'] }]),
     'd': npc('yulefjord.grandad', 'keeper', [{ when: { flags: ['gateShut'], not: ['yulefjord.hiss'] }, lines: ['GRANDAD: THE FJORD STOPPED HUMMING TODAY. FIRST TIME IN THREE NIGHTS. TOO QUIET.'], set: 'yulefjord.hiss' }, { when: { flags: ['item:weightReasons'], not: ['yulefjord.beam.thanked'] }, lines: ["GRANDAD: THE BEAM GOES STRAIGHT OUT AGAIN. I'LL MISS WORRYING."], set: 'yulefjord.beam.thanked' }, { when: { flags: [], not: ['item:weightReasons', 'yulefjord.beam.told'] }, lines: ['GRANDAD: THE LIGHT USED TO WORRY ABOUT THE BOATS. NOW I WORRY ABOUT THE LIGHT.'], set: 'yulefjord.beam.told' }, { lines: ['GRANDAD: THREE CRIES OUT ON THE WATER LAST NIGHT. NOBODY ROWS IN THE DARK.', "GRANDAD: HALF A BOAT WENT PAST IN THE FOG. HALF A MAN ROWING IT. DON'T WAVE."] }]),
-    // Field foes: seals on the far shore, bats under the cliffs, wisps on the pass, skulls in the spruce.
-    '7': { ent: { t: 'enemy', kind: 'dasher' } },
-    '8': { ent: { t: 'enemy', kind: 'bat' } },
-    '9': { ent: { t: 'enemy', kind: 'zapper' } },
-    '0': { ent: { t: 'enemy', kind: 'skull' } },
+    // Field foes: water nokks on the shore, fjord skaters under the cliffs, wisps on the pass, draugs in the spruce.
+    '7': { ent: { t: 'enemy', kind: 'nokk' } },
+    '8': { ent: { t: 'enemy', kind: 'skater' } },
+    '9': { ent: { t: 'enemy', kind: 'wisp' } },
+    '0': { ent: { t: 'enemy', kind: 'draug' } },
     // The old skerry off the harbour: a jetty with a diamond block on it and a square one beyond.
     'U': { ent: { t: 'chest', id: 'yulefjord.skerry', item: 'bits50' } },
     'j': sign('THE OLD SKERRY.\nTHE JETTY CANNOT MAKE\nUP ITS MIND.'),
@@ -286,7 +286,7 @@ export const SEACAVE: MapDef = {
     '@': { ent: { t: 'entry', id: 'door', dir: 'up' } },
     D: { tile: 'D', ent: { t: 'warp', to: 'yulefjord', entry: 'seacave' } },
     '1': { ent: { t: 'chest', id: 'seacave.wreck', item: 'bits50' } },
-    v: { ent: { t: 'enemy', kind: 'bat' } },
+    v: { ent: { t: 'enemy', kind: 'crab' } },
     n: { tile: 'S', ent: { t: 'sign', lines: ['(SOMEONE HAS CARVED A NAME INTO THE ROCK. YOU DECIDE NOT TO SAY IT OUT LOUD.)'] } },
   },
 }

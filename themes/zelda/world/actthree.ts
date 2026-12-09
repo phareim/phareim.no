@@ -24,7 +24,7 @@ import type { EntDef, MapDef, Mark } from '../types'
 const stair = (to: string, entry: string, tile: 'D' | '>' = '>'): Mark => ({ tile, ent: { t: 'warp', to, entry } })
 const sign = (text: string): Mark => ({ tile: 'S', ent: { t: 'sign', lines: [text] } })
 const chest = (id: string, item: Extract<EntDef, { t: 'chest' }>['item'], more: { big?: boolean; hidden?: true } = {}): Mark => ({ ent: { t: 'chest', id, item, ...more } })
-const foe = (kind: 'blob' | 'bat' | 'sentry'): Mark => ({ ent: { t: 'enemy', kind } })
+const foe = (kind: 'blob' | 'bat' | 'sentry' | 'crawler' | 'swooper' | 'heckler'): Mark => ({ ent: { t: 'enemy', kind } })
 const painted = (as: 'ledge' | 'door' | 'chest', tile?: '#'): Mark => ({ ...(tile ? { tile } : {}), ent: { t: 'lie', as } })
 const veil: Mark = { tile: '¯', ent: { t: 'veil' } }
 const bag = (phase: number): Mark => ({ ent: { t: 'sandbag', phase } })
@@ -194,7 +194,7 @@ const FLY_LOFT = scene('actloft', 'THE FLY LOFT', 'SCENE THREE', room(24, 22, {
   '2': stair('actcable', 'foot'),
   '3': stair('actstudy', 'studyin'),
   '4': sign('(THE LEAD\'S UNDERSTUDY. LAST NIGHT IT WAS THE KING.)'),
-  '5': foe('bat'),
+  '5': foe('swooper'),
   // The bags, by their place in the cycle (s).
   '6': bag(0),
   a: bag(0.4),

@@ -7,6 +7,7 @@
 import type { Card } from '../types'
 import { CARD } from '../engine/cards'
 import { drawText, textWidth, GLYPH_H } from '../../base/pixel/font'
+import { drawText16, textWidth16 } from '../../base/pixel/font16'
 import { eraCard } from './eras'
 
 type G = CanvasRenderingContext2D
@@ -19,7 +20,7 @@ function frame(g: G, c: string, x: number, y: number, w: number, h: number, t: n
   r(g, c, x + w - t, y, t, h)
 }
 
-export function drawCard(g: G, card: Card, vw: number, vh: number, a: string, reduced: boolean) {
+export function drawCard(g: G, card: Card, vw: number, vh: number, a: string, reduced: boolean, hires = false) {
   const tone = eraCard(card.era)
   const was = g.globalAlpha
   g.globalAlpha = reduced ? 1 : Math.min(1, card.t / CARD.fade)
@@ -45,20 +46,34 @@ export function drawCard(g: G, card: Card, vw: number, vh: number, a: string, re
   const mid = x + w / 2
   const rows = card.lines.length * 12
   const top = Math.round(y + (h - (GLYPH_H * 2 + 14 + rows)) / 2)
-  g.save()
-  g.translate(Math.round(mid - textWidth(card.title)), top)
-  g.scale(2, 2)
-  drawText(g, card.title, 0, 0, tone.title)
-  g.restore()
+  if (hires) {
+    const tw = textWidth16(card.title)
+    drawText16(g, card.title, Math.round(mid - tw / 2), top + 1, tone.title, '#06081f', 1, 'drop')
+  } else {
+    g.save()
+    g.translate(Math.round(mid - textWidth(card.title)), top)
+    g.scale(2, 2)
+    drawText(g, card.title, 0, 0, tone.title)
+    g.restore()
+  }
   r(g, tone.rule, Math.round(mid - 20), top + GLYPH_H * 2 + 6, 40, 1)
   r(g, tone.title, Math.round(mid - 2), top + GLYPH_H * 2 + 5, 4, 3)
-  card.lines.forEach((line, i) => drawText(g, line, Math.round(mid - textWidth(line) / 2), top + GLYPH_H * 2 + 14 + i * 12, tone.text))
+  card.lines.forEach((line, i) => {
+    if (hires) {
+      const lw = textWidth16(line) * 0.5
+      drawText16(g, line, Math.round(mid - lw / 2), top + GLYPH_H * 2 + 14 + i * 12, tone.text, '#06081f', 0.5, 'drop')
+    } else {
+      drawText(g, line, Math.round(mid - textWidth(line) / 2), top + GLYPH_H * 2 + 14 + i * 12, tone.text)
+    }
+  })
   if (card.t >= CARD.pass) {
-    const bw = textWidth(a) + 12
+    const aw = hires ? Math.ceil(textWidth16(a) * 0.5) : textWidth(a)
+    const bw = aw + 12
     const bx = Math.round((vw - bw) / 2)
     const by = Math.round(vh * 0.76) - 7
     frame(g, tone.rule, bx, by, bw, 15, 1)
-    drawText(g, a, bx + 6, by + 4, tone.title)
+    if (hires) drawText16(g, a, bx + 6, by + 4, tone.title, '#06081f', 0.5, 'drop')
+    else drawText(g, a, bx + 6, by + 4, tone.title)
   }
   g.globalAlpha = was
 }

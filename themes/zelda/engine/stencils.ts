@@ -15,6 +15,7 @@ import { boxStencils } from './bossBlackBox'
 import { falconStencils } from './bossFalcon'
 import { titanStencils } from './bossTitan'
 import { maximizerStencils } from './bossMaximizer'
+import { wildFoeStencils } from './wildFoes'
 
 export type StencilShape =
   /** A lane from (x0, y0) to (x1, y1) along `a`, `w` tiles wide, and `cap` tiles on past each end. */
@@ -107,6 +108,8 @@ export function stencilsOf(e: Enemy, lw?: LaneWorld): Stencil[] {
   if (e.kind === 'falcon') return falconStencils(e)
   if (e.kind === 'titan') return titanStencils(e)
   if (e.kind === 'maximizer') return maximizerStencils(e, lw)
+  const wild = wildFoeStencils(e)
+  if (wild.length) return wild
   const out: Stencil[] = []
   // How far a tell of `whole` s has run, 0 to 1.
   const run = (whole: number) => Math.max(0, Math.min(1, 1 - e.ai.tell / whole))

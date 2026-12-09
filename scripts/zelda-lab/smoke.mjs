@@ -49,7 +49,7 @@ const read = () => b.eval(`(() => {
   for (let i = 0; i < d.length; i += 4) if (d[i + 3]) colours.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2])
   return {
     paused,
-    page: paused ? ({ MOVES: 'items', MAP: 'moves', LOG: 'map', ITEMS: 'log' })[next] ?? '?' + next : null,
+    page: paused ? ({ MOVES: 'items', MAP: 'moves', BOOK: 'map', LOG: 'book', ITEMS: 'log' })[next] ?? '?' + next : null,
     dress: game.classList.contains('px16'),
     view: localStorage.getItem('zelda.view'),
     away: !corner || corner.classList.contains('zelda-corner--away'),
@@ -115,6 +115,7 @@ try {
     for (let i = 0; s?.away && i < 6; i++) await b.key('Enter')
   }, { ...PLAY, view: null, dress: true, blade: true, item: true })
   await check('M opens the menu on its MAP page', key('KeyM'), menu('map'))
+  await check('B turns to the BOOK page', key('KeyB'), menu('book'))
   await check('N turns to the MOVES page', key('KeyN'), menu('moves'))
   await check('P turns to the ITEMS page', key('KeyP'), menu('items'))
   await check('Escape closes the menu', key('Escape'), PLAY)

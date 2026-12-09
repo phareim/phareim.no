@@ -37,10 +37,10 @@
 import { FOLK_ART, type FolkFamily } from './folkArt'
 import { BOSS_ART } from './bossArt'
 import { bladePic, heroPic } from './hero'
-import { ensureFolkPack, folkPackEntry, folkPackFrame, folkPackReady, folkPackSettled, folkPackTop, hasFolkPacks } from './folkPack'
-import { echoTones, frameCount, makeCanvas, spriteRevision, spriteRows, spriteTag as spriteTagOf, type SpriteTag } from '../sheet'
+import { ensureFolkPack, folkPackEntry, folkPackFrame, folkPackReady, folkPackSettled, folkPacksForMap, folkPackTop, hasFolkPacks } from './folkPack'
+import { COPY_TONES, echoTones, frameCount, makeCanvas, spriteRevision, spriteRows, spriteTag as spriteTagOf, type SpriteTag } from '../sheet'
 
-export { ensureFolkPack, folkPackSettled }
+export { ensureFolkPack, folkPackSettled, folkPacksForMap }
 
 export type Facing = 'front' | 'back'
 
@@ -75,7 +75,10 @@ export function familyOf(name: string, art: Record<string, FolkFamily> = ART): s
   const i = name.indexOf('_')
   const fam = i < 0 ? name : name.slice(0, i)
   if (art[fam]?.src[name]) return fam
-  if (art === ART && packFrameFor(name, false)) return fam
+  if (art === ART) {
+    const hit = packFrameFor(name, false)
+    if (hit) return hit.famId
+  }
   return null
 }
 
@@ -98,6 +101,7 @@ export function facingOf(name: string, fam: string, flip: boolean, idle = false)
   else {
     const rest = name.slice(fam.length + 1)
     if (rest === 'up_hurt') out = { key: 'back_hurt', flip: true }
+    else if (rest === 'down_hurt' || rest === 'side_hurt') out = { key: 'front_hurt', flip }
     else {
       const four = /^(down|up|side)_(\d+)$/.exec(rest)
       if (four) {
@@ -107,8 +111,8 @@ export function facingOf(name: string, fam: string, flip: boolean, idle = false)
         else out = flip ? { key: `back_${f}`, flip: false } : { key: `front_${f}`, flip: true }
       } else if (/^\d+$/.test(rest)) out = { key: `${idle ? 'idle' : 'front'}_${rest}`, flip }
       else if (/^[a-z][a-z0-9]*$/.test(rest)) out = { key: `front_${rest}`, flip }
-      // One of a pair or sized boss pose (`gemini_a_0`, `gemini_b_down`, `golem_m_spit_tell`): a front frame by the rest of its name.
-      else if (/^[a-z]_[a-z0-9_]+$/.test(rest)) out = { key: `front_${rest}`, flip }
+      // One of a pair or sized/multi-word pose (`gemini_a_0`, `golem_m_spit_tell`, `cactus_walk_0`, `copilot_side_neon`, `weaver_face_0`).
+      else if (/^[a-z]+_[a-z0-9_]+$/.test(rest)) out = { key: `front_${rest}`, flip }
     }
   }
   facingCache.set(ck, out)
@@ -194,10 +198,17 @@ function frameFor(name: string, flip: boolean): { famId: string; fam: FolkFamily
 function packFrameFor(name: string, flip: boolean): { packId: string; famId: string; key: string; flip: boolean } | null {
   if (!hasFolkPacks()) return null
   const i = name.indexOf('_')
-  const famId = i < 0 ? name : name.slice(0, i)
-  const entry = folkPackEntry(famId)
+  let prefix = i < 0 ? name : name.slice(0, i)
+  let entry = folkPackEntry(prefix)
+  if (!entry && i >= 0) {
+    const j = name.indexOf('_', i + 1)
+    if (j >= 0) {
+      prefix = name.slice(0, j)
+      entry = folkPackEntry(prefix)
+    }
+  }
   if (!entry) return null
-  const { packId, fam } = entry
+  const { packId, famId, fam } = entry
   if (fam.src && Object.keys(fam.src).length) {
     syncRevision()
     const fk = `pack:${packId}:${famId}`
@@ -208,7 +219,7 @@ function packFrameFor(name: string, flip: boolean): { packId: string; famId: str
     }
     if (!ok) return null
   }
-  const f = facingOf(name, famId, flip, !!fam.idle)
+  const f = facingOf(name, prefix, flip, !!fam.idle)
   if (!f) return null
   if (fam.frames[f.key]) return { packId, famId, ...f }
   // Front-only frontier folk fall back from `back_*` to `front_*` (matching townsfolk) so they never revert to Solids.
@@ -260,6 +271,8 @@ export function folkTop(name: string, flip: boolean): number | null {
 export function folkPic(tag: SpriteTag, robe = false): FolkPic | null {
   // The echo: the hero's own art (or its blade's), in two tones.
   if (tag.echo) return echoPic(tag)
+  // The Parrot's still copy: the Parrot's own 16-bit art, in its two pink tones.
+  if (tag.copy) return copyPic(tag)
   // The hero and its blade have art of their own (`hero.ts`, part 21).
   if (tag.name.startsWith('hero_')) return heroPic(tag, robe)
   if (tag.name.startsWith('sword')) return bladePic(tag)
@@ -342,6 +355,16 @@ function echoPic(tag: SpriteTag): FolkPic | null {
   return p
 }
 
+const copies = new WeakMap<FolkPic, FolkPic>()
+/** The picture `tag` would have, painted in the Parrot copy's two pink tones (`sheet.ts` `COPY_TONES`). */
+function copyPic(tag: SpriteTag): FolkPic | null {
+  const base = folkPic({ ...tag, copy: false })
+  if (!base) return null
+  let p = copies.get(base)
+  if (!p) copies.set(base, p = { c: echoTones(base.c, COPY_TONES), ax: base.ax, ay: base.ay })
+  return p
+}
+
 /**
  * How far a turn has handed the figures to their art, for a turn of k: none until 0.35, all from 0.65, eased between
  * (the geometry pass dithers what is part-covered, so the two pictures cross in a stipple, about the moment the
@@ -403,7 +426,7 @@ export function folkRouter(ag: CanvasRenderingContext2D, hg: CanvasRenderingCont
   }
   const classicDraw = ag.drawImage.bind(ag) as (...a: unknown[]) => void
   ;(ag as { drawImage: unknown }).drawImage = (...a: unknown[]) => {
-    const tag = on && (a.length === 3 || a.length === 5) ? spriteTagOf(a[0]) : undefined
+    const tag = on && (a.length === 3 || a.length === 5 || a.length === 9) ? spriteTagOf(a[0]) : undefined
     const pic = tag ? folkPic(tag, robeOn) : null
     if (!pic) { classicDraw(...a); return }
     if (share < 1) {
@@ -413,11 +436,24 @@ export function folkRouter(ag: CanvasRenderingContext2D, hg: CanvasRenderingCont
       ag.globalAlpha = was
     }
     const src = a[0] as HTMLCanvasElement
-    const dx = a[1] as number
-    const dy = a[2] as number
-    // (Drawn at another size: scaled as the classic sprite would be. The foot point is the sprite's bottom centre.)
-    const sx = a.length === 5 ? (a[3] as number) / src.width : 1
-    const sy = a.length === 5 ? (a[4] as number) / src.height : 1
+    let dx: number, dy: number, sx: number, sy: number
+    let sub: { sx: number; sy: number; sw: number; sh: number } | null = null
+    if (a.length === 9) {
+      const srx = a[1] as number, sry = a[2] as number, srw = a[3] as number, srh = a[4] as number
+      const drx = a[5] as number, dry = a[6] as number, drw = a[7] as number, drh = a[8] as number
+      if (srw <= 0 || srh <= 0 || drw <= 0 || drh <= 0) return
+      sx = drw / srw
+      sy = drh / srh
+      dx = drx - srx * sx
+      dy = dry - sry * sy
+      sub = { sx: srx, sy: sry, sw: srw, sh: srh }
+    } else {
+      dx = a[1] as number
+      dy = a[2] as number
+      // (Drawn at another size: scaled as the classic sprite would be. The foot point is the sprite's bottom centre.)
+      sx = a.length === 5 ? (a[3] as number) / src.width : 1
+      sy = a.length === 5 ? (a[4] as number) / src.height : 1
+    }
     let ta: number, tb: number, tc: number, td: number, te: number, tf: number
     if (!dirtyT && hasBase) {
       ta = density; tb = 0; tc = 0; td = density; te = density * tx0; tf = density * ty0
@@ -429,8 +465,20 @@ export function folkRouter(ag: CanvasRenderingContext2D, hg: CanvasRenderingCont
     const fy = dy + src.height * sy - (pic.ay / density) * sy
     const dw = (pic.c.width / density) * sx
     const dh = (pic.c.height / density) * sy
+    const clipSub = (ctx: CanvasRenderingContext2D) => {
+      if (!sub || !src.width || !src.height) return
+      ctx.beginPath()
+      ctx.rect(
+        fx + (sub.sx / src.width) * dw,
+        fy + (sub.sy / src.height) * dh,
+        (sub.sw / src.width) * dw,
+        (sub.sh / src.height) * dh,
+      )
+      ctx.clip()
+    }
     hg.save()
     hg.setTransform(ta, tb, tc, td, te, tf)
+    clipSub(hg)
     hg.globalAlpha = ag.globalAlpha * share
     const op = ag.globalCompositeOperation
     if (op !== 'source-over') hg.globalCompositeOperation = op
@@ -441,6 +489,7 @@ export function folkRouter(ag: CanvasRenderingContext2D, hg: CanvasRenderingCont
     if (hng) {
       hng.save()
       hng.setTransform(ta, tb, tc, td, te, tf)
+      clipSub(hng)
       hng.drawImage(folkNormal(pic.c), fx, fy, dw, dh)
       hng.restore()
     }

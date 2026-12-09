@@ -35,6 +35,7 @@ import { TILE_INFO } from '../world/tiles'
 import { terrainLevel } from './terrain'
 import { resetPuzzleRoom } from './puzzles/index'
 import { cleanExplored, revealAround, reveal } from './explore'
+import { cleanKills } from '../kills'
 import { ART_IDS, endMoves, resetMoves, stepSlow } from './moves'
 
 function freshInv(): Inventory {
@@ -96,6 +97,8 @@ export function createGame(
   }
   const seen = save ? cleanExplored(save.explored) : null
   if (seen) s.explored = seen
+  const savedKills = save ? cleanKills(save.kills) : undefined
+  if (savedKills) s.kills = savedKills
   if (save) for (const f of save.flags) setFlag(s, f)
   const ev: GameEvent[] = []
   enterMap(world, s, map, entry, ev)
@@ -711,6 +714,7 @@ export function toSave(s: GameState): SaveData | null {
     elapsed: s.elapsed,
     ...(s.daytime !== null ? { day: Math.round(s.daytime * 10) / 10 } : {}),
     ...(s.explored && cleanExplored(s.explored) ? { explored: cleanExplored(s.explored)! } : {}),
+    ...(cleanKills(s.kills) ? { kills: cleanKills(s.kills)! } : {}),
   }
 }
 
@@ -797,6 +801,7 @@ export function parseSave(raw: unknown): SaveData | null {
     ...(num(r.savedAt) && (r.savedAt as number) > 0 ? { savedAt: Math.floor(r.savedAt as number) } : {}),
     ...(num(r.day) && (r.day as number) >= 0 ? { day: (r.day as number) % DAY_LENGTH } : {}),
     ...(cleanExplored(r.explored) ? { explored: cleanExplored(r.explored)! } : {}),
+    ...(cleanKills(r.kills) ? { kills: cleanKills(r.kills)! } : {}),
   }
 }
 

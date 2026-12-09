@@ -9,13 +9,15 @@ import { TILE } from '../types'
 import { makeCanvas } from './sheet'
 import { scale2x } from './sideActors'
 
-export type BackdropId = 'era1958' | 'era1986' | 'era2086' | 'actthree'
+export type BackdropId = 'era1958' | 'era1986' | 'era2086' | 'actthree' | 'weaver' | 'actsky'
 
 export const BACKDROP_URLS: Readonly<Record<BackdropId, string>> = {
   era1958: 'https://media.fixer.ink/art/neon-shrine/neon-shrine-backdrop-1958/picture-cfe2191f.png',
   era1986: 'https://media.fixer.ink/art/neon-shrine/neon-shrine-backdrop-1986/picture-a15c271b.png',
   era2086: 'https://media.fixer.ink/art/neon-shrine/neon-shrine-backdrop-2086/picture-a977285b.png',
   actthree: 'https://media.fixer.ink/art/neon-shrine/neon-shrine-backdrop-actthree/picture-ff8491a4.png',
+  weaver: 'https://media.fixer.ink/art/neon-shrine/neon-shrine-backdrop-weaver/picture-b12882a4.png',
+  actsky: 'https://media.fixer.ink/art/neon-shrine/neon-shrine-backdrop-actsky/picture-d02cc811.png',
 }
 
 const RETRY_MS = 15_000

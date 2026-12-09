@@ -32,6 +32,8 @@ export interface SpriteTag {
   name: string; flip: boolean; color?: string; flipV?: boolean
   /** Painted in the echo's two tones (`echoSprite`). */
   echo?: boolean
+  /** Painted in the Parrot copy's two pink tones (`copySprite`). */
+  copy?: boolean
 }
 const tags = new WeakMap<object, SpriteTag>()
 export function spriteTag(c: unknown): SpriteTag | undefined {
@@ -169,7 +171,7 @@ export function silhouette(name: string, color: string, flip = false): Canvas {
 export const ECHO_TONES = { light: [0xc4, 0xfb, 0xff], dark: [0x22, 0xb4, 0xd8] } as const
 
 /** The tones of the Stochastic Parrot's still copy: its own pink. */
-const COPY_TONES = { light: [0xff, 0xc2, 0xe6], dark: [0xff, 0x2f, 0xa0] } as const
+export const COPY_TONES = { light: [0xff, 0xc2, 0xe6], dark: [0xff, 0x2f, 0xa0] } as const
 
 /** A canvas in two tones (the echo's cyan): every pixel the light or the dark one by how bright it was; its alpha as it was. */
 export function echoTones(src: Canvas, tones: { light: readonly number[]; dark: readonly number[] } = ECHO_TONES): Canvas {
@@ -204,7 +206,11 @@ export function echoSprite(name: string, flip = false, flipV = false): Canvas {
 export function copySprite(name: string, flip = false): Canvas {
   const key = `${name}|${flip ? 'f' : ''}|copy`
   let c = tinted.get(key)
-  if (!c) tinted.set(key, c = echoTones(sprite(name, flip), COPY_TONES))
+  if (!c) {
+    c = echoTones(sprite(name, flip), COPY_TONES)
+    tinted.set(key, c)
+    tags.set(c, { name, flip, copy: true })
+  }
   return c
 }
 

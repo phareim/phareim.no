@@ -147,13 +147,25 @@ function takeUp(c: Ctx, mv: EchoMove, reach: number): NonNullable<Echo['cut']> |
   return cut
 }
 
-/** The blade at the hero's angle `a`, struck from the echo too. */
+/** The blade at the hero's angle `a`, struck from the echo too. Simultaneous hero+echo strikes trigger Echo Resonance! */
 export function echoBlade(c: Ctx, mv: EchoMove, a: number, reach: number, dmg: number, opt?: HitOpts) {
   const cut = takeUp(c, mv, reach)
   if (!cut) return
   const e = c.s.echo!
+  const before = cut.hit.length
   const at = cut.a + (a - mv.base)
   bladeHits(c, at, reach, dmg, 'echo', cut.hit, opt, { x: e.x, y: e.y, dir: toDir(Math.cos(cut.a), Math.sin(cut.a), e.dir) as Dir })
+  // Echo Resonance: any foe struck by both hero and Echo in the same lap takes a bonus cross-slash burst!
+  for (let i = before; i < cut.hit.length; i++) {
+    const id = cut.hit[i]!
+    if (!mv.lap.includes(id)) continue
+    const f = c.s.map.enemies.find(q => q.id === id)
+    if (!f || f.dead) continue
+    f.echoInvuln = 0
+    if (hitEnemy(c, f, 1, e.x, e.y, 'echo', { ...opt, crit: true, stop: 45 })) {
+      c.ev.push({ type: 'resonance', x: f.x, y: f.y })
+    }
+  }
 }
 
 /** A landing that shakes the ground all round (the flip's chop), round the echo too. */

@@ -61,6 +61,8 @@ export type SfxName =
   | 'hush'
   // The Supply Room: a paper clip's small bright click
   | 'clip'
+  // Expanded hero combat techniques: Heavy Cleave, Parry Riposte, Lance Thrust, Super Whirl, Echo Resonance
+  | 'cleave' | 'riposte' | 'lance' | 'superWhirl' | 'resonance'
 
 export type JingleName = 'item' | 'secret' | 'fanfare' | 'heartPiece' | 'gameOver' | 'friend'
 
@@ -3253,6 +3255,33 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       tone({ f: 1760, to: 440, dur: 0.5, type: 'sine', vol: 0.14, verb: true })
       tone({ f: 2637, to: 659, dur: 0.5, type: 'triangle', vol: 0.05, at: 0.02, verb: true })
       nz({ dur: 0.45, vol: 0.16, f: 4000, to: 800, q: 3 })
+    },
+    cleave() {
+      nz({ dur: 0.28, vol: 0.5, f: 900, to: 260, q: 1.1 })
+      tone({ f: 320, to: 72, dur: 0.26, type: 'sawtooth', vol: 0.18, lp: 1800 })
+      tone({ f: 120, to: 48, dur: 0.24, type: 'sine', vol: 0.34, at: 0.04 })
+      tone({ f: 1760, to: 880, dur: 0.12, type: 'triangle', vol: 0.1, at: 0.02, verb: true })
+    },
+    riposte() {
+      tone({ f: 2349, to: 3520, dur: 0.16, type: 'sine', vol: 0.18, verb: true })
+      tone({ f: 1175, to: 2349, dur: 0.14, type: 'triangle', vol: 0.14 })
+      nz({ dur: 0.16, vol: 0.36, f: 2600, to: 7000, q: 1.8 })
+    },
+    lance() {
+      nz({ dur: 0.24, vol: 0.48, f: 1600, to: 6500, q: 1.6 })
+      tone({ f: 660, to: 2640, dur: 0.18, type: 'sawtooth', vol: 0.1, lp: 4800 })
+      tone({ f: 220, to: 80, dur: 0.16, type: 'sine', vol: 0.24 })
+    },
+    superWhirl() {
+      nz({ dur: 0.48, vol: 0.42, f: 600, to: 3600, q: 1.2 })
+      tone({ f: 440, to: 1320, dur: 0.22, type: 'triangle', vol: 0.14, verb: true })
+      tone({ f: 660, to: 1760, dur: 0.26, type: 'sawtooth', vol: 0.08, lp: 3800, at: 0.16, verb: true })
+      tone({ f: 140, to: 70, dur: 0.32, type: 'sine', vol: 0.22 })
+    },
+    resonance() {
+      tone({ f: 1318.5, dur: 0.22, type: 'sine', vol: 0.14, verb: true })
+      tone({ f: 1975.5, dur: 0.24, type: 'triangle', vol: 0.1, at: 0.03, verb: true })
+      tone({ f: 2637, dur: 0.26, type: 'sine', vol: 0.08, at: 0.06, verb: true })
     },
     gust() {
       nz({ dur: 0.75, vol: 0.42, f: 350, to: 1400, q: 0.8, attack: 0.12 })

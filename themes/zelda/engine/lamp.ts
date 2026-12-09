@@ -190,6 +190,7 @@ export function stepLamp(c: Ctx, dt: number) {
     if (burn === undefined && e.kind !== 'maximizer' && e.kind !== 'titan' && e.stun <= 0 && shrug <= 0 && ((ai.shrug as number | undefined) ?? 0) <= 0) {
       e.stun = TOUGH.stunHook
       if (e.kind === 'orca') orcaStunned(e)
+      if (e.kind === 'wraith' && ai.mode === 'phase') { ai.mode = 'solid'; ai.t = 1.6; ai.tell = 0 }
       ai.lampShrug = TOUGH.stunHook + TOUGH.shrug
       e.flash = 0.1
       c.ev.push({ type: 'discHit', x: e.x, y: e.y })

@@ -29,7 +29,7 @@ import { hash2 } from './tiles'
 import { makeCanvas, silhouette, sprite } from './sheet'
 import { backdropImage, drawBackdropImage } from './backdropPack'
 import { chest, type Ink, type SideKit } from './side'
-import { scale2x } from './sideActors'
+import { scale2x, sideFolkPic } from './sideActors'
 import { chestPic2x, paintDoorway2x, paintPlatform2x, T2 } from './sideArt'
 
 type G = CanvasRenderingContext2D
@@ -241,9 +241,21 @@ export function actBackdrop(def: MapDef): ((k: SideKit, z: Rect) => void) | null
     g.beginPath()
     g.rect(x, y, w, h)
     g.clip()
-    const img = usePack ? backdropImage('actthree') : null
+    const img = usePack ? backdropImage('actthree') : (def.id === 'actcable' || def.id === 'actgondola') ? backdropImage('actsky') : null
     if (img) {
-      drawBackdropImage(g, img, x, y, w, h, cx, cy, vw, vh, z, { color: STAGE_INK.sky, alpha: 0.24 })
+      drawBackdropImage(g, img, x, y, w, h, cx, cy, vw, vh, z, { color: STAGE_INK.sky, alpha: usePack ? 0.24 : 0.16 })
+      if (def.id === 'actcable' || def.id === 'actgondola') {
+        // Keep the braided suspension cable & rolling stage mist alive over the painted night sky!
+        const dx = Math.round((cx - (z.x * T + (w - vw) / 2)) / 2)
+        const xTop = x + dx + w * 0.72
+        const xBot = x + dx + w * 0.28
+        g.strokeStyle = '#071119'; g.lineWidth = 6.5
+        g.beginPath(); g.moveTo(xBot, y + h); g.lineTo(xTop, y); g.stroke()
+        g.strokeStyle = '#1f414d'; g.lineWidth = 4.5
+        g.beginPath(); g.moveTo(xBot, y + h); g.lineTo(xTop, y); g.stroke()
+        g.strokeStyle = '#3f6e7c'; g.lineWidth = 1.2
+        g.beginPath(); g.moveTo(xBot - 1.2, y + h); g.lineTo(xTop - 1.2, y); g.stroke()
+      }
       fog(g, x, y, w, h, z, reduced ? 0 : time)
       g.restore()
       return
@@ -469,11 +481,19 @@ function bardPicture(name: string, flip: boolean, white: boolean): Canvas {
   return c
 }
 
-/** BARD as it stands out of the set (`renderer.ts` `drawEnemy`); behind the set, or still the piece, nothing. */
+/** BARD as it stands out of the set (`renderer.ts` `drawEnemy`); uses hand-drawn 2× Nano Banana 3 art when loaded. */
 export function drawBard(k: { g: G; lights: SideKit['lights'] }, e: Enemy, x: number, feet: number, name: string, flip: boolean, white: boolean) {
   if (!bardOut(e)) return
-  const c = bardPicture(name, flip, white)
-  k.g.drawImage(c, Math.round(x - c.width / 2), Math.round(feet - c.height))
+  const pose = e.flash > 0 ? 'bard_hurt' : name
+  const hi = sideFolkPic(pose, flip, white)
+  if (hi) {
+    const dw = hi.c.width / 2
+    const dh = hi.c.height / 2
+    k.g.drawImage(hi.c, Math.round(x - hi.ax / 2), Math.round(feet - hi.ay / 2), dw, dh)
+  } else {
+    const c = bardPicture(name, flip, white)
+    k.g.drawImage(c, Math.round(x - c.width / 2), Math.round(feet - c.height))
+  }
   const open = bardOpen(e)
   k.lights.push({ x: e.x, y: e.y - 0.2, r: 2.4, color: open ? '#ffd23f' : '#c4fbff', a: open ? 0.65 : 0.5 })
 }
@@ -703,18 +723,20 @@ export function drawHallucinator(k: BodyKit, s: GameState, e: Enemy, dx: number,
 }
 type BodyKit = { g: G; lights: SideKit['lights']; time: number; reduced: boolean }
 
-/** One of them at `x`. A false one fades under the glass to the outline of the very frame it is in. */
+/** One of them at `x`. Uses crisp 2× Nano Banana 3 art when loaded, falling back to EPX classic; a false one fades under the glass. */
 function body(k: BodyKit, s: GameState, bodies: Enemy[], e: Enemy, x: number, dy: number) {
   const lead = bodies[0]!
   const { g, time, reduced } = k
-  const c = scale2x(sprite(bodyFrame(bodies, e, time), e.dir === 'left'))
+  const fname = bodyFrame(bodies, e, time)
+  const hi = sideFolkPic(fname, e.dir === 'left', false)
+  const c = hi ? hi.c : scale2x(sprite(fname, e.dir === 'left'))
   const cw = c.width / 2
   const ch = c.height / 2
   // (It floats and bobs; bowing, it stands.)
   const bowing = lead.ai.mode === 'bow' || lead.ai.mode === 'open'
   const bob = reduced || bowing ? 0 : Math.round(1 + Math.sin(time * 3))
-  const px = x - cw / 2
-  const py = Math.round((e.y + BODY_FEET) * T) + dy - ch - bob
+  const px = hi ? x - hi.ax / 2 : x - cw / 2
+  const py = Math.round((e.y + BODY_FEET) * T) + dy - (hi ? hi.ay / 2 : ch) - bob
   const lie = e !== lead
   const q = lie ? bossGlass(s, lead) : 0
   const hurt = !lie && ((e.ai.hurt as number | undefined) ?? 0) > 0
@@ -772,10 +794,12 @@ export function hallucinatorMarks(g: G, s: GameState, place: (x: number, y: numb
 /** A crate with its bottom middle at (x, y), solid as `a` and an outline as `q`. */
 function crate(g: G, x: number, y: number, a: number, q: number) {
   const c = sprite('hallu_chest')
+  const big = scale2x(c)
+  const bigOut = scale2x(outlineOf(c))
   const px = Math.round(x - c.width / 2)
   const py = Math.round(y - c.height)
-  faded(g, a * (1 - q), () => g.drawImage(c, px, py))
-  faded(g, a * q, () => g.drawImage(outlineOf(c), px, py))
+  faded(g, a * (1 - q), () => g.drawImage(big, px, py, c.width, c.height))
+  faded(g, a * q, () => g.drawImage(bigOut, px, py, c.width, c.height))
 }
 
 /** A faint cyan light on a painted crate's outline, as on the glass's other outlines (`glint`). */
@@ -803,7 +827,8 @@ function hallucinatorStage(k: SideKit, s: GameState) {
     if (age < 0 || age >= HALLU.pop) continue
     const f = age / HALLU.pop
     const ghost = sprite('hallu_ghost')
-    faded(g, 1 - f, () => g.drawImage(ghost, Math.round(at * T - ghost.width / 2) - cx, floor - ghost.height - Math.round(f * 4)))
+    const ghostBig = scale2x(ghost)
+    faded(g, 1 - f, () => g.drawImage(ghostBig, Math.round(at * T - ghost.width / 2) - cx, floor - ghost.height - Math.round(f * 4), ghost.width, ghost.height))
     puff(g, Math.round(at * T) - cx, floor - 22, f, Math.round(at * 7), 2)
   }
   if (lead.dead) return

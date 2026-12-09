@@ -150,3 +150,7 @@ export const CARRIED_RAW: Record<string, string[]> = {
     '...iiak.........',
   ],
 }
+
+// Derived poses for Stillsand's walking cactus (tell: puffed yellow needles; hurt: startled recoil).
+CARRIED_RAW.cactus_tell = CARRIED_RAW.cactus_walk_0!.map(r => r.replace(/e/g, 'y').replace(/p/g, 'y'))
+CARRIED_RAW.cactus_hurt = [...CARRIED_RAW.cactus_walk_0!.slice(1), '................']

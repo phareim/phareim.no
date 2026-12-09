@@ -55,9 +55,19 @@ export function foeLevel(t: number | null): number {
 }
 
 /** A foe that walks the woods by the clock: no bosses, nothing nailed down. */
-const ROAMS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['blob', 'spitter', 'bat', 'dasher', 'zapper', 'skull', 'hound', 'drone', 'sentry'])
+const ROAMS: ReadonlySet<EnemyKind> = new Set<EnemyKind>([
+  'blob', 'spitter', 'bat', 'dasher', 'zapper', 'skull', 'hound', 'drone', 'sentry',
+  'crab', 'wisp', 'wraith', 'boar', 'toad', 'glitch', 'coil', 'trollkin', 'tusse',
+  'skater', 'burstcap', 'puffball', 'burrower', 'oremimic', 'floater', 'heckler',
+  'draug', 'nokk', 'stonebird', 'cactus', 'mower', 'flamingo', 'mailbox', 'beetle', 'orehopper',
+])
 /** Which of them get a night twin (a sentry stands where it was put). */
-const TWINS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['blob', 'spitter', 'bat', 'dasher', 'zapper', 'skull', 'hound', 'drone'])
+const TWINS: ReadonlySet<EnemyKind> = new Set<EnemyKind>([
+  'blob', 'spitter', 'bat', 'dasher', 'zapper', 'skull', 'hound', 'drone',
+  'crab', 'wisp', 'wraith', 'boar', 'toad', 'glitch', 'coil', 'trollkin', 'tusse',
+  'skater', 'burstcap', 'puffball', 'burrower', 'oremimic', 'floater', 'heckler',
+  'draug', 'nokk', 'stonebird', 'cactus', 'mower', 'flamingo', 'mailbox', 'beetle', 'orehopper',
+])
 
 /** How fast a foe walks in or out, tiles a second. */
 const TREK_SPEED = 2.4

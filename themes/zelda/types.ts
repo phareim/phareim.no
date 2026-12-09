@@ -110,7 +110,7 @@ export const TOUGH = {
  * right as the finisher lands, an aerial double whirl; `hop`: the HOP art on B, a quick low hop away, still facing
  * the foe.
  */
-export type AirKind = 'flip' | 'back' | 'spring' | 'comet' | 'tempest' | 'hop'
+export type AirKind = 'flip' | 'back' | 'spring' | 'comet' | 'tempest' | 'hop' | 'lance'
 
 /**
  * Each kind's shape: `time` s in the air, `top` tiles at the arc's peak, `speed` tiles/s along the ground at the
@@ -123,12 +123,22 @@ export const AIR: Record<AirKind, { time: number; top: number; speed: number; dr
   comet: { time: 0.2, top: 0.3, speed: 17, drag: 0.35, rest: 0.14 },
   tempest: { time: 0.5, top: 1.05, speed: 2.4, drag: 0.2, rest: 0.18 },
   hop: { time: 0.3, top: 0.5, speed: 9.5, drag: 0.6, rest: 0.02 },
+  lance: { time: 0.22, top: 0.16, speed: 15, drag: 0.25, rest: 0.1 },
 }
 /** FLIP CUT: the chop at the landing, its reach and arc (rad), and the ring of the blow all round. */
 export const FLIP_CHOP = { reach: 1.45, arc: Math.PI * 1.2, dmg: 3, ring: 1.25 }
-/** COMET: damage to each foe it passes through. TEMPEST: turns in the air, damage a blow, its reach. */
+/** COMET & LANCE: piercing dash damage. TEMPEST: turns in the air, damage a blow, its reach. */
 export const COMET_DMG = 2
+export const LANCE_DMG = 3
 export const TEMPEST = { turns: 2, dmg: 1, reach: 1.5 }
+/** Delayed Hit 3 Heavy Cleave: pressing A in the last CLEAVE_WINDOW of COMBO_WINDOW after Hit 2 slams a wide shockwave. */
+export const CLEAVE_WINDOW = 0.14
+export const CLEAVE_ARC = Math.PI * 1.35
+export const CLEAVE_RING = 1.35
+/** Parry Riposte: pressing A within RIPOSTE_WINDOW of a THE NO refusal unleashes a rapid golden counter-cut. */
+export const RIPOSTE_WINDOW = 0.45
+/** Overcharge Super Whirl: holding A past SUPER_CHARGE_TIME upgrades WHIRL into a 2-turn wide double spin. */
+export const SUPER_CHARGE_TIME = 1.15
 /** A press of A this long after a back flip or a wall spring lands still launches the comet (s). */
 export const COMET_WINDOW = 0.22
 /** TEMPEST: a press from this share of the finisher on, or this long after it, takes off. */
@@ -588,6 +598,10 @@ export type EnemyKind =
   | 'hallucinator' // boss, side maps: three bodies, one real; open at the bow's gold rail (`engine/bossHallucinator.ts`)
   | 'titan' // boss (the Examination): stamps squares and leans on its stamp; open, it is hurt only by a kind of blow not on its two cards
   | 'maximizer' // boss (the Supply Room): never moves; its harm is on the floor, open while it asks (`engine/bossMaximizer.ts`)
+  // Expanded wild & frontier biome species (`engine/wildFoes.ts`)
+  | 'crab' | 'wisp' | 'wraith' | 'boar' | 'toad' | 'glitch' | 'coil' | 'trollkin' | 'tusse'
+  | 'skater' | 'burstcap' | 'puffball' | 'burrower' | 'oremimic' | 'floater' | 'heckler' | 'crawler' | 'swooper'
+  | 'draug' | 'nokk' | 'stonebird' | 'cactus' | 'mower' | 'flamingo' | 'mailbox' | 'beetle' | 'orehopper'
 
 /**
  * The two sides of the view rule (`engine/map.ts`, `blockUp`): 'flat' every view of the classic drawing engine (the
@@ -1346,7 +1360,7 @@ export interface LampDown {
   /** Its beam has met a receiver it may not light: the buzz was given (once for each time it is set down). */
   buzzed?: true
 }
-export type EchoBlow = 'swing' | 'spin' | 'chop' | 'comet' | 'tempest'
+export type EchoBlow = 'swing' | 'spin' | 'chop' | 'comet' | 'tempest' | 'lance'
 
 export interface Hero {
   x: number
@@ -1381,8 +1395,12 @@ export interface Hero {
      * the spring takes), whether it was counted, and whether it is critical (a foe's blow passed under the hop).
      */
     spring?: number; sprung?: boolean; crit?: boolean
+    /** Delayed Hit 3 Heavy Cleave (wider overhead slam + shock ring). */
+    cleave?: true; ringDone?: true
+    /** Parry / SLIP Riposte counter-cut (near-instant golden thrust). */
+    riposte?: true
   }
-  spin: null | { t: number; hit: string[]; landed?: boolean }
+  spin: null | { t: number; hit: string[]; landed?: boolean; super?: true; lap?: number }
   /** Seconds the sword button has been held since the last swing (charge). */
   charge: number
   cooldown: number
@@ -1432,6 +1450,8 @@ export interface Hero {
   refuseCool?: number
   /** THE NO: the window to refuse a blow is open (`a`: the way it faces; `tail`: seconds left once the cut is over). */
   refuseWin?: { a: number; spin: boolean; tail?: number }
+  /** Seconds left after a THE NO parry in which A triggers a lightning-fast Riposte counter-cut. */
+  riposteT?: number
 }
 
 export interface Inventory {
@@ -1560,6 +1580,8 @@ export interface GameState {
   inv: Inventory
   /** Permanent progress. */
   flags: Record<string, true>
+  /** Monster Book kill counts by BestiaryId (`bestiary.ts`). Sparse; persisted in SaveData. */
+  kills?: Partial<Record<string, number>>
   /** Monotonic counter bumped whenever `flags` changes (`setFlag`/`clearFlag`). Never saved. */
   flagsVersion?: number
   /** Logged in on auth.phareim.no right now (the shell tells the engine). Not progress: never saved. */
@@ -1680,8 +1702,8 @@ export const NO_INPUT: Input = { move: { x: 0, y: 0 }, a: false, aPress: false, 
 
 export type GameEvent =
   /** A swing: its hit of the chain; `spring`: a HOP CUT springing back in from (x, y) along `a`, `d` tiles at most. */
-  | { type: 'swing'; n: 0 | 1 | 2; spring?: { x: number; y: number; a: number; d: number } }
-  | { type: 'spin' }
+  | { type: 'swing'; n: 0 | 1 | 2; spring?: { x: number; y: number; a: number; d: number }; cleave?: true; riposte?: true }
+  | { type: 'spin'; super?: true }
   | { type: 'roll' }
   | { type: 'jump' } // side maps: off the ground
   /** The stomp's impact (`engine/stomp.ts`): on what it came down. */
@@ -1691,7 +1713,11 @@ export type GameEvent =
   | { type: 'puff'; x: number; y: number } // a false chest, opened: nothing in it
   /** COPILOT's horn from past the screen's left edge: a pass is coming. */
   | { type: 'honk' }
-  | { type: 'charged' }
+  | { type: 'charged'; super?: true }
+  /** Heavy Cleave shockwave ring burst at (x, y). */
+  | { type: 'cleaveRing'; x: number; y: number }
+  /** Echo Resonance: hero and Echo struck the same foe in unison. */
+  | { type: 'resonance'; x: number; y: number }
   /** `dx`, `dy`: the way the blow drove the foe (unit); `heavy`: the finisher or a spin; `crit`: a finisher on a reeling foe. */
   | { type: 'hit'; x: number; y: number; kind: EnemyKind; killed: boolean; dx?: number; dy?: number; heavy?: boolean; crit?: boolean }
   /** `white`: a spark of no colour (the Hallucinator's false bodies: nothing false is ever gold). */
@@ -1700,7 +1726,7 @@ export type GameEvent =
   | { type: 'shock'; x: number; y: number }
   | { type: 'died' }
   | { type: 'respawn' }
-  | { type: 'kill'; x: number; y: number; kind: EnemyKind }
+  | { type: 'kill'; x: number; y: number; kind: EnemyKind; first?: true }
   | { type: 'cut'; x: number; y: number; tile: TileChar }
   | { type: 'shatter'; x: number; y: number; kind: 'pot' | 'rock' }
   | { type: 'lift' }
@@ -1829,4 +1855,6 @@ export interface SaveData {
   day?: number
   /** Where the hero has been, per map (`engine/explore.ts`). */
   explored?: Record<string, string>
+  /** Monster Book kill counts (`bestiary.ts`): non-zero entries only, 1..999. */
+  kills?: Partial<Record<string, number>>
 }

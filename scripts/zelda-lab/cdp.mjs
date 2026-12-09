@@ -23,6 +23,7 @@ const KEYS = {
   ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
   Home: { key: 'Home', code: 'Home', keyCode: 36 },
   End: { key: 'End', code: 'End', keyCode: 35 },
+  KeyB: { key: 'b', code: 'KeyB', keyCode: 66 },
   KeyK: { key: 'k', code: 'KeyK', keyCode: 75 },
   KeyM: { key: 'm', code: 'KeyM', keyCode: 77 },
   KeyQ: { key: 'q', code: 'KeyQ', keyCode: 81 },

@@ -28,6 +28,7 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 export const MODEL_ALIASES = {
+  '3': 'gemini-nano-banana-3',
   pro: 'gemini-3-pro-image',
   '2.1': 'gemini-nano-banana-2.1',
   '2': 'gemini-3.1-flash-image',

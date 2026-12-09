@@ -16,17 +16,25 @@ interface SideModules {
   heroPic: typeof import('./iso/hero').heroPic
   bladePic: typeof import('./iso/hero').bladePic
   folkPic: typeof import('./iso/folk').folkPic
+  ensureFolkPack: typeof import('./iso/folkPack').ensureFolkPack
 }
 
 let mods: SideModules | null = null
 let loading: Promise<void> | null = null
 
-/** Kick off lazy loading of the 2× hero & folk art modules once a side map is active. Safe in Node/SSR. */
+/** Kick off lazy loading of the 2× hero & folk art modules and side-view PNG packs once a side map is active. Safe in Node/SSR. */
 export function ensureSideActors(): void {
-  if (mods || loading) return
-  loading = Promise.all([import('./iso/hero'), import('./iso/folk')])
-    .then(([h, f]) => {
-      mods = { heroPic: h.heroPic, bladePic: h.bladePic, folkPic: f.folkPic }
+  if (mods) {
+    void mods.ensureFolkPack('bosses-frontier')
+    void mods.ensureFolkPack('monsters-wild')
+    return
+  }
+  if (loading) return
+  loading = Promise.all([import('./iso/hero'), import('./iso/folk'), import('./iso/folkPack')])
+    .then(([h, f, fp]) => {
+      mods = { heroPic: h.heroPic, bladePic: h.bladePic, folkPic: f.folkPic, ensureFolkPack: fp.ensureFolkPack }
+      void fp.ensureFolkPack('bosses-frontier')
+      void fp.ensureFolkPack('monsters-wild')
     })
     .catch(() => {
       loading = null
@@ -66,13 +74,14 @@ export function sideBladePic(tag: SpriteTag): HeroPic | null {
  * 2× 16-bit foe or NPC picture for the side view. Keeps 3/4 front facing for left/right patrol on side maps so
  * grounded foes (sentries, blobs, guards) stay expressive when walking left as well as right.
  */
-export function sideFolkPic(name: string, flip: boolean, flash = false): FolkPic | null {
+export function sideFolkPic(name: string, flip: boolean, flash = false, tint?: string): FolkPic | null {
   ensureSideActors()
   if (!mods) return null
-  const color = flash ? '#ffffff' : undefined
+  const color = tint ?? (flash ? '#ffffff' : undefined)
   // Side-patrol names like `sentry_side_0` map flip=true to back in isometric; remap to `*_down_*` mirrored so they face left cleanly.
+  // Skip side-only families (`copilot_side_*`) whose pack frames are already side-on.
   const sideM = /^([a-z0-9_]+)_side_(.+)$/.exec(name)
-  if (sideM) {
+  if (sideM && sideM[1] !== 'copilot') {
     const [, fam, pose] = sideM
     const front = mods.folkPic({ name: `${fam}_down_${pose}`, flip: !flip, color })
     if (front) return front

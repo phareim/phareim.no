@@ -88,6 +88,8 @@ export interface SideHero {
   cell: number
   /** Where a fall off the bottom puts the hero: the last ledge mark touched, else the first footing in the room. */
   safe: Vec | null
+  /** True once a midair rising uppercut (`Up + A`) boosted this jump (resets on landing). */
+  airCut?: boolean
   /** `safe` is a ledge mark: no plain footing replaces it. */
   marked: boolean
   /** Where the hero came into the room. */
@@ -394,6 +396,7 @@ function fall(c: Ctx, sd: SideHero, held: boolean, dt: number): boolean {
     if (!was && v1 > 9) c.ev.push({ type: 'land' })
     sd.vy = 0
     sd.ground = true
+    sd.airCut = false
     sd.jumpT = -1
     sd.coyote = 0
     remember(c, sd)
@@ -501,6 +504,11 @@ export function sideAim(c: Ctx, inp: Input) {
   }
   h.dir = upward(inp) ? 'up' : sd.face
   h.aim = dirAngle(h.dir)
+  // Midair rising uppercut: Up + A once per jump grants a crisp upward hang-boost for aerial foes.
+  if (h.dir === 'up' && !sd.ground && !sd.ladder && !sd.airCut) {
+    sd.vy = Math.min(sd.vy, -3.6)
+    sd.airCut = true
+  }
 }
 
 /**
@@ -611,11 +619,13 @@ export function sideWorld(c: Ctx, dt: number) {
     const f0 = e.y + e.r
     const f1 = f0 + v * dt
     let stood = false
-    for (let ty = Math.ceil(f0 - 0.02); ty <= Math.floor(f1 + 0.001) && ty < bottom; ty++) {
-      if (!footing(c, e.x, ty, e.r - 0.001, false, 'enemy')) continue
-      e.y = ty - e.r - EPS
-      stood = true
-      break
+    if (v >= 0) {
+      for (let ty = Math.ceil(f0 - 0.02); ty <= Math.floor(f1 + 0.001) && ty < bottom; ty++) {
+        if (!footing(c, e.x, ty, e.r - 0.001, false, 'enemy')) continue
+        e.y = ty - e.r - EPS
+        stood = true
+        break
+      }
     }
     if (stood) { delete e.fall; continue }
     e.fall = v

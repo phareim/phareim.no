@@ -172,8 +172,8 @@ test('the menu\'s tabs fit a screen 360 px wide in both dresses', () => {
     const F = Z.hudFont(density === 2 ? Z.HIRES_WINDOW_SKIN : Z.NEON_SKIN)
     const tabs = Z.menuTabs(F, vw, Z.menuTabsY(vh), keyboard)
     const where = `dpr ${dpr} density ${density} (${vw} wide) ${tabs.map(t => t.label).join(' ')}`
-    // (A keyboard has a fifth, KEYS.)
-    assert.deepEqual(tabs.map(t => t.id), ['items', 'moves', 'map', 'log', ...(keyboard ? ['keys'] : [])])
+    // (A keyboard has a sixth, KEYS.)
+    assert.deepEqual(tabs.map(t => t.id), ['items', 'moves', 'map', 'book', 'log', ...(keyboard ? ['keys'] : [])])
     for (const [i, t] of tabs.entries()) {
       assert.ok(t.x >= 0 && t.x + t.w <= vw, `${where}: ${t.label} at ${t.x}, ${t.w} wide`)
       assert.ok(F.width(t.label) <= t.w, where)

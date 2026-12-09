@@ -13,7 +13,7 @@
  * shards, spikes, bombs and falls are as they were, and so is a `BIG` foe's blow: a boss is never refused.
  */
 import type { Enemy } from '../types'
-import { ROLL_IFRAMES, WINDUP } from '../types'
+import { RIPOSTE_WINDOW, ROLL_IFRAMES, WINDUP } from '../types'
 import { BIG, type Ctx } from './combat'
 import { has } from './map'
 import { swingDur } from './hero'
@@ -73,6 +73,7 @@ export function tryRefuse(c: Ctx, e: Enemy): boolean {
   e.ai.tell = 0
   // A plain hound's lunge ends where it was refused: it rests, and comes again when it is up.
   if (e.kind === 'hound' && !e.tough) { e.ai.mode = 'rest'; e.ai.t = 0.5 }
+  h.riposteT = RIPOSTE_WINDOW
   c.ev.push({ type: 'refuse', x: h.x + dx / 2, y: h.y + dy / 2 })
   return true
 }

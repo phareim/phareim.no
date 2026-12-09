@@ -119,6 +119,26 @@
       @contextmenu.prevent
     />
   </template>
+  <!-- The Esc-menu top tabs, painted on the canvas: transparent buttons over each tab so mouse/touch clicks switch pages directly. -->
+  <template v-if="phase === 'play' && paused && !confirmReset && menuTabButtons">
+    <button
+      v-for="tab in menuTabButtons"
+      :key="tab.id"
+      type="button"
+      class="zelda-page-cell"
+      :style="tab.style"
+      data-game-keys
+      :aria-label="tab.label"
+      :aria-pressed="tab.active"
+      @pointerdown.prevent="menuTabPress(tab.id, $event)"
+      @mousedown.prevent
+      @click="$event.detail === 0 && switchMenuTab(tab.id)"
+      @keydown="turnKey"
+      @contextmenu.prevent
+    />
+  </template>
+  <!-- The menu's BOOK page (Monster Book), painted on the canvas: its buttons over it, placed where the page laid them. -->
+  <BookPageButtons v-if="phase === 'play' && paused && menuPage === 'book' && !confirmReset && bookAt" :at="bookAt" @filter="bookPage.setFilter" @select="bookPage.select" @prev="bookPage.prev" @next="bookPage.next" />
   <!-- The menu's LOG page, painted on the canvas: its buttons over it, placed where the page laid them. -->
   <LogPageButtons v-if="phase === 'play' && paused && menuPage === 'log' && !confirmReset && logAt" :at="logAt" :dev="devOn" @older="logPage.older" @newer="logPage.newer" @dev="toggleDev" />
   <!-- The menu's KEYS page (a keyboard's), painted on the canvas: its buttons over it, placed where the page laid them. -->
@@ -275,8 +295,10 @@ import { ruleLoose, ruleMove } from './viewRule'
 import { ENGINE_LOADERS, VIEW_KEY, nextView, setLiveViews, startView, viewDef, viewList, viewName, type LiveViews, type ViewId } from './views'
 import { HIRES_WINDOW_SKIN, menuPages, type MenuPage } from './render/hud'
 import DevStrip from './DevStrip.vue'
+import BookPageButtons from './BookPageButtons.vue'
 import LogPageButtons from './LogPageButtons.vue'
 import { STRIP_H, createDevMode } from './devMode'
+import { createBookShell } from './bookShell'
 import { createLogShell } from './logShell'
 import { useFeedback } from './feedback/useFeedback'
 import KeysPageButtons from './KeysPageButtons.vue'
@@ -347,10 +369,10 @@ const safeProbe = ref<HTMLDivElement | null>(null)
 /** The touch deck's row of buttons on the pause screen (`deckTop`). */
 const pausedRow = ref<HTMLDivElement | null>(null)
 const paused = ref(false)
-/** The menu's page while paused: ITEMS (P, Escape, the pause chip), MOVES (N), MAP (M, the chart in the corner), LOG (G) or, beside a keyboard, KEYS (H). */
+/** The menu's page while paused: ITEMS (P, Escape, the pause chip), MOVES (N), MAP (M, the chart in the corner), BOOK (B), LOG (G) or, beside a keyboard, KEYS (H). */
 const menuPage = ref<MenuPage>('items')
-/** The page the deck's second button turns to: ITEMS → MOVES → MAP → LOG → ITEMS. (The deck has no KEYS page.) */
-const NEXT_PAGE: Record<MenuPage, MenuPage> = { items: 'moves', moves: 'map', map: 'log', log: 'items', keys: 'items' }
+/** The page the deck's second button turns to: ITEMS → MOVES → MAP → BOOK → LOG → ITEMS. (The deck has no KEYS page.) */
+const NEXT_PAGE: Record<MenuPage, MenuPage> = { items: 'moves', moves: 'map', map: 'book', book: 'log', log: 'items', keys: 'items' }
 const nextPage = computed(() => NEXT_PAGE[menuPage.value])
 /** The page before or after the one open, round the ones there are (PageUp, PageDown). */
 function pageBeside(by: 1 | -1): MenuPage {
@@ -901,6 +923,36 @@ const fb = useFeedback({ devOn, snapshot: () => ({ state, world: WORLD, renderer
 /** The LOG page's own keys, its page of the change list and its buttons (`logShell.ts`). */
 const logPage = createLogShell({ repaint: () => { pausedDrawn = false }, turned: () => audio?.sfx('select'), toggleDev })
 const { at: logAt } = logPage
+/** The Monster Book (`BOOK` page) cursor, filter, pagination and buttons (`bookShell.ts`). */
+const bookPage = createBookShell({ repaint: () => { pausedDrawn = false }, moved: () => audio?.sfx('menu'), turned: () => audio?.sfx('select') })
+const { at: bookAt } = bookPage
+/** Clickable hit targets over the Esc-menu top tab bar. */
+const menuTabButtons = shallowRef<Array<{ id: MenuPage; label: string; active: boolean; style: BoxStyle }> | null>(null)
+let bookArtWarmed = false
+function warmBookArt() {
+  if (bookArtWarmed) return
+  bookArtWarmed = true
+  const bump = () => { if (paused.value && menuPage.value === 'book') pausedDrawn = false }
+  void loadDungeons().then(bump).catch(() => {})
+  void import('./render/sideActors').then(sa => { sa.ensureSideActors(); bump() }).catch(() => {})
+  void import('./render/iso/folkPack')
+    .then(fp => Promise.all(['bosses-weights', 'bosses-frontier', 'frontier-foes', 'monsters-wild'].map(id => fp.ensureFolkPack(id))))
+    .then(bump)
+    .catch(() => {})
+}
+function placeMenuTabs() {
+  const tabs = renderer?.menuTabTargets() ?? null
+  const next = tabs && tabs.map(t => ({ id: t.id, label: t.label, active: t.active, style: boxStyle(t.box) }))
+  if (JSON.stringify(next) !== JSON.stringify(menuTabButtons.value)) menuTabButtons.value = next
+}
+function switchMenuTab(id: MenuPage) {
+  if (!paused.value || menuPage.value === id) return
+  openPage(id)
+}
+function menuTabPress(id: MenuPage, e: PointerEvent) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return
+  switchMenuTab(id)
+}
 
 /** The strip comes or goes, and everything under the top edge moves with it. */
 function toggleDev() {
@@ -1343,6 +1395,7 @@ function shellKey(e: KeyboardEvent): boolean {
     return true
   }
   if (paused.value && menuPage.value === 'items' && !confirmReset.value && itemsKey(e)) return true
+  if (paused.value && menuPage.value === 'book' && !confirmReset.value && bookPage.key(e)) return true
   if (paused.value && menuPage.value === 'log' && !confirmReset.value && logPage.key(e)) return true
   if (paused.value && menuPage.value === 'keys' && !confirmReset.value && keysPage.key(e)) return true
   // Backspace backs out of lines that lead somewhere, like B.
@@ -1707,6 +1760,7 @@ function openPage(page: MenuPage) {
   if (menuPage.value === page) { togglePause(); return }
   menuPage.value = page
   if (page === 'items') itemCursor = cursorStart(state.inv)
+  if (page === 'book') { bookPage.open(); warmBookArt() }
   if (page === 'log') logPage.open()
   if (page === 'keys') keysPage.open()
   pausedDrawn = false
@@ -1718,7 +1772,7 @@ function togglePause(page: MenuPage = 'items') {
   if (phase.value !== 'play') return
   // P or an Escape tap while asking "start over?" means no.
   if (confirmReset.value) { cancelReset(); return }
-  if (!paused.value) { menuPage.value = page; itemCursor = cursorStart(state.inv); logPage.open(); keysPage.open(); menuSeen = true }
+  if (!paused.value) { menuPage.value = page; itemCursor = cursorStart(state.inv); bookPage.open(); logPage.open(); keysPage.open(); menuSeen = true; if (page === 'book') warmBookArt() }
   paused.value = !paused.value
   // (A pause is no stillness: THE LENS's clock starts again.)
   delete state.lens
@@ -1831,7 +1885,7 @@ function keepExploring() {
 const BIG_FOES = BIG
 
 const SFX: Partial<Record<GameEvent['type'], SfxName>> = {
-  spin: 'spin', roll: 'roll', charged: 'charge', clank: 'clank', hurt: 'hurt', shock: 'shock',
+  roll: 'roll', clank: 'clank', hurt: 'hurt', shock: 'shock',
   cut: 'cut', shatter: 'shatter', lift: 'lift', throw: 'throw', unlock: 'unlock', gate: 'gate',
   choose: 'select', back: 'menu',
   plate: 'plate', crystal: 'crystal', push: 'push', bombPlace: 'bombPlace', boom: 'boom', disc: 'disc',
@@ -1860,14 +1914,19 @@ function handleEvents(events: GameEvent[]) {
     const name = SFX[e.type]
     if (name) a?.sfx(name)
     switch (e.type) {
-      // The chain's hits climb a step, and the finisher swings heavy; a heavy blow lands heavy, a critical one rings.
-      case 'swing': a?.sfx(e.n === 1 ? 'sword2' : e.n === 2 ? 'swordHeavy' : 'sword'); break
+      // The chain's hits climb a step, and the finisher swings heavy; delayed hit 3 cleaves, parry riposte rings.
+      case 'swing': a?.sfx(e.riposte ? 'riposte' : e.cleave ? 'cleave' : e.n === 1 ? 'sword2' : e.n === 2 ? 'swordHeavy' : 'sword'); break
+      case 'spin': a?.sfx(e.super ? 'superWhirl' : 'spin'); break
+      case 'charged': a?.sfx(e.super ? 'riposte' : 'charge'); break
+      case 'cleaveRing': a?.sfx('hitHeavy'); break
+      case 'resonance': a?.sfx('resonance'); break
       case 'recited': a?.sfx(e.move === 'C' ? 'sword' : e.move === 'S' ? 'spin' : e.move === 'R' ? 'roll' : 'land'); break
       // The acrobatics and the hop (`engine/moves.ts`).
-      case 'air': a?.sfx(e.kind === 'comet' ? 'comet' : e.kind === 'tempest' ? 'spin' : e.kind === 'hop' ? 'hop' : 'flip'); break
+      case 'air': a?.sfx(e.kind === 'lance' ? 'lance' : e.kind === 'comet' ? 'comet' : e.kind === 'tempest' ? 'spin' : e.kind === 'hop' ? 'hop' : 'flip'); break
       case 'touchdown': if (e.heavy) a?.sfx('swordHeavy'); else a?.sfx('land'); break
       case 'move': if (e.mastered) { a?.jingle('secret'); save = true } else if (e.first) save = true; break
       case 'hit': if (e.kind === 'sycophant' && !e.killed) a?.sfx('bossRoar'); a?.sfx(BIG_FOES.has(e.kind) ? 'bossHit' : e.killed ? 'kill' : e.crit ? 'bossHit' : e.heavy ? 'hitHeavy' : 'hit'); break
+      case 'kill': if (e.first) save = true; break
       case 'join': a?.jingle('friend'); save = true; break
       case 'wait': save = true; break
       case 'lever': save = true; break
@@ -1993,6 +2052,7 @@ function frame(nowMs: number) {
   ui.paused = paused.value
   ui.page = menuPage.value
   ui.itemCursor = itemCursor
+  ui.book = paused.value && menuPage.value === 'book' ? bookPage.view() : undefined
   ui.log = paused.value && menuPage.value === 'log' ? logPage.view(devOn.value) : undefined
   ui.keysPage = paused.value && menuPage.value === 'keys' ? keysPage.view() : undefined
   ui.turn = turnAmount(renderer.viewState().turn)
@@ -2026,11 +2086,13 @@ function frame(nowMs: number) {
   }
   // (And when the keyboard's focus comes to its Prism or leaves it: the ring is part of the picture.)
   if (paused.value) { const on = pagePrismFocused(); if (on !== !!ui.prismFocus) { ui.prismFocus = on; pausedDrawn = false } }
-  if (paused.value) { if (!pausedDrawn || renderer.viewState().dawn) { pausedDrawn = true; drawFrame(nowMs, 0); placePagePrism(); placeItemCells(); logPage.place(renderer.logTargets()); keysPage.place(renderer.keysTargets()) } return }
+  if (paused.value) { if (!pausedDrawn || renderer.viewState().dawn) { pausedDrawn = true; drawFrame(nowMs, 0); placePagePrism(); placeItemCells(); placeMenuTabs(); bookPage.place(renderer.bookTargets()); logPage.place(renderer.logTargets()); keysPage.place(renderer.keysTargets()) } return }
   pausedDrawn = false
   // (A page opened later starts without a place left over from this one.)
   if (pagePrismAt.value) pagePrismAt.value = null
   if (itemCells.value) itemCells.value = null
+  if (menuTabButtons.value) menuTabButtons.value = null
+  if (bookAt.value) bookPage.place(null)
   if (logAt.value) logPage.place(null)
   if (keyButtons.value) keysPage.place(null)
   // A panel is open: the world stands still but keeps glowing. A soft glow at

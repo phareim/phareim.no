@@ -46,6 +46,7 @@ export const ART_EXTRA_POSES = [
   'roll_0', 'roll_1', 'roll_2', 'roll_3',
   'run_0', 'run_1', 'run_2', 'run_3', 'run_4', 'run_5',
   'idle_1', 'charge', 'hurt', 'stagger',
+  'idle_blink', 'idle_look', 'idle_ready', 'push_1', 'hop', 'dive', 'atk_up',
 ] as const
 /**
  * What a four-way pose without a body is drawn as: an extra pose a shape lacks, or one the engine names that has no
@@ -133,19 +134,46 @@ function lay(G: Grid, p: HeroPart, ox: number, oy: number, rows = p.rows) {
   }
 }
 
-/** The face as the pose has it: `hurt` (and `stagger`) squeezes the eyes shut and opens the mouth, `get` opens it in a shout. */
+/**
+ * The face as the pose has it: `hurt` (and `stagger`) squeezes the eyes shut and opens the mouth, `get` opens it in a
+ * shout, `idle_blink` gently shuts the eyes without opening the mouth, `idle_look` shifts the gaze sideways, and
+ * `idle_ready` narrows the eyes slightly for combat/Lens focus.
+ */
 function face(rows: readonly string[], pose: string): readonly string[] {
   // Staggered, the face is hurt's.
   if (pose === 'stagger') pose = 'hurt'
-  if (pose !== 'hurt' && pose !== 'get') return rows
+  if (pose !== 'hurt' && pose !== 'get' && pose !== 'idle_blink' && pose !== 'idle_look' && pose !== 'idle_ready') return rows
   const g = rows.map(r => r.split(''))
   const eyes: Array<[number, number]> = []
   g.forEach((r, y) => r.forEach((ch, x) => { if (ch === 'z') eyes.push([x, y]) }))
   if (!eyes.length) return rows
   const shade = HERO_LETTERS.skin[2]!
+  const skin = HERO_LETTERS.skin[3]!
   const low = Math.max(...eyes.map(e => e[1]))
+  const high = Math.min(...eyes.map(e => e[1]))
   const xs = [...new Set(eyes.map(e => e[0]))].sort((a, b) => a - b)
   const mid = Math.round((xs[0]! + xs[xs.length - 1]!) / 2)
+  if (pose === 'idle_blink') {
+    for (const [x, y] of eyes) g[y]![x] = skin
+    for (const x of xs) g[low]![x] = 'z'
+    return g.map(r => r.join(''))
+  }
+  if (pose === 'idle_look') {
+    for (const [x, y] of eyes) g[y]![x] = skin
+    for (const [x, y] of eyes) {
+      const nx = x + 1
+      if (g[y]?.[nx] && 'fghijz'.includes(g[y]![nx]!)) g[y]![nx] = 'z'
+      else g[y]![x] = 'z'
+    }
+    return g.map(r => r.join(''))
+  }
+  if (pose === 'idle_ready') {
+    // Focused determined gaze: lower upper eyelid by 1 px when eye is >= 2 px tall.
+    if (low > high) {
+      for (const [x, y] of eyes) if (y === high) g[y]![x] = shade
+    }
+    return g.map(r => r.join(''))
+  }
   if (pose === 'hurt') {
     // Shut: each eye a short dark line on its lowest row, the rest of it skin in shade.
     for (const [x, y] of eyes) g[y]![x] = shade
@@ -253,6 +281,7 @@ const ROBE_SASH: Record<ArtFacing, HeroPart> = {
 
 /** A drawn pose, facing front or back, in a shape (null: not drawn). An extra pose the shape lacks falls back. */
 function composed(pose: string, f: ArtFacing, s: HeroShape, P: HeroParts, robe = false): ArtFrame | null {
+  const rawPose = pose
   const bottom: Kind = robe ? 'skirt' : kindOf(s)
   let body: HeroPosePart | undefined = P.bodies[`${pose}/${f}/${bottom}`]
   if (!body && !REQUIRED.has(pose) && !(f === 'front' && REQUIRED_FRONT.has(pose))) {
@@ -269,7 +298,7 @@ function composed(pose: string, f: ArtFacing, s: HeroShape, P: HeroParts, robe =
   let towel: HeroPart | undefined = robe ? ROBE_TOWEL[f] : undefined
   const sash: HeroPart | undefined = robe && !body.nr ? ROBE_SASH[f] : undefined
   if (body.nr) {
-    head = turned({ ...head, rows: face(head.rows, pose) }, body.nr)
+    head = turned({ ...head, rows: face(head.rows, rawPose) }, body.nr)
     if (over) over = turned(over, body.nr)
     if (towel) towel = turned(towel, body.nr)
   }
@@ -280,7 +309,7 @@ function composed(pose: string, f: ArtFacing, s: HeroShape, P: HeroParts, robe =
   if (arms) parts.push([arms, 0, 0])
   const G = grid(parts)
   lay(G, body, 0, 0)
-  lay(G, head, nx, ny, body.nr ? head.rows : face(head.rows, pose))
+  lay(G, head, nx, ny, body.nr ? head.rows : face(head.rows, rawPose))
   if (over) lay(G, over, nx, ny)
   if (sash) lay(G, sash, nx, ny)
   if (towel) lay(G, towel, nx, ny)

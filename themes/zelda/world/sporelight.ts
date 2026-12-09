@@ -88,7 +88,7 @@ export const SPORELIGHT: MapDef = {
     'TT..***.....,.....~~~....;TT.;...TTTTT.,.TTTTT.:....~~~........:X:,:::;......TTT',
     'TTT....;...,,....~~~~~;...TT.....T.....,.....T;:;.................,..w....;..TTT',
     'TTT........,.....~~~~~...TTT.....T.;.........T..;:4.T;..........,,,..........TTT',
-    'TT......;..,....z.~~~.....TT.....;..;..,.....T.:....4..........,,............;TT',
+    'TT......;..,....z.~~~.....TT.....;..;..,.....T.:....j..........,,............;TT',
     'TT..;.....,,,,,,,,,,,,,,,,%%,,,,,,,,,,,7....;..:..;.........,,,,...........;.TTT',
     'TTT.;;....,...............TT.....;.;...,.,,,,,,.;:..........,.;.....;........TTT',
     'TTTT.....,,.....;...;.....TT;;T..T.....,..;...,,,,,,,,,,,,,,,................TTT',
@@ -245,8 +245,9 @@ export const SPORELIGHT: MapDef = {
     'z': npc('sporelight.spirit', 'ghost', [{ lines: ['(A TALL SPIRIT IN A PAPER MASK HOLDS OUT GOLD. IT SMELLS OF MUD.)'] }]),
     'u': npc('sporelight.smelter2', 'guard', [{ lines: ['SMELTER: I CUT A STALK AT DAWN. BACK BY LUNCH, TALLER. I STOPPED TAKING IT PERSONALLY.'] }]),
     'w': npc('sporelight.watcher2', 'hippie', [{ lines: ['HAZE WATCHER: THE FUNGUS DRANK THE POISON. I THANK IT EVERY MORNING. NO REPLY YET.'] }]),
-    // The Clinker's slag hounds at the grazers' pool, on the road to the Clean Well.
-    '4': { ent: { t: 'enemy', kind: 'hound' } },
+    // The Clinker's volatile fungus monsters on the road to the Clean Well.
+    '4': { ent: { t: 'enemy', kind: 'burstcap' } },
+    'j': { ent: { t: 'enemy', kind: 'puffball' } },
     // The grazer pen in the Shellyard (sentries in a grazer's skin, `render/renderer.ts`): three calm ones that only
     // patrol until struck, and the pink one by the shells, a tough one.
     '0': { ent: { t: 'enemy', kind: 'sentry', calm: true } },

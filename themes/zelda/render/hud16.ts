@@ -13,7 +13,6 @@
 import { drawText16, textWidth16, wrapText16 } from '../../base/pixel/font16'
 import { epxCanvas } from '../../base/pixel/epx'
 import { makeCanvas, paintRows, sprite } from './sheet'
-import { PAL, SPRITES } from './sprites'
 import { WINDOW_SKIN, type HudFont, type HudSkin } from './hud'
 
 type G = CanvasRenderingContext2D
@@ -250,7 +249,25 @@ const KEY = [
   '................',
   '................',
 ]
-const DRAWN: Record<string, string[]> = { hud_heart_full: HEART_FULL, hud_heart_half: HEART_HALF, hud_heart_empty: HEART_EMPTY, hud_bit: BIT, hud_bomb: BOMB, hud_key: KEY }
+const BIG_KEY = [
+  '................',
+  '....kkkkkk......',
+  '...kEEyyEEk.....',
+  '..kEykppkyEk....',
+  '..kEkppppkEk....',
+  '..kEykppkyEk....',
+  '...kEEyyEEk.....',
+  '....kkYYkk......',
+  '.....kyYk.......',
+  '.....kyYkkk.....',
+  '.....kyYYYk.....',
+  '.....kyYkk......',
+  '.....kyYkkk.....',
+  '.....kyYYYk.....',
+  '.....kkkkk......',
+  '................',
+]
+const DRAWN: Record<string, string[]> = { hud_heart_full: HEART_FULL, hud_heart_half: HEART_HALF, hud_heart_empty: HEART_EMPTY, hud_bit: BIT, hud_bomb: BOMB, hud_key: KEY, hud_bigkey: BIG_KEY }
 /** A heart that is a paper clip for now (`clipHearts.ts`): one glossy silver wire bent into a double-loop heart. */
 DRAWN.hud_heart_clip = [
   '..kkkk...kkkk...',
@@ -296,29 +313,17 @@ function art(name: string, rows: string[]): Canvas {
   return c
 }
 
-/** Whether a sprite's canvas still holds the registry's own drawing (the studio may have put its own there: render/live.ts). */
-function asDrawn(name: string, spr: Canvas): boolean {
-  const rows = SPRITES[name]?.rows
-  if (!rows) return false
-  const own = paintRows(rows, PAL)
-  if (own.width !== spr.width || own.height !== spr.height) return false
-  const a = own.getContext('2d')!.getImageData(0, 0, own.width, own.height).data
-  const b = spr.getContext('2d')!.getImageData(0, 0, spr.width, spr.height).data
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
-  return true
-}
-
 /**
- * A sprite at twice its pixels: the drawing here when there is one and the
- * classic sprite is still the registry's, else the classic one (or the
- * studio's) through EPX.
+ * A sprite at twice its pixels: the drawing here when there is one, else the classic one (or the studio's) through EPX.
  */
 function icon(name: string): Canvas {
   const spr = sprite(name)
   let big = shown.get(spr)
   if (!big) {
     const rows = DRAWN[name]
-    big = rows && asDrawn(name, spr) ? art(name, rows) : epxCanvas(spr)
+    // Core 16-bit HUD icons stay consistently crisp in HIRES_WINDOW_SKIN (prevents mixed 8-bit/16-bit hearts when
+    // studio.phareim.no tweaks a classic 8-bit icon like `hud_heart_empty` or `hud_bomb`).
+    big = rows ? art(name, rows) : epxCanvas(spr)
     shown.set(spr, big)
   }
   return big

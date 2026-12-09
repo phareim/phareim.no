@@ -22,6 +22,7 @@ import { weaver } from './bossWeaver'
 import { falcon } from './bossFalcon'
 import { titan } from './bossTitan'
 import { maximizer } from './bossMaximizer'
+import { stepWildFoe, wildFoeHarmless } from './wildFoes'
 import { lured } from './duck'
 import { examBossHarmless } from './exam'
 import { BIG, type Ctx, hurtHero, hitEnemy, toughOpen } from './combat'
@@ -214,6 +215,7 @@ export function stepEnemy(c: Ctx, e: Enemy, dt: number) {
     case 'hallucinator': hallucinator(c, e, dt); break
     case 'titan': titan(c, e, dt); break
     case 'maximizer': maximizer(c, e, dt); break
+    default: stepWildFoe(c, e, dt); break
   }
   contact(c, e)
 }
@@ -223,6 +225,7 @@ function contact(c: Ctx, e: Enemy) {
   // The Heap's two hit with their lanes (`heapFoes.ts`).
   if (e.kind === 'grok' || e.kind === 'phi') { heapTouch(c, e); return }
   if (e.kind === 'golem' && golemHarmless(e)) return
+  if (wildFoeHarmless(e)) return
   const st = STATS[e.kind]
   const h = c.s.hero
   const harmless = (e.kind === 'king' && (e.ai.mode === 'down' || e.ai.mode === 'rise')) ||

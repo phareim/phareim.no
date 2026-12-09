@@ -52,7 +52,7 @@ import { standsIn } from '../standIns'
 import { DENSITY, fitDepth, makeCam, toGround, toScene, type Cam } from './camera'
 import { BVERT, createEngine, LVERT, VERT, type Engine, type Look } from './engine'
 import { rgb } from './gl'
-import { ensureFolkPack, folkMix, folkPackSettled, folkRouter, folkTop } from './folk'
+import { ensureFolkPack, folkMix, folkPackSettled, folkPacksForMap, folkRouter, folkTop } from './folk'
 import { furnitureAt, hasThing, LANDMARKS, thingKey, thingsKit, withThings } from './things'
 import { machineArt, machineKit, machineLooks, MACHINE_SCREENS, screenFit, withMachines } from './machines'
 import { kitsFor, realmArt as realmKit } from './frontierArt'
@@ -247,11 +247,9 @@ export default function isoView(kit: Kit): View {
     const looks = machineLooks(def) || (have ? '' : machinesIn)
     const machines = looks && machineArt(looks) ? looks : ''
     if (have !== realmArt || machines !== machinesIn || things !== thingsIn) sendProps(have, machines, things)
-    const wantFrontier = !!(def.away || def.realm)
-    const wantBosses = !!(def.resume || def.id === 'balance' || def.id === 'supply' || def.id.startsWith('store') || def.kind === 'dungeon')
-    if (wantFrontier) void ensureFolkPack('frontier-folk')
-    if (wantBosses) void ensureFolkPack('bosses-weights')
-    return here && things && (!wantFrontier || folkPackSettled('frontier-folk')) && (!wantBosses || folkPackSettled('bosses-weights'))
+    const wantPacks = folkPacksForMap(def)
+    for (const pid of wantPacks) void ensureFolkPack(pid)
+    return here && things && wantPacks.every(pid => folkPackSettled(pid))
   }
   /**
    * Paints the view's own pictures, the materials and the things. All of it at once is a pause one can feel
@@ -828,9 +826,20 @@ export default function isoView(kit: Kit): View {
     else {
       switch (h.act) {
         case 'walk': act = 'walk'; t = stride; break
-        case 'swing': act = 'swing'; t = h.swing ? Math.max(0, Math.min(1, h.swing.t / swingDur(h.swing))) : 1; break
+        case 'swing': {
+          const sw = h.swing
+          act = sw?.n === 1 ? 'backhand' : sw && (sw.n === 2 || sw.cleave || sw.riposte) ? 'lunge' : 'swing'
+          t = sw ? Math.max(0, Math.min(1, sw.t / swingDur(sw))) : 1
+          break
+        }
         case 'throw': case 'use': case 'hook': act = 'use'; t = Math.min(1, h.actT / 0.2); break
-        case 'spin': act = 'spin'; t = h.spin ? Math.min(1, h.spin.t / SPIN_TIME) : 1; break
+        case 'spin': {
+          const dur = h.spin?.super ? SPIN_TIME * 1.45 : SPIN_TIME
+          const turns = h.spin?.super ? 2 : 1
+          act = 'spin'
+          t = h.spin ? ((h.spin.t / dur) * turns) % 1 : 1
+          break
+        }
         case 'lift': act = 'lift'; t = Math.min(1, h.actT / 0.18); break
         case 'carry': act = 'carry'; t = stride; moving = !!(h.vx || h.vy); break
         case 'push': act = 'push'; t = stride; break
@@ -842,7 +851,7 @@ export default function isoView(kit: Kit): View {
         case 'air': {
           const a = h.air
           const p = a ? Math.min(1, a.t / airTime(a.kind)) : 1
-          if (!a || a.kind === 'comet') { act = 'lunge'; t = 0.45 }
+          if (!a || a.kind === 'comet' || a.kind === 'lance') { act = 'lunge'; t = 0.45 }
           else if (a.kind === 'tempest') { act = 'spin'; t = (p * TEMPEST.turns) % 1 }
           else if (a.kind === 'hop') { act = 'walk'; t = 0.25; moving = true }
           else { act = 'roll'; t = p }
@@ -854,22 +863,26 @@ export default function isoView(kit: Kit): View {
         const p = Math.min(1, h.swing.t / swingDur(h.swing))
         const trail: number[] = []
         for (let i = 1; i <= 6; i++) { const q = p - i * 0.07; if (q < 0) break; trail.push(swingAngle(h.swing, q)) }
-        blade = { a: swingAngle(h.swing, p), reach: arc ? ARC_REACH : SWORD_REACH, trail, kind, charge: 0, flash: false }
+        const bonus = h.swing.cleave ? 0.3 : h.swing.riposte ? 0.25 : 0
+        blade = { a: swingAngle(h.swing, p), reach: (arc ? ARC_REACH : SWORD_REACH) + bonus, trail, kind: h.swing.cleave || h.swing.riposte ? 'arc' : kind, charge: 0, flash: false }
         target = h.swing.a ?? dirAngle(h.swing.dir)
         turnRate = 40
       } else if (h.spin) {
-        const p = Math.min(1, h.spin.t / SPIN_TIME)
+        const sup = !!h.spin.super
+        const dur = sup ? SPIN_TIME * 1.45 : SPIN_TIME
+        const turns = sup ? 2 : 1
+        const p = Math.min(1, h.spin.t / dur)
         const base = dirAngle(h.dir)
-        const a = base + p * Math.PI * 2
+        const a = base + p * Math.PI * 2 * turns
         const trail: number[] = []
-        for (let i = 1; i <= 10; i++) { const q = a - i * 0.22; if (q < base) break; trail.push(q) }
-        blade = { a, reach: SPIN_REACH + (arc ? 0.2 : 0), trail, kind, charge: 0, flash: false }
+        for (let i = 1; i <= (sup ? 14 : 10); i++) { const q = a - i * 0.22; if (q < base) break; trail.push(q) }
+        blade = { a, reach: SPIN_REACH + (arc ? 0.2 : 0) + (sup ? 0.35 : 0), trail, kind: sup ? 'arc' : kind, charge: 0, flash: false }
         // The figure turns the circle itself, from where the spin began.
         yawShown = base
         target = base
-      } else if (h.air?.kind === 'comet' || h.air?.kind === 'tempest') {
+      } else if (h.air?.kind === 'comet' || h.air?.kind === 'lance' || h.air?.kind === 'tempest') {
         const p = Math.min(1, h.air.t / airTime(h.air.kind))
-        const a = h.air.kind === 'comet' ? h.air.a : h.air.a + Math.PI * 2 * TEMPEST.turns * p
+        const a = h.air.kind === 'tempest' ? h.air.a + Math.PI * 2 * TEMPEST.turns * p : h.air.a
         const trail: number[] = []
         if (h.air.kind === 'tempest') for (let i = 1; i <= 8; i++) trail.push(a - i * 0.25)
         blade = { a, reach: (arc ? ARC_REACH : SWORD_REACH) + 0.2, trail, kind, charge: 0, flash: false }

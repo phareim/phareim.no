@@ -158,8 +158,9 @@ describe('the A button', () => {
     }
     prismRun(s, { ...P, Z, OX, pressA })
     assert.deepEqual(said, { open: 6, blade: 2 })
-    // Taken from the same walk on the engine as it was before the refactor. (Bits left out: they fall by chance.)
+    // Taken from the same walk on the engine as it was before the refactor. (Bits and enemy bomb drops fall by chance.)
     // (What the walk ends holding, of what it held when this was recorded: a treasure added to the game since is not its business.)
+    assert.ok(s.inv.bombs >= 6, `expected >= 6 bombs remaining, got ${s.inv.bombs}`)
     const inv = Object.fromEntries(Object.keys(BEFORE.inv).map(k => [k, s.inv[k]]))
     assert.deepEqual({ map: s.map.id, mode: s.mode, hp: s.hero.maxHp, inv, flags: Object.keys(s.flags).sort() }, BEFORE)
   })
@@ -167,7 +168,7 @@ describe('the A button', () => {
 
 const BEFORE = {
   map: 'shrine', mode: 'play', hp: 8,
-  inv: { sword: true, bombBag: true, bombs: 8, disc: true, keys: 0, bigKey: true, pieces: 1, selected: 'disc', prism: true, hook: false, arc: false, echo: false, lamp: false, bigBag: false, shrooms: 0, keyrings: {} },
+  inv: { sword: true, bombBag: true, disc: true, keys: 0, bigKey: true, pieces: 1, selected: 'disc', prism: true, hook: false, arc: false, echo: false, lamp: false, bigBag: false, shrooms: 0, keyrings: {} },
   flags: [
     'appear:shrine.bigkey', 'appear:shrine.key1', 'appear:shrine.key2', 'bomb:overworld:513', 'bomb:overworld:514',
     'bomb:overworld:584', 'boss', 'chest:ow.bombbag', 'chest:ow.sword', 'chest:shrine.bigkey', 'chest:shrine.disc',

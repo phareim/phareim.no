@@ -37,7 +37,7 @@ export type StompAim = { on: 'foe'; id: string } | { on: 'spring' | 'crack'; i: 
 
 /** What can be stomped, in the order that breaks a tie of distance. The tiles are read straight under the hero. */
 // (The Weaver's face is no thing to come down on: its fingers are, `finger`.)
-const NO_STOMP: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['zapper', 'eye', 'spitter', 'weaver'])
+const NO_STOMP: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['zapper', 'eye', 'spitter', 'weaver', 'cactus', 'burstcap', 'coil'])
 const TILES: Array<{ ch: string; on: 'spring' | 'crack' }> = [{ ch: SPRING, on: 'spring' }, { ch: '%', on: 'crack' }]
 const ORDER = { foe: 0, spring: 1, crack: 2, ground: 3 } as const
 

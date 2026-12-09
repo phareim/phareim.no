@@ -83,13 +83,13 @@ export const FOGSTAGE: MapDef = {
     '~~~~~.|..~~~====----##-,U......:.....:...:..........;....:;..,,,,,,......:..~~~....T.TTT',
     '~~~~~....~~~=|==----R----...........:::.....,,,,,,,,,,,,,,,,,,.:..;.....:.;~~~~~.:;:.TTT',
     '~~~~~.1..~~~~~~~----##-,-.......:........,,,,............:....;..........;.:~~~.;:...TTT',
-    '~~~~~~..;~~~~~~~----##-,-.......:......,,,;.........;;;;5;;..............FF..FF.....TTTT',
+    '~~~~~~..;~~~~~~~----##-,-.......:......,,,;.........;;;;8;;..............FF..FF.....TTTT',
     '~~~~~~~~~~~###########-,-.;......;...,,,..;....FF.:.;;5;;;....:..................;:T.TTT',
     '~~~~~~~~~~~###########-,,....:.;...:,,..:........M:.~;;;;.....~~~~~...;............TT.TT',
     '~~~~~~~~~~~~~~~~~~~~----,,---------,,............~~~~~~~....:~~~~~~....;:..;........:TTT',
     '~~~~~~~~~~~~~~~~~~~~-----,,,,,,,,,,.............~~~~~~~~~.....~~~~~;;;;.............T.TT',
     '~~~~~~~~~~~~~~~~~~~~--------FF-----....:.........~~~~~~~..........;;;;;;.........;.TTTTT',
-    '~~~~~~~~~~~~~~~~~~~~---------6--6--.....:......:.:..~.............;;;;;....:.......:TTTT',
+    '~~~~~~~~~~~~~~~~~~~~---------6--9--.....:......:.:..~.............;;;;;....:.......:TTTT',
     '~~~~~~~~~~~~~~~~~~~~-----~--~~~-~--..........~.:..;...;......:...~~.~...:.;.......~TTTTT',
     '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~..~~~;..~.~~..~.~.~~~.~~~;...~.~..~..~~~~.~.::~.TTTTT',
     '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT',
@@ -196,11 +196,13 @@ export const FOGSTAGE: MapDef = {
     'Q': sign('THE RAINCHECK. LATECOMERS WILL BE SEATED IN THE FOG.'),
     'U': sign('THE WESTERN SHORE. THE SEA IS REAL.\nNO PROPS, NO CUES, NO REFUNDS.', 'THE OLD PIER IS CLOSED. A ROCK SAT DOWN ACROSS THE WAY IN, JUST WEST OF HERE.'),
     'W': sign("← THE RAINCHECK'S MAST.\n→ BIRGER'S BUCKET."),
-    // Blobs on the cut-grass bank of the Flats pond, skulls on the shore, bats round the ghost lights' nook. The first
-    // two can be knocked into the water (`physics`); the bats fly.
+    // Blobs and mire toads on the cut-grass bank of the Flats pond, skulls and hollow wraiths on the shore,
+    // stage hecklers round the ghost lights' nook.
     '5': { tile: ';', ent: { t: 'enemy', kind: 'blob' } },
     '6': { tile: '-', ent: { t: 'enemy', kind: 'skull' } },
-    '7': { ent: { t: 'enemy', kind: 'bat' } },
+    '7': { ent: { t: 'enemy', kind: 'heckler' } },
+    '8': { tile: ';', ent: { t: 'enemy', kind: 'toad' } },
+    '9': { tile: '-', ent: { t: 'enemy', kind: 'wraith' } },
     // A tough sentry on the Flats meadow, nine tiles west of the reeds chest.
     '!': { ent: { t: 'enemy', kind: 'sentry', tough: true } },
     '1': { ent: { t: 'chest', id: 'fogstage.island', item: 'heartPiece' } },

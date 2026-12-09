@@ -19,7 +19,7 @@
  */
 import type { AirKind, ArtId, Enemy, GameState, Input, ItemId, MoveId, UseItem } from '../types'
 import {
-  AIR, ART_FEED, ARC_REACH, ARTS, BUFFER_A, COMET_DMG, COMET_WINDOW, FLIP_CHOP, HERO_R, HOP, MOVES, SLIP_COOL,
+  AIR, ART_FEED, ARC_REACH, ARTS, BUFFER_A, COMET_DMG, COMET_WINDOW, FLIP_CHOP, HERO_R, HOP, LANCE_DMG, MOVES, SLIP_COOL,
   SLIP_TIME, SWORD_REACH, TEMPEST, TEMPEST_FROM, TEMPEST_WINDOW, roomed,
 } from '../types'
 import { hitEnemy, type Ctx, type HitOpts } from './combat'
@@ -81,6 +81,7 @@ export function endMoves(h: GameState['hero']) {
   h.cometT = 0
   h.hopT = 0
   h.hopDodged = false
+  h.riposteT = 0
 }
 
 /** Clear all of it, a SLIP's edge and its slow too: a new map. */
@@ -255,6 +256,17 @@ export function startComet(c: Ctx, inp: Input): boolean {
   return startAir(c, 'comet', Math.cos(a), Math.sin(a), a, from)
 }
 
+/** LANCE THRUST: pressing Roll while holding a full sword charge rockets forward blade-first, skewering a line of foes. */
+export function startLance(c: Ctx, inp: Input): boolean {
+  if (c.s.map.exam?.rule === 'noBlade') return false
+  const h = c.s.hero
+  const st = stickOf(inp)
+  let a = st ? Math.atan2(st.y, st.x) : aimOf(h)
+  const e = nearestFoe(c, h.x, h.y, 4.5, a, Math.PI * 0.25)
+  if (e) a = Math.atan2(e.y - h.y, e.x - h.x)
+  return startAir(c, 'lance', Math.cos(a), Math.sin(a), a)
+}
+
 /** TEMPEST: A from late in the finisher, or just after it. */
 export function canTempest(h: GameState['hero']): boolean {
   const sw = h.swing
@@ -287,8 +299,8 @@ export function stepAir(c: Ctx, inp: Input, dt: number) {
   if (inp.aPress && s.inv.sword) a.queued = true
   a.t += dt
   const p = Math.min(1, a.t / d.time)
-  // A little steering (not the comet's, which goes where it was sent).
-  if (a.kind !== 'comet') {
+  // A little steering (not the comet's or lance's, which go straight where sent).
+  if (a.kind !== 'comet' && a.kind !== 'lance') {
     const st = stickOf(inp)
     if (st) {
       const v = Math.hypot(a.vx, a.vy)
@@ -325,20 +337,22 @@ export function stepAir(c: Ctx, inp: Input, dt: number) {
 
   const mul = arcMul(s)
   switch (a.kind) {
-    case 'comet': {
+    case 'comet':
+    case 'lance': {
       // Through everything along the way, blade first.
-      const dmg = (COMET_DMG + (mastered(s, 'comet') ? 1 : 0)) * mul
-      const opt: HitOpts = { knock: 1.1, stagger: 0.45, stop: 45 }
-      let n = bladeHits(c, a.a, bladeReach(s) * 0.85, dmg, 'sword', a.hit, opt)
-      echoBlade(c, { of: a, lap: a.hit, kind: 'comet', base: a.a, dur: d.time }, a.a, bladeReach(s) * 0.85, dmg, opt)
+      const isLance = a.kind === 'lance'
+      const dmg = (isLance ? LANCE_DMG : COMET_DMG + (mastered(s, 'comet') ? 1 : 0)) * mul
+      const opt: HitOpts = { knock: isLance ? 1.4 : 1.1, stagger: isLance ? 0.55 : 0.45, stop: isLance ? 55 : 45, ...(isLance ? { crit: true } : {}) }
+      let n = bladeHits(c, a.a, bladeReach(s) * (isLance ? 0.95 : 0.85), dmg, 'sword', a.hit, opt)
+      echoBlade(c, { of: a, lap: a.hit, kind: isLance ? 'lance' : 'comet', base: a.a, dur: d.time }, a.a, bladeReach(s) * (isLance ? 0.95 : 0.85), dmg, opt)
       for (const e of s.map.enemies) {
         if (!enemyActive(c, e) || a.hit.includes(e.id)) continue
-        if (Math.hypot(e.x - h.x, e.y - h.y) < e.r + HERO_R + 0.4) {
+        if (Math.hypot(e.x - h.x, e.y - h.y) < e.r + HERO_R + 0.45) {
           a.hit.push(e.id)
           if (hitEnemy(c, e, dmg, h.x - Math.cos(a.a) * 0.5, h.y - Math.sin(a.a) * 0.5, 'sword', opt)) n++
         }
       }
-      if (n > 0 && !a.landed) { a.landed = true; credit(c, 'comet') }
+      if (n > 0 && !a.landed) { a.landed = true; if (!isLance) credit(c, 'comet') }
       // A wall ends it there.
       if (r.hitX || r.hitY) a.t = d.time
       break
@@ -428,11 +442,12 @@ function land(c: Ctx) {
   underfoot(c)
 }
 
-/** A step after landing: the comet's and the hop cut's windows close. */
+/** A step after landing: the comet's, hop cut's and riposte's windows close. */
 export function stepAfter(h: GameState['hero'], dt: number) {
   if ((h.cometT ?? 0) > 0) h.cometT = Math.max(0, h.cometT! - dt)
   if ((h.hopT ?? 0) > 0) { h.hopT = Math.max(0, h.hopT! - dt); if (!h.hopT) h.hopDodged = false }
   if ((h.slipCool ?? 0) > 0) h.slipCool = Math.max(0, h.slipCool! - dt)
+  if ((h.riposteT ?? 0) > 0) h.riposteT = Math.max(0, h.riposteT! - dt)
 }
 
 // ---------------------------------------------------------------------------

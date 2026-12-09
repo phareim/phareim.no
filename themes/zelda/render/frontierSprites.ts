@@ -29,6 +29,7 @@ export const FRONTIER_PEOPLE = {
   gardenbot: { head: 'visor', hand: 'water', coat: 'W', fold: 'g', trim: 't', skin: 'u', hair: 'g', short: true },
   stagepuppet: { head: 'wood', hand: 'key', coat: 'V', fold: 'h', trim: 'y', skin: 'd', hair: 'n' },
   stagemanager: { head: 'hair', hand: 'book', coat: 'K', fold: 'h', trim: 'p', skin: 'S', hair: 'g', skirt: true },
+  surveyor: { head: 'cap', hand: 'book', coat: 'd', fold: 'n', trim: 'y', skin: 's', hair: 'n' },
 } as const satisfies Record<string, Person>
 
 export type FrontierNpcLook = keyof typeof FRONTIER_PEOPLE | 'fellgoat'
@@ -242,7 +243,7 @@ export const CREATURE_POSES: Partial<Record<FrontierCreature, string[]>> = {
 
 function beast(name: FrontierCreature, facing: Facing, step: number, pose?: string): string[] {
   // (GROK is drawn whole, in a file of its own.)
-  if (name === 'grok') return grokRows(facing, step, pose)
+  if (name === 'grok') return grokRows(facing, step, pose === 'hurt' ? 'dazed' : pose)
   const { rect, rows } = brush()
   if (name === 'nokk' && pose === 'eyes') {
     rect(5, 11, 6, 2, 'T')
@@ -251,8 +252,8 @@ function beast(name: FrontierCreature, facing: Facing, step: number, pose?: stri
     return rows()
   }
   const mask = BEASTS[name]
-  const airborne = pose === 'fly' || pose === 'dive' || name === 'orehopper' && step === 1
-  const baseY = airborne ? 3 : step ? 6 : 7
+  const airborne = pose === 'fly' || pose === 'fly_0' || pose === 'fly_1' || pose === 'dive' || name === 'orehopper' && step === 1
+  const baseY = pose === 'hurt' ? 5 : airborne ? (pose === 'fly_1' ? 2 : 3) : step ? 6 : 7
   mask.forEach((row, y) => [...row].forEach((ch, x) => {
     if (ch === '.' || ch === '#') {
       if (ch === '.') return
@@ -262,12 +263,14 @@ function beast(name: FrontierCreature, facing: Facing, step: number, pose?: stri
     if (pose === 'angrya' || pose === 'angryb') { if (ch === 'c') ch = 'p' }
     if (pose === 'lit' || pose === 'quartz') { if (ch === 'c') ch = 'e' }
     if (pose === 'dazed' || pose === 'blind') { if ('cpr'.includes(ch)) ch = 'W' }
+    if (pose === 'hurt') { if ('cpr'.includes(ch)) ch = 'w' }
     const px = facing === 'side' ? 13 - x : 2 + x
     rect(px, baseY + y, 1, 1, ch)
   }))
   if (airborne && (name === 'falcon' || name === 'stonebird')) {
-    rect(0, baseY + 3, 4, 2, 'G')
-    rect(12, baseY + 3, 4, 2, 'g')
+    const wy = baseY + (pose === 'fly_1' ? 1 : 3)
+    rect(0, wy, 4, 2, 'G')
+    rect(12, wy, 4, 2, 'g')
   }
   return rows()
 }
@@ -277,4 +280,8 @@ for (const name of FRONTIER_CREATURES) {
     FRONTIER_RAW[`${name}_${facing}_${step}`] = beast(name, facing, step)
   }
   for (const pose of CREATURE_POSES[name] ?? []) FRONTIER_RAW[`${name}_${pose}`] = beast(name, 'down', pose.endsWith('b') ? 1 : 0, pose)
+  FRONTIER_RAW[`${name}_hurt`] = beast(name, 'down', 0, 'hurt')
 }
+FRONTIER_RAW.stonebird_fly_0 = beast('stonebird', 'down', 0, 'fly_0')
+FRONTIER_RAW.stonebird_fly_1 = beast('stonebird', 'down', 1, 'fly_1')
+FRONTIER_RAW.timberbeetle_flip = FRONTIER_RAW.timberbeetle_down_0!.slice().reverse()

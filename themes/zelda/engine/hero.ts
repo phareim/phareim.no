@@ -5,13 +5,14 @@
  */
 import type { Dir, ExitSpot, GameState, Input, TileChar, ToolId, UseItem, World } from '../types'
 import {
-  ARC_REACH, B_ITEMS, BUFFER_A, BUFFER_B, CARRY_SPEED, CHAIN_CANCEL, CHARGE_SPEED, CHARGE_TIME, COMBO, COMBO_WINDOW, HERO_ACCEL, HERO_R,
-  HERO_SPEED, HOP, LIFT_TIME, LUNGE_TIME, PSI_SPEED, PUSH_DELAY, ROLL_CANCEL, ROLL_COOLDOWN, ROLL_DIST, ROLL_TIME, SPIN_REACH,
-  SPIN_TIME, SWING_COOLDOWN, SWORD_ARC, SWORD_REACH, TALK_REST, TEMPEST_WINDOW, THROW_SPEED, WINDUP, roomed,
+  ARC_REACH, B_ITEMS, BUFFER_A, BUFFER_B, CARRY_SPEED, CHAIN_CANCEL, CHARGE_SPEED, CHARGE_TIME, CLEAVE_ARC, CLEAVE_RING,
+  CLEAVE_WINDOW, COMBO, COMBO_WINDOW, HERO_ACCEL, HERO_R, HERO_SPEED, HOP, LIFT_TIME, LUNGE_TIME, PSI_SPEED, PUSH_DELAY,
+  ROLL_CANCEL, ROLL_COOLDOWN, ROLL_DIST, ROLL_TIME, SPIN_REACH, SPIN_TIME, SUPER_CHARGE_TIME, SWING_COOLDOWN, SWORD_ARC,
+  SWORD_REACH, TALK_REST, TEMPEST_WINDOW, THROW_SPEED, WINDUP, roomed,
 } from '../types'
 import { aPlan, type AThing } from './action'
 import { puffLie } from './lens'
-import { echoBlade, echoOnTile, setEcho } from './echo'
+import { echoBlade, echoOnTile, echoRing, setEcho } from './echo'
 import { useDuck } from './duck'
 import { hangRobe, ROBE_SPEED } from './attendants'
 import { faceGift } from './gifts'
@@ -28,7 +29,7 @@ import { isTube } from '../world/tubes'
 import { angleDiff, dirAngle, dirVec, nextId, toDir } from './util'
 import {
   backflipWanted, canTempest, credit, endMoves, feedArts, hopCut, isArt, mastered, springStops, startBackflip,
-  startComet, startFlip, startTempest, stepAfter, stepAir, stepArts, useArt, wallSpring,
+  startComet, startFlip, startLance, startTempest, stepAfter, stepAir, stepArts, useArt, wallSpring,
 } from './moves'
 // The side view's own movement, blade turns and roll (`side.ts`).
 import { inSideCut, SIDE, sideAim, sideCanRoll, sideLate, sideMove, sideRoll, sideShove, sideStanding, sideStartRoll, sideTick } from './side'
@@ -111,8 +112,9 @@ export function stepHero(c: Ctx, inp: Input, dt: number) {
   if (h.air) { stepAir(c, inp, dt); return }
 
   // --- the dodge roll ------------------------------------------------------------
-  // Out of the chain with the stick at rest or pulled back, the roll is a back flip.
+  // Out of a full sword charge: LANCE THRUST (piercing dash-stab). Out of the chain with neutral/back stick: BACKFLIP.
   if ((h.bufRoll ?? 0) > 0 && canRoll(c)) {
+    if (!side && h.charge >= CHARGE_TIME && !h.swing && !h.spin) { h.bufRoll = 0; if (startLance(c, inp)) return }
     if (backflipWanted(c, inp)) { h.bufRoll = 0; if (startBackflip(c)) return }
     startRoll(c, inp)
   }
@@ -150,16 +152,17 @@ export function stepHero(c: Ctx, inp: Input, dt: number) {
     // Talking, reading or an item-get pose freezes the rest of the step.
     if (s.mode !== 'play') { h.bufA = 0; h.bufB = 0; return }
   }
-  // Charge while A stays held after a swing; release for the spin.
+  // Charge while A stays held after a swing; release for WHIRL (or overcharged SUPER WHIRL past SUPER_CHARGE_TIME).
   if (h.charge >= 0) {
     if (inp.a && s.inv.sword && !h.carry) {
       if (!h.swing) {
         const before = h.charge
         h.charge += dt
         if (before < CHARGE_TIME && h.charge >= CHARGE_TIME) c.ev.push({ type: 'charged' })
+        else if (before < SUPER_CHARGE_TIME && h.charge >= SUPER_CHARGE_TIME) c.ev.push({ type: 'charged', super: true })
       }
     } else {
-      if (h.charge >= CHARGE_TIME && !h.swing) startSpin(c)
+      if (h.charge >= CHARGE_TIME && !h.swing) startSpin(c, h.charge >= SUPER_CHARGE_TIME)
       h.charge = -1
     }
   }
@@ -569,15 +572,27 @@ function startSwing(c: Ctx, inp: Input) {
   // The next hit of the chain while one is under way or just done; else its first.
   const prev = h.swing?.n ?? (h.combo && h.combo.t > 0 ? h.combo.n : undefined)
   const n = (prev === undefined ? 0 : (prev + 1) % 3) as 0 | 1 | 2
+  // Delayed Hit 3 (A, A, pause, A): Heavy Cleave overhead slam with shockwave ring!
+  const cleave = prev === 1 && !h.swing && !!h.combo && h.combo.t > 0 && h.combo.t <= CLEAVE_WINDOW && !hc && c.info.def.kind !== 'side'
+  // Parry Riposte: pressing A right after THE NO refusal or during SLIP slow-mo unleashes a rapid golden counter-cut!
+  const riposte = ((h.riposteT ?? 0) > 0 || !!h.edge) && !hc && !cleave
+  if (riposte) h.riposteT = 0
   const aim = aimOf(h)
   h.swing = { t: 0, dir: h.dir, a: aim, hit: [], n, side: n === 1 ? -1 : 1 }
   if (hc) Object.assign(h.swing, { t: -hc.dist / HOP.speed, spring: hc.dist, ...(hc.crit ? { crit: true } : {}) })
+  if (cleave) { h.swing.cleave = true; h.swing.arc = CLEAVE_ARC }
+  if (riposte) { h.swing.riposte = true; h.swing.crit = true }
   if (c.info.def.kind === 'side') h.swing.arc = SIDE.cutArc * 2
   h.combo = { n, t: 0 }
   h.act = 'swing'
   h.actT = 0
   h.charge = 0
-  c.ev.push({ type: 'swing', n, ...(hc ? { spring: { x: h.x, y: h.y, a: h.swing.a!, d: hc.dist } } : {}) })
+  c.ev.push({
+    type: 'swing', n,
+    ...(hc ? { spring: { x: h.x, y: h.y, a: h.swing.a!, d: hc.dist } } : {}),
+    ...(cleave ? { cleave: true as const } : {}),
+    ...(riposte ? { riposte: true as const } : {}),
+  })
 }
 
 /** How long a swing lasts: its hit of the chain's time. */
@@ -635,19 +650,44 @@ function stepSwing(c: Ctx, inp: Input, dt: number) {
   const p1 = Math.min(1, sw.t / dur)
   const arc = c.s.inv.arc
   const hit = sw.n === undefined ? null : COMBO[sw.n]!
-  // A mastered TRIPLE CUT's finisher bites one harder, and a mastered HOP CUT.
-  const more = (sw.n === 2 && mastered(c.s, 'triple') ? 1 : 0) + (sw.spring !== undefined && mastered(c.s, 'hopcut') ? 1 : 0)
+  // A mastered TRIPLE CUT's finisher bites one harder, and a mastered HOP CUT; Heavy Cleave adds +1 base dmg.
+  const more = (sw.n === 2 && mastered(c.s, 'triple') ? 1 : 0) + (sw.spring !== undefined && mastered(c.s, 'hopcut') ? 1 : 0) + (sw.cleave ? 1 : 0)
   const dmg = (hit ? hit.dmg + more : 1) * (arc ? 2 : 1)
-  const reach = (arc ? ARC_REACH : SWORD_REACH) + (sw.n === 2 ? 0.1 : 0)
-  const opt: HitOpts | undefined = hit ? { knock: hit.knock, stagger: hit.stagger, stop: hit.stop, chain: sw.n! < 2, finisher: sw.n === 2, ...(sw.crit ? { crit: true } : {}) } : undefined
+  const reach = (arc ? ARC_REACH : SWORD_REACH) + (sw.n === 2 ? 0.1 : 0) + (sw.cleave ? 0.25 : 0) + (sw.riposte ? 0.3 : 0) + (c.info.def.kind === 'side' && sw.dir === 'up' ? 0.2 : 0)
+  const wind = sw.riposte ? 0.05 : WINDUP
+  const opt: HitOpts | undefined = hit
+    ? {
+        knock: hit.knock * (sw.cleave ? 1.15 : sw.riposte ? 1.35 : 1),
+        stagger: sw.cleave ? 0.55 : hit.stagger,
+        stop: sw.cleave ? 95 : sw.riposte ? hit.stop + 20 : hit.stop,
+        chain: sw.n! < 2 && !sw.riposte,
+        finisher: sw.n === 2 || !!sw.cleave,
+        ...(sw.crit ? { crit: true } : {}),
+      }
+    : undefined
   // Sample the sweep between the last and this step (the pull-back at the start cuts nothing).
   for (let k = 0; k <= 2; k++) {
     const p = p0 + ((p1 - p0) * k) / 2
-    if (hit && p < WINDUP) continue
+    if (hit && p < wind) continue
     const n = bladeHits(c, swingAngle(sw, p), reach, dmg, 'sword', sw.hit, opt)
-    echoBlade(c, { of: sw, lap: sw.hit, kind: 'swing', n: sw.n, base: sw.a ?? dirAngle(sw.dir), dur: dur * (1 - WINDUP) }, swingAngle(sw, p), reach, dmg, opt)
+    echoBlade(c, { of: sw, lap: sw.hit, kind: 'swing', n: sw.n, base: sw.a ?? dirAngle(sw.dir), dur: dur * (1 - wind) }, swingAngle(sw, p), reach, dmg, opt)
     if (n > 0 && sw.n === 2 && !sw.landed) { sw.landed = true; credit(c, 'triple') }
     if (n > 0 && sw.spring !== undefined && !sw.sprung) { sw.sprung = true; credit(c, 'hopcut') }
+  }
+  // Heavy Cleave slams a ground shockwave ring halfway through the overhead chop, stunning & knocking nearby foes.
+  if (sw.cleave && !sw.ringDone && p1 >= 0.55) {
+    sw.ringDone = true
+    const mul = arc ? 2 : 1
+    c.s.shake = Math.max(c.s.shake, 0.1)
+    c.ev.push({ type: 'cleaveRing', x: h.x, y: h.y })
+    echoRing(c, { of: sw, lap: sw.hit, kind: 'chop', base: sw.a ?? dirAngle(sw.dir), dur: 0.16 }, CLEAVE_RING, mul, { knock: 1.2, stagger: 0.5, stop: 40 })
+    for (const f of c.s.map.enemies) {
+      if (!enemyActive(c, f) || sw.hit.includes(f.id)) continue
+      if (Math.hypot(f.x - h.x, f.y - h.y) < CLEAVE_RING + f.r && lineClear(c.w, c.s.map, h.x, h.y, f.x, f.y)) {
+        sw.hit.push(f.id)
+        hitEnemy(c, f, mul, h.x, h.y, 'sword', { knock: 1.2, stagger: 0.5, stop: 40 })
+      }
+    }
   }
   if (sw.t >= dur) {
     h.swing = null
@@ -818,30 +858,37 @@ export function endRoll(c: Ctx, inp: Input) {
   if ((h.bufA ?? 0) > 0 && s.inv.sword) { h.bufA = 0; h.combo = undefined; startSwing(c, inp) }
 }
 
-function startSpin(c: Ctx) {
+function startSpin(c: Ctx, superWhirl = false) {
   if (c.s.map.exam?.rule === 'noBlade') return
   const h = c.s.hero
-  h.spin = { t: 0, hit: [] }
+  h.spin = { t: 0, hit: [], ...(superWhirl ? { super: true as const, lap: 0 } : {}) }
   h.act = 'spin'
   h.actT = 0
-  c.ev.push({ type: 'spin' })
+  c.ev.push({ type: 'spin', ...(superWhirl ? { super: true as const } : {}) })
 }
 
 function stepSpin(c: Ctx, dt: number) {
   const h = c.s.hero
   const sp = h.spin!
-  const p0 = sp.t / SPIN_TIME
+  const dur = sp.super ? SPIN_TIME * 1.45 : SPIN_TIME
+  const turns = sp.super ? 2 : 1
+  const p0 = sp.t / dur
   sp.t += dt
-  const p1 = Math.min(1, sp.t / SPIN_TIME)
+  const p1 = Math.min(1, sp.t / dur)
+  if (sp.super && p1 >= 0.5 && !sp.lap) {
+    sp.lap = 1
+    sp.hit = []
+  }
   const base = dirAngle(h.dir)
+  const reach = SPIN_REACH + (c.s.inv.arc ? 0.2 : 0) + (sp.super ? 0.3 : 0)
   for (let k = 0; k <= 3; k++) {
-    const a = base + Math.PI * 2 * (p0 + ((p1 - p0) * k) / 3)
-    const dmg = (c.s.inv.arc ? 3 : 2) + (mastered(c.s, 'whirl') ? 1 : 0)
-    const n = bladeHits(c, a, SPIN_REACH + (c.s.inv.arc ? 0.2 : 0), dmg, 'spin', sp.hit, SPIN_HIT)
-    echoBlade(c, { of: sp, lap: sp.hit, kind: 'spin', base, dur: SPIN_TIME }, a, SPIN_REACH + (c.s.inv.arc ? 0.2 : 0), dmg, SPIN_HIT)
+    const a = base + Math.PI * 2 * turns * (p0 + ((p1 - p0) * k) / 3)
+    const dmg = (c.s.inv.arc ? 3 : 2) + (mastered(c.s, 'whirl') ? 1 : 0) + (sp.super ? 1 : 0)
+    const n = bladeHits(c, a, reach, dmg, 'spin', sp.hit, SPIN_HIT)
+    echoBlade(c, { of: sp, lap: sp.hit, kind: 'spin', base, dur }, a, reach, dmg, SPIN_HIT)
     if (n > 0 && !sp.landed) { sp.landed = true; credit(c, 'whirl') }
   }
-  if (sp.t >= SPIN_TIME) {
+  if (sp.t >= dur) {
     h.spin = null
     h.cooldown = SWING_COOLDOWN
     h.combo = undefined

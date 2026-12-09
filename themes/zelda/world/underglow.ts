@@ -228,8 +228,8 @@ export const UNDERGLOW1: MapDef = {
     '4': sign("THE RAILS STOP AT THE WALL.\nSO DOES THE DELVERS' CHART.\n(B.G. DID NOT ASK WHY.)"),
     k: { ent: { t: 'chest', id: 'underglow1.key', item: 'smallKey', appear: { clear: true } } },
     h: { ent: { t: 'item', id: 'underglow1.piece', item: 'heartPiece' } },
-    a: foe('bat'),
-    A: foe('bat', 'O'),
+    a: foe('oremimic'),
+    A: foe('floater', 'O'),
     // The Delvers' cache: square blocks in the way in from the north, then diamond blocks westward.
     '5': { ent: { t: 'chest', id: 'underglow1.cache', item: 'bits50' } },
     '7': sign('DELVERS\' CACHE.\nTHE WAY IN CHANGES\nITS MIND HALFWAY.'),
@@ -397,9 +397,9 @@ export const UNDERGLOW2: MapDef = {
     // The low stair's lever opens the shutter up to the shore.
     W: { tile: 'X', ent: { t: 'gate', open: { flag: 'underglow2.shortcut' } } },
     y: { ent: { t: 'lever', flag: 'underglow2.shortcut' } },
-    e: foe('blob'),
-    z: foe('zapper'),
-    a: foe('bat'),
+    e: foe('beetle'),
+    z: foe('coil'),
+    a: foe('floater'),
     Q: foe('eye', 'I'),
   },
 }
@@ -557,9 +557,9 @@ export const UNDERGLOW3: MapDef = {
     k: { ent: { t: 'chest', id: 'underglow3.key', item: 'smallKey', appear: { clear: true } } },
     '5': { ent: { t: 'chest', id: 'underglow3.prize', item: 'bits50', big: true } },
     '6': { ent: { t: 'chest', id: 'underglow3.vault', item: 'bombs5' } },
-    s: foe('skull'),
-    z: foe('zapper'),
-    a: foe('bat'),
+    s: foe('glitch'),
+    z: foe('coil'),
+    a: foe('floater'),
   },
 }
 

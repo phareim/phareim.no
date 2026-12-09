@@ -24,6 +24,7 @@ export const ACTIONS = [
   { id: 'pItems', name: 'ITEMS PAGE', key: 'KeyP', section: 'MENU' },
   { id: 'pMoves', name: 'MOVES PAGE', key: 'KeyN', section: 'MENU' },
   { id: 'pMap', name: 'MAP PAGE', key: 'KeyM', section: 'MENU' },
+  { id: 'pBook', name: 'BOOK PAGE', key: 'KeyB', section: 'MENU' },
   { id: 'pLog', name: 'LOG PAGE', key: 'KeyG', section: 'MENU' },
   { id: 'pKeys', name: 'KEYS PAGE', key: 'KeyH', section: 'MENU' },
   { id: 'view', name: 'VIEW', key: 'KeyV', section: 'MENU' },
@@ -107,7 +108,7 @@ export function codesOf(what: ActionId | 'cursor', table: KeyTable = current): R
   return new Set([table[what], ...(SPARES[what] ?? []).filter(code => !primaryOf(code, table))])
 }
 
-export type MenuCommand = 'items' | 'moves' | 'map' | 'log' | 'keys' | 'view' | 'sound' | 'town' | 'yes' | 'no' | 'pagePrev' | 'pageNext'
+export type MenuCommand = 'items' | 'moves' | 'map' | 'book' | 'log' | 'keys' | 'view' | 'sound' | 'town' | 'yes' | 'no' | 'pagePrev' | 'pageNext'
 export interface MenuState {
   paused: boolean
   /** The start-over question is up. */
@@ -134,6 +135,7 @@ export function menuCommand(code: string, s: MenuState, table: KeyTable = curren
   switch (action) {
     case 'pMoves': return 'moves'
     case 'pMap': return 'map'
+    case 'pBook': return 'book'
     case 'pLog': return 'log'
     case 'pKeys': return s.touch ? null : 'keys'
     case 'view': return 'view'
@@ -256,7 +258,7 @@ export function setLayoutMap(map: LayoutMap | null) {
 export function keyboardKeys(): HudKeys {
   if (names) return names
   const n = (a: ActionId) => keyName(current[a])
-  const menu: MenuKeys = { items: n('pItems'), moves: n('pMoves'), map: n('pMap'), log: n('pLog'), keys: n('pKeys'), view: n('view'), sound: n('sound'), town: n('town') }
+  const menu: MenuKeys = { items: n('pItems'), moves: n('pMoves'), map: n('pMap'), book: n('pBook'), log: n('pLog'), keys: n('pKeys'), view: n('view'), sound: n('sound'), town: n('town') }
   names = { a: n('a'), b: n('b'), cycle: n('cycle'), roll: n('roll'), menu }
   return names
 }
