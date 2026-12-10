@@ -8,6 +8,6 @@
     "start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON server.ts"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "ws": "^8.23.0"
   }
 }
