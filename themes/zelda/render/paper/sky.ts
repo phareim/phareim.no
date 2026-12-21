@@ -78,7 +78,7 @@ function paintBackdropCanvas(
 
   // Scissor-snipped lower edge of the upper great sheet (Eventyrland `papir/sky.ts`: snips along a slow wave)
   const snips = 28
-  const baseEdge = h * 0.44
+  const baseEdge = h * 0.505
   const pts: Array<[number, number]> = []
   for (let i = 0; i <= snips; i++) {
     const u = i / snips
@@ -408,10 +408,10 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   const backdropCanvas = makeCanvas(SKY_W, SKY_H)
   const backdropTex = new THREE.CanvasTexture(backdropCanvas)
   backdropTex.colorSpace = THREE.SRGBColorSpace
-  const backdropGeo = new THREE.PlaneGeometry(96, 10)
+  const backdropGeo = new THREE.PlaneGeometry(96, 12.0)
   const backdropMat = new THREE.MeshBasicMaterial({ map: backdropTex, fog: false, depthWrite: false })
   const backdropMesh = new THREE.Mesh(backdropGeo, backdropMat)
-  backdropMesh.position.set(0, 0.5, -5.8)
+  backdropMesh.position.set(0, 1.0, -4.4)
   backdropMesh.renderOrder = -20
   outdoorGroup.add(backdropMesh)
 
@@ -419,20 +419,20 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   const hillBackCanvas = makeCanvas(512, 128)
   const hillBackTex = new THREE.CanvasTexture(hillBackCanvas)
   hillBackTex.colorSpace = THREE.SRGBColorSpace
-  const hillBackGeo = new THREE.PlaneGeometry(88, 4.6)
+  const hillBackGeo = new THREE.PlaneGeometry(88, 3.8)
   const hillBackMat = new THREE.MeshBasicMaterial({ map: hillBackTex, transparent: true, alphaTest: 0.1, depthWrite: false })
   const hillBackMesh = new THREE.Mesh(hillBackGeo, hillBackMat)
-  hillBackMesh.position.set(0, -0.25, -4.2)
+  hillBackMesh.position.set(0, -0.45, -3.4)
   hillBackMesh.renderOrder = -17
   outdoorGroup.add(hillBackMesh)
 
   const hillFrontCanvas = makeCanvas(512, 128)
   const hillFrontTex = new THREE.CanvasTexture(hillFrontCanvas)
   hillFrontTex.colorSpace = THREE.SRGBColorSpace
-  const hillFrontGeo = new THREE.PlaneGeometry(82, 3.6)
+  const hillFrontGeo = new THREE.PlaneGeometry(82, 3.1)
   const hillFrontMat = new THREE.MeshBasicMaterial({ map: hillFrontTex, transparent: true, alphaTest: 0.1, depthWrite: false })
   const hillFrontMesh = new THREE.Mesh(hillFrontGeo, hillFrontMat)
-  hillFrontMesh.position.set(0, -0.55, -2.1)
+  hillFrontMesh.position.set(0, -0.58, -1.9)
   hillFrontMesh.renderOrder = -11
   outdoorGroup.add(hillFrontMesh)
 
@@ -440,59 +440,59 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   const sunRig = new THREE.Group()
   const sunTex = paintSunTexture()
   const sunMat = new THREE.MeshBasicMaterial({ map: sunTex, color: '#ffb838', transparent: true, alphaTest: 0.15, depthWrite: false })
-  const sunDisc = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.7), sunMat)
+  const sunDisc = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 1.95), sunMat)
   sunDisc.renderOrder = -14
   const stickMat = new THREE.MeshBasicMaterial({ color: '#9a6838', depthWrite: false })
-  const sunStick = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 6.2), stickMat)
-  sunStick.position.set(0, -3.1, -0.04)
+  const sunStick = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 5.2), stickMat)
+  sunStick.position.set(0, -2.6, -0.04)
   sunStick.renderOrder = -15
   sunRig.add(sunStick, sunDisc)
-  sunRig.position.set(3.4, 2.05, -3.4)
+  sunRig.position.set(2.4, 1.48, -2.8)
   outdoorGroup.add(sunRig)
 
   // Crescent moon hanging from above on a visible thin thread
   const moonRig = new THREE.Group()
   const moonTex = paintMoonTexture()
   const moonMat = new THREE.MeshBasicMaterial({ map: moonTex, transparent: true, alphaTest: 0.15, depthWrite: false })
-  const moonDisc = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.15), moonMat)
+  const moonDisc = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.65), moonMat)
   moonDisc.renderOrder = -14
   const moonThreadMat = new THREE.MeshBasicMaterial({ color: '#efe9dc', transparent: true, opacity: 0.8, depthWrite: false })
-  const moonThread = new THREE.Mesh(new THREE.PlaneGeometry(0.055, 8.0), moonThreadMat)
-  moonThread.position.set(0, 4.4, -0.04)
+  const moonThread = new THREE.Mesh(new THREE.PlaneGeometry(0.048, 7.0), moonThreadMat)
+  moonThread.position.set(0, 3.85, -0.04)
   moonThread.renderOrder = -15
   moonRig.add(moonThread, moonDisc)
-  moonRig.position.set(-2.4, 2.15, -3.4)
+  moonRig.position.set(-2.0, 1.55, -2.8)
   moonRig.visible = false
   outdoorGroup.add(moonRig)
 
-  // Cut-paper clouds suspended on visible thin vertical threads (two depth rows inside the upper sky band)
+  // Cut-paper clouds suspended on visible thin vertical threads (two depth rows inside the zoomed upper sky band)
   const clouds: CloudProp[] = []
   const cloudGeos: THREE.BufferGeometry[] = []
   const cloudTextures: THREE.Texture[] = []
   const cloudSpecs: Array<{ x: number; y: number; z: number; w: number; h: number; seed: number; order: number }> = [
-    { x: -11.5, y: 2.35, z: -3.9, w: 3.8, h: 1.9, seed: 1.1, order: -16 },
-    { x: -3.2, y: 2.45, z: -3.8, w: 4.1, h: 2.05, seed: 2.3, order: -16 },
-    { x: 6.4, y: 2.35, z: -3.9, w: 3.7, h: 1.85, seed: 3.7, order: -16 },
-    { x: 13.5, y: 2.4, z: -3.8, w: 3.9, h: 1.95, seed: 4.9, order: -16 },
-    { x: -7.4, y: 2.25, z: -2.7, w: 3.2, h: 1.65, seed: 5.5, order: -12 },
-    { x: 0.4, y: 2.35, z: -2.8, w: 3.5, h: 1.75, seed: 6.7, order: -12 },
-    { x: 9.8, y: 2.2, z: -2.7, w: 3.1, h: 1.6, seed: 7.9, order: -12 },
+    { x: -9.5, y: 1.72, z: -3.2, w: 3.0, h: 1.5, seed: 1.1, order: -16 },
+    { x: -2.4, y: 1.78, z: -3.1, w: 3.2, h: 1.6, seed: 2.3, order: -16 },
+    { x: 5.0, y: 1.72, z: -3.2, w: 2.9, h: 1.45, seed: 3.7, order: -16 },
+    { x: 10.8, y: 1.75, z: -3.1, w: 3.1, h: 1.55, seed: 4.9, order: -16 },
+    { x: -5.8, y: 1.66, z: -2.35, w: 2.55, h: 1.32, seed: 5.5, order: -12 },
+    { x: 0.2, y: 1.74, z: -2.4, w: 2.75, h: 1.4, seed: 6.7, order: -12 },
+    { x: 7.8, y: 1.64, z: -2.35, w: 2.5, h: 1.3, seed: 7.9, order: -12 },
   ]
-  const threadGeo = new THREE.PlaneGeometry(0.055, 8.0)
+  const threadGeo = new THREE.PlaneGeometry(0.048, 7.0)
   cloudGeos.push(threadGeo)
   for (const sp of cloudSpecs) {
     const pivot = new THREE.Group()
-    pivot.position.set(sp.x, sp.y + 4.0, sp.z)
+    pivot.position.set(sp.x, sp.y + 3.5, sp.z)
     const cTex = paintCloudTexture(sp.seed)
     cloudTextures.push(cTex)
     const cGeo = new THREE.PlaneGeometry(sp.w, sp.h)
     cloudGeos.push(cGeo)
     const cMat = new THREE.MeshBasicMaterial({ map: cTex, color: '#fff7ea', transparent: true, alphaTest: 0.15, depthWrite: false })
     const cMesh = new THREE.Mesh(cGeo, cMat)
-    cMesh.position.set(0, -4.0, 0)
+    cMesh.position.set(0, -3.5, 0)
     cMesh.renderOrder = sp.order
 
-    const tMat = new THREE.MeshBasicMaterial({ color: '#f2ead8', transparent: true, opacity: 0.78, depthWrite: false })
+    const tMat = new THREE.MeshBasicMaterial({ color: '#f2ead8', transparent: true, opacity: 0.8, depthWrite: false })
     const tMesh = new THREE.Mesh(threadGeo, tMat)
     tMesh.position.set(0, -0.2, -0.03)
     tMesh.renderOrder = sp.order - 1
@@ -629,17 +629,17 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     if (!showMoon) {
       const sunNorm = Math.max(0, Math.min(1, (sunH + 0.2) / 1.2))
       const sunAngleRad = ((state.dayLook?.sunAngle ?? 205) * Math.PI) / 180
-      // Keep the sun clearly framed between the top-left HUD and top-right minimap
-      sunRig.position.x = Math.max(-4.0, Math.min(5.2, 3.4 + Math.cos(sunAngleRad) * 1.4))
-      sunRig.position.y = lerp(1.9, 2.55, sunNorm)
+      // Keep the sun clearly framed between the top-left HUD and top-right minimap (on desktop & portrait phones)
+      sunRig.position.x = Math.max(-2.6, Math.min(3.4, 2.2 + Math.cos(sunAngleRad) * 1.1))
+      sunRig.position.y = lerp(1.38, 1.75, sunNorm)
       // Golden by day, warm tangerine-gold at dusk/dawn
       tmpColor.set('#ff8d38').lerp(tmpColor2.set('#ffd23f'), Math.max(0.35, sunNorm))
       sunMat.color.copy(tmpColor)
       // Subtle stop-motion bob of the stick
       sunRig.rotation.z = Math.sin(poseT * 0.8) * 0.018
     } else {
-      moonRig.position.x = 3.2 + Math.sin(poseT * 0.15) * 0.35
-      moonRig.position.y = 2.25
+      moonRig.position.x = 2.0 + Math.sin(poseT * 0.15) * 0.3
+      moonRig.position.y = 1.55
       moonRig.rotation.z = Math.sin(poseT * 0.65) * 0.035
     }
 

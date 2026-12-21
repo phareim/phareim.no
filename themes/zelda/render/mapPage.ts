@@ -22,7 +22,7 @@ import { glyphRows } from '../../base/pixel/font'
 import { viewList } from '../views'
 import { drawMenuTabs, hudFont, menuTabsBox, type HudFont, type HudSkin, type TabKeys } from './hud'
 import {
-  Buf, CAP_H, CAP_W, CORNER_SKIN, GEM_H, GEM_W, PLATE_H, STUB, chartProjection, cornerParts, hasGem, pinName,
+  Buf, CAP_H, CAP_W, CORNER_SKIN, GEM_H, GEM_W, PAPER_CORNER_COLORS, PLATE_H, STUB, chartProjection, cornerParts, hasGem, pinName,
   renderCorner, stampCap, stampChain, stampGem, stampPlate, sunPhase, RULE_TAGS, TURN_STEPS, type CornerPicture, type PinName,
   type RoundView,
 } from './corner'
@@ -215,6 +215,8 @@ export interface PageLayoutOpts {
   css: number
   /** The isometric chart; else the square one. */
   iso: boolean
+  /** The Paper Theatre craft-paper dress (when `!iso`). */
+  paper?: boolean
   /** Beside a keyboard: the last line, and the view key's cap by the gem. */
   keys: boolean
   /** The keys' names, for the tabs' widths and the cap (none: their first keys). */
@@ -393,7 +395,7 @@ function chartBlock(o: PageLayoutOpts, z: number, maxRight: number): Chart & { b
   let cap: Box | null = null
   let chain: Box | null = null
   if (o.gem) {
-    const text = o.pin ? `${o.pin} ONLY` : o.rule ? RULE_TAGS[o.rule] : o.iso ? 'ISO' : '8-BIT'
+    const text = o.pin ? `${o.pin} ONLY` : o.rule ? RULE_TAGS[o.rule] : o.iso ? 'ISO' : o.paper ? 'PAPER' : '8-BIT'
     // (A cap holds one letter: a key with a longer name has none, and the plate stands where it did.)
     const key = o.keys && !o.pin && (o.tabKeys?.menu?.view ?? 'V').length === 1
     const right = Math.min(maxRight, cx + (o.iso ? 7 : 6))
@@ -910,7 +912,7 @@ export interface LandPicture extends CornerPicture {
  * numbered pin for each area seen, moved off whatever it would cover. `covered`: boxes in L from the picture's top
  * left where the Prism, its plate and its cap lie. Pure.
  */
-export function landPicture(world: World, s: GameState, o: { iso: boolean; z: number; density: number; covered?: Box[] }): LandPicture {
+export function landPicture(world: World, s: GameState, o: { iso: boolean; paper?: boolean; z: number; density: number; covered?: Box[] }): LandPicture {
   const f = o.density
   const info = mapInfo(world, s.map.id)
   const layer = chartLayer(world, s)
@@ -918,6 +920,9 @@ export function landPicture(world: World, s: GameState, o: { iso: boolean; z: nu
   const { w, h } = G0
   const B = new Buf(w, h)
   const covered = o.covered ?? []
+  const paper = !!o.paper && !o.iso
+  const frameEdge = paper ? PAPER_CORNER_COLORS.rim : SKIN.cool
+  const frameInk = paper ? PAPER_CORNER_COLORS.ink : SKIN.outline
   // The land, and how far each px outside it is from it (to 2 L).
   const dist = new Uint8Array(w * h).fill(255)
   let front: number[] = []
@@ -935,7 +940,7 @@ export function landPicture(world: World, s: GameState, o: { iso: boolean; z: nu
       for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
         if (j < 0 || j >= w * h || dist[j] !== 255) continue
         dist[j] = d
-        B.px[j] = d <= f ? SKIN.cool : SKIN.outline
+        B.px[j] = d <= f ? frameEdge : frameInk
         next.push(j)
       }
     }
@@ -1223,9 +1228,10 @@ export function worldNames(world: World, pic: WorldPicture, font: Pick<HudFont, 
 }
 
 /** The corner's stub, the door with the hero in it, cut from the corner's own picture. */
-export function stubPicture(world: World, s: GameState): CornerPicture {
-  const full = renderCorner(world, s, { e: 0, time: 0 })
-  const f = cornerParts({ chart: false, e: 0, pinned: null }).frame
+export function stubPicture(world: World, s: GameState, paper = false): CornerPicture {
+  const p = paper ? 1 : 0
+  const full = renderCorner(world, s, { e: 0, paper: p, time: 0 })
+  const f = cornerParts({ chart: false, e: 0, paper: p, pinned: null }).frame
   const B = new Buf(STUB_SIDE, STUB_SIDE)
   for (let j = 0; j < STUB_SIDE; j++) for (let i = 0; i < STUB_SIDE; i++) B.px[j * STUB_SIDE + i] = full.px[(f.y - 1 + j) * full.w + f.x - 1 + i]!
   return B
@@ -1237,6 +1243,8 @@ export interface MapPageOpts {
   keys: HudKeys
   /** The view's turn (0 classic, 1 isometric). */
   e: number
+  /** Paper Theatre progress (0 classic/iso, 1 full paper). */
+  paper?: number
   /** CSS px a logical px (none: 2 on the fine dress, 1.5 on the classic one, a phone's). */
   css?: number
   /** The top of the touch deck in logical px, as the shell measured it. */
@@ -1296,6 +1304,7 @@ export function mapPageFor(world: World, s: GameState, vw: number, vh: number, o
     density,
     css,
     iso: o.e >= 0.5,
+    paper: o.e < 0.5 && (o.paper ?? 0) >= 0.5,
     keys: !o.keys.touch,
     tabKeys: o.keys,
     bottom: pageBottom(vh, o, css),
@@ -1323,8 +1332,8 @@ export function drawMapPage(g: G, world: World, s: GameState, vw: number, vh: nu
   text(c.title, p.title.name.x, p.title.name.y, SKIN.prize)
   if (c.sub && p.title.sub) text(c.sub, p.title.sub.x, p.title.sub.y, SKIN.dim)
 
-  if (p.stub) blit(g, stubPicture(world, s), p.stub.x, p.stub.y, p.stub.m)
-  const land = p.land ? landPicture(world, s, { iso, z: p.land.z, density: f, covered: landCover(p) }) : null
+  if (p.stub) blit(g, stubPicture(world, s, !!opts.paper), p.stub.x, p.stub.y, p.stub.m)
+  const land = p.land ? landPicture(world, s, { iso, paper: !!opts.paper, z: p.land.z, density: f, covered: landCover(p) }) : null
   if (land) blit(g, land, p.land!.x, p.land!.y, fine)
   if (p.gem) {
     // The Prism, its chain, plate and cap on one picture, a px of room round them for the gem's ink line.
@@ -1333,7 +1342,7 @@ export function drawMapPage(g: G, world: World, s: GameState, vw: number, vh: nu
     const here = <T extends Box>(b: T): T => moved(b, 1 - all.x, 1 - all.y)
     if (p.chain) stampChain(B, here(p.chain))
     const gem = here(p.gem)
-    stampGem(B, gem.x, gem.y, iso ? 'diamond' : 'square', sunPhase(s.daytime), !!opts.pin, o.focus ? SKIN.prize : SKIN.outline)
+    stampGem(B, gem.x, gem.y, iso ? 'diamond' : opts.paper ? 'paper' : 'square', sunPhase(s.daytime), !!opts.pin, o.focus ? SKIN.prize : SKIN.outline)
     if (p.plate) {
       const b = here(p.plate)
       if (p.plate.lines.length === 1) stampPlate(B, p.plate.text, b)

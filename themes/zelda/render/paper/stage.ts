@@ -71,11 +71,15 @@ export interface PaperStage {
   readonly outputCanvas: HTMLCanvasElement
   /** Current logical scene dimensions (`vw`, `vh`) and integer/float backing scale. */
   readonly size: { vw: number; vh: number; rw: number; rh: number; mult: number }
+  /** Resolved camera focus in world tiles `(x = tileX, z = tileY)` after the last `updateCamera` call. */
+  readonly focus: { x: number; z: number }
   /** Resize WebGL & composite canvases to match `kit.size()` and `kit.screen().scale`. */
   resize(vw: number, vh: number, renderScale?: number): void
   /**
    * Frame the south-facing Paper Theatre camera (`turn = 0`), smoothly tilting from
    * straight top-down at `k = 0` (~88.5°) to rich diorama tilt (`tiltDeg`, default 50°) at `k = 1`.
+   * When `heroFocus` is provided, zooms & clamps focus using Paper's actual visible span (so portrait
+   * mobile frames the hero and north facades cleanly instead of inheriting classic's 35-tile clamp).
    */
   updateCamera(
     focusTileX: number,
@@ -88,7 +92,8 @@ export interface PaperStage {
     mapCols: number,
     mapRows: number,
     tiltDeg?: number,
-  ): void
+    heroFocus?: { x: number; y: number },
+  ): { focusX: number; focusZ: number }
   /** Sync key theatre light, tinted sky/ground fill, shadow frustum, stop-motion clock, and pooled point lights. */
   updateLighting(input: PaperLightingInput): void
   /** Render the 3D WebGL scene. */
@@ -201,6 +206,10 @@ export function createPaperStage(): PaperStage {
   const ranked: Array<{ light: Light; score: number }> = []
 
   const size = { vw: 320, vh: 200, rw: 640, rh: 400, mult: 2 }
+  const focus = { x: 0, z: 0 }
+  // Actual zoomed visible tile span at the focus plane (updated each frame by `updateCamera`).
+  let lastVisibleW = 16
+  let lastVisibleZ = 12
 
   function resize(vw: number, vh: number, renderScale = 2): void {
     const safeVw = Math.max(1, Math.round(vw))
@@ -237,24 +246,13 @@ export function createPaperStage(): PaperStage {
     k: number,
     nudge: { x: number; y: number },
     mapKind: MapKind,
-    _mapCols: number,
-    _mapRows: number,
+    mapCols: number,
+    mapRows: number,
     tiltDeg = 50,
-  ): void {
+    heroFocus?: { x: number; y: number },
+  ): { focusX: number; focusZ: number } {
     const ek = smoothstep01(k)
     const clampedTilt = Math.max(30, Math.min(72, tiltDeg))
-    // When approaching the north rim of an overworld map, gently relax tilt (50° -> 38°)
-    // so the Paper Theatre horizon (cut-paper hills, sun-on-a-stick, hanging clouds) opens cleanly into view.
-    const northEdgeDist = focusTileY - viewTilesH * 0.5
-    const northHorizon = mapKind === 'overworld' ? 1 - smoothstep01((northEdgeDist - 0.15) / 2.6) : 0
-    // Give interiors/dungeons a slight +3° pitch boost so rooms read super clearly without clipping.
-    const targetPitchDeg =
-      mapKind === 'overworld'
-        ? Math.max(32, clampedTilt - 12 * northHorizon)
-        : Math.min(72, clampedTilt + 3)
-    // At k = 0 pitch to 88.5° (near straight top-down looking north, zero gimbal lock).
-    const pitchDeg = lerp(88.5, targetPitchDeg, ek)
-    const pitchRad = (pitchDeg * Math.PI) / 180
 
     const aspect = Math.max(0.25, size.vw / Math.max(1, size.vh))
     if (Math.abs(camera.aspect - aspect) > 1e-4) {
@@ -264,14 +262,84 @@ export function createPaperStage(): PaperStage {
 
     const halfFov = ((STAGE_FOV * Math.PI) / 180) * 0.5
     const tanHalf = Math.tan(halfFov)
-    // Exact classic vertical span at k = 0, easing slightly closer (~0.87×) at k = 1 for diorama presence.
-    const distScale = lerp(1.0, mapKind === 'overworld' ? 0.87 : 0.9, ek)
-    const dist = Math.max(6, ((Math.max(6, viewTilesH) * 0.5) / tanHalf) * distScale)
+    const tanHalfX = tanHalf * aspect
+    const isPortrait = aspect < 1
 
-    const fx = focusTileX + (nudge?.x ?? 0)
-    const fz = focusTileY + (nudge?.y ?? 0)
+    // 1. At k = 0 match classic's exact vertical footprint so the turn handoff is seamless.
+    const classicDist = Math.max(6, (Math.max(6, viewTilesH) * 0.5) / tanHalf)
+
+    // 2. At k = 1 zoom into a cozy diorama framing:
+    //    - Portrait / mobile (aspect < 1): governed by horizontal tile width (~8.8 overworld / ~9.6 indoors)
+    //      so tall portrait viewTilesH never pulls the 3D camera far back.
+    //    - Desktop / landscape (aspect >= 1): ~25% tighter vertical diorama span (~9.2 overworld / ~10.4 indoors),
+    //      also bounded horizontally on ultra-wide viewports.
+    let paperDist: number
+    if (isPortrait) {
+      const targetW = mapKind === 'overworld' ? 8.8 : 9.6
+      paperDist = (targetW * 0.5) / tanHalfX
+    } else {
+      const targetH = mapKind === 'overworld' ? 9.2 : 10.4
+      const targetW = mapKind === 'overworld' ? 15.2 : 17.2
+      paperDist = Math.min((targetH * 0.5) / tanHalf, (targetW * 0.5) / tanHalfX)
+    }
+    paperDist = Math.max(6, Math.min(paperDist, classicDist * 0.92))
+    const dist = lerp(classicDist, paperDist, ek)
+
+    // 3. Measure actual zoomed ground half-spans at k = 1 so camera clamping and north-horizon tilt
+    //    match the real zoomed viewport on both desktop and portrait phones.
+    const basePitchDeg = mapKind === 'overworld' ? clampedTilt : Math.min(72, clampedTilt + 3)
+    const basePitchRad = (basePitchDeg * Math.PI) / 180
+    const zoomedVertSpan = 2 * paperDist * tanHalf
+    const paperHalfX = (zoomedVertSpan * aspect) * 0.5
+    const zoomedHalfZ = (zoomedVertSpan * 0.5) / Math.max(0.35, Math.sin(basePitchRad))
+
+    // 4. Resolve zoomed focus from `heroFocus` (when provided) instead of classic's wide portrait clamp,
+    //    lerping cleanly from `(focusTileX, focusTileY)` at k = 0 to `paperFocus` at k = 1.
+    let paperFocusX = focusTileX
+    let paperFocusY = focusTileY
+    if (heroFocus && mapKind === 'overworld') {
+      const minX = Math.min(mapCols * 0.5, paperHalfX * 0.92)
+      const maxX = Math.max(mapCols * 0.5, mapCols - paperHalfX * 0.92)
+      paperFocusX = Math.max(minX, Math.min(maxX, heroFocus.x))
+
+      // On portrait phones, bias camera slightly south of hero so the hero stands in the comfortable
+      // upper-middle above touch controls while north building facades (e.g. PETTER HAREIM) stay framed.
+      const portraitBias = isPortrait ? 1.8 : 0
+      const minY = Math.min(mapRows * 0.5, zoomedHalfZ * (isPortrait ? 0.72 : 0.88))
+      const maxY = Math.max(mapRows * 0.5, mapRows - zoomedHalfZ * (isPortrait ? 0.55 : 0.75))
+      paperFocusY = Math.max(minY, Math.min(maxY, heroFocus.y + portraitBias))
+    } else if (heroFocus && mapKind === 'interior' && mapCols > paperHalfX * 2) {
+      const minX = Math.min(mapCols * 0.5, paperHalfX * 0.96)
+      const maxX = Math.max(mapCols * 0.5, mapCols - paperHalfX * 0.96)
+      paperFocusX = Math.max(minX, Math.min(maxX, heroFocus.x))
+    }
+
+    const resolvedX = lerp(focusTileX, paperFocusX, ek)
+    const resolvedZ = lerp(focusTileY, paperFocusY, ek)
+    focus.x = resolvedX
+    focus.z = resolvedZ
+
+    // When approaching the north rim of an overworld map, gently relax tilt (50° -> 37° desktop / 44° portrait)
+    // so the Paper Theatre horizon (cut-paper hills, sun-on-a-stick, hanging clouds) opens cleanly into view.
+    const northEdgeDist = resolvedZ - zoomedHalfZ
+    const northHorizon = mapKind === 'overworld' ? 1 - smoothstep01((northEdgeDist - 0.15) / 2.8) : 0
+    const horizonRelax = isPortrait ? 6 : 13
+    const targetPitchDeg =
+      mapKind === 'overworld'
+        ? Math.max(32, clampedTilt - horizonRelax * northHorizon)
+        : Math.min(72, clampedTilt + 3)
+    // At k = 0 pitch to 88.5° (near straight top-down looking north, zero gimbal lock).
+    const pitchDeg = lerp(88.5, targetPitchDeg, ek)
+    const pitchRad = (pitchDeg * Math.PI) / 180
+
+    const visibleVertSpan = 2 * dist * tanHalf
+    lastVisibleW = visibleVertSpan * aspect
+    lastVisibleZ = visibleVertSpan / Math.max(0.35, Math.sin(pitchRad))
+
+    const fx = resolvedX + (nudge?.x ?? 0)
+    const fz = resolvedZ + (nudge?.y ?? 0)
     // Slight vertical target lift so upright 3D paper standees, roofs & north horizon sit nicely framed.
-    const fy = lerp(0, 0.32 + 0.55 * northHorizon, ek)
+    const fy = lerp(0, 0.32 + (isPortrait ? 0.42 : 0.68) * northHorizon, ek)
 
     const horizDist = dist * Math.cos(pitchRad)
     const vertDist = dist * Math.sin(pitchRad)
@@ -281,8 +349,8 @@ export function createPaperStage(): PaperStage {
     camera.lookAt(fx, fy, fz)
     camera.updateMatrixWorld()
 
-    // Keep viewTilesW referenced cleanly for potential aspect clamping on ultra-narrow portraits.
     void viewTilesW
+    return { focusX: resolvedX, focusZ: resolvedZ }
   }
 
   function updateLighting(input: PaperLightingInput): void {
@@ -328,11 +396,14 @@ export function createPaperStage(): PaperStage {
     const dy = (elev / dirLen) * lightDist
     const dz = (lz / dirLen) * lightDist
 
-    // Snap shadow target to texel increments to eliminate shadow-edge shimmer while walking.
-    const frustumHalf = Math.max(11, Math.min(24, Math.max(viewTilesW, viewTilesH) * 0.78))
+    // Snap shadow target to texel increments using the actual zoomed visible tile span for razor-sharp shadows.
+    const activeSpan = Math.max(lastVisibleW, lastVisibleZ)
+    const frustumHalf = Math.max(8.5, Math.min(18, activeSpan * 0.62))
     const texelWorld = (frustumHalf * 2) / 2048
     const snapX = Math.round(focusX / texelWorld) * texelWorld
     const snapZ = Math.round(focusZ / texelWorld) * texelWorld
+    void viewTilesW
+    void viewTilesH
 
     keyLight.target.position.set(snapX, 0, snapZ)
     keyLight.target.updateMatrixWorld()
@@ -409,7 +480,7 @@ export function createPaperStage(): PaperStage {
       const l = lights[i]!
       if (l.a <= 0.01 || l.r <= 0.1) continue
       const d = Math.hypot(l.x - focusX, l.y - focusZ)
-      if (d > viewTilesW * 0.9 + l.r + 4) continue
+      if (d > activeSpan * 0.75 + l.r + 4) continue
       const score = (l.a * Math.min(8, l.r)) / (1 + d * 0.18)
       ranked.push({ light: l, score })
     }
@@ -506,6 +577,7 @@ export function createPaperStage(): PaperStage {
     canvas: webglCanvas,
     outputCanvas,
     size,
+    focus,
     resize,
     updateCamera,
     updateLighting,

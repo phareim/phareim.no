@@ -214,3 +214,125 @@ describe('the chart\'s data', () => {
     for (const look of ['lab', 'wild', ...Z.REALM_LOOKS]) assert.ok(Z.CHART_INKS[look], look)
   })
 })
+
+describe('the Paper Theatre corner dress & transitions', () => {
+  it('defines a 12×14 folded craft-paper Sun Sheet icon (GEM_ART.paper) with a 6×6 living sun window', () => {
+    const art = Z.GEM_ART.paper
+    assert.equal(art.length, Z.GEM_H)
+    for (const row of art) assert.equal(row.length, Z.GEM_W)
+    const winRows = art.filter(r => r.includes('#'))
+    assert.equal(winRows.length, 6)
+    for (const r of winRows) {
+      assert.equal(r.indexOf('#'), 3)
+      assert.equal(r.lastIndexOf('#'), 8)
+    }
+    const B = new Z.Buf(20, 20)
+    Z.stampGem(B, 2, 2, 'paper', 'noon', false, Z.PAPER_CORNER_COLORS.ink)
+    assert.ok(B.px.includes(Z.PAPER_CORNER_COLORS.rim), 'cream paper face')
+    assert.ok(B.px.includes(Z.PAPER_CORNER_COLORS.back), 'stacked backing lip')
+    assert.ok(B.px.includes('#ffd23f'), 'gold folded dog-ear flap & sun')
+  })
+
+  it('morphs smoothly across paper: 0..1 steps from classic square into a tilted craft-paper trapezoid with dog-ear fold & stacked sheet', () => {
+    const s = game('overworld', 'start')
+    seeAll(s)
+    const pics = []
+    const widths = []
+    const clips = []
+    for (let i = 0; i <= Z.TURN_STEPS; i++) {
+      const p = i / Z.TURN_STEPS
+      assert.equal(Z.paperStep(p), i)
+      const st = { e: 0, paper: p }
+      const shape = Z.cornerShape(Z.WORLD, s, st)
+      const parts = Z.cornerParts(shape)
+      const lay = Z.cornerLayout(1280, 800, 2, shape)
+      const targets = Z.cornerTargets(lay)
+      assert.equal(parts.paperStep, i)
+      assert.equal(lay.paperStep, i)
+      widths.push(parts.frame.w)
+      clips.push(targets.clip)
+      pics.push(Z.renderCorner(Z.WORLD, s, st))
+    }
+    // Width widens step-by-step from 40 L (classic square) to 50 L (tilted paper trapezoid).
+    assert.deepEqual(widths, [40, 42, 44, 46, 48, 50])
+    // Every transition step produces a visibly distinct picture & clip polygon.
+    for (let i = 1; i <= Z.TURN_STEPS; i++) {
+      assert.notDeepEqual(pics[i].px, pics[i - 1].px, `step ${i - 1} -> ${i} changed`)
+      assert.notEqual(clips[i], clips[i - 1], `clip ${i - 1} -> ${i} changed`)
+    }
+    const full = pics[Z.TURN_STEPS]
+    assert.ok(full.px.includes(Z.PAPER_CORNER_COLORS.rim), 'cream scissor-cut rim')
+    assert.ok(full.px.includes(Z.PAPER_CORNER_COLORS.flap), 'folded dog-ear flap')
+    assert.ok(full.px.includes(Z.PAPER_CORNER_COLORS.back), 'stacked 2nd backing sheet')
+    assert.ok(full.px.includes(Z.PAPER_CORNER_COLORS.crease), 'dog-ear fold crease')
+    // Top-left corner is cut at 45° by the dog-ear fold, so the top-left of the bounding box is empty.
+    const fullLay = Z.cornerLayout(1280, 800, 2, Z.cornerShape(Z.WORLD, s, { e: 0, paper: 1 }))
+    assert.equal(full.px[2 * full.w + (fullLay.frame.x - fullLay.canvas.x) / 4], null)
+  })
+
+  it('handles iso <-> paper transitions cleanly without conflicting geometry', () => {
+    const s = game('overworld', 'start')
+    seeAll(s)
+    // While e > 0 (isometric diamond turning back toward classic), iso step governs and paperStep stays 0.
+    const midIso = Z.cornerParts(Z.cornerShape(Z.WORLD, s, { e: 0.6, paper: 1 }))
+    assert.equal(midIso.step, 3)
+    assert.equal(midIso.paperStep, 0)
+    // Once e reaches 0, paper takes over smoothly up to paperStep = 5.
+    const fullPaper = Z.cornerParts(Z.cornerShape(Z.WORLD, s, { e: 0, paper: 1 }))
+    assert.equal(fullPaper.step, 0)
+    assert.equal(fullPaper.paperStep, Z.TURN_STEPS)
+    // Distinct rendered states for classic vs paper vs iso.
+    const classicPx = Z.renderCorner(Z.WORLD, s, { e: 0, paper: 0 }).px
+    const paperPx = Z.renderCorner(Z.WORLD, s, { e: 0, paper: 1 }).px
+    const isoPx = Z.renderCorner(Z.WORLD, s, { e: 1, paper: 0 }).px
+    assert.notDeepEqual(classicPx, paperPx)
+    assert.notDeepEqual(paperPx, isoPx)
+  })
+
+  it('dresses the indoor stub as a folded craft-paper theatre card in paper mode', () => {
+    const s = game('arcade', 'start')
+    const classicStub = Z.renderCorner(Z.WORLD, s, { e: 0, paper: 0 })
+    const paperStub = Z.renderCorner(Z.WORLD, s, { e: 0, paper: 1 })
+    assert.notDeepEqual(classicStub.px, paperStub.px)
+    assert.ok(paperStub.px.includes(Z.PAPER_CORNER_COLORS.rim), 'cream stub rim')
+    assert.ok(paperStub.px.includes(Z.PAPER_CORNER_COLORS.flap), 'stub dog-ear flap')
+    assert.ok(paperStub.px.includes(Z.PAPER_CORNER_COLORS.back), 'stub stacked backing sheet')
+    assert.ok(paperStub.px.includes(Z.PAPER_CORNER_COLORS.door), 'warm paper doorway arch')
+  })
+
+  it('keeps the hero whole and clear of both the dog-ear fold and origami Sun Sheet in every corner of every land', () => {
+    const heroPx = (s, st) => {
+      const pic = Z.renderCorner(Z.WORLD, s, st)
+      const cores = []
+      for (let i = 0; i < pic.px.length; i++) if (pic.px[i] === Z.HERO_CORE) cores.push(i)
+      if (!cores.length) return { core: 0, total: 0 }
+      const seen = new Set(cores)
+      const q = [...cores]
+      while (q.length) {
+        const i = q.pop()
+        const x = i % pic.w, y = Math.floor(i / pic.w)
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          const nx = x + dx, ny = y + dy
+          if (nx < 0 || ny < 0 || nx >= pic.w || ny >= pic.h) continue
+          const ni = ny * pic.w + nx
+          if (seen.has(ni)) continue
+          const c = pic.px[ni]
+          if (c === Z.HERO_BODY || c === Z.HERO_CORE) { seen.add(ni); q.push(ni) }
+        }
+      }
+      return { core: cores.length, total: seen.size }
+    }
+    for (const id of chartedMaps()) {
+      const s = game(id)
+      seeAll(s)
+      const info = Z.mapInfo(Z.WORLD, id)
+      for (const [x, y] of [[0, 0], [info.w - 1, 0], [0, info.h - 1], [info.w - 1, info.h - 1]]) {
+        s.hero.x = x + 0.5
+        s.hero.y = y + 0.5
+        for (const p of [0.4, 1]) {
+          assert.deepEqual(heroPx(s, { e: 0, paper: p }), { core: 1, total: 9 }, `${id} at ${x},${y}, paper ${p}`)
+        }
+      }
+    }
+  })
+})

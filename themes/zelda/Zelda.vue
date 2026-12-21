@@ -306,7 +306,7 @@ import { createKeysShell } from './keysShell'
 import { loadKeys, saveKeys, syncKeys, watchKeyNames } from './keysStore'
 import { CHANGE_LOG } from './changes.gen'
 import { cursorStart, moveCursor, pickCell, sockets } from './render/itemsPage'
-import { CORNER_H, CORNER_W, PRESS_TIME, RULE_TAGS, STAND_CLEAR, TAG_TIME, VIEW_NOT_LOADED, awayStep, backStep, chartNight, chromeAlpha, cornerLayout, cornerShape, cornerTargets, hasChart, oneViewWords, paintCorner, sunPhase, turnAmount, turnStep, type CornerState } from './render/corner'
+import { CORNER_H, CORNER_W, PRESS_TIME, RULE_TAGS, STAND_CLEAR, TAG_TIME, VIEW_NOT_LOADED, awayStep, backStep, chartNight, chromeAlpha, cornerLayout, cornerShape, cornerTargets, hasChart, oneViewWords, paintCorner, paperStep, sunPhase, turnAmount, turnStep, type CornerState } from './render/corner'
 import { resolveParams } from './viewParams'
 import { sprite } from './render/sheet'
 import { itemIconName } from './render/itemIcon'
@@ -1050,7 +1050,7 @@ const cn = {
   layIn: '',
   lay: null as ReturnType<typeof cornerLayout> | null,
   hit: null as ReturnType<typeof cornerTargets> | null,
-  prevLayX: NaN, prevLayY: NaN, prevU: NaN, prevStep: -1,
+  prevLayX: NaN, prevLayY: NaN, prevU: NaN, prevStep: -1, prevPaperStep: -1,
   prevClip: '' as string | null | undefined,
   prevPause: null as HitBox | null,
   prevView: null as HitBox | null,
@@ -1229,6 +1229,7 @@ function stepCorner(nowMs: number) {
   const tagOn = nowMs - cn.tagAt < TAG_TIME * 1000
   const st: CornerState = {
     e: flat ? 0 : turnAmount(vs.turn),
+    paper: flat ? 0 : vs.paper,
     flat,
     time: nowMs / 1000,
     reduced,
@@ -1244,7 +1245,8 @@ function stepCorner(nowMs: number) {
   const cw = cn.cssW || canvas.value.clientWidth
   const ch = cn.cssH || canvas.value.clientHeight
   const step = turnStep(shape.e)
-  const layIn = `${cw}|${ch}|${u}|${cn.safe.top}|${cn.safe.right}|${+shape.chart}|${step}|${shape.pinned ?? ''}|${+(shape.gem !== false)}|${shape.tag ?? ''}`
+  const pStep = step === 0 ? paperStep(shape.paper) : 0
+  const layIn = `${cw}|${ch}|${u}|${cn.safe.top}|${cn.safe.right}|${+shape.chart}|${step}|${pStep}|${shape.pinned ?? ''}|${+(shape.gem !== false)}|${shape.tag ?? ''}`
   if (layIn !== cn.layIn || !cn.lay || !cn.hit) {
     cn.layIn = layIn
     cn.lay = cornerLayout(cw, ch, u, shape, cn.safe)
@@ -1257,6 +1259,7 @@ function stepCorner(nowMs: number) {
     || lay.canvas.y !== cn.prevLayY
     || u !== cn.prevU
     || lay.step !== cn.prevStep
+    || lay.paperStep !== cn.prevPaperStep
     || hit.clip !== cn.prevClip
     || !boxEq(hit.pause, cn.prevPause)
     || !boxEq(hit.view, cn.prevView)
@@ -1265,6 +1268,7 @@ function stepCorner(nowMs: number) {
     cn.prevLayY = lay.canvas.y
     cn.prevU = u
     cn.prevStep = lay.step
+    cn.prevPaperStep = lay.paperStep
     cn.prevClip = hit.clip
     cn.prevPause = hit.pause
     cn.prevView = hit.view
@@ -1277,7 +1281,7 @@ function stepCorner(nowMs: number) {
   }
   const blink = reduced ? 0 : Math.floor(nowMs / 400) % 2
   const sig = [
-    uDev, s.map.id, s.map.version, s.explored?.[s.map.id] ?? '', Math.floor(s.hero.x), Math.floor(s.hero.y), s.hero.dir, lay.step, blink,
+    uDev, s.map.id, s.map.version, s.explored?.[s.map.id] ?? '', Math.floor(s.hero.x), Math.floor(s.hero.y), s.hero.dir, lay.step, lay.paperStep, blink,
     sunPhase(s.daytime), chartNight(WORLD, s), s.flagsVersion ?? 0, +s.session, +!!s.demo,
     st.pressed, st.focus, st.nudge, st.tag, st.away, shape.pinned, +!!shape.gem, +reduced, s.view, rule,
   ].join('|')
@@ -2055,7 +2059,9 @@ function frame(nowMs: number) {
   ui.book = paused.value && menuPage.value === 'book' ? bookPage.view() : undefined
   ui.log = paused.value && menuPage.value === 'log' ? logPage.view(devOn.value) : undefined
   ui.keysPage = paused.value && menuPage.value === 'keys' ? keysPage.view() : undefined
-  ui.turn = turnAmount(renderer.viewState().turn)
+  const curVs = renderer.viewState()
+  ui.turn = turnAmount(curVs.turn)
+  ui.paper = curVs.paper
   ui.confirmReset = confirmReset.value
   ui.muted = sound.muted.value
   ui.reducedMotion = reducedMotion.value

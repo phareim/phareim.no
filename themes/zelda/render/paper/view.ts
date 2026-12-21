@@ -240,7 +240,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     const viewTilesW = vw / T
     const viewTilesH = vh / T
 
-    // 1. Frame the south-facing Paper Theatre camera (`turn = 0`) around the classic focus point.
+    // 1. Frame the south-facing Paper Theatre camera (`turn = 0`) around the zoomed paper focus (falling back to classic focus at k = 0 / attract cam).
     const cf = kit.classicFocus(s, ui)
     const kn = kit.nudge()
     let nudgeX = kn.x
@@ -250,12 +250,25 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       nudgeX += (Math.random() - 0.5) * amp
       nudgeY += (Math.random() - 0.5) * amp
     }
-    stage.updateCamera(cf.x, cf.y, viewTilesW, viewTilesH, k, { x: nudgeX, y: nudgeY }, kind, m.w, m.h, tilt)
+    const heroFocus = ui.cam || ui.attract || s.hero.x <= -10 ? undefined : { x: s.hero.x, y: s.hero.y }
+    const { focusX, focusZ } = stage.updateCamera(
+      cf.x,
+      cf.y,
+      viewTilesW,
+      viewTilesH,
+      k,
+      { x: nudgeX, y: nudgeY },
+      kind,
+      m.w,
+      m.h,
+      tilt,
+      heroFocus,
+    )
 
-    // 2. Sync layered cut-paper terrain, scalloped water, 3D folded buildings & tile cutouts.
+    // 2. Sync layered cut-paper terrain, scalloped water, 3D folded buildings & tile cutouts around the resolved camera focus.
     const padTiles = 6
-    const qx = Math.floor((cf.x - viewTilesW * 0.5 - padTiles) * T)
-    const qy = Math.floor((cf.y - viewTilesH * 0.5 - padTiles) * T)
+    const qx = Math.floor((focusX - viewTilesW * 0.5 - padTiles) * T)
+    const qy = Math.floor((focusZ - viewTilesH * 0.5 - padTiles) * T)
     const qw = Math.ceil((viewTilesW + padTiles * 2) * T)
     const qh = Math.ceil((viewTilesH + padTiles * 2) * T)
 
@@ -306,8 +319,8 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       mapLook: def.look,
       mapCols: m.w,
       mapRows: m.h,
-      focusX: cf.x,
-      focusZ: cf.y,
+      focusX,
+      focusZ,
       dayLook: day,
       time,
       reducedMotion: reduced,
@@ -321,8 +334,8 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       mapLook: def.look,
       lights,
       shadowStrength: shadow,
-      focusX: cf.x,
-      focusZ: cf.y,
+      focusX,
+      focusZ,
       viewTilesW,
       viewTilesH,
       time,
@@ -342,8 +355,8 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       return { x: p.x, y: p.y }
     }
     const dirOf = (vx: number, vy: number): Vec => {
-      const p0 = stage.projectToScene(cf.x, cf.y, 0.25)
-      const p1 = stage.projectToScene(cf.x + vx, cf.y + vy, 0.25)
+      const p0 = stage.projectToScene(focusX, focusZ, 0.25)
+      const p1 = stage.projectToScene(focusX + vx, focusZ + vy, 0.25)
       return { x: p1.x - p0.x, y: p1.y - p0.y }
     }
 

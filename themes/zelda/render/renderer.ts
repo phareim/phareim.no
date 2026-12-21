@@ -149,6 +149,8 @@ export interface FrameUI {
   page?: MenuPage
   /** The view's turn for the map (0 classic, 1 isometric): `viewState().turn`. */
   turn?: number
+  /** How far the view has folded into Paper Theatre (0..1): `viewState().paper`. */
+  paper?: number
   /** The top of the touch deck's buttons while paused, in CSS px from the canvas's top (null: no deck): the MAP page keeps above it. */
   deckTop?: number | null
   /** The cell of the ITEMS page's grid the cursor stands on (`itemsPage.ts`). */
@@ -253,7 +255,7 @@ export interface Renderer {
    * up out of the dark (`dawn`: a picture that is drawn once and left would keep the dark over it), and how many
    * views have been put away for throwing (`failed`: when it grows, the classic view has taken over).
    */
-  viewState(): { id: string; k: number; turn: number; turning: boolean; waiting: boolean; dark: boolean; dawn: boolean; failed: number }
+  viewState(): { id: string; k: number; turn: number; paper: number; turning: boolean; waiting: boolean; dark: boolean; dawn: boolean; failed: number }
   /** The page is done with the renderer: every view lets go of what it holds. */
   dispose(): void
   /** A room's chart covers the world (`chartRoom.ts`): north is up on the screen, whatever the view. */
@@ -2495,7 +2497,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       }
       if (ui.paused && ui.page === 'moves' && !ui.confirmReset) drawMoves(g, s, sp.vw, sp.vh, ui.keys, skin, top)
       // (The MAP page lies on this skin's grid: the deck's top comes to it from the shell's CSS px.)
-      else if (ui.paused && ui.page === 'map' && !ui.confirmReset) drawMapPage(g, world, s, sp.vw, sp.vh, { keys: ui.keys, e: ui.turn ?? 0, css: sp.scale / dpr, deck: ui.deckTop == null ? null : Math.floor((ui.deckTop * dpr - sp.oy) / sp.scale), safe: { top, left, right, bottom }, focus: ui.prismFocus, rule: ui.rule, placed: p => { prismAt = p.gemHit && targetOnScreen(p.gemHit, sp, dpr, { w: W / dpr, h: H / dpr }) } }, skin)
+      else if (ui.paused && ui.page === 'map' && !ui.confirmReset) drawMapPage(g, world, s, sp.vw, sp.vh, { keys: ui.keys, e: ui.turn ?? 0, paper: ui.paper ?? 0, css: sp.scale / dpr, deck: ui.deckTop == null ? null : Math.floor((ui.deckTop * dpr - sp.oy) / sp.scale), safe: { top, left, right, bottom }, focus: ui.prismFocus, rule: ui.rule, placed: p => { prismAt = p.gemHit && targetOnScreen(p.gemHit, sp, dpr, { w: W / dpr, h: H / dpr }) } }, skin)
       else if (ui.paused && ui.confirmReset) drawPause(g, sp.vw, sp.vh, ui.keys, skin)
       else if (ui.paused && ui.page === 'book' && ui.book && !ui.confirmReset) drawBookPage(g, s, sp.vw, sp.vh, { keys: ui.keys, view: ui.book, css: sp.scale / dpr, deck: ui.deckTop == null ? null : Math.floor((ui.deckTop * dpr - sp.oy) / sp.scale), safe: { top, left, right, bottom }, placed: p => { const at = (b: CssBox) => targetOnScreen(b, sp, dpr, { w: W / dpr, h: H / dpr }); bookAt = { page: p.page, pages: p.pages, cols: p.cols, perPage: p.perPage, filters: p.filters.map(f => ({ id: f.id, active: f.active, box: at(f.hit) })), cards: p.cards.map(c => ({ index: c.index, label: c.count > 0 ? `${c.entry.name}, slain ${c.count}` : `Unknown foe, ${c.entry.habitat}`, selected: c.selected, box: at(c.hit) })), prev: p.prev && at(p.prev.hit), next: p.next && at(p.next.hit) } } }, skin)
       else if (ui.paused && ui.page === 'log' && ui.log && !ui.confirmReset) drawLogPage(g, sp.vw, sp.vh, { keys: ui.keys, log: ui.log.changes, page: ui.log.page, dev: ui.log.dev, css: sp.scale / dpr, deck: ui.deckTop == null ? null : Math.floor((ui.deckTop * dpr - sp.oy) / sp.scale), safe: { top, left, right, bottom }, placed: p => { const at = (b: CssBox) => targetOnScreen(b, sp, dpr, { w: W / dpr, h: H / dpr }); logAt = { page: p.page, pages: p.pages, older: p.older && at(p.older.hit), newer: p.newer && at(p.newer.hit), dev: at(p.dev.hit) } } }, skin)
@@ -3349,7 +3351,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   function viewState() {
     const v = turn.shown ? views.get(turn.shown) : undefined
     const k = turned(turn.k)
-    return { id: turn.id, k, turn: v ? v.turn * ease(k) : 0, turning: turn.turning, waiting: turn.waiting, dark: nightEnds !== 0, dawn: dawnAt >= 0, failed }
+    const ek = ease(k)
+    return { id: turn.id, k, turn: v ? v.turn * ek : 0, paper: turn.shown === 'paper' ? ek : 0, turning: turn.turning, waiting: turn.waiting, dark: nightEnds !== 0, dawn: dawnAt >= 0, failed }
   }
 
   void cellIndex
