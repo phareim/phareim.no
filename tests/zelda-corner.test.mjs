@@ -335,4 +335,45 @@ describe('the Paper Theatre corner dress & transitions', () => {
       }
     }
   })
+
+  it('formats short clear look labels and anchors the compact LookPill cleanly below the corner on desktop & mobile', () => {
+    assert.equal(Z.lookLabel({ id: 'classic', name: 'CLASSIC', engine: 'classic' }), '8-BIT')
+    assert.equal(Z.lookLabel({ id: 'iso', name: 'ISOMETRIC', engine: 'iso' }), '16-BIT')
+    assert.equal(Z.lookLabel({ id: 'paper', name: 'PAPER', engine: 'paper' }), 'PAPER')
+    assert.equal(Z.lookLabel({ id: 'custom-crt', name: 'CRT WARM', engine: 'classic' }), 'CRT WARM')
+
+    const s = game('overworld', 'start')
+    // Desktop 1280×800 (u = 2): right-aligned to corner frame, cleanly below classic, iso, and paper backing sheet.
+    for (const [label, st] of [['classic', { e: 0, paper: 0 }], ['iso', { e: 1, paper: 0 }], ['paper', { e: 0, paper: 1 }]]) {
+      const lay = Z.cornerLayout(1280, 800, 2, Z.cornerShape(Z.WORLD, s, st))
+      const a = Z.lookPillAnchor(lay, 1280)
+      assert.equal(a.rightEdgePx, lay.frame.x + lay.frame.w, `desktop ${label} right edge aligns with frame`)
+      assert.ok(a.topPx >= lay.frame.y + lay.frame.h + 4, `desktop ${label} sits clear below frame`)
+      if (label === 'paper') assert.ok(a.topPx >= lay.frame.y + lay.frame.h + 12, 'desktop paper clears stacked backing sheet')
+      assert.ok(a.maxWidthPx >= 1000, `desktop ${label} has generous max width`)
+    }
+
+    // Mobile portrait 390×844 and 360×640 (u = 1): fits inside screen margins and clears .zelda-esc at top + 140u.
+    for (const vw of [390, 360]) {
+      for (const st of [{ e: 0, paper: 0 }, { e: 1, paper: 0 }, { e: 0, paper: 1 }]) {
+        const lay = Z.cornerLayout(vw, 844, 1, Z.cornerShape(Z.WORLD, s, st))
+        const a = Z.lookPillAnchor(lay, vw)
+        assert.ok(a.rightEdgePx <= vw - Z.CORNER_MARGIN, `${vw}px stays within right margin`)
+        assert.ok(a.topPx >= lay.frame.y + lay.frame.h + 2, `${vw}px sits clear below frame`)
+        assert.ok(a.topPx + 26 < Z.CORNER_MARGIN + 140, `${vw}px clears mobile Esc pill`)
+        assert.ok(a.maxWidthPx >= vw - 2 * Z.CORNER_MARGIN - 2, `${vw}px leaves full width for 3-chip bar`)
+      }
+    }
+
+    // Indoor room (no chart): snug below stub on desktop, dropped below HUD counters on narrow mobile portrait.
+    const indoor = game('arcade', 'start')
+    const deskIn = Z.cornerLayout(1280, 800, 2, Z.cornerShape(Z.WORLD, indoor, { e: 0, paper: 1 }))
+    const deskAnchor = Z.lookPillAnchor(deskIn, 1280)
+    assert.ok(deskAnchor.topPx >= deskIn.frame.y + deskIn.frame.h + 8, 'desktop indoor clears paper stub')
+    assert.ok(deskAnchor.topPx < deskIn.frame.y + deskIn.frame.h + 40, 'desktop indoor stays snug below stub')
+
+    const mobIn = Z.cornerLayout(390, 844, 1, Z.cornerShape(Z.WORLD, indoor, { e: 0, paper: 1 }))
+    const mobAnchor = Z.lookPillAnchor(mobIn, 390)
+    assert.ok(mobAnchor.topPx >= Z.CORNER_MARGIN + Z.CHART_TILES * 2, 'mobile indoor drops safely below top-left HUD row')
+  })
 })

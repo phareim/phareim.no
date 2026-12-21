@@ -53,7 +53,7 @@
         :aria-label="turnLabel"
         :aria-keyshortcuts="shortcut(keyNames.view)"
         :aria-busy="turnWaiting || undefined"
-        :title="touchUI ? undefined : `View (${keyNames.view})`"
+        :title="touchUI ? undefined : `Change look (${keyNames.view})`"
         @pointerdown.prevent="turnPress"
         @mousedown.prevent
         @pointerup="turnRelease"
@@ -77,6 +77,28 @@
       @click="$event.detail === 0 && openPage('map')"
       @mousedown.prevent
       @contextmenu.prevent
+    />
+    <LookPill
+      v-if="viewCount > 1 && !onChart && lookAnchor.rightEdgePx > 0"
+      :views="lookOptions"
+      :active-id="viewId"
+      :active-engine="activeLookEngine"
+      :active-label="activeLookLabel"
+      :open="lookOpen"
+      :pinned="!!pinnedWords || !!ruleBadge"
+      :hidden="cornerTagShown"
+      :disabled="paused || !!panel || talking || leaving"
+      :busy="turnWaiting"
+      :right-edge-px="lookAnchor.rightEdgePx"
+      :top-px="lookAnchor.topPx"
+      :max-width-px="lookAnchor.maxWidthPx"
+      :shortcut="shortcut(keyNames.view)"
+      :shortcut-name="keyNames.view"
+      :touch="touchUI"
+      :reduced-motion="reducedMotion"
+      @toggle="toggleLook"
+      @pick="selectView"
+      @refuse="cycleView"
     />
   </div>
   <span class="zelda-turn-said" role="status" aria-live="polite">{{ turnSaid }}</span>
@@ -295,6 +317,7 @@ import { ruleLoose, ruleMove } from './viewRule'
 import { ENGINE_LOADERS, VIEW_KEY, nextView, setLiveViews, startView, viewDef, viewList, viewName, type LiveViews, type ViewId } from './views'
 import { HIRES_WINDOW_SKIN, menuPages, type MenuPage } from './render/hud'
 import DevStrip from './DevStrip.vue'
+import LookPill, { type LookOption } from './LookPill.vue'
 import BookPageButtons from './BookPageButtons.vue'
 import LogPageButtons from './LogPageButtons.vue'
 import { STRIP_H, createDevMode } from './devMode'
@@ -306,8 +329,8 @@ import { createKeysShell } from './keysShell'
 import { loadKeys, saveKeys, syncKeys, watchKeyNames } from './keysStore'
 import { CHANGE_LOG } from './changes.gen'
 import { cursorStart, moveCursor, pickCell, sockets } from './render/itemsPage'
-import { CORNER_H, CORNER_W, PRESS_TIME, RULE_TAGS, STAND_CLEAR, TAG_TIME, VIEW_NOT_LOADED, awayStep, backStep, chartNight, chromeAlpha, cornerLayout, cornerShape, cornerTargets, hasChart, oneViewWords, paintCorner, paperStep, sunPhase, turnAmount, turnStep, type CornerState } from './render/corner'
-import { resolveParams } from './viewParams'
+import { CORNER_H, CORNER_W, PRESS_TIME, RULE_TAGS, STAND_CLEAR, TAG_TIME, VIEW_NOT_LOADED, awayStep, backStep, chartNight, chromeAlpha, cornerLayout, cornerShape, cornerTargets, hasChart, lookLabel, lookPillAnchor, oneViewWords, paintCorner, paperStep, sunPhase, turnAmount, turnStep, type CornerState, type LookPillAnchor } from './render/corner'
+import { resolveParams, type EngineId } from './viewParams'
 import { sprite } from './render/sheet'
 import { itemIconName } from './render/itemIcon'
 import { startLiveSprites } from './render/live'
@@ -897,7 +920,56 @@ function cycleView() {
   if (def && risesUnderHero(state, viewSide(def.engine))) { turnRefuse(STAND_CLEAR, 'Stand clear'); return }
   audio?.sfx('menu')
   heldView = null
+  if (!paused.value) {
+    suppressViewTag = true
+    openLookPill(LOOK_KEY_MS)
+  }
   void showView(next)
+}
+
+function toggleLook() {
+  if (phase.value !== 'play') return
+  learn('gem')
+  if (pinnedWords.value || (hasViewBlocks(state.map) && rulesAlone()) || lookOptions.value.length <= 1) {
+    cycleView()
+    return
+  }
+  if (lookOpen.value) {
+    closeLookPill()
+    audio?.sfx('select')
+  } else {
+    openLookPill(LOOK_PICK_MS)
+    audio?.sfx('select')
+  }
+}
+
+function selectView(id: ViewId) {
+  if (phase.value !== 'play') return
+  learn('gem')
+  if (hasViewBlocks(state.map) && rulesAlone()) { closeLookPill(); flipRule(); return }
+  if (id === viewId.value) {
+    closeLookPill()
+    audio?.sfx('select')
+    return
+  }
+  if (!allows(id)) {
+    closeLookPill()
+    const words = state && !renderer?.charted() ? oneViewWords(mapInfo(WORLD, state.map.id).def, viewList()) : null
+    if (words) turnRefuse(words.tag, words.said)
+    else audio?.sfx('error')
+    return
+  }
+  const def = viewDef(id)
+  if (def && risesUnderHero(state, viewSide(def.engine))) {
+    closeLookPill()
+    turnRefuse(STAND_CLEAR, 'Stand clear')
+    return
+  }
+  suppressViewTag = true
+  audio?.sfx('menu')
+  heldView = null
+  void showView(id)
+  openLookPill(LOOK_PICK_MS)
 }
 
 /** The studio published views (or took them back): the round changes, and the view on screen takes its new values at once. */
@@ -1026,6 +1098,40 @@ const sayRule = (side: ViewSide) => (side === 'iso' ? 'Isometric' : '8-bit')
 /** Where the three buttons and the canvas stand (`cornerLayout`), as styles; the chart's button shaped by its clip-path. */
 type BoxStyle = Record<string, string>
 const cornerAt = shallowRef<{ canvas: BoxStyle; map: BoxStyle; pause: BoxStyle; view: BoxStyle }>({ canvas: {}, map: {}, pause: {}, view: {} })
+/** Compact look-picker pill (`LookPill.vue`) state: expands right under the minimap and auto-tucks cleanly. */
+const lookOpen = ref(false)
+const lookMapId = ref('')
+const lookAnchor = shallowRef<LookPillAnchor>({ rightEdgePx: 0, topPx: 0, maxWidthPx: 240 })
+const cornerTagShown = ref(false)
+const LOOK_PICK_MS = 2400
+const LOOK_KEY_MS = 1800
+let lookTuckT: ReturnType<typeof setTimeout> | undefined
+let suppressViewTag = false
+const lookOptions = computed<LookOption[]>(() => {
+  void viewRound.value
+  void lookMapId.value
+  return viewList().filter(v => allows(v.id)).map(v => ({ id: v.id, engine: v.engine, label: lookLabel(v) }))
+})
+const activeViewDef = computed(() => (void viewRound.value, viewDef(viewId.value) ?? viewDef('classic')!))
+const activeLookEngine = computed<EngineId>(() => activeViewDef.value.engine)
+const activeLookLabel = computed(() => lookLabel(activeViewDef.value))
+
+function openLookPill(ms = LOOK_PICK_MS) {
+  if (paused.value || panel.value !== null || talking.value || leaving.value) return
+  lookOpen.value = true
+  clearTimeout(lookTuckT)
+  lookTuckT = setTimeout(() => { lookOpen.value = false }, ms)
+}
+function closeLookPill() {
+  if (lookOpen.value) lookOpen.value = false
+  clearTimeout(lookTuckT)
+}
+function onOutsideLookPointer(e: PointerEvent) {
+  if (!lookOpen.value) return
+  const el = e.target as HTMLElement | null
+  if (el?.closest?.('.zelda-look, .zelda-turn-wrap')) return
+  closeLookPill()
+}
 const DAWN_MS = 320
 const WAIT_SHOWN_MS = 150
 /** The first visit's lessons, once per browser: how far the player has come (a bit each), kept in this key. */
@@ -1078,6 +1184,7 @@ function cornerTag(text: string, nowMs = performance.now()) {
  * code did not arrive.
  */
 function turnRefuse(tag: string = VIEW_NOT_LOADED, said = 'View not loaded') {
+  closeLookPill()
   const now = performance.now()
   cn.press = 'gem'
   cn.pressAt = now
@@ -1150,6 +1257,7 @@ function stepCorner(nowMs: number) {
   const host = canvas.value?.parentElement
   if (chrome !== cn.chrome) { cn.chrome = chrome; host?.style.setProperty('--zelda-chrome-a', String(chrome)) }
   const s = state
+  if (s.map.id !== lookMapId.value) lookMapId.value = s.map.id
   const info = mapInfo(WORLD, s.map.id)
   const def = info.def
   const chart = hasChart(WORLD, s)
@@ -1179,6 +1287,7 @@ function stepCorner(nowMs: number) {
   const busy = waiting && nowMs - cn.waitFrom >= WAIT_SHOWN_MS
   if (busy !== turnWaiting.value) turnWaiting.value = busy
   const away = paused.value || panel.value !== null || talking.value || leaving.value
+  if (away && lookOpen.value) closeLookPill()
   const reduced = reducedMotion.value
 
   // Arriving: the tag names the view, once the turn has seated. A change made while the corner was away is taken in silence.
@@ -1187,13 +1296,14 @@ function stepCorner(nowMs: number) {
     if (cn.rest !== null && cn.rest !== viewId.value) {
       if (!quietTurn) turnSaid.value = `${sayView(viewId.value)} view`
       if (!away && !quietTurn) {
-        cornerTag(viewName(viewId.value), nowMs)
+        if (!suppressViewTag && !lookOpen.value) cornerTag(viewName(viewId.value), nowMs)
         if (cn.sawTurn) audio?.sfx('select')
       }
     }
     cn.rest = viewId.value
     cn.sawTurn = false
     quietTurn = false
+    suppressViewTag = false
   } else if (cn.rest === null) cn.rest = ''
 
   // Stepping away in three dithers and back in three (at once with reduced motion).
@@ -1235,12 +1345,14 @@ function stepCorner(nowMs: number) {
     reduced,
     pressed: nowMs - cn.pressAt < PRESS_TIME * 1000 ? cn.press : null,
     focus: cornerFocus(),
-    nudge: cn.lesson,
-    tag: busy ? viewName(viewId.value) : tagOn ? cn.tag : null,
+    nudge: lookOpen.value ? null : cn.lesson,
+    tag: lookOpen.value ? null : busy ? viewName(viewId.value) : tagOn ? cn.tag : null,
     rule,
     away: cn.level,
     round,
   }
+  const hasCanvasTag = !!st.tag || !!st.nudge
+  if (hasCanvasTag !== cornerTagShown.value) cornerTagShown.value = hasCanvasTag
   const shape = cornerShape(WORLD, s, st)
   const cw = cn.cssW || canvas.value.clientWidth
   const ch = cn.cssH || canvas.value.clientHeight
@@ -1254,6 +1366,14 @@ function stepCorner(nowMs: number) {
   }
   const lay = cn.lay
   const hit = cn.hit
+  const anchor = lookPillAnchor(lay, cw)
+  if (
+    anchor.rightEdgePx !== lookAnchor.value.rightEdgePx
+    || anchor.topPx !== lookAnchor.value.topPx
+    || anchor.maxWidthPx !== lookAnchor.value.maxWidthPx
+  ) {
+    lookAnchor.value = anchor
+  }
   if (
     lay.canvas.x !== cn.prevLayX
     || lay.canvas.y !== cn.prevLayY
@@ -1306,7 +1426,7 @@ function turnPress(e: PointerEvent) {
   cn.byPointer = true
   pressCorner('gem')
   try { turnBtn.value?.setPointerCapture(e.pointerId) } catch { /* the pointer is already gone */ }
-  cycleView()
+  toggleLook()
   turnBtn.value?.blur()
 }
 function turnRelease() {
@@ -1317,7 +1437,7 @@ function turnRelease() {
 function turnClick() {
   if (cn.byPointer) { cn.byPointer = false; return }
   pressCorner('gem')
-  cycleView()
+  toggleLook()
 }
 function turnKey(e: KeyboardEvent) {
   if (e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) e.preventDefault()
@@ -2117,6 +2237,7 @@ function frame(nowMs: number) {
   // (Nor on a room's chart, which lies north up in every view.)
   const turn = state.mode === 'dialog' || renderer.charted() ? 0 : renderer.viewState().turn
   const inp = turn ? { ...raw, move: turnMove(raw.move, turn) } : raw
+  if (lookOpen.value && (inp.move.x !== 0 || inp.move.y !== 0 || inp.aPress || inp.bPress || inp.rollPress)) closeLookPill()
   if (!moved && (inp.move.x !== 0 || inp.move.y !== 0)) { moved = true; emit('moved') }
   // What the screen shows, so the woods' foes come and go past its edge (the turned view shows a diamond of the ground).
   const vt = renderer.viewTiles()
@@ -2333,6 +2454,7 @@ onMounted(() => {
   input.attach()
   window.addEventListener('keydown', onFirstGesture, true)
   window.addEventListener('pointerdown', onFirstGesture, true)
+  window.addEventListener('pointerdown', onOutsideLookPointer, true)
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('pageshow', onPageShow)
   window.addEventListener('storage', onStorage)
@@ -2362,6 +2484,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
   clearTimeout(pausedWordsT)
   clearTimeout(swapHoldT)
+  clearTimeout(lookTuckT)
   observer?.disconnect()
   muteStop?.()
   walletStop?.()
@@ -2370,6 +2493,7 @@ onBeforeUnmount(() => {
   input.detach()
   window.removeEventListener('keydown', onFirstGesture, true)
   window.removeEventListener('pointerdown', onFirstGesture, true)
+  window.removeEventListener('pointerdown', onOutsideLookPointer, true)
   document.removeEventListener('visibilitychange', onVisibility)
   window.removeEventListener('pageshow', onPageShow)
   if (phase.value === 'play') persist()

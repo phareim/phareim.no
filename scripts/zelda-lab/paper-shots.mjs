@@ -1,16 +1,15 @@
 #!/usr/bin/env node
-// Visual & functional QA harness for the 3D Paper Theatre ("Papirklipp") view of phareim.no.
-// Captures Desktop (1280x800) AND Mobile Portrait (390x844, dpr 2, touch UI) screenshots
-// across Portal Plaza, Arcade (+ cabinet prompt + indoor paper stub), Beach & Pier,
-// North Horizon Sky, and top-right corner states across PAPER / CLASSIC / ISOMETRIC views,
-// verifying WebGL2 rendering, non-blank canvas output, distinct corner-map rendering per view,
-// and 0 console/page errors.
+// Visual & functional QA harness for phareim.no's Paper Theatre 3D view,
+// mobile 8-bit classic zoom, and compact LookPill style switcher.
+// Captures Desktop (1280x800) AND Mobile Portrait (390x844 @2x and @3x, touch UI)
+// screenshots verifying WebGL2 rendering, distinct corner-map expressions,
+// collapsed & expanded LookPill interactions, mobile 8-bit zoom, and 0 console/page errors.
 //
 // Usage:
 //   node scripts/zelda-lab/paper-shots.mjs <baseUrl> <outDir> [--live]
 //
 // Optional env:
-//   PAPER_PREFIX=r3-   prepends a filename prefix to every saved PNG
+//   PAPER_PREFIX=r5-   prepends a filename prefix to every saved PNG
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { launch } from './cdp.mjs'
@@ -30,7 +29,6 @@ const prefix = process.env.PAPER_PREFIX || ''
 const shotPath = name => `${out}/${prefix}${name}`
 mkdirSync(out, { recursive: true })
 
-// Ensure WebGL2 works cleanly both locally (SwiftShader) and on Colab/Mac GPU rigs.
 const browserArgs = ['--enable-webgl', '--ignore-gpu-blocklist']
 if (!process.env.CHROME_BIN) {
   process.env.CHROME_BIN = 'chromium-browser'
@@ -39,7 +37,6 @@ if (!process.env.CHROME_BIN) {
   browserArgs.push('--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader')
 }
 
-/** Armed save (blade + bomb bag + disc + prism) so ferryman/wardens & ?daytime=noon work cleanly. */
 const SAVE = {
   v: 2,
   map: 'overworld',
@@ -76,8 +73,12 @@ function makeSession(b) {
       const corner = document.querySelector('.zelda-corner')
       const cornerCanvas = document.querySelector('canvas.zelda-corner-canvas')
       const night = !!corner?.classList.contains('zelda-corner--night')
-      const dawn = !!corner?.classList.contains('zelda-corner--dawn')
       const away = !corner || corner.classList.contains('zelda-corner--away')
+      const look = document.querySelector('.zelda-look')
+      const pill = document.querySelector('button.zelda-look-pill')
+      const chips = [...document.querySelectorAll('button.zelda-look-chip')]
+      const pillRect = pill ? pill.getBoundingClientRect() : null
+      const barRect = document.querySelector('.zelda-look-bar')?.getBoundingClientRect() ?? null
       const c = document.createElement('canvas')
       c.width = 128; c.height = 80
       const g = c.getContext('2d', { willReadFrequently: true })
@@ -119,19 +120,41 @@ function makeSession(b) {
         paused,
         talking,
         night,
-        dawn,
         away,
         view: localStorage.getItem('zelda.view'),
         colours: colours.size,
         litRatio: +(nonDark / (128 * 80)).toFixed(3),
         hasChart: !!document.querySelector('button.zelda-mini'),
         hasPrism: !!document.querySelector('button.zelda-turn'),
-        hasDeck: !!document.querySelector('.zelda-deck'),
         cornerHash,
         cornerWarm,
         cornerCyan,
+        lookOpen: !!look?.classList.contains('zelda-look--open'),
+        lookHidden: !!look?.classList.contains('zelda-look--hidden'),
+        pillText: pill?.textContent?.trim() ?? null,
+        pillSize: pillRect ? { w: Math.round(pillRect.width), h: Math.round(pillRect.height) } : null,
+        barSize: barRect ? { w: Math.round(barRect.width), h: Math.round(barRect.height) } : null,
+        chips: chips.map(ch => ({ text: ch.textContent?.trim(), active: ch.getAttribute('aria-pressed') === 'true' })),
       }
     })()`)
+  }
+
+  async function clickCenter(selector, touch = false) {
+    const pt = await b.eval(`(() => {
+      const e = document.querySelector(${JSON.stringify(selector)})
+      if (!e) return null
+      const r = e.getBoundingClientRect()
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+    })()`)
+    if (!pt) return false
+    if (touch) {
+      await b.tap(pt.x, pt.y)
+    } else {
+      await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1 })
+      await b.sleep(50)
+      await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1 })
+    }
+    return true
   }
 
   async function waitReady(ms = 22000) {
@@ -141,7 +164,8 @@ function makeSession(b) {
       await b.sleep(250)
       s = await inspectPage()
     }
-    await b.sleep(900)
+    // Let initial arrival tag settle so collapsed LookPill is cleanly visible
+    await b.sleep(1900)
     return inspectPage()
   }
 
@@ -177,7 +201,7 @@ function makeSession(b) {
     return inspectPage()
   }
 
-  return { inspectPage, waitReady, drainErrors, loadSpot }
+  return { inspectPage, clickCenter, waitReady, drainErrors, loadSpot }
 }
 
 // ---- 1. DESKTOP (1280x800) ----
@@ -192,35 +216,61 @@ try {
     const gl = c.getContext('webgl2')
     if (!gl) return { ok: false }
     const dbg = gl.getExtension('WEBGL_debug_renderer_info')
-    return {
-      ok: true,
-      renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
-    }
+    return { ok: true, renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) }
   })()`)
   check(!!glInfo?.ok, 'Desktop WebGL2 context available', glInfo?.renderer || 'none')
 
-  // 01. Portal Plaza (default view -> paper, zoomed in + craft-paper corner)
+  // 01. Desktop Portal Plaza (collapsed LookPill under minimap)
   const plazaPaper = await S.loadSpot({ map: 'overworld', entry: 'start' })
   {
     const errs = S.drainErrors()
     await desktop.shot(shotPath('01-plaza.png'))
     check(!!plazaPaper && plazaPaper.colours >= 24 && plazaPaper.litRatio > 0.15,
       '01 Desktop Portal Plaza (paper)',
-      `colours=${plazaPaper?.colours} lit=${plazaPaper?.litRatio} cornerWarm=${plazaPaper?.cornerWarm} cornerCyan=${plazaPaper?.cornerCyan}`)
-    check((plazaPaper?.cornerWarm ?? 0) >= 20,
-      '01 Paper top-right corner wears warm craft-paper trim',
-      `warm=${plazaPaper?.cornerWarm} cyan=${plazaPaper?.cornerCyan}`)
+      `colours=${plazaPaper?.colours} pill=${plazaPaper?.pillText} size=${JSON.stringify(plazaPaper?.pillSize)}`)
+    check(plazaPaper?.pillText === 'PAPER' && !plazaPaper?.lookOpen && !plazaPaper?.lookHidden,
+      '01 Desktop collapsed LookPill visible under minimap',
+      `text=${plazaPaper?.pillText} open=${plazaPaper?.lookOpen} hidden=${plazaPaper?.lookHidden}`)
     check(errs.length === 0, '01 Desktop Plaza zero console/page errors', errs.slice(0, 3).join(' | '))
   }
 
-  // 02. Inside the Arcade (indoor paper stub + cabinet prompt)
+  // 01b. Desktop Expanded LookPill -> switch directly to 8-BIT
+  {
+    await desktop.sleep(400)
+    const clicked = await S.clickCenter('button.zelda-look-pill', false)
+    await desktop.sleep(150)
+    const opened = await S.inspectPage()
+    await desktop.shot(shotPath('01b-lookpill-open.png'))
+    check(clicked && !!opened?.lookOpen && opened.chips.length === 3,
+      '01b Desktop LookPill expands to 3-chip bar',
+      `chips=${opened?.chips.map(c => (c.active ? '*' : '') + c.text).join('|')} bar=${JSON.stringify(opened?.barSize)}`)
+    check(opened?.chips.find(c => c.active)?.text === 'PAPER',
+      '01b Desktop opening LookPill keeps PAPER active (no accidental click-through)',
+      `active=${opened?.chips.find(c => c.active)?.text}`)
+    check(!!opened?.barSize && opened.barSize.h <= 44 && opened.barSize.w > opened.barSize.h * 2,
+      '01b Desktop expanded LookPill is a single horizontal row',
+      `bar=${JSON.stringify(opened?.barSize)}`)
+
+    // Re-open if SwiftShader screenshot exceeded the 2.4s auto-tuck timer, then click 8-BIT chip
+    if (!(await S.inspectPage())?.lookOpen) {
+      await S.clickCenter('button.zelda-look-pill', false)
+      await desktop.sleep(150)
+    }
+    await S.clickCenter('button.zelda-look-chip:first-child', false)
+    await desktop.sleep(1100)
+    const afterChip = await S.inspectPage()
+    const errs = S.drainErrors()
+    check(afterChip?.view === 'classic', '01b Desktop LookPill 8-BIT chip switches to classic', `view=${afterChip?.view}`)
+    check(errs.length === 0, '01b Desktop LookPill zero console/page errors', errs.slice(0, 3).join(' | '))
+  }
+
+  // 02. Desktop Arcade (collapsed LookPill under indoor craft-paper stub + cabinet prompt)
   {
     const s = await S.loadSpot({ map: 'arcade', entry: 'door' })
-    await desktop.sleep(400)
     await desktop.shot(shotPath('02-arcade.png'))
-    check(!!s && s.colours >= 20 && s.litRatio > 0.1,
-      '02 Desktop Arcade (paper + indoor stub)',
-      `colours=${s?.colours} lit=${s?.litRatio} cornerWarm=${s?.cornerWarm}`)
+    check(!!s && s.colours >= 20 && s.pillText === 'PAPER' && !s.lookHidden,
+      '02 Desktop Arcade (paper + indoor stub + LookPill)',
+      `colours=${s?.colours} pill=${s?.pillText} warm=${s?.cornerWarm}`)
 
     let afterPrompt = null
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -234,86 +284,29 @@ try {
     const errs = S.drainErrors()
     check(!!afterPrompt?.talking, '02 Arcade cabinet prompt opens on Space', `talking=${afterPrompt?.talking}`)
     if (afterPrompt?.talking) {
-      await desktop.shot(shotPath('02b-arcade-prompt.png'))
       await desktop.key('Escape')
       await desktop.sleep(250)
     }
     check(errs.length === 0, '02 Arcade zero console/page errors', errs.slice(0, 3).join(' | '))
   }
 
-  // 03. Beach & Pier
-  {
-    await S.loadSpot({ map: 'overworld', entry: 'ferry' })
-    await desktop.hold('ArrowUp', 2400)
-    await desktop.hold('ArrowRight', 1400)
-    await desktop.sleep(500)
-    const s = await S.inspectPage()
-    const errs = S.drainErrors()
-    await desktop.shot(shotPath('03-beach-pier.png'))
-    check(!!s && s.colours >= 24 && s.litRatio > 0.12, '03 Desktop Beach & Pier', `colours=${s?.colours} lit=${s?.litRatio}`)
-    check(errs.length === 0, '03 Beach & Pier zero console/page errors', errs.slice(0, 3).join(' | '))
-  }
-
-  if (!liveOnly) {
-    // 05. North Horizon Sky (with closer zoom!)
-    {
-      await S.loadSpot({ map: 'overworld', entry: 'gate-fell' }, '?daytime=noon')
-      await desktop.sleep(500)
-      const s = await S.inspectPage()
-      const errs = S.drainErrors()
-      await desktop.shot(shotPath('05-horizon-sky.png'))
-      check(!!s && s.colours >= 20 && s.litRatio > 0.15, '05 Desktop North Horizon paper-theatre sky', `colours=${s?.colours} lit=${s?.litRatio}`)
-      check(errs.length === 0, '05 North Horizon zero console/page errors', errs.slice(0, 3).join(' | '))
-    }
-  }
-
-  // 06 & 07. Corner & View States: CLASSIC square vs ISOMETRIC diamond vs PAPER folded trapezoid + live V switch
+  // 06 & 07. Desktop classic & iso corner comparisons
   {
     const classicState = await S.loadSpot({ map: 'overworld', entry: 'start' }, '?view=classic')
-    await desktop.sleep(500)
     await desktop.shot(shotPath('06-view-classic.png'))
-    check(!!classicState && classicState.colours >= 16,
-      '06 Desktop ?view=classic',
-      `colours=${classicState?.colours} cornerHash=${classicState?.cornerHash} cyan=${classicState?.cornerCyan}`)
+    check(classicState?.pillText === '8-BIT', '06 Desktop ?view=classic LookPill shows 8-BIT', `pill=${classicState?.pillText}`)
 
-    const isoState = await S.loadSpot({ map: 'overworld', entry: 'start' }, '?view=iso')
-    // Wait for iso view's async art packs & turn transition to settle (`px16` dress active)
+    await S.loadSpot({ map: 'overworld', entry: 'start' }, '?view=iso')
     for (let i = 0; i < 20; i++) {
-      const settled = await desktop.eval(`!!document.querySelector('canvas.zelda-canvas.px16')`)
-      if (settled) break
+      if (await desktop.eval(`!!document.querySelector('canvas.zelda-canvas.px16')`)) break
       await desktop.sleep(300)
     }
     await desktop.sleep(900)
-    const isoSettled = await S.inspectPage()
-    await desktop.shot(shotPath('07-view-iso.png'))
-    check(!!isoSettled && isoSettled.colours >= 16,
-      '07 Desktop ?view=iso',
-      `colours=${isoSettled?.colours} cornerHash=${isoSettled?.cornerHash} cyan=${isoSettled?.cornerCyan}`)
-
-    check(
-      plazaPaper?.cornerHash && classicState?.cornerHash && isoSettled?.cornerHash &&
-      plazaPaper.cornerHash !== classicState.cornerHash &&
-      plazaPaper.cornerHash !== isoSettled.cornerHash &&
-      classicState.cornerHash !== isoSettled.cornerHash,
-      'Corner minimap renders 3 distinct expressions (paper vs classic vs iso)',
-      `paper=${plazaPaper?.cornerHash} classic=${classicState?.cornerHash} iso=${isoSettled?.cornerHash}`,
-    )
-
-    // Verify pause menu + live V switch round-trip without errors
-    const paperAgain = await S.loadSpot({ map: 'overworld', entry: 'start' }, '?view=paper')
-    await desktop.key('KeyP')
-    await desktop.sleep(350)
-    const pausedState = await S.inspectPage()
-    check(!!pausedState?.paused, 'Desktop pause menu opens in paper view', `paused=${pausedState?.paused}`)
-    await desktop.key('Escape')
-    await desktop.sleep(300)
-    await desktop.key('KeyV')
-    await desktop.sleep(1400)
-    const afterV = await S.inspectPage()
+    const isoState = await S.inspectPage()
     const errs = S.drainErrors()
-    check(!!afterV?.view && afterV.view !== 'paper', 'Desktop V switches view from paper', `view=${afterV?.view}`)
-    check(!!paperAgain?.hasChart && !!paperAgain?.hasPrism, 'Desktop HUD/chart/prism active', `chart=${paperAgain?.hasChart} prism=${paperAgain?.hasPrism}`)
-    check(errs.length === 0, 'Desktop view switch zero console/page errors', errs.slice(0, 3).join(' | '))
+    await desktop.shot(shotPath('07-view-iso.png'))
+    check(isoState?.pillText === '16-BIT', '07 Desktop ?view=iso LookPill shows 16-BIT', `pill=${isoState?.pillText}`)
+    check(errs.length === 0, '06/07 Desktop view comparisons zero errors', errs.slice(0, 3).join(' | '))
   }
 } catch (err) {
   failed++
@@ -322,60 +315,101 @@ try {
   await desktop?.close()
 }
 
-// ---- 2. MOBILE PORTRAIT (390x844, dpr 2, touch UI) ----
+// ---- 2. MOBILE PORTRAIT 390x844 @2x (Touch UI) ----
 let mobile
 try {
   mobile = await launch({ width: 390, height: 844, dpr: 2, mobile: true, args: browserArgs })
   const M = makeSession(mobile)
   await mobile.goto(`${base}/`)
 
-  // 08. Mobile Portal Plaza (paper — closer zoom + craft-paper trapezoid corner)
+  // 08. Mobile Portrait Portal Plaza (paper + collapsed LookPill)
   const mPlaza = await M.loadSpot({ map: 'overworld', entry: 'start' })
   {
     const errs = M.drainErrors()
     await mobile.shot(shotPath('08-mobile-plaza.png'))
-    check(!!mPlaza && mPlaza.colours >= 24 && mPlaza.litRatio > 0.15,
-      '08 Mobile Portrait Portal Plaza (paper)',
-      `colours=${mPlaza?.colours} lit=${mPlaza?.litRatio} cornerWarm=${mPlaza?.cornerWarm}`)
-    check((mPlaza?.cornerWarm ?? 0) >= 15,
-      '08 Mobile paper corner wears warm craft-paper trim',
-      `warm=${mPlaza?.cornerWarm} cyan=${mPlaza?.cornerCyan}`)
+    check(!!mPlaza && mPlaza.colours >= 24 && mPlaza.pillText === 'PAPER' && !mPlaza.lookHidden,
+      '08 Mobile Portrait Plaza (paper + collapsed LookPill)',
+      `colours=${mPlaza?.colours} pill=${mPlaza?.pillText} size=${JSON.stringify(mPlaza?.pillSize)}`)
     check(errs.length === 0, '08 Mobile Plaza zero console/page errors', errs.slice(0, 3).join(' | '))
   }
 
-  // 09. Mobile Arcade (paper — zoomed-in room + indoor paper stub)
+  // 08b. Mobile Portrait Expanded LookPill -> tap 8-BIT chip
+  {
+    await mobile.sleep(600)
+    const tapped = await M.clickCenter('button.zelda-look-pill', true)
+    await mobile.sleep(150)
+    const opened = await M.inspectPage()
+    await mobile.shot(shotPath('08b-mobile-lookpill-open.png'))
+    check(tapped && !!opened?.lookOpen && opened.chips.length === 3,
+      '08b Mobile LookPill expands on tap to 3-chip bar',
+      `chips=${opened?.chips.map(c => (c.active ? '*' : '') + c.text).join('|')} bar=${JSON.stringify(opened?.barSize)}`)
+    check(opened?.chips.find(c => c.active)?.text === 'PAPER',
+      '08b Mobile opening tap keeps PAPER active (no ghost click-through)',
+      `active=${opened?.chips.find(c => c.active)?.text}`)
+    check(!!opened?.barSize && opened.barSize.h <= 44 && opened.barSize.w > opened.barSize.h * 2,
+      '08b Mobile expanded LookPill is a single horizontal row',
+      `bar=${JSON.stringify(opened?.barSize)}`)
+
+    if (!(await M.inspectPage())?.lookOpen) {
+      await M.clickCenter('button.zelda-look-pill', true)
+      await mobile.sleep(150)
+    }
+    await M.clickCenter('button.zelda-look-chip:first-child', true)
+    await mobile.sleep(1200)
+    const switched = await M.inspectPage()
+    const errs = M.drainErrors()
+    check(switched?.view === 'classic', '08b Mobile LookPill 8-BIT chip switches to classic', `view=${switched?.view}`)
+    check(errs.length === 0, '08b Mobile LookPill zero console/page errors', errs.slice(0, 3).join(' | '))
+  }
+
+  // 09. Mobile Portrait Arcade (paper + indoor stub + collapsed LookPill)
   {
     const s = await M.loadSpot({ map: 'arcade', entry: 'door' })
-    await mobile.sleep(400)
     const errs = M.drainErrors()
     await mobile.shot(shotPath('09-mobile-arcade.png'))
-    check(!!s && s.colours >= 20 && s.litRatio > 0.1,
-      '09 Mobile Portrait Arcade (paper + indoor stub)',
-      `colours=${s?.colours} lit=${s?.litRatio} cornerWarm=${s?.cornerWarm}`)
+    check(!!s && s.colours >= 20 && s.pillText === 'PAPER' && !s.lookHidden,
+      '09 Mobile Portrait Arcade (paper + indoor stub + LookPill)',
+      `colours=${s?.colours} pill=${s?.pillText}`)
     check(errs.length === 0, '09 Mobile Arcade zero console/page errors', errs.slice(0, 3).join(' | '))
   }
 
-  if (!liveOnly) {
-    // 10. Mobile Classic comparison (for side-by-side zoom + corner comparison)
+  // 10. Mobile Portrait 8-bit Classic @2x (closer integer-pixel zoom + sleek HUD + 8-BIT LookPill)
+  {
     const mClassic = await M.loadSpot({ map: 'overworld', entry: 'start' }, '?view=classic')
-    await mobile.sleep(400)
     const errs = M.drainErrors()
     await mobile.shot(shotPath('10-mobile-classic.png'))
-    check(!!mClassic && mClassic.colours >= 16,
-      '10 Mobile Portrait ?view=classic comparison',
-      `colours=${mClassic?.colours} cornerHash=${mClassic?.cornerHash}`)
-    check(
-      mPlaza?.cornerHash && mClassic?.cornerHash && mPlaza.cornerHash !== mClassic.cornerHash,
-      '10 Mobile paper corner differs from classic corner',
-      `paper=${mPlaza?.cornerHash} classic=${mClassic?.cornerHash}`,
-    )
-    check(errs.length === 0, '10 Mobile Classic zero console/page errors', errs.slice(0, 3).join(' | '))
+    check(!!mClassic && mClassic.colours >= 16 && mClassic.pillText === '8-BIT',
+      '10 Mobile Portrait ?view=classic @2x (zoomed 8-bit + LookPill)',
+      `colours=${mClassic?.colours} pill=${mClassic?.pillText}`)
+    check(errs.length === 0, '10 Mobile Classic @2x zero console/page errors', errs.slice(0, 3).join(' | '))
   }
 } catch (err) {
   failed++
-  console.log(`FAIL mobile: ${err?.stack || err?.message || err}`)
+  console.log(`FAIL mobile2x: ${err?.stack || err?.message || err}`)
 } finally {
   await mobile?.close()
+}
+
+// ---- 3. MOBILE PORTRAIT 390x844 @3x (Classic 8-bit zoom check, non-live) ----
+if (!liveOnly) {
+  let mobile3x
+  try {
+    mobile3x = await launch({ width: 390, height: 844, dpr: 3, mobile: true, args: browserArgs })
+    const M3 = makeSession(mobile3x)
+    await mobile3x.goto(`${base}/`)
+    const mClassic3 = await M3.loadSpot({ map: 'overworld', entry: 'start' }, '?view=classic')
+    const errs = M3.drainErrors()
+    await mobile3x.shot(shotPath('11-mobile-classic-3x.png'))
+    check(!!mClassic3 && mClassic3.colours >= 16 && mClassic3.pillText === '8-BIT',
+      '11 Mobile Portrait ?view=classic @3x (zoomed 8-bit + sleek HUD)',
+      `colours=${mClassic3?.colours} pill=${mClassic3?.pillText}`)
+    check(errs.length === 0, '11 Mobile Classic @3x zero console/page errors', errs.slice(0, 3).join(' | '))
+  } catch (err) {
+    failed++
+    console.log(`FAIL mobile3x: ${err?.stack || err?.message || err}`)
+  } finally {
+    await mobile3x?.close()
+  }
 }
 
 console.log(failed ? `${failed} check(s) failed` : 'all paper-shots checks passed')

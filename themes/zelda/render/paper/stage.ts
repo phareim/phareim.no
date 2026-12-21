@@ -214,7 +214,9 @@ export function createPaperStage(): PaperStage {
   function resize(vw: number, vh: number, renderScale = 2): void {
     const safeVw = Math.max(1, Math.round(vw))
     const safeVh = Math.max(1, Math.round(vh))
-    let mult = Math.max(1, Math.min(3, renderScale || 2))
+    // On zoomed mobile portraits `vw` is narrower (~156 logical px); keep backing width crisp (>= ~720 px) up to MAX_BACKING_PX.
+    const minMult = safeVw < 240 ? Math.min(5, Math.ceil(720 / safeVw)) : 1
+    let mult = Math.max(minMult, Math.min(3, renderScale || 2))
     const maxDim = Math.max(safeVw * mult, safeVh * mult)
     if (maxDim > MAX_BACKING_PX) {
       mult = Math.max(1, MAX_BACKING_PX / Math.max(safeVw, safeVh))
@@ -282,7 +284,7 @@ export function createPaperStage(): PaperStage {
       const targetW = mapKind === 'overworld' ? 15.2 : 17.2
       paperDist = Math.min((targetH * 0.5) / tanHalf, (targetW * 0.5) / tanHalfX)
     }
-    paperDist = Math.max(6, Math.min(paperDist, classicDist * 0.92))
+    paperDist = Math.max(6, Math.min(paperDist, classicDist * (mapKind === 'overworld' ? 0.94 : 0.98)))
     const dist = lerp(classicDist, paperDist, ek)
 
     // 3. Measure actual zoomed ground half-spans at k = 1 so camera clamping and north-horizon tilt

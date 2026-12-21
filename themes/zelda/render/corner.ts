@@ -174,6 +174,14 @@ export const STAND_CLEAR = 'STAND CLEAR'
 /** The badge's words for the view rule, where there is no isometric picture to say it. */
 export const RULE_TAGS: Readonly<Record<ViewSide, string>> = { flat: '8-BIT', iso: 'ISO' }
 
+/** Short, clear display label for a view in the compact corner look-picker pill (`LookPill.vue`). */
+export function lookLabel(view: { id: string; name: string; engine: string }): string {
+  if (view.id === 'classic' && view.name === 'CLASSIC') return '8-BIT'
+  if (view.id === 'iso' && view.name === 'ISOMETRIC') return '16-BIT'
+  if (view.id === 'paper' && view.name === 'PAPER') return 'PAPER'
+  return view.name
+}
+
 /**
  * How lit the HTML that changes dress beside the canvas is across a turn (the page's hint, the deck's pictures): it
  * goes out before the flip at e = 0.5 and comes back after it, as the canvas HUD does. (The corner itself wears one
@@ -450,6 +458,30 @@ export function cornerTargets(lay: CornerLayout): { map: Box | null; clip: strin
   const m = lay.menu
   const clip = lay.chart ? `polygon(${lay.poly.map(([x, y]) => `${+(x - m.x).toFixed(3)}px ${+(y - m.y).toFixed(3)}px`).join(', ')})` : null
   return { map: lay.chart ? m : null, clip, pause: lay.chart ? null : m, view: lay.gemHit }
+}
+
+export interface LookPillAnchor {
+  /** Right edge of the pill in viewport CSS px (aligned to the corner frame's right edge). */
+  rightEdgePx: number
+  /** Top edge of the pill in viewport CSS px (directly below the frame, backing lip, or pinned plate). */
+  topPx: number
+  /** Maximum width in CSS px so the expanded segmented bar stays inside the viewport's left margin. */
+  maxWidthPx: number
+}
+
+/**
+ * Where the compact view-picker pill (`LookPill.vue`) sits below the top-right corner, in viewport CSS px.
+ * Right-aligned to the frame's right edge and clear of the ink ring, paper backing sheet, pinned plate, and
+ * (indoors on narrow screens) the top-left HUD counters. Pure.
+ */
+export function lookPillAnchor(lay: CornerLayout, viewW: number): LookPillAnchor {
+  const rightEdgePx = lay.canvas.x + XR * 2 * lay.u
+  const paperDrop = lay.paperStep >= 3 ? 2 : lay.paperStep > 0 ? 1 : 0
+  const baseL = lay.chart || viewW < 640 ? Y0 + CHART_TILES + 2 + paperDrop : Y0 + STUB + 2 + paperDrop
+  let topPx = lay.canvas.y + baseL * 2 * lay.u
+  if (lay.plate) topPx = Math.max(topPx, lay.plate.y + lay.plate.h + 2 * lay.u)
+  const maxWidthPx = Math.max(120, Math.floor(rightEdgePx - CORNER_MARGIN))
+  return { rightEdgePx, topPx, maxWidthPx }
 }
 
 // ---- the painter ---------------------------------------------------------------------------------------------

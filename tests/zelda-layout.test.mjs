@@ -24,7 +24,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { WORLD } from './world/index'; export { createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal } from './engine/explore'; export { MAX_HP } from './types'; export { VIEWS } from './views'; export { renderCorner, cornerShape, cornerLayout, cornerTargets, refusalTag, NUDGE_TAG, STAND_CLEAR, VIEW_NOT_LOADED } from './render/corner'; export { drawHud, drawDialog, hudScale, hudFont, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { mapPageFor, mapPageLayout, landGeometry, atlasBox, targetOnScreen } from './render/mapPage'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
+      contents: `export { WORLD } from './world/index'; export { createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal } from './engine/explore'; export { MAX_HP } from './types'; export { VIEWS } from './views'; export { screenScales } from './render/renderer'; export { renderCorner, cornerShape, cornerLayout, cornerTargets, refusalTag, NUDGE_TAG, STAND_CLEAR, VIEW_NOT_LOADED } from './render/corner'; export { drawHud, drawDialog, hudScale, hudFont, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { mapPageFor, mapPageLayout, landGeometry, atlasBox, targetOnScreen } from './render/mapPage'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
       resolveDir: root, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/iso/view', './render/paper/view'],
@@ -52,13 +52,9 @@ const CLEAR = 8
 const EPS = 1e-6
 
 /** A screen's grids for a map and a dress, as the renderer and the shell reckon them (`resize`, `scaleFor`, `hudSpace`, `cornerUnit`). */
-function screenOf(scr, def, skin) {
-  const W = Math.round(scr.w * scr.dpr)
-  const H = Math.round(scr.h * scr.dpr)
-  let scale = Math.max(1, Math.floor(Math.min(W / (13 * 16), H / (11 * 16))))
-  while (W / scale > 30 * 16) scale++
-  const rows = def.rows.length
-  if (def.kind === 'interior' && H > W && rows * 16 * scale < H * 0.8) scale = Math.max(scale, Math.min(Math.floor(H / (rows * 16)), Math.floor(W / (10 * 16))))
+function screenOf(scr, _def, skin) {
+  const { W, H, hudBaseScale } = Z.screenScales(scr.w, scr.h, scr.dpr)
+  const scale = hudBaseScale
   const worn = skin.density > 1 && scale < 2 && skin.coarse ? skin.coarse() : skin
   const density = worn.density ?? 1
   const hs = Z.hudScale(scale, W, H, density)
@@ -395,5 +391,34 @@ describe('the layout matrix', () => {
       assert.ok(seen.at(-1).includes('world') && seen.at(-1).includes('places') && seen.at(-1).includes('words'), `${view.id}: ${said}`)
       assert.ok(seen.some(v => v.includes('places') && !v.includes('world')), `${view.id}: ${said}`)
     }
+  })
+
+  it('zooms the classic 8-bit world closer on phones in integer pixels without bloating the HUD or changing desktop', () => {
+    // Portrait phones zoom world scale to ~9.5-11.7 tiles across while keeping hudBaseScale sleek.
+    const iphone2x = Z.screenScales(390, 844, 2)
+    assert.equal(iphone2x.hudBaseScale, 3)
+    assert.equal(iphone2x.baseScale, 5)
+    assert.ok(iphone2x.W / iphone2x.baseScale / 16 >= 9.5 && iphone2x.W / iphone2x.baseScale / 16 <= 10.5)
+
+    const iphone3x = Z.screenScales(390, 844, 3)
+    assert.equal(iphone3x.hudBaseScale, 5)
+    assert.equal(iphone3x.baseScale, 7)
+    assert.ok(iphone3x.W / iphone3x.baseScale / 16 >= 9.5 && iphone3x.W / iphone3x.baseScale / 16 <= 11.0)
+
+    const smallPhone = Z.screenScales(360, 640, 2)
+    assert.equal(smallPhone.hudBaseScale, 3)
+    assert.equal(smallPhone.baseScale, 4)
+    assert.ok(smallPhone.W / smallPhone.baseScale / 16 <= 11.5)
+
+    // Landscape phone zooms closer vertically while staying integer-scaled.
+    const widePhone = Z.screenScales(844, 390, 3)
+    assert.equal(widePhone.hudBaseScale, 6)
+    assert.equal(widePhone.baseScale, 8)
+    assert.ok(widePhone.H / widePhone.baseScale / 16 <= 9.5)
+
+    // Desktop stays untouched.
+    const desktop = Z.screenScales(1280, 800, 1)
+    assert.equal(desktop.hudBaseScale, 4)
+    assert.equal(desktop.baseScale, 4)
   })
 })

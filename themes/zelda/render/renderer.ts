@@ -430,6 +430,27 @@ export interface Kit {
 
 type G = CanvasRenderingContext2D
 
+/**
+ * Whole-number pixel scales for a screen (`W`, `H` in device px):
+ * - `hudBaseScale`: keeps the HUD, dialogs, menus and corner at least 13×11 logical tiles across (at most ~30 wide).
+ * - `baseScale`: world pixel scale; zooms closer in whole integer steps on phones (~9.5 tiles across portrait,
+ *   ~8.5 tall landscape) while leaving desktop and tablet unchanged.
+ */
+export function screenScales(cssW: number, cssH: number, ratio: number): { dpr: number; W: number; H: number; baseScale: number; hudBaseScale: number } {
+  const dpr = Math.max(1, Math.min(3, ratio || 1))
+  const W = Math.max(1, Math.round(cssW * dpr))
+  const H = Math.max(1, Math.round(cssH * dpr))
+  let hudBaseScale = Math.max(1, Math.floor(Math.min(W / (13 * T), H / (11 * T))))
+  while (W / hudBaseScale > 30 * T) hudBaseScale++
+  let baseScale = hudBaseScale
+  if (H > W && cssW <= 540) {
+    baseScale = Math.max(hudBaseScale, Math.floor(W / (9.5 * T)))
+  } else if (W >= H && cssH <= 500) {
+    baseScale = Math.max(hudBaseScale, Math.floor(Math.min(W / (13 * T), H / (8.5 * T))))
+  }
+  return { dpr, W, H, baseScale, hudBaseScale }
+}
+
 export function createRenderer(canvas: HTMLCanvasElement, world: World): Renderer {
   const screen = canvas.getContext('2d')!
   let scene = makeCanvas(1, 1)
@@ -473,6 +494,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let dpr = 1
   /** Scale from the screen alone; `scale` may be larger for a small room. */
   let baseScale = 1
+  /** Unzoomed HUD grid scale from the screen (keeps mobile HUD/dialogs sleek while the world zooms in). */
+  let hudBaseScale = 1
+  /** Active HUD grid base scale (`side` rooms follow their own side scale; other maps use `hudBaseScale`). */
+  let hudSrcScale = 1
   let layoutMap = ''
   /** Widest a decal may be; a scale-3 name steps down on a narrow phone. */
   let decalMaxW = Infinity
@@ -530,16 +555,17 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   }
 
   function resize(cssW: number, cssH: number, ratio: number, safe: SafeInsets = NO_INSETS) {
-    dpr = Math.max(1, Math.min(3, ratio || 1))
-    W = Math.max(1, Math.round(cssW * dpr))
-    H = Math.max(1, Math.round(cssH * dpr))
+    const sc = screenScales(cssW, cssH, ratio)
+    dpr = sc.dpr
+    W = sc.W
+    H = sc.H
+    baseScale = sc.baseScale
+    hudBaseScale = sc.hudBaseScale
     insets = safe
     canvas.width = W
     canvas.height = H
-    // Whole-number scale showing at least 13×11 tiles (and at most ~28 wide).
-    baseScale = Math.max(1, Math.floor(Math.min(W / (13 * T), H / (11 * T))))
-    while (W / baseScale > 30 * T) baseScale++
     layoutMap = ''
+    hudSrcScale = hudBaseScale
     setScale(baseScale)
   }
 
@@ -1875,7 +1901,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     frameReduced = ui.reducedMotion
     if (layoutMap !== s.map.id) {
       layoutMap = s.map.id
+      const def = mapDef(world, s.map.id)
       const want = scaleFor(s.map.id)
+      hudSrcScale = def?.kind === 'side' ? want : hudBaseScale
       if (want !== scale) setScale(want)
     }
   }
@@ -2290,13 +2318,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   /** The skin this screen can show: one with finer pixels gives way to its coarse stand-in where a logical px is a single device px. */
   function wearable(skin: HudSkin): HudSkin {
-    return (skin.density ?? 1) > 1 && scale < 2 && skin.coarse ? skin.coarse() : skin
+    return (skin.density ?? 1) > 1 && hudSrcScale < 2 && skin.coarse ? skin.coarse() : skin
   }
 
   /** Where a skin's HUD lies on the screen (`Kit.hudSpace`). */
   function hudSpace(skin: HudSkin = NEON_SKIN): { scale: number; ox: number; oy: number; vw: number; vh: number } {
     skin = wearable(skin)
-    const hs = hudScale(scale, W, H, skin.density)
+    const hs = hudScale(hudSrcScale, W, H, skin.density)
     const w = hs === scale ? vw : Math.ceil(W / hs)
     const h = hs === scale ? vh : Math.ceil(H / hs)
     return { scale: hs, ox: Math.floor((W - w * hs) / 2), oy: Math.floor((H - h * hs) / 2), vw: w, vh: h }
@@ -2425,6 +2453,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     // The skin's own grid: the scene's for the classic HUD; at density 2 twice as fine, and of another size when the screen's scale is odd.
     const sp = hudSpace(skin)
     const density = skin.density ?? 1
+    if (density <= 1 && (hud.width !== sp.vw || hud.height !== sp.vh)) {
+      hud = makeCanvas(sp.vw, sp.vh)
+      hg = hud.getContext('2d')!
+      hg.imageSmoothingEnabled = false
+    }
     const g = density > 1 ? fineHud(sp.vw * density, sp.vh * density, density) : hg
     g.clearRect(0, 0, sp.vw, sp.vh)
     // The camera and the hero's row arrive in scene px; on a HUD grid of another scale they are these.
@@ -2484,7 +2517,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         g.restore()
       }
       // A heart on its way to being a clip, over everything.
-      if (s.clips && !pageUp) drawClipFlights(g, s, { x: s.hero.x * T - lx, y: heroRow - 8 }, skin, left, top)
+      if (s.clips && !pageUp) drawClipFlights(g, s, { x: (s.hero.x * T - lx) * zoom, y: heroRow - 8 }, skin, left, top)
       if (pageUp) {
         const curPage: MenuPage = ui.page ?? 'items'
         const tabs = menuTabs(hudFont(skin), sp.vw, menuTabsY(sp.vh, top), ui.keys)
@@ -3368,7 +3401,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       views.clear()
     },
     charted: () => chartRoom.covering(),
-    fineUnit: () => scale < 2 ? 0 : hudScale(scale, W, H, 2) / 2 / dpr,
+    fineUnit: () => hudSrcScale < 2 ? 0 : hudScale(hudSrcScale, W, H, 2) / 2 / dpr,
     pagePrism: () => prismAt,
     itemCells: () => cellsAt,
     askAnswers: () => askAt,
