@@ -165,13 +165,20 @@ export function paperRGB(
   ]
 }
 
+let cachedFibreBytes: Uint8Array | null = null
 let cachedFibreTex: THREE.DataTexture | null = null
 let cachedBumpTex: THREE.DataTexture | null = null
+const sharedFibreUniform: { value: THREE.DataTexture | null } = { value: null }
+
+function getCachedFibreBytes(): Uint8Array {
+  if (!cachedFibreBytes) cachedFibreBytes = fibreBytes(FIBRE_SIZE)
+  return cachedFibreBytes
+}
 
 /** Lazy singleton tileable craft-paper fibre DataTexture (RGBA for universal WebGL2 compatibility). */
 export function getPaperFibreTexture(): THREE.DataTexture {
   if (cachedFibreTex) return cachedFibreTex
-  const bytes = fibreBytes(FIBRE_SIZE)
+  const bytes = getCachedFibreBytes()
   const rgba = new Uint8Array(FIBRE_SIZE * FIBRE_SIZE * 4)
   for (let i = 0; i < bytes.length; i++) {
     const v = bytes[i]!
@@ -189,13 +196,14 @@ export function getPaperFibreTexture(): THREE.DataTexture {
   tex.generateMipmaps = true
   tex.needsUpdate = true
   cachedFibreTex = tex
+  sharedFibreUniform.value = tex
   return tex
 }
 
 /** Lazy singleton subtle craft-paper bump/roughness DataTexture (derived from fibre tooth). */
 export function getPaperBumpTexture(): THREE.DataTexture {
   if (cachedBumpTex) return cachedBumpTex
-  const bytes = fibreBytes(FIBRE_SIZE)
+  const bytes = getCachedFibreBytes()
   const rgba = new Uint8Array(FIBRE_SIZE * FIBRE_SIZE * 4)
   for (let i = 0; i < bytes.length; i++) {
     // Softer tooth contrast for normal/bump perturbation
@@ -222,6 +230,7 @@ export function disposePaperTextures(): void {
   if (cachedFibreTex) {
     cachedFibreTex.dispose()
     cachedFibreTex = null
+    sharedFibreUniform.value = null
   }
   if (cachedBumpTex) {
     cachedBumpTex.dispose()
@@ -290,7 +299,7 @@ export interface PaperStandeeOptions {
 
 interface PaperLocalUniforms {
   uLocalFibre: { value: number }
-  uFibreScale: { value: number }
+  uInvFibreScale: { value: number }
   uCutEdge: { value: number }
   uLocalWobble: { value: number }
   uIsStandee: { value: number }
@@ -339,7 +348,7 @@ const FRAG_HEADER_PATCH = /* glsl */ `
 uniform sampler2D uPaperFibreTex;
 uniform float uFibreStrength;
 uniform float uLocalFibre;
-uniform float uFibreScale;
+uniform float uInvFibreScale;
 uniform float uCutEdge;
 uniform float uIsStandee;
 uniform vec3 uShadeTint;
@@ -375,11 +384,12 @@ void RE_IndirectDiffuse_Lambert( const in vec3 irradiance, const in vec3 geometr
 
 const FRAG_FINISH_PATCH = /* glsl */ `
 {
-  vec3 pAbsN = abs( normalize( vPaperWorldNormal ) );
+  vec3 pWorldN = normalize( vPaperWorldNormal );
+  vec3 pAbsN = abs( pWorldN );
   vec2 pFibreUV = pAbsN.y >= max( pAbsN.x, pAbsN.z )
     ? vPaperWorldPos.xz
     : ( pAbsN.x >= pAbsN.z ? vPaperWorldPos.zy : vPaperWorldPos.xy );
-  float pFibre = texture2D( uPaperFibreTex, pFibreUV / max( uFibreScale, 0.1 ) ).r;
+  float pFibre = texture2D( uPaperFibreTex, pFibreUV * uInvFibreScale ).r;
   float pGrain = 1.0 + ( pFibre - 0.5 ) * uFibreStrength * uLocalFibre;
 
   float directLum = dot( reflectedLight.directDiffuse, vec3( 0.299, 0.587, 0.114 ) );
@@ -390,11 +400,14 @@ const FRAG_FINISH_PATCH = /* glsl */ `
   vec3 floorCard = min( diffuseColor.rgb, uPaperFloor );
   paperLit = max( paperLit, floorCard ) * pGrain;
 
-  vec3 pViewDir = normalize( vViewPosition );
-  float pRim = pow( 1.0 - saturate( abs( dot( normalize( normal ), pViewDir ) ) ), 3.0 );
-  float pTopBias = uIsStandee > 0.5 ? 0.38 : smoothstep( 0.12, 0.82, vPaperWorldNormal.y );
-  vec3 pCore = vec3( 0.97, 0.94, 0.86 );
-  paperLit = mix( paperLit, mix( paperLit, pCore, 0.68 ), pRim * pTopBias * uCutEdge * 0.45 );
+  if ( uCutEdge > 0.001 ) {
+    vec3 pViewDir = normalize( vViewPosition );
+    float pRimBase = 1.0 - saturate( abs( dot( normalize( normal ), pViewDir ) ) );
+    float pRim = pRimBase * pRimBase * pRimBase;
+    float pTopBias = uIsStandee > 0.5 ? 0.38 : smoothstep( 0.12, 0.82, pWorldN.y );
+    vec3 pCore = vec3( 0.97, 0.94, 0.86 );
+    paperLit = mix( paperLit, mix( paperLit, pCore, 0.68 ), pRim * pTopBias * uCutEdge * 0.45 );
+  }
 
   vec3 emissiveOut = totalEmissiveRadiance * uEmissiveBoost * mix( 1.0, pGrain, 0.32 );
   outgoingLight = paperLit + emissiveOut;
@@ -404,16 +417,17 @@ const FRAG_FINISH_PATCH = /* glsl */ `
 
 function applyPaperShader(mat: THREE.MeshLambertMaterial, local: PaperLocalUniforms): void {
   mat.userData.paperUniforms = local
-  mat.customProgramCacheKey = () => 'paper-lambert-v1'
+  mat.customProgramCacheKey = () => 'paper-lambert-v2'
+  getPaperFibreTexture()
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uPaperFibreTex = { value: getPaperFibreTexture() }
+    shader.uniforms.uPaperFibreTex = sharedFibreUniform
     shader.uniforms.uStopTime = PAPER_UNIFORMS.uStopTime
     shader.uniforms.uFibreStrength = PAPER_UNIFORMS.uFibreStrength
     shader.uniforms.uWobbleStrength = PAPER_UNIFORMS.uWobbleStrength
     shader.uniforms.uShadeTint = PAPER_UNIFORMS.uShadeTint
     shader.uniforms.uPaperFloor = PAPER_UNIFORMS.uPaperFloor
     shader.uniforms.uLocalFibre = local.uLocalFibre
-    shader.uniforms.uFibreScale = local.uFibreScale
+    shader.uniforms.uInvFibreScale = local.uInvFibreScale
     shader.uniforms.uCutEdge = local.uCutEdge
     shader.uniforms.uLocalWobble = local.uLocalWobble
     shader.uniforms.uIsStandee = local.uIsStandee
@@ -439,7 +453,9 @@ export function createPaperSurfaceMaterial(options: PaperSurfaceOptions = {}): T
   if (options.map) configurePixelTexture(options.map)
   if (options.emissiveMap) configurePixelTexture(options.emissiveMap)
 
-  const bumpScale = options.bumpScale ?? (options.map ? 0.012 : 0)
+  // World-space `uPaperFibreTex` already provides crisp paper grain in 1 tap; skip Three.js's
+  // 3-tap screen-derivative bump map unless explicitly requested via `bumpScale > 0`.
+  const bumpScale = options.bumpScale ?? 0
   const mat = new THREE.MeshLambertMaterial({
     map: options.map ?? null,
     color: options.color ?? 0xffffff,
@@ -460,7 +476,7 @@ export function createPaperSurfaceMaterial(options: PaperSurfaceOptions = {}): T
 
   applyPaperShader(mat, {
     uLocalFibre: { value: options.fibreStrength ?? 1.0 },
-    uFibreScale: { value: options.fibreScale ?? 2.4 },
+    uInvFibreScale: { value: 1 / Math.max(0.1, options.fibreScale ?? 2.4) },
     uCutEdge: { value: options.cutEdge ?? 0.35 },
     uLocalWobble: { value: options.wobble ?? 0.0 },
     uIsStandee: { value: 0.0 },
@@ -492,7 +508,7 @@ export function createPaperStandeeMaterial(options: PaperStandeeOptions): THREE.
 
   applyPaperShader(mat, {
     uLocalFibre: { value: options.fibreStrength ?? 0.85 },
-    uFibreScale: { value: options.fibreScale ?? 1.6 },
+    uInvFibreScale: { value: 1 / Math.max(0.1, options.fibreScale ?? 1.6) },
     uCutEdge: { value: options.cutEdge ?? 0.45 },
     uLocalWobble: { value: options.wobble ?? 1.0 },
     uIsStandee: { value: 1.0 },

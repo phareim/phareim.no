@@ -548,6 +548,19 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   indoorGroup.visible = false
 
   let lastPaletteKey = ''
+  // Fast dirty-check caches so stationary/between-beat frames skip redundant transform & material loops.
+  let lastIndoorKind = ''
+  let lastIndoorCols = -1
+  let lastIndoorRows = -1
+  let lastOutLook = ''
+  let lastOutFocusX = NaN
+  let lastOutPoseT = NaN
+  let lastOutSunH = NaN
+  let lastOutNight = NaN
+  let lastOutStars = NaN
+  let lastOutSunAngle = NaN
+  let lastOutTop = ''
+  let lastOutHor = ''
   const tmpColor = new THREE.Color()
   const tmpColor2 = new THREE.Color()
 
@@ -560,6 +573,16 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     const poseT = state.reducedMotion ? 0 : Math.floor(state.time * poses) / poses
 
     if (!isOverworld) {
+      if (
+        state.mapKind === lastIndoorKind &&
+        state.mapCols === lastIndoorCols &&
+        state.mapRows === lastIndoorRows
+      ) {
+        return
+      }
+      lastIndoorKind = state.mapKind
+      lastIndoorCols = state.mapCols
+      lastIndoorRows = state.mapRows
       // Anchor the folded-cardboard theatre box around the room centre
       const cx = state.mapCols * 0.5
       const cz = state.mapRows * 0.5
@@ -580,12 +603,40 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
       return
     }
 
-    // Anchor tightly behind the map's north rim (Z = -0.3), tracking camera focus horizontally with gentle parallax
-    outdoorGroup.position.set(state.focusX, 0, -0.3)
-
     const night = nightOf(state.dayLook)
     const sunH = state.dayLook?.sun ?? 0.12
     const stars = Math.round((state.dayLook?.stars ?? 0.85) * 10) / 10
+    const sunAngle = state.dayLook?.sunAngle ?? 205
+    const lookTag = state.mapLook ?? ''
+    const skyTopRaw = state.dayLook?.skyTop ?? ''
+    const skyHorRaw = state.dayLook?.skyHorizon ?? ''
+
+    if (
+      lookTag === lastOutLook &&
+      Math.abs(state.focusX - lastOutFocusX) < 1e-4 &&
+      poseT === lastOutPoseT &&
+      sunH === lastOutSunH &&
+      night === lastOutNight &&
+      stars === lastOutStars &&
+      sunAngle === lastOutSunAngle &&
+      skyTopRaw === lastOutTop &&
+      skyHorRaw === lastOutHor
+    ) {
+      return
+    }
+    lastOutLook = lookTag
+    lastOutFocusX = state.focusX
+    lastOutPoseT = poseT
+    lastOutSunH = sunH
+    lastOutNight = night
+    lastOutStars = stars
+    lastOutSunAngle = sunAngle
+    lastOutTop = skyTopRaw
+    lastOutHor = skyHorRaw
+
+    // Anchor tightly behind the map's north rim (Z = -0.3), tracking camera focus horizontally with gentle parallax
+    outdoorGroup.position.set(state.focusX, 0, -0.3)
+
     const realm = realmLook(state.mapLook)
     const mood = realm ? MOOD[realm] : null
 
@@ -628,7 +679,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     moonRig.visible = showMoon
     if (!showMoon) {
       const sunNorm = Math.max(0, Math.min(1, (sunH + 0.2) / 1.2))
-      const sunAngleRad = ((state.dayLook?.sunAngle ?? 205) * Math.PI) / 180
+      const sunAngleRad = (sunAngle * Math.PI) / 180
       // Keep the sun clearly framed between the top-left HUD and top-right minimap (on desktop & portrait phones)
       sunRig.position.x = Math.max(-2.6, Math.min(3.4, 2.2 + Math.cos(sunAngleRad) * 1.1))
       sunRig.position.y = lerp(1.38, 1.75, sunNorm)

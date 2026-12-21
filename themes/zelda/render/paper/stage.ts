@@ -16,13 +16,16 @@ import type { Light } from '../tiles'
 import { PAPER_PALETTE, disposePaperTextures, updatePaperClock } from './paperShader'
 
 /** Number of dynamic pooled Three.js PointLights synced to `Picture.lights` each frame. */
-export const MAX_STAGE_LIGHTS = 10
+export const MAX_STAGE_LIGHTS = 6
 
 /** Camera FOV (degrees): moderate telephoto diorama lens so standees & roofs look crafted, not distorted. */
 const STAGE_FOV = 34
 
-/** Maximum render target dimension to keep SwiftShader / mobile GPU fast and sharp. */
-const MAX_BACKING_PX = 1920
+/** Maximum render target dimension to keep SwiftShader / mobile GPUs fast and sharp. */
+const MAX_BACKING_PX = 1440
+
+/** Texel-snapped directional shadow map resolution (44% fewer pixels than 2048² while staying ~84 texels/tile). */
+const SHADOW_MAP_SIZE = 1536
 
 export interface PaperLightingInput {
   ambientHex: string
@@ -96,6 +99,8 @@ export interface PaperStage {
   ): { focusX: number; focusZ: number }
   /** Sync key theatre light, tinted sky/ground fill, shadow frustum, stop-motion clock, and pooled point lights. */
   updateLighting(input: PaperLightingInput): void
+  /** Request a directional shadow map re-render on the next `render()` call. */
+  markShadowDirty(): void
   /** Render the 3D WebGL scene. */
   render(): void
   /**
@@ -144,10 +149,12 @@ export function createPaperStage(): PaperStage {
     depth: true,
     stencil: false,
     powerPreference: 'high-performance',
-    preserveDrawingBuffer: true,
+    preserveDrawingBuffer: false,
   })
   renderer.setPixelRatio(1)
   renderer.shadowMap.enabled = true
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.outputColorSpace = THREE.SRGBColorSpace
   // Keep 8-bit classic palette vibrant and colour-accurate (no ACES desaturation).
@@ -156,6 +163,13 @@ export function createPaperStage(): PaperStage {
 
   const outputCanvas = document.createElement('canvas')
   const outCtx = outputCanvas.getContext('2d')!
+
+  // Pre-baked radial vignette canvas (256×256) rebuilt only when vignette strength changes.
+  const vignetteCanvas = document.createElement('canvas')
+  vignetteCanvas.width = 256
+  vignetteCanvas.height = 256
+  const vignetteCtx = vignetteCanvas.getContext('2d')!
+  let cachedVignetteKey = -1
 
   const scene = new THREE.Scene()
   const bgColor = new THREE.Color('#1a1230')
@@ -176,8 +190,8 @@ export function createPaperStage(): PaperStage {
   // Warm theatre key light casting crisp layered paper shadows.
   const keyLight = new THREE.DirectionalLight('#ffdfb0', 1.55)
   keyLight.castShadow = true
-  keyLight.shadow.mapSize.set(2048, 2048)
-  keyLight.shadow.bias = -0.00045
+  keyLight.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE)
+  keyLight.shadow.bias = -0.0005
   keyLight.shadow.normalBias = 0.025
   keyLight.shadow.camera.near = 2
   keyLight.shadow.camera.far = 90
@@ -192,18 +206,39 @@ export function createPaperStage(): PaperStage {
   const ambientLight = new THREE.AmbientLight('#8e82c4', 0.42)
   scene.add(ambientLight)
 
-  // Pooled dynamic point lights for bonfires, torches, arcade cabinets, lamps, and hero blade.
+  // Pooled dynamic point lights kept permanently `visible = true` so Three.js's active
+  // `NUM_POINT_LIGHTS` macro never changes mid-walk (zero mid-game GLSL shader recompilations!).
   const pointLights: THREE.PointLight[] = []
   for (let i = 0; i < MAX_STAGE_LIGHTS; i++) {
-    const pl = new THREE.PointLight('#ffd23f', 0, 8, 1.5)
+    const pl = new THREE.PointLight('#ffd23f', 0, 0.01, 1.5)
     pl.castShadow = false
-    pl.visible = false
+    pl.visible = true
+    pl.position.set(0, -100, 0)
     scene.add(pl)
     pointLights.push(pl)
   }
 
-  // Reusable light-sorting buffer (avoids per-frame GC churn).
-  const ranked: Array<{ light: Light; score: number }> = []
+  // Reusable zero-allocation light-ranking pool.
+  interface RankedLight { light: Light | null; score: number }
+  const rankedPool: RankedLight[] = Array.from({ length: 64 }, () => ({ light: null, score: 0 }))
+  const ranked: RankedLight[] = []
+
+  // Shadow-map dirty tracking: re-render shadow map on camera move, 12 fps stop-motion beat,
+  // key-light change, or explicit dirty mark — skipping redundant passes on stationary frames.
+  let shadowDirty = true
+  let lastShadowStopTime = -1
+  let lastShadowFocusX = NaN
+  let lastShadowFocusZ = NaN
+  let lastShadowDx = NaN
+  let lastShadowDy = NaN
+  let lastShadowDz = NaN
+  let lastShadowCast = true
+  let lastShadowMapKind = ''
+  let lastShadowMapLook = ''
+
+  function markShadowDirty(): void {
+    shadowDirty = true
+  }
 
   const size = { vw: 320, vh: 200, rw: 640, rh: 400, mult: 2 }
   const focus = { x: 0, z: 0 }
@@ -214,8 +249,8 @@ export function createPaperStage(): PaperStage {
   function resize(vw: number, vh: number, renderScale = 2): void {
     const safeVw = Math.max(1, Math.round(vw))
     const safeVh = Math.max(1, Math.round(vh))
-    // On zoomed mobile portraits `vw` is narrower (~156 logical px); keep backing width crisp (>= ~720 px) up to MAX_BACKING_PX.
-    const minMult = safeVw < 240 ? Math.min(5, Math.ceil(720 / safeVw)) : 1
+    // On zoomed mobile portraits `vw` is narrower (~156 logical px); keep backing width crisp (>= ~600 px) up to MAX_BACKING_PX.
+    const minMult = safeVw < 240 ? Math.min(4, Math.ceil(600 / safeVw)) : 1
     let mult = Math.max(minMult, Math.min(3, renderScale || 2))
     const maxDim = Math.max(safeVw * mult, safeVh * mult)
     if (maxDim > MAX_BACKING_PX) {
@@ -238,6 +273,7 @@ export function createPaperStage(): PaperStage {
     }
     camera.aspect = safeVw / safeVh
     camera.updateProjectionMatrix()
+    shadowDirty = true
   }
 
   function updateCamera(
@@ -363,7 +399,7 @@ export function createPaperStage(): PaperStage {
     const realm = realmLook(mapLook)
     const mood = realm ? MOOD[realm] : null
 
-    updatePaperClock(input.time, {
+    const stopTime = updatePaperClock(input.time, {
       poses: input.poses,
       reducedMotion: input.reducedMotion,
       fibre: input.fibre,
@@ -401,7 +437,7 @@ export function createPaperStage(): PaperStage {
     // Snap shadow target to texel increments using the actual zoomed visible tile span for razor-sharp shadows.
     const activeSpan = Math.max(lastVisibleW, lastVisibleZ)
     const frustumHalf = Math.max(8.5, Math.min(18, activeSpan * 0.62))
-    const texelWorld = (frustumHalf * 2) / 2048
+    const texelWorld = (frustumHalf * 2) / SHADOW_MAP_SIZE
     const snapX = Math.round(focusX / texelWorld) * texelWorld
     const snapZ = Math.round(focusZ / texelWorld) * texelWorld
     void viewTilesW
@@ -418,8 +454,34 @@ export function createPaperStage(): PaperStage {
       sc.top = frustumHalf
       sc.bottom = -frustumHalf
       sc.updateProjectionMatrix()
+      shadowDirty = true
     }
-    keyLight.castShadow = shadowStr > 0.02
+    const castNow = shadowStr > 0.02
+    keyLight.castShadow = castNow
+
+    const lookTag = mapLook ?? ''
+    if (
+      stopTime !== lastShadowStopTime ||
+      Math.abs(focusX - lastShadowFocusX) > 0.002 ||
+      Math.abs(focusZ - lastShadowFocusZ) > 0.002 ||
+      Math.abs(dx - lastShadowDx) > 0.05 ||
+      Math.abs(dy - lastShadowDy) > 0.05 ||
+      Math.abs(dz - lastShadowDz) > 0.05 ||
+      castNow !== lastShadowCast ||
+      mapKind !== lastShadowMapKind ||
+      lookTag !== lastShadowMapLook
+    ) {
+      shadowDirty = true
+      lastShadowStopTime = stopTime
+      lastShadowFocusX = focusX
+      lastShadowFocusZ = focusZ
+      lastShadowDx = dx
+      lastShadowDy = dy
+      lastShadowDz = dz
+      lastShadowCast = castNow
+      lastShadowMapKind = mapKind
+      lastShadowMapLook = lookTag
+    }
 
     // Key light colour & intensity
     if (isOverworld) {
@@ -476,37 +538,66 @@ export function createPaperStage(): PaperStage {
       ambientLight.intensity = darkRoom ? 0.42 : 0.56
     }
 
-    // 4. Sync pooled point lights to brightest & nearest `Picture.lights`
+    // 4. Sync pooled point lights to brightest & nearest `Picture.lights` (zero allocations, constant `visible = true`)
     ranked.length = 0
+    const maxDist = activeSpan * 0.75 + 4
+    let poolIdx = 0
     for (let i = 0; i < lights.length; i++) {
       const l = lights[i]!
       if (l.a <= 0.01 || l.r <= 0.1) continue
-      const d = Math.hypot(l.x - focusX, l.y - focusZ)
-      if (d > activeSpan * 0.75 + l.r + 4) continue
+      const dxL = l.x - focusX
+      const dzL = l.y - focusZ
+      const maxR = maxDist + l.r
+      if (dxL * dxL + dzL * dzL > maxR * maxR) continue
+      const d = Math.hypot(dxL, dzL)
       const score = (l.a * Math.min(8, l.r)) / (1 + d * 0.18)
-      ranked.push({ light: l, score })
+      let entry = rankedPool[poolIdx]
+      if (!entry) {
+        entry = { light: null, score: 0 }
+        rankedPool.push(entry)
+      }
+      entry.light = l
+      entry.score = score
+      ranked.push(entry)
+      poolIdx++
     }
-    ranked.sort((a, b) => b.score - a.score)
+    if (ranked.length > 1) ranked.sort((a, b) => b.score - a.score)
 
     const count = Math.min(MAX_STAGE_LIGHTS, ranked.length)
     for (let i = 0; i < MAX_STAGE_LIGHTS; i++) {
       const pl = pointLights[i]!
       if (i < count) {
-        const l = ranked[i]!.light
-        pl.visible = true
+        const l = ranked[i]!.light!
         pl.color.set(l.color)
         pl.position.set(l.x, 0.65 + (l.z ?? 0), l.y)
         pl.distance = Math.max(3.2, l.r * 1.45)
         pl.intensity = Math.min(4.2, l.a * (l.fire ? 2.8 : 2.1))
-      } else {
-        pl.visible = false
+      } else if (pl.intensity !== 0) {
         pl.intensity = 0
+        pl.distance = 0.01
+        pl.position.set(0, -100, 0)
       }
     }
   }
 
   function render(): void {
+    if (shadowDirty) {
+      renderer.shadowMap.needsUpdate = true
+      shadowDirty = false
+    }
     renderer.render(scene, camera)
+  }
+
+  function ensureVignetteTexture(paperVignette: number): void {
+    const key = Math.round(paperVignette * 100)
+    if (key === cachedVignetteKey) return
+    cachedVignetteKey = key
+    vignetteCtx.clearRect(0, 0, 256, 256)
+    const grad = vignetteCtx.createRadialGradient(128, 128, 102, 128, 128, 181)
+    grad.addColorStop(0, 'rgba(22, 14, 38, 0)')
+    grad.addColorStop(1, `rgba(22, 14, 38, ${Math.min(0.45, paperVignette * 0.24)})`)
+    vignetteCtx.fillStyle = grad
+    vignetteCtx.fillRect(0, 0, 256, 256)
   }
 
   function composite(
@@ -521,14 +612,10 @@ export function createPaperStage(): PaperStage {
     outCtx.drawImage(renderer.domElement, 0, 0, rw, rh)
 
     if (paperVignette > 0.01) {
-      const cx = rw * 0.5
-      const cy = rh * 0.5
-      const outerR = Math.hypot(cx, cy)
-      const grad = outCtx.createRadialGradient(cx, cy, outerR * 0.56, cx, cy, outerR)
-      grad.addColorStop(0, 'rgba(22, 14, 38, 0)')
-      grad.addColorStop(1, `rgba(22, 14, 38, ${Math.min(0.45, paperVignette * 0.24)})`)
-      outCtx.fillStyle = grad
-      outCtx.fillRect(0, 0, rw, rh)
+      ensureVignetteTexture(paperVignette)
+      outCtx.imageSmoothingEnabled = true
+      outCtx.drawImage(vignetteCanvas, 0, 0, rw, rh)
+      outCtx.imageSmoothingEnabled = false
     }
 
     if (drawOverlay) {
@@ -583,6 +670,7 @@ export function createPaperStage(): PaperStage {
     resize,
     updateCamera,
     updateLighting,
+    markShadowDirty,
     render,
     composite,
     projectToScene,

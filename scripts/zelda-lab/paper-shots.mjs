@@ -350,10 +350,13 @@ try {
       '08b Mobile expanded LookPill is a single horizontal row',
       `bar=${JSON.stringify(opened?.barSize)}`)
 
-    if (!(await M.inspectPage())?.lookOpen) {
-      await M.clickCenter('button.zelda-look-pill', true)
+    // Ensure fresh 2.4s auto-tuck window after screenshot, then tap 8-BIT chip
+    if ((await M.inspectPage())?.lookOpen) {
+      await M.clickCenter('button.zelda-look-chip--active', true)
       await mobile.sleep(150)
     }
+    await M.clickCenter('button.zelda-look-pill', true)
+    await mobile.sleep(150)
     await M.clickCenter('button.zelda-look-chip:first-child', true)
     await mobile.sleep(1200)
     const switched = await M.inspectPage()

@@ -82,16 +82,22 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
 
   // Lightweight state diff trackers to trigger 3D cut-paper confetti bursts on gameplay events.
   let prevMapVersion = -1
+  let prevFlagsVersion = -1
   let prevTiles: TileChar[] = []
   const enemySnap = new Map<Enemy, { hp: number; dead: boolean }>()
   const seenBlasts = new WeakSet<object>()
   const openedChests = new Set<string>()
   let wasSwinging = false
   let wasRolling = false
+  const filteredItems: import('../renderer').SceneItem[] = []
+  const nudgeVec = { x: 0, y: 0 }
+  const heroFocusBuf = { x: 0, y: 0 }
+  const finishBuf: Finish = { scanlines: 0, bloom: 0, vignette: 0 }
 
   function resetTrackers(s: GameState): void {
     activeMapId = s.map.id
     prevMapVersion = s.map.version
+    prevFlagsVersion = s.flagsVersion ?? 0
     prevTiles = s.map.tiles.slice()
     enemySnap.clear()
     for (const e of s.map.enemies) {
@@ -151,16 +157,20 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       prevTiles = m.tiles.slice()
     }
 
-    // 3. Newly opened chests
-    const info = mapInfo(world, m.id)
-    for (const [idx, ch] of info.chests) {
-      const flag = `chest:${ch.id}`
-      if (!openedChests.has(flag) && s.flags[flag]) {
-        openedChests.add(flag)
-        const col = idx % m.w
-        const row = Math.floor(idx / m.w)
-        const ey = terrain.getGroundElevation(col + 0.5, row + 0.5)
-        confetti.spawn(col + 0.5, row + 0.5, ey + 0.6, '#ffd23f', 20, 'chest')
+    // 3. Newly opened chests (only scan when flags actually changed!)
+    const fv = s.flagsVersion ?? 0
+    if (fv !== prevFlagsVersion) {
+      prevFlagsVersion = fv
+      const info = mapInfo(world, m.id)
+      for (const [idx, ch] of info.chests) {
+        const flag = `chest:${ch.id}`
+        if (!openedChests.has(flag) && s.flags[flag]) {
+          openedChests.add(flag)
+          const col = idx % m.w
+          const row = Math.floor(idx / m.w)
+          const ey = terrain.getGroundElevation(col + 0.5, row + 0.5)
+          confetti.spawn(col + 0.5, row + 0.5, ey + 0.6, '#ffd23f', 20, 'chest')
+        }
       }
     }
 
@@ -250,14 +260,21 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       nudgeX += (Math.random() - 0.5) * amp
       nudgeY += (Math.random() - 0.5) * amp
     }
-    const heroFocus = ui.cam || ui.attract || s.hero.x <= -10 ? undefined : { x: s.hero.x, y: s.hero.y }
+    nudgeVec.x = nudgeX
+    nudgeVec.y = nudgeY
+    let heroFocus: { x: number; y: number } | undefined
+    if (!ui.cam && !ui.attract && s.hero.x > -10) {
+      heroFocusBuf.x = s.hero.x
+      heroFocusBuf.y = s.hero.y
+      heroFocus = heroFocusBuf
+    }
     const { focusX, focusZ } = stage.updateCamera(
       cf.x,
       cf.y,
       viewTilesW,
       viewTilesH,
       k,
-      { x: nudgeX, y: nudgeY },
+      nudgeVec,
       kind,
       m.w,
       m.h,
@@ -285,11 +302,20 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     const allItems = kit.queue(standees.scratchContext, s, ui, qx, qy, qw, qh, lights, standees.flatContext)
     queueEightOverlays(standees.scratchContext, s, def, qx, qy, time, reduced, allItems)
 
-    // In multi-room dungeons, clip standees to the active camera room(s) so neighbouring rooms stay hidden.
+    // In multi-room dungeons, clip standees to the active camera room(s) using a reused buffer.
     let items = allItems
     if (roomed(kind)) {
-      const rooms: Rect[] = s.scroll ? [s.scroll.from, s.scroll.to] : [s.zone]
-      items = allItems.filter((it) => rooms.some((z) => withinRect(z, it.x, it.ay ?? it.y, 1.0)))
+      filteredItems.length = 0
+      const z0 = s.scroll ? s.scroll.from : s.zone
+      const z1 = s.scroll ? s.scroll.to : null
+      for (let i = 0; i < allItems.length; i++) {
+        const it = allItems[i]!
+        const iy = it.ay ?? it.y
+        if (withinRect(z0, it.x, iy, 1.0) || (z1 && withinRect(z1, it.x, iy, 1.0))) {
+          filteredItems.push(it)
+        }
+      }
+      items = filteredItems
     }
 
     // 4. Update die-cut 8-bit paper-doll standees & 3D confetti bursts.
@@ -362,11 +388,10 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
 
     const f0 = kit.finish('classic')
     const f1 = kit.finish('paper')
-    const finish: Finish = {
-      scanlines: f0.scanlines + (0 - f0.scanlines) * k,
-      bloom: f0.bloom + (f1.bloom - f0.bloom) * k,
-      vignette: f0.vignette + (f1.vignette - f0.vignette) * k,
-    }
+    finishBuf.scanlines = f0.scanlines + (0 - f0.scanlines) * k
+    finishBuf.bloom = f0.bloom + (f1.bloom - f0.bloom) * k
+    finishBuf.vignette = f0.vignette + (f1.vignette - f0.vignette) * k
+    const finish = finishBuf
 
     let fade = 0
     const outCanvas = stage.composite((ctx) => {

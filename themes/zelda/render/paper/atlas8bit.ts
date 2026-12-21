@@ -4,23 +4,25 @@
  *
  * Reuses `phareim.no`'s real `classic` 8-bit painters (`createTileLayer`,
  * `updateTileLayer`, `paintField`, `drawLiveTiles`, `drawDecals`, `drawFloorMarks`)
- * so every map — Portal Town, Arcade, VIP Hall, Petter's House, Library, Coast,
- * Wildwood, all 7 frontier lands, and all dungeons — renders with crisp 16 px/tile
- * `NearestFilter` pixel artwork and zero per-frame GPU texture allocations.
+ * with strict dirty-rect tracking, static decal baking, viewport-culled live cutout
+ * frame fingerprinting, compact power-of-two cutout atlas sizing, and zero redundant
+ * `getImageData` readbacks or `texImage2D` uploads on idle/unchanged beats.
  */
 import * as THREE from 'three'
 import type { GameState, MapDef, MapKind, MapState, TileChar, World } from '../../types'
 import { TILE } from '../../types'
-import { isRamp, mapInfo, raised, terrainRise } from '../../engine/index'
+import { crystalAt, has, isRamp, mapInfo, puzzleInfo, raised, terrainRise } from '../../engine/index'
 import { blockUp, isViewBlock } from '../../world/tiles'
 import { isTube } from '../../world/tubes'
+import { GLYPH_H, textWidth } from '../../../base/pixel/font'
 import { atlasBeyond, beyondTile } from '../beyond'
-import { drawDecals } from '../decals'
+import { DECAL_COLOR, drawDecals } from '../decals'
 import { exitTiles } from '../exits'
 import { drawFloorMarks } from '../floorMarks'
 import { makeCanvas } from '../sheet'
 import { standIns, standsIn } from '../standIns'
 import { isTerrainChar, setTerrainPaint } from '../terrain'
+import { TONES } from '../tones'
 import {
   createTileLayer,
   drawLiveTiles,
@@ -73,7 +75,7 @@ export interface CutoutSlot {
   /** Atlas pixel coordinates (top-left of the cell in `cutoutCanvas`). */
   ax: number
   ay: number
-  /** Cell dimensions in pixels (always `CELL_W × CELL_H`). */
+  /** Cell dimensions in pixels (always `CUTOUT_CELL_W × CUTOUT_CELL_H`). */
   aw: number
   ah: number
   /** Normalized UV rect (for Three.js flipY=true CanvasTexture). */
@@ -90,6 +92,10 @@ export interface CutoutSlot {
   flushEdges: boolean
   /** Height scale tweak (e.g. trees slightly taller, stools shorter). */
   scaleH: number
+  /** Last painted animation frame key for live slots (skips redundant raster + readbacks). */
+  lastFrameKey: string
+  /** True if an overworld torch tile sits on beach sand (animated tiki flame vs static lamp head). */
+  onBeachSand: boolean
 }
 
 /** Placement of one standing tile cutout in the world. */
@@ -100,6 +106,30 @@ export interface TileCutoutInstance {
   slot: CutoutSlot
   /** True if hidden while a push block/mirror is actively sliding (`m.moving`). */
   hideWhenMoving: boolean
+}
+
+interface PxRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+interface DecalMeta {
+  index: number
+  letterCount: number
+  period: number
+  /** Pixel rect on `archCanvas` / `emissiveCanvas` (clamped to canvas). */
+  rect: PxRect
+  /** Tile bounds for viewport culling. */
+  tx0: number
+  ty0: number
+  tx1: number
+  ty1: number
+  color: string
+  rad: number
+  spots: Array<{ x: number; y: number }>
+  lastState: number
 }
 
 /** Padded pixel cell for die-cut tile cutouts: 20×30 inside a 24×32 slot. */
@@ -135,8 +165,17 @@ const LIVE_STANDING_TILES = new Set<TileChar>([
   'β', 'ρ', 'ξ', 'Λ', '▣', '▤', '▥', '▦', '▧',
 ])
 
+/** Flat ground tiles that actually paint pixels in `drawLiveTiles` / `drawLabLive` / `drawPuzzleLive`. */
+const FLAT_LIVE_TILES = new Set<TileChar>(['_', '{', 'α', 'θ', 'η', 'σ', 'P', 'C', '□', '◇'])
+
 /** Tiles that join horizontally into a continuous piece (no cream rim on joined sides). */
 const RUN_TILES = new Set<TileChar>(['[', '(', 'w', 'n', 'q', 'F', '¤'])
+
+function nextPow2(n: number): number {
+  let p = 32
+  while (p < n) p <<= 1
+  return p
+}
 
 function makeNearestTexture(canvas: HTMLCanvasElement, srgb = true): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas)
@@ -200,10 +239,8 @@ function findBuildings(m: MapState, kind: MapKind): BuildingBox[] {
     for (let x = 0; x < w; x++) {
       const idx = y * w + x
       if (used[idx] || !isB(x, y)) continue
-      // Extend east as far as contiguous unused building cells go.
       let x1 = x
       while (x1 + 1 < w && !used[y * w + (x1 + 1)] && isB(x1 + 1, y)) x1++
-      // Extend south while the full horizontal span [x .. x1] consists of unused building cells.
       let y1 = y
       outer: while (y1 + 1 < h) {
         for (let cx = x; cx <= x1; cx++) {
@@ -227,39 +264,72 @@ function findBuildings(m: MapState, kind: MapKind): BuildingBox[] {
   return boxes
 }
 
+/** Classify whether an RGB pixel should glow on the emissive cutout mask. */
+function isEmissiveRgb(r: number, g: number, b: number): boolean {
+  const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b)
+  const minC = r < g ? (r < b ? r : b) : (g < b ? g : b)
+  const sat = maxC > 0 ? (maxC - minC) / maxC : 0
+  if (r >= 235 && g >= 165 && b <= 130) return true // warm gold window / torch core
+  if (r >= 220 && b >= 120 && g <= 110) return true // neon magenta
+  if (b >= 220 && g >= 210 && r <= 140) return true // neon cyan
+  if (g >= 230 && r >= 150 && b <= 110) return true // neon lime
+  if (r >= 240 && g >= 110 && b <= 90) return true // hot flame / red glow
+  if (r >= 245 && g >= 245 && b >= 245 && sat < 0.08) return true // bright white tube core
+  return false
+}
+
+// Reusable scratch buffers for `bakePaperCutoutCell` (zero per-slot allocations!).
+const cellSolidBuf = new Uint8Array(CUTOUT_CELL_W * CUTOUT_CELL_H)
+
 /**
- * Add a crisp 1 px scissor-cut craft-paper border (`#f6efe2`) around opaque pixels
- * inside a cell rectangle `(ax, ay, aw, ah)` of a 2D canvas, without touching pixels
- * outside the cell. Also strips semi-transparent classic drop-shadow smudges under
- * the object so real 3D Three.js shadows do the grounding cleanly.
+ * Single-readback paper cutout + emissive processor:
+ * Reads `srcG` ONCE (`CUTOUT_CELL_W × CUTOUT_CELL_H`), strips faint 2D ground shadows,
+ * adds the crisp 1 px cream scissor-cut craft-paper border (`#f6efe2`), and writes both
+ * the colour slot (`cutoutCtx`) and glowing emissive mask (`emissiveCtx`) in one pass.
  */
-function applyPaperCutoutBorder(
-  g: CanvasRenderingContext2D,
+function bakePaperCutoutCell(
+  srcG: CanvasRenderingContext2D,
+  cutoutG: CanvasRenderingContext2D,
+  emissiveG: CanvasRenderingContext2D,
   ax: number,
   ay: number,
-  aw: number,
-  ah: number,
   flushLeft: boolean,
   flushRight: boolean,
+  emissiveImgScratch: ImageData,
 ): void {
-  const img = g.getImageData(ax, ay, aw, ah)
+  const aw = CUTOUT_CELL_W
+  const ah = CUTOUT_CELL_H
+  const img = srcG.getImageData(0, 0, aw, ah)
   const d = img.data
-  // Step 1: Drop faint classic 2D ground shadows (alpha < 180) so die-cut cards stay razor sharp.
-  const solid = new Uint8Array(aw * ah)
-  for (let i = 0; i < aw * ah; i++) {
-    const a = d[i * 4 + 3]!
+  const ed = emissiveImgScratch.data
+  ed.fill(0)
+
+  const total = aw * ah
+  for (let i = 0; i < total; i++) {
+    const p = i * 4
+    const a = d[p + 3]!
     if (a >= 180) {
-      d[i * 4 + 3] = 255
-      solid[i] = 1
+      d[p + 3] = 255
+      cellSolidBuf[i] = 1
+      const r = d[p]!
+      const g = d[p + 1]!
+      const b = d[p + 2]!
+      if (isEmissiveRgb(r, g, b)) {
+        ed[p] = r
+        ed[p + 1] = g
+        ed[p + 2] = b
+        ed[p + 3] = 255
+      }
     } else {
-      d[i * 4] = 0
-      d[i * 4 + 1] = 0
-      d[i * 4 + 2] = 0
-      d[i * 4 + 3] = 0
+      d[p] = 0
+      d[p + 1] = 0
+      d[p + 2] = 0
+      d[p + 3] = 0
+      cellSolidBuf[i] = 0
     }
   }
 
-  // Step 2: 1 px cream paper outline around solid pixels (respecting flush run edges).
+  // 1 px cream scissor-cut border around solid pixels (respecting flush horizontal runs).
   const cr = 0xf6
   const cg = 0xef
   const cb = 0xe2
@@ -267,18 +337,18 @@ function applyPaperCutoutBorder(
   const bg = 0xd4
   const bb = 0xc0
   for (let y = 0; y < ah; y++) {
+    const rowOff = y * aw
     for (let x = 0; x < aw; x++) {
-      const idx = y * aw + x
-      if (solid[idx]) continue
+      const idx = rowOff + x
+      if (cellSolidBuf[idx]) continue
       if (flushLeft && x < CUTOUT_PAD_X) continue
       if (flushRight && x >= CUTOUT_PAD_X + T) continue
-      const nUp = y > 0 && solid[(y - 1) * aw + x] === 1
-      const nDn = y + 1 < ah && solid[(y + 1) * aw + x] === 1
-      const nLt = x > 0 && solid[y * aw + (x - 1)] === 1
-      const nRt = x + 1 < aw && solid[y * aw + (x + 1)] === 1
+      const nUp = y > 0 && cellSolidBuf[idx - aw] === 1
+      const nDn = y + 1 < ah && cellSolidBuf[idx + aw] === 1
+      const nLt = x > 0 && cellSolidBuf[idx - 1] === 1
+      const nRt = x + 1 < aw && cellSolidBuf[idx + 1] === 1
       if (nUp || nDn || nLt || nRt) {
         const p = idx * 4
-        // Slightly warmer/shaded craft-paper cut edge on the lower lip for paper thickness.
         const bottomLip = nUp && !nDn
         d[p] = bottomLip ? br : cr
         d[p + 1] = bottomLip ? bg : cg
@@ -287,10 +357,12 @@ function applyPaperCutoutBorder(
       }
     }
   }
-  g.putImageData(img, ax, ay)
+
+  cutoutG.putImageData(img, ax, ay)
+  emissiveG.putImageData(emissiveImgScratch, ax, ay)
 }
 
-/** Extract bright neon / warm-glow pixels from a source rect onto an emissive canvas. */
+/** Extract bright neon / warm-glow pixels from a source rect onto an emissive canvas (used on static bake / live M,X). */
 function copyEmissivePixels(
   srcG: CanvasRenderingContext2D,
   dstG: CanvasRenderingContext2D,
@@ -307,22 +379,11 @@ function copyEmissivePixels(
   const dd = dst.data
   for (let i = 0; i < w * h; i++) {
     const p = i * 4
-    const a = sd[p + 3]!
-    if (a < 180) continue
+    if (sd[p + 3]! < 180) continue
     const r = sd[p]!
     const g = sd[p + 1]!
     const b = sd[p + 2]!
-    // Skip cream paper core & muted stone/wood; keep bright warm windows, flames, neon pink/cyan/gold/lime!
-    const maxC = Math.max(r, g, b)
-    const minC = Math.min(r, g, b)
-    const sat = maxC > 0 ? (maxC - minC) / maxC : 0
-    const isWindowGold = r >= 235 && g >= 165 && b <= 130
-    const isNeonMagenta = r >= 220 && b >= 120 && g <= 110
-    const isNeonCyan = b >= 220 && g >= 210 && r <= 140
-    const isNeonLime = g >= 230 && r >= 150 && b <= 110
-    const isHotFlame = r >= 240 && g >= 110 && b <= 90
-    const isBrightWhiteTube = r >= 245 && g >= 245 && b >= 245 && sat < 0.08
-    if (isWindowGold || isNeonMagenta || isNeonCyan || isNeonLime || isHotFlame || isBrightWhiteTube) {
+    if (isEmissiveRgb(r, g, b)) {
       dd[p] = r
       dd[p + 1] = g
       dd[p + 2] = b
@@ -330,6 +391,64 @@ function copyEmissivePixels(
     }
   }
   dstG.putImageData(dst, dx, dy)
+}
+
+/** Precompute static pixel bounds & light spots for `def.decals` matching `decals.ts`. */
+function buildDecalMeta(def: MapDef, mapPxW: number, mapPxH: number): DecalMeta[] {
+  const decals = def.decals
+  if (!decals || decals.length === 0) return []
+  const PAD = 3
+  const out: DecalMeta[] = []
+  decals.forEach((d, i) => {
+    const scale = Math.max(1, d.scale ?? 2)
+    const upper = d.text.toUpperCase()
+    let letterCount = 0
+    for (let k = 0; k < upper.length; k++) if (upper[k] !== ' ') letterCount++
+    const period = 6 + hash2(i, letterCount, 5) * 5
+    const w = textWidth(upper) * scale
+    const h = GLYPH_H * scale
+    const x = Math.round(d.x * T - (d.align === 'center' ? w / 2 : 0))
+    const y = Math.round(d.y * T)
+    const rx0 = Math.max(0, x - PAD)
+    const ry0 = Math.max(0, y - PAD)
+    const rx1 = Math.min(mapPxW, x + w + PAD)
+    const ry1 = Math.min(mapPxH, y + h + PAD)
+    const color = d.tone ? TONES[d.tone] : DECAL_COLOR
+    const rad = 0.9 + scale * 0.35
+    const step = Math.max(10, scale * 9)
+    const n = Math.max(1, Math.round(w / step))
+    const spots: Array<{ x: number; y: number }> = []
+    for (let j = 0; j < n; j++) {
+      spots.push({ x: (x + ((j + 0.5) / n) * w) / T, y: (y + h / 2) / T })
+    }
+    out.push({
+      index: i,
+      letterCount,
+      period,
+      rect: { x: rx0, y: ry0, w: Math.max(0, rx1 - rx0), h: Math.max(0, ry1 - ry0) },
+      tx0: Math.floor(rx0 / T),
+      ty0: Math.floor(ry0 / T),
+      tx1: Math.floor(Math.max(0, rx1 - 1) / T),
+      ty1: Math.floor(Math.max(0, ry1 - 1) / T),
+      color,
+      rad,
+      spots,
+      lastState: 0,
+    })
+  })
+  return out
+}
+
+/** Exact flicker state matching `decals.ts:260-271`: `0` when all letters lit, `letter + 1` when stuttering dark. */
+function decalFlickerState(dm: DecalMeta, t: number, reduced: boolean): { state: number; breathe: number } {
+  if (reduced || dm.letterCount === 0) return { state: 0, breathe: 1 }
+  const k = Math.floor(t / dm.period)
+  const into = t - k * dm.period
+  const breathe = 0.93 + 0.05 * Math.sin(t * 2.1 + dm.index) + 0.02 * Math.sin(t * 17 + dm.index * 3)
+  if (into > 0.45) return { state: 0, breathe }
+  const letter = Math.floor(hash2(k, dm.index, 9) * dm.letterCount)
+  const dark = Math.floor(into * 22) % 3 !== 1
+  return { state: dark ? letter + 1 : 0, breathe }
 }
 
 export interface PaperMapAtlas {
@@ -386,8 +505,15 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   const mapPxH = rows * T
   const near = atlasBeyond(world, m.id)
   const ownExits = exitTiles(world, m.id)
+  const decalMetas = buildDecalMeta(def, mapPxW, mapPxH)
+  const hasStaticFloorMarks =
+    info.stands.length > 0 ||
+    info.lends.length > 0 ||
+    def.id === 'lighthouse' ||
+    def.id === 'exam' ||
+    def.id === 'supply'
 
-  // 1. Reuse phareim.no's official `classic` base tile layer.
+  // 1. Official `classic` base tile layer + static/live ground canvases.
   const baseLayer: TileLayer = createTileLayer(world, m, 'base', false)
   const groundStaticCanvas = makeCanvas(mapPxW, mapPxH)
   const groundStaticCtx = groundStaticCanvas.getContext('2d')!
@@ -397,10 +523,14 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   const groundCtx = groundCanvas.getContext('2d')!
   groundCtx.imageSmoothingEnabled = false
 
-  // 2. Spotless architecture canvas (walls, cliffs, buildings, doors, raised terrain) with zero overhang bleed.
+  // 2. Spotless architecture canvases: base (no decals), static (base + lit decals), and live composited.
   const archBaseCanvas = makeCanvas(mapPxW, mapPxH)
   const archBaseCtx = archBaseCanvas.getContext('2d')!
   archBaseCtx.imageSmoothingEnabled = false
+
+  const archStaticCanvas = makeCanvas(mapPxW, mapPxH)
+  const archStaticCtx = archStaticCanvas.getContext('2d')!
+  archStaticCtx.imageSmoothingEnabled = false
 
   const archCanvas = makeCanvas(mapPxW, mapPxH)
   const archCtx = archCanvas.getContext('2d')!
@@ -414,21 +544,26 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   const emissiveCtx = emissiveCanvas.getContext('2d')!
   emissiveCtx.imageSmoothingEnabled = false
 
-  // 3. Packed die-cut tile-standee atlas (1024×1024 holds 1344 24×32 cells — enough for every map).
-  const CUT_W = 1024
-  const CUT_H = 1024
-  const cutoutCanvas = makeCanvas(CUT_W, CUT_H)
+  // 3. Compact die-cut tile-standee atlas (dynamically sized tightly to slot count on bake!).
+  let cutW = 512
+  let cutH = 64
+  const cutoutCanvas = makeCanvas(cutW, cutH)
   const cutoutCtx = cutoutCanvas.getContext('2d')!
   cutoutCtx.imageSmoothingEnabled = false
 
-  const cutoutEmissiveCanvas = makeCanvas(CUT_W, CUT_H)
+  const cutoutEmissiveCanvas = makeCanvas(cutW, cutH)
   const cutoutEmissiveCtx = cutoutEmissiveCanvas.getContext('2d')!
   cutoutEmissiveCtx.imageSmoothingEnabled = false
 
-  // Scratch canvas for painting one live tile cleanly before copying into a cutout slot.
+  // Scratch canvas for painting one cutout cell cleanly (`willReadFrequently` optimizes software readback).
   const scratchCanvas = makeCanvas(CUTOUT_CELL_W, CUTOUT_CELL_H)
-  const scratchCtx = scratchCanvas.getContext('2d')!
+  const scratchCtx = scratchCanvas.getContext('2d', { willReadFrequently: true })!
   scratchCtx.imageSmoothingEnabled = false
+  const emissiveImgScratch = cutoutEmissiveCtx.createImageData(CUTOUT_CELL_W, CUTOUT_CELL_H)
+
+  // Tiny 1×1 dummy canvas strictly for collecting visible tile lights without touching GPU textures.
+  const lightDummyCanvas = makeCanvas(1, 1)
+  const lightDummyCtx = lightDummyCanvas.getContext('2d')!
 
   const groundTexture = makeNearestTexture(groundCanvas, true)
   const archTexture = makeNearestTexture(archCanvas, true)
@@ -441,9 +576,19 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   const buildingMask = new Uint8Array(cols * rows)
   const wallMask = new Uint8Array(cols * rows)
   const standeeMask = new Uint8Array(cols * rows)
+  const flatLiveMask = new Uint8Array(cols * rows)
+  const liveArchMask = new Uint8Array(cols * rows)
   let buildings: BuildingBox[] = []
   let cutouts: TileCutoutInstance[] = []
   let liveSlots: CutoutSlot[] = []
+
+  // Dirty-rect tracking so idle frames perform 0 full-canvas wipes & 0 GPU texture uploads!
+  let prevGroundDirtyRect: PxRect | null = null
+  let prevArchDirtyRects: PxRect[] = []
+  let lastFlatLiveKey = ''
+  const scratchLights: Light[] = []
+  const currArchDirtyRects: PxRect[] = []
+  const visibleLiveArchCoords: number[] = []
 
   const atFor = (tx: number, ty: number) => (dx: number, dy: number) => tileAtMap(m, kind, tx + dx, ty + dy, near)
 
@@ -454,6 +599,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     buildingMask.fill(0)
     wallMask.fill(0)
     standeeMask.fill(0)
+    flatLiveMask.fill(0)
+    liveArchMask.fill(0)
     buildings = findBuildings(map, kind)
 
     for (const b of buildings) {
@@ -485,7 +632,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         } else if (t === 'O' || t === 'к') {
           tier = 'pit'
         } else if (t === '=' || t === 'f') {
-          // Pier/bridge boardwalk over water and interior woven rugs sit on the proud plaza/card sheet.
           tier = 'plaza'
         } else {
           const gk = groundKindOf(kind, t, at)
@@ -502,6 +648,10 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         tiers[idx] = tier
         elevations[idx] = TIER_Y[tier] + rise
 
+        if ((buildingMask[idx] || wallMask[idx]) && (t === 'M' || t === 'X')) {
+          liveArchMask[idx] = 1
+        }
+
         // Determine whether this cell hosts a standing tile-layer cutout.
         if (!ownExits.has(idx) && !buildingMask[idx] && !wallMask[idx]) {
           let stands = STANDING_TILES.has(t)
@@ -509,7 +659,13 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
           if (!stands && (t === 'P' || t === 'C') && raised(world, map, x, y)) stands = true
           if (!stands && isViewBlock(t) && blockUp(t, state.view)) stands = true
           if (!stands && sceneryProps?.has(idx) && standsIn(map, idx)) stands = true
-          if (stands) standeeMask[idx] = 1
+          if (stands) {
+            standeeMask[idx] = 1
+          } else if (t !== '~' && t !== 'ω') {
+            if (FLAT_LIVE_TILES.has(t) || (look === 'lab' && t === 'x')) {
+              flatLiveMask[idx] = 1
+            }
+          }
         }
       }
     }
@@ -528,7 +684,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         }
       }
     }
-    // Paint flat-ground objects onto the ground sheet.
     const tileFn = (tx: number, ty: number) => tileAtMap(map, kind, tx, ty, near)
     setTerrainPaint(map, false)
     paintField(
@@ -540,7 +695,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         if (tx < 0 || ty < 0 || tx >= cols || ty >= rows) return false
         const t = map.tiles[ty * cols + tx]!
         if (FLAT_OBJECT_TILES.has(t)) return true
-        // Raised terrain tiles carry their turf/stone/ramp top on the ground texture when stepped.
         if (map.terrain && (isTerrainChar(t) || isTube(t))) return true
         return false
       },
@@ -553,9 +707,16 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       'objects',
     )
     setTerrainPaint(null)
+
+    // Copy static ground into live `groundCanvas` and upload ONCE per map version.
+    groundCtx.clearRect(0, 0, mapPxW, mapPxH)
+    groundCtx.drawImage(groundStaticCanvas, 0, 0)
+    prevGroundDirtyRect = null
+    lastFlatLiveKey = ''
+    groundTexture.needsUpdate = true
   }
 
-  /** Paint clean architecture tiles (buildings, walls, cliffs, doors, raised terrain) into `archBaseCanvas`. */
+  /** Paint clean architecture tiles + static lit decals once per map version. */
   function bakeArchStatic(map: MapState): void {
     archBaseCtx.clearRect(0, 0, mapPxW, mapPxH)
     const tileFn = (tx: number, ty: number) => tileAtMap(map, kind, tx, ty, near)
@@ -575,128 +736,138 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       'objects',
     )
     setTerrainPaint(null)
-    // Extract static lit windows / doorways / dungeon neon strips once per map version (never per frame).
+
+    // Static lit architecture + decals (used for instant dirty-rect restoration & zero-upload idle frames).
+    archStaticCtx.clearRect(0, 0, mapPxW, mapPxH)
+    archStaticCtx.drawImage(archBaseCanvas, 0, 0)
+    const staticDecalFrame = { t: 0, reduced: true, maxW: mapPxW }
+    scratchLights.length = 0
+    drawDecals(archStaticCtx, def.decals, 0, 0, mapPxW, mapPxH, staticDecalFrame, scratchLights)
+
+    // Static emissive (lit windows/doors/neon trims + lit full-colour decals) baked ONCE per map version.
     emissiveStaticCtx.clearRect(0, 0, mapPxW, mapPxH)
     copyEmissivePixels(archBaseCtx, emissiveStaticCtx, 0, 0, mapPxW, mapPxH)
+    scratchLights.length = 0
+    drawDecals(emissiveStaticCtx, def.decals, 0, 0, mapPxW, mapPxH, staticDecalFrame, scratchLights)
+
+    // Copy static into live canvases and upload ONCE.
+    archCtx.clearRect(0, 0, mapPxW, mapPxH)
+    archCtx.drawImage(archStaticCanvas, 0, 0)
+    emissiveCtx.clearRect(0, 0, mapPxW, mapPxH)
+    emissiveCtx.drawImage(emissiveStaticCanvas, 0, 0)
+    prevArchDirtyRects = []
+    for (const dm of decalMetas) dm.lastState = 0
+    archTexture.needsUpdate = true
+    emissiveTexture.needsUpdate = true
   }
 
-  /** Pack all standing tile cutouts into `cutoutCanvas` (deduplicated static slots + dedicated live slots). */
-  function bakeCutoutAtlas(state: GameState): void {
-    const map = state.map
-    cutoutCtx.clearRect(0, 0, CUT_W, CUT_H)
-    cutoutEmissiveCtx.clearRect(0, 0, CUT_W, CUT_H)
-    cutouts = []
-    liveSlots = []
-
-    const colsPerRow = Math.floor(CUT_W / CUTOUT_CELL_W)
-    const maxSlots = colsPerRow * Math.floor(CUT_H / CUTOUT_CELL_H)
-    const staticCache = new Map<string, CutoutSlot>()
-    let nextSlot = 0
-
-    const allocSlot = (
-      live: boolean,
-      tx: number,
-      ty: number,
-      flushEdges: boolean,
-      scaleH: number,
-    ): CutoutSlot | null => {
-      if (nextSlot >= maxSlots) return null
-      const si = nextSlot++
-      const sx = (si % colsPerRow) * CUTOUT_CELL_W
-      const sy = Math.floor(si / colsPerRow) * CUTOUT_CELL_H
-      // Flip Y for Three.js CanvasTexture (flipY = true).
-      const u0 = sx / CUT_W
-      const u1 = (sx + CUTOUT_CELL_W) / CUT_W
-      const v1 = 1 - sy / CUT_H
-      const v0 = 1 - (sy + CUTOUT_CELL_H) / CUT_H
-      return { ax: sx, ay: sy, aw: CUTOUT_CELL_W, ah: CUTOUT_CELL_H, u0, v0, u1, v1, live, tx, ty, flushEdges, scaleH }
-    }
-
-    const sceneryProps = map.scenery ? standIns(world, map.id) : null
-    // Create a temporary one-off objects layer only if this map has frontier standIn scenery.
-    const sceneryLayer = sceneryProps && sceneryProps.size > 0 ? createTileLayer(world, map, 'objects', false) : null
-
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < cols; x++) {
-        const idx = y * cols + x
-        if (!standeeMask[idx]) continue
-        const t = map.tiles[idx]!
-        const isLive = LIVE_STANDING_TILES.has(t) || (look === 'lab' && (t === 'I' || t === 'M' || t === 'S'))
-        const isSceneryOnly = !STANDING_TILES.has(t) && !(t === 'M' && kind !== 'overworld') && t !== 'P' && t !== 'C' && !isViewBlock(t)
-
-        const at = atFor(x, y)
-        const flushLeft = RUN_TILES.has(t) && at(-1, 0) === t
-        const flushRight = RUN_TILES.has(t) && at(1, 0) === t
-        const flushEdges = flushLeft || flushRight
-        const scaleH =
-          t === 'T' ? 1.25
-            : t === 'i' ? 0.85
-              : t === '*' || t === 'o' || t === 'ô' || t === 'r' ? 0.92
-                : 1.0
-
-        let slot: CutoutSlot | null = null
-        if (!isLive && !isSceneryOnly) {
-          // Deduplicate static cutouts by visual signature!
-          let key: string
-          if (t === 'T') {
-            // Preserve the two canopy moods (teal vs moonlit violet) + 4 subtle leaf variants,
-            // while painting each tree as an individual round die-cut paper crown!
-            const moon = hash2(Math.floor(x / 6), Math.floor(y / 6), 7) > (look === 'wild' ? 0.4 : 0.56) ? 1 : 0
-            key = `T:${moon}:${(x * 3 + y * 5) & 3}`
-          } else if (RUN_TILES.has(t)) {
-            key = `${t}:${flushLeft ? 1 : 0}:${flushRight ? 1 : 0}:${t === '[' || t === 'q' ? (x + y) & 3 : 0}`
-          } else if (t === 'Y') {
-            key = `Y:${hash2(x, y, 61) > 0.5 ? 1 : 0}`
-          } else if (t === 'S' && map.id === 'arcade') {
-            key = 'S:marquee'
-          } else {
-            key = `${t}:${(x * 7 + y * 11) & 1}`
-          }
-          slot = staticCache.get(key) ?? null
-          if (!slot) {
-            slot = allocSlot(false, x, y, flushEdges, scaleH)
-            if (slot) {
-              paintStaticCutoutIntoSlot(slot, map, x, y, t, flushLeft, flushRight)
-              staticCache.set(key, slot)
-            }
-          }
-        } else {
-          slot = allocSlot(isLive, x, y, flushEdges, scaleH)
-          if (slot) {
-            if (isSceneryOnly && sceneryLayer) {
-              cutoutCtx.drawImage(
-                sceneryLayer.canvas,
-                x * T,
-                y * T,
-                T,
-                T,
-                slot.ax + CUTOUT_PAD_X,
-                slot.ay + CUTOUT_PAD_TOP,
-                T,
-                T,
-              )
-              applyPaperCutoutBorder(cutoutCtx, slot.ax, slot.ay, slot.aw, slot.ah, false, false)
-            } else {
-              paintStaticCutoutIntoSlot(slot, map, x, y, t, flushLeft, flushRight)
-            }
-            if (isLive) liveSlots.push(slot)
-          }
+  /** Compute exact animation frame fingerprint for one live standing tile so unchanged frames skip ALL raster/readback work. */
+  function liveCutoutFrameKey(
+    state: GameState,
+    slot: CutoutSlot,
+    t: TileChar,
+    time: number,
+    reduced: boolean,
+  ): string {
+    const tx = slot.tx
+    const ty = slot.ty
+    const tm = reduced ? 0 : time
+    switch (t) {
+      case 't': {
+        if (look === 'lab') {
+          const on = reduced || Math.sin(time * 23 + tx * 7) > -0.95 ? 1 : 0
+          return `tL:${on}`
         }
-
-        if (slot) {
-          cutouts.push({
-            col: x,
-            row: y,
-            tile: t,
-            slot,
-            hideWhenMoving: t === 'b' || t === 'B' || t === 'μ' || t === 'ν',
-          })
+        if (kind === 'overworld') {
+          if (slot.onBeachSand) {
+            const flick = reduced ? 1 : 0.85 + 0.15 * Math.sin(time * 9 + tx * 3.1 + ty)
+            const lean = reduced ? 0 : Math.round(Math.sin(time * 5 + tx * 1.7))
+            const tall = Math.round(flick * 3)
+            return `tS:${lean}:${tall}`
+          }
+          // Overworld street lamps have static pixel art (only their light pool flickers).
+          return 'tO:0'
         }
+        if (kind === 'dungeon') {
+          const flick = reduced ? 1 : 0.85 + 0.15 * Math.sin(time * 9 + tx * 3.1 + ty)
+          return `tD:${Math.round(flick)}`
+        }
+        return 'tI:0'
       }
+      case '$': {
+        const ch = info.chests.get(ty * cols + tx)
+        if (ch?.hidden) return '$:hid'
+        const open = ch ? has(state, `chest:${ch.id}`) : true
+        if (open) return ch?.big ? '$:bo' : '$:o'
+        if (reduced) return ch?.big ? '$:bc0' : '$:c0'
+        const ph = (time * 0.7 + hash2(tx * 31 + ty, 3, 29)) % 1
+        if (ph > 0.22) return ch?.big ? '$:bc0' : '$:c0'
+        const arm = Math.max(1, Math.round(Math.sin((ph / 0.22) * Math.PI) * 3))
+        return ch?.big ? `$:bc${arm}` : `$:c${arm}`
+      }
+      case 'c': {
+        const st = crystalAt(world, state.map, tx, ty)
+        const bob = reduced ? 0 : Math.round(Math.sin(time * 3))
+        return `c:${st}:${bob}`
+      }
+      case 'w': {
+        if (tx > 0 && state.map.tiles[ty * cols + (tx - 1)] === 'w') return 'w:r'
+        const scroll = Math.floor(tm * 1.5) % 7
+        const cur = Math.floor(tm * 2) % 2
+        return `w:${scroll}:${cur}`
+      }
+      case 'b':
+        return 'b:0'
+      case 'B': {
+        const g = Math.round((0.55 + 0.25 * Math.sin(tm * 3 + tx)) * 8)
+        return `B:${g}`
+      }
+      case '}': {
+        const flag = info.levers.get(ty * cols + tx)
+        return flag && has(state, flag) ? '}:1' : '}:0'
+      }
+      case 'P':
+      case 'C':
+        return `${t}:${raised(world, state.map, tx, ty) ? 1 : 0}`
+      case '□':
+      case '◇':
+        return `${t}:${blockUp(t, state.view) ? 1 : 0}`
+      case 'β':
+        return `β:${state.map.phys?.beams.length ? 1 : 0}`
+      case 'ρ': {
+        const idx = ty * cols + tx
+        const lit = !!state.map.phys?.lit.includes(idx)
+        const flag = puzzleInfo(info).receivers.get(idx) ?? ''
+        const done = !!flag && has(state, flag)
+        return `ρ:${lit ? 2 : done ? 1 : 0}`
+      }
+      case 'ξ': {
+        const flag = puzzleInfo(info).valves.get(ty * cols + tx)
+        return flag && has(state, flag) ? 'ξ:1' : 'ξ:0'
+      }
+      case 'Λ': {
+        const idx = ty * cols + tx
+        const fed = !!state.map.phys?.gas?.fed.includes(idx)
+        const flag = puzzleInfo(info).sockets.get(idx)?.flag
+        const on = fed ? 2 : flag && has(state, flag) ? 1 : 0
+        return `Λ:${on}`
+      }
+      case 'I':
+        return look === 'lab' ? `IL:${Math.floor(tm * 3 + tx) % 2}` : 'I:0'
+      case 'M':
+        if (look === 'lab') return `ML:${Math.floor(tm * 4)}`
+        return `M:${Math.floor(tm * 4 + tx) % 12}`
+      case 'S':
+        return look === 'lab' ? `SL:${Math.floor(tm * 2) % 2}` : 'S:0'
+      case '▣':
+      case '▤':
+      case '▥':
+      case '▦':
+      case '▧':
+        return `${t}:${Math.floor(tm * 6)}`
+      default:
+        return `${t}:0`
     }
-
-    cutoutTexture.needsUpdate = true
-    cutoutEmissiveTexture.needsUpdate = true
   }
 
   /** Paint one tile's static 8-bit classic sprite into its cutout atlas slot + cream scissor-cut border. */
@@ -710,8 +881,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     flushRight: boolean,
   ): void {
     scratchCtx.clearRect(0, 0, CUTOUT_CELL_W, CUTOUT_CELL_H)
-    // Paint with a custom tile lookup: for trees `'T'`, isolate neighbors so every tree
-    // becomes a lush rounded die-cut paper crown + trunk rather than a square merged blob!
     const tileFn = (qx: number, qy: number): TileChar => {
       if (t === 'T' && (qx !== tx || qy !== ty)) return '.'
       return tileAtMap(map, kind, qx, qy, near)
@@ -734,7 +903,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     )
     scratchCtx.restore()
 
-    // For arcade's HIGH SCORES marquee sign `'S'` (paintField passes marquee=false), add neon screen detail.
     if (t === 'S' && map.id === 'arcade') {
       scratchCtx.fillStyle = '#1a0f2a'
       scratchCtx.fillRect(CUTOUT_PAD_X + 1, CUTOUT_PAD_TOP + 1, 14, 15)
@@ -748,74 +916,303 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       scratchCtx.fillRect(CUTOUT_PAD_X + 5, CUTOUT_PAD_TOP + 7, 4, 1)
     }
 
-    cutoutCtx.clearRect(slot.ax, slot.ay, slot.aw, slot.ah)
-    cutoutCtx.drawImage(scratchCanvas, slot.ax, slot.ay)
-    applyPaperCutoutBorder(cutoutCtx, slot.ax, slot.ay, slot.aw, slot.ah, flushLeft, flushRight)
-    copyEmissivePixels(cutoutCtx, cutoutEmissiveCtx, slot.ax, slot.ay, slot.aw, slot.ah)
+    bakePaperCutoutCell(
+      scratchCtx,
+      cutoutCtx,
+      cutoutEmissiveCtx,
+      slot.ax,
+      slot.ay,
+      flushLeft,
+      flushRight,
+      emissiveImgScratch,
+    )
   }
 
-  /** Repaint all live standing tile slots (lamp heads, tiki flames, chests, crystals, monitors, raised blocks). */
-  function updateLiveCutouts(state: GameState, time: number, reduced: boolean, lights: Light[], night: number): void {
+  /** Paint one live cutout slot cleanly (static base + `drawLiveTiles` overlay + 1-pass border/emissive). */
+  function paintLiveCutoutIntoSlot(
+    state: GameState,
+    slot: CutoutSlot,
+    time: number,
+    reduced: boolean,
+    night: number,
+  ): void {
     const map = state.map
-    const dummyLights: Light[] = []
-    for (const slot of liveSlots) {
-      const tx = slot.tx
-      const ty = slot.ty
-      const t = map.tiles[ty * cols + tx]!
-      const at = atFor(tx, ty)
-      const flushLeft = RUN_TILES.has(t) && at(-1, 0) === t
-      const flushRight = RUN_TILES.has(t) && at(1, 0) === t
+    const tx = slot.tx
+    const ty = slot.ty
+    const t = map.tiles[ty * cols + tx]!
+    const at = atFor(tx, ty)
+    const flushLeft = RUN_TILES.has(t) && at(-1, 0) === t
+    const flushRight = RUN_TILES.has(t) && at(1, 0) === t
 
-      scratchCtx.clearRect(0, 0, CUTOUT_CELL_W, CUTOUT_CELL_H)
-      scratchCtx.save()
-      scratchCtx.translate(CUTOUT_PAD_X, CUTOUT_PAD_TOP)
-      const tileFn = (qx: number, qy: number) => tileAtMap(map, kind, qx, qy, near)
-      paintField(
-        kind,
-        look,
-        scratchCtx,
-        tileFn,
-        (qx, qy) => qx === tx && qy === ty,
-        tx,
-        ty,
-        tx,
-        ty,
-        tx,
-        ty,
-        'objects',
-      )
-      // Overlay the authentic 8-bit live tile frame at exact local coords (cx = tx*T, cy = ty*T).
-      drawLiveTiles(
-        scratchCtx,
-        world,
-        state,
-        tx * T,
-        ty * T,
-        T,
-        T,
-        time,
-        dummyLights,
-        reduced,
-        night,
-        'flat',
-        true,
-      )
-      scratchCtx.restore()
+    scratchCtx.clearRect(0, 0, CUTOUT_CELL_W, CUTOUT_CELL_H)
+    scratchCtx.save()
+    scratchCtx.translate(CUTOUT_PAD_X, CUTOUT_PAD_TOP)
+    const tileFn = (qx: number, qy: number) => tileAtMap(map, kind, qx, qy, near)
+    paintField(
+      kind,
+      look,
+      scratchCtx,
+      tileFn,
+      (qx, qy) => qx === tx && qy === ty,
+      tx,
+      ty,
+      tx,
+      ty,
+      tx,
+      ty,
+      'objects',
+    )
+    scratchLights.length = 0
+    drawLiveTiles(
+      scratchCtx,
+      world,
+      state,
+      tx * T,
+      ty * T,
+      T,
+      T,
+      time,
+      scratchLights,
+      reduced,
+      night,
+      'flat',
+      true,
+    )
+    scratchCtx.restore()
 
-      cutoutCtx.clearRect(slot.ax, slot.ay, slot.aw, slot.ah)
-      cutoutCtx.drawImage(scratchCanvas, slot.ax, slot.ay)
-      applyPaperCutoutBorder(cutoutCtx, slot.ax, slot.ay, slot.aw, slot.ah, flushLeft, flushRight)
-      copyEmissivePixels(cutoutCtx, cutoutEmissiveCtx, slot.ax, slot.ay, slot.aw, slot.ah)
+    bakePaperCutoutCell(
+      scratchCtx,
+      cutoutCtx,
+      cutoutEmissiveCtx,
+      slot.ax,
+      slot.ay,
+      flushLeft,
+      flushRight,
+      emissiveImgScratch,
+    )
+  }
+
+  /**
+   * Pack all standing tile cutouts into a tightly-sized power-of-two `cutoutCanvas`
+   * (deduplicated static slots + dedicated live slots), slashing atlas upload size 8×–64×.
+   */
+  function bakeCutoutAtlas(state: GameState): void {
+    const map = state.map
+    cutouts = []
+    liveSlots = []
+
+    interface PendingSlot {
+      live: boolean
+      tx: number
+      ty: number
+      t: TileChar
+      flushLeft: boolean
+      flushRight: boolean
+      flushEdges: boolean
+      scaleH: number
+      isSceneryOnly: boolean
+      onBeachSand: boolean
+      slot: CutoutSlot
     }
-    void lights
-    if (liveSlots.length > 0) {
+
+    const staticCache = new Map<string, CutoutSlot>()
+    const pending: PendingSlot[] = []
+    const sceneryProps = map.scenery ? standIns(world, map.id) : null
+
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const idx = y * cols + x
+        if (!standeeMask[idx]) continue
+        const t = map.tiles[idx]!
+        const isLive = LIVE_STANDING_TILES.has(t) || (look === 'lab' && (t === 'I' || t === 'M' || t === 'S'))
+        const isSceneryOnly = !STANDING_TILES.has(t) && !(t === 'M' && kind !== 'overworld') && t !== 'P' && t !== 'C' && !isViewBlock(t)
+
+        const at = atFor(x, y)
+        const flushLeft = RUN_TILES.has(t) && at(-1, 0) === t
+        const flushRight = RUN_TILES.has(t) && at(1, 0) === t
+        const flushEdges = flushLeft || flushRight
+        const scaleH =
+          t === 'T' ? 1.25
+            : t === 'i' ? 0.85
+              : t === '*' || t === 'o' || t === 'ô' || t === 'r' ? 0.92
+                : 1.0
+
+        let onBeachSand = false
+        if (t === 't' && kind === 'overworld') {
+          let sandN = 0
+          if (at(1, 0) === '-') sandN++
+          if (at(-1, 0) === '-') sandN++
+          if (at(0, 1) === '-') sandN++
+          if (at(0, -1) === '-') sandN++
+          onBeachSand = sandN >= 2
+        }
+
+        let slot: CutoutSlot | null = null
+        if (!isLive && !isSceneryOnly) {
+          let key: string
+          if (t === 'T') {
+            const moon = hash2(Math.floor(x / 6), Math.floor(y / 6), 7) > (look === 'wild' ? 0.4 : 0.56) ? 1 : 0
+            key = `T:${moon}:${(x * 3 + y * 5) & 3}`
+          } else if (RUN_TILES.has(t)) {
+            key = `${t}:${flushLeft ? 1 : 0}:${flushRight ? 1 : 0}:${t === '[' || t === 'q' ? (x + y) & 3 : 0}`
+          } else if (t === 'Y') {
+            key = `Y:${hash2(x, y, 61) > 0.5 ? 1 : 0}`
+          } else if (t === 'S' && map.id === 'arcade') {
+            key = 'S:marquee'
+          } else {
+            key = `${t}:${(x * 7 + y * 11) & 1}`
+          }
+          slot = staticCache.get(key) ?? null
+          if (!slot) {
+            slot = { ax: 0, ay: 0, aw: CUTOUT_CELL_W, ah: CUTOUT_CELL_H, u0: 0, v0: 0, u1: 0, v1: 0, live: false, tx: x, ty: y, flushEdges, scaleH, lastFrameKey: '', onBeachSand }
+            staticCache.set(key, slot)
+            pending.push({ live: false, tx: x, ty: y, t, flushLeft, flushRight, flushEdges, scaleH, isSceneryOnly: false, onBeachSand, slot })
+          }
+        } else {
+          slot = { ax: 0, ay: 0, aw: CUTOUT_CELL_W, ah: CUTOUT_CELL_H, u0: 0, v0: 0, u1: 0, v1: 0, live: isLive, tx: x, ty: y, flushEdges, scaleH, lastFrameKey: '', onBeachSand }
+          pending.push({ live: isLive, tx: x, ty: y, t, flushLeft, flushRight, flushEdges, scaleH, isSceneryOnly, onBeachSand, slot })
+          if (isLive) liveSlots.push(slot)
+        }
+
+        cutouts.push({
+          col: x,
+          row: y,
+          tile: t,
+          slot,
+          hideWhenMoving: t === 'b' || t === 'B' || t === 'μ' || t === 'ν',
+        })
+      }
+    }
+
+    // Choose compact power-of-two atlas dimensions fitting all `pending.length` slots.
+    const slotCount = Math.max(1, pending.length)
+    cutW = slotCount <= 21 * 8 ? 512 : 1024
+    const colsPerRow = Math.floor(cutW / CUTOUT_CELL_W)
+    const rowsUsed = Math.ceil(slotCount / colsPerRow)
+    cutH = Math.min(1024, nextPow2(Math.max(CUTOUT_CELL_H, rowsUsed * CUTOUT_CELL_H)))
+    if (cutoutCanvas.width !== cutW || cutoutCanvas.height !== cutH) {
+      cutoutCanvas.width = cutW
+      cutoutCanvas.height = cutH
+      cutoutEmissiveCanvas.width = cutW
+      cutoutEmissiveCanvas.height = cutH
+      cutoutCtx.imageSmoothingEnabled = false
+      cutoutEmissiveCtx.imageSmoothingEnabled = false
+    } else {
+      cutoutCtx.clearRect(0, 0, cutW, cutH)
+      cutoutEmissiveCtx.clearRect(0, 0, cutW, cutH)
+    }
+
+    const sceneryLayer = sceneryProps && sceneryProps.size > 0 ? createTileLayer(world, map, 'objects', false) : null
+    const maxSlots = colsPerRow * Math.floor(cutH / CUTOUT_CELL_H)
+
+    for (let si = 0; si < pending.length && si < maxSlots; si++) {
+      const p = pending[si]!
+      const sx = (si % colsPerRow) * CUTOUT_CELL_W
+      const sy = Math.floor(si / colsPerRow) * CUTOUT_CELL_H
+      p.slot.ax = sx
+      p.slot.ay = sy
+      p.slot.u0 = sx / cutW
+      p.slot.u1 = (sx + CUTOUT_CELL_W) / cutW
+      p.slot.v1 = 1 - sy / cutH
+      p.slot.v0 = 1 - (sy + CUTOUT_CELL_H) / cutH
+
+      if (p.isSceneryOnly && sceneryLayer) {
+        scratchCtx.clearRect(0, 0, CUTOUT_CELL_W, CUTOUT_CELL_H)
+        scratchCtx.drawImage(
+          sceneryLayer.canvas,
+          p.tx * T,
+          p.ty * T,
+          T,
+          T,
+          CUTOUT_PAD_X,
+          CUTOUT_PAD_TOP,
+          T,
+          T,
+        )
+        bakePaperCutoutCell(scratchCtx, cutoutCtx, cutoutEmissiveCtx, sx, sy, false, false, emissiveImgScratch)
+      } else if (p.live) {
+        paintLiveCutoutIntoSlot(state, p.slot, 0, false, 0)
+        p.slot.lastFrameKey = liveCutoutFrameKey(state, p.slot, p.t, 0, false)
+      } else {
+        paintStaticCutoutIntoSlot(p.slot, map, p.tx, p.ty, p.t, p.flushLeft, p.flushRight)
+      }
+    }
+
+    cutoutTexture.needsUpdate = true
+    cutoutEmissiveTexture.needsUpdate = true
+  }
+
+  /**
+   * Viewport-culled, animation-fingerprinted live cutout updater:
+   * Only checks slots visible within `[x0..x1, y0..y1]`, skips any slot whose discrete
+   * 8-bit frame key is unchanged (e.g. static overworld street lamps, quiet chests),
+   * and uploads `cutoutTexture` / `cutoutEmissiveTexture` ONLY when at least one cell changed.
+   */
+  function updateVisibleLiveCutouts(
+    state: GameState,
+    time: number,
+    reduced: boolean,
+    night: number,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+  ): boolean {
+    if (liveSlots.length === 0) return false
+    const map = state.map
+    let anyChanged = false
+    const vx0 = x0 - 2
+    const vy0 = y0 - 2
+    const vx1 = x1 + 2
+    const vy1 = y1 + 2
+
+    for (let i = 0; i < liveSlots.length; i++) {
+      const slot = liveSlots[i]!
+      if (slot.tx < vx0 || slot.tx > vx1 || slot.ty < vy0 || slot.ty > vy1) continue
+      const t = map.tiles[slot.ty * cols + slot.tx]!
+      const key = liveCutoutFrameKey(state, slot, t, time, reduced)
+      if (key === slot.lastFrameKey) continue
+      slot.lastFrameKey = key
+      paintLiveCutoutIntoSlot(state, slot, time, reduced, night)
+      anyChanged = true
+    }
+
+    if (anyChanged) {
       cutoutTexture.needsUpdate = true
       cutoutEmissiveTexture.needsUpdate = true
     }
+    return anyChanged
   }
 
-  /** Composite decals + live overlays onto `archCanvas` & `emissiveCanvas` and floor marks onto `groundCanvas`. */
-  function compositeDynamicLayers(
+  /** Fast check: could `drawFloorMarks` paint anything on this frame? */
+  function mayHaveActiveFloorMarks(state: GameState, x0: number, y0: number, x1: number, y1: number): boolean {
+    if (hasStaticFloorMarks || state.echo !== null) return true
+    const map = state.map
+    if (map.projectiles.length > 0) {
+      for (let i = 0; i < map.projectiles.length; i++) {
+        if (map.projectiles[i]!.kind === 'gift') return true
+      }
+    }
+    if (map.enemies.length > 0) {
+      const dungeon = kind === 'dungeon'
+      for (let i = 0; i < map.enemies.length; i++) {
+        const e = map.enemies[i]!
+        if (e.dead) continue
+        if (dungeon && e.cell !== state.zoneIndex && !state.scroll) continue
+        if (e.x >= x0 - 6 && e.x <= x1 + 6 && e.y >= y0 - 6 && e.y <= y1 + 6) return true
+      }
+    }
+    return false
+  }
+
+  /**
+   * Dirty-rect dynamic layer compositor:
+   * - Collects all visible tile + decal lights every frame (zero GPU cost).
+   * - Restores & repaints ONLY dirty pixel regions when floor marks, flat live tiles,
+   *   live arch tiles (`M`/`X`), or stuttering decals actually change.
+   * - Uploads `groundTexture` / `archTexture` / `emissiveTexture` ONLY when modified!
+   */
+  function updateDynamicLayers(
     state: GameState,
     time: number,
     reduced: boolean,
@@ -825,81 +1222,198 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     cy: number,
     vw: number,
     vh: number,
-  ): void {
-    // --- Ground canvas: base + floor marks + live flat tiles inside viewport ---
-    groundCtx.clearRect(0, 0, mapPxW, mapPxH)
-    groundCtx.drawImage(groundStaticCanvas, 0, 0)
-    // Clip dynamic ground overlays to the visible camera window and draw floor marks (stencils, pot stands, echo).
+    forceDecalLightOnly: boolean,
+  ): boolean {
     const x0 = Math.max(0, Math.floor(cx / T) - 2)
     const y0 = Math.max(0, Math.floor(cy / T) - 2)
     const x1 = Math.min(cols - 1, Math.floor((cx + vw) / T) + 2)
     const y1 = Math.min(rows - 1, Math.floor((cy + vh) / T) + 2)
-    groundCtx.save()
-    drawFloorMarks(groundCtx, world, state, 0, 0, time, reduced)
-    groundCtx.beginPath()
-    for (let ty = y0; ty <= y1; ty++) {
-      for (let tx = x0; tx <= x1; tx++) {
-        const idx = ty * cols + tx
-        if (buildingMask[idx] || wallMask[idx] || standeeMask[idx]) continue
-        const t = state.map.tiles[idx]!
-        if (t === '~' || t === 'ω') continue
-        groundCtx.rect(tx * T, ty * T, T, T)
+    let anyUpload = false
+
+    // 1. Always push visible decal soft glow lights (pure math, zero canvas/GPU cost).
+    let decalsDirty = false
+    for (let i = 0; i < decalMetas.length; i++) {
+      const dm = decalMetas[i]!
+      if (dm.tx1 < x0 || dm.tx0 > x1 || dm.ty1 < y0 || dm.ty0 > y1) continue
+      const fl = decalFlickerState(dm, time, reduced)
+      const a = 0.26 * fl.breathe
+      for (let sIdx = 0; sIdx < dm.spots.length; sIdx++) {
+        const sp = dm.spots[sIdx]!
+        lights.push({ x: sp.x, y: sp.y, r: dm.rad, color: dm.color, a })
+      }
+      if (!forceDecalLightOnly && fl.state !== dm.lastState) {
+        decalsDirty = true
       }
     }
-    groundCtx.clip()
-    groundCtx.translate(cx, cy)
-    drawLiveTiles(groundCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
-    groundCtx.restore()
-    groundTexture.needsUpdate = true
 
-    // --- Architecture canvas: spotless buildings/walls + full-scale neon decals + live wall/building signs ---
-    archCtx.clearRect(0, 0, mapPxW, mapPxH)
-    archCtx.drawImage(archBaseCanvas, 0, 0)
-    // Paint live building/wall tiles (`M` overworld neon signs, `X` laser gates) clipped to visible arch cells.
-    let hasLiveArch = false
-    archCtx.save()
-    archCtx.beginPath()
+    if (forceDecalLightOnly) {
+      drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
+      return false
+    }
+
+    // 2. Scan visible viewport for any flat live tiles or live arch tiles (`M`/`X`).
+    let hasFlatLive = false
+    visibleLiveArchCoords.length = 0
     for (let ty = y0; ty <= y1; ty++) {
+      const rowOff = ty * cols
       for (let tx = x0; tx <= x1; tx++) {
-        const idx = ty * cols + tx
-        if (!buildingMask[idx] && !wallMask[idx]) continue
-        const t = state.map.tiles[idx]!
-        if (t === 'M' || t === 'X') {
-          archCtx.rect(tx * T, ty * T, T, T)
-          hasLiveArch = true
+        const idx = rowOff + tx
+        if (flatLiveMask[idx]) hasFlatLive = true
+        if (liveArchMask[idx]) visibleLiveArchCoords.push(tx, ty)
+      }
+    }
+
+    // --- Ground layer: ONLY touch groundCanvas & groundTexture when floorMarks or flat live tiles exist ---
+    const floorMarksActive = mayHaveActiveFloorMarks(state, x0, y0, x1, y1)
+    let flatLiveChanged = false
+    if (hasFlatLive) {
+      const m = state.map
+      const tm = reduced ? 0 : time
+      const fk = `${m.plates.length}:${m.spellTiles.length}:${look === 'lab' ? Math.floor(tm * 8) : 0}:${m.phys ? Math.floor(tm * 4) : 0}:${state.view}`
+      if (fk !== lastFlatLiveKey) {
+        lastFlatLiveKey = fk
+        flatLiveChanged = true
+      }
+    } else if (lastFlatLiveKey !== '') {
+      lastFlatLiveKey = ''
+      flatLiveChanged = true
+    }
+
+    if (floorMarksActive || flatLiveChanged || prevGroundDirtyRect !== null) {
+      // Restore previously dirtied ground rect cleanly from `groundStaticCanvas` (never wipe full map!).
+      if (prevGroundDirtyRect) {
+        const pr = prevGroundDirtyRect
+        groundCtx.drawImage(groundStaticCanvas, pr.x, pr.y, pr.w, pr.h, pr.x, pr.y, pr.w, pr.h)
+      }
+
+      if (floorMarksActive || hasFlatLive) {
+        const rx = x0 * T
+        const ry = y0 * T
+        const rw = (x1 - x0 + 1) * T
+        const rh = (y1 - y0 + 1) * T
+        // Ensure current region starts clean from static ground if it extends past `prevGroundDirtyRect`.
+        groundCtx.drawImage(groundStaticCanvas, rx, ry, rw, rh, rx, ry, rw, rh)
+        groundCtx.save()
+        groundCtx.beginPath()
+        groundCtx.rect(rx, ry, rw, rh)
+        groundCtx.clip()
+        if (floorMarksActive) {
+          drawFloorMarks(groundCtx, world, state, 0, 0, time, reduced)
+        }
+        if (hasFlatLive) {
+          groundCtx.beginPath()
+          for (let ty = y0; ty <= y1; ty++) {
+            const rowOff = ty * cols
+            for (let tx = x0; tx <= x1; tx++) {
+              if (flatLiveMask[rowOff + tx]) groundCtx.rect(tx * T, ty * T, T, T)
+            }
+          }
+          groundCtx.clip()
+          groundCtx.translate(cx, cy)
+          drawLiveTiles(groundCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
+        } else {
+          drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
+        }
+        groundCtx.restore()
+        prevGroundDirtyRect = { x: rx, y: ry, w: rw, h: rh }
+      } else {
+        // Only restored previous dirty rect back to clean static state.
+        prevGroundDirtyRect = null
+        drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
+      }
+      groundTexture.needsUpdate = true
+      anyUpload = true
+    } else {
+      // Pure idle / static ground fast path: ZERO groundCanvas writes, ZERO texImage2D uploads!
+      drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
+    }
+
+    // --- Architecture & Emissive layers: ONLY touch dirty rects when live M/X tiles or stuttering decals change ---
+    const hasLiveArch = visibleLiveArchCoords.length > 0
+    if (hasLiveArch || decalsDirty || prevArchDirtyRects.length > 0) {
+      // Restore only previously dirtied small rects from `archStaticCanvas` & `emissiveStaticCanvas`.
+      for (let i = 0; i < prevArchDirtyRects.length; i++) {
+        const pr = prevArchDirtyRects[i]!
+        if (pr.w <= 0 || pr.h <= 0) continue
+        archCtx.drawImage(archStaticCanvas, pr.x, pr.y, pr.w, pr.h, pr.x, pr.y, pr.w, pr.h)
+        emissiveCtx.drawImage(emissiveStaticCanvas, pr.x, pr.y, pr.w, pr.h, pr.x, pr.y, pr.w, pr.h)
+      }
+      currArchDirtyRects.length = 0
+
+      if (hasLiveArch) {
+        archCtx.save()
+        archCtx.beginPath()
+        for (let i = 0; i < visibleLiveArchCoords.length; i += 2) {
+          const tx = visibleLiveArchCoords[i]!
+          const ty = visibleLiveArchCoords[i + 1]!
+          const px = tx * T
+          const py = ty * T
+          archCtx.drawImage(archBaseCanvas, px, py, T, T, px, py, T, T)
+          archCtx.rect(px, py, T, T)
+          currArchDirtyRects.push({ x: px, y: py, w: T, h: T })
+        }
+        archCtx.clip()
+        archCtx.translate(cx, cy)
+        scratchLights.length = 0
+        drawLiveTiles(archCtx, world, state, cx, cy, vw, vh, time, scratchLights, reduced, night, 'flat', true)
+        archCtx.restore()
+
+        for (let i = 0; i < visibleLiveArchCoords.length; i += 2) {
+          const px = visibleLiveArchCoords[i]! * T
+          const py = visibleLiveArchCoords[i + 1]! * T
+          copyEmissivePixels(archCtx, emissiveCtx, px, py, T, T)
         }
       }
-    }
-    if (hasLiveArch) {
-      archCtx.clip()
-      archCtx.translate(cx, cy)
-      const archLights: Light[] = []
-      drawLiveTiles(archCtx, world, state, cx, cy, vw, vh, time, archLights, reduced, night, 'flat', true)
-    }
-    archCtx.restore()
 
-    // Full-scale crisp decals (`PETTER HAREIM`, `PHAREIM.NO`, `LIBRARY`, `ARCADE`, `VIP`, `SLEEPER_`, `VIP LOUNGE`, `BAR`).
-    const decalFrame = { t: time, reduced, maxW: mapPxW }
-    drawDecals(archCtx, def.decals, 0, 0, mapPxW, mapPxH, decalFrame, lights)
-    archTexture.needsUpdate = true
-
-    // --- Emissive canvas: cached static lit windows/trims + live M/X + full-colour glowing neon decals ---
-    emissiveCtx.clearRect(0, 0, mapPxW, mapPxH)
-    emissiveCtx.drawImage(emissiveStaticCanvas, 0, 0)
-    if (hasLiveArch) {
-      for (let ty = y0; ty <= y1; ty++) {
-        for (let tx = x0; tx <= x1; tx++) {
-          const idx = ty * cols + tx
-          if (!buildingMask[idx] && !wallMask[idx]) continue
-          const t = state.map.tiles[idx]!
-          if (t === 'M' || t === 'X') copyEmissivePixels(archCtx, emissiveCtx, tx * T, ty * T, T, T)
+      // Repaint ONLY decals currently stuttering dark (rare 0.45s blink every ~6-11s).
+      const decalFrame = { t: time, reduced, maxW: mapPxW }
+      let anyStutterNow = false
+      for (let i = 0; i < decalMetas.length; i++) {
+        const dm = decalMetas[i]!
+        if (dm.tx1 < x0 || dm.tx0 > x1 || dm.ty1 < y0 || dm.ty0 > y1) {
+          dm.lastState = 0
+          continue
+        }
+        const fl = decalFlickerState(dm, time, reduced)
+        dm.lastState = fl.state
+        if (fl.state > 0 && dm.rect.w > 0 && dm.rect.h > 0) {
+          anyStutterNow = true
+          const r = dm.rect
+          archCtx.drawImage(archBaseCanvas, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h)
+          emissiveCtx.clearRect(r.x, r.y, r.w, r.h)
+          copyEmissivePixels(archBaseCtx, emissiveCtx, r.x, r.y, r.w, r.h)
+          currArchDirtyRects.push(r)
         }
       }
+      if (anyStutterNow && def.decals) {
+        archCtx.save()
+        emissiveCtx.save()
+        archCtx.beginPath()
+        emissiveCtx.beginPath()
+        for (let i = 0; i < decalMetas.length; i++) {
+          const dm = decalMetas[i]!
+          if (dm.lastState > 0 && dm.rect.w > 0 && dm.rect.h > 0) {
+            archCtx.rect(dm.rect.x, dm.rect.y, dm.rect.w, dm.rect.h)
+            emissiveCtx.rect(dm.rect.x, dm.rect.y, dm.rect.w, dm.rect.h)
+          }
+        }
+        archCtx.clip()
+        emissiveCtx.clip()
+        scratchLights.length = 0
+        drawDecals(archCtx, def.decals, 0, 0, mapPxW, mapPxH, decalFrame, scratchLights)
+        scratchLights.length = 0
+        drawDecals(emissiveCtx, def.decals, 0, 0, mapPxW, mapPxH, decalFrame, scratchLights)
+        archCtx.restore()
+        emissiveCtx.restore()
+      }
+
+      prevArchDirtyRects = currArchDirtyRects.slice()
+      archTexture.needsUpdate = true
+      emissiveTexture.needsUpdate = true
+      anyUpload = true
     }
-    // Stamp decals cleanly in full tube colour onto emissive map so roof/wall lettering pops on the paper stage.
-    const emissiveDecalLights: Light[] = []
-    drawDecals(emissiveCtx, def.decals, 0, 0, mapPxW, mapPxH, decalFrame, emissiveDecalLights)
-    emissiveTexture.needsUpdate = true
+
+    return anyUpload
   }
 
   // Initial full bake on map creation.
@@ -907,9 +1421,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   bakeGroundStatic(m)
   bakeArchStatic(m)
   bakeCutoutAtlas(s)
-  const initLights: Light[] = []
-  compositeDynamicLayers(s, 0, false, initLights, 0, 0, 0, mapPxW, mapPxH)
-  updateLiveCutouts(s, 0, false, initLights, 0)
 
   let lastVersion = m.version
   let lastView = s.view
@@ -927,8 +1438,12 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     emissiveTexture,
     cutoutTexture,
     cutoutEmissiveTexture,
-    cutoutWidth: CUT_W,
-    cutoutHeight: CUT_H,
+    get cutoutWidth() {
+      return cutW
+    },
+    get cutoutHeight() {
+      return cutH
+    },
     tiers,
     elevations,
     buildingMask,
@@ -995,24 +1510,28 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         geometryDirty = true
       }
 
-      // Quantize live tile + decal + floor-mark redraws to the stop-motion pose clock (e.g. 12 fps).
+      // Quantize live tile + decal + floor-mark checks to the stop-motion pose clock (e.g. 12 fps).
       const fps = Math.max(4, Math.min(24, poses || 12))
       const beat = reduced ? 0 : Math.floor(time * fps)
       const camKey = `${Math.floor(cx / 64)},${Math.floor(cy / 64)}`
-      const needLive = geometryDirty || beat !== lastBeat || camKey !== lastCamKey
+      const needBeat = geometryDirty || beat !== lastBeat || camKey !== lastCamKey
 
-      if (needLive) {
+      let liveUpdated = geometryDirty
+      if (needBeat) {
         lastBeat = beat
         lastCamKey = camKey
-        compositeDynamicLayers(state, time, reduced, lights, night, cx, cy, vw, vh)
-        updateLiveCutouts(state, time, reduced, lights, night)
+        const x0 = Math.max(0, Math.floor(cx / T) - 2)
+        const y0 = Math.max(0, Math.floor(cy / T) - 2)
+        const x1 = Math.min(cols - 1, Math.floor((cx + vw) / T) + 2)
+        const y1 = Math.min(rows - 1, Math.floor((cy + vh) / T) + 2)
+        const dynUploaded = updateDynamicLayers(state, time, reduced, lights, night, cx, cy, vw, vh, false)
+        const cutUploaded = updateVisibleLiveCutouts(state, time, reduced, night, x0, y0, x1, y1)
+        liveUpdated = liveUpdated || dynUploaded || cutUploaded
       } else {
-        // Still collect tile lights for the current frame without re-uploading canvases.
-        const dummy = scratchCtx
-        drawLiveTiles(dummy, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
+        updateDynamicLayers(state, time, reduced, lights, night, cx, cy, vw, vh, true)
       }
 
-      return { geometryDirty, liveUpdated: needLive }
+      return { geometryDirty, liveUpdated }
     },
     dispose(): void {
       groundTexture.dispose()

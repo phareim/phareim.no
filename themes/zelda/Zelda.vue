@@ -1012,10 +1012,29 @@ function warmBookArt() {
     .then(bump)
     .catch(() => {})
 }
+function sameBoxStyle(a: BoxStyle | null, b: BoxStyle | null): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  return a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height
+}
+
 function placeMenuTabs() {
   const tabs = renderer?.menuTabTargets() ?? null
-  const next = tabs && tabs.map(t => ({ id: t.id, label: t.label, active: t.active, style: boxStyle(t.box) }))
-  if (JSON.stringify(next) !== JSON.stringify(menuTabButtons.value)) menuTabButtons.value = next
+  const prev = menuTabButtons.value
+  if (!tabs) {
+    if (prev !== null) menuTabButtons.value = null
+    return
+  }
+  const next = tabs.map(t => ({ id: t.id, label: t.label, active: t.active, style: boxStyle(t.box) }))
+  if (
+    prev
+    && prev.length === next.length
+    && prev.every((p, i) => {
+      const n = next[i]!
+      return p.id === n.id && p.label === n.label && p.active === n.active && sameBoxStyle(p.style, n.style)
+    })
+  ) return
+  menuTabButtons.value = next
 }
 function switchMenuTab(id: MenuPage) {
   if (!paused.value || menuPage.value === id) return
@@ -1171,6 +1190,13 @@ const cn = {
   /** Stepping away and back: since when, and from how far gone. */
   away: false, awayAt: -1e9, backAt: -1e9, backFrom: 0 as 0 | 1 | 2 | 3 | 4, level: 0 as 0 | 1 | 2 | 3 | 4,
   lessons: 0, lesson: null as 'chart' | 'gem' | null, lessonAt: 0, lessonDue: Infinity,
+  // Scalar snapshot for zero-allocation unchanged-frame checks in `stepCorner`.
+  sUDev: -1, sMapId: '', sMapVer: -1, sExplored: '', sHx: NaN, sHy: NaN, sHDir: '',
+  sStep: -1, sPStep: -1, sBlink: -1, sSun: '', sNight: -1, sFlagsVer: -1,
+  sSession: false, sDemo: false, sPressed: null as 'chart' | 'gem' | null,
+  sFocus: null as 'chart' | 'gem' | null, sNudge: null as 'chart' | 'gem' | null,
+  sTag: null as string | null, sAway: -1, sPinned: null as string | null,
+  sGem: false, sReduced: false, sView: '', sRule: null as ViewSide | null,
 }
 
 function cornerTag(text: string, nowMs = performance.now()) {
@@ -1335,7 +1361,7 @@ function stepCorner(nowMs: number) {
   if (unit !== cn.unit) { cn.unit = unit; host?.style.setProperty('--zelda-corner-u', unit) }
   const cv = cornerCanvas.value
   if (!cv || !canvas.value) return
-  if (cv !== cn.el) { cn.el = cv; cn.sig = ''; cn.layIn = ''; cn.prevLayX = NaN }
+  if (cv !== cn.el) { cn.el = cv; cn.sUDev = -1; cn.layIn = ''; cn.prevLayX = NaN }
   const tagOn = nowMs - cn.tagAt < TAG_TIME * 1000
   const st: CornerState = {
     e: flat ? 0 : turnAmount(vs.turn),
@@ -1363,17 +1389,17 @@ function stepCorner(nowMs: number) {
     cn.layIn = layIn
     cn.lay = cornerLayout(cw, ch, u, shape, cn.safe)
     cn.hit = cornerTargets(cn.lay)
+    const anchor = lookPillAnchor(cn.lay, cw)
+    if (
+      anchor.rightEdgePx !== lookAnchor.value.rightEdgePx
+      || anchor.topPx !== lookAnchor.value.topPx
+      || anchor.maxWidthPx !== lookAnchor.value.maxWidthPx
+    ) {
+      lookAnchor.value = anchor
+    }
   }
   const lay = cn.lay
   const hit = cn.hit
-  const anchor = lookPillAnchor(lay, cw)
-  if (
-    anchor.rightEdgePx !== lookAnchor.value.rightEdgePx
-    || anchor.topPx !== lookAnchor.value.topPx
-    || anchor.maxWidthPx !== lookAnchor.value.maxWidthPx
-  ) {
-    lookAnchor.value = anchor
-  }
   if (
     lay.canvas.x !== cn.prevLayX
     || lay.canvas.y !== cn.prevLayY
@@ -1400,13 +1426,66 @@ function stepCorner(nowMs: number) {
     }
   }
   const blink = reduced ? 0 : Math.floor(nowMs / 400) % 2
-  const sig = [
-    uDev, s.map.id, s.map.version, s.explored?.[s.map.id] ?? '', Math.floor(s.hero.x), Math.floor(s.hero.y), s.hero.dir, lay.step, lay.paperStep, blink,
-    sunPhase(s.daytime), chartNight(WORLD, s), s.flagsVersion ?? 0, +s.session, +!!s.demo,
-    st.pressed, st.focus, st.nudge, st.tag, st.away, shape.pinned, +!!shape.gem, +reduced, s.view, rule,
-  ].join('|')
-  if (sig === cn.sig) return
-  cn.sig = sig
+  const hx = Math.floor(s.hero.x)
+  const hy = Math.floor(s.hero.y)
+  const explored = s.explored?.[s.map.id] ?? ''
+  const sun = sunPhase(s.daytime)
+  const night = chartNight(WORLD, s)
+  const flagsVer = s.flagsVersion ?? 0
+  const demo = !!s.demo
+  const gem = !!shape.gem
+  if (
+    uDev === cn.sUDev
+    && s.map.id === cn.sMapId
+    && s.map.version === cn.sMapVer
+    && explored === cn.sExplored
+    && hx === cn.sHx
+    && hy === cn.sHy
+    && s.hero.dir === cn.sHDir
+    && lay.step === cn.sStep
+    && lay.paperStep === cn.sPStep
+    && blink === cn.sBlink
+    && sun === cn.sSun
+    && night === cn.sNight
+    && flagsVer === cn.sFlagsVer
+    && s.session === cn.sSession
+    && demo === cn.sDemo
+    && st.pressed === cn.sPressed
+    && st.focus === cn.sFocus
+    && st.nudge === cn.sNudge
+    && st.tag === cn.sTag
+    && st.away === cn.sAway
+    && shape.pinned === cn.sPinned
+    && gem === cn.sGem
+    && reduced === cn.sReduced
+    && s.view === cn.sView
+    && rule === cn.sRule
+  ) return
+  cn.sUDev = uDev
+  cn.sMapId = s.map.id
+  cn.sMapVer = s.map.version
+  cn.sExplored = explored
+  cn.sHx = hx
+  cn.sHy = hy
+  cn.sHDir = s.hero.dir
+  cn.sStep = lay.step
+  cn.sPStep = lay.paperStep
+  cn.sBlink = blink
+  cn.sSun = sun
+  cn.sNight = night
+  cn.sFlagsVer = flagsVer
+  cn.sSession = s.session
+  cn.sDemo = demo
+  cn.sPressed = st.pressed ?? null
+  cn.sFocus = st.focus ?? null
+  cn.sNudge = st.nudge ?? null
+  cn.sTag = st.tag ?? null
+  cn.sAway = st.away ?? 0
+  cn.sPinned = shape.pinned
+  cn.sGem = gem
+  cn.sReduced = reduced
+  cn.sView = s.view
+  cn.sRule = rule
   const w = CORNER_W * 2 * uDev
   const h = CORNER_H * 2 * uDev
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h }
@@ -1453,7 +1532,7 @@ function pagePrismPress(e: PointerEvent) {
 function placePagePrism() {
   const b = renderer?.pagePrism() ?? null
   const at = b ? boxStyle(b) : null
-  if (JSON.stringify(at) !== JSON.stringify(pagePrismAt.value)) pagePrismAt.value = at
+  if (!sameBoxStyle(at, pagePrismAt.value)) pagePrismAt.value = at
 }
 
 /** The keyboard's focus is on the page's Prism: read from the page each frame, as the corner reads its own (`cornerFocus`). */
@@ -1507,9 +1586,22 @@ function itemPress(at: number, e: PointerEvent) {
 /** After a paused frame: the buttons go where the cells were painted. */
 function placeItemCells() {
   const at = renderer?.itemCells() ?? null
+  const prev = itemCells.value
+  if (!at) {
+    if (prev !== null) itemCells.value = null
+    return
+  }
   const cells = sockets(state.inv)
-  const next = at && at.map((b, i) => ({ style: boxStyle(b), name: cells[i]!.name || 'Empty socket', owned: !!cells[i]!.id, held: cells[i]!.held }))
-  if (JSON.stringify(next) !== JSON.stringify(itemCells.value)) itemCells.value = next
+  const next = at.map((b, i) => ({ style: boxStyle(b), name: cells[i]!.name || 'Empty socket', owned: !!cells[i]!.id, held: cells[i]!.held }))
+  if (
+    prev
+    && prev.length === next.length
+    && prev.every((p, i) => {
+      const n = next[i]!
+      return p.name === n.name && p.owned === n.owned && p.held === n.held && sameBoxStyle(p.style, n.style)
+    })
+  ) return
+  itemCells.value = next
 }
 
 /** Ending, pause-screen and pause keys (`menuCommand`, bindings.ts); the game keys are input.ts's. */

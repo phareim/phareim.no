@@ -151,6 +151,8 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
   mesh.castShadow = false
   mesh.receiveShadow = true
   mesh.frustumCulled = false
+  mesh.count = 0
+  mesh.visible = false
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   group.add(mesh)
 
@@ -191,21 +193,24 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
 
   let cursor = 0
   let live = 0
+  let highWater = 0
   let poseAccum = 0
   const dummy = new THREE.Object3D()
   const tmpColor = new THREE.Color()
 
-  function allocScrap(): Scrap {
+  function allocScrap(): { scrap: Scrap; index: number } {
     for (let n = 0; n < MAX_CONFETTI; n++) {
       const idx = (cursor + n) % MAX_CONFETTI
       if (!scraps[idx]!.alive) {
         cursor = (idx + 1) % MAX_CONFETTI
-        return scraps[idx]!
+        if (idx + 1 > highWater) highWater = idx + 1
+        return { scrap: scraps[idx]!, index: idx }
       }
     }
     const idx = cursor
     cursor = (cursor + 1) % MAX_CONFETTI
-    return scraps[idx]!
+    highWater = MAX_CONFETTI
+    return { scrap: scraps[idx]!, index: idx }
   }
 
   function spawn(
@@ -219,7 +224,7 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
     const baseColor = nearestConfettiColor(color, tmpColor)
     const n = Math.max(1, Math.min(48, Math.round(count)))
     for (let i = 0; i < n; i++) {
-      const s = allocScrap()
+      const { scrap: s } = allocScrap()
       if (!s.alive) live++
       s.alive = true
       s.age = 0
@@ -313,17 +318,26 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
       s.vrz = (Math.random() - 0.5) * 12
       s.phase = Math.random() * Math.PI * 2
     }
-    // Force immediate visual update on next frame
+    // Force immediate visual update on next frame and unhide the instanced mesh
+    mesh.visible = live > 0
+    mesh.count = highWater
     poseAccum = 1
   }
 
   function update(dt: number, reducedMotion = false, groundY = 0.06): void {
-    if (live <= 0) return
+    if (live <= 0) {
+      if (mesh.visible) {
+        mesh.visible = false
+        mesh.count = 0
+      }
+      return
+    }
     const clampedDt = Math.max(0, Math.min(0.05, dt))
 
-    // Integrate physics smoothly every frame
+    // Integrate physics smoothly every frame only over active range `0 .. highWater`
     let activeNow = 0
-    for (let i = 0; i < MAX_CONFETTI; i++) {
+    let nextHigh = 0
+    for (let i = 0; i < highWater; i++) {
       const s = scraps[i]!
       if (!s.alive) continue
       s.age += clampedDt
@@ -332,6 +346,7 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
         continue
       }
       activeNow++
+      nextHigh = i + 1
 
       const floorY = groundY + 0.03
       if (s.y > floorY || s.vy > 0) {
@@ -362,14 +377,20 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
       }
     }
     live = activeNow
+    highWater = nextHigh
+    if (live === 0) {
+      mesh.count = 0
+      mesh.visible = false
+      return
+    }
 
     // Snap rendered instance transforms onto the 12 fps stop-motion beat
     poseAccum += clampedDt
     const step = reducedMotion ? 0.16 : 1 / PAPER_PALETTE.defaultPoses
-    if (poseAccum < step && live > 0) return
+    if (poseAccum < step) return
     poseAccum = 0
 
-    for (let i = 0; i < MAX_CONFETTI; i++) {
+    for (let i = 0; i < highWater; i++) {
       const s = scraps[i]!
       if (!s.alive) {
         mesh.setMatrixAt(i, zeroMatrix)
@@ -384,18 +405,21 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
       mesh.setMatrixAt(i, dummy.matrix)
       mesh.setColorAt(i, s.color)
     }
+    mesh.count = highWater
+    mesh.visible = true
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   }
 
   function clear(): void {
-    live = 0
-    poseAccum = 1
-    for (let i = 0; i < MAX_CONFETTI; i++) {
+    for (let i = 0; i < highWater; i++) {
       scraps[i]!.alive = false
-      mesh.setMatrixAt(i, zeroMatrix)
     }
-    mesh.instanceMatrix.needsUpdate = true
+    live = 0
+    highWater = 0
+    poseAccum = 1
+    mesh.count = 0
+    mesh.visible = false
   }
 
   function dispose(): void {

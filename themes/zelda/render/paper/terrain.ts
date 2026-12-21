@@ -4,6 +4,10 @@
  * extruded cliffs/matchbox room walls (with south-wall camera cutaway), and
  * upright die-cut 8-bit tile cutouts (trees, bushes, lamps, signs, furniture).
  *
+ * Spatial 16×16 tile chunking on large maps (>24×24) lets Three.js automatically
+ * frustum-cull ~80-85% of off-screen trees, walls, ground sheets, and waves in
+ * both the directional shadow pass and the main camera pass.
+ *
  * Coordinate contract:
  *   1.0 3D unit = 1 game tile (TILE = 16 classic px)
  *   +X = East (col), +Z = South (row), +Y = Elevation (0 = base ground)
@@ -36,6 +40,9 @@ import {
 } from './atlas8bit'
 
 const T = TILE
+
+/** Tile span per frustum-culled spatial chunk on large maps (>24×24). */
+const CHUNK_SIZE = 16
 
 /** Warm cream craft-paper core colours for folded edges, eaves & cut rims. */
 const COL_PAPER_CORE = new THREE.Color('#f7f0db')
@@ -174,8 +181,60 @@ class MeshBuilder {
       geom.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3))
     }
     geom.setIndex(this.idx)
+    geom.computeBoundingBox()
     geom.computeBoundingSphere()
     return geom
+  }
+}
+
+/** Spatial chunk bucket map for `16×16` frustum-culled mesh generation. */
+class ChunkedBuilders {
+  private readonly map = new Map<number, MeshBuilder>()
+  private readonly chunkSpan: number
+  private readonly withColors: boolean
+
+  constructor(cols: number, rows: number, withColors = false) {
+    // Keep small interiors/dungeons (<=24×24) as 1 single chunk (0 extra draw calls);
+    // partition large overworlds & frontier realms into 16×16 tile frustum-culled chunks!
+    this.chunkSpan = cols > 24 || rows > 24 ? CHUNK_SIZE : Math.max(cols, rows, 1)
+    this.withColors = withColors
+  }
+
+  at(tileX: number, tileY: number): MeshBuilder {
+    const cx = Math.floor(Math.max(0, tileX) / this.chunkSpan)
+    const cy = Math.floor(Math.max(0, tileY) / this.chunkSpan)
+    const key = cy * 1024 + cx
+    let b = this.map.get(key)
+    if (!b) {
+      b = new MeshBuilder(this.withColors)
+      this.map.set(key, b)
+    }
+    return b
+  }
+
+  /** Finalize every non-empty chunk into a frustum-culled `THREE.Mesh` mounted on `parent`. */
+  mount(
+    parent: THREE.Group,
+    mat: THREE.Material,
+    namePrefix: string,
+    castShadow: boolean,
+    receiveShadow: boolean,
+    customDepthMaterial?: THREE.Material | null,
+  ): THREE.Mesh[] {
+    const out: THREE.Mesh[] = []
+    let i = 0
+    for (const b of this.map.values()) {
+      if (b.empty) continue
+      const mesh = new THREE.Mesh(b.build(), mat)
+      mesh.name = `${namePrefix}-${i++}`
+      mesh.castShadow = castShadow
+      mesh.receiveShadow = receiveShadow
+      mesh.frustumCulled = true
+      if (customDepthMaterial) mesh.customDepthMaterial = customDepthMaterial
+      parent.add(mesh)
+      out.push(mesh)
+    }
+    return out
   }
 }
 
@@ -218,37 +277,30 @@ function createScallopWaveTexture(
     foamHex = '#78dcff'
   }
 
-  // Slight sheet-to-sheet tone step so adjacent strips read as distinct cut craft-paper layers.
   const bodyCol = variant === 0 ? baseHex : lightHex
   const shadeCol = variant === 0 ? deepHex : baseHex
 
-  // Two semicircular scalloped arches across 64 px (each arch 32 px wide = 1.0 tile!).
   const archW = 32
   const rArch = 16
   for (let x = 0; x < W; x++) {
     const localX = ((x + variant * 16) % archW) - rArch + 0.5
     const norm = localX / rArch
     const h = Math.round(Math.sqrt(Math.max(0, 1 - norm * norm)) * 7.5)
-    const topY = 9 - h // crest at y=1..2, trough at y=9
+    const topY = 9 - h
 
-    // 2 px cream scissor-cut paper core along the scalloped crest!
     g.fillStyle = PAPER_PALETTE.coreHex
     g.fillRect(x, topY, 1, 2)
 
-    // 1 px crisp foam accent tucked just below the cream paper cut edge.
     g.fillStyle = foamHex
     g.fillRect(x, topY + 2, 1, 1)
 
-    // Craft-paper blue body descending to the strip foot.
     g.fillStyle = bodyCol
     g.fillRect(x, topY + 3, 1, H - (topY + 3))
 
-    // Lower overlapping shadow band so each strip visibly casts shade on the next.
     g.fillStyle = shadeCol
     g.fillRect(x, H - 5, 1, 5)
   }
 
-  // Subtle crisp 8-bit pixel shimmer dashes.
   g.fillStyle = foamHex
   for (let i = 0; i < 4; i++) {
     const sx = (i * 17 + variant * 7 + 4) % (W - 4)
@@ -344,7 +396,6 @@ export interface PaperTerrain {
  * Create the 3D Paper Theatre terrain controller mounted into `stage.terrainGroup`.
  */
 export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
-  // Sub-groups so `k` (0 -> 1) smoothly collapses/raises 3D vertical relief cleanly.
   const groundRoot = new THREE.Group()
   groundRoot.name = 'paper-ground-root'
   const reliefRoot = new THREE.Group()
@@ -358,6 +409,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   let lastZoneKey = ''
   let lastMovingKey = ''
   let lastK = -1
+  let lastWaveStopT = -1
 
   // Materials owned per map (disposed cleanly on map swap / dispose).
   let groundMat: THREE.MeshLambertMaterial | null = null
@@ -372,39 +424,40 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   let waveMatEven: THREE.MeshLambertMaterial | null = null
   let waveMatOdd: THREE.MeshLambertMaterial | null = null
 
-  // Meshes owned per map.
-  let groundMesh: THREE.Mesh | null = null
-  let groundRimMesh: THREE.Mesh | null = null
-  let waterBaseMesh: THREE.Mesh | null = null
-  let waveMeshEven: THREE.Mesh | null = null
-  let waveMeshOdd: THREE.Mesh | null = null
-  let buildingsMesh: THREE.Mesh | null = null
-  let roofBackMesh: THREE.Mesh | null = null
-  let buildingTrimMesh: THREE.Mesh | null = null
-  let wallsMesh: THREE.Mesh | null = null
-  let wallTrimMesh: THREE.Mesh | null = null
-  let cutoutsMesh: THREE.Mesh | null = null
+  // Spatially chunked mesh lists owned per map (frustum-culled per 16×16 tile chunk).
+  let groundMeshes: THREE.Mesh[] = []
+  let groundRimMeshes: THREE.Mesh[] = []
+  let waterBaseMeshes: THREE.Mesh[] = []
+  let waveEvenMeshes: THREE.Mesh[] = []
+  let waveOddMeshes: THREE.Mesh[] = []
+  let buildingMeshes: THREE.Mesh[] = []
+  let roofBackMeshes: THREE.Mesh[] = []
+  let buildingTrimMeshes: THREE.Mesh[] = []
+  let wallMeshes: THREE.Mesh[] = []
+  let wallTrimMeshes: THREE.Mesh[] = []
+  let cutoutMeshes: THREE.Mesh[] = []
 
-  function clearMesh(mesh: THREE.Mesh | null, parent: THREE.Group): null {
-    if (mesh) {
+  function clearMeshes(meshes: THREE.Mesh[], parent: THREE.Group): THREE.Mesh[] {
+    for (let i = 0; i < meshes.length; i++) {
+      const mesh = meshes[i]!
       parent.remove(mesh)
       mesh.geometry.dispose()
     }
-    return null
+    return []
   }
 
   function disposeMapResources(): void {
-    groundMesh = clearMesh(groundMesh, groundRoot)
-    groundRimMesh = clearMesh(groundRimMesh, groundRoot)
-    waterBaseMesh = clearMesh(waterBaseMesh, waterRoot)
-    waveMeshEven = clearMesh(waveMeshEven, waterRoot)
-    waveMeshOdd = clearMesh(waveMeshOdd, waterRoot)
-    buildingsMesh = clearMesh(buildingsMesh, reliefRoot)
-    roofBackMesh = clearMesh(roofBackMesh, reliefRoot)
-    buildingTrimMesh = clearMesh(buildingTrimMesh, reliefRoot)
-    wallsMesh = clearMesh(wallsMesh, reliefRoot)
-    wallTrimMesh = clearMesh(wallTrimMesh, reliefRoot)
-    cutoutsMesh = clearMesh(cutoutsMesh, reliefRoot)
+    groundMeshes = clearMeshes(groundMeshes, groundRoot)
+    groundRimMeshes = clearMeshes(groundRimMeshes, groundRoot)
+    waterBaseMeshes = clearMeshes(waterBaseMeshes, waterRoot)
+    waveEvenMeshes = clearMeshes(waveEvenMeshes, waterRoot)
+    waveOddMeshes = clearMeshes(waveOddMeshes, waterRoot)
+    buildingMeshes = clearMeshes(buildingMeshes, reliefRoot)
+    roofBackMeshes = clearMeshes(roofBackMeshes, reliefRoot)
+    buildingTrimMeshes = clearMeshes(buildingTrimMeshes, reliefRoot)
+    wallMeshes = clearMeshes(wallMeshes, reliefRoot)
+    wallTrimMeshes = clearMeshes(wallTrimMeshes, reliefRoot)
+    cutoutMeshes = clearMeshes(cutoutMeshes, reliefRoot)
 
     groundMat?.dispose()
     archMat?.dispose()
@@ -434,6 +487,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     currentMapId = ''
     lastZoneKey = ''
     lastMovingKey = ''
+    lastWaveStopT = -1
   }
 
   /** Helper: UV coordinates in `atlas` textures for tile corner `(tx, ty)` (flipY = true). */
@@ -443,22 +497,23 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
 
   /**
    * Build the stepped craft-paper ground sheets, folded step-edge cream rims,
-   * shoreline banks, dark paper pits, Lumenby ramps/benches, and scalloped water strips.
+   * shoreline banks, dark paper pits, Lumenby ramps/benches, and scalloped water strips
+   * partitioned into frustum-culled 16×16 tile chunks.
    */
   function buildGroundAndWater(a: PaperMapAtlas, m: MapState): void {
-    groundMesh = clearMesh(groundMesh, groundRoot)
-    groundRimMesh = clearMesh(groundRimMesh, groundRoot)
-    waterBaseMesh = clearMesh(waterBaseMesh, waterRoot)
-    waveMeshEven = clearMesh(waveMeshEven, waterRoot)
-    waveMeshOdd = clearMesh(waveMeshOdd, waterRoot)
+    groundMeshes = clearMeshes(groundMeshes, groundRoot)
+    groundRimMeshes = clearMeshes(groundRimMeshes, groundRoot)
+    waterBaseMeshes = clearMeshes(waterBaseMeshes, waterRoot)
+    waveEvenMeshes = clearMeshes(waveEvenMeshes, waterRoot)
+    waveOddMeshes = clearMeshes(waveOddMeshes, waterRoot)
 
     const cols = a.cols
     const rows = a.rows
-    const groundB = new MeshBuilder(false)
-    const rimB = new MeshBuilder(true)
-    const waterBaseB = new MeshBuilder(false)
-    const waveEvenB = new MeshBuilder(false)
-    const waveOddB = new MeshBuilder(false)
+    const groundChunks = new ChunkedBuilders(cols, rows, false)
+    const rimChunks = new ChunkedBuilders(cols, rows, true)
+    const waterBaseChunks = new ChunkedBuilders(cols, rows, false)
+    const waveEvenChunks = new ChunkedBuilders(cols, rows, false)
+    const waveOddChunks = new ChunkedBuilders(cols, rows, false)
 
     const tierAt = (x: number, y: number): PaperTier => {
       if (x < 0 || y < 0 || x >= cols || y >= rows) return a.kind === 'overworld' ? 'grass' : 'wall'
@@ -469,8 +524,8 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       return a.elevations[y * cols + x]!
     }
 
-    /** Emit a stepped craft-paper vertical edge skirt with cream scissor-cut lip between `yHi` and `yLo`. */
     const emitStepSkirt = (
+      rimB: MeshBuilder,
       x0: number,
       z0: number,
       x1: number,
@@ -479,7 +534,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       nz: number,
       yHi: number,
       yLo: number,
-      tierHi: PaperTier,
       tierLo: PaperTier,
       tileHi: TileChar,
     ) => {
@@ -490,7 +544,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       const lipH = Math.min(drop, 0.032)
       const yLipBot = yHi - lipH
 
-      // Top cream scissor-cut paper thickness edge.
       rimB.quad(
         [x0, yHi, z0],
         [x0, yLipBot, z0],
@@ -504,7 +557,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         lipCol,
       )
 
-      // Deeper card drop (pier deck, shoreline bank, chasm wall, or raised terrain cliff).
       if (yLipBot > yLo + 0.005) {
         const lowerCol =
           tileHi === '=' ? COL_PIER_WOOD
@@ -540,7 +592,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         // 1. Recessed water sheet & scalloped layered cut-paper wave strips (also under '=' pier/bridge!).
         if (tier === 'water' || t === '=') {
           const wy = TIER_Y.water - 0.02
-          waterBaseB.quad(
+          waterBaseChunks.at(x, y).quad(
             [x, wy, y],
             [x, wy, y + 1],
             [x + 1, wy, y + 1],
@@ -551,17 +603,14 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
             uvSE,
             uvNE,
           )
-          // Two staggered horizontal scalloped cut-paper wave ribbons per water tile row!
-          // Tilted toward the south camera so the overlapping scalloped paper arches read in 3D.
           for (let sub = 0; sub < 2; sub++) {
             const zFoot = y + 0.32 + sub * 0.5
             const zTop = zFoot - 0.14
             const yFoot = TIER_Y.water - 0.03
             const yTop = TIER_Y.water + 0.11 + sub * 0.015
-            const target = ((y * 2 + sub) & 1) === 0 ? waveEvenB : waveOddB
+            const target = ((y * 2 + sub) & 1) === 0 ? waveEvenChunks.at(x, y) : waveOddChunks.at(x, y)
             const uStart = x * 0.5
             const uEnd = (x + 1) * 0.5
-            // Normal tilted slightly up and south (+Y, +Z).
             target.quad(
               [x, yTop, zTop],
               [x, yFoot, zFoot],
@@ -591,7 +640,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
               : t === 'з' ? [0, 0.8, -0.6]
                 : t === 'и' ? [-0.6, 0.8, 0]
                   : [0.6, 0.8, 0]
-          groundB.quad(
+          groundChunks.at(x, y).quad(
             [x, yNW, y],
             [x, ySW, y + 1],
             [x + 1, ySE, y + 1],
@@ -602,9 +651,8 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
             uvSE,
             uvNE,
           )
-          // Triangular side skirts on ramps so they look like folded cardboard wedges.
           if (ySW > loY || ySE > loY) {
-            rimB.quad(
+            rimChunks.at(x, y).quad(
               [x, ySW, y + 1],
               [x, loY, y + 1],
               [x + 1, loY, y + 1],
@@ -620,9 +668,9 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
           continue
         }
 
-        // 3. Regular stepped craft-paper ground tile (skip full-opaque base under solid walls).
+        // 3. Regular stepped craft-paper ground tile (skip under solid walls).
         if (tier !== 'wall') {
-          groundB.quad(
+          groundChunks.at(x, y).quad(
             [x, elev, y],
             [x, elev, y + 1],
             [x + 1, elev, y + 1],
@@ -634,29 +682,28 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
             uvNE,
           )
 
-          // Emit crisp cream cut-paper step edges wherever this sheet sits higher than a neighbour!
+          const rimB = rimChunks.at(x, y)
           const sElev = elevAt(x, y + 1)
           const sTier = tierAt(x, y + 1)
           if (elev > sElev + 0.005 && sTier !== 'wall') {
-            emitStepSkirt(x, y + 1, x + 1, y + 1, 0, 1, elev, sElev, tier, sTier, t)
+            emitStepSkirt(rimB, x, y + 1, x + 1, y + 1, 0, 1, elev, sElev, sTier, t)
           }
           const nElev = elevAt(x, y - 1)
           const nTier = tierAt(x, y - 1)
           if (elev > nElev + 0.005 && nTier !== 'wall') {
-            emitStepSkirt(x + 1, y, x, y, 0, -1, elev, nElev, tier, nTier, t)
+            emitStepSkirt(rimB, x + 1, y, x, y, 0, -1, elev, nElev, nTier, t)
           }
           const eElev = elevAt(x + 1, y)
           const eTier = tierAt(x + 1, y)
           if (elev > eElev + 0.005 && eTier !== 'wall') {
-            emitStepSkirt(x + 1, y + 1, x + 1, y, 1, 0, elev, eElev, tier, eTier, t)
+            emitStepSkirt(rimB, x + 1, y + 1, x + 1, y, 1, 0, elev, eElev, eTier, t)
           }
           const wElev = elevAt(x - 1, y)
           const wTier = tierAt(x - 1, y)
           if (elev > wElev + 0.005 && wTier !== 'wall') {
-            emitStepSkirt(x, y, x, y + 1, -1, 0, elev, wElev, tier, wTier, t)
+            emitStepSkirt(rimB, x, y, x, y + 1, -1, 0, elev, wElev, wTier, t)
           }
 
-          // Pier / bridge wooden pilings under '=' tiles over water!
           if (t === '=' && (x + y) % 2 === 0) {
             rimB.box(x + 0.08, TIER_Y.water - 0.06, y + 0.08, x + 0.22, elev - 0.01, y + 0.22, COL_PIER_WOOD)
             rimB.box(x + 0.78, TIER_Y.water - 0.06, y + 0.08, x + 0.92, elev - 0.01, y + 0.22, COL_PIER_WOOD)
@@ -665,90 +712,62 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       }
     }
 
-    // Thick cardboard stage apron around the outer map edges so the diorama has solid base depth.
+    // Thick cardboard stage apron along outer map edges (split per chunk edge so bounds stay tight).
     const apronBot = -0.65
-    rimB.quad([0, 0.05, rows], [0, apronBot, rows], [cols, apronBot, rows], [cols, 0.05, rows], [0, 0, 1], [0, 1], [0, 0], [1, 0], [1, 1], COL_STAGE_APRON)
-    rimB.quad([cols, 0.05, rows], [cols, apronBot, rows], [cols, apronBot, 0], [cols, 0.05, 0], [1, 0, 0], [0, 1], [0, 0], [1, 0], [1, 1], COL_STAGE_APRON)
-    rimB.quad([0, 0.05, 0], [0, apronBot, 0], [0, apronBot, rows], [0, 0.05, rows], [-1, 0, 0], [0, 1], [0, 0], [1, 0], [1, 1], COL_STAGE_APRON)
-
-    if (!groundB.empty && groundMat) {
-      groundMesh = new THREE.Mesh(groundB.build(), groundMat)
-      groundMesh.name = 'paper-ground-sheets'
-      groundMesh.castShadow = true
-      groundMesh.receiveShadow = true
-      groundRoot.add(groundMesh)
+    for (let x = 0; x < cols; x += CHUNK_SIZE) {
+      const x1 = Math.min(cols, x + CHUNK_SIZE)
+      rimChunks.at(x, rows - 1).quad([x, 0.05, rows], [x, apronBot, rows], [x1, apronBot, rows], [x1, 0.05, rows], [0, 0, 1], [0, 1], [0, 0], [1, 0], [1, 1], COL_STAGE_APRON)
+    }
+    for (let y = 0; y < rows; y += CHUNK_SIZE) {
+      const y1 = Math.min(rows, y + CHUNK_SIZE)
+      rimChunks.at(cols - 1, y).quad([cols, 0.05, y1], [cols, apronBot, y1], [cols, apronBot, y], [cols, 0.05, y], [1, 0, 0], [0, 1], [0, 0], [1, 0], [1, 1], COL_STAGE_APRON)
+      rimChunks.at(0, y).quad([0, 0.05, y], [0, apronBot, y], [0, apronBot, y1], [0, 0.05, y1], [-1, 0, 0], [0, 1], [0, 0], [1, 0], [1, 1], COL_STAGE_APRON)
     }
 
-    if (!rimB.empty && trimMat) {
-      groundRimMesh = new THREE.Mesh(rimB.build(), trimMat)
-      groundRimMesh.name = 'paper-ground-rims'
-      groundRimMesh.castShadow = true
-      groundRimMesh.receiveShadow = true
-      groundRoot.add(groundRimMesh)
+    if (groundMat) {
+      groundMeshes = groundChunks.mount(groundRoot, groundMat, 'paper-ground', true, true)
+      waterBaseMeshes = waterBaseChunks.mount(waterRoot, groundMat, 'paper-water-base', false, true)
     }
-
-    if (!waterBaseB.empty && groundMat) {
-      waterBaseMesh = new THREE.Mesh(waterBaseB.build(), groundMat)
-      waterBaseMesh.name = 'paper-water-base'
-      waterBaseMesh.receiveShadow = true
-      waterRoot.add(waterBaseMesh)
+    if (trimMat) {
+      groundRimMeshes = rimChunks.mount(groundRoot, trimMat, 'paper-ground-rim', true, true)
     }
-
-    if (!waveEvenB.empty && waveMatEven) {
-      waveMeshEven = new THREE.Mesh(waveEvenB.build(), waveMatEven)
-      waveMeshEven.name = 'paper-waves-even'
-      waveMeshEven.receiveShadow = true
-      waterRoot.add(waveMeshEven)
+    if (waveMatEven) {
+      waveEvenMeshes = waveEvenChunks.mount(waterRoot, waveMatEven, 'paper-waves-even', false, true)
     }
-
-    if (!waveOddB.empty && waveMatOdd) {
-      waveMeshOdd = new THREE.Mesh(waveOddB.build(), waveMatOdd)
-      waveMeshOdd.name = 'paper-waves-odd'
-      waveMeshOdd.receiveShadow = true
-      waterRoot.add(waveMeshOdd)
+    if (waveMatOdd) {
+      waveOddMeshes = waveOddChunks.mount(waterRoot, waveMatOdd, 'paper-waves-odd', false, true)
     }
   }
 
   /**
    * Build 3D folded-cardboard buildings for overworld maps (`PETTER HAREIM`,
-   * `LIBRARY`, `ARCADE`, `VIP`, `SLEEPER_` newsstand, Keeper's Hut, Night Market Shop).
+   * `LIBRARY`, `ARCADE`, `VIP`, `SLEEPER_` newsstand, Keeper's Hut, Night Market Shop)
+   * grouped into spatial chunks for frustum culling.
    */
   function buildBuildings(a: PaperMapAtlas): void {
-    buildingsMesh = clearMesh(buildingsMesh, reliefRoot)
-    roofBackMesh = clearMesh(roofBackMesh, reliefRoot)
-    buildingTrimMesh = clearMesh(buildingTrimMesh, reliefRoot)
+    buildingMeshes = clearMeshes(buildingMeshes, reliefRoot)
+    roofBackMeshes = clearMeshes(roofBackMeshes, reliefRoot)
+    buildingTrimMeshes = clearMeshes(buildingTrimMeshes, reliefRoot)
     if (a.buildings.length === 0) return
 
-    const meshB = new MeshBuilder(false)
-    const roofBackB = new MeshBuilder(false)
-    const trimB = new MeshBuilder(true)
+    const meshChunks = new ChunkedBuilders(a.cols, a.rows, false)
+    const roofBackChunks = new ChunkedBuilders(a.cols, a.rows, false)
+    const trimChunks = new ChunkedBuilders(a.cols, a.rows, true)
 
     for (const b of a.buildings) {
-      emitFoldedBuilding(a, b, meshB, roofBackB, trimB)
+      const cx = (b.x0 + b.x1) * 0.5
+      const cy = (b.y0 + b.y1) * 0.5
+      emitFoldedBuilding(a, b, meshChunks.at(cx, cy), roofBackChunks.at(cx, cy), trimChunks.at(cx, cy))
     }
 
-    if (!meshB.empty && archMat) {
-      buildingsMesh = new THREE.Mesh(meshB.build(), archMat)
-      buildingsMesh.name = 'paper-buildings'
-      buildingsMesh.castShadow = true
-      buildingsMesh.receiveShadow = true
-      reliefRoot.add(buildingsMesh)
+    if (archMat) {
+      buildingMeshes = meshChunks.mount(reliefRoot, archMat, 'paper-buildings', true, true)
     }
-
-    if (!roofBackB.empty && roofBackMat) {
-      roofBackMesh = new THREE.Mesh(roofBackB.build(), roofBackMat)
-      roofBackMesh.name = 'paper-roof-backs'
-      roofBackMesh.castShadow = true
-      roofBackMesh.receiveShadow = true
-      reliefRoot.add(roofBackMesh)
+    if (roofBackMat) {
+      roofBackMeshes = roofBackChunks.mount(reliefRoot, roofBackMat, 'paper-roof-backs', true, true)
     }
-
-    if (!trimB.empty && trimMat) {
-      buildingTrimMesh = new THREE.Mesh(trimB.build(), trimMat)
-      buildingTrimMesh.name = 'paper-building-trim'
-      buildingTrimMesh.castShadow = true
-      buildingTrimMesh.receiveShadow = true
-      reliefRoot.add(buildingTrimMesh)
+    if (trimMat) {
+      buildingTrimMeshes = trimChunks.mount(reliefRoot, trimMat, 'paper-building-trim', true, true)
     }
   }
 
@@ -784,7 +803,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       uvWallTR,
     )
 
-    // Side-wall clean texture strip sampled from the leftmost / rightmost wall column (no windows).
     const uvSideL0 = mapUV(a, b.x0 + 0.06, b.wallTopRow)
     const uvSideL1 = mapUV(a, b.x0 + 0.38, b.y1 + 1)
     const uvSideR0 = mapUV(a, b.x1 + 0.62, b.wallTopRow)
@@ -837,18 +855,14 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     const zEaveN = z0 - eaveN
 
     if (b.roofRows >= 1 && depth >= 3) {
-      // Position the roof ridge so the front south-facing slope holds the exact classic roof rows + decals
-      // at near-1:1 aspect ratio, angled smoothly toward the 50° camera!
       const frontSpan = Math.min(depth - 0.45, b.roofRows + 0.35)
       const zRidge = zEaveS - frontSpan
       const yPitch = Math.min(0.84, 0.4 + b.roofRows * 0.11)
       const yRidge = yWall + yPitch
 
-      // Front sloped roof normal (+Y, +Z)
       const fLen = Math.hypot(frontSpan, yPitch) || 1
       const nFront: [number, number, number] = [0, frontSpan / fLen, yPitch / fLen]
 
-      // Exact classic roof + decals UVs (`y0 .. y0 + roofRows`, e.g. PETTER HAREIM, PHAREIM.NO, LIBRARY, ARCADE, VIP, SLEEPER_!).
       const uvRoofNW = mapUV(a, b.x0, b.y0)
       const uvRoofSW = mapUV(a, b.x0, b.y0 + b.roofRows)
       const uvRoofSE = mapUV(a, b.x1 + 1, b.y0 + b.roofRows)
@@ -866,8 +880,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         uvRoofNE,
       )
 
-      // Back sloped roof: decal-free repeating 8-bit classic shingles so roof lettering
-      // (`PETTER HAREIM`, `LIBRARY`, `ARCADE`, `VIP`, `SLEEPER_`) appears strictly on the front slope.
       const backSpan = Math.max(0.25, zRidge - zEaveN)
       const bLen = Math.hypot(backSpan, yPitch) || 1
       const nBack: [number, number, number] = [0, backSpan / bLen, -yPitch / bLen]
@@ -884,7 +896,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         [tileW, 0],
       )
 
-      // Folded triangular gable ends on West (-X) and East (+X).
       meshB.tri(
         [x0, yRidge, zRidge],
         [x0, yWall, z0],
@@ -904,12 +915,9 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         [uvSideR1[0], uvSideR1[1]],
       )
 
-      // Cream scissor-cut paper fascia along the south eave overhang + folded ridge crease!
       const trimT = 0.055
       trimB.box(rx0, yWall - trimT, zEaveS - 0.03, rx1, yWall + 0.015, zEaveS + 0.025, COL_PAPER_CORE, COL_PAPER_EDGE_SHADE)
-      // Folded ridge crease strip
       trimB.box(rx0, yRidge - 0.015, zRidge - 0.03, rx1, yRidge + 0.03, zRidge + 0.03, COL_PAPER_CORE, COL_PAPER_EDGE_SHADE)
-      // West & East gable rake cream paper edge strips (front slope)
       const rakeT = 0.045
       trimB.quad(
         [rx0 - rakeT, yRidge + 0.02, zRidge],
@@ -936,7 +944,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         COL_PAPER_CORE,
       )
     } else {
-      // Flat fallback folded-paper box roof for any shallow 1–2 row structure.
       const uvNW = mapUV(a, b.x0, b.y0)
       const uvSW = mapUV(a, b.x0, b.y1 + 1)
       const uvSE = mapUV(a, b.x1 + 1, b.y1 + 1)
@@ -955,7 +962,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       trimB.box(rx0, yWall - 0.05, zEaveS - 0.03, rx1, yWall + 0.015, zEaveS + 0.025, COL_PAPER_CORE, COL_PAPER_EDGE_SHADE)
     }
 
-    // Subtle folded-paper corner seam strips + welcome doorstep cards in front of doors.
     trimB.box(x0 - 0.015, yBase, z1 - 0.015, x0 + 0.025, yWall, z1 + 0.02, COL_PAPER_EDGE_SHADE)
     trimB.box(x1 - 0.025, yBase, z1 - 0.015, x1 + 0.015, yWall, z1 + 0.02, COL_PAPER_EDGE_SHADE)
 
@@ -966,18 +972,17 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
 
   /**
    * Build extruded 3D folded-card cliffs, dungeon walls, and open-front matchbox
-   * interior room walls (keeping the south perimeter wall low at Y = 0.24 so the
-   * 50° camera always has a crystal-clear sightline into every room!).
+   * interior room walls partitioned into frustum-culled 16×16 tile chunks.
    */
   function buildWalls(a: PaperMapAtlas, s: GameState): void {
-    wallsMesh = clearMesh(wallsMesh, reliefRoot)
-    wallTrimMesh = clearMesh(wallTrimMesh, reliefRoot)
+    wallMeshes = clearMeshes(wallMeshes, reliefRoot)
+    wallTrimMeshes = clearMeshes(wallTrimMeshes, reliefRoot)
 
     const m = s.map
     const cols = a.cols
     const rows = a.rows
-    const wallB = new MeshBuilder(false)
-    const trimB = new MeshBuilder(true)
+    const wallChunks = new ChunkedBuilders(cols, rows, false)
+    const trimChunks = new ChunkedBuilders(cols, rows, true)
 
     const isInterior = a.kind === 'interior'
     const isDungeon = a.kind === 'dungeon'
@@ -988,7 +993,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         : a.look === 'lab' ? COL_PAPER_WALL_CAP_LAB
           : COL_PAPER_WALL_CAP
 
-    // Determine active dungeon room south row so its south perimeter stays cutaway.
     const zSouth = isDungeon ? s.zone.y + s.zone.h - 1 : -1
 
     const isWallAt = (x: number, y: number): boolean => {
@@ -1002,7 +1006,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       if (isDungeon) {
         if (y === rows - 1) return cutawayH
         if (y === zSouth && x >= s.zone.x && x < s.zone.x + s.zone.w) {
-          // Cutaway the south wall of the active dungeon room so camera sightline is never blocked.
           return cutawayH
         }
       }
@@ -1020,6 +1023,9 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
           || isDoorChar(t)
           || t === 'D'
 
+        const wallB = wallChunks.at(x, y)
+        const trimB = trimChunks.at(x, y)
+
         const uvNW = mapUV(a, x, y)
         const uvSW = mapUV(a, x, y + 1)
         const uvSE = mapUV(a, x + 1, y + 1)
@@ -1030,10 +1036,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         const hE = wallHeightAt(x + 1, y)
         const hW = wallHeightAt(x - 1, y)
 
-        // 1. Top face (+Y):
-        // On classic wall-top tiles (plateau / dressed dungeon stone), map the authentic classic top texture;
-        // on single-row face walls (like interior north walls carrying pictures/decals) or low cutaways,
-        // use clean dark matchbox folded-cardboard top cap + cream scissor-cut rim!
         if (!isClassicFace && h > cutawayH + 0.05) {
           wallB.quad(
             [x, h, y],
@@ -1061,7 +1063,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
           )
         }
 
-        // Cream scissor-cut top edge rim along exposed wall tops.
         const rimT = 0.04
         if (hS < h) {
           trimB.box(x, h - 0.025, y + 1 - rimT, x + 1, h + 0.012, y + 1 + 0.01, COL_PAPER_CORE, COL_PAPER_EDGE_SHADE)
@@ -1076,8 +1077,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
           trimB.box(x + 1 - rimT, h - 0.025, y, x + 1 + 0.01, h + 0.012, y + 1, COL_PAPER_EDGE_SHADE)
         }
 
-        // 2. South vertical face (+Z): carries classic bricks, rock strata, framed pictures '^',
-        //    neon dungeon strips, and north-wall decals (`VIP LOUNGE`, `BAR`, `LIBRARY`)!
         if (hS < h) {
           const yBot = hS
           if (h <= cutawayH + 0.05) {
@@ -1108,7 +1107,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
           }
         }
 
-        // 3. North vertical face (-Z) when exposed (e.g. freestanding cliff/wall or cutaway sill interior edge).
         if (hN < h) {
           const yBot = hN
           trimB.quad(
@@ -1125,7 +1123,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
           )
         }
 
-        // 4. East (+X) and West (-X) folded paper side returns.
         if (hE < h) {
           const yBot = hE
           wallB.quad(
@@ -1157,49 +1154,38 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       }
     }
 
-    if (!wallB.empty && archMat) {
-      wallsMesh = new THREE.Mesh(wallB.build(), archMat)
-      wallsMesh.name = 'paper-walls'
-      wallsMesh.castShadow = true
-      wallsMesh.receiveShadow = true
-      reliefRoot.add(wallsMesh)
+    if (archMat) {
+      wallMeshes = wallChunks.mount(reliefRoot, archMat, 'paper-walls', true, true)
     }
-
-    if (!trimB.empty && trimMat) {
-      wallTrimMesh = new THREE.Mesh(trimB.build(), trimMat)
-      wallTrimMesh.name = 'paper-wall-trim'
-      wallTrimMesh.castShadow = true
-      wallTrimMesh.receiveShadow = true
-      reliefRoot.add(wallTrimMesh)
+    if (trimMat) {
+      wallTrimMeshes = trimChunks.mount(reliefRoot, trimMat, 'paper-wall-trim', true, true)
     }
   }
 
   /**
-   * Build the single merged mesh of upright die-cut 8-bit paper tile cutouts
-   * (trees, bushes, lamps, tiki torches, signs, gravestones, fences, velvet ropes,
-   * bookshelves, sofas, desks, potted plants, counters, chests, crystals, pillars).
+   * Build upright die-cut 8-bit paper tile cutouts partitioned into frustum-culled
+   * `16×16` tile spatial chunks so Three.js automatically culls ~80-85% of off-screen
+   * trees, bushes, lamps, signs, and furniture in both shadow and main passes!
    */
   function buildTileCutouts(a: PaperMapAtlas, m: MapState): void {
-    cutoutsMesh = clearMesh(cutoutsMesh, reliefRoot)
+    cutoutMeshes = clearMeshes(cutoutMeshes, reliefRoot)
     if (a.cutouts.length === 0 || !cutoutMat) return
 
-    const cutB = new MeshBuilder(false)
+    const cutChunks = new ChunkedBuilders(a.cols, a.rows, false)
     const moving = m.moving
 
-    // Slight backward lean (~10°) so upright paper cutouts face the 50° theatre camera crisply.
     const tiltRad = (10 * Math.PI) / 180
     const sinT = Math.sin(tiltRad)
     const cosT = Math.cos(tiltRad)
     const ny = sinT
     const nz = cosT
 
-    const cellWUnits = CUTOUT_CELL_W / T // 1.5 tiles
-    const cellHUnits = CUTOUT_CELL_H / T // 2.0 tiles
-    // In a 32-px cutout cell, tile pixels occupy py = CUTOUT_PAD_TOP .. CUTOUT_PAD_TOP + 15 (13..28).
-    // Anchor the tile bottom (py = 29, including 1 px cream lip) cleanly on `groundY`.
+    const cellWUnits = CUTOUT_CELL_W / T
+    const cellHUnits = CUTOUT_CELL_H / T
     const bottomPadUnits = (CUTOUT_CELL_H - (CUTOUT_PAD_TOP + T + 1)) / T
 
-    for (const inst of a.cutouts) {
+    for (let i = 0; i < a.cutouts.length; i++) {
+      const inst = a.cutouts[i]!
       if (inst.hideWhenMoving && moving.some(mv => mv.tx === inst.col && mv.ty === inst.row)) {
         continue
       }
@@ -1214,7 +1200,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       let u0 = slot.u0
       let u1 = slot.u1
 
-      // Continuous horizontal furniture/fence runs trim their inner pad so adjacent tiles meet seamlessly!
       if (slot.flushEdges) {
         const atL = inst.col > 0 && m.tiles[inst.row * a.cols + (inst.col - 1)] === inst.tile
         const atR = inst.col + 1 < a.cols && m.tiles[inst.row * a.cols + (inst.col + 1)] === inst.tile
@@ -1228,7 +1213,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         }
       }
 
-      // Subtle hand-placed paper stagger on forest trees so woods look lush and layered.
       let zOff = 0
       let yaw = 0
       if (inst.tile === 'T') {
@@ -1252,7 +1236,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       const lzOff = halfW * sy
       const rzOff = -halfW * sy
 
-      cutB.quad(
+      cutChunks.at(inst.col, inst.row).quad(
         [lx, yTop, zTop + lzOff],
         [lx, yBot, zBot + lzOff],
         [rx, yBot, zBot + rzOff],
@@ -1265,14 +1249,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       )
     }
 
-    if (!cutB.empty) {
-      cutoutsMesh = new THREE.Mesh(cutB.build(), cutoutMat)
-      cutoutsMesh.name = 'paper-tile-cutouts'
-      cutoutsMesh.castShadow = true
-      cutoutsMesh.receiveShadow = true
-      if (cutoutDepthMat) cutoutsMesh.customDepthMaterial = cutoutDepthMat
-      reliefRoot.add(cutoutsMesh)
-    }
+    cutoutMeshes = cutChunks.mount(reliefRoot, cutoutMat, 'paper-cutouts', true, true, cutoutDepthMat)
   }
 
   /** Initialize all textures, materials, and 3D paper meshes for a newly entered map. */
@@ -1288,7 +1265,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       fibreScale: 2.8,
       fibreStrength: 0.9,
       cutEdge: 0.25,
-      bumpScale: 0.01,
     })
 
     archMat = createPaperSurfaceMaterial({
@@ -1300,7 +1276,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       fibreScale: 2.2,
       fibreStrength: 0.85,
       cutEdge: 0.35,
-      bumpScale: 0.012,
     })
 
     roofShingleTex = createRoofShingleTexture()
@@ -1309,7 +1284,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       fibreScale: 2.2,
       fibreStrength: 0.85,
       cutEdge: 0.3,
-      bumpScale: 0.012,
     })
 
     trimMat = createPaperSurfaceMaterial({
@@ -1317,7 +1291,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       fibreScale: 2.0,
       fibreStrength: 0.75,
       cutEdge: 0.45,
-      bumpScale: 0.008,
     })
 
     cutoutMat = createPaperStandeeMaterial({
@@ -1346,7 +1319,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       fibreScale: 2.0,
       fibreStrength: 0.85,
       cutEdge: 0.5,
-      bumpScale: 0.008,
     })
     waveMatOdd = createPaperSurfaceMaterial({
       map: waveTexOdd,
@@ -1355,7 +1327,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       fibreScale: 2.0,
       fibreStrength: 0.85,
       cutEdge: 0.5,
-      bumpScale: 0.008,
     })
 
     buildGroundAndWater(a, s.map)
@@ -1364,8 +1335,9 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     buildTileCutouts(a, s.map)
 
     lastZoneKey = a.kind === 'dungeon' ? `${s.zone.x},${s.zone.y},${s.zone.w},${s.zone.h}` : ''
-    lastMovingKey = s.map.moving.map(mv => `${mv.tx},${mv.ty}`).join(';')
+    lastMovingKey = s.map.moving.length ? s.map.moving.map(mv => `${mv.tx},${mv.ty}`).join(';') : ''
     lastK = -1
+    lastWaveStopT = -1
   }
 
   const terrain: PaperTerrain = {
@@ -1401,7 +1373,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         buildWalls(a, s)
         buildTileCutouts(a, s.map)
       } else {
-        // In dungeons, update south-wall cutaway whenever the active camera room changes.
         if (a.kind === 'dungeon') {
           const zk = `${s.zone.x},${s.zone.y},${s.zone.w},${s.zone.h}`
           if (zk !== lastZoneKey) {
@@ -1409,7 +1380,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
             buildWalls(a, s)
           }
         }
-        // Hide static tile cutout while a push block/mirror is actively sliding.
         const mk = s.map.moving.length ? s.map.moving.map(mv => `${mv.tx},${mv.ty}`).join(';') : ''
         if (mk !== lastMovingKey) {
           lastMovingKey = mk
@@ -1417,14 +1387,17 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         }
       }
 
-      // Slide scalloped cut-paper water strips gently sideways in opposite directions on the stop-motion clock!
+      // Slide scalloped cut-paper water strips gently sideways on the stop-motion clock (skip when unchanged).
       const fps = Math.max(4, Math.min(24, poses || 12))
       const stopT = reduced ? 0 : Math.floor(time * fps) / fps
-      if (waveTexEven) {
-        waveTexEven.offset.x = (stopT * 0.18 + Math.sin(stopT * 0.9) * 0.08) % 1
-      }
-      if (waveTexOdd) {
-        waveTexOdd.offset.x = (-stopT * 0.14 + Math.cos(stopT * 0.8) * 0.09 + 0.5) % 1
+      if (stopT !== lastWaveStopT) {
+        lastWaveStopT = stopT
+        if (waveTexEven) {
+          waveTexEven.offset.x = (stopT * 0.18 + Math.sin(stopT * 0.9) * 0.08) % 1
+        }
+        if (waveTexOdd) {
+          waveTexOdd.offset.x = (-stopT * 0.14 + Math.cos(stopT * 0.8) * 0.09 + 0.5) % 1
+        }
       }
 
       // Smooth k (0 -> 1) vertical relief scaling for seamless classic <-> paper transition.
