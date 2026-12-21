@@ -12,7 +12,7 @@ export const SELF = 'self'
 
 export const AREAS = {
   portal: ['portal-*.test.mjs'],
-  zelda: ['zelda-*.test.mjs', 'wildwood.test.mjs'],
+  zelda: ['zelda-*.test.mjs', 'wildwood.test.mjs', 'paper-*.test.mjs'],
   eschold: ['esc-hold.test.mjs'],
   tetris: ['tetris-*.test.mjs'],
   leaderboard: ['leaderboard-*.test.mjs'],

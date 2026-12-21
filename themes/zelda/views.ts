@@ -3,9 +3,9 @@
  * only how the frame is drawn, so the player can change it in the middle of
  * a room. Pure: the loaders are the only thing that touches the bundle.
  *
- * A view is a drawing engine (`viewParams.ts`: classic, iso) with a
- * name and its own values. Two are built in, one per engine; a visitor who
- * has not chosen starts in the isometric 16-bit one (`DEFAULT_VIEW`). (The
+ * A view is a drawing engine (`viewParams.ts`: classic, iso, paper) with a
+ * name and its own values. Three are built in, one per engine; a visitor who
+ * has not chosen starts in the 3D paper theatre (`DEFAULT_VIEW`). (The
  * polygon engine, parked since 2026-11-24, was archived on the branch
  * `parked/polygon-engine` on 2026-11-25.) The studio
  * (studio.phareim.no) may change a built-in view's values and publish more
@@ -45,11 +45,13 @@ export interface ViewInfo extends ViewDef {
 export const ENGINE_LOADERS: Record<EngineId, (() => Promise<{ default: unknown }>) | undefined> = {
   classic: undefined,
   iso: () => import('./render/iso/view'),
+  paper: () => import('./render/paper/view'),
 }
 
 export const VIEWS: readonly ViewInfo[] = [
   { id: 'classic', name: 'CLASSIC', tag: '', engine: 'classic' },
   { id: 'iso', name: 'ISOMETRIC', tag: '', engine: 'iso', load: ENGINE_LOADERS.iso },
+  { id: 'paper', name: 'PAPER', tag: '', engine: 'paper', load: ENGINE_LOADERS.paper },
 ]
 
 export const VIEW_KEY = 'zelda.view'
@@ -145,10 +147,10 @@ export function viewName(id: ViewId): string {
 }
 
 /**
- * The view a visitor meets first: the isometric 16-bit one. (The classic one is still the picture every other
+ * The view a visitor meets first: the 3D paper theatre. (The classic one is still the picture every other
  * view turns from, and what draws until another view's code is here, or when a device cannot draw it.)
  */
-export const DEFAULT_VIEW: ViewId = 'iso'
+export const DEFAULT_VIEW: ViewId = 'paper'
 
 /**
  * The view to start in: the address (`?view=classic`) wins over what this browser

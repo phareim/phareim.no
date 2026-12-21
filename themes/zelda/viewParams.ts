@@ -4,11 +4,11 @@
  * them as sliders and swatches, and `scripts/export-sprites.mjs` writes them
  * into the base the studio reads, so the two never disagree about a bound.
  *
- * An engine is the code that draws (`classic`, `iso`); a view
- * (`views.ts`) is an engine with a name and its own values. Two views are
+ * An engine is the code that draws (`classic`, `iso`, `paper`); a view
+ * (`views.ts`) is an engine with a name and its own values. Three views are
  * built in, one per engine with the values below; the studio may publish more.
  */
-export type EngineId = 'classic' | 'iso'
+export type EngineId = 'classic' | 'iso' | 'paper'
 
 /** `group`: the heading the studio files a value under, where an engine has many. */
 export type ParamSpec =
@@ -140,10 +140,27 @@ export const ENGINES: Record<EngineId, EngineInfo> = {
       ...group('Day and night', DAY_PARAMS(true)),
     },
   },
+  paper: {
+    title: 'Paper',
+    blurb: 'A miniature 3D paper theatre ("Papirklipp"): the classic 8-bit artwork cut out onto layered cardstock with cream scissor borders, folded roofs, warm stage light and long shadows.',
+    params: {
+      ...group('The glass', {
+        ...FINISH(0, 0.4, 0.35),
+      }),
+      ...group('The stage', {
+        tilt: num('Camera tilt', 50, 30, 72, 1, 'How steeply the paper theatre is viewed from the south, in degrees.'),
+        fibre: num('Paper fibre', 0.75, 0, 1, 0.05, 'Visible craft-paper grain across the ground and standees.'),
+        wobble: num('Paper wobble', 1, 0, 2, 0.05, 'Subtle handcrafted tilt and sway of cut-paper trees, signs and standees.'),
+        shadow: num('Shadow strength', 0.85, 0, 1, 0.05, 'How dark the soft directional shadows cast across the paper stage are.'),
+        poses: num('Standee poses', 12, 4, 24, 1, 'Discrete paper-puppet animation steps per second.'),
+      }),
+      ...group('Day and night', DAY_PARAMS(true)),
+    },
+  },
 }
 
 export function isEngineId(v: unknown): v is EngineId {
-  return v === 'classic' || v === 'iso'
+  return v === 'classic' || v === 'iso' || v === 'paper'
 }
 
 const HEX = /^#[0-9a-f]{6}$/i

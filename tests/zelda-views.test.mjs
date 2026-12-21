@@ -35,7 +35,7 @@ async function load() {
       loader: 'ts',
     },
     // The view modules themselves draw on a canvas: leave them out of the bundle.
-    bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/iso/view'],
+    bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/iso/view', './render/paper/view'],
   })
   return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
 }
@@ -45,27 +45,28 @@ before(async () => { M = await load() })
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`)
 
 describe('which view a player gets', () => {
-  it('takes the address before the stored choice, the isometric one for nonsense or nothing, and goes round every view', () => {
+  it('takes the address before the stored choice, the paper one for nonsense or nothing, and goes round every view', () => {
     assert.equal(M.startView('iso', 'classic'), 'iso')
+    assert.equal(M.startView('paper', 'classic'), 'paper')
     assert.equal(M.startView(null, 'iso'), 'iso')
     assert.equal(M.startView('3d', 'iso'), 'iso')
     assert.equal(M.startView('classic', 'iso'), 'classic')
     assert.equal(M.startView(null, 'classic'), 'classic')
     // A browser that has never chosen.
-    assert.equal(M.DEFAULT_VIEW, 'iso')
-    assert.equal(M.startView(null, null), 'iso')
-    assert.equal(M.startView('3d', 'hologram'), 'iso')
+    assert.equal(M.DEFAULT_VIEW, 'paper')
+    assert.equal(M.startView(null, null), 'paper')
+    assert.equal(M.startView('3d', 'hologram'), 'paper')
     // The archived polygon engine's views (2026-11-25, branch `parked/polygon-engine`) are nonsense now.
     assert.equal(M.isViewId('poly'), false)
     assert.equal(M.isViewId('third'), false)
     assert.equal(M.isEngineId('poly'), false)
-    assert.equal(M.startView(null, 'poly'), 'iso')
+    assert.equal(M.startView(null, 'poly'), 'paper')
     assert.equal(M.startView('poly', 'classic'), 'classic')
     assert.equal(M.startView('third', 'classic'), 'classic')
-    // The studio has taken the first view out of the round: the classic one.
-    M.setLiveViews(M.parseViews({ iso: { hidden: true } }))
+    // The studio has taken the default view out of the round: the classic one.
+    M.setLiveViews(M.parseViews({ paper: { hidden: true } }))
     assert.equal(M.startView(null, null), 'classic')
-    assert.equal(M.startView(null, 'iso'), 'classic')
+    assert.equal(M.startView(null, 'paper'), 'classic')
     M.setLiveViews(null)
     // V is the only way a player picks a view: as many presses as there are views come back round, through each.
     let id = 'classic'
@@ -82,19 +83,19 @@ describe('which view a player gets', () => {
     const skip = new Set(['node_modules', '.nuxt', '.output', 'dist'])
     const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (skip.has(e.name) ? [] : walk(resolve(dir, e.name))) : [resolve(dir, e.name)])
     const files = ['themes', 'components', 'composables', 'pages', 'plugins', 'server'].flatMap(d => walk(resolve(site, d))).concat(resolve(site, 'app.vue'))
-    const dynamic = { iso: 0 }
+    const dynamic = { iso: 0, paper: 0 }
     for (const f of files) {
       if (!/\.(ts|vue|mjs|js)$/.test(f)) continue
       const src = readFileSync(f, 'utf8')
       for (const line of src.split('\n')) {
-        const m = /(iso)\/view['"]/.exec(line)
+        const m = /(iso|paper)\/view['"]/.exec(line)
         if (!m || /^\s*(\/\/|\*)/.test(line)) continue
         if (f.includes(`/render/${m[1]}/`)) continue
-        assert.match(line, /import\(\s*['"][^'"]*(iso)\/view['"]\s*\)/, `${f} brings the ${m[1]} view in statically: ${line.trim()}`)
+        assert.match(line, /import\(\s*['"][^'"]*(iso|paper)\/view['"]\s*\)/, `${f} brings the ${m[1]} view in statically: ${line.trim()}`)
         dynamic[m[1]]++
       }
     }
-    assert.deepEqual(dynamic, { iso: 1 }, 'the registry should hold the one dynamic import of each view')
+    assert.deepEqual(dynamic, { iso: 1, paper: 1 }, 'the registry should hold the one dynamic import of each view')
   })
 })
 

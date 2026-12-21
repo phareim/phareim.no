@@ -19,7 +19,7 @@ async function bundle(contents, resolveDir = root, plugins = []) {
   const out = await esbuild.build({
     stdin: { contents, resolveDir, loader: 'ts' },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', plugins,
-    mainFields: ['module', 'main'], external: ['./render/iso/view'],
+    mainFields: ['module', 'main'], external: ['./render/iso/view', './render/paper/view'],
   })
   return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
 }

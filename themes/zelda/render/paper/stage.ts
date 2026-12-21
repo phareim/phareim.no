@@ -1,0 +1,517 @@
+/**
+ * Paper Theatre ("Papirklipp") 3D WebGL2 stage, camera framing, shadow rig,
+ * theatrical lighting, point-light pool, and logical-pixel projection helpers.
+ *
+ * Coordinate contract (shared across paper-core, paper-world, paper-actors):
+ *   1.0 unit = 1 game tile (TILE = 16 classic px)
+ *   +X = East (tileX), +Z = South / toward viewer (tileY), +Y = Up (elevation)
+ *   Camera looks North (-Z) from South-above (+Z, +Y), turn = 0.
+ */
+import * as THREE from 'three'
+import type { MapKind } from '../../types'
+import { TILE } from '../../types'
+import { nightOf, type DayLook } from '../daylight'
+import { MOOD, realmLook } from '../looks'
+import type { Light } from '../tiles'
+import { PAPER_PALETTE, disposePaperTextures, updatePaperClock } from './paperShader'
+
+/** Number of dynamic pooled Three.js PointLights synced to `Picture.lights` each frame. */
+export const MAX_STAGE_LIGHTS = 10
+
+/** Camera FOV (degrees): moderate telephoto diorama lens so standees & roofs look crafted, not distorted. */
+const STAGE_FOV = 34
+
+/** Maximum render target dimension to keep SwiftShader / mobile GPU fast and sharp. */
+const MAX_BACKING_PX = 1920
+
+export interface PaperLightingInput {
+  ambientHex: string
+  dayLook: DayLook | null
+  mapKind: MapKind
+  mapLook?: string
+  lights: readonly Light[]
+  /** Shadow opacity/strength param 0..1 (default 0.85). */
+  shadowStrength?: number
+  /** Current focus point in tiles for prioritizing nearby lights and fitting the shadow frustum. */
+  focusX: number
+  focusZ: number
+  /** View size in tiles for shadow frustum bounds. */
+  viewTilesW: number
+  viewTilesH: number
+  /** Current clock time (seconds) for stop-motion uniforms. */
+  time: number
+  reducedMotion?: boolean
+  poses?: number
+  fibre?: number
+  wobble?: number
+}
+
+export interface ProjectedPoint {
+  /** Logical scene X in `0..vw` (`kit.scene()` pixel space). */
+  x: number
+  /** Logical scene Y in `0..vh` (`kit.scene()` pixel space). */
+  y: number
+  /** Logical scene pixels per 1 classic 8-bit pixel at this depth (`Stands.px`). */
+  pxScale: number
+  /** True when in front of the camera near plane. */
+  visible: boolean
+}
+
+export interface PaperStage {
+  readonly renderer: THREE.WebGLRenderer
+  readonly scene: THREE.Scene
+  readonly camera: THREE.PerspectiveCamera
+  readonly skyGroup: THREE.Group
+  readonly terrainGroup: THREE.Group
+  readonly actorGroup: THREE.Group
+  readonly fxGroup: THREE.Group
+  /** Raw WebGL backing canvas (`renderer.domElement`). */
+  readonly canvas: HTMLCanvasElement
+  /** Composite 2D output canvas ready for `kit.present(..., stage.outputCanvas)`. */
+  readonly outputCanvas: HTMLCanvasElement
+  /** Current logical scene dimensions (`vw`, `vh`) and integer/float backing scale. */
+  readonly size: { vw: number; vh: number; rw: number; rh: number; mult: number }
+  /** Resize WebGL & composite canvases to match `kit.size()` and `kit.screen().scale`. */
+  resize(vw: number, vh: number, renderScale?: number): void
+  /**
+   * Frame the south-facing Paper Theatre camera (`turn = 0`), smoothly tilting from
+   * straight top-down at `k = 0` (~88.5°) to rich diorama tilt (`tiltDeg`, default 50°) at `k = 1`.
+   */
+  updateCamera(
+    focusTileX: number,
+    focusTileY: number,
+    viewTilesW: number,
+    viewTilesH: number,
+    k: number,
+    nudge: { x: number; y: number },
+    mapKind: MapKind,
+    mapCols: number,
+    mapRows: number,
+    tiltDeg?: number,
+  ): void
+  /** Sync key theatre light, tinted sky/ground fill, shadow frustum, stop-motion clock, and pooled point lights. */
+  updateLighting(input: PaperLightingInput): void
+  /** Render the 3D WebGL scene. */
+  render(): void
+  /**
+   * Blit the 3D WebGL frame into `outputCanvas`, apply optional warm theatre-wing paper vignette,
+   * and run `drawOverlay(ctx, vw, vh, mult)` in logical `vw × vh` pixel coordinates for 2D FX / labels.
+   */
+  composite(
+    drawOverlay?: (ctx: CanvasRenderingContext2D, vw: number, vh: number, mult: number) => void,
+    paperVignette?: number,
+  ): HTMLCanvasElement
+  /** Project a world tile coordinate `(tileX, tileY, liftTiles)` into `kit.scene()` logical pixels. */
+  projectToScene(tileX: number, tileY: number, liftTiles?: number): ProjectedPoint
+  /** Release WebGL context, lights, and cached paper textures. */
+  dispose(): void
+}
+
+const tmpVec = new THREE.Vector3()
+const tmpTop = new THREE.Vector3()
+const tmpRight = new THREE.Vector3()
+const tmpColorA = new THREE.Color()
+const tmpColorB = new THREE.Color()
+const tmpColorC = new THREE.Color()
+const CORE_COLOR = new THREE.Color(PAPER_PALETTE.coreHex)
+const INTERIOR_WARM_TINT = new THREE.Color('#fff0e0')
+const DUNGEON_HEMI_TINT = new THREE.Color('#9a88d4')
+
+function smoothstep01(t: number): number {
+  const c = Math.max(0, Math.min(1, t))
+  return c * c * (3 - 2 * c)
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t
+}
+
+/**
+ * Create the Paper Theatre 3D stage backed by `THREE.WebGLRenderer` (WebGL2).
+ * Throws if WebGL2 cannot be created so the caller can gracefully fall back.
+ */
+export function createPaperStage(): PaperStage {
+  const webglCanvas = document.createElement('canvas')
+  const renderer = new THREE.WebGLRenderer({
+    canvas: webglCanvas,
+    antialias: true,
+    alpha: false,
+    depth: true,
+    stencil: false,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: true,
+  })
+  renderer.setPixelRatio(1)
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+  // Keep 8-bit classic palette vibrant and colour-accurate (no ACES desaturation).
+  renderer.toneMapping = THREE.NoToneMapping
+  renderer.toneMappingExposure = 1.0
+
+  const outputCanvas = document.createElement('canvas')
+  const outCtx = outputCanvas.getContext('2d')!
+
+  const scene = new THREE.Scene()
+  const bgColor = new THREE.Color('#1a1230')
+  scene.background = bgColor
+
+  const skyGroup = new THREE.Group()
+  skyGroup.name = 'paper-sky'
+  const terrainGroup = new THREE.Group()
+  terrainGroup.name = 'paper-terrain'
+  const actorGroup = new THREE.Group()
+  actorGroup.name = 'paper-actors'
+  const fxGroup = new THREE.Group()
+  fxGroup.name = 'paper-fx'
+  scene.add(skyGroup, terrainGroup, actorGroup, fxGroup)
+
+  const camera = new THREE.PerspectiveCamera(STAGE_FOV, 16 / 10, 0.5, 220)
+
+  // Warm theatre key light casting crisp layered paper shadows.
+  const keyLight = new THREE.DirectionalLight('#ffdfb0', 1.55)
+  keyLight.castShadow = true
+  keyLight.shadow.mapSize.set(2048, 2048)
+  keyLight.shadow.bias = -0.00045
+  keyLight.shadow.normalBias = 0.025
+  keyLight.shadow.camera.near = 2
+  keyLight.shadow.camera.far = 90
+  scene.add(keyLight)
+  scene.add(keyLight.target)
+
+  // Coloured sky + warm ground-bounce fill so shadowed craft paper is tinted card, never black.
+  const hemiLight = new THREE.HemisphereLight('#a89ce0', '#5e4a38', 0.82)
+  scene.add(hemiLight)
+
+  // Soft stage ambient lift.
+  const ambientLight = new THREE.AmbientLight('#8e82c4', 0.42)
+  scene.add(ambientLight)
+
+  // Pooled dynamic point lights for bonfires, torches, arcade cabinets, lamps, and hero blade.
+  const pointLights: THREE.PointLight[] = []
+  for (let i = 0; i < MAX_STAGE_LIGHTS; i++) {
+    const pl = new THREE.PointLight('#ffd23f', 0, 8, 1.5)
+    pl.castShadow = false
+    pl.visible = false
+    scene.add(pl)
+    pointLights.push(pl)
+  }
+
+  // Reusable light-sorting buffer (avoids per-frame GC churn).
+  const ranked: Array<{ light: Light; score: number }> = []
+
+  const size = { vw: 320, vh: 200, rw: 640, rh: 400, mult: 2 }
+
+  function resize(vw: number, vh: number, renderScale = 2): void {
+    const safeVw = Math.max(1, Math.round(vw))
+    const safeVh = Math.max(1, Math.round(vh))
+    let mult = Math.max(1, Math.min(3, renderScale || 2))
+    const maxDim = Math.max(safeVw * mult, safeVh * mult)
+    if (maxDim > MAX_BACKING_PX) {
+      mult = Math.max(1, MAX_BACKING_PX / Math.max(safeVw, safeVh))
+    }
+    const rw = Math.max(1, Math.round(safeVw * mult))
+    const rh = Math.max(1, Math.round(safeVh * mult))
+    if (size.vw === safeVw && size.vh === safeVh && size.rw === rw && size.rh === rh) return
+
+    size.vw = safeVw
+    size.vh = safeVh
+    size.rw = rw
+    size.rh = rh
+    size.mult = rw / safeVw
+
+    renderer.setSize(rw, rh, false)
+    if (outputCanvas.width !== rw || outputCanvas.height !== rh) {
+      outputCanvas.width = rw
+      outputCanvas.height = rh
+    }
+    camera.aspect = safeVw / safeVh
+    camera.updateProjectionMatrix()
+  }
+
+  function updateCamera(
+    focusTileX: number,
+    focusTileY: number,
+    viewTilesW: number,
+    viewTilesH: number,
+    k: number,
+    nudge: { x: number; y: number },
+    mapKind: MapKind,
+    _mapCols: number,
+    _mapRows: number,
+    tiltDeg = 50,
+  ): void {
+    const ek = smoothstep01(k)
+    const clampedTilt = Math.max(30, Math.min(72, tiltDeg))
+    // When approaching the north rim of an overworld map, gently relax tilt (50° -> 38°)
+    // so the Paper Theatre horizon (cut-paper hills, sun-on-a-stick, hanging clouds) opens cleanly into view.
+    const northEdgeDist = focusTileY - viewTilesH * 0.5
+    const northHorizon = mapKind === 'overworld' ? 1 - smoothstep01((northEdgeDist - 0.15) / 2.6) : 0
+    // Give interiors/dungeons a slight +3° pitch boost so rooms read super clearly without clipping.
+    const targetPitchDeg =
+      mapKind === 'overworld'
+        ? Math.max(32, clampedTilt - 12 * northHorizon)
+        : Math.min(72, clampedTilt + 3)
+    // At k = 0 pitch to 88.5° (near straight top-down looking north, zero gimbal lock).
+    const pitchDeg = lerp(88.5, targetPitchDeg, ek)
+    const pitchRad = (pitchDeg * Math.PI) / 180
+
+    const aspect = Math.max(0.25, size.vw / Math.max(1, size.vh))
+    if (Math.abs(camera.aspect - aspect) > 1e-4) {
+      camera.aspect = aspect
+      camera.updateProjectionMatrix()
+    }
+
+    const halfFov = ((STAGE_FOV * Math.PI) / 180) * 0.5
+    const tanHalf = Math.tan(halfFov)
+    // Exact classic vertical span at k = 0, easing slightly closer (~0.87×) at k = 1 for diorama presence.
+    const distScale = lerp(1.0, mapKind === 'overworld' ? 0.87 : 0.9, ek)
+    const dist = Math.max(6, ((Math.max(6, viewTilesH) * 0.5) / tanHalf) * distScale)
+
+    const fx = focusTileX + (nudge?.x ?? 0)
+    const fz = focusTileY + (nudge?.y ?? 0)
+    // Slight vertical target lift so upright 3D paper standees, roofs & north horizon sit nicely framed.
+    const fy = lerp(0, 0.32 + 0.55 * northHorizon, ek)
+
+    const horizDist = dist * Math.cos(pitchRad)
+    const vertDist = dist * Math.sin(pitchRad)
+
+    camera.up.set(0, 1, 0)
+    camera.position.set(fx, fy + vertDist, fz + horizDist)
+    camera.lookAt(fx, fy, fz)
+    camera.updateMatrixWorld()
+
+    // Keep viewTilesW referenced cleanly for potential aspect clamping on ultra-narrow portraits.
+    void viewTilesW
+  }
+
+  function updateLighting(input: PaperLightingInput): void {
+    const { ambientHex, dayLook, mapKind, mapLook, lights, focusX, focusZ, viewTilesW, viewTilesH } = input
+    const isOverworld = mapKind === 'overworld'
+    const night = isOverworld ? nightOf(dayLook) : 0
+    const shadowStr = Math.max(0, Math.min(1, input.shadowStrength ?? 0.85))
+    const realm = realmLook(mapLook)
+    const mood = realm ? MOOD[realm] : null
+
+    updatePaperClock(input.time, {
+      poses: input.poses,
+      reducedMotion: input.reducedMotion,
+      fibre: input.fibre,
+      wobble: input.wobble,
+      night,
+    })
+
+    // 1. Background card colour behind sky/theatre box
+    if (isOverworld) {
+      const skyTop = dayLook?.skyTop ?? (mood ? mood.sky[0] : '#1c1544')
+      bgColor.set(skyTop)
+    } else if (mapKind === 'interior') {
+      bgColor.set('#1a1228')
+    } else {
+      bgColor.set('#120c22')
+    }
+
+    // 2. Key theatre directional light (warm wing-lamp gold at night per Eventyrland papir/hour.ts!)
+    let keyAngleDeg = dayLook?.sunAngle ?? 205
+    if (!isOverworld) keyAngleDeg = 228 // classic warm upper-front-left theatre spot indoors
+    // Keep the directional key light generally coming from the viewer's front-upper hemisphere
+    // so upright south-facing paper standees and house facades are clearly illuminated.
+    const rad = (keyAngleDeg * Math.PI) / 180
+    let lx = Math.cos(rad)
+    let lz = Math.sin(rad)
+    // Gently bias light to have a south (+Z) component so front facades never go silhouettes-only
+    lz = lz * 0.55 + 0.58
+    const elev = isOverworld ? lerp(0.85, 1.35, Math.max(0, dayLook?.sun ?? 0.25)) : 1.35
+    const dirLen = Math.hypot(lx, elev, lz) || 1
+    const lightDist = 34
+    const dx = (lx / dirLen) * lightDist
+    const dy = (elev / dirLen) * lightDist
+    const dz = (lz / dirLen) * lightDist
+
+    // Snap shadow target to texel increments to eliminate shadow-edge shimmer while walking.
+    const frustumHalf = Math.max(11, Math.min(24, Math.max(viewTilesW, viewTilesH) * 0.78))
+    const texelWorld = (frustumHalf * 2) / 2048
+    const snapX = Math.round(focusX / texelWorld) * texelWorld
+    const snapZ = Math.round(focusZ / texelWorld) * texelWorld
+
+    keyLight.target.position.set(snapX, 0, snapZ)
+    keyLight.target.updateMatrixWorld()
+    keyLight.position.set(snapX + dx, dy, snapZ + dz)
+
+    const sc = keyLight.shadow.camera
+    if (Math.abs(sc.right - frustumHalf) > 0.25) {
+      sc.left = -frustumHalf
+      sc.right = frustumHalf
+      sc.top = frustumHalf
+      sc.bottom = -frustumHalf
+      sc.updateProjectionMatrix()
+    }
+    keyLight.castShadow = shadowStr > 0.02
+
+    // Key light colour & intensity
+    if (isOverworld) {
+      const sunHeight = dayLook?.sun ?? 0.12
+      const dayFactor = smoothstep01((sunHeight + 0.2) / 0.9)
+      // Dusk: warm golden-peach; Noon: crisp warm sunlit paper; Night: honey wing-lamp gold (#ffc884)
+      tmpColorA.set('#ffc884') // night wing-lamp honey
+      tmpColorB.set('#ffbe88') // stuck dusk warm spotlight
+      tmpColorC.set('#fff3db') // noon sunlit paper
+      tmpColorB.lerp(tmpColorC, dayFactor)
+      tmpColorB.lerp(tmpColorA, night)
+      if (mood) {
+        tmpColorB.r = Math.min(1.15, tmpColorB.r * (0.55 + 0.45 * mood.sun[0]))
+        tmpColorB.g = Math.min(1.15, tmpColorB.g * (0.55 + 0.45 * mood.sun[1]))
+        tmpColorB.b = Math.min(1.15, tmpColorB.b * (0.55 + 0.45 * mood.sun[2]))
+      }
+      keyLight.color.copy(tmpColorB)
+      const exposureBoost = dayLook?.exposure ?? 0
+      keyLight.intensity = lerp(1.22, 1.82, dayFactor) * lerp(1, 0.82, night) * (1 + exposureBoost * 0.35) * lerp(0.55, 1.0, shadowStr)
+    } else if (mapKind === 'interior') {
+      keyLight.color.set('#ffe4c4')
+      keyLight.intensity = 1.42 * lerp(0.65, 1.0, shadowStr)
+    } else {
+      // Dungeon: atmospheric yet clearly readable theatrical lavender-gold key
+      keyLight.color.set(mapLook === 'dune' ? '#ffda9e' : '#dcd0ff')
+      keyLight.intensity = 1.25 * lerp(0.65, 1.0, shadowStr)
+    }
+
+    // 3. Hemisphere & ambient fill (keep shadowed paper rich tinted card, never muddy dark!)
+    tmpColorA.set(ambientHex || '#8e82c4')
+    if (isOverworld) {
+      // Sky fill from above + warm bounce from craft-paper ground below
+      const skyFillHex = night > 0.5 ? '#5e4d8c' : (dayLook?.skyHorizon ?? '#b89ed8')
+      const groundFillHex = night > 0.5 ? '#5e4a2a' : '#6c5a6e'
+      hemiLight.color.set(skyFillHex).lerp(tmpColorA, 0.45)
+      hemiLight.groundColor.set(groundFillHex)
+      hemiLight.intensity = lerp(0.88, 1.12, smoothstep01(((dayLook?.sun ?? 0.12) + 0.3) / 1.1)) * lerp(1, 0.72, night)
+      ambientLight.color.copy(tmpColorA).lerp(CORE_COLOR, 0.25)
+      ambientLight.intensity = lerp(0.62, 0.48, shadowStr) * lerp(1, 0.85, night)
+    } else if (mapKind === 'interior') {
+      hemiLight.color.set('#f0dcff').lerp(tmpColorA, 0.4)
+      hemiLight.groundColor.set('#6e5062')
+      hemiLight.intensity = 0.96
+      ambientLight.color.copy(tmpColorA).lerp(INTERIOR_WARM_TINT, 0.3)
+      ambientLight.intensity = 0.68
+    } else {
+      // Dungeon: respect dark rooms while keeping paper silhouettes readable
+      const lum = tmpColorA.r * 0.299 + tmpColorA.g * 0.587 + tmpColorA.b * 0.114
+      const darkRoom = lum < 0.12
+      hemiLight.color.copy(tmpColorA).lerp(DUNGEON_HEMI_TINT, darkRoom ? 0.18 : 0.42)
+      hemiLight.groundColor.set(darkRoom ? '#251a40' : '#4a3a6a')
+      hemiLight.intensity = darkRoom ? 0.55 : 0.85
+      ambientLight.color.copy(tmpColorA)
+      ambientLight.intensity = darkRoom ? 0.42 : 0.56
+    }
+
+    // 4. Sync pooled point lights to brightest & nearest `Picture.lights`
+    ranked.length = 0
+    for (let i = 0; i < lights.length; i++) {
+      const l = lights[i]!
+      if (l.a <= 0.01 || l.r <= 0.1) continue
+      const d = Math.hypot(l.x - focusX, l.y - focusZ)
+      if (d > viewTilesW * 0.9 + l.r + 4) continue
+      const score = (l.a * Math.min(8, l.r)) / (1 + d * 0.18)
+      ranked.push({ light: l, score })
+    }
+    ranked.sort((a, b) => b.score - a.score)
+
+    const count = Math.min(MAX_STAGE_LIGHTS, ranked.length)
+    for (let i = 0; i < MAX_STAGE_LIGHTS; i++) {
+      const pl = pointLights[i]!
+      if (i < count) {
+        const l = ranked[i]!.light
+        pl.visible = true
+        pl.color.set(l.color)
+        pl.position.set(l.x, 0.65 + (l.z ?? 0), l.y)
+        pl.distance = Math.max(3.2, l.r * 1.45)
+        pl.intensity = Math.min(4.2, l.a * (l.fire ? 2.8 : 2.1))
+      } else {
+        pl.visible = false
+        pl.intensity = 0
+      }
+    }
+  }
+
+  function render(): void {
+    renderer.render(scene, camera)
+  }
+
+  function composite(
+    drawOverlay?: (ctx: CanvasRenderingContext2D, vw: number, vh: number, mult: number) => void,
+    paperVignette = 0,
+  ): HTMLCanvasElement {
+    const { rw, rh, vw, vh, mult } = size
+    outCtx.setTransform(1, 0, 0, 1, 0, 0)
+    outCtx.globalCompositeOperation = 'source-over'
+    outCtx.globalAlpha = 1
+    outCtx.imageSmoothingEnabled = false
+    outCtx.drawImage(renderer.domElement, 0, 0, rw, rh)
+
+    if (paperVignette > 0.01) {
+      const cx = rw * 0.5
+      const cy = rh * 0.5
+      const outerR = Math.hypot(cx, cy)
+      const grad = outCtx.createRadialGradient(cx, cy, outerR * 0.56, cx, cy, outerR)
+      grad.addColorStop(0, 'rgba(22, 14, 38, 0)')
+      grad.addColorStop(1, `rgba(22, 14, 38, ${Math.min(0.45, paperVignette * 0.24)})`)
+      outCtx.fillStyle = grad
+      outCtx.fillRect(0, 0, rw, rh)
+    }
+
+    if (drawOverlay) {
+      outCtx.save()
+      outCtx.scale(mult, mult)
+      outCtx.imageSmoothingEnabled = false
+      drawOverlay(outCtx, vw, vh, mult)
+      outCtx.restore()
+    }
+
+    return outputCanvas
+  }
+
+  function projectToScene(tileX: number, tileY: number, liftTiles = 0): ProjectedPoint {
+    tmpVec.set(tileX, liftTiles, tileY).project(camera)
+    const visible = tmpVec.z >= -1 && tmpVec.z <= 1
+    const x = (tmpVec.x * 0.5 + 0.5) * size.vw
+    const y = (0.5 - tmpVec.y * 0.5) * size.vh
+
+    // Compute logical pixels per classic pixel (TILE = 16 classic px = 1 tile).
+    // Measure both vertical (+Y) and horizontal (+X) 1-tile spans so k = 0 (top-down) never collapses to 0.
+    tmpTop.set(tileX, liftTiles + 1, tileY).project(camera)
+    const topY = (0.5 - tmpTop.y * 0.5) * size.vh
+    const vertSpan = Math.abs(y - topY)
+
+    tmpRight.set(tileX + 1, liftTiles, tileY).project(camera)
+    const rightX = (tmpRight.x * 0.5 + 0.5) * size.vw
+    const horizSpan = Math.abs(rightX - x)
+
+    const tileSpan = Math.max(vertSpan, horizSpan * 0.85, 4)
+    return { x, y, pxScale: tileSpan / TILE, visible }
+  }
+
+  function dispose(): void {
+    keyLight.shadow.map?.dispose()
+    renderer.dispose()
+    disposePaperTextures()
+  }
+
+  return {
+    renderer,
+    scene,
+    camera,
+    skyGroup,
+    terrainGroup,
+    actorGroup,
+    fxGroup,
+    canvas: webglCanvas,
+    outputCanvas,
+    size,
+    resize,
+    updateCamera,
+    updateLighting,
+    render,
+    composite,
+    projectToScene,
+    dispose,
+  }
+}
