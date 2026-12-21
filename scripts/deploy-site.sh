@@ -67,8 +67,8 @@ else
 fi
 # vue-tsc outgrows V8's default heap (~1 GB under heavy's 2 GB cap); give it room below the cap.
 heavy_run env NODE_OPTIONS=--max-old-space-size=1792 npm run typecheck
-# Keep V8's heap below heavy's 2 GB cap while leaving room for Nitro + Three.js chunk bundling.
-heavy_run env NODE_OPTIONS=--max-old-space-size=1536 npm run build
+# Give Nitro + Rolldown + Three.js chunk bundling enough headroom inside heavy's cgroup.
+HEAVY_MEM=3G heavy_run env NODE_OPTIONS=--max-old-space-size=1536 npm run build
 if [ "$automatic" = 1 ]; then
   fetch_branch
   if [ "$(git -C "$repo" rev-parse "$remote_ref")" != "$revision" ]; then
