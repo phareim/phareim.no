@@ -164,9 +164,15 @@ track 2, THE ENGINE, under the Window, in Bo's van → track 3, THE STEEL → WH
 Overdub talks to the hero on the way down, pleasantly, out of the static.
 
 - **BERT** (miniboss; a language model that fills in masked words; and the most courteous swordsman in the wood). He bows
-  first. Four paper masks on strings, one with a face behind it. On Side A they are four of the same mask. On Side B one of
-  them has a face's light in its eyes. Strike the right one on Side A (on Side B it is only a picture); a wrong one bites. At half the
-  masks change places faster and cross twice. His orders are to bring the hero down without a mark on them. Beaten, he is spared, sits down, and warns the hero. Card: BERT. IT FILLS IN THE BLANKS. YOU ARE THE BLANK.
+  first. Then he folds up into a stack of four paper masks and deals himself over the floor, each mask on a length of tape
+  from its own spool. They change places once, and hang. On Side A they are four of the same mask. On Side B one of them has
+  a face's light in its eyes. Strike the right one on Side A (on Side B a blade goes through all of them): the mask splits,
+  and he is open for one whole chain. A wrong one bites, and he comes. Leave them hanging, and he comes too. Between two
+  deals he sweeps the floor clear about him and makes one pass of plain sword: a painted lane, then a lunge to be stepped
+  out of, or met with the first cut of a chain. Either way he stands spent. At half the masks change places faster and cross
+  twice, and a lunge has a second one behind it. His orders are to bring the hero down without a mark on them, so after a
+  hit he lowers the sword and waits. Six rounds for a hand that knows, about a minute, without a scratch. Beaten, he is
+  spared, sits down where he fell, and warns the hero. Card: BERT. IT FILLS IN THE BLANKS. YOU ARE THE BLANK.
 - **THE DICTAPHONE** (item `echo`, which the parked Echo Barrow gave as THE ECHO; whoever has it keeps it): B leaves a
   take of you standing where you stood. When you cut, it cuts. It weighs what you weigh.
 - **WHISPER** (boss). Big, blind, and listens. It strikes where it last heard something: a step at full speed, a cut, a
@@ -209,11 +215,19 @@ told as a serial, each scene standing on its own feet: THE DRIVER (Whisper Woods
 | Tracks | Items `trackBoots`, `trackEngine`, `trackSteel`, `trackVoice`: flags `item:<id>`, no slot |
 | Pages | Five, floor items `page`; what is written on each is read when it is found |
 
-New foes: **SILVERFISH** (paper-eaters, three together, quick and nervous; they run from light), **CRANE** (a folded
-sheet flat on the ground until you are near, then it unfolds and swoops), **TAPEWORM** (a loop of loose tape that
-surfaces, runs a sine along the ground and dives; only the head is worth hitting), **HISS** (static in the shape of
-someone; only on Side B is it there, to touch or to strike), **PAPER GUARD** (one of the hundred: he faces you to strike,
-and turned edge-on he is a line, and nothing can hit a line).
+New foes (`engine/foes/paperFoes.ts`). Each asks the hands another question, and shows on the floor what it is about to hit:
+
+- **SILVERFISH**: paper-eaters, three together. They ring the hero and dart in one at a time. A swinging blade is light, and
+  they run from light. Hold still, and take each as it comes.
+- **CRANE**: a sheet flat on the ground, and a blade goes over it. Come near and it unfolds, crosses you once in a straight
+  line, and has to fold itself down again where it lands, always on floor. One cut in the air, or three on the ground.
+- **TAPEWORM**: surfaces on the tape road where it has a clear run at you, runs a sine and dives. The body is tape and burns;
+  only the head is worth hitting.
+- **HISS**: static in the shape of someone, there on Side B only. Nothing from the front. It turns slowly, and on Side A it
+  stands still: turn the tape, go round, turn it back, and there is its back, with a light down it.
+- **PAPER GUARD**: one of the hundred. Edge-on he is a line, and nothing can hit a line. To thrust he has to turn his face,
+  and a face can be cut. A post wakes man by man and strikes one at a time. The last man of a post salutes, is whole again,
+  and fights faster, with a second thrust behind the first.
 
 ## Sound
 

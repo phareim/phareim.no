@@ -371,14 +371,16 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
     - *Day and night.* It stands where it is at every hour: no rank, no twin
       (`settleFoes`).
   - *The bosses' bar* (`BIG`: the knight, the king, the llama, Mistral,
-    DeepSeek, the twins). The tough foes' bar over each of their heads, as wide as twice the foe's radius in classic px (20 for a twin,
+    DeepSeek, the twins, BERT, WHISPER, LORD OVERDUB). The tough foes' bar over each of their heads, as wide as twice the foe's radius in classic px (20 for a twin,
     36 for the king): what is left is pink, gold while the boss is open
     (`bossOpen`, beside `toughOpen`: the state in which the blade takes hit
     points off it). The knight dazed or stunned (its unguarded back is open to
     the blade too, but depends on where the hero stands, so the bar stays
     pink); the king down; Mistral down; DeepSeek up or hauled (under the floor
     the bar rides over the fin); a twin on its feet, so always, except while it
-    lies fallen; the llama never, its wool turns the blade. A stunned or dazed
+    lies fallen; the llama never, its wool turns the blade; BERT with his mask
+    split or spent after a lunge (his three other masks are foes of his kind with
+    `ai.mask`, and wear his bar, so that nothing tells them apart). A stunned or dazed
     boss's stars turn between its head and the bar. A new boss adds its case to
     `bossOpen` and a fight to `tests/zelda-gauntlet.test.mjs` (or names the test
     file that holds it), which plays
@@ -389,7 +391,9 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   - *Stencils* (`engine/stencils.ts` `stencilsOf`, painted by
     `render/floorMarks.ts`): what a foe's blow will hit, as shapes in tiles
     (lane, ring, arc; footprints for a walk) read off its brain's state, painted
-    flat on the floor under everything that stands, and never up a room's walls. A blow may ask the
+    flat on the floor under everything that stands, and never up a room's walls. What of a foe
+    itself lies on the floor (the tapeworm's body and its hole) is painted there too, under the
+    stencils: `floor` of its `FoePic` (`render/pics.ts`). A blow may ask the
     very shape that is painted (`inStencil`); the painter asks it pixel by pixel.
   - *Hitstop* (the shell's freeze, none under reduced motion): chain hit 35
     ms, finisher 85, spin 55, any other hit 40, a boss hit 60, a kill 90,
