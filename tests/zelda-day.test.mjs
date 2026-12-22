@@ -145,10 +145,10 @@ describe('the woods by the hour', () => {
 
 describe('the light of the hour', () => {
   const base = () => {
-    const p = L.resolveParams('iso')
+    const p = L.resolveParams('paper')
     return {
-      ambient: '#8e82c4', sunAngle: p.sunAngle, shadowLength: p.shadowLength, shadow: p.shadow,
-      skyTop: p.skyTop, skyHorizon: p.skyHorizon, haze: p.hazeColor,
+      ambient: '#8e82c4', sunAngle: 205, shadowLength: 1.5, shadow: p.shadow,
+      skyTop: '#1a0f4a', skyHorizon: '#ff5f9e', haze: '#ff6fb0',
       nightLight: p.nightLight, dawnLight: p.dawnLight, noonLight: p.noonLight,
       nightSky: p.nightSky, nightHorizon: p.nightHorizon, dawnSky: p.dawnSky, dawnHorizon: p.dawnHorizon,
       noonSky: p.noonSky, noonHorizon: p.noonHorizon, noonBright: p.noonBright,

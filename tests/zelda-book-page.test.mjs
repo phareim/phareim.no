@@ -66,7 +66,7 @@ before(async () => {
     write: false,
     platform: 'neutral',
     logLevel: 'error',
-    external: ['./render/iso/view', './render/paper/view'],
+    external: ['./render/paper/view'],
   })
   B = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
 })

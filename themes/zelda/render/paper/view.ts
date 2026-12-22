@@ -1,23 +1,26 @@
 /**
- * Paper Theatre ("Papirklipp") 3D View entry point for `ENGINE_LOADERS.paper`.
+ * Paper Theatre ("Papirklipp") × Neon-CRT × Analog Cassette 3D View entry point
+ * for `ENGINE_LOADERS.paper`.
  *
  * Orchestrates:
- *   - `stage.ts`: WebGL2 3D theatre stage, camera (`turn = 0`), shadow rig, lights & projection
- *   - `sky.ts`: cut-paper horizon hills, sun on a stick / moon on a thread, hanging clouds, indoor theatre box
- *   - `terrain.ts` + `atlas8bit.ts`: stepped craft-paper ground, scalloped water, 3D folded buildings & cutouts
- *   - `standees.ts`: 8-bit die-cut paper-doll standees ("Papirdukker") for all dynamic actors & exits
- *   - `confetti.ts`: 3D fluttering cut-paper confetti bursts on hits, cuts, pot shatters, kills & chests
+ *   - `stage.ts`: WebGL2 3D theatre stage, camera (`turn = 0`), shadow rig, lights, Cassette Side A/B shift & projection
+ *   - `sky.ts`: snipped paper horizon hills with masking-tape tabs & brass brads, CRT raster glow & tape-ribbon night aurora
+ *   - `terrain.ts` + `atlas8bit.ts` + `zones/*`: multi-ply craft-paper ground, scalloped water, 3D folded buildings,
+ *     Cassette Side A (`□`) ↔ Side B (`◇`) 3D view blocks linked by magnetic tape tracks, and bespoke zone set-pieces
+ *   - `standees.ts`: multi-ply die-cut 8-bit paper-doll standees slotted into cardboard foot-tabs + curved CRT screen glass
+ *   - `confetti.ts`: 3D fluttering cut-paper scraps & unspooled curly analog cassette-tape ribbons
  *
- * Keeps `phareim.no`'s authentic 8-bit `classic` pixel art razor-sharp while framing the entire
- * world inside an Eventyrland-inspired tactile 3D paper theatre diorama.
+ * Drives the smooth Cassette Side A (`s.view === 'flat'`, Craft Paper) ↔ Side B
+ * (`s.view === 'iso'`, Neon-CRT Phosphor) polarity transition and delegates
+ * `kind === 'side'` maps cleanly to the Paper × CRT 2D side-stage renderer (`side.ts`).
  */
-import type { Enemy, GameState, Rect, TileChar } from '../../types'
+import type { Enemy, GameState, Rect, TileChar, ViewSide } from '../../types'
 import { roomed, TILE } from '../../types'
 import { mapInfo } from '../../engine/index'
 import { nightOf } from '../daylight'
 import { nearExit } from '../exits'
 import { NEON_SKIN } from '../hud'
-import type { Finish, FrameUI, Kit, Place, Stands, Vec, View, ViewFactory } from '../renderer'
+import type { Finish, FrameUI, Kit, Place, SceneItem, Stands, Vec, View, ViewFactory } from '../renderer'
 import { queueEightOverlays, type Light } from '../tiles'
 import { createConfettiSystem, type ConfettiSystem } from './confetti'
 import { createPaperSky, type PaperSky } from './sky'
@@ -27,8 +30,17 @@ import { createPaperTerrain, type PaperTerrain } from './terrain'
 
 const T = TILE
 
-/** Fallback classic frame drawer (used if WebGL2 is unavailable or for `kind === 'side'` rooms). */
-function drawClassicDelegated(kit: Kit, s: GameState, ui: FrameUI, dt: number): void {
+/** Duration (seconds) of the Cassette Side A <-> Side B visual polarity glide & CRT degauss pulse. */
+const SIDE_FLIP_DURATION = 0.28
+const DEGAUSS_DURATION = 0.36
+
+/**
+ * Clean 2D side-board delegation (`kind === 'side'` — Late Show reels, Weaver, Act Three, Gondola).
+ * `side.ts` paints the 2× cut-paper puppet shadow-box & cassette deck chrome; here we only apply a
+ * light CRT phosphor finish in `kit.present(...)` so side stages match the 3D Paper × CRT look
+ * without double-bordering the HUD or viewport.
+ */
+function drawSideDelegated(kit: Kit, s: GameState, ui: FrameUI, dt: number): void {
   const g = kit.scene()
   const pic = kit.classic.world(s, ui)
   kit.classic.light(s, ui, pic)
@@ -38,7 +50,13 @@ function drawClassicDelegated(kit: Kit, s: GameState, ui: FrameUI, dt: number): 
   kit.classic.glows(g, s, ui, dt, pic)
   kit.classic.rooms(g, s, pic, '#05030c')
   const fade = kit.flashFade(g, s, ui, dt)
-  kit.present(fade, (bg) => kit.classic.bloom(bg, s, ui, pic))
+  const fp = kit.finish('paper')
+  const sideFinish: Finish = {
+    scanlines: ui.reducedMotion ? 0.08 : 0.14,
+    bloom: fp.bloom * 0.85,
+    vignette: fp.vignette * 0.72,
+  }
+  kit.present(fade, (bg) => kit.classic.bloom(bg, s, ui, pic), sideFinish)
   kit.hudLayer(s, ui, dt, pic.cx, pic.cy, s.hero.y * T - pic.cy)
 }
 
@@ -46,7 +64,7 @@ function classicFallbackView(kit: Kit): View {
   return {
     turn: 0,
     draw(s, ui, dt) {
-      drawClassicDelegated(kit, s, ui, dt)
+      drawSideDelegated(kit, s, ui, dt)
     },
   }
 }
@@ -80,7 +98,12 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
   let warmedMapId = ''
   let activeMapId = ''
 
-  // Lightweight state diff trackers to trigger 3D cut-paper confetti bursts on gameplay events.
+  // Cassette Side A (`flat` = Craft Paper) <-> Side B (`iso` = Neon-CRT Phosphor) transition state.
+  let lastViewSide: ViewSide | null = null
+  let sideMix = 0
+  let degaussPulse = 0
+
+  // Lightweight state diff trackers to trigger 3D cut-paper & cassette-tape confetti bursts on gameplay events.
   let prevMapVersion = -1
   let prevFlagsVersion = -1
   let prevTiles: TileChar[] = []
@@ -89,7 +112,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
   const openedChests = new Set<string>()
   let wasSwinging = false
   let wasRolling = false
-  const filteredItems: import('../renderer').SceneItem[] = []
+  const filteredItems: SceneItem[] = []
   const nudgeVec = { x: 0, y: 0 }
   const heroFocusBuf = { x: 0, y: 0 }
   const finishBuf: Finish = { scanlines: 0, bloom: 0, vignette: 0 }
@@ -109,14 +132,68 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     }
     wasSwinging = !!s.hero.swing
     wasRolling = !!s.hero.roll
+    lastViewSide = s.view
+    sideMix = s.view === 'iso' ? 1 : 0
+    degaussPulse = 0
     confetti.clear()
+  }
+
+  function stepCassettePolarity(s: GameState, ui: FrameUI, dt: number): void {
+    const reduced = ui.reducedMotion
+    const target = s.view === 'iso' ? 1 : 0
+
+    if (lastViewSide === null) {
+      lastViewSide = s.view
+      sideMix = target
+      degaussPulse = 0
+      return
+    }
+
+    if (s.view !== lastViewSide) {
+      lastViewSide = s.view
+      if (reduced) {
+        sideMix = target
+        degaussPulse = 0
+      } else {
+        degaussPulse = 1
+        if (!ui.paused && !ui.attract && s.hero.x > -10) {
+          const heroY = terrain.getGroundElevation(s.hero.x, s.hero.y)
+          confetti.spawn(
+            s.hero.x,
+            s.hero.y,
+            heroY + 0.55,
+            s.view === 'iso' ? '#2ff3ff' : '#ffd23f',
+            10,
+            'tape',
+          )
+          confetti.spawn(
+            s.hero.x,
+            s.hero.y,
+            heroY + 0.45,
+            s.view === 'iso' ? '#ff2fa0' : '#f6efe2',
+            6,
+            'crt',
+          )
+        }
+      }
+    }
+
+    const stepDt = ui.paused ? 0 : dt
+    if (reduced) {
+      sideMix = target
+      degaussPulse = 0
+    } else if (stepDt > 0) {
+      if (sideMix < target) sideMix = Math.min(target, sideMix + stepDt / SIDE_FLIP_DURATION)
+      else if (sideMix > target) sideMix = Math.max(target, sideMix - stepDt / SIDE_FLIP_DURATION)
+      if (degaussPulse > 0) degaussPulse = Math.max(0, degaussPulse - stepDt / DEGAUSS_DURATION)
+    }
   }
 
   function emitGameplayConfetti(s: GameState, ui: FrameUI): void {
     if (ui.paused || ui.attract) return
     const m = s.map
 
-    // 1. Enemy hit / kill paper-confetti bursts
+    // 1. Enemy hit / kill paper-confetti & magnetic-tape bursts
     for (const e of m.enemies) {
       const prev = enemySnap.get(e)
       if (!prev) {
@@ -125,10 +202,11 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       }
       if (!prev.dead && e.dead) {
         const ey = terrain.getGroundElevation(e.x, e.y)
-        confetti.spawn(e.x, e.y, ey + 0.55, '#ff2fa0', 14, 'poof')
+        confetti.spawn(e.x, e.y, ey + 0.55, '#ff2fa0', 12, 'poof')
+        confetti.spawn(e.x, e.y, ey + 0.48, '#2ff3ff', 4, 'tape')
       } else if (e.hp < prev.hp) {
         const ey = terrain.getGroundElevation(e.x, e.y)
-        confetti.spawn(e.x, e.y, ey + 0.5, s.inv.arc ? '#ffd23f' : '#2ff3ff', 8, 'hit')
+        confetti.spawn(e.x, e.y, ey + 0.5, s.inv.arc ? '#ffd23f' : '#2ff3ff', 8, s.view === 'iso' ? 'crt' : 'hit')
       }
       prev.hp = e.hp
       prev.dead = e.dead
@@ -174,12 +252,13 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       }
     }
 
-    // 4. Bomb blasts
+    // 4. Bomb blasts (paper shatter + curly cassette-tape burst)
     for (const b of m.blasts) {
       if (seenBlasts.has(b)) continue
       seenBlasts.add(b)
       const ey = terrain.getGroundElevation(b.x, b.y)
-      confetti.spawn(b.x, b.y, ey + 0.48, '#ff8a3d', 16, 'shatter')
+      confetti.spawn(b.x, b.y, ey + 0.48, '#ff8a3d', 14, 'shatter')
+      confetti.spawn(b.x, b.y, ey + 0.52, '#2ff3ff', 5, 'tape')
     }
 
     // 5. Hero swing sparks & roll dust scraps
@@ -189,7 +268,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       const sx = s.hero.x + Math.cos(a) * 0.75
       const sy = s.hero.y + Math.sin(a) * 0.75
       const ey = terrain.getGroundElevation(sx, sy)
-      confetti.spawn(sx, sy, ey + 0.45, s.inv.arc ? '#ffd23f' : '#2ff3ff', 4, 'spark')
+      confetti.spawn(sx, sy, ey + 0.45, s.inv.arc ? '#ffd23f' : '#2ff3ff', 4, s.inv.arc ? 'crt' : 'spark')
     }
     wasSwinging = swinging
 
@@ -210,7 +289,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       const scr = kit.screen()
       stage.resize(vw, vh, Math.max(2, Math.min(3, scr.scale || 2)))
       const dummyLights: Light[] = []
-      terrain.sync(world, s, kit.time(), false, dummyLights, 0, 0, 0, vw, vh, 1, 12)
+      terrain.sync(world, s, kit.time(), false, dummyLights, 0, 0, 0, vw, vh, 1, 12, s.view === 'iso' ? 1 : 0, 0, stage.renderer)
       warmedMapId = s.map.id
     }
     return true
@@ -221,9 +300,9 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     const def = info.def
     const kind = def.kind
 
-    // Side-view platforming/boss rooms delegate cleanly to classic 2x side rendering.
+    // Side-view platforming/boss rooms delegate cleanly to the Paper × CRT 2× side renderer (`side.ts`).
     if (kind === 'side') {
-      drawClassicDelegated(kit, s, ui, dt)
+      drawSideDelegated(kit, s, ui, dt)
       return
     }
 
@@ -250,7 +329,10 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     const viewTilesW = vw / T
     const viewTilesH = vh / T
 
-    // 1. Frame the south-facing Paper Theatre camera (`turn = 0`) around the zoomed paper focus (falling back to classic focus at k = 0 / attract cam).
+    // 0. Step Cassette Side A (Paper) <-> Side B (Neon-CRT) polarity blend & degauss pulse.
+    stepCassettePolarity(s, ui, dt)
+
+    // 1. Frame the south-facing Paper Theatre camera (`turn = 0`) around the zoomed paper focus.
     const cf = kit.classicFocus(s, ui)
     const kn = kit.nudge()
     let nudgeX = kn.x
@@ -282,7 +364,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       heroFocus,
     )
 
-    // 2. Sync layered cut-paper terrain, scalloped water, 3D folded buildings & tile cutouts around the resolved camera focus.
+    // 2. Sync layered cut-paper terrain, scalloped water, 3D folded buildings, view blocks & zone set-pieces.
     const padTiles = 6
     const qx = Math.floor((focusX - viewTilesW * 0.5 - padTiles) * T)
     const qy = Math.floor((focusZ - viewTilesH * 0.5 - padTiles) * T)
@@ -291,7 +373,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
 
     lights.length = 0
     const night = kind === 'overworld' ? nightOf(day) : 0
-    terrain.sync(world, s, time, reduced, lights, night, qx, qy, qw, qh, k, poses)
+    terrain.sync(world, s, time, reduced, lights, night, qx, qy, qw, qh, k, poses, sideMix, degaussPulse, stage.renderer)
 
     // 3. Collect all standing entities in 100% authentic 8-bit classic pixel art via `kit.queue(...)`.
     kit.setAim(null)
@@ -318,7 +400,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       items = filteredItems
     }
 
-    // 4. Update die-cut 8-bit paper-doll standees & 3D confetti bursts.
+    // 4. Update multi-ply die-cut 8-bit paper standees, foot-tabs, CRT screens & 3D confetti/tape bursts.
     standees.sync({
       items,
       emit: kit.emit,
@@ -331,6 +413,8 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       time,
       poses,
       wobble,
+      sideMix,
+      degaussPulse,
       getGroundElevation: terrain.getGroundElevation,
       isExtrudedBuildingCell: terrain.isExtrudedBuildingCell,
     })
@@ -338,7 +422,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     emitGameplayConfetti(s, ui)
     confetti.update(ui.paused ? 0 : dt, reduced, terrain.getGroundElevation(s.hero.x, s.hero.y))
 
-    // 5. Update paper-theatre sky/backdrop & stage directional/point lighting.
+    // 5. Update paper-theatre sky/backdrop & stage directional/point lighting with Cassette Side A/B polarity.
     const amb = kit.ambient(s, ui, lights)
     sky.update({
       mapKind: kind,
@@ -352,6 +436,8 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       reducedMotion: reduced,
       k,
       poses,
+      sideMix,
+      sideBMix: sideMix,
     })
     stage.updateLighting({
       ambientHex: amb,
@@ -369,6 +455,10 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       poses,
       fibre,
       wobble,
+      viewSide: s.view,
+      sideMix,
+      degaussPulse,
+      dt: ui.paused ? 0 : dt,
     })
 
     // 6. Render the 3D WebGL Paper Theatre scene.
@@ -386,11 +476,13 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       return { x: p1.x - p0.x, y: p1.y - p0.y }
     }
 
-    const f0 = kit.finish('classic')
     const f1 = kit.finish('paper')
-    finishBuf.scanlines = f0.scanlines + (0 - f0.scanlines) * k
-    finishBuf.bloom = f0.bloom + (f1.bloom - f0.bloom) * k
-    finishBuf.vignette = f0.vignette + (f1.vignette - f0.vignette) * k
+    const crtScan = reduced ? 0.1 * sideMix : 0.22 * sideMix + 0.14 * degaussPulse
+    const crtBloom = f1.bloom + 0.08 + 0.2 * sideMix + (reduced ? 0 : 0.22 * degaussPulse)
+    const crtVig = f1.vignette + 0.08 * sideMix
+    finishBuf.scanlines = Math.max(f1.scanlines, crtScan) * k
+    finishBuf.bloom = crtBloom
+    finishBuf.vignette = crtVig
     const finish = finishBuf
 
     let fade = 0
@@ -403,7 +495,8 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       fade = kit.flashFade(ctx, s, ui, dt)
     }, finish.vignette * k)
 
-    // 8. Present composited Paper Theatre canvas with soft projected theatre-light bloom & zero scanlines.
+    // 8. Present composited Paper Theatre canvas with baseline neon glow on Side A & electric CRT bloom lift on Side B.
+    const bloomLift = 0.28 + 0.14 * sideMix + (reduced ? 0 : 0.14 * degaussPulse)
     kit.present(
       fade,
       (bg) => {
@@ -415,7 +508,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
           if (!p.visible) continue
           const rad = L.r * T * p.pxScale * 0.72
           if (p.x < -rad || p.y < -rad || p.x > vw + rad || p.y > vh + rad) continue
-          bg.globalAlpha = Math.min(1, L.a) * 0.24
+          bg.globalAlpha = Math.min(1, L.a) * bloomLift
           bg.drawImage(kit.glow(L.color), p.x - rad, p.y - rad, rad * 2, rad * 2)
         }
         bg.globalAlpha = 1

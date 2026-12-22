@@ -13,7 +13,7 @@ import { chestStar, hash2, type Light } from './tiles'
 import { CLASSIC, realmLook } from './looks'
 import { itemSpriteName } from './itemIcon'
 import { eraBackdrop, eraFilm, eraInk } from './eras'
-import { diveStreak, lateshowOver, lateshowUnder } from './lateshowPaint'
+import { diveStreak, lateshowBackdropAccent, lateshowOver, lateshowUnder } from './lateshowPaint'
 import { actBackdrop, actInk, actStage, glassHides, glassRing, glassThingsPaint, veiledTiles } from './actthreePaint'
 import { CHASE } from '../engine/chase'
 import { frameCount, hasSprite, makeCanvas, paintRows } from './sheet'
@@ -148,8 +148,11 @@ function backdrop(k: SideKit, ink: Ink, z: Rect) {
       const tall = 28 + Math.floor(hash2(i, floor, 54) * 76)
       const bx = x + dx + i * 36
       const by = y + dy + floor - tall
+      // Soft shadow-box drop shadow + cut-paper skyline silhouette with warm cream top edge.
+      r(g, 'rgba(5,3,12,0.28)', bx + 2, by + 2, wide, tall)
       r(g, ink.far, bx, by, wide, tall)
-      r(g, ink.mortar, bx, by, wide, 1)
+      r(g, 'rgba(250,240,220,0.24)', bx, by, wide, 1)
+      r(g, 'rgba(250,240,220,0.14)', bx, by, 1, tall)
       for (let wy = by + 5; wy < by + tall - 4; wy += 9) if (hash2(i, wy - by, 55) > 0.62) r(g, ink.top, bx + 4 + Math.floor(hash2(i, wy - by, 56) * (wide - 9)), wy, 2, 3)
     }
   }
@@ -173,6 +176,213 @@ function groundBelow(m: MapState, x: number, feetY: number, maxDist = 2.8): numb
 }
 
 // ---------------------------------------------------------------------------
+// CRT Broadcast Glass & Analog Cassette Deck Frame (cached offscreen per size)
+// ---------------------------------------------------------------------------
+
+const crtGlassCache = new Map<string, HTMLCanvasElement>()
+const MAX_CRT_CACHE = 6
+
+/**
+ * Pre-bakes the subtle horizontal CRT phosphor scanlines + curved broadcast-bezel corner vignette
+ * at 2× hi-res (`vw*2 × vh*2`) once per viewport size, so per-frame compositing is a single `drawImage`.
+ */
+function crtGlassOf(vw: number, vh: number): HTMLCanvasElement | null {
+  const w = Math.max(1, Math.round(vw))
+  const h = Math.max(1, Math.round(vh))
+  const key = `${w}x${h}`
+  const hit = crtGlassCache.get(key)
+  if (hit) return hit
+  const c = makeCanvas(w * 2, h * 2)
+  const g = c.getContext('2d')
+  if (!g) return null
+  const cw = c.width
+  const ch = c.height
+
+  // 1. Delicate 2× horizontal CRT phosphor scanlines (subtle dark interline + hair-thin warm phosphor sheen).
+  g.fillStyle = 'rgba(7, 4, 16, 0.06)'
+  for (let y = 1; y < ch; y += 2) g.fillRect(0, y, cw, 1)
+  g.fillStyle = 'rgba(250, 244, 232, 0.018)'
+  for (let y = 0; y < ch; y += 4) g.fillRect(0, y, cw, 1)
+
+  // 2. Curved CRT broadcast-bezel corner vignette (elliptical radial shadow framing the shadow-box).
+  const rad = Math.hypot(cw * 0.5, ch * 0.5)
+  const vig = g.createRadialGradient(cw * 0.5, ch * 0.5, rad * 0.62, cw * 0.5, ch * 0.5, rad * 1.04)
+  vig.addColorStop(0, 'rgba(6, 4, 14, 0)')
+  vig.addColorStop(0.76, 'rgba(6, 4, 14, 0.08)')
+  vig.addColorStop(0.92, 'rgba(6, 4, 14, 0.24)')
+  vig.addColorStop(1, 'rgba(4, 2, 10, 0.44)')
+  g.fillStyle = vig
+  g.fillRect(0, 0, cw, ch)
+
+  // 3. Subtle curved CRT bezel corner tabs & razor-thin top-left glass catchlight.
+  const corner = Math.max(10, Math.min(22, Math.round(Math.min(cw, ch) * 0.045)))
+  g.fillStyle = 'rgba(5, 3, 12, 0.52)'
+  for (const [sx, sy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+    g.beginPath()
+    const ox = sx ? cw : 0
+    const oy = sy ? ch : 0
+    g.moveTo(ox, oy)
+    g.lineTo(sx ? cw - corner : corner, oy)
+    g.quadraticCurveTo(ox, oy, ox, sy ? ch - corner : corner)
+    g.closePath()
+    g.fill()
+  }
+  g.strokeStyle = 'rgba(250, 240, 220, 0.09)'
+  g.lineWidth = 1.5
+  g.strokeRect(1.5, 1.5, cw - 3, ch - 3)
+
+  if (crtGlassCache.size >= MAX_CRT_CACHE) {
+    const oldest = crtGlassCache.keys().next().value
+    if (oldest !== undefined) crtGlassCache.delete(oldest)
+  }
+  crtGlassCache.set(key, c)
+  return c
+}
+
+/** Compact 3×5 pixel micro-digits (`0`..`9`) for the shadow-box cassette tape counter. */
+const MICRO_DIGITS: readonly string[] = [
+  '111101101101111', // 0
+  '010110010010111', // 1
+  '111001111100111', // 2
+  '111001111001111', // 3
+  '101101111001001', // 4
+  '111100111001111', // 5
+  '111100111101111', // 6
+  '111001001001001', // 7
+  '111101111101111', // 8
+  '111101111001111', // 9
+]
+
+function drawMicroDigit2x(g: G, digit: number, x: number, y: number, color: string) {
+  const mask = MICRO_DIGITS[digit % 10]!
+  g.fillStyle = color
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 3; col++) {
+      if (mask[row * 3 + col] === '1') g.fillRect(x + col, y + row, 1, 1)
+    }
+  }
+}
+
+/**
+ * Subtle CRT Broadcast Glass & Cassette Deck finish composited over the 2× shadow-box:
+ * - Pre-baked horizontal CRT scanlines + curved bezel corner vignette (1 `drawImage`, 0 allocations)
+ * - Gentle horizontal phosphor scanline glint over the brightest emissive light sources
+ * - Tiny unobtrusive `PLAY / REC` cassette-reel tape counter tucked into the bottom-center shadow-box
+ *   border margin (hidden during dialogs/cards/menus so it never overlaps HUD hearts, items or text).
+ */
+function paintCrtCassetteFrame(k: SideKit, s: GameState, def: Pick<MapDef, 'id' | 'era' | 'keyring'>, ink: Ink) {
+  const { g, cx, cy, vw, vh, time, reduced, lights } = k
+  const glass = crtGlassOf(vw, vh)
+  if (glass) g.drawImage(glass, 0, 0, vw, vh)
+
+  // Delicate horizontal phosphor scanline bloom over the brightest active emissive lights (capped at 3).
+  if (lights.length > 0) {
+    const prev = g.globalAlpha
+    let shown = 0
+    for (let i = 0; i < lights.length && shown < 3; i++) {
+      const L = lights[i]!
+      if (L.a < 0.5) continue
+      const lx = L.x * T - cx
+      const ly = L.y * T - cy
+      if (lx < -16 || lx > vw + 16 || ly < -16 || ly > vh + 16) continue
+      const span = Math.min(28, L.r * 7)
+      g.globalAlpha = prev * Math.min(0.085, L.a * 0.075)
+      g.fillStyle = L.color
+      g.fillRect(lx - span, ly - 1.5, span * 2, 0.5)
+      g.fillRect(lx - span * 0.72, ly + 0.5, span * 1.44, 0.5)
+      shown++
+    }
+    g.globalAlpha = prev
+  }
+
+  // Tiny unobtrusive cassette-reel tape counter in bottom-center bezel margin (never over HUD/dialogs/cards).
+  if (s.mode !== 'play' || s.dialog || s.card || vw < 150 || vh < 90) return
+  const isMono = def.era === '1958'
+  const recMode = def.id === 'weaver' || def.id === 'actgondola' || def.id === 'chase1986' || def.id === 'actbard'
+  const pillW = 94 // hi-res 2× px (= 47 logical px)
+  const pillH = 12 // hi-res 2× px (= 6 logical px)
+  const px = Math.round(vw - pillW / 2)
+  const py = Math.round(vh * 2 - pillH - 3)
+  const cream = isMono ? '#dcd5c2' : '#faf0dc'
+  const dotCol = isMono ? '#dcd5c2' : recMode ? '#ff3b6b' : ink.lip
+
+  g.save()
+  g.scale(0.5, 0.5)
+  // Smoked cassette deck window pill with thin cream paper bezel edge.
+  g.globalAlpha = 0.62
+  r(g, '#080510', px, py, pillW, pillH)
+  g.globalAlpha = 0.34
+  r(g, cream, px, py, pillW, 1)
+  r(g, cream, px, py + pillH - 1, pillW, 1)
+  r(g, cream, px, py, 1, pillH)
+  r(g, cream, px + pillW - 1, py, 1, pillH)
+
+  // Left: REC dot (boss/chase) or PLAY triangle indicator.
+  const blink = reduced || Math.floor(time * 2.2) % 2 === 0
+  g.globalAlpha = blink ? 0.88 : 0.3
+  if (recMode) {
+    r(g, dotCol, px + 5, py + 4, 4, 4)
+    r(g, '#ffffff', px + 6, py + 5, 1, 1)
+  } else {
+    r(g, dotCol, px + 5, py + 3, 1, 6)
+    r(g, dotCol, px + 6, py + 4, 2, 4)
+    r(g, dotCol, px + 8, py + 5, 1, 2)
+  }
+  // Tiny R / P glyph tag.
+  g.globalAlpha = 0.72
+  if (recMode) {
+    // Micro 'R'
+    r(g, cream, px + 12, py + 3, 1, 6)
+    r(g, cream, px + 13, py + 3, 2, 1)
+    r(g, cream, px + 15, py + 4, 1, 2)
+    r(g, cream, px + 13, py + 6, 2, 1)
+    r(g, cream, px + 15, py + 7, 1, 2)
+  } else {
+    // Micro 'P'
+    r(g, cream, px + 12, py + 3, 1, 6)
+    r(g, cream, px + 13, py + 3, 2, 1)
+    r(g, cream, px + 15, py + 4, 1, 2)
+    r(g, cream, px + 13, py + 6, 2, 1)
+  }
+
+  // Center: tiny dual spinning cassette-reel spools linked by a dark-oxide span.
+  const spoolY = py + 6
+  const s1x = px + 30
+  const s2x = px + 46
+  g.globalAlpha = 0.55
+  r(g, '#2a1d28', s1x, spoolY - 2, s2x - s1x, 1)
+  r(g, cream, s1x + 4, spoolY - 1, s2x - s1x - 8, 1)
+  const phase = reduced ? 0 : Math.floor(time * 6) % 4
+  for (const sx of [s1x, s2x]) {
+    g.globalAlpha = 0.78
+    r(g, cream, sx - 2, spoolY - 3, 5, 1)
+    r(g, cream, sx - 2, spoolY + 2, 5, 1)
+    r(g, cream, sx - 3, spoolY - 2, 1, 4)
+    r(g, cream, sx + 3, spoolY - 2, 1, 4)
+    // Spinning inner hub spoke.
+    g.globalAlpha = 0.85
+    if (phase % 2 === 0) { r(g, dotCol, sx - 1, spoolY, 3, 1); r(g, dotCol, sx, spoolY - 1, 1, 3) }
+    else { r(g, dotCol, sx - 1, spoolY - 1, 1, 1); r(g, dotCol, sx + 1, spoolY + 1, 1, 1); r(g, dotCol, sx, spoolY, 1, 1) }
+  }
+
+  // Right: 4-digit analog mechanical tape counter advancing calmly with time & room scroll.
+  const count = Math.floor((reduced ? 0 : time * 1.5) + Math.abs(cx) * 0.08) % 10000
+  const d0 = Math.floor(count / 1000) % 10
+  const d1 = Math.floor(count / 100) % 10
+  const d2 = Math.floor(count / 10) % 10
+  const d3 = count % 10
+  g.globalAlpha = 0.8
+  drawMicroDigit2x(g, d0, px + 62, py + 4, cream)
+  drawMicroDigit2x(g, d1, px + 67, py + 4, cream)
+  drawMicroDigit2x(g, d2, px + 72, py + 4, cream)
+  drawMicroDigit2x(g, d3, px + 77, py + 4, dotCol)
+  // Tiny mechanical counter window divider ticks.
+  g.globalAlpha = 0.25
+  r(g, cream, px + 57, py + 2, 1, pillH - 4)
+  g.restore()
+}
+
+// ---------------------------------------------------------------------------
 // The picture
 // ---------------------------------------------------------------------------
 
@@ -191,7 +401,11 @@ export function paintSide(k: SideKit, s: GameState) {
     g.clip()
   }
   const zones = s.scroll ? [s.scroll.from, s.scroll.to] : [s.zone]
-  for (const z of zones) { if (sky) sky(k, z, m.id); else backdrop(k, ink, z) }
+  for (const z of zones) {
+    if (sky) sky(k, z, m.id)
+    else backdrop(k, ink, z)
+    lateshowBackdropAccent(k, info.def, z)
+  }
   // Static 2× tile layer drawn at exact logical map dimensions -> 1:1 hi-res pixels on our 2× buffer!
   g.drawImage(layerOf(world, m), -cx, -cy, m.w * T, m.h * T)
   // The film's own grain or subtle VHS patina: over the set, under everything else (`eras.ts`).
@@ -275,6 +489,7 @@ export function paintSide(k: SideKit, s: GameState) {
     g.restore()
     for (let i = lights.length - 1; i >= 0; i--) if (lights[i]!.x < m.chase.left - 0.5 || lights[i]!.x > m.chase.left + CHASE.screen + 0.5) lights.splice(i, 1)
   }
+  paintCrtCassetteFrame(k, s, info.def, ink)
 }
 
 function hero(k: SideKit, s: GameState) {

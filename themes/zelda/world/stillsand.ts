@@ -14,7 +14,7 @@
  */
 import type { EntDef, IsoLandmark, MapDef, Mark, TalkBranch } from '../types'
 import { gateHome } from './gates'
-import { at, cycle, lantern, light, prop } from './scenery'
+import { at, lantern, prop } from './scenery'
 
 type Npc = Extract<EntDef, { t: 'npc' }>
 const npc = (id: string, look: Npc['look'], talk: TalkBranch[], more: Partial<Npc> = {}): Mark => ({ ent: { t: 'npc', id, look, talk, ...more } })
@@ -22,10 +22,9 @@ const sign = (text: string): Mark => ({ tile: 'S', ent: { t: 'sign', lines: [tex
 
 
 type Size = 'small' | 'medium' | 'large'
-const SHADOW: Record<Size, IsoLandmark['shadow']> = { small: { tall: 0.6, wide: 0.5, deep: 0.45 }, medium: { tall: 0.8, wide: 0.72, deep: 0.59 }, large: { tall: 0.9, wide: 0.9, deep: 0.7 } }
-/** A quartz island hanging over the sand, held up by the gold hum-quartz in its roots; solid where its shadow falls. */
+/** A quartz island hanging over the sand; solid where its shadow falls (and anchor for `render/life/quartzhare.ts`). */
 const island = (size: Size, x: number, y: number, w = 1): IsoLandmark =>
-  prop(`stillsand_island_${size}`, x + w / 2, y + 0.6, { shadow: SHADOW[size], lights: [light('gold', 1.6, 0.5, { z: 1.2, anim: 'pulse' })], ...at(x, y, w, 1) })
+  prop(`stillsand_island_${size}`, x + w / 2, y + 0.6, at(x, y, w, 1))
 
 export const STILLSAND: MapDef = {
   id: 'stillsand',
@@ -93,39 +92,27 @@ export const STILLSAND: MapDef = {
     'box': { x: 80.5, y: 27.5, dir: 'down' },
   },
   isoLandmarks: [
-    // THE GOLD PYRAMID over the 9×4 H block at (41, 12) on its stone terrace (#, x 39..51, y 10..17), the ground under
-    // its middle at (45.5, 14); its drawn doorway sits over the door tile (5, the Puzzle Lab) at (45, 15), the quartz
-    // at its apex catching the light.
-    prop('stillsand_pyramid', 45.5, 14, { cover: { x: 41, y: 12, w: 9, h: 4 }, lights: [light('gold', 2.4, 0.45, { z: 6, anim: 'pulse' })] }),
+    // THE GOLD PYRAMID over the 9×4 H block at (41, 12) on its stone terrace (#, x 39..51, y 10..17).
+    prop('stillsand_pyramid', 45.5, 14, { cover: { x: 41, y: 12, w: 9, h: 4 } }),
     prop('stillsand_warden_colossus', 14.0, 27.5, at(11, 25, 6, 4)),
     prop('stillsand_sundial', 80.5, 15.5, at(78, 13, 5, 4)),
-    // The realm's arch over the gate road, lit at night.
-    prop('gate_stillsand_ew_off', 3.5, 12.5, { night: 'gate_stillsand_ew_on', shadow: { tall: 1.6, wide: 0.35, deep: 1.2 } }),
-    // THE RIBS: the stone bird's rib pairs arching over the Bone Road, each over its two pillars (I, x 7..17), their
-    // vertebrae joining into one backbone along the road; the big pairs mid-cage, the small at its ends.
+    // THE RIBS: the stone bird's rib pairs arching over the Bone Road, each over its two pillars (I, x 7..17).
     ...[7, 9, 11, 13, 15, 17].map(x => {
       const big = x >= 9 && x <= 13
-      return prop(big ? 'stillsand_ribs' : 'stillsand_ribs_small', x + 0.5, 12.5, { cover: big ? { x, y: 8, w: 1, h: 9 } : { x, y: 9, w: 1, h: 7 }, shadow: big ? { tall: 1.8, wide: 0.55, deep: 1.8 } : { tall: 1.4, wide: 0.45, deep: 1.4 } })
+      return prop(big ? 'stillsand_ribs' : 'stillsand_ribs_small', x + 0.5, 12.5, { cover: big ? { x, y: 8, w: 1, h: 9 } : { x, y: 9, w: 1, h: 7 } })
     }),
-    // The quartz islands over the dunes, and the one that fell: it sits on its rock at the back of its crater.
+    // The quartz islands over the dunes, and the one that fell.
     island('large', 50, 3, 2), island('medium', 45, 4), island('small', 55, 6),
     island('small', 14, 4), island('medium', 70, 28), island('small', 27, 15),
-    prop('stillsand_island_lowered', 36.5, 2.6, { shadow: SHADOW.medium }),
-    // Arne's camp: his tent, the theodolite on its tripod, the map board.
+    prop('stillsand_island_lowered', 36.5, 2.6),
+    // Arne's camp tent, the caravan's three tents and the cook's fire.
     prop('tent', 21.0, 4.5, at(20, 4, 2, 1)),
-    prop('camp_tripod', 21.5, 7.5),
-    prop('camp_board_gold', 24.5, 3.6),
-    prop('camp_fire', 20.5, 6.5, { motion: cycle(4, 5), light: { r: 2.2, tone: 'gold', a: 0.6 } }),
-    prop('camp_log', 20.1, 7.2), prop('camp_log', 21.1, 7.3),
-    // The caravan round the oasis: three tents and the cook's fire.
     prop('tent', 59.0, 20.5, at(58, 20, 2, 1)),
     prop('tent', 63.0, 21.0, at(62, 21, 2, 1)),
     prop('tent', 71.0, 21.0, at(70, 21, 2, 1)),
-    // The cook's fire stands on the sand beside the path south, so the way to the salt flat stays clear.
-    prop('campfire', 68.5, 20.5, { motion: cycle(3, 5), lights: [light('fire', 2.4, 0.6, { z: 0.3, anim: 'fire' })], ...at(68, 20) }),
-    prop('camp_log', 67.6, 21.3), prop('camp_log', 69.4, 20.4),
-    // The Tender's lens over its bed: dark until the clean seed is planted, then a gold pulse.
-    prop('stillsand_lens_0', 67.5, 3.6, { lit: { flag: 'q.seed.planted', art: 'stillsand_lens_1' }, lights: [light('gold', 3, 0.85, { z: 1, anim: 'pulse', lit: true })], ...at(67, 3) }),
+    prop('campfire', 68.5, 20.5, at(68, 20)),
+    // The Tender's lens over its bed.
+    prop('stillsand_lens_0', 67.5, 3.6, { lit: { flag: 'q.seed.planted', art: 'stillsand_lens_1' }, ...at(67, 3) }),
     lantern('gold', 44.5, 18.5),
     lantern('gold', 46.5, 18.5),
     lantern('gold', 44.5, 22.5),

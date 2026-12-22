@@ -29,7 +29,7 @@ import { hash2 } from './tiles'
 import { makeCanvas, silhouette, sprite } from './sheet'
 import { backdropImage, drawBackdropImage } from './backdropPack'
 import { chest, type Ink, type SideKit } from './side'
-import { scale2x, sideFolkPic } from './sideActors'
+import { cutoutCard2x, scale2x, sideFolkPic, type SidePic } from './sideActors'
 import { chestPic2x, paintDoorway2x, paintPlatform2x, T2 } from './sideArt'
 
 type G = CanvasRenderingContext2D
@@ -227,26 +227,243 @@ const SCENES: Record<string, Scene> = { actunder: joists, actdoors: joists, actb
 /** The backstage rooms that wear the painted rigging & flats pixel-art backdrop (cable & gondola stay in open night). */
 const STAGE_ROOMS: ReadonlySet<string> = new Set(['actunder', 'actdoors', 'actbard', 'actflats', 'actwings', 'actloft', 'actstudy'])
 
+/**
+ * Layered theatrical cut-paper proscenium curtains suspended on visible braided twine threads,
+ * plus backstage glowing CRT stage monitors casting soft cyan & magenta phosphor pools onto paper flats.
+ */
+function paintProsceniumAndMonitors(
+  g: G,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  dx: number,
+  z: Rect,
+  time: number,
+  reduced: boolean,
+  openSky: boolean,
+) {
+  const visTop = Math.max(y, 0)
+  const visBot = Math.min(y + h, visTop + 260)
+  const sway = reduced ? 0 : Math.sin(time * 0.9 + z.x * 0.3) * 1.4
+
+  // 1. Glowing CRT Stage Monitors tucked on backstage parallax shelves (cyan/magenta phosphor pools onto flats).
+  const monitors = openSky
+    ? [{ fracX: 0.16, offY: 66, color: '#2ff3ff', glow: 'rgba(47,243,255,0.16)', screen: '#123e4c' }]
+    : [
+        { fracX: 0.22, offY: 68, color: '#2ff3ff', glow: 'rgba(47,243,255,0.17)', screen: '#123d4c' },
+        { fracX: 0.78, offY: 54, color: '#ff2fa0', glow: 'rgba(255,47,160,0.13)', screen: '#3c1434' },
+      ]
+
+  for (let i = 0; i < monitors.length; i++) {
+    const mon = monitors[i]!
+    const mx = Math.round(x + w * mon.fracX + dx * 0.42)
+    const my = Math.round(Math.min(y + h - 46, visTop + mon.offY))
+    const mw = 24
+    const mh = 18
+
+    // Soft phosphor light pool cast onto surrounding backstage paper flats.
+    const pulse = reduced ? 1 : 0.88 + 0.12 * Math.sin(time * 2.8 + i * 2.1)
+    const pool = g.createRadialGradient(mx + mw / 2, my + mh / 2, 4, mx + mw / 2, my + mh / 2, 42)
+    pool.addColorStop(0, mon.glow)
+    pool.addColorStop(1, 'rgba(10, 20, 28, 0)')
+    g.save()
+    g.globalAlpha = pulse
+    g.fillStyle = pool
+    g.fillRect(mx - 32, my - 28, mw + 64, mh + 56)
+
+    // Visible twine suspension cords holding the stage monitor rig from the fly-loft grid.
+    g.globalAlpha = 0.52
+    r(g, '#524432', mx + 3, visTop, 1.2, my - visTop)
+    r(g, '#d8c7a3', mx + 3, visTop, 0.5, my - visTop)
+    r(g, '#524432', mx + mw - 4, visTop, 1.2, my - visTop)
+    r(g, '#d8c7a3', mx + mw - 4, visTop, 0.5, my - visTop)
+
+    // Cut-paper CRT monitor bezel with warm cream scissor-cut edge & kraft shadow.
+    g.globalAlpha = 0.86
+    r(g, '#070a12', mx - 1, my - 1, mw + 2, mh + 2)
+    r(g, 'rgba(250,240,220,0.42)', mx - 1, my - 1, mw + 1, 1)
+    r(g, 'rgba(250,240,220,0.34)', mx - 1, my - 1, 1, mh + 1)
+    r(g, '#202634', mx, my, mw, mh)
+    r(g, '#313a4e', mx + 1, my + 1, mw - 2, 1.5)
+    // Recessed glass CRT face + phosphor tint + delicate scanlines.
+    r(g, '#0a0e18', mx + 2.5, my + 2.5, mw - 5, mh - 6)
+    r(g, mon.screen, mx + 3.5, my + 3.5, mw - 7, mh - 8)
+    g.globalAlpha = 0.45 * pulse
+    r(g, mon.color, mx + 4.5, my + 4.5, mw - 9, mh - 10)
+    // Horizontal scanlines & curved glass corner specular glint.
+    g.globalAlpha = 0.35
+    for (let sy = my + 4; sy < my + mh - 5; sy += 2) r(g, '#070a12', mx + 3.5, sy, mw - 7, 0.5)
+    g.globalAlpha = 0.65
+    r(g, '#faf0dc', mx + 4.5, my + 4.5, 4, 1)
+    r(g, '#faf0dc', mx + 4.5, my + 5.5, 1.5, 2)
+    // Tiny glowing power LED on lower bezel.
+    const ledOn = reduced || Math.floor(time * 2 + i) % 3 !== 0
+    g.globalAlpha = ledOn ? 0.9 : 0.35
+    r(g, mon.color, mx + mw - 5, my + mh - 2.5, 1.5, 1.5)
+    g.restore()
+  }
+
+  // 2. Visible braided twine threads descending from the grid to hang the paper proscenium curtains.
+  g.save()
+  const twineXs = [x + 12, x + 28, x + w * 0.36, x + w * 0.64, x + w - 28, x + w - 12]
+  for (let i = 0; i < twineXs.length; i++) {
+    const tx = twineXs[i]! + (i === 2 || i === 3 ? sway * 0.35 : 0)
+    const drop = i === 2 || i === 3 ? 22 : openSky ? 34 : 52
+    g.globalAlpha = 0.58
+    r(g, '#4f4030', tx - 0.5, visTop, 1.4, drop)
+    r(g, '#dfd0ae', tx, visTop, 0.6, drop)
+    // Small twine knot bead where cord meets the paper curtain.
+    r(g, '#faf0dc', tx - 1, visTop + drop - 1, 2.2, 2)
+  }
+
+  // 3. Layered theatrical cut-paper proscenium side wings (slimmer on open-sky cable/gondola maps).
+  const wingW = openSky ? 18 : 28
+  const wingLayers = [
+    { off: 0, width: wingW, fill: '#171426', fold: '#231e38', edge: 'rgba(250,240,220,0.28)' },
+    { off: 4, width: Math.round(wingW * 0.62), fill: '#221c34', fold: '#32294a', edge: 'rgba(250,240,220,0.40)' },
+  ] as const
+
+  for (const side of [-1, 1] as const) {
+    for (let li = 0; li < wingLayers.length; li++) {
+      const L = wingLayers[li]!
+      const sw = L.width
+      const baseX = side < 0 ? x + L.off : x + w - L.off - sw
+      const drift = sway * (li === 0 ? 0.5 : 0.9) * side
+      // Soft drop shadow cast by the paper wing onto the backdrop.
+      g.globalAlpha = 0.32
+      g.fillStyle = '#060810'
+      g.beginPath()
+      if (side < 0) {
+        g.moveTo(baseX, visTop)
+        g.lineTo(baseX + sw + 4 + drift, visTop)
+        g.quadraticCurveTo(baseX + sw * 0.62 + 4 + drift, visTop + (visBot - visTop) * 0.48, baseX + sw * 0.86 + 4, visBot)
+        g.lineTo(baseX, visBot)
+      } else {
+        g.moveTo(baseX + sw, visTop)
+        g.lineTo(baseX - 4 + drift, visTop)
+        g.quadraticCurveTo(baseX + sw * 0.38 - 4 + drift, visTop + (visBot - visTop) * 0.48, baseX + sw * 0.14 - 4, visBot)
+        g.lineTo(baseX + sw, visBot)
+      }
+      g.closePath()
+      g.fill()
+
+      // Main pleated cut-paper curtain wing.
+      g.globalAlpha = openSky ? 0.72 : 0.84
+      g.fillStyle = L.fill
+      g.beginPath()
+      if (side < 0) {
+        g.moveTo(baseX, visTop)
+        g.lineTo(baseX + sw + drift, visTop)
+        g.quadraticCurveTo(baseX + sw * 0.58 + drift, visTop + (visBot - visTop) * 0.48, baseX + sw * 0.82, visBot)
+        g.lineTo(baseX, visBot)
+      } else {
+        g.moveTo(baseX + sw, visTop)
+        g.lineTo(baseX + drift, visTop)
+        g.quadraticCurveTo(baseX + sw * 0.42 + drift, visTop + (visBot - visTop) * 0.48, baseX + sw * 0.18, visBot)
+        g.lineTo(baseX + sw, visBot)
+      }
+      g.closePath()
+      g.fill()
+
+      // Pleat ridge lines + warm cream scissor-cut curtain edge!
+      g.globalAlpha = 0.6
+      g.strokeStyle = L.fold
+      g.lineWidth = 1.5
+      g.beginPath()
+      const pleatX = side < 0 ? baseX + sw * 0.42 : baseX + sw * 0.58
+      g.moveTo(pleatX, visTop)
+      g.quadraticCurveTo(pleatX + drift * 0.6, visTop + (visBot - visTop) * 0.5, pleatX, visBot)
+      g.stroke()
+
+      g.globalAlpha = 0.75
+      g.strokeStyle = L.edge
+      g.lineWidth = 1
+      g.beginPath()
+      if (side < 0) {
+        g.moveTo(baseX + sw + drift, visTop)
+        g.quadraticCurveTo(baseX + sw * 0.58 + drift, visTop + (visBot - visTop) * 0.48, baseX + sw * 0.82, visBot)
+      } else {
+        g.moveTo(baseX + drift, visTop)
+        g.quadraticCurveTo(baseX + sw * 0.42 + drift, visTop + (visBot - visTop) * 0.48, baseX + sw * 0.18, visBot)
+      }
+      g.stroke()
+    }
+  }
+
+  // 4. Overhead scalloped cut-paper proscenium valance suspended across the top edge.
+  const scallops = Math.max(4, Math.round(w / 46))
+  const segW = w / scallops
+  const valH = openSky ? 11 : 15
+  // Drop shadow under scalloped paper valance.
+  g.globalAlpha = 0.34
+  g.fillStyle = '#05070e'
+  g.beginPath()
+  g.moveTo(x, visTop)
+  for (let i = 0; i < scallops; i++) {
+    const sx = x + i * segW
+    g.quadraticCurveTo(sx + segW * 0.5, visTop + valH + 6, sx + segW, visTop + valH - 1)
+  }
+  g.lineTo(x + w, visTop)
+  g.closePath()
+  g.fill()
+
+  // Main cut-paper valance body + warm cream scissor-cut scallop rim.
+  g.globalAlpha = 0.86
+  g.fillStyle = '#241e36'
+  g.beginPath()
+  g.moveTo(x, visTop)
+  g.lineTo(x, visTop + valH - 3)
+  for (let i = 0; i < scallops; i++) {
+    const sx = x + i * segW
+    g.quadraticCurveTo(sx + segW * 0.5, visTop + valH + 4, sx + segW, visTop + valH - 3)
+  }
+  g.lineTo(x + w, visTop)
+  g.closePath()
+  g.fill()
+
+  g.globalAlpha = 0.48
+  g.strokeStyle = '#faf0dc'
+  g.lineWidth = 0.9
+  g.beginPath()
+  g.moveTo(x, visTop + valH - 3)
+  for (let i = 0; i < scallops; i++) {
+    const sx = x + i * segW
+    g.quadraticCurveTo(sx + segW * 0.5, visTop + valH + 4, sx + segW, visTop + valH - 3)
+  }
+  g.stroke()
+
+  // Tiny brass brads pinning the valance corners along the header batten.
+  g.globalAlpha = 0.72
+  for (let i = 1; i < scallops; i++) {
+    const bx = x + i * segW
+    r(g, '#e2b245', bx - 1, visTop + valH - 5, 2, 2)
+    r(g, '#fff2a6', bx - 1, visTop + valH - 5, 1, 1)
+  }
+  g.restore()
+}
+
 export function actBackdrop(def: MapDef): ((k: SideKit, z: Rect) => void) | null {
   if (!ofAct(def)) return null
   const scene = SCENES[def.id] ?? flats
   const usePack = STAGE_ROOMS.has(def.id)
+  const openSky = def.id === 'actcable' || def.id === 'actgondola'
   return (k, z) => {
     const { g, cx, cy, vw, vh, time, reduced } = k
     const x = z.x * T - cx
     const y = z.y * T - cy
     const w = z.w * T
     const h = z.h * T
+    const dx = Math.round((cx - (z.x * T + (w - vw) / 2)) / 2)
     g.save()
     g.beginPath()
     g.rect(x, y, w, h)
     g.clip()
-    const img = usePack ? backdropImage('actthree') : (def.id === 'actcable' || def.id === 'actgondola') ? backdropImage('actsky') : null
+    const img = usePack ? backdropImage('actthree') : openSky ? backdropImage('actsky') : null
     if (img) {
       drawBackdropImage(g, img, x, y, w, h, cx, cy, vw, vh, z, { color: STAGE_INK.sky, alpha: usePack ? 0.24 : 0.16 })
-      if (def.id === 'actcable' || def.id === 'actgondola') {
-        // Keep the braided suspension cable & rolling stage mist alive over the painted night sky!
-        const dx = Math.round((cx - (z.x * T + (w - vw) / 2)) / 2)
+      if (openSky) {
+        // Keep the braided suspension cable alive over the painted night sky!
         const xTop = x + dx + w * 0.72
         const xBot = x + dx + w * 0.28
         g.strokeStyle = '#071119'; g.lineWidth = 6.5
@@ -256,6 +473,7 @@ export function actBackdrop(def: MapDef): ((k: SideKit, z: Rect) => void) | null
         g.strokeStyle = '#3f6e7c'; g.lineWidth = 1.2
         g.beginPath(); g.moveTo(xBot - 1.2, y + h); g.lineTo(xTop - 1.2, y); g.stroke()
       }
+      paintProsceniumAndMonitors(g, x, y, w, h, dx, z, time, reduced, openSky)
       fog(g, x, y, w, h, z, reduced ? 0 : time)
       g.restore()
       return
@@ -263,7 +481,8 @@ export function actBackdrop(def: MapDef): ((k: SideKit, z: Rect) => void) | null
     r(g, STAGE_INK.sky, x, y, w, h)
     r(g, STAGE_INK.sky2, x, y + Math.round(h * 0.55), w, h)
     // (Half the camera's way sideways, as every side map's near layer.)
-    scene(g, x, y, w, h, Math.round((cx - (z.x * T + (w - vw) / 2)) / 2), z, reduced ? 0 : time)
+    scene(g, x, y, w, h, dx, z, reduced ? 0 : time)
+    paintProsceniumAndMonitors(g, x, y, w, h, dx, z, time, reduced, openSky)
     g.restore()
   }
 }
@@ -481,19 +700,29 @@ function bardPicture(name: string, flip: boolean, white: boolean): Canvas {
   return c
 }
 
-/** BARD as it stands out of the set (`renderer.ts` `drawEnemy`); uses hand-drawn 2× Nano Banana 3 art when loaded. */
+const bardCards = new Map<string, SidePic>()
+/** Crisp 2× die-cut cardstock standee for BARD at its full 3× logical size (66×54 hi-res px + paper rim). */
+function bardCard2x(name: string, flip: boolean, white: boolean): SidePic {
+  const key = `${name}|${flip}|${white}`
+  let hit = bardCards.get(key)
+  if (hit) return hit
+  const base = bardPicture(name, flip, false)
+  const hi = makeCanvas(base.width * 2, base.height * 2)
+  const g = hi.getContext('2d')!
+  g.imageSmoothingEnabled = false
+  g.drawImage(base, 0, 0, hi.width, hi.height)
+  hit = cutoutCard2x(hi, { border: 2, pad: 3, flash: white })
+  bardCards.set(key, hit)
+  return hit
+}
+
+/** BARD as it stands out of the set (`renderer.ts` `drawEnemy`), rendered as a 2× die-cut cardstock puppet. */
 export function drawBard(k: { g: G; lights: SideKit['lights'] }, e: Enemy, x: number, feet: number, name: string, flip: boolean, white: boolean) {
   if (!bardOut(e)) return
-  const pose = e.flash > 0 ? 'bard_hurt' : name
-  const hi = sideFolkPic(pose, flip, white)
-  if (hi) {
-    const dw = hi.c.width / 2
-    const dh = hi.c.height / 2
-    k.g.drawImage(hi.c, Math.round(x - hi.ax / 2), Math.round(feet - hi.ay / 2), dw, dh)
-  } else {
-    const c = bardPicture(name, flip, white)
-    k.g.drawImage(c, Math.round(x - c.width / 2), Math.round(feet - c.height))
-  }
+  const card = bardCard2x(name, flip, white)
+  const dw = card.c.width / 2
+  const dh = card.c.height / 2
+  k.g.drawImage(card.c, Math.round(x - card.ax / 2), Math.round(feet - card.ay / 2), dw, dh)
   const open = bardOpen(e)
   k.lights.push({ x: e.x, y: e.y - 0.2, r: 2.4, color: open ? '#ffd23f' : '#c4fbff', a: open ? 0.65 : 0.5 })
 }

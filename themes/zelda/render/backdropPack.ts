@@ -126,4 +126,15 @@ export function drawBackdropImage(
     g.fillRect(x, y, w, h)
     g.globalAlpha = prevAlpha
   }
+
+  // Subtle shadow-box paper-stage edge recess so painted flats sit physically behind foreground ledges.
+  const prevAlpha = g.globalAlpha
+  g.globalAlpha = prevAlpha * 0.22
+  const edgeH = Math.min(20, Math.round(visH * 0.14))
+  const topShadow = g.createLinearGradient(0, visTop, 0, visTop + edgeH)
+  topShadow.addColorStop(0, 'rgba(6, 4, 14, 0.7)')
+  topShadow.addColorStop(1, 'rgba(6, 4, 14, 0)')
+  g.fillStyle = topShadow
+  g.fillRect(x, visTop, w, edgeH)
+  g.globalAlpha = prevAlpha
 }

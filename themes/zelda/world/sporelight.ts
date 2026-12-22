@@ -16,23 +16,19 @@
  */
 import type { EntDef, IsoLandmark, MapDef, Mark, TalkBranch } from '../types'
 import { gateHome } from './gates'
-import { at, cap, cycle, lantern, light, prop } from './scenery'
+import { at, lantern, prop } from './scenery'
 
 type Npc = Extract<EntDef, { t: 'npc' }>
 const npc = (id: string, look: Npc['look'], talk: TalkBranch[], more: Partial<Npc> = {}): Mark => ({ ent: { t: 'npc', id, look, talk, ...more } })
 const sign = (text: string): Mark => ({ tile: 'S', ent: { t: 'sign', lines: [text] } })
 
-
 type Tone = 'teal' | 'violet'
-/** A giant cap on its stalk (solid where the stalk stands), its glow under the cap: large, medium, small. */
-const capL = (tone: Tone, x: number, y: number): IsoLandmark => prop(`sporelight_mushroom_large_${tone}`, x + 0.5, y + 0.6, { shadow: { tall: 1.6, wide: 0.72 }, lights: cap(tone === 'teal' ? 'teal' : 'lilac', 3.6, 1.4), ...at(x, y) })
-const capM = (tone: Tone, x: number, y: number): IsoLandmark => prop(`sporelight_mushroom_medium_${tone}`, x + 0.5, y + 0.6, { shadow: { tall: 1, wide: 0.44 }, lights: cap(tone === 'teal' ? 'teal' : 'lilac', 3, 0.9), ...at(x, y) })
-const capS = (tone: Tone, x: number, y: number): IsoLandmark => prop(`sporelight_mushroom_small_${tone}`, x + 0.5, y + 0.6, { lights: cap(tone === 'teal' ? 'teal' : 'lilac', 2.2, 0.55), ...at(x, y) })
-/** Glowing moss on the floor, and a puff of spores (or the bath's steam) rising. */
-const moss = (x: number, y: number): IsoLandmark => prop('sporelight_glow_moss', x, y, { lights: [light('teal', 1.5, 0.5, { z: 0.1 })] })
-const puff = (x: number, y: number): IsoLandmark => prop('sporelight_puff', x, y, { motion: cycle(3, 2) })
-/** A grazer dozing among the shells, eyes cyan (calm), solid where it stands. */
-const grazer = (x: number, y: number): IsoLandmark => prop('sporelight_grazer_calm', x + 0.5, y + 0.45, { motion: cycle(2, 1), shadow: { tall: 0.8, wide: 0.46 }, ...at(x, y) })
+/** A giant cap on its stalk (solid where the stalk stands; large/medium caps anchor `render/life/sporeparasol.ts`). */
+const capL = (tone: Tone, x: number, y: number): IsoLandmark => prop(`sporelight_mushroom_large_${tone}`, x + 0.5, y + 0.6, at(x, y))
+const capM = (tone: Tone, x: number, y: number): IsoLandmark => prop(`sporelight_mushroom_medium_${tone}`, x + 0.5, y + 0.6, at(x, y))
+const capS = (tone: Tone, x: number, y: number): IsoLandmark => prop(`sporelight_mushroom_small_${tone}`, x + 0.5, y + 0.6, at(x, y))
+/** A grazer dozing among the shells, solid where it stands. */
+const grazer = (x: number, y: number): IsoLandmark => prop('sporelight_grazer_calm', x + 0.5, y + 0.45, at(x, y))
 
 export const SPORELIGHT: MapDef = {
   id: 'sporelight',
@@ -41,7 +37,6 @@ export const SPORELIGHT: MapDef = {
   track: 'lab',
   look: 'spore',
   realm: 'sporelight',
-  kits: ['meadow'],
   views: ['iso', 'classic'],
   away: true,
   rows: [
@@ -116,51 +111,31 @@ export const SPORELIGHT: MapDef = {
     'well': { x: 66.5, y: 37.5, dir: 'down' },
   },
   isoLandmarks: [
-    // The realm's arch over the gate road, lit at night.
-    prop('gate_sporelight_ns_off', 9.5, 48.5, { night: 'gate_sporelight_ns_on', shadow: { tall: 1.6, wide: 1.2, deep: 0.35 } }),
-    // The Steamhouse on its island, gold lanterns at its eaves; steam rising off the pond.
-    prop('sporelight_bathhouse', 39.5, 23.3, { night: 'sporelight_bathhouse_night', cover: { x: 38, y: 22, w: 3, h: 3 }, shadow: { tall: 1.7, wide: 1.4, deep: 1.35 },
-      lights: [light('gold', 2.5, 0.8, { dx: -1, dy: 2, z: 0.8, anim: 'fire' }), light('gold', 2.5, 0.8, { dx: 1, dy: 2, z: 0.8, anim: 'fire' }), light('gold', 6, 0.45, { z: 1.6 })] }),
-    puff(36.6, 21.4), puff(42.4, 22.2), puff(33.5, 26.5),
-    // Ola's windmill on its knoll, the cart and the hay.
-    prop('meadow_mill', 39.5, 5.5, { motion: cycle(4, 2), cover: { x: 39, y: 5, w: 1, h: 1 }, shadow: { tall: 1.45, wide: 0.44 } }),
+    // The Steamhouse on its island.
+    prop('sporelight_bathhouse', 39.5, 23.3, { cover: { x: 38, y: 22, w: 3, h: 3 } }),
+    // Ola's windmill cart and hay.
     prop('meadow_cart', 36.6, 6.3, at(36, 6)),
     prop('meadow_hay_large', 43.5, 5.5, at(43, 5)),
     prop('meadow_hay_small', 44.6, 7.4, at(44, 7)),
-    // The Clinker: the smelting fire the dancers' bellows keep hot, the cook fire, the van, the tents.
+    // The Clinker: smelter, carapace, bonfire, van, tents.
     prop('sporelight_smelter', 12.5, 6.5, at(10, 5, 5, 3)),
     prop('sporelight_carapace', 72.0, 18.5, at(69, 16, 6, 4)),
-    prop('bonfire', 13.5, 9.6, { motion: cycle(3, 6), lights: [light('fire', 3.4, 0.85, { z: 0.6, anim: 'fire' })], ...at(13, 9) }),
-    prop('campfire', 7.5, 12.5, { motion: cycle(3, 6), lights: [light('fire', 2.2, 0.6, { z: 0.3, anim: 'fire' })] }),
-    prop('camp_tripod', 7.5, 12.5),
-    prop('camp_log', 6.9, 13.3), prop('camp_log', 8.2, 13.2),
+    prop('bonfire', 13.5, 9.6, at(13, 9)),
     prop('van', 6, 8.5, at(5, 8, 2, 1)),
     prop('tent', 19.5, 13.5, at(19, 13)),
     prop('tent', 20.5, 7.5, at(20, 7)),
-    prop('camp_shelter', 8.4, 16.4),
-    prop('camp_board_gold', 15.4, 15.1),
     // One grazer dozing in the Shellyard (the live ones are marks: the pen).
     grazer(66, 18),
-    // The well: glowing moss round its head, spores rising out of the clean air below.
-    moss(63.6, 36.4), moss(69.4, 38.6), moss(64.5, 39.6), moss(68.3, 34.4), moss(65.2, 35.3), moss(67.8, 35.6), puff(66.5, 36.3),
-    // The clickers' ring round the well's stair, so it reads from the road as a place and not a grate in the moss.
+    // The clickers' ring round the well's stair.
     capS('teal', 65, 34), capS('violet', 67, 34), capS('violet', 63, 35), capS('teal', 69, 35), capS('teal', 64, 36), capS('violet', 68, 36),
-    // The grazers' pool east of the root hollow: three drinking, moss and spores at the water, a cap over it.
+    // The grazers' pool east of the root hollow.
     grazer(49, 38), grazer(57, 39), grazer(54, 36),
-    moss(50.5, 41.3), moss(56.4, 37.3), moss(48.6, 40.5), moss(55.6, 41.4), puff(53.5, 38.6),
     capM('violet', 48, 35),
-    // Moss in the root hollow.
-    moss(36.6, 44.6),
-    // The Shellyard: the smelter's cart of shells, moss and spores among the grazers.
+    // The Shellyard and Clinker carts & third tent.
     prop('meadow_cart', 61.6, 8.3, at(61, 8)),
-    moss(59.5, 11.5), moss(69.4, 14.6), moss(64.4, 7.6), moss(74.5, 20.4), puff(67.5, 12.5), puff(57.6, 17.4),
-    // The Clinker's third tent by the road, the cart that brings the fungus wood.
     prop('tent', 6.5, 19.5, at(6, 19)),
     prop('meadow_cart', 16.6, 16.3, at(16, 16)),
-    // Moss along the gate road under the caps.
-    moss(5.5, 44.6), moss(14.4, 37.6), moss(3.8, 33.4), moss(18.6, 45.6),
-    // The giant caps: over the gate road (the first thing past the arch), the clickers' line of small ones west of
-    // the road pointing at the puffballs, the walkway's pair, the root hollow, the well's ring, the ridge, the yard.
+    // The giant caps.
     capL('violet', 6, 47),
     capL('teal', 12, 45),
     capM('teal', 7, 42),

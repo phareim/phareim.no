@@ -14,24 +14,16 @@
  */
 import type { EntDef, IsoLandmark, MapDef, Mark, TalkBranch } from '../types'
 import { gateHome } from './gates'
-import { at, cycle, lantern, light, prop } from './scenery'
+import { at, lantern, prop } from './scenery'
 
 type Npc = Extract<EntDef, { t: 'npc' }>
 const npc = (id: string, look: Npc['look'], talk: TalkBranch[], more: Partial<Npc> = {}): Mark => ({ ent: { t: 'npc', id, look, talk, ...more } })
 const sign = (text: string): Mark => ({ tile: 'S', ent: { t: 'sign', lines: [text] } })
 
-
-/** A seter hut: grass roof, hearth at the door, smoke from the chimney; cover is its 3×3 of H. */
-const hut = (x: number, y: number): IsoLandmark => prop('seter_hut', x + 1.5, y + 1.5, {
-  night: 'seter_hut_night', cover: { x, y, w: 3, h: 3 }, motion: cycle(2, 2),
-  lights: [light('amber', 2.6, 0.75, { z: 0.5, dy: 1.8 }), light('fire', 2.4, 0.45, { dx: -0.4, dy: -0.8, z: 2, anim: 'fire' })],
-})
-/** A troll asleep as a hill on the heather of a HUMP (9×7 at x, y), breathing slowly; solid where it lies. */
-const troll = (x: number, y: number): IsoLandmark => prop('seter_troll_big', x + 4.4, y + 4.8, { ...at(x + 3, y + 3, 3, 2), motion: cycle(2, 0.3), shadow: { tall: 1.0, wide: 0.91, deep: 0.55 } })
-/** A small one, asleep as a mound. */
-const mound = (x: number, y: number): IsoLandmark => prop('seter_troll_small', x + 2.5, y + 1.75, { motion: cycle(2, 0.25), shadow: { tall: 0.66, wide: 0.64 } })
-/** The dry-stone walls: a piece over each fence tile. */
-const WALLS: Array<[number, number, string]> = [[26, 16, 'seter_fence_ew'], [27, 16, 'seter_fence_ew'], [28, 16, 'seter_fence_ew'], [29, 16, 'seter_fence_ew'], [32, 16, 'seter_fence_ew'], [33, 16, 'seter_fence_ew'], [34, 16, 'seter_fence_ew'], [35, 16, 'seter_fence_ew'], [36, 16, 'seter_fence_ew'], [37, 16, 'seter_fence_ew'], [38, 16, 'seter_fence_ew'], [39, 16, 'seter_fence_ew'], [40, 16, 'seter_fence_ew'], [41, 16, 'seter_fence_ew'], [42, 16, 'seter_fence_ew'], [43, 16, 'seter_fence_ew'], [44, 16, 'seter_fence_ew'], [45, 16, 'seter_fence_ew'], [46, 16, 'seter_fence_ew'], [47, 16, 'seter_fence_ew'], [48, 16, 'seter_fence_ew'], [48, 17, 'seter_fence_ns'], [48, 18, 'seter_fence_ns'], [26, 19, 'seter_fence_ns'], [48, 19, 'seter_fence_ns'], [26, 20, 'seter_fence_ns'], [48, 20, 'seter_fence_ns'], [26, 21, 'seter_fence_ns'], [48, 21, 'seter_fence_ns'], [26, 22, 'seter_fence_ns'], [26, 23, 'seter_fence_ns'], [26, 24, 'seter_fence_ns'], [26, 25, 'seter_fence_ns'], [48, 25, 'seter_fence_ns'], [26, 26, 'seter_fence_ns'], [48, 26, 'seter_fence_ns'], [26, 27, 'seter_fence_ns'], [48, 27, 'seter_fence_ns'], [26, 28, 'seter_fence_ns'], [48, 28, 'seter_fence_ns'], [26, 29, 'seter_fence_ns'], [48, 29, 'seter_fence_ns'], [26, 30, 'seter_fence_ns'], [48, 30, 'seter_fence_ns'], [26, 31, 'seter_fence_ew'], [27, 31, 'seter_fence_ew'], [28, 31, 'seter_fence_ew'], [29, 31, 'seter_fence_ew'], [30, 31, 'seter_fence_ew'], [31, 31, 'seter_fence_ew'], [32, 31, 'seter_fence_ew'], [33, 31, 'seter_fence_ew'], [34, 31, 'seter_fence_ew'], [35, 31, 'seter_fence_ew'], [39, 31, 'seter_fence_ew'], [40, 31, 'seter_fence_ew'], [41, 31, 'seter_fence_ew'], [42, 31, 'seter_fence_ew'], [43, 31, 'seter_fence_ew'], [44, 31, 'seter_fence_ew'], [45, 31, 'seter_fence_ew'], [46, 31, 'seter_fence_ew'], [47, 31, 'seter_fence_ew'], [48, 31, 'seter_fence_ew'], [3, 35, 'seter_fence_ew'], [4, 35, 'seter_fence_ew'], [5, 35, 'seter_fence_ew'], [6, 35, 'seter_fence_ew'], [7, 35, 'seter_fence_ew'], [8, 35, 'seter_fence_ew'], [9, 35, 'seter_fence_ew'], [10, 35, 'seter_fence_ew'], [11, 35, 'seter_fence_ew'], [12, 35, 'seter_fence_ew'], [3, 36, 'seter_fence_ns'], [12, 36, 'seter_fence_ns'], [3, 37, 'seter_fence_ns'], [3, 38, 'seter_fence_ns'], [12, 38, 'seter_fence_ns'], [3, 39, 'seter_fence_ns'], [12, 39, 'seter_fence_ns'], [3, 40, 'seter_fence_ew'], [4, 40, 'seter_fence_ew'], [5, 40, 'seter_fence_ew'], [6, 40, 'seter_fence_ew'], [7, 40, 'seter_fence_ew'], [8, 40, 'seter_fence_ew'], [9, 40, 'seter_fence_ew'], [10, 40, 'seter_fence_ew'], [11, 40, 'seter_fence_ew'], [12, 40, 'seter_fence_ew']]
+/** A seter hut: grass roof; cover is its 3×3 of H (`render/tiles.ts`). */
+const hut = (x: number, y: number): IsoLandmark => prop('seter_hut', x + 1.5, y + 1.5, { cover: { x, y, w: 3, h: 3 } })
+/** A troll asleep as a hill on the heather of a HUMP (9×7 at x, y); solid where it lies. */
+const troll = (x: number, y: number): IsoLandmark => prop('seter_troll_big', x + 4.4, y + 4.8, at(x + 3, y + 3, 3, 2))
 
 export const SETERFELL: MapDef = {
   id: 'seterfell',
@@ -40,7 +32,6 @@ export const SETERFELL: MapDef = {
   track: 'forest',
   look: 'seter',
   realm: 'seterfell',
-  kits: ['meadow'],
   views: ['iso', 'classic'],
   away: true,
   rows: [
@@ -116,29 +107,23 @@ export const SETERFELL: MapDef = {
     'echobarrow': { x: 20.5, y: 27.5, dir: 'down' },
   },
   isoLandmarks: [
-    // The realm's arch over the gate road, lit at night.
-    prop('gate_seterfell_ns_off', 45.5, 47.5, { night: 'gate_seterfell_ns_on', shadow: { tall: 1.6, wide: 1.2, deep: 0.35 } }),
-    // The Big Seter: Sigrid's hut, the byre, two more huts; the churns by the path.
+    // The Big Seter: Sigrid's hut, the byre, two more huts; the churns and the yard's fire.
     hut(34, 18), hut(44, 18), hut(28, 25),
     prop('seter_byre', 40.5, 19.5, { cover: { x: 39, y: 18, w: 3, h: 3 } }),
     prop('seter_churns', 33.5, 24.45, at(33, 24)),
-    // The yard's fire where its paths meet, lit all the last week of summer, and two logs to sit on.
-    prop('campfire', 40.5, 26.5, { motion: cycle(3, 5), light: { r: 2.4, tone: 'gold', a: 0.65 }, ...at(40, 26) }),
-    prop('camp_log', 39.55, 26.95), prop('camp_log', 41.45, 27.1),
+    prop('campfire', 40.5, 26.5, at(40, 26)),
     // The hay barn in the Lower Pasture, the mill on its knoll, the haystacks.
     prop('seter_byre', 26.5, 42.5, { cover: { x: 25, y: 41, w: 3, h: 3 } }),
-    prop('meadow_mill', 22.5, 35.5, { ...at(22, 35), motion: cycle(4, 2), shadow: { tall: 1.45, wide: 0.44 } }),
+    prop('meadow_mill', 22.5, 35.5, at(22, 35)),
     prop('meadow_hay_large', 6.5, 37.5, at(6, 37)),
     prop('meadow_hay_medium', 9.5, 38.5, at(9, 38)),
     prop('meadow_hay_medium', 12.5, 42.5, at(12, 42)),
     prop('meadow_hay_small', 5.5, 42.5, at(5, 42)),
-    // The varde on Cairn Ridge by the cairn keeper's sign: the fell's far landmark, seen from the Big Seter and the fell road.
-    prop('seter_varde', 28.5, 11.5, { ...at(28, 11), shadow: { tall: 2.2, wide: 0.45, deep: 0.45 } }),
-    // The lookout's waystone on Cairn Ridge.
-    prop('meadow_waystone', 51.5, 8.5, { ...at(51, 8), light: { r: 1.6, tone: 'cyan', a: 0.5 } }),
-    // The trolls asleep as hills, and the small ones as mounds (not the elder's: its door is the pantry's).
+    // The varde and lookout waystone on Cairn Ridge.
+    prop('seter_varde', 28.5, 11.5, at(28, 11)),
+    prop('meadow_waystone', 51.5, 8.5, at(51, 8)),
+    // The trolls asleep as hills.
     troll(54, 8), troll(58, 26), troll(56, 37),
-    mound(5, 27), mound(17, 24), mound(63, 14), mound(62, 41),
   lantern('gold', 44.5, 45.5),
   lantern('gold', 46.5, 43.5),
   lantern('gold', 42.5, 39.5),
@@ -152,7 +137,6 @@ export const SETERFELL: MapDef = {
   lantern('pink', 23.5, 7.5),
   lantern('pink', 33.5, 7.5),
   lantern('pink', 44.5, 7.5),
-    ...WALLS.map(([x, y, art]) => prop(art, x + 0.5, y + 0.5, { cover: { x, y, w: 1, h: 1 } })),
   ],
   marks: {
     'A': gateHome('fell'),

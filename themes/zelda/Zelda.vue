@@ -53,7 +53,7 @@
         :aria-label="turnLabel"
         :aria-keyshortcuts="shortcut(keyNames.view)"
         :aria-busy="turnWaiting || undefined"
-        :title="touchUI ? undefined : `Change look (${keyNames.view})`"
+        :title="touchUI ? undefined : `Flip Cassette Side A/B (${keyNames.view})`"
         @pointerdown.prevent="turnPress"
         @mousedown.prevent
         @pointerup="turnRelease"
@@ -77,28 +77,6 @@
       @click="$event.detail === 0 && openPage('map')"
       @mousedown.prevent
       @contextmenu.prevent
-    />
-    <LookPill
-      v-if="viewCount > 1 && !onChart && lookAnchor.rightEdgePx > 0"
-      :views="lookOptions"
-      :active-id="viewId"
-      :active-engine="activeLookEngine"
-      :active-label="activeLookLabel"
-      :open="lookOpen"
-      :pinned="!!pinnedWords || !!ruleBadge"
-      :hidden="cornerTagShown"
-      :disabled="paused || !!panel || talking || leaving"
-      :busy="turnWaiting"
-      :right-edge-px="lookAnchor.rightEdgePx"
-      :top-px="lookAnchor.topPx"
-      :max-width-px="lookAnchor.maxWidthPx"
-      :shortcut="shortcut(keyNames.view)"
-      :shortcut-name="keyNames.view"
-      :touch="touchUI"
-      :reduced-motion="reducedMotion"
-      @toggle="toggleLook"
-      @pick="selectView"
-      @refuse="cycleView"
     />
   </div>
   <span class="zelda-turn-said" role="status" aria-live="polite">{{ turnSaid }}</span>
@@ -311,13 +289,11 @@ import { CORE as WORLD, worldStartingAt } from './world/core'
 import { DUNGEON_BITS } from './world/dungeon-bits'
 import { bootPlan, doorAhead, holdStep, loadDungeons, newHold, withRetry } from './dungeonLoad'
 import { createRenderer, type FrameUI, type Renderer, type ViewFactory } from './render/renderer'
-import { ease, turnMove } from './render/iso/project'
-import { viewSide } from './render/turn'
+import { ease, turnMove, viewSide } from './render/turn'
 import { ruleLoose, ruleMove } from './viewRule'
-import { ENGINE_LOADERS, VIEW_KEY, nextView, setLiveViews, startView, viewDef, viewList, viewName, type LiveViews, type ViewId } from './views'
+import { DEFAULT_VIEW, ENGINE_LOADERS, VIEW_KEY, setLiveViews, startView, viewDef, viewList, viewName, type LiveViews, type ViewId } from './views'
 import { HIRES_WINDOW_SKIN, menuPages, type MenuPage } from './render/hud'
 import DevStrip from './DevStrip.vue'
-import LookPill, { type LookOption } from './LookPill.vue'
 import BookPageButtons from './BookPageButtons.vue'
 import LogPageButtons from './LogPageButtons.vue'
 import { STRIP_H, createDevMode } from './devMode'
@@ -329,8 +305,8 @@ import { createKeysShell } from './keysShell'
 import { loadKeys, saveKeys, syncKeys, watchKeyNames } from './keysStore'
 import { CHANGE_LOG } from './changes.gen'
 import { cursorStart, moveCursor, pickCell, sockets } from './render/itemsPage'
-import { CORNER_H, CORNER_W, PRESS_TIME, RULE_TAGS, STAND_CLEAR, TAG_TIME, VIEW_NOT_LOADED, awayStep, backStep, chartNight, chromeAlpha, cornerLayout, cornerShape, cornerTargets, hasChart, lookLabel, lookPillAnchor, oneViewWords, paintCorner, paperStep, sunPhase, turnAmount, turnStep, type CornerState, type LookPillAnchor } from './render/corner'
-import { resolveParams, type EngineId } from './viewParams'
+import { CASSETTE_TAGS, CASSETTE_TAG_TIME, CORNER_H, CORNER_W, FLIP_SPIN_TIME, PRESS_TIME, STAND_CLEAR, TAG_TIME, VIEW_NOT_LOADED, awayStep, backStep, chartNight, chromeAlpha, cornerLayout, cornerShape, cornerTargets, hasChart, oneViewWords, paintCorner, paperStep, sunPhase, turnAmount, turnStep, type CornerState } from './render/corner'
+import { resolveParams } from './viewParams'
 import { sprite } from './render/sheet'
 import { itemIconName } from './render/itemIcon'
 import { startLiveSprites } from './render/live'
@@ -349,7 +325,6 @@ import { HERO_COLORS_KEY, type HeroColors } from '../miniworld/types'
 import { FIGUR_HERO_KEY } from '../figur/types'
 import { readWallet, addToWallet, onWalletChange } from '../../composables/useWallet'
 import type { ExitTarget, GameState, GameEvent, PanelId, SaveData, TrackId, ViewSide, World } from './types'
-import { viewsOf } from './types'
 
 /** Modals stay out of the `/` entry chunk: nobody pays for them before interacting with a booth/console/stand. */
 const AccountConsole = defineAsyncComponent(() => import('./AccountConsole.vue'))
@@ -546,9 +521,8 @@ const ui: FrameUI = {
  * While it is on, the shell's HTML (chips, deck, pause buttons, panels, the page's hint) wears the same dress:
  * the class `px16` (base/pixel/pixel16.css).
  */
-function wears16(id: ViewId): boolean {
-  const def = viewDef(id) ?? viewDef('classic')!
-  return def.engine === 'iso' && resolveParams(def.engine, def.params).windows === '16-bit'
+function wears16(_id: ViewId): boolean {
+  return false
 }
 /** The dress is on. The first paint guesses from the address alone (the server knows no more); mounting corrects it. */
 const dress16 = ref(wears16(startView(useRoute().query.view, null)))
@@ -688,32 +662,34 @@ const FAILS_MAX = 3
 const engineLost = new Map<string, 'fetch' | 'throw'>()
 /** The rule turned since the last step: the world holds still for that frame, so no step runs between the old rule and the new. */
 let ruleTurned = false
+/** Active Analog Cassette polarity (`'flat'` = SIDE A, `'iso'` = SIDE B), mirrored reactively from `state.view`. */
+const cassetteSide = ref<ViewSide>('flat')
 /** The view last at rest with the rule on its side: where a refused turn goes back to. */
-let lastSettled: ViewId = 'classic'
+let lastSettled: ViewId = DEFAULT_VIEW
 /** The view last asked for was the visitor's own choice, to be kept: a turn taken back puts the kept choice back too. */
 let askKept = false
-/** The badge beside the corner: the rule, on a map with view blocks where it turns alone (`rulesAlone`). */
+/** Legacy badge ref (null in Paper Theatre; the Cassette A/B stamp itself displays polarity). */
 const ruleBadge = ref<ViewSide | null>(null)
-/** What the pause screen's view button says for a moment after a turn refused there. */
+/** What the pause screen's view button says for a moment after a flip refused there. */
 const pausedWords = ref<string | null>(null)
 let pausedWordsT: ReturnType<typeof setTimeout> | undefined
-/** The view's name on the pause screen; where the rule turns alone, the rule's; for a moment after a refused turn there, why. */
-const viewLabel = computed(() => {
-  void viewRound.value
-  const side = ruleBadge.value as ViewSide | null
-  return pausedWords.value ?? (side ? `${RULE_TAGS[side]} RULE` : viewName(viewId.value))
-})
+/** Pause screen Cassette Polarity label (`SIDE A` / `SIDE B`, or `STAND CLEAR` briefly on refusal). */
+const viewLabel = computed(() => pausedWords.value ?? CASSETTE_TAGS[cassetteSide.value])
 
-/** The rule is on its own (`viewRule.ts` `ruleLoose`): V and the Prism turn it alone on a map with view blocks. */
-const rulesAlone = () => ruleLoose(engineLost.has('iso'), viewList())
+/** Paper Theatre decouples Cassette Polarity (`s.view`) from the rendering engine (`ruleLoose` is always true). */
+const rulesAlone = () => ruleLoose(true, viewList())
 
 /**
- * THE call the rule turns by: a turn of the picture, a reload, the rule turned alone. False when a block would rise
- * under the hero, and nothing changes.
+ * THE call Cassette Polarity turns by: flips `state.view` (`'flat'` SIDE A ↔ `'iso'` SIDE B).
+ * Returns false when a `□` or `◇` block would rise under the hero or across the hook chain, and nothing changes.
  */
 function turnRule(side: ViewSide): boolean {
-  if (side === state.view) return true
+  if (side === state.view) {
+    if (cassetteSide.value !== side) cassetteSide.value = side
+    return true
+  }
   if (!setViewRule(state, side)) return false
+  cassetteSide.value = side
   ruleTurned = true
   pausedDrawn = false
   slowT = 0
@@ -721,80 +697,72 @@ function turnRule(side: ViewSide): boolean {
 }
 
 /**
- * Each frame, with the dress: the rule follows the picture at the moment of its turn (`turnSide`: halfway; at once
- * for an instant one), whoever began it: a press, a map on the way in, a view that arrived late. A turn that would
- * raise a block under the hero, asked for a moment ago or only now walked into, is turned back before anything flips.
+ * Each frame: keeps `cassetteSide` in sync and guards against any engine-level view change raising a block under the hero.
  */
 function stepRule(vs: { id: string; k: number; turning: boolean; dark: boolean }) {
   if (!renderer) return
+  if (state.view !== cassetteSide.value) cassetteSide.value = state.view
   const move = ruleMove(state, vs, rulesAlone())
   if (move === 'back') turnBack()
   else if (move && move !== state.view) turnRule(move)
   else if (move && !vs.turning) lastSettled = viewShown
 }
 
-/** STAND CLEAR: the picture goes back to a view on the rule's own side, and the corner says why. */
+/** STAND CLEAR: reverts if an engine transition would raise a block under the hero. */
 function turnBack() {
   const back = [lastSettled, ...viewList().map(v => v.id)].find((id) => {
     const def = viewDef(id)
-    return !!def && viewSide(def.engine) === state.view && allows(id)
+    return !!def && viewSide(def.engine) === state.view
   })
   if (!back) return
   void showView(back, false, askKept)
   turnRefuse(STAND_CLEAR, 'Stand clear')
 }
 
-/** V or the Prism where there is no isometric picture: the rule alone turns, the picture stays. */
-function flipRule() {
+/**
+ * Flip Analog Cassette Polarity inside Paper Theatre:
+ * `SIDE A` (`'flat'`, Paper `□` blocks up) ↔ `SIDE B` (`'iso'`, Neon-CRT `◇` blocks up).
+ * Works on every non-`side` map (V, corner Cassette button, MAP page flip button, Plaza viewfinder).
+ */
+function flipCassette() {
   const to: ViewSide = state.view === 'iso' ? 'flat' : 'iso'
   if (!turnRule(to)) { turnRefuse(STAND_CLEAR, 'Stand clear'); return }
-  // (A fetch still on its way is not to turn the picture, and the rule with it, behind this press.)
-  viewAsk++
-  viewId.value = viewShown
+  const now = performance.now()
+  cn.press = 'gem'
+  cn.pressAt = now
+  cn.flipAt = now
+  if (!paused.value) cornerTag(CASSETTE_TAGS[to], now, CASSETTE_TAG_TIME * 1000)
   audio?.sfx('menu')
   turnSaid.value = ''
-  void nextTick(() => { turnSaid.value = `${to === 'iso' ? 'Isometric' : '8-bit'} rule` })
-  // Back on the isometric rule: the picture is asked for once more, without a word if it is still not there.
-  const iso = viewList().find(v => v.engine === 'iso')
-  if (to === 'iso' && iso && engineLost.get('iso') === 'fetch') void showView(iso.id, false, false, false, true)
+  void nextTick(() => {
+    turnSaid.value = to === 'iso' ? 'Side B, CRT blocks up' : 'Side A, Paper blocks up'
+  })
 }
 
 /**
- * The renderer put a view away (it threw) and draws the classic picture: the shell follows it there, as when a
- * view's code did not arrive. What the visitor chose stays chosen; the next visit tries it again.
+ * The renderer put Paper Theatre away (it threw) and draws the internal 2D fallback: the shell follows it there.
  */
 function viewFailed() {
   const def = viewDef(viewShown)
-  // (A view that was on its way out anyway: the turn ended there, on the classic picture, and that is no refusal.)
   if (!renderer || !def || renderer.hasView(def.engine)) return
   engineFails.set(def.engine, (engineFails.get(def.engine) ?? 0) + 1)
-  // (The rule stays as it is: the classic picture draws it, and V turns it alone from here.)
   engineLost.set(def.engine, 'throw')
   viewAsk++
-  viewId.value = 'classic'
+  viewId.value = DEFAULT_VIEW
   viewShown = 'classic'
-  // (The corner is told where it stands: the refusal is the news here, not an arrival at the classic view.)
-  cn.rest = 'classic'
+  cn.rest = DEFAULT_VIEW
   pausedDrawn = false
   syncSound()
   syncDress()
-  turnRefuse(VIEW_NOT_LOADED, `View not loaded. ${sayView('classic')} view`)
+  turnRefuse(VIEW_NOT_LOADED, 'View not loaded')
 }
 
 /**
- * Turn to a view, fetching its code the first time. `instant`: no turn (a paused game, an open panel, the ending, reduced motion).
- * `remember`: this is the visitor's own choice, kept for the next visit; the view a visit starts in is not one
- * (a browser that never chose keeps following the site's first view, and one bad fetch does not pin it to the classic one).
- * `arriving`: it is the view the visit starts in (`renderer.arrive`).
- * `quiet`: a second try behind the rule's own turn (`flipRule`); a failure says nothing.
- * A view that is not ready when it is asked for (its shaders compile for a moment the first time) is waited for
- * on the classic picture, and turns in when it is (`render/turn.ts`).
+ * Load and enter Paper Theatre (`paper`), fetching its code lazily on first visit so `three` stays off `/`.
  */
 async function showView(id: ViewId, instant = false, remember = true, arriving = false, quiet = false) {
   if (!renderer) return
-  // A view is an engine with its own values (`views.ts`); one the round no longer holds is the classic one.
-  const def = viewDef(id) ?? viewDef('classic')!
-  // (A view that keeps throwing is not made a fourth time.)
+  const def = viewDef(id) ?? viewDef(DEFAULT_VIEW) ?? viewList()[0]!
   if ((engineFails.get(def.engine) ?? 0) >= FAILS_MAX) { turnRefuse(); return }
   viewId.value = def.id
   const ask = ++viewAsk
@@ -806,179 +774,63 @@ async function showView(id: ViewId, instant = false, remember = true, arriving =
       if (!alive || !renderer) return
       renderer.addView(def.engine, mod.default as ViewFactory)
     } catch {
-      // The code did not arrive (offline, a deploy in between): stay where we were.
       if (!alive || !renderer) return
       engineLost.set(def.engine, 'fetch')
       if (ask !== viewAsk) return
       viewId.value = viewShown
       syncDress()
       if (quiet) return
-      // On a map with view blocks a press (a view the visitor chose: `remember`) still turns the rule, alone now,
-      // though the picture stays. A view the visit or a map asked for leaves it on the picture's side.
-      if (remember && hasViewBlocks(state.map) && !turnRule(viewSide(def.engine))) turnRefuse(STAND_CLEAR, 'Stand clear')
-      else turnRefuse()
+      turnRefuse()
       return
     }
   }
   if (ask !== viewAsk) return
   engineLost.delete(def.engine)
-  // Arrived after the hero walked on: a view that would raise a block under them does not set out at all.
-  if (!rulesAlone() && risesUnderHero(state, viewSide(def.engine))) {
-    viewId.value = viewShown
-    // (The corner is told where it stands: the refusal is the news, not an arrival at the view still on screen.)
-    cn.rest = viewShown
-    syncDress()
-    turnRefuse(STAND_CLEAR, 'Stand clear')
-    return
-  }
-  // Kept only now that it can be shown: a view whose code did not arrive is not a choice, however many presses asked for it.
   if (remember) try { localStorage.setItem(VIEW_KEY, def.id) } catch { /* private mode: this visit only */ }
   renderer.setParams(def.engine, def.params)
-  // No turn where nothing would play it: reduced motion, a paused game, an open panel, the ending.
   if (arriving) renderer.arrive(def.engine, nightLeft(), !reducedMotion.value)
   else renderer.setView(def.engine, instant || reducedMotion.value || paused.value || panel.value !== null || ended())
   viewShown = def.id
   pausedDrawn = false
   syncSound()
   syncDress()
-  // (Under a panel or the ending the world is drawn five times a second: the new picture comes with its dress, now.)
   slowT = 0
 }
 
-/** The sound follows the picture: the isometric view plays on the 16-bit chip, unless its values ask for the 8-bit one (`flavorForView` in audio.ts). */
+/** Sound chip flavour follows Paper Theatre (classic 8-bit chiptune). */
 function syncSound() {
-  const def = viewDef(viewShown) ?? viewDef('classic')!
-  audio?.setFlavor(flavorForView(def.engine, resolveParams(def.engine, def.params)))
+  const def = viewDef(viewShown) ?? viewDef(DEFAULT_VIEW) ?? viewList()[0]
+  audio?.setFlavor(def ? flavorForView(def.engine, resolveParams(def.engine, def.params)) : '8-bit')
 }
 
-/** The map the view was last fitted to, and the visitor's own view while a map holds the world in another (MapDef.views). */
+/** The map last visited; Paper Theatre renders every map (including 2D side boards). */
 let fitMap = ''
-let heldView: ViewId | null = null
-/** That map was a side map; and the turn being made goes into one or out of it. */
-let fitSide = false
-let sideCut = false
-/** A side map pinned the picture, or gave the visitor's own back: the corner does not announce it. */
-let quietTurn = false
 
-/** May this map be shown in that view? (MapDef.views: the lands and the dungeons allow both; a side map only the 8-bit one.) */
-function allows(id: ViewId): boolean {
-  const only = state ? viewsOf(mapInfo(WORLD, state.map.id).def) : undefined
-  const def = viewDef(id)
-  return !only || !def || only.includes(def.engine)
-}
-
-/**
- * A map that is drawn in some views only: turn to the first it allows (the isometric one first) without making it the
- * visitor's choice, and back to their own view on a map that allows it again.
- */
 function fitView() {
   if (!state) return
   fitMap = state.map.id
-  // Into a side map and out of it the picture cuts over behind the door's fade: no turn is played.
-  sideCut = !!state.map.side || fitSide
-  fitSide = !!state.map.side
-  if (!allows(viewId.value)) {
-    heldView ??= viewId.value
-    const round = viewList()
-    const to = round.find(v => v.engine === 'iso' && allows(v.id)) ?? round.find(v => allows(v.id))
-    if (to) forceView(to.id)
-  } else if (heldView && heldView !== viewId.value && allows(heldView)) {
-    const back = heldView
-    heldView = null
-    forceView(back)
-  } else if (heldView && allows(heldView)) heldView = null
-}
-
-/**
- * A turn the map makes on the way in. The rule goes with the picture, as ever (`stepRule`). On a map with view blocks
- * the picture does not play the turn but takes the view at once, behind the door's fade: the rule is on it before the
- * hero can take a step off the entry (floor in both views, `validate.ts`), so a view that is here is never refused.
- */
-function forceView(id: ViewId) {
-  if (sideCut) { quietTurn = true; void showView(id, true, false); return }
-  void showView(id, hasViewBlocks(state.map), false)
 }
 
 function cycleView() {
   if (phase.value !== 'play') return
-  // (The visitor has found the views: the Prism has nothing left to point out.)
   learn('gem')
-  // No isometric picture, and a room that needs the rule: the rule turns alone.
-  if (hasViewBlocks(state.map) && rulesAlone()) { flipRule(); return }
-  // (The pause screen names the view itself; in play the corner's tag names it when it arrives.)
-  let next = nextView(viewId.value)
-  for (let i = 0; i < viewList().length && !allows(next); i++) next = nextView(next)
-  // A map that allows one view only: the Prism is pinned, and says so.
-  if (next === viewId.value) {
-    const words = state && !renderer?.charted() ? oneViewWords(mapInfo(WORLD, state.map.id).def, viewList()) : null
-    if (words) turnRefuse(words.tag, words.said)
-    else audio?.sfx('error')
+  const def = state ? mapInfo(WORLD, state.map.id).def : undefined
+  // On 2D side-view maps (`kind === 'side'`), Cassette Polarity is pinned to SIDE A with refusal sound & tag.
+  const words = def && !renderer?.charted() ? oneViewWords(def, viewList()) : null
+  if (words) {
+    turnRefuse(words.tag, words.said)
     return
   }
-  // A turn that would raise a block under the hero does not begin.
-  const def = viewDef(next)
-  if (def && risesUnderHero(state, viewSide(def.engine))) { turnRefuse(STAND_CLEAR, 'Stand clear'); return }
-  audio?.sfx('menu')
-  heldView = null
-  if (!paused.value) {
-    suppressViewTag = true
-    openLookPill(LOOK_KEY_MS)
-  }
-  void showView(next)
+  flipCassette()
 }
 
-function toggleLook() {
-  if (phase.value !== 'play') return
-  learn('gem')
-  if (pinnedWords.value || (hasViewBlocks(state.map) && rulesAlone()) || lookOptions.value.length <= 1) {
-    cycleView()
-    return
-  }
-  if (lookOpen.value) {
-    closeLookPill()
-    audio?.sfx('select')
-  } else {
-    openLookPill(LOOK_PICK_MS)
-    audio?.sfx('select')
-  }
-}
-
-function selectView(id: ViewId) {
-  if (phase.value !== 'play') return
-  learn('gem')
-  if (hasViewBlocks(state.map) && rulesAlone()) { closeLookPill(); flipRule(); return }
-  if (id === viewId.value) {
-    closeLookPill()
-    audio?.sfx('select')
-    return
-  }
-  if (!allows(id)) {
-    closeLookPill()
-    const words = state && !renderer?.charted() ? oneViewWords(mapInfo(WORLD, state.map.id).def, viewList()) : null
-    if (words) turnRefuse(words.tag, words.said)
-    else audio?.sfx('error')
-    return
-  }
-  const def = viewDef(id)
-  if (def && risesUnderHero(state, viewSide(def.engine))) {
-    closeLookPill()
-    turnRefuse(STAND_CLEAR, 'Stand clear')
-    return
-  }
-  suppressViewTag = true
-  audio?.sfx('menu')
-  heldView = null
-  void showView(id)
-  openLookPill(LOOK_PICK_MS)
-}
-
-/** The studio published views (or took them back): the round changes, and the view on screen takes its new values at once. */
+/** The studio published Paper Theatre values (or took them back): apply immediately. */
 function applyLiveViews(live: LiveViews | null) {
   setLiveViews(live)
   viewRound.value++
   if (!renderer) return
-  const def = viewDef(viewId.value)
-  if (!def) { void showView('classic', true); return }
+  const def = viewDef(viewId.value) ?? viewDef(DEFAULT_VIEW) ?? viewList()[0]
+  if (!def) return
   renderer.setParams(def.engine, def.params)
   pausedDrawn = false
   syncSound()
@@ -1007,10 +859,6 @@ function warmBookArt() {
   const bump = () => { if (paused.value && menuPage.value === 'book') pausedDrawn = false }
   void loadDungeons().then(bump).catch(() => {})
   void import('./render/sideActors').then(sa => { sa.ensureSideActors(); bump() }).catch(() => {})
-  void import('./render/iso/folkPack')
-    .then(fp => Promise.all(['bosses-weights', 'bosses-frontier', 'frontier-foes', 'monsters-wild'].map(id => fp.ensureFolkPack(id))))
-    .then(bump)
-    .catch(() => {})
 }
 function sameBoxStyle(a: BoxStyle | null, b: BoxStyle | null): boolean {
   if (a === b) return true
@@ -1083,74 +931,33 @@ let keysStop: Array<() => void> = []
 const corner = ref<HTMLElement | null>(null)
 const cornerCanvas = ref<HTMLCanvasElement | null>(null)
 const turnBtn = ref<HTMLButtonElement | null>(null)
-/** How many ways V and the Prism can turn: the round's views, and the rule alone where only that is left. */
-const viewCount = computed(() => (void viewRound.value, Math.max(viewList().length, ruleBadge.value ? 2 : 0)))
+/** Analog Cassette Polarity toggle (`SIDE A` ↔ `SIDE B`) is always mounted on the corner J-Card. */
+const viewCount = computed(() => 2)
 /** The hero is on the way out of the map (a door, a cabinet): the canvas goes dark and hides its HUD. */
 const leaving = ref(false)
 /** A visit's first moments: nothing while the screen is dark, then up out of it with the first picture. */
 const turnStage = ref<'night' | 'dawn' | 'up'>('night')
 const turnWaiting = ref(false)
-/** What a screen reader is told when the view changes, or a press of the Prism is refused. */
+/** What a screen reader is told when Cassette Polarity flips, or a press is refused. */
 const turnSaid = ref('')
-/** The Prism's button on the MAP page, and where the page last painted the Prism (null: nowhere). */
+/** The Cassette's button on the MAP page, and where the page last painted it (null: nowhere). */
 const pagePrism = ref<HTMLButtonElement | null>(null)
 const pagePrismAt = shallowRef<BoxStyle | null>(null)
 /** Where the hero is there is a chart (a charted map, not a cabinet's demo): the chart is the menu's button, else the stub is (the chip). */
 const chartShown = ref(false)
 const mapLabel = ref('Map')
-/** The map allows one view only: what a press of the Prism says (null: it turns). */
+/** Side maps pin Cassette Polarity to SIDE A: what a press says (null: flips freely). */
 const pinnedWords = ref<{ tag: string; said: string } | null>(null)
-const sayView = (id: ViewId) => {
-  const v = viewDef(id) ?? viewDef('classic')!
-  return `${v.name.charAt(0)}${v.name.slice(1).toLowerCase()}${v.tag ? ` ${v.tag.toLowerCase()}` : ''}`
-}
 /** A room's chart covers the world (`Renderer.charted`): flat in every view. */
 const onChart = ref(false)
-const turnLabel = computed(() => (void viewRound.value, onChart.value
-  ? 'View: the room on its chart, flat.'
+const turnLabel = computed(() => onChart.value
+  ? 'Cassette: the room on its chart.'
   : pinnedWords.value
-  ? `View: ${sayView(viewId.value)}. ${pinnedWords.value.said}.`
-  : ruleBadge.value
-    ? `View: ${sayView(viewId.value)}. ${sayRule(ruleBadge.value)} rule. Press for the ${sayRule(ruleBadge.value === 'iso' ? 'flat' : 'iso').toLowerCase()} rule.`
-    : `View: ${sayView(viewId.value)}. Press for ${sayView(nextView(viewId.value))}.`))
-const sayRule = (side: ViewSide) => (side === 'iso' ? 'Isometric' : '8-bit')
+    ? `Cassette: ${CASSETTE_TAGS[cassetteSide.value]}. ${pinnedWords.value.said}.`
+    : `Cassette: ${CASSETTE_TAGS[cassetteSide.value]}. Press to flip to ${CASSETTE_TAGS[cassetteSide.value === 'iso' ? 'flat' : 'iso']}.`)
 /** Where the three buttons and the canvas stand (`cornerLayout`), as styles; the chart's button shaped by its clip-path. */
 type BoxStyle = Record<string, string>
 const cornerAt = shallowRef<{ canvas: BoxStyle; map: BoxStyle; pause: BoxStyle; view: BoxStyle }>({ canvas: {}, map: {}, pause: {}, view: {} })
-/** Compact look-picker pill (`LookPill.vue`) state: expands right under the minimap and auto-tucks cleanly. */
-const lookOpen = ref(false)
-const lookMapId = ref('')
-const lookAnchor = shallowRef<LookPillAnchor>({ rightEdgePx: 0, topPx: 0, maxWidthPx: 240 })
-const cornerTagShown = ref(false)
-const LOOK_PICK_MS = 2400
-const LOOK_KEY_MS = 1800
-let lookTuckT: ReturnType<typeof setTimeout> | undefined
-let suppressViewTag = false
-const lookOptions = computed<LookOption[]>(() => {
-  void viewRound.value
-  void lookMapId.value
-  return viewList().filter(v => allows(v.id)).map(v => ({ id: v.id, engine: v.engine, label: lookLabel(v) }))
-})
-const activeViewDef = computed(() => (void viewRound.value, viewDef(viewId.value) ?? viewDef('classic')!))
-const activeLookEngine = computed<EngineId>(() => activeViewDef.value.engine)
-const activeLookLabel = computed(() => lookLabel(activeViewDef.value))
-
-function openLookPill(ms = LOOK_PICK_MS) {
-  if (paused.value || panel.value !== null || talking.value || leaving.value) return
-  lookOpen.value = true
-  clearTimeout(lookTuckT)
-  lookTuckT = setTimeout(() => { lookOpen.value = false }, ms)
-}
-function closeLookPill() {
-  if (lookOpen.value) lookOpen.value = false
-  clearTimeout(lookTuckT)
-}
-function onOutsideLookPointer(e: PointerEvent) {
-  if (!lookOpen.value) return
-  const el = e.target as HTMLElement | null
-  if (el?.closest?.('.zelda-look, .zelda-turn-wrap')) return
-  closeLookPill()
-}
 const DAWN_MS = 320
 const WAIT_SHOWN_MS = 150
 /** The first visit's lessons, once per browser: how far the player has come (a bit each), kept in this key. */
@@ -1184,7 +991,8 @@ const cn = {
   /** The safe area's insets, CSS px (`safeInsets`, at each resize). */
   safe: { top: 0, right: 0 },
   press: null as 'chart' | 'gem' | null, pressAt: -1e9, byPointer: false,
-  tag: '', tagAt: -1e9,
+  flipAt: -1e9,
+  tag: '', tagAt: -1e9, tagDur: TAG_TIME * 1000,
   /** The view at the last rest (null: no frame yet), and whether a turn has been seen since. */
   rest: null as ViewId | null, sawTurn: false, waitFrom: -1,
   /** Stepping away and back: since when, and from how far gone. */
@@ -1196,25 +1004,24 @@ const cn = {
   sSession: false, sDemo: false, sPressed: null as 'chart' | 'gem' | null,
   sFocus: null as 'chart' | 'gem' | null, sNudge: null as 'chart' | 'gem' | null,
   sTag: null as string | null, sAway: -1, sPinned: null as string | null,
-  sGem: false, sReduced: false, sView: '', sRule: null as ViewSide | null,
+  sGem: false, sReduced: false, sView: '', sReel: -1, sRule: null as ViewSide | null,
 }
 
-function cornerTag(text: string, nowMs = performance.now()) {
+function cornerTag(text: string, nowMs = performance.now(), durMs = TAG_TIME * 1000) {
   cn.tag = text
   cn.tagAt = nowMs
+  cn.tagDur = durMs
 }
 
 /**
- * A press of the Prism that cannot turn: it sinks a step and comes back, the tag says why for 1.6 s, the live region
- * says it, and the refusal's sound plays. The words of a map that allows one view (`oneViewWords`), or of a view whose
- * code did not arrive.
+ * A press of the Cassette toggle that cannot flip: it sinks a step and comes back, the tag says why for 1.6 s,
+ * the live region says it, and the refusal's sound plays.
  */
 function turnRefuse(tag: string = VIEW_NOT_LOADED, said = 'View not loaded') {
-  closeLookPill()
   const now = performance.now()
   cn.press = 'gem'
   cn.pressAt = now
-  cornerTag(tag, now)
+  cornerTag(tag, now, TAG_TIME * 1000)
   // (The live region is emptied first and the words set once the page shows it empty: a screen reader says a
   // second refusal too, where the same words set again would change nothing.)
   turnSaid.value = ''
@@ -1283,7 +1090,6 @@ function stepCorner(nowMs: number) {
   const host = canvas.value?.parentElement
   if (chrome !== cn.chrome) { cn.chrome = chrome; host?.style.setProperty('--zelda-chrome-a', String(chrome)) }
   const s = state
-  if (s.map.id !== lookMapId.value) lookMapId.value = s.map.id
   const info = mapInfo(WORLD, s.map.id)
   const def = info.def
   const chart = hasChart(WORLD, s)
@@ -1295,41 +1101,26 @@ function stepCorner(nowMs: number) {
     const label = `Map: ${place}`
     if (label !== mapLabel.value) mapLabel.value = label
   }
-  // Pinned exactly when the round holds a view to turn to, and only one this map allows (`pinName`); the painter
-  // takes the same round, so its plate and these words never disagree.
   const round = viewList()
-  // A room on its chart lies flat over whatever view drew the world: the frame is square, and no view is named.
   const flat = renderer.charted()
   if (flat !== onChart.value) onChart.value = flat
   const words = flat ? null : oneViewWords(def, round)
   if (words?.tag !== pinnedWords.value?.tag) pinnedWords.value = words
-  const rule = info.hasViewBlocks && rulesAlone() ? s.view : null
+  const rule: ViewSide | null = null
   if (rule !== ruleBadge.value) ruleBadge.value = rule
 
   const waiting = vs.waiting || viewId.value !== viewShown
   if (!waiting) cn.waitFrom = -1
   else if (cn.waitFrom < 0) cn.waitFrom = nowMs
-  // (A view that is here but paints its map first is waited for over a frame or three: too short to say so.)
   const busy = waiting && nowMs - cn.waitFrom >= WAIT_SHOWN_MS
   if (busy !== turnWaiting.value) turnWaiting.value = busy
   const away = paused.value || panel.value !== null || talking.value || leaving.value
-  if (away && lookOpen.value) closeLookPill()
   const reduced = reducedMotion.value
 
-  // Arriving: the tag names the view, once the turn has seated. A change made while the corner was away is taken in silence.
   if (vs.turning && !vs.waiting) cn.sawTurn = true
   if (!vs.turning && !waiting) {
-    if (cn.rest !== null && cn.rest !== viewId.value) {
-      if (!quietTurn) turnSaid.value = `${sayView(viewId.value)} view`
-      if (!away && !quietTurn) {
-        if (!suppressViewTag && !lookOpen.value) cornerTag(viewName(viewId.value), nowMs)
-        if (cn.sawTurn) audio?.sfx('select')
-      }
-    }
     cn.rest = viewId.value
     cn.sawTurn = false
-    quietTurn = false
-    suppressViewTag = false
   } else if (cn.rest === null) cn.rest = ''
 
   // Stepping away in three dithers and back in three (at once with reduced motion).
@@ -1340,17 +1131,16 @@ function stepCorner(nowMs: number) {
   }
   cn.level = away ? awayStep(nowMs - cn.awayAt, reduced) : backStep(nowMs - cn.backAt, cn.backFrom, reduced)
 
-  // The first visit's lessons, on touch only (they say TAP): the chart first, a moment after the first picture where
-  // there is one; the Prism the first time the hero stands where it turns.
+  // The first visit's lessons, on touch only (they say TAP).
   const keys = !touchUI.value
   if (cn.lesson && (away || keys)) { cn.lesson = null; cn.lessonDue = nowMs + 1200 }
   else if (cn.lesson && nowMs - cn.lessonAt > LESSON_MS) learn(cn.lesson)
-  else if (!cn.lesson && !keys && !away && !vs.turning && !waiting && nowMs >= cn.lessonDue && nowMs - cn.tagAt > TAG_TIME * 1000) {
-    const next = chart && !(cn.lessons & LESSON.chart) ? 'chart' : viewCount.value > 1 && !words && !(cn.lessons & LESSON.gem) ? 'gem' : null
+  else if (!cn.lesson && !keys && !away && !vs.turning && !waiting && nowMs >= cn.lessonDue && nowMs - cn.tagAt > cn.tagDur) {
+    const next = chart && !(cn.lessons & LESSON.chart) ? 'chart' : !words && !(cn.lessons & LESSON.gem) ? 'gem' : null
     if (next) { cn.lesson = next; cn.lessonAt = nowMs }
   }
   // A keyboard's one line, learnt when it has been shown.
-  if (keys && !away && !menuSeen && !(cn.lessons & LESSON.menu) && phase.value === 'play' && !cn.lesson && !vs.turning && !waiting && turnStage.value === 'up' && nowMs - cn.upAt >= MENU_HINT_MS && nowMs - cn.tagAt > TAG_TIME * 1000) {
+  if (keys && !away && !menuSeen && !(cn.lessons & LESSON.menu) && phase.value === 'play' && !cn.lesson && !vs.turning && !waiting && turnStage.value === 'up' && nowMs - cn.upAt >= MENU_HINT_MS && nowMs - cn.tagAt > cn.tagDur) {
     cornerTag(MENU_HINT, nowMs)
     learn('menu')
   }
@@ -1362,41 +1152,34 @@ function stepCorner(nowMs: number) {
   const cv = cornerCanvas.value
   if (!cv || !canvas.value) return
   if (cv !== cn.el) { cn.el = cv; cn.sUDev = -1; cn.layIn = ''; cn.prevLayX = NaN }
-  const tagOn = nowMs - cn.tagAt < TAG_TIME * 1000
+  const tagOn = nowMs - cn.tagAt < cn.tagDur
+  const reel = !reduced && nowMs - cn.flipAt < FLIP_SPIN_TIME * 1000 ? Math.floor((nowMs - cn.flipAt) / 75) % 4 : 0
   const st: CornerState = {
-    e: flat ? 0 : turnAmount(vs.turn),
-    paper: flat ? 0 : vs.paper,
+    e: 0,
+    paper: 1,
+    side: s.view,
+    reel,
     flat,
     time: nowMs / 1000,
     reduced,
     pressed: nowMs - cn.pressAt < PRESS_TIME * 1000 ? cn.press : null,
     focus: cornerFocus(),
-    nudge: lookOpen.value ? null : cn.lesson,
-    tag: lookOpen.value ? null : busy ? viewName(viewId.value) : tagOn ? cn.tag : null,
+    nudge: cn.lesson,
+    tag: busy ? viewName(viewId.value) : tagOn ? cn.tag : null,
     rule,
     away: cn.level,
     round,
   }
-  const hasCanvasTag = !!st.tag || !!st.nudge
-  if (hasCanvasTag !== cornerTagShown.value) cornerTagShown.value = hasCanvasTag
   const shape = cornerShape(WORLD, s, st)
   const cw = cn.cssW || canvas.value.clientWidth
   const ch = cn.cssH || canvas.value.clientHeight
-  const step = turnStep(shape.e)
-  const pStep = step === 0 ? paperStep(shape.paper) : 0
+  const step = turnStep(shape.e ?? 0)
+  const pStep = paperStep(shape.paper)
   const layIn = `${cw}|${ch}|${u}|${cn.safe.top}|${cn.safe.right}|${+shape.chart}|${step}|${pStep}|${shape.pinned ?? ''}|${+(shape.gem !== false)}|${shape.tag ?? ''}`
   if (layIn !== cn.layIn || !cn.lay || !cn.hit) {
     cn.layIn = layIn
     cn.lay = cornerLayout(cw, ch, u, shape, cn.safe)
     cn.hit = cornerTargets(cn.lay)
-    const anchor = lookPillAnchor(cn.lay, cw)
-    if (
-      anchor.rightEdgePx !== lookAnchor.value.rightEdgePx
-      || anchor.topPx !== lookAnchor.value.topPx
-      || anchor.maxWidthPx !== lookAnchor.value.maxWidthPx
-    ) {
-      lookAnchor.value = anchor
-    }
   }
   const lay = cn.lay
   const hit = cn.hit
@@ -1459,6 +1242,7 @@ function stepCorner(nowMs: number) {
     && gem === cn.sGem
     && reduced === cn.sReduced
     && s.view === cn.sView
+    && reel === cn.sReel
     && rule === cn.sRule
   ) return
   cn.sUDev = uDev
@@ -1485,6 +1269,7 @@ function stepCorner(nowMs: number) {
   cn.sGem = gem
   cn.sReduced = reduced
   cn.sView = s.view
+  cn.sReel = reel
   cn.sRule = rule
   const w = CORNER_W * 2 * uDev
   const h = CORNER_H * 2 * uDev
@@ -1505,7 +1290,7 @@ function turnPress(e: PointerEvent) {
   cn.byPointer = true
   pressCorner('gem')
   try { turnBtn.value?.setPointerCapture(e.pointerId) } catch { /* the pointer is already gone */ }
-  toggleLook()
+  cycleView()
   turnBtn.value?.blur()
 }
 function turnRelease() {
@@ -1516,7 +1301,7 @@ function turnRelease() {
 function turnClick() {
   if (cn.byPointer) { cn.byPointer = false; return }
   pressCorner('gem')
-  toggleLook()
+  cycleView()
 }
 function turnKey(e: KeyboardEvent) {
   if (e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) e.preventDefault()
@@ -2252,7 +2037,7 @@ function frame(nowMs: number) {
   // second): finish it. The picture follows in this frame, not at the next slow tick, and a view that threw being
   // asked is followed before the dress and the corner are stepped for it.
   if ((paused.value || panel.value || ended()) && renderer.viewState().turning) {
-    renderer.setView(viewDef(viewId.value)?.engine ?? 'classic', true)
+    renderer.setView(viewDef(viewId.value)?.engine ?? DEFAULT_VIEW, true)
     pausedDrawn = false
     if (!renderer.viewState().turning) slowT = 0
     const f = renderer.viewState().failed
@@ -2329,7 +2114,6 @@ function frame(nowMs: number) {
   // (Nor on a room's chart, which lies north up in every view.)
   const turn = state.mode === 'dialog' || renderer.charted() ? 0 : renderer.viewState().turn
   const inp = turn ? { ...raw, move: turnMove(raw.move, turn) } : raw
-  if (lookOpen.value && (inp.move.x !== 0 || inp.move.y !== 0 || inp.aPress || inp.bPress || inp.rollPress)) closeLookPill()
   if (!moved && (inp.move.x !== 0 || inp.move.y !== 0)) { moved = true; emit('moved') }
   // What the screen shows, so the woods' foes come and go past its edge (the turned view shows a diamond of the ground).
   const vt = renderer.viewTiles()
@@ -2546,7 +2330,6 @@ onMounted(() => {
   input.attach()
   window.addEventListener('keydown', onFirstGesture, true)
   window.addEventListener('pointerdown', onFirstGesture, true)
-  window.addEventListener('pointerdown', onOutsideLookPointer, true)
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('pageshow', onPageShow)
   window.addEventListener('storage', onStorage)
@@ -2576,7 +2359,6 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
   clearTimeout(pausedWordsT)
   clearTimeout(swapHoldT)
-  clearTimeout(lookTuckT)
   observer?.disconnect()
   muteStop?.()
   walletStop?.()
@@ -2585,7 +2367,6 @@ onBeforeUnmount(() => {
   input.detach()
   window.removeEventListener('keydown', onFirstGesture, true)
   window.removeEventListener('pointerdown', onFirstGesture, true)
-  window.removeEventListener('pointerdown', onOutsideLookPointer, true)
   document.removeEventListener('visibilitychange', onVisibility)
   window.removeEventListener('pageshow', onPageShow)
   if (phase.value === 'play') persist()

@@ -25,9 +25,9 @@
  *
  * Entries: `door` (the hollow), `stair` (the pump house), `down` (the foot). Marker chars are listed in each `marks`.
  */
-import type { Dir, IsoLandmark, MapDef, Mark } from '../types'
+import type { Dir, MapDef, Mark } from '../types'
 import { ROCK, joinCells } from './cells'
-import { at, cycle, light, prop } from './scenery'
+import { at, prop } from './scenery'
 
 const sign = (text: string): Mark => ({ tile: 'S', ent: { t: 'sign', lines: [text] } })
 const entry = (id: string, dir: Dir = 'down'): Mark => ({ ent: { t: 'entry', id, dir } })
@@ -38,8 +38,6 @@ const bats: Mark = { ent: { t: 'enemy', kind: 'bat' } }
 /** A trap gate's mark: the first tile of its run. */
 const trap: Mark = { tile: 'X', ent: { t: 'gate', trap: true } }
 const phi = (n: 1 | 2 | 3 | 4 | 5): Mark => ({ ent: { t: 'enemy', kind: 'phi', once: `heap.phi${n}` } })
-/** Broken things in the heaps, glinting. */
-const shards = (n: 0 | 1, x: number, y: number): IsoLandmark => prop(`underglow_shards_${n}`, x + 0.5, y + 0.5)
 
 // ====================================================================== heap1: THE HEAP
 
@@ -165,12 +163,8 @@ export const HEAP1: MapDef = {
     [ROCK, LINE, PUMP_HOUSE, DARK_SHIFT],
   ]),
   isoLandmarks: [
-    // The hollow: the first of the sorting, and the Delvers' last glowstick.
-    shards(0, 11, 2), shards(1, 7, 8),
-    prop('underglow_glowstick_gold', 4.45, 1.5, { lights: [light('gold', 2.6, 0.85, { z: 0.5, anim: 'pulse' })] }),
-    shards(1, 29, 1), shards(0, 45, 9),
     // The pump house: the pump, still standing in what it was meant to drain.
-    prop('tank', 38.5, 13.5, { ...at(38, 13), motion: cycle(2, 1.2), lights: [light('cyan', 2, 0.6, { z: 0.8 })] }),
+    prop('tank', 38.5, 13.5, at(38, 13)),
   ],
   marks: {
     V: stairs('underglow1', 'heap'),
@@ -269,7 +263,6 @@ export const HEAP2: MapDef = {
     },
   },
   rows: joinCells([[FOOT, THE_HEAP]]),
-  isoLandmarks: [shards(0, 5, 8), shards(1, 10, 2)],
   marks: {
     V: stairs('heap1', 'stair'),
     '@': entry('down'),

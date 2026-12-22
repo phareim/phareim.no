@@ -53,8 +53,7 @@ import { MOOD, realmLook } from './looks'
 import { drawPsiBlock } from './labTiles'
 import { drawHookChain, drawStaticMood, facingDir, fireflies, queueLuna, queueProps, setLunaFacing, type Item } from './wild'
 import { drawBeams, drawGas, drawMovingMirror, queuePuzzles } from './puzzleTiles'
-import { ease } from './iso/project'
-import { createTurn, createTurnClock } from './turn'
+import { createTurn, createTurnClock, ease } from './turn'
 import { createShade } from './shade'
 import { PAL } from './sprites'
 import { bladeHeading } from './bladeAngles'
@@ -2263,7 +2262,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
    * The finished scene to the screen: whole-number upscale, the neon bloom
    * (`glows` adds the frame's lights to the bloom layer), scanlines, vignette.
    */
-  function present(fade: number, glows: (bg: G) => void, finish: Finish = finishOf('classic'), picture?: HTMLCanvasElement) {
+  function present(fade: number, glows: (bg: G) => void, finish: Finish = finishOf('paper'), picture?: HTMLCanvasElement) {
     screen.setTransform(1, 0, 0, 1, 0, 0)
     screen.globalCompositeOperation = 'source-over'
     screen.fillStyle = '#0b0616'
@@ -2576,7 +2575,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     g.fillStyle = ground ?? (kind === 'overworld' ? '#0e2a3c' : '#07040f')
     g.fillRect(0, 0, vw, vh)
     g.drawImage(layer!.canvas, -cx, -cy)
-    drawLiveTiles(g, world, s, cx, cy, vw, vh, time, lights, ui.reducedMotion, kind === 'overworld' ? nightOf(dayOf('classic')) : 0, 'flat', true)
+    drawLiveTiles(g, world, s, cx, cy, vw, vh, time, lights, ui.reducedMotion, kind === 'overworld' ? nightOf(dayOf('paper')) : 0, 'flat', true)
     drawDecals(g, info.def.decals, cx, cy, vw, vh, { t: time, reduced: ui.reducedMotion, maxW: decalMaxW }, lights)
 
     const items = queue(g, s, ui, cx, cy, vw, vh, lights)
@@ -2586,10 +2585,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     for (const it of items) it.draw()
     drawHookChain(g, s, cx, cy, lights)
     drawLatchLines(g, s, cx, cy, time, ui.reducedMotion, lights)
-    if (info.def.look === 'wild' && !ui.attract) fireflies(cx, cy, vw, vh, ui.reducedMotion ? 0 : time, lights, g, dayOf('classic')?.fireflies ?? 1)
+    if (info.def.look === 'wild' && !ui.attract) fireflies(cx, cy, vw, vh, ui.reducedMotion ? 0 : time, lights, g, dayOf('paper')?.fireflies ?? 1)
     const look = kind === 'overworld' && !ui.attract ? realmLook(info.def.look) : null
     const flies = look ? MOOD[look].flies : null
-    if (flies) fireflies(cx, cy, vw, vh, ui.reducedMotion ? 0 : time, lights, g, flies.still ? 1 : dayOf('classic')?.fireflies ?? 1, flies.color, flies.light, flies.count)
+    if (flies) fireflies(cx, cy, vw, vh, ui.reducedMotion ? 0 : time, lights, g, flies.still ? 1 : dayOf('paper')?.fireflies ?? 1, flies.color, flies.light, flies.count)
     return { cx, cy, lights, items }
   }
 
@@ -2628,13 +2627,19 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     targetLg.fillStyle = amb
     targetLg.fillRect(0, 0, vw, vh)
     // Shadows take from the dusk's light only: the lamps are added after, and shine into them.
-    const par = dayParams('classic')
+    const par = dayParams('paper')
     // The sun's shadows over the whole map are cast again whenever it moves: by the hour it moves in steps of 3° and a tenth of a tile, a hard-pixel tick every few seconds.
-    const own = paramsOf('classic')
-    const turned = ((((par.sunAngle as number) - (own.sunAngle as number)) % 360) + 540) % 360 - 180
-    const sunDeg = (own.sunAngle as number) + Math.round(turned / 3) * 3
-    const sunLen = par.shadowLength === own.shadowLength ? own.shadowLength as number : Math.round((par.shadowLength as number) * 10) / 10
-    const shadows = pic.items ? shade.frame(s, { angle: (sunDeg * Math.PI) / 180, length: sunLen, strength: par.shadow as number, color: par.shadowColor as string, moving: !!dayOf('classic') }, pic.items, lights, cx, cy, vw, vh) : null
+    const own = paramsOf('paper')
+    const ownSun = typeof own.sunAngle === 'number' ? own.sunAngle : 205
+    const ownLen = typeof own.shadowLength === 'number' ? own.shadowLength : 1.5
+    const parSun = typeof par.sunAngle === 'number' ? par.sunAngle : ownSun
+    const parLen = typeof par.shadowLength === 'number' ? par.shadowLength : ownLen
+    const parShadow = typeof par.shadow === 'number' ? par.shadow : 0.7
+    const parColor = typeof par.shadowColor === 'string' ? par.shadowColor : '#140a3c'
+    const turned = ((((parSun - ownSun) % 360) + 540) % 360) - 180
+    const sunDeg = ownSun + Math.round(turned / 3) * 3
+    const sunLen = parLen === ownLen ? ownLen : Math.round(parLen * 10) / 10
+    const shadows = pic.items ? shade.frame(s, { angle: (sunDeg * Math.PI) / 180, length: sunLen, strength: parShadow, color: parColor, moving: !!dayOf('paper') }, pic.items, lights, cx, cy, vw, vh) : null
     if (shadows) {
       targetLg.globalCompositeOperation = 'multiply'
       targetLg.drawImage(shadows, 0, 0)
@@ -2725,7 +2730,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       classicRooms(g, s, pic, '#05030c')
       const fade = flashFade(g, s, ui, dt)
       sideHiRes = false
-      present(fade, bg => classicBloom(bg, s, ui, pic), { ...finishOf('classic'), scanlines: 0 }, sideScene!)
+      present(fade, bg => classicBloom(bg, s, ui, pic), { ...finishOf('paper'), scanlines: 0 }, sideScene!)
       hudLayer(s, ui, dt, pic.cx, pic.cy, s.hero.y * T - pic.cy, HIRES_WINDOW_SKIN)
       return
     }
@@ -3091,7 +3096,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   }
   /** The state being drawn and the engine drawing it, for the hour's light. */
   let frameState: GameState | null = null
-  let drawing: EngineId = 'classic'
+  let drawing: EngineId = 'paper'
   const dayCache = new Map<EngineId, { t: number; own: ParamValues; look: DayLook; params: ParamValues }>()
   const str = (v: unknown, d: string) => typeof v === 'string' && v ? v : d
   /** Seconds into the day outdoors for this engine, or null: before the prism, under a roof, or no state yet. */
@@ -3110,7 +3115,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (had && had.t === at && had.own === own) return had
     const look = dayLook(at, {
       ambient: AMBIENT.overworld,
-      sunAngle: own.sunAngle as number, shadowLength: own.shadowLength as number, shadow: own.shadow as number,
+      sunAngle: typeof own.sunAngle === 'number' ? own.sunAngle : 205,
+      shadowLength: typeof own.shadowLength === 'number' ? own.shadowLength : 1.5,
+      shadow: typeof own.shadow === 'number' ? own.shadow : 0.7,
       skyTop: str(own.skyTop, '#1a0f4a'), skyHorizon: str(own.skyHorizon, '#ff5f9e'), haze: str(own.hazeColor, '#ff6fb0'),
       nightLight: str(own.nightLight, '#3a3878'), dawnLight: str(own.dawnLight, '#f0a4b0'), noonLight: str(own.noonLight, '#f4efe8'),
       nightSky: str(own.nightSky, '#070722'), nightHorizon: str(own.nightHorizon, '#2c2466'),
@@ -3267,13 +3274,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     return clock(dt, turn, held)
   }
 
-  /** The classic picture under (or before) a view's: drawn the classic way, with no time passing in it. */
+  /** The internal 2D fallback picture under (or before) Paper Theatre: drawn with no time passing in it. */
   function classicUnder(s: GameState, ui: FrameUI, shown: string) {
-    drawing = 'classic'
+    drawing = 'paper'
     aim = a => a
     span = null
     drawClassic(s, ui, 0, true)
-    drawing = isEngineId(shown) ? shown : 'classic'
+    drawing = isEngineId(shown) ? shown : 'paper'
   }
 
   function draw(s: GameState, ui: FrameUI, dt: number) {
@@ -3292,22 +3299,22 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const dark = nightEnds > 0 && performance.now() < nightEnds
       ready = able(turn.shown, coming, dark)
       if (!ready && dark && views.has(turn.shown)) {
-        // A visit's first moments: night, so the classic picture does not flash by on the way to this one.
+        // A visit's first moments: night, so the 2D fallback picture does not flash by on the way to Paper Theatre.
         turn.step(dt, false)
-        drawing = 'classic'
+        drawing = 'paper'
         aim = a => a
         span = null
         lastDrawn = ''
         night()
         return
       }
-      // It takes longer than a moment: the classic picture after all, and the view turns in from it when it is here.
+      // It takes longer than a moment: the 2D fallback picture after all, and Paper Theatre turns in when it is here.
       if (!ready && nightEnds && arriveTurns) turn.set(turn.id, false)
     }
     nightEnds = 0
     const now = turn.step(turnDt(dt), ready)
     const v = now.shown ? views.get(now.shown) : undefined
-    drawing = v && isEngineId(now.shown) ? now.shown : 'classic'
+    drawing = v && isEngineId(now.shown) ? now.shown : 'paper'
     if (!v) { aim = a => a; span = null; lastDrawn = ''; drawClassic(s, ui, dt); dawn(); return }
     // The hand-off: the classic picture is drawn first and kept, the view draws at the same still geometry, and
     // the classic one is laid over it, less of it each frame. (No time passes in the classic drawing: the view's
@@ -3350,7 +3357,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       dawn()
     } catch (e) {
       putAway(now.shown, v, e)
-      drawing = 'classic'
+      drawing = 'paper'
       aim = a => a
       span = null
       drawClassic(s, ui, dt)

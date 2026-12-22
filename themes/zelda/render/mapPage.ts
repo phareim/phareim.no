@@ -22,8 +22,8 @@ import { glyphRows } from '../../base/pixel/font'
 import { viewList } from '../views'
 import { drawMenuTabs, hudFont, menuTabsBox, type HudFont, type HudSkin, type TabKeys } from './hud'
 import {
-  Buf, CAP_H, CAP_W, CORNER_SKIN, GEM_H, GEM_W, PAPER_CORNER_COLORS, PLATE_H, STUB, chartProjection, cornerParts, hasGem, pinName,
-  renderCorner, stampCap, stampChain, stampGem, stampPlate, sunPhase, RULE_TAGS, TURN_STEPS, type CornerPicture, type PinName,
+  Buf, CAP_H, CAP_W, CASSETTE_TAGS, CORNER_SKIN, GEM_H, GEM_W, PAPER_CORNER_COLORS, PLATE_H, STUB, chartProjection, cornerParts, hasGem, pinName,
+  renderCorner, stampCap, stampCassette, stampChain, stampPlate, sunPhase, TURN_STEPS, type CornerPicture, type PinName,
   type RoundView,
 } from './corner'
 import {
@@ -228,7 +228,9 @@ export interface PageLayoutOpts {
   font: Pick<HudFont, 'width'>
   /** There is a Prism (`hasGem`), and the one view it is pinned to (`pinName`). */
   gem: boolean
-  /** The rule on the Prism's plate in place of the view (`MapPageOpts.rule`). */
+  /** Active Cassette polarity (`'flat'` = SIDE A, `'iso'` = SIDE B). */
+  side?: ViewSide
+  /** The rule on the plate (legacy alias for `side`). */
   rule?: ViewSide | null
   pin: PinName | null
 }
@@ -395,7 +397,7 @@ function chartBlock(o: PageLayoutOpts, z: number, maxRight: number): Chart & { b
   let cap: Box | null = null
   let chain: Box | null = null
   if (o.gem) {
-    const text = o.pin ? `${o.pin} ONLY` : o.rule ? RULE_TAGS[o.rule] : o.iso ? 'ISO' : o.paper ? 'PAPER' : '8-BIT'
+    const text = o.pin ? `${o.pin} ONLY` : CASSETTE_TAGS[o.side ?? o.rule ?? 'flat']
     // (A cap holds one letter: a key with a longer name has none, and the plate stands where it did.)
     const key = o.keys && !o.pin && (o.tabKeys?.menu?.view ?? 'V').length === 1
     const right = Math.min(maxRight, cx + (o.iso ? 7 : 6))
@@ -1227,11 +1229,10 @@ export function worldNames(world: World, pic: WorldPicture, font: Pick<HudFont, 
   return out.length * 4 < walked.length * 3 ? [] : out
 }
 
-/** The corner's stub, the door with the hero in it, cut from the corner's own picture. */
-export function stubPicture(world: World, s: GameState, paper = false): CornerPicture {
-  const p = paper ? 1 : 0
-  const full = renderCorner(world, s, { e: 0, paper: p, time: 0 })
-  const f = cornerParts({ chart: false, e: 0, paper: p, pinned: null }).frame
+/** The corner's stub, the door with the hero in it, cut from the corner's own Craft-Paper J-Card picture. */
+export function stubPicture(world: World, s: GameState, _paper = true): CornerPicture {
+  const full = renderCorner(world, s, { e: 0, paper: 1, side: s.view, time: 0 })
+  const f = cornerParts({ chart: false, e: 0, paper: 1, pinned: null, side: s.view }).frame
   const B = new Buf(STUB_SIDE, STUB_SIDE)
   for (let j = 0; j < STUB_SIDE; j++) for (let i = 0; i < STUB_SIDE; i++) B.px[j * STUB_SIDE + i] = full.px[(f.y - 1 + j) * full.w + f.x - 1 + i]!
   return B
@@ -1299,20 +1300,21 @@ export function mapPageFor(world: World, s: GameState, vw: number, vh: number, o
   const css = o.css ?? (density > 1 ? 2 : 1.5)
   const round = o.round ?? viewList()
   const def = mapDef(world, s.map.id)
+  const side: ViewSide = o.rule ?? s.view
   const opts: PageLayoutOpts = {
     content: mapPageContent(world, s),
     density,
     css,
-    iso: o.e >= 0.5,
-    paper: o.e < 0.5 && (o.paper ?? 0) >= 0.5,
+    iso: false,
+    paper: true,
     keys: !o.keys.touch,
     tabKeys: o.keys,
     bottom: pageBottom(vh, o, css),
     safe: o.safe,
     font: hudFont(skin),
-    // (With a rule to turn there is a Prism to turn it by, whatever the round holds.)
-    gem: hasGem(round) || !!o.rule,
-    rule: o.rule,
+    gem: hasGem(round),
+    side,
+    rule: side,
     pin: pinName(def, round),
   }
   return { layout: mapPageLayout(vw, vh, opts, atlasBox(world)), opts }
@@ -1342,7 +1344,7 @@ export function drawMapPage(g: G, world: World, s: GameState, vw: number, vh: nu
     const here = <T extends Box>(b: T): T => moved(b, 1 - all.x, 1 - all.y)
     if (p.chain) stampChain(B, here(p.chain))
     const gem = here(p.gem)
-    stampGem(B, gem.x, gem.y, iso ? 'diamond' : opts.paper ? 'paper' : 'square', sunPhase(s.daytime), !!opts.pin, o.focus ? SKIN.prize : SKIN.outline)
+    stampCassette(B, gem.x, gem.y, opts.side ?? s.view, sunPhase(s.daytime), !!opts.pin, o.focus ? SKIN.prize : PAPER_CORNER_COLORS.ink)
     if (p.plate) {
       const b = here(p.plate)
       if (p.plate.lines.length === 1) stampPlate(B, p.plate.text, b)

@@ -17,7 +17,7 @@
  * Plants and the land beyond the edge have a look of their own in
  * `iso/flora.ts` and `iso/backdrop.ts`, named as here.
  */
-import type { Material } from './iso/materials'
+export type Material = 'grass' | 'cobbles' | 'sand' | 'flags' | 'boards' | 'moss' | 'lane' | 'shingles' | 'siding' | 'rockface' | 'bricks' | 'blocks' | 'panel' | 'slab' | 'plates' | 'steel'
 
 export type RealmLook = 'snow' | 'dune' | 'spore' | 'fog' | 'quarry' | 'suburb' | 'seter'
 export const REALM_LOOKS: readonly RealmLook[] = ['snow', 'dune', 'spore', 'fog', 'quarry', 'suburb', 'seter']

@@ -29,11 +29,10 @@ Design and the reasoning behind the layout: `themes/portal/DESIGN.md`.
 | File | Job |
 |---|---|
 | `themes/zelda/world/overworld.ts` | The overworld, 104×48. The town is columns 0–39 (`TOWN_W`): house and name (cols 12–22, door `p` at 17,7), the Library beside it (cols 24–30, door `Ł` at 27,7), arcade, fountain, the NEW LOOK stall east of it (where the hero's hair, clothes and colours are changed: `docs/games/neon-shrine.md` → "The hero's look"), the KODING KATA stand east of the Library ("The Koding Kata stand" below), newsstand, signpost, pier (its end is the ferry to the frontier), the beach east of it (two DJ booths, a bonfire and the people round it, tiki torches), the kid and the cat, the coast road east, the thicket and warp west into the Wildwood. East of the town the old coast, with four gates on foot into the lands at its edges (Whisper Woods, the Night Market, the Hollow Graves, Mirror Lake: `docs/worlds/atlas.md`) |
-| `themes/zelda/world/town.ts` | The arcade, 17×11 (fifteen cabinets: ten games and five that leave the site, Adventure for `adventure.phareim.no`, Eventyrland's open instance, Pizza Rescue for `fighter.phareim.no`, Solo Rescue for `nova.phareim.no`, Vector Horizon for `space.phareim.no` and Etene for `game.phareim.no`; the board, HANGAR door, prize counter and vendor, the robot, the HIGH SCORES sign, a chest), the VIP hall, 17×11 (Mini World, Lag Din Figur, Eventyrland and Supermusene, a bar with its bartender, a mirror ball, a sign), Petter's house, 15×10 (LinkedIn, GitHub and Bluesky terminals, the red NEW GAME machine, the login console, no email on purpose, Petter at his desk), and the Library, 17×11 (`ambient: 'library'`, bookshelves, sofas, rugs, and three stations: `primer`, `carmen` and `dyrewow`; classic drawing in `render/library.ts` and procedural 3D solids in `render/iso/libraryProps.ts`) |
+| `themes/zelda/world/town.ts` | The arcade, 17×11 (fifteen cabinets: ten games and five that leave the site, Adventure for `adventure.phareim.no`, Eventyrland's open instance, Pizza Rescue for `fighter.phareim.no`, Solo Rescue for `nova.phareim.no`, Vector Horizon for `space.phareim.no` and Etene for `game.phareim.no`; the board, HANGAR door, prize counter and vendor, the robot, the HIGH SCORES sign, a chest), the VIP hall, 17×11 (Mini World, Lag Din Figur, Eventyrland and Supermusene, a bar with its bartender, a mirror ball, a sign), Petter's house, 15×10 (LinkedIn, GitHub and Bluesky terminals, the red NEW GAME machine, the login console, no email on purpose, Petter at his desk), and the Library, 17×11 (`ambient: 'library'`, bookshelves, sofas, rugs, and three stations: `primer`, `carmen` and `dyrewow`; 8-bit die-cut standee drawing in `render/library.ts` + 3D paper/CRT set-pieces in `render/paper/zones/townCoast.ts`) |
 | `themes/zelda/engine/map.ts` | `setSession`: the shell's word on the login; the rope tiles follow it |
 | `themes/zelda/world/index.ts` | `WORLD` (the one world), `worldExits()`, `worldStartingAt()` |
 | `themes/zelda/Zelda.vue` | The shell: loop, input, touch deck, audio, saves, pause menu, exits, the way back, the account panel |
-| `themes/zelda/LookPill.vue` | Compact look switcher (`8-BIT`, `16-BIT`, `PAPER`) tucked under the top-right corner map |
 | `themes/zelda/AccountConsole.vue` | The login console's panel: session check, LOG IN / CREATE ACCOUNT / LOG OUT, its own keys |
 | `themes/zelda/account.ts` | auth.phareim.no: `AUTH_BASE`, `fetchSession`, `signOut`, `authPageUrl`; `fetch` passed in |
 | `themes/zelda/NewsStand.vue` | The newsstand's panel: the rack and one piece at a time, its own keys; its own chunk, loaded when the stand is first used |
@@ -48,7 +47,7 @@ item; Tab swaps only then too, otherwise it reaches the page's link index.
 P or an Escape tap pauses. Touch: drag anywhere on the left 60 % for a
 floating stick. The world fills the whole screen and the buttons float
 half see-through over it, bottom right: round, with pictures for letters:
-A (a sword), with B (the item) and swap once there is an item; the top-right corner holds the chart — in a frame that is a square in 8-bit, a diamond in isometric, and a folded craft-paper sheet in paper — with the Sun Prism on its edge and a compact look switcher (`8-BIT`, `16-BIT`, `PAPER`) tucked right underneath (a tap on the chart opens the menu, a tap on the pill or Prism opens the look switcher; indoors a small doorway stub opens the menu; M opens the map, P pauses; V cycles views too, the pause screen has it as a button, and the viewfinder east of the fountain turns it on A: `docs/games/neon-shrine.md`, "Views"). Any tap moves a dialog
+A (a sword), with B (the item) and swap once there is an item; the top-right corner holds the chart on a folded Craft-Paper Cassette J-Card with the Analog Cassette Reel / A-B Stamp on its right edge (a tap on the chart opens the menu, a tap on the Cassette button flips between `SIDE A □` Paper and `SIDE B ◇` Neon-CRT; indoors a craft-paper doorway stub opens the menu; M opens the map, P pauses; V flips Side A ↔ Side B too, the pause MAP page has a flip button, and the Plaza View-Master kiosk east of the fountain flips it on A: `docs/games/neon-shrine.md`, "Unified Paper Theatre Engine & Analog Cassette Polarity"). Any tap moves a dialog
 on; a thumb that lands on the stick's side for that and stays down is the
 stick once the lines close. After lines close A rests for a third of a
 second before it talks again, and every press in that time starts the rest
@@ -309,16 +308,11 @@ installed app on `/?frame=primer`, `/?frame=carmen` and `/?frame=dyrewow`,
   tabletop with four tiny animated animals (elephant, horse, giraffe, hamster)
   walking around it (`https://dyrewow.phareim.no/?from=phareim`).
 
-The classic 8-bit drawings and animations live in `themes/zelda/render/library.ts`;
-the isometric 16-bit view replaces the Primer lectern+book, the seamless 3×2
-wooden table with its felt runner, the giant open illustrated animal book, and
-all four walking tabletop animals (4 facing directions × 2 walk frames each in
-a compact 32×32 atlas strip) with procedural 3D solids (`libGlobeBase`,
-`libLectern`, `libAnimalBook`, `libTableNW..SE`, `libEle_*`, `libHorse_*`,
-`libGiraffe_*`, `libHamster_*` in `render/iso/libraryProps.ts`, raycasted via
-`render/iso/props.ts`). Look lab scenes: `r-library-out`, `r-library`,
-`r-library-globe`, `r-library-dyrewow`, `r-library-primer` (verified 2026-12-06
-in both classic and iso views).
+The 8-bit drawings and animations live in `themes/zelda/render/library.ts`
+(staged as die-cut 3D paper standees alongside the craft-paper book towers,
+microfiche CRT reader and tissue lamps in `render/paper/zones/townCoast.ts`;
+the retired isometric `render/iso/libraryProps.ts` is archived on
+`origin/parked/classic-and-iso-views`).
 
 **The Koding Kata stand** (2026-10-27; shifted two tiles east to 35,6 on
 2026-12-06 for the Library). East of the Library, in the open ground north of
@@ -398,7 +392,7 @@ else: give the exit a `url` again, delete `NewsStand.vue`, `news.ts`, `newsLinks
 `tests/portal-news.test.mjs`, and take `news` out of `PanelId` and
 `validate.ts`.
 
-**Page.** The canvas fills the locked viewport, and a visit starts in the 3D paper theatre view (`docs/games/neon-shrine.md`, "Views"; `8-BIT`, `16-BIT` and `PAPER` are one tap away in the compact look switcher under the corner map, or on V). The hint ("ARROWS TO WALK ·
+**Page.** The canvas fills the locked viewport in the unified 3D Paper Theatre × Neon-CRT × Analog Cassette engine (`docs/games/neon-shrine.md`, "Unified Paper Theatre Engine & Analog Cassette Polarity"; `SIDE A □` Paper ↔ `SIDE B ◇` Neon-CRT flips on V, the corner Cassette Reel, or the Plaza View-Master kiosk; the retired `classic` and `iso` views are archived on `origin/parked/classic-and-iso-views`). The craft-paper J-Card hint ("ARROWS TO WALK ·
 SPACE TO TALK" / "DRAG TO WALK · TAP TO TALK") fades in (on touch at the top, under the corner, or between the hearts and the corner on a phone on its side; it waits while a room's name banner hangs there) and goes at the first
 step; it is skipped once `portal.return` exists. Winning shows the ending
 panel (THE SUN SETS AT LAST, play time, NEW BEST!); Enter or a tap after

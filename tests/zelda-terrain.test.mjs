@@ -3,19 +3,11 @@
 // its own tile only. A save from the days of dig and build is in `zelda-old-saves.test.mjs`.
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { load } from './zelda-load.mjs'
 
 let Z
-/** The isometric view's ramps (`render/iso/terrain.ts`): pure, bundled on their own. */
-let R
 before(async () => {
   Z = await load()
-  const out = createRequire(import.meta.url)('esbuild').buildSync({
-    stdin: { contents: `export { rampSlope, rampSides } from './render/iso/terrain'`, resolveDir: new URL('../themes/zelda', import.meta.url).pathname, loader: 'ts' },
-    bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
-  })
-  R = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
 })
 
 const inp = (o = {}) => ({ move: { x: 0, y: 0 }, a: false, aPress: false, bPress: false, cycle: false, autoFace: false, ...o })
@@ -130,21 +122,5 @@ describe('Neon Shrine terrain', () => {
     go(A())
     for (let i = 0; i < 400 && s.mode !== 'play'; i++) { if (s.mode === 'dialog') { go(inp(), 18); go(A()) } else go() }
     assert.ok(s.flags['chest:lumenby.stack'], 'the heart piece')
-  })
-
-  it('draws a ramp only on its own tile, not in the land beyond the edges (render/iso/terrain.ts)', () => {
-    // 10×4, a ramp rising east at the east edge (9, 1).
-    const tiles = Array(40).fill('.')
-    const h = Array(40).fill(1)
-    tiles[1 * 10 + 9] = 'и'
-    h[1 * 10 + 9] = 2
-    const m = { w: 10, h: 4, tiles, terrain: { h, g: 1, z: 1 } }
-    assert.ok(R.rampSlope(m, 9, 1))
-    assert.equal(R.rampSides(m, 9, 1).length, 2)
-    // Beyond the west edge one row down, and beyond the east edge one row up, the row-major index lands on it.
-    for (const [x, y] of [[-1, 2], [10, 0], [-1, 1], [0, -1], [9, 4], [-24, 5], [33, 1]]) {
-      assert.equal(R.rampSlope(m, x, y), null, `slope at ${x}, ${y}`)
-      assert.deepEqual(R.rampSides(m, x, y), [], `sides at ${x}, ${y}`)
-    }
   })
 })

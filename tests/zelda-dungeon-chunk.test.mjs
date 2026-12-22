@@ -230,7 +230,7 @@ describe('the dungeons\' chunk', () => {
             export { B_ITEMS } from './types'`,
           resolveDir: zelda, loader: 'ts', sourcefile: 'home.ts',
         },
-        bundle: true, splitting: true, format: 'esm', outdir: dir, platform: 'neutral', logLevel: 'error', external: ['./render/iso/view', './render/paper/view'],
+        bundle: true, splitting: true, format: 'esm', outdir: dir, platform: 'neutral', logLevel: 'error', external: ['./render/paper/view'],
       })
       globalThis.document = { createElement: () => fakeCanvas() }
       const H = await import(pathToFileURL(join(dir, 'stdin.js')))

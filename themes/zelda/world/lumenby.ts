@@ -14,7 +14,7 @@
  */
 import type { EntDef, IsoLandmark, MapDef, Mark, TalkBranch } from '../types'
 import { gateHome } from './gates'
-import { at, cycle, lantern, light, prop } from './scenery'
+import { at, lantern, prop } from './scenery'
 
 type Npc = Extract<EntDef, { t: 'npc' }>
 const npc = (id: string, look: Npc['look'], talk: TalkBranch[], more: Partial<Npc> = {}): Mark => ({ ent: { t: 'npc', id, look, talk, ...more } })
@@ -26,14 +26,9 @@ const SIGN_LIT = ['q.lumenby.sign1', 'q.lumenby.sign2', 'q.lumenby.sign3', 'q.lu
 
 /** The hill sign: L U M E N B Y on their scaffolds along the terrace, each dark until its socket is fed (`q.lumenby.sign<n>`). */
 const LETTERS: IsoLandmark[] = [...'lumenby'].map((ch, i) => prop(`quarry_letter_${ch}_off`, 28.8 + i * 1.3, 7.6, {
-  z: 0.85,
   lit: { flag: `q.lumenby.sign${i + 1}`, art: `quarry_letter_${ch}_on` },
-  // A lit letter spills pink on the bench under it.
-  lights: [light('rose', 1.9, 0.7, { z: 0.3, dy: 0.35, lit: true })],
   ...(i === 0 ? at(28, 7, 9, 1) : {}),
 }))
-/** A crystal of lumen in a bench or a heap, breathing teal. */
-const vein = (x: number, y: number): IsoLandmark => prop('quarry_vein', x, y, { lights: [light('teal', 2.2, 0.6, { z: 0.2, anim: 'pulse' })] })
 
 const crate = (x: number, y: number) => prop('quarry_crate', x + 0.6, y + 0.6, at(x, y))
 export const LUMENBY: MapDef = {
@@ -153,47 +148,30 @@ export const LUMENBY: MapDef = {
     'hall': { x: 39.5, y: 16.5, dir: 'down' },
   },
   isoLandmarks: [
-    // The realm's arch over the gate road, lit at night.
-    prop('gate_lumenby_ns_off', 39.5, 36.5, { night: 'gate_lumenby_ns_on', shadow: { tall: 1.6, wide: 1.2, deep: 0.35 } }),
     // The hill sign.
     ...LETTERS,
     // On the terrace's east end, the apprentice's glass bench and the crates of tubes for the letters.
-    prop('bench_2', 42.5, 7.4, { ...at(42, 7, 2, 1) }),
+    prop('bench_2', 42.5, 7.4, at(42, 7, 2, 1)),
     ...[ [44, 6], [44, 7], [43, 9], [11, 4], [44, 22], [18, 21], [19, 16], [66, 27], [67, 27], [66, 28], [71, 29], [72, 29], [60, 25], [61, 25], [60, 26] ].map(([x, y]) => crate(x!, y!)),
     // The deep drift: the headframe over the shaft (its legs solid either side), carts and crates in the yard.
-    prop('quarry_headframe', 9.5, 4.9, { shadow: { tall: 2.2, wide: 0.52 }, lights: [light('red', 1.4, 0.9, { z: 2.3, anim: 'blink' }), light('amber', 2.6, 0.6, { z: 0.8, dy: 0.5 })], ...at(8, 4, 3) }),
+    prop('quarry_headframe', 9.5, 4.9, at(8, 4, 3)),
     prop('quarry_cart_full', 7.5, 8.6, at(7, 8)),
     prop('quarry_cart_empty', 11.5, 9.6, at(11, 10)),
-    // Lumenby: the vending unit by the hall, the old miner's bench, a cart of tubes on the square.
-    prop('machine', 46.5, 17.5, { motion: cycle(3, 2), ...at(46, 17) }),
-    prop('camp_log', 35.4, 18.2), prop('camp_board_blank', 36.6, 17.2),
-    prop('fountain', 38.0, 20.0, { motion: cycle(2, 2), ...at(37, 19, 2, 2) }),
+    // Lumenby: the vending unit by the hall, the fountain, a cart of tubes on the square.
+    prop('machine', 46.5, 17.5, at(46, 17)),
+    prop('fountain', 38.0, 20.0, at(37, 19, 2, 2)),
     prop('quarry_cart_empty', 43.5, 22.6, at(43, 22)),
     // The grove road: the prospector's camp.
     prop('tent', 47.0, 32.5, at(46, 32, 2, 1)),
-    prop('campfire', 45.5, 34.5, { motion: cycle(3, 5), light: { r: 2.2, tone: 'gold', a: 0.6 }, ...at(45, 34) }),
-    prop('camp_log', 44.6, 34.9),
-    // The pit: a cart at the mouth, crates by the stair, the veins in the benches, the haul ramp.
+    prop('campfire', 45.5, 34.5, at(45, 34)),
+    // The pit: carts, derrick, kiln gantry, lumen geode.
     prop('quarry_cart_full', 26.5, 27.6, at(26, 27)),
-    vein(12.5, 20.6), vein(9.5, 28.6), vein(23.5, 18.6), vein(16.5, 32.6), vein(6.5, 24.6), vein(2.5, 30.6),
     prop('quarry_cart_empty', 7.5, 19.6, at(7, 19)),
-    prop('quarry_ramp_n', 14.5, 20.5),
     prop('quarry_derrick', 14.5, 16.0, at(12, 13, 5, 4)),
     prop('quarry_kiln_gantry', 75.5, 22.0, at(73, 19, 5, 4)),
     prop('quarry_lumen_geode', 20.5, 36.8, at(18, 35, 5, 3)),
-    // The east bench's haul ramps: up from the square's side, then onto its top, a lookout over the pit and the cut.
-    prop('quarry_ramp_w', 27.5, 21.5), prop('quarry_ramp_n', 26.5, 18.5),
-    // The truck yard: carts on the rail bed, crates, the whistle tower. (The spoil heap's cracked rock is reached by a
-    // trail behind the pines south of it.)
-    // (A train of carts stands on the rail bed where the last shift left it.)
-    prop('quarry_cart_full', 64.5, 23.5), prop('quarry_cart_full', 65.5, 23.5), prop('quarry_cart_empty', 66.5, 23.5),
-    prop('quarry_cart_full', 62.5, 30.5), prop('quarry_cart_empty', 74.5, 23.5),
+    // The truck yard: whistle tower.
     prop('mast', 68.5, 20.5, at(68, 20)),
-    vein(78.5, 28.6), vein(72.5, 34.6),
-    // The tops: a walkers' shelter by the road over to Yule Fjord.
-    prop('camp_shelter', 58.3, 6.5),
-    prop('camp_board_violet', 57.4, 8.1),
-    prop('camp_log', 57.6, 9.0),
   lantern('gold', 40.5, 33.5),
   lantern('gold', 38.5, 30.5),
   lantern('gold', 41.5, 27.5),

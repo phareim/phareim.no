@@ -33,7 +33,7 @@ before(async () => {
       ].join('; '),
       resolveDir: root, loader: 'ts',
     },
-    bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/iso/view', './render/paper/view'],
+    bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/paper/view'],
   })
   Z = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
 })
@@ -524,77 +524,27 @@ describe('the moment of a turn', () => {
   /** The renderer's turn, as the shell reads it. */
   const state = (t, dark = false) => ({ id: t.id, k: t.k, turning: t.turning, dark })
 
-  /**
-   * The shell's frames round a loader that answers late: the renderer's own turn (which has no isometric view until
-   * the code is added) and the rule's move applied each frame as `stepRule` does. `heroAt`: where the hero has got to
-   * by the time the code arrives.
-   */
-  async function late(heroAt) {
-    const real = Z.ENGINE_LOADERS.iso
-    let arrive
-    Z.ENGINE_LOADERS.iso = () => new Promise(done => { arrive = done })
-    try {
-      const views = new Set()
-      const t = Z.createTurn(id => views.has(id), 0.7)
-      const s = Z.createGame(Z.WORLD, { seed: 2, at: { map: 'turnroom', entry: 'start' } })
-      s.inv.sword = true
-      // At mount: the classic picture draws, and the rule is its side.
-      Z.setViewRule(s, 'flat')
-      // As `showView` does it: fetch, then add the engine and turn.
-      const shown = Z.ENGINE_LOADERS.iso().then(() => { views.add('iso') })
-      let back = 0
-      const frames = n => {
-        for (let i = 0; i < n; i++) {
-          const move = Z.ruleMove(s, state(t), false)
-          if (move === 'back') { back++; t.set('classic') } else if (move) Z.setViewRule(s, move)
-          // The rule and the picture agree on every frame: never ahead of it.
-          assert.equal(s.view, t.id === 'iso' && t.k > 0.5 ? 'iso' : 'flat', `frame ${i}, k ${t.k}`)
-          t.step(1 / 60)
-        }
-      }
-      frames(600)
-      assert.deepEqual([s.view, t.id], ['flat', 'classic'], 'ten seconds without the engine: 8-bit, rule and picture')
-      if (heroAt) Object.assign(s.hero, heroAt)
-      arrive({ default: () => {} })
-      await shown
-      t.set('iso')
-      frames(80)
-      return { s, t, back }
-    } finally { Z.ENGINE_LOADERS.iso = real }
-  }
-
-  it('never turns the rule ahead of the picture: a late engine is waited for, taken back over a block, and one that fails leaves V the rule', async () => {
-    // The engine arrives late: the rule turns when the picture does.
-    const a = await late()
-    assert.deepEqual([a.s.view, a.t.id, a.t.k, a.back], ['iso', 'iso', 1, 0])
-    // The hero has walked into the diamond row (floor in the 8-bit view) while it was coming: the turn is taken back.
-    const b = await late({ x: 7.5, y: 8.5 })
-    assert.equal(b.back, 1)
-    assert.deepEqual([b.s.view, b.t.id], ['flat', 'classic'])
-    assert.ok(!inSolid(Z.WORLD, b.s))
-    // The loader fails: nothing is added, the picture stays classic and says nothing about the rule.
-    const real = Z.ENGINE_LOADERS.iso
-    Z.ENGINE_LOADERS.iso = () => Promise.reject(new Error('offline'))
-    try {
-      const views = new Set()
-      const t = Z.createTurn(id => views.has(id), 0.7)
-      let lost = false
-      await Z.ENGINE_LOADERS.iso().then(() => { views.add('iso') }, () => { lost = true })
-      t.set('iso')
-      t.step(1 / 60)
-      assert.equal(t.id, 'classic')
-      const loose = Z.ruleLoose(lost, [{ engine: 'classic' }, { engine: 'iso' }])
-      assert.equal(loose, true)
-      const s = Z.createGame(Z.WORLD, { seed: 2, at: { map: 'turnroom', entry: 'start' } })
-      assert.equal(s.view, 'iso')
-      for (const side of SIDES) {
-        Z.setViewRule(s, side)
-        assert.equal(Z.ruleMove(s, state(t), loose), null)
-      }
-    } finally { Z.ENGINE_LOADERS.iso = real }
-    // A round without an isometric view is the same.
-    assert.equal(Z.ruleLoose(false, [{ engine: 'classic' }]), true)
-    assert.equal(Z.ruleLoose(false, [{ engine: 'classic' }, { engine: 'iso' }]), false)
+  it('keeps Paper Theatre decoupled from Cassette Polarity so V / Cassette flips SIDE A ↔ SIDE B cleanly with STAND CLEAR', async () => {
+    // Paper Theatre (`paper`) has no iso engine in the round, so `ruleLoose` is true and `ruleMove` never clobbers `s.view`.
+    assert.equal(Z.ruleLoose(false, [{ engine: 'paper' }]), true)
+    assert.equal(typeof Z.ENGINE_LOADERS.paper, 'function')
+    const views = new Set(['paper'])
+    const t = Z.createTurn(id => views.has(id), 0.7)
+    t.set('paper', true)
+    t.step(1 / 60)
+    assert.equal(t.id, 'paper')
+    const s = Z.createGame(Z.WORLD, { seed: 2, at: { map: 'turnroom', entry: 'start' } })
+    assert.equal(s.view, 'iso')
+    for (const side of SIDES) {
+      assert.equal(Z.setViewRule(s, side), true)
+      assert.equal(Z.ruleMove(s, state(t), true), null)
+    }
+    // Standing on a down diamond block (`◇`) in SIDE A ('flat') refuses flipping to SIDE B ('iso').
+    assert.equal(Z.setViewRule(s, 'flat'), true)
+    Object.assign(s.hero, { x: 7.5, y: 8.5 })
+    assert.equal(Z.setViewRule(s, 'iso'), false)
+    assert.equal(s.view, 'flat')
+    assert.ok(!inSolid(Z.WORLD, s))
   })
 })
 

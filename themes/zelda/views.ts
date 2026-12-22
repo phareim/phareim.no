@@ -1,82 +1,62 @@
 /**
- * The ways Neon Shrine can be shown. One game state, one engine; a view is
- * only how the frame is drawn, so the player can change it in the middle of
- * a room. Pure: the loaders are the only thing that touches the bundle.
+ * Neon Shrine's single unified view engine: 3D Paper Theatre (`paper`).
+ * Pure: the lazy loader below is the only reference to `render/paper/view` so
+ * `three` never enters `/` statically.
  *
- * A view is a drawing engine (`viewParams.ts`: classic, iso, paper) with a
- * name and its own values. Three are built in, one per engine; a visitor who
- * has not chosen starts in the 3D paper theatre (`DEFAULT_VIEW`). (The
- * polygon engine, parked since 2026-11-24, was archived on the branch
- * `parked/polygon-engine` on 2026-11-25.) The studio
- * (studio.phareim.no) may change a built-in view's values and publish more
- * views of its own; they arrive with the live file (`render/live.ts`) and
- * join the round on the V key, the view strip and `?view=<id>`.
- *
- * To add an engine: write a module whose default export is a `ViewFactory`
- * (`render/renderer.ts`), give it a loader in `ENGINE_LOADERS` and its values
- * in `viewParams.ts`, and add its built-in view below. `turn` is how far the
- * picture is rotated from the classic one (radians); the controls turn with it.
+ * (The `classic` and `iso` views were archived on `origin/parked/classic-and-iso-views`;
+ * the polygon engine on `parked/polygon-engine`. Inside Paper Theatre, `GameState.view`
+ * flips Analog Cassette Polarity between SIDE A (`'flat'`, Paper `□`) and SIDE B
+ * (`'iso'`, Neon-CRT `◇`).)
  */
 import { ENGINES, isEngineId, paramDiff, type EngineId, type ParamValues } from './viewParams'
 
-/** A view's id: a built-in one, or one the studio published. */
+/** A view's id: built-in `paper`, or a Paper Theatre preset published by the studio. */
 export type ViewId = string
 
 export interface ViewDef {
   id: ViewId
-  /** Shown on the pause screen and the view strip, in the pixel font. */
+  /** Shown in the pixel font. */
   name: string
-  /**
-   * A word under the name on the view strip: what kind of picture it is. Empty for the built-in views, whose names
-   * say it (2026-11-24: the views are named for their picture, not for a machine's bits).
-   */
+  /** Optional subtitle under the name. */
   tag: string
   engine: EngineId
   /** What differs from the engine's own values. */
   params?: ParamValues
 }
 
-/** Kept for the registry's old shape: a built-in view and the module that draws it (none for the classic one). */
+/** A built-in view and the lazy module loader that draws it. */
 export interface ViewInfo extends ViewDef {
   load?: () => Promise<{ default: unknown }>
 }
 
-/** The module that draws each engine; the classic one is always there. */
+/** Lazy module loader per engine; `three` stays code-split off `/`. */
 export const ENGINE_LOADERS: Record<EngineId, (() => Promise<{ default: unknown }>) | undefined> = {
-  classic: undefined,
-  iso: () => import('./render/iso/view'),
   paper: () => import('./render/paper/view'),
 }
 
 export const VIEWS: readonly ViewInfo[] = [
-  { id: 'classic', name: 'CLASSIC', tag: '', engine: 'classic' },
-  { id: 'iso', name: 'ISOMETRIC', tag: '', engine: 'iso', load: ENGINE_LOADERS.iso },
   { id: 'paper', name: 'PAPER', tag: '', engine: 'paper', load: ENGINE_LOADERS.paper },
 ]
 
 export const VIEW_KEY = 'zelda.view'
-/** The most views the round holds: the strip must fit a phone, and V must come back round. */
 export const MAX_VIEWS = 8
 
 const ID = /^[a-z][a-z0-9-]{0,23}$/
 const NAME = /^[A-Z0-9][A-Z0-9 ]{0,13}$/
-/** The word under the name: a hyphen too (8-BIT). */
 const TAG = /^[A-Z0-9][A-Z0-9 -]{0,13}$/
 
-/** What the studio published: values for built-in views, and views of its own. */
+/** What the studio published: values for `paper`, or additional Paper Theatre presets. */
 export interface LiveView {
   engine?: EngineId
   name?: string
   tag?: string
   params?: ParamValues
-  /** Where it goes in the round (lowest first; built-in views are 0 and 10). */
   order?: number
-  /** A built-in view taken out of the round (never the classic one). */
   hidden?: boolean
 }
 export type LiveViews = Record<string, LiveView>
 
-/** The studio's `views`, with everything the game cannot use dropped. Never throws. */
+/** The studio's `views`, with retired engines and invalid entries dropped. Never throws. */
 export function parseViews(raw: unknown): LiveViews {
   const out: LiveViews = {}
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
@@ -93,19 +73,18 @@ export function parseViews(raw: unknown): LiveViews {
     if (name) view.name = name
     if (typeof r.tag === 'string' && TAG.test(r.tag.trim())) view.tag = r.tag.trim()
     if (typeof r.order === 'number' && Number.isFinite(r.order)) view.order = r.order
-    if (r.hidden === true && id !== 'classic') view.hidden = true
+    if (r.hidden === true && id !== 'paper') view.hidden = true
     out[id] = view
   }
   return out
 }
 
-/** The round: the built-in views with the studio's values, then the studio's own, in order. */
+/** The active view list: built-in `paper` with studio overrides, plus any studio Paper presets. */
 export function mergeViews(live: LiveViews | null | undefined): ViewDef[] {
   const rows: Array<{ def: ViewDef; order: number; i: number }> = []
   VIEWS.forEach((b, i) => {
     const l = live?.[b.id]
     if (l?.hidden) return
-    // (A built-in view's own values first, the studio's over them.)
     rows.push({ def: { id: b.id, name: l?.name ?? b.name, tag: l?.tag ?? b.tag, engine: b.engine, params: { ...b.params, ...l?.params } }, order: l?.order ?? i * 10, i })
   })
   let i = VIEWS.length
@@ -122,7 +101,7 @@ let round: ViewDef[] = mergeViews(null)
 /** The views in the round right now. */
 export function viewList(): readonly ViewDef[] { return round }
 
-/** Take the studio's views into the round (null: the built-in ones as they are). */
+/** Take the studio's views into the round (null: built-in `paper` as it is). */
 export function setLiveViews(live: LiveViews | null): readonly ViewDef[] {
   round = mergeViews(live)
   return round
@@ -146,19 +125,15 @@ export function viewName(id: ViewId): string {
   return viewDef(id)?.name ?? id.toUpperCase()
 }
 
-/**
- * The view a visitor meets first: the 3D paper theatre. (The classic one is still the picture every other
- * view turns from, and what draws until another view's code is here, or when a device cannot draw it.)
- */
+/** The unified look of Neon Shrine: 3D Paper Theatre. */
 export const DEFAULT_VIEW: ViewId = 'paper'
 
 /**
- * The view to start in: the address (`?view=classic`) wins over what this browser
- * used last, and a browser that has never chosen gets the site's first view (the
- * classic one, should the studio have taken that view out of the round).
+ * The view to start in: `?view=<id>` if valid, else stored choice if valid,
+ * else `DEFAULT_VIEW` (`paper`). Retired ids (`classic`, `iso`, `poly`) fall back cleanly to `paper`.
  */
 export function startView(query: unknown, stored: unknown): ViewId {
   if (isViewId(query)) return query
   if (isViewId(stored)) return stored
-  return isViewId(DEFAULT_VIEW) ? DEFAULT_VIEW : 'classic'
+  return DEFAULT_VIEW
 }

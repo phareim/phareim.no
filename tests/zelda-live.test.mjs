@@ -51,8 +51,8 @@ describe('parseLive', () => {
     assert.deepEqual(Object.keys(art.sprites), ['blob_0'])
     {
       assert.equal(m.parseLive({ format: 1, pack: 'neon-shrine', release: 3, sprites: {} }).views, null)
-      const art = m.parseLive({ format: 1, pack: 'neon-shrine', release: 4, sprites: {}, views: { iso: { params: { bloom: 0.2 } }, bad: { engine: 'x' } } })
-      assert.deepEqual(art.views, { iso: { params: { bloom: 0.2 } } })
+      const art = m.parseLive({ format: 1, pack: 'neon-shrine', release: 4, sprites: {}, views: { paper: { params: { bloom: 0.2 } }, bad: { engine: 'x' } } })
+      assert.deepEqual(art.views, { paper: { params: { bloom: 0.2 } } })
     }
     {
       assert.equal(m.parseLive({ format: 2, pack: 'neon-shrine', sprites: {} }), null)

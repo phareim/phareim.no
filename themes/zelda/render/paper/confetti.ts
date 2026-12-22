@@ -1,9 +1,12 @@
 /**
- * Eventyrland-inspired 3D fluttering cut-paper confetti & paper-scrap bursts (`papir/confetti.ts`).
+ * Eventyrland-inspired 3D fluttering cut-paper confetti + analog cassette-tape ribbon curls (`papir/confetti.ts`).
  *
- * Pooled InstancedMesh of tiny folded coloured paper squares & strips that pop,
- * flutter, tumble in 3D, rest briefly on the paper floor, and step on the 12 fps
- * stop-motion clock for sword hits, bush cuts, pot shatters, chest opens, and enemy poofs.
+ * Dual pooled InstancedMeshes (both `count = 0, visible = false` when idle for zero draw calls):
+ *   1. Folded craft-paper squares/scraps (`MAX_CONFETTI = 240`)
+ *   2. Unspooled curly dark ferric-oxide analog magnetic cassette-tape ribbons with cyan/magenta
+ *      iridescent specular glints (`MAX_RIBBONS = 64`)
+ * Both step on the 12 fps stop-motion beat for sword hits, cassette polarity flips, CRT bursts,
+ * bush cuts, pot shatters, chest opens, and enemy poofs.
  */
 import * as THREE from 'three'
 import { PAPER_PALETTE } from './paperShader'
@@ -21,10 +24,26 @@ export const CONFETTI_PALETTE = [
   '#fff6e0',
 ] as const
 
-export type ConfettiKind = 'hit' | 'spark' | 'leaf' | 'cut' | 'shatter' | 'chest' | 'poof' | 'dust'
+export type ConfettiKind =
+  | 'hit'
+  | 'spark'
+  | 'leaf'
+  | 'cut'
+  | 'shatter'
+  | 'chest'
+  | 'poof'
+  | 'dust'
+  | 'tape'
+  | 'crt'
 
 const MAX_CONFETTI = 240
+const MAX_RIBBONS = 64
 const paletteColors = CONFETTI_PALETTE.map((hex) => new THREE.Color(hex))
+const ribbonPalette = [
+  new THREE.Color('#2c1a24'),
+  new THREE.Color('#24263a'),
+  new THREE.Color('#341c2c'),
+] as const
 const tmpQuery = new THREE.Color()
 
 /**
@@ -91,6 +110,60 @@ function makeConfettiTexture(): THREE.CanvasTexture {
   return tex
 }
 
+/** Paint a curly S-wave unspooled analog magnetic cassette-tape ribbon with iridescent cyan/magenta glints. */
+function makeTapeRibbonTexture(): THREE.CanvasTexture {
+  const w = 32
+  const h = 64
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const g = c.getContext('2d')!
+  g.clearRect(0, 0, w, h)
+
+  // Curly S-loop dark ferric-oxide tape strip
+  g.lineCap = 'round'
+  g.lineWidth = 7
+  g.strokeStyle = '#ffffff' // tinted by dark ferric-oxide instance color
+  g.beginPath()
+  for (let y = 4; y <= h - 4; y += 2) {
+    const t = (y - 4) / (h - 8)
+    const x = w * 0.5 + Math.sin(t * Math.PI * 2.5) * 8.5
+    if (y === 4) g.moveTo(x, y)
+    else g.lineTo(x, y)
+  }
+  g.stroke()
+
+  // Crisp cyan & magenta magnetic-coating specular glint streaks along the curl
+  g.lineWidth = 2
+  g.strokeStyle = '#5cf6ff'
+  g.beginPath()
+  for (let y = 6; y <= h * 0.55; y += 2) {
+    const t = (y - 4) / (h - 8)
+    const x = w * 0.5 + Math.sin(t * Math.PI * 2.5) * 8.5 - 1.5
+    if (y === 6) g.moveTo(x, y)
+    else g.lineTo(x, y)
+  }
+  g.stroke()
+
+  g.strokeStyle = '#ff5fc0'
+  g.beginPath()
+  for (let y = Math.floor(h * 0.45); y <= h - 6; y += 2) {
+    const t = (y - 4) / (h - 8)
+    const x = w * 0.5 + Math.sin(t * Math.PI * 2.5) * 8.5 + 1.5
+    if (y === Math.floor(h * 0.45)) g.moveTo(x, y)
+    else g.lineTo(x, y)
+  }
+  g.stroke()
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.magFilter = THREE.NearestFilter
+  tex.minFilter = THREE.NearestFilter
+  tex.generateMipmaps = false
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.needsUpdate = true
+  return tex
+}
+
 interface Scrap {
   alive: boolean
   x: number
@@ -119,20 +192,51 @@ interface Scrap {
 export interface ConfettiSystem {
   readonly group: THREE.Group
   /**
-   * Spawn a 3D burst of tumbling cut-paper confetti/scraps at world `(x, z)` and elevation `y`.
-   * Matches the shared 3D coordinate system (`x = tileX`, `z = tileY`, `y = liftTiles`).
+   * Spawn a 3D burst of tumbling cut-paper confetti and/or analog cassette-tape ribbon curls
+   * at world `(x, z)` and elevation `y` (`x = tileX`, `z = tileY`, `y = liftTiles`).
    */
   spawn(x: number, z: number, y?: number, color?: string, count?: number, kind?: ConfettiKind): void
-  /** Advance paper physics & flutter; snaps visual transforms to 12 fps stop-motion when `!reducedMotion`. */
+  /** Advance paper & tape-ribbon physics; snaps visual transforms to 12 fps stop-motion when `!reducedMotion`. */
   update(dt: number, reducedMotion?: boolean, groundY?: number): void
-  /** Clear all live scraps immediately (e.g. on map change). */
+  /** Clear all live scraps & tape ribbons immediately (e.g. on map change). */
   clear(): void
   activeCount(): number
   dispose(): void
 }
 
+function makeScrapPool(cap: number, defaultHex: string): Scrap[] {
+  const out: Scrap[] = []
+  for (let i = 0; i < cap; i++) {
+    out.push({
+      alive: false,
+      x: 0,
+      y: -100,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      rx: 0,
+      ry: 0,
+      rz: 0,
+      vrx: 0,
+      vry: 0,
+      vrz: 0,
+      scaleX: 1,
+      scaleY: 1,
+      age: 0,
+      life: 1,
+      gravity: 7,
+      drag: 1.8,
+      flutter: 0.8,
+      phase: 0,
+      color: new THREE.Color(defaultHex),
+    })
+  }
+  return out
+}
+
 /**
- * Create a pooled 3D cut-paper confetti system attached to `fxGroup`.
+ * Create a dual-pooled 3D cut-paper confetti + curly cassette-tape ribbon system attached to `fxGroup`.
  */
 export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
   const group = new THREE.Group()
@@ -156,61 +260,114 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   group.add(mesh)
 
-  const scraps: Scrap[] = []
+  // Secondary pooled instanced mesh for unspooled curly analog cassette-tape ribbons
+  const ribbonGeo = new THREE.PlaneGeometry(0.22, 0.44)
+  const ribbonTex = makeTapeRibbonTexture()
+  const ribbonMat = new THREE.MeshLambertMaterial({
+    map: ribbonTex,
+    alphaTest: 0.3,
+    side: THREE.DoubleSide,
+    emissive: '#1e2c3a',
+    emissiveIntensity: 0.45,
+  })
+  const ribbonMesh = new THREE.InstancedMesh(ribbonGeo, ribbonMat, MAX_RIBBONS)
+  ribbonMesh.castShadow = false
+  ribbonMesh.receiveShadow = true
+  ribbonMesh.frustumCulled = false
+  ribbonMesh.count = 0
+  ribbonMesh.visible = false
+  ribbonMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  group.add(ribbonMesh)
+
+  const scraps = makeScrapPool(MAX_CONFETTI, '#ffd23f')
+  const ribbons = makeScrapPool(MAX_RIBBONS, '#2c1a24')
   const zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0)
   const defaultColor = new THREE.Color('#ffd23f')
 
   for (let i = 0; i < MAX_CONFETTI; i++) {
-    scraps.push({
-      alive: false,
-      x: 0,
-      y: -100,
-      z: 0,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      rx: 0,
-      ry: 0,
-      rz: 0,
-      vrx: 0,
-      vry: 0,
-      vrz: 0,
-      scaleX: 1,
-      scaleY: 1,
-      age: 0,
-      life: 1,
-      gravity: 7,
-      drag: 1.8,
-      flutter: 0.8,
-      phase: 0,
-      color: new THREE.Color('#ffd23f'),
-    })
     mesh.setMatrixAt(i, zeroMatrix)
     mesh.setColorAt(i, defaultColor)
   }
   mesh.instanceMatrix.needsUpdate = true
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
 
+  for (let i = 0; i < MAX_RIBBONS; i++) {
+    ribbonMesh.setMatrixAt(i, zeroMatrix)
+    ribbonMesh.setColorAt(i, ribbonPalette[0])
+  }
+  ribbonMesh.instanceMatrix.needsUpdate = true
+  if (ribbonMesh.instanceColor) ribbonMesh.instanceColor.needsUpdate = true
+
   let cursor = 0
   let live = 0
   let highWater = 0
+
+  let ribCursor = 0
+  let ribLive = 0
+  let ribHighWater = 0
+
   let poseAccum = 0
   const dummy = new THREE.Object3D()
   const tmpColor = new THREE.Color()
 
-  function allocScrap(): { scrap: Scrap; index: number } {
+  function allocPaper(): Scrap {
     for (let n = 0; n < MAX_CONFETTI; n++) {
       const idx = (cursor + n) % MAX_CONFETTI
       if (!scraps[idx]!.alive) {
         cursor = (idx + 1) % MAX_CONFETTI
         if (idx + 1 > highWater) highWater = idx + 1
-        return { scrap: scraps[idx]!, index: idx }
+        return scraps[idx]!
       }
     }
     const idx = cursor
     cursor = (cursor + 1) % MAX_CONFETTI
     highWater = MAX_CONFETTI
-    return { scrap: scraps[idx]!, index: idx }
+    return scraps[idx]!
+  }
+
+  function allocRibbon(): Scrap {
+    for (let n = 0; n < MAX_RIBBONS; n++) {
+      const idx = (ribCursor + n) % MAX_RIBBONS
+      if (!ribbons[idx]!.alive) {
+        ribCursor = (idx + 1) % MAX_RIBBONS
+        if (idx + 1 > ribHighWater) ribHighWater = idx + 1
+        return ribbons[idx]!
+      }
+    }
+    const idx = ribCursor
+    ribCursor = (ribCursor + 1) % MAX_RIBBONS
+    ribHighWater = MAX_RIBBONS
+    return ribbons[idx]!
+  }
+
+  function spawnRibbonCurl(x: number, z: number, y: number, idx: number, energetic: boolean): void {
+    const s = allocRibbon()
+    if (!s.alive) ribLive++
+    s.alive = true
+    s.age = 0
+    const a = Math.random() * Math.PI * 2
+    s.x = x + Math.cos(a) * Math.random() * 0.28
+    s.z = z + Math.sin(a) * Math.random() * 0.28
+    s.y = Math.max(0.12, y + (Math.random() - 0.2) * 0.3)
+
+    const spd = (energetic ? 2.0 : 1.3) + Math.random() * 2.2
+    s.vx = Math.cos(a) * spd
+    s.vz = Math.sin(a) * spd
+    s.vy = (energetic ? 2.6 : 2.1) + Math.random() * 2.0
+    s.gravity = 3.6
+    s.drag = 2.8
+    s.flutter = 2.2
+    s.life = 0.85 + Math.random() * 0.55
+    s.scaleX = 0.8 + Math.random() * 0.45
+    s.scaleY = 0.9 + Math.random() * 0.65
+    s.color.copy(ribbonPalette[idx % ribbonPalette.length]!)
+    s.rx = Math.random() * Math.PI * 2
+    s.ry = Math.random() * Math.PI * 2
+    s.rz = Math.random() * Math.PI * 2
+    s.vrx = (Math.random() - 0.5) * 10
+    s.vry = (Math.random() - 0.5) * 12
+    s.vrz = (Math.random() - 0.5) * 9
+    s.phase = Math.random() * Math.PI * 2
   }
 
   function spawn(
@@ -222,9 +379,23 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
     kind: ConfettiKind = 'hit',
   ): void {
     const baseColor = nearestConfettiColor(color, tmpColor)
-    const n = Math.max(1, Math.min(48, Math.round(count)))
-    for (let i = 0; i < n; i++) {
-      const { scrap: s } = allocScrap()
+    const total = Math.max(1, Math.min(48, Math.round(count)))
+
+    // Determine how many curly analog magnetic cassette-tape ribbons mix into this burst
+    let ribbonCount = 0
+    if (kind === 'tape') ribbonCount = Math.max(1, Math.round(total * 0.85))
+    else if (kind === 'crt') ribbonCount = Math.max(1, Math.round(total * 0.55))
+    else if (kind === 'poof') ribbonCount = Math.max(1, Math.round(total * 0.25))
+    else if (kind === 'hit' || kind === 'shatter') ribbonCount = total >= 6 ? Math.max(1, Math.round(total * 0.2)) : 0
+
+    const paperCount = kind === 'tape' ? Math.max(0, total - ribbonCount) : total - Math.floor(ribbonCount * 0.5)
+
+    for (let r = 0; r < ribbonCount; r++) {
+      spawnRibbonCurl(x, z, y, r, kind === 'crt' || kind === 'hit' || kind === 'shatter')
+    }
+
+    for (let i = 0; i < paperCount; i++) {
+      const s = allocPaper()
       if (!s.alive) live++
       s.alive = true
       s.age = 0
@@ -269,7 +440,6 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
         s.life = 1.0 + Math.random() * 0.65
         s.scaleX = 0.85 + Math.random() * 0.55
         s.scaleY = 0.85 + Math.random() * 0.55
-        // Festive mix of gold & rainbow craft-paper confetti
         s.color.copy(i % 2 === 0 ? paletteColors[2]! : paletteColors[i % paletteColors.length]!)
       } else if (kind === 'poof') {
         const spd = 1.5 + Math.random() * 2.8
@@ -283,6 +453,18 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
         s.scaleX = 0.85 + Math.random() * 0.6
         s.scaleY = 0.85 + Math.random() * 0.6
         s.color.copy(i % 3 === 0 ? paletteColors[8]! : baseColor)
+      } else if (kind === 'crt' || kind === 'tape') {
+        const spd = 1.8 + Math.random() * 3.0
+        s.vx = Math.cos(a) * spd
+        s.vz = Math.sin(a) * spd
+        s.vy = 2.3 + Math.random() * 2.4
+        s.gravity = 5.4
+        s.drag = 2.3
+        s.flutter = 1.5
+        s.life = 0.6 + Math.random() * 0.45
+        s.scaleX = 0.72 + Math.random() * 0.5
+        s.scaleY = 0.72 + Math.random() * 0.5
+        s.color.copy(i % 3 === 0 ? paletteColors[4]! : i % 3 === 1 ? paletteColors[7]! : paletteColors[8]!)
       } else if (kind === 'dust') {
         const spd = 0.6 + Math.random() * 1.1
         s.vx = Math.cos(a) * spd
@@ -296,7 +478,7 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
         s.scaleY = 0.55 + Math.random() * 0.3
         s.color.copy(paletteColors[8]!)
       } else {
-        // 'hit' | 'spark': crisp combat paper-confetti burst
+        // 'hit' | 'spark'
         const spd = 2.2 + Math.random() * 3.4
         s.vx = Math.cos(a) * spd
         s.vz = Math.sin(a) * spd
@@ -318,27 +500,20 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
       s.vrz = (Math.random() - 0.5) * 12
       s.phase = Math.random() * Math.PI * 2
     }
-    // Force immediate visual update on next frame and unhide the instanced mesh
+
     mesh.visible = live > 0
     mesh.count = highWater
+    ribbonMesh.visible = ribLive > 0
+    ribbonMesh.count = ribHighWater
     poseAccum = 1
   }
 
-  function update(dt: number, reducedMotion = false, groundY = 0.06): void {
-    if (live <= 0) {
-      if (mesh.visible) {
-        mesh.visible = false
-        mesh.count = 0
-      }
-      return
-    }
-    const clampedDt = Math.max(0, Math.min(0.05, dt))
-
-    // Integrate physics smoothly every frame only over active range `0 .. highWater`
+  function stepPool(pool: Scrap[], hi: number, clampedDt: number, groundY: number): { active: number; nextHigh: number } {
     let activeNow = 0
     let nextHigh = 0
-    for (let i = 0; i < highWater; i++) {
-      const s = scraps[i]!
+    const floorY = groundY + 0.03
+    for (let i = 0; i < hi; i++) {
+      const s = pool[i]!
       if (!s.alive) continue
       s.age += clampedDt
       if (s.age >= s.life) {
@@ -348,7 +523,6 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
       activeNow++
       nextHigh = i + 1
 
-      const floorY = groundY + 0.03
       if (s.y > floorY || s.vy > 0) {
         const damp = Math.exp(-s.drag * clampedDt)
         s.vx *= damp
@@ -364,7 +538,6 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
 
         if (s.y < floorY) {
           s.y = floorY
-          // Paper settles flat on the ground after touching down
           s.vy = 0
           s.vx *= 0.25
           s.vz *= 0.25
@@ -376,24 +549,14 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
         }
       }
     }
-    live = activeNow
-    highWater = nextHigh
-    if (live === 0) {
-      mesh.count = 0
-      mesh.visible = false
-      return
-    }
+    return { active: activeNow, nextHigh }
+  }
 
-    // Snap rendered instance transforms onto the 12 fps stop-motion beat
-    poseAccum += clampedDt
-    const step = reducedMotion ? 0.16 : 1 / PAPER_PALETTE.defaultPoses
-    if (poseAccum < step) return
-    poseAccum = 0
-
-    for (let i = 0; i < highWater; i++) {
-      const s = scraps[i]!
+  function uploadPool(pool: Scrap[], targetMesh: THREE.InstancedMesh, hi: number): void {
+    for (let i = 0; i < hi; i++) {
+      const s = pool[i]!
       if (!s.alive) {
-        mesh.setMatrixAt(i, zeroMatrix)
+        targetMesh.setMatrixAt(i, zeroMatrix)
         continue
       }
       const rem = Math.max(0, 1 - s.age / s.life)
@@ -402,30 +565,81 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
       dummy.rotation.set(s.rx, s.ry, s.rz)
       dummy.scale.set(s.scaleX * pop, s.scaleY * pop, 1)
       dummy.updateMatrix()
-      mesh.setMatrixAt(i, dummy.matrix)
-      mesh.setColorAt(i, s.color)
+      targetMesh.setMatrixAt(i, dummy.matrix)
+      targetMesh.setColorAt(i, s.color)
     }
-    mesh.count = highWater
-    mesh.visible = true
-    mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    targetMesh.count = hi
+    targetMesh.visible = hi > 0
+    targetMesh.instanceMatrix.needsUpdate = true
+    if (targetMesh.instanceColor) targetMesh.instanceColor.needsUpdate = true
+  }
+
+  function update(dt: number, reducedMotion = false, groundY = 0.06): void {
+    if (live <= 0 && ribLive <= 0) {
+      if (mesh.visible) {
+        mesh.visible = false
+        mesh.count = 0
+      }
+      if (ribbonMesh.visible) {
+        ribbonMesh.visible = false
+        ribbonMesh.count = 0
+      }
+      return
+    }
+    const clampedDt = Math.max(0, Math.min(0.05, dt))
+
+    if (live > 0) {
+      const res = stepPool(scraps, highWater, clampedDt, groundY)
+      live = res.active
+      highWater = res.nextHigh
+    }
+    if (ribLive > 0) {
+      const res = stepPool(ribbons, ribHighWater, clampedDt, groundY)
+      ribLive = res.active
+      ribHighWater = res.nextHigh
+    }
+
+    if (live === 0) {
+      mesh.count = 0
+      mesh.visible = false
+    }
+    if (ribLive === 0) {
+      ribbonMesh.count = 0
+      ribbonMesh.visible = false
+    }
+    if (live === 0 && ribLive === 0) return
+
+    // Snap rendered instance transforms onto the 12 fps stop-motion beat
+    poseAccum += clampedDt
+    const step = reducedMotion ? 0.16 : 1 / PAPER_PALETTE.defaultPoses
+    if (poseAccum < step) return
+    poseAccum = 0
+
+    if (live > 0) uploadPool(scraps, mesh, highWater)
+    if (ribLive > 0) uploadPool(ribbons, ribbonMesh, ribHighWater)
   }
 
   function clear(): void {
-    for (let i = 0; i < highWater; i++) {
-      scraps[i]!.alive = false
-    }
+    for (let i = 0; i < highWater; i++) scraps[i]!.alive = false
+    for (let i = 0; i < ribHighWater; i++) ribbons[i]!.alive = false
     live = 0
     highWater = 0
+    ribLive = 0
+    ribHighWater = 0
     poseAccum = 1
     mesh.count = 0
     mesh.visible = false
+    ribbonMesh.count = 0
+    ribbonMesh.visible = false
   }
 
   function dispose(): void {
     geo.dispose()
     tex.dispose()
     mat.dispose()
+    ribbonGeo.dispose()
+    ribbonTex.dispose()
+    ribbonMat.dispose()
     fxGroup.remove(group)
   }
 
@@ -434,7 +648,7 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
     spawn,
     update,
     clear,
-    activeCount: () => live,
+    activeCount: () => live + ribLive,
     dispose,
   }
 }

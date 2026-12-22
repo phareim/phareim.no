@@ -34,28 +34,12 @@
  */
 import type { EntDef, IsoLandmark, MapDef, Mark, TalkBranch } from '../types'
 import { joinCells } from './cells'
-import { at, cycle, light, prop } from './scenery'
+import { at, prop } from './scenery'
 
 type Npc = Extract<EntDef, { t: 'npc' }>
 const npc = (id: string, look: Npc['look'], talk: TalkBranch[], more: Partial<Npc> = {}): Mark => ({ ent: { t: 'npc', id, look, talk, ...more } })
 const sign = (text: string): Mark => ({ tile: 'S', ent: { t: 'sign', lines: [text] } })
 const foe = (kind: Extract<EntDef, { t: 'enemy' }>['kind'], tile?: Mark['tile']): Mark => (tile ? { tile, ent: { t: 'enemy', kind } } : { ent: { t: 'enemy', kind } })
-
-const RANKS = ['rose', 'pink', 'cyan'] as const
-/** The Delvers' Club's glowstick by a floor's way down: one rank a floor, breathing its colour. */
-const glowstick = (rank: (typeof RANKS)[number], x: number, y: number): IsoLandmark =>
-  prop(`underglow_glowstick_${rank}`, x, y, { lights: [light(rank, 2.6, 0.85, { z: 0.5, anim: 'pulse' })] })
-/** An Upside Grove tree over its root tile 'T': crown on the floor, roots reaching up into the dark. */
-const roots = (x: number, y: number): IsoLandmark => prop('underglow_roots', x + 0.5, y + 0.5, { cover: { x, y, w: 1, h: 1 }, lights: [light('teal', 1.6, 0.45, { z: 1.4, anim: 'pulse' })] })
-/** A ledge's face hanging into the void south of (s), east of (e), or both (se). */
-const ledge = (side: 's' | 'e' | 'se', x: number, y: number): IsoLandmark => prop(`underglow_ledge_${side}`, x + 0.5, y + 0.5)
-/** The ledge faces along a void's north and west edges: the tiles north of a pit run and west of it. */
-function rim(x: number, y: number, w: number, h: number): IsoLandmark[] {
-  const out: IsoLandmark[] = []
-  for (let i = 0; i < w; i++) out.push(ledge('s', x + i, y - 1))
-  for (let j = 0; j < h; j++) out.push(ledge('e', x - 1, y + j))
-  return out
-}
 
 // ======================================================================= underglow1: ECHO LEDGES / THE UPSIDE GROVE
 
@@ -174,31 +158,8 @@ export const UNDERGLOW1: MapDef = {
   // The hollow wall at the east of the rails, once bombed: down into the Heap.
   warps: [{ x: 27, y: 11, w: 1, h: 1, to: 'heap1', entry: 'door' }],
   isoLandmarks: [
-    // The shaft foot: the void the lift hangs over, Rut's lift head on its north lip, the cage half way down.
-    ...rim(4, 4, 4, 3),
-    prop('underglow_lift_wheel', 5.5, 4.0, { motion: cycle(4, 1) }),
-    prop('underglow_lift_cage', 5.5, 4.72, { z: -0.35, lights: [light('gold', 1.8, 0.75, { z: 0.6 })] }),
-    // The rails: two voids under the line, and Bror's camp south of it.
-    ...rim(19, 3, 4, 2), ...rim(25, 3, 4, 2),
-    prop('camp_shelter', 21.3, 7.6),
-    prop('camp_fire', 21.5, 9.0, { ...at(21, 8), motion: cycle(4, 5), lights: [light('fire', 3.2, 0.8, { z: 0.4, anim: 'fire' })] }),
-    prop('camp_tripod', 21.5, 9.0),
-    prop('camp_log', 20.6, 9.6),
-    prop('camp_log', 22.5, 9.5),
-    prop('camp_board_gold', 27.4, 8.2),
-    // The old drift: a void down its middle under the plank bridge, two more either side.
-    ...rim(38, 1, 3, 4), ...rim(38, 7, 3, 4), ...rim(34, 3, 2, 2), ...rim(34, 7, 2, 2), ...rim(43, 3, 2, 2), ...rim(43, 7, 2, 2),
-    // The hanging garden: the north ledge's face over the void, the island's.
-    ...Array.from({ length: 10 }, (_, i) => ledge('s', 1 + i, 14)),
-    ledge('s', 6, 17), ledge('s', 7, 17), ledge('e', 9, 17), ledge('se', 9, 18), ledge('se', 8, 19),
-    roots(1, 13), roots(3, 13), roots(5, 13),
-    // The island is a clump of the grove hanging in the void: its roots hide the post from every side but the ledge's.
-    roots(6, 17), roots(9, 18), roots(8, 19),
-    // The grove.
-    ...([[17, 13], [19, 13], [22, 13], [25, 13], [28, 13], [30, 13], [21, 15], [26, 15], [20, 16], [28, 16], [21, 20], [26, 20], [17, 22], [23, 22], [24, 22], [30, 22]] as const).map(([x, y]) => roots(x, y)),
-    // The root stair: an avenue of roots from the door east, turning north to the stair head and the rose stick.
-    ...([[42, 13], [42, 14], [35, 16], [38, 16], [41, 16], [35, 19], [38, 19], [41, 19], [44, 19]] as const).map(([x, y]) => roots(x, y)),
-    glowstick('rose', 45.45, 14.5),
+    // Bror's camp south of the rails.
+    prop('camp_fire', 21.5, 9.0, at(21, 8)),
   ],
   marks: {
     V: { tile: '>', ent: { t: 'warp', to: 'lumenby', entry: 'deep' } },
@@ -352,31 +313,13 @@ export const UNDERGLOW2: MapDef = {
     [LOW_STAIR, CONSOLES, MASTS],
   ]),
   isoLandmarks: [
-    // The Delvers' rest on the shore: a fire with logs round it by the water, the club's board by the stairs.
-    prop('camp_fire', 9.5, 5.5, { ...at(9, 5), motion: cycle(4, 5), lights: [light('fire', 3, 0.75, { z: 0.4, anim: 'fire' })] }),
-    prop('camp_log', 8.6, 6.1), prop('camp_log', 10.4, 6.0), prop('camp_log', 9.5, 4.7),
-    prop('camp_board_cyan', 4.4, 1.6),
-    // Shards of the glass sea on the shore, in the water and on the far ledge.
+    // The Delvers' rest on the shore, solid shards, and the broadcast dish.
+    prop('camp_fire', 9.5, 5.5, at(9, 5)),
     prop('underglow_shards_0', 3.5, 4.5, at(3, 4)),
     prop('underglow_shards_1', 5.5, 9.5, at(5, 9)),
-    prop('underglow_shards_0', 13.5, 8.5),
-    prop('underglow_shards_1', 18.5, 3.5),
-    prop('underglow_shards_0', 26.5, 2.5),
-    prop('underglow_shards_1', 27.5, 10.5),
     prop('underglow_broadcast_dish', 6.5, 20.5, at(4, 19, 5, 3)),
     prop('underglow_shards_0', 41.5, 8.5, at(41, 8)),
     prop('underglow_shards_1', 37.5, 2.5, at(37, 2)),
-    // The masts: dead, crackling with static, tuned.
-    prop('underglow_mast_0', 34.5, 20.5, { cover: { x: 34, y: 20, w: 1, h: 1 } }),
-    prop('underglow_mast_2', 40.5, 19.5, { cover: { x: 40, y: 19, w: 1, h: 1 }, lights: [light('cyan', 2.4, 0.6, { z: 2.4, anim: 'pulse' })] }),
-    prop('underglow_mast_1', 44.5, 15.5, { cover: { x: 44, y: 15, w: 1, h: 1 }, lights: [light('pink', 2.4, 0.7, { z: 2.4, anim: 'blink' })] }),
-    // The consoles, still lit, talking to nobody.
-    prop('console', 19.5, 13.5, { cover: { x: 19, y: 13, w: 1, h: 1 }, motion: cycle(2, 1.5), lights: [light('cyan', 1.6, 0.6, { z: 0.6 })] }),
-    prop('console', 27.5, 13.5, { cover: { x: 27, y: 13, w: 1, h: 1 }, motion: cycle(2, 1.2), lights: [light('cyan', 1.6, 0.6, { z: 0.6 })] }),
-    prop('console', 18.5, 20.5, { cover: { x: 18, y: 20, w: 1, h: 1 }, motion: cycle(2, 1), lights: [light('cyan', 1.6, 0.6, { z: 0.6 })] }),
-    prop('console', 28.5, 20.5, { cover: { x: 28, y: 20, w: 1, h: 1 }, motion: cycle(2, 1.7), lights: [light('cyan', 1.6, 0.6, { z: 0.6 })] }),
-    // The pink stick by the way down.
-    glowstick('pink', 4.45, 16.5),
   ],
   marks: {
     V: { tile: '>', ent: { t: 'warp', to: 'underglow1', entry: 'down' } },
@@ -497,10 +440,8 @@ const GOLD_VEIN = [
   '################',
 ]
 
-/** A cabinet of the fossil arcade over its 'M' tile, its screen still faintly playing. */
-const cabinet = (x: number, y: number): IsoLandmark => prop('underglow_cabinet', x + 0.5, y + 0.5, { cover: { x, y, w: 1, h: 1 }, lights: [light('gold', 1.5, 0.55, { z: 0.9, dy: 0.4 })] })
 /** One of the herdsman's jukeboxes, grazing; solid where it stands. */
-const jukebox = (x: number, y: number, fps: number): IsoLandmark => prop('machine', x + 0.5, y + 0.5, { ...at(x, y), motion: cycle(3, fps), lights: [light('rose', 1.5, 0.6, { z: 0.6 })] })
+const jukebox = (x: number, y: number): IsoLandmark => prop('machine', x + 0.5, y + 0.5, at(x, y))
 
 export const UNDERGLOW3: MapDef = {
   id: 'underglow3',
@@ -527,20 +468,14 @@ export const UNDERGLOW3: MapDef = {
   // The Geyser: the Sun Below's middle throws the hero all the way up.
   warps: [{ x: 23, y: 20, w: 2, h: 2, to: 'lumenby', entry: 'deep' }],
   isoLandmarks: [
-    ...([[2, 4], [5, 4], [10, 4], [13, 4], [2, 7], [5, 7], [10, 7], [13, 7], [2, 15], [13, 15], [2, 17], [13, 17], [2, 19], [13, 19]] as const).map(([x, y]) => cabinet(x, y)),
-    // The bone road: cabinets grown into the rock, bones in tanks.
-    cabinet(34, 8), cabinet(45, 8),
-    prop('tank', 43.5, 1.5, { ...at(43, 1), motion: cycle(2, 1), lights: [light('cyan', 1.4, 0.5, { z: 0.8 })] }),
-    prop('tank', 44.5, 10.5, { ...at(44, 10), motion: cycle(2, 0.8), lights: [light('cyan', 1.4, 0.5, { z: 0.8 })] }),
-    // The gold vein: torches along it, burning gold with the Sun Below's own root under the floor.
-    ...([[37, 14, 6], [42, 21, 5], [45, 16, 4], [36, 19, 5.5]] as const).map(([x, y, fps]) =>
-      prop('torch', x + 0.5, y + 0.5, { ...at(x, y), motion: cycle(3, fps), lights: [light('gold', 3, 0.8, { z: 0.9, anim: 'fire' })] })),
+    // The bone road: tanks.
+    prop('tank', 43.5, 1.5, at(43, 1)),
+    prop('tank', 44.5, 10.5, at(44, 10)),
+    // The gold vein: torches along it.
+    ...([[37, 14], [42, 21], [45, 16], [36, 19]] as const).map(([x, y]) => prop('torch', x + 0.5, y + 0.5, at(x, y))),
     // The herd.
     prop('underglow_arcade_titan', 23.5, 3.5, at(21, 2, 5, 2)),
-    jukebox(20, 3, 2), jukebox(26, 3, 1.5), jukebox(19, 8, 1), jukebox(27, 7, 2.5), jukebox(24, 9, 1.2),
-    // The Sun Below, and the cyan stick by it.
-    prop('underglow_sun', 24, 21, { motion: cycle(2, 1), lights: [light('gold', 6.5, 0.9, { z: 1.2, anim: 'pulse' }), light('cream', 2.4, 0.8, { z: 0.4 })] }),
-    glowstick('cyan', 24.45, 22.5),
+    jukebox(20, 3), jukebox(26, 3), jukebox(19, 8), jukebox(27, 7), jukebox(24, 9),
   ],
   marks: {
     V: { tile: '>', ent: { t: 'warp', to: 'underglow2', entry: 'down' } },

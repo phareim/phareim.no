@@ -24,10 +24,10 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { WORLD } from './world/index'; export { createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal } from './engine/explore'; export { MAX_HP } from './types'; export { VIEWS } from './views'; export { screenScales } from './render/renderer'; export { renderCorner, cornerShape, cornerLayout, cornerTargets, refusalTag, NUDGE_TAG, STAND_CLEAR, VIEW_NOT_LOADED } from './render/corner'; export { drawHud, drawDialog, hudScale, hudFont, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { mapPageFor, mapPageLayout, landGeometry, atlasBox, targetOnScreen } from './render/mapPage'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
+      contents: `export { WORLD } from './world/index'; export { createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal } from './engine/explore'; export { MAX_HP } from './types'; export { VIEWS } from './views'; export { screenScales } from './render/renderer'; export { renderCorner, cornerShape, cornerLayout, cornerTargets, refusalTag, CASSETTE_TAGS, NUDGE_TAG, STAND_CLEAR, VIEW_NOT_LOADED } from './render/corner'; export { drawHud, drawDialog, hudScale, hudFont, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { mapPageFor, mapPageLayout, landGeometry, atlasBox, targetOnScreen } from './render/mapPage'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
       resolveDir: root, loader: 'ts',
     },
-    bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/iso/view', './render/paper/view'],
+    bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/paper/view'],
   })
   Z = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
 })
@@ -77,9 +77,9 @@ function screenOf(scr, _def, skin) {
 const charted = () => Object.entries(Z.WORLD.maps).filter(([, d]) => Z.charted(d)).map(([id]) => id)
 /** Every charted map, and a room. */
 const MAPS = () => [...charted(), 'hut']
-/** The views of the round a map may be shown in. */
-const viewsOf = id => Z.VIEWS.filter(v => !Z.WORLD.maps[id].views || Z.WORLD.maps[id].views.includes(v.engine))
-const skinOf = view => (view.engine === 'classic' ? Z.NEON_SKIN : Z.HIRES_WINDOW_SKIN)
+/** The unified Paper Theatre view and both Analog Cassette polarities (`SIDE A` / `SIDE B`). */
+const viewsOf = () => Z.VIEWS
+const skinOf = () => Z.HIRES_WINDOW_SKIN
 
 /** A game with the blade on a map; `all`: every land walked into and seen, else only what the entry shows. */
 function game(id, all) {
@@ -199,8 +199,8 @@ function talks() {
 
 describe('the layout matrix', () => {
   it('the corner and the hearts lie on the screen, above the deck and off one another, the buttons big enough to tap', () => {
-    // The widest words the shell puts on the corner's plate (`cornerTag`): a view's name, a refusal, a lesson.
-    const tags = [...Z.VIEWS.map(v => v.name), Z.refusalTag('ISO'), Z.refusalTag('8-BIT'), ...Object.values(Z.NUDGE_TAG), Z.STAND_CLEAR, Z.VIEW_NOT_LOADED]
+    // The widest words the shell puts on the corner's plate (`cornerTag`): cassette sides, refusal, lessons.
+    const tags = [...Object.values(Z.CASSETTE_TAGS), Z.refusalTag('SIDE A'), ...Object.values(Z.NUDGE_TAG), Z.STAND_CLEAR, Z.VIEW_NOT_LOADED]
     const tag = tags.sort((a, b) => Z.textWidth(b) - Z.textWidth(a))[0]
     let seen = 0
     for (const id of MAPS()) {
@@ -219,9 +219,9 @@ describe('the layout matrix', () => {
           for (const b of [...hud.hearts, ...hud.counters]) {
             assert.ok(within(b, scr.safe?.left ?? 0, scr.safe?.top ?? 0, scr.w - (scr.safe?.right ?? 0), g.deckTop ?? scr.h), `${where}: the HUD at ${show(b)}`)
           }
-          // At rest, and with all it can carry: the widest words on its plate.
-          for (const [n, extra] of [{}, { tag }].entries()) {
-            const st = { e: view.engine === 'iso' ? 1 : 0, ...extra }
+          // At rest, and with all it can carry: the widest words on its plate, across both Cassette sides.
+          for (const [n, extra] of [{ side: 'flat' }, { side: 'iso', tag }].entries()) {
+            const st = { e: 0, paper: 1, ...extra }
             const shape = Z.cornerShape(Z.WORLD, s, st)
             const lay = Z.cornerLayout(scr.w, scr.h, g.u, shape, { top: scr.safe?.top ?? 0, right: scr.safe?.right ?? 0 })
             const key = `${n}`

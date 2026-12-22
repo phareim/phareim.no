@@ -1,21 +1,19 @@
 /**
- * The top right corner as one object: the chart is the body and its frame says the view. In the 8-bit view the
- * chart sits in a square, screen-aligned frame; in the isometric view the frame is a 2:1 diamond with stepped
- * pixel edges, and while the view turns it goes through four shapes between. The Sun Prism sits on the corner
- * that becomes the diamond's right tip: the view switch and the day clock. Where there is no chart (a room, a
- * demo) a small piece of glass with a door and the hero stands in its place, beside the gem. The shell
- * (`Zelda.vue`, `stepCorner`) paints it and lays its three buttons over it from `cornerLayout`;
- * `scripts/zelda-lab/corner-sheet.mjs` draws every map and state of it.
+ * The top right corner as one object: a tactile Craft-Paper Cassette J-Card holding the minimap chart (or indoor
+ * doorway stub) with a 45° dog-ear fold, lined J-card index stripe, and an Analog Cassette Reel / A-B Stamp on the
+ * right edge. Clicking/tapping the cassette (or pressing V) flips Cassette Polarity between SIDE A (`'flat'`, Paper
+ * `□` blocks up) and SIDE B (`'iso'`, Neon-CRT `◇` blocks up) right inside Paper Theatre, spinning the dual miniature
+ * tape-reel hubs and flashing `SIDE A` or `SIDE B` on the tag for 1.4 s. On 2D side-view maps (`kind === 'side'`),
+ * the cassette is pinned to `SIDE A`.
  *
  * Units: u is the corner's unit (1 CSS px on a 390 phone, 2 on a 1280 desktop). The art is on a 2 u grid, L, and
  * everything here but `cornerLayout` is in L on one canvas of CORNER_W × CORNER_H: the caller scales a context by
- * 2u and `paintCorner` draws whole px on it. The chart is one L a tile in both views: a window of 40 × 40 tiles
- * about the hero's tile, kept inside the land (a smaller land is centred, ink round it).
+ * 2u and `paintCorner` draws whole px on it. The chart is one L a tile: a window of 40 × 40 tiles about the hero's
+ * tile, kept inside the land (a smaller land is centred, ink round it).
  *
  * Pure but for the context `paintCorner` is handed: `renderCorner` returns the picture as colours.
  */
 import type { GameState, MapDef, ViewSide, World } from '../types'
-import { viewsOf } from '../types'
 import { mapDef, mapInfo } from '../engine/map'
 import { DAY, DAY_LENGTH } from '../engine/day'
 import { glyphAbove, glyphRows, textWidth } from '../../base/pixel/font'
@@ -43,17 +41,18 @@ export const STUB = 24
 const STUB_IN = 25
 export const GEM_W = 12
 export const GEM_H = 14
-/** Per turn step: the frame's chamfer, and how far down the gem has ridden. */
+/** Per turn step (legacy helper for pure geometry callers). */
 const CHAMFER = [17, 14, 10, 7, 3, 0] as const
-const GEM_TOP = [0, 3, 5, 8, 10, 13] as const
-/** Per paper step (0 classic .. 5 paper): how far the origami Sun Sheet glides down the tilted right edge. */
+/** Per paper step (0..5): how far the Cassette A/B stamp glides down the tilted right edge. */
 const GEM_PAPER_TOP = [0, 1, 2, 4, 5, 6] as const
 export const TURN_STEPS = 5
-/** How long the arrival tag and a refusal stand, and a press is lit, in seconds. */
+/** How long the arrival tag and a refusal stand, a Cassette flip tag stands (1.4 s), reels spin, and a press is lit. */
 export const TAG_TIME = 1.6
+export const CASSETTE_TAG_TIME = 1.4
+export const FLIP_SPIN_TIME = 0.45
 export const PRESS_TIME = 0.09
 
-/** Craft-paper material palette for the Paper Theatre corner & MAP page dress. */
+/** Craft-paper & Analog Cassette J-Card palette for the permanent Paper Theatre corner & MAP page dress. */
 export const PAPER_CORNER_COLORS = {
   rim: '#f6efe2',
   flap: '#e8d8bc',
@@ -63,32 +62,29 @@ export const PAPER_CORNER_COLORS = {
   door: '#f0dfc4',
   stubA: '#352342',
   stubB: '#26182c',
+  stripeA: '#e08a4c',
+  stripeB: '#ff4fb8',
+  jcardRule: '#c8b28e',
+  crtRim: '#2ff3ff',
 } as const
 
-const PAPER_RIM_STEPS = ['#2ff3ff', '#9bf0eb', '#d6eee1', PAPER_CORNER_COLORS.rim, PAPER_CORNER_COLORS.rim, PAPER_CORNER_COLORS.rim] as const
-
-/** The paper-fold step for a paper progress value `paper` (0 classic, 1 full Paper Theatre). */
+/** The paper-fold step: permanently full Paper Theatre Craft-Paper J-Card (`TURN_STEPS`). */
 export function paperStep(paper?: number): number {
-  return Math.round(Math.max(0, Math.min(1, paper || 0)) * TURN_STEPS)
+  if (paper === undefined) return TURN_STEPS
+  return Math.round(Math.max(0, Math.min(1, paper)) * TURN_STEPS)
 }
 
-/**
- * How far the picture has turned toward the isometric view, 0–1, from the renderer's turn in radians
- * (`viewState().turn`: the isometric view stands a quarter of a right angle, π/4, from the classic one).
- */
+/** Kept for renderer/shell compatibility: Paper Theatre has zero camera roll (north-up). */
 export function turnAmount(radians: number): number {
   return Math.max(0, Math.min(1, (radians || 0) / (Math.PI / 4)))
 }
 
-/** The shape for a turn amount e (0 the 8-bit view, 1 the isometric one). */
+/** Kept for pure helper compatibility. */
 export function turnStep(e: number): number {
   return Math.round(Math.max(0, Math.min(1, e || 0)) * TURN_STEPS)
 }
 
-/**
- * The frame family, square to diamond: for a step, its width in L (height CHART_TILES) and each row's half width.
- * Every edge runs along an axis or 2:1.
- */
+/** Legacy mask helper retained for pure geometry callers. */
 export function frameMask(step: number): { w: number; h: number; half: number[] } {
   const k = Math.max(0, Math.min(TURN_STEPS, Math.round(step)))
   const w = CHART_TILES + 8 * k
@@ -99,7 +95,7 @@ export function frameMask(step: number): { w: number; h: number; half: number[] 
 
 export type SunPhase = 'stuck' | 'dawn' | 'morning' | 'noon' | 'afternoon' | 'dusk' | 'night'
 
-/** What the gem's window shows, by the day clock (`engine/day.ts`). Null: the Sun Prism is not won, the sun stands still. */
+/** What the day clock shows (`engine/day.ts`). Null: the Sun Prism is not won, the sun stands still. */
 export function sunPhase(daytime: number | null): SunPhase {
   if (daytime === null) return 'stuck'
   const t = ((daytime % DAY_LENGTH) + DAY_LENGTH) % DAY_LENGTH
@@ -112,81 +108,51 @@ export function sunPhase(daytime: number | null): SunPhase {
   return 'dusk'
 }
 
-export type PinName = 'ISO' | '8-BIT'
+export type PinName = 'SIDE A'
 
-/** The one drawing engine a map may be shown in (`MapDef.views`), or null where there is a view to turn to. */
-export function onlyView(def: Pick<MapDef, 'views'> | undefined): 'classic' | 'iso' | null {
-  const all = ['classic', 'iso'] as const
-  const allowed = all.filter(v => !def?.views || def.views.includes(v))
-  return allowed.length === 1 ? allowed[0]! : null
-}
-
-/** A view of the round as the corner needs it: its drawing engine (`views.ts`). */
+/** A view of the round (kept for API compatibility with callers). */
 export interface RoundView { engine: string }
-/** The two built-in views: the round when none is handed in (the lab, the tests). */
-const BUILT_IN: readonly RoundView[] = [{ engine: 'classic' }, { engine: 'iso' }]
 
-/** The views of the round this map may be shown in (`MapDef.views`, by engine). */
-function allowedIn(def: Pick<MapDef, 'views'> & { kind?: MapDef['kind'] } | undefined, round: readonly RoundView[]): RoundView[] {
-  const only = def && viewsOf(def)
-  return round.filter(v => !only || (only as readonly string[]).includes(v.engine))
-}
-
-/** There is a gem at all: the round holds a view to turn to (the studio may take all but one out of it). */
-export function hasGem(round: readonly RoundView[] = BUILT_IN): boolean {
-  return round.length > 1
+/** The Cassette A/B toggle is always present inside Paper Theatre. */
+export function hasGem(_round?: readonly RoundView[]): boolean {
+  return true
 }
 
 /**
- * The name on a pinned gem's plate, or null where it is not pinned: pinned exactly when the round holds a view to
- * turn to but only one of its views is one this map allows (`round`: the live round, `viewList()`; by default the
- * two built-in views).
+ * The name on a pinned cassette's plate, or null where Cassette Polarity can flip freely:
+ * pinned to `SIDE A` on 2D side-view maps (`kind === 'side'`), free on every other map.
  */
-export function pinName(def: Pick<MapDef, 'views'> & { kind?: MapDef['kind'] } | undefined, round: readonly RoundView[] = BUILT_IN): PinName | null {
-  if (!hasGem(round)) return null
-  // A side map is the 8-bit engine's, however many views of it the round holds.
-  if (def?.kind === 'side') return '8-BIT'
-  const allowed = allowedIn(def, round)
-  if (allowed.length !== 1) return null
-  return allowed[0]!.engine === 'iso' ? 'ISO' : '8-BIT'
+export function pinName(def: Pick<MapDef, 'views'> & { kind?: MapDef['kind'] } | undefined, _round?: readonly RoundView[]): PinName | null {
+  return def?.kind === 'side' ? 'SIDE A' : null
 }
 
-/** What a tap on a pinned gem says. */
+/** What a tap on a pinned cassette says. */
 export const refusalTag = (pin: PinName) => `${pin} ONLY HERE`
 /** The first visit's two lessons. */
-export const NUDGE_TAG = { gem: 'TAP GEM: TURN', chart: 'TAP MAP: MENU' } as const
+export const NUDGE_TAG = { gem: 'TAP TAPE: FLIP', chart: 'TAP MAP: MENU' } as const
 
 /**
- * What a tap on a pinned gem says: on the tag, and in the live region for a screen reader. Null where the map allows
- * both views.
+ * What a tap on a pinned cassette says: on the tag, and in the live region for a screen reader. Null where polarity
+ * can flip freely.
  */
-export function oneViewWords(def: Pick<MapDef, 'views'> & { kind?: MapDef['kind'] } | undefined, round: readonly RoundView[] = BUILT_IN): { tag: string; said: string } | null {
+export function oneViewWords(def: Pick<MapDef, 'views'> & { kind?: MapDef['kind'] } | undefined, round?: readonly RoundView[]): { tag: string; said: string } | null {
   const pin = pinName(def, round)
   if (!pin) return null
-  return { tag: refusalTag(pin), said: `${pin === 'ISO' ? 'Isometric' : 'Classic'} only here` }
+  return { tag: refusalTag(pin), said: 'Side A only here' }
 }
 
-/** What the tag says when a view's code did not arrive (offline, a deploy in between), or a view keeps failing. */
+/** What the tag says when Paper Theatre's module failed to load or threw. */
 export const VIEW_NOT_LOADED = 'VIEW NOT LOADED'
 
-/** What the tag says when a turn would raise a block under the hero. */
+/** What the tag says when flipping polarity would raise a block under the hero. */
 export const STAND_CLEAR = 'STAND CLEAR'
-/** The badge's words for the view rule, where there is no isometric picture to say it. */
-export const RULE_TAGS: Readonly<Record<ViewSide, string>> = { flat: '8-BIT', iso: 'ISO' }
 
-/** Short, clear display label for a view in the compact corner look-picker pill (`LookPill.vue`). */
-export function lookLabel(view: { id: string; name: string; engine: string }): string {
-  if (view.id === 'classic' && view.name === 'CLASSIC') return '8-BIT'
-  if (view.id === 'iso' && view.name === 'ISOMETRIC') return '16-BIT'
-  if (view.id === 'paper' && view.name === 'PAPER') return 'PAPER'
-  return view.name
-}
+/** Analog Cassette Polarity labels: `SIDE A` (`'flat'`, Paper `□`) ↔ `SIDE B` (`'iso'`, Neon-CRT `◇`). */
+export const CASSETTE_TAGS: Readonly<Record<ViewSide, string>> = { flat: 'SIDE A', iso: 'SIDE B' }
+/** Alias kept for backward compatibility with existing callers/tests. */
+export const RULE_TAGS: Readonly<Record<ViewSide, string>> = CASSETTE_TAGS
 
-/**
- * How lit the HTML that changes dress beside the canvas is across a turn (the page's hint, the deck's pictures): it
- * goes out before the flip at e = 0.5 and comes back after it, as the canvas HUD does. (The corner itself wears one
- * dress and never fades.)
- */
+/** Chrome alpha helper (always opaque in unified Paper Theatre). */
 export function chromeAlpha(e: number): number {
   return Math.min(1, Math.abs(e - 0.5) / 0.2)
 }
@@ -220,24 +186,27 @@ export function backStep(ms: number, from: 0 | 1 | 2 | 3 | 4, reduced: boolean):
 export interface CornerShape {
   /** There is a chart (`hasChart`); else the stub. */
   chart: boolean
-  e: number
-  /** How far the frame has folded into the Paper Theatre craft-paper dress (0 classic/iso, 1 full paper). */
+  /** Retained for caller compatibility; Craft-Paper J-Card always stays north-up (`step = 0`). */
+  e?: number
+  /** Retained for caller compatibility; Craft-Paper J-Card is permanently full (`paperStep = TURN_STEPS`). */
   paper?: number
-  /** The gem pinned to the one view the map allows (`pinName`). */
+  /** The cassette pinned on `kind === 'side'` maps (`pinName`). */
   pinned: PinName | null
-  /** There is a gem (`hasGem`: the round holds more than one view). None given: there is. */
+  /** There is a cassette toggle (`hasGem`). Defaults to true. */
   gem?: boolean
   /** The words on the plate under the chart. */
   tag?: string | null
+  /** Active Analog Cassette polarity (`'flat'` = SIDE A, `'iso'` = SIDE B). */
+  side?: ViewSide
 }
 
 export interface Parts {
   step: number
-  /** Paper-fold step 0..TURN_STEPS (active when `step === 0`). */
+  /** Always `TURN_STEPS` (5) for the permanent Craft-Paper Cassette J-Card. */
   paperStep: number
-  /** The frame without its ring: the current shape's box, or the stub's. */
+  /** The frame without its ring: the J-Card trapezoid, or the indoor stub. */
   frame: Box
-  /** Null where the round holds one view only: no gem, no plate. */
+  /** The Analog Cassette A/B Stamp on the right edge. */
   gem: Box | null
   chain: Box | null
   plate: Box | null
@@ -255,18 +224,19 @@ interface FrameSpans {
   left: number[]
   /** Right column (exclusive) relative to `frame.x`, per row `0..h-1`. */
   right: number[]
-  /** Top-edge perspective inset (L) when in paper mode (0 otherwise). */
+  /** Top-edge perspective inset (L). */
   inset: number
-  /** Top-left folded dog-ear corner size in L (0 when flat). */
+  /** Top-left folded dog-ear corner size in L. */
   fold: number
 }
 
-/** Per-row horizontal spans `[left, right)` of the frame (or indoor stub) for any `(step, paperStep)`. */
+/** Per-row horizontal spans `[left, right)` of the Craft-Paper Cassette J-Card trapezoid (or indoor stub). */
 function frameSpans(parts: Parts, chart: boolean): FrameSpans {
+  const p = parts.paperStep
   if (!chart) {
     const h = STUB
     const w = STUB
-    const fold = parts.paperStep > 0 ? Math.min(5, parts.paperStep + 1) : 0
+    const fold = Math.min(5, p + 1)
     const left: number[] = []
     const right: number[] = []
     for (let j = 0; j < h; j++) {
@@ -277,20 +247,7 @@ function frameSpans(parts: Parts, chart: boolean): FrameSpans {
     }
     return { w, h, left, right, inset: 0, fold }
   }
-  if (parts.step > 0 || parts.paperStep === 0) {
-    const mask = frameMask(parts.step)
-    const halfW = mask.w / 2
-    return {
-      w: mask.w,
-      h: mask.h,
-      left: mask.half.map(r => halfW - r),
-      right: mask.half.map(r => halfW + r),
-      inset: 0,
-      fold: 0,
-    }
-  }
-  // Paper Theatre tilted diorama trapezoid sheet with 45° top-left dog-ear fold!
-  const p = parts.paperStep
+  // Permanent Craft-Paper Cassette J-Card trapezoid sheet with 45° top-left dog-ear fold.
   const w = CHART_TILES + 2 * p
   const h = CHART_TILES
   const inset = Math.round(p * 1.4)
@@ -307,23 +264,21 @@ function frameSpans(parts: Parts, chart: boolean): FrameSpans {
 }
 
 export function cornerParts(sh: CornerShape): Parts {
-  const step = turnStep(sh.e)
-  const pStep = step === 0 ? paperStep(sh.paper) : 0
-  const w = sh.chart ? (step > 0 ? frameMask(step).w : CHART_TILES + 2 * pStep) : STUB
+  const step = 0
+  const pStep = TURN_STEPS
+  const w = sh.chart ? CHART_TILES + 2 * pStep : STUB
   const h = sh.chart ? CHART_TILES : STUB
   const frame: Box = { x: sh.chart ? XR - w : XR - STUB_IN - STUB, y: Y0, w, h }
   const gem: Box | null = sh.gem === false ? null : {
     x: XR - GEM_W,
-    y: sh.chart ? Y0 + (step > 0 ? GEM_TOP[step]! : GEM_PAPER_TOP[pStep]!) : Y0 + STUB / 2 - GEM_H / 2,
+    y: sh.chart ? Y0 + GEM_PAPER_TOP[pStep]! : Y0 + STUB / 2 - GEM_H / 2,
     w: GEM_W,
     h: GEM_H,
   }
   let chain: Box | null = null
   let plate: Box | null = null
-  // The plate hangs where it is free of the glass: from the diamond's tip, or beside the stub. In the square and
-  // the shapes between the gem sits on the glass, and a target over it and a plate would leave the chart no room
-  // for a thumb: the gem shows it is pinned by its dull facets there, and a press says so on the tag.
-  if (gem && sh.pinned && (!sh.chart || step === TURN_STEPS)) {
+  // Beside an indoor/side stub (no chart), a pinned cassette hangs its `SIDE A` plate cleanly below it.
+  if (gem && sh.pinned && !sh.chart) {
     const pw = textWidth(sh.pinned) + 6
     chain = { x: XR - 7, y: gem.y + GEM_H, w: 2, h: 4 }
     plate = { x: XR - pw, y: gem.y + GEM_H + 4, w: pw, h: PLATE_H }
@@ -331,10 +286,9 @@ export function cornerParts(sh: CornerShape): Parts {
   let tag: Box | null = null
   if (sh.tag) {
     const tw = Math.min(CORNER_W - 2, textWidth(sh.tag) + 6)
-    const paperDrop = pStep >= 3 ? 2 : pStep > 0 ? 1 : 0
+    const paperDrop = 2
     let y = frame.y + frame.h + 2 + paperDrop
     if (plate) y = Math.max(y, plate.y + plate.h + 1)
-    // Beside the stub it hangs as low as under a chart: a room's counters, drawn large on a phone, reach under it higher up.
     if (!sh.chart) y = Math.max(y, Y0 + CHART_TILES + 2)
     tag = { x: XR - tw, y, w: tw, h: PLATE_H }
   }
@@ -381,7 +335,7 @@ const TARGET = 44
 export interface CornerLayout {
   u: number
   step: number
-  /** Paper-fold step 0..TURN_STEPS. */
+  /** Always `TURN_STEPS` (5) for the permanent Craft-Paper Cassette J-Card. */
   paperStep: number
   /** Where the canvas lies: CORNER_W × CORNER_H L, 2u CSS px each. */
   canvas: Box
@@ -394,9 +348,9 @@ export interface CornerLayout {
   poly: Array<[number, number]>
   /** The stub's box with its ring, where there is no chart. */
   stub: Box | null
-  /** The gem's art; null where the round holds one view only. */
+  /** The Cassette A/B stamp's art box. */
   gem: Box | null
-  /** The gem's target, above the menu's: where the two overlap the gem wins. Covers a pinned gem's plate. Null with no gem. */
+  /** The Cassette A/B stamp's touch target, above the menu's: where the two overlap the cassette wins. */
   gemHit: Box | null
   plate: Box | null
   tag: Box | null
@@ -408,7 +362,6 @@ export interface CornerLayout {
 export function cornerLayout(viewW: number, viewH: number, u: number, state: CornerShape, safe: { top?: number; right?: number } = {}): CornerLayout {
   void viewH
   const eps = 1e-6
-  // The frame's right edge and top, in u.
   const right = Math.floor((viewW - CORNER_MARGIN - (safe.right ?? 0)) / u + eps)
   const top = Math.ceil((CORNER_MARGIN + (safe.top ?? 0)) / u - eps)
   const ox = right - XR * 2
@@ -421,9 +374,6 @@ export function cornerLayout(viewW: number, viewH: number, u: number, state: Cor
   const x1 = Math.max(...rows.map(r => r.x1))
   const menu = of({ x: x0, y: rows[0]!.y, w: x1 - x0, h: rows.length })
   const poly = polygonOf(rows).map(([x, y]) => [(ox + x * 2) * u, (oy + y * 2) * u] as [number, number])
-  // The gem's target: 44 × 44 u about the gem, reaching a little past the frame where the margin has room, never
-  // above the corner's top; down over the plate when the gem is pinned, and left over all of it (the plate is the
-  // gem's, and wider than its target).
   const edge = Math.min(right + 8, Math.floor(viewW / u + eps))
   let gemHit: Box | null = null
   if (parts.gem) {
@@ -450,9 +400,8 @@ export function cornerLayout(viewW: number, viewH: number, u: number, state: Cor
 }
 
 /**
- * The three buttons over the picture, from a layout: the chart's (the map, shaped as the frame), the pause chip (on
- * screen only where there is no chart: then it is the stub) and the gem's. `map` or `pause` is always there, so the
- * menu can always be reached by a touch.
+ * The three buttons over the picture, from a layout: the chart's (the map, shaped as the J-Card trapezoid),
+ * the pause chip (indoors/side maps where there is no chart), and the Cassette A/B toggle.
  */
 export function cornerTargets(lay: CornerLayout): { map: Box | null; clip: string | null; pause: Box | null; view: Box | null } {
   const m = lay.menu
@@ -460,37 +409,17 @@ export function cornerTargets(lay: CornerLayout): { map: Box | null; clip: strin
   return { map: lay.chart ? m : null, clip, pause: lay.chart ? null : m, view: lay.gemHit }
 }
 
-export interface LookPillAnchor {
-  /** Right edge of the pill in viewport CSS px (aligned to the corner frame's right edge). */
-  rightEdgePx: number
-  /** Top edge of the pill in viewport CSS px (directly below the frame, backing lip, or pinned plate). */
-  topPx: number
-  /** Maximum width in CSS px so the expanded segmented bar stays inside the viewport's left margin. */
-  maxWidthPx: number
-}
-
-/**
- * Where the compact view-picker pill (`LookPill.vue`) sits below the top-right corner, in viewport CSS px.
- * Right-aligned to the frame's right edge and clear of the ink ring, paper backing sheet, pinned plate, and
- * (indoors on narrow screens) the top-left HUD counters. Pure.
- */
-export function lookPillAnchor(lay: CornerLayout, viewW: number): LookPillAnchor {
-  const rightEdgePx = lay.canvas.x + XR * 2 * lay.u
-  const paperDrop = lay.paperStep >= 3 ? 2 : lay.paperStep > 0 ? 1 : 0
-  const baseL = lay.chart || viewW < 640 ? Y0 + CHART_TILES + 2 + paperDrop : Y0 + STUB + 2 + paperDrop
-  let topPx = lay.canvas.y + baseL * 2 * lay.u
-  if (lay.plate) topPx = Math.max(topPx, lay.plate.y + lay.plate.h + 2 * lay.u)
-  const maxWidthPx = Math.max(120, Math.floor(rightEdgePx - CORNER_MARGIN))
-  return { rightEdgePx, topPx, maxWidthPx }
-}
-
 // ---- the painter ---------------------------------------------------------------------------------------------
 
 export interface CornerState {
-  /** The view's turn: 0 the 8-bit view, 1 the isometric one. */
-  e: number
-  /** How far the view has folded into Paper Theatre (0 classic/iso, 1 full paper). */
+  /** Retained for caller compatibility (ignored; J-Card is always north-up). */
+  e?: number
+  /** Retained for caller compatibility (J-Card is permanently Paper Theatre). */
   paper?: number
+  /** Active Analog Cassette polarity (`'flat'` = SIDE A, `'iso'` = SIDE B). Defaults to `s.view`. */
+  side?: ViewSide
+  /** Miniature tape-reel spoke phase (0..3) while flipping between SIDE A and SIDE B. */
+  reel?: number
   /** Seconds, for the hero's blink. */
   time?: number
   reduced?: boolean
@@ -499,99 +428,147 @@ export interface CornerState {
   focus?: 'chart' | 'gem' | null
   /** The first visit's ring, and its tag. */
   nudge?: 'gem' | 'chart' | null
-  /** The words on the plate: the area's name (`areaTag`), a refusal (`refusalTag`) or a view's name. */
+  /** The words on the plate: the area's name (`areaTag`), `SIDE A` / `SIDE B`, or a refusal. */
   tag?: string | null
   /** `awayStep`. */
   away?: 0 | 1 | 2 | 3 | 4
-  /** The live round of views (`viewList()`): with one view there is no gem; the gem is pinned where this map allows one of them only. None given: the two built-in views. */
+  /** Retained for caller compatibility. */
   round?: readonly RoundView[]
-  /** A room played flat on its chart covers the picture (`chartRoom.ts`): the shell hands in `e` 0, and nothing is pinned or named. */
+  /** A room played flat on its chart covers the picture (`chartRoom.ts`). */
   flat?: boolean
-  /**
-   * The view rule on its own: on a map with view blocks where the isometric picture cannot be had, the Prism turns
-   * the rule alone and a badge beside the corner says which is on (`RULE_TAGS`). Null: no badge.
-   */
+  /** Optional explicit polarity badge beside the corner (e.g. unit tests); in play the Cassette stamp itself shows A/B. */
   rule?: ViewSide | null
 }
 
-/** The corner's five colours: Neon Coast, which are the classic HUD skin's own, so a skin may be handed in. */
+/** The corner's five accent colours: Neon Coast, matching the HUD skin. */
 export type CornerSkin = Pick<HudSkin, 'outline' | 'cool' | 'hot' | 'prize' | 'dim'>
 export const CORNER_SKIN: CornerSkin = { outline: '#0b0616', cool: '#2ff3ff', hot: '#ff2fa0', prize: '#ffd23f', dim: '#b9a8d9' }
 
-const INK2 = '#1d1236'
 const WHITE = '#f2e9ff'
 const PRESS = '#ffffff'
 const QUIET = '#6a5aa8'
 
 /** The shape the corner takes for a game and a state. */
-export function cornerShape(world: World, s: GameState, st: CornerState): CornerShape {
+export function cornerShape(world: World, s: GameState, st: CornerState = {}): CornerShape {
   const chart = hasChart(world, s)
-  const round = st.round ?? BUILT_IN
-  // (With a rule to turn there is a gem to turn it by, whatever the round holds.)
-  return { chart, e: st.e, ...(st.paper ? { paper: st.paper } : {}), gem: hasGem(round) || !!st.rule, pinned: st.flat ? null : pinName(mapDef(world, s.map.id), round), tag: st.tag ?? (st.nudge ? NUDGE_TAG[st.nudge] : null) }
+  const side = st.side ?? s.view
+  return {
+    chart,
+    e: 0,
+    paper: 1,
+    gem: hasGem(st.round),
+    pinned: st.flat ? null : pinName(mapDef(world, s.map.id), st.round),
+    tag: st.tag ?? (st.nudge ? NUDGE_TAG[st.nudge] : null),
+    side,
+  }
 }
 
 /**
- * The Sun Prism, 12 × 14 L, with a square face in the 8-bit view, a diamond one in the isometric view,
- * and a folded craft-paper / origami Sun Sheet (`paper`) with a top-right dog-ear corner & stacked backing lip
- * in the Paper Theatre view. `K` ink, `W` lit face, `V` body, `D` shadow/backing, `C` accent/folded flap,
- * `#` the 6 × 6 window the sun is in.
+ * The Analog Cassette Cartridge / A-B Stamp (12 × 14 L):
+ * - `sideA` (`'flat'`): warm cream/kraft cardstock cassette shell with amber J-card header stripe,
+ *   crisp square `□` Paper-block cutout, and dual miniature tape-reel hubs in a dark oxide tape window.
+ * - `sideB` (`'iso'`): dark CRT-bezel cassette shell with neon magenta header stripe, glowing cyan
+ *   diamond `◇` CRT-block cutout, and dual miniature phosphor-accented tape-reel hubs.
+ *
+ * Legend: `K` ink, `C` J-card stripe, `W` label faceplate, `G` polarity glyph (`□` / `◇`), `#` living sun-tint
+ * core, `V` divider/housing, `T` ferric-oxide tape window, `D` pinch-roller base.
  */
-export const GEM_ART = {
-  square: [
-    '..KKKKKKKK..',
-    '.KWWWWWWCCK.',
-    'KWWKKKKKKCCK',
-    'KWK######KCK',
-    'KWK######KCK',
-    'KWK######KCK',
-    'KVK######KDK',
-    'KVK######KDK',
-    'KVK######KDK',
-    'KVVKKKKKKDDK',
-    'KVVVVDDDDDDK',
-    '.KVVVDDDDDK.',
-    '..KKVDDDKK..',
-    '....KKKK....',
-  ],
-  diamond: [
-    '.....KK.....',
-    '....KWCK....',
-    '...KWWCCK...',
-    '..KWWKKCCK..',
-    '.KWWK##KCCK.',
-    '.KWK####KCK.',
-    'KWK######KCK',
-    'KVK######KDK',
-    '.KVK####KDK.',
-    '.KVVK##KDDK.',
-    '..KVVKKDDK..',
-    '...KVVDDK...',
-    '....KVDK....',
-    '.....KK.....',
-  ],
-  paper: [
-    '.KKKKKKKK...',
-    'KWWWWWWKCK..',
-    'KWWWWWWKCCK.',
-    'KWKKKKKKKKKK',
-    'KWK######KVK',
-    'KWK######KVK',
-    'KWK######KVK',
-    'KWK######KVK',
-    'KWK######KVK',
-    'KWK######KVK',
-    'KWKKKKKKKKVK',
+export const CASSETTE_ART = {
+  sideA: [
+    '.KKKKKKKKKK.',
+    'KCCCCCCCCCCK',
+    'KWWGGGGGGWWK',
+    'KWWGKKKKGWWK',
+    'KWWGK##KGWWK',
+    'KWWGKKKKGWWK',
+    'KWWGGGGGGWWK',
     'KVVVVVVVVVVK',
-    '.KDDDDDDDDKK',
-    '..KKKKKKKKK.',
+    'KVKTTTTTTKVK',
+    'KVTTTTTTTTVK',
+    'KVTTTTTTTTVK',
+    'KVTTTTTTTTVK',
+    'KDDKKKKKKDDK',
+    '.KKKKKKKKKK.',
+  ],
+  sideB: [
+    '.KKKKKKKKKK.',
+    'KCCCCCCCCCCK',
+    'KWWKKGGKKWWK',
+    'KWWKGKKGKWWK',
+    'KWWGK##KGWWK',
+    'KWWKGKKGKWWK',
+    'KWWKKGGKKWWK',
+    'KVVVVVVVVVVK',
+    'KVKTTTTTTKVK',
+    'KVTTTTTTTTVK',
+    'KVTTTTTTTTVK',
+    'KVTTTTTTTTVK',
+    'KDDKKKKKKDDK',
+    '.KKKKKKKKKK.',
   ],
 } as const
 
-const GEM_LIT = { K: '#0b0616', W: '#e8d8ff', V: '#9a4ff0', D: '#54259e', C: '#2ff3ff' }
-const GEM_DULL = { K: '#0b0616', W: '#b9a8d9', V: '#6a5aa8', D: '#3a2a70', C: '#8a7ab8' }
-const GEM_PAPER_LIT = { K: PAPER_CORNER_COLORS.ink, W: PAPER_CORNER_COLORS.rim, V: PAPER_CORNER_COLORS.flap, D: PAPER_CORNER_COLORS.back, C: '#ffd23f' }
-const GEM_PAPER_DULL = { K: PAPER_CORNER_COLORS.ink, W: '#cfc4b4', V: '#a89c8c', D: '#7d7266', C: '#b8a88e' }
+/** Backward-compatible export aliasing the cassette faces (`paper`/`square` -> Side A, `diamond` -> Side B). */
+export const GEM_ART = {
+  sideA: CASSETTE_ART.sideA,
+  sideB: CASSETTE_ART.sideB,
+  paper: CASSETTE_ART.sideA,
+  square: CASSETTE_ART.sideA,
+  diamond: CASSETTE_ART.sideB,
+} as const
+
+const CASSETTE_SIDE_A_LIT = {
+  K: PAPER_CORNER_COLORS.ink,
+  C: PAPER_CORNER_COLORS.stripeA,
+  W: PAPER_CORNER_COLORS.rim,
+  G: '#128fa8',
+  V: PAPER_CORNER_COLORS.flap,
+  D: PAPER_CORNER_COLORS.back,
+  T: '#1d1224',
+  R: PAPER_CORNER_COLORS.back,
+  S: '#fff6e5',
+}
+const CASSETTE_SIDE_A_DULL = {
+  K: PAPER_CORNER_COLORS.ink,
+  C: '#9b8b78',
+  W: '#cfc4b4',
+  G: '#6f7c86',
+  V: '#a89c8c',
+  D: '#7d7266',
+  T: '#1d1522',
+  R: '#8a8076',
+  S: '#cfc4b4',
+}
+const CASSETTE_SIDE_B_LIT = {
+  K: PAPER_CORNER_COLORS.ink,
+  C: PAPER_CORNER_COLORS.stripeB,
+  W: '#1b1136',
+  G: '#2ff3ff',
+  V: '#3b2566',
+  D: '#241448',
+  T: '#12081e',
+  R: '#7c56b8',
+  S: '#6ffaff',
+}
+const CASSETTE_SIDE_B_DULL = {
+  K: PAPER_CORNER_COLORS.ink,
+  C: '#82567a',
+  W: '#2a2240',
+  G: '#6f8ea0',
+  V: '#4c3e68',
+  D: '#352a4c',
+  T: '#161020',
+  R: '#685b80',
+  S: '#9ab0be',
+}
+
+/** 4 rotation steps for the opposing bright spoke teeth around a 3×3 miniature cassette reel hub. */
+const REEL_SPOKES: ReadonlyArray<ReadonlyArray<readonly [number, number]>> = [
+  [[1, 0], [1, 2]], // vertical
+  [[2, 0], [0, 2]], // slash
+  [[0, 1], [2, 1]], // horizontal
+  [[0, 0], [2, 2]], // backslash
+]
 
 const SKY: Record<SunPhase, string> = { stuck: '#b01874', dawn: '#ff7ab8', morning: '#1a9fc4', noon: '#1a9fc4', afternoon: '#1a9fc4', dusk: '#b01874', night: '#120a30' }
 /** Where the sun is in the 6 × 6 window: the left column of a half sun on the horizon, or the top left of a whole one. */
@@ -601,7 +578,7 @@ const SUN: Record<SunPhase, { half: boolean; x: number; y: number } | null> = {
   night: null,
 }
 
-/** The colour of the window's px (x, y), 0–5 each way. */
+/** The colour of the sun-clock window's px (x, y), 0–5 each way. */
 export function windowInk(phase: SunPhase, x: number, y: number): string {
   if (y >= 4) return phase === 'night' ? '#241454' : '#3a1c70'
   const sun = SUN[phase]
@@ -666,7 +643,7 @@ export interface ChartWindow {
   /** The tile at the window's middle (its corner nearest the frame's centre). */
   wx: number
   wy: number
-  /** The hero shows whole there, clear of the gem and its plate (false only where no window can). */
+  /** The hero shows whole there, clear of the cassette and dog-ear fold (false only where no window can). */
   fits: boolean
 }
 
@@ -676,21 +653,18 @@ function clampAxis(hero: number, size: number): number {
   return size <= CHART_TILES ? Math.floor(size / 2) : Math.max(half, Math.min(size - half, Math.floor(hero)))
 }
 
-/** The projection of a turn step, from tiles about the window's middle to px about the frame's, and back. */
+/** North-up chart projection (plus legacy turn steps retained for pure callers). */
 export function chartProjection(step: number) {
   const e = step / TURN_STEPS
   const det = 1 - 0.5 * e + 0.5 * e * e
   return {
-    /** The px (from the frame's middle) of the tile `i`, `j` from the window's. */
     to(i: number, j: number): [number, number] {
       if (step === 0) return [i, j]
-      // The diamond's own lattice: every tile has exactly one px, and every px one tile.
       if (step === TURN_STEPS) return [i - j, Math.floor((i + j) / 2)]
       const x = i + 0.5
       const y = j + 0.5
       return [Math.floor(x - e * y), Math.floor(0.5 * e * x + (1 - 0.5 * e) * y)]
     },
-    /** The tile (from the window's middle) under the px `u`, `v` from the frame's. */
     from(u: number, v: number): [number, number] {
       if (step === 0) return [u, v]
       if (step === TURN_STEPS) {
@@ -704,7 +678,7 @@ export function chartProjection(step: number) {
   }
 }
 
-/** The glass of a shape: the px inside the frame's edge. */
+/** The glass of the J-Card frame: the px inside the cardstock rim. */
 function glassOf(parts: Parts): (x: number, y: number) => boolean {
   const f = parts.frame
   const spans = frameSpans(parts, true)
@@ -720,14 +694,12 @@ function glassOf(parts: Parts): (x: number, y: number) => boolean {
 
 const meets = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
-/** What of the chart lies under the gem, its plate, or the paper dog-ear fold: nothing is marked there. */
+/** What of the chart lies under the cassette stamp, its plate, or the paper dog-ear fold: nothing is marked there. */
 function covered(parts: Parts): Box[] {
   const grow = (b: Box): Box => ({ x: b.x - 1, y: b.y - 1, w: b.w + 2, h: b.h + 2 })
   const out: Box[] = [...(parts.gem ? [grow(parts.gem)] : []), ...(parts.plate ? [grow(parts.plate)] : [])]
-  if (parts.paperStep > 0) {
-    const spans = frameSpans(parts, true)
-    out.push({ x: parts.frame.x + spans.inset, y: parts.frame.y, w: spans.fold + 2, h: spans.fold + 2 })
-  }
+  const spans = frameSpans(parts, true)
+  out.push({ x: parts.frame.x + spans.inset, y: parts.frame.y, w: spans.fold + 2, h: spans.fold + 2 })
   return out
 }
 
@@ -739,24 +711,21 @@ function clear(glass: (x: number, y: number) => boolean, over: Box[], x: number,
 }
 
 /**
- * The window on the land for a shape: about the hero's tile (the same tile the hero's mark and the shell's repaint
- * go by), kept inside the land. Where that would put the hero under the gem or its plate, or in a tip of the frame
- * (a land's corner), the window moves on past the land's edge, as little as will show the hero whole: the search
- * widens until it finds such a window.
+ * The window on the land for the J-Card frame: about the hero's tile, kept inside the land, nudged minimally if the
+ * hero would otherwise fall under the Cassette stamp or the dog-ear fold.
  */
 export function chartWindow(size: { w: number; h: number }, hero: { x: number; y: number }, shape: CornerShape): ChartWindow {
   const parts = cornerParts({ ...shape, chart: true })
   const glass = glassOf(parts)
   const over = covered(parts)
-  const proj = chartProjection(parts.step)
+  const proj = chartProjection(0)
   const cx = parts.frame.x + parts.frame.w / 2
   const cy = parts.frame.y + parts.frame.h / 2
   const hx = Math.floor(hero.x)
   const hy = Math.floor(hero.y)
   const wx = clampAxis(hero.x, size.w)
   const wy = clampAxis(hero.y, size.h)
-  const wide = parts.step >= 3 ? 4 : 3
-  // The hero and the ink round them (the nose may overhang).
+  const wide = 3
   const fits = (x: number, y: number) => {
     const [u, v] = proj.to(hx - x, hy - y)
     return clear(glass, over, cx + u - Math.floor((wide - 1) / 2) - 1, cy + v - 2, wide + 2, 5)
@@ -769,7 +738,6 @@ export function chartWindow(size: { w: number; h: number }, hero: { x: number; y
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
         const to = proj.to(hx - wx - dx, hy - wy - dy)
-        // The hero's mark moves as little as can be, then the window.
         const c = ((to[0] - from[0]) ** 2 + (to[1] - from[1]) ** 2) * 100 + dx * dx + dy * dy
         if (c < cost && fits(wx + dx, wy + dy)) { cost = c; best = { wx: wx + dx, wy: wy + dy, fits: true } }
       }
@@ -785,15 +753,15 @@ const tabInk = (world: World) => (to: string) => {
 }
 
 /** Paint the folded-down top-left dog-ear paper triangle flap + crease + 1 L cast shadow. */
-function paintDogEar(B: Buf, f: Box, spans: FrameSpans, pStep: number, pressed: boolean) {
+function paintDogEar(B: Buf, f: Box, spans: FrameSpans, pressed: boolean) {
   if (spans.fold <= 0) return
   const xCorner = f.x + spans.inset
   const foldRight = xCorner + spans.fold
   const foldBot = f.y + spans.fold
-  const flapFill = pressed ? PRESS : pStep >= 3 ? PAPER_CORNER_COLORS.flap : '#c8e4e6'
-  const flapHi = pressed ? PRESS : pStep >= 3 ? PAPER_CORNER_COLORS.rim : '#e6f7f8'
-  const creaseCol = pStep >= 3 ? PAPER_CORNER_COLORS.crease : '#7ba6b4'
-  const shadowCol = pStep >= 3 ? PAPER_CORNER_COLORS.ink : '#0b0616'
+  const flapFill = pressed ? PRESS : PAPER_CORNER_COLORS.flap
+  const flapHi = pressed ? PRESS : PAPER_CORNER_COLORS.rim
+  const creaseCol = PAPER_CORNER_COLORS.crease
+  const shadowCol = PAPER_CORNER_COLORS.ink
   for (let j = 1; j <= spans.fold; j++) {
     const y = f.y + j
     const lx = f.x + spans.left[j]!
@@ -804,50 +772,53 @@ function paintDogEar(B: Buf, f: Box, spans: FrameSpans, pStep: number, pressed: 
       B.set(x, y, isCrease ? creaseCol : isHighlight ? flapHi : flapFill)
     }
   }
-  // Subtle 1 L drop shadow cast beneath and right of the folded flap onto the interior.
-  if (pStep >= 2) {
-    for (let x = f.x + spans.left[Math.min(f.h - 1, spans.fold + 1)]! + 1; x <= foldRight + 1; x++) {
-      if (foldBot + 1 < f.y + f.h - 1 && x < f.x + spans.right[spans.fold + 1]! - 1) B.set(x, foldBot + 1, shadowCol)
-    }
-    for (let j = 1; j <= spans.fold + 1; j++) {
-      if (j < f.h - 1 && foldRight + 1 < f.x + spans.right[j]! - 1) B.set(foldRight + 1, f.y + j, shadowCol)
-    }
+  for (let x = f.x + spans.left[Math.min(f.h - 1, spans.fold + 1)]! + 1; x <= foldRight + 1; x++) {
+    if (foldBot + 1 < f.y + f.h - 1 && x < f.x + spans.right[spans.fold + 1]! - 1) B.set(x, foldBot + 1, shadowCol)
+  }
+  for (let j = 1; j <= spans.fold + 1; j++) {
+    if (j < f.h - 1 && foldRight + 1 < f.x + spans.right[j]! - 1) B.set(foldRight + 1, f.y + j, shadowCol)
   }
 }
 
-/** Paints the chart's body: the glass, the land under it and the marks. */
+/** Paints the J-Card minimap chart: kraft cardstock trapezoid, lined J-card top index ticks, land, and marks. */
 function paintChart(B: Buf, world: World, s: GameState, shape: CornerShape, parts: Parts, st: CornerState, skin: CornerSkin) {
   const info = mapInfo(world, s.map.id)
   const layer = chartLayer(world, s)
   const glass = glassOf(parts)
-  const proj = chartProjection(parts.step)
+  const proj = chartProjection(0)
   const f = parts.frame
   const cx = f.x + f.w / 2
   const cy = f.y + f.h / 2
   const spans = frameSpans(parts, true)
   const win = chartWindow(info, s.hero, shape)
-  const rimCol = parts.paperStep > 0 ? PAPER_RIM_STEPS[parts.paperStep]! : skin.cool
+  const side: ViewSide = shape.side ?? s.view
+  const rimCol = PAPER_CORNER_COLORS.rim
   const edge = st.pressed === 'chart' ? PRESS : rimCol
-  const bgInk = parts.paperStep >= 3 ? PAPER_CORNER_COLORS.ink : skin.outline
+  const bgInk = PAPER_CORNER_COLORS.ink
+  const stripeCol = side === 'iso' ? PAPER_CORNER_COLORS.stripeB : PAPER_CORNER_COLORS.stripeA
   for (let j = 0; j < f.h; j++) {
     const xStart = f.x + spans.left[j]!
     const xEnd = f.x + spans.right[j]!
     for (let x = xStart; x < xEnd; x++) {
       const y = f.y + j
-      if (!glass(x, y)) { B.set(x, y, edge); continue }
+      if (!glass(x, y)) {
+        // Tactile J-card polarity accent stripe along the top cardstock border (clear of dog-ear fold).
+        const onTopStripe = j === 0 && !st.pressed && x >= xStart + 2 && x < xEnd - 2 && (x % 4 !== 0)
+        B.set(x, y, onTopStripe ? stripeCol : edge)
+        continue
+      }
       const [i, k] = proj.from(x - cx, y - cy)
       const tx = win.wx + i
       const ty = win.wy + k
       B.set(x, y, tx >= 0 && ty >= 0 && tx < layer.w && ty < layer.h ? layer.px[ty * layer.w + tx]! : bgInk)
     }
   }
-  if (parts.paperStep > 0) paintDogEar(B, f, spans, parts.paperStep, st.pressed === 'chart')
+  paintDogEar(B, f, spans, st.pressed === 'chart')
   const over = covered(parts)
   const at = (tx: number, ty: number): [number, number] => {
     const [u, v] = proj.to(tx - win.wx, ty - win.wy)
     return [cx + u, cy + v]
   }
-  // Every px of the frame's edge, for the tabs of ways that lie outside the window.
   const rim: Array<[number, number]> = []
   for (let j = 0; j < f.h; j++) {
     const xStart = f.x + spans.left[j]!
@@ -855,7 +826,7 @@ function paintChart(B: Buf, world: World, s: GameState, shape: CornerShape, part
     for (let x = xStart; x < xEnd; x++) if (!glass(x, f.y + j)) rim.push([x, f.y + j])
   }
   const view: ChartView = {
-    iso: parts.step >= 3,
+    iso: false,
     at,
     fit(x, y, w, h, far, taken) {
       const bx = x - Math.floor((w - 1) / 2)
@@ -865,8 +836,6 @@ function paintChart(B: Buf, world: World, s: GameState, shape: CornerShape, part
       tries.sort((a, b) => a[2] - b[2])
       for (const [dx, dy] of tries) {
         const box = { x: bx + dx, y: by + dy, w, h }
-        // The art stands a px off the edge, so its ink ring lies on the glass and not on the frame, and a px of
-        // ground stays between two marks.
         const room = { x: box.x - 1, y: box.y - 1, w: w + 2, h: h + 2 }
         if (clear(glass, over, box.x - 1, box.y, w + 2, h) && clear(glass, over, box.x, box.y - 1, w, h + 2) && !taken.some(t => meets(t, room))) return [box.x, box.y]
       }
@@ -879,9 +848,8 @@ function paintChart(B: Buf, world: World, s: GameState, shape: CornerShape, part
       const di = tx + 0.5 - win.wx
       const dj = ty + 0.5 - win.wy
       const k = CHART_TILES / 2 / (Math.max(Math.abs(di), Math.abs(dj)) || 1)
-      const e = parts.step / TURN_STEPS
-      const qx = cx + di * k - e * dj * k
-      const qy = cy + 0.5 * e * di * k + (1 - 0.5 * e) * dj * k
+      const qx = cx + di * k
+      const qy = cy + dj * k
       const near = rim.map(([x, y]) => [x, y, (x + 0.5 - qx) ** 2 + (y + 0.5 - qy) ** 2] as const).sort((a, b) => a[2] - b[2])
       for (const [x, y] of near) {
         const box = { x: x - 2, y: y - 2, w: 5, h: 5 }
@@ -890,7 +858,6 @@ function paintChart(B: Buf, world: World, s: GameState, shape: CornerShape, part
       return null
     },
     pip(n) {
-      // Along the bottom edge of the square / paper trapezoid, or the lower left edge of the diamond.
       return [0, 1].map(i => {
         const x = f.x + 4 + (n - 1) * 5 + i
         let j = f.h - 1
@@ -918,26 +885,26 @@ const DOOR_ART = [
   'LLLLLLLLLL',
 ]
 
-/** The stub: a small piece of glass (or folded cut-paper theatre card in paper mode) with a door and the hero in it. */
-function paintStub(B: Buf, parts: Parts, st: CornerState, skin: CornerSkin) {
+/** The indoor/side stub: a folded craft-paper J-Card tile with a warm paper doorway arch and the hero inside. */
+function paintStub(B: Buf, parts: Parts, shape: CornerShape, st: CornerState) {
   const f = parts.frame
   const spans = frameSpans(parts, false)
-  const p = parts.paperStep
-  const paperDress = p >= 3
   const glass = (x: number, y: number) => {
     const j = y - f.y
     return j >= 0 && j < f.h && x >= f.x + spans.left[j]! && x < f.x + spans.right[j]!
   }
-  const rimCol = p > 0 ? PAPER_RIM_STEPS[p]! : skin.cool
-  const bgA = paperDress ? PAPER_CORNER_COLORS.stubA : INK2
-  const bgB = paperDress ? PAPER_CORNER_COLORS.stubB : skin.outline
-  const doorCol = paperDress ? PAPER_CORNER_COLORS.door : skin.dim
+  const rimCol = PAPER_CORNER_COLORS.rim
+  const bgA = PAPER_CORNER_COLORS.stubA
+  const bgB = PAPER_CORNER_COLORS.stubB
+  const doorCol = PAPER_CORNER_COLORS.door
+  const stripeCol = shape.side === 'iso' ? PAPER_CORNER_COLORS.stripeB : PAPER_CORNER_COLORS.stripeA
   for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) {
     if (!glass(x, y)) continue
     const edge = !glass(x - 1, y) || !glass(x + 1, y) || !glass(x, y - 1) || !glass(x, y + 1)
-    B.set(x, y, edge ? (st.pressed === 'chart' ? PRESS : rimCol) : (x + y) & 1 ? bgA : bgB)
+    const onTopStripe = y === f.y && !st.pressed && x >= f.x + spans.left[0]! + 1 && x < f.x + spans.right[0]! - 1 && (x % 3 !== 0)
+    B.set(x, y, edge ? (st.pressed === 'chart' ? PRESS : onTopStripe ? stripeCol : rimCol) : (x + y) & 1 ? bgA : bgB)
   }
-  if (p > 0) paintDogEar(B, f, spans, p, st.pressed === 'chart')
+  paintDogEar(B, f, spans, st.pressed === 'chart')
   const ax = f.x + (f.w - 10) / 2
   const ay = f.y + 6
   DOOR_ART.forEach((row, j) => {
@@ -946,7 +913,6 @@ function paintStub(B: Buf, parts: Parts, st: CornerState, skin: CornerSkin) {
       else if (j > 0 && j < DOOR_ART.length - 1 && i > row.indexOf('L') && i < row.lastIndexOf('L')) B.set(ax + i, ay + j, bgB)
     }
   })
-  // The hero in the doorway: the chart's own high-contrast cyan mark with white core.
   const body = blinkOn(st) ? HERO_BODY : HERO_BLINK
   HERO_IN_DOOR.forEach((row, j) => {
     for (let i = 0; i < row.length; i++) {
@@ -960,36 +926,81 @@ const HERO_IN_DOOR = ['.PP.', 'PWWP', 'PWWP', '.PP.']
 /** The hero's blink, in steps; steady when motion is reduced. */
 const blinkOn = (st: CornerState) => !!st.reduced || Math.floor((st.time ?? 0) * 2.5) % 2 === 0
 
-/** The Prism's art at (x, y): `face` square, diamond or folded craft-paper sheet, `phase` the sun in its window, `pinned` its facets dull, `ring` the ink (or focus) line round it. */
-export function stampGem(B: Buf, x: number, y: number, face: keyof typeof GEM_ART, phase: SunPhase, pinned: boolean, ring: string) {
-  const art = GEM_ART[face]
-  const pal: Record<string, string> = face === 'paper'
-    ? (pinned ? GEM_PAPER_DULL : GEM_PAPER_LIT)
-    : (pinned ? GEM_DULL : GEM_LIT)
-  // The window starts at the first '#' row; its left column is the third.
-  const top = art.findIndex(r => r.includes('#'))
+/**
+ * Paint the 12 × 14 Analog Cassette Reel / A-B Stamp at `(x, y)`:
+ * - `side = 'flat'` (SIDE A): warm craft cardstock shell with amber stripe & crisp `□` square cutout.
+ * - `side = 'iso'` (SIDE B): dark CRT-bezel shell with neon magenta stripe & glowing cyan `◇` diamond cutout.
+ * - Dual 3×3 miniature tape-reel hubs sit in the lower tape window and rotate across 4 frames (`reel = 0..3`).
+ */
+export function stampCassette(
+  B: Buf,
+  x: number,
+  y: number,
+  side: ViewSide,
+  phase: SunPhase,
+  pinned: boolean,
+  ring: string,
+  reel = 0,
+) {
+  const isB = side === 'iso' && !pinned
+  const art = isB ? CASSETTE_ART.sideB : CASSETTE_ART.sideA
+  const pal = isB
+    ? (pinned ? CASSETTE_SIDE_B_DULL : CASSETTE_SIDE_B_LIT)
+    : (pinned ? CASSETTE_SIDE_A_DULL : CASSETTE_SIDE_A_LIT)
   const on = (i: number, j: number) => { const c = art[j - y]?.[i - x]; return !!c && c !== '.' }
-  // An ink line round it, so it sits clean on the frame; the gold or pink ring goes on that line.
   B.ring(on, ring, { x, y, w: GEM_W, h: GEM_H })
   art.forEach((row, j) => {
     for (let i = 0; i < row.length; i++) {
       const c = row[i]!
-      if (c === '#') B.set(x + i, y + j, windowInk(phase, i - 3, j - top))
-      else if (c !== '.') B.set(x + i, y + j, pal[c]!)
+      if (c === '#') B.set(x + i, y + j, windowInk(phase, i - 3, 2))
+      else if (c !== '.') B.set(x + i, y + j, pal[c as keyof typeof pal]!)
     }
   })
+  // Dual miniature 3×3 tape-reel hubs at (x + 2, y + 9) and (x + 7, y + 9).
+  const spokeA = REEL_SPOKES[((reel % 4) + 4) % 4]!
+  const spokeB = REEL_SPOKES[(((reel + 1) % 4) + 4) % 4]!
+  for (const [rx, spokes] of [[x + 2, spokeA], [x + 7, spokeB]] as const) {
+    const ry = y + 9
+    for (let dj = 0; dj < 3; dj++) for (let di = 0; di < 3; di++) {
+      B.set(rx + di, ry + dj, di === 1 && dj === 1 ? pal.K : pal.R)
+    }
+    for (const [si, sj] of spokes) B.set(rx + si, ry + sj, pal.S)
+  }
+}
+
+/** Backward-compatible wrapper stamping the Analog Cassette Cartridge for any legacy face name. */
+export function stampGem(
+  B: Buf,
+  x: number,
+  y: number,
+  face: keyof typeof GEM_ART,
+  phase: SunPhase,
+  pinned: boolean,
+  ring: string,
+  reel = 0,
+) {
+  const side: ViewSide = face === 'sideB' || face === 'diamond' ? 'iso' : 'flat'
+  stampCassette(B, x, y, side, phase, pinned, ring, reel)
 }
 
 function paintGem(B: Buf, s: GameState, shape: CornerShape, parts: Parts, st: CornerState, skin: CornerSkin) {
   if (!parts.gem) return
   const gem = parts.gem
-  const face: keyof typeof GEM_ART = parts.step >= 3 ? 'diamond' : parts.paperStep >= 3 ? 'paper' : 'square'
-  const ringInk = parts.paperStep >= 3 ? PAPER_CORNER_COLORS.ink : skin.outline
-  stampGem(B, gem.x, gem.y + (st.pressed === 'gem' ? 1 : 0), face, sunPhase(s.daytime), !!shape.pinned,
-    st.focus === 'gem' ? skin.prize : st.nudge === 'gem' ? skin.hot : ringInk)
+  const side: ViewSide = shape.side ?? s.view
+  const ringInk = PAPER_CORNER_COLORS.ink
+  stampCassette(
+    B,
+    gem.x,
+    gem.y + (st.pressed === 'gem' ? 1 : 0),
+    side,
+    sunPhase(s.daytime),
+    !!shape.pinned,
+    st.focus === 'gem' ? skin.prize : st.nudge === 'gem' ? skin.hot : ringInk,
+    st.reduced ? 0 : (st.reel ?? 0),
+  )
 }
 
-/** The chain a pinned Prism's plate hangs on: two px wide, an ink line on either side. */
+/** The chain a pinned Cassette's plate hangs on: two px wide, an ink line on either side. */
 export function stampChain(B: Buf, c: Box, skin: CornerSkin = CORNER_SKIN) {
   for (let j = 0; j < c.h; j++) {
     B.set(c.x - 1, c.y + j, skin.outline)
@@ -1005,7 +1016,7 @@ export function stampCap(B: Buf, key: string, b: Box, skin: CornerSkin = CORNER_
   B.text(key, b.x + 2, b.y + 2, WHITE)
 }
 
-/** The plate with a view's name under or beside the Prism: text width + 6 by 13 L. */
+/** The plate with a label under or beside the Cassette stamp: text width + 6 by 13 L. */
 export function stampPlate(B: Buf, text: string, b: Box, skin: CornerSkin = CORNER_SKIN) {
   B.plate(b, text, WHITE, skin.dim, skin.outline)
 }
@@ -1013,44 +1024,47 @@ export function stampPlate(B: Buf, text: string, b: Box, skin: CornerSkin = CORN
 /** The 4 × 4 order the away steps thin the picture by. */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 
-/** Paint a 2nd stacked craft-paper backing sheet peeking beneath the bottom edge (1..2 L) in paper mode. */
-function paintPaperBacking(B: Buf, parts: Parts, chart: boolean, inkCol: string) {
-  const p = parts.paperStep
-  if (p <= 0) return
+/**
+ * Paint the stacked craft-paper J-Card backing sheet + lined J-card index stripe peeking 2 L beneath the bottom edge.
+ * Side A shows a warm amber-kraft J-card rule; Side B pulses a neon CRT magenta/cyan index rule.
+ */
+function paintPaperBacking(B: Buf, parts: Parts, chart: boolean, side: ViewSide, inkCol: string) {
   const f = parts.frame
   const spans = frameSpans(parts, chart)
   const bx0 = f.x + spans.left[f.h - 1]!
   const bx1 = f.x + spans.right[f.h - 1]!
   const yBack = f.y + f.h + 1
-  const backCol = p >= 3 ? PAPER_CORNER_COLORS.back : '#789cb4'
-  // Backing strip shifted 1 L inward on right so it never crosses XR + 1, peeking cleanly below the front sheet.
   const x0 = Math.max(1, bx0)
   const x1 = Math.min(XR, bx1 - 1)
+  const backCol = PAPER_CORNER_COLORS.back
+  const stripeCol = side === 'iso' ? PAPER_CORNER_COLORS.stripeB : PAPER_CORNER_COLORS.stripeA
+  const accentCol = side === 'iso' ? PAPER_CORNER_COLORS.crtRim : PAPER_CORNER_COLORS.jcardRule
   B.set(x0 - 1, yBack, inkCol)
-  for (let x = x0; x < x1; x++) B.set(x, yBack, backCol)
-  B.set(x1, yBack, inkCol)
-  if (p >= 3) {
-    // Crisp warm ink bottom outline beneath the stacked 2nd craft-paper card.
-    for (let x = x0; x < x1; x++) B.set(x, yBack + 1, inkCol)
+  for (let x = x0; x < x1; x++) {
+    // Lined J-card index stripe: warm kraft body with repeating ruled index dashes & polarity accent band.
+    const rel = x - x0
+    const col = rel >= 2 && rel < 8 ? stripeCol : rel % 4 === 0 ? accentCol : backCol
+    B.set(x, yBack, col)
   }
+  B.set(x1, yBack, inkCol)
+  for (let x = x0; x < x1; x++) B.set(x, yBack + 1, inkCol)
 }
 
-/** The whole object as colours. Pure. */
-export function renderCorner(world: World, s: GameState, st: CornerState, skin: CornerSkin = CORNER_SKIN): CornerPicture {
+/** The whole Craft-Paper Cassette J-Card corner as colours. Pure. */
+export function renderCorner(world: World, s: GameState, st: CornerState = {}, skin: CornerSkin = CORNER_SKIN): CornerPicture {
   const B = new Buf()
   const away = st.away ?? 0
   if (away >= 4 || (away > 0 && st.reduced)) return B
   const shape = cornerShape(world, s, st)
   const parts = cornerParts(shape)
-  const paperDress = parts.paperStep >= 3
-  const inkCol = paperDress ? PAPER_CORNER_COLORS.ink : skin.outline
-  // The ink ring goes down first; the glass or the stub fills it.
+  const side: ViewSide = shape.side ?? s.view
+  const inkCol = PAPER_CORNER_COLORS.ink
+  // The ink ring goes down first; the J-Card backing lip and chart/stub fill it.
   const rows = outlineRows(parts, shape.chart)
   for (const r of rows) for (let x = r.x0; x < r.x1; x++) B.set(x, r.y, inkCol)
-  if (parts.paperStep > 0) paintPaperBacking(B, parts, shape.chart, inkCol)
+  paintPaperBacking(B, parts, shape.chart, side, inkCol)
   if (shape.chart) paintChart(B, world, s, shape, parts, st, skin)
-  else paintStub(B, parts, st, skin)
-  // Keyboard focus or the lesson's ring, round the chart's whole silhouette (its tabs too).
+  else paintStub(B, parts, shape, st)
   const ring = st.focus === 'chart' ? skin.prize : st.nudge === 'chart' ? skin.hot : null
   if (ring) B.ring((x, y) => B.get(x, y) !== null, ring)
   paintGem(B, s, shape, parts, st, skin)
@@ -1059,14 +1073,22 @@ export function renderCorner(world: World, s: GameState, st: CornerState, skin: 
     stampPlate(B, shape.pinned, parts.plate, skin)
   }
   if (st.rule) {
-    // The badge: beside the frame, at its top, where the corner holds nothing else.
-    const text = RULE_TAGS[st.rule]
+    const text = CASSETTE_TAGS[st.rule]
     const w = textWidth(text) + 6
-    B.plate({ x: parts.frame.x - w - 3, y: parts.frame.y, w, h: PLATE_H }, text, WHITE, paperDress ? PAPER_CORNER_COLORS.flap : skin.cool, inkCol)
+    const badgeEdge = st.rule === 'iso' ? PAPER_CORNER_COLORS.crtRim : PAPER_CORNER_COLORS.stripeA
+    B.plate({ x: parts.frame.x - w - 3, y: parts.frame.y, w, h: PLATE_H }, text, '#fff6e5', badgeEdge, inkCol)
   }
   if (parts.tag && shape.tag) {
-    const edge = st.nudge ? skin.hot : shape.pinned && shape.tag === refusalTag(shape.pinned) ? skin.dim : paperDress ? PAPER_CORNER_COLORS.flap : skin.cool
-    B.plate(parts.tag, shape.tag, paperDress ? '#fff6e5' : WHITE, edge, inkCol)
+    const edge = st.nudge
+      ? skin.hot
+      : shape.pinned && shape.tag === refusalTag(shape.pinned)
+        ? skin.dim
+        : shape.tag === CASSETTE_TAGS.iso
+          ? PAPER_CORNER_COLORS.crtRim
+          : shape.tag === CASSETTE_TAGS.flat
+            ? PAPER_CORNER_COLORS.stripeA
+            : PAPER_CORNER_COLORS.flap
+    B.plate(parts.tag, shape.tag, '#fff6e5', edge, inkCol)
   }
   if (away) {
     const keep = (4 - away) * 4
@@ -1078,7 +1100,7 @@ export function renderCorner(world: World, s: GameState, st: CornerState, skin: 
 type G = CanvasRenderingContext2D
 
 /** Paints the corner on a canvas whose context is scaled to one unit an L (the canvas CORNER_W × CORNER_H of them). */
-export function paintCorner(g: G, world: World, s: GameState, st: CornerState, skin: CornerSkin = CORNER_SKIN) {
+export function paintCorner(g: G, world: World, s: GameState, st: CornerState = {}, skin: CornerSkin = CORNER_SKIN) {
   const pic = renderCorner(world, s, st, skin)
   g.clearRect(0, 0, pic.w, pic.h)
   for (let y = 0; y < pic.h; y++) {

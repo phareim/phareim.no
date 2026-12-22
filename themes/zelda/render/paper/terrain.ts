@@ -21,7 +21,10 @@ import { CLASSIC, realmLook } from '../looks'
 import type { Light } from '../tiles'
 import { makeCanvas } from '../sheet'
 import {
+  createCassetteTapeMaterial,
+  createCrtScreenMaterial,
   createPaperDepthMaterial,
+  createPaperPropMaterial,
   createPaperStandeeMaterial,
   createPaperSurfaceMaterial,
   PAPER_PALETTE,
@@ -37,7 +40,11 @@ import {
   type BuildingBox,
   type PaperMapAtlas,
   type PaperTier,
+  type ViewBlockCell,
 } from './atlas8bit'
+import { buildZoneProps } from './zones'
+import { createZoneSharedPool } from './zones/kit'
+import type { ZonePropRig, ZoneSharedPool } from './zones/types'
 
 const T = TILE
 
@@ -47,6 +54,12 @@ const CHUNK_SIZE = 16
 /** Warm cream craft-paper core colours for folded edges, eaves & cut rims. */
 const COL_PAPER_CORE = new THREE.Color('#f7f0db')
 const COL_PAPER_EDGE_SHADE = new THREE.Color('#dfd3bc')
+const COL_KRAFT_FLUTE_HI = new THREE.Color('#cbb690')
+const COL_KRAFT_FLUTE_LO = new THREE.Color('#b39b74')
+const COL_MASKING_TAPE = new THREE.Color('#e9d8ac')
+const COL_MASKING_TAPE_EDGE = new THREE.Color('#dbc693')
+const COL_BRASS_BRAD = new THREE.Color('#e0b44c')
+const COL_BRASS_RIM = new THREE.Color('#b4862c')
 const COL_PAPER_WALL_CAP = new THREE.Color('#271c44')
 const COL_PAPER_WALL_CAP_DUNE = new THREE.Color('#5a3e28')
 const COL_PAPER_WALL_CAP_LAB = new THREE.Color('#182038')
@@ -56,6 +69,12 @@ const COL_SHORE_BANK = new THREE.Color('#3e3262')
 const COL_TERRAIN_SIDE = new THREE.Color('#4a3c70')
 const COL_STAGE_APRON = new THREE.Color('#1e1532')
 const COL_DOORMAT = new THREE.Color('#7a455a')
+const COL_VIEW_SLOT = new THREE.Color('#241a38')
+const COL_VIEW_SIDE_A_BODY = new THREE.Color('#3a2c58')
+const COL_VIEW_SIDE_A_SIDE = new THREE.Color('#2c2044')
+const COL_VIEW_SIDE_A_CYAN = new THREE.Color('#36d8e8')
+const COL_VIEW_SIDE_B_BEZEL = new THREE.Color('#1d1930')
+const COL_VIEW_SIDE_B_TRIM = new THREE.Color('#ff49a8')
 
 const isWallChar = (t: TileChar) => t === '#' || t === '%' || t === '^'
 const isDoorChar = (t: TileChar) => t === 'L' || t === 'K' || t === 'X'
@@ -366,7 +385,7 @@ export interface PaperTerrain {
   readonly atlas: PaperMapAtlas | null
   /**
    * Sync terrain geometry & 8-bit textures to the current game state and frame.
-   * Collects visible tile lights (lamps, windows, doorways, signs, chests) into `lights`.
+   * Collects visible tile lights (lamps, windows, doorways, signs, chests, CRT props) into `lights`.
    */
   sync(
     world: World,
@@ -381,6 +400,9 @@ export interface PaperTerrain {
     vh: number,
     k: number,
     poses?: number,
+    sideMix?: number,
+    degaussPulse?: number,
+    renderer?: THREE.WebGLRenderer,
   ): void
   /** Exact 3D paper surface Y elevation at world tile coordinates `(tileX, tileY)`. */
   getGroundElevation(tileX: number, tileY: number): number
@@ -402,27 +424,46 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   reliefRoot.name = 'paper-relief-root'
   const waterRoot = new THREE.Group()
   waterRoot.name = 'paper-water-root'
+  const viewBaseRoot = new THREE.Group()
+  viewBaseRoot.name = 'paper-viewblocks-base'
+  const viewSideARoot = new THREE.Group()
+  viewSideARoot.name = 'paper-viewblocks-side-a'
+  const viewSideBRoot = new THREE.Group()
+  viewSideBRoot.name = 'paper-viewblocks-side-b'
+  const zoneRoot = new THREE.Group()
+  zoneRoot.name = 'paper-zone-root'
+  reliefRoot.add(viewBaseRoot, viewSideARoot, viewSideBRoot, zoneRoot)
   terrainGroup.add(waterRoot, groundRoot, reliefRoot)
 
   let atlas: PaperMapAtlas | null = null
+  let zoneRig: ZonePropRig | null = null
+  let zoneSharedPool: ZoneSharedPool | null = null
   let currentMapId = ''
   let lastZoneKey = ''
   let lastMovingKey = ''
   let lastK = -1
   let lastWaveStopT = -1
+  let lastSideMix = -1
+  let lastDegauss = -1
+  let viewBlocksWarmFrames = 0
 
-  // Materials owned per map (disposed cleanly on map swap / dispose).
+  // Persistent materials reused across map warps (disposed ONLY in `PaperTerrain.dispose()`) -> 0 shader recompiles!
   let groundMat: THREE.MeshLambertMaterial | null = null
   let archMat: THREE.MeshLambertMaterial | null = null
   let roofShingleTex: THREE.CanvasTexture | null = null
   let roofBackMat: THREE.MeshLambertMaterial | null = null
   let trimMat: THREE.MeshLambertMaterial | null = null
+  let tapeMat: THREE.MeshLambertMaterial | null = null
+  let oxideTapeMat: THREE.MeshLambertMaterial | null = null
+  let viewCrtMat: THREE.MeshLambertMaterial | null = null
   let cutoutMat: THREE.MeshLambertMaterial | null = null
   let cutoutDepthMat: THREE.MeshDepthMaterial | null = null
-  let waveTexEven: THREE.CanvasTexture | null = null
-  let waveTexOdd: THREE.CanvasTexture | null = null
   let waveMatEven: THREE.MeshLambertMaterial | null = null
   let waveMatOdd: THREE.MeshLambertMaterial | null = null
+
+  // Per-map wave textures (disposed cleanly on map swap while `waveMat*` persist).
+  let waveTexEven: THREE.CanvasTexture | null = null
+  let waveTexOdd: THREE.CanvasTexture | null = null
 
   // Spatially chunked mesh lists owned per map (frustum-culled per 16×16 tile chunk).
   let groundMeshes: THREE.Mesh[] = []
@@ -433,9 +474,25 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   let buildingMeshes: THREE.Mesh[] = []
   let roofBackMeshes: THREE.Mesh[] = []
   let buildingTrimMeshes: THREE.Mesh[] = []
+  let buildingTapeMeshes: THREE.Mesh[] = []
   let wallMeshes: THREE.Mesh[] = []
   let wallTrimMeshes: THREE.Mesh[] = []
+  let wallTapeMeshes: THREE.Mesh[] = []
   let cutoutMeshes: THREE.Mesh[] = []
+  let viewBaseMeshes: THREE.Mesh[] = []
+  let viewTrackMeshes: THREE.Mesh[] = []
+  let sideAElevGroups: Array<{ group: THREE.Group; meshes: THREE.Mesh[] }> = []
+  let sideBElevGroups: Array<{ group: THREE.Group; meshes: THREE.Mesh[] }> = []
+  let sideBLightPool: Light[] = []
+  // Reusable mutable state struct for zero-allocation `zoneRig.update(...)`.
+  const zoneUpdateState = {
+    time: 0,
+    stopTime: 0,
+    reduced: false,
+    night: 0,
+    sideMix: 0,
+    degauss: 0,
+  }
 
   function clearMeshes(meshes: THREE.Mesh[], parent: THREE.Group): THREE.Mesh[] {
     for (let i = 0; i < meshes.length; i++) {
@@ -446,7 +503,23 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     return []
   }
 
+  function clearElevGroups(
+    groups: Array<{ group: THREE.Group; meshes: THREE.Mesh[] }>,
+    parent: THREE.Group,
+  ): Array<{ group: THREE.Group; meshes: THREE.Mesh[] }> {
+    for (let i = 0; i < groups.length; i++) {
+      const g = groups[i]!
+      clearMeshes(g.meshes, g.group)
+      parent.remove(g.group)
+    }
+    return []
+  }
+
+  /** Dispose per-map geometries, atlas textures, and wave textures while keeping persistent materials alive! */
   function disposeMapResources(): void {
+    zoneRig?.dispose()
+    zoneRig = null
+
     groundMeshes = clearMeshes(groundMeshes, groundRoot)
     groundRimMeshes = clearMeshes(groundRimMeshes, groundRoot)
     waterBaseMeshes = clearMeshes(waterBaseMeshes, waterRoot)
@@ -455,32 +528,21 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     buildingMeshes = clearMeshes(buildingMeshes, reliefRoot)
     roofBackMeshes = clearMeshes(roofBackMeshes, reliefRoot)
     buildingTrimMeshes = clearMeshes(buildingTrimMeshes, reliefRoot)
+    buildingTapeMeshes = clearMeshes(buildingTapeMeshes, reliefRoot)
     wallMeshes = clearMeshes(wallMeshes, reliefRoot)
     wallTrimMeshes = clearMeshes(wallTrimMeshes, reliefRoot)
+    wallTapeMeshes = clearMeshes(wallTapeMeshes, reliefRoot)
     cutoutMeshes = clearMeshes(cutoutMeshes, reliefRoot)
+    viewBaseMeshes = clearMeshes(viewBaseMeshes, viewBaseRoot)
+    viewTrackMeshes = clearMeshes(viewTrackMeshes, viewBaseRoot)
+    sideAElevGroups = clearElevGroups(sideAElevGroups, viewSideARoot)
+    sideBElevGroups = clearElevGroups(sideBElevGroups, viewSideBRoot)
+    sideBLightPool = []
 
-    groundMat?.dispose()
-    archMat?.dispose()
-    roofBackMat?.dispose()
-    roofShingleTex?.dispose()
-    trimMat?.dispose()
-    cutoutMat?.dispose()
-    cutoutDepthMat?.dispose()
-    waveMatEven?.dispose()
-    waveMatOdd?.dispose()
     waveTexEven?.dispose()
     waveTexOdd?.dispose()
     atlas?.dispose()
 
-    groundMat = null
-    archMat = null
-    roofBackMat = null
-    roofShingleTex = null
-    trimMat = null
-    cutoutMat = null
-    cutoutDepthMat = null
-    waveMatEven = null
-    waveMatOdd = null
     waveTexEven = null
     waveTexOdd = null
     atlas = null
@@ -488,6 +550,104 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     lastZoneKey = ''
     lastMovingKey = ''
     lastWaveStopT = -1
+    lastSideMix = -1
+    lastDegauss = -1
+    viewBlocksWarmFrames = 0
+  }
+
+  /** Dispose persistent terrain materials & shared zone pool on full `PaperTerrain.dispose()`. */
+  function disposePersistentMaterials(): void {
+    zoneSharedPool?.dispose()
+    groundMat?.dispose()
+    archMat?.dispose()
+    roofBackMat?.dispose()
+    roofShingleTex?.dispose()
+    trimMat?.dispose()
+    tapeMat?.dispose()
+    oxideTapeMat?.dispose()
+    viewCrtMat?.dispose()
+    cutoutMat?.dispose()
+    cutoutDepthMat?.dispose()
+    waveMatEven?.dispose()
+    waveMatOdd?.dispose()
+
+    zoneSharedPool = null
+    groundMat = null
+    archMat = null
+    roofBackMat = null
+    roofShingleTex = null
+    trimMat = null
+    tapeMat = null
+    oxideTapeMat = null
+    viewCrtMat = null
+    cutoutMat = null
+    cutoutDepthMat = null
+    waveMatEven = null
+    waveMatOdd = null
+  }
+
+  /** Helper: emit a tiny 6-sided brass paper-fastener brad into a trim `MeshBuilder`. */
+  function emitBrassBrad(trimB: MeshBuilder, cx: number, y: number, cz: number, radius = 0.042): void {
+    const h = Math.max(0.014, radius * 0.4)
+    const sides = 6
+    const step = (Math.PI * 2) / sides
+    for (let i = 0; i < sides; i++) {
+      const a0 = 0.25 + i * step
+      const a1 = 0.25 + (i + 1) * step
+      const c0 = Math.cos(a0)
+      const s0 = Math.sin(a0)
+      const c1 = Math.cos(a1)
+      const s1 = Math.sin(a1)
+      const rTop = radius * 0.72
+      const b0: [number, number, number] = [cx + c0 * radius, y, cz + s0 * radius]
+      const b1: [number, number, number] = [cx + c1 * radius, y, cz + s1 * radius]
+      const t0: [number, number, number] = [cx + c0 * rTop, y + h, cz + s0 * rTop]
+      const t1: [number, number, number] = [cx + c1 * rTop, y + h, cz + s1 * rTop]
+      const midA = (a0 + a1) * 0.5
+      trimB.quad(t1, b1, b0, t0, [Math.cos(midA), 0.35, Math.sin(midA)], [1, 1], [1, 0], [0, 0], [0, 1], COL_BRASS_RIM)
+      trimB.tri([cx, y + h, cz], t1, t0, [0, 1, 0], [0.5, 0.5], [1, 0], [0, 0], COL_BRASS_BRAD)
+    }
+  }
+
+  /** Helper: emit an angled serrated translucent masking-tape corner strip on a vertical wall/corner or hinge. */
+  function emitWallTapeTab(
+    tapeB: MeshBuilder,
+    cx: number,
+    cy: number,
+    cz: number,
+    nx: number,
+    ny: number,
+    nz: number,
+    ux: number,
+    uy: number,
+    uz: number,
+    len: number,
+    wid: number,
+  ): void {
+    // Compute orthogonal tangent `v = n × u`
+    const vx = ny * uz - nz * uy
+    const vy = nz * ux - nx * uz
+    const vz = nx * uy - ny * ux
+    const hl = len * 0.5
+    const hw = wid * 0.5
+    const zig = Math.min(0.028, len * 0.16)
+    const pt = (a: number, b: number): [number, number, number] => [
+      cx + ux * a + vx * b + nx * 0.008,
+      cy + uy * a + vy * b + ny * 0.008,
+      cz + uz * a + vz * b + nz * 0.008,
+    ]
+    const n: [number, number, number] = [nx, ny, nz]
+    const nw = pt(-hl + zig, hw)
+    const sw = pt(-hl + zig, -hw)
+    const se = pt(hl - zig, -hw)
+    const ne = pt(hl - zig, hw)
+    tapeB.quad(nw, sw, se, ne, n, [0.1, 1], [0.1, 0], [0.9, 0], [0.9, 1], COL_MASKING_TAPE)
+    const wMid = pt(-hl + zig, 0)
+    tapeB.tri(nw, pt(-hl, hw * 0.5), wMid, n, [0, 1], [0, 0.5], [0.1, 0.5], COL_MASKING_TAPE_EDGE)
+    tapeB.tri(wMid, pt(-hl, -hw * 0.5), sw, n, [0.1, 0.5], [0, 0.5], [0, 0], COL_MASKING_TAPE_EDGE)
+    const eMid = pt(hl - zig, 0)
+    tapeB.tri(ne, eMid, pt(hl, hw * 0.5), n, [0.9, 1], [0.9, 0.5], [1, 0.5], COL_MASKING_TAPE_EDGE)
+    tapeB.tri(eMid, se, pt(hl, -hw * 0.5), n, [0.9, 0.5], [0.9, 0], [1, 0.5], COL_MASKING_TAPE_EDGE)
   }
 
   /** Helper: UV coordinates in `atlas` textures for tile corner `(tx, ty)` (flipY = true). */
@@ -524,6 +684,12 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       return a.elevations[y * cols + x]!
     }
 
+    /**
+     * 2-ply deckle & corrugated cardstock step edge:
+     * 1) Cream rag paper upper ply (`#f7f0db`) with subtle deterministic micro-deckle jitter (`±0.012`).
+     * 2) Fluted corrugated kraft inner ply (`#cbb690` / `#b39b74` alternating ribs) on deeper steps.
+     * 3) Solid bank / wood pier / pit wall skirt below.
+     */
     const emitStepSkirt = (
       rimB: MeshBuilder,
       x0: number,
@@ -541,14 +707,23 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       if (drop <= 0.005) return
       const isEW = Math.abs(nx) > 0.5
       const lipCol = isEW ? COL_PAPER_EDGE_SHADE : COL_PAPER_CORE
-      const lipH = Math.min(drop, 0.032)
+      const lipH = Math.min(drop, 0.026)
       const yLipBot = yHi - lipH
 
+      // Deterministic micro-deckle edge relief along exposed paper rims (watertight at tile corners).
+      const d0 = (hash01(Math.round(x0), Math.round(z0), 17) - 0.5) * 0.024
+      const d1 = (hash01(Math.round(x1), Math.round(z1), 17) - 0.5) * 0.024
+      const ax0 = x0 + nx * d0
+      const az0 = z0 + nz * d0
+      const ax1 = x1 + nx * d1
+      const az1 = z1 + nz * d1
+
+      // 1. Top cream rag paper core ply
       rimB.quad(
-        [x0, yHi, z0],
-        [x0, yLipBot, z0],
-        [x1, yLipBot, z1],
-        [x1, yHi, z1],
+        [ax0, yHi, az0],
+        [ax0, yLipBot, az0],
+        [ax1, yLipBot, az1],
+        [ax1, yHi, az1],
         [nx, 0, nz],
         [0, 1],
         [0, 0],
@@ -557,17 +732,52 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         lipCol,
       )
 
-      if (yLipBot > yLo + 0.005) {
+      // 2. Fluted corrugated kraft inner ply (2 high-contrast ribs on camera-visible S/E/W faces; skip unseen north faces)
+      let yNext = yLipBot
+      if (yLipBot > yLo + 0.008 && tierLo !== 'pit' && nz > -0.5) {
+        const fluteH = Math.min(yLipBot - yLo, 0.042)
+        const yFluteBot = yLipBot - fluteH
+        const mx = (x0 + x1) * 0.5
+        const mz = (z0 + z1) * 0.5
+        rimB.quad(
+          [x0, yLipBot, z0],
+          [x0, yFluteBot, z0],
+          [mx, yFluteBot, mz],
+          [mx, yLipBot, mz],
+          [nx, 0, nz],
+          [0, 1],
+          [0, 0],
+          [0.5, 0],
+          [0.5, 1],
+          COL_KRAFT_FLUTE_HI,
+        )
+        rimB.quad(
+          [mx, yLipBot, mz],
+          [mx, yFluteBot, mz],
+          [x1, yFluteBot, z1],
+          [x1, yLipBot, z1],
+          [nx, 0, nz],
+          [0.5, 1],
+          [0.5, 0],
+          [1, 0],
+          [1, 1],
+          COL_KRAFT_FLUTE_LO,
+        )
+        yNext = yFluteBot
+      }
+
+      // 3. Lower bank / pier / pit skirt
+      if (yNext > yLo + 0.005) {
         const lowerCol =
           tileHi === '=' ? COL_PIER_WOOD
             : tierLo === 'pit' ? COL_PIT_WALL
               : tierLo === 'water' ? COL_SHORE_BANK
                 : COL_TERRAIN_SIDE
         rimB.quad(
-          [x0, yLipBot, z0],
+          [x0, yNext, z0],
           [x0, yLo, z0],
           [x1, yLo, z1],
-          [x1, yLipBot, z1],
+          [x1, yNext, z1],
           [nx, 0, nz],
           [0, 1],
           [0, 0],
@@ -748,16 +958,25 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     buildingMeshes = clearMeshes(buildingMeshes, reliefRoot)
     roofBackMeshes = clearMeshes(roofBackMeshes, reliefRoot)
     buildingTrimMeshes = clearMeshes(buildingTrimMeshes, reliefRoot)
+    buildingTapeMeshes = clearMeshes(buildingTapeMeshes, reliefRoot)
     if (a.buildings.length === 0) return
 
     const meshChunks = new ChunkedBuilders(a.cols, a.rows, false)
     const roofBackChunks = new ChunkedBuilders(a.cols, a.rows, false)
     const trimChunks = new ChunkedBuilders(a.cols, a.rows, true)
+    const tapeChunks = new ChunkedBuilders(a.cols, a.rows, true)
 
     for (const b of a.buildings) {
       const cx = (b.x0 + b.x1) * 0.5
       const cy = (b.y0 + b.y1) * 0.5
-      emitFoldedBuilding(a, b, meshChunks.at(cx, cy), roofBackChunks.at(cx, cy), trimChunks.at(cx, cy))
+      emitFoldedBuilding(
+        a,
+        b,
+        meshChunks.at(cx, cy),
+        roofBackChunks.at(cx, cy),
+        trimChunks.at(cx, cy),
+        tapeChunks.at(cx, cy),
+      )
     }
 
     if (archMat) {
@@ -769,6 +988,9 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     if (trimMat) {
       buildingTrimMeshes = trimChunks.mount(reliefRoot, trimMat, 'paper-building-trim', true, true)
     }
+    if (tapeMat) {
+      buildingTapeMeshes = tapeChunks.mount(reliefRoot, tapeMat, 'paper-building-tape', false, true)
+    }
   }
 
   function emitFoldedBuilding(
@@ -777,6 +999,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     meshB: MeshBuilder,
     roofBackB: MeshBuilder,
     trimB: MeshBuilder,
+    tapeB: MeshBuilder,
   ): void {
     const x0 = b.x0
     const x1 = b.x1 + 1
@@ -917,7 +1140,15 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
 
       const trimT = 0.055
       trimB.box(rx0, yWall - trimT, zEaveS - 0.03, rx1, yWall + 0.015, zEaveS + 0.025, COL_PAPER_CORE, COL_PAPER_EDGE_SHADE)
-      trimB.box(rx0, yRidge - 0.015, zRidge - 0.03, rx1, yRidge + 0.03, zRidge + 0.03, COL_PAPER_CORE, COL_PAPER_EDGE_SHADE)
+      // Folded roof-ridge crease flange (raised rag-paper folded tab along the peak)
+      trimB.box(rx0, yRidge - 0.015, zRidge - 0.032, rx1, yRidge + 0.035, zRidge + 0.032, COL_PAPER_CORE, COL_PAPER_EDGE_SHADE)
+      trimB.box(rx0 + 0.06, yRidge + 0.032, zRidge - 0.014, rx1 - 0.06, yRidge + 0.062, zRidge + 0.014, COL_PAPER_CORE, COL_PAPER_CORE)
+      // Brass paper-fastener brads pinning the gable ridge ends & south eave corners
+      emitBrassBrad(trimB, rx0 + 0.14, yRidge + 0.036, zRidge, 0.055)
+      emitBrassBrad(trimB, rx1 - 0.14, yRidge + 0.036, zRidge, 0.055)
+      emitBrassBrad(trimB, rx0 + 0.12, yWall + 0.018, zEaveS - 0.02, 0.048)
+      emitBrassBrad(trimB, rx1 - 0.12, yWall + 0.018, zEaveS - 0.02, 0.048)
+
       const rakeT = 0.045
       trimB.quad(
         [rx0 - rakeT, yRidge + 0.02, zRidge],
@@ -960,10 +1191,18 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         uvNE,
       )
       trimB.box(rx0, yWall - 0.05, zEaveS - 0.03, rx1, yWall + 0.015, zEaveS + 0.025, COL_PAPER_CORE, COL_PAPER_EDGE_SHADE)
+      emitBrassBrad(trimB, rx0 + 0.14, yWall + 0.016, zEaveS - 0.02, 0.048)
+      emitBrassBrad(trimB, rx1 - 0.14, yWall + 0.016, zEaveS - 0.02, 0.048)
     }
 
     trimB.box(x0 - 0.015, yBase, z1 - 0.015, x0 + 0.025, yWall, z1 + 0.02, COL_PAPER_EDGE_SHADE)
     trimB.box(x1 - 0.025, yBase, z1 - 0.015, x1 + 0.015, yWall, z1 + 0.02, COL_PAPER_EDGE_SHADE)
+
+    // Angled translucent masking-tape strips holding the folded cardboard building corners together
+    emitWallTapeTab(tapeB, x0 + 0.08, yWall * 0.72, z1 + 0.012, 0, 0, 1, 0.86, 0.51, 0, 0.36, 0.1)
+    emitWallTapeTab(tapeB, x1 - 0.08, yWall * 0.72, z1 + 0.012, 0, 0, 1, 0.86, -0.51, 0, 0.36, 0.1)
+    emitWallTapeTab(tapeB, x0 - 0.012, yWall * 0.42, z1 - 0.12, -1, 0, 0, 0, 0.45, 0.89, 0.34, 0.095)
+    emitWallTapeTab(tapeB, x1 + 0.012, yWall * 0.42, z1 - 0.12, 1, 0, 0, 0, 0.45, -0.89, 0.34, 0.095)
 
     for (const dc of b.doorCols) {
       trimB.box(dc + 0.1, 0.05, z1, dc + 0.9, 0.085, z1 + 0.24, COL_DOORMAT, COL_PAPER_CORE)
@@ -977,12 +1216,14 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   function buildWalls(a: PaperMapAtlas, s: GameState): void {
     wallMeshes = clearMeshes(wallMeshes, reliefRoot)
     wallTrimMeshes = clearMeshes(wallTrimMeshes, reliefRoot)
+    wallTapeMeshes = clearMeshes(wallTapeMeshes, reliefRoot)
 
     const m = s.map
     const cols = a.cols
     const rows = a.rows
     const wallChunks = new ChunkedBuilders(cols, rows, false)
     const trimChunks = new ChunkedBuilders(cols, rows, true)
+    const tapeChunks = new ChunkedBuilders(cols, rows, true)
 
     const isInterior = a.kind === 'interior'
     const isDungeon = a.kind === 'dungeon'
@@ -1077,6 +1318,22 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
           trimB.box(x + 1 - rimT, h - 0.025, y, x + 1 + 0.01, h + 0.012, y + 1, COL_PAPER_EDGE_SHADE)
         }
 
+        // Pin exposed matchbox wall corners with brass brads & hand-placed masking-tape tabs!
+        if (h > cutawayH + 0.05 && hS < h) {
+          if (hW < h) {
+            emitBrassBrad(trimB, x + 0.14, h + 0.014, y + 0.86, 0.044)
+            if (hash01(x, y, 53) < 0.55) {
+              emitWallTapeTab(tapeChunks.at(x, y), x + 0.16, h * 0.68, y + 1.012, 0, 0, 1, 0.84, 0.54, 0, 0.32, 0.09)
+            }
+          }
+          if (hE < h) {
+            emitBrassBrad(trimB, x + 0.86, h + 0.014, y + 0.86, 0.044)
+            if (hash01(x, y, 59) < 0.55) {
+              emitWallTapeTab(tapeChunks.at(x, y), x + 0.84, h * 0.68, y + 1.012, 0, 0, 1, 0.84, -0.54, 0, 0.32, 0.09)
+            }
+          }
+        }
+
         if (hS < h) {
           const yBot = hS
           if (h <= cutawayH + 0.05) {
@@ -1160,6 +1417,320 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     if (trimMat) {
       wallTrimMeshes = trimChunks.mount(reliefRoot, trimMat, 'paper-wall-trim', true, true)
     }
+    if (tapeMat) {
+      wallTapeMeshes = tapeChunks.mount(reliefRoot, tapeMat, 'paper-wall-tape', false, true)
+    }
+  }
+
+  /**
+   * Build 3D Cassette Side A (`□` folded cardstock pop-up cubes with masking-tape north hinge)
+   * and Side B (`◇` glowing phosphor-glass CRT wireframe diamond blocks) linked by glossy
+   * ferric-oxide analog magnetic cassette-tape tracks along the floor.
+   *
+   * Grouping pop-up blocks by quantized `groundY` lets `sync()` animate smooth Y-scale
+   * pop-up/down transitions on Cassette Side A ↔ Side B flip with ZERO geometry rebuilds!
+   */
+  function buildViewBlocks(a: PaperMapAtlas): void {
+    viewBaseMeshes = clearMeshes(viewBaseMeshes, viewBaseRoot)
+    viewTrackMeshes = clearMeshes(viewTrackMeshes, viewBaseRoot)
+    sideAElevGroups = clearElevGroups(sideAElevGroups, viewSideARoot)
+    sideBElevGroups = clearElevGroups(sideBElevGroups, viewSideBRoot)
+    sideBLightPool = []
+
+    const blocks: ReadonlyArray<ViewBlockCell> = a.viewBlocks
+    if (blocks.length === 0) return
+
+    const baseChunks = new ChunkedBuilders(a.cols, a.rows, true)
+    const trackChunks = new ChunkedBuilders(a.cols, a.rows, false)
+
+    // Group Side A and Side B meshes by quantized floor elevation so Y-scaling pivots cleanly on each block's floor.
+    const sideABuckets = new Map<number, { y: number; trim: MeshBuilder; tape: MeshBuilder }>()
+    const sideBBuckets = new Map<number, { y: number; bezel: MeshBuilder; crt: MeshBuilder }>()
+
+    const getSideABucket = (gy: number) => {
+      const k = Math.round(gy * 100)
+      let e = sideABuckets.get(k)
+      if (!e) {
+        e = { y: gy, trim: new MeshBuilder(true), tape: new MeshBuilder(true) }
+        sideABuckets.set(k, e)
+      }
+      return e
+    }
+    const getSideBBucket = (gy: number) => {
+      const k = Math.round(gy * 100)
+      let e = sideBBuckets.get(k)
+      if (!e) {
+        e = { y: gy, bezel: new MeshBuilder(true), crt: new MeshBuilder(false) }
+        sideBBuckets.set(k, e)
+      }
+      return e
+    }
+
+    for (let i = 0; i < blocks.length; i++) {
+      const vb = blocks[i]!
+      const x = vb.col
+      const z = vb.row
+      const cx = x + 0.5
+      const cz = z + 0.5
+      const gy = a.getGroundElevation(cx, cz)
+      const baseB = baseChunks.at(x, z)
+
+      // 1. Static recessed floor slot pad (always visible, marks the lowered footprint cleanly!)
+      baseB.box(x + 0.07, gy, z + 0.07, x + 0.93, gy + 0.022, z + 0.93, COL_PAPER_EDGE_SHADE, COL_PAPER_CORE)
+      baseB.box(x + 0.13, gy + 0.004, z + 0.13, x + 0.87, gy + 0.028, z + 0.87, COL_VIEW_SLOT, COL_VIEW_SLOT)
+
+      if (vb.shape === 'square') {
+        // Square cyan indicator frame inside the floor slot
+        baseB.box(x + 0.24, gy + 0.01, z + 0.24, x + 0.76, gy + 0.032, z + 0.76, COL_VIEW_SIDE_A_CYAN, COL_VIEW_SIDE_A_CYAN)
+        baseB.box(x + 0.34, gy + 0.014, z + 0.34, x + 0.66, gy + 0.035, z + 0.66, COL_VIEW_SLOT, COL_VIEW_SLOT)
+
+        // Side A pop-up folded cardstock cube (local Y = 0..0.92 above `gy`)
+        const sa = getSideABucket(gy)
+        const bh = 0.92
+        sa.trim.box(x + 0.12, 0, z + 0.12, x + 0.88, bh, z + 0.88, COL_VIEW_SIDE_A_BODY, COL_VIEW_SIDE_A_SIDE)
+        // Overhanging cream craft-paper scissor-cut top rim & corner ribs
+        sa.trim.box(x + 0.09, bh - 0.035, z + 0.09, x + 0.91, bh + 0.02, z + 0.91, COL_PAPER_CORE, COL_PAPER_EDGE_SHADE)
+        // Recessed cyan square cutout badge on top & south face
+        sa.trim.box(x + 0.28, bh + 0.015, z + 0.28, x + 0.72, bh + 0.032, z + 0.72, COL_VIEW_SIDE_A_CYAN, COL_VIEW_SIDE_A_CYAN)
+        sa.trim.box(x + 0.36, bh + 0.02, z + 0.36, x + 0.64, bh + 0.038, z + 0.64, COL_VIEW_SIDE_A_BODY, COL_VIEW_SIDE_A_BODY)
+        sa.trim.box(x + 0.28, bh * 0.28, z + 0.87, x + 0.72, bh * 0.72, z + 0.905, COL_VIEW_SIDE_A_CYAN, COL_VIEW_SIDE_A_CYAN)
+        sa.trim.box(x + 0.37, bh * 0.38, z + 0.885, x + 0.63, bh * 0.62, z + 0.915, COL_VIEW_SIDE_A_BODY, COL_VIEW_SIDE_A_BODY)
+        // Brass corner brads on top
+        emitBrassBrad(sa.trim, x + 0.18, bh + 0.02, z + 0.18, 0.034)
+        emitBrassBrad(sa.trim, x + 0.82, bh + 0.02, z + 0.18, 0.034)
+        // Translucent masking-tape north hinge anchoring the pop-up flap to the page!
+        emitWallTapeTab(sa.tape, cx, 0.05, z + 0.11, 0, 0.7, -0.7, 1, 0, 0, 0.44, 0.12)
+      } else {
+        // Diamond magenta indicator pip inside the floor slot
+        const dR = 0.26
+        const yS = gy + 0.033
+        baseB.quad(
+          [cx, yS, cz - dR],
+          [cx - dR, yS, cz],
+          [cx, yS, cz + dR],
+          [cx + dR, yS, cz],
+          [0, 1, 0],
+          [0.5, 1],
+          [0, 0.5],
+          [0.5, 0],
+          [1, 0.5],
+          COL_VIEW_SIDE_B_TRIM,
+        )
+
+        // Side B pop-up glowing phosphor-glass CRT wireframe diamond prism (local Y = 0..0.96 above `gy`)
+        const sb = getSideBBucket(gy)
+        const bh = 0.96
+        const rOuter = 0.44
+        const rInner = 0.38
+
+        // Glowing 4-sided rotated diamond CRT phosphor screen faces (CCW from +Y: N -> W -> S -> E for outward normals!)
+        const corners: Array<[number, number]> = [
+          [cx, cz - rInner], // N
+          [cx - rInner, cz], // W
+          [cx, cz + rInner], // S
+          [cx + rInner, cz], // E
+        ]
+        for (let f = 0; f < 4; f++) {
+          const c0 = corners[f]!
+          const c1 = corners[(f + 1) & 3]!
+          const mx = (c0[0] + c1[0]) * 0.5 - cx
+          const mz = (c0[1] + c1[1]) * 0.5 - cz
+          const nl = Math.hypot(mx, mz) || 1
+          sb.crt.quad(
+            [c0[0], bh - 0.04, c0[1]],
+            [c0[0], 0.04, c0[1]],
+            [c1[0], 0.04, c1[1]],
+            [c1[0], bh - 0.04, c1[1]],
+            [mx / nl, 0, mz / nl],
+            [0, 1],
+            [0, 0],
+            [1, 0],
+            [1, 1],
+          )
+        }
+        sb.crt.quad(
+          [cx, bh - 0.02, cz - rInner],
+          [cx - rInner, bh - 0.02, cz],
+          [cx, bh - 0.02, cz + rInner],
+          [cx + rInner, bh - 0.02, cz],
+          [0, 1, 0],
+          [0.5, 1],
+          [0, 0.5],
+          [0.5, 0],
+          [1, 0.5],
+        )
+
+        // Dark molded CRT bezel wireframe corner ribs + top/bottom collar rings
+        const rib = 0.055
+        const outerCorners: Array<[number, number]> = [
+          [cx, cz - rOuter], // N
+          [cx - rOuter, cz], // W
+          [cx, cz + rOuter], // S
+          [cx + rOuter, cz], // E
+        ]
+        for (let f = 0; f < 4; f++) {
+          const oc = outerCorners[f]!
+          sb.bezel.box(oc[0] - rib, 0, oc[1] - rib, oc[0] + rib, bh + 0.02, oc[1] + rib, COL_VIEW_SIDE_B_BEZEL, COL_VIEW_SIDE_B_BEZEL)
+        }
+        // Top & bottom neon-rimmed bezel collar diamonds (CCW outward winding)
+        const capCol = COL_VIEW_SIDE_B_BEZEL
+        for (let f = 0; f < 4; f++) {
+          const o0 = outerCorners[f]!
+          const o1 = outerCorners[(f + 1) & 3]!
+          const mx = (o0[0] + o1[0]) * 0.5 - cx
+          const mz = (o0[1] + o1[1]) * 0.5 - cz
+          const nl = Math.hypot(mx, mz) || 1
+          const nx = mx / nl
+          const nz = mz / nl
+          // Top collar rail
+          sb.bezel.quad([o0[0], bh + 0.025, o0[1]], [o0[0], bh - 0.055, o0[1]], [o1[0], bh - 0.055, o1[1]], [o1[0], bh + 0.025, o1[1]], [nx, 0, nz], [0, 1], [0, 0], [1, 0], [1, 1], capCol)
+          // Magenta phosphor top trim bead
+          sb.bezel.quad([o0[0], bh + 0.04, o0[1]], [o0[0], bh + 0.02, o0[1]], [o1[0], bh + 0.02, o1[1]], [o1[0], bh + 0.04, o1[1]], [nx, 0.4, nz], [0, 1], [0, 0], [1, 0], [1, 1], COL_VIEW_SIDE_B_TRIM)
+          // Bottom collar rail
+          sb.bezel.quad([o0[0], 0.06, o0[1]], [o0[0], 0, o0[1]], [o1[0], 0, o1[1]], [o1[0], 0.06, o1[1]], [nx, 0, nz], [0, 1], [0, 0], [1, 0], [1, 1], capCol)
+        }
+
+        sideBLightPool.push({
+          x: cx,
+          y: cz,
+          r: 2.2,
+          color: '#3ef0ff',
+          a: 0.34,
+          z: gy + 0.55,
+        })
+      }
+    }
+
+    // 2. Trace glossy ferric-oxide analog magnetic cassette-tape tracks linking nearby view blocks!
+    const linked = new Set<string>()
+    const emitTapeRun = (ax: number, az: number, bx: number, bz: number) => {
+      const dx = bx - ax
+      const dz = bz - az
+      const dist = Math.hypot(dx, dz)
+      if (dist < 0.25) return
+      const steps = Math.max(1, Math.ceil(dist))
+      const hw = 0.055
+      const sx = (-dz / dist) * hw
+      const sz = (dx / dist) * hw
+      for (let s = 0; s < steps; s++) {
+        const t0 = s / steps
+        const t1 = (s + 1) / steps
+        const px0 = ax + dx * t0
+        const pz0 = az + dz * t0
+        const px1 = ax + dx * t1
+        const pz1 = az + dz * t1
+        const mx = (px0 + px1) * 0.5
+        const mz = (pz0 + pz1) * 0.5
+        const y0 = a.getGroundElevation(px0, pz0) + 0.014
+        const y1 = a.getGroundElevation(px1, pz1) + 0.014
+        trackChunks.at(mx, mz).quad(
+          [px0 - sx, y0, pz0 - sz],
+          [px0 + sx, y0, pz0 + sz],
+          [px1 + sx, y1, pz1 + sz],
+          [px1 - sx, y1, pz1 - sz],
+          [0, 1, 0],
+          [t0 * dist, 0],
+          [t0 * dist, 1],
+          [t1 * dist, 1],
+          [t1 * dist, 0],
+        )
+      }
+    }
+
+    for (let i = 0; i < blocks.length; i++) {
+      const aBlk = blocks[i]!
+      let bestJ = -1
+      let bestDist = 11
+      for (let j = 0; j < blocks.length; j++) {
+        if (i === j) continue
+        const bBlk = blocks[j]!
+        const d = Math.abs(aBlk.col - bBlk.col) + Math.abs(aBlk.row - bBlk.row)
+        if (d > 0 && d <= 10 && d < bestDist) {
+          bestDist = d
+          bestJ = j
+        }
+      }
+      if (bestJ < 0) continue
+      const lo = Math.min(i, bestJ)
+      const hi = Math.max(i, bestJ)
+      const key = `${lo}:${hi}`
+      if (linked.has(key)) continue
+      linked.add(key)
+
+      const bBlk = blocks[bestJ]!
+      const ax = aBlk.col + 0.5
+      const az = aBlk.row + 0.5
+      const bx = bBlk.col + 0.5
+      const bz = bBlk.row + 0.5
+      if (aBlk.col === bBlk.col || aBlk.row === bBlk.row) {
+        emitTapeRun(ax, az, bx, bz)
+      } else {
+        // Crisp 90° magnetic tape Manhattan corner with tiny brass tape guide pin!
+        emitTapeRun(ax, az, bx, az)
+        emitTapeRun(bx, az, bx, bz)
+        const gyCorner = a.getGroundElevation(bx, az)
+        emitBrassBrad(baseChunks.at(bx, az), bx, gyCorner + 0.012, az, 0.05)
+      }
+    }
+
+    if (trimMat) {
+      viewBaseMeshes = baseChunks.mount(viewBaseRoot, trimMat, 'paper-view-slots', false, true)
+    }
+    if (oxideTapeMat) {
+      viewTrackMeshes = trackChunks.mount(viewBaseRoot, oxideTapeMat, 'paper-view-tracks', false, true)
+    }
+
+    for (const entry of sideABuckets.values()) {
+      const grp = new THREE.Group()
+      grp.position.y = entry.y
+      const meshes: THREE.Mesh[] = []
+      if (!entry.trim.empty && trimMat) {
+        const m = new THREE.Mesh(entry.trim.build(), trimMat)
+        m.castShadow = true
+        m.receiveShadow = true
+        grp.add(m)
+        meshes.push(m)
+      }
+      if (!entry.tape.empty && tapeMat) {
+        const m = new THREE.Mesh(entry.tape.build(), tapeMat)
+        m.castShadow = false
+        m.receiveShadow = true
+        grp.add(m)
+        meshes.push(m)
+      }
+      if (meshes.length > 0) {
+        viewSideARoot.add(grp)
+        sideAElevGroups.push({ group: grp, meshes })
+      }
+    }
+
+    for (const entry of sideBBuckets.values()) {
+      const grp = new THREE.Group()
+      grp.position.y = entry.y
+      const meshes: THREE.Mesh[] = []
+      if (!entry.bezel.empty && trimMat) {
+        const m = new THREE.Mesh(entry.bezel.build(), trimMat)
+        m.castShadow = true
+        m.receiveShadow = true
+        grp.add(m)
+        meshes.push(m)
+      }
+      if (!entry.crt.empty && viewCrtMat) {
+        const m = new THREE.Mesh(entry.crt.build(), viewCrtMat)
+        m.castShadow = false
+        m.receiveShadow = false
+        grp.add(m)
+        meshes.push(m)
+      }
+      if (meshes.length > 0) {
+        viewSideBRoot.add(grp)
+        sideBElevGroups.push({ group: grp, meshes })
+      }
+    }
+    lastSideMix = -1
+    lastDegauss = -1
+    // Pre-warm both Side A & Side B CRT shader programs on frame 1 (sub-mm hidden scale) -> 0 hitch on first `V` flip!
+    viewBlocksWarmFrames = sideAElevGroups.length > 0 || sideBElevGroups.length > 0 ? 1 : 0
   }
 
   /**
@@ -1252,7 +1823,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     cutoutMeshes = cutChunks.mount(reliefRoot, cutoutMat, 'paper-cutouts', true, true, cutoutDepthMat)
   }
 
-  /** Initialize all textures, materials, and 3D paper meshes for a newly entered map. */
+  /** Initialize all textures, reuse persistent materials, and build 3D paper meshes for a newly entered map. */
   function initMap(world: World, s: GameState): void {
     disposeMapResources()
 
@@ -1260,84 +1831,127 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     atlas = a
     currentMapId = s.map.id
 
-    groundMat = createPaperSurfaceMaterial({
-      map: a.groundTexture,
-      fibreScale: 2.8,
-      fibreStrength: 0.9,
-      cutEdge: 0.25,
-    })
-
-    archMat = createPaperSurfaceMaterial({
-      map: a.archTexture,
-      emissiveMap: a.emissiveTexture,
-      emissive: 0xffffff,
-      emissiveIntensity: 0.95,
-      emissiveBoost: 1.15,
-      fibreScale: 2.2,
-      fibreStrength: 0.85,
-      cutEdge: 0.35,
-    })
-
-    roofShingleTex = createRoofShingleTexture()
-    roofBackMat = createPaperSurfaceMaterial({
-      map: roofShingleTex,
-      fibreScale: 2.2,
-      fibreStrength: 0.85,
-      cutEdge: 0.3,
-    })
-
-    trimMat = createPaperSurfaceMaterial({
-      vertexColors: true,
-      fibreScale: 2.0,
-      fibreStrength: 0.75,
-      cutEdge: 0.45,
-    })
-
-    cutoutMat = createPaperStandeeMaterial({
-      map: a.cutoutTexture,
-      emissiveMap: a.cutoutEmissiveTexture,
-      emissive: 0xffffff,
-      emissiveIntensity: 0.9,
-      emissiveBoost: 1.15,
-      alphaTest: 0.5,
-      fibreScale: 1.6,
-      fibreStrength: 0.75,
-      cutEdge: 0.4,
-      wobble: 0.3,
-      side: THREE.DoubleSide,
-    })
-
-    cutoutDepthMat = createPaperDepthMaterial(a.cutoutTexture, 0.5, 0.3)
-
     waveTexEven = createScallopWaveTexture(a.kind, a.look, 0)
     waveTexOdd = createScallopWaveTexture(a.kind, a.look, 1)
 
-    waveMatEven = createPaperSurfaceMaterial({
-      map: waveTexEven,
-      alphaTest: 0.5,
-      side: THREE.DoubleSide,
-      fibreScale: 2.0,
-      fibreStrength: 0.85,
-      cutEdge: 0.5,
-    })
-    waveMatOdd = createPaperSurfaceMaterial({
-      map: waveTexOdd,
-      alphaTest: 0.5,
-      side: THREE.DoubleSide,
-      fibreScale: 2.0,
-      fibreStrength: 0.85,
-      cutEdge: 0.5,
-    })
+    if (!groundMat) {
+      groundMat = createPaperSurfaceMaterial({
+        map: a.groundTexture,
+        fibreScale: 2.8,
+        fibreStrength: 0.9,
+        cutEdge: 0.25,
+        foldCrease: 0.25,
+        crtEmissive: 0.15,
+      })
+      archMat = createPaperSurfaceMaterial({
+        map: a.archTexture,
+        emissiveMap: a.emissiveTexture,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.95,
+        emissiveBoost: 1.15,
+        fibreScale: 2.2,
+        fibreStrength: 0.85,
+        cutEdge: 0.35,
+        foldCrease: 0.55,
+        crtEmissive: 0.72,
+      })
+      roofShingleTex = createRoofShingleTexture()
+      roofBackMat = createPaperSurfaceMaterial({
+        map: roofShingleTex,
+        fibreScale: 2.2,
+        fibreStrength: 0.85,
+        cutEdge: 0.3,
+        foldCrease: 0.45,
+      })
+      trimMat = createPaperSurfaceMaterial({
+        vertexColors: true,
+        fibreScale: 2.0,
+        fibreStrength: 0.78,
+        cutEdge: 0.45,
+        foldCrease: 0.5,
+      })
+      tapeMat = createPaperPropMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.84,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fibreScale: 1.4,
+        fibreStrength: 0.5,
+        cutEdge: 0.24,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      })
+      oxideTapeMat = createCassetteTapeMaterial({
+        color: '#24161a',
+        iridescent: 0.85,
+      })
+      oxideTapeMat.side = THREE.DoubleSide
+      viewCrtMat = createCrtScreenMaterial({
+        color: '#14223a',
+        emissiveColor: '#3ef0ff',
+        scanlineScale: 1.0,
+        curvature: 0.18,
+        glassSheen: 0.65,
+      })
+      cutoutMat = createPaperStandeeMaterial({
+        map: a.cutoutTexture,
+        emissiveMap: a.cutoutEmissiveTexture,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.9,
+        emissiveBoost: 1.15,
+        alphaTest: 0.5,
+        fibreScale: 1.6,
+        fibreStrength: 0.75,
+        cutEdge: 0.4,
+        wobble: 0.3,
+        side: THREE.DoubleSide,
+      })
+      cutoutDepthMat = createPaperDepthMaterial(a.cutoutTexture, 0.5, 0.3)
+      waveMatEven = createPaperSurfaceMaterial({
+        map: waveTexEven,
+        alphaTest: 0.5,
+        side: THREE.DoubleSide,
+        fibreScale: 2.0,
+        fibreStrength: 0.85,
+        cutEdge: 0.5,
+      })
+      waveMatOdd = createPaperSurfaceMaterial({
+        map: waveTexOdd,
+        alphaTest: 0.5,
+        side: THREE.DoubleSide,
+        fibreScale: 2.0,
+        fibreStrength: 0.85,
+        cutEdge: 0.5,
+      })
+      zoneSharedPool = createZoneSharedPool()
+    } else {
+      // Swap textures in-place on persistent materials -> 0 WebGL program recompiles on map warps!
+      groundMat.map = a.groundTexture
+      archMat!.map = a.archTexture
+      archMat!.emissiveMap = a.emissiveTexture
+      cutoutMat!.map = a.cutoutTexture
+      cutoutMat!.emissiveMap = a.cutoutEmissiveTexture
+      cutoutDepthMat!.map = a.cutoutTexture
+      waveMatEven!.map = waveTexEven
+      waveMatOdd!.map = waveTexOdd
+    }
 
     buildGroundAndWater(a, s.map)
     buildBuildings(a)
     buildWalls(a, s)
+    buildViewBlocks(a)
     buildTileCutouts(a, s.map)
+
+    zoneRig = buildZoneProps(zoneRoot, world, s, a, (tx, ty) => a.getGroundElevation(tx, ty), zoneSharedPool!)
 
     lastZoneKey = a.kind === 'dungeon' ? `${s.zone.x},${s.zone.y},${s.zone.w},${s.zone.h}` : ''
     lastMovingKey = s.map.moving.length ? s.map.moving.map(mv => `${mv.tx},${mv.ty}`).join(';') : ''
     lastK = -1
     lastWaveStopT = -1
+    lastSideMix = -1
+    lastDegauss = -1
   }
 
   const terrain: PaperTerrain = {
@@ -1360,17 +1974,21 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       vh: number,
       k: number,
       poses = 12,
+      sideMix = s.view === 'iso' ? 1 : 0,
+      degaussPulse = 0,
+      renderer?: THREE.WebGLRenderer,
     ): void {
       if (!atlas || currentMapId !== s.map.id) {
         initMap(world, s)
       }
       const a = atlas!
-      const { geometryDirty } = a.update(s, time, reduced, lights, night, cx, cy, vw, vh, poses)
+      const { geometryDirty } = a.update(s, time, reduced, lights, night, cx, cy, vw, vh, poses, renderer)
 
       if (geometryDirty) {
         buildGroundAndWater(a, s.map)
         buildBuildings(a)
         buildWalls(a, s)
+        buildViewBlocks(a)
         buildTileCutouts(a, s.map)
       } else {
         if (a.kind === 'dungeon') {
@@ -1400,7 +2018,76 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         }
       }
 
-      // Smooth k (0 -> 1) vertical relief scaling for seamless classic <-> paper transition.
+      // Smoothly animate 3D Cassette Side A (`□`) ↔ Side B (`◇`) pop-up blocks (0 geometry rebuilds!).
+      const sm = Math.max(0, Math.min(1, sideMix))
+      const dg = Math.max(0, Math.min(1, degaussPulse))
+      const warming = viewBlocksWarmFrames > 0
+      if (
+        (sideAElevGroups.length > 0 || sideBElevGroups.length > 0) &&
+        (warming || Math.abs(sm - lastSideMix) > 1e-4 || Math.abs(dg - lastDegauss) > 1e-4)
+      ) {
+        lastSideMix = warming ? -1 : sm
+        lastDegauss = dg
+        if (warming) viewBlocksWarmFrames--
+        const aOpen = smoothstep01(1 - sm)
+        const bOpen = smoothstep01(sm)
+        const aBounce = sm < 0.5 ? 1 + dg * 0.06 : 1
+        const bBounce = sm >= 0.5 ? 1 + dg * 0.08 : 1
+        const visA = warming || aOpen > 0.015
+        const visB = warming || bOpen > 0.015
+        const scaleA = aOpen > 0.015 ? (0.04 + 0.96 * aOpen) * aBounce : 0.001
+        const scaleB = bOpen > 0.015 ? (0.04 + 0.96 * bOpen) * bBounce : 0.001
+
+        viewSideARoot.visible = visA
+        if (visA) {
+          for (let i = 0; i < sideAElevGroups.length; i++) {
+            sideAElevGroups[i]!.group.scale.y = scaleA
+          }
+        }
+        viewSideBRoot.visible = visB
+        if (visB) {
+          for (let i = 0; i < sideBElevGroups.length; i++) {
+            sideBElevGroups[i]!.group.scale.y = scaleB
+          }
+        }
+      }
+
+      // Push visible glowing CRT point lights for raised Side B (`◇`) blocks (pre-allocated, 0 allocations!).
+      const viewTilesW = vw / T
+      const viewTilesH = vh / T
+      const focusX = (cx + vw * 0.5) / T
+      const focusZ = (cy + vh * 0.5) / T
+      if (sideBLightPool.length > 0 && sm > 0.2) {
+        const halfW = viewTilesW * 0.5 + 2
+        const halfH = viewTilesH * 0.5 + 2
+        const glowAlpha = 0.34 * smoothstep01(sm) * (1 + dg * 0.3)
+        for (let i = 0; i < sideBLightPool.length; i++) {
+          const l = sideBLightPool[i]!
+          if (
+            l.x + l.r < focusX - halfW ||
+            l.x - l.r > focusX + halfW ||
+            l.y + l.r < focusZ - halfH ||
+            l.y - l.r > focusZ + halfH
+          ) {
+            continue
+          }
+          l.a = glowAlpha
+          lights.push(l)
+        }
+      }
+
+      // Update per-biome Paper × CRT × Cassette set-pieces (12 fps stop-motion reels, lights, zero allocations).
+      if (zoneRig) {
+        zoneUpdateState.time = time
+        zoneUpdateState.stopTime = stopT
+        zoneUpdateState.reduced = reduced
+        zoneUpdateState.night = night
+        zoneUpdateState.sideMix = sm
+        zoneUpdateState.degauss = dg
+        zoneRig.update(zoneUpdateState, lights, focusX, focusZ, viewTilesW, viewTilesH)
+      }
+
+      // Smooth k (0 -> 1) vertical relief scaling.
       const ek = smoothstep01(k)
       if (Math.abs(ek - lastK) > 1e-4) {
         lastK = ek
@@ -1425,6 +2112,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     },
     dispose(): void {
       disposeMapResources()
+      disposePersistentMaterials()
       terrainGroup.remove(waterRoot, groundRoot, reliefRoot)
       if (activeTerrain === terrain) activeTerrain = null
     },

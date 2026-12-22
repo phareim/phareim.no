@@ -1,6 +1,7 @@
 /**
- * Paper Theatre ("Papirklipp") 3D WebGL2 stage, camera framing, shadow rig,
- * theatrical lighting, point-light pool, and logical-pixel projection helpers.
+ * Paper Theatre × Neon-CRT ("Papirklipp + CRT") 3D WebGL2 stage, camera framing,
+ * selective texel-snapped shadow rig, Side A <-> Side B cassette polarity lighting,
+ * constant-slot point-light pool, and logical-pixel projection helpers.
  *
  * Coordinate contract (shared across paper-core, paper-world, paper-actors):
  *   1.0 unit = 1 game tile (TILE = 16 classic px)
@@ -8,7 +9,7 @@
  *   Camera looks North (-Z) from South-above (+Z, +Y), turn = 0.
  */
 import * as THREE from 'three'
-import type { MapKind } from '../../types'
+import type { MapKind, ViewSide } from '../../types'
 import { TILE } from '../../types'
 import { nightOf, type DayLook } from '../daylight'
 import { MOOD, realmLook } from '../looks'
@@ -43,10 +44,18 @@ export interface PaperLightingInput {
   viewTilesH: number
   /** Current clock time (seconds) for stop-motion uniforms. */
   time: number
+  /** Frame delta seconds (used when stage eases Side A <-> Side B internally). */
+  dt?: number
   reducedMotion?: boolean
   poses?: number
   fibre?: number
   wobble?: number
+  /** Active cassette polarity ('flat' = Side A Paper, 'iso' = Side B CRT). */
+  viewSide?: ViewSide
+  /** Optional externally eased Side B polarity 0..1 (overrides internal easing when supplied). */
+  sideMix?: number
+  /** Optional externally driven CRT degauss pulse 0..1 (overrides internal pulse when supplied). */
+  degaussPulse?: number
 }
 
 export interface ProjectedPoint {
@@ -76,13 +85,16 @@ export interface PaperStage {
   readonly size: { vw: number; vh: number; rw: number; rh: number; mult: number }
   /** Resolved camera focus in world tiles `(x = tileX, z = tileY)` after the last `updateCamera` call. */
   readonly focus: { x: number; z: number }
+  /** Current Cassette Side-B mix (`0` = Side A craft paper, `1` = Side B CRT phosphor). */
+  readonly sideBMix: number
+  /** Current decaying CRT degauss pulse (`0..1`). */
+  readonly degauss: number
   /** Resize WebGL & composite canvases to match `kit.size()` and `kit.screen().scale`. */
   resize(vw: number, vh: number, renderScale?: number): void
   /**
    * Frame the south-facing Paper Theatre camera (`turn = 0`), smoothly tilting from
    * straight top-down at `k = 0` (~88.5°) to rich diorama tilt (`tiltDeg`, default 50°) at `k = 1`.
-   * When `heroFocus` is provided, zooms & clamps focus using Paper's actual visible span (so portrait
-   * mobile frames the hero and north facades cleanly instead of inheriting classic's 35-tile clamp).
+   * When `heroFocus` is provided, zooms & clamps focus using Paper's actual visible span.
    */
   updateCamera(
     focusTileX: number,
@@ -97,15 +109,15 @@ export interface PaperStage {
     tiltDeg?: number,
     heroFocus?: { x: number; y: number },
   ): { focusX: number; focusZ: number }
-  /** Sync key theatre light, tinted sky/ground fill, shadow frustum, stop-motion clock, and pooled point lights. */
+  /** Sync key theatre light, Side A/B CRT mood, shadow frustum, stop-motion clock, and pooled point lights. */
   updateLighting(input: PaperLightingInput): void
   /** Request a directional shadow map re-render on the next `render()` call. */
   markShadowDirty(): void
   /** Render the 3D WebGL scene. */
   render(): void
   /**
-   * Blit the 3D WebGL frame into `outputCanvas`, apply optional warm theatre-wing paper vignette,
-   * and run `drawOverlay(ctx, vw, vh, mult)` in logical `vw × vh` pixel coordinates for 2D FX / labels.
+   * Blit the 3D WebGL frame into `outputCanvas`, apply cached warm vignette & subtle Side-B CRT
+   * phosphor/degauss interplay, and run `drawOverlay(ctx, vw, vh, mult)` in logical `vw × vh` pixels.
    */
   composite(
     drawOverlay?: (ctx: CanvasRenderingContext2D, vw: number, vh: number, mult: number) => void,
@@ -126,6 +138,10 @@ const tmpColorC = new THREE.Color()
 const CORE_COLOR = new THREE.Color(PAPER_PALETTE.coreHex)
 const INTERIOR_WARM_TINT = new THREE.Color('#fff0e0')
 const DUNGEON_HEMI_TINT = new THREE.Color('#9a88d4')
+const SIDE_B_KEY_TINT = new THREE.Color('#b4e6ff')
+const SIDE_B_HEMI_SKY = new THREE.Color('#422c9e')
+const SIDE_B_HEMI_GROUND = new THREE.Color('#22114a')
+const SIDE_B_AMBIENT = new THREE.Color('#402e8a')
 
 function smoothstep01(t: number): number {
   const c = Math.max(0, Math.min(1, t))
@@ -170,6 +186,33 @@ export function createPaperStage(): PaperStage {
   vignetteCanvas.height = 256
   const vignetteCtx = vignetteCanvas.getContext('2d')!
   let cachedVignetteKey = -1
+
+  // Pre-baked Side-B CRT phosphor edge halation glow (256×256) — zero per-frame allocations.
+  const crtEdgeCanvas = document.createElement('canvas')
+  crtEdgeCanvas.width = 256
+  crtEdgeCanvas.height = 256
+  {
+    const cg = crtEdgeCanvas.getContext('2d')!
+    const grad = cg.createRadialGradient(128, 128, 96, 128, 128, 182)
+    grad.addColorStop(0, 'rgba(47, 243, 255, 0)')
+    grad.addColorStop(0.75, 'rgba(60, 120, 255, 0.08)')
+    grad.addColorStop(1, 'rgba(255, 47, 160, 0.22)')
+    cg.fillStyle = grad
+    cg.fillRect(0, 0, 256, 256)
+  }
+
+  // Pre-baked 1×4 subtle CRT scanline pattern (cached once for Side-B / degauss finish).
+  const scanTile = document.createElement('canvas')
+  scanTile.width = 2
+  scanTile.height = 4
+  {
+    const sg = scanTile.getContext('2d')!
+    sg.fillStyle = 'rgba(10, 6, 24, 1)'
+    sg.fillRect(0, 0, 2, 1)
+    sg.fillStyle = 'rgba(47, 243, 255, 0.22)'
+    sg.fillRect(0, 2, 2, 1)
+  }
+  const scanPattern = outCtx.createPattern(scanTile, 'repeat')
 
   const scene = new THREE.Scene()
   const bgColor = new THREE.Color('#1a1230')
@@ -223,10 +266,10 @@ export function createPaperStage(): PaperStage {
   const rankedPool: RankedLight[] = Array.from({ length: 64 }, () => ({ light: null, score: 0 }))
   const ranked: RankedLight[] = []
 
-  // Shadow-map dirty tracking: re-render shadow map on camera move, 12 fps stop-motion beat,
-  // key-light change, or explicit dirty mark — skipping redundant passes on stationary frames.
+  // Shadow-map dirty tracking: re-render immediately on camera move, key-light change,
+  // Side A/B transition, or explicit dirty mark; throttle idle wobble-only updates to 3 Hz.
   let shadowDirty = true
-  let lastShadowStopTime = -1
+  let lastShadowIdleTick = -1
   let lastShadowFocusX = NaN
   let lastShadowFocusZ = NaN
   let lastShadowDx = NaN
@@ -235,6 +278,12 @@ export function createPaperStage(): PaperStage {
   let lastShadowCast = true
   let lastShadowMapKind = ''
   let lastShadowMapLook = ''
+  let lastShadowSideB = -1
+
+  // Cassette Side A <-> Side B internal easing + degauss pulse state.
+  let sideBMix = 0
+  let degauss = 0
+  let lastViewSide: ViewSide | null = null
 
   function markShadowDirty(): void {
     shadowDirty = true
@@ -402,32 +451,59 @@ export function createPaperStage(): PaperStage {
     const shadowStr = Math.max(0, Math.min(1, input.shadowStrength ?? 0.85))
     const realm = realmLook(mapLook)
     const mood = realm ? MOOD[realm] : null
+    const reduced = !!input.reducedMotion
+    const dt = Math.max(0, Math.min(0.1, input.dt ?? 1 / 60))
+
+    // Resolve Cassette Side A ('flat' -> 0) <-> Side B ('iso' -> 1) polarity & degauss pulse.
+    if (input.viewSide !== undefined) {
+      if (lastViewSide !== null && lastViewSide !== input.viewSide && !reduced) {
+        degauss = 1.0
+      }
+      lastViewSide = input.viewSide
+    }
+    if (input.sideMix !== undefined) {
+      sideBMix = Math.max(0, Math.min(1, input.sideMix))
+    } else if (input.viewSide !== undefined) {
+      const target = input.viewSide === 'iso' ? 1 : 0
+      if (reduced) {
+        sideBMix = target
+      } else {
+        const step = dt / 0.32
+        sideBMix = target > sideBMix ? Math.min(target, sideBMix + step) : Math.max(target, sideBMix - step)
+      }
+    }
+    if (input.degaussPulse !== undefined) {
+      degauss = reduced ? 0 : Math.max(0, Math.min(1, input.degaussPulse))
+    } else if (degauss > 0) {
+      degauss = reduced ? 0 : Math.max(0, degauss - dt / 0.42)
+    }
 
     const stopTime = updatePaperClock(input.time, {
       poses: input.poses,
-      reducedMotion: input.reducedMotion,
+      reducedMotion: reduced,
       fibre: input.fibre,
       wobble: input.wobble,
       night,
+      sideBMix,
+      degauss,
     })
 
     // 1. Background card colour behind sky/theatre box
     if (isOverworld) {
       const skyTop = dayLook?.skyTop ?? (mood ? mood.sky[0] : '#1c1544')
       bgColor.set(skyTop)
+      if (sideBMix > 0.01) bgColor.lerp(SIDE_B_HEMI_GROUND, sideBMix * 0.42)
     } else if (mapKind === 'interior') {
-      bgColor.set('#1a1228')
+      bgColor.set(sideBMix > 0.5 ? '#120c2b' : '#1a1228')
     } else {
       bgColor.set('#120c22')
     }
 
-    // 2. Key theatre directional light (warm wing-lamp gold at night per Eventyrland papir/hour.ts!)
+    // 2. Key theatre directional light (warm wing-lamp gold on Side A; cool synthwave balance on Side B)
     let keyAngleDeg = dayLook?.sunAngle ?? 205
     if (!isOverworld) keyAngleDeg = 228 // classic warm upper-front-left theatre spot indoors
-    // Keep the directional key light generally coming from the viewer's front-upper hemisphere
-    // so upright south-facing paper standees and house facades are clearly illuminated.
     const rad = (keyAngleDeg * Math.PI) / 180
-    let lx = Math.cos(rad)
+    const lx = Math.cos(rad)
     let lz = Math.sin(rad)
     // Gently bias light to have a south (+Z) component so front facades never go silhouettes-only
     lz = lz * 0.55 + 0.58
@@ -464,28 +540,33 @@ export function createPaperStage(): PaperStage {
     keyLight.castShadow = castNow
 
     const lookTag = mapLook ?? ''
-    if (
-      stopTime !== lastShadowStopTime ||
-      Math.abs(focusX - lastShadowFocusX) > 0.002 ||
-      Math.abs(focusZ - lastShadowFocusZ) > 0.002 ||
-      Math.abs(dx - lastShadowDx) > 0.05 ||
-      Math.abs(dy - lastShadowDy) > 0.05 ||
-      Math.abs(dz - lastShadowDz) > 0.05 ||
+    const idleShadowTick = reduced ? 0 : Math.floor(input.time * 3)
+    const sceneMoved =
+      Math.abs(focusX - lastShadowFocusX) > 0.015 ||
+      Math.abs(focusZ - lastShadowFocusZ) > 0.015 ||
+      Math.abs(dx - lastShadowDx) > 0.08 ||
+      Math.abs(dy - lastShadowDy) > 0.08 ||
+      Math.abs(dz - lastShadowDz) > 0.08 ||
+      Math.abs(sideBMix - lastShadowSideB) > 0.02 ||
       castNow !== lastShadowCast ||
       mapKind !== lastShadowMapKind ||
       lookTag !== lastShadowMapLook
-    ) {
+    if (sceneMoved || idleShadowTick !== lastShadowIdleTick) {
       shadowDirty = true
-      lastShadowStopTime = stopTime
-      lastShadowFocusX = focusX
-      lastShadowFocusZ = focusZ
-      lastShadowDx = dx
-      lastShadowDy = dy
-      lastShadowDz = dz
-      lastShadowCast = castNow
-      lastShadowMapKind = mapKind
-      lastShadowMapLook = lookTag
+      lastShadowIdleTick = idleShadowTick
+      if (sceneMoved) {
+        lastShadowFocusX = focusX
+        lastShadowFocusZ = focusZ
+        lastShadowDx = dx
+        lastShadowDy = dy
+        lastShadowDz = dz
+        lastShadowSideB = sideBMix
+        lastShadowCast = castNow
+        lastShadowMapKind = mapKind
+        lastShadowMapLook = lookTag
+      }
     }
+    void stopTime
 
     // Key light colour & intensity
     if (isOverworld) {
@@ -502,47 +583,72 @@ export function createPaperStage(): PaperStage {
         tmpColorB.g = Math.min(1.15, tmpColorB.g * (0.55 + 0.45 * mood.sun[1]))
         tmpColorB.b = Math.min(1.15, tmpColorB.b * (0.55 + 0.45 * mood.sun[2]))
       }
+      if (sideBMix > 0.01) tmpColorB.lerp(SIDE_B_KEY_TINT, sideBMix * 0.42)
       keyLight.color.copy(tmpColorB)
       const exposureBoost = dayLook?.exposure ?? 0
-      keyLight.intensity = lerp(1.22, 1.82, dayFactor) * lerp(1, 0.82, night) * (1 + exposureBoost * 0.35) * lerp(0.55, 1.0, shadowStr)
+      keyLight.intensity =
+        lerp(1.22, 1.82, dayFactor) *
+        lerp(1, 0.82, night) *
+        (1 + exposureBoost * 0.35) *
+        lerp(0.55, 1.0, shadowStr) *
+        lerp(1.0, 0.78, sideBMix)
     } else if (mapKind === 'interior') {
-      keyLight.color.set('#ffe4c4')
-      keyLight.intensity = 1.42 * lerp(0.65, 1.0, shadowStr)
+      tmpColorB.set('#ffe4c4')
+      if (sideBMix > 0.01) tmpColorB.lerp(SIDE_B_KEY_TINT, sideBMix * 0.35)
+      keyLight.color.copy(tmpColorB)
+      keyLight.intensity = 1.42 * lerp(0.65, 1.0, shadowStr) * lerp(1.0, 0.82, sideBMix)
     } else {
       // Dungeon: atmospheric yet clearly readable theatrical lavender-gold key
-      keyLight.color.set(mapLook === 'dune' ? '#ffda9e' : '#dcd0ff')
-      keyLight.intensity = 1.25 * lerp(0.65, 1.0, shadowStr)
+      tmpColorB.set(mapLook === 'dune' ? '#ffda9e' : '#dcd0ff')
+      if (sideBMix > 0.01) tmpColorB.lerp(SIDE_B_KEY_TINT, sideBMix * 0.32)
+      keyLight.color.copy(tmpColorB)
+      keyLight.intensity = 1.25 * lerp(0.65, 1.0, shadowStr) * lerp(1.0, 0.85, sideBMix)
     }
 
-    // 3. Hemisphere & ambient fill (keep shadowed paper rich tinted card, never muddy dark!)
+    // 3. Hemisphere & ambient fill (warm craft-paper bounce on Side A; synthwave indigo-violet CRT glow on Side B)
     tmpColorA.set(ambientHex || '#8e82c4')
     if (isOverworld) {
-      // Sky fill from above + warm bounce from craft-paper ground below
       const skyFillHex = night > 0.5 ? '#5e4d8c' : (dayLook?.skyHorizon ?? '#b89ed8')
       const groundFillHex = night > 0.5 ? '#5e4a2a' : '#6c5a6e'
       hemiLight.color.set(skyFillHex).lerp(tmpColorA, 0.45)
       hemiLight.groundColor.set(groundFillHex)
-      hemiLight.intensity = lerp(0.88, 1.12, smoothstep01(((dayLook?.sun ?? 0.12) + 0.3) / 1.1)) * lerp(1, 0.72, night)
+      if (sideBMix > 0.01) {
+        hemiLight.color.lerp(SIDE_B_HEMI_SKY, sideBMix * 0.62)
+        hemiLight.groundColor.lerp(SIDE_B_HEMI_GROUND, sideBMix * 0.65)
+      }
+      hemiLight.intensity =
+        lerp(0.88, 1.12, smoothstep01(((dayLook?.sun ?? 0.12) + 0.3) / 1.1)) *
+        lerp(1, 0.72, night) *
+        lerp(1.0, 0.82, sideBMix)
       ambientLight.color.copy(tmpColorA).lerp(CORE_COLOR, 0.25)
+      if (sideBMix > 0.01) ambientLight.color.lerp(SIDE_B_AMBIENT, sideBMix * 0.52)
       ambientLight.intensity = lerp(0.62, 0.48, shadowStr) * lerp(1, 0.85, night)
     } else if (mapKind === 'interior') {
       hemiLight.color.set('#f0dcff').lerp(tmpColorA, 0.4)
       hemiLight.groundColor.set('#6e5062')
-      hemiLight.intensity = 0.96
+      if (sideBMix > 0.01) {
+        hemiLight.color.lerp(SIDE_B_HEMI_SKY, sideBMix * 0.45)
+        hemiLight.groundColor.lerp(SIDE_B_HEMI_GROUND, sideBMix * 0.5)
+      }
+      hemiLight.intensity = 0.96 * lerp(1.0, 0.84, sideBMix)
       ambientLight.color.copy(tmpColorA).lerp(INTERIOR_WARM_TINT, 0.3)
+      if (sideBMix > 0.01) ambientLight.color.lerp(SIDE_B_AMBIENT, sideBMix * 0.4)
       ambientLight.intensity = 0.68
     } else {
-      // Dungeon: respect dark rooms while keeping paper silhouettes readable
       const lum = tmpColorA.r * 0.299 + tmpColorA.g * 0.587 + tmpColorA.b * 0.114
       const darkRoom = lum < 0.12
       hemiLight.color.copy(tmpColorA).lerp(DUNGEON_HEMI_TINT, darkRoom ? 0.18 : 0.42)
       hemiLight.groundColor.set(darkRoom ? '#251a40' : '#4a3a6a')
+      if (sideBMix > 0.01 && !darkRoom) {
+        hemiLight.color.lerp(SIDE_B_HEMI_SKY, sideBMix * 0.42)
+      }
       hemiLight.intensity = darkRoom ? 0.55 : 0.85
       ambientLight.color.copy(tmpColorA)
       ambientLight.intensity = darkRoom ? 0.42 : 0.56
     }
 
     // 4. Sync pooled point lights to brightest & nearest `Picture.lights` (zero allocations, constant `visible = true`)
+    const crtLightBoost = 1.0 + sideBMix * 0.42 + degauss * 0.36
     ranked.length = 0
     const maxDist = activeSpan * 0.75 + 4
     let poolIdx = 0
@@ -575,7 +681,7 @@ export function createPaperStage(): PaperStage {
         pl.color.set(l.color)
         pl.position.set(l.x, 0.65 + (l.z ?? 0), l.y)
         pl.distance = Math.max(3.2, l.r * 1.45)
-        pl.intensity = Math.min(4.2, l.a * (l.fire ? 2.8 : 2.1))
+        pl.intensity = Math.min(4.8, l.a * (l.fire ? 2.8 : 2.15) * crtLightBoost)
       } else if (pl.intensity !== 0) {
         pl.intensity = 0
         pl.distance = 0.01
@@ -620,6 +726,30 @@ export function createPaperStage(): PaperStage {
       outCtx.imageSmoothingEnabled = true
       outCtx.drawImage(vignetteCanvas, 0, 0, rw, rh)
       outCtx.imageSmoothingEnabled = false
+    }
+
+    // Subtle Side-B CRT phosphor edge glow + whisper scanlines & brief flip degauss pulse (cached assets, zero allocs)
+    if (sideBMix > 0.02 || degauss > 0.01) {
+      const glowA = Math.min(0.75, sideBMix * 0.52 + degauss * 0.48)
+      outCtx.imageSmoothingEnabled = true
+      outCtx.globalAlpha = glowA
+      outCtx.drawImage(crtEdgeCanvas, 0, 0, rw, rh)
+      outCtx.imageSmoothingEnabled = false
+
+      if (scanPattern) {
+        outCtx.globalAlpha = Math.min(0.14, sideBMix * 0.075 + degauss * 0.075)
+        outCtx.fillStyle = scanPattern
+        outCtx.fillRect(0, 0, rw, rh)
+      }
+
+      if (degauss > 0.04) {
+        const ringPad = Math.round((1 - degauss) * Math.min(rw, rh) * 0.08)
+        outCtx.globalAlpha = degauss * 0.28
+        outCtx.strokeStyle = '#3ff0ff'
+        outCtx.lineWidth = Math.max(2, Math.round(mult))
+        outCtx.strokeRect(ringPad, ringPad, rw - ringPad * 2, rh - ringPad * 2)
+      }
+      outCtx.globalAlpha = 1
     }
 
     if (drawOverlay) {
@@ -671,6 +801,8 @@ export function createPaperStage(): PaperStage {
     outputCanvas,
     size,
     focus,
+    get sideBMix() { return sideBMix },
+    get degauss() { return degauss },
     resize,
     updateCamera,
     updateLighting,

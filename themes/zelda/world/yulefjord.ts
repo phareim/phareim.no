@@ -11,8 +11,8 @@
  *
  * Laid out with a script once (tmp), then edited by hand; marker chars are listed in `marks`.
  */
-import type { AreaIntro, EntDef, IsoLandmark, MapDef, Mark, TalkBranch } from '../types'
-import { COTTAGE, at, cycle, lantern, light, prop } from './scenery'
+import type { AreaIntro, EntDef, MapDef, Mark, TalkBranch } from '../types'
+import { at, lantern, prop } from './scenery'
 
 type Npc = Extract<EntDef, { t: 'npc' }>
 const npc = (id: string, look: Npc['look'], talk: TalkBranch[], more: Partial<Npc> = {}): Mark => ({ ent: { t: 'npc', id, look, talk, ...more } })
@@ -21,17 +21,6 @@ const sign = (text: string): Mark => ({ tile: 'S', ent: { t: 'sign', lines: [tex
 /** The lighthouse's beam still going out to sea and coming back wrong: once, until the Black Box falls. */
 const BEAM: AreaIntro = { lines: ['(A BEAM GOES OUT TO SEA AND COMES BACK WRONG.)'], who: null, flag: 'yulefjord.beam', when: { notFlag: 'lighthouse.box' } }
 
-/** A red cottage under snow, its windows lit at night; cover is its 3×3 of H. */
-const cottage = (x: number, y: number): IsoLandmark => prop('fjord_cottage', x + 1.5, y + 1.5, { night: 'fjord_cottage_night', cover: { x, y, w: 3, h: 3 }, lights: COTTAGE })
-/** A boathouse on stilts at the water's edge; cover is its 5×3 of H. */
-const boathouse = (x: number, y: number): IsoLandmark => prop('fjord_boathouse', x + 2.5, y + 1.5, { cover: { x, y, w: 5, h: 3 }, lights: [light('amber', 2.6, 0.7, { z: 0.7, dy: 1.8 })] })
-/** The fjord's own lamp post on a 't' tile, lit (the warden's), put out (the sweeper's), or dark until a flag is set. */
-const post = (x: number, y: number, lit: boolean | string = true): IsoLandmark => lit === true
-  ? prop('fjord_lantern', x + 0.5, y + 0.5, { cover: { x, y, w: 1, h: 1 }, lights: [light('amber', 3.2, 0.8, { z: 1.1, anim: 'fire' })] })
-  : typeof lit === 'string'
-    ? prop('fjord_lantern_out', x + 0.5, y + 0.5, { cover: { x, y, w: 1, h: 1 }, lit: { flag: lit, art: 'fjord_lantern' }, lights: [light('amber', 3.2, 0.8, { z: 1.1, anim: 'fire', lit: true })] })
-    : prop('fjord_lantern_out', x + 0.5, y + 0.5, { cover: { x, y, w: 1, h: 1 } })
-
 export const YULEFJORD: MapDef = {
   id: 'yulefjord',
   name: 'YULE FJORD',
@@ -39,7 +28,6 @@ export const YULEFJORD: MapDef = {
   track: 'static',
   look: 'snow',
   realm: 'yulefjord',
-  kits: ['landing'],
   views: ['iso', 'classic'],
   away: true,
   rows: [
@@ -118,57 +106,14 @@ export const YULEFJORD: MapDef = {
     'seacave': { x: 44.5, y: 4.5, dir: 'down' },
   },
   isoLandmarks: [
-    // THE STILTS: four cottages over the water on the quay, three ashore; the harbour's boathouses; the church, the lighthouse.
-    cottage(30, 18),
-    cottage(37, 18),
-    cottage(43, 18),
-    cottage(49, 18),
-    cottage(31, 24),
-    cottage(38, 24),
-    cottage(45, 24),
-    // The far shore's hamlet under the cliff, asleep; its two lamps wake with the old lamp's beam.
-    cottage(60, 4),
-    cottage(74, 4),
-    post(65, 6, 'yulefjord.lamp.lit'),
-    post(73, 6, 'yulefjord.lamp.lit'),
-    boathouse(12, 21),
-    boathouse(19, 21),
-    prop('fjord_church', 51.5, 32.05, { cover: { x: 49, y: 30, w: 5, h: 4 }, shadow: { tall: 2, wide: 1.15, deep: 1.1 }, lights: [light('gold', 2.2, 0.55, { z: 0.6, dy: 2.25 })] }),
+    prop('fjord_church', 51.5, 32.05, { cover: { x: 49, y: 30, w: 5, h: 4 } }),
     // (Stood south of its footprint's middle, so that its painted door is at the door tile (4, 31) one walks into.)
-    prop('fjord_lighthouse', 4.5, 31.15, { night: 'fjord_lighthouse_lens', cover: { x: 3, y: 29, w: 3, h: 3 }, motion: cycle(4, 1), lights: [light('cream', 6.5, 0.8, { z: 2.6, anim: 'sweep' }), light('amber', 2.2, 0.6, { z: 0.5, dy: 1.8 })] }),
+    prop('fjord_lighthouse', 4.5, 31.15, { cover: { x: 3, y: 29, w: 3, h: 3 } }),
     prop('fjord_glacier', 81.5, 17.5, at(78, 15, 7, 4)),
-    // The warden's fire on the green; the rest stop where the two roads meet.
-    prop('campfire', 38.5, 32.5, { motion: cycle(3, 6), light: { r: 2.6, tone: 'gold', a: 0.7 }, ...at(38, 32) }),
-    prop('camp_log', 37.6, 33.2),
-    prop('camp_log', 39.5, 33.1),
-    prop('camp_tripod', 38.5, 32.5),
-    prop('camp_shelter', 28.3, 37.5),
-    prop('camp_board_blank', 31.4, 39.05),
-    prop('camp_log', 29.6, 39.4),
-    prop('camp_log', 26.6, 39.2),
-    // The ice-fishing camp on the tarn's west bank, its hole in the ice.
-    prop('campfire', 71.5, 39.5, { motion: cycle(3, 6), light: { r: 2.4, tone: 'gold', a: 0.65 }, ...at(71, 39) }),
-    prop('camp_tripod', 71.5, 39.5),
-    prop('camp_log', 72.4, 40.5),
+    // The warden's fire on the green and the ice-fishing camp on the tarn's west bank.
+    prop('campfire', 38.5, 32.5, at(38, 32)),
+    prop('campfire', 71.5, 39.5, at(71, 39)),
     prop('landing_crates', 71.5, 41.4, at(71, 41)),
-    // The fjord's lamp posts (one put out), the harbour's things, floes, the ice's broken edge, the roads' lanterns.
-    post(37, 23),
-    post(44, 23),
-    post(50, 23),
-    post(54, 23, false),
-    post(21, 26),
-    post(11, 26),
-    post(27, 24),
-    post(10, 31),
-    post(37, 29),
-    prop('landing_harbour_light', 26.85, 13.9, { light: { r: 2.6, tone: 'cyan', a: 0.65 } }),
-    prop('landing_bollard', 26.2, 18.5),
-    prop('landing_bollard', 26.8, 16.4),
-    prop('landing_bollard', 34.8, 16.5),
-    // Boats moored by the piers' bollards, bobbing: two at the harbour pier, one at the stilts' pier.
-    prop('harbour_boat', 25.0, 18.5, { motion: cycle(2, 1) }),
-    prop('harbour_boat', 28.0, 16.5, { motion: cycle(2, 0.8) }),
-    prop('harbour_boat', 36.0, 16.5, { motion: cycle(2, 1.25) }),
     prop('landing_crates', 22.5, 25.4, at(22, 25)),
     prop('landing_crates', 14.5, 25.3, at(14, 25)),
     prop('landing_net_rack', 10.6, 25.3, at(10, 25)),
@@ -182,10 +127,6 @@ export const YULEFJORD: MapDef = {
     prop('fjord_floe_mid', 18.5, 10.5),
     prop('fjord_floe_small', 55.5, 18.5),
     prop('fjord_floe_mid', 3.5, 9.5),
-    prop('fjord_edge_w', 58.5, 10.5),
-    prop('fjord_edge_w', 58.5, 13.5),
-    prop('fjord_edge_w', 58.5, 16.5),
-    prop('fjord_edge_w', 58.5, 19.5),
     lantern('gold', 12.5, 49.5),
     lantern('gold', 16.5, 43.5),
     lantern('gold', 25.5, 41.5),

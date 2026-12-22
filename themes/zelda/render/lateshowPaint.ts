@@ -6,7 +6,7 @@
  * of the dive is the hero's cyan, a warning is pink, a thing to strike is gold, each with a dark outline, so that
  * they read on any year's ground.
  */
-import type { Enemy, GameState, World } from '../types'
+import type { Enemy, GameState, MapDef, Rect, World } from '../types'
 import { TILE } from '../types'
 import { COPILOT, copilotRoad } from '../engine/bossCopilot'
 import { handsRight, WEAVER, weaverFinger, weaverFootprint, weaverLane, weaverPellet, weaverSlot, weaverStrips, weaverWaves } from '../engine/bossWeaver'
@@ -18,7 +18,7 @@ import type { Item } from './wild'
 import type { SideKit } from './side'
 import { sprite } from './sheet'
 import { pencilHand, toneSprite } from './eras'
-import { scale2x, sideFolkPic } from './sideActors'
+import { cutoutCard2x, scale2x, sideFolkPic } from './sideActors'
 import { paintWagon2x } from './sideArt'
 
 type G = CanvasRenderingContext2D
@@ -95,6 +95,211 @@ export function queueLenses(g: G, world: World, map: string, cx: number, cy: num
     const foot = w.y + 1
     items.push({ x, ay: foot, y: w.y, draw: () => g.drawImage(sprite(`lens_${w.to.slice(4)}`), Math.round(x * T - cx) - 8, Math.round(foot * T - cy) - T) })
   }
+}
+
+// ---------------------------------------------------------------------------
+// Analog Cassette-Tape Reels & Dark-Oxide Ribbons across Late Show parallax flats
+// ---------------------------------------------------------------------------
+
+/** Draws one analog cassette sprocket hub & coiled dark-oxide tape pancake behind the stage flats. */
+function drawCassetteReel(
+  g: G,
+  cx: number,
+  cy: number,
+  tapeR: number,
+  hubR: number,
+  angle: number,
+  palette: { tape: string; tapeSheen: string; rim: string; hub: string; tooth: string; card: string },
+) {
+  // Subtle cut-paper cassette window mounting ring behind the reel.
+  g.save()
+  g.globalAlpha = 0.24
+  g.fillStyle = palette.card
+  g.beginPath()
+  g.arc(cx, cy, tapeR + 3, 0, Math.PI * 2)
+  g.fill()
+
+  // Coiled dark ferric-oxide magnetic tape pancake.
+  g.globalAlpha = 0.48
+  g.fillStyle = palette.tape
+  g.beginPath()
+  g.arc(cx, cy, tapeR, 0, Math.PI * 2)
+  g.fill()
+
+  // Concentric glossy oxide wrap sheen rings.
+  g.globalAlpha = 0.34
+  g.strokeStyle = palette.tapeSheen
+  g.lineWidth = 0.8
+  for (let rad = hubR + 3.5; rad < tapeR - 1.5; rad += 3.5) {
+    g.beginPath()
+    g.arc(cx, cy, rad, 0.3, Math.PI * 1.15)
+    g.stroke()
+  }
+
+  // Outer cream cut-paper hub flange.
+  g.globalAlpha = 0.54
+  g.strokeStyle = palette.rim
+  g.lineWidth = 1.4
+  g.beginPath()
+  g.arc(cx, cy, hubR + 1.5, 0, Math.PI * 2)
+  g.stroke()
+
+  // Dark mechanical sprocket cavity.
+  g.globalAlpha = 0.62
+  g.fillStyle = palette.hub
+  g.beginPath()
+  g.arc(cx, cy, hubR, 0, Math.PI * 2)
+  g.fill()
+
+  // Six spinning cassette drive teeth around the hub circumference.
+  g.globalAlpha = 0.7
+  g.fillStyle = palette.tooth
+  for (let i = 0; i < 6; i++) {
+    const a = angle + (i * Math.PI) / 3
+    const tx = cx + Math.cos(a) * (hubR - 2)
+    const ty = cy + Math.sin(a) * (hubR - 2)
+    g.save()
+    g.translate(tx, ty)
+    g.rotate(a)
+    g.fillRect(-1.4, -0.9, 2.8, 1.8)
+    g.restore()
+  }
+
+  // Center spindle ring.
+  g.globalAlpha = 0.55
+  g.strokeStyle = palette.rim
+  g.lineWidth = 0.8
+  g.beginPath()
+  g.arc(cx, cy, hubR * 0.42, 0, Math.PI * 2)
+  g.stroke()
+  g.restore()
+}
+
+/**
+ * Weaves analog magnetic cassette-tape reels & flowing dark-oxide tape ribbons across the
+ * Late Show's cut-paper parallax backdrops (`1958`, `1986`, `chase1986`, `2086`, `weaver`).
+ * Painted behind the static 2× tile layer (`side.ts`) so reels and ribbons add theatrical depth
+ * without ever obscuring platforms, actors, or hazard signals.
+ */
+export function lateshowBackdropAccent(k: SideKit, def: Pick<MapDef, 'id' | 'era'>, z: Rect): void {
+  if (!def.era) return
+  const { g, cx, cy, vw, vh, time, reduced } = k
+  const x = z.x * T - cx
+  const y = z.y * T - cy
+  const w = z.w * T
+  const h = z.h * T
+  const visTop = Math.max(y, 0)
+  const visBot = Math.min(y + h, vh)
+  const visH = Math.max(48, visBot - visTop)
+  const dx = Math.round((cx - (z.x * T + (w - vw) / 2)) * 0.28)
+
+  const palette = def.era === '1958'
+    ? { tape: '#141418', tapeSheen: '#7a7874', rim: '#dcd5c2', hub: '#0c0c0e', tooth: '#dcd5c2', card: '#343438', pin: '#b9b4a6' }
+    : def.era === '2086'
+      ? { tape: '#181026', tapeSheen: '#7e62a8', rim: '#d9d0ff', hub: '#0e081a', tooth: '#b6f23c', card: '#2d1f4e', pin: '#a58cff' }
+      : def.era === 'screen'
+        ? { tape: '#181c24', tapeSheen: '#6b7585', rim: '#d2d6dc', hub: '#11141a', tooth: '#e8eaec', card: '#343c48', pin: '#a9b0b9' }
+        : { tape: '#1d1318', tapeSheen: '#7d503a', rim: '#faf0dc', hub: '#100c14', tooth: '#e4dabc', card: '#2b344c', pin: '#e2b245' }
+
+  g.save()
+  g.beginPath()
+  g.rect(x, y, w, h)
+  g.clip()
+
+  const reelY = visTop + Math.min(34, visH * 0.24)
+  const span = Math.min(w * 0.56, Math.max(110, vw * 0.52))
+  const midX = x + w * 0.5 + dx * 0.5
+  const lx = midX - span * 0.5
+  const rx = midX + span * 0.5
+  const spin = reduced ? 0.35 : time * 1.15
+  // Gentle supply -> take-up balance oscillation.
+  const balance = reduced ? 0 : Math.sin(time * 0.18) * 1.8
+  const leftR = 19 + balance
+  const rightR = 16 - balance
+
+  // Dual spinning cassette sprockets mounted in the upper shadow-box header backdrop.
+  drawCassetteReel(g, lx, reelY, leftR, 7.5, spin, palette)
+  drawCassetteReel(g, rx, reelY, rightR, 7.5, spin * 1.18 + 0.5, palette)
+
+  // Cut-paper cassette bridge bar linking the two reels behind the parallax flats.
+  g.globalAlpha = 0.22
+  r(g, palette.card, lx + leftR + 4, reelY - 3, Math.max(8, rx - lx - leftR - rightR - 8), 6)
+  g.globalAlpha = 0.3
+  r(g, palette.rim, lx + leftR + 4, reelY - 3, Math.max(8, rx - lx - leftR - rightR - 8), 0.75)
+
+  // Flowing dark-oxide magnetic tape ribbons weaving between the reels & brass guide pins.
+  const flutterA = reduced ? 0 : Math.sin(time * 2.1) * 2.2
+  const flutterB = reduced ? 0 : Math.cos(time * 1.7 + 1.1) * 2.6
+  const pin1X = lx - 18
+  const pin1Y = reelY + 26
+  const pin2X = rx + 18
+  const pin2Y = reelY + 28
+  const sagY = Math.min(visBot - 16, reelY + Math.min(68, visH * 0.44))
+
+  // Upper taut ferric-oxide tape bridge between supply & take-up reels.
+  g.globalAlpha = 0.55
+  g.strokeStyle = palette.tape
+  g.lineWidth = 2.6
+  g.beginPath()
+  g.moveTo(lx, reelY - leftR + 1)
+  g.quadraticCurveTo(midX, reelY - 13 + flutterA * 0.35, rx, reelY - rightR + 1)
+  g.stroke()
+  g.globalAlpha = 0.38
+  g.strokeStyle = palette.tapeSheen
+  g.lineWidth = 0.8
+  g.beginPath()
+  g.moveTo(lx, reelY - leftR + 0.5)
+  g.quadraticCurveTo(midX, reelY - 13.5 + flutterA * 0.35, rx, reelY - rightR + 0.5)
+  g.stroke()
+
+  // Lower draped magnetic tape ribbon threading past left & right brass guide rollers across the flats!
+  g.globalAlpha = 0.46
+  g.strokeStyle = palette.tape
+  g.lineWidth = 3.2
+  g.beginPath()
+  g.moveTo(lx - leftR + 2, reelY + 4)
+  g.quadraticCurveTo(pin1X - 4, pin1Y - 4, pin1X, pin1Y)
+  g.bezierCurveTo(lx + span * 0.2, sagY + flutterA, rx - span * 0.2, sagY - 6 + flutterB, pin2X, pin2Y)
+  g.quadraticCurveTo(pin2X + 4, pin2Y - 4, rx + rightR - 2, reelY + 4)
+  g.stroke()
+
+  // Glossy ferric-copper specular edge catching stage light along the draped magnetic tape.
+  g.globalAlpha = 0.34
+  g.strokeStyle = palette.tapeSheen
+  g.lineWidth = 0.85
+  g.beginPath()
+  g.moveTo(pin1X, pin1Y - 0.6)
+  g.bezierCurveTo(lx + span * 0.2, sagY - 0.8 + flutterA, rx - span * 0.2, sagY - 6.8 + flutterB, pin2X, pin2Y - 0.6)
+  g.stroke()
+
+  // Secondary delicate ribbon loop trailing lower across the cut-paper midground flats.
+  g.globalAlpha = 0.26
+  g.strokeStyle = palette.tape
+  g.lineWidth = 1.8
+  g.beginPath()
+  g.moveTo(x - 8, visTop + visH * 0.62)
+  g.bezierCurveTo(x + w * 0.32, visTop + visH * 0.74 + flutterB, x + w * 0.68, visTop + visH * 0.56 - flutterA, x + w + 8, visTop + visH * 0.68)
+  g.stroke()
+  g.globalAlpha = 0.2
+  g.strokeStyle = palette.tapeSheen
+  g.lineWidth = 0.6
+  g.beginPath()
+  g.moveTo(x - 8, visTop + visH * 0.62 - 0.5)
+  g.bezierCurveTo(x + w * 0.32, visTop + visH * 0.74 - 0.5 + flutterB, x + w * 0.68, visTop + visH * 0.56 - 0.5 - flutterA, x + w + 8, visTop + visH * 0.68 - 0.5)
+  g.stroke()
+
+  // Tiny brass guide rollers pinning the draped tape onto the cut-paper backdrop flats.
+  for (const [px, py] of [[pin1X, pin1Y], [pin2X, pin2Y]] as const) {
+    g.globalAlpha = 0.58
+    g.fillStyle = OUT
+    g.beginPath(); g.arc(px, py, 2.8, 0, Math.PI * 2); g.fill()
+    g.fillStyle = palette.pin
+    g.beginPath(); g.arc(px, py, 1.8, 0, Math.PI * 2); g.fill()
+    g.fillStyle = palette.rim
+    g.fillRect(px - 0.7, py - 0.7, 0.8, 0.8)
+  }
+
+  g.restore()
 }
 
 // ---------------------------------------------------------------------------
@@ -289,8 +494,8 @@ function screen(k: SideKit, s: GameState) {
     const y = slot.y * T - cy
     // A hand put right is the ledge (its level top is where one stands).
     if (s.flags[info.def.stamps![n]!.flag]) {
-      const hr = scale2x(toneSprite(sprite('weaver_hand_right'), RIGHT))
-      g.drawImage(hr, x - 2, y, hr.width / 2, hr.height / 2)
+      const hr = cutoutCard2x(scale2x(toneSprite(sprite('weaver_hand_right'), RIGHT)), { border: 2, pad: 3 })
+      g.drawImage(hr.c, x - 2 - 1.5, y - 1.5, hr.c.width / 2, hr.c.height / 2)
       continue
     }
     // Pencilled faint from the first: where a hand will lie.
@@ -335,8 +540,8 @@ function screen(k: SideKit, s: GameState) {
       arm(g, x + 16, up, foot - tall + 6)
       g.globalAlpha = 1
       // (The resting hand is drawn turned about, so that its gold finger is at the near end.)
-      const hs = scale2x(sprite(name, name === 'weaver_hand_rest'))
-      g.drawImage(hs, x + (name === 'weaver_hand_rest' ? 3 : 0), foot - tall, hs.width / 2, hs.height / 2)
+      const hs = cutoutCard2x(scale2x(sprite(name, name === 'weaver_hand_rest')), { border: 2, pad: 3 })
+      g.drawImage(hs.c, x + (name === 'weaver_hand_rest' ? 3 : 0) - 1.5, foot - tall - 1.5, hs.c.width / 2, hs.c.height / 2)
     }
   }
   // The arm drawn up from the hand just put right.

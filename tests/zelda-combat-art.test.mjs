@@ -7,7 +7,6 @@ const { outputFiles: [bundle] } = buildSync({
   stdin: {
     contents: `
       export { bladeHeading } from './render/bladeAngles'
-      export { BLADE_ART, BLADE_PAL } from './render/iso/heroArt'
       export { SPRITES, PAL } from './render/sprites'
     `,
     resolveDir: fileURLToPath(new URL('../themes/zelda/', import.meta.url)),
@@ -17,20 +16,19 @@ const { outputFiles: [bundle] } = buildSync({
   write: false,
   format: 'esm',
 })
-const { bladeHeading, BLADE_ART, BLADE_PAL, SPRITES, PAL } =
+const { bladeHeading, SPRITES, PAL } =
   await import('data:text/javascript;base64,' + Buffer.from(bundle.contents).toString('base64'))
 
-test('a swing selects sixteen blade orientations, with matching classic and iso art', () => {
+test('a swing selects sixteen blade orientations with valid classic blade art', () => {
   const steps = Array.from({ length: 16 }, (_, i) => bladeHeading(i * Math.PI / 8))
   assert.equal(new Set(steps.map(step => JSON.stringify(step))).size, 16)
   assert.deepEqual(bladeHeading(-Math.PI / 8), steps[15])
   for (const { name } of steps) for (const blade of [name, name.replace('sword_', 'sword2_')]) {
-    const classic = SPRITES[blade].rows
-    const iso = BLADE_ART[blade]
-    assert.equal(iso.length, classic.length * 2, blade)
-    for (const row of iso) {
-      assert.equal(row.length, classic[0].length * 2, blade)
-      assert.ok([...row].every(ch => ch === '.' || BLADE_PAL[ch]), blade)
+    const classic = SPRITES[blade]?.rows
+    assert.ok(classic && classic.length > 0, `${blade} missing from SPRITES`)
+    for (const row of classic) {
+      assert.equal(row.length, classic[0].length, blade)
+      assert.ok([...row].every(ch => ch === '.' || PAL[ch]), blade)
     }
   }
 })
@@ -43,7 +41,6 @@ test('every sprite is a rectangle of palette letters, and the frames of an anima
     const stem = name.match(/^(hitfx|hitfx_gold|slash|wild_[a-z]+)_\d+$/)?.[1]
     if (stem) strips.set(stem, [...(strips.get(stem) ?? []), rows.join('\n')])
   }
-  // The combat marks and the small animals are drawn as strips: each frame its own picture, all one size.
   assert.ok(strips.size >= 9, `${strips.size} strips`)
   for (const [stem, frames] of strips) {
     assert.equal(new Set(frames).size, frames.length, `${stem}: two frames alike`)

@@ -125,7 +125,7 @@ dungeons (`dungeonChunk.ts`: their maps and pictures). `engine/` — pure simula
 (`game.ts` modes/saves/camera/exits/area intros, `hero.ts`, `action.ts` (what a press of A does), `moves.ts` (the acrobatics and the hop), `enemies.ts`,
 `objects.ts`, `combat.ts`, `map.ts`; the Wildwood's `hook.ts`, `luna.ts`,
 `bosses.ts`). `render/` — `renderer.ts` (the frame's shared parts, the
-classic view, and the turn between views), `iso/` (the isometric view), `paper/` (the 3D cut-paper theatre view using classic 8-bit artwork on layered cardstock),
+classic 2D fallback drawer for the load window and non-WebGL tests, and side-view dispatch), `paper/` (the unified 3D Paper Theatre × Neon-CRT × Analog Cassette engine: `paperShader.ts`, `stage.ts`, `sky.ts`, `confetti.ts`, `atlas8bit.ts`, `terrain.ts`, `standees.ts`, `view.ts`, plus code-split per-realm 3D zone installations under `paper/zones/`), `side.ts` / `sideArt.ts` / `sideActors.ts` (the 2D Cut-Paper Shadow-Box & Cassette/CRT side-view stage),
 `tiles.ts`, `sprites.ts` + `sheet.ts` (+ `spritesWild*.ts`; the dungeons' rows `spritesDungeons.ts`), `heroFrames.ts` +
 `heroLook.ts` (the hero's frames per shape and the look from the NEW LOOK
 stall), `tones.ts` (the
@@ -136,208 +136,50 @@ font and the shared palette are `themes/base/pixel/font.ts` and
 in dialog lines. `audio.ts` —
 music, jingles, SFX. `Zelda.vue` — the world shell (loop, input, touch
 deck, audio, saves, pause menu, exits, navigation lock; `aPad.ts` the A pad's pictures), mounted by
-`themes/portal/Landing.vue`. `LookBooth.vue` — the NEW LOOK stall's mirror. `LookPill.vue` — the compact look switcher under the top-right corner map.
+`themes/portal/Landing.vue`. `LookBooth.vue` — the NEW LOOK stall's mirror.
 `profileSync.ts` — the profile pull.
 `progress.ts` — quest steps and the save merge. `hiscore.ts` — a real top
 three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
 `/api/leaderboard` without a player id; offline it keeps the KNG joke).
 
 **Combat art, hero moves, wild monsters & Monster Book** (2026-12-09).
-- *Hero poses & combat patterns*: Both views quantise the sword sweep to sixteen angles (`render/bladeAngles.ts`), with 7 extra hero poses across all 48 shapes (`idle_blink`, `idle_look`, `idle_ready`, `push_1`, `hop`, `dive`, `atk_up`; expressive idle breathing, low-HP sweat, snow-biome shiver + breath puff). Six expanded combat patterns live in `engine/hero.ts`, `engine/moves.ts`, `engine/echo.ts`, and `engine/side.ts`: **Heavy Cleave** (delayed 3rd hit with `CLEAVE_RING` shockwave), **Parry Riposte** (counter-cut after `THE NO` refusal or during `SLIP` edge), **Lance Thrust** (Roll from full sword charge), **Super Whirl** (hold A `>= 1.15s` for a 2-turn double spin), **Echo Resonance** (bonus damage + burst when Hero and Echo strike the same foe in one lap), and **Side-View Rising Uppercut** (midair `Up + A` once-per-jump lift).
-- *Nano Banana 3 16-bit art packs*: Three pinned `media.fixer.ink` folk atlases (`bosses-frontier`, `frontier-foes`, `monsters-wild` in `render/iso/folkPack.ts`) plus two side-view backdrops (`weaver`, `actsky` in `render/backdropPack.ts`) supply 2× 16-bit art across isometric and side views. Generate or repack with `scripts/zelda-lab/nanobanana.mjs` (`'3'` alias) and `scripts/zelda-lab/nb3-pack.mjs`.
+- *Hero poses & combat patterns*: The sword sweep quantises to sixteen angles (`render/bladeAngles.ts`), with 7 extra hero poses across all 48 shapes (`idle_blink`, `idle_look`, `idle_ready`, `push_1`, `hop`, `dive`, `atk_up`; expressive idle breathing, low-HP sweat, snow-biome shiver + breath puff). Six expanded combat patterns live in `engine/hero.ts`, `engine/moves.ts`, `engine/echo.ts`, and `engine/side.ts`: **Heavy Cleave** (delayed 3rd hit with `CLEAVE_RING` shockwave), **Parry Riposte** (counter-cut after `THE NO` refusal or during `SLIP` edge), **Lance Thrust** (Roll from full sword charge), **Super Whirl** (hold A `>= 1.15s` for a 2-turn double spin), **Echo Resonance** (bonus damage + burst when Hero and Echo strike the same foe in one lap), and **Side-View Rising Uppercut** (midair `Up + A` once-per-jump lift).
+- *Side-view backdrops*: Two pinned `media.fixer.ink` side-view backdrops (`weaver`, `actsky` in `render/backdropPack.ts`) pair with the 2D cut-paper shadow-box side stage; the retired 16-bit `iso` folk/realm art packs are archived on `origin/parked/classic-and-iso-views`.
 - *Wild monster expansion*: 36 regular monster species + 22 bosses/minibosses (58 killable species live across the biomes; 27 new/promoted species in `engine/wildFoes.ts` and `render/spritesExpandedFoes.ts` with distinct behaviours, armour/phase/flip/shock/underground rules, and floor stencils).
-- *Monster Book (`BOOK` tab, default key `B`)*: `bestiary.ts` (catalog + boss veteran-save backfill), `kills.ts` (lightweight engine kill tracking kept separate from `world/core.ts` to preserve `/` bundle budget), `render/bookPage.ts` (filterable `ALL`/`FOES`/`BOSS` grid + portrait/lore detail panel in both 8-bit and 16-bit dresses), `bookShell.ts`, and `BookPageButtons.vue`. Clickable top menu tabs let mouse/touch players switch directly between `ITEMS`, `MOVES`, `MAP`, `BOOK`, `LOG`, and `KEYS`.
+- *Monster Book (`BOOK` tab, default key `B`)*: `bestiary.ts` (catalog + boss veteran-save backfill), `kills.ts` (lightweight engine kill tracking kept separate from `world/core.ts` to preserve `/` bundle budget), `render/bookPage.ts` (filterable `ALL`/`FOES`/`BOSS` grid + portrait/lore detail panel backed by `sideActors.ts` / `sheet.ts`), `bookShell.ts`, and `BookPageButtons.vue`. Clickable top menu tabs let mouse/touch players switch directly between `ITEMS`, `MOVES`, `MAP`, `BOOK`, `LOG`, and `KEYS`.
 - *Tests*: `tests/zelda-book-page.test.mjs`, `tests/zelda-new-combat.test.mjs`, and `tests/zelda-wild-monsters.test.mjs`. Generate a hero contact sheet with `node scripts/zelda-lab/hero-poses.mjs sheet /tmp/hero-poses.png`.
 
-**Massive zone monuments** (2026-12-09). Every zone in the world carries 3–5 massive Nano Banana 3 environmental monuments (171–356 px × 178–316 px, 32 placed across all 10 zones plus 2 stateful `lit` story variants = 34 renders), baked into each zone's pinned iso art pack (`coast`, `wildwood`, `seter`, `fjord`, `sporelight`, `stillsand`, `rerun`, `quarry`, `fogstage`, `underglow`). Visual dressing (`MONUMENT_STYLES`) and purely scenic/arch landmarks (`MAP_MONUMENTS`) live in `render/iso/monuments.ts` (merged via `allIsoLandmarks` in `render/iso/view.ts`) outside `world/core.ts` so the `/` world bundle stays under `62,000 B` gz; ground-colliding monuments keep minimal `solid` anchors in `world/*.ts` with Classic 8-bit stand-ins in `render/standIns.ts`. `PROP_COLS` in `render/iso/props.ts` was widened from `8` to `16` (`1280 px` wide prop atlas) so every realm atlas fits well under `2048 px` tall. Generate, bake, and splice with `scripts/zelda-lab/nb3-monuments.mjs` and `scripts/zelda-lab/lib/monument_bake.py`; verified by `tests/zelda-monuments.test.mjs`.
+**3D Paper × Neon-CRT × Analog Cassette zone installations** (2026-12-22). Every biome, town building, land and dungeon carries bespoke 3D set-pieces under `themes/zelda/render/paper/zones/` (`types.ts`, `kit.ts`, `index.ts`): curved CRT monitors with scanline phosphor screens (batched into 1 vertex-colored draw call), dual-reel spinning C-90 cassettes (batched into 1 `InstancedMesh`), unspooled ferric-oxide and Side-B-reactive magnetic tape ribbons, masking-tape strips, brass brads, translucent tissue/vellum lanterns, folded origami boats and monuments. `townCoast.ts` stays eagerly bundled for `/` (Town, Pier, Coast, Arcade, Radio, Home, Library, VIP, Hut, Shop, Cave, Shrine, Turn Room) while away realms and dungeons (`wildLabs.ts`, `northEast.ts`, `rerunDungeons.ts`) code-split lazily via dynamic `import()` on first visit. Ground-colliding landmarks keep minimal `solid` anchors in `world/*.ts` with 8-bit stand-ins in `render/standIns.ts`.
 
-**Views** (2026-10-07; engines and values 2026-11-11; Paper Theatre 2026-12-22). The game can
-be shown in more than one way, and the player can change it in the middle of
-a room. The state, the engine and the world are the same; a view is how
-a frame is drawn, and on a map with view blocks it is also a rule of play
-(below, "The view as a rule"). A view is a drawing **engine** with a name and its own
-values. `viewParams.ts` (pure) lists the engines and what can be turned on
-each (`ENGINES`: numbers with bounds, colours, choices, toggles): `classic`
-(the top-down 8-bit picture described under "Look" in `themes/zelda/DESIGN.md`, with a closer integer-pixel world scale on phones while keeping the HUD compact), `iso` (the 16-bit isometric view), and `paper` (a 3D Eventyrland-style cut-paper theatre that stages the classic 8-bit artwork on layered cardstock with folded roofs, die-cut standees, scissor-cut borders, warm stage light and a cut-paper horizon sky; `poly` is archived below). `views.ts` holds the round: one
-built-in view per engine (CLASSIC, ISOMETRIC, PAPER: named for their picture, with no tag of bits under the name since 2026-11-24; a built-in view may carry values, and the studio's lie over them), and whatever the studio published (below). Both `iso` and `paper` load lazily via dynamic `import()` so neither `three` nor a view's renderer enters `/` statically. Some values keep `16-bit` as a value name (`sound`, `windows`): the studio's saved values use them. A stored or published view that names an engine the game no longer has (`zelda.view` = `poly`, `/?view=poly`, a live view with `engine: 'poly'`) is dropped, and the visit starts in the first view. **A visit starts in the
-3D paper theatre view** (`DEFAULT_VIEW = 'paper'` in `views.ts`), and the look switcher (`LookPill.vue`) under the corner map or the Sun Prism opens all allowed looks (`8-BIT`, `16-BIT`, `PAPER`), while V cycles `classic → isometric → paper → classic` and briefly reveals the picker. A view the visitor chooses is kept in localStorage
-`zelda.view` and is where their next visit starts; the view a visit merely
-starts in is not written, so a browser that never chose follows the site's
-first view, and one failed fetch of a view's code does not pin it to the
-classic picture. `/?view=<id>` asks for one.
+**Unified Paper Theatre Engine & Analog Cassette Polarity** (2026-12-22). `classic` and `iso` views are retired and archived on branch `origin/parked/classic-and-iso-views` (at `97d722a`, alongside `parked/polygon-engine`), making **`paper`** — the 3D **Paper Theatre × Neon-CRT × Analog Cassette** engine (`themes/zelda/render/paper/`) — the single unified visual engine of `phareim.no` (`EngineId = 'paper'`, `DEFAULT_VIEW = 'paper'` in `viewParams.ts` / `views.ts`). The engine loads lazily via dynamic `import('./render/paper/view')` so neither `three` nor `paper/*` enters `/` statically; `renderer.ts` keeps its lightweight 2D fallback only for the brief load window and non-WebGL tests. Stored or URL view ids from retired engines (`classic`, `iso`, `poly`, `LookPill.vue` retired) resolve cleanly to `paper`.
 
-- **Finding them.** Under the corner's frame sits **`LookPill.vue`** (see "The
-  corner" under "The map"): collapsed it shows the active look (`PAPER`, `8-BIT`,
-  `16-BIT`) with its miniature shape icon and a tiny caret; tapping either the
-  pill or the **Sun Prism** on the corner's frame unfolds a single-row segmented
-  picker (`8-BIT | 16-BIT | PAPER`) leftward in place so the visitor can compare
-  looks directly, auto-tucking after 2.4 s or on hero movement/outside tap. Pressing
-  V cycles to the next view and briefly opens the picker (1.8 s). The Prism's face
-  is a square in the classic view, a diamond in the isometric one, and a folded
-  origami Sun Sheet (`GEM_ART.paper`) in the paper view, and the frame it sits on
-  transitions smoothly with `viewState()` (`turn` for `iso`, `paper` for `paper`),
-  so a second press mid-turn reverses cleanly. When a non-picker turn has seated,
-  the view's name stands on the corner's tag for 1.6 s (suppressed when picking
-  from `LookPill`, and the collapsed pill hides while a tag is showing) and a live
-  region says it. A view that is waited for longer than 150 ms has its name
-  on the tag while it comes; a view whose code did not arrive sinks the
-  Prism a step, says VIEW NOT LOADED on the tag and in the live region, and
-  plays the refusal's sound (a press is kept as this browser's choice once
-  its view can be shown). **Where the round holds only one view this map
-  allows** (`pinName` over its `MapDef.views` and the live round: with the
-  three built-in views, the side maps, which allow 8-bit only; every other
-  place allows all three, the lands and the dungeons alike, and a map that allowed
-  the isometric view only would be pinned the other way), the Prism is
-  pinned and the pill shows a quiet pinned label without a caret: dull, and where it hangs free of the glass (the
-  diamond's tip, beside the stub) on a chain over a plate with the view's
-  name (8-BIT), its target reaching over the plate; a press bumps it and says
-  8-BIT ONLY HERE on the tag for 1.6 s ("Classic only here" in the live
-  region, said again at every press, and in the Prism's own name), with the
-  refusal's sound. A round of one view (the studio may take all but one out)
-  has no Prism or picker at all: no gem, no plate, no V, no button. The first time a touch player stands where more than one view
-  is allowed, the Prism wears a pink ring and the tag says TAP GEM: TURN
-  (once per browser, see "The corner").
-  - *Keys and focus.* A pointer press never leaves focus on the Prism.
-    Reached by Tab, it owns Enter, Space and Tab only: `data-game-keys`
-    makes `input.ts` hand every other key back to the game and blur it, so
-    arrows walk and V turns at once. (In play Tab is the swap key once the hero
-    has an item; the Prism is then reached by V and a screen reader's own
-    navigation. While the menu is open Tab moves the focus, to the MAP page's
-    Prism among others.) Its name says which view is on and which a press gives (on
-    a pinned Prism, that this is the only one here), and a live region says
-    the view after every change. Focused, it wears a gold ring (read from
-    the page each frame, so the ring goes with the focus, whatever takes
-    it). No key cap stands by it: the view key is on the KEYS page and in the
-    button's hover title.
-  - *What changes dress beside the canvas* (the touch deck's pictures, the
-    page's hint) fades out before the flip at k = 0.5 and in after it
-    (`--zelda-chrome-a`), as the canvas HUD cross-fades between its skins.
-    The corner wears one dress in both views and does not fade.
-  - V turns to the next view in play and on the pause screen alike (the
-    pause screen names the one that is on), and on touch the MAP page's
-    buttons have VIEW beside RESUME and ITEMS. The page's first hint names
-    no view key. In the world itself there is the **viewfinder** east of the
-    fountain (exit `view`, look `scope`, panel `view`, which opens nothing):
-    A turns to the next view. The **view strip** (`drawViewStrip` in
-    `hud.ts`) is the studio's stage's only; the portal does not raise it.
-  - The Prism and the frame in every state are drawn by the corner's lab
-    sheet: see "The corner" under "The map".
-- **The view as a rule.** **Square blocks (`□`) are solid only in the 8-bit
-  view, diamond blocks (`◇`) only in the isometric view.** In the other view a
-  block is an outline on the floor, so what a turn will do shows before the
-  turn.
-  - *The rule.* `GameState.view` (`'flat'` or `'iso'`, the view's **engine**,
-    never its id, so a studio's view inherits it; never saved; a game opens in
-    `'iso'`). One function says whether a block is up (`blockUp`,
-    `world/tiles.ts`), and one read takes it to everything that moves or looks
-    (`solidTile`, `engine/map.ts`): the hero (walking, rolling, the air moves,
-    ice), shots, thrown pots, the disc, the hook, beams, lines of sight and
-    foes' sight. An up block is a wall to them (a bomb's blast reaches past it,
-    as past any wall); a down one is floor. **Creatures and pushed things stand
-    on neither kind in either view**: walking and flying foes, people, push
-    blocks, mirrors, psi blocks, boulders and set bombs are refused both, so
-    nothing but the hero can be where a block rises. (Luna follows without
-    collision, on the hero's trail: a turn drops the trail's points that now
-    lie in a block, and where her straight way to her next point crosses one
-    she is brought to the hero's heels. A boss that places itself, as the King
-    does, ignores walls and these alike, so no boss room has them.)
-  - *The moment.* The rule turns once, halfway through the picture's turn,
-    with the HUD's dress (`turnSide`, `render/turn.ts`; `stepRule` in the
-    shell). The world holds still for that frame, so no step runs between the
-    old rule and the new. The stick is the picture's business, not the rule's:
-    it turns smoothly with the picture, so a held direction stays the same on
-    the screen. **The rule never runs ahead of the picture.** A visit starts
-    with the 8-bit rule, on the 8-bit picture that draws until the view asked
-    for is here, and while any view is being fetched the rule is the side the
-    picture shows. The turn a map forces on the way in goes the same way
-    (`forceView`; on a map with view blocks the picture takes the view at once,
-    behind the door's fade, so the rule is on it before the hero can leave the
-    entry). Turns of the picture, instant ones (a paused game, an open panel,
-    reduced motion), a reload and the rule turned alone all go through one call
-    (`turnRule` → `setViewRule`).
-  - **STAND CLEAR.** A turn that would raise a block under the hero (their
-    circle touches it, or the hook's chain crosses it) does not happen: the
-    tag says STAND CLEAR, the live region "Stand clear", with the refusal's
-    sound; on the pause screen the VIEW button says it for 1.6 s. It is asked
-    at the press and again until the half, so a hero who walks onto a block
-    while the picture is turning sends the picture back (the visitor's kept
-    choice with it, where the press had set it). A view that arrives late onto
-    a hero who has walked on in the meantime does not set out at all.
-  - *Without the isometric picture* (its code refused, a view that threw, or a
-    round the studio left without an isometric view): on a map with view blocks
-    V and the Prism turn **the rule alone**. The picture stays 8-bit and draws
-    both kinds in their state, a **badge** left of the corner's frame says
-    which rule is on (8-BIT or ISO; on the MAP page the Prism's plate), and the
-    Prism's name says it too. A turn back to ISO asks for the picture once
-    more, quietly. Only here does the rule turn without the picture. No room
-    can lock a player out.
-  - *A condition.* `{ view: 'flat' | 'iso' }` is a `Cond`: a gate's `open`, a
-    chest's `appear`, a person's `when`, a sign's `alt`. A gate or a chest it
-    opens stays open, as with any condition.
-  - *Pictures* (`render/viewBlocks.ts`). Up: a low block of the dungeon's wall
-    stone with a square or a diamond cut into its top in cyan. Down: the same
-    shape as a dim cyan outline on the floor. The shape is the one on screen: a
-    square looks square and a diamond a diamond in both views. The charts draw
-    an up block as wall and a down one as floor. The isometric view paints the
-    land's ground over any darker cyan on turf and snow, so there the cut is
-    pale, and the down outline is paler still with a violet shade a pixel under
-    it (a violet dungeon floor paints the shade out).
-  - *The validator* (`world/validate.ts`) walks a map with view blocks in both
-    states, a turn allowed on any tile free in both; wants every entry, the
-    step out of a door and every landing on such a tile; and wants both views
-    allowed (`views` unset or both).
-- **The Turn Room** (`turnroom`, `world/turnroom.ts`) teaches the rule in one
-  room of 16 × 12, through a door in the north wall of the Puzzle Lab's Weigh
-  House (`docs/games/neon-shrine-puzzles.md`). From the door northwards: a row
-  of diamond blocks (passed in the 8-bit view, so a hero who arrives in the
-  isometric one, as a game opens, turns at the door), a row of square blocks
-  (passed in the isometric view, so they turn back between the rows, and meet
-  STAND CLEAR in either row's line), then a stagger to the chest: turn, cross
-  the diamonds, turn again on the ground between them and the squares, cross
-  those. Four turns at the fewest from the isometric view, three from the
-  8-bit one. The chest holds 20 bits (`turnroom.prize`); two signs; no foes.
-- **Where the view blocks are.** The Turn Room; the Echo Barrow's rooms; the
-  Steamhouse's folding screens; the Dark Store under the Shrine; and eight
-  places off every route, in the lands and their dungeons. Each of the eight
-  holds bits or saves a walk, and is shut, or the long way round, until the view
-  is right. A turn can be made inside every one, so nobody is stranded.
-  `tests/zelda-view-rule.test.mjs` holds the fewest turns into each.
+- **Analog Cassette `SIDE A □` (Paper) ↔ `SIDE B ◇` (Neon-CRT).** Instead of switching between separate rendering engines, **`V`**, tapping the **Cassette Reel / A-B Stamp** on the top-right Craft-Paper Cassette J-Card corner, the `MAP` page flip button, or pressing `A` at the **Plaza View-Master kiosk** (`exit: 'view'`) flips the world's cassette polarity (`s.view`) on every non-`side` map:
+  - **`SIDE A` (`s.view === 'flat'`)**: Warm craft-paper theatre stage with multi-ply cream scissor-cut cardstock standees, slotted cardboard easel foot-tabs, folded pitched roofs, and **square (`□`) pop-up folded cardstock blocks** raised solid (diamond `◇` outlines flat on the floor).
+  - **`SIDE B` (`s.view === 'iso'`)**: Deeper synthwave indigo-violet lighting, boosted point lights and CRT phosphor scanline/halation glow, magnetic tape-ribbon conduits lighting up, and **diamond (`◇`) glowing phosphor-glass CRT wireframe blocks** raised solid (square `□` outlines flat on the floor), triggered with a brief degauss pulse and fluttering analog cassette-tape ribbon confetti.
+  - **`STAND CLEAR` & pinning.** Every view-block puzzle (`turnroom`, Echo Barrow, Steamhouse, Dark Store, and all eight land secrets) works identically through `setViewRule` / `risesUnderHero`: flipping when a block would rise under the hero (or across the hook's chain) is refused with `STAND CLEAR` on the corner tag and live region. On `kind === 'side'` maps, polarity stays pinned to `SIDE A` (`SIDE A ONLY HERE` on press).
+  - *Keys and focus.* A pointer press never leaves focus on the corner Cassette button; reached by Tab it uses `data-game-keys` so arrows walk and `V` flips at once. No key cap stands by it (keys live on the KEYS page and hover title).
+- **The view as a rule.** **Square cardstock blocks (`□`) are solid only on `SIDE A` (`'flat'`), diamond CRT blocks (`◇`) only on `SIDE B` (`'iso'`).** On the opposite side a block lies flat as an outline on the floor, linked by analog magnetic tape tracks so what a flip will do shows beforehand.
+  - *The rule.* `GameState.view` (`'flat'` for Side A, `'iso'` for Side B; never saved). One function says whether a block is up (`blockUp`, `world/tiles.ts`), and one read takes it to everything that moves or looks (`solidTile`, `engine/map.ts`): the hero (walking, rolling, air moves, ice), shots, thrown pots, the disc, the hook, beams, lines of sight and foes' sight. An up block is a wall to them (a bomb's blast reaches past it, as past any wall); a down one is floor. **Creatures and pushed things stand on neither kind on either side**: walking and flying foes, people, push blocks, mirrors, psi blocks, boulders and set bombs are refused both, so nothing but the hero can be where a block rises. (Luna follows without collision on the hero's trail, dropping points that now lie in a block. Bosses that place themselves ignore walls and these alike, so no boss room has them.)
+  - *The moment.* Flipping calls `turnRule` → `setViewRule` cleanly (checking `STAND CLEAR` first), spins the corner's dual miniature cassette reels for 0.45 s, flashes `SIDE A` / `SIDE B` on the tag for 1.4 s, and eases the 3D stage's `sideBMix` (`0 ↔ 1`) and `degauss` pulse smoothly (instant under reduced motion).
+  - *A condition.* `{ view: 'flat' | 'iso' }` is a `Cond`: a gate's `open`, a chest's `appear`, a person's `when`, a sign's `alt`. A gate or a chest it opens stays open, as with any condition.
+  - *The validator* (`world/validate.ts`) walks a map with view blocks in both states, a flip allowed on any tile free in both; wants every entry, the step out of a door and every landing on such a tile.
+- **The Turn Room** (`turnroom`, `world/turnroom.ts`) teaches Side A ↔ Side B polarity in one room of 16 × 12, through a door in the north wall of the Puzzle Lab's Weigh House (`docs/games/neon-shrine-puzzles.md`), flanked by a Side-A craft-paper cassette monument on the west and a Side-B stacked CRT tower on the east linked by luminous magnetic tape conduits. From the door northwards: a row of diamond CRT blocks (passed on Side A), a row of square cardstock blocks (passed on Side B, meeting `STAND CLEAR` in either row's line), then a stagger to the 20-bit chest (`turnroom.prize`).
+- **Where the view blocks are.** The Turn Room; the Echo Barrow's rooms; the Steamhouse's folding screens; the Dark Store under the Shrine; and eight places off every route, in the lands and their dungeons. Each of the eight holds bits or saves a walk until the polarity is right; `tests/zelda-view-rule.test.mjs` checks the fewest flips into each.
 
   | map | place | opens | what is there |
   |---|---|---|---|
-  | `lumenby` | the blasting store, a rock shed on the pit floor | 8-bit (diamonds) | 20 bits (`lumenby.store`) |
-  | `stillsand` | the square garden, south of the Bone Road | isometric (squares) | 20 bits (`stillsand.walled`) |
-  | `yulefjord` | the old skerry, off the harbour's west shore | 8-bit, then a turn to isometric on the jetty | 50 bits (`yulefjord.skerry`) |
-  | `fogstage` | a gap in the Ticket Hill's rock, north-east of the houses | 8-bit (diamonds) | a short way: 4 steps for 58 |
-  | `underglow1` | the Delvers' cache, south-east in the first room of Echo Ledges | isometric, then a turn to 8-bit | 50 bits (`underglow1.cache`) |
-  | `lighthouse1` | the keeper's tin, south-east in the Foot | isometric (squares) | 20 bits (`lighthouse1.tin`) |
-  | `examination` | the answer key, south-east in the Marking Room | 8-bit, then a turn to isometric | 50 bits (`examination.answers`) |
-  | `heap1` | a locker, south-west in the Hollow | 8-bit (diamonds) | 20 bits (`heap1.locker`) |
+  | `lumenby` | the blasting store, a rock shed on the pit floor | Side A (diamonds down) | 20 bits (`lumenby.store`) |
+  | `stillsand` | the square garden, south of the Bone Road | Side B (squares down) | 20 bits (`stillsand.walled`) |
+  | `yulefjord` | the old skerry, off the harbour's west shore | Side A, then flip to Side B on the jetty | 50 bits (`yulefjord.skerry`) |
+  | `fogstage` | a gap in the Ticket Hill's rock, north-east of the houses | Side A (diamonds down) | a short way: 4 steps for 58 |
+  | `underglow1` | the Delvers' cache, south-east in the first room of Echo Ledges | Side B, then flip to Side A | 50 bits (`underglow1.cache`) |
+  | `lighthouse1` | the keeper's tin, south-east in the Foot | Side B (squares down) | 20 bits (`lighthouse1.tin`) |
+  | `examination` | the answer key, south-east in the Marking Room | Side A, then flip to Side B | 50 bits (`examination.answers`) |
+  | `heap1` | a locker, south-west in the Hollow | Side A (diamonds down) | 20 bits (`heap1.locker`) |
 
-- **The side view** (`MapDef.kind` 'side'; `engine/side.ts`, `render/side.ts`,
-  `render/sideArt.ts`, `render/sideActors.ts`; the Late Show's reels and Act
-  Three use it). A dungeon seen from the side at 2× 16-bit density (32 px/tile)
-  with 16-bit HUD windows (`HIRES_WINDOW_SKIN` / `px16`):
-  rows run down the room, camera rooms, room activation, foe clamping and
-  checkpoints as in a dungeon (`roomed`), and a room may be several cells high
-  (`CellDef.tall`). It is not a view: the map is the classic engine's (`viewsOf`),
-  V and the Prism are pinned, the stick is not turned, the picture cuts over
-  behind the warp's fade and the visitor's view comes back on the way out,
-  neither with a word from the corner. The corner shows its stub, the MAP page
-  the room's name.
-  - **Framing and picture (`sideScale`, `sideArt.ts`, `sideActors.ts`).** On
-    landscape screens the camera zooms in to fill width cleanly with 10 rows in
-    view (12 rows in the Weaver and Gondola boss arenas, framed to keep boss,
-    ceiling and floor together) instead of shrinking a 24-row room into a
-    narrow pillarboxed strip; on upright phones non-autoscroll rooms show 12
-    tiles across and scroll smoothly horizontally. Static tiles bake at 32×32 px
-    with era-specific stonework, curbs, moss overhangs, ladders, springs,
-    doorways and cached 2× chests; painted backdrops (`backdropPack.ts`) are
-    EPX-sharpened to 768×432 and drawn with viewport-locked parallax; the 2×
-    16-bit hero, blade and foes are lazily imported from `render/iso/hero.ts`
-    and `render/iso/folk.ts` on first side-map entry (keeping `/` static weight
-    unchanged), with EPX `scale2x` smoothing for bosses and props. Live tile
-    lights and bloom clip strictly to the active room / chase frame.
+- **The 2D side-view cut-paper shadow-box stage** (`MapDef.kind` 'side'; `engine/side.ts`, `render/side.ts`, `render/sideArt.ts`, `render/sideActors.ts`; the Late Show's reels and Act Three use it). A dungeon seen from the side at 2× density (32 px/tile) with crisp hi-res HUD windows (`HIRES_WINDOW_SKIN` / `px16`), rendered as a tactile cut-paper shadow-box & cassette/CRT proscenium with zero `iso` dependency:
+  rows run down the room, camera rooms, room activation, foe clamping and checkpoints as in a dungeon (`roomed`), and a room may be several cells high (`CellDef.tall`). Polarity is pinned to `SIDE A` (`SIDE A ONLY HERE` on press), the picture cuts over behind the warp's fade, the corner shows its craft-paper doorway stub, and the MAP page names the room.
+  - **Framing and picture (`sideScale`, `sideArt.ts`, `sideActors.ts`, `paper/view.ts`).** On landscape screens the camera zooms in to fill width cleanly with 10 rows in view (12 rows in the Weaver and Gondola boss arenas) and on upright phones non-autoscroll rooms show 12 tiles across and scroll smoothly horizontally. Static tiles bake once per `MapState.version` at 32×32 px (`sideArt.ts`) with rag-paper grain, warm cream scissor-cut top edges (`#faf0dc`), dark kraft thickness rims, masking-tape tabs, fluted corrugated-cardboard (`bølgepapp`) platforms, brass-brad kraft ladders, accordion-folded springs and cached 2× die-cut chests. Painted backdrops (`backdropPack.ts`) are EPX-sharpened to 768×432 with viewport-locked parallax. Hero, blades, foes, NPCs and bosses (`sideActors.ts`) are rendered directly from the 8-bit classic sprite tables (`sprites.ts`, `sheet.ts`, `heroFrames.ts`, `heroLook.ts`), EPX-upscaled 2× onto die-cut cream-bordered cardstock puppets with `WeakMap` caching and zero `render/iso/*` imports. `paper/view.ts` frames the stage with a cached cut-paper proscenium mat, corner masking-tape tabs and subtle CRT scanlines/vignette. Live tile lights and bloom clip strictly to the active room / chase frame.
   - **Moving.** Gravity and a jump (B only, up climbs and aims; the B pad on
     touch, which says JUMP whatever is owned and is as large as A, so that a
     thumb can let go of one and reach the other): 3.2 tiles held, 1.6 tapped,
@@ -1879,26 +1721,18 @@ let into the rim, gold as each letter is lit. Marks appear only on seen
 squares. Two of it:
 
 - **The corner** (`render/corner.ts`, painted by `stepCorner` in
-  `Zelda.vue` on one canvas that takes no pointer). The chart is its body and
-  its frame says the view: a window of 40 × 40 tiles about the hero's tile (kept
-  inside the land; one smaller is centred), one corner px a tile, in a
-  square screen-aligned frame in the classic view, a 2:1 diamond with
-  stepped edges in the isometric one, and a tilted perspective craft-paper
-  trapezoid with a folded top-left dog-ear flap and stacked backing sheet
-  edge in the paper view, stepping smoothly across transitions (`frameMask`).
-  Its edge is cyan with a ring of ink in `classic`/`iso` and warm scissor-cut
-  cream (`#f6efe2`) with folded kraft trim (`#d8c3a2`) in `paper`, so it holds
-  on bright sand and on the neon town alike. The Sun Prism sits
-  on the right edge (the diamond's right tip in `iso`; a folded origami Sun
-  Sheet `GEM_ART.paper` gliding along the trapezoid edge in `paper`): it opens
-  the look picker (`LookPill.vue`, tucked right beneath the frame or stub to
-  switch between `8-BIT`, `16-BIT` and `PAPER` without taking extra room) and
-  holds the day clock: in its window the sun hangs half sunk on a
-  pink sky before the Prism is won, and after it follows the day (dawn, the
-  day's arc, dusk, night with two stars; `sunPhase`). Where there is no chart
-  (a room indoors, a cabinet's demo) a **stub** stands in its place: a small
-  pane of glass (or folded craft-paper theatre doorway card in `paper`) with a
-  door and the hero in it, the Prism beside it and `LookPill.vue` underneath. Under
+  `Zelda.vue` on one canvas that takes no pointer). Always dressed as a tactile
+  **Craft-Paper Cassette J-Card**: a 40 × 40 tile window about the hero's tile
+  in a tilted perspective kraft cardstock trapezoid (`#f6efe2` cream scissor-cut
+  rim, `#d8c3a2` stacked backing lip, 45° top-left dog-ear fold, and a lined
+  J-card index stripe that shifts warm amber on `SIDE A` ↔ neon magenta/cyan on
+  `SIDE B`). On its right edge sits the **Analog Cassette Reel / A-B Stamp**
+  (`12 × 14 L`): a cream cardstock `□` badge on `SIDE A` or dark CRT bezel `◇`
+  on `SIDE B`, with dual miniature 3 × 3 tape-reel hubs that spin for 0.45 s on
+  flip, flashing `SIDE A` / `SIDE B` on the tag for 1.4 s (and carrying the live
+  sun/stars day clock). Where there is no chart (indoors, side rooms, demos) a
+  folded **craft-paper theatre doorway stub** stands in its place with the
+  Cassette Reel button beside it (pinned with `SIDE A ONLY HERE` on side maps). Under
   the frame (beside the stub: as low as under a chart, clear of a room's
   counters) a **tag** stands 1.6 s: the view's name after a turn, a pinned
   Prism's refusal, a lesson. The area's own name is not on it: the HUD's

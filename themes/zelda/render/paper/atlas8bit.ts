@@ -12,7 +12,10 @@ import * as THREE from 'three'
 import type { GameState, MapDef, MapKind, MapState, TileChar, World } from '../../types'
 import { TILE } from '../../types'
 import { crystalAt, has, isRamp, mapInfo, puzzleInfo, raised, terrainRise } from '../../engine/index'
-import { blockUp, isViewBlock } from '../../world/tiles'
+import { cellIndex } from '../../engine/map'
+import { stencilsOf } from '../../engine/stencils'
+import { throwerLanes } from '../../engine/gifts'
+import { isViewBlock } from '../../world/tiles'
 import { isTube } from '../../world/tubes'
 import { GLYPH_H, textWidth } from '../../../base/pixel/font'
 import { atlasBeyond, beyondTile } from '../beyond'
@@ -161,12 +164,12 @@ const STANDING_TILES = new Set<TileChar>([
 
 /** Tiles whose visuals animate or change per frame via `drawLiveTiles` / `drawLabLive`. */
 const LIVE_STANDING_TILES = new Set<TileChar>([
-  't', '$', 'c', 'b', 'B', 'w', '}', 'P', 'C', '□', '◇',
+  't', '$', 'c', 'b', 'B', 'w', '}', 'P', 'C',
   'β', 'ρ', 'ξ', 'Λ', '▣', '▤', '▥', '▦', '▧',
 ])
 
 /** Flat ground tiles that actually paint pixels in `drawLiveTiles` / `drawLabLive` / `drawPuzzleLive`. */
-const FLAT_LIVE_TILES = new Set<TileChar>(['_', '{', 'α', 'θ', 'η', 'σ', 'P', 'C', '□', '◇'])
+const FLAT_LIVE_TILES = new Set<TileChar>(['_', '{', 'α', 'θ', 'η', 'σ', 'P', 'C'])
 
 /** Tiles that join horizontally into a continuous piece (no cream rim on joined sides). */
 const RUN_TILES = new Set<TileChar>(['[', '(', 'w', 'n', 'q', 'F', '¤'])
@@ -451,6 +454,13 @@ function decalFlickerState(dm: DecalMeta, t: number, reduced: boolean): { state:
   return { state: dark ? letter + 1 : 0, breathe }
 }
 
+/** Cassette Side A (`□`) or Side B (`◇`) 3D pop-up view block cell. */
+export interface ViewBlockCell {
+  col: number
+  row: number
+  shape: 'square' | 'diamond'
+}
+
 export interface PaperMapAtlas {
   readonly mapId: string
   readonly kind: MapKind
@@ -471,6 +481,7 @@ export interface PaperMapAtlas {
   readonly standeeMask: Uint8Array
   readonly buildings: BuildingBox[]
   readonly cutouts: TileCutoutInstance[]
+  readonly viewBlocks: ReadonlyArray<ViewBlockCell>
   isExitTile(col: number, row: number): boolean
   isExtrudedBuildingCell(col: number, row: number): boolean
   getGroundElevation(tileX: number, tileY: number): number
@@ -485,6 +496,7 @@ export interface PaperMapAtlas {
     vw: number,
     vh: number,
     poses: number,
+    renderer?: THREE.WebGLRenderer,
   ): { geometryDirty: boolean; liveUpdated: boolean }
   dispose(): void
 }
@@ -506,12 +518,13 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   const near = atlasBeyond(world, m.id)
   const ownExits = exitTiles(world, m.id)
   const decalMetas = buildDecalMeta(def, mapPxW, mapPxH)
-  const hasStaticFloorMarks =
-    info.stands.length > 0 ||
-    info.lends.length > 0 ||
-    def.id === 'lighthouse' ||
-    def.id === 'exam' ||
+  const hasSpecialFloorMap =
+    def.id.startsWith('lighthouse') ||
+    def.id === 'examination' ||
+    def.id === 'examtop' ||
+    def.id === 'balance' ||
     def.id === 'supply'
+  const isSteamMap = def.id.startsWith('steam')
 
   // 1. Official `classic` base tile layer + static/live ground canvases.
   const baseLayer: TileLayer = createTileLayer(world, m, 'base', false)
@@ -565,6 +578,71 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   const lightDummyCanvas = makeCanvas(1, 1)
   const lightDummyCtx = lightDummyCanvas.getContext('2d')!
 
+  // Reusable small patch canvases/textures for WebGL2 `texSubImage2D` dirty-rect sub-uploads
+  // (never bound to a mesh so `renderer.copyTextureToTexture` uses direct `texSubImage2D`!).
+  const patch16Canvas = makeCanvas(T, T)
+  const patch16Ctx = patch16Canvas.getContext('2d')!
+  patch16Ctx.imageSmoothingEnabled = false
+  const patch16Tex = makeNearestTexture(patch16Canvas, true)
+
+  const patchCutoutCanvas = makeCanvas(CUTOUT_CELL_W, CUTOUT_CELL_H)
+  const patchCutoutCtx = patchCutoutCanvas.getContext('2d')!
+  patchCutoutCtx.imageSmoothingEnabled = false
+  const patchCutoutTex = makeNearestTexture(patchCutoutCanvas, true)
+
+  const patchDynCanvas = makeCanvas(64, 64)
+  const patchDynCtx = patchDynCanvas.getContext('2d')!
+  patchDynCtx.imageSmoothingEnabled = false
+  const patchDynTex = makeNearestTexture(patchDynCanvas, true)
+  const tmpSubPos = new THREE.Vector2()
+
+  /** Upload only the dirty pixel rect `(x, y, w, h)` to GPU via `copyTextureToTexture` (`texSubImage2D`). */
+  function uploadSubRect(
+    renderer: THREE.WebGLRenderer | undefined,
+    srcCanvas: HTMLCanvasElement,
+    dstTexture: THREE.CanvasTexture,
+    rx: number,
+    ry: number,
+    rw: number,
+    rh: number,
+  ): void {
+    const x0 = Math.max(0, Math.min(srcCanvas.width, Math.floor(rx)))
+    const y0 = Math.max(0, Math.min(srcCanvas.height, Math.floor(ry)))
+    const x1 = Math.max(x0, Math.min(srcCanvas.width, Math.ceil(rx + rw)))
+    const y1 = Math.max(y0, Math.min(srcCanvas.height, Math.ceil(ry + rh)))
+    const w = x1 - x0
+    const h = y1 - y0
+    if (w <= 0 || h <= 0) return
+
+    if (!renderer || w * h >= srcCanvas.width * srcCanvas.height * 0.65) {
+      dstTexture.needsUpdate = true
+      return
+    }
+
+    let pCtx: CanvasRenderingContext2D
+    let pTex: THREE.CanvasTexture
+    if (w === T && h === T) {
+      pCtx = patch16Ctx
+      pTex = patch16Tex
+    } else if (w === CUTOUT_CELL_W && h === CUTOUT_CELL_H) {
+      pCtx = patchCutoutCtx
+      pTex = patchCutoutTex
+    } else {
+      if (patchDynCanvas.width !== w || patchDynCanvas.height !== h) {
+        patchDynCanvas.width = w
+        patchDynCanvas.height = h
+        patchDynCtx.imageSmoothingEnabled = false
+      }
+      pCtx = patchDynCtx
+      pTex = patchDynTex
+    }
+
+    pCtx.clearRect(0, 0, w, h)
+    pCtx.drawImage(srcCanvas, x0, y0, w, h, 0, 0, w, h)
+    tmpSubPos.set(x0, srcCanvas.height - y0 - h)
+    renderer.copyTextureToTexture(pTex, dstTexture, null, tmpSubPos)
+  }
+
   const groundTexture = makeNearestTexture(groundCanvas, true)
   const archTexture = makeNearestTexture(archCanvas, true)
   const emissiveTexture = makeNearestTexture(emissiveCanvas, true)
@@ -581,13 +659,17 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   let buildings: BuildingBox[] = []
   let cutouts: TileCutoutInstance[] = []
   let liveSlots: CutoutSlot[] = []
+  let viewBlocks: ViewBlockCell[] = []
 
   // Dirty-rect tracking so idle frames perform 0 full-canvas wipes & 0 GPU texture uploads!
   let prevGroundDirtyRect: PxRect | null = null
-  let prevArchDirtyRects: PxRect[] = []
+  let prevLiveArchRects: PxRect[] = []
+  let prevDecalDirtyRects: PxRect[] = []
   let lastFlatLiveKey = ''
+  let lastLiveArchKey = ''
   const scratchLights: Light[] = []
-  const currArchDirtyRects: PxRect[] = []
+  const currLiveArchRects: PxRect[] = []
+  const currDecalDirtyRects: PxRect[] = []
   const visibleLiveArchCoords: number[] = []
 
   const atFor = (tx: number, ty: number) => (dx: number, dy: number) => tileAtMap(m, kind, tx + dx, ty + dy, near)
@@ -602,6 +684,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     flatLiveMask.fill(0)
     liveArchMask.fill(0)
     buildings = findBuildings(map, kind)
+    viewBlocks = []
 
     for (const b of buildings) {
       for (let y = b.y0; y <= b.y1; y++) {
@@ -652,18 +735,22 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
           liveArchMask[idx] = 1
         }
 
-        // Determine whether this cell hosts a standing tile-layer cutout.
+        // Cassette Side A (`□`) & Side B (`◇`) view blocks are built as dedicated 3D animated
+        // meshes in `terrain.ts` (never duplicated as 2D cutouts or flat live overlays).
         if (!ownExits.has(idx) && !buildingMask[idx] && !wallMask[idx]) {
-          let stands = STANDING_TILES.has(t)
-          if (!stands && t === 'M' && kind !== 'overworld') stands = true
-          if (!stands && (t === 'P' || t === 'C') && raised(world, map, x, y)) stands = true
-          if (!stands && isViewBlock(t) && blockUp(t, state.view)) stands = true
-          if (!stands && sceneryProps?.has(idx) && standsIn(map, idx)) stands = true
-          if (stands) {
-            standeeMask[idx] = 1
-          } else if (t !== '~' && t !== 'ω') {
-            if (FLAT_LIVE_TILES.has(t) || (look === 'lab' && t === 'x')) {
-              flatLiveMask[idx] = 1
+          if (isViewBlock(t)) {
+            viewBlocks.push({ col: x, row: y, shape: t === '□' ? 'square' : 'diamond' })
+          } else {
+            let stands = STANDING_TILES.has(t)
+            if (!stands && t === 'M' && kind !== 'overworld') stands = true
+            if (!stands && (t === 'P' || t === 'C') && raised(world, map, x, y)) stands = true
+            if (!stands && sceneryProps?.has(idx) && standsIn(map, idx)) stands = true
+            if (stands) {
+              standeeMask[idx] = 1
+            } else if (t !== '~' && t !== 'ω') {
+              if (FLAT_LIVE_TILES.has(t) || (look === 'lab' && t === 'x')) {
+                flatLiveMask[idx] = 1
+              }
             }
           }
         }
@@ -755,7 +842,9 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     archCtx.drawImage(archStaticCanvas, 0, 0)
     emissiveCtx.clearRect(0, 0, mapPxW, mapPxH)
     emissiveCtx.drawImage(emissiveStaticCanvas, 0, 0)
-    prevArchDirtyRects = []
+    prevLiveArchRects = []
+    prevDecalDirtyRects = []
+    lastLiveArchKey = ''
     for (const dm of decalMetas) dm.lastState = 0
     archTexture.needsUpdate = true
     emissiveTexture.needsUpdate = true
@@ -775,7 +864,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     switch (t) {
       case 't': {
         if (look === 'lab') {
-          const on = reduced || Math.sin(time * 23 + tx * 7) > -0.95 ? 1 : 0
+          const t4 = Math.floor(tm * 4) / 4
+          const on = reduced || Math.sin(t4 * 23 + tx * 7) > -0.95 ? 1 : 0
           return `tL:${on}`
         }
         if (kind === 'overworld') {
@@ -829,9 +919,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       case 'P':
       case 'C':
         return `${t}:${raised(world, state.map, tx, ty) ? 1 : 0}`
-      case '□':
-      case '◇':
-        return `${t}:${blockUp(t, state.view) ? 1 : 0}`
       case 'β':
         return `β:${state.map.phys?.beams.length ? 1 : 0}`
       case 'ρ': {
@@ -864,7 +951,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       case '▥':
       case '▦':
       case '▧':
-        return `${t}:${Math.floor(tm * 6)}`
+        return `${t}:${Math.floor(tm * 4)}`
       default:
         return `${t}:0`
     }
@@ -1157,6 +1244,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     y0: number,
     x1: number,
     y1: number,
+    renderer?: THREE.WebGLRenderer,
   ): boolean {
     if (liveSlots.length === 0) return false
     const map = state.map
@@ -1174,32 +1262,64 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       if (key === slot.lastFrameKey) continue
       slot.lastFrameKey = key
       paintLiveCutoutIntoSlot(state, slot, time, reduced, night)
+      if (renderer) {
+        uploadSubRect(renderer, cutoutCanvas, cutoutTexture, slot.ax, slot.ay, CUTOUT_CELL_W, CUTOUT_CELL_H)
+        uploadSubRect(renderer, cutoutEmissiveCanvas, cutoutEmissiveTexture, slot.ax, slot.ay, CUTOUT_CELL_W, CUTOUT_CELL_H)
+      }
       anyChanged = true
     }
 
-    if (anyChanged) {
+    if (anyChanged && !renderer) {
       cutoutTexture.needsUpdate = true
       cutoutEmissiveTexture.needsUpdate = true
     }
     return anyChanged
   }
 
-  /** Fast check: could `drawFloorMarks` paint anything on this frame? */
+  /** Fast exact check: would `drawFloorMarks` actually paint anything inside `[x0..x1, y0..y1]` right now? */
   function mayHaveActiveFloorMarks(state: GameState, x0: number, y0: number, x1: number, y1: number): boolean {
-    if (hasStaticFloorMarks || state.echo !== null) return true
+    if (hasSpecialFloorMap || state.echo !== null) return true
     const map = state.map
+    const dungeon = kind === 'dungeon'
+
+    if (info.stands.length > 0) {
+      for (let i = 0; i < info.stands.length; i++) {
+        const idx = info.stands[i]!
+        const tx = idx % cols
+        const ty = Math.floor(idx / cols)
+        if (tx < x0 || tx > x1 || ty < y0 || ty > y1) continue
+        if (dungeon && cellIndex(info, tx + 0.5, ty + 0.5) !== state.zoneIndex && !state.scroll) continue
+        return true
+      }
+    }
+
+    if (info.lends.length > 0) {
+      for (let i = 0; i < info.lends.length; i++) {
+        const idx = info.lends[i]!.idx
+        const tx = idx % cols
+        const ty = Math.floor(idx / cols)
+        if (tx < x0 || tx > x1 || ty < y0 || ty > y1) continue
+        if (dungeon && cellIndex(info, tx + 0.5, ty + 0.5) !== state.zoneIndex && !state.scroll) continue
+        return true
+      }
+    }
+
     if (map.projectiles.length > 0) {
       for (let i = 0; i < map.projectiles.length; i++) {
         if (map.projectiles[i]!.kind === 'gift') return true
       }
     }
+
+    if (isSteamMap && throwerLanes({ w: world, s: state }).length > 0) return true
+
     if (map.enemies.length > 0) {
-      const dungeon = kind === 'dungeon'
+      const lw = { w: world, s: state }
       for (let i = 0; i < map.enemies.length; i++) {
         const e = map.enemies[i]!
         if (e.dead) continue
-        if (dungeon && e.cell !== state.zoneIndex && !state.scroll) continue
-        if (e.x >= x0 - 6 && e.x <= x1 + 6 && e.y >= y0 - 6 && e.y <= y1 + 6) return true
+        if (dungeon && e.cell !== state.zoneIndex) continue
+        if (e.x < x0 - 8 || e.x > x1 + 8 || e.y < y0 - 8 || e.y > y1 + 8) continue
+        if (stencilsOf(e, lw).length > 0) return true
       }
     }
     return false
@@ -1209,8 +1329,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
    * Dirty-rect dynamic layer compositor:
    * - Collects all visible tile + decal lights every frame (zero GPU cost).
    * - Restores & repaints ONLY dirty pixel regions when floor marks, flat live tiles,
-   *   live arch tiles (`M`/`X`), or stuttering decals actually change.
-   * - Uploads `groundTexture` / `archTexture` / `emissiveTexture` ONLY when modified!
+   *   4 Hz live arch tiles (`M`/`X`), or stuttering decals actually change.
+   * - Sub-uploads ONLY changed pixel rectangles via `uploadSubRect` (`texSubImage2D`)!
    */
   function updateDynamicLayers(
     state: GameState,
@@ -1223,6 +1343,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     vw: number,
     vh: number,
     forceDecalLightOnly: boolean,
+    renderer?: THREE.WebGLRenderer,
   ): boolean {
     const x0 = Math.max(0, Math.floor(cx / T) - 2)
     const y0 = Math.max(0, Math.floor(cy / T) - 2)
@@ -1263,13 +1384,13 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       }
     }
 
-    // --- Ground layer: ONLY touch groundCanvas & groundTexture when floorMarks or flat live tiles exist ---
+    // --- Ground layer: ONLY touch groundCanvas & sub-upload dirty rect when floorMarks or flat live tiles change ---
     const floorMarksActive = mayHaveActiveFloorMarks(state, x0, y0, x1, y1)
     let flatLiveChanged = false
     if (hasFlatLive) {
       const m = state.map
       const tm = reduced ? 0 : time
-      const fk = `${m.plates.length}:${m.spellTiles.length}:${look === 'lab' ? Math.floor(tm * 8) : 0}:${m.phys ? Math.floor(tm * 4) : 0}:${state.view}`
+      const fk = `${m.plates.length}:${m.spellTiles.length}:${look === 'lab' ? Math.floor(tm * 4) : 0}:${m.phys ? Math.floor(tm * 4) : 0}`
       if (fk !== lastFlatLiveKey) {
         lastFlatLiveKey = fk
         flatLiveChanged = true
@@ -1279,11 +1400,10 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       flatLiveChanged = true
     }
 
-    if (floorMarksActive || flatLiveChanged || prevGroundDirtyRect !== null) {
-      // Restore previously dirtied ground rect cleanly from `groundStaticCanvas` (never wipe full map!).
-      if (prevGroundDirtyRect) {
-        const pr = prevGroundDirtyRect
-        groundCtx.drawImage(groundStaticCanvas, pr.x, pr.y, pr.w, pr.h, pr.x, pr.y, pr.w, pr.h)
+    if (floorMarksActive || flatLiveChanged || (prevGroundDirtyRect !== null && !hasFlatLive)) {
+      const oldRect = prevGroundDirtyRect
+      if (oldRect) {
+        groundCtx.drawImage(groundStaticCanvas, oldRect.x, oldRect.y, oldRect.w, oldRect.h, oldRect.x, oldRect.y, oldRect.w, oldRect.h)
       }
 
       if (floorMarksActive || hasFlatLive) {
@@ -1291,7 +1411,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         const ry = y0 * T
         const rw = (x1 - x0 + 1) * T
         const rh = (y1 - y0 + 1) * T
-        // Ensure current region starts clean from static ground if it extends past `prevGroundDirtyRect`.
         groundCtx.drawImage(groundStaticCanvas, rx, ry, rw, rh, rx, ry, rw, rh)
         groundCtx.save()
         groundCtx.beginPath()
@@ -1315,42 +1434,54 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
           drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
         }
         groundCtx.restore()
+        if (oldRect) {
+          const ux0 = Math.min(oldRect.x, rx)
+          const uy0 = Math.min(oldRect.y, ry)
+          const ux1 = Math.max(oldRect.x + oldRect.w, rx + rw)
+          const uy1 = Math.max(oldRect.y + oldRect.h, ry + rh)
+          uploadSubRect(renderer, groundCanvas, groundTexture, ux0, uy0, ux1 - ux0, uy1 - uy0)
+        } else {
+          uploadSubRect(renderer, groundCanvas, groundTexture, rx, ry, rw, rh)
+        }
         prevGroundDirtyRect = { x: rx, y: ry, w: rw, h: rh }
-      } else {
-        // Only restored previous dirty rect back to clean static state.
+      } else if (oldRect) {
+        uploadSubRect(renderer, groundCanvas, groundTexture, oldRect.x, oldRect.y, oldRect.w, oldRect.h)
         prevGroundDirtyRect = null
         drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
       }
-      groundTexture.needsUpdate = true
       anyUpload = true
     } else {
-      // Pure idle / static ground fast path: ZERO groundCanvas writes, ZERO texImage2D uploads!
+      // Pure idle / static ground fast path: ZERO groundCanvas writes, ZERO GPU uploads!
       drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
     }
 
-    // --- Architecture & Emissive layers: ONLY touch dirty rects when live M/X tiles or stuttering decals change ---
+    // --- Live Architecture (`M`/`X`): 4 Hz fingerprinted + 16×16 dirty-rect sub-uploads ---
     const hasLiveArch = visibleLiveArchCoords.length > 0
-    if (hasLiveArch || decalsDirty || prevArchDirtyRects.length > 0) {
-      // Restore only previously dirtied small rects from `archStaticCanvas` & `emissiveStaticCanvas`.
-      for (let i = 0; i < prevArchDirtyRects.length; i++) {
-        const pr = prevArchDirtyRects[i]!
-        if (pr.w <= 0 || pr.h <= 0) continue
+    const liveArchBeat = reduced ? 0 : Math.floor(time * 4)
+    const liveArchKey = hasLiveArch
+      ? `${liveArchBeat}:${visibleLiveArchCoords.length}:${visibleLiveArchCoords[0]}:${visibleLiveArchCoords[1]}`
+      : ''
+    const liveArchDirty = liveArchKey !== lastLiveArchKey
+
+    if (liveArchDirty) {
+      lastLiveArchKey = liveArchKey
+      // Restore previously dirtied 16×16 tiles cleanly.
+      for (let i = 0; i < prevLiveArchRects.length; i++) {
+        const pr = prevLiveArchRects[i]!
         archCtx.drawImage(archStaticCanvas, pr.x, pr.y, pr.w, pr.h, pr.x, pr.y, pr.w, pr.h)
         emissiveCtx.drawImage(emissiveStaticCanvas, pr.x, pr.y, pr.w, pr.h, pr.x, pr.y, pr.w, pr.h)
       }
-      currArchDirtyRects.length = 0
+      currLiveArchRects.length = 0
 
       if (hasLiveArch) {
         archCtx.save()
         archCtx.beginPath()
         for (let i = 0; i < visibleLiveArchCoords.length; i += 2) {
-          const tx = visibleLiveArchCoords[i]!
-          const ty = visibleLiveArchCoords[i + 1]!
-          const px = tx * T
-          const py = ty * T
+          const px = visibleLiveArchCoords[i]! * T
+          const py = visibleLiveArchCoords[i + 1]! * T
           archCtx.drawImage(archBaseCanvas, px, py, T, T, px, py, T, T)
           archCtx.rect(px, py, T, T)
-          currArchDirtyRects.push({ x: px, y: py, w: T, h: T })
+          currLiveArchRects.push({ x: px, y: py, w: T, h: T })
         }
         archCtx.clip()
         archCtx.translate(cx, cy)
@@ -1365,52 +1496,100 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         }
       }
 
-      // Repaint ONLY decals currently stuttering dark (rare 0.45s blink every ~6-11s).
-      const decalFrame = { t: time, reduced, maxW: mapPxW }
-      let anyStutterNow = false
-      for (let i = 0; i < decalMetas.length; i++) {
-        const dm = decalMetas[i]!
-        if (dm.tx1 < x0 || dm.tx0 > x1 || dm.ty1 < y0 || dm.ty0 > y1) {
-          dm.lastState = 0
-          continue
-        }
-        const fl = decalFlickerState(dm, time, reduced)
-        dm.lastState = fl.state
-        if (fl.state > 0 && dm.rect.w > 0 && dm.rect.h > 0) {
-          anyStutterNow = true
-          const r = dm.rect
-          archCtx.drawImage(archBaseCanvas, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h)
-          emissiveCtx.clearRect(r.x, r.y, r.w, r.h)
-          copyEmissivePixels(archBaseCtx, emissiveCtx, r.x, r.y, r.w, r.h)
-          currArchDirtyRects.push(r)
-        }
+      // Sub-upload restored old rects (that aren't in current set) + current 16×16 live rects!
+      for (let i = 0; i < prevLiveArchRects.length; i++) {
+        const pr = prevLiveArchRects[i]!
+        uploadSubRect(renderer, archCanvas, archTexture, pr.x, pr.y, pr.w, pr.h)
+        uploadSubRect(renderer, emissiveCanvas, emissiveTexture, pr.x, pr.y, pr.w, pr.h)
       }
-      if (anyStutterNow && def.decals) {
-        archCtx.save()
-        emissiveCtx.save()
-        archCtx.beginPath()
-        emissiveCtx.beginPath()
+      for (let i = 0; i < currLiveArchRects.length; i++) {
+        const cr = currLiveArchRects[i]!
+        uploadSubRect(renderer, archCanvas, archTexture, cr.x, cr.y, cr.w, cr.h)
+        uploadSubRect(renderer, emissiveCanvas, emissiveTexture, cr.x, cr.y, cr.w, cr.h)
+      }
+      prevLiveArchRects = currLiveArchRects.slice()
+      anyUpload = true
+    }
+
+    // --- Decals: ONLY touch & sub-upload tiny decal rects during rare 0.45s blink stutters ---
+    if (decalsDirty || prevDecalDirtyRects.length > 0) {
+      let anyStillDirty = decalsDirty
+      if (!anyStillDirty) {
+        // Check if previously stuttering decals have returned to fully lit (`state === 0`).
         for (let i = 0; i < decalMetas.length; i++) {
           const dm = decalMetas[i]!
-          if (dm.lastState > 0 && dm.rect.w > 0 && dm.rect.h > 0) {
-            archCtx.rect(dm.rect.x, dm.rect.y, dm.rect.w, dm.rect.h)
-            emissiveCtx.rect(dm.rect.x, dm.rect.y, dm.rect.w, dm.rect.h)
+          if (dm.lastState > 0) {
+            const inView = !(dm.tx1 < x0 || dm.tx0 > x1 || dm.ty1 < y0 || dm.ty0 > y1)
+            if (!inView || decalFlickerState(dm, time, reduced).state !== dm.lastState) {
+              anyStillDirty = true
+              break
+            }
           }
         }
-        archCtx.clip()
-        emissiveCtx.clip()
-        scratchLights.length = 0
-        drawDecals(archCtx, def.decals, 0, 0, mapPxW, mapPxH, decalFrame, scratchLights)
-        scratchLights.length = 0
-        drawDecals(emissiveCtx, def.decals, 0, 0, mapPxW, mapPxH, decalFrame, scratchLights)
-        archCtx.restore()
-        emissiveCtx.restore()
       }
+      if (anyStillDirty) {
+        for (let i = 0; i < prevDecalDirtyRects.length; i++) {
+          const pr = prevDecalDirtyRects[i]!
+          if (pr.w <= 0 || pr.h <= 0) continue
+          archCtx.drawImage(archStaticCanvas, pr.x, pr.y, pr.w, pr.h, pr.x, pr.y, pr.w, pr.h)
+          emissiveCtx.drawImage(emissiveStaticCanvas, pr.x, pr.y, pr.w, pr.h, pr.x, pr.y, pr.w, pr.h)
+        }
+        currDecalDirtyRects.length = 0
 
-      prevArchDirtyRects = currArchDirtyRects.slice()
-      archTexture.needsUpdate = true
-      emissiveTexture.needsUpdate = true
-      anyUpload = true
+        const decalFrame = { t: time, reduced, maxW: mapPxW }
+        let anyStutterNow = false
+        for (let i = 0; i < decalMetas.length; i++) {
+          const dm = decalMetas[i]!
+          if (dm.tx1 < x0 || dm.tx0 > x1 || dm.ty1 < y0 || dm.ty0 > y1) {
+            dm.lastState = 0
+            continue
+          }
+          const fl = decalFlickerState(dm, time, reduced)
+          dm.lastState = fl.state
+          if (fl.state > 0 && dm.rect.w > 0 && dm.rect.h > 0) {
+            anyStutterNow = true
+            const r = dm.rect
+            archCtx.drawImage(archBaseCanvas, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h)
+            emissiveCtx.clearRect(r.x, r.y, r.w, r.h)
+            copyEmissivePixels(archBaseCtx, emissiveCtx, r.x, r.y, r.w, r.h)
+            currDecalDirtyRects.push(r)
+          }
+        }
+        if (anyStutterNow && def.decals) {
+          archCtx.save()
+          emissiveCtx.save()
+          archCtx.beginPath()
+          emissiveCtx.beginPath()
+          for (let i = 0; i < decalMetas.length; i++) {
+            const dm = decalMetas[i]!
+            if (dm.lastState > 0 && dm.rect.w > 0 && dm.rect.h > 0) {
+              archCtx.rect(dm.rect.x, dm.rect.y, dm.rect.w, dm.rect.h)
+              emissiveCtx.rect(dm.rect.x, dm.rect.y, dm.rect.w, dm.rect.h)
+            }
+          }
+          archCtx.clip()
+          emissiveCtx.clip()
+          scratchLights.length = 0
+          drawDecals(archCtx, def.decals, 0, 0, mapPxW, mapPxH, decalFrame, scratchLights)
+          scratchLights.length = 0
+          drawDecals(emissiveCtx, def.decals, 0, 0, mapPxW, mapPxH, decalFrame, scratchLights)
+          archCtx.restore()
+          emissiveCtx.restore()
+        }
+
+        for (let i = 0; i < prevDecalDirtyRects.length; i++) {
+          const pr = prevDecalDirtyRects[i]!
+          uploadSubRect(renderer, archCanvas, archTexture, pr.x, pr.y, pr.w, pr.h)
+          uploadSubRect(renderer, emissiveCanvas, emissiveTexture, pr.x, pr.y, pr.w, pr.h)
+        }
+        for (let i = 0; i < currDecalDirtyRects.length; i++) {
+          const cr = currDecalDirtyRects[i]!
+          uploadSubRect(renderer, archCanvas, archTexture, cr.x, cr.y, cr.w, cr.h)
+          uploadSubRect(renderer, emissiveCanvas, emissiveTexture, cr.x, cr.y, cr.w, cr.h)
+        }
+        prevDecalDirtyRects = currDecalDirtyRects.slice()
+        anyUpload = true
+      }
     }
 
     return anyUpload
@@ -1423,7 +1602,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   bakeCutoutAtlas(s)
 
   let lastVersion = m.version
-  let lastView = s.view
   let lastBeat = -1
   let lastCamKey = ''
 
@@ -1454,6 +1632,9 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     },
     get cutouts() {
       return cutouts
+    },
+    get viewBlocks() {
+      return viewBlocks
     },
     isExitTile(col: number, row: number): boolean {
       if (col < 0 || row < 0 || col >= cols || row >= rows) return false
@@ -1494,14 +1675,15 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       vw: number,
       vh: number,
       poses: number,
+      renderer?: THREE.WebGLRenderer,
     ) {
       let geometryDirty = false
       const map = state.map
 
-      // Rebuild changed tile neighborhoods if map mutated (cut bushes, opened doors, pushed blocks, drained sluice, view toggle).
-      if (map.version !== lastVersion || state.view !== lastView) {
+      // Rebuild changed tile neighborhoods if map mutated (cut bushes, opened doors, pushed blocks, drained sluice).
+      // Cassette Side A <-> Side B view flips animate smoothly in 3D inside `terrain.ts` with 0 atlas rebuilds!
+      if (map.version !== lastVersion) {
         lastVersion = map.version
-        lastView = state.view
         updateTileLayer(baseLayer, world, map)
         classifyMap(state)
         bakeGroundStatic(map)
@@ -1524,11 +1706,11 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         const y0 = Math.max(0, Math.floor(cy / T) - 2)
         const x1 = Math.min(cols - 1, Math.floor((cx + vw) / T) + 2)
         const y1 = Math.min(rows - 1, Math.floor((cy + vh) / T) + 2)
-        const dynUploaded = updateDynamicLayers(state, time, reduced, lights, night, cx, cy, vw, vh, false)
-        const cutUploaded = updateVisibleLiveCutouts(state, time, reduced, night, x0, y0, x1, y1)
+        const dynUploaded = updateDynamicLayers(state, time, reduced, lights, night, cx, cy, vw, vh, false, renderer)
+        const cutUploaded = updateVisibleLiveCutouts(state, time, reduced, night, x0, y0, x1, y1, renderer)
         liveUpdated = liveUpdated || dynUploaded || cutUploaded
       } else {
-        updateDynamicLayers(state, time, reduced, lights, night, cx, cy, vw, vh, true)
+        updateDynamicLayers(state, time, reduced, lights, night, cx, cy, vw, vh, true, renderer)
       }
 
       return { geometryDirty, liveUpdated }
@@ -1539,6 +1721,9 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       emissiveTexture.dispose()
       cutoutTexture.dispose()
       cutoutEmissiveTexture.dispose()
+      patch16Tex.dispose()
+      patchCutoutTex.dispose()
+      patchDynTex.dispose()
     },
   }
 }

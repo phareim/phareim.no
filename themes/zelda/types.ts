@@ -899,15 +899,13 @@ export interface MapDef {
   /** Letter stones: walking over them in this order sets `flag`. */
   codes?: Array<{ word: string; flag: string }>
   props?: Prop[]
-  /** Isometric scenery, in tile units. Only those with a `solid` footprint are in anyone's way. */
+  /** Scenery anchors (solid footprints, handcrafted 8-bit overlays, and wildlife/ambient-life perches). */
   isoLandmarks?: IsoLandmark[]
   /**
-   * The land beyond the coast this map belongs to (`docs/worlds/atlas.md`): its art kit, its light and air, its
+   * The land beyond the coast this map belongs to (`docs/worlds/atlas.md`): its light and air, its
    * people's and foes' looks, the critters that live there (`render/life/`).
    */
   realm?: string
-  /** More art kits the map draws landmarks from, besides its realm's (`render/iso/frontierArt/index.ts`). */
-  kits?: string[]
   /**
    * A land out past the hand-made coast: a reload of the tab continues here instead of in town, and walking in
    * opens its areas' first-visit words on arrival.
@@ -964,45 +962,17 @@ export interface IsoLandmark {
   art: string
   x: number
   y: number
-  z?: number
-  /** The classic scenery the landmark replaces in the isometric view. */
+  /** Footprint of a handcrafted 8-bit building/arch overlay (`render/tiles.ts`, `queueEightOverlays`). */
   cover?: Rect
   /**
    * The tiles it stands on, solid to whoever walks (`MapInfo.scenery`, engine/map.ts): a cart, a crate, a mailbox
-   * is in the way in every view, and where its art is not drawn a classic stand-in shows it (`render/standIns.ts`).
+   * is in the way, and `render/standIns.ts` draws its stand-in sprite (lifted as a 3D standee in Paper Theatre).
    * A tile on the run of a road, at the map's rim, under anyone or anything placed, beside an entry, a warp, a door
    * or an exit (unless the footprint spans that way in), or one that would cut off open ground stays open.
    */
   solid?: Rect
-  /** Numbered art frames, or a one-pixel bob with the same artwork. */
-  motion?: { frames: number; fps: number; bob?: boolean }
-  /** A different sprite once a quest flag has been set. */
+  /** Quest flag that lights this landmark (e.g. Lumenby's hill sign letters in `render/tiles.ts`). */
   lit?: { flag: string; art: string }
-  /** Sprite variant in twilight and at night, including the frontier's initial dusk. */
-  night?: string
-  /** A local light alongside the emissive pixels of the sprite. */
-  light?: { r: number; tone: Tone; a: number }
-  shadow?: { tall: number; wide: number; deep?: number }
-  /** What the landmark shines with in the isometric view (the classic one keeps its tiles' lights). */
-  lights?: LandmarkLight[]
-}
-
-/**
- * A light a landmark carries: its colour, its reach and strength, where it hangs (tiles off the landmark's
- * anchor, and up from its foot), and how it moves: a fire flickers and throws embers and smoke, a pulse
- * breathes, a blink goes on and off, a sweep turns a beam round (a lighthouse, a stage spotlight). Under
- * reduced motion each holds still.
- */
-export interface LandmarkLight {
-  tone: Tone
-  r: number
-  a: number
-  dx?: number
-  dy?: number
-  z?: number
-  anim?: 'fire' | 'pulse' | 'blink' | 'sweep'
-  /** Shines only once the landmark's `lit` flag is set (a lit letter, the lens). */
-  lit?: boolean
 }
 
 export interface AreaIntro {

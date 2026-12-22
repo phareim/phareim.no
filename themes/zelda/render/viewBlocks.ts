@@ -1,24 +1,11 @@
 /**
- * The view blocks' pictures (`□` square, `◇` diamond), one per tile at TILE px. Pure: colours, no canvas. Both
- * painters use them (`tiles.ts` draws them each frame; the isometric view stands the up ones as low blocks of the
- * dungeon's wall material, `iso/view.ts`).
+ * The view blocks' 2D tile pictures (`□` square = Cassette SIDE A / `'flat'`,
+ * `◇` diamond = Cassette SIDE B / `'iso'`), one per tile at TILE px. Pure: colours, no canvas.
+ * Used by `tiles.ts` for the 2D fallback / atlas tiles; Paper Theatre builds full 3D cardstock
+ * (`□`) and phosphor-glass CRT (`◇`) blocks on top.
  *
- * Up, a block carries its shape cut into its top face in cyan; down, the same shape is a dim outline on the floor.
- * The shape is the corner's own, as it looks ON SCREEN: a square is a square and a diamond a diamond in either
- * picture. `face` says which picture the tile will be seen in:
- *
- * - 'flat', from straight above: the up block is a top face over a south face, as the classic art draws a mass.
- * - 'iso', the ground turned and halved in height, so a tile px (u, v) lands at (u − v, (u + v) / 2): the square is
- *   drawn as what lands square, and the diamond as the tile's own square, which lands as the corner's 2:1 diamond.
- *   The up block is its top face alone (the whole tile); its sides are cut from a plain patch of it (`SIDE_PATCH`).
- *
- * The block's stone is the Shrine's wall colours, so the isometric view lays its own wall materials over it as it
- * does over a wall, indoors and out; the cyan is no stone colour, and stays.
- *
- * The isometric view lays its materials over every colour it takes for the land's own ground (`iso/shaders.ts`
- * `fits`, `fitsBuilt`), and outdoors, on turf and snow, that is any cyan darker than 0.78 in luma. So the cut and
- * the 'iso' picture's outline are paler than that. The outline's shade, a px below it on screen, is the other way
- * round: dark enough to show on snow and sand, and a colour a violet dungeon floor takes for its own and paints out.
+ * Up, a block carries its shape cut into its top face in cyan; down, the same shape is a dim
+ * outline on the floor.
  */
 import type { ViewSide } from '../types'
 import { TILE } from '../types'

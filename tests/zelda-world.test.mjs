@@ -387,7 +387,7 @@ describe('the lands', () => {
     const modules = imports('world/dungeons.ts')
     const rows = ['render/spritesDungeons.ts', ...imports('render/spritesDungeons.ts')]
     assert.ok(modules.length && rows.length > 1, 'world/dungeons.ts imports no dungeon, or render/spritesDungeons.ts no rows')
-    const site = split(`export * from './world/core'; export * from './dungeonLoad'; export * from './render/renderer'; export { default as isoView } from './render/iso/view'`)
+    const site = split(`export * from './world/core'; export * from './dungeonLoad'; export * from './render/renderer'; export { default as paperView } from './render/paper/view'`)
     for (const build of [table, site]) {
       const [onHome, onLater] = [build.held(build.home), build.held(build.later)]
       for (const m of [...modules, ...rows]) {

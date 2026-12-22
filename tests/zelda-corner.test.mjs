@@ -104,22 +104,22 @@ describe('the corner\'s chart', () => {
     assert.ok(!Z.renderCorner(Z.WORLD, fell, { e: 0 }).px.includes(tab), 'hollow')
     fell.flags['seen:yulefjord'] = true
     assert.equal(find(Z.chartMarks(Z.WORLD, fell), 'pass', pass.x, pass.y).state, 'seen')
-    for (const e of [0, 1]) assert.ok(Z.renderCorner(Z.WORLD, fell, { e }).px.includes(tab), `filled, e ${e}`)
+    for (const side of ['flat', 'iso']) assert.ok(Z.renderCorner(Z.WORLD, fell, { side }).px.includes(tab), `filled, side ${side}`)
     // The seven letters on Lumenby's rim light as the signs are set.
     const lum = game('lumenby', 'gate-quarry')
     const pips = () => Z.chartMarks(Z.WORLD, lum).filter(m => m.kind === 'pip')
     assert.deepEqual(pips().map(m => m.n), [1, 2, 3, 4, 5, 6, 7])
-    const gold = e => Z.renderCorner(Z.WORLD, lum, { e }).px.filter(c => c === Z.CORNER_SKIN.prize).length
-    const dark = [0, 1].map(gold)
+    const gold = side => Z.renderCorner(Z.WORLD, lum, { side }).px.filter(c => c === Z.CORNER_SKIN.prize).length
+    const dark = { flat: gold('flat'), iso: gold('iso') }
     for (const n of [1, 3, 6]) lum.flags[`q.lumenby.sign${n}`] = true
     assert.deepEqual(pips().map(m => m.state), ['lit', 'dark', 'lit', 'dark', 'dark', 'lit', 'dark'])
-    for (const e of [0, 1]) assert.ok(gold(e) > dark[e], `e ${e}`)
+    for (const side of ['flat', 'iso']) assert.ok(gold(side) > dark[side], `side ${side}`)
   })
 
-  it('shows the hero whole in every corner of every land, in both shapes, in high-contrast cyan+white core', () => {
+  it('shows the hero whole in every corner of every land on the Craft-Paper J-Card, in high-contrast cyan+white core', () => {
     /** Count the hero's connected cyan+white cluster seeded from its unique white core (surrounded by dark ink ring). */
-    const heroPx = (s, e) => {
-      const pic = Z.renderCorner(Z.WORLD, s, { e })
+    const heroPx = (s, side) => {
+      const pic = Z.renderCorner(Z.WORLD, s, { side })
       const cores = []
       for (let i = 0; i < pic.px.length; i++) if (pic.px[i] === Z.HERO_CORE) cores.push(i)
       if (!cores.length) return { core: 0, total: 0 }
@@ -147,23 +147,20 @@ describe('the corner\'s chart', () => {
       for (let y = 0; y < info.h; y++) for (let x = 0; x < info.w; x++) if (!Z.TILE_INFO[info.base[y * info.w + x]].solid) open.push([x, y])
       const far = score => open.reduce((a, b) => (score(b) > score(a) ? b : a))
       const spots = [far(([x, y]) => x + y), far(([x, y]) => -x - y), far(([x, y]) => x - y), far(([x, y]) => y - x), far(([x]) => x), far(([x]) => -x), far(([, y]) => y), far(([, y]) => -y)]
-      // The corners of the map's own rectangle too: a pass can take the hero to the very rim.
       spots.push([0, 0], [info.w - 1, 0], [0, info.h - 1], [info.w - 1, info.h - 1])
       for (const [x, y] of spots) {
         s.hero.x = x + 0.5
         s.hero.y = y + 0.5
-        // Nine px (8 cyan + 1 white core) on the square, eight (6 cyan + 2 white core) once it is a diamond.
-        for (const [e, core, total] of [[0, 1, 9], [1, 2, 8]]) {
-          assert.deepEqual(heroPx(s, e), { core, total }, `${id} at ${x},${y}, e ${e}`)
+        for (const side of ['flat', 'iso']) {
+          assert.deepEqual(heroPx(s, side), { core: 1, total: 9 }, `${id} at ${x},${y}, side ${side}`)
         }
       }
     }
-    // The case found in review: Stillsand's east edge a step into the turn, on a land pinned to one view.
     const s = game('stillsand', 'camp')
     seeAll(s)
     s.hero.x = 87.5
     s.hero.y = 29.5
-    assert.deepEqual(heroPx(s, 0.2), { core: 1, total: 9 })
+    assert.deepEqual(heroPx(s, 'flat'), { core: 1, total: 9 })
   })
 })
 
@@ -189,17 +186,15 @@ describe('the chart\'s data', () => {
     }
   })
 
-  it('pins the gem exactly where a map allows one view of the round, and shows none in a round of one', () => {
+  it('pins the Cassette toggle on 2D side-view maps only, and keeps it active on every other map', () => {
     let pinned = 0
     for (const [id, def] of Object.entries(Z.WORLD.maps)) {
-      // (A side map is the 8-bit engine's whatever it says.)
-      const only = def.kind === 'side' ? 'classic' : def.views?.length === 1 ? def.views[0] : null
-      const want = only === null ? null : only === 'iso' ? 'ISO' : '8-BIT'
+      const want = def.kind === 'side' ? 'SIDE A' : null
       const s = game(id)
-      assert.equal(Z.cornerShape(Z.WORLD, s, { e: 1 }).pinned, want, id)
-      assert.equal(Z.oneViewWords(def)?.tag ?? null, want && `${want} ONLY HERE`, id)
-      const alone = Z.cornerShape(Z.WORLD, s, { e: 0, round: [{ engine: 'classic' }] })
-      assert.deepEqual([alone.gem, alone.pinned], [false, null], id)
+      const shape = Z.cornerShape(Z.WORLD, s, { side: 'flat' })
+      assert.equal(shape.gem, true, id)
+      assert.equal(shape.pinned, want, id)
+      assert.equal(Z.oneViewWords(def)?.tag ?? null, want && 'SIDE A ONLY HERE', id)
       if (want) pinned++
     }
     assert.ok(pinned > 0)
@@ -215,92 +210,64 @@ describe('the chart\'s data', () => {
   })
 })
 
-describe('the Paper Theatre corner dress & transitions', () => {
-  it('defines a 12×14 folded craft-paper Sun Sheet icon (GEM_ART.paper) with a 6×6 living sun window', () => {
-    const art = Z.GEM_ART.paper
-    assert.equal(art.length, Z.GEM_H)
-    for (const row of art) assert.equal(row.length, Z.GEM_W)
-    const winRows = art.filter(r => r.includes('#'))
-    assert.equal(winRows.length, 6)
-    for (const r of winRows) {
-      assert.equal(r.indexOf('#'), 3)
-      assert.equal(r.lastIndexOf('#'), 8)
+describe('the Craft-Paper Cassette J-Card & Analog Cassette A/B Stamp', () => {
+  it('defines 12×14 Analog Cassette Cartridge faces for SIDE A (□) and SIDE B (◇) with spinning dual tape-reel hubs', () => {
+    for (const [label, art] of [['sideA', Z.CASSETTE_ART.sideA], ['sideB', Z.CASSETTE_ART.sideB]]) {
+      assert.equal(art.length, Z.GEM_H, label)
+      for (const row of art) assert.equal(row.length, Z.GEM_W, label)
     }
-    const B = new Z.Buf(20, 20)
-    Z.stampGem(B, 2, 2, 'paper', 'noon', false, Z.PAPER_CORNER_COLORS.ink)
-    assert.ok(B.px.includes(Z.PAPER_CORNER_COLORS.rim), 'cream paper face')
-    assert.ok(B.px.includes(Z.PAPER_CORNER_COLORS.back), 'stacked backing lip')
-    assert.ok(B.px.includes('#ffd23f'), 'gold folded dog-ear flap & sun')
+    const aBuf = new Z.Buf(20, 20)
+    const bBuf = new Z.Buf(20, 20)
+    Z.stampCassette(aBuf, 2, 2, 'flat', 'noon', false, Z.PAPER_CORNER_COLORS.ink, 0)
+    Z.stampCassette(bBuf, 2, 2, 'iso', 'noon', false, Z.PAPER_CORNER_COLORS.ink, 0)
+    assert.notDeepEqual(aBuf.px, bBuf.px, 'SIDE A and SIDE B stamps are visually distinct')
+    assert.ok(aBuf.px.includes(Z.PAPER_CORNER_COLORS.rim), 'SIDE A cream cardstock faceplate')
+    assert.ok(aBuf.px.includes(Z.PAPER_CORNER_COLORS.stripeA), 'SIDE A warm amber J-card header stripe')
+    assert.ok(bBuf.px.includes(Z.PAPER_CORNER_COLORS.stripeB), 'SIDE B neon magenta CRT header stripe')
+    assert.ok(bBuf.px.includes(Z.PAPER_CORNER_COLORS.crtRim), 'SIDE B glowing cyan CRT diamond glyph')
+
+    // Spinning the dual miniature tape-reel hubs across frames 0..3 produces distinct frames.
+    const frames = [0, 1, 2, 3].map(reel => {
+      const buf = new Z.Buf(20, 20)
+      Z.stampCassette(buf, 2, 2, 'flat', 'dusk', false, Z.PAPER_CORNER_COLORS.ink, reel)
+      return buf.px.join('|')
+    })
+    assert.equal(new Set(frames).size, 4, 'all 4 miniature tape-reel spin phases differ')
   })
 
-  it('morphs smoothly across paper: 0..1 steps from classic square into a tilted craft-paper trapezoid with dog-ear fold & stacked sheet', () => {
+  it('renders the permanent Craft-Paper Cassette J-Card trapezoid with dog-ear fold, lined J-card stripe, and Side A/B styling', () => {
     const s = game('overworld', 'start')
     seeAll(s)
-    const pics = []
-    const widths = []
-    const clips = []
-    for (let i = 0; i <= Z.TURN_STEPS; i++) {
-      const p = i / Z.TURN_STEPS
-      assert.equal(Z.paperStep(p), i)
-      const st = { e: 0, paper: p }
-      const shape = Z.cornerShape(Z.WORLD, s, st)
-      const parts = Z.cornerParts(shape)
-      const lay = Z.cornerLayout(1280, 800, 2, shape)
-      const targets = Z.cornerTargets(lay)
-      assert.equal(parts.paperStep, i)
-      assert.equal(lay.paperStep, i)
-      widths.push(parts.frame.w)
-      clips.push(targets.clip)
-      pics.push(Z.renderCorner(Z.WORLD, s, st))
-    }
-    // Width widens step-by-step from 40 L (classic square) to 50 L (tilted paper trapezoid).
-    assert.deepEqual(widths, [40, 42, 44, 46, 48, 50])
-    // Every transition step produces a visibly distinct picture & clip polygon.
-    for (let i = 1; i <= Z.TURN_STEPS; i++) {
-      assert.notDeepEqual(pics[i].px, pics[i - 1].px, `step ${i - 1} -> ${i} changed`)
-      assert.notEqual(clips[i], clips[i - 1], `clip ${i - 1} -> ${i} changed`)
-    }
-    const full = pics[Z.TURN_STEPS]
-    assert.ok(full.px.includes(Z.PAPER_CORNER_COLORS.rim), 'cream scissor-cut rim')
-    assert.ok(full.px.includes(Z.PAPER_CORNER_COLORS.flap), 'folded dog-ear flap')
-    assert.ok(full.px.includes(Z.PAPER_CORNER_COLORS.back), 'stacked 2nd backing sheet')
-    assert.ok(full.px.includes(Z.PAPER_CORNER_COLORS.crease), 'dog-ear fold crease')
-    // Top-left corner is cut at 45° by the dog-ear fold, so the top-left of the bounding box is empty.
-    const fullLay = Z.cornerLayout(1280, 800, 2, Z.cornerShape(Z.WORLD, s, { e: 0, paper: 1 }))
-    assert.equal(full.px[2 * full.w + (fullLay.frame.x - fullLay.canvas.x) / 4], null)
+    const sideA = Z.renderCorner(Z.WORLD, s, { side: 'flat' })
+    const sideB = Z.renderCorner(Z.WORLD, s, { side: 'iso' })
+    assert.notDeepEqual(sideA.px, sideB.px, 'Side A and Side B J-Card frames differ')
+    assert.ok(sideA.px.includes(Z.PAPER_CORNER_COLORS.rim), 'cream scissor-cut rim')
+    assert.ok(sideA.px.includes(Z.PAPER_CORNER_COLORS.flap), 'folded dog-ear flap')
+    assert.ok(sideA.px.includes(Z.PAPER_CORNER_COLORS.back), 'stacked kraft backing sheet')
+    assert.ok(sideA.px.includes(Z.PAPER_CORNER_COLORS.crease), 'dog-ear fold crease')
+    assert.ok(sideA.px.includes(Z.PAPER_CORNER_COLORS.stripeA), 'Side A amber J-card index stripe')
+    assert.ok(sideB.px.includes(Z.PAPER_CORNER_COLORS.stripeB), 'Side B neon magenta J-card index stripe')
+    assert.ok(sideB.px.includes(Z.PAPER_CORNER_COLORS.crtRim), 'Side B CRT cyan highlight')
+
+    const lay = Z.cornerLayout(1280, 800, 2, Z.cornerShape(Z.WORLD, s, { side: 'flat' }))
+    assert.equal(lay.paperStep, Z.TURN_STEPS)
+    assert.equal(sideA.px[2 * sideA.w + (lay.frame.x - lay.canvas.x) / 4], null, 'top-left corner cut at 45° by dog-ear fold')
   })
 
-  it('handles iso <-> paper transitions cleanly without conflicting geometry', () => {
-    const s = game('overworld', 'start')
-    seeAll(s)
-    // While e > 0 (isometric diamond turning back toward classic), iso step governs and paperStep stays 0.
-    const midIso = Z.cornerParts(Z.cornerShape(Z.WORLD, s, { e: 0.6, paper: 1 }))
-    assert.equal(midIso.step, 3)
-    assert.equal(midIso.paperStep, 0)
-    // Once e reaches 0, paper takes over smoothly up to paperStep = 5.
-    const fullPaper = Z.cornerParts(Z.cornerShape(Z.WORLD, s, { e: 0, paper: 1 }))
-    assert.equal(fullPaper.step, 0)
-    assert.equal(fullPaper.paperStep, Z.TURN_STEPS)
-    // Distinct rendered states for classic vs paper vs iso.
-    const classicPx = Z.renderCorner(Z.WORLD, s, { e: 0, paper: 0 }).px
-    const paperPx = Z.renderCorner(Z.WORLD, s, { e: 0, paper: 1 }).px
-    const isoPx = Z.renderCorner(Z.WORLD, s, { e: 1, paper: 0 }).px
-    assert.notDeepEqual(classicPx, paperPx)
-    assert.notDeepEqual(paperPx, isoPx)
-  })
-
-  it('dresses the indoor stub as a folded craft-paper theatre card in paper mode', () => {
+  it('dresses the indoor stub as a folded Craft-Paper Cassette J-Card with doorway arch', () => {
     const s = game('arcade', 'start')
-    const classicStub = Z.renderCorner(Z.WORLD, s, { e: 0, paper: 0 })
-    const paperStub = Z.renderCorner(Z.WORLD, s, { e: 0, paper: 1 })
-    assert.notDeepEqual(classicStub.px, paperStub.px)
-    assert.ok(paperStub.px.includes(Z.PAPER_CORNER_COLORS.rim), 'cream stub rim')
-    assert.ok(paperStub.px.includes(Z.PAPER_CORNER_COLORS.flap), 'stub dog-ear flap')
-    assert.ok(paperStub.px.includes(Z.PAPER_CORNER_COLORS.back), 'stub stacked backing sheet')
-    assert.ok(paperStub.px.includes(Z.PAPER_CORNER_COLORS.door), 'warm paper doorway arch')
+    const stubA = Z.renderCorner(Z.WORLD, s, { side: 'flat' })
+    const stubB = Z.renderCorner(Z.WORLD, s, { side: 'iso' })
+    assert.notDeepEqual(stubA.px, stubB.px)
+    assert.ok(stubA.px.includes(Z.PAPER_CORNER_COLORS.rim), 'cream stub rim')
+    assert.ok(stubA.px.includes(Z.PAPER_CORNER_COLORS.flap), 'stub dog-ear flap')
+    assert.ok(stubA.px.includes(Z.PAPER_CORNER_COLORS.back), 'stub stacked backing sheet')
+    assert.ok(stubA.px.includes(Z.PAPER_CORNER_COLORS.door), 'warm paper doorway arch')
+    assert.ok(stubA.px.includes(Z.PAPER_CORNER_COLORS.stripeA), 'Side A stripe on indoor stub')
+    assert.ok(stubB.px.includes(Z.PAPER_CORNER_COLORS.stripeB), 'Side B stripe on indoor stub')
   })
 
-  it('keeps the hero whole and clear of both the dog-ear fold and origami Sun Sheet in every corner of every land', () => {
+  it('keeps the hero whole and clear of both the dog-ear fold and Cassette stamp in every corner of every land', () => {
     const heroPx = (s, st) => {
       const pic = Z.renderCorner(Z.WORLD, s, st)
       const cores = []
@@ -329,51 +296,10 @@ describe('the Paper Theatre corner dress & transitions', () => {
       for (const [x, y] of [[0, 0], [info.w - 1, 0], [0, info.h - 1], [info.w - 1, info.h - 1]]) {
         s.hero.x = x + 0.5
         s.hero.y = y + 0.5
-        for (const p of [0.4, 1]) {
-          assert.deepEqual(heroPx(s, { e: 0, paper: p }), { core: 1, total: 9 }, `${id} at ${x},${y}, paper ${p}`)
+        for (const side of ['flat', 'iso']) {
+          assert.deepEqual(heroPx(s, { side }), { core: 1, total: 9 }, `${id} at ${x},${y}, side ${side}`)
         }
       }
     }
-  })
-
-  it('formats short clear look labels and anchors the compact LookPill cleanly below the corner on desktop & mobile', () => {
-    assert.equal(Z.lookLabel({ id: 'classic', name: 'CLASSIC', engine: 'classic' }), '8-BIT')
-    assert.equal(Z.lookLabel({ id: 'iso', name: 'ISOMETRIC', engine: 'iso' }), '16-BIT')
-    assert.equal(Z.lookLabel({ id: 'paper', name: 'PAPER', engine: 'paper' }), 'PAPER')
-    assert.equal(Z.lookLabel({ id: 'custom-crt', name: 'CRT WARM', engine: 'classic' }), 'CRT WARM')
-
-    const s = game('overworld', 'start')
-    // Desktop 1280×800 (u = 2): right-aligned to corner frame, cleanly below classic, iso, and paper backing sheet.
-    for (const [label, st] of [['classic', { e: 0, paper: 0 }], ['iso', { e: 1, paper: 0 }], ['paper', { e: 0, paper: 1 }]]) {
-      const lay = Z.cornerLayout(1280, 800, 2, Z.cornerShape(Z.WORLD, s, st))
-      const a = Z.lookPillAnchor(lay, 1280)
-      assert.equal(a.rightEdgePx, lay.frame.x + lay.frame.w, `desktop ${label} right edge aligns with frame`)
-      assert.ok(a.topPx >= lay.frame.y + lay.frame.h + 4, `desktop ${label} sits clear below frame`)
-      if (label === 'paper') assert.ok(a.topPx >= lay.frame.y + lay.frame.h + 12, 'desktop paper clears stacked backing sheet')
-      assert.ok(a.maxWidthPx >= 1000, `desktop ${label} has generous max width`)
-    }
-
-    // Mobile portrait 390×844 and 360×640 (u = 1): fits inside screen margins and clears .zelda-esc at top + 140u.
-    for (const vw of [390, 360]) {
-      for (const st of [{ e: 0, paper: 0 }, { e: 1, paper: 0 }, { e: 0, paper: 1 }]) {
-        const lay = Z.cornerLayout(vw, 844, 1, Z.cornerShape(Z.WORLD, s, st))
-        const a = Z.lookPillAnchor(lay, vw)
-        assert.ok(a.rightEdgePx <= vw - Z.CORNER_MARGIN, `${vw}px stays within right margin`)
-        assert.ok(a.topPx >= lay.frame.y + lay.frame.h + 2, `${vw}px sits clear below frame`)
-        assert.ok(a.topPx + 26 < Z.CORNER_MARGIN + 140, `${vw}px clears mobile Esc pill`)
-        assert.ok(a.maxWidthPx >= vw - 2 * Z.CORNER_MARGIN - 2, `${vw}px leaves full width for 3-chip bar`)
-      }
-    }
-
-    // Indoor room (no chart): snug below stub on desktop, dropped below HUD counters on narrow mobile portrait.
-    const indoor = game('arcade', 'start')
-    const deskIn = Z.cornerLayout(1280, 800, 2, Z.cornerShape(Z.WORLD, indoor, { e: 0, paper: 1 }))
-    const deskAnchor = Z.lookPillAnchor(deskIn, 1280)
-    assert.ok(deskAnchor.topPx >= deskIn.frame.y + deskIn.frame.h + 8, 'desktop indoor clears paper stub')
-    assert.ok(deskAnchor.topPx < deskIn.frame.y + deskIn.frame.h + 40, 'desktop indoor stays snug below stub')
-
-    const mobIn = Z.cornerLayout(390, 844, 1, Z.cornerShape(Z.WORLD, indoor, { e: 0, paper: 1 }))
-    const mobAnchor = Z.lookPillAnchor(mobIn, 390)
-    assert.ok(mobAnchor.topPx >= Z.CORNER_MARGIN + Z.CHART_TILES * 2, 'mobile indoor drops safely below top-left HUD row')
   })
 })

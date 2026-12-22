@@ -13,7 +13,7 @@
  */
 import type { AreaIntro, EntDef, IsoLandmark, MapDef, Mark, TalkBranch } from '../types'
 import { gateHome } from './gates'
-import { at, cycle, lantern, light, PORCH, prop } from './scenery'
+import { at, lantern, prop } from './scenery'
 
 type Npc = Extract<EntDef, { t: 'npc' }>
 const npc = (id: string, look: Npc['look'], talk: TalkBranch[], more: Partial<Npc> = {}): Mark => ({ ent: { t: 'npc', id, look, talk, ...more } })
@@ -22,20 +22,15 @@ const sign = (text: string): Mark => ({ tile: 'S', ent: { t: 'sign', lines: [tex
 /** The estate's first-visit words, on the avenue: once. */
 const INTRO: AreaIntro = { lines: ['(EVERY MAILBOX HAS ITS FLAG UP. NOBODY HAS COME FOR THE MAIL.)'], who: null, flag: 'realm:rerun' }
 
-/** A house on its 3×3 of H, its windows lit and its porch light on after dusk. */
-const house = (art: string, x: number, y: number): IsoLandmark => prop(art, x + 1.5, y + 1.5, {
-  night: `${art}_night`, cover: { x, y, w: 3, h: 3 }, shadow: { tall: 1.7, wide: 1.35, deep: 1.4 }, lights: PORCH,
-})
-/** A lawn sprinkler, turning. */
-const sprinkler = (x: number, y: number): IsoLandmark => prop('rerun_sprinkler', x + 0.55, y + 0.55, { motion: cycle(2, 2), ...at(x, y) })
+/** A lawn sprinkler, solid where it stands. */
+const sprinkler = (x: number, y: number): IsoLandmark => prop('rerun_sprinkler', x + 0.55, y + 0.55, at(x, y))
 /**
  * One of the avenue's lots (x: the house's west edge; y: its north edge, 1 north of the road or 8 south of it): the
- * same house, the mailbox by the road, the flamingo and the sprinkler on the lawn. Always the same.
+ * mailbox by the road, the flamingo and the sprinkler on the lawn.
  */
 const lot = (x: number, y: number): IsoLandmark[] => {
   const road = y === 1 ? 4 : 7
   return [
-    house('rerun_house_0', x, y),
     prop('rerun_mailbox', x + 3.5, road + 0.45, at(x + 3, road)),
     prop('rerun_flamingo', x + 5.6, y + 1.5, at(x + 5, y + 1)),
     sprinkler(x + 4, y + 2),
@@ -115,17 +110,13 @@ export const RERUN: MapDef = {
     'shelter': { x: 47.5, y: 27.5, dir: 'down' },
   },
   isoLandmarks: [
-    // The realm's arch over the gate road, lit at night.
-    prop('gate_rerun_ew_off', 3.5, 5.5, { night: 'gate_rerun_ew_on', shadow: { tall: 1.6, wide: 0.35, deep: 1.2 } }),
     // THE AVENUE: one lot, seven times over (and the sold one with no house, where the path goes down to the maze).
     ...[6, 14, 22, 30].flatMap(x => lot(x, 1)),
     ...[6, 22, 30].flatMap(x => lot(x, 8)),
     lantern('gold', 4.5, 4.5),
     ...[13, 21, 29, 37].map(x => lantern('gold', x + 0.5, 4.5)),
     ...[13, 21, 29].map(x => lantern('gold', x + 0.5, 7.5)),
-    // THE CUL-DE-SAC: the same close in three years at once (1958, 1986, 2086), round one turning circle.
-    house('rerun_house_1958', 41, 1), house('rerun_house_2086', 52, 1), house('rerun_house_1', 56, 6),
-    house('rerun_house_1986', 41, 10), house('rerun_house_0', 51, 10),
+    // THE CUL-DE-SAC.
     prop('rerun_mailbox', 44.5, 4.45, at(44, 4)),
     prop('rerun_mailbox', 51.5, 3.45, at(51, 3)),
     prop('rerun_mailbox', 55.5, 8.45, at(55, 8)),
@@ -141,60 +132,48 @@ export const RERUN: MapDef = {
     lantern('pink', 50.5, 2.5),
     lantern('pink', 45.5, 9.5),
     lantern('pink', 50.5, 9.5),
-    // The turning circle's lamp, on its island.
     lantern('pink', 48, 6),
-    // THE DRIVE-IN: wagons facing east at the screen (5 tiles long on its timber legs at the lot's east edge, the evening's
-    // picture showing through it, its marquee lit), the band's corner.
-    // Stage 2 note: `rerun_screen` is currently baked as a 1×5 N-S slab showing its +x (east) face; wait for a
-    // redrawn SE-facing screen sprite (and north- or west-edge lot flip) before moving this footprint or door `g`.
-    prop('rerun_screen', 76.5, 10.5, { ...at(76, 8, 1, 5), shadow: { tall: 2.1, wide: 0.35, deep: 2.1 } }),
+    // THE DRIVE-IN.
+    prop('rerun_screen', 76.5, 10.5, at(76, 8, 1, 5)),
     prop('rerun_static_dish', 66.5, 25.5, at(64, 24, 5, 3)),
     prop('rerun_water_tower', 68.0, 4.0, at(66, 3, 4, 2)),
     ...[[64, 6], [64, 9], [64, 12], [68, 6], [68, 9], [68, 15], [72, 6], [72, 9], [72, 12]].map(([x, y]) => prop('rerun_station_wagon', x + 0.75, y + 0.65, at(x, y, 2))),
     prop('speaker', 72.5, 16.5, at(72, 16)),
     prop('speaker', 75.5, 16.5, at(75, 16)),
-    prop('lights', 73.5, 15.5, { motion: cycle(4, 3), ...at(73, 15) }),
-    // (The snack counter.)
+    prop('lights', 73.5, 15.5, at(73, 15)),
     prop('bench_2', 70.5, 23.5, at(70, 23, 2, 1)),
     lantern('rose', 62.5, 6.5),
     lantern('rose', 62.5, 12.5),
     lantern('rose', 62.5, 17.5),
     lantern('rose', 69.5, 19.5),
-    // The back lot behind the snack counter: the drive-in's sprinklers, and the three that have gone touchy.
     sprinkler(73, 24), sprinkler(77, 27),
-    // RALF'S TV VAN: the van, the sets he is mending on the lawn, his mast (seen from all over the estate).
-    house('rerun_house_1986', 30, 14),
+    // RALF'S TV VAN.
     prop('van', 34.0, 16.6, at(33, 16, 2, 1)),
-    prop('mast', 35.5, 14.5, { night: 'mast_on', shadow: { tall: 2.4, wide: 0.4 }, lights: [light('red', 1.4, 0.9, { z: 3.2, anim: 'blink' })], ...at(35, 14) }),
-    prop('console', 32.5, 17.5, { motion: cycle(2, 2), ...at(32, 17) }),
-    prop('console', 33.5, 17.5, { motion: cycle(2, 2), ...at(33, 17) }),
-    // The yard sale on the next lawn: everything a bit (the table is the counter), and the park behind its fence.
-    house('rerun_house_1', 24, 14),
+    prop('mast', 35.5, 14.5, at(35, 14)),
+    prop('console', 32.5, 17.5, at(32, 17)),
+    prop('console', 33.5, 17.5, at(33, 17)),
+    // The yard sale on the next lawn, and the park behind its fence.
     prop('table_records', 23.5, 19.5, at(23, 19)),
-    prop('table', 26.5, 19.5, { cover: { x: 26, y: 19, w: 1, h: 1 } }),
     prop('sofa_3', 29.0, 19.5, at(28, 19, 2, 1)),
     prop('shelf_1', 23.5, 17.5, at(23, 17)),
     prop('plant', 27.5, 17.5, at(27, 17)),
     prop('bike', 24.5, 20.5, at(24, 20)),
-    prop('fountain', 29.5, 24.5, { motion: cycle(2, 2), ...at(29, 24) }),
+    prop('fountain', 29.5, 24.5, at(29, 24)),
     // Main street, down to the sea.
     lantern('gold', 40.5, 10.5),
     lantern('gold', 37.5, 14.5),
     lantern('gold', 37.5, 24.5),
     lantern('gold', 40.5, 27.5),
-    // THE PHONE BOOTH on second street's corner, lit ice blue; the flamingo flock on the common.
-    house('rerun_house_0', 43, 17), house('rerun_house_1', 51, 17),
+    // THE PHONE BOOTH corner and the flamingo flock on the common.
     prop('rerun_mailbox', 46.5, 20.45, at(46, 20)),
     prop('rerun_mailbox', 50.5, 20.45, at(50, 20)),
-    prop('rerun_phone_booth', 58.5, 24.65, { cover: { x: 58, y: 24, w: 1, h: 1 }, shadow: { tall: 1.2, wide: 0.28 }, lights: [light('ice', 2, 0.7, { z: 0.9, dy: 0.5 })] }),
     prop('rerun_flamingo', 51.6, 25.5, at(51, 25)),
     prop('rerun_flamingo', 52.6, 26.5, at(52, 26)),
     prop('rerun_flamingo', 53.6, 25.5, at(53, 25)),
     lantern('violet', 41.5, 20.5),
     lantern('violet', 48.5, 20.5),
     lantern('violet', 56.5, 23.5),
-    // THE MARINA: the promenade's lamps, the bike kid's bike, the one flamingo on the members' island (south of the
-    // chest: further north it walls (70,34), where the hook lands from the promenade, off from the way back).
+    // THE MARINA.
     ...[6, 18, 30, 46, 56, 74].map(x => lantern('cyan', x + 0.5, 30.5)),
     prop('bike', 26.5, 30.5, at(26, 30)),
     prop('rerun_flamingo', 69.6, 36.5, at(69, 36)),

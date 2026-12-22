@@ -14,6 +14,24 @@
  */
 import type { ViewSide } from '../types'
 
+export interface Vec2 { x: number; y: number }
+
+/**
+ * Turn a move so that "up" on the stick is up on a screen turned by `angle` (radians).
+ */
+export function turnMove(m: Vec2, angle: number): Vec2 {
+  if (!angle || (!m.x && !m.y)) return m
+  const c = Math.cos(angle)
+  const s = Math.sin(angle)
+  return { x: m.x * c + m.y * s, y: m.y * c - m.x * s }
+}
+
+/** Smooth start and stop for the turn between views. */
+export function ease(k: number): number {
+  const t = Math.max(0, Math.min(1, k))
+  return t * t * (3 - 2 * t)
+}
+
 /**
  * THE MOMENT OF A TURN. The view rule (`GameState.view`) flips once, halfway, with the HUD's dress:
  * toward the isometric picture when `k` is past 0.5, back to the classic one when it has fallen to 0.5. `now` is the

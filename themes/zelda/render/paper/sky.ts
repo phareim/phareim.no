@@ -1,16 +1,17 @@
 /**
- * Eventyrland-inspired Paper Theatre ("Papirklipp") horizon sky & stage wings.
+ * Eventyrland-inspired Paper Theatre × Neon-CRT × Analog Cassette horizon sky & stage wings.
  *
  * Outdoors (`overworld`):
- *   - Two-sheet craft-paper sky backdrop (snipped upper sheet casting a shadow onto
- *     the pale horizon sheet, fold creases, fibre grain, and warm punched star holes at night).
- *   - Layered cut-paper distant mountain/hill flats with scissor-cut cream top edges.
- *   - Cut-paper sun disc + 12 triangular rays mounted on a visible wooden dowel stick (day/dusk/dawn),
- *     switching to a cream crescent moon hanging from a thin thread at night.
- *   - Two rows of cut-paper clouds suspended on visible thin threads, swaying on the 12 fps pose clock.
+ *   - Two-sheet craft-paper sky backdrop pinned with serrated masking-tape tabs & brass brads,
+ *     with warm punched star holes, fold creases, and a faint CRT raster phosphor horizon glow.
+ *   - Layered cut-paper distant mountain/hill flats with scissor-cut cream top edges & brass pin joints.
+ *   - Cut-paper sun disc + 12 triangular rays pinned with a brass brad onto a visible wooden dowel stick
+ *     (day/dusk/dawn), switching to a cream crescent moon hanging from twisted twine at night.
+ *   - Two rows of cut-paper clouds suspended on visible twisted twine threads, swaying on the 12 fps beat.
+ *   - Magnetic analog cassette-ribbon aurora ribbons draped across the dusk/night/Side-B upper sky!
  *
  * Indoors & dungeons (`interior` / `dungeon`):
- *   - Cozy folded-cardboard theatre box surround with creased proscenium wings framing the room.
+ *   - Cozy folded-cardboard theatre box surround with masking-tape corner seams framing the room.
  */
 import * as THREE from 'three'
 import type { MapKind } from '../../types'
@@ -32,6 +33,10 @@ export interface PaperSkyState {
   k: number
   /** Stop-motion poses per second (default 12). */
   poses?: number
+  /** Cassette polarity: 0 = Side A (warm craft paper), 1 = Side B (CRT phosphor). */
+  sideMix?: number
+  /** Alias for `sideMix`. */
+  sideBMix?: number
 }
 
 export interface PaperSky {
@@ -52,6 +57,20 @@ function hash1(n: number): number {
   return s - Math.floor(s)
 }
 
+/** Quantize a `#rrggbb` colour key (`>> 2` per channel = 64 levels) so slow daylight drift never thrashes GPU uploads. */
+function quantizeColorKey(hex: string): string {
+  if (hex.length === 7 && hex.charCodeAt(0) === 35) {
+    const n = parseInt(hex.slice(1), 16)
+    if (Number.isFinite(n)) {
+      const r = (n >>> 18) & 0x3f
+      const g = (n >>> 10) & 0x3f
+      const b = (n >>> 2) & 0x3f
+      return `${r},${g},${b}`
+    }
+  }
+  return hex
+}
+
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas')
   c.width = w
@@ -59,13 +78,71 @@ function makeCanvas(w: number, h: number): HTMLCanvasElement {
   return c
 }
 
-/** Paint the craft-paper two-sheet sky backdrop + punched night star holes + paper fold creases. */
+/** Paint a translucent serrated masking-tape strip at (cx, cy) rotated by `angle`. */
+function drawMaskingTapeTab(g: CanvasRenderingContext2D, cx: number, cy: number, len: number, w: number, angle: number): void {
+  g.save()
+  g.translate(cx, cy)
+  g.rotate(angle)
+  const hw = len * 0.5
+  const hh = w * 0.5
+  // Subtle drop shadow under tape
+  g.fillStyle = 'rgba(20, 12, 32, 0.22)'
+  g.fillRect(-hw + 1, -hh + 1.5, len, w)
+  // Translucent warm beige masking tape with serrated torn ends
+  g.fillStyle = 'rgba(234, 215, 172, 0.72)'
+  g.beginPath()
+  g.moveTo(-hw, -hh)
+  g.lineTo(hw, -hh)
+  const teeth = 4
+  for (let i = 1; i <= teeth; i++) {
+    const ty = -hh + (i / teeth) * w
+    const tx = hw + (i % 2 === 0 ? 1.5 : -2.2)
+    g.lineTo(tx, ty)
+  }
+  g.lineTo(-hw, hh)
+  for (let i = teeth - 1; i >= 0; i--) {
+    const ty = -hh + (i / teeth) * w
+    const tx = -hw + (i % 2 === 0 ? -1.5 : 2.2)
+    g.lineTo(tx, ty)
+  }
+  g.closePath()
+  g.fill()
+  // Pale crepe ridge highlight
+  g.strokeStyle = 'rgba(255, 250, 236, 0.35)'
+  g.lineWidth = 1
+  g.beginPath()
+  g.moveTo(-hw + 3, -hh + 2)
+  g.lineTo(hw - 3, -hh + 2)
+  g.stroke()
+  g.restore()
+}
+
+/** Paint a tiny brass paper-fastener brad head + drop shadow. */
+function drawBrassBrad(g: CanvasRenderingContext2D, x: number, y: number, r = 3.2): void {
+  g.save()
+  g.fillStyle = 'rgba(18, 10, 28, 0.4)'
+  g.beginPath()
+  g.arc(x + 1, y + 1.3, r, 0, Math.PI * 2)
+  g.fill()
+  g.fillStyle = '#c89232'
+  g.beginPath()
+  g.arc(x, y, r, 0, Math.PI * 2)
+  g.fill()
+  g.fillStyle = '#f8df90'
+  g.beginPath()
+  g.arc(x - r * 0.28, y - r * 0.28, r * 0.45, 0, Math.PI * 2)
+  g.fill()
+  g.restore()
+}
+
+/** Paint the craft-paper two-sheet sky backdrop + masking-tape tabs + CRT raster horizon glow + stars. */
 function paintBackdropCanvas(
   canvas: HTMLCanvasElement,
   topHex: string,
   horizonHex: string,
   starsAlpha: number,
   nightMix: number,
+  sideBMix: number,
 ): void {
   const g = canvas.getContext('2d')!
   const w = canvas.width
@@ -75,6 +152,17 @@ function paintBackdropCanvas(
   // Lower pale horizon sheet
   g.fillStyle = horizonHex
   g.fillRect(0, 0, w, h)
+
+  // Faint CRT phosphor raster scanline glow along the lower horizon sheet (brighter on Side B)
+  const rasterAlpha = 0.07 + sideBMix * 0.14
+  g.save()
+  for (let y = Math.floor(h * 0.44); y < h; y += 3) {
+    g.fillStyle = (y / 3) % 2 === 0
+      ? `rgba(63, 240, 255, ${(rasterAlpha * 0.7).toFixed(3)})`
+      : `rgba(255, 79, 184, ${(rasterAlpha * 0.55).toFixed(3)})`
+    g.fillRect(0, y, w, 1)
+  }
+  g.restore()
 
   // Scissor-snipped lower edge of the upper great sheet (Eventyrland `papir/sky.ts`: snips along a slow wave)
   const snips = 28
@@ -89,7 +177,7 @@ function paintBackdropCanvas(
 
   // Drop shadow cast by the upper great sheet onto the pale horizon sheet below it
   g.save()
-  g.fillStyle = nightMix > 0.5 ? 'rgba(26, 16, 48, 0.46)' : 'rgba(54, 44, 86, 0.32)'
+  g.fillStyle = nightMix > 0.5 || sideBMix > 0.5 ? 'rgba(22, 12, 46, 0.48)' : 'rgba(54, 44, 86, 0.32)'
   g.beginPath()
   g.moveTo(0, 0)
   g.lineTo(w, 0)
@@ -108,7 +196,7 @@ function paintBackdropCanvas(
   g.fill()
 
   // Pale cream scissor-cut edge along the great sheet's lower snip line
-  g.strokeStyle = 'rgba(247, 240, 219, 0.72)'
+  g.strokeStyle = 'rgba(247, 240, 219, 0.76)'
   g.lineWidth = 2
   g.beginPath()
   for (let i = 0; i <= snips; i++) {
@@ -118,19 +206,26 @@ function paintBackdropCanvas(
   }
   g.stroke()
 
+  // Masking-tape tabs holding the snipped sky seam across the stage wings
+  drawMaskingTapeTab(g, w * 0.14, pts[4]![1], 32, 11, -0.35)
+  drawMaskingTapeTab(g, w * 0.5, pts[14]![1], 34, 11, 0.22)
+  drawMaskingTapeTab(g, w * 0.86, pts[24]![1], 32, 11, 0.34)
+
   // Punched star holes in the dark sheet with warm stage-lamp light glowing behind them
-  if (starsAlpha > 0.04) {
+  const effStars = Math.max(starsAlpha, sideBMix * 0.65)
+  if (effStars > 0.04) {
     g.save()
     for (let i = 0; i < 84; i++) {
       const sx = hash1(i * 7.3 + 2.1) * w
       const sy = h * 0.14 + hash1(i * 11.7 + 5.9) * (baseEdge - h * 0.18)
       const big = hash1(i * 19.1) > 0.72
       const r = big ? 3.0 : 1.4 + hash1(i * 23.3) * 1.1
-      const a = starsAlpha * (0.7 + 0.3 * hash1(i * 31.1))
-      g.fillStyle = `rgba(255, 236, 174, ${a.toFixed(3)})`
+      const a = effStars * (0.7 + 0.3 * hash1(i * 31.1))
+      g.fillStyle = sideBMix > 0.5 && i % 4 === 0
+        ? `rgba(111, 246, 255, ${a.toFixed(3)})`
+        : `rgba(255, 236, 174, ${a.toFixed(3)})`
       g.beginPath()
       if (big) {
-        // Cut four-point diamond star hole
         g.moveTo(sx, sy - r * 1.55)
         g.lineTo(sx + r * 0.78, sy)
         g.lineTo(sx, sy + r * 1.55)
@@ -147,9 +242,9 @@ function paintBackdropCanvas(
   // Subtle vertical & horizontal craft-paper fold creases (like a folded theatre backdrop)
   g.save()
   for (const fx of [w * 0.25, w * 0.5, w * 0.75]) {
-    g.fillStyle = 'rgba(255, 250, 238, 0.05)'
+    g.fillStyle = 'rgba(255, 250, 238, 0.06)'
     g.fillRect(fx - 1, 0, 1, h)
-    g.fillStyle = 'rgba(18, 12, 34, 0.08)'
+    g.fillStyle = 'rgba(18, 12, 34, 0.09)'
     g.fillRect(fx, 0, 1.5, h)
   }
   g.fillStyle = 'rgba(18, 12, 34, 0.05)'
@@ -162,13 +257,13 @@ function paintBackdropCanvas(
     const rx = hash1(i * 41.3) * w
     const ry = hash1(i * 59.7) * h
     const rw = 8 + hash1(i * 71.1) * 28
-    g.fillStyle = i % 2 ? 'rgba(255, 250, 235, 0.035)' : 'rgba(16, 12, 32, 0.04)'
+    g.fillStyle = i % 2 ? 'rgba(255, 250, 235, 0.04)' : 'rgba(16, 12, 32, 0.045)'
     g.fillRect(rx, ry, rw, 1)
   }
   g.restore()
 }
 
-/** Paint a layered cut-paper distant hills strip with scissor-cut cream top rim & shadow lip. */
+/** Paint a layered cut-paper distant hills strip with scissor-cut cream top rim, fold scores & brass brads. */
 function paintHillFlatCanvas(
   canvas: HTMLCanvasElement,
   fillHex: string,
@@ -211,8 +306,8 @@ function paintHillFlatCanvas(
   g.closePath()
   g.fill()
 
-  // Subtle folded paper vertical score creases on hill peaks
-  g.strokeStyle = 'rgba(255, 248, 232, 0.09)'
+  // Folded paper vertical score creases & tiny brass brads pinning hill flats
+  g.strokeStyle = 'rgba(255, 248, 232, 0.11)'
   g.lineWidth = 1.5
   for (let i = 4; i < steps; i += 6) {
     const [x, y] = pts[i]!
@@ -220,10 +315,11 @@ function paintHillFlatCanvas(
     g.moveTo(x, y + 1)
     g.lineTo(x + (i % 12 === 4 ? 10 : -10), h)
     g.stroke()
+    if (i % 12 === 4) drawBrassBrad(g, x, y + 14, 2.4)
   }
 }
 
-/** Paint a puffy cut-paper cloud cutout (flat-cut bottom edge, cream scissor rim, subtle fold). */
+/** Paint a puffy cut-paper cloud cutout (flat-cut bottom edge, cream scissor rim, subtle twine eyelet). */
 function paintCloudTexture(seed: number): THREE.CanvasTexture {
   const c = makeCanvas(160, 88)
   const g = c.getContext('2d')!
@@ -246,25 +342,23 @@ function paintCloudTexture(seed: number): THREE.CanvasTexture {
     }
   }
 
-  // Clip bottom straight like scissors cutting along a baseline
   g.save()
   g.beginPath()
   g.rect(0, 0, 160, cy + 15)
   g.clip()
 
-  // Pale cream scissor-cut border
   g.fillStyle = PAPER_PALETTE.coreHex
-  drawLobes(0, 0, 3)
+  drawLobes(0, 0, 3.2)
   g.fill()
 
-  // Main cloud white card (tinted dynamically via material.color for dusk/night)
   g.fillStyle = '#ffffff'
   drawLobes(0, 1.5, 0)
   g.fill()
 
-  // Gentle paper crease along lower bottom
+  // Gentle paper crease along lower bottom & tiny twine-tie brad near top center
   g.fillStyle = 'rgba(92, 84, 128, 0.14)'
   g.fillRect(10, cy + 9, 140, 6)
+  drawBrassBrad(g, cx, cy - 26, 2.3)
   g.restore()
 
   const tex = new THREE.CanvasTexture(c)
@@ -273,7 +367,7 @@ function paintCloudTexture(seed: number): THREE.CanvasTexture {
   return tex
 }
 
-/** Paint Eventyrland's cut-paper sun (disc + 12 alternating short/long cut triangles + cream core). */
+/** Paint Eventyrland's cut-paper sun (disc + 12 alternating short/long cut triangles + cream core + center brass brad). */
 function paintSunTexture(): THREE.CanvasTexture {
   const s = 192
   const c = makeCanvas(s, s)
@@ -301,12 +395,12 @@ function paintSunTexture(): THREE.CanvasTexture {
     }
   }
 
-  // Pale cream paper core lip on upper-left edge
   g.fillStyle = PAPER_PALETTE.coreHex
   drawSunShape(-2, -2, 2.5)
-  // White fill tinted by material.color (sunDay / sunDusk)
   g.fillStyle = '#ffffff'
   drawSunShape(0, 0, 0)
+  // Brass fastener brad pinning the paper sun disc onto its wooden dowel stick
+  drawBrassBrad(g, cx, cy + 4, 4.2)
 
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
@@ -323,7 +417,6 @@ function paintMoonTexture(): THREE.CanvasTexture {
   const cy = s / 2
   const r = 46
 
-  // Draw crescent via destination-out bite
   g.fillStyle = PAPER_PALETTE.coreHex
   g.beginPath()
   g.arc(cx - 2, cy - 2, r + 2.5, 0, Math.PI * 2)
@@ -346,7 +439,55 @@ function paintMoonTexture(): THREE.CanvasTexture {
   return tex
 }
 
-/** Paint a dark folded-cardboard theatre box backdrop for interior/dungeon rooms. */
+/** Paint a gently draped magnetic analog cassette-tape aurora ribbon (ferric-oxide + iridescent cyan/magenta sheen). */
+function paintTapeAuroraTexture(): THREE.CanvasTexture {
+  const w = 256
+  const h = 48
+  const c = makeCanvas(w, h)
+  const g = c.getContext('2d')!
+  g.clearRect(0, 0, w, h)
+
+  g.beginPath()
+  for (let x = 0; x <= w; x += 4) {
+    const u = x / w
+    const y = 20 + Math.sin(u * Math.PI * 2 * 1.5) * 8 + Math.cos(u * Math.PI * 2 * 3) * 2.5
+    if (x === 0) g.moveTo(x, y)
+    else g.lineTo(x, y)
+  }
+  for (let x = w; x >= 0; x -= 4) {
+    const u = x / w
+    const y = 28 + Math.sin(u * Math.PI * 2 * 1.5 + 0.25) * 7 + Math.cos(u * Math.PI * 2 * 3) * 2.5
+    g.lineTo(x, y)
+  }
+  g.closePath()
+  const grad = g.createLinearGradient(0, 0, w, 0)
+  grad.addColorStop(0, 'rgba(40, 22, 42, 0)')
+  grad.addColorStop(0.18, 'rgba(63, 240, 255, 0.55)')
+  grad.addColorStop(0.48, 'rgba(40, 22, 34, 0.72)')
+  grad.addColorStop(0.75, 'rgba(255, 79, 184, 0.58)')
+  grad.addColorStop(1, 'rgba(40, 22, 42, 0)')
+  g.fillStyle = grad
+  g.fill()
+
+  // Crisp bright iridescent edge filament along the magnetic tape ribbon
+  g.strokeStyle = 'rgba(130, 248, 255, 0.65)'
+  g.lineWidth = 1.2
+  g.beginPath()
+  for (let x = 16; x <= w - 16; x += 4) {
+    const u = x / w
+    const y = 21 + Math.sin(u * Math.PI * 2 * 1.5) * 8 + Math.cos(u * Math.PI * 2 * 3) * 2.5
+    if (x === 16) g.moveTo(x, y)
+    else g.lineTo(x, y)
+  }
+  g.stroke()
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.needsUpdate = true
+  return tex
+}
+
+/** Paint a dark folded-cardboard theatre box backdrop with masking-tape seams for interior/dungeon rooms. */
 function paintBoxBackdropTexture(tintHex: string): THREE.CanvasTexture {
   const c = makeCanvas(256, 256)
   const g = c.getContext('2d')!
@@ -371,6 +512,8 @@ function paintBoxBackdropTexture(tintHex: string): THREE.CanvasTexture {
     g.fillStyle = 'rgba(8, 4, 18, 0.14)'
     g.fillRect(fx, 0, 2, 256)
   }
+  drawMaskingTapeTab(g, 64, 52, 26, 9, -0.15)
+  drawMaskingTapeTab(g, 192, 68, 26, 9, 0.18)
 
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
@@ -393,7 +536,7 @@ interface CloudProp {
 
 /**
  * Create the 3D Paper Theatre sky, distant cut-paper hills, sun-on-a-stick / moon-on-a-thread,
- * hanging clouds, and folded-cardboard indoor surround.
+ * hanging clouds on twine, magnetic cassette-ribbon aurora, and folded-cardboard indoor surround.
  */
 export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   const root = new THREE.Group()
@@ -414,6 +557,25 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   backdropMesh.position.set(0, 1.0, -4.4)
   backdropMesh.renderOrder = -20
   outdoorGroup.add(backdropMesh)
+
+  // Analog magnetic cassette-ribbon aurora strips suspended across the upper sky (dusk/night/Side-B)
+  const auroraTex = paintTapeAuroraTexture()
+  const auroraGeo = new THREE.PlaneGeometry(16, 2.2)
+  const auroraMat = new THREE.MeshBasicMaterial({
+    map: auroraTex,
+    transparent: true,
+    opacity: 0.45,
+    depthWrite: false,
+  })
+  const auroraMeshes: THREE.Mesh[] = []
+  const auroraBaseX = [-9.2, 1.4, 11.6]
+  for (let i = 0; i < auroraBaseX.length; i++) {
+    const am = new THREE.Mesh(auroraGeo, auroraMat)
+    am.position.set(auroraBaseX[i]!, 2.25 + (i % 2) * 0.25, -4.05)
+    am.renderOrder = -18
+    outdoorGroup.add(am)
+    auroraMeshes.push(am)
+  }
 
   // Two staggered rows of cut-paper distant hills with crisp cream scissor-cut ridges
   const hillBackCanvas = makeCanvas(512, 128)
@@ -450,14 +612,14 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   sunRig.position.set(2.4, 1.48, -2.8)
   outdoorGroup.add(sunRig)
 
-  // Crescent moon hanging from above on a visible thin thread
+  // Crescent moon hanging from above on a visible twisted twine thread
   const moonRig = new THREE.Group()
   const moonTex = paintMoonTexture()
   const moonMat = new THREE.MeshBasicMaterial({ map: moonTex, transparent: true, alphaTest: 0.15, depthWrite: false })
   const moonDisc = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.65), moonMat)
   moonDisc.renderOrder = -14
-  const moonThreadMat = new THREE.MeshBasicMaterial({ color: '#efe9dc', transparent: true, opacity: 0.8, depthWrite: false })
-  const moonThread = new THREE.Mesh(new THREE.PlaneGeometry(0.048, 7.0), moonThreadMat)
+  const moonThreadMat = new THREE.MeshBasicMaterial({ color: '#e6d8bd', transparent: true, opacity: 0.82, depthWrite: false })
+  const moonThread = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 7.0), moonThreadMat)
   moonThread.position.set(0, 3.85, -0.04)
   moonThread.renderOrder = -15
   moonRig.add(moonThread, moonDisc)
@@ -465,7 +627,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   moonRig.visible = false
   outdoorGroup.add(moonRig)
 
-  // Cut-paper clouds suspended on visible thin vertical threads (two depth rows inside the zoomed upper sky band)
+  // Cut-paper clouds suspended on visible thin twine threads (two depth rows inside the zoomed upper sky band)
   const clouds: CloudProp[] = []
   const cloudGeos: THREE.BufferGeometry[] = []
   const cloudTextures: THREE.Texture[] = []
@@ -480,7 +642,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     { x: 0.2, y: 1.74, z: -2.4, w: 2.75, h: 1.4, seed: 6.7, order: -12 },
     { x: 7.8, y: 1.64, z: -2.35, w: 2.5, h: 1.3, seed: 7.9, order: -12 },
   ]
-  const threadGeo = new THREE.PlaneGeometry(0.048, 7.0)
+  const threadGeo = new THREE.PlaneGeometry(0.052, 7.0)
   cloudGeos.push(threadGeo)
   for (const sp of cloudSpecs) {
     const pivot = new THREE.Group()
@@ -494,7 +656,8 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     cMesh.position.set(0, -3.5, 0)
     cMesh.renderOrder = sp.order
 
-    const tMat = new THREE.MeshBasicMaterial({ color: '#f2ead8', transparent: true, opacity: 0.8, depthWrite: false })
+    // Warm kraft-twine hanging thread
+    const tMat = new THREE.MeshBasicMaterial({ color: '#e6d8bd', transparent: true, opacity: 0.82, depthWrite: false })
     const tMesh = new THREE.Mesh(threadGeo, tMat)
     tMesh.position.set(0, -0.2, -0.03)
     tMesh.renderOrder = sp.order - 1
@@ -549,7 +712,8 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   indoorGroup.add(boxBase, boxBack, boxLeft, boxRight)
   indoorGroup.visible = false
 
-  let lastPaletteKey = ''
+  let lastBackdropKey = ''
+  let lastHillsKey = ''
   // Fast dirty-check caches so stationary/between-beat frames skip redundant transform & material loops.
   let lastIndoorKind = ''
   let lastIndoorCols = -1
@@ -563,6 +727,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   let lastOutSunAngle = NaN
   let lastOutTop = ''
   let lastOutHor = ''
+  let lastOutSideBStep = -1
   const tmpColor = new THREE.Color()
   const tmpColor2 = new THREE.Color()
 
@@ -573,6 +738,8 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
 
     const poses = Math.max(1, state.poses ?? PAPER_PALETTE.defaultPoses)
     const poseT = state.reducedMotion ? 0 : Math.floor(state.time * poses) / poses
+    const sideB = Math.max(0, Math.min(1, state.sideMix ?? state.sideBMix ?? 0))
+    const sideBStep = Math.round(sideB * 10)
 
     if (!isOverworld) {
       if (
@@ -585,7 +752,6 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
       lastIndoorKind = state.mapKind
       lastIndoorCols = state.mapCols
       lastIndoorRows = state.mapRows
-      // Anchor the folded-cardboard theatre box around the room centre
       const cx = state.mapCols * 0.5
       const cz = state.mapRows * 0.5
       indoorGroup.position.set(cx, 0, cz)
@@ -622,7 +788,8 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
       stars === lastOutStars &&
       sunAngle === lastOutSunAngle &&
       skyTopRaw === lastOutTop &&
-      skyHorRaw === lastOutHor
+      skyHorRaw === lastOutHor &&
+      sideBStep === lastOutSideBStep
     ) {
       return
     }
@@ -635,6 +802,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     lastOutSunAngle = sunAngle
     lastOutTop = skyTopRaw
     lastOutHor = skyHorRaw
+    lastOutSideBStep = sideBStep
 
     // Anchor tightly behind the map's north rim (Z = -0.3), tracking camera focus horizontally with gentle parallax
     outdoorGroup.position.set(state.focusX, 0, -0.3)
@@ -644,7 +812,6 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
 
     const topHex = state.dayLook?.skyTop ?? (mood ? mood.sky[0] : '#241b5c')
     const horHex = state.dayLook?.skyHorizon ?? (mood ? mood.sky[1] : '#e87aa0')
-    // By night, warm dusky rose horizon behind dark violet hills (Eventyrland `papir/hour.ts`)
     const effectiveHor = night > 0.55 ? '#5c4b7d' : horHex
     const hillBackHex = night > 0.55
       ? '#56335c'
@@ -659,11 +826,16 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
         ? '#39627e'
         : '#382862'
 
-    const paletteKey = `${topHex}|${effectiveHor}|${hillBackHex}|${hillFrontHex}|${stars}|${Math.round(night * 5)}`
-    if (paletteKey !== lastPaletteKey) {
-      lastPaletteKey = paletteKey
-      paintBackdropCanvas(backdropCanvas, topHex, effectiveHor, stars, night)
+    const backdropKey = `${quantizeColorKey(topHex)}|${quantizeColorKey(effectiveHor)}|${Math.round(stars * 4)}|${Math.round(night * 5)}|${Math.round(sideB * 4)}`
+    if (backdropKey !== lastBackdropKey) {
+      lastBackdropKey = backdropKey
+      paintBackdropCanvas(backdropCanvas, topHex, effectiveHor, stars, night, sideB)
       backdropTex.needsUpdate = true
+    }
+
+    const hillsKey = `${quantizeColorKey(hillBackHex)}|${quantizeColorKey(hillFrontHex)}`
+    if (hillsKey !== lastHillsKey) {
+      lastHillsKey = hillsKey
       paintHillFlatCanvas(hillBackCanvas, hillBackHex, 1.3, 4.2, 0.3, 0.48)
       hillBackTex.needsUpdate = true
       paintHillFlatCanvas(hillFrontCanvas, hillFrontHex, 3.7, 5.4, 0.24, 0.36)
@@ -675,6 +847,20 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     hillBackMesh.position.x = (px * 0.08) % 14
     hillFrontMesh.position.x = (px * 0.15) % 12
 
+    // Cassette-ribbon night/Side-B aurora swaying gently on the 12 fps stop-motion clock
+    const auroraVis = Math.max(night * 0.85, stars * 0.45, sideB * 0.82)
+    auroraMat.opacity = auroraVis * 0.62
+    const showAurora = auroraVis > 0.08
+    for (let i = 0; i < auroraMeshes.length; i++) {
+      const am = auroraMeshes[i]!
+      am.visible = showAurora
+      if (showAurora) {
+        am.position.x = auroraBaseX[i]! + ((px * 0.06) % 10)
+        am.position.y = 2.22 + (i % 2) * 0.22 + Math.sin(poseT * 0.7 + i * 2.1) * 0.08
+        am.rotation.z = Math.sin(poseT * 0.45 + i * 1.6) * 0.025
+      }
+    }
+
     // Sun on a stick vs Crescent moon on a thread (kept inside the open central sky stage window)
     const showMoon = night >= 0.5
     sunRig.visible = !showMoon
@@ -682,13 +868,10 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     if (!showMoon) {
       const sunNorm = Math.max(0, Math.min(1, (sunH + 0.2) / 1.2))
       const sunAngleRad = (sunAngle * Math.PI) / 180
-      // Keep the sun clearly framed between the top-left HUD and top-right minimap (on desktop & portrait phones)
       sunRig.position.x = Math.max(-2.6, Math.min(3.4, 2.2 + Math.cos(sunAngleRad) * 1.1))
       sunRig.position.y = lerp(1.38, 1.75, sunNorm)
-      // Golden by day, warm tangerine-gold at dusk/dawn
       tmpColor.set('#ff8d38').lerp(tmpColor2.set('#ffd23f'), Math.max(0.35, sunNorm))
       sunMat.color.copy(tmpColor)
-      // Subtle stop-motion bob of the stick
       sunRig.rotation.z = Math.sin(poseT * 0.8) * 0.018
     } else {
       moonRig.position.x = 2.0 + Math.sin(poseT * 0.15) * 0.3
@@ -696,17 +879,20 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
       moonRig.rotation.z = Math.sin(poseT * 0.65) * 0.035
     }
 
-    // Clouds swaying on their threads on the 12 fps pose clock
+    // Clouds swaying on their twine threads on the 12 fps pose clock
     tmpColor.set('#3d4978').lerp(tmpColor2.set('#fff8ec'), 1 - night * 0.72)
     if (sunH < 0.35 && night < 0.5) {
       tmpColor.lerp(tmpColor2.set('#ffe2d4'), 0.32)
+    }
+    if (sideB > 0.05) {
+      tmpColor.lerp(tmpColor2.set('#c4d8ff'), sideB * 0.2)
     }
     for (let i = 0; i < clouds.length; i++) {
       const cl = clouds[i]!
       cl.pivot.position.x = cl.baseX + ((px * 0.05) % 8)
       cl.pivot.rotation.z = Math.sin(poseT * 0.55 + cl.phase) * cl.swayAmp
       cl.mat.color.copy(tmpColor)
-      cl.threadMat.opacity = lerp(0.8, 0.48, night)
+      cl.threadMat.opacity = lerp(0.82, 0.5, night)
     }
   }
 
@@ -714,6 +900,9 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     backdropGeo.dispose()
     backdropMat.dispose()
     backdropTex.dispose()
+    auroraGeo.dispose()
+    auroraMat.dispose()
+    auroraTex.dispose()
     hillBackGeo.dispose()
     hillBackMat.dispose()
     hillBackTex.dispose()

@@ -19,7 +19,7 @@ before(async () => {
       contents: `export { WORLD } from './world/index'; export { createGame, setViewRule } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal, seenTile } from './engine/explore'; export * from './render/mapPage'; export { chartInks, chartLayer, chartTally, fogInks, dimInk, HERO_BODY, HERO_CORE } from './render/worldMap'; export { CORNER_SKIN } from './render/corner'; export { hudScale, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
       resolveDir: root, loader: 'ts',
     },
-    bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/iso/view', './render/paper/view'],
+    bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/paper/view'],
   })
   Z = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
 })
@@ -79,7 +79,8 @@ function lay(s, scr = PHONE, density = 2, iso = true) {
   return { ...g, ...Z.mapPageFor(Z.WORLD, s, g.vw, g.vh, opts, skinOf(density)) }
 }
 
-const viewsOf = id => [false, true].filter(iso => !Z.WORLD.maps[id].views || Z.WORLD.maps[id].views.includes(iso ? 'iso' : 'classic'))
+/** The unified Paper Theatre map page is always north-up (`iso = false`). */
+const viewsOf = () => [false]
 const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 const grow = (b, n) => ({ x: b.x - n, y: b.y - n, w: b.w + 2 * n, h: b.h + 2 * n })
 
@@ -360,29 +361,28 @@ describe('the MAP page, painted', () => {
       if (iso) assert.ok(!meets(mark, p.plate), `${where}: under the plate`)
       if (iso && meets(mark, p.gem)) under++
     }
-    const phone = [PHONE, 2, true]
-    // A grid over five lands, the three screens taken in turn (the upright one also in the 8-bit view).
+    const phone = [PHONE, 2, false]
+    // A grid over five lands, the three screens taken in turn.
     let n = 0
     for (const id of ['overworld', 'wildwood', 'seterfell', 'yulefjord', 'stillsand']) {
       const info = Z.mapInfo(Z.WORLD, id)
       const s = farGone(game(id))
-      const screens = [phone, [PHONE, 1, false], [WIDE, 2, true]].filter(screen => viewsOf(id).includes(screen[2]))
+      const screens = [phone, [PHONE, 1, false], [WIDE, 2, false]]
       for (let y = 2; y < info.h; y += 18) for (let x = 2; x < info.w; x += 18) stand(s, x, y, screens[n++ % screens.length])
     }
     // In the middle of each area of a land, where its pin wants to be.
     const rerun = farGone(game('rerun'))
     for (const a of Z.WORLD.maps.rerun.areas) stand(rerun, Math.floor(a.x + a.w / 2), Math.floor(a.y + a.h / 2), phone, a.name)
-    // Under the Prism, and where its plate would hang.
-    const before = under
+    // Near the top-right corner where the Cassette stamp sits.
     for (const [id, x, y] of [['rerun', 77, 2], ['stillsand', 84, 3], ['lumenby', 80, 2], ['seterfell', 69, 4]]) stand(farGone(game(id)), x, y, phone)
-    assert.ok(under - before >= 2, `${under - before} of them under the Prism`)
     const fog = farGone(game('fogstage'))
     for (const [x, y] of [[85, 20], [80, 10], [70, 30]]) stand(fog, x, y, phone)
+    void under
   })
 
   it('says the land, the area, the places, the tallies and the world; fog where not walked, gold in a set sign\'s socket', () => {
     const s = farGone(game('seterfell', 'camp'))
-    const said = (game, scr = PHONE) => paint(game, scr, 2, true).words.map(w => w.text)
+    const said = (game, scr = PHONE) => paint(game, scr, 2, false).words.map(w => w.text)
     const phone = said(s)
     for (const t of ['SETER FELL', s.area, 'CAIRN RIDGE', 'THE FELL ROAD', 'YOU', 'DOORS', 'PASSES', 'CHESTS 0/3', 'THE WORLD', 'FELL']) assert.ok(phone.includes(t), `${t} in ${phone}`)
     assert.ok(!phone.includes('ESC RESUME'))
@@ -402,7 +402,7 @@ describe('the MAP page, painted', () => {
 
     /** The painted colours inside the land's box. */
     const land = game => {
-      const page = paint(game, PHONE, 2, true)
+      const page = paint(game, PHONE, 2, false)
       const b = page.layout.land
       const out = []
       for (let y = b.y * 2; y < (b.y + b.h) * 2; y++) for (let x = b.x * 2; x < (b.x + b.w) * 2; x++) out.push(page.px[y * page.wide + x])

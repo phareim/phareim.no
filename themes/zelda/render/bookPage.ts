@@ -1,12 +1,12 @@
 /**
  * The Monster Book (`BOOK`) page of the Esc-menu: tracks every regular monster and boss the player has taken down
  * across Neon Shrine (`bestiary.ts`), with filter tabs (`ALL` / `FOES` / `BOSS`), a paginated grid of notched cards,
- * a detail inspector showing the creature's 16-bit/8-bit portrait, habitat, slain tally and lore, and `PREV`/`NEXT`
+ * a detail inspector showing the creature's portrait, habitat, slain tally and lore, and `PREV`/`NEXT`
  * paging.
  *
  * Pure layout (`bookPageLayout`) + canvas painter (`drawBookPage`), following `itemsPage.ts` and `logPage.ts`:
  * zero scrolling, whole-pixel boxes, `>= 44 CSS px` interactive hit targets on touch screens, and zero static
- * imports of dungeon sprites or isometric bundles.
+ * imports of dungeon sprites or Paper Theatre 3D bundles.
  */
 import type { GameState } from '../types'
 import type { HudKeys } from '../keys'
@@ -346,7 +346,7 @@ export interface BookPageOpts {
   placed?: (layout: BookLayout) => void
 }
 
-/** Draw a monster portrait cleanly centered & scaled inside `box` (2× 16-bit PNG when available, else crisp 1× sprite). */
+/** Draw a monster portrait cleanly centered & scaled inside `box` (2× die-cut standee when available, else crisp 1× sprite). */
 function drawPortrait(g: G, entry: BestiaryEntry, box: Box, known: boolean, hires: boolean) {
   const pad = 2
   const mw = Math.max(8, box.w - pad * 2)

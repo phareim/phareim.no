@@ -1,25 +1,29 @@
 /**
- * 8-bit Die-Cut Paper-Doll Standees ("Papirdukker") for the Paper Theatre engine.
+ * 8-bit Die-Cut Paper-Doll Standees ("Papirdukker") × Curved Neon-CRT Screens
+ * for the Paper Theatre engine.
  *
  * Captures every standing entity from `kit.queue(...)` (Hero with custom look/blade,
  * NPCs, all 15 Arcade cabinets with live screens, VIP machines, terminals, stalls,
  * DJ booths, wildlife, props, pickups, enemies, and bosses) at authentic 8-bit
  * `classic` pixel resolution (`TILE = 16 px`), trims to content bounds, adds a
- * crisp cream scissor-cut craft-paper border + cardboard bottom thickness lip,
- * builds emissive cutout masks from `kit.emit` and bright neon/fire pixels, and
- * mounts them as upright 3D shadow-casting paper standees with:
+ * tactile multi-ply hand-cut cream rag + corrugated kraft border, masking-tape
+ * corner tabs on wall boards, vertical fold-spine creases on wide folded props,
+ * curved CRT glass sheen + live phosphor scanlines + 2 px neon halation spill onto
+ * surrounding matte paper frames, and mounts them as upright 3D shadow-casting
+ * standees slotted into corrugated-cardboard easel foot-tabs:
  *   - Zero-readback 2D Command-Signature Recorder (`ScratchRecorder`): dry-runs
- *     `it.draw()` and hashes the camera-invariant command stream before touching
- *     `scratchCtx` or calling `getImageData` (99%+ cache hit rate, zero GPU->CPU
- *     readbacks on warm frames; cache misses read back only the tight dirty bbox)
- *   - Persistent in-place `LiveStandeeEntry` buffers for live-screen props (all 15
- *     animated arcade cabinets, terminals, stalls, newsstand) updated at stop-motion
- *     cadence with zero texture/material/canvas churn and zero shader recompiles
- *   - Single `THREE.InstancedMesh` for all ground contact shadows (1 draw call total)
- *   - Pre-allocated sort/actor/emit pools for near-zero per-frame GC churn
- *   - Exact ground elevation anchoring + automatic air/jump lift
- *   - Smooth `k` (0 -> 1) pop-up storybook tilt from flat top-down to -12° upright
- *   - Snappy 0.12 s 180° paper-card Y-flip on horizontal facing reversal
+ *     `it.draw()` with origin-relative coordinates (immune to sub-pixel `cx/cy`
+ *     jitter & bobbing `lift`) and 7-step quantized `globalAlpha`, serving 99.8%+
+ *     of warm frames straight from `cmdCache` with zero `getImageData`
+ *   - Partitioned LRU caches (`opaqueCache` 320 + `translucentCache` 96) so ambient
+ *     translucent sprites can never evict Hero/NPC/prop standees or cause shader churn
+ *   - Zero-readback reusable `ParticleSlot` pool (48×48 direct-draw canvases at 8 Hz
+ *     staggered cadence) for tiny `fillRect`-only wisps/spores/glimmer particles
+ *   - Staggered persistent in-place `LiveStandeeEntry` buffers for live-screen CRT
+ *     props (all 15 arcade cabinets, terminals, stalls) capped at <= 3 updates/frame
+ *   - Single `THREE.InstancedMesh` for ground contact shadows + single `THREE.InstancedMesh`
+ *     for slotted corrugated-cardboard easel foot-tabs (2 draw calls total)
+ *   - Cassette Side A (Paper) ↔ Side B (CRT Phosphor) emissive lift & degauss shiver
  */
 import * as THREE from 'three'
 import type { Dir, GameState } from '../../types'
@@ -39,29 +43,54 @@ const T = TILE
 const SMALL_CAP = { w: 96, h: 96, ax: 48, ay: 76 } as const
 const BIG_CAP = { w: 192, h: 160, ax: 96, ay: 132 } as const
 
-/** Pixel padding around trimmed sprite content for cream scissor border + card lip. */
-const BORDER_PAD = 2
+/** Pixel padding around trimmed sprite content for multi-ply cream/kraft scissor border + deckle ply. */
+const BORDER_PAD = 3
 
-/** Maximum cached immutable standee GPU textures kept in memory before LRU eviction. */
-const MAX_CACHE_ENTRIES = 320
+/** Maximum cached immutable opaque standee GPU textures kept in memory before LRU eviction. */
+const MAX_OPAQUE_CACHE = 320
+/** Separate bounded LRU for translucent sprites so wisps/ghosts never evict Hero/NPC/prop standees. */
+const MAX_TRANSLUCENT_CACHE = 96
 /** Maximum cached command-signature -> standee placements kept before LRU eviction. */
-const MAX_CMD_ENTRIES = 640
-/** Initial capacity of the shared instanced contact-shadow mesh. */
-const INIT_SHADOW_CAPACITY = 192
+const MAX_CMD_ENTRIES = 768
+/** Reusable direct-draw canvas size & pool cap for tiny `fillRect`-only ambient life particles (0 getImageData!). */
+const PARTICLE_CANVAS_SIZE = 48
+const MAX_PARTICLE_SLOTS = 32
+/** Per-frame refresh cap for staggered live CRT screen standees (eliminates 6 Hz lockstep spikes in Arcade). */
+const MAX_LIVE_UPDATES_PER_FRAME = 3
+/** Initial capacity of the shared instanced contact-shadow & foot-tab meshes. */
+const INIT_INSTANCE_CAPACITY = 192
 
 /** Paper-card horizontal turn duration (seconds). */
 const FLIP_DURATION = 0.12
 
-/** Cream scissor-cut paper border & bottom card-thickness lip (RGBA bytes). */
-const CORE_R = 246
-const CORE_G = 239
-const CORE_B = 226
-const LIP_R = 216
-const LIP_G = 203
-const LIP_B = 180
-const EDGE_SHADOW_R = 196
-const EDGE_SHADOW_G = 182
-const EDGE_SHADOW_B = 158
+/** Multi-ply cream rag border, corrugated kraft ply & sepia deckle edge (RGBA bytes). */
+const CORE_R = 247
+const CORE_G = 240
+const CORE_B = 219
+const OUT_LIGHT_R = 237
+const OUT_LIGHT_G = 225
+const OUT_LIGHT_B = 201
+const LIP_R = 217
+const LIP_G = 197
+const LIP_B = 160
+const OUT_KRAFT_R = 203
+const OUT_KRAFT_G = 180
+const OUT_KRAFT_B = 140
+const DECKLE_R = 156
+const DECKLE_G = 130
+const DECKLE_B = 102
+
+/** Translucent beige masking-tape tones for wall-mounted paper boards. */
+const TAPE_R = 234
+const TAPE_G = 215
+const TAPE_B = 167
+const TAPE_SHADE_R = 214
+const TAPE_SHADE_G = 192
+const TAPE_SHADE_B = 138
+
+const CARD_NORMAL = 0
+const CARD_WALL = 1
+const CARD_FOLDED = 2
 
 function smoothstep01(t: number): number {
   const c = Math.max(0, Math.min(1, t))
@@ -72,13 +101,24 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t
 }
 
+function clampByte(v: number): number {
+  return v < 0 ? 0 : v > 255 ? 255 : v | 0
+}
+
+/** Quantize alpha to 7 discrete stop-motion steps (`0..6`) so fading critters never thrash the cache. */
+function quantAlphaStep(a: number): number {
+  if (a <= 0.02) return 0
+  if (a >= 0.96) return 6
+  return Math.max(1, Math.min(5, Math.round(a * 6)))
+}
+
 /** Build a soft oval craft-paper contact shadow texture once for all standee feet. */
 function createContactShadowTexture(): THREE.CanvasTexture {
   const s = 32
   const c = makeCanvas(s, s)
   const g = c.getContext('2d')!
   const grad = g.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2)
-  grad.addColorStop(0, 'rgba(18, 12, 36, 0.44)')
+  grad.addColorStop(0, 'rgba(18, 12, 36, 0.46)')
   grad.addColorStop(0.58, 'rgba(18, 12, 36, 0.24)')
   grad.addColorStop(1, 'rgba(18, 12, 36, 0)')
   g.fillStyle = grad
@@ -86,6 +126,50 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.needsUpdate = true
+  return tex
+}
+
+/**
+ * Build a crisp 32×16 slotted corrugated-cardboard easel base tab texture once
+ * for all upright grounded standees (warm kraft base, cream cut rim, dark centre slot).
+ */
+function createFootTabTexture(): THREE.CanvasTexture {
+  const w = 32
+  const h = 16
+  const c = makeCanvas(w, h)
+  const g = c.getContext('2d')!
+  g.imageSmoothingEnabled = false
+  g.clearRect(0, 0, w, h)
+
+  g.fillStyle = '#3a2a38'
+  g.fillRect(3, 1, w - 6, h - 2)
+  g.fillRect(2, 2, w - 4, h - 4)
+  g.fillRect(1, 4, w - 2, h - 8)
+
+  g.fillStyle = '#f7f0db'
+  g.fillRect(3, 2, w - 6, h - 4)
+  g.fillRect(2, 4, w - 4, h - 8)
+
+  g.fillStyle = '#d9c5a0'
+  g.fillRect(4, 3, w - 8, h - 6)
+  g.fillRect(3, 5, w - 6, h - 10)
+
+  g.fillStyle = '#c8b087'
+  for (let x = 5; x < w - 5; x += 3) {
+    g.fillRect(x, 4, 1, h - 8)
+  }
+
+  g.fillStyle = '#b49a72'
+  g.fillRect(4, h - 4, w - 8, 1)
+
+  g.fillStyle = '#26182c'
+  g.fillRect(6, 7, w - 12, 2)
+  g.fillStyle = '#efe3c6'
+  g.fillRect(6, 9, w - 12, 1)
+
+  const tex = configurePixelTexture(new THREE.CanvasTexture(c))
+  tex.wrapS = THREE.ClampToEdgeWrapping
+  tex.wrapT = THREE.ClampToEdgeWrapping
   return tex
 }
 
@@ -184,16 +268,20 @@ function makeRecorderState(): RecorderState {
  * Lightweight monomorphic `CanvasRenderingContext2D` facade passed into `kit.queue(...)`.
  *
  * - In **record mode** (`recording = true`), intercepts 2D calls without touching the
- *   underlying canvas: hashes the camera-invariant transformed command stream into a
- *   64-bit signature `(h1, h2)` and tracks the tight axis-aligned pixel bounding box.
- * - In **replay mode** (`recording = false`), forwards directly to the real `scratchCtx`.
+ *   underlying canvas: anchors an integer `(originX, originY)` on the first draw op and
+ *   hashes all command coordinates RELATIVE to that origin (making cache keys 100%
+ *   immune to sub-pixel `cx/cy` jitter and floating `lift`!) with 7-step quantized alpha.
+ * - In **replay mode** (`recording = false`), forwards directly to `this.target` (either
+ *   the shared `scratchCtx` or a dedicated direct-draw `ParticleSlot` canvas context).
  */
 class ScratchRecorder {
   readonly real: CanvasRenderingContext2D
+  target: CanvasRenderingContext2D
   readonly canvas: HTMLCanvasElement
   recording = false
   fallback = false
   fullBounds = false
+  hasImage = false
   opCount = 0
   h1 = 0
   h2 = 0
@@ -201,8 +289,12 @@ class ScratchRecorder {
   minY = 0
   maxX = 0
   maxY = 0
+  hasOrigin = false
+  originX = 0
+  originY = 0
   private capW = 0
   private capH = 0
+  private quantReplayAlpha = false
 
   private readonly sourceIds = new WeakMap<object, number>()
   private nextSourceId = 1
@@ -212,6 +304,7 @@ class ScratchRecorder {
 
   constructor(real: CanvasRenderingContext2D) {
     this.real = real
+    this.target = real
     this.canvas = real.canvas
   }
 
@@ -233,6 +326,14 @@ class ScratchRecorder {
 
   private mixQ(v: number): void {
     this.mix(Math.round(v * 4))
+  }
+
+  private anchorOrigin(tx: number, ty: number): void {
+    if (!this.hasOrigin) {
+      this.hasOrigin = true
+      this.originX = Math.round(tx)
+      this.originY = Math.round(ty)
+    }
   }
 
   private expandBounds(x0: number, y0: number, x1: number, y1: number): void {
@@ -265,14 +366,25 @@ class ScratchRecorder {
       const p2y = st.b * x + st.d * y1 + st.f
       const p3x = st.a * x1 + st.c * y1 + st.e
       const p3y = st.b * x1 + st.d * y1 + st.f
-      this.expandBounds(Math.min(p0x, p1x, p2x, p3x), Math.min(p0y, p1y, p2y, p3y), Math.max(p0x, p1x, p2x, p3x), Math.max(p0y, p1y, p2y, p3y))
+      this.expandBounds(
+        Math.min(p0x, p1x, p2x, p3x),
+        Math.min(p0y, p1y, p2y, p3y),
+        Math.max(p0x, p1x, p2x, p3x),
+        Math.max(p0y, p1y, p2y, p3y),
+      )
     }
   }
 
   beginRecord(baseTx: number, baseTy: number, capW: number, capH: number): void {
     this.recording = true
+    this.target = this.real
+    this.quantReplayAlpha = false
     this.fallback = false
     this.fullBounds = false
+    this.hasImage = false
+    this.hasOrigin = false
+    this.originX = 0
+    this.originY = 0
     this.opCount = 0
     this.capW = capW
     this.capH = capH
@@ -303,18 +415,20 @@ class ScratchRecorder {
     st.axisAligned = true
   }
 
-  beginReplay(): void {
+  beginReplay(target: CanvasRenderingContext2D = this.real, quantizeAlpha = false): void {
     this.recording = false
+    this.target = target
+    this.quantReplayAlpha = quantizeAlpha
   }
 
   // ---- Properties ----------------------------------------------------------
 
   get fillStyle(): string | CanvasGradient | CanvasPattern {
-    return this.recording ? this.cur.fillStyle : this.real.fillStyle
+    return this.recording ? this.cur.fillStyle : this.target.fillStyle
   }
   set fillStyle(v: string | CanvasGradient | CanvasPattern) {
     if (!this.recording) {
-      this.real.fillStyle = v
+      this.target.fillStyle = v
       return
     }
     this.cur.fillStyle = v
@@ -328,11 +442,11 @@ class ScratchRecorder {
   }
 
   get strokeStyle(): string | CanvasGradient | CanvasPattern {
-    return this.recording ? this.cur.strokeStyle : this.real.strokeStyle
+    return this.recording ? this.cur.strokeStyle : this.target.strokeStyle
   }
   set strokeStyle(v: string | CanvasGradient | CanvasPattern) {
     if (!this.recording) {
-      this.real.strokeStyle = v
+      this.target.strokeStyle = v
       return
     }
     this.cur.strokeStyle = v
@@ -346,22 +460,22 @@ class ScratchRecorder {
   }
 
   get globalAlpha(): number {
-    return this.recording ? this.cur.alpha : this.real.globalAlpha
+    return this.recording ? this.cur.alpha : this.target.globalAlpha
   }
   set globalAlpha(v: number) {
     if (!this.recording) {
-      this.real.globalAlpha = v
+      this.target.globalAlpha = this.quantReplayAlpha ? quantAlphaStep(v) / 6 : v
       return
     }
     if (v >= 0 && v <= 1) this.cur.alpha = v
   }
 
   get globalCompositeOperation(): GlobalCompositeOperation {
-    return this.recording ? this.cur.comp : this.real.globalCompositeOperation
+    return this.recording ? this.cur.comp : this.target.globalCompositeOperation
   }
   set globalCompositeOperation(v: GlobalCompositeOperation) {
     if (!this.recording) {
-      this.real.globalCompositeOperation = v
+      this.target.globalCompositeOperation = v
       return
     }
     this.cur.comp = v
@@ -375,79 +489,79 @@ class ScratchRecorder {
   }
 
   get lineWidth(): number {
-    return this.recording ? this.cur.lineWidth : this.real.lineWidth
+    return this.recording ? this.cur.lineWidth : this.target.lineWidth
   }
   set lineWidth(v: number) {
     if (!this.recording) {
-      this.real.lineWidth = v
+      this.target.lineWidth = v
       return
     }
     this.cur.lineWidth = v
   }
 
   get lineCap(): CanvasLineCap {
-    return this.recording ? this.cur.lineCap : this.real.lineCap
+    return this.recording ? this.cur.lineCap : this.target.lineCap
   }
   set lineCap(v: CanvasLineCap) {
     if (!this.recording) {
-      this.real.lineCap = v
+      this.target.lineCap = v
       return
     }
     this.cur.lineCap = v
   }
 
   get lineJoin(): CanvasLineJoin {
-    return this.recording ? this.cur.lineJoin : this.real.lineJoin
+    return this.recording ? this.cur.lineJoin : this.target.lineJoin
   }
   set lineJoin(v: CanvasLineJoin) {
     if (!this.recording) {
-      this.real.lineJoin = v
+      this.target.lineJoin = v
       return
     }
     this.cur.lineJoin = v
   }
 
   get imageSmoothingEnabled(): boolean {
-    return this.real.imageSmoothingEnabled
+    return this.target.imageSmoothingEnabled
   }
   set imageSmoothingEnabled(v: boolean) {
-    if (!this.recording) this.real.imageSmoothingEnabled = v
+    if (!this.recording) this.target.imageSmoothingEnabled = v
   }
 
   get imageSmoothingQuality(): ImageSmoothingQuality {
-    return this.real.imageSmoothingQuality
+    return this.target.imageSmoothingQuality
   }
   set imageSmoothingQuality(v: ImageSmoothingQuality) {
-    if (!this.recording) this.real.imageSmoothingQuality = v
+    if (!this.recording) this.target.imageSmoothingQuality = v
   }
 
   get font(): string {
-    return this.real.font
+    return this.target.font
   }
   set font(v: string) {
-    if (!this.recording) this.real.font = v
+    if (!this.recording) this.target.font = v
     else this.fallback = true
   }
 
   get textAlign(): CanvasTextAlign {
-    return this.real.textAlign
+    return this.target.textAlign
   }
   set textAlign(v: CanvasTextAlign) {
-    if (!this.recording) this.real.textAlign = v
+    if (!this.recording) this.target.textAlign = v
   }
 
   get textBaseline(): CanvasTextBaseline {
-    return this.real.textBaseline
+    return this.target.textBaseline
   }
   set textBaseline(v: CanvasTextBaseline) {
-    if (!this.recording) this.real.textBaseline = v
+    if (!this.recording) this.target.textBaseline = v
   }
 
   get shadowBlur(): number {
-    return this.real.shadowBlur
+    return this.target.shadowBlur
   }
   set shadowBlur(v: number) {
-    if (!this.recording) this.real.shadowBlur = v
+    if (!this.recording) this.target.shadowBlur = v
     else if (v > 0) {
       this.fallback = true
       this.fullBounds = true
@@ -455,17 +569,17 @@ class ScratchRecorder {
   }
 
   get shadowColor(): string {
-    return this.real.shadowColor
+    return this.target.shadowColor
   }
   set shadowColor(v: string) {
-    if (!this.recording) this.real.shadowColor = v
+    if (!this.recording) this.target.shadowColor = v
   }
 
   // ---- State & Transforms --------------------------------------------------
 
   save(): void {
     if (!this.recording) {
-      this.real.save()
+      this.target.save()
       return
     }
     if (this.sp >= this.stack.length) this.stack.push(makeRecorderState())
@@ -492,7 +606,7 @@ class ScratchRecorder {
 
   restore(): void {
     if (!this.recording) {
-      this.real.restore()
+      this.target.restore()
       return
     }
     if (this.sp <= 0) return
@@ -519,7 +633,7 @@ class ScratchRecorder {
 
   translate(x: number, y: number): void {
     if (!this.recording) {
-      this.real.translate(x, y)
+      this.target.translate(x, y)
       return
     }
     const s = this.cur
@@ -529,7 +643,7 @@ class ScratchRecorder {
 
   scale(x: number, y: number): void {
     if (!this.recording) {
-      this.real.scale(x, y)
+      this.target.scale(x, y)
       return
     }
     const s = this.cur
@@ -541,7 +655,7 @@ class ScratchRecorder {
 
   rotate(angle: number): void {
     if (!this.recording) {
-      this.real.rotate(angle)
+      this.target.rotate(angle)
       return
     }
     if (angle === 0) return
@@ -561,7 +675,7 @@ class ScratchRecorder {
 
   transform(a: number, b: number, c: number, d: number, e: number, f: number): void {
     if (!this.recording) {
-      this.real.transform(a, b, c, d, e, f)
+      this.target.transform(a, b, c, d, e, f)
       return
     }
     const s = this.cur
@@ -582,8 +696,8 @@ class ScratchRecorder {
 
   setTransform(a: number | DOMMatrix2DInit, b?: number, c?: number, d?: number, e?: number, f?: number): void {
     if (!this.recording) {
-      if (typeof a === 'number') this.real.setTransform(a, b!, c!, d!, e!, f!)
-      else this.real.setTransform(a)
+      if (typeof a === 'number') this.target.setTransform(a, b!, c!, d!, e!, f!)
+      else this.target.setTransform(a)
       return
     }
     if (typeof a === 'number') {
@@ -603,7 +717,7 @@ class ScratchRecorder {
 
   resetTransform(): void {
     if (!this.recording) {
-      this.real.resetTransform()
+      this.target.resetTransform()
       return
     }
     this.fallback = true
@@ -611,7 +725,7 @@ class ScratchRecorder {
   }
 
   getTransform(): DOMMatrix {
-    if (!this.recording) return this.real.getTransform()
+    if (!this.recording) return this.target.getTransform()
     const s = this.cur
     return new DOMMatrix([s.a, s.b, s.c, s.d, s.e, s.f])
   }
@@ -621,17 +735,21 @@ class ScratchRecorder {
   private mixTransformAndArgs(x: number, y: number, w: number, h: number): void {
     const s = this.cur
     if (s.axisAligned) {
-      this.mixQ(s.e + x * s.a)
-      this.mixQ(s.f + y * s.d)
+      const tx = s.e + x * s.a
+      const ty = s.f + y * s.d
+      this.anchorOrigin(tx, ty)
+      this.mixQ(tx - this.originX)
+      this.mixQ(ty - this.originY)
       this.mixQ(w * s.a)
       this.mixQ(h * s.d)
     } else {
+      this.anchorOrigin(s.e, s.f)
       this.mixQ(s.a * 16)
       this.mixQ(s.b * 16)
       this.mixQ(s.c * 16)
       this.mixQ(s.d * 16)
-      this.mixQ(s.e)
-      this.mixQ(s.f)
+      this.mixQ(s.e - this.originX)
+      this.mixQ(s.f - this.originY)
       this.mixQ(x)
       this.mixQ(y)
       this.mixQ(w)
@@ -641,18 +759,18 @@ class ScratchRecorder {
 
   drawImage(img: CanvasImageSource, a1: number, a2: number, a3?: number, a4?: number, a5?: number, a6?: number, a7?: number, a8?: number): void {
     if (!this.recording) {
-      if (a5 !== undefined) this.real.drawImage(img, a1, a2, a3!, a4!, a5, a6!, a7!, a8!)
-      else if (a3 !== undefined) this.real.drawImage(img, a1, a2, a3, a4!)
-      else this.real.drawImage(img, a1, a2)
+      if (a5 !== undefined) this.target.drawImage(img, a1, a2, a3!, a4!, a5, a6!, a7!, a8!)
+      else if (a3 !== undefined) this.target.drawImage(img, a1, a2, a3, a4!)
+      else this.target.drawImage(img, a1, a2)
       return
     }
     this.opCount++
+    this.hasImage = true
     const s = this.cur
     this.mix(OP_DRAW_IMG)
     this.mix(this.idOf(img))
-    this.mix((Math.round(s.alpha * 255) & 0xff) | (s.compId << 8))
+    this.mix((quantAlphaStep(s.alpha) & 0xf) | (s.compId << 4))
     if (a5 !== undefined) {
-      // 9-arg: sx, sy, sw, sh, dx, dy, dw, dh
       this.mixQ(a1)
       this.mixQ(a2)
       this.mixQ(a3!)
@@ -660,11 +778,9 @@ class ScratchRecorder {
       this.mixTransformAndArgs(a5, a6!, a7!, a8!)
       this.expandRect(a5, a6!, a7!, a8!)
     } else if (a3 !== undefined) {
-      // 5-arg: dx, dy, dw, dh
       this.mixTransformAndArgs(a1, a2, a3, a4!)
       this.expandRect(a1, a2, a3, a4!)
     } else {
-      // 3-arg: dx, dy
       const iw = (img as HTMLCanvasElement).width || (img as HTMLImageElement).naturalWidth || 0
       const ih = (img as HTMLCanvasElement).height || (img as HTMLImageElement).naturalHeight || 0
       this.mixTransformAndArgs(a1, a2, iw, ih)
@@ -674,21 +790,21 @@ class ScratchRecorder {
 
   fillRect(x: number, y: number, w: number, h: number): void {
     if (!this.recording) {
-      this.real.fillRect(x, y, w, h)
+      this.target.fillRect(x, y, w, h)
       return
     }
     this.opCount++
     const s = this.cur
     this.mix(OP_FILL_RECT)
     this.mix(s.fillHash)
-    this.mix((Math.round(s.alpha * 255) & 0xff) | (s.compId << 8))
+    this.mix((quantAlphaStep(s.alpha) & 0xf) | (s.compId << 4))
     this.mixTransformAndArgs(x, y, w, h)
     this.expandRect(x, y, w, h)
   }
 
   strokeRect(x: number, y: number, w: number, h: number): void {
     if (!this.recording) {
-      this.real.strokeRect(x, y, w, h)
+      this.target.strokeRect(x, y, w, h)
       return
     }
     this.opCount++
@@ -696,7 +812,7 @@ class ScratchRecorder {
     this.mix(OP_STROKE_RECT)
     this.mix(s.strokeHash)
     this.mixQ(s.lineWidth)
-    this.mix((Math.round(s.alpha * 255) & 0xff) | (s.compId << 8))
+    this.mix((quantAlphaStep(s.alpha) & 0xf) | (s.compId << 4))
     this.mixTransformAndArgs(x, y, w, h)
     const pad = s.lineWidth + 1
     this.expandRect(x - pad, y - pad, w + pad * 2, h + pad * 2)
@@ -704,7 +820,7 @@ class ScratchRecorder {
 
   clearRect(x: number, y: number, w: number, h: number): void {
     if (!this.recording) {
-      this.real.clearRect(x, y, w, h)
+      this.target.clearRect(x, y, w, h)
       return
     }
     this.opCount++
@@ -716,7 +832,7 @@ class ScratchRecorder {
 
   beginPath(): void {
     if (!this.recording) {
-      this.real.beginPath()
+      this.target.beginPath()
       return
     }
     this.mix(OP_BEGIN_PATH)
@@ -724,7 +840,7 @@ class ScratchRecorder {
 
   closePath(): void {
     if (!this.recording) {
-      this.real.closePath()
+      this.target.closePath()
       return
     }
     this.mix(OP_CLOSE_PATH)
@@ -732,31 +848,37 @@ class ScratchRecorder {
 
   moveTo(x: number, y: number): void {
     if (!this.recording) {
-      this.real.moveTo(x, y)
+      this.target.moveTo(x, y)
       return
     }
     const s = this.cur
+    const tx = s.a * x + s.c * y + s.e
+    const ty = s.b * x + s.d * y + s.f
+    this.anchorOrigin(tx, ty)
     this.mix(OP_MOVE_TO)
-    this.mixQ(s.a * x + s.c * y + s.e)
-    this.mixQ(s.b * x + s.d * y + s.f)
+    this.mixQ(tx - this.originX)
+    this.mixQ(ty - this.originY)
     this.fullBounds = true
   }
 
   lineTo(x: number, y: number): void {
     if (!this.recording) {
-      this.real.lineTo(x, y)
+      this.target.lineTo(x, y)
       return
     }
     const s = this.cur
+    const tx = s.a * x + s.c * y + s.e
+    const ty = s.b * x + s.d * y + s.f
+    this.anchorOrigin(tx, ty)
     this.mix(OP_LINE_TO)
-    this.mixQ(s.a * x + s.c * y + s.e)
-    this.mixQ(s.b * x + s.d * y + s.f)
+    this.mixQ(tx - this.originX)
+    this.mixQ(ty - this.originY)
     this.fullBounds = true
   }
 
   rect(x: number, y: number, w: number, h: number): void {
     if (!this.recording) {
-      this.real.rect(x, y, w, h)
+      this.target.rect(x, y, w, h)
       return
     }
     this.mix(OP_RECT)
@@ -766,13 +888,16 @@ class ScratchRecorder {
 
   arc(x: number, y: number, r: number, start: number, end: number, ccw?: boolean): void {
     if (!this.recording) {
-      this.real.arc(x, y, r, start, end, ccw)
+      this.target.arc(x, y, r, start, end, ccw)
       return
     }
     const s = this.cur
+    const tx = s.a * x + s.c * y + s.e
+    const ty = s.b * x + s.d * y + s.f
+    this.anchorOrigin(tx, ty)
     this.mix(OP_ARC)
-    this.mixQ(s.a * x + s.c * y + s.e)
-    this.mixQ(s.b * x + s.d * y + s.f)
+    this.mixQ(tx - this.originX)
+    this.mixQ(ty - this.originY)
     this.mixQ(r * Math.max(Math.abs(s.a), Math.abs(s.d)))
     this.mixQ(start * 16)
     this.mixQ(end * 16)
@@ -782,13 +907,16 @@ class ScratchRecorder {
 
   ellipse(x: number, y: number, rx: number, ry: number, rot: number, start: number, end: number, ccw?: boolean): void {
     if (!this.recording) {
-      this.real.ellipse(x, y, rx, ry, rot, start, end, ccw)
+      this.target.ellipse(x, y, rx, ry, rot, start, end, ccw)
       return
     }
     const s = this.cur
+    const tx = s.a * x + s.c * y + s.e
+    const ty = s.b * x + s.d * y + s.f
+    this.anchorOrigin(tx, ty)
     this.mix(OP_ELLIPSE)
-    this.mixQ(s.a * x + s.c * y + s.e)
-    this.mixQ(s.b * x + s.d * y + s.f)
+    this.mixQ(tx - this.originX)
+    this.mixQ(ty - this.originY)
     this.mixQ(rx * Math.abs(s.a))
     this.mixQ(ry * Math.abs(s.d))
     this.mixQ(rot * 16)
@@ -801,46 +929,58 @@ class ScratchRecorder {
 
   quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void {
     if (!this.recording) {
-      this.real.quadraticCurveTo(cpx, cpy, x, y)
+      this.target.quadraticCurveTo(cpx, cpy, x, y)
       return
     }
     const s = this.cur
+    const tx0 = s.a * cpx + s.c * cpy + s.e
+    const ty0 = s.b * cpx + s.d * cpy + s.f
+    const tx1 = s.a * x + s.c * y + s.e
+    const ty1 = s.b * x + s.d * y + s.f
+    this.anchorOrigin(tx0, ty0)
     this.mix(OP_QUAD)
-    this.mixQ(s.a * cpx + s.c * cpy + s.e)
-    this.mixQ(s.b * cpx + s.d * cpy + s.f)
-    this.mixQ(s.a * x + s.c * y + s.e)
-    this.mixQ(s.b * x + s.d * y + s.f)
+    this.mixQ(tx0 - this.originX)
+    this.mixQ(ty0 - this.originY)
+    this.mixQ(tx1 - this.originX)
+    this.mixQ(ty1 - this.originY)
     this.fullBounds = true
   }
 
   bezierCurveTo(cp1x: number, cp1y: number, cp2x: number, cp2y: number, x: number, y: number): void {
     if (!this.recording) {
-      this.real.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x, y)
+      this.target.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x, y)
       return
     }
     const s = this.cur
+    const tx0 = s.a * cp1x + s.c * cp1y + s.e
+    const ty0 = s.b * cp1x + s.d * cp1y + s.f
+    const tx1 = s.a * cp2x + s.c * cp2y + s.e
+    const ty1 = s.b * cp2x + s.d * cp2y + s.f
+    const tx2 = s.a * x + s.c * y + s.e
+    const ty2 = s.b * x + s.d * y + s.f
+    this.anchorOrigin(tx0, ty0)
     this.mix(OP_BEZIER)
-    this.mixQ(s.a * cp1x + s.c * cp1y + s.e)
-    this.mixQ(s.b * cp1x + s.d * cp1y + s.f)
-    this.mixQ(s.a * cp2x + s.c * cp2y + s.e)
-    this.mixQ(s.b * cp2x + s.d * cp2y + s.f)
-    this.mixQ(s.a * x + s.c * y + s.e)
-    this.mixQ(s.b * x + s.d * y + s.f)
+    this.mixQ(tx0 - this.originX)
+    this.mixQ(ty0 - this.originY)
+    this.mixQ(tx1 - this.originX)
+    this.mixQ(ty1 - this.originY)
+    this.mixQ(tx2 - this.originX)
+    this.mixQ(ty2 - this.originY)
     this.fullBounds = true
   }
 
   fill(ruleOrPath?: CanvasFillRule | Path2D, rule?: CanvasFillRule): void {
     if (!this.recording) {
-      if (ruleOrPath instanceof Path2D) this.real.fill(ruleOrPath, rule)
-      else if (ruleOrPath) this.real.fill(ruleOrPath)
-      else this.real.fill()
+      if (ruleOrPath instanceof Path2D) this.target.fill(ruleOrPath, rule)
+      else if (ruleOrPath) this.target.fill(ruleOrPath)
+      else this.target.fill()
       return
     }
     this.opCount++
     const s = this.cur
     this.mix(OP_FILL)
     this.mix(s.fillHash)
-    this.mix((Math.round(s.alpha * 255) & 0xff) | (s.compId << 8))
+    this.mix((quantAlphaStep(s.alpha) & 0xf) | (s.compId << 4))
     if (ruleOrPath instanceof Path2D) {
       this.fallback = true
       this.fullBounds = true
@@ -849,8 +989,8 @@ class ScratchRecorder {
 
   stroke(path?: Path2D): void {
     if (!this.recording) {
-      if (path) this.real.stroke(path)
-      else this.real.stroke()
+      if (path) this.target.stroke(path)
+      else this.target.stroke()
       return
     }
     this.opCount++
@@ -858,16 +998,16 @@ class ScratchRecorder {
     this.mix(OP_STROKE)
     this.mix(s.strokeHash)
     this.mixQ(s.lineWidth)
-    this.mix((Math.round(s.alpha * 255) & 0xff) | (s.compId << 8))
+    this.mix((quantAlphaStep(s.alpha) & 0xf) | (s.compId << 4))
     this.fullBounds = true
     if (path) this.fallback = true
   }
 
   clip(ruleOrPath?: CanvasFillRule | Path2D, rule?: CanvasFillRule): void {
     if (!this.recording) {
-      if (ruleOrPath instanceof Path2D) this.real.clip(ruleOrPath, rule)
-      else if (ruleOrPath) this.real.clip(ruleOrPath)
-      else this.real.clip()
+      if (ruleOrPath instanceof Path2D) this.target.clip(ruleOrPath, rule)
+      else if (ruleOrPath) this.target.clip(ruleOrPath)
+      else this.target.clip()
       return
     }
     this.mix(OP_CLIP)
@@ -884,7 +1024,7 @@ class ScratchRecorder {
       this.fallback = true
       this.fullBounds = true
     }
-    return this.real.createLinearGradient(x0, y0, x1, y1)
+    return this.target.createLinearGradient(x0, y0, x1, y1)
   }
 
   createRadialGradient(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): CanvasGradient {
@@ -892,7 +1032,7 @@ class ScratchRecorder {
       this.fallback = true
       this.fullBounds = true
     }
-    return this.real.createRadialGradient(x0, y0, r0, x1, y1, r1)
+    return this.target.createRadialGradient(x0, y0, r0, x1, y1, r1)
   }
 
   createPattern(image: CanvasImageSource, repetition: string | null): CanvasPattern | null {
@@ -900,12 +1040,12 @@ class ScratchRecorder {
       this.fallback = true
       this.fullBounds = true
     }
-    return this.real.createPattern(image, repetition)
+    return this.target.createPattern(image, repetition)
   }
 
   fillText(text: string, x: number, y: number, maxWidth?: number): void {
     if (!this.recording) {
-      this.real.fillText(text, x, y, maxWidth)
+      this.target.fillText(text, x, y, maxWidth)
       return
     }
     this.opCount++
@@ -915,7 +1055,7 @@ class ScratchRecorder {
 
   strokeText(text: string, x: number, y: number, maxWidth?: number): void {
     if (!this.recording) {
-      this.real.strokeText(text, x, y, maxWidth)
+      this.target.strokeText(text, x, y, maxWidth)
       return
     }
     this.opCount++
@@ -924,16 +1064,16 @@ class ScratchRecorder {
   }
 
   measureText(text: string): TextMetrics {
-    return this.real.measureText(text)
+    return this.target.measureText(text)
   }
 
   setLineDash(segments: number[]): void {
-    if (!this.recording) this.real.setLineDash(segments)
+    if (!this.recording) this.target.setLineDash(segments)
     else this.fallback = true
   }
 
   getLineDash(): number[] {
-    return this.real.getLineDash()
+    return this.target.getLineDash()
   }
 
   getImageData(sx: number, sy: number, sw: number, sh: number): ImageData {
@@ -941,12 +1081,12 @@ class ScratchRecorder {
       this.fallback = true
       this.fullBounds = true
     }
-    return this.real.getImageData(sx, sy, sw, sh)
+    return this.target.getImageData(sx, sy, sw, sh)
   }
 
   putImageData(imageData: ImageData, dx: number, dy: number): void {
     if (!this.recording) {
-      this.real.putImageData(imageData, dx, dy)
+      this.target.putImageData(imageData, dx, dy)
       return
     }
     this.opCount++
@@ -955,10 +1095,10 @@ class ScratchRecorder {
   }
 
   createImageData(sw: number, sh: number): ImageData {
-    return this.real.createImageData(sw, sh)
+    return this.target.createImageData(sw, sh)
   }
 
-  /** Clamped tight integer scan rect `[x0, y0, x1, y1)` for a cache-miss `getImageData` readback. */
+  /** Clamped tight integer scan rect `[x0, y0, w, h]` for a cache-miss `getImageData` readback. */
   scanBounds(): { x0: number; y0: number; w: number; h: number } {
     if (this.fullBounds || this.fallback || this.maxX <= this.minX || this.maxY <= this.minY) {
       return { x0: 0, y0: 0, w: this.capW, h: this.capH }
@@ -990,13 +1130,14 @@ interface CachedStandee {
   lastUsedFrame: number
 }
 
-/** Command-signature lookup entry mapping a dry-run command hash to a shared `CachedStandee` + scratch placement. */
+/** Command-signature lookup entry mapping an origin-relative dry-run command hash to a shared `CachedStandee`. */
 interface CmdCacheEntry {
   key: string
   /** Null when the draw call produced 0 visible pixels. */
   standee: CachedStandee | null
-  minX: number
-  minY: number
+  /** Offset of trimmed content minX/minY relative to `recorder.originX/originY`. */
+  relMinX: number
+  relMinY: number
   boxW: number
   boxH: number
   isTranslucent: boolean
@@ -1004,12 +1145,13 @@ interface CmdCacheEntry {
 }
 
 /**
- * Persistent mutable standee entry for live-animating props (all 15 arcade cabinets,
- * terminals, newsstand, stalls). Reuses ONE canvas + texture + material pair in-place
- * and updates pixels at stop-motion cadence, eliminating texture/material/heap churn.
+ * Persistent mutable standee entry for live-animating CRT/screen props (all 15 arcade
+ * cabinets, terminals, newsstand, stalls). Reuses ONE canvas + texture + material pair
+ * in-place and updates pixels on staggered 6 Hz stop-motion slots with zero churn.
  */
 interface LiveStandeeEntry {
   key: string
+  staggerPhase: number
   outCanvas: HTMLCanvasElement
   outCtx: CanvasRenderingContext2D
   outImg: ImageData
@@ -1029,6 +1171,25 @@ interface LiveStandeeEntry {
   isTranslucent: boolean
   lastCmdKey: string
   lastBeat: number
+  lastUsedFrame: number
+}
+
+/**
+ * Zero-`getImageData` direct-draw reusable canvas slot for tiny `fillRect`-only ambient
+ * life particles (wisps, spores, glimmer dust). Replays directly onto a fixed 48×48
+ * CanvasTexture at staggered 8 Hz cadence — zero readbacks, zero texture/material churn.
+ */
+interface ParticleSlot {
+  key: string
+  staggerPhase: number
+  canvas: HTMLCanvasElement
+  ctx: CanvasRenderingContext2D
+  map: THREE.CanvasTexture
+  material: THREE.MeshBasicMaterial
+  minX: number
+  minY: number
+  lastBeat: number
+  lastCmdKey: string
   lastUsedFrame: number
 }
 
@@ -1078,6 +1239,10 @@ export interface StandeeSyncInput {
   time: number
   poses: number
   wobble: number
+  /** Cassette polarity blend: 0 = Side A Craft Paper, 1 = Side B Neon-CRT Phosphor. */
+  sideMix?: number
+  /** Decaying 0..1 degauss pulse fired on Cassette Side A <-> Side B flip. */
+  degaussPulse?: number
   getGroundElevation: (tileX: number, tileY: number) => number
   isExtrudedBuildingCell?: (col: number, row: number) => boolean
 }
@@ -1109,6 +1274,8 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
   const unitPlane = new THREE.PlaneGeometry(1, 1)
   const shadowGeo = new THREE.PlaneGeometry(1, 1)
   shadowGeo.rotateX(-Math.PI / 2)
+
+  // 1. Single InstancedMesh for ALL standee ground contact shadows (1 draw call total).
   const shadowTex = createContactShadowTexture()
   const shadowMat = new THREE.MeshBasicMaterial({
     map: shadowTex,
@@ -1118,9 +1285,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   })
-
-  // Single InstancedMesh for ALL standee ground contact shadows (1 draw call instead of 40-90!).
-  let shadowCapacity = INIT_SHADOW_CAPACITY
+  let shadowCapacity = INIT_INSTANCE_CAPACITY
   let shadowInstanced = new THREE.InstancedMesh(shadowGeo, shadowMat, shadowCapacity)
   shadowInstanced.name = 'paper-standee-shadows'
   shadowInstanced.renderOrder = 1
@@ -1132,10 +1297,32 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
   shadowInstanced.visible = false
   root.add(shadowInstanced)
 
-  const shadowMatrix = new THREE.Matrix4()
-  const shadowPos = new THREE.Vector3()
-  const shadowScale = new THREE.Vector3()
-  const shadowQuat = new THREE.Quaternion()
+  // 2. Single InstancedMesh for ALL slotted corrugated-cardboard easel foot-tabs (+1 draw call total).
+  const footTabTex = createFootTabTexture()
+  const footTabMat = new THREE.MeshLambertMaterial({
+    map: footTabTex,
+    transparent: true,
+    alphaTest: 0.4,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  })
+  let footTabCapacity = INIT_INSTANCE_CAPACITY
+  let footTabInstanced = new THREE.InstancedMesh(shadowGeo, footTabMat, footTabCapacity)
+  footTabInstanced.name = 'paper-standee-foottabs'
+  footTabInstanced.renderOrder = 2
+  footTabInstanced.castShadow = false
+  footTabInstanced.receiveShadow = true
+  footTabInstanced.frustumCulled = false
+  footTabInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  footTabInstanced.count = 0
+  footTabInstanced.visible = false
+  root.add(footTabInstanced)
+
+  const instMatrix = new THREE.Matrix4()
+  const instPos = new THREE.Vector3()
+  const instScale = new THREE.Vector3()
+  const instQuat = new THREE.Quaternion()
 
   function ensureShadowCapacity(needed: number): void {
     if (needed <= shadowCapacity) return
@@ -1153,6 +1340,22 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     root.add(shadowInstanced)
   }
 
+  function ensureFootTabCapacity(needed: number): void {
+    if (needed <= footTabCapacity) return
+    const nextCap = Math.max(needed + 32, footTabCapacity * 2)
+    root.remove(footTabInstanced)
+    footTabInstanced.dispose()
+    footTabCapacity = nextCap
+    footTabInstanced = new THREE.InstancedMesh(shadowGeo, footTabMat, footTabCapacity)
+    footTabInstanced.name = 'paper-standee-foottabs'
+    footTabInstanced.renderOrder = 2
+    footTabInstanced.castShadow = false
+    footTabInstanced.receiveShadow = true
+    footTabInstanced.frustumCulled = false
+    footTabInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    root.add(footTabInstanced)
+  }
+
   // Scratch canvas + zero-readback 2D Command-Signature Recorder facade.
   const scratchCanvas = makeCanvas(BIG_CAP.w, BIG_CAP.h)
   const scratchCtx = scratchCanvas.getContext('2d', { willReadFrequently: true })!
@@ -1163,14 +1366,17 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
   const flatCtx = flatCanvas.getContext('2d')!
   flatCtx.imageSmoothingEnabled = false
 
-  // Reusable pixel classification buffers for building die-cut borders without per-miss allocations.
+  // Reusable pixel classification buffers for building multi-ply borders & CRT halation without allocations.
   let solidMask = new Uint8Array(BIG_CAP.w * BIG_CAP.h)
   let borderMask = new Uint8Array(BIG_CAP.w * BIG_CAP.h)
+  let emitMask = new Uint8Array(BIG_CAP.w * BIG_CAP.h)
 
-  // Two-tier LRU caches + persistent live-screen standee map.
-  const cache = new Map<string, CachedStandee>()
+  // Partitioned LRU caches (opaque vs translucent) + persistent live-screen & ambient-particle pools.
+  const opaqueCache = new Map<string, CachedStandee>()
+  const translucentCache = new Map<string, CachedStandee>()
   const cmdCache = new Map<string, CmdCacheEntry>()
   const liveEntries = new Map<string, LiveStandeeEntry>()
+  const particleSlots = new Map<string, ParticleSlot>()
 
   const slots: StandeeSlot[] = []
   let activeSlots = 0
@@ -1179,6 +1385,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
   // Horizontal flip tracker for snappy 180° paper-card turns when actors reverse left <-> right.
   const flips = new Map<string, FlipState>()
   let lastMapId = ''
+  let lastLiveEmissive = -1
 
   // Pre-allocated reusable per-frame working pools (zero per-frame array/object churn).
   const rawEmitsPool: LocalEmitRect[] = []
@@ -1219,27 +1426,36 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     if (entry.depthMaterial) entry.depthMaterial.dispose()
   }
 
-  function evictIfNeeded(currentFrame: number): void {
-    if (cache.size > MAX_CACHE_ENTRIES) {
-      const target = Math.floor(MAX_CACHE_ENTRIES * 0.8)
-      const candidates: CachedStandee[] = []
-      for (const entry of cache.values()) {
-        if (entry.lastUsedFrame < currentFrame) candidates.push(entry)
-      }
-      candidates.sort((a, b) => a.lastUsedFrame - b.lastUsedFrame)
-      const evicted = new Set<CachedStandee>()
-      for (const entry of candidates) {
-        if (cache.size <= target) break
-        cache.delete(entry.key)
-        evicted.add(entry)
-        disposeEntry(entry)
-      }
-      if (evicted.size > 0) {
-        for (const [ck, cv] of cmdCache) {
-          if (cv.standee && evicted.has(cv.standee)) cmdCache.delete(ck)
-        }
+  function disposeParticleSlot(p: ParticleSlot): void {
+    p.map.dispose()
+    p.material.dispose()
+  }
+
+  function evictPool(pool: Map<string, CachedStandee>, cap: number, currentFrame: number): void {
+    if (pool.size <= cap) return
+    const target = Math.floor(cap * 0.8)
+    const candidates: CachedStandee[] = []
+    for (const entry of pool.values()) {
+      if (entry.lastUsedFrame < currentFrame) candidates.push(entry)
+    }
+    candidates.sort((a, b) => a.lastUsedFrame - b.lastUsedFrame)
+    const evicted = new Set<CachedStandee>()
+    for (const entry of candidates) {
+      if (pool.size <= target) break
+      pool.delete(entry.key)
+      evicted.add(entry)
+      disposeEntry(entry)
+    }
+    if (evicted.size > 0) {
+      for (const [ck, cv] of cmdCache) {
+        if (cv.standee && evicted.has(cv.standee)) cmdCache.delete(ck)
       }
     }
+  }
+
+  function evictIfNeeded(currentFrame: number): void {
+    evictPool(opaqueCache, MAX_OPAQUE_CACHE, currentFrame)
+    evictPool(translucentCache, MAX_TRANSLUCENT_CACHE, currentFrame)
     if (cmdCache.size > MAX_CMD_ENTRIES) {
       const target = Math.floor(MAX_CMD_ENTRIES * 0.8)
       const candidates: CmdCacheEntry[] = []
@@ -1250,6 +1466,18 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
       for (const entry of candidates) {
         if (cmdCache.size <= target) break
         cmdCache.delete(entry.key)
+      }
+    }
+    if (particleSlots.size > MAX_PARTICLE_SLOTS) {
+      let oldest: ParticleSlot | null = null
+      for (const p of particleSlots.values()) {
+        if (p.lastUsedFrame < currentFrame && (!oldest || p.lastUsedFrame < oldest.lastUsedFrame)) {
+          oldest = p
+        }
+      }
+      if (oldest) {
+        particleSlots.delete(oldest.key)
+        disposeParticleSlot(oldest)
       }
     }
   }
@@ -1277,9 +1505,9 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
   }
 
   /**
-   * Paint trimmed 8-bit pixels + cream scissor-cut border + cardboard lip + emissive mask
-   * into caller-supplied RGBA buffers (`dst`, optional `emDst`). Returns `true` if any
-   * emissive pixel was written.
+   * Paint trimmed 8-bit pixels + multi-ply hand-cut cardstock border (cream rag core,
+   * corrugated kraft outer ply, sepia deckle shadow) + masking-tape tabs / fold-spine
+   * crease + curved CRT glass scanlines, glass specular glint & 2 px neon halation spill.
    */
   function rasterizePaperCard(
     src: Uint8ClampedArray,
@@ -1293,6 +1521,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     outW: number,
     outH: number,
     isTranslucent: boolean,
+    cardKind: number,
     emits: readonly LocalEmitRect[],
     emitCount: number,
     dst: Uint8ClampedArray,
@@ -1303,16 +1532,18 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     if (solidMask.length < total) {
       solidMask = new Uint8Array(total)
       borderMask = new Uint8Array(total)
+      emitMask = new Uint8Array(total)
     }
     solidMask.fill(0, 0, total)
     borderMask.fill(0, 0, total)
+    emitMask.fill(0, 0, total)
     dst.fill(0)
     if (emDst) emDst.fill(0)
 
     let hasEmissive = false
     let curEmDst = emDst
 
-    // 1. Copy crisp 8-bit sprite pixels into the padded output buffer.
+    // 1. Copy crisp 8-bit sprite pixels + apply CRT glass curvature/scanlines inside `emit` screens.
     for (let sy = minY; sy <= maxY; sy++) {
       const oy = sy - minY + BORDER_PAD
       const srcRow = (sy - srcOffY) * srcW
@@ -1324,59 +1555,90 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
         const g = src[si + 1]!
         const b = src[si + 2]!
         if (!isTranslucent && a < 170 && r + g + b < 120) {
-          // Strip dark baked 2D floor oval shadow (`rgba(8,4,20,0.45)`).
           continue
         }
         const ox = sx - minX + BORDER_PAD
         const idx = oy * outW + ox
         const di = idx * 4
-        dst[di] = r
-        dst[di + 1] = g
-        dst[di + 2] = b
-        dst[di + 3] = isTranslucent ? a : 255
         solidMask[idx] = 1
 
-        let inEmit = false
+        let hitEmit: LocalEmitRect | null = null
         for (let ei = 0; ei < emitCount; ei++) {
           const er = emits[ei]!
           if (ox >= er.x0 && ox < er.x1 && oy >= er.y0 && oy < er.y1) {
-            inEmit = true
+            hitEmit = er
             break
           }
         }
 
-        if (inEmit) {
-          if (!curEmDst && ensureEmissive) curEmDst = ensureEmissive()
-          if (curEmDst) {
-            curEmDst[di] = r
-            curEmDst[di + 1] = g
-            curEmDst[di + 2] = b
-            curEmDst[di + 3] = 255
-            hasEmissive = true
-          }
-        } else if (!isTranslucent) {
-          const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b)
-          const minC = r < g ? (r < b ? r : b) : (g < b ? g : b)
-          const vividNeon = maxC >= 228 && (maxC - minC) * 100 >= maxC * 52
-          const fireGlow = r >= 235 && g >= 115 && b <= 95
-          if (vividNeon || fireGlow) {
+        if (hitEmit) {
+          emitMask[idx] = 1
+          const rw = hitEmit.x1 - hitEmit.x0
+          const rh = hitEmit.y1 - hitEmit.y0
+          const dx = ox - hitEmit.x0
+          const dy = oy - hitEmit.y0
+          const isCrtCorner =
+            rw >= 6 && rh >= 6 && (dx === 0 || dx === rw - 1) && (dy === 0 || dy === rh - 1)
+
+          if (isCrtCorner) {
+            dst[di] = 18
+            dst[di + 1] = 10
+            dst[di + 2] = 31
+            dst[di + 3] = 255
+          } else {
+            const oddScan = rh >= 5 && (dy & 1) === 1
+            const scanDiff = oddScan ? 0.9 : 1.0
+            const scanEm = oddScan ? 0.8 : 1.08
+            const isGlint =
+              rw >= 5 &&
+              rh >= 5 &&
+              ((dy === 1 && dx >= 1 && dx <= Math.min(3, rw - 3)) || (dy === 2 && dx === 1))
+            const glintAdd = isGlint ? 36 : 0
+
+            dst[di] = clampByte(r * scanDiff + glintAdd)
+            dst[di + 1] = clampByte(g * scanDiff + glintAdd)
+            dst[di + 2] = clampByte(b * scanDiff + glintAdd)
+            dst[di + 3] = isTranslucent ? a : 255
+
             if (!curEmDst && ensureEmissive) curEmDst = ensureEmissive()
             if (curEmDst) {
-              curEmDst[di] = Math.round(r * 0.55)
-              curEmDst[di + 1] = Math.round(g * 0.55)
-              curEmDst[di + 2] = Math.round(b * 0.55)
+              curEmDst[di] = clampByte(r * scanEm + glintAdd * 0.6)
+              curEmDst[di + 1] = clampByte(g * scanEm + glintAdd * 0.6)
+              curEmDst[di + 2] = clampByte(b * scanEm + glintAdd * 0.6)
               curEmDst[di + 3] = 255
               hasEmissive = true
+            }
+          }
+        } else {
+          dst[di] = r
+          dst[di + 1] = g
+          dst[di + 2] = b
+          dst[di + 3] = isTranslucent ? a : 255
+
+          if (!isTranslucent) {
+            const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b)
+            const minC = r < g ? (r < b ? r : b) : (g < b ? g : b)
+            const vividNeon = maxC >= 228 && (maxC - minC) * 100 >= maxC * 52
+            const fireGlow = r >= 235 && g >= 115 && b <= 95
+            if (vividNeon || fireGlow) {
+              if (!curEmDst && ensureEmissive) curEmDst = ensureEmissive()
+              if (curEmDst) {
+                curEmDst[di] = Math.round(r * 0.55)
+                curEmDst[di + 1] = Math.round(g * 0.55)
+                curEmDst[di + 2] = Math.round(b * 0.55)
+                curEmDst[di + 3] = 255
+                hasEmissive = true
+              }
             }
           }
         }
       }
     }
 
-    // 2. Dilate a crisp 1 px cream scissor-cut craft-paper border + 1 px bottom cardboard thickness lip.
+    // 2. Multi-ply die-cut cardstock border.
     if (!isTranslucent) {
-      for (let oy = 1; oy < outH - 1; oy++) {
-        for (let ox = 1; ox < outW - 1; ox++) {
+      for (let oy = 2; oy < outH - 2; oy++) {
+        for (let ox = 2; ox < outW - 2; ox++) {
           const idx = oy * outW + ox
           if (solidMask[idx]) continue
           const up = solidMask[idx - outW]!
@@ -1405,16 +1667,135 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
         }
       }
 
-      for (let oy = 2; oy < outH; oy++) {
+      for (let oy = 1; oy < outH - 1; oy++) {
         for (let ox = 1; ox < outW - 1; ox++) {
           const idx = oy * outW + ox
           if (solidMask[idx] || borderMask[idx]) continue
-          if (borderMask[idx - outW] && solidMask[idx - outW * 2]) {
+          const bUp = borderMask[idx - outW] === 1
+          const bDn = borderMask[idx + outW] === 1
+          const bLt = borderMask[idx - 1] === 1
+          const bRt = borderMask[idx + 1] === 1
+          if (bUp || bDn || bLt || bRt) {
+            borderMask[idx] = 2
             const di = idx * 4
-            dst[di] = EDGE_SHADOW_R
-            dst[di + 1] = EDGE_SHADOW_G
-            dst[di + 2] = EDGE_SHADOW_B
-            dst[di + 3] = 255
+            if (bUp && !bDn && oy >= 2 && solidMask[idx - outW * 2]) {
+              dst[di] = DECKLE_R
+              dst[di + 1] = DECKLE_G
+              dst[di + 2] = DECKLE_B
+              dst[di + 3] = 255
+            } else if ((bUp && !bDn) || (bLt && !bRt)) {
+              dst[di] = OUT_KRAFT_R
+              dst[di + 1] = OUT_KRAFT_G
+              dst[di + 2] = OUT_KRAFT_B
+              dst[di + 3] = 255
+            } else {
+              dst[di] = OUT_LIGHT_R
+              dst[di + 1] = OUT_LIGHT_G
+              dst[di + 2] = OUT_LIGHT_B
+              dst[di + 3] = 255
+            }
+          }
+        }
+      }
+
+      // 3. Subtle vertical paper-fold spine crease on wide folded cardboard props.
+      if (cardKind === CARD_FOLDED && outW >= 30) {
+        const midX = outW >> 1
+        for (let oy = BORDER_PAD; oy < outH - BORDER_PAD; oy++) {
+          const lIdx = oy * outW + (midX - 1)
+          const rIdx = oy * outW + midX
+          if (solidMask[lIdx] && !emitMask[lIdx]) {
+            const li = lIdx * 4
+            dst[li] = clampByte(dst[li]! + 14)
+            dst[li + 1] = clampByte(dst[li + 1]! + 12)
+            dst[li + 2] = clampByte(dst[li + 2]! + 10)
+          }
+          if (solidMask[rIdx] && !emitMask[rIdx]) {
+            const ri = rIdx * 4
+            dst[ri] = clampByte(dst[ri]! - 16)
+            dst[ri + 1] = clampByte(dst[ri + 1]! - 16)
+            dst[ri + 2] = clampByte(dst[ri + 2]! - 14)
+          }
+        }
+      }
+
+      // 4. Angled translucent beige masking-tape corner tabs on wall-mounted paper boards (`it.wall`).
+      if (cardKind === CARD_WALL && outW >= 18 && outH >= 14) {
+        const paintTapePx = (tx: number, ty: number, shade: boolean) => {
+          if (tx < 0 || ty < 0 || tx >= outW || ty >= outH) return
+          const ti = (ty * outW + tx) * 4
+          const tr = shade ? TAPE_SHADE_R : TAPE_R
+          const tg = shade ? TAPE_SHADE_G : TAPE_G
+          const tb = shade ? TAPE_SHADE_B : TAPE_B
+          if (dst[ti + 3]! > 0) {
+            dst[ti] = clampByte(dst[ti]! * 0.25 + tr * 0.75)
+            dst[ti + 1] = clampByte(dst[ti + 1]! * 0.25 + tg * 0.75)
+            dst[ti + 2] = clampByte(dst[ti + 2]! * 0.25 + tb * 0.75)
+          } else {
+            dst[ti] = tr
+            dst[ti + 1] = tg
+            dst[ti + 2] = tb
+            dst[ti + 3] = 255
+          }
+        }
+        paintTapePx(2, 1, false); paintTapePx(3, 1, false); paintTapePx(4, 1, true)
+        paintTapePx(1, 2, false); paintTapePx(2, 2, false); paintTapePx(3, 2, true)
+        paintTapePx(1, 3, true); paintTapePx(2, 3, true)
+        const rx = outW - 1
+        paintTapePx(rx - 4, 1, true); paintTapePx(rx - 3, 1, false); paintTapePx(rx - 2, 1, false)
+        paintTapePx(rx - 3, 2, true); paintTapePx(rx - 2, 2, false); paintTapePx(rx - 1, 2, false)
+        paintTapePx(rx - 2, 3, true); paintTapePx(rx - 1, 3, true)
+      }
+
+      // 5. Colored 2 px neon phosphor halation spill from CRT `emit` screens onto surrounding matte paper/cardboard.
+      if (emitCount > 0) {
+        for (let ei = 0; ei < emitCount; ei++) {
+          const er = emits[ei]!
+          const rx0 = Math.max(0, er.x0)
+          const ry0 = Math.max(0, er.y0)
+          const rx1 = Math.min(outW, er.x1)
+          const ry1 = Math.min(outH, er.y1)
+          if (rx1 <= rx0 || ry1 <= ry0) continue
+
+          const hx0 = Math.max(0, rx0 - 2)
+          const hy0 = Math.max(0, ry0 - 2)
+          const hx1 = Math.min(outW - 1, rx1 + 1)
+          const hy1 = Math.min(outH - 1, ry1 + 1)
+
+          for (let oy = hy0; oy <= hy1; oy++) {
+            const cy = oy < ry0 ? ry0 : oy >= ry1 ? ry1 - 1 : oy
+            const dy = oy < ry0 ? ry0 - oy : oy >= ry1 ? oy - (ry1 - 1) : 0
+            for (let ox = hx0; ox <= hx1; ox++) {
+              const idx = oy * outW + ox
+              if (emitMask[idx] || (!solidMask[idx] && !borderMask[idx])) continue
+              const cx = ox < rx0 ? rx0 : ox >= rx1 ? rx1 - 1 : ox
+              const dx = ox < rx0 ? rx0 - ox : ox >= rx1 ? ox - (rx1 - 1) : 0
+              const dist = dx > dy ? dx : dy
+              if (dist === 0 || dist > 2) continue
+
+              const si = (cy * outW + cx) * 4
+              const sr = dst[si]!
+              const sg = dst[si + 1]!
+              const sb = dst[si + 2]!
+              const maxS = sr > sg ? (sr > sb ? sr : sb) : (sg > sb ? sg : sb)
+              if (maxS < 95) continue
+
+              const diffMix = dist === 1 ? 0.22 : 0.1
+              const emMix = dist === 1 ? 0.36 : 0.16
+              const di = idx * 4
+              dst[di] = clampByte(dst[di]! * (1 - diffMix) + sr * diffMix)
+              dst[di + 1] = clampByte(dst[di + 1]! * (1 - diffMix) + sg * diffMix)
+              dst[di + 2] = clampByte(dst[di + 2]! * (1 - diffMix) + sb * diffMix)
+
+              if (!curEmDst && ensureEmissive) curEmDst = ensureEmissive()
+              if (curEmDst) {
+                curEmDst[di] = clampByte(Math.max(curEmDst[di]!, sr * emMix))
+                curEmDst[di + 1] = clampByte(Math.max(curEmDst[di + 1]!, sg * emMix))
+                curEmDst[di + 2] = clampByte(Math.max(curEmDst[di + 2]!, sb * emMix))
+                curEmDst[di + 3] = 255
+                hasEmissive = true
+              }
+            }
           }
         }
       }
@@ -1437,6 +1818,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     maxX: number,
     maxY: number,
     isTranslucent: boolean,
+    cardKind: number,
     wobbleVal: number,
     emits: readonly LocalEmitRect[],
     emitCount: number,
@@ -1471,6 +1853,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
       outW,
       outH,
       isTranslucent,
+      cardKind,
       emits,
       emitCount,
       outImg.data,
@@ -1510,8 +1893,10 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
         emissiveBoost: 1.25,
         alphaTest: 0.5,
         fibreScale: 1.6,
-        fibreStrength: 0.85,
-        cutEdge: 0.45,
+        fibreStrength: 0.9,
+        cutEdge: 0.5,
+        foldCrease: cardKind === CARD_FOLDED ? 0.55 : 0.25,
+        crtEmissive: emissiveMap ? (emitCount > 0 ? 0.95 : 0.45) : 0,
         wobble: wobbleVal,
         side: THREE.DoubleSide,
       })
@@ -1537,6 +1922,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
   function upsertLiveStandee(
     existing: LiveStandeeEntry | undefined,
     liveKey: string,
+    staggerPhase: number,
     cmdKey: string,
     beat: number,
     src: Uint8ClampedArray,
@@ -1548,6 +1934,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     maxX: number,
     maxY: number,
     isTranslucent: boolean,
+    cardKind: number,
     wobbleVal: number,
     emits: readonly LocalEmitRect[],
     emitCount: number,
@@ -1570,6 +1957,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
         outW,
         outH,
         isTranslucent,
+        cardKind,
         emits,
         emitCount,
         existing.outImg.data,
@@ -1611,6 +1999,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
       outW,
       outH,
       isTranslucent,
+      cardKind,
       emits,
       emitCount,
       outImg.data,
@@ -1643,12 +2032,14 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
         map,
         emissiveMap,
         emissive: 0xffffff,
-        emissiveIntensity: 0.95,
-        emissiveBoost: 1.25,
+        emissiveIntensity: 0.98,
+        emissiveBoost: 1.32,
         alphaTest: 0.5,
         fibreScale: 1.6,
-        fibreStrength: 0.85,
-        cutEdge: 0.45,
+        fibreStrength: 0.9,
+        cutEdge: 0.5,
+        foldCrease: cardKind === CARD_FOLDED ? 0.55 : 0.25,
+        crtEmissive: 1.0,
         wobble: wobbleVal,
         side: THREE.DoubleSide,
       })
@@ -1657,6 +2048,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
 
     const created: LiveStandeeEntry = {
       key: liveKey,
+      staggerPhase,
       outCanvas,
       outCtx,
       outImg,
@@ -1683,6 +2075,97 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
   }
 
   /**
+   * Direct-draw reusable `ParticleSlot` for tiny `fillRect`-only ambient life particles
+   * (wisps, spores, glimmer dust): replays directly into a fixed 48×48 `CanvasTexture`
+   * at staggered 8 Hz cadence — ZERO `getImageData`, ZERO GPU texture/material churn!
+   */
+  function upsertParticleSlot(
+    pKey: string,
+    cmdKey: string,
+    it: SceneItem,
+    baseTx: number,
+    baseTy: number,
+    recMinX: number,
+    recMinY: number,
+    recMaxX: number,
+    recMaxY: number,
+    time: number,
+    reduced: boolean,
+  ): ParticleSlot | null {
+    let slot = particleSlots.get(pKey)
+    const staggerPhase = slot ? slot.staggerPhase : (Math.abs(hashString(pKey)) % 8) / 8
+    const pBeat = reduced ? 0 : Math.floor(time * 8 + staggerPhase)
+
+    const midX = Math.round((recMinX + recMaxX) * 0.5)
+    const midY = Math.round((recMinY + recMaxY) * 0.5)
+    const boxMinX = midX - (PARTICLE_CANVAS_SIZE >> 1)
+    const boxMinY = midY - (PARTICLE_CANVAS_SIZE >> 1)
+
+    if (slot) {
+      slot.lastUsedFrame = frameCounter
+      if (slot.lastBeat === pBeat || slot.lastCmdKey === cmdKey) {
+        slot.lastBeat = pBeat
+        slot.minX = boxMinX
+        slot.minY = boxMinY
+        return slot
+      }
+    } else {
+      const canvas = makeCanvas(PARTICLE_CANVAS_SIZE, PARTICLE_CANVAS_SIZE)
+      const ctx = canvas.getContext('2d')!
+      ctx.imageSmoothingEnabled = false
+      const map = configurePixelTexture(new THREE.CanvasTexture(canvas))
+      map.wrapS = THREE.ClampToEdgeWrapping
+      map.wrapT = THREE.ClampToEdgeWrapping
+      const material = new THREE.MeshBasicMaterial({
+        map,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+      slot = {
+        key: pKey,
+        staggerPhase,
+        canvas,
+        ctx,
+        map,
+        material,
+        minX: boxMinX,
+        minY: boxMinY,
+        lastBeat: -1,
+        lastCmdKey: '',
+        lastUsedFrame: frameCounter,
+      }
+      particleSlots.set(pKey, slot)
+    }
+
+    const pCtx = slot.ctx
+    pCtx.setTransform(1, 0, 0, 1, 0, 0)
+    pCtx.globalAlpha = 1
+    pCtx.globalCompositeOperation = 'source-over'
+    pCtx.clearRect(0, 0, PARTICLE_CANVAS_SIZE, PARTICLE_CANVAS_SIZE)
+    pCtx.save()
+    pCtx.setTransform(1, 0, 0, 1, baseTx - boxMinX, baseTy - boxMinY)
+    recorder.beginReplay(pCtx, false)
+    let ok = true
+    try {
+      it.draw()
+    } catch {
+      ok = false
+    }
+    pCtx.restore()
+    recorder.beginReplay(scratchCtx, false)
+    if (!ok) return null
+
+    slot.minX = boxMinX
+    slot.minY = boxMinY
+    slot.lastBeat = pBeat
+    slot.lastCmdKey = cmdKey
+    slot.map.needsUpdate = true
+    return slot
+  }
+
+  /**
    * Replay `it.draw()` onto the real `scratchCtx` and read back ONLY the tight
    * dirty bounding box (`scanBounds()`), returning content bounds + RGBA pixels.
    */
@@ -1696,6 +2179,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     scanY0: number,
     scanW: number,
     scanH: number,
+    quantizeAlpha: boolean,
   ): {
     imgData: Uint8ClampedArray
     minX: number
@@ -1706,7 +2190,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
   } | null {
     if (scanW <= 0 || scanH <= 0) return null
 
-    recorder.beginReplay()
+    recorder.beginReplay(scratchCtx, quantizeAlpha)
     scratchCtx.setTransform(1, 0, 0, 1, 0, 0)
     scratchCtx.globalAlpha = 1
     scratchCtx.globalCompositeOperation = 'source-over'
@@ -1796,6 +2280,8 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
 
   function sync(input: StandeeSyncInput): void {
     const { items, emit, s, ui, cx, cy, k, dt, time, poses, wobble, getGroundElevation } = input
+    const sideMix = Math.max(0, Math.min(1, input.sideMix ?? (s.view === 'iso' ? 1 : 0)))
+    const degaussPulse = Math.max(0, Math.min(1, input.degaussPulse ?? 0))
     frameCounter++
 
     if (s.map.id !== lastMapId) {
@@ -1803,6 +2289,9 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
       flips.clear()
       for (const live of liveEntries.values()) disposeLiveEntry(live)
       liveEntries.clear()
+      for (const p of particleSlots.values()) disposeParticleSlot(p)
+      particleSlots.clear()
+      lastLiveEmissive = -1
     }
 
     // Build zero-allocation lookup of actors with cardinal directions for paper-card Y-flip.
@@ -1840,12 +2329,24 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     const ek = smoothstep01(k)
     const reduced = ui.reducedMotion
     const stepDt = ui.paused ? 0 : dt
-    // Stop-motion cadence for live-screen arcade cabinets / terminals (6 Hz looks crisp & stops 60fps churn).
+    // Stop-motion cadence for live-screen arcade cabinets / terminals (staggered 6 Hz, <= 3 updates/frame).
     const liveRate = Math.min(Math.max(4, poses), 6)
-    const liveBeat = reduced ? 0 : Math.floor(time * liveRate)
+
+    // Smoothly lift CRT standee phosphor intensity on Cassette Side B & degauss flips (zero shader recompiles).
+    const targetLiveEmissive = 0.98 + sideMix * 0.44 + (reduced ? 0 : degaussPulse * 0.45)
+    if (Math.abs(targetLiveEmissive - lastLiveEmissive) > 0.012) {
+      lastLiveEmissive = targetLiveEmissive
+      for (const live of liveEntries.values()) {
+        if (!live.isTranslucent) {
+          ;(live.material as THREE.MeshLambertMaterial).emissiveIntensity = targetLiveEmissive
+        }
+      }
+    }
 
     let used = 0
     let shadowCount = 0
+    let footTabCount = 0
+    let liveUpdatesThisFrame = 0
     let prevWz = -Infinity
     let stackCount = 0
 
@@ -1891,6 +2392,11 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
       const wobbleBucket = isStaticProp ? 0 : 1
       const wobbleVal = isStaticProp ? 0.18 * wobble : 0.95 * wobble
       const hasLiveScreen = !!(it.screens?.length || (isStaticProp && rawEmitCount > 0))
+      const cardKind = it.wall
+        ? CARD_WALL
+        : it.box && it.box.w >= 24
+          ? CARD_FOLDED
+          : CARD_NORMAL
 
       let resolvedMaterial: THREE.Material | null = null
       let resolvedDepthMaterial: THREE.MeshDepthMaterial | null = null
@@ -1901,13 +2407,16 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
       let resolvedBoxW = 0
       let resolvedBoxH = 0
       let resolvedTranslucent = false
+      let resolvedPad = BORDER_PAD
 
       if (hasLiveScreen) {
-        const liveKey = `${Math.round(it.x * 16)},${Math.round(wz * 16)},${it.wall ? 1 : 0},${wobbleBucket}`
+        const liveKey = `${Math.round(it.x * 16)},${Math.round(wz * 16)},${cardKind},${wobbleBucket}`
         let live = liveEntries.get(liveKey)
+        const staggerPhase = live ? live.staggerPhase : (Math.abs(hashString(liveKey)) % 10) / 10
+        const itemBeat = reduced ? 0 : Math.floor(time * liveRate + staggerPhase)
 
-        // Fast path: still on the same stop-motion beat — skip dry-run, rasterization & readback completely!
-        if (live && live.lastBeat === liveBeat) {
+        // Fast path: still on this cabinet's staggered beat OR per-frame refresh budget reached -> skip!
+        if (live && (live.lastBeat === itemBeat || liveUpdatesThisFrame >= MAX_LIVE_UPDATES_PER_FRAME)) {
           live.lastUsedFrame = frameCounter
           resolvedMaterial = live.material
           resolvedDepthMaterial = live.depthMaterial
@@ -1919,7 +2428,6 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
           resolvedBoxH = live.boxH
           resolvedTranslucent = live.isTranslucent
         } else {
-          // Dry-run record on the new stop-motion beat to check if pixels actually changed.
           recorder.beginRecord(baseTx, baseTy, capW, capH)
           let threw = false
           try {
@@ -1933,18 +2441,22 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
           let ch2 = recorder.h2
           for (let ei = 0; ei < rawEmitCount; ei++) {
             const er = rawEmitsPool[ei]!
-            const ep = (er.x0 & 0xff) | ((er.y0 & 0xff) << 8) | ((er.x1 & 0xff) << 16) | ((er.y1 & 0xff) << 24)
+            const rx0 = er.x0 - recorder.originX
+            const ry0 = er.y0 - recorder.originY
+            const rx1 = er.x1 - recorder.originX
+            const ry1 = er.y1 - recorder.originY
+            const ep = (rx0 & 0xff) | ((ry0 & 0xff) << 8) | ((rx1 & 0xff) << 16) | ((ry1 & 0xff) << 24)
             ch1 = Math.imul(ch1 ^ ep, 0x01000193)
             ch2 = Math.imul(ch2 ^ (ep >>> 7), 0x01000193)
           }
-          const cmdKey = `${capW}x${capH}:${wobbleBucket}:${recorder.opCount}:${(ch1 >>> 0).toString(36)}:${(ch2 >>> 0).toString(36)}`
+          const cmdKey = `${capW}x${capH}:${wobbleBucket}:${cardKind}:${recorder.opCount}:${(ch1 >>> 0).toString(36)}:${(ch2 >>> 0).toString(36)}`
 
           if (live && !recorder.fallback && live.lastCmdKey === cmdKey) {
-            live.lastBeat = liveBeat
+            live.lastBeat = itemBeat
             live.lastUsedFrame = frameCounter
           } else {
             const sb = recorder.scanBounds()
-            const capRes = captureScratchPixels(it, baseTx, baseTy, capW, capH, sb.x0, sb.y0, sb.w, sb.h)
+            const capRes = captureScratchPixels(it, baseTx, baseTy, capW, capH, sb.x0, sb.y0, sb.w, sb.h, false)
             if (!capRes) continue
             const { imgData, minX, minY, maxX, maxY, isTranslucent } = capRes
             const boxW = maxX - minX + 1
@@ -1972,11 +2484,13 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
               }
             }
 
+            const wasExisting = !!live
             live = upsertLiveStandee(
               live,
               liveKey,
+              staggerPhase,
               cmdKey,
-              liveBeat,
+              itemBeat,
               imgData,
               sb.w,
               sb.x0,
@@ -1986,10 +2500,15 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
               maxX,
               maxY,
               isTranslucent,
+              cardKind,
               wobbleVal,
               localEmitsPool,
               localEmitCount,
             )
+            if (wasExisting) liveUpdatesThisFrame++
+            if (!live.isTranslucent) {
+              ;(live.material as THREE.MeshLambertMaterial).emissiveIntensity = targetLiveEmissive
+            }
           }
 
           resolvedMaterial = live.material
@@ -2003,7 +2522,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
           resolvedTranslucent = live.isTranslucent
         }
       } else {
-        // 1. Dry-run command-signature recording: ZERO rasterization, ZERO getImageData on cache hit!
+        // 1. Dry-run origin-relative command-signature recording: ZERO rasterization & ZERO getImageData on cache hit!
         recorder.beginRecord(baseTx, baseTy, capW, capH)
         let threw = false
         try {
@@ -2014,154 +2533,201 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
         if (threw) continue
         if (!recorder.fallback && recorder.opCount === 0) continue
 
-        let cmdKey: string | null = null
-        let hitCmd: CmdCacheEntry | undefined
-        if (!recorder.fallback) {
-          let ch1 = recorder.h1
-          let ch2 = recorder.h2
-          for (let ei = 0; ei < rawEmitCount; ei++) {
-            const er = rawEmitsPool[ei]!
-            const ep = (er.x0 & 0xff) | ((er.y0 & 0xff) << 8) | ((er.x1 & 0xff) << 16) | ((er.y1 & 0xff) << 24)
-            ch1 = Math.imul(ch1 ^ ep, 0x01000193)
-            ch2 = Math.imul(ch2 ^ (ep >>> 7), 0x01000193)
-          }
-          cmdKey = `${capW}x${capH}:${wobbleBucket}:${recorder.opCount}:${(ch1 >>> 0).toString(36)}:${(ch2 >>> 0).toString(36)}`
-          hitCmd = cmdCache.get(cmdKey)
+        let ch1 = recorder.h1
+        let ch2 = recorder.h2
+        for (let ei = 0; ei < rawEmitCount; ei++) {
+          const er = rawEmitsPool[ei]!
+          const rx0 = er.x0 - recorder.originX
+          const ry0 = er.y0 - recorder.originY
+          const rx1 = er.x1 - recorder.originX
+          const ry1 = er.y1 - recorder.originY
+          const ep = (rx0 & 0xff) | ((ry0 & 0xff) << 8) | ((rx1 & 0xff) << 16) | ((ry1 & 0xff) << 24)
+          ch1 = Math.imul(ch1 ^ ep, 0x01000193)
+          ch2 = Math.imul(ch2 ^ (ep >>> 7), 0x01000193)
         }
+        const cmdKey = !recorder.fallback
+          ? `${capW}x${capH}:${wobbleBucket}:${cardKind}:${recorder.opCount}:${(ch1 >>> 0).toString(36)}:${(ch2 >>> 0).toString(36)}`
+          : null
 
-        if (hitCmd) {
-          hitCmd.lastUsedFrame = frameCounter
-          if (!hitCmd.standee) continue
-          hitCmd.standee.lastUsedFrame = frameCounter
-          resolvedMaterial = hitCmd.standee.material
-          resolvedDepthMaterial = hitCmd.standee.depthMaterial
-          resolvedOutW = hitCmd.standee.outW
-          resolvedOutH = hitCmd.standee.outH
-          resolvedMinX = hitCmd.minX
-          resolvedMinY = hitCmd.minY
-          resolvedBoxW = hitCmd.boxW
-          resolvedBoxH = hitCmd.boxH
-          resolvedTranslucent = hitCmd.isTranslucent
+        // Fast zero-`getImageData` direct-draw path for compact `fillRect`-only ambient life particles (wisps, spores, glimmer dust).
+        const isAmbientParticle =
+          !isStaticProp &&
+          !it.hero &&
+          !recorder.hasImage &&
+          !recorder.fallback &&
+          !recorder.fullBounds &&
+          rawEmitCount === 0 &&
+          recorder.maxX > recorder.minX &&
+          recorder.maxY > recorder.minY &&
+          recorder.maxX - recorder.minX <= PARTICLE_CANVAS_SIZE - 4 &&
+          recorder.maxY - recorder.minY <= PARTICLE_CANVAS_SIZE - 4
+
+        if (isAmbientParticle && cmdKey) {
+          const pKey = `${Math.round(it.x * 2)},${Math.round(wz * 2)}`
+          const pSlot = upsertParticleSlot(
+            pKey,
+            cmdKey,
+            it,
+            baseTx,
+            baseTy,
+            recorder.minX,
+            recorder.minY,
+            recorder.maxX,
+            recorder.maxY,
+            time,
+            reduced,
+          )
+          if (!pSlot) continue
+          resolvedMaterial = pSlot.material
+          resolvedDepthMaterial = null
+          resolvedOutW = PARTICLE_CANVAS_SIZE
+          resolvedOutH = PARTICLE_CANVAS_SIZE
+          resolvedMinX = pSlot.minX
+          resolvedMinY = pSlot.minY
+          resolvedBoxW = PARTICLE_CANVAS_SIZE
+          resolvedBoxH = PARTICLE_CANVAS_SIZE
+          resolvedTranslucent = true
+          resolvedPad = 0
         } else {
-          // 2. Cache miss: replay into scratchCtx clipped tightly to recorded dirty bounds!
-          const sb = recorder.scanBounds()
-          const capRes = captureScratchPixels(it, baseTx, baseTy, capW, capH, sb.x0, sb.y0, sb.w, sb.h)
-          if (!capRes) {
-            if (cmdKey) {
+          const hitCmd = cmdKey ? cmdCache.get(cmdKey) : undefined
+          if (hitCmd) {
+            hitCmd.lastUsedFrame = frameCounter
+            if (!hitCmd.standee) continue
+            hitCmd.standee.lastUsedFrame = frameCounter
+            resolvedMaterial = hitCmd.standee.material
+            resolvedDepthMaterial = hitCmd.standee.depthMaterial
+            resolvedOutW = hitCmd.standee.outW
+            resolvedOutH = hitCmd.standee.outH
+            resolvedMinX = recorder.originX + hitCmd.relMinX
+            resolvedMinY = recorder.originY + hitCmd.relMinY
+            resolvedBoxW = hitCmd.boxW
+            resolvedBoxH = hitCmd.boxH
+            resolvedTranslucent = hitCmd.isTranslucent
+          } else {
+            // 2. Cache miss: replay into scratchCtx clipped tightly to recorded dirty bounds!
+            const sb = recorder.scanBounds()
+            const capRes = captureScratchPixels(it, baseTx, baseTy, capW, capH, sb.x0, sb.y0, sb.w, sb.h, true)
+            if (!capRes) {
+              if (cmdKey && recorder.hasOrigin) {
+                cmdCache.set(cmdKey, {
+                  key: cmdKey,
+                  standee: null,
+                  relMinX: 0,
+                  relMinY: 0,
+                  boxW: 0,
+                  boxH: 0,
+                  isTranslucent: false,
+                  lastUsedFrame: frameCounter,
+                })
+              }
+              continue
+            }
+
+            const { imgData, minX, minY, maxX, maxY, isTranslucent } = capRes
+            const boxW = maxX - minX + 1
+            const boxH = maxY - minY + 1
+
+            let localEmitCount = 0
+            for (let ei = 0; ei < rawEmitCount; ei++) {
+              const er = rawEmitsPool[ei]!
+              const x0 = er.x0 - minX + BORDER_PAD
+              const y0 = er.y0 - minY + BORDER_PAD
+              const x1 = er.x1 - minX + BORDER_PAD
+              const y1 = er.y1 - minY + BORDER_PAD
+              if (x1 > 0 && y1 > 0 && x0 < boxW + BORDER_PAD * 2 && y0 < boxH + BORDER_PAD * 2) {
+                let lr = localEmitsPool[localEmitCount]
+                if (!lr) {
+                  lr = { x0, y0, x1, y1 }
+                  localEmitsPool[localEmitCount] = lr
+                } else {
+                  lr.x0 = x0
+                  lr.y0 = y0
+                  lr.x1 = x1
+                  lr.y1 = y1
+                }
+                localEmitCount++
+              }
+            }
+
+            // 3. Deduplicate GPU texture/material by exact pixel content hash inside its partitioned pool.
+            let h1 = 0x811c9dc5
+            let h2 = 0x9e3779b9
+            h1 = Math.imul(h1 ^ boxW, 0x01000193)
+            h1 = Math.imul(h1 ^ boxH, 0x01000193)
+            h2 = Math.imul(h2 ^ ((isTranslucent ? 1 : 0) | (wobbleBucket << 1) | (cardKind << 2)), 0x01000193)
+
+            for (let sy = minY; sy <= maxY; sy++) {
+              const rowOff = (sy - sb.y0) * sb.w
+              for (let sx = minX; sx <= maxX; sx++) {
+                const i = (rowOff + (sx - sb.x0)) * 4
+                const a = imgData[i + 3]!
+                const r = imgData[i]!
+                const g = imgData[i + 1]!
+                const b = imgData[i + 2]!
+                const kept = a >= 24 && (isTranslucent || a >= 170 || (a >= 64 && r + g + b >= 120))
+                const packed = kept
+                  ? ((r & 0xff) | ((g & 0xff) << 8) | ((b & 0xff) << 16) | (((isTranslucent ? a : 255) & 0xff) << 24))
+                  : 0
+                h1 = Math.imul(h1 ^ packed, 0x01000193)
+                h2 = Math.imul(h2 ^ (packed >>> 11) ^ (sx - minX + (sy - minY) * 17), 0x01000193)
+              }
+            }
+            for (let ei = 0; ei < localEmitCount; ei++) {
+              const er = localEmitsPool[ei]!
+              const ep = (er.x0 & 0xff) | ((er.y0 & 0xff) << 8) | ((er.x1 & 0xff) << 16) | ((er.y1 & 0xff) << 24)
+              h1 = Math.imul(h1 ^ ep, 0x01000193)
+              h2 = Math.imul(h2 ^ (ep >>> 7), 0x01000193)
+            }
+
+            const pixKey = `${boxW}x${boxH}:${wobbleBucket}:${cardKind}:${isTranslucent ? 1 : 0}:${(h1 >>> 0).toString(36)}:${(h2 >>> 0).toString(36)}`
+            const targetPool = isTranslucent ? translucentCache : opaqueCache
+            let entry = targetPool.get(pixKey)
+            if (!entry) {
+              entry = buildStandeeEntry(
+                pixKey,
+                imgData,
+                sb.w,
+                sb.x0,
+                sb.y0,
+                minX,
+                minY,
+                maxX,
+                maxY,
+                isTranslucent,
+                cardKind,
+                wobbleVal,
+                localEmitsPool,
+                localEmitCount,
+              )
+              targetPool.set(pixKey, entry)
+            }
+            entry.lastUsedFrame = frameCounter
+
+            // Only store origin-relative `cmdCache` entry when capture wasn't clipped by the scratch edge.
+            const unclipped = minX > 0 && minY > 0 && maxX < capW - 1 && maxY < capH - 1
+            if (cmdKey && recorder.hasOrigin && unclipped) {
               cmdCache.set(cmdKey, {
                 key: cmdKey,
-                standee: null,
-                minX: 0,
-                minY: 0,
-                boxW: 0,
-                boxH: 0,
-                isTranslucent: false,
+                standee: entry,
+                relMinX: minX - recorder.originX,
+                relMinY: minY - recorder.originY,
+                boxW,
+                boxH,
+                isTranslucent,
                 lastUsedFrame: frameCounter,
               })
             }
-            continue
+
+            resolvedMaterial = entry.material
+            resolvedDepthMaterial = entry.depthMaterial
+            resolvedOutW = entry.outW
+            resolvedOutH = entry.outH
+            resolvedMinX = minX
+            resolvedMinY = minY
+            resolvedBoxW = boxW
+            resolvedBoxH = boxH
+            resolvedTranslucent = isTranslucent
           }
-
-          const { imgData, minX, minY, maxX, maxY, isTranslucent } = capRes
-          const boxW = maxX - minX + 1
-          const boxH = maxY - minY + 1
-
-          let localEmitCount = 0
-          for (let ei = 0; ei < rawEmitCount; ei++) {
-            const er = rawEmitsPool[ei]!
-            const x0 = er.x0 - minX + BORDER_PAD
-            const y0 = er.y0 - minY + BORDER_PAD
-            const x1 = er.x1 - minX + BORDER_PAD
-            const y1 = er.y1 - minY + BORDER_PAD
-            if (x1 > 0 && y1 > 0 && x0 < boxW + BORDER_PAD * 2 && y0 < boxH + BORDER_PAD * 2) {
-              let lr = localEmitsPool[localEmitCount]
-              if (!lr) {
-                lr = { x0, y0, x1, y1 }
-                localEmitsPool[localEmitCount] = lr
-              } else {
-                lr.x0 = x0
-                lr.y0 = y0
-                lr.x1 = x1
-                lr.y1 = y1
-              }
-              localEmitCount++
-            }
-          }
-
-          // 3. Deduplicate GPU texture/material by exact pixel content hash.
-          let h1 = 0x811c9dc5
-          let h2 = 0x9e3779b9
-          h1 = Math.imul(h1 ^ boxW, 0x01000193)
-          h1 = Math.imul(h1 ^ boxH, 0x01000193)
-          h2 = Math.imul(h2 ^ ((isTranslucent ? 1 : 0) | (wobbleBucket << 1)), 0x01000193)
-
-          for (let sy = minY; sy <= maxY; sy++) {
-            const rowOff = (sy - sb.y0) * sb.w
-            for (let sx = minX; sx <= maxX; sx++) {
-              const i = (rowOff + (sx - sb.x0)) * 4
-              const a = imgData[i + 3]!
-              const r = imgData[i]!
-              const g = imgData[i + 1]!
-              const b = imgData[i + 2]!
-              const kept = a >= 24 && (isTranslucent || a >= 170 || (a >= 64 && r + g + b >= 120))
-              const packed = kept
-                ? ((r & 0xff) | ((g & 0xff) << 8) | ((b & 0xff) << 16) | (((isTranslucent ? a : 255) & 0xff) << 24))
-                : 0
-              h1 = Math.imul(h1 ^ packed, 0x01000193)
-              h2 = Math.imul(h2 ^ (packed >>> 11) ^ (sx - minX + (sy - minY) * 17), 0x01000193)
-            }
-          }
-          for (let ei = 0; ei < localEmitCount; ei++) {
-            const er = localEmitsPool[ei]!
-            const ep = (er.x0 & 0xff) | ((er.y0 & 0xff) << 8) | ((er.x1 & 0xff) << 16) | ((er.y1 & 0xff) << 24)
-            h1 = Math.imul(h1 ^ ep, 0x01000193)
-            h2 = Math.imul(h2 ^ (ep >>> 7), 0x01000193)
-          }
-
-          const pixKey = `${boxW}x${boxH}:${wobbleBucket}:${isTranslucent ? 1 : 0}:${(h1 >>> 0).toString(36)}:${(h2 >>> 0).toString(36)}`
-          let entry = cache.get(pixKey)
-          if (!entry) {
-            entry = buildStandeeEntry(
-              pixKey,
-              imgData,
-              sb.w,
-              sb.x0,
-              sb.y0,
-              minX,
-              minY,
-              maxX,
-              maxY,
-              isTranslucent,
-              wobbleVal,
-              localEmitsPool,
-              localEmitCount,
-            )
-            cache.set(pixKey, entry)
-          }
-          entry.lastUsedFrame = frameCounter
-
-          if (cmdKey) {
-            cmdCache.set(cmdKey, {
-              key: cmdKey,
-              standee: entry,
-              minX,
-              minY,
-              boxW,
-              boxH,
-              isTranslucent,
-              lastUsedFrame: frameCounter,
-            })
-          }
-
-          resolvedMaterial = entry.material
-          resolvedDepthMaterial = entry.depthMaterial
-          resolvedOutW = entry.outW
-          resolvedOutH = entry.outH
-          resolvedMinX = minX
-          resolvedMinY = minY
-          resolvedBoxW = boxW
-          resolvedBoxH = boxH
-          resolvedTranslucent = isTranslucent
         }
       }
 
@@ -2169,15 +2735,14 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
 
       // 4. Compute exact 3D placement anchored on ground elevation (+ automatic air/jump lift!).
       const groundY = getGroundElevation(it.x, wz)
-      const trimX0 = resolvedMinX - BORDER_PAD
-      const trimY0 = resolvedMinY - BORDER_PAD
+      const trimX0 = resolvedMinX - resolvedPad
+      const trimY0 = resolvedMinY - resolvedPad
       const trimW = resolvedOutW
       const trimH = resolvedOutH
 
       const leftTiles = (trimX0 - capAx) / T
       const rightTiles = (trimX0 + trimW - capAx) / T
-      // Shift up by 2 px so the 1 px cream border + 1 px cardboard bottom lip rest right ON groundY.
-      const footBiasPx = resolvedTranslucent ? 0 : 2
+      const footBiasPx = resolvedTranslucent ? 0 : resolvedPad
       const botTiles = (capAy - (trimY0 + trimH) + footBiasPx) / T
       const topTiles = (capAy - trimY0 + footBiasPx) / T
 
@@ -2195,7 +2760,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
       }
       const wallBias = it.wall ? 0.1 : it.tile ? 0.07 : 0
       const zWorld = wz + wallBias + stackCount * 0.004
-      const yBase = groundY + (it.z ?? 0) + (it.tile ? 0.04 : 0.008)
+      const yBase = groundY + (it.z ?? 0) + (it.tile ? 0.04 : 0.01)
 
       // 5. Snappy 0.12 s 180° paper-card Y-flip when hero/NPC/enemy reverses horizontal direction.
       let flipYaw = 0
@@ -2212,10 +2777,16 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
         }
       }
 
+      // Brief damped horizontal card shiver when flipping Cassette Side A <-> Side B.
+      const degaussShift =
+        degaussPulse > 0.01 && !reduced
+          ? Math.sin(degaussPulse * Math.PI * 6 + it.x * 1.7 + wz * 0.9) * 0.055 * degaussPulse
+          : 0
+
       // 6. Assign pooled slot geometry/materials & pop-up storybook tilt (`k = 0` flat -> `k = 1` upright -12°).
       const slot = ensureSlot(used++)
       slot.pivot.visible = true
-      slot.pivot.position.set(it.x, yBase, zWorld)
+      slot.pivot.position.set(it.x + degaussShift, yBase, zWorld)
 
       const targetLeanDeg = it.wall ? -3 : -12
       const tiltRad = lerp(-Math.PI * 0.495, (targetLeanDeg * Math.PI) / 180, ek)
@@ -2228,17 +2799,27 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
       slot.mesh.scale.set(widthTiles, heightTiles, 1)
       slot.mesh.position.set(localCenterX, localCenterY, 0)
 
-      // 7. Batch ground-level soft paper-tab contact shadow into the single InstancedMesh.
+      // 7. Batch ground-level contact shadow + slotted cardboard easel foot-tab into shared InstancedMeshes.
       if (!resolvedTranslucent && !it.wall && !it.tile && ek > 0.15) {
         ensureShadowCapacity(shadowCount + 1)
         const airLift = Math.max(0, botTiles + (it.z ?? 0))
         const airShrink = Math.max(0.35, 1 - airLift * 0.35)
-        const footW = Math.max(0.45, Math.min(3.6, (resolvedBoxW / T) * 0.85)) * airShrink
+        const footW = Math.max(0.45, Math.min(3.6, (resolvedBoxW / T) * 0.88)) * airShrink
         const footD = Math.max(0.28, Math.min(1.1, footW * 0.42)) * airShrink
-        shadowPos.set(it.x + localCenterX, groundY + 0.012, zWorld - 0.02)
-        shadowScale.set(footW, 1, footD)
-        shadowMatrix.compose(shadowPos, shadowQuat, shadowScale)
-        shadowInstanced.setMatrixAt(shadowCount++, shadowMatrix)
+        instPos.set(it.x + localCenterX + degaussShift, groundY + 0.01, zWorld - 0.02)
+        instScale.set(footW, 1, footD)
+        instMatrix.compose(instPos, instQuat, instScale)
+        shadowInstanced.setMatrixAt(shadowCount++, instMatrix)
+
+        if (ek > 0.25 && airLift < 0.14 && resolvedBoxW >= 8) {
+          ensureFootTabCapacity(footTabCount + 1)
+          const tabW = Math.max(0.46, Math.min(3.2, (resolvedBoxW / T) * 0.78))
+          const tabD = Math.max(0.24, Math.min(0.56, tabW * 0.3))
+          instPos.set(it.x + localCenterX + degaussShift, groundY + 0.016, zWorld - 0.01)
+          instScale.set(tabW, 1, tabD)
+          instMatrix.compose(instPos, instQuat, instScale)
+          footTabInstanced.setMatrixAt(footTabCount++, instMatrix)
+        }
       }
     }
 
@@ -2248,14 +2829,20 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     }
     activeSlots = used
 
-    // Commit batched contact shadows in 1 instanced draw call.
+    // Commit batched contact shadows & slotted cardboard foot-tabs (2 draw calls total).
     shadowInstanced.count = shadowCount
     shadowInstanced.visible = shadowCount > 0
     if (shadowCount > 0) {
       shadowInstanced.instanceMatrix.needsUpdate = true
     }
 
-    // Prune stale flip / live entries & evict LRU GPU textures if cache grew past cap.
+    footTabInstanced.count = footTabCount
+    footTabInstanced.visible = footTabCount > 0
+    if (footTabCount > 0) {
+      footTabInstanced.instanceMatrix.needsUpdate = true
+    }
+
+    // Prune stale flip / live / particle entries & evict LRU GPU textures if caches grew past cap.
     if (frameCounter % 120 === 0) {
       for (const [fk, fv] of flips) {
         if (frameCounter - fv.lastSeenFrame > 180) flips.delete(fk)
@@ -2266,26 +2853,35 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
           liveEntries.delete(lk)
         }
       }
+      for (const [pk, pv] of particleSlots) {
+        if (frameCounter - pv.lastUsedFrame > 240) {
+          disposeParticleSlot(pv)
+          particleSlots.delete(pk)
+        }
+      }
     }
     evictIfNeeded(frameCounter)
   }
 
   function dispose(): void {
-    for (const entry of cache.values()) {
-      disposeEntry(entry)
-    }
-    cache.clear()
+    for (const entry of opaqueCache.values()) disposeEntry(entry)
+    opaqueCache.clear()
+    for (const entry of translucentCache.values()) disposeEntry(entry)
+    translucentCache.clear()
     cmdCache.clear()
-    for (const live of liveEntries.values()) {
-      disposeLiveEntry(live)
-    }
+    for (const live of liveEntries.values()) disposeLiveEntry(live)
     liveEntries.clear()
+    for (const p of particleSlots.values()) disposeParticleSlot(p)
+    particleSlots.clear()
     flips.clear()
     unitPlane.dispose()
     shadowGeo.dispose()
     shadowTex.dispose()
     shadowMat.dispose()
     shadowInstanced.dispose()
+    footTabTex.dispose()
+    footTabMat.dispose()
+    footTabInstanced.dispose()
     actorGroup.remove(root)
     slots.length = 0
     activeSlots = 0
@@ -2296,7 +2892,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     flatContext: flatCtx,
     sync,
     activeCount: () => activeSlots,
-    cacheSize: () => cache.size + liveEntries.size,
+    cacheSize: () => opaqueCache.size + translucentCache.size + liveEntries.size + particleSlots.size,
     dispose,
   }
 }

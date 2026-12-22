@@ -162,41 +162,74 @@ const contacts = urlExits.filter(e => e.look === 'terminal')
   overflow: hidden;
 }
 
-.portal-hint {
+.portal-landing .portal-hint,
+.portal-landing .zelda-canvas.px16 ~ .portal-hint {
   position: absolute;
   left: 50%;
   bottom: calc(28px + var(--app-safe-bottom, 0px));
   z-index: 4;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 24px);
   margin: 0;
-  padding: 0.7em 1.1em;
+  padding: 13px 18px 10px;
   transform: translateX(-50%);
   white-space: nowrap;
+  text-align: center;
   pointer-events: none;
-  /* Neon Shrine's dialog box and letters (.px-box in themes/base/pixel/pixel.css). */
+  /* Craft-Paper Cassette J-Card pill matching corner.ts (PAPER_CORNER_COLORS). */
   font: 400 16px/20px var(--font-pixel);
   -webkit-font-smoothing: none;
   text-transform: uppercase;
-  color: var(--portal-accent);
-  text-shadow: 2px 2px 0 #0b0616;
-  background: rgba(11, 6, 22, 0.88);
-  box-shadow: 0 -2px 0 0 #2ff3ff, 0 2px 0 0 #2ff3ff, -2px 0 0 0 #2ff3ff, 2px 0 0 0 #2ff3ff;
+  letter-spacing: 0.03em;
+  color: #26182c;
+  text-shadow: 0 1px 0 rgba(255, 246, 229, 0.72);
+  border: 0;
+  border-image: none;
+  border-radius: 0;
+  background: linear-gradient(180deg, #e08a4c 0 4px, #c8b28e 4px 5px, #f6efe2 5px 52%, #e8d8bc 100%);
+  box-shadow:
+    0 -2px 0 0 #26182c,
+    0 2px 0 0 #26182c,
+    -2px 0 0 0 #26182c,
+    2px 0 0 0 #26182c,
+    0 4px 0 0 #d8c3a2,
+    0 6px 0 0 #26182c,
+    -2px 4px 0 0 #26182c,
+    2px 4px 0 0 #26182c,
+    0 10px 18px rgba(24, 12, 32, 0.36);
   opacity: 0;
   animation: portal-hint-in 0.6s ease 0.8s forwards;
   transition: opacity 0.5s ease;
 }
 
+@media (max-width: 560px) {
+  .portal-landing .portal-hint,
+  .portal-landing .zelda-canvas.px16 ~ .portal-hint {
+    white-space: normal;
+    text-wrap: balance;
+    font-size: 14px;
+    line-height: 18px;
+  }
+}
+
 /* On touch it is at the top, clear of the stick's side and the buttons: under the corner and the tag that hangs from it;
    on its side, between the hearts and the corner, which leave the middle free. */
-.portal-hint--touch {
+.portal-landing .portal-hint.portal-hint--touch,
+.portal-landing .zelda-canvas.px16 ~ .portal-hint.portal-hint--touch {
   top: calc(env(safe-area-inset-top, 0px) + 160px);
   bottom: auto;
 }
 
 @media (orientation: landscape) {
-  .portal-hint--touch { top: calc(env(safe-area-inset-top, 0px) + 56px); }
+  .portal-landing .portal-hint.portal-hint--touch,
+  .portal-landing .zelda-canvas.px16 ~ .portal-hint.portal-hint--touch {
+    top: calc(env(safe-area-inset-top, 0px) + 56px);
+  }
 }
 
-.portal-hint--gone {
+.portal-landing .portal-hint.portal-hint--gone,
+.portal-landing .zelda-canvas.px16 ~ .portal-hint.portal-hint--gone {
   animation: none;
   opacity: 0;
 }
@@ -206,7 +239,8 @@ const contacts = urlExits.filter(e => e.look === 'terminal')
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .portal-hint { animation-duration: 0s; }
+  .portal-landing .portal-hint,
+  .portal-landing .zelda-canvas.px16 ~ .portal-hint { animation-duration: 0s; }
 }
 
 /* The ending panel, centred over the world; only the world takes taps. */

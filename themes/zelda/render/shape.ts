@@ -1,25 +1,11 @@
 /**
  * What a tile is, once the world gets depth. Pure: reads tile chars only.
  *
- * The classic art is drawn three-quarters from above: of a wall you see the
- * top, and on its southern row the face. The isometric view takes that at
- * its word. Each tile's own picture is used exactly once:
- *
- * - 'flat'  lies on the ground (floors, paths, water, rugs);
- * - 'top'   is the top of a mass, `h` px up. The art draws it `f` rows north
- *           of where it stands (the face rows take that room), so its
- *           footprint is `f` rows south of the tile;
- * - 'face'  is a vertical face, standing on the south edge of the mass's
- *           bottom row; `d` is how many face rows lie below it (a house has
- *           two: the window row above the foot);
- * - 'card'  is a thing that stands on its tile and faces the viewer (a pot,
- *           a lamp post, a lone tree).
- *
- * With every height at zero these fall back onto the classic picture pixel
- * for pixel, which is what lets one view turn into the other.
+ * Used by the 2D fallback shadow caster (`shade.ts`) to know which tiles are
+ * raised masses (`top` / `face`) and which stand alone (`card`).
  */
-import type { MapKind, TileChar } from '../../types'
-import { isViewBlock } from '../../world/tiles'
+import type { MapKind, TileChar } from '../types'
+import { isViewBlock } from '../world/tiles'
 
 export type At = (dx: number, dy: number) => TileChar
 
@@ -57,8 +43,7 @@ const RUNS = new Set<TileChar>(['F', '¤', 'n', 'w', '(', '[', 'q', 'l'])
 /**
  * The shape of tile `t`. `own`: an exit draws this tile itself (a cabinet, a
  * kiosk), so the tile is bare ground. `raised`: a block that goes up and down (a crystal block, a view block) is
- * up. Which are is asked tile by tile (`raised`, `blockUp`); a view block that is up is a low block of its own
- * (`view.ts`), its shape here a card's.
+ * up.
  */
 export function shapeOf(t: TileChar, kind: MapKind, at: At, own = false, raised = false): Shape {
   if (own) return FLAT
@@ -66,12 +51,10 @@ export function shapeOf(t: TileChar, kind: MapKind, at: At, own = false, raised 
     const below = at(0, 1)
     const face = !isWall(below) && !(kind === 'dungeon' && (below === 'L' || below === 'K'))
     if (face) return FACE0
-    // Over a door that lies flat (one in a side wall): a top here would stand on the door's other tile.
     if (isDoor(below)) {
       const under = at(0, 2)
       if (kind === 'overworld' || isWall(under) || isDoor(under)) return FLAT
     }
-    // A wall with floor to its west would stand in front of that floor: leave it down, like a cut-away room.
     if (kind !== 'overworld') {
       const west = at(-1, 0)
       if (!isWall(west) && !isDoor(west)) return FLAT

@@ -19,7 +19,7 @@ async function bundle(contents, resolveDir = root, plugins = []) {
   const out = await esbuild.build({
     stdin: { contents, resolveDir, loader: 'ts' },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', plugins,
-    mainFields: ['module', 'main'], external: ['./render/iso/view', './render/paper/view'],
+    mainFields: ['module', 'main'], external: ['./render/paper/view'],
   })
   return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
 }
@@ -262,10 +262,10 @@ test('the KEYS page lays out on every screen, and the play picture names no key 
     Z.drawHud(nowhere(), s, 320, 0, false, hud.skin, Z.WORLD)
     assert.ok(hud.said.length && hud.said.every(t => /^\d+$/.test(t)), `the HUD says ${hud.said}`)
   } finally { globalThis.document = had }
-  for (const chart of [true, false]) for (const e of [0, 1]) {
-    const parts = Z.cornerParts({ chart, e, pinned: null, tag: 'ESC: MENU' })
+  for (const chart of [true, false]) {
+    const parts = Z.cornerParts({ chart, pinned: null, tag: 'ESC: MENU' })
     assert.ok(!('keyM' in parts) && !('keyV' in parts))
-    if (chart) assert.equal(parts.tag.y, parts.frame.y + parts.frame.h + 2)
+    if (chart) assert.equal(parts.tag.y, parts.frame.y + parts.frame.h + 4)
     assert.ok(parts.tag.x >= 0)
   }
   const exit = s.map.exits.find(x => x.label)

@@ -29,29 +29,25 @@ before(async () => {
     write: false,
     platform: 'neutral',
     logLevel: 'error',
-    external: ['./render/iso/view', './render/paper/view'],
+    external: ['./render/paper/view'],
   })
   M = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
 })
 
 describe('paper view registry & params', () => {
-  it('registers paper as the default view and cycles cleanly through classic, iso, and paper', () => {
+  it('registers paper as the single unified default view and falls back retired view ids to paper', () => {
     assert.equal(M.isEngineId('paper'), true)
+    assert.equal(M.isEngineId('classic'), false)
+    assert.equal(M.isEngineId('iso'), false)
     assert.equal(M.DEFAULT_VIEW, 'paper')
     assert.equal(M.startView(null, null), 'paper')
-    assert.equal(M.startView('classic', 'paper'), 'classic')
-    assert.equal(M.startView('paper', 'classic'), 'paper')
+    assert.equal(M.startView('classic', 'paper'), 'paper')
+    assert.equal(M.startView('iso', 'classic'), 'paper')
+    assert.equal(M.startView('paper', null), 'paper')
     assert.equal(typeof M.ENGINE_LOADERS.paper, 'function')
     assert.equal(M.viewName('paper'), 'PAPER')
-
-    const seen = []
-    let id = 'paper'
-    for (let i = 0; i < M.viewList().length; i++) {
-      seen.push(id)
-      id = M.nextView(id)
-    }
-    assert.equal(id, 'paper')
-    assert.ok(seen.includes('classic') && seen.includes('iso') && seen.includes('paper'), `cycle missing a built-in view: ${seen.join(', ')}`)
+    assert.deepEqual(M.viewList().map(v => v.id), ['paper'])
+    assert.equal(M.nextView('paper'), 'paper')
   })
 
   it('exposes bounded paper stage & glass params with scanlines off by default', () => {

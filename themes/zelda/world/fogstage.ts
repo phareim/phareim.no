@@ -17,7 +17,7 @@
  */
 import type { AreaIntro, EntDef, IsoLandmark, MapDef, Mark, TalkBranch } from '../types'
 import { gateHome } from './gates'
-import { at, BLIMP, bob, COTTAGE, cycle, lantern, light, POSTER, prop, SPOT } from './scenery'
+import { at, lantern, prop } from './scenery'
 
 type Npc = Extract<EntDef, { t: 'npc' }>
 const npc = (id: string, look: Npc['look'], talk: TalkBranch[], more: Partial<Npc> = {}): Mark => ({ ent: { t: 'npc', id, look, talk, ...more } })
@@ -26,12 +26,10 @@ const sign = (...lines: string[]): Mark => ({ tile: 'S', ent: { t: 'sign', lines
 /** Fogstage's first-visit words, on the Ticket Hill: once. */
 const INTRO: AreaIntro = { lines: ['(A SPOTLIGHT SWINGS OVER THE FOG, FINDS YOU, WAITS, AND MOVES ON.)'], who: null, flag: 'realm:fogstage' }
 
-/** A stage spotlight on its stand, its head turned `dir` eighths of a turn from east, its beam swinging over the fog. */
-const spot = (dir: number, x: number, y: number): IsoLandmark => prop(`fogstage_spotlight_${dir}`, x + 0.5, y + 0.6, { lights: SPOT, ...at(x, y) })
-/** A house of the Ticket Hill on its 3×3 of H: a narrow painted house behind a stage-flat false front, its marquee bulbs always lit, its windows lit after dusk. */
-const house = (x: number, y: number): IsoLandmark => prop('fogstage_house', x + 1.5, y + 1.5, { night: 'fogstage_house_night', cover: { x, y, w: 3, h: 3 }, shadow: { tall: 1.8, wide: 1.2, deep: 1.25 }, lights: COTTAGE })
-/** A painted flat standing in the fog, its two tiles of 'F' at (x, y) under it. */
-const flat = (x: number, y: number): IsoLandmark => prop('fogstage_flat', x + 1, y + 0.75, { cover: { x, y, w: 2, h: 1 }, shadow: { tall: 1.15, wide: 0.7, deep: 0.06 } })
+/** A stage spotlight on its stand, solid where it stands. */
+const spot = (dir: number, x: number, y: number): IsoLandmark => prop(`fogstage_spotlight_${dir}`, x + 0.5, y + 0.6, at(x, y))
+/** A painted flat standing in the fog (anchor for `render/life/paperunderstudy.ts`). */
+const flat = (x: number, y: number): IsoLandmark => prop('fogstage_flat', x + 1, y + 0.75)
 
 export const FOGSTAGE: MapDef = {
   id: 'fogstage',
@@ -116,19 +114,10 @@ export const FOGSTAGE: MapDef = {
     'trap': { x: 49.5, y: 17.5, dir: 'down' },
   },
   isoLandmarks: [
-    prop('gate_fogstage_ew_off', 83.5, 20.5, { night: 'gate_fogstage_ew_on', shadow: { tall: 1.6, wide: 0.35, deep: 1.2 } }),
-    // The Ticket Hill's houses, up the hill either side of its road.
-    house(66, 14), house(73, 14), house(77, 16), house(66, 23), house(75, 23),
-    prop('camp_fire', 70.1, 24.5, { motion: cycle(4, 5), light: { r: 2.2, tone: 'gold', a: 0.6 } }),
-    prop('camp_log', 69.6, 25.3),
-    prop('camp_log', 70.8, 25.2),
-    prop('camp_tripod', 70.1, 24.5),
     spot(4, 65, 18),
     spot(5, 69, 13),
     spot(7, 76, 13),
     spot(3, 66, 26),
-    prop('fogstage_poster_3', 65.5, 22.6, { lights: [light('pink', 1.5, 0.6, { z: 0.6, dy: 0.3 })] }),
-    prop('camp_board_open', 79.6, 19.4),
     prop('fogstage_sandbags', 78.6, 25.4, at(78, 25)),
     prop('fogstage_sandbags', 69.6, 15.4, at(69, 15)),
     flat(45, 14),
@@ -138,24 +127,12 @@ export const FOGSTAGE: MapDef = {
     prop('speaker', 54.5, 16.5, at(54, 16)),
     spot(7, 43, 18),
     spot(5, 55, 19),
-    prop('camp_log', 45.6, 22.7),
-    prop('camp_log', 47.4, 22.6),
-    prop('camp_log', 51.6, 22.7),
-    prop('camp_log', 53.4, 22.6),
-    prop('camp_log', 46.5, 24.0),
-    prop('camp_log', 48.6, 23.9),
-    prop('camp_log', 50.4, 24.0),
-    prop('camp_log', 52.5, 23.9),
-    prop('fogstage_poster_5', 41.5, 19.6, { lights: [light('pink', 1.5, 0.6, { z: 0.6, dy: 0.3 })] }),
-    prop('fogstage_raincheck', 12.5, 17.4, { motion: bob, shadow: { tall: 1.7, wide: 1.5, deep: 0.6 }, lights: BLIMP }),
-    prop('fogstage_gangway', 12.5, 18.6),
-    prop('mast', 17.5, 17.5, { night: 'mast_on', ...at(17, 17) }),
+    prop('fogstage_raincheck', 12.5, 17.4),
+    prop('mast', 17.5, 17.5, at(17, 17)),
     prop('tent', 9.5, 16.5, at(9, 16)),
     spot(3, 19, 16),
     spot(1, 9, 24),
-    prop('fogstage_poster_2', 15.9, 19.6, { lit: { flag: 'q.act.done', art: 'fogstage_poster_7' }, lights: POSTER }),
-    prop('fogstage_poster_0', 27.5, 19.6, { lit: { flag: 'q.map.p2', art: 'fogstage_poster_1' }, lights: POSTER }),
-    prop('tank', 67.5, 33.5, { motion: cycle(2, 2), ...at(67, 33) }),
+    prop('tank', 67.5, 33.5, at(67, 33)),
     flat(60, 29),
     flat(47, 40),
     flat(36, 24),
@@ -168,7 +145,6 @@ export const FOGSTAGE: MapDef = {
     flat(73, 39),
     flat(77, 39),
     prop('fogstage_sandbags', 76.1, 40.4, at(76, 40)),
-    prop('fogstage_poster_6', 75.5, 38.6, { lights: [light('pink', 1.5, 0.6, { z: 0.6, dy: 0.3 })] }),
     lantern('gold', 81.5, 21.5),
     lantern('gold', 80.5, 19.5),
     lantern('pink', 57.5, 22.5),

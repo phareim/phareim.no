@@ -26,7 +26,7 @@ import { NO_INPUT, type GameState, type Input } from '../zelda/types'
 import { createRenderer, type FrameUI, type Renderer, type ViewFactory } from '../zelda/render/renderer'
 import { ENGINE_LOADERS, VIEWS } from '../zelda/views'
 import { ENGINES, isEngineId, type EngineId } from '../zelda/viewParams'
-import { turnMove } from '../zelda/render/iso/project'
+import { turnMove } from '../zelda/render/turn'
 import { STRIP_TIME } from '../zelda/render/hud'
 import { STAGE_SCENES, stageScene } from './scenes'
 
@@ -44,7 +44,7 @@ let lastT = 0
 let alive = false
 let observer: ResizeObserver | null = null
 /** What the studio last asked for. */
-let shown = { scene: '', gear: true, hud: 'play', engine: 'classic' as EngineId }
+let shown = { scene: '', gear: true, hud: 'play', engine: 'paper' as EngineId }
 let ask = 0
 const keys = new Set<string>()
 let aPress = false
@@ -92,7 +92,7 @@ function setHud(hud: unknown) {
 async function setView(view: unknown, instant = true) {
   if (!renderer) return
   const v = (view && typeof view === 'object' ? view : {}) as { engine?: unknown; params?: unknown; name?: unknown; tag?: unknown }
-  const engine: EngineId = isEngineId(v.engine) ? v.engine : 'classic'
+  const engine: EngineId = isEngineId(v.engine) ? v.engine : 'paper'
   const mine = ++ask
   const load = ENGINE_LOADERS[engine]
   if (load && !renderer.hasView(engine)) {
@@ -146,8 +146,8 @@ function onMessage(e: MessageEvent) {
       break
     }
     case 'replay':
-      // The turn from the classic picture into the view, to look at.
-      if (renderer && shown.engine !== 'classic') { renderer.setView('classic', true); renderer.setView(shown.engine, false) }
+      // Re-enter Paper Theatre from the 2D fallback, to inspect its transition.
+      if (renderer) { renderer.setView('classic', true); renderer.setView(shown.engine, false) }
       break
     case 'shot':
       try { post({ type: 'shot', id: m.id, png: canvas.value?.toDataURL('image/png') ?? '' }) } catch { post({ type: 'error', id: m.id, message: 'No picture' }) }
@@ -212,10 +212,10 @@ onMounted(() => {
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
   window.addEventListener('blur', onBlur)
-  // On its own (no studio around it) the address may say what to show: ?view=iso&scene=beach.
+  // On its own (no studio around it) load Paper Theatre right away (with optional ?scene=beach).
   const q = new URLSearchParams(location.search)
   if (q.get('scene')) setScene(q.get('scene'), true)
-  if (q.get('view')) void setView({ engine: q.get('view') })
+  void setView({ engine: q.get('view') ?? 'paper' })
   raf = requestAnimationFrame(frame)
 })
 
