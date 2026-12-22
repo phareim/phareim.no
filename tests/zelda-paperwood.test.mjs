@@ -144,6 +144,83 @@ function playDeck(s, id) {
   Z.setViewRule(s, 'flat')
 }
 
+/** The hero on a side map: along the ground, onto a ledge with a jump, along a ladder, down through a sheet. */
+function climber(s) {
+  const feet = () => s.hero.y + Z.HERO_R
+  const at = () => `${s.map.id} ${s.hero.x.toFixed(2)}, feet ${feet().toFixed(2)}`
+  const tick = (o = {}) => { if (s.mode === 'dialog') P.settle(s); else step(s, { ...Z.NO_INPUT, ...inp(o) }) }
+  const standing = () => s.mode === 'play' && !!s.hero.side?.ground
+  const rest = (row) => { for (let k = 0; k < 120 && !standing(); k++) tick(); assert.ok(standing() && Math.abs(feet() - row) < 0.02, `on row ${row}: ${at()}`) }
+  const walk = (x, row) => {
+    const map = s.map.id
+    for (let k = 0; k < 500 && s.map.id === map && Math.abs(s.hero.x - x) > 0.07; k++) tick({ move: { x: Math.sign(x - s.hero.x), y: 0 } })
+    if (row) rest(row)
+  }
+  const jump = (x, row) => {
+    tick({ bPress: true, jumpPress: true, jumpHeld: true })
+    for (let k = 0; k < 120 && (k < 8 || !standing()); k++) tick({ jumpHeld: true, move: { x: Math.abs(x - s.hero.x) > 0.1 ? Math.sign(x - s.hero.x) : 0, y: 0 } })
+    rest(row)
+  }
+  const ladder = (y, row) => { for (let k = 0; k < 900 && (k < 20 || !standing()); k++) tick({ move: { x: 0, y } }); rest(row) }
+  const drop = (row) => { for (let k = 0; k < 3; k++) tick({ move: { x: 0, y: 1 } }); rest(row) }
+  const read = (dir, words) => { P.face(s, dir); step(s, inp({ aPress: true, a: true })); assert.match(s.dialog?.lines[0] ?? '', words, at()); P.settle(s) }
+  return { walk, jump, ladder, drop, read, rest }
+}
+/** Down the Spine from its top to its foot, or back up, past all that is scratched in it. */
+function spineDown(s) {
+  const c = climber(s)
+  P.settle(s)
+  assert.ok(s.flags['spine.seen'])
+  c.rest(4)
+  c.walk(7.4, 4)
+  c.walk(9.6, 5)
+  c.walk(12, 7)
+  c.walk(14.5, 9)
+  c.read('right', /FIRST TRY/)
+  c.walk(2.5, 9)
+  c.ladder(1, 15)
+  c.walk(1.5, 15)
+  c.read('left', /NINTH TRY/)
+  c.walk(7.5, 15)
+  c.drop(18)
+  c.drop(21)
+  c.walk(12.5, 21)
+  c.read('right', /BO WAS HERE/)
+  c.walk(8.5, 21)
+  c.ladder(1, 29)
+  c.walk(13.5, 29)
+  c.read('right', /KNEES/)
+  c.ladder(1, 35)
+  P.settle(s)
+  assert.ok(s.flags['spine.foot'])
+  c.walk(14.5, 35)
+  c.read('right', /NOBODY HAS WRITTEN/)
+  c.walk(3.5)
+  P.until(s, () => s.map.id === 'understory' && s.mode === 'play')
+}
+function spineUp(s) {
+  const c = climber(s)
+  P.settle(s)
+  c.rest(35)
+  c.walk(14.5, 35)
+  c.read('right', /THIRTY-SECOND TRY. GOOD SHOES/)
+  c.walk(13.5, 35)
+  c.ladder(-1, 29)
+  c.walk(8.5, 29)
+  c.ladder(-1, 21)
+  c.walk(7.5, 21)
+  c.jump(7.5, 18)
+  c.jump(7.5, 15)
+  c.walk(2.5, 15)
+  c.ladder(-1, 9)
+  c.walk(12, 9)
+  c.jump(11.5, 7)
+  c.jump(9.5, 5)
+  c.jump(7, 4)
+  c.walk(2.5)
+  P.until(s, () => s.map.id === 'paperwood' && s.mode === 'play')
+}
+
 describe('the way through the wood', () => {
   for (const gate of ['fell', 'quarry']) {
     it(`leads from the ${gate} gate to the end of the tape, and what is done stays done`, () => {
@@ -194,19 +271,26 @@ describe('the way through the wood', () => {
       assert.ok(s.flags['item:pencil'] && s.flags['deck.reel'] && s.map.id === 'paperwood')
       assert.notEqual(s.map.tiles[18 * s.map.w + 69], 'O', 'the tape is taut after a reload')
 
-      // Down under RECORD, over the edge of the page. (The Spine's climb is a side map's own: `zelda-reach` walks it.)
+      // Down under RECORD, over the edge of the page, past all thirty-one tries.
       wind(s, 'pw.tape.down')
       const hole = Z.mapInfo(Z.WORLD, 'paperwood').warps.find(w => w.to === 'spine')
       P.walkTo(s, hole.x, hole.y)
       P.until(s, () => s.map.id === 'spine' && s.mode === 'play')
+      spineDown(s)
+      // (Its rooms are played in `zelda-understory.test.mjs`: here every gate and lock of them has been seen to.)
+      const under = Z.mapInfo(Z.WORLD, 'understory')
+      for (const g of under.gates) s.flags[`gate:${g.id}`] = true
+      under.base.forEach((t, i) => { if (t === 'L' || t === 'K') s.flags[`door:understory:${i}`] = true })
       Z.enterMap(Z.WORLD, s, 'understory', 'spine', [])
       s.mode = 'play'
       P.frames(s, 5)
+      P.settle(s)
+      for (const t of ['trackEngine', 'trackSteel']) s.flags[`item:${t}`] = true
 
       // The three of them, each in a room of their own, and the four tracks.
       const go = (map, pred) => { const m = where(map, pred); P.walkTo(s, m.x, m.y); P.settle(s) }
       for (const boss of ['bert', 'whisper', 'overdub']) {
-        if (boss === 'overdub') for (const t of ['trackEngine', 'trackSteel', 'trackVoice']) go('understory', e => e.t === 'item' && e.item === t)
+        if (boss === 'overdub') for (const t of ['trackVoice']) go('understory', e => e.t === 'item' && e.item === t)
         const b = where('understory', e => e.t === 'enemy' && e.kind === boss)
         P.walkTo(s, b.x, b.y + 3)
         P.settle(s)
@@ -241,9 +325,10 @@ describe('the way through the wood', () => {
       assert.deepEqual([s.mode, s.flags['pw.done']], ['play', true])
       assert.ok(seen.length >= 4, seen.join())
       go('understory', e => e.t === 'item' && e.item === 'heartContainer')
-      const up = Z.mapInfo(Z.WORLD, 'understory').warps.find(w => w.to === 'paperwood' && w.entry === 'label')
+      const up = under.warps.find(w => w.when?.flag === 'pw.done')
       P.walkTo(s, up.x, up.y)
-      P.until(s, () => s.map.id === 'paperwood' && s.mode === 'play')
+      P.until(s, () => s.map.id === 'spine' && s.mode === 'play')
+      spineUp(s)
       assert.deepEqual(Z.decalsShown(Z.WORLD, s).filter(d => d.text.startsWith('DO NOT')).map(d => d.text), ['DO NOT ERASE'])
       const later = reload(s)
       for (const f of ['pw.done', 'item:trackBoots', 'item:trackEngine', 'item:trackSteel', 'item:trackVoice', 'deck.label', 'under.bert']) assert.ok(later.flags[f], `${f} is saved`)
