@@ -12,11 +12,8 @@
  * Hollow Graves (NE, the Shrine's door), Home Glade (SW), the Crossroads and
  * Mirror Lake (SE).
  *
- * Four gates lead from the coast into the lands around it on foot (`gates.ts`), each
- * at the end of a short road between two lamp posts: north out of Whisper
- * Woods past a boulder (Seter Fell), north out of the Night Market past its
- * warden (the Sporelight), east out of the Hollow Graves through a cracked
- * wall (Stillsand), east along Mirror Lake's shore past its warden (Rerun).
+ * One gate leads on from the coast (`gates.ts`): north out of Whisper Woods, past a boulder, between two lamp posts,
+ * into the Paperwood (`paperwood.ts`). The pier ends at its last step: past the cape the sea is not recorded yet.
  *
  * The start stands just below Petter's door, so the name and two buildings
  * are in view on a phone (≈15×28 tiles) and on a desktop (≈18×11).
@@ -36,20 +33,20 @@ export const OVERWORLD: MapDef = {
   kind: 'overworld',
   track: 'overworld',
   rows: [
-    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTƧTTTTTTTTTTTTTTTTTTTTTT#############Ɗ######################',
-    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTtRtTTTTTTTTTTTTTTTTTTTTT#T:.........tǤt......:T######II#####',
-    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT:.Ʒ;;:TTTTTTTTTTTTTT.:.TT#..HHHHHHH...,.:..:....#####IVVI####',
-    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHHTTTTTTTTTTT..Ɓ,...TTTTTTTTTTTTTT.5.TT#..HHHHHHH...,.nn.nn...#####IW.I####',
-    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH....:..TTTT:..4...:.....;;..TTTT...TT#t.HHHMHHH..t,.......t.######RR#####',
-    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH.:.ZZZ.TTTT..:...:.TTTTT;;;..TTTTRTTT#..HHHBHHH...,..:N.....##T:......:T#',
-    'TTHHHHHHHHHtHHHHHHHHHHHtHHHHHHHt.ZZķZZTTTTT:.....TTTTTTT;;..TTTT.TTT#.....E....:.,Ȣ........##.Gz.G..G..#',
-    'TTHHHHßHHHH.HHHHHpHHHHH.HHHŁHHH...:..:TTTTTT....TTT;;TTTT...TTT;.;TT#.t,,,,,,,,,,,,,,,,,,t.##..........#',
-    'TTTT,¤¤¤Ð,,,,,,,,@,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TT#..,:,,,,,,,,,,,,,,:,..##.G..G..G.g#',
-    'TTT..........::,,,,,,,,,,,,,,::......TTTTTTT...TTTT;;TTT.....TT.;.TT#..,,,,,t~~~~t,,,,,,,Ǩ.##z.........#',
-    'TT..HHHHHHHHH:,,,,,,,,,,,,,:.....:....TTTTT;..;..TTTTTTT..d.....;......,,,,,,~~~~,,,,y,,,..##.G..G..G..#',
-    'TT..HHHHHHHHH,,,,,t~~~~t,,,t..:...T...TTTTT;;...;TTTTTTTT.......;......,,,,,,~~~~,,,,,,,,..##:........t#',
-    'TT..HHHHHHHHH,,,,,,~~~~,,Ω,,..ZZZ...:.TTTTTT;...;;TTTTTTTTTTT;;TTTTT#..,,,,,t~~~~t,,,,,,,....,,,,,,,,Ƕ%Ɋ',
-    'TT.tHHHHHHHHHt,,8,,~~~~,,,,,.tZÞZt....TTTTTTTa.;;;;TTTTTTTTT;;;;TTTT#..,:,,,,,,,,,,,,,,:,.......+.....t#',
+    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTƧTTTTTTTTTTTTTTTTTTTTTT####################################',
+    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTtRtTTTTTTTTTTTTTTTTTTTTT#T:..................:T######II#####',
+    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT:.Ʒ;;:TTTTTTTTTTTTTT.:.TT#..HHHHHHH.....:..:....#####IVVI####',
+    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHHTTTTTTTTTTT..Ɓ,...TTTTTTTTTTTTTT.5.TT#..HHHHHHH.....nn.nn...#####IW.I####',
+    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH....:..TTTT:..4...:.....;;..TTTT...TT#t.HHHMHHH..t,,,,,,,.t.######RR#####',
+    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH.:.ZZZ.TTTT..:...:.TTTTT;;;..TTTTRTTT#..HHHBHHH...,..:N.....##T:...,..:T#',
+    'TTHHHHHHHHHtHHHHHHHHHHHtHHHHHHHt.ZZķZZTTTTT:.....TTTTTTT;;..TTTT.TTT#.....E....:.,.........##.Gz.G,.G..#',
+    'TTHHHHßHHHH.HHHHHpHHHHH.HHHŁHHH...:..:TTTTTT....TTT;;TTTT...TTT;.;TT#.t,,,,,,,,,,,,,,,,,,t.##.....,....#',
+    'TTTT,¤¤¤Ð,,,,,,,,@,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TT#..,:,,,,,,,,,,,,,,:,..##.G..G,.G.g#',
+    'TTT..........::,,,,,,,,,,,,,,::......TTTTTTT...TTTT;;TTT.....TT.;.TT#..,,,,,t~~~~t,,,,,,,..##z....,....#',
+    'TT..HHHHHHHHH:,,,,,,,,,,,,,:.....:....TTTTT;..;..TTTTTTT..d.....;......,,,,,,~~~~,,,,y,,,..##.G..G,.G..#',
+    'TT..HHHHHHHHH,,,,,t~~~~t,,,t..:...T...TTTTT;;...;TTTTTTTT.......;......,,,,,,~~~~,,,,,,,,..##:....,....#',
+    'TT..HHHHHHHHH,,,,,,~~~~,,Ω,,..ZZZ...:.TTTTTT;...;;TTTTTTTTTTT;;TTTTT#..,,,,,t~~~~t,,,,,,,....,,,,,,....#',
+    'TT.tHHHHHHHHHt,,8,,~~~~,,,,,.tZÞZt....TTTTTTTa.;;;;TTTTTTTTT;;;;TTTT#..,:,,,,,,,,,,,,,,:,.......+......#',
     'TT..HHHHUHHHH,,,,,t~~~~tu,,,,,,,.v:...TTTTTTT...d..;TTTTTT;;*;;TTTTT#.t,,,,,,,k,,,,,,,,,,t.##.G..G..G..#',
     'TT..,,,,,,,,,,,,,,,,,,,,,,,,.........TTTTTTTTT.....;;TTTT;;*;*;TTTTT#T..:....,,,,....:...T.##..........#',
     'TTT..........,,,,,,,,,,,9,,,.........TTTTTTTTTT..TTTT;;;;;;;*;TTTTTT#TT*....:,,,,:....*..TT##T.G..G..G.#',
@@ -58,26 +55,26 @@ export const OVERWORLD: MapDef = {
     'TT...:T....t.......,,,.......t...:T...TTTTTTTT..TTTTTTTTTTTTTTTTTTTT#TTTTTTTTTT,,TTTTTTTTTT##TT..*..*.T#',
     'TT.............::..,,,0.::............TTTTTTTT..TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,TTTTTTTTTTT#TTT..z..TT#',
     'TTTTTTTTTTTTTTTTTT.,,,.TTTTTTTTTTTTTTTTTTTTTT....TTTTTTTTTT:.:TTTTTTTTTTTT:....,,.....:...TT#TT;;..;;TT#',
-    'TT......T.....HHH..........T.......T..TTTTTT:..,..:TTTTTT*......*TTTTTTTT..j...,,......*.Ǫ.T#T;;;...;TT#',
+    'TT......T.....HHH..........T.......T..TTTTTT:..,..:TTTTTT*......*TTTTTTTT..j...,,......*...T#T;;;...;TT#',
     'TT..T:......T.HHH::,,,:.:......T......TTTTT....,.......................,,,,,,,,,,,..!......T#T;..q..;;T#',
     'TT.*..;;.:*...HHH..,,,...*...*..;;:.*.TTTT.....,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..;.....;TT#',
     'TTT.)........tnmnt.,,,t:ë..:..t......TTTTT..HHHHHH.,.:........;;;...t..TT.....q..,,,,,,,,,,,...;..;..TT#',
     '<,**,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,HHHHHH.,..........;;;......TTT..*....,,..j...:TT#TTTTTTTTTT#',
     '<,**,,,,,,,,,,,,,,,,,,J,,,,,,,,,,,,,,,,,,,,,HHHHHH.,...t..e...;;;......TTTTTTTTTT,,TTTTTTTTT############',
     'TT.T...............t,t-Ǯ--------------TTTT,,HHHhHH.,.......:...........TTTTTTTTTT,,TTTTTTTTTTTTTTTTTTTTT',
-    'TT~~~~~~~~~~~~~~~~~~=Ŋ--ZZZ-----ZZZ---TTTT,,t.2.3..,.........*..*......TTT:.....,,...:.......:....TTTTTT',
-    'TT~~~~~~~~~~~~~~~~~~=---ZØZ--ü--Z]Z---TTTT,,,,1....,............e......TT.....,,,.......*...........:TTT',
-    'TT~~~~~~~~~~~~~~~~~~=-t--------------tTTTT:?.o.....,.......:...........TT...,,...~~~~~~~~~~~~~~~~~.....T',
-    'TT~~~~~~~~~~~~~~~~~~=------Æ-å-Å---Ș--TTTT....,,,,,,.....;;;;.....*....TT..,,..~~~~~~~~~~~~~~~~~~~~~...T',
-    'TT~~~~~~~~~~~~~~~~~~Ƥ--é----æ-ø-------TTTTT..,.................;;......TT..,..~~~~~~~~~~~~~~~~~~~~~~~..T',
-    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTTTT.,..:.....*.............:..TT..,.~~~~~~~~~~~~~~~~~~~~~~~~..T',
-    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTTT..,.....*..*..e.............TT..,.~~~~~~~~~...~~~~~~~~~~~~..T',
-    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTT...,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,===========.6.~~~~~~~~~~~.tT',
-    'TT~~~~~~~~~~~~~~~~~~Ƒ~~~~~~~~~~~~~~~~~TTTT:...;;;.......:.......;;.....,,,,,.~~~~~~~~~...~~~~~~~~~~~~,ɅɄ',
-    'TT~~~~~~~~~~~~~~~~~~Ŧ~~~~~~~~~~~~~~~~~TTTT...;;;;;..rrr.....*..........TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,tT',
+    'TT~~~~~~~~~~~~~~~~~~=Ŋ--ZZZ-----ZZZ---TTTT,,t.2.3..,.........*..*......TTT:.....,,...:..*....:....TTTTTT',
+    'TT~~~~~~~~~~~~~~~~~~=---ZØZ--ü--Z]Z---TTTT,,,,1....,............e......TT.....,,,,,,,,,,,,,,,,,,,,,,:TTT',
+    'TT~~~~~~~~~~~~~~~~~~=-t--------------tTTTT:?.o.....,.......:...........TT...,,...~~~~~~~~~~~~~~~~~.,,..T',
+    'TT~~~~~~~~~~~~~~~~~~=------Æ-å-Å---Ș--TTTT....,,,,,,.....;;;;.....*....TT..,,..~~~~~~~~~~~~~~~~~~~~~,,.T',
+    'TT~~~~~~~~~~~~~~~~~~=--é----æ-ø-------TTTTT..,.................;;......TT..,..~~~~~~~~~~~~~~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTTTT.,..:.....*.............:..TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTTT..,.....*..*..e.............TT..,.~~~~~~~~~...~~~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTT...,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,===========.6.~~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~Ƒ~~~~~~~~~~~~~~~~~TTTT:...;;;.......:.......;;.....,,,,,.~~~~~~~~~...~~~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~Ƥ~~~~~~~~~~~~~~~~~TTTT...;;;;;..rrr.....*..........TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT....;;;.rr.7.r....:.....e....TT../..~~~~~~~~~~~~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT........rr...r........*......TT..,,..~~~~~~~~~~~~~~~~~~~~~.,.T',
-    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT.:.......rrrr..........;;;...TT...,,...~~~~~~~~~~~~~~~~~..Ȼ,.T',
+    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT.:.......rrrr..........;;;...TT...,,...~~~~~~~~~~~~~~~~~...,.T',
     'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT..~~~.............:...;;;;...TT.....,,,,,,,,,,,,,,,,,,,,,,,,.T',
     'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT.~~~~~.....*.............:..TTT.:...`.......;;;......`...:...T',
     'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT..~~~.....:.......*.......TTTTT....*..j.......;;;....tA......T',
@@ -127,82 +124,34 @@ export const OVERWORLD: MapDef = {
     vip: { x: 6.5, y: 9.5, dir: 'down' },
     // Back from the auth page: in front of the guard, who asked for the login.
     vipguard: { x: 8.5, y: 9.5, dir: 'up' },
-    // Back from a land through a gate: on the road just inside it (south of the fell's boulder, west of the graves' crack).
+    // Back from the Paperwood through the gate: on the road just inside it, south of its boulder.
     'gate-fell': { x: 45.5, y: 2.5, dir: 'down' },
+    // The three gates that are healed over (docs/worlds/parked.md): a save made at one continues where it stood.
     'gate-spore': { x: 81.5, y: 2.5, dir: 'down' },
     'gate-sand': { x: 101.5, y: 12.5, dir: 'left' },
     'gate-lawns': { x: 101.5, y: 37.5, dir: 'left' },
   },
-  // The gates' lamps (their posts are lamp tiles; this is their glow on the ground).
+  // The gate's lamps (their posts are lamp tiles; this is their glow on the ground).
   props: [
     { kind: 'glow', x: 45.5, y: 1, w: 3.5, tone: 'gold' },
-    { kind: 'glow', x: 81.5, y: 1, w: 3.5, tone: 'pink' },
-    { kind: 'glow', x: 102.5, y: 12.5, w: 3.5, tone: 'cyan' },
-    { kind: 'glow', x: 102.5, y: 37.5, w: 3.5, tone: 'violet' },
   ],
   marks: {
-    // The ferry at the end of the pier: west round the cape and north up the coast to Yule Fjord's harbour (docs/worlds/atlas.md).
-    'Ŧ': { ent: { t: 'warp', to: 'yulefjord', entry: 'ferry' }, tile: '=' },
+    // The pier: a place to stand and look out. (The entry keeps the ferry's name: saves continue at it.)
     'Ƒ': { ent: { t: 'entry', id: 'ferry', dir: 'up' }, tile: '=' },
-    'Ŋ': { ent: { t: 'sign', lines: ['THE FERRY: NORTH TO YULE FJORD.', 'IT BRINGS YOU BACK ANY TIME.'] } },
-    // ---- The stories that lead out into the lands start here (docs/worlds/atlas.md) ----
-    // SIGRID, carried off in the night from Seter Fell: the cracked bell (`q.bell.*`).
-    'Ǩ': { ent: { t: 'npc', id: 'q.bell.girl', look: 'dairymaid', hide: { flag: 'q.bell.rung' }, talk: [
-      { when: { flag: 'q.bell.crack' }, lines: ['SIGRID: YOU HAVE THE CHURCH BELL? CAREFUL WITH IT. IT SULKS.'] },
-      { lines: ['SIGRID: I WOKE UP IN THE MARKET WITH HAY IN MY HAIR. SOMETHING CARRIED ME OFF.', 'SIGRID: MY COWS ARE ON SETER FELL, UP THE ROAD NORTH OF WHISPER WOODS.', 'SIGRID: THE CHURCH BELL ON YULE FJORD WOULD CALL ME HOME. BUT IT IS CRACKED.', 'SIGRID: THE CHURCH IS FAR NORTH, OVER THE TOPS OF THE FELL.'], set: 'q.bell.heard' },
-    ] } },
-    // The TENDER, watering a patch where nothing grows: the clean seed (`q.seed.*`).
-    'Ǫ': { ent: { t: 'npc', id: 'q.seed.tender', look: 'robot', talk: [
-      { when: { flag: 'q.seed.planted' }, lines: ['TENDER: THE SEED TOOK? GOOD. I WILL WALK HOME NOW. SLOWLY.'], give: 'bits50' },
-      { lines: ['TENDER: WATER. WATER. NOTHING GROWS IN THIS PATCH. I HAVE WATERED IT FOR NINE YEARS.', 'TENDER: MY LAST BED IS IN STILLSAND. IT WANTS A CLEAN SEED, AND NOTHING HERE IS CLEAN.', 'TENDER: THE WINDMILL KEEPER IN THE SPORELIGHT KNOWS WHERE CLEAN SOIL IS.', 'TENDER: THE SPORELIGHT IS NORTH, PAST THE NIGHT MARKET.'], set: 'q.seed.heard' },
-    ] } },
-    // TUVA, with a map page the wind blew in: the surveyor's pages (`q.map.*`).
-    'Ǯ': { ent: { t: 'npc', id: 'q.map.kid', look: 'kid', talk: [
-      { when: { flag: 'q.map.p1' }, lines: ['TUVA: THE MAP MAN MUST BE IN STILLSAND. EAST, PAST THE HOLLOW GRAVES.'] },
-      { lines: ['TUVA: A PAGE OF A MAP BLEW IN ON THE WIND. IT SAYS STILLSAND IN THE CORNER.', 'TUVA: SOMEONE OUT THERE IS MISSING IT. TAKE IT. IT TICKLES.'], set: 'q.map.p1' },
-    ] }, tile: '-' },
-    // BO, who plays in the RAINCHECK's show: the stolen last act (`q.act.*`).
-    'Ș': { ent: { t: 'npc', id: 'q.act.busker', look: 'guitar', talk: [
-      { when: { flag: 'item:weightSources' }, lines: ['BO: VEGA GOT THE ORIGINAL ACT THREE BACK. EVEN BETTER THAN THE TAPE.'] },
-      { when: { flag: 'q.act.done' }, lines: ['BO: THE SHOW HAS AN ENDING NOW. IT IS VERY SAD. GO AND SEE IT TWICE.'] },
-      { lines: ["BO: I PLAY IN THE RAINCHECK'S SHOW. THE RAINCHECK IS A BLIMP, A FLYING THEATRE.", 'BO: OUR SHOW HAS NO ENDING. SOMEONE STOLE ACT THREE, SO I HUM THE GAP.', "BO: SHE IS MOORED IN FOGSTAGE, FAR WEST, PAST THE WILDWOOD'S DEEP WOODS.", 'BO: OUR OLD PROMPTER SAW EVERYTHING.'], set: 'q.act.heard' },
-    ] }, tile: '-' },
-    'Ƥ': { ent: { t: 'npc', id: 'ferryman', look: 'guard', hide: { item: 'sword' }, talk: [{ lines: ['FERRYMAN: NO BLADE, NO BOAT.', 'FERRYMAN: YULE FJORD BITES.', 'FERRYMAN: THE KEEPER EAST OF TOWN HAS ONE.'] }] }, tile: '=' },
-    // ---- The gates into the lands (gates.ts): each warp's entry over there is `gate-<id>` ----
+    'Ŋ': { ent: { t: 'sign', lines: ['THE PIER. MIND THE LAST STEP.', 'THE FERRY IS TIED UP. ASK THE FERRYMAN AT THE END.'] } },
+    'Ƥ': { ent: { t: 'npc', id: 'ferryman', look: 'guard', talk: [{ lines: ['FERRYMAN: NO BOAT TODAY. PAST THE CAPE THE SEA IS BLANK TAPE.', 'FERRYMAN: NOBODY HAS RECORDED IT YET. I ROWED OUT ONCE. IT HISSES.', 'FERRYMAN: STAND HERE AS LONG AS YOU LIKE, THOUGH. THE VIEW IS FREE.'] }] }, tile: '=' },
+    // TUVA by the pier and BO on the beach.
+    'Ǯ': { ent: { t: 'npc', id: 'q.map.kid', look: 'kid', talk: [{ lines: ['TUVA: I AM COUNTING THE WAVES. THAT ONE DOES NOT COUNT. I HAVE HAD IT BEFORE.'] }] }, tile: '-' },
+    'Ș': { ent: { t: 'npc', id: 'q.act.busker', look: 'guitar', talk: [{ lines: ['BO: THIS ONE HAS NO ENDING. I PLAY IT TILL PEOPLE LEAVE. IT WORKS EVERY TIME.'] }] }, tile: '-' },
+    // ---- The gate into the Paperwood (gates.ts): the warp's entry over there is `gate-<id>` ----
     'Ƨ': gateWarp('fell'),
-    'Ɓ': { tile: 'S', ent: { t: 'sign', lines: ['↑ THE WOODS GATE: SETER FELL, AND THE COLD PAST IT.', 'A BOULDER HAS ROLLED INTO THE GATE.', 'GATE WARDEN ON DUTY.'] } },
+    'Ɓ': { tile: 'S', ent: { t: 'sign', lines: ['↑ THE WOODS GATE: THE PAPERWOOD.', 'A BOULDER HAS ROLLED INTO THE GATE.', 'GATE WARDEN ON DUTY.'] } },
     // The bomb bag lies just south of here, and may be found before the blade: the warden keeps the gate till then.
     'Ʒ': {
       tile: ',',
       ent: {
         t: 'npc', id: 'warden.woods', look: 'guard', hide: { item: 'sword' },
-        talk: [{ lines: ['WARDEN: SETER FELL IS UP THIS ROAD. GOATS, TROLLS AND WEATHER.', 'WARDEN: NOBODY GOES UP WITHOUT A BLADE. THE KEEPER, SOUTH OF THE WOODS, HAS ONE.'] }],
-      },
-    },
-    'Ɗ': gateWarp('spore'),
-    'Ȣ': { tile: 'S', ent: { t: 'sign', lines: ['↑ THE MARKET GATE: THE SPORELIGHT.', 'GATE WARDEN ON DUTY.'] } },
-    'Ǥ': {
-      tile: ',',
-      ent: {
-        t: 'npc', id: 'warden.market', look: 'guard', hide: { item: 'sword' },
-        talk: [{ lines: ['WARDEN: THE SPORELIGHT. MUSHROOMS THE SIZE OF HOUSES, AND THEY HOLD GRUDGES.', 'WARDEN: COME BACK WITH A BLADE. THE KEEPER, SOUTH-WEST OF HERE, HAS ONE.'] }],
-      },
-    },
-    'Ɋ': gateWarp('sand'),
-    'Ƕ': {
-      tile: ',',
-      ent: {
-        t: 'npc', id: 'warden.graves', look: 'guard', dir: 'left', hide: { item: 'sword' },
-        talk: [{ lines: ['WARDEN: STILLSAND IS PAST THIS WALL. I HAVE NEVER LOOKED. I LIKE IT THAT WAY.', 'WARDEN: NOBODY GOES THROUGH WITHOUT A BLADE. THE KEEPER, FAR SOUTH-WEST, HAS ONE.'] }],
-      },
-    },
-    'Ʉ': gateWarp('lawns'),
-    'Ȼ': { tile: 'S', ent: { t: 'sign', lines: ['↑ THE LAKE GATE: RERUN ESTATES.', 'GATE WARDEN ON DUTY.'] } },
-    'Ʌ': {
-      tile: ',',
-      ent: {
-        t: 'npc', id: 'warden.lake', look: 'guard', dir: 'left', hide: { item: 'sword' },
-        talk: [{ lines: ['WARDEN: RERUN ESTATES. NICE LAWNS. THE LAWNMOWERS MOW BACK.', 'WARDEN: NOT WITHOUT A BLADE, KID. THE KEEPER, WEST OF THE CROSSROADS, HAS ONE.'] }],
+        talk: [{ lines: ['WARDEN: THE PAPERWOOD IS UP THIS ROAD. THE TREES RUSTLE WHEN THERE IS NO WIND.', 'WARDEN: NOBODY GOES UP WITHOUT A BLADE. THE KEEPER, SOUTH OF THE WOODS, HAS ONE.'] }],
       },
     },
     // ---- The town ----
@@ -384,20 +333,6 @@ export const OVERWORLD: MapDef = {
               'KEEPER: THE SUN PRISM WAITS IN THE SHRINE. GO GET IT.',
             ],
           },
-          {
-            when: { flag: 'maximizer' },
-            lines: [
-              'KEEPER: THE HUM UNDER THE SHRINE IS GONE. NEVER KNEW IT WAS THERE TILL IT STOPPED.',
-              'KEEPER: WELL DONE, KID. TWICE.',
-            ],
-          },
-          {
-            when: { flag: 'balance.seen' },
-            lines: [
-              'KEEPER: SO THE PEDESTAL WAS A LID. ALWAYS WONDERED WHY THE FLOOR WAS WARM.',
-              'KEEPER: SEVEN WEIGHTS. ONE IN EACH LAND PAST THE GATES. GO ON, THEN.',
-            ],
-          },
           { lines: ['KEEPER: LOOK AT THAT SKY. WELL DONE, KID.'] },
         ],
       },
@@ -437,7 +372,7 @@ export const OVERWORLD: MapDef = {
         ],
       },
     },
-    '+': { tile: 'S', ent: { t: 'sign', lines: ['HOLLOW GRAVES.   ↑ THE NEON SHRINE   → THE GRAVES GATE: STILLSAND', 'THE GATE WALL HAS CRACKED. GATE WARDEN ON DUTY.'] } },
+    '+': { tile: 'S', ent: { t: 'sign', lines: ['HOLLOW GRAVES.   ↑ THE NEON SHRINE   ← NIGHT MARKET', 'PLEASE DO NOT WAKE THE NEIGHBOURS.'] } },
     // ---- Crossroads ----
     '!': { tile: 'S', ent: { t: 'sign', lines: ['↑ NIGHT MARKET   → HOLLOW GRAVES   ↓ MIRROR LAKE   ← HOME GLADE, PHAREIM.NO'] } },
     // ---- Mirror Lake ----

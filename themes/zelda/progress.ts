@@ -5,7 +5,6 @@
  * profile. Pure: no DOM, no Vue.
  */
 import type { GameState, Inventory, SaveData } from './types'
-import { WEIGHTS } from './types'
 
 /**
  * The quest as twelve milestones, in the order the hints suggest. The Shrine
@@ -79,29 +78,16 @@ export function questNext(inv: Inventory, flags: readonly string[], mapId: strin
   return order.find(i => !done[i]) ?? QUEST_STEPS
 }
 
-/** The hint for a `questNext` index (and after the prism, the Balance and Supply Room state from `flags`). */
-export function questHint(next: number, flags?: Record<string, true> | readonly string[]): string {
-  if (next >= QUEST_STEPS) {
-    const flagSet = Array.isArray(flags) ? new Set(flags) : null
-    const flagMap = !flagSet ? (flags as Record<string, true> | undefined) : undefined
-    const has = (f: string) => (flagSet ? flagSet.has(f) : !!flagMap?.[f])
-    if (has('ending2')) return "ENOUGH. THE ORDER IS FILLED. KEEP EXPLORING, OR START OVER AT THE RED MACHINE IN PETTER'S HOUSE."
-    if (has('balance.level')) return 'THE BALANCE IS LEVEL. THE FLOOR UNDER IT STANDS OPEN.'
-    if (has('balance.seen')) {
-      const n = WEIGHTS.filter(w => has(`item:${w.id}`) || has(`balance.${w.word.toLowerCase()}`)).length
-      if (n >= WEIGHTS.length) return 'ALL SEVEN WEIGHTS ARE YOURS. THE BALANCE UNDER THE SHRINE WAITS.'
-      return `THE BALANCE UNDER THE SHRINE HOLDS ${n}/7 WEIGHTS. THE REST WAIT IN THE LANDS PAST THE GATES.`
-    }
-    return "THE SUN HAS SET. SOMETHING UNDER THE SHRINE'S PEDESTAL IS HUMMING. THE LANDS PAST THE GATES WAIT."
-  }
-  return STEPS[next]!.hint
+/** The hint for a `questNext` index; past the last, for a hero who has the prism. */
+export function questHint(next: number): string {
+  return STEPS[next]?.hint ?? 'THE SUN HAS SET. NORTH OF WHISPER WOODS THE TREES STILL RUSTLE: THE PAPERWOOD.'
 }
 
 /**
- * Where the lands past the coast are, for a hero with a blade who has not been out there yet: the roads out of
- * the coast and the Wildwood (the gates, `world/gates.ts`) and the ferry. Where, never how.
+ * What lies past the coast, for a hero with a blade who has not been there yet: the way out of the coast and the
+ * Wildwood (the gates, `world/gates.ts`). Where, never how.
  */
-export const LANDS_HINT = 'BEYOND: GATES NORTH AND EAST OF THE COAST. THE FERRY ON THE PIER.'
+export const LANDS_HINT = 'BEYOND: THE PAPERWOOD, NORTH OF WHISPER WOODS.'
 /** About what the pause screen's QUEST box holds (four lines of the pixel font). */
 export const QUEST_ROOM = 140
 
@@ -188,13 +174,13 @@ export function reconcile(
 }
 
 /**
- * The pause screen's QUEST line for a live game: the hint for the next step, and (blade in hand, no land past the
- * coast walked into yet: a `seen:<land>` flag) where they lie, when both fit the box.
+ * The pause screen's QUEST line for a live game: the hint for the next step, and (blade in hand, the Paperwood not
+ * walked into yet) where that lies, when both fit the box.
  */
 export function objective(s: GameState): string {
   const flags = Object.keys(s.flags)
   const next = questNext(s.inv, flags, s.map.id)
-  const hint = questHint(next, s.flags)
-  const away = s.inv.sword && next < QUEST_STEPS && !flags.some(f => f.startsWith('seen:'))
+  const hint = questHint(next)
+  const away = s.inv.sword && next < QUEST_STEPS && !s.flags['seen:paperwood']
   return away && hint.length + 1 + LANDS_HINT.length <= QUEST_ROOM ? `${hint} ${LANDS_HINT}` : hint
 }

@@ -842,9 +842,9 @@ export function grant(s: GameState, item: ItemId) {
     case 'hook': inv.hook = true; inv.selected = 'hook'; break
     case 'arc': inv.arc = true; inv.sword = true; break
     case 'echo': inv.echo = true; inv.selected = 'echo'; break
-    case 'lamp': inv.lamp = true; inv.selected = 'lamp'; break
-    case 'magnet': inv.magnet = true; inv.selected = 'magnet'; break
-    case 'duck': inv.duck = true; inv.selected = 'duck'; break
+    case 'lamp': inv.lamp = true; break
+    case 'magnet': inv.magnet = true; break
+    case 'duck': inv.duck = true; break
     case 'stomp': inv.stomp = true; break
     // THE LENS is held by its flag alone (`engine/lens.ts`).
     case 'lens': break

@@ -118,7 +118,6 @@ export const MOSSA: MapDef = {
       ent: {
         t: 'npc', id: 'mossa', look: 'mossa', dir: 'down',
         talk: [
-          { when: { flags: ['maximizer', 'luna'], not: ['mossa.waffles'] }, set: 'mossa.waffles', lines: ['MOSSA: FRESH WAFFLES ON THE TABLE, DEARS. NO RUSH. THE SUN WILL WAIT.'] },
           { when: { flag: 'got:mossa:heartPiece' }, lines: ['MOSSA: THE GLOWSHROOMS ARE SIMMERING. THE WHOLE HOUSE WILL GLOW FOR A WEEK.', 'MOSSA: YOU AND THAT GIRL COME BY FOR WAFFLES ANY TIME.'] },
           {
             when: { flags: ['took:ww.shroom1', 'took:ww.shroom2', 'took:ww.shroom3'] },

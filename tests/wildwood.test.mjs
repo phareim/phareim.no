@@ -429,7 +429,7 @@ describe('full run through the Wildwood', () => {
     // Back in the Hollow Graves the vines are gone.
     Z.enterMap(Z.WORLD, s, 'overworld', 'graves', [])
     P.frames(s, 5)
-    assert.equal(tile(s, 97, 5), '.')
-    assert.equal(tile(s, 98, 5), '.')
+    assert.ok('.,'.includes(tile(s, 97, 5)))
+    assert.ok('.,'.includes(tile(s, 98, 5)))
   })
 })

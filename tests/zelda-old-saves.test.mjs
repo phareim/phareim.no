@@ -43,8 +43,7 @@ const KEPT = {
   },
   arena: ({ read, s, again }) => {
     assert.ok(!('tonics' in read.inv) && !('tonics' in again.inv), 'the tonics are gone')
-    assert.deepEqual([s.map.id, s.entry.entry, s.inv.sword, s.inv.bombs], ['sporelight', 'from-arena', true, 4])
-    assert.ok(Z.awayMap(Z.WORLD, 'arena', 'start'), 'a reload knows it is out there')
+    assert.deepEqual([s.map.id, s.entry.entry, s.inv.sword, s.inv.bombs], ['overworld', 'market', true, 4])
   },
   'four-arts': ({ read, s, name }) => {
     if (name.includes('never')) {
@@ -60,8 +59,8 @@ const KEPT = {
     assert.equal(again.flags.filter(f => f === 'item:artHop').length, 1)
   },
   frontier: ({ s, save, want }) => {
-    const [map, entry] = want ?? ['seterfell', 'gate-fell']
-    assert.deepEqual([s.entry.map, s.entry.entry], [map, entry], 'in the land that took its place')
+    const [map, entry] = want ?? ['overworld', 'gate-fell']
+    assert.deepEqual([s.entry.map, s.entry.entry], [map, entry], 'in the kept place near it')
     assert.deepEqual([s.inv.sword, s.flags['chest:fr:7,2.c0'], s.flags['q.seed.heard']], [true, true, true], 'items and flags kept')
     if (save.map.startsWith('fr:')) assert.equal(Z.awayMap(Z.WORLD, save.map, save.entry), !!Z.WORLD.maps[map].away, 'a reload knows where it is')
   },
@@ -69,15 +68,8 @@ const KEPT = {
     assert.equal(read.inv.selected, null, 'the tools put away')
     assert.ok(!('mats' in read.inv) && !('build' in read.inv) && !('dig' in read), 'edits and materials dropped')
     assert.deepEqual([read.inv.hook, s.flags['item:shovel']], [true, true], 'the rest kept, the old flags harmless')
-    assert.deepEqual([s.map.id, s.entry.entry], ['lumenby', 'pit'])
-    assert.equal(s.map.terrain.h[37 * s.map.w + 2], 4, 'the map as authored')
+    assert.deepEqual([s.map.id, s.entry.entry], ['wildwood', 'grove'])
     assert.deepEqual(Z.useItems(s), ['hook'])
-  },
-  'heart-piece-key': ({ s }) => {
-    // Gunn still owes the sign's piece.
-    walker(Z).talkTo(s, 'q.gunn')
-    assert.equal(s.inv.pieces, 1)
-    assert.ok(s.flags['got:q.gunn:heartPiece:q.lumenby.sign.done'])
   },
   'bits-in-the-save': ({ read }) => {
     const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) } }
@@ -102,21 +94,19 @@ const KEPT = {
     assert.ok(s.daytime >= save.day && s.daytime < save.day + 2, `the hour goes on: ${s.daytime}`)
     assert.ok(again.explored.wildwood.length >= save.explored.wildwood.length, 'the chart is saved on')
   },
-  'duck-chest-paid-bits': ({ s }) => {
-    assert.ok(!s.inv.duck, 'not before the room')
-    // Into the Staff Room, by its west door: the Duck is handed over, with its words.
-    const w = walker(Z)
-    for (let k = 0; k < 900 && s.mode !== 'get'; k++) {
-      const room = s.zone.x === 48
-      Z.stepGame(Z.WORLD, s, 1 / 60, { ...Z.NO_INPUT, move: { x: room ? 0 : 1, y: !room && s.hero.x < 46 ? Math.sign(17.5 - s.hero.y) : 0 } })
-    }
-    assert.equal(s.get?.text[0], 'YOU GOT THE DUCK!')
-    w.settle(s)
-    assert.deepEqual([s.inv.duck, s.inv.selected], [true, 'duck'])
-    // Once: walking out and in again gives nothing more.
-    w.walkTo(s, 44, 17)
-    w.walkTo(s, 51, 17)
-    assert.deepEqual([s.mode, Z.parseSave(copy(Z.toSave(s))).inv.duck], ['play', true])
+  // What the parked places gave is not in play, and not lost: the next save holds every bit of it where it was, for the
+  // day they are back. The Echo and the Stomp are the hero's still.
+  'parked-lands': ({ s, again, save }) => {
+    const next = copy(Z.toSave(s))
+    assert.deepEqual([s.map.id, s.entry.entry], ['wildwood', 'grove'])
+    assert.deepEqual([s.inv.lamp, s.inv.magnet, s.inv.duck, s.inv.echo, s.inv.stomp], [false, false, false, true, true])
+    assert.deepEqual(Z.useItems(s), ['hook', 'disc', 'echo', 'hop'], 'B holds what works')
+    assert.equal(s.inv.selected, save.inv.selected === 'echo' ? 'echo' : null)
+    assert.deepEqual({ ...next.inv, selected: 0 }, { ...copy(Z.toSave({ ...s, inv: again.inv })).inv, selected: 0 }, 'and again')
+    for (const [k, v] of Object.entries(save.inv)) if (k !== 'selected') assert.deepEqual(next.inv[k], v, k)
+    assert.ok(!('kept' in next.inv), 'the save has the shape it always had')
+    assert.deepEqual(save.flags.filter(f => !next.flags.includes(f)), [])
+    assert.deepEqual([next.explored.lumenby, next.explored.heap1, next.explored['fr:4,1']], ['1', '1', undefined], 'the chart of what may come back, not of what is gone')
   },
   'winner-without-an-hour': ({ s, save }) => {
     // The day starts at dusk, and stands still for whoever has no Prism.
@@ -126,6 +116,33 @@ const KEPT = {
 }
 
 describe('old saves', () => {
+  it('a save made in any parked place continues on open ground at a place the world has', () => {
+    const save = OLD.find(c => c.id === 'parked-lands').save
+    // The places as the parked world had them (docs/worlds/parked.md), by where a save made there continues.
+    const places = {
+      'overworld:gate-fell': 'seterfell fellcave echobarrow',
+      'overworld:ferry': 'yulefjord seacave lighthouse0 lighthouse1 lighthouse2 lighthouse3',
+      'overworld:market': 'sporelight sporeunder steamhouse steamsuite arena',
+      'overworld:graves': 'stillsand makersbox puzzlelab turnroom examination examtop',
+      'overworld:lake': 'rerun bombshelter showbooth reel1958 reel1986 chase1986 reel2086 weaver',
+      'wildwood:grove': 'lumenby unionhall underglow1 underglow2 underglow3 heap1 heap2 quarry',
+      'wildwood:deep': 'fogstage understage actunder actdoors actbard actflats actwings actloft actstudy actcable actgondola',
+      'shrine:lid': 'balance supply supplyroom',
+      // The three gates that are healed over, and the ferry's own: entries a save names.
+      'overworld:gate-spore': 'overworld:gate-spore', 'overworld:gate-sand': 'overworld:gate-sand',
+      'overworld:gate-lawns': 'overworld:gate-lawns', 'wildwood:gate-fog': 'wildwood:gate-fog',
+    }
+    for (const [to, from] of Object.entries(places)) {
+      for (const id of from.split(' ')) {
+        const [map, entry = 'camp'] = id.split(':')
+        const s = Z.createGame(Z.WORLD, { save: Z.parseSave({ ...copy(save), map, entry }) })
+        assert.equal(`${s.entry.map}:${s.entry.entry}`, to, id)
+        assert.ok(!Z.circleBlocked(Z.WORLD, s.map, s.hero.x, s.hero.y, 0.34), `${id}: in a wall`)
+        assert.equal(Z.awayMap(Z.WORLD, map, entry), !!Z.WORLD.maps[to.split(':')[0]].away, `${id}: a reload knows where it is`)
+      }
+    }
+  })
+
   it('every old shape loads, plays a second and saves again, keeping what the player had', () => {
     assert.deepEqual(OLD.map(c => c.id).sort(), Object.keys(KEPT).sort(), 'every shape has its check')
     for (const entry of OLD) {

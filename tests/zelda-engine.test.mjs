@@ -105,32 +105,6 @@ describe('the first minute', () => {
   })
 })
 
-describe('a sign with a second text', () => {
-  /** Stand under the sign at (x, y) and read it; returns the lines and closes the box. */
-  function read(s, x, y) {
-    Object.assign(s.hero, { x: x + 0.5, y: y + 1.5, dir: 'up' })
-    s.map.enemies = []
-    for (let k = 0; k < 30; k++) step(s)
-    step(s, inp({ aPress: true, a: true }))
-    const said = s.dialog?.lines
-    P.settle(s)
-    for (let k = 0; k < 30; k++) step(s)
-    return said
-  }
-  function at(map, entry) {
-    const s = Z.createGame(Z.WORLD, { seed: 3, at: { map, entry } })
-    s.flags.intro = true
-    return s
-  }
-
-  it('the phone booth in Rerun hisses until the Gate is shut, then sounds relieved', () => {
-    const s = at('rerun', 'booth')
-    assert.deepEqual(read(s, 58, 24), ['(YOU PICK UP. THE DIAL TONE HAS A HISS UNDER IT, LIKE SOMETHING WAITING ITS TURN.)'])
-    s.flags.gateShut = true
-    assert.deepEqual(read(s, 58, 24), ['(YOU PICK UP. JUST THE DIAL TONE. IT SOUNDS RELIEVED.)'])
-  })
-})
-
 // A small world with every kind of exit.
 function fixture() {
   return {
@@ -469,12 +443,5 @@ describe('calm sentries (the grazer pen)', () => {
       for (let k = 0; k < 300 && e.ai.mode !== 'chase'; k++) { s.hero.invuln = 1; step() }
       assert.equal(e.ai.mode, 'chase', src)
     }
-  })
-
-  it('the Shellyard keeps three calm grazers and one that is not, and they are calm again after a reload', () => {
-    const s = Z.createGame(Z.WORLD, { seed: 2, at: { map: 'sporelight', entry: 'shellyard' } })
-    const pen = s.map.enemies.filter(e => e.kind === 'sentry')
-    assert.deepEqual(pen.map(e => !!e.calm).sort(), [false, true, true, true])
-    assert.ok(pen.every(e => !e.ai.angry))
   })
 })

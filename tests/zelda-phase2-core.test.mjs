@@ -23,7 +23,6 @@ before(async () => {
         `export { createInput } from './input'`,
         `export { createLogShell } from './logShell'`,
         `export { spawnDrop } from './engine/combat'`,
-        `export { PANS } from './engine/balance'`,
         `export { wrapText } from '../base/pixel/font'`,
         `export { subst, TOUCH_KEYS } from './keys'`,
       ].join('\n'),
@@ -43,78 +42,7 @@ before(async () => {
 })
 
 describe('Phase 2 core gameplay fixes', () => {
-  it('S2: 3-hit sword combo lands all hits on capped boss (ORCA) inside one opening', () => {
-    const s = Z.createGame(Z.WORLD, { seed: 5, at: { map: 'lighthouse0', entry: 'stair' } })
-    s.inv.sword = true
-    s.flags['lighthouse.orca.met'] = true
-    const orca = s.map.enemies.find(e => e.kind === 'orca')
-    assert.ok(orca, 'ORCA spawned')
-    s.zoneIndex = orca.cell
-    s.zone = Z.cellRect(Z.mapInfo(Z.WORLD, 'lighthouse0'), orca.cell)
-    orca.ai.mode = 'off'
-    orca.ai.t = 3
-    orca.ai.took = 0
-    orca.invuln = 0
-    const startHp = orca.hp
-    s.hero.x = orca.x - 1.2
-    s.hero.y = orca.y
-    s.hero.dir = 'right'
-    s.hero.auto = null
-    // Tap A through a full 3-hit combo (1 + 1 + 2 = 4 dmg with Neon Blade).
-    let hits = 0
-    for (let k = 0; k < 45; k++) {
-      s.hero.invuln = 2
-      orca.ai.mode = 'off'
-      orca.ai.t = 3
-      const aPress = k === 0 || k === 8 || k === 18
-      const ev = P.step(s, P.inp({ aPress, a: aPress }))
-      for (const e of ev) if (e.type === 'hit' && e.kind === 'orca') hits++
-    }
-    assert.equal(hits, 3, 'all 3 hits of combo land on ORCA')
-    assert.equal(startHp - orca.hp, 4, 'full 1+1+2 Neon Blade combo damage dealt')
-  })
-
-  it('S3: Storm Lamp beam damages Benchmark Titan when open, clanks when closed or card-blocked, and never stuns', () => {
-    const s = Z.createGame(Z.WORLD, { seed: 2, at: { map: 'examtop', entry: 'stair' } })
-    s.inv.lamp = true
-    const titan = s.map.enemies.find(e => e.kind === 'titan')
-    assert.ok(titan, 'Titan spawned')
-    const startHp = titan.hp
-    const evClosed = []
-    titan.ai.mode = 'walk'
-    assert.equal(Z.hitEnemy(Z.ctx(Z.WORLD, s, evClosed), titan, 1, titan.x, titan.y, 'beam'), false)
-    assert.ok(evClosed.some(e => e.type === 'clank'), 'closed Titan clanks on beam')
-    assert.equal(titan.hp, startHp)
-
-    const evOpen = []
-    titan.ai.mode = 'rest'
-    titan.ai.t = 3
-    assert.equal(Z.hitEnemy(Z.ctx(Z.WORLD, s, evOpen), titan, 1, titan.x, titan.y, 'beam'), true)
-    assert.equal(titan.hp, startHp - 1, 'open Titan takes 1 damage from BEAM')
-    assert.equal(titan.ai.picB, 'BEAM', 'BEAM card hangs on Titan')
-    assert.equal(titan.stun, 0, 'Titan is never stunned')
-
-    const evBlocked = []
-    assert.equal(Z.hitEnemy(Z.ctx(Z.WORLD, s, evBlocked), titan, 1, titan.x, titan.y, 'beam'), false)
-    assert.ok(evBlocked.some(e => e.type === 'clank'), 'BEAM card blocks repeat beam')
-    assert.equal(titan.hp, startHp - 1)
-  })
-
-  it('S4 + Yard Sale: bombMax(20) refills bombs above 12, and Yard Sale uses YARD SELLER + singular 1 BIT', () => {
-    const s = Z.createGame(Z.WORLD, { seed: 1, at: { map: 'rerun', entry: 'gate-lawns' } })
-    s.hero.auto = null
-    s.mode = 'play'
-    s.dialog = null
-    s.inv.bits = 0
-    const sale = s.map.pickups.find(p => p.shop)
-    assert.ok(sale, 'yard sale pickup exists')
-    s.hero.x = sale.x
-    s.hero.y = sale.y + 0.9
-    s.hero.dir = 'up'
-    s.hero.hp = 2
-    P.step(s, P.inp({ aPress: true, a: true }))
-    assert.equal(s.dialog?.lines[0], "YARD SELLER: THAT'S 1 BIT. COME BACK RICHER.")
-
+  it('S4: bombMax(20) refills bombs above 12', () => {
     // Bomb shop with bigBag (cap 20) and 14 bombs: buys 5 more -> 19.
     const s2 = Z.createGame(Z.WORLD, { seed: 1, at: { map: 'shop', entry: Object.keys(Z.mapInfo(Z.WORLD, 'shop').entries)[0] } })
     s2.hero.auto = null
@@ -208,43 +136,23 @@ describe('Phase 2 core gameplay fixes', () => {
     EXTRA.resetKeys()
   })
 
-  it('Story: bespoke bigKey + disc itemText wrap within 3 rows at 180px', () => {
-    for (const [mapId, needle] of [['echobarrow', 'BARROW KEY'], ['lighthouse1', 'LANTERN KEY'], ['actwings', 'STAGE KEY']]) {
-      const s = Z.createGame(Z.WORLD, { seed: 1, at: { map: mapId, entry: Object.keys(Z.mapInfo(Z.WORLD, mapId).entries)[0] } })
-      const lines = Z.itemText(s, 'bigKey')
-      assert.match(lines[0], new RegExp(needle), `${mapId} bigKey text`)
-      for (const l of lines) assert.ok(EXTRA.wrapText(EXTRA.subst(l, EXTRA.TOUCH_KEYS), 180).length <= 3, `wraps <= 3 rows: ${l}`)
-    }
+  it('Story: disc itemText wraps within 3 rows at 180px', () => {
     const s = Z.createGame(Z.WORLD, { seed: 1, at: { map: 'shrine', entry: 'start' } })
     const discLines = Z.itemText(s, 'disc')
     assert.equal(discLines[2], '{CYCLE} SWAPS BETWEEN YOUR ITEMS.')
     for (const l of discLines) assert.ok(EXTRA.wrapText(EXTRA.subst(l, EXTRA.TOUCH_KEYS), 180).length <= 3, `wraps <= 3 rows: ${l}`)
   })
 
-  it('Cohesive coast: post-Prism QUEST tracker, Static King card, Balance wayfinding, Act 1 boss combos & ORCA again tighten', () => {
-    // Post-Prism QUEST progression (all <= QUEST_ROOM).
-    const post = [
-      [{}, /UNDER THE SHRINE'S PEDESTAL IS HUMMING/],
-      [{ 'balance.seen': true }, /HOLDS 0\/7 WEIGHTS/],
-      [{ 'balance.seen': true, 'item:weightMeaning': true, 'item:weightReasons': true, 'item:weightNo': true, 'item:weightSurprise': true, 'item:weightFingers': true }, /HOLDS 5\/7 WEIGHTS/],
-      [{ 'balance.seen': true, ...Object.fromEntries(Z.WEIGHTS.map(w => [`item:${w.id}`, true])) }, /ALL SEVEN WEIGHTS ARE YOURS/],
-      [{ 'balance.seen': true, 'balance.level': true }, /FLOOR UNDER IT STANDS OPEN/],
-      [{ 'balance.seen': true, 'balance.level': true, ending2: true }, /ENOUGH\. THE ORDER IS FILLED/],
-    ]
-    for (const [flags, re] of post) {
-      const text = Z.questHint(Z.QUEST_STEPS, flags)
-      assert.match(text, re)
-      assert.ok(text.length <= Z.QUEST_ROOM, `fits QUEST_ROOM: ${text}`)
-    }
-
-    // Balance sign connects Department of Sunsets & lists the seven lands; PANS carry land tags.
-    const bSign = Z.WORLD.maps.balance.marks.S.ent
-    assert.match(bSign.lines[0], /DEPARTMENT OF SUNSETS/)
-    assert.match(bSign.lines[1], /FELL, FJORD, SPORE, SAND, RERUN, LUMENBY, FOG/)
-    assert.deepEqual(EXTRA.PANS.map(p => p.by), [
-      'PARROT · FELL', 'BLACK BOX · FJORD', 'SYCOPHANT · SPORE', 'TITAN · SAND',
-      'WEAVER · RERUN', 'GOLEM · LUMENBY', 'HALLUCINATOR · FOG',
-    ])
+  it('Cohesive coast: post-Prism QUEST line, Static King card, Act 1 boss combos', () => {
+    // The QUEST line of a hero with the prism, and what lies past the coast: the Paperwood, in the box's room.
+    const after = Z.questHint(Z.QUEST_STEPS)
+    assert.match(after, /NORTH OF WHISPER WOODS.*THE PAPERWOOD/)
+    assert.ok(after.length <= Z.QUEST_ROOM, `fits QUEST_ROOM: ${after}`)
+    const out = Z.createGame(Z.WORLD, { seed: 1 })
+    out.inv.sword = true
+    assert.ok(Z.objective(out).endsWith(Z.LANDS_HINT))
+    Z.enterMap(Z.WORLD, out, 'paperwood', 'camp', [])
+    assert.ok(out.flags['seen:paperwood'] && !Z.objective(out).includes(Z.LANDS_HINT), 'said until he has been there')
 
     // Static King entrance card fires once before boss falls, never after.
     const kGame = Z.createGame(Z.WORLD, { seed: 3, at: { map: 'shrine', entry: 'start' } })
@@ -277,21 +185,5 @@ describe('Phase 2 core gameplay fixes', () => {
     }
     assert.equal(kHits, 3, 'all 3 hits of combo land on Chrome Knight')
     assert.equal(kStart - knight.hp, 4, 'full 1+1+2 combo damage on Chrome Knight')
-
-    // ORCA.again tightened to 2.7: dodging to distance 2.9 after Sweep 1 earns offBalance instead of Sweep 2.
-    assert.equal(Z.ORCA.again, 2.7)
-    const os = Z.createGame(Z.WORLD, { seed: 2, at: { map: 'lighthouse0', entry: 'stair' } })
-    os.flags['lighthouse.orca.met'] = true
-    const orca = os.map.enemies.find(e => e.kind === 'orca')
-    os.zoneIndex = orca.cell
-    os.zone = Z.cellRect(Z.mapInfo(Z.WORLD, 'lighthouse0'), orca.cell)
-    orca.ai.mode = 'swing'
-    orca.ai.t = 0.01
-    orca.ai.again = false
-    orca.ai.struck = true
-    Object.assign(os.hero, { x: orca.x - 2.9, y: orca.y, auto: null, invuln: 2 })
-    P.step(os)
-    P.step(os)
-    assert.equal(orca.ai.mode, 'off', 'dodging outside 2.7 earns offBalance instead of Sweep 2')
   })
 })

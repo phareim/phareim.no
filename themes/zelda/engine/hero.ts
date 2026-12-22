@@ -13,16 +13,13 @@ import {
 import { aPlan, type AThing } from './action'
 import { puffLie } from './lens'
 import { echoBlade, echoOnTile, echoRing, setEcho } from './echo'
-import { useDuck } from './duck'
 import { hangRobe, ROBE_SPEED } from './attendants'
 import { faceGift } from './gifts'
-import { useLamp } from './lamp'
 import { TILE_INFO, isViewBlock } from '../world/tiles'
 import { acquire, bombMax, collectDrop, hitEnemy, hurtHero, rollDrop, type Ctx, type HitOpts } from './combat'
 import { breakShards, enemyActive } from './enemies'
 import { addKeys, circleBlocked, clearFlag, condMet, floodRun, hasBigKey, keyCount, has, lineClear, moveCircle, setFlag, setTile, stepClear, tileAt, cellIndex } from './map'
 import { fireHook } from './hook'
-import { useMagnet } from './magnet'
 import { badRest, hitPuzzle, iceUnder, pushPuzzle, puzzleFloor, slideHero } from './puzzles/index'
 import { isMirror } from '../world/puzzles'
 import { isTube } from '../world/tubes'
@@ -1079,9 +1076,6 @@ const TOOL_USE: Record<ToolId, (c: Ctx, inp: Input) => void> = {
   disc: throwDisc,
   bombs: setBomb,
   echo: c => { setEcho(c) },
-  lamp: c => { useLamp(c) },
-  magnet: useMagnet,
-  duck: c => { useDuck(c) },
 }
 
 function useItem(c: Ctx, inp: Input) {

@@ -31,7 +31,7 @@
  },
  {
   "id": "arena",
-  "from": "the glade under the Sporelight, which became the root hollow; tonics still in the pack",
+  "from": "the glade under the Sporelight, gone since 2026-11-26; tonics still in the pack",
   "save": {
    "v": 2,
    "map": "arena",
@@ -110,50 +110,11 @@
    "elapsed": 912.5
   },
   "variants": [
-   {
-    "inv": {
-     "arts": [
-      "pulse",
-      "flash",
-      "bogus"
-     ],
-     "selected": "flash"
-    }
-   },
-   {
-    "inv": {
-     "arts": [
-      "pulse",
-      "star"
-     ],
-     "selected": "star"
-    }
-   },
-   {
-    "inv": {
-     "arts": [
-      "pulse",
-      "halo"
-     ],
-     "selected": "halo"
-    }
-   },
-   {
-    "name": "an art in hand the save never knew",
-    "inv": {
-     "arts": null,
-     "selected": "halo",
-     "moves": null
-    }
-   },
-   {
-    "name": "a name that never was an art",
-    "inv": {
-     "arts": null,
-     "selected": "nova",
-     "moves": null
-    }
-   }
+   {"inv": {"arts": ["pulse", "flash", "bogus"], "selected": "flash"}},
+   {"inv": {"arts": ["pulse", "star"], "selected": "star"}},
+   {"inv": {"arts": ["pulse", "halo"], "selected": "halo"}},
+   {"name": "an art in hand the save never knew", "inv": {"arts": null, "selected": "halo", "moves": null}},
+   {"name": "a name that never was an art", "inv": {"arts": null, "selected": "nova", "moves": null}}
   ]
  },
  {
@@ -236,86 +197,16 @@
    }
   },
   "variants": [
-   {
-    "map": "fr:4,1",
-    "entry": "gate-fell",
-    "want": [
-     "seterfell",
-     "gate-fell"
-    ]
-   },
-   {
-    "map": "fr:4,1",
-    "entry": "camp",
-    "want": [
-     "seterfell",
-     "camp"
-    ]
-   },
-   {
-    "map": "fr:2,2",
-    "entry": "from-quarry",
-    "want": [
-     "lumenby",
-     "camp"
-    ]
-   },
-   {
-    "map": "fr:8,2:cave0",
-    "entry": "in",
-    "want": [
-     "sporelight",
-     "camp"
-    ]
-   },
-   {
-    "map": "fr:0,3:deep4",
-    "entry": "up",
-    "want": [
-     "lumenby",
-     "deep"
-    ]
-   },
-   {
-    "map": "fr:6,7",
-    "entry": "camp",
-    "want": [
-     "overworld",
-     "crossroads"
-    ]
-   },
-   {
-    "map": "fr:6,8",
-    "entry": "camp",
-    "want": [
-     "overworld",
-     "ferry"
-    ]
-   },
-   {
-    "map": "fr:99,99",
-    "entry": "camp",
-    "want": [
-     "overworld",
-     "start"
-    ]
-   },
-   {
-    "map": "quarry",
-    "entry": "start",
-    "want": [
-     "lumenby",
-     "pit"
-    ]
-   },
-   {
-    "map": "nowhere",
-    "entry": "door",
-    "want": [
-     "overworld",
-     "start"
-    ]
-   }
+   {"map": "fr:4,1", "entry": "gate-fell", "want": ["overworld", "gate-fell"]},
+   {"map": "fr:4,1", "entry": "camp", "want": ["overworld", "gate-fell"]},
+   {"map": "fr:2,2", "entry": "from-quarry", "want": ["wildwood", "grove"]},
+   {"map": "fr:8,2:cave0", "entry": "in", "want": ["overworld", "market"]},
+   {"map": "fr:0,3:deep4", "entry": "up", "want": ["wildwood", "grove"]},
+   {"map": "fr:6,7", "entry": "camp", "want": ["overworld", "crossroads"]},
+   {"map": "fr:6,8", "entry": "camp", "want": ["overworld", "ferry"]},
+   {"map": "fr:99,99", "entry": "camp", "want": ["overworld", "start"]},
+   {"map": "quarry", "entry": "start", "want": ["wildwood", "grove"]},
+   {"map": "nowhere", "entry": "door", "want": ["overworld", "start"]}
   ]
  },
  {
@@ -361,66 +252,10 @@
    }
   },
   "variants": [
-   {
-    "inv": {
-     "selected": "build"
-    }
-   },
-   {
-    "name": "a name that never was an item",
-    "inv": {
-     "selected": "spade"
-    }
-   },
-   {
-    "name": "made down in the Old Quarry",
-    "map": "quarry",
-    "entry": "start"
-   }
+   {"inv": {"selected": "build"}},
+   {"name": "a name that never was an item", "inv": {"selected": "spade"}},
+   {"name": "made down in the Old Quarry", "map": "quarry", "entry": "start"}
   ]
- },
- {
-  "id": "heart-piece-key",
-  "from": "a lamp's heart piece taken before a step of Gunn's had its own key",
-  "save": {
-   "v": 2,
-   "map": "unionhall",
-   "entry": "door",
-   "hp": 6,
-   "maxHp": 6,
-   "inv": {
-    "sword": true,
-    "bombBag": false,
-    "bombs": 0,
-    "disc": false,
-    "bits": 0,
-    "keys": 0,
-    "bigKey": false,
-    "pieces": 0,
-    "selected": null,
-    "prism": false,
-    "hook": false,
-    "arc": false,
-    "bigBag": false,
-    "shrooms": 0,
-    "keyrings": {}
-   },
-   "flags": [
-    "item:sword",
-    "intro",
-    "q.lamp.done",
-    "got:q.gunn:heartPiece",
-    "q.lumenby.sign1",
-    "q.lumenby.sign2",
-    "q.lumenby.sign3",
-    "q.lumenby.sign4",
-    "q.lumenby.sign5",
-    "q.lumenby.sign6",
-    "q.lumenby.sign7"
-   ],
-   "rng": 7,
-   "elapsed": 912.5
-  }
  },
  {
   "id": "bits-in-the-save",
@@ -490,48 +325,16 @@
    "elapsed": 912.5
   },
   "variants": [
-   { "name": "the Echo on B, never found", "inv": { "selected": "echo" } },
-   { "name": "the lamp on B, never found", "inv": { "selected": "lamp" } },
-   { "name": "the magnet on B, never found", "inv": { "selected": "magnet" } },
-   {
-    "inv": {
-     "selected": "spade"
-    }
-   },
-   {
-    "inv": {
-     "selected": ""
-    }
-   },
-   {
-    "inv": {
-     "selected": "toString"
-    }
-   },
-   {
-    "inv": {
-     "selected": "__proto__"
-    }
-   },
-   {
-    "inv": {
-     "selected": 7
-    }
-   },
-   {
-    "inv": {
-     "selected": {}
-    }
-   },
-   {
-    "name": "no B item written at all",
-    "inv": {
-     "selected": null
-    },
-    "drop": [
-     "selected"
-    ]
-   }
+   {"name": "the Echo on B, never found", "inv": {"selected": "echo"}},
+   {"name": "the lamp on B, never found", "inv": {"selected": "lamp"}},
+   {"name": "the magnet on B, never found", "inv": {"selected": "magnet"}},
+   {"inv": {"selected": "spade"}},
+   {"inv": {"selected": ""}},
+   {"inv": {"selected": "toString"}},
+   {"inv": {"selected": "__proto__"}},
+   {"inv": {"selected": 7}},
+   {"inv": {"selected": {}}},
+   {"name": "no B item written at all", "inv": {"selected": null}, "drop": ["selected"]}
   ]
  },
  {
@@ -568,13 +371,7 @@
    "elapsed": 912.5
   },
   "variants": [
-   {
-    "name": "an hour saved without the Prism",
-    "inv": {
-     "prism": false
-    },
-    "day": 300
-   }
+   {"name": "an hour saved without the Prism", "inv": {"prism": false}, "day": 300}
   ]
  },
  {
@@ -617,43 +414,78 @@
   }
  },
  {
-  "id": "duck-chest-paid-bits",
-  "from": "the Examination's first hours (2026-11-27): the Staff Room's chest paid 50 bits in the Duck's place",
+  "id": "parked-lands",
+  "from": "the seven lands and their dungeons (parked 2026-12-22, docs/worlds/parked.md): their treasures, Weights, keys and chart",
   "save": {
    "v": 2,
-   "map": "examination",
-   "entry": "r2",
+   "map": "lumenby",
+   "entry": "pit",
    "hp": 6,
    "maxHp": 6,
    "inv": {
     "sword": true,
     "bombBag": false,
     "bombs": 0,
-    "disc": false,
+    "disc": true,
     "bits": 0,
     "keys": 0,
     "bigKey": false,
-    "pieces": 0,
-    "selected": null,
+    "pieces": 3,
+    "selected": "magnet",
     "prism": false,
-    "hook": false,
+    "hook": true,
     "arc": false,
     "bigBag": false,
     "shrooms": 0,
-    "keyrings": {}
+    "keyrings": {
+     "heap": 1,
+     "lighthouse": 2
+    },
+    "echo": true,
+    "stomp": true,
+    "lamp": true,
+    "magnet": true,
+    "duck": true,
+    "arts": [
+     "hop"
+    ],
+    "toolOfTomorrow": {
+     "n": 1
+    }
    },
    "flags": [
     "item:sword",
-    "exam.met",
-    "exam.r1",
-    "exam.r2",
-    "gate:examination.31,17",
-    "gate:examination.47,17",
-    "appear:examination.duck",
-    "chest:examination.duck"
+    "item:lamp",
+    "item:magnet",
+    "item:duck",
+    "item:lens",
+    "item:no",
+    "item:weightNo",
+    "item:weightCredit",
+    "seen:lumenby",
+    "q.lamp.done",
+    "q.lumenby.sign1",
+    "heap.golem",
+    "chest:heap.b20",
+    "bits:chest:heap.b20",
+    "bigkey:underglow",
+    "maximizer",
+    "ending2"
    ],
    "rng": 7,
-   "elapsed": 912.5
-  }
+   "elapsed": 912.5,
+   "explored": {
+    "lumenby": "1",
+    "heap1": "1",
+    "overworld": "1",
+    "fr:4,1": "1"
+   }
+  },
+  "variants": [
+   {"name": "the lamp in hand", "inv": {"selected": "lamp"}},
+   {"name": "the duck in hand", "inv": {"selected": "duck"}},
+   {"name": "the Echo in hand", "inv": {"selected": "echo"}},
+   {"name": "a treasure not found", "inv": {"magnet": false}}
+  ]
  }
 ]

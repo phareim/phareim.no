@@ -387,7 +387,6 @@ export const HOME: MapDef = {
       ent: {
         t: 'npc', id: 'petter', look: 'petter', dir: 'left',
         talk: [
-          { when: { flag: 'ending2' }, lines: ['PETTER: ENOUGH. YOU ACTUALLY SAW THE WHOLE THING! THANKS FOR WALKING ROUND MY LITTLE TOWN.'] },
           { when: { flag: 'item:prism' }, lines: ['PETTER: YOU ACTUALLY FINISHED IT! THANKS FOR WALKING ROUND MY LITTLE TOWN.'] },
           {
             lines: [

@@ -106,17 +106,18 @@ describe('the A button', () => {
     assert.equal(s.mode, 'play')
     away(6, 6)
 
-    // A lever.
-    go('underglow2', 'up')
+    // A lever: the lab's breaker.
+    go('lab1b', 'up')
     s.map.enemies = []
-    Object.assign(s.hero, { x: 10.5, y: 15.5 })
+    const { x: lx, y: ly } = Z.mapInfo(Z.WORLD, 'lab1b').marks.find(m => m.ent.t === 'lever')
+    Object.assign(s.hero, { x: lx + 0.5, y: ly + 2.5 })
     P.frames(s, 60)
     P.settle(s)
     s.map.enemies = []
-    goTo(10, 14, 'up')
+    goTo(lx, ly + 1, 'up')
     would('pull', 'the lever')
     assert.ok(press(s).includes('lever'))
-    assert.equal(s.flags['underglow2.shortcut'], true)
+    assert.equal(s.flags['lab1.power'], true)
     P.settle(s)
     P.face(s, 'up')
     would('blade', 'the lever is thrown')

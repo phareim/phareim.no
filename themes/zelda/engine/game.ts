@@ -708,7 +708,7 @@ export function toSave(s: GameState): SaveData | null {
     entry: s.entry.entry,
     hp: s.hero.maxHp,
     maxHp: s.hero.maxHp,
-    inv: held ? { ...s.inv, prism: false } : { ...s.inv },
+    inv: savedInv(held ? { ...s.inv, prism: false } : s.inv),
     flags: Object.keys(s.flags).filter(f => !held || (f !== 'item:prism' && f !== 'took:shrine.prism')),
     rng: s.rng,
     elapsed: s.elapsed,
@@ -718,12 +718,18 @@ export function toSave(s: GameState): SaveData | null {
   }
 }
 
+/** The items as a save holds them: what was kept for the parked places lies among them again, as it came. */
+function savedInv({ kept, ...inv }: Inventory): Inventory {
+  for (const k of PARKED_INV) delete (inv as Partial<Inventory>)[k]
+  return { ...inv, ...kept }
+}
+
 /**
  * A save continues where it was made, when the game starts there (no `at`: death in a session, a reload out in a
  * land, `loadSpot`; otherwise the shell starts in town and the save gives the items and flags). Where that spot
  * has gone (an entry renamed), it continues at the map's first entry; on a map the world no longer has, where
- * `World.rescue` says (the generated frontier's regions: the land that took their place), or at the start. The
- * items, hearts and flags are never thrown away for it; explored tiles of maps that are gone are.
+ * `World.rescue` says (the parked lands, the generated frontier's regions: the kept place near it), or at the start.
+ * The items, hearts and flags are never thrown away for it; explored tiles of maps that are gone for good are.
  */
 function rescueSave(world: World, v: SaveData): SaveData {
   if (hasEntry(world, v.map, v.entry)) return v
@@ -731,7 +737,7 @@ function rescueSave(world: World, v: SaveData): SaveData {
   const to = world.rescue?.(v.map, v.entry)
   const spot = to && hasEntry(world, to.map, to.entry) ? to : world.start
   // (A map still to come in a chunk is not gone: `rescue` knows no dungeon's id, so what it does know is gone.)
-  const gone = (id: string) => !mapDef(world, id) && !(world.lazy?.pending && !world.rescue?.(id, ''))
+  const gone = (id: string) => !mapDef(world, id) && !world.parked?.(id) && !(world.lazy?.pending && !world.rescue?.(id, ''))
   const explored = v.explored ? Object.fromEntries(Object.entries(v.explored).filter(([id]) => !gone(id))) : undefined
   return { ...v, map: spot.map, entry: spot.entry, ...(explored ? { explored } : {}) }
 }
@@ -781,7 +787,7 @@ export function parseSave(raw: unknown): SaveData | null {
   for (const k of Object.keys(base) as Array<keyof Inventory>) {
     const want = typeof base[k]
     // What B holds is never a reason to refuse a save (below: a name the game does not know is nothing in hand).
-    if (k === 'selected') continue
+    if (k === 'selected' || PARKED_INV.has(k)) continue
     if (inv[k] === undefined && !OLD_KEYS.includes(k)) continue
     if (k === 'keyrings') { if (!inv[k] || typeof inv[k] !== 'object' || Array.isArray(inv[k])) return null; continue }
     if (typeof inv[k] !== want) return null
@@ -791,7 +797,9 @@ export function parseSave(raw: unknown): SaveData | null {
   const flags = r.flags as string[]
   // Whoever knew an art the game has dropped knows the HOP, as if the Keeper had taught it.
   const taught = !!arts.arts?.includes('hop') && !flags.includes('item:artHop')
-  const clean: Inventory = { ...base, ...(cleanOld(inv) as unknown as Inventory), keyrings: cleanRings(inv.keyrings), ...arts }
+  const clean: Inventory = { ...base, ...pick(inv, k => INV.has(k)), keyrings: cleanRings(inv.keyrings), ...arts }
+  const kept = pick(inv, k => !INV.has(k) && !GONE_INV.has(k))
+  if (Object.keys(kept).length) clean.kept = kept
   // (An art in hand is judged by the arts rule above; any other B item must be one the save owns.)
   const held = bItem(clean.selected)
   if (!held || (!(ART_IDS as readonly unknown[]).includes(clean.selected) && !held.owned(clean))) clean.selected = null
@@ -805,10 +813,15 @@ export function parseSave(raw: unknown): SaveData | null {
   }
 }
 
-/** A save's items without what the game no longer has: dig & build's materials and hammer kind (gone 2026-11-26); tonics. */
-function cleanOld(inv: Record<string, unknown>): Record<string, unknown> {
-  const { mats: _mats, build: _build, tonics: _tonics, ...rest } = inv
-  return rest
+/** Fields of `Inventory` whose places are parked: a save's go into `kept`, whatever they hold. */
+const PARKED_INV: ReadonlySet<keyof Inventory> = new Set<keyof Inventory>(['lamp', 'magnet', 'duck'])
+/** The fields the game reads from a save's `inv`. */
+const INV: ReadonlySet<string> = new Set([...Object.keys(freshInv()).filter(k => !PARKED_INV.has(k as keyof Inventory)), 'arts', 'moves'])
+/** What the game dropped for good: dig & build's materials and hammer kind (gone 2026-11-26); tonics. */
+const GONE_INV: ReadonlySet<string> = new Set(['mats', 'build', 'tonics'])
+
+function pick(inv: Record<string, unknown>, want: (k: string) => boolean): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(inv).filter(([k]) => want(k)))
 }
 
 /**

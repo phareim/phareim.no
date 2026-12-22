@@ -1,6 +1,5 @@
 // Neon Shrine's terrain (engine/terrain.ts): a step up stops a walker, a ramp takes it up, a chest on a ledge is out
-// of reach from below, bombs and the hook take the hero onto Lumenby's stack, and the isometric view draws a ramp on
-// its own tile only. A save from the days of dig and build is in `zelda-old-saves.test.mjs`.
+// of reach from below, and bombs and the hook take the hero up onto a stack. A save from the days of dig and build is in `zelda-old-saves.test.mjs`.
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './zelda-load.mjs'
@@ -88,39 +87,34 @@ describe('Neon Shrine terrain', () => {
     assert.ok(s.flags['chest:pit.ledge'])
   })
 
-  it('takes a hero with bombs and the hook up onto the stack in Lumenby\'s pit', () => {
-    const W = Z.WORLD
-    const s = Z.createGame(W, { seed: 4, at: { map: 'lumenby', entry: 'pit' } })
-    s.mode = 'play'
-    s.dialog = null
-    Object.assign(s.inv, { sword: true, hook: true, bombBag: true, bombs: 4, selected: 'bombs' })
-    for (const e of s.map.enemies) { e.dead = true; e.x = -9; e.y = -9 }
-    const go = (i = inp(), n = 1) => { for (let k = 0; k < n; k++) Z.stepGame(W, s, 1 / 60, i) }
-    const at = (x, y, dir) => { s.hero.x = x; s.hero.y = y; s.hero.dir = dir; s.hero.aim = undefined; go() }
-    const w = s.map.w
-    assert.equal(s.map.tiles[37 * w + 4], 'R', 'a rock on the bench, in the way')
-    // The hook, with the rock still there: a clank, and the hero stays on the bench.
-    at(6.5, 37.5, 'left')
-    s.inv.selected = 'hook'
-    go(inp({ bPress: true }))
-    for (let i = 0; i < 200 && s.hook; i++) go()
-    assert.ok(s.hero.x > 5.5 && s.map.terrain.z === 3, 'still on the bench')
+  it('takes a hero with bombs and the hook up onto a stack', () => {
+    // A bench (3) with a stack (4) at its west end, a chest on it, and a rock in the hook's way.
+    const { s, at, go, settle } = room([
+      '#############',
+      '#...........#',
+      '#C..R.@.....#',
+      '#...........#',
+      '#############',
+    ], ['4444333333333', '4444333333333', '4444333333333', '4444333333333', '4444333333333'])
+    Object.assign(s.inv, { hook: true, bombBag: true, bombs: 4, selected: 'hook' })
+    const rock = 2 * s.map.w + 4
+    const hook = () => { at(6.5, 2.5, 'left'); s.inv.selected = 'hook'; go(inp({ bPress: true })); for (let i = 0; i < 200 && s.hook; i++) go() }
+    // With the rock still there: a clank, and the hero stays on the bench.
+    hook()
+    assert.ok(s.hero.x > 4.9 && s.map.terrain.z === 3, 'still on the bench')
     // A bomb by the rock, and away from the blast.
     s.inv.selected = 'bombs'
-    at(5.6, 37.5, 'left')
+    at(5.6, 2.5, 'left')
     go(inp({ bPress: true }))
-    at(9.5, 36.5, 'left')
+    at(9.5, 2.5, 'left')
     go(inp(), 200)
-    assert.notEqual(s.map.tiles[37 * w + 4], 'R', 'the rock is gone')
+    assert.notEqual(s.map.tiles[rock], 'R', 'the rock is gone')
     // Now the hook bites the chest and reels the hero up onto the stack.
-    s.inv.selected = 'hook'
-    at(6.5, 37.5, 'left')
-    go(inp({ bPress: true }))
-    for (let i = 0; i < 200 && s.hook; i++) go()
+    hook()
     assert.equal(s.map.terrain.z, 4, `on the stack at x ${s.hero.x.toFixed(2)}`)
     go(inp(), 30)
     go(A())
-    for (let i = 0; i < 400 && s.mode !== 'play'; i++) { if (s.mode === 'dialog') { go(inp(), 18); go(A()) } else go() }
-    assert.ok(s.flags['chest:lumenby.stack'], 'the heart piece')
+    settle()
+    assert.ok(s.flags['chest:pit.ledge'])
   })
 })

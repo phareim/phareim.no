@@ -163,18 +163,6 @@ function round(W, world, opened) {
           if (Z.TILE_INFO[t].wall && !PUZZLES.has(t)) break
         }
       }
-      // The Magnet: to a bolt, over anything low, up to seven tiles off in the same room (the Heap's iron that moves,
-      // crates and carts, is a puzzle: `PUZZLES`).
-      if (flags['item:magnet']) for (const [dx, dy] of STEPS) {
-        for (let k = 1; k <= 7; k++) {
-          const ax = x + dx * k
-          const ay = y + dy * k
-          if (ax < 0 || ay < 0 || ax >= info.w || ay >= info.h || m.cell(ax, ay) !== m.cell(x, y)) break
-          const t = info.base[m.at(ax, ay)]
-          if (t === '▧') { if (k > 1 && open(m, m.at(ax - dx, ay - dy))) push(m.id, ax - dx, ay - dy); break }
-          if (Z.TILE_INFO[t].wall && !PUZZLES.has(t)) break
-        }
-      }
     }
   }
   /** Is a thing at (x, y) within a hand's reach: on a walked tile or beside one, or across a shop counter? */
@@ -196,12 +184,12 @@ function round(W, world, opened) {
     assert.ok(turns < 200, 'the walk settles')
     changed = false
     // (A new walk only when something has changed what can be walked on.)
-    const way = [...Object.values(NEEDS), 'item:hook', 'item:magnet', 'item:prism', 'balance.level'].filter(f => flags[f]).join() + guardsNow().join() + Object.keys(flags).filter(f => f.startsWith('gate:')).length
+    const way = [...Object.values(NEEDS), 'item:hook', 'item:prism'].filter(f => flags[f]).join() + guardsNow().join() + Object.keys(flags).filter(f => f.startsWith('gate:')).length
     if (way !== walkedWay) { walkedWay = way; walk(); changed = true }
     for (const m of Object.values(maps)) {
       const ring = m.def.keyring ?? 'shrine'
       for (const gate of m.info.gates) {
-        // (A trap gate is beaten by a hero with the blade who has been in its room: the Steamhouse's lobby gate waits for it.)
+        // (A trap gate is beaten by a hero with the blade who has been in its room.)
         if (gate.trap && flags['item:sword'] && cells.has(`${m.id}|${gate.cell}`)) set(`gate:${gate.id}`)
         if (gate.trap || flags[`gate:${gate.id}`]) continue
         if (holds(gate.open, m, gate.cell) && gate.tiles.some(i => near(m, i % m.info.w, Math.floor(i / m.info.w)))) set(`gate:${gate.id}`)
@@ -216,8 +204,6 @@ function round(W, world, opened) {
         }
         // (A beam lights a receiver from across its room: nobody need stand beside it.)
         if (e.t === 'receiver' && cells.has(`${m.id}|${cell}`)) set(e.flag)
-        // (A thrower's gifts are refused from anywhere in its room, by a hero who holds THE NO.)
-        if (e.t === 'npc' && e.attend?.stock && flags['item:no'] && cells.has(`${m.id}|${cell}`)) set(e.attend.stock.set)
         if (!near(m, x, y)) continue
         if (e.t === 'chest' && holds(e.appear, m, cell)) once(`chest ${e.id}`, () => { set(`chest:${e.id}`); get(e.item, ring) })
         if (e.t === 'item' && holds(e.appear, m, cell)) once(`item ${e.id}`, () => { set(`took:${e.id}`); get(e.item, ring) })
@@ -231,19 +217,12 @@ function round(W, world, opened) {
           if (e.join && flags[talk.set ?? '']) set('luna')
         }
       }
-      // The Balance takes the Weights of whoever walks in, and with all seven it is level.
-      if (m.id === 'balance' && cells.has('balance|0')) {
-        for (const w of Z.WEIGHTS) if (flags[`item:${w.id}`]) set(`balance.${w.word.toLowerCase()}`)
-        if (Z.WEIGHTS.every(w => flags[`balance.${w.word.toLowerCase()}`])) set('balance.level')
-      }
       // What a room says on being walked into, and what Luna says once she follows.
       for (const [c, def] of Object.entries(m.def.kind === 'dungeon' ? m.def.cells ?? {} : {})) {
         const [cx, cy] = c.split(',').map(Number)
         const cell = m.cell(cx * m.def.cell.w, cy * m.def.cell.h)
         if (!cells.has(`${m.id}|${cell}`)) continue
         for (const ev of def.events ?? []) if (holds(ev.when, m, cell)) set(ev.set)
-        // A round of the Examination is passed, with full marks too, by whoever plays it in its room (its own test plays it).
-        if (def.round && flags['item:sword']) { set(`exam.${def.round.id}`); set(`exam.${def.round.id}.full`) }
       }
     }
     if (flags.luna) { const b = W.luna?.find(v => Z.condMet(g, W, v.when, -1)); if (b?.set) set(b.set) }
@@ -296,7 +275,7 @@ const OWED = []
 describe('the whole world can be opened', () => {
   it('reaches every chest, key, locked door and gate in some order, with only what the world gives', () => {
     assert.deepEqual([...solve(Z.WORLD)].sort(), [...OWED].sort())
-    // The walk can say no: without the hook's chest the lands past it stay shut.
+    // The walk can say no: without the hook's chest what lies past it stays shut.
     const lab = Z.WORLD.maps.lab1
     const [ch, mark] = Object.entries(lab.marks).find(([, m]) => m.ent.item === 'hook')
     const without = { ...Z.WORLD, maps: { ...Z.WORLD.maps, lab1: { ...lab, marks: { ...lab.marks, [ch]: { ...mark, ent: { ...mark.ent, item: 'bits5' } } } } } }

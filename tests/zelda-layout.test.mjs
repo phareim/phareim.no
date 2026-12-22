@@ -375,9 +375,9 @@ describe('the layout matrix', () => {
 
   it('a MAP page squeezed row by row gives the list and the words up before the world', () => {
     const [scr] = SCREENS
-    for (const view of viewsOf('seterfell')) {
-      const g = { ...screenOf(scr, Z.WORLD.maps.seterfell, skinOf(view)), dpr: scr.dpr }
-      const l = pageFor(game('seterfell', true), g, view)
+    for (const view of viewsOf('paperwood')) {
+      const g = { ...screenOf(scr, Z.WORLD.maps.paperwood, skinOf(view)), dpr: scr.dpr }
+      const l = pageFor(game('paperwood', true), g, view)
       const seen = []
       // The deck creeps up the screen until the world no longer fits.
       for (let bottom = l.opts.bottom; bottom >= 90; bottom--) {

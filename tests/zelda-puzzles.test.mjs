@@ -1,6 +1,6 @@
 // Neon Shrine's physical puzzles (engine/puzzles/, docs/games/neon-shrine-puzzles.md): the rules met by a scripted
 // hero on small fixture rooms (ice, beams, weights, rolling stones, sluices, a blow that knocks a foe in), a kit
-// stamped into a map, the Puzzle Lab played through, and the older maps left alone.
+// stamped into a map, and the older maps left alone.
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -405,7 +405,7 @@ describe('physical combat', () => {
     '#######',
   ], { m: { ent: { t: 'enemy', kind: 'sentry' } } }, physics ? { physics: true } : {})
 
-  it('knocks a foe into the water or a pit with a blow, on a fixture and on the Flats pond in Fogstage', () => {
+  it('knocks a foe into the water or a pit with a blow, on a fixture', () => {
     // The bank: one press of the blade, and it drowns.
     const w = bank(true)
     const e = w.s.map.enemies[0]
@@ -419,28 +419,6 @@ describe('physical combat', () => {
     Z.hitEnemy(Z.ctx(p.world, p.s, []), foe, 1, foe.x - 1, foe.y)
     step(p, p.s, inp(), 20)
     assert.ok(foe.dead, 'fell')
-    // The shipped ponds: (the tile each stands on here is beside the water to its south).
-    {
-      const info = Z.mapInfo(Z.WORLD, 'fogstage')
-      assert.ok(Z.puzzleInfo(info).physical)
-      for (const [kind, x, y] of [['blob', 54, 41], ['skull', 29, 45]]) {
-        const s = Z.createGame(Z.WORLD, { seed: 2, at: { map: 'fogstage', entry: 'flats' } })
-        s.inv.sword = true
-        s.flags['realm:fogstage'] = true
-        Z.enterMap(Z.WORLD, s, 'fogstage', 'flats', [])
-        s.mode = 'play'
-        s.dialog = null
-        assert.equal(tile(s, x, y + 1), '~')
-        const e = s.map.enemies.find(f => f.kind === kind)
-        e.x = x + 0.5
-        e.y = y + 0.5
-        put(s, x, y - 1)
-        s.hero.invuln = 2
-        strike({ world: Z.WORLD, s }, e)
-        assert.ok(e.dead, `the ${kind} drowned`)
-        assert.equal(Math.floor(e.y), y + 1)
-      }
-    }
   })
 })
 
@@ -471,169 +449,13 @@ describe('kits for the generator', () => {
   })
 })
 
-describe('the Puzzle Lab', () => {
-  /** BFS over the floor tiles of the room (no ice, no pits, no water), then steer there. */
-  function walkTo(s, tx, ty, budget = 1500) {
-    const m = s.map
-    const ok = (x, y) => !Z.solidTile(Z.WORLD, m, x, y, 'hero') && !['O', 'α', 'x'].includes(m.tiles[y * m.w + x])
-    const prev = new Map([[Math.floor(s.hero.y) * m.w + Math.floor(s.hero.x), -1]])
-    const q = [Math.floor(s.hero.y) * m.w + Math.floor(s.hero.x)]
-    for (let i = 0; i < q.length; i++) {
-      const x = q[i] % m.w
-      const y = Math.floor(q[i] / m.w)
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const j = (y + dy) * m.w + x + dx
-        if (prev.has(j) || !ok(x + dx, y + dy)) continue
-        prev.set(j, q[i])
-        q.push(j)
-      }
-    }
-    const goal = ty * m.w + tx
-    assert.ok(prev.has(goal), `no floor path to ${tx},${ty} from ${at(s)}`)
-    const route = []
-    for (let j = goal; j !== -1; j = prev.get(j)) route.unshift(j)
-    let i = 0
-    for (let n = 0; n < budget; n++) {
-      s.hero.hp = s.hero.maxHp
-      s.hero.invuln = 1
-      if (s.mode !== 'play') { step(Z.WORLD, s); continue }
-      const h = s.hero
-      const cur = Math.floor(h.y) * m.w + Math.floor(h.x)
-      while (i < route.length - 1 && cur === route[i] && Math.hypot(h.x - (route[i] % m.w) - 0.5, h.y - Math.floor(route[i] / m.w) - 0.5) < 0.25) i++
-      const gx = (route[i] % m.w) + 0.5
-      const gy = Math.floor(route[i] / m.w) + 0.5
-      if (cur === goal && Math.hypot(h.x - gx, h.y - gy) < 0.12) { step(Z.WORLD, s, inp(), 2); return }
-      const d = Math.hypot(gx - h.x, gy - h.y) || 1
-      step(Z.WORLD, s, inp({ move: { x: (gx - h.x) / d, y: (gy - h.y) / d } }))
-    }
-    assert.fail(`walkTo ${tx},${ty} timed out at ${s.hero.x.toFixed(2)},${s.hero.y.toFixed(2)}`)
-  }
-  const W = { world: null }
-
-  it('is played through by a scripted walk: weights, ice, beams, the stone, the sluices, all together, the chest', () => {
-    W.world = Z.WORLD
-    const s = Z.createGame(Z.WORLD, { seed: 9, at: { map: 'puzzlelab', entry: 'start' } })
-    s.inv.sword = true
-    const g = Z.WORLD
-    // A: a pot carried onto the heavy plate.
-    walkTo(s, 6, 17)
-    pressA(g, s, 'up')
-    assert.equal(s.hero.carry, 'pot')
-    walkTo(s, 11, 17)
-    assert.ok(s.flags['gate:puzzlelab.15,17'], 'A\'s gate is open')
-    pressA(g, s, 'right') // put the pot down the hard way
-    walkTo(s, 17, 17)
-    assert.equal(s.zoneIndex, 4, 'in B')
-    // B: the block up the ice, then east onto the plate.
-    walkTo(s, 20, 20)
-    hold(g, s, 'up', 60)
-    assert.equal(tile(s, 20, 14), 'b', 'the block slid up to the stone')
-    hold(g, s, 'left', 30)
-    assert.deepEqual(at(s), [17, 15])
-    walkTo(s, 17, 14)
-    hold(g, s, 'right', 120, () => !!s.flags['gate:puzzlelab.31,17'])
-    assert.equal(tile(s, 28, 14), 'b', 'on the heavy plate')
-    assert.ok(s.flags['gate:puzzlelab.31,17'])
-    hold(g, s, 'down', 40)
-    walkTo(s, 33, 17)
-    assert.equal(s.zoneIndex, 5, 'in C')
-    // C: both mirrors turned toward the receivers.
-    walkTo(s, 33, 17)
-    pressA(g, s, 'up')
-    walkTo(s, 46, 17)
-    pressA(g, s, 'up')
-    assert.ok(s.flags['lab.c.a'] && s.flags['lab.c.b'], 'both eyes lit')
-    walkTo(s, 39, 11)
-    assert.equal(s.zoneIndex, 2, 'in D')
-    // D: the lever; the stone breaks the wall and fills the pit.
-    walkTo(s, 42, 9)
-    // A bomb beside the waiting stone does not kick it while the lever holds it.
-    s.map.bombs.push({ id: 999, x: 43.5, y: 2.5, t: Z.BOMB_FUSE - 1 / 120 })
-    s.hero.invuln = 99
-    step(g, s, inp(), 60)
-    assert.equal(tile(s, 44, 2), 'κ', 'the stone stays where the lever holds it')
-    assert.ok(!Object.keys(s.flags).some(f => f.startsWith('boulder:puzzlelab:')), 'no rolled stone saved')
-    pressA(g, s, 'up')
-    step(g, s, inp(), 120)
-    assert.equal(tile(s, 36, 2), '.')
-    assert.equal(tile(s, 35, 2), '.')
-    assert.ok(s.flags['fill:puzzlelab:131'], 'the filled pit is saved')
-    walkTo(s, 33, 2)
-    walkTo(s, 31, 2)
-    assert.equal(s.zoneIndex, 1, 'in E')
-    // E: the east valve drains the near basin (and floods the far one), the middle valve the other way round.
-    walkTo(s, 29, 7)
-    pressA(g, s, 'up')
-    walkTo(s, 24, 8)
-    pressA(g, s, 'left')
-    walkTo(s, 17, 4)
-    walkTo(s, 15, 5)
-    assert.equal(s.zoneIndex, 0, 'in F')
-    // F: the lever, the mirror up the ice and turned, the receiver, the gate, the chest.
-    walkTo(s, 2, 3)
-    pressA(g, s, 'up')
-    step(g, s, inp(), 120)
-    assert.equal(tile(s, 4, 3), '.', 'the stone broke the wall in the beam\'s road')
-    walkTo(s, 10, 6)
-    hold(g, s, 'up', 60)
-    assert.equal(tile(s, 10, 3), 'μ', 'the mirror slid up into the beam')
-    assert.deepEqual(at(s), [10, 4])
-    pressA(g, s, 'up')
-    assert.ok(s.flags['lab.f.lit'], 'the receiver is lit')
-    hold(g, s, 'down', 30)
-    walkTo(s, 13, 9)
-    pressA(g, s, 'up')
-    assert.ok(s.flags['chest:puzzlelab.prize'])
-  })
-
-  it('F: a stone that came to rest in the beam\'s road goes home when the hero comes back, and rolls again', () => {
-    const s = Z.createGame(Z.WORLD, { seed: 9, at: { map: 'puzzlelab', entry: 'start' } })
-    s.inv.sword = true
-    const g = Z.WORLD
-    s.zoneIndex = 0
-    put(s, 13, 4)
-    // The mirror pushed off the ice to (4,4), in the stone's road; then the lever.
-    s.map.tiles[5 * s.map.w + 10] = 'α'
-    s.map.tiles[4 * s.map.w + 4] = 'μ'
-    s.flags['lab.f.roll'] = true
-    step(g, s, inp(), 120)
-    assert.equal(tile(s, 4, 3), 'κ', 'the stone rests in the beam\'s row')
-    assert.ok(s.flags['boulder:puzzlelab:52:148'], 'and is saved there')
-    // Out into E and back: the room is not solved, so its mirror and its stone go home and the lever lets it go again.
-    walkTo(s, 17, 4)
-    assert.equal(s.zoneIndex, 1, 'in E')
-    walkTo(s, 13, 4)
-    assert.equal(s.zoneIndex, 0, 'in F')
-    step(g, s, inp(), 120)
-    assert.equal(tile(s, 4, 3), '.', 'the beam\'s road is open')
-    assert.equal(tile(s, 4, 10), 'κ', 'the stone rolled on to the wall')
-    assert.equal(tile(s, 10, 5), 'μ', 'the mirror is home')
-    assert.ok(s.flags['boulder:puzzlelab:52:484'])
-    assert.ok(!s.flags['boulder:puzzlelab:52:148'])
-    // The room plays as it was meant to: the mirror up the ice, turned, the receiver lit.
-    walkTo(s, 10, 6)
-    hold(g, s, 'up', 60)
-    pressA(g, s, 'up')
-    assert.ok(s.flags['lab.f.lit'], 'the receiver is lit')
-  })
-})
-
 describe('the older maps', () => {
-  it('have no puzzle tiles and no physics: every puzzle rule stays off there (on only in the Puzzle Lab and the puzzle lands)', () => {
-    // The lands whose system is the physical puzzles (docs/worlds/atlas.md): Yule Fjord and Stillsand. Lumenby has
-    // only lumen tubes (Relight the Sign): the rules run, its combat stays as it was.
-    const PUZZLE_REALMS = new Set(['yulefjord', 'stillsand'])
+  it('have no puzzle tiles and no physics: every puzzle rule stays off there', () => {
     // (The maps as they stood when the rules came: a map built since brings what it needs.)
-    const OLDER = ['overworld', 'shrine', 'hut', 'shop', 'cave', 'arcade', 'vip', 'home', 'wildwood', 'mossa', 'radio', 'lab1', 'lab1b', 'deep1', 'deep2',
-      'seterfell', 'fellcave', 'seacave', 'sporelight', 'sporeunder', 'makersbox', 'rerun', 'bombshelter', 'lumenby', 'unionhall', 'fogstage', 'understage', 'underglow1', 'underglow2', 'underglow3']
+    const OLDER = ['overworld', 'shrine', 'hut', 'shop', 'cave', 'arcade', 'vip', 'home', 'wildwood', 'mossa', 'radio', 'lab1', 'lab1b', 'deep1', 'deep2']
     for (const id of OLDER) {
-      const def = Z.WORLD.maps[id]
-      if (PUZZLE_REALMS.has(def.realm)) continue
       const p = Z.puzzleInfo(Z.mapInfo(Z.WORLD, id))
-      assert.equal(p.on, id === 'lumenby', id)
-      // Fogstage has no puzzle tiles, only its ponds to knock foes into (`MapDef.physics`).
-      assert.equal(p.physical, id === 'fogstage', id)
-      assert.equal(def.physics, id === 'fogstage' ? true : undefined, id)
+      assert.deepEqual([p.on, p.physical, Z.WORLD.maps[id].physics], [false, false, undefined], id)
     }
   })
 })

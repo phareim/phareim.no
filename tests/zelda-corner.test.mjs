@@ -47,15 +47,14 @@ const chartedMaps = () => Object.entries(Z.WORLD.maps).filter(([, d]) => Z.chart
 describe('the corner\'s chart', () => {
   const find = (marks, kind, x, y) => marks.find(m => m.kind === kind && m.x === x && m.y === y)
 
-  it('marks what the player has seen: chests, a heart piece, a pass, Lumenby\'s letters', () => {
-    // Just arrived, no land marks anything but the hero (with their facing) and the sign's sockets.
+  it('marks what the player has seen: chests, a heart piece, a pass', () => {
+    // Just arrived, no land marks anything but the hero (with their facing).
     for (const id of chartedMaps()) {
       const s = game(id)
       s.hero.dir = 'left'
       const marks = Z.chartMarks(Z.WORLD, s)
       assert.deepEqual(marks[0], { kind: 'hero', x: Math.floor(s.hero.x), y: Math.floor(s.hero.y), state: 'left' })
-      assert.deepEqual(marks.filter(m => m.kind !== 'hero' && m.kind !== 'pip'), [], id)
-      assert.equal(marks.some(m => m.kind === 'pip'), id === 'lumenby', id)
+      assert.equal(marks.length, 1, id)
     }
     // Squares seen here and there: only what lies in one of them.
     let some = 0
@@ -64,7 +63,7 @@ describe('the corner\'s chart', () => {
       const info = Z.mapInfo(Z.WORLD, id)
       for (let y = 0; y < info.h; y += 16) for (let x = 0; x < info.w; x += 16) seeTile(s, x, y)
       for (const m of Z.chartMarks(Z.WORLD, s)) {
-        if (m.kind === 'hero' || m.kind === 'pip') continue
+        if (m.kind === 'hero') continue
         some++
         assert.ok(Z.seenTile(s, id, info.w, m.x, m.y), `${id}: ${m.kind} at ${m.x},${m.y}`)
       }
@@ -93,27 +92,19 @@ describe('the corner\'s chart', () => {
     shrine.flags[`appear:${later.id}`] = true
     assert.equal(find(Z.chartMarks(Z.WORLD, shrine), 'chest', later.x, later.y).state, 'closed')
     // A pass's tab is hollow until the land beyond has been seen.
-    const fell = game('seterfell', 'camp')
-    const pass = Z.landPasses(Z.WORLD, 'seterfell').find(v => v.to === 'yulefjord')
-    assert.equal(find(Z.chartMarks(Z.WORLD, fell), 'pass', pass.x, pass.y), undefined)
-    seeTile(fell, pass.x, pass.y)
-    fell.hero.x = 36.5
-    fell.hero.y = 30.5
-    const tab = Z.CHART_INKS.snow.tab
-    assert.equal(find(Z.chartMarks(Z.WORLD, fell), 'pass', pass.x, pass.y).state, 'unseen')
-    assert.ok(!Z.renderCorner(Z.WORLD, fell, { e: 0 }).px.includes(tab), 'hollow')
-    fell.flags['seen:yulefjord'] = true
-    assert.equal(find(Z.chartMarks(Z.WORLD, fell), 'pass', pass.x, pass.y).state, 'seen')
-    for (const side of ['flat', 'iso']) assert.ok(Z.renderCorner(Z.WORLD, fell, { side }).px.includes(tab), `filled, side ${side}`)
-    // The seven letters on Lumenby's rim light as the signs are set.
-    const lum = game('lumenby', 'gate-quarry')
-    const pips = () => Z.chartMarks(Z.WORLD, lum).filter(m => m.kind === 'pip')
-    assert.deepEqual(pips().map(m => m.n), [1, 2, 3, 4, 5, 6, 7])
-    const gold = side => Z.renderCorner(Z.WORLD, lum, { side }).px.filter(c => c === Z.CORNER_SKIN.prize).length
-    const dark = { flat: gold('flat'), iso: gold('iso') }
-    for (const n of [1, 3, 6]) lum.flags[`q.lumenby.sign${n}`] = true
-    assert.deepEqual(pips().map(m => m.state), ['lit', 'dark', 'lit', 'dark', 'dark', 'lit', 'dark'])
-    for (const side of ['flat', 'iso']) assert.ok(gold(side) > dark[side], `side ${side}`)
+    const wood = game('wildwood', 'camp')
+    const pass = Z.landPasses(Z.WORLD, 'wildwood').find(v => v.to === 'paperwood')
+    assert.equal(find(Z.chartMarks(Z.WORLD, wood), 'pass', pass.x, pass.y), undefined)
+    seeTile(wood, pass.x, pass.y)
+    // (Far enough off that the pass is past the chart's window: a tab on its rim.)
+    wood.hero.x = pass.x - 5.5
+    wood.hero.y = pass.y + 36.5
+    const tab = Z.CHART_INKS[Z.chartLook(Z.WORLD.maps.wildwood)].tab
+    assert.equal(find(Z.chartMarks(Z.WORLD, wood), 'pass', pass.x, pass.y).state, 'unseen')
+    assert.ok(!Z.renderCorner(Z.WORLD, wood, { e: 0 }).px.includes(tab), 'hollow')
+    wood.flags['seen:paperwood'] = true
+    assert.equal(find(Z.chartMarks(Z.WORLD, wood), 'pass', pass.x, pass.y).state, 'seen')
+    for (const side of ['flat', 'iso']) assert.ok(Z.renderCorner(Z.WORLD, wood, { side }).px.includes(tab), `filled, side ${side}`)
   })
 
   it('shows the hero whole in every corner of every land on the Craft-Paper J-Card, in high-contrast cyan+white core', () => {
@@ -156,11 +147,6 @@ describe('the corner\'s chart', () => {
         }
       }
     }
-    const s = game('stillsand', 'camp')
-    seeAll(s)
-    s.hero.x = 87.5
-    s.hero.y = 29.5
-    assert.deepEqual(heroPx(s, 'flat'), { core: 1, total: 9 })
   })
 })
 
@@ -187,7 +173,6 @@ describe('the chart\'s data', () => {
   })
 
   it('pins the Cassette toggle on 2D side-view maps only, and keeps it active on every other map', () => {
-    let pinned = 0
     for (const [id, def] of Object.entries(Z.WORLD.maps)) {
       const want = def.kind === 'side' ? 'SIDE A' : null
       const s = game(id)
@@ -195,9 +180,7 @@ describe('the chart\'s data', () => {
       assert.equal(shape.gem, true, id)
       assert.equal(shape.pinned, want, id)
       assert.equal(Z.oneViewWords(def)?.tag ?? null, want && 'SIDE A ONLY HERE', id)
-      if (want) pinned++
     }
-    assert.ok(pinned > 0)
   })
 
   it('has a table of chart inks for every map\'s look: no map falls back to the old violet set', () => {

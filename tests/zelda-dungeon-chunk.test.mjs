@@ -78,7 +78,7 @@ describe('the dungeons\' chunk', () => {
   it('the split changes nothing: the same maps, rewards, doors and exits, in two parts', () => {
     const core = Object.keys(Z.CORE.maps)
     const far = Object.keys(Z.DUNGEONS)
-    assert.deepEqual(far.filter(id => core.includes(id)), [], 'a map is in both: take it out of world/lands.ts, world/core.ts or its land\'s MAPS (world/dungeons.ts keeps it)')
+    assert.deepEqual(far.filter(id => core.includes(id)), [], 'a map is in both: take it out of world/core.ts (world/dungeons.ts keeps it)')
     assert.deepEqual([...core, ...far].sort(), Object.keys(Z.WORLD.maps).sort(), 'world/index.ts must be world/core.ts and world/dungeons.ts and no more: register a dungeon in world/dungeons.ts only')
     assert.deepEqual(new Map([...Z.bitRewards(Z.CORE), ...Object.entries(Z.DUNGEON_BITS)]), Z.bitRewards(Z.WORLD),
       'what the dungeons\' chests and floor items pay: keep world/dungeon-bits.ts in step')
@@ -103,12 +103,12 @@ describe('the dungeons\' chunk', () => {
   it('a door whose map is not there yet holds dark until it comes, and a save inside waits for it', async () => {
     const w = home()
     // A save made in a dungeon, a tile or two of it seen.
-    const inside = onMap(Z.WORLD, 'echobarrow')
+    const inside = onMap(Z.WORLD, 'understory')
     steps(Z.WORLD, inside, 5)
     const save = Z.toSave(inside)
-    assert.ok(save.explored?.echobarrow, 'the Barrow was seen')
+    assert.ok(save.explored?.understory, 'the room was seen')
     const town = Z.toSave(onMap(w, 'overworld'))
-    const old = { ...town, map: 'fr:3,4', entry: 'camp', explored: { 'fr:3,4': save.explored.echobarrow } }
+    const old = { ...town, map: 'fr:3,4', entry: 'camp', explored: { 'fr:3,4': save.explored.understory } }
     assert.equal(Z.bootPlan(w, null, null, false), 'now')
     assert.equal(Z.bootPlan(w, town, null, true), 'now')
     assert.equal(Z.bootPlan(w, old, null, true), 'now', 'a save from the frontier that is gone waits for nothing')
@@ -116,28 +116,28 @@ describe('the dungeons\' chunk', () => {
     assert.equal(Z.bootPlan(w, save, null, false), 'now', 'a new visit starts in town')
     // A game made before the chunk keeps what the save saw of the dungeon, and still drops what is gone.
     const early = Z.createGame(w, { save, at: w.start })
-    assert.equal(Z.toSave(early).explored.echobarrow, save.explored.echobarrow)
+    assert.equal(Z.toSave(early).explored.understory, save.explored.understory)
     assert.equal(Z.createGame(w, { save: old }).explored?.['fr:3,4'], undefined)
-    assert.ok(Z.doorAhead(w, 'seterfell') && !Z.doorAhead(w, 'overworld'), 'the chunk is fetched in a land with a door, not in town')
+    assert.ok(Z.doorAhead(w, 'paperwood') && !Z.doorAhead(w, 'overworld'), 'the chunk is fetched in a land with a door, not in town')
 
     const copy = Z.worldStartingAt('overworld', 'start', w)
-    const s = onMap(w, 'seterfell')
-    const door = Z.mapInfo(w, 'seterfell').warps.find(d => d.to === 'echobarrow')
+    const s = onMap(w, 'paperwood')
+    const door = Z.mapInfo(w, 'paperwood').warps.find(d => d.to === 'understory')
     walkIn(w, s, door)
     let arrive
     const hold = Z.newHold(() => Z.loadDungeons(() => new Promise(r => { arrive = r }), w))
     for (let k = 0; k < 120; k++) { step(w, s); assert.equal(Z.holdStep(s, w, hold, 1 / 60), 'wait') }
-    assert.deepEqual([s.mode, s.warp.t, s.warp.swapped, s.map.id], ['warp', Z.WARP_TIME, false, 'seterfell'])
+    assert.deepEqual([s.mode, s.warp.t, s.warp.swapped, s.map.id], ['warp', Z.WARP_TIME, false, 'paperwood'])
     arrive(Z.DUNGEONS)
     await settle()
     step(w, s)
-    assert.deepEqual([s.map.id, s.entry], ['echobarrow', { map: 'echobarrow', entry: door.entry }])
+    assert.deepEqual([s.map.id, s.entry], ['understory', { map: 'understory', entry: door.entry }])
     assert.equal(Z.holdStep(s, w, hold, 1 / 60), 'none')
     steps(w, s, 60)
     assert.equal(s.mode === 'warp', false)
     // The copy made before the load sees it too, and so does a reload: the save continues where it was.
     assert.equal(copy.lazy.pending, false)
-    assert.equal(Z.createGame(copy, { save }).map.id, 'echobarrow')
+    assert.equal(Z.createGame(copy, { save }).map.id, 'understory')
     // The site's own loader brings the same maps.
     const again = home()
     await Z.loadDungeons(undefined, again)
@@ -161,16 +161,14 @@ describe('the dungeons\' chunk', () => {
     let flaky = 0
     await Z.withRetry(() => (flaky++ ? Promise.resolve() : down()))
 
-    // Every door into a dungeon.
+    // Every door into a dungeon, twice: the fetch fails, and it never answers so the wait runs out.
     const shut = home()
-    const doors = Object.keys(shut.maps).flatMap(map => Z.mapInfo(shut, map).warps.filter(d => Z.DUNGEONS[d.to]).map(door => ({ map, door })))
-    assert.ok(doors.length >= 7, `${doors.length} doors`)
-    for (const [i, { map, door }] of doors.entries()) {
+    const doors = Object.keys(shut.maps).flatMap(map => Z.mapInfo(shut, map).warps.filter(d => Z.DUNGEONS[d.to]).flatMap(door => [true, false].map(fails => ({ map, door, fails }))))
+    assert.ok(doors.length, 'a dungeon has a door')
+    for (const [i, { map, door, fails }] of doors.entries()) {
       const where = `${map} → ${door.to}`
       const s = onMap(shut, map)
       walkIn(shut, s, door)
-      // By turns: the fetch fails, or it never answers and the wait runs out.
-      const fails = i % 2 === 0
       let reject
       const hold = Z.newHold(() => (fails ? down() : new Promise((_, no) => { reject = no })))
       let verdict = 'wait'
@@ -242,17 +240,15 @@ describe('the dungeons\' chunk', () => {
       const ui = { paused: false, confirmReset: false, muted: true, reducedMotion: false, touch: false, stick: null, attract: false, cam: null, banner: null, keys: { a: 'SPACE', b: 'K', cycle: 'Q' } }
       const draw = (s, more) => renderer.draw(s, { ...ui, ...more }, 1 / 60)
 
-      // Before: no boss, and everything a save can carry out of a dungeon.
-      // Each dungeon's boss by one of its frames.
-      const frames = { parrot: 'parrot_0', sycophant: 'syco_0', blackbox: 'box_0', golem: 'golem_m_0', weaver: 'weaver_face_0', copilot: 'copilot_side_neon', hallucinator: 'hallu_0' }
-      const bosses = Object.values(frames)
-      assert.deepEqual(bosses.filter(n => Object.hasOwn(H.SPRITES, n)), [], 'a boss is on the home page')
+      // Before: none of the dungeons' pictures, and everything a save can carry out of a dungeon.
+      const rows = Object.keys(Z.DUNGEON_SPRITES)
+      assert.deepEqual(rows.filter(n => Object.hasOwn(H.SPRITES, n)), [], 'a dungeon\'s picture is on the home page')
       const items = ['sword', 'bombBag', 'bombs5', 'disc', 'smallKey', 'bigKey', 'heartPiece', 'heartContainer', 'heart', 'bits5', 'bits20', 'bits50', 'prism', 'hook', 'arc', 'bigBag', 'waffle', 'shroom', 'tube', 'walkie', 'hat', 'artHop', 'echo', 'no', 'lamp', 'magnet', 'stomp', 'lens', 'duck', 'weightMeaning', 'weightReasons', 'weightNo', 'weightSurprise', 'weightFingers', 'weightCredit', 'weightSources']
       missing.clear()
       for (const name of [...items.map(H.itemSpriteName), ...H.B_ITEMS.map(t => t.icon)]) H.sprite(name)
       // The treasures in use in the town: the ITEMS page, the HUD, the lamp and the duck set down.
       const town = H.createGame(H.CORE, { seed: 7 })
-      Object.assign(town.inv, { sword: true, lamp: true, magnet: true, duck: true, echo: true, no: true, stomp: true, lens: true, selected: 'lamp' })
+      Object.assign(town.inv, { sword: true, lamp: true, magnet: true, duck: true, echo: true, no: true, stomp: true, lens: true, selected: 'echo' })
       for (const i of items.filter(n => n.startsWith('weight'))) town.flags[`item:${i}`] = true
       town.dialog = null
       town.mode = 'play'
@@ -264,53 +260,29 @@ describe('the dungeons\' chunk', () => {
       assert.deepEqual([...missing], [], 'seen outside a dungeon, so it belongs on the home page (render/spritesCarried.ts)')
 
       // A picture asked for too early is a blank that does no harm, and is not remembered.
-      assert.deepEqual([H.sprite('parrot_0').width, H.sprite('parrot_0', true).width], [1, 1])
+      if (rows[0]) assert.deepEqual([H.sprite(rows[0]).width, H.sprite(rows[0], true).width], [1, 1])
       await H.loadDungeons()
-      assert.deepEqual([H.sprite('parrot_0').width, H.sprite('parrot_0', true).width], [48, 48])
-      // (And the paper banner, which comes down only at the Sycophant's true line: no bystander gets there.)
-      assert.deepEqual([...bosses, 'banner_end', 'banner_loose'].filter(n => !Object.hasOwn(H.SPRITES, n)), [])
-
+      if (rows[0]) assert.ok(H.sprite(rows[0]).width > 1 && H.sprite(rows[0], true).width > 1)
+      assert.deepEqual(rows.filter(n => !Object.hasOwn(H.SPRITES, n)), [])
       // (Adding the rows looked each name up first.)
       missing.clear()
 
-      // After: every dungeon map from each of its ways in, and every boss through half a minute of its fight (the hero
-      // standing by and unharmed; the boss struck now and then, worn down, and at last felled).
+      // After: every dungeon map from each of its ways in, played for a few seconds with the hero unharmed.
       const far = Object.keys(H.CORE.maps).filter(id => !Z.CORE.maps[id])
       assert.deepEqual(far.sort(), Object.keys(Z.DUNGEONS).sort())
-      const seen = new Set()
-      const idle = { move: { x: 0, y: 0 }, a: false, aPress: false, bPress: false, cycle: false, autoFace: false }
       for (const id of far) {
-        const info = H.mapInfo(H.CORE, id)
-        for (const entry of Object.keys(info.entries)) {
+        for (const entry of Object.keys(H.mapInfo(H.CORE, id).entries)) {
           const s = H.createGame(H.CORE, { seed: 7, at: { map: id, entry } })
-          s.dialog = null
-          s.mode = 'play'
-          draw(s)
-        }
-        const there = H.createGame(H.CORE, { seed: 7, at: { map: id, entry: Object.keys(info.entries)[0] } })
-        for (const boss of there.map.enemies.filter(e => frames[e.kind])) {
-          seen.add(boss.kind)
-          const s = H.createGame(H.CORE, { seed: 7 })
-          s.inv.sword = true
-          H.enterMap(H.CORE, s, id, '', [], { x: boss.x, y: boss.y + 2 })
-          const e = s.map.enemies.find(o => o.kind === boss.kind)
-          const full = e.hp
-          for (let k = 0; k < 900; k++) {
+          for (let k = 0; k < 120; k++) {
             s.dialog = null
             s.mode = 'play'
             Object.assign(s.hero, { hp: s.hero.maxHp, invuln: 1 })
-            if (k % 90 === 45) e.flash = 0.2
-            if (k === 450) e.hp = Math.max(1, Math.floor(full / 3))
-            if (k === 870) e.dead = true
-            H.stepGame(H.CORE, s, 1 / 30, idle)
-            draw(s)
+            H.stepGame(H.CORE, s, 1 / 30, inp())
+            if (k % 10 === 0) draw(s)
           }
         }
       }
-      assert.deepEqual([...seen].sort(), Object.keys(frames).sort(), 'every boss was looked at')
-      // (The bar over a foe measures both steps of a walk, whether there are two: these are no pictures anyone drew.)
-      const probes = ['copilot_side_neon_0', 'golem_m_1']
-      assert.deepEqual([...missing].filter(n => !probes.includes(n)), [], 'asked for in a dungeon and in no table: its rows are not in render/spritesDungeons.ts')
+      assert.deepEqual([...missing], [], 'asked for in a dungeon and in no table: its rows are not in render/spritesDungeons.ts')
     } finally {
       globalThis.document = had
       rmSync(dir, { recursive: true, force: true })

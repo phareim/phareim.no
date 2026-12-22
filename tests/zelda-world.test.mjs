@@ -1,9 +1,9 @@
-// The world (docs/worlds/atlas.md): seven hand-made lands around the coast and the Wildwood, on one grid. The one
-// check of the real world by the validator; every seam between two lands walked both ways; each of the six gates
+// The world (docs/worlds/atlas.md): the coast, the Wildwood and the Paperwood on one grid. The one
+// check of the real world by the validator; every seam between two maps walked both ways; each of the gates
 // walked into its land and back, calm at both ends, locked the way it says, a save made at it continuing there;
 // nobody out there without a blade; every land reached from the start; and the data gates (foes off the ways in,
-// chest ids, the words in the font and the box, the size on `/` and of the dungeons' chunk). Old saves are `zelda-old-saves.test.mjs`, the
-// landmarks' art `zelda-things.test.mjs`, what can be opened `zelda-reach.test.mjs`.
+// chest ids, the words in the font and the box, the size on `/` and of the dungeons' chunk). Old saves are `zelda-old-saves.test.mjs`, what
+// can be opened `zelda-reach.test.mjs`.
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -38,7 +38,7 @@ const inp = (o = {}) => ({ move: { x: 0, y: 0 }, a: false, aPress: false, bPress
 const step = (s, i = inp()) => Z.stepGame(Z.WORLD, s, 1 / 60, i)
 const round = v => Math.round(v * 100) / 100
 const lands = () => Object.keys(Z.WORLD.maps).filter(id => Z.WORLD.maps[id].away)
-/** The lands and every map reached from them by a warp that is not on the coast or in the Wildwood (caves, rooms, the Underglow's floors). */
+/** The lands and every map reached from them by a warp that is not on the coast or in the Wildwood (rooms, the understory). */
 function outThere() {
   const home = new Set(Object.keys(Z.WORLD.maps).filter(id => !Z.WORLD.maps[id].away && Z.WORLD.atlas[id]))
   const out = new Set(lands())
@@ -65,7 +65,7 @@ function armed(map, entry, warp) {
   return s
 }
 
-/** Where the folk who stand aside only for a blade stand (the wardens, the ferryman), as `map|tile`. */
+/** Where the folk who stand aside only for a blade stand (the wardens), as `map|tile`. */
 function bladeGuards() {
   const out = new Set()
   for (const [id, def] of Object.entries(Z.WORLD.maps)) {
@@ -218,7 +218,7 @@ describe('the grid', () => {
 })
 
 /** What keeps a hero from each gate: a tile that bombs open, or a warden who stands aside for the blade. */
-const LOCKS = { fell: 'R', spore: 'warden', sand: '%', lawns: 'warden', quarry: 'warden', fog: 'warden' }
+const LOCKS = { fell: 'R', quarry: 'warden' }
 
 describe('the gates', () => {
   it('lead into their lands and back, one walk each: locked the way it says, calm at both ends, a save at the gate continuing there', () => {
@@ -229,10 +229,11 @@ describe('the gates', () => {
       const out = warpTo(g.home, g.land, `gate-${id}`)
       const back = warpTo(g.land, g.home, `gate-${id}`)
       assert.ok(out && back, `${g.home} and ${g.land} lead into each other by the ${id} gate`)
-      // The gate's two ends lie side by side on the grid.
+      // The gate's two ends face each other on the grid, in one column, with no other map between them.
       const o = Z.WORLD.atlas[g.home]
       const t = Z.WORLD.atlas[g.land]
-      assert.equal(Math.abs(o.x + out.x - (t.x + back.x)) + Math.abs(o.y + out.y - (t.y + back.y)), 1, `${id}: the two ends are neighbours on the grid`)
+      assert.equal(o.x + out.x, t.x + back.x, `${id}: the two ends are in one column`)
+      for (let gy = t.y + back.y + 1; gy < o.y + out.y; gy++) assert.equal(gridAt(o.x + out.x, gy), null, `${id}: a map between the two ends`)
       // Locked as it says: reached from the start only once the lock gives way.
       const reached = lock => walkDistances('overworld', 'start', { hook: true, max: 5000, blocked: (m, i) => !!Z.WORLD.maps[m].away || (lock === 'warden' && guards.has(`${m}|${i}`)), shut: lock === 'warden' ? '' : lock })
         .tileDist.has(`${g.home}|${out.y * Z.mapInfo(Z.WORLD, g.home).w + out.x}`)
@@ -271,7 +272,7 @@ describe('the gates', () => {
     }
   })
 
-  it('lets nobody into the lands without a blade: bombs, the hook and every lock open, the wardens and the ferryman stand', () => {
+  it('lets nobody into the lands without a blade: bombs, the hook and every lock open, the wardens stand', () => {
     const guards = bladeGuards()
     const { tileDist } = walkDistances('overworld', 'start', { hook: true, max: 5000, blocked: (m, i) => guards.has(`${m}|${i}`) })
     const out = [...tileDist.keys()].filter(k => Z.WORLD.maps[k.split('|')[0]].away)
@@ -290,7 +291,7 @@ describe('the lands', () => {
     if (process.env.LAND_DIST) console.log(mapDist)
   })
 
-  it('keeps foes off the ways in: none near a gate, a seam, the ferry or a stair, and never a crowd', () => {
+  it('keeps foes off the ways in: none near a gate, a seam or a stair, and never a crowd', () => {
     for (const id of outThere()) {
       const info = Z.mapInfo(Z.WORLD, id)
       const def = info.def
@@ -395,10 +396,9 @@ describe('the lands', () => {
         assert.ok(onLater.has(m), `${m} is not in the dungeons' chunk`)
       }
     }
-    // (2026-12-22: 60,419 B on `/`, after the Puzzle Lab and the Turn Room moved out of it; 54,438 B in the chunk with
-    // them, all seven dungeons, the Balance and the Maximizer in it, mostly pictures. The chunk may grow: it is fetched
-    // at a dungeon's door, never on `/`. docs/site.md, "What `/` costs".)
-    assert.ok(now <= 61_500, `the world on / is ${now} B gzipped`)
+    // (2026-12-22: 27,610 B on `/`, after the seven lands were parked; 39,554 B in the chunk, nearly all of it pictures.
+    // The chunk may grow: it is fetched at a dungeon's door, never on `/`. docs/site.md, "What `/` costs".)
+    assert.ok(now <= 45_000, `the world on / is ${now} B gzipped`)
     assert.ok(table.later.length > 0 && chunk <= 58_000, `the dungeons' chunk is ${chunk} B gzipped, in ${table.later.length} files`)
   })
 })

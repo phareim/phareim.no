@@ -1,6 +1,5 @@
 // Neon Shrine's wild monster expansion (`engine/wildFoes.ts`, `render/spritesExpandedFoes.ts`):
-// verifies all 27 new/promoted species simulate cleanly, honour their distinct combat quirks,
-// and appear live across the world (58/59 killable EnemyKinds placed).
+// verifies all 27 new/promoted species simulate cleanly and honour their distinct combat quirks.
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './zelda-load.mjs'
@@ -44,7 +43,6 @@ function testRoom(kind, roomKind = 'interior') {
   s.inv.sword = true
   s.inv.bombBag = true
   s.inv.bombs = 9
-  s.inv.lamp = true
   s.hero.dir = 'right'
   s.hero.aim = 0
   s.hero.maxHp = s.hero.hp = 30
@@ -66,7 +64,7 @@ describe('Wild monster expansion', () => {
   })
 
   it('enforces distinct species combat quirks (phased wraith, front shell, shock coil, underground burrower, ore mimic)', () => {
-    // 1. Phased Wraith ignores light blade until Storm Lamp beam breaks phase.
+    // 1. Phased Wraith ignores the light blade.
     const wr = testRoom('wraith')
     wr.foe.x = wr.s.hero.x + 1.1
     wr.foe.y = wr.s.hero.y
@@ -76,15 +74,6 @@ describe('Wild monster expansion', () => {
     wr.go(inp({ aPress: true, a: true }))
     wr.go(inp(), 18)
     assert.equal(wr.foe.hp, hp0, 'phased wraith ignores blade')
-    // Set the Storm Lamp down facing right toward the phased wraith.
-    wr.foe.x = wr.s.hero.x + 2.4
-    wr.foe.y = wr.s.hero.y
-    wr.foe.ai.mode = 'phase'
-    wr.foe.ai.t = 5
-    wr.s.inv.selected = 'lamp'
-    wr.go(inp({ bPress: true }))
-    wr.go(inp(), 12)
-    assert.equal(wr.foe.ai.mode, 'solid', 'lamp beam reveals phased wraith')
 
     // 2. Crab clanks front light slash, takes flank damage.
     const cr = testRoom('crab')
@@ -136,17 +125,5 @@ describe('Wild monster expansion', () => {
     om.go(inp(), 20)
     assert.equal(om.foe.dead, true)
     assert.ok(om.s.map.drops.some(d => d.kind === 'bit5'), 'ore mimic drops bit5 reward')
-  })
-
-  it('places all 27 wild species across the real WORLD maps', () => {
-    const found = new Set()
-    for (const def of Object.values(Z.WORLD.maps)) {
-      if (!def.marks) continue
-      for (const m of Object.values(def.marks)) {
-        if (m.ent?.t === 'enemy') found.add(m.ent.kind)
-      }
-    }
-    const missing = WILD_27.filter(k => !found.has(k))
-    assert.deepEqual(missing, [], `species not placed in WORLD: ${missing.join(', ')}`)
   })
 })

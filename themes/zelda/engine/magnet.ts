@@ -301,10 +301,10 @@ export function magnetPlan(world: World, s: GameState, aim: number): MagnetPlan 
   return null
 }
 
-/** What B would take this moment, for the bracket: null unless the Magnet is in hand and the hero is free to use it. */
+/** What B would take this moment, for the bracket: null unless the Magnet is owned and the hero is free to use it. */
 export function magnetPreview(world: World, s: GameState): MagnetPlan | null {
   const h = s.hero
-  if (s.inv.selected !== 'magnet' || s.mode !== 'play' || s.hook || h.carry || h.act === 'fall' || h.act === 'dead') return null
+  if (!s.inv.magnet || s.mode !== 'play' || s.hook || h.carry || h.act === 'fall' || h.act === 'dead') return null
   // (No bracket while the long rest runs: there is nothing a tap would take.)
   if (magnetRest(s) < 1) return null
   return magnetPlan(world, s, h.act === 'walk' || h.act === 'push' ? aimOf(h) : dirAngle(h.dir))

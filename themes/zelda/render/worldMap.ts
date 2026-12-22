@@ -100,8 +100,7 @@ export const CHART_INKS: Readonly<Record<string, ChartInks>> = /* @__PURE__ */ O
  * is wider than the land: the forms to try, the first that fits.
  */
 export const WORLD_SHORT: Readonly<Record<string, readonly string[]>> = /* @__PURE__ */ Object.freeze({
-  overworld: ['COAST'], wildwood: ['WILDWOOD', 'WOOD'], seterfell: ['FELL'], yulefjord: ['FJORD'], sporelight: ['SPORE'],
-  stillsand: ['SAND'], rerun: ['RERUN'], lumenby: ['LUMENBY'], fogstage: ['FOG'],
+  overworld: ['COAST'], wildwood: ['WILDWOOD', 'WOOD'], paperwood: ['PAPER'],
 })
 
 /**

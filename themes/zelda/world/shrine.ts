@@ -47,7 +47,7 @@ export const SHRINE: MapDef = {
     '#################..............#################',
     '#################..............#################',
     '#################.....h..Y.....#################',
-    '#################........y.....#################',
+    '#################..............#################',
     '#################t.......z....t#################',
     '#######################..#######################',
     '#######################KK#######################',
@@ -106,8 +106,7 @@ export const SHRINE: MapDef = {
     'e': { ent: { t: 'enemy', kind: 'blob' } },
     'a': { ent: { t: 'enemy', kind: 'bat' } },
     's': { ent: { t: 'enemy', kind: 'skull' } },
-    // The pedestal is a lid: with the prism in hand, the floor south of it is a stair down to the Balance.
-    'y': { tile: '>', ent: { t: 'warp', to: 'balance', entry: 'lid', when: { item: 'prism' } } },
+    // (No way leads here: saves made under the pedestal continue at it, `atlas.ts`.)
     'z': { ent: { t: 'entry', id: 'lid', dir: 'down' } },
   },
 }

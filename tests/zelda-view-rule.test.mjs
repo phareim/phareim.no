@@ -1,5 +1,5 @@
 // Neon Shrine: the view as a rule (square blocks `□` solid in the 8-bit view, diamond blocks `◇` in the isometric
-// one) and the Turn Room that teaches it, played through `stepGame` and `setViewRule`. Pure modules, bundled with
+// one), and a room of them, played through `stepGame` and `setViewRule`. Pure modules, bundled with
 // esbuild like the other zelda tests. The shell's own wiring is walked in a real browser, apart from this.
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
@@ -303,7 +303,7 @@ describe('the turn', () => {
       }
     }
     // The view is saved nowhere: a save made in the 8-bit view opens in the isometric one, as a new game does.
-    const s = Z.createGame(Z.WORLD, { seed: 1, at: { map: 'turnroom', entry: 'start' } })
+    const s = Z.createGame(TURN, { seed: 1 })
     assert.deepEqual([s.view, s.map.view], ['iso', 'iso'])
     s.inv.sword = true
     assert.equal(Z.setViewRule(s, 'flat'), true)
@@ -311,7 +311,7 @@ describe('the turn', () => {
     const save = Z.toSave(s)
     assert.ok(!('view' in save))
     assert.doesNotMatch(JSON.stringify(save), /"view"|"flat"|"iso"/)
-    const again = Z.createGame(Z.WORLD, { save: Z.parseSave({ ...JSON.parse(JSON.stringify(save)), view: 'flat' }) })
+    const again = Z.createGame(TURN, { save: Z.parseSave({ ...JSON.parse(JSON.stringify(save)), view: 'flat' }) })
     assert.deepEqual([again.map.id, again.view], ['turnroom', 'iso'])
   })
 })
@@ -359,11 +359,49 @@ describe('the validator on a map with view blocks', () => {
   })
 })
 
-// ---- the Turn Room ------------------------------------------------------------------------------------------
+// ---- a room of them ----------------------------------------------------------------------------------------
 
-describe('the Turn Room', () => {
+/** Three steps northwards: a diamond row, a square row, a stagger of both to the chest. And east of it, a beam: turning
+ * the mirror sends it into the prism behind the fence, left across a `◇` and right across a `□`. */
+const TURN_ROWS = [
+  '################################',
+  '#.....◇..########.u..◇.π.□..v..#',
+  '#.....◇..□..9####.FFFFFFFFFFFF.#',
+  '#.....###□...####..............#',
+  '#.....###########...□.....◇.####',
+  '#□□□□□□□□□□□□□□##...□.....◇.#..#',
+  '#.......................□.E.#8.#',
+  '#.......................◇...#..#',
+  '#◇◇◇◇◇◇◇◇◇◇◇◇◇◇##......μ...k#GX#',
+  '#..............##...◇.....□....#',
+  '#.......@......##..............#',
+  '################################',
+]
+const turnWorld = () => ({
+  start: { map: 'turnroom', entry: 'start' },
+  maps: {
+    turnroom: {
+      id: 'turnroom', name: 'THE TURN ROOM', kind: 'dungeon', track: 'dungeon', views: ['iso', 'classic'], resume: true, cell: { w: 16, h: 12 },
+      rows: TURN_ROWS, cells: { '1,0': { homeBlocks: true } },
+      marks: {
+        '@': { ent: { t: 'entry', id: 'start', dir: 'up' } },
+        '9': { ent: { t: 'chest', id: 'turnroom.prize', item: 'bits20' } },
+        k: { tile: 'β', ent: { t: 'emitter', dir: 'left' } },
+        u: { tile: 'ρ', ent: { t: 'receiver', flag: 'turnroom.left' } },
+        v: { tile: 'ρ', ent: { t: 'receiver', flag: 'turnroom.right' } },
+        G: { tile: 'X', ent: { t: 'gate', open: { flags: ['turnroom.left', 'turnroom.right'] } } },
+        '8': { ent: { t: 'chest', id: 'turnroom.beam', item: 'bits50' } },
+        E: { tile: 'I', ent: { t: 'enemy', kind: 'eye' } },
+      },
+    },
+  },
+})
+let TURN
+before(() => { TURN = turnWorld() })
+
+describe('a room of view blocks', () => {
   const start = (side) => {
-    const s = Z.createGame(Z.WORLD, { seed: 11, at: { map: 'turnroom', entry: 'start' } })
+    const s = Z.createGame(TURN, { seed: 11 })
     s.inv.sword = true
     assert.equal(Z.setViewRule(s, side), true)
     return s
@@ -380,7 +418,7 @@ describe('the Turn Room', () => {
       if (d < 0.06) return true
       const m = Math.min(1, d / 0.12)
       const was = [s.hero.x, s.hero.y]
-      Z.stepGame(Z.WORLD, s, 1 / 60, inp(s.mode === 'play' ? { move: { x: (dx / d) * m, y: (dy / d) * m } } : {}))
+      Z.stepGame(TURN, s, 1 / 60, inp(s.mode === 'play' ? { move: { x: (dx / d) * m, y: (dy / d) * m } } : {}))
       watch?.()
       still = Math.hypot(s.hero.x - was[0], s.hero.y - was[1]) < 1e-4 ? still + 1 : 0
       if (still > 10) return false
@@ -400,26 +438,12 @@ describe('the Turn Room', () => {
   ]
   function openChest(s) {
     s.hero.dir = 'right'
-    Z.stepGame(Z.WORLD, s, 1 / 60, inp({ aPress: true, a: true }))
+    Z.stepGame(TURN, s, 1 / 60, inp({ aPress: true, a: true }))
     return !!s.flags['chest:turnroom.prize']
   }
 
-  it('lies behind a door in the Weigh House and is solved by a scripted player from either view', () => {
-    const lab = Z.WORLD.maps.puzzlelab
-    assert.deepEqual([lab.rows.length, lab.rows[0].length], [24, 48])
-    assert.equal(Z.mapInfo(Z.WORLD, 'puzzlelab').base[12 * 48 + 7], 'D')
-    for (const side of SIDES) {
-      const s = Z.createGame(Z.WORLD, { seed: 1, at: { map: 'puzzlelab', entry: 'from-turnroom' } })
-      s.view = side
-      s.hero.dir = 'up'
-      const go = (y, until) => { for (let i = 0; i < 200 && !until(); i++) Z.stepGame(Z.WORLD, s, 1 / 60, inp(s.mode === 'play' ? { move: { x: 0, y } } : {})) }
-      go(-1, () => s.map.id === 'turnroom' && s.mode === 'play')
-      assert.equal(s.map.id, 'turnroom')
-      assert.ok(!inSolid(Z.WORLD, s))
-      go(1, () => s.map.id === 'puzzlelab' && s.mode === 'play')
-      assert.equal(s.map.id, 'puzzlelab')
-      assert.deepEqual([s.hero.x, s.hero.y], [7.5, 13.5])
-    }
+  it('validates, and is solved by a scripted player from either view', () => {
+    assert.deepEqual(Z.validateWorld(TURN), [])
     // Solved by a scripted player: four turns from the isometric view, three from the 8-bit one, twenty bits.
     // Arriving in the isometric view the diamonds stand: they must turn at once. In the 8-bit view the squares come next.
     assert.ok(!walkTo(start('iso'), 8.5, 7.5), 'the diamonds stand')
@@ -431,7 +455,7 @@ describe('the Turn Room', () => {
       let turns = 0
       for (const p of ROUTE) {
         if (p.need && s.view !== p.need) { assert.equal(Z.setViewRule(s, p.need), true, `${from}: turning to ${p.need} at ${s.hero.x},${s.hero.y}`); turns++ }
-        assert.ok(walkTo(s, p.x, p.y, () => assert.ok(!inSolid(Z.WORLD, s))), `${from}: stuck at ${s.hero.x},${s.hero.y} for ${p.x},${p.y}`)
+        assert.ok(walkTo(s, p.x, p.y, () => assert.ok(!inSolid(TURN, s))), `${from}: stuck at ${s.hero.x},${s.hero.y} for ${p.x},${p.y}`)
       }
       assert.equal(openChest(s), true, from)
       assert.equal(s.get?.item, 'bits20')
@@ -467,10 +491,10 @@ describe('the Turn Room', () => {
         const door = s.hero.y > 9.4
         const move = s.hero.y > 10 ? { x: stick.x, y: -Math.abs(stick.y) } : stick
         const roll = rnd() < 0.02 && !door
-        Z.stepGame(Z.WORLD, s, 1 / 60, inp(s.mode === 'play' ? { move, rollPress: roll, aPress: rnd() < 0.02 } : { aPress: i % 20 === 0 }))
+        Z.stepGame(TURN, s, 1 / 60, inp(s.mode === 'play' ? { move, rollPress: roll, aPress: rnd() < 0.02 } : { aPress: i % 20 === 0 }))
         north = Math.min(north, s.hero.y)
         if (s.map.id !== 'turnroom') assert.fail(`TURN_SEED=${first}: from ${from} the walk left the room at frame ${i}`)
-        if (inSolid(Z.WORLD, s)) assert.fail(`TURN_SEED=${first}: from ${from}, frame ${i}, the hero is inside a block at ${s.hero.x},${s.hero.y} in ${s.view}`)
+        if (inSolid(TURN, s)) assert.fail(`TURN_SEED=${first}: from ${from}, frame ${i}, the hero is inside a block at ${s.hero.x},${s.hero.y} in ${s.view}`)
       }
       // The walk means something: hundreds of presses, both answers, and past both rows and the stagger.
       const said = `TURN_SEED=${first}: from ${from}, ${granted} granted, ${refused} refused, north to ${north.toFixed(1)}, ${reached.size} waypoints`
@@ -478,41 +502,41 @@ describe('the Turn Room', () => {
     }
   })
 
-  it('hosts THE LIGHT TURN east of its middle floor: mirror + dual-view beam receivers open the vault while view blocks shield from the eye turret', () => {
+  it('lets light obey the view too: mirror + dual-view beam receivers open the vault while view blocks shield from the eye turret', () => {
     const s = start('flat')
-    // Cross the diamond row in 8-bit and walk through the east doorway into cell 1,0 (THE LIGHT TURN).
+    // Cross the diamond row in 8-bit and walk through the east doorway into cell 1,0.
     assert.ok(walkTo(s, 7.5, 6.5))
     assert.ok(walkTo(s, 17.5, 6.5))
-    for (let i = 0; i < 60 && s.scroll; i++) Z.stepGame(Z.WORLD, s, 1 / 60, inp())
-    assert.equal(s.zoneIndex, 1, 'entered THE LIGHT TURN')
+    for (let i = 0; i < 60 && s.scroll; i++) Z.stepGame(TURN, s, 1 / 60, inp())
+    assert.equal(s.zoneIndex, 1, 'in the room to the east')
     // Before turning the mirror at (23, 8): beam bounces south into the wall, neither receiver is lit, gate stays shut.
-    run(Z.WORLD, s, 5, {})
+    run(TURN, s, 5, {})
     assert.ok(!s.flags['turnroom.left'] && !s.flags['turnroom.right'])
     assert.equal(at(s, 29, 8), 'X', 'vault gate starts shut')
     // Eye turret at (26.5, 6.5) is shielded west along row 6 by □ at (24, 6) in 8-bit, and sees through it in iso;
     // ◇ at (24, 7) does the reverse (rays start just outside the statue's own I tile).
-    assert.equal(Z.lineClear(Z.WORLD, s.map, 25.9, 6.5, 22.5, 6.5), false, '□ shields row 6 in 8-bit')
-    assert.equal(Z.lineClear(Z.WORLD, s.map, 25.9, 6.9, 23.5, 7.6), true, '◇ is down in 8-bit')
+    assert.equal(Z.lineClear(TURN, s.map, 25.9, 6.5, 22.5, 6.5), false, '□ shields row 6 in 8-bit')
+    assert.equal(Z.lineClear(TURN, s.map, 25.9, 6.9, 23.5, 7.6), true, '◇ is down in 8-bit')
     assert.equal(Z.setViewRule(s, 'iso'), true)
-    assert.equal(Z.lineClear(Z.WORLD, s.map, 25.9, 6.5, 22.5, 6.5), true, '□ is down in iso')
-    assert.equal(Z.lineClear(Z.WORLD, s.map, 25.9, 6.9, 23.5, 7.6), false, '◇ shields the mirror lane in iso')
+    assert.equal(Z.lineClear(TURN, s.map, 25.9, 6.5, 22.5, 6.5), true, '□ is down in iso')
+    assert.equal(Z.lineClear(TURN, s.map, 25.9, 6.9, 23.5, 7.6), false, '◇ shields the mirror lane in iso')
     // Walk to the mirror at (23, 8) and turn it from μ to ν with the blade (invuln guards the scripted walk).
     Object.assign(s.hero, { x: 22.5, y: 8.5, dir: 'right', invuln: 5 })
-    run(Z.WORLD, s, 12, { aPress: true, a: true })
+    run(TURN, s, 12, { aPress: true, a: true })
     assert.equal(at(s, 23, 8), 'ν', 'mirror turned toward the prism')
     // In iso, □ lowers so the east receiver lights while ◇ keeps the west receiver dark; gate stays shut.
-    run(Z.WORLD, s, 6, {})
+    run(TURN, s, 6, {})
     assert.equal(!!s.flags['turnroom.right'], true, 'east receiver lit in iso')
     assert.equal(!!s.flags['turnroom.left'], false, 'west receiver blocked by ◇ in iso')
     assert.equal(at(s, 29, 8), 'X', 'gate waits for both receivers')
     // Flip to 8-bit: ◇ lowers, west receiver lights, and the vault gate opens.
     assert.equal(Z.setViewRule(s, 'flat'), true)
-    run(Z.WORLD, s, 6, {})
+    run(TURN, s, 6, {})
     assert.equal(!!s.flags['turnroom.left'], true, 'west receiver lit in 8-bit')
     assert.equal(at(s, 29, 8), '.', 'vault gate opened')
     // Claim the 50-bit chest inside the vault.
     Object.assign(s.hero, { x: 29.5, y: 7.4, dir: 'up', invuln: 5 })
-    run(Z.WORLD, s, 2, { aPress: true, a: true })
+    run(TURN, s, 2, { aPress: true, a: true })
     assert.ok(s.flags['chest:turnroom.beam'], 'vault chest opened')
     assert.equal(s.inv.bits, 50)
   })
@@ -533,7 +557,7 @@ describe('the moment of a turn', () => {
     t.set('paper', true)
     t.step(1 / 60)
     assert.equal(t.id, 'paper')
-    const s = Z.createGame(Z.WORLD, { seed: 2, at: { map: 'turnroom', entry: 'start' } })
+    const s = Z.createGame(TURN, { seed: 2 })
     assert.equal(s.view, 'iso')
     for (const side of SIDES) {
       assert.equal(Z.setViewRule(s, side), true)
@@ -544,64 +568,7 @@ describe('the moment of a turn', () => {
     Object.assign(s.hero, { x: 7.5, y: 8.5 })
     assert.equal(Z.setViewRule(s, 'iso'), false)
     assert.equal(s.view, 'flat')
-    assert.ok(!inSolid(Z.WORLD, s))
-  })
-})
-
-// ---- the places out in the world ----------------------------------------------------------------------------
-
-/**
- * The fewest turns from `from` to `to` on one of the world's maps, arriving in `side`: walking and hooking, inside a
- * box of four tiles round the two (a long way round does not count), a turn on any tile that is no view block.
- */
-function fewestTurns(map, from, to, side) {
-  const info = Z.mapInfo(Z.WORLD, map)
-  const box = [0, 1].map(k => [Math.min(from[k], to[k]) - 4, Math.max(from[k], to[k]) + 4])
-  const tile = (x, y) => info.base[y * info.w + x]
-  const inside = (x, y) => x >= 0 && y >= 0 && x < info.w && y < info.h && x >= box[0][0] && x <= box[0][1] && y >= box[1][0] && y <= box[1][1]
-  const open = (x, y, v) => inside(x, y) && (Z.isViewBlock(tile(x, y)) ? !Z.blockUp(tile(x, y), v) : !Z.TILE_INFO[tile(x, y)].solid && tile(x, y) !== 'O' && !info.scenery.has(y * info.w + x))
-  const seen = new Set()
-  let now = [[...from, side]]
-  for (let turns = 0; now.length; turns++) {
-    const next = []
-    for (let k = 0; k < now.length; k++) {
-      const [x, y, v] = now[k]
-      if (seen.has(`${x},${y},${v}`)) continue
-      seen.add(`${x},${y},${v}`)
-      if (x === to[0] && y === to[1]) return turns
-      if (!Z.isViewBlock(tile(x, y))) next.push([x, y, v === 'flat' ? 'iso' : 'flat'])
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        if (open(x + dx, y + dy, v)) now.push([x + dx, y + dy, v])
-        for (let n = 1; n <= 8 && inside(x + dx * n, y + dy * n); n++) {
-          const t = tile(x + dx * n, y + dy * n)
-          if (Z.TILE_INFO[t].hook) { if (n > 1 && open(x + dx * (n - 1), y + dy * (n - 1), v)) now.push([x + dx * (n - 1), y + dy * (n - 1), v]); break }
-          if (Z.isViewBlock(t) ? Z.blockUp(t, v) : Z.TILE_INFO[t].wall) break
-        }
-      }
-    }
-    now = next
-  }
-  return Infinity
-}
-
-describe('the places that open or shut with the view', () => {
-  // [map, a tile outside, a tile inside (or past the short way), the fewest turns in arriving 8-bit and isometric]
-  const PLACES = [
-    ['lumenby', [21, 24], [21, 22], [0, 1]],
-    ['stillsand', [8, 18], [4, 18], [1, 0]],
-    ['yulefjord', [9, 24], [9, 14], [1, 2]],
-    ['fogstage', [80, 13], [80, 17], [0, 1]],
-    ['underglow1', [14, 7], [10, 10], [2, 1]],
-    ['lighthouse1', [9, 9], [13, 10], [1, 0]],
-    ['examination', [8, 9], [13, 10], [1, 2]],
-    ['heap1', [7, 8], [3, 9], [0, 1]],
-  ]
-
-  it('is each reached with the turns it asks for and no fewer, and left again with three at most', () => {
-    for (const [map, out, inn, turns] of PLACES) {
-      assert.deepEqual(SIDES.map(v => fewestTurns(map, out, inn, v)), turns, `${map}: in`)
-      for (const v of SIDES) assert.ok(fewestTurns(map, inn, out, v) <= 3, `${map}: out again, from ${v}`)
-    }
+    assert.ok(!inSolid(TURN, s))
   })
 })
 

@@ -10,9 +10,8 @@
  * and the Deep Lab's bunker. Residents ask for help and give some:
  * Mossa (a waffle; three glowshrooms), Toby (his walkie-talkie), Max
  * (bombs, hints), Dusty (a vacuum tube), the troll (his hat), the owl.
- * Two gates lead on into the lands past it (`gates.ts`), each between two lamp
- * posts: north out of the Riddle Grove (Lumenby and its quarry) and west out
- * of the Deep Woods (Fogstage).
+ * A gate leads on north out of the Riddle Grove (`gates.ts`), between two lamp
+ * posts, into the Paperwood.
  *
  * Generated once from a layout script, then edited by hand; marker chars
  * are listed in `marks`. Row 0 is the north edge; the sea is the south.
@@ -51,9 +50,9 @@ export const WILDWOOD: MapDef = {
     'T..TTT....G...,.TT....T....OOOOO...T.TT.T.,,.F.HHHHHHHHHHH..FTTTTTTTTTTTTTTTTTTTTTTT',
     'T....TT...,.].,T..;.T......OOOOO.T.T...T..,,.F.HHHHHHHHHHH..FTTTTTTTTTTTTTTTTTTTTTTT',
     'T.........,,,,,,,,,,,,,,,|.OOOOO.T.a......,,.F.HHHHHHHHHHHz.FTTTTTTTTTTTTTTTTTTTTTTT',
-    't.....T..;....,..T......;..OOOOO.,,,,,,,,,,,.F.HHHHHHHHHHH..FTTTTTTTTTTTTTTTTTTTTTTT',
-    'ƊǶ,,,,,,,,,,,,,Ȣ.TTT..;..T.OOOOO.|........,,.F.HHHHHQHHHHH..FTTTTTTTTTTTTTTTTTTTTTTT',
-    'tT.........TT.,...;......T.OOOOO....T.T...,,.F......B.......FTTTTTTTTTTTTTTTTTTTTTTT',
+    'T.....T..;....,..T......;..OOOOO.,,,,,,,,,,,.F.HHHHHHHHHHH..FTTTTTTTTTTTTTTTTTTTTTTT',
+    'T..;......;...,..TTT..;..T.OOOOO.|........,,.F.HHHHHQHHHHH..FTTTTTTTTTTTTTTTTTTTTTTT',
+    'TT.........TT.,...;......T.OOOOO....T.T...,,.F......B.......FTTTTTTTTTTTTTTTTTTTTTTT',
     'T;TT...;..T;.T,.......T..;.OOOOO....T.....,,.F..............FTTTTTTTTTTTTTTTTTTTTTTT',
     'TT..................T..T.T.OOOOO.....TaT..,,.F...ZZZ....z...FTTTTTTTTTTTTTTTTTTTTTTT',
     'T.T......z.;...T........T..OOOOO.....TTT..,,.F.........s....FTTTTTTTTTTTTTTTTTTTTTTT',
@@ -66,7 +65,7 @@ export const WILDWOOD: MapDef = {
     'T...;.T.......,T...........OOOOO.*...j...*..................TTT..F:::.HHHHH:....T..T',
     'T.T...........,.........TT.OOOOO.*.......*..................TTT..F:::.HHmHH........T',
     'TT....T..z....,.........T..OOOOO.*......J*....ZZ.....ZZ.....TTT.TF:::...,......:...T',
-    'T;..;........T,..T..;T...;.OOOOO.*.......*..................TTT..FFFF.;.,;...Ǩ.....T',
+    'T;..;........T,..T..;T...;.OOOOO.*.......*..................TTT..FFFF.;.,;.........T',
     'T....;.......T,............OOOOO.*********........Z.........TTT.....:...,:.......T.T',
     'T.......;..T.T,.T;.......T.OOOOO.;.q...;;....;;.y...p;..ZZ..TTT...e.....,:....:.!..T',
     'TTTTTTTTT.....,,,,,,,,,,,|.OOOOO......................;.....TTT...;.....,;...;;...:T',
@@ -107,13 +106,13 @@ export const WILDWOOD: MapDef = {
     brambles: { x: 42.5, y: 20.5, dir: 'up' },
     bridge: { x: 36.5, y: 38.5, dir: 'left' },
     deep: { x: 26.5, y: 38.5, dir: 'left' },
-    // Back from a land through a gate: just inside it.
+    // Back from the Paperwood through the gate: just inside it.
     'gate-quarry': { x: 39.5, y: 1.5, dir: 'down' },
+    // The Deep Woods' gate is healed over (docs/worlds/parked.md): a save made at it continues where it stood.
     'gate-fog': { x: 1.5, y: 20.5, dir: 'right' },
   },
   props: [
     { kind: 'glow', x: 39.5, y: 0.5, w: 3.5, tone: 'gold' },
-    { kind: 'glow', x: 0.5, y: 20.5, w: 3.5, tone: 'violet' },
     { kind: 'tent', x: 47, y: 34 },
     { kind: 'tent', x: 54, y: 34, tone: 'cyan' },
     { kind: 'campfire', x: 50.5, y: 36 },
@@ -128,11 +127,6 @@ export const WILDWOOD: MapDef = {
     { word: 'STEPS', flag: 'riddle2' },
   ],
   marks: {
-    // KNUT, an old miner from Lumenby, by Mossa's cottage: Bror's lamp (`q.lamp.*`, docs/worlds/atlas.md).
-    'Ǩ': { ent: { t: 'npc', id: 'q.lamp.miner', look: 'foreman', talk: [
-      { when: { flag: 'q.lamp.done' }, lines: ["KNUT: BROR'S LAMP CAME UP? THEN HE'S FINE. HE WAS ALWAYS STUBBORN."] },
-      { lines: ['KNUT: MY MATE BROR WENT DOWN THE DEEP DRIFT AND NEVER CAME UP.', 'KNUT: HIS SISTER GUNN STILL WAITS AT THE UNION HALL IN LUMENBY QUARRY.', 'KNUT: LUMENBY IS NORTH-WEST, UP PAST THE RIDDLE GROVE.'], set: 'q.lamp.heard' },
-    ] } },
     // ---- Coming and going ----
     '@': { ent: { t: 'entry', id: 'town', dir: 'left' } },
     '<': { tile: ',', ent: { t: 'warp', to: 'overworld', entry: 'wildwood' } },
@@ -142,14 +136,11 @@ export const WILDWOOD: MapDef = {
     K: { tile: 'D', ent: { t: 'warp', to: 'deep1', entry: 'start' } },
     // The Deep Lab's bunker opens once Mistral's wind has died.
     G: { tile: 'X', ent: { t: 'gate', open: { flag: 'mistral' } } },
-    // The gates into the lands (gates.ts): each warp's entry over there is `gate-<id>`.
+    // The gate into the Paperwood (gates.ts): the warp's entry over there is `gate-<id>`.
     'Ƨ': gateWarp('quarry'),
-    'Ɓ': sign(['↑ THE GROVE GATE: LUMENBY QUARRY, IN THE HILLS.', 'THE QUARRY SIGN ON THE HILL HAS GONE DARK.', 'GATE WARDEN ON DUTY.']),
-    'Ɗ': gateWarp('fog'),
-    'Ȣ': sign(['← THE DEEP WOODS GATE: FOGSTAGE.', 'THE FOG OUT THERE COMES IN ON CUE.', 'GATE WARDEN ON DUTY.']),
-    // Their wardens: bombs open the town's thicket before the blade, so the Wildwood's gates wait for it too.
-    'Ʒ': { tile: ',', ent: { t: 'npc', id: 'warden.grove', look: 'guard', hide: { item: 'sword' }, talk: [{ lines: ['WARDEN: LUMENBY. A TOWN THAT DIGS ALL NIGHT. MIND THE HOLES.', 'WARDEN: NO BLADE, NO GATE. THE KEEPER, EAST PAST THE TOWN, HAS ONE.'] }] } },
-    'Ƕ': { tile: ',', ent: { t: 'npc', id: 'warden.deep', look: 'guard', dir: 'right', hide: { item: 'sword' }, talk: [{ lines: ['WARDEN: FOGSTAGE. THE FOG OUT THERE FOLLOWS A SCRIPT, AND I NEVER LEARNED MY LINES.', 'WARDEN: BRING A BLADE. THE KEEPER, EAST PAST THE TOWN, HAS ONE.'] }] } },
+    'Ɓ': sign(['↑ THE GROVE GATE: THE PAPERWOOD.', 'GATE WARDEN ON DUTY.']),
+    // Its warden: bombs open the town's thicket before the blade, so the Wildwood's gate waits for it too.
+    'Ʒ': { tile: ',', ent: { t: 'npc', id: 'warden.grove', look: 'guard', hide: { item: 'sword' }, talk: [{ lines: ['WARDEN: THE PAPERWOOD. SOMEBODY FOLDED IT. MIND THE EDGES.', 'WARDEN: NO BLADE, NO GATE. THE KEEPER, EAST PAST THE TOWN, HAS ONE.'] }] } },
     // ---- Signs ----
     '!': sign(['THE WILDWOOD.   ↑ MOSSA\'S COTTAGE   ← THE CAMP   → PHAREIM.NO', 'KEEP TO THE TRAIL. THE WOODS ARE OLDER THAN THE TOWN.']),
     '?': sign(['CAMP OF THE PARTY. NO GROWN-UPS. (EXCEPT MOSSA. MOSSA IS OK.)']),

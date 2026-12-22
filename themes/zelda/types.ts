@@ -404,9 +404,6 @@ const B_TOOLS = [
   { id: 'disc', name: 'DISC', icon: 'item_disc', owned: (inv: Inventory) => inv.disc },
   { id: 'bombs', name: 'BOMBS', icon: 'item_bombbag', owned: (inv: Inventory) => inv.bombBag },
   { id: 'echo', name: 'ECHO', icon: 'item_echo', owned: (inv: Inventory) => !!inv.echo },
-  { id: 'lamp', name: 'LAMP', icon: 'item_lamp', owned: (inv: Inventory) => !!inv.lamp },
-  { id: 'magnet', name: 'MAGNET', icon: 'item_magnet', owned: (inv: Inventory) => !!inv.magnet },
-  { id: 'duck', name: 'DUCK', icon: 'item_duck', owned: (inv: Inventory) => !!inv.duck },
 ] as const satisfies readonly BItem[]
 
 /** Everything B can hold, in the cycle's order: the things, then the arts. What `useItems`, a save and the HUD read. */
@@ -424,9 +421,6 @@ export const B_WORDS: Readonly<Record<UseItem, { name: string; does: string }> &
   bombs: { name: 'BOMBS', does: 'OPEN CRACKED WALLS. MIND YOUR FEET.' },
   hop: { name: 'THE HOP', does: 'A SHORT JUMP. NOTHING LANDS ON YOU IN THE AIR.' },
   echo: { name: 'THE ECHO', does: 'LEAVES ONE OF YOU. WHEN YOU CUT, IT CUTS.' },
-  lamp: { name: 'THE STORM LAMP', does: 'SHINES THE WAY YOU FACE. SET IT DOWN, MOVE IT FROM AFAR, TAKE IT UP FROM BESIDE.' },
-  magnet: { name: 'THE MAGNET', does: 'LATCHES METAL. LOOSE COMES TO YOU. YOU GO TO BOLTED. A CART RIDES ITS RAIL.' },
-  duck: { name: 'THE DUCK', does: 'FOES LOOK AT IT. IT WEIGHS ONE. IT FLOATS.' },
 }
 
 /**
@@ -996,10 +990,12 @@ export interface World {
    */
   atlas?: Record<string, { x: number; y: number }>
   /**
-   * Where a save made on a map the world no longer has continues (the generated frontier's `fr:` regions, gone
-   * since the lands were made by hand), or null to fall back to the start.
+   * Where a save made on a map the world no longer has continues (the parked lands, the generated frontier's `fr:`
+   * regions), or null to fall back to the start.
    */
   rescue?: (map: string, entry: string) => { map: string; entry: string } | null
+  /** True for a map that is parked (docs/worlds/parked.md): a save keeps its chart of it. */
+  parked?: (map: string) => boolean
   /**
    * Maps of a chunk (the dungeons, `world/dungeons.ts`) may be missing from `maps` while `pending`; the shell fills
    * `maps` in place and clears it (`dungeonLoad.ts`). An object, so a copy made by `{...world}` sees the change.
@@ -1439,11 +1435,9 @@ export interface Inventory {
   hook: boolean
   /** THE ECHO (the Echo Barrow's treasure). */
   echo: boolean
-  /** THE STORM LAMP (the Lighthouse's treasure): owned. Where it stands is never saved (`GameState.lamp`). */
+  /** THE STORM LAMP, THE MAGNET and THE DUCK: parked with their dungeons, so never true (a save's own are in `kept`). */
   lamp: boolean
-  /** THE MAGNET (the Heap's treasure). */
   magnet: boolean
-  /** THE DUCK (the Examination's treasure): owned. Where it sits is never saved (`GameState.duck`). */
   duck: boolean
   /** The Arc Blade (the sword, upgraded). */
   arc: boolean
@@ -1459,6 +1453,11 @@ export interface Inventory {
   arts?: ArtId[]
   /** Each combo's count towards mastery (`MOVES`; absent: none yet). */
   moves?: Partial<Record<MoveId, number>>
+  /**
+   * What the save's `inv` holds that this game has no use for: the parked places' treasures (docs/worlds/parked.md) and
+   * any field a newer build wrote. Nothing reads it; `toSave` writes each back in its old place, as it came.
+   */
+  kept?: Readonly<Record<string, unknown>>
 }
 
 /** The grappling hook in flight. Positions in tiles. */

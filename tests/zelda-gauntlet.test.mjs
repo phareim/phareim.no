@@ -4,7 +4,7 @@
 //     it without god mode, and its flag is set;
 //   - all along both fights its bar is gold exactly while the blade bites: every few frames a blow from the front is
 //     tried on a copy of the game and compared with `bossOpen`, which the renderer paints the bar by.
-// A new boss in `BIG` adds its fight here (or names the file that holds it, `ELSEWHERE`).
+// A new boss in `BIG` adds its fight here.
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './zelda-load.mjs'
@@ -12,20 +12,8 @@ import { load } from './zelda-load.mjs'
 let Z
 before(async () => { Z = await load() })
 
-/** Bosses whose fights are played in a test file of their own. */
-const ELSEWHERE = { mixtral: 'zelda-echo-barrow.test.mjs', parrot: 'zelda-echo-barrow.test.mjs' }
-ELSEWHERE.sycophant = 'zelda-steamhouse.test.mjs'
-ELSEWHERE.grok = 'zelda-heap.test.mjs'
-ELSEWHERE.orca = 'zelda-lighthouse.test.mjs'
-ELSEWHERE.copilot = 'zelda-lateshow.test.mjs'
-ELSEWHERE.bard = 'zelda-act-three.test.mjs'
-ELSEWHERE.golem = 'zelda-heap.test.mjs'
-ELSEWHERE.weaver = 'zelda-lateshow.test.mjs'
-ELSEWHERE.blackbox = 'zelda-lighthouse.test.mjs'
-ELSEWHERE.falcon = 'zelda-examination.test.mjs'
-ELSEWHERE.hallucinator = 'zelda-act-three.test.mjs'
-ELSEWHERE.titan = 'zelda-examination.test.mjs'
-ELSEWHERE.maximizer = 'zelda-balance.test.mjs'
+/** Bosses whose rooms are parked (docs/worlds/parked.md): no map holds one. */
+const PARKED = new Set(['mixtral', 'parrot', 'sycophant', 'grok', 'orca', 'copilot', 'bard', 'golem', 'weaver', 'blackbox', 'falcon', 'hallucinator', 'titan', 'maximizer'])
 
 /**
  * Each boss: its map, the flag its fall sets, the B item the fight takes, and the states the two fights must have
@@ -220,7 +208,7 @@ const HANDS = {
 
 describe('the boss gauntlet', () => {
   it('has a fight for every boss', () => {
-    assert.deepEqual([...Z.BIG].filter(k => !BOSSES[k] && !ELSEWHERE[k]), [])
+    assert.deepEqual([...Z.BIG].filter(k => !BOSSES[k] && !PARKED.has(k)), [])
   })
 
   it('the King keeps his second phase, and calls his bats again, when the hero steps out of the room and back', () => {

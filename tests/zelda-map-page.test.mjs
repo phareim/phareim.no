@@ -116,19 +116,20 @@ describe('the land on the page', () => {
         assert.equal(shown.size, layer.w * layer.h, `${id} ${iso ? 'iso' : 'square'}: ${shown.size} tiles of ${layer.w * layer.h}`)
       }
     }
-    // The Turn Room: a square block is up in the 8-bit view, a diamond one in the isometric, and the chart (kept
-    // from one look to the next) follows a turn.
-    const s = farGone(game('turnroom'))
-    const info = Z.mapInfo(Z.WORLD, 'turnroom')
-    const inks = Z.chartInks(info.def)
+    // A square block is up in the 8-bit view, a diamond one in the isometric, and the chart (kept from one look to the
+    // next) follows a turn.
+    const room = { id: 'blocks', name: 'BLOCKS', kind: 'dungeon', track: 'dungeon', cell: { w: 16, h: 12 }, views: ['iso', 'classic'], rows: ['#'.repeat(16), '#..............#', '#@.............#', '#..............#', '#□□□□□□□□□□□□□□#', '#..............#', '#..............#', '#◇◇◇◇◇◇◇◇◇◇◇◇◇◇#', '#..............#', '#..............#', '#..............#', '#'.repeat(16)], marks: { '@': { ent: { t: 'entry', id: 'start', dir: 'down' } } } }
+    const world = { ...Z.WORLD, maps: { ...Z.WORLD.maps, blocks: room } }
+    const s = Z.createGame(world, { seed: 7, at: { map: 'blocks', entry: 'start' } })
+    const info = Z.mapInfo(world, 'blocks')
+    Z.reveal(s, 'blocks', info.w, info.h, { x: 0, y: 0, w: info.w, h: info.h })
+    const inks = Z.chartInks(room)
     for (const side of ['flat', 'iso', 'flat']) {
       assert.equal(Z.setViewRule(s, side), true)
-      const layer = Z.chartLayer(Z.WORLD, s)
+      const layer = Z.chartLayer(world, s)
       for (const [block, upIn] of [['□', 'flat'], ['◇', 'iso']]) {
-        const row = [...info.base.keys()].filter(i => info.base[i] === block)
-        assert.ok(row.length >= 10, `${block} in the Turn Room`)
         const want = upIn === side ? [inks.wall, inks.face] : [inks.ground, inks.ground2]
-        for (const i of row) assert.ok(want.includes(layer.px[i]), `${block} in ${side}: ${layer.px[i]} at ${i % info.w},${Math.floor(i / info.w)}`)
+        info.base.forEach((t, i) => { if (t === block) assert.ok(want.includes(layer.px[i]), `${block} in ${side}: ${layer.px[i]} at ${i % info.w},${Math.floor(i / info.w)}`) })
       }
     }
   })
@@ -159,8 +160,8 @@ describe('the land on the page', () => {
   })
 
   it('tallies the chests opened and the heart pieces taken, and never tells of one that has not appeared', () => {
-    const s = game('seterfell')
-    const list = Z.mapInfo(Z.WORLD, 'seterfell').chestList
+    const s = game('wildwood')
+    const list = Z.mapInfo(Z.WORLD, 'wildwood').chestList.filter(c => !c.appear)
     assert.deepEqual(Z.chartTally(Z.WORLD, s).chests, [0, list.length])
     s.flags[`chest:${list[0].id}`] = true
     assert.deepEqual(Z.chartTally(Z.WORLD, s).chests, [1, list.length])
@@ -204,7 +205,7 @@ describe('the world on the page', () => {
     // A first look: the coast and the Wildwood are known always, the rest are fog, a ? and no name. (Seen squares
     // without the flag are no walk into a land.)
     const first = game('overworld')
-    seeAll(first, 'yulefjord')
+    seeAll(first, 'paperwood')
     const pic = worldOf(first)
     assert.deepEqual(pic.lands.map(l => l.id).sort(), lands)
     const known = ['overworld', 'wildwood']
@@ -235,20 +236,20 @@ describe('the world on the page', () => {
       }
     }
     // The hero's land from the live tiles (a pool where there was none), the others as they were made.
-    const s = farGone(game('seterfell'))
-    const info = Z.mapInfo(Z.WORLD, 'seterfell')
+    const s = farGone(game('paperwood'))
+    const info = Z.mapInfo(Z.WORLD, 'paperwood')
     const before = worldOf(s)
     for (let y = 20; y < 26; y++) for (let x = 20; x < 26; x++) s.map.tiles[y * info.w + x] = '~'
     const after = worldOf(s)
-    const l = after.lands.find(v => v.id === 'seterfell')
+    const l = after.lands.find(v => v.id === 'paperwood')
     const spot = (l.y + 23) * after.w + l.x + 23
     assert.notEqual(after.px[spot], before.px[spot])
     assert.equal(after.px[spot], Z.chartInks(info.def).water)
     assert.equal(worldOf(farGone(game('overworld'))).px[spot], before.px[spot], 'seen from another land it is the made one')
     // It dims with the land's chart at night, and not before the Prism.
     const luma = c => { const v = parseInt(c.slice(1), 16); return ((v >> 16) & 255) * 0.299 + ((v >> 8) & 255) * 0.587 + (v & 255) * 0.114 }
-    const mean = w => { const px = inside(w, w.lands.find(v => v.id === 'stillsand')); return px.reduce((a, c) => a + luma(c), 0) / px.length }
-    const day = farGone(game('seterfell'))
+    const mean = w => { const px = inside(w, w.lands.find(v => v.id === 'wildwood')); return px.reduce((a, c) => a + luma(c), 0) / px.length }
+    const day = farGone(game('paperwood'))
     const levels = []
     for (const [t, n] of [[580, 0], [120, 1], [230, 2], [null, 0]]) {
       day.daytime = t
@@ -263,7 +264,7 @@ describe('the world on the page', () => {
   })
 
   it('names every room and the land outside it, with the hero at its door on the world', () => {
-    assert.ok(rooms().length >= 14)
+    assert.ok(rooms().length >= 8)
     for (const id of rooms()) {
       // A side map says the room's own name, and draws no land outside.
       if (Z.WORLD.maps[id].kind === 'side') {
@@ -275,7 +276,6 @@ describe('the world on the page', () => {
       const out = Z.outsideOf(Z.WORLD, id)
       assert.ok(out, `${id}: a land outside`)
       assert.ok(Z.WORLD.atlas[out.map], `${id}: on the grid`)
-      // (The way out: `understage` has a stair up into Act Three too.)
       const warp = Z.mapInfo(Z.WORLD, id).warps.find(w => w.to === out.map)
       const door = Z.mapInfo(Z.WORLD, out.map).entries[warp.entry]
       assert.ok(door, `${id}: its door leads to no entry ${warp.entry} of ${warp.to}`)
@@ -292,7 +292,7 @@ describe('the world on the page', () => {
       s.inv.sword = false
       assert.equal(Z.mapPageContent(Z.WORLD, s).world, null)
     }
-    assert.equal(Z.mapPageContent(Z.WORLD, game('fellcave')).sub, 'OUTSIDE: SETER FELL')
+    assert.equal(Z.mapPageContent(Z.WORLD, game('mossa')).sub, 'OUTSIDE: WILDWOOD')
   })
 })
 
@@ -362,29 +362,27 @@ describe('the MAP page, painted', () => {
       if (iso && meets(mark, p.gem)) under++
     }
     const phone = [PHONE, 2, false]
-    // A grid over five lands, the three screens taken in turn.
+    // A grid over the lands, the three screens taken in turn.
     let n = 0
-    for (const id of ['overworld', 'wildwood', 'seterfell', 'yulefjord', 'stillsand']) {
+    for (const id of Object.keys(Z.WORLD.atlas)) {
       const info = Z.mapInfo(Z.WORLD, id)
       const s = farGone(game(id))
       const screens = [phone, [PHONE, 1, false], [WIDE, 2, false]]
       for (let y = 2; y < info.h; y += 18) for (let x = 2; x < info.w; x += 18) stand(s, x, y, screens[n++ % screens.length])
     }
     // In the middle of each area of a land, where its pin wants to be.
-    const rerun = farGone(game('rerun'))
-    for (const a of Z.WORLD.maps.rerun.areas) stand(rerun, Math.floor(a.x + a.w / 2), Math.floor(a.y + a.h / 2), phone, a.name)
+    const wood = farGone(game('wildwood'))
+    for (const a of Z.WORLD.maps.wildwood.areas) stand(wood, Math.floor(a.x + a.w / 2), Math.floor(a.y + a.h / 2), phone, a.name)
     // Near the top-right corner where the Cassette stamp sits.
-    for (const [id, x, y] of [['rerun', 77, 2], ['stillsand', 84, 3], ['lumenby', 80, 2], ['seterfell', 69, 4]]) stand(farGone(game(id)), x, y, phone)
-    const fog = farGone(game('fogstage'))
-    for (const [x, y] of [[85, 20], [80, 10], [70, 30]]) stand(fog, x, y, phone)
+    for (const id of Object.keys(Z.WORLD.atlas)) stand(farGone(game(id)), Z.mapInfo(Z.WORLD, id).w - 3, 3, phone)
     void under
   })
 
-  it('says the land, the area, the places, the tallies and the world; fog where not walked, gold in a set sign\'s socket', () => {
-    const s = farGone(game('seterfell', 'camp'))
+  it('says the land, the area, the places, the tallies and the world; fog where not walked', () => {
+    const s = farGone(game('wildwood', 'camp'))
     const said = (game, scr = PHONE) => paint(game, scr, 2, false).words.map(w => w.text)
     const phone = said(s)
-    for (const t of ['SETER FELL', s.area, 'CAIRN RIDGE', 'THE FELL ROAD', 'YOU', 'DOORS', 'PASSES', 'CHESTS 0/3', 'THE WORLD', 'FELL']) assert.ok(phone.includes(t), `${t} in ${phone}`)
+    for (const t of ['THE WILDWOOD', s.area, 'RIDDLE GROVE', 'YOU', 'DOORS', 'PASSES', 'THE WORLD', 'PAPERWOOD']) assert.ok(phone.includes(t), `${t} in ${phone}`)
     assert.ok(!phone.includes('ESC RESUME'))
     const desk = said(s, DESK)
     assert.ok(desk.includes('ESC RESUME'), 'on keys, how to go on')
@@ -409,22 +407,15 @@ describe('the MAP page, painted', () => {
       return { out, words: page.words.map(w => w.text) }
     }
     // A land just arrived in lies mostly in fog, painted in the land's own two fog inks.
-    const fresh = game('seterfell', 'camp')
-    const fog = Object.values(Z.fogInks(Z.chartInks(Z.WORLD.maps.seterfell)))
+    const fresh = game('wildwood', 'camp')
+    const fog = Object.values(Z.fogInks(Z.chartInks(Z.WORLD.maps.wildwood)))
     const share = g => { const { out } = land(g); return out.filter(c => fog.includes(c)).length / out.length }
     assert.ok(share(fresh) > 0.25, `${share(fresh)} of a fresh land in fog`)
     assert.ok(share(s) < 0.05, `${share(s)} of a walked land in fog`)
-    // A sign set in Lumenby: its socket turns gold on the land, and the legend counts it.
-    const lum = farGone(game('lumenby'))
-    const gold = () => land(lum).out.filter(c => c === Z.CORNER_SKIN.prize).length
-    const dark = gold()
-    lum.flags['q.lumenby.sign1'] = true
-    assert.ok(gold() > dark, `${gold()} gold px with the sign set, ${dark} without`)
-    assert.ok(land(lum).words.includes('SIGN 1/7'), land(lum).words.join(' | '))
   })
 
   it('writes no name over the land, and nothing under the deck', () => {
-    for (const id of ['overworld', 'seterfell', 'stillsand', 'lumenby', 'underglow2', 'hut']) {
+    for (const id of ['overworld', 'wildwood', 'paperwood', 'deep2', 'hut']) {
       const s = Z.charted(Z.WORLD.maps[id]) ? farGone(game(id)) : game(id)
       for (const scr of SCREENS) {
         const iso = viewsOf(id).includes(true)

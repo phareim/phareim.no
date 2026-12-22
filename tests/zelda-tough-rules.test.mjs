@@ -1,7 +1,6 @@
 // Tough foes (docs/games/neon-shrine.md, "Tough foes"): the rules round the fight, played with scripted presses
 // through `stepGame`. The fight itself is `zelda-tough.test.mjs`. Here: the mark's validator; poise and the opening;
-// the disc and the hook; the day clock, the fall and the water; and the five that stand in the lands, each from its
-// real mark.
+// the disc and the hook; the day clock, the fall and the water; and that no mark of the world makes another kind tough.
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './zelda-load.mjs'
@@ -9,14 +8,12 @@ import { load } from './zelda-load.mjs'
 let Z
 before(async () => { Z = await load() })
 
-/** The five that stand in the lands: map, column, row, kind. */
-const FIVE = [
-  ['fogstage', 54, 35, 'sentry'],
-  ['rerun', 29, 26, 'hound'],
-  ['seterfell', 43, 8, 'sentry'],
-  ['sporelight', 72, 4, 'sentry'],
-  ['stillsand', 53, 22, 'sentry'],
-]
+/** An outdoor map with one tough foe on it. */
+const HEATH = {
+  start: { map: 'heath', entry: 'start' },
+  maps: { heath: { id: 'heath', name: 'HEATH', kind: 'overworld', track: 'forest', rows: ['@'.padEnd(24, '.'), ...Array(9).fill('.'.repeat(24)), 'z'.padStart(14, '.').padEnd(24, '.'), ...Array(9).fill('.'.repeat(24))],
+    marks: { '@': { ent: { t: 'entry', id: 'start', dir: 'down' } }, z: { ent: { t: 'enemy', kind: 'sentry', dir: 'left', tough: true } } } } },
+}
 
 const inp = (o = {}) => ({ move: { x: 0, y: 0 }, a: false, aPress: false, bPress: false, cycle: false, autoFace: false, ...o })
 const A = inp({ aPress: true, a: true })
@@ -210,32 +207,27 @@ describe('the disc and the hook', () => {
 })
 
 describe('the day, the fall and the water', () => {
-  it('after the Prism the five stay all day and all night with no twin, die for good until the map is entered again', () => {
-    for (const [map, x, y, kind] of FIVE) {
-      const s = Z.createGame(Z.WORLD, { seed: 4, at: { map, entry: Object.keys(Z.mapInfo(Z.WORLD, map).entries)[0] } })
-      Object.assign(s.inv, { sword: true, prism: true })
-      Z.setDaytime(Z.WORLD, s, Z.HOURS.noon)
-      const id = `${map}:${x},${y}`
-      const e = s.map.enemies.find(f => f.id === id)
-      assert.ok(e?.tough)
-      assert.ok(!e.dead && !e.away, 'there at noon')
-      assert.equal(e.rank, undefined)
-      e.hp = 2
-      Z.setDaytime(Z.WORLD, s, Z.HOURS.night)
-      assert.ok(!e.dead && !e.away, 'there at midnight')
-      assert.equal(e.hp, 2, 'the clock leaves it be')
-      assert.ok(!s.map.enemies.some(f => f.id === `${id}:night`))
-      assert.equal(s.map.enemies.filter(f => f.tough).length, 1)
-      // Struck down, it stays down until the map is entered again.
-      Z.killEnemy(Z.ctx(Z.WORLD, s, []), e)
-      Z.setDaytime(Z.WORLD, s, Z.HOURS.noon)
-      Z.setDaytime(Z.WORLD, s, Z.HOURS.night)
-      assert.ok(e.dead)
-      Z.enterMap(Z.WORLD, s, map, Object.keys(Z.mapInfo(Z.WORLD, map).entries)[0], [])
-      const back = s.map.enemies.find(f => f.id === id)
-      assert.ok(!back.dead)
-      assert.equal(back.hp, Z.TOUGH.hp[kind])
-    }
+  it('after the Prism one out of doors stays all day and all night with no twin, and dies for good until the map is entered again', () => {
+    const s = Z.createGame(HEATH, { seed: 4 })
+    Object.assign(s.inv, { sword: true, prism: true })
+    Z.setDaytime(HEATH, s, Z.HOURS.noon)
+    const [e] = s.map.enemies
+    assert.ok(e.tough && !e.dead && !e.away, 'there at noon')
+    assert.equal(e.rank, undefined)
+    e.hp = 2
+    Z.setDaytime(HEATH, s, Z.HOURS.night)
+    assert.ok(!e.dead && !e.away, 'there at midnight')
+    assert.equal(e.hp, 2, 'the clock leaves it be')
+    assert.equal(s.map.enemies.length, 1)
+    // Struck down, it stays down until the map is entered again.
+    Z.killEnemy(Z.ctx(HEATH, s, []), e)
+    Z.setDaytime(HEATH, s, Z.HOURS.noon)
+    Z.setDaytime(HEATH, s, Z.HOURS.night)
+    assert.ok(e.dead)
+    Z.enterMap(HEATH, s, 'heath', 'start', [])
+    const back = s.map.enemies.find(f => f.id === e.id)
+    assert.ok(!back.dead)
+    assert.equal(back.hp, Z.TOUGH.hp.sentry)
   })
 
   it('falls with a heart, five bits and the key it carries, closed to the blade at its last hit point but not to a bomb', () => {
@@ -276,63 +268,6 @@ describe('the day, the fall and the water', () => {
       assert.ok(e.hp < e.maxHp, 'the blow landed')
       assert.equal(e.dead, !tough)
       if (tough) assert.equal(Math.floor(e.y), 3, 'on the bank')
-    }
-  })
-})
-
-describe('the five in the lands', () => {
-  it('are exactly the tough foes out in the lands, and every tough foe of the world is a sentry or a hound', () => {
-    const found = []
-    for (const [id, def] of Object.entries(Z.WORLD.maps)) {
-      def.rows.forEach((row, y) => [...row].forEach((ch, x) => {
-        const e = def.marks[ch]?.ent
-        if (e?.t === 'enemy' && e.tough) found.push([id, x, y, e.kind])
-      }))
-    }
-    assert.deepEqual(found.filter(f => Z.WORLD.atlas[f[0]]).sort((a, b) => a[0].localeCompare(b[0])), FIVE)
-    for (const f of found) assert.ok(f[3] === 'sentry' || f[3] === 'hound')
-  })
-
-  // Where each stands, among its trees and props: four tiles off on open floor.
-  it('each strike a hero who stands four tiles off, and open', () => {
-    for (const [map, x, y] of FIVE) {
-      const info = Z.mapInfo(Z.WORLD, map)
-      const open = (tx, ty) => { const t = info.base[ty * info.w + tx]; return t !== undefined && !Z.TILE_INFO[t].solid }
-      const side = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => [1, 2, 3, 4].every(k => open(x + dx * k, y + dy * k)))
-      assert.ok(side, `${map}: no open side`)
-      const [dx, dy] = side
-      const s = Z.createGame(Z.WORLD, { seed: 1, at: { map, entry: Object.keys(info.entries)[0] } })
-      s.mode = 'play'
-      s.dialog = null
-      s.inv.sword = true
-      const e = s.map.enemies.find(f => f.id === `${map}:${x},${y}`)
-      assert.ok(e?.tough)
-      // Alone: whatever hurts him is this one.
-      s.map.enemies = [e]
-      Object.assign(s.hero, { x: x + 0.5 + dx * 4, y: y + 0.5 + dy * 4, auto: null, hp: 30, maxHp: 30 })
-      let opened = false
-      for (let f = 0; f < 15 * 60 && !(opened && s.hero.hp < 30); f++) {
-        Z.stepGame(Z.WORLD, s, 1 / 60, inp())
-        opened ||= Z.toughOpen(e)
-      }
-      assert.equal(s.map.id, map)
-      assert.ok(opened, `${map}: never open`)
-      assert.ok(s.hero.hp < 30, `${map}: never hurt`)
-    }
-  })
-
-  it('every foe in the lands stands on ground that is found within two tiles of it, not on a patch of another', () => {
-    for (const id of ['seterfell', 'yulefjord', 'sporelight', 'stillsand', 'rerun', 'lumenby', 'fogstage']) {
-      const def = Z.WORLD.maps[id]
-      const base = Z.mapInfo(Z.WORLD, id).base
-      const w = def.rows[0].length
-      def.rows.forEach((row, y) => [...row].forEach((ch, x) => {
-        if (def.marks[ch]?.ent?.t !== 'enemy') return
-        const here = base[y * w + x]
-        const round = []
-        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if ((dx || dy) && def.rows[y + dy]?.[x + dx] !== undefined) round.push(base[(y + dy) * w + x + dx])
-        assert.ok(round.includes(here), `${id}: the ${def.marks[ch].ent.kind} at ${x},${y} stands on '${here}' among '${round.join('')}'`)
-      }))
     }
   })
 })

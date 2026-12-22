@@ -280,7 +280,7 @@
  * Re-read on `storage` and when the tab comes back.
  */
 import EscHold from '../base/EscHold.vue'
-import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, createGame, hasUseItem, hasViewBlocks, HOURS, isArt, isWeight, loadSpot, magnetRest, mapInfo, resumeAfterEnd2, resumeAfterWin, risesUnderHero, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
+import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, createGame, hasUseItem, hasViewBlocks, HOURS, isArt, isWeight, loadSpot, mapInfo, resumeAfterEnd2, resumeAfterWin, risesUnderHero, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
 import { jumpIcon } from './render/side'
 import { A_PAD, createAPad } from './aPad'
 import { fetchSession } from './account'
@@ -1620,7 +1620,7 @@ function syncDeck() {
   const pad = itemIconName(state)
   if (pad !== padItem.value) padItem.value = pad
   const sel = state.inv.selected
-  const rest = state.map.side ? 1 : Math.floor((isArt(sel) ? artRest(state, sel) : sel === 'magnet' ? magnetRest(state) : 1) * 20) / 20
+  const rest = state.map.side ? 1 : Math.floor((isArt(sel) ? artRest(state, sel) : 1) * 20) / 20
   if (rest !== padRest.value) padRest.value = rest
   const item = hasUseItem(state)
   if (item !== hasItem.value) hasItem.value = item

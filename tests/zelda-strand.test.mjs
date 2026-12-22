@@ -5,11 +5,10 @@
 // and a shop counter). A map change that makes a new pocket fails here and names it.
 //
 // Modelled: a directed graph over (map, tile, view) of everything the hero does by himself, with everything the world
-// gives in hand (bombs, the hook, the Arc Blade, the Magnet, Luna) and both view rules (flat and iso: the `□` and `◇`
+// gives in hand (bombs, the hook, the Arc Blade, Luna) and both view rules (flat and iso: the `□` and `◇`
 // tiles are wall in one view and floor in the other; he can turn the view wherever he stands). Edges: a step (over a
 // terrain ledge only down or level, ramps given), an ice slide, a fall through a hole to the map below, a warp, the
-// walk over a map's edge into the next land of the atlas, the Magnet (to a bolt within 7.5 tiles in sight, to the near
-// side of it), the bath attendant's lift to the Steamhouse, and the hook (straight to the first thing that bites, up to
+// walk over a map's edge into the next map of the atlas, and the hook (straight to the first thing that bites, up to
 // HOOK_RANGE tiles off, landing on the last open tile before it). The hook's range is the engine's own, 8: the chain is
 // 8.35 tiles long, so a target that is the eighth tile counts as reached (at 7 the model calls the Deep Lab's platform
 // a pocket, and the real hook does reach its pillar).
@@ -31,7 +30,6 @@ const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
 /** Tiles that look solid and give way to something the hero has, or to a push: floor for the model. */
 const GIVES_WAY = new Set([...'LKR%lBPC¤bμνω▣▤▥▦ψor*D>'])
 const RAMP = { ж: [0, -1], з: [0, 1], и: [1, 0], й: [-1, 0] }
-const IRON = new Set([...'▣▤▥▦'])
 
 /** The world as a graph of (map, tile, view); returns the nodes, their out-edges and the node he starts on. */
 function graph(W) {
@@ -52,9 +50,8 @@ function graph(W) {
     const gateTiles = new Set(info.gates.flatMap(g => g.tiles))
     const warpAt = new Map()
     for (const v of info.warps) for (let dy = 0; dy < v.h; dy++) for (let dx = 0; dx < v.w; dx++) warpAt.set((v.y + dy) * w + v.x + dx, v)
-    const bolts = info.base.flatMap((t, i) => (t === '▧' ? [i] : []))
     maps[id] = {
-      id, def, info, w, h, heights, ground, gateTiles, warpAt, bolts,
+      id, def, info, w, h, heights, ground, gateTiles, warpAt,
       hasView: info.base.some(t => t === '□' || t === '◇'),
       cellOf: (x, y) => Z.cellIndex(info, x + 0.5, y + 0.5),
     }
@@ -95,7 +92,6 @@ function graph(W) {
   }
   /** Arriving on a map with two views, he may be in either where the tile lets him. */
   const arriveAt = (to, i) => (maps[to].hasView ? [0, 1].filter(v => passable(maps[to], i, v)) : [-1]).map(v => nid(to, i, v))
-  const attendants = Object.values(maps).flatMap(m => m.info.marks.filter(k => k.ent.t === 'npc' && k.ent.attend?.mode === 'ask').map(k => ({ m, x: k.x + 0.5, y: k.y + 0.5, ring: k.ent.attend.ring ?? 2.5 })))
 
   const queue = []
   const seen = new Set()
@@ -200,35 +196,6 @@ function graph(W) {
         if (T[t].wall && t !== '□' && t !== '◇') break
       }
     }
-
-    // The Magnet: to a bolt 1.6 to 7.5 tiles off in clear sight (walls and iron block it), over anything low, to the open
-    // tile up to 2.5 tiles short of it.
-    for (const bi of m.bolts) {
-      const bx = (bi % w) + 0.5
-      const by = Math.floor(bi / w) + 0.5
-      const d = Math.hypot(bx - x - 0.5, by - y - 0.5)
-      if (d < 1.6 || d > 7.5 || !sameRoom(bi % w, Math.floor(bi / w))) continue
-      let clear = true
-      const n = Math.ceil(d / 0.05)
-      for (let kk = 0; kk <= n && clear; kk++) {
-        const ti = Math.floor(y + 0.5 + ((by - y - 0.5) * kk) / n) * w + Math.floor(x + 0.5 + ((bx - x - 0.5) * kk) / n)
-        const t = info.base[ti]
-        if (ti !== bi && ((T[t].wall && t !== '□' && t !== '◇') || IRON.has(t))) clear = false
-      }
-      if (!clear) continue
-      for (let back = 1; back <= 2.5 + 1e-9 && back < d - 0.3; back += 0.25) {
-        const ti = Math.floor(by - ((by - y - 0.5) / d) * back) * w + Math.floor(bx - ((bx - x - 0.5) / d) * back)
-        if (info.base[ti] === 'D' || info.base[ti] === '>' || info.base[ti] === 'O' || !passable(m, ti, v)) continue
-        go(a, nid(id, ti, v), 'magnet')
-        break
-      }
-    }
-
-    // The bath: asked in range of its attendant, the hero is carried to the Steamhouse.
-    for (const at of attendants) {
-      if (at.m !== m || Math.hypot(x + 0.5 - at.x, y + 0.5 - at.y) > at.ring || !sameRoom(Math.floor(at.x), Math.floor(at.y))) continue
-      for (const b of arriveAt('steamhouse', arrival('steamhouse', 'baths'))) go(a, b, 'bath')
-    }
   }
   return { keyOf, adj, kind, start, maps }
 }
@@ -272,7 +239,7 @@ function findPockets(W) {
   return pockets
 }
 
-/** `<map>: (x,y)…  in by <hook|magnet|fall|step> from (x,y)`: what a failure says, so the fix is a post or a tile away. */
+/** `<map>: (x,y)…  in by <hook|fall|step> from (x,y)`: what a failure says, so the fix is a post or a tile away. */
 const say = p => {
   const shown = p.tiles.slice(0, 8).map(([x, y]) => `(${x},${y})`).join('') + (p.tiles.length > 8 ? `…+${p.tiles.length - 8}` : '')
   const ins = [...new Set(p.entries.map(e => `${e.kind} from ${e.from}`))].slice(0, 4).join(', ')
@@ -285,13 +252,10 @@ describe('the hero can always get back', () => {
     assert.deepEqual(pockets.map(say), [], 'a pocket: add a post to hook back to, or open the tile')
   })
 
-  it('can say no: the Sporelight pond island is a pocket again without its second post', () => {
-    // A copy of the world with (51,24) the floor it was, not the post the hook bites on (the shared world is not touched).
-    const map = Z.WORLD.maps.sporelight
-    assert.equal(map.rows[24][51], '|')
-    const rows = map.rows.map((r, y) => (y === 24 ? r.slice(0, 51) + ';' + r.slice(52) : r))
-    const world = { ...Z.WORLD, maps: { ...Z.WORLD.maps, sporelight: { ...map, rows } } }
-    const found = findPockets(world).filter(p => p.map === 'sporelight')
-    assert.ok(found.some(p => p.tiles.some(([x, y]) => x === 47 && y === 24)), found.map(say).join('\n') || 'no pocket found')
+  it('can say no: an island the hook reaches and nothing on the bank to hook back to is a pocket', () => {
+    const lake = bank => ({ id: 'lake', name: 'LAKE', kind: 'overworld', track: 'forest', rows: ['#########', `#@.${bank}....#`, '#.......#', '#~~~~~~~#', '#~~~~~~~#', '#~~...~~#', '#~~.|.~~#', '#########'], marks: { '@': { ent: { t: 'entry', id: 'start', dir: 'down' } } } })
+    const pockets = bank => findPockets({ maps: { lake: lake(bank) }, start: { map: 'lake', entry: 'start' }, atlas: {} })
+    assert.deepEqual(pockets('|').map(say), [])
+    assert.ok(pockets('.').some(p => p.tiles.some(([x, y]) => y >= 5)), 'no pocket found')
   })
 })

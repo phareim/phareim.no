@@ -40,11 +40,10 @@ before(async () => {
 })
 
 /**
- * A world with one more map: lumenby's ground with a handful of solid landmarks set on it, so the stand-in
- * mechanism is exercised across multiple footprints whatever the authored lands hold.
+ * A world with one more map: a bare field with a handful of solid landmarks set on it, so the stand-in
+ * mechanism is exercised across multiple footprints whatever the world's maps hold.
  */
 function withPresets() {
-  const base = R.WORLD.maps.lumenby
   const lms = [
     R.prop('rerun_mailbox', 10.65, 11.45, R.at(10, 11)),
     R.prop('rerun_station_wagon', 17.75, 11.65, R.at(17, 11, 2)),
@@ -55,7 +54,7 @@ function withPresets() {
     R.prop('quarry_crate', 23.65, 10.75, R.at(23, 10)),
     R.prop('quarry_headframe', 34.5, 9.9, R.at(33, 9, 3)),
   ]
-  const def = { ...base, id: 'synth', isoLandmarks: [...(base.isoLandmarks ?? []), ...lms] }
+  const def = { id: 'synth', name: 'SYNTH', kind: 'overworld', track: 'forest', rows: ['@'.padEnd(44, '.'), ...Array(23).fill('.'.repeat(44))], marks: { '@': { ent: { t: 'entry', id: 'camp', dir: 'down' } } }, isoLandmarks: lms }
   return { world: { ...R.WORLD, maps: { ...R.WORLD.maps, synth: def } }, id: 'synth' }
 }
 
