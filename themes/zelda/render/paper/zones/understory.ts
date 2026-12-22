@@ -9,13 +9,13 @@ import type { GameState } from '../../../types'
 import { ROOM_INKS, UNDERSTORY } from '../../looks/understory'
 import type { ZonePropModule } from './types'
 import { furnish, ROOM_KEYS } from './under/rooms'
-import { buildStack, edgeMaterial } from './under/stack'
-import { HERO, RoomStage } from './under/stage'
+import { buildStack } from './under/stack'
+import { edgeMaterial, HERO, RoomStage } from './under/stage'
 
 /** The page opening, a height a beat. */
 const POP = [0.06, 0.42, 0.86, 1.07, 0.97, 1]
 
-interface Built { stage: RoomStage; key: string; pop: number; up: boolean }
+interface Built { stage: RoomStage; key: string; pop: number; up: boolean; /** What is still to be put up in it, on the next beat. */ rest: (() => void) | null }
 
 export const understoryZone: ZonePropModule = {
   id: 'understory',
@@ -47,9 +47,9 @@ export const understoryZone: ZonePropModule = {
       const [glow, spark] = ROOM_INKS[i]!
       const stage = new RoomStage(ox, oz, glow)
       buildStack(stage, { ox, oz, w, h, cols: ctx.cols, rows: ctx.rows, tile: (x, y) => at(s, x, y), glow, spark }, edges)
-      furnish(i, { stage, w, h, glow, spark, tile: (x, y) => at(s, x + ox, y + oz), flag: f => !!s.flags[f] })
+      const rest = () => furnish(i, { stage, w, h, glow, spark, tile: (x, y) => at(s, x + ox, y + oz), flag: f => !!s.flags[f] })
       root.add(stage.base, stage.set)
-      return { stage, key, pop: 0, up: false }
+      return { stage, key, pop: 0, up: false, rest }
     }
 
     let version = -1
@@ -79,11 +79,18 @@ export const understoryZone: ZonePropModule = {
           if (r?.key !== key && (!work || i === here || r)) {
             const old = r
             rooms[i] = r = make(i, s, key)
-            if (old) { r.pop = old.pop; r.up = old.up; old.stage.dispose() }
+            if (old) { r.rest!(); r.rest = null; r.pop = old.pop; r.up = old.up; old.stage.dispose() }
             work = true
           }
         }
         if (!r) continue
+        // The room he is in, or one that has changed before his eyes, is whole at once; a room next door in two beats.
+        if (r.rest) {
+          if (work && i !== here) continue
+          r.rest()
+          r.rest = null
+          work = true
+        }
         // A picture south of the hero's room would stand between him and the eye.
         const up = y <= cy
         if (up !== r.up) { r.up = up; if (up) r.pop = 0 }

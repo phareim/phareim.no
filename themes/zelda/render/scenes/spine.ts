@@ -251,7 +251,7 @@ function past(p: Pix): Pix {
 /** Somebody with a pike, on his rounds behind the tissue; then, a woman with a sword and an old fool with a lamp. */
 function shadow(kind: number): Pix {
   const p = new Pix(54, 92)
-  const c = '#000000'
+  const c = '#2a1040'
   p.ell(c, 27, 22, 8, 9).poly(c, [[17, 34], [37, 34], [42, 40], [40, 62], [36, 64], [35, 90], [28, 90], [27, 68], [25, 90], [18, 90], [17, 64], [13, 60], [12, 40]])
   if (kind === 0) p.poly(c, [[10, 18], [27, 6], [44, 18], [40, 21], [14, 21]]).poly(c, [[22, 9], [18, 0], [25, 7]]).poly(c, [[32, 9], [36, 0], [29, 7]]).r(c, 46, 2, 3, 88).poly(c, [[47, 0], [52, 14], [42, 14]]).poly(c, [[36, 38], [48, 44], [47, 49], [35, 45]])
   if (kind === 1) p.poly(c, [[19, 14], [35, 14], [40, 40], [33, 38], [21, 38]]).line(c, 40, 46, 52, 14, 2).poly(c, [[36, 38], [44, 44], [40, 49], [34, 44]])
@@ -307,8 +307,8 @@ function back(k: SideKit, s: GameState, z: Rect) {
       g.drawImage(who[which]!.c, ox - 40 + (pace > 0 ? gone : wide + gone), oy + y - 36 * k - step, 21 * k, 36 * k)
     }
     const [near, far] = [t0 + (t1 - t0) * 0.67, t0 + (t1 - t0) * 0.3]
-    if (then) { walk(1, 7, 0.3, near, 0.62, 1.2); walk(2, 7, 0.2, near, 0.5, 1.2) }
-    else if (!lit) { walk(0, 2, 0.35, near + 12, 0.24, 2.6); walk(0, 5, 0.1, far, 0.6); walk(0, 5, 0.18, far, 0.5); walk(0, -4, 0.7, near, 0.55, 1.2) }
+    if (then) { walk(1, 7, 0.3, near, 0.86, 1.3); walk(2, 7, 0.2, near, 0.8, 1.3) }
+    else if (!lit) { walk(0, 5, 0.06, far, 0.86, 1.15); walk(0, 5, 0.2, far, 0.86, 1.15); walk(0, 5, 0.34, far, 0.86, 1.15); walk(0, -4, 0.75, near, 0.8, 1.45) }
     g.restore()
     lampsOf(deep.w).forEach(([x, y], i) => {
       const ly = t0 + y * (t1 - t0)

@@ -62,7 +62,6 @@ export function twoHander(set: RoomSet) {
   set.floor((p) => {
     pool(p, glow, 128, 96, 60, 70, 0.14, 4)
     for (const [x, z] of at) for (let r = 12; r < 44; r += 8) p.ring(mix('#000000', glow, 0.36 - r * 0.006), x * 16, z * 16 + 34, r, r * 0.8)
-    void spark
   })
 }
 
@@ -293,7 +292,6 @@ export function pond(set: RoomSet) {
     // The two lamps, on the floor in front of it and along it.
     for (const s of [-1, 1]) for (let i = 0; i < 5; i++) p.poly(mix('#000000', '#ffd878', 0.12 + i * 0.1), [[X + s * 15 - 5, Y - 3], [X + s * 15 + 5, Y - 3], [X + s * (34 - i * 3) + (s > 0 ? 6 : 0) + 12 - i * 2, Y + 62 - i * 10], [X + s * (22 - i * 2) - (s > 0 ? 0 : 6) - 12 + i * 2, Y + 62 - i * 10]])
     for (const s of [-1, 1]) p.ell('#fff1b0', X + s * 15, Y - 1, 7, 3)
-    void spark
   }, { wave: 0.8 })
   for (const s of [-1, 1]) stage.beam(cx + s * 0.95, foot + 0.9, 0.55, 1.7, 0.5, { top: 0.95, c: '#ffd878' })
 }

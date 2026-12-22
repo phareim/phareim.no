@@ -33,7 +33,7 @@ export const rgb = (hex: string): Rgb => {
   const n = parseInt(hex.slice(1), 16)
   return [n >> 16, (n >> 8) & 255, n & 255]
 }
-export const hex = (c: Rgb): string => `#${c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`
+const hex = (c: Rgb): string => `#${c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`
 export const mix = (a: string, b: string, k: number): string => {
   const p = rgb(a)
   const q = rgb(b)
@@ -184,14 +184,5 @@ export class Pix {
     }
     for (const [x, y, c] of marks) this.r(c, x, y)
     return this
-  }
-
-  /** The same picture on a card one pixel larger all round. */
-  mounted(c: string): Pix {
-    const p = new Pix(this.w + 2, this.h + 2)
-    const s = new Pix(this.w, this.h)
-    s.put(this, 0, 0).tint(c)
-    for (const [x, y] of [[0, 1], [2, 1], [1, 0], [1, 2]] as const) p.put(s, x, y)
-    return p.put(this, 1, 1)
   }
 }

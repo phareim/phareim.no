@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three'
 import { hash, mix, noise, rgb } from './pix'
-import { edgeMaterial, Geo, topMaterial, type RoomStage } from './stage'
+import { Geo, topMaterial, type RoomStage } from './stage'
 
 const R = 16
 /** The top of each sheet, tiles, and how far back from the open floor it is cut. The last three lie past the map's edge. */
@@ -14,6 +14,7 @@ const TOPS = [0.24, 0.5, 0.76, 1.0, 1.2, 1.55, 1.95, 2.4]
 const BACK = [0, 0.14, 0.27, 0.4, 0.56, 1.4, 2.3, 3.2]
 const CARD = ['#3a3164', '#322a5a', '#2c2150', '#241943', '#1c1236', '#170e2e', '#120a26', '#0e071e']
 const EDGE = ['#d8bcc0', '#b99cb0', '#9880a2', '#7a6694', '#665690', '#4c4078', '#3a3064', '#2c2450']
+const DEEP = BACK[BACK.length - 1]! + 0.14
 const FAR = 99
 
 export interface StackRoom {
@@ -45,16 +46,26 @@ export function buildStack(stage: RoomStage, room: StackRoom, edges: THREE.Shade
 
   // How far each pixel of card is from the open floor (chamfer, in pixels).
   const dist = new Float32Array(W * H)
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) dist[j * W + i] = isWall(room.tile(tileOf(i, x0), tileOf(j, y0))) ? FAR * R : 0
-  const relax = (i: number, j: number, di: number, dj: number, d: number) => {
-    const a = i + di
-    const b = j + dj
-    if (a < 0 || b < 0 || a >= W || b >= H) return
-    const v = dist[b * W + a]! + d
-    if (v < dist[j * W + i]!) dist[j * W + i] = v
+  for (let j = 0; j < H; j += R) for (let i = 0; i < W; i += R) if (isWall(room.tile(tileOf(i, x0), tileOf(j, y0)))) for (let q = 0; q < R; q++) dist.fill(FAR * R, (j + q) * W + i, (j + q) * W + i + R)
+  const relax = (n: number, o: number, d: number) => { const v = dist[o]! + d; if (v < dist[n]!) dist[n] = v }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const n = j * W + i
+    if (dist[n] === 0) continue
+    if (i) relax(n, n - 1, 1)
+    if (!j) continue
+    relax(n, n - W, 1)
+    if (i) relax(n, n - W - 1, 1.41)
+    if (i < W - 1) relax(n, n - W + 1, 1.41)
   }
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { relax(i, j, -1, 0, 1); relax(i, j, 0, -1, 1); relax(i, j, -1, -1, 1.41); relax(i, j, 1, -1, 1.41) }
-  for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) { relax(i, j, 1, 0, 1); relax(i, j, 0, 1, 1); relax(i, j, 1, 1, 1.41); relax(i, j, -1, 1, 1.41) }
+  for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) {
+    const n = j * W + i
+    if (dist[n] === 0) continue
+    if (i < W - 1) relax(n, n + 1, 1)
+    if (j === H - 1) continue
+    relax(n, n + W, 1)
+    if (i < W - 1) relax(n, n + W + 1, 1.41)
+    if (i) relax(n, n + W - 1, 1.41)
+  }
 
   const wx = (i: number) => i + (x0 - M) * R
   const wy = (j: number) => j + (y0 - M) * R
@@ -66,9 +77,10 @@ export function buildStack(stage: RoomStage, room: StackRoom, edges: THREE.Shade
     const ty = tileOf(j, y0)
     const X = wx(i)
     const Y = wy(j)
-    const cut = d + (noise(X, Y, 9, 5) - 0.5) * 0.13 + (noise(X, Y, 23, 9) - 0.5) * 0.14
     let k = 0
     const low = ty >= rows - 1 || (((ty % h) + h) % h === h - 1 && ty >= 0)
+    // (The hand that cut it wavers; past the last sheet's edge there is nothing to waver along.)
+    const cut = low || d > DEEP ? d : d + (noise(X, Y, 9, 5) - 0.5) * 0.13 + (noise(X, Y, 23, 9) - 0.5) * 0.14
     if (!low) while (k + 1 < TOPS.length && cut > BACK[k + 1]!) k++
     if (room.tile(tileOf(i, x0), ty) === '%') {
       const at = 8 + (hash(Math.floor(Y / 3), Math.floor(X / R), 3) - 0.5) * 6
@@ -105,7 +117,8 @@ export function buildStack(stage: RoomStage, room: StackRoom, edges: THREE.Shade
     else if (at(i, j - 1) < k) ink = 1
     else {
       let near = 9
-      for (let q = 1; q <= 5 && near === 9; q++) if (at(i, j - q) > k || at(i - q, j) > k || at(i + q, j) > k || at(i, j + q) > k) near = q
+      // (Nothing lies over the topmost one.)
+      if (k < TOPS.length - 1) for (let q = 1; q <= 5 && near === 9; q++) if (at(i, j - q) > k || at(i - q, j) > k || at(i + q, j) > k || at(i, j + q) > k) near = q
       const burn = near < 9 ? lit(X, Y, k) - (k > 4 ? 0.12 : 0) : 0
       if (burn > 0.34) ink = 8 + lamp(X, Y, k) * 5 + Math.min(4, near - (burn < 0.5 ? 0 : 1))
       else if (near <= 2) ink = 2
@@ -212,4 +225,3 @@ export function buildStack(stage: RoomStage, room: StackRoom, edges: THREE.Shade
   }
   stage.add(stage.base, cuts.mesh(edges, 'under-cuts'))
 }
-export { edgeMaterial }
