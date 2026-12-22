@@ -169,24 +169,37 @@ Overdub talks to the hero on the way down, pleasantly, out of the static.
   masks change places faster and cross twice. His orders are to bring the hero down without a mark on them. Beaten, he is spared, sits down, and warns the hero. Card: BERT. IT FILLS IN THE BLANKS. YOU ARE THE BLANK.
 - **THE DICTAPHONE** (item `echo`, which the parked Echo Barrow gave as THE ECHO; whoever has it keeps it): B leaves a
   take of you standing where you stood. When you cut, it cuts. It weighs what you weigh.
-- **WHISPER** (boss). Big, blind, and listens. It strikes where it last heard something: a step at full speed, a cut, a
-  roll, a bomb. It does not hear a hero who stands or creeps. Left in silence too long it writes words of its own over
-  the floor (THANK YOU FOR WATCHING.), and those hurt. It cannot tell a take from the hero: a take that cuts is heard
-  as well as you are. Card: WHISPER. IT WRITES DOWN WHAT IT HEARS. IT HEARS THINGS IN THE QUIET.
+- **WHISPER** (boss; `engine/foes/whisper.ts`, cut in `render/foes/whisperCut.ts`). Big, blind, and listens. Every sound
+  is a ring that travels over the floor from where it was made: a step at full speed, a cut, a roll, a bomb. When the ring
+  reaches it, it turns, leaps on the spot and writes there what it heard, in brackets, as subtitles do; while it writes is
+  when to strike. A hero who stands or creeps makes no ring, and its touch is no blow: it only listens. Left in silence too long
+  it writes words of its own in long rows over the floor (THANK YOU FOR WATCHING.), and those burn once they are typed. It
+  cannot tell a take from the hero. At half its strength it no longer trusts its ears: it holds its breath and sends a ring of its own,
+  and whoever moves while it passes is heard. Card: WHISPER. IT WRITES DOWN WHAT IT HEARS. IT HEARS THINGS IN THE QUIET.
 - **LORD OVERDUB** (last boss, in THE MACHINE, when the four tracks are on). One rule: **he can only guard one side of the
   tape.** Three movements:
-  1. *The copy.* He has nothing of his own, so he fights with yours: a take of the hero's last seconds comes back at the
-     hero as he walked and cut it. He is open while he changes the reel, every eleven seconds.
+  1. *The copy.* He has nothing of his own, so he fights with yours: the hero's own walk and cuts come back at the
+     hero, four seconds late. Eleven marks on the floor round his feet go out one by one; when the last has, he opens his
+     coat and changes the reel, and that is when he can be cut. On his second reel his shelves begin to stand up out of the floor,
+     in rows, where the floor has been marked first.
   2. *The other side.* The tape turns over by itself, once, and there she stands, and looks at you. Alma is on Side B, in the eleven seconds, and her fight goes round the room on a path that can be
      learnt. When her blade is on his, that side is where his guard is, and it rings and flashes on both sides: turn the
      tape and strike on the other. When she is thrown back, he turns on the hero.
   3. *RECORD.* He raises his hand; nothing happens; Mossa. She shuts the waffle iron on his sword and turns it, and the sword
-     stays in. After that he has no guard at all and is only furious. The last cut
-     comes from both sides at once: the picture holds, one stroke magenta, one cyan, and he tears along them like paper.
+     stays in. After that he has no guard at all and is only furious: he rushes, calls the shelves, and flings his arms
+     out when he has been cut too often in one place. The last cut
+     comes from both sides at once: the room goes dark, the picture holds, one stroke magenta, one cyan, and he tears along them like paper.
+  His face is two halves of two other people's, and the more he loses the less he holds together: he is printed twice, in
+  two colours, and slips sideways in bands. The words are said once. Whoever falls begins again at the door of THE LISTENING ROOM
+  (`CellDef.stair`) and at the movement reached (flags `under.overdub.two`, `under.overdub.three`; no change to the save).
   Card: LORD OVERDUB. NINTH GENERATION. HE HAS COME ABOUT THE TENTH.
 
-Then the shelves: four hundred years of tape let go and rise through every layer of the wood, up the Spine's sheets and out
-over the crowns, lamps lighting as they pass. The picture people should remember. A heart container, and the way up.
+Then the shelves (`ENDING` in `world/understory.ts`, `render/finale.ts`): four hundred years of tape let go and rise through
+every layer of the wood, up through the sheets it is made of (roof, cuttings, wound tape, tissue, cardboard, printed leaves,
+roots) and out over the crowns at the hour the sun is stuck, lamps lighting as they pass. The people are on them, each out of a time
+of their own, in one colour of light, with what they are saying as a wave below them. Then the one with the hat; the two sisters, close to;
+what is in the sky over the hole in the roof (a moon with the Prism home, else the sun, and the King before it until he has fallen); and the
+iron, open. A heart container, and the way out at the foot of the Spine.
 
 ## Decks
 
