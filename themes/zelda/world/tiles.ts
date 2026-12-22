@@ -17,8 +17,6 @@ export interface TileInfo {
   light?: boolean
   /** The grappling hook bites into it and reels the hero over. */
   hook?: boolean
-  /** Static vines: only the Arc Blade cuts them. */
-  vine?: boolean
 }
 
 const S = { solid: true, wall: true }
@@ -73,7 +71,7 @@ export const TILE_INFO: Record<TileChar, TileInfo> = {
   f: OPEN,
   '^': S,
   '|': { ...LOW, hook: true },
-  l: { ...S, vine: true },
+  l: S, // static vines: only the Arc Blade cuts them
   B: S,
   '{': OPEN,
   '}': LOW,
@@ -102,8 +100,6 @@ export const TILE_INFO: Record<TileChar, TileInfo> = {
   // A spring pad (`engine/stomp.ts`): ground like any other, but to the stomp.
   '▲': S,
 }
-
-export const TILE_CHARS = Object.keys(TILE_INFO) as TileChar[]
 
 /** The side view's two tiles (`engine/side.ts`). */
 export const LADDER = 'Ħ' as const

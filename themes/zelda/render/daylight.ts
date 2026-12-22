@@ -173,24 +173,3 @@ export function dayLook(t: number | null, b: DayBase): DayLook {
   }
 }
 
-/**
- * A grade that takes the dusk sky to this hour's: per channel, `c · mul + add`
- * takes the view's own top colour to the hour's top and its horizon to the
- * hour's horizon. The backdrop is painted once in the dusk colours and the
- * grade is laid on in the shader, so the hour never repaints it.
- */
-export function skyGrade(fromTop: string, fromHorizon: string, toTop: string, toHorizon: string): { mul: RGB; add: RGB } {
-  const a = rgbOf(fromTop)
-  const b = rgbOf(fromHorizon)
-  const c = rgbOf(toTop)
-  const d = rgbOf(toHorizon)
-  const mul: RGB = [1, 1, 1]
-  const add: RGB = [0, 0, 0]
-  for (let j = 0; j < 3; j++) {
-    const span = b[j]! - a[j]!
-    const m = Math.abs(span) > 20 ? Math.max(0.2, Math.min(3, (d[j]! - c[j]!) / span)) : 1
-    mul[j] = m
-    add[j] = ((c[j]! + d[j]!) / 2 - m * (a[j]! + b[j]!) / 2) / 255
-  }
-  return { mul, add }
-}

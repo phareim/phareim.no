@@ -75,16 +75,6 @@ export function beyondTile(tiles: readonly TileChar[], w: number, h: number, x: 
   return 'T'
 }
 
-/**
- * How many tiles tall the rock stands at (x, y) outside the map: one beside
- * the map, as the map's own rock is, and up to three in rising, uneven steps
- * further out.
- */
-export function massifHeight(w: number, h: number, x: number, y: number): number {
-  const d = Math.max(-x, x - (w - 1), -y, y - (h - 1), 0)
-  return Math.max(1, Math.min(3, 1 + Math.floor((d - 3 + smooth(x, y, 4, 3) * 5) / 3)))
-}
-
 /** What a neighbouring map of the grid has at (x, y) in this map's tiles, or null where no map lies. */
 export type Beyond = (x: number, y: number) => TileChar | null
 

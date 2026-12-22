@@ -85,21 +85,6 @@ export function terrainAbove(m: MapState, tx: number, ty: number, z: number): bo
   return isRamp(m.tiles[ty * m.w + tx]!) ? h - 1 > reach : h > reach
 }
 
-/**
- * How high above the ground a thing standing at (x, y) is drawn, in tiles: up a ramp smoothly, on the highest
- * tile under its foot elsewhere, a little sunk in a hole. 0 off a map without terrain.
- */
-export function terrainZ(m: MapState, x: number, y: number, r = 0.3): number {
-  if (!m.terrain) return 0
-  const tx = Math.floor(x)
-  const ty = Math.floor(y)
-  if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return 0
-  const t = m.tiles[ty * m.w + tx]!
-  const d = RAMPS[t]
-  const z = d ? m.terrain.h[ty * m.w + tx]! - 1 + rampFrac(d, tx, ty, x, y) : terrainLevel(m, x, y, r)
-  return Math.max(-0.3, z - m.terrain.g)
-}
-
 /** How high the top of tile (tx, ty) stands above the ground (a ramp: its foot), in levels; 0 off a map without terrain. */
 export function terrainRise(m: MapState, tx: number, ty: number): number {
   if (!m.terrain || tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return 0

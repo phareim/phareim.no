@@ -782,7 +782,7 @@ export interface Enemy {
 
 export interface Projectile {
   id: number
-  kind: 'pellet' | 'laser' | 'spark' | 'shard' | 'wave' | 'spit' | 'gust'
+  kind: 'pellet' | 'laser' | 'spark' | 'shard' | 'spit' | 'gust'
   x: number
   y: number
   vx: number
@@ -1149,7 +1149,7 @@ export interface Dialog {
   /** Speaker look, for a portrait-free name tag. */
   who: string | null
   /** Shop purchase awaiting the last line, applied on close; `exit` starts that exit's fade on close. */
-  after: null | { panel?: { id: string; panel: PanelId }; give?: ItemId; set?: string[]; clear?: string[]; sourceId?: string; price?: number; exit?: { id: string; to: ExitTarget }; startOver?: true }
+  after: null | { panel?: { id: string; panel: PanelId }; give?: ItemId; set?: string[]; clear?: string[]; price?: number; exit?: { id: string; to: ExitTarget }; startOver?: true }
   /** Exit dialogs: the answer picked on the last line, 0 = YES (go), 1 = NO (stay). */
   choice?: 0 | 1
   /** A talk's own two-way choice on the last line (the labels replace YES / NO; the pick opens its reply). */

@@ -14,7 +14,7 @@
  * - `resetPuzzleRoom` (game.ts, entering a dungeon room), `puzzleFloor` (psi blocks).
  * Docs: docs/games/neon-shrine-puzzles.md.
  */
-import type { Dir, Enemy, GameState, MapState, PhysState, Thrown, TileChar } from '../../types'
+import type { Dir, Enemy, MapState, PhysState, Thrown, TileChar } from '../../types'
 import { HERO_R, PUSH_TIME, roomed } from '../../types'
 import { TILE_INFO } from '../../world/tiles'
 import { WEIGHT_PLATES, isMirror } from '../../world/puzzles'
@@ -718,11 +718,6 @@ export function resetPuzzleRoom(c: Ctx, index: number) {
   if (!solved && homes) for (const [i, t] of homes) m.tiles[i] = t
   if (m.phys) { m.phys.slide = null; m.phys.pending = [] }
   m.version++
-}
-
-/** What a puzzle map's hero stands on, for tests and the renderer. */
-export function underHero(s: GameState): TileChar {
-  return tileAt(s.map, Math.floor(s.hero.x), Math.floor(s.hero.y))
 }
 
 void TILE_INFO

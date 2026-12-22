@@ -488,7 +488,6 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     const outCanvas = stage.composite((ctx) => {
       kit.projectiles(ctx, s, place, dirOf)
       kit.fx(ctx, s, dt, place, ui.paused, 1 - 0.35 * k, {
-        art: 0,
         lift: (x, y) => terrain.getGroundElevation(x, y),
       })
       fade = kit.flashFade(ctx, s, ui, dt)

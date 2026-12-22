@@ -49,12 +49,6 @@ export function seenTile(s: Pick<GameState, 'explored'>, mapId: string, w: numbe
   return bit(s.explored?.[mapId], Math.floor(ty / CHUNK) * cw + Math.floor(tx / CHUNK))
 }
 
-/** True when any square of the map has been seen. */
-export function seenAny(s: Pick<GameState, 'explored'>, mapId: string): boolean {
-  const str = s.explored?.[mapId]
-  return !!str && [...str].some(c => c !== 'A')
-}
-
 /** Marks the squares touching the tile rectangle as seen. True if one of them is new. */
 export function reveal(s: GameState, mapId: string, w: number, h: number, r: Rect): boolean {
   const { cw, ch } = chunkGrid(w, h)

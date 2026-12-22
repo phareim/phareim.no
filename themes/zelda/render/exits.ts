@@ -388,9 +388,6 @@ CABS.etene = {
 // Adventure, Eventyrland's open instance in the arcade: the same castle on a warmer cabinet, so the two are told apart.
 CABS.adventure = { ...CABS.eventyrland!, body: '#a8542a', bodyL: '#f0a060', bodyD: '#5e2a12', trim: '#2ff3ff' }
 
-/** The cabinet styles, read by the tests (part 25: a cabinet drawn by hand for the isometric view was drawn from its style). */
-export const CAB_STYLES: Readonly<Record<string, Readonly<CabStyle>>> = CABS
-
 function cabStyle(art?: string): CabStyle {
   return (art && CABS[art]) || CABS.default!
 }

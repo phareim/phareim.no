@@ -36,9 +36,6 @@ export interface SpriteTag {
   copy?: boolean
 }
 const tags = new WeakMap<object, SpriteTag>()
-export function spriteTag(c: unknown): SpriteTag | undefined {
-  return c && typeof c === 'object' ? tags.get(c) : undefined
-}
 
 /** Only `hero_*` canvases are rebuilt; everything else keeps its cache. */
 function dressHero(): void {
@@ -60,15 +57,6 @@ export function setHeroColors(colors: HeroColors | null): void {
 export function setHeroLook(look: HeroLook | null): void {
   heroLook = look
   dressHero()
-}
-
-/**
- * Has the studio redrawn the hero the game shows? (Its rows for a `hero_*` sprite, worn when no look from the booth is:
- * a look's frames are always `heroFrames`'.) A view with its own art for the hero (`iso/hero.ts`) then draws the
- * classic one, as it does a family of the folk the studio has changed.
- */
-export function heroStudioEdited(): boolean {
-  return !heroLook && Object.keys(overrides).some(n => n.startsWith('hero_'))
 }
 
 /** What the hero wears, as a look: the booth's, else a made figure's colours on the drawn shape, else the drawn hero. */
@@ -214,38 +202,6 @@ export function copySprite(name: string, flip = false): Canvas {
   return c
 }
 
-/**
- * A sprite at twice its size, hard-edged (a heavy foe drawn with small pictures: Mixtral), or its silhouette in a
- * colour. It keeps the sprite's name, so a view with art of its own for it draws that, at the art's own size.
- */
-export function doubledSprite(name: string, flip = false, color?: string): Canvas {
-  const key = `${name}|${flip ? 'f' : ''}|x2|${color ?? ''}`
-  let c = tinted.get(key)
-  if (c) return c
-  const src = color ? silhouette(name, color, flip) : sprite(name, flip)
-  c = makeCanvas(src.width * 2, src.height * 2)
-  const g = c.getContext('2d')!
-  g.imageSmoothingEnabled = false
-  g.drawImage(src, 0, 0, c.width, c.height)
-  tinted.set(key, c)
-  tags.set(c, { name, flip, ...(color ? { color } : {}) })
-  return c
-}
-
-/** Draw a sprite with its bottom-centre at (x, y) in logical pixels. */
-export function drawSprite(g: CanvasRenderingContext2D, name: string, x: number, y: number, flip = false, alpha = 1) {
-  const c = sprite(name, flip)
-  if (alpha !== 1) g.globalAlpha = alpha
-  g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height))
-  if (alpha !== 1) g.globalAlpha = 1
-}
-
-/** Draw a sprite centred on (x, y). */
-export function drawCentered(g: CanvasRenderingContext2D, name: string, x: number, y: number, flip = false) {
-  const c = sprite(name, flip)
-  g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2))
-}
-
 /** How many frames the studio may add to an animation it lets grow (studio-web packs/neonShrine.ts `grow`). */
 const GROW_MAX = 8
 const FRAME = /^(.*)_(\d+)$/
@@ -319,11 +275,6 @@ export function setSpriteOverrides(next: Record<string, readonly string[]>): str
 /** The rows a sprite is drawn from now: the studio's when it has published some, else the registry's (not the hero's look). */
 export function spriteRows(name: string): readonly string[] | undefined {
   return overrides[name] ?? SPRITES[name]?.rows
-}
-
-/** How many times the studio's rows have changed (see `revision`). */
-export function spriteRevision(): number {
-  return revision
 }
 
 export function hasSprite(name: string) {

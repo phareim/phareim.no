@@ -171,36 +171,6 @@ export function fibreBytes(size: number = FIBRE_SIZE): Uint8Array {
   return out
 }
 
-/**
- * Snap a linear RGB colour to the nearest sheet in Eventyrland's craft-paper box.
- * Pure JS helper (usable in tests, sky sheets, and confetti matching).
- */
-export function paperRGB(
-  r: number,
-  g: number,
-  b: number,
-  values: number = PAPER_PALETTE.values,
-  hues: number = PAPER_PALETTE.hues,
-  calm: number = PAPER_PALETTE.calm,
-): [number, number, number] {
-  const sr = Math.sqrt(Math.max(0, r))
-  const sg = Math.sqrt(Math.max(0, g))
-  const sb = Math.sqrt(Math.max(0, b))
-  const snap = (x: number) => Math.floor(x + 0.5)
-  const hue = (x: number) => Math.max(0, snap(Math.abs(x) - (0.5 - calm))) * Math.sign(x)
-  const y = snap((sr * 0.25 + sg * 0.5 + sb * 0.25) * values) / values
-  const co = hue((sr - sb) * PAPER_PALETTE.vivid * hues) / hues
-  const cg = hue((sg - (sr + sb) * 0.5) * PAPER_PALETTE.vivid * hues) / hues
-  const t = y - cg * 0.5
-  const bb = t - co * 0.5
-  const sq = (val: number, least: number) => Math.max(Math.max(0, val) ** 2, least)
-  return [
-    sq(bb + co, PAPER_PALETTE.darkest[0]),
-    sq(y + cg * 0.5, PAPER_PALETTE.darkest[1]),
-    sq(bb, PAPER_PALETTE.darkest[2]),
-  ]
-}
-
 let cachedFibreBytes: Uint8Array | null = null
 let cachedFibreTex: THREE.DataTexture | null = null
 let cachedBumpTex: THREE.DataTexture | null = null

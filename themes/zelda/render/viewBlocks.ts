@@ -24,8 +24,6 @@ export const BLOCK_INK = {
 
 /** The up block's south face in the 'flat' picture: its first row. */
 export const FACE_ROW = 12
-/** A plain patch of the 'iso' picture's stone, for its sides: x, y, w, h in tile px. */
-export const SIDE_PATCH = { x: 1, y: 1, w: 2, h: 2 } as const
 
 /**
  * How far (du, dv) from a tile's middle is from it, in the measure whose level lines are the shape on screen.

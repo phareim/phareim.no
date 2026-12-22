@@ -25,7 +25,7 @@ export { solidTile, circleBlocked, moveCircle, lineClear, type MoveMode } from '
 // The view as a rule: which view blocks are solid, and the one call that turns it.
 export { setViewRule, risesUnderHero, hasViewBlocks } from './map'
 export { DAY, DAY_LENGTH, HOURS, foeLevel, setDaytime, wayOut } from './day'
-export { terrainAbove, terrainZ, terrainRise, terrainLevel, heightAt, isRamp, RAMPS } from './terrain'
+export { terrainAbove, terrainRise, terrainLevel, heightAt, isRamp, RAMPS } from './terrain'
 // The physical puzzles (`puzzles/`): their state and rules for the renderer and tests, and the generator's kits.
 export { puzzleInfo, phys, weightOn, startRoll, SLIDE_SPEED, ROLL_SPEED } from './puzzles/index'
 export { puzzleKits, solveKit, solveGrid, stampKit, type PuzzleKit, type KitSolution, type KitMove } from './puzzles/kits'

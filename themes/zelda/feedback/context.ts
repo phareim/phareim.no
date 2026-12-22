@@ -19,8 +19,6 @@ export interface Snapshot {
   paused: boolean
 }
 
-/** The service's caps, UTF-8 bytes. */
-export const META_MAX = 32_768
 export const SAVE_MAX = 65_536
 /** The window of tiles around the hero, tiles to a side. */
 const NEAR = 15

@@ -185,10 +185,6 @@ export function heroLookKey(l: HeroLook | null): string {
   return l ? serializeHeroLook(l) : ''
 }
 
-export function sameLook(a: HeroLook, b: HeroLook): boolean {
-  return heroLookKey(a) === heroLookKey(b)
-}
-
 /** The hero's palette letters for a look (the letters: heroColors.ts). */
 export function lookPalette(l: HeroLook): Record<string, string> {
   const dress = l.bottom === 'dress'

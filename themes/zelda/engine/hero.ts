@@ -1098,10 +1098,6 @@ function throwDisc(c: Ctx, inp: Input) {
   c.ev.push({ type: 'disc' })
 }
 
-export function heroInvulnFlash(h: { invuln: number }) {
-  return h.invuln > 0
-}
-
 export { hurtHero }
 
 // ---------------------------------------------------------------------------

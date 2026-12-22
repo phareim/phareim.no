@@ -31,7 +31,7 @@ import { type HudKeys } from '../keys'
 import { AMBIENCE } from './tones'
 import { bloomDecals, drawDecals, lightDecals } from './decals'
 import { BEACH_BEAT, createLabels, drawExitLabels, queueExits, type Emit } from './exits'
-import { echoSprite, frameCount, heroStyle, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT } from './sheet'
+import { echoSprite, frameCount, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT } from './sheet'
 import { drawFloorMarks } from './floorMarks'
 import { toDir } from '../engine/util'
 import type { HeroLook } from './heroLook'
@@ -66,11 +66,8 @@ const TOUGH_GOLD = '#ffd23f'
 const TOUGH_RIM = '#0b0616'
 const TOUGH_LOST = '#3b2466'
 
-/**
- * How a view draws the figures the bars stand over: `art` how much of the isometric figure shows (0 the classic
- * sprite, 1 the view's own art, between in a turn), `lift` the ground's height under a foot point, in tiles.
- */
-export interface FoeView { art: number; lift?: (x: number, y: number) => number; folkTop?: (name: string, flip: boolean) => number | null }
+/** How a view stands the figures the bars hang over: `lift`, the ground's height under a foot point, in tiles. */
+export interface FoeView { lift?: (x: number, y: number) => number }
 /**
  * Where a view that does not look from above has put the world, for what the HUD hangs over a foe: a ground point in
  * the scene's px (as `heroY` is), and how many of those one classic px of a standing figure comes to.
@@ -274,7 +271,6 @@ export interface Kit {
   size(): { vw: number; vh: number; decalMaxW: number }
   /** The screen itself, for a view that finishes its own picture: device px, the whole-number scale and where the scene lands. */
   screen(): { g: G; W: number; H: number; scale: number; ox: number; oy: number; dpr: number }
-  sceneCanvas(): HTMLCanvasElement
   /**
    * The values this engine draws with now (`viewParams.ts`), and the finish
    * among them. Outdoors after the prism the sun, shadow and sky values are
@@ -309,11 +305,6 @@ export interface Kit {
   /** Where the classic camera would look: the middle of its view, in tiles. */
   classicFocus(s: GameState, ui: FrameUI): Vec
   queue(g: G, s: GameState, ui: FrameUI, cx: number, cy: number, qw: number, qh: number, lights: Light[], flat?: G): SceneItem[]
-  /**
-   * What is painted flat on the floor under everything that stands (the foes' stencils, pot stands, the echo's ring),
-   * for a camera at (cx, cy) px: onto the view's ground picture once whatever stands has been taken off it.
-   */
-  floorMarks(g: G, s: GameState, ui: FrameUI, cx: number, cy: number): void
   ambient(s: GameState, ui: FrameUI, lights: Light[]): string
   projectiles(g: G, s: GameState, place: Place, dirOf?: (vx: number, vy: number) => Vec): void
   /** The effects that glow by themselves, and the tough foes' and bosses' bars (`foes`: how this view draws their figures). */
@@ -323,8 +314,6 @@ export interface Kit {
    * settles in a few hundredths of a second. Zero under reduced motion.
    */
   nudge(): Vec
-  lakeSun(g: G, s: GameState, cx: number, cy: number, reduced: boolean, qw: number, qh: number): void
-  staticMood(s: GameState): boolean
   /** How the view shows a world angle (blades swing by it); null: as it is. */
   setAim(fn: ((a: number) => number) | null): void
   /**
@@ -338,13 +327,6 @@ export interface Kit {
    * what the hero holds up (a pot, a found thing) and still adds the blade's light.
    */
   setHeroBare(on: boolean): void
-  /**
-   * The picture on the screen now, laid over the frames that follow and fading out over `seconds`: a dissolve, for
-   * a change a view makes without moving its camera (a look's change under reduced motion).
-   */
-  crossFade(seconds: number): void
-  /** What the hero wears: the booth's look, a made figure's colours on the drawn shape, or the drawn hero. */
-  heroLook(): HeroLook
   /** The scene step (px) from one world point to another, for a drawing that reaches from its own thing to a second one (the twins' tether, the king's shards); null: the classic step. */
   setSpan(fn: ((x1: number, y1: number, x2: number, y2: number) => Vec) | null): void
   /** `into`: the colour a fade ends in (the classic night, or a view's own sheet). */
@@ -362,14 +344,6 @@ export interface Kit {
    * single frame. Their letters are never on top of each other.
    */
   hudLayer(s: GameState, ui: FrameUI, dt: number, cx: number, cy: number, heroY: number, skin?: HudSkin, from?: { skin: HudSkin; mix: number }, stands?: Stands): void
-  /**
-   * Where a skin's HUD lies on the screen: device px per HUD logical px, where
-   * its logical origin lands (device px) and its logical size. The classic HUD
-   * shares the scene's grid; a skin at density 2 has its own scale when the
-   * screen's is odd, and then its area is not the scene's. For a view that
-   * places something of its own by the HUD: (device − ox) / scale.
-   */
-  hudSpace(skin?: HudSkin): { scale: number; ox: number; oy: number; vw: number; vh: number }
 }
 
 type G = CanvasRenderingContext2D
@@ -1359,7 +1333,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   }
 
   const classicTopCache = new Map<string, number>()
-  const drawnTopCache = new WeakMap<(name: string, flip: boolean) => number | null, Map<string, number>>()
 
   function poseNames(name: string): string[] {
     const walk = /^(.*)_\d+$/.exec(name)
@@ -1376,39 +1349,22 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   }
 
   /**
-   * How far the top of a foe's figure stands above its foot point, in classic px, as the view draws it: read off the
-   * art's own rows (the classic sprite's, or the isometric figure's), the tallest frame of the pose, so a bar over it
+   * How far the top of a foe's figure stands above its foot point, in classic px, read off its
+   * sprite's rows, the tallest frame of the pose, so a bar over it
    * does not bob with the walk. Memoized per pose so bars don't scan sprite strings every frame.
    */
-  function figureTop(name: string, flip: boolean, art: number, folkTopFn?: (name: string, flip: boolean) => number | null): number {
+  function figureTop(name: string): number {
     let classic = classicTopCache.get(name)
-    let pose: string[] | null = null
     if (classic === undefined) {
-      pose = poseNames(name)
       classic = 0
-      for (const n of pose) {
+      for (const n of poseNames(name)) {
         const rows = spriteRows(n)
         if (!rows) continue
         classic = Math.max(classic, rowTop(rows))
       }
       if (classic > 0) classicTopCache.set(name, classic)
     }
-    if (art <= 0 || !folkTopFn) return classic
-    let perFn = drawnTopCache.get(folkTopFn)
-    if (!perFn) drawnTopCache.set(folkTopFn, perFn = new Map())
-    const dKey = `${name}:${flip ? 1 : 0}`
-    let drawn = perFn.get(dKey)
-    if (drawn === undefined) {
-      pose ??= poseNames(name)
-      drawn = 0
-      for (const n of pose) {
-        const rows = spriteRows(n)
-        if (!rows) continue
-        drawn = Math.max(drawn, folkTopFn(n, flip) ?? rowTop(rows))
-      }
-      if (drawn > 0) perFn.set(dKey, drawn)
-    }
-    return classic + (drawn - classic) * art
+    return classic
   }
 
   /**
@@ -1430,7 +1386,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const foot = e.y + e.r + 1 / T
       const at = place(e.x, foot, view.lift?.(e.x, foot - 0.01) ?? 0)
       const sideFp = def.kind === 'side' ? sideFolkPic(name, flip) : null
-      const topH = sideFp ? Math.round(sideFp.ay / 2) : Math.round(figureTop(name, flip, view.art, view.folkTop))
+      const topH = sideFp ? Math.round(sideFp.ay / 2) : Math.round(figureTop(name))
       const head = Math.round(at.y) - topH - standsAbove(e)
       // Stunned: its stars turn in the gap between its head and the bar.
       const dazed = ((e.kind === 'knight' || e.kind === 'llama') && e.ai.mode === 'dazed') || (e.kind === 'mistral' && e.ai.mode === 'down')
@@ -1885,7 +1841,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     return (skin.density ?? 1) > 1 && hudSrcScale < 2 && skin.coarse ? skin.coarse() : skin
   }
 
-  /** Where a skin's HUD lies on the screen (`Kit.hudSpace`). */
+  /** Where a skin's HUD lies on the screen . */
   function hudSpace(skin: HudSkin = NEON_SKIN): { scale: number; ox: number; oy: number; vw: number; vh: number } {
     skin = wearable(skin)
     const hs = hudScale(hudSrcScale, W, H, skin.density)
@@ -2292,7 +2248,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     g.globalAlpha = 1
   }
 
-  function drawFx(g: G, s: GameState, dt: number, place: Place, paused: boolean, squash = 1, foes: FoeView = { art: 0 }) {
+  function drawFx(g: G, s: GameState, dt: number, place: Place, paused: boolean, squash = 1, foes: FoeView = {}) {
     const h = s.hero
     // A hero held on a stair by a blow is told to push (`side.ts`).
     if (s.map.shoved) drawStairPush(g, s, world, place, time, frameReduced)
@@ -2624,7 +2580,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     world,
     size: () => ({ vw, vh, decalMaxW }),
     screen: () => ({ g: screen, W, H, scale, ox: Math.floor((W - vw * scale) / 2), oy: Math.floor((H - vh * scale) / 2), dpr }),
-    sceneCanvas: () => scene,
     params: (id, own) => own ? paramsOf(id) : dayParams(id),
     day: dayOf,
     finish: finishOf,
@@ -2639,32 +2594,17 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       return { x: cam.x + vw / T / 2, y: cam.y + vh / T / 2 }
     },
     queue,
-    floorMarks,
     ambient,
     projectiles,
     fx: drawFx,
     nudge,
-    lakeSun: drawLakeSun,
-    staticMood: s => staticMood(s, mapInfo(world, s.map.id)),
     setAim(fn) { aim = fn ?? (a => a) },
     setFacing(yaw) { facing = yaw; setLunaFacing(yaw) },
     setHeroBare(on) { heroBare = on },
-    crossFade(seconds) {
-      if (W < 2 || H < 2) return
-      xfadeC ??= document.createElement('canvas')
-      if (xfadeC.width !== W || xfadeC.height !== H) { xfadeC.width = W; xfadeC.height = H }
-      const xg = xfadeC.getContext('2d')!
-      xg.globalCompositeOperation = 'copy'
-      xg.drawImage(canvas, 0, 0)
-      xfadeA = 1
-      xfadeS = Math.max(0.05, seconds)
-    },
-    heroLook: heroStyle,
     setSpan(fn) { span = fn },
     flashFade,
     present,
     hudLayer,
-    hudSpace,
   }
   const views = new Map<string, View>()
   const turn = createTurn(id => views.has(id), TURN_S)
@@ -2672,10 +2612,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   const turned = (raw: number) => Math.max(0, (raw - HANDOFF) / (1 - HANDOFF))
   /** The classic picture as last drawn, kept to be laid over a view's during the hand-off. */
   let handC: HTMLCanvasElement | null = null
-  /** A dissolve a view asked for (`crossFade`): the old picture, how much of it is left, and over how long it goes. */
-  let xfadeC: HTMLCanvasElement | null = null
-  let xfadeA = 0
-  let xfadeS = 0.4
   /**
    * The start of a visit (`arrive`): the time night ends (0: no arrival under way; -1: it is counted from the first
    * frame drawn, `nightLeft` ms, so a tab opened in the background has its night when it is looked at), and
@@ -2821,16 +2757,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         screen.globalAlpha = over
         screen.drawImage(handC, 0, 0)
         screen.restore()
-      }
-      if (xfadeA > 0 && xfadeC) {
-        if (xfadeC.width === W && xfadeC.height === H) {
-          screen.save()
-          screen.setTransform(1, 0, 0, 1, 0, 0)
-          screen.globalAlpha = xfadeA * xfadeA * (3 - 2 * xfadeA)
-          screen.drawImage(xfadeC, 0, 0)
-          screen.restore()
-        }
-        xfadeA = Math.max(0, xfadeA - Math.min(0.1, dt) / xfadeS)
       }
       dawn()
     } catch (e) {

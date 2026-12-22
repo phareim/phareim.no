@@ -41,8 +41,6 @@ export const STUB = 24
 const STUB_IN = 25
 export const GEM_W = 12
 export const GEM_H = 14
-/** Per turn step (legacy helper for pure geometry callers). */
-const CHAMFER = [17, 14, 10, 7, 3, 0] as const
 /** Per paper step (0..5): how far the Cassette A/B stamp glides down the tilted right edge. */
 const GEM_PAPER_TOP = [0, 1, 2, 4, 5, 6] as const
 export const TURN_STEPS = 5
@@ -82,15 +80,6 @@ export function turnAmount(radians: number): number {
 /** Kept for pure helper compatibility. */
 export function turnStep(e: number): number {
   return Math.round(Math.max(0, Math.min(1, e || 0)) * TURN_STEPS)
-}
-
-/** Legacy mask helper retained for pure geometry callers. */
-export function frameMask(step: number): { w: number; h: number; half: number[] } {
-  const k = Math.max(0, Math.min(TURN_STEPS, Math.round(step)))
-  const w = CHART_TILES + 8 * k
-  const h = CHART_TILES
-  const m = CHAMFER[k]!
-  return { w, h, half: Array.from({ length: h }, (_, y) => Math.min(w / 2, 2 * Math.min(y + 1, h - y) + m)) }
 }
 
 export type SunPhase = 'stuck' | 'dawn' | 'morning' | 'noon' | 'afternoon' | 'dusk' | 'night'
@@ -141,8 +130,6 @@ export const STAND_CLEAR = 'STAND CLEAR'
 
 /** Analog Cassette Polarity labels: `SIDE A` (`'flat'`, Paper `□`) ↔ `SIDE B` (`'iso'`, Neon-CRT `◇`). */
 export const CASSETTE_TAGS: Readonly<Record<ViewSide, string>> = { flat: 'SIDE A', iso: 'SIDE B' }
-/** Alias kept for backward compatibility with existing callers/tests. */
-export const RULE_TAGS: Readonly<Record<ViewSide, string>> = CASSETTE_TAGS
 
 /** Chrome alpha helper (always opaque in unified Paper Theatre). */
 export function chromeAlpha(e: number): number {
@@ -494,15 +481,6 @@ export const CASSETTE_ART = {
     'KDDKKKKKKDDK',
     '.KKKKKKKKKK.',
   ],
-} as const
-
-/** Backward-compatible export aliasing the cassette faces (`paper`/`square` -> Side A, `diamond` -> Side B). */
-export const GEM_ART = {
-  sideA: CASSETTE_ART.sideA,
-  sideB: CASSETTE_ART.sideB,
-  paper: CASSETTE_ART.sideA,
-  square: CASSETTE_ART.sideA,
-  diamond: CASSETTE_ART.sideB,
 } as const
 
 const CASSETTE_SIDE_A_LIT = {
@@ -946,21 +924,6 @@ export function stampCassette(
     }
     for (const [si, sj] of spokes) B.set(rx + si, ry + sj, pal.S)
   }
-}
-
-/** Backward-compatible wrapper stamping the Analog Cassette Cartridge for any legacy face name. */
-export function stampGem(
-  B: Buf,
-  x: number,
-  y: number,
-  face: keyof typeof GEM_ART,
-  phase: SunPhase,
-  pinned: boolean,
-  ring: string,
-  reel = 0,
-) {
-  const side: ViewSide = face === 'sideB' || face === 'diamond' ? 'iso' : 'flat'
-  stampCassette(B, x, y, side, phase, pinned, ring, reel)
 }
 
 function paintGem(B: Buf, s: GameState, shape: CornerShape, parts: Parts, st: CornerState, skin: CornerSkin) {
