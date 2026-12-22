@@ -238,38 +238,81 @@ export type EmitBlock = (sheet: number, col: number, row: number, ink: Uint8Arra
 const EDGE = 26
 const FAR = 99
 
-/** Chamfer distance (3-4, returned in px) from every pixel to the nearest pixel where `mask === want`. */
+/** Chamfer distance (3-4, returned in px, 20 at most) from every pixel to the nearest pixel where `mask === want`. */
 function nearTo(mask: Uint8Array, want: number, n: number, out: Uint8Array): void {
-  const D1 = 3
-  const D2 = 4
   const CAP = 60
   const total = n * n
   for (let i = 0; i < total; i++) out[i] = mask[i] === want ? 0 : CAP
   for (let y = 1; y < n; y++) {
-    for (let x = 1; x < n - 1; x++) {
-      const i = y * n + x
+    const end = y * n + n - 1
+    let left = CAP
+    for (let i = y * n + 1; i < end; i++) {
       let v = out[i]!
-      if (v === 0) continue
-      v = Math.min(v, out[i - 1]! + D1, out[i - n]! + D1, out[i - n - 1]! + D2, out[i - n + 1]! + D2)
-      out[i] = v
+      if (v !== 0) {
+        if (left + 3 < v) v = left + 3
+        let q = out[i - n]! + 3
+        if (q < v) v = q
+        q = out[i - n - 1]! + 4
+        if (q < v) v = q
+        q = out[i - n + 1]! + 4
+        if (q < v) v = q
+        out[i] = v
+      }
+      left = v
     }
   }
   for (let y = n - 2; y >= 0; y--) {
-    for (let x = n - 2; x > 0; x--) {
-      const i = y * n + x
+    const end = y * n
+    let right = CAP
+    for (let i = y * n + n - 2; i > end; i--) {
       let v = out[i]!
-      if (v === 0) continue
-      v = Math.min(v, out[i + 1]! + D1, out[i + n]! + D1, out[i + n + 1]! + D2, out[i + n - 1]! + D2)
-      out[i] = v
+      if (v !== 0) {
+        if (right + 3 < v) v = right + 3
+        let q = out[i + n]! + 3
+        if (q < v) v = q
+        q = out[i + n + 1]! + 4
+        if (q < v) v = q
+        q = out[i + n - 1]! + 4
+        if (q < v) v = q
+        out[i] = v
+      }
+      right = v
     }
   }
-  for (let i = 0; i < total; i++) out[i] = Math.round(out[i]! / 3)
+  for (let i = 0; i < total; i++) out[i] = ((out[i]! + 1) * 171) >> 9
 }
 
 /** Is the wood deep enough for a sheet's body somewhere within `r` of here? */
 function holds(wood: Wood, x: number, y: number, r: number, body: number): boolean {
   for (let i = 0; i < 8; i++) if (wood.depth(x + Math.cos(i * 0.785) * r, y + Math.sin(i * 0.785) * r) >= body) return true
   return false
+}
+
+interface Clump { half: number; side: number; at: Uint8Array }
+const clumpBook = new Map<number, Clump>()
+/** A leaf clump as pixels, 1 its face and 2 its outer line; round, or the seven points a spruce has from above. */
+function clump(r: number, star: boolean, turn: number): Clump {
+  const q = Math.round(r * 2)
+  const t = star ? 1 + Math.floor(turn * 8) : 0
+  const key = q * 16 + t
+  let c = clumpBook.get(key)
+  if (c) return c
+  const rr = q / 2
+  const half = Math.ceil(rr)
+  const side = half * 2 + 1
+  c = { half, side, at: new Uint8Array(side * side) }
+  for (let y = -half; y <= half; y++) {
+    for (let x = -half; x <= half; x++) {
+      const d2 = x * x + y * y
+      if (d2 > rr * rr + 0.6) continue
+      let far = rr
+      if (star && d2 > rr * rr * 0.3) far = rr * (0.66 + 0.38 * Math.abs(((((Math.atan2(y, x) / 6.283 + t / 8) * 7) % 1 + 1) % 1) * 2 - 1))
+      if (star && Math.sqrt(d2) > far) continue
+      c.at[(y + half) * side + x + half] = Math.sqrt(d2) > far - 1.3 ? 2 : 1
+    }
+  }
+  clumpBook.set(key, c)
+  return c
 }
 
 /** Lay one sheet into `m`: the body of it, and the leaf clumps that make its edge. False if there is none here. */
@@ -292,8 +335,10 @@ function stamp(wood: Wood, depth: Float32Array, n: number, ox: number, oy: numbe
     for (let gx = Math.floor((ox - reach) / gap); gx * gap < ox + n + reach; gx++) {
       const x = gx * gap + Math.floor(rnd(gx, gy, 121 + salt) * gap)
       const y = gy * gap + Math.floor(rnd(gx, gy, 151 + salt) * gap)
+      const deep = wood.depth(x, y)
+      if (deep < inset + rMin - over - wander || deep > inset + rMax + 6 + wander) continue
       const r = rMin + rnd(gx, gy, 181 + salt) * (rMax - rMin)
-      const lie = wood.depth(x, y) + wob(x, y) - inset - r
+      const lie = deep + wob(x, y) - inset - r
       if (lie < -over || lie > (salt === 0 ? 6 : 4)) continue
       line.push({ x, y, r, k: rnd(gx, gy, 241 + salt), turn: rnd(gx, gy, 211) })
     }
@@ -306,20 +351,14 @@ function stamp(wood: Wood, depth: Float32Array, n: number, ox: number, oy: numbe
     any = true
     // A spruce from above is a star.
     const star = salt > 0 && spruceland(c.x, c.y) && !wood.hollows.some(o => Math.hypot(o.x - c.x, o.y - c.y) < 60)
-    const ri = Math.ceil(c.r)
-    for (let y = -ri; y <= ri; y++) {
-      const my = c.y + y - oy
-      if (my < 0 || my >= n) continue
-      for (let x = -ri; x <= ri; x++) {
-        const mx = c.x + x - ox
-        if (mx < 0 || mx >= n) continue
-        const d2 = x * x + y * y
-        if (d2 > c.r * c.r + 0.6) continue
-        if (star && d2 > c.r * c.r * 0.3) {
-          const a = (((Math.atan2(y, x) / 6.283 + c.turn) * 7) % 1 + 1) % 1
-          if (Math.sqrt(d2) > c.r * (0.66 + 0.38 * Math.abs(a * 2 - 1))) continue
-        }
-        m[my * n + mx] = 1
+    const { half, side, at } = clump(c.r, star, c.turn)
+    for (let y = Math.max(0, oy - c.y + half); y < side; y++) {
+      const my = c.y - half + y - oy
+      if (my >= n) break
+      for (let x = Math.max(0, ox - c.x + half); x < side; x++) {
+        const mx = c.x - half + x - ox
+        if (mx >= n) break
+        if (at[y * side + x]) m[my * n + mx] = 1
       }
     }
   }
@@ -396,6 +435,7 @@ export function printSheets(wood: Wood, cuts: readonly Cut[], style: SheetStyle,
   const inUpper = new Uint8Array(n * n)
   const ink = new Uint8Array(n * n)
   const { lit, hues } = style
+  const light = lightOf(wood, ox, oy, n)
 
   for (let i = 0; i < SHEETS; i++) {
     if (!used[i]) continue
@@ -405,8 +445,8 @@ export function printSheets(wood: Wood, cuts: readonly Cut[], style: SheetStyle,
     if (up) { nearTo(up, 1, n, toUpper); nearTo(up, 0, n, inUpper) }
     const lamps = lampOn[i]!
     ink.fill(0)
-    for (let y = 2; y < n - 2; y++) {
-      for (let x = 2; x < n - 2; x++) {
+    for (let y = EDGE - 4; y < n - EDGE + 4; y++) {
+      for (let x = EDGE - 4; x < n - EDGE + 4; x++) {
         const k = y * n + x
         if (!m[k]) continue
         const wx = ox + x
@@ -426,9 +466,9 @@ export function printSheets(wood: Wood, cuts: readonly Cut[], style: SheetStyle,
           // Under the next sheet's edge: a lamp, or shade.
           const deepIn = up && up[k] ? inUpper[k]! : 0
           if (deepIn > 16) { ink[k] = sheetInk(i, Sheet.Dark); continue }
-          const glow = lampAt(wood, wx, wy, i, lit)
+          const glow = light.strength(x, y, i, lit)
           if (glow > 0) {
-            const hue = hueAt(wood, wx, wy, hues)
+            const hue = light.hue(x, y, hues)
             // Brightest right under the rim, a step fainter every other pixel out over the open card.
             const s = (deepIn ? 0.1 + deepIn * 0.14 : 0.45 + u * 0.52) + (1 - glow) * 2.4
             const step = Math.floor(s + (s > 2 ? b * 0.8 : 0.4))
@@ -450,7 +490,7 @@ export function printSheets(wood: Wood, cuts: readonly Cut[], style: SheetStyle,
         ink[k] = sheetInk(i, Sheet.Body)
       }
     }
-    if (i > 0) crowns(wood, i, ox, oy, n, ink)
+    if (i > 0) crowns(i, ox, oy, n, ink)
     leafMarks(i, ox, oy, n, m, inside, up ? toUpper : null, ink)
 
     for (let row = 0; row < size; row++) {
@@ -467,56 +507,94 @@ export function printSheets(wood: Wood, cuts: readonly Cut[], style: SheetStyle,
   }
 }
 
-/** How strong the lamp in the gap over sheet `i` is at a pixel, 0..1. Lamps stand in stretches, fewer the higher up. */
-function lampAt(wood: Wood, x: number, y: number, sheet: number, lit: number): number {
-  let g = 0
-  for (const o of wood.hollows) {
-    const d = Math.hypot(x - o.x, y - o.y)
-    if (d < 58) g = Math.max(g, 1.25 - d / 58)
-  }
-  const at = drift(x, y, 92, 81 + sheet) * 0.72 + drift(x, y, 230, 80) * 0.28 + 0.06
-  const need = 0.83 - 0.38 * lit * [1, 0.9, 0.75, 0.6, 0.5, 0][sheet]!
-  return Math.min(1, Math.max(g, (at - need) * 5))
-}
-
 /** Which lamp burns here: one colour to a neighbourhood. */
-export function hueAt(wood: Wood, x: number, y: number, hues: readonly [number, number, number]): number {
-  for (const o of wood.hollows) if (Math.hypot(x - o.x, y - o.y) < 52) return o.hue
-  const k = drift(x, y, 250, 71) * 0.9 + drift(x, y, 60, 73) * 0.1
+const hueFrom = (k: number, hues: readonly [number, number, number]): number => {
   const t = Math.max(0, Math.min(1, (k - 0.2) / 0.6))
   return t < hues[0] ? 0 : t < hues[0] + hues[2] ? 2 : 1
 }
+const hueField = (x: number, y: number): number => drift(x, y, 250, 71) * 0.9 + drift(x, y, 60, 73) * 0.1
+export function hueAt(wood: Wood, x: number, y: number, hues: readonly [number, number, number]): number {
+  for (const o of wood.hollows) if (Math.hypot(x - o.x, y - o.y) < 52) return o.hue
+  return hueFrom(hueField(x, y), hues)
+}
+
+interface Light {
+  /** How strong the lamp in the gap over sheet `sheet` is at a pixel of the buffer, 0..1. */
+  strength(x: number, y: number, sheet: number, lit: number): number
+  hue(x: number, y: number, hues: readonly [number, number, number]): number
+}
 
 /**
- * The crowns under the paper: on the open face of a sheet, rows of leaf clumps pressed into the card, each over the one
- * north of it, in two tones a hair apart. From afar it is one calm colour, near by it is a wood and not a pond.
+ * The lamps of one buffer. They stand in stretches, fewer the higher up, and in every hollow. The fields are smooth, so
+ * they are read off a grid of 4 px.
  */
-function crowns(wood: Wood, sheet: number, ox: number, oy: number, n: number, ink: Uint8Array): void {
+function lightOf(wood: Wood, ox: number, oy: number, n: number): Light {
+  const near = wood.hollows.filter(o => o.x > ox - 60 && o.y > oy - 60 && o.x < ox + n + 60 && o.y < oy + n + 60)
+  const g = (n >> 2) + 2
+  const field = (at: (x: number, y: number) => number) => {
+    const f = new Float32Array(g * g)
+    for (let y = 0; y < g; y++) for (let x = 0; x < g; x++) f[y * g + x] = at(ox + x * 4, oy + y * 4)
+    return (x: number, y: number): number => {
+      const i = (y >> 2) * g + (x >> 2)
+      const u = (x & 3) / 4
+      const v = (y & 3) / 4
+      return (f[i]! * (1 - u) + f[i + 1]! * u) * (1 - v) + (f[i + g]! * (1 - u) + f[i + g + 1]! * u) * v
+    }
+  }
+  const wide = field((x, y) => drift(x, y, 230, 80) * 0.28 + 0.06)
+  const hue = field(hueField)
+  const own: Array<((x: number, y: number) => number) | undefined> = []
+  return {
+    strength(x, y, sheet, lit) {
+      let k = 0
+      for (const o of near) {
+        const d2 = (ox + x - o.x) ** 2 + (oy + y - o.y) ** 2
+        if (d2 < 58 * 58) k = Math.max(k, 1.25 - Math.sqrt(d2) / 58)
+      }
+      const at = (own[sheet] ??= field((a, b) => drift(a, b, 92, 81 + sheet) * 0.72))(x, y) + wide(x, y)
+      const need = 0.83 - 0.38 * lit * LAMPS[sheet]!
+      return Math.min(1, Math.max(k, (at - need) * 5))
+    },
+    hue(x, y, hues) {
+      for (const o of near) if ((ox + x - o.x) ** 2 + (oy + y - o.y) ** 2 < 52 * 52) return o.hue
+      return hueFrom(hue(x, y), hues)
+    },
+  }
+}
+/** How willingly a lamp stands in the gap over each sheet. */
+const LAMPS: readonly number[] = [1, 0.9, 0.75, 0.6, 0.5, 0]
+
+/**
+ * The crowns under the paper: on the open face of a sheet, scallops of leaves pressed into the card, each row over the
+ * one south of it, in two tones a hair apart. From afar it is one calm colour, near by it is a wood and not a pond.
+ */
+function crowns(sheet: number, ox: number, oy: number, n: number, ink: Uint8Array): void {
   const body = sheetInk(sheet, Sheet.Body)
   const deep = sheetInk(sheet, Sheet.Deep)
-  const shade = sheetInk(sheet, Sheet.Shade)
-  const gx0 = 13 + sheet
-  const gy0 = 9 + (sheet >> 1)
-  for (let gy = Math.floor((oy - 14) / gy0); gy * gy0 < oy + n + 14; gy++) {
-    for (let gx = Math.floor((ox - 14) / gx0) - 1; gx * gx0 < ox + n + 14; gx++) {
+  const gx0 = 15 + sheet
+  const gy0 = 8 + (sheet >> 1)
+  const lo = EDGE
+  const hi = n - EDGE
+  const to = Math.floor((oy + hi + 14) / gy0)
+  for (let gy = to; gy * gy0 >= oy + lo - 14; gy--) {
+    for (let gx = Math.floor((ox + lo - 14) / gx0) - 1; gx * gx0 < ox + hi + 14; gx++) {
       const cx = gx * gx0 + ((gy & 1) * gx0 >> 1) + Math.floor(rnd(gx, gy, 221 + sheet) * 5) - 2
       const cy = gy * gy0 + Math.floor(rnd(gx, gy, 231 + sheet) * 4) - 2
-      const r = 7 + sheet * 0.5 + rnd(gx, gy, 236 + sheet) * 2.5
-      const star = spruceland(cx, cy)
-      const ri = Math.ceil(r)
-      for (let y = -ri; y <= ri; y++) {
-        const my = cy + y - oy
-        if (my < 0 || my >= n) continue
-        for (let x = -ri; x <= ri; x++) {
-          const mx = cx + x - ox
-          if (mx < 0 || mx >= n) continue
-          const c = ink[my * n + mx]!
-          if (c !== body && c !== deep && c !== shade) continue
-          const d = Math.hypot(x, y * 1.12)
-          const far = star ? r * (0.72 + 0.3 * Math.abs(((((Math.atan2(y, x) / 6.283 + rnd(gx, gy, 211)) * 7) % 1 + 1) % 1) * 2 - 1)) : r
-          if (d > far) continue
-          if (c === shade) continue
-          ink[my * n + mx] = d > far - 1.25 && y < r * 0.35 ? deep : body
+      const { half, side, at } = clump(8 + sheet * 0.5 + rnd(gx, gy, 236 + sheet) * 2, spruceland(cx, cy), rnd(gx, gy, 211))
+      // In loose drifts: between them the card is bare and the eye rests.
+      const drawn = drift(cx, cy, 64, 215 + sheet) > 0.4
+      for (let y = Math.max(0, oy + lo - cy + half); y < side; y++) {
+        const my = cy - half + y - oy
+        if (my >= hi) break
+        for (let x = Math.max(0, ox + lo - cx + half); x < side; x++) {
+          const mx = cx - half + x - ox
+          if (mx >= hi) break
+          const a = at[y * side + x]!
+          if (!a) continue
+          const k = my * n + mx
+          const c = ink[k]!
+          if (c !== body && c !== deep) continue
+          ink[k] = drawn && a === 2 && y > half * 1.15 ? deep : body
         }
       }
     }

@@ -298,6 +298,7 @@ function flame(seed: number, leaf: Leaf, h: number): Ply[] {
 function bare(seed: number, h: number): Ply[] {
   const r = dice(seed)
   const c = new Card()
+  const tips: Array<[number, number]> = []
   const limb = (x: number, y: number, a: number, n: number, w: number) => {
     for (let i = 0; i < n; i++) {
       c.rect(Math.round(x), Math.round(y), w, 1, INK.trunkM)
@@ -308,6 +309,7 @@ function bare(seed: number, h: number): Ply[] {
       if (w > 1 && i > n * 0.55) w--
       if (n > 6 && i === Math.floor(n * 0.45)) limb(x, y, a + (r() < 0.5 ? 0.8 : -0.8), Math.floor(n * 0.5), 1)
     }
+    if (w === 1) tips.push([Math.round(x), Math.round(y)])
   }
   c.rect(-2, 0, 4, 3, INK.trunkM); c.rect(-3, 0, 6, 1, INK.trunkM)
   limb(-1, 3, 1.55, Math.round(h * 0.42), 3)
@@ -319,13 +321,17 @@ function bare(seed: number, h: number): Ply[] {
   c.cut(INK.cut, INK.cutShade)
   const leaves = new Card()
   const t = tones(Leaf.Moon)
-  for (let i = 0; i < 5; i++) {
-    const x = Math.round((r() - 0.5) * 18)
-    const y = Math.round(h * (0.55 + r() * 0.36))
-    leaves.disc(x, y, 1.6, i % 2 ? t.mid : t.light)
-    leaves.set(x - 1, y + 1, t.high)
-  }
-  leaves.cut(INK.ply, INK.plyShade)
+  // What is left hangs at the ends: a leaf or two to a twig, folded along the middle.
+  tips.forEach(([x, y], i) => {
+    if (r() < 0.2) return
+    const side = i % 2 ? 1 : -1
+    for (const [lx, ly] of [[x + side, y], [x - side * 2, y - 3]] as const) {
+      leaves.rect(lx - 1, ly - 2, 2, 4, t.mid)
+      leaves.rect(lx - 2, ly - 1, 4, 2, t.mid)
+      leaves.rect(lx - 1, ly - 1, 1, 3, t.high)
+      leaves.set(lx + 1, ly - 1, t.dark)
+    }
+  })
   return [c.ply(0), leaves.ply(0.08)]
 }
 
