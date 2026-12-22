@@ -1,21 +1,124 @@
 /**
  * What tape looks like wherever it is met: the deck, the spool, the Paperwood's things (the pencil, a page, the four
  * tracks), and the three of the crew whom the decks of the old places show too. In the home page's table (`sprites.ts`),
- * because all of these are seen outside the far maps. Letters: `PAL`. The three people are placeholders.
+ * because all of these are seen outside the far maps. Letters: `PAL`.
  */
 
-import { WILD_RAW } from './spritesWild'
+import { type Rows, edit, rowsAt } from './spritesWildKit'
 
-type Rows = string[]
-
-/** (Until they are drawn: another's shape in their colours.) */
-const as = (from: string, map: Record<string, string>): Rows => WILD_RAW[from]!.map(l => [...l].map(ch => map[ch] ?? ch).join(''))
+// Alma at twenty-four: a coat to her heels the colour of mustard, her hair tied up in pink, and a blade a head taller than she is.
+const alma: Rows = [
+  '................k.....',
+  '...............kwk....',
+  '...............kwWk...',
+  '...............kwWk...',
+  '.....kkkkkkk...kwWk...',
+  '..kkkhHHhhhhk..kwWk...',
+  '.khhPphhhhhhhk.kwWk...',
+  'khhkhpkhhhhhhk.kwWk...',
+  'khhk.khhkhkkhk.kwWk...',
+  'khhk.khSSSSSSk.kwWk...',
+  'khk..khSkSSkSk.kwWk...',
+  '.kk..kSSRSSSSk.kwWk...',
+  '......kSSkkSk..kwWk...',
+  '....kkkkSSSkkk.kwWk...',
+  '...kyyYkwwkyYYkkwWk...',
+  '..kyyyyYkwkyYYYkwWk...',
+  '..kyYyyyYkyyYYYkwWk...',
+  '..kyYyyyYkyYYkyyyyyyk.',
+  '..kyYkyyYkyYYkkkSSkk..',
+  '..kyYkyyYkyYYYYYSSk...',
+  '..kSSkkkkkkkkkkkPPk...',
+  '...kkyyyYkyYYYk.kPk...',
+  '....kyyyYkyYYYk.kyk...',
+  '....kyyYkkkYYYYk.k....',
+  '...kyyyYkwkkYYYk......',
+  '...kyyYkKwKkYYYYk.....',
+  '..kyyyYkKkKKkYYYk.....',
+  '..kkkkkkKkKKkkkkk.....',
+  '......kNNkNNk.........',
+  '......kkkkkkkk........',
+]
+// Mossa at nineteen: a short jacket, a green scarf up to her chin, a pencil behind her ear, and one hand where it should not be.
+const mossa19: Rows = [
+  '......kkkkkk......',
+  '....kkhHhhhhkk....',
+  '...khHhhhhhhhhk...',
+  '..khhhhhhhhhhhkkk.',
+  '..khhhkhhkhhhyyyp.',
+  '..khhkSSSSkhkkkkk.',
+  '..khkSSSSSSkhk....',
+  '..khkSkSSkSkhk....',
+  '...kkSSSSSSkk.....',
+  '....kSSSkkSk......',
+  '....kfkkkkfk......',
+  '...kffffffFFk.....',
+  '..kkFFfffFFFkk....',
+  '.kRrkkFfFkkkRRk...',
+  '.krRkwwkfFkwRkRk..',
+  '.kRRkwwkfFkwRkRk..',
+  '.kSSkRRkFkkRRkSSk.',
+  '..kkkkkkkkkkkkykk.',
+  '....kBbbbbbBk.k...',
+  '....kBbBkBbBk.....',
+  '....kbBk.kbBk.....',
+  '....kBBk.kBBk.....',
+  '...knnnk.knnnk....',
+  '...kkkkk.kkkkk....',
+]
+// Bo at thirty: a moustache, sunglasses though it is night, a jacket with a sheepskin collar, and the keys going round his finger.
+const driver: Rows = [
+  '.....kkkkkkkk.......',
+  '...kknNnnNnnnkk.....',
+  '..knnnnnnnnnNnnk....',
+  '..knNnnnnnnnnnNk....',
+  '..knnkkkkkkkkNnk....',
+  '..knkSSSSSSSSknk....',
+  '..knkkkkkkkkkknk....',
+  '..kNkkcKkkkcKkNk....',
+  '...kSkkkSSkkkSk.....',
+  '...kSSSSSSSSSSk.....',
+  '...kSNNNNNNNNSk.....',
+  '....kNNSkkSNNk......',
+  '...kkkSSSSSSkkk.....',
+  '..keeekkSSkkeeek....',
+  '.kbbeeekSSkeebBBk...',
+  '.kbbbeewwwweeBBBk...',
+  '.kbbbbkwwwWkbBBBk...',
+  '.kbbbbkwwwWkbBkBBk..',
+  '.kbBbbkwwwWkbBkkSSk.',
+  '.kbBbbkkkkkkbBBkkSk.',
+  '.kSSkkkyyYkkkkk.kyk.',
+  '..kkkBBBkBBBBk.kyYk.',
+  '....kBBBkkBBBk.kykk.',
+  '....kBBk..kBBk..k...',
+  '....kBBk..kBBk......',
+  '...knnnk..knnnk.....',
+  '...kNNNkk.kNNNkk....',
+  '...kkkkkk.kkkkkk....',
+]
 
 export const TAPE_RAW: Record<string, Rows> = {
-  // Forty years ago: Alma, Mossa at nineteen, Bo at thirty.
-  alma_0: as('luna_0', { p: 'y', P: 'Y' }), alma_1: as('luna_1', { p: 'y', P: 'Y' }),
-  mossa19_0: as('max_0', { r: 'f', R: 'F' }), mossa19_1: as('max_1', { r: 'f', R: 'F' }),
-  driver_0: as('dusty_0', { u: 'b', U: 'B' }), driver_1: as('dusty_1', { u: 'b', U: 'B' }),
+  alma_0: alma,
+  alma_1: rowsAt(alma, 5, [
+    '...kkhHHhhhhk..kwWk...',
+    '..khPphhhhhhhk.kwWk...',
+    '.khhhpkhhhhhhk.kwWk...',
+    '.khhk.hhkhkkhk.kwWk...',
+    '.khhkkhSSSSSSk.kwWk...',
+    '..khkkhSSkSkSk.kwWk...',
+    '..kk.kSSRSSSSk.kwWk...',
+  ].concat(alma.slice(12, 24), [
+    '....kyyYkwkkYYYYk.....',
+    '...kyyYkKwKkkYYYk.....',
+    '...kyyYkKkKKkYYYYk....',
+    '...kkkkkKkKKkkkkkk....',
+  ])),
+  mossa19_0: mossa19,
+  mossa19_1: edit(mossa19, [5, 7, 'S'], [6, 7, 'k'], [8, 7, 'S'], [9, 7, 'k'], [14, 17, 'k'], [13, 17, 'k'], [14, 18, '.'], [13, 16, 'y'], [13, 15, 'k']),
+  driver_0: driver,
+  driver_1: edit(driver, [6, 7, 'K'], [7, 7, 'c'], [11, 7, 'K'], [12, 7, 'c'], [16, 20, '.'], [17, 20, 'k'], [18, 20, 'k'], [15, 21, '.'], [16, 21, '.'], [17, 21, '.'], [18, 21, '.'], [15, 22, '.'], [16, 22, '.'], [17, 22, '.'], [18, 22, '.'], [16, 23, '.'],
+    [19, 17, 'k'], [19, 16, 'Y'], [18, 16, 'y'], [18, 15, 'y'], [19, 15, 'k'], [17, 15, 'k'], [18, 14, 'k'], [17, 16, 'k']),
   // A machine on its legs, its two reels at rest and a turn on.
   deck_0: [
     '................',
