@@ -18,50 +18,74 @@ Three things carry it, and every object, line and rule should be made of at leas
 |---|---|
 | Side A / Side B | A is what is here now. B is what was here: turn the tape over (`V`) and the past stands in the same place |
 | Print-through (a wound tape's loud parts print faintly onto the layer beneath) | THE UNDERSTORY, the sheet below the wood, where what was erased above is still faintly there |
-| Recorded over | A hole in the tape with static in it. The Static King came out of one |
+| Recorded over | What LORD OVERDUB does to people. And the hole in the tape the Static King walked out of |
+| Generation loss (a copy of a copy is fainter) | Why he is never full, and why he needs somebody new |
+| The broken tab (no tab, no recording) | The seal. Brown tape over the hole breaks it. Everybody who ever owned a cassette knows how |
 | A pencil in the hub | THE PENCIL. It writes on paper and it winds tape: the one tool that belongs to both |
-| Four tracks | Four recordings of one evening. Put together they are a goodnight, and the wood's music |
+| Four tracks | Four recordings of one night: BOOTS, ENGINE, STEEL, VOICE. Put together the night plays again, and they are the wood's music |
 | Leader (the blank strip before the oxide) | THE LEADER: trees of white, unprinted paper where the road comes in |
 
 **The rule of sides**, everywhere in the game from now on: Side A is now, Side B is then. Nothing on Side B can be
-spoken *to*; it can only be heard.
+spoken *to*; it can only be heard. The rule is broken once, in the last room, when Alma looks at you.
 
-## The story
+## The story: DO NOT ERASE
 
-Told in pieces, in any order, never by one person. This is the whole of it.
+**The register.** Half Zelda, half eighties adventure film (the shelf it stands on: Big Trouble in Little China, The
+Golden Child, Conan, The Princess Bride). From Zelda: an old seal, a sword, a wood with rules, four parts to find, few
+words. From the films: a sorcerer with manners, a crew hired for one job, a duel with conversation in it, a driver who
+thinks he is the lead, and an old woman who was somebody. The jokes come out of danger and are said with a straight
+face. Nobody explains a feeling; they change the subject.
 
-Two sisters lived in the cottage on Wildwood Shore. ALMA, the elder, had a tape machine. Every evening she walked into
-the wood and said goodnight to it, one thing at a time, and last of all to the sun, and then the sun went down. She
-taped it. When she was grown she took the boat to hear what the rest of the world sounded like, and left the tape with
-her little sister: *play it to them at night; they don't mind that I'm not here, as long as somebody says it.*
+**Tests for every line.** Would it survive being said by somebody holding a sword? Is anybody being adorable? (Cut.) Does
+the villain mean it? (He must.) Danger is real and somebody has paid for it, without blood on the screen. Borrow the
+films' nerve, never their lines or their plots.
 
-MOSSA played it every evening for forty years. The wood grew up round the sound: paper, because paper is what you
-write a thing on when you want it to stay.
+What happened, whole. The player gets it in pieces, in any order, from people who each leave out the part they are
+ashamed of.
 
-Three nights ago Mossa wanted a song off the radio and pressed the wrong button. She taped the top forty over eleven
-seconds of her sister. She stopped it as soon as she heard, but there was only static there now, in the place where
-the sun's goodnight had been. So the sun is still waiting for it. That is why it has not gone down.
+**LORD OVERDUB** has lived four hundred years by recording himself over other people. First he did it with ink. Then
+somebody sold him a tape deck. Every copy is a little fainter than the last, and he is now the ninth: mostly hiss, and
+excellent manners. The people he has been stand on shelves under the wood. He has three servants: one with a crown (THE
+STATIC KING), one with four masks (BERT), one with no eyes (WHISPER).
 
-And static is a place (Project Horizon found that out; they built a door to it). What came through the door is the
-Static King. He was never anybody. He is what is left when you record over someone.
+**Forty years ago** he took a clockmaker on Wildwood Shore. The clockmaker had two daughters: **ALMA**, twenty-four, the best
+sword on the coast, and **MOSSA**, nineteen, who stole things. They hired a TROLL (and its BRIDGE), an OWL who knew one
+word, and **BO**, who had a van. They went into the wood at dusk, five of them, to get their father back. There was
+nothing left of him to get. Then Overdub, wearing him, looked at Mossa and said she would last thirty years.
 
-Mossa has told nobody. She has made a lot of waffles.
+Alma could not kill him; he would only have put on the next person. So she stepped up to him, sword to sword, and told her
+sister to press the red button. It taped them both: eleven seconds of a fight nobody wins, round and round. Then Alma's
+last order: *break the tab off, so nobody can ever tape over us.* Mossa did as she was told. She has lived at the edge of
+the wood since, let a thicket grow over the road, and kept the tape running. She had his breastplate made into a waffle
+iron.
 
-What the hero finds: nothing recorded over comes back. But the tape was wound for forty years, and the layer beneath
-keeps a faint print. Down in the Understory the goodnight is still there, in four parts. Project Horizon left a machine
-there to write down everything it hears, WHISPER, and it cannot stand the quiet where the goodnight was, so it fills
-it with words nobody said.
+**Three nights ago**, with forty years to think of a plan and hands that shake, she rubbed out her own warning in the
+meadow, put brown tape over the broken tab and tried to erase him and leave Alma. She missed. The top layer went. His
+voice got loose, and the first thing it did was send the King for the sun: dusk is when the tape turns over, the only
+hour he can climb into somebody, so he means to keep it dusk until he has. Beneath, in the print the loop has pressed into the
+layers under it, Alma is still fighting him. If you stand still in the wood you can hear it.
 
-The tone: small, dry and kind. The jokes stay. Nobody dies in this story: a sister went away, and the other one is
-sorry about something. Alma is alive; there is a postcard.
+**What he wants** is someone to be. Everyone he ever wore came with something already on the tape: opinions, mothers. And
+now a hero is walking down to him who has not said one word in the whole game. A blank. *Do you know how rare that is?*
+The doors have been standing open.
+
+**What it means.** He thinks that somebody who says nothing has nothing on them. That is his mistake, and the story's
+point: he has never made anything, so he cannot tell quiet from empty. The hero is not blank. Overdub was just never told.
+
+**How it ends.** The four tracks go on Alma's machine and the night plays again from the start. He guards one side of the
+tape; Alma is on the other. When he reaches for RECORD, nothing happens: Mossa has come down after all, in her good shoes,
+with a strip of brown tape in one hand and the waffle iron in the other. The shelves let go. Alma steps out, still
+twenty-four. *You got old.* *You got late.*
 
 ### How it meets the rest of the game
 
-- It can be done before or after the king, the Gate and the Prism, and it is not one of the twelve milestones. It is
-  the reason under them.
-- With the Prism not yet home: the last line of the finale is *it is ready for when the sun comes home.* With it home:
-  every dusk of the day cycle, wherever the hero stands outdoors, the words GOODNIGHT, SUN. pass once.
-- The Keeper, Dusty, the owl, the troll, Luna, Bo on the beach and Tuva by the pier each have a line that answers it.
+- It can be done before or after the King, the Gate and the Prism, and it is not one of the twelve milestones. It is who was
+  behind them. The ghost in the Hollow Graves has always said it: the King is only the first thing through.
+- PROJECT HORIZON had a sponsor nobody ever met. He came by radio. They built the door for him.
+- With the Prism not yet home, Alma's last word is that the King still has the sun, and that one is the hero's.
+- **After**: Alma lives at the cottage. Every dusk, two swords ring there for eleven seconds, and stop. (Practice.)
+- The Keeper, Dusty, the owl, the troll, Luna, Bo, Tuva and the ghost each have a line that answers it.
+- Every old line in the game stays true. The troll's *nobody paid the toll* is the crew's unpaid toll. Alma pays it.
 
 ## The way there
 
@@ -98,18 +122,19 @@ cassette's own proportions, and nobody says so: the player opens the MAP page an
 | Area | What it is | What happens there |
 |---|---|---|
 | THE LEADER (SE) | Where Whisper Woods' road comes in. White, unprinted paper trees with only their pencil outlines; colour arrives as you walk in | Deck: the start of the tape. Teaches turning to Side B. No foes |
-| THE HEADS (S, middle) | Three standing irons, ERASE, RECORD, PLAY, over the tape road; two capstans. ERASE hums and is a bit ashamed | The way down: THE SPINE, behind slack tape (the pencil) |
-| THE BINDERY (left reel) | A round glade with six teeth. The binder's house, a drying line of pages, folk made of folded paper | FOLIO (binder), the interior `bindery`; the pages quest |
-| THE LABEL (N) | A ruled meadow. Somebody began to write the title and was called in to supper | THE PENCIL, at the end of the last line, by view blocks. When all is done the title says GOODNIGHT |
-| THE WINDOW (centre) | A pond so clear it is a pane. On Side B the lights of the Understory burn under it | A deck. The pond is never walked on; it is looked through |
-| THE TAKE-UP REEL (right reel) | Tape wound round and round: a spiral road between hedges to the hub. TAPE SALAD where it has come off, at its south | Track 1, THE STEPS. A deck |
+| THE HEADS (S, middle) | Three standing irons, ERASE, RECORD, PLAY, over the tape road; two capstans. The three witches of the piece. In the hole at their feet the static turns round and looks at you | The way down: THE SPINE, behind slack tape (the pencil) |
+| THE BINDERY (left reel) | A round glade with six teeth. The binder's house, a drying line of pages, a paper soldier nobody told that the war is over | FOLIO, chronicler of the Deed of Alma, who was not there; the interior `bindery`; the pages quest |
+| THE LABEL (N) | A ruled meadow with DO NOT on it in letters the size of houses, and then something rubbed out | THE PENCIL, where it was dropped at the end of the last line, its rubber worn to nothing, by view blocks. When all is done the meadow says DO NOT ERASE |
+| THE WINDOW (centre) | A pond so clear it is a pane. On Side B the lights of the Understory burn under it, and a van stands on its nose in it | A deck. The pond is never walked on; it is looked through |
+| THE TAKE-UP REEL (right reel) | Tape wound round and round: a spiral road between hedges to the hub. TAPE SALAD where it has come off, at its south | Track 1, THE BOOTS. A deck |
 | THE RUN-OUT (SW) | The other end's leader, by the Riddle Grove. THE BRIDGE lives here | See below |
-| The tabs (N corners) | Left: broken out, a hole down to the Understory. Right: whole, and behind it a heart piece on Side B's ground | secrets |
+| The tabs (N corners) | Left: broken off forty years ago and taped over three nights ago, badly: a hole down to the Understory. Right: whole, and behind it a heart piece on Side B's ground | secrets |
 
 THE BRIDGE: the troll in the Wildwood says «I had a bridge once. Nobody paid the toll, so it left.» It lives here now,
-folded up small, by a gap it could lie across but does not feel like it. It has opinions about trolls. A line carried
-between them (talk to it, to him, to it) and it lies down: the short way from the Run-out to the Bindery. The troll,
-told where it is, is glad it is well.
+folded up small, by a gap it could lie across and will not. Forty years ago the troll told it to hold the road, and it held a
+hundred paper soldiers till morning while he went back for his hat. The hat had the gunpowder in it. He never said so,
+because it looked so proud. A line carried between them (to it, to him, to it) and it lies down: the short way from the Run-out
+to the Bindery.
 
 **The tape road** is the `,` path of this look: a glossy brown-black ribbon with a thin light along it on Side B. It
 runs exactly as a cassette's tape does: off the left reel, round the left roller, past the heads, round the right
@@ -130,28 +155,41 @@ colour glowing in the gaps; holes in the ceiling let down shafts from the wood a
 overhead. Each room is one idea, and no room is a corridor.
 
 Order: down the Spine → the sides taught against each other → BERT → THE DICTAPHONE → rooms that need two of you →
-track 2, THE WATER, under the Window → track 3, THE WOOD → THE LISTENING ROOM.
+track 2, THE ENGINE, under the Window, in Bo's van → track 3, THE STEEL → WHISPER and track 4, THE VOICE → THE MACHINE.
+Overdub talks to the hero on the way down, pleasantly, out of the static.
 
-- **BERT** (miniboss, a language model that fills in masked words). Four paper masks on strings, one with a face behind
-  it. On Side A they are four of the same mask. On Side B one of them has a face's light in its eyes. Strike the right
-  one on Side A (on Side B it is only a picture); a wrong one bites. Card: BERT. IT FILLS IN THE BLANKS. YOU ARE THE
-  BLANK.
+- **BERT** (miniboss; a language model that fills in masked words; and the most courteous swordsman in the wood). He bows
+  first. Four paper masks on strings, one with a face behind it. On Side A they are four of the same mask. On Side B one of
+  them has a face's light in its eyes. Strike the right one on Side A (on Side B it is only a picture); a wrong one bites. At half he
+  changes hands. Beaten, he is spared, sits down, and warns the hero. Card: BERT. IT FILLS IN THE BLANKS. YOU ARE THE BLANK.
 - **THE DICTAPHONE** (item `echo`, which the parked Echo Barrow gave as THE ECHO; whoever has it keeps it): B leaves a
   take of you standing where you stood. When you cut, it cuts. It weighs what you weigh.
-- **WHISPER** (boss). Blind, and listens. It strikes where it last heard something: a step at full speed, a cut, a
+- **WHISPER** (boss). Big, blind, and listens. It strikes where it last heard something: a step at full speed, a cut, a
   roll, a bomb. It does not hear a hero who stands or creeps. Left in silence too long it writes words of its own over
   the floor (THANK YOU FOR WATCHING.), and those hurt. It cannot tell a take from the hero: a take that cuts is heard
   as well as you are. Card: WHISPER. IT WRITES DOWN WHAT IT HEARS. IT HEARS THINGS IN THE QUIET.
+- **LORD OVERDUB** (last boss, in THE MACHINE, when the four tracks are on). One rule: **he can only guard one side of the
+  tape.** Three movements:
+  1. *The copy.* He has nothing of his own, so he fights with yours: a take of the hero's last seconds comes back at the
+     hero as he walked and cut it. He is open while he changes the reel, every eleven seconds.
+  2. *The other side.* Alma is on Side B, in the eleven seconds, and her fight goes round the room on a path that can be
+     learnt. When her blade is on his, that side is where his guard is, and it rings and flashes on both sides: turn the
+     tape and strike on the other. When she is thrown back, he turns on the hero.
+  3. *RECORD.* He raises his hand; nothing happens; Mossa. After that he has no guard at all and is only furious. The last cut
+     comes from both sides at once: the picture holds, one stroke magenta, one cyan, and he tears along them like paper.
+  Card: LORD OVERDUB. NINTH GENERATION. HE HAS NEVER HAD AN ORIGINAL THOUGHT.
 
-After it: track 4, THE VOICE, a heart container, and Alma's machine. Put the four in, press A: the finale.
+Then the shelves: four hundred years of tape let go and rise through every layer of the wood, up the Spine's sheets and out
+over the crowns, lamps lighting as they pass. The picture people should remember. A heart container, and the way up.
 
 ## Decks
 
 A small tape machine on a stump. On Side A it says what it is and hisses. On Side B its scene stands round it, drawn
-in one phosphor colour with scanlines, a little out of register, and A plays it: a few lines between ALMA and MOSSA
-as they were. Heard once, it is marked on the MAP page as a small cassette. Eight in all, three of them in the old
-woods so that the old places get their own B-side: Whisper Woods, the Riddle Grove (Alma teaching the owl riddles), the
-Troll Bridge (Alma paying the toll with a button), the Leader, the Label, the Window, the Take-up Reel, the Understory.
+in one phosphor colour with scanlines, a little out of register, and A plays it: a few lines from the crew
+as they were. Heard once, it is marked on the MAP page as a small cassette. Eight in all, and together they are one job,
+told as a serial, each scene standing on its own feet: THE DRIVER (Whisper Woods), THE BRAINS (the Riddle Grove), THE MUSCLE
+(the Troll Bridge), THE ROAD IN (the Leader), THE SHORT CUT (the Window), THE SHELVES (the Take-up Reel), THE ELEVEN SECONDS
+(the Understory), THE SIGN (the Label, a month after).
 
 ## New things the engine learns
 
@@ -162,20 +200,22 @@ Troll Bridge (Alma paying the toll with a button), the Leader, the Label, the Wi
 | Tape bridge (`{ t: 'tape', flag, invert? }`) | Slack: hangs into the gap, no ground. Taut (its flag set): a bridge. Two bridges on one spool, one `invert`ed, are one tape: when one is taut the other hangs |
 | Deck (`{ t: 'deck', id, a, b, set? }`) | As above; sets `deck.<id>` |
 | Ghost (an NPC with `ghost: true`) | Seen on Side B only, never in the way, never talks |
-| Tracks | Items `trackSteps`, `trackWater`, `trackWood`, `trackVoice`: flags `item:<id>`, no slot |
+| Tracks | Items `trackBoots`, `trackEngine`, `trackSteel`, `trackVoice`: flags `item:<id>`, no slot |
 | Pages | Five, floor items `page`; what is written on each is read when it is found |
 
 New foes: **SILVERFISH** (paper-eaters, three together, quick and nervous; they run from light), **CRANE** (a folded
 sheet flat on the ground until you are near, then it unfolds and swoops), **TAPEWORM** (a loop of loose tape that
 surfaces, runs a sine along the ground and dives; only the head is worth hitting), **HISS** (static in the shape of
-something; only on Side B is it there, to touch or to strike).
+someone; only on Side B is it there, to touch or to strike), **PAPER GUARD** (one of the hundred: he faces you to strike,
+and turned edge-on he is a line, and nothing can hit a line).
 
 ## Sound
 
-A track of its own, `paperwood`: a lullaby in four voices (drums, bass, chords and arpeggio, melody). In the wood only
-hiss and a far bell play at first. Each found track puts its voice in, everywhere in the Paperwood and the Understory,
-for good: steps → drums, water → bass, wood → chords, voice → melody. The finale plays all four. The bell's phrase is
-the melody's first four notes, so the ear has been told from the start.
+A track of its own, `paperwood`: a synthesizer march in a minor key, the kind that plays while people walk towards a
+castle. Four voices: drums, bass, chords and arpeggio, melody. In the wood only hiss and something far off play at first: two
+blades, eleven seconds, again. Each found track puts its voice in, everywhere in the Paperwood and the Understory, for good:
+boots → drums, engine → bass, steel → chords, voice → melody. WHISPER is fought in near silence. LORD OVERDUB is fought to all
+four. The far blades ring in the melody's rhythm, so the ear has been told from the start.
 
 ## The look
 
@@ -191,5 +231,7 @@ the melody's first four notes, so the ear has been told from the start.
 ## Writing
 
 As in `README.md` ("How the lands speak"): capitals, whole sentences, three rows of the narrowest box, the speaker's
-name first, jokes dry, never how a thing is solved. ALMA is direct, bossy and warm. Young MOSSA answers back. Old Mossa
-talks about waffles when she means something else. FOLIO speaks of people as books. THE BRIDGE is hurt and reasonable.
+name first, jokes dry, never how a thing is solved. ALMA gives orders and is usually right. MOSSA at nineteen
+answers back; at fifty-nine she offers waffles when she means something else, and is the most dangerous person on the coast. BO is the
+hero of every story he tells. FOLIO writes the tall version. BERT is courteous and leaves out a [MASK]. LORD OVERDUB is never rude
+and never jokes; he is funny because he means it. THE BRIDGE is hurt and reasonable. The hero says nothing, and people notice.
