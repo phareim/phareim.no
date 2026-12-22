@@ -309,18 +309,22 @@ export function createPaperStage(): PaperStage {
     // 2. At k = 1 zoom into a cozy diorama framing:
     //    - Portrait / mobile (aspect < 1): governed by horizontal tile width (~8.8 overworld / ~9.6 indoors)
     //      so tall portrait viewTilesH never pulls the 3D camera far back.
-    //    - Desktop / landscape (aspect >= 1): ~25% tighter vertical diorama span (~9.2 overworld / ~10.4 indoors),
-    //      also bounded horizontally on ultra-wide viewports.
+    //    - Desktop / wide-format (aspect >= 1): comfortable breathing room (~11.3 vertical tiles overworld /
+    //      ~11.5 indoors, up to ~20.8 / ~21.2 wide on 16:9 widescreen), while landscape phones (viewTilesH <= 10.2)
+    //      stay cozy via `classicDist * 0.94`.
     let paperDist: number
     if (isPortrait) {
       const targetW = mapKind === 'overworld' ? 8.8 : 9.6
       paperDist = (targetW * 0.5) / tanHalfX
     } else {
-      const targetH = mapKind === 'overworld' ? 9.2 : 10.4
-      const targetW = mapKind === 'overworld' ? 15.2 : 17.2
+      const targetH = mapKind === 'overworld' ? 11.3 : 11.5
+      const targetW = mapKind === 'overworld' ? 20.8 : 21.2
       paperDist = Math.min((targetH * 0.5) / tanHalf, (targetW * 0.5) / tanHalfX)
     }
-    paperDist = Math.max(6, Math.min(paperDist, classicDist * (mapKind === 'overworld' ? 0.94 : 0.98)))
+    const maxDistScale = isPortrait
+      ? (mapKind === 'overworld' ? 0.94 : 0.98)
+      : (viewTilesH <= 10.2 ? 0.94 : 0.96)
+    paperDist = Math.max(6, Math.min(paperDist, classicDist * maxDistScale))
     const dist = lerp(classicDist, paperDist, ek)
 
     // 3. Measure actual zoomed ground half-spans at k = 1 so camera clamping and north-horizon tilt

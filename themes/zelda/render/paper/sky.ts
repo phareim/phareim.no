@@ -408,7 +408,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   const backdropCanvas = makeCanvas(SKY_W, SKY_H)
   const backdropTex = new THREE.CanvasTexture(backdropCanvas)
   backdropTex.colorSpace = THREE.SRGBColorSpace
-  const backdropGeo = new THREE.PlaneGeometry(96, 12.0)
+  const backdropGeo = new THREE.PlaneGeometry(120, 12.0)
   const backdropMat = new THREE.MeshBasicMaterial({ map: backdropTex, fog: false, depthWrite: false })
   const backdropMesh = new THREE.Mesh(backdropGeo, backdropMat)
   backdropMesh.position.set(0, 1.0, -4.4)
@@ -419,7 +419,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   const hillBackCanvas = makeCanvas(512, 128)
   const hillBackTex = new THREE.CanvasTexture(hillBackCanvas)
   hillBackTex.colorSpace = THREE.SRGBColorSpace
-  const hillBackGeo = new THREE.PlaneGeometry(88, 3.8)
+  const hillBackGeo = new THREE.PlaneGeometry(112, 3.8)
   const hillBackMat = new THREE.MeshBasicMaterial({ map: hillBackTex, transparent: true, alphaTest: 0.1, depthWrite: false })
   const hillBackMesh = new THREE.Mesh(hillBackGeo, hillBackMat)
   hillBackMesh.position.set(0, -0.45, -3.4)
@@ -429,7 +429,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   const hillFrontCanvas = makeCanvas(512, 128)
   const hillFrontTex = new THREE.CanvasTexture(hillFrontCanvas)
   hillFrontTex.colorSpace = THREE.SRGBColorSpace
-  const hillFrontGeo = new THREE.PlaneGeometry(82, 3.1)
+  const hillFrontGeo = new THREE.PlaneGeometry(106, 3.1)
   const hillFrontMat = new THREE.MeshBasicMaterial({ map: hillFrontTex, transparent: true, alphaTest: 0.1, depthWrite: false })
   const hillFrontMesh = new THREE.Mesh(hillFrontGeo, hillFrontMat)
   hillFrontMesh.position.set(0, -0.58, -1.9)
@@ -470,10 +470,12 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   const cloudGeos: THREE.BufferGeometry[] = []
   const cloudTextures: THREE.Texture[] = []
   const cloudSpecs: Array<{ x: number; y: number; z: number; w: number; h: number; seed: number; order: number }> = [
+    { x: -15.4, y: 1.74, z: -3.2, w: 3.1, h: 1.55, seed: 0.7, order: -16 },
     { x: -9.5, y: 1.72, z: -3.2, w: 3.0, h: 1.5, seed: 1.1, order: -16 },
     { x: -2.4, y: 1.78, z: -3.1, w: 3.2, h: 1.6, seed: 2.3, order: -16 },
     { x: 5.0, y: 1.72, z: -3.2, w: 2.9, h: 1.45, seed: 3.7, order: -16 },
     { x: 10.8, y: 1.75, z: -3.1, w: 3.1, h: 1.55, seed: 4.9, order: -16 },
+    { x: 16.2, y: 1.72, z: -3.2, w: 3.0, h: 1.5, seed: 8.3, order: -16 },
     { x: -5.8, y: 1.66, z: -2.35, w: 2.55, h: 1.32, seed: 5.5, order: -12 },
     { x: 0.2, y: 1.74, z: -2.4, w: 2.75, h: 1.4, seed: 6.7, order: -12 },
     { x: 7.8, y: 1.64, z: -2.35, w: 2.5, h: 1.3, seed: 7.9, order: -12 },

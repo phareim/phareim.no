@@ -33,6 +33,7 @@ Design and the reasoning behind the layout: `themes/portal/DESIGN.md`.
 | `themes/zelda/engine/map.ts` | `setSession`: the shell's word on the login; the rope tiles follow it |
 | `themes/zelda/world/index.ts` | `WORLD` (the one world), `worldExits()`, `worldStartingAt()` |
 | `themes/zelda/Zelda.vue` | The shell: loop, input, touch deck, audio, saves, pause menu, exits, the way back, the account panel |
+| `themes/zelda/LookPill.vue` | Compact look switcher (`8-BIT`, `16-BIT`, `PAPER`) tucked under the top-right corner map |
 | `themes/zelda/AccountConsole.vue` | The login console's panel: session check, LOG IN / CREATE ACCOUNT / LOG OUT, its own keys |
 | `themes/zelda/account.ts` | auth.phareim.no: `AUTH_BASE`, `fetchSession`, `signOut`, `authPageUrl`; `fetch` passed in |
 | `themes/zelda/NewsStand.vue` | The newsstand's panel: the rack and one piece at a time, its own keys; its own chunk, loaded when the stand is first used |
@@ -47,7 +48,7 @@ item; Tab swaps only then too, otherwise it reaches the page's link index.
 P or an Escape tap pauses. Touch: drag anywhere on the left 60 % for a
 floating stick. The world fills the whole screen and the buttons float
 half see-through over it, bottom right: round, with pictures for letters:
-A (a sword), with B (the item) and swap once there is an item; the top-right corner holds the chart, in a frame that is a square in the 8-bit view and a diamond in the isometric one, and the Sun Prism on it (a tap on the chart opens the menu, a tap on the Prism turns the view; indoors a small pane with a door opens the menu; M opens the map, P pauses; V turns the view too, the pause screen has it as a button, and the viewfinder east of the fountain turns it on A: `docs/games/neon-shrine.md`, "Views"). Any tap moves a dialog
+A (a sword), with B (the item) and swap once there is an item; the top-right corner holds the chart — in a frame that is a square in 8-bit, a diamond in isometric, and a folded craft-paper sheet in paper — with the Sun Prism on its edge and a compact look switcher (`8-BIT`, `16-BIT`, `PAPER`) tucked right underneath (a tap on the chart opens the menu, a tap on the pill or Prism opens the look switcher; indoors a small doorway stub opens the menu; M opens the map, P pauses; V cycles views too, the pause screen has it as a button, and the viewfinder east of the fountain turns it on A: `docs/games/neon-shrine.md`, "Views"). Any tap moves a dialog
 on; a thumb that lands on the stick's side for that and stays down is the
 stick once the lines close. After lines close A rests for a third of a
 second before it talks again, and every press in that time starts the rest
@@ -397,7 +398,7 @@ else: give the exit a `url` again, delete `NewsStand.vue`, `news.ts`, `newsLinks
 `tests/portal-news.test.mjs`, and take `news` out of `PanelId` and
 `validate.ts`.
 
-**Page.** The canvas fills the locked viewport, and a visit starts in the isometric view (`docs/games/neon-shrine.md`, "Views"; the classic 8-bit one is a press on the Sun Prism in the corner away, or V). The hint ("ARROWS TO WALK ·
+**Page.** The canvas fills the locked viewport, and a visit starts in the 3D paper theatre view (`docs/games/neon-shrine.md`, "Views"; `8-BIT`, `16-BIT` and `PAPER` are one tap away in the compact look switcher under the corner map, or on V). The hint ("ARROWS TO WALK ·
 SPACE TO TALK" / "DRAG TO WALK · TAP TO TALK") fades in (on touch at the top, under the corner, or between the hearts and the corner on a phone on its side; it waits while a room's name banner hangs there) and goes at the first
 step; it is skipped once `portal.return` exists. Winning shows the ending
 panel (THE SUN SETS AT LAST, play time, NEW BEST!); Enter or a tap after

@@ -125,7 +125,7 @@ dungeons (`dungeonChunk.ts`: their maps and pictures). `engine/` — pure simula
 (`game.ts` modes/saves/camera/exits/area intros, `hero.ts`, `action.ts` (what a press of A does), `moves.ts` (the acrobatics and the hop), `enemies.ts`,
 `objects.ts`, `combat.ts`, `map.ts`; the Wildwood's `hook.ts`, `luna.ts`,
 `bosses.ts`). `render/` — `renderer.ts` (the frame's shared parts, the
-classic view, and the turn between views), `iso/` (the isometric view),
+classic view, and the turn between views), `iso/` (the isometric view), `paper/` (the 3D cut-paper theatre view using classic 8-bit artwork on layered cardstock),
 `tiles.ts`, `sprites.ts` + `sheet.ts` (+ `spritesWild*.ts`; the dungeons' rows `spritesDungeons.ts`), `heroFrames.ts` +
 `heroLook.ts` (the hero's frames per shape and the look from the NEW LOOK
 stall), `tones.ts` (the
@@ -136,7 +136,7 @@ font and the shared palette are `themes/base/pixel/font.ts` and
 in dialog lines. `audio.ts` —
 music, jingles, SFX. `Zelda.vue` — the world shell (loop, input, touch
 deck, audio, saves, pause menu, exits, navigation lock; `aPad.ts` the A pad's pictures), mounted by
-`themes/portal/Landing.vue`. `LookBooth.vue` — the NEW LOOK stall's mirror.
+`themes/portal/Landing.vue`. `LookBooth.vue` — the NEW LOOK stall's mirror. `LookPill.vue` — the compact look switcher under the top-right corner map.
 `profileSync.ts` — the profile pull.
 `progress.ts` — quest steps and the save merge. `hiscore.ts` — a real top
 three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
@@ -151,48 +151,51 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
 
 **Massive zone monuments** (2026-12-09). Every zone in the world carries 3–5 massive Nano Banana 3 environmental monuments (171–356 px × 178–316 px, 32 placed across all 10 zones plus 2 stateful `lit` story variants = 34 renders), baked into each zone's pinned iso art pack (`coast`, `wildwood`, `seter`, `fjord`, `sporelight`, `stillsand`, `rerun`, `quarry`, `fogstage`, `underglow`). Visual dressing (`MONUMENT_STYLES`) and purely scenic/arch landmarks (`MAP_MONUMENTS`) live in `render/iso/monuments.ts` (merged via `allIsoLandmarks` in `render/iso/view.ts`) outside `world/core.ts` so the `/` world bundle stays under `62,000 B` gz; ground-colliding monuments keep minimal `solid` anchors in `world/*.ts` with Classic 8-bit stand-ins in `render/standIns.ts`. `PROP_COLS` in `render/iso/props.ts` was widened from `8` to `16` (`1280 px` wide prop atlas) so every realm atlas fits well under `2048 px` tall. Generate, bake, and splice with `scripts/zelda-lab/nb3-monuments.mjs` and `scripts/zelda-lab/lib/monument_bake.py`; verified by `tests/zelda-monuments.test.mjs`.
 
-**Views** (2026-10-07; engines and values 2026-11-11). The game can
+**Views** (2026-10-07; engines and values 2026-11-11; Paper Theatre 2026-12-22). The game can
 be shown in more than one way, and the player can change it in the middle of
 a room. The state, the engine and the world are the same; a view is how
 a frame is drawn, and on a map with view blocks it is also a rule of play
 (below, "The view as a rule"). A view is a drawing **engine** with a name and its own
 values. `viewParams.ts` (pure) lists the engines and what can be turned on
 each (`ENGINES`: numbers with bounds, colours, choices, toggles): `classic`
-(the picture described under "Look" in `themes/zelda/DESIGN.md`), `iso`, an
-isometric one (a third, `poly`, is archived: below). `views.ts` holds the round: one
-built-in view per engine (CLASSIC, ISOMETRIC: named for their picture, with no tag of bits under the name since 2026-11-24; a built-in view may carry values, and the studio's lie over them), and whatever the studio published (below). Some values keep `16-bit` as a value name (`sound`, `windows`): the studio's saved values use them. A stored or published view that names an engine the game no longer has (`zelda.view` = `poly`, `/?view=poly`, a live view with `engine: 'poly'`) is dropped, and the visit starts in the first view. **A visit starts in the
-isometric view** (`DEFAULT_VIEW` in `views.ts`), and the Sun Prism
-in the corner turns to the next (V goes classic → isometric → classic). A view the visitor turns to is kept in localStorage
+(the top-down 8-bit picture described under "Look" in `themes/zelda/DESIGN.md`, with a closer integer-pixel world scale on phones while keeping the HUD compact), `iso` (the 16-bit isometric view), and `paper` (a 3D Eventyrland-style cut-paper theatre that stages the classic 8-bit artwork on layered cardstock with folded roofs, die-cut standees, scissor-cut borders, warm stage light and a cut-paper horizon sky; `poly` is archived below). `views.ts` holds the round: one
+built-in view per engine (CLASSIC, ISOMETRIC, PAPER: named for their picture, with no tag of bits under the name since 2026-11-24; a built-in view may carry values, and the studio's lie over them), and whatever the studio published (below). Both `iso` and `paper` load lazily via dynamic `import()` so neither `three` nor a view's renderer enters `/` statically. Some values keep `16-bit` as a value name (`sound`, `windows`): the studio's saved values use them. A stored or published view that names an engine the game no longer has (`zelda.view` = `poly`, `/?view=poly`, a live view with `engine: 'poly'`) is dropped, and the visit starts in the first view. **A visit starts in the
+3D paper theatre view** (`DEFAULT_VIEW = 'paper'` in `views.ts`), and the look switcher (`LookPill.vue`) under the corner map or the Sun Prism opens all allowed looks (`8-BIT`, `16-BIT`, `PAPER`), while V cycles `classic → isometric → paper → classic` and briefly reveals the picker. A view the visitor chooses is kept in localStorage
 `zelda.view` and is where their next visit starts; the view a visit merely
 starts in is not written, so a browser that never chose follows the site's
 first view, and one failed fetch of a view's code does not pin it to the
 classic picture. `/?view=<id>` asks for one.
 
-- **Finding them.** The **Sun Prism** on the corner's frame (see "The
-  corner" under "The map") is the view switch: a press turns to the next view,
-  as V does. Its face is a square in the classic view and a diamond in the
-  isometric one, and the frame it sits on turns with the world: the frame's
-  shape is a function of the renderer's turn, read once a frame
-  (`stepCorner`, `turnAmount(viewState().turn)`), so a second press in the
-  middle of a turn takes both back in the same frame. When the turn has
-  seated, the view's name stands on the corner's tag for 1.6 s and a live
+- **Finding them.** Under the corner's frame sits **`LookPill.vue`** (see "The
+  corner" under "The map"): collapsed it shows the active look (`PAPER`, `8-BIT`,
+  `16-BIT`) with its miniature shape icon and a tiny caret; tapping either the
+  pill or the **Sun Prism** on the corner's frame unfolds a single-row segmented
+  picker (`8-BIT | 16-BIT | PAPER`) leftward in place so the visitor can compare
+  looks directly, auto-tucking after 2.4 s or on hero movement/outside tap. Pressing
+  V cycles to the next view and briefly opens the picker (1.8 s). The Prism's face
+  is a square in the classic view, a diamond in the isometric one, and a folded
+  origami Sun Sheet (`GEM_ART.paper`) in the paper view, and the frame it sits on
+  transitions smoothly with `viewState()` (`turn` for `iso`, `paper` for `paper`),
+  so a second press mid-turn reverses cleanly. When a non-picker turn has seated,
+  the view's name stands on the corner's tag for 1.6 s (suppressed when picking
+  from `LookPill`, and the collapsed pill hides while a tag is showing) and a live
   region says it. A view that is waited for longer than 150 ms has its name
   on the tag while it comes; a view whose code did not arrive sinks the
   Prism a step, says VIEW NOT LOADED on the tag and in the live region, and
   plays the refusal's sound (a press is kept as this browser's choice once
   its view can be shown). **Where the round holds only one view this map
   allows** (`pinName` over its `MapDef.views` and the live round: with the
-  two built-in views, the side maps, which allow 8-bit only; every other
-  place allows both, the lands and the dungeons alike, and a map that allowed
+  three built-in views, the side maps, which allow 8-bit only; every other
+  place allows all three, the lands and the dungeons alike, and a map that allowed
   the isometric view only would be pinned the other way), the Prism is
-  pinned: dull, and where it hangs free of the glass (the
+  pinned and the pill shows a quiet pinned label without a caret: dull, and where it hangs free of the glass (the
   diamond's tip, beside the stub) on a chain over a plate with the view's
   name (8-BIT), its target reaching over the plate; a press bumps it and says
   8-BIT ONLY HERE on the tag for 1.6 s ("Classic only here" in the live
   region, said again at every press, and in the Prism's own name), with the
   refusal's sound. A round of one view (the studio may take all but one out)
-  has no Prism at all: no gem, no plate, no V, no button. The first time a touch player stands where both views
-  are allowed, the Prism wears a pink ring and the tag says TAP GEM: TURN
+  has no Prism or picker at all: no gem, no plate, no V, no button. The first time a touch player stands where more than one view
+  is allowed, the Prism wears a pink ring and the tag says TAP GEM: TURN
   (once per browser, see "The corner").
   - *Keys and focus.* A pointer press never leaves focus on the Prism.
     Reached by Tab, it owns Enter, Space and Tab only: `data-game-keys`
@@ -1879,16 +1882,23 @@ squares. Two of it:
   `Zelda.vue` on one canvas that takes no pointer). The chart is its body and
   its frame says the view: a window of 40 × 40 tiles about the hero's tile (kept
   inside the land; one smaller is centred), one corner px a tile, in a
-  square screen-aligned frame in the classic view and a 2:1 diamond with
-  stepped edges in the isometric one, turning with the world through four
-  shapes between (`frameMask`). Its edge is cyan with a ring of ink outside
-  it, so it holds on bright sand and on the neon town. The Sun Prism sits
-  on the corner that becomes the diamond's right tip: the view switch (see
-  "Views"), and the day clock: in its window the sun hangs half sunk on a
+  square screen-aligned frame in the classic view, a 2:1 diamond with
+  stepped edges in the isometric one, and a tilted perspective craft-paper
+  trapezoid with a folded top-left dog-ear flap and stacked backing sheet
+  edge in the paper view, stepping smoothly across transitions (`frameMask`).
+  Its edge is cyan with a ring of ink in `classic`/`iso` and warm scissor-cut
+  cream (`#f6efe2`) with folded kraft trim (`#d8c3a2`) in `paper`, so it holds
+  on bright sand and on the neon town alike. The Sun Prism sits
+  on the right edge (the diamond's right tip in `iso`; a folded origami Sun
+  Sheet `GEM_ART.paper` gliding along the trapezoid edge in `paper`): it opens
+  the look picker (`LookPill.vue`, tucked right beneath the frame or stub to
+  switch between `8-BIT`, `16-BIT` and `PAPER` without taking extra room) and
+  holds the day clock: in its window the sun hangs half sunk on a
   pink sky before the Prism is won, and after it follows the day (dawn, the
   day's arc, dusk, night with two stars; `sunPhase`). Where there is no chart
   (a room indoors, a cabinet's demo) a **stub** stands in its place: a small
-  pane of glass with a door and the hero in it, the Prism beside it. Under
+  pane of glass (or folded craft-paper theatre doorway card in `paper`) with a
+  door and the hero in it, the Prism beside it and `LookPill.vue` underneath. Under
   the frame (beside the stub: as low as under a chart, clear of a room's
   counters) a **tag** stands 1.6 s: the view's name after a turn, a pinned
   Prism's refusal, a lesson. The area's own name is not on it: the HUD's

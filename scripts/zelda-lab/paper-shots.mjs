@@ -251,11 +251,13 @@ try {
       '01b Desktop expanded LookPill is a single horizontal row',
       `bar=${JSON.stringify(opened?.barSize)}`)
 
-    // Re-open if SwiftShader screenshot exceeded the 2.4s auto-tuck timer, then click 8-BIT chip
-    if (!(await S.inspectPage())?.lookOpen) {
-      await S.clickCenter('button.zelda-look-pill', false)
+    // Ensure fresh 2.4s auto-tuck window after screenshot, then click 8-BIT chip
+    if ((await S.inspectPage())?.lookOpen) {
+      await S.clickCenter('button.zelda-look-chip--active', false)
       await desktop.sleep(150)
     }
+    await S.clickCenter('button.zelda-look-pill', false)
+    await desktop.sleep(150)
     await S.clickCenter('button.zelda-look-chip:first-child', false)
     await desktop.sleep(1100)
     const afterChip = await S.inspectPage()
@@ -393,7 +395,53 @@ try {
   await mobile?.close()
 }
 
-// ---- 3. MOBILE PORTRAIT 390x844 @3x (Classic 8-bit zoom check, non-live) ----
+// ---- 3. DESKTOP WIDESCREEN 16:9 (1440x810) ----
+let wide
+try {
+  wide = await launch({ width: 1440, height: 810, dpr: 1, mobile: false, args: browserArgs })
+  const W = makeSession(wide)
+  await wide.goto(`${base}/`)
+
+  // 12. Widescreen 16:9 Portal Plaza (comfortable breathing room: house, hero, kid, fountain, flanking buildings)
+  {
+    const s = await W.loadSpot({ map: 'overworld', entry: 'start' })
+    const errs = W.drainErrors()
+    await wide.shot(shotPath('12-wide-plaza.png'))
+    check(!!s && s.colours >= 24 && s.pillText === 'PAPER',
+      '12 Desktop 16:9 (1440x810) Portal Plaza (paper)',
+      `colours=${s?.colours} pill=${s?.pillText}`)
+    check(errs.length === 0, '12 Widescreen Plaza zero console/page errors', errs.slice(0, 3).join(' | '))
+  }
+
+  // 13. Widescreen 16:9 Arcade
+  {
+    const s = await W.loadSpot({ map: 'arcade', entry: 'door' })
+    const errs = W.drainErrors()
+    await wide.shot(shotPath('13-wide-arcade.png'))
+    check(!!s && s.colours >= 20 && s.pillText === 'PAPER',
+      '13 Desktop 16:9 (1440x810) Arcade (paper)',
+      `colours=${s?.colours} pill=${s?.pillText}`)
+    check(errs.length === 0, '13 Widescreen Arcade zero console/page errors', errs.slice(0, 3).join(' | '))
+  }
+
+  // 14. Widescreen 16:9 North Horizon (verify zero sky-edge gaps at 16:9)
+  {
+    const s = await W.loadSpot({ map: 'overworld', entry: 'gate-fell' }, '?daytime=noon')
+    const errs = W.drainErrors()
+    await wide.shot(shotPath('14-wide-horizon.png'))
+    check(!!s && s.colours >= 20 && s.litRatio > 0.15,
+      '14 Desktop 16:9 (1440x810) North Horizon sky',
+      `colours=${s?.colours} lit=${s?.litRatio}`)
+    check(errs.length === 0, '14 Widescreen Horizon zero console/page errors', errs.slice(0, 3).join(' | '))
+  }
+} catch (err) {
+  failed++
+  console.log(`FAIL wide16x9: ${err?.stack || err?.message || err}`)
+} finally {
+  await wide?.close()
+}
+
+// ---- 4. MOBILE PORTRAIT 390x844 @3x (Classic 8-bit zoom check, non-live) ----
 if (!liveOnly) {
   let mobile3x
   try {
