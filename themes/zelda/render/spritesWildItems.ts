@@ -219,8 +219,7 @@ const itemHat: Rows = [
 ]
 
 // ---------------------------------------------------------------------------
-// THE ECHO, and the seven Sacred Weights (drawn by Codex and cut to 16×16, 2026-11-27): the plain brass weight, and
-// one each with its own band.
+// THE ECHO (drawn by Codex and cut to 16×16, 2026-11-27)
 // ---------------------------------------------------------------------------
 
 const itemEcho: Rows = [
@@ -242,169 +241,9 @@ const itemEcho: Rows = [
   '................',
 ]
 
-const itemWeight: Rows = [
-  '......kkkk......',
-  '.....kyyyYk.....',
-  '....kyykkyYk....',
-  '....kyk..kyk....',
-  '....kyk..kyk....',
-  '.....kykkYk.....',
-  '.....kyyYYk.....',
-  '....kyyyyYYk....',
-  '...kyyyyyYYYk...',
-  '..kyyyyyyyyyyk..',
-  '..kYYYYYYYYYYk..',
-  '..kYYYYYYYYYYk..',
-  '..kYYYYYYYYYYk..',
-  '..kyyyyyyyYYYk..',
-  '..kyyyyyyyYYYk..',
-  '...kkkkkkkkkk...',
-]
-
-const itemWeightMeaning: Rows = [
-  '......kkkk......',
-  '.....kyyyYk.....',
-  '....kyykkyYk....',
-  '....kyk..kyk....',
-  '....kyk..kyk....',
-  '.....kykkYk.....',
-  '.....kyyYYk.....',
-  '....kyyyyYYk....',
-  '...kyyyyyYYYk...',
-  '..kllllllllllk..',
-  '..kLLLLLLLLLLk..',
-  '..kLLLLLLLLLLk..',
-  '..kLLLLLLLLLLk..',
-  '..kyyyyyyyYYYk..',
-  '..kyyyyyyyYYYk..',
-  '...kkkkkkkkkk...',
-]
-
-const itemWeightReasons: Rows = [
-  '......kkkk......',
-  '.....kyyyYk.....',
-  '....kyykkyYk....',
-  '....kyk..kyk....',
-  '....kyk..kyk....',
-  '.....kykkYk.....',
-  '.....kyyYYk.....',
-  '....kyyyyYYk....',
-  '...kyyyyyYYYk...',
-  '..kqqqqqqqqqqk..',
-  '..kCCCCCCCCCCk..',
-  '..kCCCCCCCCCCk..',
-  '..kCCCCCCCCCCk..',
-  '..kyyyyyyyYYYk..',
-  '..kyyyyyyyYYYk..',
-  '...kkkkkkkkkk...',
-]
-
-const itemWeightNo: Rows = [
-  '................',
-  '......kkk.......',
-  '.....kyyyY......',
-  '....kyykkyY.....',
-  '....kyk..kY.....',
-  '....kyk..kY.....',
-  '.....kykkYk.....',
-  '.....kyYYYk.....',
-  '....kyyyyYYk....',
-  '...kyyyyyYYYk...',
-  '...kttttttttk...',
-  '...kTTTTTTTTk...',
-  '...kTTTTTTTTk...',
-  '...kyyyyyyYYk...',
-  '...kyyyyyyYYk...',
-  '...kkkkkkkkkk...',
-]
-
-const itemWeightSurprise: Rows = [
-  '......kkkk......',
-  '.....kYYYnk.....',
-  '....kYYkkYnk....',
-  '....kYk..kYk....',
-  '....kYk..kYk....',
-  '.....kYkknk.....',
-  '.....kYYnnk.....',
-  '....kYYYYnnk....',
-  '...kYYYYYnnnk...',
-  '..keeeeeeeeeek..',
-  '..kyyyyyyyyyyk..',
-  '..kyyyyyyyyyyk..',
-  '..kyyyyyyyyyyk..',
-  '..kYYYYYYYnnnk..',
-  '..kYYYYYYYnnnk..',
-  '...kkkkkkkkkk...',
-]
-
-const itemWeightFingers: Rows = [
-  '......kkkk......',
-  '.....kyyyYk.....',
-  '....kyykkyYk....',
-  '....kyk..kyk....',
-  '....kyk..kyk....',
-  '.....kykkYk.....',
-  '.....kyyYYk.....',
-  '....kyyyyYYk....',
-  '...kyyyyyYYYk...',
-  '..kmmmmmmmmmmk..',
-  '..kppppppppppk..',
-  '..kppppppppppk..',
-  '..kppppppppppk..',
-  '..kyyyyyyyYYYk..',
-  '..kyyyyyyyYYYk..',
-  '...kkkkkkkkkk...',
-]
-
-const itemWeightCredit: Rows = [
-  '......kkkk......',
-  '.....kyyyYk.....',
-  '....kyykkyYk....',
-  '....kyk..kyk....',
-  '....kyk..kyk....',
-  '.....kykkYk.....',
-  '.....kyyYYk.....',
-  '....kyyyyYYk....',
-  '...kyyyyyYYYk...',
-  '..kvvvvvvvvvvk..',
-  '..kVVVVVVVVVVk..',
-  '..kVVVVVVVVVVk..',
-  '..kVVVVVVVVVVk..',
-  '..kyyyyyyyYYYk..',
-  '..kyyyyyyyYYYk..',
-  '...kkkkkkkkkk...',
-]
-
-const itemWeightSources: Rows = [
-  '......kkkk......',
-  '.....kyyyYk.....',
-  '....kyykkyYk....',
-  '....kyk..kyk....',
-  '....kyk..kyk....',
-  '.....kykkYk.....',
-  '.....kyyYYk.....',
-  '....kyyyyYYk....',
-  '...kyyyyyYYYk...',
-  '..krrrrrrrrrrk..',
-  '..kRRRRRRRRRRk..',
-  '..kRRRRRRRRRRk..',
-  '..kRRRRRRRRRRk..',
-  '..kyyyyyyyYYYk..',
-  '..kyyyyyyyYYYk..',
-  '...kkkkkkkkkk...',
-]
-
 export const ITEMS: Record<string, Rows> = {
   item_hook: itemHook, item_arc: itemArc, item_bigbag: itemBigbag, item_waffle: itemWaffle,
   item_shroom: itemShroom, item_tube: itemTube, item_walkie: itemWalkie, item_hat: itemHat,
   item_echo: itemEcho,
-  item_weight: itemWeight,
-  item_weight_meaning: itemWeightMeaning,
-  item_weight_reasons: itemWeightReasons,
-  item_weight_no: itemWeightNo,
-  item_weight_surprise: itemWeightSurprise,
-  item_weight_fingers: itemWeightFingers,
-  item_weight_credit: itemWeightCredit,
-  item_weight_sources: itemWeightSources,
   hook_head_v: hookHeadV, hook_head_h: hookHeadH, hook_link: hookLink,
 }

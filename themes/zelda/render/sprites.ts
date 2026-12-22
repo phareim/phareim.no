@@ -16,13 +16,11 @@ import { PAL as BASE_PAL } from '../../base/pixel/palette'
 import { WILD_RAW } from './spritesWild'
 import { ITEMS_PAGE_ICONS } from './spritesItemsPage'
 import { APAD_RAW } from './spritesPad'
-import { CARRIED_RAW } from './spritesCarried'
 import { BEACH_RAW } from './spritesBeach'
 import { intermediateBlades } from './bladeAngles'
 import { COMBAT_MARK_RAW } from './combatMarks'
 import { FOE_HURT_RAW } from './foeHurtSprites'
 import { WILDLIFE_RAW } from './wildlifeSprites'
-import { FRONTIER_RAW } from './frontierSprites'
 import { WILD_FOES_RAW } from './spritesExpandedFoes'
 import { TREE_RAW } from './tree'
 import { DRAWN_SHAPE, heroFrames } from './heroFrames'
@@ -1611,10 +1609,8 @@ const RAW: Record<string, Rows> = {
   ...WILD_RAW,
   ...BEACH_RAW,
   ...TREE_RAW,
-  ...FRONTIER_RAW,
   ...ITEMS_PAGE_ICONS,
   ...APAD_RAW,
-  ...CARRIED_RAW,
   ...WILD_FOES_RAW,
   // (A dungeon's rows are not spread here: `spritesDungeons.ts`, added when its chunk comes.)
 }

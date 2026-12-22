@@ -39,28 +39,13 @@ export type SfxName =
   | 'reflect' | 'warp' | 'stairs' | 'text' | 'menu' | 'select' | 'error' | 'bossRoar' | 'bossHit'
   | 'bossDie' | 'lowHp' | 'gate'
   // The Wildwood and Project Horizon
-  | 'hook' | 'hookHit' | 'pull' | 'psi' | 'glyph' | 'lever' | 'land' | 'beam' | 'gust' | 'bark'
-  // Relight the Sign: a lumen tube turned in its collar
-  | 'tube'
+  | 'hook' | 'hookHit' | 'pull' | 'psi' | 'glyph' | 'lever' | 'land' | 'gust' | 'bark'
   // The blade's acrobatics and the art (engine/moves.ts): a flip, the comet, the hop, a slip into slow time
   | 'flip' | 'comet' | 'hop' | 'slip'
-  // The Echo Barrow: an echo left on the floor, and the echo's blade
+  // An echo left on the floor, and the echo's blade
   | 'echo' | 'echoCut'
-  // The Steamhouse: a blow refused (the blade's clank, pitched up), and a bath
-  | 'refuse' | 'bath'
-  // The Lighthouse: the storm lamp set down or taken up
-  | 'lamp'
-  // The Late Show: the stomp coming down
+  // The stomp coming down
   | 'stomp'
-  // Act Three: the glass rising (THE LENS)
-  | 'lens'
-  // The Late Show: COPILOT's horn
-  | 'honk'
-  // The Examination: the Duck, and time coming to a stand (the menu's select, lowered)
-  | 'squeak'
-  | 'hush'
-  // The Supply Room: a paper clip's small bright click
-  | 'clip'
   // Expanded hero combat techniques: Heavy Cleave, Parry Riposte, Lance Thrust, Super Whirl, Echo Resonance
   | 'cleave' | 'riposte' | 'lance' | 'superWhirl' | 'resonance'
 
@@ -69,8 +54,6 @@ export type JingleName = 'item' | 'secret' | 'fanfare' | 'heartPiece' | 'gameOve
 export interface ZeldaAudio {
   unlock(): void
   music(track: TrackId | null): void
-  /** The playing track out, quickly, and nothing in its place: the site radio stays parked (a beat's silence). */
-  hush(): void
   sfx(name: SfxName): void
   jingle(name: JingleName): void
   pause(on: boolean): void
@@ -2863,46 +2846,11 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       nz({ dur: 0.15, vol: 0.26, f: 660, to: 2800, q: 1.6, at: 0.02 })
       tone({ f: 465, to: 825, dur: 0.08, vol: 0.05, at: 0.02, verb: true })
     },
-    // A paper clip: two small dry clicks of wire.
-    clip() {
-      nz({ dur: 0.025, vol: 0.22, type: 'highpass', f: 6000 })
-      tone({ f: 2637, to: 2350, dur: 0.035, type: 'triangle', vol: 0.12 })
-      tone({ f: 3520, dur: 0.045, type: 'triangle', vol: 0.09, at: 0.055 })
-    },
-    // THE NO: the clank, a step higher and with a gold ring after it.
-    refuse() {
-      tone({ f: 2093, dur: 0.12, vol: 0.14 })
-      tone({ f: 2794, dur: 0.1, type: 'triangle', vol: 0.12 })
-      tone({ f: 3136, dur: 0.18, type: 'sine', vol: 0.08, at: 0.06, verb: true })
-      nz({ dur: 0.04, vol: 0.18, type: 'highpass', f: 5500 })
-    },
-    // A bath: a soft rising wash, the way a warm room closes round you.
-    bath() {
-      nz({ dur: 0.7, vol: 0.2, f: 500, to: 2400, q: 0.7 })
-      ;[523, 659, 784].forEach((f, i) => tone({ f, dur: 0.3, type: 'sine', vol: 0.1, at: 0.1 + i * 0.12, verb: true }))
-    },
-    // The storm lamp: a glass chime, and a warm tone under it.
-    lamp() {
-      tone({ f: 1320, to: 1760, dur: 0.09, type: 'sine', vol: 0.12, verb: true })
-      tone({ f: 330, to: 440, dur: 0.16, type: 'triangle', vol: 0.12 })
-    },
     // The stomp: a thud, and a blip rising off it.
     stomp() {
       tone({ f: 170, to: 42, dur: 0.18, type: 'sine', vol: 0.5 })
       nz({ dur: 0.1, vol: 0.3, type: 'lowpass', f: 520 })
       tone({ f: 320, to: 960, dur: 0.13, vol: 0.09, at: 0.04 })
-    },
-    // The glass rises: one soft note and its fifth, high and thin.
-    lens() {
-      tone({ f: 1760, to: 1865, dur: 0.22, type: 'sine', vol: 0.09, verb: true })
-      tone({ f: 2637, dur: 0.18, type: 'sine', vol: 0.04, at: 0.07, verb: true })
-    },
-    // COPILOT's horn: two blasts of a car's two-note horn.
-    honk() {
-      for (const at of [0, 0.2]) {
-        tone({ f: 349, dur: 0.14, vol: 0.13, at })
-        tone({ f: 440, dur: 0.14, vol: 0.13, at })
-      }
     },
     // An echo left: a call, and the call coming back softer.
     echo() {
@@ -3087,17 +3035,6 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       tone({ f: 990, dur: 0.04, vol: 0.12 })
       tone({ f: 1320, dur: 0.06, vol: 0.1, at: 0.04 })
     },
-    // Time stands: the select, an octave and more down.
-    hush() {
-      tone({ f: 396, dur: 0.07, vol: 0.14 })
-      tone({ f: 528, to: 500, dur: 0.12, vol: 0.12, at: 0.07 })
-    },
-    // THE DUCK: a rubber squeak, up and short, and a breath of air after it.
-    squeak() {
-      tone({ f: 880, to: 1560, dur: 0.08, type: 'triangle', vol: 0.18 })
-      tone({ f: 1500, to: 1180, dur: 0.07, type: 'triangle', vol: 0.12, at: 0.09 })
-      nz({ dur: 0.05, vol: 0.08, type: 'highpass', f: 4200, at: 0.09 })
-    },
     error() {
       tone({ f: 110, dur: 0.18, vol: 0.2 })
       tone({ f: 116, dur: 0.18, vol: 0.16 })
@@ -3218,24 +3155,11 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       tone({ f: 100, to: 240, dur: 0.95, type: 'square', vol: 0.05, attack: 0.35, at: 0.14, lp: 1400 })
       ;[0.55, 0.68, 0.74, 0.9].forEach(at => nz({ dur: 0.025, vol: 0.14, type: 'highpass', f: 5000, at }))
     },
-    tube() {
-      // A glass tube turned a quarter in its brass collar: a clink, a click, the gas sighing along it.
-      tone({ f: 2093, dur: 0.14, type: 'sine', vol: 0.09, verb: true })
-      tone({ f: 3136, dur: 0.06, type: 'triangle', vol: 0.04, at: 0.012 })
-      nz({ dur: 0.07, vol: 0.2, type: 'lowpass', f: 900 })
-      nz({ dur: 0.32, vol: 0.05, type: 'highpass', f: 4200, at: 0.05 })
-    },
     land() {
       tone({ f: 140, to: 45, dur: 0.22, type: 'sine', vol: 0.5 })
       nz({ dur: 0.16, vol: 0.35, type: 'lowpass', f: 420 })
       tone({ f: 220, to: 110, dur: 0.06, type: 'triangle', vol: 0.12 })
       nz({ dur: 0.12, vol: 0.07, f: 1800, q: 1, at: 0.03 })
-    },
-    beam() {
-      tone({ f: 1760, to: 2640, dur: 0.09, type: 'triangle', vol: 0.12 })
-      tone({ f: 2400, to: 1200, dur: 0.2, type: 'square', vol: 0.08, lp: 6000 })
-      tone({ f: 3520, dur: 0.24, type: 'sine', vol: 0.08, at: 0.02, verb: true })
-      nz({ dur: 0.12, vol: 0.12, type: 'highpass', f: 5500 })
     },
     flip() {
       nz({ dur: 0.26, vol: 0.32, f: 500, to: 2600, q: 1.1 })
@@ -3415,9 +3339,6 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       ensureTimer()
     },
 
-    hush() {
-      if (current) { fadeOut(current, 0.25); current = null }
-    },
 
     sfx(name) {
       if (!ac || muted) return

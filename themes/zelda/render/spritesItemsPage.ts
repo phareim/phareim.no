@@ -1,27 +1,8 @@
 /**
- * Icons for the menu's ITEMS page (`itemsPage.ts`), 16×16 in the shared palette: the treasures that need no slot
- * (THE NO, THE STOMP, THE LENS: nothing grants them yet) and the seven Sacred Weights, each with its own band.
- * Drawn by Codex from the game's own references and cut to the grid; six of the Weights are the plain one recoloured.
+ * Icons for the menu's ITEMS page (`itemsPage.ts`), 16×16 in the shared palette: the treasures that need no
+ * slot, drawn by Codex from the game's own references and cut to the grid.
  */
 export const ITEMS_PAGE_ICONS: Record<string, string[]> = {
-  item_no: [
-    '......kkkk......',
-    '....kkWWWWkk....',
-    '...kWWkhhgWWk...',
-    '..kWkpppppkkWk..',
-    '.kWkppppppppkWk.',
-    '.WkppppppppppWk.',
-    'kWkkkkkkkkkkkkW.',
-    'kWwwwwwwwwwwwkW.',
-    'kWwwwwwwwwwwwkW.',
-    'kWkkkkkkkkkkkkW.',
-    'kWkppppppppVVWk.',
-    '.kWppppppVVVkWk.',
-    '.kWWkpppVVVkWk..',
-    '..kWWkVVVkkWk...',
-    '...kkWWWWWkk....',
-    '.....kkkkk......',
-  ],
   item_stomp: [
     '...kk...........',
     '..kck...........',
@@ -39,23 +20,5 @@ export const ITEMS_PAGE_ICONS: Record<string, string[]> = {
     '...kVVVVVVVVVVVk',
     '...kWWWWWWWkWWWk',
     '...kkkkkkkk.kkkk',
-  ],
-  item_lens: [
-    '....kkkkkkk.....',
-    '....kyyyyyyk....',
-    '...kykkcckyyk...',
-    '..kyycwwcccykk..',
-    '..kykcwwccckyk..',
-    '..kykcccccckYk..',
-    '..kykcccccckYk..',
-    '...kyccccccYk...',
-    '...kyykcckYYk...',
-    '....kyyyYYkk....',
-    '.....kyyYk......',
-    '......kyYk......',
-    '......kyYk......',
-    '......kyYk......',
-    '......kkkk......',
-    '................',
   ],
 }

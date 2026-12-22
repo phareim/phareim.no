@@ -1,11 +1,4 @@
-/**
- * Compact 16×16 classic pixel art for the 18 new wild monster species (`engine/wildFoes.ts`),
- * plus canonical classic aliases (`mower_*`, `flamingo_*`, `mailbox_*`, `beetle_*`, `cactus_*`, etc.)
- * for the 9 promoted frontier species so Classic view and the Monster Book always match Isometric
- * view's 2× Nano Banana 3 packs (`monsters-wild` & `frontier-foes`).
- */
-import { FRONTIER_RAW } from './frontierSprites'
-import { CARRIED_RAW } from './spritesCarried'
+/** The wild foes' pictures (`engine/wildFoes.ts`), 16×16: one mask a kind, painted in its four poses. */
 
 type Mask = readonly string[]
 
@@ -94,90 +87,6 @@ const WILD_MASKS: Record<string, Mask> = {
     '...c.c.c...',
     '....ccc....',
   ],
-  // Moss Trollkin: hulking stone-and-moss hill troll with wooden club
-  trollkin: [
-    '..fffffff..',
-    '.fFFxxxFFf.',
-    '.fxxpxpxxf.',
-    'n.xxxxxxx.n',
-    'nnxXXXXXxn.',
-    'n.xXXXXXx..',
-    '..xXX.XXx..',
-    '..XX...XX..',
-    '..kk...kk..',
-  ],
-  // Fell Tusse: tufted grassy hill sprite with glowing yellow eyes & pointy cap
-  tusse: [
-    '.....r.....',
-    '....rrr....',
-    '...rRRRr...',
-    '..ffyyyff..',
-    '.fFFkykFFf.',
-    '.fFFFFFFFf.',
-    '..fn...nf..',
-    '..nn...nn..',
-    '...........',
-  ],
-  // Fjord Skater: sleek ice-crystal beetle skating on cyan blades
-  skater: [
-    '....ccc....',
-    '...cqqqc...',
-    '..cqwkwqc..',
-    '.cbqqqqqbc.',
-    '.cBBBBBBBc.',
-    '..cBBBBBcc.',
-    '.c..c.c..c.',
-    'cccc...cccc',
-    '...........',
-  ],
-  // Burstcap: spotted magenta-and-lime volatile mushroom walker
-  burstcap: [
-    '..ppppppp..',
-    '.ppwpppwpp.',
-    'pppppwwpppp',
-    'PPPPPPPPPPP',
-    '..ksssssk..',
-    '..ksKsKsk..',
-    '..ksssssk..',
-    '...k...k...',
-    '..kk...kk..',
-  ],
-  // Spore Puffball: bulbous neon-lime & violet fungal mortar with glowing crown vent
-  puffball: [
-    '...ll.ll...',
-    '..lLLLLLl..',
-    '.lLLvvvLLl.',
-    'lLLvvpvvLLl',
-    'lLLvvvvvLLl',
-    '.lLLLLLLLl.',
-    '..lVVVVVl..',
-    '..VV...VV..',
-    '...........',
-  ],
-  // Dune Burrower: segmented golden-ochre sand worm with snapping pink mandibles
-  burrower: [
-    '..p.....p..',
-    '.ppyyyyypp.',
-    '..yYkykYy..',
-    '..yYYYYYy..',
-    '.yYyyyyyYy.',
-    '.yYYYYYYYy.',
-    '..yYyyyYy..',
-    '...yYYYy...',
-    '....yyy....',
-  ],
-  // Ore Mimic: jagged pink/cyan crystal cluster concealing hungry gold eyes & teeth
-  oremimic: [
-    '....p.c....',
-    '...pp.cc...',
-    '..pppccc...',
-    '.pPPwwwCCc.',
-    'pPPykwkyCCc',
-    'pPPwwwwwCCc',
-    '.pPPgggCCc.',
-    '..GG...GG..',
-    '...........',
-  ],
   // Glow Floater: translucent cyan-magenta cave jellyfish with trailing shock tendrils
   floater: [
     '...ccccc...',
@@ -189,42 +98,6 @@ const WILD_MASKS: Record<string, Mask> = {
     '.p..c.c..p.',
     '..p.c.p.c..',
     '....p.p....',
-  ],
-  // Stage Heckler: floating velvet opera-mask phantom with gold lorgnette glasses
-  heckler: [
-    '...yyyyy...',
-    '..ywKyKwy..',
-    '.ywwKyywwy.',
-    '.ywwwwwwwy.',
-    '..wRRRRRw..',
-    '..RwwwwwR..',
-    '...RRRRR...',
-    '..R..R..R..',
-    '...........',
-  ],
-  // Rail Crawler: neon-lime armoured side-view hopper with coiled spring legs
-  crawler: [
-    '....lll....',
-    '..llLLLll..',
-    '.lLLkpkLLl.',
-    '.lLLLLLLLl.',
-    '..GGGGGGG..',
-    '.G..G.G..G.',
-    'G...G.G...G',
-    '....k.k....',
-    '...........',
-  ],
-  // Rafter Swooper: wide-winged crimson & violet cave bat perched upside down or diving
-  swooper: [
-    'v.........v',
-    'vv..ppp..vv',
-    'vvvppKppvvv',
-    '.vvpppppvv.',
-    '..vVVVVVv..',
-    '...VVyVV...',
-    '....VVV....',
-    '....k.k....',
-    '...........',
   ],
 }
 
@@ -272,25 +145,3 @@ for (const [kind, mask] of Object.entries(WILD_MASKS)) {
   WILD_FOES_RAW[`${kind}_tell`] = paintWild(mask, 'tell')
   WILD_FOES_RAW[`${kind}_hurt`] = paintWild(mask, 'hurt')
 }
-
-// Canonical classic sprite aliases for the 9 promoted frontier species so both Classic view & Monster Book resolve cleanly.
-const FRONTIER_ALIASES: Record<string, { src: string; tell?: string; flip?: string }> = {
-  draug: { src: 'draug' },
-  nokk: { src: 'nokk', tell: 'nokk_risen' },
-  stonebird: { src: 'stonebird', tell: 'stonebird_fly_0' },
-  mower: { src: 'mowermob' },
-  flamingo: { src: 'flamingomob' },
-  mailbox: { src: 'mailboxmob' },
-  beetle: { src: 'timberbeetle', flip: 'timberbeetle_flip' },
-  orehopper: { src: 'orehopper' },
-}
-
-for (const [kind, info] of Object.entries(FRONTIER_ALIASES)) {
-  WILD_FOES_RAW[`${kind}_0`] = FRONTIER_RAW[`${info.src}_down_0`]!
-  WILD_FOES_RAW[`${kind}_1`] = FRONTIER_RAW[`${info.src}_down_1`]!
-  WILD_FOES_RAW[`${kind}_tell`] = FRONTIER_RAW[info.tell ?? `${info.src}_down_1`]!
-  WILD_FOES_RAW[`${kind}_hurt`] = FRONTIER_RAW[`${info.src}_hurt`]!
-  if (info.flip) WILD_FOES_RAW[`${kind}_flip`] = FRONTIER_RAW[info.flip]!
-}
-WILD_FOES_RAW.cactus_0 = CARRIED_RAW.cactus_walk_0!
-WILD_FOES_RAW.cactus_1 = CARRIED_RAW.cactus_walk_1!

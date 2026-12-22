@@ -387,7 +387,7 @@ describe('the lands', () => {
     const imports = file => esbuild.buildSync({ ...opts, entryPoints: [file] }).metafile.inputs[file].imports.map(i => i.path)
     const modules = imports('world/dungeons.ts')
     const rows = ['render/spritesDungeons.ts', ...imports('render/spritesDungeons.ts')]
-    assert.ok(modules.length && rows.length > 1, 'world/dungeons.ts imports no dungeon, or render/spritesDungeons.ts no rows')
+    assert.ok(modules.length, 'world/dungeons.ts imports no dungeon')
     const site = split(`export * from './world/core'; export * from './dungeonLoad'; export * from './render/renderer'; export { default as paperView } from './render/paper/view'`)
     for (const build of [table, site]) {
       const [onHome, onLater] = [build.held(build.home), build.held(build.later)]
@@ -396,7 +396,7 @@ describe('the lands', () => {
         assert.ok(onLater.has(m), `${m} is not in the dungeons' chunk`)
       }
     }
-    // (2026-12-22: 27,610 B on `/`, after the seven lands were parked; 39,554 B in the chunk, nearly all of it pictures.
+    // (2026-12-22: 25,249 B on `/`, after the seven lands and their code were parked; 314 B in the chunk, one stub room.
     // The chunk may grow: it is fetched at a dungeon's door, never on `/`. docs/site.md, "What `/` costs".)
     assert.ok(now <= 45_000, `the world on / is ${now} B gzipped`)
     assert.ok(table.later.length > 0 && chunk <= 58_000, `the dungeons' chunk is ${chunk} B gzipped, in ${table.later.length} files`)
