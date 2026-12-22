@@ -25,10 +25,11 @@ import {
   renderCorner, stampCap, stampCassette, stampChain, stampPlate, sunPhase, TURN_STEPS, type CornerPicture, type PinName,
 } from './corner'
 import {
-  CHART_ART, chartInks, chartLayer, chartMarks, chartNight, chartPixels, chartTally, dimInk, drawChartMarks, hasChart,
+  chartInks, chartLayer, chartMarks, chartNight, chartPixels, chartTally, dimInk, drawChartMarks, hasChart,
   HERO_BODY, HERO_CORE, landPasses, nightLevel, stampMark, tileRank, MARK_ART, MARK_INKS, WORLD_SHORT,
   type Box, type ChartMark, type ChartView, type MarkInks,
 } from './worldMap'
+import { chartArt } from './pics'
 
 type G = CanvasRenderingContext2D
 
@@ -80,7 +81,7 @@ export function areaSpot(world: World, s: GameState, a: Area): { x: number; y: n
   const mx = Math.floor(a.x + a.w / 2)
   const my = Math.floor(a.y + a.h / 2)
   if (seen(mx, my)) {
-    const pin = CHART_ART[s.map.id]?.pins[a.name]
+    const pin = chartArt(s.map.id)?.pins[a.name]
     return pin && seen(...pin) ? { x: pin[0], y: pin[1] } : { x: mx, y: my }
   }
   if (s.area !== a.name) return null

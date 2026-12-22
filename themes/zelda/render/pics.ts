@@ -9,6 +9,7 @@
  * paper one included (it takes the drawing and stands it up as a card), so draw upright and never ask which view it is.
  */
 import type { Enemy, EnemyKind, GameState, NpcLook, Rect } from '../types'
+import type { ChartArt } from './chartPaper'
 import type { Ink, SideKit } from './side'
 import type { Light } from './tiles'
 
@@ -89,6 +90,13 @@ const SCENES = new Map<string, SideScene>()
 export const sideScene = (map: string): SideScene | undefined => SCENES.get(map)
 export function addSideScenes(more: Record<string, SideScene>) {
   for (const [k, v] of Object.entries(more)) SCENES.set(k, v)
+}
+
+/** The maps charted in materials of their own (`worldMap.ts`), over their look's table, which keeps the fog, the ghost and the tab. */
+const CHARTS = new Map<string, ChartArt>()
+export const chartArt = (map: string): ChartArt | undefined => CHARTS.get(map)
+export function addChartArt(more: Record<string, ChartArt>) {
+  for (const [k, v] of Object.entries(more)) CHARTS.set(k, v)
 }
 
 /** One frame of the ending: the named picture (`FinaleStep.picture`), and how long it has stood. */

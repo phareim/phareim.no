@@ -179,7 +179,7 @@ export const OVERWORLD: MapDef = {
           'MOSSA: A FOUR HUNDRED YEAR OLD SORCERER WHO WEARS PEOPLE.',
           'BO: ...THAT IS EXTRA.',
         ],
-        cast: [{ look: 'alma', dx: -1.5, dy: 0.2, dir: 'right' }, { look: 'mossa19', dx: -2.3, dy: 1, dir: 'right' }, { look: 'driver', dx: 1.3, dy: 0.9, dir: 'left' }],
+        cast: [{ look: 'alma', dx: -1.5, dy: 0.2, dir: 'right' }, { look: 'mossa19', dx: -1.9, dy: 1.9, dir: 'right' }, { look: 'driver', dx: 1.3, dy: 0.9, dir: 'left' }],
       },
     },
     // The bomb bag lies just south of here, and may be found before the blade: the warden keeps the gate till then.

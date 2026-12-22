@@ -64,7 +64,9 @@ The Paperwood's own rules, for any map (`types.ts` has each field; `world/valida
   loads (`dungeonChunk.ts`); its numbers are in `engine/spawn.ts`, its page in `bestiary.ts`. A boss may stop for a few
   lines (`beat`, `engine/beats.ts`) and let the room's past go round on a clock (`startReel`, `reelGhost`).
 - A room's `hush` is a flag: near silence until it is set. `TrackDef.parts` and `music.ts` say which of a track's four
-  voices are heard.
+  voices are heard, and what is far off behind them (`SectionDef.far`).
+- A map may be charted in materials of its own (`ChartArt`, added with the chunk: `addChartArt` in `render/pics.ts`), over its look's inks.
+- `World.lunaStays` names maps Luna does not follow into, and what she says at the way down.
 
 ## How the lands speak
 
@@ -96,5 +98,7 @@ map stays too (`World.parked`). Only the frontier's own tiles, dig & build's mat
   come, and a chunk that fails: `tests/zelda-dungeon-chunk.test.mjs`. Old saves: `tests/zelda-old-saves.test.mjs`.
   Every chest, key, locked door and gate reachable in some order: `tests/zelda-reach.test.mjs`.
 - The Paperwood walked from either gate to the ending, its tapes, its decks, its saves: `tests/zelda-paperwood.test.mjs`.
+  What the old places say of it, and that no order of things loses an old gift: `tests/zelda-old-places.test.mjs`. A person
+  with something to give who gets a new line gets a row there.
 - `node scripts/world-lab/map-png.mjs <out.png> <map>|atlas`: a whole map, or the whole grid, as a picture
   (`scripts/world-lab/README.md`), and the game's own picture of any spot, desktop and phone.

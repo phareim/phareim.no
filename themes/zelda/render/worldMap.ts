@@ -12,7 +12,7 @@ import { cellIndex, condMet, mapDef, mapInfo, type MapInfo } from '../engine/map
 import { charted, seenTile } from '../engine/explore'
 import { DAY } from '../engine/day'
 import { TILE_INFO, blockUp, isTileChar, isViewBlock } from '../world/tiles'
-import { PAPER_CHART, type ChartArt } from './chartPaper'
+import { chartArt } from './pics'
 
 // ---- the corner's chart (render/corner.ts): the land's own inks, the fog, the marks ------------------------
 
@@ -103,9 +103,6 @@ export function chartLook(def: Pick<MapDef, 'look' | 'kind'>): string {
 export function chartInks(def: Pick<MapDef, 'look' | 'kind'>): ChartInks {
   return CHART_INKS[chartLook(def)]!
 }
-
-/** The maps drawn in materials of their own, over their look's table (which keeps the fog, the ghost and the tab). */
-export const CHART_ART: Readonly<Record<string, ChartArt>> = /* @__PURE__ */ Object.freeze({ paperwood: PAPER_CHART })
 
 /** An ink's lightness, 0 to 1. */
 function lumaOf(hex: string): number {
@@ -215,7 +212,7 @@ export interface ChartPaint {
   night?: 0 | 1 | 2
   /** The view the chart is drawn in (`GameState.view`; default 'iso', as a game opens): which view blocks are wall. */
   view?: ViewSide
-  /** What has happened (`CHART_ART` draws a land whose story is over otherwise). */
+  /** What has happened (`chartArt` draws a land whose story is over otherwise). */
   flags?: GameState['flags']
 }
 
@@ -237,7 +234,7 @@ export function chartPixels(info: MapInfo, tiles: readonly TileChar[], terrain: 
     return true
   }
   const outline = (o.ghost ?? true) && info.def.kind === 'overworld'
-  const art = CHART_ART[info.def.id]
+  const art = chartArt(info.def.id)
   const how = { iso: o.view !== 'flat', done: !!art && o.flags?.[art.done] === true, at: (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? null : tiles[y * w + x]!) }
   const night = o.night ?? 0
   const dimmed = new Map<string, string>()
@@ -296,7 +293,7 @@ const layers = /* @__PURE__ */ new WeakMap<GameState['map'], { key: string; laye
 /** The current map's chart, made again only when its tiles, the view, what has been seen of it or the hour's level change. */
 export function chartLayer(world: World, s: GameState): ChartLayer {
   const night = chartNight(world, s)
-  const key = `${s.map.id}|${s.map.version}|${s.view}|${s.explored?.[s.map.id] ?? ''}|${night}|${s.flags[CHART_ART[s.map.id]?.done ?? ''] === true}`
+  const key = `${s.map.id}|${s.map.version}|${s.view}|${s.explored?.[s.map.id] ?? ''}|${night}|${s.flags[chartArt(s.map.id)?.done ?? ''] === true}`
   const hit = layers.get(s.map)
   if (hit?.key === key) return hit.layer
   const layer = buildChart(world, s, true, night)
