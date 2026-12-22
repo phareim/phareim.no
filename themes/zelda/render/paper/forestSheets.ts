@@ -17,13 +17,13 @@ import { GLOW_STEPS, glowInk, INK, SHEETS, Sheet, sheetInk } from './forestInk'
 export const PX = 16
 
 /** Height of each sheet over the ground, in tiles. */
-export const SHEET_Y: readonly number[] = [0.1, 0.72, 1.16, 1.56, 1.92]
+export const SHEET_Y: readonly number[] = [0.1, 0.66, 1.06, 1.42, 1.74, 2.02]
 /** How far in from open ground each sheet begins, in pixels. */
-const INSET: readonly number[] = [0, 11, 25, 43, 64]
+const INSET: readonly number[] = [0, 9, 20, 33, 48, 66]
 /** Smallest and largest leaf clump of each sheet, in pixels. */
-const CLUMP: ReadonlyArray<readonly [number, number]> = [[4, 6], [5, 8], [6, 10], [7, 12], [8, 13]]
+const CLUMP: ReadonlyArray<readonly [number, number]> = [[4, 6], [6, 8], [7, 10], [8, 12], [9, 13], [10, 14]]
 /** How much each sheet's edge wanders. */
-const WANDER: readonly number[] = [0, 3, 6, 9, 12]
+const WANDER: readonly number[] = [0, 2, 4, 7, 9, 12]
 
 /** Deterministic hash, 0..1. */
 export function rnd(x: number, y: number, salt = 0): number {
@@ -138,7 +138,7 @@ export function readWood(cols: number, rows: number, isTree: (col: number, row: 
     edt1(f, w, d, v, z)
     for (let x = 0; x < w; x++) g[y * w + x] = Math.min(400, Math.sqrt(d[x]!) * STEP - STEP / 2)
   }
-  const plain = (px: number, py: number): number => {
+  const read = (q: Float32Array) => (px: number, py: number): number => {
     const gx = Math.max(0, Math.min(w - 1.001, px / STEP + PAD * per - 0.5))
     const gy = Math.max(0, Math.min(h - 1.001, py / STEP + PAD * per - 0.5))
     const x0 = Math.floor(gx)
@@ -146,8 +146,9 @@ export function readWood(cols: number, rows: number, isTree: (col: number, row: 
     const u = gx - x0
     const t = gy - y0
     const i = y0 * w + x0
-    return (g[i]! * (1 - u) + g[i + 1]! * u) * (1 - t) + (g[i + w]! * (1 - u) + g[i + w + 1]! * u) * t
+    return (q[i]! * (1 - u) + q[i + 1]! * u) * (1 - t) + (q[i + w]! * (1 - u) + q[i + w + 1]! * u) * t
   }
+  const plain = read(g)
 
   // Hollows: at most one to a patch of 9 × 7 tiles, where the wood is deep enough to have an inside.
   const hollows: Hollow[] = []
@@ -157,30 +158,27 @@ export function readWood(cols: number, rows: number, isTree: (col: number, row: 
       const y = (gy * 7 + 1.5 + rnd(gx, gy, 52) * 4) * PX
       if (rnd(gx, gy, 53) > 0.7 || x >= cols * PX || y >= rows * PX || plain(x, y) < 44) continue
       const k = rnd(gx, gy, 54)
-      hollows.push({ x: Math.round(x), y: Math.round(y), hue: k < 0.42 ? 0 : k < 0.78 ? 1 : 2, r: 7 + Math.floor(rnd(gx, gy, 55) * 4) })
+      hollows.push({ x: Math.round(x), y: Math.round(y), hue: k < 0.42 ? 0 : k < 0.78 ? 1 : 2, r: 11 + Math.floor(rnd(gx, gy, 55) * 5) })
     }
   }
-  const spots = clear.filter(([x, y]) => is(x, y)).map(([x, y]) => [(x + 0.5) * PX, (y + 0.5) * PX] as const)
 
-  const depth = (px: number, py: number): number => {
-    let q = plain(px, py)
-    if (q <= 6) return q
-    for (let i = 0; i < hollows.length; i++) {
-      const o = hollows[i]!
-      const dx = px - o.x
-      const dy = (py - o.y) * 1.15
-      const r2 = dx * dx + dy * dy
-      if (r2 < 3600) q = Math.min(q, 7 + Math.max(0, Math.sqrt(r2) - o.r) * 1.7)
+  // The hollows and the kept-clear spots, pressed into a second field.
+  const dug = g.slice()
+  const press = (cx: number, cy: number, reach: number, at: (dx: number, dy: number) => number) => {
+    const x0 = Math.max(0, Math.floor((cx - reach) / STEP) + PAD * per)
+    const x1 = Math.min(w - 1, Math.ceil((cx + reach) / STEP) + PAD * per)
+    const y0 = Math.max(0, Math.floor((cy - reach) / STEP) + PAD * per)
+    const y1 = Math.min(h - 1, Math.ceil((cy + reach) / STEP) + PAD * per)
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const q = dug[y * w + x]!
+        if (q > 6) dug[y * w + x] = Math.min(q, 7 + Math.max(0, at((x - PAD * per + 0.5) * STEP - cx, (y - PAD * per + 0.5) * STEP - cy)))
+      }
     }
-    for (let i = 0; i < spots.length; i++) {
-      const s = spots[i]!
-      const dx = px - s[0]
-      const dy = py - s[1]
-      const r2 = dx * dx + dy * dy
-      if (r2 < 1600) q = Math.min(q, 7 + Math.max(0, Math.sqrt(r2) - 9) * 1.3)
-    }
-    return q
   }
+  for (const o of hollows) press(o.x, o.y, 60, (dx, dy) => (Math.hypot(dx, dy * 1.15) - o.r) * 1.35)
+  for (const [x, y] of clear) if (is(x, y)) press((x + 0.5) * PX, (y + 0.5) * PX, 40, (dx, dy) => (Math.hypot(dx, dy) - 9) * 1.3)
+  const depth = read(dug)
 
   return {
     cols, rows, is, depth, plain, hollows,
@@ -202,14 +200,14 @@ const STENCILS: ReadonlyArray<readonly string[]> = [
   ['#..#..#', '#..#..#', '#..#..#', '#######', '...#...', '...#...'], // a fern, or a fork
 ]
 
-interface Cut { x: number; y: number; w: number; h: number; rows: readonly string[]; hue: number; sheet: number }
+interface Cut { x: number; y: number; w: number; h: number; rows: readonly string[]; sheet: number }
 
 /** The shapes cut from the wood's roof: one at most to a patch of 4 × 4 tiles, only in a sheet that is the topmost there. */
 export function cutsIn(wood: Wood): Cut[] {
   const out: Cut[] = []
   for (let gy = 0; gy * 4 < wood.rows; gy++) {
     for (let gx = 0; gx * 4 < wood.cols; gx++) {
-      if (rnd(gx, gy, 61) > 0.5) continue
+      if (rnd(gx, gy, 61) > 0.62) continue
       const x = Math.round((gx * 4 + 0.8 + rnd(gx, gy, 62) * 2.4) * PX)
       const y = Math.round((gy * 4 + 0.8 + rnd(gx, gy, 63) * 2.4) * PX)
       if (x >= wood.cols * PX || y >= wood.rows * PX) continue
@@ -219,15 +217,14 @@ export function cutsIn(wood: Wood): Cut[] {
       let least = 1e9
       let most = -1e9
       for (const [ox, oy] of [[-w, -h], [w, -h], [0, 0], [-w, h], [w, h]] as const) {
-        const q = wood.depth(x + ox, y + oy)
+        const q = wood.depth(x + ox * 0.6, y + oy * 0.6)
         least = Math.min(least, q)
         most = Math.max(most, q)
       }
       for (let i = SHEETS - 1; i >= 2; i--) {
-        if (least < INSET[i]! + 11) continue
-        if (i + 1 < SHEETS && most > INSET[i + 1]! - 5) break
-        const k = drift(x, y, 190, 72)
-        out.push({ x: x - (w >> 1), y: y - (h >> 1), w, h, rows, hue: k < 0.46 ? 0 : k < 0.62 ? 2 : 1, sheet: i })
+        if (least < INSET[i]! + 7) continue
+        if (i + 1 < SHEETS && most > INSET[i + 1]! + 7) break
+        out.push({ x: x - (w >> 1), y: y - (h >> 1), w, h, rows, sheet: i })
         break
       }
     }
@@ -269,6 +266,66 @@ function nearTo(mask: Uint8Array, want: number, n: number, out: Uint8Array): voi
   for (let i = 0; i < total; i++) out[i] = Math.round(out[i]! / 3)
 }
 
+/** Is the wood deep enough for a sheet's body somewhere within `r` of here? */
+function holds(wood: Wood, x: number, y: number, r: number, body: number): boolean {
+  for (let i = 0; i < 8; i++) if (wood.depth(x + Math.cos(i * 0.785) * r, y + Math.sin(i * 0.785) * r) >= body) return true
+  return false
+}
+
+/** Lay one sheet into `m`: the body of it, and the leaf clumps that make its edge. False if there is none here. */
+function stamp(wood: Wood, depth: Float32Array, n: number, ox: number, oy: number, salt: number, inset: number, rMin: number, rMax: number, wander: number, over: number, m: Uint8Array): boolean {
+  let any = false
+  const wob = (x: number, y: number) => wander ? (drift(x, y, 58, 11 + salt % 20) * 2 - 1) * wander : 0
+  const body = inset + rMax * 0.86
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const q = depth[y * n + x]!
+      if (q < body - wander) continue
+      if (q >= body + wander || q + wob(ox + x, oy + y) >= body) { m[y * n + x] = 1; any = true }
+    }
+  }
+  // The clumps stand in a line along the edge, near enough a radius and a half apart, so each shows as a lobe.
+  const gap = salt === 0 ? 5 : Math.max(5, Math.round(rMin * 0.8))
+  const reach = rMax * 3
+  const line: Array<{ x: number; y: number; r: number; k: number; turn: number }> = []
+  for (let gy = Math.floor((oy - reach) / gap); gy * gap < oy + n + reach; gy++) {
+    for (let gx = Math.floor((ox - reach) / gap); gx * gap < ox + n + reach; gx++) {
+      const x = gx * gap + Math.floor(rnd(gx, gy, 121 + salt) * gap)
+      const y = gy * gap + Math.floor(rnd(gx, gy, 151 + salt) * gap)
+      const r = rMin + rnd(gx, gy, 181 + salt) * (rMax - rMin)
+      const lie = wood.depth(x, y) + wob(x, y) - inset - r
+      if (lie < -over || lie > (salt === 0 ? 6 : 4)) continue
+      line.push({ x, y, r, k: rnd(gx, gy, 241 + salt), turn: rnd(gx, gy, 211) })
+    }
+  }
+  for (const c of line) {
+    if (salt !== 0 && line.some(o => o.k > c.k && (o.x - c.x) ** 2 + (o.y - c.y) ** 2 < (c.r * 1.12) ** 2)) continue
+    // A clump with no sheet behind it would be a lone button on the litter.
+    if (salt !== 0 && !holds(wood, c.x, c.y, c.r + 4, body)) continue
+    if (c.x + c.r < ox || c.y + c.r < oy || c.x - c.r > ox + n || c.y - c.r > oy + n) continue
+    any = true
+    // A spruce from above is a star.
+    const star = salt > 0 && spruceland(c.x, c.y) && !wood.hollows.some(o => Math.hypot(o.x - c.x, o.y - c.y) < 60)
+    const ri = Math.ceil(c.r)
+    for (let y = -ri; y <= ri; y++) {
+      const my = c.y + y - oy
+      if (my < 0 || my >= n) continue
+      for (let x = -ri; x <= ri; x++) {
+        const mx = c.x + x - ox
+        if (mx < 0 || mx >= n) continue
+        const d2 = x * x + y * y
+        if (d2 > c.r * c.r + 0.6) continue
+        if (star && d2 > c.r * c.r * 0.3) {
+          const a = (((Math.atan2(y, x) / 6.283 + c.turn) * 7) % 1 + 1) % 1
+          if (Math.sqrt(d2) > c.r * (0.66 + 0.38 * Math.abs(a * 2 - 1))) continue
+        }
+        m[my * n + mx] = 1
+      }
+    }
+  }
+  return any
+}
+
 export interface SheetStyle { lit: number; hues: readonly [number, number, number] }
 
 /** Print every visible block of the wood in the `size` × `size` tiles from (col0, row0). */
@@ -279,6 +336,7 @@ export function printSheets(wood: Wood, cuts: readonly Cut[], style: SheetStyle,
   const oy = row0 * PX - EDGE
   const masks: Uint8Array[] = []
   const used: boolean[] = []
+  const plies: Array<Uint8Array | null> = Array.from({ length: SHEETS }, () => null)
 
   // Where the wood lies, so a sheet never hangs over the road.
   const depth = new Float32Array(n * n)
@@ -291,41 +349,11 @@ export function printSheets(wood: Wood, cuts: readonly Cut[], style: SheetStyle,
     const inset = INSET[i]!
     const [rMin, rMax] = CLUMP[i]!
     const wander = WANDER[i]!
-    const wob = (x: number, y: number) => wander ? (drift(x, y, 58, 11 + i) * 2 - 1) * wander : 0
-    // The body of the sheet, well inside its edge.
-    for (let y = 0; y < n; y++) {
-      for (let x = 0; x < n; x++) {
-        const q = depth[y * n + x]!
-        if (q < inset + rMin - 1 - wander) continue
-        if (q + wob(ox + x, oy + y) >= inset + rMax - 2) { m[y * n + x] = 1; any = true }
-      }
-    }
-    // Its clumps.
-    const gap = i === 0 ? 5 : rMin + 2
-    const reach = rMax + 3
-    for (let gy = Math.floor((oy - reach) / gap); gy * gap < oy + n + reach; gy++) {
-      for (let gx = Math.floor((ox - reach) / gap); gx * gap < ox + n + reach; gx++) {
-        const cx = gx * gap + Math.floor(rnd(gx, gy, 21 + i) * gap)
-        const cy = gy * gap + Math.floor(rnd(gx, gy, 31 + i) * gap)
-        const r = rMin + rnd(gx, gy, 41 + i) * (rMax - rMin)
-        const q = wood.depth(cx, cy)
-        const over = i === 0 ? 1 : 2
-        const lie = q + wob(cx, cy)
-        if (lie < inset + r - over || lie > inset + r * 2 + 8) continue
-        any = true
-        const pointed = i > 0 && spruceland(cx, cy)
-        const ri = Math.ceil(r)
-        for (let y = -ri; y <= ri; y++) {
-          const my = cy + y - oy
-          if (my < 0 || my >= n) continue
-          for (let x = -ri; x <= ri; x++) {
-            const mx = cx + x - ox
-            if (mx < 0 || mx >= n) continue
-            const inside = pointed ? Math.abs(x) * 0.95 + Math.abs(y) * 0.95 <= r + 0.6 : x * x + y * y <= r * r + 0.6
-            if (inside) m[my * n + mx] = 1
-          }
-        }
-      }
+    if (stamp(wood, depth, n, ox, oy, i, inset, rMin, rMax, wander, i === 0 ? 1 : 2, m)) any = true
+    if (i > 0 && any) {
+      // The same card laid once more on itself, further in: it has no height of its own, only a line and a shade.
+      const p = new Uint8Array(n * n)
+      if (stamp(wood, depth, n, ox, oy, i + 20, inset + 8 + i, rMin - 1, rMax - 1, wander, 1, p)) plies[i] = p
     }
     if (i === 0) {
       // The litter is the wood's own footprint: a pixel over the line at most, so what may be walked on is plain.
@@ -350,6 +378,7 @@ export function printSheets(wood: Wood, cuts: readonly Cut[], style: SheetStyle,
       const my = c.y + y - oy
       if (mx >= 0 && my >= 0 && mx < n && my < n) m[my * n + mx] = 0
     }
+    const hue = hueAt(wood, c.x, c.y, style.hues)
     const mx = c.x + c.w / 2 - ox
     const my = c.y + c.h / 2 - oy - drop
     const rx = c.w / 2 + 5
@@ -357,7 +386,7 @@ export function printSheets(wood: Wood, cuts: readonly Cut[], style: SheetStyle,
     for (let y = Math.max(0, Math.floor(my - ry)); y < Math.min(n, my + ry); y++) {
       for (let x = Math.max(0, Math.floor(mx - rx)); x < Math.min(n, mx + rx); x++) {
         const e = Math.hypot((x - mx) / rx, (y - my) / ry)
-        if (e < 1) below[y * n + x] = 1 + c.hue * 8 + (e < 0.5 ? 1 : e < 0.8 ? 2 : 3)
+        if (e < 1) below[y * n + x] = 1 + hue * 8 + (e < 0.5 ? 1 : e < 0.8 ? 2 : 3)
       }
     }
   }
@@ -401,8 +430,8 @@ export function printSheets(wood: Wood, cuts: readonly Cut[], style: SheetStyle,
           if (glow > 0) {
             const hue = hueAt(wood, wx, wy, hues)
             // Brightest right under the rim, a step fainter every other pixel out over the open card.
-            const s = (deepIn ? (deepIn < 3 ? 0.2 : 0.6 + (deepIn - 3) * 0.16) : 0.7 + u * 0.55) + (1 - glow) * 2.6
-            const step = Math.floor(s + b * 0.9)
+            const s = (deepIn ? 0.1 + deepIn * 0.14 : 0.45 + u * 0.52) + (1 - glow) * 2.4
+            const step = Math.floor(s + (s > 2 ? b * 0.8 : 0.4))
             if (step < GLOW_STEPS) { ink[k] = glowInk(hue, step); continue }
           }
           if (u + b * 2 < 3.4) { ink[k] = sheetInk(i, deepIn > 4 ? Sheet.Dark : Sheet.Shade); continue }
@@ -413,7 +442,14 @@ export function printSheets(wood: Wood, cuts: readonly Cut[], style: SheetStyle,
         if (e <= 3 && nw) { ink[k] = sheetInk(i, Sheet.Lit); continue }
         const se = !m[k + 2 * n + 2] || !m[k + 2 * n]
         if (e <= 2 && se) { ink[k] = sheetInk(i, Sheet.Shade); continue }
-        ink[k] = sheetInk(i, e + b * 6 > 13 + i * 2 ? Sheet.Deep : Sheet.Body)
+        const p = plies[i]
+        if (p) {
+          if (p[k] && (!p[k - n] || !p[k - 1])) { ink[k] = sheetInk(i, Sheet.Lit); continue }
+          if (!p[k] && (p[k - n] || p[k - 1] || p[k - n - 1])) { ink[k] = sheetInk(i, Sheet.Shade); continue }
+          ink[k] = sheetInk(i, p[k] ? Sheet.Body : Sheet.Deep)
+          continue
+        }
+        ink[k] = sheetInk(i, e + b * 6 > 8 ? Sheet.Deep : Sheet.Body)
       }
     }
     leafMarks(i, ox, oy, n, m, inside, up ? toUpper : null, ink)
@@ -439,15 +475,15 @@ function lampAt(wood: Wood, x: number, y: number, sheet: number, lit: number): n
     const d = Math.hypot(x - o.x, y - o.y)
     if (d < 58) g = Math.max(g, 1.25 - d / 58)
   }
-  const at = drift(x, y, 74, 81 + sheet) + (drift(x, y, 210, 80) - 0.5) * 0.5
-  const need = 1 - lit * [1.05, 1, 0.72, 0.5, 0][sheet]!
-  return Math.min(1, Math.max(g, (at - need) * 3.2))
+  const at = drift(x, y, 92, 81 + sheet) * 0.72 + drift(x, y, 230, 80) * 0.28 + 0.06
+  const need = 0.83 - 0.38 * lit * [1, 0.9, 0.75, 0.6, 0.5, 0][sheet]!
+  return Math.min(1, Math.max(g, (at - need) * 5))
 }
 
 /** Which lamp burns here: one colour to a neighbourhood. */
 export function hueAt(wood: Wood, x: number, y: number, hues: readonly [number, number, number]): number {
   for (const o of wood.hollows) if (Math.hypot(x - o.x, y - o.y) < 52) return o.hue
-  const k = drift(x, y, 170, 71) * 0.7 + drift(x, y, 60, 73) * 0.3
+  const k = drift(x, y, 250, 71) * 0.9 + drift(x, y, 60, 73) * 0.1
   const t = Math.max(0, Math.min(1, (k - 0.2) / 0.6))
   return t < hues[0] ? 0 : t < hues[0] + hues[2] ? 2 : 1
 }
