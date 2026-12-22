@@ -26,7 +26,7 @@ export type AThing =
   /** A solid exit: a cabinet, a terminal, a panel, the NEW GAME machine. */
   | { do: 'exit'; exit: ExitSpot; lines: string[] | undefined }
   /** Lines to read: a sign, a moon block with nobody to move it. */
-  | { do: 'words'; lines: string[] }
+  | { do: 'words'; lines: string[]; sign?: { x: number; y: number; flag: string } }
   /** A tape machine (`ghosts.ts`), a spool (`tapes.ts`). */
   | { do: 'deck'; deck: Extract<EntDef, { t: 'deck' }> }
   | { do: 'spool'; idx: number; spool: Extract<EntDef, { t: 'spool' }>; turns: boolean }
@@ -112,7 +112,10 @@ function aThing(c: Ctx): AThing | null {
   if (exit && !exit.walk) return { do: 'exit', exit, lines: c.info.exitLines.get(idx) }
   if (t === 'S') {
     const sign = c.info.signs.get(idx)
-    if (sign) return { do: 'words', lines: sign.alt && condMet(s, c.w, sign.alt.when, -1) ? sign.alt.lines : sign.lines }
+    if (sign) {
+      const alt = [sign.alt ?? []].flat().find(a => condMet(s, c.w, a.when, -1))
+      return { do: 'words', lines: (alt ?? sign).lines, ...(sign.set && !has(s, sign.set) ? { sign: { x: tx, y: ty, flag: sign.set } } : {}) }
+    }
   }
   const post = c.info.posts.get(idx)?.ent
   if (post?.t === 'deck') return { do: 'deck', deck: post }

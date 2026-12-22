@@ -67,11 +67,23 @@ function ice(g: G, px: number, py: number, tx: number, ty: number, at: At) {
   if (off(at(0, 1))) r(g, ICE.rim, px, py + T - 1, T, 1)
 }
 
+/** A light plate is a key of a tape deck, set in the floor: a neon rim, and the triangle that means play. */
 function lightPlate(g: G, px: number, py: number) {
-  r(g, '#120a20', px + 3, py + 3, 10, 10)
-  r(g, STEEL.l, px + 4, py + 4, 8, 8)
-  r(g, STEEL.h, px + 4, py + 4, 8, 1)
-  r(g, STEEL.m, px + 5, py + 11, 6, 1)
+  r(g, '#120a20', px + 1, py + 1, 14, 14)
+  plateRim(g, px, py, '#ff2fa0')
+  r(g, STEEL.l, px + 3, py + 3, 10, 10)
+  r(g, STEEL.h, px + 3, py + 3, 10, 1)
+  r(g, STEEL.m, px + 3, py + 11, 10, 2)
+  playMark(g, px, py, '#120a20')
+}
+
+function plateRim(g: G, px: number, py: number, c: string) {
+  for (const y of [1, 14]) { r(g, c, px + 2, py + y, 4, 1); r(g, c, px + 10, py + y, 4, 1) }
+  for (const x of [1, 14]) { r(g, c, px + x, py + 2, 1, 4); r(g, c, px + x, py + 10, 1, 4) }
+}
+
+function playMark(g: G, px: number, py: number, c: string) {
+  for (let i = 0; i < 4; i++) r(g, c, px + 6 + i, py + 4 + i, 1, 7 - 2 * i)
 }
 
 function heavyPlate(g: G, px: number, py: number) {
@@ -305,9 +317,10 @@ export function drawPuzzleLive(g: G, world: World, s: GameState, x0: number, y0:
       const down = !!pid && m.plates.includes(pid)
       const wgt = ph?.weight[idx] ?? 0
       if (down) {
-        r(g, '#2ff3ff', px + 5, py + 5, 6, 6)
+        if (t === 'θ') { r(g, '#0e5a78', px + 3, py + 3, 10, 10); plateRim(g, px, py, '#2ff3ff'); playMark(g, px, py, '#ffffff') } else r(g, '#2ff3ff', px + 5, py + 5, 6, 6)
         lights.push({ x: wx, y: wy, r: 1.7, color: '#2ff3ff', a: 0.65 })
-      } else for (let i = 0; i < Math.min(3, wgt); i++) r(g, '#ff2fa0', px + 5 + i * 3, py + 12, 2, 1)
+      } else if (t === 'θ') lights.push({ x: wx, y: wy, r: 1.1, color: '#ff2fa0', a: 0.3 })
+      else for (let i = 0; i < Math.min(3, wgt); i++) r(g, '#ff2fa0', px + 5 + i * 3, py + 12, 2, 1)
     }
   }
   // The beams light what they cross.

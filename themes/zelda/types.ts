@@ -493,6 +493,9 @@ export interface TalkAsk {
   replies: [string[], string[]]
 }
 
+/** Other words on a sign, while `when` holds. */
+export interface SignAlt { when: Cond; lines: string[] }
+
 /** Entity placed by a marker char in the rows. */
 export type EntDef =
   | {
@@ -505,6 +508,8 @@ export type EntDef =
     first?: number
     /** Not there while this holds (asked as the map loads). */
     hide?: Cond
+    /** Not there until this flag is set, asked live: it stands up the moment it is. Its room is not clear before. */
+    wakes?: string
   }
   | { t: 'chest'; id: string; item: ItemId; big?: boolean; appear?: Cond }
   /** Lies on the floor, one-time. `atFall`: it appears where the foe whose `once` flag it waits on fell. */
@@ -515,7 +520,7 @@ export type EntDef =
   }
   | {
     t: 'npc'; id: string; look: NpcLook; dir?: Dir; talk: TalkBranch[]; wander?: boolean
-    /** Not there while this holds (checked on load and after every talk). */
+    /** Not there while this holds (checked on load, after every talk and, where it asks which side the tape is on, on every turn). */
     hide?: Cond
     /** Joins the hero as a follower once `hide` holds after a talk (Luna). */
     join?: boolean
@@ -533,8 +538,11 @@ export type EntDef =
    * for good; with `toggle` a wound one runs out again. What it holds taut: `MapDef.tapes` of the same flag.
    */
   | { t: 'spool'; flag: string; toggle?: true }
-  /** Read facing it (tile 'S'); `alt` is read instead while its condition holds. */
-  | { t: 'sign'; lines: string[]; alt?: { when: Cond; lines: string[] } }
+  /**
+   * Read facing it (tile 'S'); `alt` is read instead while its condition holds (of a list, the first that does). `set`
+   * is set once it has been read and the hero has stepped away from it.
+   */
+  | { t: 'sign'; lines: string[]; alt?: SignAlt | SignAlt[]; set?: string }
   | { t: 'shop'; id: string; item: ItemId; price: number; once?: boolean }
   | { t: 'plate'; id: string }
   | { t: 'entry'; id: string; dir?: Dir } // an entry point at the marker's tile centre
@@ -544,10 +552,11 @@ export type EntDef =
    * On one tile of an X run (tile 'X'). A shut gate opens for good once `open` holds. With a `latch` it is a held
    * gate: open only while `open` holds (a plate stood on), shut again when it does not, and open for good once `latch`
    * holds. A `trap` gate (a dungeon room only, no `open` of its own) starts open, shuts behind the hero in its room
-   * while a foe lives there, and opens for good when the room is clear (`engine/objects.ts`).
+   * while a foe lives there (with `when`: from the moment that holds), and opens for good when the room is clear
+   * (`engine/objects.ts`).
    */
   | { t: 'gate'; open: Cond; latch?: Cond; trap?: false }
-  | { t: 'gate'; trap: true; open?: never; latch?: never }
+  | { t: 'gate'; trap: true; when?: Cond; open?: never; latch?: never }
   /** A pot stand (tile 'o'): once its room holds no pot at all, every stand of the room gets one back (`STAND_WAIT`). */
   | { t: 'stand' }
   | { t: 'glyph'; ch: string } // a letter stone (tile '{')
@@ -829,6 +838,8 @@ export interface Enemy {
   tough?: boolean
   /** The mark's `first`: seconds to its first prowl step when its room is entered. */
   first?: number
+  /** The mark's `wakes`: not here until that flag is set (`foeGone`). */
+  wakes?: string
   /**
    * What a brain keeps beside `ai`'s numbers and words (a take of the hero's steps, a list of masks): gone when the foe
    * is reset. A brain's own; nothing else reads it but that foe's painter.
@@ -1019,6 +1030,8 @@ export interface MapState {
   onGlyph: number
   /** MapDef.keyring, resolved. */
   ring: string
+  /** A sign with a `set`, read and still at hand: its flag is set as the hero steps away. */
+  read?: { x: number; y: number; flag: string } | null
   /** `GameState.flagsVersion` the map's stamps, tapes and people were last set out for (`engine/tapes.ts`). */
   laid?: number
   /** Which of `MapDef.tapes` are taut on the floor as it lies now. */
@@ -1058,8 +1071,9 @@ export interface PhysState {
   full: Record<string, boolean>
   /** Sluice tiles that wait for the hero to step off before they flood. */
   pending: number[]
-  /** Seconds before a mirror or valve answers another hit. */
+  /** Seconds before the mirror or valve hit last (its tile) answers another hit; any other answers at once (the take cuts as he does). */
   cool: number
+  coolAt?: number
 }
 
 export interface TerrainState { h: number[]; g: number; z: number }

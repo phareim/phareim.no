@@ -81,7 +81,7 @@ export function walker(Z, W = Z.WORLD) {
       if (s.mode === 'dialog' || s.mode === 'get') settle(s)
       else step(s, i)
     }
-    assert.ok(pred(), 'until: condition never held')
+    assert.ok(pred(), `until: condition never held (${s.map.id} ${s.hero.x.toFixed(2)},${s.hero.y.toFixed(2)} ${s.mode})`)
   }
 
   function face(s, dir) { s.hero.dir = dir }

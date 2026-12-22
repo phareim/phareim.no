@@ -59,6 +59,13 @@ function survey(W) {
         if (t !== '%' && t !== 'R' && Z.TILE_INFO[t].solid) break
       }
     }
+    // So is a pit one tile wide in a room with a push block (how the block gets there is its room's puzzle).
+    if (def.kind === 'dungeon') {
+      const cellAt = i => Z.cellIndex(info, (i % info.w) + 0.5, Math.floor(i / info.w) + 0.5)
+      const crates = new Set([...info.base.keys()].filter(i => info.base[i] === 'b').map(cellAt))
+      const ground = i => !Z.TILE_INFO[info.base[i]].solid && !Z.TILE_INFO[info.base[i]].pit
+      info.base.forEach((t, i) => { if (t === 'O' && crates.has(cellAt(i)) && ((ground(i - 1) && ground(i + 1)) || (ground(i - info.w) && ground(i + info.w)))) filled.add(i) })
+    }
     // Tape over a gap, by the flag of its spool, and what a flag lays on the floor for good.
     const laid = new Map([...(def.tapes ?? []), ...(def.stamps ?? [])].flatMap(t => t.at.map(i => [i, t])))
     const cells = Int16Array.from(info.base, (_, i) => Z.cellIndex(info, (i % info.w) + 0.5, Math.floor(i / info.w) + 0.5))
@@ -212,6 +219,7 @@ function round(W, world, opened) {
         if (e.t === 'chest' && holds(e.appear, m, cell)) once(`chest ${e.id}`, () => { set(`chest:${e.id}`); get(e.item, ring) })
         if (e.t === 'item' && holds(e.appear, m, cell)) once(`item ${e.id}`, () => { set(`took:${e.id}`); get(e.item, ring) })
         if (e.t === 'lever') set(e.flag)
+        if (e.t === 'sign' && e.set) set(e.set)
         // (A spool takes the pencil; a deck is played by whoever stands at it.)
         if (e.t === 'spool' && flags['item:pencil']) set(e.flag)
         if (e.t === 'deck' && holds(e.when, m, cell)) { set(`deck.${e.id}`); if (e.set) set(e.set) }

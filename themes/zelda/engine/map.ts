@@ -18,7 +18,7 @@ export interface MarkAt { x: number; y: number; ent: EntDef }
 export interface ChestInfo { id: string; item: import('../types').ItemId; big: boolean; appear?: Cond; idx: number; x: number; y: number; cell: number }
 /** `trap`: a gate that starts open and shuts behind the hero (`open` is then the room's `clear`). */
 /** `latch`: a held gate, open while `open` holds until the latch does. */
-export interface GateInfo { id: string; tiles: number[]; open: Cond; cell: number; trap?: boolean; latch?: Cond }
+export interface GateInfo { id: string; tiles: number[]; open: Cond; cell: number; trap?: boolean; when?: Cond; latch?: Cond }
 export interface WaitingWarpGroup {
   key: string
   when: Cond
@@ -149,7 +149,7 @@ function buildInfo(def: MapDef): MapInfo {
     else if (e.t === 'lever') info.levers.set(idx, e.flag)
     else if (e.t === 'stand') info.stands.push(idx)
     else if (e.t === 'spool' || e.t === 'deck') { info.posts.set(idx, { idx, x: m.x + 0.5, y: m.y + 0.5, ent: e, ground: base[idx]! }); base[idx] = 'Z' }
-    else if (e.t === 'gate') info.gates.push({ id: `${def.id}.${m.x},${m.y}`, tiles: ownRun(info, floodRun(base, w, h, idx, 'X'), cell), cell, ...(e.trap ? { open: { clear: true }, trap: true } : { open: e.open, ...(e.latch ? { latch: e.latch } : {}) }) })
+    else if (e.t === 'gate') info.gates.push({ id: `${def.id}.${m.x},${m.y}`, tiles: ownRun(info, floodRun(base, w, h, idx, 'X'), cell), cell, ...(e.trap ? { open: { clear: true }, trap: true, when: e.when } : { open: e.open, ...(e.latch ? { latch: e.latch } : {}) }) })
   }
   // A trap gate is its own room's: one in the doorway beyond the rim, touching it, is another gate.
   for (const g of info.gates) if (g.trap) g.tiles = g.tiles.filter(i => cellIndex(info, (i % w) + 0.5, Math.floor(i / w) + 0.5) === g.cell)
@@ -330,6 +330,7 @@ export function loadMap(world: World, s: GameState, id: string): MapState {
       if (e.calm) foe.calm = true
       if (e.tough && (e.kind === 'sentry' || e.kind === 'hound')) { foe.tough = true; foe.hp = foe.maxHp = TOUGH.hp[e.kind] }
       if (e.first !== undefined) foe.first = e.first
+      if (e.wakes) foe.wakes = e.wakes
       enemies.push(foe)
     } else if (e.t === 'npc') {
       // (Somebody of Side B is a ghost, never one of the people: `ghosts.ts`.)
@@ -574,6 +575,8 @@ export function setViewRule(s: GameState, to: ViewSide): boolean {
   if (risesUnderHero(s, to)) return false
   s.view = to
   const m = s.map
+  // (Who is here may be a matter of which side it is: `layFloor`.)
+  m.laid = -1
   if (!hasViewBlocks(m)) return true
   // The pictures and the charts are made again.
   m.version++

@@ -94,7 +94,7 @@ function gridAt(gx, gy, not) {
 
 /**
  * Shortest walks (tiles) from a map's entry over every map the feet reach: warps, seams on the grid; locks open
- * (boulders, cracks, thickets) but for the tiles in `shut`, wardens away (unless `blocked` says a tile is stood on);
+ * (boulders, cracks, thickets, tape over a gap: taut) but for the tiles in `shut`, wardens away (unless `blocked` says a tile is stood on);
  * the hook only with `hook`.
  */
 function walkDistances(map, entry, { hook = false, max = 400, blocked = null, shut = '' } = {}) {
@@ -137,7 +137,8 @@ function walkDistances(map, entry, { hook = false, max = 400, blocked = null, sh
       const nx = x + dx
       const ny = y + dy
       if (nx < 0 || ny < 0 || nx >= info.w || ny >= info.h) continue
-      if (open(info.base[ny * info.w + nx])) push(m, nx, ny, d + 1)
+      const j = ny * info.w + nx
+      if (open(info.base[j]) || Z.WORLD.maps[m].tapes?.some(t => t.at.includes(j))) push(m, nx, ny, d + 1)
     }
     // The hook: over anything low to a post up to seven tiles off, landing in front of it.
     if (hook) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -321,7 +322,7 @@ describe('the lands', () => {
   })
 
   it('speaks in the pixel font out there, a page at most three rows of the narrowest box, each speaker named first', () => {
-    const talkOf = e => (e.t === 'npc' ? e.talk.flatMap(b => [...b.lines, ...(b.ask ? [...b.ask.options, ...b.ask.replies.flat()] : [])]) : e.t === 'sign' ? [...e.lines, ...(e.alt?.lines ?? [])] : [])
+    const talkOf = e => (e.t === 'npc' ? e.talk.flatMap(b => [...b.lines, ...(b.ask ? [...b.ask.options, ...b.ask.replies.flat()] : [])]) : e.t === 'sign' ? [...e.lines, ...[e.alt ?? []].flat().flatMap(a => a.lines)] : [])
     const OWN = new Set(['KEEPER', 'MOSSA', 'MAX', 'TOBY', 'OWL', 'DUSTY', 'TROLL', 'LUNA', 'PETTER', 'BARTENDER'])
     const maps = outThere().map(id => Z.WORLD.maps[id])
     const lines = []
