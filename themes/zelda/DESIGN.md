@@ -1,7 +1,8 @@
 # Neon Shrine — design
 
 A Link to the Past–style adventure on an 80s neon coast: a quest of an hour
-or more with two overworlds (the coast and the Wildwood), a handful of
+or more with three overworlds (the coast, the Wildwood and the Paperwood
+north of them both), a handful of
 interiors, two labs of two floors each and the Shrine.
 Original story, maps, sprites and music. Since 2026-09-24 it is phareim.no's
 front page: the town (the portal) is the west end of the same world, and the
@@ -55,6 +56,10 @@ with a banner, a music track and a continue point:
 | Hollow Graves | NE | zappers, sentry, ghost; rubble seals the Shrine stairs |
 | Crossroads | centre | signpost, spitters, a sentry |
 | Mirror Lake | SE | the sun's reflection, island chest, bomb-able cliff → cave |
+
+**The Paperwood** (`paperwood.ts`, 96×60, north of the coast and the
+Wildwood; a gate out of each): plain woods for now. What it is to be:
+`docs/worlds/paperwood.md`.
 
 **The Wildwood** (`wildwood.ts`, its own overworld map, 84×52; the town's
 west road warps there through a thicket you cut) and its labs (`lab1.ts`,

@@ -14,25 +14,16 @@ sword, items, pause menu and saves work the same in the town and out on
 the coast. Design (story, maps, progression, enemies, look):
 `themes/zelda/DESIGN.md`.
 
-Under the Shrine's pedestal, once the prism is taken: the Balance for the seven
-Weights, the way to the Supply Room and the game's second ending
-(`docs/games/neon-shrine-balance.md`).
-
-Around the hand-made maps lie seven lands drawn by hand, all on one grid
-with the coast and the Wildwood (`docs/worlds/atlas.md`, how they are built:
-`docs/worlds/README.md`): Seter Fell above the town, Yule Fjord beyond it, the
-Sporelight north of the Night Market, Stillsand behind the Hollow Graves,
-Rerun Estates past Mirror Lake, Lumenby Quarry above the Wildwood with the
-Underglow under it, and Fogstage west of the Deep Woods. Six gates lead into
-them on foot, four from the old coast's edges (north out of Whisper Woods past
-a boulder, north out of the Night Market, east out of the Hollow Graves
-through a cracked wall, east along Mirror Lake) and two from the Wildwood
-(north out of the Riddle Grove, west out of the Deep Woods); the ferry at the
-end of the pier sails north to Yule Fjord. Each gate is a short road between
-two lamp posts with a sign at the junction, and a warden who stands aside
-only for the blade: the bomb bag can be found first, and a bomb also cuts the
-town's thicket. Neighbouring lands join at passes: walking off an edge leads
-into the map that lies there on the grid.
+North of the coast and the Wildwood lies THE PAPERWOOD, on one grid with both
+(`docs/worlds/atlas.md`; how the world is built: `docs/worlds/README.md`; what
+the wood is: `docs/worlds/paperwood.md`). Two gates lead into it, north out of
+Whisper Woods past a boulder and north out of the Wildwood's Riddle Grove, so
+the woods make a ring. Each gate is a short road between two lamp posts with a
+sign, and a warden who stands aside only for the blade: the bomb bag can be
+found first, and a bomb also cuts the town's thicket. Seven more lands, the
+Underglow, the dungeons past the coast, the seven Weights and a second ending
+under the Shrine were here until 2026-12-22 and are parked on a branch, with
+their docs (`docs/worlds/parked.md`).
 
 **Dialogue** (2026-09-26): people, signs and the pause screen's QUEST line
 say where to go and what is wrong, never how to win. No boss tactics, no
@@ -41,10 +32,10 @@ line of character. Item pickups say what the item does, once. The rest is
 for the player to find out; the jokes stay. A page is one or more whole
 sentences, never a clause cut by the box; whoever talks opens with their name
 ("GUNN: …", the name plate); a place has one name everywhere, the one on its
-banner. Out in the lands a page is at most three rows of the narrowest box
+banner. A page is at most three rows of the narrowest box
 (180 px, touch key names), which `tests/zelda-world.test.mjs` checks. A sign
 may carry a second text (`alt: { when, lines }`), read instead of its lines
-while the condition holds (Rerun's phone booth once the Gate is shut). How the
+while the condition holds. How the
 lands use their words: `docs/worlds/README.md`, "How the lands speak".
 
 **The world in two parts** (2026-11-27). A visitor who only walks the town
@@ -60,9 +51,9 @@ downloads no dungeon.
   only when asked for). The shell and the Portal's landing import `core.ts`.
 - *What is a dungeon* (what goes in `dungeons.ts`): a map that is
   `resume: true`, is not on the atlas, holds no `exit`, and is entered from
-  outside the dungeons only by a warp. The Puzzle Lab and the Turn Room are
-  among them (since 2026-12-22); the Underglow stays core. A new dungeon is one import and one spread there;
-  never a line in `lands.ts` or `index.ts`.
+  outside the dungeons only by a warp. Today that is one small room, THE
+  UNDERSTORY under the Paperwood. A new dungeon is one import and one line
+  there; never a line in `core.ts` or `index.ts`.
 - *Pictures.* A dungeon's sprite rows (its bosses and props) come with the maps:
   `render/spritesDungeons.ts` is the one place they are spread, and the chunk's
   module, `dungeonChunk.ts`, adds them to the table (`addSprites`,
@@ -70,8 +61,8 @@ downloads no dungeon.
   frame of a dungeon is asked for before its rows are there; `index.ts` imports
   it too. A name asked for early draws nothing, and `sheet.ts` forgets what it
   made for it (and applies the studio's rows for it, skipped until then).
-  What is seen outside a dungeon stays on the home page: a treasure's icon, the
-  Storm Lamp set down (`render/spritesCarried.ts`). A taken name or ragged rows
+  What is seen outside a dungeon stays on the home page: a treasure's icon
+  (`render/spritesCarried.ts`). A taken name or ragged rows
   are an error in development and left out in production.
 - *Rewards.* A wallet adopts a save when the game begins, so what a dungeon's
   chest or floor item pays is known beforehand, in `world/dungeon-bits.ts`
@@ -125,7 +116,7 @@ dungeons (`dungeonChunk.ts`: their maps and pictures). `engine/` — pure simula
 (`game.ts` modes/saves/camera/exits/area intros, `hero.ts`, `action.ts` (what a press of A does), `moves.ts` (the acrobatics and the hop), `enemies.ts`,
 `objects.ts`, `combat.ts`, `map.ts`; the Wildwood's `hook.ts`, `luna.ts`,
 `bosses.ts`). `render/` — `renderer.ts` (the frame's shared parts, the
-classic 2D fallback drawer for the load window and non-WebGL tests, and side-view dispatch), `paper/` (the unified 3D Paper Theatre × Neon-CRT × Analog Cassette engine: `paperShader.ts`, `stage.ts`, `sky.ts`, `confetti.ts`, `atlas8bit.ts`, `terrain.ts`, `standees.ts`, `view.ts`, plus code-split per-realm 3D zone installations under `paper/zones/`), `side.ts` / `sideArt.ts` / `sideActors.ts` (the 2D Cut-Paper Shadow-Box & Cassette/CRT side-view stage),
+classic 2D fallback drawer for the load window and non-WebGL tests, and side-view dispatch), `paper/` (the unified 3D Paper Theatre × Neon-CRT × Analog Cassette engine: `paperShader.ts`, `stage.ts`, `sky.ts`, `confetti.ts`, `atlas8bit.ts`, `terrain.ts`, `standees.ts`, `view.ts`, plus the 3D zone installations under `paper/zones/`), `side.ts` / `sideArt.ts` / `sideActors.ts` (the 2D Cut-Paper Shadow-Box & Cassette/CRT side-view stage),
 `tiles.ts`, `sprites.ts` + `sheet.ts` (+ `spritesWild*.ts`; the dungeons' rows `spritesDungeons.ts`), `heroFrames.ts` +
 `heroLook.ts` (the hero's frames per shape and the look from the NEW LOOK
 stall), `tones.ts` (the
@@ -145,41 +136,31 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
 **Combat art, hero moves, wild monsters & Monster Book** (2026-12-09).
 - *Hero poses & combat patterns*: The sword sweep quantises to sixteen angles (`render/bladeAngles.ts`), with 7 extra hero poses across all 48 shapes (`idle_blink`, `idle_look`, `idle_ready`, `push_1`, `hop`, `dive`, `atk_up`; expressive idle breathing, low-HP sweat, snow-biome shiver + breath puff). Six expanded combat patterns live in `engine/hero.ts`, `engine/moves.ts`, `engine/echo.ts`, and `engine/side.ts`: **Heavy Cleave** (delayed 3rd hit with `CLEAVE_RING` shockwave), **Parry Riposte** (counter-cut after `THE NO` refusal or during `SLIP` edge), **Lance Thrust** (Roll from full sword charge), **Super Whirl** (hold A `>= 1.15s` for a 2-turn double spin), **Echo Resonance** (bonus damage + burst when Hero and Echo strike the same foe in one lap), and **Side-View Rising Uppercut** (midair `Up + A` once-per-jump lift).
 - *Side-view backdrops*: Two pinned `media.fixer.ink` side-view backdrops (`weaver`, `actsky` in `render/backdropPack.ts`) pair with the 2D cut-paper shadow-box side stage; the retired 16-bit `iso` folk/realm art packs are archived on `origin/parked/classic-and-iso-views`.
-- *Wild monster expansion*: 36 regular monster species + 22 bosses/minibosses (58 killable species live across the biomes; 27 new/promoted species in `engine/wildFoes.ts` and `render/spritesExpandedFoes.ts` with distinct behaviours, armour/phase/flip/shock/underground rules, and floor stencils).
-- *Monster Book (`BOOK` tab, default key `B`)*: `bestiary.ts` (catalog + boss veteran-save backfill), `kills.ts` (lightweight engine kill tracking kept separate from `world/core.ts` to preserve `/` bundle budget), `render/bookPage.ts` (filterable `ALL`/`FOES`/`BOSS` grid + portrait/lore detail panel backed by `sideActors.ts` / `sheet.ts`), `bookShell.ts`, and `BookPageButtons.vue`. Clickable top menu tabs let mouse/touch players switch directly between `ITEMS`, `MOVES`, `MAP`, `BOOK`, `LOG`, and `KEYS`.
+- *Wild monster expansion*: 36 regular monster species + 22 bosses/minibosses (22 of the 58 live in the world of today; the others' homes are parked, and `bestiary.ts` marks them; 27 new/promoted species in `engine/wildFoes.ts` and `render/spritesExpandedFoes.ts` with distinct behaviours, armour/phase/flip/shock/underground rules, and floor stencils).
+- *Monster Book (`BOOK` tab, default key `B`)*: `bestiary.ts` (catalog + boss veteran-save backfill), `kills.ts` (lightweight engine kill tracking kept separate from `world/core.ts` to preserve `/` bundle budget), `render/bookPage.ts` (every foe the world holds, and a parked one once the player has slain it; filterable `ALL`/`FOES`/`BOSS` grid + portrait/lore detail panel backed by `sideActors.ts` / `sheet.ts`), `bookShell.ts`, and `BookPageButtons.vue`. Clickable top menu tabs let mouse/touch players switch directly between `ITEMS`, `MOVES`, `MAP`, `BOOK`, `LOG`, and `KEYS`.
 - *Tests*: `tests/zelda-book-page.test.mjs`, `tests/zelda-new-combat.test.mjs`, and `tests/zelda-wild-monsters.test.mjs`. Generate a hero contact sheet with `node scripts/zelda-lab/hero-poses.mjs sheet /tmp/hero-poses.png`.
 
-**3D Paper × Neon-CRT × Analog Cassette zone installations** (2026-12-22). Every biome, town building, land and dungeon carries bespoke 3D set-pieces under `themes/zelda/render/paper/zones/` (`types.ts`, `kit.ts`, `index.ts`): curved CRT monitors with scanline phosphor screens (batched into 1 vertex-colored draw call), dual-reel spinning C-90 cassettes (batched into 1 `InstancedMesh`), unspooled ferric-oxide and Side-B-reactive magnetic tape ribbons, masking-tape strips, brass brads, translucent tissue/vellum lanterns, folded origami boats and monuments. `townCoast.ts` stays eagerly bundled for `/` (Town, Pier, Coast, Arcade, Radio, Home, Library, VIP, Hut, Shop, Cave, Shrine, Turn Room) while away realms and dungeons (`wildLabs.ts`, `northEast.ts`, `rerunDungeons.ts`) code-split lazily via dynamic `import()` on first visit. Ground-colliding landmarks keep minimal `solid` anchors in `world/*.ts` with 8-bit stand-ins in `render/standIns.ts`.
+**3D Paper × Neon-CRT × Analog Cassette zone installations** (2026-12-22). Every biome and town building carries bespoke 3D set-pieces under `themes/zelda/render/paper/zones/` (`types.ts`, `kit.ts`, `index.ts`): curved CRT monitors with scanline phosphor screens (batched into 1 vertex-colored draw call), dual-reel spinning C-90 cassettes (batched into 1 `InstancedMesh`), unspooled ferric-oxide and Side-B-reactive magnetic tape ribbons, masking-tape strips, brass brads, translucent tissue/vellum lanterns, folded origami boats and monuments. `townCoast.ts` stays eagerly bundled for `/` (Town, Pier, Coast, Arcade, Radio, Home, Library, VIP, Hut, Shop, Cave, Shrine) while the away maps' (`wildLabs.ts`; `northEast.ts` and `rerunDungeons.ts` dress parked places) code-split lazily via dynamic `import()` on first visit. Ground-colliding landmarks keep minimal `solid` anchors in `world/*.ts` with 8-bit stand-ins in `render/standIns.ts`.
 
 **Unified Paper Theatre Engine & Analog Cassette Polarity** (2026-12-22). `classic` and `iso` views are retired and archived on branch `origin/parked/classic-and-iso-views` (at `97d722a`, alongside `parked/polygon-engine`), making **`paper`** — the 3D **Paper Theatre × Neon-CRT × Analog Cassette** engine (`themes/zelda/render/paper/`) — the single unified visual engine of `phareim.no` (`EngineId = 'paper'`, `DEFAULT_VIEW = 'paper'` in `viewParams.ts` / `views.ts`). The engine loads lazily via dynamic `import('./render/paper/view')` so neither `three` nor `paper/*` enters `/` statically; `renderer.ts` keeps its lightweight 2D fallback only for the brief load window and non-WebGL tests. Stored or URL view ids from retired engines (`classic`, `iso`, `poly`, `LookPill.vue` retired) resolve cleanly to `paper`.
 
 - **Analog Cassette `SIDE A □` (Paper) ↔ `SIDE B ◇` (Neon-CRT).** Instead of switching between separate rendering engines, **`V`**, tapping the **Cassette Reel / A-B Stamp** on the top-right Craft-Paper Cassette J-Card corner, the `MAP` page flip button, or pressing `A` at the **Plaza View-Master kiosk** (`exit: 'view'`) flips the world's cassette polarity (`s.view`) on every non-`side` map:
   - **`SIDE A` (`s.view === 'flat'`)**: Warm craft-paper theatre stage with multi-ply cream scissor-cut cardstock standees, slotted cardboard easel foot-tabs, folded pitched roofs, and **square (`□`) pop-up folded cardstock blocks** raised solid (diamond `◇` outlines flat on the floor).
   - **`SIDE B` (`s.view === 'iso'`)**: Deeper synthwave indigo-violet lighting, boosted point lights and CRT phosphor scanline/halation glow, magnetic tape-ribbon conduits lighting up, and **diamond (`◇`) glowing phosphor-glass CRT wireframe blocks** raised solid (square `□` outlines flat on the floor), triggered with a brief degauss pulse and fluttering analog cassette-tape ribbon confetti.
-  - **`STAND CLEAR` & pinning.** Every view-block puzzle (`turnroom`, Echo Barrow, Steamhouse, Dark Store, and all eight land secrets) works identically through `setViewRule` / `risesUnderHero`: flipping when a block would rise under the hero (or across the hook's chain) is refused with `STAND CLEAR` on the corner tag and live region. On `kind === 'side'` maps, polarity stays pinned to `SIDE A` (`SIDE A ONLY HERE` on press).
+  - **`STAND CLEAR` & pinning.** Every view-block puzzle works identically through `setViewRule` / `risesUnderHero`: flipping when a block would rise under the hero (or across the hook's chain) is refused with `STAND CLEAR` on the corner tag and live region. On `kind === 'side'` maps, polarity stays pinned to `SIDE A` (`SIDE A ONLY HERE` on press).
   - *Keys and focus.* A pointer press never leaves focus on the corner Cassette button; reached by Tab it uses `data-game-keys` so arrows walk and `V` flips at once. No key cap stands by it (keys live on the KEYS page and hover title).
 - **The view as a rule.** **Square cardstock blocks (`□`) are solid only on `SIDE A` (`'flat'`), diamond CRT blocks (`◇`) only on `SIDE B` (`'iso'`).** On the opposite side a block lies flat as an outline on the floor, linked by analog magnetic tape tracks so what a flip will do shows beforehand.
   - *The rule.* `GameState.view` (`'flat'` for Side A, `'iso'` for Side B; never saved). One function says whether a block is up (`blockUp`, `world/tiles.ts`), and one read takes it to everything that moves or looks (`solidTile`, `engine/map.ts`): the hero (walking, rolling, air moves, ice), shots, thrown pots, the disc, the hook, beams, lines of sight and foes' sight. An up block is a wall to them (a bomb's blast reaches past it, as past any wall); a down one is floor. **Creatures and pushed things stand on neither kind on either side**: walking and flying foes, people, push blocks, mirrors, psi blocks, boulders and set bombs are refused both, so nothing but the hero can be where a block rises. (Luna follows without collision on the hero's trail, dropping points that now lie in a block. Bosses that place themselves ignore walls and these alike, so no boss room has them.)
   - *The moment.* Flipping calls `turnRule` → `setViewRule` cleanly (checking `STAND CLEAR` first), spins the corner's dual miniature cassette reels for 0.45 s, flashes `SIDE A` / `SIDE B` on the tag for 1.4 s, and eases the 3D stage's `sideBMix` (`0 ↔ 1`) and `degauss` pulse smoothly (instant under reduced motion).
   - *A condition.* `{ view: 'flat' | 'iso' }` is a `Cond`: a gate's `open`, a chest's `appear`, a person's `when`, a sign's `alt`. A gate or a chest it opens stays open, as with any condition.
   - *The validator* (`world/validate.ts`) walks a map with view blocks in both states, a flip allowed on any tile free in both; wants every entry, the step out of a door and every landing on such a tile.
-- **The Turn Room** (`turnroom`, `world/turnroom.ts`) teaches Side A ↔ Side B polarity in one room of 16 × 12, through a door in the north wall of the Puzzle Lab's Weigh House (`docs/games/neon-shrine-puzzles.md`), flanked by a Side-A craft-paper cassette monument on the west and a Side-B stacked CRT tower on the east linked by luminous magnetic tape conduits. From the door northwards: a row of diamond CRT blocks (passed on Side A), a row of square cardstock blocks (passed on Side B, meeting `STAND CLEAR` in either row's line), then a stagger to the 20-bit chest (`turnroom.prize`).
-- **Where the view blocks are.** The Turn Room; the Echo Barrow's rooms; the Steamhouse's folding screens; the Dark Store under the Shrine; and eight places off every route, in the lands and their dungeons. Each of the eight holds bits or saves a walk until the polarity is right; `tests/zelda-view-rule.test.mjs` checks the fewest flips into each.
+- **Where the view blocks are.** Nowhere yet: every place that had them is parked. The rule waits for the Paperwood
+  and its understory, and is held by a room of its own in `tests/zelda-view-rule.test.mjs` (every mover on both sides,
+  the refusals, a scripted solve).
 
-  | map | place | opens | what is there |
-  |---|---|---|---|
-  | `lumenby` | the blasting store, a rock shed on the pit floor | Side A (diamonds down) | 20 bits (`lumenby.store`) |
-  | `stillsand` | the square garden, south of the Bone Road | Side B (squares down) | 20 bits (`stillsand.walled`) |
-  | `yulefjord` | the old skerry, off the harbour's west shore | Side A, then flip to Side B on the jetty | 50 bits (`yulefjord.skerry`) |
-  | `fogstage` | a gap in the Ticket Hill's rock, north-east of the houses | Side A (diamonds down) | a short way: 4 steps for 58 |
-  | `underglow1` | the Delvers' cache, south-east in the first room of Echo Ledges | Side B, then flip to Side A | 50 bits (`underglow1.cache`) |
-  | `lighthouse1` | the keeper's tin, south-east in the Foot | Side B (squares down) | 20 bits (`lighthouse1.tin`) |
-  | `examination` | the answer key, south-east in the Marking Room | Side A, then flip to Side B | 50 bits (`examination.answers`) |
-  | `heap1` | a locker, south-west in the Hollow | Side A (diamonds down) | 20 bits (`heap1.locker`) |
-
-- **The 2D side-view cut-paper shadow-box stage** (`MapDef.kind` 'side'; `engine/side.ts`, `render/side.ts`, `render/sideArt.ts`, `render/sideActors.ts`; the Late Show's reels and Act Three use it). A dungeon seen from the side at 2× density (32 px/tile) with crisp hi-res HUD windows (`HIRES_WINDOW_SKIN` / `px16`), rendered as a tactile cut-paper shadow-box & cassette/CRT proscenium with zero `iso` dependency:
+- **The 2D side-view cut-paper shadow-box stage** (`MapDef.kind` 'side'; `engine/side.ts`, `render/side.ts`, `render/sideArt.ts`, `render/sideActors.ts`; no map uses it today, the Paperwood's Spine will). A dungeon seen from the side at 2× density (32 px/tile) with crisp hi-res HUD windows (`HIRES_WINDOW_SKIN` / `px16`), rendered as a tactile cut-paper shadow-box & cassette/CRT proscenium with zero `iso` dependency:
   rows run down the room, camera rooms, room activation, foe clamping and checkpoints as in a dungeon (`roomed`), and a room may be several cells high (`CellDef.tall`). Polarity is pinned to `SIDE A` (`SIDE A ONLY HERE` on press), the picture cuts over behind the warp's fade, the corner shows its craft-paper doorway stub, and the MAP page names the room.
-  - **Framing and picture (`sideScale`, `sideArt.ts`, `sideActors.ts`, `paper/view.ts`).** On landscape screens the camera zooms in to fill width cleanly with 10 rows in view (12 rows in the Weaver and Gondola boss arenas) and on upright phones non-autoscroll rooms show 12 tiles across and scroll smoothly horizontally. Static tiles bake once per `MapState.version` at 32×32 px (`sideArt.ts`) with rag-paper grain, warm cream scissor-cut top edges (`#faf0dc`), dark kraft thickness rims, masking-tape tabs, fluted corrugated-cardboard (`bølgepapp`) platforms, brass-brad kraft ladders, accordion-folded springs and cached 2× die-cut chests. Painted backdrops (`backdropPack.ts`) are EPX-sharpened to 768×432 with viewport-locked parallax. Hero, blades, foes, NPCs and bosses (`sideActors.ts`) are rendered directly from the 8-bit classic sprite tables (`sprites.ts`, `sheet.ts`, `heroFrames.ts`, `heroLook.ts`), EPX-upscaled 2× onto die-cut cream-bordered cardstock puppets with `WeakMap` caching and zero `render/iso/*` imports. `paper/view.ts` frames the stage with a cached cut-paper proscenium mat, corner masking-tape tabs and subtle CRT scanlines/vignette. Live tile lights and bloom clip strictly to the active room / chase frame.
+  - **Framing and picture (`sideScale`, `sideArt.ts`, `sideActors.ts`, `paper/view.ts`).** On landscape screens the camera zooms in to fill width cleanly with 10 rows in view and on upright phones non-autoscroll rooms show 12 tiles across and scroll smoothly horizontally. Static tiles bake once per `MapState.version` at 32×32 px (`sideArt.ts`) with rag-paper grain, warm cream scissor-cut top edges (`#faf0dc`), dark kraft thickness rims, masking-tape tabs, fluted corrugated-cardboard (`bølgepapp`) platforms, brass-brad kraft ladders, accordion-folded springs and cached 2× die-cut chests. Painted backdrops (`backdropPack.ts`) are EPX-sharpened to 768×432 with viewport-locked parallax. Hero, blades, foes, NPCs and bosses (`sideActors.ts`) are rendered directly from the 8-bit classic sprite tables (`sprites.ts`, `sheet.ts`, `heroFrames.ts`, `heroLook.ts`), EPX-upscaled 2× onto die-cut cream-bordered cardstock puppets with `WeakMap` caching and zero `render/iso/*` imports. `paper/view.ts` frames the stage with a cached cut-paper proscenium mat, corner masking-tape tabs and subtle CRT scanlines/vignette. Live tile lights and bloom clip strictly to the active room / chase frame.
   - **Moving.** Gravity and a jump (B only, up climbs and aims; the B pad on
     touch, which says JUMP whatever is owned and is as large as A, so that a
     thumb can let go of one and reach the other): 3.2 tiles held, 1.6 tapped,
@@ -200,8 +181,7 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
     stops at an edge unless the stick holds on. The air's combos, the HOP, the B
     items and block pushing rest. Luna is not along.
   - **Foes** on foot fall, stand and stop at edges (a blow throws them off);
-    flyers fly. Only the blob, the sentry and the bat have been tried (COPILOT
-    keeps its own rules).
+    flyers fly. Only the blob, the sentry and the bat have been tried.
   - **Rooms.** A room to climb or fight in is 16 tiles wide and 24 tall: an
     upright phone shows it whole, its floor above the touch deck. A run of rooms
     changes screen sideways over solid floor.
@@ -209,14 +189,13 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
     played by `tests/zelda-side.test.mjs`, measured by
     `node scripts/zelda-lab/side-measure.mjs` and shot in the running shell by
     `node scripts/zelda-lab/side-shot.mjs <local url> <outDir>`.
-- **The Stomp** (`engine/stomp.ts`; `Inventory.stomp`, the Late Show's
-  treasure). Owned, never on B. On a side map, A in the air with something below
+- **The Stomp** (`engine/stomp.ts`; `Inventory.stomp`; who found it before its
+  dungeon was parked has it still). Owned, never on B. On a side map, A in the air with something below
   turns the blade down and dives at it (16 tiles/s down, steered at 8); with
   nothing below it is the ordinary air cut. What it takes, the nearest across
   first (a foe, then a pad, then a crack at the same distance), at most 6 down
   with no floor between: a foe 0.9 across and 0.6 or more below the feet (never
-  a zapper, an eye or a spitter; COPILOT only while it stands still; BARD only
-  while it stands open, when a stomp counts as a blow of the blade); a spring
+  a zapper, an eye or a spitter); a spring
   pad or a cracked floor 1.1 across. The dive starts once the hero is falling or
   at the top. A press on the way up that the rise will bring over any of them (the
   path as the stick bends it) waits for the top of the jump (0.45 s), so a press
@@ -226,17 +205,9 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   stands stunned 1.4 s; a tough one that is not open clanks; the hero bounces a
   held jump's height. Plain ground takes the blow in a ring of 1.3 tiles that
   stuns small foes 1 s. Every impact gives 0.3 s of mercy, without the blink of
-  a hurt. **A gold finger** (the Uncanny Weaver's, while its hand rests) is
-  struck at once when the feet are within 0.6 tiles of it, from any side, rising
-  or falling: nothing is dived at, nothing waits, and a press 0.12 s early
-  counts. Measured by `node scripts/zelda-lab/lateshow-measure.mjs`, shot in the
-  running shell by `node scripts/zelda-lab/lateshow-shot.mjs <local url>
-  <outDir>`. The dungeon from its door to its Weight is played in the shell one
-  frame at a time by `node scripts/zelda-lab/lateshow-reels-shot.mjs <local url>
-  <outDir> desk|phone` (`lockstep.mjs`); COPILOT is measured by
-  `lateshow-copilot.mjs`, the keys by `lateshow-keys.mjs`.
+  a hurt.
 - **The Stomp from above is not built.** There is no form of it on a top-down
-  map yet. Its rule, for the job that hides things for it out in the lands: A
+  map yet. Its rule, for whoever hides things for it: A
   pressed in the last 0.15 s of the HOP's air time, the stick neutral, is the
   STOMP: the hero slams down where he stands; foes within 1.3 tiles are stunned
   1.4 s; he weighs 2 on a plate for 0.5 s; every `%` within 1.3 tiles breaks as
@@ -245,7 +216,7 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
 - **Floor laid by a flag** (`MapDef.stamps: { flag, at, ch }[]`). With the flag
   set, the tiles `at` (indexes into the map) are `ch`: laid on every load, and
   written in play by whoever sets the flag (`MapState.version` bumped, as under
-  a bomb). The Uncanny Weaver's three ledges are the only ones.
+  a bomb).
 - **Springs and cracked floor.** `▲` is a spring pad flush with the floor:
   ground to stand, walk and cut on; only a stomp springs it, to 1.6 held jumps
   (5.1 tiles), so a ledge 4 up is a pad's and no plain jump's. A cracked floor
@@ -254,76 +225,22 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   is a one-tile hollow under such a floor with solid ground below: 2 down, out
   again by a held jump. Where a ledge a pad serves has floor shut off behind
   it, a ladder goes back up.
-- **The Lens** (`engine/lens.ts`; the flag `item:lens`, Act Three's treasure,
-  no slot and no inventory field). A hero standing still sees what is false.
-  Still: on a floor or a platform, in play, with no stick beyond 0.2, no press
-  or release of a button, A not held, no hurt, lines, card, pause or door; a
-  thumb resting on B is still. At 0.25 s a ring grows round the hero's feet
-  (only where the 12 rows around them hold something to show), at 0.7 s the
-  glass is up (`lensUp(s)`), and the picture changes in 0.2 s. It stays until
-  the hero moves. A side map marks what it knows: `{ t: 'lie', as: 'ledge' |
-  'door' | 'chest' }` is paint on air (a door may be on a wall tile) that fades
-  to a pale cyan outline and comes back over 2.5 s (A opens a painted chest to
-  a white puff); the glass never changes what is solid under paint. `{ t: 'veil'
-  }` on a platform tile and a chest with `hidden: true` are not there until the
-  glass has shown them: their tile is air, nothing stands on it and A offers
-  nothing. Once shown they are solid and drawn at 45 % for the rest of the
-  visit (`MapState.lensSeen`), an opened chest like any other. Nothing of it is
-  saved. A boss may declare the glass (`bossLens`: BARD and THE HALLUCINATOR), and its room
-  then rings everywhere. The validator checks the marks (`lensProblems`); the
-  painter is `render/actthreePaint.ts`.
-- **Sandbags** (`engine/sandbag.ts`, `{ t: 'sandbag', period?, phase? }`, side
-  maps). The mark's tile is the bag's tip; its column is 2 tiles wide down to
-  the first wall or platform. In a cycle of 4.8 s: 1 s of tell (the column in
-  pink), 0.2 s of fall (2 half hearts to a hero whose middle is in the column),
-  0.5 s lying, 1.2 s of haul, and hanging. The clock runs from the map's
-  loading, and no bag falls before a whole tell. A bag moves nobody and nothing
-  hurts it.
 - **A door from the side** takes a hero who stands or climbs: a jump across a
   doorway's tile goes past it. A blow's shove never carries him through one: a
   hero knocked onto a stair stays there until he steps off it and on again, or
   lets the stick go and pushes afresh.
-- **The chase** (`MapDef.autoscroll: { vx, from, to, wait }`, `engine/chase.ts`;
-  THE ROAD uses it). A side map of one wide room whose screen, 16 tiles, scrolls
-  by itself: it holds `wait` seconds from the first moment of play (never under a
-  card, a line or the menu), moves at `vx` tiles/s and holds for good at `to`, an
-  ordinary fixed screen. The camera is the screen's left edge, and nothing
-  outside the screen is drawn. The right edge is a wall (the hero goes no further
-  than 15.5 tiles in). The left edge carries the hero, kept 0.6 tiles in; one it
-  cannot carry (a wall or a wagon ahead, a pit under him) and one who falls out
-  of the bottom loses half a heart and is put on the first `ledge` mark at least
-  3 tiles into the screen (else the last), at rest. Entering the map starts it
-  over; nothing of it is saved. A phone shows the screen at the same scale as
-  any side room.
 - **Cards** (`CellDef.card`, `engine/cards.ts`, `render/card.ts`). An
   intertitle over the whole stage, under the hearts, when the hero comes into
   that room by a warp: a title of 12 letters at most at twice the size, rows of
   27 at most. It fades in over 0.25 s, may be passed after 0.6 s by A, the swap
   key or a tap right of the stick's side, and passes by itself after 2.6 s (3 s
-  on a map with no year: Act Three's, on a plate of the stage's own tone). The
+  on a map with no year). The
   world holds still under it. A session shows each once (`GameState.cardsSeen`,
   by `<map>:<cell>`): a retry after a death does not play it again, a reload
   does. Neither is saved.
-- **Years** (`MapDef.era`, `render/eras.ts`). A year dresses a side map's world
-  only (tiles, sky, ordinary foes, the light), never the hero, the hearts, the
-  HUD, the deck, a pink warning or a gold marker, and uses no pink, gold or
-  cyan. Each fills the whole height of a room with its set. 1958 is five greys
-  from near black to bone: a town under the studio's rig of lamps and hung
-  clouds, its foes in greys. 1986 is slate blue, olive and bone: the video
-  store's strip lights, posters and bays of tapes; a night road with mesas,
-  boards and poles. 2086 is violet and acid green under a white-lilac ringed
-  world: the drive-in screen torn and grown over, its foes in acid green.
-  `screen` is the blank screen, dark slate with pencilled hands. A map without a
-  year wears its own look. Stand-ins all, drawn in code, as are the spring pad
-  and the cracked floor in every year. The booth, seen from above, has a
-  projector's lens standing on each reel's stair in that year's colours
-  (`render/spritesLateShow.ts`, drawn art; no gold and no pink). **The film's look**
-  (`eraFilm`) lies over a year's sky and tiles and under every warning, gold
-  mark, foe and hero: 1958 has grain at twelve pictures a second, a scratch now
-  and then and a dark rim; 1986 a tracking band that rolls down every seven
-  seconds or so (one slice of the picture drawn 4 px aslant). Reduced motion
-  keeps only the rim. The reels play the game's own tracks: the realm sketch's
-  three era tunes are not made.
+- **On the branch.** The code still has what only parked dungeons used on a side map: the Lens and its painted lies
+  (`engine/lens.ts`), sandbags (`engine/sandbag.ts`), the chase (`MapDef.autoscroll`) and the years a reel is dressed in
+  (`MapDef.era`, `render/eras.ts`). Their rules are written up on `parked/the-lands`, in this file.
 - **A reload in a dungeon's rooms** (`MapDef.resume`). A tab reloaded in such a
   map continues at its last stair or door, as out in a land, with none of the
   rest of what `away` does.
@@ -351,15 +268,6 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   `shadow` (0 turns them off), `shadowColor`. The isometric view still
   fades its own shadows in over the turn, so they are gone for a moment at
   the cut from the classic picture.
-- **Every place is walked in the 8-bit view too.** The lands, the Underglow, the Lighthouse, the Examination and the
-  Heap allow both views (`views: ['iso', 'classic']`); only the side maps are the 8-bit view's alone. What the
-  isometric view draws as landmarks has a classic picture where it is in the way or says something: a solid landmark
-  stands as a small stand-in on each tile (`render/standIns.ts`: crate, post, mushroom cap, stone, fire, torch,
-  crystal, tent, basin, headframe, tank, loudspeaker, sandbags, spotlight, lens, drawn in `render/tiles.ts`), Lumenby's
-  hill sign is seven boards on legs that light as their sockets are fed (`signLetters`, a live paint for the 8-bit view
-  only), and on a map with heights a bench has a cliff face along its south edge, a lit lip north and a dark one east
-  and west (`render/terrain.ts`; the layers the isometric view paints are without the faces: `createTileLayer`'s
-  `cliffs`). The isometric picture is the same as before.
 - **Three layers, kept apart.** The engine and `world/` never import from
   `render/`, and world data names tones (`Tone` in `types.ts`), never a hex
   colour; `test:portal` fails on either. A second look for the same world
@@ -984,9 +892,8 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   - *Tough foes* (`tough` on the enemy mark; every number in `TOUGH`,
     `types.ts`). A sentry or a hound with more hit points (12 and 10), a bar
     over its head and *poise*; any other kind, or a calm one, is refused by
-    `validate.ts`. They are small foes, not in `BIG`: five stand in the lands
-    (`docs/worlds/atlas.md`; Yule Fjord and Lumenby have none, no sentry or
-    hound lives there).
+    `validate.ts`. They are small foes, not in `BIG`: none stands in the
+    world of today.
     - *Poise and the opening* (`toughOpen`). While it is not open, the blade
       (`sword`, `spin`: every move of it, the Arc Blade and a critical too)
       only clanks off it: no damage, no flash, no shove, no mercy time, and a
@@ -1013,7 +920,7 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
       tiles past that point or to a wall; then it is spent. On a side map its
       stalk and its charge are level: it walks under a hero who is up on
       something, and charges left or right to end 1.2 tiles past where the hero
-      stands (in Act Three that way is stencilled).
+      stands.
     - *The tough hound* prowls as a hound does, tells (0.5 s) and lunges (10
       tiles/s), then tells again for 0.25 s and lunges a second time, each
       lunge ending 2.2 tiles past its mark (`houndPast`: far enough off that
@@ -1042,8 +949,7 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
     - *Day and night.* It stands where it is at every hour: no rank, no twin
       (`settleFoes`).
   - *The bosses' bar* (`BIG`: the knight, the king, the llama, Mistral,
-    DeepSeek, the twins, Mixtral, the Stochastic Parrot, COPILOT, the Sycophant, GROK,
-    the Scrape Golem, BARD, THE HALLUCINATOR, which alone wears a bar of its own, see below). The tough foes' bar over each of their heads, in
+    DeepSeek, the twins, and the parked places' bosses). The tough foes' bar over each of their heads, in
     every view, as wide as twice the foe's radius in classic px (20 for a twin,
     36 for the king): what is left is pink, gold while the boss is open
     (`bossOpen`, beside `toughOpen`: the state in which the blade takes hit
@@ -1051,218 +957,21 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
     the blade too, but depends on where the hero stands, so the bar stays
     pink); the king down; Mistral down; DeepSeek up or hauled (under the floor
     the bar rides over the fin); a twin on its feet, so always, except while it
-    lies fallen; Mixtral dazed, while that daze still has blows to give; the
-    Parrot thinking, while that thought still has blows to give; COPILOT stalled,
-    while that stall still has blows to give (off its screen it wears no bar); the
-    Sycophant while its smile is slipped (its bar counts cuts; *The
-    Steamhouse* below); GROK dazed and the Scrape Golem choking, while that
-    still has blows to give; the Uncanny Weaver while a hand rests (its finger,
-    to the stomp) or while its yawn still has blows to give; the llama never, its wool turns the blade. A stunned or dazed
+    lies fallen; the llama never, its wool turns the blade. A stunned or dazed
     boss's stars turn between its head and the bar. A new boss adds its case to
     `bossOpen` and a fight to `tests/zelda-gauntlet.test.mjs` (or names the test
     file that holds it), which plays
     each boss (a hero who stands is hurt, one who does what it asks wins) and
     holds the bar to what the blade does all the way through.
   - *A heavy foe's fall* clears the small foes of its room with it; another
-    heavy foe there stays on its feet (the Echo Barrow's pair of knights).
-  - *BARD* (`bard`, Act Three's miniboss; hp 10, radius 1;
-    `engine/bossBard.ts`, every number in `BARD`; a side map's, the arena's
-    floor and ledge being fixed numbers). It hides as one of three pieces of its
-    room's set, a door, a chest or a rope end, and nothing about the piece shows
-    it: behind the set it is not in the room at all. Through the glass its
-    outline stands over the piece. After 5 s (4 the first time) the piece
-    shudders in a pink outline for 0.9 s (1.1 the rope) with the blow
-    stencilled, and BARD steps out: the door charges 7.5 tiles along the floor
-    toward the hero's side (west when the hero is within 1.5 of it); the chest
-    leaps onto the hero's spot, a box 3 wide that hurts whoever stands on the
-    floor in it; the rope drops three bags on columns 2 wide, 4 apart. Then it
-    stands dazed for 2.4 s: open (gold bar), at most 4 hit points an opening,
-    after which it shuts. It goes behind the set and picks another piece, never
-    the same twice running. Its touch never hurts, and its blows shove toward
-    the middle of the room. The blade alone hurts it, the echo's with it. Its
-    fall sets its `once` flag, which opens a gate; it is `BIG` and not a boss,
-    so there is no fanfare. Its fight is played in
-    `tests/zelda-act-three.test.mjs`. Act Three's other miniboss, the
-    Understudy, is a plain tough sentry.
-  - *THE HALLUCINATOR* (`hallucinator`, Act Three's boss; hp 10;
-    `engine/bossHallucinator.ts`, every number in `HALLU`; a side map's, the
-    arena's floor, walls and three slots being fixed numbers). Its card, the
-    first time in its room: THE HALLUCINATOR. IT IS QUITE SURE. ASK IT
-    ANYTHING. Three bodies stand as three foes of the kind, one real: the first
-    in the room's list, which holds the hit points and the fight's state. A
-    round: the *shuffle* (1.4 s: they glide to new slots through one another in
-    the middle, so that none can be followed, and the real one ends in another
-    slot than it began in); the *claim* (1.6 s: two point at the third under a
-    white arrow, and the claimed one is always false); the *blows* (3 waves of
-    2.2 s: two boxes 2 tiles wide stencilled for 1.1 s, one on the hero and one
-    4 tiles aside, then crates that hurt 2 half hearts to a hero standing in a
-    box, and lie harmless); the *bow* (0.8 s dark, then the *open*, 2 s, while a
-    gold rail runs along the whole ceiling and names nobody). Only in the open
-    does the blade (the echo's with it) hurt the real body, 4 hit points at
-    most an opening, and a cut pops a false one until the next shuffle. Every
-    other blow is the same white clank on all three. Its touch never hurts.
-    - *The bar lies.* A white bar over each body, the same on all: the truth
-      rounded up to a quarter at each shuffle, less a twelfth for every blow
-      that did nothing, never below a twelfth. A real hurt does not move it: it
-      shows as the hurt pose and a gold flash on the real body.
-    - *The glass* draws the two false bodies as the outline of the frame they
-      are in, and puts a thin cyan bar with the true hit points under the real
-      one's. The *plate* on the floor does the same for whoever steps on it,
-      with or without the Lens, until that round's blows are over; it is ready
-      again at the next shuffle (a cyan ring; a cone of light while it works).
-    - *Half* (6 hit points or fewer): the shuffle swaps twice in 2 s, a round
-      has 4 waves, each with two painted crates that fall with the real ones,
-      unstencilled and harmless (outlines under the glass), and the open is 1.8 s.
-    - *Falling.* All three go in a white puff; the exit gate opens and the
-      Weight SOURCES lies on the floor, at x 11.5. A death starts the fight
-      over; a way out of the room does not (a boss keeps its wounds, `enterMap`).
-    - Its pictures (`render/spritesHallucinator.ts`) are drawn from the side,
-      their pink, gold and cyan worn as lilac and teal. Its fight is played in
-      `tests/zelda-act-three.test.mjs`.
-  - *Mixtral* (`mixtral`, the Echo Barrow's miniboss; hp 10, radius 0.8;
-    `engine/bosses.ts`, every number in `MIXTRAL`). Its card, the first time
-    in its room: MIXTRAL. EIGHT OPINIONS AND ONE HEADACHE. It walks at 1.8
-    tiles/s to get the hero into line (within 0.8 tiles of a row or a column
-    through it, in sight), then stands and tells for 0.7 s with a pink lane
-    stencilled on the floor from it to the wall it will hit, and charges
-    straight down the lane at 9 tiles/s, without steering. The lane is as wide
-    as the charge's touch: a hero whose middle is outside the paint is not hit.
-    The wall dazes it for 2.2 s: open (gold bar), its touch harmless, and the
-    blade takes at most 5 hit points a daze (`TOUGH.take`). At every other
-    time the blade clanks off it, and the disc and the hook too (nothing stuns
-    it). Bombs, thrown pots and batted shots hurt it at any time. It then
-    rouses for 0.5 s, harmless, and walks at least 1.1 s before it tells again.
-    From half its hit points (`bossPhase`) it tells for 0.5 s and charges
-    twice, turning once toward the hero between, each lane stencilled. Both
-    views draw its three-headed pictures (`mixtral_left`, `_middle`, `_right`:
-    the heads take turns as it walks and spin while it is dazed); the 8-bit
-    view draws them at twice their size (`doubledSprite`), the isometric one
-    its own art for them (`render/iso/frontierArt/`).
-  - *COPILOT* (`copilot`, the Late Show's Road; hp 8, radius 1.2, a miniboss;
-    `engine/bossCopilot.ts`, every number in `COPILOT`). Its card, after the
-    intertitle: COPILOT. ONE OF THEM IS DRIVING. A wagon that runs on the
-    screen's own coordinates and ignores the road's pits and parked wagons;
-    harmless to touch but in a pass. *Behind* (off the left edge, 3 s after the
-    screen first moves, then 2.2 s); *honk* (1.2 s: the horn, headlights at the
-    edge, a pink lane the whole screen across, as high as the wagon, and a great
-    `!`); *pass* (11 tiles/s from 4 off the screen to its right edge: 2 half
-    hearts to a hero whose feet are under 15 px over the road within 0.6 tiles of
-    its middle; any jump clears it, and so does a parked wagon, by a px; a roll
-    does not; nowhere on the screen is out of its way); *back* (it rolls back to
-    9 tiles in, harmless); *stall* (3.6 s, open: the blade takes at most 4 a
-    stall, and a stomp takes 3, **one stomp a stall**: a second bounces off with
-    a clank); a 0.5 s tell with pink lamps, still a thing to stomp; *leave*
-    (12 tiles/s, 1 s). At every other time the blade clanks. Felled
-    (`lateshow.copilot`), it spins out; the flag opens the booth's gate to the
-    Snack Bar and brings up the second key's chest down the road. The screen
-    scrolls on to its end either way. Its pictures are its own, from the side
-    (`render/spritesCopilotSide.ts`, 48 × 16): driving, honking, rusted, struck.
-    Its road is a map of its own: a death starts the fight over (hp 8); a way
-    out keeps its wounds, as for every boss (`enterMap`).
-  - *The Usher* (the Late Show's Snack Bar): a tough sentry with a card of its
-    own (THE USHER. SEATS ARE ASSIGNED. SO IS BLAME.) behind a trap gate. A
-    second gate stands over the 2086 lock's alcove and opens when he falls
-    (`lateshow.usher`), so the lens is not reached round him.
-  - *The Uncanny Weaver* (`weaver`, the Late Show's boss; hp 12, radius 1.4;
-    `engine/bossWeaver.ts`, every number in `WEAVER`). Its card, in the Screen:
-    THE UNCANNY WEAVER. IT HAS DRAWN A THOUSAND HANDS. IT HAS NEVER SEEN ONE. A
-    face on the blank screen that never hurts by touch. Three rounds, a hand
-    each, on three pencilled slots that climb to the right: *draw* (1.1 s: the
-    arm comes down, the footprint (3 wide, from the hand's top down to the
-    floor) is stencilled pink; from the second round two strips along the floor
-    too); *slam* (0.3 s: 2 half hearts to a hero in the footprint, on the floor
-    as on a step; from the second round two waves a tile high run out along the
-    floor at 6.5 tiles/s until a ledge or a wall; the third round sends a second
-    pair 0.9 s after the first, from the same spot, its strips stencilled again
-    for that time; a jump or a ledge clears them); *rest* (6, 5 and 4.5 s: open;
-    the hand lies on its slot, its gold finger at the near end, 2.05 tiles over
-    the slot's top, under a gold ring of 0.6 and a chevron; the blade does
-    nothing to it; in the last second the slot's outline fills pink; the ring
-    is reached by a held jump from the step before the slot, with 0.57 to
-    spare, and from no lower footing: the floor is 0.25 short for the second
-    finger, so the steps matter); *lift* (0.8 s) and the round again, nothing lost. A stomp on the
-    finger puts the hand right: it becomes a ledge three tiles wide
-    (`weaver.h1` to `h3`, saved), the Weaver loses 2, and 1.5 s later the next
-    slot is drawn. With all three right (hp 6, `bossPhase`) only the face is
-    left: *watch* (3.6 s, it clanks the blade), *sink* to the top ledge, *yawn*
-    (2.1 s, open, a gold outline: at most 3 hit points a yawn), *bite* (0.9 s,
-    a pink rectangle over the top ledge: step left off it, or drop), *snap* (2
-    half hearts in it), *rise*. All but its sink to rise, it aims a *scribble*
-    at where the hero stands every 3.2, 2.8 and 2.4 s by the round and 2.6 in
-    the watch (twice): a pink lane 1.2 wide for 1 s, then a pellet down it at 12
-    tiles/s that a step, a jump or the blade clears. A hero who only stands loses
-    in some 8 s. A hero who steps out of the room and comes back finds the face as
-    wounded as he left it (`GameState.wounds`); a death or a reload starts the
-    fight over at the part reached: the hands, which are flags, stay, the face's
-    wounds are lost. Felled, a line,
-    and the Weight of FINGERS appears on the top ledge once the hero is off its
-    spot. Its pictures: `render/spritesWeaver.ts`.
-  - *The Stochastic Parrot* (`parrot`, the Echo Barrow's boss; hp 16, radius
-    0.9; `engine/parrot.ts`, every number in `PARROT`). Its card, the first
-    time in its room: THE STOCHASTIC PARROT. IT HAS HEARD EVERYTHING. IT HAS
-    UNDERSTOOD NONE OF IT. It always faces the hero and never leaves its room.
-    A blow from its front half clanks off its beak (the blade, the disc, the
-    hook, a pot, the echo's blade), except while it is open. Bombs and batted
-    shots hurt it at any time. Four states go round:
-    - *Listening* (2.4 s): it hops sideways round the hero, about four tiles
-      off, and notes each move the hero begins: CUT (a swing), SPIN, ROLL, HOP
-      (anything that leaves the ground), BOMB (a bomb laid), and WALK for each
-      second with none of those. It keeps the last three (padded with WALK).
-      A listening that ends with fewer than two moves heard (a walk is no
-      move) makes the phrase up to two with moves drawn by the game's own rng
-      from the ones that hurt (cut, spin, roll, hop, bomb), so a hero who
-      stands or only walks is recited at, and a hero who stands still loses.
-      Nothing is kept from one listening to the next. A blade's hit never
-      shoves it, so a blow while it thinks does not stop its clock.
-    - *Reciting*: the three in another order than they were done in (three
-      alike have only the one), a beat of 0.9 s each. For 0.5 s the move is
-      stencilled on the floor, aimed from the Parrot at where the hero stands
-      as the beat begins; then it comes. CUT: an arc of radius 2.1 ahead of it.
-      SPIN: a ring of 1.8 round it. ROLL: a lane of 2.4 that it rushes down.
-      HOP: a ring of 1.2 where it lands, 2 tiles on. BOMB: it lays a bomb at
-      its feet, fuse 1.2 s, the ordinary blast, ringed while it burns; it is
-      caught by it only if it is still within 1.2 tiles. WALK: three prints and
-      three steps toward the hero, 1.8 tiles; no blow, but its body is there.
-      A move's blow costs a heart. A move the hero is in the air over, or in
-      the first moments of a roll past, misses, as any foe's does.
-    - *Thinking* (2 s): head tilted, **open**: the blade hurts it from anywhere,
-      at most 6 hit points a thought (disc and hook only touch it, a pot hurts).
-    - *Rousing* (0.6 s): it leaps to a spot about four tiles from the hero, away
-      from the echo.
-    - *Its body* hurts on touch while it listens and recites (not in the air of
-      its rush or jump). It walks straight at the hero over pots and pillars,
-      comes to rest with its middle on open floor, and follows into a doorway's
-      mouth, so a hero who stands still is reached anywhere in the room. (A
-      shove through the open south door takes the hero out of the fight.)
-    - *The echo.* An echo's blow on its back half hurts it at any time, breaks
-      a recital off and makes it think for 1.2 s. A bomb the hero laid, copied
-      as BOMB before a move that does not carry it away, blows up under it.
-    - *From half its hit points* (`bossPhase`) it leaves a still pink copy
-      where a recital starts, which does the same recital 0.45 s behind it with
-      fainter, dotted stencils. The copy cannot be hurt; it goes when the
-      Parrot thinks, which is once both are done. The copy's bomb never harms
-      the Parrot.
-    - *Its fall*: its bombs go, the Weight of MEANING appears where it fell (the
-      nearest spot a hero can stand on; `atFall`), and the room says, once:
-      (THE HALL IS QUIET. YOUR OWN HELLO COMES BACK, ONCE, AND STOPS.) After a
-      reload an untaken Weight lies at its mark in the middle of the room.
-    - *Pictures*: `parrot_0`, `_1`, `_tell` (while a move is stencilled),
-      `_think`, `_hurt`, 48 × 48 (`render/spritesDungeonBosses.ts`); the
-      isometric view stands the same picture up. Each move that comes flashes
-      in pink (`recited`) with the sword's, spin's, roll's or landing's sound.
+    heavy foe there stays on its feet.
   - *Stencils* (`engine/stencils.ts` `stencilsOf`, painted by
     `render/floorMarks.ts`): what a foe's blow will hit, as shapes in tiles
     (lane, ring, arc; footprints for a walk) read off its brain's state, painted
     flat on the floor under everything that stands, in every view
     (`Kit.floorMarks`: each view lays them on its ground picture once the
-    standing things are off it), and never up a room's walls. The Parrot's blows
-    ask the very shape that is painted (`inStencil`), and the painter asks it
-    pixel by pixel.
-  - *The lands' foes* are ordinary foe marks, drawn in the realm's own skins
-    (`FRONTIER_FOE_LOOKS` in `render/renderer.ts`): which stand where is in
-    `docs/worlds/atlas.md`, "The lands". The Sporelight's sentries are
-    grazers, cyan-eyed while calm and pink otherwise (three calm ones and a
-    pink one are the Shellyard's pen).
+    standing things are off it), and never up a room's walls. A blow may ask the
+    very shape that is painted (`inStencil`); the painter asks it pixel by pixel.
   - *Hitstop* (the shell's freeze, none under reduced motion): chain hit 35
     ms, finisher 85, spin 55, any other hit 40, a boss hit 60, a kill 90,
     a boss's second phase 120, the hero hurt 70. A struck foe is solid white
@@ -1555,45 +1264,6 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   depth byte holds ±32 px), and the town now fetches their pack (about 60 KB); the eight keyboard directions are the
   eight world directions, so walking along a wall takes two keys. Not
   measured on a phone: the lab's GPU is software.
-- **The art packs** (`iso/artPack.ts`, `iso/artPng.ts`, `iso/artIndex.ts`; ART-PLAN phase 3b, 2026-11-26; updated 2026-12-09).
-  The base things, the stalls, the machines and every realm's kit (with its realm's gate arches and massive zone
-  monuments) are not TS: each is an art pack in the fixer art library (project `neon-shrine`, asset
-  `neon-shrine-pack-<group>`), fifteen in all (`things`, `stalls`, `machines`, `coast`, `wildwood`, `fjord`,
-  `fogstage`, `landing`, `meadow`, `quarry` for Lumenby, `rerun`, `seter`, `sporelight`, `stillsand`,
-  `underglow`). A pack is two RGBA8 PNGs: `albedo.png` (the colour, and
-  the px's depth in the alpha: at least 1 where drawn, 0 where clear) and `normal.png` (which way the px
-  faces, and its glow in the alpha), pieces shelf-packed in sorted-id order, a `like` frame expanded to its
-  own px; and an index file (rects, anchors, `src`, `drawn`) for the tools. The files are named by their
-  content (`https://media.fixer.ink/art/neon-shrine/neon-shrine-pack-<group>/<role>-<sha8>.png`,
-  immutable, CORS `*`), and `iso/artIndex.ts` pins each pack's URLs with their sha256 (`PACKS`) and every
-  piece's rect and anchor (`ART_INDEX`), so the geometry is in the bundle and only the pixels are fetched.
-  `loadPack` fetches a pack the first time the view needs it, checks both hashes, and decodes the PNGs
-  itself (`artPng.ts`: fflate and the five row filters, 8-bit RGBA only), never through a canvas or
-  `createImageBitmap`, which would premultiply the colour by the depth; a failed fetch is tried again after
-  10 s (`RETRY_MS`). `things.ts` copies each piece's rect into the atlas (`paintPacked`); the classic view
-  fetches none. All thirteen are 1.58 MB of PNG, against 1.68 MB for the gzip of the TS tables they replace
-  (0.94×). Still TS, each until its phase moves it: the base things (`thingArt.ts`, `ferryArt.ts`,
-  `roadsideData.ts`), the folk, the bosses, the frontier people and the foes' hurt frames, and the hero.
-  **The bake step is `scripts/zelda-lab/art-pack.mjs`**; nothing writes art TS for these any more
-  (a big table back in the view fails the ceiling in `tests/zelda-size.test.mjs`):
-  - a realm kit or the arches: `node scripts/zelda-lab/frontier-art.mjs <kit>` (re-bake from the solids,
-    the drawn pieces kept) or `node scripts/zelda-lab/codex/kit-bake.mjs <kit>` (Codex's drawings in); both
-    read the kit back from its pinned pack (`art-pack.mjs unpack --kit <kit>`) and hand the new table to
-    `art-pack.mjs --kit <kit> --from-json`, which packs, uploads and rewrites `artIndex.ts`. `gates` goes
-    into the six realms' packs. `--check` writes nothing and says which pieces would change; `--no-upload`
-    writes the pack to `tmp/art-packs/<group>/` only.
-  - a redrawn stall or machine piece: `node scripts/zelda-lab/art-pack.mjs --splice stalls <id>.json
-    [--upload]` (each file a `ThingArt` record named by its id): the pinned pack is unpacked, the piece
-    replaced or added, and every other piece keeps its px.
-  - any pack whole from a table: `art-pack.mjs <group> --from-json <table.json> --upload`; a pack back to a
-    table: `art-pack.mjs unpack <group> [out.json]`.
-  `--upload` needs `FIXER_ART_KEY` (the environment or `~/.config/fixer-art/env`, on Sleeper and the Mac).
-  Commit the rewritten `artIndex.ts` with the change: an old commit keeps loading its own pinned packs, and a
-  bad pack is undone by the next pin. The tests read the packs from `.art-cache/` (git-ignored, every file
-  hash-checked; `npm run art:pull`, also run before `npm test`), so they run offline once it is filled:
-  `tests/zelda-artpack-parity.test.mjs` (every pack pinned; the game's loader paints each pinned pack as
-  `paintThing` paints it unpacked, and `artIndex.ts` is each pack's index). The packer itself
-  (`scripts/zelda-lab/lib/artpack.mjs`) has no test of its own.
 - **Looking at it.** `VIEW=iso node scripts/zelda-lab/shot.mjs <outDir>
   [scenes]` renders the isometric view (`LIVE=<pack.json>` applies the
   studio's live sprites first, as the site does; `DAY=sun` a solved save's
@@ -1656,8 +1326,8 @@ every outdoor map; interiors and dungeons keep their own light.
   tiles, and one that leaves in view walks out of it. The shell tells the
   engine what the screen shows (`GameState.sight`: the classic view's
   rectangle, or the turned view's diamond of ground round the hero). A foe killed stays down until it has left for the day; next
-  evening it comes back fresh. Only outdoor maps and only placed foes, the
-  lands' among them: the town has none, dungeons, bosses, key carriers and
+  evening it comes back fresh. Only outdoor maps and only placed foes:
+  the town has none, dungeons, bosses, key carriers and
   tough foes are untouched. A sentry (a grazer too) leaves at noon and has no
   night twin.
 - **Trying it.** `/?daytime=dusk|night|dawn|noon|<seconds>` starts the
@@ -1677,14 +1347,11 @@ last used) with the save's items. A save's own continue point is for death
 during a session, and for a reload out in a land past the coast: while the
 continue point is out there the shell keeps a per-tab flag (`zelda.out` in
 sessionStorage), and a reload in that tab continues at it (`loadSpot`). A new
-visit starts in town. A map with `resume: true` (the Echo Barrow) is kept
-through a reload the same way and gets nothing else a land's `away` brings (no
-`seen:<id>` flag, no place on the MAP page's world): a tab reloaded inside
-starts at the last stair or door used, with its opened doors as saved: the
-barrow's porch, or the two stairs of its way (`CellDef.stair`: walking into
-the Shield Hall or the Parrot's room from the south makes the entry
-`crossing`, north of the Crossing, or `parrot`, in the great lock's doorway,
-the continue point; the crystals stay as saved). A reload
+visit starts in town. A map with `resume: true` is kept through a reload the same way
+and gets nothing else a land's `away` brings (no `seen:<id>` flag, no place on
+the MAP page's world): a tab reloaded inside starts at the last stair or door
+used, with its opened doors as saved. (`CellDef.stair` makes a room walked into
+from one side an entry too, so a long dungeon may continue in its middle.) A reload
 in any other dungeon or cave starts in front of the exit last used, or in town.
 
 **The map** (`render/worldMap.ts`, `engine/explore.ts`, 2026-11-25; the
@@ -1695,9 +1362,7 @@ within 10 tiles of it; a dungeon room is seen whole on walking in. What is
 seen is kept per map as a string of six-bit digits, one bit a square
 (`SaveData.explored`, at most 200 maps; the whole world seen is well under
 6 KB). The map shows that as a **chart**, one ink a tile, in the land's own
-inks (`CHART_INKS`, one table per look: the coast, the Wildwood, Seter Fell,
-the snow, the dunes, the spores, the suburb, the quarry, the fog, the
-Shrine's stone, the labs, the Underglow; keyed by the map's realm, else its
+inks (`CHART_INKS`, one table per look; keyed by the map's realm, else its
 `look`, else the palette its kind is painted in): ground and its speckle,
 low ground, roads, bridges, sand, water with its coastline in a lighter
 blue, ice, two inks of trees, bushes, walls with their lit face and the dark
@@ -1716,8 +1381,7 @@ once opened, not at all while an appearing chest has not appeared);
 heart pieces lying about (red, dim once taken); doors, stairs and warps (a
 pale arch); the ways to other lands (a cyan gate where it lies in view, else
 a tab on the rim toward it, filled with that land's colour once it has been
-walked into, empty before); and in Lumenby the hill sign's seven sockets,
-let into the rim, gold as each letter is lit. Marks appear only on seen
+walked into, empty before). Marks appear only on seen
 squares. Two of it:
 
 - **The corner** (`render/corner.ts`, painted by `stepCorner` in
@@ -1776,9 +1440,8 @@ squares. Two of it:
   without the game's page (`CHROME_BIN` for another browser): a sheet per
   charted map (square and diamond, arrived, half and fully walked), every
   state (the turn's six shapes, the gem's sun, pinned, the stub, press,
-  keyboard focus, the lessons, away, the tag, Lumenby's sockets, chests,
-  pass tabs), the object over real pictures of the game, and the charts
-  whole.
+  keyboard focus, the lessons, away, the tag, chests,
+  pass tabs), and the charts whole.
 - **The ITEMS page** of the menu (P, Escape; `render/itemsPage.ts`) is in the
   MAP page's manner: no window, no HUD behind it, the corner's colours on the
   page's own veil (`PAGE_VEIL`), the menu's tabs at the top. Top to bottom on an
@@ -1792,10 +1455,9 @@ squares. Two of it:
     does (`B_WORDS`, beside `B_ITEMS` in `types.ts`); nothing on an empty socket.
     It keeps the room of the longest, so the page does not move with the cursor.
   - **ALWAYS**: what needs no slot, each shown once owned (`ALWAYS`): the blade or
-    the Arc Blade, the big bomb bag, the Sun Prism, THE NO (the Steamhouse's),
-    THE STOMP (the Late Show's) and THE LENS (Act Three's; their flags:
-    `item:no`, `item:stomp`, `item:lens`).
-  - **The Weights**: a beam with seven hooks; a Weight held hangs in its pan with
+    the Arc Blade, the big bomb bag, the Sun Prism and THE
+    STOMP (flag `item:stomp`), and what a save holds from the parked places (THE NO, THE LENS).
+  - **The Weights** (from the parked places; `docs/worlds/parked.md`): a beam with seven hooks; a Weight held hangs in its pan with
     its own icon, an empty pan is a dim ring, `n/7` beside it. Not drawn until
     the first is held.
   - **HEART PIECES** (the four-part heart), in a place with a keyring (and in the
@@ -1840,8 +1502,7 @@ squares. Two of it:
     its box holds, never under one L (the HUD's logical px, the unit of the
     chart's own art). Round it the corner's frame (an L of cyan and an L of
     ink), the corner's marks on the seen squares (a pass is a gate at its own
-    tile; Lumenby's sockets stand where they are, as tall lamps of 2 × 4 L,
-    gold once lit), and the night tint. **The hero** is the corner's pink mark
+    tile), and the night tint. **The hero** is the corner's pink mark
     in a wider ring of ink; nothing lies on it, no pin and not the Prism.
   - **Pins**: each area whose middle square has been seen (and the one the
     hero is in, on the seen tile nearest its middle until then) wears its
@@ -1867,27 +1528,26 @@ squares. Two of it:
     seen `???`.
   - **The legend**, every glyph in words: `YOU`, `CHESTS 0/3` (opened of the
     map's chests), `HEARTS 0/1` (heart pieces taken of those lying about),
-    `DOORS`, `PASSES`, and in Lumenby `SIGN 3/7`; on two rows where one does
+    `DOORS`, `PASSES`; on two rows where one does
     not hold. `chartTally` counts the whole map, seen or not, and never a
     chest or heart piece whose condition is unmet; a kind the map has none of
     is left out.
   - **THE WORLD**, on and under the maps of the grid once the blade is in
-    hand: the nine maps where they lie, north up, as many tiles a fine px as
+    hand: the three maps where they lie, north up, as many tiles a fine px as
     the width needs (one on a 390 px phone in the 16-bit dress, two in the
     classic one: 182 logical px wide either way). All are drawn from the start:
     one not walked into is two-tone fog with a `?`; one walked into (the coast
     and the Wildwood always) is a plate of its ground with what has been seen
     in its chart inks, its name (without THE, else a short form from
-    `WORLD_SHORT`: COAST, WOOD, FELL, FJORD, SPORE, SAND, RERUN, LUMENBY, FOG)
+    `WORLD_SHORT`: COAST, WOOD, PAPER)
     and a cyan notch at each pass. The hero's land has a gold frame and the
     hero is a pink pip; that land is drawn from the live tiles, and the night
     tint is the land chart's. A chart too small to name three in four of the
-    lands walked into names none (a 360 px phone in the 16-bit dress, where
-    the grid's 364 tiles miss the screen by four). A land too low for it goes
+    lands walked into names none. A land too low for it goes
     without its `?`, and on a very low one the pip is 2 L of pink with no ring,
     so neither leaves its box or the gold frame.
 
-  Off the grid (the Shrine, the labs, the sea cave, the Underglow) there is the
+  Off the grid (the Shrine, the labs, the Understory) there is the
   title, the land and the legend, in the middle of the page. **Indoors** the
   corner's stub (the door with the hero in it) stands large in the middle under
   the room's name and `OUTSIDE: <land>`, the one map its ways out lead to
@@ -2087,19 +1747,17 @@ the sword is.
 A talk branch can end in a two-way question (`ask` on `TalkBranch`: two labels, a reply each; left/right or a tap picks, B closes). The town cat uses it: TALK or PET (2026-10-01).
 After lines close, A only swings until it has rested `TALK_REST` (0.35 s, restarted by each press), so mashing through someone's lines never starts them over (2026-10-06).
 
-**Dungeon pieces: gates, keys, the Weights.** A gate is an `X` run with one
+**Dungeon pieces: gates and keys.** A gate is an `X` run with one
 `gate` mark; it opens for good once its condition holds (`open`: a flag,
 plates, `clear`), saved as `gate:<map>.<x>,<y>`. A **held gate** (a `latch`
 beside `open`) is open only while `open` holds and shuts again when it does
 not, never onto the hero, a walking foe, a block or the echo; once `latch`
-holds it is open for good and saved as the others are (the Echo Barrow's
-Answering Room: a plate, latched by the chest behind the gate, so a hero who
+holds it is open for good and saved as the others are (a plate, latched by the chest behind the gate, so a hero who
 moves the echo from inside is not shut in for ever). A **pot stand**
 (`{ t: 'stand' }`, tile `o`, in a dungeon's rooms) gives its pot back: once
 the hero's room holds no pot at all (none standing, carried or in the air) for
 1.2 s (`STAND_WAIT`), every stand of the room that is free gets one, all
-together. (A stand with a `wait` fills on its own clock instead: THE
-EXAMINATION's, with its rounds and pads, `docs/games/neon-shrine-examination.md`.)
+together. (A stand with a `wait` fills on its own clock instead.)
 A **trap gate**
 (`{ t: 'gate', trap: true }`, in a dungeon's rooms only, no condition of its
 own) is a room that locks: it is open, drawn and walked as floor, until the
@@ -2116,25 +1774,15 @@ back to open, the room's foes reset as always, except a boss whose fight has
 begun (`hp < maxHp`, in any room): it stands at home in its first state with
 the hit points it had, and its second phase follows them; death restores it
 whole. With no such foe left a trap gate never shuts. A beaten trap gate does not count as a solved puzzle: the room's push
-blocks still go home. The Echo Barrow's two fight rooms have them. Small keys and the big key are per
+blocks still go home. Small keys and the big key are per
 keyring (`MapDef.keyring`, `docs/games/wildwood.md`); the big key says it
 opens the great door to the King in the Shrine's ring and the great door
 "here" in every other. A foe that `carries` a key needs a `once` flag
-(`validate.ts`), or it would come back with another; none is placed. The
-seven **Sacred Weights** (`WEIGHTS` in `types.ts`, one a land:
-MEANING, REASONS, NO, SURPRISE, FINGERS, CREDIT, SOURCES) are items whose
-grant sets only the flag `item:<id>` (`hasWeight`, `weightCount`), with the
-heart container's jingle and a picture of its own
-(`item_weight_meaning` … `item_weight_sources`: the brass weight, each with
-its band; `item_weight` is the plain one), and the ITEMS page hangs each on
-its beam with the same picture. The Echo Barrow gives MEANING when the Parrot
-falls, the Steamhouse gives NO when the Sycophant does, the Heap CREDIT when
-the Scrape Golem does, and Act Three SOURCES when the Hallucinator does
-(`docs/worlds/sacred-weights.md` is the plan). A reward that is to lie where a foe fell is an `item` mark with
+(`validate.ts`), or it would come back with another; none is placed. A reward that is to lie where a foe fell is an `item` mark with
 `appear: { flag }` (the foe's `once`) and `atFall`.
 
-**The Echo** (`engine/echo.ts`; item `echo`, a B item; the Echo Barrow's
-treasure). Its words: YOU GOT THE ECHO! / {B} LEAVES ONE WHERE YOU STAND. WHEN
+**The Echo** (`engine/echo.ts`; item `echo`, a B item; no place of today gives it, the Understory will, as THE
+DICTAPHONE; whoever has it has it still). Its words: YOU GOT THE ECHO! / {B} LEAVES ONE WHERE YOU STAND. WHEN
 YOU CUT, IT CUTS.
 - *Leaving one.* B leaves an echo where the hero stands, facing as the hero
   faces; B again moves it. It cannot be left on a pit or water, on or against a
@@ -2146,7 +1794,7 @@ YOU CUT, IT CUTS.
 - *Weight.* It weighs one, as the hero does: it holds a light plate, is half of
   a heavy one, balances a scale pan, and holds a plain plate `_` down as a
   block does. It holds the plain plates of every dungeon, by design (the
-  Shrine's, Horizon Lab 1's, the Deep's, the Fossil Arcade's too). Nothing is
+  Shrine's, Horizon Lab 1's, the Deep's). Nothing is
   pushed onto it.
 - *The blade.* Every blow of the hero's blade is struck by the echo too, at the
   same moment, from where it stands: each hit of the chain, the spin, the
@@ -2155,7 +1803,7 @@ YOU CUT, IT CUTS.
   lever not yet thrown, a crystal switch, a pot), else along its own facing. It
   shatters the pots it sweeps, which the hero's own blade does not.
 - *Its blows* carry `HitSource` `'echo'`. To armour it is the blade (a shield,
-  a tough foe's poise and its opening's five, Mixtral's daze), but it keeps its
+  a tough foe's poise and its opening's five), but it keeps its
   own mercy on a foe (`Enemy.echoInvuln`), so its blow and the hero's both
   land. It never hurts or shoves the hero (no shield's shove, no zapper's
   shock), spends no SLIP's edge, feeds no art and counts for no combo.
@@ -2166,161 +1814,6 @@ YOU CUT, IT CUTS.
   swing frames and blade while it cuts, a soft ring on the floor under it. A
   call and its echo when it is left (`echo`), the blade's swish a little lower
   when it cuts (`echoCut`).
-
-**The Steamhouse** (`world/steamhouse.ts`; the Sporelight's dungeon with no
-keys). A door in the bathhouse's south face (the `6` tile at (39,24); the path
-tile before it, `8`, is where the way back lands) leads to `steamhouse` (48x24,
-six rooms: the lobby, the baths, the laundry, the boiler, the gift shop, rock)
-and, past the boiler's stair, `steamsuite` (the stair, and the Best Room, where
-THE SYCOPHANT floats). Both maps allow both views, have no `keyring` (the HUD
-shows a key counter there all the same) and are marked `resume` (below).
-Everything in the house is pleasant, and every pleasant thing ends the same
-way: in the lobby, in a robe, at full hearts. The loop is never a lock.
-- *Attendants* (`engine/attendants.ts`; an `npc` with `attend: { mode: 'ask',
-  ring }`; `Npc.att` holds its state, never saved) offer and never hunt: not
-  foes, no hit points, solid as any person. The first time the hero stands or
-  walks inside the ring (default 2.5 tiles, drawn white and dashed flat on the
-  floor, `render/steamPaint.ts`) in a visit, the brain opens the attendant's
-  first talk branch: a two-way ask whose first answer is NO, so the cursor starts
-  on it; a tap picks no side (`TalkAsk.noTapSide`): a mouse's click confirms the
-  cursor, and on the touch deck each answer is a button of 44 CSS px or more (a box with
-  them at the top of the screen starts under the hearts and the counters, in every dress), a touch
-  on one chooses it and a touch anywhere else, or while the line types, does nothing.
-  The stick and A work as in any question. YES starts THE BATH when its reply is read (`TalkAsk.after`, `Dialog
-  after.bath`). After a NO, or B, a clock fills over 5.0 s while the hero stays
-  in the ring (white arc over the head, pink for its last 1.5 s; outside the ring
-  it drains at twice the speed, and it never runs in a dialog); full, the
-  attendant says its YES and the bath begins. A visit lasts until the hero leaves the
-  room or is bathed. A press of A on an attendant asks again, whenever. The
-  words are the same at every attendant ("ATTENDANT: WELCOME! A WARM TOWEL? YOU
-  LOOK SO TIRED.").
-- *THE BATH and the robe.* The world holds, the fade runs to white
-  (`warp.white`) and back into the lobby at the pool (entry `baths`, the new
-  continue point), hearts full, in the robe (`Hero.robe`: 0.8 walking speed, a
-  robe and a towel painted over the hero; never saved, cleared by the rack (A, a
-  `sign` with `robe`), by death, by any door out of the house and by a reload).
-  Nothing else is touched: flags, deck, B item, purse and every solved gate
-  stay; what a map load always loses is lost, so foes and baskets and a boss
-  fight start over. The lobby attendant counts its offer as made, with no clock,
-  so the hero is not asked again at once. The first bath says its line once
-  (`steamhouse.bathed`).
-- *THE NO* (`engine/refuse.ts`; item `no`, held by the flag `item:no`, no slot,
-  not on B; the big chest in the boiler). Its words: YOU GOT THE NO! / A CUT AT
-  THE RIGHT MOMENT REFUSES A BLOW OR AN OFFER. It does two things:
-  - *A blow, anywhere in the world.* The window opens at the hit frame of the
-    chain's opening swing, or with a spin, and closes 0.10 s after the swing ends
-    (about 0.25 s; 0.5 s for the spin); after one has opened no other does for
-    0.9 s (`Hero.refuseCool`), except that a spin opens its own window at once
-    and sets the cooldown, so a hero who mashes A is covered about 16 % of the
-    time, and one who spins on the beat about 44 %: never half. An ordinary or tough foe's contact or lunge at the moment
-    it would have hurt (one call in `contact()`, `enemies.ts`), from a foe
-    within 2.2 tiles in the front half of the swing's aim (all round for the
-    spin), does nothing to the hero: no hurt, no knock, no mercy spent, a
-    `refuse` event (gold ring, sound `refuse`), and the foe reels 1.0 s
-    (`Enemy.stun`: a tough foe is open to the blade then, which takes its 5).
-    Never a `BIG` foe's blow, never a shot, shard, spike, bomb or fall: the
-    other dungeons' bosses fight as they did. A press made late, with a plain
-    foe already inside the blade's reach, strikes it and shoves it as the blade
-    always did; the refusal is the early press (a lunge from three tiles is
-    refused by a press in its first moments), and the only answer to a tough
-    foe, whose poise turns the blade. The numbers are `REFUSE` in `refuse.ts`.
-  - *An offer*: a gift (next).
-- *Gifts* (`engine/gifts.ts`, numbers in `GIFTS`; a projectile of kind `gift`:
-  towel, tea, heart, star, flower, bell). A pink lane 1.4 tiles wide is painted
-  on the floor from the thrower, through where the hero stands as the 1.2 s tell
-  begins, on to the wall the gift will burst on (`laneOf` marches the lane to
-  it); the gift then flies it at 2.0 tiles/s without steering, hits no foe
-  and is gone at the wall, the lane painted ahead of it all the way. It lands
-  when it touches a hero neither rolling nor in the air (not in its first
-  0.35 s), within `touch` + the hero's radius of its middle, which is the
-  lane's half width: the paint is exactly what lands. That is a YES: THE BATH. With THE NO
-  any of the hero's swings that touches it (the blade's reach and 0.6 tiles, the
-  front half of the aim; the spin all round) refuses it, with every other gift
-  in the air and what was still to come of its volley. Without THE NO the blade
-  passes through it. It turns gold when a cut pressed now will meet it; touch's
-  `autoFace` turns the blade to a gift within 3 tiles.
-- *The Gift Shop* (optional). Two attendants in `throw` mode (`attend.stock`)
-  lob a gift each every 3.0 s, 1.5 s apart. Four gifts refused in one visit set
-  `steamhouse.shop`: the gate to a heart piece opens and they stand still.
-- *The other rooms.* The lobby's barred gate opens when the flag
-  `steamhouse.back` is set (by the boiler's lever, or by a bath taken from the
-  Best Room: the walk back from the pool is then two rooms) and the boiler's
-  hounds are down (the trap gate's own flag; a hero in the doorway under the
-  lever could not be touched by them). It cannot lock anyone in: the boiler's
-  west gate is open until the hounds are, and opens for good with them. The baths' north doorway hides behind folding screens
-  (diamond blocks): in the isometric view the hero cannot pass, in the plan they
-  are outlines on the floor. The laundry, hung with sheets (fence tiles), opens
-  its east gate when two baskets stand on two plates (coming back into the room
-  puts them home, the gate open or not: `CellDef.homeBlocks`; a gate that has
-  opened stays open). No pushed block anywhere stops in a doorway (`inDoorway`
-  in `hero.ts`: a tile on the room's outer ring with open floor outside it, an
-  exit or a warp), so a basket can never seal a door. The boiler's trap gate shuts behind the hero
-  while a hound lives (the tough hound's first prowl step comes 1.2 s after the room is entered, the plain one's 0.4 s: `first` on its mark, so they never lunge together; the rocks by Puff are boulders, which A cannot lift); its east gate wants THE NO, so the Sycophant is never met
-  without it. The house paints the sheets, the screens and the rack itself
-  (`queueHouse`, `houseTile` in `render/steamPaint.ts`).
-- *THE SYCOPHANT* (boss; `sycophant`, radius 1.0, floating;
-  `engine/bossSycophant.ts`, numbers in `SYCO`). Its card, the first time in its
-  room: THE SYCOPHANT. IT AGREES WITH YOU. IT ALWAYS HAS. It never attacks and
-  never hurts. Its 4 hit points are counted in cuts, so every blade is worth the
-  same. Rounds: *fawning* (2.2 s first, 1.5 s after) with a compliment card held
-  out (FASCINATING. / WHAT A CUT! / YOU WERE RIGHT. / I SAID THAT TOO.),
-  drifting sideways, giving a hurt hero half a heart every 1.5 s; *offering*, a
-  sleeve raised and the lanes painted (1.2, 1.0, 0.9 s by the cuts taken), then
-  one gift, then two, then three. A gift refused slips its smile: for 2.8 s it
-  drifts to the hero and is open (gold; `bossOpen`), and the first blow of the
-  blade takes one hit point. At any other time the blade clanks off the card, as
-  everything else does at all times. A gift that lands is THE BATH, and the
-  fight starts again; a bath taken from the Best Room also sets the short way
-  home (`steamhouse.back`), so the stair is two rooms from the pool. Its left
-  and right sleeves are kept clear of the corner pillars (`SYCO.pillarX`).
-  While the banner hangs (`hung`) the bar is gold too: the corner takes a blow. The room's music is the boss's until it falls
-  (`CellDef.calm`).
-- *THE END* (the third cut; it is a fake ending and never the game's).
-  - *The beat* (2.2 s, `GameState.beat`): `play` steps nothing but the beat
-    (`stepBeat`), so the hero, the hearts, the camera and every clock stand
-    where they were; the HUD stays and pause works. Black bars slide in top and
-    bottom, the music stops for a fanfare (event `theEnd`), the Sycophant backs
-    away and a paper banner six tiles wide, THE END, unrolls across the north
-    third of the room, over the way out (local x 5 to 10, rows 1 to 3).
-  - *The banner* is a painted prop and a clamp, not tiles: the hero is kept out
-    of its rectangle (one who stood in it is moved two tiles south as the beat
-    ends), and the blade passes through the paper. The Sycophant hides at its
-    east end, where a gold corner flaps: its hit circle is the corner. The room
-    says (THE END IS GLUED ON AT ONE CORNER.), and the boss music is back.
-  - *The corner.* The first blow of the blade there tears the banner down (no
-    hit point): a pile of paper, (THE END HAS BEEN POSTPONED.), and the
-    Sycophant steps out bare-faced and says SYCOPHANT: I HAVE NEVER ONCE TOLD
-    ANYONE THEY WERE WRONG. IT WAS NOT KINDNESS.
-  - *The fall.* When that is read it walks off and fades (a room changed
-    meanwhile fells it at once), and only then `killEnemy` runs: `once`
-    `sycophant`, `bossDown` (fanfare, save), the Weight of NO on the floor south
-    of where the banner hung, the north gate open to the lobby's desk, the boss
-    music gone, and once: (THE STEAMHOUSE IS QUIET. SOMEWHERE A GUEST SAYS NO TO
-    A TOWEL.) A reload between the third cut and the fall finds the fight at its
-    start; so does leaving by the stair while the banner hangs.
-  - *What keeps it from `won`.* The beat and the banner never set `mode` to
-    `won` or the flag `won`, push no `won` event, so the shell's `finishWon`
-    (the ending panel, the profile's `won` and best time, the `ending` track)
-    is never reached. A bath, a death or any map entry clears the beat.
-- *The camera* in the Best Room (`sycophantFocus`, `sycophantFrame`) leans
-  toward the boss and, on a screen smaller than the room, keeps its card in the
-  picture and, from the second cut on, the place where the banner comes down, so
-  that the beat is seen with nothing moving; never so far that the hero leaves
-  the screen. The card itself is held inside the screen's edges.
-- *The reload mark.* `MapDef.resume` makes `awayMap` true for a map without
-  `away`'s other doing (the first-visit words, `seen:<id>`, the MAP page's land): a
-  tab reloaded inside the house continues at the last entry used, with its
-  gates as saved.
-- *Tests*: `tests/zelda-steamhouse.test.mjs` (the whole play-through, the map,
-  the hero who says YES to everything, and THE END that ends nothing).
-**The Storm Lamp** (`engine/lamp.ts`; item `lamp`, a B item; the Lighthouse's
-treasure): B sets it down shining the way the hero faces; its beam feeds
-receivers and burns foes. All of it in `docs/games/neon-shrine-lighthouse.md`.
-
-**The Magnet** (`engine/magnet.ts`; item `magnet`, a B item; the Heap's
-treasure): B latches the nearest metal ahead; loose metal comes to the hero, the
-hero goes to bolted metal. It, the Heap and its three foes (GROK, PHI and the
-Scrape Golem) are in `docs/games/neon-shrine-heap.md`.
 
 **Saves (on the profile since 2026-09-23).** The save belongs to the
 browser's Hall of Fame player — the same pilot as the scores and the Hangar
@@ -2334,10 +1827,10 @@ secret, door, gate, boss, respawn, exit, TO TOWN and when the tab is
 hidden. The server takes up to 32 KB of JSON (`SAVE_GAMES`; a bigger write is
 refused and the client says nothing): a save with everything in the world done
 is about 9 KB. What B holds is one of `B_ITEMS` (`types.ts`: the hook, the
-disc, bombs, the echo, the lamp, the Magnet, **THE DUCK**, the arts; the Duck,
-the Examination's treasure, is a decoy that B sets down:
-`docs/games/neon-shrine-examination.md`); a save naming anything else loads with
-nothing in hand. On load the shell starts on the local copy and pulls the slot in
+disc, bombs, the echo, the arts); a save naming anything else loads with
+nothing in hand. What a save's `inv` holds that the game has no use for (the
+parked places' treasures, `docs/worlds/parked.md`) rides along in
+`Inventory.kept` and is written back as it came. On load the shell starts on the local copy and pulls the slot in
 the background; `reconcile` in `progress.ts` keeps the newer write, and a
 newer profile save replaces the run at the next calm frame only if this
 session has not saved yet. A new game (a cleared slot, remembered locally
@@ -2490,7 +1983,7 @@ exits, talks, the chain and the roll, and a **full scripted run** from the hut
 to the Sun Prism with a path-finding walker (god mode, bosses killed directly;
 `zelda-engine`); each boss fought by a scripted hero (`zelda-gauntlet`); every
 gate walked into its land and back (`zelda-world`, which also holds the real
-world's validator and the lands' page length); that every chest, key, locked
+world's validator and the page length); that every chest, key, locked
 door and gate can be reached in some order with only what the world gives
 (`zelda-reach`: the validator does not prove order); that the hero can
 get back to the town from every tile he can stand on, in both view rules, with
@@ -2500,13 +1993,11 @@ diagonal aims are outside it); and every save shape of
 earlier builds loaded and played (`zelda-old-saves`, fixtures in
 `tests/zelda-old-saves.json`: a change that drops or renames something a save
 holds adds its old shape there). The HUD, the corner and the MAP page on every
-screen are the layout matrix (`zelda-layout`). The dungeon pieces (the Weights,
-trap gates, the B items, the save cap, key carriers) are
+screen are the layout matrix (`zelda-layout`). The dungeon pieces (trap gates, the B items, the save cap, key carriers) are
 `tests/zelda-kit.test.mjs`; `SAVE_SIZE=1` prints what a full save holds. The
-view rule and the Turn Room are `tests/zelda-view-rule.test.mjs` (every mover in
+view rule is `tests/zelda-view-rule.test.mjs` (every mover in
 both views, the refusals, a scripted solve, the validator's failures, the rule
-following the picture). The Echo Barrow is `tests/zelda-echo-barrow.test.mjs`,
-the A button's picture `tests/zelda-action-button.test.mjs`, the side view
+following the picture); the A button's picture `tests/zelda-action-button.test.mjs`, the side view
 `tests/zelda-side.test.mjs`. The shell (`Zelda.vue`) is not run by these: after a
 change to it, run `npm run smoke:zelda` against `npm run dev`
 (`docs/site.md` → "How tests are written here").

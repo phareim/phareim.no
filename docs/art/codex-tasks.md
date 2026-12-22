@@ -1,10 +1,15 @@
 # Art tasks for Codex — the frontier
 
+> **Parked (2026-12-22).** These tasks drew the far lands for the isometric
+> view, and both are on branches now (`docs/worlds/parked.md`;
+> `origin/parked/classic-and-iso-views`). The realm sketches and concept images
+> named below are on `parked/the-lands`.
+
 The frontier art ships as native-grid sprites. The ferry was drawn from
 an `image_gen` concept. The realm kits and actors are baked from posed
 solids and classic pixel art at the isometric view’s own resolution.
 The tools, atlas and screenshot scenes are documented in
-[Frontier art](../worlds/README.md#frontier-art).
+`docs/worlds/README.md` on `parked/the-lands`.
 
 The boxes track artwork. The boss families and extra quest states are
 available in the art registry for their planned encounters and mechanics.

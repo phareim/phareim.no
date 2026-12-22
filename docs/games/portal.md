@@ -28,7 +28,7 @@ Design and the reasoning behind the layout: `themes/portal/DESIGN.md`.
 
 | File | Job |
 |---|---|
-| `themes/zelda/world/overworld.ts` | The overworld, 104×48. The town is columns 0–39 (`TOWN_W`): house and name (cols 12–22, door `p` at 17,7), the Library beside it (cols 24–30, door `Ł` at 27,7), arcade, fountain, the NEW LOOK stall east of it (where the hero's hair, clothes and colours are changed: `docs/games/neon-shrine.md` → "The hero's look"), the KODING KATA stand east of the Library ("The Koding Kata stand" below), newsstand, signpost, pier (its end is the ferry to the frontier), the beach east of it (two DJ booths, a bonfire and the people round it, tiki torches), the kid and the cat, the coast road east, the thicket and warp west into the Wildwood. East of the town the old coast, with four gates on foot into the lands at its edges (Whisper Woods, the Night Market, the Hollow Graves, Mirror Lake: `docs/worlds/atlas.md`) |
+| `themes/zelda/world/overworld.ts` | The overworld, 104×48. The town is columns 0–39 (`TOWN_W`): house and name (cols 12–22, door `p` at 17,7), the Library beside it (cols 24–30, door `Ł` at 27,7), arcade, fountain, the NEW LOOK stall east of it (where the hero's hair, clothes and colours are changed: `docs/games/neon-shrine.md` → "The hero's look"), the KODING KATA stand east of the Library ("The Koding Kata stand" below), newsstand, signpost, pier (a retired ferryman sits at its end), the beach east of it (two DJ booths, a bonfire and the people round it, tiki torches), the kid and the cat, the coast road east, the thicket and warp west into the Wildwood. East of the town the old coast, with one gate on foot out of it, north of Whisper Woods into the Paperwood (`docs/worlds/atlas.md`) |
 | `themes/zelda/world/town.ts` | The arcade, 17×11 (fifteen cabinets: ten games and five that leave the site, Adventure for `adventure.phareim.no`, Eventyrland's open instance, Pizza Rescue for `fighter.phareim.no`, Solo Rescue for `nova.phareim.no`, Vector Horizon for `space.phareim.no` and Etene for `game.phareim.no`; the board, HANGAR door, prize counter and vendor, the robot, the HIGH SCORES sign, a chest), the VIP hall, 17×11 (Mini World, Lag Din Figur, Eventyrland and Supermusene, a bar with its bartender, a mirror ball, a sign), Petter's house, 15×10 (LinkedIn, GitHub and Bluesky terminals, the red NEW GAME machine, the login console, no email on purpose, Petter at his desk), and the Library, 17×11 (`ambient: 'library'`, bookshelves, sofas, rugs, and four stations: `primer`, `draw`, `carmen` and `dyrewow`; 8-bit die-cut standee drawing in `render/library.ts` and `render/sketchbook.ts` + 3D paper/CRT set-pieces in `render/paper/zones/townCoast.ts`) |
 | `themes/zelda/engine/map.ts` | `setSession`: the shell's word on the login; the rope tiles follow it |
 | `themes/zelda/world/index.ts` | `WORLD` (the one world), `worldExits()`, `worldStartingAt()` |
@@ -405,9 +405,7 @@ SPACE TO TALK" / "DRAG TO WALK · TAP TO TALK") fades in (on touch at the top, u
 step; it is skipped once `portal.return` exists. Winning shows the ending
 panel (THE SUN SETS AT LAST, play time, NEW BEST!); Enter or a tap after
 1.2 s closes it and play goes on where the prism was taken, the run kept
-(the NEW GAME machine in Petter's house is the way to a fresh quest). The
-second ending, under the Shrine, has a panel of its own (ENOUGH.), dismissed
-the same way (`docs/games/neon-shrine-balance.md`). A visually hidden `nav` holds the
+(the NEW GAME machine in Petter's house is the way to a fresh quest). A visually hidden `nav` holds the
 h1 name, the blurbs from `themes/content.ts`, a link to every live game,
 sleeper.phareim.md and phareim.md (named in the page, since the stand is no
 link), the other links out and the three profiles. It shows as a panel

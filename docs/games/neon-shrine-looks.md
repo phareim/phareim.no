@@ -1,12 +1,13 @@
 # Neon Shrine: the realm looks
 
 A map's `look` (`MapDef.look`, `types.ts`) picks its painter's palette. Besides
-`lab` (Project Horizon) and `wild` (the deep Wildwood) there are six realm
-looks for the lands past the coast (`docs/worlds/`): `snow` (Yule Fjord),
-`dune` (Stillsand), `spore` (Sporelight), `fog` (Fogstage), `quarry`
-(Lumenby, the Underglow) and `suburb` (Rerun Estates). World data only names
-the look; every colour is on the render side. A map without one of these is
-drawn exactly as before.
+`lab` (Project Horizon) and `wild` (the deep Wildwood, and the Paperwood for
+now) there are six realm looks, made for lands that are parked
+(`docs/worlds/parked.md`): `snow`, `dune`, `spore`, `fog`, `quarry` and
+`suburb`. No map of today names one. World data only names the look; every
+colour is on the render side. The rows below about `render/iso/` describe the
+isometric view, archived on `origin/parked/classic-and-iso-views`; the tables
+in `render/looks.ts` and the painter in `render/tiles.ts` are the ones that run.
 
 ## Where a look is
 
@@ -67,6 +68,5 @@ every table.
 
 ## Pictures
 
-`VIEW=iso node scripts/zelda-lab/shot.mjs <dir> look-snow,look-dune,…`:
-scenes `look-<look>` and `look-<look>-2` draw a generated region in that look
-whatever its realm (a copy of the region under the id `look-<look>:fr:x,y`).
+`node scripts/zelda-lab/shot.mjs <dir> look-snow,look-dune,…`: scene
+`look-<look>` draws a copy of the Paperwood in that look (`VIEW=b` for Side B).
