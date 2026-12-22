@@ -217,7 +217,7 @@ export const UNDERSTORY: MapDef = {
       events: [{
         when: { notFlag: 'under.bert' }, set: 'under.bert.met',
         lines: [
-          'BERT: GOOD EVENING. BERT. FOUR MASKS, ONE SWORD.', 'BERT: I AM TO KILL YOU BEFORE YOU REACH THE NEXT [MASK]. IT IS NOTHING PERSONAL. DOOR.',
+          'BERT: GOOD EVENING. BERT. FOUR MASKS, ONE SWORD.', 'BERT: I AM TO BRING YOU DOWN WITHOUT A [MASK]. A SCRATCH. HE IS PARTICULAR ABOUT THE FIT.',
           'BERT: YOUR GUARD IS LOW. NO, LEAVE IT. I WILL WAIT.', 'BERT. IT FILLS IN THE BLANKS. YOU ARE THE BLANK.',
         ],
       }],
