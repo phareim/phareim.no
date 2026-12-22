@@ -62,7 +62,8 @@ const SFX_NAMES = ['sword', 'spin', 'charge', 'hit', 'kill', 'clank', 'hurt', 's
   'reflect', 'warp', 'stairs', 'text', 'menu', 'select', 'error', 'bossRoar', 'bossHit',
   'bossDie', 'lowHp', 'gate', 'hook', 'hookHit', 'pull', 'psi', 'glyph', 'lever', 'land', 'beam', 'gust', 'bark',
   'flip', 'comet', 'hop', 'slip',
-  'sword2', 'swordHeavy', 'hitHeavy', 'roll']
+  'sword2', 'swordHeavy', 'hitHeavy', 'roll',
+  'wind', 'wound', 'tapeOut', 'deck', 'crumple', 'fold', 'tapeRun', 'typing', 'mask', 'static', 'record', 'blades', 'shelves']
 
 test('every track and jingle compiles cleanly, and the 16-bit tables have a voice for each', () => {
   assert.deepEqual(A.validateTracks(), [])
@@ -116,6 +117,19 @@ for (const flavor of ['8-bit', '16-bit']) {
       for (const n of SFX_NAMES) { audio.sfx(n); audio.sfx(n) }
       for (const j of Object.keys(A.JINGLES)) audio.jingle(j)
       play(4)
+      // The Paperwood with nothing found: the far blades and the hiss, then a voice at a time; and the practice at dusk.
+      audio.far({ hiss: 1, blades: 0.6, pan: -0.4 })
+      audio.parts([])
+      audio.music('paperwood')
+      play(12)
+      audio.parts(['drums', 'melody'])
+      audio.far({ hiss: 0, blades: 0, pan: 0 })
+      play(4)
+      audio.duel({ t: 0, near: 0.5, pan: 0.3 })
+      play(3)
+      audio.duel({ t: 3, near: 0.9, pan: -0.3 })
+      play(9)
+      audio.duel(null)
       // A track that ends leaves its echo to ring out, and the next one brings its own.
       audio.music(null)
       play(6)

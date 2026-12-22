@@ -51,6 +51,11 @@ export type SfxName =
   // The Paperwood: a pencil turning a reel, the tape it draws tight, tape let go, a deck started; and its foes' own
   | 'wind' | 'wound' | 'tapeOut' | 'deck' | PaperSound
 
+/** What is heard far off in a song with blades in it (`SectionDef.far`): tape hiss, two swords, and which way they lie (-1 left to 1 right). Levels 0 to 1. */
+export interface FarSound { hiss: number; blades: number; pan: number }
+/** The practice at the cottage: `t` seconds into its eleven, how near, which way. */
+export interface Duel { t: number; near: number; pan: number }
+
 /** The four voices of a song that comes in pieces (`TrackDef.parts`): the drums, the bass, the chords with the arpeggio, the melody with its counter line. */
 export type Part = 'drums' | 'bass' | 'chords' | 'melody'
 
@@ -61,6 +66,10 @@ export interface ZeldaAudio {
   music(track: TrackId | null): void
   /** Which voices are heard in a song that comes in pieces; the rest of its songs do not listen. A voice joins or leaves on the next step. */
   parts(on: readonly Part[]): void
+  /** What is far off, behind the voices of such a song. */
+  far(f: FarSound): void
+  /** Two swords for eleven seconds, the wood's own phrase, from `t` on; call it again while they ring to move them, with null when they are out of hearing. */
+  duel(d: Duel | null): void
   sfx(name: SfxName): void
   jingle(name: JingleName): void
   pause(on: boolean): void
@@ -122,6 +131,7 @@ export function parseChord(sym: string): Chord | null {
   return { root, bass, tones: QUALITY[m[3] ?? '']! }
 }
 
+/** Lanes of 16 steps: `k` x, X (hard); `s` x, g (ghost), t (tom); `h` x, o (open), b (boots: a rank coming down on the road). */
 interface Drums { k: string; s: string; h: string }
 
 interface SectionDef {
@@ -131,20 +141,27 @@ interface SectionDef {
   lead?: string[]
   /** A second, softer sustained line. */
   counter?: string[]
-  /** 16 steps: R root, O root+12, 5 fifth, 3 chord third, 7 chord seventh, - hold, . rest. */
-  bass: string
-  drums: Drums
+  /** 16 steps: R root, O root+12, 5 fifth, 3 chord third, 7 chord seventh, - hold, . rest. A list goes round, a bar each. */
+  bass: string | string[]
+  drums: Drums | Drums[]
   /** Replaces the drums on the section's last bar. */
   fill?: Drums
   arp?: 'up' | 'down' | 'updown'
   arpRate?: 8 | 16
+  /** Which of the 16 steps the arp plays on (x), in place of every one. */
+  arpOn?: string
   pad?: boolean
+  /**
+   * Two blades far off beat out the first four bars of the melody here (`ZeldaAudio.far`): the song's rhythm before there
+   * is a song. Every section that says so has the same four.
+   */
+  far?: true
 }
 
 type LeadVoice = 'square' | 'saw' | 'pulse' | 'soft' | 'bell' | 'hollow'
 type BassVoice = 'saw' | 'square' | 'round'
-/** 'square' chip arp (default), 'pluck' resonant saw sequence, 'warm' soft detuned analog, 'glass' sine bells. */
-type ArpVoice = 'square' | 'pluck' | 'warm' | 'glass'
+/** 'square' chip arp (default), 'pluck' resonant saw sequence, 'warm' soft detuned analog, 'glass' sine bells, 'steel' a struck wire with a ring to it. */
+type ArpVoice = 'square' | 'pluck' | 'warm' | 'glass' | 'steel'
 
 export interface TrackDef {
   bpm: number
@@ -161,8 +178,9 @@ export interface TrackDef {
   /** Send levels into the hall reverb and the dotted-eighth delay. */
   reverb: number
   delay: number
-  /** Overall level of this track (1 = default). */
+  /** Overall level of this track (1 = default), and its lead's own (the 16-bit chip's is `SpcPatch.leadLevel`). */
   level?: number
+  leadLevel?: number
   arpVoice?: ArpVoice
   /** Pad saws detuned this many cents either side (default 9). */
   padDetune?: number
@@ -173,6 +191,52 @@ export interface TrackDef {
 }
 
 const D_NONE: Drums = { k: '................', s: '................', h: '................' }
+
+/** Four bars of the Paperwood's march in exactly eleven seconds. */
+export const NIGHT_BPM = 960 / 11
+/** Its first phrase: eleven seconds of two swords, as a tune. */
+const ELEVEN = [
+  'C5 - - - - - G4 - C5 - - D5 Eb5 - - -', 'Eb5 - - - - - C5 - Eb5 - - F5 Ab5 - - -',
+  'G5 - - - F5 - Eb5 - F5 - - - C5 - - -', 'D5 - - - - - - - - - - - . . . .',
+]
+/** How it is answered: the same step, higher. */
+const ANSWER = ['C5 - - - - - G4 - C5 - - D5 Eb5 - - -', 'G5 - - - - - Eb5 - G5 - - Ab5 Bb5 - - -']
+/** The march's notes, a section each. `paperwood` walks to them and `overdub` fights to them: only the engine room differs. */
+const NIGHT: Record<'A' | 'A2' | 'B' | 'T', Pick<SectionDef, 'chords' | 'lead' | 'counter'>> = {
+  A: {
+    chords: 'Cm Ab Fm G Cm Eb Ab|Bb Cm',
+    lead: [...ELEVEN, ...ANSWER, 'C6 - - - Bb5 - Ab5 - Bb5 - - Ab5 F5 - - -', 'G5 - - - - - - - - - - - . . . .'],
+  },
+  // Home on the high C, and somebody walking beside it.
+  A2: {
+    chords: 'Cm Ab Fm G Cm Eb Ab|Bb Cm',
+    lead: [...ELEVEN, ...ANSWER, 'C6 - - - Eb6 - C6 - D6 - - C6 Bb5 - - -', 'C6 - - - - - - - - - - - . . . .'],
+    counter: [
+      'Eb4 - - - - - G4 -', 'Ab4 - - - C5 - - -', 'F4 - - - C5 - Ab4 -', 'G4 - - - B4 - - -',
+      'Eb4 - - - - - G4 -', 'Bb4 - - - Eb5 - - -', 'Eb5 - - - F4 - Bb4 -', 'G4 - - - Eb4 - . .',
+    ],
+  },
+  B: {
+    chords: 'Ab Bb Eb/G Cm Fm Cm/Eb Db G',
+    lead: [
+      'C6 - - - - - Bb5 Ab5', 'Bb5 - - - F5 - - -', 'G5 - - - - - Ab5 Bb5', 'G5 - - - Eb5 - - -',
+      'Ab5 - - - - - G5 F5', 'Eb5 - - - G5 - - -', 'F5 - - - Ab5 - - -', 'G5 - - - B5 - D6 -',
+    ],
+    counter: [
+      'Eb4 - - - Ab4 - - -', 'D4 - - - F4 - - -', 'Eb4 - - - Bb4 - - -', 'G4 - - - - - - -',
+      'C5 - - - - - - -', 'G4 - - - Eb5 - - -', 'Db5 - - - F4 - - -', 'D5 - - - G4 - - -',
+    ],
+  },
+  // The tape turned over: the first four bars from the end to the beginning, then the climb back round.
+  T: {
+    chords: 'G/C Fm/C Ab/C Cm Ab Bb Db G',
+    lead: [
+      '. . . . D5 - - - - - - - - - - -', 'C5 - - - F5 - - - Eb5 - F5 - G5 - - -',
+      'Ab5 - - - F5 Eb5 - - C5 - Eb5 - - - - -', 'Eb5 - - - D5 C5 - - G4 - C5 - - - - -',
+      '. . . . Eb5 - Ab5 -', 'F5 - - - F5 - Bb5 -', 'Ab5 - - - F5 - Db5 -', 'D5 - - - B4 - - .',
+    ],
+  },
+}
 
 export const TRACKS: Record<TrackId, TrackDef> = {
   // The sun going down over the coast: pads, a slow arp, a lonely lead.
@@ -443,44 +507,108 @@ export const TRACKS: Record<TrackId, TrackDef> = {
     },
   },
 
-  // The Wildwood at night: E dorian (the bright C# of the A chord) that
-  // slips into aeolian further in. A soft analog arp, a hollow flute-ish
-  // lead walking between the trunks, a dotted bass. I is a pedal intro;
-  // A wanders, B climbs toward the canopy, C goes deep and quiet.
-  // The Paperwood: a march in C minor, for people walking towards a castle. It is heard a voice at a time (`parts`).
-  // (A first sketch.)
+  // The Paperwood: a march in C minor, for people walking towards a castle. One phrase is four bars and exactly eleven
+  // seconds (`NIGHT_BPM`), because everything in that wood is: the two blades far off strike its rhythm before anybody
+  // has found the tune. It is heard a voice at a time (`parts`), so each voice is written to stand alone: boots, engine,
+  // steel, voice. A walks up to the gate, A2 has the hundred behind it, B is the voice alone over the rest, and in T the
+  // tape turns over: the first eleven seconds played backwards over a held C, then the climb back round.
   paperwood: {
-    bpm: 96, swing: 0, lead: 'saw', bass: 'saw', reverb: 0.4, delay: 0.3, arpVoice: 'warm', wow: 6, parts: true,
-    form: ['A', 'B'],
+    bpm: NIGHT_BPM, swing: 0, lead: 'saw', bass: 'saw', reverb: 0.42, delay: 0.26, arpVoice: 'steel', wow: 5, level: 1.06, leadLevel: 1.55, parts: true,
+    form: ['A', 'A2', 'B', 'A2', 'T'],
     sections: {
       A: {
-        chords: 'Cm Cm Ab Bb Cm Cm Fm G',
-        lead: [
-          'C5 - - C5 D5 - Eb5 -', 'G5 - - - - - . .', 'Ab5 - - G5 F5 - Eb5 -', 'D5 - - - - - . .',
-          'C5 - - C5 D5 - Eb5 -', 'G5 - - - C6 - - -', 'Ab5 - G5 - F5 - Eb5 -', 'D5 - - - - - . .',
+        ...NIGHT.A,
+        bass: ['R.RRR.RRR.RRO.5.', 'R.RRR.RRR.RR5.3.'],
+        drums: [
+          { k: 'x.......x.......', s: '....x..g....x...', h: 'b...b...b...b...' },
+          { k: 'x.......x..x....', s: '....x..g....x.gg', h: 'b...b...b...b.b.' },
         ],
-        bass: 'R..RR...R..RR.5.',
-        drums: { k: 'x.......x.......', s: '....x..x....x.x.', h: '................' },
-        fill: { k: 'x.......x.......', s: '....x..x..x.xxxx', h: '................' },
-        arp: 'up', arpRate: 8, pad: true,
+        fill: { k: 'x.......x.......', s: '....x..gxgggxxxx', h: 'b...b...b...b...' },
+        arp: 'updown', arpRate: 16, arpOn: 'x.xxx.xxx.xxx.x.', pad: true, far: true,
+      },
+      A2: {
+        ...NIGHT.A2,
+        bass: ['R.RRR.RRR.RRO.5.', 'R.RRR.RRO.RR5.3.'],
+        drums: [
+          { k: 'x..x....x..x....', s: '....x.gg.g..x.gg', h: 'b.x.b.x.b.x.b.x.' },
+          { k: 'x..x....x.x.....', s: '....x.gg.g..xggg', h: 'b.x.b.x.b.x.b.o.' },
+        ],
+        fill: { k: 'X.......X.......', s: '....x...x.xxtttt', h: 'b...b...b...b...' },
+        arp: 'up', arpRate: 16, pad: true, far: true,
       },
       B: {
-        chords: 'Ab Eb Bb Cm Ab Eb G G',
-        lead: [
-          'C6 - - - Ab5 - C6 -', 'Bb5 - - - G5 - - -', 'F5 - G5 - Ab5 - F5 -', 'G5 - - - - - . .',
-          'C6 - - - Ab5 - C6 -', 'Bb5 - - - Eb6 - - -', 'D6 - - - B5 - - -', 'G5 - - - - - . .',
+        ...NIGHT.B,
+        bass: ['R-----.RR-----O.', 'R-----.RR-O-O-R.'],
+        drums: [
+          { k: 'x.........x.....', s: '........x.......', h: 'b.......b.......' },
+          { k: 'x.........x...x.', s: '........x....g..', h: 'b.......b...b...' },
         ],
-        counter: [
-          'Eb4 - - - - - - -', 'G4 - - - - - - -', 'F4 - - - - - - -', 'Eb4 - - - - - - -',
-          'Eb4 - - - - - - -', 'G4 - - - - - - -', 'B4 - - - - - - -', 'D4 - - - - - - -',
-        ],
-        bass: 'R..RR...R..RR.5.',
-        drums: { k: 'x...x...x...x...', s: '....x..x....x.x.', h: '..x...x...x...x.' },
+        fill: { k: 'x...x...x...x...', s: 'g.g.g.g.xgxgxxxx', h: 'b...b...b...b...' },
         arp: 'updown', arpRate: 8, pad: true,
+      },
+      T: {
+        ...NIGHT.T,
+        bass: ['R.R.R.R.R.R.R.R.', 'R.R.R.R.R.R.R.RR'],
+        drums: [
+          { k: 'x...............', s: '............g...', h: 'b.b.b.b.b.b.b.b.' },
+          { k: 'x.....x.........', s: '..........g.g.gg', h: 'b.b.b.b.b.b.b.b.' },
+        ],
+        fill: { k: 'x...x...x...x...', s: 'xgxgxgxgxxxxtttt', h: 'b.b.b.b.b.b.b.b.' },
+        arp: 'down', arpRate: 16, arpOn: 'x..x..x.x..x..x.', pad: true,
       },
     },
   },
 
+  // The last fight: the same night at half again the speed (six bars to eleven seconds), all four voices, nothing held
+  // back. The engine is flat out, the boots run, and the turn comes as a stop: the backwards phrase over a bare pulse.
+  overdub: {
+    bpm: NIGHT_BPM * 1.5, swing: 0, lead: 'saw', bass: 'saw', reverb: 0.24, delay: 0.2, arpVoice: 'steel', leadLevel: 1.6,
+    form: ['I', 'A', 'A2', 'B', 'T'], loopFrom: 1,
+    sections: {
+      I: {
+        chords: 'Cm Db/C',
+        bass: 'RRRRRRRRRRRRRRRR',
+        drums: { k: 'x...x...x...x...', s: '................', h: 'b.b.b.b.b.b.b.b.' },
+        fill: { k: 'x...x...x...x...', s: 'xgxgxgxgxxxxtttt', h: 'b.b.b.b.b.b.b.b.' },
+      },
+      A: {
+        ...NIGHT.A,
+        bass: ['RRORRRORRRORR5O5', 'RRORRRORRRO5R3O5'],
+        drums: { k: 'x...x...x...x...', s: '....x..g....x.g.', h: 'x.x.x.x.x.x.x.x.' },
+        fill: { k: 'x...x...x...x...', s: '....x..gx.x.xxxx', h: 'x.x.x.x.x.......' },
+        arp: 'updown', arpRate: 16, arpOn: 'x.xxx.xxx.xxx.x.',
+      },
+      A2: {
+        ...NIGHT.A2,
+        bass: ['RRORRRORRRORR5O5', 'RRORRRORRRO5R3O5'],
+        drums: { k: 'x..xx...x..xx...', s: '....x.g.....x.gg', h: 'xxxxxxxxxxxxxxxo' },
+        fill: { k: 'x...x...x...x...', s: 'x.x.x.x.xxxxtttt', h: 'xxxxxxxx........' },
+        arp: 'up', arpRate: 16, pad: true,
+      },
+      B: {
+        ...NIGHT.B,
+        bass: 'R.RRR.RRR.RRO.5.',
+        drums: { k: 'x...x...x...x...', s: '....x.......x...', h: 'b.x.b.x.b.x.b.x.' },
+        fill: { k: 'x...x...x...x...', s: 'x...x...x.x.tttt', h: 'b.x.b.x.b.......' },
+        arp: 'up', arpRate: 16, pad: true,
+      },
+      T: {
+        ...NIGHT.T,
+        bass: 'RRRRRRRRRRRRRRRR',
+        drums: [
+          { k: 'x.......x.......', s: '................', h: 'b.b.b.b.b.b.b.b.' },
+          { k: 'x.......x.....x.', s: '............g.gg', h: 'b.b.b.b.b.b.b.b.' },
+        ],
+        fill: { k: 'x...x...x...x...', s: 'xgxgxgxgxxxxtttt', h: 'b.b.b.b.b.b.b.b.' },
+        arp: 'down', arpRate: 16, arpOn: 'x..x..x.x..x..x.', pad: true,
+      },
+    },
+  },
+
+  // The Wildwood at night: E dorian (the bright C# of the A chord) that
+  // slips into aeolian further in. A soft analog arp, a hollow flute-ish
+  // lead walking between the trunks, a dotted bass. I is a pedal intro;
+  // A wanders, B climbs toward the canopy, C goes deep and quiet.
   forest: {
     bpm: 106, swing: 0, lead: 'hollow', bass: 'saw', reverb: 0.42, delay: 0.38,
     arpVoice: 'warm',
@@ -638,16 +766,23 @@ export interface CBar {
   drums: Drums
   arp: SectionDef['arp'] | null
   arpRate: 8 | 16
+  arpOn: string | null
   pad: boolean
+  /** The blades' bar that falls on this one (`CompiledTrack.far`), or -1. */
+  far: number
 }
 
-export interface CompiledTrack { bars: CBar[]; loopBar: number }
+/** `far`: the blows of the two blades far off, a list a bar (`SectionDef.far`). */
+export interface CompiledTrack { bars: CBar[]; loopBar: number; far: NoteEv[][] | null }
 
 function chordAt(bar: CBar, step: number): Chord {
   let c = bar.chords[0]!.c
   for (const ch of bar.chords) if (ch.from <= step) c = ch.c
   return c
 }
+
+/** What a pattern that goes round plays in bar `i`. */
+const round = <T>(p: T | T[], i: number): T => (Array.isArray(p) ? p[i % p.length]! : p)
 
 /** Bass midi for a chord: root pitch class in C2..B2. */
 function bassRoot(c: Chord): number {
@@ -692,10 +827,11 @@ export function compileTrack(def: TrackDef): { track: CompiledTrack; errors: str
     const syms = sec.chords.trim().split(/\s+/)
     if (sec.lead && sec.lead.length !== syms.length) errors.push(`${name}: ${sec.lead.length} lead bars for ${syms.length} chords`)
     if (sec.counter && sec.counter.length !== syms.length) errors.push(`${name}: counter length`)
-    for (const [lane, pat] of Object.entries(sec.drums)) {
+    for (const d of [...[sec.drums].flat(), ...(sec.fill ? [sec.fill] : [])]) for (const [lane, pat] of Object.entries(d)) {
       if (pat.length !== 16) errors.push(`${name}: drum ${lane} not 16`)
     }
-    if (sec.bass.length !== 16 || /[^RO537.\-]/.test(sec.bass)) errors.push(`${name}: bad bass pattern`)
+    for (const b of [sec.bass].flat()) if (b.length !== 16 || /[^RO537.\-]/.test(b)) errors.push(`${name}: bad bass pattern`)
+    if (sec.arpOn && sec.arpOn.length !== 16) errors.push(`${name}: arp steps not 16`)
     syms.forEach((sym, bi) => {
       const parts = sym.split('|')
       const len = 16 / parts.length
@@ -710,10 +846,12 @@ export function compileTrack(def: TrackDef): { track: CompiledTrack; errors: str
         lead: [],
         counter: [],
         bass: [],
-        drums: last && sec.fill ? sec.fill : sec.drums,
+        drums: last && sec.fill ? sec.fill : round(sec.drums, bi),
         arp: sec.arp ?? null,
         arpRate: sec.arpRate ?? 16,
+        arpOn: sec.arpOn ?? null,
         pad: !!sec.pad,
+        far: sec.far && bi < 4 ? bi : -1,
       })
       leadLines.push(sec.lead?.[bi] ?? '. . . . . . . .')
       counterLines.push(sec.counter?.[bi] ?? '. . . . . . . .')
@@ -730,7 +868,7 @@ export function compileTrack(def: TrackDef): { track: CompiledTrack; errors: str
   for (const bar of bars) {
     const name = def.form[secIndex]!
     const sec = def.sections[name]
-    const pat = sec?.bass ?? '................'
+    const pat = sec ? round(sec.bass, barInSec) : '................'
     for (let s = 0; s < 16; s++) {
       const ch = pat[s]
       if (ch === '-') { if (lastBass) lastBass.len += 1; continue }
@@ -754,7 +892,9 @@ export function compileTrack(def: TrackDef): { track: CompiledTrack; errors: str
       if (!Number.isFinite(e.midi) || e.midi < 24 || e.midi > 108) errors.push(`note out of range ${e.midi}`)
     }
   }
-  return { track: { bars, loopBar }, errors }
+  // The blades: the melody's first four bars there, wherever in the song they lie.
+  const from = bars.findIndex(b => b.far === 0)
+  return { track: { bars, loopBar, far: from < 0 ? null : bars.slice(from, from + 4).map(b => b.lead) }, errors }
 }
 
 /** Every track's compile errors (empty = fine). Pure; used by tests. */
@@ -924,9 +1064,10 @@ export interface SpcPatch {
   room: number
   /** Level against the 8-bit mix of the same track (1 = as loud; set from scripts/zelda-lab/audio-render.mjs). */
   level: number
-  /** This track's bass and lead against the instrument's own gain (default 1), where a song wants one of them further back. */
+  /** This track's bass, lead and arpeggio against the instrument's own gain (default 1), where a song wants one of them further back. */
   bassLevel?: number
   leadLevel?: number
+  arpLevel?: number
 }
 
 /** Who plays each track on the 16-bit chip. */
@@ -943,7 +1084,9 @@ export const SPC_PATCHES: Record<TrackId, SpcPatch> = {
   indoor: { lead: 'keys', bass: 'fretless', arp: 'harp', pad: 'strings', echo: 0.32, feedback: 0.4, room: 0.3, level: 1 },
   ending: { lead: 'brass', bass: 'slap', arp: 'harp', pad: 'strings', echo: 0.4, feedback: 0.45, room: 0.3, level: 1.05 },
   forest: { lead: 'flute', bass: 'fretless', arp: 'harp', pad: 'strings', echo: 0.45, feedback: 0.5, room: 0.35, level: 1, leadLevel: 1.5 },
-  paperwood: { lead: 'brass', bass: 'fretless', arp: 'harp', pad: 'strings', echo: 0.4, feedback: 0.5, room: 0.4, level: 1 },
+  // Four players: a horn section for the voice, a thumb for the engine, a hammer on wire for the steel.
+  paperwood: { lead: 'brass', bass: 'slap', arp: 'mallet', pad: 'strings', echo: 0.36, feedback: 0.46, room: 0.35, level: 1.12, leadLevel: 0.7, arpLevel: 0.65 },
+  overdub: { lead: 'brass', bass: 'slap', arp: 'mallet', pad: 'strings', echo: 0.24, feedback: 0.34, room: 0.18, level: 1, leadLevel: 0.7, arpLevel: 0.65 },
   // The lab's sequencer becomes a mallet line, its cold lead a reed.
   lab: { lead: 'reed', bass: 'slap', arp: 'mallet', pad: 'strings', echo: 0.4, feedback: 0.5, room: 0.25, level: 1.2, leadLevel: 0.8 },
   static: { lead: 'chime', bass: 'fretless', arp: 'glass', pad: 'choir', echo: 0.6, feedback: 0.62, room: 0.5, level: 1.1, bassLevel: 1.2 },
@@ -1501,6 +1644,7 @@ export function validateSpc(): string[] {
     sane(`${id}: level`, p.level, 2)
     sane(`${id}: bassLevel`, p.bassLevel ?? 1, 2)
     sane(`${id}: leadLevel`, p.leadLevel ?? 1, 2)
+    sane(`${id}: arpLevel`, p.arpLevel ?? 1, 2)
   }
   for (const id of Object.keys(SPC_PATCHES)) if (!(id in TRACKS)) out.push(`patch for no track: ${id}`)
   for (const id of Object.keys(JINGLES) as JingleName[]) {
@@ -1592,6 +1736,10 @@ interface Player {
   spc: SpcBuses | null
   held: Held[]
   alive: boolean
+  /** Its hiss and its blades (`FarSound`), on either chip alike; made when it has any. */
+  far: { hiss: GainNode; blades: GainNode; pan: AudioNode; src: AudioBufferSourceNode } | null
+  /** Bars played since it began: the blades start again every fourth, whatever the song's form does. */
+  bars: number
 }
 
 const MUSIC_LEVEL = 0.3
@@ -1928,6 +2076,22 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       osc('sawtooth', f, at, at + dur + 0.08, 6).connect(lp)
       osc('triangle', f, at, at + dur + 0.08, -6).connect(lp)
       env(g, at, 0.05, 0.006, dur * 0.8, 0.06)
+    } else if (voice === 'steel') {
+      // A wire struck: a bright pulse that closes at once, and over it the metal, ringing out of tune.
+      lp.Q.value = 3
+      lp.frequency.setValueAtTime(5200, at)
+      lp.frequency.exponentialRampToValueAtTime(700, at + 0.12)
+      osc('pulse', f, at, at + dur + 0.3).connect(lp)
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(0.22, at + 0.003)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.22)
+      const ring = c.createGain()
+      ring.gain.setValueAtTime(0, at)
+      ring.gain.linearRampToValueAtTime(0.042, at + 0.002)
+      ring.gain.exponentialRampToValueAtTime(0.0001, at + 0.34)
+      osc('sine', f * 2.76, at, at + 0.36).connect(ring)
+      ring.connect(p.dry)
+      ring.connect(p.del)
     } else if (voice === 'glass') {
       lp.frequency.value = 7000
       osc('sine', f, at, at + dur + 0.6).connect(lp)
@@ -2014,6 +2178,26 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       g2.gain.exponentialRampToValueAtTime(0.0001, at + 0.1)
       o.connect(g2)
       g2.connect(p.dry)
+      return
+    }
+    if (ch === 'b') {
+      // Boots: a rank of them, never quite together, heel and then sole, on a road of packed paper.
+      for (const [late, vol, f] of [[0, 0.5, 420], [0.017, 0.34, 640], [0.041, 0.24, 900]] as const) {
+        const src = noiseSrc(at + late, 0.09)
+        const lp = c.createBiquadFilter()
+        lp.type = 'bandpass'
+        lp.frequency.setValueAtTime(f, at + late)
+        lp.frequency.exponentialRampToValueAtTime(f * 0.5, at + late + 0.07)
+        lp.Q.value = 0.9
+        const g = c.createGain()
+        g.gain.setValueAtTime(0, at + late)
+        g.gain.linearRampToValueAtTime(vol, at + late + 0.004)
+        g.gain.exponentialRampToValueAtTime(0.0001, at + late + 0.085)
+        src.connect(lp)
+        lp.connect(g)
+        g.connect(p.dry)
+        if (!late) g.connect(p.rev)
+      }
       return
     }
     const open = ch === 'o'
@@ -2325,8 +2509,9 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       if (/[^.]/.test(bar.drums.k)) addDrum('kick')
       if (/[^.t]/.test(bar.drums.s)) addDrum('snare')
       if (bar.drums.s.includes('t')) addDrum('tom')
-      if (/[^.o]/.test(bar.drums.h)) addDrum('hat')
+      if (/[^.ob]/.test(bar.drums.h)) addDrum('hat')
       if (bar.drums.h.includes('o')) addDrum('openHat')
+      if (bar.drums.h.includes('b')) { addDrum('snare'); addDrum('tom') }
     }
     if (!specs.length) return
     if (dispatchSpcWorker(s, specs)) return
@@ -2488,14 +2673,14 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
   }
 
   /** An arp note: plucked or struck, ringing past its step. */
-  function arp16(o: SpcOut, inst: SpcArp, midi: number, at: number, dur: number, pan: number, late = false): void {
+  function arp16(o: SpcOut, inst: SpcArp, midi: number, at: number, dur: number, pan: number, late = false, level = 1): void {
     if (late) return
     const c = ac!
     const g = c.createGain()
     const ring = inst === 'harp' ? Math.max(dur, 0.2) + 0.7 : inst === 'glass' ? dur + 0.9 : Math.max(0.12, dur * 0.9) + 0.22
     sample(inst, midi, at, at + ring + 0.05).src.connect(g)
     g.gain.setValueAtTime(0, at)
-    g.gain.linearRampToValueAtTime(SPC_GAIN.arp[inst], at + speak(false))
+    g.gain.linearRampToValueAtTime(SPC_GAIN.arp[inst] * level, at + speak(false))
     g.gain.exponentialRampToValueAtTime(0.0001, at + ring)
     const mix = panner(pan)
     g.connect(mix)
@@ -2593,6 +2778,13 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     } else {
       // A drummer leans on the beat: the hats between are lighter.
       const lean = step % 4 === 0 ? 1 : step % 2 === 0 ? 0.8 : 0.6
+      if (ch === 'b') {
+        // Boots: the kit's snare and its low tom slowed to a tread, one foot to each side.
+        const side = step % 8 < 4 ? -0.35 : 0.35
+        hit('snare', 0.42 * lean, 0.42, side, 0, 0.4)
+        hit('tom', 0.3 * lean, 0.6, -side, 0, 0.3)
+        return
+      }
       hit(ch === 'o' ? 'openHat' : 'hat', lean, 1, 0.3, 0, 0)
     }
   }
@@ -2656,6 +2848,119 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     }
   }
 
+  // ---- far off --------------------------------------------------------------
+
+  let far: FarSound = { hiss: 0, blades: 0, pan: 0 }
+  let duel: { out: GainNode; pan: AudioNode; until: number } | null = null
+
+  const setPan = (n: AudioNode, v: number) => {
+    // (Where the browser has no panner it is a plain gain, and stays in the middle.)
+    if ('pan' in n) (n as StereoPannerNode).pan.setTargetAtTime(v, ac!.currentTime, 0.3)
+  }
+
+  /** A way out for blades: through the air between (the top goes first), a little dry, most of it as the room gives it back. */
+  function distance(out: GainNode, pan: AudioNode, bus: AudioNode, dry: number): void {
+    const air = biquad('lowpass', 3400)
+    const near = ac!.createGain()
+    near.gain.value = dry
+    out.connect(air)
+    air.connect(pan)
+    pan.connect(near)
+    near.connect(bus)
+    pan.connect(sfxVerb)
+  }
+
+  /** The hiss and the blades of a song that has them. */
+  function makeFar(): NonNullable<Player['far']> {
+    const c = ac!
+    const hiss = c.createGain()
+    const blades = c.createGain()
+    hiss.gain.setValueAtTime(0, c.currentTime)
+    blades.gain.setValueAtTime(0, c.currentTime)
+    const pan = panner(far.pan)
+    distance(blades, pan, sfxBus, 0.35)
+    // Tape hiss: the noise of the whole house, thin at the bottom, breathing a little as the reel goes round.
+    const src = c.createBufferSource()
+    src.buffer = noise
+    src.loop = true
+    const lo = biquad('highpass', 1900)
+    const hi = biquad('lowpass', 8200)
+    src.connect(lo)
+    lo.connect(hi)
+    const wow = c.createGain()
+    wow.gain.value = 0.16
+    const breath = c.createGain()
+    const lfo = c.createOscillator()
+    lfo.type = 'sine'
+    lfo.frequency.value = 1 / 5.5
+    lfo.connect(wow)
+    wow.connect(breath.gain)
+    hi.connect(breath)
+    breath.connect(hiss)
+    hiss.connect(sfxBus)
+    src.start(c.currentTime)
+    lfo.start(c.currentTime)
+    src.onended = () => { try { lfo.stop() } catch { /* gone */ } }
+    const f = { hiss, blades, pan, src }
+    farLevels(f)
+    return f
+  }
+
+  function farLevels(f: NonNullable<Player['far']>): void {
+    const t = ac!.currentTime
+    f.hiss.gain.setTargetAtTime(far.hiss * 0.02, t, 0.5)
+    f.blades.gain.setTargetAtTime(far.blades * 1.9, t, 0.5)
+    setPan(f.pan, far.pan)
+  }
+
+  /**
+   * One blow of two swords: two plates of steel struck at once, neither in tune, the long notes rung out and the short
+   * ones choked by the next. It leans with the tune (`midi`), so the ear has the melody before anybody has played it.
+   */
+  function blow(out: AudioNode, midi: number, at: number, dur: number): void {
+    const c = ac!
+    const f0 = 1180 * Math.pow(2, (midi - 72) / 26)
+    const long = Math.min(1, dur / 0.6)
+    for (const [k, v, ring] of [[1, 0.05, 1.1], [1.342, 0.042, 0.9], [2.09, 0.03, 0.6], [2.74, 0.024, 0.42], [3.76, 0.014, 0.25]] as const) {
+      const g = c.createGain()
+      const last = 0.09 + ring * (0.25 + 0.75 * long)
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(v * (0.6 + 0.4 * long), at + 0.002)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + last)
+      osc('sine', f0 * k, at, at + last + 0.02, k > 2 ? 9 : 0).connect(g)
+      g.connect(out)
+    }
+    // The edge going along the edge.
+    const src = noiseSrc(at, 0.07)
+    const bp = biquad('bandpass', 2600, 1.2)
+    bp.frequency.setValueAtTime(2200, at)
+    bp.frequency.exponentialRampToValueAtTime(4200, at + 0.06)
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.09, at)
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.065)
+    src.connect(bp)
+    bp.connect(g)
+    g.connect(out)
+  }
+
+  /** The eleven seconds once, from `from` seconds in, on a way out of its own. */
+  function startDuel(from: number, pan: number): void {
+    const c = ac!
+    const out = c.createGain()
+    out.gain.setValueAtTime(0, c.currentTime)
+    const p = panner(pan)
+    distance(out, p, sfxBus, 0.8)
+    const step = 60 / NIGHT_BPM / 4
+    const t0 = c.currentTime + 0.05 - from
+    getCompiledTrack('paperwood').far!.forEach((bar, i) => {
+      for (const e of bar) {
+        const at = t0 + (i * 16 + e.step) * step
+        if (at > c.currentTime) blow(out, e.midi, at, e.len * step)
+      }
+    })
+    duel = { out, pan: p, until: t0 + 13 }
+  }
+
   // ---- scheduler ------------------------------------------------------------
 
   /** The voices heard in a song of parts. */
@@ -2687,7 +2992,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       if (e.step === s) sound(e.len * sixteenth * 0.92, (t, d, late) => (sixteen() ? bass16(spcOut(p), patch.bass, e.midi, t, d, patch.bassLevel ?? 1, late) : bassNote(p, def.bass, e.midi, t, d)))
     }
     if (on('melody')) for (const e of bar.lead) {
-      if (e.step === s) sound(e.len * sixteenth * 0.95, (t, d, late) => (sixteen() ? lead16(spcOut(p), patch.lead, e.midi, t, d, 0.2 * (patch.leadLevel ?? 1), def.wow, late) : leadNote(p, def.lead, e.midi, t, d, 0.2)))
+      if (e.step === s) sound(e.len * sixteenth * 0.95, (t, d, late) => (sixteen() ? lead16(spcOut(p), patch.lead, e.midi, t, d, 0.2 * (patch.leadLevel ?? 1), def.wow, late) : leadNote(p, def.lead, e.midi, t, d, 0.2 * (def.leadLevel ?? 1))))
     }
     if (on('melody')) for (const e of bar.counter) {
       if (e.step === s) sound(e.len * sixteenth, (t, d, late) => (sixteen() ? string16(spcOut(p), e.midi, t, d, SPC_GAIN.counter, -0.3, 0.1, def.wow, late) : counterNote(p, e.midi, t, d)))
@@ -2698,7 +3003,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
         sound(ch.len * sixteenth, (t, d, late) => (sixteen() ? pad16(spcOut(p), patch.pad, notes, t, d, def, late) : padChord(p, notes, t, d)))
       }
     }
-    if (bar.arp && (bar.arpRate === 16 || s % 2 === 0)) {
+    if (bar.arp && (bar.arpOn ? bar.arpOn[s] === 'x' : bar.arpRate === 16 || s % 2 === 0)) {
       const tones = arpTones(chordAt(bar, s))
       const n = tones.length
       let idx: number
@@ -2713,13 +3018,19 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       const side = p.arpI % 2 ? 0.4 : -0.4
       p.arpI++
       const midi = tones[idx]!
-      if (on('chords')) sound(sixteenth * (bar.arpRate === 16 ? 1 : 2), (t, d, late) => (sixteen() ? arp16(spcOut(p), patch.arp, midi, t, d, side, late) : arpNote(p, midi, t, d)))
+      if (on('chords')) sound(sixteenth * (bar.arpRate === 16 ? 1 : 2), (t, d, late) => (sixteen() ? arp16(spcOut(p), patch.arp, midi, t, d, side, late, patch.arpLevel) : arpNote(p, midi, t, d)))
     }
+
+    // The blades: alone they go round and round, eleven seconds and again; under a voice that has been found they keep to
+    // the bars where the song has the same phrase.
+    const blows = p.comp.far && far.blades > 0 ? p.comp.far[heard.size ? bar.far : p.bars % 4] : undefined
+    if (blows && p.far) for (const e of blows) if (e.step === s) blow(p.far.blades, e.midi, at, e.len * sixteenth)
 
     p.nextTime += sixteenth
     p.step++
     if (p.step >= 16) {
       p.step = 0
+      p.bars++
       p.bar++
       if (p.bar >= p.comp.bars.length) p.bar = p.comp.loopBar
     }
@@ -2786,6 +3097,8 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       spc: sixteen ? spcBuses(def, id, 1) : null,
       held: [],
       alive: true,
+      far: comp.far ? makeFar() : null,
+      bars: 0,
     }
   }
 
@@ -2794,7 +3107,8 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     p.alive = false
     p.held.length = 0
     const t = c.currentTime
-    const sends = [p.dry, p.del, p.rev, p.gated, ...(p.spc ? [p.spc.dry, p.spc.echo, p.spc.room] : [])]
+    const sends = [p.dry, p.del, p.rev, p.gated, ...(p.far ? [p.far.hiss, p.far.blades] : []), ...(p.spc ? [p.spc.dry, p.spc.echo, p.spc.room] : [])]
+    p.far?.src.stop(t + secs + 0.1)
     for (const g of sends) {
       g.gain.cancelScheduledValues(t)
       g.gain.setValueAtTime(g.gain.value, t)
@@ -2900,31 +3214,101 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       nz({ dur: 0.1, vol: 0.3, type: 'lowpass', f: 520 })
       tone({ f: 320, to: 960, dur: 0.13, vol: 0.09, at: 0.04 })
     },
-    // ---- the Paperwood: first sketches ----
+    // ---- the Paperwood: paper, plastic and tape. No bells and no magic: things with a mechanism. ----
+    // A pencil going round in a hub: six teeth ticking past, quicker as it finds its pace, and the tape dragging behind.
     wind() {
-      for (let i = 0; i < 6; i++) nz({ dur: 0.05, vol: 0.18, f: 1400 + i * 260, q: 5, at: i * 0.09 })
+      nz({ dur: 0.58, vol: 0.09, f: 1100, to: 2900, q: 1.4, attack: 0.18 })
+      ;[0, 0.12, 0.22, 0.31, 0.385, 0.45, 0.505, 0.55].forEach((at, i) => {
+        nz({ dur: 0.022, vol: 0.34, f: 2300 + i * 130, q: 4, at })
+        tone({ f: 620 + i * 34, to: 410 + i * 30, dur: 0.028, type: 'triangle', vol: 0.2, at })
+      })
     },
+    // The tape comes tight: the slack goes out of it in one pull, it sings, and stays.
     wound() {
-      tone({ f: 180, to: 520, dur: 0.14, type: 'triangle', vol: 0.3 })
-      nz({ dur: 0.06, vol: 0.3, f: 2600, q: 3, at: 0.13 })
+      nz({ dur: 0.1, vol: 0.3, f: 1200, to: 5200, q: 2 })
+      tone({ f: 98, to: 392, dur: 0.11, type: 'triangle', vol: 0.34 })
+      tone({ f: 392, to: 370, dur: 0.5, type: 'triangle', vol: 0.24, at: 0.1, verb: true })
+      tone({ f: 1176, to: 1110, dur: 0.24, type: 'sine', vol: 0.09, at: 0.1, verb: true })
+      nz({ dur: 0.03, vol: 0.4, f: 3400, q: 3, at: 0.1 })
     },
-    tapeOut() { tone({ f: 520, to: 110, dur: 0.3, type: 'triangle', vol: 0.26 }) },
+    // And let go: a sag, and loose loops slapping the post.
+    tapeOut() {
+      tone({ f: 392, to: 62, dur: 0.42, type: 'triangle', vol: 0.3 })
+      for (let i = 0; i < 5; i++) nz({ dur: 0.045, vol: 0.26 - i * 0.04, f: 2100 - i * 260, q: 1.6, at: 0.07 + i * (0.06 + i * 0.012) })
+    },
+    // PLAY goes down: the key, the latch, a motor finding its speed, and the hiss that was always there.
     deck() {
-      nz({ dur: 0.03, vol: 0.4, f: 1800, q: 2 })
-      tone({ f: 70, to: 220, dur: 0.35, vol: 0.06, at: 0.04 })
+      nz({ dur: 0.025, vol: 0.5, f: 1500, q: 2 })
+      tone({ f: 150, to: 74, dur: 0.07, type: 'sine', vol: 0.42 })
+      nz({ dur: 0.02, vol: 0.34, f: 3100, q: 3, at: 0.055 })
+      tone({ f: 38, to: 116, dur: 0.5, type: 'sawtooth', vol: 0.075, at: 0.07, attack: 0.12, lp: 420 })
+      nz({ dur: 0.9, vol: 0.05, type: 'highpass', f: 3600, at: 0.1, attack: 0.3 })
     },
-    crumple() { for (let i = 0; i < 4; i++) nz({ dur: 0.04, vol: 0.24, f: 2200 + (i % 2) * 1400, q: 1, at: i * 0.035 }) },
-    fold() { nz({ dur: 0.05, vol: 0.34, f: 3600, to: 1500, q: 2 }) },
-    tapeRun() { nz({ dur: 0.35, vol: 0.2, f: 900, to: 4200, q: 4 }) },
-    typing() { nz({ dur: 0.025, vol: 0.32, f: 2400, q: 3 }); tone({ f: 240, dur: 0.02, vol: 0.06 }) },
-    mask() { tone({ f: 330, to: 660, dur: 0.08, type: 'triangle', vol: 0.22 }); nz({ dur: 0.08, vol: 0.2, f: 1600, q: 2, at: 0.05 }) },
-    static() { nz({ dur: 0.4, vol: 0.26, f: 3000, q: 0.6 }) },
-    record() { nz({ dur: 0.04, vol: 0.5, f: 900, q: 2 }); tone({ f: 90, dur: 0.12, type: 'sine', vol: 0.4 }) },
+    // A sheet crushed in one hand: no two creases alike.
+    crumple() {
+      ;[[0, 2400], [0.018, 5200], [0.04, 1700], [0.052, 3900], [0.083, 2800], [0.1, 6100], [0.135, 2100], [0.17, 4400], [0.19, 1500], [0.24, 3300]]
+        .forEach(([at, f], i) => nz({ dur: 0.018 + (i % 3) * 0.012, vol: 0.4 - i * 0.026, f: f!, q: 0.9, at: at! }))
+    },
+    // One crease, run down with a thumbnail, and the edge set.
+    fold() {
+      nz({ dur: 0.075, vol: 0.24, f: 2600, to: 6400, q: 1.8 })
+      nz({ dur: 0.02, vol: 0.46, f: 4200, q: 2.4, at: 0.072 })
+      tone({ f: 1050, to: 700, dur: 0.025, type: 'triangle', vol: 0.13, at: 0.072 })
+    },
+    // Loose tape running off the reel: a flutter, and somebody's voice in it, far too fast.
+    tapeRun() {
+      for (let i = 0; i < 10; i++) {
+        nz({ dur: 0.03, vol: 0.2, f: 1500 + i * 240, q: 2.4, at: i * 0.036 })
+        if (i % 3 !== 2) tone({ f: 900 + ((i * 7) % 5) * 210 + i * 40, to: 1300 + ((i * 3) % 4) * 260, dur: 0.032, type: 'triangle', vol: 0.05, at: i * 0.036 })
+      }
+    },
+    // A key on a machine nobody is sitting at: the lever, the type on the roller.
+    typing() {
+      nz({ dur: 0.012, vol: 0.26, f: 1500, q: 2 })
+      nz({ dur: 0.02, vol: 0.44, f: 3300, q: 2.6, at: 0.026 })
+      tone({ f: 215, to: 130, dur: 0.045, type: 'triangle', vol: 0.24, at: 0.026 })
+    },
+    // Card on a string, turned round: a swish, and two hollow knocks a fourth apart.
+    mask() {
+      nz({ dur: 0.1, vol: 0.2, f: 700, to: 2600, q: 1.6 })
+      tone({ f: 392, to: 372, dur: 0.07, type: 'triangle', vol: 0.3, at: 0.05 })
+      tone({ f: 523, to: 498, dur: 0.1, type: 'triangle', vol: 0.26, at: 0.125, verb: true })
+      nz({ dur: 0.014, vol: 0.2, f: 2100, q: 3, at: 0.05 })
+      nz({ dur: 0.014, vol: 0.2, f: 2700, q: 3, at: 0.125 })
+    },
+    // Between two stations: the mains in it, and a word that does not arrive.
+    static() {
+      nz({ dur: 0.42, vol: 0.24, f: 2600, to: 4600, q: 0.6, attack: 0.02 })
+      tone({ f: 100, dur: 0.4, type: 'sawtooth', vol: 0.1, lp: 900 })
+      ;[0.06, 0.1, 0.19, 0.26, 0.33].forEach((at, i) => nz({ dur: 0.03, vol: 0.3, f: 900 + (i % 2) * 700, q: 7, at }))
+    },
+    // The red one. It is a big button and it goes a long way down.
+    record() {
+      nz({ dur: 0.03, vol: 0.55, f: 1100, q: 1.8 })
+      tone({ f: 120, to: 41, dur: 0.26, type: 'sine', vol: 0.62 })
+      nz({ dur: 0.022, vol: 0.4, f: 2500, q: 3, at: 0.085 })
+      tone({ f: 55, dur: 0.7, type: 'sawtooth', vol: 0.12, at: 0.1, attack: 0.2, lp: 260, verb: true })
+      tone({ f: 58.3, dur: 0.7, type: 'sawtooth', vol: 0.12, at: 0.1, attack: 0.2, lp: 260, verb: true })
+    },
+    // The same two swords, in this room.
     blades() {
-      tone({ f: 2300, to: 2100, dur: 0.3, type: 'triangle', vol: 0.05, verb: true })
-      tone({ f: 3100, to: 2900, dur: 0.22, type: 'triangle', vol: 0.03, at: 0.18, verb: true })
+      const g = ac!.createGain()
+      g.gain.value = 1.5
+      sfxOut(g, true)
+      blow(g, 72, ac!.currentTime, 0.12)
+      blow(g, 79, ac!.currentTime + 0.13, 0.5)
     },
-    shelves() { nz({ dur: 1.1, vol: 0.4, type: 'lowpass', f: 900, to: 160 }) },
+    // Four hundred years coming off the wall: the wood gives, the cases go one after another, and everybody starts talking.
+    shelves() {
+      nz({ dur: 1.9, vol: 0.5, type: 'lowpass', f: 420, to: 110, attack: 0.08 })
+      tone({ f: 62, to: 34, dur: 1.3, type: 'sine', vol: 0.4 })
+      for (let i = 0; i < 18; i++) {
+        const at = 0.05 + i * 0.062 + (i % 3) * 0.017
+        nz({ dur: 0.03, vol: 0.34 - i * 0.013, f: 1100 + ((i * 5) % 7) * 310, q: 2.6, at })
+        tone({ f: 300 + ((i * 3) % 5) * 70, to: 210, dur: 0.035, type: 'triangle', vol: 0.12, at })
+      }
+      ;[233, 294, 349, 440, 587].forEach((f, i) => tone({ f, to: f * 1.5, dur: 1.5 - i * 0.12, type: 'triangle', vol: 0.055, at: 0.5 + i * 0.13, attack: 0.5, lp: 2200, verb: true }))
+    },
     // An echo left: a call, and the call coming back softer.
     echo() {
       tone({ f: 740, to: 1110, dur: 0.1, type: 'sine', vol: 0.2, verb: true })
@@ -3415,6 +3799,24 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
 
     parts(on) { heard = new Set(on) },
 
+    far(f) {
+      far = f
+      if (ac && current?.far) farLevels(current.far)
+    },
+
+    duel(d) {
+      if (!ac || muted) return
+      const t = ac.currentTime
+      if (duel && duel.until < t) duel = null
+      if (!d) {
+        duel?.out.gain.setTargetAtTime(0, t, 0.3)
+        return
+      }
+      if (!duel) startDuel(d.t, d.pan)
+      duel!.out.gain.setTargetAtTime(d.near, t, 0.15)
+      setPan(duel!.pan, d.pan)
+    },
+
     sfx(name) {
       if (!ac || muted) return
       sfxDry = SPC_DRY_SFX.includes(name)
@@ -3513,6 +3915,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       grit = null
       grit16 = null
       ringing = []
+      duel = null
       spc = null
       verb8On = false
       paused = false
