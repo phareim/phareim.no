@@ -1,6 +1,6 @@
 # The frame: a game on another address, inside this page
 
-Seven cabinets and three library stations lead to pages on their own addresses:
+Seven cabinets and four library stations lead to pages on their own addresses:
 Adventure (`adventure.phareim.no`), Pizza Rescue (`fighter.phareim.no`), its
 sequel Solo Rescue (`nova.phareim.no`, since 2026-10-13), Eventyrland
 (`eventyrland.phareim.no`), Supermusene (`maileg.phareim.no`, since
@@ -8,7 +8,8 @@ sequel Solo Rescue (`nova.phareim.no`, since 2026-10-13), Eventyrland
 (`game.phareim.no`, since 2026-11-27, behind auth.phareim.no's sign-in),
 A Young Lady's Primer (`a-young-ladys-primer.phareim.no`, since 2026-12-06),
 Carmen's Atlas (`a-young-ladys-primer.phareim.no/#carmen`, since 2026-12-06),
-and Dyrewow (`dyrewow.phareim.no`, since 2026-12-06). In a browser tab the exit
+Dyrewow (`dyrewow.phareim.no`, since 2026-12-06),
+and Tegneboka (`draw.phareim.no`, since 2026-12-22). In a browser tab the exit
 loads the address, as before. Installed as a web app (Home Screen), leaving the
 app's own address makes the phone open its browser sheet over the page, with an
 address bar and a Done button. No manifest setting avoids that on iOS: an app's

@@ -29,6 +29,7 @@ import type { Light } from './tiles'
 import type { Item, ThingPart, ThingScreen, ThingShade } from './wild'
 import { hudFont, NEON_SKIN, type HudSkin } from './hud'
 import { BOOKTABLE_H, GLOBE_H, LECTERN_H, queueBookTable, queueGlobe, queueLectern } from './library'
+import { EASEL_H, queueEasel } from './sketchbook'
 
 type G = CanvasRenderingContext2D
 type Canvas = HTMLCanvasElement
@@ -47,7 +48,7 @@ function r(g: G, c: string, x: number, y: number, w = 1, h = 1) {
 // ---------------------------------------------------------------------------
 
 /** Looks that bring their own sprite and replace the tile's painted object. */
-const OWN_SPRITE: ReadonlySet<ExitLook> = new Set<ExitLook>(['cabinet', 'board', 'kiosk', 'terminal', 'console', 'stall', 'globe', 'booktable', 'lectern'])
+const OWN_SPRITE: ReadonlySet<ExitLook> = new Set<ExitLook>(['cabinet', 'board', 'kiosk', 'terminal', 'console', 'stall', 'globe', 'booktable', 'lectern', 'easel'])
 const tileCache = new WeakMap<object, Map<number, ExitLook>>()
 
 /** Tile index → look, for exits whose sprite replaces the tile's object. */
@@ -1505,6 +1506,7 @@ function lookTop(look: ExitLook): number {
     case 'globe': return GLOBE_H
     case 'booktable': return BOOKTABLE_H
     case 'lectern': return LECTERN_H
+    case 'easel': return EASEL_H
     default: return T + 2
   }
 }
@@ -1863,6 +1865,9 @@ export function queueExits(
         break
       case 'lectern':
         queueLectern(g, e, px, bottom, cy, t, reduced, items, lights, emit)
+        break
+      case 'easel':
+        queueEasel(g, e, px, bottom, t, reduced, items, lights, emit)
         break
       default:
         break

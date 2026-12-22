@@ -408,8 +408,10 @@ export const HOME: MapDef = {
 /**
  * The town library, beside Petter's house on the north side of the square:
  * bookshelves along the back wall, warm reading lamps, two velvet sofas over
- * patterned rugs, and three stations:
+ * patterned rugs, and four stations:
  * - A Young Lady's Primer (illuminated book lectern, left: a-young-ladys-primer.phareim.no);
+ * - Tegneboka (a painter's easel with a sketchbook that draws itself, between the lectern and the globe:
+ *   draw.phareim.no; the blocked tiles beside it hold its paints);
  * - Carmen's Atlas (a big magical spinning Earth globe with drifting clouds and an
  *   orbiting Moon in the middle of the room: direct access to #carmen);
  * - Dyrewow (a wide wooden table with a big open illustrated animal book and tiny
@@ -427,7 +429,7 @@ export const LIBRARY: MapDef = {
     '#[[.t[[.S.[[t.[[#',
     '#...............#',
     '#......fff..ZZZ.#',
-    '#..P...fGf..ZAZ.#',
+    '#.P.ZEZfGf..ZAZ.#',
     '#......fff......#',
     '#...............#',
     '#Y.(((.....(((.Y#',
@@ -436,7 +438,8 @@ export const LIBRARY: MapDef = {
     '########d########',
   ],
   props: [
-    { kind: 'glow', x: 3.5, y: 4, w: 3.8, tone: 'amber' },
+    { kind: 'glow', x: 2.5, y: 4, w: 3.4, tone: 'amber' },
+    { kind: 'glow', x: 5.5, y: 4.2, w: 3.4, tone: 'cream' },
     { kind: 'glow', x: 8.5, y: 4, w: 4.5, tone: 'cyan' },
     { kind: 'glow', x: 13.5, y: 4, w: 4.2, tone: 'gold' },
     { kind: 'glow', x: 4.5, y: 7.8, w: 3.6, tone: 'amber' },
@@ -454,7 +457,7 @@ export const LIBRARY: MapDef = {
         t: 'sign',
         lines: [
           'THE PHAREIM LIBRARY. QUIET VOICES, CURIOUS MINDS.',
-          "LEFT: A YOUNG LADY'S PRIMER.   CENTER: CARMEN'S ATLAS.   RIGHT: DYREWOW.",
+          "LEFT: A YOUNG LADY'S PRIMER AND THE MAGIC SKETCHBOOK.   CENTER: CARMEN'S ATLAS.   RIGHT: DYREWOW.",
         ],
       },
     },
@@ -470,6 +473,21 @@ export const LIBRARY: MapDef = {
         lines: [
           "A YOUNG LADY'S PRIMER. ILLUSTRATED FIELD BOOKS SIDE BY SIDE: VARDE AND CARMEN'S ATLAS.",
           'DRAW, LISTEN AND EXPLORE THE WORLD ON ITS OWN PAGE. OPEN THE SHELF?',
+        ],
+      },
+    },
+    E: {
+      tile: 'Z',
+      ent: {
+        t: 'exit',
+        id: 'draw',
+        to: { url: 'https://draw.phareim.no/?from=phareim' },
+        look: 'easel',
+        label: 'THE MAGIC SKETCHBOOK',
+        side: 'down',
+        lines: [
+          'THE MAGIC SKETCHBOOK. INK THAT LIVES, WATERCOLOUR THAT FLOWS. PULL THE LAMP CORD AND IT IS NIGHT. WAKE WHAT YOU HAVE DRAWN!',
+          'IN NORWEGIAN, ON ITS OWN PAGE. PICK UP THE BRUSH?',
         ],
       },
     },

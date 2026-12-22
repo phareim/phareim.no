@@ -24,6 +24,7 @@ export const FRAMED_GAMES: Record<string, { name: string; url: string }> = {
   primer: { name: "A Young Lady's Primer", url: 'https://a-young-ladys-primer.phareim.no/?from=phareim' },
   carmen: { name: "Carmen's Atlas", url: 'https://a-young-ladys-primer.phareim.no/?from=phareim#carmen' },
   dyrewow: { name: 'Dyrewow', url: 'https://dyrewow.phareim.no/?from=phareim' },
+  draw: { name: 'Tegneboka', url: 'https://draw.phareim.no/?from=phareim' },
 }
 
 /** The framed game `/?frame=<id>` names, or null for anything else. */

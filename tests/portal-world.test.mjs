@@ -40,6 +40,7 @@ const LIBRARY_LINKS = {
   primer: 'https://a-young-ladys-primer.phareim.no/?from=phareim',
   carmen: 'https://a-young-ladys-primer.phareim.no/?from=phareim#carmen',
   dyrewow: 'https://dyrewow.phareim.no/?from=phareim',
+  draw: 'https://draw.phareim.no/?from=phareim',
 }
 const FRAMED_LINKS = { ...LINK_CABINETS, ...LIBRARY_LINKS }
 const AWAY = LINK_CABINETS
@@ -75,10 +76,12 @@ const EXPECTED = {
   // The KODING KATA stand east of the library: a stall of its own look that leaves for kata.phareim.no, which
   // shows «Til byen» back here when the address says where the visit came from.
   kata: { map: 'overworld', to: { url: 'https://kata.phareim.no/?from=phareim' }, look: 'stall' },
-  // The town library: A Young Lady's Primer (lectern), Carmen's Atlas (spinning magical globe), Dyrewow (open book + tiny animals).
+  // The town library: A Young Lady's Primer (lectern), Carmen's Atlas (spinning magical globe), Dyrewow (open book + tiny animals),
+  // Tegneboka (the easel whose sketchbook draws itself).
   primer: { map: 'library', to: { url: LIBRARY_LINKS.primer }, look: 'lectern' },
   carmen: { map: 'library', to: { url: LIBRARY_LINKS.carmen }, look: 'globe' },
   dyrewow: { map: 'library', to: { url: LIBRARY_LINKS.dyrewow }, look: 'booktable' },
+  draw: { map: 'library', to: { url: LIBRARY_LINKS.draw }, look: 'easel' },
 }
 
 const inp = (o = {}) => ({ move: { x: 0, y: 0 }, a: false, aPress: false, bPress: false, cycle: false, autoFace: false, ...o })
@@ -399,7 +402,7 @@ describe('portal world', () => {
     assert.deepEqual([back.map.id, Math.floor(back.hero.x), Math.floor(back.hero.y), back.hero.dir], ['arcade', spot.x, spot.y + 1, 'up'])
   })
 
-  it('frames the ten exits (seven cabinets + three library stations) that leave the site when installed, by exit id, at the exit\'s own address', () => {
+  it('frames the eleven exits (seven cabinets + four library stations) that leave the site when installed, by exit id, at the exit\'s own address', () => {
     // docs/games/frame.md: `/?frame=<id>` shows the game inside the page. The table and the town must agree.
     assert.deepEqual(Object.keys(P.FRAMED_GAMES).sort(), Object.keys(FRAMED_LINKS).sort())
     for (const [id, url] of Object.entries(FRAMED_LINKS)) {
@@ -820,7 +823,7 @@ describe('portal world', () => {
     assert.equal(Object.values(W.maps.home.marks).find(m => m.ent.t === 'npc').ent.look, 'petter')
   })
 
-  it('has a cozy library beside Petter\'s house with Primer, Carmen\'s Atlas globe and Dyrewow animal book table', () => {
+  it('has a cozy library beside Petter\'s house with Primer, Carmen\'s Atlas globe, Dyrewow animal book table and the magic sketchbook', () => {
     const door = P.mapInfo(W, 'overworld').warps.find(w => w.to === 'library')
     assert.ok(door, 'no door to the library')
     assert.ok(door.x < TOWN_W, 'library is outside the town')
@@ -832,7 +835,7 @@ describe('portal world', () => {
     assert.ok((flat.match(/\[/g) ?? []).length >= 6, 'too few bookshelves')
     assert.ok((flat.match(/\(/g) ?? []).length >= 6, 'too few sofas')
     assert.ok((flat.match(/f/g) ?? []).length >= 9, 'too few rugs')
-    // All three stations live in the library, lead to their URLs, and stand in open floor.
+    // All four stations live in the library, lead to their URLs, and stand in open floor.
     const g = session()
     goToMap(g, 'library')
     assert.equal(g.s.map.id, 'library')
@@ -841,6 +844,7 @@ describe('portal world', () => {
       ['primer', 'lectern', LIBRARY_LINKS.primer],
       ['carmen', 'globe', LIBRARY_LINKS.carmen],
       ['dyrewow', 'booktable', LIBRARY_LINKS.dyrewow],
+      ['draw', 'easel', LIBRARY_LINKS.draw],
     ]) {
       const spot = placedExits().find(e => e.id === id)
       assert.ok(spot, `missing library exit ${id}`)

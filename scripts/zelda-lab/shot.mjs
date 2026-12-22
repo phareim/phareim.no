@@ -597,6 +597,7 @@ switch (bossHit ? scene.slice(0, -4) : bossDown ? 'l-mistral' : scene) {
   case 'r-library-globe': place('library', 'carmen'); run(15); break
   case 'r-library-dyrewow': place('library', 'dyrewow'); run(15); break
   case 'r-library-primer': place('library', 'primer'); run(15); break
+  case 'r-library-draw': place('library', 'draw'); run(15); break
   case 'r-road': s.hero.x = 39.5; s.hero.y = 26.5; s.hero.dir = 'right'; run(20); break
   case 'r-beach': s.hero.x = 29.5; s.hero.y = 28.5; s.hero.dir = 'down'; run(40); break
   // By the beach tree on the coast road (part 17).
@@ -793,6 +794,8 @@ const SHOTS = [
   ['r-library-globe-1280', 'r-library-globe', 1280, 800, 1, 0],
   ['r-library-dyrewow-1280', 'r-library-dyrewow', 1280, 800, 1, 0],
   ['r-library-primer-1280', 'r-library-primer', 1280, 800, 1, 0],
+  ['r-library-draw-1280', 'r-library-draw', 1280, 800, 1, 0],
+  ['r-library-draw-390', 'r-library-draw', 390, 844, 3, 0],
   ['r-road-1280', 'r-road', 1280, 800, 1, 0],
   ['r-road-390', 'r-road', 390, 844, 3, 0],
   ['r-beach-1280', 'r-beach', 1280, 800, 1, 0],
