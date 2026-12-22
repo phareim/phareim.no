@@ -284,8 +284,8 @@ export const UNDERSTORY: MapDef = {
     '<': { tile: '>', ent: { t: 'warp', to: 'spine', entry: 'bottom' } },
     '@': { ent: { t: 'entry', id: 'tab', dir: 'right' } },
     V: { tile: '>', ent: { t: 'warp', to: 'paperwood', entry: 'tab' } },
-    // Up to the meadow, once it is over.
-    '^': { ent: { t: 'warp', to: 'paperwood', entry: 'label', when: { flag: 'pw.done' } } },
+    // Out to the foot of the Spine, once it is over: the way home climbs past every try she made.
+    '^': { ent: { t: 'warp', to: 'spine', entry: 'bottom', when: { flag: 'pw.done' } } },
 
     // ---- The three of them, and what they leave ----
     B: { ent: { t: 'enemy', kind: 'bert', once: 'under.bert' } },
