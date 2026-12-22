@@ -12,6 +12,7 @@ import { cellIndex, condMet, mapDef, mapInfo, type MapInfo } from '../engine/map
 import { charted, seenTile } from '../engine/explore'
 import { DAY } from '../engine/day'
 import { TILE_INFO, blockUp, isTileChar, isViewBlock } from '../world/tiles'
+import { PAPER_CHART, type ChartArt } from './chartPaper'
 
 // ---- the corner's chart (render/corner.ts): the land's own inks, the fog, the marks ------------------------
 
@@ -73,8 +74,8 @@ export const CHART_INKS: Readonly<Record<string, ChartInks>> = /* @__PURE__ */ O
   shrine: /* @__PURE__ */ inks('342c6c 3a3274 2e2660 584894 80504e 6a5668 14286e 305cb4 4e90c0 1c4a48 24584e 2a6458 8468c8 4a3a88 17112e 8a5c44 5c3c30 8a74b0 dccbee 04020a 9a74b8', ['#221a44', '#2c2354'], '#c8a0ff'),
   // Project Horizon's labs: navy deck plates, steel walls, teal coolant.
   lab: /* @__PURE__ */ inks('243050 2a385a 202a46 46567e 6a5450 5a5668 0e4c56 2aa092 4e90b0 1c4a48 24584e 2a6458 627cb8 36466e 0c101e 7a6a58 50443a 6a7aa8 cfe8f4 030409 6e80b0', ['#1a2440', '#243050'], '#2ff3c8'),
-  // The Paperwood: ink-blue paper, the tape road brown-black with a light on it, crowns in stacked sheets, magenta in the gaps.
-  paper: /* @__PURE__ */ inks('3c3a6a 444276 34305c 6a4634 86584c 8a7468 0c1c50 2c58a8 5a8ab0 1a2340 40204c 2c3a5c 8472a8 4c3c70 281e48 a05a5c 6a3848 9a7c90 e8dcc8 05030c 6c5a8c', ['#262444', '#302e54'], '#ff8a3d'),
+  // The Paperwood: smoked plastic, brown tape, glass; the rest of its picture is `chartPaper.ts`.
+  paper: /* @__PURE__ */ inks('443b6c 4b4275 3c3a68 8f5c3e 86584c 8a7468 13225a 5a8ec4 5a8ab0 2b2449 302950 443b6c 8472a8 4c3c70 281e48 a05a5c 6a3848 9a7c90 e8dcc8 08050f 6c5a8c', ['#262444', '#302e54'], '#ff8a3d'),
   // The Understory: cut sheets lit from behind.
   understory: /* @__PURE__ */ inks('2e2450 362a5c 26204a 6a4230 80504e 7a6060 0e2450 2a60a4 4e8cb4 1a2844 3a2048 2a3856 a05c78 5c3058 1c1230 8a5060 5c3448 8a6c90 f0dcc0 030208 8a5c74', ['#1e1836', '#281f44'], '#2ff3ff'),
   // The plain violet chart of before: what a look without a table falls back to (a test names any map that does).
@@ -102,6 +103,9 @@ export function chartLook(def: Pick<MapDef, 'look' | 'kind'>): string {
 export function chartInks(def: Pick<MapDef, 'look' | 'kind'>): ChartInks {
   return CHART_INKS[chartLook(def)]!
 }
+
+/** The maps drawn in materials of their own, over their look's table (which keeps the fog, the ghost and the tab). */
+export const CHART_ART: Readonly<Record<string, ChartArt>> = /* @__PURE__ */ Object.freeze({ paperwood: PAPER_CHART })
 
 /** An ink's lightness, 0 to 1. */
 function lumaOf(hex: string): number {
@@ -211,6 +215,8 @@ export interface ChartPaint {
   night?: 0 | 1 | 2
   /** The view the chart is drawn in (`GameState.view`; default 'iso', as a game opens): which view blocks are wall. */
   view?: ViewSide
+  /** What has happened (`CHART_ART` draws a land whose story is over otherwise). */
+  flags?: GameState['flags']
 }
 
 /**
@@ -231,6 +237,8 @@ export function chartPixels(info: MapInfo, tiles: readonly TileChar[], terrain: 
     return true
   }
   const outline = (o.ghost ?? true) && info.def.kind === 'overworld'
+  const art = CHART_ART[info.def.id]
+  const how = { iso: o.view !== 'flat', done: !!art && o.flags?.[art.done] === true, at: (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? null : tiles[y * w + x]!) }
   const night = o.night ?? 0
   const dimmed = new Map<string, string>()
   const dim = (ink: string) => {
@@ -247,11 +255,13 @@ export function chartPixels(info: MapInfo, tiles: readonly TileChar[], terrain: 
       if (!seen(x, y)) {
         if (!o.fog) { px[i] = null; continue }
         // A sparse grain that moves with the land: the mark of ground not walked.
-        const grain = (x * 3 + y * 5) % 11 < 2 || scatter(x, y) < 0.08
+        const grain = art ? art.grain(x, y) : (x * 3 + y * 5) % 11 < 2 || scatter(x, y) < 0.08
         px[i] = dim(!outline ? (grain ? fog.b : fog.a)
           : k === 'water' ? fog.water : k === 'pit' ? fog.pit : k === 'wall' && !buried(x, y) ? fog.wall : grain ? fog.b : fog.a)
         continue
       }
+      const own = art?.ink(x, y, k, tiles[i]!, how)
+      if (own) { px[i] = dim(own); continue }
       let ink: string = c[k]
       if (k === 'water') {
         if (!wet(at(x - 1, y)) || !wet(at(x + 1, y)) || !wet(at(x, y - 1)) || !wet(at(x, y + 1))) ink = c.shore
@@ -277,7 +287,7 @@ export function chartPixels(info: MapInfo, tiles: readonly TileChar[], terrain: 
 /** Builds the chart of the current map from the live tiles and what has been seen of it, unseen in fog. Pure. `ghost`: false leaves the fog bare (for the lab's comparison). */
 export function buildChart(world: World, s: GameState, ghost = true, night: 0 | 1 | 2 = 0): ChartLayer {
   const info = mapInfo(world, s.map.id)
-  const px = chartPixels(info, s.map.tiles, s.map.terrain, (x, y) => seenTile(s, s.map.id, info.w, x, y), { fog: true, ghost, night, view: s.view }) as string[]
+  const px = chartPixels(info, s.map.tiles, s.map.terrain, (x, y) => seenTile(s, s.map.id, info.w, x, y), { fog: true, ghost, night, view: s.view, flags: s.flags }) as string[]
   return { w: info.w, h: info.h, inks: chartInks(info.def), px }
 }
 
@@ -286,7 +296,7 @@ const layers = /* @__PURE__ */ new WeakMap<GameState['map'], { key: string; laye
 /** The current map's chart, made again only when its tiles, the view, what has been seen of it or the hour's level change. */
 export function chartLayer(world: World, s: GameState): ChartLayer {
   const night = chartNight(world, s)
-  const key = `${s.map.id}|${s.map.version}|${s.view}|${s.explored?.[s.map.id] ?? ''}|${night}`
+  const key = `${s.map.id}|${s.map.version}|${s.view}|${s.explored?.[s.map.id] ?? ''}|${night}|${s.flags[CHART_ART[s.map.id]?.done ?? ''] === true}`
   const hit = layers.get(s.map)
   if (hit?.key === key) return hit.layer
   const layer = buildChart(world, s, true, night)
