@@ -23,6 +23,9 @@ import { CELL_H, CELL_W, joinCells } from './cells'
 /** The map's tile index of (x, y) in room (cx, cy). */
 const at = (cx: number, cy: number, x: number, y: number) => (cy * CELL_H + y) * 4 * CELL_W + cx * CELL_W + x
 
+/** Both reels of THE TWO-HANDER held down. */
+const REELS = [`w:${at(2, 1, 4, 4)}`, `w:${at(2, 1, 11, 4)}`]
+
 /**
  * The boss rooms' letters are their own: some of them are tiles in every other room (a pit, a crate, a machine), so
  * their rows and their marks both go through this.
@@ -199,9 +202,6 @@ const TYPING = [
   '#.ww.wwjCww.ww.#',
   '################',
 ]
-
-/** Both reels of THE TWO-HANDER held down. */
-const REELS = [`w:${at(2, 1, 4, 4)}`, `w:${at(2, 1, 11, 4)}`]
 
 /** The ending (`engine/finale.ts`, pictures `render/finale.ts`): from the last blow to the two sisters. */
 const ENDING: FinaleStep[] = [
