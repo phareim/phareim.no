@@ -31,12 +31,12 @@ export const STATS: Record<EnemyKind, EnemyStats> = {
   coil: { hp: 4, r: 0.42, dmg: 1 },
   floater: { hp: 3, r: 0.4, dmg: 1, flying: true },
   // The Paperwood's (`engine/foes/`)
-  silverfish: { hp: 2, r: 0.36, dmg: 1 },
-  crane: { hp: 2, r: 0.38, dmg: 1, flying: true },
+  silverfish: { hp: 1, r: 0.34, dmg: 1 },
+  crane: { hp: 3, r: 0.38, dmg: 1, flying: true },
   tapeworm: { hp: 4, r: 0.42, dmg: 1 },
   hiss: { hp: 3, r: 0.4, dmg: 1, flying: true },
   paperguard: { hp: 5, r: 0.42, dmg: 2 },
-  bert: { hp: 14, r: 0.62, dmg: 2 },
+  bert: { hp: 28, r: 0.62, dmg: 2 },
   whisper: { hp: 16, r: 1.2, dmg: 2 },
   overdub: { hp: 24, r: 0.7, dmg: 2 },
 }
