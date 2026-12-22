@@ -148,16 +148,41 @@ roller, onto the take-up reel.
 ## THE SPINE (`spine`), side view, 16×36
 
 The edge of the page. The one place the world is seen from the side: the hero climbs down through the wood's own
-thickness and passes its sheets one by one: printed leaf litter, cardboard, tissue with lamps behind it, tape wound in
-bands, dark. Ladders and platforms only, no foe on the way, one safe ledge a room. It is a passage, short, and should
-be the picture people remember.
+thickness and passes its sheets one by one. Ladders and platforms only, no foe on the way, one safe ledge a room. It is
+a passage, short, and should be the picture people remember.
+
+One tall picture that three rooms look into (`render/scenes/spine.ts`): printed leaf litter with roots through it;
+cardboard, its flutes, and a carton's marks (this way up, keep dry, a cassette); pleated tissue with lamps behind it and
+the shadows of guards with pikes on their rounds; tape wound in bands, with a red leader and a white one; and the dark,
+where two red reels turn slowly and small lights on shelves look up. The walls are the same sheets' own cut ends. What a
+depth is made of goes by how far down the map it lies (`BEDS`), so ladders and ledges may move freely. After `pw.done`
+nobody walks behind the tissue, the reels are gone, every gap down to the lowest is lit, and the let-go tapes rise
+through it, a light each. The tape cannot be turned in
+here; a hero who comes on Side B sees it cold, with two others behind the tissue.
 
 ## THE UNDERSTORY (`understory`), 4×3 rooms of 16×12
 
 `kind: 'dungeon'`, `look: 'understory'`, `resume`, `keyring: 'understory'`. (The understory of a wood is the layer under
-its crowns. It is also the story under the story.) Everything is lit from behind: walls are stacked cut sheets with
-colour glowing in the gaps; holes in the ceiling let down shafts from the wood above; the Window is a bright pane
-overhead. Each room is one idea, and no room is a corridor.
+its crowns. It is also the story under the story.) Everything is lit from behind: a room is a hole cut down through a
+stack of card, its walls are the sheets' cut edges with light leaking out of the gaps, and holes in the ceiling let down
+shafts from the wood above. Each room is one idea, burns in a colour of its own (`ROOM_INKS`), and no room is a corridor.
+At its back a picture stands up like a page of a pop-up book when the hero comes in; those who were there then stand in
+it on Side B, in two tones of phosphor:
+
+| Room | Its picture | On Side B |
+| --- | --- | --- |
+| THE TORN CORNER | the hole in the ceiling with brown tape across it, badly, and the shaft that comes past it | the corner whole, a pencilled line where it is to be broken, and two at it |
+| THE BLANKS | masks on strings, and among them a great blank face that follows the hero, a dotted line for a mouth | the masks from behind |
+| THE LISTENING ROOM | an ear as tall as the wall between two horns, on foam; its rings in the floor boards | those who sat and listened |
+| THE MACHINE | shelves up into the dark, a tape on every one, each with two small lights, all turned to the middle; emptied after `pw.done`, with a shaft of day | a person on each shelf |
+| THE FAINT ROOM | a home that is not there, in the two thin colours of a bad print | the same home with people in it |
+| THE LANDING | the Window from below, bright, with a wood's underside round it; its light on the floor | the digging crew's lamps in the roots |
+| THE TWO-HANDER | two levers the height of the wall, a fist round each | the two who pulled them |
+| THE ARMOURY | hollow suits of paper, in ranks | the men who were in them |
+| THE CUTTINGS | people cut out of pages, and the pages | the people |
+| FOOT OF THE PAGE | racks of slow reels, two great horns, the lamp of the way up | the men with the phones on |
+| UNDER THE POND | Bo's VAN, nose down through the ceiling, its headlamps on, giving way round a hero behind it | Bo at the wheel, upside down |
+| THE TYPING POOL | rows of Horizon machines with green screens; one is still typing, and nobody has torn off its paper | a head at every machine |
 
 Order: down the Spine → the sides taught against each other → BERT → THE DICTAPHONE → rooms that need two of you →
 track 2, THE ENGINE, under the Window, in Bo's van → track 3, THE STEEL → WHISPER and track 4, THE VOICE → THE MACHINE.
