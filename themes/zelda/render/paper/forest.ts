@@ -83,7 +83,8 @@ export function plantAt(wood: Wood, look: ForestLook, col: number, row: number, 
   const k = rnd(col, row, 1)
   const px = (rnd(col, row, 2) - 0.5) * 5
   const x = col + 0.5 + Math.round(px) / PX
-  const z = row + 0.62 + (rnd(col, row, 3) - 0.5) * 0.18
+  // With open ground to the north it stands back in its own tile, so whoever walks there shows over its crown.
+  const z = n ? row + 0.62 + (rnd(col, row, 3) - 0.5) * 0.18 : row + (s ? 0.94 : 0.88) + (rnd(col, row, 3) - 0.5) * 0.1
   const lowPlant = (): Planted => ({ art: book.low(pick(LOW_PLANTS, rnd(col, row, 5)), rnd(col, row, 6)), x, z: z + 0.1, sway: 0, low: true })
   if (clear) return null
   // In a hollow: its own lamp's mushrooms, and nothing tall between them and whoever looks in from the south.
