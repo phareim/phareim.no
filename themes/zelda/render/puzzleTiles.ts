@@ -71,10 +71,10 @@ function ice(g: G, px: number, py: number, tx: number, ty: number, at: At) {
 function lightPlate(g: G, px: number, py: number) {
   r(g, '#120a20', px + 1, py + 1, 14, 14)
   plateRim(g, px, py, '#ff2fa0')
-  r(g, STEEL.l, px + 3, py + 3, 10, 10)
-  r(g, STEEL.h, px + 3, py + 3, 10, 1)
-  r(g, STEEL.m, px + 3, py + 11, 10, 2)
-  playMark(g, px, py, '#120a20')
+  r(g, '#d8ccf4', px + 3, py + 3, 10, 10)
+  r(g, '#ffffff', px + 3, py + 3, 10, 1)
+  r(g, '#8c7cb4', px + 3, py + 11, 10, 2)
+  playMark(g, px, py, '#c01878')
 }
 
 function plateRim(g: G, px: number, py: number, c: string) {
