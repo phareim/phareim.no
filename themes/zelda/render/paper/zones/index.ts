@@ -3,7 +3,7 @@
  *
  * `townCoastZone` stays eagerly bundled so Portal Town, Pier, Coast, Arcade, Radio, Home,
  * Library, VIP, Hut, Shop, Cave and Shrine mount with zero pop-in on `/`. The rest of the world
- * (`wildLabs`) is `import()`ed on the first visit, which keeps it out of the `paper` chunk.
+ * (`wildLabs`, `paperwood`, `understory`) is `import()`ed on the first visit, which keeps it out of the `paper` chunk.
  */
 import type * as THREE from 'three'
 import type { GameState, MapDef, World } from '../../../types'
@@ -13,13 +13,21 @@ import { createZonePropRig } from './kit'
 import { townCoastZone } from './townCoast'
 import type { ZonePropModule, ZonePropRig, ZoneSharedPool } from './types'
 
-type LazyKey = 'wildLabs'
+type LazyKey = 'wildLabs' | 'paperwood' | 'understory'
 
 /** Each lazy module: the maps it decorates, and how it is fetched. */
 const LAZY: Record<LazyKey, { maps: ReadonlySet<string>; load: () => Promise<ZonePropModule> }> = {
   wildLabs: {
     maps: new Set(['wildwood', 'mossa', 'lab1', 'lab1b', 'deep1', 'deep2']),
     load: () => import('./wildLabs').then(m => m.wildLabsZone),
+  },
+  paperwood: {
+    maps: new Set(['paperwood', 'bindery']),
+    load: () => import('./paperwood').then(m => m.paperwoodZone),
+  },
+  understory: {
+    maps: new Set(['understory']),
+    load: () => import('./understory').then(m => m.understoryZone),
   },
 }
 

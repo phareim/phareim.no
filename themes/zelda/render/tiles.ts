@@ -20,9 +20,8 @@ import { atlasBeyond, beyondTile, type Beyond } from './beyond'
 import { drawPuzzleLive, paintPuzzleBase, paintPuzzleObject } from './puzzleTiles'
 import { blockUp } from '../world/tiles'
 import { BLOCK_INK, viewBlockPixels, type BlockShape } from './viewBlocks'
-
-/** The Wildwood's deeper night: darker grass, more moonlit violet crowns. Set per paint. */
-let wild = false
+import { INSIDE, OPEN, ROOMS, type InsideInk, type OpenInk, type RoomInk } from './looks/base'
+import { lookOf } from './looks/index'
 
 type G = CanvasRenderingContext2D
 const T = TILE
@@ -53,27 +52,28 @@ export function noise(x: number, y: number, c: number, salt = 0): number {
 // Palettes
 // ---------------------------------------------------------------------------
 
-const OW = {
-  g0: '#245573', g1: '#2d6682', g2: '#1b4560', g3: '#163a52', blade: '#3f8fa8', tip: '#6fd2d6',
-  path: '#7d4d7c', pathL: '#9b6593', pathD: '#5e3862', pebble: '#b784ad',
-  canopyD: '#0f3445', canopyM: '#1b5763', canopyL: '#2a8579', canopyH: '#5fd6b8', rim: '#d0509e', trunk: '#3a2240', trunkD: '#24142c',
-  rock: '#5b4b8e', rockL: '#7a68b0', rockD: '#3a2c66', rockDD: '#271c4a', plateau: '#1d4560', plateauL: '#2a5a76',
-  water: '#123372', waterD: '#0b2358', bank: '#2b55a4', foam: '#7ce4ff',
-  wood: '#6e3d4e', woodL: '#8e5566', woodD: '#472536',
-  roof: '#8c2e72', roofL: '#b8468f', roofD: '#5a1c4c', wall: '#3b2b62', wallL: '#4f3c7e', wallD: '#271c46', window: '#ffd23f',
-  stone: '#6f6aa0', stoneL: '#9690c4', stoneD: '#443f72',
-  bush: '#237a6c', bushL: '#46b595', bushD: '#12483f',
-  sand: '#a8846a', sandL: '#c29c7c', sandD: '#866651', sandW: '#5e4a56',
-  moonD: '#1a1f4c', moonM: '#27366e', moonL: '#3f58a4', moonH: '#86a2ff',
-  bushO: '#0b2c2a', berry: '#ff5fd0', bloom: '#ff8ae0', tallD: '#15505a', tallM: '#23828a', tallL: '#56c9b8',
-}
-const DG = {
-  floor: '#2b2553', floorL: '#332c61', grout: '#201a40', crack: '#1a1535',
-  top: '#1f1a3c', topL: '#2c2552', topD: '#171230', face: '#3a2f70', faceL: '#4a3d88', faceD: '#271f50', neon: '#ff3fae', neonD: '#7a1a58', neonC: '#3ff0ff',
-  moss: '#3fd8b0',
-}
-const IN = {
-  floor: '#4b2c44', floorL: '#5a3752', floorD: '#3a2034', wall: '#2b1c40', wallL: '#3d2a58', trim: '#ff5fb8', rug: '#8a2a6a', rugL: '#b03a88',
+/** The inks of the look being painted (`looks/`): `dress` puts them on before anything is painted. */
+let OW = OPEN
+let DG = ROOMS
+let IN = INSIDE
+/** Crowns over this much of the noise are moonlit. */
+let moonFrom = 0.56
+/** The Wildwood's deeper night: darker grass, more moonlit violet crowns. */
+let wild = false
+let worn: string | undefined
+const wardrobe = new Map<string, { ow: OpenInk; dg: RoomInk; inn: InsideInk }>()
+
+function dress(look: string | undefined) {
+  if (look === worn) return
+  worn = look
+  const l = lookOf(look)
+  let w = wardrobe.get(look ?? '')
+  if (!w) wardrobe.set(look ?? '', w = { ow: { ...OPEN, ...l.open }, dg: { ...ROOMS, ...l.rooms }, inn: { ...INSIDE, ...l.inside } })
+  OW = w.ow
+  DG = w.dg
+  IN = w.inn
+  wild = look === 'wild'
+  moonFrom = wild ? 0.4 : l.moonlit != null ? 0.8 - l.moonlit * 0.7 : 0.56
 }
 
 function r(g: G, c: string, x: number, y: number, w = 1, h = 1) {
@@ -335,7 +335,7 @@ function tree(g: G, px: number, py: number, tx: number, ty: number, at: At) {
   const cx = px + 8
   const cy = py + 7
   // Two canopy moods across the map: teal, and a moonlit violet.
-  const P = noise(tx * T, ty * T, 96, 7) > (wild ? 0.4 : 0.56)
+  const P = noise(tx * T, ty * T, 96, 7) > moonFrom
     ? { d: OW.moonD, m: OW.moonM, l: OW.moonL, h: OW.moonH }
     : { d: OW.canopyD, m: OW.canopyM, l: OW.canopyL, h: OW.canopyH }
   if (!down) {
@@ -844,7 +844,7 @@ function atFor(m: MapState, tx: number, ty: number, kind: MapKind, near?: Beyond
  * objects one tile further out too, so what overhangs reaches in.
  */
 export function paintField(kind: MapKind, look: string | undefined, g: G, tile: (x: number, y: number) => TileChar, want: (x: number, y: number) => boolean, x0: number, y0: number, x1: number, y1: number, ox: number, oy: number, pass: LayerPass) {
-  wild = look === 'wild'
+  dress(look)
   const at = (tx: number, ty: number): At => (dx, dy) => tile(tx + dx, ty + dy)
   if (pass !== 'objects') for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
     if (want(tx, ty)) paintBase(kind, g, tile(tx, ty), (tx - ox) * T, (ty - oy) * T, tx, ty, at(tx, ty))
@@ -858,7 +858,7 @@ function paintRegion(world: World, m: MapState, g: G, x0: number, y0: number, x1
   const kind = mapInfo(world, m.id).def.kind
   const look = mapInfo(world, m.id).def.look
   const near = atlasBeyond(world, m.id)
-  wild = look === 'wild'
+  dress(look)
   // Exits that bring their own sprite (cabinets, board, kiosk, terminals) stand on bare ground.
   const own = exitTiles(world, m.id)
   // Only the arcade's signs are high-score marquees; other rooms get a plain plaque.
@@ -975,6 +975,7 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
   const y1 = Math.min(m.h - 1, Math.floor((cy + vh) / T) + 1)
   const tm = reduced ? 0 : time
   void eight
+  dress(info.def.look)
   const own = exitTiles(world, m.id)
   const cover = decalCover(info.def, m.w)
   for (let ty = y0; ty <= y1; ty++) {

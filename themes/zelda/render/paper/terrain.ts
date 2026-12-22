@@ -13,6 +13,7 @@
  *   +X = East (col), +Z = South (row), +Y = Elevation (0 = base ground)
  */
 import * as THREE from 'three'
+import { lookOf } from '../looks/index'
 import type { GameState, MapKind, MapState, TileChar, World } from '../../types'
 import { TILE } from '../../types'
 import { isRamp, mapInfo, terrainRise } from '../../engine/index'
@@ -288,6 +289,8 @@ function createScallopWaveTexture(
     lightHex = '#23429a'
     foamHex = '#78dcff'
   }
+  const waves = lookOf(look).waves
+  if (waves) ({ base: baseHex, deep: deepHex, light: lightHex, foam: foamHex } = waves)
 
   const bodyCol = variant === 0 ? baseHex : lightHex
   const shadeCol = variant === 0 ? deepHex : baseHex
@@ -1224,9 +1227,11 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     const isDungeon = a.kind === 'dungeon'
     const fullH = isInterior ? 1.48 : 1.16
     const cutawayH = 0.24
+    const wallCap = lookOf(a.look).wallCap
     const capCol =
       a.look === 'lab' ? COL_PAPER_WALL_CAP_LAB
-        : COL_PAPER_WALL_CAP
+        : wallCap ? new THREE.Color(wallCap)
+          : COL_PAPER_WALL_CAP
 
     const zSouth = isDungeon ? s.zone.y + s.zone.h - 1 : -1
 

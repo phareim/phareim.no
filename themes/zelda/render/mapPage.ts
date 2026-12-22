@@ -47,7 +47,7 @@ const UNKNOWN = ['#1b1032', '#2a1d4e'] as const
 
 // ---- what there is to show -----------------------------------------------------------------------------------
 
-export type LegendKind = 'hero' | 'chest' | 'heart' | 'door' | 'pass'
+export type LegendKind = 'hero' | 'chest' | 'heart' | 'door' | 'pass' | 'tape'
 
 /** One thing in the legend: its glyph, then its word (which gives way when room is short) and its tally, if it has one. */
 export interface LegendEntry { kind: LegendKind; word: string; tally: string }
@@ -139,6 +139,8 @@ export function mapPageContent(world: World, s: GameState): PageContent {
   const legend: LegendEntry[] = [entry('hero', 'YOU')]
   if (t.chests[1]) legend.push(entry('chest', 'CHESTS', t.chests))
   if (t.hearts[1]) legend.push(entry('heart', 'HEARTS', t.hearts))
+  // (Not a word of the decks before one has been heard.)
+  if (t.tapes[0]) legend.push(entry('tape', 'TAPES', t.tapes))
   if (t.doors) legend.push(entry('door', 'DOORS'))
   if (t.passes) legend.push(entry('pass', 'PASSES'))
   return {
@@ -290,7 +292,7 @@ export const STUB_SIDE = STUB + 2
 /** The glyph's size in L, ink ring and all. */
 export function legendGlyphSize(kind: LegendKind, iso: boolean): { w: number; h: number } {
   if (kind === 'hero') return { w: iso ? 6 : 5, h: 5 }
-  return { w: 5, h: 5 }
+  return { w: kind === 'tape' ? 7 : 5, h: 5 }
 }
 
 /** The world's grid for the layout and the chart: `ATLAS`'s rectangles and the box round them. */
@@ -300,7 +302,9 @@ export interface Grid { x0: number; y0: number; w: number; h: number; rects: Arr
 export function atlasBox(world: World): Grid {
   const rects = Object.entries(world.atlas ?? {}).flatMap(([id, o]) => {
     const def = world.maps[id]
-    return def ? [{ id, x: o.x, y: o.y, w: def.rows[0]!.length, h: def.rows.length, away: !!def.away }] : []
+    // (A far land whose map has not come yet lies in fog until it has.)
+    if (!def) return o.far ? [{ id, x: o.x, y: o.y, ...o.far, away: true }] : []
+    return [{ id, x: o.x, y: o.y, w: def.rows[0]!.length, h: def.rows.length, away: !!def.away }]
   })
   const x0 = Math.min(...rects.map(r => r.x))
   const y0 = Math.min(...rects.map(r => r.y))
@@ -1068,7 +1072,8 @@ export function glyphPicture(kind: LegendKind, iso: boolean): CornerPicture {
   const put = (x: number, y: number, c: string) => B.set(x, y, c)
   // (`P` is cyan in the hero's art and pale in the door's; `W` is the hero's crisp white core.)
   const pal = { ...MARK_INKS, G: SKIN.prize, C: SKIN.cool, K: SKIN.outline, ...(kind === 'hero' ? { P: HERO_BODY, W: HERO_CORE } : {}) }
-  if (kind === 'door') stampMark(put, MARK_ART.door, 1, 1, pal, SKIN.outline)
+  if (kind === 'tape') stampMark(put, MARK_ART.tape, 1, 1, pal, SKIN.outline)
+  else if (kind === 'door') stampMark(put, MARK_ART.door, 1, 1, pal, SKIN.outline)
   else if (kind === 'pass') stampMark(put, MARK_ART.gate, 1, 1, pal, SKIN.outline)
   else stampMark(put, kind === 'hero' ? (iso ? MARK_ART.heroIso : MARK_ART.hero) : kind === 'chest' ? MARK_ART.chest : MARK_ART.heart, 1, 1, pal, SKIN.outline)
   return B
@@ -1098,7 +1103,7 @@ export function worldPicture(world: World, s: GameState, o: { k: number; density
   const fill = (b: Box, c: string) => { for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) B.set(x, y, c) }
   const lands: WorldLand[] = grid.rects.map(r => ({
     ...landBox(grid, r, k), id: r.id,
-    walked: !r.away || s.flags[`seen:${r.id}`] === true || r.id === o.here.map || r.id === s.map.id,
+    walked: !!mapDef(world, r.id) && (!r.away || s.flags[`seen:${r.id}`] === true || r.id === o.here.map || r.id === s.map.id),
     here: r.id === o.here.map,
   }))
   for (const land of lands) {

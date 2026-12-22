@@ -9,6 +9,7 @@
  *   Camera looks North (-Z) from South-above (+Z, +Y), turn = 0.
  */
 import * as THREE from 'three'
+import { lookOf } from '../looks/index'
 import type { MapKind, ViewSide } from '../../types'
 import { TILE } from '../../types'
 import { nightOf, type DayLook } from '../daylight'
@@ -596,6 +597,8 @@ export function createPaperStage(): PaperStage {
       keyLight.color.copy(tmpColorB)
       keyLight.intensity = 1.25 * lerp(0.65, 1.0, shadowStr) * lerp(1.0, 0.85, sideBMix)
     }
+    const lamp = lookOf(lookTag).key
+    if (lamp) keyLight.color.lerp(tmpColorC.set(lamp.color), lamp.k)
 
     // 3. Hemisphere & ambient fill (warm craft-paper bounce on Side A; synthwave indigo-violet CRT glow on Side B)
     tmpColorA.set(ambientHex || '#8e82c4')

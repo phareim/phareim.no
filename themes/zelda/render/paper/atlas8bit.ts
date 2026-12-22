@@ -9,9 +9,9 @@
  * `getImageData` readbacks or `texImage2D` uploads on idle/unchanged beats.
  */
 import * as THREE from 'three'
-import type { GameState, MapDef, MapKind, MapState, TileChar, World } from '../../types'
+import type { Decal, GameState, MapDef, MapKind, MapState, TileChar, World } from '../../types'
 import { TILE } from '../../types'
-import { crystalAt, has, isRamp, mapInfo, puzzleInfo, raised, terrainRise } from '../../engine/index'
+import { crystalAt, decalsShown, has, isRamp, mapInfo, puzzleInfo, raised, terrainRise } from '../../engine/index'
 import { cellIndex } from '../../engine/map'
 import { stencilsOf } from '../../engine/stencils'
 import { isViewBlock } from '../../world/tiles'
@@ -392,9 +392,8 @@ function copyEmissivePixels(
   dstG.putImageData(dst, dx, dy)
 }
 
-/** Precompute static pixel bounds & light spots for `def.decals` matching `decals.ts`. */
-function buildDecalMeta(def: MapDef, mapPxW: number, mapPxH: number): DecalMeta[] {
-  const decals = def.decals
+/** Precompute static pixel bounds & light spots for the lettering shown now (`decalsShown`) matching `decals.ts`. */
+function buildDecalMeta(decals: Decal[] | undefined, mapPxW: number, mapPxH: number): DecalMeta[] {
   if (!decals || decals.length === 0) return []
   const PAD = 3
   const out: DecalMeta[] = []
@@ -513,7 +512,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   const mapPxH = rows * T
   const near = atlasBeyond(world, m.id)
   const ownExits = exitTiles(world, m.id)
-  const decalMetas = buildDecalMeta(def, mapPxW, mapPxH)
+  let shownDecals = decalsShown(world, s)
+  let decalMetas = buildDecalMeta(shownDecals, mapPxW, mapPxH)
 
   // 1. Official `classic` base tile layer + static/live ground canvases.
   const baseLayer: TileLayer = createTileLayer(world, m, 'base', false)
@@ -816,13 +816,13 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     archStaticCtx.drawImage(archBaseCanvas, 0, 0)
     const staticDecalFrame = { t: 0, reduced: true, maxW: mapPxW }
     scratchLights.length = 0
-    drawDecals(archStaticCtx, def.decals, 0, 0, mapPxW, mapPxH, staticDecalFrame, scratchLights)
+    drawDecals(archStaticCtx, shownDecals, 0, 0, mapPxW, mapPxH, staticDecalFrame, scratchLights)
 
     // Static emissive (lit windows/doors/neon trims + lit full-colour decals) baked ONCE per map version.
     emissiveStaticCtx.clearRect(0, 0, mapPxW, mapPxH)
     copyEmissivePixels(archBaseCtx, emissiveStaticCtx, 0, 0, mapPxW, mapPxH)
     scratchLights.length = 0
-    drawDecals(emissiveStaticCtx, def.decals, 0, 0, mapPxW, mapPxH, staticDecalFrame, scratchLights)
+    drawDecals(emissiveStaticCtx, shownDecals, 0, 0, mapPxW, mapPxH, staticDecalFrame, scratchLights)
 
     // Copy static into live canvases and upload ONCE.
     archCtx.clearRect(0, 0, mapPxW, mapPxH)
@@ -1487,7 +1487,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
             currDecalDirtyRects.push(r)
           }
         }
-        if (anyStutterNow && def.decals) {
+        if (anyStutterNow && shownDecals) {
           archCtx.save()
           emissiveCtx.save()
           archCtx.beginPath()
@@ -1502,9 +1502,9 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
           archCtx.clip()
           emissiveCtx.clip()
           scratchLights.length = 0
-          drawDecals(archCtx, def.decals, 0, 0, mapPxW, mapPxH, decalFrame, scratchLights)
+          drawDecals(archCtx, shownDecals, 0, 0, mapPxW, mapPxH, decalFrame, scratchLights)
           scratchLights.length = 0
-          drawDecals(emissiveCtx, def.decals, 0, 0, mapPxW, mapPxH, decalFrame, scratchLights)
+          drawDecals(emissiveCtx, shownDecals, 0, 0, mapPxW, mapPxH, decalFrame, scratchLights)
           archCtx.restore()
           emissiveCtx.restore()
         }
@@ -1614,8 +1614,13 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
 
       // Rebuild changed tile neighborhoods if map mutated (cut bushes, opened doors, pushed blocks, drained sluice).
       // Cassette Side A <-> Side B view flips animate smoothly in 3D inside `terrain.ts` with 0 atlas rebuilds!
-      if (map.version !== lastVersion) {
+      const decals = decalsShown(world, state)
+      if (map.version !== lastVersion || decals !== shownDecals) {
         lastVersion = map.version
+        if (decals !== shownDecals) {
+          shownDecals = decals
+          decalMetas = buildDecalMeta(decals, mapPxW, mapPxH)
+        }
         updateTileLayer(baseLayer, world, map)
         classifyMap(state)
         bakeGroundStatic(map)

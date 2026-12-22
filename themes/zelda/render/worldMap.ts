@@ -73,6 +73,10 @@ export const CHART_INKS: Readonly<Record<string, ChartInks>> = /* @__PURE__ */ O
   shrine: /* @__PURE__ */ inks('342c6c 3a3274 2e2660 584894 80504e 6a5668 14286e 305cb4 4e90c0 1c4a48 24584e 2a6458 8468c8 4a3a88 17112e 8a5c44 5c3c30 8a74b0 dccbee 04020a 9a74b8', ['#221a44', '#2c2354'], '#c8a0ff'),
   // Project Horizon's labs: navy deck plates, steel walls, teal coolant.
   lab: /* @__PURE__ */ inks('243050 2a385a 202a46 46567e 6a5450 5a5668 0e4c56 2aa092 4e90b0 1c4a48 24584e 2a6458 627cb8 36466e 0c101e 7a6a58 50443a 6a7aa8 cfe8f4 030409 6e80b0', ['#1a2440', '#243050'], '#2ff3c8'),
+  // The Paperwood: ink-blue paper, the tape road brown-black with a light on it, crowns in stacked sheets, magenta in the gaps.
+  paper: /* @__PURE__ */ inks('3c3a6a 444276 34305c 6a4634 86584c 8a7468 0c1c50 2c58a8 5a8ab0 1a2340 40204c 2c3a5c 8472a8 4c3c70 281e48 a05a5c 6a3848 9a7c90 e8dcc8 05030c 6c5a8c', ['#262444', '#302e54'], '#ff8a3d'),
+  // The Understory: cut sheets lit from behind.
+  understory: /* @__PURE__ */ inks('2e2450 362a5c 26204a 6a4230 80504e 7a6060 0e2450 2a60a4 4e8cb4 1a2844 3a2048 2a3856 a05c78 5c3058 1c1230 8a5060 5c3448 8a6c90 f0dcc0 030208 8a5c74', ['#1e1836', '#281f44'], '#2ff3ff'),
   // The plain violet chart of before: what a look without a table falls back to (a test names any map that does).
   old: /* @__PURE__ */ inks('3a2d5c 3a2d5c 2c2246 6d5a9a 6d5a9a 6b5470 1d5d8c 1d5d8c 5fa8c8 1f4a3d 1f4a3d 2b5c48 9a8cc4 9a8cc4 9a8cc4 c04a8c c04a8c 4e416f ffd23f 120a22 4e416f', ['#120a26', '#1c1238'], '#b9a8d9'),
 })
@@ -292,8 +296,8 @@ export function chartLayer(world: World, s: GameState): ChartLayer {
 
 // ---- the marks pass -----------------------------------------------------------------------------------------
 
-export type ChartMarkKind = 'hero' | 'chest' | 'heart' | 'door' | 'pass'
-export type ChartMarkState = 'up' | 'down' | 'left' | 'right' | 'closed' | 'opened' | 'lying' | 'taken' | 'open' | 'seen' | 'unseen'
+export type ChartMarkKind = 'hero' | 'chest' | 'heart' | 'door' | 'pass' | 'tape'
+export type ChartMarkState = 'up' | 'down' | 'left' | 'right' | 'closed' | 'opened' | 'lying' | 'taken' | 'open' | 'seen' | 'unseen' | 'heard'
 
 /** One thing to mark on the chart, at tile (x, y). `to`: the land a pass leads to. */
 export interface ChartMark {
@@ -339,6 +343,8 @@ export const MARK_ART = {
   heart: ['R.R', 'RRR', '.R.'],
   taken: ['D.D', 'DDD', '.D.'],
   door: ['.P.', 'PKP', 'PKP'],
+  /** A deck that has been heard: a small cassette. */
+  tape: ['GGGGG', 'GKGKG', 'GGGGG'],
   gate: ['CCC', 'CKC', 'CKC'],
   hero: ['PPP', 'PWP', 'PPP'],
   heroIso: ['.PP.', 'PWWP', '.PP.'],
@@ -356,7 +362,7 @@ export function stampMark(put: Put, rows: readonly string[], x: number, y: numbe
 }
 
 /** Who gets the room when two marks would lie on each other; the later ones move over or are left out. */
-const RANK: Record<ChartMarkKind, number> = { hero: 0, pass: 1, chest: 2, heart: 3, door: 4 }
+const RANK: Record<ChartMarkKind, number> = { hero: 0, pass: 1, chest: 2, heart: 3, door: 4, tape: 5 }
 
 /** The way the hero faces, on screen: a unit step in chart px. */
 export function facing(dir: ChartMarkState, iso: boolean): readonly [number, number] {
@@ -419,11 +425,12 @@ export function drawChartMarks(put: Put, marks: readonly ChartMark[], view: Char
       continue
     }
     const done = m.state === 'opened' || m.state === 'taken'
-    const art = m.kind === 'chest' ? (done ? MARK_ART.opened : MARK_ART.chest) : m.kind === 'heart' ? (done ? MARK_ART.taken : MARK_ART.heart) : MARK_ART.door
-    const spot = view.fit(px, py, 3, 3, 2, taken)
+    const art = m.kind === 'chest' ? (done ? MARK_ART.opened : MARK_ART.chest) : m.kind === 'heart' ? (done ? MARK_ART.taken : MARK_ART.heart) : m.kind === 'tape' ? MARK_ART.tape : MARK_ART.door
+    const w = art[0].length
+    const spot = view.fit(px, py, w, 3, 2, taken)
     if (!spot) continue
     const [x, y] = spot
-    taken.push({ x, y, w: 3, h: 3 })
+    taken.push({ x, y, w, h: 3 })
     const pal = { G: c.prize, K: c.ink, ...MARK_INKS }
     // What is done with lies flat on the chart, with no ink line to lift it.
     jobs.push(done
@@ -537,6 +544,17 @@ function heartsOf(world: World, s: GameState): Array<{ x: number; y: number; tak
   return out
 }
 
+/** The decks of the current map that may be played, heard or not. */
+function decksOf(world: World, s: GameState): Array<{ x: number; y: number; heard: boolean }> {
+  const info = mapInfo(world, s.map.id)
+  return info.marks.flatMap((m) => {
+    const e = m.ent
+    if (e.t !== 'deck') return []
+    const heard = s.flags[`deck.${e.id}`] === true
+    return heard || !e.when || condMet(s, world, e.when, cellIndex(info, m.x + 0.5, m.y + 0.5)) ? [{ x: m.x, y: m.y, heard }] : []
+  })
+}
+
 /** The chests of the current map, opened or not: never one that has not appeared. */
 function chestsOf(world: World, s: GameState): Array<{ x: number; y: number; opened: boolean }> {
   const out: Array<{ x: number; y: number; opened: boolean }> = []
@@ -551,7 +569,7 @@ function chestsOf(world: World, s: GameState): Array<{ x: number; y: number; ope
 
 /**
  * What the chart marks, from the game's data and the save: the hero, then the doors, stairs and warps, the ways to
- * other lands and the heart pieces and chests of the seen squares. Pure.
+ * other lands and the heart pieces and chests of the seen squares, and the decks that have been heard. Pure.
  */
 export function chartMarks(world: World, s: GameState): ChartMark[] {
   if (!hasChart(world, s)) return []
@@ -571,6 +589,7 @@ export function chartMarks(world: World, s: GameState): ChartMark[] {
 
   for (const h of heartsOf(world, s)) if (seen(h.x, h.y)) out.push({ kind: 'heart', x: h.x, y: h.y, state: h.taken ? 'taken' : 'lying' })
   for (const c of chestsOf(world, s)) if (seen(c.x, c.y)) out.push({ kind: 'chest', x: c.x, y: c.y, state: c.opened ? 'opened' : 'closed' })
+  for (const d of decksOf(world, s)) if (d.heard) out.push({ kind: 'tape', x: d.x, y: d.y, state: 'heard' })
 
   return out
 }
@@ -579,6 +598,8 @@ export function chartMarks(world: World, s: GameState): ChartMark[] {
 export interface ChartTally {
   chests: readonly [number, number]
   hearts: readonly [number, number]
+  /** The decks heard of all it holds. */
+  tapes: readonly [number, number]
   /** Doorways, stairs and machines, and the ways to other lands. */
   doors: number
   passes: number
@@ -590,12 +611,14 @@ export interface ChartTally {
  * heart piece whose condition is unmet is not counted: the total never tells of it. Pure.
  */
 export function chartTally(world: World, s: GameState): ChartTally {
-  if (!hasChart(world, s)) return { chests: [0, 0], hearts: [0, 0], doors: 0, passes: 0 }
+  if (!hasChart(world, s)) return { chests: [0, 0], hearts: [0, 0], tapes: [0, 0], doors: 0, passes: 0 }
   const chests = chestsOf(world, s)
   const hearts = heartsOf(world, s)
+  const decks = decksOf(world, s)
   return {
     chests: [chests.filter(c => c.opened).length, chests.length],
     hearts: [hearts.filter(h => h.taken).length, hearts.length],
+    tapes: [decks.filter(d => d.heard).length, decks.length],
     doors: doorsOf(world, s.map.id).length,
     passes: landPasses(world, s.map.id).length,
   }

@@ -14,6 +14,7 @@
  *   - Cozy folded-cardboard theatre box surround with masking-tape corner seams framing the room.
  */
 import * as THREE from 'three'
+import { lookOf } from '../looks/index'
 import type { MapKind } from '../../types'
 import { nightOf, type DayLook } from '../daylight'
 import { PAPER_PALETTE } from './paperShader'
@@ -810,16 +811,17 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     const topHex = state.dayLook?.skyTop ?? '#241b5c'
     const horHex = state.dayLook?.skyHorizon ?? '#e87aa0'
     const effectiveHor = night > 0.55 ? '#5c4b7d' : horHex
+    const hills = lookOf(lookTag).hills
     const hillBackHex = night > 0.55
       ? '#56335c'
-      : sunH > 0.45
+      : hills?.back ?? (sunH > 0.45
         ? '#5b7ea8'
-        : '#5e3c82'
+        : '#5e3c82')
     const hillFrontHex = night > 0.55
       ? '#342254'
-      : sunH > 0.45
+      : hills?.front ?? (sunH > 0.45
         ? '#39627e'
-        : '#382862'
+        : '#382862')
 
     const backdropKey = `${quantizeColorKey(topHex)}|${quantizeColorKey(effectiveHor)}|${Math.round(stars * 4)}|${Math.round(night * 5)}|${Math.round(sideB * 4)}`
     if (backdropKey !== lastBackdropKey) {

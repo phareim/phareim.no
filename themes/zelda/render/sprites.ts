@@ -21,6 +21,7 @@ import { intermediateBlades } from './bladeAngles'
 import { COMBAT_MARK_RAW } from './combatMarks'
 import { FOE_HURT_RAW } from './foeHurtSprites'
 import { WILDLIFE_RAW } from './wildlifeSprites'
+import { TAPE_RAW } from './spritesTape'
 import { WILD_FOES_RAW } from './spritesExpandedFoes'
 import { TREE_RAW } from './tree'
 import { DRAWN_SHAPE, heroFrames } from './heroFrames'
@@ -1612,6 +1613,7 @@ const RAW: Record<string, Rows> = {
   ...ITEMS_PAGE_ICONS,
   ...APAD_RAW,
   ...WILD_FOES_RAW,
+  ...TAPE_RAW,
   // (A dungeon's rows are not spread here: `spritesDungeons.ts`, added when its chunk comes.)
 }
 

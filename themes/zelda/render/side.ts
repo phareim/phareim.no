@@ -11,6 +11,7 @@ import { swingDur } from '../engine/hero'
 import { PLATFORM, TILE_INFO } from '../world/tiles'
 import { chestStar, hash2, type Light } from './tiles'
 import { itemSpriteName } from './itemIcon'
+import { sideScene } from './pics'
 import { frameCount, hasSprite, makeCanvas, paintRows } from './sheet'
 import { chestPic2x, paintContactShadow2x, paintSpring2x, paintTile2x, paintTorchFlame2x, T2 } from './sideArt'
 
@@ -65,8 +66,8 @@ export interface SideKit {
 export interface Ink { sky: string; sky2: string; far: string; face: string; shade: string; mortar: string; top: string; lip: string; wood: string; woodL: string }
 const SHRINE: Ink = { sky: '#0d0920', sky2: '#150f30', far: '#1f1746', face: '#3a2f70', shade: '#271f50', mortar: '#2f2660', top: '#6a58b4', lip: '#3ff0ff', wood: '#8a4a8e', woodL: '#ff8ae0' }
 const LAB: Ink = { ...SHRINE, sky: '#071018', sky2: '#0c1a26', far: '#132a38', face: '#33465e', shade: '#212e42', mortar: '#2a3a50', top: '#6c8aa6', lip: '#b6ff4a', wood: '#4a6a7a', woodL: '#9fd8e8' }
-/** The colours a side map wears: its look's. */
-const inkOf = (def: MapDef): Ink => def.look === 'lab' ? LAB : SHRINE
+/** The colours a side map wears: its look's, with its own scene's over them (`pics.ts`). */
+const inkOf = (def: MapDef): Ink => { const own = sideScene(def.id)?.ink; const base = def.look === 'lab' ? LAB : SHRINE; return own ? { ...base, ...own } : base }
 
 const r = (g: G, c: string, x: number, y: number, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h) }
 
@@ -377,7 +378,17 @@ export function paintSide(k: SideKit, s: GameState) {
   const ink = inkOf(info.def)
   r(g, '#05030c', 0, 0, vw, vh)
   const zones = s.scroll ? [s.scroll.from, s.scroll.to] : [s.zone]
-  for (const z of zones) backdrop(k, ink, z)
+  const scene = sideScene(m.id)
+  for (const z of zones) {
+    backdrop(k, ink, z)
+    if (!scene?.back) continue
+    g.save()
+    g.beginPath()
+    g.rect(z.x * T - cx, z.y * T - cy, z.w * T, z.h * T)
+    g.clip()
+    scene.back(k, s, z)
+    g.restore()
+  }
   // Static 2× tile layer drawn at exact logical map dimensions -> 1:1 hi-res pixels on our 2× buffer!
   g.drawImage(layerOf(world, m), -cx, -cy, m.w * T, m.h * T)
   // A pad just struck, pressed flat for a moment (the still layer has it at rest).
@@ -388,6 +399,7 @@ export function paintSide(k: SideKit, s: GameState) {
     paintSpring2x(g, ink, ((flat.i % m.w) * T - cx) * 2, (Math.floor(flat.i / m.w) * T - cy) * 2, 5)
     g.restore()
   }
+  scene?.front?.(k, s)
 
   // Clamp live tile scanning strictly to the active room(s) so adjacent rooms never emit lights into the frame!
   const minX = Math.min(...zones.map(z => z.x))

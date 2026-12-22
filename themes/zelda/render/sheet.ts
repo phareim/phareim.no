@@ -164,6 +164,31 @@ export function echoSprite(name: string, flip = false, flipV = false): Canvas {
   return c
 }
 
+/** The past's one colour (Side B, `engine/ghosts.ts`): phosphor, its light pixels and its dark ones, and how much less every other line shines. */
+const GHOST_TONES = { light: [0xd8, 0xff, 0xe4], dark: [0x3c, 0xc8, 0x86], line: 0.72 } as const
+
+/** A sprite as somebody who was here then: two tones of phosphor, with the tube's lines across. */
+export function ghostSprite(name: string, flip = false): Canvas {
+  const key = `${name}|${flip ? 'f' : ''}|ghost`
+  let c = tinted.get(key)
+  if (c) return c
+  const src = sprite(name, flip)
+  c = makeCanvas(src.width, src.height)
+  const g = c.getContext('2d')!
+  g.drawImage(src, 0, 0)
+  const img = g.getImageData(0, 0, c.width, c.height)
+  const d = img.data
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue
+    const tone = d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11 > 105 ? GHOST_TONES.light : GHOST_TONES.dark
+    const k = Math.floor(i / 4 / c.width) % 2 ? GHOST_TONES.line : 1
+    for (let j = 0; j < 3; j++) d[i + j] = tone[j]! * k
+  }
+  g.putImageData(img, 0, 0)
+  tinted.set(key, c)
+  return c
+}
+
 /** How many frames the studio may add to an animation it lets grow (studio-web packs/neonShrine.ts `grow`). */
 const GROW_MAX = 8
 const FRAME = /^(.*)_(\d+)$/

@@ -17,7 +17,7 @@
  */
 import type { Dir, Enemy, GameEvent, GameState, ViewSide, World } from '../types'
 import { BOMB_FUSE, CLEAVE_WINDOW, FLIP_CHOP, KNOCK_TIME, ROLL_TIME, SPIN_TIME, SUPER_CHARGE_TIME, TEMPEST, TILE, WARP_TIME, WINDUP, roomed } from '../types'
-import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, heroZ, HOURS, mapDef, mapInfo, shardPos, swingAngle, swingDur, toughOpen } from '../engine/index'
+import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, deckPlays, decalsShown, ghostsOn, heroZ, HOURS, mapDef, mapInfo, shardPos, swingAngle, swingDur, tapeTaut, toughOpen, winding } from '../engine/index'
 import { itemSpriteName } from './itemIcon'
 import { dayLook, nightOf, type DayLook } from './daylight'
 import { drawText, textWidth } from '../../base/pixel/font'
@@ -31,11 +31,13 @@ import { type HudKeys } from '../keys'
 import { AMBIENCE } from './tones'
 import { bloomDecals, drawDecals, lightDecals } from './decals'
 import { BEACH_BEAT, createLabels, drawExitLabels, queueExits, type Emit } from './exits'
-import { echoSprite, frameCount, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT } from './sheet'
+import { echoSprite, ghostSprite, frameCount, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT } from './sheet'
 import { drawFloorMarks } from './floorMarks'
+import { finalePainter, foePic, folkPic, type PicKit } from './pics'
 import { toDir } from '../engine/util'
 import type { HeroLook } from './heroLook'
 import type { HeroColors } from '../../miniworld/types'
+import { lookOf } from './looks/index'
 import { chestStar, createTileLayer, drawBlock, drawLiveTiles, hash2, updateTileLayer, type Light, type TileLayer } from './tiles'
 import { drawPsiBlock } from './labTiles'
 import { drawHookChain, drawStaticMood, facingDir, fireflies, queueLuna, queueProps, setLunaFacing, type Item } from './wild'
@@ -59,6 +61,9 @@ const BEACH_LOOKS: ReadonlySet<string> = new Set(['hippie', 'smoker', 'guitar', 
 const DEATH_POP = 0.18
 
 const T = TILE
+
+/** The light of the past on Side B (`sheet.ts` `ghostSprite`). */
+const GHOST_LIGHT = '#7dffb8'
 
 /** A tough foe's colours (its outline and bar, and a boss's bar): pink, gold while it is open; the bar's rim and what it has lost. */
 const TOUGH_PINK = '#ff2fa0'
@@ -1169,6 +1174,17 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     blit(g, bs.name, bs.fh, bs.fv, x + Math.cos(a) * reach, y + Math.sin(a) * (reach - 1))
   }
 
+  /** What a picture of the far maps draws with (`pics.ts`). */
+  function picKit(s: GameState, cx: number, cy: number, lights: Light[]): PicKit {
+    return {
+      time, reduced: frameReduced, s, sideB: s.view === 'iso', lights,
+      put: (g, name, x, y, flip, flash, sx, sy, color) => put(g, name, x, y, flip, flash, sx, sy, color),
+      text: (g, t, x, y, color, rim) => drawText(g, t, Math.round(x - textWidth(t) / 2), Math.round(y), color, rim ?? '#0b0616'),
+      px: (x, y) => ({ x: x * T - cx, y: y * T - cy }),
+    }
+  }
+  const pushLights = (lights: Light[], l: Light | Light[] | null | undefined) => { if (Array.isArray(l)) lights.push(...l); else if (l) lights.push(l) }
+
   function enemySprite(e: Enemy): { name: string; flip: boolean } {
     // Each figure steps through its own number of frames (two as drawn; more when the studio
     // added some, render/sheet.ts frameCount). Poses that hold one frame keep it.
@@ -1204,6 +1220,16 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         if (hurt) return { name: `${e.kind}_hurt`, flip }
         if (e.ai.tell > 0 || e.ai.mode === 'blink') return { name: `${e.kind}_tell`, flip }
         return { name: `${e.kind}_${tick % 2}`, flip }
+      }
+      // The far maps' (`pics.ts`): their own word, or the names every picture has.
+      default: {
+        const pic = foePic(e.kind)
+        const own = pic?.prefix ?? e.kind
+        const at = pic?.frame?.(e, { f: tick % 2, hurt, time })
+        if (at) return at
+        const side = e.dir === 'left'
+        if (hurt) return { name: `${own}_hurt`, flip: side }
+        return { name: e.ai.tell > 0 ? `${own}_tell` : `${own}_${f(own)}`, flip: side }
       }
     }
   }
@@ -1246,7 +1272,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       }
     }
     const { name, flip } = enemySprite(e)
-    const flying = e.kind === 'bat' || e.kind === 'king' || e.kind === 'drone' || e.kind === 'wisp' || e.kind === 'wraith' || e.kind === 'floater' || (e.kind === 'mistral' && e.ai.mode !== 'down') || (e.kind === 'gemini' && e.ai.mode !== 'down')
+    const pic = foePic(e.kind)
+    const kit = pic && picKit(s, cx, cy, lights)
+    if (kit) pushLights(lights, pic!.light?.(e, kit))
+    const flying = (typeof pic?.flies === 'function' ? pic.flies(e) : !!pic?.flies) || e.kind === 'bat' || e.kind === 'king' || e.kind === 'drone' || e.kind === 'wisp' || e.kind === 'wraith' || e.kind === 'floater' || (e.kind === 'mistral' && e.ai.mode !== 'down') || (e.kind === 'gemini' && e.ai.mode !== 'down')
     if (e.kind === 'mistral') lights.push({ x: e.x, y: e.y - 1, r: 4, color: '#9ff6ff', a: e.ai.mode === 'down' ? 1 : 0.6 })
     if (e.kind === 'gemini') lights.push({ x: e.x, y: e.y - 1, r: 2.4, color: e.home.x < (this_map_twin(e)?.home.x ?? Infinity) ? '#2ff3ff' : '#ff2fa0', a: e.ai.mode === 'down' ? 0.3 : 0.8 })
     if (e.kind === 'drone') lights.push({ x: e.x, y: e.y - 0.6, r: 1.2, color: '#ff3b5c', a: 0.7 })
@@ -1301,7 +1330,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     const phased = (e.kind === 'wraith' && e.ai.mode === 'phase') || (e.kind === 'glitch' && e.ai.mode === 'blink')
     if (phased) g.globalAlpha = 0.45
-    put(g, name, x + shiver(e), feet, flip, flashing(e), sx, sy)
+    if (kit) pic!.under?.(g, e, x, feet, kit)
+    if (kit && pic!.draw) pic!.draw(g, e, x + shiver(e), feet, { ...kit, flash: flashing(e) })
+    else put(g, name, x + shiver(e), feet, flip, flashing(e), sx, sy)
+    if (kit) pic!.over?.(g, e, x, feet, kit)
     if (phased) g.globalAlpha = 1
     if (e.kind === 'eye') {
       const a = e.ai.ang as number ?? 0
@@ -1314,7 +1346,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     // (A tough one's stars and a boss's go with its bar, over its head as this view draws it: `foeBars`.)
     if ((e.stun > 0 || (e.kind === 'boar' && e.ai.mode === 'dazed')) && !e.tough && !BIG.has(e.kind)) drawStars(g, x, feet - 16)
     // (A tough one tells by its outline.)
-    if (e.ai.tell > 0 && !e.tough && e.kind !== 'eye' && e.kind !== 'spitter' && e.kind !== 'hound' && e.kind !== 'llama' && e.kind !== 'deepseek') {
+    if (e.ai.tell > 0 && !e.tough && !pic?.tells && e.kind !== 'eye' && e.kind !== 'spitter' && e.kind !== 'hound' && e.kind !== 'llama' && e.kind !== 'deepseek') {
       g.fillStyle = '#ff2fa0'
       const top = feet - (e.kind === 'knight' ? 30 : 19)
       g.fillRect(Math.round(x), Math.round(top), 1, 4)
@@ -1378,7 +1410,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     for (const e of s.map.enemies) {
       const big = BIG.has(e.kind)
       // (The same foes the queue draws.)
-      if ((!e.tough && !big) || e.dead || e.away) continue
+      if ((!e.tough && !big) || e.dead || e.away || foePic(e.kind)?.hidden?.(e, s)) continue
       if (roomed(def.kind) && e.cell !== s.zoneIndex && !(s.scroll && e.cell === s.scroll.index)) continue
       // Under the floor only a fin shows: the bar rides over that.
       const fin = e.kind === 'deepseek' && (e.ai.mode === 'under' || e.ai.mode === 'rise')
@@ -1414,7 +1446,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   function standsAbove(e: Enemy): number {
     if (e.kind === 'king') return (e.ai.mode === 'down' ? 0 : 8) - 8
     if ((e.kind === 'mistral' || e.kind === 'gemini') && e.ai.mode !== 'down') return 7
-    return 0
+    const pic = foePic(e.kind)
+    return (pic?.tall ?? 0) + ((typeof pic?.flies === 'function' ? pic.flies(e) : pic?.flies) ? 7 : 0)
   }
 
   /** White while struck: solid for the first 60 ms (a hit held in hitstop always shows it), then flickering out. */
@@ -1569,7 +1602,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         x: n.x,
         foot: 6 / T,
         y: n.y,
-        big: n.look === 'tree',
+        big: n.look === 'tree' || !!folkPic(n.look)?.big,
         ...(n.look === 'tree' ? { tree: true } : {}),
         // The bonfire drawn by hand in the round for the isometric view (part 23, `iso/things.ts`).
         ...(n.look === 'bonfire' ? { things: [{ id: `bonfire_${f}`, dy: -0.3 }] } : {}),
@@ -1577,8 +1610,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           const x = n.x * T - cx
           const y = n.y * T - cy + 6
           if (n.look === 'tree') { drawTree(g, x, y); return }
-          if (n.look !== 'bonfire') shadow(g, x, y - 1, 10)
-          put(g, `${n.look}_${f}`, x, y, n.dir === 'left')
+          const pic = folkPic(n.look)
+          if (n.look !== 'bonfire' && !pic?.flat) shadow(g, x, y - 1, 10)
+          if (pic?.draw) pic.draw(g, x, y, { ...picKit(s, cx, cy, lights), f, flip: n.dir === 'left' })
+          else put(g, `${n.look}_${f}`, x, y, n.dir === 'left')
           if (n.look === 'smoker') smoke(g, x + (n.dir === 'left' ? -1 : 1) * (f ? 6 : 7), y - (f ? 9 : 5), time, ui.reducedMotion)
         },
       })
@@ -1591,7 +1626,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       if (n.look === 'robot') lights.push({ x: n.x, y: n.y - 0.8, r: 1.2, color: '#ff2fa0', a: 0.7 })
       if (n.look === 'keeper') lights.push({ x: n.x + 0.3, y: n.y - 0.9, r: 1.6, color: '#2ff3ff', a: 0.7 })
       if (n.look === 'ghost') lights.push({ x: n.x, y: n.y, r: 2, color: '#cfc6ff', a: 0.4 })
+      pushLights(lights, folkPic(n.look)?.light?.(n.x, n.y, picKit(s, cx, cy, lights)))
     }
+    queueTape(g, s, cx, cy, items, lights)
     emit.length = 0
     const beforeExits = items.length
     queueExits(g, m.exits ?? [], cx, cy, qw, qh, ui.reducedMotion ? 0 : time, ui.reducedMotion, items, lights, emit)
@@ -1605,6 +1642,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         continue
       }
       if (roomed(kind) && e.cell !== s.zoneIndex && !(s.scroll && e.cell === s.scroll.index)) continue
+      if (foePic(e.kind)?.hidden?.(e, s)) continue
       items.push({ x: e.x, foot: e.r + 1 / T, ay: e.y, y: e.kind === 'eye' ? e.y + 0.4 : e.y, big: BIG.has(e.kind), draw: () => drawEnemy(g, s, e, cx, cy, lights) })
     }
     for (const b of m.bombs) {
@@ -1637,6 +1675,47 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       })
     }
     return items
+  }
+
+  /** The tape machines and the spools (`MapInfo.posts`), and on Side B the people who were here then. */
+  function queueTape(g: G, s: GameState, cx: number, cy: number, items: SceneItem[], lights: Light[]) {
+    const wound = winding(s)
+    for (const p of mapInfo(world, s.map.id).posts.values()) {
+      const e = p.ent
+      let name: string
+      if (e.t === 'deck') {
+        // Its reels go round while it has something to say.
+        const plays = s.view === 'iso' && deckPlays(world, s, e)
+        name = `deck_${plays && !frameReduced ? Math.floor(time * 4) % 2 : 0}`
+        lights.push({ x: p.x, y: p.y - 0.4, r: plays ? 2.4 : 1, color: plays ? GHOST_LIGHT : '#ff8a3d', a: plays ? 0.6 : 0.4 })
+      } else {
+        const turn = wound?.idx === p.idx ? wound.k : null
+        // Under the pencil it goes from bare to wound (or back), a few turns on the way.
+        name = (turn === null ? tapeTaut(s, { flag: e.flag }) : turn > 0.5 !== tapeTaut(s, { flag: e.flag })) ? 'spool_taut' : 'spool_slack'
+      }
+      const flip = e.t === 'spool' && wound?.idx === p.idx && Math.floor(wound.k * 8) % 2 === 1
+      items.push({
+        x: p.x, foot: 7 / T, y: p.y + 0.3, ay: p.y,
+        draw: () => { shadow(g, p.x * T - cx, p.y * T - cy + 6, 12); put(g, name, p.x * T - cx, p.y * T - cy + 7, flip) },
+      })
+    }
+    for (const n of ghostsOn(world, s)) {
+      const f = Math.floor(time * 2 + n.x) % 2
+      const name = n.pose && spriteRows(`${n.look}_${n.pose}`) ? `${n.look}_${n.pose}` : `${n.look}_${f}`
+      if (!spriteRows(name)) continue
+      items.push({
+        x: n.x, foot: 6 / T, y: n.y,
+        draw: () => {
+          const c = ghostSprite(name, n.dir === 'left')
+          // (The tube wanders a px out of register now and then.)
+          const off = !frameReduced && Math.floor(time * 6 + n.x) % 17 === 0 ? 1 : 0
+          g.globalAlpha = 0.82
+          g.drawImage(c, Math.round(n.x * T - cx - c.width / 2) + off, Math.round(n.y * T - cy + 6 - c.height))
+          g.globalAlpha = 1
+        },
+      })
+      lights.push({ x: n.x, y: n.y - 0.4, r: 1.6, color: GHOST_LIGHT, a: 0.45 })
+    }
   }
 
   /** What is painted flat on the floor (`floorMarks.ts`): the foes' stencils, pot stands, the echo's ring. */
@@ -1956,7 +2035,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         drawExitLabels(g, s, labels, lx, ly, sp.vw, sp.vh, ui.paused ? 0 : dt, ui.keys.touch ? 'TAP' : '', ui.reducedMotion, !ui.paused, (hud ? 30 : 2) + top, skin, zoom, place, (stands.px * scale) / sp.scale)
       }
       // The view strip has the banner's place while it is up.
-      if (ui.banner && !pageUp && s.mode !== 'dialog' && !(ui.strip && !ui.paused)) drawBanner(g, ui.banner.text, ui.banner.t, sp.vw, sp.vh, skin)
+      if (ui.banner && !pageUp && s.mode !== 'dialog' && s.mode !== 'finale' && !(ui.strip && !ui.paused)) drawBanner(g, ui.banner.text, ui.banner.t, sp.vw, sp.vh, skin)
+      if (s.finale && !pageUp) {
+        const step = s.finale.steps[s.finale.at]
+        if (step) finalePainter()?.(g, { picture: step.picture, t: s.finale.t, at: s.finale.at, of: s.finale.steps.length, s, w: sp.vw, h: sp.vh, time, reduced: ui.reducedMotion })
+      }
       if (s.dialog && !pageUp) {
         g.save()
         g.translate(0, top)
@@ -2022,14 +2105,15 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     g.fillRect(0, 0, vw, vh)
     g.drawImage(layer!.canvas, -cx, -cy)
     drawLiveTiles(g, world, s, cx, cy, vw, vh, time, lights, ui.reducedMotion, kind === 'overworld' ? nightOf(dayOf('paper')) : 0, 'flat', true)
-    drawDecals(g, info.def.decals, cx, cy, vw, vh, { t: time, reduced: ui.reducedMotion, maxW: decalMaxW }, lights)
+    drawDecals(g, decalsShown(world, s), cx, cy, vw, vh, { t: time, reduced: ui.reducedMotion, maxW: decalMaxW }, lights)
 
     const items = queue(g, s, ui, cx, cy, vw, vh, lights)
     floorMarks(g, s, ui, cx, cy)
     items.sort((a, b) => a.y - b.y)
     for (const it of items) it.draw()
     drawHookChain(g, s, cx, cy, lights)
-    if (info.def.look === 'wild' && !ui.attract) fireflies(cx, cy, vw, vh, ui.reducedMotion ? 0 : time, lights, g, dayOf('paper')?.fireflies ?? 1)
+    const flies = lookOf(info.def.look).fireflies
+    if (flies && !ui.attract) fireflies(cx, cy, vw, vh, ui.reducedMotion ? 0 : time, lights, g, flies * (dayOf('paper')?.fireflies ?? 1))
     return { cx, cy, lights, items }
   }
 
@@ -2054,6 +2138,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       },
     }
     paintSide(kit, s)
+    const posts: SceneItem[] = []
+    queueTape(g, s, cx, cy, posts, lights)
+    for (const p of posts) p.draw()
   }
 
   /** The light map for that picture; returns the ambient colour it starts from. */
@@ -2094,7 +2181,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     targetLg.globalAlpha = 1
     targetLg.fillStyle = '#ffffff'
     for (const e of emit) targetLg.fillRect(e.x, e.y, e.w, e.h)
-    lightDecals(targetLg, info.def.decals, cx, cy, vw, vh, { t: time, reduced: ui.reducedMotion, maxW: decalMaxW })
+    lightDecals(targetLg, decalsShown(world, s), cx, cy, vw, vh, { t: time, reduced: ui.reducedMotion, maxW: decalMaxW })
     targetLg.globalCompositeOperation = 'source-over'
     return amb
   }
@@ -2145,7 +2232,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       bg.drawImage(glow(L.color), px - rad, py - rad, rad * 2, rad * 2)
     }
     bg.globalAlpha = 1
-    bloomDecals(bg, mapInfo(world, s.map.id).def.decals, cx, cy, vw, vh, { t: time, reduced: ui.reducedMotion, maxW: decalMaxW })
+    bloomDecals(bg, decalsShown(world, s), cx, cy, vw, vh, { t: time, reduced: ui.reducedMotion, maxW: decalMaxW })
     if (clipRoom) bg.restore()
   }
 

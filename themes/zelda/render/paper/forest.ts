@@ -32,10 +32,25 @@ const KEPT_CLEAR: Readonly<Record<string, ReadonlyArray<readonly [number, number
 }
 
 /**
- * How unprinted a map's wood is at a tile corner, 0 (printed) to 1 (white card and pencil lines): by map id, for the
- * Leader. The wood is cut again when the tiles it touches answer differently.
+ * How unprinted a map's wood is at a tile corner, 0 (printed) to 1 (white card and pencil lines): by map id. In the
+ * Paperwood it is the two blank ends of the tape, THE LEADER and THE RUN-OUT. The wood is cut again when the tiles it touches answer differently.
  */
-export const UNPRINTED: Record<string, (x: number, y: number) => number> = {}
+export const UNPRINTED: Record<string, (x: number, y: number) => number> = {
+  paperwood: blank([78, 44, 18, 16], [0, 39, 20, 21]),
+}
+
+/** Blank inside the rectangles, the print coming in over the last few tiles inside their rims. */
+function blank(...rects: ReadonlyArray<readonly [x: number, y: number, w: number, h: number]>) {
+  return (x: number, y: number) => {
+    let k = 0
+    for (const [rx, ry, w, h] of rects) {
+      // (The map's own rim is no edge of the print.)
+      const d = Math.min(rx > 0 ? x - rx : 99, ry > 0 ? y - ry : 99, rx + w < 96 ? rx + w - x : 99, ry + h < 60 ? ry + h - y : 99)
+      k = Math.max(k, Math.min(1, d / 4))
+    }
+    return k
+  }
+}
 
 export interface ForestInput {
   mapId: string

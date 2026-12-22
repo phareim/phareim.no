@@ -5,6 +5,9 @@
  * These come with the dungeons' maps, as a chunk: `dungeonChunk.ts` adds them to the table (`addSprites`) as it loads,
  * which is before a door opens in the game, and at once for `world/index.ts` (tests, labs, the stage). A
  * picture that is seen outside a dungeon (a treasure's icon) does not belong here: it goes in a file `sprites.ts`
- * spreads. (The understory, today's only dungeon, has no picture of its own yet.)
+ * spreads.
  */
-export const DUNGEON_SPRITES: Record<string, string[]> = {}
+import { FOE_ROWS } from './foes'
+import { FOLK_ROWS } from './folk/paperFolk'
+
+export const DUNGEON_SPRITES: Record<string, string[]> = { ...FOE_ROWS, ...FOLK_ROWS }
