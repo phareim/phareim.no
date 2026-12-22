@@ -16,7 +16,7 @@ import { ARCADE, HOME, LIBRARY, VIP } from './town'
 import { WILDWOOD } from './wildwood'
 import { LAB1, LAB1B } from './lab1'
 import { DEEP1, DEEP2 } from './lab2'
-import { LUNA_TALK } from './luna'
+import { LUNA_STAYS, LUNA_TALK } from './luna'
 import { ATLAS, parked, rescueGone } from './atlas'
 
 export { INTRO } from './intro'
@@ -42,6 +42,7 @@ export const CORE: World = {
   },
   start: { map: 'overworld', entry: 'start' },
   luna: LUNA_TALK,
+  lunaStays: LUNA_STAYS,
   atlas: ATLAS,
   // Saves made on a map the world no longer has (the parked lands, the generated frontier) continue nearby.
   rescue: rescueGone,

@@ -146,7 +146,7 @@ export function enterMap(world: World, s: GameState, mapId: string, entryId: str
   if (!at) s.entry = { map: mapId, entry: entryId }
   // A land walked into is drawn on the MAP page's chart of the world (and the QUEST line stops pointing at the gates).
   if (info.def.away) setFlag(s, `seen:${mapId}`)
-  placeLuna(s)
+  placeLuna(world, s)
   setZone(world, s, cellIndex(info, h.x, h.y))
   settleFoes(world, s)
   const area = areaAt(world, s)
@@ -232,7 +232,7 @@ function enterCell(c: Ctx, index: number) {
   }
   resetPuzzleRoom(c, index)
   s.hero.safe = { x: s.hero.x, y: s.hero.y }
-  placeLuna(s)
+  placeLuna(c.w, s)
   const area = areaAt(c.w, s)
   c.ev.push({ type: 'area', name: area.name, track: area.track })
 }

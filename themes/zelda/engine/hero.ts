@@ -369,7 +369,8 @@ export function collect(c: Ctx) {
   for (let i = 0; i < m.pickups.length; i++) {
     const p = m.pickups[i]!
     if (p.hidden || p.shop) continue
-    if (Math.hypot(p.x - h.x, p.y - h.y) < HERO_R + 0.45) {
+    // (What lies on a table is taken from its edge.)
+    if (Math.hypot(p.x - h.x, p.y - h.y) < HERO_R + (TILE_INFO[tileAt(m, Math.floor(p.x), Math.floor(p.y))].solid ? 0.6 : 0.45)) {
       m.pickups.splice(i, 1)
       setFlag(s, `took:${p.id}`)
       acquire(c, p.item, p.lines)
