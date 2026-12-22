@@ -13,6 +13,9 @@ import { MAPS as steamhouse } from './steamhouse'
 import { MAPS as lighthouse } from './lighthouse'
 import { MAPS as lateshow } from './lateshow'
 import { MAPS as actthree } from './actthree'
+import { PUZZLELAB } from './puzzlelab'
+import { TURNROOM } from './turnroom'
+import { linkBack } from './demos'
 import { EXAMINATION, EXAMTOP } from './examination'
 import { HEAP_MAPS as heap } from './heap'
 import { MAPS as balance } from './balance'
@@ -23,6 +26,10 @@ export const DUNGEONS: Record<string, MapDef> = {
   ...lighthouse,
   ...lateshow,
   ...actthree,
+  // The physical puzzles' lab (`engine/puzzles/`), inside Stillsand's gold pyramid.
+  puzzlelab: linkBack(PUZZLELAB),
+  // The view as a rule, taught in one room (a door in the Puzzle Lab).
+  turnroom: TURNROOM,
   // The test behind the Puzzle Lab (a stair in its last room), and the hall at its top.
   examination: EXAMINATION,
   examtop: EXAMTOP,

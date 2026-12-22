@@ -8,5 +8,8 @@ export const DUNGEON_BITS: Record<string, number> = {
   'chest:lateshow.nook': 20,
   'chest:heap1.locker': 20,
   'chest:lighthouse1.tin': 20,
+  'chest:puzzlelab.prize': 50,
+  'chest:turnroom.prize': 20,
+  'chest:turnroom.beam': 50,
   'chest:examination.answers': 50,
 }

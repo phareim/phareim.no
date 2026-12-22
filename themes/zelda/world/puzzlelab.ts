@@ -1,8 +1,9 @@
 /**
  * The Puzzle Lab (map `puzzlelab`): six rooms, each teaching one of the
  * physical puzzles (`engine/puzzles/`), and a last one that needs four of them
- * together, ending in a chest. Not linked from the world yet: it is entered at
- * `puzzlelab:start` (the lab's shot scenes and the tests go there directly).
+ * together, ending in a chest. It is entered at `puzzlelab:start`, by the door
+ * of Stillsand's gold pyramid (`demos.ts`), and comes with the dungeons
+ * (`dungeons.ts`).
  *
  *   F final  ← E sluice ← D boulder
  *                           ↑
@@ -118,6 +119,7 @@ export const PUZZLELAB: MapDef = {
   track: 'dungeon',
   views: ['iso', 'classic'],
   keyring: 'puzzlelab',
+  resume: true,
   cell: { w: 16, h: 12 },
   rows: joinCells([[F, E, D], [A, B, C]]),
   cells: {

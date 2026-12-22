@@ -51,6 +51,7 @@ export const TURNROOM: MapDef = {
   track: 'dungeon',
   views: ['iso', 'classic'],
   keyring: 'turnroom',
+  resume: true,
   cell: { w: 16, h: 12 },
   rows: joinCells([[ROOM1, ROOM2]]),
   cells: {
