@@ -2049,7 +2049,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       if (s.dialog && !pageUp) {
         g.save()
         g.translate(0, top)
-        drawDialog(g, s, sp.vw, sp.vh - top - bottom, heroRow - top, ui.keys, time, skin)
+        drawDialog(g, s, sp.vw, sp.vh - top - bottom, s.finale ? 0 : heroRow - top, ui.keys, time, skin)
         g.restore()
       }
       if (pageUp) {
