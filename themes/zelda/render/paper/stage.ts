@@ -640,6 +640,9 @@ export function createPaperStage(): PaperStage {
       hemiLight.intensity = darkRoom ? 0.55 : 0.85
       ambientLight.color.copy(tmpColorA)
       ambientLight.intensity = darkRoom ? 0.42 : 0.56
+      const fill = lookOf(lookTag).fill ?? 1
+      hemiLight.intensity *= fill
+      ambientLight.intensity *= fill
     }
 
     // 4. Sync pooled point lights to brightest & nearest `Picture.lights` (zero allocations, constant `visible = true`)

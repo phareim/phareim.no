@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three'
 import type { Decal, GameState, MapDef, MapKind, MapState, TileChar, World } from '../../types'
+import { lookOf } from '../looks/index'
 import { TILE } from '../../types'
 import { crystalAt, decalsShown, has, isRamp, mapInfo, puzzleInfo, raised, terrainRise } from '../../engine/index'
 import { cellIndex } from '../../engine/map'
@@ -1073,6 +1074,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       slot: CutoutSlot
     }
 
+    const ownTiles = lookOf(look).zone
     const staticCache = new Map<string, CutoutSlot>()
     const pending: PendingSlot[] = []
 
@@ -1082,7 +1084,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         if (!standeeMask[idx]) continue
         const t = map.tiles[idx]!
         // The woods are cut in sheets by `forest.ts`.
-        if (t === 'T') continue
+        if (t === 'T' || ownTiles?.(t, x, y)) continue
         const isLive = LIVE_STANDING_TILES.has(t) || (look === 'lab' && (t === 'I' || t === 'M' || t === 'S'))
 
         const at = atFor(x, y)

@@ -39,6 +39,8 @@ export interface ZoneUpdateState {
   readonly sideMix: number
   /** 0..1 decaying CRT degauss pulse triggered on Side A ↔ Side B flip. */
   readonly degauss: number
+  /** The game as it is now (a build's own `state` is the one the map was built from). */
+  readonly s: GameState
 }
 
 /** Zero-allocation per-frame / per-beat animator callback registered during `build()`. */
