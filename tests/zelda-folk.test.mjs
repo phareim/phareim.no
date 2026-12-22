@@ -92,4 +92,11 @@ describe('isometric figures and bosses', () => {
     // A family the studio drew needs the studio's rows: without them the classic sprite stands.
     assert.equal(M.familyFresh(M.FOLK_ART.cat), false)
   })
+
+  it('draws the classic sprite for a family only a PNG pack holds, until the pack has come', () => {
+    assert.equal(M.familyOf('maxi_0'), 'maxi')
+    assert.ok(!M.FOLK_ART.maxi && !M.BOSS_ART.maxi)
+    // (It threw: a pack that was slow or did not come put the whole isometric view away.)
+    assert.equal(M.folkTop('maxi_0', false), null)
+  })
 })

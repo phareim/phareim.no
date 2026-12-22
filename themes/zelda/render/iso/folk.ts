@@ -186,7 +186,9 @@ function frameFor(name: string, flip: boolean): { famId: string; fam: FolkFamily
   const famId = familyOf(name)
   if (!famId) return null
   syncRevision()
-  const fam = ART[famId]!
+  const fam = ART[famId]
+  // (A family that only a PNG pack holds: the classic sprite until the pack has come.)
+  if (!fam) return null
   let ok = fresh.get(famId)
   if (ok === undefined) { ok = familyFresh(fam); fresh.set(famId, ok) }
   if (!ok) return null
