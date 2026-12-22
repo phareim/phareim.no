@@ -52,7 +52,7 @@ export const TIER_Y: Record<PaperTier, number> = {
   wall: 0.0,
 }
 
-/** Vertical height per terrain elevation step on maps with `MapDef.terrain` (e.g. Lumenby). */
+/** Vertical height per terrain elevation step on maps with `MapDef.terrain`. */
 export const TERRAIN_STEP_Y = 0.72
 
 /** Rectangular overworld building block detected from `H`/`M`/`D` cells. */

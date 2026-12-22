@@ -1,11 +1,11 @@
 // The scripted walk from the Keeper's hut to the Sun Prism (god mode, bosses killed directly), played by
-// zelda-engine.test.mjs's full run, by zelda-action-button.test.mjs and by zelda-whole-game.test.mjs. The caller
-// brings the player's hands: `Z` the engine, `OX` the overworld's x offset, and `inp`, `step`, `settle`, `walkTo`,
-// `face`, `pressA`, `killCell`. `s` is a game out of the hut door with nothing of the first quest done: a new one, or
-// one that has been through the dungeons (its hearts and pieces are counted from what it comes with).
+// zelda-engine.test.mjs's full run, by zelda-action-button.test.mjs and, with the Wildwood in the middle, by
+// wildwood.test.mjs. The caller brings the player's hands: `Z` the engine, `OX` the overworld's x offset, and `inp`,
+// `step`, `settle`, `walkTo`, `face`, `pressA`, `killCell`; `gate` plays the way to the Gate and back to the coast, bombs
+// in hand (without it the Gate is only said to be shut). `s` is a new game out of the hut door.
 import assert from 'node:assert/strict'
 
-export function prismRun(s, { Z, OX, inp, step, settle, walkTo, face, pressA, killCell }) {
+export function prismRun(s, { Z, OX, inp, step, settle, walkTo, face, pressA, killCell, gate }) {
   const got = item => assert.ok(s.flags[`item:${item}`], `expected ${item}`)
   // Blade
   walkTo(s, OX + 6, 30)
@@ -25,7 +25,8 @@ export function prismRun(s, { Z, OX, inp, step, settle, walkTo, face, pressA, ki
   settle(s)
   assert.equal(s.inv.pieces, (pieces + 1) % 4)
   // Rubble at the shrine (the static vines in front of it died with the Gate, in the Wildwood run): bomb it
-  s.flags.gateShut = true
+  if (gate) gate(s)
+  else s.flags.gateShut = true
   step(s)
   walkTo(s, OX + 57, 5)
   face(s, 'up')

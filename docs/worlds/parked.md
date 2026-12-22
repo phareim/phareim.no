@@ -24,9 +24,10 @@ Nobody lost anything. `tests/zelda-old-saves.test.mjs` (`parked-lands`) holds al
 - **Place.** A save made on a parked map continues where that land's road left from: Seter Fell's at Whisper Woods'
   gate, Yule Fjord's at the pier, the Sporelight's at the Night Market, Stillsand's at the Hollow Graves, Rerun's at
   Mirror Lake, Lumenby's and the Underglow's in the Riddle Grove, Fogstage's in the Deep Woods, a dungeon's with its
-  land, the Balance's beside the Shrine's pedestal (`PARKED` in `world/atlas.ts`).
+  land, the Balance's beside the Shrine's pedestal (`PARKED` in `world/atlas.ts`). (A new visit to the site starts in
+  town whatever the save says, and so does a reload of a tab that was open out there.)
 - **Flags.** Every one stays in the save: chests, falls, quest steps (`q.…`, `l.…`), `item:…`, `seen:…`. Nothing reads
-  them now. The Monster Book lists only what the world's maps hold, but what was slain stays counted in the save.
+  them now but the Monster Book, for the two Shield Knights of the Echo Barrow. The Monster Book lists only what the world's maps hold, but what was slain stays counted in the save.
 - **Items.** THE ECHO and THE STOMP still work. The storm lamp, the magnet and the duck (`inv.lamp`, `inv.magnet`,
   `inv.duck`), and any other field the game does not know, are kept in `Inventory.kept` and written back as they came;
   they are not in B's round.

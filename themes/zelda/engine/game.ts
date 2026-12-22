@@ -494,7 +494,7 @@ function warp(c: Ctx, dt: number) {
   if (w.t >= WARP_TIME * 2) {
     s.warp = null
     s.mode = 'play'
-    // A door that would not open says so. Otherwise arriving in a land (by a gate, the ferry, a seam) opens the
+    // A door that would not open says so. Otherwise arriving in a land (by a gate, a seam) opens the
     // first-visit words of the area arrived in.
     if (w.aborted) openDialog(c, [w.aborted], null)
     else if (mapInfo(c.w, s.map.id).def.away) areaIntro(c, areaAt(c.w, s))

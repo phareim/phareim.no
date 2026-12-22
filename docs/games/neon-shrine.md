@@ -31,7 +31,7 @@ say where to go and what is wrong, never how to win. No boss tactics, no
 line of character. Item pickups say what the item does, once. The rest is
 for the player to find out; the jokes stay. A page is one or more whole
 sentences, never a clause cut by the box; whoever talks opens with their name
-("GUNN: …", the name plate); a place has one name everywhere, the one on its
+("KEEPER: …", the name plate); a place has one name everywhere, the one on its
 banner. A page is at most three rows of the narrowest box
 (180 px, touch key names), which `tests/zelda-world.test.mjs` checks. A sign
 may carry a second text (`alt: { when, lines }`), read instead of its lines

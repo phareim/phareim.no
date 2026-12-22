@@ -268,25 +268,6 @@ const BIG_KEY = [
   '................',
 ]
 const DRAWN: Record<string, string[]> = { hud_heart_full: HEART_FULL, hud_heart_half: HEART_HALF, hud_heart_empty: HEART_EMPTY, hud_bit: BIT, hud_bomb: BOMB, hud_key: KEY, hud_bigkey: BIG_KEY }
-/** A heart that is a paper clip for now (`clipHearts.ts`): one glossy silver wire bent into a double-loop heart. */
-DRAWN.hud_heart_clip = [
-  '..kkkk...kkkk...',
-  '.kvvvxk.kvvxxk..',
-  'kvxkkvxkvxkkxXk.',
-  'kvk.kkvxk...kXk.',
-  'kvk.kvxkkvk.kXk.',
-  'kxk.kxk..kxkkXk.',
-  'kxk..kxkkXk.kXk.',
-  '.kxk..kxxk.kXk..',
-  '..kxk..kk.kXk...',
-  '...kxk...kXk....',
-  '....kxk.kXk.....',
-  '.....kxkXk......',
-  '......kXk.......',
-  '.......k........',
-  '................',
-  '................',
-]
 
 /** The pointing glove at an answer. */
 const HAND = [

@@ -217,10 +217,8 @@
  * the ways out. The game is `engine/` (pure), `world/` (data) and `render/`
  * (Canvas). Always in play: no title. Phases: play → won (the ending panel
  * is the page's, `portal/Landing.vue`) → play again: the run is kept and
- * the hero plays on; later, under the Shrine, play → end2 (the second
- * ending, a panel of its own, `finishEnd2`) → play again. The NEW GAME
- * machine in Petter's house is the only reset (its lines close into
- * `startOver`, and the shell asks yes or no).
+ * the hero plays on. The NEW GAME machine in Petter's house is the only
+ * reset (its lines close into `startOver`, and the shell asks yes or no).
  *
  * The world here is `world/core.ts`: the dungeons' maps are a chunk of their own, fetched near a door into one
  * and waited for behind the door's fade, or at a reload inside one (`dungeonLoad.ts`).
@@ -334,7 +332,7 @@ const FeedbackButton = defineAsyncComponent(() => import('./feedback/FeedbackBut
 const FeedbackPanel = defineAsyncComponent(() => import('./feedback/FeedbackPanel.vue'))
 
 /**
- * 'won' and 'end2': the two endings, each under its own panel of the page (`portal/Landing.vue`).
+ * 'won': the ending, under a panel of the page (`portal/Landing.vue`).
  * 'boot': a page load that waits for the dungeon its save is in (`waitForDungeon`); nothing steps and no menu opens.
  */
 type Phase = 'play' | 'won' | 'boot'

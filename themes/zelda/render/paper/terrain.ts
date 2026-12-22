@@ -649,7 +649,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
 
   /**
    * Build the stepped craft-paper ground sheets, folded step-edge cream rims,
-   * shoreline banks, dark paper pits, Lumenby ramps/benches, and scalloped water strips
+   * shoreline banks, dark paper pits, ramps and benches, and scalloped water strips
    * partitioned into frustum-culled 16×16 tile chunks.
    */
   function buildGroundAndWater(a: PaperMapAtlas, m: MapState): void {
@@ -828,7 +828,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
           if (tier === 'water') continue
         }
 
-        // 2. Terrain ramp slopes (Lumenby etc.).
+        // 2. Terrain ramp slopes.
         if (m.terrain && isRamp(t)) {
           const rise = Math.max(0, terrainRise(m, x, y))
           const loY = TIER_Y.floor + rise * TERRAIN_STEP_Y

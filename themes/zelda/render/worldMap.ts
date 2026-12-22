@@ -443,8 +443,8 @@ const passes = /* @__PURE__ */ new WeakMap<World, Map<string, LandPass[]>>()
 
 /**
  * The ways from a map of the grid to another: the open runs of its rim that meet open ground across the seam
- * (`World.atlas`, `edgeOut` in `engine/game.ts`) and its warps into another map of the grid (the gates, the
- * ferry). One a run, at the run's middle tile.
+ * (`World.atlas`, `edgeOut` in `engine/game.ts`) and its warps into another map of the grid (the
+ * gates). One a run, at the run's middle tile.
  */
 export function landPasses(world: World, id: string): LandPass[] {
   let byMap = passes.get(world)

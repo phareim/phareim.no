@@ -368,8 +368,7 @@ export function sideBladePic(name: string, flip: boolean, flipV: boolean): SideP
  * Crisp 2× die-cut cardstock puppet standee for any foe, NPC, prop or multi-tile boss
  * from the authentic 8-bit sprite tables (`sheet.ts`).
  *
- * Returns `null` if the sprite name is not registered (allowing callers such as `drawBard`
- * to use their own scaled fallback cleanly).
+ * Returns `null` if the sprite name is not registered (the caller then draws its own).
  */
 export function sideFolkPic(name: string, flip: boolean, flash = false, tint?: string): SidePic | null {
   if (!hasSprite(name)) return null
