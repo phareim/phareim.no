@@ -2,12 +2,12 @@
  * The one grid of the world (`docs/worlds/atlas.md`): where each outdoor map's top-left tile lies, x east and y
  * south, the overworld's top-left at (0, 0). Walking off a map's edge where a pass is open carries the hero into
  * the map that holds the next tile (`World.atlas`, `edgeOut` in `engine/game.ts`); the MAP page draws the world
- * from it. The hand-made maps' rows never change size, so their places never move.
+ * from it. `far`: the size of a land that comes with the far maps' chunk (`dungeons.ts`). The hand-made maps' rows never change size, so their places never move.
  */
-export const ATLAS: Record<string, { x: number; y: number }> = {
+export const ATLAS: Record<string, { x: number; y: number; far?: { w: number; h: number } }> = {
   overworld: { x: 0, y: 0 },
   wildwood: { x: -84, y: -12 },
-  paperwood: { x: -49, y: -72 },
+  paperwood: { x: -49, y: -72, far: { w: 96, h: 60 } },
 }
 
 /** Where a save made out in each parked land continues: the kept place its road left from. */

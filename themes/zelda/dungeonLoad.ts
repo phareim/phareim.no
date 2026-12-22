@@ -1,6 +1,6 @@
 /**
- * The dungeons' chunk: fetching it, and what the shell does while it is on its way. The home page's world
- * (`world/core.ts`) has no dungeon maps and its sprite table none of their pictures; this is the one file that asks
+ * The far maps' chunk (the Paperwood and what lies under it): fetching it, and what the shell does while it is on its
+ * way. The home page's world (`world/core.ts`) has none of those maps and its sprite table none of their pictures; this is the one file that asks
  * for them (`dungeonChunk.ts`, which adds the pictures to the table as it loads) and puts the maps into that world in
  * place: in that order, so no frame of a dungeon is asked for before its rows are there. No Vue and no `window`:
  * `Zelda.vue` calls it, and the tests drive it with loaders of their own.
@@ -65,9 +65,16 @@ export function bootPlan(world: World, local: SaveData | null, back: World['star
   return !mapDef(world, local.map) && !world.rescue?.(local.map, local.entry) ? 'wait' : 'now'
 }
 
-/** True when a door on `map` leads to a map that has not come yet: the moment to fetch it ahead of the hero. */
-export function doorAhead(world: World, map: string): boolean {
-  return !!world.lazy?.pending && !!mapDef(world, map) && mapInfo(world, map).warps.some(w => !mapDef(world, w.to))
+/** A door this near (tiles, either way) is about to be used: a few seconds' walk. */
+export const NEAR_DOOR = 22
+
+/**
+ * True when a door near the hero leads to a map that has not come yet: the moment to fetch it ahead of him. (Near: the
+ * coast has such a door, the gate north out of Whisper Woods, and whoever stays in town downloads nothing.)
+ */
+export function doorAhead(world: World, map: string, at: { x: number; y: number }): boolean {
+  return !!world.lazy?.pending && !!mapDef(world, map)
+    && mapInfo(world, map).warps.some(w => !mapDef(world, w.to) && Math.abs(w.x + 0.5 - at.x) < NEAR_DOOR && Math.abs(w.y + 0.5 - at.y) < NEAR_DOOR)
 }
 
 /** What `holdStep` remembers of the door it is holding. */

@@ -6,7 +6,8 @@
  * gate, crack and block has given way (by the hook, too). On a map with view blocks (square,
  * diamond: solid in one view each) the routes are walked in both states, a
  * turn allowed on any tile free in both; every entry stands on such a tile,
- * and the map is not a side view. Returns human-readable problems; empty means
+ * and the map is not a side view. Tapes, stamps, spools, decks and endings
+ * (docs/worlds/README.md) are checked by `paperProblems`. Returns human-readable problems; empty means
  * fine.
  */
 import type { Dir, EntDef, ExitTarget, MapDef, TileChar, ViewSide, World } from '../types'
@@ -30,6 +31,8 @@ function markTile(e: EntDef): TileChar {
     case 'glyph': return '{'
     case 'lever': return '}'
     case 'stand': return 'o'
+    case 'deck':
+    case 'spool': return 'Z'
     default: return puzzleMarkTile(e) ?? '.'
   }
 }
@@ -79,6 +82,9 @@ export function validateWorld(world: World): string[] {
       }
       if (m.ent.t === 'stand' && (!roomed(def.kind) || !def.cell)) out.push(`${id}: marker '${ch}' is a pot stand outside a dungeon's rooms`)
       if (m.ent.t === 'stand' && !TILE_INFO[m.tile ?? 'o'].lift) out.push(`${id}: marker '${ch}' is a pot stand on a tile that holds no pot`)
+      if (m.ent.t === 'enemy' && m.ent.hide && !liveCond(m.ent.hide)) out.push(`${id}: marker '${ch}' is a foe hidden by ${JSON.stringify(m.ent.hide)} (want a flag, notFlag, item or flags condition)`)
+      if (m.ent.t === 'item' && m.ent.lines && !words(m.ent.lines)) out.push(`${id}: marker '${ch}' is an item with empty lines`)
+      if (m.ent.t === 'npc' && m.ent.ghost && m.ent.talk.length) out.push(`${id}: marker '${ch}' is a ghost that talks (a deck does the talking)`)
       if (m.ent.t === 'ledge' && def.kind !== 'side') out.push(`${id}: marker '${ch}' is a safe ledge outside a side map`)
       if (m.ent.t === 'enemy' && m.ent.tough) {
         if (m.ent.kind !== 'sentry' && m.ent.kind !== 'hound') out.push(`${id}: marker '${ch}' is a tough ${m.ent.kind} (only a sentry or a hound may be tough)`)
@@ -122,10 +128,10 @@ export function validateWorld(world: World): string[] {
   if (!world.maps[world.start.map]) out.push(`start map ${world.start.map} missing`)
   else if (!entriesOf[world.start.map]?.has(world.start.entry)) out.push('start entry missing')
   const landsIn = (to: string): Set<string> | undefined => entriesOf[to]
-  out.push(...atlasProblems(world))
+  out.push(...atlasProblems(world), ...paperProblems(world))
   for (const [id, def] of Object.entries(world.maps)) {
     for (const m of Object.values(def.marks)) {
-      if (m.ent.t === 'warp' && !landsIn(m.ent.to)?.has(m.ent.entry)) out.push(`${id}: warp to ${m.ent.to}:${m.ent.entry} lands nowhere`)
+      if (m.ent.t === 'warp' && !landsIn(m.ent.to)?.has(m.ent.entry) && !(world.lazy?.pending && !world.maps[m.ent.to])) out.push(`${id}: warp to ${m.ent.to}:${m.ent.entry} lands nowhere`)
       if (m.ent.t === 'warp' && m.ent.when !== undefined && !liveCond(m.ent.when)) out.push(`${id}: warp to ${m.ent.to} waits on ${JSON.stringify(m.ent.when)} (want a flag, notFlag, item or flags condition)`)
     }
     out.push(...reachability(id, world))
@@ -153,6 +159,11 @@ function reachability(id: string, world: World): string[] {
   const def = world.maps[id]!
   const h = def.rows.length
   const w = def.rows[0]!.length
+  // Tape is ground once it is taut, and a stamp is what it lays.
+  const laid = new Map<number, TileChar>([
+    ...(def.tapes ?? []).flatMap(t => t.at.map(i => [i, '.'] as const)),
+    ...(def.stamps ?? []).flatMap(t => t.at.map(i => [i, t.ch] as const)),
+  ])
   // A pit on a boulder's road is filled once it rolls (`engine/puzzles/`): floor.
   const filled = new Set<number>()
   def.rows.forEach((r, y) => {
@@ -183,7 +194,7 @@ function reachability(id: string, world: World): string[] {
   })
   // A warp that waits on a condition is floor to the walk (its stair appears later, and is walkable too).
   const waits = (x: number, y: number) => { const e = def.marks[def.rows[y]?.[x] ?? '']?.ent; return e?.t === 'warp' && !!e.when }
-  const tile = (x: number, y: number): TileChar => (filled.has(y * w + x) || trapped.has(y * w + x) || waits(x, y) ? '.' : tileOf(def, x, y))
+  const tile = (x: number, y: number): TileChar => (filled.has(y * w + x) || trapped.has(y * w + x) || waits(x, y) ? '.' : laid.get(y * w + x) ?? tileOf(def, x, y))
   // The states a route may be walked in: one, or on a map with view blocks one a view. `seen` and the stack hold
   // tile + state × (w × h).
   const sides: Array<ViewSide | null> = hasBlocks(def) ? ['flat', 'iso'] : [null]
@@ -309,6 +320,95 @@ function liveCond(c: object): boolean {
   return false
 }
 
+/** Lines somebody can read. */
+const words = (l: unknown): boolean => Array.isArray(l) && l.length > 0 && l.every(s => typeof s === 'string' && s.trim().length > 0)
+
+/** The flags something in the world sets: a tape waits on one of these, or it never moves. */
+function setFlags(world: World): Set<string> {
+  const out = new Set<string>()
+  for (const def of Object.values(world.maps)) for (const { ent: e } of Object.values(def.marks)) {
+    if (e.t === 'spool' || e.t === 'lever' || e.t === 'valve' || e.t === 'receiver') out.add(e.flag)
+    else if (e.t === 'npc') for (const b of e.talk) { if (b.set) out.add(b.set) }
+    else if (e.t === 'deck') { out.add(`deck.${e.id}`); if (e.set) out.add(e.set) }
+  }
+  return out
+}
+
+/** What the Paperwood brought: tapes over pits and the spools that wind them, stamps, decks and their ghosts, decals that wait, endings. */
+function paperProblems(world: World): string[] {
+  const out: string[] = []
+  const set = setFlags(world)
+  const decks = new Map<string, string>()
+  const spools = new Map<string, boolean>()
+  const taped = new Set(Object.values(world.maps).flatMap(d => (d.tapes ?? []).map(t => t.flag)))
+  for (const [id, def] of Object.entries(world.maps)) {
+    const w = def.rows[0]?.length ?? 0
+    const n = w * def.rows.length
+    const at = (i: number) => `${i % w},${Math.floor(i / w)}`
+    const inside = (i: number) => Number.isInteger(i) && i >= 0 && i < n
+    const over = new Set<number>()
+    for (const t of def.tapes ?? []) {
+      const what = `${id}: the tape of ${t.flag || '(no flag)'}`
+      if (!t.flag) out.push(`${what} hangs on nothing`)
+      else if (!set.has(t.flag)) out.push(`${what} is wound by no spool, lever, valve or talk`)
+      if (!t.at.length) out.push(`${what} lies nowhere`)
+      for (const i of t.at) {
+        if (!inside(i)) { out.push(`${what} runs off the map at ${i}`); continue }
+        const ch = tileOf(def, i % w, Math.floor(i / w))
+        if (ch !== 'O') out.push(`${what} lies on '${ch}' at ${at(i)} (want a pit)`)
+        if (over.has(i)) out.push(`${what} crosses another tape at ${at(i)}`)
+        over.add(i)
+      }
+    }
+    for (const t of def.stamps ?? []) {
+      const what = `${id}: the stamp of ${t.flag || '(no flag)'}`
+      if (!t.flag) out.push(`${what} waits on nothing`)
+      if (!isTileChar(t.ch)) out.push(`${what} lays '${String(t.ch)}', which is no tile`)
+      for (const i of t.at) {
+        if (!inside(i)) out.push(`${what} runs off the map at ${i}`)
+        else if (over.has(i)) out.push(`${what} lies over a tape at ${at(i)}`)
+      }
+    }
+    for (const d of def.decals ?? []) if (d.when && !liveCond(d.when)) out.push(`${id}: the lettering "${d.text}" waits on ${JSON.stringify(d.when)} (want a flag, notFlag, item or flags condition)`)
+    def.rows.forEach((r, y) => {
+      for (let x = 0; x < r.length; x++) {
+        const e = def.marks[r[x]!]?.ent
+        if (e?.t === 'spool') {
+          const what = `${id}: the spool at ${x},${y}`
+          if (!e.flag) out.push(`${what} has no flag`)
+          else if (!taped.has(e.flag)) out.push(`${what} winds no tape (${e.flag})`)
+          const had = spools.get(e.flag)
+          if (had !== undefined && had !== !!e.toggle) out.push(`${what} and another of ${e.flag} are not the same kind (toggle)`)
+          spools.set(e.flag, !!e.toggle)
+        } else if (e?.t === 'deck') {
+          const what = `${id}: deck ${e.id || '(no id)'} at ${x},${y}`
+          if (!e.id) out.push(`${what} has no id`)
+          else if (decks.has(e.id)) out.push(`${what} has the id of the one in ${decks.get(e.id)}`)
+          decks.set(e.id, id)
+          if (!words(e.a) || !words(e.b)) out.push(`${what} has a side with nothing on it`)
+          if (e.when && !liveCond(e.when)) out.push(`${what} waits on ${JSON.stringify(e.when)} (want a flag, notFlag, item or flags condition)`)
+          if (def.kind === 'side') out.push(`${what} is on a side map, where the cassette stays on Side A`)
+          for (const c of e.cast ?? []) {
+            if (Math.hypot(c.dx, c.dy) > 5) out.push(`${what}: ${c.look} stands ${Math.hypot(c.dx, c.dy).toFixed(1)} tiles away (want 5 at most)`)
+            else if (Math.hypot(c.dx, c.dy) < 0.8) out.push(`${what}: ${c.look} stands in the machine`)
+            const t = tileOf(def, Math.floor(x + 0.5 + c.dx), Math.floor(y + 0.5 + c.dy))
+            if (TILE_INFO[t].wall) out.push(`${what}: ${c.look} stands inside '${t}'`)
+          }
+        }
+      }
+    })
+    const f = def.finale
+    if (f) {
+      const [cx, cy] = f.cell.split(',').map(Number)
+      if (!def.cell || !roomed(def.kind) || !(cx! >= 0 && cy! >= 0 && cx! * def.cell.w < w && cy! * def.cell.h < def.rows.length)) out.push(`${id}: the ending is played in ${f.cell}, which is no room of it`)
+      if (!liveCond(f.when)) out.push(`${id}: the ending waits on ${JSON.stringify(f.when)} (want a flag, notFlag, item or flags condition)`)
+      if (!f.set || ('flag' in f.when && f.when.flag === f.set)) out.push(`${id}: the ending sets no flag of its own, so it would never be over`)
+      if (!f.steps.length || f.steps.some(s => !s.picture || (s.lines && !words(s.lines)))) out.push(`${id}: the ending has a step without a picture, or with empty lines`)
+    }
+  }
+  return out
+}
+
 /** The map has square or diamond blocks, so the view is a rule on it. */
 function hasBlocks(def: MapDef): boolean {
   return def.rows.some((r, y) => { for (let x = 0; x < r.length; x++) if (isViewBlock(tileOf(def, x, y))) return true; return false })
@@ -373,9 +473,12 @@ function atlasProblems(world: World): string[] {
   const out: string[] = []
   const placed = Object.entries(world.atlas ?? {}).filter(([id]) => {
     if (world.maps[id]) return true
+    // (The home page's world, while its far maps are still to come.)
+    if (world.lazy?.pending) return false
     out.push(`atlas: ${id} is not a map`)
     return false
   }).map(([id, o]) => ({ id, ...o, w: world.maps[id]!.rows[0]!.length, h: world.maps[id]!.rows.length }))
+  for (const a of placed) if (a.far && (a.far.w !== a.w || a.far.h !== a.h)) out.push(`atlas: ${a.id} is ${a.w}×${a.h}, not ${a.far.w}×${a.far.h}`)
   for (const a of placed) for (const b of placed) {
     if (a.id < b.id && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) out.push(`atlas: ${a.id} overlaps ${b.id}`)
   }

@@ -1,0 +1,62 @@
+/**
+ * THE SPINE (`spine`): the edge of the page, seen from the side (`engine/side.ts`), the climb from the Heads down
+ * through the wood's own thickness to the Understory (docs/worlds/paperwood.md). A shell for now: three rooms, one
+ * ladder after another, a safe ledge in each.
+ */
+import type { MapDef } from '../types'
+
+export const SPINE: MapDef = {
+  id: 'spine',
+  name: 'THE SPINE',
+  kind: 'side',
+  track: 'paperwood',
+  look: 'paper',
+  resume: true,
+  cell: { w: 16, h: 12 },
+  cells: { '0,0': { name: 'THE EDGE OF THE PAGE' }, '0,1': { name: 'CARDBOARD AND TISSUE' }, '0,2': { name: 'THE DARK' } },
+  rows: [
+    '################',
+    '#..............#',
+    '#..............#',
+    '#.<.@..........#',
+    '########Ħ......#',
+    '#.......Ħ......#',
+    '#.......Ħ......#',
+    '#.......Ħ......#',
+    '#.......Ħ.l....#',
+    '#....########Ħ##',
+    '#............Ħ.#',
+    '#............Ħ.#',
+    '#............Ħ.#',
+    '#............Ħ.#',
+    '#..¯¯¯¯.#Ħ######',
+    '#........Ħ.....#',
+    '#........Ħ.....#',
+    '#........Ħ.....#',
+    '#....l...Ħ.....#',
+    '###Ħ########...#',
+    '#..Ħ...........#',
+    '#..Ħ...........#',
+    '#..Ħ...........#',
+    '#..Ħ...........#',
+    '#..Ħ..l........#',
+    '#########Ħ#....#',
+    '#........Ħ.....#',
+    '#........Ħ.....#',
+    '#........Ħ.....#',
+    '#........Ħ.....#',
+    '#...########Ħ###',
+    '#...........Ħ..#',
+    '#...........Ħ..#',
+    '#...........Ħ..#',
+    '#..>.V.........#',
+    '################',
+  ],
+  marks: {
+    '@': { ent: { t: 'entry', id: 'top', dir: 'right' } },
+    '<': { tile: '>', ent: { t: 'warp', to: 'paperwood', entry: 'spine' } },
+    V: { ent: { t: 'entry', id: 'bottom', dir: 'right' } },
+    '>': { tile: '>', ent: { t: 'warp', to: 'understory', entry: 'spine' } },
+    l: { ent: { t: 'ledge' } },
+  },
+}

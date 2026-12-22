@@ -1,9 +1,9 @@
 /**
  * The one world as the home page carries it: the town (phareim.no's front door), Neon Shrine's coast, shrine and
- * rooms, the Wildwood, and the Paperwood north of them, all on one grid (`atlas.ts`, docs/worlds/atlas.md). A visitor
- * starts in the town square facing Petter's name.
+ * rooms, and the Wildwood, on one grid (`atlas.ts`, docs/worlds/atlas.md). A visitor starts in the town square facing
+ * Petter's name.
  *
- * The dungeons' maps are not here: they come as a chunk of their own (`dungeons.ts`, `../dungeonLoad.ts`), so this
+ * The Paperwood north of them and what lies under it are not here: they come as a chunk of their own (`dungeons.ts`, `../dungeonLoad.ts`), so this
  * module imports neither them nor `dungeons.ts`. The shell and the Portal's landing import this file;
  * everything that wants every map at once (tests, labs, the stage) imports `index.ts`.
  */
@@ -17,7 +17,6 @@ import { WILDWOOD } from './wildwood'
 import { LAB1, LAB1B } from './lab1'
 import { DEEP1, DEEP2 } from './lab2'
 import { LUNA_TALK } from './luna'
-import { PAPERWOOD } from './paperwood'
 import { ATLAS, parked, rescueGone } from './atlas'
 
 export { INTRO } from './intro'
@@ -40,7 +39,6 @@ export const CORE: World = {
     lab1b: LAB1B,
     deep1: DEEP1,
     deep2: DEEP2,
-    paperwood: PAPERWOOD,
   },
   start: { map: 'overworld', entry: 'start' },
   luna: LUNA_TALK,
@@ -48,7 +46,7 @@ export const CORE: World = {
   // Saves made on a map the world no longer has (the parked lands, the generated frontier) continue nearby.
   rescue: rescueGone,
   parked,
-  // The dungeons are still to come.
+  // The far maps are still to come.
   lazy: { pending: true },
 }
 

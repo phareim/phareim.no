@@ -4,7 +4,7 @@
  *
  * Modes: play → scroll (dungeon room change) / warp (door fade) / dialog /
  * get (item held up, then its text) / dying → respawn; won and exit (the
- * hero left through an exit, the shell navigates) are terminal.
+ * hero left through an exit, the shell navigates) are terminal; finale (`finale.ts`) is an ending that goes on into play.
  */
 import type { AreaIntro, ArtId, Dialog, Enemy, GameEvent, GameState, Input, Inventory, SaveData, Spot, TrackId, Vec, World } from '../types'
 import { HERO_R, MAX_HP, MOVES, NO_INPUT, SAVE_VERSION, SCROLL_TIME, SLIP_SCALE, START_HP, STEP, TALK_REST, WARP_TIME, bItem, roomed } from '../types'
@@ -16,6 +16,10 @@ import { stepObjects } from './objects'
 import { resetEnemy } from './spawn'
 import { DAY_LENGTH, settleFoes, stepFoes } from './day'
 import { placeLuna, refreshNpcs, stepLuna } from './luna'
+import { layFloor } from './tapes'
+import { finaleDue, stepFinale } from './finale'
+import { stepReel } from './ghosts'
+import { brainOf } from './foeBrain'
 import { stepHook } from './hook'
 import { stepEcho } from './echo'
 import { sideStanding } from './side'
@@ -129,6 +133,7 @@ export function enterMap(world: World, s: GameState, mapId: string, entryId: str
   h.charge = -1
   h.knock = null
   h.carry = null
+  h.wind = null
   h.act = 'idle'
   if (spot.out) {
     const v = dirVec(spot.dir)
@@ -174,7 +179,7 @@ function areaAt(world: World, s: GameState): { name: string; track: TrackId; ent
 /** A boss at home in its first state with the hit points it had; what follows from them is rebuilt (a file of its own does the rest). */
 function wound(e: Enemy, hp: number) {
   e.hp = Math.min(hp, e.maxHp)
-  if (e.hp <= e.maxHp / 2 && ['king', 'mistral', 'deepseek'].includes(e.kind)) e.ai.phase = 2
+  if (e.hp <= e.maxHp / 2 && (['king', 'mistral', 'deepseek'].includes(e.kind) || brainOf(e.kind)?.halves)) e.ai.phase = 2
 }
 
 /** Entering a dungeon room: fresh enemies, reset blocks, clear leftovers. */
@@ -260,12 +265,14 @@ function substep(world: World, s: GameState, dt: number, inp: Input, ev: GameEve
     case 'dialog': return dialog(c, dt, inp)
     case 'get': return getItem(c, dt, inp)
     case 'dying': return dying(c, dt)
+    case 'finale': return stepFinale(c, dt, inp, type)
     case 'won': case 'exit': return
   }
 }
 
 function play(c: Ctx, dt: number, inp: Input) {
   const s = c.s
+  layFloor(c)
   if (!s.demo) {
     // The quest clock starts with the blade: strolling round the town is free.
     if (s.inv.sword) s.elapsed += dt
@@ -284,6 +291,7 @@ function play(c: Ctx, dt: number, inp: Input) {
   // A SLIP: the world runs slow a moment, the hero at full pace (`moves.ts`).
   const wdt = s.slow ? dt * SLIP_SCALE : dt
   stepSlow(s, dt)
+  stepReel(c, wdt)
   stepEnemies(c, wdt)
   stepObjects(c, wdt)
   if (s.mode !== 'play' || s.demo) return
@@ -355,6 +363,7 @@ function play(c: Ctx, dt: number, inp: Input) {
       openDialog(c, ev.lines, ev.who ?? null)
       return
     }
+    if (finaleDue(c, dt)) return
   }
   // Overworld area banner
   if (c.info.def.areas) {
@@ -503,7 +512,8 @@ function warp(c: Ctx, dt: number) {
 
 const TYPE_SPEED = 55 // chars per second
 
-function dialog(c: Ctx, dt: number, inp: Input) {
+/** The box's typing and turning. True on the step its last line closes (the box is still there then). */
+function type(c: Ctx, dt: number, inp: Input): boolean {
   const s = c.s
   const d = s.dialog!
   const line = d.lines[d.line] ?? ''
@@ -513,7 +523,7 @@ function dialog(c: Ctx, dt: number, inp: Input) {
     if (Math.floor(d.chars) > before && line[Math.floor(d.chars) - 1] !== ' ') c.ev.push({ type: 'text' })
   }
   // Lines that lead out of the world (an exit, the NEW GAME machine): B backs out at any line.
-  if (inp.bPress && ((d.after && (d.after.exit || d.after.startOver)) || (d.ask && asksChoice(d)))) { closeWithoutLeaving(c); return }
+  if (inp.bPress && ((d.after && (d.after.exit || d.after.startOver)) || (d.ask && asksChoice(d)))) { closeWithoutLeaving(c); return false }
   // Tracked on every line, so a direction still held from walking up never moves the cursor.
   const dir = Math.abs(inp.move.x) > 0.5 || Math.abs(inp.move.y) > 0.5
   const turned = dir && !d.held
@@ -527,22 +537,29 @@ function dialog(c: Ctx, dt: number, inp: Input) {
     if (inp.aPress && inp.tapSide) d.choice = inp.tapSide < 0 ? 0 : 1
     if (d.ask && inp.aPress) {
       openDialog(c, d.ask.replies[d.choice ?? 0], d.who, d.after)
-      return
+      return false
     }
-    if (inp.aPress && d.choice === 1) { closeWithoutLeaving(c); return }
+    if (inp.aPress && d.choice === 1) { closeWithoutLeaving(c); return false }
   }
-  if (!inp.aPress && !inp.bPress) return
-  if (d.chars < line.length) { d.chars = line.length; return }
+  if (!inp.aPress && !inp.bPress) return false
+  if (d.chars < line.length) { d.chars = line.length; return false }
   d.line++
   d.chars = 0
-  if (d.line < d.lines.length) return
-  // Close
+  return d.line >= d.lines.length
+}
+
+function dialog(c: Ctx, dt: number, inp: Input) {
+  const s = c.s
+  if (!type(c, dt, inp)) return
+  const d = s.dialog!
   s.dialog = null
   s.mode = 'play'
   s.hero.talkRest = TALK_REST
   if (d.after) {
     for (const f of d.after.set ?? []) setFlag(s, f)
     for (const f of d.after.clear ?? []) clearFlag(s, f)
+    // (A bridge that has agreed to lie down lies down now.)
+    layFloor(c)
     if (d.after.exit) { beginExit(c, d.after.exit); return }
     if (d.after.startOver) { c.ev.push({ type: 'startOver' }); return }
     if (d.after.panel) { c.ev.push({ type: 'panel', id: d.after.panel.id, panel: d.after.panel.panel }); return }

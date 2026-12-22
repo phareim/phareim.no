@@ -2,7 +2,7 @@
  * The A button: what a press would do, decided once and read twice. `aPlan` is the engine's own choice of branch
  * (`hero.ts` `stepHero` asks it, then does it) and `aWould` is the touch deck's picture of it. Both are pure.
  */
-import type { ExitSpot, GameState, ItemId, Npc, TileChar, World } from '../types'
+import type { EntDef, ExitSpot, GameState, ItemId, Npc, TileChar, World } from '../types'
 import { HERO_R } from '../types'
 import { TILE_INFO } from '../world/tiles'
 import { ctx, type Ctx } from './combat'
@@ -27,6 +27,9 @@ export type AThing =
   | { do: 'exit'; exit: ExitSpot; lines: string[] | undefined }
   /** Lines to read: a sign, a moon block with nobody to move it. */
   | { do: 'words'; lines: string[] }
+  /** A tape machine (`ghosts.ts`), a spool (`tapes.ts`). */
+  | { do: 'deck'; deck: Extract<EntDef, { t: 'deck' }> }
+  | { do: 'spool'; idx: number; spool: Extract<EntDef, { t: 'spool' }>; turns: boolean }
   | { do: 'psi'; tx: number; ty: number }
   | { do: 'lever'; tx: number; ty: number }
   /** A mirror, a valve (`hitPuzzle`). */
@@ -111,6 +114,9 @@ function aThing(c: Ctx): AThing | null {
     const sign = c.info.signs.get(idx)
     if (sign) return { do: 'words', lines: sign.alt && condMet(s, c.w, sign.alt.when, -1) ? sign.alt.lines : sign.lines }
   }
+  const post = c.info.posts.get(idx)?.ent
+  if (post?.t === 'deck') return { do: 'deck', deck: post }
+  if (post?.t === 'spool') return { do: 'spool', idx, spool: post, turns: has(s, 'item:pencil') && (!has(s, post.flag) || !!post.toggle) }
   if (t === 'B') {
     if (s.luna) return { do: 'psi', tx, ty }
     const heavy = 'A HEAVY BLOCK WITH A MOON CARVED IN IT. IT WON\'T BUDGE.'
@@ -144,7 +150,8 @@ function picture(p: APlan): AWould {
     case 'throw': return 'throw'
     case 'luna': return 'talk'
     case 'npc': return p.talk ? 'talk' : 'blade'
-    case 'words': return 'read'
+    case 'words': case 'deck': return 'read'
+    case 'spool': return p.turns ? 'pull' : 'read'
     case 'exit': {
       const to = p.exit.to
       // The NEW GAME machine reads out what it would wipe; the answer comes after.

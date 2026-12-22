@@ -30,6 +30,15 @@ export const STATS: Record<EnemyKind, EnemyStats> = {
   glitch: { hp: 3, r: 0.36, dmg: 2 },
   coil: { hp: 4, r: 0.42, dmg: 1 },
   floater: { hp: 3, r: 0.4, dmg: 1, flying: true },
+  // The Paperwood's (`engine/foes/`)
+  silverfish: { hp: 2, r: 0.36, dmg: 1 },
+  crane: { hp: 2, r: 0.38, dmg: 1, flying: true },
+  tapeworm: { hp: 4, r: 0.42, dmg: 1 },
+  hiss: { hp: 3, r: 0.4, dmg: 1, flying: true },
+  paperguard: { hp: 5, r: 0.42, dmg: 2 },
+  bert: { hp: 14, r: 0.62, dmg: 2 },
+  whisper: { hp: 16, r: 1.2, dmg: 2 },
+  overdub: { hp: 24, r: 0.7, dmg: 2 },
 }
 
 export function spawnEnemy(
@@ -58,6 +67,7 @@ export function resetEnemy(e: Enemy) {
   e.knock = null
   e.flash = 0
   e.echoInvuln = 0
+  delete e.mind
   // (`grace`: no tell before that many seconds of prowling, whatever a patrol does to the clock.)
   e.ai = { mode: 'idle', t: e.first ?? 0.4, tell: 0, ...(e.first !== undefined ? { grace: e.first } : {}) }
 }

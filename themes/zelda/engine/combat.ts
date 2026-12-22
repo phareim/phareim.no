@@ -9,6 +9,7 @@ import { bestiaryKeyOf } from '../kills'
 import { WILD_KINDS, wildFoeRule } from './wildFoes'
 import { chance, clamp, nextId, rnd } from './util'
 import { addKeys, cellRect, circleBlocked, mapInfo, setFlag, type MapInfo } from './map'
+import { brainOf } from './foeBrain'
 import { artOfItem, endMoves, hopDodge, isArt, learnArt, slip } from './moves'
 
 export interface Ctx {
@@ -102,9 +103,9 @@ export type HitSource = 'sword' | 'spin' | 'disc' | 'bomb' | 'pot' | 'shot' | 'h
   | 'stomp' // the hero coming down hard (`engine/stomp.ts`)
 
 /** Bosses and minibosses: heavy, barely knocked back, longer mercy after a hit. */
-export const BIG = new Set<EnemyKind>(['king', 'knight', 'llama', 'mistral', 'deepseek', 'gemini'])
+export const BIG = new Set<EnemyKind>(['king', 'knight', 'llama', 'mistral', 'deepseek', 'gemini', 'bert', 'whisper', 'overdub'])
 /** The ones whose fall clears the room of its small fry and plays the boss fanfare. */
-const BOSSES = new Set<EnemyKind>(['king', 'knight', 'llama', 'mistral', 'deepseek', 'gemini'])
+const BOSSES: ReadonlySet<EnemyKind> = BIG
 
 /** The blade, whoever holds it: the hero's chain, moves and spin, and the echo's. */
 const blade = (src: HitSource) => src === 'sword' || src === 'spin' || src === 'echo'
@@ -142,7 +143,7 @@ export function bossOpen(e: Enemy): boolean {
     case 'deepseek': return mode === 'up' || mode === 'hauled'
     // A twin on its feet; one that has fallen is out of reach until it gets up.
     case 'gemini': return mode !== 'down'
-    default: return false
+    default: return !!brainOf(e.kind)?.open?.(e)
   }
 }
 
@@ -197,6 +198,15 @@ export function hitEnemy(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: nu
 function hitEnemyPlain(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, src: HitSource, opt?: HitOpts): boolean {
   const special = bossRules(c, e, dmg, fromX, fromY, src, opt)
   if (special !== null) return special
+  const brain = brainOf(e.kind)
+  if (brain?.hit) {
+    const ruled = brain.hit(c, e, {
+      dmg, fromX, fromY, src, opt,
+      strike: (n = dmg) => damage(c, e, n, fromX, fromY, opt),
+      clank: () => { c.ev.push({ type: 'clank', x: e.x, y: e.y }); turned(e, src, 0.2); return false },
+    })
+    if (ruled !== null) return ruled
+  }
   if (WILD_KINDS.has(e.kind)) {
     const heavy = !!opt?.finisher || !!opt?.crit || (opt?.stop ?? 0) >= 50
     const rule = wildFoeRule(e, src, fromX, fromY, heavy)
@@ -382,7 +392,7 @@ function damage(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, opt
   // Hitstop by weight: a quick hit of the chain, the finisher, a boss, a kill.
   c.ev.push({ type: 'hitStop', ms: killed ? 90 : BOSSES.has(e.kind) ? 60 : opt?.stop ?? 40 })
   if (killed) killEnemy(c, e)
-  else if ((e.kind === 'king' || e.kind === 'mistral' || e.kind === 'deepseek') && e.hp <= STATS[e.kind].hp / 2 && e.ai.phase !== 2) {
+  else if ((e.kind === 'king' || e.kind === 'mistral' || e.kind === 'deepseek' || brainOf(e.kind)?.halves) && e.hp <= STATS[e.kind].hp / 2 && e.ai.phase !== 2) {
     e.ai.phase = 2
     c.ev.push({ type: 'bossPhase', phase: 2 })
     c.ev.push({ type: 'hitStop', ms: 120 })
@@ -417,6 +427,7 @@ export function killEnemy(c: Ctx, e: Enemy) {
     c.s.shake = 0.6
     // The room's small fry go with their master (another heavy foe stays).
     for (const o of c.s.map.enemies) if (o !== e && o.cell === e.cell && !o.dead && o.kind !== 'eye' && !BIG.has(o.kind)) { o.dead = true; o.deathT = 0; c.ev.push({ type: 'kill', x: o.x, y: o.y, kind: o.kind }) }
+    brainOf(e.kind)?.fell?.(c, e)
     return
   }
   // A tough one always leaves a heart and five bits, side by side (and its key, if it carries one).
@@ -426,6 +437,7 @@ export function killEnemy(c: Ctx, e: Enemy) {
     if (e.carries === 'smallKey') spawnDrop(c, e.x, e.y + 0.3, 'key')
     return
   }
+  brainOf(e.kind)?.fell?.(c, e)
   if (e.carries === 'smallKey') { spawnDrop(c, e.x, e.y, 'key'); return }
   rollDrop(c, e.x, e.y, 0.55)
 }
@@ -493,7 +505,7 @@ export function itemText(s: GameState, item: ItemId): string[] {
     case 'bits20': return ['YOU GOT 20 BITS!']
     case 'bits50': return ['YOU GOT 50 BITS!']
     case 'prism': return ['YOU GOT THE SUN PRISM!', 'THE SKY CAN FINALLY SET. TIME TO GO HOME.']
-    case 'echo': return ['YOU GOT THE ECHO!', '{B} LEAVES ONE WHERE YOU STAND. WHEN YOU CUT, IT CUTS.']
+    case 'echo': return ['YOU GOT THE DICTAPHONE!', '{B} LEAVES A TAKE OF YOU WHERE YOU STAND. WHEN YOU CUT, IT CUTS.']
     case 'stomp': return ['YOU GOT THE STOMP!', 'SEEN FROM THE SIDE, {A} IN THE AIR COMES DOWN HARD.']
     case 'hook': return ['YOU GOT THE GRAPPLING HOOK!', 'PRESS {B} TO FIRE IT. IT BITES INTO POSTS, PILLARS, LAMPS AND CHESTS, AND REELS YOU OVER PITS AND WATER.', '{CYCLE} SWAPS BETWEEN YOUR ITEMS.']
     case 'arc': return ['YOU GOT THE ARC BLADE!', "PROJECT HORIZON'S LAST PROTOTYPE. IT HITS TWICE AS HARD AND CUTS THROUGH STATIC VINES."]
@@ -505,6 +517,13 @@ export function itemText(s: GameState, item: ItemId): string[] {
     case 'tube': return ['A VACUUM TUBE, STILL GOOD.', "SOMEBODY'S RADIO NEEDS ONE OF THESE."]
     case 'walkie': return ['A WALKIE-TALKIE. A STICKER ON THE BACK SAYS: PROPERTY OF TOBY. OVER.']
     case 'hat': return ['AN ENORMOUS GREEN FELT HAT. IT SMELLS OF MOSS AND BROWN CHEESE.']
+    // (Their marks have words of their own, `lines`: these are for one that has none.)
+    case 'pencil': return ['(A PENCIL, SIX-SIDED. IT FITS A REEL.)']
+    case 'page': return ['(A PAGE OF A CHRONICLE, WRITTEN IN THE GRAND MANNER.)']
+    case 'trackBoots': return ['(A STRIP OF TAPE, WOUND ON A TWIG. ON IT: FIVE PAIRS OF BOOTS, RUNNING. ONE PAIR IS VERY LARGE.)']
+    case 'trackEngine': return ['(A STRIP OF TAPE, FROM A GLOVE BOX. ON IT: A VAN, FLAT OUT, AND A MAN SAYING: TRUST ME.)']
+    case 'trackSteel': return ['(A STRIP OF TAPE WITH A NICK IN IT. ON IT: TWO SWORDS. NEITHER OF THEM SOUNDS TIRED.)']
+    case 'trackVoice': return ['(ELEVEN SECONDS, VERY FAINT. A WOMAN, OUT OF BREATH: IS THAT ALL YOU HAVE?)']
     case 'artHop': return ['YOU LEARNED HOP!', 'PRESS {B} TO HOP CLEAR OF A FOE, STILL FACING IT. NO BLOW REACHES YOU IN THE AIR.', 'PRESS {A} IN THE HOP AND YOU SPRING BACK IN WITH A CUT. THE CHAIN OF CUTS GOES ON THROUGH IT.', 'THE HOP SITS ON {B} WITH YOUR ITEMS: {CYCLE} SWAPS.']
   }
 }
@@ -536,18 +555,19 @@ export function grant(s: GameState, item: ItemId) {
     case 'stomp': inv.stomp = true; break
     case 'bigBag': inv.bigBag = true; inv.bombBag = true; inv.bombs = 20; if (!inv.selected) inv.selected = 'bombs'; break
     case 'shroom': inv.shrooms = Math.min(3, inv.shrooms + 1); break
-    case 'waffle': case 'tube': case 'walkie': case 'hat': break
+    case 'waffle': case 'tube': case 'walkie': case 'hat': case 'pencil': case 'page':
+    case 'trackBoots': case 'trackEngine': case 'trackSteel': case 'trackVoice': break
     case 'artHop': learnArt(s, artOfItem(item)!); break
   }
   setFlag(s, `item:${item}`)
 }
 
-/** Grant with the item-get pose and text. */
-export function acquire(c: Ctx, item: ItemId) {
+/** Grant with the item-get pose and text (`lines`: in place of the item's own, `itemText`). */
+export function acquire(c: Ctx, item: ItemId, lines?: string[]) {
   const s = c.s
   grant(s, item)
   s.mode = 'get'
-  s.get = { item, t: 0, text: itemText(s, item) }
+  s.get = { item, t: 0, text: lines ?? itemText(s, item) }
   const h = s.hero
   h.act = 'get'
   h.actT = 0

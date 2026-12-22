@@ -8,6 +8,7 @@ import { STATS, spawnEnemy } from './spawn'
 import { stepTrek } from './day'
 import { deepseek, gemini, llama, mistral } from './bosses'
 import { roundEcho } from './echo'
+import { brainOf } from './foeBrain'
 import { stepWildFoe, wildFoeHarmless } from './wildFoes'
 import { BIG, type Ctx, hurtHero, hitEnemy, toughOpen } from './combat'
 import { cellRect, lineClear, moveCircle, type MoveMode } from './map'
@@ -180,14 +181,14 @@ export function stepEnemy(c: Ctx, e: Enemy, dt: number) {
     case 'mistral': mistral(c, e, dt); break
     case 'deepseek': deepseek(c, e, dt); break
     case 'gemini': gemini(c, e, dt); break
-    default: stepWildFoe(c, e, dt); break
+    default: { const b = brainOf(e.kind); if (b) b.step(c, e, dt); else stepWildFoe(c, e, dt) }
   }
   contact(c, e)
 }
 
 function contact(c: Ctx, e: Enemy) {
   if (e.dead || e.stun > 0) return
-  if (wildFoeHarmless(e)) return
+  if (wildFoeHarmless(e) || brainOf(e.kind)?.harmless?.(e, c.s)) return
   const st = STATS[e.kind]
   const h = c.s.hero
   const harmless = (e.kind === 'king' && (e.ai.mode === 'down' || e.ai.mode === 'rise')) ||

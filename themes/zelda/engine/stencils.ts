@@ -5,6 +5,7 @@
  */
 import type { Enemy } from '../types'
 import { angleDiff } from './util'
+import { brainOf } from './foeBrain'
 import { wildFoeStencils } from './wildFoes'
 
 export type StencilShape =
@@ -41,4 +42,4 @@ export function inStencil(s: StencilShape, x: number, y: number): boolean {
 }
 
 /** The stencils a foe shows now. */
-export const stencilsOf = (e: Enemy): Stencil[] => (e.dead ? [] : wildFoeStencils(e))
+export const stencilsOf = (e: Enemy): Stencil[] => (e.dead ? [] : brainOf(e.kind)?.stencils?.(e) ?? wildFoeStencils(e))

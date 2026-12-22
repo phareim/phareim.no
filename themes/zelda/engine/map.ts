@@ -4,7 +4,7 @@
  * it; `loadMap` builds the mutable MapState for the current progress.
  */
 import type {
-  Cond, EntDef, ExitSpot, GameState, MapDef, MapState, Rect, Spot, TileChar, ViewSide, Warp, World, Enemy, Npc, Pickup,
+  Cond, Decal, EntDef, ExitSpot, GameState, MapDef, MapState, Rect, Spot, TapeDef, TileChar, ViewSide, Warp, World, Enemy, Npc, Pickup,
 } from '../types'
 import { HERO_R, TOUGH } from '../types'
 import { TILE_INFO, blockUp, isTileChar, isViewBlock } from '../world/tiles'
@@ -24,6 +24,9 @@ export interface WaitingWarpGroup {
   when: Cond
   warps: Array<Required<Omit<Warp, 'when'>> & Pick<Warp, 'when'>>
 }
+
+/** A spool or a deck on its tile (solid: the tile is `Z`), and the ground drawn under it. */
+export interface PostAt { idx: number; x: number; y: number; ent: Extract<EntDef, { t: 'spool' | 'deck' }>; ground: TileChar }
 
 export interface MapInfo {
   def: MapDef
@@ -49,6 +52,8 @@ export interface MapInfo {
   plates: Map<number, string>
   /** Pot stands (`stand` marks): their tiles. */
   stands: number[]
+  /** Spools and decks, by tile index. */
+  posts: Map<number, PostAt>
   /** Letter stones: tile index → letter. */
   glyphs: Map<number, string>
   /** Levers: tile index → the flag a hit sets. */
@@ -120,7 +125,7 @@ function buildInfo(def: MapDef): MapInfo {
     marks,
     entries: { ...(def.entries ?? {}) },
     warps: (def.warps ?? []).map(wp => ({ w: 1, h: 1, ...wp })),
-    chests: new Map(), chestList: [], signs: new Map(), exits: new Map(), exitLines: new Map(), gates: [], plates: new Map(), stands: [],
+    chests: new Map(), chestList: [], signs: new Map(), exits: new Map(), exitLines: new Map(), gates: [], plates: new Map(), stands: [], posts: new Map(),
     glyphs: new Map(), levers: new Map(), blocks: new Map(),
     cw, ch: chh, cols: Math.ceil(w / cw), rows: Math.ceil(h / chh), heads: new Map(),
   }
@@ -143,6 +148,7 @@ function buildInfo(def: MapDef): MapInfo {
     else if (e.t === 'glyph') info.glyphs.set(idx, e.ch)
     else if (e.t === 'lever') info.levers.set(idx, e.flag)
     else if (e.t === 'stand') info.stands.push(idx)
+    else if (e.t === 'spool' || e.t === 'deck') { info.posts.set(idx, { idx, x: m.x + 0.5, y: m.y + 0.5, ent: e, ground: base[idx]! }); base[idx] = 'Z' }
     else if (e.t === 'gate') info.gates.push({ id: `${def.id}.${m.x},${m.y}`, tiles: ownRun(info, floodRun(base, w, h, idx, 'X'), cell), cell, ...(e.trap ? { open: { clear: true }, trap: true } : { open: e.open, ...(e.latch ? { latch: e.latch } : {}) }) })
   }
   // A trap gate is its own room's: one in the doorway beyond the rim, touching it, is another gate.
@@ -296,8 +302,10 @@ export function loadMap(world: World, s: GameState, id: string): MapState {
   }
   if (s.session) for (let i = 0; i < tiles.length; i++) if (tiles[i] === '¤') tiles[i] = '.'
   for (const g of info.gates) if (flag(`gate:${g.id}`)) for (const i of g.tiles) tiles[i] = '.'
-  // Floor a flag has laid (`MapDef.stamps`).
+  // Floor a flag has laid (`MapDef.stamps`), and the tapes that are taut (`MapDef.tapes`).
   for (const st of info.def.stamps ?? []) if (flag(st.flag)) for (const i of st.at) tiles[i] = st.ch
+  const taut = info.def.tapes?.map(t => tapeTaut(s, t))
+  info.def.tapes?.forEach((t, k) => { for (const i of t.at) tiles[i] = taut![k] ? TAPE : 'O' })
   for (const c of info.chestList) if (c.appear) tiles[c.idx] = flag(`appear:${c.id}`) ? '$' : '.'
   // A warp that waits (`when`) is floor until its condition holds, read live as the map loads.
   for (const w of info.warps) if (w.when && !condMet(s, world, w.when, -1)) tiles[w.y * info.w + w.x] = '.'
@@ -317,20 +325,19 @@ export function loadMap(world: World, s: GameState, id: string): MapState {
     const cx = m.x + 0.5
     const cy = m.y + 0.5
     if (e.t === 'enemy') {
-      if (e.once && flag(e.once)) continue
+      if ((e.once && flag(e.once)) || (e.hide && condMet(s, world, e.hide, -1))) continue
       const foe = spawnEnemy(`${id}:${m.x},${m.y}`, e.kind, cx, cy, e.dir ?? 'down', cellIndex(info, cx, cy), e.once, e.carries)
       if (e.calm) foe.calm = true
       if (e.tough && (e.kind === 'sentry' || e.kind === 'hound')) { foe.tough = true; foe.hp = foe.maxHp = TOUGH.hp[e.kind] }
       if (e.first !== undefined) foe.first = e.first
       enemies.push(foe)
     } else if (e.t === 'npc') {
-      if (e.hide && condMet(s, world, e.hide, -1)) continue
-      npcs.push({
-        id: e.id, look: e.look, x: cx, y: cy, dir: e.dir ?? 'down', home: { x: cx, y: cy }, wander: !!e.wander, t: 0, vx: 0, vy: 0,
-      })
+      // (Somebody of Side B is a ghost, never one of the people: `ghosts.ts`.)
+      if (e.ghost || (e.hide && condMet(s, world, e.hide, -1))) continue
+      npcs.push(npcAt(m))
     } else if (e.t === 'item') {
       if (flag(`took:${e.id}`)) continue
-      pickups.push({ id: e.id, item: e.item, x: cx, y: cy, appear: e.appear, hidden: !!e.appear, ...(e.atFall ? { atFall: true } : {}) })
+      pickups.push({ id: e.id, item: e.item, x: cx, y: cy, appear: e.appear, hidden: !!e.appear, ...(e.atFall ? { atFall: true } : {}), ...(e.lines ? { lines: e.lines } : {}) })
     } else if (e.t === 'shop') {
       if (e.once && flag(`took:${e.id}`)) continue
       pickups.push({ id: e.id, item: e.item, x: cx, y: cy, shop: { price: e.price, once: !!e.once }, hidden: false })
@@ -348,7 +355,35 @@ export function loadMap(world: World, s: GameState, id: string): MapState {
     crystalAll: info.def.crystal ? (flag(`crystal:${info.def.crystal}`) ? 'cyan' : 'pink') : undefined,
     spell: '', spellTiles: [], onGlyph: -1, ring: info.def.keyring ?? 'shrine',
     ...(info.def.kind === 'side' ? { side: true as const } : {}),
+    laid: s.flagsVersion ?? 0, ...(taut ? { taut } : {}),
   }
+}
+
+/** The floor a taut tape is. */
+export const TAPE: TileChar = ','
+
+/** Is this length of tape taut now? The flag says, and nothing else does. */
+export const tapeTaut = (s: GameState, t: Pick<TapeDef, 'flag' | 'invert'>) => has(s, t.flag) !== !!t.invert
+
+/** Somebody at their mark. */
+export function npcAt(m: MarkAt): Npc {
+  const e = m.ent as Extract<EntDef, { t: 'npc' }>
+  const x = m.x + 0.5
+  const y = m.y + 0.5
+  return { id: e.id, look: e.look, x, y, dir: e.dir ?? 'down', home: { x, y }, wander: !!e.wander, t: 0, vx: 0, vy: 0 }
+}
+
+const shownDecals = new WeakMap<Decal[], { key: string; list: Decal[] }>()
+/** The map's painted letters whose `when` holds. The same list until one comes or goes, so a painter may cache on it. */
+export function decalsShown(world: World, s: GameState): Decal[] | undefined {
+  const all = mapDef(world, s.map.id)?.decals
+  if (!all?.some(d => d.when)) return all
+  const on = all.filter(d => condMet(s, world, d.when, -1))
+  const key = on.map(d => all.indexOf(d)).join()
+  const was = shownDecals.get(all)
+  if (was?.key === key) return was.list
+  shownDecals.set(all, { key, list: on })
+  return on
 }
 
 // ---------------------------------------------------------------------------

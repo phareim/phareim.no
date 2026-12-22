@@ -27,6 +27,8 @@ import {
 // The side view's own movement, blade turns and roll (`side.ts`).
 import { inSideCut, SIDE, sideAim, sideCanRoll, sideLate, sideMove, sideRoll, sideShove, sideStartRoll, sideTick } from './side'
 import { stompPress } from './stomp'
+import { stepWind, useSpool } from './tapes'
+import { useDeck } from './ghosts'
 
 const CORNER_ASSIST = 0.34
 /** Stepping out of a door: one tile in this long (a touch slower than a walk). */
@@ -80,6 +82,11 @@ export function stepHero(c: Ctx, inp: Input, dt: number) {
   if (side) sideTick(c, inp, dt)
   // THE STOMP: a press in the air may be a dive instead of a cut (`stomp.ts`).
   if (side) inp = stompPress(c, inp, dt)
+  // At a spool with the pencil (`tapes.ts`): he stands still for it, and a blow takes his hand off it.
+  if (h.wind) {
+    if (h.knock) h.wind = null
+    else { stepWind(c, dt); return }
+  }
   if (h.knock) {
     // A shove (a shield, a gust) brings the hero down out of the air.
     if (h.air) { endMoves(h); h.act = 'idle' }
@@ -365,7 +372,7 @@ export function collect(c: Ctx) {
     if (Math.hypot(p.x - h.x, p.y - h.y) < HERO_R + 0.45) {
       m.pickups.splice(i, 1)
       setFlag(s, `took:${p.id}`)
-      acquire(c, p.item)
+      acquire(c, p.item, p.lines)
       return
     }
   }
@@ -406,6 +413,8 @@ function useThing(c: Ctx, a: AThing) {
       return
     }
     case 'words': openDialog(c, a.lines, null); return
+    case 'deck': useDeck(c, a.deck); return
+    case 'spool': useSpool(c, a.idx, a.spool); return
     case 'psi': psiPush(c, a.tx, a.ty, h.dir); return
     case 'lever': throwLever(c, a.tx, a.ty); return
     case 'part': hitPuzzle(c, a.tx, a.ty, a.t); return

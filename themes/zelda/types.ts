@@ -339,8 +339,12 @@ export type ItemId =
   | 'hat' // the troll's hat
   // The art (`engine/moves.ts`), for the B button
   | 'artHop' // the Keeper
-  | 'echo' // THE ECHO: B leaves one (`engine/echo.ts`)
+  | 'echo' // THE DICTAPHONE: B leaves a take of the hero (`engine/echo.ts`; `echo` is its name in the code only)
   | 'stomp' // THE STOMP: A in the air of a side map comes down hard (`engine/stomp.ts`)
+  // The Paperwood (`world/paperwood.ts`): all of them are only a flag, `item:<id>`, and never in B's slot
+  | 'pencil' // winds a spool (`engine/tapes.ts`)
+  | 'page' // one of the five pages of Folio's chronicle (which one: `took:pw.page1` … `took:pw.page5`)
+  | 'trackBoots' | 'trackEngine' | 'trackSteel' | 'trackVoice' // the four tracks of the last fight's tape
 
 /** What B can hold: a thing (`B_ITEMS`) or an art (`ARTS`). */
 export type UseItem = ToolId | ArtId
@@ -356,7 +360,7 @@ const B_TOOLS = [
   { id: 'hook', name: 'HOOK', icon: 'item_hook', owned: (inv: Inventory) => inv.hook },
   { id: 'disc', name: 'DISC', icon: 'item_disc', owned: (inv: Inventory) => inv.disc },
   { id: 'bombs', name: 'BOMBS', icon: 'item_bombbag', owned: (inv: Inventory) => inv.bombBag },
-  { id: 'echo', name: 'ECHO', icon: 'item_echo', owned: (inv: Inventory) => !!inv.echo },
+  { id: 'echo', name: 'DICTAPHONE', icon: 'item_echo', owned: (inv: Inventory) => !!inv.echo },
 ] as const satisfies readonly BItem[]
 
 /** Everything B can hold, in the cycle's order: the things, then the arts. What `useItems`, a save and the HUD read. */
@@ -373,7 +377,7 @@ export const B_WORDS: Readonly<Record<UseItem, { name: string; does: string }> &
   disc: { name: 'THE DISC', does: 'COMES BACK. STUNS WHAT IT HITS.' },
   bombs: { name: 'BOMBS', does: 'OPEN CRACKED WALLS. MIND YOUR FEET.' },
   hop: { name: 'THE HOP', does: 'A SHORT JUMP. NOTHING LANDS ON YOU IN THE AIR.' },
-  echo: { name: 'THE ECHO', does: 'LEAVES ONE OF YOU. WHEN YOU CUT, IT CUTS.' },
+  echo: { name: 'THE DICTAPHONE', does: 'A TAKE OF YOU. WHEN YOU CUT, IT CUTS.' },
 }
 
 /**
@@ -389,6 +393,8 @@ export interface TerrainDef {
 
 /** Seconds a room with pot stands holds no pot before its stands get theirs back. */
 export const STAND_WAIT = 1.2
+/** Winding a spool with the pencil (s). */
+export const WIND_TIME = 0.6
 // ---------------------------------------------------------------------------
 // Authored world
 // ---------------------------------------------------------------------------
@@ -397,7 +403,7 @@ export const STAND_WAIT = 1.2
 export type MapKind = 'overworld' | 'dungeon' | 'interior' | 'side'
 /** Cut into camera rooms that are entered one at a time (scrolling, room activation, foes kept in, checkpoints). */
 export const roomed = (kind: MapKind) => kind === 'dungeon' || kind === 'side'
-export type TrackId = 'title' | 'overworld' | 'village' | 'beach' | 'dungeon' | 'boss' | 'indoor' | 'ending' | 'forest' | 'lab' | 'static'
+export type TrackId = 'title' | 'overworld' | 'village' | 'beach' | 'dungeon' | 'boss' | 'indoor' | 'ending' | 'forest' | 'lab' | 'static' | 'paperwood'
 
 export type EnemyKind =
   | 'blob' // slow hopping slime
@@ -419,6 +425,11 @@ export type EnemyKind =
   | 'gemini' // boss: one of the twins; both must fall close together
   // The wild ones (`engine/wildFoes.ts`)
   | 'crab' | 'wisp' | 'wraith' | 'boar' | 'toad' | 'glitch' | 'coil' | 'floater'
+  // The Paperwood's (`engine/foes/`: each has its brain, a `FoeBrain`, in a file there, and comes with the lazy chunk)
+  | 'silverfish' | 'crane' | 'tapeworm' | 'hiss' | 'paperguard'
+  | 'bert' // miniboss: four masks and one sword
+  | 'whisper' // boss: it has no eyes, and it hears things in the quiet
+  | 'overdub' // the last boss: a man recorded over other men
 
 /**
  * The two sides of the view rule (`engine/map.ts`, `blockUp`): 'flat' every view of the classic drawing engine (the
@@ -454,6 +465,29 @@ export interface TalkBranch {
   ask?: TalkAsk
 }
 
+/** Somebody standing by a deck on Side B: `dx`, `dy` from the machine's own tile, in tiles. */
+export interface CastDef { look: NpcLook; dx: number; dy: number; dir?: Dir }
+
+/**
+ * A length of tape across a gap (`engine/tapes.ts`): the tiles `at` (indexes into the map's tiles, authored `O`) are
+ * ground while it is taut and the pit while it is slack. Taut while `flag` is set (while it is not, with `invert`);
+ * nothing else about it is kept.
+ */
+export interface TapeDef { flag: string; at: number[]; invert?: boolean }
+
+/**
+ * One picture of the ending: `picture` names it for the painter (`render/finale.ts`), `lines` are said under it, and it
+ * stands `hold` s at least when it has none (default 2). A step whose `when` does not hold as the ending begins is
+ * left out.
+ */
+export interface FinaleStep { picture: string; lines?: string[]; hold?: number; when?: Cond }
+/**
+ * An ending that is played over the world (`engine/finale.ts`). It starts by itself `wait` s (default 1.2) after `when`
+ * has come to hold with the hero in the camera room `cell` ('cx,cy'), and its last step sets `set`. Until that flag is
+ * there it starts again whenever the hero comes back to the room, so a tab closed in the middle loses nothing.
+ */
+export interface FinaleDef { cell: string; when: Cond; set: string; wait?: number; steps: FinaleStep[] }
+
 export interface TalkAsk {
   options: [string, string]
   replies: [string[], string[]]
@@ -469,17 +503,36 @@ export type EntDef =
     tough?: boolean
     /** Seconds before its first prowl step (default 0.4, set when its room is entered). */
     first?: number
+    /** Not there while this holds (asked as the map loads). */
+    hide?: Cond
   }
   | { t: 'chest'; id: string; item: ItemId; big?: boolean; appear?: Cond }
   /** Lies on the floor, one-time. `atFall`: it appears where the foe whose `once` flag it waits on fell. */
-  | { t: 'item'; id: string; item: ItemId; appear?: Cond; atFall?: boolean }
+  | {
+    t: 'item'; id: string; item: ItemId; appear?: Cond; atFall?: boolean
+    /** Spoken on picking it up, in place of the item's own words (`itemText`). */
+    lines?: string[]
+  }
   | {
     t: 'npc'; id: string; look: NpcLook; dir?: Dir; talk: TalkBranch[]; wander?: boolean
     /** Not there while this holds (checked on load and after every talk). */
     hide?: Cond
     /** Joins the hero as a follower once `hide` holds after a talk (Luna). */
     join?: boolean
+    /** Somebody who was here then (`engine/ghosts.ts`): seen on Side B only, never in the way, never talks (`talk: []`). */
+    ghost?: true
   }
+  /**
+   * A tape machine (solid). On Side A a press of A reads `a`: what it is, now. On Side B its `cast` stand round it,
+   * in one phosphor colour, and A plays `b`: what happened here, then; that sets `deck.<id>`, and `set` with it.
+   * Until `when` holds it does not play: nobody stands there, and both sides read `a`. Ids are one name in the world.
+   */
+  | { t: 'deck'; id: string; a: string[]; b: string[]; cast?: CastDef[]; when?: Cond; set?: string }
+  /**
+   * A reel on a post (solid) with a six-sided hole in it. With the pencil, A winds it (`WIND_TIME`) and sets `flag`,
+   * for good; with `toggle` a wound one runs out again. What it holds taut: `MapDef.tapes` of the same flag.
+   */
+  | { t: 'spool'; flag: string; toggle?: true }
   /** Read facing it (tile 'S'); `alt` is read instead while its condition holds. */
   | { t: 'sign'; lines: string[]; alt?: { when: Cond; lines: string[] } }
   | { t: 'shop'; id: string; item: ItemId; price: number; once?: boolean }
@@ -509,6 +562,10 @@ export type EntDef =
   | ExitDef
 
 export type NpcLook = 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 'petter' | 'luna' | 'mossa' | 'dusty' | 'toby' | 'max' | 'owl' | 'troll' | 'hippie' | 'smoker' | 'guitar' | 'sleeper' | 'twirler' | 'bonfire' | 'guard' | 'barmaid' | 'tree'
+  // The Paperwood: the three heads, the bridge, the folk of folded paper, Folio and his cat
+  | 'headErase' | 'headRecord' | 'headPlay' | 'bridge' | 'papersoldier' | 'paperboat' | 'folio' | 'stamp'
+  // Forty years ago: Alma, Mossa at nineteen, Bo at thirty, Lord Overdub; and Bert, sitting, after
+  | 'alma' | 'mossa19' | 'driver' | 'overdub' | 'bert'
 
 /**
  * Where an exit leads: another theme on phareim.no (`?theme=<id>`), the
@@ -572,6 +629,8 @@ export interface Decal {
   /** Size step of the lettering: 1 small, 2 (default), 3 large. The classic view reads it as the 5×7 font's pixel scale. */
   scale?: 1 | 2 | 3
   align?: 'left' | 'center'
+  /** Painted only while this holds; read live (`decalsShown`, `engine/map.ts`). */
+  when?: Cond
 }
 
 export interface Mark {
@@ -605,6 +664,8 @@ export interface CellDef {
   mood?: 'static'
   /** Scripted beats: the first time the hero is in this room while `when` holds, the lines play and `set` is set. */
   events?: Array<{ when?: Cond; lines: string[]; who?: string; set: string }>
+  /** Until this flag is set the wood's music has no voice here (`music.ts`): a room fought in near silence. */
+  hush?: string
   /** Once this flag is set, the room's own `track` (a boss's) is over: the map's plays here again. */
   calm?: string
   /** Walking into this room from the south makes this entry of the map the continue point (a stair of its own). */
@@ -628,6 +689,15 @@ export interface Prop {
   /** Drawn only while this holds (the Gate after it shuts). */
   when?: Cond
 }
+
+/**
+ * Sounds the far maps' foes and rooms ask for (`GameEvent` 'sound'; recipes in `audio.ts`): paper crumpled and paper
+ * folded sharp, loose tape running, a typewriter's key, a mask changed, a burst of static, the red button, two blades
+ * far off, shelves letting go.
+ */
+export type PaperSound = 'crumple' | 'fold' | 'tapeRun' | 'typing' | 'mask' | 'static' | 'record' | 'blades' | 'shelves'
+
+export type MapLook = 'lab' | 'wild' | 'paper' | 'understory'
 
 export interface MapDef {
   id: string
@@ -661,8 +731,8 @@ export interface MapDef {
    * flag `bigkey:<ring>`.
    */
   keyring?: string
-  /** The painter's palette: Project Horizon's labs, the deep Wildwood. */
-  look?: 'lab' | 'wild'
+  /** The painter's palette: Project Horizon's labs, the deep Wildwood, the Paperwood, and what lies under it. */
+  look?: MapLook
   /** Crystal switches of every map in this group share one state (a flag), across rooms and floors. */
   crystal?: string
   /** Pits drop to this map (same size) at the same spot instead of hurting. */
@@ -686,9 +756,13 @@ export interface MapDef {
   physics?: boolean
   /**
    * Floor that is not there at the start: with `flag` set, the tiles `at` (indexes into the map's tiles) are `ch`.
-   * Laid on every load; whoever sets the flag in play writes the tiles and bumps `MapState.version`.
+   * Laid on every load, and the moment the flag is set in play (`engine/tapes.ts`).
    */
   stamps?: { flag: string; at: number[]; ch: TileChar }[]
+  /** Lengths of tape over the map's pits: ground while they are taut. */
+  tapes?: TapeDef[]
+  /** The ending that is played here. */
+  finale?: FinaleDef
 }
 
 export interface AreaIntro {
@@ -708,9 +782,10 @@ export interface World {
   /**
    * Where each outdoor map lies on the one grid of the world (`docs/worlds/atlas.md`): the tile its top-left
    * corner is on. Walking off a map's edge where the ground is open carries the hero into the map that holds the
-   * next tile, at the same place along the edge.
+   * next tile, at the same place along the edge. A far land (`world/dungeons.ts`) has its size here too, so that the
+   * MAP page can lay it in fog before the map itself has come.
    */
-  atlas?: Record<string, { x: number; y: number }>
+  atlas?: Record<string, { x: number; y: number; far?: { w: number; h: number } }>
   /**
    * Where a save made on a map the world no longer has continues (the parked lands, the generated frontier's `fr:`
    * regions), or null to fall back to the start.
@@ -753,6 +828,11 @@ export interface Enemy {
   tough?: boolean
   /** The mark's `first`: seconds to its first prowl step when its room is entered. */
   first?: number
+  /**
+   * What a brain keeps beside `ai`'s numbers and words (a take of the hero's steps, a list of masks): gone when the foe
+   * is reset. A brain's own; nothing else reads it but that foe's painter.
+   */
+  mind?: Record<string, unknown>
   /** Spawn point, for respawning on room re-entry. */
   home: Vec
   dead: boolean
@@ -861,6 +941,18 @@ export interface Npc {
   vy: number
 }
 
+/** Somebody seen on Side B (`engine/ghosts.ts`): a picture where they stood then. `pose`: which, for the painter (none: standing). */
+export interface Ghost { id: string; look: NpcLook; x: number; y: number; dir: Dir; pose?: string }
+
+/**
+ * The past in a fight's room, on a clock (`engine/ghosts.ts`): each track is one of them, where they are at each of its
+ * times; between two they walk in a straight line. The reel is `loop` s long and starts over. It runs on both sides,
+ * and is seen on Side B.
+ */
+export interface GhostKey { t: number; x: number; y: number; dir: Dir; pose?: string }
+export interface GhostTrack { id: string; look: NpcLook; keys: GhostKey[] }
+export interface GhostReel { t: number; loop: number; tracks: GhostTrack[] }
+
 /** An exit as the renderer sees it (tile centre). */
 export interface ExitSpot {
   id: string
@@ -885,6 +977,8 @@ export interface Pickup {
   hidden: boolean
   /** Appears where the foe it waits on fell (the item mark's `atFall`). */
   atFall?: boolean
+  /** The item mark's own words. */
+  lines?: string[]
 }
 
 export interface MapState {
@@ -924,6 +1018,14 @@ export interface MapState {
   onGlyph: number
   /** MapDef.keyring, resolved. */
   ring: string
+  /** `GameState.flagsVersion` the map's stamps, tapes and people were last set out for (`engine/tapes.ts`). */
+  laid?: number
+  /** Which of `MapDef.tapes` are taut on the floor as it lies now. */
+  taut?: boolean[]
+  /** Seconds the map's ending has been due (`FinaleDef.wait`). */
+  due?: number
+  /** The past in the room, on a clock (`startReel`, `engine/ghosts.ts`). */
+  reel?: GhostReel | null
   /** Seconds the hero's room has held no pot at all (pot stands, `engine/objects.ts`). */
   standT?: number
   /** `MapDef.terrain`: the height of every tile, the ground's level, the hero's standing level. */
@@ -1071,6 +1173,8 @@ export interface Hero {
   edge?: boolean
   /** On a side map: vertical speed, footing, ladder, the way back from a fall (`engine/side.ts`). */
   side?: SideHero
+  /** Winding the spool on tile `idx` (`engine/tapes.ts`): seconds in, of `WIND_TIME`. The hero stands still; a blow ends it. */
+  wind?: null | { t: number; idx: number }
 }
 
 export interface Inventory {
@@ -1085,7 +1189,7 @@ export interface Inventory {
   selected: UseItem | null
   prism: boolean
   hook: boolean
-  /** THE ECHO. */
+  /** THE DICTAPHONE. */
   echo: boolean
   /** The Arc Blade (the sword, upgraded). */
   arc: boolean
@@ -1138,7 +1242,8 @@ export interface Follower {
 }
 
 /** 'exit' is terminal like 'won': the screen stays dark and the shell navigates away. */
-export type Mode = 'play' | 'scroll' | 'warp' | 'dialog' | 'get' | 'dying' | 'won' | 'exit'
+/** 'finale': the ending's pictures (`engine/finale.ts`); play goes on where it was. */
+export type Mode = 'play' | 'scroll' | 'warp' | 'dialog' | 'get' | 'dying' | 'won' | 'exit' | 'finale'
 
 export interface Dialog {
   lines: string[]
@@ -1191,6 +1296,8 @@ export interface GameState {
   dialog: Dialog | null
   get: null | { item: ItemId; t: number; text: string[] }
   dying: null | { t: number }
+  /** The ending under way (mode 'finale'): the steps that hold, the one shown, seconds into it. Its words are `dialog`. */
+  finale?: null | { set: string; steps: FinaleStep[]; at: number; t: number }
   /**
    * The wounds a hurt boss keeps while the hero steps out of its map and back (`enterMap`): hit points by enemy id. A death clears it (`respawn`); never saved.
    */
@@ -1293,6 +1400,16 @@ export type GameEvent =
   | { type: 'chest'; x: number; y: number }
   | { type: 'itemGet'; item: ItemId }
   | { type: 'secret' }
+  /** A spool: the pencil is in and turning, then wound (`taut`), or run out again (`taut` false). */
+  | { type: 'wind'; x: number; y: number }
+  | { type: 'wound'; x: number; y: number; flag: string; taut: boolean }
+  /** A length of tape has gone taut or slack, at its middle. */
+  | { type: 'tape'; x: number; y: number; taut: boolean }
+  /** A deck was used: read on Side A, played on Side B (`first`: for the first time). */
+  | { type: 'deck'; id: string; side: ViewSide; first?: true }
+  /** The ending: a picture of it comes up; `picture` null when it is over. */
+  | { type: 'sound'; name: PaperSound }
+  | { type: 'finale'; picture: string | null }
   | { type: 'unlock'; x: number; y: number }
   /** A gate opened; with `shut`, a trap gate came down. */
   | { type: 'gate'; x: number; y: number; shut?: boolean }

@@ -1,5 +1,5 @@
 /**
- * THE ECHO (docs/games/neon-shrine.md, "The Echo"): B leaves a copy of the hero where
+ * THE DICTAPHONE, id `echo` (docs/games/neon-shrine.md, "The Echo"): B leaves a copy of the hero where
  * the hero stands, facing the way they faced.
  *
  * - One at a time: B again moves it. It is gone when the hero leaves the room, dies or warps, when something solid
