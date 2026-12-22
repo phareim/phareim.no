@@ -7,13 +7,13 @@
 //
 // outDir: tmp/shrine-review/map-sheets by default. Without names, all of them:
 //   <screen>-<dress>-<case>.png and …-2x.png   one page, at true size (an image px a CSS px) and at twice that.
-//       390 × 844 touch in both dresses over the cases below; Seter Fell half walked at 360 × 640, 375 × 667,
+//       390 × 844 touch in both dresses over the cases below; the Paperwood half walked at 360 × 640, 375 × 667,
 //       844 × 390, 667 × 375 (touch) and 1280 × 800 (keys) in both dresses, and the coast at the wide two.
 //   world.png                                  the world's chart alone, four times its size: only the coast seen,
-//       four lands walked into, all of them, and at night; both dresses.
+//       the Paperwood walked into, all of them, and at night; both dresses.
 //   layout.json                                what the layout made of each page: the grid, the boxes, what gave way.
 // The scene behind the veil is a picture of the game where BACKDROPS=<dir> (tmp/shrine-review/shots by default)
-// has one, else a flat dusk. The touch deck is drawn as plain boxes where it stands in the real shell (DECK below,
+// has a paperwood.png, else a flat dusk. The touch deck is drawn as plain boxes where it stands in the real shell (DECK below,
 // measured there).
 // CHROME_BIN=<path> draws with another browser than chromium-browser.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -27,7 +27,7 @@ const esbuild = require('esbuild')
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const [outArg, only] = process.argv.slice(2)
 const out = resolve(outArg ?? join(repo, 'tmp/shrine-review/map-sheets'))
-const backdrop = join(resolve(process.env.BACKDROPS ?? join(repo, 'tmp/shrine-review/shots')), 'life-390-iso-noon-seterfell-the-big-seter.png')
+const backdrop = join(resolve(process.env.BACKDROPS ?? join(repo, 'tmp/shrine-review/shots')), 'paperwood.png')
 mkdirSync(out, { recursive: true })
 
 /** The paused deck's buttons on the MAP page in the real shell, CSS px [x, y, w, h], by screen and dress. */
@@ -41,29 +41,24 @@ const DECK = {
 
 // [case, map, from entry, to entry (the walk), how, extra]
 const CASES = {
-  'fell-arrived': ['seterfell', 'gate-fell', 'ridge', 'arrived'],
-  'fell-half': ['seterfell', 'gate-fell', 'ridge', 'half'],
-  'fell-full': ['seterfell', 'gate-fell', 'ridge', 'full'],
+  'wood-arrived': ['paperwood', 'gate-fell', 'camp', 'arrived'],
+  'wood-half': ['paperwood', 'gate-fell', 'camp', 'half'],
+  'wood-full': ['paperwood', 'gate-fell', 'camp', 'full'],
   coast: ['overworld', 'start', 'shrine', 'half'],
-  stillsand: ['stillsand', 'gate-sand', 'bed', 'half'],
-  lumenby: ['lumenby', 'gate-quarry', 'hill', 'half', { signs: [1, 2, 4] }],
-  'fogstage-names': ['fogstage', 'gate-fog', 'mast', 'full'],
-  'fjord-night': ['yulefjord', 'ferry', 'farshore', 'half', { day: 230 }],
-  'fjord-before-prism': ['yulefjord', 'ferry', 'farshore', 'half', { day: null }],
+  wildwood: ['wildwood', 'town', 'compound', 'half'],
+  'coast-night': ['overworld', 'start', 'shrine', 'half', { day: 230 }],
+  'before-prism': ['overworld', 'start', 'shrine', 'half', { day: null }],
   'before-blade': ['overworld', 'start', 'shrine', 'half', { sword: false }],
-  underglow2: ['underglow2', 'up', 'down', 'half'],
   shrine: ['shrine', 'start', null, 'half'],
-  'inside-fellcave': ['fellcave', 'door', null, 'half'],
   'inside-home': ['home', 'door', null, 'half'],
-  sporelight: ['sporelight', 'gate-spore', 'well', 'half'],
 }
 
 const PAGES = []
 const page = (w, h, dpr, dress, name, keys = false) => PAGES.push({ id: `${w}x${h}-${dress === 'iso' ? 'iso' : '8bit'}-${name}`, w, h, dpr, dress, name, keys })
-for (const name of Object.keys(CASES)) if (name !== 'sporelight') page(390, 844, 2, 'iso', name)
-for (const name of ['fell-half', 'coast', 'sporelight']) page(390, 844, 2, 'classic', name)
+for (const name of Object.keys(CASES)) page(390, 844, 2, 'iso', name)
+for (const name of ['wood-half', 'coast', 'wildwood']) page(390, 844, 2, 'classic', name)
 for (const [w, h, dpr, keys] of [[360, 640, 2], [375, 667, 2], [844, 390, 2], [667, 375, 2], [1280, 800, 1, true]]) {
-  for (const dress of ['iso', 'classic']) page(w, h, dpr, dress, 'fell-half', keys)
+  for (const dress of ['iso', 'classic']) page(w, h, dpr, dress, 'wood-half', keys)
 }
 for (const [w, h, dpr, keys] of [[844, 390, 2], [1280, 800, 1, true]]) for (const dress of ['iso', 'classic']) page(w, h, dpr, dress, 'coast', keys)
 
@@ -171,11 +166,9 @@ function visit(name) {
       info.chestList.forEach((c, n) => { if (n % 2) s.flags['chest:' + c.id] = true })
     }
   }
-  for (const n of extra.signs ?? []) s.flags['q.lumenby.sign' + n] = true
   // The rest of the world: some of it walked before (more where the save is far along).
   if (s.inv.sword && how !== 'arrived') {
-    const lands = how === 'full' ? Object.keys(WORLD.atlas) : ['seterfell', 'sporelight', 'lumenby']
-    for (const id of ['overworld', 'wildwood', ...lands]) {
+    for (const id of Object.keys(WORLD.atlas)) {
       if (id === map) continue
       s.flags['seen:' + id] = true
       if (how === 'full') seeAll(s, id)
@@ -260,8 +253,8 @@ async function main() {
   if (q.get('sheet') === 'world') {
     let y = 8
     const states = [
-      ['only the coast seen', 'seterfell-no', []],
-      ['four lands walked into', 'four', ['wildwood', 'seterfell', 'sporelight', 'lumenby']],
+      ['only the coast seen', 'coast', []],
+      ['the Paperwood walked into', 'some', ['wildwood', 'paperwood']],
       ['all of them', 'all', Object.keys(WORLD.atlas)],
       ['all of them, at night', 'night', Object.keys(WORLD.atlas)],
     ]
@@ -273,13 +266,13 @@ async function main() {
         s.flags = {}
         s.exploreAt = undefined
         s.inv.sword = true
-        const where = how === 'seterfell-no' ? ['overworld', 'start'] : ['seterfell', 'gate-fell']
+        const where = how === 'coast' ? ['overworld', 'start'] : ['paperwood', 'gate-fell']
         enterMap(WORLD, s, where[0], where[1], [])
         s.daytime = how === 'night' ? 230 : 580
         s.dialog = null
         s.mode = 'play'
-        if (how !== 'seterfell-no') for (const id of lands) { s.flags['seen:' + id] = true; if (how === 'four') seeSome(s, id, 4); else seeAll(s, id) }
-        seeSome(s, 'overworld', how === 'seterfell-no' ? 2 : 6)
+        if (how !== 'coast') for (const id of lands) { s.flags['seen:' + id] = true; if (how === 'some') seeSome(s, id, 4); else seeAll(s, id) }
+        seeSome(s, 'overworld', how === 'coast' ? 2 : 6)
         if (how === 'all' || how === 'night') seeAll(s, 'overworld')
         const p = { w: 390, h: 844, dpr: 2, dress, keys: false }
         const r = paint(p, s, null)

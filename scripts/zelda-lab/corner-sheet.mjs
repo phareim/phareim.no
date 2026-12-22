@@ -10,9 +10,6 @@
 //              from an entry), half walked (a walk between two entries) and fully walked, each at true size on a
 //              bright and on a dark ground and at 4x (1 L = 8 px)
 //   states     every state the painter takes, at 4x
-//   backdrop   the object at true size over real pictures of the game, where `cornerLayout` puts it on
-//              390 × 844 and 844 × 390 (the pictures: BACKDROPS=<dir>, tmp/shrine-review/shots by default; without
-//              them the sheet is left out)
 //   chart      each map whole, one px a tile in the corner's inks, seen all and seen from one entry (for
 //              judging the ink tables)
 // GHOST=0 draws the fog on the chart sheet without the ghost of the land under it, for comparison.
@@ -28,16 +25,12 @@ const esbuild = require('esbuild')
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const [outArg, only] = process.argv.slice(2)
 const out = resolve(outArg ?? join(repo, 'tmp/shrine-review/corner-sheets'))
-const backdrops = resolve(process.env.BACKDROPS ?? join(repo, 'tmp/shrine-review/shots'))
 mkdirSync(out, { recursive: true })
 
 // The maps a sheet each, with the walk: from one entry to another (null: the farthest tile that can be walked to).
 const MAPS = [
-  ['overworld', 'start', 'shrine'], ['wildwood', 'town', 'compound'], ['seterfell', 'gate-fell', 'ridge'],
-  ['yulefjord', 'ferry', 'farshore'], ['sporelight', 'gate-spore', 'well'], ['stillsand', 'gate-sand', 'bed'],
-  ['rerun', 'gate-lawns', 'marina'], ['lumenby', 'gate-quarry', 'hill'], ['fogstage', 'gate-fog', 'mast'],
-  ['shrine', 'start', null], ['lab1', 'start', 'down'], ['underglow1', 'up', 'down'], ['underglow2', 'up', 'down'],
-  ['underglow3', 'up', null], ['lab1b', 'up', null], ['deep1', 'start', 'up'], ['deep2', 'down', null], ['puzzlelab', 'start', null],
+  ['overworld', 'start', 'shrine'], ['wildwood', 'town', 'compound'], ['paperwood', 'gate-fell', 'camp'],
+  ['shrine', 'start', null], ['lab1', 'start', 'down'], ['lab1b', 'up', null], ['deep1', 'start', 'up'], ['deep2', 'down', null],
   ['seacave', 'door', null],
 ]
 
@@ -48,12 +41,11 @@ import { enterMap } from ${JSON.stringify(join(repo, 'themes/zelda/engine/game.t
 import { mapInfo, cellIndex, cellRect } from ${JSON.stringify(join(repo, 'themes/zelda/engine/map.ts'))}
 import { reveal, revealAround } from ${JSON.stringify(join(repo, 'themes/zelda/engine/explore.ts'))}
 import { TILE_INFO } from ${JSON.stringify(join(repo, 'themes/zelda/world/tiles.ts'))}
-import { CORNER_H, CORNER_W, areaTag, chartMarks, cornerLayout, cornerShape, landPasses, paintCorner, refusalTag } from ${JSON.stringify(join(repo, 'themes/zelda/render/corner.ts'))}
+import { CORNER_H, CORNER_W, areaTag, chartMarks, cornerShape, landPasses, paintCorner, refusalTag } from ${JSON.stringify(join(repo, 'themes/zelda/render/corner.ts'))}
 import { buildChart, chartLook } from ${JSON.stringify(join(repo, 'themes/zelda/render/worldMap.ts'))}
 
 const MAPS = ${JSON.stringify(MAPS)}
 const GHOST = ${process.env.GHOST !== '0'}
-const BACK = ${JSON.stringify('file://' + backdrops)}
 const q = new URLSearchParams(location.hash.slice(1))
 const sheet = q.get('sheet')
 const BRIGHT = '#efe3c2', DARK = '#12204a'
@@ -205,7 +197,7 @@ if (sheet === 'states') {
   }
   const br = () => { if (x) { x = 0; y += rowH + PAD; rowH = 0 } }
   const head = t => { br(); label(PAD, y, t, 'font-weight:bold;color:#ffd23f'); y += 22 }
-  const fell = () => visit('seterfell', 'gate-fell', 'ridge', 'half')
+  const fell = () => visit('paperwood', 'gate-fell', 'camp', 'half')
   const TALL = { x: CORNER_W - 88, y: 0, w: 88, h: 72 }
   const FULL = { x: 0, y: 0, w: CORNER_W, h: 72 }
 
@@ -221,14 +213,14 @@ if (sheet === 'states') {
     place('', s, { e: 1 }, { ...GEMBOX, y: 13 })
   }
   br()
-  const dull = visit('stillsand', 'gate-sand', 'bed', 'half')
-  head('ONE VIEW ONLY (Stillsand): pinned; after a tap on the gem')
-  place('pinned', dull, { e: 1 }, TALL)
-  place('tapped', dull, { e: 1, tag: refusalTag('ISO') }, TALL)
-  const eight = visit('seterfell', 'gate-fell', 'ridge', 'half')
-  WORLD.maps.seterfell = { ...WORLD.maps.seterfell, views: ['classic'] }
-  place('a map held to 8-bit (no map is; shown for the rule)', eight, { e: 0, tag: refusalTag('8-BIT') }, TALL)
-  WORLD.maps.seterfell = { ...WORLD.maps.seterfell, views: ['iso', 'classic'] }
+  head('ONE VIEW ONLY (no map is; shown for the rule): pinned; after a tap on the gem')
+  const held = WORLD.maps.paperwood
+  WORLD.maps.paperwood = { ...held, views: ['iso'] }
+  place('pinned', fell(), { e: 1 }, TALL)
+  place('tapped', fell(), { e: 1, tag: refusalTag('ISO') }, TALL)
+  WORLD.maps.paperwood = { ...held, views: ['classic'] }
+  place('held to 8-bit', fell(), { e: 0, tag: refusalTag('8-BIT') }, TALL)
+  WORLD.maps.paperwood = held
 
   head('THE STUB (a room: no chart)')
   const hut = game('hut')
@@ -249,8 +241,7 @@ if (sheet === 'states') {
   place('focus on the gem', fell(), { e: 1, focus: 'gem' }, TALL)
   place('square, focus on the chart', fell(), { e: 0, focus: 'chart' }, TALL)
   place('square, focus on the gem', fell(), { e: 0, focus: 'gem' }, TALL)
-  place('a tag', fell(), { e: 1, tag: 'BIG SETER' }, TALL)
-  place('pinned, a tag', dull, { e: 1, tag: refusalTag('ISO') }, TALL)
+  place('a tag', fell(), { e: 1, tag: 'THE LEADER' }, TALL)
 
   head('THE FIRST VISIT')
   place('first: the gem', fell(), { e: 1, nudge: 'gem' }, TALL)
@@ -262,8 +253,8 @@ if (sheet === 'states') {
   place('away 4: gone', fell(), { e: 1, away: 4 })
 
   head('THE ARRIVAL TAG')
-  const arne = visit('stillsand', 'camp', 'bed', 'half')
-  const camp = mapInfo(WORLD, 'stillsand').entries.camp
+  const arne = fell()
+  const camp = mapInfo(WORLD, 'paperwood').entries.camp
   arne.hero.x = camp.x
   arne.hero.y = camp.y
   let longest = ''
@@ -271,12 +262,6 @@ if (sheet === 'states') {
   place('the longest area name in the world: ' + longest, arne, { e: 1, tag: longest }, FULL)
   place('square', arne, { e: 0, tag: longest }, FULL)
   place('a view after a turn', fell(), { e: 1, tag: 'ISOMETRIC' }, FULL)
-
-  head('LUMENBY: THREE OF SEVEN LETTERS LIT')
-  const lum = visit('lumenby', 'gate-quarry', 'hill', 'half')
-  for (const n of [1, 2, 4]) lum.flags['q.lumenby.sign' + n] = true
-  place('diamond', lum, { e: 1 })
-  place('square', lum, { e: 0 })
 
   head('A CHEST, CLOSED AND OPENED; HEART PIECE LYING AND TAKEN')
   for (const [name, open] of [['closed / lying', false], ['opened / taken', true]]) {
@@ -295,63 +280,20 @@ if (sheet === 'states') {
     br()
   }
 
-  head('A PASS TAB: TO A LAND SEEN, AND TO ONE NOT YET (Seter Fell, from its middle)')
+  head('A PASS TAB: TO A LAND SEEN, AND TO ONE NOT YET (the Paperwood, from its middle)')
   for (const [name, seen] of [['lands not seen: hollow', false], ['seen: filled with the land beyond', true]]) {
-    const s = visit('seterfell', 'gate-fell', 'ridge', 'half')
-    const info = mapInfo(WORLD, 'seterfell')
-    reveal(s, 'seterfell', info.w, info.h, { x: 0, y: 0, w: info.w, h: info.h })
-    s.hero.x = 36.5
-    s.hero.y = 27.5
-    if (seen) for (const id of ['yulefjord', 'lumenby', 'sporelight']) s.flags['seen:' + id] = true
+    const s = fell()
+    const info = mapInfo(WORLD, 'paperwood')
+    reveal(s, 'paperwood', info.w, info.h, { x: 0, y: 0, w: info.w, h: info.h })
+    s.hero.x = 48.5
+    s.hero.y = 36.5
+    for (const id of ['overworld', 'wildwood']) s.flags['seen:' + id] = seen
     place(name, s, { e: 0 })
     place(name, s, { e: 1 })
     br()
   }
   br()
   window.__size = [COL * CW + PAD, y + rowH + PAD]
-}
-
-if (sheet === 'backdrop') {
-  const phone = (x, y, w, h, file, css, s, st) => {
-    const stage = el('div', 'position:absolute;overflow:hidden;left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px;' + css)
-    if (file) { const img = el('img', 'display:block;width:' + w + 'px', null, stage); img.src = BACK + '/' + file }
-    const shape = cornerShape(WORLD, s, st)
-    const lay = cornerLayout(w, h, 1, shape)
-    const dpr = 2
-    const c = el('canvas', 'position:absolute;image-rendering:pixelated;left:' + lay.canvas.x + 'px;top:' + lay.canvas.y + 'px;width:' + lay.canvas.w + 'px;height:' + lay.canvas.h + 'px', null, stage)
-    c.width = lay.canvas.w * dpr
-    c.height = lay.canvas.h * dpr
-    const g = c.getContext('2d')
-    g.setTransform(2 * dpr, 0, 0, 2 * dpr, 0, 0)
-    paintCorner(g, WORLD, s, { time: 0, ...st })
-  }
-  const stand = (map, from, to, how, area, day, flagsFor) => {
-    const s = visit(map, from, to, how)
-    const a = mapInfo(WORLD, map).def.areas.find(v => v.name === area)
-    const { path } = walk(map, from, to)
-    const inside = p => p.x >= a.x && p.x < a.x + a.w && p.y >= a.y && p.y < a.y + a.h
-    // The walk's tile in that area nearest its middle, else the area's own middle.
-    const mid = { x: a.x + a.w / 2, y: a.y + a.h / 2 }
-    const p = path.filter(inside).sort((u, v) => Math.hypot(u.x - mid.x, u.y - mid.y) - Math.hypot(v.x - mid.x, v.y - mid.y))[0] ?? mid
-    see(s, p)
-    s.hero.dir = 'up'
-    s.daytime = day
-    return s
-  }
-  const fell = stand('seterfell', 'gate-fell', 'ridge', 'half', 'THE BIG SETER', 580)
-  const sand = stand('stillsand', 'gate-sand', 'bed', 'half', 'THE GOLD PYRAMID', 580)
-  const fjord = stand('yulefjord', 'ferry', 'farshore', 'half', 'THE HARBOUR', 230)
-  label(12, 6, '390 x 844 at true size (u = 1), where cornerLayout puts it:  Seter Fell (noon)  |  Stillsand (pinned, arrival tag)  |  Yule Fjord (night)')
-  phone(12, 26, 390, 844, 'life-390-iso-noon-seterfell-the-big-seter.png', '', fell, { e: 1 })
-  phone(414, 26, 390, 844, 'life-390-iso-noon-stillsand-the-gold-pyramid.png', '', sand, { e: 1, tag: areaTag('THE GOLD PYRAMID') })
-  phone(816, 26, 390, 844, 'life-390-iso-night-yulefjord-the-harbour.png', '', fjord, { e: 1 })
-  label(12, 878, '844 x 390 over a crop of the Seter Fell picture: the square (8-bit) and the diamond')
-  const crop = 'background:url(' + BACK + '/life-390-iso-noon-seterfell-the-big-seter.png) 0 -330px / 390px 844px repeat'
-  phone(12, 898, 844, 390, null, crop, fell, { e: 1, tag: 'BIG SETER' })
-  phone(12, 1296, 844, 390, null, crop, fell, { e: 0 })
-  label(868, 898, 'the diamond, 390 wide\\nover the same crops')
-  phone(868, 940, 390, 220, null, 'background:url(' + BACK + '/life-390-iso-noon-stillsand-the-gold-pyramid.png) -0px -300px / 390px 844px', sand, { e: 1 })
-  phone(868, 1172, 390, 220, null, 'background:url(' + BACK + '/life-390-iso-night-yulefjord-the-harbour.png) -0px -300px / 390px 844px', fjord, { e: 1 })
 }
 
 if (sheet === 'chart') {
@@ -388,12 +330,11 @@ writeFileSync(html, `<!doctype html><meta charset="utf-8"><body><script src="${b
 const chrome = process.env.CHROME_BIN || 'chromium-browser'
 const flags = ['--headless=new', '--no-sandbox', ...(process.env.CHROME_BIN ? [] : ['--disable-gpu']), '--hide-scrollbars', '--allow-file-access-from-files', '--virtual-time-budget=4000']
 const url = name => `file://${html}#sheet=${name}`
-const hasBack = existsSync(join(backdrops, 'life-390-iso-noon-seterfell-the-big-seter.png'))
 
-const all = [...MAPS.map(m => `map-${m[0]}`), 'states', ...(hasBack ? ['backdrop'] : []), 'chart']
+const all = [...MAPS.map(m => `map-${m[0]}`), 'states', 'chart']
 const want = only ? only.split(',') : all
 for (const name of all.filter(n => want.includes(n))) {
-  let size = name.startsWith('map-') ? [1844, 1262] : name === 'backdrop' ? [1270, 1694] : null
+  let size = name.startsWith('map-') ? [1844, 1262] : null
   if (!size) {
     // A sheet that lays itself out says how big it came.
     const dom = execFileSync(chrome, [...flags, '--window-size=2200,1000', '--dump-dom', url(name)], { encoding: 'utf8', timeout: 90000, maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'ignore'] })
@@ -402,14 +343,11 @@ for (const name of all.filter(n => want.includes(n))) {
     size = [Number(m[1]), Number(m[2])]
   }
   const png = join(out, `${name}.png`)
-  // The backdrop's pictures are true size in CSS px; drawn at two device px each, as a phone does.
-  const dpr = name === 'backdrop' ? 2 : 1
   try {
-    execFileSync(chrome, [...flags, `--force-device-scale-factor=${dpr}`, `--window-size=${size[0]},${size[1]}`, `--screenshot=${png}`, url(name)], { stdio: 'ignore', timeout: 90000 })
+    execFileSync(chrome, [...flags, '--force-device-scale-factor=1', `--window-size=${size[0]},${size[1]}`, `--screenshot=${png}`, url(name)], { stdio: 'ignore', timeout: 90000 })
     console.log(png)
   } catch (e) {
     console.error(`failed: ${name}: ${e.message}`)
     process.exitCode = 1
   }
 }
-if (!hasBack && (!only || want.includes('backdrop'))) console.log(`no backdrop sheet: no pictures in ${backdrops}`)

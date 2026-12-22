@@ -10,9 +10,8 @@
 // cabinets, board, kiosk, terminals, decals, the petter NPC); r-* are the
 // real town in the one world.
 //
-// VIEW=iso renders the isometric view (PNGs end in -iso); with FRAMES=<n> (under 42) the shot stops n frames
-// into the turn from the classic view. CHROME_BIN=<path> draws with another
-// browser (the Mac's Chrome, where the GPU draws) instead of chromium-browser.
+// The game's one view, the paper theatre, draws everything; VIEW=b shows Side B (the CRT side of the tape). CHROME_BIN=<path>
+// draws with another browser (the Mac's Chrome, where the GPU draws) instead of chromium-browser.
 //
 // HERO_COLORS='<HeroColors JSON>' dresses the hero in Mini World's colours
 // (render/heroColors.ts); the PNGs then end in -dressed.
@@ -41,18 +40,12 @@ import { createGame, stepGame } from ${JSON.stringify(join(repo, 'themes/zelda/e
 import { enterMap } from ${JSON.stringify(join(repo, 'themes/zelda/engine/game.ts'))}
 import { reveal } from ${JSON.stringify(join(repo, 'themes/zelda/engine/explore.ts'))}
 import { WORLD } from ${JSON.stringify(join(repo, 'themes/zelda/world/index.ts'))}
-import { sceneryAt } from ${JSON.stringify(join(repo, 'themes/zelda/world/scenery.ts'))}
 import { NO_INPUT, TOUGH, WARP_TIME } from ${JSON.stringify(join(repo, 'themes/zelda/types.ts'))}
 import { spawnEnemy } from ${JSON.stringify(join(repo, 'themes/zelda/engine/spawn.ts'))}
 import { LAB } from ${JSON.stringify(join(repo, 'scripts/zelda-lab/fixture.ts'))}
 import { parseHeroColors } from ${JSON.stringify(join(repo, 'themes/zelda/render/heroColors.ts'))}
 import { DRAWN_LOOK, GIRL_LOOK, parseHeroLook } from ${JSON.stringify(join(repo, 'themes/zelda/render/heroLook.ts'))}
-import isoView, { pinQuality } from ${JSON.stringify(join(repo, 'themes/zelda/render/iso/view.ts'))}
-import { kitsFor, loadRealmArt } from ${JSON.stringify(join(repo, 'themes/zelda/render/iso/frontierArt/index.ts'))}
-import { loadMachineArt } from ${JSON.stringify(join(repo, 'themes/zelda/render/iso/machines.ts'))}
-import { loadThingsArt } from ${JSON.stringify(join(repo, 'themes/zelda/render/iso/things.ts'))}
-import { ensureFolkPack } from ${JSON.stringify(join(repo, 'themes/zelda/render/iso/folkPack.ts'))}
-import { mapDef } from ${JSON.stringify(join(repo, 'themes/zelda/engine/index.ts'))}
+import paperView from ${JSON.stringify(join(repo, 'themes/zelda/render/paper/view.ts'))}
 import { setTreeCounts } from ${JSON.stringify(join(repo, 'themes/zelda/render/tree.ts'))}
 import { setSpriteOverrides } from ${JSON.stringify(join(repo, 'themes/zelda/render/sheet.ts'))}
 // LIFE_FILE=<render/life/<id>.ts>: show that one critter (its default export) in place of the registry.
@@ -69,139 +62,12 @@ const canvas = document.createElement('canvas')
 canvas.style.cssText = 'display:block;width:' + W + 'px;height:' + H + 'px'
 document.body.style.cssText = 'margin:0;background:#0b0616;overflow:hidden'
 document.body.appendChild(canvas)
-// The lab draws as fast as it can on a software GPU: the 16-bit view must not take that for a slow phone.
-pinQuality(q.get('quality') === null ? 2 : +q.get('quality'))
-// look-<look>[-2] (render/looks.ts): a land drawn in another look, whatever its own says (-2: another spot, by its
-// north rim, where the land beyond and the sky show). The land is a copy under the id look-<look>:<land> in a copy
-// of the world.
+// look-<look> (render/looks.ts): the Paperwood drawn in that look, whatever its own says. The land is a copy under the
+// id look-<look>:paperwood in a copy of the world.
 const lookMatch = /^look-([a-z]+)/.exec(scene)
-const LOOK_LAND = { snow: 'seterfell', dune: 'rerun', spore: 'seterfell', fog: 'sporelight', quarry: 'seterfell', suburb: 'stillsand' }
-const lookWorld = lookMatch ? (() => {
-  const base = LOOK_LAND[lookMatch[1]] ?? 'seterfell'
-  const id = 'look-' + lookMatch[1] + ':' + base
-  return { ...WORLD, maps: { ...WORLD.maps, [id]: { ...WORLD.maps[base], id, look: lookMatch[1] } } }
-})() : WORLD
-const lookId = lookMatch ? 'look-' + lookMatch[1] + ':' + (LOOK_LAND[lookMatch[1]] ?? 'seterfell') : ''
-// Paint the two sides of a planned gate on temporary copies of the real maps.
-const gateMap = scene === 'f-gate-waymark' ? WORLD.maps.overworld : null
-const gateArt = [
-  { art: 'waymark_seterfell_n', x: 30, y: 10, motion: { frames: 2, fps: 0.75 } },
-  { art: 'border_ns_down', x: 27.5, y: 10 },
-]
-const gateWorld = gateMap && { ...WORLD, maps: { ...WORLD.maps, [gateMap.id]: { ...gateMap, isoLandmarks: [...gateMap.isoLandmarks ?? [], ...gateArt] } } }
-// kit-<kit>: every piece of a realm kit stood in rows on the seterfell stub (ground and a road), the hero by them, so a
-// kit's drawing shows in the game's light at day (DAY=noon) and in the stuck dusk; a night variant (\`night\`) and an
-// arch's lit lanterns show after dusk. kit-seterfell: the Seter Fell kit and its arches; kit-meadow: the meadow kit;
-// kit-yulefjord: the Yule Fjord kit, on the yulefjord stub. kit-sporelight: the Sporelight kit on the sporelight land;
-// kit-lumenby: the quarry kit (the hill letters lit after dusk) and kit-gates: the realm arches (lit after dusk), on
-// the lumenby land. (Those three stand 20 tiles further in on both axes: their lands' open ground starts there.)
-// (A row on the screen: tiles with x + y = r, spread by d along x - y.)
-const onRow = (r, d, lm) => ({ ...lm, x: r / 2 + d, y: r / 2 - d })
-const inLand = (r, d, lm) => onRow(r + 40, d, lm)
-const LETTERS = ['l', 'u', 'm', 'e', 'n', 'b', 'y']
-const TONES = ['pink', 'cyan', 'violet', 'gold', 'rose']
-const KIT_ROWS = {
-  'kit-seterfell': [
-    onRow(18, -4.2, { art: 'seter_hut', night: 'seter_hut_night', motion: { frames: 2, fps: 1 } }),
-    onRow(18, -2.1, { art: 'seter_byre' }),
-    onRow(18, 0.3, { art: 'seter_troll_big_0' }),
-    onRow(18, 2.4, { art: 'seter_troll_small_0' }),
-    onRow(18, 4.1, { art: 'seter_churns' }),
-    onRow(25, -4.6, { art: 'seter_fence_ew' }), onRow(26, -4.1, { art: 'seter_fence_ew' }), onRow(27, -3.6, { art: 'seter_fence_end' }),
-    onRow(25, -2.6, { art: 'seter_fence_ns' }), onRow(26, -3.1, { art: 'seter_fence_ns' }),
-    onRow(25, -0.6, { art: 'gate_seterfell_ns_off', night: 'gate_seterfell_ns_on' }),
-    onRow(25, 1.9, { art: 'gate_seterfell_ew_off', night: 'gate_seterfell_ew_on' }),
-    onRow(25, 4.0, { art: 'seter_troll_small_1' }),
-  ],
-  'kit-meadow': [
-    onRow(20, -3.6, { art: 'meadow_mill', motion: { frames: 4, fps: 2 } }),
-    onRow(20, -2.0, { art: 'meadow_waystone' }),
-    onRow(20, -0.9, { art: 'meadow_hay_small' }), onRow(20, -0.2, { art: 'meadow_hay_medium' }), onRow(20, 0.8, { art: 'meadow_hay_large' }),
-    onRow(20, 2.2, { art: 'meadow_bus_stop' }), onRow(20, 3.6, { art: 'meadow_cart' }),
-  ],
-  'kit-yulefjord': [
-    onRow(18, -4.2, { art: 'fjord_boathouse' }),
-    onRow(18, -1.6, { art: 'fjord_church' }),
-    onRow(18, 0.9, { art: 'fjord_cottage', night: 'fjord_cottage_night' }),
-    onRow(18, 2.8, { art: 'fjord_lighthouse_lens', motion: { frames: 4, fps: 1 } }),
-    onRow(18, 4.0, { art: 'fjord_lantern', night: 'fjord_lantern_out' }),
-    onRow(25, -4.4, { art: 'fjord_floe_large' }), onRow(25, -2.6, { art: 'fjord_floe_mid' }), onRow(25, -1.6, { art: 'fjord_floe_small' }),
-    onRow(25, -0.4, { art: 'fjord_mirror_a' }), onRow(25, 0.6, { art: 'fjord_mirror_b' }),
-    onRow(25, 1.9, { art: 'fjord_edge_n' }), onRow(25, 3.4, { art: 'fjord_edge_s' }),
-    onRow(28, 3.0, { art: 'fjord_lighthouse', motion: { frames: 4, fps: 1 } }),
-  ],
-  'kit-sporelight': [
-    inLand(16, -3.3, { art: 'sporelight_bathhouse', night: 'sporelight_bathhouse_night' }),
-    inLand(17, -0.6, { art: 'sporelight_mushroom_large_teal' }), inLand(17, 1.2, { art: 'sporelight_mushroom_large_violet' }),
-    inLand(18, 2.6, { art: 'sporelight_mushroom_medium_teal' }), inLand(18, 3.5, { art: 'sporelight_mushroom_medium_violet' }),
-    inLand(19, 4.2, { art: 'sporelight_mushroom_small_teal' }), inLand(19, 4.7, { art: 'sporelight_mushroom_small_violet' }),
-    inLand(25, -3.6, { art: 'sporelight_grazer_calm', motion: { frames: 2, fps: 2 } }),
-    inLand(25, -2.2, { art: 'sporelight_grazer_angry', motion: { frames: 2, fps: 2 } }),
-    inLand(25, -0.8, { art: 'sporelight_glow_moss' }), inLand(26, -0.2, { art: 'sporelight_glow_moss' }),
-    inLand(25, 1.0, { art: 'sporelight_puff', motion: { frames: 3, fps: 2 } }),
-    inLand(25, 2.0, { art: 'sporelight_puff_0' }), inLand(25, 2.8, { art: 'sporelight_puff_1' }), inLand(25, 3.7, { art: 'sporelight_puff_2' }),
-  ],
-  'kit-lumenby': [
-    ...LETTERS.map((l, i) => inLand(17, -4.2 + i * 1.2, { art: 'quarry_letter_' + l + '_off', night: 'quarry_letter_' + l + '_on' })),
-    inLand(17, 4.6, { art: 'quarry_headframe' }),
-    inLand(25, -4.6, { art: 'quarry_cart_empty' }), inLand(25, -3.4, { art: 'quarry_cart_full' }),
-    inLand(25, -1.8, { art: 'quarry_ramp_n' }), inLand(25, 0.4, { art: 'quarry_ramp_w' }),
-    inLand(25, 2.4, { art: 'quarry_vein' }), inLand(25, 3.8, { art: 'quarry_crate' }),
-  ],
-  'kit-gates': [
-    ...['lumenby', 'sporelight', 'stillsand', 'fogstage'].map((realm, i) => inLand(15, -3.6 + i * 2.4, { art: 'gate_' + realm + '_ns_off', night: 'gate_' + realm + '_ns_on' })),
-    inLand(21, -3.4, { art: 'gate_rerun_ns_off', night: 'gate_rerun_ns_on' }), inLand(21, 3.4, { art: 'gate_rerun_ew_off', night: 'gate_rerun_ew_on' }),
-    ...['lumenby', 'sporelight', 'stillsand', 'fogstage'].map((realm, i) => inLand(29, -3.6 + i * 2.4, { art: 'gate_' + realm + '_ew_off', night: 'gate_' + realm + '_ew_on' })),
-  ],
-  // (round 3, 2026-11-26) the roadside kit, Rerun's, Fogstage's, the Underglow's, the coast's and the landing's, each on
-  // the seterfell stub with its kit named in the map's \`kits\`.
-  'kit-roadside': [
-    ...TONES.map((t, i) => onRow(18, -4.4 + i * 0.8, { art: 'road_lantern_' + t + '_off', night: 'road_lantern_' + t + '_on' })),
-    onRow(18, 0.6, { art: 'camp_fire', motion: { frames: 4, fps: 5 } }), onRow(18, 1.6, { art: 'camp_tripod' }), onRow(19, 1.6, { art: 'camp_log' }),
-    onRow(18, 3.4, { art: 'camp_shelter' }),
-    ...['pink', 'cyan', 'gold', 'violet', 'open', 'inn', 'blank'].map((b, i) => onRow(23, -4.2 + i * 1.4, { art: 'camp_board_' + b })),
-    ...[0, 1, 2, 3].map(n => onRow(27, -2 + n * 1.2, { art: 'camp_fire_' + n })),
-  ],
-  'kit-rerun': [
-    onRow(14, -5.2, { art: 'rerun_house_1958', night: 'rerun_house_1958_night' }), onRow(14, -1.7, { art: 'rerun_house_1986', night: 'rerun_house_1986_night' }),
-    onRow(14, 1.8, { art: 'rerun_house_2086', night: 'rerun_house_2086_night' }),
-    onRow(21, -3.4, { art: 'rerun_house_0', night: 'rerun_house_0_night' }), onRow(21, 0.1, { art: 'rerun_house_1', night: 'rerun_house_1_night' }),
-    onRow(21, 2.6, { art: 'rerun_station_wagon' }), onRow(21, 4.0, { art: 'rerun_phone_booth' }),
-    onRow(26, -3.0, { art: 'rerun_mailbox' }), onRow(26, -2.0, { art: 'rerun_flamingo' }), onRow(26, -1.0, { art: 'rerun_lawnmower' }),
-    onRow(26, 0.2, { art: 'rerun_sprinkler', motion: { frames: 2, fps: 2 } }), onRow(26, 1.2, { art: 'rerun_sprinkler_0' }), onRow(26, 2.0, { art: 'rerun_sprinkler_1' }),
-  ],
-  'kit-fogstage': [
-    onRow(15, -3.4, { art: 'fogstage_raincheck' }), onRow(17, 0.2, { art: 'fogstage_flat' }), onRow(17, 2.2, { art: 'fogstage_gangway' }), onRow(17, 3.8, { art: 'fogstage_sandbags' }),
-    ...[0, 1, 2, 3, 4, 5, 6, 7].map(n => onRow(22, -4.4 + n * 1.25, { art: 'fogstage_poster_' + n })),
-    onRow(27, -4.6, { art: 'fogstage_spotlight' }),
-    ...[0, 1, 2, 3, 4, 5, 6, 7].map(n => onRow(27, -3.6 + n * 1.0, { art: 'fogstage_spotlight_' + n })),
-  ],
-  'kit-underglow': [
-    onRow(16, -4.0, { art: 'underglow_ledge_s' }), onRow(16, -1.8, { art: 'underglow_ledge_e' }), onRow(16, 0.4, { art: 'underglow_ledge_se' }),
-    onRow(16, 2.4, { art: 'underglow_lift_wheel', motion: { frames: 4, fps: 2 } }), onRow(16, 3.8, { art: 'underglow_lift_cage' }), onRow(17, 4.4, { art: 'underglow_lift_rope' }),
-    ...['rose', 'pink', 'cyan', 'violet', 'gold'].map((t, i) => onRow(22, -4.4 + i * 0.6, { art: 'underglow_glowstick_' + t })),
-    onRow(22, -0.8, { art: 'underglow_cabinet' }), onRow(22, 1.0, { art: 'underglow_roots' }), onRow(22, 2.8, { art: 'underglow_shards_0' }), onRow(22, 3.8, { art: 'underglow_shards_1' }),
-    onRow(28, -4.0, { art: 'underglow_mast_0' }), onRow(28, -2.8, { art: 'underglow_mast_1' }), onRow(28, -1.6, { art: 'underglow_mast_2' }),
-    onRow(28, 1.6, { art: 'underglow_sun', motion: { frames: 2, fps: 1 } }),
-  ],
-  'kit-coast': [
-    ...['lumenby_n', 'seterfell_n', 'sporelight_n'].map((w, i) => onRow(16, -4.0 + i * 2.6, { art: 'waymark_' + w, motion: { frames: 2, fps: 0.75 } })),
-    ...['stillsand_e', 'fogstage_w', 'rerun_e'].map((w, i) => onRow(21, -4.0 + i * 2.6, { art: 'waymark_' + w, motion: { frames: 2, fps: 0.75 } })),
-    onRow(27, -4.0, { art: 'border_ns_down' }), onRow(27, -1.6, { art: 'border_ns_up' }), onRow(27, 1.0, { art: 'border_ew_down' }), onRow(27, 3.4, { art: 'border_ew_up' }),
-  ],
-  'kit-landing': [
-    onRow(18, -3.0, { art: 'landing_pier' }), onRow(18, 1.6, { art: 'landing_harbour_light' }), onRow(18, 2.6, { art: 'landing_net_rack' }), onRow(18, 3.6, { art: 'landing_crates' }),
-    onRow(24, -3.0, { art: 'landing_breakwater' }), onRow(24, -1.6, { art: 'landing_breakwater_end' }), onRow(24, 0.2, { art: 'landing_bollard' }), onRow(24, 0.8, { art: 'landing_bollard' }),
-  ],
-}
-const kitArt = KIT_ROWS[scene]
-// (the fjord's kit stands on the yulefjord stub, the others on seterfell's)
-const kitMap = { 'kit-yulefjord': 'yulefjord', 'kit-sporelight': 'sporelight', 'kit-lumenby': 'lumenby', 'kit-gates': 'lumenby' }[scene] ?? 'seterfell'
-// (kit-gates names the other realms' kits on the map, so each realm's arch is fetched: \`MapDef.kits\`)
-const kitKits = scene === 'kit-gates' ? { kits: ['sporelight', 'stillsand', 'fogstage', 'rerun'] }
-  : { 'kit-rerun': { kits: ['rerun'] }, 'kit-fogstage': { kits: ['fogstage'] }, 'kit-underglow': { kits: ['underglow'] }, 'kit-coast': { kits: ['coast'] }, 'kit-landing': { kits: ['landing'] } }[scene] ?? {}
-const kitWorld = kitArt && { ...WORLD, maps: { ...WORLD.maps, [kitMap]: { ...WORLD.maps[kitMap], ...kitKits, isoLandmarks: kitArt } } }
-const world = gateWorld ?? kitWorld ?? (scene.startsWith('p-') ? LAB : scene.startsWith('look-') ? lookWorld : WORLD)
+const lookId = lookMatch ? 'look-' + lookMatch[1] + ':paperwood' : ''
+const lookWorld = lookMatch ? { ...WORLD, maps: { ...WORLD.maps, [lookId]: { ...WORLD.maps.paperwood, id: lookId, look: lookMatch[1] } } } : WORLD
+const world = scene.startsWith('p-') ? LAB : lookWorld
 const s = createGame(world, { seed: 7, at: ['start', 'intro', 'swing', 'pause', 'hutout'].includes(scene) ? { map: 'overworld', entry: 'hut' } : null })
 if (scene !== 'hutout') { s.dialog = null; s.mode = 'play'; s.hero.auto = null }
 const r = createRenderer(canvas, world)
@@ -211,12 +77,11 @@ if (q.get('look')) {
   const [hair, head, bottom] = a.split('/')
   r.setHeroLook(a === 'girl' ? GIRL_LOOK : a === 'drawn' ? DRAWN_LOOK : a.startsWith('{') ? parseHeroLook({ ...DRAWN_LOOK, ...JSON.parse(a) }) : parseHeroLook({ ...DRAWN_LOOK, hair, head: head ?? 'band', bottom: bottom ?? 'trousers' }))
 }
-// VIEW=iso shows the isometric view; FRAMES below 36 stops in the middle of the turn into it.
-if (q.get('view') === 'iso') { r.addView('iso', isoView); r.setView('iso', q.get('frames') === null) }
-// views=all (transit.mjs): every engine added, the classic one shown; the lab turns between them as the shell does.
-if (q.get('views') === 'all') r.addView('iso', isoView)
+r.addView('paper', paperView)
+r.setView('paper', true)
+if (q.get('view') === 'b') s.view = 'iso'
 // PARAMS='{"bloom":0.5}' sets an engine's values (viewParams.ts).
-if (q.get('params')) r.setParams(q.get('view') || 'classic', JSON.parse(q.get('params')))
+if (q.get('params')) r.setParams('paper', JSON.parse(q.get('params')))
 r.resize(W, H, dpr, { top, right: 0, bottom: top ? 34 : 0, left: 0 })
 const inp = (o) => ({ ...NO_INPUT, ...o })
 /** What the steps said (the fight scenes keep a blow's events, to lay its effects on the last frames again). */
@@ -245,31 +110,6 @@ const ev = []
 const give = () => { s.inv.sword = true; s.inv.bombBag = true; s.inv.bombs = 8; s.inv.disc = true; s.inv.selected = 'disc'; s.inv.bits = 123; s.inv.keys = 1; s.hero.maxHp = 10; s.hero.hp = 7 }
 const at = (map, x, y, dir = 'down') => { enterMap(WORLD, s, map, Object.keys({}).length ? '' : 'x', ev); s.hero.x = x; s.hero.y = y; s.hero.dir = dir }
 function place(map, entryId, dx = 0, dy = 0) { enterMap(world, s, map, entryId, ev); s.hero.x += dx; s.hero.y += dy; s.hero.auto = null }
-/** A map's tile with the NPC of that id, and the hero put a little south of it. */
-function near(map, id, dy = 2) {
-  place(map, 'camp')
-  const d = WORLD.maps[map]
-  d.rows.forEach((row, y) => { const x = [...row].findIndex(ch => d.marks[ch]?.ent.id === id); if (x >= 0) { s.hero.x = x + 0.5; s.hero.y = y + dy + 0.5; s.hero.dir = 'up' } })
-}
-/** Stand by the first thing in a map that pick takes and show one page of what it says (an NPC: its last, unconditioned branch). */
-function say(map, pick, page = 0) {
-  place(map, 'camp')
-  const d = WORLD.maps[map]
-  let ent = null
-  d.rows.forEach((row, y) => { const x = [...row].findIndex(ch => d.marks[ch] && pick(d.marks[ch].ent)); if (x >= 0 && !ent) { ent = d.marks[row[x]].ent; s.hero.x = x + 0.5; s.hero.y = y + 2.5; s.hero.dir = 'up' } })
-  s.map.enemies.length = 0
-  run(30)
-  const lines = ent.t === 'npc' ? ent.talk[ent.talk.length - 1].lines : ent.lines
-  s.dialog = { lines, line: page, chars: lines[page].length, who: ent.t === 'npc' ? ent.look : null, after: null }
-  s.mode = 'dialog'
-}
-function nearArt(map, id, dx, dy) {
-  place(map, 'camp')
-  const art = WORLD.maps[map].isoLandmarks.find(lm => lm.art === id || lm.art.startsWith(id))
-  s.hero.x = art.x + dx
-  s.hero.y = art.y + dy
-  s.hero.dir = 'up'
-}
 const put = (map, x, y, dir) => { enterMap(world, s, map, Object.keys({}).length ? '' : 'door', ev); s.hero.x = x; s.hero.y = y; s.hero.dir = dir; s.hero.auto = null }
 const ui = { paused: false, reducedMotion: false, touch: q.get('touch') === '1', stick: null, attract: false, cam: null, banner: null, keys: q.get('touch') === '1' ? { a: 'THE SWORD BUTTON', b: 'THE ITEM BUTTON', cycle: 'THE SWAP BUTTON', touch: true } : { a: 'SPACE', b: 'K', cycle: 'Q' } }
 // Part 22: a boss room's scene + '-hit' is the same moment with every boss in it flashing (the hurt frame and the
@@ -279,50 +119,15 @@ const bossHit = /^(boss|l-llama|l-mistral|d-deepseek|d-gemini)-hit$/.test(scene)
 const bossDown = scene === 'l-mistral-down'
 switch (bossHit ? scene.slice(0, -4) : bossDown ? 'l-mistral' : scene) {
   case 'start': run(30); break
-  // The lands (docs/worlds/atlas.md): a place in each, beside its people, and the systems in the lands built for them:
-  // Stillsand's puzzles, Lumenby's benches.
-  case 'f-puzzle': case 'f-terrain': {
-    give()
-    const id = { 'f-puzzle': 'stillsand', 'f-terrain': 'lumenby' }[scene]
-    const d = WORLD.maps[id]
-    let spot = d.entries.camp
-    if (scene === 'f-puzzle') { const ch = Object.keys(d.marks).find(c => d.marks[c].ent.t === 'chest' && d.marks[c].ent.appear); const y = d.rows.findIndex(r => r.includes(ch)); spot = { x: d.rows[y].indexOf(ch) + 0.5, y: y + 2.5 } }
-    if (scene === 'f-terrain') { const y = d.rows.findIndex(r => r.includes('а')); spot = { x: d.rows[y].indexOf('а') + 0.5, y: y + 2.5 } }
-    go(id, spot.x, spot.y, 'up'); run(20)
-    break
-  }
-  case 'f-landing': give(); place('yulefjord', 'ferry', 0, -1); run(30); break
-  // Relight the Sign (docs/games/neon-shrine-sign.md). sign-town: the L's board east of the square, out of true;
-  // sign-town-lit: the same, solved, the gas run in; sign-hill: the terrace's E board and the letters, four lit;
-  // sign-tops: the Y's board, the biggest, out of true. (DAY=night for the glow.)
-  case 'sign-town': case 'sign-town-lit': case 'sign-hill': case 'sign-tops': {
-    give()
-    s.flags['realm:lumenby'] = true
-    if (scene === 'sign-town-lit') s.flags['q.lumenby.sign1'] = true
-    if (scene === 'sign-hill') for (const n of [1, 2, 3, 4]) s.flags['q.lumenby.sign' + n] = true
-    const at = { 'sign-town': [53.5, 20.6, 'up'], 'sign-town-lit': [53.5, 20.6, 'up'], 'sign-hill': [38.5, 12.6, 'up'], 'sign-tops': [76.5, 8.6, 'up'] }[scene]
-    go('lumenby', at[0], at[1], at[2])
-    for (const f of s.map.enemies) { f.dead = true; f.x = -9; f.y = -9 }
-    run(90)
-    s.mode = 'play'
-    s.dialog = null
-    break
-  }
-  // The gates (world/gates.ts): each one's hand-made side, a short way down its road (the wardens' without a blade,
-  // so they stand in the gate), the land's side, and the MAP page on the coast with the world's chart beside it.
+  // The gates (world/gates.ts): each one's old side, a short way down its road, and the MAP page on the coast with the
+  // world's chart beside it.
   case 'g-fell': give(); place('overworld', 'gate-fell', 0, 3); s.hero.dir = 'up'; run(30); break
-  case 'g-spore': place('overworld', 'gate-spore', 0, 4); s.hero.dir = 'up'; run(30); break
-  case 'g-sand': give(); place('overworld', 'gate-sand', -4, 0); s.hero.dir = 'right'; run(30); break
-  case 'g-lawns': place('overworld', 'gate-lawns', -1, 4); s.hero.dir = 'up'; run(30); break
   case 'g-quarry': give(); place('wildwood', 'gate-quarry', 0, 2); s.hero.dir = 'up'; run(30); break
-  case 'g-fog': give(); place('wildwood', 'gate-fog', 4, 0); s.hero.dir = 'left'; run(30); break
-  case 'g-in-fell': give(); place('seterfell', 'gate-fell', 0, -3); s.hero.dir = 'down'; run(30); break
-  case 'g-in-sand': give(); place('stillsand', 'gate-sand', 3, 0); s.hero.dir = 'left'; run(30); break
   case 'g-map': {
     give()
-    place('overworld', 'gate-spore', 0, 2)
+    place('overworld', 'gate-fell', 0, 2)
     reveal(s, 'overworld', 104, 48, { x: 0, y: 0, w: 104, h: 48 })
-    for (const id of ['seterfell', 'sporelight', 'stillsand']) s.flags['seen:' + id] = true
+    s.flags['seen:paperwood'] = true
     run(5)
     ui.paused = true
     ui.page = 'map'
@@ -330,71 +135,12 @@ switch (bossHit ? scene.slice(0, -4) : bossDown ? 'l-mistral' : scene) {
   }
   // Ambient life (render/life/): LIFE=<map>,<x>,<y> puts the hero there with no foes about; LIFE_T=<s> moves the clock.
   case 'life': { give(); const parts = (q.get('at') || 'overworld,30,20').split(','); const ly = parts.pop(), lx = parts.pop(), mp = parts.join(','); go(mp, +lx, +ly, 'down'); s.map.enemies.length = 0; run(10); break }
-  case 'f-ferry-town': give(); place('overworld', 'ferry', 0, -1); run(30); break
-  case 'f-ferry-landing': give(); place('yulefjord', 'ferry', 0, 0); run(30); break
-  case 'f-meadow': give(); near('seterfell', 'seterfell.ashlad'); run(30); break
-  case 'f-roadlight': {
-    give()
-    const map = 'seterfell'
-    const lamp = WORLD.maps[map].isoLandmarks.find(lm => lm.art.startsWith('road_lantern_'))
-    nearArt(map, lamp.art, 0.25, 1.75)
-    run(30)
-    break
-  }
-  case 'f-quarry': give(); near('unionhall', 'q.gunn'); run(30); break
-  case 'f-lumenby': {
-    give()
-    nearArt('lumenby', 'quarry_letter_e_off', -0.5, 3)
-    for (const n of [1, 3, 5, 7]) s.flags['q.lumenby.lot' + n] = true
-    run(30)
-    break
-  }
-  case 'f-underglow': give(); place('underglow1', 'up', 0.75, 0); run(30); break
-  case 'f-seterfell': give(); near('seterfell', 'q.bell.tail'); run(30); break
-  case 'f-yulefjord': give(); nearArt('yulefjord', 'fjord_church', 0.05, 2.95); run(30); break
-  case 'f-fjord-cottage': give(); nearArt('yulefjord', 'fjord_cottage', 0, 2); run(30); break
-  case 'f-fjord-lens': give(); nearArt('yulefjord', 'fjord_lighthouse', 0.5, 3); run(30); break
-  case 'kit-seterfell': give(); go('seterfell', 11.2, 10.6, 'down'); run(30); break
-  case 'kit-meadow': give(); go('seterfell', 11.6, 11.2, 'up'); run(30); break
-  case 'kit-yulefjord': give(); go('yulefjord', 11.2, 10.6, 'down'); run(30); break
-  case 'kit-sporelight': give(); go('sporelight', 31.2, 30.6, 'down'); run(30); break
-  case 'kit-lumenby': give(); go('lumenby', 31.2, 30.6, 'down'); run(30); break
-  case 'kit-gates': give(); go('lumenby', 31.2, 30.6, 'down'); run(30); break
-  case 'kit-roadside': case 'kit-rerun': case 'kit-fogstage': case 'kit-underglow': case 'kit-coast': case 'kit-landing':
-    give(); go('seterfell', 11.2, 10.6, 'down'); run(30); break
-  case 'f-seter-windows': give(); nearArt('seterfell', 'seter_hut', 0.5, 2.5); run(30); break
-  case 'f-stage-light': give(); nearArt('fogstage', 'fogstage_spotlight', -0.5, 1.75); run(30); break
-  case 'f-gate-seter':
-    give()
-    put('seterfell', 45.5, 49.3, 'up')
-    s.map.enemies.length = 0
-    run(25, inp({ move: { x: 0, y: -1 } }))
-    break
-  case 'f-gate-waymark': give(); put('overworld', 29, 11.5, 'up'); s.map.enemies.length = 0; run(30); break
-  case 'f-stillsand': give(); near('stillsand', 'l.caravan.cook'); run(30); break
-  case 'f-sporelight': give(); near('sporelight', 'l.steam.clerk'); s.map.enemies.length = 0; run(30); break
-  case 'f-fogstage': give(); near('fogstage', 'q.act.director'); run(30); break
-  case 'f-rerun': give(); nearArt('rerun', 'rerun_house_0', 2, 3); s.map.enemies.length = 0; run(30); break
-  case 'f-cave': give(); place('fellcave', 'door'); run(30); break
-  // The lands' words in the box (the narrowest is the phone's): a quest-giver, a land's folk, a sign with its roads,
-  // a story's first person on the coast, a land's first-visit words.
-  case 'f-say-gunn': give(); say('unionhall', e => e.id === 'q.gunn'); break
-  case 'f-say-folk': give(); say('seterfell', e => e.t === 'npc' && e.id === 'seterfell.walker'); break
-  case 'f-say-roads': give(); say('seterfell', e => e.t === 'sign' && e.lines[0].includes(String.fromCharCode(10))); break
-  case 'f-say-cross': give(); say('overworld', e => e.t === 'npc' && e.id === 'q.seed.tender'); break
-  case 'f-say-intro': { give(); place('rerun', 'gate-lawns'); run(30); const a = WORLD.maps.rerun.areas[0]; s.dialog = { lines: a.intro.lines, line: 0, chars: a.intro.lines[0].length, who: null, after: null }; s.mode = 'dialog'; break }
   case 'look-snow': give(); place(lookId, 'camp', 0, -1); run(30); break
-  case 'look-snow-2': give(); place(lookId, 'camp'); s.hero.y = 3.5; run(30); break
   case 'look-dune': give(); place(lookId, 'camp'); run(30); break
-  case 'look-dune-2': give(); place(lookId, 'camp'); s.hero.y = 3.5; run(30); break
   case 'look-spore': give(); place(lookId, 'camp'); run(30); break
-  case 'look-spore-2': give(); place(lookId, 'camp'); s.hero.y = 3.5; run(30); break
   case 'look-fog': give(); place(lookId, 'camp'); run(30); break
-  case 'look-fog-2': give(); place(lookId, 'camp', 0, -1); s.hero.y = 3.5; run(30); break
   case 'look-quarry': give(); place(lookId, 'camp'); run(30); break
-  case 'look-quarry-2': give(); place(lookId, 'camp'); s.hero.y = 3.5; run(30); break
   case 'look-suburb': give(); place(lookId, 'camp', 0, -1); run(30); break
-  case 'look-suburb-2': give(); place(lookId, 'camp'); s.hero.y = 3.5; run(30); break
   case 'intro': s.dialog = { lines: ['KEEPER: THE SUN HAS HUNG ON THE HORIZON FOR THREE NIGHTS. THE STATIC KING TOOK THE SUN PRISM INTO THE OLD NEON SHRINE.'], line: 0, chars: 80, who: 'keeper', after: null }; s.mode = 'dialog'; break
   case 'swing': give(); run(10); r.onEvents(stepGame(WORLD, s, 1/60, inp({ aPress: true, a: true }))); run(5, inp({ a: true })); break
   // Real-time combat: hit 1 of the chain mid-sweep, hit 2 (the backhand), hit 3 (the finisher), the roll, a blow landing.
@@ -436,7 +182,6 @@ switch (bossHit ? scene.slice(0, -4) : bossDown ? 'l-mistral' : scene) {
   // Indoors on a phone held upright, the narrowest MOVES page: the hop, and the widest combos mastered.
   case 'moves-hut': give(); place('hut', 'door', 0, -5.5); s.inv.moves = { triple: 20, flip: 12, spring: 6, slip: 6, hopcut: 10 }; s.inv.arts = ['hop']; s.inv.selected = 'hop'; run(10); ui.paused = true; ui.page = 'moves'; break
   case 'm-hud': give(); s.inv.arts = ['hop']; s.inv.selected = 'hop'; run(10); s.hero.artCool = { hop: 0.35 }; r.onEvents([{ type: 'move', id: 'hopcut', n: 1, first: true, mastered: false }]); run(5); break
-  case 'f-pause': give(); for (const id of ['seterfell', 'sporelight', 'yulefjord']) place(id, 'camp'); run(10); ui.paused = true; break
   case 'hut': give(); place('hut', 'door', 0, -5.5); s.hero.dir = 'up'; run(5); break
   case 'hutout': run(12); break
   case 'hutfront': give(); place('overworld', 'hut', 0, 1.5); run(10); break
@@ -525,16 +270,14 @@ switch (bossHit ? scene.slice(0, -4) : bossDown ? 'l-mistral' : scene) {
   // Tough foes (docs/games/neon-shrine.md "Tough foes"). tough-<skin>: one skin on open ground. The first row, left
   // to right: bar full, half, nearly empty, telling (white, as under reduced motion), open (gold), stunned. The
   // second: the same foe facing down, up, left and right, each telling its bar's height apart.
-  case 'tough-sentry': case 'tough-grazer': case 'tough-hound': case 'tough-mower': {
-    const [map, x, y, kind] = { 'tough-sentry': ['overworld', 60.5, 35.5, 'sentry'], 'tough-grazer': ['sporelight', 58.5, 10.5, 'sentry'], 'tough-hound': ['overworld', 60.5, 35.5, 'hound'], 'tough-mower': ['rerun', 65.5, 18.5, 'hound'] }[scene]
+  case 'tough-sentry': case 'tough-hound': {
+    const [map, x, y, kind] = ['overworld', 60.5, 35.5, scene.slice('tough-'.length)]
     give(); go(map, x, y, 'up'); run(2)
     s.map.enemies.length = 0; s.map.npcs.length = 0
     ui.reducedMotion = true
-    const iso = q.get('view') === 'iso'
-    // (A row across the screen: along x, or along x - y in the turned view.)
     const stand = (row, i, n) => {
-      const d = (i - (n - 1) / 2) * (iso ? 1.35 : 1.7), back = row ? 1.2 : 3.2
-      return iso ? { x: x + d - back * 0.7, y: y - d - back * 0.7 } : { x: x + d, y: y - back }
+      const d = (i - (n - 1) / 2) * 1.7, back = row ? 1.2 : 3.2
+      return { x: x + d, y: y - back }
     }
     const foe = (id, at, dir, share, mode, over = {}) => {
       const e = spawnEnemy(id, kind, at.x, at.y, dir, s.zoneIndex)
@@ -551,26 +294,6 @@ switch (bossHit ? scene.slice(0, -4) : bossDown ? 'l-mistral' : scene) {
     foe('stun', stand(0, 5, 6), 'down', 0.6, walk, { stun: 1 })
     ;['down', 'up', 'left', 'right'].forEach((dir, i) => foe(dir, stand(1, i, 4), dir, 1, walk))
     s.hero.x = x; s.hero.y = y + 0.3
-    break
-  }
-  // tough-spot-<land>: each of the five tough foes where it stands, as the map is entered, the hero four tiles off.
-  case 'tough-spot-seterfell': case 'tough-spot-sporelight': case 'tough-spot-stillsand': case 'tough-spot-rerun': case 'tough-spot-fogstage': {
-    const [map, x, y] = { seterfell: ['seterfell', 40.5, 8.5], sporelight: ['sporelight', 72.5, 7.6], stillsand: ['stillsand', 50.5, 23.5], rerun: ['rerun', 26.5, 25.5], fogstage: ['fogstage', 51.5, 35.5] }[scene.slice('tough-spot-'.length)]
-    give(); go(map, x, y, 'right'); run(1)
-    break
-  }
-  // stillsand-sentry: Stillsand's plain sentry at 40,28 on its own ground, the hero three tiles east.
-  case 'stillsand-sentry': give(); go('stillsand', 43.5, 28.5, 'left'); run(1); break
-  // tough-charge, tough-charge-close: the pink grazer at its own spot (72,4) in mid-charge at the hero beside it, run by
-  // the engine from its tell, and stopped with the two of them about 1.4 tiles apart, or 0.75 (it hurts under 0.69).
-  case 'tough-charge': case 'tough-charge-close': {
-    give(); go('sporelight', 75.4, 4.7, 'left'); s.hero.hp = s.hero.maxHp
-    const e = s.map.enemies.find(o => o.tough)
-    s.map.enemies = [e]
-    e.x = 72.5; e.y = 4.5; e.ai.mode = 'tell'; e.ai.t = 0.05; e.ai.tell = 0.05; e.dir = 'right'
-    const gap = scene === 'tough-charge' ? 1.4 : 0.75
-    for (let k = 0; k < 120 && !(e.ai.mode === 'charge' && Math.hypot(e.x - s.hero.x, e.y - s.hero.y) <= gap); k++) stepGame(world, s, 1 / 240, inp({}))
-    document.body.dataset.gap = Math.hypot(e.x - s.hero.x, e.y - s.hero.y).toFixed(2) + ' ' + e.ai.mode
     break
   }
   case 'f-cast': {
@@ -659,13 +382,6 @@ switch (bossHit ? scene.slice(0, -4) : bossDown ? 'l-mistral' : scene) {
   case 'd-gemini': wild(true); s.inv.arc = true; go('deep2', 23.5, 10.5, 'up'); run(140); break
   // Part 22: the troll by the broken bridge (the hero just south of him).
   case 'w-troll': wild(); go('wildwood', 35.5, 38.5, 'up'); run(30); break
-  // The physical puzzles' lab (world/puzzlelab.ts, docs/games/neon-shrine-puzzles.md), one room per mechanic.
-  case 'pz-weights': give(); go('puzzlelab', 6.5, 17.5, 'up'); run(2); r.onEvents(stepGame(world, s, 1 / 60, inp({ aPress: true, a: true }))); run(20); s.hero.x = 11.5; s.hero.y = 17.5; s.hero.dir = 'down'; run(20); break
-  case 'pz-ice': give(); go('puzzlelab', 20.5, 20.5, 'up'); run(2); run(14, inp({ move: { x: 0, y: -1 } })); break
-  case 'pz-beam': give(); go('puzzlelab', 40.5, 19.5, 'up'); s.map.tiles[16 * s.map.w + 33] = 'ν'; run(30); break
-  case 'pz-boulder': give(); go('puzzlelab', 42.5, 9.5, 'up'); s.flags['lab.d.roll'] = true; run(40); break
-  case 'pz-sluice': give(); s.flags['lab.e.tide'] = true; go('puzzlelab', 24.5, 7.5, 'left'); run(30); break
-  case 'pz-final': give(); s.flags['lab.f.roll'] = true; go('puzzlelab', 7.5, 6.5, 'right'); run(90); s.map.tiles[5 * s.map.w + 10] = 'α'; s.map.tiles[3 * s.map.w + 10] = 'ν'; run(10); break
   case 'd-gate': wild(true); s.inv.arc = true; s.flags.gemini = true; s.flags.gateShut = true; go('deep2', 23.5, 8.5, 'up'); run(20); break
 }
 if (bossHit) for (const e of s.map.enemies) if (['king', 'llama', 'mistral', 'deepseek', 'gemini'].includes(e.kind)) e.flash = 0.3
@@ -680,15 +396,6 @@ function wild(luna = false) {
 function go(map, x, y, dir) { enterMap(world, s, map, '', ev, { x, y }); s.hero.dir = dir; s.hero.auto = null; s.mode = 'play'; s.dialog = null }
 // Several frames so fades (exit labels) settle and the clock moves.
 ;(async () => {
-  // (A realm's scenery, base things, machines and folk packs are external art packs: the lab waits for them.)
-  const def = mapDef(world, s.map.id)
-  await Promise.all([
-    ...kitsFor(def).map(loadRealmArt),
-    loadThingsArt(),
-    loadMachineArt(),
-    ensureFolkPack('frontier-folk'),
-    ensureFolkPack('bosses-weights'),
-  ])
   if (q.get('t')) r.draw(s, ui, +q.get('t'))
   const frames = +(q.get('frames') || 40)
   for (let k = 0; k < frames; k++) {
@@ -712,7 +419,7 @@ const SHOTS = [
   ['start-1440', 'start', 1440, 900, 1, 0],
   ['start-390', 'start', 390, 844, 3, 0],
   ['swing-1440', 'swing', 1440, 900, 1, 0],
-  // Real-time combat (VIEW=iso is the one that matters).
+  // Real-time combat.
   ['swing1-1280', 'swing1', 1280, 800, 1, 0],
   ['swing2-1280', 'swing2', 1280, 800, 1, 0],
   ['swing3-1280', 'swing3', 1280, 800, 1, 0],
@@ -769,8 +476,7 @@ const SHOTS = [
   ['r-cast-1280', 'r-cast', 1280, 800, 1, 0],
   ['r-foehit-1280', 'r-foehit', 1280, 800, 1, 0],
   ['f-cast-1280', 'f-cast', 1280, 800, 1, 0],
-  ...['sentry', 'grazer', 'hound', 'mower', 'spot-seterfell', 'spot-sporelight', 'spot-stillsand', 'spot-rerun', 'spot-fogstage', 'charge', 'charge-close'].map(n => [`tough-${n}`, `tough-${n}`, 1280, 800, 1, 0]),
-  ['stillsand-sentry', 'stillsand-sentry', 1280, 800, 1, 0],
+  ...['sentry', 'hound'].map(n => [`tough-${n}`, `tough-${n}`, 1280, 800, 1, 0]),
   ['f-town-1280', 'f-town', 1280, 800, 1, 0],
   ['f-townhit-1280', 'f-townhit', 1280, 800, 1, 0],
   ['f-shrine-1280', 'f-shrine', 1280, 800, 1, 0],
@@ -868,13 +574,6 @@ const SHOTS = [
   ['d-deepseek-hit-1280', 'd-deepseek-hit', 1280, 800, 1, 0],
   ['d-gemini-hit-1280', 'd-gemini-hit', 1280, 800, 1, 0],
   ['w-troll-1280', 'w-troll', 1280, 800, 1, 0],
-  ['pz-weights-1280', 'pz-weights', 1280, 800, 1, 0],
-  ['pz-ice-1280', 'pz-ice', 1280, 800, 1, 0],
-  ['pz-beam-1280', 'pz-beam', 1280, 800, 1, 0],
-  ['pz-boulder-1280', 'pz-boulder', 1280, 800, 1, 0],
-  ['pz-sluice-1280', 'pz-sluice', 1280, 800, 1, 0],
-  ['pz-final-1280', 'pz-final', 1280, 800, 1, 0],
-  ['pz-final-390', 'pz-final', 390, 844, 3, 0],
   // The same places at the size the views are judged at.
   ['shop-1280', 'shop', 1280, 800, 1, 0],
   ['shop-390', 'shop', 390, 844, 3, 0],
@@ -889,49 +588,13 @@ const SHOTS = [
   ['graves-1280', 'graves', 1280, 800, 1, 0],
   ['lake-1280', 'lake', 1280, 800, 1, 0],
   ['d-room11-390', 'd-room11', 390, 844, 3, 0],
-  ['f-puzzle', 'f-puzzle', 1280, 800, 1, 0],
-  ['f-terrain', 'f-terrain', 1280, 800, 1, 0],
-  ...['sign-town', 'sign-town-lit', 'sign-hill', 'sign-tops'].flatMap(n => [[n, n, 1280, 800, 1, 0], [`${n}-390`, n, 390, 844, 2, 0]]),
   ['life', 'life', 1280, 800, 1, 0],
   ['life-390', 'life', 390, 844, 2, 0],
-  ['f-landing', 'f-landing', 1280, 800, 1, 0],
-  ['f-landing-390', 'f-landing', 390, 844, 2, 0],
-  ['f-ferry-town', 'f-ferry-town', 1280, 800, 1, 0],
-  ['f-ferry-town-390', 'f-ferry-town', 390, 844, 2, 0],
-  ['f-ferry-landing', 'f-ferry-landing', 1280, 800, 1, 0],
-  ['f-ferry-landing-390', 'f-ferry-landing', 390, 844, 2, 0],
-  ['f-meadow', 'f-meadow', 1280, 800, 1, 0],
-  ['f-meadow-390', 'f-meadow', 390, 844, 2, 0],
-  ['f-roadlight', 'f-roadlight', 1280, 800, 1, 0],
-  ['f-quarry', 'f-quarry', 1280, 800, 1, 0],
-  ['f-cave', 'f-cave', 1280, 800, 1, 0],
-  ['f-pause-390', 'f-pause', 390, 844, 2, 0],
-  ...['fell', 'spore', 'sand', 'lawns', 'quarry', 'fog', 'in-fell', 'in-sand'].map(g => [`g-${g}`, `g-${g}`, 1280, 800, 1, 0]),
+  ...['fell', 'quarry'].map(g => [`g-${g}`, `g-${g}`, 1280, 800, 1, 0]),
   ['g-map', 'g-map', 1280, 800, 1, 0],
   ['g-map-390', 'g-map', 390, 844, 2, 0],
-  ['f-lumenby', 'f-lumenby', 1280, 800, 1, 0],
-  ['f-lumenby-390', 'f-lumenby', 390, 844, 2, 0],
-  ['f-underglow', 'f-underglow', 1280, 800, 1, 0],
-  ['f-underglow-390', 'f-underglow', 390, 844, 2, 0],
-  ['f-seterfell', 'f-seterfell', 1280, 800, 1, 0],
-  ['f-seterfell-390', 'f-seterfell', 390, 844, 2, 0],
-  ['f-yulefjord', 'f-yulefjord', 1280, 800, 1, 0],
-  ['f-yulefjord-390', 'f-yulefjord', 390, 844, 2, 0],
-  ['f-stillsand', 'f-stillsand', 1280, 800, 1, 0],
-  ['f-stillsand-390', 'f-stillsand', 390, 844, 2, 0],
-  ['f-sporelight', 'f-sporelight', 1280, 800, 1, 0],
-  ['f-sporelight-390', 'f-sporelight', 390, 844, 2, 0],
-  ['f-fogstage', 'f-fogstage', 1280, 800, 1, 0],
-  ['f-fogstage-390', 'f-fogstage', 390, 844, 2, 0],
-  ['f-rerun', 'f-rerun', 1280, 800, 1, 0],
-  ['f-rerun-390', 'f-rerun', 390, 844, 2, 0],
-  ...['gunn', 'folk', 'roads', 'cross', 'intro'].map(k => [`f-say-${k}-390`, `f-say-${k}`, 390, 844, 2, 0]),
-  ...['f-fjord-cottage', 'f-fjord-lens', 'f-seter-windows', 'f-stage-light', 'f-gate-waymark', 'f-gate-seter'].map(scene => [scene, scene, 1280, 800, 1, 0]),
-  ['f-gate-seter-390', 'f-gate-seter', 390, 844, 2, 0],
-  ...['kit-seterfell', 'kit-meadow', 'kit-yulefjord', 'kit-sporelight', 'kit-lumenby', 'kit-gates', 'kit-roadside', 'kit-rerun', 'kit-fogstage', 'kit-underglow', 'kit-coast', 'kit-landing'].flatMap(k => [[`${k}-1280`, k, 1280, 800, 1, 0], [`${k}-390`, k, 390, 844, 2, 0]]),
   ...['snow', 'dune', 'spore', 'fog', 'quarry', 'suburb'].flatMap(l => [
     [`look-${l}`, `look-${l}`, 1280, 800, 1, 0], [`look-${l}-390`, `look-${l}`, 390, 844, 2, 0],
-    [`look-${l}-2`, `look-${l}-2`, 1280, 800, 1, 0],
   ]),
 ]
 const want = only ? new Set(only.split(',')) : null
