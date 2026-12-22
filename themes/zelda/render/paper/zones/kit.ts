@@ -22,11 +22,6 @@ import {
   createPaperPropMaterial,
 } from '../paperShader'
 import type {
-  CassetteOpts,
-  CrtMonitorOpts,
-  OrigamiMonumentOpts,
-  TapeRibbonOpts,
-  TissueLampOpts,
   ZoneAnimator,
   ZoneBoxMaterial,
   ZoneBuildContext,
@@ -36,7 +31,6 @@ import type {
   ZonePropModule,
   ZonePropRig,
   ZoneSharedPool,
-  ZoneUpdateState,
 } from './types'
 
 export type {

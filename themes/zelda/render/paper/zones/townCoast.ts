@@ -1,7 +1,7 @@
 /**
  * Bespoke Paper × Neon-CRT × Analog Cassette (`kassett-bånd`) 3D set-pieces for
  * Portal Town, Neon Coast, Town Interiors, Keeper's Hut, Night Market Shop,
- * Lakeside Cave, The Neon Shrine, and The Turn Room.
+ * Lakeside Cave and The Neon Shrine.
  *
  * Strictly zero gameplay obstruction: every prop sits on roofs, matchbox wall
  * rims, water surfaces, solid furniture tops, or non-walkable scenic margins.
@@ -24,7 +24,6 @@ const ASSIGNED_MAPS = new Set([
   'shop',
   'cave',
   'shrine',
-  'turnroom',
 ])
 
 const INTERIOR_WALL_Y = 1.48
@@ -2315,246 +2314,6 @@ function buildShrine(ctx: ZoneBuildContext, kit: ZoneKit): void {
   kit.addOrigamiMonument({ x: 47.5, z: 43.5, y: yTop, rotY: -0.4, scale: 0.9, kind: 'spire', color: '#4c3468', accentColor: '#f7f0db', glowColor: '#ffaa52' })
 }
 
-/** Build The Turn Room (`turnroom`, 32×12): Side-A Paper Cassette vs Side-B CRT Tower + reactive ribbons! */
-function buildTurnRoom(ctx: ZoneBuildContext, kit: ZoneKit): void {
-  const yTop = DUNGEON_WALL_Y
-
-  // === Room 1 (0,0) THE TURN ROOM (`cols 0..15, rows 0..11`) ===
-  // WEST FLANK (`col 0`): Side-A Craft-Paper Cassette Monument (`sideLabel: 'A'`)
-  kit.addCassette({
-    x: 0.52,
-    z: 6.5,
-    y: yTop,
-    rotY: Math.PI * 0.5,
-    scale: 1.55,
-    stance: 'upright',
-    shellColor: '#f4e6c6',
-    labelColor: '#ff8a58',
-    accentColor: '#4cc4d4',
-    spinSpeed: 1.25,
-    sideLabel: 'A',
-  })
-  // Square Side-A craft-paper plaques with masking tape & brass brads + warm paper lamps
-  kit.addFoldedCard(0.54, yTop, 3.6, 0.82, 0.62, 0.08, Math.PI * 0.5, '#f2e2be', true)
-  kit.addBrassBrad(0.6, yTop + 0.52, 3.3, 0.038)
-  kit.addBrassBrad(0.6, yTop + 0.52, 3.9, 0.038)
-  kit.addTissueLamp({
-    x: 0.54,
-    z: 2.2,
-    y: yTop,
-    height: 0.7,
-    radius: 0.22,
-    color: '#ffdb8e',
-    pole: true,
-    lightRadius: 3.6,
-    lightAlpha: 0.44,
-  })
-  kit.addTissueLamp({
-    x: 0.54,
-    z: 9.4,
-    y: yTop,
-    height: 0.7,
-    radius: 0.22,
-    color: '#ffdb8e',
-    pole: true,
-    lightRadius: 3.6,
-    lightAlpha: 0.44,
-  })
-
-  // EAST / NE SOLID PLATFORM (`cols 13..15, row 4`): Side-B Glowing CRT Monitor Tower (`sideLabel: 'B'`)
-  // Base pedestal + stacked twin CRT monitors + Side-B dark cassette
-  kit.addBox(13.7, yTop, 3.95, 14.8, yTop + 0.28, 4.95, '#241a3e', 'crtBezel')
-  kit.addCrtMonitor({
-    x: 14.25,
-    z: 4.45,
-    y: yTop + 0.28,
-    rotY: -Math.PI * 0.5,
-    scale: 0.96,
-    screenColor: '#5cf4ff',
-    bezelColor: '#1a1530',
-    paperFrame: true,
-    lightRadius: 4.5,
-    lightAlpha: 0.48,
-  })
-  kit.addCrtMonitor({
-    x: 14.25,
-    z: 4.45,
-    y: yTop + 1.06,
-    rotY: -Math.PI * 0.5 + 0.14,
-    scale: 0.72,
-    screenColor: '#ff5ce8',
-    bezelColor: '#1a1530',
-    antenna: true,
-    paperFrame: true,
-    lightRadius: 4.0,
-    lightAlpha: 0.46,
-  })
-  kit.addCassette({
-    x: 14.2,
-    z: 1.45,
-    y: yTop,
-    rotY: -Math.PI * 0.5,
-    scale: 1.05,
-    stance: 'upright',
-    shellColor: '#1e1634',
-    labelColor: '#ff5ce8',
-    accentColor: '#5cf4ff',
-    spinSpeed: 1.9,
-    sideLabel: 'B',
-  })
-  // Companion Side-B CRT on SE wall (`col 15, row 9`)
-  kit.addCrtMonitor({
-    x: 15.45,
-    z: 9.2,
-    y: yTop,
-    rotY: -Math.PI * 0.5,
-    scale: 0.74,
-    screenColor: '#5cf4ff',
-    antenna: true,
-    paperFrame: true,
-    lightRadius: 3.4,
-    lightAlpha: 0.42,
-  })
-  // Side-B boosting glow on the CRT Tower so flipping Side A <-> Side B dramatically shifts the room
-  ctx.addLight({
-    x: 14.25,
-    y: 4.45,
-    z: yTop + 1.15,
-    r: 5.2,
-    color: '#5cf4ff',
-    a: 0.36,
-    pulseAmp: 0.18,
-    pulseHz: 1.1,
-    sideBBoost: 2.0,
-  })
-
-  // North wall crown (`row 0`): Side-A cassette (left) facing Side-B CRT (right)
-  kit.addCassette({
-    x: 3.5,
-    z: 0.48,
-    y: yTop,
-    rotY: 0.15,
-    scale: 1.05,
-    stance: 'upright',
-    shellColor: '#f4e6c6',
-    labelColor: '#ff9658',
-    accentColor: '#58d8e6',
-    spinSpeed: 1.1,
-    sideLabel: 'A',
-  })
-  kit.addCrtMonitor({
-    x: 11.5,
-    z: 0.48,
-    y: yTop,
-    rotY: -0.15,
-    scale: 0.86,
-    screenColor: '#ff5ce8',
-    antenna: true,
-    paperFrame: true,
-    lightRadius: 3.8,
-    lightAlpha: 0.44,
-  })
-
-  // Ferric-oxide magnetic tape ribbons + Side-B pulsing conduits linking Side A <-> Side B!
-  kit.addTapeRibbon({ x0: 3.6, y0: yTop + 0.68, z0: 0.52, x1: 11.4, y1: yTop + 0.58, z1: 0.52, sag: 0.24, width: 0.068, segments: 16 })
-  addSideMixTapeConduit(ctx, 3.6, yTop + 0.66, 0.55, 11.4, yTop + 0.56, 0.55, {
-    sag: 0.27,
-    width: 0.055,
-    segments: 16,
-    sideAColor: '#c48648',
-    sideBColor: '#5cf4ff',
-    phase: 0.2,
-  })
-  // High overhead span across Room 1 connecting West Side-A Monument to East Side-B CRT Tower (y >= 1.9!)
-  kit.addTapeRibbon({ x0: 0.62, y0: yTop + 1.05, z0: 6.5, x1: 14.1, y1: yTop + 1.48, z1: 4.45, sag: 0.34, width: 0.065, segments: 18 })
-  addSideMixTapeConduit(ctx, 0.62, yTop + 1.02, 6.5, 14.1, yTop + 1.45, 4.45, {
-    sag: 0.38,
-    width: 0.052,
-    segments: 18,
-    sideAColor: '#b8723a',
-    sideBColor: '#ff5ce8',
-    phase: 1.5,
-  })
-  // Wall rim conduit from West Side-A Monument north to NW corner
-  kit.addTapeRibbon({ x0: 0.56, y0: yTop + 0.92, z0: 6.5, x1: 0.56, y1: yTop + 0.72, z1: 2.2, sag: 0.2, width: 0.052 })
-  kit.addTapeRibbon({ x0: 14.2, y0: yTop + 0.72, z0: 1.5, x1: 14.2, y1: yTop + 1.32, z1: 4.45, sag: 0.16, width: 0.052 })
-
-  // === Room 2 (1,0) THE LIGHT TURN (`cols 16..31, rows 0..11`) ===
-  // North wall triad directly above west receiver `u` (18), optical prism `π` (23), east receiver `v` (28)
-  kit.addCassette({
-    x: 18.5,
-    z: 0.48,
-    y: yTop,
-    rotY: 0.12,
-    scale: 1.0,
-    stance: 'upright',
-    shellColor: '#f4e6c6',
-    labelColor: '#58e4ff',
-    accentColor: '#ff9658',
-    spinSpeed: 1.2,
-    sideLabel: 'A',
-  })
-  kit.addOrigamiMonument({
-    x: 23.5,
-    z: 0.48,
-    y: yTop,
-    rotY: 0,
-    scale: 1.15,
-    kind: 'crystal',
-    color: '#d8f4ff',
-    accentColor: '#f7f0db',
-    glowColor: '#ffd45c',
-  })
-  kit.addCrtMonitor({
-    x: 28.5,
-    z: 0.48,
-    y: yTop,
-    rotY: -0.12,
-    scale: 0.84,
-    screenColor: '#ff5ce8',
-    antenna: true,
-    paperFrame: true,
-    lightRadius: 3.8,
-    lightAlpha: 0.46,
-  })
-  // Reactive magnetic tape ribbons along Room 2's north wall linking Side A -> Prism -> Side B
-  kit.addTapeRibbon({ x0: 18.6, y0: yTop + 0.64, z0: 0.52, x1: 23.4, y1: yTop + 0.92, z1: 0.52, sag: 0.18, width: 0.058 })
-  kit.addTapeRibbon({ x0: 23.6, y0: yTop + 0.92, z0: 0.52, x1: 28.4, y1: yTop + 0.58, z1: 0.52, sag: 0.18, width: 0.058 })
-  addSideMixTapeConduit(ctx, 18.6, yTop + 0.62, 0.56, 28.4, yTop + 0.56, 0.56, {
-    sag: 0.16,
-    width: 0.048,
-    segments: 16,
-    sideAColor: '#e8b458',
-    sideBColor: '#5cf4ff',
-    phase: 2.8,
-  })
-
-  // Vault roof beacon (`cols 28..31, rows 4..8` — solid `#` walls around the 50-bit vault)
-  kit.addCrtMonitor({
-    x: 31.48,
-    z: 6.5,
-    y: yTop,
-    rotY: -Math.PI * 0.5,
-    scale: 0.78,
-    screenColor: '#ffd45c',
-    antenna: true,
-    paperFrame: true,
-    lightRadius: 3.6,
-    lightAlpha: 0.44,
-  })
-  kit.addOrigamiMonument({
-    x: 29.5,
-    z: 4.48,
-    y: yTop,
-    rotY: 0.3,
-    scale: 0.78,
-    kind: 'pyramid',
-    color: '#4a3672',
-    accentColor: '#f7f0db',
-    glowColor: '#ffd45c',
-  })
-}
-
 export const townCoastZone: ZonePropModule = {
   id: 'town-coast',
 
@@ -2593,9 +2352,6 @@ export const townCoastZone: ZonePropModule = {
         break
       case 'shrine':
         buildShrine(ctx, kit)
-        break
-      case 'turnroom':
-        buildTurnRoom(ctx, kit)
         break
     }
   },

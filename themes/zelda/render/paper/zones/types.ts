@@ -1,8 +1,7 @@
 /**
  * Shared contract for per-biome 3D Paper × Neon-CRT × Analog Cassette set-piece modules.
  *
- * Keeps all four zone decorator modules (`townCoast`, `wildLabs`, `northEast`,
- * `rerunDungeons`) strictly decoupled with zero circular dependencies, automatic
+ * Keeps the zone decorator modules (`townCoast`, `wildLabs`) strictly decoupled with zero circular dependencies, automatic
  * 16×16 spatial frustum chunking, and zero per-frame allocations.
  */
 import type * as THREE from 'three'
