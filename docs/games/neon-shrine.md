@@ -49,11 +49,17 @@ downloads no dungeon.
   `world/index.ts` joins the two into the full `WORLD`, synchronously, for the
   tests, the labs and the stage (`themes/stage/ViewStage.vue`, itself fetched
   only when asked for). The shell and the Portal's landing import `core.ts`.
-- *What is a dungeon* (what goes in `dungeons.ts`): a map that is
-  `resume: true`, is not on the atlas, holds no `exit`, and is entered from
-  outside the dungeons only by a warp. Today that is one small room, THE
-  UNDERSTORY under the Paperwood. A new dungeon is one import and one line
-  there; never a line in `core.ts` or `index.ts`.
+- *What goes in `dungeons.ts`*: a map a reload continues in (`resume: true`,
+  or `away: true` for a land), that holds no `exit`, and is entered from the
+  home page's maps only by a warp, whose dark hides the wait (a land on the
+  atlas has a closed rim, and its size in `ATLAS`). Today those are THE
+  PAPERWOOD, its Bindery, the Spine and THE UNDERSTORY. A new one is one import
+  and one line there; never a line in `core.ts` or `index.ts`.
+- *What else comes with them.* `dungeonChunk.ts` also adds how their foes
+  behave (`addBrains`, `engine/foes/`) and are drawn (`addFoePics`, `render/foes/`),
+  their folk (`addFolkPics`, `render/folk/`), a side map's scenery
+  (`addSideScenes`, `render/scenes/`) and the ending's pictures
+  (`setFinalePainter`, `render/finale.ts`).
 - *Pictures.* A dungeon's sprite rows (its bosses and props) come with the maps:
   `render/spritesDungeons.ts` is the one place they are spread, and the chunk's
   module, `dungeonChunk.ts`, adds them to the table (`addSprites`,
@@ -61,7 +67,7 @@ downloads no dungeon.
   frame of a dungeon is asked for before its rows are there; `index.ts` imports
   it too. A name asked for early draws nothing, and `sheet.ts` forgets what it
   made for it (and applies the studio's rows for it, skipped until then).
-  The table is empty today: the understory has no picture of its own. What is seen
+  What is seen
   outside a dungeon stays on the home page: a treasure's icon
   (`render/spritesItemsPage.ts`). A taken name or ragged rows
   are an error in development and left out in production.
@@ -155,11 +161,10 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   - *The moment.* Flipping calls `turnRule` → `setViewRule` cleanly (checking `STAND CLEAR` first), spins the corner's dual miniature cassette reels for 0.45 s, flashes `SIDE A` / `SIDE B` on the tag for 1.4 s, and eases the 3D stage's `sideBMix` (`0 ↔ 1`) and `degauss` pulse smoothly (instant under reduced motion).
   - *A condition.* `{ view: 'flat' | 'iso' }` is a `Cond`: a gate's `open`, a chest's `appear`, a person's `when`, a sign's `alt`. A gate or a chest it opens stays open, as with any condition.
   - *The validator* (`world/validate.ts`) walks a map with view blocks in both states, a flip allowed on any tile free in both; wants every entry, the step out of a door and every landing on such a tile.
-- **Where the view blocks are.** Nowhere yet: every place that had them is parked. The rule waits for the Paperwood
-  and its understory, and is held by a room of its own in `tests/zelda-view-rule.test.mjs` (every mover on both sides,
+- **Where the view blocks are.** Round the pencil on the Paperwood's Label; the understory will have more. The rule is held by a room of its own in `tests/zelda-view-rule.test.mjs` (every mover on both sides,
   the refusals, a scripted solve).
 
-- **The 2D side-view cut-paper shadow-box stage** (`MapDef.kind` 'side'; `engine/side.ts`, `render/side.ts`, `render/sideArt.ts`, `render/sideActors.ts`; no map uses it today, the Paperwood's Spine will). A dungeon seen from the side at 2× density (32 px/tile) with crisp hi-res HUD windows (`HIRES_WINDOW_SKIN` / `px16`), rendered as a tactile cut-paper shadow-box & cassette/CRT proscenium:
+- **The 2D side-view cut-paper shadow-box stage** (`MapDef.kind` 'side'; `engine/side.ts`, `render/side.ts`, `render/sideArt.ts`, `render/sideActors.ts`; the Paperwood's Spine is one). A dungeon seen from the side at 2× density (32 px/tile) with crisp hi-res HUD windows (`HIRES_WINDOW_SKIN` / `px16`), rendered as a tactile cut-paper shadow-box & cassette/CRT proscenium:
   rows run down the room, camera rooms, room activation, foe clamping and checkpoints as in a dungeon (`roomed`), and a room may be several cells high (`CellDef.tall`). Polarity is pinned to `SIDE A` (`SIDE A ONLY HERE` on press), the picture cuts over behind the warp's fade, the corner shows its craft-paper doorway stub, and the MAP page names the room.
   - **Framing and picture (`sideScale`, `sideArt.ts`, `sideActors.ts`, `paper/view.ts`).** On landscape screens the camera zooms in to fill width cleanly with 10 rows in view and on upright phones rooms show 12 tiles across and scroll smoothly horizontally. Static tiles bake once per `MapState.version` at 32×32 px (`sideArt.ts`) with rag-paper grain, warm cream scissor-cut top edges (`#faf0dc`), dark kraft thickness rims, masking-tape tabs, fluted corrugated-cardboard (`bølgepapp`) platforms, brass-brad kraft ladders, accordion-folded springs and cached 2× die-cut chests. Hero, blades, foes, NPCs and bosses (`sideActors.ts`) are rendered directly from the 8-bit classic sprite tables (`sprites.ts`, `sheet.ts`, `heroFrames.ts`, `heroLook.ts`), EPX-upscaled 2× onto die-cut cream-bordered cardstock puppets with `WeakMap` caching. `paper/view.ts` frames the stage with a cached cut-paper proscenium mat, corner masking-tape tabs and subtle CRT scanlines/vignette. Live tile lights and bloom clip strictly to the active room.
   - **Moving.** Gravity and a jump (B only, up climbs and aims; the B pad on
@@ -1083,9 +1088,8 @@ opens the great door to the King in the Shrine's ring and the great door
 (`validate.ts`), or it would come back with another; none is placed. A reward that is to lie where a foe fell is an `item` mark with
 `appear: { flag }` (the foe's `once`) and `atFall`.
 
-**The Echo** (`engine/echo.ts`; item `echo`, a B item; no place of today gives it, the Understory will, as THE
-DICTAPHONE; whoever has it has it still). Its words: YOU GOT THE ECHO! / {B} LEAVES ONE WHERE YOU STAND. WHEN
-YOU CUT, IT CUTS.
+**The Dictaphone** (`engine/echo.ts`; item `echo`, a B item, got from BERT in the Understory; THE ECHO before that,
+and still `echo` in the code). It leaves a take of the hero, called the echo here: WHEN YOU CUT, IT CUTS.
 - *Leaving one.* B leaves an echo where the hero stands, facing as the hero
   faces; B again moves it. It cannot be left on a pit or water, on or against a
   crystal block or a view block (nothing may stand where one rises), or in a

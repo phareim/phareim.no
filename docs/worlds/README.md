@@ -26,19 +26,45 @@ the overworld's top-left at (0, 0).
 
 ## A place out there
 
-An ordinary `MapDef` in `themes/zelda/world/<id>.ts`. An outdoor map is registered in `world/core.ts` and travels with
-`/`, so it is kept small (`tests/zelda-world.test.mjs` holds the size); what lies under it, and every dungeon, goes in
-`world/dungeons.ts` and comes as a chunk of its own, with its pictures (`docs/games/neon-shrine.md`, "The world in
+An ordinary `MapDef` in `themes/zelda/world/<id>.ts`. The coast and the Wildwood are registered in `world/core.ts` and travel with
+`/`, so they are kept small (`tests/zelda-world.test.mjs` holds the size); the Paperwood, what lies under it, and every
+dungeon, go in `world/dungeons.ts` and come as a chunk of their own, with their pictures (`docs/games/neon-shrine.md`, "The world in
 two parts").
 
 - `away: true`: past the coast. A reload of the tab out there continues there (the per-tab flag `zelda.out`, `awayMap`,
   `loadSpot`); arriving in an area with first-visit words opens them.
-- `look` (`lab` or `wild`, `types.ts`): the palette its ground is painted in.
+- `look` (`MapLook`, `types.ts`): the paper it is made of. Its ground, walls, water, hills and lamp light are one file in
+  `render/looks/`, its woods a row of `LOOKS` in `render/paper/forestInk.ts`, its chart a row of `CHART_INKS` in
+  `render/worldMap.ts`.
 - Areas: named ones, each with a continue point; one of them may carry an `intro` (first-visit words, shown once by its
   flag). `camp` is the map's heart: a save out there that lost its spot continues there.
 - Every foe is the real-time kind, none near an entry.
 - Chest ids are `<map>.<name>`, and no id is ever used twice in the world, the parked places included.
 - The hand-made maps' rows never change size or shift: blown boulders, doors and explored tiles are saved by tile index.
+
+## Tape, decks, and the people of Side B
+
+The Paperwood's own rules, for any map (`types.ts` has each field; `world/validate.ts` refuses what does not add up):
+
+- **A spool** is a mark `{ t: 'spool', flag, toggle? }`, solid. A with the pencil (`item:pencil`) turns it for `WIND_TIME`
+  and sets its flag; with `toggle` it runs out again. **Tape** is `MapDef.tapes: [{ flag, at, invert? }]` over pits (`O`):
+  ground while taut (the flag set; with `invert`, unset), pit while slack, which is a fall for whoever stands on it. It is
+  derived from the flag and never saved. A gap one tile wide holds back every move the hero has
+  (`tests/zelda-paperwood.test.mjs` tries them all on every tape of the world), but the hook crosses anything with a post
+  behind it, so hang none there. (`engine/tapes.ts`)
+- **A deck** is a mark `{ t: 'deck', id, a, b, cast?, when?, set? }`, solid. A on Side A says `a`; on Side B `cast` stands
+  round it and A plays `b`, then sets `deck.<id>`, which puts a cassette on the MAP page. **A ghost** with no deck is an npc
+  mark with `ghost: true`. Ghosts are seen on Side B only, are never solid, and nothing about them is saved.
+  (`engine/ghosts.ts`)
+- `Decal.when` shows floor lettering while a condition holds; an item's `lines` are said in place of its default ones;
+  `MapDef.stamps` lays tiles for good once a flag is set, the moment a talk's `set` sets it.
+- **An ending** is `MapDef.finale`: pictures with lines, played over the world once `when` holds in its room
+  (`engine/finale.ts`; the pictures: `render/finale.ts`).
+- **A foe of the far maps** is a `FoeBrain` in `engine/foes/` and a `FoePic` in `render/foes/`, both added as the chunk
+  loads (`dungeonChunk.ts`); its numbers are in `engine/spawn.ts`, its page in `bestiary.ts`. A boss may stop for a few
+  lines (`beat`, `engine/beats.ts`) and let the room's past go round on a clock (`startReel`, `reelGhost`).
+- A room's `hush` is a flag: near silence until it is set. `TrackDef.parts` and `music.ts` say which of a track's four
+  voices are heard.
 
 ## How the lands speak
 
@@ -69,5 +95,6 @@ map stays too (`World.parked`). Only the frontier's own tiles, dig & build's mat
   small on `/`, with no dungeon in it, and the dungeons' chunk small too. A dungeon's door held until its chunk has
   come, and a chunk that fails: `tests/zelda-dungeon-chunk.test.mjs`. Old saves: `tests/zelda-old-saves.test.mjs`.
   Every chest, key, locked door and gate reachable in some order: `tests/zelda-reach.test.mjs`.
+- The Paperwood walked from either gate to the ending, its tapes, its decks, its saves: `tests/zelda-paperwood.test.mjs`.
 - `node scripts/world-lab/map-png.mjs <out.png> <map>|atlas`: a whole map, or the whole grid, as a picture
   (`scripts/world-lab/README.md`), and the game's own picture of any spot, desktop and phone.

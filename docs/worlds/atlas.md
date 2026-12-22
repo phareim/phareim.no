@@ -20,7 +20,11 @@ local = global − origin (`themes/zelda/world/atlas.ts`).
 |---|---|---|---|---|---|
 | `overworld` | THE NEON COAST | (0, 0) | 104×48 | coast | overworld |
 | `wildwood` | THE WILDWOOD | (−84, −12) | 84×52 | wild | forest |
-| `paperwood` | THE PAPERWOOD | (−49, −72) | 96×60 | wild | forest |
+| `paperwood` | THE PAPERWOOD | (−49, −72) | 96×60 | paper | paperwood |
+
+The Paperwood comes with the far maps' chunk (`world/dungeons.ts`), so its size stands in `ATLAS` too (`far`): the MAP page
+lays it in fog before the map is there. Nobody may walk onto such a land over an edge, only through a warp, whose dark
+hides the wait; `tests/zelda-dungeon-chunk.test.mjs` holds its rim closed.
 
 The overworld's and the Wildwood's rows never change size: blown boulders, doors and explored tiles are saved by tile
 index. The Paperwood's last row lies at y −13, right above the Wildwood; between it and the coast's first row are
@@ -44,6 +48,7 @@ ground over them is healed, and their entries still stand for old saves.
 
 ## Below
 
-THE UNDERSTORY (`understory`) lies under the Paperwood, off the grid, down a stair in its north glade. It is the
-dungeons' chunk's first map. Like the wood above it, it is a placeholder until it is drawn: [`paperwood.md`](paperwood.md)
-is the design.
+Off the grid, all in the same chunk as the wood: THE BINDERY (`bindery`, one room), THE SPINE (`spine`, a side map, down
+from the Heads) and THE UNDERSTORY (`understory`, twelve rooms), which the Spine and the hole in the wood's north-west
+corner lead into. [`paperwood.md`](paperwood.md) is the design. The three are shells yet: walkable, every door leading
+somewhere, their real rooms to come.

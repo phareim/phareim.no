@@ -196,9 +196,9 @@ told as a serial, each scene standing on its own feet: THE DRIVER (Whisper Woods
 | Thing | Rule |
 |---|---|
 | `pencil` | A key item (flag `item:pencil`), no slot |
-| Spool (`{ t: 'spool', flag, turns? }`) | A post with a reel. A with the pencil winds it: the flag is set. With `toggle` it winds back too |
-| Tape bridge (`{ t: 'tape', flag, invert? }`) | Slack: hangs into the gap, no ground. Taut (its flag set): a bridge. Two bridges on one spool, one `invert`ed, are one tape: when one is taut the other hangs |
-| Deck (`{ t: 'deck', id, a, b, set? }`) | As above; sets `deck.<id>` |
+| Spool (`{ t: 'spool', flag, toggle? }`) | A post with a reel. A with the pencil winds it: the flag is set. With `toggle` it winds back too |
+| Tape bridge (`MapDef.tapes: { flag, at, invert? }[]`) | Slack: hangs into the gap, no ground. Taut (its flag set): a bridge. Two bridges on one spool, one `invert`ed, are one tape: when one is taut the other hangs |
+| Deck (`{ t: 'deck', id, a, b, cast?, when?, set? }`) | As above; sets `deck.<id>` |
 | Ghost (an NPC with `ghost: true`) | Seen on Side B only, never in the way, never talks |
 | Tracks | Items `trackBoots`, `trackEngine`, `trackSteel`, `trackVoice`: flags `item:<id>`, no slot |
 | Pages | Five, floor items `page`; what is written on each is read when it is found |
