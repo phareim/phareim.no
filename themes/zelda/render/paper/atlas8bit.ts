@@ -942,7 +942,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   ): void {
     scratchCtx.clearRect(0, 0, CUTOUT_CELL_W, CUTOUT_CELL_H)
     const tileFn = (qx: number, qy: number): TileChar => {
-      if (t === 'T' && (qx !== tx || qy !== ty)) return '.'
       return tileAtMap(map, kind, qx, qy, near)
     }
     scratchCtx.save()
@@ -1082,6 +1081,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         const idx = y * cols + x
         if (!standeeMask[idx]) continue
         const t = map.tiles[idx]!
+        // The woods are cut in sheets by `forest.ts`.
+        if (t === 'T') continue
         const isLive = LIVE_STANDING_TILES.has(t) || (look === 'lab' && (t === 'I' || t === 'M' || t === 'S'))
 
         const at = atFor(x, y)
@@ -1089,9 +1090,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         const flushRight = RUN_TILES.has(t) && at(1, 0) === t
         const flushEdges = flushLeft || flushRight
         const scaleH =
-          t === 'T' ? 1.25
-            : t === 'i' ? 0.85
-              : t === '*' || t === 'o' || t === 'r' ? 0.92
+          t === 'i' ? 0.85
+            : t === '*' || t === 'o' || t === 'r' ? 0.92
                 : 1.0
 
         let onBeachSand = false
@@ -1107,10 +1107,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         let slot: CutoutSlot | null = null
         if (!isLive) {
           let key: string
-          if (t === 'T') {
-            const moon = hash2(Math.floor(x / 6), Math.floor(y / 6), 7) > (look === 'wild' ? 0.4 : 0.56) ? 1 : 0
-            key = `T:${moon}:${(x * 3 + y * 5) & 3}`
-          } else if (RUN_TILES.has(t)) {
+          if (RUN_TILES.has(t)) {
             key = `${t}:${flushLeft ? 1 : 0}:${flushRight ? 1 : 0}:${t === '[' || t === 'q' ? (x + y) & 3 : 0}`
           } else if (t === 'Y') {
             key = `Y:${hash2(x, y, 61) > 0.5 ? 1 : 0}`

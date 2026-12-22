@@ -41,6 +41,7 @@ import {
   type PaperTier,
   type ViewBlockCell,
 } from './atlas8bit'
+import { createPaperForest, UNPRINTED } from './forest'
 import { buildZoneProps } from './zones'
 import { createZoneSharedPool } from './zones/kit'
 import type { ZonePropRig, ZoneSharedPool } from './zones/types'
@@ -426,6 +427,8 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   zoneRoot.name = 'paper-zone-root'
   reliefRoot.add(viewBaseRoot, viewSideARoot, viewSideBRoot, zoneRoot)
   terrainGroup.add(waterRoot, groundRoot, reliefRoot)
+  /** The woods (tile 'T'), cut in sheets: `forest.ts`. */
+  const forest = createPaperForest(reliefRoot)
 
   let atlas: PaperMapAtlas | null = null
   let zoneRig: ZonePropRig | null = null
@@ -1775,35 +1778,18 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         }
       }
 
-      let zOff = 0
-      let yaw = 0
-      if (inst.tile === 'T') {
-        zOff = (hash01(inst.col, inst.row, 11) - 0.5) * 0.16
-        yaw = (hash01(inst.col, inst.row, 23) - 0.5) * 0.14
-      }
-
       const hTotal = cellHUnits * slot.scaleH
       const yBot = groundY - bottomPadUnits * slot.scaleH
       const yTop = yBot + hTotal * cosT
-      const zBot = cz + zOff
+      const zBot = cz
       const zTop = zBot - hTotal * sinT
 
-      const halfW = (xRight - xLeft) * 0.5
-      const midX = (xLeft + xRight) * 0.5
-      const cy = Math.cos(yaw)
-      const sy = Math.sin(yaw)
-
-      const lx = midX - halfW * cy
-      const rx = midX + halfW * cy
-      const lzOff = halfW * sy
-      const rzOff = -halfW * sy
-
       cutChunks.at(inst.col, inst.row).quad(
-        [lx, yTop, zTop + lzOff],
-        [lx, yBot, zBot + lzOff],
-        [rx, yBot, zBot + rzOff],
-        [rx, yTop, zTop + rzOff],
-        [sy * nz, ny, cy * nz],
+        [xLeft, yTop, zTop],
+        [xLeft, yBot, zBot],
+        [xRight, yBot, zBot],
+        [xRight, yTop, zTop],
+        [0, ny, nz],
         [u0, slot.v1],
         [u0, slot.v0],
         [u1, slot.v0],
@@ -1812,6 +1798,19 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     }
 
     cutoutMeshes = cutChunks.mount(reliefRoot, cutoutMat, 'paper-cutouts', true, true, cutoutDepthMat)
+  }
+
+  /** The woods, cut anew only when a tree tile has changed. */
+  function buildForest(a: PaperMapAtlas, m: MapState): void {
+    forest.build({
+      mapId: m.id,
+      look: a.look,
+      cols: a.cols,
+      rows: a.rows,
+      isTree: (col, row) => m.tiles[row * a.cols + col] === 'T' && !a.isExitTile(col, row),
+      groundY: (col, row) => a.elevations[row * a.cols + col] ?? 0,
+      unprinted: UNPRINTED[m.id],
+    })
   }
 
   /** Initialize all textures, reuse persistent materials, and build 3D paper meshes for a newly entered map. */
@@ -1934,6 +1933,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     buildWalls(a, s)
     buildViewBlocks(a)
     buildTileCutouts(a, s.map)
+    buildForest(a, s.map)
 
     zoneRig = buildZoneProps(zoneRoot, world, s, a, (tx, ty) => a.getGroundElevation(tx, ty), zoneSharedPool!)
 
@@ -1981,6 +1981,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         buildWalls(a, s)
         buildViewBlocks(a)
         buildTileCutouts(a, s.map)
+        buildForest(a, s.map)
       } else {
         if (a.kind === 'dungeon') {
           const zk = `${s.zone.x},${s.zone.y},${s.zone.w},${s.zone.h}`
@@ -2104,6 +2105,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     dispose(): void {
       disposeMapResources()
       disposePersistentMaterials()
+      forest.dispose()
       terrainGroup.remove(waterRoot, groundRoot, reliefRoot)
       if (activeTerrain === terrain) activeTerrain = null
     },

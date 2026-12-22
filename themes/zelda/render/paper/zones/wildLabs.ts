@@ -168,81 +168,6 @@ function createCrtTexture(
 // Composite Paper × CRT × Cassette Set-Piece Builders
 // ---------------------------------------------------------------------------
 
-/** Multi-layered folded green/kraft origami pine & canopy monument on a solid `T` tile. */
-function addOrigamiPine(
-  ctx: ZoneBuildContext,
-  kit: ZoneKit,
-  col: number,
-  row: number,
-  scale = 1,
-  variant: 'emerald' | 'deep' | 'moss' = 'emerald',
-): void {
-  if (!isTree(ctx.def, col, row)) return
-  const x = col + 0.5
-  const z = row + 0.5
-  const y = ctx.groundY(x, z)
-
-  const bodyCol = variant === 'deep' ? '#244743' : variant === 'moss' ? '#3d6e4a' : '#2f6544'
-  const midCol = variant === 'deep' ? '#316159' : variant === 'moss' ? '#5a9462' : '#448759'
-  const topCol = variant === 'deep' ? '#4f8f7e' : variant === 'moss' ? '#85ba79' : '#6cb374'
-  const trunkCol = '#8a6946'
-
-  // Kraft cardboard trunk post
-  const tw = 0.14 * scale
-  kit.addBox(x - tw, y, z - tw, x + tw, y + 0.42 * scale, z + tw, trunkCol, 'kraft')
-
-  // Three stacked origami folded conifer tiers with crisp cream hip-crease ribs
-  const baseRot = ((col * 7 + row * 13) % 6) * 0.52
-  kit.addOrigamiMonument({
-    x,
-    z,
-    y: y + 0.3 * scale,
-    rotY: baseRot,
-    scale: 0.86 * scale,
-    kind: 'pyramid',
-    color: bodyCol,
-    accentColor: '#efe4c8',
-  })
-
-  // Mid canopy folded cards fanning outward like cut paper boughs
-  for (let i = 0; i < 3; i++) {
-    const a = i * ((Math.PI * 2) / 3) + (col % 3) * 0.35
-    kit.addFoldedCard(
-      x + Math.cos(a) * 0.22 * scale,
-      y + 0.62 * scale,
-      z + Math.sin(a) * 0.22 * scale,
-      0.42 * scale,
-      0.28 * scale,
-      0.05,
-      a,
-      midCol,
-      false,
-    )
-  }
-
-  kit.addOrigamiMonument({
-    x,
-    z,
-    y: y + 0.86 * scale,
-    rotY: baseRot + 0.42,
-    scale: 0.64 * scale,
-    kind: 'pyramid',
-    color: midCol,
-    accentColor: '#f3e8ce',
-  })
-
-  kit.addOrigamiMonument({
-    x,
-    z,
-    y: y + 1.3 * scale,
-    rotY: baseRot + 0.84,
-    scale: 0.44 * scale,
-    kind: 'pyramid',
-    color: topCol,
-    accentColor: '#f7efda',
-  })
-}
-
 /** Brass-brad trail marker post with a masking-tape field note card. */
 function addTrailMarker(
   ctx: ZoneBuildContext,
@@ -439,34 +364,6 @@ function addAnimatedMeterBar(
 function buildWildwood(ctx: ZoneBuildContext, kit: ZoneKit): void {
   const def = ctx.def
   const fieldTex = createCrtTexture(ctx, 'telemetry', '#5bffa8', '#0a1f1a', '#ffcf5c')
-
-  // Multi-layered folded origami pines strictly on verified `T` tiles along clearing margins
-  const emeraldPines: ReadonlyArray<[number, number, number]> = [
-    // Grove Gate & Riddle Grove perimeter
-    [31, 1, 1.1], [47, 1, 1.15], [35, 0, 0.95], [43, 0, 1.0],
-    [28, 2, 1.0], [30, 2, 0.9], [46, 2, 1.05], [46, 7, 1.0], [46, 10, 0.95],
-    // Radio Hill east treeline
-    [62, 3, 1.1], [62, 10, 1.05], [65, 6, 1.15],
-    // Horizon Lab compound east/west margins
-    [35, 13, 1.0], [39, 13, 0.95], [62, 15, 1.15], [63, 19, 1.05], [62, 23, 1.1], [64, 26, 1.0],
-    [46, 28, 1.0], [57, 28, 1.05],
-    // Brambles, Camp & Shore divider
-    [38, 24, 0.95], [61, 29, 1.05], [61, 33, 1.0], [61, 37, 1.1],
-    [60, 44, 0.95], [63, 44, 1.05], [83, 30, 1.05], [83, 35, 1.0], [83, 41, 0.95],
-  ]
-  for (const [col, row, sc] of emeraldPines) {
-    addOrigamiPine(ctx, kit, col, row, sc, row >= 28 && col >= 60 ? 'moss' : 'emerald')
-  }
-
-  // Deep Woods darker spruce origami pines
-  const deepPines: ReadonlyArray<[number, number, number]> = [
-    [1, 14, 1.1], [3, 16, 1.05], [19, 14, 1.1], [17, 16, 0.95],
-    [12, 9, 1.0], [15, 2, 1.05], [4, 37, 1.05], [6, 43, 1.0],
-    [1, 21, 0.95], [11, 21, 1.0],
-  ]
-  for (const [col, row, sc] of deepPines) {
-    addOrigamiPine(ctx, kit, col, row, sc, 'deep')
-  }
 
   // Brass-brad trail markers with masking-tape notes on solid `T` margin posts
   const markers: ReadonlyArray<[number, number, number, string]> = [
