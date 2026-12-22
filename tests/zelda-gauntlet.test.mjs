@@ -31,7 +31,7 @@ const BOSSES = {
   // The Understory's three: placeholders yet, walked at and cut. Whoever builds one puts its item, its states and its hand here.
   bert: { map: 'understory', flag: 'under.bert', states: [] },
   whisper: { map: 'understory', flag: 'under.whisper', states: [] },
-  overdub: { map: 'understory', flag: 'under.overdub', states: [] },
+  overdub: { map: 'understory', flag: 'under.overdub', flags: ['under.machine', 'under.overdub.met'], states: [] },
 }
 
 const FPS = 60
@@ -45,6 +45,8 @@ function arena(kind, seed, hearts) {
   const info = Z.mapInfo(Z.WORLD, map)
   const s = Z.createGame(Z.WORLD, { seed, at: { map, entry: Object.keys(info.entries)[0] } })
   Object.assign(s.inv, { sword: true })
+  // (What must have happened before it can be fought.)
+  for (const f of BOSSES[kind].flags ?? []) s.flags[f] = true
   if (item) Object.assign(s.inv, { [item]: true, selected: item })
   const bosses = s.map.enemies.filter(e => e.kind === kind)
   assert.ok(bosses.length, `${kind} stands in ${map}`)

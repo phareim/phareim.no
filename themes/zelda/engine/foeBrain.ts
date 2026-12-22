@@ -23,6 +23,11 @@ export interface Blow {
 export interface FoeBrain {
   /** One step of it. Its clocks (`ai.t`, `ai.tell`), stun, reeling and shoves have been seen to. */
   step(c: Ctx, e: Enemy, dt: number): void
+  /**
+   * It is not here now: no step of it is taken, nothing touches, strikes or aims at it, and nothing of it is drawn. It
+   * stands where it was when it is back, and still counts as alive (a room with one in it is not `clear`).
+   */
+  gone?(s: GameState): boolean
   /** Its touch does no harm now. */
   harmless?(e: Enemy, s: GameState): boolean
   /**
@@ -42,4 +47,5 @@ export interface FoeBrain {
 
 const BRAINS: Partial<Record<EnemyKind, FoeBrain>> = {}
 export const brainOf = (kind: EnemyKind): FoeBrain | undefined => BRAINS[kind]
+export const foeGone = (e: Enemy, s: GameState): boolean => !!BRAINS[e.kind]?.gone?.(s)
 export function addBrains(more: Partial<Record<EnemyKind, FoeBrain>>) { Object.assign(BRAINS, more) }

@@ -8,7 +8,7 @@ import { STATS, spawnEnemy } from './spawn'
 import { stepTrek } from './day'
 import { deepseek, gemini, llama, mistral } from './bosses'
 import { roundEcho } from './echo'
-import { brainOf } from './foeBrain'
+import { brainOf, foeGone } from './foeBrain'
 import { stepWildFoe, wildFoeHarmless } from './wildFoes'
 import { BIG, type Ctx, hurtHero, hitEnemy, toughOpen } from './combat'
 import { cellRect, lineClear, moveCircle, type MoveMode } from './map'
@@ -26,7 +26,7 @@ export function shardPos(e: Enemy, i: number) {
 }
 
 export function enemyActive(c: Ctx, e: Enemy): boolean {
-  if (e.dead) return false
+  if (e.dead || foeGone(e, c.s)) return false
   // Walking in from past the screen's edge, or out of it: further off than the hero's neighbourhood.
   if (e.trek) return true
   const s = c.s

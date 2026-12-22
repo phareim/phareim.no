@@ -21,7 +21,6 @@ export const tapeworm: FoePic = {}
 export const paperguard: FoePic = {}
 /** There on Side B only. */
 export const hiss: FoePic = {
-  hidden: (_e, s) => s.view !== 'iso',
   flies: true,
   light: e => ({ x: e.x, y: e.y - 0.5, r: 1.8, color: '#cfc6ff', a: 0.6 }),
 }

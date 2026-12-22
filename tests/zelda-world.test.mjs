@@ -340,7 +340,7 @@ describe('the lands', () => {
     for (const b of Z.WORLD.luna) lines.push(...b.lines, ...(b.ask ? [...b.ask.options, ...b.ask.replies.flat()] : []))
     for (const l of new Set(lines)) {
       const shown = X.subst(l, X.TOUCH_KEYS)
-      assert.match(shown, /^[A-Z0-9ÆØÅ .,!?'":;\-()/#%&+=*·↑↓←→\n]*$/, `not in the font: ${l}`)
+      assert.match(shown, /^[A-Z0-9ÆØÅ .,!?'":;\-()[\]/#%&+=*·↑↓←→\n]*$/, `not in the font: ${l}`)
       assert.ok(X.wrapText(shown, 180).length <= 3, `more than three rows: ${l}`)
     }
     for (const p of people) for (const b of p.talk) {

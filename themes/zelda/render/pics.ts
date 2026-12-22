@@ -38,7 +38,7 @@ export interface FoePic {
   prefix?: string
   /** It flies: it bobs, 6 px over its shadow. */
   flies?: boolean | ((e: Enemy) => boolean)
-  /** Not to be seen now: nothing of it is drawn, its bar neither. */
+  /** Not to be seen now: nothing of it is drawn, its bar neither (one that is `gone`, `FoeBrain`, never is). */
   hidden?(e: Enemy, s: GameState): boolean
   /** Its light. */
   light?(e: Enemy, k: PicKit): Light | Light[] | null

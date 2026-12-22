@@ -210,6 +210,19 @@ describe('the way through the wood', () => {
         const b = where('understory', e => e.t === 'enemy' && e.kind === boss)
         P.walkTo(s, b.x, b.y + 3)
         P.settle(s)
+        if (boss === 'overdub') {
+          // He is not there before the four tracks are on.
+          const he = s.map.enemies.find(e => e.kind === 'overdub')
+          Object.assign(he, { x: s.hero.x, y: s.hero.y - 0.8 })
+          P.swing(s, 'up')
+          assert.equal(he.hp, he.maxHp)
+          useAt(s, where('understory', e => e.t === 'npc' && e.id === 'fourtrack'))
+          P.settle(s)
+          assert.ok(s.flags['under.machine'])
+          P.frames(s, 3)
+          P.settle(s)
+          assert.ok(s.flags['under.overdub.met'], 'his card')
+        }
         P.killCell(s)
         P.frames(s, 5)
         assert.ok(s.flags[`under.${boss}`], boss)

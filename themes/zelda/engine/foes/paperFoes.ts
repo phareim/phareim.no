@@ -34,7 +34,6 @@ export const paperguard: FoeBrain = { step: (c, e, dt) => amble(c, e, dt, 6, 2.2
 
 /** On Side B only: on Side A nothing of it can be touched, and it stands where it was. */
 export const hiss: FoeBrain = {
-  step(c, e, dt) { if (c.s.view === 'iso') amble(c, e, dt, 6, 2) },
-  harmless: (_e, s) => s.view !== 'iso',
-  hit: (c, _e, _b) => (c.s.view === 'iso' ? null : false),
+  gone: s => s.view !== 'iso',
+  step: (c, e, dt) => amble(c, e, dt, 6, 2),
 }

@@ -38,6 +38,7 @@ import { toDir } from '../engine/util'
 import type { HeroLook } from './heroLook'
 import type { HeroColors } from '../../miniworld/types'
 import { lookOf } from './looks/index'
+import { foeGone } from '../engine/foeBrain'
 import { chestStar, createTileLayer, drawBlock, drawLiveTiles, hash2, updateTileLayer, type Light, type TileLayer } from './tiles'
 import { drawPsiBlock } from './labTiles'
 import { drawHookChain, drawStaticMood, facingDir, fireflies, queueLuna, queueProps, setLunaFacing, type Item } from './wild'
@@ -373,6 +374,9 @@ export function screenScales(cssW: number, cssH: number, ratio: number): { dpr: 
   }
   return { dpr, W, H, baseScale, hudBaseScale }
 }
+
+/** A foe that is not here now, or not to be seen. */
+const unseen = (e: Enemy, s: GameState) => foeGone(e, s) || !!foePic(e.kind)?.hidden?.(e, s)
 
 export function createRenderer(canvas: HTMLCanvasElement, world: World): Renderer {
   const screen = canvas.getContext('2d')!
@@ -1410,7 +1414,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     for (const e of s.map.enemies) {
       const big = BIG.has(e.kind)
       // (The same foes the queue draws.)
-      if ((!e.tough && !big) || e.dead || e.away || foePic(e.kind)?.hidden?.(e, s)) continue
+      if ((!e.tough && !big) || e.dead || e.away || unseen(e, s)) continue
       if (roomed(def.kind) && e.cell !== s.zoneIndex && !(s.scroll && e.cell === s.scroll.index)) continue
       // Under the floor only a fin shows: the bar rides over that.
       const fin = e.kind === 'deepseek' && (e.ai.mode === 'under' || e.ai.mode === 'rise')
@@ -1642,7 +1646,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         continue
       }
       if (roomed(kind) && e.cell !== s.zoneIndex && !(s.scroll && e.cell === s.scroll.index)) continue
-      if (foePic(e.kind)?.hidden?.(e, s)) continue
+      if (unseen(e, s)) continue
       items.push({ x: e.x, foot: e.r + 1 / T, ay: e.y, y: e.kind === 'eye' ? e.y + 0.4 : e.y, big: BIG.has(e.kind), draw: () => drawEnemy(g, s, e, cx, cy, lights) })
     }
     for (const b of m.bombs) {

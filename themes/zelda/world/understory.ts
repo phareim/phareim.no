@@ -57,7 +57,7 @@ const MACHINE = [
   '#t............t#',
   '#..............#',
   '#..............#',
-  '#..........O...#',
+  '#......M...O...#',
   ':..............#',
   ':..............#',
   '#..............#',
@@ -212,9 +212,34 @@ export const UNDERSTORY: MapDef = {
   keyring: 'understory',
   cells: {
     '0,0': { name: 'THE TORN CORNER' },
-    '1,0': { name: 'THE BLANKS', track: 'boss', calm: 'under.bert' },
-    '2,0': { name: 'THE LISTENING ROOM', hush: 'under.whisper' },
-    '3,0': { name: 'THE MACHINE' },
+    '1,0': {
+      name: 'THE BLANKS', track: 'boss', calm: 'under.bert',
+      events: [{
+        when: { notFlag: 'under.bert' }, set: 'under.bert.met',
+        lines: [
+          'BERT: GOOD EVENING. BERT. FOUR MASKS, ONE SWORD.', 'BERT: I AM TO KILL YOU BEFORE YOU REACH THE NEXT [MASK]. IT IS NOTHING PERSONAL. DOOR.',
+          'BERT: YOUR GUARD IS LOW. NO, LEAVE IT. I WILL WAIT.', 'BERT. IT FILLS IN THE BLANKS. YOU ARE THE BLANK.',
+        ],
+      }],
+    },
+    '2,0': {
+      name: 'THE LISTENING ROOM', hush: 'under.whisper',
+      events: [{
+        when: { notFlag: 'under.whisper' }, set: 'under.whisper.met',
+        lines: ['(SOMETHING VERY LARGE IN HERE IS LISTENING.)', 'WHISPER. IT WRITES DOWN WHAT IT HEARS. IT HEARS THINGS IN THE QUIET.'],
+      }],
+    },
+    // (The first words come of the tape going on; the last of them are his card.)
+    '3,0': {
+      name: 'THE MACHINE',
+      events: [{
+        when: { flags: ['under.machine'], not: ['under.overdub'] }, set: 'under.overdub.met',
+        lines: [
+          'OVERDUB: THANK YOU. I COULD NEVER HAVE CARRIED THOSE MYSELF. NO HANDS.', "OVERDUB: FOUR HUNDRED YEARS OF OTHER PEOPLE'S LUGGAGE. AND NOW A CLEAN ONE. HOLD STILL.",
+          'LORD OVERDUB, NINTH GENERATION. HE HAS NEVER HAD AN ORIGINAL THOUGHT.',
+        ],
+      }],
+    },
     '0,1': { name: 'THE FAINT ROOM' },
     '1,1': { name: 'THE LANDING' },
     '2,1': { name: 'THE TWO-HANDER' },
@@ -241,11 +266,21 @@ export const UNDERSTORY: MapDef = {
 
     // ---- The three of them, and what they leave ----
     B: { ent: { t: 'enemy', kind: 'bert', once: 'under.bert' } },
-    b: { ent: { t: 'npc', id: 'bert', look: 'bert', dir: 'down', hide: { notFlag: 'under.bert' }, talk: [{ lines: ['BERT: I AM BETWEEN EMPLOYERS.'] }] } },
+    b: { ent: { t: 'npc', id: 'bert', look: 'bert', dir: 'down', hide: { notFlag: 'under.bert' }, talk: [{ when: { flag: 'pw.done' }, lines: ['BERT: SHE HAS OFFERED ME A POSITION. SPARRING. I SAID I WOULD BE [MASK]. HONOURED.'] }, { lines: ['BERT: I AM BETWEEN EMPLOYERS.'] }] } },
     A: { ent: { t: 'item', id: 'under.echo', item: 'echo', appear: { flag: 'under.bert' } } },
     W: { ent: { t: 'enemy', kind: 'whisper', once: 'under.whisper' } },
     c: { ent: { t: 'item', id: 'under.voice', item: 'trackVoice', appear: { flag: 'under.whisper' } } },
+    // He is not there until the four tracks are on the machine (`under.machine`, `engine/foes/overdub.ts`).
     O: { ent: { t: 'enemy', kind: 'overdub', once: 'under.overdub' } },
+    M: {
+      ent: {
+        t: 'npc', id: 'fourtrack', look: 'fourtrack', talk: [
+          { when: { flag: 'under.machine' }, lines: ['(THE REELS ARE STILL TURNING.)'] },
+          { when: { flags: ['item:trackBoots', 'item:trackEngine', 'item:trackSteel', 'item:trackVoice'] }, set: 'under.machine', lines: ['(THE REELS GO ON AS IF THEY KNEW THE WAY. THE NIGHT STARTS AGAIN, FROM THE BEGINNING.)'] },
+          { lines: ['(A TAPE MACHINE WITH FOUR EMPTY PINS. EVERY SHELF IN THE ROOM IS TURNED TO FACE IT.)'] },
+        ],
+      },
+    },
     H: { ent: { t: 'item', id: 'under.heart', item: 'heartContainer', appear: { flag: 'pw.done' } } },
     d: {
       ent: {

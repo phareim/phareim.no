@@ -566,6 +566,7 @@ export type NpcLook = 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 
   | 'headErase' | 'headRecord' | 'headPlay' | 'bridge' | 'papersoldier' | 'paperboat' | 'folio' | 'stamp'
   // Forty years ago: Alma, Mossa at nineteen, Bo at thirty, Lord Overdub; and Bert, sitting, after
   | 'alma' | 'mossa19' | 'driver' | 'overdub' | 'bert'
+  | 'fourtrack' // the machine in the Understory's last room: spoken to with A, it takes the four tracks
 
 /**
  * Where an exit leads: another theme on phareim.no (`?theme=<id>`), the
