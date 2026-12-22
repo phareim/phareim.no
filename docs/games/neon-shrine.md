@@ -61,8 +61,9 @@ downloads no dungeon.
   frame of a dungeon is asked for before its rows are there; `index.ts` imports
   it too. A name asked for early draws nothing, and `sheet.ts` forgets what it
   made for it (and applies the studio's rows for it, skipped until then).
-  What is seen outside a dungeon stays on the home page: a treasure's icon
-  (`render/spritesCarried.ts`). A taken name or ragged rows
+  The table is empty today: the understory has no picture of its own. What is seen
+  outside a dungeon stays on the home page: a treasure's icon
+  (`render/spritesItemsPage.ts`). A taken name or ragged rows
   are an error in development and left out in production.
 - *Rewards.* A wallet adopts a save when the game begins, so what a dungeon's
   chest or floor item pays is known beforehand, in `world/dungeon-bits.ts`
@@ -77,8 +78,7 @@ downloads no dungeon.
   idle moment (not with Save-Data). In development it fetches at mount, for
   the lab scripts that jump into a dungeon; `?lazy=1` turns that off.
 - *The hold.* The engine loads nothing. While `lazy.pending`, `warp()` keeps a
-  warp into a missing map at full dark (`t == WARP_TIME`), the lens not
-  counting. `holdStep` (once a frame) starts the fetch and says `'abort'` when
+  warp into a missing map at full dark (`t == WARP_TIME`). `holdStep` (once a frame) starts the fetch and says `'abort'` when
   it has failed or after `HOLD_S` (8 s); `abortWarp` (`engine/abortWarp.ts`)
   then sets the hero on the nearest open tile beside the door, runs the second
   half of the fade, skips the land's first words and says THE DOOR WON'T OPEN.
@@ -134,13 +134,12 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
 `/api/leaderboard` without a player id; offline it keeps the KNG joke).
 
 **Combat art, hero moves, wild monsters & Monster Book** (2026-12-09).
-- *Hero poses & combat patterns*: The sword sweep quantises to sixteen angles (`render/bladeAngles.ts`), with 7 extra hero poses across all 48 shapes (`idle_blink`, `idle_look`, `idle_ready`, `push_1`, `hop`, `dive`, `atk_up`; expressive idle breathing, low-HP sweat, snow-biome shiver + breath puff). Six expanded combat patterns live in `engine/hero.ts`, `engine/moves.ts`, `engine/echo.ts`, and `engine/side.ts`: **Heavy Cleave** (delayed 3rd hit with `CLEAVE_RING` shockwave), **Parry Riposte** (counter-cut after `THE NO` refusal or during `SLIP` edge), **Lance Thrust** (Roll from full sword charge), **Super Whirl** (hold A `>= 1.15s` for a 2-turn double spin), **Echo Resonance** (bonus damage + burst when Hero and Echo strike the same foe in one lap), and **Side-View Rising Uppercut** (midair `Up + A` once-per-jump lift).
-- *Side-view backdrops*: Two pinned `media.fixer.ink` side-view backdrops (`weaver`, `actsky` in `render/backdropPack.ts`) pair with the 2D cut-paper shadow-box side stage; the retired 16-bit `iso` folk/realm art packs are archived on `origin/parked/classic-and-iso-views`.
-- *Wild monster expansion*: 36 regular monster species + 22 bosses/minibosses (22 of the 58 live in the world of today; the others' homes are parked, and `bestiary.ts` marks them; 27 new/promoted species in `engine/wildFoes.ts` and `render/spritesExpandedFoes.ts` with distinct behaviours, armour/phase/flip/shock/underground rules, and floor stencils).
-- *Monster Book (`BOOK` tab, default key `B`)*: `bestiary.ts` (catalog + boss veteran-save backfill), `kills.ts` (lightweight engine kill tracking kept separate from `world/core.ts` to preserve `/` bundle budget), `render/bookPage.ts` (every foe the world holds, and a parked one once the player has slain it; filterable `ALL`/`FOES`/`BOSS` grid + portrait/lore detail panel backed by `sideActors.ts` / `sheet.ts`), `bookShell.ts`, and `BookPageButtons.vue`. Clickable top menu tabs let mouse/touch players switch directly between `ITEMS`, `MOVES`, `MAP`, `BOOK`, `LOG`, and `KEYS`.
-- *Tests*: `tests/zelda-book-page.test.mjs`, `tests/zelda-new-combat.test.mjs`, and `tests/zelda-wild-monsters.test.mjs`. Generate a hero contact sheet with `node scripts/zelda-lab/hero-poses.mjs sheet /tmp/hero-poses.png`.
+- *Hero poses & combat patterns*: The sword sweep quantises to sixteen angles (`render/bladeAngles.ts`), with 7 extra hero poses across all 48 shapes (`idle_blink`, `idle_look`, `idle_ready`, `push_1`, `hop`, `dive`, `atk_up`; expressive idle breathing, low-HP sweat). Six expanded combat patterns live in `engine/hero.ts`, `engine/moves.ts`, `engine/echo.ts`, and `engine/side.ts`: **Heavy Cleave** (delayed 3rd hit with `CLEAVE_RING` shockwave), **Parry Riposte** (a counter-cut during `SLIP`'s edge), **Lance Thrust** (Roll from full sword charge), **Super Whirl** (hold A `>= 1.15s` for a 2-turn double spin), **Echo Resonance** (bonus damage + burst when Hero and Echo strike the same foe in one lap), and **Side-View Rising Uppercut** (midair `Up + A` once-per-jump lift).
+- *Wild monsters*: past the first nine kinds, eight live in the coast's, the graves', the Wildwood's and the labs' ground (`engine/wildFoes.ts`: crab, wisp, wraith, boar, toad, glitch, coil, floater; pictures `render/spritesExpandedFoes.ts`), each with its own tell, floor stencil and rule (armour, phase, shock).
+- *Monster Book (`BOOK` tab, default key `B`)*: `bestiary.ts` (catalog + boss veteran-save backfill), `kills.ts` (lightweight engine kill tracking kept separate from `world/core.ts` to preserve `/` bundle budget), `render/bookPage.ts` (every foe a map of the world holds, no other; what a save has slain of the parked ones stays counted in the save; filterable `ALL`/`FOES`/`BOSS` grid + portrait/lore detail panel backed by `sideActors.ts` / `sheet.ts`), `bookShell.ts`, and `BookPageButtons.vue`. Clickable top menu tabs let mouse/touch players switch directly between `ITEMS`, `MOVES`, `MAP`, `BOOK`, `LOG`, and `KEYS`.
+- *Tests*: `tests/zelda-book-page.test.mjs`, `tests/zelda-new-combat.test.mjs`, and `tests/zelda-wild-monsters.test.mjs`. `node scripts/zelda-lab/hero-sheet.mjs <out.png>` draws the hero's contact sheet.
 
-**3D Paper × Neon-CRT × Analog Cassette zone installations** (2026-12-22). Every biome and town building carries bespoke 3D set-pieces under `themes/zelda/render/paper/zones/` (`types.ts`, `kit.ts`, `index.ts`): curved CRT monitors with scanline phosphor screens (batched into 1 vertex-colored draw call), dual-reel spinning C-90 cassettes (batched into 1 `InstancedMesh`), unspooled ferric-oxide and Side-B-reactive magnetic tape ribbons, masking-tape strips, brass brads, translucent tissue/vellum lanterns, folded origami boats and monuments. `townCoast.ts` stays eagerly bundled for `/` (Town, Pier, Coast, Arcade, Radio, Home, Library, VIP, Hut, Shop, Cave, Shrine) while the away maps' (`wildLabs.ts`; `northEast.ts` and `rerunDungeons.ts` dress parked places) code-split lazily via dynamic `import()` on first visit. Ground-colliding landmarks keep minimal `solid` anchors in `world/*.ts` with 8-bit stand-ins in `render/standIns.ts`.
+**3D Paper × Neon-CRT × Analog Cassette zone installations** (2026-12-22). Every biome and town building carries bespoke 3D set-pieces under `themes/zelda/render/paper/zones/` (`types.ts`, `kit.ts`, `index.ts`): curved CRT monitors with scanline phosphor screens (batched into 1 vertex-colored draw call), dual-reel spinning C-90 cassettes (batched into 1 `InstancedMesh`), unspooled ferric-oxide and Side-B-reactive magnetic tape ribbons, masking-tape strips, brass brads, translucent tissue/vellum lanterns, folded origami boats and monuments. `townCoast.ts` stays eagerly bundled for `/` (Town, Pier, Coast, Arcade, Radio, Home, Library, VIP, Hut, Shop, Cave, Shrine) while the away maps' (`wildLabs.ts`: the Wildwood, its huts and the labs) code-splits lazily via dynamic `import()` on first visit.
 
 **Unified Paper Theatre Engine & Analog Cassette Polarity** (2026-12-22). `classic` and `iso` views are retired and archived on branch `origin/parked/classic-and-iso-views` (at `97d722a`, alongside `parked/polygon-engine`), making **`paper`** — the 3D **Paper Theatre × Neon-CRT × Analog Cassette** engine (`themes/zelda/render/paper/`) — the single unified visual engine of `phareim.no` (`EngineId = 'paper'`, `DEFAULT_VIEW = 'paper'` in `viewParams.ts` / `views.ts`). The engine loads lazily via dynamic `import('./render/paper/view')` so neither `three` nor `paper/*` enters `/` statically; `renderer.ts` keeps its lightweight 2D fallback only for the brief load window and non-WebGL tests. Stored or URL view ids from retired engines (`classic`, `iso`, `poly`, `LookPill.vue` retired) resolve cleanly to `paper`.
 
@@ -158,9 +157,9 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   and its understory, and is held by a room of its own in `tests/zelda-view-rule.test.mjs` (every mover on both sides,
   the refusals, a scripted solve).
 
-- **The 2D side-view cut-paper shadow-box stage** (`MapDef.kind` 'side'; `engine/side.ts`, `render/side.ts`, `render/sideArt.ts`, `render/sideActors.ts`; no map uses it today, the Paperwood's Spine will). A dungeon seen from the side at 2× density (32 px/tile) with crisp hi-res HUD windows (`HIRES_WINDOW_SKIN` / `px16`), rendered as a tactile cut-paper shadow-box & cassette/CRT proscenium with zero `iso` dependency:
+- **The 2D side-view cut-paper shadow-box stage** (`MapDef.kind` 'side'; `engine/side.ts`, `render/side.ts`, `render/sideArt.ts`, `render/sideActors.ts`; no map uses it today, the Paperwood's Spine will). A dungeon seen from the side at 2× density (32 px/tile) with crisp hi-res HUD windows (`HIRES_WINDOW_SKIN` / `px16`), rendered as a tactile cut-paper shadow-box & cassette/CRT proscenium:
   rows run down the room, camera rooms, room activation, foe clamping and checkpoints as in a dungeon (`roomed`), and a room may be several cells high (`CellDef.tall`). Polarity is pinned to `SIDE A` (`SIDE A ONLY HERE` on press), the picture cuts over behind the warp's fade, the corner shows its craft-paper doorway stub, and the MAP page names the room.
-  - **Framing and picture (`sideScale`, `sideArt.ts`, `sideActors.ts`, `paper/view.ts`).** On landscape screens the camera zooms in to fill width cleanly with 10 rows in view and on upright phones non-autoscroll rooms show 12 tiles across and scroll smoothly horizontally. Static tiles bake once per `MapState.version` at 32×32 px (`sideArt.ts`) with rag-paper grain, warm cream scissor-cut top edges (`#faf0dc`), dark kraft thickness rims, masking-tape tabs, fluted corrugated-cardboard (`bølgepapp`) platforms, brass-brad kraft ladders, accordion-folded springs and cached 2× die-cut chests. Painted backdrops (`backdropPack.ts`) are EPX-sharpened to 768×432 with viewport-locked parallax. Hero, blades, foes, NPCs and bosses (`sideActors.ts`) are rendered directly from the 8-bit classic sprite tables (`sprites.ts`, `sheet.ts`, `heroFrames.ts`, `heroLook.ts`), EPX-upscaled 2× onto die-cut cream-bordered cardstock puppets with `WeakMap` caching and zero `render/iso/*` imports. `paper/view.ts` frames the stage with a cached cut-paper proscenium mat, corner masking-tape tabs and subtle CRT scanlines/vignette. Live tile lights and bloom clip strictly to the active room / chase frame.
+  - **Framing and picture (`sideScale`, `sideArt.ts`, `sideActors.ts`, `paper/view.ts`).** On landscape screens the camera zooms in to fill width cleanly with 10 rows in view and on upright phones rooms show 12 tiles across and scroll smoothly horizontally. Static tiles bake once per `MapState.version` at 32×32 px (`sideArt.ts`) with rag-paper grain, warm cream scissor-cut top edges (`#faf0dc`), dark kraft thickness rims, masking-tape tabs, fluted corrugated-cardboard (`bølgepapp`) platforms, brass-brad kraft ladders, accordion-folded springs and cached 2× die-cut chests. Hero, blades, foes, NPCs and bosses (`sideActors.ts`) are rendered directly from the 8-bit classic sprite tables (`sprites.ts`, `sheet.ts`, `heroFrames.ts`, `heroLook.ts`), EPX-upscaled 2× onto die-cut cream-bordered cardstock puppets with `WeakMap` caching. `paper/view.ts` frames the stage with a cached cut-paper proscenium mat, corner masking-tape tabs and subtle CRT scanlines/vignette. Live tile lights and bloom clip strictly to the active room.
   - **Moving.** Gravity and a jump (B only, up climbs and aims; the B pad on
     touch, which says JUMP whatever is owned and is as large as A, so that a
     thumb can let go of one and reach the other): 3.2 tiles held, 1.6 tapped,
@@ -229,18 +228,6 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   doorway's tile goes past it. A blow's shove never carries him through one: a
   hero knocked onto a stair stays there until he steps off it and on again, or
   lets the stick go and pushes afresh.
-- **Cards** (`CellDef.card`, `engine/cards.ts`, `render/card.ts`). An
-  intertitle over the whole stage, under the hearts, when the hero comes into
-  that room by a warp: a title of 12 letters at most at twice the size, rows of
-  27 at most. It fades in over 0.25 s, may be passed after 0.6 s by A, the swap
-  key or a tap right of the stick's side, and passes by itself after 2.6 s (3 s
-  on a map with no year). The
-  world holds still under it. A session shows each once (`GameState.cardsSeen`,
-  by `<map>:<cell>`): a retry after a death does not play it again, a reload
-  does. Neither is saved.
-- **On the branch.** The code still has what only parked dungeons used on a side map: the Lens and its painted lies
-  (`engine/lens.ts`), sandbags (`engine/sandbag.ts`), the chase (`MapDef.autoscroll`) and the years a reel is dressed in
-  (`MapDef.era`, `render/eras.ts`). Their rules are written up on `parked/the-lands`, in this file.
 - **A reload in a dungeon's rooms** (`MapDef.resume`). A tab reloaded in such a
   map continues at its last stair or door, as out in a land, with none of the
   rest of what `away` does.
@@ -253,21 +240,11 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   `views.ts`). The live file may carry `views: { <id>: { engine?, name?, tag?,
   params?, order?, hidden? } }`: new values for a built-in view, or a view of
   the studio's own (an engine, a name in the pixel font's letters, values).
-  They join the round at once, eight at most; the classic view cannot be
-  hidden; a stored view the round no longer has falls back to the classic one.
+  They join the list at once, eight at most; a stored view the list no longer has falls back to `paper`.
 
-- **The classic view's shadows** (`render/shade.ts`, 2026-11-18): the
-  isometric view's shadows, flat and in hard pixels. Outdoors the low sun
-  sweeps the footprint of every mass (the heights of `iso/shape.ts`, the
-  same ones the isometric view marches through) along the ground, drawn once
-  per map; what stands or walks throws a blob away from whatever lights it
-  most, long when lit from one side, so it swings round as the hero passes a
-  lamp. One mask, multiplied onto the light map's ambient colour before the
-  lamps are added, so a lamp shines into a shadow; a mass's own picture
-  takes none. Values on the `classic` engine: `sunAngle`, `shadowLength`,
-  `shadow` (0 turns them off), `shadowColor`. The isometric view still
-  fades its own shadows in over the turn, so they are gone for a moment at
-  the cut from the classic picture.
+- **The fallback's shadows** (`render/shade.ts`): in the 2D picture that draws until the paper view is loaded, the low
+  sun sweeps the footprint of every mass (the heights of `render/shape.ts`) along the ground, drawn once per map, and
+  what stands or walks throws a blob away from whatever lights it most.
 - **Three layers, kept apart.** The engine and `world/` never import from
   `render/`, and world data names tones (`Tone` in `types.ts`), never a hex
   colour; `test:portal` fails on either. A second look for the same world
@@ -278,582 +255,21 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   `wall` for what hangs on a wall, `tile` for what belongs to its tile's
   picture, like goods on a counter); `ambient()`, `projectiles()`, `fx`, `flashFade()`, `present()`
   (upscale, bloom, scanlines, vignette) and `hudLayer()` are the rest. The
-  classic view is one way of putting them together, a `View` another: it gets
+  fallback is one way of putting them together, the paper `View` the other: it gets
   the parts as a `Kit` and draws `draw(state, ui, dt, k)`.
-- **The turn** (`render/turn.ts`, pure; `TURN_S` and `HANDOFF` in
-  `renderer.ts`). A turn takes 0.7 s at 60 frames a second. Its first tenth
-  is the **hand-off**:
-  nothing turns yet, the view draws at the classic geometry (`camera.ts`
-  has it to the pixel; a test holds it), and the classic picture is laid
-  over it, less each frame, because the two light the same scene
-  differently (the view's glow lies on the ground, the classic one hangs on
-  the screen). After that `k` runs from 0 to 1 and the view turns itself
-  in; going back it turns out, and the hand-off is the last tenth. The
-  `k` a view draws with, and the one `viewState()` reports, is 0 through
-  the hand-off. Nothing in a turn appears in one frame: plants grow out of
-  the ground while the classic tiles they replace sink (k 0.15 to 0.75),
-  the standing things do the same at the end (k 0.8 to 1, with what lies
-  on a counter going up with it), a cabinet's body grows back from its
-  front, the HUD's two skins cross-fade (k 0.3 to 0.7), the colours thin
-  from eight bits to five (k 0.2 to 0.8), and the smoothed half-steps of
-  the art come in over k 0.125 to 0.375. **A long frame does not cut the
-  hand-off** (`turnTime`): a picture's first frame is a long one, and the
-  first frames of a turn are such frames, so in the hand-off a frame
-  counts as a steady one (1/60 s) at most and, on the way out, in the
-  stretch a long frame would cross to reach it, as two (1/30 s) at most,
-  and the last step before the hand-off lands no deeper in it than a
-  steady frame would. The hand-off is
-  therefore four frames or more at any frame rate, and a turn is longer where frames are (0.8 s at
-  30 a second, about 1 s at 20). A turn's first two frames are steady ones
-  too (`createTurnClock`): the press that began it may have done long work
-  of its own (the first key of a visit starts the sound). A press in the
-  middle of a turn begins one as well, and gets its two steady frames. The classic
-  picture a map has not had yet is painted in the second frame of the turn
-  out, not at the hand-off.
-  **A view that cannot draw yet** (its code has just arrived, its shaders
-  compile, its pictures are being painted: `View.ready`) is waited for at
-  k = 0, on the classic picture, and turns in when it can
-  (`turn.step(dt, ready)`); there is no dark screen in the middle of a
-  switch. While it waits on the classic picture the view also paints what
-  its first frame on this map needs (the map's two tile pictures, the
-  plants: `prepare` in `iso/view.ts`), a piece a frame, so that frame is
-  not a halt in the turn. (The canvas fallback, `iso/legacy.ts`, is waited
-  for only until its code is here (`legacyView`), and paints nothing while
-  it waits: it paints the map in its first frame and casts the map's
-  shadows in its second, both under the classic picture in the hand-off,
-  not in the frame the shadows first show.) Without a turn (reduced motion, a pause, a panel,
-  the ending) it takes over in the frame it is ready, and the dress and the
-  switch follow in that same frame (`drawFrame`); under a panel or the
-  ending, where the world is drawn five times a second, the picture is
-  drawn in that frame too.
-  **A visit that starts in the isometric view** stays dark for at most
-  450 ms from the first frame the tab is looked at (`renderer.arrive`), and
-  its first picture comes up out of the dark over 320 ms (`dawn`); a device
-  or a network that needs longer gets the classic picture up first, and the
-  view turns in from it. In the dark only the view itself is waited for
-  (its code, shaders and own pictures): its first frame is drawn under the
-  dark and may be long, so the map's pictures are not waited for there.
-  **A view that throws** (in `ready` or in `draw`) is put away and the
-  classic view draws on; `viewState().failed` counts them, and the shell
-  follows to the classic view in the same frame, with VIEW NOT LOADED on
-  the corner's tag (`viewFailed`); one that throws on its way out ends the turn there, and
-  that is no refusal. A
-  later press makes the view again; once a view has failed three times
-  while it was the one shown, a press for it is refused for the rest of
-  the visit. (On a map with view blocks a press then turns the rule alone:
-  "The view as a rule".) `View.turn` is how far the picture is rotated
-  at k = 1; the shell turns the stick by the same angle (`turnMove`), so up
-  on the stick is up on the screen in every view. A dialog gets the stick
-  unturned: there a direction picks YES or NO by its sign. Reduced motion, a
-  paused game and an open panel switch at once, and a pause in the middle of
-  a turn finishes it.
-- **The isometric view** (`render/iso/`, rebuilt 2026-11-12): the world
-  turned 45° and tipped back, at **twice the pixel density** (two px for
-  every px of the classic art, so a tile is 32 px on the ground), drawn by
-  the GPU. The art is still the classic painters': each frame they draw the
-  map round the camera into top-down pictures (ground, and what stands on it,
-  on a clear canvas: `createTileLayer(…, 'base' | 'objects')`), every person
-  and thing draws itself into its own cell of an atlas (`Item.big` asks for a
-  large cell: cabinets, tents, bosses), and `view.ts` hands all of it to
-  `engine.ts` as geometry. `shape.ts` says how a tile stands, reading the
-  three-quarter art at its word: a wall's top is lifted and belongs one row
-  south of where it is drawn, its southern row is a face standing on the
-  south edge, a house has two face rows under its roof, pots, lamps and lone
-  trees are billboards facing the viewer, a row of fence along x stands up as
-  a strip. Sides nobody drew are the face picture again, darker toward the
-  ground in dithered steps. A wall with floor to its west stays down so a
-  room is never hidden behind its own wall. People, enemies, cabinets and the
-  hero are billboards on their feet; a board on a wall lies on the wall. In a
-  dungeon only the hero's room is drawn, and during a scroll the two rooms it
-  runs between. `camera.ts` (pure, tested) is the geometry: `projection(k)`
-  from `project.ts` turns the ground, height is never foreshortened, and
-  depth is the distance along the line of sight, so a z-buffer sorts
-  everything and nothing is sorted by hand.
-- **The passes** (`shaders.ts`, in the order `engine.ts` runs them).
-  1. *Geometry* into a G-buffer (colour; normal and height; material and
-     how much it shines by itself) with a z-buffer. The art is treated on its
-     way up to two px a texel (`ART`): Scale2x gives a staircase its
-     half-steps, texels of one material (colours close to each other) run
-     into each other so a three-shade ramp becomes a gradient while an
-     outline stays a line, the slope of the art's own brightness becomes
-     relief for the lamps to catch, a figure's outline says how round it is,
-     and a black outline takes the darkened colour of what it surrounds.
-     Bright saturated colours are neon: they shine by themselves and feed
-     the bloom. Translucent art is a dither. The hero behind a wall or a
-     crown is drawn once more through it, every other px.
-  2. *Lamps* top-down into a light buffer (half-float where the browser has
-     it): for each px of ground how much light of each colour arrives, and
-     for each colour channel from which side. A lamp's light stops at walls
-     and roofs (a march through the tile heights). Then *blob shadows*: what
-     walks, and what stands alone, throws a blob (a firm core, a short soft
-     rim) away from whatever lights it most (the sun outdoors, the nearest
-     lamps anywhere), so a shadow swings round as the hero passes a lamp. A
-     thing with a body (a stall, a cabinet) throws one as wide as the side
-     it turns to the light. On the ground it lies on, a blob takes the
-     sun's own light and over half of the lamps' as well as the sky's:
-     with less it is lit out of sight, as it was.
-  3. *Lit*: the G-buffer shaded. A surface takes a lamp's light by how it
-     faces it, per colour, so a figure between a pink and a cyan lamp has a
-     pink side and a cyan side; on figures the light falls in steps, the way
-     a pixel artist shades. Outdoors the low sun has a light of its own (below)
-     and adds side shading, long
-     shadows (marched through the tile heights, with a dithered edge), a warm
-     rim, drifting cloud shadows; corner shade where a wall meets the floor;
-     and a little of every lamp's light hangs in the air over the ground it
-     falls on (the classic view's glow, lying down; what stands well above
-     the ground is out of it). Whoever stands with the sun or a lamp behind
-     them has a line of light down that side (the geometry pass marks a
-     card's outermost px).
-  4. *Composite*: water (crests running across the screen, the dusk lying
-     on it, what stands by it mirrored from the picture itself, lamps
-     glittering on the crests, foam where it meets land), wet pavement and
-     polished floors that show the lamps and signs above them as streaks,
-     haze in bands, low
-     mist and shafts of the sun in the Wildwood, a mood's colour cast, the
-     effects layer (shots, sparks, dust, leaves, the flash) at full
-     brightness, and every colour the screen has (value `colors`; `15-bit`
-     brings back five bits a channel with an ordered dither between them).
-  5. *Bloom and the finish* at the screen's own resolution: the whole-number
-     upscale, the glow, vignette, scanlines if a view asks for them, and the
-     machine's own tricks: a door is a mosaic on the way out and in, death
-     closes an iris on the hero, the Other Side waves down its scanlines.
-- **Its own picture, not the classic one turned** (2026-11-21). Five
-  things the classic view does not have, each a value the studio can turn
-  down to nothing:
-  - *The sun's own light* (`sunLight`, `sunStrength`; `LIT_FS`). The classic
-    view lights everything outdoors with one colour. Here what faces the low
-    sun and stands in no shade takes the sun's warm light on top (a little
-    of it comes back off any colour, so a lawn in the sun is gold on top and
-    not grey), what the sun does not reach is lit by the sky, cooler and
-    dimmer (`skyFill` in `view.ts`), and while the sun is up the lamps are
-    only just lit (`lampGain`). By day the sun whitens as it climbs; at
-    night it is the moon's, faint and blue; in the blue hours, when nothing
-    throws a shadow, there is none.
-  - *Materials* (`materials`; `iso/materials.ts`, pure). The classic ground
-    is a flat colour with marks on it, and smoothing it makes a smoother
-    flat colour. Here every kind of ground is painted at the view's own
-    density, 32 texels to the tile, repeating every four tiles, with a ramp
-    of its own and a height the light catches: `grass` (three greens,
-    blades, a blossom now and then), `cobbles`, `sand` (combed by the wind),
-    `flags` and `boards` (the Shrine's and a room's floor), `moss` and
-    `lane` (the Wildwood's lawn and paths). What stands has them too:
-    `shingles` on a roof, `siding` on a house's wall, `rockface` in a
-    cliff's face (with turf on its top), `bricks` and `blocks` in the
-    Shrine's walls, `panel` and `slab` indoors, `plates` and `steel` in
-    the labs. The tile data's alpha says
-    which material a tile's ground is (`groundKindOf` in `tiles.ts`, which
-    follows `paintBase` case for case; a test holds the two together); a
-    roof or a wall carries its material in its quads' meta (picture + 8 ×
-    material). A px takes the material only where the classic art has that
-    ground's own colours (`fits` / `fitsBuilt` in the shaders), so a rug, a
-    door, a window, a sign and every neon line stay the classic art's.
-    Where two grounds meet the border wanders and frays a texel at a time
-    instead of stepping, and the lawn the classic art rings a lamp on the
-    square with is paving. Open water is one deep colour without the
-    classic grid. At k = 1 every scene px is exactly one texel (the ground
-    is read half a texel south of the grid: `texelAt` in `materials.ts` is
-    the same rule, tested), and the scene shows a row's texels in pairs, so
-    a material's slope is read across the scene's own px (`matSlope`) and a
-    mark that runs across the screen is painted through `pairU`; read any
-    other way, a line one texel wide comes out dotted.
-    `node scripts/zelda-lab/materials-sheet.mjs <outDir>` draws them all.
-  - *Standing things in the round* (`props`; `iso/props.ts`, pure). Lamp
-    posts, graves, pots, rocks, boulders, signposts, pillars, bar stools, counters, chests (shut and open), the Shrine's crystal blocks and fences are each built once
-    as a few solids (boxes, posts, balls) and drawn the way the view sees
-    the world, from the south-east and from above: a signboard runs away to
-    the right, a gravestone has a side, a lantern has a lid and four panes
-    that glow by themselves. They are pixel art by construction (flat steps
-    of a ramp from an artist's light, a line round the lower right only, a
-    step of shade under what stands in front) and carry a normal for every
-    pixel, so the lamps and the sun light them like the figure (picture 4 in
-    the geometry pass). `view.ts` stands one where the classic art has that
-    card (`stand`); a brazier and everything not built or drawn for this view
-    (*Things drawn by hand* below) is still the classic card. A counter is one part to the tile, each running
-    to the tile's edge where the counter goes on, so a long one stands as
-    one piece, and a fence is a post with rails out to wherever it goes on
-    (sixteen parts, `fence0`–`fence15`), so one that runs north stands
-    instead of lying on the ground as its card did; what the classic art puts on a counter's picture (a ware and
-    its price) stands on its top at the front edge (`tops`). So that a long
-    solid is not a card, every pixel says how far toward the viewer its
-    surface lies from the sprite's anchor (the colour picture's alpha,
-    `depthCode`), and these quads are drawn last with a program that writes
-    that depth (`GEOM_DEEP_FS`, `FrameIn.deep`): a counter stands in the
-    floor and behind whoever stands in front of it. Only they use that
-    program, because one that writes its depth cannot be culled early. `node scripts/zelda-lab/props-sheet.mjs <outDir>`
-    draws them all.
-  - *Things drawn by hand* (`things`, on by default; `iso/things.ts`, `iso/thingArt.ts`; part 23,
-    2026-11-25). The things of the world that were flat cards or drawn side-on are drawn in the round as
-    hand-made pixel art, as the people are: the Horizon van, the tents, Luna's fort, the campfire, the
-    beach bonfire, the bikes, the radio mast (its lamp lit in turn), the labs' specimen tanks (in the
-    Wildwood and on the lab tiles `I`), the tiki torches on the beach (the flame leaning with the breeze in
-    three frames), the DJ booths (a speaker each side, the table with the DJ's kit, the poles and the
-    fairy lights, whose bulbs dim in turn; the DJ stays a figure, a card stood a little back along the line
-    of sight so it is behind the table), the furniture (bookshelves, the sofa, the desk, the glass table,
-    the potted plants, the screen machines `M` in a room, and the hut's two boxes as a bed and a table,
-    `FURNISHED`), the labs' consoles, terminals and workbenches, and a fountain standing in the square's
-    pool (`LANDMARKS`; the pool is still the square classic water). Each was built as a guide from a few
-    solids seen exactly as this view sees the world, and Codex `image_gen` drew it over the guide at ten
-    sheet px to a scene px; the drawing is cut at the grid it was drawn on and every colour is the
-    drawing's (frames are drawn on one sheet or are pixel edits of one drawing). From the guide each px
-    takes its normal (the lamps and the sun light it) and its depth (`depthCode`), so they are packed under
-    the built things in the same atlas (`withThings`) and stood the same way (`stand`, `thing:<id>`): the
-    van and the booths stand in the floor, the hero walks behind and in front of them. Where the classic
-    painter queues an item the item names its pieces (`Item.things`, with `bare` for what stays a card,
-    and `shade` for the blob shadow); furniture is found from the tiles (`furnitureAt`: a run of shelves,
-    a sofa three long, a desk two long, a bench two at a time in a lab). A thing drawn from a classic
-    sprite the studio has changed since is its classic card again (`src`, `thingFresh`). Off, every one is
-    the classic card again, pixel for pixel. The job's tools, sheets and archive are in
-    `tmp/iso-figures-23/` on the Mac (`REPORT.md`).
-  - *Machines drawn by hand* (`machines`, on by default, needs `things`; `iso/machines.ts`,
-    the `machines` art pack, `iso/machineGlass.ts`; part 25, 2026-11-26). The arcade cabinets (all twenty
-    placed: fifteen in the arcade, four in the VIP hall, NEW GAME in Petter's house), Petter's three
-    terminals and the LOGIN console stand in the round as hand-made pixel art. The NEW GAME cabinet is the
-    master, drawn by Codex over a guide from solids (a tall box, a marquee hood, the screen set back between
-    the side panels, the control panel jutting, the coin door) with its glass a flat key colour; every other
-    cabinet is a Codex edit of that drawing on its grid (its body colours, trim and glow, its marquee logo),
-    so the styles share the master's silhouette, normals and depth (`like`; `paintThing` finds the drawing
-    in the kit). The terminal and the console are one sheet of their own. **The screens stay live:** the
-    exit's item names the regions of its classic drawing that are screens (`Item.screens`: a cabinet's
-    attract loop, a terminal's screen, the console's screen and its status lights), the classic painter
-    draws the item into its cell every frame as before, and `view.ts` stands those regions over the dark
-    glass of the drawing (`machineScreens`): the glass was measured per drawing (`MACHINE_SCREENS`: the
-    largest box inside it that runs down half a px a column with the front), and `screenFit` puts the
-    classic picture at the largest whole scale that fits with no more than a px off each edge (2: the
-    classic's px at the view's density, as the people's cards), in the middle, sheared with the front and
-    risen with the drawing, on the drawing's own card brought forward along the line of sight: each side a px
-    nearer than the glass behind it, its depth read from the drawing at that column (one depth for the whole
-    card left the nearer, right-hand side of the glass over the screen). It glows as the box's front did
-    (picture 1's neon), and the drawn marquee, buttons and coin slots glow by their own (`glow`); the lights
-    and the CRT flicker are the classic painter's, as before. The art (the `machines` art pack, about 92 KB of
-    PNG; *The art packs* below) is fetched the first time the view is in a room with a machine (`hasMachines`, `machineArt`) and packed
-    beside the realm's kit, and kept packed while no realm's kit comes in (a door out of the arcade does not
-    pack the atlas again); until it is here, with the value off, and for a cabinet whose style has no
-    drawing (`galaga`, `default`, a new game's cabinet), the box below stands. Each cabinet records the
-    hash of the classic style it was drawn from (`MACHINE_FROM`, against `CAB_STYLES` in `exits.ts`):
-    `tests/zelda-machines.test.mjs` fails when a style changes, so it is redrawn. The job's tools, sheets
-    and archive are in `tmp/iso-figures-25/` on the Mac (`REPORT.md`).
-    **The square's stalls** (part 26, 2026-11-26; the `stalls` art pack, behind the same value): the SLEEPER
-    NEWS newsstand, the NEW LOOK stall and the KODING KATA stand are drawn the same way, each by Codex over
-    its own guide from solids. Codex draws about 150 × 100 art px on a sheet, so a stall is several
-    drawings that stand together, each piece a thing of the item with its own anchor (`things`): NEW LOOK
-    a back wall with the mirror, a side wall at each end, the counter, and the roof (the board and a short
-    awning, so the mirror and the people stay in view from above); KODING KATA a back wall with its shelf,
-    the side walls, the desk, the desk computer, the board, the awning and the two junk piles; the
-    newsstand is one drawing. What moves stays the classic painter's, live: the lit NEWS, NEW LOOK and
-    KODING KATA, NEW LOOK's mirror (bulbs, glass, shine), the desk computer's code and the amber prompt
-    stand in the drawings' key areas as the screens do (a region may name the drawing and key area it
-    stands in, `ThingScreen.part`, `box`); the junk pile's disk light, too small for a key area, is a lit
-    and an unlit drawing (one px apart). The people behind the counters (the stylist, the mannequin and
-    its changing look, Linus and Ada with their glasses) are the classic painter's too, each a card of its
-    own (`ThingScreen.stand`) standing behind the drawn counter with its foot just under the counter's top,
-    so they show waist up and bob and hop as before; for such an item the cell holds only what lives
-    (`Item.bare`). Their art (about 60 KB of PNG) is a second pack, so the town fetches only it, and a map
-    packs only the drawings its looks bring (`machineLooks`, `machineKit`): the square's atlas holds no
-    cabinet. The tools, sheets and archive: `tmp/iso-figures-26/` on the Mac (`REPORT.md`).
-  - *Cabinets and booths with a body.* An item whose drawing is the front
-    of a box says so (`Item.box` in `wild.ts`: the front's width and height
-    in the drawing, and how deep the body is; the arcade's cabinets, the
-    terminals, the login console, the newsstand and the stalls in
-    `exits.ts`). The classic view ignores it. This view stands the drawing
-    along the wall it faces, as it does a board on a wall, and closes a
-    body behind it on top and to the east with a plain patch of the
-    drawing's own edge, so a cabinet is a cabinet seen from the corner,
-    its screen running away to the right, and not a card. Since part 25 the machines stand drawn
-    (above) and the box is their fallback and their first part of the turn; since part 26 the newsstand
-    and the two stalls too.
-  - *Roofs that rise* (`roofPitch`). A house's roof is one plane rising
-    from its eaves toward the back (kind 5 in the geometry), with a gable
-    over its east wall, so what is painted on it stays whole. The sun's
-    shadow of the house stays that of a flat roof.
-- **Plants** (`flora.ts`). Trees, bushes, tall grass, flowers, reeds and
-  tufts are painted at the hi-res size with normals of their own and stand as
-  billboards where the classic tiles had them (a little off the grid), sway
-  in the wind, part round the hero, and thin out between the viewer and the
-  hero so nobody is lost in the woods. Cutting a bush or grass changes the
-  tile, and the plant is gone with it.
-- **The hero** (`hero.ts`, `figure.ts`). In this view the hero is drawn in the
-  view's own isometric pixel art, as the people are (part 21, 2026-11-25; "The
-  people" below, *The hero*), with value `figure: 'classic'` (the default; the
-  name is the old one: it is the four-way hero of the classic painter, now in
-  that art). It is the classic four-way sprite, smoothed, with `figures:
-  'classic'`, for a shape not wholly drawn, and while the studio has redrawn it.
-  Value `figure: 'modelled'` swaps it for a small figure built in the round (ellipsoids and capsules:
-  head, hair, band, torso, arms, legs) and drawn in software every frame
-  into a 160 × 96 px cell, a pixel to the scene's pixel, with a normal and a
-  glow for every pixel (`renderFigure(pose, look)`; pure, no canvas). So it
-  faces any way, and `heroPose` in `view.ts` turns the body toward where the
-  hero is headed at a pace (15 rad/s, 40 into a swing): a change of
-  direction is a turn, not a cut between four frames. The walk is a cycle
-  of sixteen phases with the whole body in it; lift, carry, push, hurt, get,
-  use, fall and dead are poses of the same figure. The blade is part of the
-  figure: held in the hand, it sweeps the engine's own arc on the ground
-  plane (so it lands where the hits do: 1.2 tiles for the sword, 1.4 for the
-  Arc Blade, 1.55 in a spin), passes behind the body where it is behind it,
-  and drags a crescent that fades in dithered steps; charged, it glows and
-  sparks at the tip. It reads as pixel art because it is made as such: no
-  soft edges, an outline in each part's own darkest shade, two or three
-  baked steps a colour, eyes that are placed and turn with the head. The
-  engine lights it from its normals in steps like any figure (picture 3 in
-  the geometry pass; material 3). It wears the hero's look (`kit.heroLook()`:
-  the booth's shape and colours, a made figure's colours, or the drawn
-  hero), every hair, headwear and bottom. The classic painter still draws
-  what the hero holds up (a pot, a found thing) and the blade's light
-  (`kit.setHeroBare`). During the turn from another view the drawn hero stands
-  until the turn is half done, then the modelled one. `node scripts/zelda-lab/figure-sheet.mjs <outDir>` draws
-  the figure's sheets (every yaw, the walk, the acts, the swings, the looks,
-  lit, and beside the classic frames) without a browser;
-  `tests/zelda-figure.test.mjs` holds it to its cell, its projection and its
-  looks.
-- **The people** (`iso/folk.ts`, `iso/folkArt.ts`; parts 19 and 20, 2026-11-24).
-  Everyone is redrawn for this view
-  as isometric pixel art (the hero since part 21, its own way: *The hero* below; the bosses since part 22,
-  rotoscoped: *The bosses* below): two px of theirs to the classic px (a 16 × 16 sprite
-  becomes about 20–34 × 17–35, the 24 × 24 knight about 38 × 48), chunky like
-  the hero, an outline in each part's darkest shade, at most 24 colours a
-  figure in the dusk-neon family (near-identical dark shades merged into one),
-  shaded by form only, never from a side. The drawn families (32):
-  - *town:* `keeper`, `vendor`, `kid`, `barmaid`, `guard`, `petter`, `robot`,
-    `cat`, `ghost`;
-  - *beach:* `hippie`, `smoker`, `guitar`, `sleeper`, `twirler`;
-  - *Wildwood:* `luna` (her four-way walk, her two standing frames as a person
-    in the camp, `luna_psi`), `mossa`, `dusty`, `toby`, `max`, `owl`;
-  - *foes:* `blob`, `spitter`, `sentry`, `bat`, `dasher`, `zapper`, `skull`
-    (with `skull_jump`), `eye`, `blade` (in no room yet), `knight`, and the
-    labs' `hound` (four ways and `hound_open`) and `drone`.
-
-  The bosses are `bossArt.ts`'s (parts 22 and 24, *The bosses* below). A family
-  carries one drawn three-quarter front (turned to the viewer's lower left)
-  and, for a foe that walks four ways, one three-quarter back (turned to the
-  upper left); mirroring gives the other two. The engine's four ways go
-  through the view's 45°: south is the front, east the front mirrored, north
-  the back mirrored, west the back. Townsfolk, whose classic sprite is one
-  front mirrored for `left`, keep their front and its mirror. Every other
-  frame is made from the drawing by pixel edits, never drawn again, and as
-  small as the classic frame's own change (two to six px): a blink for the
-  townsfolk and the cat (the vendor's two live frames are the same, so his are; the
-  robot's antenna light goes from yellow to cyan), a bob for the beach folk, a
-  step for the spitter, a squash for the blob, the other arm for the twirler.
-  Part 20's: a blink (`mossa`, `dusty`, `toby`, `max`, the owl, the skull, Luna
-  standing; the keeper's eyes were set by hand on whole px for it), the
-  ghost's float (its pixels the same, its foot point two px lower or higher,
-  as the classic frames shift), a step each way for walking (Luna's three
-  walking frames, the sentry, the hound, the knight), the wings down for the
-  bat, the flame's or the sparks' top mirrored for the dasher and the zapper,
-  the rotors for the drone. The poses of their own are edits too: the
-  skull's jaw drops for its jump, a pink-ringed eye opens on the hound for
-  its tell, Luna shuts her eyes under a pink spark for her psi. They are
-  keyed `front_<pose>` (`front_jump`, `front_open`, `front_psi`); a sprite of
-  one picture (`eye`, `blade`) is its own family with `front_0`; Luna's
-  standing frames are `idle_0`, `idle_1`, apart from her walk.
-  The knight is a big foe, drawn in a big cell of the atlas: the figures'
-  atlas covers all of it (part 20; it covered the small cells only).
-  The townsfolk still have no back: the classic painter shows a person's front
-  or its mirror whichever way they face (`n.dir === 'left'` only), so there is
-  no turn away for the art to carry. The ghost is drawn opaque, as its classic
-  sprite is: there is no translucency to carry yet (were it given an alpha,
-  the router would carry it dithered, as any alpha).
-  A larger edit (the whole head a px lower) measured as shimmer beside a
-  standing figure; these do not (`steady.mjs` case `folk-still`).
-  - *How it gets in.* The classic painter still draws every person into the
-    atlas exactly as before; the view watches what it draws (`spriteTag` in
-    `sheet.ts` names a sprite's canvas) and draws a sprite that has art into a
-    second atlas at twice the size, cell for cell, with the same transform,
-    alpha and clip (`folkRouter`). So whatever the painter does carries over
-    by itself: the hurt flash is the art's own silhouette in white, a blink is
-    a frame not drawn, a translucent figure is the same alpha (dithered), a
-    hop is the same lift, and what is drawn round a figure (the smoker's
-    smoke, a foe's tell, stunned stars) stays classic, on the same card, a
-    hair in front. The art is picture 5 in the geometry pass: a texel to the
-    scene px, no Scale2x and no blend of shades, round from its outline (read
-    over twice the px), lit in steps like every figure (material 3), with the
-    rim where light is behind it. It stands on the same foot point at the same
-    size and throws the same blob.
-  - *The studio's newest edit wins.* Each family records the hash of every
-    classic sprite it was drawn from, as the game showed it with the live pack
-    applied (`src`; the cat, for one, is the studio's three frames). If the
-    rows the game draws now (`spriteRows`) differ, or the studio has added a
-    frame the family lacks (`frameCount`), the whole family is its classic
-    sprites again until it is redrawn: whole families, so an animation never
-    steps between two kinds of drawing (`tests/zelda-folk.test.mjs`).
-  - *The turn.* The figures go from classic to their art through the middle
-    of the turn (`folkMix`: from k 0.35 to 0.65), the two crossing in
-    complementary halves of the dither, about when the modelled hero takes
-    over.
-  - *Value* `figures`: `isometric` (the default) or `classic`, today's
-    picture pixel for pixel.
-  - *Format.* Palette letters, as the classic sprites are, in `folkArt.ts`,
-    which only the isometric view's chunk imports
-    (about 123 KB, 20 KB gzipped for the 32 families; the entry does not
-    grow). How they were made (Codex image generation over a guide sheet of
-    the classic sprites, cut by the green key at one pitch per sheet, cleaned
-    and re-quantised by script, a few eyes and lights set by hand) is in the
-    jobs' evidence on the Mac (`tmp/iso-figures/`, `tmp/iso-figures-20/`,
-    whose `tools/` is the whole pipeline for all 32).
-  - *The hero* (`iso/hero.ts`, `iso/heroArt.ts`; part 21, 2026-11-25; Petter:
-    «tegn helten i samme stil som resten!»). The same art at the same density
-    and proportions as the townsfolk (`kid` and `petter` were the guide's style
-    references), the brightest figure on the screen, with what makes it the
-    hero: the cyan jacket over the white stripe, the pink headband with its
-    tails, the yellow buckle. Unlike a family it is composed and recoloured, as
-    the classic hero is (`heroFrames`, `heroLook`):
-    - *Roles, not colours.* Each px is one of the look's eight colours (skin,
-      hair, what is on the head, shirt, stripe, belt, below the belt, shoes) at
-      a slot: the role's outline (its darkest), then its shades, 2–4 a role, or
-      a fixed colour (the eyes, the open mouth). One slot is the look's colour
-      itself (`HERO_BASE`); every other is mixed from it toward the dark (for
-      skin the rose `#5a1a3a` that `lookPalette` shades skin with) or toward
-      white, by the amount the drawing has it (`HERO_MIX`, fitted to the
-      drawing). A colour left at the drawn one keeps the drawing's own shades
-      (`HERO_DRAWN`), so `DRAWN_LOOK` is the hero as drawn, as in `lookPalette`.
-      A dress is the skirt in the shirt's colours.
-    - *Composed.* A frame is a body (torso and legs, per pose and facing and
-      what is worn below), the head (hair and what is on it) set on the body's
-      neck point, the hair that falls past the chin laid over the torso, and
-      raised arms (carry, get) over that. The parts are drawn once: four hair
-      styles with the band, the short hair bare and with the bow; the bow is
-      set on the other bare heads, and a bare head is the band's px as hair,
-      slot for slot (the short hair's flying tails go with the band, so its
-      bare head is a drawing of its own). Shorts are the trousers with the
-      lower leg as skin; the skirt is a drawn piece over bare legs, with a hem
-      and pleats in shade. `heroArtCovers(shape)` says whether every part of a
-      shape is there; one that is not is the classic hero, every frame of it,
-      never a drawn head on classic legs. All 48 shapes are covered.
-    - *Frames.* Front and back for standing, the walk, the swing, carrying (two)
-      and pushing, mirrored for the other two facings and mapped from the
-      classic sprite's name as the folk's are (south the front, east the front
-      mirrored, north the back mirrored, west the back); the classic side
-      frames are not needed. The walk's two steps are pixel edits of standing
-      (one leg lifted two px under the jacket's hem, the other hand swung two px
-      forward); the second carrying frame is the step's legs. Facing the viewer
-      only: holding up a find (the arms up, the mouth open), hurt (the arms
-      flung out, the eyes squeezed to lines), the three falling frames (the
-      standing front shrunk as the classic shrinks it) and lying (it turned on
-      its side as the classic is).
-    - *How it gets in.* Through the folk's router, unless the modelled hero is
-      drawn: everything the classic painter does round the hero carries over (a
-      blink frame not drawn, the hurt flash as the art's silhouette, the shadow,
-      what it holds up, the blade's light, the cross in a stipple at the turn
-      with the folk). Seen through a wall, both cards are drawn every other px.
-    - *The blades.* `sword_v`, `sword_h`, `sword_d` and the Arc Blade's
-      `sword2_*` at twice their size (EPX, so a diagonal keeps one clean step;
-      then a lit edge, a light line and the white core to a deep edge, the guard
-      lit on top, the grip wrapped), in fixed colours. They land exactly where
-      the classic ones do, so the swing and the hits are unchanged; the canvases
-      `spriteT` mirrors upside down are tagged too (`flipV`), so the router knows
-      them.
-    - *The studio.* The studio can still redraw the classic hero: while its rows
-      for a `hero_*` sprite are worn (no look from the booth), the hero is
-      classic (`heroStudioEdited`).
-    - *Made* by Codex image generation over three guide sheets of the classic
-      frames (poses; the hair and the bow; get, hurt and the bottoms), cut as
-      the folk were, then sorted into roles and parts by script
-      (`tmp/iso-figures-21/tools/build.py` on the Mac); `tests/zelda-hero-art.test.mjs`
-      holds that every covered shape composes in coloured letters and that the
-      generated pose file is current.
-  - *The bosses* (`iso/bossArt.ts`; part 22, 2026-11-25; Petter: «Kjør på med
-    rotoskopering, både av sjefer og greier rundt i verden. Viktig at vi holder
-    oss i en ekte piksel-følelse.»; the llama redrawn and the mistral drawn in
-    part 24, «Ja, tegn dem»). All six are drawn in the same art as the people:
-    the king (and its shards), the troll, the gemini twins, the llama, the
-    deepseek and the mistral, rotoscoped: each was built in 3D (the king and the twins from
-    Blender primitives, the others a Pixal3D mesh of a Codex reference picture),
-    posed for its classic frames (a bob, a tilt, a part moved, the eye or the
-    mouth changed, the whirlwind turned) and rendered from this view's own
-    angle (orthographic, the ground turned 45° and seen as a 2:1 diamond,
-    height not foreshortened); then Codex drew every frame of the boss by hand
-    on one sheet over that render, with the redrawn folk beside it as the style
-    and the classic frames as the identity. The 3D model is only the guide: it
-    never ships, and every px is the drawing's, cut at one pitch per sheet with
-    a hard alpha. What makes each one readable is kept: the king's big pink
-    eye, its crown with the yellow studs and its glitch streaks; the twins
-    clearly cyan and clearly pink, the split mask and the gold stripe; the
-    troll's moss, sprout, tusks and nose; the llama's pink harness and yellow
-    tag; the deepseek's glowing cyan lure, its grin and its bite; the
-    mistral's icy cyan spiral round the orb with its calm face.
-    - *The llama* (part 24). Part 22's drawing was held back (`BOSSES_HELD` in
-      `folk.ts`): seen side-on from the mesh it became a fluffy four-legged
-      animal that read as a dog or a squirrel, without the classic's upright
-      stance and L badge, and partly doubled px. It was redrawn face-on: the
-      mesh turned to face the camera and tipped back 25° (stretched 1.2 in
-      height) so the head stands high on the short neck with its two tall
-      ears, about as wide as it is tall; the violet visor of eyes and the
-      grumpy mouth, the pink harness across the chest with the big yellow L
-      tag, the lavender wool and violet legs. Front, walk step and spit on one
-      sheet, the back's two steps on another (from behind: the harness across
-      the back with its centre strap, the tail). `BOSSES_HELD` is empty now;
-      the mechanism and its test stay for the next drawing that misses.
-    - *The mistral* (part 24). Its classic turns its spiral in the picture's
-      own plane, the face upright and the tail below, at 7 frames a second (14
-      while it blows), never mirrored. So frame 0 is the mesh face-on (tipped
-      back 30°), and frames 1–3 are the same drawing with the ribbons turned an
-      eighth, a quarter and three eighths of a turn clockwise round the orb:
-      Codex edits of frame 0, each given frame 0's drawing and a guide with the
-      render's ribbons turned (the orb and the tail kept), placed by the orb so
-      the face stays put while the wind turns. `down` (the slumped heap, the
-      orb on top with dizzy eyes, three yellow stars) is an edit of frame 0 as
-      well.
-    - *Size.* Codex draws pixel art on a grid of its own, about 10 px of its
-      1536-px sheet to a pixel whatever it is asked; a figure drawn smaller on
-      the sheet comes out in 2 × 2 blocks once cut at the view's density (the
-      first king and troll did; they were redrawn). So a boss is guided at 10
-      px a pixel (the king one frame to a sheet, the troll's pair, the
-      deepseek's two poses and fin, the llama's front and back) or at 5 where
-      the figure is small enough that the drawing still lands on whole px (the
-      twins), and every sheet is cut at the grid it was actually drawn on. The
-      grid is Codex's choice, not the prompt's: the llama's sheets came out at
-      9.7 and 10.45 px, the mistral at about 12 (a portrait sheet drew it 66 px
-      wide; guided at 12 px a pixel, filling the sheet's height, it drew 72 ×
-      76). The edits of a drawing keep its grid when told to; one `down` edit
-      copied the classic's own coarse blocks instead (2 × 2 px) and was
-      redrawn. A boss drawn in the round is about the classic's size in the
-      world, not its shape: the troll is 39 × 39 (the classic 22 × 24 doubled
-      is 44 × 48), the llama's front 42 × 57 and its back 41 × 62 (the classic
-      21 × 26 doubled is 42 × 52), the deepseek 58 × 41, the mistral 72 × 76 (the
-      classic 39 × 39 doubled is 78 × 78).
-    - *Frames.* The king's second frame is its first with the pupil 2 px aside,
-      the fists 2 px lower and the glitch streaks moved (a script's edit); its
-      hurt frame is a Codex edit of the first (the stone flashing pale pink, the
-      eye shut). The troll's blink is the first with only the eyes taken from
-      the second drawing; the deepseek's second frame is its first a px higher.
-      The twins' and the llama's steps are drawn on one sheet, placed by their
-      best px match on the first; the mistral's turned frames by their orb.
-    - *Colours.* Many: a family keeps the drawing's colours (64–110), merged only
-      where they are one colour under the image's noise (none off by more than
-      24 of 255). The letters run past the ASCII ones into Latin-1 (`À`…`ÿ`), still
-      one character a px.
-    - *How it gets in.* They are families as the folk are (`familyOf`,
-      `facingOf`, `familyFresh`, the same router and big cells): the hurt flash
-      is the art's silhouette, the king's tell line, its shards' lights and the
-      twins' tether stay the classic painter's, the turn crosses them in the
-      stipple with the folk, and the studio's newer edit of a boss's classic
-      rows makes that boss classic again. They face the viewer as the classic
-      ones do: `king_hurt` is `front_hurt`, and a pair drawn apart is keyed by
-      the rest of its name (`gemini_b_1` is `front_b_1`). The troll is a figure
-      like the townsfolk: one front, mirrored as the classic one is. The king's
-      shards (`shard`) are a family of one picture, drawn on the king's sheet.
-    - *Made* in `tmp/iso-figures-22/` on the Mac (`blender/`, `sheets/`,
-      `tools/`: `guide.py`, Codex, `cut2.py`, `edit.py`, `build.py`, `emit.py`;
-      the llama's redraw and the mistral in `tmp/iso-figures-24/`, with
-      `pose_glb.py`'s `pitch`, `spin.py` for the turned guides, `orbalign.py`
-      and `splice.py`, which replaces one family in `bossArt.ts` and leaves the
-      others byte for byte);
-      `tests/zelda-folk.test.mjs` holds the families' frames, their routing,
-      the hashes and the fall back to the classic sprite.
-  - *What the studio would need* to edit them: a second kind of entry in the
-    pack (`folk`: a family's palette, frames as rows at twice the classic
-    size, anchors, the `src` hashes), exported by `export-sprites.mjs` beside
-    `SPRITES`; an editor showing a family's facings beside the classic frames
-    they stand for, its canvas at the larger size with a palette of its own
-    (24 colours, not `PAL`); on publish, the hashes of the classic rows as
-    they are then (so a later edit of the classic sprite marks the art stale,
-    as here); and `live.ts` handing the `folk` entry to `folk.ts` (a setter
-    beside `setSpriteOverrides`, with the same checks of size and run).
+- **How the paper view comes in** (`render/turn.ts`, pure; `TURN_S` and `HANDOFF` in `renderer.ts`). Until its code
+  and shaders are there (`View.ready`, asked every frame) the 2D fallback draws, and the paper view then turns in over
+  0.7 s: `k` runs from 0 (it must look like the fallback) to 1. A visit stays dark for at most 450 ms from the first
+  frame the tab is looked at (`renderer.arrive`), and its first picture comes up out of the dark over 320 ms (`dawn`),
+  so on most machines the fallback is never seen. Reduced motion, a pause and an open panel switch at once.
+- **A view that throws** (in `ready` or in `draw`), or a device without WebGL2, leaves the fallback drawing:
+  `viewState().failed` counts the throws, the shell follows in the same frame and says VIEW NOT LOADED on the corner's
+  tag (`viewFailed`), and after three failures it stops asking for the rest of the visit.
 - **Real-time combat** (`engine/hero.ts`, `engine/combat.ts`, the numbers in
   `types.ts`): the one combat, in every map.
   - *Aim* (`aimOf`). The hero keeps the exact way the stick last pushed
     (`hero.aim`; on touch with the stick at rest, the way to the foe the
-    blade turned to), so walking on a diagonal (every single key in the
-    turned view) strikes along the diagonal. `dir`, the nearest of the four
+    blade turned to), so walking on a diagonal strikes along the diagonal. `dir`, the nearest of the four
     ways, is what everything else goes by; once something else turns the hero
     (a door, a talk) the old aim no longer counts. The stick is read afresh
     for every hit, and a stick that lands in a swing's first 0.05 s still
@@ -933,14 +349,13 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
       gold wins untouched in 6 to 20 s (0.15 s after it starts: still
       untouched); one who rolls before the tell is over is hit, because the foe
       aims when the tell ends. Tune `TOUGH` against it.
-    - *The bar, the outline and the light* (`render/renderer.ts`, every view;
+    - *The bar, the outline and the light* (`render/renderer.ts`;
       no art of its own). The foe's silhouette a px out on four sides: pink,
       gold while open, white and pink by turns at 8 Hz while it tells (steady
       white under reduced motion); no `!`. While it tells a small white light
       (1.4 tiles) stands on it, while it is open a gold one, so dusk and night
       do not dull the outline. The bar is 12 × 3 px, 3 px over the top of the
-      figure as the view draws it (read off the art's rows, `folkTop` for the
-      isometric figures), drawn with the effects, so unlit and above
+      figure (read off the sprite's rows), drawn with the effects, so unlit and above
       everything in the world; what is left is pink, gold while open. A
       stunned one's stars turn between its head and the bar.
     - *Falling.* It always drops a heart and five bits. It cannot be knocked
@@ -949,8 +364,7 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
     - *Day and night.* It stands where it is at every hour: no rank, no twin
       (`settleFoes`).
   - *The bosses' bar* (`BIG`: the knight, the king, the llama, Mistral,
-    DeepSeek, the twins, and the parked places' bosses). The tough foes' bar over each of their heads, in
-    every view, as wide as twice the foe's radius in classic px (20 for a twin,
+    DeepSeek, the twins). The tough foes' bar over each of their heads, as wide as twice the foe's radius in classic px (20 for a twin,
     36 for the king): what is left is pink, gold while the boss is open
     (`bossOpen`, beside `toughOpen`: the state in which the blade takes hit
     points off it). The knight dazed or stunned (its unguarded back is open to
@@ -968,9 +382,7 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   - *Stencils* (`engine/stencils.ts` `stencilsOf`, painted by
     `render/floorMarks.ts`): what a foe's blow will hit, as shapes in tiles
     (lane, ring, arc; footprints for a walk) read off its brain's state, painted
-    flat on the floor under everything that stands, in every view
-    (`Kit.floorMarks`: each view lays them on its ground picture once the
-    standing things are off it), and never up a room's walls. A blow may ask the
+    flat on the floor under everything that stands, and never up a room's walls. A blow may ask the
     very shape that is painted (`inStencil`); the painter asks it pixel by pixel.
   - *Hitstop* (the shell's freeze, none under reduced motion): chain hit 35
     ms, finisher 85, spin 55, any other hit 40, a boss hit 60, a kill 90,
@@ -989,8 +401,7 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   - *Moving.* Up to speed in about 0.07 s from a stand (`HERO_ACCEL`);
     turning keeps the pace and stopping is at once, so nothing slides past
     a ledge. The walk steps at 8.5 a second.
-  - *What it looks like* (`render/renderer.ts`, so the classic view and
-    both turned views have it alike). The blade's smear is a crescent of
+  - *What it looks like* (`render/renderer.ts`). The blade's smear is a crescent of
     hard pixels over the arc just swept, on the circle the blade's sprite
     goes round the hand (white at the head, then cyan, gold for the Arc
     Blade, then a dithered tail); the finisher's is wider and stays 60 ms
@@ -1007,7 +418,7 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
     kill; `Kit.nudge`, none under reduced motion); dust rises off a roll, a
     lunge and a run turned round. The chain's hits sound a step higher each,
     the finisher heavy (`sword`, `sword2`, `swordHeavy`; `hitHeavy`, `roll`).
-  - *The poses* (drawn by Codex: `heroFrames.ts`, `iso/heroPoses.ts`, `ART_EXTRA_POSES` in `iso/hero.ts`).
+  - *The poses* (drawn by Codex: `heroFrames.ts`).
     A chain swing shows the wind-up (`atk_wind`) for its first `WINDUP`,
     then the forehand (`atk`), the backhand (`atk_back`) or the finisher's
     lunge and landing (`atk_lunge`, then `atk_land` from 70 % through).
@@ -1025,8 +436,7 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   - *In the air* (`Hero.air`, `heroZ`). No foe harms the hero there (a blow, a shot:
     `hurtHero`'s `foe`); a rolling stone or a blast still does, and throws him clear,
     as on the ground. The arc's height
-    lifts the figure off its shadow in every view (the classic painter draws it
-    higher; the isometric card carries it; the modelled hero stands its quad up).
+    lifts the figure off its shadow.
     The air never crosses a pit, spikes or ice (the tiles' `pit` and `hurt` flags),
     flown head on or along a wall, and in a dungeon never leaves the
     room: it stops at their edge, as the chain's lunge does, so no gap the hook is
@@ -1098,48 +508,24 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
     lands (`chopAt`); the COMET is the finisher's lunge with a white streak of
     afterimages; the TEMPEST turns the swing round twice with the spin's smear. The
     HOP is the run's own frames (low, both feet off the ground, low again) facing the
-    foe, lifted off its shadow, a short cyan trail and a small puff where it lands
-    (the modelled hero: a stride of the walk held off the ground); the HOP CUT springs
+    foe, lifted off its shadow, a short cyan trail and a small puff where it lands; the HOP CUT springs
     in with the blade drawn back, a white streak of afterimages and one long cut along
     the way (`Fx` `line`), and cuts where it stops. SLIP tints the screen and frames
     it. Sounds: `flip`, `comet`, `hop`, `slip` (the hop's short rest has no chime).
     The lab's `m-*` scenes catch each move (`m-hop`, `m-hopcut`, `m-hopcut-hit`),
     `moves` the page, `m-hud` the B box resting and a call-out.
-- **The land beyond the edge** (`render/beyond.ts`, `iso/lands.ts`,
-  2026-11-12). A turned map is a diamond, and outdoors the world goes on
-  round it for 24 tiles (`BEYOND`), so the land is never a board on a table.
+- **The land beyond the edge** (`render/beyond.ts`). Outdoors the world goes on
+  round the map for 24 tiles (`BEYOND`), so the land is never a board on a table.
   `beyondTile` is the rule, pure: sea stays sea out to the horizon, a road
   that leaves the map runs straight on, rock behind the map (north and west
-  of it, as the view sees the land) is a massif that rises in wooded steps
-  up to three tiles (`massifHeight`), rock in front of it ends in a cliff
-  with the sea under it (a tabletop there would stand between the viewer
-  and the walking), and everything else is woods; the borders between them
-  wander more the further out they lie. `lands.ts` paints it with the
-  classic painters (`paintField` in `tiles.ts`) a block of 16 × 16 tiles at
-  a time, the first time a block is seen, and keeps the 28 last seen. The
-  map's own layers ask the same rule for a neighbour across the edge, so
-  the last row is drawn for what lies next to it (the classic view never
-  shows more than that row). The field the view works on (`outer`, the
-  shapes, the tile data the light reads) is the map with that margin round
-  it, and what lies outside the map sinks into the backdrop in dithered
-  steps the further out it is (`uFar`). Value `beyond` turns it off: the
-  map is then the board it was, with the backdrop round it. Interiors and
-  dungeons have none; they stand in the dark as before.
-- **The backdrop** (`backdrop.ts`). Where the land ends or fades is a dusk
-  in layers that slide at different speeds: banded sky, stars, the striped
-  sun, ridges, clouds, the sea.
-- **Values** are engine `iso` in `viewParams.ts`, all the studio's to turn:
-  smoothing, ground materials, standing things, roof pitch, relief, roundness, side light, lamp shadows, light in the air,
-  the sun's direction and shadow length, shadow strength and colour, the
-  sun's own light and its strength, corner
-  shade, side shading, rim, haze, mist, sun shafts, sky colours, clouds,
-  wind, standing plants, the modelled hero, the people in their own art (`figures`), things in the air, the land
-  beyond the edge, the water's mirror, wet ground, 15-bit or
-  full colour, the sound (below), the windows, and the finish. Every effect
-  scales with k, and at k = 0 the camera is the classic one, so the turn
-  still starts on the classic picture.
-- **The 16-bit sound** (`audio.ts`, `setFlavor('16-bit')`). While this view
-  is on, the same compositions (not a note, tempo or form changed) play
+  of it) is a wooded massif, rock in front of it ends in a cliff with the sea
+  under it, and everything else is woods; the borders between them wander more
+  the further out they lie. Where the grid has a land there, that land's own
+  ground shows (`atlasBeyond`). The map's own layers ask the same rule for a
+  neighbour across the edge, so the last row is drawn for what lies next to it.
+  Interiors and dungeons have none; they stand in the dark.
+- **The 16-bit sound** (`audio.ts`, `setFlavor('16-bit')`). No view asks for
+  it today (`flavorForView`); it plays only if the shell is told to. The same compositions (not a note, tempo or form changed) play
   through a second chip, in the manner of the SNES's: every melodic
   instrument is a short looped recording made in code at 32 kHz (flute, pan
   pipes, reed, brass, strings, choir, fretless and slap bass, harp, electric
@@ -1150,35 +536,19 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   its patch (`SPC_PATCHES`). The effects take the same voice, softly, the
   short ones dry. A change of flavour crossfades in 0.4 s and never restarts
   the song; the recordings are made in idle slices after `unlock()`, the
-  playing track's first. `flavorForView(engine, params)` is what the shell
-  asks: the `iso` engine, unless its `sound` value says `8-bit`. The 8-bit
-  path is as it was. Nobody has listened to it yet: it is tuned by
+  playing track's first. Nobody has listened to it yet: it is tuned by
   measurement (`scripts/zelda-lab/audio-render.mjs <outDir> [tracks]
   [seconds]` renders both flavours and a switch to WAV with spectrograms,
   and checks peak, loudness, brightness, width, the echo's tail and the
   compressor; `SFX=1` adds every effect and jingle).
-- **What it needs, and what happens without.** WebGL2. Without it, or when
-  the context is lost, the canvas view this one replaced draws instead
-  (`legacy.ts`, fetched only then; the classic picture until it is here).
-  One hi-res px is a whole number of device px: half the classic px where
-  that is whole; where it is not (an odd screen scale), a phone gets the
-  larger px and a wide screen the smaller.
-  Without float render targets the lamps light flat. A device that keeps
-  missing frames is stepped down while it plays and stays there (`govern`
-  in `view.ts`: first the costly extras go, then the pixels get larger and
-  the materials go too); `pinQuality` holds it still for the lab.
-  The materials and the standing things are painted a few milliseconds a
-  frame while the shaders compile (`paint` in `view.ts`, `stepMaterials`,
-  `stepProps`), so asking for the view does not stall the page; the lab
-  paints them in one go.
 - **The studio's stage** (`themes/stage/`, `/?theme=stage`, 2026-11-11). The
   world with nothing around it, for the studio's frame: `ViewStage.vue` runs
   the engine and the renderer on a fresh state and takes messages from
   studio.phareim.no (and a local dev studio) only, after the studio's
   `docs/stage-protocol.md`: `hello` → `ready { scenes, engines }`; `show {
   view: { engine, params, name }, scene, gear, hud: play | dialog | pause |
-  strip, reduced, turn }` → `shown`; `replay` plays the turn from the classic
-  picture; `shot` answers with a PNG. `scenes.ts` lists the places (twenty,
+  strip, reduced, turn }` → `shown`; `replay` plays the turn in from the
+  fallback picture; `shot` answers with a PNG. `scenes.ts` lists the places (twenty,
   from the square to Horizon Lab; a test stands the hero on open ground in
   each). Nothing is kept there: no save, profile, wallet, score or sound, and
   the hero cannot die. Arrows and Space work once the frame has the focus.
@@ -1186,24 +556,20 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   (`/studio/neon-shrine.json`): the engines with their values' bounds, the
   built-in views, the cap on the round and the scenes.
 - **HUD skins** (`HudSkin` in `hud.ts`). The layout is one; a view may dress
-  it: `NEON_SKIN` (classic), `WINDOW_SKIN` (gradient windows at the classic
-  size), `HIRES_WINDOW_SKIN` (`hud16.ts`: the isometric view's, drawn at two px
-  to the classic px, with its own proportional font `base/pixel/font16.ts`,
+  it: `NEON_SKIN` (what the paper view wears), `WINDOW_SKIN` (gradient windows at the same
+  size), `HIRES_WINDOW_SKIN` (`hud16.ts`: what a side map wears, drawn at two px
+  to the logical px, with its own proportional font `base/pixel/font16.ts`,
   banded SNES windows with a bevel, redrawn hearts and icons, a name plate
   on the dialog box). `kit.hudLayer(..., skin)`;
-  `kit.hudSpace(skin)` says where a skin's grid lies on the screen (an odd
-  screen scale gives the hi-res HUD an even scale of its own).
+  An odd screen scale gives the hi-res HUD an even scale of its own.
   `scripts/zelda-lab/hud-sheet.mjs` renders every skin in every state.
 - **The shell's HTML in the 16-bit dress** (2026-11-12). What the shell
   draws in the DOM (the touch deck's pictures, the
   pause buttons, the Escape pill, the three panels, and the page's first
   hint and ending panel) wears the same dress as the canvas HUD while that
   HUD is `HIRES_WINDOW_SKIN`: the class `px16` on every root of `Zelda.vue`
-  (the canvas too, so the page's hint beside it can be reached). `wears16`
-  decides it from the view, exactly as `iso/view.ts` picks its skin: the
-  `iso` engine with its `windows` value at `'16-bit'`; it follows V, the
-  studio's live values and the first frame, and changes halfway through a
-  turn, when the canvas does (`stepDress`). The dress itself is
+  (the canvas too, so the page's hint beside it can be reached). Only a side
+  map wears it today (`syncDress`). The dress itself is
   `themes/base/pixel/pixel16.css` (banded windows, bevel frames and letter
   colours copied from `hud16.ts` by hand: no test holds the two together)
   in the font `--font-pixel16`, `font16.ts` as a webfont
@@ -1216,70 +582,20 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   must fit a phone. The deck's pictures are the skin's own icons
   (`HIRES_WINDOW_SKIN.icon`, EPX). The canvas also carries
   `zelda-canvas--paused`, which takes the page's hint away while the game is
-  paused, in every view. The classic view is untouched: without the
-  class none of it applies.
+  paused. Without the class none of it applies.
 - **Adding an engine.** A module whose default export is a `ViewFactory`, a
   loader in `ENGINE_LOADERS`, its values in `viewParams.ts`, a built-in view
-  in `VIEWS`. An engine's code is fetched on the first turn to it and must
+  in `VIEWS`. An engine's code is fetched when it is first asked for and must
   stay out of the entry (`tests/zelda-views.test.mjs` checks that nothing
-  imports `iso/view` statically). A view of an engine that exists needs no code: the
+  imports `paper/view` statically). A view of an engine that exists needs no code: the
   studio publishes it.
-- **Known rough edges of the isometric view** (2026-11-12; figures 2026-11-24): the art under
-  it is still the 16 px art, treated on its way up, beside the redrawn
-  people, hero and bosses (above); the bosses' crisp art shimmers a little more
-  than the smoothed classic did as the king hovers (`steady.mjs` `king-stand`:
-  1.40 against 1.20), and the deepseek and the troll are a little smaller than
-  their classic sprites; the mistral's frames 1–3 turn the ribbons Codex's own
-  way rather than the turned guides' (the face holds still within a px), its
-  `down` heap shows the floor in small gaps between the coils, and the llama's
-  two back steps differ little, so its walk away shows less than its walk
-  toward the viewer; the hero's walk steps and arm swings are generic
-  edits, and its heads from the larger guide sheet (the bare short hair, the
-  bow, get and hurt) are a px or two bigger than the rest; the townsfolk turn to
-  no back, a figure the studio has changed since it was drawn is classic until
-  it is redrawn, and the drawings have been cleaned by script and only touched
-  by hand where something was lost (the robot's screen, the smoker's
-  cigarette, the keeper's, the ghost's and the skull's eyes); the
-  frames are generic edits (a blink, a step) where the classic ones do more
-  (the drone's rotors, the bat's flap are near enough; the skull walks on
-  two stubs the classic skull does not have); the modelled
-  hero (off by default) stands out beside them, the studio's live sprites
-  do not reach it, and its sword arm has no elbow and its tails no memory;
-  dungeon rooms are wider
-  than the screen, so the camera follows the hero instead of showing the
-  whole room; furniture a room has in another length than was drawn (a sofa of one tile, a bench of
-  three) and the pictures on the walls are still flat cards; the things drawn by hand (part 23) are a
-  little off their classic size where Codex drew on a coarser or finer grid than the guide (the DJ tables
-  and the hut's table smaller, the van and the speakers larger), the fountain stands in a square pool
-  (round water would need the water pass changed), the booths' speakers no longer pump on the beat
-  (the cone is drawn still), the desk's screen and lamp and the consoles' lights are drawn frames rather
-  than the classic live pixels, and the art adds about 490 KB to the view’s lazy chunk (148 KB gzipped together); the built things (lamps,
-  counters, chests: *Standing things in the round*) are crisp flat-stepped solids, which reads as pixel art
-  beside the drawn things but plainer; the machines' screens are the classic
-  pictures doubled in their glass, a px off a cabinet's top and bottom edge, and their art arrives a moment
-  after the view enters a room with them (the boxes stand until then); the square's stalls are several
-  drawings each (a sheet holds no more), so their pieces were drawn apart and meet where the guide put
-  them, the people behind their counters are the classic cards (head and shoulders over the counter, as in
-  the classic), the long boards' and awnings' far ends are a few px nearer in depth than they are (the
-  depth byte holds ±32 px), and the town now fetches their pack (about 60 KB); the eight keyboard directions are the
-  eight world directions, so walking along a wall takes two keys. Not
-  measured on a phone: the lab's GPU is software.
-- **Looking at it.** `VIEW=iso node scripts/zelda-lab/shot.mjs <outDir>
-  [scenes]` renders the isometric view (`LIVE=<pack.json>` applies the
-  studio's live sprites first, as the site does; `DAY=sun` a solved save's
-  hour; `r-cast` stands the redrawn people in rows on the square, `r-foes`
-  and `r-foehit` a blob and spitters by the hero, mid-hit in the second);
-  `FRAMES=23` stops halfway through the turn (42 frames, the first four the hand-off), `PARAMS='{"bloom":0.5}'`
-  sets the engine's values and `TAG=dim` names the pictures. The page keeps
-  `window.__lab` (`{ r, s, ui, world, step }`) for a script that wants to go
-  on drawing. `scripts/zelda-lab/flora-sheet.mjs`, `materials-sheet.mjs`, `props-sheet.mjs` and `backdrop-sheet.mjs`
-  render the plants, the materials, the standing things and the backdrop alone.
-  `scripts/zelda-lab/steady.mjs <outDir> <cases> [--views] [--day dusk|sun|noon|night|dawn] [--size 1280|390]`
-  measures steadiness; `transit.mjs <outDir> round|pairs|hard|control` the turns between the views;
-  `walk-flicker.mjs` and `page-flicker.mjs` the walk's and the page's flicker; `throttle.mjs` a view on a slow phone.
-
-**The polygon engine** (engine `poly`: the POLYGON view and its second look, THIRD PERSON, parked since 2026-11-24)
-was archived on the branch `parked/polygon-engine` on 2026-11-25 and removed from master.
+- **Looking at it.** `CHROME_BIN=<chrome> node scripts/zelda-lab/shot.mjs <outDir> [scenes]` renders the real view for
+  named scenes without the site (`LIVE=<pack.json>` applies the studio's live sprites first, as the site does;
+  `PARAMS='{"bloom":0.5}'` sets the engine's values and `TAG=dim` names the pictures; `VIEW=b` is Side B). The page
+  keeps `window.__lab` (`{ r, s, ui, world, step }`) for a script that wants to go on drawing.
+  `scripts/zelda-lab/steady.mjs <outDir> <cases> [--day dusk|sun|noon|night|dawn] [--size 1280|390]` measures
+  steadiness, `walk-flicker.mjs` and `page-flicker.mjs` the walk's and the page's flicker, `throttle.mjs` the view on
+  a slow phone, `perf-bench.mjs` the running page.
 
 **Day and night** (after the Sun Prism). Until the prism is home the sun
 hangs on the horizon and `GameState.daytime` is null. Taking it starts a
@@ -1300,20 +616,16 @@ every outdoor map; interiors and dungeons keep their own light.
   shadows never swing round in sight. The light outdoors and the sky blend
   the view's dusk with its night, dawn and noon colours, the haze follows
   the horizon, and by day the lit picture is brightened past the art
-  (`noonBright`: the art is painted for the dusk). The isometric view keeps its
-  backdrop painted in the dusk and grades it in the shader (`skyGrade`), so
-  no hour repaints it; its sun sinks under the horizon at nightfall, rises
+  (`noonBright`: the art is painted for the dusk). The sun sinks under the horizon at nightfall, rises
   at dawn and fades out towards noon, and the stars go out by day. Fireflies
   thicken at night and are gone at noon; the sun's glitter on Mirror Lake
-  shows at dusk and dawn. The classic view casts the sun's shadows only
-  round the view while the sun moves (`shade.ts`, `moving`; a whole map is
-  about 25 ms) and turns them in steps of 3°.
+  shows at dusk and dawn.
 - **Ambient life** (`render/life/`): fairies, owls, wisps and other small critters
-  round the hero, gated by map, realm and hour. `docs/games/neon-shrine-life.md`.
-- **Values** (both engines, the iso view's under "Day and night"):
+  round the hero, gated by map, ground and hour. `docs/games/neon-shrine-life.md`.
+- **Values** (under "Day and night"):
   `daytime` (`cycle`, or hold the light at `dusk`, `night`, `dawn`, `noon`
   for trying a look; it holds the light only, not the woods), `nightLight`,
-  `dawnLight`, `noonLight`, `noonBright`, and on the iso view the top and
+  `dawnLight`, `noonLight`, `noonBright`, and the top and
   horizon of the night, dawn and noon skies.
 - **The woods by the hour** (`engine/day.ts`). At dusk and dawn the woods
   hold the foes placed in them, at midnight about twice as many (each
@@ -1324,8 +636,7 @@ every outdoor map; interiors and dungeons keep their own light.
   foe whose home is on screen walks in from past the screen's edge
   (`trek`, `wayOut`), turning to fight when the hero comes within 3.5
   tiles, and one that leaves in view walks out of it. The shell tells the
-  engine what the screen shows (`GameState.sight`: the classic view's
-  rectangle, or the turned view's diamond of ground round the hero). A foe killed stays down until it has left for the day; next
+  engine what the screen shows (`GameState.sight`). A foe killed stays down until it has left for the day; next
   evening it comes back fresh. Only outdoor maps and only placed foes:
   the town has none, dungeons, bosses, key carriers and
   tough foes are untouched. A sentry (a grazer too) leaves at noon and has no
@@ -1362,7 +673,7 @@ within 10 tiles of it; a dungeon room is seen whole on walking in. What is
 seen is kept per map as a string of six-bit digits, one bit a square
 (`SaveData.explored`, at most 200 maps; the whole world seen is well under
 6 KB). The map shows that as a **chart**, one ink a tile, in the land's own
-inks (`CHART_INKS`, one table per look; keyed by the map's realm, else its
+inks (`CHART_INKS`, one table per look; keyed by the map's
 `look`, else the palette its kind is painted in): ground and its speckle,
 low ground, roads, bridges, sand, water with its coastline in a lighter
 blue, ice, two inks of trees, bushes, walls with their lit face and the dark
@@ -1399,13 +710,13 @@ squares. Two of it:
   Cassette Reel button beside it (pinned with `SIDE A ONLY HERE` on side maps). Under
   the frame (beside the stub: as low as under a chart, clear of a room's
   counters) a **tag** stands 1.6 s: the view's name after a turn, a pinned
-  Prism's refusal, a lesson. The area's own name is not on it: the HUD's
+  cassette's refusal, a lesson. The area's own name is not on it: the HUD's
   banner says that. Three real buttons lie over the picture, placed from
   `cornerLayout` 14 px from the top and the right inside the safe area: the
   **chart** (`.zelda-mini`) opens the menu on its MAP page, as M does; its
   hit shape is the frame (a `clip-path` from the layout's polygon for the
-  current shape), so a tap in the empty triangles beside the diamond falls
-  through to the world, where it swings. The **Prism** (`.zelda-turn`)
+  current shape), so a tap beside it falls
+  through to the world, where it swings. The **cassette** (`.zelda-turn`)
   lies above the chart and wins where they overlap; its target is 44 × 44 px,
   down over its plate when pinned. The **pause chip** (`.zelda-chip`) opens
   the menu's ITEMS page, as P does: where there is a chart it is there for
@@ -1424,10 +735,10 @@ squares. Two of it:
   storage it is not shown). On touch, two lessons, once per browser
   (`zelda.cornerLessons`): about 1.2 s after the first picture in a place
   with a chart, a pink ring round the chart and TAP MAP: MENU; later, the
-  first time the hero stands where both views are allowed, a ring on the
-  Prism and TAP GEM: TURN. Each stands 3.6 s, and a tap on what it points
+  first time the hero stands where the cassette turns, a ring on it and
+  TAP TAPE: FLIP. Each stands 3.6 s, and a tap on what it points
   at ends it for good; never while talking or away. A press shows: the
-  chart's edge goes white for 90 ms, the Prism sinks a step. The corner
+  chart's edge goes white for 90 ms, the cassette sinks a step. The corner
   steps away (by class, never `v-if`) while the menu, a dialog, a panel or
   a way out has the screen: its picture thins out in three dither steps
   (75, 50, 25 %) and is gone, and comes back the same way (at once under
@@ -1438,8 +749,8 @@ squares. Two of it:
   scripts/zelda-lab/corner-sheet.mjs [outDir] [sheet,…]` draws the corner
   from the real painter and the real world's data, in headless Chrome
   without the game's page (`CHROME_BIN` for another browser): a sheet per
-  charted map (square and diamond, arrived, half and fully walked), every
-  state (the turn's six shapes, the gem's sun, pinned, the stub, press,
+  charted map (Side A and Side B, arrived, half and fully walked), every
+  state (the gem's sun, pinned, the stub, press,
   keyboard focus, the lessons, away, the tag, chests,
   pass tabs), and the charts whole.
 - **The ITEMS page** of the menu (P, Escape; `render/itemsPage.ts`) is in the
@@ -1456,10 +767,7 @@ squares. Two of it:
     It keeps the room of the longest, so the page does not move with the cursor.
   - **ALWAYS**: what needs no slot, each shown once owned (`ALWAYS`): the blade or
     the Arc Blade, the big bomb bag, the Sun Prism and THE
-    STOMP (flag `item:stomp`), and what a save holds from the parked places (THE NO, THE LENS).
-  - **The Weights** (from the parked places; `docs/worlds/parked.md`): a beam with seven hooks; a Weight held hangs in its pan with
-    its own icon, an empty pan is a dim ring, `n/7` beside it. Not drawn until
-    the first is held.
+    STOMP (flag `item:stomp`).
   - **HEART PIECES** (the four-part heart), in a place with a keyring (and in the
     Shrine) its small keys and its Big Key, and what is carried for someone.
   - **QUEST**: the pause screen's hint (`objective`).
@@ -1471,7 +779,7 @@ squares. Two of it:
   column at the right. Where room is short the parts stand closer and the cells
   shrink (never under 44 CSS px), then they give way in this order
   (`ITEMS_GIVE_WAY`): the ALWAYS row, the quest's lines after the first (a cut
-  one ends in `...`), the hearts' row. The grid, its line and the Weights stay.
+  one ends in `...`), the hearts' row. The grid and its line stay.
   `itemsPageLayout` says where everything goes; it is pure, as are the pictures.
   - **Picking.** While the menu is open on ITEMS the arrows and the walk keys move
     the cursor (it stops at the edges) and Enter or A's keys put what is under it
@@ -1496,33 +804,27 @@ squares. Two of it:
   - **The title**: the map's name in gold, and under it in lilac the area the
     hero is in, where the map has named ones.
   - **The land**: the whole map, never cropped to what has been seen: the
-    unseen squares are the chart's fog with its ghost. North up and square in
-    the classic view, lying as the ground does in the isometric one, every px
+    unseen squares are the chart's fog with its ghost. North up, every px
     of the finest grid sampling the tile under it; as many whole px a tile as
     its box holds, never under one L (the HUD's logical px, the unit of the
     chart's own art). Round it the corner's frame (an L of cyan and an L of
     ink), the corner's marks on the seen squares (a pass is a gate at its own
     tile), and the night tint. **The hero** is the corner's pink mark
-    in a wider ring of ink; nothing lies on it, no pin and not the Prism.
+    in a wider ring of ink; nothing lies on it, no pin and not the cassette.
   - **Pins**: each area whose middle square has been seen (and the one the
     hero is in, on the seen tile nearest its middle until then) wears its
     number on a small ink plate, lilac, gold where the hero is; a pin moves
     off whatever mark it would cover, never over the hero. No name is written
     on the land.
-  - **The Sun Prism** on the square's top right corner or the diamond's right
-    tip, its window showing the hour, with the view's name on a plate (`8-BIT`
-    beside it on the square; under the diamond's tip `ISO`, or where the land
-    allows one view dull facets and `8-BIT ONLY`, by the corner's own rule),
-    and, beside a keyboard, a cap by the plate with the view key (`V`; none
-    where the view is pinned, since the key does nothing there, nor where the
-    key's name is longer than one letter; the plate stands where it did). Under the tip the plate
-    hangs 3 L at most (`PLATE_HANG`), on a chain when pinned; `ISO ONLY` (a land that allowed the isometric view only) goes
-    on two rows where one would lie on the land. **It is a button**, as in the
-    corner: the shell lays a bare `<button>` over it (`.zelda-page-prism`,
-    44 × 44 CSS px or more, from the layout's `gemHit`, under the deck) which
-    does what the deck's `VIEW:` button and V do, refusal and live region and
-    all; the keyboard's focus puts the corner's gold ring round the Prism. Tab
-    moves the focus while the menu is open.
+  - **The cassette** on the land's top right corner, its window showing the hour,
+    with the side on its plate (on a side map `SIDE A` on a chain, by the
+    corner's own rule), and, beside a keyboard, a cap by the plate with the view
+    key (`V`; none where it is pinned, nor where the key's name is longer than
+    one letter). **It is a button**, as in the corner: the shell lays a bare
+    `<button>` over it (`.zelda-page-prism`, 44 × 44 CSS px or more, from the
+    layout's `gemHit`, under the deck) which turns the cassette as V does,
+    refusal and live region and all; the keyboard's focus puts the corner's gold
+    ring round it. Tab moves the focus while the menu is open.
   - **The places**: the areas by number, in two columns where both fit, each as
     wide as what it shows; a seen one by name, the hero's in gold, one not
     seen `???`.
@@ -1534,8 +836,7 @@ squares. Two of it:
     is left out.
   - **THE WORLD**, on and under the maps of the grid once the blade is in
     hand: the three maps where they lie, north up, as many tiles a fine px as
-    the width needs (one on a 390 px phone in the 16-bit dress, two in the
-    classic one: 182 logical px wide either way). All are drawn from the start:
+    the width needs. All are drawn from the start:
     one not walked into is two-tone fog with a `?`; one walked into (the coast
     and the Wildwood always) is a plate of its ground with what has been seen
     in its chart inks, its name (without THE, else a short form from
@@ -1669,7 +970,7 @@ squares. Two of it:
     navigation and every resource, since it loaded. The browser keeps 250
     resource entries from before the observer is there (a dev server has far
     more), and another origin that sends no `Timing-Allow-Origin` counts as
-    nothing: today the art packs on media.fixer.ink.
+    nothing.
   - **UP**: the bytes of the **bodies** of requests made with `fetch` and
     `navigator.sendBeacon` while the mode is on (from the world's mount after a
     reload); headers are not counted, nor a stream's body. Two decimals under
@@ -1685,7 +986,7 @@ K/X/Shift = B (the item or art in hand); L or C rolls
 (once the hero has the blade); Q, or Tab when there is an item, swaps (in the
 menu Tab moves the focus); P or an
 Escape tap pauses on the menu's ITEMS page (what B holds, to pick from with
-the arrows or walk keys and Enter or A; the Weights, heart pieces, the
+the arrows or walk keys and Enter or A; heart pieces, the
 current quest), N on its MOVES page (the combos, their mastery, the hop), M on
 its MAP page (see "The map"), G on its LOG page (the version, the change list, DEV
 MODE on D, older and newer on the arrows and the walk keys), H on its KEYS
@@ -1693,7 +994,7 @@ page; the key of the open page or
 Escape closes it, another page's key turns to it, and PageUp and PageDown turn
 to the page beside. In the menu O turns the
 sound on or off, T goes to town; V
-turns to the next view anywhere (see "Views"). Holding Escape saves and
+turns the cassette between Side A and Side B. Holding Escape saves and
 goes to town. Starting over
 is the NEW GAME machine in Petter's house (see "Saves" below). Touch:
 floating stick on the left 60 %; round buttons with pictures and no
@@ -1704,7 +1005,7 @@ lines call them THE SWORD BUTTON, THE ROLL BUTTON, THE ITEM BUTTON and THE
 SWAP BUTTON (`keys.ts`, `{ROLL}` in a line: the blade's own lines name
 the chain and the roll); on a phone lying on its side
 they sit lower and more side by side, the roll a size smaller over B, so
-the row stays out of the stick's 60 %; in the top-right corner a tap on the chart (or the stub indoors) opens the menu and a tap on the Sun Prism turns the view (paused, the deck holds the menu's buttons: RESUME and the next page round (ITEMS, MOVES, MAP, LOG); on ITEMS SOUND ON/OFF and TO TOWN, and a tap on a cell of the grid puts it on B; on MOVES ITEMS; on MAP VIEW; on LOG nothing more, and OLDER, NEWER and the DEV MODE row are pressed on the page); any tap moves a dialog on (a thumb that lands on the stick's side and stays down is the stick once the lines close; a question with answers to press, below under the Steamhouse's attendants, takes its answers only);
+the row stays out of the stick's 60 %; in the top-right corner a tap on the chart (or the stub indoors) opens the menu and a tap on the cassette turns it (paused, the deck holds the menu's buttons: RESUME and the next page round (ITEMS, MOVES, MAP, LOG); on ITEMS SOUND ON/OFF and TO TOWN, and a tap on a cell of the grid puts it on B; on MOVES ITEMS; on MAP VIEW; on LOG nothing more, and OLDER, NEWER and the DEV MODE row are pressed on the page); any tap moves a dialog on (a thumb that lands on the stick's side and stays down is the stick once the lines close);
 a tap on the right of the world also swings. The world fills the whole
 screen in portrait and landscape; the buttons float half see-through over
 it. Installed as a web app the page runs under the notch and the status
@@ -1723,13 +1024,13 @@ once a frame (a few tile and flag look-ups: about 1 µs).
 | --- | --- | --- |
 | sword, pink ring | Sword | nothing to use: a swing, or what the blade does in his state (the chain, the TEMPEST, the COMET, a shove, the air, a roll); also a locked door without its key (A only says it is locked: no promise), and the rest after a talk (`TALK_REST`) |
 | speech bubble | Talk | a person, also across a counter; Luna when no foe is near |
-| board on a post | Read | a sign, a tap or a socket of the tubes, a moon block without Luna, the newsstand, the NEW GAME machine |
+| board on a post | Read | a sign, a moon block without Luna, the newsstand, the NEW GAME machine |
 | up arrow | Lift | a pot or a rock |
 | arc | Throw | something is carried |
 | chest | Open | a chest not yet opened and within reach; the login console, the NEW LOOK stall |
 | arch with an arrow | Go in | an exit A uses: a cabinet, a terminal, a booth or a stall that leads away |
 | key | Unlock | a locked door, with the key that opens it |
-| lever | Pull | a lever not yet thrown; a mirror, a valve, a lumen tube; a moon block Luna can push; the viewfinder |
+| lever | Pull | a lever not yet thrown; a mirror, a valve; a moon block Luna can push; the viewfinder |
 | coins | Buy | a shop's ware |
 
 Every answer but the sword has a **cyan ring** (the second cue, for a thumb over
@@ -1741,8 +1042,7 @@ anything but what the press does (`aWould` is `aPlan`'s picture), in a fight
 too: a pot can be lifted and a lever pulled with a foe at arm's length, and the
 button says so. A person in front of the hero is skipped while a foe is awake
 within 8 tiles (as Luna is): the press swings, and the button says SWORD. Pictures:
-`render/spritesPad.ts` (coins: `item_bits`), in the 16-bit dress through EPX as
-the sword is.
+`render/spritesPad.ts` (coins: `item_bits`).
 
 A talk branch can end in a two-way question (`ask` on `TalkBranch`: two labels, a reply each; left/right or a tap picks, B closes). The town cat uses it: TALK or PET (2026-10-01).
 After lines close, A only swings until it has rested `TALK_REST` (0.35 s, restarted by each press), so mashing through someone's lines never starts them over (2026-10-06).
@@ -1810,7 +1110,7 @@ YOU CUT, IT CUTS.
 - *Foes* neither see it nor strike it. A walker goes round it as round a pot;
   a charge goes through it.
 - *The picture.* The hero's own frames in two tones of cyan at about 60 %
-  (`echoSprite`; the isometric view two-tones its own hero art, `folkPic`), its
+  (`echoSprite`), its
   swing frames and blade while it cuts, a soft ring on the floor under it. A
   call and its echo when it is left (`echo`), the blade's swish a little lower
   when it cuts (`echoCut`).
@@ -1995,9 +1295,8 @@ earlier builds loaded and played (`zelda-old-saves`, fixtures in
 holds adds its old shape there). The HUD, the corner and the MAP page on every
 screen are the layout matrix (`zelda-layout`). The dungeon pieces (trap gates, the B items, the save cap, key carriers) are
 `tests/zelda-kit.test.mjs`; `SAVE_SIZE=1` prints what a full save holds. The
-view rule is `tests/zelda-view-rule.test.mjs` (every mover in
-both views, the refusals, a scripted solve, the validator's failures, the rule
-following the picture); the A button's picture `tests/zelda-action-button.test.mjs`, the side view
+view rule is `tests/zelda-view-rule.test.mjs` (every mover on
+both sides, the refusals, a scripted solve, the validator's failures); the A button's picture `tests/zelda-action-button.test.mjs`, the side view
 `tests/zelda-side.test.mjs`. The shell (`Zelda.vue`) is not run by these: after a
 change to it, run `npm run smoke:zelda` against `npm run dev`
 (`docs/site.md` → "How tests are written here").

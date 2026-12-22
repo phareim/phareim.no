@@ -11,13 +11,13 @@ the tape, on every map they are gated to.
 
 | File | What |
 |---|---|
-| `types.ts` | The contract: `Critter` (id, gate, palette, frames, `queue`) and `LifeCtx` (tiles, hash, clock, sun, realm, hero, `add` / `draw` / `glow`) |
+| `types.ts` | The contract: `Critter` (id, gate, palette, frames, `queue`) and `LifeCtx` (tiles, hash, clock, sun, hero, `add` / `draw` / `glow`) |
 | `index.ts` | `CRITTERS` (the registry), `lifeShows` (the gate), `queueLife`, called from `queue()` in `render/renderer.ts` beside the older `render/wildlife.ts` |
 | `<id>.ts` | One critter: its own palette and frames (Codex-drawn letter rows, at most 16×16) and its placement |
 | `held/` | Drawn and wired but not shipped: the critic held them back (see below). Not in the registry |
 | `glimmerfae.ts` | The reference critter: placement over tiles, frame from the clock, a reaction from the hero's distance, a glow and a glitter trail |
 
-**The gate.** `maps` (map ids) or `realms` (realm ids, `MapDef.realm`; no map of today has one),
+**The gate.** `maps` (map ids),
 `kinds` (default overworld) and `when`:
 `dark` (sun ≤ 0.12), `day`, `dusk-dawn` (−0.3 < sun ≤ 0.35) or `always`. Without
 the prism the game sits at the stuck dusk (sun ≈ 0.1) for good, so `dark` and
@@ -29,7 +29,7 @@ is 0: every critter holds a still pose.
 
 ## The critters
 
-The designs are in `docs/art/life-catalog.json` (18 by Codex, 6 fairy and light ideas added).
+The designs are in `docs/art/life-catalog.json`.
 
 | Id | Where | When | What |
 |---|---|---|---|
@@ -45,19 +45,12 @@ The designs are in `docs/art/life-catalog.json` (18 by Codex, 6 fairy and light 
 | `pitweaver` | Wildwood pits | dark | A spider stitches a glowing crescent over a pit |
 | `moonbloom` | Neon Coast | always (opens in the dark) | Pale flowers open as the night deepens and breathe out glowing pollen |
 
-**Without a home**: `birchghost`, `fjordcrown`, `roottailor`, `sporeparasol`, `paperunderstudy`, `hayteacup` and
-`quartzhare` are in `CRITTERS`, gated to lands that are parked (`docs/worlds/parked.md`), so none
-shows today. Give one a place in the Paperwood by its gate.
-
 **Held** (`held/`; each needs what the critic said before it moves up and into `CRITTERS`;
 two rounds so far, the second fixed what the first critic said and a second critic judged it):
-`wicktail` (in iso the gecko still sits at the lamp's foot like a bulb; its pose cycles under reduced
+`wicktail` (the gecko still sits at the lamp's foot like a bulb; its pose cycles under reduced
 motion; `anchor()` moves queued items after the fact), `dragonfly` (gate `always` against the catalogue's
-day, glows by day; pale at 390 iso), `mossmask` (the rim box is gone, but the face does not read as a
-mask in the bark), `fenceparcel` (at 1280 iso the squirrel is an orange blob and the acorn a speck),
-`orefiddler` (findable now, but still a bluish blob rather than a beetle under the quarry's grade),
-`pinkflock` (the chick lands beside its flamingo now, but the classic flamingo is drawn only while the
-chick is out, so it flickers).
+day, glows by day; pale at 390 px), `mossmask` (the rim box is gone, but the face does not read as a
+mask in the bark), `fenceparcel` (at 1280 px the squirrel is an orange blob and the acorn a speck).
 
 ## Adding one
 

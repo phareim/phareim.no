@@ -154,42 +154,13 @@ portrait phones. Palette: teal-indigo grass, rose paths, teal/violet
 canopies with magenta rim light, violet stone with neon strips; cyan hero,
 pink danger, gold treasure. Sprites and the 5×7 pixel font are code
 (`render/sprites.ts`, `themes/base/pixel/font.ts`); terrain is painted procedurally
-(`render/tiles.ts`). This is the classic view.
+(`render/tiles.ts`). That picture is the ground the paper view stands on, and what draws until it is loaded.
 
-**Art direction** (Petter, 2026-11-24). The views are named for their picture (CLASSIC, ISOMETRIC), not for a
-machine's bits. The isometric view is pixel art in its own right, bound to no period's limits: it draws in every colour
-the screen has (`colors: 'full'`; the 15-bit dither is a choice), its art may have more pixels and more colours than the
-classic sprites (its own ramps; the shared `PAL` stays as the classic and the other pixel games draw it), and where a
-thing is naturally a body (a van, a tent, a boss, the hero) it may be pixel art rotoscoped from a 3D model, as the
-standing things (`iso/props.ts`) and the modelled hero (`iso/figure.ts`) already are. Since part 19 the people
-are redrawn for it as isometric pixel art at its own density (`iso/folk.ts`: since part 20 everyone but the bosses, the hero since part 21 composed and
-recoloured by roles in `iso/hero.ts`, the bosses since part 22 rotoscoped in `iso/bossArt.ts`; the studio's newer edit of a classic sprite wins until the art is redrawn). Since part 23
-the things of the world (the van, tents, fires, torches, the mast, tanks, the DJ booths, the furniture, the labs'
-consoles and benches, a fountain in the square's pool) are rotoscoped too, from guides built of solids (`iso/things.ts`),
-and since part 25 the arcade cabinets, Petter's terminals and the LOGIN console (`iso/machines.ts`: one master cabinet,
-every other a Codex edit of it in its own colours and marquee; the screens stay the classic painter's, live, in the
-drawn glass), and since part 26 the square's newsstand, NEW LOOK stall and KODING KATA stand (the `stalls` art pack:
-each stall several drawings that stand together, as a sheet holds no more; the lit signs, the mirror, the screens and
-the people behind the counters stay the classic painter's, live). What still waits for its isometric art (the pictures
-on the walls, the pool's square water, the effects) is in the journal thread `neon-shrine-isometric-art`.
-
-**Rotoscoped pixel art** (Petter, 2026-11-25: «Alt vi legger ut skal ha en håndtegnet piksel-art følelse … Vi tåler
-veldig godt å bruke mange farger.»). A 3D model is only ever the guide: it gives the angle (the view's own projection:
-the ground a 2:1 diamond, height not foreshortened), the proportions, the volume and the poses, and it never ships.
-Every px that ships is drawn by hand (Codex `image_gen`) over the posed render, with the redrawn figures beside it as
-the style and the classic sprite as the identity: no smooth shading, no specular, no plastic. Colours are not capped;
-only what is one colour under the image's noise is merged. Pixels are one scale: a drawing is cut at the grid it was
-drawn on, never resampled, and a figure must be guided large enough on the sheet for the drawing's own pixel to be one
-px of the view (Codex draws about 10 px of a 1536-px sheet to a pixel; smaller, and its pixels come out doubled).
-Whatever makes the classic figure readable is protected in the prompt and checked after: a glowing eye that goes dull
-is a redraw. A thing with a body also takes from its guide what the drawing cannot say: which way each px
-faces and how near it lies, so the view lights it and sorts the hero against it per px; frames are drawn on one sheet
-with what does not move the same, or are pixel edits of one drawing, so the animation does not shimmer.
-
-Another view draws the same state another way: an isometric one, where a visit starts, with a sun of its own and its
-own materials for the ground, the walls and the roofs. The Sun Prism in the corner turns between the two:
-`docs/games/neon-shrine.md`, "Views". (A third, the polygon engine with its POLYGON and THIRD PERSON looks, was archived
-on the branch `parked/polygon-engine` on 2026-11-25.)
+**The paper theatre** (`render/paper/`) is the one view: the ground lies as printed card, and trees, houses and people
+stand on it as cut-outs with layers, folds and shadows, under a CRT's glow. The cassette in the corner turns between
+Side A (warm paper) and Side B (dark tape and neon): `docs/games/neon-shrine.md`, "Unified Paper Theatre Engine &
+Analog Cassette Polarity". The earlier classic, isometric and polygon views are archived on
+`parked/classic-and-iso-views` and `parked/polygon-engine`.
 
 ## Sound (`audio.ts`)
 

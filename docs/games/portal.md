@@ -157,10 +157,7 @@ slots, and the glow a low warm gold (`CABS.etene` and `eteneInk` in
 `render/exits.ts`). The marquee is the Sirocco, her cream delta wing with
 coral tips, under a pale moon over the dunes; the screen is a page of the
 album, dune ridges sliding down on twos (12 fps, as the game's lines boil)
-under the Sirocco and her hatched shadow. In the isometric view it is a Codex
-edit of the machines' master like every cabinet (`cab_etene` in the
-`machines` pack): the same silhouette, cream paper and sepia ink, the side
-panel a margin sketch of dunes and a moon. It stands right of the door,
+under the Sirocco and her hatched shadow. It stands right of the door,
 Vector Horizon's mirror (tile 12,8 of `arcade`, exit id and art `etene`,
 label ETENE, used from the stool at 12,9), in front of the prize counter,
 whose vendor is still talked to from either side. The exit is `to: { url:

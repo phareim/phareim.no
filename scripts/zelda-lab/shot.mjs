@@ -62,12 +62,7 @@ const canvas = document.createElement('canvas')
 canvas.style.cssText = 'display:block;width:' + W + 'px;height:' + H + 'px'
 document.body.style.cssText = 'margin:0;background:#0b0616;overflow:hidden'
 document.body.appendChild(canvas)
-// look-<look> (render/looks.ts): the Paperwood drawn in that look, whatever its own says. The land is a copy under the
-// id look-<look>:paperwood in a copy of the world.
-const lookMatch = /^look-([a-z]+)/.exec(scene)
-const lookId = lookMatch ? 'look-' + lookMatch[1] + ':paperwood' : ''
-const lookWorld = lookMatch ? { ...WORLD, maps: { ...WORLD.maps, [lookId]: { ...WORLD.maps.paperwood, id: lookId, look: lookMatch[1] } } } : WORLD
-const world = scene.startsWith('p-') ? LAB : lookWorld
+const world = scene.startsWith('p-') ? LAB : WORLD
 const s = createGame(world, { seed: 7, at: ['start', 'intro', 'swing', 'pause', 'hutout'].includes(scene) ? { map: 'overworld', entry: 'hut' } : null })
 if (scene !== 'hutout') { s.dialog = null; s.mode = 'play'; s.hero.auto = null }
 const r = createRenderer(canvas, world)
@@ -135,12 +130,6 @@ switch (bossHit ? scene.slice(0, -4) : bossDown ? 'l-mistral' : scene) {
   }
   // Ambient life (render/life/): LIFE=<map>,<x>,<y> puts the hero there with no foes about; LIFE_T=<s> moves the clock.
   case 'life': { give(); const parts = (q.get('at') || 'overworld,30,20').split(','); const ly = parts.pop(), lx = parts.pop(), mp = parts.join(','); go(mp, +lx, +ly, 'down'); s.map.enemies.length = 0; run(10); break }
-  case 'look-snow': give(); place(lookId, 'camp', 0, -1); run(30); break
-  case 'look-dune': give(); place(lookId, 'camp'); run(30); break
-  case 'look-spore': give(); place(lookId, 'camp'); run(30); break
-  case 'look-fog': give(); place(lookId, 'camp'); run(30); break
-  case 'look-quarry': give(); place(lookId, 'camp'); run(30); break
-  case 'look-suburb': give(); place(lookId, 'camp', 0, -1); run(30); break
   case 'intro': s.dialog = { lines: ['KEEPER: THE SUN HAS HUNG ON THE HORIZON FOR THREE NIGHTS. THE STATIC KING TOOK THE SUN PRISM INTO THE OLD NEON SHRINE.'], line: 0, chars: 80, who: 'keeper', after: null }; s.mode = 'dialog'; break
   case 'swing': give(); run(10); r.onEvents(stepGame(WORLD, s, 1/60, inp({ aPress: true, a: true }))); run(5, inp({ a: true })); break
   // Real-time combat: hit 1 of the chain mid-sweep, hit 2 (the backhand), hit 3 (the finisher), the roll, a blow landing.
@@ -593,9 +582,6 @@ const SHOTS = [
   ...['fell', 'quarry'].map(g => [`g-${g}`, `g-${g}`, 1280, 800, 1, 0]),
   ['g-map', 'g-map', 1280, 800, 1, 0],
   ['g-map-390', 'g-map', 390, 844, 2, 0],
-  ...['snow', 'dune', 'spore', 'fog', 'quarry', 'suburb'].flatMap(l => [
-    [`look-${l}`, `look-${l}`, 1280, 800, 1, 0], [`look-${l}-390`, `look-${l}`, 390, 844, 2, 0],
-  ]),
 ]
 const want = only ? new Set(only.split(',')) : null
 const hero = (process.env.HERO_COLORS ? `&hero=${encodeURIComponent(process.env.HERO_COLORS)}` : '') + (process.env.HERO_LOOK ? `&look=${encodeURIComponent(process.env.HERO_LOOK)}` : '')

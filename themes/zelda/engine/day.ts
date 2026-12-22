@@ -89,9 +89,9 @@ export function dayHere(world: World, s: GameState): boolean {
 /**
  * Is (x, y) on the screen, grown by `grow` tiles? The classic view shows a
  * rectangle of the ground round its camera (clamped to the map, as
- * `cameraFor` does); the turned 16-bit view a diamond round the hero, the
- * ground turned 45° and tipped back to half its height
- * (`render/iso/project.ts`): |dx − dy| < w/2 across, |dx + dy| < h down.
+ * `cameraFor` does); a turned view (`sight.turned`) a diamond round the hero, the
+ * ground turned 45° and tipped back to half its height:
+ * |dx − dy| < w/2 across, |dx + dy| < h down.
  */
 function onScreen(s: GameState, x: number, y: number, grow: number): boolean {
   const m = s.map

@@ -33,7 +33,7 @@ two parts").
 
 - `away: true`: past the coast. A reload of the tab out there continues there (the per-tab flag `zelda.out`, `awayMap`,
   `loadSpot`); arriving in an area with first-visit words opens them.
-- `look` (one per map, `render/looks.ts`): the map's ground, light and air.
+- `look` (`lab` or `wild`, `types.ts`): the palette its ground is painted in.
 - Areas: named ones, each with a continue point; one of them may carry an `intro` (first-visit words, shown once by its
   flag). `camp` is the map's heart: a save out there that lost its spot continues there.
 - Every foe is the real-time kind, none near an entry.

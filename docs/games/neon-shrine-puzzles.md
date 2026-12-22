@@ -1,12 +1,11 @@
-## Neon Shrine — physical puzzles
+# Neon Shrine: physical puzzles
 
 Ice, light beams, weights, rolling stones and sluices, plus a little more physical combat. Every rule is switched
 on by the map: by its puzzle tiles, or (combat only) by `MapDef.physics` (water drowns the foes
 knocked into it). A map with none plays exactly as before (a test checks every older map is off). Code: `engine/puzzles/` (rules, kits), `world/puzzles.ts` (the tiles as
 data), `render/puzzleTiles.ts` (painter, beams).
-Tests: `tests/zelda-puzzles.test.mjs`. **No map of today uses them**: the lands and dungeons that did, the Puzzle
-Lab that taught them and THE EXAMINATION (pads, stands that fill one at a time, THE DUCK) are parked
-(`docs/worlds/parked.md`). The kits are for what is built next.
+Tests: `tests/zelda-puzzles.test.mjs`, on fixture maps of its own. **No map of today uses them**; the kits are for
+what is built next.
 
 **Tiles** (Greek letters; behaviour also in `world/tiles.ts`):
 
@@ -24,22 +23,19 @@ Lab that taught them and THE EXAMINATION (pads, stands that fill one at a time, 
 | `ô` | hollow pot | Lifts and throws like a pot, weighs nothing, slows no one, and shatters if carried onto `θ`, `η` or `σ`. Paler than a pot and cracked, on the floor and in the hands. |
 | `ξ` | valve | Mark `{ t: 'valve', flag }`: a hit or A sets or clears the flag (two valves on one flag, two basins with opposite `invert`: one drains as the other fills). |
 
-Lumen tubes (`╵ ─ ┌ … ╬`, the tap `Θ`, the socket `Λ`) are puzzle tiles too, with rules of their own:
-`engine/puzzles/tubes.ts` (Relight the Sign, parked with Lumenby; its doc is on the branch).
-
 **The view blocks** are a kit piece beside these, and not puzzle tiles (they switch no other rule on):
 
 | Tile | What | Rule |
 |---|---|---|
-| `□` | square block | Solid in the 8-bit view; in the isometric view an outline on the floor, walked over. |
-| `◇` | diamond block | Solid in the isometric view; in the 8-bit view an outline on the floor. |
+| `□` | square block | Solid on Side A; on Side B an outline on the floor, walked over. |
+| `◇` | diamond block | Solid on Side B; on Side A an outline on the floor. |
 
 An up block is a wall to the hero, shots, the disc, the hook, beams and sight; foes, people and pushed things
-(blocks, mirrors, boulders, psi blocks, bombs) stand on neither kind in either view. A turn that would raise one
-under the hero is refused. Authoring: allow both views, put every entry and landing on a tile that is neither
+(blocks, mirrors, boulders, psi blocks, bombs) stand on neither kind on either side. A turn that would raise one
+under the hero is refused. Authoring: put every entry and landing on a tile that is neither
 kind, leave two tiles of free ground wherever the player is meant to turn (the hero is 0.68 tiles wide), keep
 them out of rooms with a boss that places itself, and let `validateWorld` check the routes. The full rule:
-`docs/games/neon-shrine.md`, "The view as a rule". `Cond { view }` opens a gate or raises a chest in one view.
+`docs/games/neon-shrine.md`, "The view as a rule". `Cond { view }` opens a gate or raises a chest on one side.
 The kit solver (`solveKit`) does not know them.
 
 Beams pass over water, fences and counters, stop at anything else solid (a block pushed in their way too) and
@@ -59,7 +55,7 @@ psi blocks over ice), `objects.ts` (step, plates, bombs, disc, pots), `enemies.t
 `render/tiles.ts`, `renderer.ts` (beams with the shots, rolling boulders queued).
 
 **Looks.** Beams are neon cyan lines with a white core, `BEAM_Z` (7 classic px) over the floor, drawn on the shots'
-layer in every view, and they light the floor they cross.
+layer, and they light the floor they cross.
 
 **For the generator** (`engine/puzzles/kits.ts`, exported from `engine/index.ts`). `puzzleKits`: small grids with
 marks, an entry on their edge and a `solved` Cond (ice-cross, ice-block, beam-mirrors, beam-prism, scale,

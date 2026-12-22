@@ -529,8 +529,7 @@ export function heroFrames(shape: HeroShape): Record<string, Rows> {
 
 
   // -------------------------------------------------------------------------
-  // The fight and movement poses (docs/art/codex-tasks.md, THE HERO IN A FIGHT): the classic frames the isometric
-  // poses are drawn over (`ART_EXTRA_POSES`, render/iso/hero.ts). Each is the head of this shape, set `dy` rows lower
+  // The fight and movement poses (drawn by Codex). Each is the head of this shape, set `dy` rows lower
   // for a crouch, on a torso and legs of its own; legs drawn in trousers take the shape's bottom (`cut`).
   // -------------------------------------------------------------------------
 
