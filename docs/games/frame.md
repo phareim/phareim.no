@@ -57,9 +57,12 @@ home: Eventyrland does when its sign-in window comes up over the game, and the
 
 **What the game may use.** The iframe's `allow` list: `autoplay`,
 `fullscreen`, `gamepad`, `microphone` (for Varde voice input in A Young Lady's
-Primer), `screen-wake-lock`, and `accelerometer`, `gyroscope`, `magnetometer`
-for Eventyrland's tilt steering. A feature a game adds later (the camera,
-sharing) needs its word there, or the frame refuses it.
+Primer), `screen-wake-lock`, `accelerometer`, `gyroscope`, `magnetometer`
+(Eventyrland's tilt steering, the gleam of Tegneboka's gold), and
+`web-share` for Tegneboka's pictures and films: without it `canShare()` says no
+in the frame, and the share sheet, an iPad's way to Photos, never opens. A
+feature a game adds later (the camera) needs its word there, or the frame
+refuses it.
 
 **The insets.** The frame measures `env(safe-area-inset-*)` itself and sends
 them, because a page in a frame may read them as 0. Each game takes the larger
@@ -77,6 +80,7 @@ of its own reading and the frame's.
 | Vector Horizon (`~/github/space`, 2026-10-28) | no header: any page may frame it | `src/main.ts`: `phareim:ready` at boot, the four insets into `--safe-top`/`-bottom`/`-left`/`-right` (left and right since 2026-10-29, for a phone on its side) | ARCADE on the title and the pause panel, through the frame when framed |
 | A Young Lady's Primer & Carmen's Atlas (`~/github/a-young-ladys-primer`, 2026-12-06) | no header on `/` or `#carmen` (`?stage=carmen` keeps its own `studio.phareim.no` header and skips the bridge) | `src/lib/phareimFrame.ts` via `src/main.tsx`: `phareim:hello` at boot, insets into `--safe-top`/`-right`/`-bottom`/`-left` and `data-pwa="standalone"` when `installed`, `phareim:ready` on BookShelf/Carmen/Varde mount (and `phareim:hello` before leaving for auth login) | «Til byen» on the BookShelf, «Byen» top-right in Carmen's Atlas and in Varde's top margin (only when `?from=phareim` or framed) |
 | Dyrewow (`~/github/dyrewow`, 2026-12-06) | no header: any page may frame it | `src/ramme.ts` via `src/main.ts`: `phareim:hello` at boot, insets into `--safe-top`/`-right`/`-bottom`/`-left` (plus a soft top scrim in light mode when `installed` and `top > 0` so white iOS status-bar text stays legible), `phareim:ready` once «Byen» is mounted | «Byen» in the bottom bar `.dw-bar` (only when `?from=phareim` or framed) |
+| Tegneboka (`~/github/draw`, 2026-12-22) | `frame-ancestors 'self' https://phareim.no` in `public/_headers`: no other page may frame it, a local phareim.no included | `src/ramme.ts` via `src/main.ts`, when the address says `from=phareim`: `phareim:hello` at boot, the four insets into `--ramme-top`/`-right`/`-bottom`/`-left`, `phareim:ready` once the cover is open | «Til biblioteket» in the matchbox and «Tilbake til biblioteket» among the pages (only when `?from=phareim`) |
 
 ## Adding a game
 
@@ -147,12 +151,15 @@ there: that no browser bar shows, that sound starts after the first tap
 inside the game, that the HUD clears the notch and the home indicator in
 both games, standing and lying, that signing in to Eventyrland works inside
 the frame (the window signs in with `fetch`; "Spør en voksen" loads
-auth.phareim.no in the frame and comes back), and that tilt steering gets its
-permission there.
+auth.phareim.no in the frame and comes back), that tilt steering gets its
+permission there, and that Tegneboka's share sheet opens from inside the frame
+and saves the picture and the film to Photos.
 
 A Home Screen app keeps its own storage, apart from Safari's. A framed
 Eventyrland therefore starts without Safari's save: a signed-in player gets
-hers from the account, a guest on Adventure starts new there.
+hers from the account, a guest on Adventure starts new there. Tegneboka has no
+account: the installed phareim.no, Safari and the book's own Home Screen app
+each keep drawings of their own.
 
 ## What would make it redundant
 
