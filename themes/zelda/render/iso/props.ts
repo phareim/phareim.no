@@ -142,6 +142,7 @@ export const MATS = {
   parchment: mat(0.02, '#4d3b29', '#8a7254', '#bda480', '#d9c5a0', '#eedec0'),
   pageEdge: mat(0, '#3a2a1e', '#725d44', '#a48d6e', '#c6b08e', '#decba8'),
   tealCover: mat(0, '#0b2026', '#153b45', '#215966', '#317988', '#4fa0ad'),
+  tealLamp: mat(0.12, '#0b2a30', '#146066', '#1f9a90', '#3fd8b0', '#a8ffe6'),
   runner: mat(0, '#0a1f1a', '#13382e', '#1d5646', '#2a765e', '#3e9678'),
   antiqueGold: mat(0.08, '#4a2e0a', '#7c5014', '#b47c24', '#dca440', '#f4ce6e'),
   crimsonCover: mat(0, '#2e0c18', '#5e1a2e', '#8e2842', '#c43e5e', '#f27894'),

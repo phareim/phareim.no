@@ -8,8 +8,8 @@ sequel Nova's Solo Rescue on nova.phareim.no and Vector Horizon on space.phareim
 Hall of Fame board, the Hangar door), the VIP hall next door
 (Ulrikke's games and a bar, for logged-in visitors), Petter's house (who he
 is, three terminals to his profiles, the login console), the Library beside it
-(A Young Lady's Primer, Carmen's Atlas on a spinning globe, and Dyrewow's open-book
-animal table), the KODING KATA stand east of the library
+(A Young Lady's Primer, Carmen's Atlas on a spinning globe, Dyrewow's open-book
+animal table, and an easel whose sketchbook draws itself), the KODING KATA stand east of the library
 (two nerds and their old computers, in front of kata.phareim.no), the SLEEPER newsstand
 (where Sleeper's feed is read inside the game: "The newsstand" below),
 and east of the pier a quiet beach: two hippie
@@ -29,7 +29,7 @@ Design and the reasoning behind the layout: `themes/portal/DESIGN.md`.
 | File | Job |
 |---|---|
 | `themes/zelda/world/overworld.ts` | The overworld, 104×48. The town is columns 0–39 (`TOWN_W`): house and name (cols 12–22, door `p` at 17,7), the Library beside it (cols 24–30, door `Ł` at 27,7), arcade, fountain, the NEW LOOK stall east of it (where the hero's hair, clothes and colours are changed: `docs/games/neon-shrine.md` → "The hero's look"), the KODING KATA stand east of the Library ("The Koding Kata stand" below), newsstand, signpost, pier (its end is the ferry to the frontier), the beach east of it (two DJ booths, a bonfire and the people round it, tiki torches), the kid and the cat, the coast road east, the thicket and warp west into the Wildwood. East of the town the old coast, with four gates on foot into the lands at its edges (Whisper Woods, the Night Market, the Hollow Graves, Mirror Lake: `docs/worlds/atlas.md`) |
-| `themes/zelda/world/town.ts` | The arcade, 17×11 (fifteen cabinets: ten games and five that leave the site, Adventure for `adventure.phareim.no`, Eventyrland's open instance, Pizza Rescue for `fighter.phareim.no`, Solo Rescue for `nova.phareim.no`, Vector Horizon for `space.phareim.no` and Etene for `game.phareim.no`; the board, HANGAR door, prize counter and vendor, the robot, the HIGH SCORES sign, a chest), the VIP hall, 17×11 (Mini World, Lag Din Figur, Eventyrland and Supermusene, a bar with its bartender, a mirror ball, a sign), Petter's house, 15×10 (LinkedIn, GitHub and Bluesky terminals, the red NEW GAME machine, the login console, no email on purpose, Petter at his desk), and the Library, 17×11 (`ambient: 'library'`, bookshelves, sofas, rugs, and three stations: `primer`, `carmen` and `dyrewow`; classic drawing in `render/library.ts` and procedural 3D solids in `render/iso/libraryProps.ts`) |
+| `themes/zelda/world/town.ts` | The arcade, 17×11 (fifteen cabinets: ten games and five that leave the site, Adventure for `adventure.phareim.no`, Eventyrland's open instance, Pizza Rescue for `fighter.phareim.no`, Solo Rescue for `nova.phareim.no`, Vector Horizon for `space.phareim.no` and Etene for `game.phareim.no`; the board, HANGAR door, prize counter and vendor, the robot, the HIGH SCORES sign, a chest), the VIP hall, 17×11 (Mini World, Lag Din Figur, Eventyrland and Supermusene, a bar with its bartender, a mirror ball, a sign), Petter's house, 15×10 (LinkedIn, GitHub and Bluesky terminals, the red NEW GAME machine, the login console, no email on purpose, Petter at his desk), and the Library, 17×11 (`ambient: 'library'`, bookshelves, sofas, rugs, and four stations: `primer`, `draw`, `carmen` and `dyrewow`; classic drawing in `render/library.ts` and `render/sketchbook.ts` and procedural 3D solids in `render/iso/libraryProps.ts`) |
 | `themes/zelda/engine/map.ts` | `setSession`: the shell's word on the login; the rope tiles follow it |
 | `themes/zelda/world/index.ts` | `WORLD` (the one world), `worldExits()`, `worldStartingAt()` |
 | `themes/zelda/Zelda.vue` | The shell: loop, input, touch deck, audio, saves, pause menu, exits, the way back, the account panel |
@@ -290,14 +290,22 @@ the roof, door `Ł` at 27,7; the room is `LIBRARY` in `town.ts`, 17×11, back ou
 to entry `library`). Inside: warm reading-lamp lighting (`ambient: 'library'`
 plus amber/gold/cyan glows), four double bookshelves along the back wall with
 an unobstructed `LIBRARY` neon sign between them, framed prints, two velvet
-sofas over patterned rugs, potted plants, and three exits (framed inside the
-installed app on `/?frame=primer`, `/?frame=carmen` and `/?frame=dyrewow`,
+sofas over patterned rugs, potted plants, and four exits (framed inside the
+installed app on `/?frame=primer`, `/?frame=draw`, `/?frame=carmen` and `/?frame=dyrewow`,
 `docs/games/frame.md`; returning restores the hero in front of each via
 `portal.return`):
 
-- *A Young Lady's Primer* (left, tile 3,4, id `primer`, look `lectern`): an oak
+- *A Young Lady's Primer* (left, tile 2,4, id `primer`, look `lectern`): an oak
   and brass reading lectern with an open gilded linen folio and rising golden
   motes (`https://a-young-ladys-primer.phareim.no/?from=phareim`).
+- *Tegneboka*, THE MAGIC SKETCHBOOK (between the lectern and the globe, tile 5,4
+  with a blocked tile each side for its paints, id `draw`, look `easel`,
+  2026-12-22): a painter's easel with a big spiral-bound sketchbook under a
+  lamp with a pull cord. A brush nobody holds draws three pictures with a
+  glowing line, colour floods in, and each one wakes: a fish swims off the
+  paper, the cord is pulled and it is night over a small house, a flower grows
+  out over the top of the book; between them the page turns (30 s round).
+  Reduced motion holds the flower still (`https://draw.phareim.no/?from=phareim`).
 - *Carmen's Atlas* (centre, tile 8,4 on a patterned rug, id `carmen`, look
   `globe`): a large magical spinning Earth globe (rotating continent map,
   drifting clouds on and around the sphere, brass meridian ring, twinkling
@@ -315,9 +323,13 @@ all four walking tabletop animals (4 facing directions × 2 walk frames each in
 a compact 32×32 atlas strip) with procedural 3D solids (`libGlobeBase`,
 `libLectern`, `libAnimalBook`, `libTableNW..SE`, `libEle_*`, `libHorse_*`,
 `libGiraffe_*`, `libHamster_*` in `render/iso/libraryProps.ts`, raycasted via
-`render/iso/props.ts`). Look lab scenes: `r-library-out`, `r-library`,
-`r-library-globe`, `r-library-dyrewow`, `r-library-primer` (verified 2026-12-06
-in both classic and iso views).
+`render/iso/props.ts`). The sketchbook is `render/sketchbook.ts` for both views:
+its strokes are rasterized once for a 26 × 20 px page (classic) and once for a
+48 × 36 px one, which the isometric view paints live at its own density on the
+front of `libEasel` (`Item.fine`, a `FinePicture` in `render/wild.ts`), with
+`libPaints` round its feet. Look lab scenes: `r-library-out`, `r-library`,
+`r-library-globe`, `r-library-dyrewow`, `r-library-primer`, `r-library-draw`
+(verified 2026-12-06, the sketchbook 2026-12-22, in both classic and iso views).
 
 **The Koding Kata stand** (2026-10-27; shifted two tiles east to 35,6 on
 2026-12-06 for the Library). East of the Library, in the open ground north of

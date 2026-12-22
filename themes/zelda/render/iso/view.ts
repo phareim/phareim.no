@@ -1619,6 +1619,8 @@ export default function isoView(kit: Kit): View {
       let back = 0
       /** A machine drawn by hand (part 25, value `machines`) stands, and the classic painter's screens go in its glass. */
       let lit = false
+      /** What the item paints at this view's own density, in place of its card (`FinePicture`). */
+      let fine: SceneItem['fine'] | null = null
       if (drawn && it.things?.every(p => it.screens ? machinesIn && thingKey(p.id) in propAtlas!.sprites : thingsIn && hasThing(p.id)) && (!it.screens || par.machines !== false)) {
         for (const p of it.things) stand(thingKey(p.id), it.x + (p.dx ?? 0), ay + (p.dy ?? 0), px, rise)
         if (it.shade) cards.push({ x: it.x + it.shade.dx, y: ay + it.shade.dy, tall: it.shade.tall * rise, wide: it.shade.wide, deep: it.shade.deep, dark: 0.9 })
@@ -1637,8 +1639,9 @@ export default function isoView(kit: Kit): View {
         for (const p of it.props) stand(p.id as PropKind, it.x + (p.dx ?? 0), ay + (p.dy ?? 0), px, rise, p.z ?? 0)
         if (it.shade) cards.push({ x: it.x + it.shade.dx, y: ay + it.shade.dy, tall: it.shade.tall * rise, wide: it.shade.wide, deep: it.shade.deep, dark: 0.9 })
         if (rise >= 0.5) {
-          if (!it.bare) continue
-          draw = it.bare
+          fine = it.fine ?? null
+          if (!it.bare && !fine) continue
+          draw = it.bare ?? draw
           back = it.bareBack ?? 0
         }
       } else if (it.z && it.bare && rise >= 0.5) {
@@ -1650,6 +1653,35 @@ export default function isoView(kit: Kit): View {
       if (cellY + C.h > ATLAS) continue
       if (big) largeSlot++; else smallSlot++
       used = Math.max(used, cellY + C.h)
+      if (fine) {
+        // Into the figures' atlas, a texel to the scene px, and up on a sheet that runs along the wall it faces.
+        const { x0, y0, x1, y1 } = fine
+        const ox = (cellX + C.ax) * DENSITY
+        const oy = (cellY + C.ay) * DENSITY
+        hg.save()
+        hg.setTransform(1, 0, 0, 1, ox, oy)
+        hg.beginPath()
+        hg.rect(x0, y0, x1 - x0, y1 - y0)
+        hg.clip()
+        fine.draw(hg)
+        hg.restore()
+        // (Flat: the middle grey is no swell at all, `folk.ts` `folkNormal`.)
+        hng.setTransform(1, 0, 0, 1, 0, 0)
+        hng.fillStyle = '#808080'
+        hng.fillRect(ox + x0, oy + y0, x1 - x0, y1 - y0)
+        folkUsed = Math.max(folkUsed, (cellY + C.h) * DENSITY)
+        const td = T * DENSITY
+        // (Brought two px along the line of sight, clear of what it lies on; its shade below nought is its own light.)
+        const nb = 2 / td
+        const fx0 = it.x + nb + x0 / td
+        const fx1 = it.x + nb + x1 / td
+        const fy = ay + nb + fine.y
+        const top = nb - y0 / td - (1 - rise) * 2
+        const foot = nb - y1 / td - (1 - rise) * 2
+        quad(fx0, fy, top, 0, fx1, fy, top, 0, fx1, fy, foot, 0, fx0, fy, foot, 0, ox + x0, oy + y0, ox + x1, oy + y1, 4, 5, -fine.glow)
+        bearers.push(it.x, ay)
+        continue
+      }
       // The item draws itself the classic way; its anchor lands on the cell's.
       const baseTx = Math.round(cellX + C.ax - (it.x * T - bx))
       const baseTy = Math.round(cellY + C.ay - (ay * T - by))

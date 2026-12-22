@@ -10,6 +10,9 @@
  *   planks, inlaid brass trim, woven emerald-teal table runner, and turned legs;
  * - `libAnimalBook`: giant 3D burgundy-bound open illustrated animal picture
  *   book resting on the table runner for Dyrewow;
+ * - `libEasel` / `libPaints`: the magic sketchbook's painter's easel with its
+ *   lamp on an arm, and the pots, brushes and splashes of paint round its feet
+ *   (the page itself is painted live over it: `render/sketchbook.ts`);
  * - `libEle` / `libHorse` / `libGiraffe` / `libHamster` (4 facing directions ×
  *   2 walk-cycle frames each, packed into a compact 32×32 strip): true 3D
  *   miniature storybook animals strolling around the open book on the tabletop.
@@ -25,6 +28,7 @@ export type LibraryPropKind =
   | 'libGlobeBase'
   | 'libLectern'
   | 'libAnimalBook'
+  | 'libEasel' | 'libPaints'
   | 'libTableNW' | 'libTableN' | 'libTableNE'
   | 'libTableSW' | 'libTableS' | 'libTableSE'
 
@@ -37,6 +41,7 @@ export const LIBRARY_PROP_KINDS: readonly LibraryPropKind[] = [
   'libGlobeBase',
   'libLectern',
   'libAnimalBook',
+  'libEasel', 'libPaints',
   'libTableNW', 'libTableN', 'libTableNE',
   'libTableSW', 'libTableS', 'libTableSE',
 ]
@@ -332,7 +337,68 @@ function libAnimalBook(b: Solids) {
 }
 
 // ---------------------------------------------------------------------------
-// 4. Four true 3D animated miniature animals walking on the Dyrewow tabletop
+// 4. Tegneboka: the painter's easel and its paints
+// ---------------------------------------------------------------------------
+
+/** The easel: three splayed legs, a board for the sketchbook (its live page lies 1 px off the front), a brass lamp on an arm. */
+function libEasel(b: Solids) {
+  // The third leg, back; the two in front, with brass shoes, and the bar between them.
+  b.cap(0, -3, 50, 0, -15, 1, 1.5, 1.5, 'wood')
+  for (const s of [-1, 1]) {
+    b.cap(s * 17, 0.5, 24, s * 25, 10, 1.2, 1.7, 1.6, (_x, _y, z) => (z < 3.4 ? 'antiqueGold' : 'chestWood'))
+    b.cap(s * 9, -1.2, 58, s * 17, 0.5, 24, 1.5, 1.6, 'chestWood')
+  }
+  b.box(-20, 4, 8, 20, 6, 10, 'chestWood')
+  // The board, with a carved rim, and the pad's back pages showing past the page.
+  b.box(-27, -1, 18.5, 27, 2, 59, (x, _y, z, _nx, _ny, nz) => (nz > 0.5 ? 'lip' : Math.abs(x) > 25.6 || z > 57.7 ? 'lip' : 'chestWood'))
+  b.box(-24, 2, 20, 25, 3, 57, (x, _y, z) => (x > 24 || z < 21 ? 'pageEdge' : 'parchment'))
+  // The ledge it stands on, brass along its lip, a stub of chalk and a rag left lying.
+  b.box(-28.5, 0, 16, 28.5, 7, 18.4, (_x, _y, z, _nx, ny, nz) => (ny > 0.5 && z > 17.2 ? 'antiqueGold' : nz > 0.5 ? 'lip' : 'chestWood'))
+  b.cap(14, 5.2, 19.2, 18.5, 5.4, 19.2, 0.8, 0.8, 'bandPink')
+  b.cap(8, 5.4, 19.1, 11, 4.8, 19.1, 0.7, 0.7, 'bandCyan')
+  // The mast's knob, the lamp's arm, and its enamel shade out over the page.
+  b.post(0, -1, 59, 66, 1.9, 'antiqueGold')
+  b.ball(0, -1, 67, 2.2, 2.2, 2, 'gold')
+  b.cap(0, -1, 65, 17, 3, 70.5, 0.9, 0.9, 'antiqueGold')
+  b.cap(17, 3, 70.5, 30, 4, 63.5, 0.8, 0.7, 'antiqueGold')
+  for (let i = 0; i < 5; i++) b.post(17, 5, 64.4 + i * 1.1, 65.5 + i * 1.1, 6.8 - i * 1.25, i ? 'tealLamp' : 'antiqueGold')
+}
+
+/** What stands and lies round its feet: three open pots, a jar of brushes, and paint that missed. */
+function libPaints(b: Solids) {
+  const splat = (x: number, y: number, rad: number, m: MatName) => {
+    b.post(x, y, 0, 0.35, rad, m)
+    b.post(x + rad * 1.1, y - rad * 0.5, 0, 0.35, rad * 0.45, m)
+    b.post(x - rad * 0.7, y + rad * 1.2, 0, 0.35, rad * 0.35, m)
+  }
+  splat(-11, 9, 2.6, 'bandPink')
+  splat(1, 4, 1.8, 'bandCyan')
+  splat(9, 9, 2.3, 'gold')
+  splat(20, 8, 1.8, 'bandPink')
+  splat(-31, 2, 1.8, 'chestViolet')
+  const pot = (x: number, y: number, m: MatName) => {
+    b.post(x, y, 0, 5.4, 3.7, (_x, _y, z, _nx, _ny, nz) => (z > 1.6 && z < 3.2 ? m : 'clay'))
+    b.post(x, y, 5.3, 5.7, 2.7, m)
+    // A run down its side.
+    b.cap(x + 1.4, y + 3.3, 5, x + 1.6, y + 3.6, 2.6, 0.7, 0.8, m)
+  }
+  pot(-24, -5, 'bandCyan')
+  pot(-15, -2, 'gold')
+  pot(-22, 5, 'bandPink')
+  // The jar, and what stands in it.
+  const brushes: Array<[number, number, number, number, number, MatName]> = [
+    [27, -5, 24, -7, 20, 'bandCyan'], [29, -4, 30, -6, 24, 'bandPink'], [30, -2, 34, -2, 19, 'gold'], [28, -2, 27, -0.5, 17.5, 'meadowGreen'],
+  ]
+  for (const [x0, y0, x1, y1, z, m] of brushes) {
+    b.cap(x0, y0, 6, x1, y1, z - 3, 0.95, 0.95, 'giraffeGold')
+    b.cap(x1, y1, z - 3.4, x1 + (x1 - x0) * 0.1, y1, z - 2, 1.1, 1.1, 'chrome')
+    b.cap(x1, y1, z - 1.4, x1 + (x1 - x0) * 0.2, y1, z + 1, 1.5, 0.5, m)
+  }
+  b.post(29, -3, 0, 9.5, 4.4, (_x, _y, z, _nx, _ny, nz) => (nz > 0.5 ? 'dark' : z > 8.2 ? 'gold' : z > 3 && z < 5 ? 'pale' : 'tealLamp'))
+}
+
+// ---------------------------------------------------------------------------
+// 5. Four true 3D animated miniature animals walking on the Dyrewow tabletop
 // ---------------------------------------------------------------------------
 
 /** Local-to-world helper: sculpt an animal facing +fwd with left/right along `side`, rotated to `dir` (0=E,1=S,2=W,3=N). */
@@ -484,6 +550,8 @@ export const LIBRARY_BUILD: Record<LibraryPropKind, (b: Solids) => void> = {
   libGlobeBase,
   libLectern,
   libAnimalBook,
+  libEasel,
+  libPaints,
   libTableNW: b => libTable(b, true, false, true, false),
   libTableN: b => libTable(b, false, false, true, false),
   libTableNE: b => libTable(b, false, true, true, false),

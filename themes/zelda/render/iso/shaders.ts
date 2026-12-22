@@ -189,6 +189,7 @@ void main() {
 
 /**
  * aMeta: x = kind, y = which picture, z = shade (0 as painted .. 1 dark), w = how far down a side (0 top .. 1 foot).
+ * (On a thing on a south wall a z below 0 is how much it glows by itself.)
  * Kinds: 0 lies flat (a wall's top), 1 faces south, 2 faces east,
  * 3 a billboard facing the viewer, 4 a thing on a south wall, 5 a roof that rises toward the north
  * (z = its pitch), 6 a walkable ground-flush landmark (architectural mat = 2, no character rim), 7 a plant.
@@ -394,6 +395,8 @@ void main() {
   }
   // People wear neon too, but only signs and screens are lamps.
   float em = pic >= 3 && pic != 5 ? glow * uEmit : neon(c.rgb) * uEmit * (pic == 1 || pic == 5 ? 0.55 : 1.0);
+  // (A page that lights itself: a sheet's shade below nought, FinePicture in wild.ts.)
+  if (kind == 4 && vMeta.z < 0.0) em = max(em, -vMeta.z * uEmit);
   if (uGhost > 0.5) {
     // The hero behind a wall or a crown: every other px of them, the 16-bit way to see through.
     if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 1.0) discard;

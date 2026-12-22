@@ -139,6 +139,7 @@ const NAMES: Record<string, string> = {
   primer: "a-young-ladys-primer.phareim.no — A Young Lady's Primer, illustrated field books",
   carmen: "a-young-ladys-primer.phareim.no/#carmen — Carmen's Atlas, a live 3D world globe",
   dyrewow: 'dyrewow.phareim.no — Dyrewow, an animal book, hamster clock and drawing school (in Norwegian)',
+  draw: 'draw.phareim.no — Tegneboka, a magic sketchbook where what you draw comes alive (in Norwegian)',
   linkedin: 'LinkedIn',
   github: 'GitHub',
   bluesky: 'Bluesky',
