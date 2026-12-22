@@ -99,8 +99,8 @@ const LAMPS: readonly Lamp[] = [
 const COAST: ForestLook = {
   sheets: [
     ['#c9a99c', '#5c4266', '#45304e', '#3a2844', '#1c1532', '#86506c', '#140f26'],
-    ['#f6e6d0', '#4fb488', '#2a7e66', '#216654', '#15463e', '#6ccc98', '#0f3030'],
-    ['#dcc2b4', '#37928a', '#1d6260', '#185250', '#103a40', '#4cae9c', '#0c2a32'],
+    ['#f6e6d0', '#4fb488', '#2a7e66', '#1c5a4c', '#15463e', '#6ccc98', '#0f3030'],
+    ['#dcc2b4', '#37928a', '#1d6260', '#164a4c', '#103a40', '#4cae9c', '#0c2a32'],
     ['#b49cac', '#2f7484', '#1a4c62', '#153f54', '#0e2a40', '#4490a0', '#0b1e30'],
     ['#8c7a9e', '#465c94', '#283c68', '#213258', '#141f3c', '#5874ac', '#0f1730'],
     ['#6e6094', '#50407e', '#312752', '#292046', '#191330', '#60508e', '#120d26'],
@@ -110,13 +110,13 @@ const COAST: ForestLook = {
     ['#0a2430', '#13444e', '#1f6a66', '#2f9080', '#74e0bc', '#ff4fae'],
     ['#12143a', '#222a60', '#334688', '#4a66b4', '#9cb6ff', '#ff5cc8'],
     ['#0c2c40', '#14485a', '#1c6268', '#2e8a7c', '#72d4b4', '#ff4fae'],
-    ['#123642', '#26706c', '#3f9c84', '#74cc98', '#d0f8b8', '#ffd070'],
+    ['#103440', '#1c6e64', '#2c9878', '#52c48c', '#92eeb0', '#ffd070'],
     ['#2c0f34', '#5c1f58', '#98307c', '#d0509a', '#ffb0d0', '#ffd070'],
     ['#0a2430', '#164a52', '#257468', '#46a488', '#a4ecc0', '#ff5cc8'],
   ],
-  trunk: ['#24142c', '#4a2a48', '#7a4a60'],
+  trunk: ['#2e1a30', '#6e4652', '#b08074'],
   phosphor: ['#2ff3ff', '#5cf8e0', '#3fc4ff', '#4f8cff', '#7a68ff', '#a05cff'],
-  lit: 0.42,
+  lit: 0.36,
   hues: [0.5, 0.36, 0.14],
   trees: { round: 0.36, moon: 0.13, spruce: 0.2, birch: 0.14, flame: 0.12, bare: 0, ember: 0.025, reel: 0.004 },
 }
@@ -125,8 +125,8 @@ const WILD: ForestLook = {
   ...COAST,
   sheets: [
     ['#b89aa4', '#544066', '#3c2c50', '#322544', '#1a152e', '#6e5480', '#120e22'],
-    ['#ecd6d0', '#a070b4', '#704a8a', '#5e3c78', '#3c2454', '#be8cc8', '#2a183e'],
-    ['#c8acb8', '#7a5aac', '#513a7e', '#432e6c', '#2b1e4a', '#9274c0', '#1d1436'],
+    ['#ecd6d0', '#9474bc', '#5c4a8c', '#443470', '#2e2254', '#be8cc8', '#2a183e'],
+    ['#c8acb8', '#7a5aac', '#513a7e', '#3c2862', '#2b1e4a', '#9274c0', '#1d1436'],
     ['#a08cac', '#584a9c', '#392e6c', '#2e245c', '#1e1842', '#6c5eb0', '#141030'],
     ['#7e6c98', '#523878', '#362454', '#2d1d48', '#1e1332', '#664a90', '#150d26'],
     ['#62528a', '#402c62', '#291b42', '#22163a', '#160e28', '#523a7a', '#0f0920'],
@@ -135,11 +135,11 @@ const WILD: ForestLook = {
     ['#12143a', '#20285c', '#303f80', '#4660aa', '#94acfa', '#ff5cc8'],
     ['#1c1038', '#34205e', '#4e3488', '#7050b4', '#b89cf4', '#ff5cc8'],
     ['#10264a', '#1a3e66', '#265a7c', '#387e94', '#7accd0', '#ff5cc8'],
-    ['#1c2c50', '#2f5474', '#427a90', '#6ca8a8', '#b8e4cc', '#8ff6ff'],
+    ['#182a4c', '#26546e', '#30809a', '#4cacb4', '#8ce6dc', '#8ff6ff'],
     ['#2c0f3c', '#561f62', '#8a3090', '#bc54b4', '#f8b0e4', '#ffd070'],
     ['#12143a', '#22305a', '#304874', '#44669a', '#7aa4d0', '#ff5cc8'],
   ],
-  trunk: ['#1c1230', '#3c2a54', '#66507c'],
+  trunk: ['#281a3a', '#5e466c', '#9c86a8'],
   phosphor: ['#4ad8ff', '#6af0ff', '#58a8ff', '#6c7cff', '#9a5cff', '#c04cff'],
   lit: 0.4,
   hues: [0.44, 0.42, 0.14],
@@ -231,8 +231,8 @@ export const PALETTE_ROWS = 5
 
 const INDIGO_D: Rgb = [14, 10, 44]
 const INDIGO_L: Rgb = [92, 104, 214]
-const PENCIL: Rgb = [92, 90, 108]
-const PENCIL_FAINT: Rgb = [178, 174, 180]
+const PENCIL: Rgb = [70, 66, 92]
+const PENCIL_FAINT: Rgb = [170, 166, 182]
 
 /** `INKS × PALETTE_ROWS` RGBA bytes for one look. */
 export function forestPalette(look: ForestLook): Uint8Array {
@@ -267,7 +267,7 @@ export function forestPalette(look: ForestLook): Uint8Array {
     ink(sheetInk(i, Sheet.Edge), s[0], 0, i < 2 ? PENCIL : mix(PENCIL, PENCIL_FAINT, 0.4), burn)
     ink(sheetInk(i, Sheet.Lit), warm(s[1]), 0, card, null)
     ink(sheetInk(i, Sheet.Body), warm(s[2]), 0, card, null)
-    ink(sheetInk(i, Sheet.Deep), warm(s[3]), 0, card, null)
+    ink(sheetInk(i, Sheet.Deep), warm(s[3]), 0, i ? PENCIL_FAINT : card, null)
     ink(sheetInk(i, Sheet.Shade), s[4], 0, mix(card, [150, 144, 164], 0.55), null)
     ink(sheetInk(i, Sheet.Mark), strong(s[5]), 0, PENCIL_FAINT, null)
     ink(sheetInk(i, Sheet.Dark), s[6], 0, mix(card, [120, 114, 140], 0.7), null)
@@ -280,10 +280,10 @@ export function forestPalette(look: ForestLook): Uint8Array {
   look.leaves.forEach((l, f) => {
     const card: Rgb = [246, 242, 234]
     ink(leafInk(f, LeafTone.Line), l[0], 0, PENCIL, null)
-    ink(leafInk(f, LeafTone.Dark), strong(l[1]), 0, mix(card, [170, 164, 180], 0.3), null)
+    ink(leafInk(f, LeafTone.Dark), strong(l[1]), 0, mix(PENCIL_FAINT, PENCIL, 0.25), null)
     ink(leafInk(f, LeafTone.Mid), strong(l[2]), 0, mix(card, [170, 164, 180], 0.12), null)
     ink(leafInk(f, LeafTone.Light), strong(l[3]), 0, card, null)
-    ink(leafInk(f, LeafTone.High), strong(l[4]), 0.06, PENCIL_FAINT, null)
+    ink(leafInk(f, LeafTone.High), strong(l[4]), 0.06, card, null)
     ink(leafInk(f, LeafTone.Rim), l[5], 0.55, PENCIL_FAINT, null)
   })
   const [td, tm, tl] = look.trunk

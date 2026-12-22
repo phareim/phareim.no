@@ -31,6 +31,12 @@ const KEPT_CLEAR: Readonly<Record<string, ReadonlyArray<readonly [number, number
   ],
 }
 
+/**
+ * How unprinted a map's wood is at a tile corner, 0 (printed) to 1 (white card and pencil lines): by map id, for the
+ * Leader. The wood is cut again when the tiles it touches answer differently.
+ */
+export const UNPRINTED: Record<string, (x: number, y: number) => number> = {}
+
 export interface ForestInput {
   mapId: string
   look: string | undefined
@@ -38,10 +44,7 @@ export interface ForestInput {
   rows: number
   isTree(col: number, row: number): boolean
   groundY(col: number, row: number): number
-  /**
-   * How unprinted the wood is at a tile corner, 0 (printed) to 1 (white card and pencil lines). It arrives in
-   * printer's dots. Leave it out and everything is printed.
-   */
+  /** See `UNPRINTED`. It arrives in printer's dots; leave it out and everything is printed. */
   unprinted?: ((x: number, y: number) => number) | null
 }
 
@@ -103,7 +106,9 @@ export function plantAt(wood: Wood, look: ForestLook, col: number, row: number, 
   else if (!e || !w) grows = 0.6
   else if (!n) grows = 0.5
   else if (corner) grows = 0.36
-  else if (deep > 30 && deep < 90) grows = 0.045
+  // A thin wood is all trees; a big one has a spruce through its roof now and then.
+  else if (deep < 30) grows = 0.42
+  else if (deep < 90) grows = 0.045
   else return null
   if (k > grows) return edge && rnd(col, row, 4) < 0.85 ? lowPlant() : null
 
@@ -119,7 +124,7 @@ export function plantAt(wood: Wood, look: ForestLook, col: number, row: number, 
     ['flame', g.flame], ['bare', g.bare], ['ember', g.ember], ['reel', g.reel],
   ], rnd(col, row, 8))
   const size = inner ? 2 : Math.min(behind, rnd(col, row, 9) < 0.42 ? 2 : 1)
-  return { art: book.tree(inner && kind !== 'flame' ? 'spruce' : kind, size, rnd(col, row, 10)), x, z, sway: kind === 'birch' ? 0.05 : 0.035, low: false }
+  return { art: book.tree(inner && deep >= 30 && kind !== 'flame' ? 'spruce' : kind, size, rnd(col, row, 10)), x, z, sway: kind === 'birch' ? 0.05 : 0.035, low: false }
 }
 
 /** Loose leaves, 3 px each. */
@@ -210,7 +215,7 @@ export function createPaperForest(parent: THREE.Group): PaperForest {
     // The wood as it stands: a cut bush or an opened door changes nothing here.
     let h = 2166136261
     let trees = 0
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (isTree(x, y)) { trees++; h = Math.imul(h ^ (y * cols + x + 1), 16777619) }
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (isTree(x, y)) { trees++; h = Math.imul(h ^ (y * cols + x + 1), 16777619); if (input.unprinted) h = Math.imul(h ^ Math.round(input.unprinted(x, y) * 16), 16777619) }
     const next = `${input.mapId}:${cols}:${trees}:${h >>> 0}`
     if (next === key) return
     clear()

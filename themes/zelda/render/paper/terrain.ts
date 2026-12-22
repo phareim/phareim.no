@@ -42,7 +42,7 @@ import {
   type PaperTier,
   type ViewBlockCell,
 } from './atlas8bit'
-import { createPaperForest } from './forest'
+import { createPaperForest, UNPRINTED } from './forest'
 import { buildZoneProps } from './zones'
 import { createZoneSharedPool } from './zones/kit'
 import type { ZonePropRig, ZoneSharedPool } from './zones/types'
@@ -1818,6 +1818,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       rows: a.rows,
       isTree: (col, row) => m.tiles[row * a.cols + col] === 'T' && !a.isExitTile(col, row),
       groundY: (col, row) => a.elevations[row * a.cols + col] ?? 0,
+      unprinted: UNPRINTED[m.id],
     })
   }
 

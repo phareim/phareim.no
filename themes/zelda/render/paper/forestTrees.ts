@@ -116,6 +116,21 @@ function ticks(c: Card, on: number, tone: number, n: number, r: Rand, x0: number
   }
 }
 
+/** Leaves as a paper-cutter shows them: rows of small scallops, lit from the upper left. */
+function scallops(c: Card, on: number, under: number, lit: number, seed: number) {
+  const old = c.p.slice()
+  const at = (x: number, y: number) => old[y * W + x + CX] === on
+  for (let gy = 0; gy * 4 < H; gy++) {
+    for (let gx = -4; gx < 5; gx++) {
+      const x = gx * 6 + (gy & 1) * 3 + (seed % 3)
+      const y = gy * 4 + (seed % 2)
+      if (![0, 1, 2, 3, 4].every(i => at(x + i, y) && at(x + i, y + 1))) continue
+      c.set(x, y + 1, under); c.set(x + 1, y, under); c.set(x + 2, y, under); c.set(x + 3, y, under); c.set(x + 4, y + 1, under)
+      if (at(x + 1, y + 3) && at(x + 2, y + 3)) { c.set(x + 1, y + 2, lit); c.set(x + 2, y + 3, lit) }
+    }
+  }
+}
+
 /** A round crown: lobes round a middle, three plies, the lightest up to the left. */
 function round(seed: number, leaf: Leaf, h: number): Ply[] {
   const r = dice(seed)
@@ -143,14 +158,15 @@ function round(seed: number, leaf: Leaf, h: number): Ply[] {
   const mid = new Card()
   lobes(mid, -1, cy + 1, R * 0.72, 7, t.mid, 2.3)
   mid.tint(t.mid, t.dark, (x, y) => mid.get(x, y - 1) === 0 || (mid.get(x + 1, y) === 0 && y < cy))
-  mid.cut(t.light, t.line)
-  ticks(mid, t.mid, t.dark, 7, r, -R, R, cy - R, cy)
+  mid.cut(t.mid, t.line)
+  mid.tint(t.mid, t.light, (x, y) => mid.get(x, y + 1) === 0 && x < R * 0.2 && (x + 40) % 5 > 1)
+  scallops(mid, t.mid, t.dark, t.light, seed >> 2)
   const front = new Card()
-  lobes(front, -R * 0.2 - 1, cy + R * 0.3, R * 0.42, 6, t.light, 1.8)
-  front.tint(t.light, t.high, (x, y) => front.get(x, y + 1) === 0 && x < 0)
+  lobes(front, -R * 0.2 - 1, cy + R * 0.22, R * 0.52, 5, t.light, 2.3)
+  front.tint(t.light, t.high, (x, y) => (front.get(x, y + 1) === 0 || front.get(x - 1, y + 1) === 0) && x < -1 && (x + y * 2 + 40) % 5 > 1)
   front.tint(t.light, t.mid, (x, y) => front.get(x, y - 1) === 0)
-  ticks(front, t.light, t.high, 5, r, -R, R * 0.4, cy, cy + R)
-  front.cut(t.high, t.dark)
+  scallops(front, t.light, t.mid, t.high, seed >> 4)
+  front.cut(t.mid, t.dark)
   const plies = [post.ply(-0.04), back.ply(0), mid.ply(0.09), front.ply(0.17)]
   if (taped) plies.push(drape(-R * 0.9, R * 0.95, cy + 1, R * 0.95).ply(0.21))
   return plies
@@ -226,14 +242,14 @@ function birch(seed: number, h: number): Ply[] {
   const post = new Card()
   const lean = r() < 0.5 ? -1 : 1
   const mid = Math.round(h * 0.5)
-  for (let y = 0; y < h - 6; y++) {
+  for (let y = 0; y < h - 12; y++) {
     const x = Math.round(lean * Math.sin((y / h) * 2.4) * 1.2)
     const w = y < mid ? 3 : 2
     post.rect(x - 1, y, w, 1, INK.barkW)
     post.set(x - 1 + w - 1, y, INK.barkS)
   }
   post.set(-2, 0, INK.barkW); post.set(2, 0, INK.barkS)
-  for (let y = 3; y < h - 8; y += 3) {
+  for (let y = 3; y < h - 13; y += 3) {
     const x = Math.round(lean * Math.sin((y / h) * 2.4) * 1.2)
     const k = r()
     post.set(x - 1 + (k < 0.5 ? 0 : 1), y, INK.barkK)
@@ -277,7 +293,7 @@ function flame(seed: number, leaf: Leaf, h: number): Ply[] {
     const n = y1 - y0
     for (let y = 0; y <= n; y++) {
       const u = y / n
-      const w = half * Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.88) ** 0.72) ** 0.85
+      const w = half * Math.sin(Math.PI * Math.min(1, 0.05 + u * 0.95) ** 0.72) ** 0.95
       for (let x = -Math.round(w); x <= Math.round(w); x++) c.set(x + dx, y0 + y, tone)
     }
     c.tint(tone, side, x => x >= dx + 1)
@@ -288,9 +304,13 @@ function flame(seed: number, leaf: Leaf, h: number): Ply[] {
   back.tint(t.line, t.rim, (x, y) => back.get(x + 1, y) === 0 && y > h * 0.2 && y < h * 0.6)
   back.cut(INK.cut, INK.cutShade)
   const front = leafCard(half * 0.62, 7, Math.round(h * 0.82), -1, t.light, t.mid)
-  front.tint(t.light, t.high, (x, y) => front.get(x - 1, y) === 0 && y > h * 0.35)
-  for (let y = 9; y < h * 0.7; y += 4) { front.set(-2, y + 1, t.mid); front.set(-3, y + 2, t.mid); front.set(1, y + 1, t.dark); front.set(2, y + 2, t.dark) }
-  front.cut(t.high, t.line)
+  // A spine, and veins rising from it to both sides.
+  const vein = (x: number, y: number) => (y - Math.abs(x + 1) + 80) % 5
+  front.tint(t.light, t.mid, (x, y) => vein(x, y) === 0)
+  front.tint(t.mid, t.dark, (x, y) => x >= 0 && vein(x, y) === 0)
+  front.tint(t.light, t.high, (x, y) => x < -2 && vein(x, y) === 4 && y > h * 0.3)
+  for (let y = 6; y < h * 0.82; y++) if (front.get(-1, y)) front.set(-1, y, t.dark)
+  front.cut(t.mid, t.line)
   return [post.ply(-0.04), back.ply(0), front.ply(0.1)]
 }
 

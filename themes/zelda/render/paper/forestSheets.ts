@@ -549,7 +549,7 @@ function lightOf(wood: Wood, ox: number, oy: number, n: number): Light {
       let k = 0
       for (const o of near) {
         const d2 = (ox + x - o.x) ** 2 + (oy + y - o.y) ** 2
-        if (d2 < 58 * 58) k = Math.max(k, 1.25 - Math.sqrt(d2) / 58)
+        if (d2 < 58 * 58) k = Math.max(k, 1.25 - Math.sqrt(d2) / (62 - sheet * 9))
       }
       const at = (own[sheet] ??= field((a, b) => drift(a, b, 92, 81 + sheet) * 0.72))(x, y) + wide(x, y)
       const need = 0.83 - 0.38 * lit * LAMPS[sheet]!
@@ -582,7 +582,7 @@ function crowns(sheet: number, ox: number, oy: number, n: number, ink: Uint8Arra
       const cy = gy * gy0 + Math.floor(rnd(gx, gy, 231 + sheet) * 4) - 2
       const { half, side, at } = clump(8 + sheet * 0.5 + rnd(gx, gy, 236 + sheet) * 2, spruceland(cx, cy), rnd(gx, gy, 211))
       // In loose drifts: between them the card is bare and the eye rests.
-      const drawn = drift(cx, cy, 64, 215 + sheet) > 0.4
+      const drawn = drift(cx, cy, 64, 215 + sheet) > 0.12 + sheet * 0.07
       for (let y = Math.max(0, oy + lo - cy + half); y < side; y++) {
         const my = cy - half + y - oy
         if (my >= hi) break
