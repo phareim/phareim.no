@@ -283,7 +283,11 @@ export const overdub: FoePic = {
     return [...copy(e, k), ...(m?.racks ?? []).flatMap(banks), ...mossa(e, k)]
   },
   floor(e, time) {
-    if (e.ai.mode === 'idle' || e.ai.mode === 'last') return null
+    if (e.ai.mode === 'idle') return null
+    if (e.ai.mode === 'last') {
+      // The room goes dark round him for as long as the picture is held.
+      return (g, cx, cy) => { g.save(); inRoom(g, e, cx, cy); g.globalAlpha = 0.62 * Math.min(1, Math.max(0, num(e.ai.at) + 1.1)); g.fillStyle = '#05030c'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore() }
+    }
     return (g, cx, cy) => {
       g.save()
       inRoom(g, e, cx, cy)
