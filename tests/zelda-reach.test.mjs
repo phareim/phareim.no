@@ -102,16 +102,18 @@ function round(W, world, opened) {
     if ('view' in c) return true
     return Z.condMet(g, W, c, cell)
   }
+  /** Is this one away? (Who is here on one side of the tape only is here: it can be turned.) */
+  const away = (hide, m, cell) => !('view' in hide) && holds(hide, m, cell)
   /** Where the folk who stand in a way (the wardens, the ferryman) still stand, as `map|tile`. */
   const hiders = Object.values(maps).flatMap(m => m.info.marks.filter(v => v.ent.t === 'npc' && v.ent.hide).map(v => ({ m, v })))
-  const guardsNow = () => hiders.filter(({ m, v }) => !holds(v.ent.hide, m, m.cell(v.x, v.y))).map(({ m, v }) => `${m.id}|${m.at(v.x, v.y)}`)
+  const guardsNow = () => hiders.filter(({ m, v }) => !away(v.ent.hide, m, m.cell(v.x, v.y))).map(({ m, v }) => `${m.id}|${m.at(v.x, v.y)}`)
   let walkedWay = null
   function walk() {
     seen = Object.fromEntries(Object.values(maps).map(m => [m.id, new Uint8Array(m.info.base.length)]))
     cells = new Set()
     const queue = []
     const stoodOn = new Map()
-    for (const { m, v } of hiders) if (!holds(v.ent.hide, m, m.cell(v.x, v.y))) stoodOn.set(m, (stoodOn.get(m) ?? new Set()).add(m.at(v.x, v.y)))
+    for (const { m, v } of hiders) if (!away(v.ent.hide, m, m.cell(v.x, v.y))) stoodOn.set(m, (stoodOn.get(m) ?? new Set()).add(m.at(v.x, v.y)))
     const open = (m, i) => {
       if (stoodOn.get(m)?.has(i)) return false
       const t = m.info.base[i]
@@ -224,7 +226,7 @@ function round(W, world, opened) {
         if (e.t === 'spool' && flags['item:pencil']) set(e.flag)
         if (e.t === 'deck' && holds(e.when, m, cell)) { set(`deck.${e.id}`); if (e.set) set(e.set) }
         if (e.t === 'glyph') for (const code of m.def.codes ?? []) set(code.flag)
-        if (e.t === 'npc' && !(e.hide && holds(e.hide, m, cell))) {
+        if (e.t === 'npc' && !(e.hide && away(e.hide, m, cell))) {
           const talk = e.talk.find(b => holds(b.when, m, cell))
           if (!talk) continue
           if (talk.give) once(`gift ${e.id} ${talk.give} ${talk.set ?? ''}`, () => { set(`got:${e.id}:${talk.give}`); get(talk.give, ring) })

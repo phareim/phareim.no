@@ -347,6 +347,38 @@ describe('the way through the wood', () => {
     assert.equal(s.map.tiles[40 * s.map.w + 10], '=')
   })
 
+  it('hangs his pages up for the binder as they come home, and has nobody in the room on Side B', () => {
+    const s = hero('bindery', 'door')
+    const hooks = () => s.map.tiles.slice(0, s.map.w).filter(t => t === '^').length
+    const book = () => { useAt(s, where('bindery', e => e.t === 'sign')); const l = s.dialog.lines[0]; P.settle(s); return l }
+    assert.match(P.talkTo(s, 'folio')[0], /COME IN/)
+    assert.equal(hooks(), 0)
+    s.flags['took:pw.page3'] = true
+    s.flagsVersion++
+    P.frames(s, 2)
+    assert.equal(hooks(), 1)
+    assert.match(P.talkTo(s, 'folio')[0], /ONE OF MINE/)
+    for (const n of [1, 2, 4, 5]) s.flags[`took:pw.page${n}`] = true
+    assert.match(book(), /EMPTY COVER/)
+    assert.equal(P.talkTo(s, 'folio').length, 3)
+    P.settle(s)
+    assert.equal(hooks(), 5)
+    assert.ok(s.flags['got:folio:heartPiece'])
+    assert.match(P.talkTo(s, 'folio')[0], /NEEDS AN ENDING/)
+    assert.match(book(), /FIVE PAGES/)
+    // Turned over: the night before, and the plan. Turned back, they are where they were.
+    Z.setViewRule(s, 'iso')
+    P.frames(s, 1)
+    assert.deepEqual(s.map.npcs, [])
+    assert.match(book(), /A PLAN/)
+    Z.setViewRule(s, 'flat')
+    P.frames(s, 1)
+    assert.deepEqual(s.map.npcs.map(n => n.id).sort(), ['folio', 'stamp'])
+    s.flags['pw.done'] = true
+    assert.match(book(), /SIXTH PAGE/)
+    assert.match(P.talkTo(s, 'folio')[0], /IN PERSON/)
+  })
+
   it('tells a fight\'s beat once a try, and runs the past of its room on a clock', () => {
     const s = hero('understory', 'spine')
     const boss = s.map.enemies.find(e => e.kind === 'overdub')
