@@ -20,6 +20,7 @@ import { atlasBeyond, beyondTile } from '../beyond'
 import { DECAL_COLOR, drawDecals } from '../decals'
 import { exitTiles } from '../exits'
 import { drawFloorMarks } from '../floorMarks'
+import { foePic } from '../pics'
 import { makeCanvas } from '../sheet'
 import { isTerrainChar, setTerrainPaint } from '../terrain'
 import { TONES } from '../tones'
@@ -1251,7 +1252,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         if (e.dead) continue
         if (dungeon && e.cell !== state.zoneIndex) continue
         if (e.x < x0 - 8 || e.x > x1 + 8 || e.y < y0 - 8 || e.y > y1 + 8) continue
-        if (stencilsOf(e).length > 0) return true
+        if (stencilsOf(e).length > 0 || foePic(e.kind)?.floor?.(e, 0)) return true
       }
     }
     return false
