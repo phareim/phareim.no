@@ -22,7 +22,7 @@ import { beat } from '../beats'
 import { heroDist, lineEnd, walk } from '../enemies'
 import type { FoeBrain } from '../foeBrain'
 import { openDialog } from '../hero'
-import { cellRect, has } from '../map'
+import { cellRect, circleBlocked, has, npcAt } from '../map'
 import { spawnEnemy } from '../spawn'
 import { inStencil, type Stencil, type StencilShape } from '../stencils'
 import { angleDiff, clamp, pick, rnd, toDir } from '../util'
@@ -92,6 +92,21 @@ function warn(c: Ctx, e: Enemy, secs: number) {
   c.ev.push({ type: 'sound', name: 'blades' })
 }
 
+type Spot = { x: number; y: number }
+/** The figures that may be hung round here: none of the four on top of the hero, and none with its spool before another's face. */
+export function stands(z: { x: number; y: number; w: number; h: number }, h: Spot, cx: number, cy: number): Spot[][] {
+  const good: Spot[][] = []
+  for (const st of STATIONS) {
+    for (const [sx, sy] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.2], [0, -1.2], [3, 0], [-3, 0], [0, 2.4]] as const) {
+      const at = st.map(([dx, dy]) => ({ x: clamp(cx + sx + dx, z.x + 1.7, z.x + z.w - 1.7), y: clamp(cy + sy + dy, z.y + 1.8, z.y + z.h - 1.7) }))
+      const clear = at.every((p, i) => Math.hypot(p.x - h.x, p.y - h.y) >= 2.2
+        && at.every((q, k) => k <= i || Math.abs(p.x - q.x) >= 1.6 || Math.abs(p.y - q.y) >= 3.6))
+      if (clear) { good.push(at); break }
+    }
+  }
+  return good
+}
+
 /** The stack is dealt: who goes where is nobody's business. */
 function deal(c: Ctx, e: Enemy, all: Enemy[]) {
   const s = c.s
@@ -99,14 +114,7 @@ function deal(c: Ctx, e: Enemy, all: Enemy[]) {
   const h = s.hero
   const cx = clamp(h.x, z.x + 5.2, z.x + z.w - 5.2)
   const cy = clamp(h.y, z.y + 5.2, z.y + z.h - 4.6)
-  const spots = pick(s, STATIONS).map(([dx, dy]) => {
-    let x = cx + dx
-    let y = cy + dy
-    // Never on top of him.
-    const d = Math.hypot(x - h.x, y - h.y) || 1
-    if (d < 2.3) { x = h.x + ((x - h.x) / d) * 2.3; y = h.y + ((y - h.y) / d) * 2.3 }
-    return { x: clamp(x, z.x + 1.7, z.x + z.w - 1.7), y: clamp(y, z.y + 1.8, z.y + z.h - 1.7) }
-  })
+  const spots = pick(s, stands(z, h, cx, cy))
   const order = [0, 1, 2, 3]
   for (let i = 3; i > 0; i--) { const j = Math.floor(rnd(s) * (i + 1)); [order[i], order[j]] = [order[j]!, order[i]!] }
   ;[e, ...all].forEach((o, i) => {
@@ -320,7 +328,19 @@ export const bert: FoeBrain = {
     return []
   },
   fell(c, e) {
-    c.s.map.enemies = c.s.map.enemies.filter(o => o === e || o.kind !== 'bert' || o.cell !== e.cell)
+    const m = c.s.map
+    m.enemies = m.enemies.filter(o => o === e || o.kind !== 'bert' || o.cell !== e.cell)
+    // He sits down where he fell, and says it from there (another day he sits at his own mark). A step off, if the hero
+    // or what he leaves on the floor has the spot.
+    const him = c.info.marks.find(k => k.ent.t === 'npc' && k.ent.id === 'bert')
+    if (him && !m.npcs.some(n => n.id === 'bert')) {
+      const n = npcAt(him)
+      const taken = [c.s.hero, ...m.pickups.filter(p => p.appear && 'flag' in p.appear && p.appear.flag === e.once)]
+      const free = [[0, 0], [1.2, 0], [-1.2, 0], [0, -1.2], [0, 1.2], [1.2, -1.2], [-1.2, -1.2]].map(([dx, dy]) => ({ x: e.x + dx!, y: e.y + dy! }))
+        .find(p => !circleBlocked(c.w, m, p.x, p.y, 0.4) && taken.every(o => Math.hypot(o.x - p.x, o.y - p.y) > 1))
+      if (free) { n.x = free.x; n.y = free.y; n.home = { ...free } }
+      m.npcs.push(n)
+    }
     openDialog(c, [
       'BERT: BEATEN. BY SOMEBODY WHO NEVER SAYS A [MASK]. NO, DO NOT TELL ME. I LIKE TO GUESS.',
       'BERT: YOU ARE LETTING ME LIVE? THEN TAKE THIS. IT MAKES TWO OF YOU.',

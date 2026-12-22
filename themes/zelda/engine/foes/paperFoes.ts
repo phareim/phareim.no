@@ -13,6 +13,7 @@ import { hurtHero } from '../combat'
 import { heroDist, lineEnd, seesHero, walk } from '../enemies'
 import type { FoeBrain } from '../foeBrain'
 import { circleBlocked, lineClear, tileAt } from '../map'
+import { TILE_INFO } from '../../world/tiles'
 import { inStencil, type Stencil, type StencilShape } from '../stencils'
 import { angleDiff, chance, clamp, dirAngle, dirVec, DIRS, pick, rndRange, toDir } from '../util'
 
@@ -115,7 +116,8 @@ export const silverfish: FoeBrain = {
     // Round him at arm's length and a half, toward his back.
     const from = Math.atan2(e.y - h.y, e.x - h.x)
     const back = dirAngle(h.dir) + Math.PI
-    const at = turn(from, back, 0.9)
+    // (Each to its own side of it, so that three of them are three.)
+    const at = turn(from, back + Math.sin(e.home.x * 5.3 + e.home.y * 2.7) * 1.2, 0.9)
     const x = h.x + Math.cos(at) * FISH.ring
     const y = h.y + Math.sin(at) * FISH.ring
     const d = Math.hypot(x - e.x, y - e.y)
@@ -195,8 +197,12 @@ export const crane: FoeBrain = {
 function aimCrane(c: Ctx, e: Enemy) {
   const a = toHero(c, e)
   const end = lineEnd(c, e, Math.cos(a), Math.sin(a), heroDist(c, e) + CRANE.past)
-  e.ai.x1 = end.x
-  e.ai.y1 = end.y
+  // It comes down where a blade can come: short of a gap or water, on the last floor before it.
+  let far = Math.hypot(end.x - e.x, end.y - e.y)
+  const dry = (d: number) => { const t = TILE_INFO[tileAt(c.s.map, Math.floor(e.x + Math.cos(a) * d), Math.floor(e.y + Math.sin(a) * d))]; return !t.pit && !t.solid }
+  while (far > 0.6 && !(dry(far) && dry(far + 0.35))) far -= 0.25
+  e.ai.x1 = e.x + Math.cos(a) * far
+  e.ai.y1 = e.y + Math.sin(a) * far
   face(e, a)
 }
 
@@ -213,7 +219,7 @@ export const WORM = {
 /** Where the head was, `i` links back (the picture and the harm read the same). `[x, y]`, null: still under the floor. */
 export function wormLink(e: Enemy, i: number): [number, number] | null {
   const trail = e.mind?.trail as number[] | undefined
-  const k = i * 4
+  const k = Math.round(i * 4)
   return trail && k * 2 + 1 < trail.length ? [trail[k * 2]!, trail[k * 2 + 1]!] : null
 }
 const TRAIL_STEP = WORM.gap / 4
@@ -256,12 +262,14 @@ export const tapeworm: FoeBrain = {
         const dy = y - e.y
         const d = Math.hypot(dx, dy) || 1e-6
         const v = Math.min(d / dt, WORM.speed * 2.2)
-        const stopped = walk(c, e, (dx / d) * v, (dy / d) * v, dt)
+        walk(c, e, (dx / d) * v, (dy / d) * v, dt)
+        // (It rubs along a trunk; only one it cannot get past ends its run.)
+        ai.jam = d > 0.7 ? num(e, 'jam') + dt : 0
         ai.head = Math.atan2(e.y - oy, e.x - ox)
         face(e, num(e, 'head'))
         lay(e, trail)
         body()
-        if ((stopped && u > 0.8) || u >= WORM.run) go(e, 'end', WORM.end)
+        if (num(e, 'jam') > 0.12 || u >= WORM.run) { ai.jam = 0; go(e, 'end', WORM.end) }
         return
       }
       // The end of the tape: the head stands up and looks about, and the rest of it runs in behind.
@@ -334,7 +342,18 @@ function surface(c: Ctx, e: Enemy): { x: number; y: number } | null {
     }
   }
   const road = found.filter(p => p.tape)
-  return road.length ? pick(c.s, road) : found.length ? pick(c.s, found) : null
+  const from = road.length ? road : found
+  // Of a handful, the one with the longest way through him.
+  let best: { x: number; y: number } | null = null
+  let far = -1
+  for (let i = 0; i < 7 && from.length; i++) {
+    const p = pick(c.s, from)
+    const d = Math.hypot(h.x - p.x, h.y - p.y)
+    const end = lineEnd(c, { ...e, x: p.x, y: p.y }, (h.x - p.x) / d, (h.y - p.y) / d, WORM.run)
+    const len = Math.hypot(end.x - p.x, end.y - p.y)
+    if (len > far + 0.3) { far = len; best = p }
+  }
+  return best
 }
 
 // ---------------------------------------------------------------------------

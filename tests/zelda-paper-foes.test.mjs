@@ -90,6 +90,13 @@ describe("the Paperwood's small foes", () => {
     assert.ok(r.play((s, f) => (gap(r.h, e) > 1.3 ? inp({ move: unit(e.x - r.h.x, e.y - r.h.y) }) : f % 6 === 0 ? cut(r.h, e) : inp()), 1.5), 'it is a bird until it has folded')
     const air = room('crane', PACKS.crane)
     assert.ok(air.play(() => (air.foes[0].ai.mode === 'swoop' && gap(air.h, air.foes[0]) < 2.3 ? cut(air.h, air.foes[0]) : inp()), 5) && air.unhurt(), 'one cut in the air')
+    // With a gap behind the hero it comes down on his side of it.
+    const rim = room('crane', PACKS.crane)
+    const bird = rim.foes[0]
+    const side = Math.sign(rim.h.x - bird.x) || 1
+    for (let y = 1; y < 13; y++) for (let k = 1; k < 5; k++) rim.s.map.tiles[y * rim.s.map.w + Math.floor(rim.h.x) + side * k] = 'O'
+    assert.ok(rim.play(() => inp(), 5, () => bird.ai.mode === 'land'), 'it swoops')
+    assert.ok(!Z.TILE_INFO[rim.s.map.tiles[Math.floor(bird.y) * rim.s.map.w + Math.floor(bird.x)]].pit, 'and lands on floor')
   })
 
   it('TAPEWORM: its body is tape; the head is all of it', () => {
