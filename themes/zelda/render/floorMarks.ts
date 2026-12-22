@@ -1,6 +1,6 @@
 /**
  * What is painted flat on the floor, under everything that stands: what a foe's blow will hit (`stencilsOf`,
- * `engine/stencils.ts`), the pot stands, and the ring under the echo. Drawn on the ground picture of whichever view
+ * `engine/stencils.ts`), what of a foe lies there itself (`FoePic.floor`), the pot stands, and the ring under the echo. Drawn on the ground picture of whichever view
  * is up (`renderer.ts` `queue`'s `flat`), in classic px for a camera at (cx, cy), so the isometric view lays them on
  * its floor with the tiles.
  */
@@ -8,6 +8,7 @@ import type { GameState, World } from '../types'
 import { TILE } from '../types'
 import { cellIndex, mapInfo, solidTile } from '../engine/map'
 import { inStencil, stencilsOf, type Stencil } from '../engine/stencils'
+import { foePic } from './pics'
 
 type G = CanvasRenderingContext2D
 const T = TILE
@@ -30,6 +31,7 @@ export function drawFloorMarks(g: G, world: World, s: GameState, cx: number, cy:
   const marks: Stencil[] = []
   for (const e of m.enemies) {
     if (e.dead || (dungeon && e.cell !== s.zoneIndex)) continue
+    foePic(e.kind)?.floor?.(e, reduced ? 0 : time)?.(g, cx, cy)
     marks.push(...stencilsOf(e))
   }
   // Never up the walls: the room's floor only, with the open tiles of its border (a doorway's mouth: a blow that lands
