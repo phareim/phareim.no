@@ -60,8 +60,8 @@ downloads no dungeon.
   only when asked for). The shell and the Portal's landing import `core.ts`.
 - *What is a dungeon* (what goes in `dungeons.ts`): a map that is
   `resume: true`, is not on the atlas, holds no `exit`, and is entered from
-  outside the dungeons only by a warp. The Underglow, the Puzzle Lab and the
-  Turning Room stay core. A new dungeon is one import and one spread there;
+  outside the dungeons only by a warp. The Puzzle Lab and the Turn Room are
+  among them (since 2026-12-22); the Underglow stays core. A new dungeon is one import and one spread there;
   never a line in `lands.ts` or `index.ts`.
 - *Pictures.* A dungeon's sprite rows (its bosses and props) come with the maps:
   `render/spritesDungeons.ts` is the one place they are spread, and the chunk's

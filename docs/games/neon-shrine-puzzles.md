@@ -84,4 +84,5 @@ receiver opens the chest's gate). Needs no item; a blade or A works every switch
 (`views: ['iso', 'classic']`). A door in the north wall of the Weigh House leads to **THE TURN ROOM**
 (`turnroom`, `world/turnroom.ts`), one room of 16 × 12 in the Lab's look that teaches the view blocks: from the
 door a row of diamonds, then a row of squares, then a stagger of both and a chest of 20 bits; its door leads back
-to the Weigh House (`from-turnroom`).
+to the Weigh House (`from-turnroom`). Both maps come with the dungeons (`world/dungeons.ts`), and a reload of the tab
+continues at the last door used (`MapDef.resume`).
