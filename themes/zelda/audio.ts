@@ -26,7 +26,7 @@
  * parked, exactly like composables/useSound.ts does it.
  */
 
-import type { TrackId } from './types'
+import type { PaperSound, TrackId } from './types'
 import { getRadioEngine } from '../radio/engine'
 import { MUTE_KEY as RADIO_MUTE_KEY } from '../radio/catalog'
 
@@ -48,12 +48,19 @@ export type SfxName =
   | 'stomp'
   // Expanded hero combat techniques: Heavy Cleave, Parry Riposte, Lance Thrust, Super Whirl, Echo Resonance
   | 'cleave' | 'riposte' | 'lance' | 'superWhirl' | 'resonance'
+  // The Paperwood: a pencil turning a reel, the tape it draws tight, tape let go, a deck started; and its foes' own
+  | 'wind' | 'wound' | 'tapeOut' | 'deck' | PaperSound
+
+/** The four voices of a song that comes in pieces (`TrackDef.parts`): the drums, the bass, the chords with the arpeggio, the melody with its counter line. */
+export type Part = 'drums' | 'bass' | 'chords' | 'melody'
 
 export type JingleName = 'item' | 'secret' | 'fanfare' | 'heartPiece' | 'gameOver' | 'friend'
 
 export interface ZeldaAudio {
   unlock(): void
   music(track: TrackId | null): void
+  /** Which voices are heard in a song that comes in pieces; the rest of its songs do not listen. A voice joins or leaves on the next step. */
+  parts(on: readonly Part[]): void
   sfx(name: SfxName): void
   jingle(name: JingleName): void
   pause(on: boolean): void
@@ -141,6 +148,8 @@ type ArpVoice = 'square' | 'pluck' | 'warm' | 'glass'
 
 export interface TrackDef {
   bpm: number
+  /** Only the voices named by `ZeldaAudio.parts` are heard. */
+  parts?: true
   /** 0..0.5 of a sixteenth: delay of the off-beat eighths. */
   swing: number
   form: string[]
@@ -438,6 +447,40 @@ export const TRACKS: Record<TrackId, TrackDef> = {
   // slips into aeolian further in. A soft analog arp, a hollow flute-ish
   // lead walking between the trunks, a dotted bass. I is a pedal intro;
   // A wanders, B climbs toward the canopy, C goes deep and quiet.
+  // The Paperwood: a march in C minor, for people walking towards a castle. It is heard a voice at a time (`parts`).
+  // (A first sketch.)
+  paperwood: {
+    bpm: 96, swing: 0, lead: 'saw', bass: 'saw', reverb: 0.4, delay: 0.3, arpVoice: 'warm', wow: 6, parts: true,
+    form: ['A', 'B'],
+    sections: {
+      A: {
+        chords: 'Cm Cm Ab Bb Cm Cm Fm G',
+        lead: [
+          'C5 - - C5 D5 - Eb5 -', 'G5 - - - - - . .', 'Ab5 - - G5 F5 - Eb5 -', 'D5 - - - - - . .',
+          'C5 - - C5 D5 - Eb5 -', 'G5 - - - C6 - - -', 'Ab5 - G5 - F5 - Eb5 -', 'D5 - - - - - . .',
+        ],
+        bass: 'R..RR...R..RR.5.',
+        drums: { k: 'x.......x.......', s: '....x..x....x.x.', h: '................' },
+        fill: { k: 'x.......x.......', s: '....x..x..x.xxxx', h: '................' },
+        arp: 'up', arpRate: 8, pad: true,
+      },
+      B: {
+        chords: 'Ab Eb Bb Cm Ab Eb G G',
+        lead: [
+          'C6 - - - Ab5 - C6 -', 'Bb5 - - - G5 - - -', 'F5 - G5 - Ab5 - F5 -', 'G5 - - - - - . .',
+          'C6 - - - Ab5 - C6 -', 'Bb5 - - - Eb6 - - -', 'D6 - - - B5 - - -', 'G5 - - - - - . .',
+        ],
+        counter: [
+          'Eb4 - - - - - - -', 'G4 - - - - - - -', 'F4 - - - - - - -', 'Eb4 - - - - - - -',
+          'Eb4 - - - - - - -', 'G4 - - - - - - -', 'B4 - - - - - - -', 'D4 - - - - - - -',
+        ],
+        bass: 'R..RR...R..RR.5.',
+        drums: { k: 'x...x...x...x...', s: '....x..x....x.x.', h: '..x...x...x...x.' },
+        arp: 'updown', arpRate: 8, pad: true,
+      },
+    },
+  },
+
   forest: {
     bpm: 106, swing: 0, lead: 'hollow', bass: 'saw', reverb: 0.42, delay: 0.38,
     arpVoice: 'warm',
@@ -900,6 +943,7 @@ export const SPC_PATCHES: Record<TrackId, SpcPatch> = {
   indoor: { lead: 'keys', bass: 'fretless', arp: 'harp', pad: 'strings', echo: 0.32, feedback: 0.4, room: 0.3, level: 1 },
   ending: { lead: 'brass', bass: 'slap', arp: 'harp', pad: 'strings', echo: 0.4, feedback: 0.45, room: 0.3, level: 1.05 },
   forest: { lead: 'flute', bass: 'fretless', arp: 'harp', pad: 'strings', echo: 0.45, feedback: 0.5, room: 0.35, level: 1, leadLevel: 1.5 },
+  paperwood: { lead: 'brass', bass: 'fretless', arp: 'harp', pad: 'strings', echo: 0.4, feedback: 0.5, room: 0.4, level: 1 },
   // The lab's sequencer becomes a mallet line, its cold lead a reed.
   lab: { lead: 'reed', bass: 'slap', arp: 'mallet', pad: 'strings', echo: 0.4, feedback: 0.5, room: 0.25, level: 1.2, leadLevel: 0.8 },
   static: { lead: 'chime', bass: 'fretless', arp: 'glass', pad: 'choir', echo: 0.6, feedback: 0.62, room: 0.5, level: 1.1, bassLevel: 1.2 },
@@ -2614,6 +2658,9 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
 
   // ---- scheduler ------------------------------------------------------------
 
+  /** The voices heard in a song of parts. */
+  let heard: ReadonlySet<Part> = new Set()
+
   function scheduleStep(p: Player): void {
     const def = p.def
     const bar = p.comp.bars[p.bar]!
@@ -2631,20 +2678,21 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     }
     const sixteen = () => flavor === '16-bit'
 
-    for (const lane of ['k', 's', 'h'] as const) {
+    const on = (v: Part) => !def.parts || heard.has(v)
+    if (on('drums')) for (const lane of ['k', 's', 'h'] as const) {
       const ch = bar.drums[lane][s]
       if (ch && ch !== '.') sound(0, t => (sixteen() ? drum16(spcOut(p), lane, ch, t, s) : drumHit(p, lane, ch, t)))
     }
-    for (const e of bar.bass) {
+    if (on('bass')) for (const e of bar.bass) {
       if (e.step === s) sound(e.len * sixteenth * 0.92, (t, d, late) => (sixteen() ? bass16(spcOut(p), patch.bass, e.midi, t, d, patch.bassLevel ?? 1, late) : bassNote(p, def.bass, e.midi, t, d)))
     }
-    for (const e of bar.lead) {
+    if (on('melody')) for (const e of bar.lead) {
       if (e.step === s) sound(e.len * sixteenth * 0.95, (t, d, late) => (sixteen() ? lead16(spcOut(p), patch.lead, e.midi, t, d, 0.2 * (patch.leadLevel ?? 1), def.wow, late) : leadNote(p, def.lead, e.midi, t, d, 0.2)))
     }
-    for (const e of bar.counter) {
+    if (on('melody')) for (const e of bar.counter) {
       if (e.step === s) sound(e.len * sixteenth, (t, d, late) => (sixteen() ? string16(spcOut(p), e.midi, t, d, SPC_GAIN.counter, -0.3, 0.1, def.wow, late) : counterNote(p, e.midi, t, d)))
     }
-    for (const ch of bar.chords) {
+    if (on('chords')) for (const ch of bar.chords) {
       if (ch.from === s && bar.pad) {
         const notes = padVoicing(ch.c)
         sound(ch.len * sixteenth, (t, d, late) => (sixteen() ? pad16(spcOut(p), patch.pad, notes, t, d, def, late) : padChord(p, notes, t, d)))
@@ -2665,7 +2713,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       const side = p.arpI % 2 ? 0.4 : -0.4
       p.arpI++
       const midi = tones[idx]!
-      sound(sixteenth * (bar.arpRate === 16 ? 1 : 2), (t, d, late) => (sixteen() ? arp16(spcOut(p), patch.arp, midi, t, d, side, late) : arpNote(p, midi, t, d)))
+      if (on('chords')) sound(sixteenth * (bar.arpRate === 16 ? 1 : 2), (t, d, late) => (sixteen() ? arp16(spcOut(p), patch.arp, midi, t, d, side, late) : arpNote(p, midi, t, d)))
     }
 
     p.nextTime += sixteenth
@@ -2852,6 +2900,31 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       nz({ dur: 0.1, vol: 0.3, type: 'lowpass', f: 520 })
       tone({ f: 320, to: 960, dur: 0.13, vol: 0.09, at: 0.04 })
     },
+    // ---- the Paperwood: first sketches ----
+    wind() {
+      for (let i = 0; i < 6; i++) nz({ dur: 0.05, vol: 0.18, f: 1400 + i * 260, q: 5, at: i * 0.09 })
+    },
+    wound() {
+      tone({ f: 180, to: 520, dur: 0.14, type: 'triangle', vol: 0.3 })
+      nz({ dur: 0.06, vol: 0.3, f: 2600, q: 3, at: 0.13 })
+    },
+    tapeOut() { tone({ f: 520, to: 110, dur: 0.3, type: 'triangle', vol: 0.26 }) },
+    deck() {
+      nz({ dur: 0.03, vol: 0.4, f: 1800, q: 2 })
+      tone({ f: 70, to: 220, dur: 0.35, vol: 0.06, at: 0.04 })
+    },
+    crumple() { for (let i = 0; i < 4; i++) nz({ dur: 0.04, vol: 0.24, f: 2200 + (i % 2) * 1400, q: 1, at: i * 0.035 }) },
+    fold() { nz({ dur: 0.05, vol: 0.34, f: 3600, to: 1500, q: 2 }) },
+    tapeRun() { nz({ dur: 0.35, vol: 0.2, f: 900, to: 4200, q: 4 }) },
+    typing() { nz({ dur: 0.025, vol: 0.32, f: 2400, q: 3 }); tone({ f: 240, dur: 0.02, vol: 0.06 }) },
+    mask() { tone({ f: 330, to: 660, dur: 0.08, type: 'triangle', vol: 0.22 }); nz({ dur: 0.08, vol: 0.2, f: 1600, q: 2, at: 0.05 }) },
+    static() { nz({ dur: 0.4, vol: 0.26, f: 3000, q: 0.6 }) },
+    record() { nz({ dur: 0.04, vol: 0.5, f: 900, q: 2 }); tone({ f: 90, dur: 0.12, type: 'sine', vol: 0.4 }) },
+    blades() {
+      tone({ f: 2300, to: 2100, dur: 0.3, type: 'triangle', vol: 0.05, verb: true })
+      tone({ f: 3100, to: 2900, dur: 0.22, type: 'triangle', vol: 0.03, at: 0.18, verb: true })
+    },
+    shelves() { nz({ dur: 1.1, vol: 0.4, type: 'lowpass', f: 900, to: 160 }) },
     // An echo left: a call, and the call coming back softer.
     echo() {
       tone({ f: 740, to: 1110, dur: 0.1, type: 'sine', vol: 0.2, verb: true })
@@ -3339,6 +3412,8 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       ensureTimer()
     },
 
+
+    parts(on) { heard = new Set(on) },
 
     sfx(name) {
       if (!ac || muted) return

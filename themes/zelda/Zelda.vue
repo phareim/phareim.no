@@ -278,13 +278,14 @@
  * Re-read on `storage` and when the tab comes back.
  */
 import EscHold from '../base/EscHold.vue'
-import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, createGame, hasUseItem, hasViewBlocks, HOURS, isArt, loadSpot, mapInfo, resumeAfterWin, risesUnderHero, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
+import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, createGame, hasUseItem, hasViewBlocks, HOURS, isArt, loadSpot, mapInfo, noteTurned, resumeAfterWin, risesUnderHero, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
 import { jumpIcon } from './render/side'
 import { A_PAD, createAPad } from './aPad'
 import { fetchSession } from './account'
 // (Never `world/index`: that is every dungeon on the home page. They come as a chunk, `dungeonLoad.ts`.)
 import { CORE as WORLD, worldStartingAt } from './world/core'
 import { DUNGEON_BITS } from './world/dungeon-bits'
+import { partsHeard } from './music'
 import { bootPlan, doorAhead, holdStep, loadDungeons, newHold, withRetry } from './dungeonLoad'
 import { createRenderer, type FrameUI, type Renderer, type ViewFactory } from './render/renderer'
 import { ease, turnMove, viewSide } from './render/turn'
@@ -456,9 +457,17 @@ let unhookBuild: (() => void) | null = null
 const fetchChunk = () => withRetry(loadDungeons, () => outdated)
 const doorHold = newHold(fetchChunk)
 
-/** The hero has come to a map with a door into a dungeon: the chunk is fetched while there is nothing else to do. */
-function lookAhead(map: string) {
-  if (!doorAhead(WORLD, map) || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return
+/** Where the hero stood when it was last asked whether a door into the far maps is near. */
+let lookedAt = ''
+/** The hero has come near a door into the far maps: the chunk is fetched while there is nothing else to do. */
+function lookAhead() {
+  // (Every way there is held for the blade: whoever has none, a visitor in town, downloads nothing.)
+  if (!WORLD.lazy?.pending || !state.inv.sword) return
+  const { map, hero } = state
+  const here = `${map.id}|${hero.x >> 2}|${hero.y >> 2}`
+  if (here === lookedAt) return
+  lookedAt = here
+  if (!doorAhead(WORLD, map.id, hero) || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return
   const fetch = () => { void loadDungeons().catch(() => { /* the door asks again */ }) }
   if (window.requestIdleCallback) window.requestIdleCallback(fetch, { timeout: 2000 })
   else window.setTimeout(fetch, 300)
@@ -611,6 +620,9 @@ watch(dress16, () => {
   swapIcon.value = iconUrl('hud_swap')
 })
 
+/** Somebody's words are up, or the ending with its own (`engine/finale.ts`): A reads on, and nothing else is asked. */
+const inTalk = () => state.mode === 'dialog' || state.mode === 'finale'
+
 // ---- input -------------------------------------------------------------------
 
 const input: GameInput = createInput({
@@ -619,7 +631,7 @@ const input: GameInput = createInput({
   onTouch: () => { touchUI.value = true; resize() },
   idle: () => phase.value !== 'play',
   paused: () => paused.value || panel.value !== null,
-  dialog: () => state.mode === 'dialog',
+  dialog: () => inTalk(),
   onIdleTap: () => { if (ended()) keepExploring() },
   onKey: shellKey,
 })
@@ -722,6 +734,7 @@ function turnBack() {
 function flipCassette() {
   const to: ViewSide = state.view === 'iso' ? 'flat' : 'iso'
   if (!turnRule(to)) { turnRefuse(STAND_CLEAR, 'Stand clear'); return }
+  noteTurned(state)
   const now = performance.now()
   cn.press = 'gem'
   cn.pressAt = now
@@ -854,6 +867,11 @@ function warmBookArt() {
   const bump = () => { if (paused.value && menuPage.value === 'book') pausedDrawn = false }
   void loadDungeons().then(bump).catch(() => {})
   void import('./render/sideActors').then(sa => { sa.ensureSideActors(); bump() }).catch(() => {})
+}
+/** The MAP page draws a far land that has been walked into from the land itself: fetched when the page is opened. */
+function warmMap() {
+  if (!WORLD.lazy?.pending || !Object.entries(WORLD.atlas ?? {}).some(([id, o]) => o.far && state.flags[`seen:${id}`])) return
+  void loadDungeons().then(() => { if (paused.value && menuPage.value === 'map') pausedDrawn = false }).catch(() => {})
 }
 function sameBoxStyle(a: BoxStyle | null, b: BoxStyle | null): boolean {
   if (a === b) return true
@@ -1616,8 +1634,8 @@ function syncDeck() {
     if (hasSword.value && !rollIcon.value) rollIcon.value = rollIconUrl()
   }
   if (leaving.value !== (state.mode === 'exit')) leaving.value = state.mode === 'exit'
-  if (talking.value !== (state.mode === 'dialog')) {
-    talking.value = state.mode === 'dialog'
+  if (talking.value !== inTalk()) {
+    talking.value = inTalk()
     // The floating A (and B, swap) unmount under the finger; their pointerup never comes.
     if (talking.value) { releaseA(); releaseB(); cancelSwap() }
   }
@@ -1717,6 +1735,16 @@ function playTrack(t: TrackId | null) {
   if (unlocked) audio?.music(t)
 }
 
+let partsKey = ''
+/** The voices of the wood's song that are found (`music.ts`), told to the audio when they change. */
+function tuneParts() {
+  const on = partsHeard(WORLD, state)
+  const key = on.join()
+  if (key === partsKey || !audio) return
+  partsKey = key
+  audio.parts(on)
+}
+
 /** Browsers keep audio asleep until a key or tap; the first one wakes it and starts the music. */
 function onFirstGesture() {
   if (unlocked) return
@@ -1748,6 +1776,7 @@ function openPage(page: MenuPage) {
   menuPage.value = page
   if (page === 'items') itemCursor = cursorStart(state.inv)
   if (page === 'book') { bookPage.open(); warmBookArt() }
+  if (page === 'map') warmMap()
   if (page === 'log') logPage.open()
   if (page === 'keys') keysPage.open()
   pausedDrawn = false
@@ -1759,7 +1788,7 @@ function togglePause(page: MenuPage = 'items') {
   if (phase.value !== 'play') return
   // P or an Escape tap while asking "start over?" means no.
   if (confirmReset.value) { cancelReset(); return }
-  if (!paused.value) { menuPage.value = page; itemCursor = cursorStart(state.inv); bookPage.open(); logPage.open(); keysPage.open(); menuSeen = true; if (page === 'book') warmBookArt() }
+  if (!paused.value) { menuPage.value = page; itemCursor = cursorStart(state.inv); bookPage.open(); logPage.open(); keysPage.open(); menuSeen = true; if (page === 'book') warmBookArt(); if (page === 'map') warmMap() }
   paused.value = !paused.value
   pausedDrawn = false
   slowT = 0
@@ -1861,6 +1890,7 @@ const SFX: Partial<Record<GameEvent['type'], SfxName>> = {
   slip: 'slip',
   echo: 'echo', echoCut: 'echoCut', restock: 'plate',
   stomp: 'stomp',
+  wind: 'wind',
 }
 
 function handleEvents(events: GameEvent[]) {
@@ -1885,6 +1915,11 @@ function handleEvents(events: GameEvent[]) {
       case 'join': a?.jingle('friend'); save = true; break
       case 'wait': save = true; break
       case 'lever': save = true; break
+      // The wood's: a reel wound (or let out), a tape machine played through, the ending over.
+      case 'wound': a?.sfx(e.taut ? 'wound' : 'tapeOut'); save = true; break
+      case 'deck': a?.sfx('deck'); break
+      case 'sound': a?.sfx(e.name); break
+      case 'finale': if (e.picture === null) { a?.jingle('fanfare'); save = true } break
       case 'collect': a?.sfx(e.kind === 'heart' ? 'heart' : e.kind === 'key' ? 'key' : 'coin'); break
       case 'chest': a?.sfx('chest'); break
       case 'itemGet':
@@ -2049,7 +2084,7 @@ function frame(nowMs: number) {
   // The controls turn with the picture: up on the stick is up on the screen in every view.
   const raw = input.read()
   // Not in a dialog: there a direction picks YES or NO by its sign, whichever way the picture faces.
-  const turn = state.mode === 'dialog' ? 0 : renderer.viewState().turn
+  const turn = inTalk() ? 0 : renderer.viewState().turn
   const inp = turn ? { ...raw, move: turnMove(raw.move, turn) } : raw
   if (!moved && (inp.move.x !== 0 || inp.move.y !== 0)) { moved = true; emit('moved') }
   // What the screen shows, so the woods' foes come and go past its edge (the turned view shows a diamond of the ground).
@@ -2059,7 +2094,9 @@ function frame(nowMs: number) {
   purse.step(state.inv, state.flags)
   renderer.onEvents(events)
   handleEvents(events)
-  if (state.map.id !== fitMap) { fitView(); lookAhead(state.map.id) }
+  if (state.map.id !== fitMap) fitView()
+  lookAhead()
+  tuneParts()
   // Asked again now the hero has moved, before the picture does: a turn they have walked into is taken back while it
   // is still short of its half, so the dress never crosses over for a turn that will not happen.
   stepRule(renderer.viewState())
