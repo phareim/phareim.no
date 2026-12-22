@@ -123,7 +123,7 @@ export function plantAt(wood: Wood, look: ForestLook, col: number, row: number, 
     ['round', g.round], ['moon', g.moon * moony], ['spruce', g.spruce * sprucy], ['birch', g.birch * birchy],
     ['flame', g.flame], ['bare', g.bare], ['ember', g.ember], ['reel', g.reel],
   ], rnd(col, row, 8))
-  const size = inner ? 2 : Math.min(behind, rnd(col, row, 9) < 0.42 ? 2 : 1)
+  const size = inner && deep >= 30 ? 2 : Math.min(behind, rnd(col, row, 9) < 0.42 ? 2 : 1)
   return { art: book.tree(inner && deep >= 30 && kind !== 'flame' ? 'spruce' : kind, size, rnd(col, row, 10)), x, z, sway: kind === 'birch' ? 0.05 : 0.035, low: false }
 }
 

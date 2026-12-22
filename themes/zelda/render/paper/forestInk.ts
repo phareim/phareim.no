@@ -250,7 +250,7 @@ export function forestPalette(look: ForestLook): Uint8Array {
     const c = rgb(hex)
     put(0, n, c)
     // Under the tube the card goes to indigo by how bright it was; what glows keeps its hue.
-    const dusk = mix(mix(INDIGO_D, INDIGO_L, Math.min(1, lum(c) * 1.15)), c, 0.16)
+    const dusk = mix(mix(INDIGO_D, INDIGO_L, Math.min(1, lum(c) ** 0.8 * 1.35)), c, 0.18)
     put(1, n, burn ? mix(dusk, burn, 0.5) : light > 0.3 ? c : dusk)
     put(2, n, white)
     put(3, n, mix(BLACK, c, light))
