@@ -2,10 +2,11 @@
  * How the Paperwood's inks (`inks.ts`) come to the stage: the stage's own craft-paper shader reading ink numbers and a
  * palette, as the woods do (`../../forestMaterial.ts`), in two forms.
  *
- * - `ground`: `PaperMapAtlas`'s ground quads. The ink is looked up by where on the map a pixel is. What the game paints
+ * - `ground`: `PaperMapAtlas`'s ground quads (`two`: a second picture under the first, for Side B). The ink is looked up by where on the map a pixel is. What the game paints
  *   on the floor (a foe's word, the echo's ring, an exit) goes on the atlas's canvas as everywhere: where the canvas is
  *   no longer the colour this ink has there, the canvas is right.
- * - `card`: the landmarks (`cards.ts`). `aCard`: how unprinted (0..1), how dark, how far it sways, its phase. A card
+ * - `card`: the landmarks (`cards.ts`). `aCard`: how unprinted (0..1), how dark (and 2 or 4 over that when it is there
+ *   on one side only), how far it sways, its phase. A card
  *   between the camera and the hero opens round him, in printer's dots: nothing here ever hides him.
  *
  * An ink whose palette alpha is 0 is a hole on that side of the tape; turning the tape opens it dot by dot.
@@ -78,10 +79,10 @@ function bytesTexture(bytes: Uint8Array, w: number, h: number, rgba: boolean): T
   return t
 }
 
-export function createPwMaterials(palette: Uint8Array, atlas: { ink: Uint8Array; w: number; h: number }, ground: { ink: Uint8Array; w: number; h: number; canvas: THREE.Texture } | null): PwMaterials {
+export function createPwMaterials(palette: Uint8Array, atlas: { ink: Uint8Array; w: number; h: number }, ground: { ink: Uint8Array; w: number; h: number; two?: boolean; canvas: THREE.Texture } | null): PwMaterials {
   const pal = bytesTexture(palette, PW_INKS, PW_ROWS, true)
   const cards = bytesTexture(atlas.ink, atlas.w, atlas.h, false)
-  const floor = ground ? bytesTexture(ground.ink, ground.w, ground.h, false) : null
+  const floor = ground ? bytesTexture(ground.ink, ground.w, ground.h * (ground.two ? 2 : 1), false) : null
   const hero = new THREE.Vector3(0, -99, 0)
   const uPalette = { value: pal }
   const uCards = { value: cards }
@@ -100,27 +101,28 @@ export function createPwMaterials(palette: Uint8Array, atlas: { ink: Uint8Array;
     return m
   }
 
-  const groundMat = lit(createPaperSurfaceMaterial({ map: ground?.canvas ?? null, fibreScale: 2.8, fibreStrength: 0.8, cutEdge: 0.12, foldCrease: 0.12, crtEmissive: 0.5 }), 'pw-ground-v1', (shader) => {
+  const groundMat = lit(createPaperSurfaceMaterial({ map: ground?.canvas ?? null, fibreScale: 2.8, fibreStrength: 0.8, cutEdge: 0.12, foldCrease: 0.12, crtEmissive: 0.5 }), `pw-ground-v2-${ground?.two ? 2 : 1}`, (shader) => {
     shader.uniforms.uPwFloor = { value: floor }
     shader.vertexShader = `varying vec3 vPwAt;\n${shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvPwAt = (modelMatrix * vec4(transformed, 1.0)).xyz;')}`
-    shader.fragmentShader = `uniform highp sampler2D uPwFloor;\nuniform sampler2D uPwPalette;\nvarying vec3 vPwAt;\n${DOTS}${shader.fragmentShader
+    shader.fragmentShader = `#define PW_SIDES ${ground?.two ? 2 : 1}\nuniform highp sampler2D uPwFloor;\nuniform sampler2D uPwPalette;\nvarying vec3 vPwAt;\n${DOTS}${shader.fragmentShader
       .replace('#include <map_fragment>', /* glsl */ `
-ivec2 pwSize = textureSize(uPwFloor, 0);
+ivec2 pwSize = textureSize(uPwFloor, 0) / ivec2(1, PW_SIDES);
 ivec2 pwPx = clamp(ivec2(floor(vPwAt.xz * 16.0)), ivec2(0), pwSize - 1);
 int pwRaw = int(texelFetch(uPwFloor, pwPx, 0).r * 255.0 + 0.5);
 bool pwBare = pwRaw > 127;
 int pwInk = pwRaw & 127;
 vec2 pwTexel = vec2(pwPx);
+if (PW_SIDES > 1 && uSideBMix > pwDots(pwTexel) * 0.98 + 0.01) pwInk = int(texelFetch(uPwFloor, pwPx + ivec2(0, pwSize.y), 0).r * 255.0 + 0.5);
 float pwTint = 1.0;
 ${COLOUR}
 vec4 pwLaid = texelFetch(map, ivec2(pwPx.x, pwSize.y - 1 - pwPx.y), 0);
-vec3 pwWas = texelFetch(uPwPalette, ivec2(pwInk, pwBare ? 2 : 5), 0).rgb;
+vec3 pwWas = texelFetch(uPwPalette, ivec2(pwRaw & 127, pwBare ? 2 : 5), 0).rgb;
 if (pwLaid.a > 0.5 && any(greaterThan(abs(pwLaid.rgb - pwWas), vec3(0.012)))) { diffuseColor.rgb = pwLaid.rgb; pwGlow = pwLaid.rgb * 0.35; }
 `)
       .replace('#include <emissivemap_fragment>', LIGHT)}`
   })
 
-  const card = lit(createPaperSurfaceMaterial({ side: THREE.DoubleSide, fibreScale: 2.4, fibreStrength: 0.7, cutEdge: 0.12, foldCrease: 0.1, crtEmissive: 0.6 }), 'pw-card-v1', (shader) => {
+  const card = lit(createPaperSurfaceMaterial({ side: THREE.DoubleSide, fibreScale: 2.4, fibreStrength: 0.7, cutEdge: 0.12, foldCrease: 0.1, crtEmissive: 0.6 }), 'pw-card-v2', (shader) => {
     shader.uniforms.uPwCards = uCards
     shader.uniforms.uPwHero = uHero
     shader.vertexShader = SWAY_HEAD + shader.vertexShader.replace('#include <begin_vertex>', SWAY).replace('#include <project_vertex>', SWAY_END)
@@ -129,6 +131,8 @@ if (pwLaid.a > 0.5 && any(greaterThan(abs(pwLaid.rgb - pwWas), vec3(0.012)))) { 
 int pwInk = int(texelFetch(uPwCards, ivec2(floor(vPwUv)), 0).r * 255.0 + 0.5);
 if (pwInk == 0) discard;
 vec2 pwTexel = floor(vPwUv);
+float pwSide = floor(vPwCard.y * 0.5 + 0.001);
+if (pwSide > 0.5 && (pwSide > 1.5 ? uSideBMix : 1.0 - uSideBMix) < pwDots(pwTexel) * 0.98 + 0.01) discard;
 if (vPwAt.z > uPwHero.z + 0.35 && vPwAt.y > 0.3) {
   // Tiles, on the screen, from the hero's middle to here.
   vec2 pwOff = (vPwClip.xy / vPwClip.w - vPwHero.xy / vPwHero.w) * vPwHero.w / vPwHero.z;
@@ -136,7 +140,7 @@ if (vPwAt.z > uPwHero.z + 0.35 && vPwAt.y > 0.3) {
   if (smoothstep(1.75, 1.05, length(pwOff)) > pwDots(floor(gl_FragCoord.xy / 3.0))) discard;
 }
 bool pwBare = smoothstep(0.34, 0.66, vPwCard.x) > pwDots(pwTexel);
-float pwTint = vPwCard.y;
+float pwTint = vPwCard.y - pwSide * 2.0;
 ${COLOUR}
 `.replace('PW_ACROSS', 'vPwAcross'))
       .replace('#include <emissivemap_fragment>', LIGHT)}`
@@ -146,13 +150,17 @@ ${COLOUR}
   })
 
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide })
-  depth.customProgramCacheKey = () => 'pw-card-depth-v1'
+  depth.customProgramCacheKey = () => 'pw-card-depth-v2'
   depth.onBeforeCompile = (shader) => {
     shader.uniforms.uPwCards = uCards
     shader.uniforms.uStopTime = PAPER_UNIFORMS.uStopTime
+    shader.uniforms.uSideBMix = PAPER_UNIFORMS.uSideBMix
     shader.uniforms.uPwHero = uHero
     shader.vertexShader = `uniform float uStopTime;\n${SWAY_HEAD}${shader.vertexShader.replace('#include <begin_vertex>', SWAY)}`
-    shader.fragmentShader = `uniform highp sampler2D uPwCards;\nvarying vec2 vPwUv;\n${shader.fragmentShader.replace('#include <map_fragment>', 'if (texelFetch(uPwCards, ivec2(floor(vPwUv)), 0).r < 0.002) discard;')}`
+    shader.fragmentShader = `uniform highp sampler2D uPwCards;\nuniform float uSideBMix;\nvarying vec2 vPwUv;\nvarying vec2 vPwCard;\n${shader.fragmentShader.replace('#include <map_fragment>', /* glsl */ `
+if (texelFetch(uPwCards, ivec2(floor(vPwUv)), 0).r < 0.002) discard;
+if (vPwCard.y > 1.9 && (vPwCard.y > 3.9) != (uSideBMix > 0.5)) discard;
+`)}`
   }
 
   return {

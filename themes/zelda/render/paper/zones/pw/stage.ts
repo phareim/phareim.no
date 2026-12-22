@@ -23,7 +23,7 @@ export interface PwStage { mats: PwMaterials; meshes: Map<string, THREE.Mesh> }
 export function mountPw(ctx: ZoneBuildContext, cards: Cards, ground: Ground | null): PwStage {
   const base = pwPalette()
   const now = base.slice()
-  const mats = createPwMaterials(now, cards.atlas, ground && { ink: ground.ink, w: ground.w, h: ground.h, canvas: ctx.atlas.groundTexture })
+  const mats = createPwMaterials(now, cards.atlas, ground && { ink: ground.both ?? ground.ink, w: ground.w, h: ground.h, two: !!ground.both, canvas: ctx.atlas.groundTexture })
   ctx.trackDisposable(mats)
   const s = ctx.state
 

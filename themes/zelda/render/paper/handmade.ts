@@ -9,8 +9,11 @@ export interface Handmade {
   houses?: true
   /** Roads lie level with the ground (their edge is drawn, not cut). */
   level?: true
+  /** Its walls are built by the zone. */
+  walls?: true
 }
 
 export const HANDMADE: Readonly<Record<string, Handmade>> = {
   paperwood: { tiles: 'IZ', houses: true, level: true },
+  bindery: { tiles: '[noMS', walls: true, level: true },
 }

@@ -6,16 +6,16 @@
  * Whatever stands, stands on tiles nobody can walk on, and opens round the hero when he goes behind it.
  */
 import { UNPRINTED } from '../forest'
+import { buildRoom } from './pw/bindery'
 import { Cards } from './pw/cards'
 import { readGround } from './pw/ground'
 import { buildHouse } from './pw/house'
+import { readRoom } from './pw/room'
 import { mountPw } from './pw/stage'
 import { buildTapes } from './pw/tapes'
 import { buildWindow, UNDER } from './pw/window'
 import { buildLandmarks } from './pw/wood'
-import type { ZoneBuildContext, ZoneKit, ZonePropModule } from './types'
-
-const WALL_Y = 1.48
+import type { ZoneBuildContext, ZonePropModule } from './types'
 
 function buildWood(ctx: ZoneBuildContext) {
   const unprinted = UNPRINTED.paperwood!
@@ -35,15 +35,18 @@ function buildWood(ctx: ZoneBuildContext) {
   })
 }
 
-function buildBindery(ctx: ZoneBuildContext, kit: ZoneKit) {
-  for (const x of [0.55, ctx.cols - 0.55]) kit.addTissueLamp({ x, z: 0.55, y: WALL_Y, height: 0.5, radius: 0.2, color: '#ffb45c', pole: false, lightRadius: 4, lightAlpha: 0.6 })
+function buildBindery(ctx: ZoneBuildContext) {
+  const cards = new Cards(ctx.groundY, () => 0)
+  const room = buildRoom(ctx, cards)
+  const { meshes } = mountPw(ctx, cards, readRoom(ctx.cols, ctx.rows))
+  ctx.addAnimator(() => room.show(meshes))
 }
 
 export const paperwoodZone: ZonePropModule = {
   id: 'paperwood',
   matches: mapId => mapId === 'paperwood' || mapId === 'bindery',
-  build(ctx, kit) {
-    if (ctx.mapId === 'bindery') buildBindery(ctx, kit)
+  build(ctx) {
+    if (ctx.mapId === 'bindery') buildBindery(ctx)
     else buildWood(ctx)
   },
 }

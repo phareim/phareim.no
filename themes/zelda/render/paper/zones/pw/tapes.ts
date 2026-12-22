@@ -64,12 +64,12 @@ export function buildTapes(ctx: ZoneBuildContext, cards: Cards): TapeStage {
   // The left run: it went with a bang once. Two ends, curled up like shavings.
   const torn = length(40, 40, false)
   for (let x = 0; x < 40; x++) { const y = Math.round(33 + Math.sin(x * 1.3) * 3 + Math.sin(x * 0.41) * 3); torn.rect(x, y, 1, 40, 0) }
-  for (const [x, z, way] of [[11.6, 39.1, 1], [8.6, 42, -1]] as const) {
+  for (const [x, z, way] of [[13.5, 39.1, 1], [6.8, 42, -1]] as const) {
     let y = 0.06
     let at = z
     let a = 0
     const pts = Array.from({ length: 11 }, (_, i) => {
-      const p = { x: x + i * 0.03 * way, y, z: at, roll: 0.05 * way, wide: 2.2 }
+      const p = { x: x + i * 0.03 * way, y, z: at, roll: 0.05 * way, wide: 1.5 }
       a += 0.13 + i * 0.045
       at += Math.cos(a) * 0.19 * way
       y += Math.sin(a) * 0.19

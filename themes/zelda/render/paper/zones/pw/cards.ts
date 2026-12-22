@@ -112,7 +112,13 @@ export interface StandOpts {
   /** Stand straight up instead of leaning back. */
   upright?: boolean
   flip?: boolean
+  side?: Side
+  chunk?: string
 }
+
+/** There on one side of the tape only: it goes dot by dot as the tape turns. */
+export type Side = 'A' | 'B'
+const ONLY = { A: 2, B: 4 } as const
 
 const ATLAS_W = 1024
 
@@ -145,7 +151,7 @@ export class Cards {
   }
 
   /** Any four corners: top left, bottom left, bottom right, top right. `chunk` names a mesh of its own. */
-  quad(a: Art, tl: P3, bl: P3, br: P3, tr: P3, o: { tint?: number; bare?: number; sway?: number; swayFoot?: number; phase?: number; chunk?: string; flip?: boolean; crop?: readonly [number, number, number, number] } = {}): void {
+  quad(a: Art, tl: P3, bl: P3, br: P3, tr: P3, o: { tint?: number; bare?: number; sway?: number; swayFoot?: number; phase?: number; chunk?: string; flip?: boolean; side?: Side; crop?: readonly [number, number, number, number] } = {}): void {
     const s = this.slot(a)
     const cx = (tl[0] + br[0]) / 2
     const cz = (tl[2] + br[2]) / 2
@@ -165,7 +171,7 @@ export class Cards {
     const [ua, ub] = o.flip ? [s.u + x1, s.u + x0] : [s.u + x0, s.u + x1]
     c.uv.push(ua, s.v + y0, ua, s.v + y1, ub, s.v + y1, ub, s.v + y0)
     const bare = o.bare ?? this.bareAt(cx, cz)
-    for (let k = 0; k < 4; k++) { c.norm.push(nx, ny, nz); c.at.push(bare, o.tint ?? 1, k === 0 || k === 3 ? o.sway ?? 0 : o.swayFoot ?? 0, o.phase ?? 0) }
+    for (let k = 0; k < 4; k++) { c.norm.push(nx, ny, nz); c.at.push(bare, (o.tint ?? 1) + (o.side ? ONLY[o.side] : 0), k === 0 || k === 3 ? o.sway ?? 0 : o.swayFoot ?? 0, o.phase ?? 0) }
     c.idx.push(i, i + 1, i + 2, i, i + 2, i + 3)
   }
 
@@ -181,12 +187,12 @@ export class Cards {
       const z = o.z - k * 0.07
       const y = foot + k * 0.012
       this.quad(a, [o.x - wide / 2, y + high * up, z - high * lean], [o.x - wide / 2, y, z], [o.x + wide / 2, y, z], [o.x + wide / 2, y + high * up, z - high * lean],
-        { tint: (o.tint ?? 1) * (k ? 0.5 : 1), sway: o.sway, phase: o.x * 0.37, bare: o.bare, flip: o.flip })
+        { tint: (o.tint ?? 1) * (k ? 0.5 : 1), sway: o.sway, phase: o.x * 0.37, bare: o.bare, flip: o.flip, side: o.side, chunk: o.chunk })
     }
   }
 
   /** Lay a picture down, its top to the north, `y` over the ground, with `thick` of card under it. */
-  lay(a: Art, o: { x: number; z: number; y?: number; thick?: number; scale?: number; bare?: number; tint?: number; chunk?: string; steps?: number }): void {
+  lay(a: Art, o: { x: number; z: number; y?: number; thick?: number; scale?: number; bare?: number; tint?: number; chunk?: string; steps?: number; side?: Side }): void {
     const per = o.scale ?? PX
     const w = a.w / per / 2
     const h = a.h / per / 2
@@ -195,7 +201,7 @@ export class Cards {
     for (let k = steps; k >= 0; k--) {
       const yy = y - (k / Math.max(1, steps)) * (o.thick ?? 0)
       if (k && !o.thick) continue
-      this.quad(a, [o.x - w, yy, o.z - h], [o.x - w, yy, o.z + h], [o.x + w, yy, o.z + h], [o.x + w, yy, o.z - h], { tint: (o.tint ?? 1) * (k ? 0.55 : 1), bare: o.bare, chunk: o.chunk })
+      this.quad(a, [o.x - w, yy, o.z - h], [o.x - w, yy, o.z + h], [o.x + w, yy, o.z + h], [o.x + w, yy, o.z - h], { tint: (o.tint ?? 1) * (k ? 0.55 : 1), bare: o.bare, chunk: o.chunk, side: o.side })
     }
   }
 

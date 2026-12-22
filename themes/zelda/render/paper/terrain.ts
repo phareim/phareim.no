@@ -1222,6 +1222,8 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     wallTrimMeshes = clearMeshes(wallTrimMeshes, reliefRoot)
     wallTapeMeshes = clearMeshes(wallTapeMeshes, reliefRoot)
 
+    if (HANDMADE[a.mapId]?.walls) return
+
     const m = s.map
     const cols = a.cols
     const rows = a.rows

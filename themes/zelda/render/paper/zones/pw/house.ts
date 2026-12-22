@@ -14,7 +14,7 @@ const EAVE = 1.62
 const RIDGE = { y: 3.5, z: 25.1 } as const
 
 /** Marbling, as a binder does it: drops of colour on size, drawn through with a comb. */
-function marbled(w: number, h: number): Art {
+export function marbled(w: number, h: number): Art {
   const a = new Art(w, h)
   a.fill(() => true, (x, y) => {
     const comb = Math.sin(x * 0.44) * 5.2

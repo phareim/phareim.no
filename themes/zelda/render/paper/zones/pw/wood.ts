@@ -184,7 +184,7 @@ export function buildLandmarks(ctx: ZoneBuildContext, cards: Cards, ground: Grou
   cards.lay(cap, { x: 61, z: 5, y: 1.8, thick: 0.2 })
   cards.lay(cap, { x: 61, z: 5, y: 0.75, thick: 0.15 })
 
-  // ---- THE LEADER: where the print begins stands what printed it, its four colours still wet.
+  // ---- THE LEADER: where the print begins stands what printed it, its four colours still wet. (Then it had not been put down here yet, and the crew stood where it lies.)
   const roll = new Art(72, 24)
   roll.rect(2, 2, 68, 20, I.vi1).over(() => true, (x, y) => {
     const ramp = [RAMP.violet, RAMP.red, RAMP.orange, RAMP.green][Math.min(3, Math.floor((x - 2) / 17))]!
@@ -193,8 +193,8 @@ export function buildLandmarks(ctx: ZoneBuildContext, cards: Cards, ground: Grou
   const fork = new Art(80, 62)
   fork.line(3, 60, 3, 36, I.st3, 4).line(3, 36, 40, 28, I.st3, 4).line(77, 60, 77, 36, I.st2, 4).line(77, 36, 40, 28, I.st2, 4)
   fork.disc(40, 5, 6, I.kr2).rect(35, 4, 10, 26, I.kr2).over((x, y) => x > 33 && x < 47 && y < 26, (x, y) => tone(RAMP.kraft, 0.95 - Math.abs(x - 38) * 0.12, x | 0, y | 0)).rect(34, 24, 12, 4, I.st4).cut()
-  cards.stand(fork, { x: 79, z: 57.4, bare: 0 })
-  cards.stand(roll, { x: 79, z: 57.8, thick: 3, bare: 0 })
+  cards.stand(fork, { x: 79, z: 57.4, bare: 0, side: 'A' })
+  cards.stand(roll, { x: 79, z: 57.8, thick: 3, bare: 0, side: 'A' })
 
   // ---- THE RUN-OUT: here somebody cut it.
   const blade = (m: number) => {

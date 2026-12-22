@@ -68,6 +68,8 @@ export interface Ground {
   readonly w: number
   readonly h: number
   readonly ink: Uint8Array
+  /** `ink` and after it another picture as large, for Side B; `ink` is a view of its first half. */
+  both?: Uint8Array
   /** What lies at (x, y), tiles, of what a plant or a leaf asks about. */
   on(x: number, y: number): 'label' | 'steel' | 'tape' | 'hub' | 'paper'
   /** Draw the tiles from (x0, y0) up to (x1, y1) into `ink`. */
