@@ -1495,7 +1495,7 @@ function writeReturn(map: string, entry: string) {
   try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ map, entry })) } catch { /* private mode: start at the plaza next time */ }
 }
 
-/** Whether this tab was out in the frontier when it last saved (or began). */
+/** Whether this tab was out of town when it last saved (or began). */
 function readOut(): boolean {
   try { return sessionStorage.getItem(OUT_KEY) === '1' } catch { return false }
 }
@@ -2245,8 +2245,8 @@ onMounted(() => {
   // In development the dungeons are fetched at once, so a script that jumps into one finds it there; `?lazy=1`
   // leaves them to come as they do on the site.
   if (import.meta.dev && new URLSearchParams(location.search).get('lazy') !== '1') void loadDungeons().catch(() => {})
-  // Start at once on this browser's save; the profile's copy may replace it in a moment. A reload out in the
-  // frontier continues at the save's continue point there; anything else starts in front of the exit last used, or in town.
+  // Start at once on this browser's save; the profile's copy may replace it in a moment. A reload out of
+  // town continues at the save's continue point there; anything else starts in front of the exit last used, or in town.
   // (Only a reload inside a dungeon waits: for its chunk.)
   const back = readReturn()
   const out = readOut()

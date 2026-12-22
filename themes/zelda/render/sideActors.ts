@@ -1,15 +1,15 @@
 /**
  * High-resolution (2×, 32 px/tile) Die-Cut Cardstock Puppet Standee art for the 2D side-view engine
- * (`side.ts`, `renderer.ts`, `actthreePaint.ts`, `lateshowPaint.ts`, `bookPage.ts`).
+ * (`side.ts`, `renderer.ts`, `bookPage.ts`).
  *
- * Zero dependency on `render/iso/*`: renders the hero, blades, foes, NPCs and bosses directly from the
+ * Renders the hero, blades, foes, NPCs and bosses directly from the
  * authentic 8-bit classic sprite tables (`sprites.ts`, `sheet.ts`, `heroFrames.ts`, `heroLook.ts`)
  * upscaled via crisp EPX (`scale2x`) and mounted onto physical die-cut cardstock standees with:
  *   - Crisp 1–2 px warm cream scissor-cut paper border (`#faf0dc`)
  *   - Subtle dark kraft paper thickness edge (`#3a2a1d`) along the bottom-right rim
  *   - Strict per-canvas `WeakMap` / bounded caching (zero per-frame allocations or `getImageData`!)
  */
-import { copySprite, echoSprite, hasSprite, makeCanvas, sprite, spriteT, type SpriteTag } from './sheet'
+import { hasSprite, makeCanvas, sprite, spriteT } from './sheet'
 
 type Canvas = HTMLCanvasElement
 
@@ -218,7 +218,7 @@ export function cutoutCard2x(
     }
   }
 
-  // Pure tinted silhouette mode (used for Weaver gold outline & bestiary shadow): matches exact padded bounds!
+  // Pure tinted silhouette mode (the Monster Book's shadow of a foe not met): matches exact padded bounds!
   if (tint) {
     const [tr, tg, tb] = parseHexRgb(tint)
     for (let i = 0; i < ow * oh; i++) {
@@ -354,19 +354,13 @@ export function sideHeroPic(name: string, flip: boolean, ladder: boolean, flash 
  * Crisp 2× die-cut sword blade picture for side-view swings, charges and spin attacks,
  * built directly from the classic `sword_*` / `sword2_*` sprites in `sheet.ts`.
  */
-export function sideBladePic(tag: SpriteTag): SidePic | null {
-  if (!hasSprite(tag.name)) return null
-  const raw = tag.echo
-    ? echoSprite(tag.name, tag.flip, !!tag.flipV)
-    : tag.copy
-      ? copySprite(tag.name, tag.flip)
-      : spriteT(tag.name, tag.flip, !!tag.flipV)
-  const c2 = scale2x(raw)
+export function sideBladePic(name: string, flip: boolean, flipV: boolean): SidePic | null {
+  if (!hasSprite(name)) return null
+  const c2 = scale2x(spriteT(name, flip, flipV))
   return cutoutCard2x(c2, {
     border: 1,
     pad: BLADE_PAD,
     centerAnchor: true,
-    tint: tag.color,
   })
 }
 

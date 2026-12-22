@@ -2,7 +2,7 @@
 import { onSpritesAdded, PAL, SPRITES } from './sprites'
 import { heroColorsKey, heroPalette } from './heroColors'
 import { heroFrames } from './heroFrames'
-import { DRAWN_LOOK, heroLookKey, lookFromColors, lookPalette, type HeroLook } from './heroLook'
+import { heroLookKey, lookPalette, type HeroLook } from './heroLook'
 import type { HeroColors } from '../../miniworld/types'
 
 type Canvas = HTMLCanvasElement
@@ -22,20 +22,6 @@ let overrides: Record<string, readonly string[]> = {}
 let asked: Record<string, readonly string[]> = {}
 /** Bumped whenever the studio's rows change, so whatever was made from rows can tell it is stale. */
 let revision = 0
-
-/**
- * Which sprite a canvas is (its name, whether it is mirrored, and the colour of a silhouette). A view that draws
- * people in art of its own (the isometric view's figures, `iso/folk.ts`) tells by this what the classic painter
- * meant to draw, without the painter knowing.
- */
-export interface SpriteTag {
-  name: string; flip: boolean; color?: string; flipV?: boolean
-  /** Painted in the echo's two tones (`echoSprite`). */
-  echo?: boolean
-  /** Painted in the Parrot copy's two pink tones (`copySprite`). */
-  copy?: boolean
-}
-const tags = new WeakMap<object, SpriteTag>()
 
 /** Only `hero_*` canvases are rebuilt; everything else keeps its cache. */
 function dressHero(): void {
@@ -57,11 +43,6 @@ export function setHeroColors(colors: HeroColors | null): void {
 export function setHeroLook(look: HeroLook | null): void {
   heroLook = look
   dressHero()
-}
-
-/** What the hero wears, as a look: the booth's, else a made figure's colours on the drawn shape, else the drawn hero. */
-export function heroStyle(): HeroLook {
-  return heroLook ?? (heroColors ? lookFromColors(heroColors) : DRAWN_LOOK)
 }
 
 function makeCanvas(w: number, h: number): Canvas {
@@ -117,7 +98,6 @@ export function sprite(name: string, flip = false): Canvas {
     g.drawImage(src, 0, 0)
   }
   cache.set(key, c)
-  tags.set(c, { name, flip })
   return c
 }
 
@@ -134,7 +114,6 @@ export function spriteT(name: string, fh: boolean, fv: boolean): Canvas {
   g.scale(1, -1)
   g.drawImage(src, 0, 0)
   cache.set(key, c)
-  tags.set(c, { name, flip: fh, flipV: true })
   return c
 }
 
@@ -151,18 +130,14 @@ export function silhouette(name: string, color: string, flip = false): Canvas {
   g.fillStyle = color
   g.fillRect(0, 0, c.width, c.height)
   tinted.set(key, c)
-  tags.set(c, { name, flip, color })
   return c
 }
 
 /** The echo's two tones of cyan: the sprite's light pixels and its dark ones. */
-export const ECHO_TONES = { light: [0xc4, 0xfb, 0xff], dark: [0x22, 0xb4, 0xd8] } as const
-
-/** The tones of the Stochastic Parrot's still copy: its own pink. */
-export const COPY_TONES = { light: [0xff, 0xc2, 0xe6], dark: [0xff, 0x2f, 0xa0] } as const
+const ECHO_TONES = { light: [0xc4, 0xfb, 0xff], dark: [0x22, 0xb4, 0xd8] } as const
 
 /** A canvas in two tones (the echo's cyan): every pixel the light or the dark one by how bright it was; its alpha as it was. */
-export function echoTones(src: Canvas, tones: { light: readonly number[]; dark: readonly number[] } = ECHO_TONES): Canvas {
+function echoTones(src: Canvas): Canvas {
   const c = makeCanvas(src.width, src.height)
   const g = c.getContext('2d')!
   g.drawImage(src, 0, 0)
@@ -170,7 +145,7 @@ export function echoTones(src: Canvas, tones: { light: readonly number[]; dark: 
   const d = img.data
   for (let i = 0; i < d.length; i += 4) {
     if (!d[i + 3]) continue
-    const tone = d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11 > 105 ? tones.light : tones.dark
+    const tone = d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11 > 105 ? ECHO_TONES.light : ECHO_TONES.dark
     d[i] = tone[0]!
     d[i + 1] = tone[1]!
     d[i + 2] = tone[2]!
@@ -186,19 +161,6 @@ export function echoSprite(name: string, flip = false, flipV = false): Canvas {
   if (c) return c
   c = echoTones(spriteT(name, flip, flipV))
   tinted.set(key, c)
-  tags.set(c, { name, flip, echo: true, ...(flipV ? { flipV } : {}) })
-  return c
-}
-
-/** A sprite in the pink of the Parrot's copy. */
-export function copySprite(name: string, flip = false): Canvas {
-  const key = `${name}|${flip ? 'f' : ''}|copy`
-  let c = tinted.get(key)
-  if (!c) {
-    c = echoTones(sprite(name, flip), COPY_TONES)
-    tinted.set(key, c)
-    tags.set(c, { name, flip, copy: true })
-  }
   return c
 }
 

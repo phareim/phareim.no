@@ -571,7 +571,7 @@ function stairs(kind: MapKind, g: G, px: number, py: number) {
   r(g, '#3ff0ff', px + 1, py + 1, 14, 1)
 }
 
-function pillar(kind: MapKind, g: G, px: number, py: number, look?: string) {
+function pillar(kind: MapKind, g: G, px: number, py: number) {
   r(g, 'rgba(0,0,0,0.35)', px + 2, py + 12, 13, 4)
   const L = kind === 'overworld' ? OW.stoneL : DG.faceL
   const M = kind === 'overworld' ? OW.stone : DG.face
@@ -581,11 +581,11 @@ function pillar(kind: MapKind, g: G, px: number, py: number, look?: string) {
   r(g, L, px + 3, py + 1, 2, 14)
   r(g, L, px + 2, py, 12, 2)
   r(g, D, px + 2, py + 13, 12, 3)
-  if (kind !== 'overworld' && look !== 'dune') {
+  if (kind !== 'overworld') {
     r(g, '#ff2fa0', px + 3, py + 6, 10, 1)
   } else {
-    // Plain stone outdoors and in Examination: a carved stone bevel instead of neon.
-    r(g, kind === 'overworld' ? '#7d739e' : L, px + 3, py + 5, 9, 1)
+    // Plain stone outdoors: a carved stone bevel instead of neon.
+    r(g, '#7d739e', px + 3, py + 5, 9, 1)
     r(g, D, px + 3, py + 6, 9, 1)
   }
 }
@@ -795,7 +795,7 @@ function paintObject(kind: MapKind, g: G, t: TileChar, px: number, py: number, t
       break
     case 'D': if (kind === 'overworld' && isBuilding(at(0, -1))) doorway(kind, g, px, py, at); else if (kind !== 'overworld') doorway(kind, g, px, py, at); break
     case '>': stairs(kind, g, px, py); break
-    case 'I': pillar(kind, g, px, py, look); break
+    case 'I': pillar(kind, g, px, py); break
     case 'n': counter(g, px, py, at); break
     case 'q': backBar(g, px, py, tx, ty); break
     case 'L': lockedDoor(g, px, py, false); break

@@ -1039,7 +1039,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   function blit(g: G, name: string, fh: boolean, fv: boolean, x: number, y: number) {
     if (sideHiRes) {
-      const bp = sideBladePic({ name, flip: fh, flipV: fv })
+      const bp = sideBladePic(name, fh, fv)
       if (bp) {
         const w = bp.c.width / 2
         const h = bp.c.height / 2

@@ -60,7 +60,6 @@ const COL_MASKING_TAPE_EDGE = new THREE.Color('#dbc693')
 const COL_BRASS_BRAD = new THREE.Color('#e0b44c')
 const COL_BRASS_RIM = new THREE.Color('#b4862c')
 const COL_PAPER_WALL_CAP = new THREE.Color('#271c44')
-const COL_PAPER_WALL_CAP_DUNE = new THREE.Color('#5a3e28')
 const COL_PAPER_WALL_CAP_LAB = new THREE.Color('#182038')
 const COL_PIER_WOOD = new THREE.Color('#5a3040')
 const COL_PIT_WALL = new THREE.Color('#1a1230')
@@ -1223,9 +1222,8 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     const fullH = isInterior ? 1.48 : 1.16
     const cutawayH = 0.24
     const capCol =
-      a.look === 'dune' ? COL_PAPER_WALL_CAP_DUNE
-        : a.look === 'lab' ? COL_PAPER_WALL_CAP_LAB
-          : COL_PAPER_WALL_CAP
+      a.look === 'lab' ? COL_PAPER_WALL_CAP_LAB
+        : COL_PAPER_WALL_CAP
 
     const zSouth = isDungeon ? s.zone.y + s.zone.h - 1 : -1
 

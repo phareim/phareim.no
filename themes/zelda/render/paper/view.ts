@@ -35,7 +35,7 @@ const SIDE_FLIP_DURATION = 0.28
 const DEGAUSS_DURATION = 0.36
 
 /**
- * Clean 2D side-board delegation (`kind === 'side'` — Late Show reels, Weaver, Act Three, Gondola).
+ * Clean 2D side-board delegation (`kind === 'side'`).
  * `side.ts` paints the 2× cut-paper puppet shadow-box & cassette deck chrome; here we only apply a
  * light CRT phosphor finish in `kit.present(...)` so side stages match the 3D Paper × CRT look
  * without double-bordering the HUD or viewport.

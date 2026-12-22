@@ -167,8 +167,7 @@ export interface ChartLayer {
  */
 export function fogInks(c: ChartInks): { a: string; b: string; water: string; wall: string; pit: string } {
   const [a, b] = c.fog
-  // The water's own colour where that stands off the fog; a land whose water is as dark as its fog (the
-  // Sporelight, the Shrine) shows the ghost in the shore's blue.
+  // The water's own colour where that stands off the fog; a land whose water is as dark as its fog shows the ghost in the shore's blue.
   let water = blend(blend(a, c.water, 0.7), c.shore, 0.2)
   if (Math.abs(lumaOf(water) - lumaOf(a)) < 0.035) water = blend(a, c.shore, 0.55)
   return { a, b, water, wall: blend(b, c.wall, 0.3), pit: blend(a, '#000000', 0.55) }

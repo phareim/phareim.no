@@ -16,8 +16,8 @@
  * on without a shore, and rock over the sea shows its face.
  *
  * Where the world's grid has a map next to this one (`World.atlas`), what lies
- * beyond the edge is that map's own ground (`atlasBeyond`): from Seter Fell's
- * rim the view looks down on Whisper Woods and the town, not on made-up woods.
+ * beyond the edge is that map's own ground (`atlasBeyond`): over a
+ * seam the view shows the next land, not made-up woods.
  */
 import type { TileChar, World } from '../types'
 

@@ -320,7 +320,7 @@ function play(c: Ctx, dt: number, inp: Input) {
     }
   }
   if (s.map.shoved && !onStair && !h.knock && h.act !== 'hurt') delete s.map.shoved
-  // Off the edge into the next region (the frontier).
+  // Off the edge into the next land of the grid.
   if (c.w.atlas?.[c.s.map.id] && edgeOut(c, inp)) return
   // Dungeon room change
   if (roomed(c.info.def.kind)) {

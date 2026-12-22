@@ -1,7 +1,7 @@
 /**
  * The ground's heights (pure; `map.ts` asks it about collision, the views about where a thing stands). Only maps
- * with `MapDef.terrain` have heights (`MapState.terrain`): Lumenby's pit benches and hill terrace. Everywhere else
- * nothing here is called.
+ * with `MapDef.terrain` have heights (`MapState.terrain`): benches, terraces, a pit. No map has them today. Everywhere
+ * else nothing here is called.
  *
  * Every tile has a height 0–4 (the ground's level `g`, default 1). A mover stands at the highest level its circle
  * touches; a tile higher than that blocks it (in a hole: higher than the ground), a lower one it steps down onto.

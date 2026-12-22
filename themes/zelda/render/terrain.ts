@@ -81,7 +81,7 @@ function timber(g: G, px: number, py: number, tx: number, ty: number) {
 
 function ore(g: G, px: number, py: number, tx: number, ty: number) {
   stone(g, px, py, tx, ty)
-  // A vein of lumen: cyan crystals set in dark teal sockets with a white glint.
+  // A vein of ore: cyan crystals set in dark teal sockets with a white glint.
   const pts: Array<[number, number]> = [[3, 4], [5, 6], [7, 7], [9, 9], [11, 10], [12, 4], [4, 11]]
   for (const [x, y] of pts) {
     r(g, C.veinD, px + x, py + y + 1, 2, 2)

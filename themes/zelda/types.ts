@@ -206,7 +206,7 @@ export const PUSH_DELAY = 0.32 // walk into a block this long to push it
 export const PUSH_TIME = 0.28
 export const MAX_BITS = 9999
 export const START_HP = 6 // half-hearts
-/** The most a save keeps (half-hearts): above every heart the world holds (22 now; tests/zelda-frontier.test.mjs counts them). */
+/** The most a save keeps (half-hearts): above every heart the world holds. */
 export const MAX_HP = 30
 export const SAVE_KEY = 'zeldaSave'
 export const BEST_KEY = 'zeldaBest'
@@ -245,8 +245,8 @@ export type TileChar =
   | 'c' // crystal switch (solid; sword/disc/bomb toggles pink ⇄ cyan)
   | 'P' // pink crystal block (raised while crystal = pink)
   | 'C' // cyan crystal block (raised while crystal = cyan)
-  | '□' // square block: solid in the 8-bit view, an outline on the floor in the isometric one
-  | '◇' // diamond block: solid in the isometric view, an outline on the floor in the 8-bit one
+  | '□' // square block: solid on Side A, an outline on the floor on Side B
+  | '◇' // diamond block: solid on Side B, an outline on the floor on Side A
   | 'x' // spikes (walkable, hurts)
   | 'O' // pit (fall → back to the room entry, half a heart)
   | 't' // torch / lamp post (solid, light)
@@ -285,7 +285,7 @@ export type TileChar =
   | 'б' // timber: a wooden block
   | 'в' // turf: raised earth with grass on it
   | 'д' // bare earth, at any height
-  | 'е' // lumen ore: stone with a pink vein
+  | 'е' // ore: stone with a cyan vein
   | 'ж' // ramp rising north
   | 'з' // ramp rising south
   | 'и' // ramp rising east

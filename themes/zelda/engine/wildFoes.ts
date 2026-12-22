@@ -402,8 +402,3 @@ function floater(c: Ctx, e: Enemy, dt: number) {
   walk(c, e, vx, vy, dt)
   if (ai.t <= 0 && d < 3.4) { ai.mode = 'tell'; ai.t = 0.6; ai.tell = 0.6 }
 }
-
-// ---------------------------------------------------------------------------
-// 9 promoted frontier species (upgraded from skins into genuine EnemyKinds!)
-// ---------------------------------------------------------------------------
-

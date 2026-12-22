@@ -473,7 +473,7 @@ function buildWildwood(ctx: ZoneBuildContext, kit: ZoneKit): void {
     [36, 0, 0.1, '#f4e7c3'],    // Grove Gate north note
     [34, 13, -0.2, '#f0deb2'],  // Brambles / Lab road fork
     [61, 35, -0.4, '#e6f0d0'],  // Path toward Mossa's Cottage
-    [1, 21, 0.4, '#e7dcf5'],    // Fogstage West Gate marker
+    [1, 21, 0.4, '#e7dcf5'],    // West edge marker
     [2, 37, 0.2, '#f2e2be'],    // Deep Woods south nook marker
   ]
   for (const [col, row, rotY, colHex] of markers) {
@@ -554,7 +554,7 @@ function buildWildwood(ctx: ZoneBuildContext, kit: ZoneKit): void {
     kit.addTapeRibbon({ x0: 13.5, y0: 2.38, z0: 14.5, x1: 16.5, y1: 2.05, z1: 16.4, sag: 0.22, width: 0.06 })
   }
 
-  // Grove Gate & Fogstage Gate overhead magnetic tape swags
+  // Grove Gate & west edge overhead magnetic tape swags
   kit.addTapeRibbon({ x0: 37.5, y0: 2.05, z0: 0.7, x1: 41.5, y1: 2.05, z1: 0.7, sag: 0.22, width: 0.06 })
   kit.addTapeRibbon({ x0: 0.6, y0: 2.0, z0: 19.5, x1: 0.6, y1: 2.0, z1: 21.5, sag: 0.18, width: 0.055 })
 

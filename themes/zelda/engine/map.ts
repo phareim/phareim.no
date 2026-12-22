@@ -65,7 +65,7 @@ export interface MapInfo {
 
 const cache = new WeakMap<MapDef, MapInfo>()
 
-/** A map's def: an authored one, or one the world makes on demand (the frontier). Undefined for an id neither has. */
+/** A map's def; undefined for an id the world has not (a dungeon whose chunk has not come). */
 export function mapDef(world: World, id: string): MapDef | undefined {
   return Object.prototype.hasOwnProperty.call(world.maps, id) ? world.maps[id] : undefined
 }

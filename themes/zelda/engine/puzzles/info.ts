@@ -99,7 +99,7 @@ export function floorUnder(info: MapInfo, p: PuzzleInfo, flags: Record<string, t
 }
 
 /**
- * A puzzle save flag of map `id`, read by its prefix: map ids may hold ':' themselves (the frontier's `fr:<x>,<y>`).
+ * A puzzle save flag of map `id`, read by its prefix: a map id may hold ':' itself.
  * `fill:<map>:<tile>` → { fill }, `boulder:<map>:<home>:<rest>` → { home, rest }; null for anything else.
  */
 export function puzzleFlag(f: string, id: string): { fill: number } | { home: number; rest: number } | null {
