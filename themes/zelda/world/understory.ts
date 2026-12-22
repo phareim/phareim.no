@@ -110,8 +110,8 @@ const LANDING = [
   '####........####',
   '###..........###',
   '###...::::...###',
-  ':.5...::::....:4',
   ':.t...::::....:4',
+  ':.5...::::....:4',
   '###...::::...###',
   '###..........###',
   '####........####',
@@ -363,7 +363,7 @@ export const UNDERSTORY: MapDef = {
     '2': { tile: 'θ', ent: { t: 'plate', id: 'foot' } },
 
     // ---- THE LANDING: the same plate, at the other end of the room. On Side B it is seen who stood there. ----
-    '4': { ent: { t: 'gate', open: { plates: [`w:${at(1, 1, 2, 5)}`] }, latch: { flag: 'under.landing.open' } } },
+    '4': { ent: { t: 'gate', open: { plates: [`w:${at(1, 1, 2, 6)}`] }, latch: { flag: 'under.landing.open' } } },
     '5': { tile: 'θ', ent: { t: 'npc', id: 'then.landing', look: 'troll', dir: 'right', ghost: true, talk: [] } },
 
     // ---- THE FAINT ROOM ----

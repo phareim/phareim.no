@@ -72,7 +72,7 @@ describe('the Understory', () => {
     P.frames(s, 5)
     assert.ok(s.flags[Object.keys(s.flags).find(f => f.startsWith('gate:understory.'))], 'the way back is open for good')
     shut(s, LANDING, 7, 0)
-    go(s, LANDING, 2, 5)
+    go(s, LANDING, 2, 6)
     P.frames(s, 5)
     assert.equal(tile(s, at(...LANDING, 15, 5)), '.')
     P.walkTo(s, ...at(...LANDING, 13, 5), { budget: 400 })
@@ -141,7 +141,7 @@ describe('the Understory', () => {
     assert.ok(s.inv.echo)
 
     // With a take of himself on the plate he is on both ends of the Landing at once.
-    go(s, LANDING, 2, 5)
+    go(s, LANDING, 2, 6)
     take(s)
     go(s, TWO, 1, 7)
     P.frames(s, 5)

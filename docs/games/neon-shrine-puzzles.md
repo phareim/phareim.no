@@ -4,8 +4,8 @@ Ice, light beams, weights, rolling stones and sluices, plus a little more physic
 on by the map: by its puzzle tiles, or (combat only) by `MapDef.physics` (water drowns the foes
 knocked into it). A map with none plays exactly as before (a test checks every older map is off). Code: `engine/puzzles/` (rules, kits), `world/puzzles.ts` (the tiles as
 data), `render/puzzleTiles.ts` (painter, beams).
-Tests: `tests/zelda-puzzles.test.mjs`, on fixture maps of its own. **No map of today uses them**; the kits are for
-what is built next.
+Tests: `tests/zelda-puzzles.test.mjs`, on fixture maps of its own. In use: the Understory (`world/understory.ts`:
+plates, two mirrors and a beam, two moats on one wheel; `docs/worlds/paperwood.md`). No map uses the kits or the rest.
 
 **Tiles** (Greek letters; behaviour also in `world/tiles.ts`):
 
@@ -13,10 +13,10 @@ what is built next.
 |---|---|---|
 | `α` | ice | The hero, pushed blocks and mirrors, thrown pots slide until something stops them or they reach ground that is not ice. The stick does not steer a slide. |
 | `β` | beam emitter | Mark `{ t: 'emitter', dir, when? }` (unmarked: down, always). Shines while `when` holds. |
-| `μ` `ν` | mirror (`/`, `\`) | Turns a beam a quarter. A blade, the disc or A turns it (`μ`⇄`ν`); it pushes like a block and slides on ice. Nothing pushed (block or mirror) comes to rest on an entry's tile, a stair or a tile that would shut an entry off from a stair, an exit or another entry (`badRest`); a slide stops one tile short. A room marked `homeBlocks` puts its mirrors home on every entry, solved or not. |
+| `μ` `ν` | mirror (`/`, `\`) | Turns a beam a quarter. A blade, the disc or A turns it (`μ`⇄`ν`; a third of a second between turns, for each mirror by itself, so a hero and his take turn two at once); it pushes like a block and slides on ice. Nothing pushed (block or mirror) comes to rest on an entry's tile, a stair or a tile that would shut an entry off from a stair, an exit or another entry (`badRest`); a slide stops one tile short. A room marked `homeBlocks` puts its mirrors home on every entry, solved or not. |
 | `π` | prism | Splits a beam into the two ways across it. |
 | `ρ` | receiver | Mark `{ t: 'receiver', flag }` (unmarked: `beam:<map>:<tile>`). Lit once, the flag is set for good, by an emitter's beam. |
-| `θ` `η` | light / heavy plate | Mark `{ t: 'plate', id }` (unmarked: `w:<tile>`). Held by weight ≥ 1 / ≥ 2: block or mirror 2, boulder 3, pot or rock tile 1, hero 1 (2 carrying a pot or rock), the echo 1 (`docs/games/neon-shrine.md`, "The Echo"; it holds a plain plate `_` too), foe 1 (big 3), Luna 1. Read by `{ plates: [id] }` like the old plates. |
+| `θ` `η` | light / heavy plate (the light one is drawn as a PLAY key, magenta up, cyan down) | Mark `{ t: 'plate', id }` (unmarked: `w:<tile>`). Held by weight ≥ 1 / ≥ 2: block or mirror 2, boulder 3, pot or rock tile 1, hero 1 (2 carrying a pot or rock), the echo 1 (`docs/games/neon-shrine.md`, "The Echo"; it holds a plain plate `_` too), foe 1 (big 3), Luna 1. Read by `{ plates: [id] }` like the old plates. |
 | `σ` | scale pan | Pans sharing a plate id are one scale: down only while all carry equal weight > 0. |
 | `κ` | boulder | Mark `{ t: 'boulder', dir, flag? }`: rolls along `dir` once `flag` is set (a lever); a bomb beside a boulder kicks it away, unless its lever still holds it. Crushes foes (4, a `'boulder'` blow), hits the hero (2, thrown aside), bursts cracked walls (`%`, `R`) and rolls on, fills a pit for good, rests at anything solid. |
 | `ω` `ψ` | sluice water / drained floor | Mark `{ t: 'sluice', flag, invert? }` on every tile of a basin: full while `flag` is unset (set, with `invert`). Flooding waits for the hero to step out and drowns walking foes. A mark with `float: '<plate id>'` makes its tile a **float plate** while it is full: a light plate that only what floats there can hold, with a ring on the water that lights while it is held. |
@@ -51,7 +51,7 @@ under moved blocks and, unless a gate of the room is open, its mirrors and the b
 
 **Hooks in shared files** (each a line or a branch): `hero.ts` (slide, push, blade hits, A on a mirror or valve,
 psi blocks over ice), `objects.ts` (step, plates, bombs, disc, pots), `enemies.ts` (knock-back), `game.ts`
-(room reset), `map.ts` (load, default mark tiles), `validate.ts` (pits on a boulder's road count as floor),
+(room reset), `map.ts` (load, default mark tiles), `validate.ts` (pits on a boulder's road count as floor, and pits one tile wide in a room with a crate),
 `render/tiles.ts`, `renderer.ts` (beams with the shots, rolling boulders queued).
 
 **Looks.** Beams are neon cyan lines with a white core, `BEAM_Z` (7 classic px) over the floor, drawn on the shots'
