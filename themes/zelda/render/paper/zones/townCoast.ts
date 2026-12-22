@@ -1054,17 +1054,6 @@ function buildOverworld(ctx: ZoneBuildContext, kit: ZoneKit): void {
   // Scenic forest trail spire & warm tissue lantern tucked on solid `T` tree border near Woods Gate
   if (tileAt(ctx, 43, 1) === 'T') {
     const wy = ctx.groundY(43.5, 1.5)
-    kit.addOrigamiMonument({
-      x: 43.5,
-      z: 1.5,
-      y: wy,
-      rotY: 0.25,
-      scale: 0.85,
-      kind: 'spire',
-      color: '#4c785c',
-      accentColor: '#f7f0db',
-      glowColor: '#ffe078',
-    })
     kit.addTissueLamp({
       x: 42.6,
       z: 2.3,

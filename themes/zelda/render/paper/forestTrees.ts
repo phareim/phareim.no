@@ -1,0 +1,440 @@
+/**
+ * The trees that stand along the edge of a paper wood, and what grows between them.
+ *
+ * Each is two to four plies of card, one behind the other, drawn pixel by pixel in inks (`forestInk.ts`): the back
+ * ply is the silhouette with the cream scissor cut round it, the plies in front are smaller, lighter and a step nearer
+ * the light. The plies are separate cards in the world (`forest.ts` sets them `z` apart), so they shade each other and
+ * slide a little as the camera passes. Sizes are in classic pixels: a tile is 16.
+ *
+ * Pure and deterministic.
+ */
+import { INK, Leaf, LeafTone, leafInk, type TreeKind } from './forestInk'
+
+/** One card: `px` holds ink numbers, `x` and `y` its corner from the tree's foot (y up), `z` how far in front of the trunk. */
+export interface Ply { w: number; h: number; px: Uint8Array; x: number; y: number; z: number }
+export interface TreeArt { kind: TreeKind | LowKind; h: number; w: number; plies: Ply[] }
+export type LowKind = 'fern' | 'bush' | 'caps' | 'stump' | 'sapling' | 'grass' | 'loop'
+
+const W = 48
+const H = 60
+const CX = 24
+
+/** A sheet of card while it is being drawn: x from the left, y from the foot upwards. */
+class Card {
+  readonly p = new Uint8Array(W * H)
+  set(x: number, y: number, c: number) {
+    x = Math.round(x) + CX
+    y = Math.round(y)
+    if (x >= 1 && y >= 0 && x < W - 1 && y < H - 1) this.p[y * W + x] = c
+  }
+  get(x: number, y: number): number {
+    x += CX
+    return x >= 0 && y >= 0 && x < W && y < H ? this.p[y * W + x]! : 0
+  }
+  rect(x: number, y: number, w: number, h: number, c: number) {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, c)
+  }
+  disc(cx: number, cy: number, r: number, c: number, squash = 1) {
+    for (let y = -Math.ceil(r); y <= r; y++) for (let x = -Math.ceil(r); x <= r; x++) if (x * x + (y / squash) * (y / squash) <= r * r + 0.5) this.set(cx + x, cy + y, c)
+  }
+  /** Recolour the pixels of `from` where `when` says so. */
+  tint(from: number, to: number, when: (x: number, y: number) => boolean) {
+    for (let y = 0; y < H; y++) for (let x = -CX; x < CX; x++) if (this.get(x, y) === from && when(x, y)) this.set(x, y, to)
+  }
+  /** The scissor cut: one pixel round everything drawn, `lit` where it looks up or left, `shade` below. */
+  cut(lit: number, shade: number) {
+    const q = this.p.slice()
+    const at = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && q[y * W + x]! > 0
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (at(x, y)) continue
+        const below = at(x, y - 1) || at(x + 1, y)
+        const above = at(x, y + 1) || at(x - 1, y)
+        if (below) this.p[y * W + x] = lit
+        else if (above) this.p[y * W + x] = shade
+      }
+    }
+    return this
+  }
+  ply(z: number): Ply {
+    let x0 = W, x1 = -1, y0 = H, y1 = -1
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (this.p[y * W + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+    const w = Math.max(1, x1 - x0 + 1)
+    const h = Math.max(1, y1 - y0 + 1)
+    const px = new Uint8Array(w * h)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px[y * w + x] = this.p[(y0 + y) * W + x0 + x] ?? 0
+    return { w, h, px, x: x0 - CX, y: y0, z }
+  }
+}
+
+type Rand = () => number
+function dice(seed: number): Rand {
+  let s = (seed * 2654435761) >>> 0 || 1
+  return () => {
+    s ^= s << 13; s >>>= 0
+    s ^= s >>> 17
+    s ^= s << 5; s >>>= 0
+    return s / 4294967296
+  }
+}
+
+const tones = (l: Leaf) => ({
+  line: leafInk(l, LeafTone.Line), dark: leafInk(l, LeafTone.Dark), mid: leafInk(l, LeafTone.Mid),
+  light: leafInk(l, LeafTone.Light), high: leafInk(l, LeafTone.High), rim: leafInk(l, LeafTone.Rim),
+})
+
+function trunk(c: Card, h: number, w: number, r: Rand) {
+  const x = -Math.floor(w / 2)
+  c.rect(x, 0, w, h, INK.trunkM)
+  c.rect(x + w - 1, 0, 1, h, INK.trunkD)
+  c.rect(x, 1, 1, h - 1, INK.trunkL)
+  // Roots, spread on the litter.
+  c.rect(x - 1, 0, 1, 2, INK.trunkM)
+  c.rect(x + w, 0, 1, 1, INK.trunkD)
+  if (w > 3) { c.rect(x + w, 1, 1, 1, INK.trunkD); c.rect(x - 2, 0, 1, 1, INK.trunkL) }
+  for (let y = 2; y < h; y += 3) if (r() < 0.6) c.set(x + 1 + Math.floor(r() * (w - 2)), y, INK.trunkD)
+}
+
+/** A few leaves in a drift: two-pixel ticks, lit from the upper left. */
+function ticks(c: Card, on: number, tone: number, n: number, r: Rand, x0: number, x1: number, y0: number, y1: number) {
+  for (let i = 0; i < n; i++) {
+    const x = Math.round(x0 + r() * (x1 - x0))
+    const y = Math.round(y0 + r() * (y1 - y0))
+    if (c.get(x, y) !== on || c.get(x + 2, y) !== on) continue
+    c.set(x, y, tone)
+    c.set(x + 1, y, tone)
+    if (r() < 0.6) c.set(x + 1, y + 1, tone)
+  }
+}
+
+/** A round crown: lobes round a middle, three plies, the lightest up to the left. */
+function round(seed: number, leaf: Leaf, h: number): Ply[] {
+  const r = dice(seed)
+  const t = tones(leaf)
+  const R = h >= 27 ? 10 : h >= 22 ? 8.6 : 7.4
+  const cy = h - R - 1
+  const post = new Card()
+  trunk(post, Math.round(cy), h >= 27 ? 4 : 3, r)
+  post.cut(INK.cut, INK.cutShade)
+
+  const lobes = (c: Card, x: number, y: number, rad: number, n: number, tone: number, bite: number) => {
+    c.disc(x, y, rad - bite, tone)
+    const a0 = r() * 6.28
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * 6.283 + (r() - 0.5) * 0.4
+      c.disc(x + Math.cos(a) * (rad - bite), y + Math.sin(a) * (rad - bite) * 0.92, bite + r() * 1.1, tone)
+    }
+  }
+  const back = new Card()
+  lobes(back, 0, cy, R, 8, t.dark, 2.8)
+  back.tint(t.dark, t.line, (x, y) => (x - 2) ** 2 + (y - cy - 2.5) ** 2 > (R + 0.4) ** 2 && y < cy)
+  back.tint(t.dark, t.rim, (x, y) => back.get(x + 1, y) === 0 && y < cy + 1 && y > cy - R * 0.72 && x > 0)
+  back.cut(INK.cut, INK.cutShade)
+  const mid = new Card()
+  lobes(mid, -1, cy + 1, R * 0.72, 7, t.mid, 2.3)
+  mid.tint(t.mid, t.dark, (x, y) => mid.get(x, y - 1) === 0 || (mid.get(x + 1, y) === 0 && y < cy))
+  mid.cut(INK.ply, INK.plyShade)
+  ticks(mid, t.mid, t.dark, 7, r, -R, R, cy - R, cy)
+  const front = new Card()
+  lobes(front, -R * 0.2 - 1, cy + R * 0.3, R * 0.42, 6, t.light, 1.8)
+  front.tint(t.light, t.high, (x, y) => front.get(x, y + 1) === 0 && x < 0)
+  front.tint(t.light, t.mid, (x, y) => front.get(x, y - 1) === 0)
+  ticks(front, t.light, t.high, 5, r, -R, R * 0.4, cy, cy + R)
+  return [post.ply(-0.04), back.ply(0), mid.ply(0.09), front.ply(0.17)]
+}
+
+/** A spruce: skirts of zigzag card down the trunk, each hung in front of the one above. */
+function spruce(seed: number, leaf: Leaf, h: number): Ply[] {
+  const r = dice(seed)
+  const t = tones(leaf)
+  const tiers = h >= 38 ? 5 : h >= 27 ? 4 : 3
+  const foot = h >= 27 ? 5 : 3
+  const post = new Card()
+  trunk(post, foot + 6, 3, r)
+  post.cut(INK.cut, INK.cutShade)
+  const out: Ply[] = [post.ply(-0.05)]
+  const half = h >= 38 ? 11 : h >= 27 ? 9.5 : 8
+  const step = (h - foot - 7) / (tiers - 1 || 1)
+  for (let k = 0; k < tiers; k++) {
+    const c = new Card()
+    const base = Math.round(h - 7 - step * k)
+    const wide = 3.2 + (half - 3.2) * (k / (tiers - 1))
+    const tall = k === 0 ? 7 : Math.round(step + 5)
+    const tone = k % 2 ? t.dark : t.mid
+    for (let y = 0; y < tall; y++) {
+      const w = Math.max(0, wide * (1 - y / tall) ** 0.85)
+      for (let x = -Math.round(w); x <= Math.round(w); x++) c.set(x, base + y, tone)
+    }
+    // The hem: teeth, their points hanging a pixel or two.
+    for (let x = -Math.round(wide); x <= Math.round(wide); x++) {
+      const d = [2, 1, 0, 1][(x + 40) & 3]!
+      for (let j = 1; j <= d; j++) c.set(x, base - j, tone)
+    }
+    c.tint(tone, t.line, (x, y) => c.get(x, y - 1) === 0 && x > -1)
+    c.tint(tone, t.light, (x, y) => x < 0 && c.get(x - 1, y) === 0)
+    c.tint(t.light, t.high, (x, y) => y > base + tall * 0.55)
+    c.tint(tone, t.rim, (x, y) => c.get(x + 1, y) === 0 && y >= base && y < base + 3 && k > 0)
+    // A crease down the middle, as folded.
+    for (let y = 1; y < tall - 3; y += 2) if (c.get(0, base + y)) c.set(0, base + y, k % 2 ? t.mid : t.dark)
+    c.cut(k === 0 ? INK.cut : INK.cut, k === tiers - 1 ? INK.cutShade : INK.plyShade)
+    out.push(c.ply(0.03 + k * 0.06))
+  }
+  return out
+}
+
+/** A birch: white card with ticks, forked, and its leaves in three loose clouds. */
+function birch(seed: number, h: number): Ply[] {
+  const r = dice(seed)
+  const t = tones(Leaf.Birch)
+  const post = new Card()
+  const lean = r() < 0.5 ? -1 : 1
+  const mid = Math.round(h * 0.5)
+  for (let y = 0; y < h - 6; y++) {
+    const x = Math.round(lean * Math.sin((y / h) * 2.4) * 1.2)
+    const w = y < mid ? 3 : 2
+    post.rect(x - 1, y, w, 1, INK.barkW)
+    post.set(x - 1 + w - 1, y, INK.barkS)
+  }
+  post.set(-2, 0, INK.barkW); post.set(2, 0, INK.barkS)
+  for (let y = 3; y < h - 8; y += 3) {
+    const x = Math.round(lean * Math.sin((y / h) * 2.4) * 1.2)
+    const k = r()
+    post.set(x - 1 + (k < 0.5 ? 0 : 1), y, INK.barkK)
+    if (k > 0.3) post.set(x + (k < 0.5 ? 0 : 0), y, INK.barkK)
+  }
+  for (let i = 0; i < 5; i++) { post.set(-lean * (2 + i * 0.8), mid + 1 + i, INK.barkS) }
+  post.cut(INK.cut, INK.cutShade)
+  const cloud = (x: number, y: number, rad: number, tone: number, up: number, z: number, outer: boolean): Ply => {
+    const c = new Card()
+    c.disc(x, y, rad, tone, 0.8)
+    c.disc(x - rad * 0.8, y - 1, rad * 0.62, tone, 0.8)
+    c.disc(x + rad * 0.85, y - 1, rad * 0.6, tone, 0.8)
+    c.tint(tone, up, (a, b) => c.get(a, b + 1) === 0 && a < x + 2)
+    c.tint(tone, t.dark, (a, b) => c.get(a, b - 1) === 0)
+    ticks(c, tone, up, 4, r, x - rad, x + rad, y - 2, y + 3)
+    c.cut(outer ? INK.cut : INK.ply, outer ? INK.cutShade : INK.plyShade)
+    return c.ply(z)
+  }
+  const top = h - 6
+  return [
+    cloud(lean * 3, top - 3, h >= 30 ? 5.4 : 4.6, t.mid, t.light, -0.06, true),
+    post.ply(0),
+    cloud(-lean * 3, top - 7, h >= 30 ? 4.6 : 3.8, t.mid, t.light, 0.07, true),
+    cloud(lean * 1, top - 0, 3.6, t.light, t.high, 0.13, false),
+  ]
+}
+
+/** A flame: one tall leaf-shaped card with a spine, a smaller leaf laid on it. */
+function flame(seed: number, leaf: Leaf, h: number): Ply[] {
+  const r = dice(seed)
+  const t = tones(leaf)
+  const post = new Card()
+  trunk(post, 8, 3, r)
+  post.cut(INK.cut, INK.cutShade)
+  const leafCard = (half: number, y0: number, y1: number, dx: number, tone: number, side: number): Card => {
+    const c = new Card()
+    const n = y1 - y0
+    for (let y = 0; y <= n; y++) {
+      const u = y / n
+      const w = half * Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.88) ** 0.72) ** 0.85
+      for (let x = -Math.round(w); x <= Math.round(w); x++) c.set(x + dx, y0 + y, tone)
+    }
+    c.tint(tone, side, x => x >= dx + 1)
+    return c
+  }
+  const half = h >= 30 ? 6.6 : 5.6
+  const back = leafCard(half, 4, h - 1, 0, t.dark, t.line)
+  back.tint(t.line, t.rim, (x, y) => back.get(x + 1, y) === 0 && y > h * 0.2 && y < h * 0.6)
+  back.cut(INK.cut, INK.cutShade)
+  const front = leafCard(half * 0.62, 7, Math.round(h * 0.82), -1, t.light, t.mid)
+  front.tint(t.light, t.high, (x, y) => front.get(x - 1, y) === 0 && y > h * 0.35)
+  for (let y = 9; y < h * 0.7; y += 4) { front.set(-2, y + 1, t.mid); front.set(-3, y + 2, t.mid); front.set(1, y + 1, t.dark); front.set(2, y + 2, t.dark) }
+  front.cut(INK.ply, INK.plyShade)
+  return [post.ply(-0.04), back.ply(0), front.ply(0.1)]
+}
+
+/** A bare tree: two hands of branches, a few leaves it has kept. */
+function bare(seed: number, h: number): Ply[] {
+  const r = dice(seed)
+  const c = new Card()
+  const limb = (x: number, y: number, a: number, n: number, w: number) => {
+    for (let i = 0; i < n; i++) {
+      c.rect(Math.round(x), Math.round(y), w, 1, INK.trunkM)
+      c.set(Math.round(x), Math.round(y), INK.trunkL)
+      x += Math.cos(a)
+      y += Math.sin(a)
+      a += (1.5 - a) * 0.05
+      if (w > 1 && i > n * 0.55) w--
+      if (n > 6 && i === Math.floor(n * 0.45)) limb(x, y, a + (r() < 0.5 ? 0.8 : -0.8), Math.floor(n * 0.5), 1)
+    }
+  }
+  c.rect(-2, 0, 4, 3, INK.trunkM); c.rect(-3, 0, 6, 1, INK.trunkM)
+  limb(-1, 3, 1.55, Math.round(h * 0.42), 3)
+  const top = Math.round(h * 0.4)
+  limb(-1, top, 2.35, Math.round(h * 0.42), 2)
+  limb(1, top, 0.8, Math.round(h * 0.42), 2)
+  limb(0, top, 1.6, Math.round(h * 0.5), 1)
+  c.tint(INK.trunkM, INK.trunkD, (x, y) => c.get(x + 1, y) === 0)
+  c.cut(INK.cut, INK.cutShade)
+  const leaves = new Card()
+  const t = tones(Leaf.Moon)
+  for (let i = 0; i < 5; i++) {
+    const x = Math.round((r() - 0.5) * 18)
+    const y = Math.round(h * (0.55 + r() * 0.36))
+    leaves.disc(x, y, 1.6, i % 2 ? t.mid : t.light)
+    leaves.set(x - 1, y + 1, t.high)
+  }
+  leaves.cut(INK.ply, INK.plyShade)
+  return [c.ply(0), leaves.ply(0.08)]
+}
+
+/** A reel tree: the crown is a full tape reel, hub and all. There is one here and there and nobody has said why. */
+function reel(seed: number, h: number): Ply[] {
+  const r = dice(seed)
+  const R = h >= 27 ? 10 : 8
+  const cy = h - R - 1
+  const post = new Card()
+  trunk(post, cy, 3, r)
+  post.cut(INK.cut, INK.cutShade)
+  const back = new Card()
+  back.disc(0, cy, R, INK.tape)
+  for (let a = 0; a < 200; a++) {
+    const q = (a / 200) * 6.283
+    for (const k of [R - 2, R - 4]) if (q > 1.7 && q < 3.4) back.set(Math.cos(q) * k, cy + Math.sin(q) * k, INK.tapeL)
+  }
+  back.cut(INK.cut, INK.cutShade)
+  const hub = new Card()
+  hub.disc(0, cy, 3.6, INK.hub)
+  hub.tint(INK.hub, INK.hubD, (x, y) => hub.get(x, y - 1) === 0 || hub.get(x + 1, y) === 0)
+  hub.disc(0, cy, 1.4, INK.sparkA)
+  for (let i = 0; i < 6; i++) { const q = i * 1.047 + 0.3; hub.set(Math.cos(q) * 2.4, cy + Math.sin(q) * 2.4, INK.sparkA) }
+  // The loose end, hanging.
+  const end = new Card()
+  for (let y = 0; y < cy - 1; y++) end.rect(Math.round(R - 1 + Math.sin(y * 0.55) * 1.3), 2 + y, 2, 1, y % 5 < 2 ? INK.tapeL : INK.tape)
+  return [post.ply(-0.04), back.ply(0), end.ply(0.05), hub.ply(0.09)]
+}
+
+function low(kind: LowKind, seed: number): Ply[] {
+  const r = dice(seed)
+  const t = tones(Leaf.Low)
+  const c = new Card()
+  if (kind === 'fern') {
+    const front = new Card()
+    for (const [card, n, tone, hi] of [[c, 5, t.dark, t.mid], [front, 4, t.mid, t.light]] as const) {
+      for (let i = 0; i < n; i++) {
+        const a = 0.35 + (i / (n - 1)) * 2.45 + (r() - 0.5) * 0.2
+        const len = (card === c ? 9 : 6) + r() * 2
+        for (let k = 0; k < len; k++) {
+          const x = Math.cos(a) * k * 0.95
+          const y = Math.sin(a) * k - k * k * 0.028
+          card.set(x, y, hi)
+          if (k > 1 && k < len - 1) { card.set(x, y - 1, tone); if (k % 2) card.set(x + (a > 1.57 ? -1 : 1), y, tone) }
+        }
+      }
+    }
+    c.cut(INK.cut, INK.cutShade)
+    front.cut(INK.ply, INK.plyShade)
+    return [c.ply(0), front.ply(0.12)]
+  }
+  if (kind === 'bush') {
+    c.disc(-3, 4, 4.6, t.dark); c.disc(3, 3.4, 4, t.dark); c.disc(0, 6, 4, t.dark)
+    c.tint(t.dark, t.rim, (x, y) => c.get(x + 1, y) === 0 && y > 1 && y < 6)
+    c.cut(INK.cut, INK.cutShade)
+    const f = new Card()
+    f.disc(-3, 4.4, 2.8, t.mid); f.disc(1, 5.6, 2.5, t.mid)
+    f.tint(t.mid, t.high, (x, y) => f.get(x, y + 1) === 0 && x < 1)
+    ticks(f, t.mid, t.light, 4, r, -5, 3, 3, 7)
+    f.cut(INK.ply, INK.plyShade)
+    return [c.ply(0), f.ply(0.1)]
+  }
+  if (kind === 'caps') {
+    const cap = [INK.capM, INK.capC, INK.capA][seed % 10 % 3]!
+    const one = (x: number, h: number, w: number) => {
+      c.rect(x, 0, 1, h, INK.stem)
+      if (w > 1) c.rect(x + 1, 0, 1, h, INK.hubD)
+      for (let i = -w; i <= w + (w > 1 ? 1 : 0); i++) c.set(x + i, h, cap)
+      for (let i = -w + 1; i <= w - (w > 1 ? 0 : 1); i++) c.set(x + i, h + 1, cap)
+      if (w > 1) c.rect(x, h + 2, 2, 1, cap)
+      c.set(x - 1, h + 1, INK.hub)
+    }
+    one(-5, 3, 1); one(-1, 6, 3); one(5, 4, 2)
+    if (r() < 0.5) one(2, 2, 1)
+    c.cut(INK.cut, INK.cutShade)
+    return [c.ply(0)]
+  }
+  if (kind === 'stump') {
+    // Its rings are wound like tape.
+    c.rect(-5, 0, 11, 5, INK.trunkM); c.rect(-6, 0, 13, 2, INK.trunkM)
+    c.tint(INK.trunkM, INK.trunkD, x => x > 2 || (x + 20) % 4 === 0)
+    c.disc(0, 6, 5.4, INK.ringL, 0.5)
+    c.disc(0, 6, 3.8, INK.ringD, 0.5)
+    c.disc(0, 6, 2.6, INK.ringL, 0.5)
+    c.rect(0, 6, 1, 1, INK.trunkD)
+    c.cut(INK.cut, INK.cutShade)
+    return [c.ply(0)]
+  }
+  if (kind === 'loop') {
+    // A coil of tape somebody lost.
+    for (let a = 0; a < 90; a++) {
+      const q = (a / 90) * 12.566
+      c.set(Math.cos(q) * (3 + a * 0.045), 4 + Math.sin(q) * 2.8, a % 13 < 5 ? INK.tapeL : INK.tape)
+    }
+    for (let x = 6; x < 11; x++) c.set(x, 2 + (x % 3 === 0 ? 1 : 0), INK.tape)
+    c.cut(INK.cutShade, INK.plyShade)
+    return [c.ply(0)]
+  }
+  if (kind === 'sapling') return round(seed, Leaf.Low, 15)
+  for (let i = 0; i < 8; i++) {
+    const x = -7 + i * 2
+    const h = 3 + Math.floor(r() * 4)
+    c.rect(x, 0, 1, h, i % 2 ? t.mid : t.dark)
+    c.set(x + (r() < 0.5 ? 1 : -1), h, t.light)
+  }
+  c.cut(INK.cutShade, INK.plyShade)
+  return [c.ply(0)]
+}
+
+/** The heights a tree comes in: low enough to stand north of nobody, taller with wood behind it. */
+export const TREE_HEIGHTS: readonly number[] = [20, 28, 38]
+const VARIANTS = 3
+
+export interface TreeBook {
+  arts: TreeArt[]
+  /** The art for a kind, a height class (0..2) and a throw 0..1. */
+  tree(kind: TreeKind, size: number, k: number): number
+  low(kind: LowKind, k: number): number
+}
+
+const LOW: readonly LowKind[] = ['fern', 'bush', 'caps', 'stump', 'sapling', 'grass', 'loop']
+let book: TreeBook | null = null
+
+/** Every tree and plant there is, drawn once. */
+export function treeBook(): TreeBook {
+  if (book) return book
+  const arts: TreeArt[] = []
+  const at = new Map<string, number>()
+  const add = (key: string, kind: TreeArt['kind'], plies: Ply[]) => {
+    at.set(key, arts.length)
+    arts.push({ kind, plies, h: Math.max(...plies.map(p => p.y + p.h)), w: Math.max(...plies.map(p => Math.max(-p.x, p.x + p.w))) * 2 })
+  }
+  const draw: Record<TreeKind, (seed: number, h: number) => Ply[]> = {
+    round: (s, h) => round(s, Leaf.Round, Math.min(h, 32)),
+    moon: (s, h) => round(s, Leaf.Moon, Math.min(h, 32)),
+    ember: (s, h) => round(s, Leaf.Ember, Math.min(h, 28)),
+    spruce: (s, h) => spruce(s, Leaf.Spruce, h),
+    birch: (s, h) => birch(s, Math.min(h + 2, 38)),
+    flame: (s, h) => flame(s, Leaf.Round, Math.min(h + 1, 36)),
+    bare: (s, h) => bare(s, Math.min(h, 34)),
+    reel: (s, h) => reel(s, Math.min(h, 28)),
+  }
+  for (const kind of Object.keys(draw) as TreeKind[]) {
+    for (let size = 0; size < 3; size++) for (let v = 0; v < VARIANTS; v++) add(`${kind}:${size}:${v}`, kind, draw[kind](101 + size * 17 + v * 7919 + kind.length * 53, TREE_HEIGHTS[size]! - (v === 1 ? 1 : 0)))
+  }
+  for (const kind of LOW) for (let v = 0; v < VARIANTS; v++) add(`${kind}:${v}`, kind, low(kind, (7 + v * 401 + kind.length * 31) * 10 + v))
+  book = {
+    arts,
+    tree: (kind, size, k) => at.get(`${kind}:${size}:${Math.min(VARIANTS - 1, Math.floor(k * VARIANTS))}`)!,
+    low: (kind, k) => at.get(`${kind}:${Math.min(VARIANTS - 1, Math.floor(k * VARIANTS))}`)!,
+  }
+  return book
+}
