@@ -59,7 +59,7 @@ last order: *break the tab off, so nobody can ever tape over us.* Mossa did as s
 the wood since, let a thicket grow over the road, and kept the tape running. She had his breastplate made into a waffle
 iron.
 
-**Three nights ago**, with forty years to think of a plan and hands that shake, she rubbed out her own warning in the
+**The night the sun stuck**, with forty years to think of a plan and hands that shake, she rubbed out her own warning in the
 meadow, put brown tape over the broken tab and tried to erase him and leave Alma. She missed. The top layer went. His
 voice got loose, and the first thing it did was send the King for the sun: dusk is when the tape turns over, the only
 hour he can climb into somebody, so he means to keep it dusk until he has. Beneath, in the print the loop has pressed into the
@@ -67,14 +67,16 @@ layers under it, Alma is still fighting him. If you stand still in the wood you 
 
 **What he wants** is someone to be. Everyone he ever wore came with something already on the tape: opinions, mothers. And
 now a hero is walking down to him who has not said one word in the whole game. A blank. *Do you know how rare that is?*
-The doors have been standing open.
+The front door has been standing open. This is said once, by him, and by nobody else.
 
 **What it means.** He thinks that somebody who says nothing has nothing on them. That is his mistake, and the story's
 point: he has never made anything, so he cannot tell quiet from empty. The hero is not blank. Overdub was just never told.
 
 **How it ends.** The four tracks go on Alma's machine and the night plays again from the start. He guards one side of the
-tape; Alma is on the other. When he reaches for RECORD, nothing happens: Mossa has come down after all, in her good shoes,
-with a strip of brown tape in one hand and the waffle iron in the other. The shelves let go. Alma steps out, still
+tape; Alma is on the other. It was a trap: a night in four pieces is a night he
+cannot walk out of, and the hero has just put it together for him, dusk and all. But when he reaches for RECORD, nothing happens: Mossa
+has come down after all, in her good shoes, with a strip of brown tape in one hand and the waffle iron in the other, and the iron takes
+his sword. The shelves let go. Alma steps out, still
 twenty-four. *You got old.* *You got late.*
 
 ### How it meets the rest of the game
@@ -85,6 +87,9 @@ twenty-four. *You got old.* *You got late.*
 - With the Prism not yet home, Alma's last word is that the King still has the sun, and that one is the hero's.
 - **After**: Alma lives at the cottage. Every dusk, two swords ring there for eleven seconds, and stop. (Practice.)
 - The Keeper, Dusty, the owl, the troll, Luna, Bo, Tuva and the ghost each have a line that answers it.
+- The blade in the Keeper's chest is Alma's spare. The last cut, from both sides, is made with a matched pair.
+- The Static King went for the sun because dusk is the only hour Overdub can change. He says so himself, once.
+- Say *the night the sun stuck*, never *three nights ago*: by the time it is said it may be weeks.
 - Every old line in the game stays true. The troll's *nobody paid the toll* is the crew's unpaid toll. Alma pays it.
 
 ## The way there
@@ -128,7 +133,7 @@ cassette's own proportions, and nobody says so: the player opens the MAP page an
 | THE WINDOW (centre) | A pond so clear it is a pane. On Side B the lights of the Understory burn under it, and a van stands on its nose in it | A deck. The pond is never walked on; it is looked through |
 | THE TAKE-UP REEL (right reel) | Tape wound round and round: a spiral road between hedges to the hub. TAPE SALAD where it has come off, at its south | Track 1, THE BOOTS. A deck |
 | THE RUN-OUT (SW) | The other end's leader, by the Riddle Grove. THE BRIDGE lives here | See below |
-| The tabs (N corners) | Left: broken off forty years ago and taped over three nights ago, badly: a hole down to the Understory. Right: whole, and behind it a heart piece on Side B's ground | secrets |
+| The tabs (N corners) | Left: broken off forty years ago and taped over the night the sun stuck, badly: a hole down to the Understory. Right: whole, and behind it a heart piece on Side B's ground | secrets |
 
 THE BRIDGE: the troll in the Wildwood says «I had a bridge once. Nobody paid the toll, so it left.» It lives here now,
 folded up small, by a gap it could lie across and will not. Forty years ago the troll told it to hold the road, and it held a
@@ -160,8 +165,8 @@ Overdub talks to the hero on the way down, pleasantly, out of the static.
 
 - **BERT** (miniboss; a language model that fills in masked words; and the most courteous swordsman in the wood). He bows
   first. Four paper masks on strings, one with a face behind it. On Side A they are four of the same mask. On Side B one of
-  them has a face's light in its eyes. Strike the right one on Side A (on Side B it is only a picture); a wrong one bites. At half he
-  changes hands. Beaten, he is spared, sits down, and warns the hero. Card: BERT. IT FILLS IN THE BLANKS. YOU ARE THE BLANK.
+  them has a face's light in its eyes. Strike the right one on Side A (on Side B it is only a picture); a wrong one bites. At half the
+  masks change places faster and cross twice. His orders are to bring the hero down without a mark on them. Beaten, he is spared, sits down, and warns the hero. Card: BERT. IT FILLS IN THE BLANKS. YOU ARE THE BLANK.
 - **THE DICTAPHONE** (item `echo`, which the parked Echo Barrow gave as THE ECHO; whoever has it keeps it): B leaves a
   take of you standing where you stood. When you cut, it cuts. It weighs what you weigh.
 - **WHISPER** (boss). Big, blind, and listens. It strikes where it last heard something: a step at full speed, a cut, a
@@ -172,12 +177,13 @@ Overdub talks to the hero on the way down, pleasantly, out of the static.
   tape.** Three movements:
   1. *The copy.* He has nothing of his own, so he fights with yours: a take of the hero's last seconds comes back at the
      hero as he walked and cut it. He is open while he changes the reel, every eleven seconds.
-  2. *The other side.* Alma is on Side B, in the eleven seconds, and her fight goes round the room on a path that can be
+  2. *The other side.* The tape turns over by itself, once, and there she stands, and looks at you. Alma is on Side B, in the eleven seconds, and her fight goes round the room on a path that can be
      learnt. When her blade is on his, that side is where his guard is, and it rings and flashes on both sides: turn the
      tape and strike on the other. When she is thrown back, he turns on the hero.
-  3. *RECORD.* He raises his hand; nothing happens; Mossa. After that he has no guard at all and is only furious. The last cut
+  3. *RECORD.* He raises his hand; nothing happens; Mossa. She shuts the waffle iron on his sword and turns it, and the sword
+     stays in. After that he has no guard at all and is only furious. The last cut
      comes from both sides at once: the picture holds, one stroke magenta, one cyan, and he tears along them like paper.
-  Card: LORD OVERDUB. NINTH GENERATION. HE HAS NEVER HAD AN ORIGINAL THOUGHT.
+  Card: LORD OVERDUB. NINTH GENERATION. HE HAS COME ABOUT THE TENTH.
 
 Then the shelves: four hundred years of tape let go and rise through every layer of the wood, up the Spine's sheets and out
 over the crowns, lamps lighting as they pass. The picture people should remember. A heart container, and the way up.

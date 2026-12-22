@@ -60,8 +60,8 @@ export const PAPERWOOD: MapDef = {
     'TTTTTTTTTTTTTTTTTT..T.....e.....T..TTT;.~~~~~~~~~~~~~~..TTT.,TT,,TT......TT,,TT,.TTTTTTTTTTTTTTT',
     'TTTTTTTTTTTTTTTTTT..............;;;TTT..~~~~~~~~~~~~~~..TTT;,T.,.T;.....E.T.,.T,.TTTTTTTTTTTTTTT',
     'TTTTTTTTTTTTTTTTTT...............;;;....~~~~~~~~~~~~~~..TTT,,T.,.T;;....;.TOOOT,,TTTTTTTTTTTTTTT',
-    'TTTTTTTTTTTTTTTTTT......................~~~~~~~~~~~~~~..TTT,,T.u;T....4:;.TOOOT,,TTTTTTTTTTTTTTT',
-    'TTTTTTTTTTTTTTTTTT..............;..;....~~~~~~~~~~~~~~..TTT.,T.,.T......;;TOOOT,.TTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTT......................~~~~~~~~~~~~~~..TTT,,T.u;T....4:n.TOOOT,,TTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTT..............;..;....~~~~~~~~~~~~~~..TTT.,T.,.T.n..n.;;TOOOT,.TTTTTTTTTTTTTTT',
     'TTTTTTTTTTTTTT;;:...T....;.;.:..T..TTT..~~~~~~~~~~~~~~..TTT.,TT,,TT.$.;;;TT,,T.,...TTTTTTTTTTTTT',
     'TTTTTTTTTTTTT..,,,.TT......;..v.TTTTTT..~~~~~~~~~~~~~~..TTT.w.T.,.TT..;;TT.,.T.,,,..TTTTTTTTTTTT',
     'TTTTTTTTTTTT;;,,,,.TT....;;;....TTTTTT..~~~~~~~~~~~~~~..TTTT,,TT.,.TTTTTT.,;TT,,,,,..TTTTTTTTTTT',
@@ -101,7 +101,7 @@ export const PAPERWOOD: MapDef = {
     { name: 'THE TAKE-UP REEL', x: 57, y: 21, w: 39, h: 23, entry: 'reel' },
     {
       name: 'THE RUN-OUT', x: 0, y: 39, w: 20, h: 21, entry: 'gate-quarry',
-      intro: { flag: 'pw.runout.seen', who: null, lines: ['(THE TREES HERE ARE BLANK. THIS IS THE END OF SOMETHING. OR THE START, FROM THE OTHER SIDE.)'] },
+      intro: { flag: 'pw.runout.seen', who: null, when: { notFlag: 'pw.done' }, lines: ['(THE TREES HERE ARE BLANK. THERE ARE OLD BOOT PRINTS IN THE ROAD, FAR APART. ALL OF THEM LEAD OUT.)', '(SOMEWHERE EAST, TWO SWORDS. THEY STOP. YOU WAIT. THEY START AGAIN.)'] },
     },
     {
       name: 'THE HEADS', x: 20, y: 44, w: 58, h: 16, entry: 'heads',
@@ -109,7 +109,7 @@ export const PAPERWOOD: MapDef = {
     },
     {
       name: 'THE LEADER', x: 78, y: 44, w: 18, h: 16, entry: 'gate-fell',
-      intro: { flag: 'pw.leader.seen', who: null, lines: ['(THE TREES HERE ARE WHITE. NOBODY HAS PRINTED ANYTHING ON THEM.)', '(FAR OFF, TWO SWORDS. THEY STOP. THEN THEY START AGAIN, EXACTLY THE SAME.)'] },
+      intro: { flag: 'pw.leader.seen', who: null, when: { notFlag: 'pw.done' }, lines: ['(THE TREES HERE ARE WHITE. NOBODY HAS PRINTED ANYTHING ON THEM.)', '(FAR OFF, TWO SWORDS. THEY STOP. THEN THEY START AGAIN, EXACTLY THE SAME.)'] },
     },
   ],
   entries: {
@@ -168,15 +168,15 @@ export const PAPERWOOD: MapDef = {
           'ALMA: I AM ALMA. THE SWORD. THIS IS MY SISTER MOSSA. SHE STEALS THINGS.',
           'MOSSA: ALLEGEDLY.',
           'BO: BO. DRIVER. MORE OR LESS IN CHARGE.',
-          'ALMA: HE IS NOT. WE GO IN AT DUSK. HE HAS OUR FATHER IN THERE, AND I WANT A WORD WITH HIM.',
+          'ALMA: HE IS NOT. WE GO IN AT DUSK. LORD OVERDUB HAS OUR FATHER. WE WILL ASK ONCE.',
         ],
-        cast: [{ look: 'alma', dx: -1.5, dy: 0.5, dir: 'right' }, { look: 'mossa19', dx: 1.4, dy: 0.5, dir: 'left' }, { look: 'driver', dx: 2.6, dy: 0.1, dir: 'left' }],
+        cast: [{ look: 'alma', dx: -1.5, dy: 0.5, dir: 'right' }, { look: 'mossa19', dx: 1.4, dy: 0.5, dir: 'left' }, { look: 'driver', dx: 2.6, dy: 0.1, dir: 'left' }, { look: 'owl', dx: -2.4, dy: 0.1, dir: 'right' }, { look: 'troll', dx: -3.4, dy: 0.4, dir: 'right' }],
       },
     },
     '2': {
       ent: {
         t: 'deck', id: 'label',
-        a: ['(THE MACHINE HAS A PAPER LABEL. THE LABEL SAYS: LABEL.)'],
+        a: ['(A TAPE MACHINE. THE DATE ON THE LID IS A MONTH AFTER ALL THE OTHERS.)'],
         b: [
           'BO: YOU ARE WRITING ON A FIELD.',
           'MOSSA: SO NOBODY CAN SAY THEY DID NOT SEE IT.',
@@ -207,14 +207,15 @@ export const PAPERWOOD: MapDef = {
         t: 'deck', id: 'reel',
         a: ['(EVERYTHING THAT HAS BEEN PLAYED ENDS UP HERE. IT IS WOUND VERY NEATLY.)'],
         b: [
-          'MOSSA: HE KEEPS THEM. LOOK. EVERYBODY HE HAS EVER BEEN, ON SHELVES.',
+          'MOSSA: HE KEEPS THEM. LOOK DOWN THERE. EVERYBODY HE HAS EVER BEEN, ON SHELVES.',
           'ALMA: FIND FATHER.',
           'MOSSA: ALMA, THERE ARE FOUR HUNDRED YEARS OF THEM.',
           'ALMA: THEN WE LET THEM ALL OUT.',
-          '(SOMEBODY CLAPS, SLOWLY. IT IS THEIR FATHER.)',
+          '(A MAN STEPS OUT AND LIFTS HIS HAT. IT IS THEIR FATHER.)',
+          'OWL: WHO?',
           '(IT IS NOT THEIR FATHER.)',
         ],
-        cast: [{ look: 'alma', dx: -1.6, dy: 0.4, dir: 'right' }, { look: 'mossa19', dx: -2.6, dy: 0, dir: 'right' }, { look: 'overdub', dx: 2.2, dy: 0.4, dir: 'left' }],
+        cast: [{ look: 'alma', dx: -1.6, dy: 0.4, dir: 'right' }, { look: 'mossa19', dx: -2.6, dy: 0, dir: 'right' }, { look: 'owl', dx: -1.6, dy: -0.9, dir: 'right' }, { look: 'overdub', dx: 2.2, dy: 0.4, dir: 'left' }],
       },
     },
 
@@ -233,34 +234,38 @@ export const PAPERWOOD: MapDef = {
 
     // ---- The heads ----
     x: npc('erase', 'headErase', [
-      { when: { flag: 'pw.done' }, lines: ['ERASE: ALL NINE OF HIM. I WENT OVER IT TWICE.', 'ERASE: IT IS THE FIRST JOB I EVER ENJOYED.'] },
-      { when: { item: 'trackBoots' }, lines: ['ERASE: IS THAT THEM? KEEP IT AWAY FROM ME. I MEAN IT KINDLY.'] },
+      { when: { flag: 'pw.done' }, lines: ['ERASE: HE IS GONE, AND I NEVER TOUCHED HIM. TWO SWORDS DID IT.', 'ERASE: CLEAN EDGE. I COULD NOT HAVE DONE IT BETTER.'] },
       {
+        when: { flags: [], not: ['pw.erase.met'] }, set: 'pw.erase.met',
         lines: [
           'ERASE: NOT SO CLOSE. I HAVE UNMADE KINGS. A SONG TAKES ME THREE MINUTES. SO DOES A KING.',
-          'ERASE: THREE NIGHTS AGO I TOOK OUT ELEVEN SECONDS THAT WERE HOLDING A DOOR SHUT.',
+          'ERASE: THE NIGHT THE SUN STUCK, I TOOK OUT ELEVEN SECONDS THAT WERE HOLDING A DOOR SHUT.',
           'ERASE: I ONLY GO WHERE I AM POINTED. ASK WHO POINTED.',
         ],
       },
+      { when: { item: 'trackBoots' }, lines: ['ERASE: IS THAT THEM? KEEP IT AWAY FROM ME. I MEAN IT KINDLY.'] },
+      { lines: ['ERASE: I ONLY GO WHERE I AM POINTED. ASK WHO POINTED.'] },
     ]),
     y: npc('record', 'headRecord', [
       { when: { flag: 'pw.done' }, lines: ['RECORD: THE TAB IS OFF, AND IT STAYS OFF. I HAVE NEVER BEEN SO GLAD TO BE OUT OF WORK.'] },
-      { when: { flag: 'pw.tape.down' }, lines: ['RECORD: HE IS DOWN THERE, AND WHAT HE HAS ON IS NEARLY WORN OUT.', 'RECORD: HE WILL WANT SOMETHING CLEAN. DO NOT LET HIM GET ME AND YOU IN ONE ROOM.'] },
-      { when: { item: 'pencil' }, lines: ['RECORD: THAT PENCIL. SHE HAD IT BEHIND HER EAR, THE ONE WHO LEANED ON ME.'] },
       {
+        when: { flags: [], not: ['pw.record.met'] }, set: 'pw.record.met',
         lines: [
-          'RECORD: MIND THE HOLE. A KING CAME OUT OF THAT.',
+          'RECORD: MIND THE HOLE. A KING GOT OFF THE TAPE THERE. THE LAB ONLY HELD THE DOOR FOR HIM.',
           'RECORD: SOMEBODY PUT BROWN TAPE OVER A BROKEN TAB AND LEANED ON ME WITH BOTH HANDS.',
-          'RECORD: THEY WERE CRYING. I DO NOT ASK.',
+          'RECORD: SHE HAD PUT HER GOOD SHOES ON FOR IT. I DO NOT ASK.',
         ],
       },
+      { when: { flag: 'pw.tape.down' }, lines: ['RECORD: HE IS DOWN THERE, AND WHAT HE HAS ON IS NEARLY WORN OUT.', 'RECORD: HE WILL WANT SOMETHING CLEAN. DO NOT LET HIM GET ME AND YOU IN ONE ROOM.'] },
+      { when: { item: 'pencil' }, lines: ['RECORD: THAT PENCIL. SHE HAD IT BEHIND HER EAR, THE ONE WHO LEANED ON ME.'] },
+      { lines: ['RECORD: BROWN TAPE, OVER A BROKEN TAB. IT WAS GOOD TAPE, TOO.'] },
     ], {}, ','),
     z: npc('play', 'headPlay', [
       { when: { flag: 'pw.done' }, lines: ['PLAY: I KEPT A COPY OF THE FIGHT. NOT OF HIM. ONLY OF HER.'] },
       {
         lines: [
           'PLAY: FORTY YEARS I PLAYED THE SAME ELEVEN SECONDS. A WOMAN AND A SORCERER, SWORD TO SWORD.', 'PLAY: SHE NEVER LOST ONCE.',
-          'PLAY: THREE NIGHTS AGO THE TAPE WENT. THE ONE WITH THE CROWN CAME OUT FIRST. THE OTHER ONE WAITED.',
+          'PLAY: THE TAPE WENT THE NIGHT THE SUN STUCK. THE CROWN CAME OUT FIRST. THE OTHER ONE WAITED.',
           'PLAY: IT IS THE PATIENT KIND YOU WANT TO WATCH.',
         ],
       },
@@ -273,11 +278,11 @@ export const PAPERWOOD: MapDef = {
         when: { flag: 'q.bridge.word' }, set: 'bridge.down',
         lines: [
           'BRIDGE: THE BANG? THAT WAS HIM?',
-          'BRIDGE: FORTY YEARS I HAVE THOUGHT THEY GAVE UP BECAUSE OF ME.',
+          'BRIDGE: FORTY YEARS I HAVE TOLD PEOPLE HE RAN.',
           'BRIDGE: ...I WILL LIE DOWN. NOT FOR HIM. IT IS MY BACK.',
         ],
       },
-      { when: { flag: 'q.bridge.met' }, lines: ['BRIDGE: IF YOU SEE A TROLL, YOU HAVE NOT SEEN ME.', 'BRIDGE: BUT YOU MIGHT SAY IF HE LOOKED WELL.'] },
+      { when: { flag: 'q.bridge.met' }, lines: ['BRIDGE: IF YOU SEE A TROLL, YOU HAVE NOT SEEN ME.', 'BRIDGE: ...HAS HE STILL GOT THE HAT?'] },
       {
         set: 'q.bridge.met',
         lines: [
@@ -293,11 +298,11 @@ export const PAPERWOOD: MapDef = {
     // ---- Folk of folded paper ----
     v: npc('papersoldier', 'papersoldier', [
       { when: { flag: 'pw.done' }, lines: ['SOLDIER: WE LOST? OH, THANK GOODNESS.'] },
-      { lines: ['SOLDIER: HALT! WHO GOES THERE, AND WHO IS WINNING?', '(HE IS FLAT, AND A BIT DAMP. NOBODY HAS TOLD HIM IT WAS FORTY YEARS AGO.)'] },
+      { lines: ['SOLDIER: HALT! WHO GOES THERE, AND WHO IS WINNING?', 'SOLDIER: I AM TO HOLD THIS TREE UNTIL RELIEVED. THAT WAS A WEDNESDAY.'] },
     ]),
     l: npc('paperboat', 'paperboat', [
       { when: { view: 'iso' }, lines: ['(ON THIS SIDE IT IS STILL A LETTER. "DEAR BO," IT SAYS, "NO.")'] },
-      { lines: ['(A PAPER BOAT, A LONG WAY FROM ANY WATER. IT IS IN NO HURRY.)'] },
+      { lines: ['(A PAPER BOAT, A LONG WAY FROM ANY WATER. SOMEBODY FOLDED IT IN A TEMPER.)'] },
     ], {}, ','),
 
     // ---- Foes ----
@@ -305,5 +310,7 @@ export const PAPERWOOD: MapDef = {
     k: { ent: { t: 'enemy', kind: 'crane' } },
     w: { tile: ',', ent: { t: 'enemy', kind: 'tapeworm' } },
     j: { ent: { t: 'enemy', kind: 'hiss', hide: { flag: 'pw.done' } } },
+    // The last of the hundred, still on guard round THE BOOTS.
+    n: { ent: { t: 'enemy', kind: 'paperguard' } },
   },
 }
