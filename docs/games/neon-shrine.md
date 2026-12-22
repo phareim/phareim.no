@@ -547,7 +547,15 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   measurement (`scripts/zelda-lab/audio-render.mjs <outDir> [tracks]
   [seconds]` renders both flavours and a switch to WAV with spectrograms,
   and checks peak, loudness, brightness, width, the echo's tail and the
-  compressor; `SFX=1` adds every effect and jingle).
+  compressor; `SFX=1` adds every effect and jingle, `PARTS=1` each part of a
+  song alone, `VOICES=drums,bass` and `FAR=1` what is heard of a song that
+  comes in pieces).
+- **Songs in pieces** (`TrackDef.parts`, `music.ts`). The Paperwood's march is
+  heard a voice at a time, as its tracks are found (`ZeldaAudio.parts`), with
+  hiss and two blades far off behind it (`ZeldaAudio.far`: how much of each, and
+  which way they lie). `ZeldaAudio.duel` plays those eleven seconds once, near
+  by. The shell asks `music.ts` every frame and passes on what has changed. The
+  song itself: `docs/worlds/paperwood.md`, "Sound".
 - **The studio's stage** (`themes/stage/`, `/?theme=stage`, 2026-11-11). The
   world with nothing around it, for the studio's frame: `ViewStage.vue` runs
   the engine and the renderer on a fresh state and takes messages from
@@ -681,7 +689,8 @@ seen is kept per map as a string of six-bit digits, one bit a square
 (`SaveData.explored`, at most 200 maps; the whole world seen is well under
 6 KB). The map shows that as a **chart**, one ink a tile, in the land's own
 inks (`CHART_INKS`, one table per look; keyed by the map's
-`look`, else the palette its kind is painted in): ground and its speckle,
+`look`, else the palette its kind is painted in; the Paperwood has an art of its
+own over it, `render/chartPaper.ts`): ground and its speckle,
 low ground, roads, bridges, sand, water with its coastline in a lighter
 blue, ice, two inks of trees, bushes, walls with their lit face and the dark
 mass behind, roofs (never pink: pink is the hero), fences, doors, pits. Each
@@ -773,10 +782,13 @@ squares. Two of it:
     does (`B_WORDS`, beside `B_ITEMS` in `types.ts`); nothing on an empty socket.
     It keeps the room of the longest, so the page does not move with the cursor.
   - **ALWAYS**: what needs no slot, each shown once owned (`ALWAYS`): the blade or
-    the Arc Blade, the big bomb bag, the Sun Prism and THE
-    STOMP (flag `item:stomp`).
+    the Arc Blade, the big bomb bag, the Sun Prism, THE
+    STOMP (flag `item:stomp`) and the pencil.
+  - **TRACKS**: the four pins of the machine under the Paperwood, each with its
+    tape or empty; there from the first found until they are on the machine.
   - **HEART PIECES** (the four-part heart), in a place with a keyring (and in the
-    Shrine) its small keys and its Big Key, and what is carried for someone.
+    Shrine) its small keys and its Big Key, and what is carried for someone
+    (Folio's pages with their number).
   - **QUEST**: the pause screen's hint (`objective`).
   - Beside a keyboard, the last lines: `ESC RESUME`, `ARROWS PICK`, `ENTER TAKE`,
     then `T TOWN`, `O SOUND ON`, `V VIEW …` (those three letters are the keys in
@@ -785,7 +797,7 @@ squares. Two of it:
   Wider than tall, the grid and its line stand at the left and the rest in a
   column at the right. Where room is short the parts stand closer and the cells
   shrink (never under 44 CSS px), then they give way in this order
-  (`ITEMS_GIVE_WAY`): the ALWAYS row, the quest's lines after the first (a cut
+  (`ITEMS_GIVE_WAY`): the ALWAYS row, the TRACKS, the quest's lines after the first (a cut
   one ends in `...`), the hearts' row. The grid and its line stay.
   `itemsPageLayout` says where everything goes; it is pure, as are the pictures.
   - **Picking.** While the menu is open on ITEMS the arrows and the walk keys move
