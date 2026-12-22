@@ -15,7 +15,7 @@ let Z
 before(async () => { Z = await load() })
 
 /** Solid tiles a hand alone gets past (pots, rocks) or that are puzzles, solved by their own tests. */
-const PUZZLES = new Set([...'orbPC¤ωμνκ□◇▣▤▥▦'])
+const PUZZLES = new Set([...'orbPC¤ωμνκ□◇'])
 /** Solid tiles that give way to something held. */
 const NEEDS = { '*': 'item:sword', R: 'item:bombBag', '%': 'item:bombBag', l: 'item:arc', B: 'luna' }
 /** The bosses that cannot be felled with the blade alone (`zelda-gauntlet.test.mjs` fights them all). */
@@ -130,7 +130,7 @@ function round(W, world, opened) {
       const [m, x, y] = queue[q]
       const { info } = m
       const warp = m.warps.get(m.at(x, y))
-      // (A warp that waits, the Shrine's lid and the Balance's floor, is floor until its condition holds.)
+      // (A warp that waits is floor until its condition holds.)
       if (warp && holds(warp.when, m, m.cell(x, y))) enter(warp.to, warp.entry)
       // Over the edge onto the next land of the grid.
       const o = (x === 0 || y === 0 || x === info.w - 1 || y === info.h - 1) && W.atlas[m.id]

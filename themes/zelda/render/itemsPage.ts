@@ -2,7 +2,7 @@
  * The ITEMS page of the menu, in the MAP page's manner (`mapPage.ts`): no window and no HUD, the corner's colours on
  * the page's own veil (`PAGE_VEIL`), from the menu's tabs at the top to the touch deck. From the top: ON and the item button's name, a grid of
  * 3 × 3 sockets, one for each thing B can hold in the order of `B_ITEMS`; the name of the one under the cursor and
- * what it does (`B_WORDS`); ALWAYS, what needs no slot; the seven Sacred Weights on their beam, once one is held;
+ * what it does (`B_WORDS`); ALWAYS, what needs no slot;
  * the heart pieces, with a keyring's keys where there is one; and the QUEST. Wider than tall, the grid and its line
  * stand at the left and the rest in a column at the right.
  *
@@ -10,11 +10,11 @@
  * routes the keys and lays a button over each cell from the layout's boxes.
  *
  * `itemsPageContent` says what there is to show, `itemsPageLayout` where each part goes on a screen and what gave
- * way, `cellPicture`, `cursorPicture` and `balancePicture` what is drawn. All of them are pure; `drawItemsPage`
+ * way, `cellPicture` and `cursorPicture` what is drawn. All of them are pure; `drawItemsPage`
  * paints them. A paused game is painted once, so nothing here moves.
  */
-import { B_ITEMS, B_WORDS, WEIGHTS, type GameState, type Inventory, type UseItem } from '../types'
-import { hasBigKey, hasWeight, keyCount } from '../engine/map'
+import { B_ITEMS, B_WORDS, type GameState, type Inventory, type UseItem } from '../types'
+import { hasBigKey, keyCount } from '../engine/map'
 import { objective } from '../progress'
 import { KEYBOARD_KEYS, shortKeys, type HudKeys, type MenuKeys } from '../keys'
 import { drawMenuTabs, hudFont, menuTabsBox, menuTabsY, type HudFont, type HudSkin, type TabKeys } from './hud'
@@ -27,7 +27,7 @@ type G = CanvasRenderingContext2D
 
 const SKIN = CORNER_SKIN
 const WHITE = MARK_INKS.P
-/** The outline of a socket with nothing in it, and an empty pan's ring. */
+/** The outline of a socket with nothing in it. */
 const QUIET = '#6a5aa8'
 /** The ground of a socket with something in it. */
 const FILL = '#1d1236'
@@ -89,10 +89,7 @@ export const ALWAYS: ReadonlyArray<{ icon: (s: GameState) => string; owned: (s: 
   { icon: s => (s.inv.arc ? 'item_arc' : 'item_sword'), owned: s => s.inv.sword },
   { icon: () => 'item_bigbag', owned: s => s.inv.bigBag },
   { icon: () => 'item_prism', owned: s => s.inv.prism },
-  // Treasures to come: nothing grants these yet. Each shows with the flag its grant will set (`item:<id>`).
-  { icon: () => 'item_no', owned: s => s.flags['item:no'] === true },
   { icon: () => 'item_stomp', owned: s => s.flags['item:stomp'] === true },
-  { icon: () => 'item_lens', owned: s => s.flags['item:lens'] === true },
 ]
 
 /** Things carried for someone: shown on the hearts' row until they are handed over. */
@@ -109,8 +106,6 @@ export interface ItemsContent {
   head: string
   cells: Socket[]
   always: string[]
-  /** The seven pans in `WEIGHTS`' order (the icon of each held, else null); null with none held: no row at all. */
-  weights: Array<string | null> | null
   pieces: number
   /** The keys of the place the hero is in; null where it has no keyring. */
   keys: { count: number; big: boolean } | null
@@ -122,7 +117,6 @@ export interface ItemsContent {
 
 export function itemsPageContent(s: GameState, o: { muted?: boolean; view?: string; names?: MenuKeys; button?: string } = {}): ItemsContent {
   const names = o.names ?? KEYBOARD_KEYS.menu
-  const held = WEIGHTS.map(w => (hasWeight(s, w.id) ? `item_weight_${w.word.toLowerCase()}` : null))
   const menu: ItemsContent['hints'][number] = [
     { text: `${names.town} TOWN`, tone: 'dim' },
     { text: `${names.sound} SOUND ${o.muted ? 'OFF' : 'ON'}`, tone: o.muted ? 'hot' : 'cool' },
@@ -132,7 +126,6 @@ export function itemsPageContent(s: GameState, o: { muted?: boolean; view?: stri
     head: `ON ${o.button ?? KEYBOARD_KEYS.b}`,
     cells: sockets(s.inv),
     always: ALWAYS.filter(a => a.owned(s)).map(a => a.icon(s)),
-    weights: held.some(Boolean) ? held : null,
     pieces: s.inv.pieces,
     // (The Shrine's ring is also what every place without a keyring of its own carries: only the Shrine itself has it.)
     keys: s.map.ring !== 'shrine' || s.map.id === 'shrine' ? { count: keyCount(s), big: hasBigKey(s) } : null,
@@ -178,7 +171,6 @@ export interface ItemsLayout {
   /** The room of the name and what it does under the cursor: as tall as the longest of `B_ITEMS` takes. */
   line: Box & { pitch: number }
   always: (Box & { label: Label; icons: Box[] }) | null
-  weights: (Box & { balance: Box; pans: Box[]; count: Label }) | null
   /** Heart pieces, the keys of a keyring and what is carried for someone. */
   carried: (Box & { label: Label; pieces: Box; key: (Box & { count: Label }) | null; bigKey: Box | null; errands: Array<Box & { icon: string }> }) | null
   quest: (Box & { title: Label; lines: Label[] }) | null
@@ -195,9 +187,6 @@ const WIDE_EDGE = 4
 const ICON = 16
 /** The quest's widest, logical px: the width the old window gave it. */
 const QUEST_W = 224
-/** A pan's slot on the beam, and how tall the balance is. */
-export const PAN_W = 18
-export const BALANCE_H = 22
 /** The largest a cell grows, and the least it may be (it also takes 44 CSS px or more). */
 const CELL_MOST = 30
 const CELL_LEAST = 20
@@ -251,26 +240,6 @@ function sizeAlways(o: ItemsLayoutOpts, room: number): Sized<NonNullable<ItemsLa
       x, y, w, h,
       label: label(o.font, 'ALWAYS', x, y + 5),
       icons: list.map((_, i) => ({ x: x + lw + 6 + (i % cols) * (ICON + 2), y: y + Math.floor(i / cols) * (ICON + 2), w: ICON, h: ICON })),
-    }),
-  }
-}
-
-function sizeWeights(o: ItemsLayoutOpts, room: number): Sized<NonNullable<ItemsLayout['weights']>> | null {
-  const pans = o.content.weights
-  if (!pans) return null
-  const text = `${pans.filter(Boolean).length}/${pans.length}`
-  const cw = textW(o.font, text)
-  // (The pans close up where the row would not fit; an icon is 16 across.)
-  const pitch = Math.max(ICON, Math.min(PAN_W, Math.floor((room - cw - 4) / pans.length)))
-  const bw = pitch * pans.length
-  const w = bw + 4 + cw
-  return {
-    w, h: BALANCE_H,
-    at: (x, y) => ({
-      x, y, w, h: BALANCE_H,
-      balance: { x, y, w: bw, h: BALANCE_H },
-      pans: pans.map((_, i) => ({ x: x + i * pitch + Math.floor((pitch - ICON) / 2), y: y + 4, w: ICON, h: ICON })),
-      count: label(o.font, text, x + bw + 4, y + 8),
     }),
   }
 }
@@ -377,10 +346,9 @@ export function itemsPageLayout(vw: number, vh: number, o: ItemsLayoutOpts): Ite
   const wide = vw > vh
   const least = Math.max(CELL_LEAST, Math.ceil(44 / o.css))
   const between = 10
-  // Wide: the grid's column, and the rest beside it, which is never narrower than the Weights' row at its closest.
-  const forWeights = c.weights ? c.weights.length * ICON + 4 + textW(o.font, `${c.weights.length}/${c.weights.length}`) : 0
+  // Wide: the grid's column, and the rest beside it.
   const pickW = wide
-    ? Math.max(3 * least + 8, Math.min(150, Math.floor(across * 0.42), across - between - 2 * WIDE_EDGE - forWeights))
+    ? Math.max(3 * least + 8, Math.min(150, Math.floor(across * 0.42), across - between - 2 * WIDE_EDGE))
     : Math.min(across, QUEST_W)
   const restW = wide ? Math.min(QUEST_W, across - pickW - between - 2 * WIDE_EDGE) : across
   const questW = Math.min(restW, QUEST_W)
@@ -393,7 +361,6 @@ export function itemsPageLayout(vw: number, vh: number, o: ItemsLayoutOpts): Ite
     const parts: Array<readonly [keyof ItemsLayout, Sized<object>]> = []
     const add = (key: keyof ItemsLayout, p: Sized<object> | null) => { if (p) parts.push([key, p]) }
     if (l.always) add('always', sizeAlways(o, restW))
-    add('weights', sizeWeights(o, restW))
     if (l.carried) add('carried', sizeCarried(o, restW))
     if (l.quest) add('quest', sizeQuest(o, questW, l.questLines, sp))
     // The hints: each group on rows of its own.
@@ -411,7 +378,7 @@ export function itemsPageLayout(vw: number, vh: number, o: ItemsLayoutOpts): Ite
     const out: ItemsLayout = {
       wide, tabs: menuTabsBox(o.font, vw, first, o.tabKeys ?? o.keys),
       heading: null!, grid: null!, cells: [], line: null!,
-      always: null, weights: null, carried: null, quest: null, last: null, gave: [],
+      always: null, carried: null, quest: null, last: null, gave: [],
     }
     const place = (key: keyof ItemsLayout, p: Sized<object>, x: number, y: number) => { Object.assign(out, { [key]: p.at(x, y) }) }
     let lastY: number
@@ -509,28 +476,6 @@ export function cursorPicture(side: number): CornerPicture {
   return B
 }
 
-/** The balance, drawn plain: the beam, seven hooks, and under each a dim ring, or the pan a Weight held hangs in. */
-export function balancePicture(held: boolean[], pitch: number): CornerPicture {
-  const B = new Buf(pitch * held.length, BALANCE_H)
-  for (let x = 0; x < B.w; x++) B.set(x, 0, SKIN.dim)
-  held.forEach((on, i) => {
-    const mid = i * pitch + Math.floor(pitch / 2)
-    for (let y = 1; y < (on ? 4 : 7); y++) B.set(mid, y, on ? SKIN.dim : QUIET)
-    if (on) {
-      for (let x = mid - 7; x <= mid + 6; x++) B.set(x, BALANCE_H - 1, SKIN.prize)
-      B.set(mid - 8, BALANCE_H - 2, SKIN.prize)
-      B.set(mid + 7, BALANCE_H - 2, SKIN.prize)
-      return
-    }
-    // The empty pan: a ring.
-    for (let y = 6; y < 19; y++) for (let x = mid - 7; x <= mid + 7; x++) {
-      const d = Math.hypot(x - mid, y - 12)
-      if (d >= 4.5 && d < 5.5) B.set(x, y, QUIET)
-    }
-  })
-  return B
-}
-
 // ---- the painter ---------------------------------------------------------------------------------------------
 
 export interface ItemsPageOpts {
@@ -621,11 +566,6 @@ export function drawItemsPage(g: G, s: GameState, vw: number, vh: number, o: Ite
   if (p.always) {
     say(p.always.label, SKIN.dim)
     p.always.icons.forEach((b, i) => icon(g, skin, c.always[i]!, b))
-  }
-  if (p.weights && c.weights) {
-    blit(g, balancePicture(c.weights.map(Boolean), p.weights.balance.w / c.weights.length), p.weights.balance.x, p.weights.balance.y)
-    p.weights.pans.forEach((b, i) => { const name = c.weights![i]; if (name) icon(g, skin, name, b) })
-    say(p.weights.count, SKIN.prize)
   }
   const h = p.carried
   if (h) {

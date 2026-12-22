@@ -434,8 +434,6 @@ export interface CornerState {
   away?: 0 | 1 | 2 | 3 | 4
   /** Retained for caller compatibility. */
   round?: readonly RoundView[]
-  /** A room played flat on its chart covers the picture (`chartRoom.ts`). */
-  flat?: boolean
   /** Optional explicit polarity badge beside the corner (e.g. unit tests); in play the Cassette stamp itself shows A/B. */
   rule?: ViewSide | null
 }
@@ -457,7 +455,7 @@ export function cornerShape(world: World, s: GameState, st: CornerState = {}): C
     e: 0,
     paper: 1,
     gem: hasGem(st.round),
-    pinned: st.flat ? null : pinName(mapDef(world, s.map.id), st.round),
+    pinned: pinName(mapDef(world, s.map.id), st.round),
     tag: st.tag ?? (st.nudge ? NUDGE_TAG[st.nudge] : null),
     side,
   }
@@ -856,14 +854,6 @@ function paintChart(B: Buf, world: World, s: GameState, shape: CornerShape, part
         if (!over.some(o => meets(o, box)) && !taken.some(t => meets(t, box))) return [x, y]
       }
       return null
-    },
-    pip(n) {
-      return [0, 1].map(i => {
-        const x = f.x + 4 + (n - 1) * 5 + i
-        let j = f.h - 1
-        while (j > 0 && (x < f.x + spans.left[j]! || x >= f.x + spans.right[j]!)) j--
-        return [x, f.y + j] as const
-      })
     },
   }
   const ink: MarkInks = { ink: bgInk, edge: rimCol, hot: skin.hot, prize: skin.prize, dim: skin.dim }

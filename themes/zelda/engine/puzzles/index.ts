@@ -16,21 +16,16 @@
  */
 import type { Dir, Enemy, GameState, MapState, PhysState, Thrown, TileChar } from '../../types'
 import { HERO_R, PUSH_TIME, roomed } from '../../types'
-import { TILE_INFO, isIron } from '../../world/tiles'
+import { TILE_INFO } from '../../world/tiles'
 import { WEIGHT_PLATES, isMirror } from '../../world/puzzles'
 import { STATS } from '../spawn'
 import { BIG, footing, hitEnemy, hurtHero, killEnemy, recordKill, type Ctx } from '../combat'
 import { cellDef, cellIndex, cellRect, circleBlocked, circleOnTile, condMet, has, moveCircle, setFlag, solidTile, tileAt } from '../map'
 import { dirVec, nextId, toDir } from '../util'
 import { echoOnTile } from '../echo'
-import { lampDown, lampEmitters, lampHome, stepLamp } from '../lamp'
-import { boxEmitters, boxFace, boxReceiver } from '../bossBlackBox'
 import { floorUnder, puzzleFlag, puzzleInfo, sluiceFull, type PuzzleInfo } from './info'
-import { stepTubes } from './tubes'
-import { turns, turnTube } from '../../world/tubes'
 
 export { puzzleInfo } from './info'
-export { boardSolved, GAS_SPEED, scrambleTubes, traceBoard, tubeWords } from './tubes'
 
 /** Tiles per second. */
 export const SLIDE_SPEED = 8
@@ -64,15 +59,12 @@ const sameCell = (c: Ctx, a: number, x: number, y: number) =>
 // ---------------------------------------------------------------------------
 
 export function stepPhysics(c: Ctx, dt: number) {
-  // (A map with no puzzle tile runs no rule at all but the beam of a lamp set down on it.)
-  if (!pz(c).on) { if (lampDown(c)) { traceBeams(c, phys(c)); stepLamp(c, dt) } return }
+  if (!pz(c).on) return
   const ph = phys(c)
   if (ph.cool > 0) ph.cool = Math.max(0, ph.cool - dt)
   stepSluices(c, ph)
   stepBoulders(c, ph, dt)
   traceBeams(c, ph)
-  stepLamp(c, dt)
-  stepTubes(c)
 }
 
 // ---------------------------------------------------------------------------
@@ -164,8 +156,7 @@ export function inDoorway(c: Ctx, x: number, y: number): boolean {
 
 /**
  * Where nothing the hero pushes (or a slide carries) comes to rest: an entry's tile, a stair or warp tile, a doorway,
- * a hand-in pad, or a tile
- * whose filling would shut an entry of its room off from a stair, an exit or another entry it reached over open floor.
+ * or a tile whose filling would shut an entry of its room off from a stair, an exit or another entry it reached over open floor.
  * `from`: the tile the thing leaves, open for the count.
  */
 export function badRest(c: Ctx, from: number, x: number, y: number): boolean {
@@ -175,8 +166,6 @@ export function badRest(c: Ctx, from: number, x: number, y: number): boolean {
   const here = y * m.w + x
   const entries = Object.values(info.entries).map(e => Math.floor(e.y) * m.w + Math.floor(e.x))
   if (inWarp(here) || entries.includes(here) || inDoorway(c, x, y)) return true
-  // (A pad that hands a round in is never buried.)
-  if (info.pads.some(p => p.handin && x >= p.x && x < p.x + p.size && y >= p.y && y < p.y + p.size)) return true
   if (!roomed(info.def.kind)) return false
   const cell = cellIndex(info, x + 0.5, y + 0.5)
   const way = (i: number) => info.exits.has(i) || inWarp(i) || entries.includes(i)
@@ -266,8 +255,8 @@ function shove(c: Ctx, tx: number, ty: number, dx: number, dy: number): boolean 
 // Hits: mirrors turn, valves open and shut
 // ---------------------------------------------------------------------------
 
-/** Is `t` a part a hit (or A) works on this map: a mirror, a valve, a turning tube? */
-export const puzzlePart = (c: Ctx, t: TileChar) => (isMirror(t) || t === 'ξ' || turns(t)) && pz(c).on
+/** Is `t` a part a hit (or A) works on this map: a mirror, a valve? */
+export const puzzlePart = (c: Ctx, t: TileChar) => (isMirror(t) || t === 'ξ') && pz(c).on
 
 /** A blade, the disc or a blast on tile (tx, ty). True if it was a puzzle part (it answered or was resting). */
 export function hitPuzzle(c: Ctx, tx: number, ty: number, t: TileChar): boolean {
@@ -276,13 +265,6 @@ export function hitPuzzle(c: Ctx, tx: number, ty: number, t: TileChar): boolean 
   const m = c.s.map
   if (ph.cool > 0) return true
   ph.cool = 0.3
-  if (turns(t)) {
-    // A lumen tube turns a quarter clockwise in its collar (`tubes.ts`).
-    m.tiles[ty * m.w + tx] = turnTube(t)
-    m.version++
-    c.ev.push({ type: 'tube', x: tx + 0.5, y: ty + 0.5 })
-    return true
-  }
   if (isMirror(t)) {
     if (m.moving.some(b => b.tx === tx && b.ty === ty)) return true
     m.tiles[ty * m.w + tx] = t === 'μ' ? 'ν' : 'μ'
@@ -380,8 +362,8 @@ export function knockHazard(c: Ctx, e: Enemy): boolean {
 // ---------------------------------------------------------------------------
 
 /**
- * The weight on tile `idx` now: a block, a mirror or iron 2, a boulder 3, a pot or rock 1, the hero 1 (2 carrying), the echo
- * 1, the Duck 1, a foe 1 (a big one 3), Luna 1. A float plate that has drained takes none.
+ * The weight on tile `idx` now: a block or a mirror 2, a boulder 3, a pot or rock 1, the hero 1 (2 carrying), the echo
+ * 1, a foe 1 (a big one 3), Luna 1.
  */
 export function weightOn(c: Ctx, idx: number): number {
   const s = c.s
@@ -390,20 +372,16 @@ export function weightOn(c: Ctx, idx: number): number {
   const ty = Math.floor(idx / m.w)
   const t = m.tiles[idx]!
   const at = (x: number, y: number) => Math.floor(x) === tx && Math.floor(y) === ty
-  if (t !== 'ω' && pz(c).floats.has(idx)) return 0
   let w = 0
   if (!m.moving.some(b => b.tx === tx && b.ty === ty)) {
     if (t === 'b' || t === 'B' || isMirror(t)) w += 2
     else if (t === 'κ') w += 3
     else if (t === 'o' || t === 'r') w += 1
-    // (A resting iron crate weighs as a block does: the Counting Room's plates take it.)
-    else if (isIron(t)) w += 2
   }
   const h = s.hero
   if (!s.demo && at(h.x, h.y) && h.act !== 'fall' && !s.hook) w += h.carry ? 2 : 1
   for (const e of m.enemies) if (!e.dead && !STATS[e.kind].flying && at(e.x, e.y)) w += BIG.has(e.kind) ? 3 : 1
   if (s.echo && at(s.echo.x, s.echo.y)) w += 1
-  if (s.duck && at(s.duck.x, s.duck.y)) w += 1
   if (s.luna && at(s.luna.x, s.luna.y)) w += 1
   return w
 }
@@ -455,7 +433,7 @@ function traceBeams(c: Ctx, ph: PhysState) {
   const m = s.map
   ph.beams = []
   ph.lit = []
-  for (const em of boxEmitters(c, lampEmitters(c, p.emitters))) {
+  for (const em of p.emitters) {
     if (roomed(c.info.def.kind) && em.cell !== s.zoneIndex) continue
     if (!condMet(s, c.w, em.when, em.cell)) continue
     const v = dirVec(em.dir)
@@ -483,22 +461,13 @@ function traceBeams(c: Ctx, ph: PhysState) {
           stack.push([nx, ny, dy, dx], [nx, ny, -dy, -dx])
         } else if (t === 'ρ') {
           end = [nx + 0.5, ny + 0.5]
-          // (The Black Box's three take its own beam only, and a map not `lamplit` takes none of the lamp's: its beam ends
-          // there and lights nothing, with one buzz for each time the lamp is set down.)
-          if (em.src !== 'lamp' || (c.info.def.lamplit && !boxReceiver(p.receivers.get(ny * m.w + nx)))) ph.lit.push(ny * m.w + nx)
-          else if (!c.info.def.lamplit && s.lamp && !s.lamp.buzzed) { s.lamp.buzzed = true; c.ev.push({ type: 'error' }) }
-        } else if (t === 'Ξ') {
-          // The Box's pedestal: the beam ends at its face, and tells the Box.
-          end = [x + 0.5 + dx * 0.5, y + 0.5 + dy * 0.5]
-          boxFace(c, dx, dy, em.src)
+          ph.lit.push(ny * m.w + nx)
         } else if (stopsBeam(c, nx, ny) || m.phys?.rolling.some(r => Math.floor(r.x) === nx && Math.floor(r.y) === ny)) {
           end = [x + 0.5 + dx * 0.5, y + 0.5 + dy * 0.5]
         } else { x = nx; y = ny }
       }
       if (!end) end = [x + 0.5, y + 0.5]
-      // (The Box's own beam shows from its face, not from inside it.)
-      const out = em.src === 'box' ? 0.5 : 0
-      ph.beams.push({ x0: x0 + v.x * out, y0: y0 + v.y * out, x1: end[0], y1: end[1], ...(em.src ? { src: em.src } : {}) })
+      ph.beams.push({ x0, y0, x1: end[0], y1: end[1] })
     }
   }
   for (const idx of ph.lit) {
@@ -516,8 +485,6 @@ function traceBeams(c: Ctx, ph: PhysState) {
     if (e.dead || e.invuln > 0 || STATS[e.kind].invulnerable) continue
     if (roomed(c.info.def.kind) && e.cell !== s.zoneIndex) continue
     for (const b of ph.beams) {
-      // (The lamp's beam burns on a clock of its own: `engine/lamp.ts`.)
-      if (b.src) continue
       if (segDist(e.x, e.y, b.x0, b.y0, b.x1, b.y1) < e.r) { hitEnemy(c, e, 1, e.x - Math.sign(b.x1 - b.x0) * 0.5, e.y - Math.sign(b.y1 - b.y0) * 0.5, 'shot'); break }
     }
   }
@@ -678,8 +645,6 @@ function stepSluices(c: Ctx, ph: PhysState) {
     ph.full[g.key] = full
     changed = true
     for (const i of g.tiles) {
-      // A lamp on the floor the water comes to goes back to the hand, leaving no dry tile in the basin.
-      if (full && s.lamp?.idx === i) lampHome(s)
       const t = m.tiles[i]
       if (t !== 'ω' && t !== 'ψ') continue
       const tx = i % m.w

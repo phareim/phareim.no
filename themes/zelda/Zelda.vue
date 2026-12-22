@@ -280,7 +280,7 @@
  * Re-read on `storage` and when the tab comes back.
  */
 import EscHold from '../base/EscHold.vue'
-import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, createGame, hasUseItem, hasViewBlocks, HOURS, isArt, isWeight, loadSpot, mapInfo, resumeAfterEnd2, resumeAfterWin, risesUnderHero, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
+import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, createGame, hasUseItem, hasViewBlocks, HOURS, isArt, loadSpot, mapInfo, resumeAfterWin, risesUnderHero, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
 import { jumpIcon } from './render/side'
 import { A_PAD, createAPad } from './aPad'
 import { fetchSession } from './account'
@@ -337,7 +337,7 @@ const FeedbackPanel = defineAsyncComponent(() => import('./feedback/FeedbackPane
  * 'won' and 'end2': the two endings, each under its own panel of the page (`portal/Landing.vue`).
  * 'boot': a page load that waits for the dungeon its save is in (`waitForDungeon`); nothing steps and no menu opens.
  */
-type Phase = 'play' | 'won' | 'end2' | 'boot'
+type Phase = 'play' | 'won' | 'boot'
 type ShownPhase = Exclude<Phase, 'boot'>
 type Spot = World['start']
 
@@ -346,8 +346,6 @@ const emit = defineEmits<{
   moved: []
   phase: [phase: ShownPhase]
   result: [result: { elapsed: number; best: number | null }]
-  /** The second ending: its page is told the play time (it keeps no best of its own). */
-  end2: [end: { elapsed: number }]
 }>()
 
 const RETURN_KEY = 'portal.return'
@@ -624,7 +622,6 @@ const input: GameInput = createInput({
   idle: () => phase.value !== 'play',
   paused: () => paused.value || panel.value !== null,
   dialog: () => state.mode === 'dialog',
-  answers: () => (touchUI.value && state.dialog?.ask?.noTapSide && asksChoice(state.dialog) ? renderer?.askAnswers() ?? [] : null),
   onIdleTap: () => { if (ended()) keepExploring() },
   onKey: shellKey,
 })
@@ -816,7 +813,7 @@ function cycleView() {
   learn('gem')
   const def = state ? mapInfo(WORLD, state.map.id).def : undefined
   // On 2D side-view maps (`kind === 'side'`), Cassette Polarity is pinned to SIDE A with refusal sound & tag.
-  const words = def && !renderer?.charted() ? oneViewWords(def, viewList()) : null
+  const words = def ? oneViewWords(def, viewList()) : null
   if (words) {
     turnRefuse(words.tag, words.said)
     return
@@ -848,7 +845,7 @@ const fb = useFeedback({ devOn, snapshot: () => ({ state, world: WORLD, renderer
 const logPage = createLogShell({ repaint: () => { pausedDrawn = false }, turned: () => audio?.sfx('select'), toggleDev })
 const { at: logAt } = logPage
 /** The Monster Book (`BOOK` page) cursor, filter, pagination and buttons (`bookShell.ts`). */
-const bookPage = createBookShell({ slain: () => state, repaint: () => { pausedDrawn = false }, moved: () => audio?.sfx('menu'), turned: () => audio?.sfx('select') })
+const bookPage = createBookShell({ repaint: () => { pausedDrawn = false }, moved: () => audio?.sfx('menu'), turned: () => audio?.sfx('select') })
 const { at: bookAt } = bookPage
 /** Clickable hit targets over the Esc-menu top tab bar. */
 const menuTabButtons = shallowRef<Array<{ id: MenuPage; label: string; active: boolean; style: BoxStyle }> | null>(null)
@@ -948,11 +945,7 @@ const chartShown = ref(false)
 const mapLabel = ref('Map')
 /** Side maps pin Cassette Polarity to SIDE A: what a press says (null: flips freely). */
 const pinnedWords = ref<{ tag: string; said: string } | null>(null)
-/** A room's chart covers the world (`Renderer.charted`): flat in every view. */
-const onChart = ref(false)
-const turnLabel = computed(() => onChart.value
-  ? 'Cassette: the room on its chart.'
-  : pinnedWords.value
+const turnLabel = computed(() => pinnedWords.value
     ? `Cassette: ${CASSETTE_TAGS[cassetteSide.value]}. ${pinnedWords.value.said}.`
     : `Cassette: ${CASSETTE_TAGS[cassetteSide.value]}. Press to flip to ${CASSETTE_TAGS[cassetteSide.value === 'iso' ? 'flat' : 'iso']}.`)
 /** Where the three buttons and the canvas stand (`cornerLayout`), as styles; the chart's button shaped by its clip-path. */
@@ -1102,9 +1095,7 @@ function stepCorner(nowMs: number) {
     if (label !== mapLabel.value) mapLabel.value = label
   }
   const round = viewList()
-  const flat = renderer.charted()
-  if (flat !== onChart.value) onChart.value = flat
-  const words = flat ? null : oneViewWords(def, round)
+  const words = oneViewWords(def, round)
   if (words?.tag !== pinnedWords.value?.tag) pinnedWords.value = words
   const rule: ViewSide | null = null
   if (rule !== ruleBadge.value) ruleBadge.value = rule
@@ -1159,7 +1150,6 @@ function stepCorner(nowMs: number) {
     paper: 1,
     side: s.view,
     reel,
-    flat,
     time: nowMs / 1000,
     reduced,
     pressed: nowMs - cn.pressAt < PRESS_TIME * 1000 ? cn.press : null,
@@ -1775,8 +1765,6 @@ function togglePause(page: MenuPage = 'items') {
   if (confirmReset.value) { cancelReset(); return }
   if (!paused.value) { menuPage.value = page; itemCursor = cursorStart(state.inv); bookPage.open(); logPage.open(); keysPage.open(); menuSeen = true; if (page === 'book') warmBookArt() }
   paused.value = !paused.value
-  // (A pause is no stillness: THE LENS's clock starts again.)
-  delete state.lens
   pausedDrawn = false
   slowT = 0
   input.clear()
@@ -1845,36 +1833,15 @@ function finishWon() {
   emit('result', { elapsed: state.elapsed, best })
 }
 
-/**
- * The second ending (the Supply Room): the run is saved as any save is, with no best time and no clear of the quest
- * (those are the first ending's, `finishWon`), and the page shows its own panel.
- */
-function finishEnd2() {
-  const save = toSave(state)
-  if (save) {
-    save.savedAt = Date.now()
-    writeLocalSave(save)
-    profileSave.push({ data: save, savedAt: save.savedAt })
-    ownsSave = true
-    pendingPull = null
-  }
-  input.clear()
-  playTrack('ending')
-  wonAt = performance.now()
-  setPhase('end2')
-  emit('end2', { elapsed: state.elapsed })
-}
-
 /** An ending's panel is up: the world holds still under it. */
 function ended() {
-  return phase.value === 'won' || phase.value === 'end2'
+  return phase.value === 'won'
 }
 
-/** From an ending: back into the world, where the prism was taken, or into the machine's quiet hall. */
+/** From an ending: back into the world, where the prism was taken. */
 function keepExploring() {
   if (!ended() || performance.now() - wonAt < WON_GRACE_MS) return
-  if (phase.value === 'end2') resumeAfterEnd2(state)
-  else resumeAfterWin(state)
+  resumeAfterWin(state)
   input.clear()
   setPhase('play')
   track = null
@@ -1893,19 +1860,11 @@ const SFX: Partial<Record<GameEvent['type'], SfxName>> = {
   discHit: 'discHit', fall: 'fall', reflect: 'reflect', warp: 'stairs', text: 'text', talk: 'select',
   error: 'error', cycle: 'select', died: 'die', bossPhase: 'bossRoar',
   hook: 'hook', hookHit: 'hookHit', pull: 'pull', psi: 'psi', glyph: 'glyph', lever: 'lever', land: 'land',
-  gust: 'gust', bark: 'bark', tube: 'tube',
+  gust: 'gust', bark: 'bark',
   jump: 'hop',
   slip: 'slip',
-  echo: 'echo', echoCut: 'echoCut', restock: 'plate', lamp: 'lamp',
-  refuse: 'refuse',
-  latch: 'echoCut', fizzle: 'clank', iron: 'clank',
+  echo: 'echo', echoCut: 'echoCut', restock: 'plate',
   stomp: 'stomp',
-  toss: 'throw', adore: 'heart',
-  lens: 'lens', puff: 'cut',
-  honk: 'honk',
-  roar: 'bossRoar',
-  slam: 'boom',
-  duck: 'squeak', still: 'hush',
 }
 
 function handleEvents(events: GameEvent[]) {
@@ -1921,12 +1880,11 @@ function handleEvents(events: GameEvent[]) {
       case 'charged': a?.sfx(e.super ? 'riposte' : 'charge'); break
       case 'cleaveRing': a?.sfx('hitHeavy'); break
       case 'resonance': a?.sfx('resonance'); break
-      case 'recited': a?.sfx(e.move === 'C' ? 'sword' : e.move === 'S' ? 'spin' : e.move === 'R' ? 'roll' : 'land'); break
       // The acrobatics and the hop (`engine/moves.ts`).
       case 'air': a?.sfx(e.kind === 'lance' ? 'lance' : e.kind === 'comet' ? 'comet' : e.kind === 'tempest' ? 'spin' : e.kind === 'hop' ? 'hop' : 'flip'); break
       case 'touchdown': if (e.heavy) a?.sfx('swordHeavy'); else a?.sfx('land'); break
       case 'move': if (e.mastered) { a?.jingle('secret'); save = true } else if (e.first) save = true; break
-      case 'hit': if (e.kind === 'sycophant' && !e.killed) a?.sfx('bossRoar'); a?.sfx(BIG_FOES.has(e.kind) ? 'bossHit' : e.killed ? 'kill' : e.crit ? 'bossHit' : e.heavy ? 'hitHeavy' : 'hit'); break
+      case 'hit': a?.sfx(BIG_FOES.has(e.kind) ? 'bossHit' : e.killed ? 'kill' : e.crit ? 'bossHit' : e.heavy ? 'hitHeavy' : 'hit'); break
       case 'kill': if (e.first) save = true; break
       case 'join': a?.jingle('friend'); save = true; break
       case 'wait': save = true; break
@@ -1934,27 +1892,13 @@ function handleEvents(events: GameEvent[]) {
       case 'collect': a?.sfx(e.kind === 'heart' ? 'heart' : e.kind === 'key' ? 'key' : 'coin'); break
       case 'chest': a?.sfx('chest'); break
       case 'itemGet':
-        a?.jingle(e.item === 'prism' ? 'fanfare' : e.item === 'heartPiece' || e.item === 'heartContainer' || isWeight(e.item) ? 'heartPiece' : 'item')
+        a?.jingle(e.item === 'prism' ? 'fanfare' : e.item === 'heartPiece' || e.item === 'heartContainer' ? 'heartPiece' : 'item')
         save = true
         break
       case 'secret': a?.jingle('secret'); save = true; break
-      // The examination: a pane that gave marks or took them, and a round's stamp (the flags are saved with it).
-      case 'pad': a?.sfx(e.ok ? 'coin' : 'error'); break
-      case 'stamp': a?.sfx(e.passed ? 'chest' : 'error'); save = true; break
-      case 'pan': a?.sfx('coin'); save = true; break
-      // The Maximizer: a Weight's chime, a station's plate, a clip's click; a mark is a part begun or a round cut.
-      case 'clip': if (e.what === 'mark') save = true; else a?.sfx(e.what === 'weight' ? 'coin' : e.what === 'station' ? 'plate' : 'clip'); break
       case 'shoot': a?.sfx(e.kind === 'laser' ? 'laser' : 'pellet'); break
       case 'buy': if (!e.ok) a?.sfx('error'); break
-      case 'bath': if (e.phase === 'begin') a?.sfx('bath'); else if (e.phase === 'robeOff') a?.sfx('cut'); save = save || e.phase === 'arrive'; break
       case 'bossDown': a?.sfx('bossDie'); a?.jingle('fanfare'); save = true; break
-      // The Sycophant's fake ending, never the real one: the music stops for the beat (the fanfare, no ending track),
-      // comes back while the banner hangs, and the boss's stops for good at the fall.
-      case 'theEnd':
-        if (e.phase === 'begin') { track = null; a?.hush(); a?.jingle('fanfare') }
-        else if (e.phase === 'torn') { a?.sfx('shatter'); a?.sfx('cut') }
-        else playTrack(trackFor(state))
-        break
       case 'unlock': case 'gate': save = true; break
       case 'enter':
         save = true
@@ -2071,8 +2015,6 @@ function frame(nowMs: number) {
   // An ending: the world stays put behind the page's panel. Nothing steps, so
   // it is redrawn at a fifth of the rate rather than 60 times a second.
   if (phase.value === 'won') { if (slowTick(nowMs)) drawFrame(nowMs, reducedMotion.value ? 0 : dt); return }
-  // (The second one's pale flash goes out first, at the full rate.)
-  if (phase.value === 'end2') { if (nowMs - wonAt < WON_GRACE_MS || slowTick(nowMs)) drawFrame(nowMs, reducedMotion.value ? 0 : dt); return }
   // Paused: dt is 0, so the picture is already identical to last frame's. Draw
   // it once more in case the pause was what changed it, then leave the pixels
   // alone until something resumes.
@@ -2111,8 +2053,7 @@ function frame(nowMs: number) {
   // The controls turn with the picture: up on the stick is up on the screen in every view.
   const raw = input.read()
   // Not in a dialog: there a direction picks YES or NO by its sign, whichever way the picture faces.
-  // (Nor on a room's chart, which lies north up in every view.)
-  const turn = state.mode === 'dialog' || renderer.charted() ? 0 : renderer.viewState().turn
+  const turn = state.mode === 'dialog' ? 0 : renderer.viewState().turn
   const inp = turn ? { ...raw, move: turnMove(raw.move, turn) } : raw
   if (!moved && (inp.move.x !== 0 || inp.move.y !== 0)) { moved = true; emit('moved') }
   // What the screen shows, so the woods' foes come and go past its edge (the turned view shows a diamond of the ground).
@@ -2126,7 +2067,7 @@ function frame(nowMs: number) {
   // Asked again now the hero has moved, before the picture does: a turn they have walked into is taken back while it
   // is still short of its half, so the dress never crosses over for a turn that will not happen.
   stepRule(renderer.viewState())
-  if (ui.banner && !state.card) { ui.banner.t += dt; if (ui.banner.t > 2.2) ui.banner = null }
+  if (ui.banner) { ui.banner.t += dt; if (ui.banner.t > 2.2) ui.banner = null }
   bannered.value = !!ui.banner
   syncDeck()
   stepAPad(nowMs)
@@ -2142,7 +2083,6 @@ function frame(nowMs: number) {
   if (holdStep(state, WORLD, doorHold, dt) === 'abort') doorShut()
   drawFrame(nowMs, dt)
   if (state.mode === 'won') finishWon()
-  if (state.mode === 'end2') finishEnd2()
 }
 
 /**

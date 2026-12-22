@@ -14,16 +14,13 @@ import { TILE } from '../../types'
 import { crystalAt, has, isRamp, mapInfo, puzzleInfo, raised, terrainRise } from '../../engine/index'
 import { cellIndex } from '../../engine/map'
 import { stencilsOf } from '../../engine/stencils'
-import { throwerLanes } from '../../engine/gifts'
 import { isViewBlock } from '../../world/tiles'
-import { isTube } from '../../world/tubes'
 import { GLYPH_H, textWidth } from '../../../base/pixel/font'
 import { atlasBeyond, beyondTile } from '../beyond'
 import { DECAL_COLOR, drawDecals } from '../decals'
 import { exitTiles } from '../exits'
 import { drawFloorMarks } from '../floorMarks'
 import { makeCanvas } from '../sheet'
-import { standIns, standsIn } from '../standIns'
 import { isTerrainChar, setTerrainPaint } from '../terrain'
 import { TONES } from '../tones'
 import {
@@ -156,16 +153,15 @@ const FLAT_OBJECT_TILES = new Set<TileChar>([';', ':', '=', 'x', '_', '{'])
 const STANDING_TILES = new Set<TileChar>([
   'T', '*', 'I', 't', 'S', 'G', 'F', '¤',
   '[', '(', 'w', 'Y', 'i', 'n', 'q',
-  'o', 'ô', 'r', 'R', '$', 'c', 'b', 'B',
+  'o', 'r', 'R', '$', 'c', 'b', 'B',
   '|', 'l', '}',
-  'β', 'μ', 'ν', 'π', 'ρ', 'κ', 'ξ', 'Θ', 'Λ', 'Φ', 'Ξ',
-  '▣', '▤', '▥', '▦', '▧', '▩',
+  'β', 'μ', 'ν', 'π', 'ρ', 'κ', 'ξ',
 ])
 
 /** Tiles whose visuals animate or change per frame via `drawLiveTiles` / `drawLabLive`. */
 const LIVE_STANDING_TILES = new Set<TileChar>([
   't', '$', 'c', 'b', 'B', 'w', '}', 'P', 'C',
-  'β', 'ρ', 'ξ', 'Λ', '▣', '▤', '▥', '▦', '▧',
+  'β', 'ρ', 'ξ',
 ])
 
 /** Flat ground tiles that actually paint pixels in `drawLiveTiles` / `drawLabLive` / `drawPuzzleLive`. */
@@ -518,13 +514,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   const near = atlasBeyond(world, m.id)
   const ownExits = exitTiles(world, m.id)
   const decalMetas = buildDecalMeta(def, mapPxW, mapPxH)
-  const hasSpecialFloorMap =
-    def.id.startsWith('lighthouse') ||
-    def.id === 'examination' ||
-    def.id === 'examtop' ||
-    def.id === 'balance' ||
-    def.id === 'supply'
-  const isSteamMap = def.id.startsWith('steam')
 
   // 1. Official `classic` base tile layer + static/live ground canvases.
   const baseLayer: TileLayer = createTileLayer(world, m, 'base', false)
@@ -677,7 +666,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   /** Classify every cell's structural tier, elevation, masks, and building rectangles. */
   function classifyMap(state: GameState): void {
     const map = state.map
-    const sceneryProps = map.scenery ? standIns(world, map.id) : null
     buildingMask.fill(0)
     wallMask.fill(0)
     standeeMask.fill(0)
@@ -744,7 +732,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
             let stands = STANDING_TILES.has(t)
             if (!stands && t === 'M' && kind !== 'overworld') stands = true
             if (!stands && (t === 'P' || t === 'C') && raised(world, map, x, y)) stands = true
-            if (!stands && sceneryProps?.has(idx) && standsIn(map, idx)) stands = true
             if (stands) {
               standeeMask[idx] = 1
             } else if (t !== '~' && t !== 'ω') {
@@ -782,7 +769,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         if (tx < 0 || ty < 0 || tx >= cols || ty >= rows) return false
         const t = map.tiles[ty * cols + tx]!
         if (FLAT_OBJECT_TILES.has(t)) return true
-        if (map.terrain && (isTerrainChar(t) || isTube(t))) return true
+        if (map.terrain && isTerrainChar(t)) return true
         return false
       },
       0,
@@ -886,7 +873,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       }
       case '$': {
         const ch = info.chests.get(ty * cols + tx)
-        if (ch?.hidden) return '$:hid'
         const open = ch ? has(state, `chest:${ch.id}`) : true
         if (open) return ch?.big ? '$:bo' : '$:o'
         if (reduced) return ch?.big ? '$:bc0' : '$:c0'
@@ -932,13 +918,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         const flag = puzzleInfo(info).valves.get(ty * cols + tx)
         return flag && has(state, flag) ? 'ξ:1' : 'ξ:0'
       }
-      case 'Λ': {
-        const idx = ty * cols + tx
-        const fed = !!state.map.phys?.gas?.fed.includes(idx)
-        const flag = puzzleInfo(info).sockets.get(idx)?.flag
-        const on = fed ? 2 : flag && has(state, flag) ? 1 : 0
-        return `Λ:${on}`
-      }
       case 'I':
         return look === 'lab' ? `IL:${Math.floor(tm * 3 + tx) % 2}` : 'I:0'
       case 'M':
@@ -946,12 +925,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         return `M:${Math.floor(tm * 4 + tx) % 12}`
       case 'S':
         return look === 'lab' ? `SL:${Math.floor(tm * 2) % 2}` : 'S:0'
-      case '▣':
-      case '▤':
-      case '▥':
-      case '▦':
-      case '▧':
-        return `${t}:${Math.floor(tm * 4)}`
       default:
         return `${t}:0`
     }
@@ -1097,14 +1070,12 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       flushRight: boolean
       flushEdges: boolean
       scaleH: number
-      isSceneryOnly: boolean
       onBeachSand: boolean
       slot: CutoutSlot
     }
 
     const staticCache = new Map<string, CutoutSlot>()
     const pending: PendingSlot[] = []
-    const sceneryProps = map.scenery ? standIns(world, map.id) : null
 
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
@@ -1112,7 +1083,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         if (!standeeMask[idx]) continue
         const t = map.tiles[idx]!
         const isLive = LIVE_STANDING_TILES.has(t) || (look === 'lab' && (t === 'I' || t === 'M' || t === 'S'))
-        const isSceneryOnly = !STANDING_TILES.has(t) && !(t === 'M' && kind !== 'overworld') && t !== 'P' && t !== 'C' && !isViewBlock(t)
 
         const at = atFor(x, y)
         const flushLeft = RUN_TILES.has(t) && at(-1, 0) === t
@@ -1121,7 +1091,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         const scaleH =
           t === 'T' ? 1.25
             : t === 'i' ? 0.85
-              : t === '*' || t === 'o' || t === 'ô' || t === 'r' ? 0.92
+              : t === '*' || t === 'o' || t === 'r' ? 0.92
                 : 1.0
 
         let onBeachSand = false
@@ -1135,7 +1105,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         }
 
         let slot: CutoutSlot | null = null
-        if (!isLive && !isSceneryOnly) {
+        if (!isLive) {
           let key: string
           if (t === 'T') {
             const moon = hash2(Math.floor(x / 6), Math.floor(y / 6), 7) > (look === 'wild' ? 0.4 : 0.56) ? 1 : 0
@@ -1153,11 +1123,11 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
           if (!slot) {
             slot = { ax: 0, ay: 0, aw: CUTOUT_CELL_W, ah: CUTOUT_CELL_H, u0: 0, v0: 0, u1: 0, v1: 0, live: false, tx: x, ty: y, flushEdges, scaleH, lastFrameKey: '', onBeachSand }
             staticCache.set(key, slot)
-            pending.push({ live: false, tx: x, ty: y, t, flushLeft, flushRight, flushEdges, scaleH, isSceneryOnly: false, onBeachSand, slot })
+            pending.push({ live: false, tx: x, ty: y, t, flushLeft, flushRight, flushEdges, scaleH, onBeachSand, slot })
           }
         } else {
           slot = { ax: 0, ay: 0, aw: CUTOUT_CELL_W, ah: CUTOUT_CELL_H, u0: 0, v0: 0, u1: 0, v1: 0, live: isLive, tx: x, ty: y, flushEdges, scaleH, lastFrameKey: '', onBeachSand }
-          pending.push({ live: isLive, tx: x, ty: y, t, flushLeft, flushRight, flushEdges, scaleH, isSceneryOnly, onBeachSand, slot })
+          pending.push({ live: isLive, tx: x, ty: y, t, flushLeft, flushRight, flushEdges, scaleH, onBeachSand, slot })
           if (isLive) liveSlots.push(slot)
         }
 
@@ -1189,7 +1159,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       cutoutEmissiveCtx.clearRect(0, 0, cutW, cutH)
     }
 
-    const sceneryLayer = sceneryProps && sceneryProps.size > 0 ? createTileLayer(world, map, 'objects', false) : null
     const maxSlots = colsPerRow * Math.floor(cutH / CUTOUT_CELL_H)
 
     for (let si = 0; si < pending.length && si < maxSlots; si++) {
@@ -1203,21 +1172,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       p.slot.v1 = 1 - sy / cutH
       p.slot.v0 = 1 - (sy + CUTOUT_CELL_H) / cutH
 
-      if (p.isSceneryOnly && sceneryLayer) {
-        scratchCtx.clearRect(0, 0, CUTOUT_CELL_W, CUTOUT_CELL_H)
-        scratchCtx.drawImage(
-          sceneryLayer.canvas,
-          p.tx * T,
-          p.ty * T,
-          T,
-          T,
-          CUTOUT_PAD_X,
-          CUTOUT_PAD_TOP,
-          T,
-          T,
-        )
-        bakePaperCutoutCell(scratchCtx, cutoutCtx, cutoutEmissiveCtx, sx, sy, false, false, emissiveImgScratch)
-      } else if (p.live) {
+      if (p.live) {
         paintLiveCutoutIntoSlot(state, p.slot, 0, false, 0)
         p.slot.lastFrameKey = liveCutoutFrameKey(state, p.slot, p.t, 0, false)
       } else {
@@ -1278,7 +1233,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
 
   /** Fast exact check: would `drawFloorMarks` actually paint anything inside `[x0..x1, y0..y1]` right now? */
   function mayHaveActiveFloorMarks(state: GameState, x0: number, y0: number, x1: number, y1: number): boolean {
-    if (hasSpecialFloorMap || state.echo !== null) return true
+    if (state.echo !== null) return true
     const map = state.map
     const dungeon = kind === 'dungeon'
 
@@ -1293,33 +1248,13 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       }
     }
 
-    if (info.lends.length > 0) {
-      for (let i = 0; i < info.lends.length; i++) {
-        const idx = info.lends[i]!.idx
-        const tx = idx % cols
-        const ty = Math.floor(idx / cols)
-        if (tx < x0 || tx > x1 || ty < y0 || ty > y1) continue
-        if (dungeon && cellIndex(info, tx + 0.5, ty + 0.5) !== state.zoneIndex && !state.scroll) continue
-        return true
-      }
-    }
-
-    if (map.projectiles.length > 0) {
-      for (let i = 0; i < map.projectiles.length; i++) {
-        if (map.projectiles[i]!.kind === 'gift') return true
-      }
-    }
-
-    if (isSteamMap && throwerLanes({ w: world, s: state }).length > 0) return true
-
     if (map.enemies.length > 0) {
-      const lw = { w: world, s: state }
       for (let i = 0; i < map.enemies.length; i++) {
         const e = map.enemies[i]!
         if (e.dead) continue
         if (dungeon && e.cell !== state.zoneIndex) continue
         if (e.x < x0 - 8 || e.x > x1 + 8 || e.y < y0 - 8 || e.y > y1 + 8) continue
-        if (stencilsOf(e, lw).length > 0) return true
+        if (stencilsOf(e).length > 0) return true
       }
     }
     return false

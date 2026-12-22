@@ -16,8 +16,8 @@
  * light map.
  */
 import type { Dir, Enemy, GameEvent, GameState, ViewSide, World } from '../types'
-import { BOMB_FUSE, CLEAVE_WINDOW, FALCON, FLIP_CHOP, KNOCK_TIME, ORCA, ROLL_TIME, SPIN_TIME, SUPER_CHARGE_TIME, TEMPEST, TILE, WARP_TIME, WINDUP, roomed } from '../types'
-import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, heroZ, HOURS, mapDef, mapInfo, shardPos, swingAngle, swingDur, toughOpen, unseen } from '../engine/index'
+import { BOMB_FUSE, CLEAVE_WINDOW, FLIP_CHOP, KNOCK_TIME, ROLL_TIME, SPIN_TIME, SUPER_CHARGE_TIME, TEMPEST, TILE, WARP_TIME, WINDUP, roomed } from '../types'
+import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, heroZ, HOURS, mapDef, mapInfo, shardPos, swingAngle, swingDur, toughOpen } from '../engine/index'
 import { itemSpriteName } from './itemIcon'
 import { dayLook, nightOf, type DayLook } from './daylight'
 import { drawText, textWidth } from '../../base/pixel/font'
@@ -27,50 +27,29 @@ import { drawItemsPage } from './itemsPage'
 import { drawBookPage, type BookFilter, type BookView } from './bookPage'
 import { drawLogPage, type ChangeLog } from './logPage'
 import { drawKeysPage, type KeysView } from './keysPage'
-import { shortKeys, type HudKeys } from '../keys'
+import { type HudKeys } from '../keys'
 import { AMBIENCE } from './tones'
 import { bloomDecals, drawDecals, lightDecals } from './decals'
 import { BEACH_BEAT, createLabels, drawExitLabels, queueExits, type Emit } from './exits'
-import { copySprite, doubledSprite, echoSprite, frameCount, heroStyle, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT } from './sheet'
+import { echoSprite, frameCount, heroStyle, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT } from './sheet'
 import { drawFloorMarks } from './floorMarks'
-import { drawClock, drawGifts, drawPaper, drawRings, drawRobe, queueHouse, steamLights, SYCO_HOVER, sycophantAlpha, sycophantBar, sycophantBarFloor, sycophantGold, sycophantLift, sycophantLight, sycophantShown, sycophantSprite } from './steamPaint'
-import { drawHeapFloor, drawLatchLines, queueHeap } from './heapMarks'
-import { createChartRoom, type ChartKit } from './chartRoom'
-import { BOX_AHEAD, boxFoot, drawBox, drawEyes, drawNumbers, eyesShut, lampItem, stripLights } from './lighthouse'
-import { drawExamCard, drawStillWash, drawTitanCards, drawTitanFall, queueExam, TITAN_FALL, timeStands } from './examination'
-import { drawGolem, drawGolemFall, golemSprite, golemStand } from './golemPaint'
-import { GOLEM } from '../engine/bossGolem'
-import { boxSprite } from '../engine/bossBlackBox'
-import { drawBalanceFloor, drawBalanceHud, drawBalanceOver, maximizerSprite, queueBalance } from './balance'
-import { drawClipFlights } from './clipHearts'
-import { trickSway } from './maximizerTricks'
 import { toDir } from '../engine/util'
-import { PARROT } from '../engine/parrot'
 import type { HeroLook } from './heroLook'
 import type { HeroColors } from '../../miniworld/types'
-import { chestStar, createTileLayer, drawBlock, drawLiveTiles, hash2, queueEightOverlays, updateTileLayer, type Light, type TileLayer } from './tiles'
-import { MOOD, realmLook } from './looks'
+import { chestStar, createTileLayer, drawBlock, drawLiveTiles, hash2, updateTileLayer, type Light, type TileLayer } from './tiles'
 import { drawPsiBlock } from './labTiles'
 import { drawHookChain, drawStaticMood, facingDir, fireflies, queueLuna, queueProps, setLunaFacing, type Item } from './wild'
-import { drawBeams, drawGas, drawMovingMirror, queuePuzzles } from './puzzleTiles'
+import { drawBeams, drawMovingMirror, queuePuzzles } from './puzzleTiles'
 import { createTurn, createTurnClock, ease } from './turn'
 import { createShade } from './shade'
 import { PAL } from './sprites'
 import { bladeHeading } from './bladeAngles'
 import { queueWildlife } from './wildlife'
 import { queueLife } from './life'
-import { frontierNpcLook, type FrontierCreature } from './frontierSprites'
 import { treeNow } from './tree'
 import { drawStairPush, paintSide, sideScale, type SideKit } from './side'
 import { ensureSideActors, scale2x, sideBladePic, sideFolkPic, sideHeroPic } from './sideActors'
 import { paintContactShadow2x } from './sideArt'
-import { BARD_SCALE, drawBard, drawHallucinator, hallucinatorMarks } from './actthreePaint'
-import { bardOut } from '../engine/bossBard'
-import { eraFoes, eraLight, toneSprite } from './eras'
-import { drawCard } from './card'
-import { queueLenses, queueScreenDoor } from './lateshowPaint'
-import { copilotRoad } from '../engine/bossCopilot'
-import { CHASE } from '../engine/chase'
 import { isEngineId, resolveParams, type EngineId, type ParamValues } from '../viewParams'
 
 /** NPC looks that live on the town's beach and move on its slow beat. */
@@ -79,34 +58,7 @@ const BEACH_LOOKS: ReadonlySet<string> = new Set(['hippie', 'smoker', 'guitar', 
 /** Seconds a fallen foe's white shape bursts before its poof (`Enemy.deathT`). */
 const DEATH_POP = 0.18
 
-/** Frontier skins for existing field enemy behaviours. The boss art has its own future encounters. */
-const FRONTIER_FOE_LOOKS: Record<string, Partial<Record<Enemy['kind'], FrontierCreature>>> = {
-  lumenby: { skull: 'timberbeetle', zapper: 'orehopper' },
-  sporelight: { sentry: 'grazer' },
-  yulefjord: { skull: 'draug', dasher: 'nokk' },
-  stillsand: { bat: 'stonebird' },
-  rerun: { hound: 'mowermob', drone: 'flamingomob', spitter: 'mailboxmob' },
-}
-
 const T = TILE
-
-/** The four neighbours a one-px outline is drawn at, and the pale one of a foe held still (TIME MOVES). */
-const AROUND = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const
-const STILL_PALE = '#eef6ff'
-
-/** How far off the ground FALCON is, px: on its perch a little, on the wing high, coming down through its dive. */
-function falconLift(e: Enemy): number {
-  const m = e.ai.mode
-  if (m === 'perch') return 4
-  // (It comes up off the floor over the whole of its rise, to where it flies.)
-  if (m === 'rise') return Math.round(12 * (1 - Math.max(0, e.ai.t) / FALCON.rise))
-  if (m === 'fly') return 12
-  if (m === 'tell') return 16
-  if (m !== 'dive') return 0
-  const left = Math.hypot((e.ai.tx as number) - e.x, (e.ai.ty as number) - e.y)
-  const whole = Math.hypot((e.ai.tx as number) - (e.ai.sx as number), (e.ai.ty as number) - (e.ai.sy as number))
-  return whole > 0.01 ? Math.round(16 * Math.min(1, left / whole)) : 0
-}
 
 /** A tough foe's colours (its outline and bar, and a boss's bar): pink, gold while it is open; the bar's rim and what it has lost. */
 const TOUGH_PINK = '#ff2fa0'
@@ -212,9 +164,6 @@ const DAWN_MS = 320
 const TURN_S = 0.7
 const HANDOFF = 0.1
 const AMBIENT = { overworld: '#8e82c4', dungeon: '#7d6fb4', interior: '#c8b4dc', side: '#c8bcf4', dark: '#1d1433', caveDark: '#2a1e44' }
-/** A dark room to a hero who owns the storm lamp: halfway between the black and a dungeon's own light (`CellDef.dark`, docs/games/neon-shrine-lighthouse.md). */
-const AMBIENT_DIM = '#4d4274'
-
 export interface SafeInsets { top: number; right: number; bottom: number; left: number }
 const NO_INSETS: SafeInsets = { top: 0, right: 0, bottom: 0, left: 0 }
 
@@ -257,8 +206,6 @@ export interface Renderer {
   viewState(): { id: string; k: number; turn: number; paper: number; turning: boolean; waiting: boolean; dark: boolean; dawn: boolean; failed: number }
   /** The page is done with the renderer: every view lets go of what it holds. */
   dispose(): void
-  /** A room's chart covers the world (`chartRoom.ts`): north is up on the screen, whatever the view. */
-  charted(): boolean
   /**
    * CSS px to one pixel of a fine HUD (a skin at two px to the classic px), on this screen and in this map.
    * The shell's HTML sizes its 16-bit dress by it, so its letters are as large as the canvas's. 0 where a
@@ -270,8 +217,6 @@ export interface Renderer {
   pagePrism(): { x: number; y: number; w: number; h: number } | null
   /** The nine cells of the ITEMS page as last painted, in CSS px from the canvas's top left; null: the page is not up. */
   itemCells(): Array<{ x: number; y: number; w: number; h: number }> | null
-  /** The answers of a question drawn as buttons (touch, `TalkAsk.noTapSide`) as last painted, in CSS px from the canvas's top left; null: none on screen. */
-  askAnswers(): Array<{ x: number; y: number; w: number; h: number }> | null
   /** The LOG page's buttons as last painted, in CSS px from the canvas's top left, and which of how many pages is up (null: not on screen). */
   logTargets(): LogTargets | null
   /** The KEYS page's buttons as last painted, in CSS px from the canvas's top left, and what each of its pages holds (null: not on screen). */
@@ -521,8 +466,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let prismAt: { x: number; y: number; w: number; h: number } | null = null
   /** The ITEMS page's cells as last painted (`Renderer.itemCells`). */
   let cellsAt: Array<{ x: number; y: number; w: number; h: number }> | null = null
-  /** A question's buttons as last painted (`Renderer.askAnswers`). */
-  let askAt: Array<{ x: number; y: number; w: number; h: number }> | null = null
   /** The LOG page's buttons as last painted (`Renderer.logTargets`). */
   let logAt: LogTargets | null = null
   /** The KEYS page's buttons as last painted (`Renderer.keysTargets`). */
@@ -711,19 +654,17 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           fx.push({ kind: 'star', x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.14, color: '#2ff3ff', size: 10, lift: 6 })
           break
         case 'kill':
-          // (The Sycophant walks off and fades: nothing bursts.)
-          if (e.kind === 'sycophant') break
           fx.push(fxSprite('poof', 0.36, e.x, e.y, -0.1))
           spark(e.x, e.y, 8, '#ff2fa0', 4, 0.5)
           pulse(e.x, e.y, 3, '#ff2fa0', 0.2)
-          if (e.kind === 'king' || e.kind === 'knight' || e.kind === 'mixtral' || e.kind === 'parrot' || e.kind === 'grok' || e.kind === 'golem') {
+          if (e.kind === 'king' || e.kind === 'knight') {
             for (let i = 0; i < 6; i++) fx.push(fxSprite('boom', 0.5, e.x + (Math.random() - 0.5) * 2.5, e.y + (Math.random() - 0.5) * 2, -i * 0.18))
             flashT = 0.5
             flashColor = '#ffffff'
           }
           break
         case 'clank': {
-          const color = e.white ? '#ffffff' : '#ffd23f'
+          const color = '#ffd23f'
           spark(e.x, e.y, 5, color, 5, 0.25)
           fx.push({ kind: 'star', x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.08, color, size: 7, lift: 5 })
           pulse(e.x, e.y, 1.8, color, 0.12)
@@ -771,33 +712,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           spark(e.x, e.y, 10, '#2ff3ff', 6, 0.3)
           pulse(e.x, e.y, 3.0, '#ff8ae0', 0.18)
           break
-        // (Phase 3 is the Golem swelling: a white flash, for nothing in it hurts.)
-        case 'bossPhase': flashT = 0.3; flashColor = e.phase === 3 ? '#ffffff' : '#ff2fa0'; break
-        // The Parrot's move comes: stars along its blade, a ring where it spins or lands, a burst where it rushes off.
-        case 'recited':
-          if (e.move === 'C') for (let i = -2; i <= 2; i++) { const a = e.a + (i / 5) * PARROT.cut.arc; fx.push({ kind: 'star', x: e.x + Math.cos(a) * 1.7, y: e.y + Math.sin(a) * 1.7, vx: 0, vy: 0, t: 0, life: 0.14, color: '#ff8ae0', size: 5, lift: 5 }) }
-          else if (e.move === 'R') spark(e.x, e.y, 10, '#ff8ae0', 5, 0.35)
-          else fx.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.3, color: '#ff8ae0', size: e.move === 'S' ? PARROT.spin : PARROT.hop.r })
-          pulse(e.x, e.y, 2.4, '#ff2fa0', 0.16)
-          break
+        case 'bossPhase': flashT = 0.3; flashColor = '#ff2fa0'; break
         case 'won': flashT = 1; flashColor = '#ffd23f'; break
-        // The second ending: a pale silver one. (None under reduced motion: it would hang over the page's still world.)
-        case 'end2': if (!frameReduced) { flashT = 0.7; flashColor = '#dfe6f2' } break
         // An echo left: a ring where it stands; its blows flash there; a pot back on its stand.
         case 'echo': fx.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.45, color: '#2ff3ff', size: 1 }); pulse(e.x, e.y, 2.4, '#2ff3ff', 0.25); break
-        // THE NO met a blow: a gold ring bursts where it met it (the ring is the clue; the sound only confirms).
-        case 'refuse':
-          fx.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.5, color: '#ffd23f', size: 1.6, lift: 5 })
-          fx.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, t: -0.08, life: 0.4, color: '#fff4ff', size: 0.9, lift: 5 })
-          spark(e.x, e.y, 8, '#ffd23f', 5, 0.35)
-          pulse(e.x, e.y, 2.4, '#ffd23f', 0.2)
-          break
         case 'echoCut': pulse(e.x, e.y, 2, '#2ff3ff', 0.14, 0.8); break
-        // The Steamhouse's gifts: a puff as one leaves a sleeve; paper scraps as one bursts, a handful when refused.
-        case 'toss': pulse(e.x, e.y, 1.4, '#ff8ae0', 0.15); break
-        case 'scraps':
-          for (let i = 0; i < (e.refused ? 14 : 6); i++) fx.push({ kind: 'leaf', x: e.x, y: e.y - 0.4, vx: (Math.random() - 0.5) * 7, vy: -Math.random() * 5, t: 0, life: 0.4 + Math.random() * 0.35, color: ['#fff4ff', '#ff8ae0', '#ffd23f'][i % 3]!, size: 2 })
-          break
         case 'restock': spark(e.x, e.y, 8, '#ffd23f', 3, 0.4); pulse(e.x, e.y, 1.6, '#ffd23f', 0.25); break
         case 'psi': fx.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.5, color: '#ff8ae0', size: 1.2 }); break
         // The stomp coming down: the hero's cyan, a ring where it lands, dust off a floor, the camera pushed down.
@@ -810,14 +729,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           break
         }
         case 'hookHit': spark(e.x, e.y, 6, '#cfc6ff', 4, 0.3); break
-        // The Weaver's hand down, or its bite: dust, and no flash over what is to be read.
-        case 'slam': dust(e.x - 0.8, e.y - 0.3, 6); dust(e.x + 0.8, e.y - 0.3, 6); break
-        // The Maximizer: silver off the hero for a clip taken, cyan on a station stood on.
-        case 'clip': if (e.what === 'grab') spark(e.x, e.y - 0.4, 8, '#e6ecf5', 4, 0.35); else if (e.what === 'topple') spark(e.x, e.y, 4, '#e6ecf5', 3, 0.3); else if (e.what === 'station') { spark(e.x, e.y, 8, '#2ff3ff', 4, 0.35); pulse(e.x, e.y, 2.2, '#2ff3ff', 0.25) } break
-        // The Magnet: cyan on the metal it takes, a grey spark at the hand for a tap that takes nothing.
-        case 'latch': spark(e.x, e.y, 6, '#2ff3ff', 4, 0.3); pulse(e.x, e.y, 1.8, '#2ff3ff', 0.18); break
-        case 'fizzle': spark(e.x, e.y, 5, '#8f86b8', 3, 0.25); break
-        case 'iron': spark(e.x, e.y, 5, '#cfc6ff', 3, 0.2); break
         case 'lever': spark(e.x, e.y, 12, '#b6ff4a', 5, 0.5); flashT = 0.1; flashColor = '#b6ff4a'; pulse(e.x, e.y, 2.5, '#b6ff4a', 0.2); break
         case 'glyph': if (e.ok) fx.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.4, color: '#2ff3ff', size: 0.6 }); break
         case 'join': fx.push({ kind: 'ring', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0.8, color: '#ff8ae0', size: 1.6, name: 'hero' }); break
@@ -861,13 +772,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
    * A sprite with its bottom centre at (x, y). `sx`, `sy`: squashed or stretched about that point, to whole px (the
    * isometric view's art follows a drawing at another size). `color`: its silhouette in that colour instead.
    */
-  /** While a foe of a film's year is drawn: the tones that year dresses it in (`eras.ts`), or null. */
-  let foeTones: readonly string[] | null = null
   function put(g: G, name: string, x: number, y: number, flip = false, flash = false, sx = 1, sy = 1, color?: string) {
     if (sideHiRes && !color) {
       const fp = sideFolkPic(name, flip, flash)
       if (fp) {
-        const img = !flash && foeTones ? toneSprite(fp.c, foeTones) : fp.c
+        const img = fp.c
         const w = (img.width / 2) * sx
         const h = (img.height / 2) * sy
         const ax = (fp.ax / 2) * sx
@@ -875,14 +784,14 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         g.drawImage(img, x - ax, y - ay, w, h)
         return
       }
-      const raw = flash ? silhouette(name, '#ffffff', flip) : foeTones ? toneSprite(sprite(name, flip), foeTones) : sprite(name, flip)
+      const raw = flash ? silhouette(name, '#ffffff', flip) : sprite(name, flip)
       const c2 = scale2x(raw)
       const w = (c2.width / 2) * sx
       const h = (c2.height / 2) * sy
       g.drawImage(c2, x - w / 2, y - h, w, h)
       return
     }
-    const c = color ? silhouette(name, color, flip) : flash ? silhouette(name, '#ffffff', flip) : foeTones ? toneSprite(sprite(name, flip), foeTones) : sprite(name, flip)
+    const c = color ? silhouette(name, color, flip) : flash ? silhouette(name, '#ffffff', flip) : sprite(name, flip)
     if (sx === 1 && sy === 1) { g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height)); return }
     const w = Math.max(1, Math.round(c.width * sx))
     const h = Math.max(1, Math.round(c.height * sy))
@@ -1019,14 +928,12 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const away = facingDir(h.dir, facing) === 'up'
       if (f.blade && away) drawBlade(g, s, x, feet - 7, lights, f.blade)
       if (!heroBare) putRot(g, f.name, x, feet, f.flip, f.rot)
-      if (h.robe) drawRobe(g, x, feet)
       if (f.blade && !away) drawBlade(g, s, x, feet - 7, lights, f.blade)
       return
     }
     // FLIP CUT's chop, held a moment after landing.
     if (chopAt && (h.act === 'idle' || h.act === 'walk') && time - chopAt.at < 0.14 && time >= chopAt.at) {
       if (!heroBare) put(g, `hero_${key}_atk_land`, x, feet, flip, false, ...heroSquash(s))
-      if (h.robe) drawRobe(g, x, feet)
       drawBlade(g, s, x, feet - 7, lights, { a: chopAt.a, reach: 12 })
       return
     }
@@ -1036,7 +943,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const step = Math.floor(h.walkT * 8.5) % 4
     const walkFrame = [1, 0, 2, 0][step]!
     const speed = Math.hypot(h.vx, h.vy)
-    let idleShiver = 0
     let idleSweat = false
     let idleGlint = false
     switch (h.act) {
@@ -1048,20 +954,18 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           const def = mapInfo(world, s.map.id).def
           const nearFoe = s.inv.sword && s.map.enemies.some(e => !e.dead && !e.away && !e.calm && (!roomed(def.kind) || e.cell === s.zoneIndex) && Math.hypot(e.x - h.x, e.y - h.y) < 5.5)
           const lowHp = s.inv.sword && h.hp > 0 && h.hp <= 2
-          const cold = def.look === 'snow'
           const c = idleT % 7.4
           const blink = (c >= 1.8 && c < 1.94) || (c >= 4.9 && c < 5.04) || (c >= 5.18 && c < 5.30)
-          const glance = !nearFoe && !s.lens?.up && !lowHp && c >= 3.2 && c < 4.05
-          const flourish = s.inv.sword && !nearFoe && !s.lens?.up && !lowHp && c >= 5.6 && c < 6.45
+          const glance = !nearFoe && !lowHp && c >= 3.2 && c < 4.05
+          const flourish = s.inv.sword && !nearFoe && !lowHp && c >= 5.6 && c < 6.45
           const breathPeriod = lowHp || nearFoe ? 0.38 : 0.7
           if (blink) name = `hero_${key}_idle_blink`
-          else if (nearFoe || s.lens?.up || flourish) {
+          else if (nearFoe || flourish) {
             name = `hero_${key}_idle_ready`
             if (flourish && c >= 5.85 && c < 6.1) idleGlint = true
           } else if (glance) name = `hero_${key}_idle_look`
           else if (Math.floor(time / breathPeriod) % 2 === 1) name = `hero_${key}_idle_1`
           if (lowHp) idleSweat = true
-          if (cold && (idleT % 4.6) >= 2.1 && (idleT % 4.6) < 2.34) idleShiver = Math.floor(time * 24) % 2 ? 1 : -1
         }
         break
       }
@@ -1095,7 +999,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         const dd = dirKey(seq[(start + Math.floor(p * 4 * turns)) % 4]!)
         name = `hero_${dd.key}_atk`
         if (!heroBare) put(g, name, x, feet, dd.flip)
-        if (h.robe) drawRobe(g, x, feet)
         drawSpinBlade(g, s, x, feet - 7, lights)
         return
       }
@@ -1109,13 +1012,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const blade = h.swing || (h.charge > 0.12 && s.inv.sword && !h.carry)
     // Blade behind the body when facing up (on the screen: a turned camera may see another side).
     const away = facingDir(h.dir, facing) === 'up'
-    if (blade && away) drawBlade(g, s, x + idleShiver, feet - 7, lights)
-    // While time waits, one px of cyan pulses round the hero (steady under reduced motion).
-    if (!heroBare && timeStands(s) && (frameReduced || Math.floor(time * 3) % 2 === 0)) for (const [dx, dy] of AROUND) put(g, name, x + idleShiver + dx, feet + dy, mirror, false, sx, sy, '#2ff3ff')
-    if (!heroBare) put(g, name, x + idleShiver, feet, mirror, false, sx, sy)
-    // The Steamhouse's robe, over the figure the view draws.
-    if (h.robe) drawRobe(g, x + idleShiver, feet)
-    if (blade && !away) drawBlade(g, s, x + idleShiver, feet - 7, lights)
+    if (blade && away) drawBlade(g, s, x, feet - 7, lights)
+    if (!heroBare) put(g, name, x, feet, mirror, false, sx, sy)
+    if (blade && !away) drawBlade(g, s, x, feet - 7, lights)
     // Delayed Heavy Cleave sweet-spot glint (between hit 2 and hit 3) or calm weapon-check sparkle.
     const cleaveWindow = h.combo?.n === 1 && h.combo.t > 0 && h.combo.t <= CLEAVE_WINDOW && !h.swing
     if (!heroBare && (cleaveWindow || idleGlint)) {
@@ -1135,7 +1034,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     if (h.carry || h.act === 'lift') {
       const lift = h.act === 'lift' ? Math.min(1, h.actT / 0.18) : 1
-      const spr = sprite(h.carry === 'rock' ? 'rock' : h.carryHollow ? 'pot_hollow' : 'pot')
+      const spr = sprite(h.carry === 'rock' ? 'rock' : 'pot')
       g.drawImage(spr, Math.round(x - 8), Math.round(feet - 16 - 10 * lift - 2))
     }
     if (h.act === 'get' && s.get) {
@@ -1281,15 +1180,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     lights.push({ x: e.x, y: e.y - 0.3, r: blade ? 2.2 : 1.5, color: '#2ff3ff', a: blade ? 0.75 : 0.5 })
   }
 
-  /** The still copy the Parrot leaves: its own figure in pink, see-through, horn up while its move is stencilled. */
-  function drawParrotCopy(g: G, e: Enemy, x: number, feet: number) {
-    const telling = e.ai.con && !e.ai.cact
-    const c = copySprite(telling ? 'parrot_tell' : 'parrot_0', e.dir === 'right')
-    g.globalAlpha = frameReduced ? 0.55 : 0.5 + 0.08 * Math.sin(time * 6)
-    g.drawImage(c, Math.round(x - c.width / 2), Math.round(feet - c.height))
-    g.globalAlpha = 1
-  }
-
   function drawSpinBlade(g: G, s: GameState, x: number, y: number, lights: Light[]) {
     const h = s.hero
     const sup = !!h.spin?.super
@@ -1305,7 +1195,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     blit(g, bs.name, bs.fh, bs.fv, x + Math.cos(a) * reach, y + Math.sin(a) * (reach - 1))
   }
 
-  function enemySprite(e: Enemy, realm?: string): { name: string; flip: boolean } {
+  function enemySprite(e: Enemy): { name: string; flip: boolean } {
     // Each figure steps through its own number of frames (two as drawn; more when the studio
     // added some, render/sheet.ts frameCount). Poses that hold one frame keep it.
     const tick = Math.floor(time * (e.kind === 'bat' ? 8 : 4) + hash2(e.home.x, e.home.y) * 4)
@@ -1313,22 +1203,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const fast = (prefix: string) => Math.floor(time * 10) % frameCount(prefix, 2)
     const { key, flip } = dirKey(e.dir)
     const hurt = e.flash > 0 || (e.stagger ?? 0) > 0
-    // THE USHER (showbooth snack-bar miniboss): own cinema-usher sprite & Nano Banana 3 pack art.
-    if (e.once === 'lateshow.usher') {
-      return { name: hurt ? 'usher_hurt' : e.ai.tell > 0 ? 'usher_tell' : `usher_${f('usher')}`, flip }
-    }
-    // The cactus that walks (Stillsand's spitter, round two of the Examination): it faces the viewer, two steps.
-    if (realm === 'stillsand' && e.kind === 'spitter') return { name: hurt ? 'cactus_hurt' : `cactus_walk_${f('cactus_walk')}`, flip }
-    const frontier = realm ? FRONTIER_FOE_LOOKS[realm]?.[e.kind] : undefined
-    if (frontier) {
-      if (hurt) return { name: `${frontier}_hurt`, flip }
-      if (frontier === 'stonebird') return { name: e.ai.mode === 'rest' ? 'stonebird_perch' : `stonebird_fly_${tick % 2}`, flip }
-      if (frontier === 'nokk' && e.ai.mode === 'idle') return { name: 'nokk_eyes', flip }
-      // Pink eyes: every grazer but a calm one that nobody has struck.
-      if (frontier === 'grazer' && (!e.calm || e.ai.angry)) return { name: tick % 2 ? 'grazer_angryb' : 'grazer_angrya', flip }
-      const prefix = `${frontier}_${key}`
-      return { name: `${prefix}_${f(prefix)}`, flip }
-    }
     switch (e.kind) {
       case 'blob': return { name: hurt ? 'blob_hurt' : `blob_${e.ai.mode === 'hop' ? 1 : f('blob')}`, flip: false }
       case 'spitter': return { name: hurt ? 'spitter_hurt' : `spitter_${key}_${e.ai.tell > 0 ? 1 : f(`spitter_${key}`)}`, flip }
@@ -1351,85 +1225,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         const t = !other || e.home.x < other.home.x ? 'a' : 'b'
         return { name: e.ai.mode === 'down' ? `gemini_${t}_down` : `gemini_${t}_${f(`gemini_${t}`)}`, flip: false }
       }
-      // Three heads: walking, they take turns looking; dazed, they spin; else the one down its lane leads.
-      case 'mixtral': {
-        const heads = ['left', 'middle', 'right', 'middle'] as const
-        const dazed = e.ai.mode === 'dazed'
-        const pose = dazed || e.ai.mode === 'stalk' || e.ai.mode === 'idle' ? heads[Math.floor(time * (dazed ? 9 : 2.2)) % 4]!
-          : e.dir === 'left' ? 'left' : e.dir === 'right' ? 'right' : 'middle'
-        return { name: `mixtral_${pose}`, flip: false }
-      }
-      // It faces west as drawn, and the hero always (`engine/parrot.ts`): head tilted while it thinks, its horn up
-      // while a move of its own is stencilled.
-      case 'parrot': {
-        const name = e.flash > 0 ? 'parrot_hurt' : e.ai.mode === 'think' ? 'parrot_think'
-          : e.ai.mode === 'recite' && e.ai.on && !e.ai.act ? 'parrot_tell' : `parrot_${f('parrot')}`
-        return { name, flip: e.dir === 'right' }
-      }
-      // From the side: neon while it drives (its wheels turning), its horn blown for the tell, rust while it stands
-      // (and as it spins out).
-      case 'copilot': return { name: e.dead || e.ai.mode === 'stall' || e.ai.mode === 'rev' ? 'copilot_side_rust' : e.ai.mode === 'honk' ? 'copilot_side_honk' : Math.floor(time * 12) % 2 ? 'copilot_side_neon_1' : 'copilot_side_neon', flip: false }
-      // Watching; half shut as it yawns; a flash of its hurt face on every blow.
-      case 'weaver': return { name: e.dead || (e.hitT ?? 1) < 0.35 ? 'weaver_face_hurt' : e.ai.mode === 'yawn' ? 'weaver_face_1' : 'weaver_face_0', flip: false }
-      case 'sycophant': return { name: sycophantSprite(e, time), flip: false }
-      // (Its own painter picks the frame by the whole fight's state: `actthreePaint.ts`.)
-      case 'hallucinator': return { name: 'hallu_0', flip: e.dir === 'left' }
-      // Drawn from the front: singing while it tells and strikes, dazed while it is open.
-      case 'bard': return { name: e.ai.mode === 'open' ? 'bard_dazed' : 'bard_sing', flip: e.dir === 'left' }
-      case 'golem': return { name: golemSprite(e), flip: false }
-      case 'maximizer': return { name: maximizerSprite(e, time), flip: false }
-      // FALCON: on its perch, on the wing, in its dive, stuck with the quartz in its chest showing; dazzled by a blow.
-      case 'falcon': {
-        const m = e.ai.mode
-        const pose = e.hitT !== undefined && e.hitT < FALCON.blind ? 'blind' : m === 'stuck' ? 'quartz' : m === 'dive' ? 'dive' : m === 'fly' || m === 'tell' ? 'fly' : 'perch'
-        return { name: `falcon_${pose}`, flip: e.dir === 'left' }
-      }
-      // THE BENCHMARK TITAN: stamp up, stamp down (and leaning on it), a head turned to the Duck (to the side the Duck
-      // is on), a blow taken; else the two frames of its walk. It falls in its hurt pose.
-      case 'titan': {
-        const m = e.ai.mode
-        if (e.dead || (e.hitT ?? 1) < 0.3) return { name: 'titan_hurt', flip: false }
-        const pose = m === 'tell' ? 'tell' : m === 'slam' || m === 'rest' ? 'slam' : m === 'look' ? 'look' : `${m === 'walk' ? tick % 2 : 0}`
-        return { name: `titan_${pose}`, flip: m === 'look' && e.dir === 'right' }
-      }
-      // Its poses: horn out while it tells, rolling, boring, dazed; else it walks.
-      case 'grok': {
-        const pose = ({ tell: 'ram', roll: 'roll', drill: 'drill', dazed: 'dazed' } as Record<string, string>)[e.ai.mode]
-        if (pose) return { name: `grok_${pose}`, flip: false }
-        return { name: `grok_${key}_${f(`grok_${key}`)}`, flip }
-      }
-      // Drawn up to dart; alight while it is open.
-      case 'phi': {
-        const lit = e.ai.mode === 'rest' || e.stun > 0
-        return { name: lit ? 'phi_lit' : e.ai.mode === 'tell' || e.ai.mode === 'dart' ? 'phi_eat' : `phi_down_${f('phi_down')}`, flip: false }
-      }
-      case 'blackbox': return { name: boxSprite(e, time), flip: false }
-      // Half a boat: its oar planted (stranded, off balance, stunned) or rowing. It swings the oar by turning about.
-      case 'orca': {
-        const down = e.ai.mode === 'planted' || e.ai.mode === 'off' || e.stun > 0
-        const swung = e.ai.mode === 'swing' && e.ai.t < ORCA.swing / 2
-        return { name: down ? 'orca_strand' : 'orca_row', flip: (e.dir === 'left') !== swung }
-      }
-      // Expanded wild & promoted frontier species (`engine/wildFoes.ts`, `monsters-wild` & `frontier-foes` Nano Banana 3 packs)
-      case 'stonebird':
-        return { name: hurt ? 'stonebird_hurt' : e.ai.mode === 'rest' ? 'stonebird_perch' : `stonebird_fly_${tick % 2}`, flip }
-      case 'nokk':
-        return { name: hurt ? 'nokk_hurt' : e.ai.mode === 'idle' ? 'nokk_eyes' : e.ai.tell > 0 ? 'nokk_tell' : `nokk_${tick % 2}`, flip }
-      case 'beetle':
-        return { name: hurt ? 'beetle_hurt' : e.ai.mode === 'flip' ? 'beetle_flip' : `beetle_${tick % 2}`, flip }
-      case 'flamingo':
-        return { name: hurt ? 'flamingo_hurt' : e.ai.mode === 'calm' ? 'flamingo_0' : e.ai.tell > 0 ? 'flamingo_tell' : `flamingo_${tick % 2}`, flip }
-      case 'mailbox':
-        return { name: hurt ? 'mailbox_hurt' : e.ai.mode === 'hide' ? 'mailbox_0' : e.ai.tell > 0 ? 'mailbox_tell' : `mailbox_${tick % 2}`, flip }
-      case 'cactus':
-        return { name: hurt ? 'cactus_hurt' : e.ai.tell > 0 ? 'cactus_tell' : `cactus_walk_${tick % 2}`, flip }
-      case 'crab': case 'wisp': case 'wraith': case 'boar': case 'toad': case 'glitch':
-      case 'coil': case 'trollkin': case 'tusse': case 'skater': case 'burstcap': case 'puffball':
-      case 'burrower': case 'oremimic': case 'floater': case 'heckler': case 'crawler': case 'swooper':
-      case 'draug': case 'mower': case 'orehopper': {
+      // The wild ones (`engine/wildFoes.ts`)
+      case 'crab': case 'wisp': case 'wraith': case 'boar': case 'toad': case 'glitch': case 'coil': case 'floater': {
         if (hurt) return { name: `${e.kind}_hurt`, flip }
-        if (e.ai.tell > 0 || e.ai.mode === 'swell' || e.ai.mode === 'blink') return { name: `${e.kind}_tell`, flip }
-        if (e.ai.mode === 'hide' || e.ai.mode === 'under' || e.ai.mode === 'hang') return { name: `${e.kind}_0`, flip }
+        if (e.ai.tell > 0 || e.ai.mode === 'blink') return { name: `${e.kind}_tell`, flip }
         return { name: `${e.kind}_${tick % 2}`, flip }
       }
     }
@@ -1472,18 +1271,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         lights.push({ x: (e.x + other.x) / 2, y: (e.y + other.y) / 2 - 0.6, r: 3, color: '#ff2fa0', a: 0.6 })
       }
     }
-    if (e.kind === 'burrower' && e.ai.mode === 'under') {
-      // Underground sand ripple + low crown peeking out.
-      g.strokeStyle = 'rgba(255,210,63,0.65)'
-      g.lineWidth = 1
-      const rad = 5 + Math.sin(time * 9 + e.home.x) * 1.5
-      g.beginPath(); g.ellipse(Math.round(x), Math.round(e.y * T - cy + 3), rad, rad * 0.45, 0, 0, Math.PI * 2); g.stroke()
-      put(g, 'burrower_0', x, e.y * T - cy + 5, e.dir === 'left')
-      return
-    }
-    if (e.kind === 'golem') { drawGolem(g, e, golemStand(e, span), cx, cy, time, frameReduced, flashing(e), lights, span); return }
-    const { name, flip } = enemySprite(e, mapInfo(world, s.map.id).def.realm)
-    const flying = e.kind === 'bat' || e.kind === 'king' || e.kind === 'drone' || e.kind === 'wisp' || e.kind === 'wraith' || e.kind === 'floater' || e.kind === 'heckler' || (e.kind === 'stonebird' && e.ai.mode !== 'rest') || (e.kind === 'swooper' && e.ai.mode !== 'hang') || (e.kind === 'mistral' && e.ai.mode !== 'down') || (e.kind === 'gemini' && e.ai.mode !== 'down')
+    const { name, flip } = enemySprite(e)
+    const flying = e.kind === 'bat' || e.kind === 'king' || e.kind === 'drone' || e.kind === 'wisp' || e.kind === 'wraith' || e.kind === 'floater' || (e.kind === 'mistral' && e.ai.mode !== 'down') || (e.kind === 'gemini' && e.ai.mode !== 'down')
     if (e.kind === 'mistral') lights.push({ x: e.x, y: e.y - 1, r: 4, color: '#9ff6ff', a: e.ai.mode === 'down' ? 1 : 0.6 })
     if (e.kind === 'gemini') lights.push({ x: e.x, y: e.y - 1, r: 2.4, color: e.home.x < (this_map_twin(e)?.home.x ?? Infinity) ? '#2ff3ff' : '#ff2fa0', a: e.ai.mode === 'down' ? 0.3 : 0.8 })
     if (e.kind === 'drone') lights.push({ x: e.x, y: e.y - 0.6, r: 1.2, color: '#ff3b5c', a: 0.7 })
@@ -1492,9 +1281,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (e.kind === 'floater') lights.push({ x: e.x, y: e.y - 0.5, r: 2.4, color: e.ai.tell > 0 ? '#ff2fa0' : '#2ff3ff', a: 0.7 })
     if (e.kind === 'coil' && e.stun <= 0) lights.push({ x: e.x, y: e.y - 0.4, r: 2.0, color: '#2ff3ff', a: 0.65 })
     if (e.kind === 'glitch') lights.push({ x: e.x, y: e.y - 0.4, r: 1.6, color: Math.floor(time * 16) % 2 ? '#ff2fa0' : '#2ff3ff', a: 0.6 })
-    if (e.kind === 'oremimic') lights.push({ x: e.x, y: e.y - 0.3, r: 1.8, color: '#ff8ae0', a: 0.6 })
-    if (e.kind === 'burstcap') lights.push({ x: e.x, y: e.y - 0.4, r: e.ai.mode === 'swell' ? 2.6 : 1.5, color: e.ai.mode === 'swell' ? '#ff2fa0' : '#b6ff4a', a: e.ai.mode === 'swell' ? 0.9 : 0.55 })
-    if (e.kind === 'heckler') lights.push({ x: e.x, y: e.y - 0.5, r: 1.6, color: '#ffd23f', a: 0.6 })
     if (e.kind === 'king') {
       const down = e.ai.mode === 'down'
       const hover = down ? 0 : 6 + Math.sin(time * 2) * 2
@@ -1522,35 +1308,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       }
       return
     }
-    // THE BLACK BOX: on its pedestal, without a shadow (its ring is drawn) or a shove.
-    if (e.kind === 'blackbox') {
-      drawBox(g, e, cx, cy, time, frameReduced, lights, span, shiver(e))
-      return
-    }
-    // A dark hound unseen: two eyes, and its bar (`foeBars`). No body, no shadow, no outline.
-    if (e.dark && unseen(s, mapInfo(world, s.map.id), e)) {
-      const shut = eyesShut(e, time, frameReduced)
-      drawEyes(g, x, feet, e.dir === 'left' ? -1 : e.dir === 'right' ? 1 : 0, shut)
-      if (!shut) lights.push({ x: e.x, y: e.y - 0.3, r: 0.7, color: '#ff2fa0', a: 1 })
-      return
-    }
-    // (Behind its banner, there is nothing of the Sycophant to draw, shadow and all.)
-    if (e.kind === 'sycophant' && !sycophantShown(e)) return
-    if (e.kind === 'falcon') {
-      // Small pictures at twice their size, as Mixtral's; off the ground on the wing, its shadow under it.
-      const up = falconLift(e)
-      shadow(g, x, feet - 1, Math.round(e.r * T * (up > 6 ? 1.3 : 1.7)))
-      const c = doubledSprite(name, flip, flashing(e) ? '#ffffff' : undefined)
-      const left = Math.round(x + shiver(e) - c.width / 2)
-      const top = Math.round(feet - up - c.height)
-      if (timeStands(s)) for (const [dx, dy] of AROUND) g.drawImage(doubledSprite(name, flip, STILL_PALE), left + dx, top + dy)
-      g.drawImage(c, left, top)
-      const open = bossOpen(e)
-      lights.push({ x: e.x, y: e.y - 0.5, r: 2.2, color: open ? TOUGH_GOLD : '#c4fbff', a: open ? 0.6 : 0.5 })
-      return
-    }
     if (e.kind !== 'eye' && e.kind !== 'blade' && !flat) shadow(g, x, feet - 1, Math.round(e.r * T * 1.6))
-    if (sideHiRes && flat && !flying && e.kind !== 'eye' && e.kind !== 'blade' && e.kind !== 'weaver' && e.kind !== 'copilot' && e.kind !== 'bard' && e.kind !== 'hallucinator') {
+    if (sideHiRes && flat && !flying && e.kind !== 'eye' && e.kind !== 'blade') {
       g.save()
       g.scale(0.5, 0.5)
       paintContactShadow2x(g, x * 2, (feet - 1) * 2, Math.max(8, Math.round(e.r * T * 1.9)), 3, 0.42)
@@ -1558,114 +1317,17 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     if (flying && !flat) feet -= 6 + Math.round(Math.sin(time * 6 + e.home.x) * 1.5)
     if (e.kind === 'skull' && (e.ai.mode === 'hop' || e.ai.mode === 'dodge')) feet -= Math.round(Math.sin(Math.max(0, 1 - e.ai.t / 0.34) * Math.PI) * 5)
-    if ((e.kind === 'blob' || e.kind === 'toad' || e.kind === 'orehopper' || e.kind === 'oremimic') && e.ai.mode === 'hop') feet -= Math.round(Math.sin(Math.max(0, 1 - e.ai.t / 0.38) * Math.PI) * (e.kind === 'orehopper' ? 7 : 4))
+    if ((e.kind === 'blob' || e.kind === 'toad') && e.ai.mode === 'hop') feet -= Math.round(Math.sin(Math.max(0, 1 - e.ai.t / 0.38) * Math.PI) * 4)
     const [sx, sy] = foeSquash(e)
-    if (e.kind === 'sycophant') {
-      // Steam: it floats and bobs, and wears gold round it while its smile is slipped.
-      const y = feet - sycophantLift(time, frameReduced)
-      sycophantGold(e, time, frameReduced, (dx, dy, color) => put(g, name, x + dx, y + dy, false, false, 1, 1, color))
-      g.globalAlpha = sycophantAlpha(e)
-      put(g, name, x + shiver(e), y, false, flashing(e))
-      g.globalAlpha = 1
-      if (sycophantAlpha(e) > 0.5) lights.push(sycophantLight(e))
-      return
-    }
-    if (e.kind === 'titan') {
-      // It stamps from where it stands; pale about it so that it reads on its own paint, gold while it is open.
-      if (timeStands(s)) for (const [dx, dy] of AROUND) put(g, name, x + dx, feet + dy, flip, false, 1, 1, STILL_PALE)
-      put(g, name, x + shiver(e), feet, flip, flashing(e))
-      lights.push({ x: e.x, y: e.y - 0.8, r: 3.4, color: bossOpen(e) ? TOUGH_GOLD : '#c4fbff', a: bossOpen(e) ? 0.6 : 0.5 })
-      return
-    }
-    if (e.kind === 'mixtral') {
-      // Its pictures are small ones, drawn at twice their size (`doubledSprite`); the isometric view has its own.
-      const shake = e.ai.mode === 'tell' && !frameReduced ? (Math.floor(time * 24) % 2 ? 1 : -1) : 0
-      const c = doubledSprite(name, flip, flashing(e) ? '#ffffff' : undefined)
-      g.drawImage(c, Math.round(x + shiver(e) + shake - c.width / 2), Math.round(feet - c.height))
-      // A small pale light of its own, so its picture reads against its own lane; gold while it is open.
-      lights.push({ x: e.x, y: e.y - 0.5, r: e.ai.tell > 0 ? 1.8 : 2.2, color: bossOpen(e) ? TOUGH_GOLD : '#c4fbff', a: bossOpen(e) ? 0.55 : 0.5 })
-      return
-    }
-    if (e.kind === 'weaver') {
-      // The face, about its middle; gold round it (in a dark rim) while its yawn is open to the blade.
-      const pic = sideHiRes ? sideFolkPic(name, flip) : null
-      const c = pic ? pic.c : sideHiRes ? scale2x(sprite(name, flip)) : sprite(name, flip)
-      const cw = sideHiRes ? c.width / 2 : c.width
-      const ch = sideHiRes ? c.height / 2 : c.height
-      const left = x + shiver(e) - cw / 2
-      const top = feet - 1 - e.r * T - ch / 2
-      const open = e.ai.mode === 'yawn' && bossOpen(e)
-      if (open) {
-        for (const [color, d] of [[TOUGH_RIM, 3], [TOUGH_GOLD, 2], [TOUGH_GOLD, 1]] as const) {
-          const edgePic = pic ? sideFolkPic(name, flip, false, color) : null
-          const edge = edgePic ? edgePic.c : sideHiRes ? scale2x(silhouette(name, color, flip)) : silhouette(name, color, flip)
-          for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]] as const) g.drawImage(edge, left + dx, top + dy, cw, ch)
-        }
-      }
-      g.drawImage(c, left, top, cw, ch)
-      lights.push({ x: e.x, y: e.y, r: 3.6, color: open ? TOUGH_GOLD : '#c4fbff', a: open ? 0.7 : 0.45 })
-      return
-    }
-    if (e.kind === 'copilot') {
-      // It stands on the road it drives on, as high as what its pass hurts. (Rounded by its place on the screen, so
-      // that it does not shiver while the screen scrolls under it.)
-      const px = Math.round(((e.ai.r as number | undefined) ?? 0) * T) + Math.round((e.x - ((e.ai.r as number | undefined) ?? 0)) * T) - cx
-      put(g, flashing(e) ? 'copilot_side_hurt' : name, px + shiver(e), copilotRoad(e) * T - cy + (flat ? 0 : 1), flip)
-      lights.push({ x: e.x, y: e.y - 0.2, r: 3, color: bossOpen(e) ? TOUGH_GOLD : '#c4fbff', a: bossOpen(e) ? 0.7 : 0.45 })
-      return
-    }
-    if (e.kind === 'bard') {
-      // (Its own painter: three times its picture's size, and nothing at all while it is behind the set.)
-      drawBard({ g, lights }, e, x + shiver(e), feet - 1, name, flip, flashing(e))
-      return
-    }
-    if (e.kind === 'hallucinator') {
-      // (Its own painter: one fight's state shows on three bodies, and the glass thins the false ones.)
-      drawHallucinator({ g, lights, time, reduced: frameReduced }, s, e, -cx, -cy, shiver(e))
-      return
-    }
-    if (e.kind === 'parrot') {
-      // Off the ground in its hops, over its own shadow.
-      feet -= Math.round(((e.ai.z as number | undefined) ?? 0) * T)
-      const open = bossOpen(e)
-      lights.push({ x: e.x, y: e.y - 0.8, r: 3, color: open ? TOUGH_GOLD : e.ai.mode === 'recite' ? '#ff8ae0' : '#c4fbff', a: open ? 0.6 : 0.5 })
-    }
-    // GROK carries a light of its own, as MIXTRAL does: pale, gold while it is open.
-    if (e.kind === 'grok') lights.push({ x: e.x, y: e.y - 0.3, r: 2.1, color: bossOpen(e) ? TOUGH_GOLD : '#c4fbff', a: 0.65 })
-    if (e.kind === 'orca') {
-      // Its pictures are small ones at twice their size, as Mixtral's; it shakes as it winds up.
-      const shake = e.ai.tell > 0 && !frameReduced ? (Math.floor(time * 24) % 2 ? 1 : -1) : 0
-      const ox = Math.round(x + shiver(e) + shake)
-      const put2 = (color?: string) => { const c = doubledSprite(name, flip, color); g.drawImage(c, Math.round(ox - c.width / 2), Math.round(feet - c.height)) }
-      put2(flashing(e) ? '#ffffff' : undefined)
-      // Burning in the lamp's beam: washed pink, with flecks of flame going up off it.
-      if (e.ai.lampBurn !== undefined) {
-        g.globalAlpha = frameReduced ? 0.4 : 0.3 + 0.2 * Math.abs(Math.sin(time * 9))
-        put2('#ff2fa0')
-        g.globalAlpha = 1
-        for (let i = 0; i < 7; i++) {
-          const p = frameReduced ? i / 7 : (time * 1.4 + i * 0.37) % 1
-          g.fillStyle = p < 0.45 ? '#ffd23f' : '#ff2fa0'
-          g.fillRect(ox - 12 + ((i * 11) % 25), Math.round(feet - 8 - p * 26), p < 0.6 ? 2 : 1, p < 0.6 ? 3 : 2)
-        }
-        lights.push({ x: e.x, y: e.y - 0.6, r: 2.4, color: '#ff2fa0', a: 0.8 })
-      }
-      lights.push({ x: e.x, y: e.y - 0.5, r: e.ai.tell > 0 ? 1.8 : 2.2, color: bossOpen(e) ? TOUGH_GOLD : '#c4fbff', a: bossOpen(e) ? 0.55 : 0.5 })
-      return
-    }
     if (e.tough) {
       toughOutline(g, e, name, x + shiver(e), feet, flip, sx, sy)
       // A light of its outline's colour while it tells or is open, so dusk and night do not dull it.
       if (e.ai.tell > 0) lights.push({ x: e.x, y: e.y - 0.4, r: 1.4, color: '#ffffff', a: 0.8 })
       else if (toughOpen(e)) lights.push({ x: e.x, y: e.y - 0.4, r: 1.4, color: TOUGH_GOLD, a: 0.8 })
     }
-    // The Maximizer's own light: pale, gold while it is open.
-    if (e.kind === 'maximizer') lights.push({ x: e.x, y: e.y + 0.4, r: 3.2, color: bossOpen(e) ? TOUGH_GOLD : '#c4fbff', a: bossOpen(e) ? 0.6 : 0.45 })
-    // While time waits, a foe wears a pale outline.
-    if (timeStands(s)) for (const [dx, dy] of AROUND) put(g, name, x + shiver(e) + dx, feet + dy, flip, false, sx, sy, STILL_PALE)
-    const phased = (e.kind === 'wraith' && e.ai.mode === 'phase') || (e.kind === 'tusse' && e.ai.mode === 'hide') || (e.kind === 'glitch' && e.ai.mode === 'blink')
-    if (phased) g.globalAlpha = e.kind === 'tusse' ? 0.35 : 0.45
-    put(g, name, x + shiver(e) + trickSway(e, time, frameReduced), feet, flip, flashing(e), sx, sy)
+    const phased = (e.kind === 'wraith' && e.ai.mode === 'phase') || (e.kind === 'glitch' && e.ai.mode === 'blink')
+    if (phased) g.globalAlpha = 0.45
+    put(g, name, x + shiver(e), feet, flip, flashing(e), sx, sy)
     if (phased) g.globalAlpha = 1
     if (e.kind === 'eye') {
       const a = e.ai.ang as number ?? 0
@@ -1676,12 +1338,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     if (e.kind === 'zapper' && e.stun <= 0) lights.push({ x: e.x, y: e.y - 0.4, r: 2, color: '#b6ff4a', a: 0.5 + 0.3 * Math.sin(time * 15) })
     // (A tough one's stars and a boss's go with its bar, over its head as this view draws it: `foeBars`.)
-    if ((e.stun > 0 || (e.kind === 'boar' && e.ai.mode === 'dazed') || (e.kind === 'beetle' && e.ai.mode === 'flip')) && !e.tough && !BIG.has(e.kind)) drawStars(g, x, feet - 16)
+    if ((e.stun > 0 || (e.kind === 'boar' && e.ai.mode === 'dazed')) && !e.tough && !BIG.has(e.kind)) drawStars(g, x, feet - 16)
     // (A tough one tells by its outline.)
-    // (GROK tells by its lane and its pose.)
-    if (e.ai.tell > 0 && !e.tough && e.kind !== 'eye' && (e.kind !== 'spitter' || name.startsWith('cactus')) && e.kind !== 'hound' && e.kind !== 'llama' && e.kind !== 'deepseek' && e.kind !== 'grok') {
+    if (e.ai.tell > 0 && !e.tough && e.kind !== 'eye' && e.kind !== 'spitter' && e.kind !== 'hound' && e.kind !== 'llama' && e.kind !== 'deepseek') {
       g.fillStyle = '#ff2fa0'
-      const top = feet - (e.kind === 'knight' || name.startsWith('cactus') ? 30 : 19)
+      const top = feet - (e.kind === 'knight' ? 30 : 19)
       g.fillRect(Math.round(x), Math.round(top), 1, 4)
       g.fillRect(Math.round(x), Math.round(top) + 5, 1, 1)
     }
@@ -1703,7 +1364,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   function poseNames(name: string): string[] {
     const walk = /^(.*)_\d+$/.exec(name)
     if (walk) return Array.from({ length: frameCount(walk[1]!, 2) }, (_, i) => `${walk[1]}_${i}`)
-    if (/^grazer_angry[ab]$/.test(name)) return ['grazer_angrya', 'grazer_angryb']
     return [name]
   }
 
@@ -1720,9 +1380,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
    * art's own rows (the classic sprite's, or the isometric figure's), the tallest frame of the pose, so a bar over it
    * does not bob with the walk. Memoized per pose so bars don't scan sprite strings every frame.
    */
-  function figureTop(name: string, flip: boolean, art: number, size = 1, folkTopFn?: (name: string, flip: boolean) => number | null): number {
-    const cKey = `${name}:${size}`
-    let classic = classicTopCache.get(cKey)
+  function figureTop(name: string, flip: boolean, art: number, folkTopFn?: (name: string, flip: boolean) => number | null): number {
+    let classic = classicTopCache.get(name)
     let pose: string[] | null = null
     if (classic === undefined) {
       pose = poseNames(name)
@@ -1730,9 +1389,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       for (const n of pose) {
         const rows = spriteRows(n)
         if (!rows) continue
-        classic = Math.max(classic, rowTop(rows) * size)
+        classic = Math.max(classic, rowTop(rows))
       }
-      if (classic > 0) classicTopCache.set(cKey, classic)
+      if (classic > 0) classicTopCache.set(name, classic)
     }
     if (art <= 0 || !folkTopFn) return classic
     let perFn = drawnTopCache.get(folkTopFn)
@@ -1763,44 +1422,21 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     for (const e of s.map.enemies) {
       const big = BIG.has(e.kind)
       // (The same foes the queue draws.)
-      if ((!e.tough && !big) || e.dead || e.away || (e.kind === 'sycophant' && !sycophantBar(e))) continue
-      // (A wagon past the screen's edge wears no bar.)
-      if (e.kind === 'copilot' && !(((e.ai.r as number | undefined) ?? -1) >= 0 && (e.ai.r as number) <= CHASE.screen - 1)) continue
+      if ((!e.tough && !big) || e.dead || e.away) continue
       if (roomed(def.kind) && e.cell !== s.zoneIndex && !(s.scroll && e.cell === s.scroll.index)) continue
-      // BARD behind the set, or still one of its pieces: no bar until it is out (it would say where).
-      if (e.kind === 'bard' && !bardOut(e)) continue
-      // The Hallucinator's bars lie, and are its own (`hallucinatorMarks`, below).
-      if (e.kind === 'hallucinator') continue
       // Under the floor only a fin shows: the bar rides over that.
       const fin = e.kind === 'deepseek' && (e.ai.mode === 'under' || e.ai.mode === 'rise')
-      // The Black Box's bar lies under it, on its pedestal: over it, it would hide the north face's number.
-      if (e.kind === 'blackbox') {
-        drawNumbers(g, s, e, (x, y) => place(x, y, 0), time, frameReduced)
-        const mid = place(e.x, e.y, 0)
-        bar(g, Math.round(mid.x), Math.round(mid.y) + boxFoot(e, span), Math.round(e.r * T) * 2, e)
-        continue
-      }
-      const under = sycophantBarFloor(s, e)
-      if (under) {
-        const at = place(under.x, under.y, 0)
-        bar(g, Math.round(at.x), Math.round(at.y) + 3, Math.round(e.r * T) * 2, e)
-        continue
-      }
-      const { name, flip } = fin ? { name: 'deepseek_fin', flip: e.dir === 'left' } : enemySprite(e, def.realm)
-      // (The Golem's picture stands where `golemStand` puts it.)
-      const stood = e.kind === 'golem' ? golemStand(e, span) : null
-      const fx = stood?.x ?? e.x
-      const foot = (stood?.y ?? e.y + e.r) + 1 / T
-      const at = place(fx, foot, view.lift?.(fx, foot - 0.01) ?? 0)
-      const sideFp = def.kind === 'side' && e.kind !== 'weaver' ? sideFolkPic(name, flip) : null
-      const topH = sideFp ? Math.round(sideFp.ay / 2) : Math.round(figureTop(name, flip, view.art, e.kind === 'mixtral' || e.kind === 'orca' || e.kind === 'falcon' ? 2 : e.kind === 'bard' ? BARD_SCALE : 1, view.folkTop))
+      const { name, flip } = fin ? { name: 'deepseek_fin', flip: e.dir === 'left' } : enemySprite(e)
+      const foot = e.y + e.r + 1 / T
+      const at = place(e.x, foot, view.lift?.(e.x, foot - 0.01) ?? 0)
+      const sideFp = def.kind === 'side' ? sideFolkPic(name, flip) : null
+      const topH = sideFp ? Math.round(sideFp.ay / 2) : Math.round(figureTop(name, flip, view.art, view.folkTop))
       const head = Math.round(at.y) - topH - standsAbove(e)
       // Stunned: its stars turn in the gap between its head and the bar.
-      const dazed = ((e.kind === 'knight' || e.kind === 'llama' || e.kind === 'mixtral' || e.kind === 'grok') && e.ai.mode === 'dazed') || (e.kind === 'mistral' && e.ai.mode === 'down')
+      const dazed = ((e.kind === 'knight' || e.kind === 'llama') && e.ai.mode === 'dazed') || (e.kind === 'mistral' && e.ai.mode === 'down')
       if (e.stun > 0 || dazed) drawStars(g, at.x, head - 1)
       bar(g, Math.round(at.x), head - 6, big ? Math.round(e.r * T) * 2 : 12, e)
     }
-    hallucinatorMarks(g, s, place, time, frameReduced)
   }
 
   /** A foe's bar, `w` wide, its middle at `mx` and its top at `y`. */
@@ -1813,8 +1449,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (e.hp <= 0) return
     g.fillStyle = toughOpen(e) || bossOpen(e) ? TOUGH_GOLD : TOUGH_PINK
     g.fillRect(x + 1, y + 1, Math.max(1, Math.round(((w - 2) * Math.min(e.hp, e.maxHp)) / e.maxHp)), 1)
-    // The Maximizer's three parts: a notch in the bar where one ends.
-    if (e.kind === 'maximizer') for (const at of [8, 16]) { g.fillStyle = TOUGH_RIM; g.fillRect(x + 1 + Math.round(((w - 2) * at) / e.maxHp), y, 1, 3) }
   }
 
   /**
@@ -1822,13 +1456,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
    * the king hovers, its picture hung 8 px low, and Mistral and the twins fly while they are up.
    */
   function standsAbove(e: Enemy): number {
-    if (e.kind === 'falcon') return falconLift(e)
     if (e.kind === 'king') return (e.ai.mode === 'down' ? 0 : 8) - 8
-    if (e.kind === 'sycophant') return SYCO_HOVER
-    // (The Weaver's face hangs about its middle, its box a little under its foot point.)
-    if (e.kind === 'weaver') return Math.round(e.r * T) - 24
-    // (The wagon's wheels are on its road, over its foot point.)
-    if (e.kind === 'copilot') return Math.round((e.y + e.r - copilotRoad(e)) * T)
     if ((e.kind === 'mistral' || e.kind === 'gemini') && e.ai.mode !== 'down') return 7
     return 0
   }
@@ -1854,13 +1482,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   /** A foe's last moment: its white shape bursting wide and flat along the blow, fading, before the poof. */
   function drawDeathPop(g: G, s: GameState, e: Enemy, cx: number, cy: number) {
-    // (COPILOT spins out instead: `lateshowPaint.ts`.)
-    if (e.kind === 'copilot') return
     const p = Math.min(1, (e.deathT ?? 0) / DEATH_POP)
     const step = span ? span(e.x, e.y, e.x + (e.hitDx ?? 0), e.y + (e.hitDy ?? 0)) : { x: (e.hitDx ?? 0) * T, y: (e.hitDy ?? 0) * T }
     const x = e.x * T - cx + (step.x * 6 * p) / T
     const feet = e.y * T - cy + e.r * T + 1 + (step.y * 6 * p) / T
-    const { name, flip } = enemySprite(e, mapInfo(world, s.map.id).def.realm)
+    const { name, flip } = enemySprite(e)
     g.globalAlpha = 1 - p
     put(g, name, x, feet, flip, false, 1 + 0.5 * p, 1 - 0.8 * p, '#ffffff')
     g.globalAlpha = 1
@@ -1887,13 +1513,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const h = s.hero
     const still = !ui.paused && s.mode === 'play' && !s.dialog && h.act === 'idle' && h.charge <= 0.12 && Math.abs(h.vx) < 0.05 && Math.abs(h.vy) < 0.05
     if (still) {
-      const prev = idleT
       idleT += dt
-      // Cold snow biomes: gentle rising breath puff every ~2.4 s while standing still.
-      if (!ui.reducedMotion && mapInfo(world, s.map.id).def.look === 'snow' && Math.floor(idleT / 2.4) > Math.floor(prev / 2.4)) {
-        const dx = h.dir === 'left' ? -0.35 : h.dir === 'right' ? 0.35 : 0
-        fx.push({ kind: 'dust', x: h.x + dx, y: h.y - 0.1, vx: dx * 1.1, vy: -0.4, t: 0, life: 0.45, color: '#eef6ff', size: 1, lift: 10 })
-      }
     } else idleT = 0
     frameN++
     frameHitStop = !!ui.hitStop
@@ -1926,24 +1546,16 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     twinList = m.enemies
     queueProps(g, world, s, cx, cy, qw, qh, time, ui.reducedMotion, items, lights, flat)
     for (const it of items) it.big = true
-    // The door in the drive-in screen (THE LATE SHOW).
-    if (s.map.id === 'rerun') queueScreenDoor(g, cx, cy, flat !== g, items, lights)
-    if (s.map.id === 'showbooth') queueLenses(g, world, s.map.id, cx, cy, items)
     if (!ui.attract && kind === 'overworld') {
-      queueWildlife(g, s, cx, cy, time, ui.reducedMotion, (dayOf(drawing)?.sun ?? 0.12) < 0.08, items, def.isoLandmarks)
+      queueWildlife(g, s, cx, cy, time, ui.reducedMotion, (dayOf(drawing)?.sun ?? 0.12) < 0.08, items)
     }
-    if (!ui.attract) queueLife({ g, s, cx, cy, time, reduced: ui.reducedMotion, sun: kind === 'overworld' ? dayOf(drawing)?.sun ?? 0.12 : -1, kind, realm: def.realm, look: def.look, items, lights, landmarks: def.isoLandmarks ?? [] })
+    if (!ui.attract) queueLife({ g, s, cx, cy, time, reduced: ui.reducedMotion, sun: kind === 'overworld' ? dayOf(drawing)?.sun ?? 0.12 : -1, kind, look: def.look, items, lights })
     if (!ui.attract) queueLuna(g, s, cx, cy, items, lights)
     if (!ui.attract && s.echo) {
       const e = s.echo
       items.push({ x: e.x, foot: 6 / T, y: e.y, draw: () => drawEcho(g, s, cx, cy, lights) })
     }
     queuePuzzles(g, s, cx, cy, items)
-    // (The isometric view stands its own lantern: `lampItem` has no card there.)
-    if (s.lamp) items.push(lampItem(g, s, cx, cy, time, ui.reducedMotion))
-    if (!ui.attract) queueHeap(g, world, s, cx, cy, time, ui.reducedMotion, items, lights)
-    if (!ui.attract) queueExam(g, world, s, cx, cy, time, ui.reducedMotion, items)
-    if (!ui.attract) queueBalance(g, world, s, cx, cy, items, lights, ui.reducedMotion ? 0 : time)
     for (const b of m.moving) {
       const p = Math.min(1, b.t / (b.dur ?? 0.28))
       const bx = (b.fx + (b.tx - b.fx) * p) * T - cx
@@ -2010,14 +1622,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           const y = n.y * T - cy + 6
           if (n.look === 'tree') { drawTree(g, x, y); return }
           if (n.look !== 'bonfire') shadow(g, x, y - 1, 10)
-          if (frontierNpcLook(n.look)) {
-            const { key, flip } = dirKey(n.dir)
-            const prefix = `${n.look}_${key}`
-            const frame = Math.floor(time * 2 + n.home.x) % frameCount(prefix, 2)
-            put(g, `${prefix}_${frame}`, x, y, flip)
-          } else put(g, `${n.look}_${f}`, x, y, n.dir === 'left')
+          put(g, `${n.look}_${f}`, x, y, n.dir === 'left')
           if (n.look === 'smoker') smoke(g, x + (n.dir === 'left' ? -1 : 1) * (f ? 6 : 7), y - (f ? 9 : 5), time, ui.reducedMotion)
-          if (n.att) drawClock(g, n, x, y, time, ui.reducedMotion)
         },
       })
       if (n.look === 'bonfire') {
@@ -2030,43 +1636,20 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       if (n.look === 'keeper') lights.push({ x: n.x + 0.3, y: n.y - 0.9, r: 1.6, color: '#2ff3ff', a: 0.7 })
       if (n.look === 'ghost') lights.push({ x: n.x, y: n.y, r: 2, color: '#cfc6ff', a: 0.4 })
     }
-    queueHouse(g, world, s, cx, cy, time, ui.reducedMotion, items, lights)
-    if (!ui.attract) steamLights(lights, world, s, time, ui.reducedMotion)
     emit.length = 0
     const beforeExits = items.length
     queueExits(g, m.exits ?? [], cx, cy, qw, qh, ui.reducedMotion ? 0 : time, ui.reducedMotion, items, lights, emit)
     for (let i = beforeExits; i < items.length; i++) items[i]!.big = true
     for (const e of m.enemies) {
       if (e.dead) {
-        // Under the second ending's page the machine lies where it fell; played on, it is gone.
-        if (e.kind === 'maximizer' && s.mode === 'end2') items.push({ x: e.x, foot: e.r + 1 / T, ay: e.y, y: e.y, big: true, draw: () => drawEnemy(g, s, e, cx, cy, lights) })
         // Just fallen: the pop, where it stood.
         if (e.deathT !== undefined && e.deathT < DEATH_POP && !e.away && !BIG.has(e.kind) && (!roomed(kind) || e.cell === s.zoneIndex)) {
           items.push({ x: e.x, foot: e.r + 1 / T, ay: e.y, y: e.y, draw: () => drawDeathPop(g, s, e, cx, cy) })
         }
-        // The Titan goes down in its hurt pose and fades off the Weight.
-        if (e.kind === 'titan' && (e.deathT ?? TITAN_FALL) < TITAN_FALL && e.cell === s.zoneIndex) {
-          items.push({ x: e.x, foot: e.r + 1 / T, ay: e.y, y: e.y, big: true, draw: () => drawTitanFall(g, e.deathT ?? 0, e.x * T - cx, (e.y + e.r) * T - cy, frameReduced) })
-        }
-        // The Golem's own fall, longer than a pop.
-        if (e.kind === 'golem' && (e.deathT ?? GOLEM.fall) < GOLEM.fall && e.cell === s.zoneIndex) {
-          const at = golemStand(e, span)
-          items.push({ x: at.x, ay: at.y, foot: 1 / T, y: e.y, big: true, draw: () => drawGolemFall(g, e, at, cx, cy, lights) })
-        }
         continue
       }
       if (roomed(kind) && e.cell !== s.zoneIndex && !(s.scroll && e.cell === s.scroll.index)) continue
-      // (The Golem is as wide as it is deep: a turned view stands its picture over its ring, not a radius south of it.)
-      const at = e.kind === 'golem' ? golemStand(e, span) : null
-      // (The Black Box's isometric card stands ahead of its pedestal, so that the pedestal does not cut it.)
-      const ahead = e.kind === 'blackbox' && span ? BOX_AHEAD : null
-      items.push({ x: (at?.x ?? e.x) + (ahead ?? 0), foot: at ? 1 / T : ahead ?? e.r + 1 / T, ay: at?.y ?? e.y, y: e.kind === 'eye' ? e.y + 0.4 : e.y, big: BIG.has(e.kind), draw: () => drawEnemy(g, s, e, cx, cy, lights) })
-      if (e.kind === 'parrot' && e.ai.copy) {
-        const x = e.ai.cx as number
-        const y = e.ai.cy as number
-        // A hair behind: while the Parrot has not stirred from the spot, it is the Parrot that shows.
-        items.push({ x, foot: e.r + 1 / T, ay: y - 0.05, y: y - 0.05, big: true, draw: () => drawParrotCopy(g, e, x * T - cx, (y + e.r) * T - cy + 1) })
-      }
+      items.push({ x: e.x, foot: e.r + 1 / T, ay: e.y, y: e.kind === 'eye' ? e.y + 0.4 : e.y, big: BIG.has(e.kind), draw: () => drawEnemy(g, s, e, cx, cy, lights) })
     }
     for (const b of m.bombs) {
       const fast = b.t > BOMB_FUSE - 0.6
@@ -2075,7 +1658,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       lights.push({ x: b.x, y: b.y - 0.5, r: 1, color: '#ff8a3d', a: 0.7 })
     }
     for (const o of m.thrown) {
-      items.push({ x: o.x, foot: 5 / T, y: o.y, draw: () => { shadow(g, o.x * T - cx, o.y * T - cy + 4, 8); put(g, o.kind === 'rock' ? 'rock' : o.hollow ? 'pot_hollow' : 'pot', o.x * T - cx, o.y * T - cy + 8 - o.z * T * 1.4) } })
+      items.push({ x: o.x, foot: 5 / T, y: o.y, draw: () => { shadow(g, o.x * T - cx, o.y * T - cy + 4, 8); put(g, o.kind === 'rock' ? 'rock' : 'pot', o.x * T - cx, o.y * T - cy + 8 - o.z * T * 1.4) } })
     }
     if (!ui.attract && s.hero.x > -10) {
       items.push({ x: s.hero.x, foot: 6 / T, y: s.hero.y, hero: true, draw: () => drawHero(g, s, cx, cy, lights) })
@@ -2102,11 +1685,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   /** What is painted flat on the floor (`floorMarks.ts`): the foes' stencils, pot stands, the echo's ring. */
   function floorMarks(g: G, s: GameState, ui: FrameUI, cx: number, cy: number) {
-    if (!ui.attract) drawHeapFloor(g, world, s, cx, cy, time, ui.reducedMotion)
     if (!ui.attract) drawFloorMarks(g, world, s, cx, cy, time, ui.reducedMotion)
-    if (!ui.attract) drawRings(g, world, s, cx, cy, time, ui.reducedMotion)
-    if (!ui.attract) drawPaper(g, world, s, cx, cy)
-    if (!ui.attract) drawBalanceFloor(g, world, s, cx, cy, time, ui.reducedMotion)
   }
 
   /** The afterimages: where the hero was, how high, in which frame, and how long it stays. */
@@ -2149,25 +1728,15 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const m = s.map
     const dark = kind !== 'overworld' && cellIsDark(s, info, s.zoneIndex)
     const day = kind === 'overworld' ? dayOf(drawing) : null
-    // The dark has three levels: black (no lamp), dim (the lamp owned), lit (the room's `lit` flag: not dark at all).
-    const dim = dark && s.inv.lamp
-    // (A film's year is lit by its own light, so that nothing tints it.)
-    const reel = eraLight(info.def)
-    const amb = dark ? (dim ? AMBIENT_DIM : kind === 'interior' ? AMBIENT.caveDark : AMBIENT.dark) : reel ? reel.ambient : info.def.ambient ? AMBIENCE[info.def.ambient] : day ? day.ambient : AMBIENT[kind]
+    const amb = dark ? (kind === 'interior' ? AMBIENT.caveDark : AMBIENT.dark) : info.def.ambient ? AMBIENCE[info.def.ambient] : day ? day.ambient : AMBIENT[kind]
     const h = s.hero
-    // Out in a dark realm, and anywhere on the frontier at night, the hero's own light is more of a lantern.
-    const realm = day ? realmLook(info.def.look) : null
-    const lantern = day ? Math.max(realm ? MOOD[realm].hero : 0, info.def.realm ? 0.6 * nightOf(day) : 0) : 0
-    if (!ui.attract && h.x > -10) lights.push({ x: h.x, y: h.y - 0.2, r: dark ? (dim ? 6.2 : 5.2) : 2.6 + 0.9 * lantern, color: dark ? '#b8a8e8' : reel ? reel.lamp : '#8a7ab8', a: dark ? 1 : 0.35 + 0.2 * lantern })
+    if (!ui.attract && h.x > -10) lights.push({ x: h.x, y: h.y - 0.2, r: dark ? 5.2 : 2.6, color: dark ? '#b8a8e8' : '#8a7ab8', a: dark ? 1 : 0.35 })
     if (s.disc) lights.push({ x: s.disc.x, y: s.disc.y, r: 2.2, color: '#2ff3ff', a: 0.9 })
-    // The storm lamp set down lights its own ground.
-    if (s.lamp) lights.push({ x: (s.lamp.idx % m.w) + 0.5, y: Math.floor(s.lamp.idx / m.w) + 0.5, r: 3.2, color: '#2ff3ff', a: 1 })
     for (const p of m.projectiles) {
-      if (p.kind === 'gust' || p.kind === 'gift') continue
+      if (p.kind === 'gust') continue
       lights.push({ x: p.x, y: p.y, r: p.kind === 'laser' ? 1.8 : 1.4, color: p.friendly ? '#2ff3ff' : p.kind === 'laser' ? '#ff3b5c' : p.kind === 'spit' ? '#cfc6ff' : '#ff2fa0', a: 0.9 })
     }
     for (const b of m.blasts) lights.push({ x: b.x, y: b.y, r: 5 * (1 - b.t), color: '#ff8a3d', a: 1 })
-    stripLights(world, s, lights, dark)
     // Blows, kills and rolls light the ground for a moment.
     pulses = pulses.filter(P => time - P.at < P.life && time >= P.at - 1)
     for (const P of pulses) lights.push({ x: P.x, y: P.y, r: P.r, color: P.color, a: P.a * (1 - Math.max(0, time - P.at) / P.life) })
@@ -2186,11 +1755,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** What flies and glows, drawn after the light: shots and the disc. `place` puts a world point on the scene; `dirOf` turns a world direction into the scene's. */
   function projectiles(g: G, s: GameState, place: Place, dirOf: (vx: number, vy: number) => Vec = (vx, vy) => ({ x: vx, y: vy })) {
     const m = s.map
-    drawGas(g, s, place, time, frameReduced)
     drawBeams(g, s, place, time, frameReduced)
     for (const p of m.projectiles) {
-      // (A gift is the house's: `drawGifts`, with what is held up and not yet thrown.)
-      if (p.kind === 'gift') continue
       const at = place(p.x, p.y)
       const px = at.x
       const py = at.y
@@ -2230,7 +1796,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const at = place(s.disc.x, s.disc.y)
       put(g, `disc_${f}`, at.x, at.y + 6)
     }
-    drawGifts(g, world, s, place, time, frameReduced)
   }
 
   /** The screen flash and the warp, death and exit fades over the scene; returns the fade (0..1). */
@@ -2251,7 +1816,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (s.mode === 'exit') fade = 1
     if (fade > 0) {
       g.globalAlpha = Math.min(1, fade)
-      g.fillStyle = s.warp?.white ? '#ffffff' : into
+      g.fillStyle = into
       g.fillRect(0, 0, vw, vh)
       g.globalAlpha = 1
     }
@@ -2340,55 +1905,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     return hgFine
   }
 
-  // ---------------------------------------------------------------------------
-  // A room on its chart (`chartRoom.ts`)
-  // ---------------------------------------------------------------------------
-
-  const chartRoom = createChartRoom(world)
-
-  /** Draw something the classic way round, whatever the view on screen has said about its own (blade angles, a bare hero). */
-  function flatly(draw: () => void) {
-    const was = { aim, span, heroBare, facing }
-    aim = a => a
-    span = null
-    heroBare = false
-    facing = 0
-    draw()
-    ;({ aim, span, heroBare, facing } = was)
-  }
-
-  const chartKit: ChartKit = {
-    foe(g, s, e, cx, cy) {
-      // (Its picture's middle on its own: the figure stands in the lower half of its tile.)
-      if (!e.dead) put(g, enemySprite(e).name, e.x * T - cx, e.y * T - cy + 5, false, flashing(e))
-      else if (e.deathT !== undefined && e.deathT < DEATH_POP) flatly(() => drawDeathPop(g, s, e, cx, cy))
-    },
-    figures(g, s, cx, cy) {
-      const m = s.map
-      const lights: Light[] = []
-      for (const d of m.drops) {
-        if (d.life - d.t < 2 && Math.floor(time * 12) % 2 === 0) continue
-        const name = d.kind === 'heart' ? 'drop_heart' : d.kind === 'bit' ? 'bit_1' : d.kind === 'bit5' ? 'bit_5' : d.kind === 'bomb' ? 'drop_bomb' : 'drop_key'
-        put(g, name, d.x * T - cx, d.y * T - cy + 4 - d.z * T)
-      }
-      for (const b of m.bombs) put(g, `bomb_${Math.floor(time * (b.t > BOMB_FUSE - 0.6 ? 16 : 5)) % frameCount('bomb', 2)}`, b.x * T - cx, b.y * T - cy + 5)
-      for (const o of m.thrown) put(g, o.kind === 'rock' ? 'rock' : o.hollow ? 'pot_hollow' : 'pot', o.x * T - cx, o.y * T - cy + 8 - o.z * T * 1.4)
-      flatly(() => {
-        if (s.echo) drawEcho(g, s, cx, cy, lights)
-        drawHero(g, s, cx, cy, lights)
-      })
-    },
-    effects(g, s, cx, cy) {
-      const place: Place = (x, y, z = 0) => ({ x: x * T - cx, y: (y - z) * T - cy })
-      flatly(() => {
-        drawHookChain(g, s, cx, cy, [])
-        projectiles(g, s, place)
-        // (The view under the page has moved the effects on already: here they are only drawn.)
-        drawFx(g, s, 0, place, true)
-      })
-    },
-  }
-
   /**
    * The HUD layer and the touch stick. (cx, cy) is the camera the exit labels
    * are placed by (px), `heroY` the hero's row on the scene (the dialog box
@@ -2396,19 +1912,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
    * `from`: see `Kit.hudLayer`.
    */
   function hudLayer(s: GameState, ui: FrameUI, dt: number, cx: number, cy: number, heroY: number, skin: HudSkin = NEON_SKIN, from?: { skin: HudSkin; mix: number }, stands: Stands = { at: (x, y) => ({ x: x * TILE - cx, y: y * TILE - cy }), px: 1 }) {
-    // A room on its chart lies over whichever view drew the world, and under the HUD.
-    if (!ui.attract && s.mode !== 'exit') {
-      const edge = (v: number) => Math.ceil(v * dpr)
-      const page = chartRoom.draw(screen, { w: W, h: H, top: edge(insets.top), bottom: edge(insets.bottom), left: edge(insets.left), right: edge(insets.right) }, chartKit, s, time, ui.reducedMotion, dt)
-      if (page) {
-        // The dialog box keeps clear of the hero where the page shows them, and a flash or a fade shows over it.
-        heroY = (page.heroY - Math.floor((H - vh * scale) / 2)) / scale
-        screen.save()
-        screen.setTransform(W / vw, 0, 0, H / vh, 0, 0)
-        flashFade(screen, s, ui, 0)
-        screen.restore()
-      }
-    }
     // The dialog box keeps the side it opened on: a turn of the view under it (the camera tipping, the hero's row moving
     // on the screen) never throws it from the bottom to the top in one frame.
     if (s.dialog) {
@@ -2421,7 +1924,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     keysAt = null
     bookAt = null
     menuTabsAt = null
-    askAt = null
     const to = wearable(skin)
     const old = from ? wearable(from.skin) : to
     const mix = old === to ? 1 : Math.max(0, Math.min(1, from!.mix))
@@ -2478,20 +1980,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       // the next paint of play, or of the start-over question), and nothing of what would stand frozen behind it, since
       // it has no window of its own (a label, a banner, a line).
       const pageUp = ui.paused && !ui.confirmReset
-      // An intertitle card: over the stage, under the hearts (`card.ts`).
-      if (s.card && !pageUp) drawCard(g, s.card, sp.vw, sp.vh, shortKeys(ui.keys).a, ui.reducedMotion, (skin.density ?? 1) > 1)
       if (hud && !pageUp) {
-        // THE BENCHMARK TITAN's two cards, over its head or either side of it: never over it, the hero, the hearts or the pads.
-        drawTitanCards(g, s, (x, y) => {
-          const at = stands.at(x, y)
-          return { x: (ox - sp.ox + at.x * scale) / sp.scale, y: (oy - sp.oy + at.y * scale) / sp.scale }
-        }, stands.px * scale / sp.scale, { vw: sp.vw, vh: sp.vh, top, left, right, bottom, pads: ui.touch ? { w: Math.ceil(256 * dpr / sp.scale), h: Math.ceil(164 * dpr / sp.scale) } : undefined }, time, ui.reducedMotion)
         g.save()
         g.translate(left, top)
         drawHud(g, s, sp.vw - left - right, time, ui.touch, skin, world)
-        // The examination's score card (no dialog: play goes on under it).
-        drawExamCard(g, s, sp.vw - left - right, sp.vh - top - bottom, ui.reducedMotion)
-        drawBalanceHud(g, s, skin)
         g.restore()
       }
       // A combo's name where it lands (`moves.ts` credit).
@@ -2508,15 +2000,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         drawExitLabels(g, s, labels, lx, ly, sp.vw, sp.vh, ui.paused ? 0 : dt, ui.keys.touch ? 'TAP' : '', ui.reducedMotion, !ui.paused, (hud ? 30 : 2) + top, skin, zoom, place, (stands.px * scale) / sp.scale)
       }
       // The view strip has the banner's place while it is up.
-      if (ui.banner && !pageUp && !s.card && s.mode !== 'dialog' && !(ui.strip && !ui.paused)) drawBanner(g, ui.banner.text, ui.banner.t, sp.vw, sp.vh, skin)
+      if (ui.banner && !pageUp && s.mode !== 'dialog' && !(ui.strip && !ui.paused)) drawBanner(g, ui.banner.text, ui.banner.t, sp.vw, sp.vh, skin)
       if (s.dialog && !pageUp) {
         g.save()
         g.translate(0, top)
-        drawDialog(g, s, sp.vw, sp.vh - top - bottom, heroRow - top, ui.keys, time, skin, ui.keys.touch ? { css: sp.scale / dpr, placed: list => { askAt = list.map(b => targetOnScreen({ ...b, y: b.y + top }, sp, dpr, { w: W / dpr, h: H / dpr })) } } : undefined)
+        drawDialog(g, s, sp.vw, sp.vh - top - bottom, heroRow - top, ui.keys, time, skin)
         g.restore()
       }
-      // A heart on its way to being a clip, over everything.
-      if (s.clips && !pageUp) drawClipFlights(g, s, { x: (s.hero.x * T - lx) * zoom, y: heroRow - 8 }, skin, left, top)
       if (pageUp) {
         const curPage: MenuPage = ui.page ?? 'items'
         const tabs = menuTabs(hudFont(skin), sp.vw, menuTabsY(sp.vh, top), ui.keys)
@@ -2579,16 +2069,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     drawDecals(g, info.def.decals, cx, cy, vw, vh, { t: time, reduced: ui.reducedMotion, maxW: decalMaxW }, lights)
 
     const items = queue(g, s, ui, cx, cy, vw, vh, lights)
-    queueEightOverlays(g, s, info.def, cx, cy, time, ui.reducedMotion, items)
     floorMarks(g, s, ui, cx, cy)
     items.sort((a, b) => a.y - b.y)
     for (const it of items) it.draw()
     drawHookChain(g, s, cx, cy, lights)
-    drawLatchLines(g, s, cx, cy, time, ui.reducedMotion, lights)
     if (info.def.look === 'wild' && !ui.attract) fireflies(cx, cy, vw, vh, ui.reducedMotion ? 0 : time, lights, g, dayOf('paper')?.fireflies ?? 1)
-    const look = kind === 'overworld' && !ui.attract ? realmLook(info.def.look) : null
-    const flies = look ? MOOD[look].flies : null
-    if (flies) fireflies(cx, cy, vw, vh, ui.reducedMotion ? 0 : time, lights, g, flies.still ? 1 : dayOf('paper')?.fireflies ?? 1, flies.color, flies.light, flies.count)
     return { cx, cy, lights, items }
   }
 
@@ -2608,11 +2093,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       spin: (x, y) => drawSpinBlade(g, s, x, y, lights),
       // (A px lower than from above: its feet on the floor's lit edge.)
       foe(e) {
-        // (A wagon is no ordinary foe: it keeps its own colours.)
-        foeTones = e.kind === 'copilot' ? null : eraFoes(mapInfo(world, s.map.id).def)
         if (!e.dead) drawEnemy(g, s, e, cx, cy + 1, lights, true)
         else if (e.deathT !== undefined && e.deathT < DEATH_POP && !e.away) drawDeathPop(g, s, e, cx, cy + 1)
-        foeTones = null
       },
     }
     paintSide(kit, s)
@@ -2670,13 +2152,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     drawFx(g, s, dt, (x, y, z = 0) => ({ x: x * T - cx, y: (y - z) * T - cy }), ui.paused || still)
   }
 
-  /** Cover the world outside the current dungeon room (and outside the chase frame on autoscroll). */
+  /** Cover the world outside the current dungeon room. */
   function classicRooms(g: G, s: GameState, pic: Picture, color: string) {
     if (!roomed(mapInfo(world, s.map.id).def.kind) || s.scroll) return
     const z = s.zone
     g.fillStyle = color
-    const zx = (s.map.chase ? Math.round(s.map.chase.left * T) : z.x * T) - pic.cx
-    const zw = (s.map.chase ? CHASE.screen : z.w) * T
+    const zx = z.x * T - pic.cx
+    const zw = z.w * T
     const zy = z.y * T - pic.cy
     g.fillRect(0, 0, vw, Math.max(0, zy))
     g.fillRect(0, zy + z.h * T, vw, vh)
@@ -2689,8 +2171,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const clipRoom = roomed(mapInfo(world, s.map.id).def.kind) && !s.scroll
     if (clipRoom) {
       const z = s.zone
-      const zx = (s.map.chase ? Math.round(s.map.chase.left * T) : z.x * T) - cx
-      const zw = (s.map.chase ? CHASE.screen : z.w) * T
+      const zx = z.x * T - cx
+      const zw = z.w * T
       const zy = z.y * T - cy
       bg.save()
       bg.beginPath()
@@ -2812,10 +2294,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   function drawFx(g: G, s: GameState, dt: number, place: Place, paused: boolean, squash = 1, foes: FoeView = { art: 0 }) {
     const h = s.hero
-    // TIME MOVES: the world one step paler, under the sparks and the bars, the hero left in full colour.
-    if (timeStands(s)) { const at = place(h.x, h.y); drawStillWash(g, at.x, at.y - 6) }
-    // THE BALANCE's beam, counter and labels, under every effect (`squash` under 1: another view than from above).
-    if (h.x > -10) drawBalanceOver(g, s, place, squash >= 1)
     // A hero held on a stair by a blow is told to push (`side.ts`).
     if (s.map.shoved) drawStairPush(g, s, world, place, time, frameReduced)
     // Dust at the hero's heels: off a roll, behind the finisher's lunge, where a run turns round.
@@ -3407,11 +2885,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       for (const v of views.values()) try { v.dispose?.() } catch { /* nothing to be done */ }
       views.clear()
     },
-    charted: () => chartRoom.covering(),
     fineUnit: () => hudSrcScale < 2 ? 0 : hudScale(hudSrcScale, W, H, 2) / 2 / dpr,
     pagePrism: () => prismAt,
     itemCells: () => cellsAt,
-    askAnswers: () => askAt,
     logTargets: () => logAt,
     keysTargets: () => keysAt,
     bookTargets: () => bookAt,

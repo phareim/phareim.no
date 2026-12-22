@@ -7,28 +7,17 @@
  * hero left through an exit, the shell navigates) are terminal.
  */
 import type { AreaIntro, ArtId, Dialog, Enemy, GameEvent, GameState, Input, Inventory, SaveData, Spot, TrackId, Vec, World } from '../types'
-import { HERO_R, MAX_HP, MOVES, NO_INPUT, SAVE_VERSION, SCROLL_TIME, SLIP_SCALE, START_HP, STEP, TALK_REST, TILE, WARP_TIME, bItem, roomed } from '../types'
+import { HERO_R, MAX_HP, MOVES, NO_INPUT, SAVE_VERSION, SCROLL_TIME, SLIP_SCALE, START_HP, STEP, TALK_REST, WARP_TIME, bItem, roomed } from '../types'
 import { acquire, BIG, ctx, type Ctx } from './combat'
 import { stepEnemies } from './enemies'
 import { beginExit, openDialog, stepHero, WALK_OUT_TIME } from './hero'
 import { cellDef, cellIndex, cellRect, clearFlag, condMet, has, loadMap, mapDef, mapInfo, moveCircle, setFlag, stepClear } from './map'
 import { stepObjects } from './objects'
-import { bathArrive, keepRobe, startBath } from './attendants'
-import { stepBeat, sycophantFocus, sycophantFrame, sycophantGone } from './bossSycophant'
-import { golemFocus } from './bossGolem'
-import { boxFocus, boxRound } from './bossBlackBox'
 import { resetEnemy } from './spawn'
 import { DAY_LENGTH, settleFoes, stepFoes } from './day'
 import { placeLuna, refreshNpcs, stepLuna } from './luna'
 import { stepHook } from './hook'
 import { stepEcho } from './echo'
-import { stepBalance } from './balance'
-import { lampHome } from './lamp'
-import { homeIron } from './magnet'
-import { raiseCard, stepCard } from './cards'
-import { stepLens } from './lens'
-import { examEnterCell, examEnterMap, examForget, stepExam, stillK } from './exam'
-import { startChase, stepChase } from './chase'
 import { sideStanding } from './side'
 import { dirVec } from './util'
 import { TILE_INFO } from '../world/tiles'
@@ -41,9 +30,8 @@ import { ART_IDS, endMoves, resetMoves, stepSlow } from './moves'
 function freshInv(): Inventory {
   return {
     sword: false, bombBag: false, bombs: 0, disc: false, bits: 0, keys: 0, bigKey: false, pieces: 0, selected: null, prism: false,
-    hook: false, arc: false, echo: false, lamp: false, magnet: false, bigBag: false, shrooms: 0, keyrings: {},
+    hook: false, arc: false, echo: false, bigBag: false, shrooms: 0, keyrings: {},
     stomp: false,
-    duck: false,
   }
 }
 
@@ -90,10 +78,8 @@ export function createGame(
     disc: null,
     hook: null,
     echo: null,
-    lamp: null,
     luna: null,
     daytime: save?.inv.prism ? (typeof save.day === 'number' ? save.day : 0) : null,
-    cardsSeen: [],
   }
   const seen = save ? cleanExplored(save.explored) : null
   if (seen) s.explored = seen
@@ -118,21 +104,14 @@ export function createGame(
  */
 export function enterMap(world: World, s: GameState, mapId: string, entryId: string, ev: GameEvent[], at?: Vec) {
   const info = mapInfo(world, mapId)
-  // The storm lamp is back in the hand (before the old map is let go: its tile gets its floor again).
-  lampHome(s)
   // A boss that has been hurt keeps its wounds when the hero leaves its map (`GameState.wounds`, by the foe's id).
   for (const e of s.map?.enemies ?? []) {
-    // (Not the Sycophant, whose hit points are a script's cuts, nor the Maximizer, which starts each part at its own count.)
-    if (!BIG.has(e.kind) || e.kind === 'sycophant' || e.kind === 'maximizer') continue
+    if (!BIG.has(e.kind)) continue
     if (!e.dead && e.hp > 0 && e.hp < e.maxHp) (s.wounds ??= {})[e.id] = e.hp
     else if (s.wounds) delete s.wounds[e.id]
   }
-  examForget(s, mapId)
   s.map = loadMap(world, s, mapId)
   for (const e of s.map.enemies) if (s.wounds?.[e.id]) wound(e, s.wounds[e.id]!)
-  // No heart stays a paper clip past the room (`clips.ts`).
-  delete s.clips
-  delete s.clipFlash
   const spot: Spot = at ? { x: at.x, y: at.y, dir: s.hero.dir } : info.entries[entryId] ?? info.entries[Object.keys(info.entries)[0]!]!
   const h = s.hero
   delete h.side
@@ -159,18 +138,12 @@ export function enterMap(world: World, s: GameState, mapId: string, entryId: str
   s.disc = null
   s.hook = null
   s.echo = null
-  delete s.beat
-  delete s.duck
   if (!at) s.entry = { map: mapId, entry: entryId }
-  keepRobe(s, mapId)
   // A land walked into is drawn on the MAP page's chart of the world (and the QUEST line stops pointing at the gates).
   if (info.def.away) setFlag(s, `seen:${mapId}`)
   placeLuna(s)
   setZone(world, s, cellIndex(info, h.x, h.y))
   settleFoes(world, s)
-  startChase(world, s)
-  raiseCard(world, s)
-  examEnterMap(world, s)
   const area = areaAt(world, s)
   s.area = area.name
   ev.push({ type: 'enter', map: mapId, area: area.name, track: area.track })
@@ -201,24 +174,20 @@ function areaAt(world: World, s: GameState): { name: string; track: TrackId; ent
 /** A boss at home in its first state with the hit points it had; what follows from them is rebuilt (a file of its own does the rest). */
 function wound(e: Enemy, hp: number) {
   e.hp = Math.min(hp, e.maxHp)
-  if (e.kind === 'blackbox') e.ai.round = boxRound(e)
-  if (e.hp <= e.maxHp / 2 && ['king', 'mistral', 'deepseek', 'mixtral', 'parrot', 'golem'].includes(e.kind)) e.ai.phase = 2
+  if (e.hp <= e.maxHp / 2 && ['king', 'mistral', 'deepseek'].includes(e.kind)) e.ai.phase = 2
 }
 
 /** Entering a dungeon room: fresh enemies, reset blocks, clear leftovers. */
 function enterCell(c: Ctx, index: number) {
   const s = c.s
   const m = s.map
-  lampHome(s)
   setZone(c.w, s, index)
-  sycophantGone(c)
   for (const e of m.enemies) {
     if (e.cell !== index) continue
     if (e.once && has(s, e.once)) continue
     if (!e.dead && e.hp === e.maxHp) { resetEnemy(e); continue }
     // A boss whose fight has begun keeps its wounds: it stands at home in its first state with the hit points it had.
-    // (Not the Sycophant: its hit points are the cuts of a script that has to run from its start.)
-    const wounded = !e.dead && BIG.has(e.kind) && e.kind !== 'sycophant' && e.hp > 0 && e.hp < e.maxHp ? e.hp : 0
+    const wounded = !e.dead && BIG.has(e.kind) && e.hp > 0 && e.hp < e.maxHp ? e.hp : 0
     resetEnemy(e)
     if (wounded) wound(e, wounded)
   }
@@ -228,7 +197,6 @@ function enterCell(c: Ctx, index: number) {
   m.bombs.length = 0
   m.blasts.length = 0
   m.thrown.length = 0
-  delete s.duck
   m.spell = ''
   m.spellTiles = []
   // A trap gate not yet beaten stands open again, in whatever room it is (the hero may have left by another way).
@@ -258,9 +226,6 @@ function enterCell(c: Ctx, index: number) {
     }
   }
   resetPuzzleRoom(c, index)
-  // Iron goes home (`magnet.ts`), solved room or not.
-  homeIron(c, index)
-  examEnterCell(c, index)
   s.hero.safe = { x: s.hero.x, y: s.hero.y }
   placeLuna(s)
   const area = areaAt(c.w, s)
@@ -278,7 +243,7 @@ export function stepGame(world: World, s: GameState, dt: number, input: Input): 
   while (left > 1e-9) {
     const h = Math.min(STEP, left)
     left -= h
-    const inp = first ? input : { ...input, aPress: false, bPress: false, cycle: false, rollPress: false, jumpPress: false, pick: undefined }
+    const inp = first ? input : { ...input, aPress: false, bPress: false, cycle: false, rollPress: false, jumpPress: false }
     first = false
     substep(world, s, h, inp, ev)
   }
@@ -288,10 +253,6 @@ export function stepGame(world: World, s: GameState, dt: number, input: Input): 
 function substep(world: World, s: GameState, dt: number, inp: Input, ev: GameEvent[]) {
   const c = ctx(world, s, ev)
   if (s.shake > 0) s.shake = Math.max(0, s.shake - dt)
-  // THE LENS: the clock of a still hero (`engine/lens.ts`), once a step, whatever holds the world.
-  stepLens(c, inp, dt)
-  // A card up: the world holds still under it (`engine/cards.ts`).
-  if (s.card) { stepCard(s, inp, dt); return }
   switch (s.mode) {
     case 'play': return play(c, dt, inp)
     case 'scroll': return scroll(c, dt)
@@ -300,14 +261,11 @@ function substep(world: World, s: GameState, dt: number, inp: Input, ev: GameEve
     case 'get': return getItem(c, dt, inp)
     case 'dying': return dying(c, dt)
     case 'won': case 'exit': return
-    case 'end2': return
   }
 }
 
 function play(c: Ctx, dt: number, inp: Input) {
   const s = c.s
-  // A beat (the Sycophant's THE END): the world holds, and nothing but the beat moves.
-  if (s.beat) return stepBeat(c, dt)
   if (!s.demo) {
     // The quest clock starts with the blade: strolling round the town is free.
     if (s.inv.sword) s.elapsed += dt
@@ -320,21 +278,14 @@ function play(c: Ctx, dt: number, inp: Input) {
     if (s.map.terrain) s.map.terrain.z = terrainLevel(s.map, s.hero.x, s.hero.y, HERO_R)
     stepHero(c, inp, dt)
     stepEcho(c, dt)
-    stepBalance(c, dt)
     revealAround(s, c.info.def, c.info.w, c.info.h)
   }
   if (s.mode !== 'play') return
   // A SLIP: the world runs slow a moment, the hero at full pace (`moves.ts`).
   const wdt = s.slow ? dt * SLIP_SCALE : dt
   stepSlow(s, dt)
-  // (The examination's rounds and its stands run on the hero's clock.)
-  stepExam(c, dt, inp)
-  // (In a round where time waits, the world's clock runs only as the hero does.)
-  const wd = wdt * stillK(s)
-  // A screen that scrolls by itself moves first, so that what rides it moves with it.
-  stepChase(c, wdt)
-  stepEnemies(c, wd)
-  stepObjects(c, wd)
+  stepEnemies(c, wdt)
+  stepObjects(c, wdt)
   if (s.mode !== 'play' || s.demo) return
   stepHook(c, dt)
   stepLuna(c, dt)
@@ -382,9 +333,8 @@ function play(c: Ctx, dt: number, inp: Input) {
       s.scroll = { from, to, t: 0, dx, dy, index: idx }
       s.mode = 'scroll'
       s.disc = null
-      // An echo stays with its room, and so does the Duck.
+      // An echo stays with its room.
       s.echo = null
-      delete s.duck
       h.carry = null
       h.swing = null
       h.spin = null
@@ -523,11 +473,10 @@ function warp(c: Ctx, dt: number) {
   }
   if (!w.swapped && w.t >= WARP_TIME) {
     // A map of a chunk that is still to come (`World.lazy`): held at full dark until the shell has it, or gives up
-    // (`abortWarp.ts`). The lens does not count the dark as standing still.
-    if (c.w.lazy?.pending && !mapDef(c.w, w.to)) { w.t = WARP_TIME; if (s.lens) s.lens.still = 0; return }
+    // (`abortWarp.ts`). 
+    if (c.w.lazy?.pending && !mapDef(c.w, w.to)) { w.t = WARP_TIME; return }
     w.swapped = true
     enterMap(c.w, s, w.to, w.entry, c.ev, w.at)
-    if (w.white) bathArrive(c)
     if (w.drop) {
       landClear(c)
       s.hero.act = 'idle'
@@ -563,9 +512,6 @@ function dialog(c: Ctx, dt: number, inp: Input) {
     d.chars = Math.min(line.length, d.chars + dt * TYPE_SPEED)
     if (Math.floor(d.chars) > before && line[Math.floor(d.chars) - 1] !== ' ') c.ev.push({ type: 'text' })
   }
-  // A dialog with a `rest` (the Supply Room's last question and its replies) ignores A for that long once a page is typed.
-  if (d.rest && d.chars >= line.length) d.hold = d.hold === undefined ? d.rest : d.hold - dt
-  if ((d.hold ?? 0) > 0 && inp.pick === undefined) inp = { ...inp, aPress: false }
   // Lines that lead out of the world (an exit, the NEW GAME machine): B backs out at any line.
   if (inp.bPress && ((d.after && (d.after.exit || d.after.startOver)) || (d.ask && asksChoice(d)))) { closeWithoutLeaving(c); return }
   // Tracked on every line, so a direction still held from walking up never moves the cursor.
@@ -578,15 +524,9 @@ function dialog(c: Ctx, dt: number, inp: Input) {
       d.choice = inp.move.x < -0.5 ? 0 : inp.move.x > 0.5 ? 1 : d.choice === 1 ? 0 : 1
       c.ev.push({ type: 'choose' })
     }
-    if (inp.aPress && inp.tapSide && !d.ask?.noTapSide) d.choice = inp.tapSide < 0 ? 0 : 1
-    if (inp.aPress && inp.pick !== undefined) d.choice = inp.pick
+    if (inp.aPress && inp.tapSide) d.choice = inp.tapSide < 0 ? 0 : 1
     if (d.ask && inp.aPress) {
-      // The reply carries the offer's own flags, and the pick's `after` (the Steamhouse's YES starts the bath).
-      const pick = d.ask.after?.[d.choice ?? 0]
-      const said = d.ask.set?.[d.choice ?? 0]
-      const after = d.after || pick ? { ...d.after, ...pick } : null
-      openDialog(c, d.ask.replies[d.choice ?? 0], d.who, said ? { ...after, set: [...(after?.set ?? []), said] } : after)
-      if (d.rest) s.dialog!.rest = d.rest
+      openDialog(c, d.ask.replies[d.choice ?? 0], d.who, d.after)
       return
     }
     if (inp.aPress && d.choice === 1) { closeWithoutLeaving(c); return }
@@ -595,7 +535,6 @@ function dialog(c: Ctx, dt: number, inp: Input) {
   if (d.chars < line.length) { d.chars = line.length; return }
   d.line++
   d.chars = 0
-  delete d.hold
   if (d.line < d.lines.length) return
   // Close
   s.dialog = null
@@ -606,7 +545,6 @@ function dialog(c: Ctx, dt: number, inp: Input) {
     for (const f of d.after.clear ?? []) clearFlag(s, f)
     if (d.after.exit) { beginExit(c, d.after.exit); return }
     if (d.after.startOver) { c.ev.push({ type: 'startOver' }); return }
-    if (d.after.bath) { startBath(c); return }
     if (d.after.panel) { c.ev.push({ type: 'panel', id: d.after.panel.id, panel: d.after.panel.panel }); return }
     refreshNpcs(c)
     if (d.after.give) { acquire(c, d.after.give); return }
@@ -667,22 +605,10 @@ export function resumeAfterWin(s: GameState) {
   s.hero.actT = 0
 }
 
-/** After the second ending: the machine is gone, its hall's gate open, and play goes on from where the hero stood. */
-export function resumeAfterEnd2(s: GameState) {
-  if (s.mode !== 'end2') return
-  s.mode = 'play'
-  s.hero.act = 'idle'
-  s.hero.actT = 0
-}
-
 export function respawn(world: World, s: GameState, ev: GameEvent[] = []): GameEvent[] {
   s.dying = null
   s.mode = 'play'
-  // (Every heart a heart again before they are filled: `clips.ts`.)
-  delete s.clips
-  delete s.clipFlash
   s.hero.hp = s.hero.maxHp
-  s.hero.robe = false
   s.hero.invuln = 1.2
   // A death starts a boss's fight over: what it kept while the hero was out is lost.
   delete s.wounds
@@ -720,7 +646,6 @@ export function toSave(s: GameState): SaveData | null {
 
 /** The items as a save holds them: what was kept for the parked places lies among them again, as it came. */
 function savedInv({ kept, ...inv }: Inventory): Inventory {
-  for (const k of PARKED_INV) delete (inv as Partial<Inventory>)[k]
   return { ...inv, ...kept }
 }
 
@@ -787,7 +712,7 @@ export function parseSave(raw: unknown): SaveData | null {
   for (const k of Object.keys(base) as Array<keyof Inventory>) {
     const want = typeof base[k]
     // What B holds is never a reason to refuse a save (below: a name the game does not know is nothing in hand).
-    if (k === 'selected' || PARKED_INV.has(k)) continue
+    if (k === 'selected') continue
     if (inv[k] === undefined && !OLD_KEYS.includes(k)) continue
     if (k === 'keyrings') { if (!inv[k] || typeof inv[k] !== 'object' || Array.isArray(inv[k])) return null; continue }
     if (typeof inv[k] !== want) return null
@@ -813,10 +738,8 @@ export function parseSave(raw: unknown): SaveData | null {
   }
 }
 
-/** Fields of `Inventory` whose places are parked: a save's go into `kept`, whatever they hold. */
-const PARKED_INV: ReadonlySet<keyof Inventory> = new Set<keyof Inventory>(['lamp', 'magnet', 'duck'])
-/** The fields the game reads from a save's `inv`. */
-const INV: ReadonlySet<string> = new Set([...Object.keys(freshInv()).filter(k => !PARKED_INV.has(k as keyof Inventory)), 'arts', 'moves'])
+/** The fields the game reads from a save's `inv`. Any other (what the parked places gave: `docs/worlds/parked.md`) goes into `kept`, whatever it holds. */
+const INV: ReadonlySet<string> = new Set([...Object.keys(freshInv()), 'arts', 'moves'])
 /** What the game dropped for good: dig & build's materials and hammer kind (gone 2026-11-26); tonics. */
 const GONE_INV: ReadonlySet<string> = new Set(['mats', 'build', 'tonics'])
 
@@ -856,16 +779,10 @@ const isArtId = (x: unknown): x is ArtId => (ART_IDS as readonly unknown[]).incl
 /** Where the camera wants to be (tile units, top-left) for a view of vw×vh tiles. */
 export function cameraFor(s: GameState, vw: number, vh: number): { x: number; y: number } {
   // (A side map's camera keeps a row of its own through a jump, `engine/side.ts`; a room change goes by the hero.)
-  const at = boxFocus(s, vw / 2, vh / 2, false) ?? golemFocus(s, sycophantFocus(s))
-  let focusY = (!s.scroll && s.hero.side?.cam) || at.y
-  // Zoomed-in side-view framing: keep tall boss arenas (`weaver`, `actgondola`) framing boss + ceiling + floor together,
-  // and give regular platforming rooms gentle headroom above the hero so ledges, signs and backdrops breathe.
-  if (!s.scroll && s.map.side) {
-    if (s.map.id === 'weaver') focusY = Math.min(focusY, 15.35)
-    else if (s.map.id === 'actgondola') focusY = Math.min(focusY, 6.75)
-    else focusY -= 1.0
-  }
-  const h = { x: at.x, y: focusY }
+  let focusY = (!s.scroll && s.hero.side?.cam) || s.hero.y
+  // From the side: gentle headroom above the hero, so ledges, signs and backdrops breathe.
+  if (!s.scroll && s.map.side) focusY -= 1
+  const h = { x: s.hero.x, y: focusY }
   const clampTo = (z: { x: number; y: number; w: number; h: number }) => {
     const cx = z.w <= vw ? z.x + (z.w - vw) / 2 : Math.max(z.x, Math.min(z.x + z.w - vw, h.x - vw / 2))
     const cy = z.h <= vh ? z.y + (z.h - vh) / 2 : Math.max(z.y, Math.min(z.y + z.h - vh, h.y - vh / 2))
@@ -878,10 +795,7 @@ export function cameraFor(s: GameState, vw: number, vh: number): { x: number; y:
     const e = t * t * (3 - 2 * t)
     return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e }
   }
-  const cam = clampTo(s.zone)
-  // The Sycophant's room: its card, and where THE END comes down, are kept in a picture smaller than the room.
-  const f = sycophantFrame(s, { x: (cam.x + vw / 2) * TILE, y: (cam.y + vh / 2) * TILE }, { x: vw * TILE, y: vh * TILE }, (x, y) => ({ x: x * TILE, y: y * TILE }))
-  return { x: s.zone.w > vw ? f.x / TILE - vw / 2 : cam.x, y: s.zone.h > vh ? f.y / TILE - vh / 2 : cam.y }
+  return clampTo(s.zone)
 }
 
 export { NO_INPUT, HERO_R }

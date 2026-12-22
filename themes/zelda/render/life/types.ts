@@ -5,7 +5,7 @@
  * game state, and everything is a pure function of the map, the tile and the time,
  * so the same place shows the same life on every device.
  */
-import type { GameState, IsoLandmark, MapKind } from '../../types'
+import type { GameState, MapKind } from '../../types'
 import type { Light } from '../tiles'
 import type { Item } from '../wild'
 
@@ -23,10 +23,9 @@ export type LifeWhen = 'dark' | 'day' | 'dusk-dawn' | 'always'
 export interface Critter {
   /** Short id; sprites are looked up as `<id>_<frame>`. */
   id: string
-  /** Where it lives. A critter shows on a map when one of `maps` is the map's id or one of `realms` its realm. */
-  maps?: readonly string[]
-  realms?: readonly string[]
-  /** Map kinds it may show on (default: overworld only). The Underglow's layers are dungeons. */
+  /** Where it lives. The maps it shows on, by id. */
+  maps: readonly string[]
+  /** Map kinds it may show on (default: overworld only). */
   kinds?: readonly MapKind[]
   when: LifeWhen
   /** The critter's own colours, by letter. */
@@ -49,9 +48,7 @@ export interface LifeCtx {
   /** The sun's height: −1 deep night, about 0.1 dusk, 1 noon. */
   sun: number
   night: boolean
-  /** The land's realm id (`MapDef.realm`), or '' on the hand-made maps. */
-  realm: string
-  /** The painter's palette (`MapDef.look`: wild, snow, dune, spore, fog, quarry, suburb), or ''. */
+  /** The painter's palette (`MapDef.look`), or ''. */
   look: string
   mapId: string
   kind: MapKind
@@ -59,7 +56,6 @@ export interface LifeCtx {
   hx: number
   hy: number
   range: number
-  landmarks: readonly IsoLandmark[]
   items: Item[]
   lights: Light[]
   /** The tile char at (x, y), or '' off the map (legend in `../../types.ts`). */

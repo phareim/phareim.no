@@ -2,7 +2,7 @@
  * The art's icon (16×16, `engine/moves.ts`): on the B box and button, held up when it is learned, and on the
  * pause screen's MOVES page. Drawn from shapes, outlined in the shared dark, in the shared palette. Original designs.
  */
-import { type Rows, blank, join, outline, stamp } from './spritesWildKit'
+import { type Rows, blank, join, outline } from './spritesWildKit'
 
 /** Fill every px of a 16×16 grid whose centre `f` gives a letter for (null: leave it). */
 function paint(f: (x: number, y: number) => string | null): string[][] {

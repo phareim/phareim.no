@@ -3,7 +3,7 @@
  * exit / lift / throw / sword), the charged spin, B items, block pushing,
  * doors, walking out of a door, and the tiles underfoot.
  */
-import type { Dir, ExitSpot, GameState, Input, TileChar, ToolId, UseItem, World } from '../types'
+import type { Dir, ExitSpot, GameState, Input, TileChar, ToolId, UseItem } from '../types'
 import {
   ARC_REACH, B_ITEMS, BUFFER_A, BUFFER_B, CARRY_SPEED, CHAIN_CANCEL, CHARGE_SPEED, CHARGE_TIME, CLEAVE_ARC, CLEAVE_RING,
   CLEAVE_WINDOW, COMBO, COMBO_WINDOW, HERO_ACCEL, HERO_R, HERO_SPEED, HOP, LIFT_TIME, LUNGE_TIME, PSI_SPEED, PUSH_DELAY,
@@ -11,10 +11,7 @@ import {
   SWORD_REACH, TALK_REST, TEMPEST_WINDOW, THROW_SPEED, WINDUP, roomed,
 } from '../types'
 import { aPlan, type AThing } from './action'
-import { puffLie } from './lens'
 import { echoBlade, echoOnTile, echoRing, setEcho } from './echo'
-import { hangRobe, ROBE_SPEED } from './attendants'
-import { faceGift } from './gifts'
 import { TILE_INFO, isViewBlock } from '../world/tiles'
 import { acquire, bombMax, collectDrop, hitEnemy, hurtHero, rollDrop, type Ctx, type HitOpts } from './combat'
 import { breakShards, enemyActive } from './enemies'
@@ -22,14 +19,13 @@ import { addKeys, circleBlocked, clearFlag, condMet, floodRun, hasBigKey, keyCou
 import { fireHook } from './hook'
 import { badRest, hitPuzzle, iceUnder, pushPuzzle, puzzleFloor, slideHero } from './puzzles/index'
 import { isMirror } from '../world/puzzles'
-import { isTube } from '../world/tubes'
 import { angleDiff, dirAngle, dirVec, nextId, toDir } from './util'
 import {
   backflipWanted, canTempest, credit, endMoves, feedArts, hopCut, isArt, mastered, springStops, startBackflip,
   startComet, startFlip, startLance, startTempest, stepAfter, stepAir, stepArts, useArt, wallSpring,
 } from './moves'
 // The side view's own movement, blade turns and roll (`side.ts`).
-import { inSideCut, SIDE, sideAim, sideCanRoll, sideLate, sideMove, sideRoll, sideShove, sideStanding, sideStartRoll, sideTick } from './side'
+import { inSideCut, SIDE, sideAim, sideCanRoll, sideLate, sideMove, sideRoll, sideShove, sideStartRoll, sideTick } from './side'
 import { stompPress } from './stomp'
 
 const CORNER_ASSIST = 0.34
@@ -184,11 +180,9 @@ export function stepHero(c: Ctx, inp: Input, dt: number) {
   // --- movement ---------------------------------------------------------------
   if (side) { sideMove(c, inp, dt); return }
   const charging = h.charge > 0.12
-  // (A hollow pot slows no one: the free tell.)
-  let speed = h.carry && !h.carryHollow ? CARRY_SPEED : charging ? CHARGE_SPEED : HERO_SPEED
+  let speed = h.carry ? CARRY_SPEED : charging ? CHARGE_SPEED : HERO_SPEED
   if (h.swing) speed *= 0.25
   if (h.spin) speed = 0
-  if (h.robe) speed *= ROBE_SPEED
   let mx = inp.move.x
   let my = inp.move.y
   const mag = Math.hypot(mx, my)
@@ -412,8 +406,6 @@ function useThing(c: Ctx, a: AThing) {
       return
     }
     case 'words': openDialog(c, a.lines, null); return
-    // The Steamhouse's rack of hooks: a robed hero hangs the robe up (an unrobed one reads it: `words`).
-    case 'rack': hangRobe(c); return
     case 'psi': psiPush(c, a.tx, a.ty, h.dir); return
     case 'lever': throwLever(c, a.tx, a.ty); return
     case 'part': hitPuzzle(c, a.tx, a.ty, a.t); return
@@ -423,11 +415,8 @@ function useThing(c: Ctx, a: AThing) {
       c.ev.push({ type: 'chest', x: a.tx + 0.5, y: a.ty + 0.5 })
       acquire(c, a.item)
       return
-    case 'lie': puffLie(c, a.i); return
     case 'ware': buy(c, a.id); return
     case 'lift':
-      if (tileAt(s.map, a.tx, a.ty) === 'ô') h.carryHollow = true
-      else delete h.carryHollow
       setTile(s.map, a.tx, a.ty, '.')
       h.carry = a.what
       h.act = 'lift'
@@ -448,8 +437,8 @@ export function talkTo(c: Ctx, id: string) {
     if (e.t !== 'npc' || e.id !== id) continue
     for (const br of e.talk) {
       if (!condFor(c, br.when)) continue
-      // A gift is given once: per person and item, and per step where the branch sets a flag (Gunn pays a heart
-      // piece for the lamp and another for the sign). A save from before the step key counts a step whose flag it holds as paid.
+      // A gift is given once: per person and item, and per step where the branch sets a flag (one person
+      // may pay twice, for two things). A save from before the step key counts a step whose flag it holds as paid.
       const got = `got:${id}:${br.give}`
       const step = br.set ? `${got}:${br.set}` : got
       const paid = has(s, step) || (has(s, got) && (!br.set || has(s, br.set)))
@@ -503,18 +492,17 @@ function buy(c: Ctx, id: string) {
   const p = s.map.pickups.find(q => q.id === id)
   if (!p || !p.shop) return
   const price = p.shop.price
-  const who = s.map.id === 'rerun' ? 'YARD SELLER' : 'VENDOR'
   const unit = price === 1 ? 'BIT' : 'BITS'
   const full =
     (p.item === 'bombs5' && (!s.inv.bombBag || s.inv.bombs >= bombMax(s))) ||
     (p.item === 'heart' && s.hero.hp >= s.hero.maxHp)
   if (full) {
-    openDialog(c, [p.item === 'bombs5' && !s.inv.bombBag ? `${who}: YOU'LL NEED A BOMB BAG FOR THOSE, FRIEND.` : `${who}: YOU ARE ALREADY FULL UP.`], 'vendor')
+    openDialog(c, [p.item === 'bombs5' && !s.inv.bombBag ? "VENDOR: YOU'LL NEED A BOMB BAG FOR THOSE, FRIEND." : 'VENDOR: YOU ARE ALREADY FULL UP.'], 'vendor')
     c.ev.push({ type: 'buy', ok: false })
     return
   }
   if (s.inv.bits < price) {
-    openDialog(c, [`${who}: THAT'S ${price} ${unit}. COME BACK RICHER.`], 'vendor')
+    openDialog(c, [`VENDOR: THAT'S ${price} ${unit}. COME BACK RICHER.`], 'vendor')
     c.ev.push({ type: 'buy', ok: false })
     return
   }
@@ -547,7 +535,6 @@ export function unlockDoor(c: Ctx, tx: number, ty: number, t: TileChar) {
 function startSwing(c: Ctx, inp: Input) {
   const s = c.s
   const h = s.hero
-  if (s.map.exam?.rule === 'noBlade') return
   // Read the stick afresh for every hit: the chain can turn between blows.
   const mx = inp.move.x
   const my = inp.move.y
@@ -559,7 +546,6 @@ function startSwing(c: Ctx, inp: Input) {
       const d = Math.hypot(e.x - h.x, e.y - h.y)
       if (d < SWORD_REACH + e.r + 0.6 && (!best || d < best.d)) best = { d, dir: toDir(e.x - h.x, e.y - h.y, h.dir), a: Math.atan2(e.y - h.y, e.x - h.x) }
     }
-    best = faceGift(c, best)
     if (best) { h.dir = best.dir; h.aim = best.a }
   }
   // Out of a hop, the HOP CUT: the hit springs back in at the foe before it cuts (`moves.ts`).
@@ -571,9 +557,8 @@ function startSwing(c: Ctx, inp: Input) {
   const n = (prev === undefined ? 0 : (prev + 1) % 3) as 0 | 1 | 2
   // Delayed Hit 3 (A, A, pause, A): Heavy Cleave overhead slam with shockwave ring!
   const cleave = prev === 1 && !h.swing && !!h.combo && h.combo.t > 0 && h.combo.t <= CLEAVE_WINDOW && !hc && c.info.def.kind !== 'side'
-  // Parry Riposte: pressing A right after THE NO refusal or during SLIP slow-mo unleashes a rapid golden counter-cut!
-  const riposte = ((h.riposteT ?? 0) > 0 || !!h.edge) && !hc && !cleave
-  if (riposte) h.riposteT = 0
+  // Parry Riposte: pressing A right after a SLIP unleashes a rapid golden counter-cut!
+  const riposte = !!h.edge && !hc && !cleave
   const aim = aimOf(h)
   h.swing = { t: 0, dir: h.dir, a: aim, hit: [], n, side: n === 1 ? -1 : 1 }
   if (hc) Object.assign(h.swing, { t: -hc.dist / HOP.speed, spring: hc.dist, ...(hc.crit ? { crit: true } : {}) })
@@ -856,7 +841,6 @@ export function endRoll(c: Ctx, inp: Input) {
 }
 
 function startSpin(c: Ctx, superWhirl = false) {
-  if (c.s.map.exam?.rule === 'noBlade') return
   const h = c.s.hero
   h.spin = { t: 0, hit: [], ...(superWhirl ? { super: true as const, lap: 0 } : {}) }
   h.act = 'spin'
@@ -941,9 +925,7 @@ export function bladeHits(
       c.ev.push({ type: 'reflect', x: p.x, y: p.y })
     }
   }
-  // Tiles along the blade. (A lumen tube turns only straight ahead: a sweep over a board turns one, the one faced.)
-  const fv = dirVec(h.dir)
-  const front = { x: Math.floor(h.x + fv.x * 0.8), y: Math.floor(h.y + fv.y * 0.8) }
+  // Tiles along the blade.
   for (const r of [0.75, reach - 0.1]) {
     const tx = Math.floor(h.x + ca * r)
     const ty = Math.floor(h.y + sa * r)
@@ -968,7 +950,7 @@ export function bladeHits(
       setTile(s.map, tx, ty, '.')
       c.ev.push({ type: 'shatter', x: tx + 0.5, y: ty + 0.5, kind: 'pot' })
       rollDrop(c, tx + 0.5, ty + 0.5, 0.45)
-    } else if ((!isTube(t) || (tx === front.x && ty === front.y)) && hitPuzzle(c, tx, ty, t)) hit.push(key)
+    } else if (hitPuzzle(c, tx, ty, t)) hit.push(key)
   }
   return struck
 }
@@ -1016,8 +998,7 @@ function throwCarried(c: Ctx) {
   const s = c.s
   const h = s.hero
   const v = dirVec(h.dir)
-  s.map.thrown.push({ id: nextId(s), kind: h.carry!, x: h.x, y: h.y - 0.05, vx: v.x * THROW_SPEED, vy: v.y * THROW_SPEED, z: 0.9, dist: 0, ...(h.carryHollow ? { hollow: true } : {}) })
-  delete h.carryHollow
+  s.map.thrown.push({ id: nextId(s), kind: h.carry!, x: h.x, y: h.y - 0.05, vx: v.x * THROW_SPEED, vy: v.y * THROW_SPEED, z: 0.9, dist: 0 })
   h.carry = null
   h.act = 'throw'
   h.actT = 0
@@ -1088,8 +1069,8 @@ function useItem(c: Ctx, inp: Input) {
 function setBomb(c: Ctx) {
   const s = c.s
   const h = s.hero
-  // (Two of the hero's own at a time; a boss's do not count.)
-  if (s.inv.bombs <= 0 || s.map.bombs.filter(b => !b.by).length >= 2) { c.ev.push({ type: 'error' }); return }
+  // (Two at a time.)
+  if (s.inv.bombs <= 0 || s.map.bombs.length >= 2) { c.ev.push({ type: 'error' }); return }
   const v = dirVec(h.dir)
   let bx = h.x + v.x * 0.7
   let by = h.y + v.y * 0.7

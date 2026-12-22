@@ -21,7 +21,7 @@ import { nightOf } from '../daylight'
 import { nearExit } from '../exits'
 import { NEON_SKIN } from '../hud'
 import type { Finish, FrameUI, Kit, Place, SceneItem, Stands, Vec, View, ViewFactory } from '../renderer'
-import { queueEightOverlays, type Light } from '../tiles'
+import type { Light } from '../tiles'
 import { createConfettiSystem, type ConfettiSystem } from './confetti'
 import { createPaperSky, type PaperSky } from './sky'
 import { createPaperStage, type PaperStage } from './stage'
@@ -227,8 +227,8 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
         if (before === '*' || before === ';' || before === 'l') {
           confetti.spawn(col + 0.5, row + 0.5, ey + 0.35, before === '*' ? '#46b595' : '#56c9b8', 9, 'cut')
           bursts++
-        } else if (before === 'o' || before === 'ô' || before === 'r' || before === 'R' || before === '%') {
-          confetti.spawn(col + 0.5, row + 0.5, ey + 0.38, before === 'o' || before === 'ô' ? '#e07a4e' : '#8f86b8', 11, 'shatter')
+        } else if (before === 'o' || before === 'r' || before === 'R' || before === '%') {
+          confetti.spawn(col + 0.5, row + 0.5, ey + 0.38, before === 'o' ? '#e07a4e' : '#8f86b8', 11, 'shatter')
           bursts++
         }
       }
@@ -382,7 +382,6 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     kit.setHeroBare(false)
 
     const allItems = kit.queue(standees.scratchContext, s, ui, qx, qy, qw, qh, lights, standees.flatContext)
-    queueEightOverlays(standees.scratchContext, s, def, qx, qy, time, reduced, allItems)
 
     // In multi-room dungeons, clip standees to the active camera room(s) using a reused buffer.
     let items = allItems

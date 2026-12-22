@@ -81,7 +81,6 @@ export function endMoves(h: GameState['hero']) {
   h.cometT = 0
   h.hopT = 0
   h.hopDodged = false
-  h.riposteT = 0
 }
 
 /** Clear all of it, a SLIP's edge and its slow too: a new map. */
@@ -172,7 +171,6 @@ function stickOf(inp: Input): { x: number; y: number } | null {
 
 /** FLIP CUT: a press of A in a roll springs into a somersault along it. */
 export function startFlip(c: Ctx, inp: Input): boolean {
-  if (c.s.map.exam?.rule === 'noBlade') return false
   const h = c.s.hero
   const r = h.roll
   if (!r) return false
@@ -245,7 +243,6 @@ export function canComet(h: GameState['hero']): boolean {
 }
 
 export function startComet(c: Ctx, inp: Input): boolean {
-  if (c.s.map.exam?.rule === 'noBlade') return false
   const h = c.s.hero
   const from = h.air?.kind ?? 'back'
   const st = stickOf(inp)
@@ -258,7 +255,6 @@ export function startComet(c: Ctx, inp: Input): boolean {
 
 /** LANCE THRUST: pressing Roll while holding a full sword charge rockets forward blade-first, skewering a line of foes. */
 export function startLance(c: Ctx, inp: Input): boolean {
-  if (c.s.map.exam?.rule === 'noBlade') return false
   const h = c.s.hero
   const st = stickOf(inp)
   let a = st ? Math.atan2(st.y, st.x) : aimOf(h)
@@ -275,7 +271,6 @@ export function canTempest(h: GameState['hero']): boolean {
 }
 
 export function startTempest(c: Ctx, inp: Input): boolean {
-  if (c.s.map.exam?.rule === 'noBlade') return false
   const h = c.s.hero
   const st = stickOf(inp)
   const a = h.swing?.a ?? aimOf(h)
@@ -447,7 +442,6 @@ export function stepAfter(h: GameState['hero'], dt: number) {
   if ((h.cometT ?? 0) > 0) h.cometT = Math.max(0, h.cometT! - dt)
   if ((h.hopT ?? 0) > 0) { h.hopT = Math.max(0, h.hopT! - dt); if (!h.hopT) h.hopDodged = false }
   if ((h.slipCool ?? 0) > 0) h.slipCool = Math.max(0, h.slipCool! - dt)
-  if ((h.riposteT ?? 0) > 0) h.riposteT = Math.max(0, h.riposteT! - dt)
 }
 
 // ---------------------------------------------------------------------------

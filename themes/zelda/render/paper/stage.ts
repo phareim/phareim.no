@@ -12,7 +12,6 @@ import * as THREE from 'three'
 import type { MapKind, ViewSide } from '../../types'
 import { TILE } from '../../types'
 import { nightOf, type DayLook } from '../daylight'
-import { MOOD, realmLook } from '../looks'
 import type { Light } from '../tiles'
 import { PAPER_PALETTE, disposePaperTextures, updatePaperClock } from './paperShader'
 
@@ -449,8 +448,6 @@ export function createPaperStage(): PaperStage {
     const isOverworld = mapKind === 'overworld'
     const night = isOverworld ? nightOf(dayLook) : 0
     const shadowStr = Math.max(0, Math.min(1, input.shadowStrength ?? 0.85))
-    const realm = realmLook(mapLook)
-    const mood = realm ? MOOD[realm] : null
     const reduced = !!input.reducedMotion
     const dt = Math.max(0, Math.min(0.1, input.dt ?? 1 / 60))
 
@@ -490,7 +487,7 @@ export function createPaperStage(): PaperStage {
 
     // 1. Background card colour behind sky/theatre box
     if (isOverworld) {
-      const skyTop = dayLook?.skyTop ?? (mood ? mood.sky[0] : '#1c1544')
+      const skyTop = dayLook?.skyTop ?? '#1c1544'
       bgColor.set(skyTop)
       if (sideBMix > 0.01) bgColor.lerp(SIDE_B_HEMI_GROUND, sideBMix * 0.42)
     } else if (mapKind === 'interior') {
@@ -578,11 +575,6 @@ export function createPaperStage(): PaperStage {
       tmpColorC.set('#fff3db') // noon sunlit paper
       tmpColorB.lerp(tmpColorC, dayFactor)
       tmpColorB.lerp(tmpColorA, night)
-      if (mood) {
-        tmpColorB.r = Math.min(1.15, tmpColorB.r * (0.55 + 0.45 * mood.sun[0]))
-        tmpColorB.g = Math.min(1.15, tmpColorB.g * (0.55 + 0.45 * mood.sun[1]))
-        tmpColorB.b = Math.min(1.15, tmpColorB.b * (0.55 + 0.45 * mood.sun[2]))
-      }
       if (sideBMix > 0.01) tmpColorB.lerp(SIDE_B_KEY_TINT, sideBMix * 0.42)
       keyLight.color.copy(tmpColorB)
       const exposureBoost = dayLook?.exposure ?? 0
@@ -599,7 +591,7 @@ export function createPaperStage(): PaperStage {
       keyLight.intensity = 1.42 * lerp(0.65, 1.0, shadowStr) * lerp(1.0, 0.82, sideBMix)
     } else {
       // Dungeon: atmospheric yet clearly readable theatrical lavender-gold key
-      tmpColorB.set(mapLook === 'dune' ? '#ffda9e' : '#dcd0ff')
+      tmpColorB.set('#dcd0ff')
       if (sideBMix > 0.01) tmpColorB.lerp(SIDE_B_KEY_TINT, sideBMix * 0.32)
       keyLight.color.copy(tmpColorB)
       keyLight.intensity = 1.25 * lerp(0.65, 1.0, shadowStr) * lerp(1.0, 0.85, sideBMix)

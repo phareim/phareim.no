@@ -1,4 +1,4 @@
-// The dungeon kit (docs/games/neon-shrine.md): the Sacred Weights as items, trap gates, the big key's words per
+// The dungeon kit (docs/games/neon-shrine.md): the items' pictures, trap gates, the big key's words per
 // dungeon, the B items in hand, the room left under the profile's save cap and the key-carrier that must fall for
 // good. When a boss's bar says it is open is held by the fights in `zelda-gauntlet.test.mjs`; saves from earlier
 // builds are in `zelda-old-saves.test.mjs`. Pure: fixtures are built here, no map of the world is added.
@@ -45,40 +45,12 @@ function fits(line) {
 const roundTrip = s => Z.parseSave(JSON.parse(JSON.stringify({ ...Z.toSave(s), savedAt: 1 })))
 
 // ---------------------------------------------------------------------------
-// The Sacred Weights, and the items' pictures
+// The items' pictures
 // ---------------------------------------------------------------------------
 
-describe('the Sacred Weights', () => {
-  it('are held up and read like any find; seven are held, counted and come back from a save', () => {
-    const def = { id: 'room', name: 'ROOM', kind: 'interior', track: 'indoor', rows: ['#####', '#@w.#', '#####'], marks: { '@': { ent: { t: 'entry', id: 'start', dir: 'right' } }, w: { ent: { t: 'item', id: 'room.weight', item: 'weightFingers' } } } }
-    const W = { maps: { room: def }, start: { map: 'room', entry: 'start' } }
-    const g = Z.createGame(W, { seed: 1 })
-    g.mode = 'play'
-    g.dialog = null
-    const ev = []
-    for (let k = 0; k < 120 && g.mode !== 'dialog'; k++) ev.push(...Z.stepGame(W, g, 1 / 60, inp({ move: { x: 1, y: 0 } })))
-    assert.ok(ev.some(e => e.type === 'itemGet' && e.item === 'weightFingers'))
-    assert.equal(g.dialog.lines[0], 'YOU GOT A SACRED WEIGHT!')
-    for (const l of g.dialog.lines) fits(l)
-    assert.ok(g.flags['took:room.weight'] && Z.hasWeight(g, 'weightFingers'))
-    // All seven, and one of them twice.
-    const s = Z.createGame(Z.WORLD, { seed: 1, at: { map: 'overworld', entry: 'hut' } })
-    s.inv.sword = true
-    assert.equal(Z.weightCount(s), 0)
-    for (const w of Z.WEIGHTS) {
-      Z.grant(s, w.id)
-      for (const l of Z.itemText(s, w.id)) fits(l)
-    }
-    Z.grant(s, 'weightNo')
-    assert.equal(Z.weightCount(s), 7)
-    const back = Z.createGame(Z.WORLD, { save: roundTrip(s) })
-    assert.equal(Z.weightCount(back), 7)
-    for (const w of Z.WEIGHTS) assert.ok(Z.hasWeight(back, w.id), w.id)
-    assert.equal(Z.condMet(back, Z.WORLD, { item: 'weightCredit' }, -1), true)
-  })
-
+describe('the items', () => {
   it('every item the world hands out has a picture', () => {
-    const items = new Set(['artHop', ...Z.WEIGHTS.map(w => w.id)])
+    const items = new Set(['artHop', 'echo', 'stomp'])
     for (const def of Object.values(Z.WORLD.maps)) for (const m of Object.values(def.marks)) {
       if (m.ent.item) items.add(m.ent.item)
       for (const b of m.ent.talk ?? []) if (b.give) items.add(b.give)
@@ -392,7 +364,7 @@ describe('the B items', () => {
   it('a save keeps the item in hand, each of them and none', () => {
     const raw = save()
     // (A B item the save does not own is put away: each is owned here.)
-    const owned = { hook: true, disc: true, bombBag: true, echo: true, lamp: true, magnet: true, duck: true }
+    const owned = { hook: true, disc: true, bombBag: true, echo: true }
     for (const selected of [...Z.B_ITEMS.map(b => b.id), null]) assert.equal(Z.parseSave({ ...raw, inv: { ...raw.inv, ...owned, selected } })?.inv.selected, selected)
   })
 
@@ -455,7 +427,7 @@ function fullSave() {
       }
     }
     const puzzle = Z.puzzleInfo(info)
-    for (const f of [...puzzle.receivers.values(), ...puzzle.valves.values(), ...[...puzzle.sockets.values()].map(so => so.flag)]) flags.add(f)
+    for (const f of [...puzzle.receivers.values(), ...puzzle.valves.values()]) flags.add(f)
     info.base.forEach((t, i) => {
       if (t === 'R' || t === '%') flags.add(`bomb:${id}:${i}`)
       if (t === 'L' || t === 'K') { flags.add(`door:${id}:${i}`); flags.add(`bigkey:${def.keyring ?? 'shrine'}`) }

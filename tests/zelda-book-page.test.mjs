@@ -1,6 +1,6 @@
 // Neon Shrine's Monster Book (`bestiary.ts`, `kills.ts`, `render/bookPage.ts`): catalog integrity,
-// layout invariants across every screen preset and dress, kill tracking (regular, boss, Usher,
-// hazard/pit kills, Maximizer fall, exclusions), veteran-save boss backfill, and save round-trip.
+// layout invariants across every screen preset and dress, kill tracking (regular, boss,
+// hazard/pit kills, exclusions), veteran-save boss backfill, and save round-trip.
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -72,11 +72,9 @@ before(async () => {
 })
 
 describe('Monster Book catalog', () => {
-  it('covers every killable species and boss with valid sprites and pixel-font copy; the parked ones only once slain', () => {
+  it('lists every kind of foe the maps hold and no other, with valid sprites and pixel-font copy', () => {
     const allSprites = new Set([...Object.keys(B.SPRITES), ...Object.keys(B.DUNGEON_SPRITES)])
-    assert.equal(B.BESTIARY.length, 58)
     const ids = new Set()
-    let foes = 0, bosses = 0
     for (const entry of B.BESTIARY) {
       assert.ok(!ids.has(entry.id), `duplicate bestiary id: ${entry.id}`)
       ids.add(entry.id)
@@ -85,26 +83,20 @@ describe('Monster Book catalog', () => {
         assert.ok(field.length > 0, `${entry.id}: empty text`)
         assert.match(field, FACE, `${entry.id}: unsupported glyph in "${field}"`)
       }
-      if (entry.boss) bosses++
-      else foes++
     }
-    assert.deepEqual([foes, bosses], [36, 22])
     assert.ok(!ids.has('eye') && !ids.has('blade'), 'invulnerable hazards are excluded')
-    // An entry is parked exactly when no map holds its kind (a boss: its fall), and is in the book once slain.
     const placed = new Set()
     for (const d of Object.values(Z.WORLD.maps)) for (const { ent } of Object.values(d.marks)) if (ent.t === 'enemy') placed.add(ent.kind)
-    assert.deepEqual(B.BESTIARY.filter(e => !e.parked).map(e => e.id).filter(id => !placed.has(id)), [], 'in no map: mark it parked in bestiary.ts')
-    assert.deepEqual(B.BESTIARY.filter(e => e.parked).map(e => e.id).filter(id => placed.has(id)), [], 'a map holds it again: no longer parked in bestiary.ts')
-    const book = (kills, flags) => B.filteredBestiary('all', kills, flags).map(e => e.id)
-    assert.ok(!book({}, {}).includes('parrot') && !book({}, {}).includes('mower'))
-    assert.ok(book({ mower: 1 }, { parrot: true }).includes('parrot') && book({ mower: 1 }, {}).includes('mower'))
+    placed.delete('eye'); placed.delete('blade')
+    assert.deepEqual([...ids].sort(), [...placed].sort(), 'a kind on a map has a row in bestiary.ts, a kind on none has not')
+    assert.deepEqual([...B.filteredBestiary('foes'), ...B.filteredBestiary('bosses')].length, B.filteredBestiary('all').length)
   })
 })
 
 describe('Monster Book layout', () => {
   it('lays out cleanly on every screen preset, density, and filter without overlap or clipping', () => {
-    const sampleKills = { blob: 12, crab: 3, king: 1, hallucinator: 2, parrot: 1, oremimic: 999 }
-    const sampleFlags = { boss: true, weaver: true, maximizer: true }
+    const sampleKills = { blob: 12, crab: 3, king: 1, floater: 999 }
+    const sampleFlags = { boss: true, gemini: true }
     for (const scr of SCREENS) for (const density of [1, 2]) {
       const skin = density === 2 ? B.HIRES_WINDOW_SKIN : B.NEON_SKIN
       const F = B.hudFont(skin)
@@ -113,7 +105,7 @@ describe('Monster Book layout', () => {
       const fullScreen = { x: 0, y: scr.safe?.top ?? 0, w: vw, h: bottom - (scr.safe?.top ?? 0) }
 
       for (const filter of ['all', 'foes', 'bosses']) {
-        const list = B.filteredBestiary(filter, sampleKills, sampleFlags)
+        const list = B.filteredBestiary(filter)
         // Inspect first, middle (long name), and last entries in each filter.
         const cursors = [0, Math.min(list.length - 1, 7), list.length - 1]
         for (const cursor of cursors) {
@@ -179,14 +171,14 @@ describe('Monster Book layout', () => {
 })
 
 describe('Kill tracking and save persistence', () => {
-  it('records kills, emits first discovery once, caps at 999, maps Usher, and ignores hazards', () => {
+  it('records kills, emits first discovery once, caps at 999, and ignores hazards', () => {
     const def = {
       id: 'room', name: 'ROOM', kind: 'interior', track: 'indoor',
       rows: ['#########', '#@..b..p#', '#.......#', '#########'],
       marks: {
         '@': { ent: { t: 'entry', id: 'start', dir: 'right' } },
         b: { ent: { t: 'enemy', kind: 'blob' } },
-        p: { ent: { t: 'enemy', kind: 'sentry', once: 'lateshow.usher' } },
+        p: { ent: { t: 'enemy', kind: 'sentry' } },
       },
     }
     const W = { maps: { room: def }, start: { map: 'room', entry: 'start' } }
@@ -194,16 +186,15 @@ describe('Kill tracking and save persistence', () => {
     const ev = []
     const c = Z.ctx(W, s, ev)
     const blob = s.map.enemies.find(e => e.kind === 'blob')
-    const usher = s.map.enemies.find(e => e.once === 'lateshow.usher')
+    const sentry = s.map.enemies.find(e => e.kind === 'sentry')
 
     assert.equal(B.recordKill(c, blob), true)
     assert.equal(s.kills.blob, 1)
     assert.equal(B.recordKill(c, blob), false)
     assert.equal(s.kills.blob, 2)
 
-    assert.equal(B.recordKill(c, usher), true)
-    assert.equal(s.kills.usher, 1)
-    assert.equal(s.kills.sentry, undefined, 'Usher counts under usher, not sentry')
+    assert.equal(B.recordKill(c, sentry), true)
+    assert.equal(s.kills.sentry, 1)
 
     // Invulnerable hazards never record kills.
     assert.equal(B.recordKill(c, { kind: 'eye' }), false)
@@ -216,29 +207,28 @@ describe('Kill tracking and save persistence', () => {
     B.recordKill(c, blob)
     assert.equal(s.kills.blob, 999)
 
-    // Save round-trip preserves sparse kills.
-    const saved = Z.toSave(s)
-    assert.deepEqual(saved.kills, { blob: 999, usher: 1 })
+    // Save round-trip preserves sparse kills, those of a foe today's world does not know with them.
+    const saved = Z.toSave({ ...s, kills: { ...s.kills, parrot: 1, mower: 12 } })
+    assert.deepEqual(saved.kills, { blob: 999, sentry: 1, parrot: 1, mower: 12 })
     const restored = Z.createGame(W, { seed: 3, save: saved })
-    assert.deepEqual(restored.kills, { blob: 999, usher: 1 })
+    assert.deepEqual(restored.kills, { blob: 999, sentry: 1, parrot: 1, mower: 12 })
   })
 
   it('backfills bosses from veteran once flags and reads legacy saves without kills cleanly', () => {
-    const flags = { boss: true, 'heap.phi1': true, 'heap.phi2': true, 'lateshow.usher': true }
+    const flags = { boss: true, miniboss: true, 'echobarrow.shield1': true, 'heap.phi1': true, parrot: true }
     assert.equal(B.bestiaryCount(undefined, flags, 'king'), 1)
-    assert.equal(B.bestiaryCount(undefined, flags, 'phi'), 2)
-    assert.equal(B.bestiaryCount(undefined, flags, 'usher'), 1)
+    assert.equal(B.bestiaryCount(undefined, flags, 'knight'), 2)
     assert.equal(B.bestiaryCount({ king: 4 }, flags, 'king'), 4, 'higher recorded kill count wins over flag count')
     const totals = B.bestiaryTotals(undefined, flags)
-    assert.equal(totals.bossesSeen, 3)
-    assert.equal(totals.seen, 3)
+    assert.equal(totals.bossesSeen, 2)
+    assert.equal(totals.seen, 2)
 
     // Every archived legacy save still loads cleanly and works with bestiaryTotals.
     const oldSaves = JSON.parse(readFileSync(join(repo, 'tests', 'zelda-old-saves.json'), 'utf8'))
     for (const item of oldSaves) {
       const s = Z.createGame(Z.WORLD, { seed: 1, save: item.save })
       const t = B.bestiaryTotals(s.kills, s.flags)
-      assert.ok(t.total >= t.seen && t.total <= 58, `${item.id}: bestiary totals load cleanly`)
+      assert.ok(t.total >= t.seen && t.total === B.BESTIARY.length, `${item.id}: bestiary totals load cleanly`)
     }
   })
 

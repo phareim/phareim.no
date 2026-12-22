@@ -12,7 +12,7 @@
  *   - Pleated accordion-folded paper (`trekkspill-papir`) springs (`▲`) with neon phosphor rim accents
  *   - Cached 2× die-cut cardstock chests (`chestPic2x`) with warm cream cut rim & kraft base edge
  */
-import type { MapDef, MapState, TileChar } from '../types'
+import type { MapState, TileChar } from '../types'
 import { TILE } from '../types'
 import { ladderTop } from '../engine/side'
 import { LADDER, PLATFORM, SPRING, TILE_INFO } from '../world/tiles'
@@ -27,18 +27,6 @@ type Canvas = HTMLCanvasElement
 /** Side-view hi-res pixel scale: 2 hi-res pixels per logical pixel (32 px per tile). */
 export const SIDE_D = 2
 export const T2 = TILE * SIDE_D
-
-export type SideStyle = '1958' | '1986' | 'road' | '2086' | 'screen' | 'stage' | 'shrine'
-
-export function sideStyleOf(def: Pick<MapDef, 'id' | 'era' | 'keyring'>): SideStyle {
-  if (def.keyring === 'actthree') return 'stage'
-  if (def.id === 'chase1986') return 'road'
-  if (def.era === '1958') return '1958'
-  if (def.era === '1986') return '1986'
-  if (def.era === '2086') return '2086'
-  if (def.era === 'screen') return 'screen'
-  return 'shrine'
-}
 
 const r = (g: G, c: string, x: number, y: number, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h) }
 
@@ -128,11 +116,10 @@ function paintPaperGrain2x(g: G, tx: number, ty: number, px: number, py: number,
 }
 
 /** Small translucent angled masking-tape tab pinning a cut-paper corner onto the shadow-box. */
-function paintMaskingTape2x(g: G, x: number, y: number, side: 'left' | 'right', style: SideStyle): void {
+function paintMaskingTape2x(g: G, x: number, y: number, side: 'left' | 'right'): void {
   const prev = g.globalAlpha
-  // In monochrome 1958 keep tape warm bone-grey; otherwise natural cream masking tape.
-  const tape = style === '1958' ? '#dcd5c2' : '#f4e6c2'
-  const edge = style === '1958' ? '#8b8987' : '#c8b384'
+  const tape = '#f4e6c2'
+  const edge = '#c8b384'
   const dir = side === 'left' ? 1 : -1
   g.globalAlpha = prev * 0.72
   for (let i = 0; i < 6; i++) {
@@ -186,7 +173,7 @@ function paintBackdropDropShadow2x(
  * scissor-cut top edge, fluted side corrugation channels, brass brads, masking-tape end tabs, folded
  * cardboard brackets, and soft underside shadow-box drop shadow.
  */
-export function paintPlatform2x(g: G, ink: Ink, px: number, py: number, first: boolean, last: boolean, style: SideStyle = 'shrine'): void {
+export function paintPlatform2x(g: G, ink: Ink, px: number, py: number, first: boolean, last: boolean): void {
   const sh = shadesOf(ink)
   const beamH = 11
   // Crisp outer silhouette and soft cast shadow onto the backdrop below.
@@ -231,7 +218,7 @@ export function paintPlatform2x(g: G, ink: Ink, px: number, py: number, first: b
     r(g, sh.creamLip, px + 3, py + beamH + 1, 1, 4)
     r(g, OUT, px + 7, py + beamH + 1, 5, 4)
     r(g, sh.kraftBody, px + 7, py + beamH + 1, 4, 2)
-    paintMaskingTape2x(g, px + 2, py + 1, 'left', style)
+    paintMaskingTape2x(g, px + 2, py + 1, 'left')
   }
   if (last) {
     r(g, OUT, px + T2 - 2, py, 2, beamH + 2)
@@ -241,12 +228,12 @@ export function paintPlatform2x(g: G, ink: Ink, px: number, py: number, first: b
     r(g, sh.kraftBody, px + T2 - 5, py + beamH + 1, 2, 5)
     r(g, OUT, px + T2 - 12, py + beamH + 1, 5, 4)
     r(g, sh.kraftBody, px + T2 - 11, py + beamH + 1, 4, 2)
-    paintMaskingTape2x(g, px + T2 - 2, py + 1, 'right', style)
+    paintMaskingTape2x(g, px + T2 - 2, py + 1, 'right')
   }
 }
 
 /** A recessed architectural cut-paper doorway or stair portal (32×36 hi-res px, rising 5 px above its tile). */
-export function paintDoorway2x(g: G, ink: Ink, px: number, py: number, style: SideStyle = 'shrine'): void {
+export function paintDoorway2x(g: G, ink: Ink, px: number, py: number): void {
   const sh = shadesOf(ink)
   const top = py - 5
   const h = T2 + 5
@@ -270,7 +257,7 @@ export function paintDoorway2x(g: G, ink: Ink, px: number, py: number, style: Si
   r(g, OUT, px + 6, py - 1, T2 - 12, T2 + 1)
   r(g, '#05030b', px + 7, py, T2 - 14, T2)
   // Subtle depth gradient + faint interior phosphor spill so doorways read as real passages.
-  const glow = style === '1958' ? 'rgba(220,213,194,0.16)' : style === '2086' ? 'rgba(182,242,60,0.14)' : style === 'stage' ? 'rgba(220,214,238,0.16)' : 'rgba(250,240,220,0.16)'
+  const glow = 'rgba(250,240,220,0.16)'
   r(g, glow, px + 8, py + 2, 2, T2 - 4)
   r(g, glow, px + 8, py + T2 - 4, T2 - 16, 4)
   // Inner folded step lines.
@@ -406,7 +393,7 @@ function paintCracks2x(g: G, ink: Ink, px: number, py: number, mirror: boolean, 
 }
 
 /** Paints one 32×32 solid block tile with layered craft-paper grain, scissor-cut edges, kraft thickness & tape tabs. */
-function paintBlock2x(g: G, ink: Ink, style: SideStyle, at: (x: number, y: number) => TileChar, tx: number, ty: number, px: number, py: number): void {
+function paintBlock2x(g: G, ink: Ink, at: (x: number, y: number) => TileChar, tx: number, ty: number, px: number, py: number): void {
   const sh = shadesOf(ink)
   const open = (x: number, y: number) => !SIDE_BLOCKS.has(at(x, y))
   const openT = open(tx, ty - 1)
@@ -417,39 +404,26 @@ function paintBlock2x(g: G, ink: Ink, style: SideStyle, at: (x: number, y: numbe
   // Base wall face fill.
   r(g, ink.face, px, py, T2, T2)
 
-  if (style === 'screen') {
-    // Drafted studio screen paper cards: subtle architectural panels & drafting hairlines.
-    r(g, sh.faceLo, px, py, T2, T2)
-    r(g, ink.face, px + 1, py + 1, T2 - 2, T2 - 2)
-    for (let row = 0; row < 2; row++) {
-      const by = py + row * 16
-      r(g, ink.mortar, px, by + 15, T2, 1)
-      const split = ((tx + ty + row) & 1) ? 10 : 22
-      r(g, ink.mortar, px + split, by, 1, 15)
-      r(g, sh.faceHi, px + split + 1, by + 1, 1, 13)
-    }
-  } else {
-    // Four staggered ashlar cut-paper stone courses (8 px tall each) with per-card tone & bevel.
-    for (let row = 0; row < 4; row++) {
-      const by = py + row * 8
-      const shift = ((tx * 3 + ty * 2 + row) % 2) ? 10 : 22
-      const hA = hash2(tx * 2, ty * 4 + row, 41)
-      const hB = hash2(tx * 2 + 1, ty * 4 + row, 41)
-      if (hA > 0.62) r(g, sh.faceHi, px, by + 1, shift, 6)
-      else if (hA < 0.28) r(g, sh.faceLo, px, by + 1, shift, 6)
-      if (hB > 0.62) r(g, sh.faceHi, px + shift + 1, by + 1, T2 - shift - 1, 6)
-      else if (hB < 0.28) r(g, sh.faceLo, px + shift + 1, by + 1, T2 - shift - 1, 6)
-      // Mortar bed & vertical joint + subtle top-edge cardstock bevel.
-      r(g, sh.faceHi, px + 1, by + 1, shift - 2, 1)
-      r(g, sh.faceHi, px + shift + 2, by + 1, T2 - shift - 3, 1)
-      r(g, ink.mortar, px, by + 7, T2, 1)
-      r(g, ink.mortar, px + shift, by, 1, 7)
-      // Fine weathered speckle.
-      if (hash2(tx, ty * 7 + row, 47) > 0.68) {
-        const sx = px + 3 + Math.floor(hash2(tx, ty * 5 + row, 48) * 24)
-        r(g, sh.deep, sx, by + 3, 2, 1)
-        r(g, sh.faceHi, sx, by + 4, 2, 1)
-      }
+  // Four staggered ashlar cut-paper stone courses (8 px tall each) with per-card tone & bevel.
+  for (let row = 0; row < 4; row++) {
+    const by = py + row * 8
+    const shift = ((tx * 3 + ty * 2 + row) % 2) ? 10 : 22
+    const hA = hash2(tx * 2, ty * 4 + row, 41)
+    const hB = hash2(tx * 2 + 1, ty * 4 + row, 41)
+    if (hA > 0.62) r(g, sh.faceHi, px, by + 1, shift, 6)
+    else if (hA < 0.28) r(g, sh.faceLo, px, by + 1, shift, 6)
+    if (hB > 0.62) r(g, sh.faceHi, px + shift + 1, by + 1, T2 - shift - 1, 6)
+    else if (hB < 0.28) r(g, sh.faceLo, px + shift + 1, by + 1, T2 - shift - 1, 6)
+    // Mortar bed & vertical joint + subtle top-edge cardstock bevel.
+    r(g, sh.faceHi, px + 1, by + 1, shift - 2, 1)
+    r(g, sh.faceHi, px + shift + 2, by + 1, T2 - shift - 3, 1)
+    r(g, ink.mortar, px, by + 7, T2, 1)
+    r(g, ink.mortar, px + shift, by, 1, 7)
+    // Fine weathered speckle.
+    if (hash2(tx, ty * 7 + row, 47) > 0.68) {
+      const sx = px + 3 + Math.floor(hash2(tx, ty * 5 + row, 48) * 24)
+      r(g, sh.deep, sx, by + 3, 2, 1)
+      r(g, sh.faceHi, sx, by + 4, 2, 1)
     }
   }
 
@@ -469,101 +443,42 @@ function paintBlock2x(g: G, ink: Ink, style: SideStyle, at: (x: number, y: numbe
     r(g, ink.shade, px + T2 - 5, py, 2, T2)
   }
 
-  // Exposed ceiling soffit (kraft thickness edge + underside overhang shadow + 2086 hanging paper vines).
+  // Exposed ceiling soffit (kraft thickness edge + underside overhang shadow).
   if (openB) {
     r(g, ink.shade, px, py + T2 - 7, T2, 3)
     r(g, sh.kraftEdge, px, py + T2 - 4, T2, 3)
     r(g, OUT, px, py + T2 - 1, T2, 1)
-    if (style === '2086' && hash2(tx, ty, 66) > 0.45) {
-      const vx = px + 4 + Math.floor(hash2(tx, ty, 67) * 20)
-      const len = 3 + Math.floor(hash2(tx, ty, 68) * 5)
-      r(g, '#3d5a1c', vx, py + T2 - 3, 2, len)
-      r(g, '#6c9a2a', vx, py + T2 - 2, 1, len - 1)
-    }
   }
 
   // Exposed walkable top surface (8 px layered cut-paper cap with crisp cream scissor-cut highlight!).
   if (openT) {
-    if (style === 'road') {
-      r(g, sh.creamLip, px, py, T2, 1)
-      r(g, ink.lip, px, py + 1, T2, 1)
-      r(g, ink.top, px, py + 2, T2, 3)
-      r(g, '#222b3e', px, py + 5, T2, 4)
-      r(g, '#141b2c', px, py + 9, T2, 2)
-    } else if (style === '2086') {
-      r(g, sh.creamLip, px, py, T2, 1)
-      r(g, ink.lip, px, py + 1, T2, 1)
-      r(g, ink.top, px, py + 2, T2, 4)
-      r(g, '#3b5c1a', px, py + 6, T2, 2)
-      for (let i = 0; i < 4; i++) {
-        const drop = 2 + Math.floor(hash2(tx * 5 + i, ty, 61) * 5)
-        const mx = px + i * 8 + 1
-        r(g, '#3b5c1a', mx, py + 6, 5, drop)
-        r(g, ink.top, mx + 1, py + 5, 3, Math.max(1, drop - 1))
-        if (drop >= 5) r(g, ink.lip, mx + 2, py + 4, 1, 2)
-      }
-      r(g, sh.ao, px, py + 8, T2, 2)
-    } else if (style === 'stage') {
-      r(g, sh.creamLip, px, py, T2, 1)
-      r(g, ink.lip, px, py + 1, T2, 1)
-      r(g, sh.topHi, px, py + 2, T2, 2)
-      r(g, ink.top, px, py + 4, T2, 3)
-      r(g, sh.kraftEdge, px, py + 7, T2, 2)
-      r(g, sh.ao, px, py + 9, T2, 2)
-      r(g, sh.deep, px + 15, py + 2, 1, 5)
-      r(g, BRASS_HI, px + 4, py + 4, 1, 1)
-      r(g, BRASS_HI, px + 26, py + 4, 1, 1)
-    } else if (style === '1958') {
-      r(g, PAPER_CREAM, px, py, T2, 1)
-      r(g, ink.lip, px, py + 1, T2, 1)
-      r(g, sh.topHi, px, py + 2, T2, 3)
-      r(g, ink.top, px, py + 5, T2, 2)
-      r(g, sh.deep, px, py + 7, T2, 2)
-      r(g, sh.ao, px, py + 9, T2, 2)
-      r(g, ink.shade, px + 16, py + 1, 1, 6)
-      r(g, ink.lip, px + 17, py + 1, 1, 4)
-    } else if (style === 'screen') {
-      r(g, sh.creamLip, px, py, T2, 1)
-      r(g, ink.lip, px, py + 1, T2, 1)
-      r(g, ink.top, px, py + 2, T2, 4)
-      r(g, sh.kraftEdge, px, py + 6, T2, 2)
-      for (let i = 4; i < T2; i += 8) r(g, sh.deep, px + i, py + 2, 1, i === 12 || i === 28 ? 3 : 2)
-    } else {
-      r(g, sh.creamLip, px, py, T2, 1)
-      r(g, ink.lip, px, py + 1, T2, 1)
-      r(g, sh.topHi, px, py + 2, T2, 2)
-      r(g, ink.top, px, py + 4, T2, 3)
-      r(g, sh.kraftEdge, px, py + 7, T2, 2)
-      r(g, sh.ao, px, py + 9, T2, 2)
-    }
+    r(g, sh.creamLip, px, py, T2, 1)
+    r(g, ink.lip, px, py + 1, T2, 1)
+    r(g, sh.topHi, px, py + 2, T2, 2)
+    r(g, ink.top, px, py + 4, T2, 3)
+    r(g, sh.kraftEdge, px, py + 7, T2, 2)
+    r(g, sh.ao, px, py + 9, T2, 2)
     // Corner ambient occlusion where an exposed floor meets a rising adjacent wall.
     if (!openL && !open(tx - 1, ty - 1)) r(g, sh.ao, px, py, 6, 8)
     if (!openR && !open(tx + 1, ty - 1)) r(g, sh.ao, px + T2 - 6, py, 6, 8)
 
     // Handcrafted masking-tape tabs pinning exposed outer corners of cut-paper blocks!
-    if (openL && hash2(tx, ty, 111) > 0.35) paintMaskingTape2x(g, px + 1, py + 2, 'left', style)
-    if (openR && hash2(tx, ty, 112) > 0.35) paintMaskingTape2x(g, px + T2 - 1, py + 2, 'right', style)
+    if (openL && hash2(tx, ty, 111) > 0.35) paintMaskingTape2x(g, px + 1, py + 2, 'left')
+    if (openR && hash2(tx, ty, 112) > 0.35) paintMaskingTape2x(g, px + T2 - 1, py + 2, 'right')
   }
 }
 
 /** Paints one tile of a side map onto the 2× (32 px/tile) static tile layer. */
-export function paintTile2x(g: G, ink: Ink, style: SideStyle, m: MapState, tx: number, ty: number, veiled: ReadonlySet<number>): void {
-  const at = (x: number, y: number): TileChar => (x < 0 || y < 0 || x >= m.w || y >= m.h ? '#' : veiled.has(y * m.w + x) ? '.' : m.tiles[y * m.w + x]!)
-  const solidAt = (x: number, y: number): boolean => {
-    const ch = at(x, y)
-    if (!SIDE_BLOCKS.has(ch)) return false
-    if (style === 'road' && y === 20 && x > 0 && x < m.w - 1 && ch === '#') return false
-    return true
-  }
+export function paintTile2x(g: G, ink: Ink, m: MapState, tx: number, ty: number): void {
+  const at = (x: number, y: number): TileChar => (x < 0 || y < 0 || x >= m.w || y >= m.h ? '#' : m.tiles[y * m.w + x]!)
+  const solidAt = (x: number, y: number): boolean => SIDE_BLOCKS.has(at(x, y))
   const t = at(tx, ty)
   const px = tx * T2
   const py = ty * T2
   const sh = shadesOf(ink)
 
   if (SIDE_BLOCKS.has(t)) {
-    // On THE ROAD (`chase1986`), the 3-wide runs of `#` on row 20 are parked station wagons painted live over the parallax sky.
-    if (style === 'road' && ty === 20 && tx > 0 && tx < m.w - 1 && t === '#') return
-    paintBlock2x(g, ink, style, at, tx, ty, px, py)
+    paintBlock2x(g, ink, at, tx, ty, px, py)
     if (t === '%' || t === 'R') paintCracks2x(g, ink, px, py, tx % 2 === 1, !SIDE_BLOCKS.has(at(tx, ty - 1)))
     if (t === SPRING) paintSpring2x(g, ink, px, py, 0)
     return
@@ -573,7 +488,7 @@ export function paintTile2x(g: G, ink: Ink, style: SideStyle, m: MapState, tx: n
   paintBackdropDropShadow2x(g, solidAt, tx, ty, px, py)
 
   if (t === PLATFORM) {
-    paintPlatform2x(g, ink, px, py, at(tx - 1, ty) !== PLATFORM, at(tx + 1, ty) !== PLATFORM, style)
+    paintPlatform2x(g, ink, px, py, at(tx - 1, ty) !== PLATFORM, at(tx + 1, ty) !== PLATFORM)
     return
   }
   if (t === LADDER) {
@@ -679,7 +594,7 @@ export function paintTile2x(g: G, ink: Ink, style: SideStyle, m: MapState, tx: n
     return
   }
   if (t === 'D' || t === '>') {
-    paintDoorway2x(g, ink, px, py, style)
+    paintDoorway2x(g, ink, px, py)
     return
   }
   if (t === 'S') {

@@ -12,13 +12,12 @@ import { cellIndex, condMet, mapDef, mapInfo, type MapInfo } from '../engine/map
 import { charted, seenTile } from '../engine/explore'
 import { DAY } from '../engine/day'
 import { TILE_INFO, blockUp, isTileChar, isViewBlock } from '../world/tiles'
-import { lumaOf } from './looks'
 
 // ---- the corner's chart (render/corner.ts): the land's own inks, the fog, the marks ------------------------
 
 /**
  * One look's inks on the corner's chart, taken from the land's own picture (the painters' palettes in
- * `tiles.ts` and `looks.ts`, the isometric view's ground), a step darker and flatter so the marks stand out.
+ * `tiles.ts`), a step darker and flatter so the marks stand out.
  * Houses are never pink: pink on the chart is the hero and nothing else.
  */
 export interface ChartInks {
@@ -61,7 +60,7 @@ const inks = (list: string, fog: readonly [string, string], tab: string): ChartI
 }
 
 /**
- * The tables, keyed as the game keys a map's looks: its realm, else its `look`, else the palette its kind is
+ * The tables, keyed as the game keys a map's looks: its `look`, else the palette its kind is
  * painted in (`chartLook`). Columns: ground ground2 low road bridge sand water shore ice tree tree2 bush wall face
  * top house houseD fence door pit thing.
  */
@@ -70,27 +69,10 @@ export const CHART_INKS: Readonly<Record<string, ChartInks>> = /* @__PURE__ */ O
   coast: /* @__PURE__ */ inks('23536c 2a5e76 1f5e66 8c6c94 7c5258 b49272 102a66 2c62b4 4a90b8 123c46 17504e 1f6a5c 7862ac 46387a 2e2858 b0623c 74402e 8a6a96 dccbee 08050f 55447e', ['#19244a', '#222f5a'], '#4fd0c0'),
   // The Wildwood: moonlit blue woods, near black under the crowns, violet in them.
   wild: /* @__PURE__ */ inks('2c566c 33607a 2c6264 826082 74484c 806a64 0c2058 2a50a0 4a80a8 0e2a2c 2a2864 1a4a50 66549a 3e3270 241e4c 9a5640 663628 76587e c8b8e0 06030c 4c3c70', ['#24203e', '#2e2a4e'], '#2f8a58'),
-  // Seter Fell: green mountain pasture, tan tracks, grey-violet granite stone.
-  seter: /* @__PURE__ */ inks('35664c 3e7254 4a8050 b29878 8a5e50 a08c70 163e7c 3474bc 4a90b8 15383a 1c4a40 286850 8a84a8 565078 6a648a ac623a 74402c 6c4a44 dcd0e8 0a0614 8e88a4', ['#1c3236', '#254042'], '#55a058'),
-  seterfell: /* @__PURE__ */ inks('35664c 3e7254 4a8050 b29878 8a5e50 a08c70 163e7c 3474bc 4a90b8 15383a 1c4a40 286850 8a84a8 565078 6a648a ac623a 74402c 6c4a44 dcd0e8 0a0614 8e88a4', ['#1c3236', '#254042'], '#55a058'),
-  // Yule Fjord: snow and ice, navy pines, dark fjord, red timber.
-  snow: /* @__PURE__ */ inks('93a6d0 a4b6dc 8292c0 8a688e 7a4448 8c7488 123274 3e78c4 5aaad2 223460 2e4a76 405e8c 7068a4 4a4078 b4c0e2 9a443a 662c2a 6c4c62 3a2a50 0a0a22 5c5a8c', ['#2a3668', '#36447a'], '#8fd0ff'),
-  // Stillsand: peach dunes on rose hardpan, lilac stone and roads, the gold pyramid, a turquoise oasis.
-  dune: /* @__PURE__ */ inks('b07e7a ba8a80 9a6c70 8a74a4 7c4c4c d6a682 0e5466 3aa098 56a0b4 5c2a50 76386a 7c4e66 6a5894 463872 8a78ac c8903c 8a5c2c 6a4a6a ecdcf0 180e28 6c5688', ['#44304e', '#523c5c'], '#f4dfa6'),
-  // The Sporelight: indigo moss, violet flags, caps lit blue and violet, black pools with a cyan lip.
-  spore: /* @__PURE__ */ inks('225060 29606a 266468 70589a 6e465e 705a68 081440 1e5a94 3a80a0 3450a4 6a329c 7a3c94 4c3c80 30245a 221a4c 8a6a4a 5c4436 5c4a78 c8bce8 05030e 56447e', ['#182044', '#212c52'], '#a77cf0'),
-  // Rerun Estates: cut lawns, pink-grey pavers, hedges, terracotta roofs, a cyan sea behind the beach.
-  suburb: /* @__PURE__ */ inks('2e7452 367e58 357a52 aa8ea4 7c4a4e b89874 0f5688 52aad4 5aa8c8 17442e 22583a 6c9a34 74608e 4a3a66 5a4a7a b45434 763224 94607a ecdcf0 0a0614 4c5a66', ['#1a3a32', '#23483c'], '#ff9a5a'),
-  // Lumenby Quarry: dusky rose earth, pale pink-stone roads, ochre benches, violet stone over near-black pits.
-  quarry: /* @__PURE__ */ inks('764a60 825468 664a42 c4a0a4 8c5a42 b8784a 0e4a6c 46a8c8 56a0b8 22143e 342256 746030 7c5e9c 463068 5a4076 cc8a40 865230 5c3c58 f0e0f2 07030c 58365a', ['#2e1c3c', '#3a264a'], '#7a8cff'),
-  // Fogstage: grey-mauve lowland, mauve cobbles, green turf on the hills, violet water, ochre booths.
-  fog: /* @__PURE__ */ inks('7c667e 887088 6c5a76 c2a4ac 7a4e5c ac9498 1a1860 46449c 6a8cb0 163640 204a4c 2c5a4a 6a58a0 44366e 2a564a b8784c 7c4c38 7c5a78 ecd8ec 0c0818 5a4a68', ['#3a3052', '#483c60'], '#a8b0c8'),
   // The Shrine (and every dungeon painted in its stone): violet floors, lit wall rims, solid rock near black.
   shrine: /* @__PURE__ */ inks('342c6c 3a3274 2e2660 584894 80504e 6a5668 14286e 305cb4 4e90c0 1c4a48 24584e 2a6458 8468c8 4a3a88 17112e 8a5c44 5c3c30 8a74b0 dccbee 04020a 9a74b8', ['#221a44', '#2c2354'], '#c8a0ff'),
   // Project Horizon's labs: navy deck plates, steel walls, teal coolant.
   lab: /* @__PURE__ */ inks('243050 2a385a 202a46 46567e 6a5450 5a5668 0e4c56 2aa092 4e90b0 1c4a48 24584e 2a6458 627cb8 36466e 0c101e 7a6a58 50443a 6a7aa8 cfe8f4 030409 6e80b0', ['#1a2440', '#243050'], '#2ff3c8'),
-  // The Underglow: violet-black galleries, violet brick, timber rails.
-  underglow: /* @__PURE__ */ inks('36265c 3e2c64 2e2052 5c447e 94583e 8a6050 12245e 2c58a8 4a88b0 3a2450 4a2e62 5a4a50 7e4ea0 4c2e6e 150c26 9a6440 66402c 7a5a78 e0ccf0 030106 8a5a7c', ['#281a44', '#332254'], '#ff8a3d'),
   // The plain violet chart of before: what a look without a table falls back to (a test names any map that does).
   old: /* @__PURE__ */ inks('3a2d5c 3a2d5c 2c2246 6d5a9a 6d5a9a 6b5470 1d5d8c 1d5d8c 5fa8c8 1f4a3d 1f4a3d 2b5c48 9a8cc4 9a8cc4 9a8cc4 c04a8c c04a8c 4e416f ffd23f 120a22 4e416f', ['#120a26', '#1c1238'], '#b9a8d9'),
 })
@@ -104,19 +86,23 @@ export const WORLD_SHORT: Readonly<Record<string, readonly string[]>> = /* @__PU
 })
 
 /**
- * The ink table of a map: its realm's own where it has one (Seter Fell, the Underglow), else its look's
- * (`MapDef.look`), else the palette its kind is painted in (the coast's out of doors, the Shrine's stone in a
+ * The ink table of a map: its look's own (`MapDef.look`), else the palette its kind is painted in (the coast's out of doors, the Shrine's stone in a
  * dungeon). 'old' for a look no table knows, and for a room indoors (never charted).
  */
-export function chartLook(def: Pick<MapDef, 'look' | 'realm' | 'kind'>): string {
+export function chartLook(def: Pick<MapDef, 'look' | 'kind'>): string {
   const has = (k: string) => Object.prototype.hasOwnProperty.call(CHART_INKS, k)
-  if (def.realm && has(def.realm)) return def.realm
   if (def.look) return has(def.look) ? def.look : 'old'
   return def.kind === 'overworld' ? 'coast' : def.kind === 'dungeon' ? 'shrine' : 'old'
 }
 
-export function chartInks(def: Pick<MapDef, 'look' | 'realm' | 'kind'>): ChartInks {
+export function chartInks(def: Pick<MapDef, 'look' | 'kind'>): ChartInks {
   return CHART_INKS[chartLook(def)]!
+}
+
+/** An ink's lightness, 0 to 1. */
+function lumaOf(hex: string): number {
+  const v = parseInt(hex.slice(1, 7), 16)
+  return (((v >> 16) & 255) * 0.299 + ((v >> 8) & 255) * 0.587 + (v & 255) * 0.114) / 255
 }
 
 type Ground = Exclude<keyof ChartInks, 'fog' | 'tab' | 'ground2' | 'shore' | 'face' | 'top' | 'houseD' | 'tree2'>
@@ -307,17 +293,16 @@ export function chartLayer(world: World, s: GameState): ChartLayer {
 
 // ---- the marks pass -----------------------------------------------------------------------------------------
 
-export type ChartMarkKind = 'hero' | 'chest' | 'heart' | 'door' | 'pass' | 'pip'
-export type ChartMarkState = 'up' | 'down' | 'left' | 'right' | 'closed' | 'opened' | 'lying' | 'taken' | 'open' | 'seen' | 'unseen' | 'lit' | 'dark'
+export type ChartMarkKind = 'hero' | 'chest' | 'heart' | 'door' | 'pass'
+export type ChartMarkState = 'up' | 'down' | 'left' | 'right' | 'closed' | 'opened' | 'lying' | 'taken' | 'open' | 'seen' | 'unseen'
 
-/** One thing to mark on the chart, at tile (x, y). `to`: the land a pass leads to. `n`: a pip's number, 1–7. */
+/** One thing to mark on the chart, at tile (x, y). `to`: the land a pass leads to. */
 export interface ChartMark {
   kind: ChartMarkKind
   x: number
   y: number
   state: ChartMarkState
   to?: string
-  n?: number
 }
 
 /** The frame the marks are laid on (`render/corner.ts`), in the chart's own px. */
@@ -332,10 +317,6 @@ export interface ChartView {
   near(tx: number, ty: number): boolean
   /** The middle of a tab on the rim, toward tile (tx, ty), clear of the gem and of `taken`. */
   rim(tx: number, ty: number, taken: readonly Box[]): readonly [number, number] | null
-  /** The two px of the n-th of seven pips, left to right: on the frame's lower edge, or where its socket stands. */
-  pip(n: number): ReadonlyArray<readonly [number, number]>
-  /** The pips stand on the land and not in the rim: drawn as this art (`MARK_ART.socket`), `G` its colour, in an ink line all round. */
-  pipArt?: readonly string[]
 }
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -343,7 +324,6 @@ export interface MarkInks { ink: string; edge: string; hot: string; prize: strin
 type Put = (x: number, y: number, color: string) => void
 
 const FAINT = '#7a6ab0'
-export const SOCKET = '#54259e'
 const PALE = '#f2e9ff'
 /** The colours the marks' art is painted in (`MARK_ART`), besides the skin's own. */
 export const MARK_INKS = /* @__PURE__ */ Object.freeze({ L: '#fff1b0', R: '#ff5a6a', D: FAINT, P: PALE })
@@ -361,8 +341,6 @@ export const MARK_ART = {
   taken: ['D.D', 'DDD', '.D.'],
   door: ['.P.', 'PKP', 'PKP'],
   gate: ['CCC', 'CKC', 'CKC'],
-  // A letter of the sign where it stands on the land: a tall lamp, nothing like a chest.
-  socket: ['GG', 'GG', 'GG', 'GG'],
   hero: ['PPP', 'PWP', 'PPP'],
   heroIso: ['.PP.', 'PWWP', '.PP.'],
 } as const
@@ -379,7 +357,7 @@ export function stampMark(put: Put, rows: readonly string[], x: number, y: numbe
 }
 
 /** Who gets the room when two marks would lie on each other; the later ones move over or are left out. */
-const RANK: Record<ChartMarkKind, number> = { hero: 0, pip: 1, pass: 2, chest: 3, heart: 4, door: 5 }
+const RANK: Record<ChartMarkKind, number> = { hero: 0, pass: 1, chest: 2, heart: 3, door: 4 }
 
 /** The way the hero faces, on screen: a unit step in chart px. */
 export function facing(dir: ChartMarkState, iso: boolean): readonly [number, number] {
@@ -415,27 +393,6 @@ export function drawChartMarks(put: Put, marks: readonly ChartMark[], view: Char
         put(nx + Math.sign(dx), ny, c.ink)
         put(nx, ny + Math.sign(dy), c.ink)
         put(nx, ny, HERO_NOSE)
-      })
-      continue
-    }
-    if (m.kind === 'pip') {
-      // A socket let into the rim itself, so it is never taken for a chest on the land: two px of the edge and
-      // the ring under it, gold once its letter is lit, dark before, an ink line on either side. On a chart of the
-      // whole land (`pipArt`) it stands where it is, in a shape of its own.
-      const cols = view.pip(m.n ?? 1)
-      const [a, b] = [cols[0]!, cols[cols.length - 1]!]
-      const fill = m.state === 'lit' ? c.prize : SOCKET
-      const art = view.pipArt
-      if (art) {
-        const [x, y] = [a[0], a[1] - Math.floor(art.length / 2)]
-        taken.push({ x: x - 1, y: y - 1, w: art[0]!.length + 2, h: art.length + 2 })
-        jobs.push(() => stampMark(put, art, x, y, { G: fill }, c.ink))
-        continue
-      }
-      taken.push({ x: a[0] - 1, y: Math.min(a[1], b[1]) - 1, w: b[0] - a[0] + 3, h: Math.abs(a[1] - b[1]) + 3 })
-      jobs.push(() => {
-        for (const [x, y] of cols) { put(x, y - 1, c.ink); put(x, y, fill); put(x, y + 1, fill) }
-        for (const [x, y] of [[a[0] - 1, a[1]], [b[0] + 1, b[1]]] as const) { put(x, y, c.ink); put(x, y + 1, c.ink) }
       })
       continue
     }
@@ -588,29 +545,14 @@ function chestsOf(world: World, s: GameState): Array<{ x: number; y: number; ope
     const opened = s.flags[`chest:${c.id}`] === true
     // (The engine sets `appear:<id>` the moment the chest's condition is met.)
     if (c.appear && !opened && s.flags[`appear:${c.id}`] !== true) continue
-    // (Nor one only THE LENS shows, until it is opened.)
-    if (c.hidden && !opened && mapDef(world, s.map.id)?.kind !== 'side') continue
     out.push({ x: c.x, y: c.y, opened })
   }
   return out
 }
 
-/** The letters of Lumenby's sign: where each socket stands, its number (1–7) and whether it is lit. */
-function socketsOf(world: World, s: GameState): Array<{ x: number; y: number; n: number; lit: boolean }> {
-  const out: Array<{ x: number; y: number; n: number; lit: boolean }> = []
-  for (const m of mapInfo(world, s.map.id).marks) {
-    const e = m.ent
-    if (e.t !== 'socket') continue
-    const n = /^q\.lumenby\.sign([1-7])$/.exec(e.flag)?.[1]
-    if (n) out.push({ x: m.x, y: m.y, n: Number(n), lit: s.flags[e.flag] === true })
-  }
-  return out.sort((a, b) => a.n - b.n)
-}
-
 /**
  * What the chart marks, from the game's data and the save: the hero, then the doors, stairs and warps, the ways to
- * other lands, heart pieces and chests of the seen squares, and the seven letters of Lumenby's sign (a tally on
- * the rim, so listed whether or not their sockets have been seen). Pure.
+ * other lands and the heart pieces and chests of the seen squares. Pure.
  */
 export function chartMarks(world: World, s: GameState): ChartMark[] {
   if (!hasChart(world, s)) return []
@@ -631,14 +573,13 @@ export function chartMarks(world: World, s: GameState): ChartMark[] {
   for (const h of heartsOf(world, s)) if (seen(h.x, h.y)) out.push({ kind: 'heart', x: h.x, y: h.y, state: h.taken ? 'taken' : 'lying' })
   for (const c of chestsOf(world, s)) if (seen(c.x, c.y)) out.push({ kind: 'chest', x: c.x, y: c.y, state: c.opened ? 'opened' : 'closed' })
 
-  return [...out, ...socketsOf(world, s).map((p): ChartMark => ({ kind: 'pip', x: p.x, y: p.y, n: p.n, state: p.lit ? 'lit' : 'dark' }))]
+  return out
 }
 
 /** What a map holds and how much of it is done: each pair is [done, all]. */
 export interface ChartTally {
   chests: readonly [number, number]
   hearts: readonly [number, number]
-  sockets: readonly [number, number]
   /** Doorways, stairs and machines, and the ways to other lands. */
   doors: number
   passes: number
@@ -646,18 +587,16 @@ export interface ChartTally {
 
 /**
  * The MAP page's tally of the current map, seen or not: the chests opened of all it holds, the heart pieces taken
- * of all that lie about on it, the sockets of the sign lit, and how many doors and passes there are. A chest or a
+ * of all that lie about on it, and how many doors and passes there are. A chest or a
  * heart piece whose condition is unmet is not counted: the total never tells of it. Pure.
  */
 export function chartTally(world: World, s: GameState): ChartTally {
-  if (!hasChart(world, s)) return { chests: [0, 0], hearts: [0, 0], sockets: [0, 0], doors: 0, passes: 0 }
+  if (!hasChart(world, s)) return { chests: [0, 0], hearts: [0, 0], doors: 0, passes: 0 }
   const chests = chestsOf(world, s)
   const hearts = heartsOf(world, s)
-  const sockets = socketsOf(world, s)
   return {
     chests: [chests.filter(c => c.opened).length, chests.length],
     hearts: [hearts.filter(h => h.taken).length, hearts.length],
-    sockets: [sockets.filter(p => p.lit).length, sockets.length],
     doors: doorsOf(world, s.map.id).length,
     passes: landPasses(world, s.map.id).length,
   }

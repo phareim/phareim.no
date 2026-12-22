@@ -10,10 +10,9 @@ import { enemyActive } from './enemies'
 import { condMet, has, hasBigKey, keyCount, lineClear, tileAt } from './map'
 import { STATS } from './spawn'
 import { canComet, canTempest } from './moves'
-import { iceUnder, puzzlePart, tubeWords } from './puzzles/index'
+import { iceUnder, puzzlePart } from './puzzles/index'
 import { outOfReach, terrainLevel } from './terrain'
 import { sideStanding } from './side'
-import { lieAhead } from './lens'
 import { dirVec } from './util'
 
 /** What the press would do, as the button shows it. */
@@ -26,17 +25,13 @@ export type AThing =
   | { do: 'npc'; npc: Npc; talk: boolean }
   /** A solid exit: a cabinet, a terminal, a panel, the NEW GAME machine. */
   | { do: 'exit'; exit: ExitSpot; lines: string[] | undefined }
-  /** Lines to read: a sign, a tap or a socket, a moon block with nobody to move it. */
+  /** Lines to read: a sign, a moon block with nobody to move it. */
   | { do: 'words'; lines: string[] }
-  /** The Steamhouse's rack, with a robe to hang on it. */
-  | { do: 'rack' }
   | { do: 'psi'; tx: number; ty: number }
   | { do: 'lever'; tx: number; ty: number }
-  /** A mirror, a valve, a lumen tube (`hitPuzzle`). */
+  /** A mirror, a valve (`hitPuzzle`). */
   | { do: 'part'; tx: number; ty: number; t: TileChar }
   | { do: 'chest'; tx: number; ty: number; id: string; item: ItemId }
-  /** A false chest (`lens.ts`): it opens, to nothing. */
-  | { do: 'lie'; i: number }
   | { do: 'ware'; id: string }
   | { do: 'lift'; tx: number; ty: number; what: 'pot' | 'rock' }
   /** A locked door: `key`, the hero holds what opens it; else A only says so. */
@@ -103,7 +98,7 @@ function aThing(c: Ctx): AThing | null {
     if (br) return { do: 'luna', lines: br.lines, set: br.set }
   }
   // NPCs in front (also across a counter).
-  // (Awake foes near, A is the blade for people too: the press swings, and THE NO's window opens.)
+  // (Awake foes near, A is the blade for people too.)
   for (const n of calm ? s.map.npcs : []) {
     const near = Math.hypot(n.x - fx, n.y - fy) < 0.75
     const across = t === 'n' && Math.hypot(n.x - (h.x + v.x * 1.8), n.y - (h.y + v.y * 1.8)) < 0.8
@@ -114,7 +109,6 @@ function aThing(c: Ctx): AThing | null {
   if (exit && !exit.walk) return { do: 'exit', exit, lines: c.info.exitLines.get(idx) }
   if (t === 'S') {
     const sign = c.info.signs.get(idx)
-    if (sign?.robe && h.robe) return { do: 'rack' }
     if (sign) return { do: 'words', lines: sign.alt && condMet(s, c.w, sign.alt.when, -1) ? sign.alt.lines : sign.lines }
   }
   if (t === 'B') {
@@ -125,16 +119,12 @@ function aThing(c: Ctx): AThing | null {
   }
   // A lever thrown is thrown for good: only the blade is left.
   if (t === '}') return has(s, c.info.levers.get(idx) ?? '') ? null : { do: 'lever', tx, ty }
-  // A mirror turns, a valve opens or shuts, a lumen tube turns (`puzzles/`); a tap or a socket says what it is.
+  // A mirror turns, a valve opens or shuts (`puzzles/`).
   if (puzzlePart(c, t)) return { do: 'part', tx, ty, t }
-  const words = tubeWords(c, idx, t)
-  if (words) return { do: 'words', lines: words }
   if (t === '$') {
     const chest = c.info.chests.get(idx)
     return chest && !has(s, `chest:${chest.id}`) ? { do: 'chest', tx, ty, id: chest.id, item: chest.item } : null
   }
-  const lie = lieAhead(c)
-  if (lie !== null) return { do: 'lie', i: lie }
   const shop = s.map.pickups.find(p => p.shop && Math.floor(p.x) === tx && Math.floor(p.y) === ty)
   if (shop && shop.shop) return { do: 'ware', id: shop.id }
   const what = TILE_INFO[t].lift
@@ -163,9 +153,8 @@ function picture(p: APlan): AWould {
       // The newsstand is read, the viewfinder turns the view, the console and the mirror open.
       return to.panel === 'news' ? 'read' : to.panel === 'view' ? 'pull' : 'open'
     }
-    case 'psi': case 'lever': case 'part': case 'rack': return 'pull'
-    // (A false chest promises what a real one does.)
-    case 'chest': case 'lie': return 'open'
+    case 'psi': case 'lever': case 'part': return 'pull'
+    case 'chest': return 'open'
     case 'ware': return 'buy'
     case 'lift': return 'lift'
     // A locked door without its key: no promise is made.

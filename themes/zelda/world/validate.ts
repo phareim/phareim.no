@@ -3,7 +3,7 @@
  * row shapes, known chars, warps that land on real entries, exits (unique
  * ids, a real target, a reachable place to stand), and that every chest,
  * item, NPC, sign and warp can be reached from an entry once every lock,
- * gate, crack and block has given way (by the hook, or by the Magnet's bolts, too). On a map with view blocks (square,
+ * gate, crack and block has given way (by the hook, too). On a map with view blocks (square,
  * diamond: solid in one view each) the routes are walked in both states, a
  * turn allowed on any tile free in both; every entry stands on such a tile,
  * and the map allows both views. Returns human-readable problems; empty means
@@ -11,12 +11,11 @@
  */
 import type { Dir, EntDef, ExitTarget, MapDef, TileChar, ViewSide, World } from '../types'
 import { roomed } from '../types'
-import { TILE_INFO, blockUp, isBolt, isRailed, isTileChar, isViewBlock } from './tiles'
+import { TILE_INFO, blockUp, isTileChar, isViewBlock } from './tiles'
 import { puzzleMarkTile } from './puzzles'
-import { TUBE_ARMS } from './tubes'
 
 // Tiles that eventually let the hero through.
-const PASSABLE = new Set<TileChar>(['.', ',', ':', ';', '*', '=', 'o', 'r', 'R', '%', 'L', 'K', 'X', 'b', '_', 'P', 'C', 'x', 'D', '>', 'i', 'f', 'B', 'l', '{', '-', '¤', 'а', 'б', 'в', 'д', 'е', 'ж', 'з', 'и', 'й', 'к', 'α', 'θ', 'η', 'σ', 'ψ', 'ω', 'μ', 'ν', 'κ', '□', '◇', 'Ħ', '¯', '▣', '▤', '▥', '▦', 'ô', ...(Object.keys(TUBE_ARMS) as TileChar[])])
+const PASSABLE = new Set<TileChar>(['.', ',', ':', ';', '*', '=', 'o', 'r', 'R', '%', 'L', 'K', 'X', 'b', '_', 'P', 'C', 'x', 'D', '>', 'i', 'f', 'B', 'l', '{', '-', '¤', 'а', 'б', 'в', 'д', 'е', 'ж', 'з', 'и', 'й', 'к', 'α', 'θ', 'η', 'σ', 'ψ', 'ω', 'μ', 'ν', 'κ', '□', '◇', 'Ħ', '¯'])
 const STEP: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
 
 /** The tile under a marker, as the engine's map loader places it. */
@@ -31,8 +30,6 @@ function markTile(e: EntDef): TileChar {
     case 'glyph': return '{'
     case 'lever': return '}'
     case 'stand': return 'o'
-    // THE LENS's marks: a painted thing is its own tile (air unless the mark says), a hidden ledge a platform.
-    case 'veil': return '¯'
     default: return puzzleMarkTile(e) ?? '.'
   }
 }
@@ -82,22 +79,11 @@ export function validateWorld(world: World): string[] {
       }
       if (m.ent.t === 'stand' && (!roomed(def.kind) || !def.cell)) out.push(`${id}: marker '${ch}' is a pot stand outside a dungeon's rooms`)
       if (m.ent.t === 'stand' && !TILE_INFO[m.tile ?? 'o'].lift) out.push(`${id}: marker '${ch}' is a pot stand on a tile that holds no pot`)
-      if (m.ent.t === 'pad') {
-        if (!m.ent.pic && m.ent.worth === undefined && !m.ent.handin) out.push(`${id}: marker '${ch}' is a pad with no pic, no worth and no hand-in`)
-        const cw = def.cell?.w ?? 0
-        const chh = def.cell?.h ?? 0
-        def.rows.forEach((r, y) => {
-          for (let x = 0; x < r.length; x++) {
-            if (r[x] === ch && !(cw && def.cells?.[`${Math.floor(x / cw)},${Math.floor(y / chh)}`]?.round)) out.push(`${id}: the pad at ${x},${y} is in a room that is no round`)
-          }
-        })
-      }
       if (m.ent.t === 'ledge' && def.kind !== 'side') out.push(`${id}: marker '${ch}' is a safe ledge outside a side map`)
       if (m.ent.t === 'enemy' && m.ent.tough) {
         if (m.ent.kind !== 'sentry' && m.ent.kind !== 'hound') out.push(`${id}: marker '${ch}' is a tough ${m.ent.kind} (only a sentry or a hound may be tough)`)
         if (m.ent.calm) out.push(`${id}: marker '${ch}' is calm and tough at once`)
       }
-      if (m.ent.t === 'enemy' && m.ent.dark && !(m.ent.tough && m.ent.kind === 'hound')) out.push(`${id}: marker '${ch}' is a dark ${m.ent.kind} (only a tough hound may be dark)`)
     }
     // Exits: one placement per id, and each adds an entry of that name.
     const exitIds = new Set<string>()
@@ -143,8 +129,6 @@ export function validateWorld(world: World): string[] {
       if (m.ent.t === 'warp' && m.ent.when !== undefined && !liveCond(m.ent.when)) out.push(`${id}: warp to ${m.ent.to} waits on ${JSON.stringify(m.ent.when)} (want a flag, notFlag, item or flags condition)`)
     }
     out.push(...reachability(id, world))
-    out.push(...ironProblems(id, world))
-    out.push(...lensProblems(id, world))
     out.push(...viewProblems(id, world))
     // Holes: the floor below has the same size and floor under every hole.
     if (def.below) {
@@ -271,21 +255,6 @@ function reachability(id: string, world: World): string[] {
         if (isViewBlock(t) ? blockUp(t, sides[k]!) : TILE_INFO[t].wall) break
       }
     }
-    // A bolt latches (the Magnet): along each axis, within `BOLT_REACH` tiles in the same room, nothing solid to a
-    // shot between (a wall, a shut gate), to the open floor a tile before it.
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      for (let a = 1; a <= BOLT_REACH; a++) {
-        const ax = x + dx * a
-        const ay = y + dy * a
-        if (ax < 0 || ay < 0 || ax >= w || ay >= h || cellOf(ax, ay) !== cellOf(x, y)) break
-        const t = tile(ax, ay)
-        if (isBolt(t)) {
-          if (a > 1 && open(ax - dx, ay - dy, k)) push((ay - dy) * w + ax - dx + k * N)
-          break
-        }
-        if (isViewBlock(t) ? blockUp(t, sides[k]!) : TILE_INFO[t].wall) break
-      }
-    }
   } }
   const reached = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && sides.some((_, k) => !!seen[y * w + x + k * N])
   const out: string[] = []
@@ -313,8 +282,6 @@ function reachability(id: string, world: World): string[] {
       const m = def.marks[r[x]!]
       if (!m || m.ent.t === 'entry') continue
       if (m.ent.t === 'enemy' || m.ent.t === 'plate' || m.ent.t === 'gate') continue
-      // A painted thing is a picture: nobody has to get to it (its tile is walked or not by its own right).
-      if (m.ent.t === 'lie') continue
       // Puzzle parts work from afar (a beam, a lever's flag, a sluice); their kits are checked by `engine/puzzles/kits.ts`.
       if (m.ent.t === 'emitter' || m.ent.t === 'receiver' || m.ent.t === 'boulder' || m.ent.t === 'sluice') continue
       if (m.ent.t === 'exit') {
@@ -331,45 +298,6 @@ function reachability(id: string, world: World): string[] {
   return out
 }
 
-/** Tiles along an axis a bolt takes the hero from, for reachability: the engine's 7.5 less a tile of stance. */
-const BOLT_REACH = 6
-
-/**
- * The Magnet's furniture (`engine/magnet.ts`): every tile of a rail and every pad is floor inside one room, and a
- * cart or a striped cart is written on a rail.
- */
-function ironProblems(id: string, world: World): string[] {
-  const def = world.maps[id]!
-  const out: string[] = []
-  const rails = new Set<string>()
-  const cw = def.cell?.w ?? def.rows[0]!.length
-  const ch = def.cell?.h ?? def.rows.length
-  def.rows.forEach((r, y) => {
-    for (let x = 0; x < r.length; x++) {
-      const e = def.marks[r[x]!]?.ent
-      if (e?.t === 'ironpad' && !PASSABLE.has(tileOf(def, x, y))) out.push(`${id}: the pad at ${x},${y} is not floor`)
-      if (e?.t !== 'rail') continue
-      const [dx, dy] = STEP[e.dir]
-      for (let k = 0; k < e.len; k++) {
-        const ax = x + dx * k
-        const ay = y + dy * k
-        rails.add(`${ax},${ay}`)
-        if (!PASSABLE.has(tileOf(def, ax, ay))) out.push(`${id}: the rail at ${x},${y} runs onto ${ax},${ay}, which is not floor`)
-        if (Math.floor(ax / cw) !== Math.floor(x / cw) || Math.floor(ay / ch) !== Math.floor(y / ch)) out.push(`${id}: the rail at ${x},${y} leaves its room`)
-      }
-    }
-  })
-  def.rows.forEach((r, y) => {
-    for (let x = 0; x < r.length; x++) if (isRailed(tileOf(def, x, y)) && !rails.has(`${x},${y}`)) out.push(`${id}: the cart at ${x},${y} stands on no rail`)
-  })
-  return out
-}
-
-/**
- * THE LENS's marks (`engine/lens.ts`): painted and hidden things are a side map's; a painted ledge or chest is air
- * under the paint (a door air or wall), so the glass never changes what is solid under paint; a hidden ledge is
- * written as the platform it becomes; and nothing the way on needs is hidden. And the sandbags'.
- */
 /** A condition a warp may wait on: progress read live, nothing of a room's own. */
 function liveCond(c: object): boolean {
   const k = c as Record<string, unknown>
@@ -379,32 +307,6 @@ function liveCond(c: object): boolean {
   if ('item' in k) return text(k.item)
   if ('flags' in k) return Array.isArray(k.flags) && k.flags.length > 0 && k.flags.every(text)
   return false
-}
-
-function lensProblems(id: string, world: World): string[] {
-  const def = world.maps[id]!
-  const out: string[] = []
-  def.rows.forEach((r, y) => {
-    for (let x = 0; x < r.length; x++) {
-      const e = def.marks[r[x]!]?.ent
-      // A sandbag hangs on a side map, its tip in the air, over something that stops it (`engine/sandbag.ts`).
-      if (e?.t === 'sandbag') {
-        const air = tileOf(def, x, y) === '.' && tileOf(def, x + 1, y) === '.'
-        const floor = [x, x + 1].every(u => def.rows.slice(y + 1).some((_, k) => { const t = tileOf(def, u, y + 1 + k); return t === '¯' || TILE_INFO[t].solid }))
-        if (def.kind !== 'side' || !air || !floor) out.push(`${id}: the sandbag at ${x},${y} ${def.kind !== 'side' ? 'is outside a side map' : !air ? 'does not hang in two tiles of air' : 'has nothing to fall on'}`)
-      }
-      if (!e || (e.t !== 'lie' && e.t !== 'veil' && !(e.t === 'chest' && e.hidden))) continue
-      const at = `${x},${y}`
-      // (From above the glass knows a hidden chest only: the painted things and the ledges are side maps'.)
-      if (def.kind !== 'side' && e.t !== 'chest') out.push(`${id}: a ${e.t === 'lie' ? 'painted' : 'hidden'} thing at ${at} outside a side map`)
-      const t = tileOf(def, x, y)
-      if (e.t === 'lie' && t !== '.' && !(e.as === 'door' && TILE_INFO[t].wall)) out.push(`${id}: the painted ${e.as} at ${at} is on '${t}' (want air${e.as === 'door' ? ' or wall' : ''})`)
-      if (e.t === 'veil' && t !== '¯') out.push(`${id}: the hidden ledge at ${at} is on '${t}', not a platform`)
-      // A hidden small key may only be one a room can do without (a dungeon from above, its second way): never a big one.
-      if (e.t === 'chest' && (e.item === 'bigKey' || (e.item === 'smallKey' && def.kind === 'side'))) out.push(`${id}: the hidden chest at ${at} holds a key`)
-    }
-  })
-  return out
 }
 
 /** The map has square or diamond blocks, so the view is a rule on it. */

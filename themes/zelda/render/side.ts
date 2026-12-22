@@ -4,42 +4,36 @@
  * backdrops, 16-bit hero, 16-bit foes, chests, springs, torches and lighting all paint at true 2× resolution).
  * Read-only on the game state.
  */
-import type { Enemy, GameState, MapDef, MapState, Rect, TileChar, World } from '../types'
+import type { Enemy, GameState, MapDef, MapState, Rect, World } from '../types'
 import { HERO_R, KNOCK_TIME, ROLL_TIME, SPIN_TIME, TILE, WINDUP } from '../types'
-import { has, mapInfo } from '../engine/map'
+import { cellDef, has, mapInfo } from '../engine/map'
 import { swingDur } from '../engine/hero'
 import { PLATFORM, TILE_INFO } from '../world/tiles'
 import { chestStar, hash2, type Light } from './tiles'
-import { CLASSIC, realmLook } from './looks'
 import { itemSpriteName } from './itemIcon'
-import { eraBackdrop, eraFilm, eraInk } from './eras'
-import { diveStreak, lateshowBackdropAccent, lateshowOver, lateshowUnder } from './lateshowPaint'
-import { actBackdrop, actInk, actStage, glassHides, glassRing, glassThingsPaint, veiledTiles } from './actthreePaint'
-import { CHASE } from '../engine/chase'
 import { frameCount, hasSprite, makeCanvas, paintRows } from './sheet'
-import { arrow as edgeArrow } from './balance'
-import { chestPic2x, paintContactShadow2x, paintSpring2x, paintTile2x, paintTorchFlame2x, sideStyleOf, T2 } from './sideArt'
+import { chestPic2x, paintContactShadow2x, paintSpring2x, paintTile2x, paintTorchFlame2x, T2 } from './sideArt'
 
 type G = CanvasRenderingContext2D
 const T = TILE
+const INK = '#0b0616'
+const CYAN = '#2ff3ff'
 
 /**
  * The whole-number scale for a side map on a screen of W × H device px.
  *
- * Landscape: fills the screen width cleanly (up to the full room or chase width) while keeping ~10 rows in view for
- * platforming rooms and 12 rows for tall boss arenas (`weaver`, `actgondola`) — dramatically zoomed in compared to
- * cramming all 24 rows onto a wide monitor.
- * Portrait: shows 12 tiles across (full chase width on autoscroll) so the hero stays large and crisp on a phone,
+ * Landscape: fills the screen width cleanly (up to the full room's) while keeping ~10 rows in view — dramatically
+ * zoomed in compared to cramming all 24 rows onto a wide monitor.
+ * Portrait: shows 12 tiles across so the hero stays large and crisp on a phone,
  * scrolling smoothly horizontally inside the 16-tile room.
  * Prefers even scales >= 4 so our 2× hi-res pixel art maps to exact integer device pixels when it keeps >= 82% fill.
  */
-export function sideScale(W: number, H: number, def: Pick<MapDef, 'id' | 'cell' | 'rows' | 'autoscroll'>): number {
-  const roomW = def.autoscroll ? CHASE.screen : def.cell?.w ?? def.rows[0]!.length
+export function sideScale(W: number, H: number, def: Pick<MapDef, 'cell' | 'rows'>): number {
+  const roomW = def.cell?.w ?? def.rows[0]!.length
   const roomH = def.cell?.h ?? def.rows.length
   const portrait = H > W
-  const across = (portrait && !def.autoscroll ? Math.min(roomW, 12) : roomW) * T
-  const needH = def.id === 'weaver' || def.id === 'actgondola' ? 12 : Math.min(roomH, 10)
-  const up = (portrait ? Math.min(roomH, 16) : needH) * T
+  const across = (portrait ? Math.min(roomW, 12) : roomW) * T
+  const up = (portrait ? Math.min(roomH, 16) : Math.min(roomH, 10)) * T
   const raw = Math.max(1, Math.min(Math.floor(W / across), Math.floor(H / up)))
   if (raw >= 4 && raw % 2 === 1 && (raw - 1) * Math.max(across / W, up / H) >= 0.82) return raw - 1
   return raw
@@ -68,17 +62,11 @@ export interface SideKit {
 }
 
 /** A look's colours from the side: the sky behind, the near silhouettes, a block's face, shade, top and lit edge. */
-export interface Ink { sky: string; sky2: string; far: string; face: string; shade: string; mortar: string; top: string; lip: string; wood: string; woodL: string; coil?: string }
+export interface Ink { sky: string; sky2: string; far: string; face: string; shade: string; mortar: string; top: string; lip: string; wood: string; woodL: string }
 const SHRINE: Ink = { sky: '#0d0920', sky2: '#150f30', far: '#1f1746', face: '#3a2f70', shade: '#271f50', mortar: '#2f2660', top: '#6a58b4', lip: '#3ff0ff', wood: '#8a4a8e', woodL: '#ff8ae0' }
 const LAB: Ink = { ...SHRINE, sky: '#071018', sky2: '#0c1a26', far: '#132a38', face: '#33465e', shade: '#212e42', mortar: '#2a3a50', top: '#6c8aa6', lip: '#b6ff4a', wood: '#4a6a7a', woodL: '#9fd8e8' }
-/** The colours a side map wears: Act Three's stage, a film's year, else its look's. */
-const inkOf = (def: MapDef): Ink => actInk(def) ?? eraInk(def) ?? inks(def.look)
-function inks(look: string | undefined): Ink {
-  const realm = realmLook(look)
-  if (!realm) return look === 'lab' ? LAB : SHRINE
-  const c = CLASSIC[realm]
-  return { sky: c.rockDD!, sky2: c.rockD!, far: c.canopyD!, face: c.rock!, shade: c.rockD!, mortar: c.rockD!, top: c.rockL!, lip: c.foam!, wood: c.path!, woodL: c.pebble! }
-}
+/** The colours a side map wears: its look's. */
+const inkOf = (def: MapDef): Ink => def.look === 'lab' ? LAB : SHRINE
 
 const r = (g: G, c: string, x: number, y: number, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h) }
 
@@ -112,16 +100,14 @@ function layerOf(world: World, m: MapState): HTMLCanvasElement {
   g.clearRect(0, 0, canvas.width, canvas.height)
   const info = mapInfo(world, m.id)
   const ink = inkOf(info.def)
-  const style = sideStyleOf(info.def)
-  const veiled = veiledTiles(info)
   // Bottom rows first, so a ladder's top grab-rails and doorway headers overlay tiles above.
-  for (let ty = m.h - 1; ty >= 0; ty--) for (let tx = 0; tx < m.w; tx++) paintTile2x(g, ink, style, m, tx, ty, veiled)
+  for (let ty = m.h - 1; ty >= 0; ty--) for (let tx = 0; tx < m.w; tx++) paintTile2x(g, ink, m, tx, ty)
   layers.set(m, { version: m.version, canvas })
   return canvas
 }
 
 // ---------------------------------------------------------------------------
-// Generic fallback backdrop (maps without an era or Act Three scene)
+// The backdrop
 // ---------------------------------------------------------------------------
 
 function backdrop(k: SideKit, ink: Ink, z: Rect) {
@@ -268,9 +254,9 @@ function drawMicroDigit2x(g: G, digit: number, x: number, y: number, color: stri
  * - Pre-baked horizontal CRT scanlines + curved bezel corner vignette (1 `drawImage`, 0 allocations)
  * - Gentle horizontal phosphor scanline glint over the brightest emissive light sources
  * - Tiny unobtrusive `PLAY / REC` cassette-reel tape counter tucked into the bottom-center shadow-box
- *   border margin (hidden during dialogs/cards/menus so it never overlaps HUD hearts, items or text).
+ *   border margin (hidden during dialogs and menus so it never overlaps HUD hearts, items or text).
  */
-function paintCrtCassetteFrame(k: SideKit, s: GameState, def: Pick<MapDef, 'id' | 'era' | 'keyring'>, ink: Ink) {
+function paintCrtCassetteFrame(k: SideKit, s: GameState, ink: Ink, recMode: boolean) {
   const { g, cx, cy, vw, vh, time, reduced, lights } = k
   const glass = crtGlassOf(vw, vh)
   if (glass) g.drawImage(glass, 0, 0, vw, vh)
@@ -295,16 +281,14 @@ function paintCrtCassetteFrame(k: SideKit, s: GameState, def: Pick<MapDef, 'id' 
     g.globalAlpha = prev
   }
 
-  // Tiny unobtrusive cassette-reel tape counter in bottom-center bezel margin (never over HUD/dialogs/cards).
-  if (s.mode !== 'play' || s.dialog || s.card || vw < 150 || vh < 90) return
-  const isMono = def.era === '1958'
-  const recMode = def.id === 'weaver' || def.id === 'actgondola' || def.id === 'chase1986' || def.id === 'actbard'
+  // Tiny unobtrusive cassette-reel tape counter in bottom-center bezel margin (never over HUD/dialogs).
+  if (s.mode !== 'play' || s.dialog || vw < 150 || vh < 90) return
   const pillW = 94 // hi-res 2× px (= 47 logical px)
   const pillH = 12 // hi-res 2× px (= 6 logical px)
   const px = Math.round(vw - pillW / 2)
   const py = Math.round(vh * 2 - pillH - 3)
-  const cream = isMono ? '#dcd5c2' : '#faf0dc'
-  const dotCol = isMono ? '#dcd5c2' : recMode ? '#ff3b6b' : ink.lip
+  const cream = '#faf0dc'
+  const dotCol = recMode ? '#ff3b6b' : ink.lip
 
   g.save()
   g.scale(0.5, 0.5)
@@ -317,7 +301,7 @@ function paintCrtCassetteFrame(k: SideKit, s: GameState, def: Pick<MapDef, 'id' 
   r(g, cream, px, py, 1, pillH)
   r(g, cream, px + pillW - 1, py, 1, pillH)
 
-  // Left: REC dot (boss/chase) or PLAY triangle indicator.
+  // Left: REC dot (a boss's room) or PLAY triangle indicator.
   const blink = reduced || Math.floor(time * 2.2) % 2 === 0
   g.globalAlpha = blink ? 0.88 : 0.3
   if (recMode) {
@@ -391,27 +375,11 @@ export function paintSide(k: SideKit, s: GameState) {
   const m = s.map
   const info = mapInfo(world, m.id)
   const ink = inkOf(info.def)
-  const sky = actBackdrop(info.def) ?? eraBackdrop(info.def)
   r(g, '#05030c', 0, 0, vw, vh)
-  // A screen that scrolls by itself shows its own width and nothing past it, however wide the window.
-  if (m.chase) {
-    g.save()
-    g.beginPath()
-    g.rect(Math.round(m.chase.left * T) - cx, -cy, CHASE.screen * T, m.h * T)
-    g.clip()
-  }
   const zones = s.scroll ? [s.scroll.from, s.scroll.to] : [s.zone]
-  for (const z of zones) {
-    if (sky) sky(k, z, m.id)
-    else backdrop(k, ink, z)
-    lateshowBackdropAccent(k, info.def, z)
-  }
+  for (const z of zones) backdrop(k, ink, z)
   // Static 2× tile layer drawn at exact logical map dimensions -> 1:1 hi-res pixels on our 2× buffer!
   g.drawImage(layerOf(world, m), -cx, -cy, m.w * T, m.h * T)
-  // The film's own grain or subtle VHS patina: over the set, under everything else (`eras.ts`).
-  for (const z of zones) eraFilm(k, info.def, z)
-  // What lies on the stage and under everything that moves (`lateshowPaint.ts`).
-  lateshowUnder(k, s)
   // A pad just struck, pressed flat for a moment (the still layer has it at rest).
   const flat = s.hero.side?.squash
   if (flat) {
@@ -420,8 +388,6 @@ export function paintSide(k: SideKit, s: GameState) {
     paintSpring2x(g, ink, ((flat.i % m.w) * T - cx) * 2, (Math.floor(flat.i / m.w) * T - cy) * 2, 5)
     g.restore()
   }
-  // THE LENS: what is painted and what is hidden (`actthreePaint.ts`).
-  glassThingsPaint(k, s, ink)
 
   // Clamp live tile scanning strictly to the active room(s) so adjacent rooms never emit lights into the frame!
   const minX = Math.min(...zones.map(z => z.x))
@@ -445,7 +411,6 @@ export function paintSide(k: SideKit, s: GameState) {
         g.restore()
         lights.push({ x: tx + 0.5, y: ty + 0.4, r: 4.2, color: '#ff8a3d', a: 0.88 * flick, fire: true })
       } else if (t === '$') {
-        if (glassHides(s, info, ty * m.w + tx)) continue
         const ch = info.chests.get(ty * m.w + tx)
         chest(k, px, py, tx, ty, !!ch?.big, ch ? has(s, `chest:${ch.id}`) : true)
       } else if ((t === 'L' || t === 'K') && m.tiles[(ty + 1) * m.w + tx] !== t) {
@@ -457,8 +422,6 @@ export function paintSide(k: SideKit, s: GameState) {
     }
   }
 
-  // Act Three's set, bags and stencils: over the tiles, under everything that moves.
-  actStage(k, s)
 
   for (const d of m.drops) {
     if (d.life - d.t < 2 && Math.floor(time * 12) % 2 === 0) continue
@@ -483,13 +446,27 @@ export function paintSide(k: SideKit, s: GameState) {
     if (e.cell !== s.zoneIndex && !(s.scroll && e.cell === s.scroll.index)) continue
     k.foe(e)
   }
-  if (s.hero.x > -10) { glassRing(k, s); hero(k, s) }
-  lateshowOver(k, s)
-  if (m.chase) {
-    g.restore()
-    for (let i = lights.length - 1; i >= 0; i--) if (lights[i]!.x < m.chase.left - 0.5 || lights[i]!.x > m.chase.left + CHASE.screen + 0.5) lights.splice(i, 1)
+  if (s.hero.x > -10) hero(k, s)
+  paintCrtCassetteFrame(k, s, ink, (cellDef(info, s.zoneIndex)?.track ?? info.def.track) === 'boss')
+}
+
+/** The stomp's dive (the hero's feet at (x, feet) px): the blade pointed down under them, and the air torn behind. */
+function diveStreak(g: G, x: number, feet: number, time: number, reduced: boolean) {
+  // Crisp hi-res tapered energy blade beneath the hero's boots.
+  r(g, INK, x - 3.5, feet - 4.5, 7, 10.5)
+  r(g, INK, x - 2.5, feet + 6, 5, 2.5)
+  r(g, INK, x - 1.5, feet + 8.5, 3, 2.5)
+  r(g, CYAN, x - 2.5, feet - 3.5, 5, 9)
+  r(g, CYAN, x - 1.5, feet + 5.5, 3, 2.5)
+  r(g, CYAN, x - 0.5, feet + 8, 1, 2)
+  r(g, '#ffffff', x - 0.5, feet - 3.5, 1, 10.5)
+  const shift = reduced ? 0 : (time * 32) % 3
+  for (const [dx, from, len] of [[-8.5, 22, 13], [7.5, 26, 16], [-3, 34, 10], [3.5, 30, 11]] as const) {
+    const y = feet - from - len + shift * 2
+    r(g, INK, x + dx - 0.5, y - 0.5, 2, len + 1)
+    r(g, CYAN, x + dx, y, 1, len)
+    r(g, '#ffffff', x + dx, y + len * 0.5, 0.5, len * 0.45)
   }
-  paintCrtCassetteFrame(k, s, info.def, ink)
 }
 
 function hero(k: SideKit, s: GameState) {
@@ -568,7 +545,7 @@ function hero(k: SideKit, s: GameState) {
     const c = time % 7.4
     const blink = (c >= 1.8 && c < 1.94) || (c >= 4.9 && c < 5.04) || (c >= 5.18 && c < 5.30)
     if (blink) name = 'hero_side_idle_blink'
-    else if (nearFoe || s.lens?.up) name = 'hero_side_idle_ready'
+    else if (nearFoe) name = 'hero_side_idle_ready'
     else if (c >= 3.2 && c < 4.0) name = 'hero_side_idle_look'
     else if (Math.floor(time / 0.7) % 2 === 1) name = 'hero_side_idle_1'
   }
@@ -614,6 +591,21 @@ export function jumpIcon(): HTMLCanvasElement {
   return arrow ??= paintRows(ARROW, { k: '#0b0616', C: '#2ff3ff', c: '#1a9fc4' })
 }
 
+/** A cyan arrow with a dark rim, its tip at (x, y), pointing `way`, `rows` px long. */
+function stairArrow(g: G, x: number, y: number, way: 'up' | 'left' | 'right', rows: number) {
+  const along = way === 'left' || way === 'right'
+  const sign = way === 'right' ? 1 : -1
+  for (const [grow, color] of [[1, INK], [0, CYAN]] as const) {
+    // Back from the tip, each row (or column) a px wider on both sides.
+    for (let row = -grow; row < rows + grow; row++) {
+      const half = Math.max(0, row) + grow
+      const at = -sign * row
+      if (along) r(g, color, x + at, y - half, 1, half * 2 + 1)
+      else r(g, color, x - half, y + at, half * 2 + 1, 1)
+    }
+  }
+}
+
 /**
  * A hero a blow has thrown onto a stair or door (`MapState.shoved`, which no stair takes until he steps off and on
  * again, or lets go and pushes): a small cyan arrow blinks over his head, pointing into the stair, until it takes him
@@ -630,5 +622,5 @@ export function drawStairPush(g: CanvasRenderingContext2D, s: GameState, world: 
   const at = place(h.x, h.y)
   const x = Math.round(at.x) + (way === 'left' ? -12 : way === 'right' ? 12 : 0)
   const y = Math.round(at.y) - (way === 'up' ? 22 : 10)
-  edgeArrow(g, x, y, way, 6)
+  stairArrow(g, x, y, way, 6)
 }

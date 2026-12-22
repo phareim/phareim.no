@@ -10,9 +10,8 @@
  */
 import type { GameState } from '../types'
 import type { HudKeys } from '../keys'
-import { bestiaryCount, bestiaryList, bestiaryTotals, type BestiaryEntry } from '../bestiary'
+import { BESTIARY, bestiaryCount, bestiaryTotals, type BestiaryEntry } from '../bestiary'
 import { drawMenuTabs, hudFont, menuTabsBox, menuTabsY, type HudFont, type HudSkin, type TabKeys } from './hud'
-import { CORNER_SKIN } from './corner'
 import { MARK_INKS, type Box } from './worldMap'
 import { PAGE_VEIL, pageBottom } from './mapPage'
 import { hasSprite, silhouette, sprite } from './sheet'
@@ -95,7 +94,6 @@ export interface BookLayoutOpts {
   font: Pick<HudFont, 'width' | 'wrap'>
 }
 
-const SKIN = CORNER_SKIN
 const WHITE = MARK_INKS.P
 const DIM = '#8d7cc4'
 const QUIET = '#6a5aa8'
@@ -107,10 +105,9 @@ const FILTER_LABELS: ReadonlyArray<{ id: BookFilter; text: string }> = [
   { id: 'bosses', text: 'BOSS' },
 ]
 
-/** The book's entries for this player (`bestiaryList`) by the active filter tab. */
-export function filteredBestiary(filter: BookFilter, kills: BookLayoutOpts['kills'], flags: BookLayoutOpts['flags']): readonly BestiaryEntry[] {
-  const all = bestiaryList(kills, flags)
-  return filter === 'all' ? all : all.filter(e => e.boss === (filter === 'bosses'))
+/** The book's entries by the active filter tab. */
+export function filteredBestiary(filter: BookFilter): readonly BestiaryEntry[] {
+  return filter === 'all' ? BESTIARY : BESTIARY.filter(e => e.boss === (filter === 'bosses'))
 }
 
 const textW = (F: BookLayoutOpts['font'], t: string) => Math.ceil(F.width(t))
@@ -156,7 +153,7 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
 
   const tabs = menuTabsBox(F, vw, menuTabsY(vh, o.safe?.top), o.tabKeys ?? o.keys)
   const totals = bestiaryTotals(o.kills, o.flags)
-  const list = filteredBestiary(o.view.filter, o.kills, o.flags)
+  const list = filteredBestiary(o.view.filter)
   const titleText = `BOOK ${totals.seen}/${totals.total}`
 
   // ---- Header row: tally + filter pills ----

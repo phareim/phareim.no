@@ -1,5 +1,5 @@
 // The menu's ITEMS page (`themes/zelda/render/itemsPage.ts`): the page on the screens it is played on, a use of its
-// grid from open to saved pick, and the Weights' row. No canvas: the layout and the picking are pure.
+// grid from open to saved pick. No canvas: the layout and the picking are pure.
 import { test, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -14,7 +14,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { WORLD } from './world/index'; export { createGame, toSave, parseSave } from './engine/index'; export { WEIGHTS } from './types'; export * from './render/itemsPage'; export { hudScale, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'`,
+      contents: `export { WORLD } from './world/index'; export { createGame, toSave, parseSave } from './engine/index'; export * from './render/itemsPage'; export { hudScale, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'`,
       resolveDir: root, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
@@ -49,7 +49,6 @@ function lay(s, scr, density) {
 }
 
 const game = () => Z.createGame(Z.WORLD, { seed: 7, at: { map: 'overworld', entry: 'start' } })
-const hold = (s, n) => { for (const w of Z.WEIGHTS.slice(0, n)) s.flags[`item:${w.id}`] = true; return s }
 const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 const within = (a, b) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h
 
@@ -61,9 +60,9 @@ function apart(list, where) {
 }
 
 test('lays out on every screen: inside it, above the deck, cells of 44 CSS px, nothing over anything', () => {
-  const s = hold(game(), Z.WEIGHTS.length)
+  const s = game()
   Object.assign(s.inv, { sword: true, arc: true, bombBag: true, bombs: 20, bigBag: true, disc: true, hook: true, prism: true, arts: ['hop'], keys: 9, bigKey: true, pieces: 3, shrooms: 3, selected: 'disc' })
-  for (const f of ['no', 'stomp', 'lens', 'waffle', 'tube', 'walkie', 'hat']) s.flags[`item:${f}`] = true
+  for (const f of ['stomp', 'waffle', 'tube', 'walkie', 'hat']) s.flags[`item:${f}`] = true
   // Out on the coast, and in the Shrine, where the keys are on the page too.
   for (const map of ['overworld', 'shrine']) {
     s.map = { ...s.map, id: map, ring: 'shrine' }
@@ -71,13 +70,13 @@ test('lays out on every screen: inside it, above the deck, cells of 44 CSS px, n
       const { layout: p, opts, vw, vh } = lay(s, scr, density)
       const where = `${map} ${scr.w}×${scr.h} density ${density} (${vw}×${vh}, bottom ${opts.bottom}, gave ${p.gave})`
       const page = { x: 0, y: 0, w: vw, h: Math.min(vh, opts.bottom) }
-      const parts = ['tabs', 'heading', 'grid', 'line', 'always', 'weights', 'carried', 'quest', 'last'].filter(k => p[k]).map(k => [k, p[k]])
+      const parts = ['tabs', 'heading', 'grid', 'line', 'always', 'carried', 'quest', 'last'].filter(k => p[k]).map(k => [k, p[k]])
       for (const [name, b] of parts) {
         assert.ok(within(b, page), `${where}: ${name} ${JSON.stringify([b.x, b.y, b.w, b.h])} off the page`)
         for (const v of [b.x, b.y, b.w, b.h]) assert.ok(Number.isInteger(v), `${where}: ${name} not on whole px`)
       }
       apart(parts, where)
-      assert.ok(p.grid && p.line && p.weights, `${where}: the grid, its line and the Weights stay`)
+      assert.ok(p.grid && p.line, `${where}: the grid and its line stay`)
       assert.equal(!!p.last, !scr.deck, `${where}: the keys' hints`)
       // What gave way did so in order.
       assert.deepEqual(p.gave, Z.ITEMS_GIVE_WAY.filter(g => p.gave.includes(g)), where)
@@ -90,7 +89,6 @@ test('lays out on every screen: inside it, above the deck, cells of 44 CSS px, n
       apart(p.cells.map((c, i) => [`cell ${i}`, c]), where)
       // Inside each part, the same.
       const inside = {
-        weights: p.weights && [...p.weights.pans, p.weights.count],
         always: p.always && [p.always.label, ...p.always.icons],
         carried: p.carried && [p.carried.label, p.carried.pieces, p.carried.key, p.carried.bigKey, ...p.carried.errands].filter(Boolean),
         quest: p.quest && [p.quest.title, ...p.quest.lines],
@@ -127,13 +125,4 @@ test('a use of the page: the cursor walks to the edges, a pick goes on B and now
   const again = Z.createGame(Z.WORLD, { seed: 8, save: saved })
   assert.equal(again.inv.selected, 'disc')
   assert.equal(Z.cursorStart(again.inv), 1)
-})
-
-test('the Weights\' row is not there until one is held, and counts them', () => {
-  for (const density of [1, 2]) {
-    assert.equal(lay(game(), SCREENS[0], density).layout.weights, null)
-    const { layout, opts } = lay(hold(game(), 3), SCREENS[0], density)
-    assert.equal(layout.weights.count.text, '3/7')
-    assert.deepEqual(opts.content.weights, ['item_weight_meaning', 'item_weight_reasons', 'item_weight_no', null, null, null, null])
-  }
 })

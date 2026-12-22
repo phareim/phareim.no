@@ -37,7 +37,6 @@ export const TILE_INFO: Record<TileChar, TileInfo> = {
   '=': OPEN,
   o: { ...LOW, lift: 'pot' },
   r: { ...LOW, lift: 'rock' },
-  'ô': { ...LOW, lift: 'pot' },
   R: { ...S, bomb: true },
   '%': { ...S, bomb: true },
   L: S,
@@ -97,28 +96,11 @@ export const TILE_INFO: Record<TileChar, TileInfo> = {
   'ω': LOW,
   'ψ': OPEN,
   'ξ': LOW,
-  // The Lighthouse: the storm lamp set down, and the Black Box's pedestal (low: they stop walkers and beams, not shots or sight)
-  'Φ': LOW,
-  'Ξ': LOW,
-  // Lumen tubes (world/tubes.ts, engine/puzzles/tubes.ts): walked over; the tap and the socket stand.
-  '╵': OPEN, '╶': OPEN, '╷': OPEN, '╴': OPEN,
-  '│': OPEN, '─': OPEN, '┌': OPEN, '┐': OPEN, '└': OPEN, '┘': OPEN, '├': OPEN, '┤': OPEN, '┬': OPEN, '┴': OPEN, '┼': OPEN,
-  '║': OPEN, '═': OPEN, '╔': OPEN, '╗': OPEN, '╚': OPEN, '╝': OPEN, '╠': OPEN, '╣': OPEN, '╦': OPEN, '╩': OPEN, '╬': OPEN,
-  'Θ': LOW,
-  'Λ': LOW,
   // The side view's (`engine/side.ts`): a ladder, and a platform solid from above only. Walked through otherwise.
   'Ħ': OPEN,
   '¯': OPEN,
-  // The Magnet's iron (`engine/magnet.ts`): loose and railed iron stand in the way of walkers alone; a bolt is stone.
-  '▣': LOW,
-  '▤': LOW,
-  '▥': LOW,
-  '▦': LOW,
-  '▧': { ...S, hook: false },
   // A spring pad (`engine/stomp.ts`): ground like any other, but to the stomp.
   '▲': S,
-  // A pile of paper clips (`engine/bossMaximizer.ts`): a low wall, in the way of walkers and of its lanes alone.
-  '▩': LOW,
 }
 
 export const TILE_CHARS = Object.keys(TILE_INFO) as TileChar[]
@@ -128,19 +110,10 @@ export const LADDER = 'Ħ' as const
 export const PLATFORM = '¯' as const
 /** The spring pad (`engine/stomp.ts`). */
 export const SPRING = '▲' as const
-/** The pile of paper clips the Maximizer's ring lays (`engine/bossMaximizer.ts`). */
-export const CLIP_PILE = '▩' as const
 
 /** The square block and the diamond block: the tiles the view makes solid or floor. */
 export const SQUARE_BLOCK = '□' as const
 export const DIAMOND_BLOCK = '◇' as const
-/** Loose iron comes to the hero; railed iron moves along its rail; the hero goes to a bolt (`engine/magnet.ts`). */
-export const isLoose = (t: TileChar) => t === '▣' || t === '▤'
-export const isRailed = (t: TileChar) => t === '▥' || t === '▦'
-export const isBolt = (t: TileChar) => t === '▧'
-/** Iron that rests on the floor and may move (a bolt does not). */
-export const isIron = (t: TileChar) => isLoose(t) || isRailed(t)
-
 export const isViewBlock = (t: TileChar): t is typeof SQUARE_BLOCK | typeof DIAMOND_BLOCK => t === SQUARE_BLOCK || t === DIAMOND_BLOCK
 
 /**

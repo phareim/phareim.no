@@ -17,7 +17,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { WORLD } from './world/index'; export { createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal, seenTile } from './engine/explore'; export { TILE_INFO } from './world/tiles'; export { REALM_LOOKS } from './render/looks'; export * from './render/corner'; export { CHART_INKS, chartLook, HERO_BODY, HERO_CORE } from './render/worldMap'; export { textWidth } from '../base/pixel/font'`,
+      contents: `export { WORLD } from './world/index'; export { createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal, seenTile } from './engine/explore'; export { TILE_INFO } from './world/tiles'; export * from './render/corner'; export { CHART_INKS, chartLook, HERO_BODY, HERO_CORE } from './render/worldMap'; export { textWidth } from '../base/pixel/font'`,
       resolveDir: root, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
@@ -185,11 +185,11 @@ describe('the chart\'s data', () => {
 
   it('has a table of chart inks for every map\'s look: no map falls back to the old violet set', () => {
     const fell = Object.entries(Z.WORLD.maps)
-      .filter(([, d]) => Z.charted(d) || d.look || d.realm)
+      .filter(([, d]) => Z.charted(d) || d.look)
       .filter(([, d]) => Z.chartLook(d) === 'old')
-      .map(([id, d]) => `${id} (look ${d.look}, realm ${d.realm})`)
+      .map(([id, d]) => `${id} (look ${d.look})`)
     assert.deepEqual(fell, [])
-    for (const look of ['lab', 'wild', ...Z.REALM_LOOKS]) assert.ok(Z.CHART_INKS[look], look)
+    for (const look of ['lab', 'wild']) assert.ok(Z.CHART_INKS[look], look)
   })
 })
 

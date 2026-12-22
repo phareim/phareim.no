@@ -3,23 +3,16 @@
  * Prism Disc, thrown pots, drops, projectiles, sliding blocks, pressure
  * plates, gates, chests/items that appear, and wandering NPCs.
  */
-import type { Bomb, Cond, MapState } from '../types'
+import type { Cond, MapState } from '../types'
 import { BOMB_FUSE, BOMB_RADIUS, DISC_RANGE, DISC_SPEED, HERO_R, PUSH_TIME, STAND_WAIT, THROW_RANGE } from '../types'
 import { echoOnTile } from './echo'
-import { PARROT } from './parrot'
-import { stepMagnet } from './magnet'
-import { stepGolemFall } from './bossGolem'
-import { TILE_INFO, isIron } from '../world/tiles'
+import { TILE_INFO } from '../world/tiles'
 import { collectDrop, hitEnemy, hurtHero, rollDrop, type Ctx } from './combat'
 import { breakShards, enemyActive } from './enemies'
 import { cutTile, throwLever, toggleCrystal } from './hero'
 import { cellIndex, cellRect, circleBlocked, circleOnTile, clearFoes, condMet, has, moveCircle, setFlag, solidTile, tileAt, type GateInfo } from './map'
 import { STATS } from './spawn'
 import { nextId, rndRange } from './util'
-import { isTube } from '../world/tubes'
-import { stepAttendants } from './attendants'
-import { stepGifts } from './gifts'
-import { stepSandbags } from './sandbag'
 import { blastPuzzle, hitPuzzle, isWeighed, potSlides, pressedWeights, puzzleInfo, stepPhysics } from './puzzles/index'
 
 export function stepObjects(c: Ctx, dt: number) {
@@ -32,14 +25,9 @@ export function stepObjects(c: Ctx, dt: number) {
   stepDrops(c, dt)
   stepBlocks(c, dt)
   stepPhysics(c, dt)
-  stepMagnet(c, dt)
-  stepGolemFall(c)
   stepPuzzles(c, dt)
   stepStands(c, dt)
   stepNpcs(c, dt)
-  stepAttendants(c, dt)
-  stepGifts(c, dt)
-  stepSandbags(c, dt)
 }
 
 // ---------------------------------------------------------------------------
@@ -53,7 +41,7 @@ function stepBombs(c: Ctx, dt: number) {
     b.t += dt
     if (b.t >= BOMB_FUSE) {
       m.bombs.splice(i, 1)
-      explode(c, b.x, b.y, b.by)
+      explode(c, b.x, b.y)
     }
   }
   for (let i = m.blasts.length - 1; i >= 0; i--) {
@@ -62,8 +50,7 @@ function stepBombs(c: Ctx, dt: number) {
   }
 }
 
-/** `by`: the Parrot's bomb, or its copy's: the copy's never hurts the Parrot, its own only if it is still on it. */
-export function explode(c: Ctx, x: number, y: number, by?: Bomb['by']) {
+export function explode(c: Ctx, x: number, y: number) {
   const s = c.s
   const m = s.map
   m.blasts.push({ id: nextId(s), x, y, t: 0 })
@@ -72,7 +59,6 @@ export function explode(c: Ctx, x: number, y: number, by?: Bomb['by']) {
   s.shake = Math.max(s.shake, 0.35)
   for (const e of m.enemies) {
     if (!enemyActive(c, e)) continue
-    if (e.kind === 'parrot' && by && (by === 'copy' || Math.hypot(e.x - x, e.y - y) >= PARROT.there)) continue
     if (Math.hypot(e.x - x, e.y - y) < BOMB_RADIUS + e.r) {
       if (e.kind === 'zapper') e.stun = Math.max(e.stun, 0.01)
       if (e.kind === 'king') { if (e.ai.mode === 'down') hitEnemy(c, e, 3, x, y, 'bomb') }
@@ -170,9 +156,7 @@ function stepDisc(c: Ctx, dt: number) {
     throwLever(c, tx, ty)
     d.returning = true
   }
-  // (A lumen tube under the hero's own feet is not the disc's to turn: it starts out over it.)
-  const own = isTube(tileAt(m, tx, ty)) && tx === Math.floor(c.s.hero.x) && ty === Math.floor(c.s.hero.y)
-  if (!d.hit.includes(key) && !own && hitPuzzle(c, tx, ty, tileAt(m, tx, ty))) { d.hit.push(key); d.returning = true }
+  if (!d.hit.includes(key) && hitPuzzle(c, tx, ty, tileAt(m, tx, ty))) { d.hit.push(key); d.returning = true }
   for (const q of m.drops) {
     if (!d.carrying.includes(q.id) && Math.hypot(q.x - d.x, q.y - d.y) < 0.5) d.carrying.push(q.id)
   }
@@ -228,8 +212,6 @@ function stepProjectiles(c: Ctx, dt: number) {
   const h = s.hero
   for (let i = m.projectiles.length - 1; i >= 0; i--) {
     const p = m.projectiles[i]!
-    // The Steamhouse's gifts fly by their own rules (`gifts.ts`).
-    if (p.kind === 'gift') continue
     p.t += dt
     p.x += p.vx * dt
     p.y += p.vy * dt
@@ -312,8 +294,8 @@ function stepPuzzles(c: Ctx, dt: number) {
     const tx = idx % m.w
     const ty = Math.floor(idx / m.w)
     const moving = m.moving.some(b => b.tx === tx && b.ty === ty)
-    // (The echo holds a plain plate as a block does, and so does iron come to rest on it.)
-    if (((m.tiles[idx] === 'b' || m.tiles[idx] === 'B' || isIron(m.tiles[idx]!)) && !moving) || echoOnTile(c, tx, ty)) pressed.push(id)
+    // (The echo holds a plain plate as a block does.)
+    if (((m.tiles[idx] === 'b' || m.tiles[idx] === 'B') && !moving) || echoOnTile(c, tx, ty)) pressed.push(id)
   })
   pressed.push(...pressedWeights(c))
   for (const id of pressed) {
@@ -361,7 +343,7 @@ function stepPuzzles(c: Ctx, dt: number) {
 }
 
 /**
- * A warp with a `when` (the Shrine's lid, the Balance's floor): once it holds, the stair its mark names appears, as
+ * A warp with a `when`: once it holds, the stair its mark names appears, as
  * soon as the hero stands on none of its tiles (the tiles to the same place on the same condition open together).
  */
 function stepWaitingWarps(c: Ctx) {

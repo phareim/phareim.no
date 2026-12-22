@@ -1,5 +1,5 @@
-// Neon Shrine's wild monster expansion (`engine/wildFoes.ts`, `render/spritesExpandedFoes.ts`):
-// verifies all 27 new/promoted species simulate cleanly and honour their distinct combat quirks.
+// Neon Shrine's wild monsters (`engine/wildFoes.ts`, `render/spritesExpandedFoes.ts`):
+// verifies every species simulates cleanly and honours its distinct combat quirks.
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './zelda-load.mjs'
@@ -7,17 +7,11 @@ import { load } from './zelda-load.mjs'
 let Z
 before(async () => { Z = await load() })
 
-const WILD_27 = [
-  'crab', 'wisp', 'wraith', 'boar', 'toad', 'glitch', 'coil',
-  'trollkin', 'tusse', 'draug', 'nokk', 'skater',
-  'burstcap', 'puffball', 'burrower', 'stonebird', 'cactus',
-  'mower', 'flamingo', 'mailbox', 'beetle', 'orehopper', 'oremimic',
-  'floater', 'heckler', 'crawler', 'swooper',
-]
+const WILD = ['crab', 'wisp', 'wraith', 'boar', 'toad', 'glitch', 'coil', 'floater']
 
 const inp = (o = {}) => ({ move: { x: 0, y: 0 }, a: false, aPress: false, bPress: false, cycle: false, autoFace: false, ...o })
 
-function testRoom(kind, roomKind = 'interior') {
+function testRoom(kind) {
   const rows = [
     '##############',
     '#............#',
@@ -30,7 +24,7 @@ function testRoom(kind, roomKind = 'interior') {
     '##############',
   ]
   const def = {
-    id: 'wroom', name: 'WROOM', kind: roomKind, track: 'indoor', rows,
+    id: 'wroom', name: 'WROOM', kind: 'interior', track: 'indoor', rows,
     marks: {
       '@': { ent: { t: 'entry', id: 'start', dir: 'right' } },
       z: { ent: { t: 'enemy', kind, dir: 'left' } },
@@ -51,11 +45,10 @@ function testRoom(kind, roomKind = 'interior') {
   return { W, s, ev, go, foe: s.map.enemies[0] }
 }
 
-describe('Wild monster expansion', () => {
-  it('simulates all 27 new and promoted species without throwing', () => {
-    for (const kind of WILD_27) {
-      const side = kind === 'crawler' || kind === 'swooper'
-      const r = testRoom(kind, side ? 'side' : 'interior')
+describe('Wild monsters', () => {
+  it('simulates every species without throwing', () => {
+    for (const kind of WILD) {
+      const r = testRoom(kind)
       assert.equal(r.foe.kind, kind)
       // Step 2 full seconds of live AI.
       r.go(inp(), 120)
@@ -63,7 +56,7 @@ describe('Wild monster expansion', () => {
     }
   })
 
-  it('enforces distinct species combat quirks (phased wraith, front shell, shock coil, underground burrower, ore mimic)', () => {
+  it('enforces distinct species combat quirks (phased wraith, front shell, shock coil)', () => {
     // 1. Phased Wraith ignores the light blade.
     const wr = testRoom('wraith')
     wr.foe.x = wr.s.hero.x + 1.1
@@ -94,17 +87,7 @@ describe('Wild monster expansion', () => {
     cr.go(inp(), 18)
     assert.ok(cr.foe.hp < cr.foe.maxHp, 'flank slash hurts crab')
 
-    // 3. Burrower underground ignores blade; bomb flushes it up.
-    const br = testRoom('burrower')
-    br.foe.x = br.s.hero.x + 1.15
-    br.foe.y = br.s.hero.y
-    br.foe.ai.mode = 'under'
-    br.foe.ai.t = 5
-    br.go(inp({ aPress: true, a: true }))
-    br.go(inp(), 18)
-    assert.equal(br.foe.hp, br.foe.maxHp, 'underground burrower ignores blade')
-
-    // 4. Coil shocks front light blade when charged.
+    // 3. Coil shocks front light blade when charged.
     const cl = testRoom('coil')
     cl.foe.x = cl.s.hero.x + 1.1
     cl.foe.y = cl.s.hero.y
@@ -114,16 +97,5 @@ describe('Wild monster expansion', () => {
     cl.go(inp({ aPress: true, a: true }))
     cl.go(inp(), 18)
     assert.ok(cl.ev.some(e => e.type === 'clank') || cl.s.hero.hp < hHp0, 'charged coil repels light blade')
-
-    // 5. Ore Mimic drops bonus bit5 on death.
-    const om = testRoom('oremimic')
-    om.foe.x = om.s.hero.x + 1.1
-    om.foe.y = om.s.hero.y
-    om.foe.ai.mode = 'chase'
-    om.foe.hp = 1
-    om.go(inp({ aPress: true, a: true }))
-    om.go(inp(), 20)
-    assert.equal(om.foe.dead, true)
-    assert.ok(om.s.map.drops.some(d => d.kind === 'bit5'), 'ore mimic drops bit5 reward')
   })
 })

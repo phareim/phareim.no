@@ -3,28 +3,12 @@
  * `ai.tell` > 0 means "about to attack" and the renderer shows it.
  */
 import type { Enemy, Projectile } from '../types'
-import { DARK_HOUND, HERO_R, TOUGH, roomed } from '../types'
+import { HERO_R, TOUGH, roomed } from '../types'
 import { STATS, spawnEnemy } from './spawn'
 import { stepTrek } from './day'
-import { deepseek, gemini, llama, mistral, mixtral } from './bosses'
-import { orca } from './bossOrca'
-import { blackbox } from './bossBlackBox'
+import { deepseek, gemini, llama, mistral } from './bosses'
 import { roundEcho } from './echo'
-import { tryRefuse } from './refuse'
-import { grok, heapTouch, phi } from './heapFoes'
-import { golem, golemHarmless } from './bossGolem'
-import { parrot, parrotHarmless } from './parrot'
-import { bard } from './bossBard'
-import { hallucinator } from './bossHallucinator'
-import { sycophant } from './bossSycophant'
-import { copilot } from './bossCopilot'
-import { weaver } from './bossWeaver'
-import { falcon } from './bossFalcon'
-import { titan } from './bossTitan'
-import { maximizer } from './bossMaximizer'
 import { stepWildFoe, wildFoeHarmless } from './wildFoes'
-import { lured } from './duck'
-import { examBossHarmless } from './exam'
 import { BIG, type Ctx, hurtHero, hitEnemy, toughOpen } from './combat'
 import { cellRect, lineClear, moveCircle, type MoveMode } from './map'
 import { knockHazard } from './puzzles/index'
@@ -56,7 +40,7 @@ export function stepEnemies(c: Ctx, dt: number) {
   const list = c.s.map.enemies
   for (let i = 0; i < list.length; i++) {
     const e = list[i]!
-    // The renderer's clock for a fallen foe's pop (and the Golem's longer fall).
+    // The renderer's clock for a fallen foe's pop.
     if (e.dead && e.deathT !== undefined && e.deathT < 1.5) e.deathT += dt
     if (!enemyActive(c, e)) continue
     stepEnemy(c, e, dt)
@@ -146,8 +130,6 @@ export function shoot(c: Ctx, e: Enemy, kind: Projectile['kind'], vx: number, vy
 }
 
 export function stepEnemy(c: Ctx, e: Enemy, dt: number) {
-  // Time stands (the examination's third round, `exam.ts` `stillK`): nothing about a foe moves, and none decides.
-  if (dt <= 0) return
   const ai = e.ai
   if (e.flash > 0) e.flash -= dt
   if (e.invuln > 0) e.invuln -= dt
@@ -178,8 +160,6 @@ export function stepEnemy(c: Ctx, e: Enemy, dt: number) {
   }
   if (e.trek && stepTrek(c.w, c.s, e, dt)) { contact(c, e); return }
   if (e.dead) return
-  // THE DUCK: a foe that is looking at it does nothing else, and still hurts whoever walks into it.
-  if (lured(c, e, dt)) { contact(c, e); return }
   ai.t -= dt
   if (ai.tell > 0) ai.tell = Math.max(0, ai.tell - dt)
   switch (e.kind) {
@@ -200,21 +180,6 @@ export function stepEnemy(c: Ctx, e: Enemy, dt: number) {
     case 'mistral': mistral(c, e, dt); break
     case 'deepseek': deepseek(c, e, dt); break
     case 'gemini': gemini(c, e, dt); break
-    case 'mixtral': mixtral(c, e, dt); break
-    case 'parrot': parrot(c, e, dt); break
-    case 'sycophant': sycophant(c, e, dt); break
-    case 'grok': grok(c, e, dt); break
-    case 'phi': phi(c, e, dt); break
-    case 'orca': orca(c, e, dt); break
-    case 'copilot': copilot(c, e, dt); break
-    case 'bard': bard(c, e, dt); break
-    case 'golem': golem(c, e, dt); break
-    case 'weaver': weaver(c, e, dt); break
-    case 'blackbox': blackbox(c, e, dt); break
-    case 'falcon': falcon(c, e, dt); break
-    case 'hallucinator': hallucinator(c, e, dt); break
-    case 'titan': titan(c, e, dt); break
-    case 'maximizer': maximizer(c, e, dt); break
     default: stepWildFoe(c, e, dt); break
   }
   contact(c, e)
@@ -222,21 +187,13 @@ export function stepEnemy(c: Ctx, e: Enemy, dt: number) {
 
 function contact(c: Ctx, e: Enemy) {
   if (e.dead || e.stun > 0) return
-  // The Heap's two hit with their lanes (`heapFoes.ts`).
-  if (e.kind === 'grok' || e.kind === 'phi') { heapTouch(c, e); return }
-  if (e.kind === 'golem' && golemHarmless(e)) return
   if (wildFoeHarmless(e)) return
   const st = STATS[e.kind]
   const h = c.s.hero
   const harmless = (e.kind === 'king' && (e.ai.mode === 'down' || e.ai.mode === 'rise')) ||
     (e.kind === 'mistral' && e.ai.mode === 'down') || (e.kind === 'gemini' && e.ai.mode === 'down') ||
-    (e.kind === 'deepseek' && (e.ai.mode === 'under' || e.ai.mode === 'rise')) || (e.calm && !e.ai.angry) || toughOpen(e) ||
-    (e.kind === 'mixtral' && (e.ai.mode === 'dazed' || e.ai.mode === 'rouse')) || (e.kind === 'parrot' && parrotHarmless(e))
-    || examBossHarmless(e)
-    || e.kind === 'maximizer'
+    (e.kind === 'deepseek' && (e.ai.mode === 'under' || e.ai.mode === 'rise')) || (e.calm && !e.ai.angry) || toughOpen(e)
   if (st.dmg > 0 && !harmless && Math.hypot(h.x - e.x, h.y - e.y) < e.r + HERO_R - 0.05) {
-    // THE NO: a cut at the right moment refuses the blow (`refuse.ts`).
-    if (tryRefuse(c, e)) return
     hurtHero(c, st.dmg, e.x, e.y, e.kind === 'zapper', true)
   }
   if (e.kind === 'king' && e.ai.mode !== 'down') {
@@ -755,31 +712,7 @@ function toughSentry(c: Ctx, e: Enemy, dt: number) {
   if (ai.t <= 0 && heroDist(c, e) < TOUGH.range) { ai.mode = 'tell'; ai.t = TOUGH.tell; ai.tell = TOUGH.tell }
 }
 
-/**
- * A dark hound's aim, taken as its tell begins: the line is fixed on where the hero stands now, to end
- * `TOUGH.houndPast` beyond (a wall ends it sooner), and the lane it will take is kept for the floor (`lx`, `ly`).
- */
-function darkAim(c: Ctx, e: Enemy) {
-  const ai = e.ai
-  const h = c.s.hero
-  aimStrike(c, e, TOUGH.lunge, TOUGH.houndPast)
-  e.dir = toDir(h.x - e.x, h.y - e.y, e.dir)
-  ai.run = ai.t
-  ai.t = ai.tell = DARK_HOUND.tell
-  darkLane(c, e)
-}
-
-/** Where the aimed lunge will end from where the hound stands (a blast may have shoved it). */
-function darkLane(c: Ctx, e: Enemy) {
-  const ai = e.ai
-  const vx = ai.vx as number
-  const vy = ai.vy as number
-  const end = lineEnd(c, e, vx / TOUGH.lunge, vy / TOUGH.lunge, (ai.run as number) * TOUGH.lunge)
-  ai.lx = end.x
-  ai.ly = end.y
-}
-
-/** The tough hound: the hound's prowl and tell, two lunges with a short second tell between, then a long rest. A dark one (`DARK_HOUND`) aims as each tell begins, and both tells are long. */
+/** The tough hound: the hound's prowl and tell, two lunges with a short second tell between, then a long rest. */
 function toughHound(c: Ctx, e: Enemy, dt: number) {
   const ai = e.ai
   const h = c.s.hero
@@ -790,17 +723,11 @@ function toughHound(c: Ctx, e: Enemy, dt: number) {
     ai.mode = 'tell'
     ai.t = TOUGH.retell
     ai.tell = TOUGH.retell
-    if (e.dark) darkAim(c, e)
     c.ev.push({ type: 'bark', x: e.x, y: e.y })
     return
   }
   if (ai.mode === 'tell') {
     ai.tell = Math.max(0, ai.t)
-    if (e.dark) {
-      darkLane(c, e)
-      if (ai.t <= 0) { ai.mode = 'lunge'; ai.t = ai.run as number; ai.tell = 0 }
-      return
-    }
     e.dir = toDir(h.x - e.x, h.y - e.y, e.dir)
     if (ai.t <= 0) { aimStrike(c, e, TOUGH.lunge, TOUGH.houndPast); ai.mode = 'lunge' }
     return
@@ -809,7 +736,6 @@ function toughHound(c: Ctx, e: Enemy, dt: number) {
   // (Born 'idle': its first time up is the one it was spawned with.)
   ai.mode = 'prowl'
   prowl(c, e, dt, TOUGH.houndTell)
-  if (e.dark && (e.ai.mode as string) === 'tell') darkAim(c, e)
 }
 
 /** Lab drone: hovers in a slow figure eight; lined up with the hero it fires a pellet (send it back). */

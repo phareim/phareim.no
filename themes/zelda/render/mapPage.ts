@@ -49,7 +49,7 @@ const UNKNOWN = ['#1b1032', '#2a1d4e'] as const
 
 // ---- what there is to show -----------------------------------------------------------------------------------
 
-export type LegendKind = 'hero' | 'chest' | 'heart' | 'door' | 'pass' | 'pip'
+export type LegendKind = 'hero' | 'chest' | 'heart' | 'door' | 'pass'
 
 /** One thing in the legend: its glyph, then its word (which gives way when room is short) and its tally, if it has one. */
 export interface LegendEntry { kind: LegendKind; word: string; tally: string }
@@ -143,7 +143,6 @@ export function mapPageContent(world: World, s: GameState): PageContent {
   if (t.hearts[1]) legend.push(entry('heart', 'HEARTS', t.hearts))
   if (t.doors) legend.push(entry('door', 'DOORS'))
   if (t.passes) legend.push(entry('pass', 'PASSES'))
-  if (t.sockets[1]) legend.push(entry('pip', 'SIGN', t.sockets))
   return {
     title,
     sub: area,
@@ -293,7 +292,6 @@ export const STUB_SIDE = STUB + 2
 /** The glyph's size in L, ink ring and all. */
 export function legendGlyphSize(kind: LegendKind, iso: boolean): { w: number; h: number } {
   if (kind === 'hero') return { w: iso ? 6 : 5, h: 5 }
-  if (kind === 'pip') return { w: 4, h: 6 }
   return { w: 5, h: 5 }
 }
 
@@ -965,8 +963,7 @@ export function landPicture(world: World, s: GameState, o: { iso: boolean; paper
     const [x, y] = G0.to(tx + 0.5, ty + 0.5)
     return [Math.floor(x / f), Math.floor(y / f)]
   }
-  const seen = (x: number, y: number) => seenTile(s, s.map.id, info.w, x, y)
-  const marks = chartMarks(world, s).filter(m => m.kind !== 'pip' || seen(m.x, m.y))
+  const marks = chartMarks(world, s)
   const view: ChartView = {
     iso: o.iso,
     at,
@@ -994,12 +991,6 @@ export function landPicture(world: World, s: GameState, o: { iso: boolean; paper
     },
     near: () => true,
     rim: () => null,
-    pip(n) {
-      const m = marks.find(q => q.kind === 'pip' && q.n === n)
-      const [x, y] = m ? at(m.x, m.y) : [-9, -9]
-      return [[x - 1, y], [x, y]]
-    },
-    pipArt: MARK_ART.socket,
   }
   const ink = { ink: SKIN.outline, edge: SKIN.cool, hot: SKIN.hot, prize: SKIN.prize, dim: SKIN.dim }
   const tab = (to: string) => { const d = mapDef(world, to); return d ? chartInks(d).tab : SKIN.dim }
@@ -1079,8 +1070,7 @@ export function glyphPicture(kind: LegendKind, iso: boolean): CornerPicture {
   const put = (x: number, y: number, c: string) => B.set(x, y, c)
   // (`P` is cyan in the hero's art and pale in the door's; `W` is the hero's crisp white core.)
   const pal = { ...MARK_INKS, G: SKIN.prize, C: SKIN.cool, K: SKIN.outline, ...(kind === 'hero' ? { P: HERO_BODY, W: HERO_CORE } : {}) }
-  if (kind === 'pip') stampMark(put, MARK_ART.socket, 1, 1, pal, SKIN.outline)
-  else if (kind === 'door') stampMark(put, MARK_ART.door, 1, 1, pal, SKIN.outline)
+  if (kind === 'door') stampMark(put, MARK_ART.door, 1, 1, pal, SKIN.outline)
   else if (kind === 'pass') stampMark(put, MARK_ART.gate, 1, 1, pal, SKIN.outline)
   else stampMark(put, kind === 'hero' ? (iso ? MARK_ART.heroIso : MARK_ART.hero) : kind === 'chest' ? MARK_ART.chest : MARK_ART.heart, 1, 1, pal, SKIN.outline)
   return B

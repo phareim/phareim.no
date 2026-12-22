@@ -14,8 +14,6 @@ import { itemIconName } from './itemIcon'
 import { ARTS, MOVES, type ArtId, type MoveId } from '../types'
 import { artRest, isArt, knowsArt, mastered, moveCount } from '../engine/moves'
 import { PAGE_VEIL } from './mapPage'
-import { drawExamStrip } from './examination'
-import { clipsShown } from './clipHearts'
 
 type G = CanvasRenderingContext2D
 
@@ -211,11 +209,9 @@ export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boo
   const low = h.hp <= 2
   const step = skin.heartStep ?? 9
   const hs = skin.heartScale ?? 1
-  // The hearts that are paper clips for now (`clipHearts.ts`), from the end of the row.
-  const clipped = hearts - clipsShown(s)
   for (let i = 0; i < hearts; i++) {
     const hp = h.hp - i * 2
-    const name = i >= clipped ? 'hud_heart_clip' : hp >= 2 ? 'hud_heart_full' : hp === 1 ? 'hud_heart_half' : 'hud_heart_empty'
+    const name = hp >= 2 ? 'hud_heart_full' : hp === 1 ? 'hud_heart_half' : 'hud_heart_empty'
     const x = 4 + (i % 10) * step
     const y = 4 + Math.floor(i / 10) * step - (low && hp > 0 && Math.floor(time * 4) % 2 === 0 ? 1 : 0)
     if (hs === 1) icon(g, skin, name, x, y)
@@ -233,8 +229,7 @@ export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boo
   counter('hud_bit', inv.bits, 3, skin.ok)
   if (inv.bombBag) counter('hud_bomb', inv.bombs, 2)
   const keys = keyCount(s)
-  // (The examination has no keys: no count of them either.)
-  if (s.map.ring !== 'examination' && (keys > 0 || s.map.ring !== 'shrine' || s.map.id === 'shrine')) counter('hud_key', keys, 1, skin.prize)
+  if (keys > 0 || s.map.ring !== 'shrine' || s.map.id === 'shrine') counter('hud_key', keys, 1, skin.prize)
   if (hasBigKey(s)) { icon(g, skin, 'hud_bigkey', cx, cy); cx += 12 }
 
   // B-item box right of the hearts (touch shows it on the B button instead;
@@ -243,8 +238,6 @@ export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boo
   const jumps = !!world && mapDef(world, s.map.id)?.kind === 'side'
   const box = !touch && (jumps || !!inv.selected)
   const bx = Math.max(4 + Math.min(hearts, 10) * step, cx) + 4
-  // The examination's strip: on the counters' row where there is room beside them, else under them and the item box.
-  if (world) drawExamStrip(g, world, s, vw, cy, box ? bx + 30 : cx - 6, Math.max(cy + 11, box ? 27 : 0), { rule: skin.prize, text: skin.text, pass: skin.ok, outline: skin.outline })
   if (box) {
     skin.panel(g, bx, 3, 22, 22, 'cool')
     const item = itemIconName(s)
@@ -323,10 +316,9 @@ function tallestRows(lines: readonly string[], who: string | null | undefined, p
 }
 
 /**
- * Dialog box: typed text, wrapped, bottom or top depending on the hero. `touch` (the deck showing): CSS px a logical
- * px, and where a question that picks no side (`TalkAsk.noTapSide`) says its answers came to lie: buttons there.
+ * Dialog box: typed text, wrapped, bottom or top depending on the hero.
  */
-export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScreenY: number, keys: HudKeys, time: number, skin: HudSkin = NEON_SKIN, touch?: { css: number; placed(answers: Array<{ x: number; y: number; w: number; h: number }>): void }) {
+export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScreenY: number, keys: HudKeys, time: number, skin: HudSkin = NEON_SKIN) {
   const d = s.dialog
   if (!d) return
   const F = hudFont(skin)
@@ -340,18 +332,14 @@ export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScree
   // An exit's last line asks YES / NO on a row of its own, YES in the left half and NO in the right (touch taps a half).
   const asks = asksChoice(d)
   const textH = wrapped.length * (GLYPH_H + 4)
-  // Answers to be pressed are 44 CSS px tall or more.
-  const press = d.ask?.noTapSide ? touch : undefined
-  const askH = press ? Math.ceil(44 / press.css) : GLYPH_H
-  const h = textH + 14 + (asks ? askH + 8 : 0)
+  const h = textH + 14 + (asks ? GLYPH_H + 8 : 0)
   const x = Math.round((vw - w) / 2)
   const top = heroScreenY > vh * 0.58
   let y = top ? 8 : vh - h - 8
-  // (A question with buttons is tall enough to lie on the hearts in any skin.)
-  if (top && (skin.underHud || press) && s.inv.sword) {
+  if (top && skin.underHud && s.inv.sword) {
     // Under the hearts, the counters and the item box, if the tallest box this talk will show (its plate and a question's row with it) still ends well over the hero's head: the box then stays where it is from line to line.
     const under = 4 + Math.ceil(Math.ceil(s.hero.maxHp / 2) / 10) * 9 + 2 + 9 + 6
-    const reach = tallestRows(d.lines, d.who, !!skin.plate, F, inner, keys) * (GLYPH_H + 4) + 14 + askH + 8 + (skin.plate ? 10 : 0)
+    const reach = tallestRows(d.lines, d.who, !!skin.plate, F, inner, keys) * (GLYPH_H + 4) + 14 + GLYPH_H + 8 + (skin.plate ? 10 : 0)
     if (under + Math.max(h, reach) <= heroScreenY - 26) y = under
   }
   skin.panel(g, x, y, w, h, 'hot')
@@ -377,22 +365,16 @@ export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScree
   if (asks) {
     if (!done) return
     const row = y + 8 + textH + 4
-    const oy = row + Math.floor((askH - GLYPH_H) / 2)
-    const answers = (d.ask?.options ?? ['YES', 'NO']).map((label, i) => {
+    const answers = d.ask?.options ?? ['YES', 'NO']
+    answers.forEach((label, i) => {
       const on = (d.choice ?? 0) === i
       const cx = x + Math.round(w * (i === 0 ? 0.3 : 0.7))
       const tx = Math.round(cx - F.width(label) / 2)
-      // (A button is its word and room for the cursor on either side.)
-      const bw = Math.max(askH, Math.ceil(F.width(label)) + 28)
-      const box = { x: cx - Math.round(bw / 2), y: row, w: bw, h: askH }
-      if (press) skin.panel(g, box.x, box.y, box.w, box.h, on ? 'cool' : 'hot')
-      F.draw(g, label, tx, oy, on ? skin.cool : press ? skin.text : skin.dim, on && skin.shadow ? skin.outline : undefined)
-      if (!on) return box
-      if (skin.pointer) skin.pointer(g, tx - 8, oy, time)
-      else F.draw(g, '>', tx - 8, oy, skin.cool)
-      return box
+      F.draw(g, label, tx, row, on ? skin.cool : skin.dim, on && skin.shadow ? skin.outline : undefined)
+      if (!on) return
+      if (skin.pointer) skin.pointer(g, tx - 8, row, time)
+      else F.draw(g, '>', tx - 8, row, skin.cool)
     })
-    press?.placed(answers)
     return
   }
   if (!done) return

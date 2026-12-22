@@ -99,7 +99,7 @@ const KEPT = {
   'parked-lands': ({ s, again, save }) => {
     const next = copy(Z.toSave(s))
     assert.deepEqual([s.map.id, s.entry.entry], ['wildwood', 'grove'])
-    assert.deepEqual([s.inv.lamp, s.inv.magnet, s.inv.duck, s.inv.echo, s.inv.stomp], [false, false, false, true, true])
+    assert.deepEqual([s.inv.lamp, s.inv.magnet, s.inv.duck, s.inv.echo, s.inv.stomp], [undefined, undefined, undefined, true, true])
     assert.deepEqual(Z.useItems(s), ['hook', 'disc', 'echo', 'hop'], 'B holds what works')
     assert.equal(s.inv.selected, save.inv.selected === 'echo' ? 'echo' : null)
     assert.deepEqual({ ...next.inv, selected: 0 }, { ...copy(Z.toSave({ ...s, inv: again.inv })).inv, selected: 0 }, 'and again')

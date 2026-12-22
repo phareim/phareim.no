@@ -1,11 +1,11 @@
-import type { GameState, IsoLandmark } from '../types'
+import type { GameState } from '../types'
 import { TILE } from '../types'
 import { hash2 } from './tiles'
 import { sprite } from './sheet'
 import type { Item } from './wild'
 
 /** A few deterministic animals close to the camera. Their animation touches only the picture. */
-export function queueWildlife(g: CanvasRenderingContext2D, s: GameState, cx: number, cy: number, time: number, reduced: boolean, night: boolean, items: Item[], landmarks: readonly IsoLandmark[] = []) {
+export function queueWildlife(g: CanvasRenderingContext2D, s: GameState, cx: number, cy: number, time: number, reduced: boolean, night: boolean, items: Item[]) {
   const m = s.map
   const tm = reduced ? 0 : time
   const hx = Math.floor(s.hero.x)
@@ -19,11 +19,6 @@ export function queueWildlife(g: CanvasRenderingContext2D, s: GameState, cx: num
         g.drawImage(c, Math.round(x * TILE - cx - c.width / 2), Math.round(y * TILE - cy - c.height - lift))
       },
     })
-  }
-  if (night) for (const lamp of landmarks) {
-    if (!lamp.art.startsWith('road_lantern_') || Math.abs(lamp.x - hx) > 8 || Math.abs(lamp.y - hy) > 8) continue
-    const clock = tm + hash2(Math.floor(lamp.x), Math.floor(lamp.y), 631) * 13
-    add('moth', lamp.x + Math.sin(clock * 2.9) * 0.26, lamp.y, 12 + Math.cos(clock * 3.4) * 3, reduced ? 0 : Math.floor(clock * 8) % 2)
   }
   for (let y = Math.max(1, hy - 8); y <= Math.min(m.h - 2, hy + 8); y++) {
     for (let x = Math.max(1, hx - 8); x <= Math.min(m.w - 2, hx + 8); x++) {

@@ -40,22 +40,19 @@ test('every critter file is registered, its frames rectangular in its own palett
     }
     for (const v of Object.values(c.pal)) assert.match(v, /^#[0-9a-fA-F]{6}$/, c.id)
   }
-    {
-    for (const c of CRITTERS) {
-      assert.ok((c.maps?.length ?? 0) + (c.realms?.length ?? 0) > 0, c.id)
-      const where = c.maps?.[0] ?? ''
-      const realm = c.maps?.length ? '' : c.realms[0]
-      const kind = c.kinds?.[0] ?? 'overworld'
-      assert.ok([-1, 0.1, 0.25, 1].some(sun => lifeShows(c, where, realm, kind, sun)), c.id)
-    }
-    }
+  for (const c of CRITTERS) {
+    assert.ok(c.maps.length > 0, c.id)
+    const where = c.maps[0]
+    const kind = c.kinds?.[0] ?? 'overworld'
+    assert.ok([-1, 0.1, 0.25, 1].some(sun => lifeShows(c, where, kind, sun)), c.id)
+  }
 })
 
 test('the show-gate keeps dark critters at the stuck dusk and day ones out of it', () => {
   const mk = when => ({ id: 'x', maps: ['overworld'], when, pal: {}, frames: {}, queue() {} })
-  assert.equal(lifeShows(mk('dark'), 'overworld', '', 'overworld', 0.1), true)
-  assert.equal(lifeShows(mk('day'), 'overworld', '', 'overworld', 0.1), false)
-  assert.equal(lifeShows(mk('day'), 'overworld', '', 'overworld', 1), true)
-  assert.equal(lifeShows(mk('always'), 'overworld', '', 'interior', 1), false)
-  assert.equal(lifeShows(mk('always'), 'wildwood', '', 'overworld', 1), false)
+  assert.equal(lifeShows(mk('dark'), 'overworld', 'overworld', 0.1), true)
+  assert.equal(lifeShows(mk('day'), 'overworld', 'overworld', 0.1), false)
+  assert.equal(lifeShows(mk('day'), 'overworld', 'overworld', 1), true)
+  assert.equal(lifeShows(mk('always'), 'overworld', 'interior', 1), false)
+  assert.equal(lifeShows(mk('always'), 'wildwood', 'overworld', 1), false)
 })

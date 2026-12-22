@@ -12,7 +12,7 @@
 // HOOK_RANGE tiles off, landing on the last open tile before it). The hook's range is the engine's own, 8: the chain is
 // 8.35 tiles long, so a target that is the eighth tile counts as reached (at 7 the model calls the Deep Lab's platform
 // a pocket, and the real hook does reach its pillar).
-// Not modelled: puzzles (a push block, a crystal block, iron that moves, a sluice are taken as given way), gates and
+// Not modelled: puzzles (a push block, a crystal block, a sluice are taken as given way), gates and
 // locks (open: the hero has his keys, and what holds him in a room only holds him once), people standing in a way,
 // diagonal hook aims, a block jammed behind him, a room he cannot clear, the side maps (`kind: 'side'`) and the
 // moving things. A pocket the model cannot see (one a puzzle or a lock makes) is not guarded.
@@ -28,7 +28,7 @@ before(async () => { Z = await load() })
 const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
 /** Tiles that look solid and give way to something the hero has, or to a push: floor for the model. */
-const GIVES_WAY = new Set([...'LKR%lBPC¤bμνω▣▤▥▦ψor*D>'])
+const GIVES_WAY = new Set([...'LKR%lBPC¤bμνωψor*D>'])
 const RAMP = { ж: [0, -1], з: [0, 1], и: [1, 0], й: [-1, 0] }
 
 /** The world as a graph of (map, tile, view); returns the nodes, their out-edges and the node he starts on. */
@@ -60,7 +60,6 @@ function graph(W) {
   const passable = (m, i, v) => {
     const t = m.info.base[i]
     if (m.gateTiles.has(i)) return true
-    if (m.info.scenery.has(i)) return false
     if (t === '□') return v !== 0
     if (t === '◇') return v !== 1
     if (GIVES_WAY.has(t)) return true

@@ -16,7 +16,6 @@
 import * as THREE from 'three'
 import type { MapKind } from '../../types'
 import { nightOf, type DayLook } from '../daylight'
-import { MOOD, realmLook } from '../looks'
 import { PAPER_PALETTE } from './paperShader'
 
 export interface PaperSkyState {
@@ -807,19 +806,15 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     // Anchor tightly behind the map's north rim (Z = -0.3), tracking camera focus horizontally with gentle parallax
     outdoorGroup.position.set(state.focusX, 0, -0.3)
 
-    const realm = realmLook(state.mapLook)
-    const mood = realm ? MOOD[realm] : null
 
-    const topHex = state.dayLook?.skyTop ?? (mood ? mood.sky[0] : '#241b5c')
-    const horHex = state.dayLook?.skyHorizon ?? (mood ? mood.sky[1] : '#e87aa0')
+    const topHex = state.dayLook?.skyTop ?? '#241b5c'
+    const horHex = state.dayLook?.skyHorizon ?? '#e87aa0'
     const effectiveHor = night > 0.55 ? '#5c4b7d' : horHex
     const hillBackHex = night > 0.55
       ? '#56335c'
       : sunH > 0.45
         ? '#5b7ea8'
-        : mood
-          ? mood.hazeColor
-          : '#5e3c82'
+        : '#5e3c82'
     const hillFrontHex = night > 0.55
       ? '#342254'
       : sunH > 0.45

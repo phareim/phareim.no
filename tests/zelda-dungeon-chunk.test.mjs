@@ -243,18 +243,14 @@ describe('the dungeons\' chunk', () => {
       // Before: none of the dungeons' pictures, and everything a save can carry out of a dungeon.
       const rows = Object.keys(Z.DUNGEON_SPRITES)
       assert.deepEqual(rows.filter(n => Object.hasOwn(H.SPRITES, n)), [], 'a dungeon\'s picture is on the home page')
-      const items = ['sword', 'bombBag', 'bombs5', 'disc', 'smallKey', 'bigKey', 'heartPiece', 'heartContainer', 'heart', 'bits5', 'bits20', 'bits50', 'prism', 'hook', 'arc', 'bigBag', 'waffle', 'shroom', 'tube', 'walkie', 'hat', 'artHop', 'echo', 'no', 'lamp', 'magnet', 'stomp', 'lens', 'duck', 'weightMeaning', 'weightReasons', 'weightNo', 'weightSurprise', 'weightFingers', 'weightCredit', 'weightSources']
+      const items = ['sword', 'bombBag', 'bombs5', 'disc', 'smallKey', 'bigKey', 'heartPiece', 'heartContainer', 'heart', 'bits5', 'bits20', 'bits50', 'prism', 'hook', 'arc', 'bigBag', 'waffle', 'shroom', 'tube', 'walkie', 'hat', 'artHop', 'echo', 'stomp']
       missing.clear()
       for (const name of [...items.map(H.itemSpriteName), ...H.B_ITEMS.map(t => t.icon)]) H.sprite(name)
-      // The treasures in use in the town: the ITEMS page, the HUD, the lamp and the duck set down.
+      // The treasures in use in the town: the ITEMS page and the HUD.
       const town = H.createGame(H.CORE, { seed: 7 })
-      Object.assign(town.inv, { sword: true, lamp: true, magnet: true, duck: true, echo: true, no: true, stomp: true, lens: true, selected: 'echo' })
-      for (const i of items.filter(n => n.startsWith('weight'))) town.flags[`item:${i}`] = true
+      Object.assign(town.inv, { sword: true, echo: true, stomp: true, selected: 'echo' })
       town.dialog = null
       town.mode = 'play'
-      const at = (dx) => ({ x: town.hero.x + dx, y: town.hero.y })
-      town.lamp = { idx: Math.floor(at(1).y) * town.map.w + Math.floor(at(1).x), dir: 'right', under: '.' }
-      town.duck = { ...town.duck, ...at(-1) }
       draw(town)
       draw(town, { paused: true, menu: 'items' })
       assert.deepEqual([...missing], [], 'seen outside a dungeon, so it belongs on the home page (render/spritesCarried.ts)')

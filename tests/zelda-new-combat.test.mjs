@@ -1,5 +1,5 @@
 // Neon Shrine's expanded hero combat patterns:
-// Heavy Cleave (delayed 3rd hit + shockwave), Parry Riposte (after THE NO refusal or SLIP edge),
+// Heavy Cleave (delayed 3rd hit + shockwave), Parry Riposte (during the SLIP edge),
 // Lance Thrust (roll from full charge), Super Whirl (extended 2-turn spin), Echo Resonance,
 // and Side-View Rising Uppercut (Up + A midair hang boost).
 import { describe, it, before } from 'node:test'
@@ -55,25 +55,11 @@ describe('Hero expanded combat patterns', () => {
     assert.ok(foe.hp < 40, 'cleave damages the foe')
   })
 
-  it('Parry Riposte triggers after THE NO refusal or during SLIP edge', () => {
-    // Case 1: after THE NO refusal (`riposteT > 0`)
-    const r1 = arena({ z: { ent: { t: 'enemy', kind: 'blob' } } })
-    const f1 = r1.s.map.enemies[0]
-    f1.hp = 30
-    f1.x = r1.s.hero.x + 1.15
-    f1.y = r1.s.hero.y
-    r1.s.hero.riposteT = 0.35
-    r1.go(inp({ aPress: true, a: true }))
-    assert.equal(r1.s.hero.swing?.riposte, true, 'riposte triggered from riposteT')
-    assert.ok(r1.ev.some(e => e.type === 'swing' && e.riposte), 'swing event tagged with riposte')
-    r1.go(inp(), 15)
-    assert.ok(f1.hp < 30, 'riposte lands damage')
-
-    // Case 2: during SLIP critical edge (`edge === true`)
-    const r2 = arena({ z: { ent: { t: 'enemy', kind: 'blob' } } })
-    r2.s.hero.edge = true
-    r2.go(inp({ aPress: true, a: true }))
-    assert.equal(r2.s.hero.swing?.riposte, true, 'riposte triggered from SLIP edge')
+  it('Parry Riposte triggers during the SLIP edge', () => {
+    const r = arena({ z: { ent: { t: 'enemy', kind: 'blob' } } })
+    r.s.hero.edge = true
+    r.go(inp({ aPress: true, a: true }))
+    assert.equal(r.s.hero.swing?.riposte, true, 'riposte triggered from SLIP edge')
   })
 
   it('Lance Thrust triggers when rolling from full sword charge and pierces through foes', () => {

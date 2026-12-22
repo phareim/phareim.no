@@ -25,20 +25,7 @@ export function itemSpriteName(item: ItemId): string {
     // The art learned (`engine/moves.ts`): its own icon.
     case 'artHop': return 'item_hop'
     case 'echo': return 'item_echo'
-    case 'no': return 'item_no'
-    case 'lamp': return 'item_lamp'
-    case 'magnet': return 'item_magnet'
     case 'stomp': return 'item_stomp'
-    case 'lens': return 'item_lens'
-    case 'duck': return 'item_duck'
-    // Each Sacred Weight wears its own band.
-    case 'weightMeaning': return 'item_weight_meaning'
-    case 'weightReasons': return 'item_weight_reasons'
-    case 'weightNo': return 'item_weight_no'
-    case 'weightSurprise': return 'item_weight_surprise'
-    case 'weightFingers': return 'item_weight_fingers'
-    case 'weightCredit': return 'item_weight_credit'
-    case 'weightSources': return 'item_weight_sources'
   }
 }
 

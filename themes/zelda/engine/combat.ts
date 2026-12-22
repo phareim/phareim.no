@@ -2,25 +2,11 @@
  * Damage, drops and item grants — the rules every other engine module
  * calls into. `Ctx` bundles what a step needs.
  */
-import type { DropKind, Enemy, EnemyKind, GameEvent, GameState, ItemId, WeightId, World } from '../types'
-import { FALCON, HERO_R, INVULN, KNOCK_SPEED, KNOCK_TIME, MAX_BITS, ORCA, ROLL_IFRAMES, TITAN, TOUGH, WEIGHTS } from '../types'
+import type { DropKind, Enemy, EnemyKind, GameEvent, GameState, ItemId, World } from '../types'
+import { HERO_R, INVULN, KNOCK_SPEED, KNOCK_TIME, MAX_BITS, ROLL_IFRAMES, TOUGH } from '../types'
 import { STATS } from './spawn'
 import { bestiaryKeyOf } from '../kills'
-import { PARROT, parrotStruck } from './parrot'
-import { sycophantHit } from './bossSycophant'
-import { bardOpen, bardRule, bardStruck } from './bossBard'
-import { BOX } from './bossBlackBox'
-import { lampHome } from './lamp'
-import { falconStruck } from './bossFalcon'
-import { titanOpen, titanSees, titanStruck, titanTakes } from './bossTitan'
-import { duckStruck } from './duck'
-import { halluFall, halluMercy, halluOpen, halluRule, halluStruck } from './bossHallucinator'
-import { heapRule, phiOpen } from './heapFoes'
-import { COPILOT, copilotStill } from './bossCopilot'
-import { golemCap, golemFell, golemOpen } from './bossGolem'
-import { maximizerCap, maximizerStruck } from './bossMaximizer'
-import { WILD_KINDS, wildFoeOnKill, wildFoeRule } from './wildFoes'
-import { WEAVER } from './bossWeaver'
+import { WILD_KINDS, wildFoeRule } from './wildFoes'
 import { chance, clamp, nextId, rnd } from './util'
 import { addKeys, cellRect, circleBlocked, mapInfo, setFlag, type MapInfo } from './map'
 import { artOfItem, endMoves, hopDodge, isArt, learnArt, slip } from './moves'
@@ -111,47 +97,14 @@ export function hurtHero(c: Ctx, dmg: number, fromX: number, fromY: number, shoc
 
 /** `echo`: a blow of the echo's blade (`engine/echo.ts`), the blade to every rule of armour. */
 export type HitSource = 'sword' | 'spin' | 'disc' | 'bomb' | 'pot' | 'shot' | 'hook' | 'spit' | 'echo'
-  /** A rolling boulder (`puzzles/`): to every rule but the Titan's cards, an ordinary heavy blow. */
+  /** A rolling boulder (`puzzles/`): an ordinary heavy blow. */
   | 'boulder'
-  /** The storm lamp's beam (`engine/lamp.ts`): a burn that leaves no mercy and no shove. */
-  | 'beam'
   | 'stomp' // the hero coming down hard (`engine/stomp.ts`)
 
 /** Bosses and minibosses: heavy, barely knocked back, longer mercy after a hit. */
-export const BIG = new Set<EnemyKind>(['king', 'knight', 'llama', 'mistral', 'deepseek', 'gemini', 'mixtral', 'parrot'])
-  .add('copilot')
+export const BIG = new Set<EnemyKind>(['king', 'knight', 'llama', 'mistral', 'deepseek', 'gemini'])
 /** The ones whose fall clears the room of its small fry and plays the boss fanfare. */
-const BOSSES = new Set<EnemyKind>(['king', 'knight', 'llama', 'mistral', 'deepseek', 'gemini', 'mixtral', 'parrot'])
-BIG.add('sycophant')
-BOSSES.add('sycophant')
-// The Heap's (`heapFoes.ts`).
-BIG.add('grok')
-BOSSES.add('grok')
-BIG.add('orca')
-BOSSES.add('orca')
-// The Late Show's (`bossWeaver.ts`).
-BIG.add('weaver')
-BOSSES.add('weaver')
-BIG.add('blackbox')
-BOSSES.add('blackbox')
-BIG.add('falcon')
-BOSSES.add('falcon')
-BIG.add('titan')
-BOSSES.add('titan')
-/** The `BIG` ones the storm lamp's beam burns (`engine/lamp.ts`): a boss is left alone unless it is named here. */
-export const LAMP_BURNS = new Set<EnemyKind>(['orca', 'titan'])
-// Act Three's BARD (`bossBard.ts`): heavy, but no boss: the gate it holds shut is its reward.
-BIG.add('bard')
-BIG.add('golem')
-BOSSES.add('golem')
-// Act Three's boss (`bossHallucinator.ts`): three bodies of one kind.
-BIG.add('hallucinator')
-BOSSES.add('hallucinator')
-// The Supply Room's (`bossMaximizer.ts`). The storm lamp's beam is a blow to it, and never stuns it (`lamp.ts`).
-BIG.add('maximizer')
-BOSSES.add('maximizer')
-LAMP_BURNS.add('maximizer')
-/** Every boss except Titan (which blocks repeated BLADE hits via cards) uses short chain mercy so 3-hit combos land. */
+const BOSSES = new Set<EnemyKind>(['king', 'knight', 'llama', 'mistral', 'deepseek', 'gemini'])
 
 /** The blade, whoever holds it: the hero's chain, moves and spin, and the echo's. */
 const blade = (src: HitSource) => src === 'sword' || src === 'spin' || src === 'echo'
@@ -189,33 +142,6 @@ export function bossOpen(e: Enemy): boolean {
     case 'deepseek': return mode === 'up' || mode === 'hauled'
     // A twin on its feet; one that has fallen is out of reach until it gets up.
     case 'gemini': return mode !== 'down'
-    // Dazed against the wall, while this daze still has blows to give.
-    case 'mixtral': return mode === 'dazed' && ((e.ai.took as number | undefined) ?? 0) < TOUGH.take
-    // Thinking, while this thought still has blows to give.
-    case 'parrot': return mode === 'think' && ((e.ai.took as number | undefined) ?? 0) < PARROT.take
-    // Its smile slipped: a gift was refused.
-    case 'sycophant': return mode === 'slip' || mode === 'hung'
-    // Dazed, while this daze still has blows to give.
-    case 'grok': return mode === 'dazed' && ((e.ai.took as number | undefined) ?? 0) < TOUGH.take
-    case 'phi': return phiOpen(e)
-    // The oar planted, off balance after a sweep, or stunned by the lamp, while this opening still has blows to give.
-    case 'orca': return (mode === 'planted' || mode === 'off' || e.stun > 0) && ((e.ai.took as number | undefined) ?? 0) < ORCA.take
-    // Stalled in the road, while this stall still has blows to give.
-    case 'copilot': return mode === 'stall' && ((e.ai.took as number | undefined) ?? 0) < COPILOT.take
-    case 'bard': return bardOpen(e)
-    // Choking on a cart, while this choke still has blows to give.
-    case 'golem': return golemOpen(e)
-    // A hand at rest (its finger, to the stomp), or its yawn while this one still has blows to give.
-    case 'weaver': return mode === 'rest' || (mode === 'yawn' && ((e.ai.took as number | undefined) ?? 0) < WEAVER.take)
-    // All three receivers lit, while this opening still has blows to give.
-    case 'blackbox': return mode === 'open' && ((e.ai.took as number | undefined) ?? 0) < BOX.take
-    // Stuck in the sand, while this opening still has blows to give.
-    case 'falcon': return mode === 'stuck' && ((e.ai.took as number | undefined) ?? 0) < FALCON.take
-    case 'hallucinator': return halluOpen(e)
-    // Leaning on its stamp, or looking at the Duck.
-    case 'titan': return titanOpen(e)
-    // As it asks, while this asking still has blows to give; in part three, open for its one blow.
-    case 'maximizer': return maximizerCap(e) > 0
     default: return false
   }
 }
@@ -234,65 +160,9 @@ export interface HitOpts {
   echo?: boolean
 }
 
-/**
- * The storm lamp's burn (`engine/lamp.ts`, `HitSource` 'beam'): hit points off a foe with no mercy window, no shove, no
- * poise and no reeling, so it never swallows the hero's blows. A foe nothing hurts, and a `BIG` one not in
- * `LAMP_BURNS`, takes none.
- */
-export function burnFoe(c: Ctx, e: Enemy, dmg: number): boolean {
-  if (e.dead || STATS[e.kind].invulnerable || (BIG.has(e.kind) && !LAMP_BURNS.has(e.kind))) return false
-  if (e.kind === 'wraith' && e.ai.mode === 'phase') { e.ai.mode = 'solid'; e.ai.t = 1.6; e.stun = 0.9 }
-  // (Gold means open: a shut PHI takes no burn.)
-  if (e.kind === 'phi' && !phiOpen(e)) { c.ev.push({ type: 'clank', x: e.x, y: e.y, white: true }); return false }
-  // (The Benchmark Titan: open and BEAM not on either card; 1 damage, never stunned, clanks if closed or card-blocked.)
-  if (e.kind === 'titan') {
-    if (!titanOpen(e)) { c.ev.push({ type: 'clank', x: e.x, y: e.y }); return false }
-    const kind = titanTakes(c, e, 'beam')
-    if (!kind) return false
-    const dealt = Math.min(dmg, 1)
-    e.hp -= dealt
-    e.flash = 0.14
-    const killed = e.hp <= 0
-    c.ev.push({ type: 'hit', x: e.x, y: e.y, kind: e.kind, killed })
-    if (killed) killEnemy(c, e)
-    titanStruck(c, e, kind)
-    return true
-  }
-  // (The Maximizer's: only while it is open, inside the opening's cap.)
-  const cap = e.kind === 'maximizer' ? maximizerCap(e) : Infinity
-  if (!cap) { c.ev.push({ type: 'clank', x: e.x, y: e.y }); return false }
-  dmg = Math.min(dmg, cap)
-  if (e.kind === 'maximizer') {
-    // (The beam is one blow an asking: its own count, reset with the asking's.)
-    if (e.ai.mode === 'ask') {
-      const left = 1 - ((e.ai.lampTook as number | undefined) ?? 0)
-      if (left <= 0) return false
-      dmg = Math.min(dmg, left)
-      e.ai.lampTook = ((e.ai.lampTook as number | undefined) ?? 0) + dmg
-    }
-    e.ai.took = ((e.ai.took as number | undefined) ?? 0) + dmg
-  }
-  e.hp -= dmg
-  e.flash = 0.14
-  const killed = e.hp <= 0
-  c.ev.push({ type: 'hit', x: e.x, y: e.y, kind: e.kind, killed })
-  if (killed) killEnemy(c, e)
-  if (e.kind === 'maximizer') maximizerStruck(c, e)
-  return true
-}
-
 /** Apply a hit. Returns true if it connected (damage or stun). */
 export function hitEnemy(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, src: HitSource, opt?: HitOpts): boolean {
-  const landed = hitEnemyAny(c, e, dmg, fromX, fromY, src, opt)
-  // A blow ends a foe's look at the Duck (`duck.ts`).
-  if (landed && e.ai.lure !== undefined) duckStruck(e)
-  return landed
-}
-
-function hitEnemyAny(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, src: HitSource, opt?: HitOpts): boolean {
-  if (src === 'beam') return burnFoe(c, e, dmg)
-  // (The Titan's mercy keeps a new kind off it, not the sight of an old one: a chain's second cut is turned aside.)
-  if (e.dead || ((src === 'echo' ? (e.echoInvuln ?? 0) : e.invuln) > 0 && !(e.kind === 'titan' && titanSees(e, src)))) return false
+  if (e.dead || (src === 'echo' ? (e.echoInvuln ?? 0) : e.invuln) > 0) return false
   if (src === 'echo') opt = { ...opt, echo: true }
   const st = STATS[e.kind]
   if (st.invulnerable) {
@@ -329,7 +199,7 @@ function hitEnemyPlain(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: numb
   if (special !== null) return special
   if (WILD_KINDS.has(e.kind)) {
     const heavy = !!opt?.finisher || !!opt?.crit || (opt?.stop ?? 0) >= 50
-    const rule = wildFoeRule(c, e, src, fromX, fromY, heavy)
+    const rule = wildFoeRule(e, src, fromX, fromY, heavy)
     if (rule === 'ignore') return false
     if (rule === 'clank') {
       c.ev.push({ type: 'clank', x: e.x, y: e.y })
@@ -405,7 +275,7 @@ function hitEnemyPlain(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: numb
 }
 
 /**
- * The new bosses' own rules; null = the ordinary rules apply.
+ * The Wildwood's bosses' own rules; null = the ordinary rules apply.
  * LLAMA: wool turns blades and hooks; its own spit sent back, or a bomb, hurts.
  * MISTRAL: untouchable in the air; the hook drags it down, then anything hurts.
  * DEEPSEEK: under the floor nothing reaches it but the hook, which hauls it up.
@@ -440,131 +310,6 @@ function bossRules(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, 
       c.ev.push({ type: 'clank', x: e.x, y: e.y })
       turned(e, src, 0.15)
       return false
-    // MIXTRAL: bombs, pots and batted shots hurt it at any time; the blade only while the wall has it dazed, and no
-    // more than `TOUGH.take` a daze. Anything else clanks, the disc and the hook with the rest: nothing stuns it.
-    case 'mixtral': {
-      if (src === 'bomb' || src === 'pot' || src === 'shot' || src === 'spit') return damage(c, e, dmg, fromX, fromY, opt)
-      const left = TOUGH.take - ((ai.took as number | undefined) ?? 0)
-      if (blade(src) && ai.mode === 'dazed' && left > 0) return damage(c, e, dmg, fromX, fromY, { ...opt, cap: left })
-      c.ev.push({ type: 'clank', x: e.x, y: e.y })
-      turned(e, src, 0.2)
-      return false
-    }
-    // THE STOCHASTIC PARROT always faces the hero, so a blow from its front half (the hero's side) clanks off its
-    // beak unless it is thinking; then the blade bites from anywhere, `PARROT.take` a thought. The echo's blade at
-    // its back bites at any time and sets it thinking. Bombs and batted shots hurt it as any foe.
-    case 'parrot': {
-      if (src === 'bomb' || src === 'shot' || src === 'spit') return damage(c, e, dmg, fromX, fromY, opt)
-      const h = c.s.hero
-      const open = ai.mode === 'think'
-      const back = (fromX - e.x) * (h.x - e.x) + (fromY - e.y) * (h.y - e.y) < 0
-      // The disc and the hook never hurt it: where they get through, they only touch.
-      if ((src === 'disc' || src === 'hook') && (open || back)) { c.ev.push({ type: 'discHit', x: e.x, y: e.y }); return true }
-      if (src === 'pot' && (open || back)) return damage(c, e, dmg, fromX, fromY, opt)
-      const left = PARROT.take - ((ai.took as number | undefined) ?? 0)
-      if (blade(src) && open && left > 0) return damage(c, e, dmg, fromX, fromY, { ...opt, cap: left })
-      if (src === 'echo' && back && !open) {
-        const hit = damage(c, e, dmg, fromX, fromY, opt)
-        if (!e.dead) parrotStruck(c, e)
-        return hit
-      }
-      c.ev.push({ type: 'clank', x: e.x, y: e.y })
-      turned(e, src, 0.2)
-      return false
-    }
-    // ORCA: bombs and thrown pots hurt it at any time; the blade only while it is open, `ORCA.take` an opening at
-    // most. Anything else clanks, the disc and the hook with the rest: only the lamp stuns it.
-    case 'orca': {
-      if (src === 'bomb' || src === 'pot') return damage(c, e, dmg, fromX, fromY, opt)
-      if (blade(src) && bossOpen(e)) return damage(c, e, dmg, fromX, fromY, { ...opt, cap: ORCA.take - ((ai.took as number | undefined) ?? 0) })
-      c.ev.push({ type: 'clank', x: e.x, y: e.y })
-      turned(e, src, 0.2)
-      return false
-    }
-    case 'sycophant': return sycophantHit(c, e, fromX, fromY, src)
-    // THE BLACK BOX: only while it is open, and `BOX.take` an opening at most, whatever strikes: the blade (the echo is
-    // the blade), a bomb or a thrown pot (`BOX.throwDmg`). Anything else clanks, the disc, the hook and the stomp with
-    // the rest, and nothing stuns it.
-    case 'blackbox': {
-      const thrown = src === 'bomb' || src === 'pot'
-      if ((blade(src) || thrown) && bossOpen(e)) {
-        const hit = damage(c, e, thrown ? BOX.throwDmg : dmg, fromX, fromY, { ...opt, cap: BOX.take - ((ai.took as number | undefined) ?? 0) })
-        ai.hurt = BOX.hurt
-        // Its fall ends the fight: the lamp is back in the hand (the Weight may lie where it stood).
-        if (e.dead) lampHome(c.s)
-        return hit
-      }
-      c.ev.push({ type: 'clank', x: e.x, y: e.y + 1 })
-      turned(e, src, 0.2)
-      return false
-    }
-    // FALCON: stone, except while stuck in the sand: then the blade (`FALCON.take` an opening at most), a thrown pot
-    // and a blast hurt it. The disc and the hook never do.
-    case 'falcon': {
-      const left = FALCON.take - ((ai.took as number | undefined) ?? 0)
-      const open = ai.mode === 'stuck'
-      const heavy = src === 'pot' || src === 'bomb'
-      if (!open || !(heavy || (blade(src) && left > 0))) {
-        c.ev.push({ type: 'clank', x: e.x, y: e.y })
-        turned(e, src, 0.2)
-        return false
-      }
-      if (!damage(c, e, dmg, fromX, fromY, heavy ? opt : { ...opt, cap: left })) return false
-      falconStruck(c, e)
-      return true
-    }
-    // THE BENCHMARK TITAN: open, a kind of blow that is on neither card hurts it, always the same (`bossTitan.ts`).
-    case 'titan': {
-      const kind = titanTakes(c, e, src)
-      if (!kind) return false
-      if (!damage(c, e, TITAN.blow, fromX, fromY, { ...opt, cap: TITAN.blow, knock: 0 })) return false
-      titanStruck(c, e, kind)
-      return true
-    }
-    // GROK and PHI: their own file says what lands (`heapFoes.ts` `heapRule`).
-    case 'grok':
-    case 'phi': {
-      const rule = heapRule(c, e, src)
-      if (rule === null) return null
-      if (rule !== false) return damage(c, e, dmg, fromX, fromY, rule === 'any' ? opt : { ...opt, cap: rule })
-      turned(e, src, 0.2)
-      return false
-    }
-    // BARD: the blade, or a stomp as the blade, while it stands open, so many hit points an opening (`bossBard.ts`).
-    case 'bard': {
-      const cap = bardRule(c, e, blade(src) || src === 'stomp')
-      if (cap === null) { turned(e, src, 0.2); return false }
-      const hit = damage(c, e, dmg, fromX, fromY, { ...opt, cap })
-      bardStruck(e)
-      return hit
-    }
-    // THE SCRAPE GOLEM: the blade in a choke, and nothing else (`bossGolem.ts`). Nothing shoves it off its spot.
-    case 'golem': {
-      const cap = golemCap(e, src)
-      if (!cap) { c.ev.push({ type: 'clank', x: e.x, y: e.y }); turned(e, src, 0.2); return false }
-      const hit = damage(c, e, dmg, fromX, fromY, { ...opt, cap })
-      e.knock = null
-      if (e.dead) golemFell(c, e)
-      return hit
-    }
-    // THE HALLUCINATOR: the blade, on the real body, in the opening; its own file says the rest.
-    case 'hallucinator': {
-      const cap = halluRule(c, e, blade(src))
-      if (cap === null) { halluMercy(e, src === 'echo', opt); return false }
-      const hit = damage(c, e, dmg, fromX, fromY, { ...opt, cap })
-      halluStruck(c, e)
-      return hit
-    }
-    // THE PAPERCLIP MAXIMIZER: any blow while it is open, as much as the opening still allows (never past the part's
-    // floor); at any other time it clanks, with no shove and no mercy time (`bossMaximizer.ts`).
-    case 'maximizer': {
-      // (The echo cuts it only for a hero who is there: from further off than 3.5 tiles its blow clanks.)
-      const cap = src === 'echo' && Math.hypot(c.s.hero.x - e.x, c.s.hero.y - e.y) > 3.5 ? 0 : maximizerCap(e)
-      if (!cap) { c.ev.push({ type: 'clank', x: e.x, y: e.y }); return false }
-      const hit = damage(c, e, dmg, fromX, fromY, { ...opt, cap })
-      maximizerStruck(c, e)
-      return hit
-    }
     case 'deepseek':
       if (ai.mode === 'under' || ai.mode === 'rise') {
         if (src !== 'hook') return false
@@ -581,36 +326,6 @@ function bossRules(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, 
       if (!damage(c, e, dmg, fromX, fromY, opt)) return false
       if ((ai.hits as number) >= 3 && !e.dead) { ai.hits = 0; ai.mode = 'under'; ai.t = 2.2; ai.tell = 0; e.invuln = 1.4 }
       return true
-    // THE UNCANNY WEAVER: a stomp on a resting hand's finger (`bossWeaver.ts` `fingerStruck`), the blade only on its
-    // face as it yawns, `WEAVER.take` a yawn. Anything else clanks.
-    case 'weaver': {
-      const left = WEAVER.take - ((ai.took as number | undefined) ?? 0)
-      const stomped = src === 'stomp' && ai.mode === 'rest'
-      if (!stomped && !(blade(src) && ai.mode === 'yawn' && left > 0)) {
-        c.ev.push({ type: 'clank', x: e.x, y: e.y })
-        turned(e, src, 0.2)
-        return false
-      }
-      const hit = damage(c, e, stomped ? WEAVER.stomp : dmg, fromX, fromY, stomped ? opt : { ...opt, cap: left })
-      e.knock = null
-      return hit
-    }
-    // COPILOT: the stomp bites while it stands still (once a stall), the blade only while it is stalled, `COPILOT.take` a stall.
-    case 'copilot': {
-      const left = COPILOT.take - ((ai.took as number | undefined) ?? 0)
-      // (A second stomp in the same stall rings off.)
-      const stomped = src === 'stomp' && copilotStill(e) && !ai.stomped
-      if (!stomped && !(blade(src) && ai.mode === 'stall' && left > 0)) {
-        c.ev.push({ type: 'clank', x: e.x, y: e.y })
-        turned(e, src, 0.2)
-        return false
-      }
-      const hit = damage(c, e, stomped ? COPILOT.stomp : dmg, fromX, fromY, stomped ? opt : { ...opt, cap: left })
-      if (stomped) ai.stomped = true
-      // (It stands where its cycle puts it: nothing shoves it.)
-      e.knock = null
-      return hit
-    }
     case 'gemini':
       if (ai.mode === 'down') return false
       if (src === 'hook' || src === 'disc') { e.stun = 0.8; c.ev.push({ type: 'discHit', x: e.x, y: e.y }); return true }
@@ -629,7 +344,7 @@ function damage(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, opt
   e.hp -= dealt
   if (opt?.cap !== undefined) e.ai.took = ((e.ai.took as number | undefined) ?? 0) + dealt
   e.flash = 0.14
-  const mercy = e.kind === 'titan' ? 0.45 : opt?.chain ? 0.1 : 0.28
+  const mercy = opt?.chain ? 0.1 : 0.28
   if (opt?.echo) e.echoInvuln = mercy
   else e.invuln = mercy
   const ddx = e.x - fromX
@@ -637,8 +352,7 @@ function damage(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, opt
   const len = Math.hypot(ddx, ddy) || 1
   const dx = ddx / len
   const dy = ddy / len
-  // (ORCA and the Parrot are never shoved: their stencils say where they will be. The Black Box stands on its pedestal.)
-  if (e.kind !== 'king' && e.kind !== 'mistral' && e.kind !== 'gemini' && e.kind !== 'orca' && e.kind !== 'parrot' && e.kind !== 'blackbox') {
+  if (e.kind !== 'king' && e.kind !== 'mistral' && e.kind !== 'gemini') {
     const k = (opt?.knock ?? 1) * (big ? 0.4 : 1)
     e.knock = { vx: dx * 9 * k, vy: dy * 9 * k, t: 0.14 }
   }
@@ -668,7 +382,7 @@ function damage(c: Ctx, e: Enemy, dmg: number, fromX: number, fromY: number, opt
   // Hitstop by weight: a quick hit of the chain, the finisher, a boss, a kill.
   c.ev.push({ type: 'hitStop', ms: killed ? 90 : BOSSES.has(e.kind) ? 60 : opt?.stop ?? 40 })
   if (killed) killEnemy(c, e)
-  else if ((e.kind === 'king' || e.kind === 'mistral' || e.kind === 'deepseek' || e.kind === 'mixtral' || e.kind === 'parrot') && e.hp <= STATS[e.kind].hp / 2 && e.ai.phase !== 2) {
+  else if ((e.kind === 'king' || e.kind === 'mistral' || e.kind === 'deepseek') && e.hp <= STATS[e.kind].hp / 2 && e.ai.phase !== 2) {
     e.ai.phase = 2
     c.ev.push({ type: 'bossPhase', phase: 2 })
     c.ev.push({ type: 'hitStop', ms: 120 })
@@ -698,14 +412,10 @@ export function killEnemy(c: Ctx, e: Enemy) {
   if (e.once) setFlag(c.s, e.once)
   // A reward that waits on this fall and is to lie where it happened.
   for (const p of c.s.map.pickups) if (p.atFall && p.appear && 'flag' in p.appear && p.appear.flag === e.once) Object.assign(p, footing(c, e))
-  // The Hallucinator's other two bodies go with it (heavy ones, which the sweep below leaves).
-  if (e.kind === 'hallucinator') halluFall(c, e)
-  // The Parrot's own bombs go with it.
-  if (e.kind === 'parrot') c.s.map.bombs = c.s.map.bombs.filter(b => !b.by)
   if (BOSSES.has(e.kind)) {
     c.ev.push({ type: 'bossDown', kind: e.kind })
     c.s.shake = 0.6
-    // The room's small fry go with their master (another heavy foe stays: the Echo Barrow's pair of knights).
+    // The room's small fry go with their master (another heavy foe stays).
     for (const o of c.s.map.enemies) if (o !== e && o.cell === e.cell && !o.dead && o.kind !== 'eye' && !BIG.has(o.kind)) { o.dead = true; o.deathT = 0; c.ev.push({ type: 'kill', x: o.x, y: o.y, kind: o.kind }) }
     return
   }
@@ -717,7 +427,6 @@ export function killEnemy(c: Ctx, e: Enemy) {
     return
   }
   if (e.carries === 'smallKey') { spawnDrop(c, e.x, e.y, 'key'); return }
-  wildFoeOnKill(c, e)
   rollDrop(c, e.x, e.y, 0.55)
 }
 
@@ -774,11 +483,6 @@ export function itemText(s: GameState, item: ItemId): string[] {
     case 'smallKey': return ['A SMALL KEY. WALK INTO A LOCKED DOOR TO OPEN IT.']
     // (The Shrine's ring is the one with the King behind its great door.)
     case 'bigKey':
-      if (s.map.ring === 'underglow') return ['THE BIG KEY! IT OPENS THE DOOR AT THE FOOT OF THE HEAP.']
-      if (s.map.ring === 'lateshow') return ['THE LAST REEL! THE BOOTH HAS A SLOT FOR IT.']
-      if (s.map.ring === 'echobarrow') return ['THE BARROW KEY! IT OPENS THE HALL WHERE THE VOICE LIVES.']
-      if (s.map.ring === 'lighthouse') return ['THE LANTERN KEY! IT OPENS THE LAMP ROOM ABOVE.']
-      if (s.map.ring === 'actthree') return ['THE STAGE KEY! IT OPENS THE WAY UP TO THE CABLE.']
       return [s.map.ring === 'shrine' ? 'THE BIG KEY! IT OPENS THE GREAT DOOR TO THE KING.' : 'THE BIG KEY! IT OPENS THE GREAT DOOR HERE.']
     case 'heartPiece': return s.inv.pieces === 0
       ? ['A PIECE OF HEART!', 'THAT MAKES FOUR. YOUR LIFE GREW BY ONE HEART!']
@@ -790,12 +494,7 @@ export function itemText(s: GameState, item: ItemId): string[] {
     case 'bits50': return ['YOU GOT 50 BITS!']
     case 'prism': return ['YOU GOT THE SUN PRISM!', 'THE SKY CAN FINALLY SET. TIME TO GO HOME.']
     case 'echo': return ['YOU GOT THE ECHO!', '{B} LEAVES ONE WHERE YOU STAND. WHEN YOU CUT, IT CUTS.']
-    case 'no': return ['YOU GOT THE NO!', 'A CUT AT THE RIGHT MOMENT REFUSES A BLOW OR AN OFFER.']
-    case 'lamp': return ['YOU GOT THE STORM LAMP!', '{B} SETS IT DOWN WHERE YOU FACE, MOVES IT FROM AFAR, TAKES IT UP FROM BESIDE.']
-    case 'magnet': return ['YOU GOT THE MAGNET!', '{B} LATCHES METAL. LOOSE COMES TO YOU. BOLTED TAKES YOU. A CART RIDES ITS RAIL.', '{CYCLE} SWAPS BETWEEN YOUR ITEMS.']
     case 'stomp': return ['YOU GOT THE STOMP!', 'SEEN FROM THE SIDE, {A} IN THE AIR COMES DOWN HARD.']
-    case 'duck': return ['YOU GOT THE DUCK!', '{B} SETS IT DOWN. FOES LOOK AT IT. IT FLOATS.']
-    case 'lens': return ['YOU GOT THE LENS!', 'STAND STILL A MOMENT. WHAT IS FALSE FADES.']
     case 'hook': return ['YOU GOT THE GRAPPLING HOOK!', 'PRESS {B} TO FIRE IT. IT BITES INTO POSTS, PILLARS, LAMPS AND CHESTS, AND REELS YOU OVER PITS AND WATER.', '{CYCLE} SWAPS BETWEEN YOUR ITEMS.']
     case 'arc': return ['YOU GOT THE ARC BLADE!', "PROJECT HORIZON'S LAST PROTOTYPE. IT HITS TWICE AS HARD AND CUTS THROUGH STATIC VINES."]
     case 'bigBag': return ['A BIGGER BOMB BAG! YOU CAN CARRY 20 BOMBS NOW.']
@@ -807,15 +506,7 @@ export function itemText(s: GameState, item: ItemId): string[] {
     case 'walkie': return ['A WALKIE-TALKIE. A STICKER ON THE BACK SAYS: PROPERTY OF TOBY. OVER.']
     case 'hat': return ['AN ENORMOUS GREEN FELT HAT. IT SMELLS OF MOSS AND BROWN CHEESE.']
     case 'artHop': return ['YOU LEARNED HOP!', 'PRESS {B} TO HOP CLEAR OF A FOE, STILL FACING IT. NO BLOW REACHES YOU IN THE AIR.', 'PRESS {A} IN THE HOP AND YOU SPRING BACK IN WITH A CUT. THE CHAIN OF CUTS GOES ON THROUGH IT.', 'THE HOP SITS ON {B} WITH YOUR ITEMS: {CYCLE} SWAPS.']
-    case 'weightMeaning': case 'weightReasons': case 'weightNo': case 'weightSurprise':
-    case 'weightFingers': case 'weightCredit': case 'weightSources': return weightText(item)
   }
-}
-
-function weightText(id: WeightId): string[] {
-  const { word } = WEIGHTS.find(w => w.id === id)!
-  const end = id === 'weightNo' ? 'IT IS THE SMALLEST. IT IS THE HEAVIEST.' : 'IT IS HEAVIER THAN IT LOOKS.'
-  return ['YOU GOT A SACRED WEIGHT!', `IT IS STAMPED ${word}. ${end}`]
 }
 
 /** Apply an item to the inventory (no presentation). */
@@ -842,20 +533,10 @@ export function grant(s: GameState, item: ItemId) {
     case 'hook': inv.hook = true; inv.selected = 'hook'; break
     case 'arc': inv.arc = true; inv.sword = true; break
     case 'echo': inv.echo = true; inv.selected = 'echo'; break
-    case 'lamp': inv.lamp = true; break
-    case 'magnet': inv.magnet = true; break
-    case 'duck': inv.duck = true; break
     case 'stomp': inv.stomp = true; break
-    // THE LENS is held by its flag alone (`engine/lens.ts`).
-    case 'lens': break
     case 'bigBag': inv.bigBag = true; inv.bombBag = true; inv.bombs = 20; if (!inv.selected) inv.selected = 'bombs'; break
     case 'shroom': inv.shrooms = Math.min(3, inv.shrooms + 1); break
     case 'waffle': case 'tube': case 'walkie': case 'hat': break
-    // THE NO is held by its flag alone (`engine/refuse.ts`).
-    case 'no': break
-    // A Sacred Weight is held by its flag alone (`hasWeight`).
-    case 'weightMeaning': case 'weightReasons': case 'weightNo': case 'weightSurprise':
-    case 'weightFingers': case 'weightCredit': case 'weightSources': break
     case 'artHop': learnArt(s, artOfItem(item)!); break
   }
   setFlag(s, `item:${item}`)

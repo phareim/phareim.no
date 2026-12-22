@@ -9,9 +9,7 @@
  * Design: DESIGN.md next to this file; status and checks: docs/games/neon-shrine.md.
  */
 
-import type { FrontierNpcLook } from './render/frontierSprites'
 import type { SideHero } from './engine/side'
-import type { Lens } from './engine/lens'
 
 // ---------------------------------------------------------------------------
 // Basics
@@ -135,8 +133,6 @@ export const TEMPEST = { turns: 2, dmg: 1, reach: 1.5 }
 export const CLEAVE_WINDOW = 0.14
 export const CLEAVE_ARC = Math.PI * 1.35
 export const CLEAVE_RING = 1.35
-/** Parry Riposte: pressing A within RIPOSTE_WINDOW of a THE NO refusal unleashes a rapid golden counter-cut. */
-export const RIPOSTE_WINDOW = 0.45
 /** Overcharge Super Whirl: holding A past SUPER_CHARGE_TIME upgrades WHIRL into a 2-turn wide double spin. */
 export const SUPER_CHARGE_TIME = 1.15
 /** A press of A this long after a back flip or a wall spring lands still launches the comet (s). */
@@ -238,7 +234,6 @@ export type TileChar =
   | '~' // water (solid to walkers, projectiles fly over)
   | '=' // bridge (walkable)
   | 'o' // pot (solid, liftable, may hide a drop)
-  | 'ô' // a hollow pot (the Examination): weighs nothing, slows no one, and shatters on a weighed tile
   | 'r' // rock (solid, liftable)
   | 'R' // cracked boulder (solid, bombs break it for good)
   | '%' // cracked wall (solid, bombs open it for good)
@@ -310,27 +305,10 @@ export type TileChar =
   | 'ω' // sluice water (water while its sluice group is full)
   | 'ψ' // drained sluice floor (walkable while its sluice group is drained)
   | 'ξ' // valve wheel (solid; a hit opens or shuts its mark's sluice flag)
-  // The Lighthouse (`world/lighthouse.ts`)
-  | 'Φ' // the storm lamp set down (solid, projectiles and sight pass; `GameState.lamp` remembers the floor under it)
-  | 'Ξ' // the Black Box's pedestal (solid, projectiles and sight pass; stops walkers and beams)
-  // Lumen tubes (Relight the Sign: `engine/puzzles/tubes.ts`, `world/tubes.ts`). Walkable glass tubes in the ground,
-  // drawn as the box chars look; a blade, the disc or A turns a light one a quarter clockwise, a double one is bolted.
-  | '╵' | '╶' | '╷' | '╴' // a capped end, open north / east / south / west
-  | '│' | '─' | '┌' | '┐' | '└' | '┘' | '├' | '┤' | '┬' | '┴' | '┼'
-  | '║' | '═' | '╔' | '╗' | '╚' | '╝' | '╠' | '╣' | '╦' | '╩' | '╬'
-  | 'Θ' // a lumen tap (solid): the gas comes out of it into any tube that opens onto it
-  | 'Λ' // a socket (solid): the line up the hill to one letter; gas reaching it with no end left open lights it
   // The side view (`engine/side.ts`; maps of kind 'side', whose rows run down the room)
   | 'Ħ' // a ladder
   | '¯' // a platform: landed on from above, passed from below, dropped through by pushing down
-  // The Magnet's iron (`engine/magnet.ts`; THE HEAP): resting iron is a tile
-  | '▣' // an iron crate: loose (the Magnet pulls it to the hero)
-  | '▤' // scrap: loose
-  | '▥' // a striped cart: railed (it moves along its rail only)
-  | '▦' // a cart: railed
-  | '▧' // a bolt: metal fixed in the stone (the Magnet takes the hero to it)
   | '▲' // a spring pad, flush with the floor: ground to stand on; only a stomp springs it (`engine/stomp.ts`)
-  | '▩' // a pile of paper clips (the Supply Room, laid by its boss, never saved): walkers and lanes stop, shots pass
 
 // ---------------------------------------------------------------------------
 // Items
@@ -361,33 +339,8 @@ export type ItemId =
   | 'hat' // the troll's hat
   // The art (`engine/moves.ts`), for the B button
   | 'artHop' // the Keeper
-  | 'echo' // THE ECHO, the Echo Barrow's treasure: B leaves one (`engine/echo.ts`)
-  | 'no' // THE NO, the Steamhouse's treasure: a cut at the right moment refuses a blow (`engine/refuse.ts`); no slot, held by its flag
-  | 'lamp' // THE STORM LAMP, the Lighthouse's treasure: B sets it down, shining the way you face (`engine/lamp.ts`)
-  | 'magnet' // THE MAGNET, the Heap's treasure: B latches metal (`engine/magnet.ts`)
-  // The seven Sacred Weights (`WEIGHTS`, docs/worlds/sacred-weights.md): one a land's dungeon
-  | WeightId
-  | 'stomp' // THE STOMP, the Late Show's treasure: A in the air of a side map comes down hard (`engine/stomp.ts`)
-  | 'lens' // THE LENS, Act Three's treasure: standing still shows what is false (`engine/lens.ts`); no slot, held by its flag
-  | 'duck' // THE DUCK, the Examination's treasure: B sets it down (`engine/duck.ts`)
-
-export type WeightId =
-  | 'weightMeaning' | 'weightReasons' | 'weightNo' | 'weightSurprise'
-  | 'weightFingers' | 'weightCredit' | 'weightSources'
-
-/**
- * The Sacred Weights: each is stamped with `word` and belongs to the land `land` (a map id). Holding one is the flag
- * `item:<id>` every grant sets, and nothing else: no inventory field (`engine/map.ts` `hasWeight`, `weightCount`).
- */
-export const WEIGHTS: ReadonlyArray<{ id: WeightId; word: string; land: string }> = [
-  { id: 'weightMeaning', word: 'MEANING', land: 'seterfell' },
-  { id: 'weightReasons', word: 'REASONS', land: 'yulefjord' },
-  { id: 'weightNo', word: 'NO', land: 'sporelight' },
-  { id: 'weightSurprise', word: 'SURPRISE', land: 'stillsand' },
-  { id: 'weightFingers', word: 'FINGERS', land: 'rerun' },
-  { id: 'weightCredit', word: 'CREDIT', land: 'lumenby' },
-  { id: 'weightSources', word: 'SOURCES', land: 'fogstage' },
-]
+  | 'echo' // THE ECHO: B leaves one (`engine/echo.ts`)
+  | 'stomp' // THE STOMP: A in the air of a side map comes down hard (`engine/stomp.ts`)
 
 /** What B can hold: a thing (`B_ITEMS`) or an art (`ARTS`). */
 export type UseItem = ToolId | ArtId
@@ -436,116 +389,6 @@ export interface TerrainDef {
 
 /** Seconds a room with pot stands holds no pot before its stands get theirs back. */
 export const STAND_WAIT = 1.2
-/**
- * MIXTRAL (`engine/bosses.ts`): it walks at `stalk` tiles/s to get the hero in line (within `line` tiles of a lane's
- * middle), tells `tell` s (`tell2` at half its hit points) with the lane on the floor, and charges at `charge` tiles/s
- * to the wall (at half, twice, turning once between). The wall dazes it `dazed` s: open, and the blade takes `TOUGH.take`
- * at most. It rouses for `rouse` s, harmless, and walks `rest` s before it may tell again.
- */
-export const MIXTRAL = { stalk: 1.8, line: 0.8, tell: 0.7, tell2: 0.5, charge: 9, dazed: 2.2, rouse: 0.5, rest: 1.1 } as const
-/**
- * ORCA (`engine/bossOrca.ts`). Between moves it rows at `row` tiles/s for `idle` s, keeping `keep` tiles off the hero and
- * coming into line with him: for `patience` s it holds a drag until the hero is near its line, and it never drags with
- * less than `dragLeast` tiles clear (cover in the way, it rows round it, looking again every `look` s) unless it has
- * waited three times as long.
- * Further off than `near` it DRAGS: a lane `dragW` wide and up to `dragLen` long from its middle (`dragTell` s), down
- * which it dashes at `dragSpeed` tiles/s till its bow reaches the lane's end; the oar planted, it is open `planted` s.
- * Nearer, it SWEEPS: a box `sweepW` wide from `sweepFrom` to `sweepTo` tiles ahead of its middle (two tiles beyond its
- * bow, `sweepTell` s), the oar swinging `swing` s; a hero still within `again` tiles then is swept at once more (told as the
- * first); then it is off balance, open `offBalance` s. A blow of either takes
- * `dmg` half hearts, once. Open (planted, off balance, or stunned by the lamp) the blade takes `take` hit points at most.
- */
-export const ORCA = {
-  row: 1.2, keep: 3.5, idle: 0.9, near: 2.6, patience: 1.2, dragLeast: 1.8, look: 0.4,
-  dragTell: 0.8, dragLen: 5, dragW: 2, dragSpeed: 10, planted: 2.2,
-  sweepTell: 0.7, sweepW: 3, sweepFrom: -0.2, sweepTo: 2.9, swing: 0.25, offBalance: 1.6, again: 2.7,
-  dmg: 2, take: 5,
-} as const
-/**
- * THE DARK HOUND (a tough hound whose mark says `dark`): its lunge is aimed when the tell begins, the tell is `tell` s
- * (the second one too), and the lane it will take, `w` tiles wide, lies on the floor all that while. Its body shows only
- * in the storm lamp's beam, in a lit room, or within `near` tiles of the lamp; else two eyes.
- */
-export const DARK_HOUND = { tell: 0.7, w: 2, near: 0.9 } as const
-
-/**
- * THE EXAMINATION (`engine/exam.ts`): `hold` s the hero stands on a pad at no more than `still` tiles/s before it
- * latches; the score card plays `card` s.
- */
-export const EXAM = { hold: 0.35, still: 1, card: 2.2 } as const
-/**
- * TIME MOVES (`CellDef.round.rule` 'still', `engine/exam.ts`): the world's share of the hero's clock eases to 1 at
- * `up` a second while the hero does something (the stick past `on`, and still so until it falls under `off`; or a
- * move under way) and to 0 at `down` a second while the hero does not. Under `pale` the room shows that it waits.
- */
-export const STILL = { up: 20, down: 12, on: 0.2, off: 0.1, pale: 0.5 } as const
-/**
- * THE DUCK (`engine/duck.ts`): B within `take` tiles of it takes it up. A foe within `sight` tiles with a clear line
- * walks up to `near` of it at `speed` tiles/s and looks for `look` s, then is bored of it for `bored` s; a blow ends
- * the look, and it has `struck` s before it may look again.
- */
-export const DUCK = { take: 1.2, sight: 7, near: 1.4, speed: 2.2, look: 8, bored: 4, struck: 3 } as const
-/**
- * FALCON (`engine/bossFalcon.ts`). It rests on its perch `perch` s, circles `fly` s at `flySpeed` tiles/s, hovers
- * `tell` s (`tell2` with half its hit points gone) while its dive is stencilled, a lane `lane` wide to a ring of `ring`
- * tiles, dives it at `dive` tiles/s, and is stuck `stuck` s (`stare` s if it dived at the Duck), then rises `rise` s before it
- * flies. With half gone it
- * dives twice, the second aim taken `again` s after the first lands. Only stuck is it open: the blade takes `take` hit
- * points an opening at most. `dmg`: half hearts for its touch, its lane and its ring.
- */
-export const FALCON = { perch: 1.6, fly: 2.4, flySpeed: 4, tell: 0.9, tell2: 0.65, lane: 0.5, ring: 1.1, dive: 12, stuck: 2.4, stare: 3.6, rise: 0.4, again: 0.5, take: 6, blind: 0.3, dmg: 2 } as const
-/**
- * THE BENCHMARK TITAN (`engine/bossTitan.ts`). It walks `walk` s at `speed` tiles/s and stops `keep` tiles off, holds
- * its stamp up `tell` s (`tell2` at half) over a square of `stamp` tiles, brings it down (`slam` s; at half the second
- * square `second` s after the first) and rests `rest` s (`rest2`), open. At `half` hit points or fewer: the band. The
- * Duck within `sight` turns its head for `look` s, then not again for `again` s. A blow of a new kind takes `blow`;
- * `flip` and `flash`: the cards' turn, and the pink of a blow turned aside.
- */
-export const TITAN = { walk: 2.2, speed: 1.5, keep: 4, tell: 0.9, tell2: 0.8, slam: 0.25, second: 0.35, rest: 3, rest2: 2.6, stamp: 3, half: 7, sight: 9, look: 3, again: 8, blow: 3, flip: 0.3, flash: 0.35 } as const
-export type RoundId = 'r1' | 'r2' | 'r3' | 'r4'
-/** What a pane on the floor shows. A cactus is worth marks; any other picture takes them. */
-export type PadPic = 'cactus' | 'palm' | 'stone' | 'cloud' | 'bones'
-/** A camera room that is a round of an examination (`CellDef.round`). */
-export interface RoundDef {
-  id: RoundId
-  /** The entry just inside its door: the continue point on coming in, and where a resit begins. */
-  entry: string
-  /** The marks that pass, and all there are. */
-  pass: number
-  max: number
-  /** 'noBlade': no move of the blade starts. 'still': time waits for the hero. */
-  rule?: 'noBlade' | 'still'
-  /** What each fallen foe of the room is worth. */
-  foeWorth?: number
-  /** Marks lost for each heart (`hurt`) and for each hollow pot broken on a weighed tile (`shatter`). */
-  penalty?: { hurt?: number; shatter?: number }
-}
-/** The score card, as a round ended: `t` seconds of it played. */
-export interface ExamCard { id: RoundId; entry: string; cell: number; marks: number; pass: number; max: number; passed: boolean; /** A failed resit: the pass stands. */ resit?: boolean; t: number }
-/** The round under way, or just over (never saved: the flags `exam.<id>` and `exam.<id>.full` are what lasts). */
-export interface ExamState {
-  id: RoundId
-  cell: number
-  /** The rule in force; gone when the round is over. */
-  rule?: RoundDef['rule']
-  marks: number
-  /** Pads latched, by id, and the seconds the hero has stood on each of the others. */
-  got: string[]
-  hold: Record<string, number>
-  /** Half hearts lost, and the tiles a hollow pot broke on. */
-  lost: number
-  shattered: number[]
-  card: null | ExamCard
-  over: boolean
-  /** How fast the world runs, 0 to 1 (a room where time waits). */
-  k: number
-  /** Time waits: is the stick held (with its two thresholds), and the seconds the world has stood quite still. */
-  moving?: boolean
-  stood?: number
-  /** The hero's hit points at the last step. */
-  hp: number
-}
-
 // ---------------------------------------------------------------------------
 // Authored world
 // ---------------------------------------------------------------------------
@@ -578,25 +421,8 @@ export type EnemyKind =
   | 'mistral' // boss: the cold wind; hook it down, then strike
   | 'deepseek' // miniboss: swims under the floor, surfaces to bite; the hook drags it up
   | 'gemini' // boss: one of the twins; both must fall close together
-  | 'mixtral' // miniboss: stencils a lane and charges down it; open only while dazed against the wall
-  | 'parrot' // boss: recites the hero's moves back, stencilled; open while it thinks, and to the echo at its back
-  | 'sycophant' // boss: never attacks; refused, its smile slips and the blade bites (`engine/bossSycophant.ts`)
-  | 'grok' // miniboss: rolls down a stencilled lane; open only while a wall or iron has it dazed
-  | 'phi' // miniboss, five in a room: darts down a lane and rests; open resting, and pulled by the Magnet
-  | 'orca' // miniboss (the Lighthouse): drags and sweeps behind a stencil; open while its oar is planted, or stunned by the lamp
-  | 'copilot' // miniboss: the Road's wagon, run on the screen's own coordinates (`engine/bossCopilot.ts`)
-  | 'bard' // miniboss, side maps: hides as a piece of the set, steps out as it; open after its blow (`engine/bossBard.ts`)
-  | 'golem' // boss: pulls the loose things in and eats them; open only while a cart it swallowed chokes it
-  | 'weaver' // boss (the Late Show): draws hands; a stomp on a gold finger puts one right (`engine/bossWeaver.ts`)
-  | 'blackbox' // boss (the Lighthouse): never moves; a lamp's beam comes out of another face, and its three receivers open it
-  | 'falcon' // miniboss (the Examination): circles, stencils a dive and takes it; open only while stuck in the sand
-  | 'hallucinator' // boss, side maps: three bodies, one real; open at the bow's gold rail (`engine/bossHallucinator.ts`)
-  | 'titan' // boss (the Examination): stamps squares and leans on its stamp; open, it is hurt only by a kind of blow not on its two cards
-  | 'maximizer' // boss (the Supply Room): never moves; its harm is on the floor, open while it asks (`engine/bossMaximizer.ts`)
-  // Expanded wild & frontier biome species (`engine/wildFoes.ts`)
-  | 'crab' | 'wisp' | 'wraith' | 'boar' | 'toad' | 'glitch' | 'coil' | 'trollkin' | 'tusse'
-  | 'skater' | 'burstcap' | 'puffball' | 'burrower' | 'oremimic' | 'floater' | 'heckler' | 'crawler' | 'swooper'
-  | 'draug' | 'nokk' | 'stonebird' | 'cactus' | 'mower' | 'flamingo' | 'mailbox' | 'beetle' | 'orehopper'
+  // The wild ones (`engine/wildFoes.ts`)
+  | 'crab' | 'wisp' | 'wraith' | 'boar' | 'toad' | 'glitch' | 'coil' | 'floater'
 
 /**
  * The two sides of the view rule (`engine/map.ts`, `blockUp`): 'flat' every view of the classic drawing engine (the
@@ -635,15 +461,6 @@ export interface TalkBranch {
 export interface TalkAsk {
   options: [string, string]
   replies: [string[], string[]]
-  /** What closing each reply does (one per answer): the Steamhouse's YES starts the bath (`engine/attendants.ts`). */
-  after?: [Dialog['after'], Dialog['after']]
-  /**
-   * A tap picks no side. A click or a key confirms the cursor (which starts on the first option); a touch chooses the
-   * answer it lands on, each drawn as a button, and does nothing anywhere else. The attendants' offer.
-   */
-  noTapSide?: true
-  /** A flag per answer, set as its reply closes: THE PAPERCLIP MAXIMIZER's brain reads which was said. */
-  set?: [string, string]
 }
 
 /** Entity placed by a marker char in the rows. */
@@ -654,22 +471,10 @@ export type EntDef =
     calm?: boolean
     /** A tough foe (`TOUGH`): a sentry or a hound only, never a calm one (`validate.ts`). */
     tough?: boolean
-    /** A dark hound (`DARK_HOUND`): a tough hound only (`validate.ts`). */
-    dark?: boolean
     /** Seconds before its first prowl step (default 0.4, set when its room is entered). */
     first?: number
   }
-  | {
-    t: 'chest'; id: string; item: ItemId; big?: boolean; appear?: Cond
-    /** Not there until the glass (THE LENS) has shown it; then a chest like any other for the visit. */
-    hidden?: true
-  }
-  /** A painted thing (side maps): it only looks like one. Its own tile (air, or a wall's) says what it is. */
-  | { t: 'lie'; as: 'ledge' | 'door' | 'chest' }
-  /** On a platform's tile (side maps): a ledge that is not there until the glass has shown it, then for the visit. */
-  | { t: 'veil' }
-  /** Side maps: a bag on a rope, this tile its tip, 2 tiles wide, falling on a clock (`engine/sandbag.ts`). */
-  | { t: 'sandbag'; period?: number; phase?: number }
+  | { t: 'chest'; id: string; item: ItemId; big?: boolean; appear?: Cond }
   /** Lies on the floor, one-time. `atFall`: it appears where the foe whose `once` flag it waits on fell. */
   | { t: 'item'; id: string; item: ItemId; appear?: Cond; atFall?: boolean }
   | {
@@ -678,11 +483,9 @@ export type EntDef =
     hide?: Cond
     /** Joins the hero as a follower once `hide` holds after a talk (Luna). */
     join?: boolean
-    /** An attendant of the Steamhouse (`engine/attendants.ts`): offers, never hunts. `ring`: tiles (default 2.5). */
-    attend?: { mode: 'ask' | 'throw'; ring?: number; stock?: { n: number; set: string } }
   }
   /** Read facing it (tile 'S'); `alt` is read instead while its condition holds. */
-  | { t: 'sign'; lines: string[]; alt?: { when: Cond; lines: string[] }; /** The Steamhouse's rack of hooks: A takes the robe off. */ robe?: true }
+  | { t: 'sign'; lines: string[]; alt?: { when: Cond; lines: string[] } }
   | { t: 'shop'; id: string; item: ItemId; price: number; once?: boolean }
   | { t: 'plate'; id: string }
   | { t: 'entry'; id: string; dir?: Dir } // an entry point at the marker's tile centre
@@ -698,32 +501,18 @@ export type EntDef =
   | { t: 'gate'; trap: true; open?: never; latch?: never }
   /** A pot stand (tile 'o'): once its room holds no pot at all, every stand of the room gets one back (`STAND_WAIT`). */
   | { t: 'stand' }
-  /** A rail (a floor tile): this tile and the `len - 1` after it along `dir`. A cart or striped cart moves along it only. */
-  | { t: 'rail'; len: number; dir: 'right' | 'down' }
-  /** A pad (floor): the Magnet's stencil on the floor, facing `dir`. A hint for the eye; the engine never reads it. */
-  | { t: 'ironpad'; dir: Dir }
-  /** A pot stand of its own (tile 'o' or 'r'): `wait` s after its pot went, it gets one back (`engine/exam.ts`). */
-  | { t: 'stand'; wait: number }
-  /**
-   * A pad on the floor of a round's room (`engine/exam.ts`), `size` tiles square from its tile. Standing on it
-   * `hold` s latches it for `worth` marks (a cactus 2, any other picture -2); with `when`, it latches as soon as
-   * that holds. A `handin` pad is no mark: it ends the round.
-   */
-  | { t: 'pad'; id?: string; worth?: number; size?: 1 | 2; hold?: number; when?: Cond; pic?: PadPic; handin?: true }
   | { t: 'glyph'; ch: string } // a letter stone (tile '{')
   | { t: 'lever'; flag: string } // a lever or breaker (tile '}'): a hit sets `flag` for good
   // Physical puzzles (`engine/puzzles/`): each also works unmarked with defaults, see world/puzzles.ts
   | { t: 'emitter'; dir: Dir; when?: Cond } // a beam emitter (tile 'β'), shining along `dir` while `when` holds
   | { t: 'receiver'; flag: string } // a beam receiver (tile 'ρ'): lit, it sets `flag` for good
   | { t: 'boulder'; dir: Dir; flag?: string } // a boulder (tile 'κ') that rolls along `dir` once `flag` is set
-  // sluice tiles ('ω' / 'ψ'): full while `flag` is unset (set, with `invert`). `float`: a plate of that id on the
-  // water, held while it is full by what floats there (the Duck: `engine/duck.ts`).
-  | { t: 'sluice'; flag: string; invert?: boolean; float?: string }
+  // sluice tiles ('ω' / 'ψ'): full while `flag` is unset (set, with `invert`)
+  | { t: 'sluice'; flag: string; invert?: boolean }
   | { t: 'valve'; flag: string } // a valve wheel (tile 'ξ'): a hit sets or clears `flag`
-  | { t: 'socket'; flag: string; letter?: string } // a tube socket (tile 'Λ'): fed, it sets `flag` for good; `letter` it lights
   | ExitDef
 
-export type NpcLook = 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 'petter' | 'luna' | 'mossa' | 'dusty' | 'toby' | 'max' | 'owl' | 'troll' | 'hippie' | 'smoker' | 'guitar' | 'sleeper' | 'twirler' | 'bonfire' | 'guard' | 'barmaid' | 'tree' | FrontierNpcLook
+export type NpcLook = 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 'petter' | 'luna' | 'mossa' | 'dusty' | 'toby' | 'max' | 'owl' | 'troll' | 'hippie' | 'smoker' | 'guitar' | 'sleeper' | 'twirler' | 'bonfire' | 'guard' | 'barmaid' | 'tree'
 
 /**
  * Where an exit leads: another theme on phareim.no (`?theme=<id>`), the
@@ -775,7 +564,7 @@ export interface ExitDef {
 export type Tone = 'pink' | 'cyan' | 'violet' | 'gold' | 'rose' | 'teal' | 'lilac' | 'amber' | 'fire' | 'cream' | 'ice' | 'red'
 
 /** A named light level for a room, instead of its kind's default. 'dim': a lounge whose lamps show; 'library': warm reading-lamp glow. */
-export type Ambience = 'dim' | 'sandstone' | 'library'
+export type Ambience = 'dim' | 'library'
 
 /** Neon lettering painted into the world (Petter's name over the town). */
 export interface Decal {
@@ -815,19 +604,11 @@ export interface CellDef {
   dark?: boolean
   /** A dark room is lit once this flag is set (the lab's power). */
   lit?: string
-  /** Tiles (the map's own) where the storm lamp may not stand: the hero still walks there (`lampMayStand`). */
-  noLamp?: Rect
-  /** While the hero is in the room and a foe of it lives, it is played on its chart (`render/chartRoom.ts`). */
-  chart?: true
   track?: TrackId
   /** 'static': the Other Side leaks in — red-violet tint and drifting ash. */
   mood?: 'static'
   /** Scripted beats: the first time the hero is in this room while `when` holds, the lines play and `set` is set. */
   events?: Array<{ when?: Cond; lines: string[]; who?: string; set: string }>
-  /** An intertitle card, shown when the hero comes into this room by a warp, once a session (`engine/cards.ts`). */
-  card?: { title: string; lines: string[] }
-  /** The room is a round of an examination (`engine/exam.ts`). */
-  round?: RoundDef
   /** Once this flag is set, the room's own `track` (a boss's) is over: the map's plays here again. */
   calm?: string
   /** Walking into this room from the south makes this entry of the map the continue point (a stair of its own). */
@@ -884,8 +665,8 @@ export interface MapDef {
    * flag `bigkey:<ring>`.
    */
   keyring?: string
-  /** The painter's palette: Project Horizon's labs, the deep Wildwood; the lands' looks (`render/looks.ts`). */
-  look?: 'lab' | 'wild' | 'snow' | 'dune' | 'spore' | 'fog' | 'quarry' | 'suburb' | 'seter'
+  /** The painter's palette: Project Horizon's labs, the deep Wildwood. */
+  look?: 'lab' | 'wild'
   /** Crystal switches of every map in this group share one state (a flag), across rooms and floors. */
   crystal?: string
   /** Pits drop to this map (same size) at the same spot instead of hurting. */
@@ -893,13 +674,6 @@ export interface MapDef {
   /** Letter stones: walking over them in this order sets `flag`. */
   codes?: Array<{ word: string; flag: string }>
   props?: Prop[]
-  /** Scenery anchors (solid footprints, handcrafted 8-bit overlays, and wildlife/ambient-life perches). */
-  isoLandmarks?: IsoLandmark[]
-  /**
-   * The land beyond the coast this map belongs to (`docs/worlds/atlas.md`): its light and air, its
-   * people's and foes' looks, the critters that live there (`render/life/`).
-   */
-  realm?: string
   /**
    * A land out past the hand-made coast: a reload of the tab continues here instead of in town, and walking in
    * opens its areas' first-visit words on arrival.
@@ -911,11 +685,6 @@ export interface MapDef {
    */
   resume?: true
   /**
-   * The storm lamp's beam lights this map's receivers (the Lighthouse's, the Balance's store rooms). Elsewhere the lamp
-   * still lights the dark, burns and stuns, and a receiver it reaches stays dark (`traceBeams`: the buzz, once).
-   */
-  lamplit?: true
-  /**
    * The drawing engines this map may be shown in (`viewParams.ts`); absent,
    * every view. Elsewhere the shell shows the first allowed one for as long
    * as the hero is here, without changing the visitor's choice.
@@ -925,48 +694,11 @@ export interface MapDef {
   terrain?: TerrainDef
   /** Physical combat (`engine/puzzles/`): foes knocked into pits, water or spikes fall, drown or are hurt. On by itself in a map with puzzle tiles. */
   physics?: boolean
-  /** The year a film's set is dressed in (`render/eras.ts`): the world's palette only, never the hero or the HUD. */
-  era?: Era
-  /** A screen that scrolls by itself (`engine/chase.ts`): tiles a second, its left edge from and to (tiles), and the still moment first (s). */
-  autoscroll?: { vx: number; from: number; to: number; wait: number }
   /**
    * Floor that is not there at the start: with `flag` set, the tiles `at` (indexes into the map's tiles) are `ch`.
-   * Laid on every load; whoever sets the flag in play writes the tiles and bumps `MapState.version` (the Weaver's
-   * ledges, `engine/bossWeaver.ts`).
+   * Laid on every load; whoever sets the flag in play writes the tiles and bumps `MapState.version`.
    */
   stamps?: { flag: string; at: number[]; ch: TileChar }[]
-}
-
-export type Era = '1958' | '1986' | '2086' | 'screen'
-
-/** An intertitle card standing over the stage (`engine/cards.ts`, `render/card.ts`). The world holds still under it. */
-export interface Card {
-  /** `<map>:<cell>`: once in the session list, never raised again. */
-  id: string
-  title: string
-  lines: string[]
-  /** Seconds it has stood. */
-  t: number
-  /** It passes by itself after this long; null: it waits for a press. */
-  auto: number | null
-  era: Era | 'stage'
-}
-
-export interface IsoLandmark {
-  art: string
-  x: number
-  y: number
-  /** Footprint of a handcrafted 8-bit building/arch overlay (`render/tiles.ts`, `queueEightOverlays`). */
-  cover?: Rect
-  /**
-   * The tiles it stands on, solid to whoever walks (`MapInfo.scenery`, engine/map.ts): a cart, a crate, a mailbox
-   * is in the way, and `render/standIns.ts` draws its stand-in sprite (lifted as a 3D standee in Paper Theatre).
-   * A tile on the run of a road, at the map's rim, under anyone or anything placed, beside an entry, a warp, a door
-   * or an exit (unless the footprint spans that way in), or one that would cut off open ground stays open.
-   */
-  solid?: Rect
-  /** Quest flag that lights this landmark (e.g. Lumenby's hill sign letters in `render/tiles.ts`). */
-  lit?: { flag: string; art: string }
 }
 
 export interface AreaIntro {
@@ -1029,8 +761,6 @@ export interface Enemy {
   calm?: boolean
   /** A tough foe (the mark's `tough`, `TOUGH`): its own hit points, poise until it is open, a bar over its head. */
   tough?: boolean
-  /** A dark hound (the mark's `dark`, `DARK_HOUND`): unseen in the dark but for its eyes; it aims as its tell begins. */
-  dark?: boolean
   /** The mark's `first`: seconds to its first prowl step when its room is entered. */
   first?: number
   /** Spawn point, for respawning on room re-entry. */
@@ -1063,7 +793,6 @@ export interface Enemy {
 export interface Projectile {
   id: number
   kind: 'pellet' | 'laser' | 'spark' | 'shard' | 'wave' | 'spit' | 'gust'
-    | 'gift'
   x: number
   y: number
   vx: number
@@ -1075,13 +804,7 @@ export interface Projectile {
   reflect?: boolean
   /** Reflected shots hurt enemies instead. */
   friendly?: boolean
-  /** A `gift`'s picture (the Steamhouse's, `engine/gifts.ts`): it hurts nothing; it lands, or it is refused. */
-  gift?: GiftKind
-  /** A gift's lane runs to here (the spot the hero stood on when the tell began); it flies on past. */
-  to?: Vec
 }
-
-export type GiftKind = 'towel' | 'tea' | 'heart' | 'star' | 'flower' | 'bell'
 
 export type DropKind = 'heart' | 'bit' | 'bit5' | 'bomb' | 'key'
 
@@ -1100,8 +823,7 @@ export interface Drop {
   fall?: number
 }
 
-/** `by`: a bomb of the Stochastic Parrot's, of its copy's, or one the Scrape Golem spat back (none: the hero's own). */
-export interface Bomb { id: number; x: number; y: number; t: number; by?: 'parrot' | 'copy' | 'golem' }
+export interface Bomb { id: number; x: number; y: number; t: number }
 export interface Blast { id: number; x: number; y: number; t: number }
 
 export interface Disc {
@@ -1125,8 +847,6 @@ export interface Thrown {
   vy: number
   z: number
   dist: number
-  /** A hollow pot in flight. */
-  hollow?: boolean
 }
 
 export interface MovingBlock {
@@ -1149,13 +869,6 @@ export interface Npc {
   t: number
   vx: number
   vy: number
-  /** An attendant's state (`engine/attendants.ts`); `ring` and `mode` come from the mark. Never saved. */
-  att?: { mode: 'ask' | 'throw'; ring: number; made: boolean; linger: boolean; clock: number; muted: boolean }
-  /**
-   * A thrower's beat (`attend.mode: 'throw'`, `engine/gifts.ts`): `wait` s to the next tell, `tell` s of it left (0:
-   * none) at the spot (x, y), the gifts thrown so far and the refusals of this visit. Never saved.
-   */
-  toss?: { n: number; set: string; wait: number; tell: number; x: number; y: number; thrown: number; refused: number }
 }
 
 /** An exit as the renderer sees it (tile centre). */
@@ -1221,35 +934,19 @@ export interface MapState {
   onGlyph: number
   /** MapDef.keyring, resolved. */
   ring: string
-  /** The examination's round in this map (`engine/exam.ts`), and the seconds each empty stand of its own has waited. */
-  exam?: ExamState
-  stands?: Record<number, number>
   /** Seconds the hero's room has held no pot at all (pot stands, `engine/objects.ts`). */
   standT?: number
   /** `MapDef.terrain`: the height of every tile, the ground's level, the hero's standing level. */
   terrain?: TerrainState
   /** The physical puzzles' live state (`engine/puzzles/`), made on first use; absent on maps without them. */
   phys?: PhysState
-  /** Tiles the map's landmarks stand on (`MapInfo.scenery`): solid to walkers, whatever the tile is. */
-  scenery?: ReadonlySet<number>
   /** A map of kind 'side'. */
   side?: true
-  /** Iron in flight and off its home (`engine/magnet.ts`); absent until the Magnet or a smash needs it. */
-  iron?: IronState
-  /** THE LENS (`engine/lens.ts`), for this visit: the hidden things shown, and the false chests opened (tile, age). */
-  lensSeen?: number[]
-  lensGone?: Array<{ i: number; t: number }>
-  /** A screen scrolling by itself (`MapDef.autoscroll`, `engine/chase.ts`): its left edge (tiles) and the still moment left (s). */
-  chase?: { left: number; wait: number }
   /**
    * A side map: a blow has shoved the hero, and no stair takes him until he is clear of them, or (`'let'`: the blow is
    * over and the stick has been let go) until he pushes afresh (`stepGame`).
    */
   shoved?: true | 'let'
-  /** The sandbags' clock, s since the map was loaded (`engine/sandbag.ts`). */
-  bagT?: number
-  /** THE BALANCE (`engine/balance.ts`): the seconds towards the next pan, or the level. */
-  balance?: { t: number }
 }
 
 /** What the physical puzzles keep per map while it is loaded (never saved: flags carry what lasts). */
@@ -1257,7 +954,7 @@ export interface PhysState {
   /** The hero sliding over ice along (dx, dy); `at` where he was last step (a jump ends the slide). */
   slide: null | { dx: number; dy: number; at: Vec }
   /** The beams this step, from tile centre to tile centre (tiles); `end` 1: it stops at a solid's face. */
-  beams: Array<{ x0: number; y0: number; x1: number; y1: number; src?: 'lamp' | 'box' }>
+  beams: Array<{ x0: number; y0: number; x1: number; y1: number }>
   /** Receiver tiles a beam reaches now. */
   lit: number[]
   /** Boulders rolling (centre, way, the tile it set out from, its home tile for the save). */
@@ -1270,23 +967,6 @@ export interface PhysState {
   pending: number[]
   /** Seconds before a mirror or valve answers another hit. */
   cool: number
-  /** Lumen tubes: the gas as last traced (`engine/puzzles/tubes.ts`); absent on maps without tubes. */
-  gas?: GasState
-}
-
-/** The gas in a map's lumen tubes, traced again whenever the map changes (`MapState.version`). */
-export interface GasState {
-  /** The map's version it was traced at. */
-  v: number
-  /**
-   * Tubes the gas is in: the tile, its arms (N 1, E 2, S 4, W 8), how many tubes from its tap, and when the gas
-   * comes into it (`GameState.elapsed`; the picture runs it in from there).
-   */
-  tubes: Array<{ idx: number; arms: number; depth: number; t0: number }>
-  /** Open ends the gas hisses out of: the tube and the way. */
-  leaks: Array<{ idx: number; dx: number; dy: number }>
-  /** Sockets the gas reaches through a line with no end open. */
-  fed: number[]
 }
 
 export interface TerrainState { h: number[]; g: number; z: number }
@@ -1318,14 +998,6 @@ export interface Echo {
     t: number
     dur: number
   }
-}
-/** The storm lamp set down (`engine/lamp.ts`): the tile it stands on, the way it shines, the tile's floor as it was. */
-export interface LampDown {
-  idx: number
-  dir: Dir
-  under: TileChar
-  /** Its beam has met a receiver it may not light: the buzz was given (once for each time it is set down). */
-  buzzed?: true
 }
 export type EchoBlow = 'swing' | 'spin' | 'chop' | 'comet' | 'tempest' | 'lance'
 
@@ -1364,7 +1036,7 @@ export interface Hero {
     spring?: number; sprung?: boolean; crit?: boolean
     /** Delayed Hit 3 Heavy Cleave (wider overhead slam + shock ring). */
     cleave?: true; ringDone?: true
-    /** Parry / SLIP Riposte counter-cut (near-instant golden thrust). */
+    /** SLIP riposte: the counter-cut (near-instant golden thrust). */
     riposte?: true
   }
   spin: null | { t: number; hit: string[]; landed?: boolean; super?: true; lap?: number }
@@ -1374,8 +1046,6 @@ export interface Hero {
   /** Seconds left of A's rest after a dialog (see TALK_REST). */
   talkRest: number
   carry: null | 'pot' | 'rock'
-  /** What is carried is a hollow pot (`ô`): no slower, and it shatters on a weighed tile (`engine/exam.ts`). */
-  carryHollow?: boolean
   push: number
   /** Where a pit fall returns the hero. */
   safe: Vec
@@ -1411,14 +1081,6 @@ export interface Hero {
   edge?: boolean
   /** On a side map: vertical speed, footing, ladder, the way back from a fall (`engine/side.ts`). */
   side?: SideHero
-  /** In the Steamhouse's robe (a bath's cost): slower, never saved (`engine/attendants.ts`). */
-  robe?: boolean
-  /** THE NO: seconds before another window to refuse a blow can open (`engine/refuse.ts`). */
-  refuseCool?: number
-  /** THE NO: the window to refuse a blow is open (`a`: the way it faces; `tail`: seconds left once the cut is over). */
-  refuseWin?: { a: number; spin: boolean; tail?: number }
-  /** Seconds left after a THE NO parry in which A triggers a lightning-fast Riposte counter-cut. */
-  riposteT?: number
 }
 
 export interface Inventory {
@@ -1433,15 +1095,11 @@ export interface Inventory {
   selected: UseItem | null
   prism: boolean
   hook: boolean
-  /** THE ECHO (the Echo Barrow's treasure). */
+  /** THE ECHO. */
   echo: boolean
-  /** THE STORM LAMP, THE MAGNET and THE DUCK: parked with their dungeons, so never true (a save's own are in `kept`). */
-  lamp: boolean
-  magnet: boolean
-  duck: boolean
   /** The Arc Blade (the sword, upgraded). */
   arc: boolean
-  /** THE STOMP (the Late Show's treasure): owned, never in the B slot. */
+  /** THE STOMP: owned, never in the B slot. */
   stomp: boolean
   /** Bomb bag holds 20 instead of 12. */
   bigBag: boolean
@@ -1473,34 +1131,6 @@ export interface Hook {
   to: Vec | null
   hit: string[]
   carrying: number[]
-  /** Not the hook but the Magnet's flight to a bolt (`engine/magnet.ts`): a pull like the hook's, drawn as its own line. */
-  magnet?: true
-}
-
-/** A piece of iron on the move (`engine/magnet.ts`): loose iron through the air, or a cart along its rail. */
-export interface IronFlight {
-  ch: TileChar
-  /** Its centre now (tiles). */
-  x: number
-  y: number
-  /** The tile it left, the tile it makes for, and the tile it goes back to when it is smashed or the room is re-entered. */
-  from: number
-  to: number
-  home: number
-  /** The Scrape Golem's to move, not the Magnet's (`engine/bossGolem.ts`): drawn in, or a cart rolling back out. */
-  golem?: 'pull' | 'back'
-}
-
-/** The iron of the map on screen, over what its tiles say: never saved. */
-export interface IronState {
-  flights: IronFlight[]
-  /** Resting pieces off their homes: the tile it lies on → its home tile. */
-  away: Record<number, number>
-  /** Smashed pieces on their way home: the tile, and the seconds still to wait. */
-  smashed: Array<{ home: number; t: number }>
-  /** Seconds before the Magnet answers B again, and the whole of the rest that is running. */
-  rest: number
-  of?: number
 }
 
 /** Luna, following the hero. */
@@ -1519,8 +1149,6 @@ export interface Follower {
 
 /** 'exit' is terminal like 'won': the screen stays dark and the shell navigates away. */
 export type Mode = 'play' | 'scroll' | 'warp' | 'dialog' | 'get' | 'dying' | 'won' | 'exit'
-  /** The second ending (the Supply Room's): the world holds still under its page, like 'won', and is not 'won'. */
-  | 'end2'
 
 export interface Dialog {
   lines: string[]
@@ -1531,16 +1159,13 @@ export interface Dialog {
   /** Speaker look, for a portrait-free name tag. */
   who: string | null
   /** Shop purchase awaiting the last line, applied on close; `exit` starts that exit's fade on close. */
-  after: null | { panel?: { id: string; panel: PanelId }; give?: ItemId; set?: string[]; clear?: string[]; sourceId?: string; price?: number; exit?: { id: string; to: ExitTarget }; startOver?: true; bath?: true }
+  after: null | { panel?: { id: string; panel: PanelId }; give?: ItemId; set?: string[]; clear?: string[]; sourceId?: string; price?: number; exit?: { id: string; to: ExitTarget }; startOver?: true }
   /** Exit dialogs: the answer picked on the last line, 0 = YES (go), 1 = NO (stay). */
   choice?: 0 | 1
   /** A talk's own two-way choice on the last line (the labels replace YES / NO; the pick opens its reply). */
   ask?: TalkAsk
   /** A direction was held last frame (the choice moves once per press). */
   held?: boolean
-  /** A ignores a page for this many seconds once it is fully typed (a typing page still completes at a press); `hold` counts it down. */
-  rest?: number
-  hold?: number
 }
 
 export interface GameState {
@@ -1572,20 +1197,14 @@ export interface GameState {
    * instead of changing map; with `at` it lands on that spot (a drop through
    * a hole) instead of an entry.
    */
-  warp: null | { t: number; to: string; entry: string; swapped: boolean; exit?: { id: string; to: ExitTarget }; at?: Vec; drop?: boolean; edge?: boolean; white?: true; aborted?: string }
+  warp: null | { t: number; to: string; entry: string; swapped: boolean; exit?: { id: string; to: ExitTarget }; at?: Vec; drop?: boolean; edge?: boolean; aborted?: string }
   dialog: Dialog | null
   get: null | { item: ItemId; t: number; text: string[] }
   dying: null | { t: number }
   /**
-   * The wounds a hurt boss keeps while the hero steps out of its map and back (`enterMap`; the Weaver's face reads its
-   * own, `engine/bossWeaver.ts`): hit points by enemy id. A death clears it (`respawn`); never saved.
+   * The wounds a hurt boss keeps while the hero steps out of its map and back (`enterMap`): hit points by enemy id. A death clears it (`respawn`); never saved.
    */
   wounds?: Record<string, number>
-  /**
-   * A beat the world holds for: THE END that comes down after the Sycophant's third cut (`engine/bossSycophant.ts`).
-   * While it is set `play` steps nothing else; `mode` stays 'play'. Never saved.
-   */
-  beat?: { kind: 'end'; t: number }
   /** Area banner (overworld regions, dungeon rooms). */
   area: string
   elapsed: number
@@ -1598,10 +1217,6 @@ export interface GameState {
   hook: Hook | null
   /** The echo on the floor, if one is left (`engine/echo.ts`). Never saved. */
   echo: Echo | null
-  /** The storm lamp set down: its tile, the way it shines, the floor under it (`engine/lamp.ts`). Never saved. */
-  lamp: LampDown | null
-  /** The Duck set down (`engine/duck.ts`): the middle of its tile. Never saved; gone with the room. */
-  duck?: Vec
   luna: Follower | null
   /**
    * Seconds into the day (`engine/day.ts`, 0 … 720), or null while the sun is
@@ -1628,16 +1243,6 @@ export interface GameState {
   exploreGy?: number
   /** SLIP: seconds left of the world running slow (the hero at full pace). Never saved. */
   slow?: number
-  /** An intertitle card up now. Never saved. */
-  card?: Card
-  /** The cards this session has shown, by id: a retry after a death does not play one again. Never saved. */
-  cardsSeen: string[]
-  /** THE LENS's clock, once it is owned (`engine/lens.ts`). Never saved. */
-  lens?: Lens
-  /** Hearts turned to paper clips, from the end of the row (`engine/clips.ts`): a cap on `hero.hp`. Never saved. */
-  clips?: number
-  /** Seconds the HUD still shows every heart as a clip (the Maximizer's YES): a picture alone. Never saved. */
-  clipFlash?: number
 }
 
 // ---------------------------------------------------------------------------
@@ -1664,8 +1269,6 @@ export interface Input {
   autoFace: boolean
   /** A tap this frame on the left (-1) or right (1) half of the screen; picks YES or NO. */
   tapSide?: -1 | 1
-  /** A touch this frame on one of a question's answers (`TalkAsk.noTapSide`): that answer, chosen. */
-  pick?: 0 | 1
 }
 
 export const NO_INPUT: Input = { move: { x: 0, y: 0 }, a: false, aPress: false, bPress: false, cycle: false, autoFace: false }
@@ -1677,12 +1280,7 @@ export type GameEvent =
   | { type: 'roll' }
   | { type: 'jump' } // side maps: off the ground
   /** The stomp's impact (`engine/stomp.ts`): on what it came down. */
-  | { type: 'stomp'; x: number; y: number; on: 'foe' | 'spring' | 'crack' | 'ground' | 'finger' }
-  | { type: 'lens' } // the glass has risen over something (`engine/lens.ts`)
-  | { type: 'roar'; x: number; y: number } // BARD announces a blow (`engine/bossBard.ts`)
-  | { type: 'puff'; x: number; y: number } // a false chest, opened: nothing in it
-  /** COPILOT's horn from past the screen's left edge: a pass is coming. */
-  | { type: 'honk' }
+  | { type: 'stomp'; x: number; y: number; on: 'foe' | 'spring' | 'crack' | 'ground' }
   | { type: 'charged'; super?: true }
   /** Heavy Cleave shockwave ring burst at (x, y). */
   | { type: 'cleaveRing'; x: number; y: number }
@@ -1690,8 +1288,7 @@ export type GameEvent =
   | { type: 'resonance'; x: number; y: number }
   /** `dx`, `dy`: the way the blow drove the foe (unit); `heavy`: the finisher or a spin; `crit`: a finisher on a reeling foe. */
   | { type: 'hit'; x: number; y: number; kind: EnemyKind; killed: boolean; dx?: number; dy?: number; heavy?: boolean; crit?: boolean }
-  /** `white`: a spark of no colour (the Hallucinator's false bodies: nothing false is ever gold). */
-  | { type: 'clank'; x: number; y: number; white?: true }
+  | { type: 'clank'; x: number; y: number }
   | { type: 'hurt'; x: number; y: number }
   | { type: 'shock'; x: number; y: number }
   | { type: 'died' }
@@ -1729,12 +1326,8 @@ export type GameEvent =
   | { type: 'back' } // an exit's lines were closed without leaving
   | { type: 'buy'; ok: boolean }
   | { type: 'bossPhase'; phase: number }
-  /** A move of the Parrot's (or its copy's) has come: a cut or a spin from (x, y), a rush setting off, a jump landing. */
-  | { type: 'recited'; move: 'C' | 'S' | 'R' | 'H'; x: number; y: number; a: number }
   | { type: 'bossDown'; kind: EnemyKind }
   | { type: 'won'; elapsed: number }
-  /** The second ending: THE PAPERCLIP MAXIMIZER has fallen. */
-  | { type: 'end2'; elapsed: number }
   | { type: 'exit'; id: string; to: ExitTarget }
   | { type: 'startOver' } // the NEW GAME machine's lines closed: the shell asks yes or no
   | { type: 'panel'; id: string; panel: PanelId } // the login console was used: the shell opens its panel
@@ -1747,24 +1340,9 @@ export type GameEvent =
   | { type: 'psi'; x: number; y: number }
   /** An echo left on the floor, and the echo cutting with the hero. */
   | { type: 'echo'; x: number; y: number }
-  /** The Duck set down (`down`) or taken up (`engine/duck.ts`). */
-  | { type: 'duck'; x: number; y: number; down: boolean }
-  /** A room where time waits has just come to a stand (`engine/exam.ts`). */
-  | { type: 'still' }
   | { type: 'echoCut'; x: number; y: number }
-  /** The storm lamp set down (`up` false) or taken up (`engine/lamp.ts`). */
-  | { type: 'lamp'; x: number; y: number; up: boolean }
   /** A room's pot stands got their pots back. */
   | { type: 'restock'; x: number; y: number }
-  /** Something heavy comes down at (x, y) with no blast: the Weaver's hand, and its bite. */
-  | { type: 'slam'; x: number; y: number }
-  /** The Magnet (`engine/magnet.ts`): it latched the metal at (x, y); a tap that took nothing; iron come to rest. */
-  | { type: 'latch'; x: number; y: number }
-  | { type: 'fizzle'; x: number; y: number }
-  | { type: 'iron'; x: number; y: number }
-  /** A pad of the examination latched (`ok`: it gave marks), and a round ending with its stamp. */
-  | { type: 'pad'; x: number; y: number; ok: boolean }
-  | { type: 'stamp'; passed: boolean }
   | { type: 'glyph'; x: number; y: number; ok: boolean }
   | { type: 'lever'; x: number; y: number }
   | { type: 'land' }
@@ -1772,8 +1350,6 @@ export type GameEvent =
   | { type: 'join' }
   | { type: 'wait' } // Luna sat down at her fort
   | { type: 'bark'; x: number; y: number }
-  /** A lumen tube turned (`engine/puzzles/tubes.ts`). */
-  | { type: 'tube'; x: number; y: number }
   // The acrobatics and the arts (`engine/moves.ts`)
   | { type: 'air'; kind: AirKind }
   /** Down again: where, and whether the landing struck (the flip's chop). */
@@ -1782,28 +1358,6 @@ export type GameEvent =
   | { type: 'move'; id: MoveId; n: number; first: boolean; mastered: boolean }
   /** A blow passed through a dodge: the world slows. */
   | { type: 'slip'; x: number; y: number }
-  /** THE NO met a blow (a gold ring bursts where it met it). */
-  | { type: 'refuse'; x: number; y: number }
-  /** The Steamhouse: a bath begins (the fade to white), the hero comes up in the lobby, the robe comes off. */
-  | { type: 'bath'; phase: 'begin' | 'arrive' | 'robeOff' }
-  /** The Steamhouse's gifts: one launched; one gone in paper scraps (refused, or against a wall). */
-  | { type: 'toss'; x: number; y: number }
-  | { type: 'scraps'; x: number; y: number; refused: boolean }
-  /** The Sycophant's half heart to a hurt hero. */
-  | { type: 'adore'; x: number; y: number }
-  /**
-   * The Sycophant's fake ending (never the real one): the beat begins and is over, the banner is torn down, and the
-   * Sycophant falls.
-   */
-  | { type: 'theEnd'; phase: 'begin' | 'over' | 'torn' | 'fall' }
-  /** A Weight has gone down onto its pan in the Balance. */
-  | { type: 'pan'; x: number; y: number }
-  /**
-   * THE PAPERCLIP MAXIMIZER (`engine/bossMaximizer.ts`): a blow told, the ring's piles standing, a heart taken for a
-   * clip, a Weight coming down or its station lighting, a station stood on, a pile knocked flat by a lane, and a mark
-   * worth saving (a part begun, a round cut).
-   */
-  | { type: 'clip'; x: number; y: number; what: 'tell' | 'ring' | 'grab' | 'weight' | 'station' | 'topple' | 'mark' }
 
 // ---------------------------------------------------------------------------
 // Save (localStorage.zeldaSave, mirrored to the player's profile)

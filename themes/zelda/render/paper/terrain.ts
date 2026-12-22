@@ -17,7 +17,6 @@ import type { GameState, MapKind, MapState, TileChar, World } from '../../types'
 import { TILE } from '../../types'
 import { isRamp, mapInfo, terrainRise } from '../../engine/index'
 import { LAB } from '../labTiles'
-import { CLASSIC, realmLook } from '../looks'
 import type { Light } from '../tiles'
 import { makeCanvas } from '../sheet'
 import {
@@ -273,7 +272,6 @@ function createScallopWaveTexture(
   const g = canvas.getContext('2d')!
   g.imageSmoothingEnabled = false
 
-  const realm = realmLook(look)
   let baseHex = '#173e84'
   let deepHex = '#0d2660'
   let lightHex = '#2a62b8'
@@ -284,11 +282,6 @@ function createScallopWaveTexture(
     deepHex = LAB.coolantD
     lightHex = '#146e78'
     foamHex = LAB.coolantL
-  } else if (realm && CLASSIC[realm]) {
-    baseHex = CLASSIC[realm].water ?? baseHex
-    deepHex = CLASSIC[realm].waterD ?? deepHex
-    lightHex = CLASSIC[realm].bank ?? lightHex
-    foamHex = CLASSIC[realm].foam ?? foamHex
   } else if (kind !== 'overworld') {
     baseHex = '#14266a'
     deepHex = '#0c1848'

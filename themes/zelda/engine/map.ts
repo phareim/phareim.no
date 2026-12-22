@@ -4,9 +4,9 @@
  * it; `loadMap` builds the mutable MapState for the current progress.
  */
 import type {
-  Cond, EntDef, ExitSpot, GameState, MapDef, MapState, PadPic, Rect, Spot, TileChar, ViewSide, Warp, WeightId, World, Enemy, Npc, Pickup,
+  Cond, EntDef, ExitSpot, GameState, MapDef, MapState, Rect, Spot, TileChar, ViewSide, Warp, World, Enemy, Npc, Pickup,
 } from '../types'
-import { EXAM, HERO_R, TOUGH, WEIGHTS } from '../types'
+import { HERO_R, TOUGH } from '../types'
 import { TILE_INFO, blockUp, isTileChar, isViewBlock } from '../world/tiles'
 import { puzzleMarkTile } from '../world/puzzles'
 import { loadPuzzleTiles } from './puzzles/load'
@@ -15,8 +15,7 @@ import { terrainAbove, terrainLevel, terrainLoad } from './terrain'
 import { LUNA_GAP, dirVec, opposite, trailPoint } from './util'
 
 export interface MarkAt { x: number; y: number; ent: EntDef }
-export interface PadInfo { id: string; x: number; y: number; size: 1 | 2; worth: number; hold: number; when?: Cond; pic?: PadPic; handin: boolean; cell: number }
-export interface ChestInfo { id: string; item: import('../types').ItemId; big: boolean; appear?: Cond; hidden?: true; idx: number; x: number; y: number; cell: number }
+export interface ChestInfo { id: string; item: import('../types').ItemId; big: boolean; appear?: Cond; idx: number; x: number; y: number; cell: number }
 /** `trap`: a gate that starts open and shuts behind the hero (`open` is then the room's `clear`). */
 /** `latch`: a held gate, open while `open` holds until the latch does. */
 export interface GateInfo { id: string; tiles: number[]; open: Cond; cell: number; trap?: boolean; latch?: Cond }
@@ -50,21 +49,12 @@ export interface MapInfo {
   plates: Map<number, string>
   /** Pot stands (`stand` marks): their tiles. */
   stands: number[]
-  /** The Magnet's rails (`rail` marks): each one's tiles in order, and the pads (`pad` marks). */
-  rails: Array<{ tiles: number[]; dir: 'right' | 'down'; cell: number }>
-  ironPads: Array<{ idx: number; dir: import('../types').Dir; cell: number }>
-  /** Stands that fill one at a time (`stand` marks with a `wait`): the tile, what stands there, the seconds. */
-  lends: Array<{ idx: number; tile: TileChar; wait: number }>
-  /** The examination's pads (`pad` marks), filled in. */
-  pads: PadInfo[]
   /** Letter stones: tile index → letter. */
   glyphs: Map<number, string>
   /** Levers: tile index → the flag a hit sets. */
   levers: Map<number, string>
   /** Authored push blocks ('b') and psi blocks ('B'), per camera room: [tile index, char]. */
   blocks: Map<number, Array<[number, TileChar]>>
-  /** Tiles the landmarks stand on (`IsoLandmark.solid`, `sceneryOf`): solid to walkers, the tile itself unchanged. */
-  scenery: ReadonlySet<number>
   cw: number
   ch: number
   cols: number
@@ -131,9 +121,7 @@ function buildInfo(def: MapDef): MapInfo {
     entries: { ...(def.entries ?? {}) },
     warps: (def.warps ?? []).map(wp => ({ w: 1, h: 1, ...wp })),
     chests: new Map(), chestList: [], signs: new Map(), exits: new Map(), exitLines: new Map(), gates: [], plates: new Map(), stands: [],
-    rails: [], ironPads: [],
-    glyphs: new Map(), levers: new Map(), blocks: new Map(), scenery: new Set(),
-    lends: [], pads: [],
+    glyphs: new Map(), levers: new Map(), blocks: new Map(),
     cw, ch: chh, cols: Math.ceil(w / cw), rows: Math.ceil(h / chh), heads: new Map(),
   }
   for (const [key, cd] of Object.entries(def.cells ?? {})) {
@@ -147,18 +135,14 @@ function buildInfo(def: MapDef): MapInfo {
     if (e.t === 'entry') info.entries[e.id] = { x: m.x + 0.5, y: m.y + 0.5, dir: e.dir ?? 'down' }
     else if (e.t === 'warp') info.warps.push({ x: m.x, y: m.y, w: 1, h: 1, to: e.to, entry: e.entry, ...(e.when ? { when: e.when } : {}) })
     else if (e.t === 'chest') {
-      const c: ChestInfo = { id: e.id, item: e.item, big: !!e.big, appear: e.appear, ...(e.hidden ? { hidden: true as const } : {}), idx, x: m.x, y: m.y, cell }
+      const c: ChestInfo = { id: e.id, item: e.item, big: !!e.big, appear: e.appear, idx, x: m.x, y: m.y, cell }
       info.chests.set(idx, c)
       info.chestList.push(c)
     } else if (e.t === 'sign') info.signs.set(idx, e)
     else if (e.t === 'plate') info.plates.set(idx, e.id)
     else if (e.t === 'glyph') info.glyphs.set(idx, e.ch)
     else if (e.t === 'lever') info.levers.set(idx, e.flag)
-    else if (e.t === 'stand' && 'wait' in e) info.lends.push({ idx, tile: base[idx]!, wait: e.wait })
     else if (e.t === 'stand') info.stands.push(idx)
-    else if (e.t === 'rail') info.rails.push({ tiles: Array.from({ length: e.len }, (_, k) => idx + k * (e.dir === 'right' ? 1 : w)), dir: e.dir, cell })
-    else if (e.t === 'ironpad') info.ironPads.push({ idx, dir: e.dir, cell })
-    else if (e.t === 'pad') info.pads.push({ id: e.id ?? `${def.id}.${m.x},${m.y}`, x: m.x, y: m.y, size: e.size ?? 1, worth: e.handin ? 0 : e.worth ?? (e.pic === 'cactus' ? 2 : -2), hold: e.hold ?? EXAM.hold, when: e.when, pic: e.pic, handin: !!e.handin, cell })
     else if (e.t === 'gate') info.gates.push({ id: `${def.id}.${m.x},${m.y}`, tiles: ownRun(info, floodRun(base, w, h, idx, 'X'), cell), cell, ...(e.trap ? { open: { clear: true }, trap: true } : { open: e.open, ...(e.latch ? { latch: e.latch } : {}) }) })
   }
   // A trap gate is its own room's: one in the doorway beyond the rim, touching it, is another gate.
@@ -186,7 +170,6 @@ function buildInfo(def: MapDef): MapInfo {
     list.push([i, t])
     info.blocks.set(cell, list)
   })
-  info.scenery = sceneryOf(info)
   const wgroups = new Map<string, WaitingWarpGroup>()
   for (const wp of info.warps) {
     if (!wp.when) continue
@@ -207,91 +190,6 @@ function ownRun(info: MapInfo, run: number[], cell: number): number[] {
   const roomOf = (i: number) => cellIndex(info, (i % info.w) + 0.5, Math.floor(i / info.w) + 0.5)
   const theirs = new Set(info.marks.filter(m => m.ent.t === 'gate' && run.includes(m.y * info.w + m.x)).map(m => roomOf(m.y * info.w + m.x)).filter(c => c !== cell))
   return theirs.size ? run.filter(i => !theirs.has(roomOf(i))) : run
-}
-
-/** Ground a road runs on: a tile with two road tiles beside it is on the run of one (a path's dead end is not). */
-const ROAD = new Set<TileChar>([',', '='])
-
-/**
- * The tiles the map's landmarks stand on (`IsoLandmark.solid`), less those that must stay open: the run of a road,
- * the rim (where the passes are), a tile anyone or anything is placed on, the ring round an entry, a warp, a door,
- * stairs or an exit. Already solid tiles are left out. A landmark built over a way in (the headframe over its shaft)
- * keeps the ground beside it: only the way in itself stays open. Last, a tile that would shut off open ground the
- * entries reached without the scenery (a path's dead end) is let go.
- */
-function sceneryOf(info: MapInfo): Set<number> {
-  const out = new Set<number>()
-  const { def, w, h, base } = info
-  const lms = def.isoLandmarks
-  if (!lms?.some(lm => lm.solid)) return out
-  const marked = new Set(info.marks.map(m => m.y * w + m.x))
-  /** Points nothing may stand beside (tile centres, or a warp's rect): entries, warps, exits, doors and stairs. */
-  const keep: Rect[] = [
-    ...Object.values(info.entries).map(e => ({ x: Math.floor(e.x), y: Math.floor(e.y), w: 1, h: 1 })),
-    ...info.warps.map(wp => ({ x: wp.x, y: wp.y, w: wp.w, h: wp.h })),
-    ...[...info.exits.values()].map(e => ({ x: Math.floor(e.x), y: Math.floor(e.y), w: 1, h: 1 })),
-  ]
-  for (let i = 0; i < base.length; i++) if (base[i] === 'D' || base[i] === '>') keep.push({ x: i % w, y: Math.floor(i / w), w: 1, h: 1 })
-  const near = (x: number, y: number, r: Rect, pad: number) => x >= r.x - pad && x < r.x + r.w + pad && y >= r.y - pad && y < r.y + r.h + pad
-  const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
-  const road = (x: number, y: number) => {
-    if (!ROAD.has(base[y * w + x]!)) return false
-    let n = 0
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (ROAD.has(base[(y + dy) * w + x + dx] ?? '#')) n++
-    return n >= 2
-  }
-  const RIM = 2
-  for (const lm of lms) {
-    const r = lm.solid
-    if (!r) continue
-    const pad = keep.some(k => overlaps(r, k)) ? 0 : 1
-    for (let y = r.y; y < r.y + r.h; y++) {
-      for (let x = r.x; x < r.x + r.w; x++) {
-        if (x < RIM || y < RIM || x >= w - RIM || y >= h - RIM) continue
-        const i = y * w + x
-        if (TILE_INFO[base[i]!].solid || marked.has(i) || road(x, y)) continue
-        if (keep.some(k => near(x, y, k, pad))) continue
-        out.add(i)
-      }
-    }
-  }
-  if (!out.size) return out
-  // What the entries reach over open ground, with the scenery and without; a pocket lost lets its scenery go.
-  const starts = Object.values(info.entries).map(e => Math.floor(e.y) * w + Math.floor(e.x)).filter(i => i >= 0 && i < w * h)
-  const reach = (shut: ReadonlySet<number>) => {
-    const seen = new Uint8Array(w * h)
-    const q: number[] = []
-    for (const i of starts) if (!seen[i]) { seen[i] = 1; q.push(i) }
-    while (q.length) {
-      const i = q.pop()!
-      const x = i % w
-      const y = (i - x) / w
-      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue
-        const j = ny * w + nx
-        if (seen[j] || TILE_INFO[base[j]!].solid || shut.has(j)) continue
-        seen[j] = 1
-        q.push(j)
-      }
-    }
-    return seen
-  }
-  const open = reach(new Set())
-  for (let guard = 0; guard < 8; guard++) {
-    const now = reach(out)
-    let freed = false
-    for (let i = 0; i < w * h; i++) {
-      if (!open[i] || now[i] || out.has(i)) continue
-      const x = i % w
-      for (const j of [i - 1, i + 1, i - w, i + w]) {
-        if (j < 0 || j >= w * h || (j === i - 1 && x === 0) || (j === i + 1 && x === w - 1) || !out.has(j)) continue
-        out.delete(j)
-        freed = true
-      }
-    }
-    if (!freed) break
-  }
-  return out
 }
 
 function defaultTile(e: EntDef): TileChar {
@@ -384,14 +282,6 @@ export function clearFoes(s: GameState, cell: number): Enemy[] {
 }
 
 // ---------------------------------------------------------------------------
-// The Sacred Weights (`WEIGHTS`): held is the flag its grant set
-// ---------------------------------------------------------------------------
-
-export const isWeight = (item: string): item is WeightId => WEIGHTS.some(w => w.id === item)
-export const hasWeight = (s: Pick<GameState, 'flags'>, id: WeightId) => s.flags[`item:${id}`] === true
-export const weightCount = (s: Pick<GameState, 'flags'>) => WEIGHTS.filter(w => hasWeight(s, w.id)).length
-
-// ---------------------------------------------------------------------------
 // Loading
 // ---------------------------------------------------------------------------
 
@@ -431,16 +321,12 @@ export function loadMap(world: World, s: GameState, id: string): MapState {
       const foe = spawnEnemy(`${id}:${m.x},${m.y}`, e.kind, cx, cy, e.dir ?? 'down', cellIndex(info, cx, cy), e.once, e.carries)
       if (e.calm) foe.calm = true
       if (e.tough && (e.kind === 'sentry' || e.kind === 'hound')) { foe.tough = true; foe.hp = foe.maxHp = TOUGH.hp[e.kind] }
-      if (e.dark && foe.tough && e.kind === 'hound') foe.dark = true
       if (e.first !== undefined) foe.first = e.first
       enemies.push(foe)
     } else if (e.t === 'npc') {
       if (e.hide && condMet(s, world, e.hide, -1)) continue
       npcs.push({
         id: e.id, look: e.look, x: cx, y: cy, dir: e.dir ?? 'down', home: { x: cx, y: cy }, wander: !!e.wander, t: 0, vx: 0, vy: 0,
-        ...(e.attend ? { att: { mode: e.attend.mode, ring: e.attend.ring ?? 2.5, made: false, linger: false, clock: 0, muted: false } } : {}),
-        // A thrower's beat (`gifts.ts`).
-        ...(e.attend?.mode === 'throw' && e.attend.stock ? { toss: { ...e.attend.stock, wait: 1, tell: 0, x: cx, y: cy, thrown: 0, refused: 0 } } : {}),
       })
     } else if (e.t === 'item') {
       if (flag(`took:${e.id}`)) continue
@@ -461,7 +347,6 @@ export function loadMap(world: World, s: GameState, id: string): MapState {
     npcs, pickups, exits: [...info.exits.values()].map(x => ({ ...x })), plates: [], pending: [], crystal: {},
     crystalAll: info.def.crystal ? (flag(`crystal:${info.def.crystal}`) ? 'cyan' : 'pink') : undefined,
     spell: '', spellTiles: [], onGlyph: -1, ring: info.def.keyring ?? 'shrine',
-    ...(info.scenery.size ? { scenery: info.scenery } : {}),
     ...(info.def.kind === 'side' ? { side: true as const } : {}),
   }
 }
@@ -510,7 +395,6 @@ export function solidTile(world: World, m: MapState, tx: number, ty: number, mod
   const t = tileAt(m, tx, ty)
   if (isViewBlock(t)) return mode === 'enemy' || mode === 'fly' || blockUp(t, m.view)
   if (mode === 'fly' || mode === 'shot') return TILE_INFO[t].wall
-  if (m.scenery && tx >= 0 && ty >= 0 && tx < m.w && ty < m.h && m.scenery.has(ty * m.w + tx)) return true
   if (t === 'P' || t === 'C') return raised(world, m, tx, ty)
   if (mode === 'enemy' && (t === 'O' || t === 'x' || t === 'D' || t === '>')) return true
   return TILE_INFO[t].solid

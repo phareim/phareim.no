@@ -1,5 +1,5 @@
 /** The ambient life registry (see `types.ts`). One import and one entry per critter. */
-import type { GameState, IsoLandmark, MapKind } from '../../types'
+import type { GameState, MapKind } from '../../types'
 import { TILE } from '../../types'
 import { hash2, type Light } from '../tiles'
 import { paintRows } from '../sheet'
@@ -8,20 +8,13 @@ import type { Critter, LifeCtx } from './types'
 import glimmerfae from './glimmerfae'
 import awningslug from './awningslug'
 import bellbloom from './bellbloom'
-import birchghost from './birchghost'
 import fairyring from './fairyring'
-import fjordcrown from './fjordcrown'
-import hayteacup from './hayteacup'
 import inkwisp from './inkwisp'
 import lacecrab from './lacecrab'
 import moonbloom from './moonbloom'
 import owlwatch from './owlwatch'
-import paperunderstudy from './paperunderstudy'
 import pitweaver from './pitweaver'
-import quartzhare from './quartzhare'
 import ribbonkit from './ribbonkit'
-import roottailor from './roottailor'
-import sporeparasol from './sporeparasol'
 import wisps from './wisps'
 export type { Critter, LifeCtx } from './types'
 
@@ -29,20 +22,13 @@ export const CRITTERS: readonly Critter[] = [
   glimmerfae,
   awningslug,
   bellbloom,
-  birchghost,
   fairyring,
-  fjordcrown,
-  hayteacup,
   inkwisp,
   lacecrab,
   moonbloom,
   owlwatch,
-  paperunderstudy,
   pitweaver,
-  quartzhare,
   ribbonkit,
-  roottailor,
-  sporeparasol,
   wisps,
 ]
 
@@ -51,9 +37,9 @@ let critters: readonly Critter[] = CRITTERS
 export function setLifeCritters(list: readonly Critter[] | null): void { critters = list ?? CRITTERS }
 
 /** Does `c` show on this map at this hour? */
-export function lifeShows(c: Critter, mapId: string, realm: string, kind: MapKind, sun: number): boolean {
+export function lifeShows(c: Critter, mapId: string, kind: MapKind, sun: number): boolean {
   if (!(c.kinds ?? ['overworld']).includes(kind)) return false
-  if (!(c.maps?.includes(mapId) || (realm && c.realms?.includes(realm)))) return false
+  if (!c.maps.includes(mapId)) return false
   switch (c.when) {
     case 'dark': return sun <= 0.12
     case 'day': return sun > 0.12
@@ -92,11 +78,9 @@ export interface LifeArgs {
   reduced: boolean
   sun: number
   kind: MapKind
-  realm?: string
   look?: string
   items: Item[]
   lights: Light[]
-  landmarks: readonly IsoLandmark[]
 }
 
 /** Every critter's frame: items to depth-sort and lights for the light map. */
@@ -109,14 +93,12 @@ export function queueLife(a: LifeArgs, only?: readonly string[]): void {
     reduced: a.reduced,
     sun: a.sun,
     night: a.sun <= 0.12,
-    realm: a.realm ?? '',
     look: a.look ?? '',
     mapId: m.id,
     kind: a.kind,
     hx: Math.floor(a.s.hero.x),
     hy: Math.floor(a.s.hero.y),
     range: 9,
-    landmarks: a.landmarks,
     items: a.items,
     lights: a.lights,
     at: (x, y) => (x < 0 || y < 0 || x >= m.w || y >= m.h ? '' : m.tiles[y * m.w + x] ?? ''),
@@ -138,5 +120,5 @@ export function queueLife(a: LifeArgs, only?: readonly string[]): void {
     },
     glow(x, y, r, color, al) { a.lights.push({ x, y, r, color, a: al }) },
   }
-  for (const c of critters) if ((!only || only.includes(c.id)) && lifeShows(c, m.id, ctx.realm, a.kind, a.sun)) c.queue(ctx)
+  for (const c of critters) if ((!only || only.includes(c.id)) && lifeShows(c, m.id, a.kind, a.sun)) c.queue(ctx)
 }
