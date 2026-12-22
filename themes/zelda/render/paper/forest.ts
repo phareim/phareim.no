@@ -29,6 +29,16 @@ const KEPT_CLEAR: Readonly<Record<string, ReadonlyArray<readonly [number, number
     [36, 0], [34, 13], [61, 35], [1, 21], [2, 37], [46, 4], [62, 5], [62, 7], [49, 28], [54, 28],
     [5, 16], [16, 16], [62, 30], [83, 33], [83, 38],
   ],
+  // The hubs' teeth (`zones/pw/wood.ts`), the roller, the scissors, the clip and the pin.
+  paperwood: [
+    [26, 23], [20, 27], [32, 27], [20, 32], [32, 32], [26, 36], [26, 37],
+    [67, 25], [68, 25], [72, 25], [73, 25], [66, 27], [67, 27], [74, 27], [75, 27], [67, 33], [68, 33], [73, 33], [74, 33],
+    ...tiles(77, 55, 4, 3), ...tiles(14, 55, 6, 3), ...tiles(33, 4, 5, 2), ...tiles(60, 4, 2, 2),
+  ],
+}
+
+function tiles(x: number, y: number, w: number, h: number): Array<readonly [number, number]> {
+  return Array.from({ length: w * h }, (_, i) => [x + (i % w), y + Math.floor(i / w)] as const)
 }
 
 /**
