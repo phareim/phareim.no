@@ -813,7 +813,7 @@ function cycleView() {
   learn('gem')
   const def = state ? mapInfo(WORLD, state.map.id).def : undefined
   // On 2D side-view maps (`kind === 'side'`), Cassette Polarity is pinned to SIDE A with refusal sound & tag.
-  const words = def ? oneViewWords(def, viewList()) : null
+  const words = def ? oneViewWords(def) : null
   if (words) {
     turnRefuse(words.tag, words.said)
     return
@@ -1094,8 +1094,7 @@ function stepCorner(nowMs: number) {
     const label = `Map: ${place}`
     if (label !== mapLabel.value) mapLabel.value = label
   }
-  const round = viewList()
-  const words = oneViewWords(def, round)
+  const words = oneViewWords(def)
   if (words?.tag !== pinnedWords.value?.tag) pinnedWords.value = words
   const rule: ViewSide | null = null
   if (rule !== ruleBadge.value) ruleBadge.value = rule
@@ -1158,7 +1157,6 @@ function stepCorner(nowMs: number) {
     tag: busy ? viewName(viewId.value) : tagOn ? cn.tag : null,
     rule,
     away: cn.level,
-    round,
   }
   const shape = cornerShape(WORLD, s, st)
   const cw = cn.cssW || canvas.value.clientWidth

@@ -2,7 +2,7 @@
 // The steadiness meter: consecutive frames of a view, drawn at 1/60 s with the game's clock running, read back and
 // measured (docs/games/neon-shrine.md, "Steadiness").
 //
-//   CHROME_BIN=<chrome> node scripts/zelda-lab/steady.mjs <outDir> <case,case…> [--views classic,iso]
+//   CHROME_BIN=<chrome> node scripts/zelda-lab/steady.mjs <outDir> <case,case…> [--views paper]
 //     [--day dusk|sun|night|noon|dawn] [--frames 90] [--params '{…}'] [--size 1280|390] [--tag name]
 //
 // Per pair of consecutive frames: `changed`, the share of pixels whose largest channel moved by more than 6 of 255
@@ -27,7 +27,7 @@ const [outArg, only] = pos
 if (!outArg || !only) { console.error('usage: steady.mjs <outDir> <cases> [--views …] [--day …] [--frames n] [--size 1280|390]'); process.exit(2) }
 const out = resolve(outArg)
 mkdirSync(out, { recursive: true })
-const VIEWS = opt('views', 'classic,iso').split(',')
+const VIEWS = opt('views', 'paper').split(',')
 const FRAMES = +opt('frames', '90')
 const DAY = opt('day', 'dusk')
 const PARAMS = opt('params', '')
@@ -79,7 +79,7 @@ const CASES = {
   'lab-walk': ['l-lobby', ``, [[90, UP]]],
   // By the water: the lake at the cave, facing it (its path of light, part 12).
   'lake-stand': ['lake', ``, [[90, STILL]]],
-  // In a wood: the 16-bit look's trees in the wind (part 14).
+  // In a wood: the trees in the wind (part 14).
   'grove-stand': ['w-grove', ``, [[90, STILL]]],
   // By the beach tree on the coast road (part 17; --tree sets its counts).
   'tree-stand': ['r-tree', ``, [[90, STILL]]],
@@ -165,7 +165,7 @@ for (const name of only.split(',')) {
   const [scene, setup, program] = c
   for (const view of VIEWS) {
     const b = await launch({ width: W0, height: H0, dpr: DPR, mobile: SIZE === '390' })
-    const v = view === 'classic' ? '' : `&view=${view}`
+    const v = `&view=${view}`
     await b.goto(`file://${join(out, '_shot.html')}#scene=${scene}&w=${W0}&h=${H0}&dpr=${DPR}&top=0&touch=0${v}${PARAMS ? `&params=${encodeURIComponent(PARAMS)}` : ''}${TREE ? `&tree=${TREE}` : ''}`)
     for (let t = 0; t < 60 && (await b.eval('document.title')) !== 'ready'; t++) await b.sleep(250)
     const day = HOUR === null ? `__lab.s.daytime = null` : `__lab.s.inv.prism = true; __lab.s.daytime = ${HOUR}`

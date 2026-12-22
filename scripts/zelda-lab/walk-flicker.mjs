@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Consecutive frames of a walk, measured: does the picture flash?
 //
-//   CHROME_BIN=<chrome> node scripts/zelda-lab/walk-flicker.mjs <outDir> [case,case…] [--views classic,iso] [--frames 72] [--check]
+//   CHROME_BIN=<chrome> node scripts/zelda-lab/walk-flicker.mjs <outDir> [case,case…] [--views paper] [--frames 72] [--check]
 //
 // A case is a place and a direction held (CASES below), at the lab's 1280 × 800
 // or a phone's 390 × 844 at dpr 3 (names ending -390). For each view the hero
@@ -17,13 +17,13 @@
 // --check fails (exit 1) when a view walked has a dark frame in any case,
 // or when, with the hero standing still (the *-stand cases), more than
 // STILL_MAX of its picture changes from one frame to the next (the median over
-// the frames; the classic view's is 0.1 to 0.8 %). Standing still, no single
+// the frames). Standing still, no single
 // frame may change more than FLASH_MAX of the picture either.
 //
 // The day-* cases play a save that has the Sun Prism home, the day running from
 // an hour (noon, dawn, night).
 //
-//   CHROME_BIN=<chrome> node scripts/zelda-lab/walk-flicker.mjs tmp/flicker/check plaza-stand-1280,shrine-stand-1280,zapper-stand-1280,plaza-stand-390,plaza-up-1280,day-noon-stand-1280,day-dawn-stand-1280,day-night-stand-1280,day-noon-stand-390,day-noon-up-1280 --views iso --check
+//   CHROME_BIN=<chrome> node scripts/zelda-lab/walk-flicker.mjs tmp/flicker/check plaza-stand-1280,shrine-stand-1280,zapper-stand-1280,plaza-stand-390,plaza-up-1280,day-noon-stand-1280,day-dawn-stand-1280,day-night-stand-1280,day-noon-stand-390,day-noon-up-1280 --check
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -36,9 +36,9 @@ const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 
 const flagOn = name => args.includes(`--${name}`)
 const pos = args.filter((a, i) => !a.startsWith('--') && !['--views', '--frames', '--threshold', '--params'].includes(args[i - 1]))
 const [outArg, only] = pos
-if (!outArg) { console.error('usage: walk-flicker.mjs <outDir> [cases] [--views classic,iso] [--frames 72] [--check]'); process.exit(2) }
+if (!outArg) { console.error('usage: walk-flicker.mjs <outDir> [cases] [--views paper] [--frames 72] [--check]'); process.exit(2) }
 const out = resolve(outArg)
-const VIEWS = opt('views', 'classic,iso').split(',')
+const VIEWS = opt('views', 'paper').split(',')
 const FRAMES = +opt('frames', '72')
 const CHECK = flagOn('check')
 /** An engine's values for every view walked (`viewParams.ts`), e.g. '{"daytime":"night"}'. */
@@ -155,7 +155,7 @@ for (const [name, scene, w, h, dpr, setup, move] of CASES) {
   if (want && !want.has(name)) continue
   for (const view of VIEWS) {
     const b = await launch({ width: w, height: h })
-    const v = view === 'classic' ? '' : `&view=${view}`
+    const v = `&view=${view}`
     await b.goto(`file://${join(out, '_shot.html')}#scene=${scene}&w=${w}&h=${h}&dpr=${dpr}&top=0&touch=0${v}${PARAMS ? `&params=${encodeURIComponent(PARAMS)}` : ''}`)
     for (let t = 0; t < 40 && (await b.eval('document.title')) !== 'ready'; t++) await b.sleep(250)
     const gpu = await b.eval(`(() => { const c = document.createElement('canvas').getContext('webgl2'); const e = c && c.getExtension('WEBGL_debug_renderer_info'); return e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'none' })()`)

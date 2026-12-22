@@ -354,8 +354,7 @@ describe('the validator on a map with view blocks', () => {
     }
     // An entry or a landing must be floor in both views, and a map with view blocks must allow both.
     assert.deepEqual(check({ '9,6': '□' }, {}, { entries: { back: { x: 9.5, y: 6.5, dir: 'down' } } }), ["fix: entry back lands on 9,6 ('□'), which is not free in both views"])
-    assert.deepEqual(check({ '9,6': '□' }, {}, { views: ['iso', 'classic'] }), [])
-    assert.deepEqual(check({ '9,6': '□' }, {}, { views: ['iso'] }), ["fix: has a view block at 9,6 ('□') but allows only iso (a map with view blocks allows both views)"])
+    assert.deepEqual(check({ '9,6': '□' }, {}, { kind: 'side' }).filter(p => /cassette/.test(p)), ["fix: has a view block at 9,6 ('□') but is a side view, where the cassette stays on Side A"])
   })
 })
 
@@ -381,7 +380,7 @@ const turnWorld = () => ({
   start: { map: 'turnroom', entry: 'start' },
   maps: {
     turnroom: {
-      id: 'turnroom', name: 'THE TURN ROOM', kind: 'dungeon', track: 'dungeon', views: ['iso', 'classic'], resume: true, cell: { w: 16, h: 12 },
+      id: 'turnroom', name: 'THE TURN ROOM', kind: 'dungeon', track: 'dungeon', resume: true, cell: { w: 16, h: 12 },
       rows: TURN_ROWS, cells: { '1,0': { homeBlocks: true } },
       marks: {
         '@': { ent: { t: 'entry', id: 'start', dir: 'up' } },

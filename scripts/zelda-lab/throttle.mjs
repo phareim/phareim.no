@@ -3,7 +3,7 @@
 // (`Emulation.setCPUThrottlingRate`), drawing as the page does, one frame after another with the event loop between.
 // Per frame: the main thread's time for the game's step and the view's draw, and the gap since the frame before.
 //
-//   CHROME_BIN=<chrome> node scripts/zelda-lab/throttle.mjs <outDir> [--view iso|classic] [--scene r-plaza|w-camp]
+//   CHROME_BIN=<chrome> node scripts/zelda-lab/throttle.mjs <outDir> [--view paper] [--scene r-plaza|w-camp]
 //     [--move stand|walk] [--rate 4] [--seconds 10] [--sync] [--size 390|1280] [--params '{…}'] [--tag name]
 //
 // --sync reads one pixel back after every draw, so the frame's time includes the GPU's (the picture finished).
@@ -20,7 +20,7 @@ const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 
 const flag = name => args.includes(`--${name}`)
 const out = resolve(args.find((a, i) => !a.startsWith('--') && !(args[i - 1] ?? '').startsWith('--') || ['--sync'].includes(args[i - 1] ?? '')) ?? 'tmp/throttle')
 mkdirSync(out, { recursive: true })
-const VIEW = opt('view', 'iso'), SCENE = opt('scene', 'r-plaza'), MOVE = opt('move', 'stand'), RATE = +opt('rate', '4')
+const VIEW = opt('view', 'paper'), SCENE = opt('scene', 'r-plaza'), MOVE = opt('move', 'stand'), RATE = +opt('rate', '4')
 const PARAMS = opt('params', '{}')
 const SECONDS = +opt('seconds', '10'), SYNC = flag('sync'), SIZE = opt('size', '390')
 const TAG = opt('tag', `${VIEW}-${SCENE}-${MOVE}-x${RATE}${SYNC ? '-sync' : ''}-${SIZE}`)

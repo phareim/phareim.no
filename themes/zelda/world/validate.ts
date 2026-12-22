@@ -6,7 +6,7 @@
  * gate, crack and block has given way (by the hook, too). On a map with view blocks (square,
  * diamond: solid in one view each) the routes are walked in both states, a
  * turn allowed on any tile free in both; every entry stands on such a tile,
- * and the map allows both views. Returns human-readable problems; empty means
+ * and the map is not a side view. Returns human-readable problems; empty means
  * fine.
  */
 import type { Dir, EntDef, ExitTarget, MapDef, TileChar, ViewSide, World } from '../types'
@@ -315,7 +315,7 @@ function hasBlocks(def: MapDef): boolean {
 }
 
 /**
- * What a map with view blocks owes the player, whichever way the picture faces: both views allowed, and every place a
+ * What a map with view blocks owes the player, whichever side the cassette is on: that it can be turned, and every place a
  * hero can be put down (an entry, the step out of its door, a drop through a hole) free in both states, so a turn
  * forced on the way in can never be refused.
  */
@@ -324,10 +324,10 @@ function viewProblems(id: string, world: World): string[] {
   if (!hasBlocks(def)) return []
   const out: string[] = []
   const where = (x: number, y: number) => `${x},${y} ('${tileOf(def, x, y)}')`
-  if (def.views && !(def.views.includes('classic') && def.views.includes('iso'))) {
+  if (def.kind === 'side') {
     const y = def.rows.findIndex((r, j) => [...r].some((_, x) => isViewBlock(tileOf(def, x, j))))
     const x = [...def.rows[y]!].findIndex((_, i) => isViewBlock(tileOf(def, i, y)))
-    out.push(`${id}: has a view block at ${where(x, y)} but allows only ${def.views.join(', ') || 'no view'} (a map with view blocks allows both views)`)
+    out.push(`${id}: has a view block at ${where(x, y)} but is a side view, where the cassette stays on Side A`)
   }
   /** Free in both states: floor whichever way the view is. */
   const free = (x: number, y: number) => { const t = tileOf(def, x, y); return PASSABLE.has(t) && !isViewBlock(t) }

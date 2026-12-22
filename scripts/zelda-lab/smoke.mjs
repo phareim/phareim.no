@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // The shell smoke: Neon Shrine's shell (Zelda.vue) in a headless Chrome, as a phone sees it. It loads the game with a
-// save, opens the menu on each of its pages with M, N and P, turns the view with V, presses the corner's Sun Prism
-// and its chart, and closes with Escape. After every step: the menu's state is the one that step should leave, the
-// 16-bit dress is worn exactly in the isometric view, the game's canvas shows a picture, and the page has logged no
-// error. The node tests do not run the shell, so run this after a change to it.
+// save, opens the menu on each of its pages with M, N and P, turns the cassette with V and with the
+// corner's button, presses its chart, and closes with Escape. After every step: the menu's state and the cassette's
+// side are the ones that step should leave, the game's canvas shows a picture, and the page has logged no error. The node tests do not run the shell, so run this after a change to it.
 //
 //   npm run smoke:zelda                       against a dev server on http://localhost:3030 (`npm run dev`)
 //   npm run smoke:zelda -- <url> [shotsDir]   against another address, saving a picture of every step
@@ -31,7 +30,7 @@ let failed = 0
 let seenErrors = 0
 let step = 0
 
-/** The shell as the page shows it: paused or not, the menu's page (the deck's second button names the next one), the view. */
+/** The shell as the page shows it: paused or not, the menu's page (the deck's second button names the next one), the cassette's side. */
 const read = () => b.eval(`(() => {
   const game = document.querySelector('canvas.zelda-canvas')
   if (!game) return null
@@ -50,8 +49,7 @@ const read = () => b.eval(`(() => {
   return {
     paused,
     page: paused ? ({ MOVES: 'items', MAP: 'moves', BOOK: 'map', LOG: 'book', ITEMS: 'log' })[next] ?? '?' + next : null,
-    dress: game.classList.contains('px16'),
-    view: localStorage.getItem('zelda.view'),
+    side: document.querySelector('button.zelda-turn')?.getAttribute('aria-label')?.match(/SIDE ([AB])/)?.[1] ?? null,
     away: !corner || corner.classList.contains('zelda-corner--away'),
     night: !!corner?.classList.contains('zelda-corner--night'),
     prism: !!document.querySelector('button.zelda-page-prism'),
@@ -81,7 +79,6 @@ async function check(what, act, want) {
   else {
     for (const [k, v] of Object.entries(want)) if (s[k] !== v) wrong.push(`${k} is ${JSON.stringify(s[k])}, should be ${JSON.stringify(v)}`)
     if (s.colours < 8) wrong.push(`the canvas is blank (${s.colours} colours)`)
-    if (!s.paused && s.dress !== (s.view !== 'classic')) wrong.push(`the 16-bit dress is ${s.dress ? 'on' : 'off'} in the ${s.view ?? 'iso'} view`)
   }
   const errors = b.errors.slice(seenErrors)
   seenErrors = b.errors.length
@@ -108,21 +105,21 @@ try {
   if (!await until(() => true, 120_000)) throw new Error(`no Neon Shrine at ${url} (is the dev server up?)`)
   await b.eval(`(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('zeldaSave', ${JSON.stringify(JSON.stringify({ ...SAVE, savedAt: Date.now() }))}); localStorage.setItem('zelda.cornerLessons', '3') })()`)
   seenErrors = b.errors.length
-  await check('loads with the save, in play, in the isometric view', async () => {
+  await check('loads with the save, in play, on Side A', async () => {
     await b.goto(url)
-    const s = await until(s => !s.night && !s.away && s.dress, 60_000)
+    const s = await until(s => !s.night && !s.away && s.colours >= 8, 60_000)
     // (Words on arrival are read away, as a player does.)
     for (let i = 0; s?.away && i < 6; i++) await b.key('Enter')
-  }, { ...PLAY, view: null, dress: true, blade: true, item: true })
+  }, { ...PLAY, side: 'A', blade: true, item: true })
   await check('M opens the menu on its MAP page', key('KeyM'), menu('map'))
   await check('B turns to the BOOK page', key('KeyB'), menu('book'))
   await check('N turns to the MOVES page', key('KeyN'), menu('moves'))
   await check('P turns to the ITEMS page', key('KeyP'), menu('items'))
   await check('Escape closes the menu', key('Escape'), PLAY)
-  await check('V turns to the classic view', key('KeyV'), { ...PLAY, view: 'classic', dress: false })
-  await check('V turns back to the isometric view', key('KeyV'), { ...PLAY, view: 'iso', dress: true })
-  await check("the corner's Sun Prism turns the view", tap('button.zelda-turn'), { ...PLAY, view: 'classic', dress: false })
-  await check('and turns it back', tap('button.zelda-turn'), { ...PLAY, view: 'iso', dress: true })
+  await check('V turns the cassette to Side B', key('KeyV'), { ...PLAY, side: 'B' })
+  await check('V turns it back to Side A', key('KeyV'), { ...PLAY, side: 'A' })
+  await check("the corner's button turns the cassette", tap('button.zelda-turn'), { ...PLAY, side: 'B' })
+  await check('and turns it back', tap('button.zelda-turn'), { ...PLAY, side: 'A' })
   await check('a press on the chart opens the menu on its MAP page', tap('button.zelda-mini'), menu('map'))
   await check('Escape closes it', key('Escape'), PLAY)
 } catch (e) {

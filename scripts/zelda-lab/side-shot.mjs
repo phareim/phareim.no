@@ -182,12 +182,12 @@ const FIGHTING = "h.swing && h.side.ground && h.swing.t > 0.07 && s.map.enemies.
   let s = await H.st()
   check(s.map === 'sidetrial' && s.ground, `in the trial room, standing (feet ${s.feet.toFixed(2)})`)
   const label = await H.turnLabel()
-  check(/8-BIT ONLY HERE|Classic only here/i.test(label ?? ''), `the view is pinned: "${label}" (outside it was "${before}")`)
+  check(/Side A only here/i.test(label ?? ''), `the cassette is pinned: "${label}" (outside it was "${before}")`)
   await shot('01-standing')
   await b.key('KeyV')
   await b.sleep(350)
   await shot('02-pinned-v')
-  check(/classic only here/i.test(await H.said()), `V says: "${await H.said()}"`)
+  check(/side A only here/i.test(await H.said()), `V says: "${await H.said()}"`)
   await b.sleep(1700)
 
   // Mid-jump (B only: up climbs and aims).
@@ -305,7 +305,7 @@ const FIGHTING = "h.swing && h.side.ground && h.swing.t > 0.07 && s.map.enemies.
   await b.sleep(2500)
   await shot('14-back-outside')
   const after = await H.turnLabel()
-  check((await H.st()).map === 'overworld' && after === before, `outside again with the view that was: "${after}"`)
+  check((await H.st()).map === 'overworld' && after === before, `outside again on the side that was: "${after}"`)
   check(b.errors.filter(e => !/ERR_BLOCKED|Failed to load resource|net::/.test(e)).length === 0, `no script errors with keys (${b.errors.filter(e => !/ERR_BLOCKED|Failed to load resource|net::/.test(e)).slice(0, 3).join(' | ')})`)
   await b.close()
 }
@@ -476,18 +476,14 @@ const FIGHTING = "h.swing && h.side.ground && h.swing.t > 0.07 && s.map.enemies.
   }
   results.frames = { pit: await frameTime(b, play(11.8, 30)) }
   await shot('11-after-play')
-  // For the scale of it: the same ten seconds in a top-down room of the Shrine, in the classic view.
+  // For the scale of it: the same ten seconds in the town.
   await b.eval(`(() => { const s = window.__zelda.state; s.mode = 'warp'; s.warp = { t: 0, to: 'overworld', entry: 'hut', swapped: false } })()`)
   await b.sleep(2500)
   const back = await H.turnLabel()
-  check(back === before, `phone: outside again with the view that was: "${back}"`)
+  check(back === before, `phone: outside again on the side that was: "${back}"`)
   await shot('12-back-outside')
   const idle = async (ms) => { const end = Date.now() + ms; for (let i = 0; Date.now() < end; i++) { await stick(i % 2 ? -1 : 1, 0); await b.sleep(250); await press(3, A); await b.sleep(50); await lift(3); await stick(0, 0); await b.sleep(150) } }
-  results.frames.townIso = await frameTime(b, idle)
-  await b.goto(`${base}/?view=classic`)
-  for (let i = 0; i < 120 && !(await b.eval('!!window.__zelda?.state')); i++) await b.sleep(500)
-  await b.sleep(3500)
-  results.frames.townClassic = await frameTime(b, idle)
+  results.frames.town = await frameTime(b, idle)
   results.phone.gpu = await b.eval(`(() => { const g = document.createElement('canvas').getContext('webgl'); const x = g?.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : null })()`)
   const errs = b.errors.filter(e => !/ERR_BLOCKED|Failed to load resource|net::/.test(e))
   check(errs.length === 0, `phone: no script errors (${errs.slice(0, 3).join(' | ')})`)

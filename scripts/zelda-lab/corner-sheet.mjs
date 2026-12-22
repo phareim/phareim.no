@@ -31,7 +31,6 @@ mkdirSync(out, { recursive: true })
 const MAPS = [
   ['overworld', 'start', 'shrine'], ['wildwood', 'town', 'compound'], ['paperwood', 'gate-fell', 'camp'],
   ['shrine', 'start', null], ['lab1', 'start', 'down'], ['lab1b', 'up', null], ['deep1', 'start', 'up'], ['deep2', 'down', null],
-  ['seacave', 'door', null],
 ]
 
 const entry = `
@@ -171,12 +170,8 @@ if (sheet.startsWith('map-')) {
     ;[0, 1].forEach((e, col) => {
       const x = 12 + col * 920
       const y = 34 + row * 408
-      label(x, y, (e ? 'diamond' : 'square') + ', ' + (how === 'arrived' ? 'just arrived' : how === 'half' ? 'half walked' : 'fully walked') + (info.def.views?.length === 1 && !e ? '  (isometric only in the game: shown unpinned, to judge the chart)' : ''))
-      // A land held to one view never shows the other shape in the game: here it is shown unpinned, to judge the chart.
-      const def = WORLD.maps[id]
-      if (def.views?.length === 1 && !e) WORLD.maps[id] = { ...def, views: undefined }
+      label(x, y, (e ? 'diamond' : 'square') + ', ' + (how === 'arrived' ? 'just arrived' : how === 'half' ? 'half walked' : 'fully walked'))
       const pic = picture(s, { e })
-      WORLD.maps[id] = def
       show(pic, x, y + 20, WIDE, 2, BRIGHT)
       show(pic, x, y + 126, WIDE, 2, DARK)
       show(pic, x + 190, y + 20, WIDE, 8)
@@ -213,20 +208,18 @@ if (sheet === 'states') {
     place('', s, { e: 1 }, { ...GEMBOX, y: 13 })
   }
   br()
-  head('ONE VIEW ONLY (no map is; shown for the rule): pinned; after a tap on the gem')
+  head('A SIDE VIEW (shown on the Paperwood, for the rule): pinned to Side A; after a press on the cassette')
   const held = WORLD.maps.paperwood
-  WORLD.maps.paperwood = { ...held, views: ['iso'] }
-  place('pinned', fell(), { e: 1 }, TALL)
-  place('tapped', fell(), { e: 1, tag: refusalTag('ISO') }, TALL)
-  WORLD.maps.paperwood = { ...held, views: ['classic'] }
-  place('held to 8-bit', fell(), { e: 0, tag: refusalTag('8-BIT') }, TALL)
+  WORLD.maps.paperwood = { ...held, kind: 'side' }
+  place('pinned', fell(), { e: 0 }, TALL)
+  place('pressed', fell(), { e: 0, tag: refusalTag('SIDE A') }, TALL)
   WORLD.maps.paperwood = held
 
   head('THE STUB (a room: no chart)')
   const hut = game('hut')
   const STUBBOX = { x: CORNER_W - 62, y: 0, w: 62, h: 32 }
-  place('8-bit', hut, { e: 0 }, STUBBOX)
-  place('isometric', hut, { e: 1 }, STUBBOX)
+  place('Side A', hut, { e: 0 }, STUBBOX)
+  place('Side B', hut, { e: 1 }, STUBBOX)
   place('pressed', hut, { e: 1, pressed: 'chart' }, STUBBOX)
   place('focus', hut, { e: 0, focus: 'chart' }, { ...STUBBOX, h: 44 })
   place('lesson', hut, { e: 1, nudge: 'chart' }, { ...STUBBOX, x: CORNER_W - 88, w: 88, h: 44 })
@@ -261,7 +254,7 @@ if (sheet === 'states') {
   for (const d of Object.values(WORLD.maps)) for (const a of d.areas ?? []) if (areaTag(a.name).length > longest.length) longest = areaTag(a.name)
   place('the longest area name in the world: ' + longest, arne, { e: 1, tag: longest }, FULL)
   place('square', arne, { e: 0, tag: longest }, FULL)
-  place('a view after a turn', fell(), { e: 1, tag: 'ISOMETRIC' }, FULL)
+  place('after a turn of the cassette', fell(), { e: 1, tag: 'SIDE B' }, FULL)
 
   head('A CHEST, CLOSED AND OPENED; HEART PIECE LYING AND TAKEN')
   for (const [name, open] of [['closed / lying', false], ['opened / taken', true]]) {

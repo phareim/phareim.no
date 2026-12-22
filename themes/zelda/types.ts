@@ -393,14 +393,10 @@ export const STAND_WAIT = 1.2
 // Authored world
 // ---------------------------------------------------------------------------
 
-/** 'side': a dungeon seen from the side (`engine/side.ts`): gravity, a jump, ladders; the classic view only. */
+/** 'side': a dungeon seen from the side (`engine/side.ts`): gravity, a jump, ladders; the cassette stays on Side A. */
 export type MapKind = 'overworld' | 'dungeon' | 'interior' | 'side'
 /** Cut into camera rooms that are entered one at a time (scrolling, room activation, foes kept in, checkpoints). */
 export const roomed = (kind: MapKind) => kind === 'dungeon' || kind === 'side'
-/** The drawing engines a map may be shown in (undefined: any): a side map's is the classic one, whatever it says. */
-export const viewsOf = (def: { kind?: MapKind; views?: Array<'classic' | 'iso' | 'paper'> }): Array<'classic' | 'iso' | 'paper'> | undefined =>
-  def.kind === 'side' ? SIDE_VIEWS : def.views?.includes('classic') && def.views.includes('iso') && !def.views.includes('paper') ? [...def.views, 'paper'] : def.views
-const SIDE_VIEWS: Array<'classic' | 'iso' | 'paper'> = ['classic']
 export type TrackId = 'title' | 'overworld' | 'village' | 'beach' | 'dungeon' | 'boss' | 'indoor' | 'ending' | 'forest' | 'lab' | 'static'
 
 export type EnemyKind =
@@ -684,12 +680,6 @@ export interface MapDef {
    * land's other marks (`away`): a dungeon far from town.
    */
   resume?: true
-  /**
-   * The drawing engines this map may be shown in (`viewParams.ts`); absent,
-   * every view. Elsewhere the shell shows the first allowed one for as long
-   * as the hero is here, without changing the visitor's choice.
-   */
-  views?: Array<'classic' | 'iso' | 'paper'>
   /** The ground has heights here (`engine/terrain.ts`): benches, terraces and ramps. */
   terrain?: TerrainDef
   /** Physical combat (`engine/puzzles/`): foes knocked into pits, water or spikes fall, drown or are hurt. On by itself in a map with puzzle tiles. */

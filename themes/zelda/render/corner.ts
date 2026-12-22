@@ -110,19 +110,11 @@ export function sunPhase(daytime: number | null): SunPhase {
 
 export type PinName = 'SIDE A'
 
-/** A view of the round (kept for API compatibility with callers). */
-export interface RoundView { engine: string }
-
-/** The Cassette A/B toggle is always present inside Paper Theatre. */
-export function hasGem(_round?: readonly RoundView[]): boolean {
-  return true
-}
-
 /**
  * The name on a pinned cassette's plate, or null where Cassette Polarity can flip freely:
  * pinned to `SIDE A` on 2D side-view maps (`kind === 'side'`), free on every other map.
  */
-export function pinName(def: Pick<MapDef, 'views'> & { kind?: MapDef['kind'] } | undefined, _round?: readonly RoundView[]): PinName | null {
+export function pinName(def: { kind?: MapDef['kind'] } | undefined): PinName | null {
   return def?.kind === 'side' ? 'SIDE A' : null
 }
 
@@ -135,8 +127,8 @@ export const NUDGE_TAG = { gem: 'TAP TAPE: FLIP', chart: 'TAP MAP: MENU' } as co
  * What a tap on a pinned cassette says: on the tag, and in the live region for a screen reader. Null where polarity
  * can flip freely.
  */
-export function oneViewWords(def: Pick<MapDef, 'views'> & { kind?: MapDef['kind'] } | undefined, round?: readonly RoundView[]): { tag: string; said: string } | null {
-  const pin = pinName(def, round)
+export function oneViewWords(def: { kind?: MapDef['kind'] } | undefined): { tag: string; said: string } | null {
+  const pin = pinName(def)
   if (!pin) return null
   return { tag: refusalTag(pin), said: 'Side A only here' }
 }
@@ -192,7 +184,7 @@ export interface CornerShape {
   paper?: number
   /** The cassette pinned on `kind === 'side'` maps (`pinName`). */
   pinned: PinName | null
-  /** There is a cassette toggle (`hasGem`). Defaults to true. */
+  /** There is a cassette toggle (always, today). Defaults to true. */
   gem?: boolean
   /** The words on the plate under the chart. */
   tag?: string | null
@@ -432,8 +424,6 @@ export interface CornerState {
   tag?: string | null
   /** `awayStep`. */
   away?: 0 | 1 | 2 | 3 | 4
-  /** Retained for caller compatibility. */
-  round?: readonly RoundView[]
   /** Optional explicit polarity badge beside the corner (e.g. unit tests); in play the Cassette stamp itself shows A/B. */
   rule?: ViewSide | null
 }
@@ -454,8 +444,8 @@ export function cornerShape(world: World, s: GameState, st: CornerState = {}): C
     chart,
     e: 0,
     paper: 1,
-    gem: hasGem(st.round),
-    pinned: pinName(mapDef(world, s.map.id), st.round),
+    gem: true,
+    pinned: pinName(mapDef(world, s.map.id)),
     tag: st.tag ?? (st.nudge ? NUDGE_TAG[st.nudge] : null),
     side,
   }

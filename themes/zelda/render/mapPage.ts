@@ -19,12 +19,10 @@ import type { HudKeys } from '../keys'
 import { cellDef, mapDef, mapInfo } from '../engine/map'
 import { charted, seenTile } from '../engine/explore'
 import { glyphRows } from '../../base/pixel/font'
-import { viewList } from '../views'
 import { drawMenuTabs, hudFont, menuTabsBox, type HudFont, type HudSkin, type TabKeys } from './hud'
 import {
-  Buf, CAP_H, CAP_W, CASSETTE_TAGS, CORNER_SKIN, GEM_H, GEM_W, PAPER_CORNER_COLORS, PLATE_H, STUB, chartProjection, cornerParts, hasGem, pinName,
+  Buf, CAP_H, CAP_W, CASSETTE_TAGS, CORNER_SKIN, GEM_H, GEM_W, PAPER_CORNER_COLORS, PLATE_H, STUB, chartProjection, cornerParts, pinName,
   renderCorner, stampCap, stampCassette, stampChain, stampPlate, sunPhase, TURN_STEPS, type CornerPicture, type PinName,
-  type RoundView,
 } from './corner'
 import {
   chartInks, chartLayer, chartMarks, chartNight, chartPixels, chartTally, dimInk, drawChartMarks, hasChart,
@@ -225,7 +223,7 @@ export interface PageLayoutOpts {
   safe?: { top?: number; left?: number; right?: number }
   /** The dress's lettering, for widths. */
   font: Pick<HudFont, 'width'>
-  /** There is a Prism (`hasGem`), and the one view it is pinned to (`pinName`). */
+  /** There is a Prism (always, today), and the one view it is pinned to (`pinName`). */
   gem: boolean
   /** Active Cassette polarity (`'flat'` = SIDE A, `'iso'` = SIDE B). */
   side?: ViewSide
@@ -1241,8 +1239,6 @@ export interface MapPageOpts {
   /** The top of the touch deck in logical px, as the shell measured it. */
   deck?: number | null
   safe?: { top?: number; left?: number; right?: number; bottom?: number }
-  /** The live round of views, for the Prism's one-view rule (none: `viewList()`). */
-  round?: readonly RoundView[]
   /** The keyboard's focus is on the Prism's button: the corner's gold ring round it. */
   focus?: boolean
   /** The view rule turning on its own (no isometric picture, a map with view blocks): the Prism's plate names it. */
@@ -1288,7 +1284,6 @@ function blit(g: G, pic: CornerPicture, x: number, y: number, unit: number) {
 export function mapPageFor(world: World, s: GameState, vw: number, vh: number, o: MapPageOpts, skin: HudSkin): { layout: PageLayout; opts: PageLayoutOpts } {
   const density = skin.density ?? 1
   const css = o.css ?? (density > 1 ? 2 : 1.5)
-  const round = o.round ?? viewList()
   const def = mapDef(world, s.map.id)
   const side: ViewSide = o.rule ?? s.view
   const opts: PageLayoutOpts = {
@@ -1302,10 +1297,10 @@ export function mapPageFor(world: World, s: GameState, vw: number, vh: number, o
     bottom: pageBottom(vh, o, css),
     safe: o.safe,
     font: hudFont(skin),
-    gem: hasGem(round),
+    gem: true,
     side,
     rule: side,
-    pin: pinName(def, round),
+    pin: pinName(def),
   }
   return { layout: mapPageLayout(vw, vh, opts, atlasBox(world)), opts }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The live page's frames, measured: a view (the isometric one, or another) on a running site, the hero standing and
+// The live page's frames, measured: a view (Paper Theatre, or a preset of it) on a running site, the hero standing and
 // then walking on real key events, every frame the page draws read back from its canvas in a requestAnimationFrame
 // after the game's own. What the lab (walk-flicker.mjs) cannot show: the page's own path and the real clock.
 //
@@ -16,7 +16,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { launch } from './cdp.mjs'
 
-const [base, out, view = 'iso', W = '1280', H = '800', DPR = '1'] = process.argv.slice(2)
+const [base, out, view = 'paper', W = '1280', H = '800', DPR = '1'] = process.argv.slice(2)
 if (!base || !out) { console.error('usage: page-flicker.mjs <baseUrl> <outDir> [view] [w] [h] [dpr]'); process.exit(2) }
 mkdirSync(out, { recursive: true })
 const TAG = process.env.TAG ? `-${process.env.TAG}` : ''

@@ -19,7 +19,6 @@ before(async () => {
       contents: [
         `export { VIEWS, DEFAULT_VIEW, ENGINE_LOADERS, isViewId, nextView, viewName, startView, setLiveViews, viewList, viewDef } from './views'`,
         `export { ENGINES, resolveParams, paramDiff, isEngineId } from './viewParams'`,
-        `export { viewsOf } from './types'`,
       ].join('; '),
       resolveDir: zelda,
       loader: 'ts',

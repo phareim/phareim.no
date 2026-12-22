@@ -118,7 +118,7 @@ describe('the land on the page', () => {
     }
     // A square block is up in the 8-bit view, a diamond one in the isometric, and the chart (kept from one look to the
     // next) follows a turn.
-    const room = { id: 'blocks', name: 'BLOCKS', kind: 'dungeon', track: 'dungeon', cell: { w: 16, h: 12 }, views: ['iso', 'classic'], rows: ['#'.repeat(16), '#..............#', '#@.............#', '#..............#', '#□□□□□□□□□□□□□□#', '#..............#', '#..............#', '#◇◇◇◇◇◇◇◇◇◇◇◇◇◇#', '#..............#', '#..............#', '#..............#', '#'.repeat(16)], marks: { '@': { ent: { t: 'entry', id: 'start', dir: 'down' } } } }
+    const room = { id: 'blocks', name: 'BLOCKS', kind: 'dungeon', track: 'dungeon', cell: { w: 16, h: 12 }, rows: ['#'.repeat(16), '#..............#', '#@.............#', '#..............#', '#□□□□□□□□□□□□□□#', '#..............#', '#..............#', '#◇◇◇◇◇◇◇◇◇◇◇◇◇◇#', '#..............#', '#..............#', '#..............#', '#'.repeat(16)], marks: { '@': { ent: { t: 'entry', id: 'start', dir: 'down' } } } }
     const world = { ...Z.WORLD, maps: { ...Z.WORLD.maps, blocks: room } }
     const s = Z.createGame(world, { seed: 7, at: { map: 'blocks', entry: 'start' } })
     const info = Z.mapInfo(world, 'blocks')

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The feedback button in the shell (themes/zelda/feedback/, docs/games/neon-shrine-feedback.md), in a headless Chrome
-// against a dev server and the fake service: on an upright phone and a desktop window, in the 8-bit view and the
-// isometric one. With DEV MODE off there is no button, no request and none of the feature's code; with it on the
+// against a dev server and the fake service: on an upright phone and a desktop window.
+// With DEV MODE off there is no button, no request and none of the feature's code; with it on the
 // button shows only after a yes; its window stops the world, hears the typing, sends the picture, the words, the place
 // and the save, keeps them when the sending fails, and fits above a keyboard.
 //
@@ -185,9 +185,9 @@ async function fits(b, what, w, h) {
   }
 }
 
-async function run(b, name, view) {
-  const tag = `${name} ${view}`
-  const file = `${name}-${view}`
+async function run(b, name) {
+  const tag = name
+  const file = name
 
   // DEV MODE off.
   setMode('yes')
@@ -196,7 +196,6 @@ async function run(b, name, view) {
   b.asked.length = 0
   await load(b)
   await b.sleep(1000)
-  ok(`${tag}: the view is the one asked for`, await q(b, `localStorage.getItem('zelda.view')`) === view)
   ok(`${tag}: dev off, no FB`, !await exists(b, '.zelda-fb'))
   ok(`${tag}: dev off, the fake saw no request`, fake.requests.length === before, `${fake.requests.length - before}`)
   // (Not the stylesheets: the dev server names every component's in its page, the newsstand's too; a build does not.)
@@ -277,7 +276,7 @@ async function run(b, name, view) {
   await b.sleep(500)
   const typed = await hero(b)
   ok(`${tag}: the typing is in the field`, await value(b) === 'wasdpvt', await value(b))
-  ok(`${tag}: and nowhere else: the hero did not move, no menu, the same view`, typed.x === first.x && typed.y === first.y && !await paused(b) && await q(b, `localStorage.getItem('zelda.view')`) === view)
+  ok(`${tag}: and nowhere else: the hero did not move, no menu`, typed.x === first.x && typed.y === first.y && !await paused(b))
   await press(b, '.fbk-send')
   ok(`${tag}: SENT.`, !!await until(async () => await status(b) === 'SENT.'), await status(b))
   await picture(b, `${file}-5-sent`)
@@ -381,14 +380,9 @@ try {
     if (!await until(() => exists(b, 'canvas.zelda-canvas'), 120_000)) throw new Error(`no Neon Shrine at ${url} (is the dev server up?)`)
     await q(b, `(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('zeldaSave', ${JSON.stringify(JSON.stringify({ ...SAVE, savedAt: Date.now() }))}); localStorage.setItem('zelda.cornerLessons', '7') })()`)
     await load(b)
-    for (const view of ['classic', 'iso']) {
-      // V turns to the view (a visit starts in the isometric one), and the choice is kept over the reloads.
-      await play(b)
-      await b.key('KeyV')
-      await until(() => q(b, `localStorage.getItem('zelda.view') === '${view}'`))
-      await b.sleep(1200)
-      await run(b, name, view)
-    }
+    await play(b)
+    await b.sleep(1200)
+    await run(b, name)
     if (size.mobile) {
       await keyboard(b, name, 390, 844, 320)
       // The narrowest phone: DEV MODE's words, as long as they get, beside the button.

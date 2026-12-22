@@ -6,7 +6,7 @@
 //   S1: Desktop (1280x800) Portal Plaza idle (paper)
 //   S2: Desktop (1280x800) Portal Plaza walking E/W + sword swings (paper)
 //   S3: Desktop (1280x800) Arcade interior (15 cabinets + NPCs, paper)
-//   S4: Mobile Portrait (390x844, dpr 3, touch) Portal Plaza walk + paper -> classic -> paper
+//   S4: Mobile Portrait (390x844, dpr 3, touch) Portal Plaza walk + the cassette turned three times
 //
 // Usage:
 //   node scripts/zelda-lab/perf-bench.mjs <baseUrl> [jsonOutPath]
@@ -315,7 +315,7 @@ try {
   await desktop?.close()
 }
 
-// Mobile scenario: S4 (390x844 @3x, touch UI, walk + paper -> classic -> paper)
+// Mobile scenario: S4 (390x844 @3x, touch UI, walk + the cassette turned three times)
 let mobile
 try {
   mobile = await launch({ width: 390, height: 844, dpr: 3, mobile: true, args: browserArgs })
