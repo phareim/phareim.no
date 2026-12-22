@@ -78,6 +78,13 @@ describe('the corner\'s chart', () => {
     assert.equal(find(Z.chartMarks(Z.WORLD, s), 'chest', chest.x, chest.y).state, 'closed')
     s.flags[`chest:${chest.id}`] = true
     assert.equal(find(Z.chartMarks(Z.WORLD, s), 'chest', chest.x, chest.y).state, 'opened')
+    // A deck is marked once it has been heard, and never a word of it before.
+    const paper = game('paperwood')
+    seeAll(paper)
+    const deck = Z.mapInfo(Z.WORLD, 'paperwood').marks.find(v => v.ent.t === 'deck')
+    assert.equal(find(Z.chartMarks(Z.WORLD, paper), 'tape', deck.x, deck.y), undefined)
+    paper.flags[`deck.${deck.ent.id}`] = true
+    assert.equal(find(Z.chartMarks(Z.WORLD, paper), 'tape', deck.x, deck.y).state, 'heard')
     const heart = info.marks.find(v => v.ent.t === 'item' && v.ent.item === 'heartPiece')
     seeTile(s, heart.x, heart.y)
     assert.equal(find(Z.chartMarks(Z.WORLD, s), 'heart', heart.x, heart.y).state, 'lying')
@@ -99,7 +106,7 @@ describe('the corner\'s chart', () => {
     // (Far enough off that the pass is past the chart's window: a tab on its rim.)
     wood.hero.x = pass.x - 5.5
     wood.hero.y = pass.y + 36.5
-    const tab = Z.CHART_INKS[Z.chartLook(Z.WORLD.maps.wildwood)].tab
+    const tab = Z.CHART_INKS[Z.chartLook(Z.WORLD.maps.paperwood)].tab
     assert.equal(find(Z.chartMarks(Z.WORLD, wood), 'pass', pass.x, pass.y).state, 'unseen')
     assert.ok(!Z.renderCorner(Z.WORLD, wood, { e: 0 }).px.includes(tab), 'hollow')
     wood.flags['seen:paperwood'] = true

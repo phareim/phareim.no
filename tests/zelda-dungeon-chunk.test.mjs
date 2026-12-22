@@ -21,7 +21,7 @@ before(async () => {
         export { CORE, worldExits, worldStartingAt } from './world/core'; export { DUNGEONS } from './world/dungeons'
         export { DUNGEON_BITS } from './world/dungeon-bits'; export { ATLAS } from './world/atlas'
         export { DUNGEON_SPRITES } from './render/spritesDungeons'; export { SPRITES } from './render/sprites'
-        export { bitRewards } from './wallet'; export { WARP_TIME } from './types'`,
+        export { bitRewards } from './wallet'; export { WARP_TIME } from './types'; export { TILE_INFO } from './world/tiles'`,
       resolveDir: zelda, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
@@ -46,6 +46,8 @@ function onMap(w, map) {
   s.flags['item:prism'] = true
   open(s)
   s.map.enemies = []
+  // (A gate's warden stands aside for the blade.)
+  s.map.npcs = []
   s.hero.auto = null
   return s
 }
@@ -53,9 +55,9 @@ function onMap(w, map) {
 /** Walks the hero into `door` (a warp of the map `s` is on) from the first side that leads in; returns that way. */
 function walkIn(w, s, door) {
   const info = Z.mapInfo(w, s.map.id)
-  // (A cracked wall in front of a door is bombed first.)
+  // (A cracked wall or a boulder in front of a door is bombed first.)
   const at = door.y * info.w + door.x
-  if (Z.solidTile(w, s.map, door.x, door.y)) { s.map.tiles[at] = '.'; s.map.version++ }
+  for (const i of [at, at - 1, at + 1, at - info.w, at + info.w]) if (i === at ? Z.solidTile(w, s.map, door.x, door.y) : s.map.tiles[i] === 'R') { s.map.tiles[i] = '.'; s.map.version++ }
   for (const [dx, dy] of [[0, 1], [0, -1], [-1, 0], [1, 0]]) {
     const x = door.x + dx + 0.5
     const y = door.y + dy + 0.5
@@ -84,8 +86,14 @@ describe('the dungeons\' chunk', () => {
       'what the dungeons\' chests and floor items pay: keep world/dungeon-bits.ts in step')
     for (const [id, def] of Object.entries(Z.DUNGEONS)) {
       const stay = `${id} cannot be in world/dungeons.ts: move it to world/core.ts (or give it what a dungeon needs)`
-      assert.ok(def.resume, `${stay}; it is not \`resume: true\``)
-      assert.ok(!Z.ATLAS[id], `${stay}; it is on the atlas`)
+      assert.ok(def.resume || def.away, `${stay}; a reload does not continue in it (\`resume\` or \`away\`)`)
+      // On the atlas: nobody walks onto it over an edge, which cannot be held dark while the map comes. Its ways in are warps.
+      if (Z.ATLAS[id]) {
+        const m = Z.mapInfo(Z.WORLD, id)
+        const rim = [...Array(m.w).keys()].flatMap(x => [[x, 0], [x, m.h - 1]]).concat([...Array(m.h).keys()].flatMap(y => [[0, y], [m.w - 1, y]]))
+        const open = rim.filter(([x, y]) => !Z.TILE_INFO[m.base[y * m.w + x]].solid && !m.warps.some(d => x >= d.x && x < d.x + d.w && y >= d.y && y < d.y + d.h))
+        assert.deepEqual(open, [], `${stay}; its rim is open`)
+      }
       assert.ok(!Object.values(def.marks).some(m => m.ent.t === 'exit'), `${stay}; it holds an exit`)
     }
     // Every door out of a dungeon, and every door into one, leads somewhere: to a map of either part, to an entry it has.
@@ -118,20 +126,21 @@ describe('the dungeons\' chunk', () => {
     const early = Z.createGame(w, { save, at: w.start })
     assert.equal(Z.toSave(early).explored.understory, save.explored.understory)
     assert.equal(Z.createGame(w, { save: old }).explored?.['fr:3,4'], undefined)
-    assert.ok(Z.doorAhead(w, 'paperwood') && !Z.doorAhead(w, 'overworld'), 'the chunk is fetched in a land with a door, not in town')
+    const at = (map, entry) => Z.mapInfo(w, map).entries[entry]
+    assert.ok(Z.doorAhead(w, 'overworld', at('overworld', 'gate-fell')) && !Z.doorAhead(w, 'overworld', at('overworld', 'start')), 'the chunk is fetched near a door into it, not in town')
 
     const copy = Z.worldStartingAt('overworld', 'start', w)
-    const s = onMap(w, 'paperwood')
-    const door = Z.mapInfo(w, 'paperwood').warps.find(d => d.to === 'understory')
+    const s = onMap(w, 'wildwood')
+    const door = Z.mapInfo(w, 'wildwood').warps.find(d => d.to === 'paperwood')
     walkIn(w, s, door)
     let arrive
     const hold = Z.newHold(() => Z.loadDungeons(() => new Promise(r => { arrive = r }), w))
     for (let k = 0; k < 120; k++) { step(w, s); assert.equal(Z.holdStep(s, w, hold, 1 / 60), 'wait') }
-    assert.deepEqual([s.mode, s.warp.t, s.warp.swapped, s.map.id], ['warp', Z.WARP_TIME, false, 'paperwood'])
+    assert.deepEqual([s.mode, s.warp.t, s.warp.swapped, s.map.id], ['warp', Z.WARP_TIME, false, 'wildwood'])
     arrive(Z.DUNGEONS)
     await settle()
     step(w, s)
-    assert.deepEqual([s.map.id, s.entry], ['understory', { map: 'understory', entry: door.entry }])
+    assert.deepEqual([s.map.id, s.entry], ['paperwood', { map: 'paperwood', entry: door.entry }])
     assert.equal(Z.holdStep(s, w, hold, 1 / 60), 'none')
     steps(w, s, 60)
     assert.equal(s.mode === 'warp', false)
@@ -243,7 +252,7 @@ describe('the dungeons\' chunk', () => {
       // Before: none of the dungeons' pictures, and everything a save can carry out of a dungeon.
       const rows = Object.keys(Z.DUNGEON_SPRITES)
       assert.deepEqual(rows.filter(n => Object.hasOwn(H.SPRITES, n)), [], 'a dungeon\'s picture is on the home page')
-      const items = ['sword', 'bombBag', 'bombs5', 'disc', 'smallKey', 'bigKey', 'heartPiece', 'heartContainer', 'heart', 'bits5', 'bits20', 'bits50', 'prism', 'hook', 'arc', 'bigBag', 'waffle', 'shroom', 'tube', 'walkie', 'hat', 'artHop', 'echo', 'stomp']
+      const items = ['sword', 'bombBag', 'bombs5', 'disc', 'smallKey', 'bigKey', 'heartPiece', 'heartContainer', 'heart', 'bits5', 'bits20', 'bits50', 'prism', 'hook', 'arc', 'bigBag', 'waffle', 'shroom', 'tube', 'walkie', 'hat', 'artHop', 'echo', 'stomp', 'pencil', 'page', 'trackBoots', 'trackEngine', 'trackSteel', 'trackVoice']
       missing.clear()
       for (const name of [...items.map(H.itemSpriteName), ...H.B_ITEMS.map(t => t.icon)]) H.sprite(name)
       // The treasures in use in the town: the ITEMS page and the HUD.

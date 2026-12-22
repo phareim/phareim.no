@@ -59,8 +59,10 @@ function survey(W) {
         if (t !== '%' && t !== 'R' && Z.TILE_INFO[t].solid) break
       }
     }
+    // Tape over a gap, by the flag of its spool, and what a flag lays on the floor for good.
+    const laid = new Map([...(def.tapes ?? []), ...(def.stamps ?? [])].flatMap(t => t.at.map(i => [i, t])))
     const cells = Int16Array.from(info.base, (_, i) => Z.cellIndex(info, (i % info.w) + 0.5, Math.floor(i / info.w) + 0.5))
-    maps[id] = { id, def, info, at, gates, door, filled, cell: (x, y) => cells[at(x, y)], warps: new Map(info.warps.flatMap(v => Array.from({ length: v.w * v.h }, (_, k) => [at(v.x + (k % v.w), v.y + Math.floor(k / v.w)), v]))) }
+    maps[id] = { id, def, info, at, gates, door, filled, laid, cell: (x, y) => cells[at(x, y)], warps: new Map(info.warps.flatMap(v => Array.from({ length: v.w * v.h }, (_, k) => [at(v.x + (k % v.w), v.y + Math.floor(k / v.w)), v]))) }
   }
   return { maps, doors }
 }
@@ -111,6 +113,8 @@ function round(W, world, opened) {
       const d = m.door.get(i)
       if (d) return opened.has(d)
       if (NEEDS[t]) return !!flags[NEEDS[t]]
+      const over = m.laid.get(i)
+      if (over && !!flags[over.flag] !== !!over.invert) return true
       if (Z.TILE_INFO[t].pit) return m.filled.has(i)
       return !Z.TILE_INFO[t].solid || PUZZLES.has(t)
     }
@@ -184,7 +188,7 @@ function round(W, world, opened) {
     assert.ok(turns < 200, 'the walk settles')
     changed = false
     // (A new walk only when something has changed what can be walked on.)
-    const way = [...Object.values(NEEDS), 'item:hook', 'item:prism'].filter(f => flags[f]).join() + guardsNow().join() + Object.keys(flags).filter(f => f.startsWith('gate:')).length
+    const way = [...Object.values(NEEDS), 'item:hook', 'item:prism'].filter(f => flags[f]).join() + guardsNow().join() + Object.keys(flags).filter(f => f.startsWith('gate:')).length + Object.values(maps).flatMap(m => [...m.laid.values()].filter(t => flags[t.flag]).map(t => t.flag)).join()
     if (way !== walkedWay) { walkedWay = way; walk(); changed = true }
     for (const m of Object.values(maps)) {
       const ring = m.def.keyring ?? 'shrine'
@@ -208,6 +212,9 @@ function round(W, world, opened) {
         if (e.t === 'chest' && holds(e.appear, m, cell)) once(`chest ${e.id}`, () => { set(`chest:${e.id}`); get(e.item, ring) })
         if (e.t === 'item' && holds(e.appear, m, cell)) once(`item ${e.id}`, () => { set(`took:${e.id}`); get(e.item, ring) })
         if (e.t === 'lever') set(e.flag)
+        // (A spool takes the pencil; a deck is played by whoever stands at it.)
+        if (e.t === 'spool' && flags['item:pencil']) set(e.flag)
+        if (e.t === 'deck' && holds(e.when, m, cell)) { set(`deck.${e.id}`); if (e.set) set(e.set) }
         if (e.t === 'glyph') for (const code of m.def.codes ?? []) set(code.flag)
         if (e.t === 'npc' && !(e.hide && holds(e.hide, m, cell))) {
           const talk = e.talk.find(b => holds(b.when, m, cell))
@@ -224,6 +231,14 @@ function round(W, world, opened) {
         if (!cells.has(`${m.id}|${cell}`)) continue
         for (const ev of def.events ?? []) if (holds(ev.when, m, cell)) set(ev.set)
       }
+    }
+    // The ending, by whoever stands in its room with what it asks for.
+    for (const m of Object.values(maps)) {
+      const f = m.def.finale
+      if (!f) continue
+      const [cx, cy] = f.cell.split(',').map(Number)
+      const cell = m.cell(cx * m.def.cell.w, cy * m.def.cell.h)
+      if (cells.has(`${m.id}|${cell}`) && holds(f.when, m, cell)) set(f.set)
     }
     if (flags.luna) { const b = W.luna?.find(v => Z.condMet(g, W, v.when, -1)); if (b?.set) set(b.set) }
   }

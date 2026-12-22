@@ -28,6 +28,10 @@ const BOSSES = {
   mistral: { map: 'lab1', flag: 'mistral', item: 'hook', stand: [4, 4], states: ['float', 'inhale', 'blow', 'spin', 'down', 'rise'] },
   deepseek: { map: 'deep1', flag: 'deepseek', item: 'hook', states: ['under', 'rise', 'up', 'hauled'] },
   gemini: { map: 'deep2', flag: 'gemini', item: 'disc', states: ['orbit', 'down', 'orbit+'] },
+  // The Understory's three: placeholders yet, walked at and cut. Whoever builds one puts its item, its states and its hand here.
+  bert: { map: 'understory', flag: 'under.bert', states: [] },
+  whisper: { map: 'understory', flag: 'under.whisper', states: [] },
+  overdub: { map: 'understory', flag: 'under.overdub', states: [] },
 }
 
 const FPS = 60
@@ -146,6 +150,9 @@ function keep(a, e, near, far) {
 }
 
 const HANDS = {
+  bert: (a, f) => strike(a, a.bosses[0], f),
+  whisper: (a, f) => strike(a, a.bosses[0], f),
+  overdub: (a, f) => strike(a, a.bosses[0], f),
   // The disc once, then wait for the charge to end against a wall (or the stun) and cut while the bar is gold.
   knight(a, f, mem) {
     const e = a.bosses[0]
