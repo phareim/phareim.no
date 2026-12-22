@@ -72,7 +72,7 @@ before(async () => {
 })
 
 describe('Monster Book catalog', () => {
-  it('covers all 58 killable species and bosses with valid sprites and pixel-font copy', () => {
+  it('covers every killable species and boss with valid sprites and pixel-font copy; the parked ones only once slain', () => {
     const allSprites = new Set([...Object.keys(B.SPRITES), ...Object.keys(B.DUNGEON_SPRITES)])
     assert.equal(B.BESTIARY.length, 58)
     const ids = new Set()
@@ -88,9 +88,16 @@ describe('Monster Book catalog', () => {
       if (entry.boss) bosses++
       else foes++
     }
-    assert.equal(foes, 36)
-    assert.equal(bosses, 22)
+    assert.deepEqual([foes, bosses], [36, 22])
     assert.ok(!ids.has('eye') && !ids.has('blade'), 'invulnerable hazards are excluded')
+    // An entry is parked exactly when no map holds its kind (a boss: its fall), and is in the book once slain.
+    const placed = new Set()
+    for (const d of Object.values(Z.WORLD.maps)) for (const { ent } of Object.values(d.marks)) if (ent.t === 'enemy') placed.add(ent.kind)
+    assert.deepEqual(B.BESTIARY.filter(e => !e.parked).map(e => e.id).filter(id => !placed.has(id)), [], 'in no map: mark it parked in bestiary.ts')
+    assert.deepEqual(B.BESTIARY.filter(e => e.parked).map(e => e.id).filter(id => placed.has(id)), [], 'a map holds it again: no longer parked in bestiary.ts')
+    const book = (kills, flags) => B.filteredBestiary('all', kills, flags).map(e => e.id)
+    assert.ok(!book({}, {}).includes('parrot') && !book({}, {}).includes('mower'))
+    assert.ok(book({ mower: 1 }, { parrot: true }).includes('parrot') && book({ mower: 1 }, {}).includes('mower'))
   })
 })
 
@@ -106,7 +113,7 @@ describe('Monster Book layout', () => {
       const fullScreen = { x: 0, y: scr.safe?.top ?? 0, w: vw, h: bottom - (scr.safe?.top ?? 0) }
 
       for (const filter of ['all', 'foes', 'bosses']) {
-        const list = B.filteredBestiary(filter)
+        const list = B.filteredBestiary(filter, sampleKills, sampleFlags)
         // Inspect first, middle (long name), and last entries in each filter.
         const cursors = [0, Math.min(list.length - 1, 7), list.length - 1]
         for (const cursor of cursors) {
@@ -231,7 +238,7 @@ describe('Kill tracking and save persistence', () => {
     for (const item of oldSaves) {
       const s = Z.createGame(Z.WORLD, { seed: 1, save: item.save })
       const t = B.bestiaryTotals(s.kills, s.flags)
-      assert.equal(t.total, 58, `${item.id}: bestiary totals load cleanly`)
+      assert.ok(t.total >= t.seen && t.total <= 58, `${item.id}: bestiary totals load cleanly`)
     }
   })
 

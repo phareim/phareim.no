@@ -10,7 +10,7 @@
  */
 import type { GameState } from '../types'
 import type { HudKeys } from '../keys'
-import { BESTIARY, bestiaryCount, bestiaryTotals, type BestiaryEntry } from '../bestiary'
+import { bestiaryCount, bestiaryList, bestiaryTotals, type BestiaryEntry } from '../bestiary'
 import { drawMenuTabs, hudFont, menuTabsBox, menuTabsY, type HudFont, type HudSkin, type TabKeys } from './hud'
 import { CORNER_SKIN } from './corner'
 import { MARK_INKS, type Box } from './worldMap'
@@ -70,6 +70,8 @@ export interface BookLayout {
   rows: number
   perPage: number
   totalEntries: number
+  /** Every entry the book has is filled in. */
+  complete: boolean
   page: number
   pages: number
   cursor: number
@@ -105,11 +107,10 @@ const FILTER_LABELS: ReadonlyArray<{ id: BookFilter; text: string }> = [
   { id: 'bosses', text: 'BOSS' },
 ]
 
-/** Filter the Bestiary catalog by active filter tab. */
-export function filteredBestiary(filter: BookFilter): readonly BestiaryEntry[] {
-  if (filter === 'foes') return BESTIARY.filter(e => !e.boss)
-  if (filter === 'bosses') return BESTIARY.filter(e => e.boss)
-  return BESTIARY
+/** The book's entries for this player (`bestiaryList`) by the active filter tab. */
+export function filteredBestiary(filter: BookFilter, kills: BookLayoutOpts['kills'], flags: BookLayoutOpts['flags']): readonly BestiaryEntry[] {
+  const all = bestiaryList(kills, flags)
+  return filter === 'all' ? all : all.filter(e => e.boss === (filter === 'bosses'))
 }
 
 const textW = (F: BookLayoutOpts['font'], t: string) => Math.ceil(F.width(t))
@@ -155,7 +156,7 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
 
   const tabs = menuTabsBox(F, vw, menuTabsY(vh, o.safe?.top), o.tabKeys ?? o.keys)
   const totals = bestiaryTotals(o.kills, o.flags)
-  const list = filteredBestiary(o.view.filter)
+  const list = filteredBestiary(o.view.filter, o.kills, o.flags)
   const titleText = `BOOK ${totals.seen}/${totals.total}`
 
   // ---- Header row: tally + filter pills ----
@@ -332,7 +333,7 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
 
   return {
     wide, tabs, title, filters, cols, rows, perPage,
-    totalEntries: list.length, page, pages, cursor, cards, detail,
+    totalEntries: list.length, complete: totals.seen === totals.total, page, pages, cursor, cards, detail,
     prev, next, count: countLbl, last,
   }
 }
@@ -409,7 +410,7 @@ export function drawBookPage(g: G, s: GameState, vw: number, vh: number, o: Book
   drawMenuTabs(g, 'book', vw, L.tabs.y, o.keys, skin)
 
   // Header tally & filter pills
-  const complete = L.title.text.endsWith(`/${BESTIARY.length}`) && L.title.text.includes(`${BESTIARY.length}/`)
+  const complete = L.complete
   F.draw(g, L.title.text, L.title.x, L.title.y, complete ? skin.prize : WHITE, skin.outline)
 
   for (const f of L.filters) {

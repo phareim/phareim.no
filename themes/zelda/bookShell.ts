@@ -11,6 +11,8 @@ import type { BookTargets } from './render/renderer'
 const FILTERS: readonly BookFilter[] = ['all', 'foes', 'bosses']
 
 export interface BookShellHooks {
+  /** What the player has slain: it says which entries the book has. */
+  slain(): { kills?: Partial<Record<string, number>>; flags: Record<string, boolean> }
   repaint(): void
   moved(): void
   turned(): void
@@ -25,7 +27,7 @@ export function createBookShell(o: BookShellHooks) {
   let perPage = 12
   const at = shallowRef<BookTargets | null>(null)
 
-  const count = () => filteredBestiary(filter).length
+  const count = () => { const { kills, flags } = o.slain(); return filteredBestiary(filter, kills, flags).length }
 
   function select(next: number) {
     const n = count()

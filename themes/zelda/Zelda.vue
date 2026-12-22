@@ -848,7 +848,7 @@ const fb = useFeedback({ devOn, snapshot: () => ({ state, world: WORLD, renderer
 const logPage = createLogShell({ repaint: () => { pausedDrawn = false }, turned: () => audio?.sfx('select'), toggleDev })
 const { at: logAt } = logPage
 /** The Monster Book (`BOOK` page) cursor, filter, pagination and buttons (`bookShell.ts`). */
-const bookPage = createBookShell({ repaint: () => { pausedDrawn = false }, moved: () => audio?.sfx('menu'), turned: () => audio?.sfx('select') })
+const bookPage = createBookShell({ slain: () => state, repaint: () => { pausedDrawn = false }, moved: () => audio?.sfx('menu'), turned: () => audio?.sfx('select') })
 const { at: bookAt } = bookPage
 /** Clickable hit targets over the Esc-menu top tab bar. */
 const menuTabButtons = shallowRef<Array<{ id: MenuPage; label: string; active: boolean; style: BoxStyle }> | null>(null)
