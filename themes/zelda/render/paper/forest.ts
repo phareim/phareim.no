@@ -83,6 +83,13 @@ export function plantAt(wood: Wood, look: ForestLook, col: number, row: number, 
   const z = row + 0.62 + (rnd(col, row, 3) - 0.5) * 0.18
   const lowPlant = (): Planted => ({ art: book.low(pick(LOW_PLANTS, rnd(col, row, 5)), rnd(col, row, 6)), x, z: z + 0.1, sway: 0, low: true })
   if (clear) return null
+  // In a hollow: its own lamp's mushrooms, and nothing tall between them and whoever looks in from the south.
+  const mx = (col + 0.5) * PX
+  const my = (row + 0.5) * PX
+  for (const o of wood.hollows) {
+    if (Math.floor(o.x / PX) === col && Math.floor(o.y / PX) === row) return { art: book.low('caps', (o.hue + 0.5) / 3), x: o.x / PX, z: o.y / PX + 0.1, sway: 0, low: true }
+    if (Math.abs(mx - o.x) < 26 && my > o.y - 12 && my < o.y + 60) return null
+  }
 
   // How much wood lies behind it decides how tall it may be: a crown never covers more of the road north of it
   // than the old ones did.
@@ -117,10 +124,10 @@ export function plantAt(wood: Wood, look: ForestLook, col: number, row: number, 
 
 /** Loose leaves, 3 px each. */
 const LEAFLETS: ReadonlyArray<readonly [readonly string[], number]> = [
-  [['.#', '##'], leafInk(Leaf.Birch, LeafTone.High)],
-  [['##', '#.'], leafInk(Leaf.Round, LeafTone.High)],
+  [['.##', '###', '##.'], leafInk(Leaf.Birch, LeafTone.High)],
+  [['.##.', '####', '.##.'], leafInk(Leaf.Round, LeafTone.High)],
   [['.##', '##.'], INK.sparkM],
-  [['##', '##'], INK.cut],
+  [['###', '###'], INK.cut],
 ]
 
 interface Slot { u: number; v: number; w: number; h: number }

@@ -134,6 +134,7 @@ function round(seed: number, leaf: Leaf, h: number): Ply[] {
       c.disc(x + Math.cos(a) * (rad - bite), y + Math.sin(a) * (rad - bite) * 0.92, bite + r() * 1.1, tone)
     }
   }
+  const taped = seed % 10 === 9
   const back = new Card()
   lobes(back, 0, cy, R, 8, t.dark, 2.8)
   back.tint(t.dark, t.line, (x, y) => (x - 2) ** 2 + (y - cy - 2.5) ** 2 > (R + 0.4) ** 2 && y < cy)
@@ -150,7 +151,23 @@ function round(seed: number, leaf: Leaf, h: number): Ply[] {
   front.tint(t.light, t.mid, (x, y) => front.get(x, y - 1) === 0)
   ticks(front, t.light, t.high, 5, r, -R, R * 0.4, cy, cy + R)
   front.cut(t.high, t.dark)
-  return [post.ply(-0.04), back.ply(0), mid.ply(0.09), front.ply(0.17)]
+  const plies = [post.ply(-0.04), back.ply(0), mid.ply(0.09), front.ply(0.17)]
+  if (taped) plies.push(drape(-R * 0.9, R * 0.95, cy + 1, R * 0.95).ply(0.21))
+  return plies
+}
+
+/** Loose tape hung over a crown: down on both sides, light running along it. */
+function drape(x0: number, x1: number, y: number, sag: number): Card {
+  const c = new Card()
+  const n = 44
+  for (let i = 0; i <= n; i++) {
+    const u = i / n
+    const x = x0 + (x1 - x0) * u
+    const at = y + 3 - Math.sin(u * Math.PI) * sag
+    c.rect(Math.round(x), Math.round(at), 1, 2, i % 11 < 3 ? INK.sparkC : i % 11 < 6 ? INK.tapeL : INK.tape)
+  }
+  for (let i = 0; i < 9; i++) c.rect(Math.round(x1 + Math.sin(i * 0.9) * 1.2), Math.round(y + 2 - i), 1, 1, i % 4 === 1 ? INK.tapeL : INK.tape)
+  return c
 }
 
 /** A spruce: skirts of zigzag card down the trunk, each hung in front of the one above. */
@@ -224,24 +241,28 @@ function birch(seed: number, h: number): Ply[] {
   }
   for (let i = 0; i < 5; i++) { post.set(-lean * (2 + i * 0.8), mid + 1 + i, INK.barkS) }
   post.cut(INK.cut, INK.cutShade)
-  const cloud = (x: number, y: number, rad: number, tone: number, up: number, z: number, outer: boolean): Ply => {
+  // The crown is loose: small hanging clusters round the stem, the sky between them.
+  const cloud = (spots: ReadonlyArray<readonly [number, number, number]>, tone: number, up: number, under: number, z: number, outer: Card | null): Card => {
     const c = new Card()
-    c.disc(x, y, rad, tone, 0.8)
-    c.disc(x - rad * 0.8, y - 1, rad * 0.62, tone, 0.8)
-    c.disc(x + rad * 0.85, y - 1, rad * 0.6, tone, 0.8)
-    c.tint(tone, up, (a, b) => c.get(a, b + 1) === 0 && a < x + 2)
-    c.tint(tone, t.dark, (a, b) => c.get(a, b - 1) === 0)
-    ticks(c, tone, up, 4, r, x - rad, x + rad, y - 2, y + 3)
-    c.cut(outer ? INK.cut : t.high, outer ? INK.cutShade : t.line)
-    return c.ply(z)
+    for (const [x, y, rad] of spots) {
+      c.disc(x, y, rad, tone, 0.86)
+      // Birch twigs hang.
+      for (let i = -1; i <= 1; i++) if (r() < 0.75) c.rect(Math.round(x + i * rad * 0.6), Math.round(y - rad - r() * 1.6), 1, 3, tone)
+    }
+    c.tint(tone, under, (a, b) => c.get(a, b - 1) === 0 || c.get(a, b - 2) === 0)
+    for (const [x, y, rad] of spots) c.tint(tone, up, (a, b) => Math.hypot(a - x + rad * 0.35, b - y - rad * 0.4) < rad * 0.62)
+    c.cut(INK.cut, INK.cutShade)
+    if (outer) c.over(outer, up, under)
+    out.push(c.ply(z))
+    return c
   }
-  const top = h - 6
-  return [
-    cloud(lean * 3, top - 3, h >= 30 ? 5.4 : 4.6, t.mid, t.light, -0.06, true),
-    post.ply(0),
-    cloud(-lean * 3, top - 7, h >= 30 ? 4.6 : 3.8, t.mid, t.light, 0.07, true),
-    cloud(lean * 1, top - 0, 3.6, t.light, t.high, 0.13, false),
-  ]
+  const out: Ply[] = []
+  const top = h - 5
+  const k = h >= 30 ? 1.2 : h >= 24 ? 1 : 0.86
+  const back = cloud([[lean * 4.6 * k, top - 5 * k, 3.6 * k], [-lean * 4.4 * k, top - 8 * k, 3.6 * k], [lean * 1, top - 1, 3.6 * k]], t.mid, t.light, t.dark, -0.07, null)
+  out.push(post.ply(0))
+  cloud([[-lean * 3.4 * k, top - 3 * k, 3 * k], [lean * 3.2 * k, top - 10 * k, 3 * k], [lean * 0.4, top - 6.5 * k, 2.6 * k]], t.light, t.high, t.mid, 0.08, back)
+  return out
 }
 
 /** A flame: one tall leaf-shaped card with a spine, a smaller leaf laid on it. */
@@ -350,8 +371,8 @@ function low(kind: LowKind, seed: number): Ply[] {
       }
       for (let i = 1; i < len - 1; i++) card.set(Math.cos(a) * i, Math.sin(a) * i - i * i * 0.03, rib)
     }
-    for (let i = 0; i < 5; i++) blade(c, 0.3 + i * 0.63 + (r() - 0.5) * 0.2, 8 + r() * 2.5, i % 2 ? t.dark : t.mid, t.light)
-    for (let i = 0; i < 3; i++) blade(front, 0.55 + i * 1.0 + (r() - 0.5) * 0.3, 5 + r() * 1.5, t.light, t.high)
+    for (let i = 0; i < 5; i++) blade(c, 0.3 + i * 0.63 + (r() - 0.5) * 0.2, 8 + r() * 2.5, i % 2 ? t.dark : t.mid, i % 2 ? t.mid : t.light)
+    for (let i = 0; i < 3; i++) blade(front, 0.55 + i * 1.0 + (r() - 0.5) * 0.3, 5 + r() * 1.5, t.mid, t.light)
     c.cut(INK.cut, INK.cutShade)
     front.cut(t.dark, t.line)
     return [c.ply(0), front.ply(0.12)]
@@ -420,6 +441,8 @@ function low(kind: LowKind, seed: number): Ply[] {
 /** The heights a tree comes in: low enough to stand north of nobody, taller with wood behind it. */
 export const TREE_HEIGHTS: readonly number[] = [20, 28, 38]
 const VARIANTS = 3
+/** One tree in this many of the leafy ones has tape caught in its crown. */
+const TAPED = 0.05
 
 export interface TreeBook {
   arts: TreeArt[]
@@ -451,12 +474,13 @@ export function treeBook(): TreeBook {
     reel: (s, h) => reel(s, Math.min(h, 28)),
   }
   for (const kind of Object.keys(draw) as TreeKind[]) {
-    for (let size = 0; size < 3; size++) for (let v = 0; v < VARIANTS; v++) add(`${kind}:${size}:${v}`, kind, draw[kind](101 + size * 17 + v * 7919 + kind.length * 53, TREE_HEIGHTS[size]! - (v === 1 ? 1 : 0)))
+    for (let size = 0; size < 3; size++) for (let v = 0; v < VARIANTS; v++) add(`${kind}:${size}:${v}`, kind, draw[kind]((101 + size * 17 + v * 7919 + kind.length * 53) * 10, TREE_HEIGHTS[size]! - (v === 1 ? 1 : 0)))
   }
+  for (const kind of ['round', 'moon'] as const) for (let size = 0; size < 3; size++) add(`${kind}:${size}:tape`, kind, draw[kind]((11 + size * 3) * 10 + 9, TREE_HEIGHTS[size]!))
   for (const kind of LOW) for (let v = 0; v < VARIANTS; v++) add(`${kind}:${v}`, kind, low(kind, (7 + v * 401 + kind.length * 31) * 10 + v))
   book = {
     arts,
-    tree: (kind, size, k) => at.get(`${kind}:${size}:${Math.min(VARIANTS - 1, Math.floor(k * VARIANTS))}`)!,
+    tree: (kind, size, k) => (k < TAPED ? at.get(`${kind}:${size}:tape`) : undefined) ?? at.get(`${kind}:${size}:${Math.min(VARIANTS - 1, Math.floor(k * VARIANTS))}`)!,
     low: (kind, k) => at.get(`${kind}:${Math.min(VARIANTS - 1, Math.floor(k * VARIANTS))}`)!,
   }
   return book

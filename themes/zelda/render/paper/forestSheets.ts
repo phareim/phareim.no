@@ -446,12 +446,11 @@ export function printSheets(wood: Wood, cuts: readonly Cut[], style: SheetStyle,
         if (p) {
           if (p[k] && (!p[k - n] || !p[k - 1])) { ink[k] = sheetInk(i, Sheet.Lit); continue }
           if (!p[k] && (p[k - n] || p[k - 1] || p[k - n - 1])) { ink[k] = sheetInk(i, Sheet.Shade); continue }
-          ink[k] = sheetInk(i, p[k] ? Sheet.Body : Sheet.Deep)
-          continue
         }
-        ink[k] = sheetInk(i, e + b * 6 > 8 ? Sheet.Deep : Sheet.Body)
+        ink[k] = sheetInk(i, Sheet.Body)
       }
     }
+    if (i > 0) crowns(wood, i, ox, oy, n, ink)
     leafMarks(i, ox, oy, n, m, inside, up ? toUpper : null, ink)
 
     for (let row = 0; row < size; row++) {
@@ -486,6 +485,42 @@ export function hueAt(wood: Wood, x: number, y: number, hues: readonly [number, 
   const k = drift(x, y, 250, 71) * 0.9 + drift(x, y, 60, 73) * 0.1
   const t = Math.max(0, Math.min(1, (k - 0.2) / 0.6))
   return t < hues[0] ? 0 : t < hues[0] + hues[2] ? 2 : 1
+}
+
+/**
+ * The crowns under the paper: on the open face of a sheet, rows of leaf clumps pressed into the card, each over the one
+ * north of it, in two tones a hair apart. From afar it is one calm colour, near by it is a wood and not a pond.
+ */
+function crowns(wood: Wood, sheet: number, ox: number, oy: number, n: number, ink: Uint8Array): void {
+  const body = sheetInk(sheet, Sheet.Body)
+  const deep = sheetInk(sheet, Sheet.Deep)
+  const shade = sheetInk(sheet, Sheet.Shade)
+  const gx0 = 13 + sheet
+  const gy0 = 9 + (sheet >> 1)
+  for (let gy = Math.floor((oy - 14) / gy0); gy * gy0 < oy + n + 14; gy++) {
+    for (let gx = Math.floor((ox - 14) / gx0) - 1; gx * gx0 < ox + n + 14; gx++) {
+      const cx = gx * gx0 + ((gy & 1) * gx0 >> 1) + Math.floor(rnd(gx, gy, 221 + sheet) * 5) - 2
+      const cy = gy * gy0 + Math.floor(rnd(gx, gy, 231 + sheet) * 4) - 2
+      const r = 7 + sheet * 0.5 + rnd(gx, gy, 236 + sheet) * 2.5
+      const star = spruceland(cx, cy)
+      const ri = Math.ceil(r)
+      for (let y = -ri; y <= ri; y++) {
+        const my = cy + y - oy
+        if (my < 0 || my >= n) continue
+        for (let x = -ri; x <= ri; x++) {
+          const mx = cx + x - ox
+          if (mx < 0 || mx >= n) continue
+          const c = ink[my * n + mx]!
+          if (c !== body && c !== deep && c !== shade) continue
+          const d = Math.hypot(x, y * 1.12)
+          const far = star ? r * (0.72 + 0.3 * Math.abs(((((Math.atan2(y, x) / 6.283 + rnd(gx, gy, 211)) * 7) % 1 + 1) % 1) * 2 - 1)) : r
+          if (d > far) continue
+          if (c === shade) continue
+          ink[my * n + mx] = d > far - 1.25 && y < r * 0.35 ? deep : body
+        }
+      }
+    }
+  }
 }
 
 /** Leaf marks on the open card: small, in loose drifts near the rim, none further in. */
