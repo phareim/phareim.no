@@ -47,6 +47,42 @@ const CORNER = [0, 0], FAINT = [0, 1], CUTTINGS = [0, 2], BLANKS = [1, 0], LANDI
 const LISTEN = [2, 0], TWO = [2, 1], POND = [2, 2], ARMOURY = [3, 1], TYPING = [3, 2], MACHINE = [3, 0]
 
 describe('the Understory', () => {
+  it('shuts a door behind him for a fight, and never for longer', () => {
+    for (const [name, flags, cell, door, from] of [
+      ['bert', [], BLANKS, [7, 11], [7, 1, LANDING]],
+      ['overdub', ['under.bert', 'under.whisper', 'under.machine', 'deck.understory', 'under.overdub.two', 'under.overdub.three'], MACHINE, [0, 5], [13, 5, LISTEN]],
+    ]) {
+      let s = hero(name === 'bert' ? 'blanks' : 'listen')
+      for (const f of ['item:sword', ...flags]) s.flags[f] = true
+      const lock = Object.keys(s.map.tiles).filter(i => s.map.tiles[i] === 'L')
+      for (const i of lock) s.map.tiles[i] = '.'
+      go(s, from[2], from[0], from[1])
+      const shutNow = () => tile(s, at(...cell, ...door)) === 'X'
+      const enter = () => { for (let k = 0; k < 900 && !shutNow(); k++) { s.hero.invuln = 1; if (s.mode === 'dialog') P.settle(s); else P.frames(s, 1, P.inp({ move: name === 'bert' ? { x: 0, y: -1 } : { x: 1, y: 0 } })) } }
+      enter()
+      assert.ok(shutNow(), `${name}: shut`)
+      // He falls, and wakes outside of an open door; and so does one who comes back another day.
+      s.hero.invuln = 0
+      s.hero.hp = 1
+      Z.respawn(Z.WORLD, s)
+      assert.ok(!shutNow() && s.map.id === 'understory', `${name}: open again`)
+      assert.notDeepEqual([Math.floor(s.hero.x / 16), Math.floor(s.hero.y / 12)], cell, `${name}: outside`)
+      const other = Z.createGame(Z.WORLD, { seed: 1, save: Z.parseSave(JSON.parse(JSON.stringify(Z.toSave(s)))) })
+      assert.equal(tile(other, at(...cell, ...door)), '.', `${name}: after a reload`)
+      // In again, and he is beaten.
+      for (const i of lock) if (s.map.tiles[i] === 'L') s.map.tiles[i] = '.'
+      go(s, from[2], from[0], from[1])
+      enter()
+      assert.ok(shutNow(), `${name}: shut again`)
+      Z.killEnemy(Z.ctx(Z.WORLD, s, []), s.map.enemies.find(e => e.kind === name && !e.ai.mask))
+      s.mode = 'play'
+      s.dialog = null
+      P.frames(s, 5)
+      assert.ok(!shutNow(), `${name}: open for good`)
+      assert.ok(Object.keys(s.flags).some(f => f.startsWith('gate:understory.')))
+    }
+  })
+
   it('is solved room by room by a hero with the blade, the pencil and his wits', () => {
     const s = hero('spine')
 

@@ -12,7 +12,7 @@ import type { Ctx } from '../combat'
 import { hurtHero } from '../combat'
 import { heroDist, lineEnd, seesHero, walk } from '../enemies'
 import type { FoeBrain } from '../foeBrain'
-import { circleBlocked, lineClear, tileAt } from '../map'
+import { cellIndex, circleBlocked, has, HELD, lineClear, tileAt } from '../map'
 import { TILE_INFO } from '../../world/tiles'
 import { inStencil, type Stencil, type StencilShape } from '../stencils'
 import { angleDiff, chance, clamp, dirAngle, dirVec, DIRS, pick, rndRange, toDir } from '../util'
@@ -60,7 +60,9 @@ function prowl(c: Ctx, e: Enemy, dt: number, speed: number, leash = 3.5) {
 // swings at nothing never gets near one, and a hero who stands still has them come to him, one at a time.
 // ---------------------------------------------------------------------------
 
-const FISH = { sight: 6, ring: 2.7, light: 3.2, flee: 0.85, tell: 0.34, dart: 8.2, dartT: 0.42, cower: 0.75 }
+const FISH = { sight: 6, ring: 2.7, light: 3.2, flee: 0.85, tell: 0.34, dart: 8.2, dartT: 0.42,
+  /** On its back after a dart that hit nothing; and gone under the paper, when it is chased into a corner. */
+  back: 1.05, under: 1.1 }
 
 /** The hero is making light: a blade out, a charge that glows, the disc or a blast near it. */
 function lit(c: Ctx, e: Enemy): boolean {
@@ -88,7 +90,7 @@ export const silverfish: FoeBrain = {
         return
       case 'dart': {
         const a = num(e, 'a')
-        if (walk(c, e, Math.cos(a) * FISH.dart, Math.sin(a) * FISH.dart, dt) || ai.t <= 0) go(e, 'spent', 0.4)
+        if (walk(c, e, Math.cos(a) * FISH.dart, Math.sin(a) * FISH.dart, dt) || ai.t <= 0) go(e, 'spent', FISH.back)
         return
       }
       case 'spent':
@@ -100,15 +102,22 @@ export const silverfish: FoeBrain = {
         const x = e.x
         const y = e.y
         walk(c, e, Math.cos(away) * 6.2, Math.sin(away) * 6.2, dt)
-        // Nowhere left to run: it rolls up and hopes.
+        // Nowhere left to run: under the paper, and out again behind whoever chased it.
         ai.stuck = Math.hypot(e.x - x, e.y - y) < 6.2 * dt * 0.45 ? num(e, 'stuck') + dt : 0
-        if (num(e, 'stuck') > 0.12) { ai.stuck = 0; go(e, 'cower', FISH.cower); return }
+        if (num(e, 'stuck') > 0.12) { ai.stuck = 0; go(e, 'under', FISH.under); c.ev.push({ type: 'sound', name: 'fold' }); return }
         if (ai.t <= 0) go(e, 'prowl', rndRange(c.s, 0.5, 1))
         return
       }
-      case 'cower':
-        if (ai.t <= 0) go(e, 'prowl', 0.8)
+      case 'under': {
+        if (ai.t > 0) return
+        const a = toHero(c, e)
+        const room = cellIndex(c.info, e.x, e.y)
+        const out = [3.4, 2.6].map(r => ({ x: h.x + Math.cos(a) * r, y: h.y + Math.sin(a) * r })).concat({ ...e.home })
+          .find(p => cellIndex(c.info, p.x, p.y) === room && !circleBlocked(c.w, c.s.map, p.x, p.y, e.r))
+        if (out) { e.x = out.x; e.y = out.y }
+        go(e, 'prowl', 0.9)
         return
+      }
     }
     if (!seesHero(c, e, FISH.sight)) { ai.mode = 'idle'; prowl(c, e, dt, 1.6); return }
     if (ai.mode === 'idle') go(e, 'prowl', rndRange(c.s, 0.4, 1))
@@ -134,6 +143,7 @@ export const silverfish: FoeBrain = {
     }
   },
   harmless: e => e.ai.mode !== 'dart',
+  hit: (_c, e) => (e.ai.mode === 'under' ? false : null),
 }
 
 // ---------------------------------------------------------------------------
@@ -437,6 +447,12 @@ const pike = (e: Enemy): StencilShape => { const a = num(e, 'a'); return { t: 's
 export const paperguard: FoeBrain = {
   step(c, e, dt) {
     const ai = e.ai
+    // What he and his mates are posted round is sealed, once by each of them (`chestHeld`).
+    if (ai.seal === undefined) {
+      const ch = c.info.chestList.find(q => q.held === 'paperguard' && Math.hypot(e.home.x - q.x - 0.5, e.home.y - q.y - 0.5) < HELD)
+      const all = [e, ...mates(c, e)].sort((a, b) => a.home.x - b.home.x)
+      Object.assign(ai, ch ? { seal: `chest:${ch.id}`, sealX: ch.x + 0.5, sealY: ch.y + 0.5, sealN: all.indexOf(e) } : { seal: '' })
+    }
     const h = c.s.hero
     const last = !!ai.last
     const G = last ? { ...GUARD, ...GUARD.last } : { ...GUARD, again: 0 }
@@ -519,6 +535,11 @@ export const paperguard: FoeBrain = {
     }
   },
   harmless: () => true,
+  fell(c, e) {
+    if (!e.ai.seal || has(c.s, e.ai.seal as string)) return
+    c.ev.push({ type: 'sound', name: 'crumple' })
+    if (!mates(c, e).some(o => !o.dead)) c.ev.push({ type: 'secret' })
+  },
   hit(c, e, b) {
     const m = e.ai.mode
     // Saluting, he holds the pike across him. It would be rude, and it does not work.

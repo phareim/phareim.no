@@ -60,7 +60,7 @@ const BLANKS = [
   '#..............#',
   '#..............#',
   '#t............t#',
-  '#######::#######',
+  '#######ŧŧ#######',
 ]
 // (Bare floor from wall to wall: nothing to hide behind, and four pots to be somewhere else with.)
 const LISTEN = [
@@ -84,8 +84,8 @@ const MACHINE = [
   '#......M.......#',
   '#..............#',
   '#......O.......#',
-  ':..............#',
-  ':..............#',
+  'Ŧ..............#',
+  'Ŧ..............#',
   '#.......H......#',
   '#..............#',
   '#............^.#',
@@ -108,7 +108,7 @@ const FAINT = [
 ]
 const LANDING = [
   '#######LL#######',
-  '#####......#####',
+  '#####..ŋ...#####',
   '####........####',
   '###..........###',
   '###...::::...###',
@@ -233,11 +233,12 @@ const ENDING: FinaleStep[] = [
   { picture: 'shelves', hold: 5 },
   { picture: 'sheets', lines: ['(FOUR HUNDRED YEARS OF PEOPLE GO UP THROUGH THE WOOD, ALL TALKING AT ONCE.)'] },
   { picture: 'crowns', hold: 6 },
-  { picture: 'hat', lines: ['(ONE STOPS BY THE SISTERS AND LIFTS HIS HAT. THEN HE GOES UP WITH THE REST.)'] },
+  // (Nothing is said: it is the hat, and the chain with no watch on it.)
+  { picture: 'hat', hold: 6 },
   { picture: 'sisters', lines: ['ALMA: ELEVEN SECONDS. IT FELT LONGER.', 'MOSSA: IT WAS FORTY YEARS.', 'ALMA: YOU GOT OLD.', 'MOSSA: YOU GOT LATE.', 'MOSSA: I TRIED TO CUT YOU LOOSE. A KING GOT OUT.'] },
-  { picture: 'king', when: { item: 'prism' }, lines: ['MOSSA: THE QUIET ONE SAW TO HIM.'] },
-  { picture: 'king', when: { flags: ['boss'], not: ['item:prism'] }, lines: ['ALMA: THE SUN IS STILL STUCK? THEN GO AND FETCH IT. I NEED TO SIT DOWN.'] },
-  { picture: 'king', when: { not: ['boss', 'item:prism'], flags: [] }, lines: ['ALMA: AND TOOK THE SUN. THAT ONE IS YOURS. I NEED TO SIT DOWN.'] },
+  { picture: 'king', when: { item: 'prism' }, lines: ['MOSSA: THAT ONE SAW TO HIM.'] },
+  { picture: 'king', when: { flags: ['boss'], not: ['item:prism'] }, lines: ['ALMA: THE SUN IS STILL STUCK? THEN WHAT ARE YOU STANDING HERE FOR?'] },
+  { picture: 'king', when: { not: ['boss', 'item:prism'], flags: [] }, lines: ['ALMA: AND TOOK THE SUN. THAT ONE IS YOURS.'] },
   { picture: 'iron', lines: ['ALMA: ...IS THERE ANYTHING TO EAT?', '(MOSSA LOOKS AT THE IRON. IT IS STILL WARM.)'] },
 ]
 
@@ -258,7 +259,8 @@ export const UNDERSTORY: MapDef = {
       events: [{ set: 'under.corner.seen', lines: ['(THE HOLE OVERHEAD IS TAPED OVER, BY SOMEBODY WHOSE HANDS SHOOK. YOU FOUND THE PART THEY MISSED.)'] }],
     },
     '1,0': {
-      name: 'THE BLANKS', track: 'boss', calm: 'under.bert',
+      // (`stair`: whoever falls in here begins again outside the door. The door itself shuts as the fight begins.)
+      name: 'THE BLANKS', track: 'boss', calm: 'under.bert', stair: 'blanks',
       events: [{
         when: { notFlag: 'under.bert' }, set: 'under.bert.met',
         lines: [
@@ -272,7 +274,7 @@ export const UNDERSTORY: MapDef = {
       name: 'THE LISTENING ROOM', hush: 'under.whisper', stair: 'listen',
       events: [{
         when: { notFlag: 'under.whisper' }, set: 'under.whisper.met',
-        lines: ['(SOMETHING VERY LARGE IN HERE IS LISTENING.)', 'WHISPER. IT WRITES DOWN WHAT IT HEARS. IT HEARS THINGS IN THE QUIET.'],
+        lines: ['(SOMETHING VERY LARGE IN HERE IS LISTENING.)', '(SCRATCHED INTO THE DOOR POST: IT ONLY HEARS PEOPLE IN A HURRY.)', '(HOLD {A}: WITH THE BLADE RAISED YOU WALK SOFTLY.)', 'WHISPER. IT WRITES DOWN WHAT IT HEARS. IT HEARS THINGS IN THE QUIET.'],
       }],
     },
     // (The tape going on is what he has waited for; the last of his words is his card. What the fight says itself is in
@@ -285,7 +287,7 @@ export const UNDERSTORY: MapDef = {
           when: { flags: ['under.machine'], not: ['under.overdub'] }, set: 'under.overdub.met',
           lines: [
             'OVERDUB: THANK YOU. NOBODY CAN WALK OUT OF A NIGHT THAT IS IN FOUR PIECES. NOW IT IS IN ONE.',
-            'OVERDUB: I CAN ONLY CHANGE AT DUSK. I SENT A KING TO KEEP ME ONE. AND YOU BRING ONE ON TAPE.',
+            'OVERDUB: I CHANGE AT DUSK. SO I SENT A KING FOR THE SUN.', 'OVERDUB: AND HERE YOU ARE, WITH A WHOLE EVENING UNDER YOUR ARM.',
             'OVERDUB: I SHOULD LIKE TO WEAR YOU. IF YOU OBJECT, YOU NEED ONLY SAY SO.', 'OVERDUB: ...NOTHING? HOW VERY KIND. HOLD STILL.',
             'LORD OVERDUB. NINTH GENERATION. HE HAS COME ABOUT THE TENTH.',
           ],
@@ -295,10 +297,13 @@ export const UNDERSTORY: MapDef = {
     '0,1': { name: 'THE FAINT ROOM' },
     '1,1': {
       name: 'THE LANDING',
-      events: [{ set: 'under.landing.seen', lines: ['OVERDUB: THERE YOU ARE. I HAD THE FRONT DOOR LEFT OPEN.', 'OVERDUB: YOU DO NOT SAY MUCH. NO, PLEASE. DO NOT START ON MY ACCOUNT.'] }],
+      events: [{ set: 'under.landing.seen', lines: ['OVERDUB: THERE YOU ARE. I HAD THE FRONT DOOR LEFT OPEN.'] }],
     },
     '2,1': { name: 'THE TWO-HANDER' },
-    '3,1': { name: 'THE ARMOURY' },
+    '3,1': {
+      name: 'THE ARMOURY',
+      events: [{ set: 'under.armoury.seen', lines: ['(TWO SHIELDS ON POSTS. THE ONE BY THE PLATE HANGS ON A SPRING, AND NEVER STAYS TURNED FOR LONG.)'] }],
+    },
     '0,2': { name: 'THE CUTTINGS', dark: true },
     '1,2': { name: 'FOOT OF THE PAGE' },
     '2,2': {
@@ -354,6 +359,9 @@ export const UNDERSTORY: MapDef = {
     W: { ent: { t: 'enemy', kind: 'whisper', once: 'under.whisper' } },
     c: { ent: { t: 'item', id: 'under.voice', item: 'trackVoice', appear: { flag: 'under.whisper' }, lines: ['(ELEVEN SECONDS, VERY FAINT. TWO SWORDS, AND A WOMAN OUT OF BREATH. SHE SAYS: AGAIN.)'] } },
     ý: { ent: { t: 'entry', id: 'listen', dir: 'up' } },
+    // The two doors that shut on a fight, and open when it is won. A hero who falls wakes outside, and it stands open.
+    ŧ: { ent: { t: 'gate', trap: true, when: { flag: 'under.bert.met' } } },
+    Ŧ: { ent: { t: 'gate', trap: true, when: { flag: 'under.overdub.met' } } },
     // He is not there until the four tracks are on the machine (`under.machine`, `engine/foes/overdub.ts`).
     O: { ent: { t: 'enemy', kind: 'overdub', once: 'under.overdub' } },
     M: {
@@ -381,6 +389,8 @@ export const UNDERSTORY: MapDef = {
     p: { ent: { t: 'sign', lines: ['PROJECT HORIZON. LISTENING POST 1. OUR SPONSOR THANKS YOU FOR YOUR SILENCE.'] } },
     '1': { ent: { t: 'gate', open: { plates: ['foot'] }, latch: { flag: 'under.landing.seen' } } },
     '2': { tile: 'θ', ent: { t: 'plate', id: 'foot' } },
+
+    ŋ: { ent: { t: 'entry', id: 'blanks', dir: 'up' } },
 
     // ---- THE LANDING: the same plate, at the other end of the room. On Side B it is seen who stood there. ----
     '4': { ent: { t: 'gate', open: { plates: [`w:${at(1, 1, 2, 6)}`] }, latch: { flag: 'under.landing.open' } } },
@@ -413,6 +423,8 @@ export const UNDERSTORY: MapDef = {
     // ---- THE ARMOURY: the shutter in the ceiling is open while somebody stands on the plate. ----
     'β': { ent: { t: 'emitter', dir: 'down', when: { plates: [`w:${at(3, 1, 13, 8)}`] } } },
     'ρ': { ent: { t: 'receiver', flag: 'under.case' } },
+    // (The shield by the plate turns back by itself: only somebody standing there, at the right moment, turns it.)
+    'ν': { tile: 'ν', ent: { t: 'sprung', hold: 1.6, until: 'under.case' } },
     y: { ent: { t: 'gate', open: { flag: 'under.case' } } },
     s: { ent: { t: 'item', id: 'under.steel', item: 'trackSteel', lines: ['(A STRIP OF TAPE WITH A NICK IN IT. ON IT: TWO SWORDS. NEITHER OF THEM SOUNDS TIRED.)'] } },
     g: { ent: { t: 'enemy', kind: 'paperguard' } },

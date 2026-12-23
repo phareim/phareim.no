@@ -4,7 +4,7 @@
  * it; `loadMap` builds the mutable MapState for the current progress.
  */
 import type {
-  Cond, Decal, EntDef, ExitSpot, GameState, MapDef, MapState, Rect, Spot, TapeDef, TileChar, ViewSide, Warp, World, Enemy, Npc, Pickup,
+  Cond, Decal, EntDef, ExitSpot, GameState, MapDef, MapState, Rect, Spot, TapeDef, TileChar, ViewSide, Warp, World, Enemy, EnemyKind, Npc, Pickup,
 } from '../types'
 import { HERO_R, TOUGH } from '../types'
 import { TILE_INFO, blockUp, isTileChar, isViewBlock } from '../world/tiles'
@@ -15,7 +15,7 @@ import { terrainAbove, terrainLevel, terrainLoad } from './terrain'
 import { LUNA_GAP, dirVec, opposite, trailPoint } from './util'
 
 export interface MarkAt { x: number; y: number; ent: EntDef }
-export interface ChestInfo { id: string; item: import('../types').ItemId; big: boolean; appear?: Cond; idx: number; x: number; y: number; cell: number }
+export interface ChestInfo { id: string; item: import('../types').ItemId; big: boolean; appear?: Cond; held?: EnemyKind; idx: number; x: number; y: number; cell: number }
 /** `trap`: a gate that starts open and shuts behind the hero (`open` is then the room's `clear`). */
 /** `latch`: a held gate, open while `open` holds until the latch does. */
 export interface GateInfo { id: string; tiles: number[]; open: Cond; cell: number; trap?: boolean; when?: Cond; latch?: Cond }
@@ -140,7 +140,7 @@ function buildInfo(def: MapDef): MapInfo {
     if (e.t === 'entry') info.entries[e.id] = { x: m.x + 0.5, y: m.y + 0.5, dir: e.dir ?? 'down' }
     else if (e.t === 'warp') info.warps.push({ x: m.x, y: m.y, w: 1, h: 1, to: e.to, entry: e.entry, ...(e.when ? { when: e.when } : {}) })
     else if (e.t === 'chest') {
-      const c: ChestInfo = { id: e.id, item: e.item, big: !!e.big, appear: e.appear, idx, x: m.x, y: m.y, cell }
+      const c: ChestInfo = { id: e.id, item: e.item, big: !!e.big, appear: e.appear, ...(e.held ? { held: e.held } : {}), idx, x: m.x, y: m.y, cell }
       info.chests.set(idx, c)
       info.chestList.push(c)
     } else if (e.t === 'sign') info.signs.set(idx, e)
@@ -281,6 +281,12 @@ export function condMet(s: GameState, world: World, c: Cond | undefined, cell: n
   const inCell = clearFoes(s, cell)
   return inCell.length > 0 && inCell.every(e => e.dead)
 }
+
+/** How near a chest they stand who hold it shut, tiles. */
+export const HELD = 6.5
+/** Is this chest still held shut by those posted round it? */
+export const chestHeld = (s: GameState, ch: ChestInfo) =>
+  !!ch.held && s.map.enemies.some(e => e.kind === ch.held && !e.dead && Math.hypot(e.home.x - ch.x - 0.5, e.home.y - ch.y - 0.5) < HELD)
 
 /** The foes a room's `clear` counts, dead or alive: all but the statues and the spike traps, which cannot fall. */
 export function clearFoes(s: GameState, cell: number): Enemy[] {

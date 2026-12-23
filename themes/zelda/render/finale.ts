@@ -473,7 +473,9 @@ function hat(g: G, f: FinaleFrame) {
   for (let i = 0; i < 7; i++) goer(g, slim ? w * (0.06 + speck(i, 91) * 0.3) : w * (i % 2 ? 0.05 + speck(i, 91) * 0.4 : 0.86 + speck(i, 91) * 0.12), ((speck(i, 92) * (h + 200) - t * 36) % (h + 200) + h + 200) % (h + 200) - 110, i + 3, t, 60)
   const x = slim ? w * 0.58 : mid - min(66, w * 0.17)
   const a = alma('still')
-  const m = mossa('up')
+  // (Mossa sees what is not on the end of his chain, and looks down. Alma does not.)
+  const look = t < 2.4 ? 'up' : 'down'
+  const m = mossa(look)
   const y = h - 36 - BUST.h
   // He has come down again by a yard, for this. Then he goes up.
   const away = f.reduced ? 0 : ease((t - 3.6) / 3) * (h + 80)
@@ -489,7 +491,7 @@ function hat(g: G, f: FinaleFrame) {
   g.drawImage(gent(k as 0 | 1 | 2), round(gx - 36), round(gy))
   // They stand with their backs to the shelves, near us, and look at him.
   const lean = f.reduced ? 0 : round(ease((t - 0.8) / 1.2) * 2)
-  g.drawImage(flipped('mossa.up', m), round(x - BUST.w * 0.5 - (slim ? 76 : 54)), y + 8)
+  g.drawImage(flipped(`mossa.${look}`, m), round(x - BUST.w * 0.5 - (slim ? 76 : 54)), y + 8)
   g.drawImage(a, round(x - BUST.w * 0.42) + lean, y + 2)
   box(g, INK, 0, h - 40, w, 40)
 }

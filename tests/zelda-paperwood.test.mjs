@@ -293,9 +293,20 @@ describe('the way through the wood', () => {
       assert.equal(P.path(s, boots.x, boots.y - 1) ?? P.path(s, boots.x + 1, boots.y), null, 'the reel is shut')
       wind(s, 'pw.tape.north')
       assert.ok(s.flags['pw.tape.north'])
-      useAt(s, boots)
-      P.settle(s)
-      assert.ok(s.flags['item:trackBoots'])
+      // Sealed, for as long as one of its guards stands. The way out is open all the while.
+      const post = s.map.enemies.filter(e => e.kind === 'paperguard' && Math.hypot(e.home.x - boots.x, e.home.y - boots.y) < 8)
+      for (const g of [null, ...post]) {
+        if (g) Z.killEnemy(Z.ctx(Z.WORLD, s, []), g)
+        useAt(s, boots)
+        P.settle(s)
+        assert.equal(!!s.flags['item:trackBoots'], g === post.at(-1))
+        assert.ok(P.path(s, 70, 22), 'and he may leave')
+      }
+      // Home by the south of it: one more slack tape, and THE HEADS are just below.
+      const long = P.path(s, 60, 47)
+      wind(s, 'pw.tape.salad')
+      const short = P.path(s, 60, 47)
+      assert.ok(short && short.length * 3 < long.length, `${short?.length} for ${long?.length} tiles`)
       playDeck(s, 'reel')
       s = reload(s)
       s.mode = 'play'

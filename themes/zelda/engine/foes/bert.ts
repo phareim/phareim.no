@@ -2,12 +2,14 @@
  * BERT (docs/worlds/paperwood.md, "THE UNDERSTORY"): four masks on strings, one with a face behind it, and the most
  * courteous sword in the wood. Comes with the lazy chunk (`../../dungeonChunk.ts`). Picture: `render/foes/bert.ts`.
  *
- * The duel, one pass of it: he folds up into a stack of four masks and is dealt out over the floor (`deal`); they
- * change places (`cross`: once, and twice and faster past half); they hang (`hang`). On Side A they are four of the
- * same mask. On Side B one has a light in its eyes, and there a blade goes through all of them. So: turn the tape, find
- * the eyes, turn it back, and cut that one. Its mask splits and he is open for one whole chain (`struck`); then he
- * parries, sweeps the floor clear about him (`sweep`), and makes one pass of plain sword before he deals again. Cut a wrong one and it bites (`snap`), and he comes. Leave
- * them all hanging and he comes too (`tell`, `lunge`). A lunge can be stepped out of, or met: the first cut of a chain
+ * The duel, one pass of it: he folds up into a stack of four masks and is dealt out over the floor (`deal`); they are
+ * shown (`show`); they change places (`cross`: once, and twice and faster past half); they hang (`hang`). On Side A they
+ * are four of the same mask. On Side B one has a light in its eyes, and there a blade goes through all of them. So: turn
+ * the tape, find the eyes, turn it back, and cut that one. Past half he shuts them before he moves (`bertEyes`), and only
+ * blinks: then it must be followed. Its mask splits and he is open for one whole chain (`struck`); then he parries,
+ * sweeps the floor clear about him (`sweep`, slowest the first time), and makes one pass of plain sword before he deals
+ * again. Cut a wrong one and it bites (`snap`), he has back what the last right one cost him, and he comes. Leave them
+ * all hanging and he comes too (`tell`, `lunge`). A lunge can be stepped out of, or met: the first cut of a chain
  * as he arrives throws his sword wide. Either way he stands spent after it (`spent`), for a cut or two.
  *
  * He strikes with the flat, and never twice at somebody he has just hurt: he lowers the sword, and waits (`wait`).
@@ -25,16 +27,21 @@ import { openDialog } from '../hero'
 import { cellRect, circleBlocked, has, npcAt } from '../map'
 import { spawnEnemy } from '../spawn'
 import { inStencil, type Stencil, type StencilShape } from '../stencils'
-import { angleDiff, clamp, pick, rnd, toDir } from '../util'
+import { angleDiff, clamp, gazeAt, pick, rnd, seenWide, toDir } from '../util'
 
 export const BERT = {
   bow: 1.3, deal: 0.85, guard: 0.45, wait: 1.35,
-  /** By phase: how long one crossing takes, how many, how long they hang, how long he warns. */
-  cross: [0.95, 0.56], crossings: [1, 2], hang: [3.6, 3], tell: [0.72, 0.58],
+  /**
+   * By phase: how long the four are shown, how long one crossing takes, how many, how long they hang (turn the tape,
+   * look, turn it back and get there, with a thumb), how long he warns.
+   */
+  show: [0.5, 1.2], cross: [0.95, 0.66], crossings: [1, 2], hang: [5.4, 5], tell: [0.84, 0.64],
+  /** Past half his eyes are shut while the masks move and hang, but for a blink, this long after they stop. */
+  blinks: [1.3, 3.1], blink: 0.32,
   /** Past half a lunge has a second one behind it, after this much. */
   again: 0.46,
-  lock: 0.26, speed: 13.5, past: 2.4, w: 1.3, dmg: 2,
-  spent: 1.05, struck: 1.9, sweep: 0.55, sweepR: 2, bite: 0.48, biteR: 1.5,
+  lock: 0.36, speed: 13.5, past: 2.4, w: 1.3, dmg: 2,
+  spent: 1.05, struck: 1.9, sweep: [0.8, 0.55], sweepR: 2, bite: 0.48, biteR: 1.5,
   /** What one opening gives, in blows of the plain blade (the Arc Blade's are worth two). */
   gives: { struck: 4, spent: 2 } as Record<string, number>,
 }
@@ -45,13 +52,22 @@ const STATIONS: ReadonlyArray<ReadonlyArray<readonly [number, number]>> = [
   [[0, -3.1], [-3.4, -0.2], [3.4, -0.2], [0, 2.9]],
 ]
 const HALF = 'under.bert.half'
+/** Said once, to somebody who has cut wrong twice and never looked at the other side. */
+const SIDES = 'under.bert.sides'
 
 const num = (e: Enemy, k: string, or = 0) => (e.ai[k] as number | undefined) ?? or
 const go = (e: Enemy, mode: string, t: number) => { e.ai.mode = mode; e.ai.t = t }
 const blade = (src: string) => src === 'sword' || src === 'spin' || src === 'echo' || src === 'stomp'
 /** How they are drawn and struck: as a mask on a string. */
-export const bertHangs = (e: Enemy) => e.ai.mode === 'deal' || e.ai.mode === 'cross' || e.ai.mode === 'hang'
+export const bertHangs = (e: Enemy) => e.ai.mode === 'deal' || e.ai.mode === 'show' || e.ai.mode === 'cross' || e.ai.mode === 'hang'
 const phase = (e: Enemy) => (e.ai.phase === 2 ? 1 : 0)
+/** Is there a light in his eyes now (seen on Side B only)? */
+export function bertEyes(e: Enemy): boolean {
+  if (e.ai.mask || !bertHangs(e)) return false
+  if (!phase(e) || e.ai.mode === 'deal' || e.ai.mode === 'show') return true
+  const t = BERT.hang[1]! - e.ai.t
+  return e.ai.mode === 'hang' && BERT.blinks.some(b => t >= b && t < b + BERT.blink)
+}
 const strings = (c: Ctx, e: Enemy) => c.s.map.enemies.filter(o => o.ai.mask && o.cell === e.cell && o.kind === 'bert')
 
 /** The three others, made once a visit; at him, and out of sight. */
@@ -93,14 +109,19 @@ function warn(c: Ctx, e: Enemy, secs: number) {
 }
 
 type Spot = { x: number; y: number }
-/** The figures that may be hung round here: none of the four on top of the hero, and none with its spool before another's face. */
-export function stands(z: { x: number; y: number; w: number; h: number }, h: Spot, cx: number, cy: number): Spot[][] {
+const middle = (at: Spot[]) => (Math.min(...at.map(p => p.x)) + Math.max(...at.map(p => p.x))) / 2
+/**
+ * The figures that may be hung round here: none of the four on top of the hero, none with its spool before another's
+ * face, and all of them on the screen with him (`wide`: how many tiles of the room it shows).
+ */
+export function stands(z: { x: number; y: number; w: number; h: number }, h: Spot, cx: number, cy: number, wide = 99): Spot[][] {
   const good: Spot[][] = []
   for (const st of STATIONS) {
     for (const [sx, sy] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.2], [0, -1.2], [3, 0], [-3, 0], [0, 2.4]] as const) {
       const at = st.map(([dx, dy]) => ({ x: clamp(cx + sx + dx, z.x + 1.7, z.x + z.w - 1.7), y: clamp(cy + sy + dy, z.y + 1.8, z.y + z.h - 1.7) }))
       const clear = at.every((p, i) => Math.hypot(p.x - h.x, p.y - h.y) >= 2.2
-        && at.every((q, k) => k <= i || Math.abs(p.x - q.x) >= 1.6 || Math.abs(p.y - q.y) >= 3.6))
+        && at.every((q, k) => k <= i || Math.abs(p.x - q.x) >= 1.6 || Math.abs(p.y - q.y) >= 3.6)
+        && Math.abs(p.x - gazeAt(middle(at), h.x, z, wide)) <= wide / 2 - 0.95)
       if (clear) { good.push(at); break }
     }
   }
@@ -114,7 +135,9 @@ function deal(c: Ctx, e: Enemy, all: Enemy[]) {
   const h = s.hero
   const cx = clamp(h.x, z.x + 5.2, z.x + z.w - 5.2)
   const cy = clamp(h.y, z.y + 5.2, z.y + z.h - 4.6)
-  const spots = pick(s, stands(z, h, cx, cy))
+  const wide = seenWide(s.sight)
+  const spots = pick(s, [stands(z, h, cx, cy, wide), stands(z, h, cx, cy)].find(a => a.length)!)
+  e.ai.mid = middle(spots)
   const order = [0, 1, 2, 3]
   for (let i = 3; i > 0; i--) { const j = Math.floor(rnd(s) * (i + 1)); [order[i], order[j]] = [order[j]!, order[i]!] }
   ;[e, ...all].forEach((o, i) => {
@@ -185,6 +208,7 @@ export const bert: FoeBrain = {
       if (e.ai.phase === 2) o.ai.phase = 2
       if (o.ai.mode === 'up' && o.ai.t <= 0) { o.x = e.x; o.y = e.y }
     }
+    if (ai.sideB && bertEyes(e)) ai.looked = true
     const look = () => { e.dir = toDir(h.x - e.x, h.y - e.y, e.dir) }
     switch (ai.mode) {
       case 'idle':
@@ -196,7 +220,8 @@ export const bert: FoeBrain = {
       case 'guard':
         look()
         if (ai.t > 0) return
-        if (p && !has(c.s, HALF) && beat(c, e, 'half', ['BERT: VERY GOOD. YOU HAVE LEARNT WHERE I STAND. I SHALL HAVE TO STAND [MASK].'], null, [HALF])) return
+        if (p && !has(c.s, HALF) && beat(c, e, 'half', ['BERT: VERY GOOD. YOU HAVE LEARNT WHERE I STAND. THEN I SHALL MOVE.', 'BERT: KEEP YOUR EYES OPEN. I AM GOING TO SHUT MINE.'], null, [HALF])) return
+        if (num(e, 'wrong') > 1 && !ai.looked && !has(c.s, SIDES) && beat(c, e, 'sides', ['BERT: NO, THAT ONE WAS ONLY PAPER. ONE SHOULD SEE A MAN FROM BOTH SIDES BEFORE ONE CUTS HIM.'], null, [SIDES])) return
         // Between two deals, one pass of plain sword.
         if (ai.pass) { ai.pass = false; ai.twice = !!p; warn(c, e, BERT.tell[p]!); return }
         deal(c, e, all)
@@ -205,9 +230,12 @@ export const bert: FoeBrain = {
         const k = 1 - ai.t / BERT.deal
         // One after the other off the stack, whoever is in it.
         for (const o of [e, ...all]) slide(o, ease(clamp((k - num(o, 'slot') * 0.14) / 0.5, 0, 1)), 0)
-        if (ai.t <= 0) crossing(c, [e, ...all], BERT.cross[p]!)
+        if (ai.t <= 0) for (const o of [e, ...all]) go(o, 'show', BERT.show[p]!)
         return
       }
+      case 'show':
+        if (ai.t <= 0) crossing(c, [e, ...all], BERT.cross[p]!)
+        return
       case 'cross': {
         const k = ease(clamp(1 - ai.t / num(e, 'of', 1), 0, 1))
         for (const o of [e, ...all]) slide(o, k, 0.75)
@@ -284,12 +312,17 @@ export const bert: FoeBrain = {
         ai.tell = BERT.bite
         up(him, all, e)
         go(him, 'snap', BERT.bite + 0.1)
+        // What the last right one cost him, he has back (once half is gone, that is gone).
+        him.hp = Math.min(phase(him) ? him.maxHp / 2 : him.maxHp, him.hp + num(him, 'cost'))
+        him.ai.cost = 0
+        him.ai.wrong = num(him, 'wrong') + 1
         c.ev.push({ type: 'clank', x: e.x, y: e.y })
         return true
       }
       up(e, all)
       go(e, 'struck', BERT.struck)
       ai.took = 0
+      ai.cost = 0
       ai.pass = true
       e.flash = 0.16
       if (b.src === 'echo') e.echoInvuln = 0.12
@@ -314,20 +347,22 @@ export const bert: FoeBrain = {
     const most = gives * (s.inv.arc ? 2 : 1)
     const n = Math.min(b.dmg, most - num(e, 'took'))
     ai.took = num(e, 'took') + n
+    if (ai.mode === 'struck') ai.cost = num(e, 'cost') + n
     const landed = b.strike(n)
     // That is what one mistake costs him. He parries, and wants the floor.
-    if (!e.dead && num(e, 'took') >= most) { ai.mode = 'sweep'; ai.tell = BERT.sweep; e.invuln = 0 }
+    if (!e.dead && num(e, 'took') >= most) { ai.mode = 'sweep'; ai.tell = ai.of = BERT.sweep[ai.swept ? 1 : 0]!; ai.swept = true; e.invuln = 0 }
     return landed
   },
   open: e => !e.ai.mask && !e.ai.sideB && BERT.gives[e.ai.mode] !== undefined,
   stencils(e): Stencil[] {
     const ai = e.ai
     if (ai.mode === 'tell') return [{ ...lane(e), k: 1 - ai.tell / num(e, 'of', 1) }]
-    if (ai.mode === 'sweep') return [{ ...sweep(e), k: 1 - ai.tell / BERT.sweep }]
+    if (ai.mode === 'sweep') return [{ ...sweep(e), k: 1 - ai.tell / num(e, 'of', 1) }]
     if (ai.mode === 'bite') return [{ ...bite(e), k: 1 - ai.tell / BERT.bite }]
     return []
   },
   fell(c, e) {
+    if (e.ai.mask) return
     const m = c.s.map
     m.enemies = m.enemies.filter(o => o === e || o.kind !== 'bert' || o.cell !== e.cell)
     // He sits down where he fell, and says it from there (another day he sits at his own mark). A step off, if the hero
@@ -342,7 +377,7 @@ export const bert: FoeBrain = {
       m.npcs.push(n)
     }
     openDialog(c, [
-      'BERT: BEATEN. BY SOMEBODY WHO NEVER SAYS A [MASK]. NO, DO NOT TELL ME. I LIKE TO GUESS.',
+      'BERT: BEATEN. FAIRLY, TOO. I SHALL HAVE TO LOOK UP THE WORD.',
       'BERT: YOU ARE LETTING ME LIVE? THEN TAKE THIS. IT MAKES TWO OF YOU.',
       'BERT: HE TOOK IT FROM A BETTER SWORD THAN MINE.',
       'BERT: A WARNING, FOR THE ROAD. HE WILL ASK VERY NICELY. DO NOT WAIT FOR THE END OF THE [MASK].',

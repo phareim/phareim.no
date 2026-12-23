@@ -400,6 +400,7 @@ function stepTrap(c: Ctx, g: GateInfo, dt: number) {
   }
   const h = s.hero
   if (g.when && !condMet(s, c.w, g.when, g.cell)) return
+  if (s.elapsed < (m.ajar ?? 0)) return
   // (Not while the chain is out: a pull flies him over whatever lies on its way.)
   if (shut || s.zoneIndex !== g.cell || cellIndex(c.info, h.x, h.y) !== g.cell || s.hook) return
   if (!clearFoes(s, g.cell).some(e => !e.dead)) return

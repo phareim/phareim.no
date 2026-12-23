@@ -67,7 +67,8 @@ layers under it, Alma is still fighting him. If you stand still in the wood you 
 
 **What he wants** is someone to be. Everyone he ever wore came with something already on the tape: opinions, mothers. And
 now a hero is walking down to him who has not said one word in the whole game. A blank. *Do you know how rare that is?*
-The front door has been standing open. This is said once, by him, and by nobody else.
+The front door has been standing open. It is hinted at THE HEADS, wanted in THE TYPING POOL and sprung in THE MACHINE, each time by
+him. Nobody else says it, but for Alma, once, at the end.
 
 **What it means.** He thinks that somebody who says nothing has nothing on them. That is his mistake, and the story's
 point: he has never made anything, so he cannot tell quiet from empty. The hero is not blank. Overdub was just never told.
@@ -134,7 +135,7 @@ brown tape with a pale leader at each gate, and on Side B the light along it. It
 | THE BINDERY (left reel) | A round glade with six teeth. The binder's house, a drying line of pages, a paper soldier nobody told that the war is over | FOLIO, chronicler of the Deed of Alma, who was not there; the interior `bindery`; the pages quest |
 | THE LABEL (N) | A ruled meadow with DO NOT on it in letters the size of houses, and then something rubbed out | THE PENCIL, where it was dropped at the end of the last line, its rubber worn to nothing, by view blocks. When all is done the meadow says DO NOT ERASE |
 | THE WINDOW (centre) | A pond so clear it is a pane. On Side B the lights of the Understory burn under it, and a van stands on its nose in it | A deck. The pond is never walked on; it is looked through |
-| THE TAKE-UP REEL (right reel) | Tape wound round and round: a spiral road between hedges to the hub. TAPE SALAD where it has come off, at its south | Track 1, THE BOOTS. A deck |
+| THE TAKE-UP REEL (right reel) | Tape wound round and round: a spiral road between hedges to the hub. TAPE SALAD where it has come off, at its south | Track 1, THE BOOTS, under paper seals: one for each guard of the post still standing. A deck. A slack tape by the hub (`pw.tape.salad`), wound from inside, is the short way down to THE HEADS |
 | THE RUN-OUT (SW) | The other end's leader, by the Riddle Grove. THE BRIDGE lives here | See below |
 | The tabs (N corners) | Left: broken off forty years ago and taped over the night the sun stuck, badly: a hole down to the Understory. Right: whole, and behind it a heart piece on Side B's ground | secrets |
 
@@ -215,47 +216,61 @@ out of the static.
 | THE CUTTINGS | An empty cage, dark. The chest does not come although nothing moves. On Side B the cage is open, and somebody is in it |
 | THE TWO-HANDER | The room is a cassette. Two plates on two reels, and only one reel has its bridge at a time: put the take on one, wind the tape over, stand on the other. The lever by the west gate is the way back to the Landing |
 | UNDER THE POND | Two moats on one wheel, one full while the other is dry; one wheel on the shore, one inside, by the van. The strip is in the middle |
-| THE ARMOURY | The shutter in the ceiling is open while somebody stands on the plate. Two mirrors lead the light; one is out of reach from the plate, so the take holds the shutter and cuts at the same time as you |
+| THE ARMOURY | The shutter in the ceiling is open while somebody stands on the plate. Two mirrors lead the light; one is out of reach from the plate, and it springs back after a moment, so it cannot be set beforehand: the take holds the shutter and cuts at the same time as you |
 | THE TYPING POOL | A machine types what you do. When you have read it and walk away the gate shuts and three of the chairs' owners get up |
 | THE TORN CORNER | Reached from the west tab too, with nothing done. A crate fills a tile of the tear for good while you are in the room; the first is the road the second goes over. The lever inside opens the way down to the Faint Room |
 
-Nothing locks anybody in: gates are held, won, or thrown open from the inside; each toggle can be thrown back from both
+Two rooms shut a door behind the hero: BERT's and THE MACHINE, once the fight has begun. It opens when he falls, whoever
+`he` is: a beaten hero wakes outside (THE LANDING, THE LISTENING ROOM: `CellDef.stair`) and finds it open, as does one who
+loads a save.
+
+Nothing locks anybody in for good: gates are held, won, or thrown open from the inside; each toggle can be thrown back from both
 its banks. `tests/zelda-understory.test.mjs` plays the whole way with the real step function, enters by the corner with
 nothing, and floods every state of the rooms with toggles for one that is stuck.
 
 - **BERT** (miniboss; a language model that fills in masked words; and the most courteous swordsman in the wood). He bows
   first. Then he folds up into a stack of four paper masks and deals himself over the floor, each mask on a length of tape
-  from its own spool. They change places once, and hang. On Side A they are four of the same mask. On Side B one of them has
-  a face's light in its eyes. Strike the right one on Side A (on Side B a blade goes through all of them): the mask splits,
-  and he is open for one whole chain. A wrong one bites, and he comes. Leave them hanging, and he comes too. Between two
-  deals he sweeps the floor clear about him and makes one pass of plain sword: a painted lane, then a lunge to be stepped
-  out of, or met with the first cut of a chain. Either way he stands spent. At half the masks change places faster and cross
-  twice, and a lunge has a second one behind it. His orders are to bring the hero down without a mark on them, so after a
-  hit he lowers the sword and waits. No wall is a place to wait: his point,
-  like LORD OVERDUB's, goes further than his shoulder (`pointEnd` in `engine/enemies.ts`). Six rounds for a hand that knows, about a minute, without a scratch. Beaten, he is
-  spared, sits down where he fell, and warns the hero. Card: BERT. IT FILLS IN THE BLANKS. YOU ARE THE BLANK.
+  from its own spool, all four of them in view on the narrowest phone. They show themselves, change places, and hang, long
+  enough for a thumb. On Side A they are four of the same mask. On Side B one of them has a face's light in its eyes. Strike
+  the right one on Side A (on Side B a blade goes through all of them): the mask splits, and he is open for one whole chain.
+  A wrong one bites, he comes, and what the last right answer took is mended; who only guesses is told once to look at both
+  sides. Between two deals he sweeps the floor clear about him, slowly the first time, and makes one pass of plain sword: a
+  painted lane, then a lunge to be stepped out of, or met with the first cut of a chain. Either way he stands spent. At half
+  he shuts his eyes while the masks cross, twice and faster, so the eye has to follow the one it saw; and a lunge has a
+  second one behind it. His orders are to bring the hero down without a mark on them, so after a hit he lowers the sword and
+  waits. No wall is a place to wait: his point, like LORD OVERDUB's, goes further than his shoulder (`pointEnd` in
+  `engine/enemies.ts`). About a minute for a hand that knows. Beaten, he is spared, sits down where he fell, and warns the
+  hero. Card: BERT. IT FILLS IN THE BLANKS. YOU ARE THE BLANK.
 - **THE DICTAPHONE** (item `echo`, which the parked Echo Barrow gave as THE ECHO; whoever has it keeps it): B leaves a
   take of you standing where you stood. When you cut, it cuts. It weighs what you weigh.
 - **WHISPER** (boss; `engine/foes/whisper.ts`, cut in `render/foes/whisperCut.ts`). Big, blind, and listens. Every sound
-  is a ring that travels over the floor from where it was made: a step at full speed, a cut, a roll, a bomb. When the ring
-  reaches it, it turns, leaps on the spot and writes there what it heard, in brackets, as subtitles do; while it writes is
-  when to strike. A hero who stands or creeps makes no ring, and its touch is no blow: it only listens. Left in silence too long
-  it writes words of its own in long rows over the floor (THANK YOU FOR WATCHING.), and those burn once they are typed. It
-  cannot tell a take from the hero. At half its strength it no longer trusts its ears: it holds its breath and sends a ring of its own,
-  and whoever moves while it passes is heard. Card: WHISPER. IT WRITES DOWN WHAT IT HEARS. IT HEARS THINGS IN THE QUIET.
+  is a bold ring over the floor from where it was made: a step at full speed, a cut, a bomb, the place a roll starts (so a
+  roll is a decoy). Soft steps make small dim rings that reach nobody; the room says that a raised blade walks softly. When a
+  loud ring reaches it, it turns, the place it will land already faint on the floor, leaps on the spot and writes there what
+  it heard, in brackets, as subtitles do; while it writes is when to strike. After a landing it feels about for 0.8 s and
+  hears nothing, so the first run out is free. Its touch is no blow: it only listens. Once early, once at half, and whenever
+  it is left in silence for some three seconds, it writes words of its own in long rows over the floor (THANK YOU FOR
+  WATCHING., in two rows on a phone), and those burn once they are typed. It cannot tell a take from the hero. At half it no
+  longer trusts its ears: it holds its breath and sends a ring of its own, and whoever moves while it passes is heard; but its
+  own words sound now too, and under them so does nothing else. Seven or eight openings, about half a minute.
+  Card: WHISPER. IT WRITES DOWN WHAT IT HEARS. IT HEARS THINGS IN THE QUIET.
 - **LORD OVERDUB** (last boss, in THE MACHINE, when the four tracks are on). One rule: **he can only guard one side of the
   tape.** Three movements:
   1. *The copy.* He has nothing of his own, so he fights with yours: the hero's own walk and cuts come back at the
      hero, four seconds late. Eleven marks on the floor round his feet go out one by one; when the last has, he opens his
      coat and changes the reel, and that is when he can be cut. On his second reel his shelves begin to stand up out of the floor,
      in rows, where the floor has been marked first.
-  2. *The other side.* The tape turns over by itself, once, and there she stands, and looks at you. Alma is on Side B, in the eleven seconds, and her fight goes round the room on a path that can be
-     learnt. When her blade is on his, that side is where his guard is, and it rings and flashes on both sides: turn the
-     tape and strike on the other. When she is thrown back, he turns
-     on the hero, and his lunge is as long as the way to him.
-  3. *RECORD.* He raises his hand; nothing happens; Mossa. She shuts the waffle iron on his sword and turns it, and the sword
-     stays in. After that he has no guard at all and is only furious: he rushes, calls the shelves, and flings his arms
-     out when he has been cut too often in one place. The last cut
+  2. *The other side.* The tape turns over by itself, once, and there she stands, and looks at you. Alma is on Side B, in the
+     eleven seconds, the brightest thing in the room, and her fight goes round it on a path that can be learnt. When her blade
+     is on his, one side of the tape has his guard and it rings and flashes on both: strike from the other. After each lock
+     that is cut he has learnt, and guards the side he was cut from: his face turns, Alma calls the first one, and the tape is
+     turned again. When she is thrown back, he turns on the hero, and his lunge is as long as the way to him.
+  3. *RECORD.* He raises his hand; nothing happens. The door goes, daylight falls in, and Mossa is in it: the good shoes, the
+     iron. She shuts it on his sword and turns it, and the sword snaps. After that he has no guard and no blade, and
+     is only furious: he throws the shelves that stood up, comes with bare hands, rushes three times on end (slow, then
+     quicker) and has to get his breath, slips away in bands and stands together again elsewhere, and flings his arms out
+     when he has been cut too often in one place. Mossa stays at the door, in its light, and once she throws the hero
+     something to eat. Whoever begins again here has two seconds before he comes. The last cut
      comes from both sides at once: the room goes dark, the picture holds, one stroke magenta, one cyan, and he tears along them like paper.
   His face is two halves of two other people's, and the more he loses the less he holds together: he is printed twice, in
   two colours, and slips sideways in bands. The words are said once. Whoever falls begins again at the door of THE LISTENING ROOM
@@ -301,6 +316,7 @@ code, and finds each gift still given and each line heard by somebody.
 
 | Thing | Rule |
 |---|---|
+| A chest under seal | `held: '<foe kind>'` on a chest: shut while one of that kind stands within `HELD` tiles of it (`chestHeld` in `engine/map.ts`) |
 | `pencil` | A key item (flag `item:pencil`), no slot |
 | Spool (`{ t: 'spool', flag, toggle? }`) | A post with a reel. A with the pencil winds it: the flag is set. With `toggle` it winds back too |
 | Tape bridge (`MapDef.tapes: { flag, at, invert? }[]`) | Slack: hangs into the gap, no ground. Taut (its flag set): a bridge. Two bridges on one spool, one `invert`ed, are one tape: when one is taut the other hangs |
@@ -315,7 +331,8 @@ code, and finds each gift still given and each line heard by somebody.
 New foes (`engine/foes/paperFoes.ts`). Each asks the hands another question, and shows on the floor what it is about to hit:
 
 - **SILVERFISH**: paper-eaters, three together. They ring the hero and dart in one at a time. A swinging blade is light, and
-  they run from light. Hold still, and take each as it comes.
+  they run from light, and one with nowhere left to run slips under the paper and comes out behind you. Hold still: a dart
+  that hits nothing leaves it on its back for a second.
 - **CRANE**: a sheet flat on the ground, and a blade goes over it. Come near and it unfolds, crosses you once in a straight
   line, and has to fold itself down again where it lands, always on floor. One cut in the air, or three on the ground.
 - **TAPEWORM**: surfaces on the tape road where it has a clear run at you, runs a sine and dives. The body is tape and burns;
@@ -390,13 +407,13 @@ How the wood and the Bindery are drawn (`themes/zelda/render/paper/zones/pw/`; t
   round, a fire, bedrolls, a tape player, a crate with the plan on it, Alma's sword stuck through the plan, and her coat
   hung up at the back.
 - **The people of then** are drawn in four strengths of phosphor, so a coat, a face and a blade are still three things.
-  Alma's fight is made of her own figure from the decks with the sword arm put back as each pose has it
-  (`render/foes/overdub.ts` `pose`), so she is the same woman standing, cutting, locked, thrown and on one knee.
+  Alma and Mossa in the last fight are cut-outs of their own (`render/foes/sistersCut.ts`): Alma in phosphor white, two
+  thirds of his height, on the camera's side of him when the blades meet; Mossa whole, with the iron.
 
 ## Writing
 
 As in `README.md` ("How the lands speak"): capitals, whole sentences, three rows of the narrowest box, the speaker's
 name first, jokes dry, never how a thing is solved. ALMA gives orders and is usually right. MOSSA at nineteen
 answers back; at fifty-nine she offers waffles when she means something else, and is the most dangerous person on the coast. BO is the
-hero of every story he tells. FOLIO writes the tall version. BERT is courteous and leaves out a [MASK]. LORD OVERDUB is never rude
+hero of every story he tells. FOLIO writes the tall version. BERT is courteous and leaves out a [MASK], three times in all. LORD OVERDUB is never rude
 and never jokes; he is funny because he means it. THE BRIDGE is hurt and reasonable. The hero says nothing, and people notice.
