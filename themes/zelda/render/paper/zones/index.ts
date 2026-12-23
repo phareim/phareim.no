@@ -1,8 +1,7 @@
 /**
  * Registry & lazy chunk loader for Paper × Neon-CRT × Analog Cassette biome decorator modules.
  *
- * `townCoastZone` stays eagerly bundled so Portal Town, Pier, Coast, Arcade, Radio, Home,
- * Library, VIP, Hut, Shop, Cave and Shrine mount with zero pop-in on `/`. The rest of the world
+ * `coastZone` (the overworld) and `townCoastZone` (the town's rooms, the cave and the Shrine) are eagerly bundled and mount with zero pop-in on `/`. The rest of the world
  * (`wildLabs`, `paperwood`, `understory`) is `import()`ed when the hero comes near a way in (`foresee`), or on the first
  * visit, which keeps it out of the `paper` chunk.
  */
@@ -11,6 +10,7 @@ import type { GameState, MapDef, World } from '../../../types'
 import { mapInfo } from '../../../engine/index'
 import type { PaperMapAtlas } from '../atlas8bit'
 import { createZonePropRig } from './kit'
+import { coastZone } from './coast'
 import { townCoastZone } from './townCoast'
 import type { ZonePropModule, ZonePropRig, ZoneSharedPool } from './types'
 
@@ -19,7 +19,7 @@ type LazyKey = 'wildLabs' | 'paperwood' | 'understory'
 /** Each lazy module: the maps it decorates, and how it is fetched. */
 const LAZY: Record<LazyKey, { maps: ReadonlySet<string>; load: () => Promise<ZonePropModule> }> = {
   wildLabs: {
-    maps: new Set(['wildwood', 'mossa', 'lab1', 'lab1b', 'deep1', 'deep2']),
+    maps: new Set(['mossa', 'lab1', 'lab1b', 'deep1', 'deep2']),
     load: () => import('./wildLabs').then(m => m.wildLabsZone),
   },
   paperwood: {
@@ -116,10 +116,9 @@ export function buildZoneProps(
   const def = mapInfo(world, mapId).def
   if (def.kind === 'side') return NOOP_RIG
 
-  // Fast synchronous path for Portal Town, Coast, Town interiors & Shrine.
-  if (townCoastZone.matches(mapId, def)) {
-    return createZonePropRig(parent, world, state, atlas, getGroundY, [townCoastZone], sharedPool)
-  }
+  // What came with the page mounts at once.
+  const here = [coastZone, townCoastZone].find(z => z.matches(mapId, def))
+  if (here) return createZonePropRig(parent, world, state, atlas, getGroundY, [here], sharedPool)
 
   const lazyKey = lazyKeyFor(mapId, def)
   if (!lazyKey) return NOOP_RIG
