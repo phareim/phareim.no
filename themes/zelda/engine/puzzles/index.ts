@@ -45,6 +45,20 @@ export function phys(c: Ctx): PhysState {
   return m.phys
 }
 
+/** A mirror on a spring turns back, unless what it was turned for has come about. */
+function stepSprung(c: Ctx, ph: PhysState, dt: number) {
+  const m = c.s.map
+  for (const [idx, { hold, until }] of pz(c).sprung) {
+    const home = c.info.base[idx]!
+    if (!isMirror(m.tiles[idx]!) || m.tiles[idx] === home || has(c.s, until)) { if (ph.sprung) delete ph.sprung[idx]; continue }
+    const left = (ph.sprung ??= {})[idx] = (ph.sprung[idx] ?? hold) - dt
+    if (left > 0) continue
+    m.tiles[idx] = home
+    m.version++
+    c.ev.push({ type: 'lever', x: (idx % m.w) + 0.5, y: Math.floor(idx / m.w) + 0.5 })
+  }
+}
+
 /** What lies under tile `idx` once what stands there moves (psi blocks use it too). */
 export function puzzleFloor(c: Ctx, idx: number): TileChar {
   return pz(c).on ? floorUnder(c.info, pz(c), c.s.flags, idx) : '.'
@@ -62,6 +76,7 @@ export function stepPhysics(c: Ctx, dt: number) {
   if (!pz(c).on) return
   const ph = phys(c)
   if (ph.cool > 0) ph.cool = Math.max(0, ph.cool - dt)
+  if (pz(c).sprung.size) stepSprung(c, ph, dt)
   stepSluices(c, ph)
   stepBoulders(c, ph, dt)
   traceBeams(c, ph)

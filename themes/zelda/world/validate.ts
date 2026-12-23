@@ -309,7 +309,7 @@ function reachability(id: string, world: World): string[] {
       if (!m || m.ent.t === 'entry') continue
       if (m.ent.t === 'enemy' || m.ent.t === 'plate' || m.ent.t === 'gate') continue
       // Puzzle parts work from afar (a beam, a lever's flag, a sluice); their kits are checked by `engine/puzzles/kits.ts`.
-      if (m.ent.t === 'emitter' || m.ent.t === 'receiver' || m.ent.t === 'boulder' || m.ent.t === 'sluice') continue
+      if (m.ent.t === 'emitter' || m.ent.t === 'receiver' || m.ent.t === 'boulder' || m.ent.t === 'sluice' || m.ent.t === 'sprung') continue
       if (m.ent.t === 'exit') {
         // Walk-on exits need their own tile reached; face-and-press ones the tile in front.
         const walk = !TILE_INFO[tile(x, y)].solid

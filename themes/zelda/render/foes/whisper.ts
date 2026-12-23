@@ -6,7 +6,7 @@
 import type { Enemy } from '../../types'
 import { TILE } from '../../types'
 import { glyphRows } from '../../../base/pixel/font'
-import { LEAP, RING_SPEED, ROW, type WhisperMind } from '../../engine/foes/whisper'
+import { LEAP, RING_SPEED, ROW, SOFT, SOFT_SPEED, type WhisperMind } from '../../engine/foes/whisper'
 import type { FoePic, G } from '../pics'
 import { CELL_H, CELL_W } from '../../world/cells'
 import { sheet, turned } from './cutout'
@@ -109,14 +109,21 @@ export function inRoom(g: G, e: Enemy, cx: number, cy: number) {
 function heard(g: G, e: Enemy, m: WhisperMind, k: At, time: number) {
   // Every sound is a ring from where it was made, brighter until it has been heard.
   for (const r of m.rings) {
+    if (r.soft) {
+      // A short step: it is there, and it dies where it was made.
+      const q = (r.t * SOFT_SPEED) / SOFT
+      ring(g, k, r.x, r.y, 0.35 + q * (SOFT - 0.35), '#cfc6ff', 1 - q * q, 2, 3)
+      continue
+    }
     const R = r.t * RING_SPEED
-    const loud = r.of === 'step' ? 0.75 : 1
-    const a = (r.got ? 0.75 : 1) * loud * Math.max(0, 1.25 - R / 13)
-    // (Pink: it has that one.)
-    const color = r.got ? HOT : COOL
-    ring(g, k, r.x, r.y, R, color, a, 2)
-    ring(g, k, r.x, r.y, R - 0.35, color, a * 0.55, 1, 3)
-    if (r.of !== 'step') ring(g, k, r.x, r.y, R - 0.7, color, a * 0.4, 1, 2)
+    const a = Math.max(0, 1.3 - R / 13)
+    // (Pink: it has that one. White and violet: that was its own.)
+    const color = r.got ? HOT : r.of === 'self' ? '#b98cff' : COOL
+    // A band with a white front to it, that thins out behind: what the floor has painted on it is neither this wide nor this bright.
+    for (let w = 5; w > 0; w--) ring(g, k, r.x, r.y, R - w * 0.11, color, a * (0.62 - w * 0.1), 2)
+    ring(g, k, r.x, r.y, R, '#ffffff', a, 2)
+    ring(g, k, r.x, r.y, R + 0.12, color, a, 1)
+    if (r.of !== 'step') { ring(g, k, r.x, r.y, R - 1.1, color, a * 0.7, 2); ring(g, k, r.x, r.y, R - 1.7, color, a * 0.45, 1, 3) }
   }
   const ping = num(e.ai.ping)
   if (ping > 0) {
@@ -130,7 +137,7 @@ function heard(g: G, e: Enemy, m: WhisperMind, k: At, time: number) {
     if (!n.hot) {
       const a = Math.min(1, (7 - n.t) / 2)
       g.globalAlpha = a
-      type(g, n.text, p.x, p.y - 4, 6, 1, Math.floor(n.t / 0.07), '#e8e0ff', '#0b0616')
+      type(g, n.text, p.x, p.y - 4, 6, 1, Math.floor(n.t / 0.07), '#fff4ff', '#0b0616')
       g.globalAlpha = 1
       continue
     }
@@ -151,7 +158,14 @@ function heard(g: G, e: Enemy, m: WhisperMind, k: At, time: number) {
       g.globalAlpha = 1
       g.fillRect(x0 + 2, y0 + 2, w - 4, h - 4)
     }
-    type(g, n.text, p.x, p.y - 7, step, 2, Math.ceil((n.t / (ROW.type * 0.85)) * n.text.length), burns ? (lit ? '#ffffff' : '#ffd2ec') : '#fff4ff', burns ? '#7a0f4c' : '#0b0616')
+    const typed = Math.ceil((n.t / (ROW.type * 0.85)) * n.text.length)
+    const inks = [burns ? (lit ? '#ffffff' : '#ffd2ec') : '#fff4ff', burns ? '#7a0f4c' : '#0b0616'] as const
+    if (n.lines) {
+      // On a narrow screen: in two lines, where somebody is.
+      const x = k.px(n.tx ?? n.x, n.y).x
+      let gone = 0
+      n.lines.forEach((l, i) => { type(g, l, x, p.y - (n.lines!.length > 1 ? 9 : 4) + i * 10, 9, 1, Math.max(0, typed - gone), ...inks); gone += l.length + 1 })
+    } else type(g, n.text, p.x, p.y - 7, step, 2, typed, ...inks)
     g.globalAlpha = 1
   }
 }

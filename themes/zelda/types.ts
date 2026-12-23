@@ -511,7 +511,8 @@ export type EntDef =
     /** Not there until this flag is set, asked live: it stands up the moment it is. Its room is not clear before. */
     wakes?: string
   }
-  | { t: 'chest'; id: string; item: ItemId; big?: boolean; appear?: Cond }
+  /** `held`: foes of this kind posted round it keep the lid down (`HELD` tiles) until the last of them has fallen. */
+  | { t: 'chest'; id: string; item: ItemId; big?: boolean; appear?: Cond; held?: EnemyKind }
   /** Lies on the floor, one-time. `atFall`: it appears where the foe whose `once` flag it waits on fell. */
   | {
     t: 'item'; id: string; item: ItemId; appear?: Cond; atFall?: boolean
@@ -563,6 +564,8 @@ export type EntDef =
   | { t: 'lever'; flag: string } // a lever or breaker (tile '}'): a hit sets `flag` for good
   // Physical puzzles (`engine/puzzles/`): each also works unmarked with defaults, see world/puzzles.ts
   | { t: 'emitter'; dir: Dir; when?: Cond } // a beam emitter (tile 'β'), shining along `dir` while `when` holds
+  /** On a mirror: it hangs on a spring, and turns back by itself `hold` seconds after it was turned, until `until` is set. */
+  | { t: 'sprung'; hold: number; until: string }
   | { t: 'receiver'; flag: string } // a beam receiver (tile 'ρ'): lit, it sets `flag` for good
   | { t: 'boulder'; dir: Dir; flag?: string } // a boulder (tile 'κ') that rolls along `dir` once `flag` is set
   // sluice tiles ('ω' / 'ψ'): full while `flag` is unset (set, with `invert`)
@@ -1040,6 +1043,8 @@ export interface MapState {
   taut?: boolean[]
   /** Seconds the map's ending has been due (`FinaleDef.wait`). */
   due?: number
+  /** Until this moment (`elapsed`) no trap gate comes down: somebody is coming in by one. */
+  ajar?: number
   /** The past in the room, on a clock (`startReel`, `engine/ghosts.ts`). */
   reel?: GhostReel | null
   /** Seconds the hero's room has held no pot at all (pot stands, `engine/objects.ts`). */
@@ -1082,6 +1087,8 @@ export interface PhysState {
   /** Seconds before the mirror or valve hit last (its tile) answers another hit; any other answers at once (the take cuts as he does). */
   cool: number
   coolAt?: number
+  /** Seconds each turned mirror on a spring has left (by its tile). */
+  sprung?: Record<number, number>
 }
 
 export interface TerrainState { h: number[]; g: number; z: number }

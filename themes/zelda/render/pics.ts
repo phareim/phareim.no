@@ -61,8 +61,8 @@ export interface FoePic {
   more?(e: Enemy, k: PicKit): Standing[]
   /** How tall its `draw` stands, px, where that is more than its sprite: the bar rides over it. */
   tall?: number
-  /** The moment is its own: the camera leaves the hero and goes to it, in a room wider than the screen, and back after. */
-  holds?(e: Enemy, s: GameState): boolean
+  /** The moment is its own: the camera leaves the hero and goes to it, in a room wider than the screen, and back after. A number: not to it but to this x (tiles). */
+  holds?(e: Enemy, s: GameState): boolean | number
   /** Its pink mark while `ai.tell` runs is its own: the painter's `!` is left out. */
   tells?: true
 }

@@ -7,7 +7,7 @@ import { HERO_R } from '../types'
 import { TILE_INFO } from '../world/tiles'
 import { ctx, type Ctx } from './combat'
 import { enemyActive } from './enemies'
-import { condMet, has, hasBigKey, keyCount, lineClear, tileAt } from './map'
+import { chestHeld, condMet, has, hasBigKey, keyCount, lineClear, tileAt } from './map'
 import { STATS } from './spawn'
 import { canComet, canTempest } from './moves'
 import { iceUnder, puzzlePart } from './puzzles/index'
@@ -132,6 +132,7 @@ function aThing(c: Ctx): AThing | null {
   if (puzzlePart(c, t)) return { do: 'part', tx, ty, t }
   if (t === '$') {
     const chest = c.info.chests.get(idx)
+    if (chest?.held && !has(s, `chest:${chest.id}`) && chestHeld(s, chest)) return { do: 'words', lines: ['(A STRIP OF PAPER ROUND THE LID, SEALED. ONE SEAL FOR EACH OF THEM STILL STANDING.)'] }
     return chest && !has(s, `chest:${chest.id}`) ? { do: 'chest', tx, ty, id: chest.id, item: chest.item } : null
   }
   const shop = s.map.pickups.find(p => p.shop && Math.floor(p.x) === tx && Math.floor(p.y) === ty)

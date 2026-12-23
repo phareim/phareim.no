@@ -9,10 +9,15 @@
  *    cut, and `LAG` seconds later it comes back: a copy that walks and cuts as he did (`OverdubMind.took`). When the
  *    reel is out he turns his back and changes it: open, for as long as that takes.
  * 2. **The other side** (`duel`). The tape turns over by itself, once, and she is there. Her eleven seconds go round
- *    the room (`HERS`, his part of them `HIS`) for the rest of the fight, whichever side is up. Twice in them the blades
- *    lock (`LOCKS`): his guard is on her side then, so on Side A he is open. After the second he throws her down and turns
- *    on the hero.
- * 3. **RECORD** (`record`, then `fury`). Mossa, and the iron. No sword and no guard: open always, and never still.
+ *    the room (`HERS`, his part of them `HIS`) for the rest of the movement, whichever side is up. Twice in them the
+ *    blades lock (`LOCKS`), and all the guard he has is on one side of the tape (`ai.guard`): on the other he is open.
+ *    It is her side at first. Cut in a lock, he has learnt, and guards the side he was cut from the next time. After the
+ *    second lock he throws her down and turns on the hero.
+ * 3. **RECORD** (`record`, then `fury`). The door, Mossa, and the iron. No sword and no guard: open always, and never
+ *    still. He tears shelves off the wall and throws them (`lift`), has his bare hands (`claw`), goes out in bands and
+ *    comes back somewhere else (`slip`), rushes (`rush`: three, the first the slowest, and then he must get his breath,
+ *    `pant`), and calls the rows (`call`), in the order of `WAYS`; from its half on the harder list. Cut four times in one
+ *    place he flings his arms out (`burst`).
  *
  * `last`: nothing left of him, and he stands, says it, and is cut from both sides (`STROKES`); then he falls as any foe.
  *
@@ -23,7 +28,7 @@ import type { Enemy, GhostTrack } from '../../types'
 import type { FoeBrain } from '../foeBrain'
 import type { Stencil, StencilShape } from '../stencils'
 import { beat } from '../beats'
-import { hurtHero, killEnemy, type Ctx } from '../combat'
+import { hurtHero, killEnemy, spawnDrop, type Ctx } from '../combat'
 import { heroDist, pointEnd, walk } from '../enemies'
 import { reelAt, startReel } from '../ghosts'
 import { aimOf } from '../hero'
@@ -36,7 +41,7 @@ export const HERE = 'under.machine'
 /** Movement two and three, once reached. */
 const FLAG = { two: 'under.overdub.two', three: 'under.overdub.three' }
 /** What is left of him as each movement begins (the first: `STATS`). */
-const HP = { two: 32, three: 20 }
+const HP = { two: 56, three: 44 }
 
 export const REEL = 11
 /** Seconds the copy is behind the hero. */
@@ -44,10 +49,28 @@ export const LAG = 4
 export const CHANGE = 3.2
 /** The most one opening gives. */
 const TAKE = 5
-const LOCK_TAKE = 4
+const LOCK_TAKE = 3
 
 const LUNGE = { tell: 0.66, dash: 0.2, rest: 0.55, len: 5.2, w: 1.15 }
 const RUSH = { tell: 0.46, dash: 0.26, rest: 0.3, len: 7, w: 1.5 }
+/** The three of a rush: the first is there to be learnt. */
+const RUSHES = [0.64, 0.48, 0.42]
+const PANT = 2.1
+/** A shelf off the wall: held up (the paint follows the hero until `lock` of it is left), and through the air. */
+export const THROW = { tell: 0.72, again: 0.5, lock: 0.2, fly: 0.42, r: 1.6 }
+/** Bare hands: he comes this near, and then one hand, and the other. */
+export const CLAW = { near: 2.1, come: 1.5, speed: 4.4, tell: 0.58, again: 0.42, rest: 0.95, r: 2.5, arc: 2.7 }
+/** Out in bands, and in again behind somebody. */
+export const SLIP = { tell: 0.8, gone: 0.34, r: 1.55, past: 2.3, rest: 0.55 }
+type Way = 'lift' | 'claw' | 'slip' | 'rush' | 'call'
+const WAYS: Way[][] = [
+  ['lift', 'claw', 'rush', 'slip', 'call'],
+  ['slip', 'lift', 'claw', 'slip', 'call', 'rush'],
+]
+/** Shelves in one go, by the half of the movement. */
+const LIFTS = [2, 3]
+/** Seconds he only looks, when somebody comes in at the door to a fight already begun. */
+const LOOK = 1.9
 /** A row of shelves stands up out of the floor as the page of a book does: the paint, the snap, and flat again. */
 export const RACK = { tell: 1, snap: 0.14, up: 0.55, down: 0.3, w: 1.5 }
 export const BURST = { tell: 0.6, r: 2.5 }
@@ -64,42 +87,55 @@ const CLASH = [0.9, 5.9]
 const THROWN = 8.3
 const HERS: GhostTrack['keys'] = [
   { t: 0, x: 3.4, y: 8.8, dir: 'right' },
-  { t: 0.8, x: 6.3, y: 7.4, dir: 'right', pose: 'cut' },
-  { t: 1.1, x: 6.3, y: 7.4, dir: 'right' },
-  { t: 1.7, x: 8.9, y: 8.7, dir: 'right' },
-  { t: 2.2, x: 9.9, y: 6.4, dir: 'left', pose: 'lock' },
-  { t: 4.1, x: 9.9, y: 6.4, dir: 'left' },
-  { t: 4.5, x: 10.9, y: 4.6, dir: 'left' },
-  { t: 5.3, x: 7.4, y: 3.6, dir: 'left' },
-  { t: 5.8, x: 5.6, y: 4.6, dir: 'right', pose: 'cut' },
-  { t: 6.1, x: 5.6, y: 4.6, dir: 'right' },
-  { t: 6.5, x: 5, y: 6.6, dir: 'right', pose: 'lock' },
-  { t: 8.3, x: 5, y: 6.6, dir: 'right', pose: 'thrown' },
-  { t: 8.7, x: 2.7, y: 9, dir: 'right', pose: 'down' },
-  { t: 10.4, x: 2.7, y: 9, dir: 'right' },
+  { t: 0.8, x: 5.3, y: 7.5, dir: 'right', pose: 'cut' },
+  { t: 1.1, x: 5.3, y: 7.5, dir: 'right' },
+  { t: 1.7, x: 9.2, y: 8.9, dir: 'right' },
+  { t: 2.2, x: 12.2, y: 6.9, dir: 'left', pose: 'lock' },
+  { t: 4.1, x: 12.2, y: 6.9, dir: 'left' },
+  { t: 4.5, x: 12, y: 6.4, dir: 'left' },
+  { t: 5.2, x: 7, y: 7.6, dir: 'left' },
+  { t: 5.8, x: 4, y: 6.4, dir: 'right', pose: 'cut' },
+  { t: 6.1, x: 4, y: 6.4, dir: 'right' },
+  { t: 6.5, x: 2.7, y: 7.1, dir: 'right', pose: 'lock' },
+  { t: 8.3, x: 2.7, y: 7.1, dir: 'right', pose: 'thrown' },
+  { t: 8.7, x: 2.2, y: 9.2, dir: 'right', pose: 'down' },
+  { t: 10.4, x: 2.2, y: 9.2, dir: 'right' },
 ]
 const HIS: GhostTrack['keys'] = [
   { t: 0, x: 8, y: 6.4, dir: 'left' }, { t: 0.8, x: 7.7, y: 6.9, dir: 'left' }, { t: 1.4, x: 7.9, y: 6.9, dir: 'down' },
-  { t: 2.2, x: 8.4, y: 6.4, dir: 'right' }, { t: 4.1, x: 8.4, y: 6.4, dir: 'right' }, { t: 4.6, x: 7.9, y: 5.8, dir: 'right' },
-  { t: 5.3, x: 7.4, y: 5.4, dir: 'up' }, { t: 5.8, x: 6.9, y: 5.4, dir: 'left' }, { t: 6.5, x: 6.5, y: 6.6, dir: 'left' }, { t: 8.3, x: 6.5, y: 6.6, dir: 'left' },
+  { t: 2.2, x: 8.2, y: 6.4, dir: 'right' }, { t: 4.1, x: 8.2, y: 6.4, dir: 'right' }, { t: 4.6, x: 7.9, y: 5.8, dir: 'right' },
+  { t: 5.3, x: 7.4, y: 5.4, dir: 'down' }, { t: 5.8, x: 6.9, y: 5.4, dir: 'left' }, { t: 6.5, x: 6.6, y: 6.6, dir: 'left' }, { t: 8.3, x: 6.6, y: 6.6, dir: 'left' },
 ]
 /** Before the tape goes round (she has only just been found), and after the iron, when she stands and waits. */
-const LOOKS: GhostTrack['keys'] = [{ t: 0, x: 10.2, y: 6, dir: 'left', pose: 'guard' }]
-const WAITS: GhostTrack['keys'] = [{ t: 0, x: 3, y: 5.4, dir: 'right', pose: 'guard' }]
-/** Where Mossa comes in, and where she stands with the iron, by the machine. */
-export const MOSSA = { from: { x: 0.8, y: 5.9 }, iron: { x: 6.1, y: 4.8 }, at: { x: 5.2, y: 2.6 } }
+const LOOKS: GhostTrack['keys'] = [{ t: 0, x: 11, y: 6.9, dir: 'left', pose: 'guard' }]
+const WAITS: GhostTrack['keys'] = [{ t: 0, x: 12.4, y: 4.4, dir: 'left', pose: 'guard' }]
+/** Alma as she stands now, in the room's own tiles: big, and drawn with him (`render/foes/overdub.ts`), not with the small ghosts. */
+export function almaAt(e: Enemy, s: { map: { reel?: { t: number } | null } }) {
+  const r = s.map.reel
+  const { mode } = e.ai
+  if (!r || num(e.ai.phase) < 2 || mode === 'idle') return null
+  const track: GhostTrack = { id: 'alma', look: 'alma', keys: mode === 'duel' ? HERS : mode === 'over' ? LOOKS : WAITS }
+  const [at, was] = [reelAt(track, r.t, REEL), reelAt(track, Math.max(0, r.t - 0.05), REEL)]
+  return at && { ...at, walk: !!was && Math.hypot(at.x - was.x, at.y - was.y) > 0.02 }
+}
+/** Where Mossa comes in, how far, and where she stands with the iron after, at the edge of it. */
+export const MOSSA = { from: { x: 0.9, y: 6 }, iron: { x: 5.5, y: 5.6 }, at: { x: 3.6, y: 3.1 } }
+/** The steps of her moment, and how long each takes (`record`). */
+export const IRON = { door: 0.9, walk: 2.1, stab: 0.5, shut: 0.55, turn: 0.55, snap: 0.9, back: 1 }
 
 // ---- what he keeps -----------------------------------------------------------------------------------------------
 /** The hero as he was, every `EVERY` seconds of the reel, and his cuts (`a`: the way they went). */
 export interface Take { t: number; x: number; y: number; dir: Enemy['dir']; walk: boolean }
 export interface TakeCut { t: number; x: number; y: number; a: number }
 export interface Rack { x0: number; y0: number; ux: number; uy: number; len: number; t: number }
-export interface OverdubMind { took: Take[]; cuts: TakeCut[]; swing: object | null; racks: Rack[]; rings: { x: number; y: number; t: number }[] }
+/** A shelf in the air, from his hands to the floor; and what lies there after it. */
+export interface Flying { x0: number; y0: number; x: number; y: number; t: number }
+export interface OverdubMind { took: Take[]; cuts: TakeCut[]; swing: object | null; racks: Rack[]; rings: { x: number; y: number; t: number }[]; air: Flying[]; wrecks: { x: number; y: number; t: number }[] }
 const EVERY = 0.05
 
 const num = (v: unknown) => (v as number | undefined) ?? 0
 export function overdubMind(e: Enemy): OverdubMind {
-  return (e.mind ??= { took: [], cuts: [], swing: null, racks: [], rings: [] } satisfies OverdubMind as unknown as Record<string, unknown>) as unknown as OverdubMind
+  return (e.mind ??= { took: [], cuts: [], swing: null, racks: [], rings: [], air: [], wrecks: [] } satisfies OverdubMind as unknown as Record<string, unknown>) as unknown as OverdubMind
 }
 
 /** The copy as it stands `t` seconds into the reel, or null when none is up. */
@@ -116,13 +152,15 @@ export function copyAt(e: Enemy): (Take & { cut: TakeCut | null; k: number }) | 
 }
 const cutShape = (q: TakeCut): StencilShape => ({ t: 'arc', x: q.x, y: q.y, r: CUT.r, a: q.a, arc: CUT.arc })
 
+/** The side of the tape his guard is on, in the second movement. */
+export const guardOf = (e: Enemy) => (e.ai.guard === 'flat' ? 'flat' : 'iso')
 export const locked = (e: Enemy) => e.ai.mode === 'duel' && !!e.ai.lock
 export const isOpen = (e: Enemy) => {
   switch (e.ai.mode) {
     case 'change': return num(e.ai.took) < TAKE
-    // Her side has all the guard he has.
-    case 'duel': return !!e.ai.lock && e.ai.side === 'flat' && num(e.ai.took) < LOCK_TAKE
-    default: return num(e.ai.phase) === 3 && e.ai.mode !== 'record' && e.ai.mode !== 'last'
+    // One side has all the guard he has.
+    case 'duel': return !!e.ai.lock && e.ai.side !== guardOf(e) && num(e.ai.took) < LOCK_TAKE
+    default: return num(e.ai.phase) === 3 && e.ai.mode !== 'record' && e.ai.mode !== 'last' && e.ai.mode !== 'slip'
   }
 }
 
@@ -195,6 +233,22 @@ function stepRacks(c: Ctx, m: OverdubMind, dt: number) {
   if (m.racks.length) m.racks = m.racks.filter(r => r.t < RACK.tell + RACK.snap + RACK.up + RACK.down)
 }
 
+/** What he has thrown: it comes down where the paint is, and lies there. */
+function stepAir(c: Ctx, m: OverdubMind, dt: number) {
+  for (const w of m.wrecks) w.t += dt
+  if (m.wrecks.length) m.wrecks = m.wrecks.filter(w => w.t < 5)
+  for (const q of m.air) {
+    q.t += dt
+    if (q.t < THROW.fly) continue
+    c.ev.push({ type: 'boom', x: q.x, y: q.y }, { type: 'sound', name: 'shelves' })
+    c.s.shake = Math.max(c.s.shake, 0.3)
+    m.wrecks.push({ x: q.x, y: q.y, t: 0 })
+    const h = c.s.hero
+    if (inStencil({ t: 'ring', x: q.x, y: q.y, r: THROW.r }, h.x, h.y)) hurtHero(c, 2, q.x, q.y, false, true)
+  }
+  if (m.air.length) m.air = m.air.filter(q => q.t < THROW.fly)
+}
+
 /** Slowly after the hero, with all the time in the world. */
 function stalk(c: Ctx, e: Enemy, v: number, near: number, dt: number) {
   const h = c.s.hero
@@ -204,11 +258,8 @@ function stalk(c: Ctx, e: Enemy, v: number, near: number, dt: number) {
   Object.assign(e, keep(c, e))
 }
 
-const inRoom = (c: Ctx, e: Enemy, keys: GhostTrack['keys']): GhostTrack['keys'] => {
-  const z = cellRect(c.info, e.cell)
-  return keys.map(k => ({ ...k, x: z.x + k.x, y: z.y + k.y }))
-}
-const alma = (c: Ctx, e: Enemy, keys: GhostTrack['keys']) => startReel(c, [{ id: 'alma', look: 'alma', keys: inRoom(c, e, keys) }], REEL)
+/** The eleven seconds, from the start. */
+const alma = (c: Ctx) => startReel(c, [], REEL)
 /** To (x, y), in a hurry. */
 function glide(e: Enemy, x: number, y: number, v: number, dt: number) {
   const d = Math.hypot(x - e.x, y - e.y)
@@ -222,7 +273,11 @@ function newReel(e: Enemy, m: OverdubMind) {
   m.took = []
   m.cuts = []
 }
-const begin = { duel: (e: Enemy) => Object.assign(e.ai, { mode: 'duel', phase: 2, tell: 0, took: 0, lock: 0, act: '' }), fury: (e: Enemy) => Object.assign(e.ai, { mode: 'fury', phase: 3, t: 0.6, tell: 0, took: 0, runs: 0 }) }
+const begin = {
+  duel: (e: Enemy) => Object.assign(e.ai, { mode: 'duel', phase: 2, tell: 0, took: 0, lock: 0, act: '', guard: 'iso', called: 0 }),
+  /** `t`: how long he only looks first. */
+  fury: (e: Enemy, t: number) => Object.assign(e.ai, { mode: 'fury', phase: 3, t, look: t, tell: 0, took: 0, runs: 0, way: 0, step: '', sat: t >= LOOK ? IRON.back : 0 }),
+}
 
 export const overdub: FoeBrain = {
   gone: s => !has(s, HERE),
@@ -234,10 +289,11 @@ export const overdub: FoeBrain = {
     if (ai.mode === 'idle') {
       if (ai.t > 0) return
       // From where he had been brought to, the last time.
-      if (has(s, FLAG.three)) { e.hp = Math.min(e.hp, HP.three); begin.fury(e); alma(c, e, WAITS) } else if (has(s, FLAG.two)) { e.hp = Math.min(e.hp, HP.two); begin.duel(e); alma(c, e, HERS) } else { ai.phase = 1; ai.reels = 0; newReel(e, m) }
+      if (has(s, FLAG.three)) { e.hp = Math.min(e.hp, HP.three); begin.fury(e, LOOK); alma(c) } else if (has(s, FLAG.two)) { e.hp = Math.min(e.hp, HP.two); begin.duel(e); alma(c) } else { ai.phase = 1; ai.reels = 0; newReel(e, m) }
     }
     ai.parry = Math.max(0, num(ai.parry) - dt)
     stepRacks(c, m, dt)
+    stepAir(c, m, dt)
     for (const r of m.rings) r.t += dt
     if (m.rings.length) m.rings = m.rings.filter(r => r.t < 0.7)
     switch (ai.mode) {
@@ -256,7 +312,7 @@ export const overdub: FoeBrain = {
         if (ai.t > 0) return
         if (beat(c, e, 'two', ['(SHE LOOKS AT YOU. NOBODY ON THIS SIDE HAS EVER DONE THAT.)', 'ALMA: ABOUT TIME. YOU TAKE THAT SIDE. I HAVE HAD THIS ONE FOR A WHILE.'], null, [FLAG.two])) return
         begin.duel(e)
-        alma(c, e, HERS)
+        alma(c)
         return
       }
       case 'duel': duel(c, e, m, dt); return
@@ -283,6 +339,7 @@ export const overdub: FoeBrain = {
     const had = e.hp
     const landed = b.strike(Math.min(b.dmg, cap, e.hp - floor))
     ai.took = num(ai.took) + had - e.hp
+    if (ai.mode === 'duel') ai.learnt = true
     if (e.hp > floor) return landed
     // The end of a movement.
     m0(e)
@@ -291,11 +348,11 @@ export const overdub: FoeBrain = {
     if (ai.phase === 1) {
       Object.assign(ai, { mode: 'over', phase: 2, t: 1.3, tell: 0, took: 0 })
       setViewRule(c.s, 'iso')
-      alma(c, e, LOOKS)
+      alma(c)
       c.ev.push({ type: 'bossPhase', phase: 2 }, { type: 'sound', name: 'tapeRun' })
     } else if (ai.phase === 2) {
       Object.assign(ai, { mode: 'record', phase: 3, step: 0, t: 0.9, tell: 0, took: 0, lock: 0 })
-      alma(c, e, WAITS)
+      alma(c)
       c.ev.push({ type: 'bossPhase', phase: 3 }, { type: 'sound', name: 'record' })
     } else Object.assign(ai, { mode: 'last', t: 0, tell: 0, at: -1.1 })
     return landed
@@ -304,9 +361,13 @@ export const overdub: FoeBrain = {
   stencils(e) {
     const ai = e.ai
     const out: Stencil[] = []
+    if (ai.mode === 'lift') out.push({ t: 'ring', x: num(ai.tx), y: num(ai.ty), r: THROW.r, k: 0.6 * clamp(1 - ai.t / num(ai.full), 0, 1) })
+    if (ai.mode === 'claw' && ai.step === 'hand') out.push({ t: 'arc', x: e.x, y: e.y, r: CLAW.r, a: num(ai.a), arc: CLAW.arc, k: clamp(1 - ai.t / num(ai.full), 0, 1) })
+    if (ai.mode === 'slip' && ai.step !== 'rest') out.push({ t: 'ring', x: num(ai.tx), y: num(ai.ty), r: SLIP.r, k: clamp(1 - ai.t / SLIP.tell, 0, 1) })
     if (ai.step === 'tell' || ai.step === 'dash') out.push({ ...lane(e), k: ai.step === 'dash' ? 1 : clamp(1 - ai.t / num(ai.full), 0, 1) } as Stencil)
     if (ai.mode === 'burst') out.push({ t: 'ring', x: e.x, y: e.y, r: BURST.r, k: clamp(1 - ai.t / BURST.tell, 0, 1) })
     const m = e.mind as unknown as OverdubMind | undefined
+    for (const q of m?.air ?? []) out.push({ t: 'ring', x: q.x, y: q.y, r: THROW.r, k: 0.6 + 0.4 * clamp(q.t / THROW.fly, 0, 1) })
     for (const r of m?.racks ?? []) if (r.t < RACK.tell + RACK.snap) out.push({ ...rackShape(r), k: clamp(r.t / RACK.tell, 0, 1) } as Stencil)
     if (m && num(ai.phase) === 1 && ai.mode !== 'change') {
       const at = num(ai.reel) - LAG
@@ -316,7 +377,7 @@ export const overdub: FoeBrain = {
   },
 }
 /** Nothing of the movement before goes on into the next. */
-function m0(e: Enemy) { const m = overdubMind(e); m.racks = []; m.took = []; m.cuts = []; e.ai.step = '' }
+function m0(e: Enemy) { const m = overdubMind(e); m.racks = []; m.took = []; m.cuts = []; m.air = []; e.ai.step = '' }
 function s0(c: Ctx) { c.s.map.projectiles.length = 0; c.s.shake = Math.max(c.s.shake, 0.4); c.s.hero.invuln = Math.max(c.s.hero.invuln, 1.2) }
 
 // ---- the first movement ------------------------------------------------------------------------------------------
@@ -374,11 +435,13 @@ function first(c: Ctx, e: Enemy, m: OverdubMind, dt: number) {
 function duel(c: Ctx, e: Enemy, m: OverdubMind, dt: number) {
   const s = c.s
   const ai = e.ai
-  if (!s.map.reel) alma(c, e, HERS)
+  if (!s.map.reel) alma(c)
   const t = s.map.reel!.t
   const z = cellRect(c.info, e.cell)
   const lock = LOCKS.findIndex(([a, b]) => t >= a && t < b) + 1
   const ring = (x: number, y: number) => { m.rings.push({ x, y, t: 0 }); c.ev.push({ type: 'sound', name: 'blades' }) }
+  ai.called = Math.max(0, num(ai.called) - dt)
+  if (ai.called && ai.called < REEL - 0.35 && beat(c, e, 'side', ['ALMA: HE HAS SEEN YOU. NOW HE WATCHES YOUR SIDE. COME OVER TO MINE.'])) return
   // She is down: he has the whole of the room for the hero.
   if (t >= THROWN && t < REEL - 0.15) {
     if (ai.act !== 'turn') { ai.act = 'turn'; ai.next = 0.25; ai.lock = 0; ai.step = ''; ai.runs = 0; ring(e.x - 0.8, e.y); s.shake = Math.max(s.shake, 0.2) }
@@ -402,6 +465,13 @@ function duel(c: Ctx, e: Enemy, m: OverdubMind, dt: number) {
   const her = reelAt({ id: '', look: 'alma', keys: HERS }, t, REEL)
   const mid = { x: z.x + (p.x + her.x) / 2, y: z.y + (p.y + her.y) / 2 }
   if (lock !== num(ai.lock)) {
+    // Cut on that side, he has learnt: the next time all of it is there, and the other side is bare.
+    if (num(ai.lock) && ai.learnt) {
+      ai.guard = guardOf(e) === 'iso' ? 'flat' : 'iso'
+      ai.called = REEL
+      c.ev.push({ type: 'sound', name: 'tapeRun' })
+    }
+    ai.learnt = false
     ai.lock = lock
     ai.took = 0
     ai.beat = 0
@@ -415,77 +485,180 @@ function duel(c: Ctx, e: Enemy, m: OverdubMind, dt: number) {
 function record(c: Ctx, e: Enemy, dt: number) {
   const ai = e.ai
   const z = cellRect(c.info, e.cell)
-  glide(e, z.x + (num(ai.step) < 3 ? 9.4 : 8.6), z.y + 4.7, 5, dt)
-  e.dir = num(ai.step) < 2 ? 'down' : 'left'
+  const n = num(ai.step)
+  const next = (t: number) => { ai.step = n + 1; ai.t = ai.full = t }
+  // (Back from her, then forward onto the point of his own sword.)
+  if (n < 5) glide(e, z.x + 9.6, z.y + 5.7, 5, dt)
+  e.dir = n < 1 ? 'down' : 'left'
   if (ai.t > 0) return
-  switch (ai.step) {
+  switch (n) {
     case 0:
-      ai.step = 1
-      ai.t = 0.35
+      next(IRON.door)
       beat(c, e, 'three', ['OVERDUB: ENOUGH. RECORD.', '(NOTHING HAPPENS.)', 'OVERDUB: ...RECORD.', 'MOSSA: NOT ON THIS TAPE, DEAR.'])
       return
-    case 1:
-      // She comes in by the door, in her own time.
-      ai.step = 2
-      ai.t = ai.full = 1.5
+    case 1: {
+      // The door, and the light behind her. (It stands open until the iron has done its work.)
+      const door = { x: z.x + 0.5, y: z.y + 6 }
+      for (const y of [5, 6]) { const i = (z.y + y) * c.s.map.w + z.x; if (c.s.map.tiles[i] === 'X') { c.s.map.tiles[i] = '.'; c.s.map.version++ } }
+      c.s.map.ajar = Infinity
+      c.ev.push({ type: 'gate', ...door })
+      next(IRON.walk)
       return
+    }
     case 2:
-      ai.step = 3
-      ai.t = 0.3
-      beat(c, e, 'iron', ["(IT IS ALMA'S SISTER, FORTY YEARS ON. GOOD SHOES, A STRIP OF BROWN TAPE, AND A WAFFLE IRON.)", 'OVERDUB: IS THAT MY BREASTPLATE?'])
+      next(0.3)
+      beat(c, e, 'iron', ['(GOOD SHOES.)', 'OVERDUB: IS THAT MY BREASTPLATE?'])
       return
     case 3:
-      ai.step = 4
-      ai.t = 0.8
-      c.ev.push({ type: 'clank', x: z.x + 7, y: z.y + 4.2 }, { type: 'sound', name: 'blades' })
-      c.s.shake = Math.max(c.s.shake, 0.35)
+      next(IRON.stab)
+      c.ev.push({ type: 'sound', name: 'blades' })
       return
     case 4:
-      ai.step = 5
-      ai.t = ai.full = 0.7
-      beat(c, e, 'shut', ['(SHE SHUTS THE IRON ON HIS SWORD, AND TURNS IT. THE SWORD STAYS IN.)'], null, [FLAG.three])
+      next(IRON.shut)
+      c.ev.push({ type: 'clank', x: z.x + 6.9, y: z.y + 4.6 }, { type: 'sound', name: 'shelves' }, { type: 'hitStop', ms: 130 })
+      c.s.shake = Math.max(c.s.shake, 0.3)
       return
-    default: begin.fury(e)
+    case 5:
+      next(IRON.turn)
+      c.ev.push({ type: 'sound', name: 'crumple' }, { type: 'hitStop', ms: 60 })
+      return
+    case 6:
+      next(IRON.snap)
+      c.ev.push({ type: 'clank', x: z.x + 7.4, y: z.y + 4.4 }, { type: 'sound', name: 'record' }, { type: 'hitStop', ms: 200 })
+      c.s.shake = Math.max(c.s.shake, 0.45)
+      return
+    case 7:
+      next(0.2)
+      beat(c, e, 'shut', ['MOSSA: IT WAS.'], null, [FLAG.three])
+      return
+    default:
+      c.s.map.ajar = 0
+      begin.fury(e, 0.8)
   }
 }
 
+/** Half of the movement is gone: the harder list, and less between them. */
+const wild = (e: Enemy) => (e.hp <= HP.three / 2 ? 1 : 0)
 function fury(c: Ctx, e: Enemy, dt: number) {
   const s = c.s
+  const h = s.hero
   const ai = e.ai
-  if (!s.map.reel) alma(c, e, WAITS)
-  // (Cut enough times on end, he throws off everybody near.)
-  if (num(ai.took) >= 4 && ai.mode !== 'burst' && ai.step !== 'dash') {
+  const w = wild(e)
+  if (!s.map.reel) alma(c)
+  // Half of it: something is slid over the floor from the edge.
+  if (w && !ai.fed && ai.mode === 'fury') {
+    ai.fed = true
+    const z = cellRect(c.info, e.cell)
+    const p = keep(c, e, h.x + clamp(z.x + MOSSA.at.x - h.x, -1.6, 1.6), h.y + clamp(z.y + MOSSA.at.y - h.y, -1.2, 1.2))
+    spawnDrop(c, p.x - 0.3, p.y, 'heart')
+    spawnDrop(c, p.x + 0.3, p.y, 'heart')
+    if (beat(c, e, 'eat', ['MOSSA: EAT SOMETHING.'])) return
+  }
+  ai.sat = Math.min(IRON.back, num(ai.sat) + dt)
+  // (Cut enough times on end, he throws off everybody near. Not while he gets his breath: that is somebody's reward.)
+  if (num(ai.took) >= 4 && !['burst', 'slip', 'rush', 'pant'].includes(ai.mode)) {
     Object.assign(ai, { mode: 'burst', t: BURST.tell, tell: BURST.tell, took: 0, step: '' })
     return
   }
+  /** On to the next thing, after a moment's stalking. */
+  const done = (t = 0.45) => Object.assign(ai, { mode: 'fury', t: w ? t * 0.7 : t, step: '', tell: 0 })
+  const at = (x: number, y: number) => { const p = keep(c, e, x, y); ai.tx = p.x; ai.ty = p.y }
   switch (ai.mode) {
-    case 'fury':
-      stalk(c, e, 3, 1.6, dt)
-      if (ai.t > 0) return
-      if (num(ai.runs) < 3) { ai.runs = num(ai.runs) + 1; level(c, e, RUSH, 'rush'); return }
+    case 'fury': {
+      if (ai.t > 0) { if (num(ai.look) <= 0) stalk(c, e, 3, 1.6, dt); else e.dir = toDir(h.x - e.x, h.y - e.y, e.dir); return }
+      ai.look = 0
+      const list = WAYS[w]!
+      const way = list[num(ai.way) % list.length]!
+      ai.way = num(ai.way) + 1
       ai.runs = 0
-      ai.mode = 'call'
-      ai.t = ai.tell = 0.7
-      rack(c, e, false)
-      rack(c, e, true)
+      if (way === 'lift') { lift(c, e, THROW.tell); return }
+      if (way === 'claw') { Object.assign(ai, { mode: 'claw', step: 'come', t: CLAW.come }); return }
+      if (way === 'rush') { rush(c, e); return }
+      if (way === 'call') {
+        Object.assign(ai, { mode: 'call', t: 0.75, tell: 0.75 })
+        rack(c, e, false)
+        rack(c, e, true)
+        return
+      }
+      // Behind the hero, by the way he is going.
+      const d = heroDist(c, e) || 1
+      at(h.x + ((h.x - e.x) / d) * SLIP.past, h.y + ((h.y - e.y) / d) * SLIP.past)
+      if (Math.hypot(num(ai.tx) - h.x, num(ai.ty) - h.y) < SLIP.r * 0.7) at(h.x - ((h.y - e.y) / d) * SLIP.past, h.y + ((h.x - e.x) / d) * SLIP.past)
+      Object.assign(ai, { mode: 'slip', step: 'out', t: SLIP.tell, tell: SLIP.tell, x0: e.x, y0: e.y })
+      c.ev.push({ type: 'sound', name: 'static' })
+      return
+    }
+    case 'lift':
+      e.dir = toDir(h.x - e.x, h.y - e.y, e.dir)
+      // (It is thrown at where the hero is going, a little.)
+      if (ai.t > THROW.lock) { ai.tx = h.x + h.vx * 0.12; ai.ty = h.y + h.vy * 0.12 }
+      if (ai.t > 0) return
+      overdubMind(e).air.push({ x0: e.x, y0: e.y, x: num(ai.tx), y: num(ai.ty), t: 0 })
+      c.ev.push({ type: 'sound', name: 'crumple' })
+      ai.runs = num(ai.runs) + 1
+      if (ai.runs < LIFTS[w]!) lift(c, e, THROW.again)
+      else done(0.5)
+      return
+    case 'claw':
+      if (ai.step === 'come') {
+        stalk(c, e, CLAW.speed, CLAW.near - 0.3, dt)
+        if (heroDist(c, e) > CLAW.near && ai.t > 0) return
+        hand(c, e, CLAW.tell)
+        return
+      }
+      if (ai.t > 0) return
+      if (ai.step === 'rest') { done(0.3); return }
+      c.ev.push({ type: 'sound', name: 'blades' })
+      ai.raked = s.elapsed + 0.2
+      if (inStencil({ t: 'arc', x: e.x, y: e.y, r: CLAW.r, a: num(ai.a), arc: CLAW.arc }, h.x, h.y)) hurtHero(c, 2, e.x, e.y, false, true)
+      ai.runs = num(ai.runs) + 1
+      if (ai.runs < 2 + w) hand(c, e, CLAW.again)
+      else Object.assign(ai, { step: 'rest', t: CLAW.rest, tell: 0 })
+      return
+    case 'slip':
+      if (ai.step === 'out' && ai.t <= SLIP.tell - SLIP.gone) { ai.step = 'in'; e.x = num(ai.tx); e.y = num(ai.ty) }
+      if (ai.t > 0) return
+      if (ai.step === 'rest') { done(0.2); return }
+      c.ev.push({ type: 'sound', name: 'crumple' })
+      s.shake = Math.max(s.shake, 0.2)
+      if (inStencil({ t: 'ring', x: e.x, y: e.y, r: SLIP.r }, h.x, h.y)) hurtHero(c, 2, e.x, e.y, false, true)
+      e.dir = toDir(h.x - e.x, h.y - e.y, e.dir)
+      done(SLIP.rest)
       return
     case 'rush':
       if (!run(c, e, RUSH)) return
-      Object.assign(ai, num(ai.runs) >= 3 ? { mode: 'pant', t: 1.4 } : { mode: 'fury', t: 0.12 }, { step: '' })
+      if (num(ai.runs) < RUSHES.length) rush(c, e)
+      else Object.assign(ai, { mode: 'pant', t: PANT, step: '' })
       return
-    case 'pant': if (ai.t <= 0) { ai.mode = 'fury'; ai.t = 0.2 } return
-    case 'call': if (ai.t <= 0) { ai.mode = 'fury'; ai.t = 0.9 } return
+    case 'pant': if (ai.t <= 0) { done(0.2); ai.took = 0 } return
+    case 'call': if (ai.t <= 0) done(w ? 0.1 : 0.8); return
     case 'burst':
       if (ai.t > 0) return
       c.ev.push({ type: 'boom', x: e.x, y: e.y }, { type: 'sound', name: 'static' })
       s.shake = Math.max(s.shake, 0.3)
-      if (inStencil({ t: 'ring', x: e.x, y: e.y, r: BURST.r }, s.hero.x, s.hero.y)) hurtHero(c, 2, e.x, e.y, true, true)
-      ai.mode = 'fury'
-      ai.t = 0
+      if (inStencil({ t: 'ring', x: e.x, y: e.y, r: BURST.r }, h.x, h.y)) hurtHero(c, 2, e.x, e.y, true, true)
+      done(0.15)
       ai.took = 0
       // (And is at the hero again before he can be cut again.)
       e.invuln = Math.max(e.invuln, 0.7)
   }
+}
+function lift(c: Ctx, e: Enemy, t: number) {
+  const h = c.s.hero
+  Object.assign(e.ai, { mode: 'lift', t, tell: t, full: t, step: '', tx: h.x, ty: h.y })
+  c.ev.push({ type: 'sound', name: 'fold' })
+}
+/** One of his hands goes back, the way the hero is. */
+function hand(c: Ctx, e: Enemy, t: number) {
+  const h = c.s.hero
+  const a = Math.atan2(h.y - e.y, h.x - e.x)
+  Object.assign(e.ai, { step: 'hand', t, tell: t, full: t, a })
+  e.dir = toDir(Math.cos(a), Math.sin(a), e.dir)
+}
+function rush(c: Ctx, e: Enemy) {
+  const n = num(e.ai.runs)
+  e.ai.runs = n + 1
+  level(c, e, { ...RUSH, tell: RUSHES[n]! }, 'rush')
 }
 
 // ---- and the last cut --------------------------------------------------------------------------------------------

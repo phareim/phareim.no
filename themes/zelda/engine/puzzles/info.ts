@@ -29,6 +29,8 @@ export interface PuzzleInfo {
   scales: Set<string>
   /** Authored mirrors per camera room: [tile, char]. */
   mirrors: Map<number, Array<[number, TileChar]>>
+  /** The mirrors on springs, by their tile. */
+  sprung: Map<number, { hold: number; until: string }>
 }
 
 const cache = new WeakMap<MapInfo, PuzzleInfo>()
@@ -47,7 +49,7 @@ export function puzzleInfo(info: MapInfo): PuzzleInfo {
   p = {
     on, physical: on || !!info.def.physics, ice: info.base.includes('α'),
     emitters: [], receivers: new Map(), boulders: new Map(), sluices: [], sluiceOf: new Map(), valves: new Map(),
-    weights: new Map(), scales: new Set(), mirrors: new Map(),
+    weights: new Map(), scales: new Set(), mirrors: new Map(), sprung: new Map(),
   }
   const marked = new Set<number>()
   const groups = new Map<string, Sluice>()
@@ -56,6 +58,7 @@ export function puzzleInfo(info: MapInfo): PuzzleInfo {
     const e = m.ent
     if (e.t === 'emitter') { p.emitters.push({ idx, dir: e.dir, when: e.when, cell: cellOf(info, idx) }); marked.add(idx) }
     else if (e.t === 'receiver') p.receivers.set(idx, e.flag)
+    else if (e.t === 'sprung') p.sprung.set(idx, { hold: e.hold, until: e.until })
     else if (e.t === 'boulder') p.boulders.set(idx, { dir: e.dir, flag: e.flag })
     else if (e.t === 'valve') p.valves.set(idx, e.flag)
     else if (e.t === 'sluice') {
