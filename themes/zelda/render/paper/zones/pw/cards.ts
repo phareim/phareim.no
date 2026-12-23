@@ -72,6 +72,18 @@ export class Art {
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (at(x, y) && (!at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1))) this.px[y * this.w + x] = rim
     return this
   }
+  /** Cut out along its printed line: `cut`, and the ink line inside it. */
+  inked(rim: number = I.cut, ink: number = I.dark): this {
+    this.cut(ink)
+    const was = this.px.slice()
+    const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < this.w && y < this.h ? was[y * this.w + x]! : 0)
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (at(x, y)) {
+      const edge = !at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1)
+      const next = !at(x - 2, y) || !at(x + 2, y) || !at(x, y - 2) || !at(x, y + 2) || !at(x - 1, y - 1) || !at(x + 1, y - 1) || !at(x - 1, y + 1) || !at(x + 1, y + 1)
+      if (edge || next) this.px[y * this.w + x] = edge ? rim : ink
+    }
+    return this
+  }
   /** A step of shade inside the rim, down the right side and along the foot; light down the left and along the top. */
   bevel(light: number, dark: number): this {
     const was = this.px.slice()
@@ -206,6 +218,15 @@ export class Cards {
       if (k && !o.thick) continue
       this.quad(a, [o.x - w, yy, o.z - h], [o.x - w, yy, o.z + h], [o.x + w, yy, o.z + h], [o.x + w, yy, o.z - h], { tint: (o.tint ?? 1) * (k ? 0.55 : 1), bare: o.bare, chunk: o.chunk, side: o.side })
     }
+  }
+
+  /** A stack of cut card, `top` on it: every sheet two px under the last, its cut edge and the dark under it. What is round or thick in this wood is made so. */
+  pile(top: Art, o: { x: number; z: number; from?: number; to: number; edge?: number; bare?: number }): void {
+    const under = new Art(top.w, top.h)
+    top.px.forEach((c, i) => { if (c) under.px[i] = I.dark })
+    under.cut(o.edge ?? I.ply)
+    const n = Math.max(1, Math.round((o.to - (o.from ?? 0.05)) * 8))
+    for (let k = n; k >= 0; k--) this.lay(k ? under : top, { x: o.x, z: o.z, y: o.to - k / 8, bare: o.bare })
   }
 
   geometries(): Array<{ key: string; geometry: THREE.BufferGeometry }> {

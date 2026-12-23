@@ -3,7 +3,8 @@ export function slackAt(along: number, across: number, long: number, wide: numbe
   const t = along / long
   // It goes limp over both banks, turns over once on its way down from each, and the dark has the middle of it.
   const near = Math.abs(t - 0.5)
-  const light = near * 2.7 - 0.5 + (((along + across) & 1) - 0.5) * 0.2
+  // (Over a short one there is only just an end of it on either bank.)
+  const light = (long > 32 ? near * 2.7 - 0.5 : near * 6 - 2.35) + (((along + across) & 1) - 0.5) * 0.2
   const turned = near < 0.33
   const e = wide * (0.16 + Math.min(0.3, Math.abs(near - 0.33) * 2.4)) - Math.abs(across - Math.sin(t * 6 + k * 2) * wide * 0.2)
   if (light <= 0 || e < 0) return 0

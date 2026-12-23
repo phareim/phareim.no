@@ -148,7 +148,8 @@ varying vec2 vUv;
 varying float vFall;
 varying float vSide;
 varying vec3 vInk;
-void main() { vUv = uv; vFall = fall; vSide = side; vInk = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`
+varying vec2 vAt;
+void main() { vUv = uv; vAt = position.xy; vFall = fall; vSide = side; vInk = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`
 const LIGHT_FS = /* glsl */`
 ${COMMON}
 uniform sampler2D map;
@@ -168,16 +169,18 @@ void main() {
   gl_FragColor = vec4(col * k * (1.0 + uDegauss * 0.4), 1.0);
 }`
 
-/** A shaft: flat strips of light one inside the other, thinning out in steps on the way down. */
+/** A shaft: flat strips of light one inside the other, thinning out in dots on the way down and along both sides. */
 const AIR_FS = /* glsl */`
 ${COMMON}
 varying vec2 vUv;
 varying float vFall;
 varying float vSide;
 varying vec3 vInk;
+varying vec2 vAt;
 void main() {
   float on = vSide > 1.5 ? uSideBMix : vSide > 0.5 ? 1.0 - uSideBMix : 1.0;
-  float k = vFall * on * floor(smoothstep(0.0, 0.8, vUv.y) * 7.0 + 0.5) / 7.0;
+  float k = smoothstep(0.0, 0.8, vUv.y) * smoothstep(0.0, 0.16, min(vUv.x, 1.0 - vUv.x));
+  k = vFall * on * floor(k * 2.0 + bayer(floor(vAt * 16.0)) * 0.98) / 2.0;
   vec3 col = mix(vInk, vec3(0.42, 0.72, 0.95) * max(vInk.r, max(vInk.g, vInk.b)), uSideBMix * 0.6);
   gl_FragColor = vec4(col * k * (1.0 + uDegauss * 0.4), 1.0);
 }`

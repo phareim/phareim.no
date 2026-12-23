@@ -32,6 +32,20 @@ export function pane(seed: number): Art {
   return a.rect(16, 4, 2, 10, I.kr2).rect(4, 8, 26, 1, I.kr2).rect(0, 16, 34, 3, I.dark).rect(0, 16, 34, 1, I.kr3).rect(1, 17, 32, 1, I.kr1)
 }
 
+/** The aquarium, 42 by 26: water, weed and three who live there, in a frame on a low stand. */
+export function tank(): Art {
+  const a = new Art(42, 26)
+  a.rect(1, 0, 40, 22, I.vi1).rect(3, 22, 36, 4, I.kr1).rect(5, 23, 32, 1, I.kr2)
+  a.rect(3, 2, 36, 18, I.dark).fill((x, y) => x > 4 && x < 38 && y > 3 && y < 19, (x, y) => tone([I.cyaD, I.mirU, I.vi0], (y - 3) / 19, x | 0, y | 0))
+  a.rect(4, 4, 34, 1, I.cyaL).rect(4, 17, 34, 2, I.or1)
+  for (let x = 5; x < 37; x += 3) a.set(x, 17, I.or2)
+  for (const [x, h] of [[7, 8], [9, 5], [31, 9], [34, 6], [20, 4]] as const) for (let y = 0; y < h; y++) a.rect(x + ((y >> 1) & 1), 16 - y, 1, 1, y > h - 3 ? I.gn3 : I.gn2)
+  const fish = ['b.bbb.', 'bbbbkb', 'b.bbb.']
+  a.rows(12, 7, fish, { b: I.or3, k: I.dark }).rows(22, 11, fish, { b: I.magL, k: I.dark }, true).rows(27, 6, ['b.bb', 'bbkb'], { b: I.ambL, k: I.dark })
+  a.rect(18, 5, 1, 1, I.whtL).rect(19, 7, 1, 1, I.whtL).rect(5, 6, 1, 5, I.whtL)
+  return a.inked()
+}
+
 /** A sign of bent light on a board of its own. */
 export function sign(text: string, ink: number, dim: number, big = 1): Art {
   const w = textWidth(text) * big + 12

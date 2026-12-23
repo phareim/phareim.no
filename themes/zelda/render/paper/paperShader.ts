@@ -399,16 +399,31 @@ uniform float uDegauss;
 #ifdef USE_ALPHATEST
 uniform float uPeep;
 uniform vec2 uHero;
+#endif
 float paperBayer( vec2 p ) {
   vec2 q = floor( mod( p, 4.0 ) );
   vec2 h = floor( q / 2.0 );
   vec2 l = mod( q, 2.0 );
   return ( mod( l.x * 2.0 + l.y * 3.0, 4.0 ) * 4.0 + mod( h.x * 2.0 + h.y * 3.0, 4.0 ) + 0.5 ) / 16.0;
 }
-#endif
 varying vec3 vPaperWorldPos;
 varying vec3 vPaperWorldNormal;
+/** A lamp's light falls off in flat steps, with dots on the world's own pixels between one step and the next. (On what walks it stays even: dots would crawl over it.) */
+float paperLamp( float f ) {
+  if ( uIsStandee > 0.5 ) return f;
+  if ( f < 0.02 ) return 0.0;
+  vec3 n = abs( vPaperWorldNormal );
+  vec2 at = n.y >= max( n.x, n.z ) ? vPaperWorldPos.xz : n.x >= n.z ? vPaperWorldPos.zy : vPaperWorldPos.xy;
+  float s = log2( f ) / 1.4;
+  float k = floor( s );
+  return exp2( ( k + 0.5 + step( paperBayer( floor( at * 16.0 ) ), smoothstep( 0.45, 1.0, s - k ) ) - 0.3 ) * 1.4 );
+}
 `
+
+const LAMPS_STEPPED = THREE.ShaderChunk.lights_pars_begin.replace(
+  'getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay )',
+  'paperLamp( getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay ) )',
+)
 
 /**
  * Replaces Three.js's default smooth Lambert direct lighting with Eventyrland `papir`'s
@@ -516,7 +531,7 @@ if ( uPeep > 0.5 && uHero.y < vPaperWorldPos.z + vPaperWorldPos.y * 0.21 - 0.05 
 
 function applyPaperShader(mat: THREE.MeshLambertMaterial, local: PaperLocalUniforms): void {
   mat.userData.paperUniforms = local
-  mat.customProgramCacheKey = () => 'paper-lambert-v4'
+  mat.customProgramCacheKey = () => 'paper-lambert-v5'
   getPaperFibreTexture()
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uPaperFibreTex = sharedFibreUniform
@@ -547,6 +562,7 @@ function applyPaperShader(mat: THREE.MeshLambertMaterial, local: PaperLocalUnifo
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', FRAG_HEADER_PATCH)
       .replace('#include <alphatest_fragment>', FRAG_PEEP_PATCH)
+      .replace('#include <lights_pars_begin>', LAMPS_STEPPED)
       .replace('#include <lights_lambert_pars_fragment>', FRAG_LAMBERT_STEPPED)
       .replace('#include <opaque_fragment>', FRAG_FINISH_PATCH)
   }

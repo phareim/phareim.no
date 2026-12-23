@@ -131,7 +131,7 @@ brown tape with a pale leader at each gate, and on Side B the light along it. It
 | Area | What it is | What happens there |
 |---|---|---|
 | THE LEADER (SE) | Where Whisper Woods' road comes in. White, unprinted paper trees with only their pencil outlines; colour arrives as you walk in | Deck: the start of the tape. Teaches turning to Side B. No foes |
-| THE HEADS (S, middle) | Three standing irons, ERASE, RECORD, PLAY, over the tape road; two capstans. The three witches of the piece. In the hole at their feet the static turns round and looks at you | The way down: THE SPINE, behind slack tape (the pencil) |
+| THE HEADS (S, middle) | Three standing irons, ERASE, RECORD, PLAY, over the tape road; two capstans. The three witches of the piece. In the hole at their feet something looks at you, now and then | The way down: THE SPINE, behind slack tape (the pencil) |
 | THE BINDERY (left reel) | A round glade with six teeth. The binder's house, a drying line of pages, a paper soldier nobody told that the war is over | FOLIO, chronicler of the Deed of Alma, who was not there; the interior `bindery`; the pages quest |
 | THE LABEL (N) | A ruled meadow with DO NOT on it in letters the size of houses, and then something rubbed out | THE PENCIL, where it was dropped at the end of the last line, its rubber worn to nothing, by view blocks. When all is done the meadow says DO NOT ERASE |
 | THE WINDOW (centre) | A pond so clear it is a pane. On Side B the lights of the Understory burn under it, and a van stands on its nose in it | A deck. The pond is never walked on; it is looked through |
@@ -406,8 +406,8 @@ How the wood and the Bindery are drawn (`themes/zelda/render/paper/zones/pw/`; t
 - **THE HEADS**, each twice a house. ERASE is a judge: a blunt red hood, three stumps where a crown was, two slits of
   red. RECORD is a cathedral with her arms round the hole: copper windings, two meters for eyes whose needles move with
   nobody speaking, a mouth that opens downwards. PLAY is thin, with a comb of fine plates for a head-dress, and behind
-  the glass in her breast two swords cross and cross again. A steel capstan stands at either end. The static in the hole
-  turns, and every eleven seconds it looks at you.
+  the glass in her breast two swords cross and cross again. A capstan stands at either end: a pin on a pile of
+  cut washers. The hole is black, and every eleven seconds two eyes in it look at you.
   From the road one looks up at them: the camera lifts while the hero is below them (`Look.gaze`), and all three stand
   in the picture together.
 - **THE TWO REELS** have their six teeth standing in the glade. The left is empty and has a house in it, made of books;
@@ -417,7 +417,7 @@ How the wood and the Bindery are drawn (`themes/zelda/render/paper/zones/pw/`; t
   the light on it and a bright edge either side. Where
   the road is wide it is several ribbons side by side, with one broad sheen that moves as one goes by, and a splice here
   and there. A hole in the road is a drop like every other (`render/drop.ts`, `docs/games/neon-shrine.md`): torn
-  through the plies, and then the dark. THE HEADS' has static at the bottom of it, dim and well in from the edge.
+  through the plies, and then the dark. THE HEADS' has no more in it than the others, but for the eyes.
 - **The edge of the map** in the south is the last sheet's torn edge, and under it is the shell of the cassette, screws and all
   (`pw/shell.ts`).
 - **THE BINDERY** is two rooms on one floor plan. Now: a house that is itself a book, a wall of spines with a line on

@@ -1,6 +1,7 @@
 /**
  * What is printed on the tops of the walls indoors: boards in a house, dressed stone in the Shrine, plates in a lab. Four
- * tiles square, on the world's own pixels, over and over; beside it the one with a crack.
+ * tiles square, on the world's own pixels, over and over; beside it the one with a crack. Always lighter than the floor
+ * below: dark inside a pale edge is what a drop looks like (`../drop.ts`).
  */
 import { TILE } from '../../types'
 import { makeCanvas } from '../sheet'
@@ -9,10 +10,10 @@ import { hash2 } from '../tiles'
 const PX = TILE * 4
 type Inks = readonly [base: string, light: string, dark: string, spot: string]
 const INKS: Record<'interior' | 'dungeon' | 'lab' | 'cave', Inks> = {
-  interior: ['#271c44', '#2e2250', '#1f1638', '#3d2c66'],
-  dungeon: ['#1f1a3c', '#2c2552', '#141029', '#3a2f70'],
-  cave: ['#1a2040', '#262e54', '#10142a', '#2c3560'],
-  lab: ['#161c32', '#212944', '#0d1120', '#3a4670'],
+  interior: ['#4a3670', '#5a4484', '#35265a', '#7a5ea4'],
+  dungeon: ['#6050a2', '#7262b6', '#43367a', '#8c7cc8'],
+  cave: ['#34427a', '#445492', '#24305c', '#6274b4'],
+  lab: ['#43578e', '#5368a2', '#2e3c66', '#7e96c8'],
 }
 
 export function paintWallTops(canvas: HTMLCanvasElement, kind: string, look: string | undefined): void {

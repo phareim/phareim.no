@@ -18,16 +18,6 @@ const at = (cards: Cards, plies: readonly Ply[], x: number, z: number) => {
   for (const p of plies) cards.stand(p.art, { x: x + (p.dx ?? 0), z: z + p.dz - (p.dy ?? 0) * 0.176, y: p.dy, thick: 1 })
 }
 
-/** The curved side of something round, from its left to its right, `art` wrapped once round the front half. */
-function drum(cards: Cards, art: Art, x: number, z: number, r: number, y0: number, y1: number, r2 = r, n = 10): void {
-  for (let i = 0; i < n; i++) {
-    const a = Math.PI * (1 - i / n)
-    const b = Math.PI * (1 - (i + 1) / n)
-    const P = (ang: number, y: number, rr: number) => [x + Math.cos(ang) * rr, y, z + Math.sin(ang) * rr] as const
-    cards.quad(art, P(a, y1, r2), P(a, y0, r), P(b, y0, r), P(b, y1, r2), { crop: [(art.w * i) / n, 0, (art.w * (i + 1)) / n, art.h] })
-  }
-}
-
 /** The six teeth of either hub, on the wood's own tiles. */
 const TEETH: ReadonlyArray<readonly [x: number, z: number, hub: 0 | 1]> = [
   [26.5, 23.5, 0], [20.5, 27.5, 0], [32.5, 27.5, 0], [20.5, 32.5, 0], [32.5, 32.5, 0], [26.5, 36.6, 0],
@@ -50,9 +40,9 @@ function tooth(turn: number, long: number): Art {
     const dy = y - 20
     const f = dx * c + dy * s
     const w = -dx * s + dy * c
-    return Math.abs(Math.abs(w) - 4.6) < 0.6 && f < long - 7 ? I.pl1 : tone(RAMP.plastic, 0.72 + f * 0.012 - w * 0.02, x | 0, y | 0)
+    return Math.abs(Math.abs(w) - 4) < 0.6 && f < long - 7 ? I.vi0 : tone(RAMP.violet, 0.74 + f * 0.012 - w * 0.03, x | 0, y | 0)
   })
-  return a.cut()
+  return a.inked()
 }
 
 /** Loops of tape that came off and were never wound again: coils in a heap, the last of them still springing. */
@@ -104,11 +94,7 @@ function screw(cards: Cards, x: number, z: number, turn: number): void {
     const v = Math.abs(-(px - 26.5) * s + (py - 26.5) * c)
     return ((u < 13 && v < 1.6) || (v < 13 && u < 1.6))
   }, I.st1)
-  head.cut(I.st4)
-  const side = new Art(80, 12)
-  side.rect(0, 0, 80, 12, I.st1).over((px, py) => py < 2, I.st4).over((px, py) => py > 3 && Math.floor(px) % 6 < 2, I.st0).over((px, py) => py > 9, I.dark)
-  drum(cards, side, x, z, 1.5, 0.05, 0.72, 1.5)
-  cards.lay(head, { x, z, y: 0.72 })
+  cards.pile(head.inked(), { x, z, to: 0.72 })
 }
 
 export interface WoodStage { spin(meshes: Map<string, THREE.Mesh>, t: number): void }
@@ -122,21 +108,19 @@ export function buildLandmarks(ctx: ZoneBuildContext, cards: Cards, ground: Grou
   ctx.addLight({ x: 48, y: 49, r: 4.8, color: '#ffae5c', a: 0.5, z: 1.4, pulseAmp: 0.2, pulseHz: 0.7, phase: 1 })
   ctx.addLight({ x: 57, y: 50.8, r: 3.6, color: '#a4ff8c', a: 0.4, z: 1.4, pulseAmp: 0.08, pulseHz: 2 })
 
-  // The two capstans: a bright pin on a collar.
-  const pin = new Art(20, 40)
-  pin.rect(0, 0, 20, 40, I.st1).over(() => true, (x, y) => (y < 1.5 ? I.st4 : tone(RAMP.steel, 1.02 - Math.abs(x - 7) * 0.09, x | 0, y | 0)))
-  const collar = new Art(36, 6)
-  collar.rect(0, 0, 36, 6, I.st1).over((x, y) => y < 1, I.st4).over((x, y) => y > 4, I.st0)
-  for (let i = 0; i < 36; i++) collar.set(i, 2, I.run0 + (i % 12))
-  const top = new Art(12, 12)
-  top.disc(6, 6, 6, I.st4).disc(6.5, 6.5, 4, I.st3)
-  const flange = new Art(20, 20)
-  flange.disc(10, 10, 10, I.st4).disc(10, 10, 9, I.st2).disc(10, 10, 6, I.st0)
+  // The two capstans: a pin printed and cut out, stood in a pile of washers with the light going round.
+  const pin = new Art(22, 42)
+  pin.fill((x, y) => y > 5 || Math.hypot(x - 11, (y - 6) * 1.6) < 10, (x) => (x < 5 ? I.st3 : x < 8 ? I.st4 : x < 14 ? I.st3 : x < 18 ? I.st2 : I.st1))
+  pin.over((x, y) => x > 13 && x < 15 && (x + y) % 2 < 1, I.st2).disc(11, 6, 8, I.st4, 3.6).disc(11, 6, 5, I.st2, 1.8)
+  for (const y of [15, 30]) pin.over((_, v) => v > y && v < y + 2, I.st0)
+  pin.inked()
+  const washer = new Art(34, 34)
+  washer.disc(17, 17, 17, I.st3).ring(17, 17, 12, 2, I.st0)
+  for (let i = 0; i < 48; i++) washer.set(16.5 + Math.cos(i / 48 * Math.PI * 2) * 13, 16.5 + Math.sin(i / 48 * Math.PI * 2) * 13, I.run0 + ((i >> 1) % 12))
+  washer.inked()
   for (const x of [27.5, 67.5]) {
-    drum(cards, collar, x, 49.5, 0.6, 0.05, 0.42)
-    cards.lay(flange, { x, z: 49.5, y: 0.42 })
-    drum(cards, pin, x, 49.5, 0.34, 0.42, 2.7)
-    cards.lay(top, { x, z: 49.5, y: 2.7 })
+    cards.pile(washer, { x, z: 49.5, to: 0.3 })
+    cards.stand(pin, { x, z: 49.6, y: 0.31, thick: 2 })
   }
 
   // ---- The rollers at either turn of the road: a wheel of rubber on a hub, turning.
@@ -145,12 +129,10 @@ export function buildLandmarks(ctx: ZoneBuildContext, cards: Cards, ground: Grou
   wheel.disc(24, 24, 14, I.pl1).fill((x, y) => { const d = Math.hypot(x - 24, y - 24); return d < 13 }, (x, y) => tone(RAMP.plastic, 0.8 - (x + y - 48) * 0.012, x | 0, y | 0))
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; wheel.disc(24 + Math.cos(a) * 8.4, 24 + Math.sin(a) * 8.4, 3, I.pl0) }
   wheel.disc(24, 24, 3.4, I.st0).disc(24, 24, 2.2, I.st4).line(24, 2, 24, 8, I.tapeW)
-  wheel.cut(I.tapeW)
-  const tread = new Art(84, 14)
-  tread.rect(0, 0, 84, 14, I.tape1).over((x, y) => Math.floor(x) % 5 === 0, I.tape0).over((x, y) => y < 2, I.tapeE).over((x, y) => y > 11, I.tapeD)
+  wheel.inked(I.tapeW)
   const spins: Array<{ key: string; x: number; z: number; way: number }> = []
   for (const [x, z, way] of [[9.5, 46.5, 1], [86.5, 46.5, -1]] as const) {
-    drum(cards, tread, x, z, 1.44, 0.05, 0.95)
+    cards.pile(wheel, { x, z, to: 0.93, edge: I.tapeE })
     const key = `spin${x}`
     cards.lay(wheel, { x: 0, z: 0, y: 0, chunk: key, bare: cards.bareOf(x, z) })
     spins.push({ key, x, z, way })
@@ -162,10 +144,10 @@ export function buildLandmarks(ctx: ZoneBuildContext, cards: Cards, ground: Grou
   screw(cards, 18.5, 58.5, 0.8)
   screw(cards, 76.5, 58.5, 0.1)
 
-  // ---- The hubs' teeth: card on card on card.
+  // ---- The hubs' teeth: card on card on card, of another plastic than the hub.
   for (const [x, z, h] of TEETH) {
     const b = HUBS[h]
-    cards.lay(tooth(Math.atan2(b.y - z, b.x - x), h ? 13 : 17), { x, z, y: h ? 0.9 : 1.2, thick: h ? 0.85 : 1.15, steps: 6 })
+    cards.pile(tooth(Math.atan2(b.y - z, b.x - x), h ? 13 : 17), { x, z, to: h ? 0.8 : 1.05 })
   }
 
   // ---- THE LABEL is held to the wood: a bulldog clip, and a pin.
@@ -177,12 +159,12 @@ export function buildLandmarks(ctx: ZoneBuildContext, cards: Cards, ground: Grou
   cards.stand(wire, { x: 35.5, z: 5.2, y: 1.7 })
   cards.stand(jaw, { x: 35.5, z: 5.9, thick: 2 })
   const cap = new Art(44, 44)
-  cap.disc(22, 22, 21, I.rd1).fill((x, y) => Math.hypot(x - 22, y - 22) < 20, (x, y) => tone(RAMP.red, 0.75 - (x + y - 44) * 0.016, x | 0, y | 0)).disc(22, 22, 12, I.rd1).fill((x, y) => Math.hypot(x - 22, y - 22) < 11, (x, y) => tone(RAMP.red, 0.95 - (x + y - 44) * 0.03, x | 0, y | 0)).cut()
-  const neck = new Art(40, 22)
-  neck.rect(0, 0, 40, 22, I.rd1).over((x, y) => x > 4, (x, y) => tone(RAMP.red, 0.8 - Math.abs(x - 14) / 26, x | 0, y | 0)).over((x, y) => y > 19, I.rd0)
-  drum(cards, neck, 61, 5, 0.62, 0.5, 1.75, 0.5)
-  cards.lay(cap, { x: 61, z: 5, y: 1.8, thick: 0.2 })
-  cards.lay(cap, { x: 61, z: 5, y: 0.75, thick: 0.15 })
+  cap.disc(22, 22, 21, I.rd1).fill((x, y) => Math.hypot(x - 22, y - 22) < 20, (x, y) => tone(RAMP.red, 0.75 - (x + y - 44) * 0.016, x | 0, y | 0)).disc(22, 22, 12, I.rd1).fill((x, y) => Math.hypot(x - 22, y - 22) < 11, (x, y) => tone(RAMP.red, 0.95 - (x + y - 44) * 0.03, x | 0, y | 0)).inked()
+  const neck = new Art(22, 22)
+  neck.disc(11, 11, 11, I.rd1).inked()
+  cards.pile(cap, { x: 61, z: 5, to: 0.7 })
+  cards.pile(neck, { x: 61, z: 5, from: 0.8, to: 1.55 })
+  cards.pile(cap, { x: 61, z: 5, from: 1.65, to: 1.9 })
 
   // ---- THE LEADER: where the print begins stands what printed it, its four colours still wet. (Then it had not been put down here yet, and the crew stood where it lies.)
   const roll = new Art(72, 24)

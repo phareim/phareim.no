@@ -49,15 +49,17 @@ function labFloor(g: G, px: number, py: number, tx: number, ty: number, at: At) 
 }
 
 /** Cables snaking over the floor (':' in a lab). */
-function cables(g: G, px: number, py: number, tx: number, ty: number) {
+function cables(g: G, px: number, py: number, tx: number, ty: number, at: At) {
   const cols = ['#ff2fa0', '#2ff3ff', '#ffd23f']
-  const c = cols[Math.floor(hash2(tx, ty, 5) * 3)]!
-  const y0 = 3 + Math.floor(hash2(tx, ty, 6) * 8)
+  const c = cols[ty % 3]!
+  // (One cable a row, whole from end to end, with a plug on either end.)
+  const y0 = 4 + Math.floor(hash2(7, ty, 6) * 7)
   for (let x = 0; x < T; x++) {
     const y = y0 + Math.round(Math.sin((tx * T + x) / 5) * 1.5)
     r(g, '#0b0616', px + x, py + y + 1)
     r(g, c, px + x, py + y)
   }
+  for (const [side, x] of [[-1, 0], [1, T - 4]] as const) if (at(side, 0) !== ':') { r(g, '#0b0616', px + x, py + y0 - 2, 4, 6); r(g, '#dfd3bc', px + x + 1, py + y0 - 1, 2, 4) }
 }
 
 function coolant(g: G, px: number, py: number, tx: number, ty: number, at: At) {
@@ -127,7 +129,7 @@ function terminal(g: G, px: number, py: number) {
 export function paintLabObject(g: G, t: TileChar, px: number, py: number, tx: number, ty: number, at: At): boolean {
   switch (t) {
     case '#': case '%': case '^': labWall(g, t, px, py, tx, ty, at); return true
-    case ':': cables(g, px, py, tx, ty); return true
+    case ':': cables(g, px, py, tx, ty, at); return true
     case 'M': LATE.props.labRack(g, px, py, 0); return true
     case 'S': terminal(g, px, py); return true
     case 'n': LATE.props.labBench(g, px, py, at, (tx + ty * 3) & 3); return true

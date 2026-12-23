@@ -1044,15 +1044,17 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
           const col = t === 'P' ? '#ff2fa0' : '#2ff3ff'
           const dark = t === 'P' ? '#6a1050' : '#0f5a70'
           if (raised(world, m, tx, ty)) {
-            g.fillStyle = '#0b0616'; g.fillRect(px, py, T, T)
-            g.fillStyle = dark; g.fillRect(px + 1, py + 4, 14, 11)
-            g.fillStyle = col; g.fillRect(px + 1, py + 1, 14, 4)
-            g.fillStyle = '#ffffff'; g.fillRect(px + 2, py + 2, 4, 1)
+            // A cassette on a stack of cut card, its label to the front.
+            r(g, '#0b0616', px, py, T, T)
+            r(g, dark, px + 1, py + 1, 14, 9)
+            r(g, '#f3e4cb', px + 2, py + 2, 12, 4); r(g, col, px + 2, py + 2, 12, 2); r(g, '#6a5a78', px + 4, py + 5, 7, 1)
+            r(g, '#0b0616', px + 4, py + 7, 8, 3); r(g, col, px + 5, py + 8, 2, 1); r(g, col, px + 9, py + 8, 2, 1)
+            r(g, '#c9b49c', px, py + 11, T, 1); r(g, '#c9b49c', px, py + 13, T, 1)
             lights.push({ x: wx, y: wy, r: 1.6, color: col, a: 0.45 })
           } else {
             g.fillStyle = dark
-            g.fillRect(px + 1, py + 1, 14, 1); g.fillRect(px + 1, py + 14, 14, 1)
-            g.fillRect(px + 1, py + 1, 1, 14); g.fillRect(px + 14, py + 1, 1, 14)
+            // (Down: where it will stand, dashed as a line to cut along.)
+            for (let i = 1; i < 15; i += 4) for (const e of [1, 14]) { g.fillRect(px + i, py + e, 2, 1); g.fillRect(px + e, py + i, 1, 2) }
           }
           break
         }

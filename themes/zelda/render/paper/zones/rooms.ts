@@ -11,7 +11,7 @@ import { furnishMossa } from './mossaHome'
 import { type Art, Cards, type StandOpts } from './pw/cards'
 import { I } from './pw/inks'
 import { mountPw } from './pw/stage'
-import { board, crystals, deadBank, foam, glass, herbs, hissGlass, lanterns, mast, type Motif, pane, prismPlan, reelBank, scopes, sign } from './rooms/pieces'
+import { board, crystals, deadBank, foam, glass, herbs, hissGlass, lanterns, mast, type Motif, pane, prismPlan, reelBank, scopes, sign, tank } from './rooms/pieces'
 
 /** The height of a house's walls, and where the foot of what hangs in a dungeon is. */
 const WALL = 1.48
@@ -48,7 +48,14 @@ const HOUSES: Record<string, (ctx: ZoneBuildContext, cards: Cards) => void> = {
     for (const east of [false, true]) hangSide(cards, foam(), east, east ? ctx.cols - 1 : 1, 3.6, 0.42)
     ctx.addLight({ x: 4, y: 1.4, z: 1.9, r: 3, color: '#ff5a5a', a: 0.5, pulseAmp: 0.1, pulseHz: 0.7 })
   },
-  home: (ctx, cards) => windows(ctx, cards, [5.2], [5.2]),
+  home(ctx, cards) {
+    windows(ctx, cards, [5.2], [5.2])
+    const i = ctx.state.map.tiles.indexOf('~')
+    const [x, y] = [i % ctx.cols, Math.floor(i / ctx.cols)]
+    // (Its two tiles of floor are the water it stands in.)
+    cards.stand(tank(), { x: x + 1, z: y + 0.98, y: 0, thick: 2, bare: 0 })
+    ctx.addLight({ x: x + 1, y: y + 1.2, z: 0.6, r: 2.8, color: '#5cd8f0', a: 0.5, pulseAmp: 0.08, pulseHz: 0.4 })
+  },
   library: (ctx, cards) => windows(ctx, cards, [3.4, 5.9], [3.4, 5.9]),
   vip(ctx, cards) {
     onWall(cards, sign('VIP LOUNGE', I.magL, I.redD), 7.6)

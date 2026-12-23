@@ -55,6 +55,9 @@ const CHUNK_SIZE = 16
 
 /** Warm cream craft-paper core colours for folded edges, eaves & cut rims. */
 const COL_PAPER_CORE = new THREE.Color('#f7f0db')
+const COL_FENCE = new THREE.Color('#5a3040')
+/** The dark line inside every cut edge. */
+const COL_INK = new THREE.Color('#150d2a')
 const COL_PAPER_EDGE_SHADE = new THREE.Color('#dfd3bc')
 const COL_KRAFT_FLUTE_HI = new THREE.Color('#cbb690')
 const COL_KRAFT_FLUTE_LO = new THREE.Color('#b39b74')
@@ -63,6 +66,7 @@ const COL_PAPER_WALL_CAP_LAB = new THREE.Color('#182038')
 const COL_PIER_WOOD = new THREE.Color('#5a3040')
 const COL_SHORE_BANK = new THREE.Color('#3e3262')
 const COL_TERRAIN_SIDE = new THREE.Color('#4a3c70')
+const COL_STAGE = new THREE.Color('#3a2850')
 const COL_STAGE_APRON = new THREE.Color('#1e1532')
 
 const isWallChar = (t: TileChar) => t === '#' || t === '%' || t === '^'
@@ -299,6 +303,23 @@ function createRoofShingleTexture(): THREE.CanvasTexture {
   return repeatingTexture(canvas, THREE.RepeatWrapping)
 }
 
+/** The window in a gable: somebody is in. Cut out, its ink line inside the cream. */
+function createGableWindowTexture(): THREE.CanvasTexture {
+  const canvas = makeCanvas(18, 18)
+  const g = canvas.getContext('2d')!
+  const ink = (c: string, x: number, y: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(x, y, w, h) }
+  ink('#dfd3bc', 0, 0, 18, 18)
+  ink('#1a0f2a', 1, 1, 16, 16)
+  ink('#8a5a78', 2, 2, 14, 13)
+  ink('#1a0f2a', 3, 3, 12, 11)
+  for (let y = 4; y < 13; y++) for (let x = 4; x < 14; x++) if (x !== 8 && x !== 9 && y !== 8) ink(y > 9 && (x + y) % 2 ? '#e08a4c' : '#ffd27a', x, y, 1, 1)
+  // (A plant on the sill.)
+  ink('#1a0f2a', 11, 10, 2, 3)
+  ink('#1a0f2a', 10, 9, 1, 2)
+  ink('#b98aa0', 2, 15, 14, 1)
+  return repeatingTexture(canvas, THREE.ClampToEdgeWrapping)
+}
+
 /** The boards of a house's front, for its sides: one storey high; over it (the gable) the boards go on. */
 function createBoardTexture(): THREE.CanvasTexture {
   const canvas = makeCanvas(T, T * 2)
@@ -400,6 +421,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   let roofShingleTex: THREE.CanvasTexture | null = null
   let roofBackMat: THREE.MeshLambertMaterial | null = null
   let boardMat: THREE.MeshLambertMaterial | null = null
+  let gableMat: THREE.MeshLambertMaterial | null = null
   let wallTopTex: THREE.CanvasTexture | null = null
   let wallTopMat: THREE.MeshLambertMaterial | null = null
   /** Whose walls the tops are printed for now. */
@@ -495,6 +517,8 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     roofShingleTex?.dispose()
     boardMat?.map?.dispose()
     boardMat?.dispose()
+    gableMat?.map?.dispose()
+    gableMat?.dispose()
     wallTopTex?.dispose()
     wallTopMat?.dispose()
     trimMat?.dispose()
@@ -509,6 +533,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     roofBackMat = null
     roofShingleTex = null
     boardMat = null
+    gableMat = null
     wallTopTex = null
     wallTopMat = null
     printedAs = ''
@@ -836,6 +861,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     const roofBackChunks = new ChunkedBuilders(a.cols, a.rows, false)
     const sideChunks = new ChunkedBuilders(a.cols, a.rows, false)
     const trimChunks = new ChunkedBuilders(a.cols, a.rows, true)
+    const windowChunks = new ChunkedBuilders(a.cols, a.rows, false)
 
     for (const b of a.buildings) {
       const cx = (b.x0 + b.x1) * 0.5
@@ -847,6 +873,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         roofBackChunks.at(cx, cy),
         sideChunks.at(cx, cy),
         trimChunks.at(cx, cy),
+        windowChunks.at(cx, cy),
       )
     }
 
@@ -858,6 +885,9 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     }
     if (boardMat) {
       roofBackMeshes.push(...sideChunks.mount(reliefRoot, boardMat, 'paper-building-sides', true, true))
+    }
+    if (gableMat) {
+      roofBackMeshes.push(...windowChunks.mount(reliefRoot, gableMat, 'paper-gable-windows', false, true))
     }
     if (trimMat) {
       buildingTrimMeshes = trimChunks.mount(reliefRoot, trimMat, 'paper-building-trim', true, true)
@@ -871,6 +901,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     roofBackB: MeshBuilder,
     sideB: MeshBuilder,
     trimB: MeshBuilder,
+    windowB: MeshBuilder,
   ): void {
     const x0 = b.x0
     const x1 = b.x1 + 1
@@ -905,7 +936,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     sideB.quad([x1, yWall, z0], [x1, yBase, z0], [x0, yBase, z0], [x0, yWall, z0], [0, 0, -1], board(x1, yWall), board(x1, 0), board(x0, 0), board(x0, yWall))
 
     // 2. Pitched folded-cardboard roof with overhanging cream craft-paper eaves!
-    const eaveX = 0.12
+    const eaveX = 0.22
     const eaveS = 0.14
     const eaveN = 0.1
     const rx0 = x0 - eaveX
@@ -957,6 +988,22 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       sideB.tri([x0, yRidge, zRidge], [x0, yWall, z0], [x0, yWall, z1], [-1, 0, 0], board(zRidge, yRidge), board(z0, yWall), board(z1, yWall))
       sideB.tri([x1, yRidge, zRidge], [x1, yWall, z1], [x1, yWall, z0], [1, 0, 0], board(zRidge, yRidge), board(z1, yWall), board(z0, yWall))
 
+      // The verge: a cut edge down the gable's own two slopes, a pixel deep, and up under it the window.
+      const p = 1 / T
+      for (const [x, s] of [[x0, -1], [x1, 1]] as const) {
+        const out = x + s * eaveX
+        for (const [z, dz] of [[zEaveS, 1], [zEaveN, -1]] as const) {
+          const at = [[out, yRidge + 0.02, zRidge], [out, yRidge - p * 1.4, zRidge], [out, yWall - p * 1.4, z], [out, yWall + 0.02, z]] as Array<[number, number, number]>
+          if (s * dz > 0) at.reverse()
+          trimB.quad(at[0]!, at[1]!, at[2]!, at[3]!, [s, 0, 0], [0, 1], [0, 0], [1, 0], [1, 1], COL_PAPER_CORE)
+        }
+        const [za, zb] = [zRidge - 9 * p * s, zRidge + 9 * p * s]
+        const [w, y0] = [x + s * 0.012, 0.62]
+        const y1 = y0 + 18 * p
+        // (Left to right as one stands before it.)
+        windowB.quad([w, y1, zb], [w, y0, zb], [w, y0, za], [w, y1, za], [s, 0, 0], [0, 1], [0, 0], [1, 0], [1, 1])
+      }
+
       const trimT = 0.055
       trimB.box(rx0, yWall - trimT, zEaveS - 0.03, rx1, yWall + 0.015, zEaveS + 0.025, COL_PAPER_CORE, COL_PAPER_EDGE_SHADE)
       trimB.box(rx0, yRidge - 0.015, zRidge - 0.032, rx1, yRidge + 0.035, zRidge + 0.032, COL_PAPER_CORE, COL_PAPER_EDGE_SHADE)
@@ -1007,6 +1054,13 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
 
     trimB.box(x0 - 0.015, yBase, z1 - 0.015, x0 + 0.025, yWall, z1 + 0.02, COL_PAPER_EDGE_SHADE)
     trimB.box(x1 - 0.025, yBase, z1 - 0.015, x1 + 0.015, yWall, z1 + 0.02, COL_PAPER_EDGE_SHADE)
+    // The sides are cards as the front is: a cut edge along the ground and up the back corner.
+    const q = 1 / T
+    for (const [x, s] of [[x0, -1], [x1, 1]] as const) {
+      const [a0, a1] = [Math.min(x, x + s * 0.02), Math.max(x, x + s * 0.02)]
+      trimB.box(a0, yBase, z0, a1, yBase + q, z1, COL_PAPER_EDGE_SHADE)
+      trimB.box(a0, yBase, z0, a1, yWall, z0 + q, COL_PAPER_EDGE_SHADE)
+    }
 
   }
 
@@ -1103,8 +1157,22 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       return fullH
     }
 
+    // A room stands on a stage: two sheets of board under it, each a step wider.
+    if (isInterior && !ownTiles) for (const [out, y1, c] of [[1.1, -0.06, COL_STAGE], [2.6, -0.24, COL_STAGE_APRON]] as const) {
+      trimChunks.at(0, 0).box(-out, y1 - 0.14, -out, cols + out, y1, rows + out, COL_PAPER_EDGE_SHADE)
+      trimChunks.at(0, 0).box(-out + 1 / T, y1 - 0.1, -out + 1 / T, cols + out - 1 / T, y1 + 0.004, rows + out - 1 / T, COL_INK)
+      trimChunks.at(0, 0).box(-out + 2 / T, y1 - 0.1, -out + 2 / T, cols + out - 2 / T, y1 + 0.008, rows + out - 2 / T, c)
+    }
+
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
+        // A fence that runs away from us: its two rails, from the post before to this one.
+        if (a.kind === 'overworld' && m.tiles[y * cols + x] === 'F' && y > 0 && m.tiles[(y - 1) * cols + x] === 'F') {
+          for (const h of [0.24, 0.6]) {
+            trimChunks.at(x, y).box(x + 0.15, h, y - 0.1, x + 0.27, h + 1 / T, y + 0.9, COL_PAPER_EDGE_SHADE)
+            trimChunks.at(x, y).box(x + 0.16, h - 1.5 / T, y - 0.1, x + 0.26, h, y + 0.9, COL_FENCE)
+          }
+        }
         if (!isWallAt(x, y)) continue
         const h = wallHeightAt(x, y)
         const t = m.tiles[y * cols + x]!
@@ -1164,19 +1232,15 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
           )
         }
 
-        const rimT = 0.04
-        if (hS < h) {
-          trimB.box(x, h - 0.025, y + 1 - rimT, x + 1, h + 0.012, y + 1 + 0.01, COL_PAPER_CORE, COL_PAPER_EDGE_SHADE)
-        }
-        if (hN < h && (isInterior || isDungeon)) {
-          trimB.box(x, h - 0.025, y - 0.01, x + 1, h + 0.012, y + rimT, COL_PAPER_CORE, COL_PAPER_EDGE_SHADE)
-        }
-        if (hW < h) {
-          trimB.box(x - 0.01, h - 0.025, y, x + rimT, h + 0.012, y + 1, COL_PAPER_EDGE_SHADE)
-        }
-        if (hE < h) {
-          trimB.box(x + 1 - rimT, h - 0.025, y, x + 1 + 0.01, h + 0.012, y + 1, COL_PAPER_EDGE_SHADE)
-        }
+        // The cut edge of a wall's top: a pixel of cream, and the ink line inside it, on the world's own pixels.
+        const p = 1 / T
+        const [w0, w1] = [hW < h ? x + p : x, hE < h ? x + 1 - p : x + 1]
+        const line = (ax: number, az: number, bx: number, bz: number) => trimB.box(ax, h - 0.01, az, bx, h + 0.006, bz, COL_INK)
+        const rim = (ax: number, az: number, bx: number, bz: number, c: THREE.Color) => trimB.box(ax, h - 0.04, az, bx, h + 0.012, bz, c, COL_PAPER_EDGE_SHADE)
+        if (hS < h) { rim(x, y + 1 - p, x + 1, y + 1.01, COL_PAPER_CORE); line(w0, y + 1 - 2 * p, w1, y + 1 - p) }
+        if (hN < h) { rim(x, y - 0.01, x + 1, y + p, COL_PAPER_CORE); line(w0, y + p, w1, y + 2 * p) }
+        if (hW < h) { rim(x - 0.01, y, x + p, y + 1, COL_PAPER_EDGE_SHADE); line(x + p, y, x + 2 * p, y + 1) }
+        if (hE < h) { rim(x + 1 - p, y, x + 1.01, y + 1, COL_PAPER_EDGE_SHADE); line(x + 1 - 2 * p, y, x + 1 - p, y + 1) }
 
         const front = t === '#' && fronts.length ? fronts[(x + y) % fronts.length]! : null
         const [sNW, sSW, sSE, sNE] = front
@@ -1400,6 +1464,8 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         foldCrease: 0.04,
       })
       boardMat = createPaperSurfaceMaterial({ map: createBoardTexture(), fibreScale: 2.2, fibreStrength: 0.85, cutEdge: 0.1, foldCrease: 0.05 })
+      const pane = createGableWindowTexture()
+      gableMat = createPaperSurfaceMaterial({ map: pane, emissiveMap: pane, emissiveIntensity: 0.4, fibreScale: 2.2, fibreStrength: 0.6, cutEdge: 0, foldCrease: 0 })
       wallTopTex = new THREE.CanvasTexture(wallTopCanvas())
       wallTopTex.magFilter = wallTopTex.minFilter = THREE.NearestFilter
       wallTopTex.generateMipmaps = false

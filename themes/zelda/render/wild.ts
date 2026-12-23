@@ -49,8 +49,13 @@ const SPOTS = ['#ff2fa0', '#2ff3ff', '#ffd23f', '#b6ff4a']
 function drawDiscoBall(g: G, p: Prop, x: number, y: number, tm: number, lights: Light[]) {
   const cx = Math.round(x)
   const by = Math.round(y)
-  g.fillStyle = '#8f86b8'
-  g.fillRect(cx, by - 24, 1, 15)
+  // It hangs from a rail over the picture: a chain, link by link, and the hook it goes round.
+  g.fillStyle = '#0b0616'
+  g.fillRect(cx - 1, by - 24, 3, 15)
+  g.fillRect(cx - 4, by - 27, 9, 4)
+  g.fillStyle = '#cfc6ff'
+  for (let k = 0; k < 14; k += 2) g.fillRect(cx, by - 23 + k, 1, 1)
+  g.fillRect(cx - 3, by - 26, 7, 2)
   const widths = [4, 6, 8, 8, 8, 8, 6, 4]
   const shift = Math.floor(tm * 4)
   widths.forEach((w, i) => {

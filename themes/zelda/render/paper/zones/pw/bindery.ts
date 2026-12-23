@@ -99,20 +99,20 @@ function eaglePress(): Art[] {
   back.rect(4, 10, 6, 34, I.st1).rect(24, 10, 6, 34, I.st1).over(() => true, (x, y) => tone(RAMP.steel, x < 14 ? 0.8 - (x - 4) * 0.12 : 0.66 - (x - 24) * 0.12, x | 0, y | 0))
   back.poly([[2, 13], [17, 8], [32, 13], [32, 17], [2, 17]], (x, y) => tone(RAMP.steel, 0.85 - (y - 8) * 0.07, x | 0, y | 0)).rect(6, 14, 22, 1, I.or3)
   eagle(back, 7, 0)
-  back.rect(0, 43, 34, 3, I.st1).rect(0, 43, 34, 1, I.st4).cut(I.st4)
+  back.rect(0, 43, 34, 3, I.st1).rect(0, 43, 34, 1, I.st4).inked()
   const front = new Art(34, 22)
   // The screw, the platen, a sheet half out, and the bed.
   front.rect(14, 0, 6, 8, I.st3).over((x, y) => y < 8 && Math.floor(y + x * 0.4) % 2 === 0, I.st1).rect(7, 7, 20, 4, I.st2).rect(7, 7, 20, 1, I.st4)
   front.rect(9, 11, 16, 2, I.cr2).rect(4, 13, 26, 4, I.kr2).rect(4, 13, 26, 1, I.kr3).rect(6, 17, 4, 5, I.st1).rect(24, 17, 4, 5, I.st1)
   front.line(20, 4, 32, 9, I.st4, 2).disc(31, 9, 2.4, I.rd2)
-  return [back, front]
+  return [back, front.inked()]
 }
 
 /** The standing press: two posts, a screw as thick as a leg, and a year's work squeezed flat under it. */
 function standingPress(): Art[] {
   const back = new Art(36, 48)
   back.rect(2, 6, 6, 42, I.kr1).rect(28, 6, 6, 42, I.kr1).over(() => true, (x, y) => tone(RAMP.kraft, (x < 14 ? 0.9 - (x - 2) * 0.12 : 0.7 - (x - 28) * 0.12) - (Math.floor(y) % 11 === 0 ? 0.3 : 0), x | 0, y | 0))
-  back.rect(0, 8, 36, 7, I.kr2).over((x, y) => y > 8 && y < 15, (x, y) => tone(RAMP.kraft, 0.95 - (y - 8) * 0.1, x | 0, y | 0)).cut()
+  back.rect(0, 8, 36, 7, I.kr2).over((x, y) => y > 8 && y < 15, (x, y) => tone(RAMP.kraft, 0.95 - (y - 8) * 0.1, x | 0, y | 0)).inked()
   const mid = new Art(36, 34)
   mid.rect(14, 0, 8, 14, I.st2).over((x, y) => x > 13 && x < 23 && y < 14, (x, y) => (Math.floor(y - x * 0.4 + 9) % 3 === 0 ? I.st0 : tone(RAMP.steel, 1 - (x - 14) * 0.09, x | 0, y | 0)))
   mid.rect(5, 13, 26, 4, I.kr3).rect(5, 16, 26, 1, I.kr0)
@@ -123,7 +123,7 @@ function standingPress(): Art[] {
   // The wheel it is turned with, seen from under.
   const wheel = new Art(30, 13)
   wheel.ring(15, 6.5, 14.5, 3, I.st3, 6).over((_, y) => y < 6, I.st4).rect(2, 5.6, 26, 1.6, I.st2).line(8, 2, 22, 11, I.st2, 2).line(22, 2, 8, 11, I.st2, 2).disc(15, 6.5, 3.4, I.or2, 2.4)
-  return [back, mid, wheel]
+  return [back, mid.cut(), wheel.cut()]
 }
 
 function sewing(): Art[] {
@@ -131,13 +131,15 @@ function sewing(): Art[] {
   // Two screws of wood, the bar between them, five cords drawn tight.
   for (const x of [2, 28]) back.rect(x, 1, 4, 31, I.kr2).over((px, py) => px > x && px < x + 4 && py < 20 && Math.floor(py + px * 0.5) % 2 === 0, I.kr0).rect(x - 1, 0, 6, 3, I.kr3)
   back.rect(0, 6, 34, 4, I.kr2).rect(0, 6, 34, 1, I.kr3).rect(0, 9, 34, 1, I.kr0)
+  // (Too thin for a line of ink inside the edge.)
+  back.cut()
   for (const x of [9, 13, 17, 21, 25]) back.rect(x, 9, 1, 23, I.cr1)
   const front = new Art(34, 14)
   // The book so far; the needle where he let go of it.
   for (let i = 0; i < 5; i++) front.rect(7 + (i % 2), 1 + i * 2, 20, 2, I.cr2).rect(7 + (i % 2), 2 + i * 2, 20, 1, I.cr0)
   for (const x of [9, 13, 17, 21, 25]) for (let i = 0; i < 5; i++) front.set(x, 1 + i * 2, I.rd2)
   front.line(27, 3, 31, 1, I.rd3).line(31, 1, 33, 5, I.st4).rect(0, 11, 34, 3, I.kr1).rect(0, 11, 34, 1, I.kr3)
-  return [back, front]
+  return [back, front.cut()]
 }
 
 /** A box: its top `y` high over (x0..x1, z0..z1), its front, and what the two look like. */
@@ -160,7 +162,7 @@ function table(): Art {
   a.poly([[2, 9], [9, 8], [10, 14], [3, 15]], I.cr1).poly([[3, 7], [10, 7], [9, 13], [2, 12]], I.cr2)
   for (let y = 8; y < 12; y += 2) a.rect(4, y, 4, 1, I.rd2)
   for (const x of [44, 46, 48, 50]) a.line(x, 11, x - 1, 15, I.st4)
-  return a
+  return a.inked()
 }
 
 /** The book on its stand: an empty cover; five pages bound in; and with a sixth in pencil. */
@@ -187,7 +189,7 @@ function basket(): Art {
   const a = new Art(20, 28)
   for (const [x, y, c, t] of [[4, 5, I.cr2, 0], [8, 1, I.cr1, 1], [12, 3, I.vi3, 2], [15, 7, I.cr2, 3]] as const) a.line(x, y, x + (x < 9 ? 2 : -2), 20, c, 3).disc(x, y, 2, c === I.cr2 ? I.cr0 : I.vi1, 1.4).set(x, y + 4 + t, I.rd2)
   a.poly([[1, 12], [19, 12], [17, 27], [3, 27]], (x, y) => ((Math.floor(x / 2) + Math.floor(y / 2)) % 2 ? I.kr1 : I.kr2)).rect(0, 11, 20, 2, I.kr3)
-  return a.cut(I.kr3)
+  return a.inked()
 }
 
 /** The glue on its stove. It has been warm since the sun stuck. */
@@ -196,7 +198,7 @@ function stove(): Art {
   a.rect(2, 13, 16, 15, I.st1).over(() => true, (x, y) => tone(RAMP.steel, 0.6 - (x - 3) * 0.035, x | 0, y | 0)).rect(1, 12, 18, 2, I.st3).rect(3, 28, 3, 2, I.st0).rect(14, 28, 3, 2, I.st0)
   a.rect(5, 18, 10, 6, I.dark).rect(6, 19, 8, 4, I.redL).rect(7, 21, 6, 2, I.ambL).rect(8, 18, 1, 6, I.st0).rect(11, 18, 1, 6, I.st0)
   a.poly([[4, 4], [16, 4], [15, 12], [5, 12]], (x, y) => tone(RAMP.orange, 0.95 - (x - 4) * 0.07, x | 0, y | 0)).disc(10, 4, 6, I.or0, 1.8).disc(10, 4.2, 4.4, I.ambD, 1).line(12, 4, 16, 0, I.kr3, 2)
-  return a
+  return a.inked()
 }
 
 /** A small press on a pile of boards. */
@@ -205,7 +207,7 @@ function nipping(): Art {
   a.rect(9, 4, 16, 16, I.st1).rect(12, 8, 10, 8, 0).over(() => true, (x, y) => tone(RAMP.steel, 0.85 - (x - 9) * 0.03, x | 0, y | 0)).rect(15, 2, 4, 10, I.st3).rect(11, 11, 12, 2, I.st4)
   a.rect(6, 1, 22, 2, I.st3).disc(6, 2, 2, I.or3).disc(28, 2, 2, I.or3).rect(11, 13, 12, 3, I.gn2).rect(11, 14, 12, 1, I.cr2)
   for (let i = 0; i < 3; i++) a.rect(1 + i, 20 + i * 2, 31 - i, 2, [I.kr3, I.kr2, I.kr1][i]!)
-  return a.cut(I.st4)
+  return a.inked()
 }
 
 function shop(ctx: ZoneBuildContext, cards: Cards) {
@@ -268,12 +270,12 @@ function shop(ctx: ZoneBuildContext, cards: Cards) {
   })
 
   // ---- On the floor.
-  box(cards, table(), wood(52, 12, RAMP.kraft, 0.4), 2.92, 6.08, 3.98, 5, 0, 0.7, A)
+  box(cards, table(), wood(52, 12, RAMP.kraft, 0.4).inked(), 2.92, 6.08, 3.98, 5, 0, 0.7, A)
   const lamp = new Art(14, 22)
-  lamp.poly([[4, 1], [10, 1], [13, 9], [1, 9]], (x, y) => tone([I.gn1, I.gn2, I.gn3], 1 - y / 12, x | 0, y | 0)).rect(2, 9, 10, 1, I.ambL).rect(4, 10, 6, 1, I.whtL).rect(6, 11, 2, 8, I.or2).rect(3, 19, 8, 2, I.or3)
+  lamp.poly([[4, 1], [10, 1], [13, 9], [1, 9]], (x, y) => tone([I.gn1, I.gn2, I.gn3], 1 - y / 12, x | 0, y | 0)).rect(2, 9, 10, 1, I.ambL).rect(4, 10, 6, 1, I.whtL).rect(6, 11, 2, 8, I.or2).rect(3, 19, 8, 2, I.or3).cut()
   cards.stand(lamp, { x: 5.72, z: 4.3, y: 0.7, thick: 1, ...A })
   const stand = new Art(22, 14)
-  stand.poly([[8, 0], [14, 0], [13, 9], [19, 13], [3, 13], [9, 9]], (x, y) => tone(RAMP.kraft, 0.8 - (x - 8) * 0.06, x | 0, y | 0)).cut(I.kr3)
+  stand.poly([[8, 0], [14, 0], [13, 9], [19, 13], [3, 13], [9, 9]], (x, y) => tone(RAMP.kraft, 0.8 - (x - 8) * 0.06, x | 0, y | 0)).cut()
   cards.stand(stand, { x: 10.5, z: 4.75, thick: 1, ...A })
   for (const n of [0, 1, 2] as const) {
     const b = deed(n)
@@ -281,9 +283,9 @@ function shop(ctx: ZoneBuildContext, cards: Cards) {
   }
   cards.stand(basket(), { x: 1.56, z: 6.8, thick: 1, ...A })
   cards.stand(stove(), { x: 12.45, z: 6.8, thick: 1, ...A })
-  box(cards, wood(34, 16), wood(34, 8, RAMP.kraft, 0.36), 0.98, 3.02, 8.05, 8.98, 0, 0.4, A)
+  box(cards, wood(34, 16).inked(), wood(34, 8, RAMP.kraft, 0.36).inked(), 0.98, 3.02, 8.05, 8.98, 0, 0.4, A)
   cards.stand(nipping(), { x: 2, z: 8.75, y: 0.4, thick: 1, ...A })
-  box(cards, wood(34, 16), wood(34, 8, RAMP.kraft, 0.36), 10.98, 13.02, 8.05, 8.98, 0, 0.4, A)
+  box(cards, wood(34, 16).inked(), wood(34, 8, RAMP.kraft, 0.36).inked(), 10.98, 13.02, 8.05, 8.98, 0, 0.4, A)
   const [frame, book] = sewing()
   cards.stand(frame!, { x: 12, z: 8.5, y: 0.4, thick: 1, ...A })
   cards.stand(book!, { x: 12, z: 8.78, y: 0.4, thick: 1, ...A })

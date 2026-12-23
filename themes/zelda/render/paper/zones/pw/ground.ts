@@ -1,7 +1,7 @@
 /**
  * The Paperwood's ground, drawn whole in ink numbers (`inks.ts`): sheets of paper laid on each other from the wood's
  * edge inwards, and on them the places: the tape road, the ruled label with its writing, the pane, the two hubs, the
- * steel under the heads, the hole with static in it, and the bare card at either end of the tape.
+ * steel under the heads, the holes, and the bare card at either end of the tape.
  *
  * Every pixel first gets a KIND and with it a height (`RANK`); where a higher kind meets a lower one there is a cut
  * edge, and its shade falls to the south-east. So whatever lies here lies as paper does. What is along the tape is
@@ -55,8 +55,6 @@ export const HUBS = [{ x: 26.5, y: 30, r: 8.3 }, { x: 70.5, y: 29.2, r: 5.4 }] a
 /** The ruled sheet, in tiles. */
 export const LABEL = { x0: 11.6, y0: 6.2, x1: 85.3, y1: 17.7 } as const
 const STEEL = { x0: 24.6, y0: 44.7, x1: 71.4, y1: 51.35 } as const
-/** The middle of the hole. */
-const SWIRL = { x: 48, y: 48.9 } as const
 
 /** ERASE has worked on the ground at her own feet. */
 const ERASED = { x: 39, y: 49.6, r: 2.7 } as const
@@ -287,9 +285,9 @@ export function readGround(input: GroundInput): Ground {
     // (The outermost follows the bank; under it the rest run straight, the way the tape is going there.)
     let lane = 0
     let e = far
-    if (far >= LANE) {
+    if (far >= LANE && x < 78 * PX) {
       if (far < LANE + 1.6) return far < LANE + 0.8 ? I.tapeE : I.tapeD
-      const v = x > 78 * PX ? (x - y) * 0.71 : x < 20 * PX ? (x + y) * 0.71 : x
+      const v = x < 20 * PX ? (x + y) * 0.71 : x
       lane = Math.floor(v / LANE)
       e = v - lane * LANE
       if (e < 2) return e < 1 ? I.tapeD : I.tapeE
@@ -297,7 +295,7 @@ export function readGround(input: GroundInput): Ground {
     // Every ten tiles or so it has been cut and put together again: white leader, or a tick of somebody's pencil.
     const cut = Math.floor(s / 164 + lane * 0.37)
     const on = s + lane * 60.7 - cut * 164 - 40 - rnd(cut, lane, 84) * 60 + e * 0.5
-    if (rnd(cut, lane, 85) < 0.62) { if (on > 0 && on < 11) return on < 1 || on > 10 ? I.tapeD : on < 2 ? I.torn : e % 9 < 1 ? I.tornS : I.labD } else if (on > 0 && on < 12 && e > 8 && e < 24 - (Math.floor(on / 4) % 2) * 6 && Math.floor(on) % 4 === 0) return I.tapeW
+    if (rnd(cut, lane, 85) < 0.62) { if (on > 0 && on < 11) return on < 1 || on > 10 ? I.tornS : on < 2 ? I.torn : e % 9 < 1 ? I.tornS : I.labD } else if (on > 0 && on < 12 && e > 8 && e < 24 - (Math.floor(on / 4) % 2) * 6 && Math.floor(on) % 4 === 0) return I.tapeW
     // The line of light, near either edge.
     if (e >= 6 && e < 7.6) return I.run0 + (Math.floor(s / 7) % 12 + 12) % 12
     // Creases, where it has been folded and pulled straight again.
@@ -369,20 +367,10 @@ export function readGround(input: GroundInput): Ground {
     return k > 1.12 ? I.st3 : k > 0.62 ? I.st2 : I.st1
   }
 
-  function hiss(x: number, y: number): number {
-    for (const ex of [45.3, 50.9]) {
-      const dx = x / PX - ex
-      const dy = (y / PX - 50.7) + dx * (ex < 48 ? -0.22 : 0.22)
-      if (Math.abs(dy) < 0.3 * (1 - (dx / 1.1) ** 2) && Math.abs(dx) < 1.1) return Math.abs(dx) < 0.14 ? I.pit1 : I.eyes
-    }
-    const dx = (x >> 1) * 2 / PX - SWIRL.x
-    const dy = ((y >> 1) * 2 / PX - SWIRL.y) * 1.5
-    const r = Math.hypot(dx, dy)
-    const a = Math.atan2(dy, dx) / (Math.PI * 2)
-    const n = die(x >> 1, y >> 1, 99) * 0.6 + die(y >> 2, x >> 1, 98) * 0.4
-    const v = a * 16 + r * 1.7 + n * 3.1
-    if (n > 0.66 && drift(x, y, 20, 9) > 0.45) return I.pit1
-    return I.hiss0 + ((Math.floor(v) % 8) + 8) % 8
+  /** Far down between the heads there is somebody: two slits, shut nearly always (`turnInks`). */
+  const looking = (x: number, y: number): boolean => {
+    const dx = Math.abs(Math.abs(x - 48 * PX) - 13)
+    return y >= 50.4 * PX + 8 && y < 50.4 * PX + 10 && dx < (y & 1 ? 4 : 3) && dx > 0.6
   }
 
   function tab(x: number, y: number): number {
@@ -431,10 +419,11 @@ export function readGround(input: GroundInput): Ground {
     return Math.floor(e) % 5 === 0 ? I.tape1 : u < wide / 5 && dots(x, y) < 0.7 ? I.tape3 : I.tape2
   }
 
-  /** A hole in the ground (`drop.ts`), what hangs over it, and at THE HEADS the static that turns in it. */
+  /** A hole in the ground (`drop.ts`), what hangs over it, and at THE HEADS who looks up out of it. */
   function hole(x: number, y: number, tiles: readonly string[]): number {
     const tx = x >> 4
     const ty = y >> 4
+    let limp = 0
     for (const t of spans) {
       if (y < t.y0 || y >= t.y1) continue
       const v = x + 0.5 - t.mid - (y - t.y0 - 8) * t.by
@@ -445,7 +434,7 @@ export function readGround(input: GroundInput): Ground {
         if (e >= 0) return bridge(x, y, e, wide)
       } else {
         const s = slackAt(y - t.y0, v, t.y1 - t.y0, Math.min(24, t.wide * 0.6), t.n)
-        if (s) return s === 4 ? I.slkE : I.slk0 + s - 1
+        if (s) limp = s === 4 ? I.slkE : I.slk0 + s - 1
       }
     }
     const open = (i: number) => tiles[i] === 'O' || slack.has(i)
@@ -454,8 +443,10 @@ export function readGround(input: GroundInput): Ground {
     // (A cream lip on blank card wants the ink line round it that the trees there have.)
     if (c === RIM && bareAt(x, y)) return I.ply0
     if (c < LIP) return underHeads(tx, ty) ? I.st2 : sample(road, x, y) > 0.24 ? I.tape1 : I.g1
+    // (Where a tape goes limp over the lip, the lip is still to be seen through it.)
+    if (limp) return c === LIP ? I.slkE : limp
     if (c < VOID) return I.torn + c - LIP
-    if (underHeads(tx, ty)) return c - VOID - 5 > dots(x, y) * 7 ? hiss(x, y) : I.pit1
+    if (underHeads(tx, ty)) return looking(x, y) ? I.eyes : I.pit1
     return die(x >> 1, y >> 1, 147) > 0.985 && c > VOID + 9 ? I.pit2 : I.pit1
   }
 

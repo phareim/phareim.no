@@ -53,7 +53,7 @@ export function cutRock(cols: number, rows: number, tile: (x: number, y: number)
   const rock = (x: number, y: number) => x >= 0 && y >= 0 && x < cols && y < rows && isRock(tile(x, y))
   const blocks = new Map<number, Uint8Array>()
 
-  // Which sheet is the upper one at each pixel: 0 is open ground, 2 the lowest sheet.
+  // Which sheet is the upper one at each pixel: 0 is open ground, 1 ground in a rock's own tile, 2 the lowest sheet.
   for (let ty = 0; ty < rows; ty++) for (let tx = 0; tx < cols; tx++) {
     if (!rock(tx, ty)) continue
     const open: number[] = []
@@ -75,8 +75,10 @@ export function cutRock(cols: number, rows: number, tile: (x: number, y: number)
         if (d < d2) d2 = d
       }
       const cut = Math.sqrt(d2) + (drift(X, Y, 9, 5) - 0.5) * 3 + (drift(X, Y, 27, 9) - 0.5) * 5
-      let k = 1
-      while (k + 1 < TOPS.length && cut > BACK[k + 1]! + (k > 1 ? (drift(X, Y, 40, 13 + k) - 0.5) * 12 : 0)) k++
+      // (Torn at the foot as well: the lowest sheet is not the map's own square.)
+      const torn = drift(X, Y, 7, 23) * 4.4 + rnd(X >> 1, Y >> 1, 24) * 1.2 - 1.2
+      let k = !cracked && Math.sqrt(d2) <= torn ? 0 : 1
+      while (k && k + 1 < TOPS.length && cut > BACK[k + 1]! + (k > 1 ? (drift(X, Y, 40, 13 + k) - 0.5) * 12 : 0)) k++
       b[j * PX + i] = Math.min(most, k + 1)
     }
     blocks.set(ty * cols + tx, b)
@@ -142,6 +144,7 @@ export function cutRock(cols: number, rows: number, tile: (x: number, y: number)
       const X = tx * PX + ci
       const Y = ty * PX + cj
       const ply = b[cj * PX + ci]!
+      if (ply < 2) continue
       const [body, light, dark] = TONES[ply - 2]!
       let c = body
       const lower = (r: number) => at(X, Y + r) < ply || at(X - r, Y) < ply || at(X + r, Y) < ply
@@ -179,6 +182,7 @@ export function cutRock(cols: number, rows: number, tile: (x: number, y: number)
     const s = sink(tx, ty)
     // Rectangles of one sheet, rows that begin and end alike together.
     const lay = (ply: number, i0: number, i1: number, j0: number, j1: number) => {
+      if (ply < 2) return
       const y = TOPS[ply - 1]!
       const [xa, xb, za, zb] = [tx + i0 / PX, tx + i1 / PX, ty + j0 / PX, ty + j1 / PX]
       s.quad([xa, y, za], [xa, y, zb], [xb, y, zb], [xb, y, za], [0, 1, 0], [u(ax + i0), v(ay + j0)], [u(ax + i0), v(ay + j1)], [u(ax + i1), v(ay + j1)], [u(ax + i1), v(ay + j0)])

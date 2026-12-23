@@ -853,7 +853,29 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       'objects',
     )
     setTerrainPaint(null)
+    if (kind === 'overworld') paintShores(map)
     showGround()
+  }
+
+  /** Where land meets water it has been torn: a ragged cut edge on the land's own pixels, and the ink line inside it. (A beach has its foam.) */
+  function paintShores(map: MapState): void {
+    const wet = (x: number, y: number) => x >= 0 && y >= 0 && x < cols && y < rows && map.tiles[y * cols + x] === '~'
+    for (let ty = 0; ty < rows; ty++) for (let tx = 0; tx < cols; tx++) {
+      const tier = tiers[ty * cols + tx]
+      if ((tier !== 'grass' && tier !== 'plaza') || map.tiles[ty * cols + tx] === '=') continue
+      const [n, s, w, e] = [wet(tx, ty - 1), wet(tx, ty + 1), wet(tx - 1, ty), wet(tx + 1, ty)]
+      if (!(n || s || w || e)) continue
+      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+        const X = tx * T + x
+        const Y = ty * T + y
+        // (How far this pixel is from the water, each side with its own bites.)
+        const bite = (along: number, k: number) => Math.floor(hash2(along >> 2, k, 61) * 2.2 + hash2(along, k, 62) * 0.9)
+        const d = Math.min(n ? y - bite(X, ty) : 99, s ? T - 1 - y - bite(X, ty + 1) : 99, w ? x - bite(Y, tx + 500) : 99, e ? T - 1 - x - bite(Y, tx + 501) : 99)
+        if (d > 1) continue
+        groundStaticCtx.fillStyle = d < 1 ? '#c8ac98' : '#1a1430'
+        groundStaticCtx.fillRect(X, Y, 1, 1)
+      }
+    }
   }
 
   /** Copy static ground into live `groundCanvas` and upload ONCE per map version. */

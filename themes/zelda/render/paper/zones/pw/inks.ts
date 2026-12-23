@@ -32,7 +32,7 @@ const many = <K extends string>(name: K, n: number, of: (i: number) => Ink) => O
 /** The tape's running light: twelve steps, a comet of four. */
 const COMET = ['#ffe6b0', '#e0a066', '#a86a48', '#7c4a38']
 const COMET_B = ['#f4ffff', '#58f4ff', '#22a8d8', '#1a5a9c']
-/** The static of the hole, dark to light: under the brightness of any ground, for it is far down. */
+/** Static, dark to light (a pane or a tube with nothing on it). */
 const HISS = ['#0c0a18', '#1c1634', '#120f24', '#352b4c', '#18132c', '#5a4c70', '#141026', '#86789a']
 const HISS_B = ['#030410', '#0a1630', '#060c1e', '#164a70', '#081226', '#2488b0', '#060e20', '#7cd8f0']
 
@@ -48,11 +48,11 @@ const TABLE = {
   // ---- The tape.
   tape0: card('#1e1214', { b: '#070818' }), tape1: card('#2c1a1a', { b: '#0b0d24' }), tape2: card('#40261f', { b: '#101434' }), tape3: card('#5e3a2a', { b: '#182050' }), tapeE: line('#8a5c40', { b: '#2468a8', glowB: 0.35 }), tapeD: line('#120a0e', { b: '#03040c' }), tapeW: faint('#b4886a', { b: '#4aa0d0', glowB: 0.3 }),
   ...many('run', 12, i => (i < 4 ? { a: COMET[i]!, glow: [0.55, 0.35, 0.15, 0][i]!, b: COMET_B[i]!, glowB: [1, 0.9, 0.6, 0.3][i]!, bare: 'faint' } : { a: '#5a382a', b: '#122046', bare: 'faint' })),
-  // ---- The hole, and what turns in it.
+  // ---- The dark of a hole, and static.
   pit0: shade('#1a1226', { b: '#05050f' }), pit1: shade('#04020a', { b: '#010105' }), pit2: shade('#2a1c34', { b: '#0a0a20' }),
   ...many('hiss', 8, i => ({ a: HISS[i]!, glow: i === 7 ? 0.35 : i === 5 ? 0.15 : 0, b: HISS_B[i]!, glowB: i === 7 ? 0.6 : i === 5 ? 0.4 : 0.1, bare: 'shade' })),
   /** One lamp that still goes on and off. */
-  blink: lamp('#ff4a5c', 1), eyes: { a: '#1b1634', b: '#071026', bare: 'shade' },
+  blink: lamp('#ff4a5c', 1), eyes: shade('#04020a', { b: '#010105' }),
   // ---- The label.
   lab: card('#efe0c0', { b: '#141340' }), labD: card('#e2d0ae', { b: '#110f38' }), labS: shade('#b89c86', { b: '#0a0926' }), labE: line('#fffaec', { b: '#9c8cff', glowB: 0.6 }),
   rule: faint('#6c9cb4', { b: '#2c6ab0', glowB: 0.4 }), ruleR: faint('#d8606c', { b: '#a03c8c', glowB: 0.4 }), bandA: card('#e8843c', { b: '#6a3828' }), bandB: card('#c83c5c', { b: '#5c2050' }), bandC: card('#5a3c8c', { b: '#2c2474' }),

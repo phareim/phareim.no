@@ -478,12 +478,16 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (c) return c
     c = makeCanvas(64, 64)
     const g = c.getContext('2d')!
-    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-    grad.addColorStop(0, color)
-    grad.addColorStop(0.35, color + 'aa')
-    grad.addColorStop(1, color + '00')
-    g.fillStyle = grad
-    g.fillRect(0, 0, 64, 64)
+    // Three flat steps, with dots from each to the next: light here is printed as all the rest.
+    g.fillStyle = color
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+      const v = 3.3 * (1 - Math.hypot(x - 31.5, y - 31.5) / 32) ** 1.3
+      const dot = ((((x ^ y) & 1) * 4 + (y & 1) * 2 + (((x ^ y) >> 1) & 1) + 0.5) / 8) * 0.6 + 0.4
+      const n = Math.floor(v) + (v % 1 > dot ? 1 : 0)
+      if (v <= 0 || !n) continue
+      g.globalAlpha = n / 4
+      g.fillRect(x, y, 1, 1)
+    }
     glowCache.set(color, c)
     return c
   }
@@ -1921,22 +1925,21 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       screen.globalAlpha = 1
       screen.imageSmoothingEnabled = false
     }
-    // Neon bloom: glows gathered at logical resolution, then one smooth
-    // upscale added onto the screen (cheap on phones, soft on big screens).
+    // Neon bloom: glows gathered at logical resolution, then one upscale
+    // added onto the screen, its pixels kept (cheap on phones).
     if (fade < 1 && finish.bloom > 0) {
       bg.globalCompositeOperation = 'source-over'
       bg.clearRect(0, 0, vw, vh)
       bg.globalCompositeOperation = 'lighter'
+      bg.imageSmoothingEnabled = false
       glows(bg)
       bg.globalAlpha = 1
       screen.globalCompositeOperation = 'lighter'
-      screen.imageSmoothingEnabled = true
       // More than the classic amount is the same glow laid on again.
       for (let b = finish.bloom; b > 0; b -= 1) {
         screen.globalAlpha = (1 - fade) * Math.min(1, b)
         screen.drawImage(bloom, 0, 0, vw, vh, ox, oy, vw * scale, vh * scale)
       }
-      screen.imageSmoothingEnabled = false
       screen.globalAlpha = 1
       screen.globalCompositeOperation = 'source-over'
     }

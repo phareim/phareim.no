@@ -234,52 +234,25 @@ export function typing(set: RoomSet) {
 }
 
 /**
- * Strips of parcel tape on `p`, each from (x0, y0) to (x1, y1), `w` wide: half clear, so what is behind comes through
- * (`under`, whose own corner lies at (dx, dy) of `p`), and darker where two lie over each other; a gloss along the length,
- * wrinkles, bubbles under it, and at both ends the teeth it was torn off on.
+ * Strips of parcel tape on `p`, each from (x0, y0) to (x1, y1), `w` wide, one over the other: plain card, as solid as
+ * all the rest, with an ink line and a cream edge round it, a gloss along its length, a wrinkle or two, and at both ends
+ * the teeth it was torn off on.
  */
-function parcelTape(p: Pix, under: Pix, dx: number, dy: number, strips: ReadonlyArray<readonly [number, number, number, number, number]>) {
-  const top = p.g.getImageData(0, 0, p.w, p.h).data
-  const back = under.g.getImageData(0, 0, under.w, under.h).data
-  const laid = new Uint8Array(p.w * p.h)
+function parcelTape(p: Pix, strips: ReadonlyArray<readonly [number, number, number, number, number]>) {
   strips.forEach(([x0, y0, x1, y1, w], n) => {
     const len = Math.hypot(x1 - x0, y1 - y0)
     const [ux, uy] = [(x1 - x0) / len, (y1 - y0) / len]
-    for (let y = Math.max(0, Math.floor(Math.min(y0, y1) - w)); y < Math.min(p.h, Math.max(y0, y1) + w); y++) for (let x = Math.floor(Math.min(x0, x1) - w); x < Math.max(x0, x1) + w; x++) {
-      if (x < 0 || x >= p.w) continue
+    for (let y = Math.max(0, Math.floor(Math.min(y0, y1) - w)); y < Math.min(p.h, Math.max(y0, y1) + w); y++) for (let x = Math.max(0, Math.floor(Math.min(x0, x1) - w)); x < Math.min(p.w, Math.max(x0, x1) + w); x++) {
       const a = (x - x0) * ux + (y - y0) * uy
       const v = (y - y0) * ux - (x - x0) * uy + w / 2
-      const tooth = Math.abs(((v + 40) % 4) - 2)
-      if (v < 0 || v >= w || a < tooth || a > len - tooth) continue
-      const i = (y * p.w + x) * 4
-      let c: string
-      if (top[i + 3]! > 127) c = mix(hexAt(top, i), '#9a6238', 0.72)
-      else {
-        const [sx, sy] = [x - dx, y - dy]
-        c = sx >= 0 && sy >= 0 && sx < under.w && sy < under.h ? mix(hexAt(back, (sy * under.w + sx) * 4), '#8a4c2c', 0.5) : '#7a4630'
-      }
-      const over = laid[y * p.w + x]!++
-      if (over) c = mix(c, '#3a1a14', 0.36 * over)
-      // Gloss: a clean streak, with a break in it wherever the tape has wrinkled.
-      const wrinkle = hash(Math.floor((a + v * 0.7) / 7), n, 61) > 0.78 && Math.floor(a + v * 0.7) % 7 < 2
-      if (wrinkle) c = Math.floor(a + v * 0.7) % 7 ? mix(c, '#3a1a14', 0.4) : mix(c, '#ffe4b0', 0.5)
-      else if (v > w * 0.22 && v < w * 0.22 + 2.2) c = mix(c, '#ffe8c0', over ? 0.25 : 0.5)
-      else if (v < 1) c = mix(c, '#ffd8a0', 0.45)
-      else if (v >= w - 1) c = mix(c, '#2a1210', 0.5)
-      if (a < tooth + 1 || a > len - tooth - 1) c = mix(c, '#ffe8c0', 0.4)
-      p.r(c, x, y)
-    }
-    // Air it was laid over: a pale rim, and clearer inside.
-    for (let k = 0; k < 6; k++) {
-      const a = 12 + hash(k, n, 62) * (len - 24)
-      const v = (hash(k, n, 63) - 0.4) * w * 0.5
-      const [bx, by] = [x0 + ux * a - uy * v, y0 + uy * a + ux * v]
-      const r = 1 + hash(k, n, 64) * 1.4
-      p.r('#ffd8a0', bx - r, by - r, r * 2, 1).r('#6a3420', bx - r, by + r, r * 2, 1)
+      const tooth = Math.abs(((v + 40) % 6) - 3)
+      const e = Math.min(v, w - v, a - tooth, len - tooth - a)
+      if (e < 0) continue
+      const fold = hash(Math.floor((a + v * 0.7) / 9), n, 61) > 0.86 && Math.floor(a + v * 0.7) % 9 < 1
+      p.r(e < 1.2 ? '#f0dcbc' : e < 2.4 ? '#241019' : fold ? '#6a3a28' : v > w * 0.3 && v < w * 0.3 + 1.5 ? '#e0a868' : v > w * 0.72 ? (dither(x, y, 0.5) ? '#7e4a30' : '#96603a') : '#a87044', x, y)
     }
   })
 }
-const hexAt = (d: Uint8ClampedArray, i: number) => `#${[0, 1, 2].map(k => d[i + k]!.toString(16).padStart(2, '0')).join('')}`
 
 /** THE TORN CORNER: the hole he came in by, and the tape somebody put across it. */
 export function corner(set: RoomSet) {
@@ -314,21 +287,21 @@ export function corner(set: RoomSet) {
     if (hash(y, 1) > 0.75) sheet.r('#f6efe2', l, y, 3, 1)
     if (hash(y, 2) > 0.75) sheet.r('#f6efe2', r - 3, y, 3, 1)
   }
-  // Parcel tape across it, by somebody whose hands shook: five goes at it, two of them in the wrong place, and the
-  // dusk comes through every one. (The sky's card lies this far behind the sheet, as the eye has it.)
-  parcelTape(sheet, sky, 105, 1, [[112, 63, 236, 31, 13], [106, 27, 232, 58, 13], [128, 47, 226, 40, 13], [96, 66, 150, 77, 11], [204, 16, 240, 27, 11]])
+  // Parcel tape across it, by somebody whose hands shook: three goes at it, one of them in the wrong place.
+  parcelTape(sheet, [[196, 13, 240, 26, 14], [106, 27, 234, 60, 16], [104, 62, 236, 32, 16]])
   set.hang(sheet, 2, { rim: '#c4a4ae' })
   // The end that has let go curls down off it, and stirs in the draught.
   const curl = new Pix(22, 30)
   for (let y = 0; y < 30; y++) {
     const u = y / 29
     const w = Math.round(13 - u * 3 - Math.sin(u * Math.PI) * 2)
-    const x = Math.round(3 + Math.sin(u * 2.6) * 5)
+    const x = Math.round(2 + Math.sin(u * 2.6) * 5)
     // (Its back is the dull side; where it turns over, the gum.)
     const c = u < 0.55 ? mix('#a86a3c', '#6a3e28', u * 1.4) : mix('#c89a68', '#8a6244', (u - 0.55) * 2)
-    curl.r(c, x, y, w, 1).r(u < 0.55 ? '#f0c890' : '#e8d0a4', x + 2, y, u < 0.55 ? 2 : 1, 1).r('#4a2a1c', x + w - 1, y)
+    // (Cut out like everything else: ink inside a cream edge.)
+    curl.r('#dfd3bc', x - 2, y, w + 4, 1).r('#150d2a', x - 1, y, w + 2, 1).r(c, x, y, w, 1).r(u < 0.55 ? '#f0c890' : '#e8d0a4', x + 2, y, u < 0.55 ? 2 : 1, 1).r('#4a2a1c', x + w - 1, y)
     if (y === 16) curl.r('#4a2a1c', x, y, w, 1)
-    if (y > 27) for (let i = 0; i < w; i++) if ((i + (y === 29 ? 1 : 0)) % 3) curl.cut(x + i, y)
+    if (y > 27) for (let i = -2; i < w + 2; i++) if ((i + (y === 29 ? 1 : 0)) % 3) curl.cut(x + i, y)
   }
   stage.card(curl, { x: 6.35, y: 0.95, z: 1.04, lean: 0.36, sway: 2.4, phase: 1 })
   // Then: the corner is whole, and only pencilled where it is to be broken. Two hands are at it.

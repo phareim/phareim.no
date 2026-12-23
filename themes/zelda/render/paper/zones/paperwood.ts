@@ -1,7 +1,7 @@
 /**
  * The Paperwood in the paper engine, and the Bindery's one room. All of it is drawn in the wood's own inks
  * (`pw/inks.ts`) and nothing here is used anywhere else: the ground (`pw/ground.ts`), the landmarks (`pw/wood.ts`),
- * what is under the pane (`pw/window.ts`), the snapped tape (`pw/tapes.ts`) and the Bindery (`pw/bindery.ts`).
+ * what is under the pane (`pw/window.ts`), and the Bindery (`pw/bindery.ts`).
  *
  * Whatever stands, stands on tiles nobody can walk on, and opens round the hero when he goes behind it.
  */
@@ -14,7 +14,6 @@ import { buildHouse } from './pw/house'
 import { readRoom } from './pw/room'
 import { mountPw } from './pw/stage'
 import { mountShell } from './pw/shell'
-import { buildTapes } from './pw/tapes'
 import { buildWindow, UNDER } from './pw/window'
 import { buildLandmarks } from './pw/wood'
 import type { ZoneBuildContext, ZonePropModule } from './types'
@@ -26,7 +25,6 @@ function buildWood(ctx: ZoneBuildContext) {
   const wood = buildLandmarks(ctx, cards, ground)
   buildHouse(ctx, cards)
   buildWindow(cards)
-  buildTapes(cards)
   const { meshes } = mountPw(ctx, cards, ground)
   mountShell(ctx)
   const under = meshes.get(UNDER)!
