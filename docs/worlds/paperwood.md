@@ -412,10 +412,12 @@ How the wood and the Bindery are drawn (`themes/zelda/render/paper/zones/pw/`; t
   in the picture together.
 - **THE TWO REELS** have their six teeth standing in the glade. The left is empty and has a house in it, made of books;
   the right is wound with tape, and at its south it has come off in heaps.
-- **The tape road** is brown-black with grooves, a highlight at its rim and a light running along it. Slack tape lies in
-  folds and is dull; when a spool draws it tight it is a flat band with the light on it. Torn ends hang over the gap. Where
+- **The tape road** is brown-black with grooves, a highlight at its rim and a light running along it. Slack tape hangs
+  limp from both banks of its gap, dull, and is lost in the dark; when a spool draws it tight it is a straight flat band with
+  the light on it and a bright edge either side. Where
   the road is wide it is several ribbons side by side, with one broad sheen that moves as one goes by, and a splice here
-  and there. A hole in the road is torn through the sheets the Spine is made of: leaves, cardboard, tissue, tape, the dark.
+  and there. A hole in the road is a drop like every other (`render/drop.ts`, `docs/games/neon-shrine.md`): torn
+  through the plies, and then the dark. THE HEADS' has static at the bottom of it, dim and well in from the edge.
 - **The edge of the map** in the south is the last sheet's torn edge, and under it is the shell of the cassette, screws and all
   (`pw/shell.ts`).
 - **THE BINDERY** is two rooms on one floor plan. Now: a house that is itself a book, a wall of spines with a line on
