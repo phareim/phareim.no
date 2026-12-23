@@ -50,7 +50,7 @@ import { bladeHeading } from './bladeAngles'
 import { queueWildlife } from './wildlife'
 import { queueLife } from './life'
 import { treeNow } from './tree'
-import { drawStairPush, paintSide, sideScale, type SideKit } from './side'
+import { drawStairPush, paintSide, sideScale, sideWindow, type SideKit } from './side'
 import { ensureSideActors, scale2x, sideBladePic, sideFolkPic, sideHeroPic } from './sideActors'
 import { paintContactShadow2x } from './sideArt'
 import { isEngineId, resolveParams, type EngineId, type ParamValues } from '../viewParams'
@@ -2215,7 +2215,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** Cover the world outside the current dungeon room. */
   function classicRooms(g: G, s: GameState, pic: Picture, color: string) {
     if (!roomed(mapInfo(world, s.map.id).def.kind) || s.scroll) return
-    const z = s.zone
+    const z = sideWindow(s, vh) ?? s.zone
     g.fillStyle = color
     const zx = z.x * T - pic.cx
     const zw = z.w * T
@@ -2230,7 +2230,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const { cx, cy, lights } = pic
     const clipRoom = roomed(mapInfo(world, s.map.id).def.kind) && !s.scroll
     if (clipRoom) {
-      const z = s.zone
+      const z = sideWindow(s, vh) ?? s.zone
       const zx = z.x * T - cx
       const zw = z.w * T
       const zy = z.y * T - cy
