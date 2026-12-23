@@ -13,7 +13,7 @@
  */
 import * as THREE from 'three'
 import { createPaperSurfaceMaterial, PAPER_UNIFORMS } from '../../paperShader'
-import { PW_INKS, PW_ROWS } from './inks'
+import { I, PW_INKS, PW_ROWS } from './inks'
 
 const DOTS = /* glsl */ `
 float pwDots(vec2 t) {
@@ -101,10 +101,10 @@ export function createPwMaterials(palette: Uint8Array, atlas: { ink: Uint8Array;
     return m
   }
 
-  const groundMat = lit(createPaperSurfaceMaterial({ map: ground?.canvas ?? null, fibreScale: 2.8, fibreStrength: 0.8, cutEdge: 0.12, foldCrease: 0.12, crtEmissive: 0.5 }), `pw-ground-v2-${ground?.two ? 2 : 1}`, (shader) => {
+  const groundMat = lit(createPaperSurfaceMaterial({ map: ground?.canvas ?? null, fibreScale: 2.8, fibreStrength: 0.8, cutEdge: 0.12, foldCrease: 0.12, crtEmissive: 0.5 }), `pw-ground-v3-${ground?.two ? 2 : 1}`, (shader) => {
     shader.uniforms.uPwFloor = { value: floor }
     shader.vertexShader = `varying vec3 vPwAt;\n${shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvPwAt = (modelMatrix * vec4(transformed, 1.0)).xyz;')}`
-    shader.fragmentShader = `#define PW_SIDES ${ground?.two ? 2 : 1}\nuniform highp sampler2D uPwFloor;\nuniform sampler2D uPwPalette;\nvarying vec3 vPwAt;\n${DOTS}${shader.fragmentShader
+    shader.fragmentShader = `#define PW_SIDES ${ground?.two ? 2 : 1}\n#define PW_TAPE ${I.tape0}\nuniform highp sampler2D uPwFloor;\nuniform sampler2D uPwPalette;\nvarying vec3 vPwAt;\n${DOTS}${shader.fragmentShader
       .replace('#include <map_fragment>', /* glsl */ `
 ivec2 pwSize = textureSize(uPwFloor, 0) / ivec2(1, PW_SIDES);
 ivec2 pwPx = clamp(ivec2(floor(vPwAt.xz * 16.0)), ivec2(0), pwSize - 1);
@@ -115,6 +115,16 @@ vec2 pwTexel = vec2(pwPx);
 if (PW_SIDES > 1 && uSideBMix > pwDots(pwTexel) * 0.98 + 0.01) pwInk = int(texelFetch(uPwFloor, pwPx + ivec2(0, pwSize.y), 0).r * 255.0 + 0.5);
 float pwTint = 1.0;
 ${COLOUR}
+// Tape shines: one broad band of the evening over all of it that lies in sight, violet to cyan, going with whoever looks.
+if (pwInk >= PW_TAPE && pwInk < PW_TAPE + 4 && !pwBare) {
+  vec2 pwTo = (pwTexel + 0.5) / 16.0 - cameraPosition.xz;
+  float pwBand = pwTo.x * 0.8 + pwTo.y * 0.6 + 6.4;
+  float pwLit = floor(max(0.0, 1.0 - abs(pwBand) / 3.4) * 3.2 + pwDots(pwTexel)) / 3.0;
+  float pwInkLit = 0.35 + 0.3 * float(pwInk - PW_TAPE);
+  vec3 pwHue = mix(vec3(0.30, 0.10, 0.52), vec3(0.06, 0.42, 0.55), step(pwDots(pwTexel + 1.0), smoothstep(-2.4, 2.4, pwBand)));
+  diffuseColor.rgb += pwHue * pwLit * pwInkLit * 0.8;
+  pwGlow += pwHue * pwLit * pwInkLit * 0.22;
+}
 vec4 pwLaid = texelFetch(map, ivec2(pwPx.x, pwSize.y - 1 - pwPx.y), 0);
 vec3 pwWas = texelFetch(uPwPalette, ivec2(pwRaw & 127, pwBare ? 2 : 5), 0).rgb;
 if (pwLaid.a > 0.5 && any(greaterThan(abs(pwLaid.rgb - pwWas), vec3(0.012)))) { diffuseColor.rgb = pwLaid.rgb; pwGlow = pwLaid.rgb * 0.35; }

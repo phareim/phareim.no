@@ -10,6 +10,7 @@
  * Pure and deterministic, a rectangle of tiles at a time (`paint`): the far ones can wait (`index.ts`).
  */
 import { rnd } from '../../forestSheets'
+import { underHeads } from '../../../looks/paper'
 import { BARE, I } from './inks'
 import { writing } from './lettering'
 
@@ -43,6 +44,9 @@ function drift(x: number, y: number, size: number, salt: number): number {
 const enum K { Wood, L0, L1, L2, L3, Hub, Steel, Label, Tape, Bridge, Tab, Strip, Pit, Hiss, Pane, Slack }
 /** How high each kind lies (what casts a shade on what). */
 const RANK = [0, 0, 1, 2, 3, 4, 4, 4, 5, 5, 4, 5, -1, -1, -1, -1]
+
+/** How wide a length of tape is where several lie side by side, px. */
+const LANE = 32
 
 /** The hub of a reel: its middle and its rim, in tiles. */
 export const HUBS = [{ x: 26.5, y: 30, r: 8.3 }, { x: 70.5, y: 29.2, r: 5.4 }] as const
@@ -235,7 +239,7 @@ export function readGround(input: GroundInput): Ground {
     const ti = ty * cols + tx
     const t = tiles[ti]!
     if (t === '~') return K.Pane
-    if (t === 'O') return slack.has(ti) ? K.Slack : tx >= 42 && tx <= 53 && ty >= 46 && ty <= 51 ? K.Hiss : K.Pit
+    if (t === 'O') return underHeads(tx, ty) ? slack.has(ti) ? K.Pit : K.Hiss : K.Slack
     if (t === 'T') return K.Wood
     if (t === '=') return K.Bridge
     if (sample(road, x, y) > 0.47) return K.Tape
@@ -274,9 +278,23 @@ export function readGround(input: GroundInput): Ground {
   function tape(x: number, y: number): number {
     const m = sample(road, x, y)
     if (m < 0.5) return I.tapeE
-    const e = sample(side, x, y)
+    const far = sample(side, x, y)
     const s = sample(along, x, y)
-    if (e < 3) return I.tapeD
+    // Where it lies wide it is several lengths side by side, each a little over the next, with the dark between.
+    // (The outermost follows the bank; under it the rest run straight, the way the tape is going there.)
+    let lane = 0
+    let e = far
+    if (far >= LANE) {
+      if (far < LANE + 1.6) return far < LANE + 0.8 ? I.tapeE : I.tapeD
+      const v = x > 78 * PX ? (x - y) * 0.71 : x < 20 * PX ? (x + y) * 0.71 : x
+      lane = Math.floor(v / LANE)
+      e = v - lane * LANE
+      if (e < 2) return e < 1 ? I.tapeD : I.tapeE
+    } else if (e < 3) return I.tapeD
+    // Every ten tiles or so it has been cut and put together again: white leader, or a tick of somebody's pencil.
+    const cut = Math.floor(s / 164 + lane * 0.37)
+    const on = s + lane * 60.7 - cut * 164 - 40 - rnd(cut, lane, 84) * 60 + e * 0.5
+    if (rnd(cut, lane, 85) < 0.62) { if (on > 0 && on < 11) return on < 1 || on > 10 ? I.tapeD : on < 2 ? I.torn : e % 9 < 1 ? I.tornS : I.labD } else if (on > 0 && on < 12 && e > 8 && e < 24 - (Math.floor(on / 4) % 2) * 6 && Math.floor(on) % 4 === 0) return I.tapeW
     // The line of light, near either edge.
     if (e >= 6 && e < 7.6) return I.run0 + (Math.floor(s / 7) % 12 + 12) % 12
     // Creases, where it has been folded and pulled straight again.
@@ -394,10 +412,114 @@ export function readGround(input: GroundInput): Ground {
     return die(x >> 3, n, 121) > 0.72 ? I.g2d : die(n, 3, 122) > 0.5 ? I.g2 : I.g1
   }
 
+  /** How deep one looks at (x, y) of a hole, px: at the far wall straight, at the side walls foreshortened. */
+  function down(x: number, y: number, tiles: readonly string[]): number {
+    const tx = x >> 4
+    const ty = y >> 4
+    let d = 99
+    for (let oy = -3; oy <= 0; oy++) for (let ox = -2; ox <= 2; ox++) {
+      const qx = tx + ox
+      const qy = ty + oy
+      if (tiles[qy * cols + qx] === 'O' || tiles[qy * cols + qx] === undefined) continue
+      const dx = ox < 0 ? x - (qx * PX + 15) : ox > 0 ? qx * PX - x : 0
+      const dy = oy < 0 ? y - (qy * PX + 15) : 0
+      d = Math.min(d, Math.max(dx * 1.6, dy))
+    }
+    // Torn, not cut: in long bites, and rough along them.
+    return d + 1 + (drift(x, y, 17, 141) - 0.5) * 13
+  }
+
+  /** A hole: the sheets the wood is laid on, one by one, as the Spine has them, and then nothing. */
+  function sheets(x: number, y: number, tiles: readonly string[]): number {
+    // The near lip hides the rest of its own wall.
+    if (tiles[((y + 4) >> 4) * cols + (x >> 4)] !== 'O') {
+      const e = 15 - (y & 15) + (drift(x, 0, 7, 143) - 0.5) * 3
+      if (e < 2) return I.torn
+      if (e < 3.2) return I.tornS
+    }
+    const d = down(x, y, tiles)
+    const lip = d + (drift(x, y, 4, 142) - 0.5) * 3
+    // (Not torn right up to here: what is round it goes on a little way.)
+    if (lip < 0) return sample(road, x, y) > 0.24 ? I.tape1 : lip < -1.5 ? I.g1 : I.g1d
+    if (lip < 2) return I.torn
+    if (d < 3) return I.tornS
+    // Leaves, pressed flat.
+    if (d < 11) {
+      if (d < 4) return I.tapeD
+      if (d > 10) return I.pit1
+      const k = drift(x, y + d, 7, 144)
+      return k > 0.62 ? I.lf1 : k < 0.32 ? I.lf2 : d < 5 ? I.g2e : I.lf0
+    }
+    // Board, its flutes seen end on.
+    if (d < 22) {
+      if (d < 12 || (d > 19 && d < 20)) return I.bd1
+      if (d > 21) return I.pit1
+      return Math.hypot(((x + (y >> 3) * 2) % 8) - 3.5, (d - 15.8) * 1.15) < 2.7 ? I.tapeD : I.bd0
+    }
+    // Tissue, with a lamp somewhere behind it.
+    if (d < 32) {
+      if (d > 31) return I.pit1
+      const k = drift(x, y, 26, 145) * 2.4 - 0.5 + (Math.abs((x % 9) - 4) < 1.5 ? 0.3 : 0) + dots(x, y) * 0.8
+      return d < 23 ? I.ts1 : k > 1.5 ? I.ts2 : k > 0.75 ? I.ts1 : I.ts0
+    }
+    // Tape, wound.
+    if (d < 41) return Math.floor(d) % 3 === 0 ? I.tapeD : d > 38 ? I.tape0 : drift(x, y, 20, 146) > 0.62 ? I.tapeW : I.tape3
+    const lamp = die(x >> 1, y >> 1, 147)
+    return lamp > 0.985 && (x >> 1) % 3 === 0 ? I.gleam : I.pit1
+  }
+
   function pit(x: number, y: number, tiles: readonly string[]): number {
     const above = tiles[((y >> 4) - 1) * cols + (x >> 4)]
     const k = (above === 'O' ? 1 : (y & 15) / 15) + drift(x, y, 34, 101) * 0.5 + dots(x, y) * 0.4 - 0.4
     return k < 0.5 ? I.pit1 : k > 1.15 ? I.pit2 : I.pit0
+  }
+
+  const PANE = { x: 40 * PX, y: Math.floor(first.indexOf('~') / cols) * PX }
+  /** The wood's one mirror: how the wood over it hangs in it from its far edge, and the evening sky under that. */
+  function mirror(x: number, y: number): number {
+    // She stands at the edge, upside down as the rest, and looks in. There is nobody at the edge.
+    const hx = x - 131
+    const hy = 34 - y
+    const her = HER[hy]?.[hx]
+    if (her && her !== '.') return her === 'P' ? I.mirP : I.mirH
+    // Crowns, their tips to the south: the near rank short and dark with the wood's own green, the far one long and warm.
+    for (const rank of RANKS) {
+      const n = Math.floor(x / rank.step)
+      for (let i = n - 1; i <= n + 1; i++) {
+        const cx = (i + 0.3 + die(i, 3, rank.salt) * 0.5) * rank.step
+        if (Math.abs(cx - 141) < (rank.near ? 24 : 27)) continue
+        const len = rank.long * (0.62 + die(i, 5, rank.salt) * 0.55)
+        const t = y / len
+        if (t >= 1.02) continue
+        const pine = die(i, 7, rank.salt) > 0.5
+        const wide = rank.step * (0.42 + die(i, 9, rank.salt) * 0.2)
+        const half = t < 0.26 ? 1.6 : pine ? wide * (1.08 - t) * (0.76 + ((y * 0.17 + i * 0.4) % 1) * 0.36) : wide * Math.sqrt(Math.max(0, 1 - ((t - 0.64) / 0.38) ** 2)) * (0.9 + 0.13 * Math.abs(Math.sin(y * 0.22 + i)))
+        const e = half - Math.abs(x - cx)
+        if (e < 0) continue
+        if (e < 1.3 && t > 0.26) return rank.edge
+        // (Leaves in sheets: each a half-round, its rim catching a little of the west.)
+        const row = Math.floor(y / 7)
+        const bx = ((x + row * 5 + i * 3) % 11) - 5.5
+        const rim = Math.abs(Math.hypot(bx, y - row * 7) - 5.6) < 0.6
+        return rim && drift(x, y, 13, rank.salt) > 0.42 ? (x > cx && t > 0.5 ? rank.edge : rank.light) : rank.body
+      }
+    }
+    // The sky, dusk at the trees and night overhead, which is here at one's feet; two long clouds torn from paper.
+    for (const [cy, h, x0, x1, salt] of CLOUDS) {
+      const k = (x - x0) / (x1 - x0)
+      if (k <= 0 || k >= 1) continue
+      const top = cy + (drift(x, 0, 9, salt) - 0.5) * 3
+      const low = cy + Math.sin(k * Math.PI) * h * (0.55 + drift(x, 7, 17, salt) * 0.9)
+      if (y >= top && y < low) return y < top + 1.2 ? I.mirW : low - y < 2 ? I.mir3 : drift(x, y, 12, salt) + dots(x, y) * 0.5 > 0.95 ? I.mir5 : I.mir4
+    }
+    // Across it, high up, a length of tape somebody let go of.
+    const line = 140 + Math.sin(x / 31) * 13 - x * 0.12
+    const v = y - line
+    if (v >= 0 && v < 11) return v < 1 || v >= 10 ? I.mirE : v >= 3 && v < 4.4 ? I.mrun0 + (Math.floor(x / 6) % 8) : (Math.floor(v) & 3) === 2 ? I.mirH : I.mirK
+    if (die(x, y, 149) > 0.9965 && y > 100) return die(y, x, 150) > 0.7 ? I.mirS : I.mirW
+    const q = Math.max(0, Math.min(5.99, 6.3 - y / 24 + (drift(x, y, 60, 151) - 0.5) * 0.9))
+    const s = Math.floor(q) + (q - Math.floor(q) > dots(x, y) ? 1 : 0)
+    return I.mir0 + s
   }
 
   function pane(x: number, y: number, tiles: readonly string[]): number {
@@ -411,11 +533,10 @@ export function readGround(input: GroundInput): Ground {
       const k = (x - 40 * PX) % 32
       if (k < 2 && fy < ((x - 40 * PX) % 64 < 32 ? 12 : 7)) return I.paneT
     }
-    // Two broad gleams across it, set in dots, and a hair of light beside each.
+    // It is glass: a hair of light across it, twice, with a break in each.
     const u = (x + y * 0.62 - 40 * PX) % 236
-    if (u > 62 && u < 64) return I.gleam
-    if ((u > 70 && u < 98) || (u > 106 && u < 114)) return dots(x, y) < 0.55 ? I.paneL : I.pane
-    return drift(x, y, 50, 105) + dots(x, y) * 0.5 > 1.0 ? I.paneD : I.pane
+    if (u > 62 && u < 63.2 && drift(x, y, 24, 105) > 0.38) return I.gleam
+    return mirror(x - PANE.x, y - PANE.y)
   }
 
   function paint(tiles: readonly string[], x0: number, y0: number, x1: number, y1: number): void {
@@ -441,7 +562,8 @@ export function readGround(input: GroundInput): Ground {
         let c: number
         if (k === K.Pane) c = pane(X, Y, tiles)
         else if (k === K.Hiss) c = hiss(X, Y, tiles)
-        else if (k === K.Pit || k === K.Slack) c = pit(X, Y, tiles)
+        else if (k === K.Slack) c = sheets(X, Y, tiles)
+        else if (k === K.Pit) c = pit(X, Y, tiles)
         else {
           const r = h8[o]!
           const lit = lower(h8, kinds, o - 1, r) || lower(h8, kinds, o - kw, r)
@@ -534,6 +656,44 @@ export function readGround(input: GroundInput): Ground {
   const on = (x: number, y: number) => { const k = kindAt(first, x * PX, y * PX); return k === K.Label ? 'label' : k === K.Steel ? 'steel' : k === K.Tape ? 'tape' : k === K.Hub ? 'hub' : 'paper' }
   return { w, h, ink, on, paint }
 }
+
+/** The two ranks of crowns in the pane. */
+const RANKS = [
+  { step: 27, long: 46, salt: 153, near: true, body: I.mirT, light: I.mirU, edge: I.mirF },
+  { step: 37, long: 88, salt: 157, near: false, body: I.mirV, light: I.mir2, edge: I.mirE },
+] as const
+/** (Where, how thick, from, to, a number), px of the pane. */
+const CLOUDS = [[101, 11, 16, 118, 161], [118, 8, 150, 214, 163]] as const
+/** Somebody with a blade longer than she is over her shoulder; `P` is what light there is on her. (Her feet are the last row.) */
+const HER = [
+  'P..................',
+  '.P.................',
+  '..P................',
+  '...P...............',
+  '....P....HHHH......',
+  '.....P..HHHHHP.....',
+  '......P.HHHHHHP....',
+  '.......PHHHHHP.....',
+  '........PHHHHP.....',
+  '........HPHHP......',
+  '......HHHHPHHHP....',
+  '.....HHHHHHPHHHP...',
+  '.....HHHHHHHPHHP...',
+  '.....HH.HHHHHPHP...',
+  '.....HH.HHHHPHP....',
+  '........HHHHHP.....',
+  '........HHHHHP.....',
+  '.......HHHHHHHP....',
+  '.......HHHHHHHP....',
+  '......HHHHHHHHHP...',
+  '......HHHHHHHHHP...',
+  '......HHHHHHHHHHP..',
+  '.....HHHHHHHHHHHP..',
+  '.......HHP..HHP....',
+  '.......HHP..HHP....',
+  '.......HHP..HHP....',
+  '......HHHP..HHHP...',
+] as const
 
 /** Strips of brown tape: middle, turn, half its length, half its width; tiles. The hole keeps a corner open. */
 const STRIPS = [[16.9, 1.35, -0.16, 2.5, 0.42], [15.1, 2.9, 0.32, 1.5, 0.42], [17.9, 3.1, -0.5, 1.6, 0.42]] as const

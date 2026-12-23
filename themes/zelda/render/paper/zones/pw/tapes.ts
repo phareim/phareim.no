@@ -1,5 +1,5 @@
 /**
- * The slack tapes: where `MapDef.tapes` are not taut the tape lies in the pit in folds, let go of at both banks. (Taut,
+ * The slack tapes: where `MapDef.tapes` are not taut the tape lies over the hole in folds, let go of at both banks. (Taut,
  * it is the road: `ground.ts`.) One mesh a tape, there while it is slack. And where the left run snapped, two torn ends.
  */
 import type * as THREE from 'three'
@@ -54,7 +54,7 @@ export function buildTapes(ctx: ZoneBuildContext, cards: Cards): TapeStage {
       return {
         x: mid(Math.floor(z)) + Math.sin(k * 7 + n * 2) * 0.24 * in1,
         z: z + fold * 0.1 * in1,
-        y: 0.07 - in1 * (0.3 - Math.max(0, fold) * 0.26),
+        y: 0.07 + in1 * (Math.max(0, fold) * 0.24 - 0.02),
         roll: Math.sin(k * 9 + n) * 0.22 * in1,
         wide: wide * (1 - 0.12 * in1 * rnd(i, n, 421)),
       }

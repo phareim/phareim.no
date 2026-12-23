@@ -1,5 +1,8 @@
 import type { Look } from './base'
 
+/** The hole under THE HEADS, tiles: the one in the wood that is steel all round, and sunk. */
+export const underHeads = (tx: number, ty: number) => tx >= 42 && tx <= 53 && ty >= 46 && ty <= 51
+
 /**
  * The Paperwood (`look: 'paper'`), and the Bindery's one room: warm stock, manila and cardboard under a held dusk, the
  * road through it brown tape. The paper view draws both maps' ground and landmarks in inks of their own
@@ -22,4 +25,5 @@ export const PAPER: Look = {
   hills: { back: '#7a5a72', front: '#4c3a58' },
   key: { color: '#ffc890', k: 0.35 },
   fireflies: 0.6,
+  drawnHole: (tx, ty) => !underHeads(tx, ty),
 }

@@ -64,6 +64,8 @@ export interface Look {
   paint?(g: CanvasRenderingContext2D, pass: 'base' | 'objects', t: TileChar, px: number, py: number, tx: number, ty: number, at: (dx: number, dy: number) => TileChar): boolean
   /** Tiles that the look's own zone (`../paper/zones/`) stands up: the engine raises neither a wall nor a card there. */
   zone?(t: TileChar, tx: number, ty: number): boolean
+  /** A hole (`O`) the look's own ground draws, torn edge and depth and all: the engine does not sink it. */
+  drawnHole?(tx: number, ty: number): boolean
   /** The colour of the lamp on a tile. */
   lamp?(tx: number, ty: number): string
 }
