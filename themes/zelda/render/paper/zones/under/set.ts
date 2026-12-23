@@ -118,21 +118,6 @@ export function pool(p: Pix, c: string, x: number, y: number, rx: number, ry: nu
   }
 }
 
-/** Taped down: a strip of brown tape with torn ends, `turn` in px of slant along its length. */
-export function strip(p: Pix, x: number, y: number, len: number, w: number, slant: number, o: { c?: string; hi?: string; lo?: string } = {}) {
-  const c = o.c ?? '#7a4e34'
-  for (let i = 0; i < len; i++) {
-    const y0 = Math.round(y + (slant * i) / len)
-    const ragged = i < 2 || i >= len - 2 ? Math.round(hash(i, y, 5) * 2) : 0
-    if (i === 0 && hash(x, y, 1) > 0.5) continue
-    p.r(c, x + i, y0 + ragged, 1, w - ragged * 2)
-    p.r(o.hi ?? '#c08a5c', x + i, y0 + ragged)
-    p.r(o.lo ?? '#4a2c22', x + i, y0 + w - 1 - ragged)
-    if (hash(i >> 1, y, 9) > 0.8) p.r(o.lo ?? '#4a2c22', x + i, y0 + 2 + Math.floor(hash(i, y, 11) * Math.max(1, w - 4)), 1, 2)
-  }
-  p.r('#e0b080', x + len * 0.2, y + slant * 0.2 + 2, len * 0.3, 1)
-}
-
 /** Somebody from the shoulders up, about 13 by 14, standing on (x, y): one of eight sorts of person. */
 export function bust(p: Pix, x: number, y: number, kind: number, c: string, eye: string | null, look = 0, rim?: string) {
   const w = [11, 13, 9, 12, 11, 13, 11, 12][kind]!

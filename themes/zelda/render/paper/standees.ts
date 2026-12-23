@@ -45,6 +45,8 @@ const BIG_CAP = { w: 192, h: 160, ax: 96, ay: 132 } as const
 
 /** Pixel padding around trimmed sprite content for multi-ply cream/kraft scissor border + deckle ply. */
 const BORDER_PAD = 3
+/** A figure this tall, px, hides the hero whole when he is behind it: it opens round him (`paperShader.ts` `uPeep`). */
+const PEEP_H = 33
 
 /** Maximum cached immutable opaque standee GPU textures kept in memory before LRU eviction. */
 const MAX_OPAQUE_CACHE = 320
@@ -1822,6 +1824,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     wobbleVal: number,
     emits: readonly LocalEmitRect[],
     emitCount: number,
+    peep: boolean,
   ): CachedStandee {
     const outW = maxX - minX + 1 + BORDER_PAD * 2
     const outH = maxY - minY + 1 + BORDER_PAD * 2
@@ -1898,6 +1901,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
         foldCrease: cardKind === CARD_FOLDED ? 0.55 : 0.25,
         crtEmissive: emissiveMap ? (emitCount > 0 ? 0.95 : 0.45) : 0,
         wobble: wobbleVal,
+        peep,
         side: THREE.DoubleSide,
       })
       depthMaterial = createPaperDepthMaterial(map, 0.5, wobbleVal)
@@ -2698,6 +2702,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
                 wobbleVal,
                 localEmitsPool,
                 localEmitCount,
+                !isStaticProp && !it.hero && boxH >= PEEP_H,
               )
               targetPool.set(pixKey, entry)
             }

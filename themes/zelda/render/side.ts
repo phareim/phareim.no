@@ -7,6 +7,7 @@
 import type { Enemy, GameState, MapDef, MapState, Rect, World } from '../types'
 import { HERO_R, KNOCK_TIME, ROLL_TIME, SPIN_TIME, TILE, WINDUP } from '../types'
 import { cellDef, has, mapInfo } from '../engine/map'
+import { SIDE_PAD } from '../engine/game'
 import { swingDur } from '../engine/hero'
 import { PLATFORM, TILE_INFO } from '../world/tiles'
 import { chestStar, hash2, type Light } from './tiles'
@@ -371,13 +372,17 @@ function paintCrtCassetteFrame(k: SideKit, s: GameState, ink: Ink, recMode: bool
 // The picture
 // ---------------------------------------------------------------------------
 
+/** What a view `vh` px high sees a side map through, if that is taller than the room: all of it at once (`cameraFor`). */
+export const sideWindow = (s: GameState, vh: number): Rect | null => s.map.side && s.zone.h * T < vh ? { x: 0, y: -SIDE_PAD, w: s.map.w, h: s.map.h + SIDE_PAD * 2 } : null
+
 export function paintSide(k: SideKit, s: GameState) {
   const { g, world, cx, cy, vw, vh, time, reduced, lights } = k
   const m = s.map
   const info = mapInfo(world, m.id)
   const ink = inkOf(info.def)
   r(g, '#05030c', 0, 0, vw, vh)
-  const zones = s.scroll ? [s.scroll.from, s.scroll.to] : [s.zone]
+  const tall = sideWindow(s, vh)
+  const zones = tall ? [tall] : s.scroll ? [s.scroll.from, s.scroll.to] : [s.zone]
   const scene = sideScene(m.id)
   for (const z of zones) {
     backdrop(k, ink, z)

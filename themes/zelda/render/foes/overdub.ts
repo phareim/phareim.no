@@ -7,10 +7,11 @@
  */
 import type { Enemy } from '../../types'
 import { TILE } from '../../types'
-import { almaAt, CLAW, copyAt, isOpen, LAG, MOSSA, overdubMind, RACK, REEL, SLIP, STROKES, THROW, type Flying, type OverdubMind, type Rack } from '../../engine/foes/overdub'
+import { almaAt, CLAW, copyAt, cutterAt, isOpen, LAG, MOSSA, overdubMind, RACK, REEL, SLIP, STROKES, THROW, type Flying, type OverdubMind, type Rack } from '../../engine/foes/overdub'
 import { gazeAt, seenWide } from '../../engine/util'
 import { CELL_H, CELL_W } from '../../world/cells'
 import type { FoePic, G, PicKit, Standing } from '../pics'
+import { heroWhole, WHOLE } from '../finaleHero'
 import { sheet, speck, turned, type Canvas } from './cutout'
 import { cutOverdub, OVERDUB_AT, OVERDUB_H, OVERDUB_PAD, OVERDUB_W, type OverdubPose } from './overdubCut'
 import { ALMA_POSES, cutAlma, cutIron, cutMossa, HANDS, IRON_AT, PHOSPHOR, SISTER, type AlmaPoseName, type IronState, type MossaPose } from './sistersCut'
@@ -87,7 +88,7 @@ function figure(g: G, e: Enemy, x: number, feet: number, k: PicKit & { flash: bo
   const born = e.ai.mode === 'idle'
   const bad = born ? 1 : k.flash ? 0.9 : Math.min(1, 0.08 + w * 0.85)
   const now = !k.reduced && (born || speck(tick, 5) < 0.12 + w * 0.75)
-  if (e.ai.mode === 'last' && num(e.ai.at) >= STROKES.first) { torn(g, cut, turned(name, cut, flip), px, py, num(e.ai.at)); return }
+  if (e.ai.mode === 'last' && num(e.ai.at) >= STROKES.first) { torn(g, turned(name, cut, flip), px, py, Math.round(x) - px, num(e.ai.at)); return }
   // Printed twice, a little apart: magenta one way, cyan the other.
   const off = 1 + Math.round(w * 2) + (now ? 1 : 0)
   if ((w > 0.05 || born || k.flash) && e.ai.mode !== 'slip') {
@@ -123,14 +124,48 @@ function figure(g: G, e: Enemy, x: number, feet: number, k: PicKit & { flash: bo
   }
 }
 
+/** ALMA has said her last line, or is saying it: the two who end him stand there, one at each side, as large as each other. */
+const eve = (e: Enemy, s: PicKit['s']) => e.ai.mode === 'last' && num(e.ai.at) >= 0 && (!s.dialog || s.dialog.line >= 3)
+/** Those two (`cutterAt`): the same stance, the same sword. The hero is seen from behind, as in the ending. */
+function cutters(e: Enemy, k: PicKit): Standing[] {
+  if (!eve(e, k.s)) return []
+  const t = num(e.ai.at)
+  // They come up out of the dark as her line begins: lines of light first.
+  const come = k.s.dialog ? Math.min(1, k.s.dialog.chars / 12) : 1
+  const lines: Standing[] = t >= STROKES.first && t < STROKES.tear + 0.3
+    // (In the air, so it is light and no paper: what is not opaque has no edge cut round it, `paper/standees.ts`.)
+    ? [{ x: e.x, y: e.y + 0.05, big: true, draw(g, x, feet) { g.globalAlpha = 0.74 * Math.min(1, (STROKES.tear + 0.3 - t) / 0.3); cutsThrough(g, Math.round(x), Math.round(feet) - AY + OVERDUB_H * 0.5, t, 15, 99); g.globalAlpha = 1 } }]
+    : []
+  return [...lines, ...(['alma', 'hero'] as const).map((who): Standing => {
+    const at = cutterAt(who, t)
+    const flip = who === 'alma'
+    const S = flip ? SISTER : WHOLE
+    const [name, cut] = flip
+      ? [`alma.${at.pose === 'cut' ? 'cut' : 'guard'}`, sheet(`alma.${at.pose === 'cut' ? 'cut' : 'guard'}`, SISTER.w, SISTER.h, p => cutAlma(p, at.pose === 'cut' ? 'cut' : 'guard'), SISTER.x, SISTER.y)]
+      : [`heroWhole.${at.pose}`, heroWhole(at.pose)]
+    return {
+      x: e.x + at.x, y: e.y + at.y, big: true,
+      draw(g: G, x: number, feet: number) {
+        const px = Math.round(x) - (flip ? S.w - S.x : S.x)
+        const py = Math.round(feet) - S.y
+        const own = flip ? turned(name, cut, true) : cut
+        for (let y = 0; y < own.height; y++) if (speck(y, 41) < come) g.drawImage(own, 0, y, own.width, 1, px, py + y, own.width, 1)
+        if (at.pose !== 'cut') return
+        // What the eye keeps of somebody who has just been there.
+        g.globalAlpha = 0.45
+        for (let y = 0; y < own.height; y += 2) g.drawImage(own, 0, y, own.width, 1, px + (flip ? 14 : -14), py + y + 4, own.width, 1)
+        g.globalAlpha = 1
+      },
+    }
+  })]
+}
+
 /**
- * The last cut: a stroke from her side in magenta, one from the hero's in cyan, each as long as the picture is held;
+ * The last cut: her stroke and the hero's, each a thin line through him from low on the one side to high on the other;
  * then the four pieces of him part along them, and turn, and drift down like what they are.
  */
-function torn(g: G, _c: Canvas, c: Canvas, x: number, y: number, t: number) {
-  const w = c.width
-  const h = c.height
-  const mid = { x: w * 0.5, y: h * 0.5 }
+function torn(g: G, c: Canvas, x: number, y: number, at: number, t: number) {
+  const mid = { x: at, y: c.height * 0.5 }
   const k = Math.max(0, (t - STROKES.tear) / (STROKES.end - STROKES.tear))
   // Which side of the one stroke, and of the other (they cross at his heart).
   const piece = (a: number, b: number) => {
@@ -150,26 +185,36 @@ function torn(g: G, _c: Canvas, c: Canvas, x: number, y: number, t: number) {
     g.clip()
     g.globalAlpha = k > 0.75 ? 1 - (k - 0.75) * 4 : 1
     g.drawImage(c, x, y)
+    // (White inside, as all of it is.)
+    if (k > 0) for (const end of [ends[p!]!, ends[q!]!]) {
+      g.fillStyle = '#fff4ff'
+      for (let i = 0; i < 13; i++) g.fillRect(Math.round(x + mid.x + Math.sign(end[0]) * i), Math.round(y + mid.y + (end[1] / far) * i) - 1, 1, 2 + Math.round(speck(i, end[1]) * 1.4))
+    }
     g.restore()
   }
   for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) piece(a, b)
-  if (k > 0.35) return
+  // Open, and he does not know it yet: where the two have gone through him he is white.
+  if (k <= 0) cutsThrough(g, x + mid.x, y + mid.y, t, 0, 14)
+}
+/** A cut in paper: a white line no wider than what made it, a nap along one side, from the blade's end on. `least`, `most`: how near and how far from the middle of him. */
+function cutsThrough(g: G, x: number, y: number, t: number, least: number, most: number) {
   const stroke = (from: number, color: string, ax: number, ay: number, bx: number, by: number) => {
-    if (t < from) return
-    const run = Math.min(1, (t - from) / 0.1)
-    for (let i = 0; i <= 90 * run; i++) {
-      const q = i / 90
-      const thick = 1 + Math.round(3 * Math.sin(q * Math.PI))
-      const sx = Math.round(x + mid.x + ax + (bx - ax) * q)
-      const sy = Math.round(y + mid.y + ay + (by - ay) * q)
-      g.fillStyle = color
-      g.fillRect(sx, sy - thick + 1, 2, thick * 2)
+    const run = Math.min(1, (t - from) / STROKES.pass)
+    if (run <= 0) return
+    const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay))
+    for (let i = 0; i <= n * run; i++) {
+      const q = i / n
+      const dx = Math.round(ax + (bx - ax) * q)
+      if (Math.abs(dx) > most || Math.abs(dx) < least) continue
+      const [sx, sy] = [Math.round(x) + dx, Math.round(y + ay + (by - ay) * q)]
+      const nap = Math.round(speck(i, Math.abs(ax)) * 3)
+      if (nap > 1) { g.fillStyle = color; g.fillRect(sx, sy + 2, 1, nap - 1) }
       g.fillStyle = '#ffffff'
-      g.fillRect(sx, sy, 2, Math.max(1, thick - 1))
+      g.fillRect(sx, sy, 1, q > 0.1 && q < 0.85 ? 2 : 1)
     }
   }
-  stroke(STROKES.first, HOT, -62, -38, 62, 38)
-  stroke(STROKES.second, COOL, 62, -46, -62, 46)
+  stroke(STROKES.first, '#7dffb8', 54, 33, -66, -41)
+  stroke(STROKES.second, COOL, -54, 43, 66, -53)
 }
 
 // ---- what stands round him ---------------------------------------------------------------------------------------
@@ -325,7 +370,7 @@ function rake(g: G, x: number, y: number, a: number, k: number) {
  */
 function alma(e: Enemy, k: PicKit): Standing[] {
   const at = almaAt(e, k.s)
-  if (!at || e.ai.mode === 'record' || (!k.sideB && !e.ai.lock)) return []
+  if (!at || e.ai.mode === 'record' || eve(e, k.s) || (!k.sideB && !e.ai.lock)) return []
   const z = roomOf(e)
   const pose: AlmaPoseName = at.pose === 'lock' ? (!k.reduced && Math.floor(k.time * 12) % 2 ? 'lock1' : 'lock0') : at.pose && at.pose in ALMA_POSES ? (at.pose as AlmaPoseName) : at.walk ? (Math.floor(k.time * 7) % 2 ? 'walk1' : 'walk0') : 'guard'
   return [{
@@ -430,7 +475,7 @@ function daylight(g: G, e: Enemy, cx: number, cy: number, time: number) {
 
 export const overdub: FoePic = {
   prefix: 'overdubFight',
-  tall: 48,
+  tall: 58,
   holds: (e, s) => {
     // (Hers, as long as it is: from the door to the snap both of them are in the picture, and nearer her.)
     const at = e.ai.mode === 'record' && num(e.ai.step) > 0 ? mossaAt(e) : null
@@ -450,6 +495,14 @@ export const overdub: FoePic = {
     const old = mossaAt(e)
     const z = roomOf(e)
     const dim = !!she && k.sideB && e.ai.mode !== 'record'
+    if (e.ai.mode === 'last') {
+      const [h, a] = [cutterAt('hero', num(e.ai.at)), cutterAt('alma', num(e.ai.at))]
+      return [
+        { x: e.x, y: e.y - 1.6, r: 4.2, color: '#ffe8ff', a: 0.95 },
+        { x: e.x + h.x, y: e.y + h.y - 0.9, r: 3.6, color: '#d8f6ff', a: 1 },
+        ...(eve(e, k.s) ? [{ x: e.x + a.x, y: e.y + a.y - 1.2, r: 3.8, color: '#c8ffe2', a: 1 }] : []),
+      ]
+    }
     return [
       ...(dim ? [{ x: z.x + she!.x, y: z.y + she!.y - 1, r: 4.4, color: PHOSPHOR, a: 0.7 }] : []),
       ...(old ? [{ x: z.x + old.x + 0.3, y: z.y + old.y - 1, r: 3.6, color: '#ffe0a0', a: 0.7 }, { x: z.x + old.x + 0.8, y: z.y + old.y - 0.8, r: 1.6, color: '#ff8a3d', a: 0.6 }] : []),
@@ -463,8 +516,9 @@ export const overdub: FoePic = {
   draw: figure,
   more(e, k) {
     const m = e.mind as unknown as OverdubMind | undefined
-    return [...copy(e, k), ...(m?.racks ?? []).flatMap(banks), ...(m?.air ?? []).map(flying), ...(m?.wrecks ?? []).map(wreck), ...alma(e, k), ...mossa(e, k)]
+    return [...copy(e, k), ...(m?.racks ?? []).flatMap(banks), ...(m?.air ?? []).map(flying), ...(m?.wrecks ?? []).map(wreck), ...alma(e, k), ...cutters(e, k), ...mossa(e, k)]
   },
+  hero: eve,
   floor(e, time) {
     if (e.ai.mode === 'idle') return null
     if (e.ai.mode === 'last') {

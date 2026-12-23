@@ -29,6 +29,56 @@ const VOID = '#05030c'
 const CARD_W = 4
 const CARD_H = 3
 
+const blend = (a: string, b: string, k: number) => {
+  const [p, q] = [parseInt(a.slice(1), 16), parseInt(b.slice(1), 16)]
+  return `#${[16, 8, 0].map(n => Math.round(((p >> n) & 255) * (1 - k) + ((q >> n) & 255) * k).toString(16).padStart(2, '0')).join('')}`
+}
+/** How thick a sheet is, px, seen down the far wall of a hole; how many of them can be told apart. */
+const SHEET = 5
+const SHEETS = 6
+/**
+ * A hole goes on down through the stack. Its sheets are contours: each turns every corner as one line, like the walls
+ * overhead, and lies a step darker than the one above it, down to nothing. The far wall shows them whole and the side
+ * walls foreshortened; of the near edge there is only the torn lip, for the rest of it is under the floor one stands on.
+ * And at the bottom, far down, here and there, two small lights side by side.
+ */
+function hole(g: CanvasRenderingContext2D, px: number, py: number, tx: number, ty: number, glow: string, spark: string, solid: (dx: number, dy: number) => boolean) {
+  const near = [-2, -1, 0, 1, 2].map(dy => [-1, 0, 1].map(dx => (dy || dx) && solid(dx, dy)))
+  const is = (dx: number, dy: number) => near[dy + 2]![dx + 1]!
+  const wave = (n: number, k: number) => Math.round((hash(n >> 2, k, 91) - 0.5) * 2.4)
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const X = tx * 16 + x
+    const Y = ty * 16 + y
+    // How far down this pixel looks, by the wall it looks at: the nearest wins, and where two are as near is the mitre.
+    let d = 99
+    const wall = (across: number, down: number, dx: number, dy: number) => { if (is(dx, dy)) d = Math.min(d, Math.max(across, down)) }
+    const [l, r] = [(x + wave(Y, tx)) * 1.7, (15 - x + wave(Y, tx + 1)) * 1.7]
+    const n = y + wave(X, ty)
+    wall(0, n, 0, -1); wall(0, n + 16, 0, -2)
+    wall(l, 0, -1, 0); wall(r, 0, 1, 0)
+    wall(l, n, -1, -1); wall(r, n, 1, -1); wall(l, n + 16, -1, -2); wall(r, n + 16, 1, -2)
+    d = Math.max(0, d)
+    const k = Math.floor(d / SHEET)
+    const at = Math.floor(d) - k * SHEET
+    let c = VOID
+    if (k < SHEETS) {
+      const deep = (k + 0.6) / SHEETS
+      const lit = k < 2 && hash(X >> 3, k, 17) > 0.35
+      c = at === 0 ? blend(k ? blend('#c9a6b4', glow, 0.35) : '#f0dcd8', VOID, deep * 0.95) : at === SHEET - 1 ? blend('#0b0716', VOID, deep) : at === 1 && lit ? blend(glow, VOID, 0.25 + deep * 0.6) : blend('#352a58', VOID, Math.min(1, deep * 1.05))
+    }
+    // The near lip: torn, and lit from below.
+    const lip = 15 - y + Math.round(hash(X >> 1, ty, 23) * 1.6)
+    if (is(0, 1) && lip < 3) c = lip < 1 ? '#f0dcd8' : lip < 2 ? blend(glow, VOID, 0.15) : blend(glow, VOID, 0.7)
+    g.fillStyle = c
+    g.fillRect(px + x, py + y, 1, 1)
+  }
+  if (hash(tx, ty, 77) > 0.62 && [[-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1]].every(([dx, dy]) => !is(dx!, dy!))) {
+    const x = 3 + Math.floor(hash(tx, ty, 78) * 8)
+    g.fillStyle = blend(hash(tx, ty, 79) > 0.5 ? spark : glow, VOID, 0.55)
+    g.fillRect(px + x, py + 11, 1, 1); g.fillRect(px + x + 3, py + 11, 1, 1)
+  }
+}
+
 /** What a room's floor is laid with, by room: cards, unless it says. */
 type Floor = 'boards' | 'mat' | 'lino' | 'print'
 const FLOORS: Readonly<Record<number, Floor>> = { 2: 'boards', 6: 'boards', 7: 'lino', 8: 'mat', 9: 'print', 11: 'lino' }
@@ -43,9 +93,12 @@ export const UNDERSTORY: Look = {
   key: { color: '#c8b4ff', k: 0.4 },
   // (The floors below are inked a good step darker for it, so what this lifts is whoever stands on them.)
   fill: 1.9,
+  hero: { color: '#fff0dc', r: 2.8, a: 0.62 },
+  // (What a room is about stands at its back wall.)
+  stage: { low: 6, far: 1.07, north: [1.85, 0.85] },
   lamp: (tx, ty) => roomInk(tx, ty)[0],
-  // (The sign in the Typing Pool is a machine.)
-  zone: (t, tx, ty) => '#%^[IMwi'.includes(t) || (t === 'S' && roomAt(tx, ty) === 11),
+  // (The sign in the Typing Pool is a machine, and the fence at the foot of the page a rail of cables.)
+  zone: (t, tx, ty) => '#%^[IMwi'.includes(t) || (t === 'S' && roomAt(tx, ty) === 11) || (t === 'F' && roomAt(tx, ty) === 9),
   paint(g, pass, t, px, py, tx, ty, at) {
     const r = (c: string, x: number, y: number, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(px + x, py + y, w, h) }
     const [glow, spark, floor, floorL] = roomInk(tx, ty)
@@ -98,18 +151,7 @@ export const UNDERSTORY: Look = {
     }
     if (t === '#' || t === '%' || t === '^' || t === '~' || t === '=') return false
     if (t === 'O') {
-      // The hole goes on down through the stack: a cut edge a sheet, and light under the first two.
-      r(VOID, 0, 0, 16, 16)
-      const open = (dx: number, dy: number) => { const q = at(dx, dy); return q !== 'O' && q !== ',' }
-      const rings: Array<[string, number]> = [[glow, 2], ['#241c3e', 3], ['#191230', 4], [spark, 6], ['#120c24', 7], ['#0c0818', 8]]
-      for (const [c, d] of rings) {
-        g.globalAlpha = c === glow ? 0.75 : c === spark ? 0.22 : 1
-        if (open(0, -1)) r(c, 0, d, 16, 1)
-        if (open(-1, 0)) r(c, d, 0, 1, 16)
-        if (open(1, 0)) r(c, 15 - d, 0, 1, 16)
-        if (open(0, 1)) r(c, 0, 15 - d, 16, 1)
-      }
-      g.globalAlpha = 1
+      hole(g, px, py, tx, ty, glow, spark, (dx, dy) => { const q = at(dx, dy); return q !== 'O' && q !== ',' })
       return true
     }
     if (t === ',') {
@@ -136,6 +178,11 @@ export const UNDERSTORY: Look = {
         r(v > 0.5 ? floor : floorL, Math.floor(hash(tx, row, 4) * 8), i * 8 + 2 + Math.floor(hash(tx, row, 6) * 4), 8, 1)
         r(SEAM, 0, i * 8 + 7, 16, 1)
         if (end) { r(SEAM, 0, i * 8, 1, 8); r('#8a7a94', 2, i * 8 + 3) }
+      }
+      // THE LISTENING ROOM's are worn in rings about the ear: a groove, never a light (a ring of light in there is a sound).
+      if (roomAt(tx, ty) === 2) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const d = Math.hypot((tx % 16) * 16 + x - 134, ((ty % 12) * 16 + y - 18) * 1.1) % 21
+        if (d < 1) r(SEAM, x, y)
       }
       return true
     }

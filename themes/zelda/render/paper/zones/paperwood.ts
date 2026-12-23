@@ -12,6 +12,7 @@ import { readGround } from './pw/ground'
 import { buildHouse } from './pw/house'
 import { readRoom } from './pw/room'
 import { mountPw } from './pw/stage'
+import { mountShell } from './pw/shell'
 import { buildTapes } from './pw/tapes'
 import { buildWindow, UNDER } from './pw/window'
 import { buildLandmarks } from './pw/wood'
@@ -26,6 +27,7 @@ function buildWood(ctx: ZoneBuildContext) {
   buildWindow(cards)
   const tapes = buildTapes(ctx, cards)
   const { meshes } = mountPw(ctx, cards, ground)
+  mountShell(ctx)
   const under = meshes.get(UNDER)!
   under.castShadow = false
   ctx.addAnimator((u) => {

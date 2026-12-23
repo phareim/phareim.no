@@ -705,7 +705,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
         const idx = y * cols + x
-        const t = map.tiles[idx]!
+        // (A hole the ground draws itself, torn, is level with it: `Look.drawnHole`.)
+        const t = map.tiles[idx] === 'O' && lookOf(look).drawnHole?.(x, y) ? ',' : map.tiles[idx]!
         const at = atFor(x, y)
         const rise = map.terrain ? Math.max(0, terrainRise(map, x, y)) * TERRAIN_STEP_Y : 0
 

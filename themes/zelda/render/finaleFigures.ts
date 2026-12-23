@@ -67,7 +67,8 @@ function cutVoice(p: Plate, kind: number, [hi, mid, low, dark]: [string, string,
 }
 
 // ---- the sisters, close to ---------------------------------------------------------------------------------------
-export const BUST = { w: 118, h: 132 }
+/** `tall`: the same with more coat under them, for a picture that is high and narrow. */
+export const BUST = { w: 118, h: 132, tall: 236 }
 export type Look = 'still' | 'talk' | 'smile' | 'down' | 'up'
 const SKIN = '#c98a6a'
 const SKIN_LOW = '#8a4c50'
@@ -76,12 +77,12 @@ const HOT = '#ff2fa0'
 const COOL = '#2ff3ff'
 
 /** Alma, turned to the right. */
-export const alma = (look: Look): Canvas => sheet(`alma.${look}`, BUST.w, BUST.h, p => cutAlma(p, look))
+export const alma = (look: Look, h = BUST.h): Canvas => sheet(`alma.${look}.${h}`, BUST.w, h, p => cutAlma(p, look, h))
 /** Mossa, turned to the left. */
-export const mossa = (look: Look): Canvas => sheet(`mossa.${look}`, BUST.w, BUST.h, p => cutMossa(p, look))
+export const mossa = (look: Look, h = BUST.h): Canvas => sheet(`mossa.${look}.${h}`, BUST.w, h, p => cutMossa(p, look, h))
 export const flipped = (name: string, c: Canvas) => turned(name, c, true)
 
-function cutAlma(p: Plate, look: Look) {
+function cutAlma(p: Plate, look: Look, h: number) {
   const HAIR = '#2a1f4a'
   const hair = (x: number, y: number) => ((x * 3 + y * 5) % 17 < 2 ? '#5a4aa0' : dither(x, y, 0.25) ? '#1c1030' : HAIR)
   const coat = (x: number, y: number) => (dither(x, y, Math.max(0, Math.min(1, (y - 86) / 90 + (46 - x) / 110))) ? '#a8662a' : '#d89a34')
@@ -93,12 +94,12 @@ function cutAlma(p: Plate, look: Look) {
   p.poly([2, 76, 9, 74, 10, 79, 4, 81], '#ffd23f', { lit: '#fff4c8', shade: '#a8662a' })
   p.poly([4, 122, 26, 112, 28, 117, 6, 127], '#ffd23f', { lit: '#fff4c8', shade: '#a8662a' })
   // The coat: far shoulder, near shoulder, its collar up.
-  p.poly([66, 78, 92, 90, 104, 112, 106, 132, 60, 132], (x, y) => (dither(x, y, 0.55) ? '#8a4c30' : '#a8662a'), { lit: COOL, shade: '#6a3424' })
-  p.poly([10, 132, 13, 108, 24, 92, 46, 80, 66, 90, 74, 132], coat, { lit: '#ffd98a', shade: '#8a4c30' })
-  p.poly([44, 70, 72, 72, 72, 104, 62, 132, 52, 132], SKIN_LOW, { shade: '#5c2c48' })
-  p.poly([50, 92, 64, 104, 74, 90, 80, 132, 46, 132], '#e8dcc8', { lit: '#fff4de', shade: '#9a8a9a' })
-  p.poly([36, 70, 46, 66, 50, 88, 62, 108, 54, 132, 44, 132, 34, 96], coat, { lit: '#ffe6a8', shade: '#8a4c30' })
-  p.poly([72, 76, 80, 72, 88, 90, 82, 114, 76, 132, 70, 132, 68, 106], '#b8782c', { lit: COOL, shade: '#6a3424' })
+  p.poly([66, 78, 92, 90, 104, 112, 106, h, 60, h], (x, y) => (dither(x, y, 0.55) ? '#8a4c30' : '#a8662a'), { lit: COOL, shade: '#6a3424' })
+  p.poly([10, h, 13, 108, 24, 92, 46, 80, 66, 90, 74, h], coat, { lit: '#ffd98a', shade: '#8a4c30' })
+  p.poly([44, 70, 72, 72, 72, 104, 62, h, 52, h], SKIN_LOW, { shade: '#5c2c48' })
+  p.poly([50, 92, 64, 104, 74, 90, 80, h, 46, h], '#e8dcc8', { lit: '#fff4de', shade: '#9a8a9a' })
+  p.poly([36, 70, 46, 66, 50, 88, 62, 108, 54, h, 44, h, 34, 96], coat, { lit: '#ffe6a8', shade: '#8a4c30' })
+  p.poly([72, 76, 80, 72, 88, 90, 82, 114, 76, h, 70, h, 68, 106], '#b8782c', { lit: COOL, shade: '#6a3424' })
   p.line(54, 100, 60, 112, '#c98576')
   // The neck, and the face turned a little from us.
   p.poly([48, 60 + n, 63, 62 + n, 64, 88, 59, 96, 49, 86], SKIN, { shade: SKIN_LOW, lit: SKIN_LIT })
@@ -123,19 +124,19 @@ function cutAlma(p: Plate, look: Look) {
   p.disc(47, 48 + n, 3.4, 5, SKIN, { shade: SKIN_LOW }); p.dot(47, 47 + n, SKIN_LOW, 1, 4); p.dot(46, 54 + n, '#ffd23f', 2, 2)
 }
 
-function cutMossa(p: Plate, look: Look) {
+function cutMossa(p: Plate, look: Look, h: number) {
   // (Drawn turned to the left as she stands: x runs from her face at 40 to her back at 110.)
   const GREY = '#a79dc8'
   const hair = (x: number, y: number) => ((x * 2 - y * 3 + 400) % 13 < 3 ? '#e8e0ff' : dither(x, y, 0.3) ? '#7a6ea0' : GREY)
   const wool = (x: number, y: number) => ((x + y * 2) % 6 === 0 ? '#6a9a5a' : (x * 2 - y + 400) % 7 === 0 ? '#2b4a28' : dither(x, y, 0.3) ? '#3a6030' : '#4e7a3c')
   const n = look === 'down' ? 3 : look === 'up' ? -2 : 0
   // Her back is a little round. The shawl, wound twice, and the coat under it.
-  p.poly([26, 132, 28, 110, 40, 94, 60, 84, 92, 84, 108, 98, 114, 118, 116, 132], (x, y) => (dither(x, y, 0.3) ? '#4a2438' : '#6a3448'), { lit: HOT, shade: '#2a1428' })
+  p.poly([26, h, 28, 110, 40, 94, 60, 84, 92, 84, 108, 98, 114, 118, 116, h], (x, y) => (dither(x, y, 0.3) ? '#4a2438' : '#6a3448'), { lit: HOT, shade: '#2a1428' })
   p.poly([50, 78, 88, 74, 104, 88, 100, 106, 80, 112, 60, 118, 44, 110, 40, 96], wool, { lit: '#8ac07a', shade: '#1c3420' })
   p.poly([54, 70, 86, 66, 94, 78, 86, 92, 66, 98, 50, 92], wool, { lit: '#a0d890', shade: '#1c3420' })
   p.line(56, 90, 84, 84, '#2b4a28'); p.line(52, 108, 84, 100, '#2b4a28')
   // The end of it, down her front.
-  p.poly([56, 96, 70, 96, 66, 132, 50, 132], wool, { lit: '#8ac07a', shade: '#1c3420' })
+  p.poly([56, 96, 70, 96, 66, h, 50, h], wool, { lit: '#8ac07a', shade: '#1c3420' })
   // The face: every line in it has been laughed or sworn into place.
   p.poly([52, 24 + n, 68, 18 + n, 80, 24 + n, 82, 48 + n, 78, 64 + n, 66, 76 + n, 54, 76 + n, 48, 68 + n, 48, 58 + n, 42, 54 + n, 47, 44 + n, 47, 32 + n], (x, y) => (x > 70 && dither(x, y, 0.55) ? '#8a4c50' : '#b87a62'), { lit: '#ffd2b0', shade: SKIN_LOW })
   p.poly([62, 58 + n, 74, 54 + n, 74, 66 + n, 65, 75 + n, 60, 74 + n], SKIN_LOW, { ink: null })
@@ -220,6 +221,21 @@ function cutGent(p: Plate, k: number) {
   p.poly([x - 7, y - 16, x + 8, y - 17, x + 7, y, x - 6, y], (a, b) => (b > y - 5 ? dark : dither(a, b, 0.35) ? low : '#4cc890'), o)
   p.poly([x - 13, y - 1, x + 13, y - 2, x + 12, y + 1, x - 12, y + 2], hi, { shade: mid, ink: null })
 }
+
+// ---- two hands -----------------------------------------------------------------------------------------------------
+export const HAND = { w: 58, h: 34 }
+/** A hand from the left, in a sleeve: `old`: hers of the forty years, in the plum coat; else a yellow cuff and a cut knuckle. */
+export const hand = (old: boolean): Canvas => sheet(`hand.${old ? 1 : 0}`, HAND.w, HAND.h, p => {
+  const [skin, low, hi] = old ? ['#b87a62', '#8a4c50', '#ffd2b0'] : [SKIN, SKIN_LOW, SKIN_LIT]
+  const cloth = (x: number, y: number) => (old ? (dither(x, y, 0.35) ? '#4a2438' : '#6a3448') : dither(x, y, y / 40) ? '#a8662a' : '#d89a34')
+  p.poly([0, 5, 26, 9, 28, 25, 0, 31], cloth, { lit: old ? HOT : '#ffe6a8', shade: old ? '#2a1428' : '#8a4c30' })
+  p.poly([23, 7, 30, 9, 31, 26, 25, 28], old ? '#8a4a62' : '#e8dcc8', { lit: '#fff4de', shade: old ? '#4a2438' : '#9a8a9a' })
+  p.poly([30, 11, 40, 9, 47, 12, 46, 21, 38, 25, 30, 24], skin, { lit: hi, shade: low })
+  // The fingers, and the thumb over them: two of them have the edge of something already.
+  for (const [y, l] of [[20, 50], [17, 54], [14, 56]] as const) p.limb(43, y, l, y + (old ? 1 : 0), 2, 1.5, skin, { lit: hi, shade: low })
+  p.limb(38, 13, 50, 9, 2.2, 1.7, skin, { lit: hi, shade: low })
+  if (old) { p.line(33, 15, 38, 14, low); p.line(34, 19, 39, 20, low) } else { p.line(38, 17, 42, 15, '#e0405c'); p.dot(39, 18, '#7a1c38') }
+}, 0, 0)
 
 // ---- the iron ----------------------------------------------------------------------------------------------------
 export const IRON = { w: 150, h: 92 }

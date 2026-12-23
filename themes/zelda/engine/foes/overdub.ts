@@ -19,7 +19,7 @@
  *    `pant`), and calls the rows (`call`), in the order of `WAYS`; from its half on the harder list. Cut four times in one
  *    place he flings his arms out (`burst`).
  *
- * `last`: nothing left of him, and he stands, says it, and is cut from both sides (`STROKES`); then he falls as any foe.
+ * `last`: nothing left of him, and he stands, says it, and is cut from both sides (`STROKES`, `cutterAt`); then he falls as any foe.
  *
  * The words come once: how far he has been brought is a flag (`FLAG`), so whoever falls to him starts at the movement
  * he had reached, with no word of it said again.
@@ -76,8 +76,16 @@ export const RACK = { tell: 1, snap: 0.14, up: 0.55, down: 0.3, w: 1.5 }
 export const BURST = { tell: 0.6, r: 2.5 }
 const CUT = { r: 1.6, arc: 2.2, tell: 0.5 }
 
-/** His last moment: her stroke, the hero's, a breath, and he comes apart. */
-export const STROKES = { first: 0.35, second: 0.95, tear: 1.6, end: 3 }
+/** His last moment: her stroke, the hero's, a breath with nobody moving, and he comes apart. `pass`: how long one of them takes from the one side of him to the other. */
+export const STROKES = { first: 0.35, second: 0.95, pass: 0.12, tear: 1.6, end: 3 }
+/** Where the two who cut him stand, from him, before and after: each comes from below and goes by, and they cross in him. */
+export const CUTTERS = { hero: { from: [-2.6, 1.5], to: [2.8, -0.3] }, alma: { from: [2.6, 1.5], to: [-2.8, -0.3] } } as const
+/** One of them at `t` of the last cut: where, from him, and what he is doing. */
+export function cutterAt(who: 'hero' | 'alma', t: number) {
+  const { from, to } = CUTTERS[who]
+  const k = Math.max(0, Math.min(1, (t - STROKES[who === 'alma' ? 'first' : 'second']) / STROKES.pass))
+  return { x: from[0] + (to[0] - from[0]) * k, y: from[1] + (to[1] - from[1]) * k, pose: k <= 0 ? 'guard' as const : k < 1 ? 'cut' as const : 'done' as const }
+}
 
 // ---- her eleven seconds ------------------------------------------------------------------------------------------
 // (Room tiles.)
@@ -670,12 +678,20 @@ function last(c: Ctx, e: Enemy, dt: number) {
   const t = (ai.at = was + dt)
   // (To the middle of the floor, where everybody on the shelves can see him.)
   const z = cellRect(c.info, e.cell)
-  if (t < 0) glide(e, z.x + 8, z.y + 6.4, 9, dt)
+  if (t < 0) glide(e, z.x + 8, z.y + 5.8, 9, dt)
+  // The hero to his place, and from there by him: his feet are his own again when it is over.
+  const h = c.s.hero
+  const at = cutterAt('hero', t)
+  const [hx, hy] = [z.x + 8 + at.x, z.y + 5.8 + at.y]
+  const k = t < 0 ? Math.min(1, dt / Math.max(dt, -t)) : 1
+  h.x += (hx - h.x) * k
+  h.y += (hy - h.y) * k
+  h.dir = at.pose === 'done' ? 'up' : 'right'
   if (was < 0 && t >= 0) {
     beat(c, e, 'last', ['OVERDUB: BUT THERE WAS NOTHING ON YOU. I LISTENED. ALL THE WAY DOWN.', 'ALMA: THAT WAS SOMEBODY LISTENING BACK.', 'OVERDUB: YOU CANNOT. I AM EVERYBODY.', 'ALMA: THEN EVERYBODY CAN GO.'])
     return
   }
-  for (const k of [STROKES.first, STROKES.second]) if (was < k && t >= k) { c.ev.push({ type: 'sound', name: 'blades' }, { type: 'hitStop', ms: 180 }); c.s.shake = Math.max(c.s.shake, 0.35) }
+  for (const k of [STROKES.first, STROKES.second]) if (was < k && t >= k) { c.ev.push({ type: 'sound', name: 'blades' }, { type: 'hitStop', ms: 70 }); c.s.shake = Math.max(c.s.shake, 0.35) }
   if (was < STROKES.tear && t >= STROKES.tear) c.ev.push({ type: 'sound', name: 'crumple' })
   if (t >= STROKES.end) { delete e.mind; killEnemy(c, e) }
 }

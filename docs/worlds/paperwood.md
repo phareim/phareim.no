@@ -161,8 +161,10 @@ a passage, short, and should be the picture people remember.
 
 One tall picture that three rooms look into (`render/scenes/spine.ts`): printed leaf litter with roots through it;
 cardboard, its flutes, and a carton's marks (this way up, keep dry, a cassette); pleated tissue with lamps behind it and
-the shadows of guards with pikes on their rounds; tape wound in bands, with a red leader and a white one; and the dark,
-where two red reels turn slowly and small lights on shelves look up. The walls are the same sheets' own cut ends. What a
+the shadows of guards with pikes on their rounds, one of whom stops and turns his head when the hero is level with him;
+tape wound in bands, with a red leader and a white one; and the dark, where two great reels with a red rim turn, half sunk
+in the floor, with a row of shelf lights between them: two eyes and a mouth. They stop for one beat when somebody comes
+down the ladder. A phone held upright sees a room and a half of the shaft (`cameraFor` in `engine/game.ts`). The walls are the same sheets' own cut ends. What a
 depth is made of goes by how far down the map it lies (`BEDS`), so ladders and ledges may move freely. After `pw.done`
 nobody walks behind the tissue, the reels are gone, every gap down to the lowest is lit, and the let-go tapes rise
 through it, a light each. The tape cannot be turned in
@@ -228,9 +230,11 @@ Nothing locks anybody in for good: gates are held, won, or thrown open from the 
 its banks. `tests/zelda-understory.test.mjs` plays the whole way with the real step function, enters by the corner with
 nothing, and floods every state of the rooms with toggles for one that is stuck.
 
-- **BERT** (miniboss; a language model that fills in masked words; and the most courteous swordsman in the wood). He bows
-  first. Then he folds up into a stack of four paper masks and deals himself over the floor, each mask on a length of tape
-  from its own spool, all four of them in view on the narrowest phone. They show themselves, change places, and hang, long
+- **BERT** (miniboss; a language model that fills in masked words; and the most courteous swordsman in the wood). Tall and
+  narrow in a long coat with split tails, white gloves, and for a face a pale oval, the small copy of the great one on his
+  wall (`render/foes/bertCut.ts`). He salutes, blade upright before the face, and bows. Then he folds up into a stack of
+  four paper masks and deals himself over the floor: only the face, twice as large, creased, loose tape under it, each on
+  a length of tape from its own spool and each swinging in a time of its own, all four of them in view on the narrowest phone. They show themselves, change places, and hang, long
   enough for a thumb. On Side A they are four of the same mask. On Side B one of them has a face's light in its eyes. Strike
   the right one on Side A (on Side B a blade goes through all of them): the mask splits, and he is open for one whole chain.
   A wrong one bites, he comes, and what the last right answer took is mended; who only guesses is told once to look at both
@@ -271,7 +275,9 @@ nothing, and floods every state of the rooms with toggles for one that is stuck.
      quicker) and has to get his breath, slips away in bands and stands together again elsewhere, and flings his arms out
      when he has been cut too often in one place. Mossa stays at the door, in its light, and once she throws the hero
      something to eat. Whoever begins again here has two seconds before he comes. The last cut
-     comes from both sides at once: the room goes dark, the picture holds, one stroke magenta, one cyan, and he tears along them like paper.
+     has two people in it: the room goes dark, and on ALMA's last line she and the hero stand on either side of him, as large
+     as each other, the same stance, the same sword (`cutterAt`; the hero from behind, `render/finaleHero.ts`). She goes by
+     him, then the hero; two thin white cuts; half a second with nobody moving; and he comes apart along them like paper.
   His face is two halves of two other people's, and the more he loses the less he holds together: he is printed twice, in
   two colours, and slips sideways in bands. The words are said once. Whoever falls begins again at the door of THE LISTENING ROOM
   (`CellDef.stair`) and at the movement reached (flags `under.overdub.two`, `under.overdub.three`; no change to the save).
@@ -281,6 +287,7 @@ Then the shelves (`ENDING` in `world/understory.ts`, `render/finale.ts`): four h
 every layer of the wood, up through the sheets it is made of (roof, cuttings, wound tape, tissue, cardboard, printed leaves,
 roots) and out over the crowns at the hour the sun is stuck, lamps lighting as they pass. The people are on them, each out of a time
 of their own, in one colour of light, with what they are saying as a wave below them. Then the one with the hat; the two sisters, close to;
+in front of them, dark against the light and from behind, the one they are talking to;
 what is in the sky over the hole in the roof (a moon with the Prism home, else the sun, and the King before it until he has fallen); and the
 iron, open. A heart container, and the way out at the foot of the Spine.
 
@@ -302,7 +309,9 @@ hero. `tests/zelda-old-places.test.mjs` walks every order the wood and the old q
 code, and finds each gift still given and each line heard by somebody.
 
 - MOSSA gives her waffle and her heart piece first, whatever has happened. Then her sister, and the watch on her table.
-- ALMA stands outside the cottage from the end on: the first time she is seen on Side A.
+- ALMA stands outside the cottage from the end on, beside a woodpile cut very neatly: the first time she is seen on Side A.
+  Indoors (`zones/mossaHome.ts`): a coat on the peg and a sword too long for the wall; the iron on the stove with a burn in
+  it the shape of a blade; and once she is home (`pw.home`) a second chair and two plates. The gift is a watch, and it runs.
 - The TROLL has the one line his BRIDGE waits for (`q.bridge.word`), and is paid.
 - LUNA will not go under the wood (`World.lunaStays`): she says so at the hole, once, and stands by it when the hero comes up.
 - The QUEST line speaks of the wood in the wood, and after the quest is over (`woodHint` in `progress.ts`): where, never
@@ -339,7 +348,8 @@ New foes (`engine/foes/paperFoes.ts`). Each asks the hands another question, and
   only the head is worth hitting.
 - **HISS**: static in the shape of someone, there on Side B only. Nothing from the front. It turns slowly, and on Side A it
   stands still: turn the tape, go round, turn it back, and there is its back, with a light down it.
-- **PAPER GUARD**: one of the hundred. Edge-on he is a line, and nothing can hit a line. To thrust he has to turn his face,
+- **PAPER GUARD**: one of the hundred. Edge-on he is a sheet's edge with a hat's peak, a nose, a boot and one glove on a
+  sharpened pencil, and nothing can hit an edge. He comes round over the fold down his middle, and the point glints before it comes. To thrust he has to turn his face,
   and a face can be cut. A post wakes man by man and strikes one at a time. The last man of a post salutes, is whole again,
   and fights faster, with a second thrust behind the first.
 
@@ -391,16 +401,23 @@ How the wood and the Bindery are drawn (`themes/zelda/render/paper/zones/pw/`; t
   after it still pressed into the paper. When all is done both are gold. On Side B it says DO NOT ERASE from the
   start, in phosphor: that is what it said, then.
 - **THE WINDOW** is a pane in a bevelled frame with four tick marks. Under it, on Side B, far down, the lights of the
-  Understory, and Bo's van on its nose.
+  Understory, and Bo's van on its nose. On Side A it is the wood's one mirror: the dusk upside down, the crowns, a tape's
+  worth of light, and something that is not in the wood above it.
 - **THE HEADS**, each twice a house. ERASE is a judge: a blunt red hood, three stumps where a crown was, two slits of
   red. RECORD is a cathedral with her arms round the hole: copper windings, two meters for eyes whose needles move with
   nobody speaking, a mouth that opens downwards. PLAY is thin, with a comb of fine plates for a head-dress, and behind
   the glass in her breast two swords cross and cross again. A steel capstan stands at either end. The static in the hole
   turns, and every eleven seconds it looks at you.
+  From the road one looks up at them: the camera lifts while the hero is below them (`Look.gaze`), and all three stand
+  in the picture together.
 - **THE TWO REELS** have their six teeth standing in the glade. The left is empty and has a house in it, made of books;
   the right is wound with tape, and at its south it has come off in heaps.
 - **The tape road** is brown-black with grooves, a highlight at its rim and a light running along it. Slack tape lies in
-  folds and is dull; when a spool draws it tight it is a flat band with the light on it. Torn ends hang over the gap.
+  folds and is dull; when a spool draws it tight it is a flat band with the light on it. Torn ends hang over the gap. Where
+  the road is wide it is several ribbons side by side, with one broad sheen that moves as one goes by, and a splice here
+  and there. A hole in the road is torn through the sheets the Spine is made of: leaves, cardboard, tissue, tape, the dark.
+- **The edge of the map** in the south is the last sheet's torn edge, and under it is the shell of the cassette, screws and all
+  (`pw/shell.ts`).
 - **THE BINDERY** is two rooms on one floor plan. Now: a house that is itself a book, a wall of spines with a line on
   which the pages found hang, a standing press, a press with an eagle on it, a sewing frame, glue on its stove, Folio's
   table, and the book, which is an empty cover, then bound, then has a sixth page in pencil. Then: no roof, spruces all

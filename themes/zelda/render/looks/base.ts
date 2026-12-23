@@ -53,12 +53,21 @@ export interface Look {
   key?: { color: string; k: number }
   /** Its indoor light, times this: 1 unless said. (Lights the floors and everybody on them alike.) */
   fill?: number
+  /** A light the hero has with him wherever he goes in it, so that he is never the dimmest thing in a room. */
+  hero?: { color: string; r: number; a: number }
+  /** How the camera looks into its rooms: this much lower than in others (degrees), this much further off (times), and
+   *  so far north of the room's middle (tiles) with the hero at its north wall and at its south. */
+  stage?: { low: number; far: number; north: readonly [number, number] }
   /** Fireflies over its grass after dark, 1 as many as in the Wildwood. */
   fireflies?: number
   /** Paints a tile itself, in place of the stock's painter: true when it did. `at` is the tile that far away. */
   paint?(g: CanvasRenderingContext2D, pass: 'base' | 'objects', t: TileChar, px: number, py: number, tx: number, ty: number, at: (dx: number, dy: number) => TileChar): boolean
   /** Tiles that the look's own zone (`../paper/zones/`) stands up: the engine raises neither a wall nor a card there. */
   zone?(t: TileChar, tx: number, ty: number): boolean
+  /** How many tiles further north the camera looks while the hero is at (x, y), in a view wider than it is tall. */
+  gaze?(x: number, y: number): number
+  /** A hole (`O`) the look's own ground draws, torn edge and depth and all: the engine does not sink it. */
+  drawnHole?(tx: number, ty: number): boolean
   /** The colour of the lamp on a tile. */
   lamp?(tx: number, ty: number): string
 }

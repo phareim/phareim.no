@@ -24,6 +24,8 @@ import { foePic } from '../pics'
 import type { Finish, FrameUI, Kit, Place, SceneItem, Stands, Vec, View, ViewFactory } from '../renderer'
 import type { Light } from '../tiles'
 import { createConfettiSystem, type ConfettiSystem } from './confetti'
+import { lookOf } from '../looks'
+import { PAPER_UNIFORMS } from './paperShader'
 import { createPaperSky, type PaperSky } from './sky'
 import { createPaperStage, type PaperStage } from './stage'
 import { createPaperStandees, type PaperStandees } from './standees'
@@ -354,9 +356,11 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     nudgeVec.x = nudgeX
     nudgeVec.y = nudgeY
     let heroFocus: { x: number; y: number } | undefined
+    // (Where the look has something large to show, the picture lifts its eyes: `Look.gaze`.)
+    const up = viewTilesW > viewTilesH ? lookOf(def.look).gaze?.(s.hero.x, s.hero.y) ?? 0 : 0
     if (!ui.cam && !ui.attract && s.hero.x > -10) {
       heroFocusBuf.x = s.hero.x
-      heroFocusBuf.y = s.hero.y
+      heroFocusBuf.y = s.hero.y - up
       heroFocus = heroFocusBuf
     }
     // Somebody else's moment (`FoePic.holds`): the picture glides over to him, no further than the room goes, and back after.
@@ -369,7 +373,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     const over = gaze.k * gaze.k * (3 - 2 * gaze.k)
     const { focusX, focusZ } = stage.updateCamera(
       cf.x + (gaze.x - cf.x) * over,
-      cf.y,
+      cf.y - up,
       viewTilesW,
       viewTilesH,
       k,
@@ -379,6 +383,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       m.h,
       tilt,
       heroFocus,
+      lookOf(def.look).stage,
     )
 
     // 2. Sync layered cut-paper terrain, scalloped water, 3D folded buildings, view blocks & zone set-pieces.
@@ -388,6 +393,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     const qw = Math.ceil((viewTilesW + padTiles * 2) * T)
     const qh = Math.ceil((viewTilesH + padTiles * 2) * T)
 
+    PAPER_UNIFORMS.uHero.value.set(heroFocus ? s.hero.x : -99, heroFocus ? s.hero.y + 0.35 : -99)
     lights.length = 0
     const night = kind === 'overworld' ? nightOf(day) : 0
     terrain.sync(world, s, time, reduced, lights, night, qx, qy, qw, qh, k, poses, sideMix, degaussPulse, stage.renderer)
@@ -399,6 +405,9 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     kit.setHeroBare(false)
 
     const allItems = kit.queue(standees.scratchContext, s, ui, qx, qy, qw, qh, lights, standees.flatContext)
+
+    const glow = heroFocus && lookOf(def.look).hero
+    if (glow) lights.push({ x: s.hero.x, y: s.hero.y + 0.5, z: 0.5, r: glow.r, color: glow.color, a: glow.a })
 
     // In multi-room dungeons, clip standees to the active camera room(s) using a reused buffer.
     let items = allItems

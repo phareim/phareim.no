@@ -1,6 +1,7 @@
 import type { GameState, Rect } from '../../types'
 import { dither, hash, mix, noise, Pix } from '../paper/zones/under/pix'
 import type { SideScene } from '../pics'
+import { SIDE_PAD } from '../../engine/game'
 import type { SideKit } from '../side'
 
 /**
@@ -128,6 +129,7 @@ function paintDeep(wide: number, tall: number, lit: boolean): Pix {
   }
   for (const [k, c] of [[0, '#ffd8f0'], [0.31, '#ffc0e0'], [0.7, '#ffd8f0']] as const) {
     const y = b1 + k * th
+    if (!k) { p.r('#8a4a86', 0, y, wide, 3).r(c, 0, y, wide, 1); for (let x = 0; x < wide; x += 12) p.poly('#6a3a78', [[x, y + 3], [x + 12, y + 3], [x + 6, y + 9]]); continue }
     p.r('#2a1640', 0, y + 7, wide, 3).r('#8a4a86', 0, y, wide, 7).r(c, 0, y, wide, 1)
     // Its hem, cut in points, and what is cut out of it.
     for (let x = 0; x < wide; x += 18) p.poly('#6a3a78', [[x, y + 7], [x + 18, y + 7], [x + 9, y + 19]]).r(c, x + 8, y + 11, 2, 2)
@@ -188,12 +190,16 @@ const SOLID = new Set(['#', '%', '^', 'R'])
 /** The walls and the floors: the sheets' own ends, some further out than others, and a lit edge wherever one stands. */
 function paintEnds(s: GameState, lit: boolean): Pix {
   const { w, h, tiles } = s.map
-  const p = new Pix(w * P, h * P)
-  const solid = (x: number, y: number) => x < 0 || y < 0 || x >= w || y >= h || SOLID.has(tiles[y * w + x]!)
-  for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+  const p = new Pix(w * P, (h + SIDE_PAD * 2) * P)
+  over(p, SIDE_PAD * P - GROUND, lit)
+  p.g.translate(0, SIDE_PAD * P)
+  const solid = (x: number, y: number) => y >= -1 && (x < 0 || y < 0 || x >= w || y >= h || SOLID.has(tiles[y * w + x]!))
+  for (let ty = -1; ty < h + SIDE_PAD; ty++) for (let tx = 0; tx < w; tx++) {
     if (!solid(tx, ty)) continue
     const X = tx * P
     const Y = ty * P
+    // (Under the foot of it the sheets go on into the dark, and nothing is lit.)
+    const deep = Math.max(0, ty - h + 1) / SIDE_PAD
     const [l, r, up, down] = [!solid(tx - 1, ty), !solid(tx + 1, ty), !solid(tx, ty - 1), !solid(tx, ty + 1)]
     // How thick each sheet is, down the whole map alike, so that a sheet goes on from tile to tile.
     for (let y = 0; y < P;) {
@@ -203,7 +209,7 @@ function paintEnds(s: GameState, lit: boolean): Pix {
       const n = Math.floor(at / thick)
       const t = Math.min(P - y, (n + 1) * thick - at)
       const v = hash(n, 21)
-      const c = mix(bed.cards[Math.floor(v * 41) % bed.cards.length]!, '#0b0616', 0.36)
+      const c = mix(bed.cards[Math.floor(v * 41) % bed.cards.length]!, '#0b0616', 0.36 + deep * 0.5)
       const out = Math.floor(hash(n, 22) * 4)
       const x0 = l ? 3 - out : 0
       const x1 = r ? P - 3 + out : P
@@ -212,14 +218,14 @@ function paintEnds(s: GameState, lit: boolean): Pix {
       // The board's flutes, end on.
       if (bed.bed === 'board' && n % 2) for (let x = Math.ceil((X + x0) / 8) * 8; x < X + x1 - 4; x += 8) p.r('#1c0f18', x + 1, at + 2, 5, 3).r(bed.glow, x + 2, at + 3, lit || hash(x, n) > 0.75 ? 2 : 0, 1)
       // Light in a gap here and there.
-      const gap = hash(n, 23) > (lit ? 0.35 : 0.8) && bed.bed !== 'board'
+      const gap = hash(n, 23) > (lit ? 0.35 : 0.8) + deep * 0.5 && bed.bed !== 'board'
       if (gap) for (let x = X + x0; x < X + x1; x += 2) { const k = noise(x, n * 40, 22, 24); if (k > 0.42) p.r(k > 0.62 ? mix(bed.glow, '#ffffff', 0.2) : mix(bed.glow, c, 0.4), x, at + t - 1, 2, 1) }
       if (l) p.r(bed.edge, X + x0, at, 1, t).r(mix(c, bed.edge, 0.4), X + x0 + 1, at, 1, t)
       if (r) p.r(mix(c, bed.edge, 0.75), X + x1 - 1, at, 1, t).r(mix(c, bed.edge, 0.3), X + x1 - 2, at, 1, t)
       y += t
     }
     const bed = bedAt((Y + (down ? P : 0)) / (h * P))
-    if (up) {
+    if (up && ty >= 0) {
       // What is stood on: the brightest line there is in the picture.
       const b = bedAt(Y / (h * P))
       p.r('#fff4de', X, Y, P, 2).r(b.edge, X, Y + 2, P, 1).r(mix(b.glow, '#0b0616', 0.3), X, Y + 3, P, 2).r('#0b0616', X, Y + 5, P, 1)
@@ -229,7 +235,39 @@ function paintEnds(s: GameState, lit: boolean): Pix {
     if (l && up) p.cut(X, Y, 1, 1)
     if (r && up) p.cut(X + P - 1, Y, 1, 1)
   }
+  p.g.setTransform(1, 0, 0, 1, 0, 0)
   return p
+}
+
+/** How much of the last row over the map is ground, px. */
+const GROUND = 26
+/** Over the edge of the page the wood goes on: dusk, three ranks of cut crowns, and the ground they stand on, `h` px down. */
+function over(p: Pix, h: number, lit: boolean) {
+  const SKY = ['#2a1440', '#4a1f58', '#7a2f68', '#b8486a', '#f07c5c', '#ffb46a']
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < p.w; x += 2) {
+    const v = (y / h) * (SKY.length - 1) + (lit ? 0.3 : 0)
+    p.r(SKY[Math.min(5, Math.floor(v) + (dither(x >> 1, y >> 1, v - Math.floor(v)) ? 1 : 0))]!, x, y, 2, 2)
+  }
+  const RANKS = [['#8a3a68', '#ff9a7c', 0.5], ['#54265c', '#ff7a8c', 0.34], ['#2a1640', '#ffb46a', 0.14]] as const
+  RANKS.forEach(([c, edge, up], k) => {
+    const step = 34 + k * 12
+    for (let i = -1; i * step < p.w + step; i++) {
+      const x = i * step + hash(i, k, 71) * 22
+      const r = 15 + k * 4 + hash(i, k, 72) * 9
+      const y = h * up + r + hash(i, k, 73) * 16
+      p.r(c, x - 2 - k, y, 5 + k * 2, h - y).r(mix(c, edge, 0.4), x - 2 - k, y, 1, h - y)
+      // Each crown is cut twice: the sheet behind stands out a little, and its edge has the light.
+      for (const [dx, dy, q, cc] of [[2, -3, r + 2, mix(c, edge, 0.62)], [0, 0, r, c]] as const) {
+        const pts: [number, number][] = []
+        for (let a = 0; a < 18; a++) { const t = (a / 18) * Math.PI * 2; const w = q * (a % 2 ? 0.86 : 1.04); pts.push([x + dx + Math.cos(t) * w, y + dy + Math.sin(t) * w * 0.86]) }
+        p.poly(cc, pts)
+      }
+      for (let n = 0; n < 7; n++) if (hash(n, i, 74 + k) > 0.45) p.r(mix(c, edge, 0.5), x + (hash(n, i, 75) - 0.5) * r * 1.3, y + (hash(n, i, 76) - 0.6) * r, 3, 1)
+    }
+  })
+  // The road goes past the edge: somebody's lamp, and grass cut along the lip.
+  p.r('#1c0f2c', 0, h - 3, p.w, 3)
+  for (let x = 0; x < p.w; x += 3) { const t = 3 + hash(x, 77) * 7; p.r(hash(x, 78) > 0.6 ? '#c8485c' : '#4a2450', x, h - t, 2, t).r('#ff9a7c', x, h - t, 1, 1) }
 }
 
 /** A picture as Side B has it: indigo by how bright it was, and what burned still burns, colder. */
@@ -248,19 +286,101 @@ function past(p: Pix): Pix {
   return p
 }
 
-/** Somebody with a pike, on his rounds behind the tissue; then, a woman with a sword and an old fool with a lamp. */
-function shadow(kind: number): Pix {
-  const p = new Pix(54, 92)
-  const c = '#2a1040'
-  p.ell(c, 27, 22, 8, 9).poly(c, [[17, 34], [37, 34], [42, 40], [40, 62], [36, 64], [35, 90], [28, 90], [27, 68], [25, 90], [18, 90], [17, 64], [13, 60], [12, 40]])
-  if (kind === 0) p.poly(c, [[10, 18], [27, 6], [44, 18], [40, 21], [14, 21]]).poly(c, [[22, 9], [18, 0], [25, 7]]).poly(c, [[32, 9], [36, 0], [29, 7]]).r(c, 46, 2, 3, 88).poly(c, [[47, 0], [52, 14], [42, 14]]).poly(c, [[36, 38], [48, 44], [47, 49], [35, 45]])
-  if (kind === 1) p.poly(c, [[19, 14], [35, 14], [40, 40], [33, 38], [21, 38]]).line(c, 40, 46, 52, 14, 2).poly(c, [[36, 38], [44, 44], [40, 49], [34, 44]])
-  if (kind === 2) p.r(c, 14, 13, 26, 3).r(c, 19, 4, 16, 10).poly(c, [[12, 40], [4, 50], [8, 53], [16, 47]]).r(c, 3, 52, 9, 12)
+const DIM = '#2a1040'
+const FIGURE_W = 72
+/**
+ * A shadow on the tissue, facing right, its feet on the lower edge. `guard`: in a wide hat of folded paper with a pike;
+ * `lamp`: the same with a lantern held out before him; `alma` and `fool`: who went down this way first. `step` 0–1: the
+ * legs; 2: he has stopped, and it is not his nose one sees any more but two holes the light comes through.
+ */
+function shadow(who: 'guard' | 'lamp' | 'alma' | 'fool', step: number): Pix {
+  const tall = who === 'guard' ? 62 : 76
+  const p = new Pix(FIGURE_W, tall)
+  const c = DIM
+  const k = who === 'guard' ? 1 : 1.2
+  const X = 30
+  const Y = (v: number) => tall - (62 - v) * k
+  const poly = (pts: [number, number][]) => p.poly(c, pts.map(([x, y]) => [X + x * k, Y(y)] as const))
+  const legs = step === 1 ? [[-1, 0], [2, 0]] : step === 2 ? [[-5, 0], [4, 0]] : [[-8, -3], [7, 2]]
+  for (const [to, bend] of legs as [number, number][]) poly([[Math.sign(to) * 4 - 3, 44], [Math.sign(to) * 4 + 3, 44], [to + bend + 3, 54], [to + 3, 60], [to + 6, 60], [to + 6, 62], [to - 3, 62], [to + bend - 3, 54]])
+  if (who === 'guard' || who === 'lamp') {
+    // The hat: a sheet folded once each way, wider than his shoulders, its crease a line of light.
+    poly([[-20, 15], [0, 3], [20, 15], [13, 18], [-13, 18]])
+    p.line('#94407c', X, Y(5), X, Y(16))
+    poly([[-6, 17], [6, 17], [6, 24], [2, 28], [-4, 28], [-6, 24]])
+    if (step === 2) p.r('#ffe0b8', X - 4 * k, Y(20), 3, 2).r('#ffe0b8', X + 2 * k, Y(20), 3, 2)
+    else poly([[5, 18], [10, 22], [5, 24]])
+    poly([[-13, 28], [12, 28], [15, 33], [11, 34], [11, 44], [15, 53], [-15, 53], [-11, 44], [-11, 34], [-15, 33]])
+  }
+  if (who === 'guard') {
+    // The pike goes past his hat by a hand; it has a blade like a leaf.
+    p.r(c, X + 21, Y(0), 2, 62)
+    poly([[22, -1], [26, 6], [23, 13], [21, 13], [18, 6]])
+    p.r(c, X + 18, Y(14), 8, 2)
+    poly([[9, 30], [22, 34], [22, 38], [8, 36]])
+  }
+  if (who === 'lamp') {
+    poly([[8, 29], [28, 25], [29, 28], [9, 35]])
+    p.r(c, X + 33, Y(27), 2, 8)
+    // The lantern: its frame is all one sees; the rest of it is light.
+    p.r('#ffe0b8', X + 29, Y(33), 10, 12).r(c, X + 28, Y(32), 12, 2).r(c, X + 28, Y(43), 12, 2).r(c, X + 28, Y(33), 1, 12).r(c, X + 39, Y(33), 1, 12)
+    p.line(c, X - 14, Y(56), X - 26, Y(6), 2).poly(c, [[X - 27, Y(-2)], [X - 22, Y(6)], [X - 26, Y(11)], [X - 31, Y(6)]])
+  }
+  if (who === 'alma') {
+    // Hair cut off with whatever was to hand; a long coat; and a blade longer than she is, over the shoulder.
+    poly([[-7, 10], [-2, 7], [5, 9], [7, 15], [10, 19], [6, 21], [5, 25], [-3, 25], [-9, 23], [-8, 15]])
+    poly([[-9, 26], [8, 26], [11, 31], [8, 42], [13, 54], [-14, 56], [-9, 42], [-11, 31]])
+    p.line(c, X + 14, Y(36), X - 28, Y(9), 3).line('#94407c', X + 4, Y(28), X - 26, Y(9)).line(c, X + 9, Y(38), X + 14, Y(31), 2)
+    poly([[6, 28], [14, 34], [13, 38], [4, 34]])
+  }
+  if (who === 'fool') {
+    // A tall hat with a dent in it, a beard, a bent back.
+    poly([[-3, 0], [8, 2], [7, 12], [13, 14], [13, 16], [-9, 13], [-8, 11], [-3, 11]])
+    poly([[-4, 14], [7, 15], [11, 19], [8, 21], [9, 30], [2, 26], [-5, 22]])
+    poly([[-5, 20], [6, 26], [9, 32], [8, 44], [11, 54], [-13, 54], [-11, 44], [-15, 34], [-12, 25]])
+    poly([[6, 28], [20, 32], [20, 35], [5, 34]])
+    p.r('#ffe0b8', X + 20, Y(39), 9, 10).r(c, X + 19, Y(38), 11, 2).r(c, X + 19, Y(47), 11, 2).r(c, X + 24, Y(33), 1, 6)
+  }
+  return p
+}
+type Shades = Record<'guard' | 'lamp' | 'alma' | 'fool', Pix[]>
+
+/** A reel's radius, px, and how many pictures a third of a turn is. */
+const REEL_R = 78
+const REEL_STEPS = 16
+/** A reel as big as a cartwheel, wound full, lit red from below along its rim; three windows in its flange. */
+function reel(step: number, glow: string): Pix {
+  const p = new Pix(REEL_R * 2, REEL_R * 2)
+  const img = p.g.createImageData(p.w, p.h)
+  const put = (i: number, c: string, k: number) => { const n = parseInt(mix('#090616', c, k).slice(1), 16); img.data[i] = n >> 16; img.data[i + 1] = (n >> 8) & 255; img.data[i + 2] = n & 255; img.data[i + 3] = 255 }
+  const turn = (step / REEL_STEPS) * (Math.PI * 2 / 3)
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+    const [u, v] = [x - REEL_R + 0.5, y - REEL_R + 0.5]
+    const r = Math.hypot(u, v)
+    if (r >= REEL_R) continue
+    const i = (y * p.w + x) * 4
+    const a = Math.atan2(v, u)
+    const third = ((((a - turn) / (Math.PI * 2 / 3)) % 1) + 1) % 1
+    const low = 0.45 + 0.55 * Math.abs(Math.sin(a))
+    const window = r > 30 && r < REEL_R - 11 && third > 0.16 && third < 0.84
+    const frame = r > 27 && r < REEL_R - 8 && third > 0.12 && third < 0.88
+    if (r > REEL_R - 2) put(i, glow, low)
+    else if (r > REEL_R - 4) put(i, glow, 0.35 * low)
+    else if (window) { const n = Math.floor(r / 4); put(i, r - n * 4 < 1 ? '#000000' : '#7a3a34', r - n * 4 < 1 ? 0.5 : 0.3 + 0.3 * hash(n, 51) + (Math.abs(Math.sin(a - 0.6)) > 0.96 ? 0.4 : 0)) }
+    else if (frame) put(i, glow, 0.62)
+    else if (r < 12) put(i, r < 9 ? '#ffd0c0' : glow, r > 9 ? 1 : r > 5 ? 0 : 1)
+    else if (r < 14) put(i, '#000000', 0.6)
+    else if (Math.abs(third - 0.5) < 0.05 && r < 24 && r > 15) put(i, glow, 0.85)
+    else put(i, '#6a3048', 0.36 + (r < 28 && r > 26 ? 0.3 : 0))
+  }
+  p.g.putImageData(img, 0, 0)
   return p
 }
 
-interface Pictures { key: string; deep: Pix; ends: Pix; who: Pix[] }
+interface Pictures { key: string; deep: Pix; ends: Pix; who: Shades; reels: Pix[] }
 let kept: Pictures | null = null
+/** Who is about behind the tissue, how far each has come (px), and how far the reels have turned: they can be stopped. */
+const about = { at: 0, walked: [30, 118, 206, 60], turned: [0, 5] }
 /** Painted once for a map, a side of the tape, and an ending. */
 function pictures(s: GameState): Pictures {
   const lit = !!s.flags['pw.done']
@@ -270,19 +390,22 @@ function pictures(s: GameState): Pictures {
   const deep = paintDeep((s.map.w + MARGIN * 2) * P, s.map.h * P, lit)
   const ends = paintEnds(s, lit)
   if (then) { past(deep); past(ends) }
-  kept = { key, deep, ends, who: [0, 1, 2].map(shadow) }
+  const who = Object.fromEntries((['guard', 'lamp', 'alma', 'fool'] as const).map(k => [k, [0, 1, 2].map(n => then ? past(shadow(k, n)) : shadow(k, n))])) as Shades
+  kept = { key, deep, ends, who, reels: lit ? [] : Array.from({ length: REEL_STEPS }, (_, i) => reel(i, then ? '#8ab8ff' : '#ff4a64')) }
   return kept
 }
 
 function back(k: SideKit, s: GameState, z: Rect) {
   const { g, cx, cy, vw, vh, time, reduced } = k
-  const { deep, who } = pictures(s)
+  const { deep, who, reels } = pictures(s)
+  const dt = Math.max(0, Math.min(0.1, time - about.at))
+  about.at = time
   const T = P / 2
   const then = s.view === 'iso'
   const lit = !!s.flags['pw.done']
   const tall = s.map.h * T
-  // It lies further in than the ledges do: it follows the camera at three quarters.
-  const lean = (cam: number, from: number, size: number, view: number) => Math.round(((cam - (from * T + (size * T - view) / 2)) / 4) * 2) / 2
+  // It lies further in than the ledges do: it follows the camera at three quarters, a little way.
+  const lean = (cam: number, from: number, size: number, view: number) => Math.max(-7, Math.min(7, Math.round(((cam - (from * T + (size * T - view) / 2)) / 4) * 2) / 2))
   const ox = -cx - MARGIN * T + lean(cx, z.x, z.w, vw)
   const oy = -cy + lean(cy, z.y, z.h, vh)
   g.drawImage(deep.c, ox, oy, deep.w / 2, deep.h / 2)
@@ -299,16 +422,35 @@ function back(k: SideKit, s: GameState, z: Rect) {
     g.rect(0, oy + t0 + 5, vw, t1 - t0 - 6)
     g.clip()
     const wide = deep.w / 2 + 60
-    /** Its feet at `y`; `k` times life size. */
-    const walk = (which: number, pace: number, phase: number, y: number, a: number, k = 1) => {
-      const gone = ((reduced ? phase * 40 : beat * pace) + phase * wide) % wide
-      const step = reduced ? 0 : Math.floor(beat * 3 + phase * 7) % 2
-      g.globalAlpha = a
-      g.drawImage(who[which]!.c, ox - 40 + (pace > 0 ? gone : wide + gone), oy + y - 36 * k - step, 21 * k, 36 * k)
+    const hx = s.hero.x * T - cx
+    const level = s.hero.y * T > t0 - 40 && s.hero.y * T < t1
+    /** The one numbered `i`, his feet at `y` of the map; `pace` px a second. */
+    const walk = (i: number, name: keyof Shades, pace: number, y: number) => {
+      const x = ox - 40 + (pace > 0 ? about.walked[i]! % wide : wide - (about.walked[i]! % wide))
+      // Whoever has the hero right in front of him stops, and turns his head.
+      const sees = !then && level && Math.abs(x - hx) < 15
+      if (!sees && !reduced) about.walked[i]! += Math.abs(pace) * dt
+      const p = who[name][sees ? 2 : reduced ? 1 : Math.floor(about.walked[i]! / 5) % 2]!
+      const at = (k: number, a: number, dx: number) => {
+        g.save()
+        g.translate(Math.round((x + dx) * 2) / 2, oy + y)
+        if (pace < 0) g.scale(-1, 1)
+        g.globalAlpha = a
+        g.drawImage(p.c, -15 * k, -p.h / 2 * k, p.w / 2 * k, p.h / 2 * k)
+        g.restore()
+      }
+      if (name === 'lamp' || name === 'fool') {
+        // The lamp swings, and he is on the tissue twice: once large, going to and fro over the pleats.
+        const swing = reduced ? 0 : Math.round(Math.sin(beat * 1.7) * 9)
+        at(1.5, 0.3, (pace > 0 ? -16 : 16) + swing)
+        k.lights.push({ x: (x + (pace > 0 ? 17 : -17) + cx) / T, y: (oy + y - 18 + cy) / T, r: 2.6, color: then ? '#c8f0ff' : '#ffd8a0', a: 0.85 })
+      }
+      at(1, 0.94, 0)
     }
-    const [near, far] = [t0 + (t1 - t0) * 0.67, t0 + (t1 - t0) * 0.3]
-    if (then) { walk(1, 7, 0.3, near, 0.86, 1.3); walk(2, 7, 0.2, near, 0.8, 1.3) }
-    else if (!lit) { walk(0, 5, 0.06, far, 0.86, 1.15); walk(0, 5, 0.2, far, 0.86, 1.15); walk(0, 5, 0.34, far, 0.86, 1.15); walk(0, -4, 0.75, near, 0.8, 1.45) }
+    // (The two galleries' floors: a man's feet are a little lower than the ledge that is before him.)
+    const [upper, lower] = [t0 + 40, t0 + 87]
+    if (then) { walk(0, 'alma', 7, lower); walk(1, 'fool', 7, lower) }
+    else if (!lit) { for (const i of [0, 1, 2]) walk(i, 'guard', 6, upper); walk(3, 'lamp', -5, lower) }
     g.restore()
     lampsOf(deep.w).forEach(([x, y], i) => {
       const ly = t0 + y * (t1 - t0)
@@ -332,22 +474,29 @@ function back(k: SideKit, s: GameState, z: Rect) {
     g.globalAlpha = 1
   }
 
-  // In the dark at the foot of it two reels look at whoever comes down. They are not in any hurry.
-  const eyes = tall * 0.905
-  if (!lit && inRoom(eyes)) for (const side of [-1, 1]) {
-    const x = ox + deep.w * 0.235 + side * 25
-    const y = oy + eyes
+  // In the dark at the foot of it two reels look at whoever comes down. They are not in any hurry: but they stop, both of
+  // them, while he is on the ladder and has only just come in sight. And there is a row of lights far off between them.
+  const floor = (s.map.h - 1) * T
+  if (!lit && inRoom(floor - 20)) {
+    const seen = !!s.hero.side?.ladder && s.hero.y > s.map.h - 6.4 && s.hero.y < s.map.h - 3.6
     const c = then ? '#8ab8ff' : '#ff5a6e'
-    const turn = reduced ? 0.4 : Math.floor(time * 3) * 0.09 * side
-    const ring = (r: number, n: number, a: number, w: number) => { g.globalAlpha = a; for (let i = 0; i < n; i++) { const q = (i / n) * Math.PI * 2; g.fillRect(Math.round((x + Math.cos(q) * r) * 2) / 2, Math.round((y + Math.sin(q) * r) * 2) / 2, w, w) } }
-    g.fillStyle = c
-    ring(17, 150, 0.4, 0.5)
-    ring(15.5, 60, 0.18, 0.5)
-    ring(8, 70, 0.6, 1)
-    g.globalAlpha = 0.75
-    for (let i = 0; i < 6; i++) for (let q = 4; q < 8; q += 0.5) g.fillRect(Math.round((x + Math.cos(turn + i * 1.047) * q) * 2) / 2, Math.round((y + Math.sin(turn + i * 1.047) * q) * 2) / 2, 1, 1)
+    const mid = ox + MARGIN * T + 7.8 * T
+    for (let i = 0; i < 11; i++) {
+      const u = (i - 5) / 5
+      const lamp = reduced || hash(i, Math.floor(time * 1.5), 52) > 0.12
+      g.fillStyle = then ? '#8ab8ff' : i % 4 === 1 ? '#ffb45c' : '#ff5a6e'
+      g.globalAlpha = lamp ? 0.62 - Math.abs(u) * 0.22 : 0.2
+      g.fillRect(Math.round(mid + u * 13), Math.round(oy + floor - 11 + u * u * -5), 1, 1)
+    }
     g.globalAlpha = 1
-    k.lights.push({ x: (x + cx) / T, y: (y + cy) / T, r: 2.6, color: c, a: 0.5 })
+    for (const i of [0, 1]) {
+      if (!seen && !reduced) about.turned[i]! += dt * (i ? 2.3 : 1.9)
+      const x = mid + (i ? 54 : -54)
+      const y = oy + floor - 11
+      const p = reels[Math.floor(about.turned[i]!) % REEL_STEPS]!
+      g.drawImage(p.c, Math.round(x - REEL_R / 2), Math.round(y - REEL_R / 2), REEL_R, REEL_R)
+      k.lights.push({ x: (x + cx) / T, y: (y - 12 + cy) / T, r: 4.4, color: c, a: seen ? 0.8 : 0.55 })
+    }
   }
 
   // Afterwards they go up through it, all of them, a little light each with its end of tape behind it.
@@ -385,6 +534,6 @@ export const SPINE_SCENE: SideScene = {
   back,
   front(k, s) {
     const { ends } = pictures(s)
-    k.g.drawImage(ends.c, -k.cx, -k.cy, ends.w / 2, ends.h / 2)
+    k.g.drawImage(ends.c, -k.cx, -k.cy - SIDE_PAD * P / 2, ends.w / 2, ends.h / 2)
   },
 }

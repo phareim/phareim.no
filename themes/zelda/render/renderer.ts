@@ -50,7 +50,7 @@ import { bladeHeading } from './bladeAngles'
 import { queueWildlife } from './wildlife'
 import { queueLife } from './life'
 import { treeNow } from './tree'
-import { drawStairPush, paintSide, sideScale, type SideKit } from './side'
+import { drawStairPush, paintSide, sideScale, sideWindow, type SideKit } from './side'
 import { ensureSideActors, scale2x, sideBladePic, sideFolkPic, sideHeroPic } from './sideActors'
 import { paintContactShadow2x } from './sideArt'
 import { isEngineId, resolveParams, type EngineId, type ParamValues } from '../viewParams'
@@ -70,6 +70,8 @@ const GHOST_LIGHT = '#7dffb8'
 const TOUGH_PINK = '#ff2fa0'
 const TOUGH_GOLD = '#ffd23f'
 const TOUGH_RIM = '#0b0616'
+/** A boss's bar comes no higher than this in the view, px: the hearts and the counts are over it. */
+const BAR_TOP = 36
 const TOUGH_LOST = '#3b2466'
 
 /** How a view stands the figures the bars hang over: `lift`, the ground's height under a foot point, in tiles. */
@@ -911,7 +913,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       put(g, `hero_fall_${f}`, x, feet - 2)
       return
     }
-    if (h.invuln > 0 && h.act !== 'get' && Math.floor(time * 20) % 2 === 0) return
+    // (He does not flicker while somebody talks to him.)
+    if (h.invuln > 0 && h.act !== 'get' && !s.dialog && Math.floor(time * 20) % 2 === 0) return
     if (!heroBare) shadow(g, x, ground - 1, lift > 0 ? Math.max(6, 10 - Math.round(lift / 5)) : 10)
     if (h.act === 'air' && h.air) {
       const f = airFrame(s)
@@ -1341,15 +1344,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       else if (toughOpen(e)) lights.push({ x: e.x, y: e.y - 0.4, r: 1.4, color: TOUGH_GOLD, a: 0.8 })
     }
     const phased = (e.kind === 'wraith' && e.ai.mode === 'phase') || (e.kind === 'glitch' && e.ai.mode === 'blink')
-    // One so big that the hero is lost behind it is seen through while he is there.
-    const h = s.hero
-    const veils = (pic?.tall ?? 0) > 40 && !s.finale && Math.abs(h.x - e.x) < (pic!.wide ?? 1) && h.y < e.y + e.r && h.y > e.y - 2.6
-    if (phased || veils) g.globalAlpha = phased ? 0.45 : 0.6
+    // (One so big that the hero is lost behind it opens round him: `paper/standees.ts` `PEEP_H`.)
+    if (phased) g.globalAlpha = 0.45
     if (kit) pic!.under?.(g, e, x, feet, kit)
     if (kit && pic!.draw) pic!.draw(g, e, x + shiver(e), feet, { ...kit, flash: flashing(e) })
     else put(g, name, x + shiver(e), feet, flip, flashing(e), sx, sy)
     if (kit) pic!.over?.(g, e, x, feet, kit)
-    if (phased || veils) g.globalAlpha = 1
+    if (phased) g.globalAlpha = 1
     if (e.kind === 'eye') {
       const a = e.ai.ang as number ?? 0
       const hot = e.ai.tell > 0 || e.ai.mode === 'aim'
@@ -1425,7 +1426,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     for (const e of s.map.enemies) {
       const big = BIG.has(e.kind)
       // (The same foes the queue draws.)
-      if ((!e.tough && !big) || e.dead || e.away || unseen(e, s)) continue
+      if ((!e.tough && !big) || e.dead || e.away || unseen(e, s) || foePic(e.kind)?.hero?.(e, s)) continue
       if (roomed(def.kind) && e.cell !== s.zoneIndex && !(s.scroll && e.cell === s.scroll.index)) continue
       // Under the floor only a fin shows: the bar rides over that.
       const fin = e.kind === 'deepseek' && (e.ai.mode === 'under' || e.ai.mode === 'rise')
@@ -1434,7 +1435,12 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const at = place(e.x, foot, view.lift?.(e.x, foot - 0.01) ?? 0)
       const sideFp = def.kind === 'side' ? sideFolkPic(name, flip) : null
       const topH = sideFp ? Math.round(sideFp.ay / 2) : Math.round(figureTop(name))
-      const head = Math.round(at.y) - topH - standsAbove(e)
+      // (A picture of its own has its own height: its rows are only its likeness in the book. A boss's bar never leaves
+      // the view nor goes in under the hearts: its gold is the sign that it is open.)
+      const tall = foePic(e.kind)?.tall ?? 0
+      // (Upright cards lean back to the eye: a fifth more of them is seen than of a pole of that height.)
+      const top = tall > topH ? place(e.x, foot, (tall / T) * 1.2).y : at.y - topH
+      const head = Math.max(big ? BAR_TOP : -99, Math.round(top) - standsAbove(e))
       // Stunned: its stars turn in the gap between its head and the bar.
       const dazed = ((e.kind === 'knight' || e.kind === 'llama') && e.ai.mode === 'dazed') || (e.kind === 'mistral' && e.ai.mode === 'down')
       if (e.stun > 0 || dazed) drawStars(g, at.x, head - 1)
@@ -1462,7 +1468,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (e.kind === 'king') return (e.ai.mode === 'down' ? 0 : 8) - 8
     if ((e.kind === 'mistral' || e.kind === 'gemini') && e.ai.mode !== 'down') return 7
     const pic = foePic(e.kind)
-    return (pic?.tall ?? 0) + ((typeof pic?.flies === 'function' ? pic.flies(e) : pic?.flies) ? 7 : 0)
+    return ((typeof pic?.flies === 'function' ? pic.flies(e) : pic?.flies) ? 7 : 0)
   }
 
   /** White while struck: solid for the first 60 ms (a hit held in hitstop always shows it), then flickering out. */
@@ -1587,7 +1593,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     for (const p of m.pickups) {
       if (p.hidden) continue
-      const icon = itemSpriteName(p.item)
+      // (One heart piece lies there as what it is kept in, and that is running.)
+      const icon = p.id === 'mossa.watch' ? `item_watch_${ui.reducedMotion ? 0 : Math.floor(time * 2) % 4}` : itemSpriteName(p.item)
       const bob = p.shop || ui.reducedMotion ? 0 : Math.round(Math.sin(time * 3 + p.x) * 1.5)
       items.push({
         x: p.x,
@@ -1671,7 +1678,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     for (const o of m.thrown) {
       items.push({ x: o.x, foot: 5 / T, y: o.y, draw: () => { shadow(g, o.x * T - cx, o.y * T - cy + 4, 8); put(g, o.kind === 'rock' ? 'rock' : 'pot', o.x * T - cx, o.y * T - cy + 8 - o.z * T * 1.4) } })
     }
-    if (!ui.attract && s.hero.x > -10) {
+    if (!ui.attract && s.hero.x > -10 && !m.enemies.some(e => !e.dead && foePic(e.kind)?.hero?.(e, s))) {
       items.push({ x: s.hero.x, foot: 6 / T, y: s.hero.y, hero: true, draw: () => drawHero(g, s, cx, cy, lights) })
       // The roll leaves the hero's shape behind in cyan for a moment, three of them, fading; the air's moves leave
       // more, and longer (the comet and the HOP CUT's spring a streak of them).
@@ -2217,7 +2224,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** Cover the world outside the current dungeon room. */
   function classicRooms(g: G, s: GameState, pic: Picture, color: string) {
     if (!roomed(mapInfo(world, s.map.id).def.kind) || s.scroll) return
-    const z = s.zone
+    const z = sideWindow(s, vh) ?? s.zone
     g.fillStyle = color
     const zx = z.x * T - pic.cx
     const zw = z.w * T
@@ -2232,7 +2239,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const { cx, cy, lights } = pic
     const clipRoom = roomed(mapInfo(world, s.map.id).def.kind) && !s.scroll
     if (clipRoom) {
-      const z = s.zone
+      const z = sideWindow(s, vh) ?? s.zone
       const zx = z.x * T - cx
       const zw = z.w * T
       const zy = z.y * T - cy

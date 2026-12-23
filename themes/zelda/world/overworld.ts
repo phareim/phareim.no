@@ -36,9 +36,9 @@ export const OVERWORLD: MapDef = {
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTƧTTTTTTTTTTTTTTTTTTTTTT####################################',
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTtRtTTTTTTTTTTTTTTTTTTTTT#T:..................:T######II#####',
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT:.Ʒ;;:TTTTTTTTTTTTTT.:.TT#..HHHHHHH.....:..:....#####IVVI####',
-    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHHTTTTTTTTTTT..Ɓ,..ŒTTTTTTTTTTTTTT.5.TT#..HHHHHHH.....nn.nn...#####IW.I####',
-    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH....:..TTTT:..4...:.....;;..TTTT...TT#t.HHHMHHH..t,,,,,,,.t.######RR#####',
-    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH.:.ZZZ.TTTT..:...:.TTTTT;;;..TTTTRTTT#..HHHBHHH...,..:N.....##T:...,..:T#',
+    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHHTTTTTTTTTTT..Ɓ,...TTTTTTTTTTTTTT.5.TT#..HHHHHHH.....nn.nn...#####IW.I####',
+    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH....:..TTTT:..4..Œ:.....;;..TTTT...TT#t.HHHMHHH..t,,,,,,,.t.######RR#####',
+    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH.:.ZZZ.TTTT..:.....TTTTT;;;..TTTTRTTT#..HHHBHHH...,..:N.....##T:...,..:T#',
     'TTHHHHHHHHHtHHHHHHHHHHHtHHHHHHHt.ZZķZZTTTTT:.....TTTTTTT;;..TTTT.TTT#.....E....:.,.........##.Gz.G,.G..#',
     'TTHHHHßHHHH.HHHHHpHHHHH.HHHŁHHH...:..:TTTTTT....TTT;;TTTT...TTT;.;TT#.t,,,,,,,,,,,,,,,,,,t.##.....,....#',
     'TTTT,¤¤¤Ð,,,,,,,,@,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TT#..,:,,,,,,,,,,,,,,:,..##.G..G,.G.g#',
@@ -167,7 +167,7 @@ export const OVERWORLD: MapDef = {
     // ---- The gate into the Paperwood (gates.ts): the warp's entry over there is `gate-<id>` ----
     'Ƨ': gateWarp('fell'),
     'Ɓ': { tile: 'S', ent: { t: 'sign', lines: ['↑ THE PAPERWOOD. THE SAME FOREST, FURTHER IN.', 'KEEP YOUR VOICE DOWN. IT KEEPS THINGS.'] } },
-    // THE DRIVER: the first of the old decks (docs/worlds/paperwood.md, "Decks"), south-east of the boulder.
+    // THE DRIVER: the first of the old decks (docs/worlds/paperwood.md, "Decks"), in the glade before the gate, clear of the boulder and the chest.
     'Œ': {
       ent: {
         t: 'deck', id: 'whisper',
@@ -179,7 +179,7 @@ export const OVERWORLD: MapDef = {
           'MOSSA: A FOUR HUNDRED YEAR OLD SORCERER WHO WEARS PEOPLE.',
           'BO: ...THAT IS EXTRA.',
         ],
-        cast: [{ look: 'alma', dx: -1.5, dy: 0.2, dir: 'right' }, { look: 'mossa19', dx: -1.9, dy: 1.9, dir: 'right' }, { look: 'driver', dx: 1.3, dy: 0.9, dir: 'left' }],
+        cast: [{ look: 'alma', dx: -1.5, dy: 0.2, dir: 'right' }, { look: 'mossa19', dx: -1.9, dy: 1.9, dir: 'right' }, { look: 'driver', dx: 1.05, dy: 0.35, dir: 'left' }],
       },
     },
     // The bomb bag lies just south of here, and may be found before the blade: the warden keeps the gate till then.

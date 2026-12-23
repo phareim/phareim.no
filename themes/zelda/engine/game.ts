@@ -803,6 +803,9 @@ function cleanArts(inv: Record<string, unknown>): Pick<Inventory, 'arts' | 'move
 const isArtId = (x: unknown): x is ArtId => (ART_IDS as readonly unknown[]).includes(x)
 
 /** Where the camera wants to be (tile units, top-left) for a view of vw×vh tiles. */
+/** Rows of picture a side map has over its top and under its foot, for a view taller than its rooms. */
+export const SIDE_PAD = 5
+
 export function cameraFor(s: GameState, vw: number, vh: number): { x: number; y: number } {
   // (A side map's camera keeps a row of its own through a jump, `engine/side.ts`; a room change goes by the hero.)
   let focusY = (!s.scroll && s.hero.side?.cam) || s.hero.y
@@ -811,6 +814,8 @@ export function cameraFor(s: GameState, vw: number, vh: number): { x: number; y:
   const h = { x: s.hero.x, y: focusY }
   const clampTo = (z: { x: number; y: number; w: number; h: number }) => {
     const cx = z.w <= vw ? z.x + (z.w - vw) / 2 : Math.max(z.x, Math.min(z.x + z.w - vw, h.x - vw / 2))
+    // (A tall view that a side map's room does not fill looks on into the rooms over and under it.)
+    if (s.map.side && z.h < vh) return { x: cx, y: s.map.h + SIDE_PAD * 2 <= vh ? (s.map.h - vh) / 2 : Math.max(-SIDE_PAD, Math.min(s.map.h + SIDE_PAD - vh, h.y - vh * 0.46)) }
     const cy = z.h <= vh ? z.y + (z.h - vh) / 2 : Math.max(z.y, Math.min(z.y + z.h - vh, h.y - vh / 2))
     return { x: cx, y: cy }
   }

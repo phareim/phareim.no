@@ -61,6 +61,14 @@ const TABLE = {
   gone: { a: '#d2bea2', b: '#8cffe4', glowB: 0.95, bare: 'faint' }, goneL: { a: '#dac8aa', b: '#3cc4b8', glowB: 0.7, bare: 'faint' }, rub: card('#f6ead0', { b: '#15143f' }), rubD: card('#cbb49c', { b: '#121038' }), crumb: { a: '#c87a84', b: '#1c1a4c', bare: 'shade' },
   // ---- The pane.
   pane: card('#23425e', { b: '' }), paneD: card('#1b3450', { b: '' }), paneL: card('#4f7e94', { b: '' }), gleam: { a: '#a8dcdc', glow: 0.15, b: '#3a7cc0', glowB: 0.5, bare: 'faint' }, paneT: line('#e8f4e8', { glow: 0.1, b: '#8cffe4', glowB: 0.8 }), paneK: line('#101c30', { b: '#02030a' }),
+  // What is seen in it now: the dusk, the crowns upside down, a length of tape across the sky, and her.
+  mir0: card('#151a40', { b: '' }), mir1: card('#2a2456', { b: '' }), mir2: card('#4c2e66', { b: '' }), mir3: card('#86406e', { b: '' }), mir4: card('#c85c68', { b: '' }), mir5: card('#f09460', { b: '' }), mir6: card('#ffcf88', { glow: 0.15, b: '' }),
+  mirT: card('#15182e', { b: '' }), mirU: card('#223a4c', { b: '' }), mirV: card('#3a2450', { b: '' }), mirE: line('#e08a78', { b: '' }), mirF: line('#4c9a94', { b: '' }), mirW: line('#ffe8c8', { glow: 0.2, b: '' }),
+  mirK: card('#241420', { b: '' }), mirH: line('#101020', { b: '' }), mirP: line('#c8ffe0', { glow: 0.6, b: '' }), mirS: { a: '#fff4d8', glow: 0.7, b: '', bare: 'card' },
+  ...many('mrun', 8, i => ({ a: i < 4 ? COMET[i]! : '#5a382a', glow: [0.7, 0.45, 0.2, 0][i] ?? 0, b: '', bare: 'faint' })),
+  // ---- A torn hole: the sheets under this one, in the Spine's order.
+  torn: line('#fff6e4', { b: '#5cf8e0', glowB: 0.62 }), tornS: shade('#b49aa0', { b: '#2c6c98', glowB: 0.3 }), lf0: card('#5a2f58', { b: '#14123a' }), lf1: card('#8a4a4c', { b: '#1e1a4c' }), lf2: card('#31505c', { b: '#12304a' }), bd0: card('#7a5240', { b: '#1a1a48' }), bd1: card('#a8764e', { b: '#2a3478' }),
+  ts0: card('#6a3a78', { b: '#1c2060' }), ts1: card('#c04c8c', { glow: 0.2, b: '#2c58b0', glowB: 0.4 }), ts2: card('#ff9ab0', { glow: 0.45, b: '#7cc8f8', glowB: 0.7 }),
   // ---- Moulded plastic: the hubs, the teeth, the tabs.
   pl0: card('#5c5060', { b: '#0e0e30' }), pl1: card('#94858c', { b: '#1c1c50' }), pl2: card('#c4b4b0', { b: '#2a2a6c' }), pl3: card('#e6d8cc', { b: '#3c3c8c' }), pl4: card('#fff6e8', { b: '#7c8cf0', glowB: 0.3 }), plK: line('#322838', { b: '#06061a' }),
   // ---- Steel.
@@ -82,13 +90,13 @@ const TABLE = {
 } satisfies Record<string, Ink>
 
 /** (Of the inks that run, the first of each and the one that is asked for by name.) */
-export type InkName = keyof typeof TABLE | 'run0' | 'hiss0' | 'hiss7' | 'vu0' | 'duel0'
+export type InkName = keyof typeof TABLE | 'run0' | 'mrun0' | 'hiss0' | 'hiss7' | 'vu0' | 'duel0'
 const NAMES = Object.keys(TABLE) as InkName[]
 /** The number of each ink. */
 export const I = Object.fromEntries(NAMES.map((n, i) => [n, i])) as Record<InkName, number>
 /** Set on an ink of the ground: this pixel has not been printed. (So the ground's own inks are the first 128.) */
 export const BARE = 128
-export const PW_INKS = 160
+export const PW_INKS = 192
 /** Side A, Side B, unprinted, light A, light B, and Side A as the ground's canvas has it (nothing runs there). */
 export const PW_ROWS = 6
 
@@ -140,6 +148,10 @@ export function turnInks(to: Uint8Array, base: Uint8Array, k: InkState): void {
   const t = k.reduced ? 0 : k.t
   const run = Math.floor(t * 8)
   for (let i = 0; i < 12; i++) copy(to, base, I.run0 + i, I.run0 + ((((run - i) % 12) + 12) % 12))
+  for (let i = 0; i < 8; i++) copy(to, base, I.mrun0 + i, I.mrun0 + ((((Math.floor(t * 6) - i) % 8) + 8) % 8))
+  // (A star in the pane goes out for a moment now and then. And once she has come home, nobody stands there.)
+  copy(to, base, I.mirS, t % 3.1 < 2.7 ? I.mirS : I.mir1)
+  if (k.done) { copy(to, base, I.mirH, I.mir5); copy(to, base, I.mirP, I.mir5) }
   const turn = Math.floor(t * 7)
   for (let i = 0; i < 8; i++) copy(to, base, I.hiss0 + i, I.hiss0 + ((i + turn) % 8))
   // Every eleven seconds it looks at you, and blinks.

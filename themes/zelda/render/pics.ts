@@ -59,12 +59,12 @@ export interface FoePic {
   floor?(e: Enemy, time: number): ((g: G, cx: number, cy: number) => void) | null
   /** What else of it stands in the room, each at a place of its own, in with everybody else by depth. */
   more?(e: Enemy, k: PicKit): Standing[]
-  /** How much higher than its sprite's top the bar rides, px (a `draw` that is taller). */
+  /** How tall its `draw` stands, px, where that is more than its sprite: the bar rides over it. */
   tall?: number
-  /** Of one over 40 px tall: how far to each side of it, in tiles, the hero is lost behind it (1). It is seen through while he is there. */
-  wide?: number
   /** The moment is its own: the camera leaves the hero and goes to it, in a room wider than the screen, and back after. A number: not to it but to this x (tiles). */
   holds?(e: Enemy, s: GameState): boolean | number
+  /** The hero is part of its picture just now, drawn by `more`: his own sprite is left out. */
+  hero?(e: Enemy, s: GameState): boolean
   /** Its pink mark while `ai.tell` runs is its own: the painter's `!` is left out. */
   tells?: true
 }
