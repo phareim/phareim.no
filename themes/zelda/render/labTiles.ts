@@ -12,7 +12,6 @@ import type { GameState, MapKind, TileChar, World } from '../types'
 import { TILE } from '../types'
 import { condMet, has, mapInfo } from '../engine/index'
 import { drawText } from '../../base/pixel/font'
-import { labBench, labRack, tubeLamp } from './props'
 import { sprite } from './sheet'
 import { hash2, LATE, type Light } from './tiles'
 
@@ -129,11 +128,11 @@ export function paintLabObject(g: G, t: TileChar, px: number, py: number, tx: nu
   switch (t) {
     case '#': case '%': case '^': labWall(g, t, px, py, tx, ty, at); return true
     case ':': cables(g, px, py, tx, ty); return true
-    case 'M': labRack(g, px, py, 0); return true
+    case 'M': LATE.props.labRack(g, px, py, 0); return true
     case 'S': terminal(g, px, py); return true
-    case 'n': labBench(g, px, py, at, (tx + ty * 3) & 3); return true
+    case 'n': LATE.props.labBench(g, px, py, at, (tx + ty * 3) & 3); return true
     case 'I': r(g, 'rgba(0,0,0,0.4)', px + 1, py + 12, 14, 4); return true // the tank is live
-    case 't': tubeLamp(g, px, py); return true
+    case 't': LATE.props.tubeLamp(g, px, py); return true
     case 'x':
       r(g, '#0b0616', px + 1, py + 1, 14, 14)
       for (let i = 0; i < 3; i++) r(g, '#2a3050', px + 2, py + 3 + i * 5, 12, 2)
@@ -281,7 +280,7 @@ export function drawLabLive(
       return true
     }
     case 'M': {
-      labRack(g, px, py, Math.floor(tm * 4))
+      LATE.props.labRack(g, px, py, Math.floor(tm * 4))
       for (let i = 0; i < 6; i++) {
         const on = Math.sin(tm * (2 + i) + tx * 3 + i) > 0
         g.fillStyle = on ? ['#b6ff4a', '#2ff3ff', '#ff2fa0'][i % 3]! : '#0b1424'
@@ -299,7 +298,7 @@ export function drawLabLive(
     }
     case 't': {
       const flick = reduced ? 1 : Math.sin(time * 23 + tx * 7) > -0.95 ? 1 : 0.3
-      tubeLamp(g, px, py, flick)
+      LATE.props.tubeLamp(g, px, py, flick)
       lights.push({ x: wx, y: wy - 0.4, r: 4.2, color: '#bfefff', a: 0.75 * flick })
       return true
     }

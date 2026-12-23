@@ -6,7 +6,6 @@
  * per frame by `drawLiveTiles`. Look: an 80s neon night — teal-indigo
  * grass, rose paths, teal canopies with magenta rim light, violet stone.
  */
-import { brazier, counterFront, floorLamp, pillarIn, tapeMachine } from './props'
 import type { MapKind, MapState, TileChar, ViewSide, World } from '../types'
 import { TILE } from '../types'
 import { cellIndex, crystalAt, has, mapInfo, raised } from '../engine/index'
@@ -235,8 +234,12 @@ function ground(kind: MapKind, g: G, px: number, py: number, tx: number, ty: num
   else interiorFloor(g, px, py, tx, ty, at)
 }
 
-/** What comes with the paper view (`paper/atlas8bit.ts` puts it here), so that `/` does without: a drop is plain black until then. */
-export const LATE: { drop: typeof paintDrop } = { drop: (g, px, py) => r(g, '#04020a', px, py, T, T) }
+/** What comes with the paper view (`paper/atlas8bit.ts` puts it here), so that `/` does without: until then a drop is plain black, and what stands indoors a plain block. */
+const plain = (g: G, px: number, py: number) => { r(g, '#0b0616', px + 2, py + 1, 12, 14); r(g, '#5a4a86', px + 3, py + 2, 10, 4) }
+export const LATE: { drop: typeof paintDrop; props: typeof import('./props') } = {
+  drop: (g, px, py) => r(g, '#04020a', px, py, T, T),
+  props: { floorLamp: plain, brazier: plain, pillarIn: plain, counterFront: plain, tapeMachine: plain, labRack: plain, tubeLamp: plain, labBench: plain },
+}
 
 function paintBase(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx: number, ty: number, at: At) {
   if (ownPaint?.(g, 'base', t, px, py, tx, ty, at)) return
@@ -539,7 +542,7 @@ function stairs(kind: MapKind, g: G, px: number, py: number) {
 }
 
 function pillar(kind: MapKind, g: G, px: number, py: number) {
-  if (kind !== 'overworld') return pillarIn(g, px, py, DG)
+  if (kind !== 'overworld') return LATE.props.pillarIn(g, px, py, DG)
   r(g, 'rgba(0,0,0,0.35)', px + 2, py + 12, 13, 4)
   const L = OW.stoneL
   const M = OW.stone
@@ -636,8 +639,8 @@ function tikiPost(g: G, px: number, py: number) {
 }
 
 function lampPost(g: G, px: number, py: number, kind: MapKind) {
-  if (kind === 'dungeon') return brazier(g, px, py, DG)
-  if (kind === 'interior') return floorLamp(g, px, py)
+  if (kind === 'dungeon') return LATE.props.brazier(g, px, py, DG)
+  if (kind === 'interior') return LATE.props.floorLamp(g, px, py)
   r(g, 'rgba(0,0,0,0.3)', px + 5, py + 13, 7, 3)
   r(g, '#140a22', px + 7, py + 5, 2, 10)
   r(g, '#3a2a5a', px + 7, py + 5, 1, 10)
@@ -728,12 +731,12 @@ function paintObject(kind: MapKind, g: G, t: TileChar, px: number, py: number, t
     case '¤': velvetRope(g, px, py, at); break
     case 'H': case 'M':
       if (kind === 'overworld') building(g, t, px, py, tx, ty, at, bare)
-      else if (kind === 'interior') tapeMachine(g, px, py)
+      else if (kind === 'interior') LATE.props.tapeMachine(g, px, py)
       break
     case 'D': if (kind === 'overworld' && isBuilding(at(0, -1))) doorway(kind, g, px, py, at); else if (kind !== 'overworld') doorway(kind, g, px, py, at); break
     case '>': stairs(kind, g, px, py); break
     case 'I': pillar(kind, g, px, py); break
-    case 'n': counterFront(g, px, py, at); break
+    case 'n': LATE.props.counterFront(g, px, py, at); break
     case 'q': backBar(g, px, py, tx, ty); break
     case 'L': lockedDoor(g, px, py, false); break
     case 'K': lockedDoor(g, px, py, true); break
@@ -957,8 +960,8 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
             break
           }
           if (kind === 'dungeon') {
-            brazier(g, px, py, DG, { col, tall: reduced ? 1 : Math.round((flick - 0.7) * 6), lean: reduced ? 0 : Math.round(Math.sin(time * 5 + tx * 1.7) * 0.8) })
-          } else if (kind === 'interior') floorLamp(g, px, py, col)
+            LATE.props.brazier(g, px, py, DG, { col, tall: reduced ? 1 : Math.round((flick - 0.7) * 6), lean: reduced ? 0 : Math.round(Math.sin(time * 5 + tx * 1.7) * 0.8) })
+          } else if (kind === 'interior') LATE.props.floorLamp(g, px, py, col)
           else {
             g.fillStyle = '#140a22'; g.fillRect(px + 4, py, 8, 6)
             g.fillStyle = col; g.fillRect(px + 5, py + 1, 6, 4)

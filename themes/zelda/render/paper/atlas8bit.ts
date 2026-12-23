@@ -39,10 +39,12 @@ import {
   type TileLayer,
 } from '../tiles'
 import { paintDrop } from '../drop'
+import * as props from '../props'
 
 const T = TILE
 
 LATE.drop = paintDrop
+LATE.props = props
 
 /** What a tile's ground is made of, as `paintBase` (`../tiles.ts`) paints it. */
 type GroundKind = 'grass' | 'path' | 'sand' | 'floor' | 'boards' | null
