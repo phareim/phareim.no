@@ -434,7 +434,10 @@ export const overdub: FoePic = {
   holds: (e, s) => {
     // (Hers, as long as it is: from the door to the snap both of them are in the picture, and nearer her.)
     const at = e.ai.mode === 'record' && num(e.ai.step) > 0 ? mossaAt(e) : null
-    if (at) return roomOf(e).x + (num(e.ai.step) < 3 ? at.x + 1.2 : (at.x + (e.x - roomOf(e).x)) / 2)
+    if (at) {
+      const x = roomOf(e).x + (num(e.ai.step) < 3 ? at.x + 1.2 : (at.x + (e.x - roomOf(e).x)) / 2)
+      return gazeAt(x, x, s.zone, seenWide(s.sight))
+    }
     // (And while the blades are locked, both who hold them, if the hero is near enough.)
     const she = e.ai.lock && !s.dialog && s.sight ? almaAt(e, s) : null
     if (she) return gazeAt((e.x + roomOf(e).x + she.x) / 2, s.hero.x, s.zone, seenWide(s.sight))

@@ -355,7 +355,9 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     // Somebody else's moment (`FoePic.holds`): the picture glides over to him, no further than the room goes, and back after.
     const star = s.scroll ? undefined : m.enemies.find(e => !e.dead && e.cell === s.zoneIndex && foePic(e.kind)?.holds?.(e, s))
     const aim = star && foePic(star.kind)!.holds!(star, s)
-    if (star) gaze.x = Math.max(s.zone.x + Math.min(s.zone.w, viewTilesW) / 2, Math.min(s.zone.x + s.zone.w - Math.min(s.zone.w, viewTilesW) / 2, typeof aim === 'number' ? aim : star.x))
+    const side = Math.min(s.zone.w, viewTilesW) / 2
+    // (Who names a place has measured it himself: `gazeAt`.)
+    if (star) gaze.x = typeof aim === 'number' ? aim : Math.max(s.zone.x + side, Math.min(s.zone.x + s.zone.w - side, star.x))
     gaze.k = Math.max(0, Math.min(1, gaze.k + (star ? dt : -dt) * (reduced ? 9 : 1.8)))
     const over = gaze.k * gaze.k * (3 - 2 * gaze.k)
     const { focusX, focusZ } = stage.updateCamera(
