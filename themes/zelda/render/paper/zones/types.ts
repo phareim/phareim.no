@@ -39,6 +39,8 @@ export interface ZoneUpdateState {
   readonly sideMix: number
   /** 0..1 decaying CRT degauss pulse triggered on Side A ↔ Side B flip. */
   readonly degauss: number
+  /** An arrival is held in the dark until the scenery stands (`ZoneBuildContext.addBusy`): every frame counts, not every beat. */
+  readonly dark: boolean
   /** The game as it is now (a build's own `state` is the one the map was built from). */
   readonly s: GameState
 }
@@ -202,6 +204,8 @@ export interface ZoneBuildContext {
   addDynamic(obj: THREE.Object3D): void
   /** Register a zero-allocation per-beat animator callback. */
   addAnimator(fn: ZoneAnimator): void
+  /** Say whether something round the hero is still to be put up. */
+  addBusy(fn: () => boolean): void
   /** Register a static/pulsing world light emitted by a CRT, cassette, or tissue lamp. */
   addLight(light: ZoneLightDef): void
   /** Register an owned geometry/material/texture for automatic disposal on map exit. */
@@ -227,6 +231,7 @@ export interface ZonePropRig {
     viewW: number,
     viewH: number,
   ): void
+  busy?(): boolean
   dispose(): void
 }
 

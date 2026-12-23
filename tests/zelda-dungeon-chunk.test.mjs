@@ -153,6 +153,51 @@ describe('the dungeons\' chunk', () => {
     assert.deepEqual(Object.keys(again.maps).sort(), Object.keys(Z.WORLD.maps).sort())
   })
 
+  it('a door is held for the walls behind it too, and the dark after it until they stand', async () => {
+    const w = { ...Z.CORE, maps: { ...Z.CORE.maps, ...Z.DUNGEONS }, lazy: { pending: false } }
+    const door = Z.mapInfo(w, 'wildwood').warps.find(d => d.to === 'paperwood')
+    const walk = () => { const s = onMap(w, 'wildwood'); walkIn(w, s, door); return s }
+    let s = walk()
+    let come, asked = 0, stands = false
+    const hold = Z.newHold(async () => assert.fail('the maps are here'), {
+      scenery: (map) => { asked++; assert.equal(map, 'paperwood'); return new Promise((yes, no) => { come = { yes, no } }) },
+      built: () => stands,
+    })
+    const wait = (n) => { for (let k = 0; k < n; k++) { step(w, s); assert.equal(Z.holdStep(s, w, hold, 1 / 60), 'wait') } }
+    wait(120)
+    assert.deepEqual([asked, s.map.id, s.warp.t], [1, 'wildwood', Z.WARP_TIME])
+    come.yes()
+    await settle()
+    // Over the threshold, and still dark: the light waits for the picture, though not for ever.
+    assert.equal(Z.holdStep(s, w, hold, 1 / 60), 'none')
+    wait(60)
+    assert.deepEqual([s.map.id, s.warp.t], ['paperwood', Z.WARP_TIME])
+    stands = true
+    assert.equal(Z.holdStep(s, w, hold, 1 / 60), 'none')
+    steps(w, s, 30)
+    assert.notEqual(s.mode, 'warp')
+    stands = false
+    s = walk()
+    step(w, s)
+    Z.holdStep(s, w, hold, 1 / 60)
+    come.yes()
+    await settle()
+    let k = 0
+    for (; k < 900 && s.mode === 'warp'; k++) { step(w, s); Z.holdStep(s, w, hold, 1 / 60) }
+    assert.ok(k / 60 < Z.BUILD_S + 1, `${k / 60} s`)
+    // Walls that do not come: the door stays shut.
+    s = walk()
+    step(w, s)
+    Z.holdStep(s, w, hold, 1 / 60)
+    come.no(new TypeError('Failed to fetch'))
+    let verdict = 'wait'
+    for (k = 0; verdict === 'wait' && k < 60; k++) { await settle(); step(w, s); verdict = Z.holdStep(s, w, hold, 1 / 60) }
+    assert.deepEqual([verdict, hold.failed], ['abort', true])
+    Z.abortWarp(s, w)
+    for (k = 0; k < 60 && s.mode === 'warp'; k++) { step(w, s); assert.equal(Z.holdStep(s, w, hold, 1 / 60), 'none') }
+    assert.deepEqual([s.map.id, s.dialog?.lines], ['wildwood', [Z.DOOR_SHUT]])
+  })
+
   it('a chunk that fails: asked again, then every door gives the hero back unharmed, and the next try is a new one', async () => {
     const down = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module'))
     const w = home()

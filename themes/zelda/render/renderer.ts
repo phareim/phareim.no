@@ -184,6 +184,9 @@ export interface Renderer {
   /** Add another engine for drawing the frame (`viewParams.ts` lists them). The classic one is built in. */
   addView(id: string, make: ViewFactory): void
   hasView(id: string): boolean
+  /** `View.scenery` and `View.built` of the engine on screen; one that has neither is always ready. */
+  scenery(map: string): Promise<void> | null
+  built(s: GameState): boolean
   /**
    * Turn to an engine ('classic' or an added one). `instant` skips the turn. An engine that cannot draw yet (its
    * shaders are compiling) is waited for on the classic picture, and comes in when it can (`turn.ts`).
@@ -247,6 +250,10 @@ export interface View {
    * always ready.)
    */
   ready?(hurry: boolean, s?: GameState): boolean
+  /** Fetch what a map cannot be drawn without and the view does not have yet (null: it has it all). Asked at the door. */
+  scenery?(map: string): Promise<void> | null
+  /** Does the picture of the map the hero is on stand whole? Asked in the dark of an arrival. */
+  built?(s: GameState): boolean
   /** Let go of what the view holds outside the page's own memory (a GPU context). */
   dispose?(): void
 }
@@ -2902,6 +2909,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   return {
     resize, draw, onEvents, viewTiles, setHeroColors, setHeroLook,
     addView(id, make) { views.set(id, make(kit)) },
+    scenery: map => views.get(turn.shown)?.scenery?.(map) ?? null,
+    built: s => views.get(turn.shown)?.built?.(s) ?? true,
     hasView: id => id === 'classic' || views.has(id),
     setView, arrive, viewState,
     dawn() { dawnAt = 0 },

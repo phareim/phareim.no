@@ -13,6 +13,8 @@ import { CORE } from './world/core'
 
 /** Seconds a door is held dark before the shell gives up on it. */
 export const HOLD_S = 8
+/** The most it is held once the map is there, for the picture of it to be built. */
+export const BUILD_S = 2.5
 
 export type FetchMaps = () => Promise<World['maps']>
 const fetchDungeons: FetchMaps = () => import('./dungeonChunk').then(m => m.DUNGEONS)
@@ -47,10 +49,10 @@ export function mayHeal(e: unknown, outdated: boolean): boolean {
   return !outdated && !/MIME|\b404\b/i.test(String((e as { message?: unknown } | null)?.message ?? e))
 }
 
-/** `go`, and once more when it failed in a way a second try can mend. */
-export function withRetry(go: () => Promise<void> = loadDungeons, outdated: () => boolean = () => false): Promise<void> {
-  return go().catch((e: unknown) => {
-    if (!mayHeal(e, outdated())) throw e
+/** `go`, and once more when it failed in a way a second try can mend. `outdated` is asked only then, and may go and see. */
+export function withRetry(go: () => Promise<void> = loadDungeons, outdated: () => boolean | Promise<boolean> = () => false): Promise<void> {
+  return go().catch(async (e: unknown) => {
+    if (!mayHeal(e, await outdated())) throw e
     return go()
   })
 }
@@ -86,30 +88,53 @@ export interface Hold {
   /** The warp that is waited for, to tell one walk into a door from the next. */
   warp: GameState['warp']
   load: () => Promise<void>
+  /** What the picture of a map cannot be drawn without and does not have yet (`View.scenery`); null when nothing is missing. */
+  scenery: (map: string) => Promise<void> | null
+  /** `scenery` of the warp that is waited for is still on its way. */
+  bare: boolean
+  /** Does the picture of the map just entered stand (`View.built`)? */
+  built: (s: GameState) => boolean
 }
 
-export function newHold(load: () => Promise<void> = () => withRetry()): Hold {
-  return { t: 0, failed: false, warp: null, load }
+export function newHold(load: () => Promise<void> = () => withRetry(), picture: Partial<Pick<Hold, 'scenery' | 'built'>> = {}): Hold {
+  return { t: 0, failed: false, warp: null, load, scenery: () => null, built: () => true, ...picture, bare: false }
 }
 
 /**
  * Once a frame, after the game's step. 'none': no door waits for its map. 'wait': one does (the first such frame
- * starts the fetch). 'abort': give up on it (`abortWarp`), because the fetch failed (`st.failed` stays true) or
- * `HOLD_S` seconds have passed; said only once the screen is full dark, so the picture never jumps.
+ * starts the fetch), or for the scenery that map's walls are in. 'abort': give up on it (`abortWarp`), because the fetch
+ * failed (`st.failed` stays true) or `HOLD_S` seconds have passed; said only once the screen is full dark, so the
+ * picture never jumps. Past the swap it is the dark that is held, until the new picture stands: what is slow to build is
+ * built where nobody sees it, and the light comes up on a whole room.
  */
 export function holdStep(state: GameState, world: World, st: Hold, dt: number): 'none' | 'wait' | 'abort' {
   const w = state.warp
-  if (state.mode !== 'warp' || !w || w.swapped || w.exit || !world.lazy?.pending || mapDef(world, w.to)) {
+  if (state.mode !== 'warp' || !w || w.exit || w.aborted) {
     st.warp = null
     return 'none'
   }
+  if (w.swapped) {
+    if (st.warp) { st.warp = null; st.t = 0 }
+    st.t += dt
+    w.hold = w.t < WARP_TIME * 1.5 && st.t < BUILD_S && !st.built(state)
+    if (!w.hold) return 'none'
+    w.t = WARP_TIME
+    return 'wait'
+  }
+  const away = () => !!world.lazy?.pending && !mapDef(world, w.to)
   if (st.warp !== w) {
     st.warp = w
     st.t = 0
     st.failed = false
     // (A fetch that fails after this door was given up on says nothing about the next one.)
-    st.load().catch(() => { if (st.warp === w) st.failed = true })
+    const no = () => { if (st.warp === w) st.failed = true }
+    if (away()) st.load().catch(no)
+    const bare = st.scenery(w.to)
+    st.bare = !!bare
+    bare?.then(() => { if (st.warp === w) st.bare = false }, no)
   }
+  w.hold = st.bare
+  if (!st.bare && !away()) return 'none'
   st.t += dt
   if ((st.failed || st.t > HOLD_S) && w.t >= WARP_TIME) {
     st.t = 0
