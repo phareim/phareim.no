@@ -17,6 +17,7 @@
  * One font pixel is one pixel of the canvas by default; a HUD laid out in
  * classic pixels on a canvas scaled 2× passes `unit` 0.5.
  */
+import { onForget } from './kept'
 
 /** Rows in a capital. */
 export const CAP16 = 12
@@ -245,6 +246,7 @@ function glyphMask(): Strip {
 const strips: Record<Edge16, Map<string, Map<string, Strip>>> = { drop: new Map(), rim: new Map() }
 let made = 0
 let tint: HTMLCanvasElement | null = null
+onForget(() => { mask = null; strips.drop.clear(); strips.rim.clear(); made = 0 })
 
 /**
  * Every glyph in one colour over one shadow, drawn once: a letter is then a

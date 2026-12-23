@@ -4,11 +4,12 @@ import { heroColorsKey, heroPalette } from './heroColors'
 import { heroFrames } from './heroFrames'
 import { heroLookKey, lookPalette, type HeroLook } from './heroLook'
 import type { HeroColors } from '../../miniworld/types'
+import { keptMap } from '../../base/pixel/kept'
 
 type Canvas = HTMLCanvasElement
 
-const cache = new Map<string, Canvas>()
-const tinted = new Map<string, Canvas>()
+const cache = keptMap<string, Canvas>()
+const tinted = keptMap<string, Canvas>()
 /** What the hero wears: the booth's look, else a made figure's colours, else nothing (as drawn). */
 let heroLook: HeroLook | null = null
 let heroColors: HeroColors | null = null

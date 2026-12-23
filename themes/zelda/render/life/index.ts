@@ -16,6 +16,7 @@ import owlwatch from './owlwatch'
 import pitweaver from './pitweaver'
 import ribbonkit from './ribbonkit'
 import wisps from './wisps'
+import { keptMap } from '../../../base/pixel/kept'
 export type { Critter, LifeCtx } from './types'
 
 export const CRITTERS: readonly Critter[] = [
@@ -48,7 +49,7 @@ export function lifeShows(c: Critter, mapId: string, kind: MapKind, sun: number)
   }
 }
 
-const cache = new Map<string, HTMLCanvasElement>()
+const cache = keptMap<string, HTMLCanvasElement>()
 function frame(c: Critter, name: string, flip: boolean): HTMLCanvasElement | null {
   const key = name + (flip ? '|f' : '')
   let out = cache.get(key)

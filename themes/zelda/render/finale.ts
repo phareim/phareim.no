@@ -12,6 +12,7 @@ import { alma, BUST, flipped, GENT, gent, HAND, hand, HUES, ironOpen, mossa, voi
 import { BACK, heroBack } from './finaleHero'
 import type { FinaleFrame, FinalePainter, G } from './pics'
 import { makeCanvas, silhouette, sprite } from './sheet'
+import { keptMap } from '../../base/pixel/kept'
 
 const HOT = '#ff2fa0'
 const COOL = '#2ff3ff'
@@ -22,7 +23,7 @@ const ease = (k: number) => { k = clamp(k); return k * k * (3 - 2 * k) }
 
 /** Sheets of the scenery, painted once for a size of screen; only the last size's are kept. */
 let size = ''
-const kept = new Map<string, Canvas>()
+const kept = keptMap<string, Canvas>()
 function layer(f: FinaleFrame, name: string, w: number, h: number, paint: (g: G, w: number, h: number) => void): Canvas {
   const now = `${f.w}x${f.h}`
   if (now !== size) { kept.clear(); size = now }
@@ -53,7 +54,7 @@ function glow(g: G, x: number, y: number, r: number, c: string, a = 1, flat = 1)
   }
   g.globalAlpha = 1
 }
-const glows = new Map<string, Canvas>()
+const glows = keptMap<string, Canvas>()
 /** The same, made once and laid on (a lamp in every tree would be too many to work out each frame). */
 function shine(g: G, x: number, y: number, r: number, c: string, a = 1) {
   const key = `${r}${c}`

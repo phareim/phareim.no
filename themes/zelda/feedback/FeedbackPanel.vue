@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   box-sizing: border-box;
-  padding: max(16px, env(safe-area-inset-top)) 16px calc(16px + var(--app-safe-bottom, 0px) + var(--fb-kb, 0px));
+  padding: max(16px, var(--app-safe-top, 0px)) 16px calc(16px + var(--app-safe-bottom, 0px) + var(--fb-kb, 0px));
   background: rgba(11, 6, 22, 0.55);
   font-family: var(--font-pixel);
   -webkit-font-smoothing: none;

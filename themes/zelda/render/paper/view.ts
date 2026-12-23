@@ -64,9 +64,22 @@ function drawSideDelegated(kit: Kit, s: GameState, ui: FrameUI, dt: number): voi
   kit.hudLayer(s, ui, dt, pic.cx, pic.cy, s.hero.y * T - pic.cy)
 }
 
+/** How often in a visit a stage that could not be built is tried again. */
+let tries = 3
+
 function classicFallbackView(kit: Kit): View {
+  let nextTry = 0
   return {
     turn: 0,
+    // (A phone whose GPU process has just died may refuse a context for a moment: when one can be had, the stage is tried again.)
+    stale() {
+      const now = performance.now()
+      if (tries <= 0 || now < nextTry) return false
+      nextTry = now + 2000
+      if (!document.createElement('canvas').getContext('webgl2')) return false
+      tries--
+      return true
+    },
     draw(s, ui, dt) {
       drawSideDelegated(kit, s, ui, dt)
     },
@@ -591,6 +604,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     scenery: sceneryFor,
     // (Drawn once at least: a map's first frame is its longest, and the light waits for that one too.)
     built: s => mapInfo(world, s.map.id).def.kind === 'side' || (drawnMapId === s.map.id && !terrain.busy),
+    stale: look => stage.stale() || (look && !!terrain.atlas?.blank()),
     dispose,
   }
 }

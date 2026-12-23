@@ -15,6 +15,7 @@ import { itemSpriteName } from './itemIcon'
 import { sideScene } from './pics'
 import { frameCount, hasSprite, makeCanvas, paintRows } from './sheet'
 import { chestPic2x, paintContactShadow2x, paintSpring2x, paintTile2x, paintTorchFlame2x, T2 } from './sideArt'
+import { keptMap, onForget } from '../../base/pixel/kept'
 
 type G = CanvasRenderingContext2D
 const T = TILE
@@ -93,18 +94,26 @@ chest.picture = (big: boolean, open: boolean) => chestPic2x(big, open)
 // The 2× still tile layer (32×32 px per tile, cached per map version)
 // ---------------------------------------------------------------------------
 
-const layers = new WeakMap<MapState, { version: number; canvas: HTMLCanvasElement }>()
+let still: { of: MapState; version: number; canvas: HTMLCanvasElement } | null = null
+onForget(() => { still = arrow = null })
+/** The map is left: what was painted for the whole of it is large, and its memory goes back now. */
+export function leaveSide(): void {
+  if (!still) return
+  still.canvas.width = still.canvas.height = 0
+  sideScene(still.of.id)?.leave?.()
+  still = null
+}
 function layerOf(world: World, m: MapState): HTMLCanvasElement {
-  let l = layers.get(m)
-  if (l && l.version === m.version) return l.canvas
-  const canvas = l?.canvas ?? makeCanvas(m.w * T2, m.h * T2)
+  if (still?.of !== m) leaveSide()
+  if (still?.version === m.version) return still.canvas
+  const canvas = still?.canvas ?? makeCanvas(m.w * T2, m.h * T2)
   const g = canvas.getContext('2d')!
   g.clearRect(0, 0, canvas.width, canvas.height)
   const info = mapInfo(world, m.id)
   const ink = inkOf(info.def)
   // Bottom rows first, so a ladder's top grab-rails and doorway headers overlay tiles above.
   for (let ty = m.h - 1; ty >= 0; ty--) for (let tx = 0; tx < m.w; tx++) paintTile2x(g, ink, m, tx, ty)
-  layers.set(m, { version: m.version, canvas })
+  still = { of: m, version: m.version, canvas }
   return canvas
 }
 
@@ -167,7 +176,7 @@ function groundBelow(m: MapState, x: number, feetY: number, maxDist = 2.8): numb
 // CRT Broadcast Glass & Analog Cassette Deck Frame (cached offscreen per size)
 // ---------------------------------------------------------------------------
 
-const crtGlassCache = new Map<string, HTMLCanvasElement>()
+const crtGlassCache = keptMap<string, HTMLCanvasElement>()
 const MAX_CRT_CACHE = 6
 
 /**

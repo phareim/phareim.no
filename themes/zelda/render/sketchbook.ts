@@ -15,6 +15,7 @@ import type { Emit } from './exits'
 import { makeCanvas } from './sheet'
 import type { Light } from './tiles'
 import type { Item } from './wild'
+import { keptMap } from '../../base/pixel/kept'
 
 type G = CanvasRenderingContext2D
 type Canvas = HTMLCanvasElement
@@ -193,7 +194,7 @@ const bloomy: Paint = (u, v, inside) => {
 }
 
 interface Pictures { pond: Part; fish: Part; night: Part; garden: Part; head: Part; order: { fish: Part['line']; night: Part['line']; flower: Part['line'] } }
-const made = new Map<Sheet, Pictures>()
+const made = keptMap<Sheet, Pictures>()
 function pictures(sheet: Sheet): Pictures {
   let p = made.get(sheet)
   if (!p) {

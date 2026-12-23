@@ -4,6 +4,8 @@
  * figure is made of the same pixels as a small one drawn in rows. A finished sheet is a canvas, made once (`sheet`).
  * WHISPER, LORD OVERDUB and the ending's pictures are cut with it.
  */
+import { keptMap } from '../../../base/pixel/kept'
+
 export type Canvas = HTMLCanvasElement
 /** A colour, or one for each pixel (null: a hole). */
 export type Fill = string | ((x: number, y: number) => string | null)
@@ -82,7 +84,7 @@ export class Plate {
   }
 }
 
-const sheets = new Map<string, Canvas>()
+const sheets = keptMap<string, Canvas>()
 /** The sheet by this name, cut the first time it is asked for. */
 export function sheet(name: string, w: number, h: number, cut: (p: Plate) => void, ox = 0, oy = 0): Canvas {
   let c = sheets.get(name)

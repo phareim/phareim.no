@@ -25,6 +25,8 @@ const STAGE_FOV = 34
 
 /** Maximum render target dimension to keep SwiftShader / mobile GPUs fast and sharp. */
 const MAX_BACKING_PX = 1440
+/** How long a lost context is waited for (ms) before the stage is built on a new one. */
+const LOST_MS = 4000
 
 /** Texel-snapped directional shadow map resolution (44% fewer pixels than 2048² while staying ~84 texels/tile). */
 const SHADOW_MAP_SIZE = 1536
@@ -127,6 +129,11 @@ export interface PaperStage {
   ): HTMLCanvasElement
   /** Project a world tile coordinate `(tileX, tileY, liftTiles)` into `kit.scene()` logical pixels. */
   projectToScene(tileX: number, tileY: number, liftTiles?: number): ProjectedPoint
+  /**
+   * The context went and has come back, or is long in coming: what was sent to it piece by piece is not sent again,
+   * so all of it is to be made anew. Asked now and then.
+   */
+  stale(): boolean
   /** Release WebGL context, lights, and cached paper textures. */
   dispose(): void
 }
@@ -792,9 +799,21 @@ export function createPaperStage(): PaperStage {
     return { x, y, pxScale: tileSpan / TILE, visible }
   }
 
+  let restored = false
+  webglCanvas.addEventListener('webglcontextrestored', () => { restored = true })
+  let lostAt = 0
+  function stale(): boolean {
+    if (!renderer.getContext().isContextLost()) lostAt = 0
+    else if (!lostAt) lostAt = performance.now()
+    return restored || (lostAt > 0 && performance.now() - lostAt > LOST_MS)
+  }
+
   function dispose(): void {
     keyLight.shadow.map?.dispose()
     renderer.dispose()
+    // (Given back now, not when the collector comes: a phone has few of them.)
+    renderer.forceContextLoss()
+    outputCanvas.width = outputCanvas.height = 0
     disposePaperTextures()
   }
 
@@ -819,6 +838,7 @@ export function createPaperStage(): PaperStage {
     render,
     composite,
     projectToScene,
+    stale,
     dispose,
   }
 }

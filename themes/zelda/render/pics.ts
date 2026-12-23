@@ -101,6 +101,8 @@ export interface SideScene {
   back?(k: SideKit, s: GameState, z: Rect): void
   /** Over the blocks, under the figures. */
   front?(k: SideKit, s: GameState): void
+  /** The map is left: the pictures of it go. */
+  leave?(): void
 }
 const SCENES = new Map<string, SideScene>()
 /** By map id. */

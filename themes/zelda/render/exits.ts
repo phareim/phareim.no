@@ -30,6 +30,7 @@ import type { Item } from './wild'
 import { hudFont, NEON_SKIN, type HudSkin } from './hud'
 import { BOOKTABLE_H, GLOBE_H, LECTERN_H, queueBookTable, queueGlobe, queueLectern } from './library'
 import { EASEL_H, queueEasel } from './sketchbook'
+import { keptMap, onForget } from '../../base/pixel/kept'
 
 type G = CanvasRenderingContext2D
 type Canvas = HTMLCanvasElement
@@ -392,7 +393,7 @@ function cabStyle(art?: string): CabStyle {
   return (art && CABS[art]) || CABS.default!
 }
 
-const cabCache = new Map<string, Canvas>()
+const cabCache = keptMap<string, Canvas>()
 
 function cabinetCanvas(art?: string): Canvas {
   const key = art && CABS[art] ? art : 'default'
@@ -965,7 +966,7 @@ const MODELS: HeroLook[] = [
   { ...GIRL_LOOK, hair: 'long', head: 'none', hairColor: '#ff8a3d', top: '#b6ff4a', stripe: '#1c1030', skin: '#ffe3d2' },
   { ...DRAWN_LOOK, hair: 'tail', head: 'bow', hairColor: '#1c1030', headColor: '#ff3b5c', top: '#ffd23f', stripe: '#ff8a3d', skin: '#a9683f' },
 ]
-const stallPeople = new Map<HeroLook, Canvas>()
+const stallPeople = keptMap<HeroLook, Canvas>()
 /** How long the mannequin wears each look, in seconds. */
 const MODEL_S = 2.4
 
@@ -1397,6 +1398,7 @@ const BOOTHS: Record<string, BoothStyle> = {
 const boothStyle = (art?: string) => BOOTHS[art ?? ''] ?? BOOTHS.records!
 
 let speakerC: Canvas | null = null
+onForget(() => { boardC = kioskC = stallBackC = stallFrontC = kataBackC = kataFrontC = scopeC = termC = conC = speakerC = null })
 
 /** A wooden speaker box with a woven grille; the cone behind it breathes (live). */
 function speakerCanvas(): Canvas {

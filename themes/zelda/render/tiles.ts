@@ -23,6 +23,7 @@ import { BLOCK_INK, viewBlockPixels, type BlockShape } from './viewBlocks'
 import { INSIDE, OPEN, ROOMS, type InsideInk, type Look, type OpenInk, type RoomInk } from './looks/base'
 import type { paintDrop } from './drop'
 import { lookOf } from './looks/index'
+import { keptMap } from '../../base/pixel/kept'
 
 type G = CanvasRenderingContext2D
 const T = TILE
@@ -888,7 +889,7 @@ export function chestStar(g: G, x: number, y: number, time: number, seed: number
  * outdoors (`daylight.ts` `nightOf`): the windows burn brighter.
  */
 /** The view blocks' pictures (`viewBlocks.ts`), painted once each. */
-const blockArt = new Map<string, HTMLCanvasElement>()
+const blockArt = keptMap<string, HTMLCanvasElement>()
 function viewBlockArt(shape: BlockShape, up: boolean, face: ViewSide): HTMLCanvasElement {
   const key = `${shape}:${+up}:${face}`
   let c = blockArt.get(key)

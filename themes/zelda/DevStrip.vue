@@ -16,7 +16,7 @@ const height = `${STRIP_H}px`
   position: absolute;
   left: 0;
   right: 0;
-  top: env(safe-area-inset-top, 0px);
+  top: var(--app-safe-top, 0px);
   z-index: 4;
   height: v-bind(height);
   line-height: v-bind(height);

@@ -304,6 +304,18 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
 - **A view that throws** (in `ready` or in `draw`), or a device without WebGL2, leaves the fallback drawing:
   `viewState().failed` counts the throws, the shell follows in the same frame and says VIEW NOT LOADED on the corner's
   tag (`viewFailed`), and after three failures it stops asking for the rest of the visit.
+- **When the canvases go blank** (`renew` in `render/renderer.ts`, `themes/base/pixel/kept.ts`). A phone can empty
+  every 2D canvas while the page is away, with no event to say so, and leave the GPU's copies whole: the picture then
+  stands until a cut bush bakes the ground again from an emptied canvas, and it is black. (Provoked in Chromium, where it
+  gives the picture an iPhone showed; what empties them there is not known.) So `heal` reads one pixel of a marked canvas every other second,
+  and that and one of the map's own ground when the map changes (before it is baked) and when the page is shown, gets
+  the focus or closes a panel (`renderer.check()`). Blank, or a WebGL context that was lost and has come back: every
+  kept canvas is let go, each view is disposed of and made anew by its factory, and the picture comes up out of
+  the dark as at the start of a visit. The shell follows `viewState().renewed` for the corner, the icons and a paused
+  picture. **A canvas painted once and kept in a module is a `keptMap`, or says how it is let go with `onForget`**; one
+  that is not stays blank until the page is loaded again. Seen by the last step of `npm run smoke:zelda`.
+- **A map that is left gives its canvases back** (`dispose()` in `atlas8bit.ts`, `leaveSide` in `side.ts`: width and
+  height 0): the town's are about 40 MB, and the phone counts them until the collector comes.
 - **Real-time combat** (`engine/hero.ts`, `engine/combat.ts`, the numbers in
   `types.ts`): the one combat, in every map.
   - *Aim* (`aimOf`). The hero keeps the exact way the stick last pushed
@@ -1076,7 +1088,7 @@ the row stays out of the stick's 60 %; in the top-right corner a tap on the char
 a tap on the right of the world also swings. The world fills the whole
 screen in portrait and landscape; the buttons float half see-through over
 it. Installed as a web app the page runs under the notch and the status
-bar: the shell measures the safe-area insets and the renderer keeps the HUD
+bar: the shell measures the safe-area insets (`--app-safe-*`, again whenever they change) and the renderer keeps the HUD
 and the dialog box clear of them (`resize(w, h, dpr, safe)`). The bottom
 inset it measures is the site's bottom band, `--app-safe-bottom` (see
 AGENTS.md), so the dialog box and the button deck stay above it.

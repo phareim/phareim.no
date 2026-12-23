@@ -20,6 +20,7 @@ import { hash2 } from './tiles'
 import { makeCanvas, sprite } from './sheet'
 import { cutoutCard2x, scale2x } from './sideActors'
 import type { Ink } from './side'
+import { keptMap } from '../../base/pixel/kept'
 
 type G = CanvasRenderingContext2D
 type Canvas = HTMLCanvasElement
@@ -641,7 +642,7 @@ export function paintTile2x(g: G, ink: Ink, m: MapState, tx: number, ty: number)
 // Cached 2× die-cut cardstock treasure chests (regular + ornate big chest)
 // ---------------------------------------------------------------------------
 
-const chestCache = new Map<string, Canvas>()
+const chestCache = keptMap<string, Canvas>()
 
 /** Rich 2× die-cut cardstock treasure chest canvas (regular 34×30 px, big 42×34 px) with warm cream scissor border. */
 export function chestPic2x(big: boolean, open: boolean): Canvas {

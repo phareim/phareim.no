@@ -14,6 +14,7 @@ import { drawText16, textWidth16, wrapText16 } from '../../base/pixel/font16'
 import { epxCanvas } from '../../base/pixel/epx'
 import { makeCanvas, paintRows, sprite } from './sheet'
 import { WINDOW_SKIN, type HudFont, type HudSkin } from './hud'
+import { keptMap } from '../../base/pixel/kept'
 
 type G = CanvasRenderingContext2D
 type Canvas = HTMLCanvasElement
@@ -94,7 +95,7 @@ function paintWindow(w: number, h: number, tone: Tone): Canvas {
 }
 
 /** The windows painted so far, by size and tone (a number made of the three in `panel`). */
-const windows = new Map<number, Canvas>()
+const windows = keptMap<number, Canvas>()
 
 function panel(g: G, x: number, y: number, w: number, h: number, tone: 'hot' | 'cool' = 'hot') {
   const pw = Math.max(8, Math.round(w * 2))
@@ -284,7 +285,7 @@ const HAND = [
   '...kkkk.......',
 ]
 
-const drawn = new Map<string, Canvas>()
+const drawn = keptMap<string, Canvas>()
 /** What each classic sprite canvas is shown as. A sprite the studio redraws is a new canvas, so it is looked at again. */
 const shown = new WeakMap<Canvas, Canvas>()
 

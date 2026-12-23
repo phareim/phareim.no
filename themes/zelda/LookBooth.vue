@@ -109,6 +109,8 @@ const props = defineProps<{
   current: HeroLook | null
   /** The colours of a made figure (Lag Din Figur, else Mini World), if there is one. */
   figure: HeroColors | null
+  /** Moves when the sprites are painted again (`artVersion`): the mirror's too. */
+  art?: number
   /** No walking in the mirror. */
   reducedMotion?: boolean
 }>()
@@ -301,7 +303,7 @@ function repaint() {
   paint()
 }
 
-watch(look, repaint)
+watch([look, () => props.art], repaint)
 
 onMounted(() => {
   openedAt = performance.now()

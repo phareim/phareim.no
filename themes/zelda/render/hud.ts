@@ -14,6 +14,7 @@ import { itemIconName } from './itemIcon'
 import { ARTS, MOVES, type ArtId, type MoveId } from '../types'
 import { artRest, isArt, knowsArt, mastered, moveCount } from '../engine/moves'
 import { PAGE_VEIL } from './mapPage'
+import { keptMap } from '../../base/pixel/kept'
 
 type G = CanvasRenderingContext2D
 
@@ -109,7 +110,7 @@ export const NEON_SKIN: HudSkin = {
 
 const WINDOW_HOT = ['#3a46c8', '#2f38b0', '#262c98', '#1d2180', '#151868'] as const
 const WINDOW_COOL = ['#1f7a9a', '#1a6888', '#155676', '#104464', '#0b3252'] as const
-const windowCache = new Map<string, HTMLCanvasElement>()
+const windowCache = keptMap<string, HTMLCanvasElement>()
 
 function paintWindowPanel(g: G, x: number, y: number, w: number, h: number, tone: 'hot' | 'cool') {
   const bands = tone === 'hot' ? WINDOW_HOT : WINDOW_COOL

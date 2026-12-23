@@ -31,6 +31,7 @@ import { type HudKeys } from '../keys'
 import { AMBIENCE } from './tones'
 import { bloomDecals, drawDecals, lightDecals } from './decals'
 import { BEACH_BEAT, createLabels, drawExitLabels, queueExits, type Emit } from './exits'
+import { forgetKept, keptBlank } from '../../base/pixel/kept'
 import { echoSprite, ghostSprite, frameCount, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT } from './sheet'
 import { drawFloorMarks } from './floorMarks'
 import { finalePainter, foePic, folkPic, type PicKit } from './pics'
@@ -50,7 +51,7 @@ import { bladeHeading } from './bladeAngles'
 import { queueWildlife } from './wildlife'
 import { queueLife } from './life'
 import { treeNow } from './tree'
-import { drawStairPush, paintSide, sideScale, sideWindow, type SideKit } from './side'
+import { drawStairPush, leaveSide, paintSide, sideScale, sideWindow, type SideKit } from './side'
 import { ensureSideActors, scale2x, sideBladePic, sideFolkPic, sideHeroPic } from './sideActors'
 import { paintContactShadow2x } from './sideArt'
 import { isEngineId, resolveParams, type EngineId, type ParamValues } from '../viewParams'
@@ -160,6 +161,10 @@ interface Pulse { x: number; y: number; r: number; color: string; a: number; at:
 /** The dark a visit begins in (the page's own colour behind the canvas), and how long the first picture takes to come up out of it. */
 const NIGHT = '#0b0616'
 const DAWN_MS = 320
+/** The canvases are looked at this often (ms), made anew no more often than this, and the screen is then dark this long at most while a view gets ready. */
+const LOOK_MS = 2000
+const RENEW_MS = 4000
+const RENEW_NIGHT_MS = 2500
 /**
  * A turn between views, in seconds, and the share of it at the classic end that is the hand-off: there nothing
  * turns yet (or any more), and the classic picture and the view's own, which light the same scene differently,
@@ -208,10 +213,13 @@ export interface Renderer {
    * The view we are in or heading for, how far the turn has come (0 classic … 1), the angle the controls turn by
    * now (radians), whether a turn is in flight, whether it waits for a view that is not ready, whether the
    * screen is kept dark for a view a visit starts in (`arrive`), whether the first picture is still coming
-   * up out of the dark (`dawn`: a picture that is drawn once and left would keep the dark over it), and how many
-   * views have been put away for throwing (`failed`: when it grows, the classic view has taken over).
+   * up out of the dark (`dawn`: a picture that is drawn once and left would keep the dark over it), how many
+   * views have been put away for throwing (`failed`: when it grows, the classic view has taken over), and how many
+   * times everything painted has been made again (`renewed`: when it grows, the shell's own pictures are stale too).
    */
-  viewState(): { id: string; k: number; turn: number; paper: number; turning: boolean; waiting: boolean; dark: boolean; dawn: boolean; failed: number }
+  viewState(): { id: string; k: number; turn: number; paper: number; turning: boolean; waiting: boolean; dark: boolean; dawn: boolean; failed: number; renewed: number }
+  /** The page has been away or covered: the next frame looks whether the canvases still hold their paint, and makes everything anew if not. */
+  check(): void
   /** The page is done with the renderer: every view lets go of what it holds. */
   dispose(): void
   /**
@@ -256,6 +264,11 @@ export interface View {
   scenery?(map: string): Promise<void> | null
   /** Does the picture of the map the hero is on stand whole? Asked in the dark of an arrival. */
   built?(s: GameState): boolean
+  /**
+   * Has the view lost what it draws from (its GPU context went and came back, its canvases were emptied)? It is then
+   * put away and made anew (`renew`). Asked every frame; `look`: a pixel may be read to find out.
+   */
+  stale?(look: boolean): boolean
   /** Let go of what the view holds outside the page's own memory (a GPU context). */
   dispose?(): void
 }
@@ -470,7 +483,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   const glowCache = new Map<string, HTMLCanvasElement>()
   let scan: CanvasPattern | null = null
   const labels = createLabels()
-  const shade = createShade(world)
+  let shade = createShade(world)
   const emit: Emit[] = []
 
   function glow(color: string): HTMLCanvasElement {
@@ -2735,6 +2748,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     hudLayer,
   }
   const views = new Map<string, View>()
+  const makers = new Map<string, ViewFactory>()
   const turn = createTurn(id => views.has(id), TURN_S)
   /** The turn as a view draws it and the shell follows it: still at 0 through the hand-off. */
   const turned = (raw: number) => Math.max(0, (raw - HANDOFF) / (1 - HANDOFF))
@@ -2825,8 +2839,60 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     drawing = isEngineId(shown) ? shown : 'paper'
   }
 
+  /** When the canvases were last looked at (0: look at the next frame), what the map was then, and when all was last made anew. */
+  let lookedAt = 0
+  let lookedMap = ''
+  let leftMap = ''
+  let renewedAt = -Infinity
+  let renewed = 0
+
+  /**
+   * A phone can empty every 2D canvas while the page is away, with the GPU's copies left whole and no event to say so
+   * (`base/pixel/kept.ts`). The picture then stands until something is painted from an emptied canvas: a cut bush, and
+   * the ground is black. So it is looked for when the page comes back (`check`), when the map changes, which is before
+   * its ground is baked again, and every other second; what is found blank is made anew, all of it.
+   */
+  function heal(s: GameState) {
+    const now = performance.now()
+    const map = `${s.map.id}:${s.map.version}:${s.flagsVersion ?? 0}`
+    // The view's own canvases are large, and reading one may cost a phone some milliseconds: not every other second.
+    const look = !lookedAt || map !== lookedMap
+    const glance = look || now - lookedAt > LOOK_MS
+    if (glance) { lookedAt = now; lookedMap = map }
+    // (A map that is left gives the memory of its pictures back at once: they are large, and a phone counts them.)
+    if (s.map.id !== leftMap) {
+      leftMap = s.map.id
+      leaveSide()
+      if (layer) { layer.canvas.width = layer.canvas.height = 0; layer = null }
+    }
+    const v = turn.shown ? views.get(turn.shown) : undefined
+    // (Not over and over: a phone that keeps no canvas at all would be dark for good.)
+    if (now - renewedAt < RENEW_MS || !(v?.stale?.(look) || (glance && keptBlank()))) return
+    renewedAt = now
+    renew()
+  }
+
+  /** Everything painted once is painted again: the kept canvases, the frame's own, and the views, each made anew as at the start of a visit. */
+  function renew() {
+    forgetKept()
+    glowCache.clear()
+    layer = null
+    lit = vig = handC = hudFine = sideScene = sideLight = null
+    shade = createShade(world)
+    setScale(scale)
+    for (const id of [...views.keys()]) {
+      try { views.get(id)!.dispose?.() } catch { /* it is going anyway */ }
+      views.set(id, makers.get(id)!(kit))
+    }
+    renewed++
+    if (turn.id && views.has(turn.id)) arrive(turn.id, RENEW_NIGHT_MS, false)
+    lastDrawn = ''
+    dawnAt = 0
+  }
+
   function draw(s: GameState, ui: FrameUI, dt: number) {
     frameState = s
+    heal(s)
     // A view whose camera turns says so again each frame (`setFacing`); every other picture is the classic way round.
     facing = 0
     setLunaFacing(0)
@@ -2924,22 +2990,25 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const v = turn.shown ? views.get(turn.shown) : undefined
     const k = turned(turn.k)
     const ek = ease(k)
-    return { id: turn.id, k, turn: v ? v.turn * ek : 0, paper: turn.shown === 'paper' ? ek : 0, turning: turn.turning, waiting: turn.waiting, dark: nightEnds !== 0, dawn: dawnAt >= 0, failed }
+    return { id: turn.id, k, turn: v ? v.turn * ek : 0, paper: turn.shown === 'paper' ? ek : 0, turning: turn.turning, waiting: turn.waiting, dark: nightEnds !== 0, dawn: dawnAt >= 0, failed, renewed }
   }
 
   void cellIndex
   return {
     resize, draw, onEvents, viewTiles, setHeroColors, setHeroLook,
-    addView(id, make) { views.set(id, make(kit)) },
+    addView(id, make) { makers.set(id, make); views.set(id, make(kit)) },
     scenery: map => views.get(turn.shown)?.scenery?.(map) ?? null,
     built: s => views.get(turn.shown)?.built?.(s) ?? true,
     hasView: id => id === 'classic' || views.has(id),
     setView, arrive, viewState,
     dawn() { dawnAt = 0 },
+    check() { lookedAt = 0 },
     setParams(id, values) { params.set(id, resolveParams(id, values)) },
     dispose() {
       for (const v of views.values()) try { v.dispose?.() } catch { /* nothing to be done */ }
       views.clear()
+      leaveSide()
+      for (const c of [layer?.canvas, scene, light, hud, bloom, hudFine, sideScene, sideLight, lit, vig, handC]) if (c) c.width = c.height = 0
     },
     fineUnit: () => hudSrcScale < 2 ? 0 : hudScale(hudSrcScale, W, H, 2) / 2 / dpr,
     pagePrism: () => prismAt,

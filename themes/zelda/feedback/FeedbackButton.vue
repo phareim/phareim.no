@@ -36,8 +36,8 @@ function down(e: PointerEvent) {
 <style scoped>
 .zelda-fb {
   position: absolute;
-  left: env(safe-area-inset-left, 0px);
-  top: env(safe-area-inset-top, 0px);
+  left: var(--app-safe-left, 0px);
+  top: var(--app-safe-top, 0px);
   z-index: 6;
   box-sizing: border-box;
   width: 44px;

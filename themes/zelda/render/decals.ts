@@ -20,6 +20,7 @@ import { glyphRows, textWidth, GLYPH_H } from '../../base/pixel/font'
 import { makeCanvas } from './sheet'
 import { TONES } from './tones'
 import { hash2, type Light } from './tiles'
+import { onForget } from '../../base/pixel/kept'
 
 type G = CanvasRenderingContext2D
 type Canvas = HTMLCanvasElement
@@ -68,7 +69,8 @@ interface Baked {
   spots: Array<{ x: number; y: number }>
 }
 
-const cache = new WeakMap<Decal, Map<number, Baked>>()
+let cache = new WeakMap<Decal, Map<number, Baked>>()
+onForget(() => { cache = new WeakMap() })
 
 function rgb(hex: string): [number, number, number] {
   const h = hex.replace('#', '')

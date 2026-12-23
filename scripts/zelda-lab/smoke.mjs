@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The shell smoke: Neon Shrine's shell (Zelda.vue) in a headless Chrome, as a phone sees it. It loads the game with a
 // save, opens the menu on each of its pages with M, N and P, turns the cassette with V and with the
-// corner's button, presses its chart, and closes with Escape. After every step: the menu's state and the cassette's
+// corner's button, presses its chart, and closes with Escape. Last it empties every canvas behind the game's back, as an
+// iPhone can, and changes the map: the picture must come back by itself (dev server only). After every step: the menu's state and the cassette's
 // side are the ones that step should leave, the game's canvas shows a picture, and the page has logged no error. The node tests do not run the shell, so run this after a change to it.
 //
 //   npm run smoke:zelda                       against a dev server on http://localhost:3030 (`npm run dev`)
@@ -45,7 +46,11 @@ const read = () => b.eval(`(() => {
   if (game.width && game.height) g.drawImage(game, 0, 0, 96, 96)
   const d = g.getImageData(0, 0, 96, 96).data
   const colours = new Set()
-  for (let i = 0; i < d.length; i += 4) if (d[i + 3]) colours.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2])
+  let black = 0
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3]) colours.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2])
+    if (Math.max(d[i], d[i + 1], d[i + 2]) < 24) black++
+  }
   return {
     paused,
     page: paused ? ({ MOVES: 'items', MAP: 'moves', BOOK: 'map', LOG: 'book', ITEMS: 'log' })[next] ?? '?' + next : null,
@@ -56,6 +61,7 @@ const read = () => b.eval(`(() => {
     blade: !!document.querySelector('button[aria-label="Roll"]'),
     item: !!document.querySelector('button[aria-label="Use item or hop"]'),
     colours: colours.size,
+    black: black > 96 * 96 / 3,
   }
 })()`)
 
@@ -100,6 +106,8 @@ const menu = page => ({ paused: true, page, prism: page === 'map' })
 
 try {
   b = await launch({ width: 390, height: 844, dpr: 2, mobile: true })
+  // Every canvas the page makes, for the last step.
+  await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const all = window.__canvases = [], make = document.createElement; document.createElement = function (...a) { const e = make.apply(this, a); if (e instanceof HTMLCanvasElement) all.push(e); return e } })()` })
   // A first visit to get the address's storage, the save written into it, and the visit that is looked at.
   await b.goto(url)
   if (!await until(() => true, 120_000)) throw new Error(`no Neon Shrine at ${url} (is the dev server up?)`)
@@ -122,6 +130,17 @@ try {
   await check('and turns it back', tap('button.zelda-turn'), { ...PLAY, side: 'A' })
   await check('a press on the chart opens the menu on its MAP page', tap('button.zelda-mini'), menu('map'))
   await check('Escape closes it', key('Escape'), PLAY)
+  await check('the canvases are emptied and the map changes: all of it is painted again', async () => {
+    const emptied = await b.eval(`(() => {
+      if (!window.__zelda) return 0
+      let n = 0
+      for (const c of window.__canvases) { const g = c.width && c.getContext('2d'); if (g) { g.save(); g.resetTransform(); g.globalCompositeOperation = 'copy'; g.fillStyle = 'transparent'; g.fillRect(0, 0, c.width, c.height); g.restore(); n++ } }
+      window.__zelda.state.map.version++
+      return n
+    })()`)
+    if (!emptied) console.log('     (not a dev server: nothing emptied)')
+    await b.sleep(1500)
+  }, { ...PLAY, black: false })
 } catch (e) {
   failed++
   console.log(`FAIL ${e.message}`)

@@ -3,6 +3,7 @@ import { dither, hash, mix, noise, Pix } from '../paper/zones/under/pix'
 import type { SideScene } from '../pics'
 import { SIDE_PAD } from '../../engine/game'
 import type { SideKit } from '../side'
+import { onForget } from '../../../base/pixel/kept'
 
 /**
  * THE SPINE from the side: the edge of the page, cut open from the wood's floor to the dark under it, one tall picture
@@ -379,6 +380,7 @@ function reel(step: number, glow: string): Pix {
 
 interface Pictures { key: string; deep: Pix; ends: Pix; who: Shades; reels: Pix[] }
 let kept: Pictures | null = null
+onForget(() => { kept = null })
 /** Who is about behind the tissue, how far each has come (px), and how far the reels have turned: they can be stopped. */
 const about = { at: 0, walked: [30, 118, 206, 60], turned: [0, 5] }
 /** Painted once for a map, a side of the tape, and an ending. */
@@ -535,5 +537,9 @@ export const SPINE_SCENE: SideScene = {
   front(k, s) {
     const { ends } = pictures(s)
     k.g.drawImage(ends.c, -k.cx, -k.cy - SIDE_PAD * P / 2, ends.w / 2, ends.h / 2)
+  },
+  leave() {
+    if (kept) for (const p of [kept.deep, kept.ends]) p.c.width = p.c.height = 0
+    kept = null
   },
 }

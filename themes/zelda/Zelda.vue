@@ -204,7 +204,7 @@
   <!-- The login console in Petter's house: the world stands still behind it. -->
   <AccountConsole v-if="panel === 'account'" :class="{ px16: dress16 }" :touch="touchUI" @close="closePanel" @leave="leaveForPanel" @session="applySession" />
   <!-- The NEW LOOK stall on the square: its mirror, where the hero's look is changed. -->
-  <LookBooth v-if="panel === 'look'" :class="{ px16: dress16 }" :touch="touchUI" :current="heroLook" :figure="figureColors" :reduced-motion="reducedMotion" @close="closePanel" @wear="wearLook" />
+  <LookBooth v-if="panel === 'look'" :class="{ px16: dress16 }" :touch="touchUI" :current="heroLook" :art="artVersion" :figure="figureColors" :reduced-motion="reducedMotion" @close="closePanel" @wear="wearLook" />
   <!-- The newsstand on the coast: Sleeper's feed, read here. Its own chunk, fetched when the stand is first used. -->
   <NewsStand v-if="panel === 'news'" :class="{ px16: dress16 }" :touch="touchUI" @close="closePanel" />
   <FeedbackPanel v-if="panel === 'feedback'" :class="{ px16: dress16 }" :fb="fb" :touch="touchUI" @close="closePanel" />
@@ -632,6 +632,12 @@ function rollIconUrl() { return import.meta.client ? sprite('hero_side_roll_1').
 watch(dress16, () => {
   swapIcon.value = iconUrl('hud_swap')
 })
+/** The sprites were painted again (the studio's art, or canvases a phone had emptied): so are the shell's pictures of them. */
+function repaintIcons() {
+  iconCache.clear()
+  artVersion.value++
+  swapIcon.value = iconUrl('hud_swap')
+}
 
 /** Somebody's words are up, or the ending with its own (`engine/finale.ts`): A reads on, and nothing else is asked. */
 const inTalk = () => state.mode === 'dialog' || state.mode === 'finale'
@@ -672,6 +678,8 @@ let nightFrom = 0
 const nightLeft = () => nightFrom ? Math.max(0, NIGHT_MS - (performance.now() - nightFrom)) : NIGHT_MS
 /** How many views the renderer had put away for throwing when the shell last looked (`viewState().failed`). */
 let failedSeen = 0
+/** `viewState().renewed` as last followed. */
+let renewedSeen = 0
 /** How often each engine's view has thrown this visit: after three times a press for it is refused, not tried again. */
 const engineFails = new Map<string, number>()
 const FAILS_MAX = 3
@@ -1707,6 +1715,7 @@ function closePanel() {
   panel.value = null
   input.clear()
   audio?.sfx('menu')
+  lookOver()
 }
 
 /** LOG IN / CREATE ACCOUNT: save, come back in front of the console, and load the auth page. */
@@ -2052,6 +2061,8 @@ function drawFrame(nowMs: number, dt: number) {
   renderer.draw(state, ui, dt)
   dev.painted()
   const vs = renderer.viewState()
+  // Everything was painted again (`renew`): the corner's canvas, the deck's pictures and a paused picture are too.
+  if (vs.renewed !== renewedSeen) { renewedSeen = vs.renewed; cn.sUDev = -1; pausedDrawn = false; repaintIcons(); if (vs.dark) turnStage.value = 'night' }
   if (vs.failed !== failedSeen) { failedSeen = vs.failed; viewFailed(); steppedWaiting = false; stepDress(vs); stepCorner(nowMs); return }
   if (steppedWaiting && !vs.waiting && !vs.turning) { steppedWaiting = false; stepRule(vs); stepDress(vs); stepCorner(nowMs); return }
   if (vs.turning && !vs.waiting) { stepRule(vs); stepDress(renderer.viewState()) }
@@ -2226,8 +2237,15 @@ function onStorage(e: StorageEvent) {
   if (e.key === HERO_LOOK_KEY || e.key === FIGUR_HERO_KEY || e.key === HERO_COLORS_KEY || e.key === null) dressHero()
 }
 
+/** The page was away or covered: do the canvases still hold what was painted on them (`renderer.check`)? A paused picture is drawn once more to find out. */
+function lookOver() {
+  if (document.hidden) return
+  renderer?.check()
+  pausedDrawn = false
+}
+
 function onVisibility() {
-  if (!document.hidden) dressHero()
+  if (!document.hidden) { dressHero(); lookOver() }
   if (document.hidden) {
     input.clear()
     if (phase.value === 'play') {
@@ -2246,6 +2264,7 @@ function onPageShow(e: PageTransitionEvent) {
   if (e.persisted && state.mode === 'exit') comeBack()
   // Back from the auth page through the page cache: the login may have changed.
   if (e.persisted) void checkSession()
+  lookOver()
   lastT = 0
 }
 
@@ -2299,9 +2318,7 @@ onMounted(() => {
     search: location.search,
     storage: (() => { try { return localStorage } catch { return null } })(),
     onApplied: (art) => {
-      iconCache.clear()
-      artVersion.value++
-      swapIcon.value = iconUrl('hud_swap')
+      repaintIcons()
       applyLiveViews(art.views)
     },
   })
@@ -2362,6 +2379,8 @@ onMounted(() => {
   if (!booting) playHint()
   observer = new ResizeObserver(resize)
   observer.observe(canvas.value)
+  // The insets can change while the canvas keeps its size.
+  if (safeProbe.value) observer.observe(safeProbe.value, { box: 'border-box' })
   window.addEventListener('resize', resize)
   // This browser's keys, now and not before (the server's page and the first render here name the first ones), and
   // what this keyboard calls them. A changed key lets go of whatever is held.
@@ -2373,6 +2392,7 @@ onMounted(() => {
   window.addEventListener('pointerdown', onGesture, true)
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('pageshow', onPageShow)
+  window.addEventListener('focus', lookOver)
   window.addEventListener('storage', onStorage)
   raf = requestAnimationFrame(frame)
   // Dev-only handle for the headless checks in scripts/zelda-lab (either name).
@@ -2410,6 +2430,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointerdown', onGesture, true)
   document.removeEventListener('visibilitychange', onVisibility)
   window.removeEventListener('pageshow', onPageShow)
+  window.removeEventListener('focus', lookOver)
   if (phase.value === 'play') persist()
   audio?.dispose()
   audio = null
@@ -2448,12 +2469,17 @@ onBeforeUnmount(() => {
   visibility: hidden;
 }
 
+/* As large as the insets themselves: its size changes when they do (`observer`). */
 .zelda-safe {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  box-sizing: content-box;
   visibility: hidden;
   pointer-events: none;
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) var(--app-safe-bottom, 0px) env(safe-area-inset-left, 0px);
+  padding: var(--app-safe-top, 0px) var(--app-safe-right, 0px) var(--app-safe-bottom, 0px) var(--app-safe-left, 0px);
 }
 
 .zelda-deck {
@@ -2466,7 +2492,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: flex-end;
   gap: 12px;
-  padding: 0 calc(14px + env(safe-area-inset-right, 0px)) calc(14px + var(--app-safe-bottom, 0px));
+  padding: 0 calc(14px + var(--app-safe-right, 0px)) calc(14px + var(--app-safe-bottom, 0px));
   /* Neon Shrine's letters and hard edges; round pads, like a SNES pad. */
   font-family: var(--font-pixel);
   -webkit-font-smoothing: none;
@@ -2565,7 +2591,7 @@ onBeforeUnmount(() => {
 /* The Escape pill on a narrow screen: below the corner (the frame, its plate, its key caps and its tag; `tests/zelda-corner.test.mjs` measures it), not over it. */
 @media (max-width: 640px) {
   .zelda-esc.esc-hold-layer {
-    top: calc(max(14px, env(safe-area-inset-top, 0px)) + 140 * var(--zelda-corner-u, 1px));
+    top: calc(max(14px, var(--app-safe-top, 0px)) + 140 * var(--zelda-corner-u, 1px));
   }
 }
 /* DEV MODE's strip has the top edge: the pill stands a row lower, as the corner does. */
@@ -2838,7 +2864,7 @@ onBeforeUnmount(() => {
 @media (max-width: 420px) {
   .zelda-deck:not(.zelda-deck--paused) {
     gap: 8px;
-    padding-right: calc(10px + env(safe-area-inset-right, 0px));
+    padding-right: calc(10px + var(--app-safe-right, 0px));
   }
   .zelda-pad-swap { width: 46px; height: 46px; }
   .zelda-deck-btns { width: 131px; height: 120px; }
