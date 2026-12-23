@@ -28,8 +28,8 @@ const BOSSES = {
   mistral: { map: 'lab1', flag: 'mistral', item: 'hook', stand: [4, 4], states: ['float', 'inhale', 'blow', 'spin', 'down', 'rise'] },
   deepseek: { map: 'deep1', flag: 'deepseek', item: 'hook', states: ['under', 'rise', 'up', 'hauled'] },
   gemini: { map: 'deep2', flag: 'gemini', item: 'disc', states: ['orbit', 'down', 'orbit+'] },
-  // The Understory's three: placeholders yet, walked at and cut. Whoever builds one puts its item, its states and its hand here.
-  bert: { map: 'understory', flag: 'under.bert', states: [] },
+  bert: { map: 'understory', flag: 'under.bert', states: ['bow', 'deal', 'cross', 'hang', 'snap', 'tell', 'lunge', 'spent', 'struck', 'sweep', 'guard'] },
+  // The Understory's other two: placeholders yet, walked at and cut. Whoever builds one puts its item, its states and its hand here.
   whisper: { map: 'understory', flag: 'under.whisper', states: [] },
   overdub: { map: 'understory', flag: 'under.overdub', flags: ['under.machine', 'under.overdub.met'], states: [] },
 }
@@ -152,7 +152,49 @@ function keep(a, e, near, far) {
 }
 
 const HANDS = {
-  bert: (a, f) => strike(a, a.bosses[0], f),
+  /**
+   * Turns the tape when the masks are dealt, and remembers where the eyes are lit; turns it back when they hang, and
+   * cuts that one. It knows no more than the screen shows: which mask is his only on Side B. The first time it guesses.
+   */
+  bert(a, f, mem) {
+    const { s } = a
+    const e = a.bosses[0]
+    const { h, d, away } = look(a, e)
+    const lunge = s.map.enemies.flatMap(o => Z.stencilsOf(o)).filter(z => z.t === 'lane')[0]
+    if (e.ai.mode === 'deal') { mem.eyes = null; mem.held = 0 }
+    const hangs = ['deal', 'cross', 'hang'].includes(e.ai.mode)
+    if (hangs) {
+      if (!mem.guessed) {
+        // Knowing nothing of the tape: the nearest.
+        const any = s.map.enemies.filter(o => o.ai.mask).sort((p, q) => Math.hypot(p.x - h.x, p.y - h.y) - Math.hypot(q.x - h.x, q.y - h.y))[0]
+        if (e.ai.mode !== 'hang') return inp()
+        return strike(a, any, f)
+      }
+      if (e.ai.mode !== 'hang' || !mem.eyes) {
+        if (s.view !== 'iso') { Z.setViewRule(s, 'iso'); return inp() }
+        // (A quarter of a second of looking.)
+        if (e.ai.mode === 'hang' && ++mem.held > FPS / 4) mem.eyes = { x: e.x, y: e.y }
+        return inp()
+      }
+      if (s.view === 'iso') Z.setViewRule(s, 'flat')
+      const at = s.map.enemies.find(o => o.kind === 'bert' && Math.hypot(o.x - mem.eyes.x, o.y - mem.eyes.y) < 0.4)
+      return at ? strike(a, at, f) : inp()
+    }
+    if (s.view === 'iso') Z.setViewRule(s, 'flat')
+    if (e.ai.mode === 'snap') mem.guessed = true
+    if (Z.bossOpen(e)) return strike(a, e, f)
+    // Out of the paint: square to a lunge's lane, straight out of a ring.
+    if (lunge || e.ai.mode === 'lunge') {
+      const v = { x: -Math.sin(e.ai.a), y: Math.cos(e.ai.a) }
+      const off = (h.x - e.ai.x0) * v.x + (h.y - e.ai.y0) * v.y
+      // (The side he is on already, or toward the middle of the room.)
+      const k = Math.abs(off) > 0.3 ? Math.sign(off) : Math.sign((a.room.x + a.room.w / 2 - h.x) * v.x + (a.room.y + a.room.h / 2 - h.y) * v.y) || 1
+      return inp({ move: { x: v.x * k, y: v.y * k }, rollPress: e.ai.mode === 'tell' && e.ai.tell < 0.1 })
+    }
+    if (e.ai.mode === 'sweep' || e.ai.mode === 'snap') return inp({ move: away(), rollPress: e.ai.mode === 'sweep' })
+    const mid = unit(a.room.x + a.room.w / 2 - h.x, a.room.y + a.room.h / 2 - h.y)
+    return inp({ move: d < 3 ? away() : Math.hypot(a.room.x + a.room.w / 2 - h.x, a.room.y + a.room.h / 2 - h.y) > 1 ? mid : { x: 0, y: 0 } })
+  },
   whisper: (a, f) => strike(a, a.bosses[0], f),
   overdub: (a, f) => strike(a, a.bosses[0], f),
   // The disc once, then wait for the charge to end against a wall (or the stun) and cut while the bar is gold.

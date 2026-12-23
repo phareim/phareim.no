@@ -47,6 +47,12 @@ export interface FoePic {
   over?(g: G, e: Enemy, x: number, feet: number, k: PicKit): void
   /** Drawn in place of its sprite (a body of many parts). `flash`: white now. Shadow, light, bar and `under`/`over` stay. */
   draw?(g: G, e: Enemy, x: number, feet: number, k: PicKit & { flash: boolean }): void
+  /**
+   * What of it lies flat on the floor now (a body behind a head): painted on the ground, under everything that stands
+   * and under the stencils (`floorMarks.ts`), for a camera at (cx, cy) px. Null while nothing does: the ground is
+   * painted anew every frame that something lies on it.
+   */
+  floor?(e: Enemy, time: number): ((g: G, cx: number, cy: number) => void) | null
   /** How much higher than its sprite's top the bar rides, px (a `draw` that is taller). */
   tall?: number
   /** Its pink mark while `ai.tell` runs is its own: the painter's `!` is left out. */

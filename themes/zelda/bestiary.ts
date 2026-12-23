@@ -42,10 +42,10 @@ export const BESTIARY: readonly BestiaryEntry[] = [
   { id: 'coil', name: 'SPARK COIL', boss: false, sprite: 'coil_0', habitat: 'THE LABS', flavor: 'A DRIFTING COPPER TURRET WRAPPED IN LIVE BLUE ARCS.' },
   { id: 'floater', name: 'GLOW FLOATER', boss: false, sprite: 'floater_0', habitat: 'LAB TWO', flavor: 'A LUMINOUS CAVERN JELLYFISH DRIFTING OVER BOTTOMLESS SHAFTS.' },
   { id: 'silverfish', name: 'SILVERFISH', boss: false, sprite: 'silverfish_0', habitat: 'THE PAPERWOOD', flavor: 'EATS PAPER, STARTING WITH THE LAST PAGE. IT HATES A SPOILER.' },
-  { id: 'crane', name: 'PAPER CRANE', boss: false, sprite: 'crane_0', habitat: 'THE PAPERWOOD', flavor: 'FOLDED ONCE BY SOMEBODY PATIENT, AND ANNOYED ABOUT IT SINCE.' },
+  { id: 'crane', name: 'PAPER CRANE', boss: false, sprite: 'crane_0', habitat: 'THE PAPERWOOD', flavor: 'FOLDED ONCE BY SOMEBODY PATIENT. IT HAS NOT BEEN PATIENT SINCE.' },
   { id: 'tapeworm', name: 'TAPEWORM', boss: false, sprite: 'tapeworm_0', habitat: 'THE TAPE ROAD', flavor: 'A LENGTH OF ROAD THAT GOT UP. IT REMEMBERS EVERYBODY WHO WALKED ON IT.' },
-  { id: 'hiss', name: 'HISS', boss: false, sprite: 'hiss_0', habitat: 'THE PAPERWOOD', flavor: 'WHAT IS LEFT ON THE TAPE WHERE NOBODY SAID ANYTHING.' },
-  { id: 'paperguard', name: 'PAPER GUARD', boss: false, sprite: 'paperguard_0', habitat: 'THE UNDERSTORY', flavor: 'HOLLOW, FLAT, AND STILL UNDER ORDERS. NOBODY HAS COME BACK TO CHANGE THEM.' },
+  { id: 'hiss', name: 'HISS', boss: false, sprite: 'hiss_0', habitat: 'THE PAPERWOOD', flavor: 'WHAT IS LEFT ON THE TAPE WHERE NOBODY SAID ANYTHING. IT WOULD LIKE A WORD.' },
+  { id: 'paperguard', name: 'PAPER GUARD', boss: false, sprite: 'paperguard_0', habitat: 'THE PAPERWOOD', flavor: 'THE LAST OF A HUNDRED. HOLLOW, FLAT, AND UNDER ORDERS NOBODY CAME BACK TO CHANGE.' },
 
   // ---- Bosses & Minibosses ---------------------------------------------
   { id: 'knight', name: 'SHIELD KNIGHT', boss: true, sprite: 'knight_down_0', habitat: 'THE NEON SHRINE', flavor: 'AN ARMOURED GUARDIAN WHO HOLDS THE HALL BEHIND A BROAD SHIELD.', once: ['miniboss', 'echobarrow.shield1', 'echobarrow.shield2'] },
@@ -54,7 +54,7 @@ export const BESTIARY: readonly BestiaryEntry[] = [
   { id: 'mistral', name: 'MISTRAL', boss: true, sprite: 'mistral_0', habitat: 'LAB ONE', flavor: 'A HOWLING GALE BOUND IN RINGS OF PALE WIND AND GLASS.', once: ['mistral'] },
   { id: 'deepseek', name: 'DEEPSEEK', boss: true, sprite: 'deepseek_0', habitat: 'LAB TWO', flavor: 'A DEEP-WATER HUNTER WHOSE FIN SLICES THROUGH SOLID FLOOR.', once: ['deepseek'] },
   { id: 'gemini', name: 'GEMINI TWINS', boss: true, sprite: 'gemini_a_0', habitat: 'LAB TWO', flavor: 'TWO TETHERED HALVES OF ONE MIND, MOVING IN BRIGHT TANDEM.', once: ['gemini'] },
-  { id: 'bert', name: 'BERT', boss: true, sprite: 'bertFight_0', habitat: 'THE UNDERSTORY', flavor: 'FOUR MASKS, ONE SWORD, AND THE BEST MANNERS IN THE WOOD.', once: ['under.bert'] },
+  { id: 'bert', name: 'BERT', boss: true, sprite: 'bertFight_0', habitat: 'THE UNDERSTORY', flavor: 'FOUR MASKS, ONE SWORD, AND THE BEST MANNERS IN THE WOOD. HE IS SORRY ABOUT THIS.', once: ['under.bert'] },
   { id: 'whisper', name: 'WHISPER', boss: true, sprite: 'whisper_0', habitat: 'THE UNDERSTORY', flavor: 'IT WRITES DOWN WHAT IT HEARS. IT HEARS THINGS IN THE QUIET.', once: ['under.whisper'] },
   { id: 'overdub', name: 'LORD OVERDUB', boss: true, sprite: 'overdubFight_0', habitat: 'THE UNDERSTORY', flavor: 'NINTH GENERATION. FOUR HUNDRED YEARS OF OTHER PEOPLE, WORN THIN.', once: ['under.overdub'] },
 ]
