@@ -497,13 +497,15 @@ const beat = (time: number, hz: number, n: number) => Math.floor(time * hz) % n
 const eighth = (a: number) => Math.round((a * 8) / Math.PI) * (Math.PI / 8)
 
 export const silverfish: FoePic = {
+  hidden: e => mode(e) === 'under',
   frame(e, { f, hurt, time }) {
     const m = mode(e)
     const flip = e.dir === 'left' || (e.dir === 'up' && m !== 'dart')
     if (hurt) return { name: 'silverfish_hurt', flip }
     if (m === 'tell') return { name: 'silverfish_tell', flip }
     if (m === 'dart') return { name: 'silverfish_dart', flip }
-    if (m === 'cower') return { name: 'silverfish_curl', flip }
+    // On its back, all its legs in the air.
+    if (m === 'spent') return { name: 'silverfish_curl', flip: beat(time, 9, 2) === 1 }
     return { name: `silverfish_${m === 'flee' ? beat(time, 14, 2) : f}`, flip }
   },
   light: e => (mode(e) === 'tell' || mode(e) === 'dart' ? { x: e.x, y: e.y - 0.4, r: 1.3, color: '#c4fbff', a: 0.55 } : { x: e.x, y: e.y - 0.2, r: 1, color: '#cfc6ff', a: 0.4 }),
@@ -656,6 +658,32 @@ export const paperguard: FoePic = {
       g.fillRect(Math.round(x) - 4, y, 3, 1)
       g.fillRect(Math.round(x) + 2, y, 3, 1)
     }
+  },
+  // His seal on what he is posted round: a strip of paper about the lid, and red wax, for as long as he stands.
+  more(e, k) {
+    if (!e.ai.seal || k.s.flags[e.ai.seal as string]) return []
+    const n = e.ai.sealN as number
+    return [{
+      x: e.ai.sealX as number, y: (e.ai.sealY as number) + 0.3 + n * 0.01,
+      draw(g, x0, feet) {
+        const x = Math.round(x0)
+        const y = Math.round(feet) - 9
+        const dot = (c: string, dx: number, dy: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(x + dx, y + dy, w, h) }
+        if (n === 0 || !k.s.map.enemies.some(o => o !== e && !o.dead && o.ai.seal === e.ai.seal && (o.ai.sealN as number) < n)) {
+          dot('#0b0616', -11, -1, 22, 7)
+          dot('#fff4de', -10, 0, 20, 5)
+          dot('#c9b8a8', -10, 4, 20, 1)
+          for (let i = -9; i < 9; i += 2) dot('#8f86b8', i, 2, 1, 1)
+        }
+        const at = (n - 1) * 7
+        dot('#0b0616', at - 3, -1, 6, 7)
+        dot('#ff2fa0', at - 2, 0, 4, 5)
+        dot('#ffd2ec', at - 1, 1, 1, 2)
+        dot('#8a1c66', at - 2, 4, 4, 1)
+        dot('#fff4de', at - 2, 6, 1, 3)
+        dot('#fff4de', at + 1, 6, 1, 4)
+      },
+    }]
   },
   light(e) {
     const m = mode(e)

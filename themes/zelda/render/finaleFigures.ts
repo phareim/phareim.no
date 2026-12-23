@@ -194,9 +194,12 @@ function cutGent(p: Plate, k: number) {
   p.poly([27, 36, 38, 36, 36, 62, 30, 64], (x, y) => (y % 7 === 3 && x === 33 ? dark : hi), { ink: null })
   p.poly([28, 36, 24, 48, 32, 66, 28, 66, 21, 50], '#4cc890', { ...o })
   p.dot(27, 38, dark, 7, 2); p.dot(29, 37, dark, 3, 4)
-  // The far arm at his side, a watch chain.
+  // The far arm at his side. A watch chain, from the button and into no pocket: the end of it hangs loose, with nothing on it.
   p.limb(48, 40, 56, 56, 4.5, 4, '#2a8a64', o); p.limb(56, 56, 50, 70, 3.8, 3, '#2a8a64', o)
-  for (let i = 0; i < 9; i++) p.dot(30 + i * 2, 60 + Math.round(Math.sin((i / 8) * Math.PI) * 3), hi)
+  p.dot(31, 57, hi, 3, 3)
+  for (let i = 0; i < 6; i++) p.dot(34 + i * 2, 59 + Math.round(Math.sin((i / 5) * 2.2) * 3), i % 2 ? '#ffffff' : hi, 2, 2)
+  for (let i = 0; i < 6; i++) p.dot(45 + (i % 2), 63 + i * 2, i % 2 ? '#ffffff' : hi, 2, 2)
+  p.disc(46, 77, 3, 3, '#ffffff', { ink: dark }); p.disc(46, 77, 1.4, 1.4, dark, { ink: null })
   // The head: a moustache he has looked after.
   const hx = 34 - bow
   const hy = 22 + bow

@@ -2,17 +2,18 @@
  * LORD OVERDUB's picture (`../../engine/foes/overdub.ts`): the figure is cut in `overdubCut.ts`, one sheet a pose; here
  * is which, and what a recording worn nine times over does at its edges: bands of him slip sideways, he prints twice
  * in two colours, and the more he loses the worse it gets. Here too what stands round him: the copy of the hero, the
- * shelves, Mossa and the iron, and his fall. His rows are his small likeness in the Monster Book, and Alma's poses
- * (`alma_*`), whom the reel draws (`renderer.ts` `queueTape`). `overdub_0`, `overdub_1` are the ghost of the decks (`../folk/paperFolk.ts`).
+ * shelves, up out of the floor or through the air, his bare hands, Alma, Mossa and the iron (`sistersCut.ts`), and his
+ * fall. His rows are his small likeness in the Monster Book. `overdub_0`, `overdub_1` are the ghost of the decks (`../folk/paperFolk.ts`).
  */
 import type { Enemy } from '../../types'
 import { TILE } from '../../types'
-import { copyAt, LAG, MOSSA, overdubMind, RACK, REEL, STROKES, type OverdubMind, type Rack } from '../../engine/foes/overdub'
+import { almaAt, CLAW, copyAt, isOpen, LAG, MOSSA, overdubMind, RACK, REEL, SLIP, STROKES, THROW, type Flying, type OverdubMind, type Rack } from '../../engine/foes/overdub'
+import { gazeAt } from '../../engine/util'
 import { CELL_H, CELL_W } from '../../world/cells'
 import type { FoePic, G, PicKit, Standing } from '../pics'
 import { sheet, speck, turned, type Canvas } from './cutout'
 import { cutOverdub, OVERDUB_AT, OVERDUB_H, OVERDUB_PAD, OVERDUB_W, type OverdubPose } from './overdubCut'
-import { TAPE_RAW } from '../spritesTape'
+import { ALMA_POSES, cutAlma, cutIron, cutMossa, HANDS, IRON_AT, PHOSPHOR, SISTER, type AlmaPoseName, type IronState, type MossaPose } from './sistersCut'
 import { inRoom } from './whisper'
 
 const HOT = '#ff2fa0'
@@ -21,7 +22,11 @@ const num = (v: unknown) => (v as number | undefined) ?? 0
 const AX = OVERDUB_AT.x + OVERDUB_PAD.x
 const AY = OVERDUB_AT.y + OVERDUB_PAD.y
 
-function poseOf(e: Enemy, time: number, reduced: boolean): OverdubPose {
+/** Him in her sister's moment, step by step: RECORD, the door, who is that, the lunge into the iron, and what is left in his hand. */
+const RECORD: OverdubPose[] = ['enough', 'enough', 'stand0', 'parry', 'dash', 'dash', 'bend', 'hurt', 'hurt']
+
+/** `now`: the game's own clock. */
+function poseOf(e: Enemy, time: number, reduced: boolean, now: number): OverdubPose {
   const { ai } = e
   const beat = (hz: number) => (reduced ? 0 : Math.floor(time * hz) % 2)
   const bare = num(ai.phase) === 3 && ai.mode !== 'record'
@@ -29,7 +34,11 @@ function poseOf(e: Enemy, time: number, reduced: boolean): OverdubPose {
   if (e.flash > 0) return 'hurt'
   if (ai.mode === 'change') return beat(5) ? 'change1' : 'change0'
   if (ai.mode === 'over') return 'hurt'
-  if (ai.mode === 'record') return num(ai.step) < 2 ? 'enough' : num(ai.step) < 4 ? 'parry' : beat(12) ? 'lock1' : 'lock0'
+  if (ai.mode === 'record') return RECORD[num(ai.step)] ?? 'hurt'
+  // Both hands over his head, and a shelf in them; the hands themselves; and the half of a moment he is nowhere.
+  if (ai.mode === 'lift') return 'call'
+  if (ai.mode === 'claw') return ai.step === 'hand' ? 'bareTell' : num(ai.raked) > now ? 'bareDash' : ai.step === 'rest' ? 'pant' : beat(9) ? 'bare1' : 'bare0'
+  if (ai.mode === 'slip') return ai.step === 'out' ? 'burst' : 'bareTell'
   if (ai.mode === 'pant') return 'pant'
   if (ai.mode === 'burst') return 'burst'
   if (ai.mode === 'call') return 'call'
@@ -64,9 +73,11 @@ function slipped(g: G, c: Canvas, x: number, y: number, amount: number, tick: nu
 }
 
 function figure(g: G, e: Enemy, x: number, feet: number, k: PicKit & { flash: boolean }) {
-  const pose = poseOf(e, k.time, k.reduced)
+  const pose = poseOf(e, k.time, k.reduced, k.s.elapsed)
   const name = `overdub.${pose}`
-  const flip = facesLeft(e, k)
+  // (His guard goes over to the other side of the tape: for a moment he is turned both ways.)
+  const turns = num(e.ai.called) > REEL - 0.6
+  const flip = facesLeft(e, k) !== (turns && !k.reduced && Math.floor(k.time * 14) % 2 === 1)
   const cut = sheet(name, OVERDUB_W, OVERDUB_H, p => cutOverdub(p, pose), OVERDUB_PAD.x, OVERDUB_PAD.y)
   const px = Math.round(x) - (flip ? OVERDUB_W - AX : AX)
   const py = Math.round(feet) - AY
@@ -79,15 +90,28 @@ function figure(g: G, e: Enemy, x: number, feet: number, k: PicKit & { flash: bo
   if (e.ai.mode === 'last' && num(e.ai.at) >= STROKES.first) { torn(g, cut, turned(name, cut, flip), px, py, num(e.ai.at)); return }
   // Printed twice, a little apart: magenta one way, cyan the other.
   const off = 1 + Math.round(w * 2) + (now ? 1 : 0)
-  if (w > 0.05 || born || k.flash) {
+  if ((w > 0.05 || born || k.flash) && e.ai.mode !== 'slip') {
     g.globalAlpha = 0.85
     g.drawImage(turned(name, cut, flip, HOT), px - off, py)
     g.drawImage(turned(name, cut, flip, COOL), px + off, py)
     g.globalAlpha = 1
   }
   const own = turned(name, cut, flip, k.flash ? '#fff4ff' : undefined)
-  if (now) slipped(g, own, px, py, bad, tick)
+  const gone = e.ai.mode === 'slip' ? (e.ai.step === 'out' ? 1 - (num(e.ai.t) - SLIP.tell + SLIP.gone) / SLIP.gone : e.ai.step === 'in' ? Math.max(0, num(e.ai.t) - 0.12) / (SLIP.tell - SLIP.gone) : 0) : 0
+  if (gone > 0) {
+    // Out in bands: every strip of him leaves for a side of its own, and comes back from it.
+    const q = Math.min(1, gone)
+    for (let at = 0, i = 0; at < own.height; i++) {
+      const h = 3 + Math.floor(speck(i, 77) * 7)
+      const hh = Math.min(h, own.height - at)
+      const off = Math.round((i % 2 ? 1 : -1) * q * q * (26 + speck(i, 78) * 46))
+      if (speck(i, 79) > q * 0.8) g.drawImage(i % 3 === 1 && q > 0.3 ? turned(name, cut, flip, i % 2 ? HOT : COOL) : own, 0, at, own.width, hh, px + off, py + at, own.width, hh)
+      at += h
+    }
+  } else if (now || turns) slipped(g, own, px, py, turns ? 1 : bad, tick)
   else g.drawImage(own, px, py)
+  if (e.ai.mode === 'lift') shelf(g, x + (flip ? -2 : 2), feet - 62 - (k.reduced ? 0 : Math.floor(k.time * 20) % 2), 0, Math.round(num(e.ai.runs)))
+  if (num(e.ai.raked) > k.s.elapsed) rake(g, x, feet - 16, num(e.ai.a), 1 - (num(e.ai.raked) - k.s.elapsed) / 0.2)
   // Static off his edges.
   const n = Math.round(2 + w * 22) + (born ? 26 : 0)
   for (let i = 0; i < n; i++) {
@@ -227,62 +251,216 @@ function copy(e: Enemy, k: PicKit): Standing[] {
   }]
 }
 
-/** Mossa: in by the door in her good shoes, and then by the machine with the iron shut and his sword in it. */
-function mossa(e: Enemy, k: PicKit): Standing[] {
-  const { ai } = e
-  if (num(ai.phase) !== 3 || (ai.mode === 'record' && num(ai.step) < 2)) return []
-  const rx = Math.floor(e.home.x / CELL_W) * CELL_W
-  const ry = Math.floor(e.home.y / CELL_H) * CELL_H
-  const p = ai.mode === 'record' && ai.step === 2 ? 1 - Math.max(0, num(ai.t) / num(ai.full)) : 1
-  const has = ai.mode !== 'record' || num(ai.step) >= 4
-  // To him, and, once she has what she came for, back to the machine.
-  const back = ai.mode !== 'record' ? 1 : ai.step === 5 ? 1 - Math.max(0, num(ai.t) / num(ai.full)) : 0
-  const [from, to, q] = back > 0 ? [MOSSA.iron, MOSSA.at, back] : [MOSSA.from, MOSSA.iron, p]
-  const walks = q < 1
-  return [{
-    x: rx + from.x + (to.x - from.x) * q, y: ry + from.y + (to.y - from.y) * q,
-    big: true,
+/** A shelf off the wall with everything on it, on its way through the air: `turn` quarters round, its middle at (x, y). */
+function shelf(g: G, x: number, y: number, turn: number, seed: number) {
+  const [w, h] = [40, 20]
+  const c = sheet(`shelf.${seed % 3}`, w, h, p => {
+    p.poly([1, 1, w - 1, 1, w - 1, h - 1, 1, h - 1], '#1c1030', { lit: '#e0a08a', shade: '#3a2418' })
+    for (const r of [0, 1]) {
+      p.dot(2, 9 + r * 8, '#a8787a', w - 4, 2)
+      for (let i = 0; i < 6; i++) {
+        const v = speck(i + r * 9, seed + 3)
+        if (v < 0.1) continue
+        p.dot(3 + i * 6, 3 + r * 8, ['#7a4a5c', '#4c6a80', '#8a6a4a', '#5c5490', '#9e1638'][Math.floor(v * 41) % 5]!, 5, 6)
+        p.dot(3 + i * 6, 3 + r * 8, '#fff4de', 5, 2)
+        p.dot(4 + i * 6, 6 + r * 8, HOT)
+        p.dot(6 + i * 6, 6 + r * 8, HOT)
+      }
+    }
+  })
+  g.save()
+  g.translate(Math.round(x), Math.round(y))
+  g.rotate((turn % 4) * Math.PI / 2)
+  g.drawImage(c, -w / 2, -h / 2)
+  g.restore()
+}
+/** A shelf in the air: over in an arc, turning, and loose tapes after it. */
+function flying(q: Flying): Standing {
+  const k = Math.min(1, q.t / THROW.fly)
+  const z = 60 * (1 - k) + Math.sin(k * Math.PI) * 26
+  return {
+    x: q.x0 + (q.x - q.x0) * k, y: q.y0 + (q.y - q.y0) * k, big: true,
     draw(g, x, feet) {
-      const hop = walks && !k.reduced && Math.floor(k.time * 7) % 2 ? 1 : 0
-      k.put(g, `mossa_${walks ? 0 : Math.floor(k.time * 2) % 2}`, x, feet - hop, true)
-      iron(g, Math.round(x) + 6, Math.round(feet) - 9 - hop, has)
+      for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? HOT : '#fff4de'; g.fillRect(Math.round(x - (q.x - q.x0) * (3 + i * 3) - 3), Math.round(feet - z - 6 + (speck(i, 9) - 0.5) * 26), 5, 3) }
+      shelf(g, x, feet - z - 8, Math.floor(k * 5), Math.round(q.x * 3))
+    },
+  }
+}
+/** What is left of one: boards, tapes, and tape. */
+function wreck(w: { x: number; y: number; t: number }): Standing {
+  const seed = Math.round(w.x * 7 + w.y * 3)
+  return {
+    x: w.x, y: w.y, big: true,
+    draw(g, x, feet) {
+      const c = sheet(`wreck.${seed % 3}`, 52, 22, p => {
+        p.poly([4, 19, 22, 8, 25, 11, 8, 21], '#6a4432', { lit: '#e0a08a', shade: '#3a2418' })
+        p.poly([20, 20, 46, 13, 47, 17, 22, 21], '#8a5a44', { lit: '#e0a08a', shade: '#3a2418' })
+        p.poly([28, 14, 33, 2, 37, 3, 33, 16], '#6a4432', { lit: '#e0a08a', shade: '#3a2418' })
+        for (let i = 0; i < 6; i++) { const [px, py] = [5 + speck(i, seed) * 38, 11 + speck(i, seed + 1) * 7]; p.poly([px, py, px + 7, py - 1, px + 7, py + 3, px, py + 4], ['#7a4a5c', '#4c6a80', '#9e1638'][i % 3]!, { lit: '#fff4de' }); p.dot(px + 2, py + 1, HOT); p.dot(px + 4, py + 1, HOT) }
+      })
+      // (It goes the way everything of his goes: in lines.)
+      const gone = Math.max(0, (w.t - 4) / 1)
+      for (let y = 0; y < c.height; y++) if (speck(y, seed) >= gone) g.drawImage(c, 0, y, c.width, 1, Math.round(x - c.width / 2), Math.round(feet) - c.height + y + 3, c.width, 1)
+    },
+  }
+}
+/** The marks of his hands in the air: four of them, side by side, round the way he struck. */
+function rake(g: G, x: number, y: number, a: number, k: number) {
+  for (let f = 0; f < 4; f++) {
+    const r = 17 + f * 6
+    for (let i = 0; i <= 26; i++) {
+      const u = i / 26
+      if (u > k * 1.6 || u < k * 1.2 - 0.6) continue
+      const b = a - CLAW.arc / 2 + u * CLAW.arc
+      const thick = 1 + Math.round(2 * Math.sin(u * Math.PI))
+      g.fillStyle = f % 2 ? HOT : '#fff4ff'
+      g.fillRect(Math.round(x + Math.cos(b) * r), Math.round(y + Math.sin(b) * r * 0.85), thick, thick)
+    }
+  }
+}
+
+/**
+ * Alma, where the reel has her: phosphor, on Side B. On Side A nothing of her is there but, while the blades are locked,
+ * her shape, printed through.
+ */
+function alma(e: Enemy, k: PicKit): Standing[] {
+  const at = almaAt(e, k.s)
+  if (!at || e.ai.mode === 'record' || (!k.sideB && !e.ai.lock)) return []
+  const z = roomOf(e)
+  const pose: AlmaPoseName = at.pose === 'lock' ? (!k.reduced && Math.floor(k.time * 12) % 2 ? 'lock1' : 'lock0') : at.pose && at.pose in ALMA_POSES ? (at.pose as AlmaPoseName) : at.walk ? (Math.floor(k.time * 7) % 2 ? 'walk1' : 'walk0') : 'guard'
+  return [{
+    x: z.x + at.x, y: z.y + at.y, big: true,
+    draw(g, x, feet) {
+      const name = `alma.${pose}`
+      const cut = sheet(name, SISTER.w, SISTER.h, p => cutAlma(p, pose), SISTER.x, SISTER.y)
+      const flip = at.dir === 'left'
+      const px = Math.round(x) - (flip ? SISTER.w - SISTER.x : SISTER.x)
+      const py = Math.round(feet) - SISTER.y
+      if (!k.sideB) {
+        const c = turned(name, cut, flip, PHOSPHOR)
+        g.globalAlpha = 0.5
+        for (let y = k.reduced ? 0 : Math.floor(k.time * 10) % 2; y < c.height; y += 2) g.drawImage(c, 0, y, c.width, 1, px, py + y, c.width, 1)
+        g.globalAlpha = 1
+        return
+      }
+      // The light a tube has round everything bright.
+      const glow = turned(name, cut, flip, PHOSPHOR)
+      g.globalAlpha = 0.3
+      for (const [dx, dy] of [[-2, 0], [2, 0]] as const) g.drawImage(glow, px + dx, py + dy)
+      g.globalAlpha = 1
+      g.drawImage(turned(name, cut, flip), px, py)
+      // (One line of her a moment late.)
+      if (!k.reduced) { const y = Math.floor(k.time * 34) % SISTER.h; g.drawImage(glow, 0, y, SISTER.w, 2, px + 3, py + y, SISTER.w, 2) }
     },
   }]
 }
-/** The waffle iron (it was a breastplate): shut, and, once it has it, his sword standing out of it. */
-export function iron(g: G, x: number, y: number, sword: boolean) {
-  const put = (c: string, dx: number, dy: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(x + dx, y + dy, w, h) }
-  if (sword) {
-    for (let i = 0; i < 22; i++) { put('#0b0616', 5 + i, -3 - Math.round(i * 0.5), 1, 4); put('#fff4ff', 5 + i, -2 - Math.round(i * 0.5), 1, 1); put(HOT, 5 + i, -1 - Math.round(i * 0.5), 1, 1) }
-    put('#ffd23f', 26, -16, 2, 6)
-    put('#0b0616', 28, -14, 4, 3)
+
+const roomOf = (e: Enemy) => ({ x: Math.floor(e.home.x / CELL_W) * CELL_W, y: Math.floor(e.home.y / CELL_H) * CELL_H })
+/** Where Mossa is, in the room's tiles, and is she walking? Null before the door. */
+export function mossaAt(e: Enemy): { x: number; y: number; walks: boolean } | null {
+  const { ai } = e
+  if (num(ai.phase) !== 3 || (ai.mode === 'record' && num(ai.step) < 1)) return null
+  const done = Math.max(0, Math.min(1, 1 - num(ai.t) / (num(ai.full) || 1)))
+  if (ai.mode === 'record') {
+    const q = ai.step === 1 ? 0 : ai.step === 2 ? done : 1
+    return { x: MOSSA.from.x + (MOSSA.iron.x - MOSSA.from.x) * q, y: MOSSA.from.y + (MOSSA.iron.y - MOSSA.from.y) * q, walks: ai.step === 2 && q < 1 }
   }
-  put('#0b0616', -1, -5, 11, 11)
-  put('#8f86b8', 0, -4, 9, 4)
-  put('#5a5285', 0, 1, 9, 4)
-  put('#cfc6ff', 0, -4, 9, 1)
-  for (let i = 1; i < 9; i += 2) { put('#1c1030', i, -3, 1, 3); put('#1c1030', i, 1, 1, 3) }
-  put('#ff8a3d', 0, 0, 9, 1)
-  put('#6a4432', -5, -1, 5, 2)
+  // Out of the way again, and no further than the edge.
+  const q = Math.min(1, num(ai.sat))
+  return { x: MOSSA.iron.x + (MOSSA.at.x - MOSSA.iron.x) * q, y: MOSSA.iron.y + (MOSSA.at.y - MOSSA.iron.y) * q, walks: q < 1 }
+}
+const IRONS: IronState[] = ['shut', 'shut', 'shut', 'open', 'open', 'shut', 'turn', 'kept', 'kept']
+/** Mossa: in by the door in her good shoes, and then at the edge of it with the iron shut and his sword in it. */
+function mossa(e: Enemy, k: PicKit): Standing[] {
+  const { ai } = e
+  const at = mossaAt(e)
+  if (!at) return []
+  const z = roomOf(e)
+  const step = ai.mode === 'record' ? num(ai.step) : 9
+  const pose: MossaPose = at.walks ? (!k.reduced && Math.floor(k.time * 5) % 2 ? 'walk1' : 'walk0') : step < 3 ? 'walk1' : step < 4 ? 'hold' : step < 8 ? 'brace' : Math.floor(k.time * 1.5) % 2 ? 'rest1' : 'rest0'
+  return [{
+    x: z.x + at.x, y: z.y + at.y, big: true,
+    draw(g, x, feet) {
+      const cut = sheet(`mossaFull.${pose}`, SISTER.w, SISTER.h, p => cutMossa(p, pose), SISTER.x, SISTER.y)
+      const px = Math.round(x) - SISTER.x
+      const py = Math.round(feet) - SISTER.y
+      // (The light behind her, on every edge she has.)
+      const rim = turned(`mossaFull.${pose}`, cut, false, '#ffe0a0')
+      g.drawImage(rim, px - 1, py)
+      g.drawImage(rim, px, py - 1)
+      g.drawImage(cut, px, py)
+      const [hx, hy] = HANDS[pose]
+      const bite = ai.mode === 'record' && step >= 5 && step <= 7 && num(ai.full) - num(ai.t) < 0.16 ? 1 : 0
+      iron(g, Math.round(x) + hx + bite * 2, Math.round(feet) + hy - bite, IRONS[step] ?? 'kept')
+      if (ai.mode === 'record' && step === 7) {
+        // The rest of the blade, end over end.
+        const t = num(ai.full) - num(ai.t)
+        const [bx, by, a] = [x + 40 + t * 46, feet - 26 - t * 70 + t * t * 120, t * 15]
+        for (let i = -9; i <= 9; i++) { g.fillStyle = i > 5 ? '#ffd23f' : i % 2 ? HOT : '#ffffff'; g.fillRect(Math.round(bx + Math.cos(a) * i), Math.round(by + Math.sin(a) * i), 2, 2) }
+      }
+    },
+  }]
+}
+/** The waffle iron (it was a breastplate). */
+export function iron(g: G, x: number, y: number, state: IronState) {
+  g.drawImage(sheet(`theIron.${state}`, IRON_AT.w, IRON_AT.h, p => cutIron(p, state), IRON_AT.x, IRON_AT.y), Math.round(x) - IRON_AT.x, Math.round(y) - IRON_AT.y)
+}
+/** The door in the west is open and there is day in the passage: a wedge of it over the floor, and where she stands. */
+function daylight(g: G, e: Enemy, cx: number, cy: number, time: number) {
+  const { ai } = e
+  const z = roomOf(e)
+  const at = mossaAt(e)
+  if (!at) return
+  const rec = ai.mode === 'record'
+  const k = !rec ? 0 : ai.step === 1 ? 1 - Math.max(0, num(ai.t) / num(ai.full)) : num(ai.step) >= 8 ? 0.4 : 1
+  g.fillStyle = '#ffe0a0'
+  // (In steps of two px, thinner as it goes: light, printed.)
+  if (k > 0) for (let i = 0; i < 100 * k; i++) {
+    const half = 14 + i * 0.42
+    const x = (z.x + 1) * TILE - cx + i * 2
+    const y = (z.y + 6) * TILE - cy
+    g.globalAlpha = 0.42 * k * (1 - i / 105)
+    g.fillRect(Math.round(x), Math.round(y - half), 2, Math.round(half * 2))
+  }
+  const [mx, my] = [(z.x + at.x) * TILE - cx, (z.y + at.y) * TILE - cy + 6]
+  g.globalAlpha = 0.4 + 0.04 * Math.sin(time * 3)
+  for (let dy = -11; dy <= 11; dy++) { const w = Math.round(30 * Math.sqrt(1 - (dy / 11.5) ** 2)); if (dy % 2 === 0 || Math.abs(dy) < 8) g.fillRect(Math.round(mx - w), Math.round(my + dy), w * 2, 1) }
+  g.globalAlpha = 1
 }
 
 export const overdub: FoePic = {
   prefix: 'overdubFight',
   tall: 48,
-  holds: (e, s) => e.ai.mode === 'last' || e.ai.mode === 'record' || !!s.dialog,
+  holds: (e, s) => {
+    // (Hers, as long as it is: from the door to the snap both of them are in the picture, and nearer her.)
+    const at = e.ai.mode === 'record' && num(e.ai.step) > 0 ? mossaAt(e) : null
+    if (at) return roomOf(e).x + (num(e.ai.step) < 3 ? at.x + 1.2 : (at.x + (e.x - roomOf(e).x)) / 2)
+    // (And while the blades are locked, both who hold them, if the hero is near enough.)
+    const she = e.ai.lock && !s.dialog && s.sight ? almaAt(e, s) : null
+    if (she) return gazeAt((e.x + roomOf(e).x + she.x) / 2, s.hero.x, s.zone, s.sight!.x)
+    return e.ai.mode === 'last' || e.ai.mode === 'record' || !!s.dialog
+  },
   tells: true,
-  light(e) {
-    const open = e.ai.mode === 'change' || num(e.ai.phase) === 3
+  light(e, k) {
+    const open = isOpen(e)
+    const she = almaAt(e, k.s)
+    const old = mossaAt(e)
+    const z = roomOf(e)
+    const dim = !!she && k.sideB && e.ai.mode !== 'record'
     return [
-      { x: e.x, y: e.y - 1.4, r: 4, color: open ? '#ffd23f' : HOT, a: 0.6 },
-      { x: e.x, y: e.y - 0.4, r: 2.6, color: '#fff4ff', a: 0.7 },
-      ...(e.ai.lock ? [{ x: e.x + (e.dir === 'left' ? -0.8 : 0.8), y: e.y - 0.8, r: 5, color: COOL, a: 0.9 }] : []),
+      ...(dim ? [{ x: z.x + she!.x, y: z.y + she!.y - 1, r: 4.4, color: PHOSPHOR, a: 0.7 }] : []),
+      ...(old ? [{ x: z.x + old.x + 0.3, y: z.y + old.y - 1, r: 3.6, color: '#ffe0a0', a: 0.7 }, { x: z.x + old.x + 0.8, y: z.y + old.y - 0.8, r: 1.6, color: '#ff8a3d', a: 0.6 }] : []),
+      ...(old && e.ai.mode === 'record' ? [{ x: z.x + 0.6, y: z.y + 5.6, r: 6, color: '#ffe0a0', a: 1 }] : []),
+      // (While she is there he is the darker of the two.)
+      { x: e.x, y: e.y - 1.4, r: 4, color: open ? '#ffd23f' : HOT, a: dim ? 0.4 : 0.6 },
+      { x: e.x, y: e.y - 0.4, r: 2.6, color: '#fff4ff', a: dim ? 0.3 : 0.7 },
+      ...(e.ai.lock ? [{ x: e.x + (e.dir === 'left' ? -0.8 : 0.8), y: e.y - 0.8, r: 5, color: COOL, a: dim ? 0.45 : 0.9 }] : []),
     ]
   },
   draw: figure,
   more(e, k) {
     const m = e.mind as unknown as OverdubMind | undefined
-    return [...copy(e, k), ...(m?.racks ?? []).flatMap(banks), ...mossa(e, k)]
+    return [...copy(e, k), ...(m?.racks ?? []).flatMap(banks), ...(m?.air ?? []).map(flying), ...(m?.wrecks ?? []).map(wreck), ...alma(e, k), ...mossa(e, k)]
   },
   floor(e, time) {
     if (e.ai.mode === 'idle') return null
@@ -293,6 +471,7 @@ export const overdub: FoePic = {
     return (g, cx, cy) => {
       g.save()
       inRoom(g, e, cx, cy)
+      daylight(g, e, cx, cy, time)
       const x = e.x * TILE - cx
       const y = e.y * TILE - cy + 6
       const dot = (px: number, py: number, c: string, a: number, w = 1) => { g.globalAlpha = a; g.fillStyle = c; g.fillRect(Math.round(px), Math.round(py), w, w) }
@@ -353,71 +532,6 @@ const SMALL = [
   '.....kkkk...kkkkkk......',
   '....kkkwkk..kkkwkkk.....',
 ]
-/**
- * Alma on the reel, as Side B shows her: her own figure (`spritesTape.ts` `alma_0`: the hair, the coat to her heels) with
- * the sword arm taken off and put back as the pose has it. She walks with that same figure between two of them.
- */
-const HER = TAPE_RAW.alma_0!
-const PW = 54
-const PH = 40
-/** Where her left heel's column and her head's top row come in a pose. */
-const HX = 16
-const HY = PH - HER.length
-type Px = [x: number, y: number]
-/** What she is without that arm and its blade: the hand and the hilt stood in front of the coat. */
-const BODY = HER.map((r, y) => {
-  const at = y < 14 ? 14 : [15, 16, 16, 16, 14, 14, 14, 15, 15, 16][y - 14] ?? r.length
-  return at >= r.length ? r : y >= 17 && y <= 20 ? `${r.slice(0, 10)}${['yYYYYk', 'yYYk', 'yYYk', 'kkkk'][y - 17]}` : r.slice(0, at)
-})
-
-function pose(hand: Px, tip: Px, o: { stride?: number; lean?: number; kneel?: boolean } = {}): string[] {
-  const g = Array.from({ length: PH }, () => Array<string>(PW).fill('.'))
-  const lean = (y: number) => Math.round(((PH - 1 - y) / 26) * (o.lean ?? 0))
-  const set = (x: number, y: number, c: string) => { const X = Math.round(x) + lean(Math.round(y)); const Y = Math.round(y); if (X >= 0 && X < PW && Y >= 0 && Y < PH) g[Y]![X] = c }
-  /** A line of ink with a dark edge all round it. */
-  const limb = (a: Px, b: Px, wide: number, ink: (k: number, side: number) => string) => {
-    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2)
-    const nx = -(b[1] - a[1]) / (n / 2)
-    const ny = (b[0] - a[0]) / (n / 2)
-    for (const edge of [true, false]) for (let i = 0; i <= n; i++) for (let w = 0; w < wide; w++) {
-      const x = a[0] + (b[0] - a[0]) * (i / n) + nx * (w - (wide - 1) / 2)
-      const y = a[1] + (b[1] - a[1]) * (i / n) + ny * (w - (wide - 1) / 2)
-      if (edge) { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) set(x + dx, y + dy, 'k') } else set(x, y, ink(i / n, w))
-    }
-  }
-  const drop = o.kneel ? 6 : 0
-  BODY.forEach((r, y) => {
-    // On one knee the coat's middle is gone, and its hem lies out over the floor.
-    if (o.kneel && y >= 22 && y < 28) return
-    const step = y < 23 ? 0 : (o.stride ?? 0) + (o.kneel ? 2 : 0)
-    ;[...r].forEach((c, x) => {
-      if (c === '.') return
-      const X = HX + x + (x < 8 ? -step : x > 9 ? step : 0)
-      set(X, HY + y + (y < 22 ? drop : 0), c)
-      if (x === 8 || x === 9) for (let q = 1; q <= step; q++) { set(X - q, HY + y, 'Y'); set(X + q, HY + y, 'Y') }
-    })
-  })
-  const from: Px = [HX + 13, HY + 16 + drop]
-  const at: Px = [HX + hand[0], HY + hand[1]]
-  const end: Px = [HX + tip[0], HY + tip[1]]
-  const d = Math.hypot(end[0] - at[0], end[1] - at[1])
-  const u: Px = [(end[0] - at[0]) / d, (end[1] - at[1]) / d]
-  limb(at, end, 2, (k, side) => (k > 0.96 || !side ? 'w' : 'W'))
-  limb([at[0] + u[0] * 2 - u[1] * 3, at[1] + u[1] * 2 + u[0] * 3], [at[0] + u[0] * 2 + u[1] * 3, at[1] + u[1] * 2 - u[0] * 3], 1, () => 'y')
-  limb([at[0] - u[0] * 3, at[1] - u[1] * 3], at, 1, () => 'P')
-  limb(from, at, 3, k => (k > 0.72 ? 'S' : 'y'))
-  return g.map(r => r.join(''))
-}
-const ALMA: Record<string, string[]> = {
-  /** At her ease, the point low. */
-  alma_guard: pose([15, 20], [28, 27]),
-  alma_cut: pose([18, 15], [34, 13], { stride: 3, lean: 2 }),
-  alma_lock: pose([18, 13], [25, -8], { stride: 2, lean: 1 }),
-  alma_thrown: pose([16, 9], [24, -5], { stride: 1, lean: -10 }),
-  /** On one knee, and up again by the sword. */
-  alma_down: pose([18, 19], [18, 29], { kneel: true }),
-}
 export const OVERDUB_ROWS: Record<string, string[]> = {
   ...Object.fromEntries(['0', '1', 'hurt', 'tell'].map(f => [`overdubFight_${f}`, SMALL])),
-  ...ALMA,
 }

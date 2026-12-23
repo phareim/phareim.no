@@ -28,9 +28,9 @@ const BOSSES = {
   mistral: { map: 'lab1', flag: 'mistral', item: 'hook', stand: [4, 4], states: ['float', 'inhale', 'blow', 'spin', 'down', 'rise'] },
   deepseek: { map: 'deep1', flag: 'deepseek', item: 'hook', states: ['under', 'rise', 'up', 'hauled'] },
   gemini: { map: 'deep2', flag: 'gemini', item: 'disc', states: ['orbit', 'down', 'orbit+'] },
-  bert: { map: 'understory', flag: 'under.bert', states: ['bow', 'deal', 'cross', 'hang', 'snap', 'tell', 'lunge', 'spent', 'struck', 'sweep', 'guard'] },
-  whisper: { map: 'understory', flag: 'under.whisper', states: ['listen', 'turn', 'leap', 'land', 'note', 'write', 'hark'] },
-  overdub: { map: 'understory', flag: 'under.overdub', flags: ['under.machine', 'under.overdub.met'], states: ['reel', 'lunge', 'change', 'over', 'duel', 'record', 'fury', 'rush', 'pant', 'call', 'burst', 'last'] },
+  bert: { map: 'understory', flag: 'under.bert', states: ['bow', 'deal', 'show', 'cross', 'hang', 'snap', 'tell', 'lunge', 'spent', 'struck', 'sweep', 'guard'] },
+  whisper: { map: 'understory', flag: 'under.whisper', states: ['listen', 'turn', 'leap', 'land', 'still', 'note', 'write', 'hark'] },
+  overdub: { map: 'understory', flag: 'under.overdub', flags: ['under.machine', 'under.overdub.met'], states: ['reel', 'lunge', 'change', 'over', 'duel', 'record', 'fury', 'lift', 'claw', 'slip', 'rush', 'pant', 'call', 'last'] },
 }
 
 const FPS = 60
@@ -152,8 +152,9 @@ function keep(a, e, near, far) {
 
 const HANDS = {
   /**
-   * Turns the tape when the masks are dealt, and remembers where the eyes are lit; turns it back when they hang, and
-   * cuts that one. It knows no more than the screen shows: which mask is his only on Side B. The first time it guesses.
+   * Turns the tape when the masks are shown, sees whose eyes are lit, follows that one with its own, turns the tape back
+   * when they hang, and cuts it. It knows no more than the screen shows: which is his only on Side B, while they are lit.
+   * The first time it guesses.
    */
   bert(a, f, mem) {
     const { s } = a
@@ -161,7 +162,7 @@ const HANDS = {
     const { h, d, away } = look(a, e)
     const lunge = s.map.enemies.flatMap(o => Z.stencilsOf(o)).filter(z => z.t === 'lane')[0]
     if (e.ai.mode === 'deal') { mem.eyes = null; mem.held = 0 }
-    const hangs = ['deal', 'cross', 'hang'].includes(e.ai.mode)
+    const hangs = ['deal', 'show', 'cross', 'hang'].includes(e.ai.mode)
     if (hangs) {
       if (!mem.guessed) {
         // Knowing nothing of the tape: the nearest.
@@ -172,12 +173,12 @@ const HANDS = {
       if (e.ai.mode !== 'hang' || !mem.eyes) {
         if (s.view !== 'iso') { Z.setViewRule(s, 'iso'); return inp() }
         // (A quarter of a second of looking.)
-        if (e.ai.mode === 'hang' && ++mem.held > FPS / 4) mem.eyes = { x: e.x, y: e.y }
+        // (Past half his eyes are lit only while he shows the four.)
+        if ((e.ai.mode === 'show' || (e.ai.mode !== 'deal' && e.ai.phase !== 2)) && ++mem.held > FPS / 4) mem.eyes = e.id
         return inp()
       }
       if (s.view === 'iso') Z.setViewRule(s, 'flat')
-      const at = s.map.enemies.find(o => o.kind === 'bert' && Math.hypot(o.x - mem.eyes.x, o.y - mem.eyes.y) < 0.4)
-      return at ? strike(a, at, f) : inp()
+      return strike(a, s.map.enemies.find(o => o.id === mem.eyes), f)
     }
     if (s.view === 'iso') Z.setViewRule(s, 'flat')
     if (e.ai.mode === 'snap') mem.guessed = true
@@ -209,7 +210,7 @@ const HANDS = {
       return quiet({ x: 0, y: up[0] > up[1] ? -1 : 1 })
     }
     if (mode === 'note') return d > reach ? inp({ move: to() }) : strike(a, e, f)
-    if (mode === 'turn' || mode === 'leap' || mode === 'land') {
+    if (mode === 'turn' || mode === 'leap' || mode === 'land' || mode === 'still') {
       const off = Math.hypot(h.x - e.ai.tx, h.y - e.ai.ty)
       const mid = unit(a.room.x + a.room.w / 2 - h.x, a.room.y + a.room.h / 2 - h.y)
       const out = unit(h.x - e.ai.tx + mid.x * 0.2, h.y - e.ai.ty + mid.y * 0.2, 0.62)
@@ -221,13 +222,13 @@ const HANDS = {
     if (e.ai.lines ?? 0 ? mem.wait % 90 !== 0 : true) return d < 4 ? quiet(away()) : inp()
     return inp({ aPress: true, a: true })
   },
-  // The first movement: keep moving, cut only while he changes the reel. The second: turn the tape to Side A and stand by
-  // him where the blades lock. The third: cut, and step out of the paint.
+  // The first movement: keep moving, cut only while he changes the reel. The second: turn the tape to the side
+  // his guard is not on and stand by him where the blades lock. The third: cut, and step out of the paint.
   overdub(a, f) {
     const e = a.bosses[0]
     const { s, room } = a
     const { h, d, away } = look(a, e)
-    if (s.view === 'iso' && e.ai.mode === 'duel') Z.setViewRule(s, 'flat')
+    if (e.ai.mode === 'duel' && s.view === e.ai.guard) Z.setViewRule(s, s.view === 'iso' ? 'flat' : 'iso')
     const paint = Z.stencilsOf(e).filter(p => Z.inStencil(p, h.x, h.y))
     if (paint.length) {
       // The nearest dry floor.
@@ -342,7 +343,7 @@ describe('the boss gauntlet', () => {
   })
 
   it('nobody waits out BERT, WHISPER or LORD OVERDUB in a corner', () => {
-    for (const [kind, flags] of [['bert', []], ['whisper', []], ['overdub', []], ['overdub', ['under.overdub.two', 'under.overdub.two.said']], ['overdub', ['under.overdub.two', 'under.overdub.three']]]) {
+    for (const [kind, flags] of [['bert', []], ['whisper', []], ['overdub', []], ['overdub', ['under.overdub.two']], ['overdub', ['under.overdub.two', 'under.overdub.three']]]) {
       for (const [x, y] of [[1.5, 2.5], [14.5, 2.5], [1.5, 10.4], [14.5, 10.4]]) {
         const a = arena(kind, 7, 30)
         for (const f of flags) a.s.flags[f] = true

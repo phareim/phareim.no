@@ -59,11 +59,11 @@ export const PAPERWOOD: MapDef = {
     'TTTTTTTTTTTTTTTTTTTTT...HHdHHH..TTTTTT..~~~~~~~~~~~~~~..TTT.,.T.,.TT....TT;,.T.,.TTTTTTTTTTTTTTT',
     'TTTTTTTTTTTTTTTTTT..T.....e.....T..TTT;.~~~~~~~~~~~~~~..TTT.,TT,,TT......TT,,TT,.TTTTTTTTTTTTTTT',
     'TTTTTTTTTTTTTTTTTT..............;;;TTT..~~~~~~~~~~~~~~..TTT;,T.,.T;.....E.T.,.T,.TTTTTTTTTTTTTTT',
-    'TTTTTTTTTTTTTTTTTT...............;;;....~~~~~~~~~~~~~~..TTT,,T.,.T;;....;.TOOOT,,TTTTTTTTTTTTTTT',
-    'TTTTTTTTTTTTTTTTTT......................~~~~~~~~~~~~~~..TTT,,T.u;T....4:n.TOOOT,,TTTTTTTTTTTTTTT',
-    'TTTTTTTTTTTTTTTTTT..............;..;....~~~~~~~~~~~~~~..TTT.,T.,.T.n..n.;;TOOOT,.TTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTT...............;;;....~~~~~~~~~~~~~~..TTT,,T.,.T;n....n.TOOOT,,TTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTT......................~~~~~~~~~~~~~~..TTT,,T.u;T....4:..TOOOT,,TTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTT..............;..;....~~~~~~~~~~~~~~..TTT.,T.,.T......;;TOOOT,.TTTTTTTTTTTTTTT',
     'TTTTTTTTTTTTTT;;:...T....;.;.:..T..TTT..~~~~~~~~~~~~~~..TTT.,TT,,TT.$.;;;TT,,T.,...TTTTTTTTTTTTT',
-    'TTTTTTTTTTTTT..,,,.TT......;..v.TTTTTT..~~~~~~~~~~~~~~..TTT.w.T.,.TT..;;TT.,.T.,,,..TTTTTTTTTTTT',
+    'TTTTTTTTTTTTT..,,,.TT......;..v.TTTTTT..~~~~~~~~~~~~~~..TTT.w.T.,.TT..n;TT.,.T.,,,..TTTTTTTTTTTT',
     'TTTTTTTTTTTT;;,,,,.TT....;;;....TTTTTT..~~~~~~~~~~~~~~..TTTT,,TT.,.TTTTTT.,;TT,,,,,..TTTTTTTTTTT',
     'TTTTTTTTTTT.;,w,,,.T....;;;;.....TTTTT...~~~~~~~~~~~~...TTTT.,.TT.,,;;;.,,.TT.,,,,,,..TTTTTTTTTT',
     'TTTTTTTTTT..,,,,,;.TT;....T.....TTTTTTTk....;.;........TTTTTT.,.TT.,,,,,,.TT.,..,,,,,..TTTTTTTTT',
@@ -72,9 +72,9 @@ export const PAPERWOOD: MapDef = {
     'TTTTTTTOOOOOOOOOTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT;.TTTTTTTTTTTTTTT.,,,,..,,,,.TTTTOOOOOOOOOOTTTTTT',
     'TTTTTTOOOOOOOOOTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.;..TTTTTTTTTTTTTTTT...,,...TTTTTTTOOOOOOOOOOTTTTT',
     'TTTTT;OOOOOOOOTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTTTT.;;......:TTTTTTOOOOOOOOOTTTTT',
-    'TTTT..,,,,,..TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.;..TTTTTTTTTTTTT.;.ZZ.;j;ZZ..cTTTTTT.;,,,,,;;TTTT',
-    'TTTT.,,,,,...TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT;;.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT..;,,,,B;TTTT',
-    'TTTT.,,,,;...TTTTTTTTTTTTTTTTTTTTTTTTTTT;;;.............TTTTTTTTTTTTTTTTTTTTTTTTTTT....,,,,.TTTT',
+    'TTTT..,,,,,..TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.;..TTTTTTTTTTTTT.;.ZZF;j;ZZ..cTTTTTT.;,,,,,;;TTTT',
+    'TTTT.,,,,,...TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT;;.TTTTTTTTTTTTTTTTTTTTOOTTTTTTTTTTTT..;,,,,B;TTTT',
+    'TTTT.,,,,;...TTTTTTTTTTTTTTTTTTTTTTTTTTT;;;.............TTTTTTTTTTTTTOOTTTTTTTTTTTT....,,,,.TTTT',
     'TTTT.,,,ZZZ;..TTTTTTTTTTT;;..;....;;..;.;;;.ZZZZZZZZ......:.;.;........:TTTTTTTTTT...ZZZ,,,.TTTT',
     'TTTT:,,.ZZZ...TTTTTTTTTT...;.;.;;....;k;..OOZZZZZZZZOO......;..;........TTTTTTTTTT...ZZZ.,,;TTTT',
     'TTTT.,,.ZZZ;..TTTTTTTTTT....;.;ZZZZ;.;;...OOZZZZZZZZOO......;ZZZZ.......:TTTTTTTTT...ZZZ;,,;TTTT',
@@ -142,6 +142,8 @@ export const PAPERWOOD: MapDef = {
     { flag: 'pw.tape.north', at: at([69, 18], [70, 18], [69, 19], [70, 19], [69, 20], [70, 20]) },
     { flag: 'pw.tape.east', at: at([85, 39], [86, 39], [87, 39], [86, 40], [87, 40], [88, 40], [87, 41], [88, 41], [89, 41]) },
     { flag: 'pw.tape.down', at: at([47, 50], [48, 50], [47, 51], [48, 51]) },
+    // (Out of the reel by its south, down to THE HEADS: the spool is on the inside.)
+    { flag: 'pw.tape.salad', at: at([69, 43], [70, 43], [69, 44], [70, 44]) },
     { flag: 'pw.tape.reel', at: at([76, 29], [77, 29], [76, 30], [77, 30], [76, 31], [77, 31]) },
   ],
   marks: {
@@ -158,6 +160,7 @@ export const PAPERWOOD: MapDef = {
     B: { ent: { t: 'spool', flag: 'pw.tape.east' } },
     C: { tile: ',', ent: { t: 'spool', flag: 'pw.tape.down' } },
     E: { ent: { t: 'spool', flag: 'pw.tape.reel' } },
+    F: { ent: { t: 'spool', flag: 'pw.tape.salad' } },
 
     // ---- The decks: Side B is then, forty years ago, one job told as a serial ----
     '1': {
@@ -229,7 +232,7 @@ export const PAPERWOOD: MapDef = {
 
     // ---- What is lying about ----
     '%': { ent: { t: 'item', id: 'pw.pencil', item: 'pencil', lines: ['(A PENCIL, SIX-SIDED. SOMEBODY DROPPED IT HERE. THE RUBBER AT THE END IS WORN DOWN TO NOTHING.)', '(IT FITS A REEL, WHICH IS WHAT MOST PENCILS WERE FOR.)'] } },
-    $: { ent: { t: 'chest', id: 'pw.boots', item: 'trackBoots', big: true } },
+    $: { ent: { t: 'chest', id: 'pw.boots', item: 'trackBoots', big: true, held: 'paperguard' } },
     h: { ent: { t: 'item', id: 'pw.tabheart', item: 'heartPiece' } },
     c: { ent: { t: 'chest', id: 'pw.salad', item: 'bits50' } },
 
@@ -298,7 +301,7 @@ export const PAPERWOOD: MapDef = {
 
     // ---- Folk of folded paper ----
     v: npc('papersoldier', 'papersoldier', [
-      { when: { flag: 'pw.done' }, lines: ['SOLDIER: WE LOST? OH, THANK GOODNESS.'] },
+      { when: { flag: 'pw.done' }, lines: ['SOLDIER: WE LOST? ...WHO DO I GIVE THE TREE TO?'] },
       { lines: ['SOLDIER: HALT! WHO GOES THERE, AND WHO IS WINNING?', 'SOLDIER: I AM TO HOLD THIS TREE UNTIL RELIEVED. THAT WAS A WEDNESDAY.'] },
     ]),
     l: npc('paperboat', 'paperboat', [

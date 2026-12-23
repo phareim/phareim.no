@@ -234,7 +234,7 @@ export const RADIO: MapDef = {
           // The tower is on the air: what it picks up from the wood, once each.
           {
             when: { flags: ['pw.done'], not: ['said.dusty.done'] }, set: 'said.dusty.done',
-            lines: ["DUSTY: THE SWORDFIGHT'S OFF THE AIR. IT ENDED. IT ACTUALLY ENDED. SHE WON, RIGHT? TELL ME SHE WON."],
+            lines: ["DUSTY: THE SWORDFIGHT'S OFF THE AIR. IT ENDED. IT ACTUALLY ENDED.", 'DUSTY: ...WHAT DO I FALL ASLEEP TO NOW?'],
           },
           {
             when: { flags: ['item:trackBoots'], not: ['pw.done', 'said.dusty.tape'] }, set: 'said.dusty.tape',

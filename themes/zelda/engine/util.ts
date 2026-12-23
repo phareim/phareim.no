@@ -76,3 +76,9 @@ export function trailPoint(trail: ReadonlyArray<{ x: number; y: number }>, gap: 
   }
   return { x: at.x, y: at.y }
 }
+
+/** Where a picture `wide` tiles across looks to have `mid` in the middle of it, and the hero (at `hx`) still in it, in the room `z`. */
+export function gazeAt(mid: number, hx: number, z: { x: number; w: number }, wide: number): number {
+  const half = Math.min(wide, z.w) / 2
+  return clamp(clamp(mid, hx - half + 0.8, hx + half - 0.8), z.x + half, z.x + z.w - half)
+}

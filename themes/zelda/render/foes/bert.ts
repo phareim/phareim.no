@@ -7,7 +7,8 @@
  * and only in the one he is behind.
  */
 import type { Enemy } from '../../types'
-import { BERT, bertHangs } from '../../engine/foes/bert'
+import { BERT, bertEyes, bertHangs } from '../../engine/foes/bert'
+import { gazeAt } from '../../engine/util'
 import type { FoePic, G, PicKit } from '../pics'
 import { blank, edit, join, rowsAt, stamp, type Rows } from '../spritesWildKit'
 import { rod } from './paperFoes'
@@ -332,7 +333,7 @@ function onString(g: G, e: Enemy, x: number, feet: number, k: PicKit & { flash: 
   }
   string(g, x, y - (name === 'bertFight_mask' ? 13 : 28), name === 'bertFight_mask' ? LINE + 8 : LINE, m === 'hang' ? 0 : Math.floor(k.time * 10) % 2, k)
   k.put(g, name, x, y, false, k.flash)
-  if (k.sideB && !e.ai.mask) k.put(g, 'bertFight_lit', x, y - (name === 'bertFight_mask' ? 0 : 15), false, k.flash)
+  if (k.sideB && !e.ai.mask && (bertEyes(e) || !bertHangs(e))) k.put(g, 'bertFight_lit', x, y - (name === 'bertFight_mask' ? 0 : 15), false, k.flash)
 }
 
 export const bert: FoePic = {
@@ -397,5 +398,6 @@ export const bert: FoePic = {
     return { x: e.x, y: e.y - 0.9, r: m === 'struck' ? 2.4 : 2, color: m === 'struck' ? '#fff1b0' : '#e6dcff', a: 0.6 }
   },
   tall: 5,
-  holds: (_e, s) => !!s.dialog,
+  // (While the four are up, all four of them, and the hero, on however narrow a screen.)
+  holds: (e, s) => (!e.ai.mask && bertHangs(e) && s.sight && !s.dialog ? gazeAt(e.ai.mid as number, s.hero.x, s.zone, s.sight.x) : !!s.dialog && !e.ai.mask),
 }

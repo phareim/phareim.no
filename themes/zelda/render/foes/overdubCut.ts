@@ -9,7 +9,7 @@ export const OVERDUB_H = 84
 /** Where his feet are in the drawing, and where the drawing begins on the sheet. */
 export const OVERDUB_AT = { x: 46, y: 70 }
 export const OVERDUB_PAD = { x: 4, y: 12 }
-export const OVERDUB_POSES = ['stand0', 'stand1', 'parry', 'tell', 'dash', 'point', 'change0', 'change1', 'lock0', 'lock1', 'hurt', 'enough', 'bare0', 'bare1', 'bareTell', 'bareDash', 'pant', 'burst', 'call', 'last'] as const
+export const OVERDUB_POSES = ['stand0', 'stand1', 'parry', 'tell', 'dash', 'point', 'change0', 'change1', 'lock0', 'lock1', 'hurt', 'enough', 'bare0', 'bare1', 'bareTell', 'bareDash', 'pant', 'burst', 'call', 'bend', 'last'] as const
 export type OverdubPose = (typeof OVERDUB_POSES)[number]
 
 const SUIT = '#2a1f4a'
@@ -52,13 +52,15 @@ const POSES: Record<OverdubPose, Pose> = {
   // The arm drawn back at the height of his eyes, the point level: the long lunge.
   tell: { lean: -4, low: 3, near: [[-3, 4], [-9, -2]], far: [[8, 2], [17, -1]], sword: 0.02, legs: [[[7, 10], [10, 22]], [[-8, 9], [-13, 22]]], tails: 3 },
   dash: { lean: 9, low: 8, near: [[9, 2], [19, 3]], far: [[-9, 1], [-19, -2]], sword: 0.06, legs: [[[13, 5], [16, 17]], [[-10, 9], [-24, 16]]], tails: 12, head: [2, 1] },
+  // The same, and somebody has turned the point of it a quarter round.
+  bend: { lean: 6, low: 8, near: [[9, 0], [17, -3]], far: [[-9, 1], [-17, -5]], sword: 0.42, legs: [[[12, 5], [14, 17]], [[-10, 9], [-22, 16]]], tails: 9, head: [1, 1], tilt: 0.3, mouth: 'wide' },
   // One finger up; the shelves come.
   point: { near: [[10, 2], [15, -9]], far: [[-7, 7], [-5, 15]], sword: null, legs: STAND, tilt: -0.12 },
   // The coat open and both hands in his own chest: the one moment he is not looking.
   change0: { lean: 1, low: 1, near: [[10, 5], [19, 1]], far: [[-8, 7], [-4, 13]], sword: null, legs: STAND, head: [4, 4], tilt: 0.4, open: 0 },
   change1: { lean: 1, low: 2, near: [[10, 6], [18, 4]], far: [[-8, 7], [-3, 12]], sword: null, legs: STAND, head: [4, 5], tilt: 0.46, open: 1 },
-  lock0: { lean: 5, low: 4, near: [[8, 1], [15, -4]], far: [[8, 4], [14, -1]], sword: -0.95, legs: [[[9, 9], [10, 21]], [[-8, 9], [-15, 21]]], tails: 4, mouth: 'wide' },
-  lock1: { lean: 6, low: 5, near: [[8, 1], [16, -3]], far: [[8, 4], [15, 0]], sword: -0.88, legs: [[[10, 8], [11, 20]], [[-8, 9], [-15, 20]]], tails: 5, mouth: 'wide' },
+  lock0: { lean: 5, low: 4, near: [[8, 1], [15, -4]], far: [[8, 4], [14, -1]], sword: -0.24, legs: [[[9, 9], [10, 21]], [[-8, 9], [-15, 21]]], tails: 4, mouth: 'wide' },
+  lock1: { lean: 6, low: 5, near: [[8, 1], [16, -3]], far: [[8, 4], [15, 0]], sword: -0.16, legs: [[[10, 8], [11, 20]], [[-8, 9], [-15, 20]]], tails: 5, mouth: 'wide' },
   hurt: { lean: -7, low: 2, near: [[6, -3], [15, -8]], far: [[-9, -1], [-17, -7]], sword: null, legs: [[[6, 11], [11, 23]], [[-3, 12], [-5, 23]]], head: [-3, 1], tilt: -0.4, mouth: 'open', open: 0, tails: -2 },
   // RECORD: the hand up over his head, and the red light that does not come.
   enough: { lean: -2, near: [[10, -4], [14, -18]], far: [[-7, 7], [-11, 14]], sword: null, legs: [[[5, 12], [7, 25]], [[-5, 12], [-7, 25]]], head: [0, -1], tilt: -0.1, mouth: 'wide', tails: 3 },
