@@ -397,9 +397,10 @@ describe('the lands', () => {
         assert.ok(onLater.has(m), `${m} is not in the dungeons' chunk`)
       }
     }
-    // (2026-12-22: 25,249 B on `/`, after the seven lands and their code were parked; 314 B in the chunk, one stub room.
-    // The chunk may grow: it is fetched at a dungeon's door, never on `/`. docs/site.md, "What `/` costs".)
+    // (2026-12-23: 27,199 B on `/`; 68,474 B in the chunk, the whole Paperwood with its three bosses and its ending, no
+    // one file of it above a tenth. The chunk may grow with what is in it: it is fetched on the way to the wood's gate,
+    // never on `/`. docs/site.md, "What `/` costs".)
     assert.ok(now <= 45_000, `the world on / is ${now} B gzipped`)
-    assert.ok(table.later.length > 0 && chunk <= 58_000, `the dungeons' chunk is ${chunk} B gzipped, in ${table.later.length} files`)
+    assert.ok(table.later.length > 0 && chunk <= 80_000, `the dungeons' chunk is ${chunk} B gzipped, in ${table.later.length} files`)
   })
 })
