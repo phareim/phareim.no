@@ -15,13 +15,13 @@ import { exitTiles } from './exits'
 import { decalCover } from './decals'
 import { bookshelf, desk, drawFurnitureLive, picture, plant, rug, sofa, stool } from './furniture'
 import { drawLabLive, paintLabBase, paintLabObject, paintNewObject } from './labTiles'
-import { isTerrainChar, paintTerrainTile, setTerrainPaint } from './terrain'
+import { paintTerrainTile, setTerrainPaint } from './terrain'
 import { atlasBeyond, beyondTile, type Beyond } from './beyond'
 import { drawPuzzleLive, paintPuzzleBase, paintPuzzleObject } from './puzzleTiles'
 import { blockUp } from '../world/tiles'
 import { BLOCK_INK, viewBlockPixels, type BlockShape } from './viewBlocks'
 import { INSIDE, OPEN, ROOMS, type InsideInk, type Look, type OpenInk, type RoomInk } from './looks/base'
-import { paintDrop } from './drop'
+import type { paintDrop } from './drop'
 import { lookOf } from './looks/index'
 
 type G = CanvasRenderingContext2D
@@ -106,7 +106,7 @@ const isBuilding = (t: TileChar) => t === 'H' || t === 'M'
 const isPath = (t: TileChar) => t === ',' || t === '=' || t === 'D' || t === '>'
 const isSand = (t: TileChar) => t === '-'
 /** An object tile standing on the beach: two or more sand neighbours (the DJ booths' blocked tiles count as sand). */
-const onSand = (at: At) => {
+export const onSand = (at: At) => {
   const near = [at(1, 0), at(-1, 0), at(0, 1), at(0, -1)]
   // Blocked tiles only count beside real sand: the NEW LOOK stall's stand on the square's grass.
   return near.some(isSand) && near.filter(t => isSand(t) || t === 'Z').length >= 2
@@ -234,6 +234,9 @@ function ground(kind: MapKind, g: G, px: number, py: number, tx: number, ty: num
   else interiorFloor(g, px, py, tx, ty, at)
 }
 
+/** What comes with the paper view (`paper/atlas8bit.ts` puts it here), so that `/` does without: a drop is plain black until then. */
+export const LATE: { drop: typeof paintDrop } = { drop: (g, px, py) => r(g, '#04020a', px, py, T, T) }
+
 function paintBase(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx: number, ty: number, at: At) {
   if (ownPaint?.(g, 'base', t, px, py, tx, ty, at)) return
   if (paintTerrainTile(kind, g, t, px, py, tx, ty, at, 'base', () => grass(g, px, py, tx, ty, at))) return
@@ -267,7 +270,7 @@ function paintBase(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx:
       return
     case 'O':
       ground(kind, g, px, py, tx, ty, at)
-      paintDrop(g, px, py, tx, ty, (dx, dy) => at(dx, dy) !== 'O')
+      LATE.drop(g, px, py, tx, ty, (dx, dy) => at(dx, dy) !== 'O')
       return
     default: {
       if (kind === 'overworld' && (t === 'D' || t === '>')) { pathTile(g, px, py, tx, ty, at); return }
@@ -278,37 +281,6 @@ function paintBase(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx:
         if (n >= 2) { pathTile(g, px, py, tx, ty, at); return }
       }
       ground(kind, g, px, py, tx, ty, at)
-    }
-  }
-}
-
-/** What a tile's ground is made of, as `paintBase` paints it: the 16-bit view lays its own materials by this (`iso/materials.ts`). */
-export type GroundKind = 'grass' | 'path' | 'sand' | 'floor' | 'boards' | null
-
-export function groundKindOf(kind: MapKind, t: TileChar, at: At): GroundKind {
-  if (isTerrainChar(t)) return t === 'в' ? 'grass' : null
-  // The puzzles' ice and sluices are their own ground (`puzzleTiles.ts`).
-  if (t === 'α' || t === 'ω' || t === 'ψ') return null
-  const ground: GroundKind = kind === 'overworld' ? 'grass' : kind === 'dungeon' ? 'floor' : 'boards'
-  switch (t) {
-    case '~': case '=': case '#': case '%': case '^': case 'f': case 'O':
-      return null
-    case ',': case 'i':
-      if (t === 'i' && (kind !== 'interior' || (at(-1, 0) !== ',' && at(1, 0) !== ',' && at(-1, 0) !== 'i'))) return ground
-      return kind === 'overworld' ? 'path' : kind === 'interior' ? null : 'floor'
-    case '-':
-      return 'sand'
-    case '¤':
-      return kind === 'overworld' ? 'path' : ground
-    default: {
-      if (kind === 'overworld' && (t === 'D' || t === '>')) return 'path'
-      if (kind === 'overworld' && t !== '.' && t !== ':' && t !== ';') {
-        if (onSand(at)) return 'sand'
-        let n = 0
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (at(dx, dy) === ',') n++
-        if (n >= 2) return 'path'
-      }
-      return ground
     }
   }
 }

@@ -10,7 +10,8 @@
  * Pure and deterministic, a rectangle of tiles at a time (`paint`): the far ones can wait (`index.ts`).
  */
 import { rnd } from '../../forestSheets'
-import { dropAt, LIP, slackAt, VOID } from '../../../drop'
+import { dropAt, LIP, VOID, RIM } from '../../../drop'
+import { slackAt } from '../../../slack'
 import { underHeads } from '../../../looks/paper'
 import { BARE, I } from './inks'
 import { writing } from './lettering'
@@ -450,7 +451,9 @@ export function readGround(input: GroundInput): Ground {
     const open = (i: number) => tiles[i] === 'O' || slack.has(i)
     const c = dropAt(x, y, (dx, dy) => !open((ty + dy) * cols + tx + dx))
     // (Not torn right up to here: what is round it goes on a little way.)
-    if (!c) return underHeads(tx, ty) ? I.st2 : sample(road, x, y) > 0.24 ? I.tape1 : I.g1
+    // (A cream lip on blank card wants the ink line round it that the trees there have.)
+    if (c === RIM && bareAt(x, y)) return I.ply0
+    if (c < LIP) return underHeads(tx, ty) ? I.st2 : sample(road, x, y) > 0.24 ? I.tape1 : I.g1
     if (c < VOID) return I.torn + c - LIP
     if (underHeads(tx, ty)) return c - VOID - 5 > dots(x, y) * 7 ? hiss(x, y) : I.pit1
     return die(x >> 1, y >> 1, 147) > 0.985 && c > VOID + 9 ? I.pit2 : I.pit1

@@ -1171,8 +1171,8 @@ export interface Hero {
   talkRest: number
   carry: null | 'pot' | 'rock'
   push: number
-  /** The drop he stands or walks at the lip of: which way it lies, and for how long he has (`lipBy`, engine/map.ts). */
-  lip?: null | { dir: Dir; t: number }
+  /** The drop he stands or walks at the lip of (`lipBy`, engine/map.ts): which way it lies, for how long he has, and where he came to it. */
+  lip?: null | { dir: Dir; t: number; x: number; y: number }
   /** Seconds the stick has asked him over it (`LIP_HOLD`). */
   leant?: number
   /** Where a pit fall returns the hero. */

@@ -31,7 +31,7 @@ function ribbon(cards: Cards, art: Art, pts: ReadonlyArray<{ x: number; y: numbe
 export function buildTapes(cards: Cards): void {
   const torn = length(40, 40, false)
   for (let x = 0; x < 40; x++) { const y = Math.round(33 + Math.sin(x * 1.3) * 3 + Math.sin(x * 0.41) * 3); torn.rect(x, y, 1, 40, 0) }
-  for (const [x, z, way] of [[13.5, 39.1, 1], [6.8, 42, -1]] as const) {
+  for (const [x, z, way] of [[13.5, 38.2, 1], [6.8, 44.2, -1]] as const) {
     let y = 0.06
     let at = z
     let a = 0

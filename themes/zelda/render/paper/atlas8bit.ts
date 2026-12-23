@@ -29,23 +29,57 @@ import { TONES } from '../tones'
 import {
   createTileLayer,
   drawLiveTiles,
-  groundKindOf,
   hash2,
   isBuilding,
+  LATE,
+  onSand,
   paintField,
   updateTileLayer,
   type Light,
   type TileLayer,
 } from '../tiles'
+import { paintDrop } from '../drop'
 
 const T = TILE
 
+LATE.drop = paintDrop
+
+/** What a tile's ground is made of, as `paintBase` (`../tiles.ts`) paints it. */
+type GroundKind = 'grass' | 'path' | 'sand' | 'floor' | 'boards' | null
+
+function groundKindOf(kind: MapKind, t: TileChar, at: (dx: number, dy: number) => TileChar): GroundKind {
+  if (isTerrainChar(t)) return t === 'в' ? 'grass' : null
+  // The puzzles' ice and sluices are their own ground (`puzzleTiles.ts`).
+  if (t === 'α' || t === 'ω' || t === 'ψ') return null
+  const ground: GroundKind = kind === 'overworld' ? 'grass' : kind === 'dungeon' ? 'floor' : 'boards'
+  switch (t) {
+    case '~': case '=': case '#': case '%': case '^': case 'f': case 'O':
+      return null
+    case ',': case 'i':
+      if (t === 'i' && (kind !== 'interior' || (at(-1, 0) !== ',' && at(1, 0) !== ',' && at(-1, 0) !== 'i'))) return ground
+      return kind === 'overworld' ? 'path' : kind === 'interior' ? null : 'floor'
+    case '-':
+      return 'sand'
+    case '¤':
+      return kind === 'overworld' ? 'path' : ground
+    default: {
+      if (kind === 'overworld' && (t === 'D' || t === '>')) return 'path'
+      if (kind === 'overworld' && t !== '.' && t !== ':' && t !== ';') {
+        if (onSand(at)) return 'sand'
+        let n = 0
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (at(dx, dy) === ',') n++
+        if (n >= 2) return 'path'
+      }
+      return ground
+    }
+  }
+}
+
 /** Structural craft-paper tier for every map cell. */
-export type PaperTier = 'water' | 'pit' | 'sand' | 'floor' | 'grass' | 'plaza' | 'building' | 'wall'
+export type PaperTier = 'water' | 'sand' | 'floor' | 'grass' | 'plaza' | 'building' | 'wall'
 
 /** Stepped paper elevation (3D Y units, where 1.0 = 1 tile). */
 export const TIER_Y: Record<PaperTier, number> = {
-  pit: -0.35,
   water: -0.14,
   sand: 0.0,
   floor: 0.0,
@@ -721,8 +755,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
           wallMask[idx] = 1
         } else if (t === '~' || t === 'ω') {
           tier = 'water'
-        } else if (t === 'к') {
-          tier = 'pit'
         } else if (t === '=' || t === 'f') {
           tier = 'plaza'
         } else {

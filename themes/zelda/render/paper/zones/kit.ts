@@ -746,7 +746,7 @@ export function createZonePropRig(
       if (atlas.buildingMask[idx] === 1 || atlas.wallMask[idx] === 1 || atlas.standeeMask[idx] === 1) return false
       if (atlas.isExitTile(col, row)) return false
       const tier = atlas.tiers[idx]
-      if (tier === 'water' || tier === 'pit' || tier === 'wall' || tier === 'building') return false
+      if (tier === 'water' || tier === 'wall' || tier === 'building') return false
       return true
     },
     addDynamic(obj: THREE.Object3D): void {

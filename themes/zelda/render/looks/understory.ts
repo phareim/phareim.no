@@ -1,4 +1,5 @@
-import { paintDrop, slackAt } from '../drop'
+import { paintDrop } from '../drop'
+import { slackAt } from '../slack'
 import type { Look } from './base'
 
 /**

@@ -65,7 +65,6 @@ const COL_BRASS_RIM = new THREE.Color('#b4862c')
 const COL_PAPER_WALL_CAP = new THREE.Color('#271c44')
 const COL_PAPER_WALL_CAP_LAB = new THREE.Color('#182038')
 const COL_PIER_WOOD = new THREE.Color('#5a3040')
-const COL_PIT_WALL = new THREE.Color('#1a1230')
 const COL_SHORE_BANK = new THREE.Color('#3e3262')
 const COL_TERRAIN_SIDE = new THREE.Color('#4a3c70')
 const COL_STAGE_APRON = new THREE.Color('#1e1532')
@@ -743,7 +742,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
 
       // 2. Fluted corrugated kraft inner ply (2 high-contrast ribs on camera-visible S/E/W faces; skip unseen north faces)
       let yNext = yLipBot
-      if (yLipBot > yLo + 0.008 && tierLo !== 'pit' && nz > -0.5) {
+      if (yLipBot > yLo + 0.008 && nz > -0.5) {
         const fluteH = Math.min(yLipBot - yLo, 0.042)
         const yFluteBot = yLipBot - fluteH
         const mx = (x0 + x1) * 0.5
@@ -775,13 +774,12 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         yNext = yFluteBot
       }
 
-      // 3. Lower bank / pier / pit skirt
+      // 3. Lower bank / pier skirt
       if (yNext > yLo + 0.005) {
         const lowerCol =
           tileHi === '=' ? COL_PIER_WOOD
-            : tierLo === 'pit' ? COL_PIT_WALL
-              : tierLo === 'water' ? COL_SHORE_BANK
-                : COL_TERRAIN_SIDE
+            : tierLo === 'water' ? COL_SHORE_BANK
+              : COL_TERRAIN_SIDE
         rimB.quad(
           [x0, yNext, z0],
           [x0, yLo, z0],

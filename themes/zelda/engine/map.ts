@@ -12,7 +12,7 @@ import { puzzleMarkTile } from '../world/puzzles'
 import { loadPuzzleTiles } from './puzzles/load'
 import { spawnEnemy } from './spawn'
 import { terrainAbove, terrainLevel, terrainLoad } from './terrain'
-import { LUNA_GAP, dirVec, opposite, trailPoint } from './util'
+import { DIRS, LUNA_GAP, dirVec, opposite, trailPoint } from './util'
 
 export interface MarkAt { x: number; y: number; ent: EntDef }
 export interface ChestInfo { id: string; item: import('../types').ItemId; big: boolean; appear?: Cond; held?: EnemyKind; idx: number; x: number; y: number; cell: number }
@@ -615,22 +615,19 @@ function lunaTurned(s: GameState) {
 /** His feet are this far south of his middle, and this much of a lip still bears him (tiles). */
 export const FEET = 0.32
 const LIP = 0.14
-const AXES = [['right', 1, 0], ['left', -1, 0], ['down', 0, 1], ['up', 0, -1]] as const
-
-/** Do the feet of whoever's middle is at (x, y) stand on nothing? The feet decide, and all of them must be past the lip. */
-export function overDrop(m: MapState, x: number, y: number, lip = LIP): boolean {
-  const at = (dx: number, dy: number) => tileAt(m, Math.floor(x + dx), Math.floor(y + FEET + dy))
-  // (A wall that closes a hole on one side is no ground.)
-  return at(0, 0) === 'O' && AXES.every(([, dx, dy]) => { const t = at(dx * lip, dy * lip); return t === 'O' || TILE_INFO[t].solid })
+/** The tile under the feet of whoever's middle is at (x, y), or a `LIP` to one side of them. */
+function atFeet(m: MapState, x: number, y: number, d?: Dir): TileChar {
+  const v = d ? dirVec(d) : { x: 0, y: 0 }
+  return tileAt(m, Math.floor(x + v.x * LIP), Math.floor(y + FEET + v.y * LIP))
 }
 
-/** The drop at the feet of whoever's middle is at (x, y), a hand's breadth off or under them already: which way it lies. */
-export function lipBy(m: MapState, x: number, y: number): Dir | null {
-  const at = (k: number) => tileAt(m, Math.floor(x + AXES[k]![1] * LIP), Math.floor(y + FEET + AXES[k]![2] * LIP)) === 'O'
-  // (Nothing on this side of him, something on the other.)
-  for (let k = 0; k < 4; k++) if (at(k) && !at(k ^ 1)) return AXES[k]![0]
-  return null
-}
+/** Is he over a drop? His feet decide, and all of them must be past the lip. (A wall that closes a hole on one side is no ground.) */
+export const overDrop = (m: MapState, x: number, y: number): boolean =>
+  atFeet(m, x, y) === 'O' && DIRS.every(d => { const t = atFeet(m, x, y, d); return t === 'O' || TILE_INFO[t].solid })
+
+/** The drop he has something under him beside: which way it lies. */
+export const lipBy = (m: MapState, x: number, y: number): Dir | undefined =>
+  DIRS.find(d => atFeet(m, x, y, d) === 'O' && atFeet(m, x, y, opposite(d)) !== 'O')
 
 /** The hero stands in something solid: step to the nearest free spot within three tiles; true if moved. */
 export function stepClear(world: World, s: GameState): boolean {

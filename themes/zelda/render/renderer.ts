@@ -1682,21 +1682,15 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     if (!ui.attract && s.hero.x > -10 && !m.enemies.some(e => !e.dead && foePic(e.kind)?.hero?.(e, s))) {
       items.push({ x: s.hero.x, foot: 6 / T, y: s.hero.y, hero: true, draw: () => drawHero(g, s, cx, cy, lights) })
-      // A crumb of the lip lets go under his feet, and is gone.
+      // A crumb of the lip lets go under his feet, and is gone; if he stays, another.
       const lip = s.hero.lip
-      if (!lip) crumb.n = -1
-      else if (Math.floor(lip.t / 1.7) !== crumb.n) {
-        const v = dirVec(lip.dir)
-        crumb = { n: Math.floor(lip.t / 1.7), x: s.hero.x + v.x * 0.4, y: s.hero.y + 0.4 + v.y * 0.3, vx: v.x, at: time }
-      }
-      const fell = (time - crumb.at) / 0.5
-      if (fell >= 0 && fell < 1 && !ui.reducedMotion) for (const q of [-1, 1]) {
+      const fell = lip && !ui.reducedMotion ? (lip.t % 1.7) * 2 : 1
+      if (fell < 1) for (const q of [-0.14, 0.14]) {
+        const v = dirVec(lip!.dir)
+        const x = lip!.x + v.x * (0.4 + fell * 0.2) + q
+        const y = lip!.y + v.y * 0.3 + 0.4
         const w = fell < 0.45 ? 2 : 1
-        const x = crumb.x + q * 0.14 + crumb.vx * fell * 0.2
-        items.push({
-          x, y: crumb.y, foot: 0.05,
-          draw: () => { g.fillStyle = fell < 0.4 ? '#fff6e4' : fell < 0.7 ? '#a48f92' : '#5c5068'; g.fillRect(Math.round(x * T - cx), Math.round(crumb.y * T - cy - 5 + fell * fell * 6), w, w) },
-        })
+        items.push({ x, y, foot: 0.05, draw: () => { g.fillStyle = w > 1 ? '#fff6e4' : '#a48f92'; g.fillRect(Math.round(x * T - cx), Math.round(y * T - cy - 5 + fell * fell * 6), w, w) } })
       }
       // The roll leaves the hero's shape behind in cyan for a moment, three of them, fading; the air's moves leave
       // more, and longer (the comet and the HOP CUT's spring a streak of them).
@@ -1767,8 +1761,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   /** The afterimages: where the hero was, how high, in which frame, and how long it stays. */
   let ghosts: Array<{ x: number; y: number; lift: number; name: string; flip: boolean; rot: number; at: number; life: number; color: string }> = []
-  /** The crumb of paper that fell last from a lip he stands at: which since he came there, where, when. */
-  let crumb = { n: -1, x: 0, y: 0, vx: 0, at: -9 }
   /** The combo being called out (`hud.ts` drawCallout). */
   let callout: Callout | null = null
   /** FLIP CUT's chop: where and when it came down (the pose and the smear hold a moment). */

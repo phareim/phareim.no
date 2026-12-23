@@ -227,10 +227,13 @@ export function stepHero(c: Ctx, inp: Input, dt: number) {
     }
     if (circleBlocked(c.w, s.map, nx, ny, HERO_R)) { nx = r.x; ny = r.y }
     // At the lip of a drop he catches himself: over it only when the stick goes on asking, and past it for as long as it mostly points along.
-    if (overDrop(s.map, nx, ny) && !overDrop(s.map, h.x, h.y)) {
-      const slides = !overDrop(s.map, nx, h.y) ? 1 : !overDrop(s.map, h.x, ny) ? 2 : 0
-      if (!(slides === 1 && Math.abs(mx) > Math.abs(my) * 1.2) && !(slides === 2 && Math.abs(my) > Math.abs(mx) * 1.2)) leant += dt
-      if (leant < LIP_HOLD) { if (slides !== 1) nx = h.x; if (slides !== 2) ny = h.y }
+    const over = (x: number, y: number) => overDrop(s.map, x, y)
+    if (over(nx, ny) && !over(h.x, h.y)) {
+      const alongX = !over(nx, h.y)
+      const alongY = !alongX && !over(h.x, ny)
+      const way = Math.abs(mx) - Math.abs(my)
+      if (alongX ? way < 0.1 : !alongY || way > -0.1) leant += dt
+      if (leant < LIP_HOLD) { if (!alongX) nx = h.x; if (!alongY) ny = h.y }
       h.leant = leant
     }
     h.x = nx
@@ -320,8 +323,9 @@ export function underfoot(c: Ctx) {
   const t = tileAt(s.map, Math.floor(h.x), Math.floor(h.y))
   const flat = c.info.def.kind !== 'side'
   const falls = flat && overDrop(s.map, h.x, h.y)
-  const by = flat && !falls && !h.roll ? lipBy(s.map, h.x, h.y) : null
-  if (h.lip?.dir !== by) h.lip = by && { dir: by, t: 0 }
+  const dir = flat && !falls && !h.roll && lipBy(s.map, h.x, h.y)
+  if (!dir) h.lip = null
+  else if (h.lip?.dir !== dir) h.lip = { dir, t: 0, x: h.x, y: h.y }
   if (falls && c.info.def.below) {
     // A hole: down to the floor below, landing on the same spot.
     h.act = 'fall'

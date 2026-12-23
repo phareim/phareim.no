@@ -739,8 +739,9 @@ export function heroFrames(shape: HeroShape): Record<string, Rows> {
   }
 
   // At the lip of a drop: on one foot and then the other, both arms out.
-  const D_LIP = stack('down', 0, ['ks..kkcCwwCckk..', '.kCkCcCwwcccCk..', '..kkccCwwccCkCk.', '...kCcyycCk..ksk'], LEGS_DOWN_W1)
-  const U_LIP = stack('up', 0, ['ks..kkccccccCk..', '.kCkCcccccccCk..', '..kkccccccCCkCk.', '...kCCCCCCk..ksk'], LEGS_DOWN_W1)
+  const LIP: Rows = ['ks..kkcCwwCckk..', '.kCkCcCwwcccCk..', '..kkccCwwccCkCk.', '...kCcyycCk..ksk']
+  const D_LIP = stack('down', 0, LIP, LEGS_DOWN_W1)
+  const U_LIP = stack('up', 0, LIP.map(r => r.replace(/[wy]/g, 'c')), LEGS_DOWN_W1)
   const lips: Record<string, Rows> = {
     hero_down_lip_0: D_LIP, hero_down_lip_1: mirror(D_LIP),
     hero_up_lip_0: U_LIP, hero_up_lip_1: mirror(U_LIP),

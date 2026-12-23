@@ -12,9 +12,8 @@ import type { GameState, MapKind, TileChar, World } from '../types'
 import { TILE } from '../types'
 import { condMet, has, mapInfo } from '../engine/index'
 import { drawText } from '../../base/pixel/font'
-import { paintDrop } from './drop'
 import { sprite } from './sheet'
-import { hash2, type Light } from './tiles'
+import { hash2, LATE, type Light } from './tiles'
 
 type G = CanvasRenderingContext2D
 type At = (dx: number, dy: number) => TileChar
@@ -77,7 +76,7 @@ export function paintLabBase(g: G, t: TileChar, px: number, py: number, tx: numb
   switch (t) {
     case '#': case '%': case '^': return true // object pass
     case '~': coolant(g, px, py, tx, ty, at); return true
-    case 'O': labFloor(g, px, py, tx, ty, at); paintDrop(g, px, py, tx, ty, (dx, dy) => at(dx, dy) !== 'O', LAB.coolant); return true
+    case 'O': labFloor(g, px, py, tx, ty, at); LATE.drop(g, px, py, tx, ty, (dx, dy) => at(dx, dy) !== 'O', LAB.coolant); return true
     case ',': labFloor(g, px, py, tx, ty, at); r(g, 'rgba(47,243,255,0.08)', px + 2, py + 2, T - 4, T - 4); return true
     default: labFloor(g, px, py, tx, ty, at); return true
   }

@@ -8,26 +8,15 @@
  * Pure: a pixel in, what lies there out. Who asks has the inks (`paintDrop`; `paper/zones/pw/ground.ts`).
  */
 
-/** The ground still, the lip, its inner edge in shade; then for each ply its cut edge and its face; and from `VOID` up the dark, a px further from the edge a number. */
+import { hash2, noise } from './tiles'
+
+/** The ground still (0; `RIM`: its last pixel), the lip, its inner edge in shade; then for each ply its cut edge and its face; and from `VOID` up the dark, a px further from the edge a number. */
+export const RIM = -1
 export const LIP = 1
 export const LIP_D = 2
 export const PLY = 3
-export const PLIES = 3
+const PLIES = 3
 export const VOID = 16
-
-const hash = (x: number, y: number) => {
-  const h = Math.imul((x * 374761393 + y * 668265263) ^ 0x5bd1e995, 1274126177)
-  return ((h ^ (h >>> 15)) >>> 0) / 4294967296
-}
-/** Smooth noise, 0..1, a cell every `n` px. */
-const wave = (x: number, y: number, n: number) => {
-  const X = Math.floor(x / n)
-  const Y = Math.floor(y / n)
-  const u = x / n - X
-  const v = y / n - Y
-  const row = (j: number) => hash(X, j) * (1 - u) + hash(X + 1, j) * u
-  return row(Y) * (1 - v) + row(Y + 1) * v
-}
 
 /** The hole at (X, Y), px of the map, in a tile that is one; `solid`: is the tile that far from it ground? */
 export function dropAt(X: number, Y: number, solid: (dx: number, dy: number) => boolean): number {
@@ -46,33 +35,24 @@ export function dropAt(X: number, Y: number, solid: (dx: number, dy: number) => 
     // (The sides are seen from above: foreshortened.)
     if (j < 1) wall = Math.min(wall, Math.max(across * 2.8, down))
   }
+  // (A hole a tile wide is torn finer, or its edges would fill it.)
+  const low = solid(0, -1) && solid(0, 1)
+  const fine = low || (solid(-1, 0) && solid(1, 0)) ? 0.5 : 1
   // (No hand tears a square corner.)
-  if (a < 8 && b < 8) edge = Math.min(edge, 8 - Math.hypot(8 - a, 8 - b))
+  const r = 8 * fine
+  if (a < r && b < r) edge = Math.min(edge, r - Math.hypot(r - a, r - b))
   // Torn, not cut: in long bites, rough along them, and with a flap left hanging here and there.
-  const back = wave(X, Y + 90, 9) * 4 - 1
-  const at = edge - back - hash(X, Y) * 0.8
-  const lip = 2 + wave(X, Y, 6) ** 2 * 5
-  if (at <= 0) return 0
+  const back = (noise(X, Y + 90, 9) * 4 - 1) * fine
+  const at = edge - back - hash2(X, Y) * 0.8
+  const lip = 2 + noise(X, Y, 6) ** 2 * 5 * fine
+  if (at <= 0) return at > -1.2 ? RIM : 0
   if (at < lip) return at > lip - 1 ? LIP_D : LIP
   const deep = wall - back - lip - 2.6
-  if (deep >= 0) for (let n = 0; n < PLIES; n++) {
-    const d = deep - n * 4 - wave(X, n * 40, 6) * 2.4 + 1.2
-    if (d < 4) return d < 0 && !n ? VOID : PLY + n * 2 + (d < 1 ? 0 : 1)
+  if (deep >= 0) for (let n = 0; n < (low ? 1 : PLIES); n++) {
+    const d = deep / fine - n * 4 - noise(X, n * 40, 6) * 2.4 + 1.2
+    if (d < 4) return d < 0 && !n ? VOID : PLY + n * 2 + (d * fine < 1 ? 0 : 1)
   }
   return VOID + Math.min(99, at | 0)
-}
-
-/** A tape let go of over a hole, px along it (0 to `long`) and across (0 its middle): how much of it is to be seen there, 0 none to 3; 4 its edge. */
-export function slackAt(along: number, across: number, long: number, wide: number, k: number): number {
-  const t = along / long
-  // It goes limp over both banks, turns over once on its way down from each, and the dark has the middle of it.
-  const near = Math.abs(t - 0.5)
-  const light = near * 2.7 - 0.5 + (((along + across) & 1) - 0.5) * 0.2
-  const turned = near < 0.33
-  const e = wide * (0.16 + Math.min(0.3, Math.abs(near - 0.33) * 2.4)) - Math.abs(across - Math.sin(t * 6 + k * 2) * wide * 0.2)
-  if (light <= 0 || e < 0) return 0
-  const n = light < 0.22 ? 1 : light < 0.5 || turned ? 2 : 3
-  return e < 1.2 ? (n > 1 ? 4 : 2) : e > 2.2 && e < 3.4 && !turned ? 1 : n
 }
 
 /** By what `dropAt` says, up to `VOID`. */
@@ -85,12 +65,12 @@ export function paintDrop(g: CanvasRenderingContext2D, px: number, py: number, t
   const is = (dx: number, dy: number) => near[(dy + 2) * 3 + dx + 1]!
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
     const c = dropAt(tx * 16 + x, ty * 16 + y, is)
-    if (!c) continue
+    if (c < LIP) continue
     g.fillStyle = c < VOID ? INKS[c]! : DARK
     g.fillRect(px + x, py + y, 1, 1)
   }
-  if (hash(tx, ty) > 0.66 && !near.slice(3).some((s, i) => s && i !== 4)) {
+  if (hash2(tx, ty) > 0.66 && !near.slice(3).some((s, i) => s && i !== 4)) {
     g.fillStyle = far
-    for (const x of [4, 7]) g.fillRect(px + x + Math.floor(hash(ty, tx) * 5), py + 9, 1, 1)
+    for (const x of [4, 7]) g.fillRect(px + x + Math.floor(hash2(ty, tx) * 5), py + 9, 1, 1)
   }
 }
