@@ -150,7 +150,7 @@ const isWallChar = (t: TileChar) => t === '#' || t === '%' || t === '^'
 const isDoorChar = (t: TileChar) => t === 'L' || t === 'K' || t === 'X'
 
 /** Flat-ground object tiles that belong on `groundCanvas` rather than as upright cutouts. */
-const FLAT_OBJECT_TILES = new Set<TileChar>([';', ':', '=', 'x', '_', '{'])
+const FLAT_OBJECT_TILES = new Set<TileChar>([';', ':', '=', 'x', '_', '{', '>'])
 
 /** Tile-layer objects that stand upright as die-cut 8-bit paper cards. */
 const STANDING_TILES = new Set<TileChar>([
@@ -765,7 +765,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     }
   }
 
-  /** Paint static base ground + flat ground objects (`;`, `:`, `=`, `x`, `_`, `{`) into `groundStaticCanvas`. */
+  /** Paint static base ground + flat ground objects (`FLAT_OBJECT_TILES`) into `groundStaticCanvas`. */
   function bakeGroundStatic(map: MapState): void {
     if (ground) {
       ground.paint(map, groundStaticCtx)

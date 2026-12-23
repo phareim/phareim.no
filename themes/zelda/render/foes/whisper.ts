@@ -63,6 +63,7 @@ function type(g: G, text: string, x: number, y: number, step: number, tall: numb
 export const whisper: FoePic = {
   prefix: 'whisper',
   tall: 62,
+  wide: 2.3,
   tells: true,
   light(e) {
     const { mode } = e.ai

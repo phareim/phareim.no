@@ -219,26 +219,26 @@ const itemHat: Rows = [
 ]
 
 // ---------------------------------------------------------------------------
-// THE ECHO (drawn by Codex and cut to 16×16, 2026-11-27)
+// THE DICTAPHONE (item `echo`): a grille, two small reels and a red button.
 // ---------------------------------------------------------------------------
 
 const itemEcho: Rows = [
-  '.......kk.......',
-  '.......kk.......',
-  '...c...kk...c...',
-  '..cc..kTTk..cc..',
-  '.cc..kcqqqk..cc.',
-  '.c..kqwwqqqk..c.',
-  'cc..kwwqqqqk..cc',
-  'cc..kwqqqqqk..cc',
-  'cc..kqqqqqTk..cc',
-  'cc.kqqqqTTTTk.cc',
-  '.ckqqqqqqqqqqkc.',
-  '.ckkkkTqqTkkkkc.',
-  '..cc..kqqk..cc..',
-  '......kqTk......',
-  '.......kk.......',
   '................',
+  '...kkkkkkkkkk...',
+  '..ckwggggggGkc..',
+  '.c.kgkgkgkgGk.c.',
+  '.c.kggkgkggGk.c.',
+  '..ckgkgkgkgGkc..',
+  '...kggggggGGk...',
+  '...kkkkkkkkkk...',
+  '...kWgWkkWgWk...',
+  '...kgkgkkgkgk...',
+  '...kWgWkkWgWk...',
+  '...kkkkkkkkkk...',
+  '...kgrrkgkgGk...',
+  '...kgrrkgkgGk...',
+  '...kGGGGGGGGk...',
+  '...kkkkkkkkkk...',
 ]
 
 export const ITEMS: Record<string, Rows> = {

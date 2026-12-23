@@ -127,7 +127,7 @@ export function furnishTiles(room: RoomCtx, o: { shelf?: 'sheets' | 'racks'; sig
   each(room, 'w', (x, y) => {
     let run = 0
     while (room.tile(x - run - 1, y) === 'w') run++
-    if (run % 2 === 0) stand(room, desks[(x * 5 + y) % 3]!, x, y, { wide: 2 })
+    if (run % 2 === 0) stand(room, desks[(x * 5 + y) % 3]!, x, y, { wide: 2, peep: true })
   })
   const racks = [0, 1, 2].map(s => [0, 1, 2, 3].map(f => rack(s * 5, f)))
   each(room, o.shelf === 'racks' ? '[' : 'M', (x, y) => stand(room, racks[(x * 7 + y) % 3]![0]!, x, y, { frames: racks[(x * 7 + y) % 3]!, fps: 3, phase: x + y * 3, lean: 0.16 }))
@@ -163,6 +163,6 @@ export function furnishTiles(room: RoomCtx, o: { shelf?: 'sheets' | 'racks'; sig
       for (let i = 0; i < 4; i++) p.r('#6a8078', 9, 27 + i * 2, 3 + ((i * 5 + f) % 7), 1)
       return p.rim('#e8fff0', '#7dffb8')
     })
-    stand(room, live[0]!, x, y, { frames: live, fps: 5 })
+    stand(room, live[0]!, x, y, { frames: live, fps: 5, peep: true })
   })
 }

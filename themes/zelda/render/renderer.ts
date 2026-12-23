@@ -1115,7 +1115,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   }
 
   /**
-   * The echo (`engine/echo.ts`): the hero's own frames in two tones of cyan, see-through; while it cuts, its swing
+   * The echo (`engine/echo.ts`): the hero's own frames in two tones of cyan; while it cuts, its swing
    * frames and its blade, going the way its blow goes.
    */
   function drawEcho(g: G, s: GameState, cx: number, cy: number, lights: Light[]) {
@@ -1147,7 +1147,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     const { key, flip } = dirKey(way)
     const away = facingDir(way, facing) === 'up'
-    g.globalAlpha = frameReduced ? 0.62 : 0.6 + 0.06 * Math.sin(time * 5)
+    // (Nearly whole: it stands on lit keys and in lamplight, and it has to be seen from across the room.)
+    g.globalAlpha = frameReduced || Math.sin(time * 5) > -0.6 ? 1 : 0.86
     const drawIts = () => {
       if (!blade) return
       const a = aim(blade.a)
@@ -1333,12 +1334,15 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       else if (toughOpen(e)) lights.push({ x: e.x, y: e.y - 0.4, r: 1.4, color: TOUGH_GOLD, a: 0.8 })
     }
     const phased = (e.kind === 'wraith' && e.ai.mode === 'phase') || (e.kind === 'glitch' && e.ai.mode === 'blink')
-    if (phased) g.globalAlpha = 0.45
+    // One so big that the hero is lost behind it is seen through while he is there.
+    const h = s.hero
+    const veils = (pic?.tall ?? 0) > 40 && !s.finale && Math.abs(h.x - e.x) < (pic!.wide ?? 1) && h.y < e.y + e.r && h.y > e.y - 2.6
+    if (phased || veils) g.globalAlpha = phased ? 0.45 : 0.6
     if (kit) pic!.under?.(g, e, x, feet, kit)
     if (kit && pic!.draw) pic!.draw(g, e, x + shiver(e), feet, { ...kit, flash: flashing(e) })
     else put(g, name, x + shiver(e), feet, flip, flashing(e), sx, sy)
     if (kit) pic!.over?.(g, e, x, feet, kit)
-    if (phased) g.globalAlpha = 1
+    if (phased || veils) g.globalAlpha = 1
     if (e.kind === 'eye') {
       const a = e.ai.ang as number ?? 0
       const hot = e.ai.tell > 0 || e.ai.mode === 'aim'

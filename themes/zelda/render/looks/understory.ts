@@ -71,6 +71,18 @@ export const UNDERSTORY: Look = {
         return true
       }
       if (UNDERSTORY.zone!(t, tx, ty)) return true
+      if (t === '>') {
+        // Up: a flight of cut card in a hatch, each step nearer the light than the one below it.
+        r(SEAM, 0, 0, 16, 16)
+        const steps = ['#fff6dc', '#ecd2b0', '#c49a92', '#8c6a82', '#5c4a6c']
+        for (let i = 0; i < 5; i++) {
+          const w = 8 + i * 1.5
+          r(steps[i]!, 8 - Math.floor(w / 2), i * 3 + 1, Math.floor(w), 2)
+        }
+        for (const x of [0, 15]) r(glow, x, 0, 1, 16)
+        r(glow, 0, 0, 16, 1)
+        return true
+      }
       if (t !== 't') return false
       // A paper lantern on a foot; the flame in it is the lamp's own.
       r('#120c20', 5, 13, 6, 2)

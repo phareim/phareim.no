@@ -61,6 +61,8 @@ export interface FoePic {
   more?(e: Enemy, k: PicKit): Standing[]
   /** How much higher than its sprite's top the bar rides, px (a `draw` that is taller). */
   tall?: number
+  /** Of one over 40 px tall: how far to each side of it, in tiles, the hero is lost behind it (1). It is seen through while he is there. */
+  wide?: number
   /** Its pink mark while `ai.tell` runs is its own: the painter's `!` is left out. */
   tells?: true
 }
