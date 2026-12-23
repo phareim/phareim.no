@@ -12,6 +12,7 @@ import type { GameState, MapKind, TileChar, World } from '../types'
 import { TILE } from '../types'
 import { condMet, has, mapInfo } from '../engine/index'
 import { drawText } from '../../base/pixel/font'
+import { labBench, labRack, tubeLamp } from './props'
 import { sprite } from './sheet'
 import { hash2, type Light } from './tiles'
 
@@ -99,7 +100,7 @@ export function paintLabBase(g: G, t: TileChar, px: number, py: number, tx: numb
 function labWall(g: G, t: TileChar, px: number, py: number, tx: number, ty: number, at: At) {
   const open = (q: TileChar) => !isWall(q)
   const below = at(0, 1)
-  if (open(below) && below !== 'L' && below !== 'K') {
+  if (t === '%' || (open(below) && below !== 'L' && below !== 'K')) {
     // Panel face: two panels, a cyan tube along the top, a kick plate.
     r(g, LAB.face, px, py, T, T)
     r(g, LAB.faceL, px, py + 3, T, 1)
@@ -124,15 +125,6 @@ function labWall(g: G, t: TileChar, px: number, py: number, tx: number, ty: numb
   }
 }
 
-function console_(g: G, px: number, py: number) {
-  r(g, 'rgba(0,0,0,0.35)', px + 1, py + 13, 15, 3)
-  r(g, '#0b0616', px + 1, py, 14, 15)
-  r(g, LAB.face, px + 2, py + 1, 12, 13)
-  r(g, '#0b1424', px + 3, py + 2, 10, 6)
-  r(g, LAB.faceL, px + 2, py + 1, 12, 1)
-  r(g, LAB.faceD, px + 2, py + 10, 12, 4)
-}
-
 function terminal(g: G, px: number, py: number) {
   r(g, 'rgba(0,0,0,0.35)', px + 3, py + 13, 10, 3)
   r(g, '#0b0616', px + 3, py + 2, 10, 9)
@@ -142,25 +134,16 @@ function terminal(g: G, px: number, py: number) {
   r(g, LAB.faceD, px + 5, py + 14, 6, 1)
 }
 
-function bench(g: G, px: number, py: number, at: At) {
-  r(g, LAB.faceD, px, py + 4, T, 12)
-  r(g, '#8a96c4', px, py + 2, T, 4)
-  r(g, '#b8c4ee', px, py + 2, T, 1)
-  r(g, '#0b0616', px, py + 6, T, 1)
-  if (at(-1, 0) !== 'n') r(g, '#0b0616', px, py + 2, 1, 14)
-  if (at(1, 0) !== 'n') r(g, '#0b0616', px + T - 1, py + 2, 1, 14)
-}
-
 /** The lab's object pass; true if it painted the tile. */
 export function paintLabObject(g: G, t: TileChar, px: number, py: number, tx: number, ty: number, at: At): boolean {
   switch (t) {
     case '#': case '%': case '^': labWall(g, t, px, py, tx, ty, at); return true
     case ':': cables(g, px, py, tx, ty); return true
-    case 'M': console_(g, px, py); return true
+    case 'M': labRack(g, px, py, 0); return true
     case 'S': terminal(g, px, py); return true
-    case 'n': bench(g, px, py, at); return true
+    case 'n': labBench(g, px, py, at, (tx + ty * 3) & 3); return true
     case 'I': r(g, 'rgba(0,0,0,0.4)', px + 1, py + 12, 14, 4); return true // the tank is live
-    case 't': r(g, 'rgba(0,0,0,0.3)', px + 4, py + 13, 8, 3); r(g, '#0b0616', px + 7, py + 4, 2, 11); r(g, LAB.faceL, px + 7, py + 4, 1, 11); return true
+    case 't': tubeLamp(g, px, py); return true
     case 'x':
       r(g, '#0b0616', px + 1, py + 1, 14, 14)
       for (let i = 0; i < 3; i++) r(g, '#2a3050', px + 2, py + 3 + i * 5, 12, 2)
@@ -308,10 +291,11 @@ export function drawLabLive(
       return true
     }
     case 'M': {
+      labRack(g, px, py, Math.floor(tm * 4))
       for (let i = 0; i < 6; i++) {
         const on = Math.sin(tm * (2 + i) + tx * 3 + i) > 0
         g.fillStyle = on ? ['#b6ff4a', '#2ff3ff', '#ff2fa0'][i % 3]! : '#0b1424'
-        g.fillRect(px + 4 + (i % 3) * 3, py + 3 + Math.floor(i / 3) * 3, 2, 2)
+        g.fillRect(px + 4 + (i % 3) * 3, py + 4 + Math.floor(i / 3) * 2, 2, 1)
       }
       lights.push({ x: wx, y: wy - 0.3, r: 1.6, color: '#2ff3ff', a: 0.45 })
       return true
@@ -325,10 +309,7 @@ export function drawLabLive(
     }
     case 't': {
       const flick = reduced ? 1 : Math.sin(time * 23 + tx * 7) > -0.95 ? 1 : 0.3
-      g.fillStyle = '#0b0616'; g.fillRect(px + 3, py + 1, 10, 4)
-      g.globalAlpha = flick
-      g.fillStyle = LAB.tube; g.fillRect(px + 4, py + 2, 8, 2)
-      g.globalAlpha = 1
+      tubeLamp(g, px, py, flick)
       lights.push({ x: wx, y: wy - 0.4, r: 4.2, color: '#bfefff', a: 0.75 * flick })
       return true
     }

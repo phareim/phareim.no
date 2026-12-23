@@ -49,8 +49,8 @@ import { createPaperForest, UNPRINTED } from './forest'
 import { buildZoneProps, foresee, sceneryState } from './zones'
 import { HANDMADE } from './handmade'
 import { cutRock, rockKey } from './rock'
-import { createZoneSharedPool } from './zones/kit'
-import type { ZonePropRig, ZoneSharedPool } from './zones/types'
+import { paintWallTops, WALL_TOP_TILES, wallTopCanvas } from './wallPrint'
+import type { ZonePropRig } from './zones/types'
 
 const T = TILE
 
@@ -407,7 +407,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   let atlas: PaperMapAtlas | null = null
   let zoneRig: ZonePropRig | null = null
   let zoneWalls = true
-  let zoneSharedPool: ZoneSharedPool | null = null
   let currentMapId = ''
   let lastZoneKey = ''
   let lastMovingKey = ''
@@ -425,6 +424,10 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   let roofShingleTex: THREE.CanvasTexture | null = null
   let roofBackMat: THREE.MeshLambertMaterial | null = null
   let boardMat: THREE.MeshLambertMaterial | null = null
+  let wallTopTex: THREE.CanvasTexture | null = null
+  let wallTopMat: THREE.MeshLambertMaterial | null = null
+  /** Whose walls the tops are printed for now. */
+  let printedAs = ''
   let trimMat: THREE.MeshLambertMaterial | null = null
   let rockMat: THREE.MeshLambertMaterial | null = null
   let tapeMat: THREE.MeshLambertMaterial | null = null
@@ -450,10 +453,10 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   let buildingTrimMeshes: THREE.Mesh[] = []
   let wallMeshes: THREE.Mesh[] = []
   let wallTrimMeshes: THREE.Mesh[] = []
-  let wallTapeMeshes: THREE.Mesh[] = []
   let rockMeshes: THREE.Mesh[] = []
   let rockTex: THREE.DataTexture | null = null
   let rockWas = ''
+  let wallTopMeshes: THREE.Mesh[] = []
   let cutoutMeshes: THREE.Mesh[] = []
   let viewBaseMeshes: THREE.Mesh[] = []
   let viewTrackMeshes: THREE.Mesh[] = []
@@ -508,11 +511,11 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     buildingTrimMeshes = clearMeshes(buildingTrimMeshes, reliefRoot)
     wallMeshes = clearMeshes(wallMeshes, reliefRoot)
     wallTrimMeshes = clearMeshes(wallTrimMeshes, reliefRoot)
-    wallTapeMeshes = clearMeshes(wallTapeMeshes, reliefRoot)
     rockMeshes = clearMeshes(rockMeshes, reliefRoot)
     rockTex?.dispose()
     rockTex = null
     rockWas = ''
+    wallTopMeshes = clearMeshes(wallTopMeshes, reliefRoot)
     cutoutMeshes = clearMeshes(cutoutMeshes, reliefRoot)
     viewBaseMeshes = clearMeshes(viewBaseMeshes, viewBaseRoot)
     viewTrackMeshes = clearMeshes(viewTrackMeshes, viewBaseRoot)
@@ -536,15 +539,16 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     viewBlocksWarmFrames = 0
   }
 
-  /** Dispose persistent terrain materials & shared zone pool on full `PaperTerrain.dispose()`. */
+  /** Dispose persistent terrain materials on full `PaperTerrain.dispose()`. */
   function disposePersistentMaterials(): void {
-    zoneSharedPool?.dispose()
     groundMat?.dispose()
     archMat?.dispose()
     roofBackMat?.dispose()
     roofShingleTex?.dispose()
     boardMat?.map?.dispose()
     boardMat?.dispose()
+    wallTopTex?.dispose()
+    wallTopMat?.dispose()
     trimMat?.dispose()
     rockMat?.dispose()
     tapeMat?.dispose()
@@ -555,12 +559,14 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     waveMatEven?.dispose()
     waveMatOdd?.dispose()
 
-    zoneSharedPool = null
     groundMat = null
     archMat = null
     roofBackMat = null
     roofShingleTex = null
     boardMat = null
+    wallTopTex = null
+    wallTopMat = null
+    printedAs = ''
     trimMat = null
     rockMat = null
     tapeMat = null
@@ -1154,7 +1160,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   function buildWalls(a: PaperMapAtlas, s: GameState): void {
     wallMeshes = clearMeshes(wallMeshes, reliefRoot)
     wallTrimMeshes = clearMeshes(wallTrimMeshes, reliefRoot)
-    wallTapeMeshes = clearMeshes(wallTapeMeshes, reliefRoot)
+    wallTopMeshes = clearMeshes(wallTopMeshes, reliefRoot)
 
     if (HANDMADE[a.mapId]?.walls) return
     if (a.kind === 'overworld') buildRock(a, s.map)
@@ -1164,7 +1170,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     const rows = a.rows
     const wallChunks = new ChunkedBuilders(cols, rows, false)
     const trimChunks = new ChunkedBuilders(cols, rows, true)
-    const tapeChunks = new ChunkedBuilders(cols, rows, true)
+    const topChunks = new ChunkedBuilders(cols, rows, false)
 
     const isInterior = a.kind === 'interior'
     const isDungeon = a.kind === 'dungeon'
@@ -1178,6 +1184,28 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       a.look === 'lab' ? COL_PAPER_WALL_CAP_LAB
         : wallCap ? new THREE.Color(wallCap)
           : COL_PAPER_WALL_CAP
+
+    // Indoors a wall's top is printed (`wallPrint.ts`), and its sides are papered like its front: a front tile of this map that nothing is written on.
+    const printed = (isInterior || isDungeon) && !wallCap
+    if (printed && wallTopTex && printedAs !== `${a.kind}:${a.look}`) {
+      printedAs = `${a.kind}:${a.look}`
+      paintWallTops(wallTopTex.image as HTMLCanvasElement, a.kind, a.look)
+      wallTopTex.needsUpdate = true
+    }
+    const fronts: Array<[number, number]> = []
+    if (printed) {
+      for (let i = 0; i < cols * (rows - 1) && fronts.length < 3; i++) {
+        const y = Math.floor(i / cols)
+        if (m.tiles[i] === '#' && a.wallMask[i] && !a.wallMask[i + cols] && !a.writtenOn(i % cols, y)) fronts.push([i % cols, y])
+      }
+    }
+    const topQuad = (x: number, y: number, h: number, cracked: boolean) => {
+      const across = 1 / (WALL_TOP_TILES + 1)
+      const u0 = (cracked ? WALL_TOP_TILES : x % WALL_TOP_TILES) * across
+      const v1 = 1 - (y % WALL_TOP_TILES) / WALL_TOP_TILES
+      const d = 1 / WALL_TOP_TILES
+      topChunks.at(x, y).quad([x, h, y], [x, h, y + 1], [x + 1, h, y + 1], [x + 1, h, y], [0, 1, 0], [u0, v1], [u0, v1 - d], [u0 + across, v1 - d], [u0 + across, v1])
+    }
 
     const zSouth = isDungeon ? s.zone.y + s.zone.h - 1 : -1
 
@@ -1231,7 +1259,8 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         const hE = wallHeightAt(x + 1, y)
         const hW = wallHeightAt(x - 1, y)
 
-        if (!isClassicFace && h > cutawayH + 0.05) {
+        if (printed) topQuad(x, y, h, t === '%')
+        else if (!isClassicFace && h > cutawayH + 0.05) {
           wallB.quad(
             [x, h, y],
             [x, h, y + 1],
@@ -1272,22 +1301,11 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
           trimB.box(x + 1 - rimT, h - 0.025, y, x + 1 + 0.01, h + 0.012, y + 1, COL_PAPER_EDGE_SHADE)
         }
 
-        // Pin exposed matchbox wall corners with brass brads & hand-placed masking-tape tabs!
-        if (h > cutawayH + 0.05 && hS < h) {
-          if (hW < h) {
-            emitBrassBrad(trimB, x + 0.14, h + 0.014, y + 0.86, 0.044)
-            if (hash01(x, y, 53) < 0.55) {
-              emitWallTapeTab(tapeChunks.at(x, y), x + 0.16, h * 0.68, y + 1.012, 0, 0, 1, 0.84, 0.54, 0, 0.32, 0.09)
-            }
-          }
-          if (hE < h) {
-            emitBrassBrad(trimB, x + 0.86, h + 0.014, y + 0.86, 0.044)
-            if (hash01(x, y, 59) < 0.55) {
-              emitWallTapeTab(tapeChunks.at(x, y), x + 0.84, h * 0.68, y + 1.012, 0, 0, 1, 0.84, -0.54, 0, 0.32, 0.09)
-            }
-          }
-        }
-
+        const front = t === '#' && fronts.length ? fronts[(x + y) % fronts.length]! : null
+        const [sNW, sSW, sSE, sNE] = front
+          ? [mapUV(a, front[0], front[1]), mapUV(a, front[0], front[1] + 1), mapUV(a, front[0] + 1, front[1] + 1), mapUV(a, front[0] + 1, front[1])]
+          : [uvNW, uvSW, uvSE, uvNE]
+        const [fNW, fSW, fSE, fNE] = isClassicFace ? [uvNW, uvSW, uvSE, uvNE] : [sNW, sSW, sSE, sNE]
         if (hS < h) {
           const yBot = hS
           if (h <= cutawayH + 0.05) {
@@ -1310,10 +1328,10 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
               [x + 1, yBot, y + 1],
               [x + 1, h, y + 1],
               [0, 0, 1],
-              uvNW,
-              uvSW,
-              uvSE,
-              uvNE,
+              fNW,
+              fSW,
+              fSE,
+              fNE,
             )
           }
         }
@@ -1342,10 +1360,10 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
             [x + 1, yBot, y],
             [x + 1, h, y],
             [1, 0, 0],
-            uvNE,
-            uvSE,
-            uvSW,
-            uvNW,
+            sNW,
+            sSW,
+            sSE,
+            sNE,
           )
         }
         if (hW < h) {
@@ -1356,10 +1374,10 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
             [x, yBot, y + 1],
             [x, h, y + 1],
             [-1, 0, 0],
-            uvNW,
-            uvSW,
-            uvSE,
-            uvNE,
+            sNW,
+            sSW,
+            sSE,
+            sNE,
           )
         }
       }
@@ -1371,8 +1389,8 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     if (trimMat) {
       wallTrimMeshes = trimChunks.mount(reliefRoot, trimMat, 'paper-wall-trim', true, true)
     }
-    if (tapeMat) {
-      wallTapeMeshes = tapeChunks.mount(reliefRoot, tapeMat, 'paper-wall-tape', false, true)
+    if (wallTopMat) {
+      wallTopMeshes = topChunks.mount(reliefRoot, wallTopMat, 'paper-wall-tops', true, true)
     }
   }
 
@@ -1815,6 +1833,12 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         foldCrease: 0.04,
       })
       boardMat = createPaperSurfaceMaterial({ map: createBoardTexture(), fibreScale: 2.2, fibreStrength: 0.85, cutEdge: 0.1, foldCrease: 0.05 })
+      wallTopTex = new THREE.CanvasTexture(wallTopCanvas())
+      wallTopTex.magFilter = wallTopTex.minFilter = THREE.NearestFilter
+      wallTopTex.generateMipmaps = false
+      wallTopTex.colorSpace = THREE.SRGBColorSpace
+      wallTopTex.wrapS = wallTopTex.wrapT = THREE.RepeatWrapping
+      wallTopMat = createPaperSurfaceMaterial({ map: wallTopTex, fibreScale: 2.2, fibreStrength: 0.85, cutEdge: 0.2, foldCrease: 0.2 })
       trimMat = createPaperSurfaceMaterial({
         vertexColors: true,
         fibreScale: 2.0,
@@ -1877,7 +1901,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         fibreStrength: 0.85,
         cutEdge: 0.5,
       })
-      zoneSharedPool = createZoneSharedPool()
     } else {
       // Swap textures in-place on persistent materials -> 0 WebGL program recompiles on map warps!
       groundMat.map = a.groundTexture
@@ -1897,7 +1920,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     buildTileCutouts(a, s.map)
     buildForest(a, s.map, focus)
 
-    zoneRig = buildZoneProps(zoneRoot, world, s, a, (tx, ty) => a.getGroundElevation(tx, ty), zoneSharedPool!)
+    zoneRig = buildZoneProps(zoneRoot, world, s, a, (tx, ty) => a.getGroundElevation(tx, ty))
 
     lastZoneKey = a.kind === 'dungeon' ? `${s.zone.x},${s.zone.y},${s.zone.w},${s.zone.h}` : ''
     lastMovingKey = s.map.moving.length ? s.map.moving.map(mv => `${mv.tx},${mv.ty}`).join(';') : ''
