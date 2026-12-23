@@ -234,6 +234,34 @@ four. The far blades ring in the melody's rhythm, so the ear has been told from 
 - Side B: the same stage under a phosphor tube. The past is one colour.
 - Every landmark is made for its place. Nothing stands in for something else, and no building is used twice.
 
+How the wood and the Bindery are drawn (`themes/zelda/render/paper/zones/pw/`; the machinery is in
+`docs/games/neon-shrine.md`):
+
+- **The print.** THE LEADER and THE RUN-OUT are white card with pencil lines, ground, grass, trees and things alike, and
+  the ink comes in over four tiles in printer's dots. At THE LEADER lies the roller that did it, its four colours still
+  wet; at THE RUN-OUT stands the pair of scissors that ended it. On Side B the roller is not there yet: the crew stood
+  where it lies.
+- **THE LABEL** is a page: a margin in red, five ruled lines, DO NOT in ink on the first two and what was rubbed out
+  after it still pressed into the paper. When all is done both are gold. On Side B it says DO NOT ERASE from the
+  start, in phosphor: that is what it said, then.
+- **THE WINDOW** is a pane in a bevelled frame with four tick marks. Under it, on Side B, far down, the lights of the
+  Understory, and Bo's van on its nose.
+- **THE HEADS**, each twice a house. ERASE is a judge: a blunt red hood, three stumps where a crown was, two slits of
+  red. RECORD is a cathedral with her arms round the hole: copper windings, two meters for eyes whose needles move with
+  nobody speaking, a mouth that opens downwards. PLAY is thin, with a comb of fine plates for a head-dress, and behind
+  the glass in her breast two swords cross and cross again. A steel capstan stands at either end. The static in the hole
+  turns, and every eleven seconds it looks at you.
+- **THE TWO REELS** have their six teeth standing in the glade. The left is empty and has a house in it, made of books;
+  the right is wound with tape, and at its south it has come off in heaps.
+- **The tape road** is brown-black with grooves, a highlight at its rim and a light running along it. Slack tape lies in
+  folds and is dull; when a spool draws it tight it is a flat band with the light on it. Torn ends hang over the gap.
+- **THE BINDERY** is two rooms on one floor plan. Now: a house that is itself a book, a wall of spines with a line on
+  which the pages found hang, a standing press, a press with an eagle on it, a sewing frame, glue on its stove, Folio's
+  table, and the book, which is an empty cover, then bound, then has a sixth page in pencil. Then: no roof, spruces all
+  round, a fire, bedrolls, a tape player, a crate with the plan on it, Alma's sword stuck through the plan, and her coat
+  hung up at the back.
+- **The people of then** are drawn in four strengths of phosphor, so a coat, a face and a blade are still three things.
+
 ## Writing
 
 As in `README.md` ("How the lands speak"): capitals, whole sentences, three rows of the narrowest box, the speaker's
