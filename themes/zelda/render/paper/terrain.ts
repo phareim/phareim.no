@@ -43,7 +43,7 @@ import {
   type ViewBlockCell,
 } from './atlas8bit'
 import { createPaperForest, UNPRINTED } from './forest'
-import { buildZoneProps, foresee } from './zones'
+import { buildZoneProps, foresee, sceneryState } from './zones'
 import { HANDMADE } from './handmade'
 import { createZoneSharedPool } from './zones/kit'
 import type { ZonePropRig, ZoneSharedPool } from './zones/types'
@@ -380,6 +380,10 @@ export function isExtrudedBuildingCell(col: number, row: number): boolean {
 export interface PaperTerrain {
   readonly mapId: string
   readonly atlas: PaperMapAtlas | null
+  /** The zone's scenery round the hero is still being put up. */
+  readonly busy: boolean
+  /** The next syncs are for a picture nobody sees yet (`View.ready`). */
+  unseen: boolean
   /**
    * Sync terrain geometry & 8-bit textures to the current game state and frame.
    * Collects visible tile lights (lamps, windows, doorways, signs, chests, CRT props) into `lights`.
@@ -436,6 +440,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
 
   let atlas: PaperMapAtlas | null = null
   let zoneRig: ZonePropRig | null = null
+  let zoneWalls = true
   let zoneSharedPool: ZoneSharedPool | null = null
   let currentMapId = ''
   let lastZoneKey = ''
@@ -493,6 +498,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     night: 0,
     sideMix: 0,
     degauss: 0,
+    dark: false,
     s: null as unknown as GameState,
   }
 
@@ -1237,7 +1243,9 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     const fullH = isInterior ? 1.48 : 1.16
     const cutawayH = 0.24
     const wallCap = lookOf(a.look).wallCap
-    const ownTiles = lookOf(a.look).zone
+    // (The zone stands these up; until it is there, they are plain walls.)
+    zoneWalls = sceneryState(a.mapId) === 'here'
+    const ownTiles = zoneWalls ? lookOf(a.look).zone : undefined
     const capCol =
       a.look === 'lab' ? COL_PAPER_WALL_CAP_LAB
         : wallCap ? new THREE.Color(wallCap)
@@ -1969,6 +1977,10 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     get atlas() {
       return atlas
     },
+    unseen: false,
+    get busy() {
+      return !!zoneRig?.busy?.()
+    },
     sync(
       world: World,
       s: GameState,
@@ -2004,6 +2016,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       } else {
         if (renderer) forest.more(renderer, focus)
         foresee(world, s)
+        if (zoneWalls !== (sceneryState(a.mapId) === 'here')) buildWalls(a, s)
         // The zone's chunk has come and brought a ground.
         if (a.ground && a.ground !== shownGround) buildGroundAndWater(a, s.map)
         if (a.kind === 'dungeon') {
@@ -2100,6 +2113,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         zoneUpdateState.night = night
         zoneUpdateState.sideMix = sm
         zoneUpdateState.degauss = dg
+        zoneUpdateState.dark = terrain.unseen || (!!s.warp?.swapped && !!s.warp.hold)
         zoneRig.update(zoneUpdateState, lights, focusX, focusZ, viewTilesW, viewTilesH)
       }
 

@@ -51,8 +51,8 @@ AudioContexts er normalt: radioens lever i widgeten, spillets i temaet.
 `themes/zelda/audio.ts` og *holder* radioen med `engine.hold(true)` i stedet
 for bare å suspendere den: mens den holdes, gjenopptar ingenting radioen —
 verken widgetens første-trykk-autostart, unmute eller en lukket pausemeny.
-Portalen holder den fra den monteres (`audio.holdRadio()`), før første
-tastetrykk; `dispose` slipper den og gjenopptar radioen hvis den spilte og
-ikke er mutet. Widgeten er skjult på portalen (`app.vue`), der navneskiltet
+Portalen holder den fra den monteres (`themes/zelda/radioHold.ts`), før spillets
+egen lyd er hentet; den slippes når portalen forlates, og
+radioen fortsetter hvis den spilte og ikke er mutet. Widgeten er skjult på portalen (`app.vue`), der navneskiltet
 ligger øverst til høyre.
 

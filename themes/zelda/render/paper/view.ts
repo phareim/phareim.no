@@ -30,6 +30,7 @@ import { createPaperSky, type PaperSky } from './sky'
 import { createPaperStage, type PaperStage } from './stage'
 import { createPaperStandees, type PaperStandees } from './standees'
 import { createPaperTerrain, type PaperTerrain } from './terrain'
+import { sceneryFor, sceneryState } from './zones'
 
 const T = TILE
 
@@ -100,6 +101,8 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
   const lights: Light[] = []
   let warmedMapId = ''
   let activeMapId = ''
+  /** The map the last frame here was of. */
+  let drawnMapId = ''
 
   // Cassette Side A (`flat` = Craft Paper) <-> Side B (`iso` = Neon-CRT Phosphor) transition state.
   let lastViewSide: ViewSide | null = null
@@ -288,15 +291,19 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     if (!s) return true
     const def = mapInfo(world, s.map.id).def
     if (def.kind === 'side') return true
-    if (warmedMapId !== s.map.id) {
+    // (A reload inside a map whose walls are in its zone's chunk.)
+    if (sceneryState(s.map.id) === 'coming') return false
+    if (warmedMapId !== s.map.id || terrain.busy) {
       const { vw, vh } = kit.size()
       const scr = kit.screen()
       stage.resize(vw, vh, Math.max(2, Math.min(3, scr.scale || 2)))
       const dummyLights: Light[] = []
+      terrain.unseen = true
       terrain.sync(world, s, kit.time(), false, dummyLights, 0, 0, 0, vw, vh, 1, 12, s.view === 'iso' ? 1 : 0, 0, stage.renderer)
+      terrain.unseen = false
       warmedMapId = s.map.id
     }
-    return true
+    return !terrain.busy
   }
 
   function draw(s: GameState, ui: FrameUI, dt: number, k: number): void {
@@ -477,6 +484,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
 
     // 6. Render the 3D WebGL Paper Theatre scene.
     stage.render()
+    drawnMapId = m.id
 
     // 7. Composite 2D projectiles, combat FX, boss/tough-foe bars, and flash/warp fades in exact 3D screen space.
     const place: Place = (x, y, z = 0) => {
@@ -568,6 +576,9 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     turn: 0,
     ready,
     draw,
+    scenery: sceneryFor,
+    // (Drawn once at least: a map's first frame is its longest, and the light waits for that one too.)
+    built: s => mapInfo(world, s.map.id).def.kind === 'side' || (drawnMapId === s.map.id && !terrain.busy),
     dispose,
   }
 }

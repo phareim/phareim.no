@@ -489,8 +489,8 @@ function warp(c: Ctx, dt: number) {
   }
   if (!w.swapped && w.t >= WARP_TIME) {
     // A map of a chunk that is still to come (`World.lazy`): held at full dark until the shell has it, or gives up
-    // (`abortWarp.ts`). 
-    if (c.w.lazy?.pending && !mapDef(c.w, w.to)) { w.t = WARP_TIME; return }
+    // (`abortWarp.ts`). The shell may hold any other the same way (`hold`), before the swap or right after it.
+    if (w.hold || (c.w.lazy?.pending && !mapDef(c.w, w.to))) { w.t = WARP_TIME; return }
     w.swapped = true
     enterMap(c.w, s, w.to, w.entry, c.ev, w.at)
     s.map.came = true
@@ -508,6 +508,7 @@ function warp(c: Ctx, dt: number) {
       s.entry = { map: w.to, entry }
     }
   }
+  if (w.hold) { w.t = WARP_TIME; return }
   if (w.t >= WARP_TIME * 2) {
     s.warp = null
     s.mode = 'play'

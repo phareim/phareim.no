@@ -310,11 +310,12 @@ import { sprite } from './render/sheet'
 import { itemIconName } from './render/itemIcon'
 import { startLiveSprites } from './render/live'
 import { KEYBOARD_KEYS, TOUCH_KEYS } from './keys'
-import { createZeldaAudio, flavorForView, type SfxName, type ZeldaAudio } from './audio'
+import type { SfxName, ZeldaAudio } from './audio'
 import { readLocalSave, writeLocalSave, clearLocalSave, readLocalBest, writeLocalBest } from './localSave'
 import { syncWithProfile } from './profileSync'
 import { usePortalAccountLink } from '../../composables/useAccount'
 import { createInput, type GameInput } from './input'
+import { holdSiteRadio, releaseSiteRadio } from './radioHold'
 import { codesOf, keyboardKeys, menuCommand, onKeysChange, stepOf, type MenuCommand } from './bindings'
 import { loadHighScoreSign } from './hiscore'
 import { createBitsBridge, migrateSaveBits, bitRewards, paidFlagStore, type WalletApi } from './wallet'
@@ -450,12 +451,24 @@ let booting = false
 /** The site has a newer build than this tab (Nuxt looks once an hour): a chunk this tab asks for may be gone. */
 let outdated = false
 const nuxtApp = useNuxtApp()
-const buildId = useRuntimeConfig().app.buildId
+const { buildId, buildAssetsDir } = useRuntimeConfig().app
 /** The build this tab last reloaded away from, so one that stays stale reloads once only. */
 const STALE_KEY = 'zelda.stale'
 let unhookBuild: (() => void) | null = null
-const fetchChunk = () => withRetry(loadDungeons, () => outdated)
-const doorHold = newHold(fetchChunk)
+/** A chunk would not come: is its build gone? Asked of the server there and then, for Nuxt's next look may be an hour away. */
+async function goneStale(): Promise<boolean> {
+  if (outdated || import.meta.dev || navigator.onLine === false) return outdated
+  try {
+    const r = await fetch(`${buildAssetsDir}builds/latest.json?${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(3000) })
+    if (r.ok && (await r.json() as { id?: string }).id !== buildId) outdated = true
+  } catch { /* no answer: nothing is known */ }
+  return outdated
+}
+const fetchChunk = () => withRetry(loadDungeons, goneStale)
+const doorHold = newHold(fetchChunk, {
+  scenery: map => (renderer?.scenery(map) ? withRetry(() => renderer?.scenery(map) ?? Promise.resolve(), goneStale) : null),
+  built: s => renderer?.built(s) ?? true,
+})
 
 /** Where the hero stood when it was last asked whether a door into the far maps is near. */
 let lookedAt = ''
@@ -808,7 +821,7 @@ async function showView(id: ViewId, instant = false, remember = true, arriving =
 /** Sound chip flavour follows Paper Theatre (classic 8-bit chiptune). */
 function syncSound() {
   const def = viewDef(viewShown) ?? viewDef(DEFAULT_VIEW) ?? viewList()[0]
-  audio?.setFlavor(def ? flavorForView(def.engine, resolveParams(def.engine, def.params)) : '8-bit')
+  if (audio && soundCode) audio.setFlavor(def ? soundCode.flavorForView(def.engine, resolveParams(def.engine, def.params)) : '8-bit')
 }
 
 /** The map last visited; Paper Theatre renders every map (including 2D side boards). */
@@ -1729,6 +1742,31 @@ function trackFor(s: GameState): TrackId {
 
 // ---- audio ---------------------------------------------------------------------------
 
+/**
+ * The game's sound (`audio.ts`: every song, both chips) is silent until the first key or tap, so it is no part of
+ * what `/` waits for: it comes when the page has nothing else to do, or at that key or tap, whichever is first.
+ */
+let soundCode: typeof import('./audio') | null = null
+let soundAsked = false
+/** A key or a tap has been seen: whatever comes to play may play. */
+let gestured = false
+
+function loadSound() {
+  if (soundAsked || !alive) return
+  soundAsked = true
+  import('./audio').then((m) => {
+    if (!alive) return
+    soundCode = m
+    audio = m.createZeldaAudio()
+    // A view that was shown before the sound existed still gets its chip.
+    syncSound()
+    audio.setMuted(sound.muted.value)
+    tuneParts()
+    // (Where the browser wants the sound begun inside the gesture itself, the next one wakes it: `onGesture`.)
+    if (gestured) wakeSound()
+  }).catch(() => { soundAsked = false /* the next key or tap asks again */ })
+}
+
 function playTrack(t: TrackId | null) {
   if (t === track) return
   track = t
@@ -1760,15 +1798,22 @@ function tuneParts() {
   }
 }
 
-/** Browsers keep audio asleep until a key or tap; the first one wakes it and starts the music. */
-function onFirstGesture() {
+/** Browsers keep audio asleep until a key or tap; the first one the sound is here for wakes it and starts the music. */
+function onGesture() {
+  gestured = true
+  sound.unlock()
+  if (!audio) { loadSound(); return }
+  wakeSound()
+  window.removeEventListener('keydown', onGesture, true)
+  window.removeEventListener('pointerdown', onGesture, true)
+}
+
+function wakeSound() {
+  audio?.unlock()
   if (unlocked) return
   unlocked = true
-  audio?.unlock()
-  sound.unlock()
   audio?.music(track)
-  window.removeEventListener('keydown', onFirstGesture, true)
-  window.removeEventListener('pointerdown', onFirstGesture, true)
+  if (document.hidden || paused.value) audio?.pause(true)
 }
 
 // ---- pause menu -------------------------------------------------------------------
@@ -2290,11 +2335,10 @@ onMounted(() => {
     void showView(firstView, false, false, true).then(release, release)
   }
   void loadHighScoreSign()
-  audio = createZeldaAudio()
-  // A view that was shown before the sound existed still gets its chip.
-  syncSound()
   // The world plays its own music; the radio (and its hidden widget) stays quiet here.
-  audio.holdRadio()
+  holdSiteRadio()
+  if (window.requestIdleCallback) window.requestIdleCallback(loadSound, { timeout: 4000 })
+  else window.setTimeout(loadSound, 1500)
   muteStop = watch(sound.muted, (m: boolean) => audio?.setMuted(m), { immediate: true })
   dressHero()
   // Bits carried by a save from before the wallet move into it, once per browser.
@@ -2325,8 +2369,8 @@ onMounted(() => {
   loadKeys()
   keysStop.push(watchKeyNames())
   input.attach()
-  window.addEventListener('keydown', onFirstGesture, true)
-  window.addEventListener('pointerdown', onFirstGesture, true)
+  window.addEventListener('keydown', onGesture, true)
+  window.addEventListener('pointerdown', onGesture, true)
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('pageshow', onPageShow)
   window.addEventListener('storage', onStorage)
@@ -2362,13 +2406,14 @@ onBeforeUnmount(() => {
   window.removeEventListener('storage', onStorage)
   window.removeEventListener('resize', resize)
   input.detach()
-  window.removeEventListener('keydown', onFirstGesture, true)
-  window.removeEventListener('pointerdown', onFirstGesture, true)
+  window.removeEventListener('keydown', onGesture, true)
+  window.removeEventListener('pointerdown', onGesture, true)
   document.removeEventListener('visibilitychange', onVisibility)
   window.removeEventListener('pageshow', onPageShow)
   if (phase.value === 'play') persist()
   audio?.dispose()
   audio = null
+  releaseSiteRadio()
   // The 16-bit view holds a GPU context: give it back now, not when the collector gets round to it.
   renderer?.dispose()
   renderer = null

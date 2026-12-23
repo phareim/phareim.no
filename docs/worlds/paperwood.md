@@ -291,7 +291,9 @@ code, and finds each gift still given and each line heard by somebody.
 - The TROLL has the one line his BRIDGE waits for (`q.bridge.word`), and is paid.
 - LUNA will not go under the wood (`World.lunaStays`): she says so at the hole, once, and stands by it when the hero comes up.
 - The QUEST line speaks of the wood in the wood, and after the quest is over (`woodHint` in `progress.ts`): where, never
-  how, and nothing of it is one of the twelve milestones. Once it is quiet, it says so and points nowhere.
+  how, and nothing of it is one of the twelve milestones. Once it is quiet, it says so and points nowhere. Whoever closed
+  the game between LORD OVERDUB's fall and the end of the last picture is told, wherever they are, that somebody is waiting
+  to be let up: walking into THE MACHINE plays the ending from the top.
 - ITEMS: the pencil under ALWAYS, the machine's four pins with what is found on them until they are on the machine, the
   pages in hand until Folio has them. The Dictaphone is a thing for B like any other.
 

@@ -21,6 +21,7 @@ export function abortWarp(s: GameState, world: World, offline = false): boolean 
   if (s.mode !== 'warp' || !w || w.swapped) return false
   standOff(s, world)
   w.swapped = true
+  w.hold = false
   w.aborted = offline ? DOOR_SHUT_OFFLINE : DOOR_SHUT
   w.t = WARP_TIME
   return true

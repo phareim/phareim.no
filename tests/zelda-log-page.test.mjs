@@ -31,23 +31,26 @@ before(async () => {
 const DRAWN = /^[A-Z0-9ÆØÅ .,!?'":;\-()/#%&+=*·↑↓←→]+$/
 
 test('the build step: this repository has a version and a list in the pixel face; without a history, none, and no throw', (t) => {
-  const log = readChanges(repo)
-  assert.ok(Number.isInteger(log.version) && log.version > 0, `version ${log.version}`)
-  assert.match(log.date, /^\d{1,2} [A-Z]{3} \d{4}$/)
-  assert.match(log.hash, /^[0-9a-f]{7,}$/)
-  const lines = log.changes.flatMap(d => d.lines)
-  assert.ok(lines.length > 0 && lines.length <= 40 && lines.length <= log.version)
-  assert.equal(new Set(log.changes.map(d => d.date)).size, log.changes.length, 'each day once')
-  assert.equal(log.changes[0].date, log.date)
-  for (const l of lines) assert.match(l, DRAWN, `not in the font: ${l}`)
-  assert.match(pixelText('a — “b” … é Ö @ [c]_d 🎉'), DRAWN)
-  // The newest line is the newest such commit's subject.
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-  const commits = git('log', '--format=%ct%x09%h%x09%s').split('\n').map(r => r.split('\t')).filter(c => c[2]?.startsWith(PREFIX)).sort((a, b) => b[0] - a[0])
-  assert.equal(log.version, commits.length)
-  assert.equal(log.hash, commits[0][1])
-  // (A subject may be reworded or kept out of the list by the script's own table: `lineOf`.)
-  assert.equal(lines[0], pixelText(commits.map(c => lineOf(c[1], c[2])).find(l => l !== null)))
+  // (A shallow checkout counts nothing, by design: what a cut history gives is asked for below.)
+  if (git('rev-parse', '--is-shallow-repository').trim() !== 'true') {
+    const log = readChanges(repo)
+    assert.ok(Number.isInteger(log.version) && log.version > 0, `version ${log.version}`)
+    assert.match(log.date, /^\d{1,2} [A-Z]{3} \d{4}$/)
+    assert.match(log.hash, /^[0-9a-f]{7,}$/)
+    const lines = log.changes.flatMap(d => d.lines)
+    assert.ok(lines.length > 0 && lines.length <= 40 && lines.length <= log.version)
+    assert.equal(new Set(log.changes.map(d => d.date)).size, log.changes.length, 'each day once')
+    assert.equal(log.changes[0].date, log.date)
+    for (const l of lines) assert.match(l, DRAWN, `not in the font: ${l}`)
+    assert.match(pixelText('a — “b” … é Ö @ [c]_d 🎉'), DRAWN)
+    // The newest line is the newest such commit's subject.
+    const commits = git('log', '--format=%ct%x09%h%x09%s').split('\n').map(r => r.split('\t')).filter(c => c[2]?.startsWith(PREFIX)).sort((a, b) => b[0] - a[0])
+    assert.equal(log.version, commits.length)
+    assert.equal(log.hash, commits[0][1])
+    // (A subject may be reworded or kept out of the list by the script's own table: `lineOf`.)
+    assert.equal(lines[0], pixelText(commits.map(c => lineOf(c[1], c[2])).find(l => l !== null)))
+  }
 
   const tmp = mkdtempSync(join(tmpdir(), 'zelda-changes-'))
   t.after(() => rmSync(tmp, { recursive: true, force: true }))
