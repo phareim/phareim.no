@@ -397,4 +397,5 @@ export const bert: FoePic = {
     return { x: e.x, y: e.y - 0.9, r: m === 'struck' ? 2.4 : 2, color: m === 'struck' ? '#fff1b0' : '#e6dcff', a: 0.6 }
   },
   tall: 5,
+  holds: (_e, s) => !!s.dialog,
 }

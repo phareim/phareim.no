@@ -402,7 +402,10 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
     (lane, ring, arc; footprints for a walk) read off its brain's state, painted
     flat on the floor under everything that stands, and never up a room's walls. What of a foe
     itself lies on the floor (the tapeworm's body and its hole) is painted there too, under the
-    stencils: `floor` of its `FoePic` (`render/pics.ts`). A blow may ask the
+    stencils: `floor` of its `FoePic` (`render/pics.ts`). While a boss speaks or
+    falls the picture may be his: `FoePic.holds` takes the camera over to him in
+    a room wider than the screen (a phone), and one over 40 px `tall` is never
+    talked over: the dialog box lies low. A blow may ask the
     very shape that is painted (`inStencil`); the painter asks it pixel by pixel.
   - *Hitstop* (the shell's freeze, none under reduced motion): chain hit 35
     ms, finisher 85, spin 55, any other hit 40, a boss hit 60, a kill 90,

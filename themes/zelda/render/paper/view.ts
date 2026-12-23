@@ -20,6 +20,7 @@ import { mapInfo } from '../../engine/index'
 import { nightOf } from '../daylight'
 import { nearExit } from '../exits'
 import { NEON_SKIN } from '../hud'
+import { foePic } from '../pics'
 import type { Finish, FrameUI, Kit, Place, SceneItem, Stands, Vec, View, ViewFactory } from '../renderer'
 import type { Light } from '../tiles'
 import { createConfettiSystem, type ConfettiSystem } from './confetti'
@@ -115,6 +116,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
   const filteredItems: SceneItem[] = []
   const nudgeVec = { x: 0, y: 0 }
   const heroFocusBuf = { x: 0, y: 0 }
+  const gaze = { x: 0, k: 0 }
   const finishBuf: Finish = { scanlines: 0, bloom: 0, vignette: 0 }
 
   function resetTrackers(s: GameState): void {
@@ -350,8 +352,13 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       heroFocusBuf.y = s.hero.y
       heroFocus = heroFocusBuf
     }
+    // Somebody else's moment (`FoePic.holds`): the picture glides over to him, no further than the room goes, and back after.
+    const star = s.scroll ? undefined : m.enemies.find(e => !e.dead && e.cell === s.zoneIndex && foePic(e.kind)?.holds?.(e, s))
+    if (star) gaze.x = Math.max(s.zone.x + Math.min(s.zone.w, viewTilesW) / 2, Math.min(s.zone.x + s.zone.w - Math.min(s.zone.w, viewTilesW) / 2, star.x))
+    gaze.k = Math.max(0, Math.min(1, gaze.k + (star ? dt : -dt) * (reduced ? 9 : 1.8)))
+    const over = gaze.k * gaze.k * (3 - 2 * gaze.k)
     const { focusX, focusZ } = stage.updateCamera(
-      cf.x,
+      cf.x + (gaze.x - cf.x) * over,
       cf.y,
       viewTilesW,
       viewTilesH,

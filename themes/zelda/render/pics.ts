@@ -63,6 +63,8 @@ export interface FoePic {
   tall?: number
   /** Of one over 40 px tall: how far to each side of it, in tiles, the hero is lost behind it (1). It is seen through while he is there. */
   wide?: number
+  /** The moment is its own: the camera leaves the hero and goes to it, in a room wider than the screen, and back after. */
+  holds?(e: Enemy, s: GameState): boolean
   /** Its pink mark while `ai.tell` runs is its own: the painter's `!` is left out. */
   tells?: true
 }
