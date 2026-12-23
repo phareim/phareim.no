@@ -2053,7 +2053,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       if (s.dialog && !pageUp) {
         g.save()
         g.translate(0, top)
-        drawDialog(g, s, sp.vw, sp.vh - top - bottom, s.finale ? 0 : heroRow - top, ui.keys, time, skin)
+        // (Never over the head of one as big as a house who stands across the room: the talk is about that one. The box lies low then.)
+        const looms = s.map.enemies.some(e => !e.dead && e.cell === s.zoneIndex && !unseen(e, s) && (foePic(e.kind)?.tall ?? 0) > 40 && e.y < s.hero.y - 1)
+        drawDialog(g, s, sp.vw, sp.vh - top - bottom, s.finale || looms ? 0 : heroRow - top, ui.keys, time, skin)
         g.restore()
       }
       if (pageUp) {

@@ -40,7 +40,8 @@ function sheet(w: number, h: number, hw: number, hh: number, inks: readonly [bod
 /** The wood under the wood, from far above: paths, clearings, and a light in every one. */
 function below(): Art {
   const a = new Art(22 * PX, 17 * PX)
-  a.rect(0, 0, a.w, a.h, I.hiss0)
+  // (A plain dark: the inks of the static crawl, and here all of the depth would blink with them.)
+  a.rect(0, 0, a.w, a.h, I.pit0)
   for (let i = 0; i < 420; i++) {
     const x = rnd(i, 1, 411) * a.w
     const y = rnd(i, 2, 411) * a.h
