@@ -14,7 +14,7 @@ import { condMet, has, mapInfo } from '../engine/index'
 import { drawText } from '../../base/pixel/font'
 import { labBench, labRack, tubeLamp } from './props'
 import { sprite } from './sheet'
-import { hash2, type Light } from './tiles'
+import { hash2, LATE, type Light } from './tiles'
 
 type G = CanvasRenderingContext2D
 type At = (dx: number, dy: number) => TileChar
@@ -72,22 +72,12 @@ function coolant(g: G, px: number, py: number, tx: number, ty: number, at: At) {
   if (land(at(0, 1))) { r(g, LAB.coolantL, px, py + T - 2, T, 1); r(g, LAB.faceD, px, py + T - 1, T, 1) }
 }
 
-function shaft(g: G, px: number, py: number, at: At) {
-  r(g, '#04030a', px, py, T, T)
-  if (at(0, -1) !== 'O') {
-    r(g, LAB.faceD, px, py, T, 4)
-    for (let x = 0; x < T; x += 4) { r(g, LAB.hazard, px + x, py + 4, 2, 2); r(g, '#0b0616', px + x + 2, py + 4, 2, 2) }
-  }
-  if (at(-1, 0) !== 'O') r(g, '#141a2c', px, py, 1, T)
-  if (at(1, 0) !== 'O') r(g, '#141a2c', px + T - 1, py, 1, T)
-}
-
 /** The lab's ground pass. */
 export function paintLabBase(g: G, t: TileChar, px: number, py: number, tx: number, ty: number, at: At): boolean {
   switch (t) {
     case '#': case '%': case '^': return true // object pass
     case '~': coolant(g, px, py, tx, ty, at); return true
-    case 'O': shaft(g, px, py, at); return true
+    case 'O': labFloor(g, px, py, tx, ty, at); LATE.drop(g, px, py, tx, ty, (dx, dy) => at(dx, dy) !== 'O', LAB.coolant); return true
     case ',': labFloor(g, px, py, tx, ty, at); r(g, 'rgba(47,243,255,0.08)', px + 2, py + 2, T - 4, T - 4); return true
     default: labFloor(g, px, py, tx, ty, at); return true
   }

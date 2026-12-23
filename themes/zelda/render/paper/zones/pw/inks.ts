@@ -32,9 +32,9 @@ const many = <K extends string>(name: K, n: number, of: (i: number) => Ink) => O
 /** The tape's running light: twelve steps, a comet of four. */
 const COMET = ['#ffe6b0', '#e0a066', '#a86a48', '#7c4a38']
 const COMET_B = ['#f4ffff', '#58f4ff', '#22a8d8', '#1a5a9c']
-/** The static of the hole, dark to light. */
-const HISS = ['#141026', '#2a2148', '#1b1634', '#57486e', '#241c40', '#9a86a8', '#1f1838', '#d8c8d0']
-const HISS_B = ['#040614', '#0c1c3c', '#071026', '#1a5a84', '#0a1630', '#3cc8e8', '#081228', '#e8ffff']
+/** The static of the hole, dark to light: under the brightness of any ground, for it is far down. */
+const HISS = ['#0c0a18', '#1c1634', '#120f24', '#352b4c', '#18132c', '#5a4c70', '#141026', '#86789a']
+const HISS_B = ['#030410', '#0a1630', '#060c1e', '#164a70', '#081226', '#2488b0', '#060e20', '#7cd8f0']
 
 const TABLE = {
   none: card('#000000'),
@@ -49,8 +49,8 @@ const TABLE = {
   tape0: card('#1e1214', { b: '#070818' }), tape1: card('#2c1a1a', { b: '#0b0d24' }), tape2: card('#40261f', { b: '#101434' }), tape3: card('#5e3a2a', { b: '#182050' }), tapeE: line('#8a5c40', { b: '#2468a8', glowB: 0.35 }), tapeD: line('#120a0e', { b: '#03040c' }), tapeW: faint('#b4886a', { b: '#4aa0d0', glowB: 0.3 }),
   ...many('run', 12, i => (i < 4 ? { a: COMET[i]!, glow: [0.55, 0.35, 0.15, 0][i]!, b: COMET_B[i]!, glowB: [1, 0.9, 0.6, 0.3][i]!, bare: 'faint' } : { a: '#5a382a', b: '#122046', bare: 'faint' })),
   // ---- The hole, and what turns in it.
-  pit0: shade('#1a1226', { b: '#05050f' }), pit1: shade('#120c1c', { b: '#030309' }), pit2: shade('#2a1c34', { b: '#0a0a20' }),
-  ...many('hiss', 8, i => ({ a: HISS[i]!, glow: i === 7 ? 0.5 : i === 5 ? 0.3 : 0, b: HISS_B[i]!, glowB: i === 7 ? 0.9 : i === 5 ? 0.6 : 0.1, bare: 'shade' })),
+  pit0: shade('#1a1226', { b: '#05050f' }), pit1: shade('#04020a', { b: '#010105' }), pit2: shade('#2a1c34', { b: '#0a0a20' }),
+  ...many('hiss', 8, i => ({ a: HISS[i]!, glow: i === 7 ? 0.35 : i === 5 ? 0.15 : 0, b: HISS_B[i]!, glowB: i === 7 ? 0.6 : i === 5 ? 0.4 : 0.1, bare: 'shade' })),
   /** One lamp that still goes on and off. */
   blink: lamp('#ff4a5c', 1), eyes: { a: '#1b1634', b: '#071026', bare: 'shade' },
   // ---- The label.
@@ -66,9 +66,10 @@ const TABLE = {
   mirT: card('#15182e', { b: '' }), mirU: card('#223a4c', { b: '' }), mirV: card('#3a2450', { b: '' }), mirE: line('#e08a78', { b: '' }), mirF: line('#4c9a94', { b: '' }), mirW: line('#ffe8c8', { glow: 0.2, b: '' }),
   mirK: card('#241420', { b: '' }), mirH: line('#101020', { b: '' }), mirP: line('#c8ffe0', { glow: 0.6, b: '' }), mirS: { a: '#fff4d8', glow: 0.7, b: '', bare: 'card' },
   ...many('mrun', 8, i => ({ a: i < 4 ? COMET[i]! : '#5a382a', glow: [0.7, 0.45, 0.2, 0][i] ?? 0, b: '', bare: 'faint' })),
-  // ---- A torn hole: the sheets under this one, in the Spine's order.
-  torn: line('#fff6e4', { b: '#5cf8e0', glowB: 0.62 }), tornS: shade('#b49aa0', { b: '#2c6c98', glowB: 0.3 }), lf0: card('#5a2f58', { b: '#14123a' }), lf1: card('#8a4a4c', { b: '#1e1a4c' }), lf2: card('#31505c', { b: '#12304a' }), bd0: card('#7a5240', { b: '#1a1a48' }), bd1: card('#a8764e', { b: '#2a3478' }),
-  ts0: card('#6a3a78', { b: '#1c2060' }), ts1: card('#c04c8c', { glow: 0.2, b: '#2c58b0', glowB: 0.4 }), ts2: card('#ff9ab0', { glow: 0.45, b: '#7cc8f8', glowB: 0.7 }),
+  // ---- A torn hole (`../../../drop.ts`, in its order): the lip, and the ends of three plies under it, cut edge and face. Then a tape let go of over one.
+  torn: line('#fff6e4', { b: '#5cf8e0', glowB: 0.62 }), tornS: shade('#a48f92', { b: '#1f5a80', glowB: 0.3 }),
+  cut0: shade('#94849a', { b: '#2a4a78', glowB: 0.2 }), ply0: shade('#332a42', { b: '#0b0c26' }), cut1: shade('#5c5068', { b: '#172a50', glowB: 0.1 }), ply1: shade('#211b2e', { b: '#070818' }), cut2: shade('#3a3246', { b: '#0d1630' }), ply2: shade('#14101e', { b: '#04050f' }),
+  slk0: shade('#1a0f12', { b: '#05061a' }), slk1: shade('#382019', { b: '#0b1030' }), slk2: shade('#583628', { b: '#13204a' }), slkE: line('#a87c5c', { b: '#2c78b8', glowB: 0.4 }),
   // ---- Moulded plastic: the hubs, the teeth, the tabs.
   pl0: card('#5c5060', { b: '#0e0e30' }), pl1: card('#94858c', { b: '#1c1c50' }), pl2: card('#c4b4b0', { b: '#2a2a6c' }), pl3: card('#e6d8cc', { b: '#3c3c8c' }), pl4: card('#fff6e8', { b: '#7c8cf0', glowB: 0.3 }), plK: line('#322838', { b: '#06061a' }),
   // ---- Steel.
@@ -156,7 +157,7 @@ export function turnInks(to: Uint8Array, base: Uint8Array, k: InkState): void {
   for (let i = 0; i < 8; i++) copy(to, base, I.hiss0 + i, I.hiss0 + ((i + turn) % 8))
   // Every eleven seconds it looks at you, and blinks.
   const e = t % 11
-  copy(to, base, I.eyes, e > 9.1 && !(e > 9.9 && e < 10.05) ? I.hiss7 : I.eyes)
+  copy(to, base, I.eyes, e > 9.1 && !(e > 9.9 && e < 10.05) ? I.torn : I.eyes)
   copy(to, base, I.blink, t % 1.4 < 0.7 ? I.redL : I.rd0)
   // The needles: a voice nobody can hear.
   const v = Math.max(0, Math.min(5, Math.floor(2.4 + 1.6 * Math.sin(t * 2.1) + 1.7 * Math.sin(t * 5.3 + 1))))

@@ -1,3 +1,5 @@
+import { paintDrop } from '../drop'
+import { slackAt } from '../slack'
 import type { Look } from './base'
 
 /**
@@ -33,51 +35,9 @@ const blend = (a: string, b: string, k: number) => {
   const [p, q] = [parseInt(a.slice(1), 16), parseInt(b.slice(1), 16)]
   return `#${[16, 8, 0].map(n => Math.round(((p >> n) & 255) * (1 - k) + ((q >> n) & 255) * k).toString(16).padStart(2, '0')).join('')}`
 }
-/** How thick a sheet is, px, seen down the far wall of a hole; how many of them can be told apart. */
-const SHEET = 5
-const SHEETS = 6
-/**
- * A hole goes on down through the stack. Its sheets are contours: each turns every corner as one line, like the walls
- * overhead, and lies a step darker than the one above it, down to nothing. The far wall shows them whole and the side
- * walls foreshortened; of the near edge there is only the torn lip, for the rest of it is under the floor one stands on.
- * And at the bottom, far down, here and there, two small lights side by side.
- */
-function hole(g: CanvasRenderingContext2D, px: number, py: number, tx: number, ty: number, glow: string, spark: string, solid: (dx: number, dy: number) => boolean) {
-  const near = [-2, -1, 0, 1, 2].map(dy => [-1, 0, 1].map(dx => (dy || dx) && solid(dx, dy)))
-  const is = (dx: number, dy: number) => near[dy + 2]![dx + 1]!
-  const wave = (n: number, k: number) => Math.round((hash(n >> 2, k, 91) - 0.5) * 2.4)
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const X = tx * 16 + x
-    const Y = ty * 16 + y
-    // How far down this pixel looks, by the wall it looks at: the nearest wins, and where two are as near is the mitre.
-    let d = 99
-    const wall = (across: number, down: number, dx: number, dy: number) => { if (is(dx, dy)) d = Math.min(d, Math.max(across, down)) }
-    const [l, r] = [(x + wave(Y, tx)) * 1.7, (15 - x + wave(Y, tx + 1)) * 1.7]
-    const n = y + wave(X, ty)
-    wall(0, n, 0, -1); wall(0, n + 16, 0, -2)
-    wall(l, 0, -1, 0); wall(r, 0, 1, 0)
-    wall(l, n, -1, -1); wall(r, n, 1, -1); wall(l, n + 16, -1, -2); wall(r, n + 16, 1, -2)
-    d = Math.max(0, d)
-    const k = Math.floor(d / SHEET)
-    const at = Math.floor(d) - k * SHEET
-    let c = VOID
-    if (k < SHEETS) {
-      const deep = (k + 0.6) / SHEETS
-      const lit = k < 2 && hash(X >> 3, k, 17) > 0.35
-      c = at === 0 ? blend(k ? blend('#c9a6b4', glow, 0.35) : '#f0dcd8', VOID, deep * 0.95) : at === SHEET - 1 ? blend('#0b0716', VOID, deep) : at === 1 && lit ? blend(glow, VOID, 0.25 + deep * 0.6) : blend('#352a58', VOID, Math.min(1, deep * 1.05))
-    }
-    // The near lip: torn, and lit from below.
-    const lip = 15 - y + Math.round(hash(X >> 1, ty, 23) * 1.6)
-    if (is(0, 1) && lip < 3) c = lip < 1 ? '#f0dcd8' : lip < 2 ? blend(glow, VOID, 0.15) : blend(glow, VOID, 0.7)
-    g.fillStyle = c
-    g.fillRect(px + x, py + y, 1, 1)
-  }
-  if (hash(tx, ty, 77) > 0.62 && [[-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1]].every(([dx, dy]) => !is(dx!, dy!))) {
-    const x = 3 + Math.floor(hash(tx, ty, 78) * 8)
-    g.fillStyle = blend(hash(tx, ty, 79) > 0.5 ? spark : glow, VOID, 0.55)
-    g.fillRect(px + x, py + 11, 1, 1); g.fillRect(px + x + 3, py + 11, 1, 1)
-  }
-}
+/** The tapes that may be let go, the banks to either side of them: first tile, and how many (`MapDef.tapes`). */
+const TAPES = [[8, 18, 3], [5, 21, 2], [38, 16, 1], [41, 16, 1]] as const
+const LIMP = ['', '#1c1014', '#3a221f', '#5a3a30', '#a87c5c']
 
 /** What a room's floor is laid with, by room: cards, unless it says. */
 type Floor = 'boards' | 'mat' | 'lino' | 'print'
@@ -150,20 +110,21 @@ export const UNDERSTORY: Look = {
       return true
     }
     if (t === '#' || t === '%' || t === '^' || t === '~' || t === '=') return false
-    if (t === 'O') {
-      hole(g, px, py, tx, ty, glow, spark, (dx, dy) => { const q = at(dx, dy); return q !== 'O' && q !== ',' })
-      return true
-    }
-    if (t === ',') {
-      // Tape, pulled taut across the hole: brown, with a light along it.
-      const over = at(0, -1) === ',' || at(0, 1) === ',' || (at(-1, 0) === 'O' && at(1, 0) === 'O')
-      r(VOID, 0, 0, 16, 16)
-      const band = (c: string, d: number, w: number) => (over ? r(c, d, 0, w, 16) : r(c, 0, d, 16, w))
-      band('#2a1a20', 1, 14)
-      band('#5c3a30', 3, 10)
-      band('#7e5240', 5, 5)
-      band('#d8a878', 6, 1)
-      band('#8a5a48', 12, 1)
+    if (t === 'O' || t === ',') {
+      // (The floor first: the paper is torn a little inside its tile.)
+      UNDERSTORY.paint!(g, pass, '.', px, py, tx, ty, at)
+      paintDrop(g, px, py, tx, ty, (dx, dy) => { const q = at(dx, dy); return q !== 'O' && q !== ',' }, blend(glow, VOID, 0.5))
+      const tape = TAPES.find(q => q[1] === ty && tx >= q[0] && tx < q[0] + q[2])
+      if (t === 'O') {
+        if (tape) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+          const c = slackAt((tx - tape[0]) * 16 + x, y - 8, tape[2] * 16, 13, tx & 1)
+          if (c) r(LIMP[c]!, x, y)
+        }
+        return true
+      }
+      // Tape wound taut from bank to bank, the dark on either side of it: straight, and a light along its whole length.
+      r('#120a10', 0, 2, 16, 13)
+      for (const [c, y, h] of [['#e0b080', 2, 1], ['#4a2c26', 4, 9], ['#7e5240', 6, 5], ['#ffe0a8', 7, 1], ['#e0b080', 13, 1]] as const) r(c, 0, y, 16, h)
       return true
     }
     const laid = FLOORS[roomAt(tx, ty)]

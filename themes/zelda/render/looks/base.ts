@@ -66,8 +66,6 @@ export interface Look {
   zone?(t: TileChar, tx: number, ty: number): boolean
   /** How many tiles further north the camera looks while the hero is at (x, y), in a view wider than it is tall. */
   gaze?(x: number, y: number): number
-  /** A hole (`O`) the look's own ground draws, torn edge and depth and all: the engine does not sink it. */
-  drawnHole?(tx: number, ty: number): boolean
   /** The colour of the lamp on a tile. */
   lamp?(tx: number, ty: number): string
 }

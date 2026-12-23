@@ -16,12 +16,13 @@ import { exitTiles } from './exits'
 import { decalCover } from './decals'
 import { bookshelf, desk, drawFurnitureLive, picture, plant, rug, sofa, stool } from './furniture'
 import { drawLabLive, paintLabBase, paintLabObject, paintNewObject } from './labTiles'
-import { isTerrainChar, paintTerrainTile, setTerrainPaint } from './terrain'
+import { paintTerrainTile, setTerrainPaint } from './terrain'
 import { atlasBeyond, beyondTile, type Beyond } from './beyond'
 import { drawPuzzleLive, paintPuzzleBase, paintPuzzleObject } from './puzzleTiles'
 import { blockUp } from '../world/tiles'
 import { BLOCK_INK, viewBlockPixels, type BlockShape } from './viewBlocks'
 import { INSIDE, OPEN, ROOMS, type InsideInk, type Look, type OpenInk, type RoomInk } from './looks/base'
+import type { paintDrop } from './drop'
 import { lookOf } from './looks/index'
 
 type G = CanvasRenderingContext2D
@@ -106,7 +107,7 @@ const isBuilding = (t: TileChar) => t === 'H' || t === 'M'
 const isPath = (t: TileChar) => t === ',' || t === '=' || t === 'D' || t === '>'
 const isSand = (t: TileChar) => t === '-'
 /** An object tile standing on the beach: two or more sand neighbours (the DJ booths' blocked tiles count as sand). */
-const onSand = (at: At) => {
+export const onSand = (at: At) => {
   const near = [at(1, 0), at(-1, 0), at(0, 1), at(0, -1)]
   // Blocked tiles only count beside real sand: the NEW LOOK stall's stand on the square's grass.
   return near.some(isSand) && near.filter(t => isSand(t) || t === 'Z').length >= 2
@@ -234,6 +235,9 @@ function ground(kind: MapKind, g: G, px: number, py: number, tx: number, ty: num
   else interiorFloor(g, px, py, tx, ty, at)
 }
 
+/** What comes with the paper view (`paper/atlas8bit.ts` puts it here), so that `/` does without: a drop is plain black until then. */
+export const LATE: { drop: typeof paintDrop } = { drop: (g, px, py) => r(g, '#04020a', px, py, T, T) }
+
 function paintBase(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx: number, ty: number, at: At) {
   if (ownPaint?.(g, 'base', t, px, py, tx, ty, at)) return
   if (paintTerrainTile(kind, g, t, px, py, tx, ty, at, 'base', () => grass(g, px, py, tx, ty, at))) return
@@ -266,9 +270,8 @@ function paintBase(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx:
       else ground(kind, g, px, py, tx, ty, at)
       return
     case 'O':
-      if (kind === 'overworld') { chasm(g, px, py, tx, ty, at); return }
-      r(g, '#05030c', px, py, T, T)
-      if (at(0, -1) !== 'O') { r(g, kind === 'dungeon' ? DG.faceD : OW.rockD, px, py, T, 4); r(g, '#0d0820', px, py + 4, T, 2) }
+      ground(kind, g, px, py, tx, ty, at)
+      LATE.drop(g, px, py, tx, ty, (dx, dy) => at(dx, dy) !== 'O')
       return
     default: {
       if (kind === 'overworld' && (t === 'D' || t === '>')) { pathTile(g, px, py, tx, ty, at); return }
@@ -281,51 +284,6 @@ function paintBase(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx:
       ground(kind, g, px, py, tx, ty, at)
     }
   }
-}
-
-/** What a tile's ground is made of, as `paintBase` paints it: the 16-bit view lays its own materials by this (`iso/materials.ts`). */
-export type GroundKind = 'grass' | 'path' | 'sand' | 'floor' | 'boards' | null
-
-export function groundKindOf(kind: MapKind, t: TileChar, at: At): GroundKind {
-  if (isTerrainChar(t)) return t === 'в' ? 'grass' : null
-  // The puzzles' ice and sluices are their own ground (`puzzleTiles.ts`).
-  if (t === 'α' || t === 'ω' || t === 'ψ') return null
-  const ground: GroundKind = kind === 'overworld' ? 'grass' : kind === 'dungeon' ? 'floor' : 'boards'
-  switch (t) {
-    case '~': case '=': case '#': case '%': case '^': case 'f': case 'O':
-      return null
-    case ',': case 'i':
-      if (t === 'i' && (kind !== 'interior' || (at(-1, 0) !== ',' && at(1, 0) !== ',' && at(-1, 0) !== 'i'))) return ground
-      return kind === 'overworld' ? 'path' : kind === 'interior' ? null : 'floor'
-    case '-':
-      return 'sand'
-    case '¤':
-      return kind === 'overworld' ? 'path' : ground
-    default: {
-      if (kind === 'overworld' && (t === 'D' || t === '>')) return 'path'
-      if (kind === 'overworld' && t !== '.' && t !== ':' && t !== ';') {
-        if (onSand(at)) return 'sand'
-        let n = 0
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (at(dx, dy) === ',') n++
-        if (n >= 2) return 'path'
-      }
-      return ground
-    }
-  }
-}
-
-/** A ravine in the open: rock walls falling away into the dark, a glint of neon far below. */
-function chasm(g: G, px: number, py: number, tx: number, ty: number, at: At) {
-  // Depth: lighter near the rims.
-  let depth = 0
-  for (let d = 1; d <= 3; d++) if (at(-d, 0) === 'O' && at(d, 0) === 'O') depth = d
-  r(g, ['#1a1233', '#110b24', '#0a0618', '#05030c'][depth]!, px, py, T, T)
-  for (let i = 0; i < 3; i++) r(g, '#0d0820', px + Math.floor(hash2(tx, ty, 90 + i) * 14), py + Math.floor(hash2(tx, ty, 95 + i) * 14), 2, 1)
-  if (hash2(tx, ty, 99) > 0.93) { r(g, '#ff2fa0', px + 7, py + 9, 1, 1); r(g, '#2ff3ff', px + 3, py + 4, 1, 1) }
-  // Rock faces where the ground breaks off.
-  if (at(-1, 0) !== 'O') { r(g, OW.rockD, px, py, 5, T); r(g, OW.rock, px, py, 3, T); r(g, OW.rockL, px, py, 1, T); for (let y = 2; y < T; y += 5) r(g, OW.rockDD, px + 1, py + y, 3, 1) }
-  if (at(1, 0) !== 'O') { r(g, OW.rockD, px + T - 5, py, 5, T); r(g, OW.rockDD, px + T - 3, py, 3, T); for (let y = 4; y < T; y += 5) r(g, OW.rockD, px + T - 4, py + y, 3, 1) }
-  if (at(0, -1) !== 'O') { r(g, OW.rock, px, py, T, 5); r(g, OW.rockL, px, py, T, 1); r(g, OW.rockD, px, py + 5, T, 2); r(g, OW.rockDD, px, py + 7, T, 1) }
 }
 
 // ---------------------------------------------------------------------------

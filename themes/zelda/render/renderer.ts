@@ -34,7 +34,7 @@ import { BEACH_BEAT, createLabels, drawExitLabels, queueExits, type Emit } from 
 import { echoSprite, ghostSprite, frameCount, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT } from './sheet'
 import { drawFloorMarks } from './floorMarks'
 import { finalePainter, foePic, folkPic, type PicKit } from './pics'
-import { toDir } from '../engine/util'
+import { dirVec, toDir } from '../engine/util'
 import type { HeroLook } from './heroLook'
 import type { HeroColors } from '../../miniworld/types'
 import { lookOf } from './looks/index'
@@ -1003,6 +1003,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       case 'get': name = 'hero_get'; break
     }
     const blade = h.swing || (h.charge > 0.12 && s.inv.sword && !h.carry)
+    // At the lip of a drop (`Hero.lip`) he fights for his balance.
+    if (h.lip && !blade && (h.act === 'idle' || h.act === 'walk')) name = `hero_${key}_lip_${frameReduced ? 0 : Math.floor(h.lip.t * (h.lip.t < 1.5 ? 9 : 4)) % 2}`
     // Blade behind the body when facing up (on the screen: a turned camera may see another side).
     const away = facingDir(h.dir, facing) === 'up'
     if (blade && away) drawBlade(g, s, x, feet - 7, lights)
@@ -1680,6 +1682,16 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     if (!ui.attract && s.hero.x > -10 && !m.enemies.some(e => !e.dead && foePic(e.kind)?.hero?.(e, s))) {
       items.push({ x: s.hero.x, foot: 6 / T, y: s.hero.y, hero: true, draw: () => drawHero(g, s, cx, cy, lights) })
+      // A crumb of the lip lets go under his feet, and is gone; if he stays, another.
+      const lip = s.hero.lip
+      const fell = lip && !ui.reducedMotion ? (lip.t % 1.7) * 2 : 1
+      if (fell < 1) for (const q of [-0.45, 0.45]) {
+        const v = dirVec(lip!.dir)
+        const x = lip!.x + v.x * (0.5 + fell * 0.2) + v.y * q
+        const y = lip!.y + v.y * 0.25 + v.x * q * 0.4 + 0.4
+        const w = fell < 0.45 ? 2 : 1
+        items.push({ x, y, foot: 0.05, draw: () => { g.fillStyle = w > 1 ? '#fff6e4' : '#a48f92'; g.fillRect(Math.round(x * T - cx), Math.round(y * T - cy - 5 + fell * fell * 6), w, w) } })
+      }
       // The roll leaves the hero's shape behind in cyan for a moment, three of them, fading; the air's moves leave
       // more, and longer (the comet and the HOP CUT's spring a streak of them).
       const h = s.hero

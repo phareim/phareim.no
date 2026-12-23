@@ -6,7 +6,7 @@
 import type { Dir, ExitSpot, GameState, Input, TileChar, ToolId, UseItem } from '../types'
 import {
   ARC_REACH, B_ITEMS, BUFFER_A, BUFFER_B, CARRY_SPEED, CHAIN_CANCEL, CHARGE_SPEED, CHARGE_TIME, CLEAVE_ARC, CLEAVE_RING,
-  CLEAVE_WINDOW, COMBO, COMBO_WINDOW, HERO_ACCEL, HERO_R, HERO_SPEED, HOP, LIFT_TIME, LUNGE_TIME, PSI_SPEED, PUSH_DELAY,
+  CLEAVE_WINDOW, COMBO, COMBO_WINDOW, HERO_ACCEL, HERO_R, HERO_SPEED, HOP, LIFT_TIME, LIP_HOLD, LUNGE_TIME, PSI_SPEED, PUSH_DELAY,
   ROLL_CANCEL, ROLL_COOLDOWN, ROLL_DIST, ROLL_TIME, SPIN_REACH, SPIN_TIME, SUPER_CHARGE_TIME, SWING_COOLDOWN, SWORD_ARC,
   SWORD_REACH, TALK_REST, TEMPEST_WINDOW, THROW_SPEED, WINDUP, roomed,
 } from '../types'
@@ -15,7 +15,7 @@ import { echoBlade, echoOnTile, echoRing, setEcho } from './echo'
 import { TILE_INFO, isViewBlock } from '../world/tiles'
 import { acquire, bombMax, collectDrop, hitEnemy, hurtHero, rollDrop, type Ctx, type HitOpts } from './combat'
 import { breakShards, enemyActive } from './enemies'
-import { addKeys, circleBlocked, clearFlag, condMet, floodRun, hasBigKey, keyCount, has, lineClear, moveCircle, setFlag, setTile, stepClear, tileAt, cellIndex } from './map'
+import { FEET, addKeys, circleBlocked, clearFlag, condMet, floodRun, hasBigKey, keyCount, has, lineClear, lipBy, moveCircle, overDrop, setFlag, setTile, stepClear, tileAt, cellIndex } from './map'
 import { fireHook } from './hook'
 import { badRest, hitPuzzle, iceUnder, pushPuzzle, puzzleFloor, slideHero } from './puzzles/index'
 import { isMirror } from '../world/puzzles'
@@ -40,6 +40,7 @@ export function stepHero(c: Ctx, inp: Input, dt: number) {
   const s = c.s
   const h = s.hero
   h.actT += dt
+  if (h.lip) h.lip.t += dt
   if (h.invuln > 0) h.invuln -= dt
   if (h.cooldown > 0) h.cooldown -= dt
   if (h.talkRest > 0) h.talkRest -= dt
@@ -198,6 +199,8 @@ export function stepHero(c: Ctx, inp: Input, dt: number) {
   if (moving && !h.swing && !h.spin && !charging) { h.dir = faceFor(h.dir, mx, my); h.aim = Math.atan2(my, mx) }
 
   let blockedAhead = false
+  let leant = h.leant ?? 0
+  h.leant = 0
   // On ice the hero slides (`puzzles/`); null: ordinary ground.
   // The step into a blow of the chain moves him on its own (`lunge`).
   const lunging = lunge(c, dt)
@@ -222,7 +225,19 @@ export function stepHero(c: Ctx, inp: Input, dt: number) {
       const slip = cornerSlip(c, h.x, h.y, 0, Math.sign(dy))
       if (slip !== 0) nx += Math.sign(slip) * Math.min(Math.abs(slip), sp * dt)
     }
-    if (!circleBlocked(c.w, s.map, nx, ny, HERO_R)) { h.x = nx; h.y = ny } else { h.x = r.x; h.y = r.y }
+    if (circleBlocked(c.w, s.map, nx, ny, HERO_R)) { nx = r.x; ny = r.y }
+    // At the lip of a drop he catches himself: over it only when the stick goes on asking, and past it for as long as it mostly points along.
+    const over = (x: number, y: number) => overDrop(s.map, x, y)
+    if (over(nx, ny) && !over(h.x, h.y)) {
+      const alongX = !over(nx, h.y)
+      const alongY = !alongX && !over(h.x, ny)
+      const way = Math.abs(mx) - Math.abs(my)
+      if (alongX ? way < 0.1 : !alongY || way > -0.1) leant += dt
+      if (leant < LIP_HOLD) { if (!alongX) nx = h.x; if (!alongY) ny = h.y }
+      h.leant = leant
+    }
+    h.x = nx
+    h.y = ny
     h.vx = mx * sp
     h.vy = my * sp
     blockedAhead = (r.hitX && Math.abs(mx) > 0.7) || (r.hitY && Math.abs(my) > 0.7)
@@ -306,7 +321,12 @@ export function underfoot(c: Ctx) {
   const s = c.s
   const h = s.hero
   const t = tileAt(s.map, Math.floor(h.x), Math.floor(h.y))
-  if (t === 'O' && c.info.def.below) {
+  const flat = c.info.def.kind !== 'side'
+  const falls = flat && overDrop(s.map, h.x, h.y)
+  const dir = flat && !falls && !h.roll && lipBy(s.map, h.x, h.y)
+  if (!dir) h.lip = null
+  else if (h.lip?.dir !== dir) h.lip = { dir, t: 0, x: h.x, y: h.y }
+  if (falls && c.info.def.below) {
     // A hole: down to the floor below, landing on the same spot.
     h.act = 'fall'
     h.actT = 0
@@ -317,7 +337,7 @@ export function underfoot(c: Ctx) {
     h.charge = -1
     h.carry = null
     s.mode = 'warp'
-    s.warp = { t: 0, to: c.info.def.below, entry: '', swapped: false, at: { x: h.x, y: h.y }, drop: true }
+    s.warp = { t: 0, to: c.info.def.below, entry: '', swapped: false, at: { x: h.x, y: Math.max(h.y, Math.floor(h.y + FEET)) }, drop: true }
     c.ev.push({ type: 'fall' })
     return
   }
@@ -327,7 +347,7 @@ export function underfoot(c: Ctx) {
     const edge = [[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].some(([dx, dy]) => tileAt(s.map, Math.floor(h.x + dx!), Math.floor(h.y + dy!)) === 'O')
     if (!edge) h.safe = { x: h.x, y: h.y }
   }
-  if (t === 'O') {
+  if (falls) {
     h.act = 'fall'
     h.actT = 0
     h.swing = null
@@ -721,8 +741,8 @@ function lunge(c: Ctx, dt: number): boolean {
     if (dx * ca + dy * sa > 0 && Math.hypot(dx, dy) < reach + e.r) return true
   }
   const v = COMBO[sw.n]!.lunge / LUNGE_TIME
-  const ahead = tileAt(s.map, Math.floor(h.x + ca * (HERO_R + 0.3)), Math.floor(h.y + sa * (HERO_R + 0.3)))
-  if (ahead === 'O' || ahead === 'x') return true
+  const ahead = (dy: number) => tileAt(s.map, Math.floor(h.x + ca * (HERO_R + 0.3)), Math.floor(h.y + sa * (HERO_R + 0.3) + dy))
+  if (ahead(FEET) === 'O' || ahead(0) === 'x') return true
   const r = moveCircle(c.w, s.map, h.x, h.y, HERO_R, ca * v * dt, sa * v * dt)
   h.x = r.x
   h.y = r.y

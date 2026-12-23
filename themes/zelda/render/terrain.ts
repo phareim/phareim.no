@@ -6,6 +6,7 @@
 import type { MapKind, MapState, TileChar } from '../types'
 import { TILE } from '../types'
 import { isRamp, RAMPS } from '../engine/index'
+import { LATE } from './tiles'
 
 type G = CanvasRenderingContext2D
 type At = (dx: number, dy: number) => TileChar
@@ -19,7 +20,6 @@ const C = {
   dirt: '#4e3148', dirtL: '#654061', dirtD: '#352137', pebble: '#8a6a86',
   wood: '#6e3d4e', woodL: '#8e5566', woodD: '#472536',
   vein: '#2ff3ff', veinL: '#b4fbff', veinD: '#0e5d73', veinW: '#ffffff',
-  hole: '#0b0616', lip: '#271a33',
 }
 
 function r(g: G, c: string, x: number, y: number, w = 1, h = 1) { g.fillStyle = c; g.fillRect(x, y, w, h) }
@@ -91,15 +91,6 @@ function ore(g: G, px: number, py: number, tx: number, ty: number) {
   r(g, C.veinW, px + 7 + Math.floor(hash(tx, ty, 2) * 3), py + 7, 1, 1)
 }
 
-function hole(g: G, px: number, py: number, at: At) {
-  r(g, C.hole, px, py, T, T)
-  // The far wall shows: earth under the lip, darker the deeper.
-  if (at(0, -1) !== 'к') { r(g, C.dirtL, px, py, T, 1); r(g, C.dirt, px, py + 1, T, 3); r(g, C.dirtD, px, py + 4, T, 2); r(g, C.lip, px, py + 6, T, 1) }
-  if (at(-1, 0) !== 'к') r(g, C.dirtD, px, py, 2, T)
-  if (at(1, 0) !== 'к') r(g, C.dirtD, px + T - 2, py, 2, T)
-  if (at(0, 1) !== 'к') r(g, C.dirtL, px, py + T - 1, T, 1)
-}
-
 function ramp(g: G, t: TileChar, px: number, py: number, tx: number, ty: number) {
   stone(g, px, py, tx, ty)
   const d = RAMPS[t]!
@@ -153,7 +144,7 @@ export function paintTerrainTile(kind: MapKind, g: G, t: TileChar, px: number, p
     case 'б': timber(g, px, py, tx, ty); break
     case 'в': grass(); break
     case 'д': dirt(g, px, py, tx, ty); break
-    case 'к': hole(g, px, py, at); break
+    case 'к': stone(g, px, py, tx, ty); LATE.drop(g, px, py, tx, ty, (dx, dy) => at(dx, dy) !== 'к'); break
     default: ramp(g, t, px, py, tx, ty)
   }
   edges(g, px, py, tx, ty, isRamp(t))

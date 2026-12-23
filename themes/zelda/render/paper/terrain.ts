@@ -69,7 +69,6 @@ const COL_BRASS_RIM = new THREE.Color('#b4862c')
 const COL_PAPER_WALL_CAP = new THREE.Color('#271c44')
 const COL_PAPER_WALL_CAP_LAB = new THREE.Color('#182038')
 const COL_PIER_WOOD = new THREE.Color('#5a3040')
-const COL_PIT_WALL = new THREE.Color('#1a1230')
 const COL_SHORE_BANK = new THREE.Color('#3e3262')
 const COL_TERRAIN_SIDE = new THREE.Color('#4a3c70')
 const COL_STAGE_APRON = new THREE.Color('#1e1532')
@@ -727,7 +726,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
 
       // 2. Fluted corrugated kraft inner ply (2 high-contrast ribs on camera-visible S/E/W faces; skip unseen north faces)
       let yNext = yLipBot
-      if (yLipBot > yLo + 0.008 && tierLo !== 'pit' && nz > -0.5) {
+      if (yLipBot > yLo + 0.008 && nz > -0.5) {
         const fluteH = Math.min(yLipBot - yLo, 0.042)
         const yFluteBot = yLipBot - fluteH
         const mx = (x0 + x1) * 0.5
@@ -759,13 +758,12 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         yNext = yFluteBot
       }
 
-      // 3. Lower bank / pier / pit skirt
+      // 3. Lower bank / pier skirt
       if (yNext > yLo + 0.005) {
         const lowerCol =
           tileHi === '=' ? COL_PIER_WOOD
-            : tierLo === 'pit' ? COL_PIT_WALL
-              : tierLo === 'water' ? COL_SHORE_BANK
-                : COL_TERRAIN_SIDE
+            : tierLo === 'water' ? COL_SHORE_BANK
+              : COL_TERRAIN_SIDE
         rimB.quad(
           [x0, yNext, z0],
           [x0, yLo, z0],
@@ -1779,13 +1777,14 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   }
 
   /** The woods, cut anew only when a tree tile has changed. */
-  function buildForest(a: PaperMapAtlas, m: MapState, focus: { x: number; y: number }): void {
+  function buildForest(a: PaperMapAtlas, world: World, m: MapState, focus: { x: number; y: number }): void {
     forest.build({
       mapId: m.id,
       look: a.look,
       cols: a.cols,
       rows: a.rows,
       isTree: (col, row) => m.tiles[row * a.cols + col] === 'T' && !a.isExitTile(col, row),
+      isHole: (col, row) => mapInfo(world, m.id).def.rows[row]?.[col] === 'O',
       groundY: (col, row) => a.elevations[row * a.cols + col] ?? 0,
       unprinted: UNPRINTED[m.id],
       focus,
@@ -1918,7 +1917,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     buildWalls(a, s)
     buildViewBlocks(a)
     buildTileCutouts(a, s.map)
-    buildForest(a, s.map, focus)
+    buildForest(a, world, s.map, focus)
 
     zoneRig = buildZoneProps(zoneRoot, world, s, a, (tx, ty) => a.getGroundElevation(tx, ty))
 
@@ -1972,7 +1971,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         buildWalls(a, s)
         buildViewBlocks(a)
         buildTileCutouts(a, s.map)
-        buildForest(a, s.map, focus)
+        buildForest(a, world, s.map, focus)
       } else {
         if (renderer) forest.more(renderer, focus)
         foresee(world, s)
@@ -2086,7 +2085,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         groundRoot.scale.y = 0.1 + 0.9 * ek
         waterRoot.scale.y = 0.1 + 0.9 * ek
       }
-      void mapInfo
     },
     getGroundElevation(tileX: number, tileY: number): number {
       return atlas ? atlas.getGroundElevation(tileX, tileY) : 0
