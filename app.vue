@@ -43,21 +43,27 @@ useHead({
   /* The bottom band: nothing interactive or meaning-bearing (buttons, text,
      the player's ship) sits lower than this above the bottom edge; backdrops
      may run through it. In a browser tab it is the safe-area inset. */
-  --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --app-safe-bottom: var(--app-inset-bottom);
+  /* The screen's insets. Read these, never env() itself: an iOS home-screen app can come back with every env() at 0,
+     and then the ones kept from before stand in (plugins/safe-area.client.ts). */
+  --app-safe-top: max(env(safe-area-inset-top, 0px), var(--app-kept-top, 0px));
+  --app-safe-right: max(env(safe-area-inset-right, 0px), var(--app-kept-right, 0px));
+  --app-safe-left: max(env(safe-area-inset-left, 0px), var(--app-kept-left, 0px));
+  --app-inset-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-kept-bottom, 0px));
 }
 
 /* Installed as a web app the page reaches the very bottom of the screen, where
    the home indicator and the system swipe gestures live. */
 @media (display-mode: standalone), (display-mode: fullscreen) {
   :root {
-    --app-safe-bottom: max(48px, calc(env(safe-area-inset-bottom, 0px) + 30px));
+    --app-safe-bottom: max(48px, calc(var(--app-inset-bottom) + 30px));
   }
 }
 
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: standalone), (display-mode: fullscreen) {
     :root {
-      --app-height: calc(100dvh + env(safe-area-inset-top, 0px));
+      --app-height: min(calc(100dvh + var(--app-safe-top)), var(--app-screen, 100000px));
     }
   }
 }

@@ -62,7 +62,7 @@ onBeforeUnmount(() => {
    theme's accent, pixel font at 16 px; the live pip blinks in steps. */
 .radio-widget {
   position: fixed;
-  top: max(12px, env(safe-area-inset-top));
+  top: max(12px, var(--app-safe-top, 0px));
   right: 12px;
   z-index: 60;
   --px-edge: color-mix(in srgb, var(--theme-accent, #2ff3ff) 70%, #0b0616);

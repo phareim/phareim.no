@@ -30,7 +30,7 @@ const { isHome, goHome, navigationBlocked } = useTheme()
 .theme-home {
   position: fixed;
   z-index: 50;
-  right: max(0.5rem, env(safe-area-inset-right));
+  right: max(0.5rem, var(--app-safe-right, 0px));
   bottom: calc(max(0.9rem, var(--app-safe-bottom, 0px)) - 0.45rem);
   width: 2.75rem;
   height: 2.75rem;

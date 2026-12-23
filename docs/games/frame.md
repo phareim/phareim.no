@@ -64,8 +64,8 @@ in the frame, and the share sheet, an iPad's way to Photos, never opens. A
 feature a game adds later (the camera) needs its word there, or the frame
 refuses it.
 
-**The insets.** The frame measures `env(safe-area-inset-*)` itself and sends
-them, because a page in a frame may read them as 0. Each game takes the larger
+**The insets.** The frame measures the insets itself (`--app-safe-*` in `app.vue`) and sends
+them, again when they change, because a page in a frame may read them as 0. Each game takes the larger
 of its own reading and the frame's.
 
 ## The games' side

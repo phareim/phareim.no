@@ -122,7 +122,7 @@ onBeforeUnmount(() => {
    pixel font; the bar fills in twelve whole cells. */
 .esc-hold-layer {
   position: fixed;
-  top: max(14px, env(safe-area-inset-top));
+  top: max(14px, var(--app-safe-top, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 60;
@@ -144,7 +144,7 @@ onBeforeUnmount(() => {
 .esc-hold-label { white-space: nowrap; }
 /* Narrow screens: under the radio, not beside it. */
 @media (max-width: 640px) {
-  .esc-hold-layer { top: calc(max(12px, env(safe-area-inset-top)) + 52px); }
+  .esc-hold-layer { top: calc(max(12px, var(--app-safe-top, 0px)) + 52px); }
   .esc-hold-label { white-space: normal; text-align: center; }
 }
 .esc-hold-track {

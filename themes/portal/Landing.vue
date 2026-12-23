@@ -195,14 +195,14 @@ const contacts = urlExits.filter(e => e.look === 'terminal')
    on its side, between the hearts and the corner, which leave the middle free. */
 .portal-landing .portal-hint.portal-hint--touch,
 .portal-landing .zelda-canvas.px16 ~ .portal-hint.portal-hint--touch {
-  top: calc(env(safe-area-inset-top, 0px) + 160px);
+  top: calc(var(--app-safe-top, 0px) + 160px);
   bottom: auto;
 }
 
 @media (orientation: landscape) {
   .portal-landing .portal-hint.portal-hint--touch,
   .portal-landing .zelda-canvas.px16 ~ .portal-hint.portal-hint--touch {
-    top: calc(env(safe-area-inset-top, 0px) + 56px);
+    top: calc(var(--app-safe-top, 0px) + 56px);
   }
 }
 

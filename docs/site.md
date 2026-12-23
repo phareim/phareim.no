@@ -54,7 +54,7 @@ to it, start `npm run dev` and run `npm run smoke:zelda`
 (`scripts/zelda-lab/smoke.mjs`; `-- <url> [shotsDir]` for another address), a
 phone-sized headless Chrome that loads the game with a save, opens the menu's
 pages with M, N and P, turns the cassette with V and the button in the corner, presses the
-chart, closes with Escape, and fails on a wrong state, a blank canvas or a
+chart, closes with Escape, empties every canvas and changes the map (the picture must come back), and fails on a wrong state, a blank canvas or a
 logged error. It needs a Chrome with WebGL (`CHROME_BIN`) and is not part of
 the deploy.
 
@@ -151,7 +151,8 @@ Twenty-one themes in `themes/index.ts` (verified 2026-11-11): the portal (`home:
 - Each `themes/<id>/Landing.vue` owns the landing page. Most wrap `themes/base/DefaultLanding.vue`; a theme may replace the whole page.
 - A game sets `navigationLocked` while a run is on; Escape and the home chip leave it alone then.
 - Nothing scrolls: `html`/`body`/`#__nuxt` are `overflow: hidden` with `overscroll-behavior: none`, and every landing is locked to the viewport; a landing must fit a phone viewport (checked at 375×667). Full-screen heights use `var(--app-height, 100dvh)` (defined in `app.vue`): in the iOS home-screen app 100dvh comes up a status bar short and leaves a white strip at the bottom.
-- Bottom band: `--app-safe-bottom` (defined in `app.vue`) is the strip along the bottom edge where nothing interactive or meaning-bearing may sit: buttons, text, hints, the player's ship or paddle. Backdrops may run through it. In a browser tab it equals `env(safe-area-inset-bottom)`; installed as a web app (`display-mode: standalone/fullscreen`) it is `max(48px, inset + 30px)`, clear of the home indicator and system swipes. Canvas games take it as a bottom inset.
+- Insets: read `var(--app-safe-top, 0px)`, `-right`, `-left` (and `--app-inset-bottom` for the bare bottom one), never `env(safe-area-inset-*)`. An iOS home-screen app can come back with every `env()` at 0 while its page still lies under the status bar; `plugins/safe-area.client.ts` keeps the last insets the phone gave (localStorage `app.insets`, per way up) and lends them out while it gives none, and `--app-height` never passes the screen's own height. In a tab, on Android and before the first good reading they are plain `env()`. Several games still read `env()` themselves.
+- Bottom band: `--app-safe-bottom` (defined in `app.vue`) is the strip along the bottom edge where nothing interactive or meaning-bearing may sit: buttons, text, hints, the player's ship or paddle. Backdrops may run through it. In a browser tab it equals the bottom inset; installed as a web app (`display-mode: standalone/fullscreen`) it is `max(48px, inset + 30px)`, clear of the home indicator and system swipes. Canvas games take it as a bottom inset.
 
 ## What `/` costs
 

@@ -85,6 +85,8 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape' && !e.repeat) leave()
 }
 
+/** They may change with the window as it was (an app that comes back to insets it had lost). */
+let probed: ResizeObserver | undefined
 let turnTimer: ReturnType<typeof setTimeout> | undefined
 /** The insets follow the screen a moment after it turns. */
 function onTurn() {
@@ -97,6 +99,8 @@ onMounted(() => {
   window.addEventListener('keydown', onKey)
   window.addEventListener('resize', sendScreen)
   window.addEventListener('orientationchange', onTurn)
+  probed = new ResizeObserver(sendScreen)
+  if (probe.value) probed.observe(probe.value, { box: 'border-box' })
   src.value = address()
 })
 
@@ -105,6 +109,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('resize', sendScreen)
   window.removeEventListener('orientationchange', onTurn)
+  probed?.disconnect()
   clearTimeout(turnTimer)
 })
 </script>
@@ -131,14 +136,14 @@ onBeforeUnmount(() => {
   position: fixed;
   visibility: hidden;
   pointer-events: none;
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  padding: var(--app-safe-top, 0px) var(--app-safe-right, 0px) var(--app-inset-bottom, 0px) var(--app-safe-left, 0px);
 }
 
 /* HomeChip's house in HomeChip's corner. It waits a moment, so a game that answers at once never shows it. */
 .game-frame__home {
   position: fixed;
   z-index: 50;
-  right: max(0.5rem, env(safe-area-inset-right));
+  right: max(0.5rem, var(--app-safe-right, 0px));
   bottom: calc(max(0.9rem, var(--app-safe-bottom, 0px)) - 0.45rem);
   width: 2.75rem;
   height: 2.75rem;
