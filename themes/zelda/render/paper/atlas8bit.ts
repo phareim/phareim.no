@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three'
 import type { Decal, GameState, MapDef, MapKind, MapState, TileChar, World } from '../../types'
-import { lookOf } from '../looks/index'
+import { addLooks, lookOf } from '../looks/index'
 import { TILE } from '../../types'
 import { crystalAt, decalsShown, has, isRamp, mapInfo, puzzleInfo, raised, terrainRise } from '../../engine/index'
 import { cellIndex } from '../../engine/map'
@@ -40,11 +40,13 @@ import {
 } from '../tiles'
 import { paintDrop } from '../drop'
 import * as props from '../props'
+import { CAVE } from '../looks/cave'
 
 const T = TILE
 
 LATE.drop = paintDrop
 LATE.props = props
+addLooks({ cave: CAVE })
 
 /** What a tile's ground is made of, as `paintBase` (`../tiles.ts`) paints it. */
 type GroundKind = 'grass' | 'path' | 'sand' | 'floor' | 'boards' | null
