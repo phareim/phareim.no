@@ -1055,6 +1055,12 @@ export interface MapState {
    * over and the stick has been let go) until he pushes afresh (`stepGame`).
    */
   shoved?: true | 'let'
+  /**
+   * He has just come in by a door or a stair (`true`), with the stick still held the way that took him through (that
+   * way). No stair takes him until it is let go or turned: else one that stands beside where he comes out would throw
+   * him back at once, and the two pass him to and fro for as long as he holds it.
+   */
+  came?: true | { x: number; y: number }
 }
 
 /** What the physical puzzles keep per map while it is loaded (never saved: flags carry what lasts). */

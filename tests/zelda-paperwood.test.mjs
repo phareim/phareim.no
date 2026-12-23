@@ -40,6 +40,22 @@ describe('the ways in', () => {
       }
     }
   })
+
+  it('takes him through a stair once for one push, whatever stands beside where he comes out', () => {
+    const s = hero('spine', 'bottom')
+    s.flags['spine.foot'] = s.flags['under.landing.seen'] = true
+    const seen = [s.map.id]
+    for (let k = 0; k < 600; k++) {
+      step(s, inp({ move: { x: -1, y: 0 } }))
+      if (s.map.id !== seen.at(-1)) seen.push(s.map.id)
+    }
+    assert.deepEqual(seen, ['spine', 'understory'])
+    // Let go and pushed the other way and back, it takes him.
+    for (let k = 0; k < 10; k++) step(s)
+    for (let k = 0; k < 120 && s.map.id === 'understory'; k++) step(s, inp({ move: { x: 1, y: 0 } }))
+    for (let k = 0; k < 120 && s.map.id === 'understory'; k++) step(s, inp({ move: { x: -1, y: 0 } }))
+    assert.equal(s.map.id, 'spine')
+  })
 })
 
 describe('tape over a gap', () => {

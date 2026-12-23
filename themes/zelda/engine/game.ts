@@ -312,6 +312,12 @@ function play(c: Ctx, dt: number, inp: Input) {
     const pushed = Math.hypot(inp.move.x, inp.move.y) > 0.3
     if (s.map.shoved === true) { if (!pushed) s.map.shoved = 'let' } else if (pushed) delete s.map.shoved
   }
+  if (s.map.came) {
+    const { x, y } = inp.move
+    if (Math.hypot(x, y) < 0.3) delete s.map.came
+    else if (s.map.came === true) s.map.came = { x, y }
+    else if (s.map.came.x * x + s.map.came.y * y < 0.5 * Math.hypot(x, y) * Math.hypot(s.map.came.x, s.map.came.y)) delete s.map.came
+  }
   let onStair = false
   for (const w of c.info.warps) {
     // (A warp that waits works once its condition holds and its stair has appeared: `objects.ts`.)
@@ -319,6 +325,7 @@ function play(c: Ctx, dt: number, inp: Input) {
     if (c.info.def.kind === 'side' && !sideStanding(h)) break
     if (h.x >= w.x && h.x < w.x + w.w && h.y >= w.y && h.y < w.y + w.h) {
       if (s.map.shoved) { onStair = true; break }
+      if (s.map.came) break
       s.mode = 'warp'
       s.warp = { t: 0, to: w.to, entry: w.entry, swapped: false }
       h.bufB = 0
@@ -486,6 +493,7 @@ function warp(c: Ctx, dt: number) {
     if (c.w.lazy?.pending && !mapDef(c.w, w.to)) { w.t = WARP_TIME; return }
     w.swapped = true
     enterMap(c.w, s, w.to, w.entry, c.ev, w.at)
+    s.map.came = true
     if (w.drop) {
       landClear(c)
       s.hero.act = 'idle'
