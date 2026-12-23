@@ -112,6 +112,17 @@ export function lineEnd(c: Ctx, e: Enemy, ux: number, uy: number, len: number): 
   return { x, y }
 }
 
+/**
+ * As `lineEnd`, for one who comes with a blade before him: a wall stops his body, and not the point, so a hero pressed
+ * into a corner is reached all the same (nobody waits out a duel there).
+ */
+export function pointEnd(c: Ctx, e: Enemy, ux: number, uy: number, len: number): { x: number; y: number } {
+  const end = lineEnd(c, e, ux, uy, len)
+  const to = Math.min(len, heroDist(c, e) + 0.3)
+  const got = Math.hypot(end.x - e.x, end.y - e.y)
+  return got < to && to - got < e.r + 1.2 ? { x: e.x + ux * to, y: e.y + uy * to } : end
+}
+
 export function seesHero(c: Ctx, e: Enemy, range: number): boolean {
   const h = c.s.hero
   if (c.s.demo || h.act === 'dead') return false

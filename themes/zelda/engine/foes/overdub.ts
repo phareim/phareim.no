@@ -24,7 +24,7 @@ import type { FoeBrain } from '../foeBrain'
 import type { Stencil, StencilShape } from '../stencils'
 import { beat } from '../beats'
 import { hurtHero, killEnemy, type Ctx } from '../combat'
-import { heroDist, lineEnd, walk } from '../enemies'
+import { heroDist, pointEnd, walk } from '../enemies'
 import { reelAt, startReel } from '../ghosts'
 import { aimOf } from '../hero'
 import { cellRect, has, setViewRule } from '../map'
@@ -143,7 +143,7 @@ function level(c: Ctx, e: Enemy, how: typeof LUNGE, mode: 'lunge' | 'rush') {
   const d = Math.hypot(h.x - e.x, h.y - e.y) || 1
   const ux = (h.x - e.x) / d
   const uy = (h.y - e.y) / d
-  const end = lineEnd(c, e, ux, uy, how.len)
+  const end = pointEnd(c, e, ux, uy, how.len)
   const stop = keep(c, e, end.x, end.y)
   Object.assign(ai, { sx: stop.x, sy: stop.y, mode, t: how.tell, tell: how.tell, full: how.tell, a: Math.atan2(uy, ux), x0: e.x, y0: e.y, x1: end.x, y1: end.y, w: how.w, bit: false, step: 'tell' })
   e.dir = toDir(ux, uy, e.dir)
@@ -387,7 +387,12 @@ function duel(c: Ctx, e: Enemy, m: OverdubMind, dt: number) {
       return
     }
     stalk(c, e, 2, 2, dt)
-    if ((ai.next = num(ai.next) - dt) <= 0 && num(ai.runs) < 2 && t < REEL - 1.2) { level(c, e, LUNGE, 'lunge'); ai.mode = 'duel'; ai.runs = num(ai.runs) + 1 }
+    if ((ai.next = num(ai.next) - dt) <= 0 && num(ai.runs) < 2 && t < REEL - 1.2) {
+      // (As long as the way to him: no wall is far enough off to wait by.)
+      level(c, e, { ...LUNGE, len: Math.max(LUNGE.len, heroDist(c, e) + 1) }, 'lunge')
+      ai.mode = 'duel'
+      ai.runs = num(ai.runs) + 1
+    }
     return
   }
   if (ai.act !== 'fence') { ai.act = 'fence'; ai.step = ''; ai.tell = 0 }

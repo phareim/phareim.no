@@ -19,7 +19,7 @@ import type { Enemy } from '../../types'
 import type { Ctx } from '../combat'
 import { hurtHero } from '../combat'
 import { beat } from '../beats'
-import { heroDist, lineEnd, walk } from '../enemies'
+import { heroDist, pointEnd, walk } from '../enemies'
 import type { FoeBrain } from '../foeBrain'
 import { openDialog } from '../hero'
 import { cellRect, circleBlocked, has, npcAt } from '../map'
@@ -80,7 +80,7 @@ const bite = (e: Enemy): StencilShape => ({ t: 'ring', x: e.x, y: e.y, r: BERT.b
 function aim(c: Ctx, e: Enemy) {
   const h = c.s.hero
   const a = Math.atan2(h.y - e.y, h.x - e.x)
-  const end = lineEnd(c, e, Math.cos(a), Math.sin(a), Math.min(10, heroDist(c, e) + BERT.past))
+  const end = pointEnd(c, e, Math.cos(a), Math.sin(a), Math.min(10, heroDist(c, e) + BERT.past))
   Object.assign(e.ai, { a, x0: e.x, y0: e.y, x1: end.x, y1: end.y })
   e.dir = toDir(Math.cos(a), Math.sin(a), e.dir)
 }
@@ -238,7 +238,7 @@ export const bert: FoeBrain = {
         const d = Math.hypot(dx, dy)
         const v = BERT.speed
         const there = d < v * dt * 1.5 || walk(c, e, (dx / (d || 1)) * v, (dy / (d || 1)) * v, dt, true)
-        if (heroDist(c, e) < 1.15 && inStencil(lane(e), h.x, h.y) && hurtHero(c, BERT.dmg, e.x, e.y, false, true)) { go(e, 'wait', BERT.wait); return }
+        if (heroDist(c, e) < 1.5 && inStencil(lane(e), h.x, h.y) && hurtHero(c, BERT.dmg, e.x, e.y, false, true)) { go(e, 'wait', BERT.wait); return }
         if (!there && ai.t > 0) return
         if (ai.twice) { ai.twice = false; warn(c, e, BERT.again); return }
         go(e, 'spent', BERT.spent)

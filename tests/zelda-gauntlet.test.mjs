@@ -341,6 +341,18 @@ describe('the boss gauntlet', () => {
     assert.equal(s.map.enemies.filter(e => e.id.startsWith('king.bat')).length, 2)
   })
 
+  it('nobody waits out BERT, WHISPER or LORD OVERDUB in a corner', () => {
+    for (const [kind, flags] of [['bert', []], ['whisper', []], ['overdub', []], ['overdub', ['under.overdub.two', 'under.overdub.two.said']], ['overdub', ['under.overdub.two', 'under.overdub.three']]]) {
+      for (const [x, y] of [[1.5, 2.5], [14.5, 2.5], [1.5, 10.4], [14.5, 10.4]]) {
+        const a = arena(kind, 7, 30)
+        for (const f of flags) a.s.flags[f] = true
+        Object.assign(a.s.hero, { x: a.room.x + x, y: a.room.y + y, safe: { x: a.room.x + x, y: a.room.y + y } })
+        play(kind, a, () => inp(), 60, new Set(), () => a.s.hero.hp < a.s.hero.maxHp)
+        assert.ok(a.s.hero.hp < a.s.hero.maxHp, `${kind} ${flags.at(-1) ?? ''}: a minute unharmed at ${x},${y}`)
+      }
+    }
+  })
+
   for (const [kind, { flag, states }] of Object.entries(BOSSES)) {
     it(`${kind}: hurts a hero who stands, falls to one who fights it as it asks, and is gold exactly while the blade bites`, () => {
       const seen = new Set()
