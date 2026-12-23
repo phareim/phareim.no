@@ -26,6 +26,22 @@ function hero(map, entry, items = []) {
   return s
 }
 
+describe('the ways in', () => {
+  it('sets nobody down inside a person or a wall', () => {
+    for (const map of ['paperwood', 'bindery', 'understory']) {
+      for (const id of Object.keys(Z.mapInfo(Z.WORLD, map).entries)) {
+        const free = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, y]) => {
+          const s = hero(map, id)
+          const at = { ...s.hero }
+          for (let k = 0; k < 20 && s.map.id === map; k++) { step(s, inp({ move: { x, y } })); if (s.mode === 'dialog') Object.assign(s, { dialog: null, mode: 'play' }) }
+          return s.map.id !== map || Math.hypot(s.hero.x - at.x, s.hero.y - at.y) > 0.5
+        })
+        assert.ok(free, `he can walk away from ${map} ${id}`)
+      }
+    }
+  })
+})
+
 describe('tape over a gap', () => {
   it('holds back every move the hero has while it is slack, and carries him while it is taut', () => {
     // The ground he can walk, as patches that no step connects.

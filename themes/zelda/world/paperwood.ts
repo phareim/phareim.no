@@ -119,15 +119,16 @@ export const PAPERWOOD: MapDef = {
     bindery: { x: 26.5, y: 27.5, dir: 'down' },
     window: { x: 48, y: 37.5, dir: 'up' },
     reel: { x: 70, y: 22.5, dir: 'down' },
-    heads: { x: 48, y: 52.5, dir: 'down' },
+    // (Clear of RECORD, who stands in the middle of the road.)
+    heads: { x: 51.5, y: 52.5, dir: 'up' },
     // Up again from the page's edge, and out of the hole in the north-west corner.
     spine: { x: 48, y: 49.5, dir: 'down' },
     tab: { x: 16.5, y: 3.5, dir: 'down' },
     // (Saves made here while this was a plain wood continue at these.)
-    camp: { x: 48, y: 52.5, dir: 'down' },
+    camp: { x: 51.5, y: 52.5, dir: 'up' },
     understory: { x: 48, y: 17.5, dir: 'down' },
   },
-  // Mossa's sign, on the first two ruled lines: as she left it three nights ago, rubber in hand, and as it stands after.
+  // Mossa's sign, on the first two ruled lines: as she left it the night the sun stuck, rubber in hand, and as it stands after.
   decals: [
     { x: 14, y: 8, text: 'DO NOT', tone: 'cream', scale: 3, when: { notFlag: 'pw.done' } },
     { x: 14, y: 8, text: 'DO NOT ERASE', tone: 'gold', scale: 3, when: { flag: 'pw.done' } },

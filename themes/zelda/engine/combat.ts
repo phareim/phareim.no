@@ -520,10 +520,10 @@ export function itemText(s: GameState, item: ItemId): string[] {
     // (Their marks have words of their own, `lines`: these are for one that has none.)
     case 'pencil': return ['(A PENCIL, SIX-SIDED. IT FITS A REEL.)']
     case 'page': return ['(A PAGE OF A CHRONICLE, WRITTEN IN THE GRAND MANNER.)']
-    case 'trackBoots': return ['(A STRIP OF TAPE, WOUND ON A TWIG. ON IT: FIVE PAIRS OF BOOTS, RUNNING. ONE PAIR IS VERY LARGE.)']
+    case 'trackBoots': return ['(TAPE, WOUND ON A TWIG. ON IT: A FEW PAIRS OF BOOTS, RUNNING, AND WINGS. BEHIND THEM, A HUNDRED.)']
     case 'trackEngine': return ['(A STRIP OF TAPE, FROM A GLOVE BOX. ON IT: A VAN, FLAT OUT, AND A MAN SAYING: TRUST ME.)']
     case 'trackSteel': return ['(A STRIP OF TAPE WITH A NICK IN IT. ON IT: TWO SWORDS. NEITHER OF THEM SOUNDS TIRED.)']
-    case 'trackVoice': return ['(ELEVEN SECONDS, VERY FAINT. A WOMAN, OUT OF BREATH: IS THAT ALL YOU HAVE?)']
+    case 'trackVoice': return ['(ELEVEN SECONDS, VERY FAINT. TWO SWORDS, AND A WOMAN OUT OF BREATH. SHE SAYS: AGAIN.)']
     case 'artHop': return ['YOU LEARNED HOP!', 'PRESS {B} TO HOP CLEAR OF A FOE, STILL FACING IT. NO BLOW REACHES YOU IN THE AIR.', 'PRESS {A} IN THE HOP AND YOU SPRING BACK IN WITH A CUT. THE CHAIN OF CUTS GOES ON THROUGH IT.', 'THE HOP SITS ON {B} WITH YOUR ITEMS: {CYCLE} SWAPS.']
   }
 }
