@@ -22,7 +22,7 @@
 import type { Enemy, Echo } from '../../types'
 import type { FoeBrain } from '../foeBrain'
 import type { Stencil, StencilShape } from '../stencils'
-import { hurtHero, type Ctx } from '../combat'
+import { hurtHero, spawnDrop, type Ctx } from '../combat'
 import { inStencil } from '../stencils'
 import { openDialog } from '../hero'
 import { cellRect } from '../map'
@@ -298,6 +298,8 @@ export const whisper: FoeBrain = {
   },
   fell(c, e) {
     delete e.mind
+    // Four hearts: what is left of the road is one door, and he is behind it.
+    for (let i = 0; i < 4; i++) spawnDrop(c, e.x - 0.9 + i * 0.6, e.y + (i % 3 ? 0.5 : 0), 'heart')
     openDialog(c, ['WHISPER: (SILENCE).', '(IT HAS WRITTEN IT DOWN CORRECTLY.)'], null)
   },
 }

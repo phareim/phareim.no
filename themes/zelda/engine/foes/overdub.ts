@@ -127,7 +127,7 @@ export function almaAt(e: Enemy, s: { map: { reel?: { t: number } | null } }) {
   return at && { ...at, walk: !!was && Math.hypot(at.x - was.x, at.y - was.y) > 0.02 }
 }
 /** Where Mossa comes in, how far, and where she stands with the iron after, at the edge of it. */
-export const MOSSA = { from: { x: 0.9, y: 6 }, iron: { x: 5.5, y: 5.6 }, at: { x: 3.6, y: 3.1 } }
+export const MOSSA = { from: { x: 0.9, y: 6 }, iron: { x: 5.5, y: 5.6 }, at: { x: 3.9, y: 2.1 } }
 /** The steps of her moment, and how long each takes (`record`). */
 export const IRON = { door: 0.9, walk: 2.1, stab: 0.5, shut: 0.55, turn: 0.55, snap: 0.9, back: 1 }
 
@@ -297,7 +297,7 @@ export const overdub: FoeBrain = {
     if (ai.mode === 'idle') {
       if (ai.t > 0) return
       // From where he had been brought to, the last time.
-      if (has(s, FLAG.three)) { e.hp = Math.min(e.hp, HP.three); begin.fury(e, LOOK); alma(c) } else if (has(s, FLAG.two)) { e.hp = Math.min(e.hp, HP.two); begin.duel(e); alma(c) } else { ai.phase = 1; ai.reels = 0; newReel(e, m) }
+      if (has(s, FLAG.three)) { e.hp = Math.min(e.hp, HP.three); begin.fury(e, LOOK); alma(c) } else if (has(s, FLAG.two)) { e.hp = Math.min(e.hp, HP.two); begin.duel(e); alma(c) } else { ai.phase = 1; ai.reels = 0; newReel(e, m); ai.next = LOOK }
     }
     ai.parry = Math.max(0, num(ai.parry) - dt)
     stepRacks(c, m, dt)
