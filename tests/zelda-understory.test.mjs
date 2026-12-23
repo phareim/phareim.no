@@ -259,6 +259,37 @@ describe('the Understory', () => {
     P.until(s, () => s.map.id === 'spine' && s.mode === 'play')
   })
 
+  it('owes whoever closed the game on the ending the whole of it, and leaves nobody behind in the room after', () => {
+    let s = hero('listen', ['pencil', 'trackBoots', 'trackEngine', 'trackSteel', 'trackVoice'])
+    for (const f of ['seen:paperwood', 'under.whisper', 'under.machine', 'deck.understory', 'under.overdub.met', 'under.overdub.two']) s.flags[f] = true
+    const into = () => {
+      go(s, LISTEN, 13, 5)
+      P.until(s, () => { P.step(s, P.inp({ move: { x: 1, y: 0 } })); return s.zoneIndex === 3 && s.mode === 'play' })
+    }
+    into()
+    P.frames(s, 60)
+    P.settle(s)
+    assert.ok(s.map.reel, 'her night goes round the room')
+    P.killCell(s)
+    P.until(s, () => s.mode === 'finale')
+    const save = Z.parseSave(JSON.parse(JSON.stringify(Z.toSave(s))))
+    const watch = () => { for (let k = 0; k < 20000 && s.mode === 'finale'; k++) P.step(s, P.inp({ aPress: k % 15 === 0, a: k % 15 === 0 })) }
+    watch()
+    assert.ok(s.flags['pw.done'] && !s.map.reel, 'she has gone home')
+
+    // The tab was closed on the first picture instead, and opened again.
+    s = Z.createGame(Z.WORLD, { save })
+    assert.ok(s.flags['under.overdub'] && !s.flags['pw.done'])
+    assert.match(Z.objective(s), /^HE IS DOWN/)
+    assert.match(Z.objective(Z.createGame(Z.WORLD, { save, at: Z.WORLD.start })), /^HE IS DOWN/, 'in town too')
+    s.hero.auto = null
+    into()
+    P.until(s, () => s.mode === 'finale')
+    watch()
+    assert.ok(s.flags['pw.done'])
+    assert.doesNotMatch(Z.objective(s), /^HE IS/)
+  })
+
   it('lets a hero in by the torn corner with nothing done, and out again below', () => {
     const s = hero('tab', [])
     assert.ok(s.flags['under.corner.seen'])

@@ -89,9 +89,13 @@ export function questHint(next: number, quiet = false): string {
 const WOOD_MAPS = new Set(['paperwood', 'bindery', 'spine', 'understory'])
 const TRACK_FLAGS = ['item:trackBoots', 'item:trackEngine', 'item:trackSteel', 'item:trackVoice']
 
+/** He has fallen and nobody has seen how it ended: the game was closed on the way through. Walking into THE MACHINE plays it. */
+const endingOwed = (flags: Readonly<Record<string, unknown>>) => !!flags['under.overdub'] && !flags['pw.done']
+
 /** What is left in the wood, for one who has walked into it; null once it is quiet. Where, never how, and none of it is asked of anybody: it is no milestone. */
 export function woodHint(flags: Readonly<Record<string, unknown>>): string | null {
   if (flags['pw.done'] || !flags['seen:paperwood']) return null
+  if (endingOwed(flags)) return 'HE IS DOWN. IT HAS GONE QUIET IN THE MACHINE, AT THE BOTTOM OF THE WOOD, AND SOMEBODY IS WAITING TO BE LET UP.'
   if (flags['under.machine']) return "HE IS UP. HE HAS EXCELLENT MANNERS, AND SOMEBODY ELSE'S FACE."
   if (!flags['item:pencil']) return 'SLACK TAPE EVERYWHERE, AND NOTHING TO WIND IT WITH. SOMEBODY DROPPED A PENCIL WHERE THE WRITING STOPS.'
   const have = TRACK_FLAGS.filter(f => flags[f]).length
@@ -192,12 +196,13 @@ export function reconcile(
 
 /**
  * The pause screen's QUEST line for a live game: the hint for the next step, and (blade in hand, the Paperwood not
- * walked into yet) where that lies, when both fit the box. In the wood, and once the quest is over, what is left in it.
+ * walked into yet) where that lies, when both fit the box. In the wood, and once the quest is over, what is left in it;
+ * wherever they are, when its ending is still to be seen.
  */
 export function objective(s: GameState): string {
   const flags = Object.keys(s.flags)
   const next = questNext(s.inv, flags, s.map.id)
-  const wood = next >= QUEST_STEPS || WOOD_MAPS.has(s.map.id) ? woodHint(s.flags) : null
+  const wood = next >= QUEST_STEPS || WOOD_MAPS.has(s.map.id) || endingOwed(s.flags) ? woodHint(s.flags) : null
   if (wood) return wood
   const hint = questHint(next, s.flags['pw.done'] === true)
   const away = s.inv.sword && next < QUEST_STEPS && !s.flags['seen:paperwood']

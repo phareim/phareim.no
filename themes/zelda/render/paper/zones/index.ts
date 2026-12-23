@@ -39,6 +39,10 @@ function lazyKeyFor(mapId: string, def: MapDef): LazyKey | null {
 
 const loadedLazy = new Map<LazyKey, ZonePropModule>()
 const pendingLazy = new Map<LazyKey, Promise<ZonePropModule>>()
+/** When a module's fetch last failed: it is not asked for every frame. */
+const failedAt = new Map<LazyKey, number>()
+/** Milliseconds between two tries at a zone that is missed on screen. */
+const AGAIN = 4000
 
 function loadLazyModule(key: LazyKey): Promise<ZonePropModule> {
   const existing = pendingLazy.get(key)
@@ -46,11 +50,37 @@ function loadLazyModule(key: LazyKey): Promise<ZonePropModule> {
   const promise = LAZY[key].load().then((mod) => {
     loadedLazy.set(key, mod)
     return mod
+  }, (err: unknown) => {
+    pendingLazy.delete(key)
+    failedAt.set(key, performance.now())
+    throw err
   })
-  // A fetch that failed may be tried again after a while.
-  promise.catch(() => setTimeout(() => pendingLazy.delete(key), 5000))
   pendingLazy.set(key, promise)
   return promise
+}
+
+/** Ask for a zone unless it is here, on its way, or has just failed. */
+function want(key: LazyKey): void {
+  if (pendingLazy.has(key) || performance.now() - (failedAt.get(key) ?? -AGAIN) < AGAIN) return
+  void loadLazyModule(key).catch((err: unknown) => console.warn(`[paper/zones] failed to lazy-load ${key}:`, err))
+}
+
+/** The maps that are bare without their zone: it holds the Understory's walls, and all of the wood's landmarks. The others miss only set pieces. */
+const HELD: readonly LazyKey[] = ['paperwood', 'understory']
+const heldKey = (mapId: string) => HELD.find(k => LAZY[k].maps.has(mapId))
+
+/** `View.scenery`: the zone a map is bare without, fetched; null when it is here or the map needs none. */
+export function sceneryFor(mapId: string): Promise<void> | null {
+  const key = heldKey(mapId)
+  return key && !loadedLazy.has(key) ? loadLazyModule(key).then(() => {}) : null
+}
+
+/** Is the zone a map is bare without here? 'coming' asks for it; 'missing': its last fetch failed. */
+export function sceneryState(mapId: string): 'here' | 'coming' | 'missing' {
+  const key = heldKey(mapId)
+  if (!key || loadedLazy.has(key)) return 'here'
+  want(key)
+  return pendingLazy.has(key) ? 'coming' : 'missing'
 }
 
 /** So close to a way in that its zone is worth fetching, tiles. */
@@ -65,7 +95,7 @@ export function foresee(world: World, s: GameState): void {
     if (Math.abs(w.x + w.w / 2 - s.hero.x) > NEAR || Math.abs(w.y + w.h / 2 - s.hero.y) > NEAR) continue
     // (The Spine is a side view and has no zone: what it leads down to has.)
     const to = w.to === 'spine' ? 'understory' : w.to
-    for (const key in LAZY) if (LAZY[key as LazyKey].maps.has(to) && !pendingLazy.has(key as LazyKey)) void loadLazyModule(key as LazyKey).catch(() => {})
+    for (const key in LAZY) if (LAZY[key as LazyKey].maps.has(to)) want(key as LazyKey)
   }
 }
 
@@ -100,23 +130,19 @@ export function buildZoneProps(
     return createZonePropRig(parent, world, state, atlas, getGroundY, [cached], sharedPool)
   }
 
-  // First visit: stream its zone decorator chunk and mount cleanly in-place!
+  // The zone's chunk is still to come: its set pieces are mounted in place when it is here, and asked for again until then.
   let disposed = false
   let inner: ZonePropRig | null = null
 
-  void loadLazyModule(lazyKey)
-    .then((mod) => {
-      if (disposed) return
-      inner = createZonePropRig(parent, world, state, atlas, getGroundY, [mod], sharedPool)
-    })
-    .catch((err) => {
-      console.warn(`[paper/zones] failed to lazy-load ${lazyKey}:`, err)
-    })
-
   return {
     update(u, lights, focusX, focusZ, viewW, viewH): void {
-      if (inner) inner.update(u, lights, focusX, focusZ, viewW, viewH)
+      if (disposed) return
+      const mod = inner ? null : loadedLazy.get(lazyKey)
+      if (mod) inner = createZonePropRig(parent, world, u.s, atlas, getGroundY, [mod], sharedPool)
+      else if (!inner) want(lazyKey)
+      inner?.update(u, lights, focusX, focusZ, viewW, viewH)
     },
+    busy: () => !!inner?.busy?.(),
     dispose(): void {
       disposed = true
       if (inner) {

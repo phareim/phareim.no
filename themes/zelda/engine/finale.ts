@@ -8,6 +8,7 @@
 import type { FinaleStep, Input } from '../types'
 import { TALK_REST } from '../types'
 import type { Ctx } from './combat'
+import { stopReel } from './ghosts'
 import { condMet, has, setFlag } from './map'
 
 /** A picture stands this long before its first line (or before A may pass one without lines). */
@@ -68,6 +69,8 @@ export function stepFinale(c: Ctx, dt: number, inp: Input, type: (c: Ctx, dt: nu
   s.finale = null
   s.mode = 'play'
   setFlag(s, f.set)
+  // (Whoever was seen fighting in this room has gone up with the last picture.)
+  stopReel(c)
   s.hero.talkRest = TALK_REST
   s.hero.invuln = Math.max(s.hero.invuln, 1)
 }

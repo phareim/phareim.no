@@ -111,12 +111,6 @@ function hand(p: Plate, x: number, y: number, a: number, claw: boolean) {
   for (const d of [-0.7, -0.15, 0.4]) p.line(x + Math.cos(a + d) * 2, y + Math.sin(a + d) * 2, x + Math.cos(a + d) * 6, y + Math.sin(a + d) * 6, WHITE)
 }
 
-/** Where a pose has his near hand and which way his sword goes, from his feet, px (what else is drawn by it). */
-export function handOf(pose: OverdubPose): { x: number; y: number; a: number | null } {
-  const q = POSES[pose]
-  return { x: (q.lean ?? 0) + 3 + q.near[1][0], y: -(25 - (q.low ?? 0)) - 19 + q.near[1][1], a: q.sword ?? null }
-}
-
 export function cutOverdub(p: Plate, pose: OverdubPose) {
   const q = POSES[pose]
   const lean = q.lean ?? 0

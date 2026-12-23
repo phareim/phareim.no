@@ -69,14 +69,8 @@ export function reelAt(track: GhostTrack, t: number, loop: number): Ghost {
 
 /** Start the room's past: `tracks` in map tiles, over and over every `loop` seconds. A reel already running is replaced. */
 export function startReel(c: Ctx, tracks: GhostTrack[], loop = 11) { c.s.map.reel = { t: 0, loop, tracks } }
+/** Nobody is seen there any more: the fight is over and told. */
 export function stopReel(c: Ctx) { c.s.map.reel = null }
-
-/** One ghost of the running reel as it stands now, whichever side is up (a fight asks where the past is). */
-export function reelGhost(s: GameState, id: string): Ghost | null {
-  const r = s.map.reel
-  const t = r?.tracks.find(x => x.id === id)
-  return r && t ? reelAt(t, r.t, r.loop) : null
-}
 
 export function stepReel(c: Ctx, dt: number) {
   const r = c.s.map.reel

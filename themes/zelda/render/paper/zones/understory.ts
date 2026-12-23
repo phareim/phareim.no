@@ -14,6 +14,8 @@ import { edgeMaterial, HERO, RoomStage } from './under/stage'
 
 /** The page opening, a height a beat. */
 const POP = [0.06, 0.42, 0.86, 1.07, 0.97, 1]
+/** How long a frame of an arrival's dark may build. */
+const DARK_MS = 14
 
 interface Built { stage: RoomStage; key: string; pop: number; up: boolean; /** What is still to be put up in it, on the next beat. */ rest: (() => void) | null }
 
@@ -52,6 +54,8 @@ export const understoryZone: ZonePropModule = {
       return { stage, key, pop: 0, up: false, rest }
     }
 
+    let whole = false
+    ctx.addBusy(() => !whole)
     let version = -1
     let flags = -1
     ctx.addAnimator((u) => {
@@ -65,6 +69,10 @@ export const understoryZone: ZonePropModule = {
       version = s.map.version
       flags = s.flagsVersion ?? 0
       let work = false
+      // In the dark of an arrival there is no beat to keep: as much as a frame has room for, and nothing opens yet.
+      const t0 = u.dark ? performance.now() : 0
+      const full = () => work && !(u.dark && performance.now() - t0 < DARK_MS)
+      whole = true
       for (const i of [here, ...rooms.keys()]) {
         const x = i % nx
         const y = Math.floor(i / nx)
@@ -76,21 +84,23 @@ export const understoryZone: ZonePropModule = {
         }
         if (!r || stale) {
           const key = keyOf(i, s)
-          if (r?.key !== key && (!work || i === here || r)) {
+          if (r?.key !== key && (!full() || i === here || r)) {
             const old = r
             rooms[i] = r = make(i, s, key)
             if (old) { r.rest!(); r.rest = null; r.pop = old.pop; r.up = old.up; old.stage.dispose() }
             work = true
           }
         }
-        if (!r) continue
+        if (!r) { whole = false; continue }
         // The room he is in, or one that has changed before his eyes, is whole at once; a room next door in two beats.
         if (r.rest) {
-          if (work && i !== here) continue
+          if (full() && i !== here) { whole = false; continue }
           r.rest()
           r.rest = null
           work = true
         }
+        // (Shown to the machine, which has its own first look at everything to take, and to nobody else.)
+        if (u.dark) { r.pop = 0; r.stage.set.scale.y = 1; r.stage.set.visible = true; continue }
         // A picture south of the hero's room would stand between him and the eye.
         const up = y <= cy
         if (up !== r.up) { r.up = up; if (up) r.pop = 0 }

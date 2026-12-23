@@ -27,8 +27,7 @@
  */
 
 import type { PaperSound, TrackId } from './types'
-import { getRadioEngine } from '../radio/engine'
-import { MUTE_KEY as RADIO_MUTE_KEY } from '../radio/catalog'
+import { holdSiteRadio, releaseSiteRadio } from './radioHold'
 
 export type SfxName =
   | 'sword' | 'spin' | 'charge' | 'hit' | 'kill' | 'clank' | 'hurt' | 'shock' | 'die' | 'cut'
@@ -76,8 +75,6 @@ export interface ZeldaAudio {
   setMuted(muted: boolean): void
   /** Which sound chip plays: '8-bit' (the default) or '16-bit'. The songs are the same; a playing track crossfades, it does not start over. */
   setFlavor(flavor: AudioFlavor): void
-  /** Silence the site radio now, before any track plays (the portal on arrival). Released by dispose. */
-  holdRadio(): void
   dispose(): void
 }
 
@@ -1783,7 +1780,6 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
   /** Echoes of players that have gone, still ringing out. */
   let ringing: Array<{ until: number; off(): void }> = []
   let muted = readMuted()
-  let radioParked = false
   let lastText = 0
   let glyphI = 0
   let lastGlyph = 0
@@ -1887,23 +1883,9 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
 
   // ---- radio --------------------------------------------------------------
 
-  function parkRadio(): void {
-    if (radioParked || host) return
-    try {
-      getRadioEngine().hold(true)
-      radioParked = true
-    } catch { /* no radio */ }
-  }
-
-  function unparkRadio(): void {
-    if (!radioParked) return
-    radioParked = false
-    try {
-      const r = getRadioEngine()
-      r.hold(false)
-      if (r.playing && localStorage.getItem(RADIO_MUTE_KEY) !== '1') r.suspend(false)
-    } catch { /* ignore */ }
-  }
+  // (The lab's engine has none.)
+  const parkRadio = () => { if (!host) holdSiteRadio() }
+  const unparkRadio = () => { if (!host) releaseSiteRadio() }
 
   // ---- music voices -----------------------------------------------------------
 
@@ -3796,7 +3778,6 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       ensureTimer()
     },
 
-
     parts(on) { heard = new Set(on) },
 
     far(f) {
@@ -3895,10 +3876,6 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
         else verbTimer = setTimeout(dropUnused, XFADE * 1000 + 400)
         warm16(current?.id ?? null)
       } catch { /* context closed */ }
-    },
-
-    holdRadio() {
-      parkRadio()
     },
 
     tick,

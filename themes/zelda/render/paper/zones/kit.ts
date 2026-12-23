@@ -662,6 +662,7 @@ export function createZonePropRig(
 
   const disposables: Array<{ dispose(): void }> = []
   const animators: ZoneAnimator[] = []
+  const busy: Array<() => boolean> = []
   const zoneLights: ZoneLightDef[] = []
   // Pre-allocated Light objects so `update()` performs zero per-frame allocations!
   const lightPool: Light[] = []
@@ -753,6 +754,9 @@ export function createZonePropRig(
     },
     addAnimator(fn: ZoneAnimator): void {
       animators.push(fn)
+    },
+    addBusy(fn: () => boolean): void {
+      busy.push(fn)
     },
     addLight(light: ZoneLightDef): void {
       zoneLights.push(light)
@@ -1384,6 +1388,7 @@ export function createZonePropRig(
   }
 
   let hasAnimatedOnce = false
+  let wasDark = false
   let lastStopTime = -1
   let lastSideMix = -1
 
@@ -1391,12 +1396,14 @@ export function createZonePropRig(
     update(u, lights, focusX, focusZ, viewW, viewH): void {
       const animNeed =
         !hasAnimatedOnce ||
+        u.dark || wasDark ||
         u.stopTime !== lastStopTime ||
         Math.abs(u.sideMix - lastSideMix) > 1e-3 ||
         u.degauss > 1e-3
 
       if (animNeed && animators.length > 0) {
         hasAnimatedOnce = true
+        wasDark = u.dark
         lastStopTime = u.stopTime
         lastSideMix = u.sideMix
         for (let i = 0; i < animators.length; i++) {
@@ -1437,6 +1444,7 @@ export function createZonePropRig(
         }
       }
     },
+    busy: () => busy.some(f => f()),
     dispose(): void {
       parent.remove(zoneGroup)
       for (let i = 0; i < disposables.length; i++) {

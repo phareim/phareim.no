@@ -31,7 +31,7 @@ export { puzzleInfo, phys, weightOn, startRoll, SLIDE_SPEED, ROLL_SPEED } from '
 export { puzzleKits, solveKit, solveGrid, stampKit, type PuzzleKit, type KitSolution, type KitMove } from './puzzles/kits'
 // Tape as ground, Side B's people, a fight's past on a clock, its story beats, and the ending that is played.
 export { layFloor, winding, NO_PENCIL, TIGHT } from './tapes'
-export { ghostsOn, deckPlays, startReel, stopReel, reelAt, reelGhost, noteTurned, TURNED, TURN_HINT } from './ghosts'
+export { ghostsOn, deckPlays, startReel, stopReel, reelAt, noteTurned, TURNED, TURN_HINT } from './ghosts'
 export { beat, told, BREATH } from './beats'
 export { startFinale, FINALE_IN, FINALE_HOLD, FINALE_WAIT } from './finale'
 export { decalsShown, tapeTaut, TAPE, type PostAt } from './map'

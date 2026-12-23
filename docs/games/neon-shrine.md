@@ -59,8 +59,9 @@ downloads no dungeon.
 - *What else comes with them.* `dungeonChunk.ts` also adds how their foes
   behave (`addBrains`, `engine/foes/`) and are drawn (`addFoePics`, `render/foes/`),
   their folk (`addFolkPics`, `render/folk/`), a side map's scenery
-  (`addSideScenes`, `render/scenes/`) and the ending's pictures
-  (`setFinalePainter`, `render/finale.ts`).
+  (`addSideScenes`, `render/scenes/`), the inks of their looks (`addLooks`,
+  `render/looks/`) and the ending's pictures (`setFinalePainter`,
+  `render/finale.ts`).
 - *Pictures.* A dungeon's sprite rows (its bosses and props) come with the maps:
   `render/spritesDungeons.ts` is the one place they are spread, and the chunk's
   module, `dungeonChunk.ts`, adds them to the table (`addSprites`,
@@ -90,8 +91,24 @@ downloads no dungeon.
   then sets the hero on the nearest open tile beside the door, runs the second
   half of the fade, skips the land's first words and says THE DOOR WON'T OPEN.
   TRY AGAIN. (CHECK THE CONNECTION. offline). The save never named the map.
-  When Nuxt has seen a newer build (`app:manifest:update`), a failed door
-  saves and reloads the page instead, once per build and never offline.
+  A door that fails because the tab is older than the site saves and reloads
+  the page instead, once per build and never offline: Nuxt looks for a newer
+  build once an hour (`app:manifest:update`), and a fetch that fails asks for
+  itself (`goneStale` in `Zelda.vue`, `/_nuxt/builds/latest.json`).
+- *The scenery is held for too.* A look may leave its walls to its zone
+  (`Look.zone`), and the zones are chunks of their own (`paper/zones/`), so a
+  door into the Paperwood, the Bindery or the Understory also waits for theirs
+  (`View.scenery`, `GameState.warp.hold`), with the same limit and the same
+  line. A reload inside one waits for it in the dark of a visit's start
+  (`View.ready`). Where it has failed all the same, the walls are the engine's
+  plain ones, and the zone is asked for again every 4 s until it mounts.
+- *The light waits for the picture.* Past the swap the warp stays at full dark
+  until the new map has been drawn once and what is round the hero stands
+  (`View.built`, `ZoneBuildContext.addBusy`; at most `BUILD_S`, 2.5 s): a map's
+  first frame is its longest, the Understory's rooms are built a slice a frame,
+  and none of it is seen. (Slow machine, software WebGL, first entry: the wood's
+  one frame of 0.9 s after the light and the Understory's row of 0.1 to 0.5 s
+  ones are gone from play; the dark is up to 0.8 s longer there.)
 - *A reload inside a dungeon.* `awayMap` answers true for an id nobody knows
   while the chunk is pending, and `rescueSave` keeps such a map's explored
   tiles (an id `World.rescue` knows is gone, and is dropped as ever).

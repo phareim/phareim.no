@@ -1315,7 +1315,7 @@ export interface GameState {
    * instead of changing map; with `at` it lands on that spot (a drop through
    * a hole) instead of an entry.
    */
-  warp: null | { t: number; to: string; entry: string; swapped: boolean; exit?: { id: string; to: ExitTarget }; at?: Vec; drop?: boolean; edge?: boolean; aborted?: string }
+  warp: null | { t: number; to: string; entry: string; swapped: boolean; exit?: { id: string; to: ExitTarget }; at?: Vec; drop?: boolean; edge?: boolean; aborted?: string; /** The shell is not ready to show where it leads: it stands at full dark (`dungeonLoad.ts` `holdStep`). */ hold?: boolean }
   dialog: Dialog | null
   get: null | { item: ItemId; t: number; text: string[] }
   dying: null | { t: number }

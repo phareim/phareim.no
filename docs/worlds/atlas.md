@@ -50,5 +50,5 @@ ground over them is healed, and their entries still stand for old saves.
 
 Off the grid, all in the same chunk as the wood: THE BINDERY (`bindery`, one room), THE SPINE (`spine`, a side map, down
 from the Heads) and THE UNDERSTORY (`understory`, twelve rooms), which the Spine and the hole in the wood's north-west
-corner lead into. [`paperwood.md`](paperwood.md) is the design. The three are shells yet: walkable, every door leading
-somewhere, their real rooms to come.
+corner lead into. [`paperwood.md`](paperwood.md) is the design. All three are finished: their rooms, three bosses and
+the ending. `tests/zelda-paperwood.test.mjs` and `tests/zelda-understory.test.mjs` play them through.
