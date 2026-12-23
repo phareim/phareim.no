@@ -29,7 +29,7 @@ Design and the reasoning behind the layout: `themes/portal/DESIGN.md`.
 | File | Job |
 |---|---|
 | `themes/zelda/world/overworld.ts` | The overworld, 104×48. The town is columns 0–39 (`TOWN_W`): house and name (cols 12–22, door `p` at 17,7), the Library beside it (cols 24–30, door `Ł` at 27,7), arcade, fountain, the NEW LOOK stall east of it (where the hero's hair, clothes and colours are changed: `docs/games/neon-shrine.md` → "The hero's look"), the KODING KATA stand east of the Library ("The Koding Kata stand" below), newsstand, signpost, pier (a retired ferryman sits at its end), the beach east of it (two DJ booths, a bonfire and the people round it, tiki torches), the kid and the cat, the coast road east, the thicket and warp west into the Wildwood. East of the town the old coast, with one gate on foot out of it, north of Whisper Woods into the Paperwood (`docs/worlds/atlas.md`) |
-| `themes/zelda/world/town.ts` | The arcade, 17×11 (fifteen cabinets: ten games and five that leave the site, Adventure for `adventure.phareim.no`, Eventyrland's open instance, Pizza Rescue for `fighter.phareim.no`, Solo Rescue for `nova.phareim.no`, Vector Horizon for `space.phareim.no` and Etene for `game.phareim.no`; the board, HANGAR door, prize counter and vendor, the robot, the HIGH SCORES sign, a chest), the VIP hall, 17×11 (Mini World, Lag Din Figur, Eventyrland and Supermusene, a bar with its bartender, a mirror ball, a sign), Petter's house, 15×10 (LinkedIn, GitHub and Bluesky terminals, the red NEW GAME machine, the login console, no email on purpose, Petter at his desk), and the Library, 17×11 (`ambient: 'library'`, bookshelves, sofas, rugs, and four stations: `primer`, `draw`, `carmen` and `dyrewow`; 8-bit die-cut standee drawing in `render/library.ts` and `render/sketchbook.ts` + 3D paper/CRT set-pieces in `render/paper/zones/townCoast.ts`) |
+| `themes/zelda/world/town.ts` | The arcade, 17×11 (fifteen cabinets: ten games and five that leave the site, Adventure for `adventure.phareim.no`, Eventyrland's open instance, Pizza Rescue for `fighter.phareim.no`, Solo Rescue for `nova.phareim.no`, Vector Horizon for `space.phareim.no` and Etene for `game.phareim.no`; the board, HANGAR door, prize counter and vendor, the robot, the HIGH SCORES sign, a chest), the VIP hall, 17×11 (Mini World, Lag Din Figur, Eventyrland and Supermusene, a bar with its bartender, a mirror ball, a sign), Petter's house, 15×10 (LinkedIn, GitHub and Bluesky terminals, the red NEW GAME machine, the login console, no email on purpose, Petter at his desk), and the Library, 17×11 (`ambient: 'library'`, bookshelves, sofas, rugs, and four stations: `primer`, `draw`, `carmen` and `dyrewow`; 8-bit die-cut standee drawing in `render/library.ts` and `render/sketchbook.ts`; its windows in `render/paper/zones/rooms.ts`) |
 | `themes/zelda/engine/map.ts` | `setSession`: the shell's word on the login; the rope tiles follow it |
 | `themes/zelda/world/index.ts` | `WORLD` (the one world), `worldExits()`, `worldStartingAt()` |
 | `themes/zelda/Zelda.vue` | The shell: loop, input, touch deck, audio, saves, pause menu, exits, the way back, the account panel |
@@ -192,7 +192,7 @@ once the King is beaten) and stools in front. It is a dim club, not
 daylight: `MapDef.ambient` sets the light map's base colour, and
 `MapDef.props` add a mirror ball (`discoball`, four coloured spots circling
 the dance floor rug) and neon glows (`glow`, radius in `w`); the neon
-lettering VIP LOUNGE and BAR are decals. Eventyrland's cabinet has its own
+signs VIP LOUNGE and BAR stand on the back wall (`render/paper/zones/rooms.ts`). Eventyrland's cabinet has its own
 marquee and screen (`CABS.eventyrland` and `drawScreen` in `render/exits.ts`).
 
 **Supermusene's cabinet** (2026-10-21). The fourth on the VIP hall's back wall
@@ -314,8 +314,8 @@ installed app on `/?frame=primer`, `/?frame=draw`, `/?frame=carmen` and `/?frame
   walking around it (`https://dyrewow.phareim.no/?from=phareim`).
 
 The 8-bit drawings and animations live in `themes/zelda/render/library.ts`,
-the sketchbook's in `render/sketchbook.ts` (staged as die-cut 3D paper standees alongside the craft-paper book towers,
-microfiche CRT reader and tissue lamps in `render/paper/zones/townCoast.ts`;
+the sketchbook's in `render/sketchbook.ts` (staged as die-cut paper standees; the room's windows are in
+`render/paper/zones/rooms.ts`;
 the retired isometric `render/iso/libraryProps.ts` is archived on
 `origin/parked/classic-and-iso-views`).
 

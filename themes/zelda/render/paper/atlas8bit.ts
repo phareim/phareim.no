@@ -495,6 +495,8 @@ export interface PaperMapAtlas {
   readonly cutouts: TileCutoutInstance[]
   readonly viewBlocks: ReadonlyArray<ViewBlockCell>
   isExitTile(col: number, row: number): boolean
+  /** Is there lettering on this tile? */
+  writtenOn(col: number, row: number): boolean
   isExtrudedBuildingCell(col: number, row: number): boolean
   getGroundElevation(tileX: number, tileY: number): number
   update(
@@ -896,7 +898,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         }
         if (kind === 'dungeon') {
           const flick = reduced ? 1 : 0.85 + 0.15 * Math.sin(time * 9 + tx * 3.1 + ty)
-          return `tD:${Math.round(flick)}`
+          return `tD:${Math.round((flick - 0.7) * 6)}:${reduced ? 0 : Math.round(Math.sin(time * 5 + tx * 1.7) * 0.8)}`
         }
         return 'tI:0'
       }
@@ -1138,7 +1140,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         if (!isLive) {
           let key: string
           if (RUN_TILES.has(t)) {
-            key = `${t}:${flushLeft ? 1 : 0}:${flushRight ? 1 : 0}:${t === '[' || t === 'q' ? (x + y) & 3 : 0}`
+            key = `${t}:${flushLeft ? 1 : 0}:${flushRight ? 1 : 0}:${t === '[' || t === 'q' ? (x + y) & 3 : look === 'lab' && t === 'n' ? (x + y * 3) & 3 : 0}`
           } else if (t === 'Y') {
             key = `Y:${hash2(x, y, 61) > 0.5 ? 1 : 0}`
           } else if (t === 'S' && map.id === 'arcade') {
@@ -1330,7 +1332,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     }
 
     if (forceDecalLightOnly) {
-      drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
+      drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night)
       return false
     }
 
@@ -1391,9 +1393,9 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
           }
           groundCtx.clip()
           groundCtx.translate(cx, cy)
-          drawLiveTiles(groundCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
+          drawLiveTiles(groundCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night)
         } else {
-          drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
+          drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night)
         }
         groundCtx.restore()
         if (oldRect) {
@@ -1409,12 +1411,12 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       } else if (oldRect) {
         uploadSubRect(renderer, groundCanvas, groundTexture, oldRect.x, oldRect.y, oldRect.w, oldRect.h)
         prevGroundDirtyRect = null
-        drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
+        drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night)
       }
       anyUpload = true
     } else {
       // Pure idle / static ground fast path: ZERO groundCanvas writes, ZERO GPU uploads!
-      drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night, 'flat', true)
+      drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night)
     }
 
     // --- Live Architecture (`M`/`X`): 4 Hz fingerprinted + 16×16 dirty-rect sub-uploads ---
@@ -1448,7 +1450,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         archCtx.clip()
         archCtx.translate(cx, cy)
         scratchLights.length = 0
-        drawLiveTiles(archCtx, world, state, cx, cy, vw, vh, time, scratchLights, reduced, night, 'flat', true)
+        drawLiveTiles(archCtx, world, state, cx, cy, vw, vh, time, scratchLights, reduced, night)
         archCtx.restore()
 
         for (let i = 0; i < visibleLiveArchCoords.length; i += 2) {
@@ -1602,6 +1604,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       if (col < 0 || row < 0 || col >= cols || row >= rows) return false
       return ownExits.has(row * cols + col)
     },
+    writtenOn: (col, row) => decalMetas.some(d => col >= d.tx0 && col <= d.tx1 && row >= d.ty0 && row <= d.ty1),
     isExtrudedBuildingCell(col: number, row: number): boolean {
       if (col < 0 || row < 0 || col >= cols || row >= rows) return false
       return buildingMask[row * cols + col] === 1

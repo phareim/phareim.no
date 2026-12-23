@@ -69,6 +69,7 @@ export const CAVE: MapDef = {
   id: 'cave',
   name: 'LAKESIDE CAVE',
   kind: 'interior',
+  look: 'cave',
   track: 'indoor',
   cells: { '0,0': { dark: true } },
   rows: [

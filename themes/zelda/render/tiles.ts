@@ -6,6 +6,7 @@
  * per frame by `drawLiveTiles`. Look: an 80s neon night — teal-indigo
  * grass, rose paths, teal canopies with magenta rim light, violet stone.
  */
+import { brazier, counterFront, floorLamp, pillarIn, tapeMachine } from './props'
 import type { MapKind, MapState, TileChar, ViewSide, World } from '../types'
 import { TILE } from '../types'
 import { cellIndex, crystalAt, has, mapInfo, raised } from '../engine/index'
@@ -431,7 +432,8 @@ function cliff(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx: num
       if (open(at(1, 0))) { r(g, OW.rockD, px + T - 2, py, 1, T); r(g, OW.rockDD, px + T - 1, py, 1, T) }
     }
   } else if (kind === 'dungeon') {
-    if (open(below) && below !== 'L' && below !== 'K') {
+    // (A cracked one shows its face whichever way it looks: the paper stage folds the tile down on every side.)
+    if (t === '%' || (open(below) && below !== 'L' && below !== 'K')) {
       r(g, DG.face, px, py, T, T)
       for (let row = 0; row < 4; row++) {
         const off = row % 2 ? 4 : 0
@@ -461,10 +463,13 @@ function cliff(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx: num
     }
   } else {
     if (open(below)) {
+      // Paper in stripes with a sprig in every other one, a rail over it and boards under it, the light along their edge.
       r(g, IN.wallL, px, py, T, T)
-      for (let i = 0; i < T; i += 4) r(g, IN.wall, px + i, py + 2, 1, T - 4)
-      r(g, IN.trim, px, py + T - 3, T, 1)
-      r(g, IN.wall, px, py + T - 2, T, 2)
+      for (let x = 0; x < T; x++) for (let y = 3; y < 10; y++) if (x % 8 < 4 ? (x + y) % 2 === 0 && y > 6 : x % 8 === 4 || (x % 8 === 6 && y % 4 === (x < 8 ? 1 : 3))) r(g, IN.wall, px + x, py + y)
+      r(g, IN.wall, px, py + 1, T, 1)
+      r(g, IN.trim, px, py + 10, T, 1)
+      r(g, IN.wall, px, py + 11, T, 5)
+      for (let x = 1; x < T; x += 4) { r(g, IN.wallL, px + x, py + 12, 2, 2) }
     } else {
       r(g, IN.wall, px, py, T, T)
       if (open(at(-1, 0))) r(g, IN.wallL, px, py, 1, T)
@@ -576,22 +581,18 @@ function stairs(kind: MapKind, g: G, px: number, py: number) {
 }
 
 function pillar(kind: MapKind, g: G, px: number, py: number) {
+  if (kind !== 'overworld') return pillarIn(g, px, py, DG)
   r(g, 'rgba(0,0,0,0.35)', px + 2, py + 12, 13, 4)
-  const L = kind === 'overworld' ? OW.stoneL : DG.faceL
-  const M = kind === 'overworld' ? OW.stone : DG.face
-  const D = kind === 'overworld' ? OW.stoneD : DG.faceD
+  const L = OW.stoneL
+  const M = OW.stone
+  const D = OW.stoneD
   r(g, D, px + 2, py + 1, 12, 15)
   r(g, M, px + 3, py + 1, 9, 14)
   r(g, L, px + 3, py + 1, 2, 14)
   r(g, L, px + 2, py, 12, 2)
   r(g, D, px + 2, py + 13, 12, 3)
-  if (kind !== 'overworld') {
-    r(g, '#ff2fa0', px + 3, py + 6, 10, 1)
-  } else {
-    // Plain stone outdoors: a carved stone bevel instead of neon.
-    r(g, '#7d739e', px + 3, py + 5, 9, 1)
-    r(g, D, px + 3, py + 6, 9, 1)
-  }
+  r(g, '#7d739e', px + 3, py + 5, 9, 1)
+  r(g, D, px + 3, py + 6, 9, 1)
 }
 
 function sign(g: G, px: number, py: number, kind: MapKind, marquee: boolean) {
@@ -677,27 +678,12 @@ function tikiPost(g: G, px: number, py: number) {
 }
 
 function lampPost(g: G, px: number, py: number, kind: MapKind) {
-  if (kind === 'dungeon') {
-    // Brazier bowl; the flame is live
-    r(g, 'rgba(0,0,0,0.35)', px + 3, py + 12, 11, 4)
-    r(g, DG.faceD, px + 4, py + 9, 8, 6)
-    r(g, DG.faceL, px + 3, py + 8, 10, 2)
-    r(g, DG.face, px + 6, py + 11, 4, 4)
-    return
-  }
+  if (kind === 'dungeon') return brazier(g, px, py, DG)
+  if (kind === 'interior') return floorLamp(g, px, py)
   r(g, 'rgba(0,0,0,0.3)', px + 5, py + 13, 7, 3)
   r(g, '#140a22', px + 7, py + 5, 2, 10)
   r(g, '#3a2a5a', px + 7, py + 5, 1, 10)
   r(g, '#140a22', px + 5, py + 14, 6, 2)
-}
-
-function counter(g: G, px: number, py: number, at: At) {
-  r(g, IN.wall, px, py + 4, T, 12)
-  r(g, '#6e3d4e', px, py + 2, T, 5)
-  r(g, '#8e5566', px, py + 2, T, 1)
-  r(g, '#2a1426', px, py + 7, T, 1)
-  if (at(-1, 0) !== 'n') r(g, '#2a1426', px, py + 2, 1, 14)
-  if (at(1, 0) !== 'n') r(g, '#2a1426', px + T - 1, py + 2, 1, 14)
 }
 
 /** The bar's back shelf: two planks of bottles in every colour of the room. */
@@ -717,18 +703,6 @@ function backBar(g: G, px: number, py: number, tx: number, ty: number) {
     r(g, '#8e5566', px, py + plank, T, 1)
   }
   r(g, '#2a1426', px, py + 15, T, 1)
-}
-
-function machine(kind: MapKind, g: G, px: number, py: number) {
-  if (kind !== 'interior') return
-  // Arcade cabinet
-  r(g, '#0b0616', px + 1, py, 14, 16)
-  r(g, '#3b2b62', px + 2, py + 1, 12, 15)
-  r(g, '#12081e', px + 3, py + 3, 10, 7)
-  r(g, '#ff2fa0', px + 2, py + 1, 12, 1)
-  r(g, '#271c46', px + 2, py + 11, 12, 3)
-  r(g, '#ff3b5c', px + 5, py + 12, 2, 1)
-  r(g, '#2ff3ff', px + 9, py + 12, 2, 1)
 }
 
 function lockedDoor(g: G, px: number, py: number, big: boolean) {
@@ -796,12 +770,12 @@ function paintObject(kind: MapKind, g: G, t: TileChar, px: number, py: number, t
     case '¤': velvetRope(g, px, py, at); break
     case 'H': case 'M':
       if (kind === 'overworld') building(g, t, px, py, tx, ty, at, bare)
-      else machine(kind, g, px, py)
+      else if (kind === 'interior') tapeMachine(g, px, py)
       break
     case 'D': if (kind === 'overworld' && isBuilding(at(0, -1))) doorway(kind, g, px, py, at); else if (kind !== 'overworld') doorway(kind, g, px, py, at); break
     case '>': stairs(kind, g, px, py); break
     case 'I': pillar(kind, g, px, py); break
-    case 'n': counter(g, px, py, at); break
+    case 'n': counterFront(g, px, py, at); break
     case 'q': backBar(g, px, py, tx, ty); break
     case 'L': lockedDoor(g, px, py, false); break
     case 'K': lockedDoor(g, px, py, true); break
@@ -970,7 +944,7 @@ function viewBlockArt(shape: BlockShape, up: boolean, face: ViewSide): HTMLCanva
  * `face`: which picture the view blocks are drawn for (`viewBlocks.ts`): 'iso' once the isometric view is past the
  * half of its turn. A view that stands the up ones as upright cards and lays the down ones flat names the two apart.
  */
-export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: number, vw: number, vh: number, time: number, lights: Light[], reduced: boolean, night = 0, face: ViewSide | { up: ViewSide; down: ViewSide } = 'flat', eight = false) {
+export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: number, vw: number, vh: number, time: number, lights: Light[], reduced: boolean, night = 0, face: ViewSide | { up: ViewSide; down: ViewSide } = 'flat', alone = false) {
   const m = s.map
   const info = mapInfo(world, m.id)
   const kind = info.def.kind
@@ -979,7 +953,6 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
   const x1 = Math.min(m.w - 1, Math.floor((cx + vw) / T) + 1)
   const y1 = Math.min(m.h - 1, Math.floor((cy + vh) / T) + 1)
   const tm = reduced ? 0 : time
-  void eight
   dress(info.def.look)
   const own = exitTiles(world, m.id)
   const cover = decalCover(info.def, m.w)
@@ -987,6 +960,8 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
   for (let ty = y0; ty <= y1; ty++) {
     for (let tx = x0; tx <= x1; tx++) {
       const t = m.tiles[ty * m.w + tx]!
+      // `alone`: the tile at (cx, cy) and no neighbour's overhang (a desk is two tiles of one picture).
+      if (alone && (ty * T !== cy || (tx * T !== cx && t !== 'w'))) continue
       const px = tx * T - cx
       const py = ty * T - cy
       const wx = tx + 0.5
@@ -1024,9 +999,9 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
             break
           }
           if (kind === 'dungeon') {
-            g.fillStyle = col; g.fillRect(px + 6, py + 4 - Math.round(flick), 4, 5)
-            g.fillStyle = '#ffd0f0'; g.fillRect(px + 7, py + 6, 2, 3)
-          } else {
+            brazier(g, px, py, DG, { col, tall: reduced ? 1 : Math.round((flick - 0.7) * 6), lean: reduced ? 0 : Math.round(Math.sin(time * 5 + tx * 1.7) * 0.8) })
+          } else if (kind === 'interior') floorLamp(g, px, py, col)
+          else {
             g.fillStyle = '#140a22'; g.fillRect(px + 4, py, 8, 6)
             g.fillStyle = col; g.fillRect(px + 5, py + 1, 6, 4)
             g.fillStyle = '#ffffff'; g.fillRect(px + 6, py + 2, 4, 2)

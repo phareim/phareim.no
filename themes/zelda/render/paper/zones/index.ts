@@ -1,9 +1,8 @@
 /**
  * Registry & lazy chunk loader for Paper × Neon-CRT × Analog Cassette biome decorator modules.
  *
- * `townCoastZone` stays eagerly bundled so Portal Town, Pier, Coast, Arcade, Radio, Home,
- * Library, VIP, Hut, Shop, Cave and Shrine mount with zero pop-in on `/`. The rest of the world
- * (`wildLabs`, `paperwood`, `understory`) is `import()`ed when the hero comes near a way in (`foresee`), or on the first
+ * `townCoastZone` stays eagerly bundled so Portal Town, Pier and Coast mount with zero pop-in on `/`. The rest of the
+ * world (`rooms`, `wildLabs`, `paperwood`, `understory`) is `import()`ed when the hero comes near a way in (`foresee`), or on the first
  * visit, which keeps it out of the `paper` chunk.
  */
 import type * as THREE from 'three'
@@ -14,12 +13,17 @@ import { createZonePropRig } from './kit'
 import { townCoastZone } from './townCoast'
 import type { ZonePropModule, ZonePropRig, ZoneSharedPool } from './types'
 
-type LazyKey = 'wildLabs' | 'paperwood' | 'understory'
+type LazyKey = 'rooms' | 'wildLabs' | 'paperwood' | 'understory'
 
-/** Each lazy module: the maps it decorates, and how it is fetched. */
-const LAZY: Record<LazyKey, { maps: ReadonlySet<string>; load: () => Promise<ZonePropModule> }> = {
+/** Each lazy module: the maps it decorates, how it is fetched, and how close to a way in the hero must be for it (`NEAR` unless said: the town is all doors, and the game begins at one, so there it is not fetched before he walks). */
+const LAZY: Record<LazyKey, { maps: ReadonlySet<string>; load: () => Promise<ZonePropModule>; near?: number }> = {
+  rooms: {
+    maps: new Set(['radio', 'home', 'library', 'vip', 'hut', 'shop', 'cave', 'shrine', 'mossa', 'lab1', 'lab1b', 'deep1', 'deep2']),
+    load: () => import('./rooms').then(m => m.roomsZone),
+    near: 4,
+  },
   wildLabs: {
-    maps: new Set(['wildwood', 'mossa', 'lab1', 'lab1b', 'deep1', 'deep2']),
+    maps: new Set(['wildwood']),
     load: () => import('./wildLabs').then(m => m.wildLabsZone),
   },
   paperwood: {
@@ -91,11 +95,16 @@ const NEAR = 12
  * Called every frame; far from any such way it is a handful of comparisons.
  */
 export function foresee(world: World, s: GameState): void {
+  const still = !s.hero.vx && !s.hero.vy
   for (const w of mapInfo(world, s.map.id).warps) {
-    if (Math.abs(w.x + w.w / 2 - s.hero.x) > NEAR || Math.abs(w.y + w.h / 2 - s.hero.y) > NEAR) continue
+    const off = Math.max(Math.abs(w.x + w.w / 2 - s.hero.x), Math.abs(w.y + w.h / 2 - s.hero.y))
+    if (off > NEAR) continue
     // (The Spine is a side view and has no zone: what it leads down to has.)
     const to = w.to === 'spine' ? 'understory' : w.to
-    for (const key in LAZY) if (LAZY[key as LazyKey].maps.has(to)) want(key as LazyKey)
+    for (const key in LAZY) if (LAZY[key as LazyKey].maps.has(to)) {
+      const { near } = LAZY[key as LazyKey]
+      if (near === undefined || (off <= near && !still)) want(key as LazyKey)
+    }
   }
 }
 
@@ -116,7 +125,7 @@ export function buildZoneProps(
   const def = mapInfo(world, mapId).def
   if (def.kind === 'side') return NOOP_RIG
 
-  // Fast synchronous path for Portal Town, Coast, Town interiors & Shrine.
+  // Fast synchronous path for Portal Town & Coast.
   if (townCoastZone.matches(mapId, def)) {
     return createZonePropRig(parent, world, state, atlas, getGroundY, [townCoastZone], sharedPool)
   }

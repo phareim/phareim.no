@@ -253,10 +253,6 @@ export const VIP: MapDef = {
     { kind: 'glow', x: 1.2, y: 9, w: 3.5, tone: 'violet' },
     { kind: 'glow', x: 15.3, y: 9, w: 3.5, tone: 'gold' },
   ],
-  decals: [
-    { x: 10.9, y: 0.3, text: 'VIP LOUNGE', tone: 'pink', scale: 1, align: 'center' },
-    { x: 14.4, y: 0.3, text: 'BAR', tone: 'cyan', scale: 1, align: 'center' },
-  ],
   marks: {
     '@': { ent: { t: 'entry', id: 'door', dir: 'up' } },
     d: { tile: 'D', ent: { t: 'warp', to: 'overworld', entry: 'vip' } },
