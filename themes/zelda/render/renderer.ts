@@ -1648,6 +1648,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       if (roomed(kind) && e.cell !== s.zoneIndex && !(s.scroll && e.cell === s.scroll.index)) continue
       if (unseen(e, s)) continue
       items.push({ x: e.x, foot: e.r + 1 / T, ay: e.y, y: e.kind === 'eye' ? e.y + 0.4 : e.y, big: BIG.has(e.kind), draw: () => drawEnemy(g, s, e, cx, cy, lights) })
+      const more = foePic(e.kind)?.more?.(e, picKit(s, cx, cy, lights))
+      if (more) for (const o of more) items.push({ x: o.x, foot: 6 / T, y: o.y, ...(o.big ? { big: true } : {}), draw: () => o.draw(g, o.x * T - cx, o.y * T - cy + 6) })
     }
     for (const b of m.bombs) {
       const fast = b.t > BOMB_FUSE - 0.6
@@ -2047,7 +2049,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       if (s.dialog && !pageUp) {
         g.save()
         g.translate(0, top)
-        drawDialog(g, s, sp.vw, sp.vh - top - bottom, heroRow - top, ui.keys, time, skin)
+        drawDialog(g, s, sp.vw, sp.vh - top - bottom, s.finale ? 0 : heroRow - top, ui.keys, time, skin)
         g.restore()
       }
       if (pageUp) {

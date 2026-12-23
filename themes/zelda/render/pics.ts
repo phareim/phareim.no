@@ -31,6 +31,9 @@ export interface PicKit {
   px(x: number, y: number): { x: number; y: number }
 }
 
+/** Something of a foe's that stands apart from it: at (x, y) in tiles, drawn like a figure. */
+export interface Standing { x: number; y: number; big?: boolean; draw(g: G, x: number, feet: number): void }
+
 export interface FoePic {
   /** Its sprite now, in place of the names above. `f` is the idle frame (0 or 1), `hurt` true while it is struck. */
   frame?(e: Enemy, k: { f: number; hurt: boolean; time: number }): { name: string; flip: boolean }
@@ -53,6 +56,8 @@ export interface FoePic {
    * painted anew every frame that something lies on it.
    */
   floor?(e: Enemy, time: number): ((g: G, cx: number, cy: number) => void) | null
+  /** What else of it stands in the room, each at a place of its own, in with everybody else by depth. */
+  more?(e: Enemy, k: PicKit): Standing[]
   /** How much higher than its sprite's top the bar rides, px (a `draw` that is taller). */
   tall?: number
   /** Its pink mark while `ai.tell` runs is its own: the painter's `!` is left out. */

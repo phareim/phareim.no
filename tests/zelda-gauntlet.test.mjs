@@ -29,9 +29,8 @@ const BOSSES = {
   deepseek: { map: 'deep1', flag: 'deepseek', item: 'hook', states: ['under', 'rise', 'up', 'hauled'] },
   gemini: { map: 'deep2', flag: 'gemini', item: 'disc', states: ['orbit', 'down', 'orbit+'] },
   bert: { map: 'understory', flag: 'under.bert', states: ['bow', 'deal', 'cross', 'hang', 'snap', 'tell', 'lunge', 'spent', 'struck', 'sweep', 'guard'] },
-  // The Understory's other two: placeholders yet, walked at and cut. Whoever builds one puts its item, its states and its hand here.
-  whisper: { map: 'understory', flag: 'under.whisper', states: [] },
-  overdub: { map: 'understory', flag: 'under.overdub', flags: ['under.machine', 'under.overdub.met'], states: [] },
+  whisper: { map: 'understory', flag: 'under.whisper', states: ['listen', 'turn', 'leap', 'land', 'note', 'write', 'hark'] },
+  overdub: { map: 'understory', flag: 'under.overdub', flags: ['under.machine', 'under.overdub.met'], states: ['reel', 'lunge', 'change', 'over', 'duel', 'record', 'fury', 'rush', 'pant', 'call', 'burst', 'last'] },
 }
 
 const FPS = 60
@@ -195,8 +194,63 @@ const HANDS = {
     const mid = unit(a.room.x + a.room.w / 2 - h.x, a.room.y + a.room.h / 2 - h.y)
     return inp({ move: d < 3 ? away() : Math.hypot(a.room.x + a.room.w / 2 - h.x, a.room.y + a.room.h / 2 - h.y) > 1 ? mid : { x: 0, y: 0 } })
   },
-  whisper: (a, f) => strike(a, a.bosses[0], f),
-  overdub: (a, f) => strike(a, a.bosses[0], f),
+  // On tiptoe but for one thing: a cut into the air, far off, and out of the way of what comes for it; then, while it
+  // writes that down, cut it. Off the rows it writes; still while its own ring goes by.
+  whisper(a, f, mem) {
+    const e = a.bosses[0]
+    const { h, d, to, away, reach } = look(a, e)
+    const quiet = v => inp({ move: { x: v.x * 0.6, y: v.y * 0.6 } })
+    const { mode } = e.ai
+    if (e.ai.ping > 0 || mode === 'hark') return d > 2.5 || e.ai.ping > d + 0.6 ? inp() : inp({ move: away() })
+    const rows = (e.mind?.notes ?? []).filter(n => n.hot && n.t < 2.3)
+    const row = rows.find(n => Math.abs(n.y - h.y) < 1.1)
+    if (row) {
+      const up = [h.y - 1, h.y + 1].map(y => (y < a.room.y + 1.6 || y > a.room.y + a.room.h - 1.6 ? -9 : Math.min(...rows.map(n => Math.abs(n.y - y)))))
+      return quiet({ x: 0, y: up[0] > up[1] ? -1 : 1 })
+    }
+    if (mode === 'note') return d > reach ? inp({ move: to() }) : strike(a, e, f)
+    if (mode === 'turn' || mode === 'leap' || mode === 'land') {
+      const off = Math.hypot(h.x - e.ai.tx, h.y - e.ai.ty)
+      const mid = unit(a.room.x + a.room.w / 2 - h.x, a.room.y + a.room.h / 2 - h.y)
+      const out = unit(h.x - e.ai.tx + mid.x * 0.2, h.y - e.ai.ty + mid.y * 0.2, 0.62)
+      return off < 2.4 ? inp({ move: out }) : inp()
+    }
+    if (mode !== 'listen') return inp()
+    mem.wait = (mem.wait ?? 0) + 1
+    // (One quiet spell to the end of it, so that its own words are seen.)
+    if (e.ai.lines ?? 0 ? mem.wait % 90 !== 0 : true) return d < 4 ? quiet(away()) : inp()
+    return inp({ aPress: true, a: true })
+  },
+  // The first movement: keep moving, cut only while he changes the reel. The second: turn the tape to Side A and stand by
+  // him where the blades lock. The third: cut, and step out of the paint.
+  overdub(a, f) {
+    const e = a.bosses[0]
+    const { s, room } = a
+    const { h, d, away } = look(a, e)
+    if (s.view === 'iso' && e.ai.mode === 'duel') Z.setViewRule(s, 'flat')
+    const paint = Z.stencilsOf(e).filter(p => Z.inStencil(p, h.x, h.y))
+    if (paint.length) {
+      // The nearest dry floor.
+      let best = null
+      for (let k = 0; k < 16; k++) {
+        for (const r of [0.8, 1.6, 2.6]) {
+          const x = h.x + Math.cos(k * Math.PI / 8) * r
+          const y = h.y + Math.sin(k * Math.PI / 8) * r
+          if (x < room.x + 1.4 || y < room.y + 1.4 || x > room.x + room.w - 1.4 || y > room.y + room.h - 1.4) continue
+          if (Z.stencilsOf(e).some(p => Z.inStencil(p, x, y))) continue
+          if (!best || r < best.r) best = { x, y, r }
+        }
+      }
+      if (best) return inp({ move: unit(best.x - h.x, best.y - h.y) })
+    }
+    if (Z.bossOpen(e)) return strike(a, e, f)
+    if (d < 2) return inp({ move: away() })
+    // Round the room, and not over his own tracks too soon.
+    const mid = { x: room.x + room.w / 2, y: room.y + room.h / 2 + 0.5 }
+    const w = Math.atan2(h.y - mid.y, h.x - mid.x) + 0.6
+    const at = e.ai.mode === 'duel' ? { x: e.x, y: e.y + 2.4 } : { x: mid.x + Math.cos(w) * 4.6, y: mid.y + Math.sin(w) * 3.2 }
+    return inp({ move: unit(at.x - h.x, at.y - h.y, Math.hypot(at.x - h.x, at.y - h.y) < 0.3 ? 0 : 1) })
+  },
   // The disc once, then wait for the charge to end against a wall (or the stun) and cut while the bar is gold.
   knight(a, f, mem) {
     const e = a.bosses[0]

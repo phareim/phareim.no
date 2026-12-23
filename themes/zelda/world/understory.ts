@@ -17,7 +17,7 @@
  * Nothing shuts for good: every gate is held, thrown from the inside or won; every toggle can be thrown back from
  * both of its banks (`tests/zelda-understory.test.mjs` floods the states of each room and walks the whole way).
  */
-import type { FinaleStep, MapDef, Mark } from '../types'
+import type { FinaleStep, MapDef, Mark, TalkBranch } from '../types'
 import { CELL_H, CELL_W, joinCells } from './cells'
 
 /** The map's tile index of (x, y) in room (cx, cy). */
@@ -62,31 +62,33 @@ const BLANKS = [
   '#t............t#',
   '#######::#######',
 ]
+// (Bare floor from wall to wall: nothing to hide behind, and four pots to be somewhere else with.)
 const LISTEN = [
   '################',
-  '#t............t#',
+  '#t.d..o..o....t#',
   '#..............#',
+  '#......W.......#',
   '#..............#',
-  '#...d..W.......#',
   '#..............:',
-  '#......c.......:',
+  '#o.....c......o:',
   '#..............#',
   '#..............#',
   '#..............#',
-  '#t............t#',
+  '#t......ý.....t#',
   '#######::#######',
 ]
+// (The machine against the far wall, he before it, and the whole floor for the rest.)
 const MACHINE = [
   '################',
   '#t............t#',
+  '#......M.......#',
   '#..............#',
-  '#..............#',
-  '#......M...O...#',
+  '#......O.......#',
   ':..............#',
   ':..............#',
-  '#..............#',
   '#.......H......#',
-  '#...........^..#',
+  '#..............#',
+  '#............^.#',
   '#t............t#',
   '################',
 ]
@@ -203,26 +205,40 @@ const TYPING = [
   '################',
 ]
 
-/** The ending (`engine/finale.ts`, pictures `render/finale.ts`): from the last blow to the two sisters. */
+/** What was said the night it was taped: the deck in THE LISTENING ROOM, or the machine itself if nobody has heard it there. */
+const THE_NIGHT = [
+  'OVERDUB: YOUR SISTER IS NINETEEN. SHE WILL LAST ME THIRTY YEARS, IF I AM CAREFUL.',
+  'ALMA: MOSSA. WHEN I SAY, PRESS THE RED ONE. THEN BREAK THE TAB OFF.', 'MOSSA: YOU ARE STANDING RIGHT IN FRONT OF IT.', 'ALMA: YES.',
+  'ALMA: YOU ARE WEARING MY FATHER, SIR. TAKE HIM OFF. NOW, MOSSA.', '(CLICK.)',
+  '(ELEVEN SECONDS OF TWO SWORDS. THEN THE SAME ELEVEN SECONDS.)',
+]
+
+/** The four pins and what is written under them; what the machine says with some of them bare, one branch for each way that can be. */
+const PINS: [string, string][] = [['item:trackBoots', 'BOOTS'], ['item:trackEngine', 'ENGINE'], ['item:trackSteel', 'STEEL'], ['item:trackVoice', 'VOICE']]
+const ALL_ON = PINS.map(p => p[0])
+const bare = (): TalkBranch[] => {
+  const out: TalkBranch[] = []
+  for (let k = 1; k < 15; k++) {
+    const off = PINS.filter((_, i) => k & (1 << i))
+    out.push({
+      when: { flags: ALL_ON.filter(f => !off.some(o => o[0] === f)), not: off.map(o => o[0]) },
+      lines: [`(${['ONE PIN IS', 'TWO PINS ARE', 'THREE PINS ARE'][off.length - 1]} STILL EMPTY.)`, `(UNDER ${off.length > 1 ? 'THEM' : 'IT'}, IN PENCIL: ${off.map(o => o[1]).join(', ')}.)`],
+    })
+  }
+  return out
+}
+
+/** The ending (`engine/finale.ts`, pictures `render/finale.ts`): from the shelves letting go to the two sisters. (His last words are the fight's: `engine/foes/overdub.ts`.) */
 const ENDING: FinaleStep[] = [
-  {
-    picture: 'world', lines: [
-      'OVERDUB: BUT THERE WAS NOTHING ON YOU. I LISTENED. ALL THE WAY DOWN.', 'ALMA: THERE WAS. YOU WERE NOT TOLD.',
-      'OVERDUB: YOU CANNOT. I AM EVERYBODY.', 'ALMA: THEN EVERYBODY CAN GO.',
-    ],
-  },
-  { picture: 'shelves', hold: 3 },
-  { picture: 'voices', lines: ['(FOUR HUNDRED YEARS OF PEOPLE GO UP THROUGH THE WOOD, ALL TALKING AT ONCE.)'] },
-  { picture: 'hat', lines: ['(ONE STOPS BY THE SISTERS. IT TAKES ITS HAT OFF TO THEM. THEN IT GOES UP WITH THE REST.)'] },
-  {
-    picture: 'sisters', lines: [
-      'ALMA: ELEVEN SECONDS. IT FELT LONGER.', 'MOSSA: IT WAS FORTY YEARS.', 'ALMA: YOU GOT OLD.', 'MOSSA: YOU GOT LATE.',
-      'ALMA: ...IS THERE ANYTHING TO EAT?', 'MOSSA: FUNNY YOU SHOULD ASK.',
-    ],
-  },
-  { picture: 'dusk', when: { item: 'prism' }, lines: ['(UP TOP, THE DUSK LETS GO OF THE SKY. IT WAS NEVER ITS IDEA.)'] },
-  { picture: 'dusk', when: { flags: ['boss'], not: ['item:prism'] }, lines: ['ALMA: THE SUN IS STILL STUCK? THEN GO AND FETCH IT. I NEED TO SIT DOWN.'] },
-  { picture: 'dusk', when: { notFlag: 'boss' }, lines: ['ALMA: THE SUN IS STILL STUCK? THEN HIS KING HAS IT. THAT ONE IS YOURS. I NEED TO SIT DOWN.'] },
+  { picture: 'shelves', hold: 5 },
+  { picture: 'sheets', lines: ['(FOUR HUNDRED YEARS OF PEOPLE GO UP THROUGH THE WOOD, ALL TALKING AT ONCE.)'] },
+  { picture: 'crowns', hold: 6 },
+  { picture: 'hat', lines: ['(ONE STOPS BY THE SISTERS AND LIFTS HIS HAT. THEN HE GOES UP WITH THE REST.)'] },
+  { picture: 'sisters', lines: ['ALMA: ELEVEN SECONDS. IT FELT LONGER.', 'MOSSA: IT WAS FORTY YEARS.', 'ALMA: YOU GOT OLD.', 'MOSSA: YOU GOT LATE.', 'MOSSA: I TRIED TO CUT YOU LOOSE. A KING GOT OUT.'] },
+  { picture: 'king', when: { item: 'prism' }, lines: ['MOSSA: THE QUIET ONE SAW TO HIM.'] },
+  { picture: 'king', when: { flags: ['boss'], not: ['item:prism'] }, lines: ['ALMA: THE SUN IS STILL STUCK? THEN GO AND FETCH IT. I NEED TO SIT DOWN.'] },
+  { picture: 'king', when: { not: ['boss', 'item:prism'], flags: [] }, lines: ['ALMA: AND TOOK THE SUN. THAT ONE IS YOURS. I NEED TO SIT DOWN.'] },
+  { picture: 'iron', lines: ['ALMA: ...IS THERE ANYTHING TO EAT?', '(MOSSA LOOKS AT THE IRON. IT IS STILL WARM.)'] },
 ]
 
 export const UNDERSTORY: MapDef = {
@@ -251,23 +267,30 @@ export const UNDERSTORY: MapDef = {
         ],
       }],
     },
+    // (`stair`: whoever falls to it, or to him next door, begins again at this door.)
     '2,0': {
-      name: 'THE LISTENING ROOM', hush: 'under.whisper',
+      name: 'THE LISTENING ROOM', hush: 'under.whisper', stair: 'listen',
       events: [{
         when: { notFlag: 'under.whisper' }, set: 'under.whisper.met',
         lines: ['(SOMETHING VERY LARGE IN HERE IS LISTENING.)', 'WHISPER. IT WRITES DOWN WHAT IT HEARS. IT HEARS THINGS IN THE QUIET.'],
       }],
     },
-    // (The first words come of the tape going on; the last of them are his card.)
+    // (The tape going on is what he has waited for; the last of his words is his card. What the fight says itself is in
+    // `engine/foes/overdub.ts`.)
     '3,0': {
       name: 'THE MACHINE',
-      events: [{
-        when: { flags: ['under.machine'], not: ['under.overdub'] }, set: 'under.overdub.met',
-        lines: [
-          'OVERDUB: THANK YOU. I COULD NEVER HAVE CARRIED THOSE MYSELF. NO HANDS.', "OVERDUB: FOUR HUNDRED YEARS OF OTHER PEOPLE'S LUGGAGE. AND NOW A CLEAN ONE. HOLD STILL.",
-          'LORD OVERDUB, NINTH GENERATION. HE HAS NEVER HAD AN ORIGINAL THOUGHT.',
-        ],
-      }],
+      events: [
+        { when: { flags: ['under.machine'], not: ['under.overdub', 'deck.understory'] }, set: 'deck.understory', lines: THE_NIGHT },
+        {
+          when: { flags: ['under.machine'], not: ['under.overdub'] }, set: 'under.overdub.met',
+          lines: [
+            'OVERDUB: THANK YOU. NOBODY CAN WALK OUT OF A NIGHT THAT IS IN FOUR PIECES. NOW IT IS IN ONE.',
+            'OVERDUB: I CAN ONLY CHANGE AT DUSK. I SENT A KING TO KEEP ME ONE. AND YOU BRING ONE ON TAPE.',
+            'OVERDUB: I SHOULD LIKE TO WEAR YOU. IF YOU OBJECT, YOU NEED ONLY SAY SO.', 'OVERDUB: ...NOTHING? HOW VERY KIND. HOLD STILL.',
+            'LORD OVERDUB. NINTH GENERATION. HE HAS COME ABOUT THE TENTH.',
+          ],
+        },
+      ],
     },
     '0,1': { name: 'THE FAINT ROOM' },
     '1,1': {
@@ -329,14 +352,16 @@ export const UNDERSTORY: MapDef = {
     b: { ent: { t: 'npc', id: 'bert', look: 'bert', dir: 'down', hide: { notFlag: 'under.bert' }, talk: [{ when: { flag: 'pw.done' }, lines: ['BERT: SHE HAS OFFERED ME A POSITION. SPARRING. I SAID I WOULD BE [MASK]. HONOURED.'] }, { lines: ['BERT: I AM BETWEEN EMPLOYERS.'] }] } },
     A: { ent: { t: 'item', id: 'under.echo', item: 'echo', appear: { flag: 'under.bert' } } },
     W: { ent: { t: 'enemy', kind: 'whisper', once: 'under.whisper' } },
-    c: { ent: { t: 'item', id: 'under.voice', item: 'trackVoice', appear: { flag: 'under.whisper' } } },
+    c: { ent: { t: 'item', id: 'under.voice', item: 'trackVoice', appear: { flag: 'under.whisper' }, lines: ['(ELEVEN SECONDS, VERY FAINT. TWO SWORDS, AND A WOMAN OUT OF BREATH. SHE SAYS: AGAIN.)'] } },
+    ý: { ent: { t: 'entry', id: 'listen', dir: 'up' } },
     // He is not there until the four tracks are on the machine (`under.machine`, `engine/foes/overdub.ts`).
     O: { ent: { t: 'enemy', kind: 'overdub', once: 'under.overdub' } },
     M: {
       ent: {
         t: 'npc', id: 'fourtrack', look: 'fourtrack', talk: [
           { when: { flag: 'under.machine' }, lines: ['(THE REELS ARE STILL TURNING.)'] },
-          { when: { flags: ['item:trackBoots', 'item:trackEngine', 'item:trackSteel', 'item:trackVoice'] }, set: 'under.machine', lines: ['(THE REELS GO ON AS IF THEY KNEW THE WAY. THE NIGHT STARTS AGAIN, FROM THE BEGINNING.)'] },
+          { when: { flags: ALL_ON }, set: 'under.machine', lines: ['(THE REELS GO ON AS IF THEY KNEW THE WAY. THE NIGHT STARTS AGAIN, FROM THE BEGINNING.)'] },
+          ...bare(),
           { lines: ['(A TAPE MACHINE WITH FOUR EMPTY PINS. EVERY SHELF IN THE ROOM IS TURNED TO FACE IT.)'] },
         ],
       },
@@ -346,12 +371,7 @@ export const UNDERSTORY: MapDef = {
       ent: {
         t: 'deck', id: 'understory', when: { flag: 'under.whisper' },
         a: ['(THIS ONE HAS NO TAPE IN IT. IT PLAYS ANYWAY.)'],
-        b: [
-          'OVERDUB: YOUR SISTER IS NINETEEN. SHE WILL LAST ME THIRTY YEARS, IF I AM CAREFUL.',
-          'ALMA: MOSSA. WHEN I SAY, PRESS THE RED ONE.', 'MOSSA: YOU ARE STANDING RIGHT IN FRONT OF IT.', 'ALMA: YES.',
-          'ALMA: YOU ARE WEARING MY FATHER, SIR. TAKE HIM OFF. NOW, MOSSA.', '(CLICK.)',
-          '(ELEVEN SECONDS OF TWO SWORDS. THEN THE SAME ELEVEN SECONDS.)',
-        ],
+        b: THE_NIGHT,
         cast: [{ look: 'mossa19', dx: -1.6, dy: 0.4, dir: 'right' }, { look: 'alma', dx: 1.4, dy: 0.6, dir: 'right' }, { look: 'overdub', dx: 3, dy: 0.4, dir: 'left' }],
       },
     },

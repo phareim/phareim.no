@@ -37,8 +37,8 @@ export const STATS: Record<EnemyKind, EnemyStats> = {
   hiss: { hp: 3, r: 0.4, dmg: 1, flying: true },
   paperguard: { hp: 5, r: 0.42, dmg: 2 },
   bert: { hp: 36, r: 0.62, dmg: 2 },
-  whisper: { hp: 16, r: 1.2, dmg: 2 },
-  overdub: { hp: 24, r: 0.7, dmg: 2 },
+  whisper: { hp: 24, r: 1.2, dmg: 2 },
+  overdub: { hp: 42, r: 0.7, dmg: 2 },
 }
 
 export function spawnEnemy(
