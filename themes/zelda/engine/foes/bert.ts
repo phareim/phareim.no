@@ -366,13 +366,15 @@ export const bert: FoeBrain = {
     const m = c.s.map
     m.enemies = m.enemies.filter(o => o === e || o.kind !== 'bert' || o.cell !== e.cell)
     // He sits down where he fell, and says it from there (another day he sits at his own mark). A step off, if the hero
-    // or what he leaves on the floor has the spot.
+    // or what he leaves on the floor has the spot, and never in the way of the door: nobody walks through him.
     const him = c.info.marks.find(k => k.ent.t === 'npc' && k.ent.id === 'bert')
     if (him && !m.npcs.some(n => n.id === 'bert')) {
       const n = npcAt(him)
       const taken = [c.s.hero, ...m.pickups.filter(p => p.appear && 'flag' in p.appear && p.appear.flag === e.once)]
-      const free = [[0, 0], [1.2, 0], [-1.2, 0], [0, -1.2], [0, 1.2], [1.2, -1.2], [-1.2, -1.2]].map(([dx, dy]) => ({ x: e.x + dx!, y: e.y + dy! }))
-        .find(p => !circleBlocked(c.w, m, p.x, p.y, 0.4) && taken.every(o => Math.hypot(o.x - p.x, o.y - p.y) > 1))
+      const doors = c.info.gates.filter(g => g.cell === e.cell).flatMap(g => g.tiles).map(i => ({ x: (i % m.w) + 0.5, y: Math.floor(i / m.w) + 0.5 }))
+      const free = [[0, 0], [1.2, 0], [-1.2, 0], [0, -1.2], [0, 1.2], [1.2, -1.2], [-1.2, -1.2], [2.4, 0], [-2.4, 0], [0, -2.4]].map(([dx, dy]) => ({ x: e.x + dx!, y: e.y + dy! }))
+        .find(p => !circleBlocked(c.w, m, p.x, p.y, 0.4) && taken.every(o => Math.hypot(o.x - p.x, o.y - p.y) > 1)
+          && doors.every(o => Math.hypot(o.x - p.x, o.y - p.y) > 2.1))
       if (free) { n.x = free.x; n.y = free.y; n.home = { ...free } }
       m.npcs.push(n)
     }
