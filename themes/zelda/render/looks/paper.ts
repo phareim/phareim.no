@@ -30,5 +30,4 @@ export const PAPER: Look = {
   key: { color: '#ffc890', k: 0.35 },
   fireflies: 0.6,
   gaze: (x, y) => HEADS_UP * ramp(33, 38, x) * ramp(63, 58, x) * ramp(50.6, 52.2, y) * ramp(60, 57, y),
-  drawnHole: (tx, ty) => !underHeads(tx, ty),
 }

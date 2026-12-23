@@ -1825,13 +1825,14 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   }
 
   /** The woods, cut anew only when a tree tile has changed. */
-  function buildForest(a: PaperMapAtlas, m: MapState, focus: { x: number; y: number }): void {
+  function buildForest(a: PaperMapAtlas, world: World, m: MapState, focus: { x: number; y: number }): void {
     forest.build({
       mapId: m.id,
       look: a.look,
       cols: a.cols,
       rows: a.rows,
       isTree: (col, row) => m.tiles[row * a.cols + col] === 'T' && !a.isExitTile(col, row),
+      isHole: (col, row) => mapInfo(world, m.id).def.rows[row]?.[col] === 'O',
       groundY: (col, row) => a.elevations[row * a.cols + col] ?? 0,
       unprinted: UNPRINTED[m.id],
       focus,
@@ -1958,7 +1959,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     buildWalls(a, s)
     buildViewBlocks(a)
     buildTileCutouts(a, s.map)
-    buildForest(a, s.map, focus)
+    buildForest(a, world, s.map, focus)
 
     zoneRig = buildZoneProps(zoneRoot, world, s, a, (tx, ty) => a.getGroundElevation(tx, ty), zoneSharedPool!)
 
@@ -2012,7 +2013,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         buildWalls(a, s)
         buildViewBlocks(a)
         buildTileCutouts(a, s.map)
-        buildForest(a, s.map, focus)
+        buildForest(a, world, s.map, focus)
       } else {
         if (renderer) forest.more(renderer, focus)
         foresee(world, s)
@@ -2126,7 +2127,6 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         groundRoot.scale.y = 0.1 + 0.9 * ek
         waterRoot.scale.y = 0.1 + 0.9 * ek
       }
-      void mapInfo
     },
     getGroundElevation(tileX: number, tileY: number): number {
       return atlas ? atlas.getGroundElevation(tileX, tileY) : 0

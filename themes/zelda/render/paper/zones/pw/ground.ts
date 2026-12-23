@@ -10,6 +10,7 @@
  * Pure and deterministic, a rectangle of tiles at a time (`paint`): the far ones can wait (`index.ts`).
  */
 import { rnd } from '../../forestSheets'
+import { dropAt, LIP, slackAt, VOID } from '../../../drop'
 import { underHeads } from '../../../looks/paper'
 import { BARE, I } from './inks'
 import { writing } from './lettering'
@@ -41,9 +42,9 @@ function drift(x: number, y: number, size: number, salt: number): number {
   return a + (b - a) * su + (c - a) * sv + (a - b - c + die(x0 + 1, y0 + 1, salt)) * su * sv
 }
 
-const enum K { Wood, L0, L1, L2, L3, Hub, Steel, Label, Tape, Bridge, Tab, Strip, Pit, Hiss, Pane, Slack }
+const enum K { Wood, L0, L1, L2, L3, Hub, Steel, Label, Tape, Bridge, Tab, Strip, Pane, Hole }
 /** How high each kind lies (what casts a shade on what). */
-const RANK = [0, 0, 1, 2, 3, 4, 4, 4, 5, 5, 4, 5, -1, -1, -1, -1]
+const RANK = [0, 0, 1, 2, 3, 4, 4, 4, 5, 5, 4, 5, -1, -1]
 
 /** How wide a length of tape is where several lie side by side, px. */
 const LANE = 32
@@ -63,8 +64,8 @@ export interface GroundInput {
   cols: number
   rows: number
   tiles: readonly string[]
-  /** Tiles a slack tape has gone from (`MapDef.tapes`): a road when taut. */
-  slack: ReadonlySet<number>
+  /** The tapes that may be let go (`MapDef.tapes`), each by its tiles: a bridge when taut. */
+  tapes: ReadonlyArray<readonly number[]>
   unprinted(x: number, y: number): number
 }
 
@@ -145,7 +146,8 @@ const BOOT = ['..kkkk..', '.kkkkkk.', '.kk..kk.', '.kkkkkk.', '..kkkk..', '.....
 const lower = (h8: Int8Array, kinds: Uint8Array, q: number, r: number): boolean => { const n = h8[q]!; return n < r && n >= 0 && kinds[q] !== K.Wood }
 
 export function readGround(input: GroundInput): Ground {
-  const { cols, rows, slack, unprinted } = input
+  const { cols, rows, unprinted } = input
+  const slack = new Set(input.tapes.flat())
   const w = cols * PX
   const h = rows * PX
   const ink = new Uint8Array(w * h)
@@ -239,7 +241,7 @@ export function readGround(input: GroundInput): Ground {
     const ti = ty * cols + tx
     const t = tiles[ti]!
     if (t === '~') return K.Pane
-    if (t === 'O') return underHeads(tx, ty) ? slack.has(ti) ? K.Pit : K.Hiss : K.Slack
+    if (t === 'O' || slack.has(ti)) return K.Hole
     if (t === 'T') return K.Wood
     if (t === '=') return K.Bridge
     if (sample(road, x, y) > 0.47) return K.Tape
@@ -366,10 +368,7 @@ export function readGround(input: GroundInput): Ground {
     return k > 1.12 ? I.st3 : k > 0.62 ? I.st2 : I.st1
   }
 
-  function hiss(x: number, y: number, tiles: readonly string[]): number {
-    const ty = y >> 4
-    const above = tiles[(ty - 1) * cols + (x >> 4)]
-    if (above !== 'O' && (y & 15) < 7) return (y & 15) < 4 ? I.pit1 : I.pit0
+  function hiss(x: number, y: number): number {
     for (const ex of [45.3, 50.9]) {
       const dx = x / PX - ex
       const dy = (y / PX - 50.7) + dx * (ex < 48 ? -0.22 : 0.22)
@@ -412,66 +411,49 @@ export function readGround(input: GroundInput): Ground {
     return die(x >> 3, n, 121) > 0.72 ? I.g2d : die(n, 3, 122) > 0.5 ? I.g2 : I.g1
   }
 
-  /** How deep one looks at (x, y) of a hole, px: at the far wall straight, at the side walls foreshortened. */
-  function down(x: number, y: number, tiles: readonly string[]): number {
+  /** Each tape over its hole: its two banks, and its middle line from the one to the other; px. */
+  const spans = input.tapes.map((at, n) => {
+    const row = (y: number) => { const r = at.filter(i => Math.floor(i / cols) === y).map(i => i % cols); return { mid: (Math.min(...r) + Math.max(...r) + 1) * 8, wide: r.length * PX } }
+    const y0 = Math.floor(at[0]! / cols)
+    const y1 = Math.floor(at[at.length - 1]! / cols)
+    const [a, b] = [row(y0), row(y1)]
+    return { n, at, y0: y0 * PX, y1: y1 * PX + PX, wide: a.wide, mid: a.mid, by: y1 > y0 ? (b.mid - a.mid) / (y1 - y0) / PX : 0 }
+  })
+  /** What a tape that is wound taut looks like from bank to bank: straight, bright along both edges, a light down its middle, the dark on either side of it. */
+  function bridge(x: number, y: number, e: number, wide: number): number {
+    if (e < 1.2) return I.torn
+    if (e < 2.4) return I.tapeD
+    if (e < 3.6) return I.tapeE
+    const u = Math.abs(e - wide / 2)
+    if (u < 1.2) return I.run0 + (((y >> 2) % 12) + 12) % 12
+    if (u < 2.4) return I.tapeD
+    return Math.floor(e) % 5 === 0 ? I.tape1 : u < wide / 5 && dots(x, y) < 0.7 ? I.tape3 : I.tape2
+  }
+
+  /** A hole in the ground (`drop.ts`), what hangs over it, and at THE HEADS the static that turns in it. */
+  function hole(x: number, y: number, tiles: readonly string[]): number {
     const tx = x >> 4
     const ty = y >> 4
-    let d = 99
-    for (let oy = -3; oy <= 0; oy++) for (let ox = -2; ox <= 2; ox++) {
-      const qx = tx + ox
-      const qy = ty + oy
-      if (tiles[qy * cols + qx] === 'O' || tiles[qy * cols + qx] === undefined) continue
-      const dx = ox < 0 ? x - (qx * PX + 15) : ox > 0 ? qx * PX - x : 0
-      const dy = oy < 0 ? y - (qy * PX + 15) : 0
-      d = Math.min(d, Math.max(dx * 1.6, dy))
+    for (const t of spans) {
+      if (y < t.y0 || y >= t.y1) continue
+      const v = x + 0.5 - t.mid - (y - t.y0 - 8) * t.by
+      if (Math.abs(v) > t.wide / 2) continue
+      if (tiles[t.at[0]!] !== 'O') {
+        const wide = t.wide - 5
+        const e = wide / 2 - Math.abs(v)
+        if (e >= 0) return bridge(x, y, e, wide)
+      } else {
+        const s = slackAt(y - t.y0, v, t.y1 - t.y0, Math.min(24, t.wide * 0.6), t.n)
+        if (s) return s === 4 ? I.slkE : I.slk0 + s - 1
+      }
     }
-    // Torn, not cut: in long bites, and rough along them.
-    return d + 1 + (drift(x, y, 17, 141) - 0.5) * 13
-  }
-
-  /** A hole: the sheets the wood is laid on, one by one, as the Spine has them, and then nothing. */
-  function sheets(x: number, y: number, tiles: readonly string[]): number {
-    // The near lip hides the rest of its own wall.
-    if (tiles[((y + 4) >> 4) * cols + (x >> 4)] !== 'O') {
-      const e = 15 - (y & 15) + (drift(x, 0, 7, 143) - 0.5) * 3
-      if (e < 2) return I.torn
-      if (e < 3.2) return I.tornS
-    }
-    const d = down(x, y, tiles)
-    const lip = d + (drift(x, y, 4, 142) - 0.5) * 3
+    const open = (i: number) => tiles[i] === 'O' || slack.has(i)
+    const c = dropAt(x, y, (dx, dy) => !open((ty + dy) * cols + tx + dx))
     // (Not torn right up to here: what is round it goes on a little way.)
-    if (lip < 0) return sample(road, x, y) > 0.24 ? I.tape1 : lip < -1.5 ? I.g1 : I.g1d
-    if (lip < 2) return I.torn
-    if (d < 3) return I.tornS
-    // Leaves, pressed flat.
-    if (d < 11) {
-      if (d < 4) return I.tapeD
-      if (d > 10) return I.pit1
-      const k = drift(x, y + d, 7, 144)
-      return k > 0.62 ? I.lf1 : k < 0.32 ? I.lf2 : d < 5 ? I.g2e : I.lf0
-    }
-    // Board, its flutes seen end on.
-    if (d < 22) {
-      if (d < 12 || (d > 19 && d < 20)) return I.bd1
-      if (d > 21) return I.pit1
-      return Math.hypot(((x + (y >> 3) * 2) % 8) - 3.5, (d - 15.8) * 1.15) < 2.7 ? I.tapeD : I.bd0
-    }
-    // Tissue, with a lamp somewhere behind it.
-    if (d < 32) {
-      if (d > 31) return I.pit1
-      const k = drift(x, y, 26, 145) * 2.4 - 0.5 + (Math.abs((x % 9) - 4) < 1.5 ? 0.3 : 0) + dots(x, y) * 0.8
-      return d < 23 ? I.ts1 : k > 1.5 ? I.ts2 : k > 0.75 ? I.ts1 : I.ts0
-    }
-    // Tape, wound.
-    if (d < 41) return Math.floor(d) % 3 === 0 ? I.tapeD : d > 38 ? I.tape0 : drift(x, y, 20, 146) > 0.62 ? I.tapeW : I.tape3
-    const lamp = die(x >> 1, y >> 1, 147)
-    return lamp > 0.985 && (x >> 1) % 3 === 0 ? I.gleam : I.pit1
-  }
-
-  function pit(x: number, y: number, tiles: readonly string[]): number {
-    const above = tiles[((y >> 4) - 1) * cols + (x >> 4)]
-    const k = (above === 'O' ? 1 : (y & 15) / 15) + drift(x, y, 34, 101) * 0.5 + dots(x, y) * 0.4 - 0.4
-    return k < 0.5 ? I.pit1 : k > 1.15 ? I.pit2 : I.pit0
+    if (!c) return underHeads(tx, ty) ? I.st2 : sample(road, x, y) > 0.24 ? I.tape1 : I.g1
+    if (c < VOID) return I.torn + c - LIP
+    if (underHeads(tx, ty)) return c - VOID - 5 > dots(x, y) * 7 ? hiss(x, y) : I.pit1
+    return die(x >> 1, y >> 1, 147) > 0.985 && c > VOID + 9 ? I.pit2 : I.pit1
   }
 
   const PANE = { x: 40 * PX, y: Math.floor(first.indexOf('~') / cols) * PX }
@@ -561,9 +543,7 @@ export function readGround(input: GroundInput): Ground {
         if (k === K.Wood) { ink[Y * w + X] = I.g0d; continue }
         let c: number
         if (k === K.Pane) c = pane(X, Y, tiles)
-        else if (k === K.Hiss) c = hiss(X, Y, tiles)
-        else if (k === K.Slack) c = sheets(X, Y, tiles)
-        else if (k === K.Pit) c = pit(X, Y, tiles)
+        else if (k === K.Hole) c = hole(X, Y, tiles)
         else {
           const r = h8[o]!
           const lit = lower(h8, kinds, o - 1, r) || lower(h8, kinds, o - kw, r)
@@ -587,7 +567,9 @@ export function readGround(input: GroundInput): Ground {
     for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
       const t = tiles[ty * cols + tx]!
       if (!(unprinted(tx, ty) || unprinted(tx + 1, ty) || unprinted(tx, ty + 1) || unprinted(tx + 1, ty + 1) || Math.hypot(tx + 0.5 - ERASED.x, ty + 0.5 - ERASED.y) < ERASED.r + 1)) continue
-      for (let Y = ty * PX; Y < ty * PX + PX; Y++) for (let X = tx * PX; X < tx * PX + PX; X++) if (bareAt(X, Y)) ink[Y * w + X]! |= BARE
+      // (A drop is one also where nothing has been printed: its edge and its dark are the paper's, not the ink's.)
+      const hole = t === 'O' || slack.has(ty * cols + tx)
+      for (let Y = ty * PX; Y < ty * PX + PX; Y++) for (let X = tx * PX; X < tx * PX + PX; X++) if (bareAt(X, Y) && !(hole && DEEP.has(ink[Y * w + X]!))) ink[Y * w + X]! |= BARE
     }
   }
 
@@ -657,6 +639,8 @@ export function readGround(input: GroundInput): Ground {
   return { w, h, ink, on, paint }
 }
 
+/** The inks of a hole. */
+const DEEP = new Set([I.torn, I.tornS, I.pit0, I.pit1, I.pit2, I.slk0, I.slk1, I.slk2, I.slkE, ...Array.from({ length: 6 }, (_, i) => I.cut0 + i)])
 /** The two ranks of crowns in the pane. */
 const RANKS = [
   { step: 27, long: 46, salt: 153, near: true, body: I.mirT, light: I.mirU, edge: I.mirF },

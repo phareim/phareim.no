@@ -11,7 +11,7 @@ import { TILE_INFO } from '../world/tiles'
 import { collectDrop, hitEnemy, type Ctx } from './combat'
 import { enemyActive } from './enemies'
 import { toggleCrystal, throwLever } from './hero'
-import { cellIndex, circleBlocked, solidTile, tileAt } from './map'
+import { cellIndex, circleBlocked, overDrop, solidTile, tileAt } from './map'
 import { terrainLevel } from './terrain'
 import { dirVec } from './util'
 
@@ -136,8 +136,7 @@ function settle(c: Ctx, bx: number, by: number) {
   const m = c.s.map
   for (let i = 0; i < 40; i++) {
     if (m.terrain) m.terrain.z = terrainLevel(m, h.x, h.y, HERO_R)
-    const t = tileAt(m, Math.floor(h.x), Math.floor(h.y))
-    if (!circleBlocked(c.w, m, h.x, h.y, HERO_R) && t !== 'O' && t !== '~') return
+    if (!circleBlocked(c.w, m, h.x, h.y, HERO_R) && !overDrop(m, h.x, h.y) && tileAt(m, Math.floor(h.x), Math.floor(h.y)) !== '~') return
     h.x += bx * 0.25
     h.y += by * 0.25
   }

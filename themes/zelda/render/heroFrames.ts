@@ -738,6 +738,16 @@ export function heroFrames(shape: HeroShape): Record<string, Rows> {
     hero_side_atk_up: stack('side', 0, ['....kskCcckk....', '....kCCccCcck...', '....kCccCCck....', '....kCcCck......'], LEGS_SIDE_W1),
   }
 
+  // At the lip of a drop: on one foot and then the other, both arms out.
+  const D_LIP = stack('down', 0, ['ks..kkcCwwCckk..', '.kCkCcCwwcccCk..', '..kkccCwwccCkCk.', '...kCcyycCk..ksk'], LEGS_DOWN_W1)
+  const U_LIP = stack('up', 0, ['ks..kkccccccCk..', '.kCkCcccccccCk..', '..kkccccccCCkCk.', '...kCCCCCCk..ksk'], LEGS_DOWN_W1)
+  const lips: Record<string, Rows> = {
+    hero_down_lip_0: D_LIP, hero_down_lip_1: mirror(D_LIP),
+    hero_up_lip_0: U_LIP, hero_up_lip_1: mirror(U_LIP),
+    hero_side_lip_0: stack('side', 0, ['.ks..kkCcckk....', '..kCkCcccCcckk..', '...kkCccCCckCCk.', '....kCcCck..ksk.'], LEGS_SIDE_W1),
+    hero_side_lip_1: stack('side', 0, ['.....kkCcckk.sk.', '...kkCcccCckCk..', '.kCCkCccCCckk...', '.ksk.kCcCck.....'], LEGS_SIDE_W2),
+  }
+
   return {
     hero_down_0: down0, hero_down_1: down1, hero_down_2: down2,
     hero_up_0: up0, hero_up_1: up1, hero_up_2: up2,
@@ -753,6 +763,7 @@ export function heroFrames(shape: HeroShape): Record<string, Rows> {
     hero_fall_2: shrink(down0, 0.25, 16, 16, 12),
     hero_dead: dead,
     ...fight,
+    ...lips,
   }
 }
 

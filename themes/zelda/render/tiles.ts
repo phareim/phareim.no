@@ -21,6 +21,7 @@ import { drawPuzzleLive, paintPuzzleBase, paintPuzzleObject } from './puzzleTile
 import { blockUp } from '../world/tiles'
 import { BLOCK_INK, viewBlockPixels, type BlockShape } from './viewBlocks'
 import { INSIDE, OPEN, ROOMS, type InsideInk, type Look, type OpenInk, type RoomInk } from './looks/base'
+import { paintDrop } from './drop'
 import { lookOf } from './looks/index'
 
 type G = CanvasRenderingContext2D
@@ -265,9 +266,8 @@ function paintBase(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx:
       else ground(kind, g, px, py, tx, ty, at)
       return
     case 'O':
-      if (kind === 'overworld') { chasm(g, px, py, tx, ty, at); return }
-      r(g, '#05030c', px, py, T, T)
-      if (at(0, -1) !== 'O') { r(g, kind === 'dungeon' ? DG.faceD : OW.rockD, px, py, T, 4); r(g, '#0d0820', px, py + 4, T, 2) }
+      ground(kind, g, px, py, tx, ty, at)
+      paintDrop(g, px, py, tx, ty, (dx, dy) => at(dx, dy) !== 'O')
       return
     default: {
       if (kind === 'overworld' && (t === 'D' || t === '>')) { pathTile(g, px, py, tx, ty, at); return }
@@ -311,20 +311,6 @@ export function groundKindOf(kind: MapKind, t: TileChar, at: At): GroundKind {
       return ground
     }
   }
-}
-
-/** A ravine in the open: rock walls falling away into the dark, a glint of neon far below. */
-function chasm(g: G, px: number, py: number, tx: number, ty: number, at: At) {
-  // Depth: lighter near the rims.
-  let depth = 0
-  for (let d = 1; d <= 3; d++) if (at(-d, 0) === 'O' && at(d, 0) === 'O') depth = d
-  r(g, ['#1a1233', '#110b24', '#0a0618', '#05030c'][depth]!, px, py, T, T)
-  for (let i = 0; i < 3; i++) r(g, '#0d0820', px + Math.floor(hash2(tx, ty, 90 + i) * 14), py + Math.floor(hash2(tx, ty, 95 + i) * 14), 2, 1)
-  if (hash2(tx, ty, 99) > 0.93) { r(g, '#ff2fa0', px + 7, py + 9, 1, 1); r(g, '#2ff3ff', px + 3, py + 4, 1, 1) }
-  // Rock faces where the ground breaks off.
-  if (at(-1, 0) !== 'O') { r(g, OW.rockD, px, py, 5, T); r(g, OW.rock, px, py, 3, T); r(g, OW.rockL, px, py, 1, T); for (let y = 2; y < T; y += 5) r(g, OW.rockDD, px + 1, py + y, 3, 1) }
-  if (at(1, 0) !== 'O') { r(g, OW.rockD, px + T - 5, py, 5, T); r(g, OW.rockDD, px + T - 3, py, 3, T); for (let y = 4; y < T; y += 5) r(g, OW.rockD, px + T - 4, py + y, 3, 1) }
-  if (at(0, -1) !== 'O') { r(g, OW.rock, px, py, T, 5); r(g, OW.rockL, px, py, T, 1); r(g, OW.rockD, px, py + 5, T, 2); r(g, OW.rockDD, px, py + 7, T, 1) }
 }
 
 // ---------------------------------------------------------------------------

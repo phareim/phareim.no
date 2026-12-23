@@ -24,7 +24,7 @@ import {
 } from '../types'
 import { hitEnemy, type Ctx, type HitOpts } from './combat'
 import { enemyActive } from './enemies'
-import { cellIndex, lineClear, moveCircle, solidTile, tileAt } from './map'
+import { FEET, cellIndex, lineClear, moveCircle, solidTile, tileAt } from './map'
 import { iceUnder } from './puzzles/index'
 import { angleDiff, toDir } from './util'
 import { TILE_INFO } from '../world/tiles'
@@ -109,8 +109,8 @@ export function heroZ(h: { air?: GameState['hero']['air'] }): number {
 
 /** Is the ground at (x, y) one the air must not cross (a pit, spikes, ice)? */
 function hazard(c: Ctx, x: number, y: number) {
-  const t = TILE_INFO[tileAt(c.s.map, Math.floor(x), Math.floor(y))]
-  return !!t?.pit || !!t?.hurt || iceUnder(c, x, y)
+  // (A pit is under the feet: `overDrop`.)
+  return TILE_INFO[tileAt(c.s.map, Math.floor(x), Math.floor(y + FEET))].pit || !!TILE_INFO[tileAt(c.s.map, Math.floor(x), Math.floor(y))].hurt || iceUnder(c, x, y)
 }
 
 /**

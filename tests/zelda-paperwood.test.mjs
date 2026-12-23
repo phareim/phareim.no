@@ -58,6 +58,55 @@ describe('the ways in', () => {
   })
 })
 
+describe('the lip of a drop', () => {
+  it('lets him walk along it and stop at it, warned, from every side; takes him by his feet when he goes on', () => {
+    const sides = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+    const seen = new Set()
+    for (const map of ['paperwood', 'wildwood', 'understory', 'lab1']) {
+      const m = hero(map, Object.keys(Z.mapInfo(Z.WORLD, map).entries)[0]).map
+      const free = (x, y) => !Z.circleBlocked(Z.WORLD, m, x + 0.5, y + 0.5, 0.34, 'hero') && '.,;:#'.includes(m.tiles[y * m.w + x])
+      for (const [dir, [dx, dy]] of Object.entries(sides)) {
+        // Three tiles of open ground in a row, with the hole along all of them.
+        const [ax, ay] = [Math.abs(dy), Math.abs(dx)]
+        let at = null
+        for (let y = 2; y < m.h - 2 && !at; y++) for (let x = 2; x < m.w - 2 && !at; x++) {
+          if ([0, 1, 2].every(k => free(x + ax * k, y + ay * k) && free(x + ax * k - dx, y + ay * k - dy) && m.tiles[(y + ay * k + dy) * m.w + x + ax * k + dx] === 'O')) at = [x, y]
+        }
+        if (!at) continue
+        seen.add(dir)
+        const tag = `${map} ${at} ${dir}`
+        const start = () => {
+          const s = hero(map, Object.keys(Z.mapInfo(Z.WORLD, map).entries)[0])
+          s.map.enemies = []
+          Object.assign(s.hero, { x: at[0] + 0.5, y: at[1] + 0.5 })
+          s.hero.safe = { x: s.hero.x, y: s.hero.y }
+          // (The room come into, and what the place has to say, said.)
+          for (let k = 0; k < 60; k++) { step(s); if (s.mode === 'dialog') Object.assign(s, { dialog: null, mode: 'play' }) }
+          Object.assign(s.hero, { x: at[0] + 0.5, y: at[1] + 0.5, lip: null })
+          return s
+        }
+        const fell = s => s.hero.act === 'fall'
+        // Up to it, and let go when the warning comes.
+        const s = start()
+        for (let k = 0; k < 60 && !s.hero.lip; k++) step(s, inp({ move: { x: dx, y: dy } }))
+        assert.equal(s.hero.lip?.dir, dir, `${tag}: he feels it`)
+        for (let k = 0; k < 8; k++) step(s, inp({ move: { x: dx, y: dy } }))
+        for (let k = 0; k < 30; k++) step(s)
+        assert.ok(!fell(s), `${tag}: a step too far is forgiven`)
+        // Along it, the stick a little askew.
+        for (let k = 0; k < 18; k++) step(s, inp({ move: { x: ax * 0.95 + dx * 0.3, y: ay * 0.95 + dy * 0.3 } }))
+        assert.ok(!fell(s), `${tag}: along the lip`)
+        assert.ok((s.hero.x - at[0] - 0.5) * ax + (s.hero.y - at[1] - 0.5) * ay > 1, `${tag}: and he got along`)
+        // On over it.
+        let n = 0
+        for (; n < 40 && !fell(s); n++) step(s, inp({ move: { x: dx, y: dy } }))
+        assert.ok(fell(s), `${tag}: he falls if he goes on`)
+      }
+    }
+    assert.equal(seen.size, 4)
+  })
+})
+
 describe('tape over a gap', () => {
   it('holds back every move the hero has while it is slack, and carries him while it is taut', () => {
     // The ground he can walk, as patches that no step connects.

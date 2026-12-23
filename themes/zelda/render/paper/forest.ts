@@ -75,6 +75,8 @@ export interface ForestInput {
   cols: number
   rows: number
   isTree(col: number, row: number): boolean
+  /** A drop (`../drop.ts`): no tree stands between it and whoever looks. */
+  isHole(col: number, row: number): boolean
   groundY(col: number, row: number): number
   /** See `UNPRINTED`. It arrives in printer's dots; leave it out and everything is printed. */
   unprinted?: ((x: number, y: number) => number) | null
@@ -106,8 +108,8 @@ const pick = <K extends string>(weights: ReadonlyArray<readonly [K, number]>, k:
 
 const LOW_PLANTS: ReadonlyArray<readonly [LowKind, number]> = [['fern', 0.36], ['bush', 0.26], ['grass', 0.16], ['sapling', 0.08], ['caps', 0.09], ['stump', 0.035], ['loop', 0.015]]
 
-/** What grows on a tree tile, if anything stands there. Deterministic by tile. */
-export function plantAt(wood: Wood, look: ForestLook, col: number, row: number, clear: boolean): Planted | null {
+/** What grows on a tree tile, if anything stands there. Deterministic by tile. `byHole`: a drop begins this many tiles north of it, or beside it (1); 0 none. */
+export function plantAt(wood: Wood, look: ForestLook, col: number, row: number, clear: boolean, byHole = 0): Planted | null {
   const book = treeBook()
   const t = (x: number, y: number) => wood.is(Math.max(0, Math.min(wood.cols - 1, x)), Math.max(0, Math.min(wood.rows - 1, y)))
   const n = t(col, row - 1)
@@ -123,6 +125,7 @@ export function plantAt(wood: Wood, look: ForestLook, col: number, row: number, 
   const z = n ? row + 0.62 + (rnd(col, row, 3) - 0.5) * 0.18 : row + (s ? 0.94 : 0.88) + (rnd(col, row, 3) - 0.5) * 0.1
   const lowPlant = (): Planted => ({ art: book.low(pick(LOW_PLANTS, rnd(col, row, 5)), rnd(col, row, 6)), x, z: z + 0.1, sway: 0, low: true })
   if (clear) return null
+  if (byHole) return byHole > 1 && k < 0.6 ? lowPlant() : null
   // In a hollow: its own lamp's mushrooms, and nothing tall between them and whoever looks in from the south.
   const mx = (col + 0.5) * PX
   const my = (row + 0.5) * PX
@@ -333,7 +336,9 @@ export function createPaperForest(parent: THREE.Group): PaperForest {
       for (let row = cy; row < Math.min(rows, cy + CHUNK); row++) {
         for (let col = cx; col < Math.min(cols, cx + CHUNK); col++) {
           if (!wood.is(col, row)) continue
-          const p = plantAt(wood, look, col, row, isClear.has(row * cols + col))
+          let byHole = 0
+          for (let q = 3; q; q--) if ([-1, 0, 1].some(d => input.isHole(col + d, row - q) || (q === 1 && input.isHole(col + d, row)))) byHole = q
+          const p = plantAt(wood, look, col, row, isClear.has(row * cols + col), byHole)
           if (!p) continue
           if (p.low) counts.plants++
           else counts.trees++

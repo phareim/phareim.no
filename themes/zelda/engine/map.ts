@@ -4,7 +4,7 @@
  * it; `loadMap` builds the mutable MapState for the current progress.
  */
 import type {
-  Cond, Decal, EntDef, ExitSpot, GameState, MapDef, MapState, Rect, Spot, TapeDef, TileChar, ViewSide, Warp, World, Enemy, EnemyKind, Npc, Pickup,
+  Cond, Decal, Dir, EntDef, ExitSpot, GameState, MapDef, MapState, Rect, Spot, TapeDef, TileChar, ViewSide, Warp, World, Enemy, EnemyKind, Npc, Pickup,
 } from '../types'
 import { HERO_R, TOUGH } from '../types'
 import { TILE_INFO, blockUp, isTileChar, isViewBlock } from '../world/tiles'
@@ -610,6 +610,26 @@ function lunaTurned(s: GameState) {
     L.trail = [{ x: h.x, y: h.y }]
     return
   }
+}
+
+/** His feet are this far south of his middle, and this much of a lip still bears him (tiles). */
+export const FEET = 0.32
+const LIP = 0.14
+const AXES = [['right', 1, 0], ['left', -1, 0], ['down', 0, 1], ['up', 0, -1]] as const
+
+/** Do the feet of whoever's middle is at (x, y) stand on nothing? The feet decide, and all of them must be past the lip. */
+export function overDrop(m: MapState, x: number, y: number, lip = LIP): boolean {
+  const at = (dx: number, dy: number) => tileAt(m, Math.floor(x + dx), Math.floor(y + FEET + dy))
+  // (A wall that closes a hole on one side is no ground.)
+  return at(0, 0) === 'O' && AXES.every(([, dx, dy]) => { const t = at(dx * lip, dy * lip); return t === 'O' || TILE_INFO[t].solid })
+}
+
+/** The drop at the feet of whoever's middle is at (x, y), a hand's breadth off or under them already: which way it lies. */
+export function lipBy(m: MapState, x: number, y: number): Dir | null {
+  const at = (k: number) => tileAt(m, Math.floor(x + AXES[k]![1] * LIP), Math.floor(y + FEET + AXES[k]![2] * LIP)) === 'O'
+  // (Nothing on this side of him, something on the other.)
+  for (let k = 0; k < 4; k++) if (at(k) && !at(k ^ 1)) return AXES[k]![0]
+  return null
 }
 
 /** The hero stands in something solid: step to the nearest free spot within three tiles; true if moved. */

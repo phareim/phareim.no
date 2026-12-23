@@ -30,6 +30,8 @@ export const TILE = 16 // logical pixels per tile
 export const STEP = 1 / 120 // fixed simulation step (s)
 
 export const HERO_R = 0.34
+/** Seconds a walk is held at the lip of a drop before he goes over it: long enough to let go of the stick. */
+export const LIP_HOLD = 0.18
 export const HERO_SPEED = 5.4 // tiles/s
 export const CHARGE_SPEED = 2.8 // while holding a charged sword
 export const CARRY_SPEED = 4.2
@@ -1169,6 +1171,10 @@ export interface Hero {
   talkRest: number
   carry: null | 'pot' | 'rock'
   push: number
+  /** The drop he stands or walks at the lip of: which way it lies, and for how long he has (`lipBy`, engine/map.ts). */
+  lip?: null | { dir: Dir; t: number }
+  /** Seconds the stick has asked him over it (`LIP_HOLD`). */
+  leant?: number
   /** Where a pit fall returns the hero. */
   safe: Vec
   /** Walking out of a door after spawning on a `Spot.out` entry: input is ignored until it ends at (x, y). */
