@@ -7,6 +7,7 @@
  */
 import type { Enemy } from '../../types'
 import { TILE } from '../../types'
+import { almaAt, CLAW, copyAt, cutterAt, isOpen, LAG, MOSSA, overdubMind, RACK, REEL, SLIP, STROKES, THROW, type Flying, type OverdubMind, type Rack } from '../../engine/foes/overdub'
 import { gazeAt, seenWide } from '../../engine/util'
 import { CELL_H, CELL_W } from '../../world/cells'
 import type { FoePic, G, PicKit, Standing } from '../pics'

@@ -9,7 +9,7 @@ import { dither, INK, type Plate } from './cutout'
 export const BERT_SHEET = { w: 76, h: 62, x: 34, y: 57 }
 export const FACE_SHEET = { w: 56, h: 64, x: 28, y: 38 }
 
-const PALE = '#fff2fa'
+const PALE = '#fffde4'
 const GLOVE = '#fff4ff'
 const cloth = (x: number, y: number) => ((x + 99) % 5 === 0 ? '#2a1858' : dither(x + 80, y + 160, 0.35) ? '#3c2480' : '#5a38b4')
 const lining = (x: number, y: number) => (dither(x + 80, y + 160, 0.4) ? '#5c1048' : '#8a1c66')
@@ -31,9 +31,9 @@ function face(p: Plate, x: number, y: number, s: number, o: { a?: number; fold?:
     if (o.fold) {
       if (Math.abs(u) < 0.45 / s || Math.abs(v + 8.6) < 0.45 / s) return '#8a6aa0'
       const k = (u < 0 ? 0.42 : 0.02) + (v > -8.6 ? 0.26 : 0) + (u < -3.6 ? 0.25 : 0)
-      return dither(px + 90, py + 90, k) ? '#b898c4' : PALE
+      return dither(px + 90, py + 90, k) ? '#c4a4b4' : PALE
     }
-    return dither(px + 90, py + 90, u < -3.4 ? 0.7 : v > -1.6 ? 0.5 : 0) ? '#b898c4' : PALE
+    return dither(px + 90, py + 90, u < -3.4 ? 0.7 : v > -1.6 ? 0.5 : 0) ? '#c4a4b4' : PALE
   }
   const jaw = o.jaw ?? 0
   const top = o.half ? [0, -4, -1, -6, 0.5, -9, -1, -12, 0, -16] : [4.6, -4, 5.4, -8, 5, -12, 3, -15.2, 0, -16]
@@ -54,7 +54,7 @@ function face(p: Plate, x: number, y: number, s: number, o: { a?: number; fold?:
   eye(-1)
   if (!o.half) eye(1)
   if (!jaw) for (let i = o.half ? -2.7 : -2.7; i < (o.half ? 0 : 3); i += s > 1.4 ? 1.8 : 2) { const [px, py] = at(i, -3.6); p.dot(px!, py!, o.lit ? '#ff8a3d' : '#4a2a5c', s > 1.4 ? 2 : 1, 1) }
-  if (!o.half && !o.lit) { const [px, py] = at(-0.4, -5.2); p.dot(px!, py!, '#b898c4', 1, s > 1.4 ? 2 : 1) }
+  if (!o.half && !o.lit) { const [px, py] = at(-0.4, -5.2); p.dot(px!, py!, '#c4a4b4', 1, s > 1.4 ? 2 : 1) }
 }
 
 /** A long-tailed coat from the front, the shoulders at `sy`; `out`: how far its tails are flung. */
@@ -74,7 +74,7 @@ function coat(p: Plate, sy: number, out: number, low = 0) {
   p.poly([5, hip - 2, 0.6, hip - 2, 1.6, -7, 4.5, -5, 7, -8], cloth, COAT)
   p.poly([-5.4, sy, 5.4, sy, 4.2, hip, -4.2, hip], cloth, COAT)
   // A frill, and brass.
-  p.poly([-1.8, sy, 1.8, sy, 1, sy + 7, -1, sy + 7], (x, y) => ((x + y) % 3 ? GLOVE : '#b898c4'), { ink: null })
+  p.poly([-1.8, sy, 1.8, sy, 1, sy + 7, -1, sy + 7], (x, y) => ((x + y) % 3 ? GLOVE : '#c4a4b4'), { ink: null })
   for (let y = sy + 2; y < hip; y += 3) { p.dot(-4, y, '#ffd23f'); p.dot(3, y, '#ffd23f') }
   p.dot(-4, hip - 1, '#ffd23f', 8, 1)
 }
@@ -85,7 +85,7 @@ function collar(p: Plate, x: number, sy: number) {
 function arm(p: Plate, ax: number, ay: number, ex: number, ey: number, hx: number, hy: number) {
   p.limb(ax, ay, ex, ey, 2, 1.7, cloth, COAT)
   p.limb(ex, ey, hx, hy, 1.7, 1.5, cloth, COAT)
-  p.poly([hx - 1.8, hy - 1.8, hx + 1.8, hy - 1.8, hx + 1.8, hy + 1.8, hx - 1.8, hy + 1.8], GLOVE, { shade: '#b898c4' })
+  p.poly([hx - 1.8, hy - 1.8, hx + 1.8, hy - 1.8, hx + 1.8, hy + 1.8, hx - 1.8, hy + 1.8], GLOVE, { shade: '#c4a4b4' })
 }
 
 export type BertPose = 'stand0' | 'stand1' | 'salute' | 'bow' | 'tell' | 'lunge' | 'struck0' | 'struck1'
