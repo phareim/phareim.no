@@ -19,6 +19,7 @@ import { GLYPH_H, textWidth } from '../../../base/pixel/font'
 import { atlasBeyond, beyondTile } from '../beyond'
 import { DECAL_COLOR, drawDecals } from '../decals'
 import { exitTiles } from '../exits'
+import { HANDMADE } from './handmade'
 import { drawFloorMarks } from '../floorMarks'
 import { foePic } from '../pics'
 import { makeCanvas } from '../sheet'
@@ -457,7 +458,21 @@ export interface ViewBlockCell {
   shape: 'square' | 'diamond'
 }
 
+/**
+ * A ground of a map's own (`zones/`), in place of the tiles' painter: how it is drawn on the atlas's ground canvas,
+ * and the material its quads wear. `paint` is asked again whenever the map's tiles change.
+ */
+export interface MapGround {
+  readonly material: THREE.Material
+  paint(map: MapState, g: CanvasRenderingContext2D): void
+  /** Called every frame: draw the next part that has waited, on both canvases, and say which px; null: all is there. */
+  more?(renderer: THREE.WebGLRenderer, canvases: readonly CanvasRenderingContext2D[]): { x: number; y: number; w: number; h: number } | null
+}
+
 export interface PaperMapAtlas {
+  /** Set by a zone that draws its own (`setGround`); the terrain wears its material. */
+  readonly ground: MapGround | null
+  setGround(ground: MapGround): void
   readonly mapId: string
   readonly kind: MapKind
   readonly look: string | undefined
@@ -662,6 +677,9 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   const currDecalDirtyRects: PxRect[] = []
   const visibleLiveArchCoords: number[] = []
 
+  let ground: MapGround | null = null
+  const handmade = HANDMADE[m.id]
+
   const atFor = (tx: number, ty: number) => (dx: number, dy: number) => tileAtMap(m, kind, tx + dx, ty + dy, near)
 
   /** Classify every cell's structural tier, elevation, masks, and building rectangles. */
@@ -718,7 +736,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         }
 
         tiers[idx] = tier
-        elevations[idx] = TIER_Y[tier] + rise
+        elevations[idx] = TIER_Y[handmade?.level && tier === 'plaza' && t !== '=' ? 'grass' : tier] + rise
 
         if ((buildingMask[idx] || wallMask[idx]) && (t === 'M' || t === 'X')) {
           liveArchMask[idx] = 1
@@ -748,6 +766,11 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
 
   /** Paint static base ground + flat ground objects (`;`, `:`, `=`, `x`, `_`, `{`) into `groundStaticCanvas`. */
   function bakeGroundStatic(map: MapState): void {
+    if (ground) {
+      ground.paint(map, groundStaticCtx)
+      showGround()
+      return
+    }
     groundStaticCtx.clearRect(0, 0, mapPxW, mapPxH)
     groundStaticCtx.drawImage(baseLayer.canvas, 0, 0)
     // Solidify wood deck backing under raised '=' pier/bridge cards so water pixels don't bake onto the elevated deck.
@@ -782,8 +805,11 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       'objects',
     )
     setTerrainPaint(null)
+    showGround()
+  }
 
-    // Copy static ground into live `groundCanvas` and upload ONCE per map version.
+  /** Copy static ground into live `groundCanvas` and upload ONCE per map version. */
+  function showGround(): void {
     groundCtx.clearRect(0, 0, mapPxW, mapPxH)
     groundCtx.drawImage(groundStaticCanvas, 0, 0)
     prevGroundDirtyRect = null
@@ -1083,7 +1109,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         if (!standeeMask[idx]) continue
         const t = map.tiles[idx]!
         // The woods are cut in sheets by `forest.ts`.
-        if (t === 'T') continue
+        if (t === 'T' || handmade?.tiles?.includes(t)) continue
         const isLive = LIVE_STANDING_TILES.has(t) || (look === 'lab' && (t === 'I' || t === 'M' || t === 'S'))
 
         const at = atFor(x, y)
@@ -1577,6 +1603,11 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       if (col < 0 || row < 0 || col >= cols || row >= rows) return false
       return buildingMask[row * cols + col] === 1
     },
+    get ground() { return ground },
+    setGround(g: MapGround): void {
+      ground = g
+      bakeGroundStatic(m)
+    },
     getGroundElevation(tileX: number, tileY: number): number {
       const col = Math.max(0, Math.min(cols - 1, Math.floor(tileX)))
       const row = Math.max(0, Math.min(rows - 1, Math.floor(tileY)))
@@ -1612,6 +1643,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     ) {
       let geometryDirty = false
       const map = state.map
+      const fresh = renderer && ground?.more?.(renderer, [groundStaticCtx, groundCtx])
+      if (fresh) uploadSubRect(renderer, groundCanvas, groundTexture, fresh.x, fresh.y, fresh.w, fresh.h)
 
       // Rebuild changed tile neighborhoods if map mutated (cut bushes, opened doors, pushed blocks, drained sluice).
       // Cassette Side A <-> Side B view flips animate smoothly in 3D inside `terrain.ts` with 0 atlas rebuilds!

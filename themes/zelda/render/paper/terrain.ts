@@ -43,7 +43,8 @@ import {
   type ViewBlockCell,
 } from './atlas8bit'
 import { createPaperForest, UNPRINTED } from './forest'
-import { buildZoneProps } from './zones'
+import { buildZoneProps, foresee } from './zones'
+import { HANDMADE } from './handmade'
 import { createZoneSharedPool } from './zones/kit'
 import type { ZonePropRig, ZoneSharedPool } from './zones/types'
 
@@ -447,6 +448,8 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
 
   // Persistent materials reused across map warps (disposed ONLY in `PaperTerrain.dispose()`) -> 0 shader recompiles!
   let groundMat: THREE.MeshLambertMaterial | null = null
+  /** The ground of the map's own that the mounted quads wear. */
+  let shownGround: PaperMapAtlas['ground'] = null
   let archMat: THREE.MeshLambertMaterial | null = null
   let roofShingleTex: THREE.CanvasTexture | null = null
   let roofBackMat: THREE.MeshLambertMaterial | null = null
@@ -659,6 +662,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
    * partitioned into frustum-culled 16×16 tile chunks.
    */
   function buildGroundAndWater(a: PaperMapAtlas, m: MapState): void {
+    shownGround = a.ground
     groundMeshes = clearMeshes(groundMeshes, groundRoot)
     groundRimMeshes = clearMeshes(groundRimMeshes, groundRoot)
     waterBaseMeshes = clearMeshes(waterBaseMeshes, waterRoot)
@@ -811,7 +815,8 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
             uvSE,
             uvNE,
           )
-          for (let sub = 0; sub < 2; sub++) {
+          // (A ground of the map's own draws its water too, and that lies still.)
+          for (let sub = 0; sub < (a.ground ? 0 : 2); sub++) {
             const zFoot = y + 0.32 + sub * 0.5
             const zTop = zFoot - 0.14
             const yFoot = TIER_Y.water - 0.03
@@ -932,9 +937,10 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       rimChunks.at(0, y).quad([0, 0.05, y], [0, apronBot, y], [0, apronBot, y1], [0, 0.05, y1], [-1, 0, 0], [0, 1], [0, 0], [1, 0], [1, 1], COL_STAGE_APRON)
     }
 
-    if (groundMat) {
-      groundMeshes = groundChunks.mount(groundRoot, groundMat, 'paper-ground', true, true)
-      waterBaseMeshes = waterBaseChunks.mount(waterRoot, groundMat, 'paper-water-base', false, true)
+    const floor = a.ground?.material ?? groundMat
+    if (floor) {
+      groundMeshes = groundChunks.mount(groundRoot, floor, 'paper-ground', true, true)
+      waterBaseMeshes = waterBaseChunks.mount(waterRoot, floor, 'paper-water-base', false, true)
     }
     if (trimMat) {
       groundRimMeshes = rimChunks.mount(groundRoot, trimMat, 'paper-ground-rim', true, true)
@@ -957,7 +963,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     roofBackMeshes = clearMeshes(roofBackMeshes, reliefRoot)
     buildingTrimMeshes = clearMeshes(buildingTrimMeshes, reliefRoot)
     buildingTapeMeshes = clearMeshes(buildingTapeMeshes, reliefRoot)
-    if (a.buildings.length === 0) return
+    if (a.buildings.length === 0 || HANDMADE[a.mapId]?.houses) return
 
     const meshChunks = new ChunkedBuilders(a.cols, a.rows, false)
     const roofBackChunks = new ChunkedBuilders(a.cols, a.rows, false)
@@ -1215,6 +1221,8 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     wallMeshes = clearMeshes(wallMeshes, reliefRoot)
     wallTrimMeshes = clearMeshes(wallTrimMeshes, reliefRoot)
     wallTapeMeshes = clearMeshes(wallTapeMeshes, reliefRoot)
+
+    if (HANDMADE[a.mapId]?.walls) return
 
     const m = s.map
     const cols = a.cols
@@ -1806,7 +1814,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   }
 
   /** The woods, cut anew only when a tree tile has changed. */
-  function buildForest(a: PaperMapAtlas, m: MapState): void {
+  function buildForest(a: PaperMapAtlas, m: MapState, focus: { x: number; y: number }): void {
     forest.build({
       mapId: m.id,
       look: a.look,
@@ -1815,11 +1823,12 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       isTree: (col, row) => m.tiles[row * a.cols + col] === 'T' && !a.isExitTile(col, row),
       groundY: (col, row) => a.elevations[row * a.cols + col] ?? 0,
       unprinted: UNPRINTED[m.id],
+      focus,
     })
   }
 
   /** Initialize all textures, reuse persistent materials, and build 3D paper meshes for a newly entered map. */
-  function initMap(world: World, s: GameState): void {
+  function initMap(world: World, s: GameState, focus: { x: number; y: number }): void {
     disposeMapResources()
 
     const a = createPaperMapAtlas(world, s)
@@ -1938,7 +1947,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     buildWalls(a, s)
     buildViewBlocks(a)
     buildTileCutouts(a, s.map)
-    buildForest(a, s.map)
+    buildForest(a, s.map, focus)
 
     zoneRig = buildZoneProps(zoneRoot, world, s, a, (tx, ty) => a.getGroundElevation(tx, ty), zoneSharedPool!)
 
@@ -1974,8 +1983,10 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       degaussPulse = 0,
       renderer?: THREE.WebGLRenderer,
     ): void {
+      // (With nobody in it, as behind the title, the picture's own middle.)
+      const focus = s.hero.x > -10 ? s.hero : { x: (cx + vw / 2) / T, y: (cy + vh / 2) / T }
       if (!atlas || currentMapId !== s.map.id) {
-        initMap(world, s)
+        initMap(world, s, focus)
       }
       const a = atlas!
       const { geometryDirty } = a.update(s, time, reduced, lights, night, cx, cy, vw, vh, poses, renderer)
@@ -1986,8 +1997,12 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         buildWalls(a, s)
         buildViewBlocks(a)
         buildTileCutouts(a, s.map)
-        buildForest(a, s.map)
+        buildForest(a, s.map, focus)
       } else {
+        if (renderer) forest.more(renderer, focus)
+        foresee(world, s)
+        // The zone's chunk has come and brought a ground.
+        if (a.ground && a.ground !== shownGround) buildGroundAndWater(a, s.map)
         if (a.kind === 'dungeon') {
           const zk = `${s.zone.x},${s.zone.y},${s.zone.w},${s.zone.h}`
           if (zk !== lastZoneKey) {

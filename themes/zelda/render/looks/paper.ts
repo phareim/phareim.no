@@ -2,7 +2,9 @@ import type { Look } from './base'
 
 /**
  * The Paperwood (`look: 'paper'`), and the Bindery's one room: warm stock, manila and cardboard under a held dusk, the
- * road through it brown tape. First inks, to be made better here.
+ * road through it brown tape. The paper view draws both maps' ground and landmarks in inks of their own
+ * (`render/paper/zones/pw/inks.ts`) and the wood in `forestInk.ts`; from here it takes the light, and the simpler
+ * views, the map page and the small map take everything.
  */
 export const PAPER: Look = {
   open: {
