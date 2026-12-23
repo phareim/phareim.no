@@ -913,7 +913,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       put(g, `hero_fall_${f}`, x, feet - 2)
       return
     }
-    if (h.invuln > 0 && h.act !== 'get' && Math.floor(time * 20) % 2 === 0) return
+    // (He does not flicker while somebody talks to him.)
+    if (h.invuln > 0 && h.act !== 'get' && !s.dialog && Math.floor(time * 20) % 2 === 0) return
     if (!heroBare) shadow(g, x, ground - 1, lift > 0 ? Math.max(6, 10 - Math.round(lift / 5)) : 10)
     if (h.act === 'air' && h.air) {
       const f = airFrame(s)
@@ -1425,7 +1426,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     for (const e of s.map.enemies) {
       const big = BIG.has(e.kind)
       // (The same foes the queue draws.)
-      if ((!e.tough && !big) || e.dead || e.away || unseen(e, s)) continue
+      if ((!e.tough && !big) || e.dead || e.away || unseen(e, s) || foePic(e.kind)?.hero?.(e, s)) continue
       if (roomed(def.kind) && e.cell !== s.zoneIndex && !(s.scroll && e.cell === s.scroll.index)) continue
       // Under the floor only a fin shows: the bar rides over that.
       const fin = e.kind === 'deepseek' && (e.ai.mode === 'under' || e.ai.mode === 'rise')
@@ -1677,7 +1678,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     for (const o of m.thrown) {
       items.push({ x: o.x, foot: 5 / T, y: o.y, draw: () => { shadow(g, o.x * T - cx, o.y * T - cy + 4, 8); put(g, o.kind === 'rock' ? 'rock' : 'pot', o.x * T - cx, o.y * T - cy + 8 - o.z * T * 1.4) } })
     }
-    if (!ui.attract && s.hero.x > -10) {
+    if (!ui.attract && s.hero.x > -10 && !m.enemies.some(e => !e.dead && foePic(e.kind)?.hero?.(e, s))) {
       items.push({ x: s.hero.x, foot: 6 / T, y: s.hero.y, hero: true, draw: () => drawHero(g, s, cx, cy, lights) })
       // The roll leaves the hero's shape behind in cyan for a moment, three of them, fading; the air's moves leave
       // more, and longer (the comet and the HOP CUT's spring a streak of them).
