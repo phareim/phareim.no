@@ -1,0 +1,313 @@
+/**
+ * What stands about on the coast besides its tiles: figures cut from paper (`foes/cutout.ts`), each with a line of ink
+ * and a cream edge, 16 px to a tile, leaning back as the trees and the lamps do. Boats and lanterns on the water, lights
+ * along the pier, a roof over each of the market's tables, and something on some of the ridges in town. Pictures only:
+ * nothing here is in anybody's way, and nothing is solid that the map does not say is.
+ *
+ * All of them are on one sheet and wear one material. What stands still is one mesh a chunk of the map; what moves has its
+ * own and moves a pixel at a time. Bundled with `/`: a figure is a few lines, not a shape in space.
+ */
+import * as THREE from 'three'
+import { dither, INK, Plate } from '../../foes/cutout'
+import { ridgeOf } from '../atlas8bit'
+import { createPaperDepthMaterial, createPaperStandeeMaterial } from '../paperShader'
+import type { ZoneBuildContext, ZonePropModule } from './types'
+
+const PX = 16
+const TILT = (10 * Math.PI) / 180
+/** Seen from above a thing looks shorter than it is. */
+const TALL = 1.18
+const EDGE = '#f6efe2'
+const SHEET_W = 256
+
+/** Inks that burn: they are seen in the dark. */
+const LIT = new Set(['#ffffff', '#fff1b0', '#ffd23f', '#ffb13f', '#ff2fa0', '#ff8ad0', '#3ff0ff', '#a8fbff', '#58ff9a', '#c8ffd8'])
+
+interface Cut { u: number; v: number; w: number; h: number }
+type Draw = (p: Plate) => void
+
+const WOOD = '#6a4432'
+const WOOD_L = '#a8704c'
+/** A bulb or a paper lantern's colours: heart, skin, shade. */
+const AMBER = ['#fff1b0', '#ffb13f', '#c4642c'] as const
+const PINK = ['#ffffff', '#ff8ad0', '#b8347c'] as const
+const CYAN = ['#ffffff', '#3ff0ff', '#1f7f9c'] as const
+type Glow = readonly [string, string, string]
+
+const lantern = (p: Plate, x: number, y: number, [heart, skin, low]: Glow) => {
+  p.disc(x, y, 3.6, 3.8, (i, j) => (Math.abs(i + 0.5 - x) < 1.4 && Math.abs(j + 0.5 - y) < 2 ? heart : j % 3 === 1 ? low : skin), { shade: low })
+  p.dot(x - 1.5, y - 5, INK, 3, 1)
+  p.dot(x - 1.5, y + 4, INK, 3, 1)
+}
+/** A string from (0, y) to (w, y) with lanterns on it. */
+const string = (p: Plate, w: number, y: number, sag: number, hues: readonly Glow[]) => {
+  const at = (x: number) => y + sag * (1 - ((x - w / 2) / (w / 2)) ** 2)
+  for (let x = 0; x < w; x++) p.dot(x, at(x), INK, 1, 2)
+  hues.forEach((hue, i) => {
+    const x = Math.round(((i + 1) * w) / (hues.length + 1))
+    lantern(p, x, at(x) + 6, hue)
+  })
+}
+const post = (p: Plate, x: number, y: number, h: number) => p.poly([x, y, x + 3, y, x + 3, y + h, x, y + h], (_, j) => (j % 7 === 3 ? INK : WOOD), { lit: WOOD_L })
+
+/** A boat folded from a sheet of newsprint. */
+const boat = (sail: string, sailD: string): Draw => (p) => {
+  p.poly([12, 0, 19, 11, 5, 11], (x, y) => (x > 9 ? (dither(x, y, (x - 12) / 9) ? sailD : sail) : (x + y) % 4 === 0 ? '#cfc2b4' : '#f0e4d2'), { shade: sailD })
+  p.poly([0, 9, 7, 12, 17, 12, 24, 9, 19, 18, 5, 18], (x, y) => (y > 15 ? '#b8a898' : y % 2 && x % 5 < 3 ? '#cfc2b4' : '#f0e4d2'), { lit: '#fff6e6', shade: '#8f7f80' })
+}
+/** A lantern set on the water, in a cup of paper petals. */
+const lotus = ([heart, skin, low]: Glow): Draw => (p) => {
+  p.disc(8, 6, 3.6, 5, (x, y) => (Math.hypot(x - 7.5, y - 6.5) < 2.4 ? heart : skin), { shade: low })
+  for (const [a, b] of [[0, 5], [16, 11]] as const) p.poly([a, 6, b, 8, 8, 13, a ? 14 : 2, 12], skin, { lit: heart, shade: low })
+  p.poly([8, 7, 12, 12, 8, 14, 4, 12], skin, { lit: heart, shade: low })
+}
+const reeds: Draw = (p) => {
+  for (const [x, y, lean, head] of [[4, 5, -2, 1], [8, 0, 0, 1], [12, 7, 2, 0], [15, 3, 1, 1], [1, 11, -1, 0]] as const) {
+    p.limb(x + lean, y + 5, x, 22, 0.6, 1, '#3f9478', { lit: '#86d09a' })
+    if (head) p.limb(x + lean, y + 1, x + lean, y + 5, 1.2, 1.2, '#8a4c30', { lit: '#c98a5a' })
+  }
+}
+const grave: Draw = (p) => {
+  p.poly([2, 17, 9, 17, 10, 21, 1, 21], '#4e446b', { lit: '#8f86b8', shade: '#33284f' })
+  p.poly([4, 11, 7, 11, 7, 17, 4, 17], '#4e446b', { lit: '#8f86b8' })
+  p.poly([1, 4, 10, 4, 9, 11, 2, 11], (x, y) => (Math.hypot(x - 5, (y - 8) * 0.8) < 1.6 ? '#ffffff' : Math.hypot(x - 5, (y - 7) * 0.7) < 2.9 ? '#58ff9a' : '#124a3a'), { shade: '#33284f' })
+  p.poly([5.5, 0, 11, 4, 0, 4], '#5f5480', { lit: '#8f86b8' })
+}
+/** A post by the pier with its lantern out over the water, to the left or the right of it. */
+const pierLight = (hue: Glow, right: boolean): Draw => (p) => {
+  const at = right ? 0 : 11
+  p.poly([1, 2, 13, 2, 13, 4, 1, 4], WOOD, { lit: WOOD_L })
+  lantern(p, right ? 9 : 5, 12, hue)
+  p.dot(right ? 8 : 4, 5, INK, 1, 2)
+  post(p, at, 0, 30)
+}
+const posted = (hues: readonly Glow[]): Draw => (p) => {
+  string(p, 80, 3, 5, hues)
+  post(p, 0, 0, 24)
+  post(p, 77, 0, 24)
+}
+/** A market table's roof, and what lies under it: tapes in rows, or a boombox. */
+const stall = (cloth: string, clothD: string, wares: Draw): Draw => (p) => {
+  post(p, 2, 6, 30)
+  post(p, 31, 6, 30)
+  wares(p)
+  p.poly([4, 0, 32, 0, 36, 8, 0, 8], x => (Math.floor(x / 5) % 2 ? '#f0e4d2' : cloth), { shade: clothD })
+  for (let x = 0; x < 36; x += 5) p.poly([x, 9, x + 5, 9, x + 4, 12, x + 1, 12], Math.floor(x / 5) % 2 ? '#d8c8bc' : clothD, { ink: null })
+}
+const TAPES = ['#ff2fa0', '#3ff0ff', '#ffd23f', '#58ff9a', '#c59bff']
+const tapes: Draw = (p) => {
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 3 + (row > 0 ? 1 : 0); i++) {
+    const x = 7 + i * 6 - (row > 0 ? 1 : 0)
+    const y = 16 + row * 5
+    p.poly([x, y, x + 5, y, x + 5, y + 4, x, y + 4], '#2a2140', { lit: '#6a5a94' })
+    p.dot(x + 1, y + 1, TAPES[(row * 3 + i) % 5]!, 3, 1)
+    p.dot(x + 1, y + 2, '#e8dcc8'); p.dot(x + 3, y + 2, '#e8dcc8')
+  }
+}
+const boombox: Draw = (p) => {
+  p.line(9, 17, 26, 17, INK, 1); p.dot(9, 17, INK, 1, 3); p.dot(26, 17, INK, 1, 3)
+  p.poly([7, 20, 29, 20, 29, 31, 7, 31], '#4a3f74', { lit: '#8f86b8', shade: '#241a3a' })
+  for (const x of [11.5, 24.5]) p.disc(x, 26, 3, 3, (i, j) => (Math.hypot(i + 0.5 - x, j - 25.5) < 1.4 ? '#ff8ad0' : (i + j) % 2 ? '#1c1430' : '#33284f'))
+  p.poly([16, 24, 20, 24, 20, 28, 16, 28], '#ffb13f'); p.dot(17, 26, INK); p.dot(19, 26, INK)
+  p.dot(15, 22, '#3ff0ff', 6, 1)
+}
+/** On the arcade's ridge: who came down first. `step`: his other foot. */
+const invader = (step: boolean): Draw => (p) => {
+  post(p, 7, 16, 8)
+  post(p, 16, 16, 8)
+  const rows = step
+    ? ['..#.....#..', '#..#...#..#', '#.#######.#', '###.###.###', '###########', '.#########.', '..#.....#..', '.#.......#.']
+    : ['..#.....#..', '...#...#...', '..#######..', '.##.###.##.', '###########', '#.#######.#', '#.#.....#.#', '...##.##...']
+  p.poly([0, 0, 26, 0, 26, 18, 0, 18], '#1c1030', { lit: '#5a4a86', shade: '#0b0616' })
+  rows.forEach((r, j) => { for (let i = 0; i < 11; i++) if (r[i] === '#') p.dot(2 + i * 2, 1 + j * 2, j < 3 ? '#ff8ad0' : '#ff2fa0', 2, 2) })
+}
+const chimney: Draw = (p) => {
+  p.poly([2, 4, 12, 4, 12, 20, 2, 20], (x, y) => (y % 3 === 0 || (x + (Math.floor(y / 3) % 2) * 2) % 4 === 0 ? '#5a1c2c' : dither(x, y, 0.2) ? '#8f3a40' : '#a8504a'), { lit: '#d8806c', shade: '#5a1c2c' })
+  p.poly([0, 0, 14, 0, 14, 4, 0, 4], '#6a5a7c', { lit: '#b8a8c8', shade: '#3a2c50' })
+}
+const puff = (r: number): Draw => p => p.disc(5, 5, r, r * 0.86, (x, y) => (dither(x, y, 0.3 + (y - 3) / 9) ? '#a99bc4' : '#e6dcec'), { shade: '#8a7aa8' })
+/** A cassette as long as a man, over the shop that sells them. */
+const cassette: Draw = (p) => {
+  post(p, 5, 18, 8)
+  post(p, 24, 18, 8)
+  p.poly([0, 0, 32, 0, 32, 20, 0, 20], '#33284f', { lit: '#8f86b8', shade: '#1c1430' })
+  p.poly([3, 3, 29, 3, 29, 14, 3, 14], (_, y) => (y < 5 ? '#ff2fa0' : y > 11 ? '#3ff0ff' : '#f0e4d2'))
+  p.poly([8, 6, 24, 6, 24, 11, 8, 11], '#1c1030', { ink: null })
+  for (const x of [11.5, 20.5]) { p.disc(x, 8.5, 2.2, 2.2, '#f0e4d2', { ink: null }); p.dot(x - 0.5, 8, INK) }
+  p.poly([8, 16, 24, 16, 26, 20, 6, 20], '#241a3a', { ink: null })
+}
+const prism: Draw = (p) => {
+  p.poly([3, 14, 9, 14, 11, 18, 1, 18], WOOD, { lit: WOOD_L })
+  p.poly([6, 0, 12, 7, 6, 15, 0, 7], (x, y) => (x > 6 ? (y > 7 ? '#c4642c' : '#ffb13f') : y > 7 ? '#ffd23f' : '#fff1b0'))
+}
+
+function dress(ctx: ZoneBuildContext): void {
+  // ---- The sheet ----
+  const pix: string[] = []
+  let sx = 0
+  let sy = 0
+  let shelf = 0
+  const cut = (w: number, h: number, draw: Draw): Cut => {
+    const p = new Plate(w + 4, h + 4, 2, 2)
+    draw(p)
+    if (sx + p.w > SHEET_W) { sx = 0; sy += shelf; shelf = 0 }
+    const c = { u: sx, v: sy, w: p.w, h: p.h }
+    p.px.forEach((ink, i) => {
+      const x = i % p.w
+      const y = Math.floor(i / p.w)
+      const by = (a: number, b: number) => a >= 0 && b >= 0 && a < p.w && b < p.h && p.px[b * p.w + a]
+      const c1 = ink ?? (by(x - 1, y) || by(x + 1, y) || by(x, y - 1) || by(x, y + 1) ? EDGE : null)
+      if (c1) pix[(sy + y) * SHEET_W + sx + x] = c1
+    })
+    sx += p.w
+    shelf = Math.max(shelf, p.h)
+    return c
+  }
+
+  // ---- Where things go ----
+  type Geo = { pos: number[]; norm: number[]; uv: number[]; idx: number[] }
+  const still = new Map<string, Geo>()
+  const loose: Array<{ geo: Geo; at: THREE.Vector3; mesh?: THREE.Mesh }> = []
+  /** A figure with the middle of its foot at (x, y, z). */
+  const lay = (g: Geo, c: Cut, x: number, y: number, z: number) => {
+    const wide = c.w / PX / 2
+    const high = (c.h / PX) * TALL
+    const foot = y - 1 / PX
+    const n = g.pos.length / 3
+    const [ty, tz] = [foot + high * Math.cos(TILT), z - high * Math.sin(TILT)]
+    g.pos.push(x - wide, ty, tz, x - wide, foot, z, x + wide, foot, z, x + wide, ty, tz)
+    for (let i = 0; i < 4; i++) g.norm.push(0, Math.sin(TILT), Math.cos(TILT))
+    g.uv.push(c.u, c.v, c.u, c.v + c.h, c.u + c.w, c.v + c.h, c.u + c.w, c.v)
+    g.idx.push(n, n + 1, n + 2, n, n + 2, n + 3)
+  }
+  const stand = (c: Cut, x: number, y: number, z: number) => {
+    const key = `${x >> 4},${z >> 4}`
+    let g = still.get(key)
+    if (!g) still.set(key, (g = { pos: [], norm: [], uv: [], idx: [] }))
+    lay(g, c, x, y, z)
+  }
+  const float = (c: Cut, x: number, y: number, z: number) => {
+    const o: (typeof loose)[number] = { geo: { pos: [], norm: [], uv: [], idx: [] }, at: new THREE.Vector3(x, y, z) }
+    lay(o.geo, c, 0, 0, 0)
+    loose.push(o)
+    return o
+  }
+  const glow = (x: number, y: number, z: number, color: string, r: number, a: number) => ctx.addLight({ x, y, z, r, color, a, pulseAmp: 0.08, pulseHz: 0.7, phase: x, sideBBoost: 1.3 })
+
+  // ---- On the water ----
+  const SEA = -0.12
+  const boats = [boat('#e8607c', '#b03a5c'), boat('#4fb8d8', '#2c7ca4'), boat('#f0b84c', '#b8782c')].map(d => cut(24, 19, d))
+  const afloat = ([[16.8, 32.6, 0], [24.6, 35.4, 1], [13.3, 36.9, 2], [27.2, 39.4, 0], [20.4, 12.9, 2], [91.6, 38.8, 1]] as const).map(([x, z, n]) => float(boats[n]!, x, SEA, z))
+  const lotuses = [AMBER, PINK, CYAN].map(g => cut(16, 14, lotus(g)))
+  const HUE = ['#ffb13f', '#ff8ad0', '#3ff0ff']
+  for (const [x, z, n] of [[78.4, 11.2, 0], [79.9, 10.3, 1], [84.4, 34.4, 1], [94.4, 35.2, 0], [83.4, 40.2, 2], [96.3, 39.4, 1]] as const) {
+    afloat.push(float(lotuses[n]!, x, SEA, z))
+    glow(x, z + 0.2, 0.5, HUE[n]!, 2.4, 0.5)
+  }
+  const reed = cut(18, 23, reeds)
+  for (const [x, z] of [[80.4, 33.6], [98.6, 36.7], [81.4, 40.6], [95.2, 41.7], [91.3, 32.6], [3.6, 30.4], [2.9, 33.8]] as const) stand(reed, x, SEA, z)
+
+  // ---- Lights ----
+  ;[31.5, 34.1, 36.7].forEach((z, i) => {
+    for (const right of [false, true]) {
+      const n = (i + (right ? 1 : 0)) % 3
+      stand(cut(14, 30, pierLight([AMBER, PINK, CYAN][n]!, right)), right ? 21.5 : 19.5, SEA, z)
+      glow(right ? 21.7 : 19.3, z + 0.2, 1, HUE[n]!, 2.8, 0.5)
+    }
+  })
+  // From lamp to lamp behind the two basins.
+  const over = cut(80, 16, p => string(p, 80, 0, 3, [AMBER, PINK, CYAN, PINK, AMBER]))
+  for (const [x, z] of [[21, 11.5], [79, 9.5]] as const) {
+    stand(over, x, 0.02, z)
+    glow(x, z + 0.2, 0.8, '#ffb878', 3.2, 0.45)
+  }
+  const line = cut(80, 26, posted([PINK, AMBER, CYAN, AMBER, PINK]))
+  for (const x of [80.6, 87.6]) {
+    stand(line, x, 0.96, 0.62)
+    glow(x, 1.3, 1.6, '#ff9cb0', 3.8, 0.55)
+  }
+  const spirit = cut(11, 21, grave)
+  for (const [x, y, z] of [[96.2, 0.46, 4.9], [99.8, 0.46, 4.9], [93, 0.96, 11.3], [92.6, 0.96, 15.5]] as const) {
+    stand(spirit, x, y, z)
+    glow(x, z + 0.3, y + 0.8, '#58ff9a', 3.4, 0.6)
+  }
+
+  // ---- The market's tables ----
+  const stalls = [cut(36, 36, stall('#ff2fa0', '#a82878', tapes)), cut(36, 36, stall('#2fa8c8', '#1f6f94', boombox))]
+  stalls.forEach((c, i) => stand(c, 84 + i * 3, ctx.groundY(84, 3.5), 3.36))
+
+  // ---- On the ridges ----
+  const roof = (col: number, row: number, c: Cut, x: number) => {
+    const b = ctx.atlas.buildings.find(o => col >= o.x0 && col <= o.x1 && row >= o.y0 && row <= o.y1)
+    if (!b) return null
+    const r = ridgeOf(b)
+    stand(c, x, r.y - 0.1, r.z - 0.05)
+    return r
+  }
+  const stack = cut(14, 20, chimney)
+  const chim = roof(17, 5, stack, 13.6)
+  roof(74, 3, cut(32, 26, cassette), 74.5)
+  const hut = roof(46, 26, cut(12, 18, prism), 47)
+  if (hut) glow(47, hut.z + 0.4, hut.y + 0.6, '#ffba48', 3, 0.5)
+  const puffs = chim ? [2.6, 3.6, 4.4].map(r => float(cut(10, 10, puff(r)), 13.6, chim.y, chim.z - 0.1)) : []
+  const arcade = ctx.atlas.buildings.find(o => o.x0 <= 8 && o.x1 >= 8 && o.y0 <= 12 && o.y1 >= 12)
+  const top = arcade && ridgeOf(arcade)
+  const signs = top ? [false, true].map(s => float(cut(26, 24, invader(s)), 11.4, top.y - 0.1, top.z - 0.05)) : []
+  if (top) glow(11.4, top.z + 0.5, top.y + 0.7, '#ff2fa0', 3.4, 0.5)
+
+  // ---- Print it ----
+  const H = sy + shelf
+  const sheet = (ink: (c: string) => string | null) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = SHEET_W
+    canvas.height = H
+    const g = canvas.getContext('2d')!
+    pix.forEach((c, i) => {
+      const at = ink(c)
+      if (!at) return
+      g.fillStyle = at
+      g.fillRect(i % SHEET_W, Math.floor(i / SHEET_W), 1, 1)
+    })
+    const t = new THREE.CanvasTexture(canvas)
+    t.colorSpace = THREE.SRGBColorSpace
+    ctx.trackDisposable(t)
+    return t
+  }
+  const map = sheet(c => c)
+  const mat = createPaperStandeeMaterial({ map, emissiveMap: sheet(c => (LIT.has(c) ? c : null)), emissiveIntensity: 0.9, fibreScale: 1.6, fibreStrength: 0.75, cutEdge: 0.4, wobble: 0 })
+  const depth = createPaperDepthMaterial(map, 0.5, 0)
+  ctx.trackDisposable(mat)
+  ctx.trackDisposable(depth)
+  const mesh = (g: Geo) => {
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3))
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(g.norm, 3))
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.uv.map((v, i) => (i % 2 ? 1 - v / H : v / SHEET_W)), 2))
+    geo.setIndex(g.idx)
+    geo.computeBoundingSphere()
+    ctx.trackDisposable(geo)
+    const m = new THREE.Mesh(geo, mat)
+    m.castShadow = m.receiveShadow = true
+    m.customDepthMaterial = depth
+    ctx.addDynamic(m)
+    return m
+  }
+  for (const g of still.values()) mesh(g)
+  for (const o of loose) { o.mesh = mesh(o.geo); o.mesh.position.copy(o.at) }
+  for (const o of puffs) o.mesh!.castShadow = false
+
+  // ---- What moves, a pixel at a time ----
+  const px = (v: number) => Math.round(v) / PX
+  ctx.addAnimator((u) => {
+    const t = u.reduced ? 0 : u.stopTime
+    afloat.forEach((o, i) => o.mesh!.position.set(o.at.x + px(Math.sin(t * 0.21 + i * 2.3) * 9), o.at.y + px(Math.sin(t * 1.1 + i * 1.7) * 0.9), o.at.z))
+    signs.forEach((o, i) => { o.mesh!.visible = i === (t % 1.6 < 0.8 ? 0 : 1) })
+    puffs.forEach((o, i) => {
+      const k = (t * 0.22 + i / puffs.length) % 1
+      o.mesh!.position.set(o.at.x + px(k * k * 14 + Math.sin(k * 9) * 1.5), o.at.y + 1.2 + px(k * 26), o.at.z)
+      o.mesh!.visible = i === Math.min(2, Math.floor(k * 3)) || k < 0.8
+    })
+  })
+}
+
+export const coastZone: ZonePropModule = { id: 'coast', matches: id => id === 'overworld', build: dress }

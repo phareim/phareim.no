@@ -31,11 +31,6 @@ const CELL = PX + 4
  * By map id.
  */
 const KEPT_CLEAR: Readonly<Record<string, ReadonlyArray<readonly [number, number]>>> = {
-  overworld: [[42, 2], [43, 1], [52, 5], [53, 5], [24, 21], [34, 21]],
-  wildwood: [
-    [36, 0], [34, 13], [61, 35], [1, 21], [2, 37], [46, 4], [62, 5], [62, 7], [49, 28], [54, 28],
-    [5, 16], [16, 16], [62, 30], [83, 33], [83, 38],
-  ],
   // The hubs' teeth (`zones/pw/wood.ts`), the roller, the scissors, the clip and the pin.
   paperwood: [
     [26, 23], [20, 27], [32, 27], [20, 32], [32, 32], [26, 36], [26, 37],

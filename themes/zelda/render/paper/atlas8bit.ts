@@ -73,6 +73,15 @@ export interface BuildingBox {
   doorCols: number[]
 }
 
+/** How high a house's walls stand. */
+export const EAVES_Y = 1.72
+/** The ridge of a house's roof: how high, and how far south. (A house under three rows deep has a flat one.) */
+export function ridgeOf(b: BuildingBox): { y: number; z: number } {
+  const depth = b.y1 + 1 - b.y0
+  if (b.roofRows < 1 || depth < 3) return { y: EAVES_Y, z: b.y0 + depth / 2 }
+  return { y: EAVES_Y + Math.min(0.84, 0.4 + b.roofRows * 0.11), z: b.y1 + 1.14 - Math.min(depth - 0.45, b.roofRows + 0.35) }
+}
+
 /** Packed 8-bit die-cut tile-standee slot in the cutout atlas. */
 export interface CutoutSlot {
   /** Atlas pixel coordinates (top-left of the cell in `cutoutCanvas`). */
@@ -839,6 +848,15 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       'objects',
     )
     setTerrainPaint(null)
+    // A line of ink round the roof and the front of each house: inside the cream edge its cards are cut with (`terrain.ts`).
+    archBaseCtx.fillStyle = '#1a0f2a'
+    if (kind === 'overworld') for (const b of buildings) {
+      const [x, w] = [b.x0 * T, (b.x1 + 1 - b.x0) * T]
+      for (const [y0, y1] of [[b.y0, b.y0 + b.roofRows], [b.wallTopRow, b.y1 + 1]] as const) {
+        const [y, h] = [y0 * T, (y1 - y0) * T]
+        if (h > 0) for (const [ax, ay, aw, ah] of [[x, y, w, 1], [x, y + h - 1, w, 1], [x, y, 1, h], [x + w - 1, y, 1, h]] as const) archBaseCtx.fillRect(ax, ay, aw, ah)
+      }
+    }
 
     // Static lit architecture + decals (used for instant dirty-rect restoration & zero-upload idle frames).
     archStaticCtx.clearRect(0, 0, mapPxW, mapPxH)
