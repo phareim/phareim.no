@@ -525,6 +525,9 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     }, finish.vignette * k)
 
     // 8. Present composited Paper Theatre canvas with baseline neon glow on Side A & electric CRT bloom lift on Side B.
+    // (A light just before the camera's own plane is drawn without end, and one of them can whiten the whole picture:
+    // what is seen at twice the size of the middle of the picture fades, and is gone at three times.)
+    const midScale = stage.projectToScene(focusX, focusZ, 0.45).pxScale
     const bloomLift = 0.28 + 0.14 * sideMix + (reduced ? 0 : 0.14 * degaussPulse)
     kit.present(
       fade,
@@ -534,10 +537,11 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
           if (L.a < 0.35) continue
           const lift = terrain.getGroundElevation(L.x, L.y) + (L.z ?? 0.45)
           const p = stage.projectToScene(L.x, L.y, lift)
-          if (!p.visible) continue
+          const close = 3 - p.pxScale / midScale
+          if (!p.visible || !(close > 0)) continue
           const rad = L.r * T * p.pxScale * 0.72
           if (p.x < -rad || p.y < -rad || p.x > vw + rad || p.y > vh + rad) continue
-          bg.globalAlpha = Math.min(1, L.a) * bloomLift
+          bg.globalAlpha = Math.min(1, L.a) * Math.min(1, close) * bloomLift
           bg.drawImage(kit.glow(L.color), p.x - rad, p.y - rad, rad * 2, rad * 2)
         }
         bg.globalAlpha = 1
