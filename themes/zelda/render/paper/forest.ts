@@ -4,9 +4,11 @@
  * `forestSheets.ts` cuts the mass of a wood into stacked sheets, `forestTrees.ts` draws the trees along its edge,
  * `forestInk.ts` holds the colours of each look, `forestMaterial.ts` the shader. This module puts them on the stage:
  * one ink atlas a map (the trees, then the 16 × 16 px blocks of the sheets that can be seen), one merged mesh a chunk
- * of 16 × 16 tiles. Nothing here runs per frame; the leaves and the sway are in the vertex shader.
+ * of 16 × 16 tiles. The leaves and the sway are in the vertex shader.
  *
- * `terrain.ts` calls `build` when a map is entered or its tiles change, and leaves the tile 'T' to this module.
+ * `terrain.ts` calls `build` when a map is entered or its tiles change, and leaves the tile 'T' to this module. A whole
+ * wood takes most of a second to print, so `build` prints what can be seen from where one stands, and `more`, called
+ * every frame, a piece of the rest at a time, always the piece nearest the camera, until all of it is there.
  */
 import * as THREE from 'three'
 import { forestLook, forestPalette, INK, leafInk, Leaf, LeafTone, sheetInk, Sheet, type ForestLook, type TreeKind } from './forestInk'
@@ -15,6 +17,11 @@ import { cutsIn, drift, printSheets, PX, readWood, rnd, SHEET_Y, spruceland, typ
 import { treeBook, type LowKind } from './forestTrees'
 
 const CHUNK = 16
+/** What `more` prints at a time (tiles, square), and how long it may go on in one frame (ms). */
+const PIECE = 8
+const BUDGET = 5
+/** How far round the middle of the view something can be seen, tiles: to either side, up the map, down it. */
+const SEEN = { x: 14, north: 14, south: 10 } as const
 const ATLAS_W = 1024
 /** A block with its rim repeated two texels out, so no edge ever reads its neighbour. */
 const CELL = PX + 4
@@ -71,12 +78,16 @@ export interface ForestInput {
   groundY(col: number, row: number): number
   /** See `UNPRINTED`. It arrives in printer's dots; leave it out and everything is printed. */
   unprinted?: ((x: number, y: number) => number) | null
+  /** The middle of the view, tiles: what is round it is printed first. Left out, everything is printed at once. */
+  focus?: { x: number; y: number }
 }
 
-export interface ForestCounts { meshes: number; triangles: number; blocks: number; trees: number; plants: number; atlasH: number; ms: number }
+export interface ForestCounts { meshes: number; triangles: number; blocks: number; trees: number; plants: number; atlasH: number; /** What `build` took. */ ms: number; /** Chunks still to come. */ waiting: number }
 
 export interface PaperForest {
   build(input: ForestInput): void
+  /** Print on, if there is anything left to print. `focus` as in `ForestInput`. */
+  more(renderer: THREE.WebGLRenderer, focus: { x: number; y: number }): void
   clear(): void
   dispose(): void
   readonly counts: ForestCounts
@@ -213,8 +224,14 @@ class Atlas {
   }
   /** Start a new shelf. */
   turn() { this.x = 0; this.y += this.shelf; this.shelf = 0 }
+  /** The first row something new may come in. */
+  get row() { return this.y }
   get height() { return Math.max(4, this.y + this.shelf) }
 }
+
+/** One chunk of a wood being printed: its pieces, and the mesh when they are done. */
+interface Job { x: number; y: number; pieces: Array<readonly [number, number]>; b: CardBuilder }
+interface Run { atlas: Atlas; jobs: Job[]; print(job: Job, x: number, y: number, size: number): void; finish(job: Job): void }
 
 export function createPaperForest(parent: THREE.Group): PaperForest {
   const root = new THREE.Group()
@@ -225,13 +242,18 @@ export function createPaperForest(parent: THREE.Group): PaperForest {
   let meshes: THREE.Mesh[] = []
   let key = ''
   let lookKey: string | null = null
-  const counts: ForestCounts = { meshes: 0, triangles: 0, blocks: 0, trees: 0, plants: 0, atlasH: 0, ms: 0 }
+  const counts: ForestCounts = { meshes: 0, triangles: 0, blocks: 0, trees: 0, plants: 0, atlasH: 0, ms: 0, waiting: 0 }
+  let run: Run | null = null
+  /** The atlas's bytes, as something to copy rows out of. */
+  let source: THREE.DataTexture | null = null
 
   function clear(): void {
     for (const m of meshes) { root.remove(m); m.geometry.dispose() }
     meshes = []
     ink?.dispose()
     ink = null
+    run = null
+    source = null
     mats?.setInk(null)
     key = ''
   }
@@ -246,7 +268,7 @@ export function createPaperForest(parent: THREE.Group): PaperForest {
     if (next === key) return
     clear()
     key = next
-    counts.meshes = counts.triangles = counts.blocks = counts.trees = counts.plants = counts.atlasH = counts.ms = 0
+    counts.meshes = counts.triangles = counts.blocks = counts.trees = counts.plants = counts.atlasH = counts.ms = counts.waiting = 0
     if (!trees) return
     const t0 = performance.now()
 
@@ -282,90 +304,149 @@ export function createPaperForest(parent: THREE.Group): PaperForest {
     const up = Math.cos(tilt)
     const TALL = 1.25 / PX
 
-    for (let cy = 0; cy < rows; cy += CHUNK) {
-      for (let cx = 0; cx < cols; cx += CHUNK) {
-        if (!wood.any(cx, cy, CHUNK, CHUNK)) continue
-        const b = new CardBuilder()
-        printSheets(wood, cuts, look, cx, cy, CHUNK, (sheet, col, row, src, stride, off) => {
-          const s = atlas.room(CELL, CELL)
-          const edge = sheetInk(sheet, Sheet.Edge)
-          let rim = false
-          for (let y = 0; y < CELL; y++) {
-            const sy = Math.max(0, Math.min(PX - 1, y - 2))
-            for (let x = 0; x < CELL; x++) {
-              const c = src[off + sy * stride + Math.max(0, Math.min(PX - 1, x - 2))]!
-              if (c === edge) rim = true
-              atlas.bytes[(s.v + y) * ATLAS_W + s.u + x] = c
-            }
-          }
-          counts.blocks++
-          const y = input.groundY(Math.min(cols - 1, col), Math.min(rows - 1, row)) + SHEET_Y[sheet]!
-          const blank = [blankAt(col, row), blankAt(col, row + 1), blankAt(col + 1, row + 1), blankAt(col + 1, row)]
-          const lay = (h2: number, tint: number) => b.quad(
-            [col, h2, row, col, h2, row + 1, col + 1, h2, row + 1, col + 1, h2, row],
-            0, 1, 0, s.u + 2, s.v + 2, s.u + 2 + PX, s.v + 2 + PX, blank, tint, 0, 0, 0,
-          )
-          lay(y, 1)
-          // The thickness of the card: the same cut again, one pixel down, in its own shade.
-          if (rim) lay(y - (sheet === 0 ? 0.05 : 0.09), 0.5)
-        })
-
-        for (let row = cy; row < Math.min(rows, cy + CHUNK); row++) {
-          for (let col = cx; col < Math.min(cols, cx + CHUNK); col++) {
-            if (!wood.is(col, row)) continue
-            const p = plantAt(wood, look, col, row, isClear.has(row * cols + col))
-            if (!p) continue
-            if (p.low) counts.plants++
-            else counts.trees++
-            const foot = input.groundY(col, row) + SHEET_Y[0]! - 0.02
-            const art = book.arts[p.art]!
-            const v = blankAt(p.x, p.z)
-            const blank = [v, v, v, v]
-            const phase = rnd(col, row, 12)
-            const total = art.h * TALL * up
-            art.plies.forEach((ply, i) => {
-              const s = cards[p.art]![i]!
-              const x0 = p.x + ply.x / PX
-              const x1 = x0 + ply.w / PX
-              const lo = ply.y * TALL
-              const hi = (ply.y + ply.h) * TALL
-              const z = p.z + ply.z
-              b.quad(
-                [x0, foot + hi * up, z - hi * lean, x0, foot + lo * up, z - lo * lean, x1, foot + lo * up, z - lo * lean, x1, foot + hi * up, z - hi * lean],
-                0, lean, up, s.u, s.v, s.u + s.w, s.v + s.h, blank, 1, p.sway * Math.min(1, (hi * up) / total), p.sway * Math.min(1, (lo * up) / total), phase,
-              )
-            })
-            // Now and then a leaf lets go.
-            if (!p.low && rnd(col, row, 13) < 0.16) {
-              const s = leaflets[Math.floor(rnd(col, row, 14) * leaflets.length)]!
-              const x0 = p.x + (rnd(col, row, 15) - 0.5) * 0.9
-              const y0 = foot + total * 0.8
-              const z0 = p.z + 0.3
-              b.quad([x0, y0 + s.h * TALL, z0, x0, y0, z0, x0 + s.w / PX, y0, z0, x0 + s.w / PX, y0 + s.h * TALL, z0],
-                0, lean, up, s.u, s.v, s.u + s.w, s.v + s.h, blank, 1, 1.0001 + total * 0.8, 1.0001 + total * 0.8, phase)
-            }
+    const print = ({ b }: Job, x0: number, y0: number, size: number) => {
+      printSheets(wood, cuts, look, x0, y0, size, (sheet, col, row, src, stride, off) => {
+        const s = atlas.room(CELL, CELL)
+        const edge = sheetInk(sheet, Sheet.Edge)
+        let rim = false
+        for (let y = 0; y < CELL; y++) {
+          const sy = Math.max(0, Math.min(PX - 1, y - 2))
+          for (let x = 0; x < CELL; x++) {
+            const c = src[off + sy * stride + Math.max(0, Math.min(PX - 1, x - 2))]!
+            if (c === edge) rim = true
+            atlas.bytes[(s.v + y) * ATLAS_W + s.u + x] = c
           }
         }
-        if (!b.idx.length) continue
-        const mesh = new THREE.Mesh(b.geometry(), mats.card)
-        mesh.name = `paper-forest-${meshes.length}`
-        mesh.castShadow = true
-        mesh.receiveShadow = true
-        mesh.customDepthMaterial = mats.depth
-        root.add(mesh)
-        meshes.push(mesh)
-        counts.triangles += b.idx.length / 3
+        counts.blocks++
+        const y = input.groundY(Math.min(cols - 1, col), Math.min(rows - 1, row)) + SHEET_Y[sheet]!
+        const blank = [blankAt(col, row), blankAt(col, row + 1), blankAt(col + 1, row + 1), blankAt(col + 1, row)]
+        const lay = (h2: number, tint: number) => b.quad(
+          [col, h2, row, col, h2, row + 1, col + 1, h2, row + 1, col + 1, h2, row],
+          0, 1, 0, s.u + 2, s.v + 2, s.u + 2 + PX, s.v + 2 + PX, blank, tint, 0, 0, 0,
+        )
+        lay(y, 1)
+        // The thickness of the card: the same cut again, one pixel down, in its own shade.
+        if (rim) lay(y - (sheet === 0 ? 0.05 : 0.09), 0.5)
+      })
+    }
+    const finish = ({ b, x: cx, y: cy }: Job) => {
+      for (let row = cy; row < Math.min(rows, cy + CHUNK); row++) {
+        for (let col = cx; col < Math.min(cols, cx + CHUNK); col++) {
+          if (!wood.is(col, row)) continue
+          const p = plantAt(wood, look, col, row, isClear.has(row * cols + col))
+          if (!p) continue
+          if (p.low) counts.plants++
+          else counts.trees++
+          const foot = input.groundY(col, row) + SHEET_Y[0]! - 0.02
+          const art = book.arts[p.art]!
+          const v = blankAt(p.x, p.z)
+          const blank = [v, v, v, v]
+          const phase = rnd(col, row, 12)
+          const total = art.h * TALL * up
+          art.plies.forEach((ply, i) => {
+            const s = cards[p.art]![i]!
+            const x0 = p.x + ply.x / PX
+            const x1 = x0 + ply.w / PX
+            const lo = ply.y * TALL
+            const hi = (ply.y + ply.h) * TALL
+            const z = p.z + ply.z
+            b.quad(
+              [x0, foot + hi * up, z - hi * lean, x0, foot + lo * up, z - lo * lean, x1, foot + lo * up, z - lo * lean, x1, foot + hi * up, z - hi * lean],
+              0, lean, up, s.u, s.v, s.u + s.w, s.v + s.h, blank, 1, p.sway * Math.min(1, (hi * up) / total), p.sway * Math.min(1, (lo * up) / total), phase,
+            )
+          })
+          // Now and then a leaf lets go.
+          if (!p.low && rnd(col, row, 13) < 0.16) {
+            const s = leaflets[Math.floor(rnd(col, row, 14) * leaflets.length)]!
+            const x0 = p.x + (rnd(col, row, 15) - 0.5) * 0.9
+            const y0 = foot + total * 0.8
+            const z0 = p.z + 0.3
+            b.quad([x0, y0 + s.h * TALL, z0, x0, y0, z0, x0 + s.w / PX, y0, z0, x0 + s.w / PX, y0 + s.h * TALL, z0],
+              0, lean, up, s.u, s.v, s.u + s.w, s.v + s.h, blank, 1, 1.0001 + total * 0.8, 1.0001 + total * 0.8, phase)
+          }
+        }
+      }
+      if (!b.idx.length) return
+      const mesh = new THREE.Mesh(b.geometry(), mats!.card)
+      mesh.name = `paper-forest-${meshes.length}`
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      mesh.customDepthMaterial = mats!.depth
+      root.add(mesh)
+      meshes.push(mesh)
+      counts.triangles += b.idx.length / 3
+      counts.meshes = meshes.length
+    }
+
+    const jobs: Job[] = []
+    for (let y = 0; y < rows; y += CHUNK) {
+      for (let x = 0; x < cols; x += CHUNK) {
+        if (!wood.any(x, y, CHUNK, CHUNK)) continue
+        const job: Job = { x, y, pieces: [], b: new CardBuilder() }
+        const f = input.focus
+        if (!f || (x < f.x + SEEN.x && x + CHUNK > f.x - SEEN.x && y < f.y + SEEN.south && y + CHUNK > f.y - SEEN.north)) { print(job, x, y, CHUNK); finish(job); continue }
+        for (let py = y; py < Math.min(rows, y + CHUNK); py += PIECE) for (let px = x; px < Math.min(cols, x + CHUNK); px += PIECE) if (wood.any(px, py, PIECE, PIECE)) job.pieces.push([px, py])
+        jobs.push(job)
       }
     }
     counts.atlasH = atlas.height
-    ink = inkTexture(atlas.bytes.slice(0, ATLAS_W * atlas.height), ATLAS_W, atlas.height)
+    // Room for the rest, by what the first of it took: when that is not enough, `more` makes a new sheet of twice the size.
+    const share = jobs.length / (jobs.length + Math.max(1, meshes.length))
+    source = null
+    ink = sheetOf(atlas, jobs.length ? atlas.height + Math.ceil((atlas.height / (1 - share) - atlas.height) * 1.15) + 256 : atlas.height)
     mats.setInk(ink)
-    counts.meshes = meshes.length
+    if (jobs.length) run = { atlas, jobs, print, finish }
+    counts.waiting = jobs.length
     counts.ms = Math.round(performance.now() - t0)
+  }
+
+  function sheetOf(atlas: Atlas, high: number): THREE.DataTexture {
+    const bytes = new Uint8Array(ATLAS_W * high)
+    bytes.set(atlas.bytes.subarray(0, Math.min(atlas.bytes.length, bytes.length, ATLAS_W * atlas.height)))
+    return inkTexture(bytes, ATLAS_W, high)
+  }
+
+  const from = new THREE.Box2()
+  const to = new THREE.Vector2()
+  function more(renderer: THREE.WebGLRenderer, focus: { x: number; y: number }): void {
+    if (!run || !ink || !mats) return
+    const { atlas, jobs } = run
+    const row = atlas.row
+    const t0 = performance.now()
+    const done: Job[] = []
+    do {
+      let at = 0
+      let least = Infinity
+      jobs.forEach((j, i) => { const d = Math.max(Math.abs(j.x + CHUNK / 2 - focus.x) / 1.5, Math.abs(j.y + CHUNK / 2 - focus.y)); if (d < least) { least = d; at = i } })
+      const job = jobs[at]
+      if (!job) break
+      const piece = job.pieces.pop()
+      if (piece) run.print(job, piece[0], piece[1], PIECE)
+      if (!job.pieces.length) { jobs.splice(at, 1); done.push(job) }
+    } while (performance.now() - t0 < BUDGET)
+
+    // The new rows go up before the cards that show them.
+    const high = atlas.height
+    counts.atlasH = high
+    if (high > ink.image.height) {
+      ink.dispose()
+      ink = sheetOf(atlas, high * 2)
+      mats.setInk(ink)
+    } else if (high > row) {
+      const bytes = atlas.bytes
+      if (source?.image.data !== bytes) source = inkTexture(bytes, ATLAS_W, bytes.length / ATLAS_W)
+      from.min.set(0, row)
+      from.max.set(ATLAS_W, high)
+      renderer.copyTextureToTexture(source!, ink, from, to.set(0, row))
+    }
+    for (const j of done) run.finish(j)
+    counts.waiting = jobs.length
+    if (!jobs.length) { run = null; source = null }
   }
 
   return {
     build,
+    more,
     clear,
     counts,
     dispose() {

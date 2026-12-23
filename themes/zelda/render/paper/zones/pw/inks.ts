@@ -125,12 +125,6 @@ export function pwPalette(): Uint8Array {
   return out
 }
 
-/** One ink's colour now, as CSS bytes for the ground's own canvas. */
-export function inkBytes(palette: Uint8Array, ink: number, bare: boolean): Rgb {
-  const o = ((bare ? 2 : 5) * PW_INKS + ink) * 4
-  return [palette[o]!, palette[o + 1]!, palette[o + 2]!]
-}
-
 const copy = (to: Uint8Array, base: Uint8Array, dst: number, src: number) => {
   for (const row of [0, 1, 3, 4]) {
     const d = (row * PW_INKS + dst) * 4

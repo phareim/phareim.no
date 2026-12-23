@@ -43,7 +43,7 @@ import {
   type ViewBlockCell,
 } from './atlas8bit'
 import { createPaperForest, UNPRINTED } from './forest'
-import { buildZoneProps } from './zones'
+import { buildZoneProps, foresee } from './zones'
 import { HANDMADE } from './handmade'
 import { createZoneSharedPool } from './zones/kit'
 import type { ZonePropRig, ZoneSharedPool } from './zones/types'
@@ -1814,7 +1814,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   }
 
   /** The woods, cut anew only when a tree tile has changed. */
-  function buildForest(a: PaperMapAtlas, m: MapState): void {
+  function buildForest(a: PaperMapAtlas, m: MapState, focus: { x: number; y: number }): void {
     forest.build({
       mapId: m.id,
       look: a.look,
@@ -1823,11 +1823,12 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       isTree: (col, row) => m.tiles[row * a.cols + col] === 'T' && !a.isExitTile(col, row),
       groundY: (col, row) => a.elevations[row * a.cols + col] ?? 0,
       unprinted: UNPRINTED[m.id],
+      focus,
     })
   }
 
   /** Initialize all textures, reuse persistent materials, and build 3D paper meshes for a newly entered map. */
-  function initMap(world: World, s: GameState): void {
+  function initMap(world: World, s: GameState, focus: { x: number; y: number }): void {
     disposeMapResources()
 
     const a = createPaperMapAtlas(world, s)
@@ -1946,7 +1947,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     buildWalls(a, s)
     buildViewBlocks(a)
     buildTileCutouts(a, s.map)
-    buildForest(a, s.map)
+    buildForest(a, s.map, focus)
 
     zoneRig = buildZoneProps(zoneRoot, world, s, a, (tx, ty) => a.getGroundElevation(tx, ty), zoneSharedPool!)
 
@@ -1982,8 +1983,10 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       degaussPulse = 0,
       renderer?: THREE.WebGLRenderer,
     ): void {
+      // (With nobody in it, as behind the title, the picture's own middle.)
+      const focus = s.hero.x > -10 ? s.hero : { x: (cx + vw / 2) / T, y: (cy + vh / 2) / T }
       if (!atlas || currentMapId !== s.map.id) {
-        initMap(world, s)
+        initMap(world, s, focus)
       }
       const a = atlas!
       const { geometryDirty } = a.update(s, time, reduced, lights, night, cx, cy, vw, vh, poses, renderer)
@@ -1994,8 +1997,10 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         buildWalls(a, s)
         buildViewBlocks(a)
         buildTileCutouts(a, s.map)
-        buildForest(a, s.map)
+        buildForest(a, s.map, focus)
       } else {
+        if (renderer) forest.more(renderer, focus)
+        foresee(world, s)
         // The zone's chunk has come and brought a ground.
         if (a.ground && a.ground !== shownGround) buildGroundAndWater(a, s.map)
         if (a.kind === 'dungeon') {

@@ -25,15 +25,18 @@ export class Art {
     for (let j = Math.max(0, Math.round(y)); j < Math.min(this.h, Math.round(y + h)); j++) for (let i = Math.max(0, Math.round(x)); i < Math.min(this.w, Math.round(x + w)); i++) this.px[j * this.w + i] = c
     return this
   }
-  /** Fill wherever `on` says so; `c` may be an ink or a choice of one. */
-  fill(on: (x: number, y: number) => boolean, c: number | ((x: number, y: number) => number)): this {
-    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (on(x + 0.5, y + 0.5)) this.px[y * this.w + x] = typeof c === 'number' ? c : c(x + 0.5, y + 0.5)
+  /** Fill wherever `on` says so; `c` may be an ink or a choice of one. `at`: look no further than this box (x0, y0, x1, y1). */
+  fill(on: (x: number, y: number) => boolean, c: number | ((x: number, y: number) => number), at?: readonly [number, number, number, number]): this {
+    const x0 = at ? Math.max(0, Math.floor(at[0])) : 0
+    const x1 = at ? Math.min(this.w, Math.ceil(at[2])) : this.w
+    const y1 = at ? Math.min(this.h, Math.ceil(at[3])) : this.h
+    for (let y = at ? Math.max(0, Math.floor(at[1])) : 0; y < y1; y++) for (let x = x0; x < x1; x++) if (on(x + 0.5, y + 0.5)) this.px[y * this.w + x] = typeof c === 'number' ? c : c(x + 0.5, y + 0.5)
     return this
   }
   /** Only where something is drawn already. */
   over(on: (x: number, y: number) => boolean, c: number | ((x: number, y: number) => number)): this { return this.fill((x, y) => this.px[(y | 0) * this.w + (x | 0)] !== 0 && on(x, y), c) }
-  disc(cx: number, cy: number, r: number, c: number, ry = r): this { return this.fill((x, y) => ((x - cx) / r) ** 2 + ((y - cy) / ry) ** 2 < 1, c) }
-  ring(cx: number, cy: number, r: number, thick: number, c: number, ry = r): this { return this.fill((x, y) => { const d = Math.hypot((x - cx) / r, (y - cy) / ry); return d < 1 && d > 1 - thick / r }, c) }
+  disc(cx: number, cy: number, r: number, c: number, ry = r): this { return this.fill((x, y) => ((x - cx) / r) ** 2 + ((y - cy) / ry) ** 2 < 1, c, [cx - r, cy - ry, cx + r, cy + ry]) }
+  ring(cx: number, cy: number, r: number, thick: number, c: number, ry = r): this { return this.fill((x, y) => { const d = Math.hypot((x - cx) / r, (y - cy) / ry); return d < 1 && d > 1 - thick / r }, c, [cx - r, cy - ry, cx + r, cy + ry]) }
   poly(points: ReadonlyArray<readonly [number, number]>, c: number | ((x: number, y: number) => number)): this {
     return this.fill((x, y) => {
       let inside = false
@@ -43,7 +46,7 @@ export class Art {
         if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
       }
       return inside
-    }, c)
+    }, c, [Math.min(...points.map(p => p[0])), Math.min(...points.map(p => p[1])), Math.max(...points.map(p => p[0])), Math.max(...points.map(p => p[1]))])
   }
   line(x0: number, y0: number, x1: number, y1: number, c: number, thick = 1): this {
     const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 1.5) + 1

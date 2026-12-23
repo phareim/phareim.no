@@ -3,7 +3,8 @@
  *
  * `townCoastZone` stays eagerly bundled so Portal Town, Pier, Coast, Arcade, Radio, Home,
  * Library, VIP, Hut, Shop, Cave and Shrine mount with zero pop-in on `/`. The rest of the world
- * (`wildLabs`, `paperwood`, `understory`) is `import()`ed on the first visit, which keeps it out of the `paper` chunk.
+ * (`wildLabs`, `paperwood`, `understory`) is `import()`ed when the hero comes near a way in (`foresee`), or on the first
+ * visit, which keeps it out of the `paper` chunk.
  */
 import type * as THREE from 'three'
 import type { GameState, MapDef, World } from '../../../types'
@@ -46,8 +47,26 @@ function loadLazyModule(key: LazyKey): Promise<ZonePropModule> {
     loadedLazy.set(key, mod)
     return mod
   })
+  // A fetch that failed may be tried again after a while.
+  promise.catch(() => setTimeout(() => pendingLazy.delete(key), 5000))
   pendingLazy.set(key, promise)
   return promise
+}
+
+/** So close to a way in that its zone is worth fetching, tiles. */
+const NEAR = 12
+
+/**
+ * Fetch the zone behind a warp the hero is about to reach, so the first visit does not open on a bare stage.
+ * Called every frame; far from any such way it is a handful of comparisons.
+ */
+export function foresee(world: World, s: GameState): void {
+  for (const w of mapInfo(world, s.map.id).warps) {
+    if (Math.abs(w.x + w.w / 2 - s.hero.x) > NEAR || Math.abs(w.y + w.h / 2 - s.hero.y) > NEAR) continue
+    // (The Spine is a side view and has no zone: what it leads down to has.)
+    const to = w.to === 'spine' ? 'understory' : w.to
+    for (const key in LAZY) if (LAZY[key as LazyKey].maps.has(to) && !pendingLazy.has(key as LazyKey)) void loadLazyModule(key as LazyKey).catch(() => {})
+  }
 }
 
 const NOOP_RIG: ZonePropRig = {

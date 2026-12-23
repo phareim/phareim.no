@@ -61,8 +61,16 @@ function groundOf(ctx: ZoneBuildContext, ground: Ground, mats: PwMaterials, base
   const blocks: Array<{ x: number; y: number }> = []
   for (let y = 0; y < rows; y += BH) for (let x = 0; x < cols; x += BW) blocks.push({ x, y })
   const { hero } = ctx.state
-  const far = (b: { x: number; y: number }) => Math.max(Math.abs(b.x + BW / 2 - hero.x) / 1.6, Math.abs(b.y + BH / 2 - hero.y))
-  blocks.sort((a, b) => far(b) - far(a))
+  /** The waiting block nearest the hero, taken out of the queue. */
+  const next = () => {
+    let at = -1
+    let least = Infinity
+    blocks.forEach((b, i) => {
+      const d = Math.max(Math.abs(b.x + BW / 2 - hero.x) / 1.6, Math.abs(b.y + BH / 2 - hero.y))
+      if (d < least) { least = d; at = i }
+    })
+    return at < 0 ? null : blocks.splice(at, 1)[0]!
+  }
 
   let known: string[] | null = null
   const patch = new THREE.DataTexture(new Uint8Array(BW * BH * PX * PX), BW * PX, BH * PX, THREE.RedFormat, THREE.UnsignedByteType)
@@ -92,12 +100,9 @@ function groundOf(ctx: ZoneBuildContext, ground: Ground, mats: PwMaterials, base
     paint(map: MapState, g) {
       if (!known) {
         // Everything the camera can show from here, at once.
-        for (;;) {
-          const b = blocks[blocks.length - 1]
-          if (!b || Math.abs(b.x + BW / 2 - hero.x) > 12 + BW / 2 || Math.abs(b.y + BH / 2 - hero.y) > 8 + BH / 2) break
-          blocks.pop()
-          draw(map.tiles, g, b.x, b.y, b.x + BW, b.y + BH)
-        }
+        const seen = (b: { x: number; y: number }) => Math.abs(b.x + BW / 2 - hero.x) <= 12 + BW / 2 && Math.abs(b.y + BH / 2 - hero.y) <= 8 + BH / 2
+        for (const b of blocks) if (seen(b)) draw(map.tiles, g, b.x, b.y, b.x + BW, b.y + BH)
+        blocks.splice(0, blocks.length, ...blocks.filter(b => !seen(b)))
       } else {
         map.tiles.forEach((t, i) => {
           if (t === known![i]) return
@@ -110,7 +115,7 @@ function groundOf(ctx: ZoneBuildContext, ground: Ground, mats: PwMaterials, base
       mats.floor!.needsUpdate = true
     },
     more(renderer, canvases) {
-      const b = blocks.pop()
+      const b = next()
       if (!b) return null
       const [first, second] = canvases
       draw(known!, first!, b.x, b.y, b.x + BW, b.y + BH)

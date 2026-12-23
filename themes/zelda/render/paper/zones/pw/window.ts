@@ -67,7 +67,7 @@ function below(): Art {
   rooms.forEach(([x, y], i) => {
     const [hot, dim] = [[I.ambL, I.ambD], [I.cyaL, I.cyaD], [I.magL, I.redD]][(i * 5 + (i >> 2)) % 3]!
     const r = 11 + rnd(i, 1, 418) * 5
-    a.fill((px, py) => { const d = Math.hypot((px - x) / (r + 6), (py - y) / (r * 0.7 + 5)); return d < 1 && ((px | 0) + (py | 0)) % 2 === 0 }, dim!)
+    a.fill((px, py) => { const d = Math.hypot((px - x) / (r + 6), (py - y) / (r * 0.7 + 5)); return d < 1 && ((px | 0) + (py | 0)) % 2 === 0 }, dim!, [x - r - 6, y - r, x + r + 6, y + r])
     a.disc(x, y, r, dim!, r * 0.7)
     for (let k = 0; k < 8; k++) { const px = x + (rnd(i, k, 415) - 0.5) * r * 1.4; const py = y + (rnd(i, k, 416) - 0.5) * r; a.rect(px, py, k < 3 ? 3 : 2, k < 3 ? 3 : 2, k < 6 ? hot! : I.whtL) }
   })
