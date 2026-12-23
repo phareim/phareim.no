@@ -6,7 +6,7 @@
  *   - `stage.ts`: WebGL2 3D theatre stage, camera (`turn = 0`), shadow rig, lights, Cassette Side A/B shift & projection
  *   - `sky.ts`: the sky, printed on torn sheets: hills, clouds, sun and moon
  *   - `terrain.ts` + `atlas8bit.ts` + `zones/*`: multi-ply craft-paper ground, scalloped water, 3D folded buildings,
- *     Cassette Side A (`□`) ↔ Side B (`◇`) 3D view blocks linked by magnetic tape tracks, and bespoke zone set-pieces
+ *     and what each zone puts up
  *   - `standees.ts`: multi-ply die-cut 8-bit paper-doll standees slotted into cardboard foot-tabs + curved CRT screen glass
  *   - `confetti.ts`: 3D fluttering cut-paper scraps & unspooled curly analog cassette-tape ribbons
  *
