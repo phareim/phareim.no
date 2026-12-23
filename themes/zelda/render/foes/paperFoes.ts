@@ -5,11 +5,12 @@
  */
 import type { Enemy } from '../../types'
 import { TILE } from '../../types'
-import { guardFaces, WORM, wormLink } from '../../engine/foes/paperFoes'
+import { GUARD, guardFaces, WORM, wormLink } from '../../engine/foes/paperFoes'
 import type { FoePic, G } from '../pics'
 import { edit, rowsAt, type Rows } from '../spritesWildKit'
 
 const T = TILE
+const num = (v: unknown) => (v as number | undefined) ?? 0
 
 // ---------------------------------------------------------------------------
 // SILVERFISH: a tear of silver scales, two feelers, three bristles. Its light is one cyan eye.
@@ -415,40 +416,40 @@ const guardHurt = edit(rowsAt(guard0, 9, [
   '...kkwkkkkwkk...',
   '...kWkkrrkkgk...',
 ]), [6, 1, 'k'], [7, 2, 'k'], [6, 3, 'k'], [7, 14, 'k'], [8, 15, 'k'], [7, 16, 'k'], [6, 17, 'k'], [4, 14, 'k'])
-/** One sheet, seen from its edge: a line with a light in it. */
+/** One sheet, seen from its edge, in profile: the peak of the hat, a nose, a boot, a light behind the slit, and a glove that has hold of the pike. */
 const guardEdge: Rows = [
-  '...k...',
-  '..kwk..',
-  '..kwk..',
-  '..kwk..',
-  '..kwk..',
-  '..kwk..',
-  '.kkwkk.',
-  '.kkwkk.',
-  '..kwk..',
-  '..kqk..',
-  '..kwk..',
-  '..kwk..',
-  '..kwk..',
-  '..kwk..',
-  '..kwk..',
-  '..kskk.',
-  '..keggk',
-  '..kekk.',
-  '..kwk..',
-  '..kwk..',
-  '..kwk..',
-  '..kKk..',
-  '..kkk..',
+  '.....k.....',
+  '....kwk....',
+  '....kwWk...',
+  '...kwwWk...',
+  '...kwwWk...',
+  '..kwwwWgk..',
+  '..keeeeeek.',
+  '...kkkkkkk.',
+  '...kwwWk...',
+  '...kwwqkk..',
+  '...kwwWwwk.',
+  '...kwwWkk..',
+  '...kwwWk...',
+  '...kwwWkkk.',
+  '...kwwWwwsk',
+  '...kwwWwwsk',
+  '...kwwWkkk.',
+  '...kwwWk...',
+  '...kwwWk...',
+  '...kwwWk...',
+  '...kwwWkk..',
+  '...kKKKKKk.',
+  '...kkkkkkk.',
 ]
 const guardEdge1 = rowsAt(guardEdge, 18, [
-  '..kwk..',
-  '.kekek.',
-  '.kekek.',
-  '.kKkKk.',
-  '.kkkkk.',
+  '...kwwWk...',
+  '..kwwkwWk..',
+  '..kwk.kWk..',
+  '..kKKk.kKKk',
+  '..kkkk.kkkk',
 ])
-/** Halfway round. */
+/** Halfway round, on the fold down his middle. */
 const guardTurn: Rows = [
   '....k....',
   '...kwk...',
@@ -618,39 +619,51 @@ export const hiss: FoePic = {
   },
 }
 
-/** A straight thing in the hand, `from` to `to` px along `a` from (x, y): `ink` over an outline. */
-export function rod(g: G, x: number, y: number, a: number, from: number, to: number, ink: (d: number) => string, rim = '#0b0616') {
+/**
+ * His pike, `from` to `to` px along `a` from (x, y): a pencil, sharpened. (The ground leans away from the eye: what points
+ * up or down the screen is shorter.) `hot`: the point has the light in it, which is what he is about to do.
+ */
+function pike(g: G, x: number, y: number, a: number, from: number, to: number, hot: boolean) {
   const ux = Math.cos(a)
-  // (The ground leans away from the eye: what points up or down the screen is shorter.)
   const uy = Math.sin(a) * 0.72
-  g.fillStyle = rim
-  for (let d = from; d <= to; d++) g.fillRect(Math.round(x + ux * d) - 1, Math.round(y + uy * d) - 1, 4, 4)
-  for (let d = from; d <= to; d++) { g.fillStyle = ink(d); g.fillRect(Math.round(x + ux * d), Math.round(y + uy * d), 2, 2) }
+  const at = (d: number, w: number) => g.fillRect(Math.round(x + ux * d) - (w >> 1), Math.round(y + uy * d) - (w >> 1), w, w)
+  g.fillStyle = '#0b0616'
+  for (let d = from; d < to; d++) at(d, 3)
+  for (let d = from; d <= to; d++) {
+    g.fillStyle = d < from + 3 ? '#ff8ae0' : d < from + 5 ? '#cfc6ff' : d > to - 3 ? (hot ? '#ffffff' : '#5a5285') : d > to - 7 ? '#ffd2a0' : d % 6 === 0 ? '#c4861c' : '#ffd23f'
+    at(d, 1)
+  }
+  if (!hot) return
+  g.fillStyle = '#ffffff'
+  const [px, py] = [Math.round(x + ux * to), Math.round(y + uy * to)]
+  g.fillRect(px - 3, py, 7, 1)
+  g.fillRect(px, py - 3, 1, 7)
 }
-const shaft = (tip: number, hot: boolean) => (d: number) => (d > tip - 5 ? (hot ? '#ffffff' : '#fff1b0') : d > tip - 7 ? '#ff2fa0' : d % 6 === 0 ? '#fff1b0' : '#a8876a')
 
 export const paperguard: FoePic = {
   frame(e, { f, hurt }) {
     const m = mode(e)
     const flip = Math.cos((e.ai.a as number | undefined) ?? 0) < 0 && m !== 'post' && m !== 'idle'
     if (hurt) return { name: 'paperguard_hurt', flip }
-    if (m === 'edge') return { name: `paperguard_edge_${f}`, flip: false }
-    if (m === 'turn') return { name: 'paperguard_turn', flip }
+    // Round in three: his edge, the fold, his face; and back over the fold.
+    const thin = { name: `paperguard_edge_${f}`, flip: Math.cos(num(e.ai.edge)) < 0 }
+    if (m === 'edge') return num(e.ai.t) > (e.ai.last ? 0.26 : 0.6) ? { name: 'paperguard_turn', flip } : thin
+    if (m === 'turn') return num(e.ai.t) > GUARD.flip * 0.67 ? thin : num(e.ai.t) > GUARD.flip * 0.33 ? { name: 'paperguard_turn', flip } : { name: 'paperguard_0', flip }
     if (m === 'tell' || m === 'thrust') return { name: 'paperguard_tell', flip }
     if (m === 'open') return { name: `paperguard_${f}`, flip }
     return { name: 'paperguard_0', flip: false }
   },
   over(g, e, x, feet, k) {
     const m = mode(e)
-    const a = eighth((e.ai.a as number | undefined) ?? 0)
+    const a = eighth(num(e.ai.a))
     const hot = beat(k.time, 14, 2) === 0 || k.reduced
     const up = -Math.PI / 2
-    if (m === 'tell') rod(g, x, feet - 8, a, -15, 17, shaft(17, hot))
-    else if (m === 'thrust') rod(g, x, feet - 8, a, -2, 38, shaft(38, true))
+    if (m === 'tell') pike(g, x, feet - 8, a, -15, 19, hot)
+    else if (m === 'thrust') pike(g, x, feet - 8, a, -2, 39, true)
     // Spent: the point of it in the ground.
-    else if (m === 'open') rod(g, x + (Math.cos(a) < 0 ? -6 : 6), feet - 9, Math.cos(a) < 0 ? Math.PI * 0.8 : Math.PI * 0.2, -14, 14, shaft(14, false))
-    else if (m === 'salute') rod(g, x, feet - 6, up, -4, 36, shaft(36, hot))
-    else rod(g, x + (m === 'edge' || m === 'turn' ? 5 : 7), feet - 6, up, -7, 34, shaft(34, false))
+    else if (m === 'open') pike(g, x + (Math.cos(a) < 0 ? -6 : 6), feet - 9, Math.cos(a) < 0 ? Math.PI * 0.8 : Math.PI * 0.2, -14, 15, false)
+    else if (m === 'salute') pike(g, x, feet - 6, up, -4, 38, hot)
+    else pike(g, x + (m === 'edge' ? (Math.cos(num(e.ai.edge)) < 0 ? -4 : 4) : m === 'turn' ? 5 : 7), feet - 6, up, -7, 38, false)
     // The last of a hundred: what is behind the slits is another colour now.
     if (e.ai.last && guardFaces(e) && !(e.flash > 0)) {
       g.fillStyle = '#ff2fa0'

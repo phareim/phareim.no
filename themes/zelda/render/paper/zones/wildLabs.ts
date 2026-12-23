@@ -12,6 +12,7 @@
  * walkable paths, doors, hook posts, push blocks, switches, or boss arenas
  * are obstructed.
  */
+import { furnishMossa } from './mossaHome'
 import * as THREE from 'three'
 import type { MapDef } from '../../../types'
 import type { ZoneBuildContext, ZoneKit, ZonePropModule } from './types'
@@ -811,6 +812,7 @@ export const wildLabsZone: ZonePropModule = {
       buildWildwood(ctx, kit)
     } else if (id === 'mossa') {
       buildMossa(ctx, kit)
+      furnishMossa(ctx)
     } else if (id === 'lab1' || id === 'lab1b' || id === 'deep1' || id === 'deep2') {
       buildWildwoodLab(ctx, kit)
     }

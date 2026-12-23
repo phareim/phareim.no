@@ -1592,7 +1592,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     for (const p of m.pickups) {
       if (p.hidden) continue
-      const icon = itemSpriteName(p.item)
+      // (One heart piece lies there as what it is kept in, and that is running.)
+      const icon = p.id === 'mossa.watch' ? `item_watch_${ui.reducedMotion ? 0 : Math.floor(time * 2) % 4}` : itemSpriteName(p.item)
       const bob = p.shop || ui.reducedMotion ? 0 : Math.round(Math.sin(time * 3 + p.x) * 1.5)
       items.push({
         x: p.x,

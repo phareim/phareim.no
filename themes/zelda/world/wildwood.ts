@@ -65,8 +65,8 @@ export const WILDWOOD: MapDef = {
     'T;..T.T.aT..T.,;..z........OOOOO.*.......*.....;;..,,...;..TTTT..FFFF.HHHHH.;......T',
     'T...;.T.......,T...........OOOOO.*...j...*..................TTT..F:::.HHHHH:....T..T',
     'T.T...........,.........TT.OOOOO.*.......*..................TTT..F:::.HHmHH........T',
-    'TT....T..z....,.........T..OOOOO.*......J*....ZZ.....ZZ.....TTT.TF:::...,.Å....:...T',
-    'T;..;........T,..T..;T...;.OOOOO.*.......*..................TTT..FFFF.;.,;.........T',
+    'TT....T..z....,.........T..OOOOO.*......J*....ZZ.....ZZ.....TTT.TF:::...,......:...T',
+    'T;..;........T,..T..;T...;.OOOOO.*.......*..................TTT..FFFF.;.,;..Å.ǿ....T',
     'T....;.......T,............OOOOO.*********........Z.........TTT.....:...,:.......T.T',
     'T.......;..T.T,.T;.......T.OOOOO.;.q..Ø;;....;;.y...p;..ZZ..TTT...e.....,:....:.!..T',
     'TTTTTTTTT.....,,,,,,,,,,,|.OOOOO......................;.....TTT...;.....,;...;;...:T',
@@ -207,6 +207,7 @@ export const WILDWOOD: MapDef = {
       },
       { lines: ['ALMA: SHE LETS ME WIN. SHE THINKS I HAVE NOT NOTICED.'] },
     ], { hide: { notFlag: 'pw.done' } }),
+    'ǿ': npc('alma.wood', 'woodpile', [{ lines: ['(FIREWOOD, FOR A YEAR. EVERY LOG IS THE SAME LENGTH, AND CUT WITH ONE STROKE.)'] }], { hide: { notFlag: 'pw.done' } }),
     u: npc('owl', 'owl', [
       { when: { flags: ['pw.done'], not: ['said.owl.done'] }, set: 'said.owl.done', lines: ['OWL: WHO? NOBODY, NOW. HOO.'] },
       {
