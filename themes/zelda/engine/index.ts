@@ -35,5 +35,5 @@ export { ghostsOn, deckPlays, startReel, stopReel, reelAt, reelGhost, noteTurned
 export { beat, told, BREATH } from './beats'
 export { startFinale, FINALE_IN, FINALE_HOLD, FINALE_WAIT } from './finale'
 export { decalsShown, tapeTaut, TAPE, type PostAt } from './map'
-export { addBrains, brainOf, type FoeBrain, type Blow } from './foeBrain'
+export { addBrains, brainOf, foeGone, type FoeBrain, type Blow } from './foeBrain'
 export * from './explore'

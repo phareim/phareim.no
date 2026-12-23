@@ -20,7 +20,7 @@ import { TILE_INFO } from '../../world/tiles'
 import { WEIGHT_PLATES, isMirror } from '../../world/puzzles'
 import { STATS } from '../spawn'
 import { BIG, footing, hitEnemy, hurtHero, killEnemy, recordKill, type Ctx } from '../combat'
-import { cellDef, cellIndex, cellRect, circleBlocked, circleOnTile, condMet, has, moveCircle, setFlag, solidTile, tileAt } from '../map'
+import { cellDef, cellIndex, cellRect, circleBlocked, circleOnTile, clearFlag, condMet, has, moveCircle, setFlag, solidTile, tileAt } from '../map'
 import { dirVec, nextId, toDir } from '../util'
 import { echoOnTile } from '../echo'
 import { floorUnder, puzzleFlag, puzzleInfo, sluiceFull, type PuzzleInfo } from './info'
@@ -263,8 +263,9 @@ export function hitPuzzle(c: Ctx, tx: number, ty: number, t: TileChar): boolean 
   if (!puzzlePart(c, t)) return false
   const ph = phys(c)
   const m = c.s.map
-  if (ph.cool > 0) return true
+  if (ph.cool > 0 && ph.coolAt === ty * m.w + tx) return true
   ph.cool = 0.3
+  ph.coolAt = ty * m.w + tx
   if (isMirror(t)) {
     if (m.moving.some(b => b.tx === tx && b.ty === ty)) return true
     m.tiles[ty * m.w + tx] = t === 'μ' ? 'ν' : 'μ'
@@ -274,7 +275,7 @@ export function hitPuzzle(c: Ctx, tx: number, ty: number, t: TileChar): boolean 
   }
   const flag = pz(c).valves.get(ty * m.w + tx)
   if (!flag) return true
-  if (has(c.s, flag)) delete c.s.flags[flag]
+  if (has(c.s, flag)) clearFlag(c.s, flag)
   else setFlag(c.s, flag)
   m.version++
   c.ev.push({ type: 'lever', x: tx + 0.5, y: ty + 0.5 })

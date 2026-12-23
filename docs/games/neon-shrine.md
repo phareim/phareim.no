@@ -34,8 +34,9 @@ sentences, never a clause cut by the box; whoever talks opens with their name
 ("KEEPER: …", the name plate); a place has one name everywhere, the one on its
 banner. A page is at most three rows of the narrowest box
 (180 px, touch key names), which `tests/zelda-world.test.mjs` checks. A sign
-may carry a second text (`alt: { when, lines }`), read instead of its lines
-while the condition holds. How the
+may carry another text (`alt: { when, lines }`, or a list of them: the first
+whose condition holds), read instead of its lines, and a flag (`set`) that is
+set once it has been read and the hero is two tiles away from it. How the
 lands use their words: `docs/worlds/README.md`, "How the lands speak".
 
 **The world in two parts** (2026-11-27). A visitor who only walks the town
@@ -159,9 +160,9 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
 - **The view as a rule.** **Square cardstock blocks (`□`) are solid only on `SIDE A` (`'flat'`), diamond CRT blocks (`◇`) only on `SIDE B` (`'iso'`).** On the opposite side a block lies flat as an outline on the floor, linked by analog magnetic tape tracks so what a flip will do shows beforehand.
   - *The rule.* `GameState.view` (`'flat'` for Side A, `'iso'` for Side B; never saved). One function says whether a block is up (`blockUp`, `world/tiles.ts`), and one read takes it to everything that moves or looks (`solidTile`, `engine/map.ts`): the hero (walking, rolling, air moves, ice), shots, thrown pots, the disc, the hook, beams, lines of sight and foes' sight. An up block is a wall to them (a bomb's blast reaches past it, as past any wall); a down one is floor. **Creatures and pushed things stand on neither kind on either side**: walking and flying foes, people, push blocks, mirrors, psi blocks, boulders and set bombs are refused both, so nothing but the hero can be where a block rises. (Luna follows without collision on the hero's trail, dropping points that now lie in a block. Bosses that place themselves ignore walls and these alike, so no boss room has them.)
   - *The moment.* Flipping calls `turnRule` → `setViewRule` cleanly (checking `STAND CLEAR` first), spins the corner's dual miniature cassette reels for 0.45 s, flashes `SIDE A` / `SIDE B` on the tag for 1.4 s, and eases the 3D stage's `sideBMix` (`0 ↔ 1`) and `degauss` pulse smoothly (instant under reduced motion).
-  - *A condition.* `{ view: 'flat' | 'iso' }` is a `Cond`: a gate's `open`, a chest's `appear`, a person's `when`, a sign's `alt`. A gate or a chest it opens stays open, as with any condition.
+  - *A condition.* `{ view: 'flat' | 'iso' }` is a `Cond`: a gate's `open`, a chest's `appear`, a person's `when`, a sign's `alt`, a person's `hide` (who has `hide: { view }` is gone the moment the tape turns and back when it turns again). A gate or a chest it opens stays open, as with any condition.
   - *The validator* (`world/validate.ts`) walks a map with view blocks in both states, a flip allowed on any tile free in both; wants every entry, the step out of a door and every landing on such a tile.
-- **Where the view blocks are.** Round the pencil on the Paperwood's Label; the understory will have more. The rule is held by a room of its own in `tests/zelda-view-rule.test.mjs` (every mover on both sides,
+- **Where the view blocks are.** Round the pencil on the Paperwood's Label, and in the Understory (FOOT OF THE PAGE, THE FAINT ROOM, THE CUTTINGS). The rule is held by a room of its own in `tests/zelda-view-rule.test.mjs` (every mover on both sides,
   the refusals, a scripted solve).
 
 - **The 2D side-view cut-paper shadow-box stage** (`MapDef.kind` 'side'; `engine/side.ts`, `render/side.ts`, `render/sideArt.ts`, `render/sideActors.ts`; the Paperwood's Spine is one). A dungeon seen from the side at 2× density (32 px/tile) with crisp hi-res HUD windows (`HIRES_WINDOW_SKIN` / `px16`), rendered as a tactile cut-paper shadow-box & cassette/CRT proscenium:
@@ -1066,8 +1067,8 @@ the hero's room holds no pot at all (none standing, carried or in the air) for
 1.2 s (`STAND_WAIT`), every stand of the room that is free gets one, all
 together. (A stand with a `wait` fills on its own clock instead.)
 A **trap gate**
-(`{ t: 'gate', trap: true }`, in a dungeon's rooms only, no condition of its
-own) is a room that locks: it is open, drawn and walked as floor, until the
+(`{ t: 'gate', trap: true }`, in a dungeon's rooms only, no `open` of its
+own; with `when` it is no trap until that holds) is a room that locks: it is open, drawn and walked as floor, until the
 hero is in its room and clear of its tiles while a foe that counts for
 `clear` lives there (every kind but the `eye` and the `blade`); then it shuts,
 with the gate's sound and a shake, and is a wall to walkers, rolls, the air
@@ -1080,7 +1081,9 @@ him; into a wall, a pit or a foe he is never carried, and then it waits. A death
 back to open, the room's foes reset as always, except a boss whose fight has
 begun (`hp < maxHp`, in any room): it stands at home in its first state with
 the hit points it had, and its second phase follows them; death restores it
-whole. With no such foe left a trap gate never shuts. A beaten trap gate does not count as a solved puzzle: the room's push
+whole. With no such foe left a trap gate never shuts. (A foe with `wakes: '<flag>'`
+sits where it is until the flag is set: unseen, untouched, but alive
+to the room's `clear`: what waits for `clear` waits for it too.) A beaten trap gate does not count as a solved puzzle: the room's push
 blocks still go home. Small keys and the big key are per
 keyring (`MapDef.keyring`, `docs/games/wildwood.md`); the big key says it
 opens the great door to the King in the Shrine's ring and the great door

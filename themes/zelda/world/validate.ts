@@ -56,6 +56,7 @@ function badTarget(to: ExitTarget): string | null {
 
 export function validateWorld(world: World): string[] {
   const out: string[] = []
+  const set = setFlags(world)
   const entriesOf: Record<string, Set<string>> = {}
   for (const [id, def] of Object.entries(world.maps)) {
     if (def.id !== id) out.push(`${id}: id mismatch (${def.id})`)
@@ -78,11 +79,14 @@ export function validateWorld(world: World): string[] {
           if (!roomed(def.kind) || !def.cell) out.push(`${id}: marker '${ch}' is a trap gate outside a dungeon's rooms`)
           if (m.ent.open) out.push(`${id}: marker '${ch}' is a trap gate with a condition of its own`)
           if (m.ent.latch) out.push(`${id}: marker '${ch}' is a trap gate with a latch`)
+          if (m.ent.when && !liveCond(m.ent.when)) out.push(`${id}: marker '${ch}' is a trap gate that waits on ${JSON.stringify(m.ent.when)} (want a flag, notFlag, item or flags condition)`)
         } else if (!m.ent.open) out.push(`${id}: marker '${ch}' is a gate that nothing opens`)
       }
       if (m.ent.t === 'stand' && (!roomed(def.kind) || !def.cell)) out.push(`${id}: marker '${ch}' is a pot stand outside a dungeon's rooms`)
       if (m.ent.t === 'stand' && !TILE_INFO[m.tile ?? 'o'].lift) out.push(`${id}: marker '${ch}' is a pot stand on a tile that holds no pot`)
       if (m.ent.t === 'enemy' && m.ent.hide && !liveCond(m.ent.hide)) out.push(`${id}: marker '${ch}' is a foe hidden by ${JSON.stringify(m.ent.hide)} (want a flag, notFlag, item or flags condition)`)
+      if (m.ent.t === 'enemy' && m.ent.wakes !== undefined && !set.has(m.ent.wakes)) out.push(`${id}: marker '${ch}' is a foe woken by ${m.ent.wakes || '(no flag)'}, which nothing sets`)
+      if (m.ent.t === 'sign' && [m.ent.lines, ...[m.ent.alt ?? []].flat().map(a => a.lines)].some(l => !words(l))) out.push(`${id}: marker '${ch}' is a sign with empty lines`)
       if (m.ent.t === 'item' && m.ent.lines && !words(m.ent.lines)) out.push(`${id}: marker '${ch}' is an item with empty lines`)
       if (m.ent.t === 'npc' && m.ent.ghost && m.ent.talk.length) out.push(`${id}: marker '${ch}' is a ghost that talks (a deck does the talking)`)
       if (m.ent.t === 'ledge' && def.kind !== 'side') out.push(`${id}: marker '${ch}' is a safe ledge outside a side map`)
@@ -178,6 +182,17 @@ function reachability(id: string, world: World): string[] {
       }
     }
   })
+  // So is a pit one tile wide in a room with a push block: a crate drops into it.
+  if (roomed(def.kind) && def.cell) {
+    const { w: cw, h: ch } = def.cell
+    const crates = new Set<string>()
+    const room = (x: number, y: number) => `${Math.floor(x / cw)},${Math.floor(y / ch)}`
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (tileOf(def, x, y) === 'b') crates.add(room(x, y))
+    const ground = (x: number, y: number) => PASSABLE.has(tileOf(def, x, y))
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      if (tileOf(def, x, y) === 'O' && crates.has(room(x, y)) && ((ground(x - 1, y) && ground(x + 1, y)) || (ground(x, y - 1) && ground(x, y + 1)))) filled.add(y * w + x)
+    }
+  }
   // A trap gate starts open and only ever shuts for a fight: floor, the whole run of it.
   const trapped = new Set<number>()
   def.rows.forEach((r, y) => {
@@ -328,6 +343,7 @@ function setFlags(world: World): Set<string> {
   const out = new Set<string>()
   for (const def of Object.values(world.maps)) for (const { ent: e } of Object.values(def.marks)) {
     if (e.t === 'spool' || e.t === 'lever' || e.t === 'valve' || e.t === 'receiver') out.add(e.flag)
+    else if (e.t === 'sign') { if (e.set) out.add(e.set) }
     else if (e.t === 'npc') for (const b of e.talk) { if (b.set) out.add(b.set) }
     else if (e.t === 'deck') { out.add(`deck.${e.id}`); if (e.set) out.add(e.set) }
   }

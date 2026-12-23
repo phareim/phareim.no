@@ -88,7 +88,7 @@ The shell leaves the arrow keys to the games. In a game, an Escape tap pauses an
 | The Paperwood (Neon Shrine's third overworld, north of both forests), the world's grid, and the far lands parked on `parked/the-lands` | `docs/worlds/paperwood.md`, `docs/worlds/atlas.md`, `docs/worlds/README.md`, `docs/worlds/parked.md` | `themes/zelda/world/paperwood.ts`, `atlas.ts`, `gates.ts`, `scripts/world-lab/` |
 | Neon Shrine's ambient life (fairies, owls, wisps, critters around the hero) | `docs/games/neon-shrine-life.md` | `themes/zelda/render/life/`, `scripts/life-lab/` |
 | The Wildwood (Neon Shrine's second act) | `docs/games/wildwood.md` | `themes/zelda/world/wildwood.ts`, `lab1.ts`, `lab2.ts` |
-| Neon Shrine's physical puzzles (ice, beams, weights, boulders, sluices; kits, no map of today uses them) | `docs/games/neon-shrine-puzzles.md` | `themes/zelda/engine/puzzles/`, `world/puzzles.ts` |
+| Neon Shrine's physical puzzles (ice, beams, weights, boulders, sluices; the Understory uses some) | `docs/games/neon-shrine-puzzles.md` | `themes/zelda/engine/puzzles/`, `world/puzzles.ts` |
 | Hall of Fame | `docs/games/hall-of-fame.md` | `themes/leaderboard/`, `server/api/` |
 | Rex & Nova: Space Voyagers II (theme id `voyagers2`) | `docs/games/voyagers2.md` | `themes/voyagers2/` (DESIGN.md; engine/, story/, render/), `scripts/voyagers2-lab/`, `public/voyagers2/` |
 | Rex & Nova: Space Voyagers I (theme id `galaga`, parked) | `docs/games/galaga.md` | `themes/galaga/` (DESIGN.md; engine/, story/, render/), `scripts/galaga-lab/`, `public/galaga/` |

@@ -141,6 +141,10 @@ hundred paper soldiers till morning while he went back for his hat. The hat had 
 because it looked so proud. A line carried between them (to it, to him, to it) and it lies down: the short way from the Run-out
 to the Bindery.
 
+**In the Bindery** (`bindery`, `world/bindery.ts`) five hooks along the wall fill as Folio's pages are found, whether he has
+been told or not; all five sewn give a heart piece. The book on its stand has a text for each stage of it. On Side B
+the room is the crew's camp the night before: nobody is in, and the stand holds the plan.
+
 **The tape road** is the `,` path of this look: a glossy brown-black ribbon with a thin light along it on Side B. It
 runs exactly as a cassette's tape does: off the left reel, round the left roller, past the heads, round the right
 roller, onto the take-up reel.
@@ -149,8 +153,13 @@ roller, onto the take-up reel.
 
 The edge of the page. The one place the world is seen from the side: the hero climbs down through the wood's own
 thickness and passes its sheets one by one: printed leaf litter, cardboard, tissue with lamps behind it, tape wound in
-bands, dark. Ladders and platforms only, no foe on the way, one safe ledge a room. It is a passage, short, and should
+bands, dark. Ladders and platforms only, no foe on the way, no fall that hurts. It is a passage, short, and should
 be the picture people remember.
+
+Three rooms, one kind of going down each (`world/spine.ts`): printed ledges to step off; a shaft through a solid sheet and
+then tissue, dropped through with DOWN and jumped back up; and the long ladder in the dark. Mossa has scratched her tries
+into the sheets at the heights she reached (five are read; the last one is written over once it is done). The climb back
+up goes the same way: the stair out of THE MACHINE comes to the Spine's foot, not to the wood.
 
 ## THE UNDERSTORY (`understory`), 4×3 rooms of 16×12
 
@@ -159,9 +168,32 @@ its crowns. It is also the story under the story.) Everything is lit from behind
 colour glowing in the gaps; holes in the ceiling let down shafts from the wood above; the Window is a bright pane
 overhead. Each room is one idea, and no room is a corridor.
 
-Order: down the Spine → the sides taught against each other → BERT → THE DICTAPHONE → rooms that need two of you →
-track 2, THE ENGINE, under the Window, in Bo's van → track 3, THE STEEL → WHISPER and track 4, THE VOICE → THE MACHINE.
-Overdub talks to the hero on the way down, pleasantly, out of the static.
+```
+THE TORN CORNER   THE BLANKS         THE LISTENING ROOM   THE MACHINE
+THE FAINT ROOM    THE LANDING        THE TWO-HANDER       THE ARMOURY
+THE CUTTINGS      FOOT OF THE PAGE   UNDER THE POND       THE TYPING POOL
+```
+
+Order: FOOT → LANDING → FAINT → CUTTINGS (small key) → back over the chasm, the Landing's north door → BERT, THE
+DICTAPHONE → LANDING again, now with somebody to leave on the plate → TWO-HANDER → POND (track 2) → ARMOURY (track 3) →
+TYPING (big key) → the great door, WHISPER (track 4) → THE MACHINE. Overdub talks to the hero on the way, pleasantly,
+out of the static.
+
+| Room | Its idea; what turns it over |
+|---|---|
+| FOOT OF THE PAGE | A plate opens the way while it is held. The crate that could hold it is behind a wall of Side A, and has to be pushed out past one of Side B |
+| THE LANDING | The same plate at one end of a round hall and its gate at the other: nobody is that quick. Side B shows who stood there. The way on is to come back as two |
+| THE FAINT ROOM | One tape is two bridges: the spool lays one and lets the other hang. The second spool, on the far bank, is behind a wall of one side |
+| THE CUTTINGS | An empty cage, dark. The chest does not come although nothing moves. On Side B the cage is open, and somebody is in it |
+| THE TWO-HANDER | The room is a cassette. Two plates on two reels, and only one reel has its bridge at a time: put the take on one, wind the tape over, stand on the other. The lever by the west gate is the way back to the Landing |
+| UNDER THE POND | Two moats on one wheel, one full while the other is dry; one wheel on the shore, one inside, by the van. The strip is in the middle |
+| THE ARMOURY | The shutter in the ceiling is open while somebody stands on the plate. Two mirrors lead the light; one is out of reach from the plate, so the take holds the shutter and cuts at the same time as you |
+| THE TYPING POOL | A machine types what you do. When you have read it and walk away the gate shuts and three of the chairs' owners get up |
+| THE TORN CORNER | Reached from the west tab too, with nothing done. A crate fills a tile of the tear for good while you are in the room; the first is the road the second goes over. The lever inside opens the way down to the Faint Room |
+
+Nothing locks anybody in: gates are held, won, or thrown open from the inside; each toggle can be thrown back from both
+its banks. `tests/zelda-understory.test.mjs` plays the whole way with the real step function, enters by the corner with
+nothing, and floods every state of the rooms with toggles for one that is stuck.
 
 - **BERT** (miniboss; a language model that fills in masked words; and the most courteous swordsman in the wood). He bows
   first. Four paper masks on strings, one with a face behind it. On Side A they are four of the same mask. On Side B one of
@@ -206,6 +238,9 @@ told as a serial, each scene standing on its own feet: THE DRIVER (Whisper Woods
 | Tape bridge (`MapDef.tapes: { flag, at, invert? }[]`) | Slack: hangs into the gap, no ground. Taut (its flag set): a bridge. Two bridges on one spool, one `invert`ed, are one tape: when one is taut the other hangs |
 | Deck (`{ t: 'deck', id, a, b, cast?, when?, set? }`) | As above; sets `deck.<id>` |
 | Ghost (an NPC with `ghost: true`) | Seen on Side B only, never in the way, never talks |
+| Signs with several words (`alt: [{ when, lines }]`, `set`) | First condition that holds is read. `set`: a flag once it is read **and** the hero is two tiles off |
+| Trap gate with `when` | Not a trap until the condition holds |
+| `wakes: '<flag>'` on a foe | It is not there (unseen, untouchable) until the flag is set, but the room's `clear` waits for it all the same |
 | Tracks | Items `trackBoots`, `trackEngine`, `trackSteel`, `trackVoice`: flags `item:<id>`, no slot |
 | Pages | Five, floor items `page`; what is written on each is read when it is found |
 

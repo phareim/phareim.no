@@ -59,6 +59,13 @@ function survey(W) {
         if (t !== '%' && t !== 'R' && Z.TILE_INFO[t].solid) break
       }
     }
+    // So is a pit one tile wide in a room with a push block (how the block gets there is its room's puzzle).
+    if (def.kind === 'dungeon') {
+      const cellAt = i => Z.cellIndex(info, (i % info.w) + 0.5, Math.floor(i / info.w) + 0.5)
+      const crates = new Set([...info.base.keys()].filter(i => info.base[i] === 'b').map(cellAt))
+      const ground = i => !Z.TILE_INFO[info.base[i]].solid && !Z.TILE_INFO[info.base[i]].pit
+      info.base.forEach((t, i) => { if (t === 'O' && crates.has(cellAt(i)) && ((ground(i - 1) && ground(i + 1)) || (ground(i - info.w) && ground(i + info.w)))) filled.add(i) })
+    }
     // Tape over a gap, by the flag of its spool, and what a flag lays on the floor for good.
     const laid = new Map([...(def.tapes ?? []), ...(def.stamps ?? [])].flatMap(t => t.at.map(i => [i, t])))
     const cells = Int16Array.from(info.base, (_, i) => Z.cellIndex(info, (i % info.w) + 0.5, Math.floor(i / info.w) + 0.5))
@@ -95,16 +102,18 @@ function round(W, world, opened) {
     if ('view' in c) return true
     return Z.condMet(g, W, c, cell)
   }
+  /** Is this one away? (Who is here on one side of the tape only is here: it can be turned.) */
+  const away = (hide, m, cell) => !('view' in hide) && holds(hide, m, cell)
   /** Where the folk who stand in a way (the wardens, the ferryman) still stand, as `map|tile`. */
   const hiders = Object.values(maps).flatMap(m => m.info.marks.filter(v => v.ent.t === 'npc' && v.ent.hide).map(v => ({ m, v })))
-  const guardsNow = () => hiders.filter(({ m, v }) => !holds(v.ent.hide, m, m.cell(v.x, v.y))).map(({ m, v }) => `${m.id}|${m.at(v.x, v.y)}`)
+  const guardsNow = () => hiders.filter(({ m, v }) => !away(v.ent.hide, m, m.cell(v.x, v.y))).map(({ m, v }) => `${m.id}|${m.at(v.x, v.y)}`)
   let walkedWay = null
   function walk() {
     seen = Object.fromEntries(Object.values(maps).map(m => [m.id, new Uint8Array(m.info.base.length)]))
     cells = new Set()
     const queue = []
     const stoodOn = new Map()
-    for (const { m, v } of hiders) if (!holds(v.ent.hide, m, m.cell(v.x, v.y))) stoodOn.set(m, (stoodOn.get(m) ?? new Set()).add(m.at(v.x, v.y)))
+    for (const { m, v } of hiders) if (!away(v.ent.hide, m, m.cell(v.x, v.y))) stoodOn.set(m, (stoodOn.get(m) ?? new Set()).add(m.at(v.x, v.y)))
     const open = (m, i) => {
       if (stoodOn.get(m)?.has(i)) return false
       const t = m.info.base[i]
@@ -212,11 +221,12 @@ function round(W, world, opened) {
         if (e.t === 'chest' && holds(e.appear, m, cell)) once(`chest ${e.id}`, () => { set(`chest:${e.id}`); get(e.item, ring) })
         if (e.t === 'item' && holds(e.appear, m, cell)) once(`item ${e.id}`, () => { set(`took:${e.id}`); get(e.item, ring) })
         if (e.t === 'lever') set(e.flag)
+        if (e.t === 'sign' && e.set) set(e.set)
         // (A spool takes the pencil; a deck is played by whoever stands at it.)
         if (e.t === 'spool' && flags['item:pencil']) set(e.flag)
         if (e.t === 'deck' && holds(e.when, m, cell)) { set(`deck.${e.id}`); if (e.set) set(e.set) }
         if (e.t === 'glyph') for (const code of m.def.codes ?? []) set(code.flag)
-        if (e.t === 'npc' && !(e.hide && holds(e.hide, m, cell))) {
+        if (e.t === 'npc' && !(e.hide && away(e.hide, m, cell))) {
           const talk = e.talk.find(b => holds(b.when, m, cell))
           if (!talk) continue
           if (talk.give) once(`gift ${e.id} ${talk.give} ${talk.set ?? ''}`, () => { set(`got:${e.id}:${talk.give}`); get(talk.give, ring) })

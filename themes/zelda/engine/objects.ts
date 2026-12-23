@@ -284,6 +284,9 @@ function stepBlocks(c: Ctx, dt: number) {
   }
 }
 
+/** Tiles from a sign with a `set` at which it has been walked away from. */
+const READ_AWAY = 2
+
 function stepPuzzles(c: Ctx, dt: number) {
   const s = c.s
   const m = s.map
@@ -306,6 +309,8 @@ function stepPuzzles(c: Ctx, dt: number) {
     }
   }
   m.plates = pressed
+  // What was read, and is behind him now.
+  if (m.read && Math.hypot(s.hero.x - m.read.x - 0.5, s.hero.y - m.read.y - 0.5) > READ_AWAY) { setFlag(s, m.read.flag); m.read = null }
   // Gates.
   for (const g of c.info.gates) {
     if (g.trap) { stepTrap(c, g, dt); continue }
@@ -372,7 +377,7 @@ function stepWaitingWarps(c: Ctx) {
 
 /**
  * A trap gate: open until the hero is in its room and clear of its tiles while a foe the room's `clear` counts still
- * lives, then shut; open for good (`gate:<id>`) once the room is clear. Loading the map and entering a room put an
+ * lives (and, with `when`, while that holds), then shut; open for good (`gate:<id>`) once the room is clear. Loading the map and entering a room put an
  * unsolved one back to open (`loadMap`, `enterCell`).
  */
 function stepTrap(c: Ctx, g: GateInfo, dt: number) {
@@ -394,6 +399,7 @@ function stepTrap(c: Ctx, g: GateInfo, dt: number) {
     return
   }
   const h = s.hero
+  if (g.when && !condMet(s, c.w, g.when, g.cell)) return
   // (Not while the chain is out: a pull flies him over whatever lies on its way.)
   if (shut || s.zoneIndex !== g.cell || cellIndex(c.info, h.x, h.y) !== g.cell || s.hook) return
   if (!clearFoes(s, g.cell).some(e => !e.dead)) return
@@ -405,6 +411,8 @@ function stepTrap(c: Ctx, g: GateInfo, dt: number) {
   m.version++
   s.shake = Math.max(s.shake, 0.25)
   c.ev.push({ type: 'gate', ...at, shut: true })
+  // (What stood up behind him as it fell.)
+  if (g.when) c.ev.push({ type: 'sound', name: 'fold' })
 }
 
 /** Never down on anyone or anything: the hero, a walking foe, a block come to rest in the doorway. */

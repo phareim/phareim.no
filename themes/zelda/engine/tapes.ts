@@ -113,9 +113,18 @@ function ground(c: Ctx, x: number, y: number): { x: number; y: number } | null {
   return best
 }
 
-/** People whose `hide` has stopped holding are at their marks (never on top of the hero: he moves on first). */
+/**
+ * People whose `hide` has stopped holding are at their marks (never on top of the hero: he moves on first), and who is
+ * here on one side of the tape only is gone the moment it turns. (Who leaves for any other reason goes after a talk:
+ * `refreshNpcs`.)
+ */
 function comeIn(c: Ctx) {
   const s = c.s
+  for (const mk of c.info.marks) {
+    const e = mk.ent
+    if (e.t !== 'npc' || !e.hide || !('view' in e.hide) || e.hide.view !== s.view) continue
+    s.map.npcs = s.map.npcs.filter(n => n.id !== e.id)
+  }
   for (const mk of c.info.marks) {
     const e = mk.ent
     if (e.t !== 'npc' || e.ghost || e.join || !e.hide || s.map.npcs.some(n => n.id === e.id) || condMet(s, c.w, e.hide, -1)) continue

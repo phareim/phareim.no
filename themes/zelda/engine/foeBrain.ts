@@ -47,5 +47,6 @@ export interface FoeBrain {
 
 const BRAINS: Partial<Record<EnemyKind, FoeBrain>> = {}
 export const brainOf = (kind: EnemyKind): FoeBrain | undefined => BRAINS[kind]
-export const foeGone = (e: Enemy, s: GameState): boolean => !!BRAINS[e.kind]?.gone?.(s)
+/** Not here now: by its own nature, or because what wakes it has not happened yet (the mark's `wakes`). */
+export const foeGone = (e: Enemy, s: GameState): boolean => (!!e.wakes && s.flags[e.wakes] !== true) || !!BRAINS[e.kind]?.gone?.(s)
 export function addBrains(more: Partial<Record<EnemyKind, FoeBrain>>) { Object.assign(BRAINS, more) }
