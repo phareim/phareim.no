@@ -99,6 +99,19 @@ describe("the Paperwood's small foes", () => {
     assert.ok(!Z.TILE_INFO[rim.s.map.tiles[Math.floor(bird.y) * rim.s.map.w + Math.floor(bird.x)]].pit, 'and lands on floor')
   })
 
+  it('CRANE, TAPEWORM: while they lie low, A still talks to whoever stands there', () => {
+    for (const kind of ['crane', 'tapeworm']) {
+      const r = room(kind, [[4, 0]])
+      r.s.map.npcs.push({ id: 'folk', look: 'dusty', x: r.h.x, y: r.h.y + 1, dir: 'up' })
+      r.h.dir = 'down'
+      r.play(() => inp(), 0.05)
+      const swings = () => { const c = structuredClone(r.s); Z.stepGame(r.W, c, 1 / FPS, inp({ aPress: true, a: true })); return !!c.hero.swing }
+      assert.ok(!swings(), `${kind} ${r.foes[0].ai.mode}`)
+      r.foes[0].ai.mode = kind === 'crane' ? 'unfold' : 'run'
+      assert.ok(swings(), `${kind} awake`)
+    }
+  })
+
   it('TAPEWORM: its body is tape; the head is all of it', () => {
     for (const seed of [1, 2, 3]) {
       const r = room('tapeworm', PACKS.tapeworm, seed)

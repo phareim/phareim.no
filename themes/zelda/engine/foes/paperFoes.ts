@@ -186,6 +186,7 @@ export const crane: FoeBrain = {
         }
     }
   },
+  low: e => (e.ai.mode ?? 'flat') === 'flat',
   harmless: e => e.ai.mode !== 'swoop',
   hit(_c, e, b) {
     if (e.ai.mode === 'flat' || e.ai.mode === 'idle') {
@@ -310,6 +311,7 @@ export const tapeworm: FoeBrain = {
       }
     }
   },
+  low: e => (e.ai.mode ?? 'under') === 'under',
   harmless: e => e.ai.mode !== 'run',
   hit(_c, e, b) {
     if (e.ai.mode !== 'run' && e.ai.mode !== 'end') return false

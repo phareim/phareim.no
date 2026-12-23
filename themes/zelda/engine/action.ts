@@ -7,6 +7,7 @@ import { HERO_R } from '../types'
 import { TILE_INFO } from '../world/tiles'
 import { ctx, type Ctx } from './combat'
 import { enemyActive } from './enemies'
+import { brainOf } from './foeBrain'
 import { chestHeld, condMet, has, hasBigKey, keyCount, lineClear, tileAt } from './map'
 import { STATS } from './spawn'
 import { canComet, canTempest } from './moves'
@@ -93,6 +94,7 @@ function aThing(c: Ctx): AThing | null {
     enemyActive(c, e)
     && !(e.calm && !e.ai.angry)
     && !STATS[e.kind].invulnerable
+    && !brainOf(e.kind)?.low?.(e)
     && Math.hypot(e.x - h.x, e.y - h.y) < 5
     && lineClear(c.w, s.map, h.x, h.y, e.x, e.y),
   )

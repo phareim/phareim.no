@@ -28,6 +28,8 @@ export interface FoeBrain {
    * stands where it was when it is back, and still counts as alive (a room with one in it is not `clear`).
    */
   gone?(s: GameState): boolean
+  /** It lies so low that nobody would know a foe is there: it keeps no one from talking to who stands before him. */
+  low?(e: Enemy): boolean
   /** Its touch does no harm now. */
   harmless?(e: Enemy, s: GameState): boolean
   /**
