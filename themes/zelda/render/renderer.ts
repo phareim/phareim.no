@@ -1685,10 +1685,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       // A crumb of the lip lets go under his feet, and is gone; if he stays, another.
       const lip = s.hero.lip
       const fell = lip && !ui.reducedMotion ? (lip.t % 1.7) * 2 : 1
-      if (fell < 1) for (const q of [-0.14, 0.14]) {
+      if (fell < 1) for (const q of [-0.45, 0.45]) {
         const v = dirVec(lip!.dir)
-        const x = lip!.x + v.x * (0.4 + fell * 0.2) + q
-        const y = lip!.y + v.y * 0.3 + 0.4
+        const x = lip!.x + v.x * (0.5 + fell * 0.2) + v.y * q
+        const y = lip!.y + v.y * 0.25 + v.x * q * 0.4 + 0.4
         const w = fell < 0.45 ? 2 : 1
         items.push({ x, y, foot: 0.05, draw: () => { g.fillStyle = w > 1 ? '#fff6e4' : '#a48f92'; g.fillRect(Math.round(x * T - cx), Math.round(y * T - cy - 5 + fell * fell * 6), w, w) } })
       }
