@@ -134,6 +134,7 @@ function onString(g: G, e: Enemy, x: number, feet: number, k: PicKit & { flash: 
 
 export const bert: FoePic = {
   tells: true,
+  lift: 1.5,
   hidden: e => !!e.ai.mask && (e.ai.mode === 'idle' || (e.ai.mode === 'up' && e.ai.t <= 0)),
   frame: (_e, { f }) => ({ name: `bertFight_${f}`, flip: false }),
   draw(g, e, x, feet, k) {

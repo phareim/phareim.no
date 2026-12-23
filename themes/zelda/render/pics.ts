@@ -63,6 +63,8 @@ export interface FoePic {
   tall?: number
   /** The moment is its own: the camera leaves the hero and goes to it, in a room wider than the screen, and back after. A number: not to it but to this x (tiles). */
   holds?(e: Enemy, s: GameState): boolean | number
+  /** On a wide screen, how far (tiles) the picture lifts its eyes while it speaks: for one who stands taller than what is seen of him from the door. */
+  lift?: number
   /** The hero is part of its picture just now, drawn by `more`: his own sprite is left out. */
   hero?(e: Enemy, s: GameState): boolean
   /** Its pink mark while `ai.tell` runs is its own: the painter's `!` is left out. */

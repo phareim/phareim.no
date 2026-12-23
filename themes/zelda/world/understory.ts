@@ -77,13 +77,14 @@ const LISTEN = [
   '#t......ý.....t#',
   '#######::#######',
 ]
-// (The machine against the far wall, he before it, and the whole floor for the rest.)
+// (The machine against the far wall, he a sword's length to the side of whoever stands at it, so that all three are
+// seen as he comes, and the whole floor for the rest.)
 const MACHINE = [
   '################',
   '#t............t#',
   '#......M.......#',
   '#..............#',
-  '#......O.......#',
+  '#.........O....#',
   'Ŧ..............#',
   'Ŧ..............#',
   '#.......H......#',

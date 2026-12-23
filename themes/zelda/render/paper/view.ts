@@ -121,7 +121,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
   const filteredItems: SceneItem[] = []
   const nudgeVec = { x: 0, y: 0 }
   const heroFocusBuf = { x: 0, y: 0 }
-  const gaze = { x: 0, k: 0 }
+  const gaze = { x: 0, k: 0, up: 0, upK: 0 }
   const finishBuf: Finish = { scanlines: 0, bloom: 0, vignette: 0 }
 
   function resetTrackers(s: GameState): void {
@@ -369,11 +369,15 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     const side = Math.min(s.zone.w, viewTilesW) / 2
     // (Who names a place has measured it himself: `gazeAt`.)
     if (star) gaze.x = typeof aim === 'number' ? aim : Math.max(s.zone.x + side, Math.min(s.zone.x + s.zone.w - side, star.x))
+    // (While one speaks who is taller than what is seen of him from the door, a wide picture lifts its eyes to him: `FoePic.lift`.)
+    const lift = star && s.dialog && viewTilesW > viewTilesH ? foePic(star.kind)!.lift ?? 0 : 0
+    if (lift) gaze.up = lift
+    gaze.upK = Math.max(0, Math.min(1, gaze.upK + (lift ? dt : -dt) * (reduced ? 9 : 1.8)))
     gaze.k = Math.max(0, Math.min(1, gaze.k + (star ? dt : -dt) * (reduced ? 9 : 1.8)))
     const over = gaze.k * gaze.k * (3 - 2 * gaze.k)
     const { focusX, focusZ } = stage.updateCamera(
       cf.x + (gaze.x - cf.x) * over,
-      cf.y - up,
+      cf.y - up - gaze.up * gaze.upK * gaze.upK * (3 - 2 * gaze.upK),
       viewTilesW,
       viewTilesH,
       k,

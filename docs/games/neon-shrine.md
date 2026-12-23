@@ -322,7 +322,8 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
     shoved) waits `BUFFER_A` (0.18 s) and starts the next hit as soon as it
     may: from 60 % into a chain hit (`CHAIN_CANCEL`, never cutting the
     finisher short), or when the blade is free. Only a fresh press talks,
-    reads or opens; a waiting one only swings.
+    reads or opens; a waiting one only swings. With a foe near and in sight A is the blade,
+    not a word; one that lies flat or under the sheet (`FoeBrain.low`) does not count.
   - *Foes hit* (`hitEnemy`'s `HitOpts`). A chain hit shoves a small foe
     about half a tile, so the next one still reaches it, and its mercy is
     0.1 s instead of 0.28; the finisher throws it about two tiles (into a
@@ -421,7 +422,8 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
     itself lies on the floor (the tapeworm's body and its hole) is painted there too, under the
     stencils: `floor` of its `FoePic` (`render/pics.ts`). While a boss speaks or
     falls the picture may be his: `FoePic.holds` takes the camera over to him in
-    a room wider than the screen (a phone), and one over 40 px `tall` is never
+    a room wider than the screen (a phone), and on a wide screen it lifts its eyes, while he speaks, by
+    `FoePic.lift` to one who stands taller than the view from the door. One over 40 px `tall` is never
     talked over: the dialog box lies low. `FoePic.hero` says that the hero is part of
     the foe's own picture just now (the last cut), and his sprite is left out. A blow may ask the
     very shape that is painted (`inStencil`); the painter asks it pixel by pixel.

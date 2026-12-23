@@ -30,7 +30,7 @@ const BOSSES = {
   gemini: { map: 'deep2', flag: 'gemini', item: 'disc', states: ['orbit', 'down', 'orbit+'] },
   bert: { map: 'understory', flag: 'under.bert', states: ['bow', 'deal', 'show', 'cross', 'hang', 'snap', 'tell', 'lunge', 'spent', 'struck', 'sweep', 'guard'] },
   whisper: { map: 'understory', flag: 'under.whisper', states: ['listen', 'turn', 'leap', 'land', 'still', 'note', 'write', 'hark'] },
-  overdub: { map: 'understory', flag: 'under.overdub', flags: ['under.machine', 'under.overdub.met'], states: ['reel', 'lunge', 'change', 'over', 'duel', 'record', 'fury', 'lift', 'claw', 'slip', 'rush', 'pant', 'call', 'last'] },
+  overdub: { map: 'understory', flag: 'under.overdub', flags: ['under.machine', 'under.overdub.met'], late: ['under.overdub.two', 'under.overdub.three'], states: ['reel', 'lunge', 'change', 'over', 'duel', 'record', 'fury', 'lift', 'claw', 'slip', 'rush', 'pant', 'call', 'last'] },
 }
 
 const FPS = 60
@@ -354,7 +354,7 @@ describe('the boss gauntlet', () => {
     }
   })
 
-  for (const [kind, { flag, states }] of Object.entries(BOSSES)) {
+  for (const [kind, { flag, states, late }] of Object.entries(BOSSES)) {
     it(`${kind}: hurts a hero who stands, falls to one who fights it as it asks, and is gold exactly while the blade bites`, () => {
       const seen = new Set()
       // Standing still.
@@ -384,6 +384,13 @@ describe('the boss gauntlet', () => {
       assert.equal(a.s.flags[flag], true, `${kind}: its flag`)
       assert.ok(a.s.hero.hp > 0)
       if (process.env.GAUNTLET) console.log(`${kind}: ${seconds.toFixed(1)} s, ${a.s.hero.maxHp - a.s.hero.hp} of ${a.s.hero.maxHp} half hearts lost; states ${[...seen].join(' ')}`)
+      // (A quick win can miss some of what it does: then somebody who only keeps his distance sees the rest.)
+      const all = () => states.every(state => seen.has(state))
+      if (!all()) {
+        const b = arena(kind, 3, 60)
+        for (const f of late ?? []) b.s.flags[f] = true
+        play(kind, b, g => keep(g, b.bosses[0], 4, 6), 60, seen, all)
+      }
       for (const state of states) assert.ok(seen.has(state), `${kind}: the bar was never checked ${state} (seen ${[...seen].join(' ')})`)
     })
   }
