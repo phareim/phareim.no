@@ -5,6 +5,8 @@
  * `../worldMap.ts`'s `CHART_INKS`, the labs' own tiles `../labTiles.ts`'s.)
  */
 
+import type { TileChar } from '../../types'
+
 /** Out of doors. */
 export const OPEN = {
   g0: '#245573', g1: '#2d6682', g2: '#1b4560', g3: '#163a52', blade: '#3f8fa8', tip: '#6fd2d6',
@@ -49,6 +51,14 @@ export interface Look {
   hills?: { back: string; front: string }
   /** What its paper is lit with: this much of the key light is this colour. */
   key?: { color: string; k: number }
+  /** Its indoor light, times this: 1 unless said. (Lights the floors and everybody on them alike.) */
+  fill?: number
   /** Fireflies over its grass after dark, 1 as many as in the Wildwood. */
   fireflies?: number
+  /** Paints a tile itself, in place of the stock's painter: true when it did. `at` is the tile that far away. */
+  paint?(g: CanvasRenderingContext2D, pass: 'base' | 'objects', t: TileChar, px: number, py: number, tx: number, ty: number, at: (dx: number, dy: number) => TileChar): boolean
+  /** Tiles that the look's own zone (`../paper/zones/`) stands up: the engine raises neither a wall nor a card there. */
+  zone?(t: TileChar, tx: number, ty: number): boolean
+  /** The colour of the lamp on a tile. */
+  lamp?(tx: number, ty: number): string
 }

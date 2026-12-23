@@ -34,7 +34,8 @@ two parts").
 - `away: true`: past the coast. A reload of the tab out there continues there (the per-tab flag `zelda.out`, `awayMap`,
   `loadSpot`); arriving in an area with first-visit words opens them.
 - `look` (`MapLook`, `types.ts`): the paper it is made of. Its ground, walls, water, hills and lamp light are one file in
-  `render/looks/`, its woods a row of `LOOKS` in `render/paper/forestInk.ts`, its chart a row of `CHART_INKS` in
+  `render/looks/` (which may also paint its tiles itself, `paint`, and leave its walls to the map's own zone, `zone`:
+  the Understory does both), its woods a row of `LOOKS` in `render/paper/forestInk.ts`, its chart a row of `CHART_INKS` in
   `render/worldMap.ts`.
 - Areas: named ones, each with a continue point; one of them may carry an `intro` (first-visit words, shown once by its
   flag). `camp` is the map's heart: a save out there that lost its spot continues there.

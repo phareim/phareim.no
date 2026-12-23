@@ -20,7 +20,7 @@ import { atlasBeyond, beyondTile, type Beyond } from './beyond'
 import { drawPuzzleLive, paintPuzzleBase, paintPuzzleObject } from './puzzleTiles'
 import { blockUp } from '../world/tiles'
 import { BLOCK_INK, viewBlockPixels, type BlockShape } from './viewBlocks'
-import { INSIDE, OPEN, ROOMS, type InsideInk, type OpenInk, type RoomInk } from './looks/base'
+import { INSIDE, OPEN, ROOMS, type InsideInk, type Look, type OpenInk, type RoomInk } from './looks/base'
 import { lookOf } from './looks/index'
 
 type G = CanvasRenderingContext2D
@@ -61,6 +61,8 @@ let moonFrom = 0.56
 /** The Wildwood's deeper night: darker grass, more moonlit violet crowns. */
 let wild = false
 let worn: string | undefined
+/** The tiles this look paints itself. */
+let ownPaint: Look['paint']
 const wardrobe = new Map<string, { ow: OpenInk; dg: RoomInk; inn: InsideInk }>()
 
 function dress(look: string | undefined) {
@@ -73,6 +75,7 @@ function dress(look: string | undefined) {
   DG = w.dg
   IN = w.inn
   wild = look === 'wild'
+  ownPaint = l.paint
   moonFrom = wild ? 0.4 : l.moonlit != null ? 0.8 - l.moonlit * 0.7 : 0.56
 }
 
@@ -231,6 +234,7 @@ function ground(kind: MapKind, g: G, px: number, py: number, tx: number, ty: num
 }
 
 function paintBase(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx: number, ty: number, at: At) {
+  if (ownPaint?.(g, 'base', t, px, py, tx, ty, at)) return
   if (paintTerrainTile(kind, g, t, px, py, tx, ty, at, 'base', () => grass(g, px, py, tx, ty, at))) return
   switch (t) {
     case '~':
@@ -756,6 +760,7 @@ function plateBase(g: G, px: number, py: number) {
 }
 
 function paintObject(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx: number, ty: number, at: At, marquee: boolean, bare: boolean, look?: string) {
+  if (ownPaint?.(g, 'objects', t, px, py, tx, ty, at)) return
   if (paintTerrainTile(kind, g, t, px, py, tx, ty, at, 'objects', () => grass(g, px, py, tx, ty, at))) return
   if (paintPuzzleObject(g, t, px, py)) return
   if (paintNewObject(look, g, t, px, py, tx, ty)) return
@@ -978,6 +983,7 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
   dress(info.def.look)
   const own = exitTiles(world, m.id)
   const cover = decalCover(info.def, m.w)
+  const { zone } = lookOf(info.def.look)
   for (let ty = y0; ty <= y1; ty++) {
     for (let tx = x0; tx <= x1; tx++) {
       const t = m.tiles[ty * m.w + tx]!
@@ -985,6 +991,7 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
       const py = ty * T - cy
       const wx = tx + 0.5
       const wy = ty + 0.5
+      if (zone?.(t, tx, ty)) continue
       if (drawLabLive(g, world, s, kind, info.def.look, t, tx, ty, px, py, time, reduced, lights)) continue
       switch (t) {
         case '~': {
@@ -996,7 +1003,7 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
           break
         }
         case 't': {
-          const col = kind === 'dungeon' ? '#ff4fb8' : LAMP_COLORS[Math.floor(hash2(tx, ty, 11) * 2)]!
+          const col = lookOf(info.def.look).lamp?.(tx, ty) ?? (kind === 'dungeon' ? '#ff4fb8' : LAMP_COLORS[Math.floor(hash2(tx, ty, 11) * 2)]!)
           const flick = reduced ? 1 : 0.85 + 0.15 * Math.sin(time * 9 + tx * 3.1 + ty)
           let sandN = 0
           if (kind === 'overworld') {

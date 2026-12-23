@@ -493,6 +493,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     night: 0,
     sideMix: 0,
     degauss: 0,
+    s: null as unknown as GameState,
   }
 
   function clearMeshes(meshes: THREE.Mesh[], parent: THREE.Group): THREE.Mesh[] {
@@ -1236,6 +1237,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     const fullH = isInterior ? 1.48 : 1.16
     const cutawayH = 0.24
     const wallCap = lookOf(a.look).wallCap
+    const ownTiles = lookOf(a.look).zone
     const capCol =
       a.look === 'lab' ? COL_PAPER_WALL_CAP_LAB
         : wallCap ? new THREE.Color(wallCap)
@@ -1265,6 +1267,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         if (!isWallAt(x, y)) continue
         const h = wallHeightAt(x, y)
         const t = m.tiles[y * cols + x]!
+        if (ownTiles?.(t, x, y)) continue
         const below = y + 1 < rows ? m.tiles[(y + 1) * cols + x]! : '#'
         const isClassicFace =
           !isWallChar(below) && !(isDungeon && (below === 'L' || below === 'K'))
@@ -2090,6 +2093,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
 
       // Update per-biome Paper × CRT × Cassette set-pieces (12 fps stop-motion reels, lights, zero allocations).
       if (zoneRig) {
+        zoneUpdateState.s = s
         zoneUpdateState.time = time
         zoneUpdateState.stopTime = stopT
         zoneUpdateState.reduced = reduced
