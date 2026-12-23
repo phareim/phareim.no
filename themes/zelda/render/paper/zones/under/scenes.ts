@@ -167,10 +167,17 @@ export function machine(set: RoomSet) {
       p.line(mix('#000000', spark, k), 128 + Math.cos(a) * 16, 96 + Math.sin(a) * 12, 128 + Math.cos(a) * 25, 96 + Math.sin(a) * 19, 3)
     }
     p.ring(mix('#000000', spark, k), 128, 96, 26, 20, 2)
+    // The stair out, once it is over (its tile is floor until then): treads of light, in a frame.
+    if (gone) {
+      pool(p, spark, 216, 152, 26, 20, 0.3)
+      p.r(mix('#000000', spark, 0.9), 208, 144, 1, 16).r(mix('#000000', spark, 0.9), 223, 144, 1, 16)
+      ;[1, 0.8, 0.6, 0.42, 0.28].forEach((a, i) => p.r(mix('#000000', CREAM, a), 212 - Math.floor(i * 0.75), 145 + i * 3, 8 + Math.floor(i * 1.5), 2))
+    }
     // A small light from every shelf.
     if (!gone) for (let i = 0; i < 40; i++) p.r(mix('#000000', i % 3 ? glow : spark, 0.28), 18 + hash(i, 1) * 220, 18 + hash(i, 2) * 20, 2, 1)
   })
   stage.beam(8, 6.6, 1.6, 6, gone ? 0.5 : on ? 0.36 : 0.16, { top: 7, c: gone ? spark : glow })
+  if (gone) stage.beam(13.5, 9.6, 0.5, 2.4, 0.5, { top: 7, c: spark })
 }
 
 /** THE TYPING POOL: the machines in their tiers, all of them on, and one still typing. */
