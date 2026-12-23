@@ -57,7 +57,7 @@ const STEEL = { x0: 24.6, y0: 44.7, x1: 71.4, y1: 51.35 } as const
 const SWIRL = { x: 48, y: 48.9 } as const
 
 /** ERASE has worked on the ground at her own feet. */
-const ERASED = { x: 33, y: 49.6, r: 2.7 } as const
+const ERASED = { x: 39, y: 49.6, r: 2.7 } as const
 
 export interface GroundInput {
   cols: number

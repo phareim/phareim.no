@@ -356,9 +356,11 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     nudgeVec.x = nudgeX
     nudgeVec.y = nudgeY
     let heroFocus: { x: number; y: number } | undefined
+    // (Where the look has something large to show, the picture lifts its eyes: `Look.gaze`.)
+    const up = viewTilesW > viewTilesH ? lookOf(def.look).gaze?.(s.hero.x, s.hero.y) ?? 0 : 0
     if (!ui.cam && !ui.attract && s.hero.x > -10) {
       heroFocusBuf.x = s.hero.x
-      heroFocusBuf.y = s.hero.y
+      heroFocusBuf.y = s.hero.y - up
       heroFocus = heroFocusBuf
     }
     // Somebody else's moment (`FoePic.holds`): the picture glides over to him, no further than the room goes, and back after.
@@ -369,7 +371,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     const over = gaze.k * gaze.k * (3 - 2 * gaze.k)
     const { focusX, focusZ } = stage.updateCamera(
       cf.x + (gaze.x - cf.x) * over,
-      cf.y,
+      cf.y - up,
       viewTilesW,
       viewTilesH,
       k,

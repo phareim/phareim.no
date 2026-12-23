@@ -3,6 +3,10 @@ import type { Look } from './base'
 /** The hole under THE HEADS, tiles: the one in the wood that is steel all round, and sunk. */
 export const underHeads = (tx: number, ty: number) => tx >= 42 && tx <= 53 && ty >= 46 && ty <= 51
 
+/** On the road before THE HEADS one looks up at them: this far north, tiles. */
+const HEADS_UP = 3.1
+const ramp = (a: number, b: number, v: number) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k) }
+
 /**
  * The Paperwood (`look: 'paper'`), and the Bindery's one room: warm stock, manila and cardboard under a held dusk, the
  * road through it brown tape. The paper view draws both maps' ground and landmarks in inks of their own
@@ -25,5 +29,6 @@ export const PAPER: Look = {
   hills: { back: '#7a5a72', front: '#4c3a58' },
   key: { color: '#ffc890', k: 0.35 },
   fireflies: 0.6,
+  gaze: (x, y) => HEADS_UP * ramp(33, 38, x) * ramp(63, 58, x) * ramp(50.6, 52.2, y) * ramp(60, 57, y),
   drawnHole: (tx, ty) => !underHeads(tx, ty),
 }

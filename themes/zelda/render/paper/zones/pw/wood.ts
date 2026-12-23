@@ -115,12 +115,12 @@ export interface WoodStage { spin(meshes: Map<string, THREE.Mesh>, t: number): v
 
 export function buildLandmarks(ctx: ZoneBuildContext, cards: Cards, ground: Ground): WoodStage {
   // ---- THE HEADS. ERASE, RECORD over her hole, PLAY.
-  at(cards, erase(), 33, 48.96)
+  at(cards, erase(), 39, 48.96)
   at(cards, record(), 48, 46.96)
-  at(cards, play(), 62.5, 48.96)
-  ctx.addLight({ x: 33, y: 50.8, r: 3.6, color: '#ff3b5c', a: 0.5, z: 1.4, pulseAmp: 0.14, pulseHz: 0.4 })
+  at(cards, play(), 57, 48.96)
+  ctx.addLight({ x: 39, y: 50.8, r: 3.6, color: '#ff3b5c', a: 0.5, z: 1.4, pulseAmp: 0.14, pulseHz: 0.4 })
   ctx.addLight({ x: 48, y: 49, r: 4.8, color: '#ffae5c', a: 0.5, z: 1.4, pulseAmp: 0.2, pulseHz: 0.7, phase: 1 })
-  ctx.addLight({ x: 62.5, y: 50.8, r: 3.6, color: '#a4ff8c', a: 0.4, z: 1.4, pulseAmp: 0.08, pulseHz: 2 })
+  ctx.addLight({ x: 57, y: 50.8, r: 3.6, color: '#a4ff8c', a: 0.4, z: 1.4, pulseAmp: 0.08, pulseHz: 2 })
 
   // The two capstans: a bright pin on a collar.
   const pin = new Art(20, 40)

@@ -8,7 +8,8 @@
  */
 import { drawText, textWidth } from '../../base/pixel/font'
 import { dither, INK, speck, type Canvas } from './foes/cutout'
-import { alma, BUST, flipped, GENT, gent, HUES, ironOpen, mossa, voice, VOICE, type Look } from './finaleFigures'
+import { alma, BUST, flipped, GENT, gent, HAND, hand, HUES, ironOpen, mossa, voice, VOICE, type Look } from './finaleFigures'
+import { BACK, heroBack } from './finaleHero'
 import type { FinaleFrame, FinalePainter, G } from './pics'
 import { makeCanvas, silhouette, sprite } from './sheet'
 
@@ -493,6 +494,8 @@ function hat(g: G, f: FinaleFrame) {
   const lean = f.reduced ? 0 : round(ease((t - 0.8) / 1.2) * 2)
   g.drawImage(flipped(`mossa.${look}`, m), round(x - BUST.w * 0.5 - (slim ? 76 : 54)), y + 8)
   g.drawImage(a, round(x - BUST.w * 0.42) + lean, y + 2)
+  // And past them, to somebody who is nearer than either.
+  g.drawImage(heroBack(), round(slim ? -30 : max(-14, x - 176)), h - (slim ? 100 : 104))
   box(g, INK, 0, h - 40, w, 40)
 }
 
@@ -510,6 +513,17 @@ function looks(f: FinaleFrame): [Look, Look] {
   }
   return [who === 'ALMA' && typing ? 'talk' : 'up', who === 'MOSSA' && typing ? 'talk' : 'up']
 }
+/**
+ * A phone held upright: the frame is filled with them, the older low and near on the left, the taller behind her to the
+ * right, the one before the other and both cut by the edge. (Mossa is on the left of him with the hat as well.)
+ */
+function close(g: G, f: FinaleFrame, a: Look, m: Look, x: number, y: number, dy: number, apart = 0) {
+  const { h } = f
+  const breath = f.reduced ? 0 : round(sin(f.t * 1.5) * 0.7)
+  g.drawImage(flipped(`alma.${a}.tall`, alma(a, BUST.tall)), round(x + 32 + apart), y + breath)
+  g.drawImage(flipped(`mossa.${m}.tall`, mossa(m, BUST.tall)), round(x - 18 - apart), y + dy - breath)
+  box(g, INK, 0, h - 26, f.w, 26)
+}
 /** `near`: how much closer than arm's length; `low`: how far down they stand, for what is over them to be seen. */
 function pair(g: G, f: FinaleFrame, a: Look, m: Look, near = 0, low = 0) {
   const { w, h } = f
@@ -524,6 +538,7 @@ function pair(g: G, f: FinaleFrame, a: Look, m: Look, near = 0, low = 0) {
 function sisters(g: G, f: FinaleFrame) {
   emptied(g, f, f.w / 2, f.h - 60)
   const [a, m] = looks(f)
+  if (upright(f)) return close(g, f, a, m, f.w / 2 - 65, round(f.h / 3) - 40, min(56, round(f.h * 0.2)), f.reduced ? 0 : round((1 - ease(f.t / 1.4)) * 8))
   pair(g, f, a, m, f.reduced ? 6 : ease(f.t / 1.4) * 6)
 }
 /** Up through the hole the light comes in by: what is, or is not, in the sky. */
@@ -533,10 +548,11 @@ function king(g: G, f: FinaleFrame) {
   const up = !free && !f.s.flags.boss
   emptied(g, f, w / 2, f.h - 60)
   // The hole is torn through every sheet; each a little less of it.
-  const W = round(min(w * 0.62, 210))
+  const tall = upright(f)
+  const W = round(tall ? w * 0.92 : min(w * 0.62, 210))
   const H = round(min(h * 0.36, 116))
   const x0 = round((w - W) / 2)
-  const y0 = 22
+  const y0 = tall ? 16 : 22
   // Its edges, from the sheet nearest us to the one the sky is behind.
   const half = (q: number, side: number, n: number) => {
     const v = (q - H / 2) / (H / 2 + n * 4)
@@ -556,7 +572,11 @@ function king(g: G, f: FinaleFrame) {
   for (let i = 0; i < 6; i++) { const x = W * (0.14 + i * 0.145); shine(g, x, H * 0.86 - 2, 6, '#ff8a3d', 0.8); box(g, '#fff4c8', x - 1, H * 0.86 - 3, 2, 2) }
   g.restore()
   const [a, m] = looks(f)
-  pair(g, f, a, m, -min(22, w * 0.05), clamp(y0 + H + 10 - (h - 36 - BUST.h), 0, 44))
+  if (tall) close(g, f, a, m, w / 2 - 65, y0 + H - 6, 14, 20)
+  else pair(g, f, a, m, -min(22, w * 0.05), clamp(y0 + H + 10 - (h - 36 - BUST.h), 0, 44))
+  // Between them, with his back to us and the hole's light on his hair: he whom they are both looking at.
+  g.drawImage(heroBack(), round(w / 2 - BACK.w / 2 + 1), round(max(h - (tall ? 126 : 112), y0 + H * 0.92)))
+  box(g, INK, 0, h - (tall ? 26 : 40), w, 40)
 }
 /** The King, far off and black against it, who has not been told that he was sent. */
 function crowned(g: G, x: number, y: number, f: FinaleFrame) {
@@ -588,22 +608,50 @@ function ironed(g: G, f: FinaleFrame) {
   drawText(g, mark, round(mid - textWidth(mark) / 2), cy + 22, '#5c3424')
   g.drawImage(ironOpen(), round(mid - 70), y)
   // Steam: it says something too.
-  for (let i = 0; i < 5; i++) {
-    const x0 = mid - 36 + i * 13
-    for (let q = 0; q < 74; q += 2) {
-      const k = q / 74
-      const x = x0 + sin(q / 9 + i * 2 - t * 2.2) * (1 + k * 7)
-      if (dither(round(x), q + i, (1 - k) * 0.95)) box(g, k < 0.4 ? '#fff4de' : '#ffc8a8', x, y + 50 - q, k < 0.5 ? 3 : 2, 2)
-    }
+  steam(g, mid - 36, y + 50, 74, t)
+}
+
+/** The same on a phone held upright: near enough to smell it, the crate two boards high, and nobody has waited to be asked. */
+function helped(g: G, f: FinaleFrame) {
+  const { w, h } = f
+  const t = f.reduced ? 3 : f.t
+  const mid = w / 2
+  emptied(g, f, mid, h - 60)
+  const y = round(min(h * 0.52, h - 150))
+  shine(g, mid, y + 56, 88, '#ff8a3d', 0.55)
+  const cy = y + 70
+  const low = cy + 46
+  box(g, INK, 0, cy - 1, w, 49)
+  for (const [at, c] of [[cy, '#a8662a'], [cy + 23, '#96582a']] as const) { box(g, c, 0, at, w, 22); box(g, '#ffd98a', 0, at, w); box(g, '#5c3424', 0, at + 21, w, 2) }
+  for (let i = 0; i < 40; i++) box(g, '#8a4c24', speck(i, 1) * w, cy + 3 + speck(i, 2) * 40, 8)
+  for (const x of [5, w - 8]) for (const at of [cy + 7, cy + 32]) { box(g, '#2a1428', x, at, 3, 3); box(g, '#ffd2a0', x, at) }
+  const mark = 'THIS SIDE UP'
+  drawText(g, mark, round(mid - textWidth(mark) / 2), cy + 31, '#5c3424')
+  for (let q = 0; q < h - low; q++) box(g, q < 5 ? '#0b0616' : '#171034', 0, low + q, w)
+  g.drawImage(ironOpen(), round(mid - 64), y)
+  steam(g, mid - 30, y + 50, min(170, y + 40), t)
+  const reach = f.reduced ? 1 : ease((t - 1.1) / 1)
+  const shy = f.reduced ? 1 : ease((t - 1.7) / 0.9)
+  g.drawImage(hand(true), round(-HAND.w + reach * (mid - 8 - 26)), y + 46)
+  g.drawImage(flipped('hand.0', hand(false)), round(w - shy * (w - mid - 8 - 28)), y + 58)
+}
+function steam(g: G, x: number, y: number, high: number, t: number) {
+  for (let i = 0; i < 5; i++) for (let q = 0; q < high; q += 2) {
+    const k = q / high
+    const at = x + i * 13 + sin(q / 9 + i * 2 - t * 2.2) * (1 + k * 9)
+    if (dither(round(at), q + i, (1 - k) * 0.95)) box(g, k < 0.4 ? '#fff4de' : '#ffc8a8', at, y - q, k < 0.5 ? 3 : 2, 2)
   }
 }
 
-const PICTURES: Record<string, (g: G, f: FinaleFrame) => void> = { shelves, sheets, crowns, hat, sisters, king, iron: ironed }
+/** Higher than a page: these are framed for it, and painted larger (`paintFinale`). */
+const upright = (f: { w: number; h: number }) => f.h > f.w * 1.5
+const NEAR = new Set(['sisters', 'king', 'iron'])
+const PICTURES: Record<string, (g: G, f: FinaleFrame) => void> = { shelves, sheets, crowns, hat, sisters, king, iron: (g, f) => (upright(f) ? helped : ironed)(g, f) }
 let plate: Canvas | null = null
 /** Where the HUD's pixels are small (a phone's whole screen in single points), a picture is painted at half size or less and laid on larger. */
 export const paintFinale: FinalePainter = (g, f) => {
   const paint = PICTURES[f.picture]
-  const k = max(1, floor(min(f.w / 180, f.h / 190)))
+  const k = NEAR.has(f.picture) && upright(f) ? max(1, round(f.w / 130)) : max(1, floor(min(f.w / 180, f.h / 190)))
   if (!paint || k === 1) return paint?.(g, f)
   const [w, h] = [Math.ceil(f.w / k), Math.ceil(f.h / k)]
   if (!plate || plate.width !== w || plate.height !== h) plate = makeCanvas(w, h)
