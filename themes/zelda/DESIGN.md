@@ -2,8 +2,8 @@
 
 A Link to the Past–style adventure on an 80s neon coast: a quest of an hour
 or more with three overworlds (the coast, the Wildwood and the Paperwood
-north of them both), a handful of
-interiors, two labs of two floors each and the Shrine.
+north of them both), a handful of interiors, two labs of two floors each,
+the Shrine and the Understory.
 Original story, maps, sprites and music. Since 2026-09-24 it is phareim.no's
 front page: the town (the portal) is the west end of the same world, and the
 quest starts down the coast road from it. Status and checks:
@@ -58,8 +58,9 @@ with a banner, a music track and a continue point:
 | Mirror Lake | SE | the sun's reflection, island chest, bomb-able cliff → cave |
 
 **The Paperwood** (`paperwood.ts`, 96×60, north of the coast and the
-Wildwood; a gate out of each): plain woods for now. What it is to be:
-`docs/worlds/paperwood.md`.
+Wildwood; a gate out of each), the Bindery in it, the Spine under it and the
+dungeon at the bottom, the Understory: who was behind the King. The story,
+the places and the bosses: `docs/worlds/paperwood.md`.
 
 **The Wildwood** (`wildwood.ts`, its own overworld map, 84×52; the town's
 west road warps there through a thicket you cut) and its labs (`lab1.ts`,

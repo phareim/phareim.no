@@ -231,7 +231,8 @@ nothing, and floods every state of the rooms with toggles for one that is stuck.
   deals he sweeps the floor clear about him and makes one pass of plain sword: a painted lane, then a lunge to be stepped
   out of, or met with the first cut of a chain. Either way he stands spent. At half the masks change places faster and cross
   twice, and a lunge has a second one behind it. His orders are to bring the hero down without a mark on them, so after a
-  hit he lowers the sword and waits. Six rounds for a hand that knows, about a minute, without a scratch. Beaten, he is
+  hit he lowers the sword and waits. No wall is a place to wait: his point,
+  like LORD OVERDUB's, goes further than his shoulder (`pointEnd` in `engine/enemies.ts`). Six rounds for a hand that knows, about a minute, without a scratch. Beaten, he is
   spared, sits down where he fell, and warns the hero. Card: BERT. IT FILLS IN THE BLANKS. YOU ARE THE BLANK.
 - **THE DICTAPHONE** (item `echo`, which the parked Echo Barrow gave as THE ECHO; whoever has it keeps it): B leaves a
   take of you standing where you stood. When you cut, it cuts. It weighs what you weigh.
@@ -250,7 +251,8 @@ nothing, and floods every state of the rooms with toggles for one that is stuck.
      in rows, where the floor has been marked first.
   2. *The other side.* The tape turns over by itself, once, and there she stands, and looks at you. Alma is on Side B, in the eleven seconds, and her fight goes round the room on a path that can be
      learnt. When her blade is on his, that side is where his guard is, and it rings and flashes on both sides: turn the
-     tape and strike on the other. When she is thrown back, he turns on the hero.
+     tape and strike on the other. When she is thrown back, he turns
+     on the hero, and his lunge is as long as the way to him.
   3. *RECORD.* He raises his hand; nothing happens; Mossa. She shuts the waffle iron on his sword and turns it, and the sword
      stays in. After that he has no guard at all and is only furious: he rushes, calls the shelves, and flings his arms
      out when he has been cut too often in one place. The last cut
@@ -386,6 +388,8 @@ How the wood and the Bindery are drawn (`themes/zelda/render/paper/zones/pw/`; t
   round, a fire, bedrolls, a tape player, a crate with the plan on it, Alma's sword stuck through the plan, and her coat
   hung up at the back.
 - **The people of then** are drawn in four strengths of phosphor, so a coat, a face and a blade are still three things.
+  Alma's fight is made of her own figure from the decks with the sword arm put back as each pose has it
+  (`render/foes/overdub.ts` `pose`), so she is the same woman standing, cutting, locked, thrown and on one knee.
 
 ## Writing
 

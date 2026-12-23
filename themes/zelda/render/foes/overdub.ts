@@ -12,6 +12,7 @@ import { CELL_H, CELL_W } from '../../world/cells'
 import type { FoePic, G, PicKit, Standing } from '../pics'
 import { sheet, speck, turned, type Canvas } from './cutout'
 import { cutOverdub, OVERDUB_AT, OVERDUB_H, OVERDUB_PAD, OVERDUB_W, type OverdubPose } from './overdubCut'
+import { TAPE_RAW } from '../spritesTape'
 import { inRoom } from './whisper'
 
 const HOT = '#ff2fa0'
@@ -351,108 +352,69 @@ const SMALL = [
   '.....kkkk...kkkkkk......',
   '....kkkwkk..kkkwkkk.....',
 ]
-/** Alma on the reel, as Side B shows her (one colour: only light and dark count): her blade out, crossed, thrown, down, and at her ease. */
+/**
+ * Alma on the reel, as Side B shows her: her own figure (`spritesTape.ts` `alma_0`: the hair, the coat to her heels) with
+ * the sword arm taken off and put back as the pose has it. She walks with that same figure between two of them.
+ */
+const HER = TAPE_RAW.alma_0!
+const PW = 54
+const PH = 40
+/** Where her left heel's column and her head's top row come in a pose. */
+const HX = 16
+const HY = PH - HER.length
+type Px = [x: number, y: number]
+/** What she is without that arm and its blade: the hand and the hilt stood in front of the coat. */
+const BODY = HER.map((r, y) => {
+  const at = y < 14 ? 14 : [15, 16, 16, 16, 14, 14, 14, 15, 15, 16][y - 14] ?? r.length
+  return at >= r.length ? r : y >= 17 && y <= 20 ? `${r.slice(0, 10)}${['yYYYYk', 'yYYk', 'yYYk', 'kkkk'][y - 17]}` : r.slice(0, at)
+})
+
+function pose(hand: Px, tip: Px, o: { stride?: number; lean?: number; kneel?: boolean } = {}): string[] {
+  const g = Array.from({ length: PH }, () => Array<string>(PW).fill('.'))
+  const lean = (y: number) => Math.round(((PH - 1 - y) / 26) * (o.lean ?? 0))
+  const set = (x: number, y: number, c: string) => { const X = Math.round(x) + lean(Math.round(y)); const Y = Math.round(y); if (X >= 0 && X < PW && Y >= 0 && Y < PH) g[Y]![X] = c }
+  /** A line of ink with a dark edge all round it. */
+  const limb = (a: Px, b: Px, wide: number, ink: (k: number, side: number) => string) => {
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2)
+    const nx = -(b[1] - a[1]) / (n / 2)
+    const ny = (b[0] - a[0]) / (n / 2)
+    for (const edge of [true, false]) for (let i = 0; i <= n; i++) for (let w = 0; w < wide; w++) {
+      const x = a[0] + (b[0] - a[0]) * (i / n) + nx * (w - (wide - 1) / 2)
+      const y = a[1] + (b[1] - a[1]) * (i / n) + ny * (w - (wide - 1) / 2)
+      if (edge) { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) set(x + dx, y + dy, 'k') } else set(x, y, ink(i / n, w))
+    }
+  }
+  const drop = o.kneel ? 6 : 0
+  BODY.forEach((r, y) => {
+    // On one knee the coat's middle is gone, and its hem lies out over the floor.
+    if (o.kneel && y >= 22 && y < 28) return
+    const step = y < 23 ? 0 : (o.stride ?? 0) + (o.kneel ? 2 : 0)
+    ;[...r].forEach((c, x) => {
+      if (c === '.') return
+      const X = HX + x + (x < 8 ? -step : x > 9 ? step : 0)
+      set(X, HY + y + (y < 22 ? drop : 0), c)
+      if (x === 8 || x === 9) for (let q = 1; q <= step; q++) { set(X - q, HY + y, 'Y'); set(X + q, HY + y, 'Y') }
+    })
+  })
+  const from: Px = [HX + 13, HY + 16 + drop]
+  const at: Px = [HX + hand[0], HY + hand[1]]
+  const end: Px = [HX + tip[0], HY + tip[1]]
+  const d = Math.hypot(end[0] - at[0], end[1] - at[1])
+  const u: Px = [(end[0] - at[0]) / d, (end[1] - at[1]) / d]
+  limb(at, end, 2, (k, side) => (k > 0.96 || !side ? 'w' : 'W'))
+  limb([at[0] + u[0] * 2 - u[1] * 3, at[1] + u[1] * 2 + u[0] * 3], [at[0] + u[0] * 2 + u[1] * 3, at[1] + u[1] * 2 - u[0] * 3], 1, () => 'y')
+  limb([at[0] - u[0] * 3, at[1] - u[1] * 3], at, 1, () => 'P')
+  limb(from, at, 3, k => (k > 0.72 ? 'S' : 'y'))
+  return g.map(r => r.join(''))
+}
 const ALMA: Record<string, string[]> = {
-  alma_guard: [
-    '...........kkkk.........',
-    '..........kwwwwk........',
-    '.........kwwkkwwk.......',
-    '.........kwsksswk.......',
-    '.........kwssssk........',
-    '..........kssssk........',
-    '.........kkwkwkk........',
-    '........kwKwwKwwk.......',
-    '.......kwkKKKKkwk.......',
-    '.......kwkKwwKkwwk......',
-    '......kwk.kKKk.kwk......',
-    '.....kwk..kwwk..kk......',
-    '....kwk..kKwwKk.........',
-    '...kwk...kKkkKk.........',
-    '..kwk....kwk.kwk........',
-    '.kwk.....kwk.kwk........',
-    'kwk.....kKKk.kKKk.......',
-    'kk......kkkk.kkkk.......',
-  ],
-  alma_cut: [
-    '......kkkk..............',
-    '.....kwwwwk.............',
-    '....kwwkkwwk............',
-    '....kwskskswk...........',
-    '...kwwssssk..........kkk',
-    '..kwwkssssk.......kkwwk.',
-    '.kwk.kkwkk.....kkwwkk...',
-    '.kk.kwwKwwkkkkwwkk......',
-    '...kwKKKKKwwwwwk........',
-    '...kwKwwKkkkkkk.........',
-    '....kKKKKk..............',
-    '...kKwwwwKk.............',
-    '..kKKKKKKKKk............',
-    '..kwwk..kwwwk...........',
-    '.kwwk....kkwwk..........',
-    'kwwk.......kwwk.........',
-    'kKKKk......kKKKk........',
-    'kkkkk......kkkkk........',
-  ],
-  alma_lock: [
-    '.................kwk....',
-    '......kkkk......kwk.....',
-    '.....kwwwwk....kwk......',
-    '....kwwkkwwk..kwk.......',
-    '....kwskskwk.kwk........',
-    '...kwwssssk.kwk.........',
-    '..kwwkssskkkwk..........',
-    '.kwk.kwkkwwwwk..........',
-    '.kk.kwKwwwwwk...........',
-    '...kwKKKKkkk............',
-    '...kwKwwKk..............',
-    '...kkKKKKk..............',
-    '...kKwwwwKk.............',
-    '..kKKKkKKKKk............',
-    '..kwwk..kwwwk...........',
-    '.kwwk....kkwwk..........',
-    'kKKKk......kKKKk........',
-    'kkkkk......kkkkk........',
-  ],
-  alma_thrown: [
-    '.kwk....................',
-    '..kwk...................',
-    '...kwk..................',
-    '....kwk....kkkk.........',
-    '.....kwk..kwwwwk........',
-    '......kwwkwwkkwwk.......',
-    '.......kwwksskswk.......',
-    '........kKwsssswk.kk....',
-    '.......kwKKksskkkwwk....',
-    '......kwkKwwKwwwwkk.....',
-    '......kk.kKKKkkkk.......',
-    '........kKwwwKkkkkkk....',
-    '.......kKKKKKKKwwwwwk...',
-    '........kkwwwkkkkkwwKk..',
-    '..........kkwwwk...kKk..',
-    '............kwwKk...k...',
-    '.............kKKk.......',
-    '..............kk........',
-  ],
-  alma_down: [
-    '........................',
-    '........................',
-    '........................',
-    '........................',
-    '.......kkkk.............',
-    '......kwwwwk............',
-    '.....kwwkkwwk...........',
-    '.....kwskskwk...........',
-    '....kwwssssk............',
-    '...kwwkkssk.............',
-    '..kwkkwwKwwk............',
-    '..kk.kwKKKKwk...........',
-    '.....kwKwwKkwk..........',
-    '....kwkKKKKkkwkkkkkkkkk.',
-    '...kwkkKwwwwkkwwwwwwwwwk',
-    '..kwk.kwwkkwwwkkkkkkkkk.',
-    '..kk.kKKk..kkKKk........',
-    '.....kkkk....kkk........',
-  ],
+  /** At her ease, the point low. */
+  alma_guard: pose([15, 20], [28, 27]),
+  alma_cut: pose([18, 15], [34, 13], { stride: 3, lean: 2 }),
+  alma_lock: pose([18, 13], [25, -8], { stride: 2, lean: 1 }),
+  alma_thrown: pose([16, 9], [24, -5], { stride: 1, lean: -10 }),
+  /** On one knee, and up again by the sword. */
+  alma_down: pose([18, 19], [18, 29], { kneel: true }),
 }
 export const OVERDUB_ROWS: Record<string, string[]> = {
   ...Object.fromEntries(['0', '1', 'hurt', 'tell'].map(f => [`overdubFight_${f}`, SMALL])),

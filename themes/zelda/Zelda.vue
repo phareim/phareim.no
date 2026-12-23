@@ -2333,7 +2333,7 @@ onMounted(() => {
   raf = requestAnimationFrame(frame)
   // Dev-only handle for the headless checks in scripts/zelda-lab (either name).
   if (import.meta.dev) {
-    const handle = { get state() { return state }, get world() { return WORLD }, get phase() { return phase.value } }
+    const handle = { get state() { return state }, get world() { return WORLD }, get phase() { return phase.value }, get track() { return track } }
     const w = window as unknown as { __zelda: unknown; __portal: unknown }
     w.__zelda = handle
     w.__portal = handle
