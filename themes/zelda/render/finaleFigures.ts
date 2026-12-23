@@ -199,7 +199,8 @@ function cutGent(p: Plate, k: number) {
   p.dot(31, 57, hi, 3, 3)
   for (let i = 0; i < 6; i++) p.dot(34 + i * 2, 59 + Math.round(Math.sin((i / 5) * 2.2) * 3), i % 2 ? '#ffffff' : hi, 2, 2)
   for (let i = 0; i < 6; i++) p.dot(45 + (i % 2), 63 + i * 2, i % 2 ? '#ffffff' : hi, 2, 2)
-  p.disc(46, 77, 3, 3, '#ffffff', { ink: dark }); p.disc(46, 77, 1.4, 1.4, dark, { ink: null })
+  // (A hook, open.)
+  p.dot(45, 75, '#ffffff', 2, 3); p.dot(46, 78, '#ffffff', 3, 2); p.dot(49, 76, '#ffffff', 2, 2)
   // The head: a moustache he has looked after.
   const hx = 34 - bow
   const hy = 22 + bow

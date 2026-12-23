@@ -237,7 +237,7 @@ const ENDING: FinaleStep[] = [
   { picture: 'hat', hold: 6 },
   { picture: 'sisters', lines: ['ALMA: ELEVEN SECONDS. IT FELT LONGER.', 'MOSSA: IT WAS FORTY YEARS.', 'ALMA: YOU GOT OLD.', 'MOSSA: YOU GOT LATE.', 'MOSSA: I TRIED TO CUT YOU LOOSE. A KING GOT OUT.'] },
   { picture: 'king', when: { item: 'prism' }, lines: ['MOSSA: THAT ONE SAW TO HIM.'] },
-  { picture: 'king', when: { flags: ['boss'], not: ['item:prism'] }, lines: ['ALMA: THE SUN IS STILL STUCK? THEN GO AND FETCH IT. I NEED TO SIT DOWN.'] },
+  { picture: 'king', when: { flags: ['boss'], not: ['item:prism'] }, lines: ['ALMA: THE SUN IS STILL STUCK? THEN WHAT ARE YOU STANDING HERE FOR?'] },
   { picture: 'king', when: { not: ['boss', 'item:prism'], flags: [] }, lines: ['ALMA: AND TOOK THE SUN. THAT ONE IS YOURS.'] },
   { picture: 'iron', lines: ['ALMA: ...IS THERE ANYTHING TO EAT?', '(MOSSA LOOKS AT THE IRON. IT IS STILL WARM.)'] },
 ]

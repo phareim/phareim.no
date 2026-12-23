@@ -667,7 +667,7 @@ export const paperguard: FoePic = {
       x: e.ai.sealX as number, y: (e.ai.sealY as number) + 0.3 + n * 0.01,
       draw(g, x0, feet) {
         const x = Math.round(x0)
-        const y = Math.round(feet) - 9
+        const y = Math.round(feet) - 20
         const dot = (c: string, dx: number, dy: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(x + dx, y + dy, w, h) }
         if (n === 0 || !k.s.map.enemies.some(o => o !== e && !o.dead && o.ai.seal === e.ai.seal && (o.ai.sealN as number) < n)) {
           dot('#0b0616', -11, -1, 22, 7)

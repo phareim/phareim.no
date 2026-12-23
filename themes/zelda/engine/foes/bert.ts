@@ -27,7 +27,7 @@ import { openDialog } from '../hero'
 import { cellRect, circleBlocked, has, npcAt } from '../map'
 import { spawnEnemy } from '../spawn'
 import { inStencil, type Stencil, type StencilShape } from '../stencils'
-import { angleDiff, clamp, gazeAt, pick, rnd, toDir } from '../util'
+import { angleDiff, clamp, gazeAt, pick, rnd, seenWide, toDir } from '../util'
 
 export const BERT = {
   bow: 1.3, deal: 0.85, guard: 0.45, wait: 1.35,
@@ -35,12 +35,12 @@ export const BERT = {
    * By phase: how long the four are shown, how long one crossing takes, how many, how long they hang (turn the tape,
    * look, turn it back and get there, with a thumb), how long he warns.
    */
-  show: [0.5, 1.2], cross: [0.95, 0.66], crossings: [1, 2], hang: [5.4, 5], tell: [0.72, 0.58],
+  show: [0.5, 1.2], cross: [0.95, 0.66], crossings: [1, 2], hang: [5.4, 5], tell: [0.84, 0.64],
   /** Past half his eyes are shut while the masks move and hang, but for a blink, this long after they stop. */
   blinks: [1.3, 3.1], blink: 0.32,
   /** Past half a lunge has a second one behind it, after this much. */
   again: 0.46,
-  lock: 0.26, speed: 13.5, past: 2.4, w: 1.3, dmg: 2,
+  lock: 0.36, speed: 13.5, past: 2.4, w: 1.3, dmg: 2,
   spent: 1.05, struck: 1.9, sweep: [0.8, 0.55], sweepR: 2, bite: 0.48, biteR: 1.5,
   /** What one opening gives, in blows of the plain blade (the Arc Blade's are worth two). */
   gives: { struck: 4, spent: 2 } as Record<string, number>,
@@ -121,7 +121,7 @@ export function stands(z: { x: number; y: number; w: number; h: number }, h: Spo
       const at = st.map(([dx, dy]) => ({ x: clamp(cx + sx + dx, z.x + 1.7, z.x + z.w - 1.7), y: clamp(cy + sy + dy, z.y + 1.8, z.y + z.h - 1.7) }))
       const clear = at.every((p, i) => Math.hypot(p.x - h.x, p.y - h.y) >= 2.2
         && at.every((q, k) => k <= i || Math.abs(p.x - q.x) >= 1.6 || Math.abs(p.y - q.y) >= 3.6)
-        && Math.abs(p.x - gazeAt(middle(at), h.x, z, wide)) <= wide / 2 - 0.75)
+        && Math.abs(p.x - gazeAt(middle(at), h.x, z, wide)) <= wide / 2 - 0.95)
       if (clear) { good.push(at); break }
     }
   }
@@ -135,7 +135,7 @@ function deal(c: Ctx, e: Enemy, all: Enemy[]) {
   const h = s.hero
   const cx = clamp(h.x, z.x + 5.2, z.x + z.w - 5.2)
   const cy = clamp(h.y, z.y + 5.2, z.y + z.h - 4.6)
-  const wide = s.sight && !s.sight.turned ? s.sight.x : 99
+  const wide = seenWide(s.sight)
   const spots = pick(s, [stands(z, h, cx, cy, wide), stands(z, h, cx, cy)].find(a => a.length)!)
   e.ai.mid = middle(spots)
   const order = [0, 1, 2, 3]

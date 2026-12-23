@@ -8,7 +8,7 @@
  */
 import type { Enemy } from '../../types'
 import { BERT, bertEyes, bertHangs } from '../../engine/foes/bert'
-import { gazeAt } from '../../engine/util'
+import { gazeAt, seenWide } from '../../engine/util'
 import type { FoePic, G, PicKit } from '../pics'
 import { blank, edit, join, rowsAt, stamp, type Rows } from '../spritesWildKit'
 import { rod } from './paperFoes'
@@ -399,5 +399,5 @@ export const bert: FoePic = {
   },
   tall: 5,
   // (While the four are up, all four of them, and the hero, on however narrow a screen.)
-  holds: (e, s) => (!e.ai.mask && bertHangs(e) && s.sight && !s.dialog ? gazeAt(e.ai.mid as number, s.hero.x, s.zone, s.sight.x) : !!s.dialog && !e.ai.mask),
+  holds: (e, s) => (!e.ai.mask && bertHangs(e) && s.sight && !s.dialog ? gazeAt(e.ai.mid as number, s.hero.x, s.zone, seenWide(s.sight)) : !!s.dialog && !e.ai.mask),
 }

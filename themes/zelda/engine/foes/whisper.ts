@@ -26,7 +26,7 @@ import { hurtHero, type Ctx } from '../combat'
 import { inStencil } from '../stencils'
 import { openDialog } from '../hero'
 import { cellRect } from '../map'
-import { clamp, toDir } from '../util'
+import { clamp, seenWide, toDir } from '../util'
 
 /** What a sound was, for what it writes down. */
 export type Noise = 'step' | 'cut' | 'roll' | 'land' | 'chain' | 'pot' | 'boom' | 'breath' | 'self'
@@ -313,7 +313,7 @@ function write(c: Ctx, e: Enemy, m: WhisperMind, room: { x: number; y: number; w
   const hi = room.y + room.h - 1.7
   const y = clamp(h.y, lo, hi)
   const w = room.w - 2
-  const narrow = (c.s.sight?.x ?? 99) < 14
+  const narrow = seenWide(c.s.sight) < 14
   const row = (words: string[], at: number, t: number, own: boolean) => m.notes.push({
     x: room.x + room.w / 2, y: at, text: words.join(' '), t, hot: true, w, ...(own ? { own } : {}),
     ...(narrow ? { lines: words, tx: clamp(h.x, room.x + 5, room.x + room.w - 5) } : {}),

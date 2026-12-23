@@ -8,7 +8,7 @@
 import type { Enemy } from '../../types'
 import { TILE } from '../../types'
 import { almaAt, CLAW, copyAt, isOpen, LAG, MOSSA, overdubMind, RACK, REEL, SLIP, STROKES, THROW, type Flying, type OverdubMind, type Rack } from '../../engine/foes/overdub'
-import { gazeAt } from '../../engine/util'
+import { gazeAt, seenWide } from '../../engine/util'
 import { CELL_H, CELL_W } from '../../world/cells'
 import type { FoePic, G, PicKit, Standing } from '../pics'
 import { sheet, speck, turned, type Canvas } from './cutout'
@@ -437,7 +437,7 @@ export const overdub: FoePic = {
     if (at) return roomOf(e).x + (num(e.ai.step) < 3 ? at.x + 1.2 : (at.x + (e.x - roomOf(e).x)) / 2)
     // (And while the blades are locked, both who hold them, if the hero is near enough.)
     const she = e.ai.lock && !s.dialog && s.sight ? almaAt(e, s) : null
-    if (she) return gazeAt((e.x + roomOf(e).x + she.x) / 2, s.hero.x, s.zone, s.sight!.x)
+    if (she) return gazeAt((e.x + roomOf(e).x + she.x) / 2, s.hero.x, s.zone, seenWide(s.sight))
     return e.ai.mode === 'last' || e.ai.mode === 'record' || !!s.dialog
   },
   tells: true,

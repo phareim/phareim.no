@@ -82,3 +82,12 @@ export function gazeAt(mid: number, hx: number, z: { x: number; w: number }, wid
   const half = Math.min(wide, z.w) / 2
   return clamp(clamp(mid, hx - half + 0.8, hx + half - 0.8), z.x + half, z.x + z.w - half)
 }
+
+/**
+ * How many tiles of a room are seen from side to side. `GameState.sight` is the whole picture's grid; in a room the camera
+ * stands nearer (`updateCamera` in `render/paper/stage.ts`): on an upright phone just under ten, on a wide screen by height.
+ */
+export function seenWide(sight?: { x: number; y: number }): number {
+  if (!sight) return 99
+  return sight.y > sight.x ? Math.min(sight.x, 9.4) : Math.min(sight.x, (11.5 * sight.x) / sight.y)
+}
