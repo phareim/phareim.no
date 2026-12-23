@@ -495,7 +495,7 @@ function decalFlickerState(dm: DecalMeta, t: number, reduced: boolean): { state:
   return { state: dark ? letter + 1 : 0, breathe }
 }
 
-/** Cassette Side A (`□`) or Side B (`◇`) 3D pop-up view block cell. */
+/** A block that stands on one side of the tape: '□' on Side A, '◇' on Side B. */
 export interface ViewBlockCell {
   col: number
   row: number
@@ -787,8 +787,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
           liveArchMask[idx] = 1
         }
 
-        // Cassette Side A (`□`) & Side B (`◇`) view blocks are built as dedicated 3D animated
-        // meshes in `terrain.ts` (never duplicated as 2D cutouts or flat live overlays).
+        // The blocks of one side of the tape ('□', '◇') are the zone's to build (`zones/blocks.ts`).
         if (!ownExits.has(idx) && !buildingMask[idx] && !wallMask[idx]) {
           if (isViewBlock(t)) {
             viewBlocks.push({ col: x, row: y, shape: t === '□' ? 'square' : 'diamond' })

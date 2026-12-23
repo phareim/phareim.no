@@ -1,8 +1,7 @@
 /**
  * The view blocks' 2D tile pictures (`□` square = Cassette SIDE A / `'flat'`,
  * `◇` diamond = Cassette SIDE B / `'iso'`), one per tile at TILE px. Pure: colours, no canvas.
- * Used by `tiles.ts` for the 2D fallback / atlas tiles; Paper Theatre builds full 3D cardstock
- * (`□`) and phosphor-glass CRT (`◇`) blocks on top.
+ * Used by `tiles.ts` for the 2D fallback; on the paper stage they are stacks of card (`paper/zones/blocks.ts`).
  *
  * Up, a block carries its shape cut into its top face in cyan; down, the same shape is a dim
  * outline on the floor.

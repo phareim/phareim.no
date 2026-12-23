@@ -4,6 +4,7 @@
  * falls in it, and what stood there then, which only Side B shows (`under/rooms*.ts`). A room is built when the hero is
  * in it or next door, and its picture stands up as he comes in and folds down when it would be in the way.
  */
+import { standBlocks } from './blocks'
 import * as THREE from 'three'
 import type { GameState } from '../../../types'
 import { ROOM_INKS, UNDERSTORY } from '../../looks/understory'
@@ -23,6 +24,7 @@ export const understoryZone: ZonePropModule = {
   id: 'understory',
   matches: mapId => mapId === 'understory',
   build(ctx) {
+    standBlocks(ctx)
     const { w, h } = ctx.def.cell!
     const nx = ctx.cols / w
     const ny = ctx.rows / h

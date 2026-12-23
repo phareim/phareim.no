@@ -5,6 +5,7 @@
  *
  * Whatever stands, stands on tiles nobody can walk on, and opens round the hero when he goes behind it.
  */
+import { standBlocks } from './blocks'
 import { UNPRINTED } from '../forest'
 import { buildRoom } from './pw/bindery'
 import { Cards } from './pw/cards'
@@ -47,6 +48,7 @@ export const paperwoodZone: ZonePropModule = {
   id: 'paperwood',
   matches: mapId => mapId === 'paperwood' || mapId === 'bindery',
   build(ctx) {
+    standBlocks(ctx)
     if (ctx.mapId === 'bindery') buildBindery(ctx)
     else buildWood(ctx)
   },
