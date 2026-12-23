@@ -1,6 +1,6 @@
 /** The other six (see `scenes.ts`): the levers, the armour, the cuttings, the post, the van. */
 import { sprite } from '../../../sheet'
-import { cutSheet, each, stand, suit } from './furniture'
+import { cutSheet, each, stand, suit, SUIT_H, SUIT_W } from './furniture'
 import { dither, hash, mix, noise, Pix } from './pix'
 import { bust, CREAM, INKY, person, pool, RIM, type RoomSet } from './set'
 
@@ -70,21 +70,20 @@ export function armoury(set: RoomSet) {
   const { stage, glow, spark } = set.room
   set.glowWall({ h: 80, k: 0.95 })
   // Three rows of them, further and further back, and the racks between.
-  const row = (dim: number, y: number, step: number, off: number, foot: number, eyes: boolean) => {
+  const row = (dim: number, y: number, step: number, off: number, foot: number, was: boolean) => {
     const p = new Pix(W, 80)
     p.r(mix('#2c2848', INKY, dim), 0, foot, W, 80 - foot).r(mix(RIM, INKY, dim), 0, foot, W, 1)
     for (let i = 0; i * step + off < W; i++) {
-      const s = new Pix(22, 36)
-      s.put(suit(i % 3), 0, 0).tint(INKY, dim)
-      if (eyes) s.r('#ffffff', 8, 9, 2, 1).r('#ffffff', 12, 9, 2, 1)
+      const s = new Pix(SUIT_W, SUIT_H)
+      s.put(suit((i * 2 + (i >> 2) + (y > 20 ? 1 : 0)) % 3, was), 0, 0).tint(INKY, dim)
       p.put(s, i * step + off, y)
     }
     return p
   }
-  set.hang(row(0.66, 6, 21, 4, 40, false), 1, { side: 'A' })
-  set.hang(row(0.66, 6, 21, 4, 40, true), 1, { side: 'B' })
-  set.hang(row(0.2, 38, 25, 6, 73, false), 2, { side: 'A' })
-  set.hang(row(0.2, 38, 25, 6, 73, true), 2, { side: 'B' })
+  set.hang(row(0.66, 0, 27, 0, 44, false), 1, { side: 'A' })
+  set.hang(row(0.66, 0, 27, 0, 44, true), 1, { side: 'B' })
+  set.hang(row(0.28, 29, 31, 4, 74, false), 2, { side: 'A' })
+  set.hang(row(0.28, 29, 31, 4, 74, true), 2, { side: 'B' })
   // A rack of pikes to either side.
   for (const x of [0.4, 14.2]) {
     const q = new Pix(26, 60)

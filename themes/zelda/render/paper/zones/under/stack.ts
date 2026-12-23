@@ -5,7 +5,8 @@
  * lowest sheet.
  */
 import * as THREE from 'three'
-import { hash, mix, noise, rgb } from './pix'
+import { glyphRows } from '../../../../../base/pixel/font'
+import { hash, mix, noise, rgb, type Rgb } from './pix'
 import { Geo, topMaterial, type RoomStage } from './stage'
 
 const R = 16
@@ -28,6 +29,51 @@ export interface StackRoom {
   tile(x: number, y: number): string
   glow: string
   spark: string
+  /** Written on the index card of the outermost sheet, where the map ends south of it. */
+  name: string
+}
+
+/** The near end of the stack, below the last row of rooms: how many sheets can be told apart there, and how thick, px. */
+const NEAR = { n: 10, thick: 9 }
+/**
+ * The stack's own front, where the map ends at the player's feet: the wall's top is a tile deep, and then the block of
+ * paper goes down into the dark sheet by sheet, each with its cut edge in the room's ink, a step dimmer than the last.
+ * What a printer leaves outside the picture is on it: register marks, a bar of his four colours, and the index card,
+ * with the room's name in pencil. Nothing here is bright: on a phone it lies under the thumbs.
+ */
+function front(room: StackRoom, x: number, d: number): Rgb | null {
+  if (d < 0) return null
+  const waver = (k: number) => (noise(x, k * 50, 19, 60 + k) - 0.5) * 7 + (noise(x, k * 50, 5, 80 + k) - 0.5) * 2
+  let k = 0
+  while (k < NEAR.n && d >= (k + 1) * NEAR.thick - k * 0.3 + waver(k)) k++
+  const from = k ? k * NEAR.thick - (k - 1) * 0.3 + waver(k - 1) : 0
+  const at = d - from
+  const down = (k + at / NEAR.thick) / NEAR.n
+  const dark = Math.min(1, 0.1 + down * 0.95)
+  const VOID = '#07050f'
+  if (k >= NEAR.n) return rgb(hash(x >> 1, Math.floor(d) >> 1, 90) > 0.994 ? mix(room.glow, VOID, 0.75) : VOID)
+  const w = x - room.ox * R
+  // The card, tucked in between the sheets.
+  const u = w - 72
+  const v = Math.floor(d) - 21
+  if (k > 1 && u >= 0 && u < 104 && v >= 0 && v < 22) {
+    const shade = mix('#b8a690', VOID, 0.42)
+    if (v === 0 || u === 0) return rgb(mix('#e8dcc4', VOID, 0.3))
+    if (v === 5 || v === 16) return rgb(mix(v === 5 ? '#c03a54' : '#5a78a8', shade, 0.45))
+    const ch = room.name[Math.floor((u - 6) / 6)]
+    if (ch && u >= 6 && v >= 7 && v < 14 && glyphRows(ch)[v - 7]?.[(u - 6) % 6] === '#') return rgb(mix('#2c2430', shade, hash(u, v, 5) * 0.4))
+    return rgb(hash(u, v, 6) > 0.9 ? mix(shade, VOID, 0.12) : shade)
+  }
+  if (k > 0 && k < 4 && at > 2 && at < 7) {
+    for (const cx of [30, 226]) if (Math.abs(Math.hypot(w - cx, at - 4.5) - 2) < 0.6 || (Math.floor(at) === 4 && Math.abs(w - cx) < 4)) return rgb(mix('#d8c8d0', VOID, 0.35 + dark * 0.4))
+    if (k === 1 && w >= 44 && w < 64) return rgb(mix(['#2fb8d8', '#d83a90', '#e0c040', '#1a1420'][Math.floor((w - 44) / 5)]!, VOID, 0.35))
+  }
+  if (at < 1) return rgb(mix(mix('#d8bcc0', room.glow, 0.45), VOID, dark))
+  if (at < 2) return rgb(mix('#0a0716', VOID, dark))
+  // Light leaks out from under some of them.
+  if (at > NEAR.thick - 2.6 && noise(x + k * 41, k * 23, 30, 12) > 0.4) return rgb(mix(noise(x, k * 9, 36, 33) > 0.66 ? room.spark : room.glow, VOID, Math.min(1, dark + 0.18 + (NEAR.thick - at) * 0.06)))
+  const body = mix(mix(CARD[Math.min(3, k >> 1)]!, room.glow, 0.05), VOID, dark * 0.9)
+  return rgb(hash(x >> 1, Math.floor(d), 71 + k) > 0.93 ? mix(body, '#c9b0c0', 0.12 * (1 - down)) : body)
 }
 
 const isWall = (t: string) => t === '#' || t === '%' || t === '^'
@@ -127,7 +173,7 @@ export function buildStack(stage: RoomStage, room: StackRoom, edges: THREE.Shade
         ink = grain > 0.93 ? 4 : grain < 0.05 ? 5 : 3
       }
     }
-    const c = INKS[k]![ink]!
+    const c = front(room, X, Y - rows * R) ?? INKS[k]![ink]!
     const o = ((H - 1 - j) * W + i) * 4
     bytes[o] = c[0]
     bytes[o + 1] = c[1]

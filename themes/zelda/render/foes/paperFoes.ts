@@ -611,7 +611,7 @@ export const hiss: FoePic = {
   },
   light(e) {
     const a = (e.ai.a as number | undefined) ?? 0
-    const cold = { x: e.x, y: e.y - 0.5, r: 1.6, color: '#cfc6ff', a: mode(e) === 'tell' ? 0.7 : 0.4 }
+    const cold = { x: e.x, y: e.y - 0.5, r: 2.4, color: '#cfc6ff', a: mode(e) === 'tell' ? 0.95 : 0.8 }
     return [cold, { x: e.x - Math.cos(a) * 0.45, y: e.y - Math.sin(a) * 0.45 - 0.4, r: 0.8, color: '#ffd23f', a: 0.4 }]
   },
 }

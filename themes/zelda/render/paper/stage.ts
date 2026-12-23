@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three'
 import { lookOf } from '../looks/index'
+import type { Look } from '../looks/base'
 import type { MapKind, ViewSide } from '../../types'
 import { TILE } from '../../types'
 import { nightOf, type DayLook } from '../daylight'
@@ -108,6 +109,7 @@ export interface PaperStage {
     mapRows: number,
     tiltDeg?: number,
     heroFocus?: { x: number; y: number },
+    look?: Look['stage'],
   ): { focusX: number; focusZ: number }
   /** Sync key theatre light, Side A/B CRT mood, shadow frustum, stop-motion clock, and pooled point lights. */
   updateLighting(input: PaperLightingInput): void
@@ -337,6 +339,7 @@ export function createPaperStage(): PaperStage {
     mapRows: number,
     tiltDeg = 50,
     heroFocus?: { x: number; y: number },
+    look?: Look['stage'],
   ): { focusX: number; focusZ: number } {
     const ek = smoothstep01(k)
     const clampedTilt = Math.max(30, Math.min(72, tiltDeg))
@@ -374,6 +377,9 @@ export function createPaperStage(): PaperStage {
       ? (mapKind === 'overworld' ? 0.94 : 0.98)
       : (viewTilesH <= 10.2 ? 0.94 : 0.96)
     paperDist = Math.max(6, Math.min(paperDist, classicDist * maxDistScale))
+    // (A phone's rooms are tall enough to show their walls already.)
+    const into = look && !isPortrait ? look : null
+    if (into) paperDist *= into.far
     const dist = lerp(classicDist, paperDist, ek)
 
     // 3. Measure actual zoomed ground half-spans at k = 1 so camera clamping and north-horizon tilt
@@ -405,6 +411,11 @@ export function createPaperStage(): PaperStage {
       paperFocusX = Math.max(minX, Math.min(maxX, heroFocus.x))
     }
 
+    if (into && heroFocus) {
+      const south = smoothstep01((heroFocus.y - focusTileY + 4) / 8)
+      paperFocusY -= lerp(into.north[0], into.north[1], south)
+    }
+
     const resolvedX = lerp(focusTileX, paperFocusX, ek)
     const resolvedZ = lerp(focusTileY, paperFocusY, ek)
     focus.x = resolvedX
@@ -418,7 +429,7 @@ export function createPaperStage(): PaperStage {
     const targetPitchDeg =
       mapKind === 'overworld'
         ? Math.max(32, clampedTilt - horizonRelax * northHorizon)
-        : Math.min(72, clampedTilt + 3)
+        : Math.min(72, clampedTilt + 3) - (into?.low ?? 0)
     // At k = 0 pitch to 88.5° (near straight top-down looking north, zero gimbal lock).
     const pitchDeg = lerp(88.5, targetPitchDeg, ek)
     const pitchRad = (pitchDeg * Math.PI) / 180

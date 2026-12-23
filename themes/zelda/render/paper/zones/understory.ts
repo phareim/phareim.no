@@ -46,7 +46,7 @@ export const understoryZone: ZonePropModule = {
       const oz = Math.floor(i / nx) * h
       const [glow, spark] = ROOM_INKS[i]!
       const stage = new RoomStage(ox, oz, glow)
-      buildStack(stage, { ox, oz, w, h, cols: ctx.cols, rows: ctx.rows, tile: (x, y) => at(s, x, y), glow, spark }, edges)
+      buildStack(stage, { ox, oz, w, h, cols: ctx.cols, rows: ctx.rows, tile: (x, y) => at(s, x, y), glow, spark, name: ctx.def.cells?.[`${i % nx},${Math.floor(i / nx)}`]?.name ?? '' }, edges)
       const rest = () => furnish(i, { stage, w, h, glow, spark, tile: (x, y) => at(s, x + ox, y + oz), flag: f => !!s.flags[f] })
       root.add(stage.base, stage.set)
       return { stage, key, pop: 0, up: false, rest }

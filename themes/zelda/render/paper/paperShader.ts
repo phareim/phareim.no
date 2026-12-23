@@ -58,6 +58,8 @@ export const PAPER_UNIFORMS = {
   uSideBMix: { value: 0 },
   /** Decaying 0..1 CRT degauss pulse on Side A <-> Side B flip (0 when reducedMotion). */
   uDegauss: { value: 0 },
+  /** Where the hero stands, tiles: a figure with `peep` that stands in front of him gives way round him. */
+  uHero: { value: new THREE.Vector2(-99, -99) },
 }
 
 export interface PaperClockOptions {
@@ -324,6 +326,8 @@ export interface PaperStandeeOptions {
   wobble?: number
   /** Extra emissive boost for glowing screens / flames / neon signs (default 1.15). */
   emissiveBoost?: number
+  /** So tall that it opens round the hero when he stands behind it. */
+  peep?: boolean
   side?: THREE.Side
 }
 
@@ -363,6 +367,7 @@ interface PaperLocalUniforms {
   uLocalWobble: { value: number }
   uIsStandee: { value: number }
   uEmissiveBoost: { value: number }
+  uPeep: { value: number }
 }
 
 const VERT_HEADER_PATCH = /* glsl */ `
@@ -418,6 +423,16 @@ uniform vec3 uPaperFloor;
 uniform float uEmissiveBoost;
 uniform float uSideBMix;
 uniform float uDegauss;
+#ifdef USE_ALPHATEST
+uniform float uPeep;
+uniform vec2 uHero;
+float paperBayer( vec2 p ) {
+  vec2 q = floor( mod( p, 4.0 ) );
+  vec2 h = floor( q / 2.0 );
+  vec2 l = mod( q, 2.0 );
+  return ( mod( l.x * 2.0 + l.y * 3.0, 4.0 ) * 4.0 + mod( h.x * 2.0 + h.y * 3.0, 4.0 ) + 0.5 ) / 16.0;
+}
+#endif
 varying vec3 vPaperWorldPos;
 varying vec3 vPaperWorldNormal;
 `
@@ -510,9 +525,25 @@ const FRAG_FINISH_PATCH = /* glsl */ `
 #include <opaque_fragment>
 `
 
+/**
+ * A figure so tall that the hero is lost behind it opens round him: a hole with a checkered edge, on the eye's line to
+ * where he stands (about 0.6 of a tile up), only while he is the further off of the two. Only cut-out figures have it:
+ * a `discard` in every sheet of the ground would cost a phone its early depth test.
+ */
+const FRAG_PEEP_PATCH = /* glsl */ `
+#include <alphatest_fragment>
+#ifdef USE_ALPHATEST
+if ( uPeep > 0.5 && uHero.y < vPaperWorldPos.z + vPaperWorldPos.y * 0.21 - 0.05 ) {
+  vec2 pPeep = vec2( vPaperWorldPos.x, ( vPaperWorldPos.z - vPaperWorldPos.y * 0.75 ) + 0.5 ) - uHero;
+  pPeep.y *= 0.82;
+  if ( smoothstep( 0.78, 1.24, length( pPeep ) ) < paperBayer( floor( vPaperWorldPos.xy * 16.0 ) ) ) discard;
+}
+#endif
+`
+
 function applyPaperShader(mat: THREE.MeshLambertMaterial, local: PaperLocalUniforms): void {
   mat.userData.paperUniforms = local
-  mat.customProgramCacheKey = () => 'paper-lambert-v3'
+  mat.customProgramCacheKey = () => 'paper-lambert-v4'
   getPaperFibreTexture()
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uPaperFibreTex = sharedFibreUniform
@@ -532,6 +563,8 @@ function applyPaperShader(mat: THREE.MeshLambertMaterial, local: PaperLocalUnifo
     shader.uniforms.uLocalWobble = local.uLocalWobble
     shader.uniforms.uIsStandee = local.uIsStandee
     shader.uniforms.uEmissiveBoost = local.uEmissiveBoost
+    shader.uniforms.uPeep = local.uPeep
+    shader.uniforms.uHero = PAPER_UNIFORMS.uHero
 
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', VERT_HEADER_PATCH)
@@ -540,6 +573,7 @@ function applyPaperShader(mat: THREE.MeshLambertMaterial, local: PaperLocalUnifo
 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', FRAG_HEADER_PATCH)
+      .replace('#include <alphatest_fragment>', FRAG_PEEP_PATCH)
       .replace('#include <lights_lambert_pars_fragment>', FRAG_LAMBERT_STEPPED)
       .replace('#include <opaque_fragment>', FRAG_FINISH_PATCH)
   }
@@ -582,6 +616,7 @@ export function createPaperSurfaceMaterial(options: PaperSurfaceOptions = {}): T
     uLocalWobble: { value: options.wobble ?? 0.0 },
     uIsStandee: { value: 0.0 },
     uEmissiveBoost: { value: options.emissiveBoost ?? 1.0 },
+    uPeep: { value: 0.0 },
   })
   return mat
 }
@@ -629,6 +664,7 @@ export function createPaperStandeeMaterial(options: PaperStandeeOptions): THREE.
     uLocalWobble: { value: options.wobble ?? 1.0 },
     uIsStandee: { value: 1.0 },
     uEmissiveBoost: { value: options.emissiveBoost ?? 1.15 },
+    uPeep: { value: options.peep ? 1.0 : 0.0 },
   })
   return mat
 }

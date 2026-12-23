@@ -268,7 +268,7 @@ export function iron(g: G, x: number, y: number, sword: boolean) {
 
 export const overdub: FoePic = {
   prefix: 'overdubFight',
-  tall: 48,
+  tall: 58,
   holds: (e, s) => e.ai.mode === 'last' || e.ai.mode === 'record' || !!s.dialog,
   tells: true,
   light(e) {

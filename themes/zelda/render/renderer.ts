@@ -70,6 +70,8 @@ const GHOST_LIGHT = '#7dffb8'
 const TOUGH_PINK = '#ff2fa0'
 const TOUGH_GOLD = '#ffd23f'
 const TOUGH_RIM = '#0b0616'
+/** A boss's bar comes no higher than this in the view, px: the hearts and the counts are over it. */
+const BAR_TOP = 36
 const TOUGH_LOST = '#3b2466'
 
 /** How a view stands the figures the bars hang over: `lift`, the ground's height under a foot point, in tiles. */
@@ -1334,15 +1336,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       else if (toughOpen(e)) lights.push({ x: e.x, y: e.y - 0.4, r: 1.4, color: TOUGH_GOLD, a: 0.8 })
     }
     const phased = (e.kind === 'wraith' && e.ai.mode === 'phase') || (e.kind === 'glitch' && e.ai.mode === 'blink')
-    // One so big that the hero is lost behind it is seen through while he is there.
-    const h = s.hero
-    const veils = (pic?.tall ?? 0) > 40 && !s.finale && Math.abs(h.x - e.x) < (pic!.wide ?? 1) && h.y < e.y + e.r && h.y > e.y - 2.6
-    if (phased || veils) g.globalAlpha = phased ? 0.45 : 0.6
+    // (One so big that the hero is lost behind it opens round him: `paper/standees.ts` `PEEP_H`.)
+    if (phased) g.globalAlpha = 0.45
     if (kit) pic!.under?.(g, e, x, feet, kit)
     if (kit && pic!.draw) pic!.draw(g, e, x + shiver(e), feet, { ...kit, flash: flashing(e) })
     else put(g, name, x + shiver(e), feet, flip, flashing(e), sx, sy)
     if (kit) pic!.over?.(g, e, x, feet, kit)
-    if (phased || veils) g.globalAlpha = 1
+    if (phased) g.globalAlpha = 1
     if (e.kind === 'eye') {
       const a = e.ai.ang as number ?? 0
       const hot = e.ai.tell > 0 || e.ai.mode === 'aim'
@@ -1427,7 +1427,12 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const at = place(e.x, foot, view.lift?.(e.x, foot - 0.01) ?? 0)
       const sideFp = def.kind === 'side' ? sideFolkPic(name, flip) : null
       const topH = sideFp ? Math.round(sideFp.ay / 2) : Math.round(figureTop(name))
-      const head = Math.round(at.y) - topH - standsAbove(e)
+      // (A picture of its own has its own height: its rows are only its likeness in the book. A boss's bar never leaves
+      // the view nor goes in under the hearts: its gold is the sign that it is open.)
+      const tall = foePic(e.kind)?.tall ?? 0
+      // (Upright cards lean back to the eye: a fifth more of them is seen than of a pole of that height.)
+      const top = tall > topH ? place(e.x, foot, (tall / T) * 1.2).y : at.y - topH
+      const head = Math.max(big ? BAR_TOP : -99, Math.round(top) - standsAbove(e))
       // Stunned: its stars turn in the gap between its head and the bar.
       const dazed = ((e.kind === 'knight' || e.kind === 'llama') && e.ai.mode === 'dazed') || (e.kind === 'mistral' && e.ai.mode === 'down')
       if (e.stun > 0 || dazed) drawStars(g, at.x, head - 1)
@@ -1455,7 +1460,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (e.kind === 'king') return (e.ai.mode === 'down' ? 0 : 8) - 8
     if ((e.kind === 'mistral' || e.kind === 'gemini') && e.ai.mode !== 'down') return 7
     const pic = foePic(e.kind)
-    return (pic?.tall ?? 0) + ((typeof pic?.flies === 'function' ? pic.flies(e) : pic?.flies) ? 7 : 0)
+    return ((typeof pic?.flies === 'function' ? pic.flies(e) : pic?.flies) ? 7 : 0)
   }
 
   /** White while struck: solid for the first 60 ms (a hit held in hitstop always shows it), then flickering out. */

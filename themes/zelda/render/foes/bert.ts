@@ -396,6 +396,6 @@ export const bert: FoePic = {
     if (m === 'bite') return { x: e.x, y: e.y - 0.8, r: 2, color: '#ff2fa0', a: 0.7 }
     return { x: e.x, y: e.y - 0.9, r: m === 'struck' ? 2.4 : 2, color: m === 'struck' ? '#fff1b0' : '#e6dcff', a: 0.6 }
   },
-  tall: 5,
+  tall: 28,
   holds: (_e, s) => !!s.dialog,
 }

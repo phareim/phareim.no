@@ -64,7 +64,6 @@ export const whisper: FoePic = {
   prefix: 'whisper',
   tall: 62,
   holds: (_e, s) => !!s.dialog,
-  wide: 2.3,
   tells: true,
   light(e) {
     const { mode } = e.ai
