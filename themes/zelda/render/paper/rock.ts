@@ -21,16 +21,19 @@ const REACH = 3
 const CUT = '#f0dcc8'
 const CUT_NORTH = '#a08a9c'
 const LINE = '#150d2a'
-/** Body, a step lighter, a step darker: bare rock for the lowest sheet, moss on those above. */
+/**
+ * Body, a step lighter, a step darker: bare rock for the lowest sheet, moss on those above. Each sheet is lighter than
+ * the one under it and all are lighter than the grass: a wall as dark as the ground reads as a trench.
+ */
 const TONES: ReadonlyArray<readonly [string, string, string]> = [
-  ['#4a3d74', '#5d4e8c', '#3b3062'],
-  ['#2f4470', '#3f6384', '#27365f'],
-  ['#2b4d72', '#3f7288', '#263e64'],
-  ['#2a566f', '#47848c', '#26466a'],
-  ['#2d6070', '#549690', '#284e6c'],
+  ['#5a4a88', '#6f5ea0', '#463a72'],
+  ['#3d7480', '#5a9a94', '#336272'],
+  ['#468388', '#66a99c', '#3a7079'],
+  ['#4f9190', '#74b8a4', '#437e82'],
+  ['#589f98', '#82c6ac', '#4b8b8a'],
 ]
 const SHADE = '#1e1740'
-const TUFT = '#6fc0b4'
+const TUFT = '#9fe0c0'
 
 const FACE_W = 128
 const CELL = PX + 2
