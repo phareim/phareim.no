@@ -1,0 +1,220 @@
+// What the old places say of the Paperwood (docs/worlds/paperwood.md, "The old places answer"), with the real talk code. The
+// promise: whatever order the wood and the old quests are taken in, nobody forgets a gift or a step of a quest. Then
+// what the wood leaves in the old maps: three decks, the watch on Mossa's table, Alma at the door, and Luna, who will not
+// go down.
+import { describe, it, before } from 'node:test'
+import assert from 'node:assert/strict'
+import { load } from './zelda-load.mjs'
+import { walker } from './zelda-walk.mjs'
+
+let Z, P
+before(async () => { Z = await load(); P = walker(Z) })
+
+const inp = (o = {}) => ({ move: { x: 0, y: 0 }, a: false, aPress: false, bPress: false, cycle: false, autoFace: false, ...o })
+const shrooms = ['took:ww.shroom1', 'took:ww.shroom2', 'took:ww.shroom3']
+const wood = ['item:trackBoots', 'item:trackVoice', 'pw.done']
+
+/**
+ * Who has something to give or to pass on, what may have happened before the hero comes by (each line one happening,
+ * in any order among them and between any two talks), and what must have come of it once its needs are met.
+ */
+const PEOPLE = {
+  'mossa': {
+    happen: [['pw.leader.seen'], ...wood.map(f => [f]), shrooms, ['item:prism']],
+    due: [[[], 'got:mossa:waffle'], [shrooms, 'got:mossa:heartPiece'], [['pw.done'], 'pw.home']],
+  },
+  'troll': {
+    happen: [['item:hat'], ['q.bridge.met'], ['pw.done'], ['pw.alma.met'], ['bridge.down'], ['deck.troll']],
+    due: [[['item:hat'], 'got:troll:bigBag'], [['q.bridge.met'], 'q.bridge.word']],
+  },
+  'dusty': {
+    happen: [['item:tube'], ['item:trackBoots'], ['pw.done'], ['gateShut']],
+    due: [[['item:tube'], 'got:dusty:heartPiece']],
+  },
+  'keeper': {
+    happen: [['item:sword'], ['deck.leader'], ['pw.done'], ['item:prism'], ['luna'], ['boss']],
+    due: [[['item:sword'], 'got:keeper:artHop']],
+  },
+  'luna': {
+    happen: [['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home']],
+    due: [[['item:waffle'], 'luna.fed']],
+  },
+  'owl': { happen: [['deck.grove'], ['pw.done']], due: [] },
+  'ghost': { happen: [['item:sword', 'item:bombBag'], ['pw.done'], ['luna']], due: [] },
+  'q.act.busker': { happen: [['deck.whisper'], ['deck.leader'], ['deck.label'], ['deck.window'], ['item:trackEngine'], ['pw.done']], due: [] },
+  'q.map.kid': { happen: [['pw.done']], due: [] },
+}
+
+const entOf = id => Object.values(Z.WORLD.maps).flatMap(m => Object.values(m.marks)).find(m => m.ent.t === 'npc' && m.ent.id === id && !m.ent.id.includes('/')).ent
+
+/** A game with the hero standing at somebody's side, turned to them. `flags`: what has happened. */
+function beside(id, flags = []) {
+  const s = Z.createGame(Z.WORLD, { seed: 5, at: { map: 'overworld', entry: 'start' } })
+  for (const f of flags) s.flags[f] = true
+  const [map, def] = Object.entries(Z.WORLD.maps).find(([, m]) => Object.values(m.marks).some(k => k.ent.t === 'npc' && k.ent.id === id))
+  Z.enterMap(Z.WORLD, s, map, Object.keys(Z.mapInfo(Z.WORLD, map).entries)[0], [])
+  Object.assign(s, { mode: 'play', dialog: null })
+  s.map.enemies = []
+  const n = s.map.npcs.find(q => q.id === id)
+  assert.ok(n, `${id} is in ${def.name}`)
+  const [dx, dy, dir] = [[0, 1, 'up'], [1, 0, 'left'], [-1, 0, 'right'], [0, -1, 'down']].find(([x, y]) => !Z.solidTile(Z.WORLD, s.map, Math.floor(n.x + x), Math.floor(n.y + y), 'hero'))
+  Object.assign(s.hero, { x: n.x + dx * 0.9, y: n.y + dy * 0.9, dir, auto: null })
+  return s
+}
+
+describe('the promise', () => {
+  it('nothing old is lost, whatever order it is all taken in', () => {
+    let states = 0
+    for (const [id, { happen, due }] of Object.entries(PEOPLE)) {
+      const s = beside(id)
+      const here = { x: s.hero.x, y: s.hero.y, dir: s.hero.dir }
+      const n = s.map.npcs.find(q => q.id === id)
+      const stand = { x: n.x, y: n.y }
+      const start = structuredClone(s.inv)
+      const inv0 = { ...start, sword: false }
+      /** One press of A beside them with these flags: what is set after it, and what was said. */
+      const talk = (flags) => {
+        s.flags = Object.fromEntries(flags.map(f => [f, true]))
+        s.inv = { ...structuredClone(inv0), sword: flags.includes('item:sword'), bombBag: flags.includes('item:bombBag'), prism: flags.includes('item:prism') }
+        s.mode = 'play'
+        s.dialog = null
+        s.luna = null
+        // (Luna goes along once she is fed: put her back at her fort for the next question.)
+        if (!s.map.npcs.includes(n)) s.map.npcs.push(n)
+        Object.assign(n, stand)
+        Object.assign(s.hero, here, { act: 'idle', auto: null, talkRest: 0 })
+        s.map.enemies = []
+        Z.stepGame(Z.WORLD, s, 1 / 60, inp({ aPress: true, a: true }))
+        assert.equal(s.mode, 'dialog', `${id} says something with ${flags.join(' ') || 'nothing'}`)
+        const said = s.dialog.lines.join('|')
+        P.settle(s)
+        return { said, flags: Object.keys(s.flags).filter(f => s.flags[f] === true).sort() }
+      }
+      const seen = new Map()
+      const heard = new Set()
+      const queue = [[]]
+      const key = f => f.join(' ')
+      const next = (flags) => {
+        const k = key(flags)
+        if (!seen.has(k)) {
+          const r = talk(flags)
+          heard.add(r.said)
+          seen.set(k, r.flags)
+          queue.push(flags)
+        }
+        return seen.get(k)
+      }
+      next([])
+      while (queue.length) {
+        const flags = queue.shift()
+        // A talk, or something happens.
+        next(next(flags))
+        for (const what of happen) next([...new Set([...flags, ...what])].sort())
+        // Whoever comes by often enough from here has everything their happenings have earned.
+        let at = flags
+        for (let i = 0; i < 12; i++) at = next(at)
+        for (const [needs, gift] of due) {
+          if (needs.every(f => flags.includes(f))) assert.ok(at.includes(gift), `${id}: ${gift} never comes, from: ${key(flags)}`)
+        }
+      }
+      states += seen.size
+      // And nobody has a line of the wood that no order brings out.
+      for (const b of entOf(id).talk) {
+        const w = b.when ? JSON.stringify(b.when) : ''
+        if (/pw\.|deck\.|said\.|track|bridge|under\./.test(w)) assert.ok(heard.has(b.lines.join('|')), `${id} is never heard to say: ${b.lines[0]}`)
+      }
+    }
+    assert.ok(states > 500, `${states} states`)
+  })
+})
+
+describe('what the wood leaves in the old places', () => {
+  it('the QUEST line speaks of the wood in the wood, and after the quest; never once it is quiet', () => {
+    const s = Z.createGame(Z.WORLD, { seed: 5 })
+    Object.assign(s.inv, { sword: true, bombBag: true })
+    const quest = Z.objective(s)
+    Z.enterMap(Z.WORLD, s, 'paperwood', 'heads', [])
+    const said = new Set()
+    for (const f of ['', 'item:pencil', 'item:trackBoots', 'item:trackEngine', 'item:trackSteel', 'item:trackVoice', 'under.machine']) {
+      if (f) s.flags[f] = true
+      said.add(Z.objective(s))
+      assert.ok(Z.objective(s).length <= Z.QUEST_ROOM, Z.objective(s))
+    }
+    assert.equal(said.size, 7, 'each step has a line of its own')
+    assert.ok(!said.has(quest))
+    s.flags['pw.done'] = true
+    assert.ok(quest.startsWith(Z.objective(s)), 'back to the quest as it was')
+    assert.equal(Z.questHint(Z.QUEST_STEPS, true), 'THE PAPERWOOD IS QUIET NOW. THE SUN SETS WHEN IT LIKES.')
+  })
+
+  it('three decks stand where nobody has to walk, and play the hiring of the crew on Side B', () => {
+    for (const [map, id, first] of [['overworld', 'whisper', 'BO: SO YOU WANT A VAN.'], ['wildwood', 'grove', 'ALMA: THEY SAY YOU KNOW THE WAY TO HIS HOUSE.'], ['wildwood', 'troll', 'TROLL: TOLL.']]) {
+      const info = Z.mapInfo(Z.WORLD, map)
+      const mark = info.marks.find(m => m.ent.t === 'deck' && m.ent.id === id)
+      const s = Z.createGame(Z.WORLD, { seed: 5, at: { map: 'overworld', entry: 'start' } })
+      s.flags['item:sword'] = s.inv.sword = true
+      Z.enterMap(Z.WORLD, s, map, Object.keys(info.entries)[0], [])
+      const go = (view) => {
+        Z.setViewRule(s, view)
+        Object.assign(s, { mode: 'play', dialog: null })
+        s.map.enemies = []
+        Object.assign(s.hero, { x: mark.x + 0.5, y: mark.y + 1.4, dir: 'up', auto: null, talkRest: 0 })
+        Z.stepGame(Z.WORLD, s, 1 / 60, inp({ aPress: true, a: true }))
+        const said = s.dialog?.lines ?? []
+        P.settle(s)
+        return said
+      }
+      assert.equal(go('flat')[0], mark.ent.a[0], id)
+      assert.ok(!s.flags[`deck.${id}`], `${id} is not heard on Side A`)
+      assert.equal(go('iso')[0], first)
+      assert.equal(s.flags[`deck.${id}`], true)
+      // It takes no way from anybody: what was joined round it is joined still.
+      const free = (x, y) => !Z.solidTile(Z.WORLD, s.map, x, y, 'hero')
+      const ring = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]].map(([x, y]) => free(mark.x + x, mark.y + y))
+      const parts = ring.filter((v, i) => v && !ring[(i + 7) % 8]).length
+      assert.ok(parts <= 1, `${id} stands in a way through`)
+    }
+  })
+
+  it('Mossa gives the watch when her sister is home, and Alma stands at the door from then on', () => {
+    const before = beside('mossa', ['item:sword'])
+    Z.enterMap(Z.WORLD, before, 'wildwood', 'mossa', [])
+    assert.ok(!before.map.npcs.some(n => n.id === 'alma'), 'nobody at the door before')
+    const s = beside('mossa', ['item:sword', 'pw.done', 'got:mossa:waffle', 'got:mossa:heartPiece'])
+    const watch = Z.mapInfo(Z.WORLD, 'mossa').marks.find(m => m.ent.id === 'mossa.watch')
+    const pieces = s.inv.pieces
+    P.pressA(s)
+    assert.equal(s.flags['pw.home'], true)
+    P.walkTo(s, watch.x, watch.y + 1)
+    P.frames(s, 20, inp({ move: { x: 0, y: -1 } }))
+    P.settle(s)
+    assert.equal(s.flags['took:mossa.watch'], true, 'off the table, from its edge')
+    assert.equal(s.inv.pieces, pieces + 1)
+    Z.enterMap(Z.WORLD, s, 'wildwood', 'mossa', [])
+    P.talkTo(s, 'alma')
+    assert.equal(s.flags['pw.alma.met'], true)
+  })
+
+  it('Luna says it once at the hole in the wood, does not go down, and is there again when the hero is up', () => {
+    const s = Z.createGame(Z.WORLD, { seed: 5, at: { map: 'overworld', entry: 'start' } })
+    Object.assign(s.flags, { 'item:sword': true, luna: true, 'luna.fed': true, 'pw.tape.down': true, 'pw.heads.seen': true })
+    s.inv.sword = true
+    Z.enterMap(Z.WORLD, s, 'paperwood', 'heads', [])
+    Object.assign(s, { mode: 'play', dialog: null })
+    assert.ok(s.luna, 'she is along')
+    const hole = Z.mapInfo(Z.WORLD, 'paperwood').entries.spine
+    Object.assign(s.hero, { x: hole.x, y: hole.y - 0.4, auto: null })
+    s.map.enemies = []
+    Z.stepGame(Z.WORLD, s, 1 / 60, inp())
+    assert.equal(s.mode, 'dialog')
+    assert.match(s.dialog.lines[0], /^LUNA: YOU GO DOWN\./)
+    P.settle(s)
+    assert.equal(s.flags['said.luna.stays'], true)
+    P.frames(s, 30)
+    assert.equal(s.mode, 'play', 'once')
+    Z.enterMap(Z.WORLD, s, 'understory', 'spine', [])
+    assert.equal(s.luna, null, 'not under the wood')
+    Z.enterMap(Z.WORLD, s, 'paperwood', 'spine', [])
+    assert.ok(s.luna, 'by the hole, listening')
+  })
+})

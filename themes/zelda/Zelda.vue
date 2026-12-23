@@ -285,7 +285,7 @@ import { fetchSession } from './account'
 // (Never `world/index`: that is every dungeon on the home page. They come as a chunk, `dungeonLoad.ts`.)
 import { CORE as WORLD, worldStartingAt } from './world/core'
 import { DUNGEON_BITS } from './world/dungeon-bits'
-import { partsHeard } from './music'
+import { duskBlades, farHeard, partsHeard, songNow } from './music'
 import { bootPlan, doorAhead, holdStep, loadDungeons, newHold, withRetry } from './dungeonLoad'
 import { createRenderer, type FrameUI, type Renderer, type ViewFactory } from './render/renderer'
 import { ease, turnMove, viewSide } from './render/turn'
@@ -1736,13 +1736,28 @@ function playTrack(t: TrackId | null) {
 }
 
 let partsKey = ''
-/** The voices of the wood's song that are found (`music.ts`), told to the audio when they change. */
+let duelKey = ''
+/** The wood's song (`music.ts`): its voices that are found, what is far off behind them, the fight's in its place, and the practice at the cottage; told to the audio when they change. */
 function tuneParts() {
-  const on = partsHeard(WORLD, state)
-  const key = on.join()
-  if (key === partsKey || !audio) return
-  partsKey = key
-  audio.parts(on)
+  if (!audio) return
+  playTrack(songNow(state, track))
+  // (Nobody else's song has voices or blades in it.)
+  if (track === 'paperwood') {
+    const on = partsHeard(WORLD, state)
+    const far = farHeard(WORLD, state)
+    const key = `${on.join()}|${far.hiss},${far.blades},${far.pan}`
+    if (key !== partsKey) {
+      partsKey = key
+      audio.parts(on)
+      audio.far(far)
+    }
+  }
+  const duel = duskBlades(WORLD, state)
+  const key = duel ? `${duel.near},${duel.pan}` : ''
+  if (key !== duelKey) {
+    duelKey = key
+    audio.duel(duel)
+  }
 }
 
 /** Browsers keep audio asleep until a key or tap; the first one wakes it and starts the music. */
@@ -1919,7 +1934,11 @@ function handleEvents(events: GameEvent[]) {
       case 'wound': a?.sfx(e.taut ? 'wound' : 'tapeOut'); save = true; break
       case 'deck': a?.sfx('deck'); break
       case 'sound': a?.sfx(e.name); break
-      case 'finale': if (e.picture === null) { a?.jingle('fanfare'); save = true } break
+      // The ending: he goes in silence, and the march comes back with everybody in it as the shelves let go.
+      case 'finale':
+        playTrack(state.finale?.at === 0 ? null : 'paperwood')
+        if (e.picture === null) { a?.jingle('fanfare'); save = true }
+        break
       case 'collect': a?.sfx(e.kind === 'heart' ? 'heart' : e.kind === 'key' ? 'key' : 'coin'); break
       case 'chest': a?.sfx('chest'); break
       case 'itemGet':
@@ -1929,7 +1948,12 @@ function handleEvents(events: GameEvent[]) {
       case 'secret': a?.jingle('secret'); save = true; break
       case 'shoot': a?.sfx(e.kind === 'laser' ? 'laser' : 'pellet'); break
       case 'buy': if (!e.ok) a?.sfx('error'); break
-      case 'bossDown': a?.sfx('bossDie'); a?.jingle('fanfare'); save = true; break
+      // (No fanfare over the two who fall quietly: the one that listened, and the one whose ending is still to come.)
+      case 'bossDown':
+        a?.sfx('bossDie')
+        if (e.kind !== 'whisper' && e.kind !== 'overdub') a?.jingle('fanfare')
+        save = true
+        break
       case 'unlock': case 'gate': save = true; break
       case 'enter':
         save = true

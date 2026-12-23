@@ -8,7 +8,7 @@
  * Walk her back to where she joined (her fort) and she sits down there and
  * waits (flag `luna.home`); talking to her clears it and she follows again.
  */
-import type { Dir, GameState } from '../types'
+import type { Dir, GameState, World } from '../types'
 import { HERO_SPEED } from '../types'
 import type { Ctx } from './combat'
 import { TILE_INFO } from '../world/tiles'
@@ -22,9 +22,12 @@ const HOME_NEAR = 2.2
 /** …once he has been this far from it since she joined. */
 const HOME_AWAY = 3.5
 
-export function placeLuna(s: GameState) {
-  // (She does not climb: on a side map she is not along.)
-  if (!has(s, 'luna') || has(s, 'luna.home') || s.map.side) { s.luna = null; return }
+/** …and says what she has to say about a way down this close to it (`World.lunaStays`). */
+const STAY_NEAR = 2.6
+
+export function placeLuna(world: World, s: GameState) {
+  // (She does not climb: on a side map she is not along. Nor will she go where he who paid for the lab lives.)
+  if (!has(s, 'luna') || has(s, 'luna.home') || s.map.side || world.lunaStays?.maps.includes(s.map.id)) { s.luna = null; return }
   const h = s.hero
   // A step behind the hero if there is floor there, else right on his heels.
   const v = dirVec(h.dir)
@@ -46,6 +49,13 @@ export function stepLuna(c: Ctx, dt: number) {
     const d = Math.hypot(h.x - home.x - 0.5, h.y - home.y - 0.5)
     if (!L.armed) { if (d > HOME_AWAY) L.armed = true }
     else if (d < HOME_NEAR && !h.auto && !s.hook) { sitDown(c, home); return }
+  }
+  const stay = c.w.lunaStays
+  const way = stay && stay.at.map === s.map.id ? c.info.entries[stay.at.entry] : undefined
+  if (way && s.mode === 'play' && !h.auto && !s.hook && !h.air && !h.knock && Math.hypot(h.x - way.x, h.y - way.y) < STAY_NEAR && condMet(s, c.w, stay!.when, -1)) {
+    L.dir = toDir(way.x - L.x, way.y - L.y, L.dir) as Dir
+    openDialog(c, stay!.lines, 'luna', { set: [stay!.set] })
+    return
   }
   const last = L.trail[L.trail.length - 1]
   if (!last || Math.hypot(h.x - last.x, h.y - last.y) > 0.08) {

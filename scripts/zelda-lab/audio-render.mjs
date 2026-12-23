@@ -23,6 +23,10 @@
 // matches the plain 8-bit render, its middle the 16-bit one). Exit code 1
 // when a check fails.
 //
+// VOICES=drums,bass says which voices of a song that comes in pieces are heard
+// (the Paperwood's; without it, all four), and FAR=1 puts the hiss and the two
+// blades behind them, as in the wood (VOICES=none FAR=1: nothing but those).
+//
 // PARTS=1 also renders each part of the track alone (lead, counter, bass, pad,
 // arp, drums) in both flavours and prints how loud each chip plays it, before
 // the compressor: what the 16-bit gains in audio.ts (SPC_GAIN, SPC_PATCHES)
@@ -289,11 +293,18 @@ function draw(rows, secs) {
   return cv.toDataURL('image/png').split(',')[1]
 }
 
+/** The voices of a song in pieces, and what is far off, before the music starts. */
+function found(au) {
+  const v = ${JSON.stringify(process.env.VOICES ?? 'drums,bass,chords,melody')}
+  au.parts?.(v.split(',').filter(x => x && x !== 'none'))
+  au.far?.(${JSON.stringify(process.env.FAR ? { hiss: 1, blades: 1, pan: -0.4 } : { hiss: 0, blades: 0, pan: 0 })})
+}
+
 window.lab = {
   tracks: Object.keys(TRACKS),
   async track(id, secs) {
     const a = secs / 3, b = secs * 2 / 3
-    const start = fl => [0, au => { au.setFlavor(fl); au.music(id) }]
+    const start = fl => [0, au => { found(au); au.setFlavor(fl); au.music(id) }]
     const chip = await offline(secs, [start('8-bit')])
     const spc = await offline(secs, [start('16-bit')])
     const sw = await offline(secs, [start('8-bit'), [a, au => au.setFlavor('16-bit')], [b, au => au.setFlavor('8-bit')]])
@@ -348,21 +359,24 @@ window.lab = {
           if (part !== 'pad') sec.pad = false
         }
         if (!has) continue
-        TRACKS[id] = def
+        // (Under a name of its own: a track is compiled once.)
+        const solo = id + ':' + part
+        TRACKS[solo] = def
+        AUDIO.SPC_PATCHES[solo] = AUDIO.SPC_PATCHES[id]
         out[part] = {}
         for (const fl of ['8-bit', '16-bit']) {
-          const s = await offline(secs, [[0, au => { au.setFlavor(fl); au.music(id) }]])
+          const s = await offline(secs, [[0, au => { found(au); au.setFlavor(fl); au.music(solo) }]])
           // Before the compressor: a part alone hardly moves it, the whole mix does.
           out[part][fl] = measure(s.pre[0], s.pre[1], 1)
           if (fl === '16-bit') out[part].wav = wav(s[0], s[1])
         }
       }
-    } finally { TRACKS[id] = whole }
+    } finally { for (const k of Object.keys(TRACKS)) if (k.startsWith(id + ':')) { delete TRACKS[k]; delete AUDIO.SPC_PATCHES[k] } }
     return out
   },
   /** What the 16-bit echo leaves when the track stops at 6 s: per second of the tail, its level and how much of it sits around 3 kHz against under 1.2 kHz. */
   async tail(id) {
-    const s = await offline(10.5, [[0, au => { au.setFlavor('16-bit'); au.music(id) }], [6, au => au.music(null)]])
+    const s = await offline(10.5, [[0, au => { found(au); au.setFlavor('16-bit'); au.music(id) }], [6, au => au.music(null)]])
     const out = []
     for (let t = 6.9; t + 1 <= 10.5; t += 1) {
       const frames = spectra(Float32Array.from(s.pre[0].subarray(Math.floor(t * RATE), Math.floor((t + 1) * RATE)), (v, i) => (v + s.pre[1][Math.floor(t * RATE) + i]) / 2))
@@ -493,7 +507,8 @@ const SFX_NAMES = ['sword', 'spin', 'charge', 'hit', 'kill', 'clank', 'hurt', 's
   'shatter', 'lift', 'throw', 'coin', 'heart', 'key', 'chest', 'unlock', 'door', 'plate',
   'crystal', 'push', 'bombPlace', 'boom', 'disc', 'discHit', 'fall', 'pellet', 'laser',
   'reflect', 'warp', 'stairs', 'text', 'menu', 'select', 'error', 'bossRoar', 'bossHit',
-  'bossDie', 'lowHp', 'gate', 'hook', 'hookHit', 'pull', 'psi', 'glyph', 'lever', 'land', 'beam', 'gust', 'bark']
+  'bossDie', 'lowHp', 'gate', 'hook', 'hookHit', 'pull', 'psi', 'glyph', 'lever', 'land', 'beam', 'gust', 'bark',
+  'wind', 'wound', 'tapeOut', 'deck', 'crumple', 'fold', 'tapeRun', 'typing', 'mask', 'static', 'record', 'blades', 'shelves']
 
 const entryFile = join(out, '_audio-entry.js')
 const bundle = join(out, '_audio-bundle.js')

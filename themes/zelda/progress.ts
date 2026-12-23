@@ -78,9 +78,26 @@ export function questNext(inv: Inventory, flags: readonly string[], mapId: strin
   return order.find(i => !done[i]) ?? QUEST_STEPS
 }
 
-/** The hint for a `questNext` index; past the last, for a hero who has the prism. */
-export function questHint(next: number): string {
-  return STEPS[next]?.hint ?? 'THE SUN HAS SET. NORTH OF WHISPER WOODS THE TREES STILL RUSTLE: THE PAPERWOOD.'
+/** The hint for a `questNext` index; past the last, for a hero who has the prism. `quiet`: the Paperwood is done with (`pw.done`). */
+export function questHint(next: number, quiet = false): string {
+  return STEPS[next]?.hint ?? (quiet
+    ? 'THE PAPERWOOD IS QUIET NOW. THE SUN SETS WHEN IT LIKES.'
+    : 'THE SUN HAS SET. NORTH OF WHISPER WOODS THE TREES STILL RUSTLE: THE PAPERWOOD.')
+}
+
+/** The Paperwood and what lies under it. */
+const WOOD_MAPS = new Set(['paperwood', 'bindery', 'spine', 'understory'])
+const TRACK_FLAGS = ['item:trackBoots', 'item:trackEngine', 'item:trackSteel', 'item:trackVoice']
+
+/** What is left in the wood, for one who has walked into it; null once it is quiet. Where, never how, and none of it is asked of anybody: it is no milestone. */
+export function woodHint(flags: Readonly<Record<string, unknown>>): string | null {
+  if (flags['pw.done'] || !flags['seen:paperwood']) return null
+  if (flags['under.machine']) return "HE IS UP. HE HAS EXCELLENT MANNERS, AND SOMEBODY ELSE'S FACE."
+  if (!flags['item:pencil']) return 'SLACK TAPE EVERYWHERE, AND NOTHING TO WIND IT WITH. SOMEBODY DROPPED A PENCIL WHERE THE WRITING STOPS.'
+  const have = TRACK_FLAGS.filter(f => flags[f]).length
+  if (have === TRACK_FLAGS.length) return 'FOUR TAPES, FOUR PINS. THE MACHINE IS AT THE BOTTOM OF THE WOOD, AND SO IS HE.'
+  if (!flags['item:trackBoots']) return 'SOMETHING IS RUNNING ROUND THE TAKE-UP REEL. FIVE PAIRS OF IT.'
+  return `SOMEBODY CUT ONE NIGHT INTO FOUR. YOU HAVE ${['', 'ONE', 'TWO', 'THREE'][have]}. THE REST LIES UNDER THE WOOD.`
 }
 
 /**
@@ -175,12 +192,14 @@ export function reconcile(
 
 /**
  * The pause screen's QUEST line for a live game: the hint for the next step, and (blade in hand, the Paperwood not
- * walked into yet) where that lies, when both fit the box.
+ * walked into yet) where that lies, when both fit the box. In the wood, and once the quest is over, what is left in it.
  */
 export function objective(s: GameState): string {
   const flags = Object.keys(s.flags)
   const next = questNext(s.inv, flags, s.map.id)
-  const hint = questHint(next)
+  const wood = next >= QUEST_STEPS || WOOD_MAPS.has(s.map.id) ? woodHint(s.flags) : null
+  if (wood) return wood
+  const hint = questHint(next, s.flags['pw.done'] === true)
   const away = s.inv.sword && next < QUEST_STEPS && !s.flags['seen:paperwood']
   return away && hint.length + 1 + LANDS_HINT.length <= QUEST_ROOM ? `${hint} ${LANDS_HINT}` : hint
 }

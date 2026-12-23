@@ -1,7 +1,26 @@
 /** What Luna says when you turn to her while she follows you: a hint for where the quest stands. */
-import type { TalkBranch } from '../types'
+import type { TalkBranch, World } from '../types'
+
+const SPONSOR = 'LUNA: THE LAB HAD A SPONSOR. NOBODY EVER MET HIM. HE CAME BY RADIO, ELEVEN SECONDS AT A TIME.'
+/** What she knows of LORD OVERDUB, once each, whether she follows or sits in her fort (`wildwood.ts`). */
+export const LUNA_ONCE: Array<TalkBranch & { when: { flags: string[]; not: string[] } }> = [
+  { when: { flags: ['pw.done'], not: ['said.luna.done'] }, set: 'said.luna.done', lines: ['LUNA: HE LISTENED TO ME TOO, ONCE. HE SAID I WAS ALREADY FULL.'] },
+  {
+    when: { flags: ['under.landing.seen', 'gateShut'], not: ['pw.done', 'said.luna.sponsor'] }, set: 'said.luna.sponsor',
+    lines: [SPONSOR, 'LUNA: WE SHUT THE DOOR. BUT HE WAS NEVER BEHIND IT. HE ONLY PAID FOR IT.'],
+  },
+  { when: { flags: ['under.landing.seen'], not: ['pw.done', 'said.luna.sponsor'] }, set: 'said.luna.sponsor', lines: [SPONSOR, 'LUNA: HE PAID FOR THE DOOR.'] },
+]
+
+/** Under the Paperwood she does not go: she says so at the hole, once, and stands by it when the hero is up again. */
+export const LUNA_STAYS: NonNullable<World['lunaStays']> = {
+  maps: ['understory'], at: { map: 'paperwood', entry: 'spine' },
+  when: { flags: ['pw.tape.down'], not: ['pw.done', 'said.luna.stays'] }, set: 'said.luna.stays',
+  lines: ['LUNA: YOU GO DOWN. I KNOW THAT HUM. I WILL WAIT BY THE HOLE AND LISTEN.'],
+}
 
 export const LUNA_TALK: TalkBranch[] = [
+  ...LUNA_ONCE,
   {
     when: { notFlag: 'lab1.power' },
     lines: [

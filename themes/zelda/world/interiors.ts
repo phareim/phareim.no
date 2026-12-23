@@ -95,6 +95,12 @@ export const CAVE: MapDef = {
 // The Wildwood
 // ---------------------------------------------------------------------------
 
+/** Whom her waffle is for. */
+const THE_GIRL = [
+  'MOSSA: A GIRL LIVES IN THE BRAMBLES, PAST THE BOULDERS BY THE CAMP. SHE TAKES MY WAFFLES OFF THE WINDOWSILL.',
+  "MOSSA: SHE'S FRIGHTENED OF EVERYONE. TAKE HER THIS ONE, FROM ME.",
+]
+
 export const MOSSA: MapDef = {
   id: 'mossa',
   name: "MOSSA'S COTTAGE",
@@ -102,7 +108,7 @@ export const MOSSA: MapDef = {
   track: 'indoor',
   rows: [
     '############',
-    '#Y.nn.t.[[.#',
+    '#Y.n1.t.[[.#',
     '#..........#',
     '#.o...m..(.#',
     '#......ff..#',
@@ -117,31 +123,75 @@ export const MOSSA: MapDef = {
     m: {
       ent: {
         t: 'npc', id: 'mossa', look: 'mossa', dir: 'down',
+        // Her two gifts first, whatever else has happened (she comes home from the Paperwood with the rest of it still to
+        // give); then her sister; then the glowshrooms she asks for. What she says of the wood is said once each.
         talk: [
-          { when: { flag: 'got:mossa:heartPiece' }, lines: ['MOSSA: THE GLOWSHROOMS ARE SIMMERING. THE WHOLE HOUSE WILL GLOW FOR A WEEK.', 'MOSSA: YOU AND THAT GIRL COME BY FOR WAFFLES ANY TIME.'] },
           {
-            when: { flags: ['took:ww.shroom1', 'took:ww.shroom2', 'took:ww.shroom3'] },
-            lines: ['MOSSA: ALL THREE GLOWSHROOMS! OH, YOU DEAR.', 'MOSSA: HERE, SOMETHING I FOUND IN THE MOSS YEARS AGO. IT BEATS LIKE A HEART.'],
-            give: 'heartPiece',
-          },
-          {
-            when: { notFlag: 'got:mossa:waffle' },
-            lines: [
-              "MOSSA: OH! A VISITOR. YOU CUT THROUGH MY THICKET? WELL, IT GROWS BACK.",
-              'MOSSA: A GIRL LIVES IN THE BRAMBLES, PAST THE BOULDERS BY THE CAMP. SHE TAKES MY WAFFLES OFF THE WINDOWSILL.',
-              "MOSSA: SHE'S FRIGHTENED OF EVERYONE. TAKE HER THIS ONE, FROM ME.",
-            ],
+            when: { flags: ['pw.done'], not: ['got:mossa:waffle'] },
+            lines: ['MOSSA: YOU AGAIN. BY THE FRONT DOOR, THIS TIME. SIT.', ...THE_GIRL],
             give: 'waffle',
           },
           {
+            when: { notFlag: 'got:mossa:waffle' },
+            lines: ['MOSSA: OH! A VISITOR. YOU CUT THROUGH MY THICKET? WELL, IT GROWS BACK.', ...THE_GIRL],
+            give: 'waffle',
+          },
+          {
+            when: { flags: ['took:ww.shroom1', 'took:ww.shroom2', 'took:ww.shroom3'], not: ['got:mossa:heartPiece'] },
+            lines: ['MOSSA: ALL THREE GLOWSHROOMS! OH, YOU DEAR.', 'MOSSA: HERE, SOMETHING I FOUND IN THE MOSS YEARS AGO. IT BEATS LIKE A HEART.'],
+            give: 'heartPiece',
+          },
+          // (No `give`: the watch lies on the table, since two heart pieces of hers would share a flag.)
+          {
+            when: { flags: ['pw.done'], not: ['pw.home'] }, set: 'pw.home',
+            lines: [
+              "MOSSA: SHE'S TWENTY-FOUR, AND SHE'S TELLING ME HOW TO HOLD A SWORD.",
+              "MOSSA: I'VE HAD FORTY YEARS TO PRACTISE, DEAR. I LET HER WIN THE FIRST ONE.",
+              "MOSSA: THAT ON THE TABLE WAS FATHER'S. IT KEEPS TIME. YOU HAVE IT.",
+            ],
+          },
+          {
+            when: { flags: ['item:trackVoice'], not: ['pw.done', 'said.mossa.voice'] }, set: 'said.mossa.voice',
+            lines: [
+              "MOSSA: YOU'VE BEEN ALL THE WAY DOWN, THEN. SIT.",
+              'MOSSA: MY SISTER SAID, PRESS THE RED ONE. THEN BREAK THE TAB OFF, SO NOBODY CAN UNDO IT.',
+              'MOSSA: I DID AS I WAS TOLD. FOR ONCE.',
+              'MOSSA: THE NIGHT THE SUN STUCK, I TAPED UP THE HOLE. I MEANT TO CUT HIM OUT, AND LEAVE HER.',
+              'MOSSA: MY HANDS SHAKE. I MISSED BY ONE KING.',
+              'MOSSA: GO ON AHEAD. I HAVE TO FIND MY GOOD SHOES.',
+            ],
+          },
+          {
+            when: { flags: ['item:trackBoots'], not: ['item:trackVoice', 'pw.done', 'said.mossa.boots'] }, set: 'said.mossa.boots',
+            lines: [
+              'MOSSA: SO YOU FOUND THE BOOTS. THE QUICK PAIR IS ME, AT NINETEEN. I WAS UNBEARABLE.',
+              'MOSSA: I WAS THE THIEF, DEAR. WHERE DO YOU THINK I GOT THE WAFFLE IRON?',
+              'MOSSA: FIVE OF US WENT IN. ASK ME ANOTHER TIME HOW MANY CAME OUT.',
+            ],
+          },
+          // (From either end of the wood.)
+          ...['pw.leader.seen', 'pw.runout.seen'].map(seen => ({
+            when: { flags: [seen], not: ['item:trackBoots', 'item:trackVoice', 'pw.done', 'said.mossa.north'] }, set: 'said.mossa.north',
+            lines: ["MOSSA: YOU'VE BEEN UP NORTH. YOU HAVE PAPER CUTS. HAVE A WAFFLE.", "MOSSA: THERE'S NOTHING UP THERE, DEAR. ...DID YOU HEAR ANYBODY FIGHTING?"],
+          })),
+          {
+            when: { notFlag: 'got:mossa:heartPiece' },
             lines: [
               'MOSSA: THREE GLOWSHROOMS GREW WILD THIS YEAR AND I CAN\'T REACH A SINGLE ONE. MY KNEES, DEAR.',
               'MOSSA: ONE ON THE BEACH. ONE ON RADIO HILL, SHUT IN BY CRACKED ROCK. ONE PAST THE RAVINE, IN THE DEEP WOODS.',
               'MOSSA: BRING ME ALL THREE AND I\'LL GIVE YOU SOMETHING GOOD.',
             ],
           },
+          { when: { flags: ['pw.home', 'item:prism'] }, lines: ['MOSSA: EVERY DUSK, ELEVEN SECONDS. THEN WE EAT.'] },
+          { when: { flag: 'pw.home' }, lines: ["MOSSA: EVERY DUSK, SHE SAID. IT'S BEEN ONE LONG DUSK SINCE. MY ARM HURTS, DEAR."] },
+          { lines: ['MOSSA: THE GLOWSHROOMS ARE SIMMERING. THE WHOLE HOUSE WILL GLOW FOR A WEEK.', 'MOSSA: YOU AND THAT GIRL COME BY FOR WAFFLES ANY TIME.'] },
         ],
       },
+    },
+    // On her table, once she has said it is yours.
+    '1': {
+      tile: 'n',
+      ent: { t: 'item', id: 'mossa.watch', item: 'heartPiece', appear: { flag: 'pw.home' }, lines: ['(A POCKET WATCH. IT IS RUNNING. SO, WHEN YOU HOLD IT, IS SOMETHING ELSE.)'] },
     },
   },
 }
@@ -169,27 +219,34 @@ export const RADIO: MapDef = {
         t: 'npc', id: 'dusty', look: 'dusty', dir: 'down',
         talk: [
           {
-            when: { flags: ['got:dusty:heartPiece', 'gateShut'] },
-            lines: ['DUSTY: THE NUMBERS STATION STOPPED. JUST JAZZ AND WEATHER NOW. KIND OF MISS THE CREEPY VOICE.'],
-          },
-          {
-            when: { flag: 'got:dusty:heartPiece' },
-            lines: [
-              'DUSTY: CEREBRO IS ONLINE! I CAN HEAR THE WHOLE COAST. AND THE LAB\'S OLD NUMBERS STATION.',
-              'DUSTY: IT KEEPS SAYING ONE THING: THE LIGHTS WILL SPELL IT. THE VAULT WILL LISTEN.',
-              'DUSTY: LUNA SAYS THE LIGHTS ARE IN HER OLD ROOM, DOWN IN THE DEEP LAB. ROOM ELEVEN.',
-            ],
-          },
-          {
-            when: { item: 'tube' },
+            when: { flags: ['item:tube'], not: ['got:dusty:heartPiece'] },
             lines: ['DUSTY: IS THAT A 6L6 TUBE? FROM THE LAB? YOU ABSOLUTE LEGEND.', '(HE SLOTS IT IN. THE WHOLE TOWER HUMS.)', 'DUSTY: TAKE THIS. I WAS SAVING IT FOR A GIRLFRIEND IN CANADA. SHE\'S... REAL. PROBABLY.'],
             give: 'heartPiece',
           },
           {
+            when: { notFlag: 'got:dusty:heartPiece' },
             lines: [
               'DUSTY: WELCOME TO CEREBRO. BIGGEST RADIO ON THE COAST. CURRENTLY DEAD.',
               'DUSTY: I NEED A VACUUM TUBE. THE LAB HAS THEM. THE LAB ALSO HAS DRONES, SO, YOU KNOW. YOU GO.',
               'DUSTY: SOMEWHERE NEAR THE MAIN BREAKER, I BET. BASEMENT LEVEL.',
+            ],
+          },
+          // The tower is on the air: what it picks up from the wood, once each.
+          {
+            when: { flags: ['pw.done'], not: ['said.dusty.done'] }, set: 'said.dusty.done',
+            lines: ["DUSTY: THE SWORDFIGHT'S OFF THE AIR. IT ENDED. IT ACTUALLY ENDED. SHE WON, RIGHT? TELL ME SHE WON."],
+          },
+          {
+            when: { flags: ['item:trackBoots'], not: ['pw.done', 'said.dusty.tape'] }, set: 'said.dusty.tape',
+            lines: ['DUSTY: SAME HISS, SAME TAPE. MINE HAS A SWORDFIGHT ON IT. ELEVEN SECONDS, OVER AND OVER.', "DUSTY: I'VE BEEN FALLING ASLEEP TO IT FOR YEARS. PLEASE DON'T TELL ME IT'S REAL."],
+          },
+          { when: { flags: ['gateShut'], not: ['pw.done'] }, lines: ['DUSTY: NO MORE NUMBERS STATION. JAZZ, WEATHER, AND A SWORDFIGHT. KIND OF MISS THE CREEPY VOICE.'] },
+          { when: { flag: 'gateShut' }, lines: ['DUSTY: THE NUMBERS STATION STOPPED. JUST JAZZ AND WEATHER NOW. KIND OF MISS THE CREEPY VOICE.'] },
+          {
+            lines: [
+              'DUSTY: CEREBRO IS ONLINE! I CAN HEAR THE WHOLE COAST. AND THE LAB\'S OLD NUMBERS STATION.',
+              'DUSTY: IT KEEPS SAYING ONE THING: THE LIGHTS WILL SPELL IT. THE VAULT WILL LISTEN.',
+              'DUSTY: LUNA SAYS THE LIGHTS ARE IN HER OLD ROOM, DOWN IN THE DEEP LAB. ROOM ELEVEN.',
             ],
           },
         ],

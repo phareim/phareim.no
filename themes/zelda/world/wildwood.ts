@@ -18,8 +18,9 @@
  */
 import type { MapDef, Mark, TalkBranch } from '../types'
 import { gateWarp } from './gates'
+import { LUNA_ONCE } from './luna'
 
-const npc = (id: string, look: import('../types').NpcLook, talk: TalkBranch[], extra: Partial<{ wander: boolean; dir: import('../types').Dir }> = {}): Mark =>
+const npc = (id: string, look: import('../types').NpcLook, talk: TalkBranch[], extra: Partial<{ wander: boolean; dir: import('../types').Dir; hide: import('../types').Cond }> = {}): Mark =>
   ({ ent: { t: 'npc', id, look, talk, ...extra } })
 const sign = (lines: string[]): Mark => ({ tile: 'S', ent: { t: 'sign', lines } })
 const glyph = (ch: string): Mark => ({ ent: { t: 'glyph', ch } })
@@ -39,7 +40,7 @@ export const WILDWOOD: MapDef = {
     'T..T......T.........a;.....OOOOO....+..u..6...T.:..HHHHH.....TTTTTTTTTTTTTTTTTTTTTTT',
     'T....T...........T.....T.T.OOOOO........;...`.T....HHHHH.Z...TTTTTTTTTTTTTTTTTTTTTTT',
     'T...T.............T..T..T..OOOOO..;..9...7....T....HHgHH.Z...TTTTTTTTTTTTTTTTTTTTTTT',
-    'T.....,,,,,,,,,;...........OOOOO.rrr...8......T.:....,....###TTTTTTTTTTTTTTTTTTTTTTT',
+    'T.....,,,,,,,,,;...........OOOOO.rrr...8...Œ..T.:....,....###TTTTTTTTTTTTTTTTTTTTTTT',
     'T.;T.......TT.,;........T..OOOOO.r0r..........T.&....,....%2#TTTTTTTTTTTTTTTTTTTTTTT',
     'T..T..TT...TT.,.T..;z......OOOOO.rrr.....a....T......,....###TTTTTTTTTTTTTTTTTTTTTTT',
     'T.T........T.T,T..;...;....OOOOO.,,,,,,,,,,,,,,,,,,,,,,,,,,,,TTTTTTTTTTTTTTTTTTTTTTT',
@@ -64,10 +65,10 @@ export const WILDWOOD: MapDef = {
     'T;..T.T.aT..T.,;..z........OOOOO.*.......*.....;;..,,...;..TTTT..FFFF.HHHHH.;......T',
     'T...;.T.......,T...........OOOOO.*...j...*..................TTT..F:::.HHHHH:....T..T',
     'T.T...........,.........TT.OOOOO.*.......*..................TTT..F:::.HHmHH........T',
-    'TT....T..z....,.........T..OOOOO.*......J*....ZZ.....ZZ.....TTT.TF:::...,......:...T',
+    'TT....T..z....,.........T..OOOOO.*......J*....ZZ.....ZZ.....TTT.TF:::...,.Å....:...T',
     'T;..;........T,..T..;T...;.OOOOO.*.......*..................TTT..FFFF.;.,;.........T',
     'T....;.......T,............OOOOO.*********........Z.........TTT.....:...,:.......T.T',
-    'T.......;..T.T,.T;.......T.OOOOO.;.q...;;....;;.y...p;..ZZ..TTT...e.....,:....:.!..T',
+    'T.......;..T.T,.T;.......T.OOOOO.;.q..Ø;;....;;.y...p;..ZZ..TTT...e.....,:....:.!..T',
     'TTTTTTTTT.....,,,,,,,,,,,|.OOOOO......................;.....TTT...;.....,;...;;...:T',
     'T.T....;T..........T.;.TT..OOOOO.,,,,,,,,,,,,,,,,,,,,,,,,,,,,R,,,,,,,,,,,,,,,,,,,@,<',
     'T.T...;.l......T........TT.OOOOO.,,,,,,,,,,,,,,,,,,,,,,,,,,,,R,,,,,,,,,,,,,,,,,,,,,<',
@@ -138,7 +139,7 @@ export const WILDWOOD: MapDef = {
     G: { tile: 'X', ent: { t: 'gate', open: { flag: 'mistral' } } },
     // The gate into the Paperwood (gates.ts): the warp's entry over there is `gate-<id>`.
     'Ƨ': gateWarp('quarry'),
-    'Ɓ': sign(['↑ THE GROVE GATE: THE PAPERWOOD.', 'GATE WARDEN ON DUTY.']),
+    'Ɓ': sign(['↑ THE PAPERWOOD. (THE END OF IT. THE START IS EAST.)']),
     // Its warden: bombs open the town's thicket before the blade, so the Wildwood's gate waits for it too.
     'Ʒ': { tile: ',', ent: { t: 'npc', id: 'warden.grove', look: 'guard', hide: { item: 'sword' }, talk: [{ lines: ['WARDEN: THE PAPERWOOD. SOMEBODY FOLDED IT. MIND THE EDGES.', 'WARDEN: NO BLADE, NO GATE. THE KEEPER, EAST PAST THE TOWN, HAS ONE.'] }] } },
     // ---- Signs ----
@@ -162,8 +163,56 @@ export const WILDWOOD: MapDef = {
     // ---- The Riddle Grove's letter stones ----
     '4': glyph('E'), '5': glyph('C'), '6': glyph('H'), '7': glyph('O'),
     '8': glyph('S'), '9': glyph('T'), '+': glyph('P'), '-': glyph('N'),
-    // ---- Residents ----
+    // ---- Two of the old decks: THE BRAINS and THE MUSCLE (docs/worlds/paperwood.md, "Decks") ----
+    'Œ': {
+      ent: {
+        t: 'deck', id: 'grove',
+        a: ['(A TAPE MACHINE. AN OWL HAS CLEARLY BEEN SITTING ON IT.)'],
+        b: [
+          'ALMA: THEY SAY YOU KNOW THE WAY TO HIS HOUSE.',
+          'OWL: WHO?',
+          'ALMA: OVERDUB.',
+          'OWL: WHO?',
+          'MOSSA: ALMA. I THINK THAT IS ALL IT SAYS.',
+          'ALMA: THEN IT CAN LEARN THE REST ON THE WAY. GET IN THE VAN.',
+        ],
+        cast: [{ look: 'alma', dx: -1.5, dy: 0.3, dir: 'right' }, { look: 'mossa19', dx: -2.6, dy: 0, dir: 'right' }, { look: 'owl', dx: 1.5, dy: 0.1, dir: 'left' }],
+      },
+    },
+    'Ø': {
+      ent: {
+        t: 'deck', id: 'troll',
+        a: ['(A TAPE MACHINE IN A NICHE, OUT OF THE RAIN. SOMEBODY LARGE PUT IT THERE.)'],
+        b: [
+          'TROLL: TOLL.',
+          'ALMA: WE ARE ON OUR WAY TO FIGHT LORD OVERDUB. WE WILL PAY YOU ON THE WAY BACK.',
+          'TROLL: NOBODY COMES BACK FROM THERE.',
+          'ALMA: THEN YOU HAD BETTER COME ALONG AND LOOK AFTER YOUR MONEY.',
+          'TROLL: ...HRM. BRIDGE. GET YOUR COAT.',
+        ],
+        cast: [{ look: 'alma', dx: 1.5, dy: 0.4, dir: 'left' }, { look: 'mossa19', dx: 2.6, dy: 0.1, dir: 'left' }, { look: 'troll', dx: -1.6, dy: 1.2, dir: 'right' }],
+      },
+    },
+    // ---- Residents. What they have to say about the Paperwood is said once each (`said.*`), and under every gift and
+    // every step of a quest; then the old lines are back (docs/worlds/README.md, "How the lands speak"). ----
+    // Home from the wood, outside her sister's door.
+    'Å': npc('alma', 'alma', [
+      {
+        when: { notFlag: 'pw.alma.met' }, set: 'pw.alma.met',
+        lines: [
+          'ALMA: THE QUIET ONE. GOOD. EVERYBODY ELSE WANTS TO TELL ME WHAT I MISSED.',
+          'ALMA: THAT IS MY SPARE BLADE. KEEP IT. IT HAS SEEN MORE OF THE WORLD THAN MINE.',
+          'ALMA: I OWE A TROLL MONEY. AFTER THAT, I AM TAKING THE WEEK OFF.',
+        ],
+      },
+      { lines: ['ALMA: SHE LETS ME WIN. SHE THINKS I HAVE NOT NOTICED.'] },
+    ], { hide: { notFlag: 'pw.done' } }),
     u: npc('owl', 'owl', [
+      { when: { flags: ['pw.done'], not: ['said.owl.done'] }, set: 'said.owl.done', lines: ['OWL: WHO? NOBODY, NOW. HOO.'] },
+      {
+        when: { flags: ['deck.grove'], not: ['said.owl.who'] }, set: 'said.owl.who',
+        lines: ['OWL: SHE HIRED ME FOR MY WISDOM. I KNEW ONE WORD. WHO.', 'OWL: DOWN AMONG THE SHELVES, IT WAS THE RIGHT WORD.'],
+      },
       {
         when: { notFlag: 'riddle1' },
         lines: [
@@ -211,24 +260,48 @@ export const WILDWOOD: MapDef = {
       { lines: ['MAX: THE DEEP LAB IS PAST THE RAVINE. TOBY SAYS IT GOES DOWN FOREVER.', 'MAX: I SAY IT GOES DOWN TWO FLOORS. WE\'LL SEE.'] },
     ]),
     q: npc('troll', 'troll', [
-      { when: { flag: 'got:troll:bigBag' }, lines: ['TROLL: HAT ON, TROLL HAPPY. MIND THE RAVINE, LITTLE ONE.'] },
       {
-        when: { item: 'hat' },
+        when: { flags: ['item:hat'], not: ['got:troll:bigBag'] },
         lines: ['TROLL: MY HAT! THE WIND FROM THE LAB TOOK IT OVER THE RAVINE, AND TROLLS DON\'T JUMP.', 'TROLL: HAVE MY BIG BAG. IT HELD MY LUNCH. NOW IT CAN HOLD YOUR BOMBS.'],
         give: 'bigBag',
       },
+      // The one line the wood's BRIDGE waits for.
       {
+        when: { flags: ['q.bridge.met'], not: ['q.bridge.word'] }, set: 'q.bridge.word',
+        lines: [
+          'TROLL: MY BRIDGE? IT TOLD YOU ABOUT THE HAT?',
+          'TROLL: THE GUNPOWDER WAS IN THE HAT. WHO DOES IT THINK BLEW UP THE ROAD BEHIND THEM?',
+          'TROLL: I NEVER SAID. IT WAS STILL HOLDING.',
+        ],
+      },
+      {
+        when: { flags: ['pw.done', 'pw.alma.met'], not: ['said.troll.paid'] }, set: 'said.troll.paid',
+        lines: ['TROLL: SHE CAME BY. THE TALL ONE. FORTY YEARS LATE, AND SHE PAID THE TOLL. FOR FIVE.', 'TROLL: AND THE VAN. AND ME. I WAS ONE OF THE FIVE. I TOOK THE MONEY.'],
+      },
+      {
+        when: { flags: ['bridge.down'], not: ['said.troll.down'] }, set: 'said.troll.down',
+        lines: ['TROLL: IT IS LYING DOWN AGAIN? GOOD. TELL IT TO BEND ITS KNEES. IT NEVER BENDS ITS KNEES.'],
+      },
+      {
+        when: { flags: ['deck.troll'], not: ['said.troll.five'] }, set: 'said.troll.five',
+        lines: ["TROLL: FIVE OF US WENT IN. NOBODY PAID ON THE WAY BACK. I DIDN'T LIKE TO ASK."],
+      },
+      {
+        when: { notFlag: 'got:troll:bigBag' },
         lines: [
           'TROLL: HRM. A VISITOR. DON\'T WORRY, I ONLY EAT BROWN CHEESE.',
           'TROLL: THE WIND BLEW MY HAT OVER THE RAVINE. I SEE IT FROM HERE, ON THE FAR RIM.',
           'TROLL: I HAD A BRIDGE ONCE. NOBODY PAID THE TOLL, SO IT LEFT.',
         ],
       },
+      { lines: ['TROLL: HAT ON, TROLL HAPPY. MIND THE RAVINE, LITTLE ONE.'] },
     ]),
     j: {
       ent: {
         t: 'npc', id: 'luna', look: 'luna', dir: 'down', hide: { flags: ['luna.fed'], not: ['luna.home'] }, join: true,
         talk: [
+          // At her fort, what she would have said on the way.
+          ...LUNA_ONCE.map(b => ({ ...b, when: { flags: ['luna.home', ...b.when.flags], not: b.when.not } })),
           // Left at her fort (walk her back to it): talk to her and she comes along again.
           { when: { flag: 'luna.home' }, lines: ['LUNA: OUT AGAIN? OK. I AM COMING.'], clear: 'luna.home' },
           { when: { notFlag: 'item:waffle' }, lines: ['...', '(THE GIRL HUGS HER KNEES AND WATCHES YOU. HER STOMACH GROWLS.)'] },

@@ -36,7 +36,7 @@ export const OVERWORLD: MapDef = {
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTƧTTTTTTTTTTTTTTTTTTTTTT####################################',
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTtRtTTTTTTTTTTTTTTTTTTTTT#T:..................:T######II#####',
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT:.Ʒ;;:TTTTTTTTTTTTTT.:.TT#..HHHHHHH.....:..:....#####IVVI####',
-    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHHTTTTTTTTTTT..Ɓ,...TTTTTTTTTTTTTT.5.TT#..HHHHHHH.....nn.nn...#####IW.I####',
+    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHHTTTTTTTTTTT..Ɓ,..ŒTTTTTTTTTTTTTT.5.TT#..HHHHHHH.....nn.nn...#####IW.I####',
     'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH....:..TTTT:..4...:.....;;..TTTT...TT#t.HHHMHHH..t,,,,,,,.t.######RR#####',
     'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH.:.ZZZ.TTTT..:...:.TTTTT;;;..TTTTRTTT#..HHHBHHH...,..:N.....##T:...,..:T#',
     'TTHHHHHHHHHtHHHHHHHHHHHtHHHHHHHt.ZZķZZTTTTT:.....TTTTTTT;;..TTTT.TTT#.....E....:.,.........##.Gz.G,.G..#',
@@ -140,18 +140,54 @@ export const OVERWORLD: MapDef = {
     'Ƒ': { ent: { t: 'entry', id: 'ferry', dir: 'up' }, tile: '=' },
     'Ŋ': { ent: { t: 'sign', lines: ['THE PIER. MIND THE LAST STEP.', 'THE FERRY IS TIED UP. ASK THE FERRYMAN AT THE END.'] } },
     'Ƥ': { ent: { t: 'npc', id: 'ferryman', look: 'guard', talk: [{ lines: ['FERRYMAN: NO BOAT TODAY. PAST THE CAPE THE SEA IS BLANK TAPE.', 'FERRYMAN: NOBODY HAS RECORDED IT YET. I ROWED OUT ONCE. IT HISSES.', 'FERRYMAN: STAND HERE AS LONG AS YOU LIKE, THOUGH. THE VIEW IS FREE.'] }] }, tile: '=' },
-    // TUVA by the pier and BO on the beach.
-    'Ǯ': { ent: { t: 'npc', id: 'q.map.kid', look: 'kid', talk: [{ lines: ['TUVA: I AM COUNTING THE WAVES. THAT ONE DOES NOT COUNT. I HAVE HAD IT BEFORE.'] }] }, tile: '-' },
-    'Ș': { ent: { t: 'npc', id: 'q.act.busker', look: 'guitar', talk: [{ lines: ['BO: THIS ONE HAS NO ENDING. I PLAY IT TILL PEOPLE LEAVE. IT WORKS EVERY TIME.'] }] }, tile: '-' },
+    // TUVA by the pier and BO on the beach (forty years ago he was the one with the van: docs/worlds/paperwood.md).
+    'Ǯ': {
+      tile: '-',
+      ent: {
+        t: 'npc', id: 'q.map.kid', look: 'kid',
+        talk: [
+          { when: { flag: 'pw.done' }, lines: ['TUVA: A LADY WITH A SWORD ASKED ME WHAT YEAR IT WAS. I TOLD HER. SHE SAT DOWN FOR A BIT.'] },
+          { lines: ['TUVA: I AM COUNTING THE WAVES. THAT ONE DOES NOT COUNT. I HAVE HAD IT BEFORE.'] },
+        ],
+      },
+    },
+    'Ș': {
+      tile: '-',
+      ent: {
+        t: 'npc', id: 'q.act.busker', look: 'guitar',
+        talk: [
+          { when: { flag: 'pw.done' }, lines: ['BO: SHE IS BACK? TALL, SWORD, GIVES ORDERS? ...SHE IS GOING TO ASK ABOUT THE VAN.'] },
+          { when: { item: 'trackEngine' }, lines: ['BO: THE LIGHTS ARE STILL ON? ...I TOLD THEM THAT WAS A GOOD VAN.'] },
+          { when: { flag: 'deck.window' }, lines: ['BO: I DID NOT CRASH IT. I PARKED IT. THE POND WAS NOT MARKED.'] },
+          ...['deck.whisper', 'deck.leader', 'deck.label'].map(flag => ({ when: { flag }, lines: ['BO: FORTY YEARS AGO? SURE I WAS THERE. I MORE OR LESS LED IT.'] })),
+          { lines: ['BO: THIS ONE HAS NO ENDING. I PLAY IT TILL PEOPLE LEAVE. IT WORKS EVERY TIME.'] },
+        ],
+      },
+    },
     // ---- The gate into the Paperwood (gates.ts): the warp's entry over there is `gate-<id>` ----
     'Ƨ': gateWarp('fell'),
-    'Ɓ': { tile: 'S', ent: { t: 'sign', lines: ['↑ THE WOODS GATE: THE PAPERWOOD.', 'A BOULDER HAS ROLLED INTO THE GATE.', 'GATE WARDEN ON DUTY.'] } },
+    'Ɓ': { tile: 'S', ent: { t: 'sign', lines: ['↑ THE PAPERWOOD. THE SAME FOREST, FURTHER IN.', 'KEEP YOUR VOICE DOWN. IT KEEPS THINGS.'] } },
+    // THE DRIVER: the first of the old decks (docs/worlds/paperwood.md, "Decks"), south-east of the boulder.
+    'Œ': {
+      ent: {
+        t: 'deck', id: 'whisper',
+        a: ['(A TAPE MACHINE, HALF SWALLOWED BY MOSS. IT IS WARM.)'],
+        b: [
+          'BO: SO YOU WANT A VAN.',
+          'ALMA: A VAN, A DRIVER, AND NO QUESTIONS.',
+          'BO: LADY, I HAVE DRIVEN THROUGH HAIL, HORNETS AND A MARRIAGE. WHAT IS IN THE WOODS?',
+          'MOSSA: A FOUR HUNDRED YEAR OLD SORCERER WHO WEARS PEOPLE.',
+          'BO: ...THAT IS EXTRA.',
+        ],
+        cast: [{ look: 'alma', dx: -1.5, dy: 0.2, dir: 'right' }, { look: 'mossa19', dx: -1.9, dy: 1.9, dir: 'right' }, { look: 'driver', dx: 1.3, dy: 0.9, dir: 'left' }],
+      },
+    },
     // The bomb bag lies just south of here, and may be found before the blade: the warden keeps the gate till then.
     'Ʒ': {
       tile: ',',
       ent: {
         t: 'npc', id: 'warden.woods', look: 'guard', hide: { item: 'sword' },
-        talk: [{ lines: ['WARDEN: THE PAPERWOOD IS UP THIS ROAD. THE TREES RUSTLE WHEN THERE IS NO WIND.', 'WARDEN: NOBODY GOES UP WITHOUT A BLADE. THE KEEPER, SOUTH OF THE WOODS, HAS ONE.'] }],
+        talk: [{ lines: ['WARDEN: FIVE WENT UP ONCE, WITH A VAN. FOUR CAME DOWN. NO VAN. SO: NO BLADE, NO GATE.', 'WARDEN: NOBODY GOES UP WITHOUT A BLADE. THE KEEPER, SOUTH OF THE WOODS, HAS ONE.'] }],
       },
     },
     // ---- The town ----
@@ -298,6 +334,15 @@ export const OVERWORLD: MapDef = {
               'KEEPER: WHEN SOMETHING SWINGS AT YOU, DO NOT BE THERE. HOP CLEAR, KEEP YOUR EYES ON IT, AND COME STRAIGHT BACK IN.',
             ],
           },
+          // What he knew of Alma, once each; then the quest as ever.
+          {
+            when: { flags: ['pw.done'], not: ['said.keeper.done'] }, set: 'said.keeper.done',
+            lines: ['KEEPER: SO THE KING HAD A MASTER, AND ALMA HAD HIM BY THE COLLAR ALL THIS TIME.', 'KEEPER: AND I WAS CROSS THAT SHE NEVER WROTE.'],
+          },
+          {
+            when: { flags: ['deck.leader'], not: ['pw.done', 'said.keeper.alma'] }, set: 'said.keeper.alma',
+            lines: ['KEEPER: ALMA? SHE LEFT HER SPARE BLADE WITH ME THAT DUSK. IN THE CHEST BY MY DOOR. YES. THAT ONE.'],
+          },
           {
             when: { notFlag: 'item:bombBag' },
             lines: [
@@ -365,6 +410,7 @@ export const OVERWORLD: MapDef = {
       ent: {
         t: 'npc', id: 'ghost', look: 'ghost', dir: 'left',
         talk: [
+          { when: { flags: ['pw.done'], not: ['said.ghost.done'] }, set: 'said.ghost.done', lines: ['GHOST: FOUR HUNDRED YEARS OF THEM CAME OVER, ALL AT ONCE. ONE ASKED ME THE WAY. I SAID UP.'] },
           { when: { notFlag: 'item:bombBag' }, lines: ['GHOST: BOO. SORRY. HABIT.', 'GHOST: THE SHRINE IS SEALED BY RUBBLE. ONLY A BLAST WILL MOVE IT.'] },
           { when: { notFlag: 'gateShut' }, lines: ['GHOST: THE STATIC HUMS IN THE GROUND HERE, LIKE A DEAD CHANNEL.', 'GHOST: IT COMES FROM SOMEWHERE FAR WEST. A DOOR THAT WON\'T SHUT. THE KING IS ONLY THE FIRST THING THROUGH IT.'] },
           { when: { flag: 'item:prism' }, lines: ['GHOST: DAYLIGHT AGAIN. TERRIBLE FOR THE COMPLEXION. NICE THOUGH.'] },

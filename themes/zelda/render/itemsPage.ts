@@ -3,7 +3,8 @@
  * the page's own veil (`PAGE_VEIL`), from the menu's tabs at the top to the touch deck. From the top: ON and the item button's name, a grid of
  * 3 × 3 sockets, one for each thing B can hold in the order of `B_ITEMS`; the name of the one under the cursor and
  * what it does (`B_WORDS`); ALWAYS, what needs no slot;
- * the heart pieces, with a keyring's keys where there is one; and the QUEST. Wider than tall, the grid and its line
+ * TRACKS, the four pins of the Paperwood's tape machine with what is found on them; the heart pieces, with a keyring's
+ * keys where there is one and what is carried for somebody; and the QUEST. Wider than tall, the grid and its line
  * stand at the left and the rest in a column at the right.
  *
  * The player picks: a cursor walks the grid (`moveCursor`) and what is under it goes on B (`pickCell`). The shell
@@ -13,7 +14,7 @@
  * way, `cellPicture` and `cursorPicture` what is drawn. All of them are pure; `drawItemsPage`
  * paints them. A paused game is painted once, so nothing here moves.
  */
-import { B_ITEMS, B_WORDS, type GameState, type Inventory, type UseItem } from '../types'
+import { B_ITEMS, B_WORDS, type GameState, type Inventory, type ItemId, type UseItem } from '../types'
 import { hasBigKey, keyCount } from '../engine/map'
 import { objective } from '../progress'
 import { KEYBOARD_KEYS, shortKeys, type HudKeys, type MenuKeys } from '../keys'
@@ -22,6 +23,8 @@ import { Buf, CORNER_SKIN, type CornerPicture } from './corner'
 import { MARK_INKS, type Box } from './worldMap'
 import { PAGE_VEIL, pageBottom } from './mapPage'
 import { sprite } from './sheet'
+import { itemSpriteName } from './itemIcon'
+import { PART_OF } from '../music'
 
 type G = CanvasRenderingContext2D
 
@@ -90,7 +93,13 @@ export const ALWAYS: ReadonlyArray<{ icon: (s: GameState) => string; owned: (s: 
   { icon: () => 'item_bigbag', owned: s => s.inv.bigBag },
   { icon: () => 'item_prism', owned: s => s.inv.prism },
   { icon: () => 'item_stomp', owned: s => s.flags['item:stomp'] === true },
+  { icon: () => 'item_pencil', owned: s => s.flags['item:pencil'] === true },
 ]
+
+/** The four tracks of one night, in the order they lie on the tape. */
+const TRACKS = Object.keys(PART_OF) as ItemId[]
+/** The pages of Folio's chronicle in hand: none once he has sewn them in. */
+const pagesHeld = (s: GameState) => (s.flags['got:folio:heartPiece'] === true ? 0 : [1, 2, 3, 4, 5].filter(n => s.flags[`took:pw.page${n}`] === true).length)
 
 /** Things carried for someone: shown on the hearts' row until they are handed over. */
 const ERRANDS: ReadonlyArray<{ icon: string; carried: (s: GameState) => boolean }> = [
@@ -110,6 +119,10 @@ export interface ItemsContent {
   /** The keys of the place the hero is in; null where it has no keyring. */
   keys: { count: number; big: boolean } | null
   errands: string[]
+  /** Pages carried for the binder; 0 shows nothing. */
+  pages: number
+  /** The machine's four pins, each with its track's icon or null while it is empty; null before the first is found and once they are on the machine. */
+  tracks: Array<string | null> | null
   quest: string
   /** The keys' hints, beside a keyboard: the page's own, then the menu's. */
   hints: Array<Array<{ text: string; tone: 'dim' | 'cool' | 'hot' | 'prize' }>>
@@ -130,6 +143,10 @@ export function itemsPageContent(s: GameState, o: { muted?: boolean; view?: stri
     // (The Shrine's ring is also what every place without a keyring of its own carries: only the Shrine itself has it.)
     keys: s.map.ring !== 'shrine' || s.map.id === 'shrine' ? { count: keyCount(s), big: hasBigKey(s) } : null,
     errands: ERRANDS.filter(e => e.carried(s)).map(e => e.icon),
+    pages: pagesHeld(s),
+    tracks: TRACKS.some(t => s.flags[`item:${t}`] === true) && s.flags['under.machine'] !== true
+      ? TRACKS.map(t => (s.flags[`item:${t}`] === true ? itemSpriteName(t) : null))
+      : null,
     quest: objective(s),
     hints: [[{ text: 'ESC RESUME', tone: 'dim' }, { text: 'ARROWS PICK', tone: 'dim' }, { text: 'ENTER TAKE', tone: 'dim' }], menu],
   }
@@ -155,7 +172,7 @@ export interface ItemsLayoutOpts {
 }
 
 /** What gives way when room is short, in this order. `quest`: lines of it after the first. */
-export const ITEMS_GIVE_WAY = ['always', 'quest', 'carried'] as const
+export const ITEMS_GIVE_WAY = ['always', 'tracks', 'quest', 'carried'] as const
 export type ItemsGave = (typeof ITEMS_GIVE_WAY)[number]
 
 export interface Label extends Box { text: string }
@@ -171,8 +188,9 @@ export interface ItemsLayout {
   /** The room of the name and what it does under the cursor: as tall as the longest of `B_ITEMS` takes. */
   line: Box & { pitch: number }
   always: (Box & { label: Label; icons: Box[] }) | null
+  tracks: (Box & { label: Label; pins: Box[] }) | null
   /** Heart pieces, the keys of a keyring and what is carried for someone. */
-  carried: (Box & { label: Label; pieces: Box; key: (Box & { count: Label }) | null; bigKey: Box | null; errands: Array<Box & { icon: string }> }) | null
+  carried: (Box & { label: Label; pieces: Box; key: (Box & { count: Label }) | null; bigKey: Box | null; pages: (Box & { count: Label }) | null; errands: Array<Box & { icon: string }> }) | null
   quest: (Box & { title: Label; lines: Label[] }) | null
   /** The keys' hints. */
   last: (Box & { hints: Array<Label & { tone: 'dim' | 'cool' | 'hot' | 'prize' }> }) | null
@@ -199,7 +217,7 @@ const SPACINGS: Spacing[] = [
 ]
 
 /** One way of fitting the page: what is left on it. */
-interface Level { always: boolean; questLines: number; carried: boolean; quest: boolean }
+interface Level { always: boolean; tracks: boolean; questLines: number; carried: boolean; quest: boolean }
 
 /** A part laid out on its own: its size, and the part to be moved into place. */
 interface Sized<T> { w: number; h: number; at(x: number, y: number): T }
@@ -225,10 +243,10 @@ function flow(widths: number[], gap: number, room: number, pitch: number): { w: 
   return { w, rows: rows.length, at }
 }
 
-function sizeAlways(o: ItemsLayoutOpts, room: number): Sized<NonNullable<ItemsLayout['always']>> | null {
-  const list = o.content.always
+/** A word and the icons after it, in as many rows as they take. */
+function sizeRow(o: ItemsLayoutOpts, room: number, word: string, list: readonly unknown[]): Sized<Box & { label: Label; icons: Box[] }> | null {
   if (!list.length) return null
-  const lw = textW(o.font, 'ALWAYS')
+  const lw = textW(o.font, word)
   const per = Math.max(1, Math.floor((room - lw - 6 + 2) / (ICON + 2)))
   const cols = Math.min(per, list.length)
   const rows = Math.ceil(list.length / cols)
@@ -238,10 +256,15 @@ function sizeAlways(o: ItemsLayoutOpts, room: number): Sized<NonNullable<ItemsLa
     w, h,
     at: (x, y) => ({
       x, y, w, h,
-      label: label(o.font, 'ALWAYS', x, y + 5),
+      label: label(o.font, word, x, y + 5),
       icons: list.map((_, i) => ({ x: x + lw + 6 + (i % cols) * (ICON + 2), y: y + Math.floor(i / cols) * (ICON + 2), w: ICON, h: ICON })),
     }),
   }
+}
+
+function sizeTracks(o: ItemsLayoutOpts, room: number): Sized<NonNullable<ItemsLayout['tracks']>> | null {
+  const row = sizeRow(o, room, 'TRACKS', o.content.tracks ?? [])
+  return row && { ...row, at: (x, y) => { const { icons, ...rest } = row.at(x, y); return { ...rest, pins: icons } } }
 }
 
 function sizeCarried(o: ItemsLayoutOpts, room: number): Sized<NonNullable<ItemsLayout['carried']>> {
@@ -255,6 +278,9 @@ function sizeCarried(o: ItemsLayoutOpts, room: number): Sized<NonNullable<ItemsL
   const things: number[] = [lw + 5 + ICON]
   if (c.keys) things.push(keyW)
   if (c.keys?.big) things.push(ICON)
+  const pages = String(c.pages)
+  const pagesW = ICON + 1 + textW(F, pages)
+  if (c.pages) things.push(pagesW)
   for (const _ of c.errands) things.push(ICON)
   const f = flow(things, 5, room, ICON + 2)
   const h = f.rows * (ICON + 2) - 2
@@ -266,12 +292,14 @@ function sizeCarried(o: ItemsLayoutOpts, room: number): Sized<NonNullable<ItemsL
       const first = next(things[0]!)
       const k = c.keys ? next(keyW) : null
       const big = c.keys?.big ? next(ICON) : null
+      const p = c.pages ? next(pagesW) : null
       return {
         x, y, w: f.w, h,
         label: label(F, name, first.x, first.y + 5),
         pieces: { x: first.x + lw + 5, y: first.y, w: ICON, h: ICON },
         key: k ? { ...k, count: label(F, count, k.x + ICON + 1, k.y + 5) } : null,
         bigKey: big,
+        pages: p ? { ...p, count: label(F, pages, p.x + ICON + 1, p.y + 5) } : null,
         errands: c.errands.map(icon => ({ ...next(ICON), icon })),
       }
     },
@@ -335,7 +363,7 @@ function sizePick(o: ItemsLayoutOpts, cell: number, w: number, sp: Spacing): Siz
  * Where every part of the page goes on a screen of vw × vh logical px. The tabs stand at the top under the safe area
  * and what is under them takes the middle of the rows left; the keys' hints end the page. The cells are as large as
  * fits (44 CSS px or more); the parts stand closer before anything gives way, and then it is the ALWAYS row, the
- * quest's lines after the first and the hearts' row, in that order. The grid, its line and the Weights stay.
+ * TRACKS, the quest's lines after the first and the hearts' row, in that order. The grid, its line and the Weights stay.
  * Nothing overlaps and nothing scrolls. Pure.
  */
 export function itemsPageLayout(vw: number, vh: number, o: ItemsLayoutOpts): ItemsLayout {
@@ -360,7 +388,8 @@ export function itemsPageLayout(vw: number, vh: number, o: ItemsLayoutOpts): Ite
     const pick = sizePick(o, cell, pickW, sp)
     const parts: Array<readonly [keyof ItemsLayout, Sized<object>]> = []
     const add = (key: keyof ItemsLayout, p: Sized<object> | null) => { if (p) parts.push([key, p]) }
-    if (l.always) add('always', sizeAlways(o, restW))
+    if (l.always) add('always', sizeRow(o, restW, 'ALWAYS', c.always))
+    if (l.tracks) add('tracks', sizeTracks(o, restW))
     if (l.carried) add('carried', sizeCarried(o, restW))
     if (l.quest) add('quest', sizeQuest(o, questW, l.questLines, sp))
     // The hints: each group on rows of its own.
@@ -378,7 +407,7 @@ export function itemsPageLayout(vw: number, vh: number, o: ItemsLayoutOpts): Ite
     const out: ItemsLayout = {
       wide, tabs: menuTabsBox(o.font, vw, first, o.tabKeys ?? o.keys),
       heading: null!, grid: null!, cells: [], line: null!,
-      always: null, carried: null, quest: null, last: null, gave: [],
+      always: null, tracks: null, carried: null, quest: null, last: null, gave: [],
     }
     const place = (key: keyof ItemsLayout, p: Sized<object>, x: number, y: number) => { Object.assign(out, { [key]: p.at(x, y) }) }
     let lastY: number
@@ -420,19 +449,22 @@ export function itemsPageLayout(vw: number, vh: number, o: ItemsLayoutOpts): Ite
       out.last = { x, y: lastY, w: Math.max(...hints.map(h => h.x + h.w)) - x, h: lastH, hints }
     }
     if (c.always.length && !l.always) out.gave.push('always')
+    if (c.tracks && !l.tracks) out.gave.push('tracks')
     if (!l.quest || l.questLines < questMost) out.gave.push('quest')
     if (!l.carried) out.gave.push('carried')
     return out
   }
 
   // What to give up, one step at a time.
-  const all: Level = { always: true, questLines: questMost, carried: true, quest: true }
+  const all: Level = { always: true, tracks: true, questLines: questMost, carried: true, quest: true }
+  const bare: Level = { ...all, always: false, tracks: false }
   const levels: Level[] = [all]
   if (c.always.length) levels.push({ ...all, always: false })
-  for (let n = questMost - 1; n >= 1; n--) levels.push({ ...all, always: false, questLines: n })
-  levels.push({ always: false, questLines: 1, carried: false, quest: true })
+  if (c.tracks) levels.push(bare)
+  for (let n = questMost - 1; n >= 1; n--) levels.push({ ...bare, questLines: n })
+  levels.push({ ...bare, questLines: 1, carried: false })
   // (A screen smaller than any the game is played on gives up the quest too.)
-  levels.push({ always: false, questLines: 0, carried: false, quest: false })
+  levels.push({ ...bare, questLines: 0, carried: false, quest: false })
   for (const l of levels) {
     for (let cell = Math.max(CELL_MOST, least); cell >= least; cell--) {
       for (const sp of SPACINGS) {
@@ -459,6 +491,17 @@ export function cellPicture(side: number, kind: CellKind): CornerPicture {
     const from = Math.min(x, y, side - 1 - x, side - 1 - y)
     if (from < thick) B.set(x, y, edge)
     else if (kind !== 'empty') B.set(x, y, FILL)
+  }
+  return B
+}
+
+/** One of the machine's pins with nothing on it: a six-sided stud in a dim ring, 16 × 16. */
+export function pinHolePicture(): CornerPicture {
+  const B = new Buf(ICON, ICON)
+  for (let y = 0; y < ICON; y++) for (let x = 0; x < ICON; x++) {
+    const d = Math.hypot(x - 7.5, y - 7.5)
+    if (d < 7.2 && d >= 6) B.set(x, y, QUIET)
+    else if (d < 6) B.set(x, y, Math.abs(x - 7.5) < 2 && Math.abs(y - 7.5) < 2 ? SKIN.dim : d < 3 ? SKIN.outline : FILL)
   }
   return B
 }
@@ -567,6 +610,10 @@ export function drawItemsPage(g: G, s: GameState, vw: number, vh: number, o: Ite
     say(p.always.label, SKIN.dim)
     p.always.icons.forEach((b, i) => icon(g, skin, c.always[i]!, b))
   }
+  if (p.tracks) {
+    say(p.tracks.label, SKIN.dim)
+    p.tracks.pins.forEach((b, i) => { const t = c.tracks![i]; if (t) icon(g, skin, t, b); else blit(g, pinHolePicture(), b.x, b.y) })
+  }
   const h = p.carried
   if (h) {
     say(h.label, SKIN.dim)
@@ -578,6 +625,7 @@ export function drawItemsPage(g: G, s: GameState, vw: number, vh: number, o: Ite
     }
     if (h.key) { icon(g, skin, 'item_key', { ...h.key, w: ICON }); say(h.key.count, SKIN.prize) }
     if (h.bigKey) icon(g, skin, 'item_bigkey', h.bigKey)
+    if (h.pages) { icon(g, skin, 'item_page', { ...h.pages, w: ICON }); say(h.pages.count, SKIN.prize) }
     for (const e of h.errands) icon(g, skin, e.icon, e)
   }
   if (p.quest) {

@@ -102,7 +102,10 @@ it takes. The other four ways out are healed over with the ground that was there
 ## THE PAPERWOOD (`paperwood`), 96×60
 
 `kind: 'overworld'`, `look: 'paper'`, origin (−49, −72) on the atlas. **Seen from above it is a cassette**, at a
-cassette's own proportions, and nobody says so: the player opens the MAP page and sees it. So the geometry is exact.
+cassette's own proportions, and nobody says so: the player opens the MAP page and sees it. So the geometry is exact,
+and the chart draws it in a cassette's materials instead of a wood's (`render/chartPaper.ts`): smoked plastic for the
+crowns, a paper label with DO NOT on it in pencil and a rubbed-out place after it, two reels with their teeth, glass, screws,
+brown tape with a pale leader at each gate, and on Side B the light along it. Its fog is ruled paper nobody has written on.
 
 ```
    0                                                                                             95
@@ -273,6 +276,23 @@ told as a serial, each scene standing on its own feet: THE DRIVER (Whisper Woods
 (the Troll Bridge), THE ROAD IN (the Leader), THE SHORT CUT (the Window), THE SHELVES (the Take-up Reel), THE ELEVEN SECONDS
 (the Understory), THE SIGN (the Label, a month after).
 
+## The old places answer
+
+Everybody who was there, and everybody who has heard something, has a line about it: the words are in the maps
+(`world/overworld.ts`, `wildwood.ts`, `interiors.ts`, `luna.ts`). One rule holds them together: **a line of the wood is said
+once (`said.<who>.<what>`), and stands under every gift and every step of a quest**, so nobody forgets what they owed the
+hero. `tests/zelda-old-places.test.mjs` walks every order the wood and the old quests can be taken in, with the real talk
+code, and finds each gift still given and each line heard by somebody.
+
+- MOSSA gives her waffle and her heart piece first, whatever has happened. Then her sister, and the watch on her table.
+- ALMA stands outside the cottage from the end on: the first time she is seen on Side A.
+- The TROLL has the one line his BRIDGE waits for (`q.bridge.word`), and is paid.
+- LUNA will not go under the wood (`World.lunaStays`): she says so at the hole, once, and stands by it when the hero comes up.
+- The QUEST line speaks of the wood in the wood, and after the quest is over (`woodHint` in `progress.ts`): where, never
+  how, and nothing of it is one of the twelve milestones. Once it is quiet, it says so and points nowhere.
+- ITEMS: the pencil under ALWAYS, the machine's four pins with what is found on them until they are on the machine, the
+  pages in hand until Folio has them. The Dictaphone is a thing for B like any other.
+
 ## New things the engine learns
 
 | Thing | Rule |
@@ -304,11 +324,29 @@ New foes (`engine/foes/paperFoes.ts`). Each asks the hands another question, and
 
 ## Sound
 
-A track of its own, `paperwood`: a synthesizer march in a minor key, the kind that plays while people walk towards a
-castle. Four voices: drums, bass, chords and arpeggio, melody. In the wood only hiss and something far off play at first: two
-blades, eleven seconds, again. Each found track puts its voice in, everywhere in the Paperwood and the Understory, for good:
-boots → drums, engine → bass, steel → chords, voice → melody. WHISPER is fought in near silence. LORD OVERDUB is fought to all
-four. The far blades ring in the melody's rhythm, so the ear has been told from the start.
+A track of its own, `paperwood` (`audio.ts`): a synthesizer march in C minor, the kind that plays while people walk towards
+a castle in 1986. Forty bars at 960/11 beats a minute, so that **four bars are eleven seconds** and the whole is ten times
+that: A walks up to the gate, A2 has the hundred behind it, B is the voice over long notes, A2 again, and in the turn (T) the
+tape goes over: the first eleven seconds played backwards over a held C, then the climb back round. Four voices, each
+written to stand alone:
+
+| Track | Voice | What it plays |
+|---|---|---|
+| THE BOOTS | `drums` | Kick, snare, and a pair of boots on every beat (the kit's own lane, `b`) |
+| THE ENGINE | `bass` | A motor that turns over all the way through A and only idles in B |
+| THE STEEL | `chords` | Strings, and a struck wire going up and down them (`arpVoice: 'steel'`) |
+| THE VOICE | `melody` | The tune, and a second voice under it |
+
+In the wood only tape hiss and something far off play at first: two blades, eleven seconds, again. **They ring the melody's
+first four bars**, blow for note (`SectionDef.far`), so the ear has had the tune from the start. They lie towards the hole
+under RECORD, louder the nearer it, louder still down the Spine and in the Understory (`farHeard` in `music.ts`). Each found
+track puts its voice in, everywhere in the Paperwood and what is under it, for good, and once a voice is there the blades
+keep to the bars whose tune they have. After `pw.done` they are silent. WHISPER is fought to the hiss alone. LORD OVERDUB is
+fought to `overdub`: the same notes at half again the speed, all four voices, the engine flat out. When he falls it stops;
+the ending begins in silence and gets the march with its second picture.
+
+With the Prism home there is one more: **every dusk of the day's round, outside Mossa's cottage**, the two of them practise.
+Eleven seconds, then they go in and eat (`duskBlades`; heard from 15 tiles).
 
 ## The look
 

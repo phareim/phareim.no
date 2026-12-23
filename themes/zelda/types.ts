@@ -403,7 +403,7 @@ export const WIND_TIME = 0.6
 export type MapKind = 'overworld' | 'dungeon' | 'interior' | 'side'
 /** Cut into camera rooms that are entered one at a time (scrolling, room activation, foes kept in, checkpoints). */
 export const roomed = (kind: MapKind) => kind === 'dungeon' || kind === 'side'
-export type TrackId = 'title' | 'overworld' | 'village' | 'beach' | 'dungeon' | 'boss' | 'indoor' | 'ending' | 'forest' | 'lab' | 'static' | 'paperwood'
+export type TrackId = 'title' | 'overworld' | 'village' | 'beach' | 'dungeon' | 'boss' | 'indoor' | 'ending' | 'forest' | 'lab' | 'static' | 'paperwood' | 'overdub'
 
 export type EnemyKind =
   | 'blob' // slow hopping slime
@@ -787,6 +787,8 @@ export interface World {
   start: { map: string; entry: string }
   /** What Luna says when the hero talks to her while she follows (first branch that holds). */
   luna?: TalkBranch[]
+  /** Maps she does not follow into (nor into any side map), and what she says, once, as the hero comes to the way down (an entry). */
+  lunaStays?: { maps: string[]; at: { map: string; entry: string }; when: Cond; set: string; lines: string[] }
   /** Dialog opened when a new game (no save) starts, after any walk-out from the start entry. */
   intro?: { lines: string[]; who?: string | null }
   /**

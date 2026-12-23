@@ -29,6 +29,7 @@ import {
   HERO_BODY, HERO_CORE, landPasses, nightLevel, stampMark, tileRank, MARK_ART, MARK_INKS, WORLD_SHORT,
   type Box, type ChartMark, type ChartView, type MarkInks,
 } from './worldMap'
+import { chartArt } from './pics'
 
 type G = CanvasRenderingContext2D
 
@@ -73,13 +74,16 @@ export interface PageContent {
 
 type Area = NonNullable<MapDef['areas']>[number]
 
-/** The tile an area's pin stands on: its middle once that has been seen, else (the hero's own area only) the seen tile of it nearest the middle; null for an area not seen. */
+/** The tile an area's pin stands on: its middle once that has been seen, else (the hero's own area only) the seen tile of it nearest the middle; null for an area not seen. A chart with an art of its own has its own places for them. */
 export function areaSpot(world: World, s: GameState, a: Area): { x: number; y: number } | null {
   const info = mapInfo(world, s.map.id)
   const seen = (x: number, y: number) => seenTile(s, s.map.id, info.w, x, y)
   const mx = Math.floor(a.x + a.w / 2)
   const my = Math.floor(a.y + a.h / 2)
-  if (seen(mx, my)) return { x: mx, y: my }
+  if (seen(mx, my)) {
+    const pin = chartArt(s.map.id)?.pins[a.name]
+    return pin && seen(...pin) ? { x: pin[0], y: pin[1] } : { x: mx, y: my }
+  }
   if (s.area !== a.name) return null
   let best: { x: number; y: number } | null = null
   let far = Infinity
@@ -1123,7 +1127,7 @@ export function worldPicture(world: World, s: GameState, o: { k: number; density
       const info = mapInfo(world, r.id)
       const live = r.id === s.map.id
       const tiles = live ? s.map.tiles : info.base
-      const px = chartPixels(info, tiles, live ? s.map.terrain : undefined, (x, y) => seenTile(s, r.id, r.w, x, y), { fog: false, night, view: s.view })
+      const px = chartPixels(info, tiles, live ? s.map.terrain : undefined, (x, y) => seenTile(s, r.id, r.w, x, y), { fog: false, night, view: s.view, flags: s.flags })
       const plate = dimInk(chartInks(info.def).ground, night)
       for (let y = 0; y < land.h; y++) {
         for (let x = 0; x < land.w; x++) {

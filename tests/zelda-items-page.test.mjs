@@ -63,6 +63,8 @@ test('lays out on every screen: inside it, above the deck, cells of 44 CSS px, n
   const s = game()
   Object.assign(s.inv, { sword: true, arc: true, bombBag: true, bombs: 20, bigBag: true, disc: true, hook: true, prism: true, arts: ['hop'], keys: 9, bigKey: true, pieces: 3, shrooms: 3, selected: 'disc' })
   for (const f of ['stomp', 'waffle', 'tube', 'walkie', 'hat']) s.flags[`item:${f}`] = true
+  // (And from the Paperwood: the pencil, two of the four tracks, three of the pages.)
+  for (const f of ['item:pencil', 'item:trackBoots', 'item:trackSteel', 'took:pw.page1', 'took:pw.page2', 'took:pw.page5']) s.flags[f] = true
   // Out on the coast, and in the Shrine, where the keys are on the page too.
   for (const map of ['overworld', 'shrine']) {
     s.map = { ...s.map, id: map, ring: 'shrine' }
@@ -70,7 +72,7 @@ test('lays out on every screen: inside it, above the deck, cells of 44 CSS px, n
       const { layout: p, opts, vw, vh } = lay(s, scr, density)
       const where = `${map} ${scr.w}×${scr.h} density ${density} (${vw}×${vh}, bottom ${opts.bottom}, gave ${p.gave})`
       const page = { x: 0, y: 0, w: vw, h: Math.min(vh, opts.bottom) }
-      const parts = ['tabs', 'heading', 'grid', 'line', 'always', 'carried', 'quest', 'last'].filter(k => p[k]).map(k => [k, p[k]])
+      const parts = ['tabs', 'heading', 'grid', 'line', 'always', 'tracks', 'carried', 'quest', 'last'].filter(k => p[k]).map(k => [k, p[k]])
       for (const [name, b] of parts) {
         assert.ok(within(b, page), `${where}: ${name} ${JSON.stringify([b.x, b.y, b.w, b.h])} off the page`)
         for (const v of [b.x, b.y, b.w, b.h]) assert.ok(Number.isInteger(v), `${where}: ${name} not on whole px`)
@@ -90,7 +92,8 @@ test('lays out on every screen: inside it, above the deck, cells of 44 CSS px, n
       // Inside each part, the same.
       const inside = {
         always: p.always && [p.always.label, ...p.always.icons],
-        carried: p.carried && [p.carried.label, p.carried.pieces, p.carried.key, p.carried.bigKey, ...p.carried.errands].filter(Boolean),
+        tracks: p.tracks && [p.tracks.label, ...p.tracks.pins],
+        carried: p.carried && [p.carried.label, p.carried.pieces, p.carried.key, p.carried.bigKey, p.carried.pages, ...p.carried.errands].filter(Boolean),
         quest: p.quest && [p.quest.title, ...p.quest.lines],
         last: p.last && p.last.hints,
       }
