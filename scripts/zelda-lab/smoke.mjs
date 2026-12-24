@@ -62,6 +62,7 @@ const read = () => b.eval(`(() => {
     blade: !!document.querySelector('button[aria-label="Roll"]'),
     item: !!document.querySelector('button[aria-label="Use item or hop"]'),
     news: !!document.querySelector('.nw-box'),
+    story: !!document.querySelector('.nw-body'),
     swung: window.__swung === true,
     colours: colours.size,
     black: black > 96 * 96 / 3,
@@ -143,11 +144,11 @@ try {
     await b.touch('touchEnd', [])
   }
   if (await b.eval('!!window.__zelda')) {
-    await check('A opens the newsstand under a thumb that stays down', async () => {
+    await check('A opens the newsstand under a thumb that stays down, and its lifting chooses no story', async () => {
       await b.eval(`(() => { const h = window.__zelda.state.hero; h.x = 15.5; h.y = 26.6; h.dir = 'up' })()`)
       await b.sleep(500)
       await thumb('button.zelda-pad-a', s => s.news)
-    }, { news: true })
+    }, { news: true, story: false })
     await check('and the blade answers A when it is closed', async () => {
       await thumb('.nw-x', 100)
       await b.sleep(600)

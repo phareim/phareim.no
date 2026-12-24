@@ -1738,9 +1738,29 @@ function openPanel(id: string, p: PanelId) {
   }
   panelExit = id
   panel.value = p
+  dropEcho()
   slowT = 0
   input.clear()
   audio?.sfx('menu')
+}
+
+/**
+ * The finger that opened a panel lifts over whatever has come up under it, and some browsers call that a click there:
+ * a story chosen, a look put on. A click no new press came before is nobody's. (A keyboard's own has no `detail`.)
+ */
+function dropEcho() {
+  const off = () => {
+    window.removeEventListener('click', echo, true)
+    window.removeEventListener('pointerdown', off, true)
+  }
+  const echo = (e: MouseEvent) => {
+    if (e.detail === 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    off()
+  }
+  window.addEventListener('click', echo, true)
+  window.addEventListener('pointerdown', off, true)
 }
 
 function closePanel() {
