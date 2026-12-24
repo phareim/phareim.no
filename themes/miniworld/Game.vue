@@ -840,7 +840,7 @@ onMounted(() => { setTimeout(() => { keysHintOn.value = false }, 25_000) })
 .mw-toast {
   position: absolute;
   left: 50%;
-  top: calc(max(10px, env(safe-area-inset-top, 0px)) + 70px);
+  top: calc(max(10px, var(--app-safe-top, 0px)) + 70px);
   transform: translateX(-50%);
   z-index: 40;
   margin: 0;

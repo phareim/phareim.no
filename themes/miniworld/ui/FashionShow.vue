@@ -153,7 +153,7 @@ onBeforeUnmount(() => {
   z-index: 30;
   display: flex;
   justify-content: center;
-  padding: 0 max(12px, env(safe-area-inset-right, 0px)) calc(12px + var(--app-safe-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  padding: 0 max(12px, var(--app-safe-right, 0px)) calc(12px + var(--app-safe-bottom, 0px)) max(12px, var(--app-safe-left, 0px));
   pointer-events: none;
 }
 .mw-judges {

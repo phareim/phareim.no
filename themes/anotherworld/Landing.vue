@@ -725,8 +725,8 @@ onBeforeUnmount(() => {
 .as-title,
 .as-result {
   position: absolute;
-  top: max(9vh, env(safe-area-inset-top));
-  left: max(7vw, env(safe-area-inset-left));
+  top: max(9vh, var(--app-safe-top, 0px));
+  left: max(7vw, var(--app-safe-left, 0px));
   max-width: min(460px, calc(100vw - 48px));
 }
 
@@ -837,8 +837,8 @@ onBeforeUnmount(() => {
 
 .as-top {
   position: absolute;
-  top: max(4px, env(safe-area-inset-top));
-  left: max(14px, env(safe-area-inset-left));
+  top: max(4px, var(--app-safe-top, 0px));
+  left: max(14px, var(--app-safe-left, 0px));
   margin: 0;
   display: flex;
   align-items: center;
@@ -863,7 +863,7 @@ onBeforeUnmount(() => {
 
 .as-skip {
   position: absolute;
-  right: max(18px, env(safe-area-inset-right));
+  right: max(18px, var(--app-safe-right, 0px));
   bottom: max(18px, var(--app-safe-bottom, 0px));
   margin: 0;
   font-family: var(--font-machine);
@@ -897,8 +897,8 @@ onBeforeUnmount(() => {
 /* Touch zones: hidden on fine pointers unless touch input mode is live. */
 .as-touch {
   position: absolute;
-  left: max(10px, env(safe-area-inset-left));
-  right: max(10px, env(safe-area-inset-right));
+  left: max(10px, var(--app-safe-left, 0px));
+  right: max(10px, var(--app-safe-right, 0px));
   bottom: max(40px, calc(30px + var(--app-safe-bottom, 0px)));
   display: none;
   justify-content: space-between;
@@ -974,8 +974,8 @@ onBeforeUnmount(() => {
 
   .as-title,
   .as-result {
-    top: max(72px, calc(env(safe-area-inset-top) + 56px));
-    left: max(22px, env(safe-area-inset-left));
+    top: max(72px, calc(var(--app-safe-top, 0px) + 56px));
+    left: max(22px, var(--app-safe-left, 0px));
     max-width: 290px;
   }
 
@@ -995,8 +995,8 @@ onBeforeUnmount(() => {
 @media (max-height: 480px) {
   .as-title,
   .as-result {
-    top: max(12px, env(safe-area-inset-top));
-    left: max(22px, env(safe-area-inset-left));
+    top: max(12px, var(--app-safe-top, 0px));
+    left: max(22px, var(--app-safe-left, 0px));
     max-width: 320px;
   }
 

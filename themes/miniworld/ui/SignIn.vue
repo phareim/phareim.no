@@ -122,10 +122,10 @@ onMounted(() => { void props.account.check() })
   overscroll-behavior: contain;
   display: flex;
   padding:
-    max(12px, env(safe-area-inset-top, 0px))
-    max(12px, env(safe-area-inset-right, 0px))
+    max(12px, var(--app-safe-top, 0px))
+    max(12px, var(--app-safe-right, 0px))
     calc(12px + var(--app-safe-bottom, 0px) + var(--mw-kb, 0px))
-    max(12px, env(safe-area-inset-left, 0px));
+    max(12px, var(--app-safe-left, 0px));
 }
 .mw-gate-card {
   display: flex;

@@ -298,10 +298,10 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 8px;
   padding:
-    max(8px, env(safe-area-inset-top, 0px))
-    max(8px, env(safe-area-inset-right, 0px))
+    max(8px, var(--app-safe-top, 0px))
+    max(8px, var(--app-safe-right, 0px))
     calc(8px + var(--app-safe-bottom, 0px))
-    max(8px, env(safe-area-inset-left, 0px));
+    max(8px, var(--app-safe-left, 0px));
   background: var(--fg-lilac);
   overflow: hidden;
   /* clip: not even scrollIntoView or a focused field may scroll the studio. */

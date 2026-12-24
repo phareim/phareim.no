@@ -149,7 +149,7 @@ function onGameRestart() {
 }
 @media (max-width: 640px) {
   .landing .rtype-hud-live {
-    top: calc(max(0.6rem, env(safe-area-inset-top)) + 64px);
+    top: calc(max(0.6rem, var(--app-safe-top, 0px)) + 64px);
   }
 }
 
@@ -165,7 +165,7 @@ function onGameRestart() {
 }
 @media (max-width: 640px) {
   .landing .rtype-pause-btn {
-    top: calc(max(0.6rem, env(safe-area-inset-top)) + 64px);
+    top: calc(max(0.6rem, var(--app-safe-top, 0px)) + 64px);
     right: calc(50% + 120px);
   }
 }

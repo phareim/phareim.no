@@ -64,10 +64,10 @@ defineExpose({ bodyRef })
   align-items: center;
   justify-content: center;
   padding:
-    max(10px, env(safe-area-inset-top, 0px))
-    max(10px, env(safe-area-inset-right, 0px))
+    max(10px, var(--app-safe-top, 0px))
+    max(10px, var(--app-safe-right, 0px))
     calc(10px + var(--app-safe-bottom, 0px) + var(--mw-kb, 0px))
-    max(10px, env(safe-area-inset-left, 0px));
+    max(10px, var(--app-safe-left, 0px));
   background: rgba(42, 31, 74, 0.28);
   pointer-events: auto;
 }

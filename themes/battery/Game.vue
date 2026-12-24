@@ -450,7 +450,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: #07040d;
   --nb-safe: var(--app-safe-bottom, 0px);
-  --nb-safe-top: env(safe-area-inset-top, 0px);
+  --nb-safe-top: var(--app-safe-top, 0px);
 }
 .nb-canvas {
   position: absolute;

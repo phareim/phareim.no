@@ -100,7 +100,7 @@ function onGameRestart() {
 /* Text styles: themes/base/pixel/pixel.css (.px-*). */
 .invaders-playing .landing-overlay {
   align-items: flex-start;
-  padding-top: max(14px, env(safe-area-inset-top));
+  padding-top: max(14px, var(--app-safe-top, 0px));
   pointer-events: none;
 }
 .invaders-playing .px-hud {

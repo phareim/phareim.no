@@ -43,10 +43,10 @@ onMounted(() => goRef.value?.focus({ preventScroll: true }))
   align-items: center;
   justify-content: center;
   padding:
-    max(12px, env(safe-area-inset-top, 0px))
-    max(12px, env(safe-area-inset-right, 0px))
+    max(12px, var(--app-safe-top, 0px))
+    max(12px, var(--app-safe-right, 0px))
     calc(12px + var(--app-safe-bottom, 0px))
-    max(12px, env(safe-area-inset-left, 0px));
+    max(12px, var(--app-safe-left, 0px));
   background: rgba(143, 216, 255, 0.55);
 }
 .mw-welcome-card {

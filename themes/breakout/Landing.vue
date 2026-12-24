@@ -127,7 +127,7 @@ function onGameRestart() {
 }
 @media (max-width: 640px) {
   .landing .breakout-hud-live {
-    top: calc(max(0.6rem, env(safe-area-inset-top)) + 42px);
+    top: calc(max(0.6rem, var(--app-safe-top, 0px)) + 42px);
     left: 12px;
   }
 }

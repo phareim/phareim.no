@@ -142,7 +142,7 @@ function onGameRestart() {
 }
 .landing .invasive-hud-live {
   position: absolute;
-  top: max(12px, env(safe-area-inset-top));
+  top: max(12px, var(--app-safe-top, 0px));
   left: 12px;
   right: 12px;
   text-align: left;

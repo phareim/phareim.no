@@ -403,8 +403,8 @@ onBeforeUnmount(() => {
 /* Idle profile: unboxed, upper left, over the sky. */
 .sh-profile {
   position: absolute;
-  top: max(8vh, env(safe-area-inset-top));
-  left: max(6vw, env(safe-area-inset-left));
+  top: max(8vh, var(--app-safe-top, 0px));
+  left: max(6vw, var(--app-safe-left, 0px));
   max-width: min(420px, calc(100vw - 48px));
 }
 
@@ -491,7 +491,7 @@ onBeforeUnmount(() => {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: max(56px, calc(40px + env(safe-area-inset-bottom)));
+  bottom: max(56px, calc(40px + var(--app-inset-bottom, 0px)));
   display: flex;
   justify-content: center;
   align-items: center;
@@ -510,8 +510,8 @@ onBeforeUnmount(() => {
 /* Win: the name small in the sky, two lines beneath. */
 .sh-win {
   position: absolute;
-  top: max(10vh, env(safe-area-inset-top));
-  left: max(6vw, env(safe-area-inset-left));
+  top: max(10vh, var(--app-safe-top, 0px));
+  left: max(6vw, var(--app-safe-left, 0px));
 }
 
 .sh-win-name {
@@ -540,8 +540,8 @@ onBeforeUnmount(() => {
   left: 0;
   right: 0;
   bottom: 0;
-  height: calc(64px + env(safe-area-inset-bottom));
-  padding: 0 0 env(safe-area-inset-bottom);
+  height: calc(64px + var(--app-inset-bottom, 0px));
+  padding: 0 0 var(--app-inset-bottom, 0px);
   display: none;
   gap: 6px;
   padding-left: 6px;
@@ -583,8 +583,8 @@ onBeforeUnmount(() => {
 
 @media (max-width: 600px) {
   .sh-profile {
-    top: max(36px, env(safe-area-inset-top));
-    left: max(22px, env(safe-area-inset-left));
+    top: max(36px, var(--app-safe-top, 0px));
+    left: max(22px, var(--app-safe-left, 0px));
     max-width: calc(100vw - 44px);
   }
   .sh-name { font-size: 26px; margin-bottom: 6px; }
@@ -594,7 +594,7 @@ onBeforeUnmount(() => {
 
 @media (max-height: 480px) {
   .sh-hint { display: none; }
-  .sh-profile { top: max(14px, env(safe-area-inset-top)); max-width: 200px; }
+  .sh-profile { top: max(14px, var(--app-safe-top, 0px)); max-width: 200px; }
   .sh-chapter { margin-bottom: 3px; }
   .sh-name { font-size: 20px; margin-bottom: 3px; }
   .sh-blurb { font-size: 11px; line-height: 1.35; margin: 0; }

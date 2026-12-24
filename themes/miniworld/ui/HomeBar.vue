@@ -145,19 +145,19 @@ function store() {
 .mw-home > * { pointer-events: auto; }
 .mw-home-top {
   position: absolute;
-  left: max(12px, env(safe-area-inset-left, 0px));
-  top: calc(max(10px, env(safe-area-inset-top, 0px)) + 76px);
+  left: max(12px, var(--app-safe-left, 0px));
+  top: calc(max(10px, var(--app-safe-top, 0px)) + 76px);
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
 }
 @media (max-width: 599px) {
-  .mw-home-top { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 136px); }
+  .mw-home-top { top: calc(max(10px, var(--app-safe-top, 0px)) + 136px); }
 }
 .mw-tray {
   position: absolute;
-  left: max(12px, env(safe-area-inset-left, 0px));
-  right: max(12px, env(safe-area-inset-right, 0px));
+  left: max(12px, var(--app-safe-left, 0px));
+  right: max(12px, var(--app-safe-right, 0px));
   bottom: calc(12px + var(--app-safe-bottom, 0px));
   max-width: 820px;
   margin: 0 auto;

@@ -263,7 +263,7 @@ defineExpose({ reset })
 }
 .mw-touch-hint {
   position: absolute;
-  left: max(20px, env(safe-area-inset-left, 0px));
+  left: max(20px, var(--app-safe-left, 0px));
   bottom: calc(24px + var(--app-safe-bottom, 0px));
   margin: 0;
   font-size: 16px;
@@ -273,7 +273,7 @@ defineExpose({ reset })
 }
 .mw-pads {
   position: absolute;
-  right: max(16px, env(safe-area-inset-right, 0px));
+  right: max(16px, var(--app-safe-right, 0px));
   bottom: calc(60px + var(--app-safe-bottom, 0px));
   display: flex;
   flex-direction: column;

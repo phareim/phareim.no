@@ -483,10 +483,10 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 10px;
   padding:
-    max(10px, env(safe-area-inset-top, 0px))
-    max(12px, env(safe-area-inset-right, 0px))
+    max(10px, var(--app-safe-top, 0px))
+    max(12px, var(--app-safe-right, 0px))
     calc(10px + var(--app-safe-bottom, 0px))
-    max(12px, env(safe-area-inset-left, 0px));
+    max(12px, var(--app-safe-left, 0px));
   background: var(--fg-lilac);
   overflow: clip;
 }

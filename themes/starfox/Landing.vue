@@ -344,7 +344,7 @@ function onGameRestart() {
 .sfx-lead-tag { color: #b9a8d9; }
 
 @media (max-width: 900px) {
-  .sfx-title { top: calc(max(12px, env(safe-area-inset-top)) + 118px); }
+  .sfx-title { top: calc(max(12px, var(--app-safe-top, 0px)) + 118px); }
   .landing .px-title.sfx-op { font-size: 32px; }
   .sfx-op span { display: block; }
   .sfx-panel {
@@ -353,10 +353,10 @@ function onGameRestart() {
     transform: translateX(-50%);
     padding: 8px 10px 6px;
   }
-  .sfx-route { top: calc(max(12px, env(safe-area-inset-top)) + 212px); width: 264px; }
+  .sfx-route { top: calc(max(12px, var(--app-safe-top, 0px)) + 212px); width: 264px; }
   .sfx-route li { font-size: 8px; line-height: 12px; }
   .sfx-route ol { columns: 2; column-gap: 12px; }
-  .sfx-roster { top: calc(max(12px, env(safe-area-inset-top)) + 298px); width: 264px; }
+  .sfx-roster { top: calc(max(12px, var(--app-safe-top, 0px)) + 298px); width: 264px; }
   .sfx-roster ul { display: flex; justify-content: space-between; }
   .sfx-roster li { flex-direction: column; gap: 2px; margin: 0; }
   .sfx-roster .sfx-lead { display: none; }
@@ -370,11 +370,11 @@ function onGameRestart() {
 /* Short landscape screens (a phone on its side): the title on one line
    under the intercom, the two panels side by side, compact. */
 @media (max-height: 520px) and (min-width: 641px) {
-  .sfx-title { top: calc(max(10px, env(safe-area-inset-top)) + 84px); }
+  .sfx-title { top: calc(max(10px, var(--app-safe-top, 0px)) + 84px); }
   .landing .px-title.sfx-op { font-size: 32px; }
   .sfx-op span { display: inline-block; }
   .sfx-panel {
-    top: calc(max(10px, env(safe-area-inset-top)) + 136px);
+    top: calc(max(10px, var(--app-safe-top, 0px)) + 136px);
     transform: none;
     width: 264px;
     padding: 8px 10px 6px;
@@ -406,7 +406,7 @@ function onGameRestart() {
 .landing .sfx-card-kicker { --px-hud: #ffd23f; margin: 0; }
 .landing .px-title.sfx-card-name { margin: 4px 0 0; font-size: 48px; --px-title: #fff4ff; }
 @media (max-width: 640px) {
-  .sfx-card { top: calc(max(12px, env(safe-area-inset-top)) + 204px); }
+  .sfx-card { top: calc(max(12px, var(--app-safe-top, 0px)) + 204px); }
   .landing .px-title.sfx-card-name { font-size: 24px; text-shadow: 3px 3px 0 #0b0616; }
 }
 .sfx-card-enter-active { transition: opacity 0.2s steps(3); }
@@ -508,14 +508,14 @@ function onGameRestart() {
     position: fixed;
     left: 16px;
     right: 16px;
-    top: calc(max(12px, env(safe-area-inset-top)) + 136px);
+    top: calc(max(12px, var(--app-safe-top, 0px)) + 136px);
   }
   .sfx-alerts .sfx-bar { width: min(288px, 70vw); }
   .landing .sfx-alerts .sfx-banner { font-size: 16px; line-height: 20px; }
   .sfx-dock--title { width: min(820px, 94vw); bottom: calc(16px + var(--app-safe-bottom, 0px)); }
 }
 @media (max-height: 520px) and (min-width: 641px) {
-  .sfx-alerts { top: calc(max(10px, env(safe-area-inset-top)) + 84px); }
+  .sfx-alerts { top: calc(max(10px, var(--app-safe-top, 0px)) + 84px); }
 }
 /* Upright phones: 8 px text in the side blocks. */
 @media (max-width: 640px) {

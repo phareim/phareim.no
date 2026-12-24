@@ -127,10 +127,10 @@ watch(() => props.bits, (now, before) => {
   align-items: start;
   column-gap: 12px;
   padding:
-    max(10px, env(safe-area-inset-top, 0px))
-    max(12px, env(safe-area-inset-right, 0px))
+    max(10px, var(--app-safe-top, 0px))
+    max(12px, var(--app-safe-right, 0px))
     0
-    max(12px, env(safe-area-inset-left, 0px));
+    max(12px, var(--app-safe-left, 0px));
 }
 .mw-hud > * { pointer-events: auto; }
 .mw-hud > .mw-caption,
@@ -259,7 +259,7 @@ watch(() => props.bits, (now, before) => {
 }
 .mw-keys {
   position: absolute;
-  left: max(12px, env(safe-area-inset-left, 0px));
+  left: max(12px, var(--app-safe-left, 0px));
   bottom: calc(12px + var(--app-safe-bottom, 0px));
   margin: 0;
   font-size: 16px;

@@ -150,7 +150,7 @@ function paint(el: unknown, who: Speaker | undefined, frame: number) {
   position: fixed;
   z-index: 4;
   left: 18px;
-  top: max(14px, env(safe-area-inset-top));
+  top: max(14px, var(--app-safe-top, 0px));
   /* Clear of the radio widget top-right (up to 340 px wide). */
   width: clamp(260px, calc(100vw - 400px), 460px);
   box-sizing: border-box;
@@ -250,7 +250,7 @@ function paint(el: unknown, who: Speaker | undefined, frame: number) {
 @media (min-width: 641px) and (max-height: 520px) {
   .sf-intercom {
     left: 12px;
-    top: max(10px, env(safe-area-inset-top));
+    top: max(10px, var(--app-safe-top, 0px));
     width: clamp(240px, calc(100vw - 400px), 380px);
     padding: 8px 10px 8px 8px;
     gap: 8px;
@@ -267,7 +267,7 @@ function paint(el: unknown, who: Speaker | undefined, frame: number) {
     left: 10px;
     right: 10px;
     width: auto;
-    top: calc(max(12px, env(safe-area-inset-top)) + 48px);
+    top: calc(max(12px, var(--app-safe-top, 0px)) + 48px);
     padding: 8px 10px 8px 8px;
     gap: 8px;
     background: rgba(11, 6, 22, 0.78);
