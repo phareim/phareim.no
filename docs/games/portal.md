@@ -35,7 +35,7 @@ Design and the reasoning behind the layout: `themes/portal/DESIGN.md`.
 | `themes/zelda/Zelda.vue` | The shell: loop, input, touch deck, audio, saves, pause menu, exits, the way back, the account panel |
 | `themes/zelda/AccountConsole.vue` | The login console's panel: session check, LOG IN / CREATE ACCOUNT / LOG OUT, its own keys |
 | `themes/zelda/account.ts` | auth.phareim.no: `AUTH_BASE`, `fetchSession`, `signOut`, `authPageUrl`; `fetch` passed in |
-| `themes/zelda/NewsStand.vue` | The newsstand's panel: the front page and one piece at a time, its own keys; its own chunk, loaded when the stand is first used |
+| `themes/zelda/NewsStand.vue` | The newsstand's panel: the front page and one piece at a time, its own keys; its own chunk, loaded when the stand is first used: the world and its buttons go on until it is here, and a line says so when it never comes (`openPanel` in `Zelda.vue`, for every panel) |
 | `themes/zelda/newsPress.ts` | What the paper is made of: blackletter masthead, newsprint, cut and torn edges, tape, awning, the counter with its pile, the halftone. Only the panel's chunk imports it |
 | `themes/zelda/news.ts` | sleeper.phareim.md: `fetchIndex`, `fetchArticle`, `cleanHtml` (the allowlist the feed's HTML goes through); `fetch` passed in. Only the panel's chunk imports it |
 | `themes/zelda/newsLinks.ts` | `NEWS_BASE` and `WRITING_URL`, apart, so the page's hidden index gets the addresses without the fetch code |

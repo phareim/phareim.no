@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The shell smoke: Neon Shrine's shell (Zelda.vue) in a headless Chrome, as a phone sees it. It loads the game with a
 // save, opens the menu on each of its pages with M, N and P, turns the cassette with V and with the
-// corner's button, presses its chart, and closes with Escape. Last it empties every canvas behind the game's back, as an
+// corner's button, presses its chart, and closes with Escape. It opens the newsstand with a thumb that stays down longer
+// than the button does, and swings the blade when it is closed again. Last it empties every canvas behind the game's back, as an
 // iPhone can, and changes the map: the picture must come back by itself (dev server only). After every step: the menu's state and the cassette's
 // side are the ones that step should leave, the game's canvas shows a picture, and the page has logged no error. The node tests do not run the shell, so run this after a change to it.
 //
@@ -60,6 +61,8 @@ const read = () => b.eval(`(() => {
     prism: !!document.querySelector('button.zelda-page-prism'),
     blade: !!document.querySelector('button[aria-label="Roll"]'),
     item: !!document.querySelector('button[aria-label="Use item or hop"]'),
+    news: !!document.querySelector('.nw-box'),
+    swung: window.__swung === true,
     colours: colours.size,
     black: black > 96 * 96 / 3,
   }
@@ -130,6 +133,29 @@ try {
   await check('and turns it back', tap('button.zelda-turn'), { ...PLAY, side: 'A' })
   await check('a press on the chart opens the menu on its MAP page', tap('button.zelda-mini'), menu('map'))
   await check('Escape closes it', key('Escape'), PLAY)
+  /** A thumb on an element: it lifts from wherever the element was. */
+  const thumb = async (selector, ms) => {
+    const at = await b.eval(`(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null })()`)
+    if (!at) { console.log(`     (nothing matches ${selector})`); return }
+    await b.touch('touchStart', [at])
+    if (typeof ms === 'number') await b.sleep(ms)
+    else await until(ms, 20_000)
+    await b.touch('touchEnd', [])
+  }
+  if (await b.eval('!!window.__zelda')) {
+    await check('A opens the newsstand under a thumb that stays down', async () => {
+      await b.eval(`(() => { const h = window.__zelda.state.hero; h.x = 15.5; h.y = 26.6; h.dir = 'up' })()`)
+      await b.sleep(500)
+      await thumb('button.zelda-pad-a', s => s.news)
+    }, { news: true })
+    await check('and the blade answers A when it is closed', async () => {
+      await thumb('.nw-x', 100)
+      await b.sleep(600)
+      await b.eval(`(() => { const h = window.__zelda.state.hero; h.x = 15.7; h.y = 14.3; h.dir = 'down'; const i = setInterval(() => { if (h.act === 'swing' || h.swing) { window.__swung = true; clearInterval(i) } }, 8) })()`)
+      await b.sleep(400)
+      await thumb('button.zelda-pad-a', 140)
+    }, { ...PLAY, news: false, swung: true })
+  }
   await check('the canvases are emptied and the map changes: all of it is painted again', async () => {
     const emptied = await b.eval(`(() => {
       if (!window.__zelda) return 0

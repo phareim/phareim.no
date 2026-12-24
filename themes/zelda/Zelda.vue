@@ -327,11 +327,17 @@ import { readWallet, addToWallet, onWalletChange } from '../../composables/useWa
 import type { ExitTarget, GameState, GameEvent, PanelId, SaveData, TrackId, ViewSide, World } from './types'
 
 /** Modals stay out of the `/` entry chunk: nobody pays for them before interacting with a booth/console/stand. */
-const AccountConsole = defineAsyncComponent(() => import('./AccountConsole.vue'))
-const LookBooth = defineAsyncComponent(() => import('./LookBooth.vue'))
-const NewsStand = defineAsyncComponent(() => import('./NewsStand.vue'))
+const PANELS = {
+  account: () => import('./AccountConsole.vue'),
+  look: () => import('./LookBooth.vue'),
+  news: () => import('./NewsStand.vue'),
+  feedback: () => import('./feedback/FeedbackPanel.vue'),
+}
+const AccountConsole = defineAsyncComponent(PANELS.account)
+const LookBooth = defineAsyncComponent(PANELS.look)
+const NewsStand = defineAsyncComponent(PANELS.news)
+const FeedbackPanel = defineAsyncComponent(PANELS.feedback)
 const FeedbackButton = defineAsyncComponent(() => import('./feedback/FeedbackButton.vue'))
-const FeedbackPanel = defineAsyncComponent(() => import('./feedback/FeedbackPanel.vue'))
 
 /**
  * 'won': the ending, under a panel of the page (`portal/Landing.vue`).
@@ -1459,11 +1465,12 @@ function backsOut() {
   return state.mode === 'dialog' && !!(after?.exit || after?.startOver)
 }
 
+// The finger that holds each pad: only its lifting lets go. The newest one always takes over. A pad can go from under a
+// finger (A opens the newsstand, and the deck leaves), and then the lifting never comes: a pad that waited for it was dead.
 let aPadPtr: number | null = null
 let bPadPtr: number | null = null
 function pressA(e?: PointerEvent) {
   if (e) {
-    if (aPadPtr !== null && aPadPtr !== e.pointerId) return
     aPadPtr = e.pointerId
     try { (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId) } catch { /* pointer gone */ }
   }
@@ -1476,7 +1483,6 @@ function releaseA(e?: PointerEvent) {
 }
 function pressB(e?: PointerEvent) {
   if (e) {
-    if (bPadPtr !== null && bPadPtr !== e.pointerId) return
     bPadPtr = e.pointerId
     try { (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId) } catch { /* pointer gone */ }
   }
@@ -1495,7 +1501,6 @@ let swapHoldT: ReturnType<typeof setTimeout> | undefined
 let swapHeld = false
 function pressSwap(e?: PointerEvent) {
   if (e) {
-    if (swapPadPtr !== null && swapPadPtr !== e.pointerId) return
     swapPadPtr = e.pointerId
     try { (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId) } catch { /* pointer gone */ }
   }
@@ -1698,11 +1703,39 @@ async function checkSession() {
   if (alive && needLink && s.state === 'in' && (await linkAccount(s.user)) === 'switched') window.location.reload()
 }
 
-/** The login console, the NEW LOOK stall or the newsstand was used: open its panel over the still world. */
+/** The panels whose chunk is here, and the one on its way. */
+const panelsHere = new Set<PanelId>()
+let panelComing: PanelId | null = null
+
+/**
+ * The login console, the NEW LOOK stall or the newsstand was used: open its panel over the still world. The first time
+ * its chunk is fetched, and the world goes on with its buttons until it is here: a panel that is open and not there
+ * would leave nothing on screen to press, and for good when the chunk never comes.
+ */
 function openPanel(id: string, p: PanelId) {
-  if (phase.value !== 'play' || paused.value) return
+  if (phase.value !== 'play' || paused.value || panel.value) return
   // The viewfinder on the square opens nothing: it turns the world to its next view.
   if (p === 'view') { cycleView(); return }
+  if (!panelsHere.has(p)) {
+    if (panelComing === p) return
+    panelComing = p
+    const from = { map: state.map.id, x: state.hero.x, y: state.hero.y }
+    // (Whoever has walked on meanwhile is not called back.)
+    const still = () => alive && panelComing === p && phase.value === 'play' && !paused.value && !panel.value && state.mode === 'play'
+      && (!id || (state.map.id === from.map && Math.hypot(state.hero.x - from.x, state.hero.y - from.y) < 1.5))
+    withRetry(() => PANELS[p]().then(() => {}), goneStale).then(
+      () => { panelsHere.add(p); if (still()) openPanel(id, p) },
+      () => {
+        if (!still()) return
+        const offline = navigator.onLine === false
+        // A tab older than the site: what it asks for is gone, so it starts again, once (`doorShut`).
+        if (outdated && !offline && reloadStale()) return
+        state.dialog = { lines: [offline ? "IT WON'T OPEN. CHECK THE CONNECTION." : "IT WON'T OPEN. TRY AGAIN."], line: 0, chars: 0, who: null, after: null, held: true }
+        state.mode = 'dialog'
+      },
+    ).finally(() => { if (panelComing === p) panelComing = null })
+    return
+  }
   panelExit = id
   panel.value = p
   slowT = 0

@@ -150,6 +150,8 @@ export function createInput(hooks: InputHooks): GameInput {
     if (e.pointerType === 'touch' && !hooks.touch()) hooks.onTouch()
     if (isInteractive(e.target)) return
     const p = canvasPoint(e)
+    // The first finger down is the only one: a stick or a wait left from before lost its finger without a word.
+    if (e.pointerType === 'touch' && e.isPrimary) { stick = null; waiting = null }
     if (hooks.idle()) { idleTap = { id: e.pointerId, x: p.x, y: p.y }; return }
     if (hooks.paused()) return
     // Any tap moves a dialog on; its side answers a YES / NO line.
