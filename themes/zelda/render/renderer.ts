@@ -31,7 +31,7 @@ import { type HudKeys } from '../keys'
 import { AMBIENCE } from './tones'
 import { bloomDecals, drawDecals, lightDecals } from './decals'
 import { BEACH_BEAT, createLabels, drawExitLabels, queueExits, type Emit } from './exits'
-import { forgetKept, keptBlank } from '../../base/pixel/kept'
+import { forgetKept, keptBlank, watchInk } from '../../base/pixel/kept'
 import { echoSprite, ghostSprite, frameCount, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT } from './sheet'
 import { drawFloorMarks } from './floorMarks'
 import { finalePainter, foePic, folkPic, type PicKit } from './pics'
@@ -266,9 +266,9 @@ export interface View {
   built?(s: GameState): boolean
   /**
    * Has the view lost what it draws from (its GPU context went and came back, its canvases were emptied)? It is then
-   * put away and made anew (`renew`). Asked every frame; `look`: a pixel may be read to find out.
+   * put away and made anew (`renew`). Asked every frame. (Its canvases are watched for it: `watchInk`.)
    */
-  stale?(look: boolean): boolean
+  stale?(): boolean
   /** Let go of what the view holds outside the page's own memory (a GPU context). */
   dispose?(): void
 }
@@ -2135,9 +2135,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const info = mapInfo(world, s.map.id)
     const kind = info.def.kind
     const side = kind === 'side'
-    if (!side) {
-      if (!layer || layer.mapId !== s.map.id) layer = createTileLayer(world, s.map, 'all', true)
+    if (!side && (layer?.mapId !== s.map.id || layer.version !== s.map.version)) {
+      if (layer?.mapId !== s.map.id) layer = createTileLayer(world, s.map, 'all', true)
       else updateTileLayer(layer, world, s.map)
+      watchInk(layer.canvas)
     }
 
     // Camera
@@ -2855,10 +2856,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   function heal(s: GameState) {
     const now = performance.now()
     const map = `${s.map.id}:${s.map.version}:${s.flagsVersion ?? 0}`
-    // The view's own canvases are large, and reading one may cost a phone some milliseconds: not every other second.
-    const look = !lookedAt || map !== lookedMap
-    const glance = look || now - lookedAt > LOOK_MS
-    if (glance) { lookedAt = now; lookedMap = map }
+    const look = !lookedAt || map !== lookedMap || now - lookedAt > LOOK_MS
+    if (look) { lookedAt = now; lookedMap = map }
     // (A map that is left gives the memory of its pictures back at once: they are large, and a phone counts them.)
     if (s.map.id !== leftMap) {
       leftMap = s.map.id
@@ -2867,7 +2866,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     const v = turn.shown ? views.get(turn.shown) : undefined
     // (Not over and over: a phone that keeps no canvas at all would be dark for good.)
-    if (now - renewedAt < RENEW_MS || !(v?.stale?.(look) || (glance && keptBlank()))) return
+    if (now - renewedAt < RENEW_MS || !(v?.stale?.() || (look && keptBlank()))) return
     renewedAt = now
     renew()
   }

@@ -17,7 +17,7 @@ import { cellIndex } from '../../engine/map'
 import { stencilsOf } from '../../engine/stencils'
 import { isViewBlock } from '../../world/tiles'
 import { GLYPH_H, textWidth } from '../../../base/pixel/font'
-import { inkAt } from '../../../base/pixel/kept'
+import { watchInk } from '../../../base/pixel/kept'
 import { atlasBeyond, beyondTile } from '../beyond'
 import { DECAL_COLOR, drawDecals } from '../decals'
 import { exitTiles } from '../exits'
@@ -560,8 +560,6 @@ export interface PaperMapAtlas {
     poses: number,
     renderer?: THREE.WebGLRenderer,
   ): { geometryDirty: boolean; liveUpdated: boolean }
-  /** Has the ground's base layer lost its paint (`kept.ts`)? A changed tile would then bake the whole ground black. */
-  blank(): boolean
   dispose(): void
 }
 
@@ -1643,8 +1641,9 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   bakeArchStatic(m)
   bakeCutoutAtlas(s)
 
-  // A pixel of the base layer that has ink: when it is gone, the canvases have been emptied.
-  const inked = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.75], [0, 0]].map(([x, y]) => [Math.floor(mapPxW * x!), Math.floor(mapPxH * y!)] as const).find(([x, y]) => inkAt(baseLayer.canvas, x, y))
+  /** The layers the live ones are painted from: emptied, they would take the picture with them, a floor mark or a cut bush at a time. */
+  const watch = () => { for (const c of [baseLayer.canvas, groundStaticCanvas, archBaseCanvas, archStaticCanvas, emissiveStaticCanvas, cutoutCanvas, cutoutEmissiveCanvas]) watchInk(c) }
+  watch()
 
   let lastVersion = m.version
   let lastBeat = -1
@@ -1694,6 +1693,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     setGround(g: MapGround): void {
       ground = g
       bakeGroundStatic(m)
+      watchInk(groundStaticCanvas)
     },
     getGroundElevation(tileX: number, tileY: number): number {
       const col = Math.max(0, Math.min(cols - 1, Math.floor(tileX)))
@@ -1731,7 +1731,10 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       let geometryDirty = false
       const map = state.map
       const fresh = renderer && ground?.more?.(renderer, [groundStaticCtx, groundCtx])
-      if (fresh) uploadSubRect(renderer, groundCanvas, groundTexture, fresh.x, fresh.y, fresh.w, fresh.h)
+      if (fresh) {
+        watchInk(groundStaticCanvas)
+        uploadSubRect(renderer, groundCanvas, groundTexture, fresh.x, fresh.y, fresh.w, fresh.h)
+      }
 
       // Rebuild changed tile neighborhoods if map mutated (cut bushes, opened doors, pushed blocks, drained sluice).
       // Cassette Side A <-> Side B view flips animate smoothly in 3D inside `terrain.ts` with 0 atlas rebuilds!
@@ -1747,6 +1750,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         bakeGroundStatic(map)
         bakeArchStatic(map)
         bakeCutoutAtlas(state)
+        watch()
         geometryDirty = true
       }
 
@@ -1773,7 +1777,6 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
 
       return { geometryDirty, liveUpdated }
     },
-    blank: () => !!inked && !inkAt(baseLayer.canvas, inked[0], inked[1]),
     dispose(): void {
       groundTexture.dispose()
       archTexture.dispose()

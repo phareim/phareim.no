@@ -69,14 +69,18 @@ let tries = 3
 
 function classicFallbackView(kit: Kit): View {
   let nextTry = 0
+  let wait = 2000
   return {
     turn: 0,
     // (A phone whose GPU process has just died may refuse a context for a moment: when one can be had, the stage is tried again.)
     stale() {
       const now = performance.now()
       if (tries <= 0 || now < nextTry) return false
-      nextTry = now + 2000
-      if (!document.createElement('canvas').getContext('webgl2')) return false
+      nextTry = now + wait
+      const gl = document.createElement('canvas').getContext('webgl2')
+      // (A device that has none at all is asked ever more seldom.)
+      if (!gl) { wait *= 2; return false }
+      gl.getExtension('WEBGL_lose_context')?.loseContext()
       tries--
       return true
     },
@@ -604,7 +608,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     scenery: sceneryFor,
     // (Drawn once at least: a map's first frame is its longest, and the light waits for that one too.)
     built: s => mapInfo(world, s.map.id).def.kind === 'side' || (drawnMapId === s.map.id && !terrain.busy),
-    stale: look => stage.stale() || (look && !!terrain.atlas?.blank()),
+    stale: () => stage.stale(),
     dispose,
   }
 }

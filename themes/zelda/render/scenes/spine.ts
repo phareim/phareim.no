@@ -3,7 +3,7 @@ import { dither, hash, mix, noise, Pix } from '../paper/zones/under/pix'
 import type { SideScene } from '../pics'
 import { SIDE_PAD } from '../../engine/game'
 import type { SideKit } from '../side'
-import { onForget } from '../../../base/pixel/kept'
+import { onForget, watchInk } from '../../../base/pixel/kept'
 
 /**
  * THE SPINE from the side: the edge of the page, cut open from the wood's floor to the dark under it, one tall picture
@@ -392,6 +392,7 @@ function pictures(s: GameState): Pictures {
   const deep = paintDeep((s.map.w + MARGIN * 2) * P, s.map.h * P, lit)
   const ends = paintEnds(s, lit)
   if (then) { past(deep); past(ends) }
+  for (const p of [deep, ends]) watchInk(p.c)
   const who = Object.fromEntries((['guard', 'lamp', 'alma', 'fool'] as const).map(k => [k, [0, 1, 2].map(n => then ? past(shadow(k, n)) : shadow(k, n))])) as Shades
   kept = { key, deep, ends, who, reels: lit ? [] : Array.from({ length: REEL_STEPS }, (_, i) => reel(i, then ? '#8ab8ff' : '#ff4a64')) }
   return kept

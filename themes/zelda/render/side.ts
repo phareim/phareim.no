@@ -15,7 +15,7 @@ import { itemSpriteName } from './itemIcon'
 import { sideScene } from './pics'
 import { frameCount, hasSprite, makeCanvas, paintRows } from './sheet'
 import { chestPic2x, paintContactShadow2x, paintSpring2x, paintTile2x, paintTorchFlame2x, T2 } from './sideArt'
-import { keptMap, onForget } from '../../base/pixel/kept'
+import { keptMap, onForget, watchInk } from '../../base/pixel/kept'
 
 type G = CanvasRenderingContext2D
 const T = TILE
@@ -113,6 +113,7 @@ function layerOf(world: World, m: MapState): HTMLCanvasElement {
   const ink = inkOf(info.def)
   // Bottom rows first, so a ladder's top grab-rails and doorway headers overlay tiles above.
   for (let ty = m.h - 1; ty >= 0; ty--) for (let tx = 0; tx < m.w; tx++) paintTile2x(g, ink, m, tx, ty)
+  watchInk(canvas)
   still = { of: m, version: m.version, canvas }
   return canvas
 }
