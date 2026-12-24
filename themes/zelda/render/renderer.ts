@@ -165,6 +165,8 @@ const DAWN_MS = 320
 const LOOK_MS = 2000
 const RENEW_MS = 4000
 const RENEW_NIGHT_MS = 2500
+/** Made anew again within this long (ms), it is a phone that does it all the time. */
+const RENEW_AGAIN_MS = 300000
 /**
  * A turn between views, in seconds, and the share of it at the classic end that is the hand-off: there nothing
  * turns yet (or any more), and the classic picture and the view's own, which light the same scene differently,
@@ -2845,6 +2847,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let lookedMap = ''
   let leftMap = ''
   let renewedAt = -Infinity
+  let renewWait = RENEW_MS
   let renewed = 0
 
   /**
@@ -2865,8 +2868,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       if (layer) { layer.canvas.width = layer.canvas.height = 0; layer = null }
     }
     const v = turn.shown ? views.get(turn.shown) : undefined
-    // (Not over and over: a phone that keeps no canvas at all would be dark for good.)
-    if (now - renewedAt < RENEW_MS || !(v?.stale?.() || (look && keptBlank()))) return
+    // (Not over and over: a phone that keeps no canvas, or reads one back wrong, would go dark every few seconds. The wait doubles while it goes on.)
+    if (now - renewedAt < renewWait || !(v?.stale?.() || (look && keptBlank()))) return
+    renewWait = now - renewedAt < RENEW_AGAIN_MS ? renewWait * 2 : RENEW_MS
     renewedAt = now
     renew()
   }
