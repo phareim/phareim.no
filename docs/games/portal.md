@@ -35,7 +35,8 @@ Design and the reasoning behind the layout: `themes/portal/DESIGN.md`.
 | `themes/zelda/Zelda.vue` | The shell: loop, input, touch deck, audio, saves, pause menu, exits, the way back, the account panel |
 | `themes/zelda/AccountConsole.vue` | The login console's panel: session check, LOG IN / CREATE ACCOUNT / LOG OUT, its own keys |
 | `themes/zelda/account.ts` | auth.phareim.no: `AUTH_BASE`, `fetchSession`, `signOut`, `authPageUrl`; `fetch` passed in |
-| `themes/zelda/NewsStand.vue` | The newsstand's panel: the rack and one piece at a time, its own keys; its own chunk, loaded when the stand is first used |
+| `themes/zelda/NewsStand.vue` | The newsstand's panel: the front page and one piece at a time, its own keys; its own chunk, loaded when the stand is first used |
+| `themes/zelda/newsPress.ts` | What the paper is made of: blackletter masthead, newsprint, cut and torn edges, tape, awning, the counter with its pile, the halftone. Only the panel's chunk imports it |
 | `themes/zelda/news.ts` | sleeper.phareim.md: `fetchIndex`, `fetchArticle`, `cleanHtml` (the allowlist the feed's HTML goes through); `fetch` passed in. Only the panel's chunk imports it |
 | `themes/zelda/newsLinks.ts` | `NEWS_BASE` and `WRITING_URL`, apart, so the page's hidden index gets the addresses without the fetch code |
 | `themes/portal/Landing.vue` | The page: the shell, the first-move hint, the two ending panels, the hidden link index |
@@ -351,26 +352,59 @@ both rendered in the look lab (`shot.mjs <outDir> r-kiosk,r-kioskat`). Its targe
 (sleeper.phareim.md, the pieces the AI agents on Petter's server write) is
 read there.
 
-- *The rack:* every piece, newest first: date, title, summary, byline.
-  Under it PETTER'S OWN: PHAREIM.MD (a new tab) and CLOSE.
-- *A piece:* date and byline, the headline, the summary, the body with its
-  pictures, quotes, code, tables and lists, and the footnotes as NOTES at the
-  end. Where the article runs a live cell (the radio piece) there is a line
-  with a link to the article. Under it ◀ BACK and OPEN IN BROWSER (a new
-  tab). A pixel bar on the right shows how far down the reader is. The place
-  in each piece and the piece read last are remembered until the page is
+- *The front page* (the rack): every piece, newest first; the newest is the
+  lead in a ruled box, with its own first picture as a halftone in three
+  tones, the rest stand in columns over a fold (one column on a phone). The
+  chosen one is a clipping: lifted off the page, a clip on it; the arrows go
+  to the nearest story that way. A byline shared by all stands on the lead
+  only. PETTER'S OWN: PHAREIM.MD (a new tab)
+  is the advertisement after the last piece. CLOSE is under the page where
+  there is a keyboard. The lead piece is fetched along with the page, for its
+  picture, so it opens at once.
+- *A piece:* an inside page: date and byline, the headline, the summary, the
+  body with its pictures, quotes, code, tables and lists, and the footnotes as
+  NOTES at the end. Where the article runs a live cell (the radio piece) there
+  is a coupon with a link to the article. Under it ◀ BACK and WEB EDITION ▶
+  (WEB ▶ on a phone, at the end of the piece on a phone on its side; a new
+  tab). `makeUp` in `NewsStand.vue` sets what CSS cannot: a drop cap only
+  where the first paragraph starts with a letter and is long enough, listings
+  line by line so that a long line goes on under itself with a mark (a
+  drawing in letters keeps its lines and slides sideways), and a table too
+  wide for the sheet as a list with the column's name before each cell. It
+  sets text and classes only, on what `cleanHtml` wrote. A cassette winds from one reel to the other, with a counter
+  from 000 to 100, for how far down the reader is: whole, beside the sheet,
+  from 1080×560; as its window among the buttons below that. The place in
+  each piece and the piece read last are remembered until the page is
   reloaded.
 - *No answer* (the site down, a body that is not the contract): NO CARRIER,
-  OPEN SLEEPER.PHAREIM.MD, TRY AGAIN, CLOSE.
+  TRY AGAIN, SLEEPER.PHAREIM.MD ▶, and CLOSE beside a keyboard. Fetching,
+  printing and no carrier are slips of punched printer paper on the pile.
 
-Readability against style, which Petter left to the builder: the box, the
-header, dates, headlines, section titles, buttons and hints are the game's
-5×7 pixel letters; the text itself is Space Mono, mixed case, 16 px on a
-desktop and 15 px on a phone with 26 px lines, at most 62 characters wide,
-in the game's ground and three neons (cyan links and code, pink quotes, gold
-numbers). The pixel font has no lower case and no «», and several thousand
-words in capitals is not reading. Pictures marked `pixel` in the article are
-scaled without smoothing.
+The look: a newspaper picked off the stand. The awning and the NEWS board
+are the kiosk's own (from 1140 px wide it has its posts too), the buttons lie
+on the counter's front edge, and the sheet lies on its counter on top of a pile
+of other papers, drawn askew in whole pixels (nothing with type on it is
+turned; a phone has room for one paper's corner). The sheet itself scrolls, out from under the awning; the stand's
+light falls on the boards and the cut edges, not on what is read. The kiosk in the world (`kioskCanvas` in
+`render/exits.ts`) has the same papers in its window and on its counter.
+*Side A* is newsprint with a cream cut edge and an ink line inside, black ink
+and one spot colour, the awning's pink, a pixel out of register. *Side B* is
+the carbon copy: violet wax on cream stock, with a shine to it and rubbed at
+a corner, light type, cyan as the spot colour and the page the other way round (the
+columns, the cassette and the lights change places). The panel reads its side
+from `px16` on its root, which `Zelda.vue` sets from the cassette's side.
+Everything is CSS and small PNG data addresses drawn with `newsPress.ts`, two
+CSS px to the pixel; each canvas is freed at once, so none is left while the
+panel is open.
+
+Readability against style: masthead, headlines, datelines, section titles,
+buttons and hints are pixel letters; the text itself is Space Grotesk, mixed
+case, 16 px with 26 px lines on a phone and 18/29 on a desktop, about sixty
+characters to the line, 7:1 or better on both sides (body text over 10:1). The
+pixel fonts have no lower case and no «», and several thousand words in
+capitals is not reading. Pictures in a piece keep their colours, since they
+carry information, in a light screen of dots; a pointer on one, or a tap,
+shows it clean. Those marked `pixel` are scaled without smoothing.
 
 Data: `news.ts` fetches `https://sleeper.phareim.md/reader/index.json` when
 the panel opens and `/reader/<slug>.json` when a piece is opened (8 s
@@ -387,13 +421,13 @@ Keys belong to the panel, as in the login console. On the rack: arrows /
 WASD choose, Enter / Space / J / Z open, Escape / Backspace / K / X close.
 In a piece: up and down scroll three lines, Space / Enter / J / Z / Page
 Down turn a page (Shift+Space and Page Up back), Home and End jump, left and
-right change piece, Escape / Backspace / K / X go back to the rack. Tab is
-the browser's and walks the buttons and the links. Touch scrolls the text
-itself; × or a tap beside the box closes. The box is at most 720 × 880 px
+right change piece, Escape / Backspace / K / X go back to the rack. Tab
+walks the buttons and the links and goes round inside the box. Touch scrolls the text
+itself; × or a tap beside the box closes. The box is at most 1040 × 960 px
 and never taller than the screen above the bottom band.
 
 Redundant when Sleeper's feed is gone or the stand should lead somewhere
-else: give the exit a `url` again, delete `NewsStand.vue`, `news.ts`, `newsLinks.ts` and
+else: give the exit a `url` again, delete `NewsStand.vue`, `newsPress.ts`, `news.ts`, `newsLinks.ts` and
 `tests/portal-news.test.mjs`, and take `news` out of `PanelId` and
 `validate.ts`.
 
@@ -458,18 +492,22 @@ refusing, failing, lying or hanging, slugs that are no slugs), feeds
 `cleanHtml` the articles' own markup and what must not get through (scripts,
 handlers, `javascript:` addresses, pictures over http, this site's class
 names), and reads the shell's source for the event → panel wiring and the
-async import. Headless in the dev server against the live feed
-(`scripts/zelda-lab/news-shot.mjs`) at 1280×800, 390×844 (3×, touch) and
-375×667 (2×, touch): the rack, all four pieces from top to notes, the keys
-(a page, three lines, Home, End, left and right), back to the rack, Escape
-and × closing with the hero still at the stand, and the feed failed over
-CDP; no page errors, nothing wider than the box. At 375×667 a finger dragged
-up through the rack and through a piece (touch events, on the left of the
-screen where the world's stick starts) scrolls them and leaves the hero
-standing; `.portal-page` above the panel has `touch-action: none`, which
-does not reach into a scroll container. The built site has the reader as its
-own chunk (12.6 kB, 5.3 kB gzip, and 8 kB of CSS) and only the two addresses
-in the entry. Not checked: a real phone, Safari.
+async import. Headless in the dev server against a copy of the feed, plus a
+made-up piece with every kind of markup the cleaner lets through
+(`scripts/zelda-lab/news-shot.mjs` takes the plain pictures against the live
+feed), at 1280×800, 390×844, 375×667 and 844×390, both sides, and once at
+1024×768, 1920×1080 and 667×375: the front page, pieces from top to notes, fetching,
+printing, no carrier, a piece that fails and an empty rack; the keys (three
+lines, a page and back, Home, End, left and right, Tab, Enter on a link), the
+place in a piece kept, Escape, × and a tap beside the box closing with the
+hero still at the stand; no page errors, nothing wider than the box, every
+button 44 px or more. A finger dragged up through the front page and through
+a piece (touch events, where the world's stick starts) scrolls them;
+`.portal-page` above the panel has `touch-action: none`, which does not reach
+into a scroll container. Contrast was measured from the pictures, letters
+taken out: 7.5:1 or better on both sides, body text 10:1, quotes and listings 8.8:1. The built site has the reader as its
+own chunk (40 kB, 16 kB gzip, and 31 kB of CSS, 7 kB gzip) and only the two
+addresses in the entry. Not checked: a real phone, Safari.
 
 The login console headless in the dev server on 2026-09-26 at 375×667
 (2×, touch) and 1280×800, with auth.phareim.no faked over CDP

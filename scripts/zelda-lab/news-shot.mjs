@@ -94,7 +94,7 @@ async function run(label, { width, height, dpr, mobile }) {
         await b.key('Enter')
       }
       await b.sleep(2500)
-      const slug = await b.eval(`(() => { const a = [...document.querySelectorAll('.nw-btn')].find(x => x.textContent.includes('BROWSER')); return a ? new URL(a.href).pathname.replace(/\\//g, '') : null })()`)
+      const slug = await b.eval(`(() => { const a = document.querySelector('.nw-btn--out'); return a ? new URL(a.href).pathname.replace(/\\//g, '') : null })()`)
       const p = report.pieces[slug ?? title] = { view: await view() }
       p.measure = await b.eval(`(() => { const s = document.querySelector('.nw-scroll'); const p = document.querySelector('.nw-body > p:not([class])'); const cs = getComputedStyle(p); return { font: cs.fontFamily.split(',')[0] + ' ' + cs.fontSize + '/' + cs.lineHeight, columnPx: Math.round(p.getBoundingClientRect().width), scroll: s.scrollHeight + '/' + s.clientHeight, overflowX: s.scrollWidth > s.clientWidth } })()`)
       await shot(`${slug}-top`)

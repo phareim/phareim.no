@@ -105,7 +105,7 @@ export const OVERWORLD: MapDef = {
     { x: 8.5, y: 10.55, text: 'ARCADE', scale: 2, align: 'center', tone: 'rose' },
     { x: 6.5, y: 3.55, text: 'VIP', scale: 3, align: 'center', tone: 'gold' },
     // The newsstand's roof: the wordmark of sleeper.phareim.md, over the stand's own NEWS board.
-    { x: 15.5, y: 22.35, text: 'SLEEPER_', scale: 1, align: 'center', tone: 'rose' },
+    { x: 15.5, y: 22.1, text: 'SLEEPER_', scale: 1, align: 'center', tone: 'rose' },
   ],
   // Continue points per area (death puts you back at the last one visited),
   // the Keeper's hut door (stepping out of it), and where the town's doors put you back outside.

@@ -854,26 +854,24 @@ function kioskCanvas(): Canvas {
   r(g, '#1c1030', 4, 19, 22, 6)
   r(g, '#ffb13f', 12, 19, 6, 1)
   r(g, '#6a3a1a', 13, 20, 4, 1)
-  // Magazines clipped in the window: covers in the site's colours.
-  const covers = ['#ff2fa0', '#2ff3ff', '#ffd23f', '#b6ff4a', '#9a4ff0']
-  covers.forEach((col, i) => {
-    const x = 5 + i * 4
-    r(g, col, x, 21, 3, 4)
-    r(g, '#fff4ff', x, 22, 3, 1)
-    r(g, '#0b0616', x + 1, 23, 1, 1)
-  })
-  // Counter with stacks of newspapers.
+  // Front pages clipped in the window: cream stock, the masthead with its pink out of register, a picture, a column.
+  for (let i = 0; i < 3; i++) {
+    const x = 4 + i * 8
+    r(g, '#fbf2dd', x, 21, 6, 4)
+    r(g, '#ff2fa0', x + 2, 22, 3, 1); r(g, '#24152f', x + 1, 22, 3, 1)
+    r(g, ['#2ff3ff', '#ffd23f', '#9a4ff0'][i]!, x + 1, 24, 2, 1)
+    r(g, '#b3a48c', x + 4, 24, 1, 1)
+  }
+  // Counter with stacks of SLEEPER NEWS: the paper the panel opens on (`NewsStand.vue`).
   r(g, '#8e5566', 1, 25, 28, 2)
   r(g, '#b8768a', 1, 25, 28, 1)
   for (let i = 0; i < 3; i++) {
     const x = 3 + i * 9
-    r(g, '#8f86b8', x, 28, 7, 4)
-    r(g, '#cfc6ff', x, 27, 7, 4)
-    r(g, '#fff4ff', x, 27, 7, 1)
-    r(g, '#0b0616', x + 1, 28, 3, 1)
-    r(g, '#8f86b8', x + 1, 29, 5, 1)
-    r(g, '#8f86b8', x + 1, 30, 4, 1)
-    r(g, '#ff2fa0', x + 5, 28, 1, 1)
+    r(g, '#fbf2dd', x, 27, 7, 3)
+    r(g, '#ff2fa0', x + 2, 28, 4, 1); r(g, '#24152f', x + 1, 28, 4, 1)
+    // The copies under it.
+    r(g, '#24152f', x, 30, 7, 1)
+    r(g, '#d3c19f', x, 31, 7, 1)
   }
   r(g, '#271c46', 2, 32, 26, 1)
   kioskC = c
@@ -1956,7 +1954,8 @@ export function drawExitLabels(
     }
     // No room above (a tall look at the top of the view, or the HUD there): show it under the hero instead.
     // Check `yBase` without `lift` so a fading plate never flips across `minY` mid-fade.
-    const below = yBase < minY
+    // The newsstand has its own name in lights: the plate keeps off them.
+    const below = yBase < minY || e.look === 'kiosk'
     let y = below ? heroBelowY - lift : yBase + lift
     let x = ax - Math.round(w / 2)
     x = Math.max(2, Math.min(vw - w - 2, x))

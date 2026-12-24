@@ -206,7 +206,7 @@
   <!-- The NEW LOOK stall on the square: its mirror, where the hero's look is changed. -->
   <LookBooth v-if="panel === 'look'" :class="{ px16: dress16 }" :touch="touchUI" :current="heroLook" :art="artVersion" :figure="figureColors" :reduced-motion="reducedMotion" @close="closePanel" @wear="wearLook" />
   <!-- The newsstand on the coast: Sleeper's feed, read here. Its own chunk, fetched when the stand is first used. -->
-  <NewsStand v-if="panel === 'news'" :class="{ px16: dress16 }" :touch="touchUI" @close="closePanel" />
+  <NewsStand v-if="panel === 'news'" :class="{ px16: dress16 || cassetteSide === 'iso' }" :touch="touchUI" @close="closePanel" />
   <FeedbackPanel v-if="panel === 'feedback'" :class="{ px16: dress16 }" :fb="fb" :touch="touchUI" @close="closePanel" />
 </template>
 

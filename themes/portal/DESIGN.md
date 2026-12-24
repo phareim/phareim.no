@@ -76,7 +76,8 @@ the arcade. `tests/portal-world.test.mjs` checks both.
 - **South**: the coast path: a small newsstand building (`SLEEPER_` decal; PHAREIM.MD until 2026-10-13)
   with the kiosk counter in front. Since 2026-10-13 it opens a panel (exit
   `{ panel: 'news' }`) where Sleeper's feed, sleeper.phareim.md, is read
-  inside the game; phareim.md itself is a button in that panel
+  inside the game, as a printed paper; phareim.md itself is the
+  advertisement on its front page
   (`docs/games/portal.md` → "The newsstand").
 - **The beach** (2026-09-26, Petter's wish; it replaced the radio studio
   that stood by the road): a slow chill-out, only east of the pier. Rows
