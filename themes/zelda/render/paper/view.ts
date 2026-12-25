@@ -24,6 +24,7 @@ import { foePic } from '../pics'
 import type { Finish, FrameUI, Kit, Place, SceneItem, Stands, Vec, View, ViewFactory } from '../renderer'
 import type { Light } from '../tiles'
 import { createConfettiSystem, type ConfettiSystem } from './confetti'
+import { drawPaperHook, hookLight } from './hook'
 import { lookOf } from '../looks'
 import { PAPER_UNIFORMS } from './paperShader'
 import { createPaperSky, type PaperSky } from './sky'
@@ -427,6 +428,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
 
     const allItems = kit.queue(standees.scratchContext, s, ui, qx, qy, qw, qh, lights, standees.flatContext)
 
+    hookLight(s, lights)
     const glow = heroFocus && lookOf(def.look).hero
     if (glow) lights.push({ x: s.hero.x, y: s.hero.y + 0.5, z: 0.5, r: glow.r, color: glow.color, a: glow.a })
 
@@ -534,6 +536,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
 
     let fade = 0
     const outCanvas = stage.composite((ctx) => {
+      drawPaperHook(ctx, s, stage.projectToScene, terrain.getGroundElevation)
       kit.projectiles(ctx, s, place, dirOf)
       kit.fx(ctx, s, dt, place, ui.paused, 1 - 0.35 * k, {
         lift: (x, y) => terrain.getGroundElevation(x, y),

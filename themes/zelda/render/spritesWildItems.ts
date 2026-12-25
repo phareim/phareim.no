@@ -50,6 +50,32 @@ const hookLink: Rows = [
   'W.G',
   'kGk',
 ]
+// The paper view's, seen from nearer: a claw with three teeth, and links lying flat and on edge by turns.
+const hookClawV: Rows = [
+  '.kk..k..kk.',
+  'kWk.kWk.kgk',
+  'kWk.kWk.kgk',
+  'kWWkkWkkggk',
+  'kWWWWWgggGk',
+  '.kWWWWggGk.',
+  '..kkWWgkk..',
+  '...kWWgk...',
+  '...kkgkk...',
+]
+const hookRingV: Rows = [
+  '.kkk.',
+  'kWWgk',
+  'kWkgk',
+  'kWkGk',
+  'kgGGk',
+  '.kkk.',
+]
+const hookEdgeV: Rows = [
+  'kWk',
+  'kWk',
+  'kgk',
+  'kGk',
+]
 
 // ---------------------------------------------------------------------------
 // Arc Blade: the sword icon, blade gone white-hot with gold and violet
@@ -246,4 +272,6 @@ export const ITEMS: Record<string, Rows> = {
   item_shroom: itemShroom, item_tube: itemTube, item_walkie: itemWalkie, item_hat: itemHat,
   item_echo: itemEcho,
   hook_head_v: hookHeadV, hook_head_h: hookHeadH, hook_link: hookLink,
+  hook_claw_v: hookClawV, hook_claw_h: rotCW(hookClawV), hook_ring_v: hookRingV, hook_ring_h: rotCW(hookRingV),
+  hook_edge_v: hookEdgeV, hook_edge_h: rotCW(hookEdgeV),
 }

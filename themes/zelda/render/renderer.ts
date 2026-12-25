@@ -933,7 +933,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       return
     }
     // (He does not flicker while somebody talks to him.)
-    if (h.invuln > 0 && h.act !== 'get' && !s.dialog && Math.floor(time * 20) % 2 === 0) return
+    // (Not on the hook's pull: nothing has struck him, he is only out of reach.)
+    if (h.invuln > 0 && h.act !== 'get' && s.hook?.phase !== 'pull' && !s.dialog && Math.floor(time * 20) % 2 === 0) return
     if (!heroBare) shadow(g, x, ground - 1, lift > 0 ? Math.max(6, 10 - Math.round(lift / 5)) : 10)
     if (h.act === 'air' && h.air) {
       const f = airFrame(s)

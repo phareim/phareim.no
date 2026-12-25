@@ -63,6 +63,7 @@ const read = () => b.eval(`(() => {
     item: !!document.querySelector('button[aria-label="Use item or hop"]'),
     news: !!document.querySelector('.nw-box'),
     story: !!document.querySelector('.nw-body'),
+    chain: !!window.__chain,
     swung: window.__swung === true,
     colours: colours.size,
     black: black > 96 * 96 / 3,
@@ -149,13 +150,26 @@ try {
       await b.sleep(500)
       await thumb('button.zelda-pad-a', s => s.news)
     }, { news: true, story: false })
+    // (Caught as it is set: on a slow machine a swing begins and ends between two pictures.)
     await check('and the blade answers A when it is closed', async () => {
       await thumb('.nw-x', 100)
       await b.sleep(600)
-      await b.eval(`(() => { const h = window.__zelda.state.hero; h.x = 15.7; h.y = 14.3; h.dir = 'down'; const i = setInterval(() => { if (h.act === 'swing' || h.swing) { window.__swung = true; clearInterval(i) } }, 8) })()`)
+      await b.eval(`(() => { const h = window.__zelda.state.hero; h.x = 15.7; h.y = 14.3; h.dir = 'down'; let act = h.act; Object.defineProperty(h, 'act', { configurable: true, enumerable: true, get: () => act, set: v => { act = v; if (v === 'swing') window.__swung = true } }) })()`)
       await b.sleep(400)
       await thumb('button.zelda-pad-a', 140)
     }, { ...PLAY, news: false, swung: true })
+  }
+  if (await b.eval('!!window.__zelda')) {
+    // The chain's card edge is a colour of its own: its pixels are counted with the hook in, and with it held out.
+    const edge = () => b.eval(`(() => { const a = document.querySelector('canvas.zelda-canvas'), c = document.createElement('canvas'); c.width = a.width; c.height = a.height; const g = c.getContext('2d'); g.drawImage(a, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 203) + Math.abs(d[i + 1] - 176) + Math.abs(d[i + 2] - 156) < 24) n++; return n })()`)
+    await check('the hook is seen on its way out', async () => {
+      const before = await edge()
+      await b.eval(`(() => { const s = window.__zelda.state, h = s.hero; const k = { x: h.x + 3, y: h.y, dx: 1, dy: 0, dist: 3, phase: 'out', to: null, hit: [], carrying: [] }; Object.defineProperty(s, 'hook', { configurable: true, enumerable: true, get: () => ({ ...k }), set() {} }) })()`)
+      await b.sleep(500)
+      const more = await edge() - before
+      if (more < 60) console.log(`     (${more} px of the chain)`)
+      await b.eval(`window.__chain = ${more >= 60}; Object.defineProperty(window.__zelda.state, 'hook', { configurable: true, enumerable: true, writable: true, value: null })`)
+    }, { ...PLAY, chain: true })
   }
   await check('the canvases are emptied and the map changes: all of it is painted again', async () => {
     const emptied = await b.eval(`(() => {
