@@ -4,7 +4,7 @@
  * or back), then the armour on that side (front, back, left, right), then the
  * core; the core gone and the ship is lost (DESIGN.md, "Damage").
  */
-import { SHIPS } from './balance.ts'
+import { BOSS, SHIPS } from './balance.ts'
 import { makeControls } from './flight.ts'
 import { q4, qCopyTo, unrotateTo, subTo, v3, copyTo, normTo, rotateTo, addTo } from './math.ts'
 import type { Q4, V3 } from './math.ts'
@@ -85,6 +85,11 @@ export function spawnShip(w: World, kind: ShipKind, side: Side, pos: V3, q: Q4 =
     parent: -1,
     mount: v3(),
     torps: 0,
+    bossPhase: kind === 'parmesan' || kind === 'outlet' || kind === 'buffet' ? 1 : 0,
+    bossState: '',
+    bossTimer: 0,
+    rattled: 0,
+    hitByPlayerAt: -9999,
   }
   w.ships.push(s)
   // A big ship's guns are ships of their own, fixed to its hull: they can be targeted and shot off.
@@ -147,16 +152,19 @@ export function hurt(w: World, s: Ship, dmg: number, from: V3, by: number, at: V
   const res: HitResult = { shield: 0, armour: 0, core: 0, side: 'f', killed: false }
   if (!live(s) || dmg <= 0) return res
   const k = SHIPS[s.kind]
+  // Exposed cooling vents / weak spots take amplified damage and pierce residual shield flicker.
+  const exposed = s.bossState === 'exposed'
+  const effectiveDmg = exposed ? Math.round(dmg * BOSS.exposedMult) : dmg
   // A big ship takes damage as one pool (the front shield, the front armour, the core): a strike is
   // counted in torpedoes, wherever they land.
   const side = k.capital || k.fixed ? 'f' : sideOf(s, from)
   res.side = side
-  let left = dmg
+  let left = effectiveDmg
   const front = side !== 'b'
   // The shield on the side the hit comes from; left and right hits share the front shield's
   // half that faces them: half on each.
-  if (pierce) {
-    // A torpedo goes through the shield.
+  if (pierce || exposed) {
+    // A torpedo (or an exposed weak-spot hit) goes through the shield.
   } else if (side === 'f' || side === 'b') {
     const take = Math.min(left, front ? s.shieldF : s.shieldB)
     if (front) s.shieldF -= take; else s.shieldB -= take
@@ -179,7 +187,8 @@ export function hurt(w: World, s: Ship, dmg: number, from: V3, by: number, at: V
   }
   s.sinceHit = 0
   s.lastHitBy = by
-  emit(w, { type: res.armour > 0 || res.core > 0 ? 'armourHit' : 'shieldHit', a: s.id, b: by, pos: copyTo(v3(), at), value: dmg, kind: side })
+  if (by === w.player) s.hitByPlayerAt = w.tick
+  emit(w, { type: res.armour > 0 || res.core > 0 ? 'armourHit' : 'shieldHit', a: s.id, b: by, pos: copyTo(v3(), at), value: effectiveDmg, kind: side })
   if (s.core <= 0) {
     res.killed = true
     kill(w, s, by)

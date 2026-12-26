@@ -10,20 +10,20 @@
  * landing; losing the Calzone or the Deep Dish loses it at once. DESIGN.md,
  * "A sortie".
  */
-import { GUN, SCORE, SHIPS, SHIELD, SPACE, TICK } from './balance.ts'
+import { BOSS, GUN, SCORE, SHIPS, SHIELD, SLIDE, SPACE, STREAK, SYSTEMS, TICK } from './balance.ts'
 import { aiWeapons, attackersOf, formOn, setMode, stepAi, stepEscapes } from './ai.ts'
 import { clearControls, fly, makeControls, steerTo } from './flight.ts'
-import { fireGuns, HULLS, leadDir, stepAutoTurrets, stepGunCharge, stepShots, turretWorld } from './guns.ts'
+import { fireGuns, fireSpread, HULLS, leadDir, stepAutoTurrets, stepGunCharge, stepShots, turretWorld } from './guns.ts'
 import {
   addTo, angleBetween, copyTo, dist, distSq, forwardTo, maddTo, normTo, q4, qLookTo, rightTo, rotateTo, setTo, subTo, unrotateTo, upTo, v3,
 } from './math.ts'
-import { launchMissile, stepLock, stepMissiles } from './missiles.ts'
+import { launchMissile, stepLock, stepMissiles, turretsLeft } from './missiles.ts'
 import type { MissionDef, Placed, ScriptDo, WingmanId } from './missions.ts'
-import { makeRng, randRange } from './rng.ts'
+import { chance, makeRng, randInt, randRange } from './rng.ts'
 import { calzoneTurret, makeCrew, partnerPilot, partnerTurret, playerTurret, stepDecoys, swapSeats } from './seats.ts'
 import type { Crew } from './seats.ts'
 import { attach, hurt, kill, live, placeAttached, shipAt, spawnShip, wholeness } from './ships.ts'
-import type { Controls, Input, Nav, PilotId, Ship, SpawnGroup, World } from './types.ts'
+import type { Controls, Input, Nav, PilotId, Ship, SpawnGroup, SystemId, World } from './types.ts'
 
 export const LAUNCH_TICKS = 150
 export const AUTO_TICKS = 200
@@ -61,12 +61,14 @@ export interface WorldOpts {
   morale?: number
   /** The partner's mood 0..1: how steady their hands are on the turret. */
   mood?: number
+  /** Ate Nonna's test Volcano before sortie 5 (DESIGN.md, "The Sugar Crash"). */
+  sugarCrash?: boolean
 }
 
 export function makeInput(): Input {
   return {
     pitch: 0, yaw: 0, roll: 0, burn: false, brake: false, fire: false, missile: false,
-    nextTarget: false, attacker: false, swap: false, auto: false, order: null, pick: null, touch: false,
+    nextTarget: false, attacker: false, swap: false, auto: false, order: null, pick: null, touch: false, overdrive: false,
   }
 }
 
@@ -99,6 +101,19 @@ export function createWorld(o: WorldOpts): Voyage {
     },
     score: 0,
     ejected: false,
+    streak: 0,
+    streakTimer: 0,
+    maxStreak: 0,
+    overdrive: 0,
+    overdriveTicks: 0,
+    swapBonusTicks: 0,
+    slideTicks: 0,
+    slideCool: 0,
+    torpSaves: 0,
+    systems: { valves: 0, turret: 0, burner: 0, deck: 0 },
+    sugarCrash: !!o.sugarCrash && def.id === 'hansshot',
+    sugarTicks: 0,
+    sugarCleared: false,
     def,
     crew: makeCrew(),
     ctl: makeControls(),
@@ -159,6 +174,7 @@ export function autoReady(w: Voyage): boolean {
   if (m.stage !== 'fly') return false
   const me = calzone(w)
   if (!live(me)) return false
+  if (w.systems.deck > 0) return false
   // Something still to come here (a wave, a defection, help on its way) holds the autopilot.
   if (m.pending.length > 0 || m.script.length > 0) return false
   return !hostileNear(w, me, SPACE.autoClear)
@@ -296,6 +312,11 @@ function autoJump(w: Voyage): void {
     s.energy = 1
     s.fuel = 1
   }
+  w.systems.valves = 0
+  w.systems.turret = 0
+  w.systems.burner = 0
+  w.systems.deck = 0
+  w.sugarTicks = 0
   m.launchers.length = 0
   w.shots.length = 0
   w.missiles.length = 0
@@ -346,19 +367,22 @@ const LEAD = v3()
 /** Orders to the wing over the comms. */
 function giveOrder(w: Voyage, me: Ship, order: NonNullable<Input['order']>): void {
   w.events.push({ type: 'order', kind: order })
-  w.events.push({ type: 'cue', cue: 'order-' + order })
   if (order === 'taunt') {
-    // The back seat opens the channel and insults whoever is targeted: it comes for the Calzone.
+    w.events.push({ type: 'cue', cue: 'order-taunt' })
+    // The back seat opens the channel and insults whoever is targeted: it comes for the Calzone and gets rattled.
     const o = shipAt(w, me.target)
     if (live(o) && o.ai && o.side !== me.side) {
       o.target = me.id
+      o.rattled = 300
       if (o.ai.mode === 'strike' || o.ai.mode === 'flee') setMode(o.ai, 'attack')
-      w.events.push({ type: 'cue', cue: 'taunted', a: o.id })
+      w.events.push({ type: 'cue', cue: o.pilot === 'parmesan' ? 'taunted-parmesan' : 'taunted', a: o.id })
     }
     return
   }
+  let responder = ''
   for (const s of w.ships) {
     if (!live(s) || s.side !== me.side || !s.ai || s.id === me.id || SHIPS[s.kind].capital || s.role === 'protect') continue
+    if (!responder && s.pilot) responder = s.pilot
     s.ai.order = order
     if (order === 'form') { setMode(s.ai, 'form') }
     else if (order === 'attack') {
@@ -368,9 +392,10 @@ function giveOrder(w: Voyage, me: Ship, order: NonNullable<Input['order']>): voi
     } else if (order === 'help') {
       const a = attackersOf(w, me, 4000)[0]
       if (a) { s.target = a.id; setMode(s.ai, 'attack') }
-      s.ai.order = null
+      else s.ai.order = null
     }
   }
+  w.events.push({ type: 'cue', cue: responder ? `order-${order}-${responder}` : `order-${order}` })
 }
 
 function endMission(w: Voyage, result: 'won' | 'lost', why: string): void {
@@ -418,6 +443,9 @@ function doScript(w: Voyage, what: ScriptDo | string): void {
     if (duo && duo.ai) {
       duo.side = 'them'
       duo.role = 'ace'
+      duo.bossPhase = 1
+      duo.bossState = ''
+      duo.bossTimer = 0
       duo.target = me.id
       duo.ai.leader = -1
       duo.ai.order = null
@@ -428,9 +456,12 @@ function doScript(w: Voyage, what: ScriptDo | string): void {
   } else if (what === 'hansBack') {
     const p = maddTo(v3(), me.pos, forwardTo(v3(), me.q), -900)
     p.y += 200
-    const s = spawnShip(w, 'pigeon', 'us', p, me.q, { name: 'CENTURY PIGEON', pilot: 'duo', ai: 'attack', skill: 0.8, nerve: 1, speed: 400 })
+    const s = spawnShip(w, 'pigeon', 'us', p, me.q, { name: 'CENTURY PIGEON', pilot: 'duo', ai: 'attack', skill: 0.85, nerve: 1, speed: 420 })
     formOn(s, me, 1)
+    const parm = w.ships.find(o => live(o) && o.kind === 'parmesan')
+    if (parm) s.target = parm.id
     setMode(s.ai!, 'attack')
+    w.mission.flags.hansClear = true
     w.events.push({ type: 'cue', cue: 'hansBack', a: s.id })
   } else if (what === 'dareLeave') {
     for (const s of w.ships) if (live(s) && s.side === 'them' && s.role !== 'ace' && s.ai) setMode(s.ai, 'flee')
@@ -528,17 +559,273 @@ function stepMission(w: Voyage): void {
   }
 }
 
-/** Score the kills of this tick: ours fully (either seat), the wing's at half. */
-function scoreKills(w: Voyage): void {
-  for (const e of w.events) {
-    if (e.type !== 'kill') continue
-    const victim = shipAt(w, e.a ?? -1)
-    if (!victim || victim.side === 'us') continue
-    const by = shipAt(w, e.b ?? -1)
-    const pts = e.value ?? 0
-    if (by && by.id === w.player) { w.score += pts; w.mission.kills++ }
-    else if (by && by.side === 'us') w.score += Math.round(pts / 2)
+function addOverdrive(w: Voyage, amount: number): void {
+  if (w.overdriveTicks > 0 || amount <= 0) return
+  const wasReady = w.overdrive >= 1
+  w.overdrive = Math.min(1, w.overdrive + amount)
+  if (!wasReady && w.overdrive >= 1) {
+    w.events.push({ type: 'overdrive', a: w.player, value: 0 })
+    w.events.push({ type: 'cue', cue: 'overdriveReady' })
   }
+}
+
+function activateOverdrive(w: Voyage, me: Ship): void {
+  if (w.overdrive < 1 || w.overdriveTicks > 0) return
+  w.overdrive = 0
+  w.overdriveTicks = Math.round(STREAK.overdriveDuration * 60)
+  const k = SHIPS[me.kind]
+  me.shieldF = Math.min(k.shield, me.shieldF + k.shield * 0.35)
+  me.shieldB = Math.min(k.shield, me.shieldB + k.shield * 0.35)
+  me.fuel = Math.min(1, me.fuel + 0.5)
+  if (w.systems.valves > 0) {
+    w.systems.valves = 0
+    w.events.push({ type: 'sysFix', a: me.id, system: 'valves' })
+  }
+  w.events.push({ type: 'overdrive', a: me.id, value: 1 })
+  w.events.push({ type: 'cue', cue: 'overdriveOn' })
+}
+
+/** Multi-phase boss spectacles, telegraphed patterns, weak-spot cooling windows, and capital turret-strip rewards. */
+function stepBosses(w: Voyage): void {
+  const me = calzone(w)
+  const m = w.mission
+  for (const s of w.ships) {
+    if (!live(s)) continue
+    if (s.rattled > 0) s.rattled--
+    if (s.side !== 'them') continue
+
+    // Stripping all turrets on a capital ship (including the Hut) rewards faster torpedo locks & exposes cooling vents!
+    if ((s.kind === 'outlet' || s.kind === 'buffet' || s.kind === 'hut') && !m.flags['stripped' + s.id]) {
+      const t = turretsLeft(w, s)
+      if (t.total > 0 && t.live === 0) {
+        m.flags['stripped' + s.id] = true
+        w.events.push({ type: 'cue', cue: 'turretsCleared', a: s.id })
+        if (s.kind !== 'hut') {
+          s.bossState = 'exposed'
+          s.bossTimer = BOSS.turretsClearedExposed
+          w.events.push({ type: 'bossExposed', a: s.id, kind: s.kind, pos: copyTo(v3(), s.pos) })
+        }
+      }
+    }
+
+    if (s.bossPhase <= 0) continue
+
+    // A fleeing ace breaks off all boss patterns immediately instead of cycling into exposed.
+    if (s.ai?.mode === 'flee') {
+      s.bossState = ''
+      s.bossTimer = 0
+      continue
+    }
+
+    // Tick down active boss pattern timers.
+    if (s.bossTimer > 0) {
+      s.bossTimer--
+      if (s.bossTimer <= 0) {
+        if (s.bossState === 'charge') {
+          s.bossState = 'barrage'
+          s.bossTimer = BOSS.barrageTicks
+        } else if (s.bossState === 'barrage') {
+          s.bossState = 'exposed'
+          s.bossTimer = BOSS.exposedTicks
+          s.shieldF *= 0.35
+          s.shieldB *= 0.35
+          w.events.push({ type: 'bossExposed', a: s.id, kind: s.kind, pos: copyTo(v3(), s.pos) })
+          w.events.push({ type: 'cue', cue: 'bossExposed', a: s.id })
+        } else {
+          s.bossState = ''
+        }
+      }
+    }
+
+    const whole = wholeness(s)
+    const k = SHIPS[s.kind]
+    if (s.kind === 'parmesan') {
+      const next = s.bossPhase === 1 && whole <= BOSS.parmesanPhase2 ? 2 : s.bossPhase === 2 && whole <= BOSS.parmesanPhase3 ? 3 : 0
+      if (next > 0) {
+        s.bossPhase = next
+        s.bossState = 'charge'
+        s.bossTimer = BOSS.chargeTicks
+        s.shieldF = Math.min(k.shield, s.shieldF + k.shield * 0.28)
+        s.shieldB = Math.min(k.shield, s.shieldB + k.shield * 0.28)
+        w.events.push({ type: 'bossPhase', a: s.id, kind: s.kind, value: next, pos: copyTo(v3(), s.pos) })
+        w.events.push({ type: 'cue', cue: next === 2 ? 'bossPhase-parmesan-2' : 'bossPhase-parmesan-3', a: s.id })
+      } else if (s.bossPhase >= 2 && s.bossState === '' && w.tick % (15 * 60) === 0 && live(me) && dist(s.pos, me.pos) < 2600) {
+        s.bossState = 'charge'
+        s.bossTimer = BOSS.chargeTicks
+      }
+    } else if (s.kind === 'pigeon') {
+      if (s.bossPhase === 1 && whole <= BOSS.duoPhase2) {
+        s.bossPhase = 2
+        s.bossState = 'charge'
+        s.bossTimer = BOSS.chargeTicks
+        s.shieldF = Math.min(k.shield, s.shieldF + k.shield * 0.25)
+        w.events.push({ type: 'bossPhase', a: s.id, kind: s.kind, value: 2, pos: copyTo(v3(), s.pos) })
+        w.events.push({ type: 'cue', cue: 'bossPhase-duo-2', a: s.id })
+      }
+    } else if (s.kind === 'outlet') {
+      if (s.bossPhase === 1 && whole <= BOSS.outletPhase2) {
+        s.bossPhase = 2
+        s.bossState = 'exposed'
+        s.bossTimer = 240
+        w.events.push({ type: 'bossPhase', a: s.id, kind: s.kind, value: 2, pos: copyTo(v3(), s.pos) })
+        w.events.push({ type: 'cue', cue: 'bossPhase-outlet-2', a: s.id })
+        const nav = m.navs[m.nav === 0 ? m.navs.length - 1 : m.nav - 1] ?? m.navs[0]!
+        spawnGroup(w, { kind: 'rat', count: 2, from: 'far', range: 260, goFor: 'player', delay: 0, skill: 0.5 }, nav, s)
+      }
+    } else if (s.kind === 'buffet') {
+      const next = s.bossPhase === 1 && whole <= BOSS.buffetPhase2 ? 2 : s.bossPhase === 2 && whole <= BOSS.buffetPhase3 ? 3 : 0
+      if (next > 0) {
+        s.bossPhase = next
+        s.bossState = 'exposed'
+        s.bossTimer = 240
+        w.events.push({ type: 'bossPhase', a: s.id, kind: s.kind, value: next, pos: copyTo(v3(), s.pos) })
+        w.events.push({ type: 'cue', cue: next === 2 ? 'bossPhase-buffet-2' : 'bossPhase-buffet-3', a: s.id })
+        if (live(me) && dist(s.pos, me.pos) < 3000) {
+          subTo(TMP, me.pos, s.pos)
+          normTo(TMP, TMP)
+          fireSpread(w, s, TMP, 5, 0.08, 10, GUN.speed * 0.72)
+        }
+      }
+    }
+  }
+}
+
+const SYSTEM_IDS: readonly SystemId[] = ['valves', 'turret', 'burner', 'deck']
+
+/** Systems damage on core breach, and the partner slapping the wood dash with a wrench to fix them. */
+function stepSystems(w: Voyage, me: Ship, prevCore: number): void {
+  if (me.core < prevCore) {
+    // Core hit resets the active kill streak (high-stakes risk/reward).
+    w.streak = 0
+    w.streakTimer = 0
+    if ((w.def.act >= 2 || me.core < 60) && chance(w.rng, 0.35)) {
+      const healthy = SYSTEM_IDS.filter(id => w.systems[id] <= 0)
+      if (healthy.length > 0) {
+        const pick = healthy[randInt(w.rng, healthy.length)]!
+        w.systems[pick] = pick === 'deck' ? SYSTEMS.deckRepairTicks : SYSTEMS.repairTicks
+        w.events.push({ type: 'sysCrack', a: me.id, system: pick })
+        w.events.push({ type: 'cue', cue: 'sysCracked' })
+      }
+    }
+  }
+  const repairRate = me.sinceHit > 180 ? 2 : 1
+  for (const id of SYSTEM_IDS) {
+    if (w.systems[id] <= 0) continue
+    w.systems[id] = Math.max(0, w.systems[id] - repairRate)
+    if (w.systems[id] === 0) {
+      w.events.push({ type: 'sysFix', a: me.id, system: id })
+      w.events.push({ type: 'cue', cue: 'sysFixed' })
+    }
+  }
+}
+
+/** The Sugar Crash (DESIGN.md): ate Nonna's test Volcano before sortie 5. Survive Nav 1 for +1000 Iron Stomach! */
+function stepSugar(w: Voyage, me: Ship, c: Controls): void {
+  if (!w.sugarCrash || w.sugarCleared || w.mission.stage !== 'fly') return
+  if (w.mission.navs[1]?.met && !hostileNear(w, me, SPACE.autoClear)) {
+    w.sugarCleared = true
+    w.sugarTicks = 0
+    w.score += STREAK.ironStomachBonus
+    w.events.push({ type: 'sugar', a: me.id, value: STREAK.ironStomachBonus })
+    w.events.push({ type: 'cue', cue: 'ironStomach' })
+    return
+  }
+  if (w.sugarTicks <= 0 && w.tick > 360 && w.tick % (24 * 60) === 0) {
+    w.sugarTicks = 210
+    w.events.push({ type: 'sugar', a: me.id, value: 0 })
+    w.events.push({ type: 'cue', cue: 'sugarCrash' })
+  }
+  if (w.sugarTicks > 0) {
+    w.sugarTicks--
+    if (w.seat === 'front') {
+      c.pitch = -c.pitch
+      c.yaw = Math.max(-1, Math.min(1, c.yaw + Math.sin(w.tick / 7) * 0.2))
+    }
+  }
+}
+
+/** Score kills, streak chains, Overdrive charge, torpedo saves, Hot Seat swap kills, clutch saves & crossfires. */
+function scoreKills(w: Voyage): void {
+  const me = calzone(w)
+  if (w.streakTimer > 0) {
+    w.streakTimer--
+    if (w.streakTimer <= 0) w.streak = 0
+  }
+  if (w.overdriveTicks > 0) w.overdriveTicks--
+  if (w.swapBonusTicks > 0) w.swapBonusTicks--
+  if (w.slideTicks > 0) w.slideTicks--
+  if (w.slideCool > 0) w.slideCool--
+
+  const extraEvents: typeof w.events = []
+  for (const e of w.events) {
+    if (e.type === 'torpShot' && me && e.b === me.id) {
+      w.torpSaves++
+      w.streak++
+      w.streakTimer = Math.round(STREAK.window * 60)
+      if (w.streak > w.maxStreak) w.maxStreak = w.streak
+      const mult = Math.min(STREAK.maxMult, Math.max(1, w.streak))
+      const pts = STREAK.torpSaveBonus * mult
+      w.score += pts
+      addOverdrive(w, STREAK.torpSaveCharge)
+      extraEvents.push({ type: 'clutch', a: me.id, kind: 'torpSave', pos: e.pos, value: pts })
+      extraEvents.push({ type: 'cue', cue: 'torpShotDown' })
+    } else if (e.type === 'decoy' && me && e.a === me.id && (e.value ?? 0) > 0) {
+      addOverdrive(w, STREAK.decoyCharge)
+      if (w.seat === 'back') {
+        w.score += STREAK.clutchBonus
+        extraEvents.push({ type: 'clutch', a: me.id, kind: 'decoySave', pos: copyTo(v3(), me.pos), value: STREAK.clutchBonus })
+        extraEvents.push({ type: 'cue', cue: 'clutchSave' })
+      }
+    } else if (e.type === 'kill') {
+      const victim = shipAt(w, e.a ?? -1)
+      if (!victim || victim.side === 'us') continue
+      const by = shipAt(w, e.b ?? -1)
+      const basePts = e.value ?? 0
+      if (by && by.id === w.player) {
+        w.streak++
+        w.streakTimer = Math.round(STREAK.window * 60)
+        if (w.streak > w.maxStreak) w.maxStreak = w.streak
+        const mult = Math.min(STREAK.maxMult, Math.max(1, w.streak))
+        const overMult = w.overdriveTicks > 0 ? 2 : 1
+        const pts = Math.round(basePts * mult * overMult)
+        w.score += pts
+        w.mission.kills++
+        e.value = pts
+        addOverdrive(w, e.seat === 'back' ? STREAK.turretKillCharge : STREAK.killCharge)
+        if (w.streak >= 2) extraEvents.push({ type: 'streak', a: me!.id, value: w.streak, pos: e.pos })
+        if (w.streak === 3) extraEvents.push({ type: 'cue', cue: 'streak3' })
+        else if (w.streak === 5) extraEvents.push({ type: 'cue', cue: 'streak5' })
+        if (w.swapBonusTicks > 0) {
+          w.swapBonusTicks = 0
+          w.score += STREAK.swapBonus
+          addOverdrive(w, STREAK.swapKillCharge)
+          extraEvents.push({ type: 'clutch', a: me!.id, kind: 'swapKill', pos: e.pos, value: STREAK.swapBonus })
+          extraEvents.push({ type: 'cue', cue: 'swapKill' })
+        } else if (me) {
+          const vTgt = shipAt(w, victim.target)
+          const savedVip = !!(vTgt && vTgt.side === 'us' && (vTgt.role === 'protect' || vTgt.id === w.carrier) && (victim.kind === 'hound' || victim.target !== me.id))
+          const lowMe = me.shieldF <= 0 && me.shieldB <= 0
+          if (savedVip || lowMe) {
+            w.score += STREAK.clutchBonus
+            addOverdrive(w, 0.15)
+            extraEvents.push({ type: 'clutch', a: me.id, kind: 'clutchSave', pos: e.pos, value: STREAK.clutchBonus })
+            extraEvents.push({ type: 'cue', cue: 'clutchSave' })
+          }
+        }
+      } else if (by && by.side === 'us') {
+        w.score += Math.round(basePts / 2)
+        if (me && w.tick - victim.hitByPlayerAt < 240) {
+          w.score += STREAK.crossfireBonus
+          addOverdrive(w, 0.12)
+          extraEvents.push({ type: 'clutch', a: me.id, kind: 'crossfire', pos: e.pos, value: STREAK.crossfireBonus })
+        }
+        if (me && victim.target === me.id && (me.shieldF <= 0 || me.shieldB <= 0)) {
+          extraEvents.push({ type: 'cue', cue: 'clutchSave' })
+        }
+      }
+    }
+  }
+  for (const x of extraEvents) w.events.push(x)
 }
 
 /** One tick. */
@@ -549,6 +836,7 @@ export function step(w: Voyage, input: Input): void {
   w.events.length = 0
   m.t++
   const me = calzone(w)
+  const prevCore = me ? me.core : 0
   const c = clearControls(w.ctl)
   const crew = w.crew
 
@@ -562,8 +850,13 @@ export function step(w: Voyage, input: Input): void {
         if (w.def.startHome) arrive(w, 0)
       }
     } else if (m.stage === 'fly') {
-      if (input.swap) swapSeats(w, crew, me)
+      if (input.swap) {
+        const before = crew.swapping
+        swapSeats(w, crew, me)
+        if (before === 0 && crew.swapping > 0) w.swapBonusTicks = Math.round(STREAK.swapWindow * 60) + crew.swapping
+      }
       if (input.order) giveOrder(w, me, input.order)
+      if (input.overdrive && crew.swapping === 0) activateOverdrive(w, me)
       if (crew.swapping > 0) {
         crew.swapping--
       } else if (w.seat === 'front') {
@@ -571,6 +864,12 @@ export function step(w: Voyage, input: Input): void {
         c.pitch = input.pitch; c.yaw = input.yaw; c.roll = input.roll
         c.burn = input.burn; c.brake = input.brake
         c.fire = input.fire; c.missile = input.missile
+        // Snap-Slide: braking into a hard turn pivots the nose faster, with a cooldown between slides.
+        if (c.brake && !c.burn && Math.hypot(c.pitch, c.yaw) > 0.65 && me.speed > SHIPS.calzone.cruise * 0.65 && w.slideTicks <= 0 && w.slideCool <= 0) {
+          w.slideTicks = SLIDE.duration
+          w.slideCool = SLIDE.duration + SLIDE.cool
+          w.events.push({ type: 'slide', a: me.id })
+        }
       } else {
         // The partner flies; the sortie's next point is where they go when it is quiet.
         if (me.ai) {
@@ -582,6 +881,7 @@ export function step(w: Voyage, input: Input): void {
         }
         playerTargeting(w, me, { ...input, nextTarget: false, pick: null })
       }
+      stepSugar(w, me, c)
       const goal = autoGoal(w)
       if (input.auto && goal !== 'none') {
         m.stage = goal === 'land' ? 'land' : 'auto'
@@ -610,7 +910,12 @@ export function step(w: Voyage, input: Input): void {
   // Ships fly. The Calzone under its controls; the AI under theirs; fixed parts ride their hulls.
   for (const s of w.ships) {
     if (!live(s)) continue
-    if (s.id === w.player) { fly(s, c, dt); continue }
+    if (s.id === w.player) {
+      const turnBoost = w.slideTicks > 0 && c.brake ? SLIDE.turnBoost : 1
+      const refuelMult = w.systems.burner > 0 ? 0.65 : 1
+      fly(s, c, dt, turnBoost, refuelMult)
+      continue
+    }
     if (s.parent >= 0) continue
     if (s.ai) {
       const ac = stepAi(w, s, dt)
@@ -638,7 +943,7 @@ export function step(w: Voyage, input: Input): void {
     const tgt = shipAt(w, me.target)
     const assist = live(tgt) && leadDir(LEAD, me.pos, me, tgt, GUN.speed) && dist(tgt.pos, me.pos) < 2600 ? LEAD : null
     const cone = input.touch ? GUN.assistTouch : GUN.assistKeys
-    if (c.fire) fireGuns(w, me, w.seat === 'front' ? 'front' : '', assist, w.seat === 'front' ? cone : 0.03)
+    if (c.fire) fireGuns(w, me, w.seat === 'front' ? 'front' : '', assist, w.seat === 'front' ? cone : 0.03, w.overdriveTicks > 0)
     if (w.seat === 'front' && c.missile) launchMissile(w, me)
     if (w.seat === 'front') partnerTurret(w, crew, me, partnerPilot(w), dt)
     else playerTurret(w, crew, me, input, dt)
@@ -654,12 +959,14 @@ export function step(w: Voyage, input: Input): void {
   for (const s of w.ships) {
     if (!live(s)) continue
     s.sinceHit++
-    if (s.sinceHit > SHIELD.wait * 60) {
+    if (s.sinceHit > SHIELD.wait * 60 && s.bossState !== 'exposed') {
       const k = SHIPS[s.kind]
       s.shieldF = Math.min(k.shield, s.shieldF + k.shield * SHIELD.regen * dt)
       s.shieldB = Math.min(k.shield, s.shieldB + k.shield * SHIELD.regen * dt)
     }
   }
+  if (live(me)) stepSystems(w, me, prevCore)
+  stepBosses(w)
   scoreKills(w)
   stepMission(w)
   if (live(me)) stepEscapes(w, me.pos)
@@ -724,7 +1031,7 @@ export function onTarget(w: Voyage, cone: number): boolean {
   if (!live(me) || w.mission.stage !== 'fly' || w.crew.swapping > 0) return false
   if (w.seat === 'front') {
     const t = shipAt(w, me.target)
-    if (!live(t) || t.side === me.side || dist(t.pos, me.pos) > 2200 || SHIPS[t.kind].gunproof) return false
+    if (!live(t) || t.side === me.side || dist(t.pos, me.pos) > 2200 || (SHIPS[t.kind].gunproof && t.bossState !== 'exposed')) return false
     if (!leadDir(ALIGN, me.pos, me, t, GUN.speed)) return false
     forwardTo(FWD, me.q)
     return angleBetween(FWD, ALIGN) < cone

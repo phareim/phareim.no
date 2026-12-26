@@ -14,9 +14,9 @@ file says what is built and where.
 | `themes/voyagers2/DESIGN.md` | The design: world, the two seats, flying, guns, missiles, damage, enemies, the wing, a sortie, the campaign, the picture, the cockpit, controls, tuning targets |
 | `themes/voyagers2/Landing.vue` | The title (server-rendered): new campaign or continue, who you are. Loads `Campaign.vue` on the tap that leaves it, so `/` carries the title alone |
 | `themes/voyagers2/Campaign.vue` | Everything after the title: act cards, the hub, a sortie (`Game.vue`, mounted only while one runs), the debrief, the ending, the Hall of Fame (`voyagers2`, the campaign's score, once at the end). The save: localStorage `voyagers2.save` |
-| `themes/voyagers2/Hub.vue`, `roomSpots.json` | The Deep Dish between sorties: three rooms (pictures with the crew in them; the boxes of who and what can be tapped come from the art lab's `rooms.json`), the faces to tap under them, the talk box with choices, Nonna's briefing, the chalkboard route, the killboard, Babs on the TV |
-| `themes/voyagers2/Game.vue` | A sortie: the canvas, the 60 Hz clock, keys and thumbs, the comms, sounds, the radio's intensity, the debug hook |
-| `themes/voyagers2/audio.ts` | One-shots made by Web Audio |
+| `themes/voyagers2/Hub.vue`, `roomSpots.json` | The Deep Dish between sorties: three rooms (pictures with the crew and interactive props in them — oven, radio, pizza/Test Volcano, porthole, moped, oven door, arcade cabinet, vending machine; boxes from `rooms.json`), the faces to tap under them, the talk box with choices, Nonna's briefing, the chalkboard route, the killboard (with crew morale & partner mood), Babs on the TV |
+| `themes/voyagers2/Game.vue` | A sortie: the canvas, the 60 Hz clock, keys and thumbs (`V` / `OVR` overdrive, `Z` snap-slide, back-seat manual decoys, pause invert toggle `I` / `INV`), the comms, sounds, hit-confirm / directional damage cues, the radio's intensity, the debug hook |
+| `themes/voyagers2/audio.ts` | One-shots made by Web Audio (guns, hits, hit-confirm, lock, klaxon, decoy, CB, overdrive surge, boss phase sting, streak chime, torpedo save fanfare, system crack/fix, snap-slide) |
 | `themes/voyagers2/engine/` | The simulation, pure and seeded, one `step()` a tick (below) |
 | `themes/voyagers2/story/` | `cues.ts`, `lines.ts`, `director.ts`, `glue.ts` (the comms in flight); `hub.ts` (briefings, talks, choices, debriefs, horoscopes, endings) |
 | `themes/voyagers2/render/` | `index.ts` (the frame), `scene.ts` (three.js), `toon.ts` (four tones, the outline), `models.ts` + `shapes.ts` (every ship in code), `hud.ts`, `dash.ts`, `layout.ts`, `palette.ts`, `pix.ts` |
@@ -31,14 +31,14 @@ file says what is built and where.
 |---|---|
 | `math.ts`, `rng.ts` | Vectors and quaternions (three.js's axes: nose down −z); the seeded generator |
 | `types.ts`, `balance.ts` | The shapes of things; every number |
-| `flight.ts` | How a ship flies, and `steerTo` |
-| `ships.ts` | Spawning (a big ship's guns are ships of their own, fixed to it), damage (shield, armour by side, core; a big ship as one pool; a torpedo pierces shields), kills |
-| `guns.ts` | Nose guns with the aim help, turrets, bolts (swept hits; a gunproof hull only sparks; torpedoes can be shot down) |
-| `missiles.ts` | Locks, seekers, darts, the Calzone's torpedoes (5 s lock on a big ship), the hound's (7 s), decoys |
-| `ai.ts` | Every pilot that is not the player; aces run when wrecked |
-| `seats.ts` | The two seats |
+| `flight.ts` | How a ship flies, `steerTo`, and Snap-Slide pivot turns (braking into a hard turn) |
+| `ships.ts` | Spawning (a big ship's guns are ships of their own, fixed to it), damage (shield, armour by side, core; exposed weak spots take 1.5× shield-piercing hits; a big ship as one pool; a torpedo pierces shields), kills |
+| `guns.ts` | Nose guns with aim help and Oven Overdrive twin superheated bolts, boss spread barrages, turrets, bolts (swept hits; a gunproof hull deflects unless its cooling core is exposed; shooting down enemy torpedoes triggers Torp Save) |
+| `missiles.ts` | Locks, seekers, darts, the Calzone's torpedoes (dynamic 5 s → 3 s lock as capital turrets are stripped, plus Hans's finale boost), the hound's (7 s), decoys |
+| `ai.ts` | Every pilot that is not the player: Rat dive choreography, Bear jousts, wingman wing-link cover fire, rattled taunt commits, multi-phase boss patterns (charge → barrage → exposed cooling window), aces running when wrecked |
+| `seats.ts` | The two seats (Overdrive turret boost, cracked-turret slowdown, manual decoys from the back seat) |
 | `missions.ts` | The ten sorties as data: nav points, waves, convoys, big ships parked at a nav point, scripted events, the goal |
-| `world.ts` | The world and `step`: nav points, the autopilot (it refills shields), landing, solid hulls, goals judged at the landing, the script (Hans defects, Hans comes back, the duel's escorts leave, help arrives), launchers |
+| `world.ts` | The world and `step`: nav points, autopilot (refills shields & patches systems), landing, solid hulls, streak chains (up to 5×), Oven Overdrive surge, Hot Seat swap kills, clutch/crossfire/torp-save bonuses, multi-phase bosses, systems damage & partner wrench repair, the Sugar Crash on sortie 5, dynamic wingman CB answers, goals judged at landing, the script, launchers |
 | `campaign.ts` | The tree (two deciding sorties, two endings: eight ways through, always eight sorties), the save, sortie titles |
 | `bot.ts` | The test pilot: CLUMSY (keys), CASUAL, SHARP |
 
@@ -93,41 +93,42 @@ the CPU: a `CHROME_BIN` wrapper that runs `chromium-browser --use-angle=swiftsha
 --enable-unsafe-swiftshader`, through `heavy -x chrome`. Never against phareim.no or a
 preview: the ending posts a score.
 
-## Tuning (2026-10-16, bots, 4 to 6 seeds a sortie)
+## Tuning (2026-12-26, bots, 4 seeds a sortie)
 
 | Sortie | CLUMSY | CASUAL | SHARP |
 |---|---|---|---|
 | FIRST SHIFT | 4/4 | 4/4 | 4/4 |
 | CONVOY | 4/4 | 4/4 | 4/4 |
-| OVEN UNDER SIEGE | 5/6 | 4/6 | 4/6 |
+| OVEN UNDER SIEGE | 4/4 | 3/4 | 3/4 |
 | TAKE-OUT | 4/4 | 4/4 | 4/4 |
 | SPILLED SAUCE | 4/4 | 4/4 | 4/4 |
-| HANS SHOT FIRST | 4/4 | 4/4 | 3/4 |
-| THE DARE | 0/4 | 2/4 | 4/4 |
-| THE BUFFET | 2/4 | 3/4 | 3/4 |
-| LAST SLICE | 6/6 | 6/6 | 6/6 |
-| HEART OF THE OVEN | 1/6 | 4/6 | 5/6 |
+| HANS SHOT FIRST | 4/4 | 4/4 | 4/4 |
+| THE DARE | 1/4 | 3/4 | 4/4 |
+| THE BUFFET | 2/4 | 4/4 | 3/4 |
+| LAST SLICE | 4/4 | 4/4 | 4/4 |
+| HEART OF THE OVEN | 4/4 | 3/4 | 4/4 |
 
-The bots never shoot torpedoes down and never taunt a bomber off; a person can. What moved
-the numbers: fights at a few hundred metres, breaks long enough to turn onto a tail, aim help
-of 2.5° on keys and 6° on touch, slow shields, the bubble's twin guns going for what chases
-the Calzone, decoys that work (a seeker hits only what it chases), torpedoes that pierce
-shields, solid hulls, shields refilled by the autopilot, the hound's long lock.
+The bots never shoot torpedoes down and never taunt a bomber off; a person can. Casual and sharp
+bots trigger Oven Overdrive when charged. Stripping capital ship turrets speeds torpedo lock
+from 5 s down to 3 s and opens a cooling-core weak spot; multi-phase aces (Prince Parmesan,
+defected Hans Duo) telegraph a charge → barrage → exposed cooling window for 1.5× weak-spot hits.
 
 ## Tests
 
 `npm run test:voyagers2`: the arithmetic; the engine (determinism, flying, steering, damage,
-guns, missiles and decoys, the seats, the back seat's gunnery, a sortie, ejection, landing,
-every bot home from FIRST SHIFT); the words (every line fits, seat cues in both voices, every
-portrait on disk), the director's seat rule, the layout on nine screens; the campaign (the
-tree, the save, every sortie's words, each kind of goal won by the bot, Hans's defection, the
-finale ending on the vent with the Hut never a target, help arriving).
+guns, missiles and decoys, the seats, the back seat's gunnery, streak chains and Oven Overdrive,
+torpedo saves, manual back-seat decoys, Hot Seat swap window and Snap-Slide, multi-phase boss
+choreography and weak spots, capital turret-strip lock speedups, systems damage and auto-repair,
+Sugar Crash and Iron Stomach, dynamic wingman orders and rattled taunts, a sortie, ejection,
+landing, every bot home from FIRST SHIFT); the words (every line fits, seat cues in both voices,
+every portrait on disk, SFX coverage), the director's seat rule, the layout on nine screens
+(including touch OVR button and pause INVERT toggle); the campaign (the tree, the save, every
+sortie's words, interactive Deep Dish room props and reactive debriefs, each kind of goal won by
+the bot, Hans's defection, the finale ending on the vent with the Hut never a target, help arriving).
 
 ## Open
 
-- Nobody has played it with hands, heard it, or held it on a phone (2026-10-16). The first
-  sortie has been live since the afternoon of 2026-10-16 for that.
-- The SUGAR CRASH, the systems damage list and the slide of DESIGN.md are not built.
+- Nobody has played it with hands, heard it, or held it on a phone (2026-10-16).
 - Hans Duo is painted into the break room, so he stays on its couch after he defects (only his
   face and his tap go).
 - The mascot bear and rat may sit too close to Freddy Fazbear and Chuck E. Cheese

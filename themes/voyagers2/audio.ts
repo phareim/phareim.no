@@ -13,6 +13,7 @@
 export const SFX_NAMES = [
   'gun', 'turret', 'enemyGun', 'shieldHit', 'armourHit', 'boom', 'bigBoom', 'lockOn', 'locked', 'missile',
   'klaxon', 'decoy', 'cb', 'auto', 'swap', 'hitUs',
+  'hitConfirm', 'overdrive', 'bossPhase', 'streak', 'torpSave', 'sysCrack', 'sysFix', 'slide',
 ] as const
 export type Sfx = typeof SFX_NAMES[number]
 
@@ -98,7 +99,10 @@ export function createVoyagerAudio(): VoyagerAudio {
   }
 
   /** Least seconds between two of the same sound. */
-  const GAP: Partial<Record<Sfx, number>> = { gun: 0.06, turret: 0.07, enemyGun: 0.09, shieldHit: 0.05, armourHit: 0.05, lockOn: 0.4, klaxon: 0.6, cb: 0.25, hitUs: 0.08 }
+  const GAP: Partial<Record<Sfx, number>> = {
+    gun: 0.06, turret: 0.07, enemyGun: 0.09, shieldHit: 0.05, armourHit: 0.05, lockOn: 0.4, klaxon: 0.6, cb: 0.25, hitUs: 0.08,
+    hitConfirm: 0.045, slide: 0.35, streak: 0.2,
+  }
 
   function play(s: Sfx, gain = 1): void {
     if (!ac || muted) return
@@ -170,6 +174,40 @@ export function createVoyagerAudio(): VoyagerAudio {
         case 'swap':
           tone('triangle', 440, 660, 0.1, 0.05 * gain)
           tone('triangle', 660, 440, 0.1, 0.05 * gain, 0.12)
+          break
+        case 'hitConfirm': // crisp arcade hit tick
+          tone('triangle', 1750, 1180, 0.035, 0.04 * gain)
+          break
+        case 'overdrive': // vacuum-tube surge chord
+          tone('sawtooth', 220, 660, 0.42, 0.055 * gain)
+          tone('triangle', 330, 990, 0.42, 0.055 * gain, 0.05)
+          hiss(0.32, 0.14 * gain, 1800, 1.2)
+          break
+        case 'bossPhase': // brassy villain phase sting
+          tone('sawtooth', 165, 92, 0.55, 0.09 * gain)
+          tone('square', 248, 124, 0.42, 0.05 * gain, 0.06)
+          hiss(0.35, 0.18 * gain, 600, 0.8)
+          break
+        case 'streak': // rising 2-note hot-streak chime
+          tone('square', 660, 740, 0.07, 0.045 * gain)
+          tone('square', 990, 1120, 0.12, 0.05 * gain, 0.07)
+          break
+        case 'torpSave': // heroic 3-note save triad
+          tone('triangle', 523, 523, 0.09, 0.07 * gain)
+          tone('triangle', 659, 659, 0.09, 0.07 * gain, 0.08)
+          tone('triangle', 784, 880, 0.2, 0.08 * gain, 0.16)
+          break
+        case 'sysCrack': // dashboard electric crackle
+          tone('sawtooth', 880, 170, 0.18, 0.06 * gain)
+          hiss(0.18, 0.18 * gain, 2200, 1.8)
+          break
+        case 'sysFix': // two metallic wrench clanks
+          tone('triangle', 520, 320, 0.07, 0.08 * gain)
+          tone('triangle', 680, 440, 0.09, 0.08 * gain, 0.1)
+          break
+        case 'slide': // retro thruster snap-slide whoosh
+          hiss(0.22, 0.14 * gain, 1200, 0.9)
+          tone('sine', 190, 95, 0.2, 0.09 * gain)
           break
       }
     } catch {

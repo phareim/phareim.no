@@ -13,7 +13,7 @@
  *
  * Changing seats (Tab, or the partner's face) takes a moment: both climb over.
  */
-import { GUN, PARTNER, SHIPS, TURRET } from './balance.ts'
+import { GUN, PARTNER, SHIPS, STREAK, TURRET } from './balance.ts'
 import { setMode } from './ai.ts'
 import { fireTurret, inTurretArc, leadDir, slewTurret, turretWorld } from './guns.ts'
 import { angleBetween, clamp, copyTo, dist, normTo, rotateTo, unrotateTo, v3 } from './math.ts'
@@ -106,13 +106,15 @@ export function partnerTurret(w: World, crew: Crew, s: Ship, who: PilotId, dt: n
   const p = PARTNER[who]
   crew.look--
   let o = shipAt(w, crew.target)
+  const over = w.overdriveTicks > 0
+  const cracked = w.systems.turret > 0
   if (crew.look <= 0 || !live(o) || !inTurretArc(s, t, o, TURRET.range)) {
-    crew.look = Math.round(p.react * 60)
+    crew.look = Math.round(p.react * 60 * (over ? 0.7 : 1))
     crew.target = pickRear(w, s, t)
     o = shipAt(w, crew.target)
     // A fresh aim error each look.
     // A happy partner shoots straighter: a third better at best, a third worse at worst.
-    const e = p.aimError * (1.3 - crew.mood * 0.6)
+    const e = p.aimError * (1.3 - crew.mood * 0.6) * (over ? 0.55 : cracked ? 1.35 : 1)
     crew.err.x = (rand(w.rng) - 0.5) * 2 * e
     crew.err.y = (rand(w.rng) - 0.5) * 2 * e
     crew.err.z = (rand(w.rng) - 0.5) * 2 * e
@@ -126,12 +128,14 @@ export function partnerTurret(w: World, crew: Crew, s: Ship, who: PilotId, dt: n
   if (!leadDir(WANT, AT, s, o, GUN.turretSpeed)) return
   WANT.x += crew.err.x; WANT.y += crew.err.y; WANT.z += crew.err.z
   normTo(WANT, WANT)
-  const left = slewTurret(s, t, WANT, dt)
+  const left = slewTurret(s, t, WANT, dt * (cracked ? 0.75 : 1))
+  const rate = TURRET.rate * (over ? 1.4 : cracked ? 0.72 : 1)
+  const dmg = over ? Math.round(TURRET.dmg * STREAK.overdriveDmgMult) : TURRET.dmg
   // Bursts: fire for `burst` seconds, rest for `rest`.
   if (crew.burst > 0) {
     crew.burst--
-    if (left < 0.06 && dist(o.pos, s.pos) < 1100) fireTurret(w, s, t, 'back', 0.01, TURRET.dmg, true)
-    if (crew.burst <= 0) crew.rest = Math.round(p.rest * 60)
+    if (left < 0.06 && dist(o.pos, s.pos) < 1150) fireTurret(w, s, t, 'back', 0.01, dmg, true, rate, over)
+    if (crew.burst <= 0) crew.rest = Math.round(p.rest * 60 * (over ? 0.55 : 1))
   } else if (crew.rest > 0) {
     crew.rest--
   } else if (left < 0.06) {
@@ -167,17 +171,24 @@ export function playerTurret(w: World, crew: Crew, s: Ship, input: Input, dt: nu
   WANT.z = Math.cos(yaw) * cp
   rotateTo(WANT, s.q, WANT)
   slewTurret(s, t, WANT, 1)
+  // Pressing missile/decoy in the bubble drops a manual decoy immediately.
+  if (input.missile && s.decoys > 0) {
+    if (dropDecoy(w, s)) w.events.push({ type: 'cue', cue: 'decoy', a: s.id })
+  }
   if (input.fire) {
+    const over = w.overdriveTicks > 0
+    const rate = TURRET.rate * (over ? 1.35 : w.systems.turret > 0 ? 0.78 : 1)
+    const dmg = over ? Math.round(TURRET.dmg * STREAK.overdriveDmgMult) : TURRET.dmg
     // Aim help: bend to the lead when it is close to where the turret points.
     turretWorld(s, t, AT, AIM)
     const cone = input.touch ? GUN.assistTouch * 1.2 : GUN.assistKeys * 1.2
     if (live(o) && leadDir(WANT, AT, s, o, GUN.turretSpeed) && angleBetween(AIM, WANT) < cone) {
       const keep = copyTo(v3(), t.aim)
       unrotateTo(t.aim, s.q, WANT)
-      fireTurret(w, s, t, 'back', 0, TURRET.dmg, true)
+      fireTurret(w, s, t, 'back', 0, dmg, true, rate, over)
       copyTo(t.aim, keep)
     } else {
-      fireTurret(w, s, t, 'back', 0, TURRET.dmg, true)
+      fireTurret(w, s, t, 'back', 0, dmg, true, rate, over)
     }
   }
 }

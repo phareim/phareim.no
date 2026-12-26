@@ -11,6 +11,11 @@ export type Side = 'us' | 'them'
 export type PilotId = 'rex' | 'nova'
 /** Which seat of the Calzone the player sits in. */
 export type Seat = 'front' | 'back'
+/** Cracked subsystems on the Calzone (DESIGN.md, "Damage"). */
+export type SystemId = 'valves' | 'turret' | 'burner' | 'deck'
+export type Systems = Record<SystemId, number>
+/** Telegraphed boss / capital combat state. */
+export type BossState = '' | 'charge' | 'barrage' | 'exposed'
 
 /** Every kind of ship in the game. The renderer has a model of each. */
 export type ShipKind =
@@ -64,6 +69,8 @@ export interface Input extends Controls {
   pick: number | null
   /** Touch: aim help is wider. */
   touch: boolean
+  /** Pressed this tick: fire Oven Overdrive when full. */
+  overdrive?: boolean
 }
 
 export type WingOrder = 'attack' | 'form' | 'help' | 'taunt'
@@ -177,6 +184,16 @@ export interface Ship {
   mount: V3
   /** Torpedoes on the rack (the Calzone on a strike). */
   torps: number
+  /** Boss phase (1..3 for aces and capital bosses, 0 for normal ships). */
+  bossPhase: number
+  /** Telegraphed special state (charging a pattern, firing a barrage, or cooling/vulnerable). */
+  bossState: BossState
+  /** Ticks left in the current boss state. */
+  bossTimer: number
+  /** Ticks the ship is rattled by a taunt (over-commits, slower to break/evade). */
+  rattled: number
+  /** Last tick the player landed a hit on this ship (for crossfire assists). */
+  hitByPlayerAt: number
 }
 
 export type ShotKind = 'tube' | 'turret' | 'flak' | 'ion'
@@ -194,6 +211,10 @@ export interface Shot {
   dmg: number
   /** Seconds of flight left. */
   life: number
+  /** Fired during Oven Overdrive: superheated twin gold bolts. */
+  overdrive?: boolean
+  /** Fired by a boss barrage or capital flak: thicker crimson-gold streak. */
+  heavy?: boolean
 }
 
 export type MissileKind = 'dart' | 'seeker' | 'torpedo'
@@ -248,6 +269,7 @@ export type EventType =
   | 'missile' | 'missileIn' | 'lockOn' | 'locked' | 'decoy' | 'missileMiss'
   | 'burn' | 'swap' | 'autoReady' | 'auto' | 'arrive' | 'navClear' | 'spawn'
   | 'objective' | 'land' | 'lost' | 'cue' | 'order' | 'warn' | 'scrape'
+  | 'bossPhase' | 'bossExposed' | 'overdrive' | 'streak' | 'sysCrack' | 'sysFix' | 'torpShot' | 'clutch' | 'sugar' | 'slide'
 
 export interface GameEvent {
   type: EventType
@@ -260,6 +282,8 @@ export interface GameEvent {
   cue?: string
   pos?: V3
   value?: number
+  /** Cracked or repaired subsystem id. */
+  system?: SystemId
 }
 
 export type MissionStage = 'launch' | 'fly' | 'auto' | 'land' | 'done'
@@ -315,4 +339,24 @@ export interface World {
   score: number
   /** The Calzone was lost: the seats ejected. */
   ejected: boolean
+  /** Kill chain: 1..5x score multiplier, decays after STREAK.window seconds without a kill. */
+  streak: number
+  streakTimer: number
+  maxStreak: number
+  /** Oven Overdrive (tube surge): 0..1 charge; >0 ticks while active. */
+  overdrive: number
+  overdriveTicks: number
+  /** Ticks left in the Hot Seat bonus window after swapping seats. */
+  swapBonusTicks: number
+  /** Ticks left in a Snap-Slide pivot turn, and cooldown ticks before the next. */
+  slideTicks: number
+  slideCool: number
+  /** Enemy torpedoes shot down this sortie. */
+  torpSaves: number
+  /** Cracked subsystem timers (0 = fine, >0 = ticks until patched). */
+  systems: Systems
+  /** The Sugar Crash (ate the test Volcano before sortie 5). */
+  sugarCrash: boolean
+  sugarTicks: number
+  sugarCleared: boolean
 }

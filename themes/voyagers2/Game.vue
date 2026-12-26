@@ -65,9 +65,12 @@ export interface SortieReport {
   mission: string
   secs: number
   pilot: PilotId
+  maxStreak: number
+  torpSaves: number
+  ironStomach: boolean
 }
 
-const props = defineProps<{ pilot: PilotId; mission?: string; morale?: number; mood?: number }>()
+const props = defineProps<{ pilot: PilotId; mission?: string; morale?: number; mood?: number; sugarCrash?: boolean }>()
 const emit = defineEmits<{ started: []; over: [report: SortieReport] }>()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -105,6 +108,7 @@ const SKIES: Record<number, SkyPiece[]> = {
   ],
 }
 const STICK_R = 22
+const INVERT_KEY = 'voyagers2.invert'
 
 let renderer: Renderer | null = null
 let world: Voyage | null = null
@@ -116,7 +120,10 @@ const input: Input = makeInput()
 const keys = new Set<string>()
 /** Keys pressed since the last tick (a press is seen once even when it was let go before the tick). */
 const pressed = new Set<string>()
-const ui: HudState = { menu: false, stick: null, fire: false, burn: false, paused: false, reduced: false }
+const ui: HudState = {
+  menu: false, stick: null, fire: false, burn: false, paused: false, reduced: false,
+  invert: false, hitConfirm: 0, hitKind: 'armour', hitDir: '', hitDirTicks: 0, muzzleTicks: 0, muzzleSide: 1,
+}
 /** Touch: which finger does what. */
 let stickId: number | null = null
 let stickX = 0
@@ -124,6 +131,7 @@ let stickY = 0
 let fireId: number | null = null
 let burnId: number | null = null
 let missileTap = false
+let overdriveTap = false
 let swapTap = false
 let autoTap = false
 let nextTap = false
@@ -182,7 +190,7 @@ function start(pilot: PilotId = props.pilot, missionId: string = props.mission ?
   const def = MISSIONS[missionId] ?? MISSIONS.firstshift!
   const seed = nextSeed || ((Date.now() ^ (Math.random() * 0x7FFFFFFF)) >>> 0)
   nextSeed = 0
-  world = createWorld({ seed, mission: def, pilot, morale: props.morale, mood: props.mood })
+  world = createWorld({ seed, mission: def, pilot, morale: props.morale, mood: props.mood, sugarCrash: props.sugarCrash })
   const w = world
   glue = createGlue()
   director = createDirector({
@@ -197,6 +205,10 @@ function start(pilot: PilotId = props.pilot, missionId: string = props.mission ?
   stickId = fireId = burnId = null
   ui.stick = null
   ui.menu = false
+  ui.hitConfirm = 0
+  ui.hitDirTicks = 0
+  ui.muzzleTicks = 0
+  ui.invert = invert
   after = 0
   frame = 0
   acc = 0
@@ -220,6 +232,9 @@ function report(w: Voyage): SortieReport {
     mission: w.def.title,
     secs: Math.round(w.tick / 60),
     pilot: props.pilot,
+    maxStreak: w.maxStreak,
+    torpSaves: w.torpSaves,
+    ironStomach: w.sugarCleared,
   }
 }
 
@@ -251,6 +266,7 @@ function readInput(w: Voyage): Input {
   const auto = usingTouch && onTarget(w, GUN.assistTouch)
   input.fire = k('Space') || fireId !== null || auto
   input.missile = p('Enter', 'KeyF') || missileTap
+  input.overdrive = p('KeyV') || overdriveTap
   input.nextTarget = p('KeyT') || nextTap
   input.attacker = p('KeyR')
   input.swap = p('KeyX') || swapTap
@@ -265,7 +281,7 @@ function readInput(w: Voyage): Input {
       ui.menu = false
     }
   }
-  missileTap = swapTap = autoTap = nextTap = false
+  missileTap = overdriveTap = swapTap = autoTap = nextTap = false
   pickTap = null
   orderTap = null
   pressed.clear()
@@ -275,20 +291,50 @@ function readInput(w: Voyage): Input {
 /** What the sounds and the music make of a tick. */
 function listen(w: Voyage): void {
   const me = calzone(w)
+  if ((ui.hitConfirm ?? 0) > 0) ui.hitConfirm!--
+  if ((ui.hitDirTicks ?? 0) > 0) ui.hitDirTicks!--
+  if ((ui.muzzleTicks ?? 0) > 0) ui.muzzleTicks!--
   for (const e of w.events) {
     switch (e.type) {
       case 'shot':
-        if (me && e.a === me.id) sound(e.kind === 'turret' ? 'turret' : 'gun', 0.8)
-        else if (me) {
+        if (me && e.a === me.id) {
+          sound(e.kind === 'turret' ? 'turret' : 'gun', 0.8)
+          if (e.kind !== 'turret' && w.seat === 'front') {
+            ui.muzzleTicks = 2
+            ui.muzzleSide = -me.gunSide
+          }
+        } else if (me) {
           const s = shipAt(w, e.a ?? -1)
           if (s && s.side === 'them' && Math.hypot(s.pos.x - me.pos.x, s.pos.y - me.pos.y, s.pos.z - me.pos.z) < 900) sound('enemyGun', 0.6)
         }
         break
-      case 'shieldHit': if (me && e.a === me.id) sound('hitUs', 0.7); else sound('shieldHit', 0.5); break
-      case 'armourHit': if (me && e.a === me.id) sound('hitUs'); else sound('armourHit', 0.6); break
+      case 'shieldHit':
+        if (me && e.a === me.id) {
+          sound('hitUs', 0.7)
+          if (e.kind === 'f' || e.kind === 'b' || e.kind === 'l' || e.kind === 'r') { ui.hitDir = e.kind; ui.hitDirTicks = 16 }
+        } else {
+          sound('shieldHit', 0.5)
+          if (me && e.b === me.id && e.kind !== 'deflect') { ui.hitConfirm = 5; ui.hitKind = 'shield'; sound('hitConfirm', 0.7) }
+        }
+        break
+      case 'armourHit':
+        if (me && e.a === me.id) {
+          sound('hitUs')
+          if (e.kind === 'f' || e.kind === 'b' || e.kind === 'l' || e.kind === 'r') { ui.hitDir = e.kind; ui.hitDirTicks = 20 }
+        } else {
+          sound('armourHit', 0.6)
+          if (me && e.b === me.id) {
+            const victim = shipAt(w, e.a ?? -1)
+            ui.hitConfirm = 6
+            ui.hitKind = victim?.bossState === 'exposed' ? 'weak' : 'armour'
+            sound('hitConfirm', victim?.bossState === 'exposed' ? 1 : 0.8)
+          }
+        }
+        break
       case 'kill': {
         const big = SHIPS[(e.kind ?? 'rat') as keyof typeof SHIPS]?.capital
         sound(big ? 'bigBoom' : 'boom')
+        if (me && e.b === me.id) { ui.hitConfirm = 9; ui.hitKind = 'kill' }
         break
       }
       case 'lockOn': if (me && e.a === me.id) lockSounded = 1; break
@@ -299,6 +345,13 @@ function listen(w: Voyage): void {
       case 'auto': sound('auto'); break
       case 'swap': sound('swap'); break
       case 'scrape': if (me && e.a === me.id) sound('armourHit', 0.7); break
+      case 'overdrive': sound('overdrive', e.value === 1 ? 1 : 0.65); break
+      case 'bossPhase': sound('bossPhase'); break
+      case 'streak': if ((e.value ?? 0) >= 3) sound('streak'); break
+      case 'torpShot': sound('torpSave'); break
+      case 'sysCrack': sound('sysCrack'); break
+      case 'sysFix': sound('sysFix'); break
+      case 'slide': sound('slide'); break
     }
   }
   // The lock's rising tone, while it builds.
@@ -311,9 +364,9 @@ function listen(w: Voyage): void {
   // The music follows the fight.
   if (frame % 30 === 0) {
     const enemies = w.ships.filter(s => live(s) && s.side === 'them')
-    const big = enemies.some(s => SHIPS[s.kind].capital || s.role === 'ace')
+    const big = enemies.some(s => SHIPS[s.kind].capital || s.role === 'ace' || s.bossPhase >= 2)
     if (w.mission.stage === 'auto' || w.mission.stage === 'launch' || w.mission.stage === 'land') radio.setIntensity(0, false)
-    else if (big) radio.setIntensity(3, true)
+    else if (big || w.overdriveTicks > 0) radio.setIntensity(3, true)
     else if (enemies.length > 3) radio.setIntensity(2, false)
     else if (enemies.length > 0) radio.setIntensity(1, false)
     else radio.setIntensity(0, false)
@@ -368,13 +421,22 @@ function frameLoop(now: number): void {
 
 const GAME_KEYS = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'])
 
+function toggleInvert(): void {
+  invert = !invert
+  ui.invert = invert
+  try { localStorage.setItem(INVERT_KEY, invert ? '1' : '0') } catch { /* private mode */ }
+}
+
 function onKeyDown(e: KeyboardEvent): void {
   if (!running) return
   if (GAME_KEYS.has(e.code)) e.preventDefault()
   if (usingTouch) { usingTouch = false; measure() }
   wake()
   if (e.code === 'KeyP' && !e.repeat) { togglePause(); return }
-  if (paused.value) return
+  if (paused.value) {
+    if (e.code === 'KeyI' && !e.repeat) toggleInvert()
+    return
+  }
   if (!e.repeat) pressed.add(e.code)
   keys.add(e.code)
   if (e.code === 'KeyC' && !e.repeat) ui.menu = !ui.menu
@@ -405,9 +467,13 @@ function onTouchStart(e: TouchEvent): void {
   if (!down(fireId)) { fireId = null; ui.fire = false }
   if (!down(burnId)) { burnId = null; ui.burn = false }
   if (paused.value) {
-    // Paused: TURN BACK leaves the sortie for the hub; anywhere else goes on.
+    // Paused: TURN BACK leaves the sortie for the hub; INV flips pitch; anywhere else goes on.
     const t = e.changedTouches[0]
-    if (t && inside(renderer.layout.turnBack, logical(t).x, logical(t).y)) { quit(); return }
+    if (t) {
+      const lp = logical(t)
+      if (inside(renderer.layout.turnBack, lp.x, lp.y)) { quit(); return }
+      if (inside(renderer.layout.invertBtn, lp.x, lp.y)) { toggleInvert(); return }
+    }
     togglePause()
     return
   }
@@ -420,6 +486,7 @@ function onTouchStart(e: TouchEvent): void {
     if (b && inside(b.fire, p.x, p.y)) { fireId = t.identifier; ui.fire = true; continue }
     if (b && inside(b.msl, p.x, p.y)) { missileTap = true; continue }
     if (b && inside(b.burn, p.x, p.y)) { burnId = t.identifier; ui.burn = true; continue }
+    if (b && inside(b.ovr, p.x, p.y)) { overdriveTap = true; continue }
     if (ui.menu && inside(l.left, p.x, p.y)) {
       for (let i = 0; i < 5; i++) {
         if (inside(menuRect(l, i), p.x, p.y + 0)) {
@@ -556,7 +623,7 @@ function installDebug(): void {
     swap: () => { swapTap = true },
     menu: (on: boolean) => { ui.menu = on },
     touch: (on: boolean) => { usingTouch = on; measure() },
-    invert: (on: boolean) => { invert = on },
+    invert: (on: boolean) => { invert = on; ui.invert = on },
     /** Turn the Calzone's nose to the first ship of a kind (the lab's pictures of big ships). */
     face: (kind: string) => {
       const w = world
@@ -588,6 +655,8 @@ onMounted(() => {
   const c = canvas.value
   if (!c) return
   usingTouch = window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ?? false
+  ui.reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  try { invert = localStorage.getItem(INVERT_KEY) === '1'; ui.invert = invert } catch { /* private mode */ }
   renderer = createRenderer(c)
   wasWide = window.innerWidth > window.innerHeight
   measure()

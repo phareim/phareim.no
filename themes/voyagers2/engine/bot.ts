@@ -89,6 +89,7 @@ export function botInput(b: Bot, w: Voyage): Input {
   const inp = b.input
   inp.nextTarget = false; inp.attacker = false; inp.swap = false; inp.auto = false; inp.order = null; inp.pick = null
   inp.missile = false
+  inp.overdrive = false
   inp.touch = !p.keys
   b.t++
   const me = calzone(w)
@@ -158,6 +159,8 @@ export function botInput(b: Bot, w: Voyage): Input {
     if (p.missiles && me.lock >= 1 && look && me.missiles > 0 && SHIPS[o.kind].points >= 200) inp.missile = true
     // Everyone fires a torpedo when it has locked a big ship.
     if (me.torps > 0 && me.lock >= 1 && SHIPS[o.kind].capital) inp.missile = true
+    // Casual and sharp pilots pop Oven Overdrive when full in a hot fight.
+    if (p.missiles && w.overdrive >= 1 && d < 2000 && !SHIPS[o.kind].capital) inp.overdrive = true
   } else {
     c.pitch = 0; c.yaw = 0; c.roll = 0; c.fire = false; c.burn = false; c.brake = false
   }

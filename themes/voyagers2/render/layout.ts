@@ -39,12 +39,13 @@ export interface Layout {
   /** The subtitle box at the foot of the view: where and how many characters a row. */
   sub: Rect & { chars: number }
   /** Thumb buttons (touch only). */
-  buttons: { fire: Rect; msl: Rect; burn: Rect } | null
+  buttons: { fire: Rect; msl: Rect; burn: Rect; ovr: Rect } | null
   /** The site's radio widget over the view, in logical pixels: draw nothing there. */
   widget: Rect | null
-  /** Touch: the pause chip in the view's top-left corner, and the pause screen's TURN BACK button. */
+  /** Touch: the pause chip in the view's top-left corner, and the pause screen's TURN BACK + INVERT buttons. */
   pause: Rect
   turnBack: Rect
+  invertBtn: Rect
 }
 
 export interface Screen {
@@ -133,7 +134,8 @@ export function computeLayout(s: Screen): Layout {
     const fire: Rect = { x: W - 50, y: dashY - 38, w: 46, h: 32 }
     const msl: Rect = { x: W - 50, y: fire.y - 24, w: 46, h: 20 }
     const burn: Rect = { x: W - 92, y: dashY - 28, w: 38, h: 22 }
-    buttons = { fire, msl, burn }
+    const ovr: Rect = { x: W - 92, y: burn.y - 22, w: 38, h: 18 }
+    buttons = { fire, msl, burn, ovr }
   }
   // Subtitles: at the foot of the view, clear of the buttons.
   const subW = s.touch ? W - 100 : Math.min(W - 16, 34 * 6 + 8)
@@ -148,10 +150,11 @@ export function computeLayout(s: Screen): Layout {
   }
 
   const pause: Rect = { x: 3, y: 3, w: 18, h: 16 }
-  const turnBack: Rect = { x: Math.floor(W / 2) - 36, y: Math.floor(view.h / 2) + 20, w: 72, h: 18 }
+  const turnBack: Rect = { x: Math.floor(W / 2) - 74, y: Math.floor(view.h / 2) + 20, w: 68, h: 18 }
+  const invertBtn: Rect = { x: Math.floor(W / 2) + 4, y: Math.floor(view.h / 2) + 20, w: 72, h: 18 }
   return {
     W, H, n, cssW: (W * n) / dpr, cssH: (H * n) / dpr, css, wide, touch: s.touch,
-    view, dash, under, left, right, radar, gauges, sub, buttons, widget, pause, turnBack,
+    view, dash, under, left, right, radar, gauges, sub, buttons, widget, pause, turnBack, invertBtn,
   }
 }
 

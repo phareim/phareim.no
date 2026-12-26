@@ -67,8 +67,8 @@ const PILOTS: readonly { id: PilotId; name: string; face: string }[] = [
   { id: 'nova', name: 'NOVA', face: 'portrait-nova-calm' },
   { id: 'rex', name: 'REX', face: 'portrait-rex-cheerful' },
 ]
-const KEYS = 'ARROWS FLY|SPACE GUNS|ENTER MISSILE|TAB BURN|T TARGET|X SWAP SEATS|C COMMS|N AUTOPILOT'
-const TOUCH = 'LEFT THUMB FLIES|GUNS FIRE ON THE DIAMOND|TAP A SCREEN|TAP THE SEATS TO SWAP'
+const KEYS = 'ARROWS FLY|SPACE GUNS|ENTER MSL|TAB BURN|Z SLIDE|V OVERDRIVE|X SWAP|C COMMS|N AUTO'
+const TOUCH = 'LEFT THUMB FLIES|GUNS AUTO-FIRE|OVR BUTTON SURGE|TAP SEATS TO SWAP'
 const SAVE_KEY = 'voyagers2.save'
 const BEST_KEY = 'voyagers2.best'
 const PILOT_KEY = 'voyagers2.pilot'
