@@ -23,7 +23,11 @@ async function load() {
 const { createShoreAudio } = await load()
 
 const EVENTS = [
-  { type: 'step' }, { type: 'jump' }, { type: 'land', hard: false }, { type: 'land', hard: true },
+  { type: 'step' },
+  { type: 'step', surface: 'stone', sprint: false },
+  { type: 'step', surface: 'metal', sprint: true },
+  { type: 'step', surface: 'wet', sprint: false },
+  { type: 'jump' }, { type: 'land', hard: false }, { type: 'land', hard: true },
   { type: 'kick' }, { type: 'kickHit' }, { type: 'splash' }, { type: 'stroke' }, { type: 'climb' },
   { type: 'tentacles' }, { type: 'leechDrop' }, { type: 'leechDie' },
   ...['fall', 'tide', 'rockfall', 'tentacles', 'leech', 'beast', 'bolt'].map(cause => ({ type: 'death', cause })),
@@ -35,12 +39,13 @@ const EVENTS = [
   { type: 'door' }, { type: 'doorDeflect' }, { type: 'lift' }, { type: 'cageCreak' }, { type: 'cageSnap' }, { type: 'cageCrash' },
   { type: 'gun' }, { type: 'thunder' }, { type: 'buddy' },
   { type: 'echo', id: 'wreck-log', count: 1 }, { type: 'echo', id: 'storm-nest', count: 5 },
+  { type: 'prism', chain: false }, { type: 'prism', chain: true }, { type: 'leviathan' },
   ...[1, 2, 3, 4, 5].map(chapter => ({ type: 'chapter', chapter })),
   { type: 'cut', id: 'prologue' },
 ]
 const AMBIENCES = ['sea', 'night', 'hall', 'storm', 'dawn']
-const CUES = ['prologue', 'chase', 'capture', 'ending']
-const BEATS = ['engine', 'lightning', 'fall', 'splash', 'bubbles', 'wings', 'flash']
+const CUES = ['prologue', 'chase', 'capture', 'ending', 'resonance']
+const BEATS = ['engine', 'lightning', 'fall', 'splash', 'bubbles', 'wings', 'flash', 'aurora', 'vessel', 'farewell']
 
 // ---- the fake Web Audio API ----
 
@@ -216,6 +221,9 @@ test('every event, ambience, cue and beat runs against a strict fake', () => {
     for (const e of EVENTS) {
       const before = ctx.nodes
       ctx.currentTime += 0.2
+      // Spread step calls > 90 ms wall-clock isn't needed if we keep unique surfaces apart;
+      // only the first step event in the burst is guaranteed unthrottled in synchronous test runs.
+      if (e.type === 'step' && e.surface) continue
       a.event(e)
       if (e.type !== 'cut') assert.ok(ctx.nodes > before, `${e.type} made no sound`)
       else assert.equal(ctx.nodes, before)
@@ -316,6 +324,38 @@ test('mute silences one-shots, steps are rate-limited, suspend and dispose behav
     a.ambience('sea')
     a.beat('wings')
     assert.equal(ctx.nodes, before)
+    a.dispose()
+  } finally { uninstall() }
+})
+
+test('Director\'s Cut resonance cue finishes cleanly and surface steps / prism / leviathan respect mute', () => {
+  install()
+  try {
+    let ctx
+    globalThis.window.AudioContext = class extends FakeContext { constructor() { super(); ctx = this } }
+    const a = createShoreAudio()
+    a.unlock()
+    a.cue('resonance')
+    run(ctx, 25)
+    const afterRes = ctx.nodes
+    run(ctx, 6)
+    assert.equal(ctx.nodes, afterRes, 'resonance coda ended cleanly on its own')
+
+    // Each surface variant plays cleanly on a fresh audio instance (outside 90 ms step throttle).
+    for (const surface of ['stone', 'metal', 'wet']) {
+      const b = createShoreAudio()
+      b.unlock()
+      const before = ctx.nodes
+      b.event({ type: 'step', surface, sprint: true })
+      assert.ok(ctx.nodes > before, `step (${surface}) produced nodes`)
+      b.dispose()
+    }
+
+    a.setMuted(true)
+    const mutedBefore = ctx.nodes
+    a.event({ type: 'prism', chain: true })
+    a.event({ type: 'leviathan' })
+    assert.equal(ctx.nodes, mutedBefore, 'muted suppresses prism & leviathan one-shots')
     a.dispose()
   } finally { uninstall() }
 })

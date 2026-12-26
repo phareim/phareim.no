@@ -39,7 +39,7 @@ function emptyWorld(chapter: ChapterId): World {
     palette: 'dusk', scenery: 'shore',
     player: newPlayer(80, GROUND),
     platforms: [], water: [], hazards: [], actors: [], shots: [], shields: [], lamps: [], items: [],
-    echoes: [], echoMask: 0,
+    echoes: [], echoMask: 0, prisms: [],
     lifts: [], props: [], cage: null,
     checkpoint: -1, time: 0, dying: null, flags: [], timers: {}, exit: false, exitCut: null, hint: null,
     events: [], dawn: false, nextId: 1,
@@ -221,6 +221,15 @@ function buildHall(w: World): void {
   for (const x of [2620, 3260]) w.props.push({ kind: 'window', x, y: -130, w: 90, h: 200 })
   w.props.push({ kind: 'pillar', x: 2940, y: -240, w: 46, h: 410 })
   lamp(w, 2470, 170)
+  // Optional secret Crystal Prism conduit on the upper gallery: crouch-shoot to
+  // refract energy off the ceiling relays past guard shields & awaken the cavern leviathan.
+  w.prisms.push({
+    id: 'hall-prism',
+    x: 2620, y: 170,
+    relayX: 2770, relayY: 22, targetX: 2900,
+    chainRelayX: 3140, chainRelayY: 22, chainTargetX: 3300,
+    lit: false, chained: false, t: 0,
+  })
   guard(w, 2900, 170, -1, { fireEvery: 1.15 })
   guard(w, 3300, 170, -1, { fireEvery: 1.3, shieldHp: 3 })
   w.props.push({ kind: 'doorway', x: 3520, y: 170, w: 70, h: 120 })
@@ -487,6 +496,10 @@ function scriptHall(w: World, h: number): void {
   if (friend && friend.state === 'run') {
     friend.x = Math.min(friend.goalX, friend.x + 240 * h)
     if (friend.x >= friend.goalX) friend.state = 'gone'
+  }
+  if (!hasFlag(w, 'leviathan') && p.x > 2490 && p.y < 210) {
+    setFlag(w, 'leviathan')
+    emit(w, { type: 'leviathan' })
   }
   if (p.x > w.width - 20) w.exit = true
 }

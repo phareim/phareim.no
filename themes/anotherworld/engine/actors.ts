@@ -1,7 +1,7 @@
 import type { DeathCause, Guard, Leech, Shot, TideHazard, World } from '../types'
 import {
   BODY_H, BOLT_SPEED, GRAVITY, GUARD_CHARGE_TIME, GUARD_CROUCH_H, GUARD_H, GUARD_HALF_W, HALF_W,
-  bodyHeight, emit, hasFlag, overlaps,
+  bodyHeight, emit, hasFlag, overlaps, setFlag,
 } from './util'
 import { countEchoes } from '../progress'
 
@@ -255,6 +255,44 @@ function stepShot(world: World, s: Shot, h: number, live: boolean): DeathCause |
   }
 
   if (s.owner === 'player') {
+    // Low crystal prism conduits absorb crouch-height shots and refract them off ceiling relays.
+    for (const pr of world.prisms) {
+      if (pr.lit) continue
+      if (pr.x + 11 < lo || pr.x - 11 > hi) continue
+      if (s.y < pr.y - 22 || s.y > pr.y) continue
+      pr.lit = true
+      pr.chained = s.kind === 'beam'
+      pr.t = 0
+      s.alive = false
+      for (const a of world.actors) {
+        if (a.kind !== 'guard' || a.state === 'dying' || a.state === 'dead') continue
+        if (Math.abs(a.y - pr.y) < 30 && Math.abs(a.x - pr.targetX) < 110) killGuard(world, a)
+      }
+      if (pr.chained && pr.chainTargetX !== undefined) {
+        for (const a of world.actors) {
+          if (a.kind !== 'guard' || a.state === 'dying' || a.state === 'dead') continue
+          if (Math.abs(a.y - pr.y) < 30 && Math.abs(a.x - pr.chainTargetX) < 110) {
+            const own = world.shields.find(sh => sh.owner === 'guard' && sh.ownerId === a.id && sh.hp > 0)
+            if (own) {
+              own.hp = 0
+              own.hitT = 0.2
+              a.fireT = Math.max(a.fireT, 1.5)
+              a.charged = false
+              emit(world, { type: 'shieldBreak' })
+            } else {
+              killGuard(world, a)
+            }
+          }
+        }
+      }
+      emit(world, { type: 'prism', chain: pr.chained })
+      if (!hasFlag(world, 'leviathan')) {
+        setFlag(world, 'leviathan')
+        emit(world, { type: 'leviathan' })
+      }
+      return null
+    }
+
     for (const a of world.actors) {
       if (a.kind === 'leech' && (a.state === 'crawl' || a.state === 'drop')) {
         if (a.x + 8 >= lo && a.x - 8 <= hi && s.y > a.y - 14 && s.y < a.y + 1) {
@@ -363,11 +401,16 @@ function stepEchoes(world: World, h: number): void {
   for (const e of world.echoes) e.t += h
 }
 
+function stepPrisms(world: World, h: number): void {
+  for (const pr of world.prisms) pr.t += h
+}
+
 /** Everything but the figure, one substep. Returns what killed it, if anything did. */
 export function stepActors(world: World, h: number, live: boolean): DeathCause | null {
   let cause: DeathCause | null = stepHazards(world, h, live)
   stepLifts(world, h)
   stepEchoes(world, h)
+  stepPrisms(world, h)
   for (const a of world.actors) {
     if (a.kind === 'leech') {
       const c = stepLeech(world, a, h, live)

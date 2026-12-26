@@ -330,6 +330,27 @@ export function ingestFxEvents(fx: FxState, events: readonly GameEvent[], world:
         burst(fx, ex, ey, 18, { color: GOLD, glow: true, speed: [35, 145], angle: [-Math.PI, Math.PI], grav: -55, size: [2, 3.8], life: [0.42, 0.88], shape: 'shard' })
         break
       }
+      case 'prism': {
+        const pr = world.prisms.find(x => x.lit) ?? world.prisms[0]
+        const col = e.chain ? GOLD : accent
+        addShake(fx, e.chain ? 3.8 : 2.6, 0.3)
+        addFlash(fx, col, e.chain ? 0.22 : 0.15, 0.18)
+        if (pr) {
+          addRing(fx, pr.x, pr.y - 12, 4, 42, col, 0.32, 10)
+          addRing(fx, pr.relayX, pr.relayY + 10, 4, 52, '#ffffff', 0.36, 10)
+          addRing(fx, pr.targetX, pr.y - 34, 6, 64, col, 0.4, 12)
+          burst(fx, pr.relayX, pr.relayY + 10, 14, { color: col, glow: true, speed: [60, 220], angle: [0, Math.PI], grav: 240, size: [2, 4.2], life: [0.24, 0.54], shape: 'shard' })
+          burst(fx, pr.targetX, pr.y - 34, 18, { color: '#ffffff', glow: true, speed: [70, 260], angle: [-Math.PI, Math.PI], grav: 280, size: [2, 4.5], life: [0.24, 0.58], shape: 'shard' })
+          if (e.chain && pr.chainRelayX !== undefined && pr.chainRelayY !== undefined && pr.chainTargetX !== undefined) {
+            addRing(fx, pr.chainRelayX, pr.chainRelayY + 10, 4, 48, GOLD, 0.36, 10)
+            addRing(fx, pr.chainTargetX, pr.y - 34, 6, 68, GOLD, 0.42, 12)
+            burst(fx, pr.chainTargetX, pr.y - 34, 16, { color: GOLD, glow: true, speed: [70, 240], angle: [-Math.PI, Math.PI], grav: 260, size: [2.2, 4.6], life: [0.26, 0.6], shape: 'shard' })
+          }
+        }
+        break
+      }
+      case 'leviathan':
+        break
       case 'death':
         addShake(fx, 3.4, 0.28)
         if (e.cause === 'bolt') addFlash(fx, PINK, 0.26, 0.16)

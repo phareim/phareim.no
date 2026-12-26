@@ -22,6 +22,14 @@
       </button>
       <p class="as-keys">{{ hint('← → move · ↑ jump · ↓ crouch · Space kick / fire · Esc pause', '◀ ▶ move · ▲ jump · ▼ crouch · ◆ kick / fire') }}</p>
       <p v-if="metaLine" class="as-meta">{{ metaLine }}</p>
+      <p v-if="titleBadges.length" class="as-badges">
+        <span
+          v-for="b in titleBadges"
+          :key="b.text"
+          class="as-badge"
+          :class="`as-badge-${b.tone}`"
+        >{{ b.text }}</span>
+      </p>
     </div>
 
     <!-- Playing: one line, top left. -->
@@ -33,6 +41,18 @@
         <button v-else type="button" class="as-text" @click="resumeGame">resume</button>
         <span class="as-sep">·</span>
         <button type="button" class="as-text" @click="quitToTitle">leave</button>
+      </p>
+      <p v-if="showTimerBar" class="as-timer" role="status" :aria-label="`Run time ${formatSpeedrunTime(runElapsed)}, ${runDeaths} deaths`">
+        <span class="as-timer-clock">{{ formatSpeedrunTime(runElapsed) }}</span>
+        <span class="as-sep">·</span>
+        <span class="as-timer-deaths" :class="{ 'is-clean': runDeaths === 0 }">
+          {{ runDeaths === 0 ? '0 deaths' : `${runDeaths} ${runDeaths === 1 ? 'fall' : 'falls'}` }}
+        </span>
+      </p>
+      <p v-if="phase === 'paused'" class="as-pause-tools">
+        <button type="button" class="as-text as-toggle" :aria-pressed="timerHud" @click="toggleTimerHud">
+          timer {{ timerHud ? 'on' : 'off' }}{{ hint(' — T', '') }}
+        </button>
       </p>
       <p v-if="showEchoBar" class="as-echoes" role="status" :aria-label="`Echoes found: ${echoCount} of ${ECHO_COUNT}`">
         <span
@@ -107,13 +127,18 @@
 
     <!-- The end: the lamp is lit and the ship is home. -->
     <div v-if="phase === 'done'" class="as-result" role="dialog" aria-label="The crossing is over">
-      <p class="as-over">The lamp is lit</p>
+      <p class="as-over">{{ result.trueEnding ? 'The far shore answered' : 'The lamp is lit' }}</p>
       <p class="as-name as-name-small">welcome back, {{ pilotName.toLowerCase() }}</p>
       <p class="as-stats">
-        Crossing {{ formatTime(result.elapsed) }} · falls {{ result.deaths }}<template v-if="result.best"> · best {{ formatTime(result.best) }}</template>
+        Crossing {{ formatSpeedrunTime(result.elapsed) }} · falls {{ result.deaths }}<template v-if="result.best"> · best {{ formatSpeedrunTime(result.best) }}</template><template v-if="result.isNewBest"> · new pb</template>
       </p>
-      <p v-if="result.echoes > 0" class="as-stats as-stats-echo">
-        Echoes {{ result.echoes }}/{{ ECHO_COUNT }}<template v-if="result.echoes >= ECHO_COUNT"> · signal complete</template>
+      <p v-if="result.isNoDeath || result.echoes > 0" class="as-badges as-result-badges">
+        <span v-if="result.isNoDeath" class="as-badge as-badge-gold">
+          ★ 0 deaths<template v-if="result.isNewNoDeathBest"> · pb</template>
+        </span>
+        <span v-if="result.echoes > 0" class="as-badge" :class="result.trueEnding ? 'as-badge-cyan' : 'as-badge-gold'">
+          ◈ echoes {{ result.echoes }}/{{ ECHO_COUNT }}<template v-if="result.trueEnding"> · director's cut</template>
+        </span>
       </p>
       <p class="as-result-line">
         <button type="button" class="as-start" @click="beginNew">{{ hint('Walk again — Enter', 'Walk again') }}</button>
@@ -135,14 +160,16 @@ import { readStoredPlayer } from '~/composables/useLeaderboard'
 import { readShipDef } from '~/composables/useShip'
 import {
   BEAM_HOLD, CHAPTERS, TAP_HOLD, buildChapter, createGame, demoInput, drainEvents, gameFromSave,
-  parseSave, saveOf, skipCut, stepGame, stepWorld,
+  isTrueEnding, parseSave, saveOf, skipCut, stepGame, stepWorld,
 } from './engine/index'
 import { createRenderer, type CutLook } from './render/index'
 import { createPixelStage, type PixelStage } from '../base/pixel/stage'
 import { createShoreAudio, type Ambience } from './audio'
 import {
-  ECHO_COUNT, chapterLabel, clearLocalSave, countEchoes, formatTime, localSavedAt, readLocalBest,
-  readLocalRaw, reconcile, writeLocalBest, writeLocalSave, type RemoteSave,
+  ECHO_COUNT, chapterLabel, clearLocalSave, countEchoes, emptyRecords, formatSpeedrunTime,
+  formatTime, localSavedAt, readLocalBest, readLocalRaw, readLocalRecords, readTimerHud,
+  reconcile, recordFinish, writeLocalBest, writeLocalRecords, writeLocalSave, writeTimerHud,
+  type RemoteSave, type ShoreRecords,
 } from './progress'
 import type { Game, GameEvent, Input, PaletteName, ShoreSave, World } from './types'
 
@@ -165,6 +192,10 @@ const canvasRef = ref<HTMLCanvasElement | null>(null)
 const phase = ref<Phase>('idle')
 const saved = ref<ShoreSave | null>(null)
 const best = ref<number | null>(null)
+const records = ref<ShoreRecords>(emptyRecords())
+const timerHud = ref(false)
+const runElapsed = ref(0)
+const runDeaths = ref(0)
 const pilotName = ref('PLAYER ONE')
 const chapterText = ref('')
 const chapterRoman = ref('')
@@ -176,7 +207,16 @@ const echoMask = ref(0)
 const echoFlashT = ref(0)
 const chargeState = ref<ChargeState>('none')
 const chargeFill = ref(0)
-const result = reactive({ elapsed: 0, deaths: 0, best: null as number | null, echoes: 0 })
+const result = reactive({
+  elapsed: 0,
+  deaths: 0,
+  best: null as number | null,
+  echoes: 0,
+  trueEnding: false,
+  isNoDeath: false,
+  isNewBest: false,
+  isNewNoDeathBest: false,
+})
 
 const heldTouch = reactive<Record<TouchKind, boolean>>({
   left: false, right: false, down: false, up: false, action: false,
@@ -238,10 +278,14 @@ const echoCount = computed(() => countEchoes(echoMask.value))
 const showEchoBar = computed(() =>
   echoCount.value > 0 && (phase.value === 'paused' || echoFlashT.value > 0),
 )
+const showTimerBar = computed(() =>
+  timerHud.value && ((phase.value === 'playing' && !inCut.value) || phase.value === 'paused'),
+)
 
 const metaLine = computed(() => {
   const parts: string[] = []
-  if (best.value) parts.push(`Best ${formatTime(best.value)}`)
+  const bestTime = records.value.bestTime ?? best.value
+  if (bestTime) parts.push(`Best ${formatSpeedrunTime(bestTime)}`)
   if (saved.value) {
     parts.push(`${formatTime(saved.value.elapsed)} in`)
     const e = countEchoes(saved.value.echoes ?? 0)
@@ -250,6 +294,25 @@ const metaLine = computed(() => {
   if (profileSave.hasPlayer()) parts.push(`saved to ${pilotName.value}`)
   return parts.join(' · ')
 })
+
+const titleBadges = computed(() => {
+  const out: Array<{ text: string; tone: 'gold' | 'cyan' }> = []
+  if (records.value.noDeathCleared) {
+    const pb = records.value.bestNoDeathTime ? ` · ${formatSpeedrunTime(records.value.bestNoDeathTime)}` : ''
+    out.push({ text: `★ 0 deaths${pb}`, tone: 'gold' })
+  }
+  if (records.value.trueEndingCleared) {
+    out.push({ text: '◈ 5/5 resonance', tone: 'cyan' })
+  }
+  return out
+})
+
+function toggleTimerHud(e?: MouseEvent) {
+  timerHud.value = !timerHud.value
+  writeTimerHud(timerHud.value)
+  // Blur pointer clicks so pressing Enter immediately resumes instead of re-toggling.
+  if (e && e.detail > 0) blurActiveElement()
+}
 
 // ---- look: the pilot and the ship from the profile ----
 
@@ -321,6 +384,13 @@ const CUT_BEATS: Record<string, Array<[number, () => void]>> = {
   ],
 }
 
+const TRUE_ENDING_BEATS: Array<[number, () => void]> = [
+  [19.0, () => { audio?.cue('resonance'); audio?.beat('aurora') }],
+  [21.2, () => audio?.beat('vessel')],
+  [23.2, () => audio?.beat('farewell')],
+  [26.5, () => audio?.beat('wings')],
+]
+
 function tickCutBeats() {
   if (!game || game.mode !== 'cut' || !game.cut) {
     cutClock = { id: '', t: 0 }
@@ -329,6 +399,9 @@ function tickCutBeats() {
   const { id, t } = game.cut
   const prev = cutClock.id === id ? cutClock.t : -1
   for (const [at, fire] of CUT_BEATS[id] ?? []) if (prev < at && t >= at) fire()
+  if (id === 'ending' && isTrueEnding(game)) {
+    for (const [at, fire] of TRUE_ENDING_BEATS) if (prev < at && t >= at) fire()
+  }
   cutClock = { id, t }
 }
 
@@ -342,6 +415,7 @@ function onEvents(events: GameEvent[]) {
       case 'beastRoar': audio?.cue('chase'); break
       case 'death':
         if (game.world.chapter === 2) audio?.cue(null)
+        persist = true
         break
       case 'chapter':
         audio?.cue(null)
@@ -376,24 +450,32 @@ function writeSave() {
 function finishRun() {
   if (!game) return
   const now = Date.now()
-  const elapsed = Math.round(game.elapsed)
-  const prevBest = readLocalBest()
-  const newBest = prevBest === null ? elapsed : Math.min(prevBest, elapsed)
+  const elapsed = Math.round(game.elapsed * 10) / 10
+  const echoes = countEchoes(game.echoMask | game.world.echoMask)
+  const outcome = recordFinish(records.value, { elapsed, deaths: game.deaths, echoes })
+  records.value = outcome.records
+  writeLocalRecords(outcome.records)
+  const newBest = outcome.records.bestTime ?? elapsed
   writeLocalBest(newBest)
   best.value = newBest
   clearLocalSave(now)
   saved.value = null
-  profileSave.push({ data: null, savedAt: now, best: elapsed, won: true })
+  profileSave.push({ data: null, savedAt: now, best: Math.round(elapsed), won: true })
   result.elapsed = elapsed
   result.deaths = game.deaths
   result.best = newBest
-  result.echoes = countEchoes(game.echoMask | game.world.echoMask)
+  result.echoes = echoes
+  result.trueEnding = outcome.isAllEchoes
+  result.isNoDeath = outcome.isNoDeath
+  result.isNewBest = outcome.isNewBest
+  result.isNewNoDeathBest = outcome.isNewNoDeathBest
 }
 
 async function syncWithProfile() {
   const local = parseSave(readLocalRaw())
   saved.value = local
-  best.value = readLocalBest()
+  records.value = readLocalRecords()
+  best.value = records.value.bestTime ?? readLocalBest()
   if (!profileSave.hasPlayer()) return
   const remote = await profileSave.pull()
   if (remote === 'offline') return
@@ -409,6 +491,8 @@ async function syncWithProfile() {
   if (r?.best && (!best.value || r.best < best.value)) {
     best.value = r.best
     writeLocalBest(r.best)
+    records.value = { ...records.value, bestTime: r.best }
+    writeLocalRecords(records.value)
   }
 }
 
@@ -433,6 +517,8 @@ function syncUi(dt = 0) {
   hintKey.value = w.hint
   hasGun.value = w.player.hasGun
   echoMask.value = game.echoMask | w.echoMask
+  runElapsed.value = game.elapsed
+  runDeaths.value = game.deaths
   if (echoFlashT.value > 0 && dt > 0) echoFlashT.value = Math.max(0, echoFlashT.value - dt)
 
   const p = w.player
@@ -452,7 +538,8 @@ function syncUi(dt = 0) {
     syncHeldTouch()
   }
   inCut.value = cut
-  lightInk.value = w.dawn || (game.mode === 'cut' && game.cut?.id === 'ending')
+  const endingDarkSky = game.mode === 'done' || (game.mode === 'cut' && game.cut?.id === 'ending' && game.cut.t >= 19)
+  lightInk.value = !endingDarkSky && (w.dawn || (game.mode === 'cut' && game.cut?.id === 'ending'))
 }
 
 function stepPlaying(dt: number) {
@@ -558,6 +645,7 @@ function startRun(g: Game) {
   navigationLocked.value = true
   blurActiveElement()
   ensureAudio()
+  audio?.cue(null)
   syncAmbience()
   syncUi()
   needsDraw = true
@@ -690,6 +778,9 @@ function onKeyDown(e: KeyboardEvent) {
     e.preventDefault()
     if (phase.value === 'playing') pauseGame()
     else resumeGame()
+  } else if (e.code === 'KeyT' && !e.repeat && phase.value === 'paused') {
+    e.preventDefault()
+    toggleTimerHud()
   } else if (e.code === 'Enter' && !e.repeat && phase.value === 'paused') {
     e.preventDefault()
     resumeGame()
@@ -741,6 +832,8 @@ watch(() => sound.muted.value, (m: boolean) => audio?.setMuted(m))
 
 onMounted(() => {
   reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  timerHud.value = readTimerHud()
+  records.value = readLocalRecords()
   readLook()
   attract = buildChapter(1)
   resize()
@@ -753,8 +846,8 @@ onMounted(() => {
   if (import.meta.dev) {
     // Dev only: jump into a chapter or a cut for headless checks (scripts/shore-lab).
     (window as unknown as Record<string, unknown>).__shore = {
-      start: (chapter: 1 | 2 | 3 | 4 | 5, checkpoint = -1, gun = false) =>
-        startRun(createGame({ chapter, checkpoint, hasGun: gun, skipPrologue: true })),
+      start: (chapter: 1 | 2 | 3 | 4 | 5, checkpoint = -1, gun = false, mask = 0) =>
+        startRun(createGame({ chapter, checkpoint, hasGun: gun, echoMask: mask, skipPrologue: true })),
       prologue: () => startRun(createGame()),
       game: () => game,
       skip: () => { if (game) skipCut(game) },
@@ -906,6 +999,56 @@ onBeforeUnmount(() => {
 .as-stats-echo {
   color: var(--as-gold);
   margin-top: 4px;
+}
+
+.as-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 6px 0 0;
+  text-transform: uppercase;
+}
+
+.as-result-badges {
+  margin-top: 6px;
+}
+
+.as-badge-gold {
+  color: var(--as-gold);
+}
+
+.as-badge-cyan {
+  color: var(--as-cyan);
+}
+
+.as-timer {
+  margin: -4px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--as-dim);
+  pointer-events: none;
+}
+
+.as-timer-clock {
+  color: var(--as-ink);
+}
+
+.as-timer-deaths.is-clean {
+  color: var(--as-gold);
+}
+
+.as-pause-tools {
+  margin: -4px 0 0;
+  display: flex;
+  align-items: center;
+}
+
+.as-toggle {
+  color: var(--as-cyan);
+  padding: 6px 0;
 }
 
 .as-result-line {
@@ -1176,6 +1319,11 @@ onBeforeUnmount(() => {
     padding: 6px 0;
   }
 
+  .as-toggle {
+    min-height: 34px;
+    padding: 4px 0;
+  }
+
   .as-touch {
     bottom: calc(26px + var(--app-safe-bottom, 0px));
   }
@@ -1194,7 +1342,7 @@ onBeforeUnmount(() => {
    --font-pixel at multiples of 8 px, the hard one-pixel drop shadow the
    canvas font uses. At dawn the ink goes dark and the shadow goes pale. */
 .as-over, .as-name, .as-lede, .as-start, .as-text, .as-keys, .as-meta, .as-stats,
-.as-chapter, .as-sep, .as-skip, .as-hint, .as-line, .as-zone, .as-echoes {
+.as-chapter, .as-sep, .as-skip, .as-hint, .as-line, .as-zone, .as-echoes, .as-badges, .as-timer {
   font-family: var(--font-pixel);
   font-weight: 400;
   letter-spacing: 0;
@@ -1202,7 +1350,7 @@ onBeforeUnmount(() => {
   text-shadow: 2px 2px 0 var(--as-shadow);
 }
 .as-over, .as-lede, .as-start, .as-text, .as-keys, .as-meta, .as-stats,
-.as-chapter, .as-sep, .as-skip, .as-hint, .as-line, .as-zone, .as-echoes {
+.as-chapter, .as-sep, .as-skip, .as-hint, .as-line, .as-zone, .as-echoes, .as-badges, .as-timer {
   font-size: 16px;
   line-height: 1.5;
 }

@@ -547,4 +547,201 @@ test('all five hidden Echoes are optional, reachable, persist across respawns an
   assert.equal(parsed.echoes, 0)
   // Bad echo masks are rejected.
   assert.equal(E.parseSave({ ...saved, echoes: 99 }), null)
+  // Serialized ShoreSave stays compact (< 1 KB D1 save budget).
+  assert.ok(JSON.stringify(saved).length < 1024, `save size ${JSON.stringify(saved).length} bytes`)
+})
+
+// ---- Round 2: Director's Cut ending, speedrun/no-death records, prism & leviathan, surface steps ----
+
+test('all five Echoes unlock the extended Director\'s Cut ending; fewer than five play the standard ending', () => {
+  // 4 of 5 Echoes -> standard 27 s ending.
+  const std = E.createGame({ chapter: 5, checkpoint: 1, hasGun: true, echoMask: 0b01111, skipPrologue: true })
+  E.skipCut(std)
+  std.world.actors = []
+  std.world.player.x = 2520
+  std.world.player.y = -240
+  for (let i = 0; i < 60 * 3 && std.mode === 'play'; i++) E.stepGame(std, NONE, DT)
+  assert.equal(std.mode, 'cut')
+  assert.equal(std.cut?.id, 'ending')
+  assert.equal(std.cut?.length, E.CUT_LENGTH.ending)
+  assert.equal(E.isTrueEnding(std), false)
+  for (let i = 0; i < 60 * 28 && std.mode !== 'done'; i++) E.stepGame(std, NONE, DT)
+  assert.equal(std.mode, 'done')
+
+  // All 5 Echoes -> extended 36 s Director's Cut ending with wordless epilogue beat (t = 19..28).
+  const dir = E.createGame({ chapter: 5, checkpoint: 1, hasGun: true, echoMask: E.ALL_ECHOES_MASK, skipPrologue: true })
+  E.skipCut(dir)
+  dir.world.actors = []
+  dir.world.player.x = 2520
+  dir.world.player.y = -240
+  for (let i = 0; i < 60 * 3 && dir.mode === 'play'; i++) E.stepGame(dir, NONE, DT)
+  assert.equal(dir.mode, 'cut')
+  assert.equal(dir.cut?.id, 'ending')
+  assert.equal(dir.cut?.length, E.ENDING_TRUE_LENGTH)
+  assert.ok(E.ENDING_TRUE_LENGTH > E.CUT_LENGTH.ending)
+  assert.equal(E.isTrueEnding(dir), true)
+  // Still inside the extended epilogue after the standard 27 s mark.
+  for (let i = 0; i < 60 * 28; i++) E.stepGame(dir, NONE, DT)
+  assert.equal(dir.mode, 'cut', 'Director\'s Cut stays in the epilogue past 27 s')
+  // Completes cleanly at 36 s.
+  for (let i = 0; i < 60 * 10 && dir.mode !== 'done'; i++) E.stepGame(dir, NONE, DT)
+  assert.equal(dir.mode, 'done')
+
+  // Skipping the Director's Cut ending still reaches done cleanly with true-ending status intact.
+  const skipped = E.createGame({ chapter: 5, checkpoint: 1, hasGun: true, echoMask: E.ALL_ECHOES_MASK, skipPrologue: true })
+  E.skipCut(skipped)
+  skipped.world.actors = []
+  skipped.world.player.x = 2520
+  skipped.world.player.y = -240
+  for (let i = 0; i < 60 * 3 && skipped.mode === 'play'; i++) E.stepGame(skipped, NONE, DT)
+  assert.equal(skipped.cut?.id, 'ending')
+  E.skipCut(skipped)
+  assert.equal(skipped.mode, 'done')
+  assert.equal(E.isTrueEnding(skipped), true)
+})
+
+test('speedrun timer formatting and No-Death / PB challenge records track cleanly', () => {
+  assert.equal(E.formatSpeedrunTime(0), '0:00.0')
+  assert.equal(E.formatSpeedrunTime(-5), '0:00.0')
+  assert.equal(E.formatSpeedrunTime(5.24), '0:05.2')
+  assert.equal(E.formatSpeedrunTime(65.96), '1:06.0')
+  assert.equal(E.formatSpeedrunTime(3661.5), '1:01:01.5')
+
+  let rec = E.emptyRecords()
+  // First clear with 3 falls and 2 echoes.
+  const r1 = E.recordFinish(rec, { elapsed: 420.4, deaths: 3, echoes: 2 })
+  assert.equal(r1.isNewBest, true)
+  assert.equal(r1.isNoDeath, false)
+  assert.equal(r1.isNewNoDeathBest, false)
+  assert.equal(r1.records.bestTime, 420.4)
+  assert.equal(r1.records.fewestDeaths, 3)
+  assert.equal(r1.records.clears, 1)
+  assert.equal(r1.records.noDeathCleared, false)
+  assert.equal(r1.records.trueEndingCleared, false)
+
+  // Slower 0-death 5/5 Echo clear: keeps faster overall PB, unlocks No-Death & True Ending PBs.
+  const r2 = E.recordFinish(r1.records, { elapsed: 495.8, deaths: 0, echoes: 5 })
+  assert.equal(r2.isNewBest, false)
+  assert.equal(r2.isNoDeath, true)
+  assert.equal(r2.isNewNoDeathBest, true)
+  assert.equal(r2.isNewAllEchoesBest, true)
+  assert.equal(r2.records.bestTime, 420.4)
+  assert.equal(r2.records.bestNoDeathTime, 495.8)
+  assert.equal(r2.records.bestAllEchoesTime, 495.8)
+  assert.equal(r2.records.fewestDeaths, 0)
+  assert.equal(r2.records.clears, 2)
+  assert.equal(r2.records.noDeathCleared, true)
+  assert.equal(r2.records.trueEndingCleared, true)
+
+  // Faster 0-death clear updates both overall and No-Death PBs.
+  const r3 = E.recordFinish(r2.records, { elapsed: 390.2, deaths: 0, echoes: 3 })
+  assert.equal(r3.isNewBest, true)
+  assert.equal(r3.isNewNoDeathBest, true)
+  assert.equal(r3.isNewAllEchoesBest, false)
+  assert.equal(r3.records.bestTime, 390.2)
+  assert.equal(r3.records.bestNoDeathTime, 390.2)
+  assert.equal(r3.records.bestAllEchoesTime, 495.8)
+
+  // Round-trip & defensive parsing.
+  assert.deepEqual(E.parseRecords(JSON.parse(JSON.stringify(r3.records))), r3.records)
+  assert.deepEqual(E.parseRecords(null), E.emptyRecords())
+  assert.deepEqual(E.parseRecords({ bestTime: -10, clears: 'bad', noDeathCleared: 1 }), E.emptyRecords())
+})
+
+test('Chapter IV secret Crystal Prism refracts crouch-shots past guard shields and awakens the Cavern Leviathan', () => {
+  // Linear playtester crosses Chapter IV cleanly without triggering the optional floor prism.
+  const linear = playChapter(4)
+  assert.deepEqual(linear.deaths, [])
+  assert.equal(linear.w.prisms.length, 1)
+  assert.equal(linear.w.prisms[0].lit, false, 'standing playtester passes cleanly over the low prism')
+
+  // Walking onto the upper hall gallery triggers the Cavern Leviathan cameo once.
+  const lev = E.buildChapter(4, 1, true)
+  let leviathanCount = 0
+  for (let i = 0; i < 60; i++) {
+    E.stepWorld(lev, press({ right: true }), DT)
+    leviathanCount += lev.events.filter(e => e.type === 'leviathan').length
+    lev.events.length = 0
+  }
+  assert.equal(leviathanCount, 1, 'leviathan event fired once on upper gallery entry')
+
+  // Standing shot passes over the low floor prism without activating it.
+  const stand = E.buildChapter(4, 1, true)
+  stand.player.x = 2500
+  stand.player.facing = 1
+  E.stepWorld(stand, press({ action: true }), DT)
+  run(stand, NONE, 0.4)
+  assert.equal(stand.prisms[0].lit, false, 'standing shot clears the low floor prism')
+
+  // Crouched tap shot activates the prism and refracts over Guard 1's active shield!
+  const tap = E.buildChapter(4, 1, true)
+  tap.player.x = 2500
+  tap.player.facing = 1
+  const g1 = tap.actors.find(a => a.kind === 'guard' && a.x === 2900)
+  assert.ok(g1)
+  // Give Guard 1 an active front shield to prove the ceiling refraction bypasses it.
+  tap.shields.push({ owner: 'guard', ownerId: g1.id, x: g1.x - 26, y: g1.y, h: 62, hp: 3, t: 1, life: 5, hitT: 0 })
+  run(tap, press({ down: true }), 0.05)
+  E.stepWorld(tap, press({ down: true, action: true }), DT)
+  let prismEv = null
+  for (let i = 0; i < 40; i++) {
+    E.stepWorld(tap, press({ down: true }), DT)
+    for (const e of tap.events) if (e.type === 'prism') prismEv = e
+    tap.events.length = 0
+  }
+  assert.deepEqual(prismEv, { type: 'prism', chain: false })
+  assert.equal(tap.prisms[0].lit, true)
+  assert.equal(tap.prisms[0].chained, false)
+  assert.ok(g1.state === 'dying' || g1.state === 'dead', 'refracted prism strike bypassed guard shield')
+
+  // Crouched charged beam activates the chain relay: kills Guard 1 and shatters Guard 2's shield!
+  const chain = E.buildChapter(4, 1, true)
+  chain.player.x = 2500
+  chain.player.facing = 1
+  const cg1 = chain.actors.find(a => a.kind === 'guard' && a.x === 2900)
+  const cg2 = chain.actors.find(a => a.kind === 'guard' && a.x === 3300)
+  assert.ok(cg1 && cg2)
+  chain.shields.push({ owner: 'guard', ownerId: cg2.id, x: cg2.x - 26, y: cg2.y, h: 62, hp: 3, t: 1, life: 5, hitT: 0 })
+  run(chain, press({ down: true }), 0.05)
+  run(chain, press({ down: true, action: true }), 1.0)
+  let chainEv = null
+  let shieldBroken = false
+  for (let i = 0; i < 40; i++) {
+    E.stepWorld(chain, press({ down: true }), DT)
+    for (const e of chain.events) {
+      if (e.type === 'prism') chainEv = e
+      if (e.type === 'shieldBreak') shieldBroken = true
+    }
+    chain.events.length = 0
+  }
+  assert.deepEqual(chainEv, { type: 'prism', chain: true })
+  assert.equal(chain.prisms[0].chained, true)
+  assert.ok(cg1.state === 'dying' || cg1.state === 'dead', 'primary refraction killed guard 1')
+  assert.ok(shieldBroken, 'chain refraction shattered guard 2 shield')
+  assert.equal(chain.shields.filter(s => s.ownerId === cg2.id).length, 0)
+})
+
+test('footsteps tag surface (stone, metal, wet) and sprint state for richer Web Audio', () => {
+  const collectSteps = (w, dur = 0.85) => {
+    const steps = []
+    for (let i = 0; i < Math.round(dur / DT); i++) {
+      E.stepWorld(w, press({ right: true }), DT)
+      for (const e of w.events) if (e.type === 'step') steps.push(e)
+      w.events.length = 0
+    }
+    return steps
+  }
+  const stone = collectSteps(E.buildChapter(2))
+  assert.ok(stone.length > 0 && stone.every(e => e.surface === 'stone'))
+  assert.ok(stone.some(e => e.sprint === true), 'sustained run emits sprint footsteps')
+
+  const hall = E.buildChapter(4)
+  hall.actors = []
+  const metal = collectSteps(hall, 0.5)
+  assert.ok(metal.length > 0 && metal.every(e => e.surface === 'metal'))
+
+  const storm = E.buildChapter(5)
+  storm.actors = []
+  const wet = collectSteps(storm, 0.5)
+  assert.ok(wet.length > 0 && wet.every(e => e.surface === 'wet'))
 })

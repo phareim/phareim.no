@@ -1,4 +1,5 @@
 import type { ChapterId, CutId, Game, Input, ShoreSave, World } from '../types'
+import { hasAllEchoes } from '../progress'
 import { stepActors, touchThings } from './actors'
 import { buildChapter, scriptOwnsPlayer, stepScript } from './levels'
 import { latchInput, resetControls, stepPlayer } from './player'
@@ -13,6 +14,17 @@ export const CUT_LENGTH: Record<CutId, number> = {
   card: 2.4,
   capture: 6.5,
   ending: 27,
+}
+
+/** Extended Director's Cut ending length when all five wordless Echoes are found. */
+export const ENDING_TRUE_LENGTH = 36
+
+export function isTrueEnding(game: Game): boolean {
+  return hasAllEchoes(game.echoMask | game.world.echoMask)
+}
+
+export function endingLengthFor(echoMask: number): number {
+  return hasAllEchoes(echoMask) ? ENDING_TRUE_LENGTH : CUT_LENGTH.ending
 }
 
 export const NONE: Input = { left: false, right: false, up: false, down: false, action: false }
@@ -105,8 +117,10 @@ export function createGame(opts: NewGame = {}): Game {
 }
 
 function startCut(game: Game, id: CutId): void {
+  game.echoMask |= game.world.echoMask
+  const length = id === 'ending' ? endingLengthFor(game.echoMask) : CUT_LENGTH[id]
   game.mode = 'cut'
-  game.cut = { id, t: 0, length: CUT_LENGTH[id] }
+  game.cut = { id, t: 0, length }
   game.events.push({ type: 'cut', id })
 }
 

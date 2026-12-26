@@ -1,5 +1,6 @@
 import type { Game, GameEvent, PaletteName, World } from '../types'
 import type { PixelStage } from '../../base/pixel/stage'
+import { CUT_LENGTH, ENDING_TRUE_LENGTH, isTrueEnding } from '../engine/game'
 import { LIGHTNING_FRAME, LIGHTNING_PERIOD } from '../engine/levels'
 import {
   AMBIENT, MID, NEAR, SCENES, beginPixelFrame, createCamera, dimScene, endPixelFrame, flashScene, makeView, rect,
@@ -15,8 +16,8 @@ import { drawCage, drawItem, drawLamp, drawPool, drawRock, drawShield, drawShot,
 import { createCutState, drawCapture, drawCard, drawEnding, drawPrologue, type CutLook } from './cuts'
 import { createFxState, currentFlash, currentShake, drawFx, ingestFxEvents, stepFx, type FxState } from './fx'
 import {
-  drawClouds, drawEchoes, drawHallAtmosphere, drawLampMoths, drawOverhangDrips,
-  drawPoolLife, drawSkyWildlife, drawStormAtmosphere,
+  drawClouds, drawEchoes, drawHallAtmosphere, drawHallLeviathan, drawLampMoths, drawOverhangDrips,
+  drawPoolLife, drawPrismBeams, drawPrisms, drawSkyWildlife, drawStormAtmosphere,
 } from './wildlife'
 
 // The renderer owns a camera, visual FX and the prologue's arcade backdrop;
@@ -57,6 +58,7 @@ function drawWorldInto(
 
   if (interior) {
     drawHallBack(ctx, v, sc, world, t)
+    drawHallLeviathan(ctx, v, sc, world, t)
     drawHallAtmosphere(ctx, v, sc, world, t)
     for (const pr of world.props) {
       if (pr.kind === 'pillar') drawPillar(ctx, v, sc, pr)
@@ -85,6 +87,7 @@ function drawWorldInto(
     } else if (pr.kind === 'wreck') drawWreck(ctx, v, sc, pr.x, pr.y, look.accent, t)
   }
   drawEchoes(ctx, v, sc, world, t)
+  drawPrisms(ctx, v, sc, world, t)
   for (const hz of world.hazards) {
     if (hz.kind === 'rockfall') drawRock(ctx, v, sc, hz, t, world.player.x)
     else if (hz.kind === 'tentacles') drawTentacles(ctx, v, sc, hz, t)
@@ -104,6 +107,7 @@ function drawWorldInto(
   if (world.cage) drawCage(ctx, v, sc, world.cage, false)
   for (const sh of world.shields) drawShield(ctx, v, sh, look.accent, t)
   for (const s of world.shots) drawShot(ctx, v, s, look.accent)
+  drawPrismBeams(ctx, v, world, look.accent)
   drawPoolLife(ctx, v, sc, world, t)
   drawPool(ctx, v, sc, world)
   for (const hz of world.hazards) if (hz.kind === 'tide') drawTide(ctx, v, sc, hz, world)
@@ -218,8 +222,9 @@ export function createRenderer() {
           break
       }
     } else if (game.mode === 'done') {
-      // The last frame of the ending holds under the result.
-      drawEnding(ctx, cutState, cam, game, w, h, 26.5, opts.look, (v, lift) => drawWorldInto(ctx, v, game.world, SCENES.dawn, opts.look, { flash: false, sunLift: lift, hidePilot: true }), true)
+      // The last frame of the ending holds under the result (26.5 s standard, 35.5 s Director's Cut).
+      const holdT = isTrueEnding(game) ? ENDING_TRUE_LENGTH - 0.5 : CUT_LENGTH.ending - 0.5
+      drawEnding(ctx, cutState, cam, game, w, h, holdT, opts.look, (v, lift) => drawWorldInto(ctx, v, game.world, SCENES.dawn, opts.look, { flash: false, sunLift: lift, hidePilot: true }), true)
     } else {
       drawWorldOn(ctx, game.world, w, h, opts)
     }

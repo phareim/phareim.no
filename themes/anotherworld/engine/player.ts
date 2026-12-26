@@ -1,4 +1,4 @@
-import type { Input, Platform, Water, World } from '../types'
+import type { Input, Platform, SurfaceKind, Water, World } from '../types'
 import {
   AIR_ACCEL, AIR_BRAKE, BEAM_HOLD, BEAM_SPEED, BODY_H, COYOTE_TIME, CROUCH_H, GRAVITY, GROUND_BRAKE,
   HALF_W, HARD_LANDING_VY, HOP_BELOW_VX, HOP_VELOCITY, JUMP_BUFFER, JUMP_CUT, JUMP_VELOCITY,
@@ -196,6 +196,18 @@ function kickHits(world: World): void {
   }
 }
 
+function stepSurface(world: World): SurfaceKind {
+  if (world.scenery === 'hall') return 'metal'
+  if (world.palette === 'storm' && !world.dawn) return 'wet'
+  const p = world.player
+  for (const pl of world.platforms) {
+    if (pl.kind === 'slab' && Math.abs(pl.y - p.y) <= 2 && p.x + HALF_W > pl.x && p.x - HALF_W < pl.x + pl.w) {
+      return 'wet'
+    }
+  }
+  return 'stone'
+}
+
 export function stepPlayer(world: World, input: Input, h: number): void {
   const p = world.player
   const c = controlsFor(world)
@@ -384,6 +396,8 @@ export function stepPlayer(world: World, input: Input, h: number): void {
   if (p.grounded && !p.crouching) {
     const before = Math.floor(p.stride / 52)
     p.stride += Math.abs(p.vx) * h
-    if (Math.floor(p.stride / 52) !== before && Math.abs(p.vx) > 60) emit(world, { type: 'step' })
+    if (Math.floor(p.stride / 52) !== before && Math.abs(p.vx) > 60) {
+      emit(world, { type: 'step', surface: stepSurface(world), sprint: p.sprintT > 0.45 })
+    }
   }
 }

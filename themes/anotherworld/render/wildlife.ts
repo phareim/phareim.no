@@ -1,8 +1,8 @@
-import type { Echo, World } from '../types'
+import type { Echo, Prism, World } from '../types'
 import { LIGHTNING_PERIOD } from '../engine/levels'
 import {
   CYAN, FAR, GOLD, L, MID, NEAR, ORANGE, PINK, SEA, SKY, STAR,
-  bar, clamp, disc, glow, hash, poly, rect,
+  bar, clamp, clipRects, disc, glow, hash, poly, rect, unclip,
   type Pt, type Scene, type View,
 } from './core'
 import { drawWinged } from './figures'
@@ -406,4 +406,266 @@ function drawEchoItem(ctx: CanvasRenderingContext2D, v: View, sc: Scene, e: Echo
 
 export function drawEchoes(ctx: CanvasRenderingContext2D, v: View, sc: Scene, world: World, time: number): void {
   for (const e of world.echoes) drawEchoItem(ctx, v, sc, e, time)
+}
+
+// ---- Chapter IV: luminescent cavern leviathan behind translucent crystal ribs ----
+
+export function drawHallLeviathan(ctx: CanvasRenderingContext2D, v: View, sc: Scene, world: World, time: number): void {
+  if (world.scenery !== 'hall' || world.chapter !== 4) return
+  const k = 0.9
+  const s = v.s
+  const sxOf = (wx: number) => v.width / 2 + (wx - v.camCenter) * k * s
+  const sy = (wy: number) => v.Y(wy)
+
+  const wx0 = 2740
+  const wx1 = 3230
+  const x0 = sxOf(wx0)
+  const x1 = sxOf(wx1)
+  if (x1 < -40 || x0 > v.width + 40) return
+  const y0 = sy(-132)
+  const y1 = sy(142)
+  if (y1 < -20 || y0 > v.height + 20) return
+  const bw = x1 - x0
+  const bh = y1 - y0
+
+  // Check if the gallery's crystal prism was resonated recently: the leviathan answers in gold!
+  const activePrism = world.prisms.find(p => p.lit && p.t < 7.5)
+  const resPulse = activePrism ? Math.max(0, 1 - activePrism.t / 7.5) : 0
+
+  clipRects(ctx, [[x0, y0, bw, bh]])
+  // Deep submerged abyssal backdrop behind the crystal rib wall.
+  rect(ctx, x0, y0, bw, bh, '#060516')
+  rect(ctx, x0, y0 + bh * 0.45, bw, bh * 0.55, '#0c1130')
+  rect(ctx, x0, y0 + bh * 0.72, bw, bh * 0.28, '#131d48')
+
+  // Drifting abyssal plankton motes.
+  const motes = v.cheap ? 6 : 11
+  for (let i = 0; i < motes; i++) {
+    const r1 = hash(i * 41 + 9)
+    const r2 = hash(i * 41 + 10)
+    const mx = x0 + r1 * bw + Math.sin(time * 0.6 + i * 2.1) * 5 * s
+    const my = y1 - ((r2 + time * (0.025 + r1 * 0.02)) % 1) * bh
+    rect(ctx, mx, my, 1.5 * s, 1.5 * s, resPulse > 0.25 && i % 2 === 0 ? GOLD : CYAN)
+  }
+
+  // The Cavern Leviathan: majestic slow-gliding abyssal silhouette undulating across the bay.
+  const span = (wx1 - wx0) + 320
+  const headW = wx0 - 140 + ((time * 24 + 210) % span)
+  const centerY = -4 + Math.sin(time * 0.55) * 18
+  const headX = sxOf(headW)
+  const segLen = 28 * k * s
+  const spineX: number[] = []
+  const spineY: number[] = []
+  const segs = 8
+  for (let i = 0; i < segs; i++) {
+    spineX.push(headX - i * segLen)
+    const wave = Math.sin(time * 1.15 - i * 0.58) * (4 + i * 2.2) * s
+    spineY.push(sy(centerY) + wave)
+  }
+  const widths = [11, 20, 24, 21, 16, 11, 6.5, 2.5]
+  const upper: Pt[] = [[headX + 18 * k * s, spineY[0]! + 2 * s]]
+  const lower: Pt[] = []
+  for (let i = 0; i < segs; i++) {
+    const hw = widths[i]! * s
+    upper.push([spineX[i]!, spineY[i]! - hw])
+    lower.unshift([spineX[i]!, spineY[i]! + hw * 0.85])
+  }
+  // Forked abyssal ribbon tail.
+  const tx = spineX[segs - 1]!
+  const ty = spineY[segs - 1]!
+  const tailLift = Math.sin(time * 1.15 - segs * 0.58) * 12 * s
+  poly(ctx, [[tx, ty], [tx - 34 * k * s, ty - 20 * s + tailLift], [tx - 20 * k * s, ty + tailLift * 0.4], [tx - 38 * k * s, ty + 18 * s + tailLift]], '#090922')
+  // Sweeping pectoral wing fin undulating softly behind the rib glass.
+  const finBeat = Math.sin(time * 0.9) * 14 * s
+  poly(ctx, [
+    [spineX[1]!, spineY[1]! + 8 * s],
+    [spineX[2]! - 12 * k * s, spineY[2]! + 46 * s + finBeat],
+    [spineX[4]! - 10 * k * s, spineY[4]! + 32 * s + finBeat * 0.7],
+    [spineX[3]!, spineY[3]! + 10 * s],
+  ], '#0b0e2a')
+  // Main silhouette body + subtle lit dorsal ridge.
+  poly(ctx, [...upper, ...lower], '#0b0c24')
+  poly(ctx, [
+    [headX + 14 * k * s, spineY[0]! - 2 * s],
+    [spineX[1]!, spineY[1]! - 18 * s],
+    [spineX[3]!, spineY[3]! - 19 * s],
+    [spineX[5]!, spineY[5]! - 10 * s],
+    [spineX[3]!, spineY[3]! - 13 * s],
+    [spineX[1]!, spineY[1]! - 12 * s],
+  ], sc.pal[SEA + L])
+
+  // Bioluminescent eye & rhythmic flank nodes (surging gold when the prism resonates!).
+  const nodeCol = resPulse > 0.15 ? GOLD : CYAN
+  glow(ctx, nodeCol, 10 + resPulse * 10, () => {
+    disc(ctx, headX + 4 * k * s, spineY[0]! - 2 * s, (2.4 + resPulse * 1.4) * s, resPulse > 0.35 ? '#ffffff' : nodeCol, 8)
+    for (let i = 1; i <= 5; i++) {
+      const waveGlow = 0.5 + 0.5 * Math.sin(time * 2.4 - i * 0.85)
+      if (waveGlow < 0.25 && resPulse <= 0.1) continue
+      const r = (1.6 + waveGlow * 1.4 + resPulse * 1.8) * s
+      const col = resPulse > 0.2 && ((Math.floor(time * 6) + i) % 2 === 0) ? GOLD : CYAN
+      poly(ctx, [
+        [spineX[i]!, spineY[i]! - r],
+        [spineX[i]! + r * 1.2, spineY[i]!],
+        [spineX[i]!, spineY[i]! + r],
+        [spineX[i]! - r * 1.2, spineY[i]!],
+      ], col)
+    }
+  }, v.cheap, 0.55 + resPulse * 0.35)
+
+  // Translucent crystal ribs spanning the observation bay OVER the leviathan.
+  const ribCount = 6
+  const ribStep = bw / ribCount
+  for (let i = 0; i <= ribCount; i++) {
+    const rx = x0 + i * ribStep
+    const rw = 12 * k * s
+    ctx.save()
+    ctx.globalAlpha = 0.56
+    poly(ctx, [
+      [rx - rw * 0.55, y0],
+      [rx + rw * 0.55, y0],
+      [rx + rw * 0.35, y0 + bh * 0.5],
+      [rx + rw * 0.65, y1],
+      [rx - rw * 0.65, y1],
+      [rx - rw * 0.35, y0 + bh * 0.5],
+    ], sc.pal[SEA])
+    ctx.globalAlpha = 0.26 + resPulse * 0.22
+    poly(ctx, [
+      [rx + rw * 0.15, y0],
+      [rx + rw * 0.55, y0],
+      [rx + rw * 0.35, y0 + bh * 0.5],
+      [rx + rw * 0.65, y1],
+      [rx + rw * 0.2, y1],
+    ], resPulse > 0.2 ? GOLD : CYAN)
+    ctx.restore()
+  }
+  // Subtle translucent crystal wash across the whole bay.
+  ctx.save()
+  ctx.globalAlpha = 0.1 + resPulse * 0.08
+  rect(ctx, x0, y0, bw, bh, resPulse > 0.2 ? GOLD : sc.pal[SEA + L])
+  ctx.restore()
+  unclip(ctx)
+
+  // Outer carved stone architrave framing the crystal rib gallery.
+  const pal = sc.pal
+  rect(ctx, x0 - 8 * s, y0 - 8 * s, bw + 16 * s, 8 * s, pal[NEAR])
+  rect(ctx, x0 - 8 * s, y1, bw + 16 * s, 10 * s, pal[NEAR + L])
+  rect(ctx, x0 - 8 * s, y0, 8 * s, bh, pal[NEAR])
+  rect(ctx, x1, y0, 8 * s, bh, pal[NEAR])
+}
+
+// ---- Chapter IV: interactive laser-reflecting crystal prism & ceiling relays ----
+
+function drawRelayCrystal(ctx: CanvasRenderingContext2D, v: View, sc: Scene, rx: number, ry: number, active: boolean, hot: boolean, time: number): void {
+  const s = v.s
+  const x = v.X(rx)
+  const y = v.Y(ry)
+  if (x < -80 || x > v.width + 80) return
+  const pal = sc.pal
+  // Ceiling bracket and downward-angled faceted crystal prism.
+  rect(ctx, x - 9 * s, y - 14 * s, 18 * s, 10 * s, pal[NEAR])
+  poly(ctx, [[x - 8 * s, y - 4 * s], [x + 8 * s, y - 4 * s], [x + 2 * s, y + 15 * s], [x - 5 * s, y + 11 * s]], pal[MID + L])
+  const col = active ? GOLD : CYAN
+  const pulse = 0.5 + 0.5 * Math.sin(time * 3.4 + rx * 0.01)
+  glow(ctx, col, hot ? 22 : 11, () => {
+    const d = (active ? 4.5 : 2.6 + pulse * 1.1) * s
+    poly(ctx, [[x, y + 7 * s - d], [x + d * 0.85, y + 7 * s], [x, y + 7 * s + d], [x - d * 0.85, y + 7 * s]], hot ? '#ffffff' : col)
+  }, v.cheap, active ? 0.85 : 0.45)
+}
+
+export function drawPrisms(ctx: CanvasRenderingContext2D, v: View, sc: Scene, world: World, time: number): void {
+  if (world.prisms.length === 0) return
+  const s = v.s
+  const pal = sc.pal
+  for (const pr of world.prisms) {
+    const x = v.X(pr.x)
+    const y = v.Y(pr.y)
+    const hot = pr.lit && pr.t < 1.15
+    if (x >= -100 && x <= v.width + 100) {
+      // Low stone plinth + angled faceted crystal spire (crouch-shot height ~20 px).
+      rect(ctx, x - 9 * s, y - 4 * s, 18 * s, 4 * s, pal[NEAR])
+      poly(ctx, [
+        [x - 7 * s, y - 4 * s],
+        [x - 5 * s, y - 15 * s],
+        [x + 1 * s, y - 22 * s],
+        [x + 7 * s, y - 14 * s],
+        [x + 6 * s, y - 4 * s],
+      ], pal[MID])
+      poly(ctx, [
+        [x + 1 * s, y - 22 * s],
+        [x + 7 * s, y - 14 * s],
+        [x + 6 * s, y - 4 * s],
+        [x + 1 * s, y - 4 * s],
+      ], pal[MID + L])
+      const col = pr.lit ? GOLD : CYAN
+      const pulse = 0.5 + 0.5 * Math.sin(time * 3.6)
+      glow(ctx, col, hot ? 22 : 12, () => {
+        const d = (pr.lit ? 4.5 : 3 + pulse * 1.3) * s
+        poly(ctx, [[x, y - 12 * s - d], [x + d * 0.85, y - 12 * s], [x, y - 12 * s + d], [x - d * 0.85, y - 12 * s]], hot ? '#ffffff' : col)
+      }, v.cheap, pr.lit ? 0.85 : 0.72)
+
+      // Subtle rising crystal sightline motes hinting at the overhead ceiling relay.
+      if (!pr.lit) {
+        const rx = v.X(pr.relayX)
+        const ry = v.Y(pr.relayY + 10)
+        for (let i = 0; i < 2; i++) {
+          const u = (time * 0.42 + i * 0.5) % 1
+          const mx = x + (rx - x) * u
+          const my = (y - 12 * s) + (ry - (y - 12 * s)) * u
+          rect(ctx, mx - 1 * s, my - 1 * s, 2 * s, 2 * s, CYAN)
+        }
+      }
+    }
+    drawRelayCrystal(ctx, v, sc, pr.relayX, pr.relayY, pr.lit, hot, time)
+    if (pr.chainRelayX !== undefined && pr.chainRelayY !== undefined) {
+      drawRelayCrystal(ctx, v, sc, pr.chainRelayX, pr.chainRelayY, pr.lit && pr.chained, hot && pr.chained, time + 1.1)
+    }
+  }
+}
+
+function drawRefractSegment(ctx: CanvasRenderingContext2D, v: View, a: Pt, b: Pt, width: number, color: string, alpha: number): void {
+  const s = v.s
+  glow(ctx, color, 20, () => {
+    bar(ctx, a, b, width * s, color)
+    if (width > 1.8) bar(ctx, a, b, Math.max(1, width * 0.42) * s, '#ffffff')
+  }, v.cheap, 0.85 * alpha)
+}
+
+function drawPrismStar(ctx: CanvasRenderingContext2D, v: View, pt: Pt, r: number, color: string, alpha: number): void {
+  const s = v.s
+  const arm = r * s
+  const core = Math.max(1.2, r * 0.28) * s
+  glow(ctx, color, 18, () => {
+    poly(ctx, [
+      [pt[0], pt[1] - arm], [pt[0] + core, pt[1] - core],
+      [pt[0] + arm, pt[1]], [pt[0] + core, pt[1] + core],
+      [pt[0], pt[1] + arm], [pt[0] - core, pt[1] + core],
+      [pt[0] - arm, pt[1]], [pt[0] - core, pt[1] - core],
+    ], '#ffffff')
+  }, v.cheap, 0.8 * alpha)
+}
+
+/** Active refracted laser beams drawn cleanly above guards and shields. */
+export function drawPrismBeams(ctx: CanvasRenderingContext2D, v: View, world: World, accent: string): void {
+  for (const pr of world.prisms) {
+    if (!pr.lit || pr.t >= 1.15) continue
+    const k = clamp(1 - pr.t / 1.15, 0, 1)
+    const width = (pr.chained ? 6.5 : 4.6) * k + 0.8
+    const beamCol = pr.chained ? GOLD : accent
+    const p0: Pt = [v.X(pr.x), v.Y(pr.y - 12)]
+    const p1: Pt = [v.X(pr.relayX), v.Y(pr.relayY + 10)]
+    const p2: Pt = [v.X(pr.targetX), v.Y(pr.y - 34)]
+    drawRefractSegment(ctx, v, p0, p1, width, beamCol, k)
+    drawRefractSegment(ctx, v, p1, p2, width, beamCol, k)
+    drawPrismStar(ctx, v, p1, (10 + 4 * k) * k, beamCol, k)
+    drawPrismStar(ctx, v, p2, (12 + 6 * k) * k, '#ffffff', k)
+    if (pr.chained && pr.chainRelayX !== undefined && pr.chainRelayY !== undefined && pr.chainTargetX !== undefined) {
+      const p3: Pt = [v.X(pr.chainRelayX), v.Y(pr.chainRelayY + 10)]
+      const p4: Pt = [v.X(pr.chainTargetX), v.Y(pr.y - 34)]
+      drawRefractSegment(ctx, v, p1, p3, width * 0.9, GOLD, k)
+      drawRefractSegment(ctx, v, p3, p4, width * 0.9, GOLD, k)
+      drawPrismStar(ctx, v, p3, (9 + 4 * k) * k, GOLD, k)
+      drawPrismStar(ctx, v, p4, (11 + 5 * k) * k, '#ffffff', k)
+    }
+  }
+  void (null as unknown as Prism)
 }
