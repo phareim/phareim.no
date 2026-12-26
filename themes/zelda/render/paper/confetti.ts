@@ -317,6 +317,8 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
 
     const paperCount = kind === 'tape' ? Math.max(0, total - ribbonCount) : total - Math.floor(ribbonCount * 0.5)
 
+    // (Blow on blow on one foe does not bury him in it.)
+    if ((kind === 'hit' || kind === 'crt') && ribLive >= 3) ribbonCount = 0
     for (let r = 0; r < ribbonCount; r++) {
       spawnTape(x, z, y, kind === 'crt' || kind === 'hit' || kind === 'shatter')
     }

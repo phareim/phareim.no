@@ -9,7 +9,7 @@
 import * as THREE from 'three'
 import type { GameState, Prop } from '../../../../types'
 import { condMet } from '../../../../engine/index'
-import { litLetters } from '../../../wild'
+import { gateClosing, litLetters } from '../../../wild'
 import { rnd } from '../../forestSheets'
 import { PAPER_UNIFORMS } from '../../paperShader'
 import type { ZoneBuildContext, ZoneUpdateState } from '../types'
@@ -24,11 +24,14 @@ type Pt = readonly [x: number, y: number]
 const TALL = 1.3
 /** (The Gate is as high as a wide screen has room for.) */
 const GATE_TALL = 1.1
-/** Stand a picture straight up, its left edge at `x`, its foot at `y` over the floor. */
+/** Stand a picture straight up, its left edge at `x`, its foot at `y` over the floor. (Of what is empty round it, nothing is sent to be drawn.) */
 function up(cards: Cards, a: Art, x: number, y: number, z: number, chunk: string, o: { side?: Side; tint?: number; tall?: number } = {}) {
-  const w = a.w / 16
-  const h = (a.h / 16) * (o.tall ?? TALL)
-  cards.quad(a, [x, y + h, z], [x, y, z], [x + w, y, z], [x + w, y + h, z], { bare: 0, chunk, side: o.side, tint: o.tint })
+  let [u0, v0, u1, v1] = [a.w, a.h, 0, 0]
+  for (let v = 0; v < a.h; v++) for (let u = 0; u < a.w; u++) if (a.px[v * a.w + u]) { u0 = Math.min(u0, u); u1 = Math.max(u1, u + 1); v0 = Math.min(v0, v); v1 = Math.max(v1, v + 1) }
+  if (u1 <= u0) return
+  const tall = (o.tall ?? TALL) / 16
+  const [l, r, top, foot] = [x + u0 / 16, x + u1 / 16, y + (a.h - v0) * tall, y + (a.h - v1) * tall]
+  cards.quad(a, [l, top, z], [l, foot, z], [r, foot, z], [r, top, z], { bare: 0, chunk, side: o.side, tint: o.tint, crop: [u0, v0, u1, v1] })
 }
 const cellOf = (ctx: ZoneBuildContext, x: number, y: number) => `${Math.floor(x / ctx.def.cell!.w)},${Math.floor(y / ctx.def.cell!.h)}`
 
@@ -114,10 +117,7 @@ function lightsWall(ctx: ZoneBuildContext, cards: Cards, beats: Map<string, Beat
   // Two laths behind it, and tape over its corners.
   const lath = new Art(3, h + 6)
   lath.rect(0, 0, 3, h + 6, I.dark).rect(1, 1, 1, h + 4, I.kr2)
-  for (const x of [14, w - 17]) up(cards, lath, x0 + x / 16, 0, z - 0.03, room)
   const sheet = printout(w, h)
-  up(cards, sheet, x0 + 1 / 16, y0 - 0.06, z - 0.015, room, { tint: 0.35 })
-  up(cards, sheet, x0, y0, z, room)
 
   const wire = new Art(w + 26, h + 14)
   for (let row = 0; row < 2; row++) for (let x = 1; x < w - 2; x++) wire.rect(x, cord(x, row), 1, 1, I.gn1)
@@ -128,6 +128,10 @@ function lightsWall(ctx: ZoneBuildContext, cards: Cards, beats: Map<string, Beat
   for (let i = 0; i < 26; i++) { const [x] = at(i); const row = Math.floor(i / PER_ROW); bulb(wire, x + 1, cord(x + 3, row) + 1, GLASS[i % 5]!) }
   for (const [x, y, flip] of [[2, 0, false], [w - 13, 1, true], [3, h - 4, true]] as const) wire.fill((u, v) => u > x && u < x + 11 && v > y + (flip ? (u - x) * 0.2 : 2 - (u - x) * 0.2) && v < y + 3 + (flip ? (u - x) * 0.2 : 2 - (u - x) * 0.2), (u, v) => ((u | 0) === x || (u | 0) === x + 10 ? I.cr2 : (u + v) % 5 < 1 ? I.cr1 : I.kr3))
   up(cards, wire, x0, y0 - (14 * TALL) / 16, z + 0.05, room)
+  // (The nearest first: what it hides is then not painted under it.)
+  up(cards, sheet, x0, y0, z, room)
+  up(cards, sheet, x0 + 1 / 16, y0 - 0.06, z - 0.015, room, { tint: 0.35 })
+  for (const x of [14, w - 17]) up(cards, lath, x0 + x / 16, 0, z - 0.03, room)
 
   // The one that is lit: her bulb, and the paper round the letter washed in it.
   for (const ch of new Set(word)) {
@@ -187,6 +191,8 @@ function inside(poly: readonly Pt[], x: number, y: number): boolean {
   }
   return on
 }
+/** The box round it, `more` px wider each way: all a picture has to look through. */
+const box = (poly: readonly Pt[], more = 0) => [Math.min(...poly.map(p => p[0])) - more, Math.min(...poly.map(p => p[1])) - more, Math.max(...poly.map(p => p[0])) + more, Math.max(...poly.map(p => p[1])) + more] as const
 /** How far (x, y) is from the edge, px. */
 function off(poly: readonly Pt[], x: number, y: number): number {
   let least = 99
@@ -210,7 +216,7 @@ function ply(k: number, salt: number, edge: number, face: number, low: number): 
   a.fill((x, y) => inside(rim, x, y) && !inside(hole, x, y), (x, y) => {
     const d = off(hole, x, y)
     return d < 1.1 ? edge : d < 2.4 ? ember(x, y) : (x + y) % 5 < 1 ? low : face
-  })
+  }, box(rim))
   return a
 }
 
@@ -219,7 +225,7 @@ function flaps(): Art {
   const a = new Art(GW, GH)
   const hole = mouth(0.98, 1)
   const around = mouth(1.1, 2)
-  a.fill((x, y) => inside(around, x, y) && !inside(hole, x, y), (x, y) => (off(hole, x, y) < 1.2 ? I.torn : I.vi1))
+  a.fill((x, y) => inside(around, x, y) && !inside(hole, x, y), (x, y) => (off(hole, x, y) < 1.2 ? I.torn : I.vi1), box(around))
   FLAPS.forEach(([out, curl], i) => {
     const p = CRACKS[i]!
     const q = CRACKS[(i + 1) % CRACKS.length]!
@@ -231,7 +237,7 @@ function flaps(): Art {
     const poly: Pt[] = [p, side(p, 2.2), tip, side(q, 1.4), q]
     // Its shade on the wall, hard, down and to the right; then the flap in a line of ink.
     a.poly(poly.map(([x, y]) => [x + 2, y + 2.4] as const), I.dark)
-    a.fill((x, y) => { const d = off(poly, x, y); return inside(poly, x, y) || d < 1 }, I.dark)
+    a.fill((x, y) => inside(poly, x, y) || off(poly, x, y) < 1, I.dark, box(poly, 1.5))
     // (The light comes from above and the left; and from the hole.)
     const lit = 0.62 - n[1] * 0.3 - n[0] * 0.12
     a.fill((x, y) => inside(poly, x, y), (x, y) => {
@@ -241,7 +247,7 @@ function flaps(): Art {
       if (burn > 0.66) return I.kr0
       if (off([p, q], x, y) < 1.2) return I.kr1
       return off(poly, x, y) < 1.1 ? I.cut : tone([I.kr1, I.cr0, I.cr1, I.cr2], lit - far * 0.4 + 0.1, x | 0, y | 0)
-    })
+    }, box(poly))
   })
   return a
 }
@@ -361,8 +367,8 @@ function heap(live: boolean, salt: number): Art {
     const x = 14 + (i + rnd(i, 7, salt) * 0.8) * 20
     const y = 4 + rnd(i, 8, salt) * 17
     const poly: Pt[] = [[x, y + 3], [x + 2, y], [x + 7, y + 1], [x + 8 + rnd(i, 9, salt) * 3, y + 4], [x + 4, y + 5]]
-    a.fill((u, v) => inside(poly, u, v) || off(poly, u, v) < 1, I.dark)
-    a.fill((u, v) => inside(poly, u, v), (u, v) => (u - x > 7 ? (live ? ember(u, v) : I.kr0) : v - y > 3 ? I.cr0 : I.cr1))
+    a.fill((u, v) => inside(poly, u, v) || off(poly, u, v) < 1, I.dark, box(poly, 1.5))
+    a.fill((u, v) => inside(poly, u, v), (u, v) => (u - x > 7 ? (live ? ember(u, v) : I.kr0) : v - y > 3 ? I.cr0 : I.cr1), box(poly))
   }
   return a
 }
@@ -456,10 +462,11 @@ function gate(ctx: ZoneBuildContext, cards: Cards, beats: Map<string, Beat>, p: 
   const put = (a: Art, at: number, chunk: string) => up(cards, a, x, 0, at, chunk, { tall: GATE_TALL })
 
   const back = [[0.86, 7, I.cut2, I.ply2, I.pit1], [0.91, 5, I.cut1, I.ply1, I.ply2], [0.955, 3, I.cut0, I.ply0, I.ply1]] as const
-  back.forEach(([k, salt, edge, face, low], i) => put(ply(k, salt, edge, face, low), z + 0.05 + i * 0.09, keys.open))
-  put(band(true), z + 0.2, keys.open)
-  put(flaps(), z + 0.34, keys.open)
+  // (The nearest first: what it hides is then not painted under it.)
   put(drool(), z + 0.44, keys.open)
+  put(flaps(), z + 0.34, keys.open)
+  put(band(true), z + 0.2, keys.open)
+  for (const i of [2, 1, 0]) { const [k, salt, edge, face, low] = back[i]!; put(ply(k, salt, edge, face, low), z + 0.05 + i * 0.09, keys.open) }
   for (const [i, key] of [keys.a, keys.b].entries()) put(strained(i), z + 0.4, key)
   put(scar(), z + 0.1, keys.shut)
   put(band(false), z + 0.24, keys.shut)
@@ -478,11 +485,9 @@ function gate(ctx: ZoneBuildContext, cards: Cards, beats: Map<string, Beat>, p: 
   ctx.addAnimator((u) => {
     const dt = last < 0 ? 0 : Math.max(0, Math.min(0.2, u.stopTime - last))
     last = u.stopTime
-    const d = u.s.dialog
-    const said = !d || d.line >= d.lines.findIndex(l => l.startsWith('(THE GATE'))
     if (there(u.s)) shut = -1
     else if (u.reduced) shut = 99
-    else if (shut < 0) shut = said ? 0 : -1
+    else if (shut < 0) shut = gateClosing(u.s) ? 0 : -1
     else shut += dt
     still.u.uT!.value = u.stopTime
     // Every so often somebody looks out, and blinks.
@@ -540,6 +545,8 @@ function arrows(a: Art, xs: readonly number[], y0: number, y1: number, k: number
 
 function lift(ctx: ZoneBuildContext, cards: Cards, beats: Map<string, Beat>, p: Prop, there: (s: GameState) => boolean) {
   const key = `${cellOf(ctx, p.x, p.y)},lift`
+  // (Not before the Gate goes.)
+  const runs = (s: GameState) => there(s) && gateClosing(s)
   const z = Math.floor(p.y) + 0.06
   up(cards, shaft(), p.x - 14 / 16, 0.02, z, key)
   const plate = new Art(18, 18)
@@ -547,13 +554,13 @@ function lift(ctx: ZoneBuildContext, cards: Cards, beats: Map<string, Beat>, p: 
   for (let i = -18; i < 18; i += 6) plate.over((x, y) => (x < 3 || x > 15 || y < 3 || y > 15) && (((x + y - i) % 6) + 6) % 6 < 3, I.ambD)
   plate.cut()
   cards.lay(plate, { x: p.x, z: p.y, y: 0.14, thick: 0.1, bare: 0, chunk: key })
-  beats.set(key, (_, u) => there(u.s))
+  beats.set(key, (_, u) => runs(u.s))
   for (let k = 0; k < 3; k++) {
     const a = arrows(new Art(28, 40), [14], 12, 38, k, n => (n % 3 === 0 ? I.cyaL : I.cyaD))
     arrows(a, [21], 2, 9, k, () => I.grnL)
     up(cards, a, p.x - 14 / 16, 0.02, z + 0.03, `${key}${k}`)
     cards.lay(arrows(new Art(18, 18), [9], 3, 15, k, () => I.cyaL), { x: p.x, z: p.y, y: 0.16, bare: 0, chunk: `${key}${k}` })
-    beats.set(`${key}${k}`, (_, u) => there(u.s) && Math.floor(u.stopTime * 4) % 3 === k)
+    beats.set(`${key}${k}`, (_, u) => runs(u.s) && Math.floor(u.stopTime * 4) % 3 === k)
   }
-  ctx.addLight({ x: p.x, y: p.y, z: 0.7, r: 3.4, color: '#2ff3ff', a: 0.9, pulseAmp: 0.1, pulseHz: 0.6, level: u => (there(u.s) ? 1 : 0) })
+  ctx.addLight({ x: p.x, y: p.y, z: 0.7, r: 3.4, color: '#2ff3ff', a: 0.9, pulseAmp: 0.1, pulseHz: 0.6, level: u => (runs(u.s) ? 1 : 0) })
 }

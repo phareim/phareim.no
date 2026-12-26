@@ -221,6 +221,7 @@ export function createFireflies(parent: THREE.Group): Fireflies {
   let flies: Fly[] = []
   let fliesOf = ''
   let last = ''
+  let warmed = false
 
   /** Where `f` is at `t`: slow loops about its place, from the grass to a man's shoulder, so that its light lies close under it. */
   function where(f: Fly, t: number, hx: number, hz: number, out: THREE.Vector3): THREE.Vector3 {
@@ -251,10 +252,17 @@ export function createFireflies(parent: THREE.Group): Fireflies {
       const { s, reduced } = o
       const amount = s.hero.x > -10 ? (lookOf(o.look).fireflies ?? 0) * (o.day?.fireflies ?? 1) : 0
       if (amount <= 0) {
-        sparks.mesh.visible = glows.mesh.visible = false
+        // (There with nothing to show for one frame of a wood come to by day: their shaders are not to be made at dusk, in the middle of play.)
+        const warm = !warmed && s.hero.x > -10 && !!lookOf(o.look).fireflies
+        if (warm) {
+          warmed = true
+          for (const q of [sparks, glows]) { q.start(); q.end() }
+        }
+        sparks.mesh.visible = glows.mesh.visible = warm
         last = ''
         return
       }
+      warmed = true
       // (A bush cut down moves nobody: the places are those of the map as it was come to.)
       const fresh = s.map.id !== fliesOf
       if (fresh) {

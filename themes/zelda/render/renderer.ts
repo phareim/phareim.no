@@ -166,6 +166,7 @@ const DAWN_MS = 320
 /** The canvases are looked at this often (ms), made anew no more often than this, and the screen is then dark this long at most while a view gets ready. */
 const LOOK_MS = 2000
 const RENEW_MS = 4000
+const RENEW_MOST_MS = 20000
 const RENEW_NIGHT_MS = 2500
 /** Made anew again within this long (ms), it is a phone that does it all the time. */
 const RENEW_AGAIN_MS = 300000
@@ -1647,7 +1648,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           put(g, icon, px, py + 5 - (p.shop ? 3 : 2) + bob)
           // What lies there to be picked up glints now and then.
           if (!p.shop && !ui.reducedMotion) chestStar(g, px + 4, py - 6 + bob, time, Math.round(p.x * 7 + p.y * 13))
-          if (p.shop) priceTag(g, Math.round(px) + 8, Math.round(py) - 3, p.shop.price, s.inv.bits >= p.shop.price)
+          if (p.shop) priceTag(g, Math.round(px) + 8, Math.round(py) + 2, p.shop.price, s.inv.bits >= p.shop.price)
         },
       })
       lights.push({ x: p.x, y: p.y - 0.3, r: p.item === 'prism' ? 4 : 1.8, color: p.item === 'prism' ? '#ffd23f' : p.item === 'heartContainer' || p.item === 'heartPiece' ? '#ff2fa0' : '#ffd23f', a: 0.8 })
@@ -2903,9 +2904,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       if (layer) { layer.canvas.width = layer.canvas.height = 0; layer = null }
     }
     const v = turn.shown ? views.get(turn.shown) : undefined
-    // (Not over and over: a phone that keeps no canvas, or reads one back wrong, would go dark every few seconds. The wait doubles while it goes on.)
-    if (now - renewedAt < renewWait || !(v?.stale?.() || (look && keptBlank()))) return
-    renewWait = now - renewedAt < RENEW_AGAIN_MS ? renewWait * 2 : RENEW_MS
+    // (Looked at in the wait as well: what is painted anew counts as gone only if it has been seen there.)
+    const blank = look && keptBlank()
+    // (Not over and over: a phone that keeps no canvas, or reads one back wrong, would go dark every few seconds. The wait doubles while it goes on, up to a point: black ground is worse.)
+    if (now - renewedAt < renewWait || !(v?.stale?.() || blank)) return
+    renewWait = now - renewedAt < RENEW_AGAIN_MS ? Math.min(RENEW_MOST_MS, renewWait * 2) : RENEW_MS
     renewedAt = now
     renew()
   }
@@ -2913,6 +2916,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** Everything painted once is painted again: the kept canvases, the frame's own, and the views, each made anew as at the start of a visit. */
   function renew() {
     forgetKept()
+    lookedAt = 0
     glowCache.clear()
     layer = null
     lit = vig = handC = hudFine = sideScene = sideLight = null
@@ -2926,6 +2930,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (turn.id && views.has(turn.id)) arrive(turn.id, RENEW_NIGHT_MS, false)
     lastDrawn = ''
     dawnAt = 0
+    // (Looked at once here, so that a loss is known from this moment on: it may come again before the next frame.)
+    keptBlank()
   }
 
   function draw(s: GameState, ui: FrameUI, dt: number) {

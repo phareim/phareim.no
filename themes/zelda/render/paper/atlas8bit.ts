@@ -1422,6 +1422,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     let hasFlatLive = false
     /** Which of the floor's own live tiles are in view, and what stands on them. */
     let inView = 0
+    let liveTiles = 0
     visibleLiveArchCoords.length = 0
     for (let ty = y0; ty <= y1; ty++) {
       const rowOff = ty * cols
@@ -1429,6 +1430,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         const idx = rowOff + tx
         if (flatLiveMask[idx]) {
           hasFlatLive = true
+          liveTiles++
           inView = (Math.imul(inView, 31) + idx * 8 + (map.phys?.weight[idx] ?? 0)) | 0
         }
         if (liveArchMask[idx]) visibleLiveArchCoords.push(tx, ty)
@@ -1438,9 +1440,13 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     // --- Ground layer: ONLY touch groundCanvas & sub-upload dirty rect when floorMarks or flat live tiles change ---
     const floorMarksActive = mayHaveActiveFloorMarks(state, x0, y0, x1, y1)
     let flatLiveChanged = false
+    /** Only the beat has turned: what is live is where it was, and nothing else on the floor is touched. */
+    let beatOnly = false
     if (hasFlatLive) {
-      const fk = `${inView}:${map.plates}:${map.spellTiles}:${state.flagsVersion ?? 0}:${!reduced && (look === 'lab' || map.phys) ? Math.floor(time * 4) : 0}`
+      const still = `${inView}:${map.plates}:${map.spellTiles}:${state.flagsVersion ?? 0}:`
+      const fk = `${still}${!reduced && (look === 'lab' || map.phys) ? Math.floor(time * 4) : 0}`
       if (fk !== lastFlatLiveKey) {
+        beatOnly = prevGroundDirtyRect !== null && !floorMarksActive && !marksShown && lastFlatLiveKey.startsWith(still)
         lastFlatLiveKey = fk
         flatLiveChanged = true
       }
@@ -1484,7 +1490,9 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
           drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night)
         }
         groundCtx.restore()
-        if (oldRect) {
+        if (beatOnly && liveTiles <= 48) {
+          for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (flatLiveMask[ty * cols + tx]) uploadSubRect(renderer, groundCanvas, groundTexture, tx * T, ty * T, T, T)
+        } else if (oldRect) {
           const ux0 = Math.min(oldRect.x, rx)
           const uy0 = Math.min(oldRect.y, ry)
           const ux1 = Math.max(oldRect.x + oldRect.w, rx + rw)

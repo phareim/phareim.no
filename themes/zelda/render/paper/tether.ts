@@ -103,7 +103,12 @@ export function createTether(group: THREE.Group): Tether {
       }
     }
     mesh.count = i
+    // (Only as much as is in use is sent.)
+    mesh.instanceMatrix.clearUpdateRanges()
+    mesh.instanceMatrix.addUpdateRange(0, i * 16)
     mesh.instanceMatrix.needsUpdate = true
+    mesh.instanceColor!.clearUpdateRanges()
+    mesh.instanceColor!.addUpdateRange(0, i * 3)
     mesh.instanceColor!.needsUpdate = true
     for (const [q, color] of [[0.3, '#2ff3ff'], [0.7, '#ff2fa0']] as const) lights.push({ x: a.x + dx * q, y: a.y + dy * q, r: 2, color, a: 0.55 })
   }

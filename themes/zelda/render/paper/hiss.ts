@@ -19,6 +19,7 @@ import { cellDef, foeGone, mapInfo, solidTile } from '../../engine/index'
 import { spriteRows } from '../sheet'
 import type { GameState, World } from '../../types'
 import { roomed, SCROLL_TIME } from '../../types'
+import { gateClosing } from '../wild'
 import { PAPER_UNIFORMS } from './paperShader'
 
 /** Where the hole is, as near as each map comes to it: the way down to the lab, and the gate itself. The closer, the worse. */
@@ -317,12 +318,12 @@ const orderAt = (burn: Uint8Array, i: number) => (burn[i]! + burn[i + 2]! / 256)
  * When each pixel of the picture burns: red and blue, the wear at which it goes; green, how much wear a
  * pixel's step is there. Made once for a size of picture; `cells` are its columns and rows, the rows from the foot.
  */
-function burnMap(cols: number, rows: number, hud: { left: HudBox; right: HudBox }, bump: Float32Array): Uint8Array<ArrayBuffer> {
+function burnMap(cols: number, rows: number, hud: { left: HudBox; right: HudBox }, bump: Float32Array, top = true): Uint8Array<ArrayBuffer> {
   const d = new Uint8Array(cols * rows * 4)
   const m = Math.min(cols, rows)
   const gap = cols - hud.left.w - hud.right.w
   const bites = BITES.map(([u, v, r]) => [u * cols, v * rows, r * m] as const)
-  if (gap > 20) bites.push([hud.left.w + gap * 0.5, 0, Math.min(0.12 * m, gap * 0.36)])
+  if (top && gap > 20) bites.push([hud.left.w + gap * 0.5, 0, Math.min(0.12 * m, gap * 0.36)])
   const at = (x: number, y: number) => bump[(Math.floor(y) & (N - 1)) * N + (Math.floor(x) & (N - 1))]! * 2 - 1
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     // A narrow singe goes all the way round, so that the ember line does.
@@ -560,9 +561,10 @@ export function createHiss(group: THREE.Group): Hiss {
     uArea: { value: area }, uHole: { value: new THREE.Vector2() }, uHero: { value: new THREE.Vector2() }, uKeep: { value: 0 },
     uPage: { value: Array.from({ length: PAGES }, () => new THREE.Vector4()) }, uLook: { value: Array.from({ length: PAGES }, () => new THREE.Vector4()) },
   }
-  const scrapMat = new THREE.ShaderMaterial({ vertexShader: SCRAP_VS, fragmentShader: SCRAP_FS, uniforms: su, transparent: true })
+  const scrapMat = new THREE.ShaderMaterial({ vertexShader: SCRAP_VS, fragmentShader: SCRAP_FS, uniforms: su, transparent: true, depthWrite: false })
   const scraps = new THREE.Mesh(geo, scrapMat)
-  scraps.renderOrder = 990
+  // (Under what burns between the twins, `tether.ts`: that is what hurts.)
+  scraps.renderOrder = 5
 
   const over = { transparent: true, depthTest: false, depthWrite: false }
   const eu = { ...shared, map: { value: noise }, uAt: { value: new THREE.Vector4(0, 0, 1, 1) }, uBurn: { value: null as THREE.DataTexture | null }, uWear: { value: 0 } }
@@ -630,7 +632,9 @@ export function createHiss(group: THREE.Group): Hiss {
     rows = Math.ceil(o.rh / px)
     const k = o.rw / o.screenW / px
     const cells = (b: HudBox) => ({ w: b.w * k, h: b.h * k })
-    burn = burnMap(cols, rows, { left: cells(o.hud.left), right: cells(o.hud.right) }, bump)
+    burn = burnMap(cols, rows, { left: cells(o.hud.left), right: cells(o.hud.right) }, bump,
+      // (Not where the hole itself hangs on the north wall: it is to be seen.)
+      !(HOLES[o.s.map.id] && roomed(mapInfo(o.world, o.s.map.id).def.kind)))
     eu.uBurn.value?.dispose()
     const t = new THREE.DataTexture(burn, cols, rows)
     t.needsUpdate = true
@@ -739,7 +743,7 @@ export function createHiss(group: THREE.Group): Hiss {
       if (mapId !== s.map.id) {
         mapId = s.map.id
         leaks = areaOf(world, s, area)
-        shut = s.flags.gateShut ? 1 : 0
+        shut = gateClosing(s) ? 1 : 0
         rest = 5
         band = wear = 0
         for (const p of pages) p.on = false
@@ -750,7 +754,7 @@ export function createHiss(group: THREE.Group): Hiss {
         return
       }
       fit(o)
-      shut = Math.max(0, Math.min(1, shut + (s.flags.gateShut ? dt : -dt) / 3))
+      shut = Math.max(0, Math.min(1, shut + (gateClosing(s) ? dt : -dt) / 3))
       let here = 1
       const info = mapInfo(world, mapId)
       const rooms = roomed(info.def.kind)

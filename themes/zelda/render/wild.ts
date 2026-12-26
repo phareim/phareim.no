@@ -145,6 +145,12 @@ export function queueProps(
   }
 }
 
+/** Is the Gate closing, or closed? The flag is there from the first word of the talk that ends it; the Gate waits for the line that says so. */
+export function gateClosing(s: GameState): boolean {
+  const d = s.dialog
+  return !!s.flags.gateShut && (!d || d.line >= d.lines.findIndex(l => l.startsWith('(THE GATE')))
+}
+
 /**
  * Which letters of the wall of lights burn at `time`: those of its word, one
  * every 0.8 s, then a pause as long as two of them. Held still, all of them

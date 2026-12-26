@@ -195,7 +195,10 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
         degaussPulse = 1
         if (!ui.paused && !ui.attract && s.hero.x > -10) {
           const heroY = terrain.getGroundElevation(s.hero.x, s.hero.y)
-          confetti.spawn(
+          // (In a fight the tape is turned time and again: a few scraps then, and no lengths over what must be seen.)
+          const fight = s.map.enemies.some(e => !e.dead && !e.away && Math.hypot(e.x - s.hero.x, e.y - s.hero.y) < 9)
+          if (fight) confetti.spawn(s.hero.x, s.hero.y, heroY + 0.45, s.view === 'iso' ? '#2ff3ff' : '#ffd23f', 4, 'spark')
+          else confetti.spawn(
             s.hero.x,
             s.hero.y,
             heroY + 0.55,
@@ -203,7 +206,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
             10,
             'tape',
           )
-          confetti.spawn(
+          if (!fight) confetti.spawn(
             s.hero.x,
             s.hero.y,
             heroY + 0.45,
