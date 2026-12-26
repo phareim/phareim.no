@@ -22,10 +22,14 @@ test('a quick down flick drops on release without first lowering', () => {
   assert.deepEqual(g.move(103, 180, 140), { horizontal: 0, down: 0 })
   assert.equal(g.end(103, 185, 180), 'drop')
 })
-test('slow downward drag lowers without hard drop', () => {
+test('slow downward drag lowers without hard drop or accidental hold on lift', () => {
   const g = gesture()
   assert.deepEqual(g.move(103, 180, 450), { horizontal: 0, down: 4 })
   assert.equal(g.end(103, 185, 500), null)
+  // Even lifting upward after soft-dropping must not trigger hold.
+  const g2 = gesture()
+  assert.equal(g2.move(100, 145, 360).down, 2)
+  assert.equal(g2.end(100, 30, 500), null)
 })
 test('up swipe holds; diagonal and short flicks do not drop', () => {
   assert.equal(gesture().end(100, 40, 150), 'hold')

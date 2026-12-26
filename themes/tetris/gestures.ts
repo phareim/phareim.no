@@ -4,6 +4,7 @@ export class TetrisGesture {
   private y: number
   private axis: 'x' | 'y' | null = null
   private travelled = 0
+  private didSoftDrop = false
   constructor(private startX: number, private startY: number, private startTime: number, private cell: number) {
     this.x = startX
     this.y = startY
@@ -20,7 +21,10 @@ export class TetrisGesture {
       // Follow the finger at edges too: reversing never has a long dead zone.
     } else if (this.axis === 'y' && time - this.startTime > 300) {
       down = Math.max(0, Math.trunc((y - this.y) / step))
-      if (down) this.y += down * step
+      if (down) {
+        this.y += down * step
+        this.didSoftDrop = true
+      }
     }
     return { horizontal, down }
   }
@@ -29,6 +33,7 @@ export class TetrisGesture {
     const duration = time - this.startTime
     const distance = Math.max(this.travelled, Math.hypot(dx, dy))
     if (distance < 10 && duration < 350) return 'rotate'
+    if (this.didSoftDrop) return null
     if (this.axis !== 'x' && Math.abs(dy) > Math.abs(dx) * 1.5) {
       if (dy > 60 && duration <= 300) return 'drop'
       if (dy < -48 && duration < 600) return 'hold'
