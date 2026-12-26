@@ -11,6 +11,7 @@
  *   - `confetti.ts`: paper scraps and lengths of loose cassette tape in the air
  *   - `tether.ts`: what burns between the twins
  *   - `lakeSun.ts`, `fireflies.ts`: the sun lying in Mirror Lake, and the fireflies of the woods
+ *   - `hiss.ts`: the Other Side leaking in: burnt edges, torn pages and dropouts
  *
  * Drives the smooth Cassette Side A (`s.view === 'flat'`, Craft Paper) ↔ Side B
  * (`s.view === 'iso'`, Neon-CRT Phosphor) polarity transition and delegates
@@ -27,6 +28,7 @@ import type { Finish, FrameUI, Kit, Place, SceneItem, Stands, Vec, View, ViewFac
 import type { Light } from '../tiles'
 import { createConfettiSystem, type ConfettiSystem } from './confetti'
 import { createFireflies, type Fireflies } from './fireflies'
+import { createHiss, type Hiss } from './hiss'
 import { drawPaperHook, hookLight } from './hook'
 import { createLakeSun, type LakeSun } from './lakeSun'
 import { lookOf } from '../looks'
@@ -124,6 +126,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
 
   const flies: Fireflies = createFireflies(stage.fxGroup)
   const lakeSun: LakeSun = createLakeSun(stage.terrainGroup)
+  const hiss: Hiss = createHiss(stage.fxGroup)
 
   const lights: Light[] = []
   let warmedMapId = ''
@@ -485,6 +488,35 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     lakeSun.update(s, day, time, reduced, poses, sideMix, k)
     flies.update({ s, look: ui.attract || kind !== 'overworld' ? undefined : def.look, day, time, reduced, poses, sideMix, focusX, focusZ, camera: stage.camera, ground: terrain.getGroundElevation })
 
+    // (Before the picture is taken: where the static leaks in, the ground's own shader is told.)
+    const midScale = stage.projectToScene(focusX, focusZ, 0.45).pxScale
+    const { rw, rh, mult } = stage.size
+    hiss.update({
+      world,
+      s,
+      x: heroFocus ? s.hero.x : focusX,
+      y: heroFocus ? s.hero.y : focusZ,
+      midX: focusX,
+      midY: focusZ,
+      wide: rw / (midScale * mult * T),
+      deep: rh / (midScale * mult * T) / 0.7,
+      rw,
+      rh,
+      px: midScale * mult,
+      hud: kit.hudCorners(),
+      screenW: scr.W,
+      hero: !!heroFocus,
+      side: sideMix,
+      dt: ui.paused ? 0 : dt,
+      reduced,
+      at: (x, y, z) => {
+        const p = stage.projectToScene(x, y, z)
+        p.x *= mult
+        p.y *= mult
+        return p
+      },
+    })
+
     // 5. Update paper-theatre sky/backdrop & stage directional/point lighting with Cassette Side A/B polarity.
     const amb = kit.ambient(s, ui, lights)
     sky.update({
@@ -562,7 +594,6 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     // 8. Present composited Paper Theatre canvas with baseline neon glow on Side A & electric CRT bloom lift on Side B.
     // (A light just before the camera's own plane is drawn without end, and one of them can whiten the whole picture:
     // what is seen at twice the size of the middle of the picture fades, and is gone at three times.)
-    const midScale = stage.projectToScene(focusX, focusZ, 0.45).pxScale
     const bloomLift = 0.28 + 0.14 * sideMix + (reduced ? 0 : 0.14 * degaussPulse)
     kit.present(
       fade,
@@ -624,6 +655,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     tether.dispose()
     flies.dispose()
     lakeSun.dispose()
+    hiss.dispose()
     stage.dispose()
   }
 

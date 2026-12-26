@@ -303,6 +303,8 @@ export interface Kit {
   size(): { vw: number; vh: number; decalMaxW: number }
   /** The screen itself, for a view that finishes its own picture: device px, the whole-number scale and where the scene lands. */
   screen(): { g: G; W: number; H: number; scale: number; ox: number; oy: number; dpr: number }
+  /** The upper corners the HUD keeps for itself (hearts and counters, the map), from the screen's own corners in device px. */
+  hudCorners(): { left: { w: number; h: number }; right: { w: number; h: number } }
   /**
    * The values this engine draws with now (`viewParams.ts`), and the finish
    * among them. Outdoors after the prism the sun, shadow and sky values are
@@ -2749,6 +2751,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     world,
     size: () => ({ vw, vh, decalMaxW }),
     screen: () => ({ g: screen, W, H, scale, ox: Math.floor((W - vw * scale) / 2), oy: Math.floor((H - vh * scale) / 2), dpr }),
+    hudCorners: () => {
+      const u = hudSpace().scale
+      return {
+        left: { w: insets.left * dpr + 104 * u, h: insets.top * dpr + 28 * u },
+        right: { w: insets.right * dpr + Math.max(118 * dpr, 40 * u), h: insets.top * dpr + Math.max(100 * dpr, 34 * u) },
+      }
+    },
     params: (id, own) => own ? paramsOf(id) : dayParams(id),
     day: dayOf,
     finish: finishOf,

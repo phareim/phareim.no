@@ -60,6 +60,8 @@ export const PAPER_UNIFORMS = {
   uDegauss: { value: 0 },
   /** Where the hero stands, tiles: a figure with `peep` that stands in front of him gives way round him. */
   uHero: { value: new THREE.Vector2(-99, -99) },
+  /** Where the Other Side leaks in (`hiss.ts`): how much, the size of a world pixel in the picture, and the picture's size (px). */
+  uLeak: { value: new THREE.Vector4(0, 1, 1, 1) },
 }
 
 export interface PaperClockOptions {
@@ -413,6 +415,7 @@ uniform vec3 uPaperFloor;
 uniform float uEmissiveBoost;
 uniform float uSideBMix;
 uniform float uDegauss;
+uniform vec4 uLeak;
 #ifdef USE_ALPHATEST
 uniform float uPeep;
 uniform vec2 uHero;
@@ -526,6 +529,17 @@ const FRAG_FINISH_PATCH = /* glsl */ `
   }
 
   outgoingLight = paperLit + emissiveOut;
+
+  // Where the Other Side leaks in, the sheets go toward ember from the picture's edges inward, a step at a time and in
+  // dots between the steps. (Not what is cut out and stands: figures keep their own paper.)
+  if ( uLeak.x > 0.0 && uIsStandee < 0.5 ) {
+    vec2 pCell = floor( gl_FragCoord.xy / uLeak.y );
+    vec2 pOut = max( vec2( 0.0 ), 1.0 - min( gl_FragCoord.xy, uLeak.zw - gl_FragCoord.xy ) / ( 0.4 * min( uLeak.z, uLeak.w ) ) );
+    float pHeat = min( 0.99, length( pOut ) * uLeak.x ) * 3.0;
+    pHeat = ( floor( pHeat ) + step( paperBayer( pCell ), smoothstep( 0.4, 0.9, fract( pHeat ) ) ) ) / 3.0;
+    float pLum = dot( outgoingLight, vec3( 0.3, 0.5, 0.2 ) );
+    outgoingLight = mix( outgoingLight, mix( vec3( 1.5, 0.26, 0.12 ), vec3( 0.92, 0.26, 1.15 ), uSideBMix ) * ( pLum + 0.006 ), pHeat * 0.72 );
+  }
 }
 #include <opaque_fragment>
 `
@@ -560,6 +574,7 @@ function applyPaperShader(mat: THREE.MeshLambertMaterial, local: PaperLocalUnifo
     shader.uniforms.uPaperFloor = PAPER_UNIFORMS.uPaperFloor
     shader.uniforms.uSideBMix = PAPER_UNIFORMS.uSideBMix
     shader.uniforms.uDegauss = PAPER_UNIFORMS.uDegauss
+    shader.uniforms.uLeak = PAPER_UNIFORMS.uLeak
     shader.uniforms.uLocalFibre = local.uLocalFibre
     shader.uniforms.uInvFibreScale = local.uInvFibreScale
     shader.uniforms.uCutEdge = local.uCutEdge
