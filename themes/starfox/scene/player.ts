@@ -339,6 +339,13 @@ export function createPlayer(ctx: Ctx): Player {
       if (!live(ctx) || !visible) return
       chargeT = CHARGE.hold
       chargeWasReady = true
+      me.x = x; me.y = y
+      const t = pickChargeTarget(me, ctx.enemies.targets)
+      lockId = t ? t.id : 0
+      if (lockId !== 0) {
+        lockAnim = 1
+        ctx.sfx.lock()
+      }
       ctx.sfx.charge()
       ctx.fx.sparks(x, y, NOSE_Z, P.cyan, 16, 8)
       ctx.run.arsenalDirty()

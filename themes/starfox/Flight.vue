@@ -123,7 +123,7 @@ const { isTouch } = useInputMode()
 const canvas = ref<HTMLCanvasElement | null>(null)
 const paused = ref(false)
 const running = ref(false)
-const showBomb = computed(() => running.value && isTouch.value)
+const showBomb = computed(() => running.value && isTouch.value && !paused.value)
 
 let renderer: THREE.WebGLRenderer | null = null
 let glCanvas: HTMLCanvasElement | null = null
@@ -435,6 +435,7 @@ function onTouchEnd(e: TouchEvent) {
 }
 
 function onBombButton() {
+  if (paused.value) return
   ctx?.player.bomb()
 }
 
