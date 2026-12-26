@@ -764,6 +764,7 @@ export class Game {
   /** Start a script if nothing hard is running; returns false if it could not. */
   start(fn: () => Script, soft = false): boolean {
     if (this.stack.length && !this.soft) return false
+    if (this.stack.length && this.soft) this.cancelSoft()
     this.stack = [{ gen: fn() }]
     this.cmd = null
     this.soft = soft
@@ -782,6 +783,7 @@ export class Game {
     if (this.stack.length && this.soft) {
       this.stack = []
       this.cmd = null
+      this.speech = null
       this.soft = false
       this.walkers.delete(this.hero)
     }

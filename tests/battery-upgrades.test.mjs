@@ -168,12 +168,36 @@ describe('cross-floor friend banter, jealousy & dumbwaiter shenanigans (25+ exch
     const repeat = settle(g)
     assert.equal(repeat.length, 0, 'one-shot banter does not nag')
 
-    // Interruptible: acting right after switch cancels soft banter immediately.
+    // Interruptible: stepping into soft banter populates g.speech while keeping
+    // g.busy === false (so saves still run!), and clicking open floor or
+    // switching hero clears g.speech immediately with no frozen bubble left behind.
     const g2 = makeGame('foyer', 'kjell')
     g2.switchHero('dag')
-    assert.equal(g2.busy, false)
-    const look = doing(g2, 'look', hs('barrel'))
+    g2.update(1 / 60)
+    assert.equal(g2.busy, false, 'soft banter keeps g.busy false so saves are not dropped')
+    assert.equal(g2.choice, null)
+    assert.ok(g2.speech !== null, 'switchBanter put speech on screen')
+    g2.pointerDown(120, 128, 0)
+    assert.equal(g2.speech, null, 'clicking open floor clears interrupted soft banter speech')
+    settle(g2)
+
+    // Switching hero while banter speech is active clears it cleanly too.
+    const g3 = makeGame('foyer', 'kjell')
+    Object.assign(g3.s.actors.espen, { room: 'study', x: 120, y: 120 })
+    g3.switchHero('espen')
+    g3.update(1 / 60)
+    assert.ok(g3.speech !== null)
+    g3.switchHero('kjell')
+    assert.equal(g3.speech, null, 'switching hero clears prior soft banter speech')
+
+    // Acting on a hotspot right after switch also overrides soft banter cleanly.
+    const g4 = makeGame('foyer', 'kjell')
+    g4.switchHero('dag')
+    g4.update(1 / 60)
+    assert.ok(g4.speech !== null)
+    const look = doing(g4, 'look', hs('barrel'))
     assert.ok(look.some(l => /herring/i.test(l)), 'player click immediately overrides soft banter')
+    assert.equal(g4.speech, null)
   })
 
   it('delivers jealous inventory & room remarks on portrait LOOK AT and contextual TALK TO openers', () => {

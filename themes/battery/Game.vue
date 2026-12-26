@@ -481,7 +481,7 @@ function resize() {
 // ---- saves ----
 
 function saveNow(profileNow: boolean) {
-  if (!game || game.ended || game.running) return
+  if (!game || game.ended || game.busy || game.choice) return
   const s = writeLocal(game.s)
   saved.value = s
   pendingProfile = true
