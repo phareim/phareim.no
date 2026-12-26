@@ -8,7 +8,8 @@
  *   - `terrain.ts` + `atlas8bit.ts` + `zones/*`: multi-ply craft-paper ground, scalloped water, 3D folded buildings,
  *     and what each zone puts up
  *   - `standees.ts`: multi-ply die-cut 8-bit paper-doll standees slotted into cardboard foot-tabs + curved CRT screen glass
- *   - `confetti.ts`: 3D fluttering cut-paper scraps & unspooled curly analog cassette-tape ribbons
+ *   - `confetti.ts`: paper scraps and lengths of loose cassette tape in the air
+ *   - `tether.ts`: what burns between the twins
  *
  * Drives the smooth Cassette Side A (`s.view === 'flat'`, Craft Paper) ↔ Side B
  * (`s.view === 'iso'`, Neon-CRT Phosphor) polarity transition and delegates
@@ -468,7 +469,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     })
 
     emitGameplayConfetti(s, ui)
-    confetti.update(ui.paused ? 0 : dt, reduced, terrain.getGroundElevation(s.hero.x, s.hero.y))
+    confetti.update(ui.paused ? 0 : dt, reduced, terrain.getGroundElevation(s.hero.x, s.hero.y), s.hero.x, s.hero.y + 0.375)
 
     // 5. Update paper-theatre sky/backdrop & stage directional/point lighting with Cassette Side A/B polarity.
     const amb = kit.ambient(s, ui, lights)
