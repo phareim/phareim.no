@@ -135,7 +135,7 @@ export function controlVars(touch: boolean): Vars {
 
 export type WingId = 'heron' | 'bison' | 'dingo' | 'walrus' | 'zebra'
 export type PilotId = WingId | 'wombat' | 'cobra'
-export type Speaker = 'claude' | 'hollow' | PilotId
+export type Speaker = 'claude' | 'hollow' | 'shadow' | PilotId
 
 export interface Pilot {
   id: PilotId
@@ -197,6 +197,7 @@ export function survivorsText(squad: readonly WingId[], alive: readonly boolean[
 export function nameLine(who: Speaker, squad: readonly WingId[] = []): string {
   if (who === 'claude') return 'CLAUDE · CO-PILOT'
   if (who === 'hollow') return 'THE HOLLOW · INTERCEPT'
+  if (who === 'shadow') return 'SHADOW WING · RIVAL'
   if (who === 'wombat') return 'WOMBAT · HANGAR'
   if (who === 'cobra') return 'COBRA · HOLLOW'
   const slot = squad.indexOf(who)

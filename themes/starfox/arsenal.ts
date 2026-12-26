@@ -209,6 +209,73 @@ export const WING_ASSIST = {
   assistCooldown: 14,
 } as const
 
+/**
+ * Rare ALL-RANGE FORMATION VOLLEY finisher: unlocked when the full squad
+ * is alive and healthy and combo/kills climb high. All three wingmen sweep
+ * across the screen in V-formation firing synchronized emerald/gold beams.
+ */
+export const FORMATION_VOLLEY = {
+  minKills: 12,
+  minMult: 4,
+  minSquadHpFrac: 0.55,
+  duration: 3.8,
+  cooldown: 36,
+  beamStart: 0.18,
+  beamEnd: 0.85,
+  bonusScore: 1000,
+  beamTick: 0.12,
+  beamDamage: 2,
+  bossDamage: 1.5,
+} as const
+
+export interface VolleyCheck {
+  /** HP fraction (0..1) of each live wingman; dead/trouble/SOS members fail. */
+  squad: readonly { alive: boolean; hpFrac: number; trouble?: boolean; sos?: boolean }[]
+  killCount: number
+  mult: number
+  cooldown: number
+  active: boolean
+}
+
+/** True when the full squad is healthy and combo is hot enough for a Formation Volley. */
+export function canTriggerFormationVolley(c: VolleyCheck): boolean {
+  if (c.active || c.cooldown > 0) return false
+  if (c.killCount < FORMATION_VOLLEY.minKills || c.mult < FORMATION_VOLLEY.minMult) return false
+  if (c.squad.length < 3) return false
+  for (const m of c.squad) {
+    if (!m.alive || m.trouble || m.sos || m.hpFrac < FORMATION_VOLLEY.minSquadHpFrac) return false
+  }
+  return true
+}
+
+/** True during the active emerald/gold synchronized beam window (progress u in 0..1). */
+export function formationVolleyBeamActive(u: number): boolean {
+  return u >= FORMATION_VOLLEY.beamStart && u <= FORMATION_VOLLEY.beamEnd
+}
+
+/**
+ * Sweeping V-formation position for wingman `slot` (0 left, 1 apex, 2 right)
+ * at normalised progress `u` (0..1) across a corridor of half-width `laneX`.
+ * Writes into `out` (zero allocation).
+ */
+export function formationVolleyPos(
+  slot: number, u: number, laneX: number,
+  out: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 },
+): { x: number; y: number; z: number } {
+  const t = Math.max(0, Math.min(1, u))
+  // Wide sweeping figure across the lane while holding a crisp chevron V.
+  const sweep = Math.sin(t * Math.PI * 2) * (laneX * 0.42)
+  const wingSpread = Math.min(3.6, laneX * 0.44)
+  const side = slot === 0 ? -1 : slot === 2 ? 1 : 0
+  const apex = slot === 1
+  out.x = Math.max(-laneX, Math.min(laneX, sweep + side * wingSpread))
+  out.y = (apex ? 3.5 : 1.7) + Math.sin(t * Math.PI) * 0.65
+  // Swoops forward into mid-close framing during beam fire, then peels smoothly back.
+  const push = Math.sin(t * Math.PI)
+  out.z = (apex ? -9.5 : -6.5) - push * 5.0
+  return out
+}
+
 export type AssistEffect = 'aceSweep' | 'ironShield' | 'mixtapeDrop' | 'manualLock' | 'flashRun'
 
 export function assistEffectFor(id: WingId): AssistEffect {
@@ -306,12 +373,19 @@ export interface ArsenalState {
   warps: number
   /** secret ace squadrons wiped out this run */
   acesCleared: number
+  /** Phantom Belt detours entered this run */
+  phantoms: number
+  /** Shadow Wing Rivals shot down inside the Phantom Belt this run */
+  rivalsBeaten: number
+  /** All-Range Formation Volleys unleashed this run */
+  volleys: number
 }
 
 export function createArsenal(): ArsenalState {
   return {
     laser: 1, bombs: BOMB.start, bombCooldown: 0, shieldHp: 0, shieldT: 0, overdriveT: 0, wingOdT: 0, gold: 0,
     thrust: 1, thrustDelay: 0, thrustMode: 'cruise', slipstreamT: 0, deflects: 0, warps: 0, acesCleared: 0,
+    phantoms: 0, rivalsBeaten: 0, volleys: 0,
   }
 }
 

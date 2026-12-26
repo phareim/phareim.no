@@ -22,6 +22,7 @@
 import type * as THREE from 'three'
 import type { SectorPhase, WingId } from '../balance'
 import type { ArsenalState, ThrustMode } from '../arsenal'
+import type { MedalRank } from '../medals'
 import type { Speaker } from '../story'
 import { playNoise, playTone } from '~/composables/useSound'
 import type { Env } from './env'
@@ -33,10 +34,13 @@ import type { Squad } from './squad'
 import type { Enemies } from './enemies'
 import type { Pickups } from './pickups'
 import type { Boss } from './boss'
+import type { Phantom } from './phantom'
 import type { StoryGlue } from './storyGlue'
 import type { Encounters } from './encounter'
 import type { SetPieces } from './setpieces'
 import type { Run } from './run'
+
+export type RunMode = 'campaign' | 'scoreAttack'
 
 export const SPAWN_Z = -230
 export const KILL_Z = 18
@@ -49,10 +53,31 @@ export interface SquadHud { id: WingId; hp: number; max: number; alive: boolean;
 export interface ArsenalHud {
   laser: number; bombs: number; charge: number; shield: number; overdrive: number; wingOd: number
   thrust: number; thrustMode: ThrustMode; mult: number; streak: number; slipstream: number
+  phantom: boolean; phantomT: number; volley: boolean
+}
+export interface SectorClearMedalView {
+  sector: number
+  sectorIndex: number
+  name: string
+  rank: MedalRank
+  points: number
+  score: number
+  hits: number
+  squadAlive: number
+  squadTotal: number
+  parries: number
+  phantomCleared: boolean
+  upgradedRank: boolean
+  newBestScore: boolean
+  tip: string
 }
 export interface DeathSummary {
+  mode: RunMode
+  cleared: boolean
   sector: number; index: number; loop: number; name: string; survivors: string; score: number
-  deflects: number; warps: number; aces: number
+  deflects: number; warps: number; aces: number; rivals: number; volleys: number
+  medals: { sector: number; name: string; rank: MedalRank }[]
+  clearMedal: SectorClearMedalView | null
 }
 export interface IntercomView { id: number; who: Speaker; name: string; text: string }
 
@@ -65,6 +90,8 @@ export interface Out {
   boss(hp: number, max: number, active: boolean, name: string): void
   squad(list: SquadHud[]): void
   arsenal(a: ArsenalHud): void
+  /** Per-sector mission medal ribbon emitted on boss clear. */
+  medal(m: SectorClearMedalView): void
   /** A short message in the dock (pickups, ALL GOLD). */
   toast(text: string): void
   /** A blinking warning in the dock (BEHIND). */
@@ -75,8 +102,8 @@ export interface Out {
   title(card: string): void
   intercom(line: IntercomView | null): void
   intercomShown(n: number): void
-  started(): void
-  restart(): void
+  started(mode: RunMode): void
+  restart(mode: RunMode): void
   over(): void
   death(s: DeathSummary): void
 }
@@ -102,6 +129,9 @@ export interface Sfx {
   phaseShift(): void
   assist(): void
   rollSmash(): void
+  volley(): void
+  shadowArrive(): void
+  medal(ace?: boolean): void
 }
 
 export interface Ctx {
@@ -152,6 +182,16 @@ export interface Ctx {
   bestBefore: number
   /** MEGA COBRA went down this run: he stays gone, ECHO loops included. */
   rivalGone: boolean
+  /** Main campaign (Hall of Fame) vs single-sector Score-Attack replay (local medals). */
+  mode: RunMode
+  /** Sector targeted by Score-Attack replay (1..5). */
+  scoreAttackSector: number
+  /** Per-sector performance metrics for Mission Medal grading. */
+  sectorStartScore: number
+  sectorKills: number
+  sectorParries: number
+  sectorPhantomCleared: boolean
+  runMedals: { sector: number; name: string; rank: MedalRank }[]
   // ---- systems
   env: Env
   obstacles: Obstacles
@@ -162,6 +202,7 @@ export interface Ctx {
   enemies: Enemies
   pickups: Pickups
   boss: Boss
+  phantom: Phantom
   story: StoryGlue
   enc: Encounters
   sets: SetPieces
@@ -296,6 +337,26 @@ export function createSfx(sound: SoundLike, isLive: () => boolean): Sfx {
       if (!isLive()) return
       playTone({ freq: 440, glideTo: 920, dur: 0.11, type: 'sawtooth', vol: 0.34 })
       playNoise({ dur: 0.14, vol: 0.32, cutoff: 2200 })
+    },
+    volley() {
+      if (!isLive()) return
+      for (const [i, n] of [72, 76, 79, 84, 88].entries()) {
+        playTone({ note: n, dur: 0.18, type: 'triangle', vol: 0.36, delay: i * 0.05 })
+      }
+      playTone({ freq: 320, glideTo: 960, dur: 0.55, type: 'sawtooth', vol: 0.24, delay: 0.12 })
+    },
+    shadowArrive() {
+      if (!isLive()) return
+      playTone({ freq: 180, glideTo: 72, dur: 0.38, type: 'sawtooth', vol: 0.4 })
+      playTone({ note: 66, dur: 0.14, type: 'square', vol: 0.28, delay: 0.12 })
+      playTone({ note: 63, dur: 0.28, type: 'square', vol: 0.32, delay: 0.26 })
+    },
+    medal(ace = false) {
+      if (!isLive()) return
+      const notes = ace ? [76, 80, 83, 88, 92] : [72, 76, 79, 84]
+      for (const [i, n] of notes.entries()) {
+        playTone({ note: n, dur: 0.16, type: 'triangle', vol: 0.36, delay: i * 0.065 })
+      }
     },
   }
 }

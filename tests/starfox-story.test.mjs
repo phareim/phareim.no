@@ -133,7 +133,7 @@ test('the script follows the voices: persons lowercase, the Hollow in fragments'
       }
     }
   }
-  assert.deepEqual([...used].sort(), ['bison', 'claude', 'cobra', 'dingo', 'heron', 'hollow', 'walrus', 'wombat', 'zebra'])
+  assert.deepEqual([...used].sort(), ['bison', 'claude', 'cobra', 'dingo', 'heron', 'hollow', 'shadow', 'walrus', 'wombat', 'zebra'])
   // Filled with the longest real values, lines still fit.
   const vars = { cs: 'capybara', run: 12, n: 15, name: 'the hollow crown', loop: 'echo iii', boss: 'echo iii furnace',
     ...controlVars(true) }
@@ -352,6 +352,7 @@ test('the squad: three wingmen, a reserve when the player shares an animal', () 
   assert.equal(nameLine('heron', squadFor('otter')), 'HERON · WING 2')
   assert.equal(nameLine('walrus', squadFor('dingo')), 'WALRUS · WING 4')
   assert.equal(nameLine('cobra'), 'COBRA · HOLLOW')
+  assert.equal(nameLine('shadow'), 'SHADOW WING · RIVAL')
   assert.equal(nameLine('claude'), 'CLAUDE · CO-PILOT')
 })
 
@@ -376,7 +377,8 @@ test('every wingman has their lines; personal beats only with that pilot', () =>
   }
   assert.ok(CUES['wing:kill:heron'] && CUES['wing:cover:bison'])
   for (const k of ['dingo:trouble', 'dingo:saved', 'dingo:lost', 'cobra:flyby', 'cobra:arrive', 'cobra:hit', 'cobra:escape',
-    'cobra:duel', 'cobra:down', 'roll:parry', 'charge:multi', 'warp:enter', 'ace:clear', 'gate:perfect', 'boss:stagger']) assert.ok(CUES[k], k)
+    'cobra:duel', 'cobra:down', 'roll:parry', 'charge:multi', 'warp:enter', 'ace:clear', 'gate:perfect', 'boss:stagger',
+    'phantom:enter', 'phantom:exit', 'shadow:arrive', 'shadow:hit', 'shadow:down', 'shadow:escape', 'squad:volley']) assert.ok(CUES[k], k)
   // Every cue that is not tied to one pilot can play with any squad.
   const personal = k => /^(wing:\w+:|hello:|dingo:)/.test(k)
   const squads = ['otter', 'heron', 'bison', 'dingo'].map(squadFor)

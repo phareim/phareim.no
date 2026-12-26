@@ -92,13 +92,14 @@ export interface CueDef {
 
 /** Longest line per voice, in characters (three lines of the desktop panel). */
 export const MAX_CHARS: Record<Speaker, number> = {
-  claude: 80, hollow: 44, wombat: 72, cobra: 72,
+  claude: 80, hollow: 44, shadow: 72, wombat: 72, cobra: 72,
   heron: 72, bison: 72, dingo: 72, walrus: 72, zebra: 72,
 }
 
 const say = (who: Speaker) => (text: string): Line => ({ who, text })
 const C = say('claude')
 const H = say('hollow')
+const SH = say('shadow')
 const W = say('wombat')
 const K = say('cobra')
 const HE = say('heron')
@@ -281,6 +282,57 @@ export const CUES: Record<string, CueDef> = {
       [C('every ring in the gate. gold aces just broke cover to check.')],
       [DI('clean sweep through the hoops. showoff.')],
       [BI('steady stick, {cs}. watch the high gold contacts.')],
+    ],
+  },
+  // --- phantom belt hyperspace detour & shadow wing rival
+  'phantom:enter': {
+    prio: 3, cooldown: 10_000, variants: [
+      [C('hyperspace fold. welcome to the phantom belt, {cs}.'), C('shatter the crystals, thread the gold rings.')],
+      [W('wombat here. you vanished off the coast map. crystal rift.')],
+      [DI('we jumped through a prism. look at all that crystal.'), C('stay sharp. something else lives in this rift.')],
+    ],
+  },
+  'phantom:exit': {
+    prio: 3, cooldown: 10_000, variants: [
+      [C('rift collapsing. jumping back into {name} now.')],
+      [W('wombat. picking your signal back up over {name}.')],
+    ],
+  },
+  'shadow:arrive': {
+    prio: 3, cooldown: 10_000, variants: [
+      [SH('tourists in my crystal belt. cute ship, {cs}.'), C('shadow wing. drop him before the rift snaps shut.')],
+      [SH('you found the secret lane. too bad i own it, {cs}.'), HE('bold words for someone flying in the dark.')],
+      [SH('shiny town hull. let us see how well it bends, {cs}.'), BI('do not buy the trash talk. lock him down.')],
+    ],
+  },
+  'shadow:hit': {
+    prio: 2, cooldown: 5_000, variants: [
+      [SH('lucky bounce. try hitting me while i actually fly.')],
+      [SH('hey. watch the obsidian trim, {cs}.')],
+      [SH('wait. who taught a coastal pilot to fly in a rift.')],
+      [SH('not bad. still slower than a shadow.')],
+    ],
+  },
+  'shadow:down': {
+    prio: 3, cooldown: 10_000, variants: [
+      [SH('alright, {cs}. you earned the shortcut. take the prize.'), C('shadow wing down. huge bounty, jumping back out.')],
+      [SH('fine. maybe the town pilots can fly after all.'), HE('tell your friends who sent you packing.')],
+      [SH('ejecting into the rift. we are not done, {cs}.'), W('massive return on my board. nice trophy, {cs}.')],
+    ],
+  },
+  'shadow:escape': {
+    prio: 3, cooldown: 10_000, variants: [
+      [SH('time is up, {cs}. rift is closing. see you next warp.'), C('he slipped away. riding the exit flash back now.')],
+      [SH('too slow, coastal ace. the belt keeps its secrets.'), DI('oh come on. we almost had him.')],
+    ],
+  },
+  // --- rare all-range v-formation squad finisher
+  'squad:volley': {
+    prio: 3, cooldown: 20_000, variants: [
+      [C('full squad green. all-range v-formation volley, light them up.')],
+      [HE('lock wings, everyone. emerald and gold sweep on my mark.'), BI('synchronized. firing.')],
+      [DI('chorus drop. v-formation beams, full power, {cs}.'), C('all three wings on beam. watch the sky.')],
+      [WA('formation manual chapter one. converging beam sweep.'), ZE('all wings bright. sweeping the lane.')],
     ],
   },
   'boss:stagger': {

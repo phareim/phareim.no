@@ -1,6 +1,41 @@
 <template>
   <div class="sfx-wrap">
     <canvas ref="canvas" class="sfx-canvas"></canvas>
+    <button
+      v-if="running"
+      class="sfx-pause px-btn"
+      type="button"
+      :aria-label="paused ? 'Resume' : 'Pause'"
+      :title="paused ? 'RESUME (P / ESC)' : 'PAUSE (P / ESC)'"
+      @touchstart.prevent.stop="onPauseButton"
+      @click.prevent.stop="onPauseButton"
+    >
+      {{ paused ? '▶' : 'II' }}
+    </button>
+    <div v-if="paused && running" class="sfx-paused-layer" role="dialog" aria-label="Game paused">
+      <div class="sfx-paused-card px-box">
+        <p class="px-hud sfx-paused-title">PAUSED</p>
+        <div class="sfx-paused-actions">
+          <button
+            class="px-btn sfx-paused-btn sfx-paused-btn--resume"
+            type="button"
+            @touchstart.prevent.stop="onPauseButton"
+            @click.prevent.stop="onPauseButton"
+          >
+            ▶ RESUME
+          </button>
+          <button
+            class="px-btn sfx-paused-btn sfx-paused-btn--quit"
+            type="button"
+            @touchstart.prevent.stop="quitToGameOver"
+            @click.prevent.stop="quitToGameOver"
+          >
+            QUIT RUN
+          </button>
+        </div>
+        <p class="px-hint px-dim sfx-paused-hint">{{ hint('ESC OR P RESUMES · HOLD ESC QUITS', 'TAP RESUME OR QUIT') }}</p>
+      </div>
+    </div>
     <div v-if="showBomb" class="sfx-thrust-btns">
       <button
         class="sfx-thrust-btn sfx-thrust-btn--boost px-btn"
@@ -39,7 +74,7 @@
     >
       BOMB
     </button>
-    <EscHold :is-active="escActive" :paused="paused" @tap="togglePause" @hold="quitToGameOver" />
+    <EscHold :is-active="escActive" :paused="paused" :show-paused="false" @tap="togglePause" @hold="quitToGameOver" />
   </div>
 </template>
 
@@ -81,20 +116,24 @@ import { P, disposeModelCaches } from './models/core'
 import { makeGlowTexture } from '~/themes/ships/three'
 import { readStoredPlayer } from '~/composables/useLeaderboard'
 import { useSound } from '~/composables/useSound'
-import { LANE_Y_HI, LANE_Y_LO, createSfx, live, type ArsenalHud, type Ctx, type DeathSummary, type IntercomView, type Out, type SquadHud } from './scene/ctx'
+import {
+  LANE_Y_HI, LANE_Y_LO, createSfx, live,
+  type ArsenalHud, type Ctx, type DeathSummary, type IntercomView, type Out, type RunMode, type SectorClearMedalView, type SquadHud,
+} from './scene/ctx'
 import { createEnv } from './scene/env'
 import { createFx } from './scene/fx'
 import { createObstacles } from './scene/obstacles'
 import { createShots } from './scene/shots'
 import { createStoryGlue } from './scene/storyGlue'
 import { createBoss } from './scene/boss'
+import { createPhantom } from './scene/phantom'
 import { createEnemies } from './scene/enemies'
 import { createPlayer } from './scene/player'
 import { createSquad } from './scene/squad'
 import { createPickups } from './scene/pickups'
 import { createSetPieces } from './scene/setpieces'
 import { createEncounters } from './scene/encounter'
-import { createRun } from './scene/run'
+import { createRun, type StartOpts } from './scene/run'
 import { createOverlay, type Overlay } from './scene/overlay'
 import { installDebug, type FrameStats } from './scene/debug'
 
@@ -106,24 +145,27 @@ const emit = defineEmits<{
   boss: [hp: number, max: number, active: boolean, name: string]
   squad: [list: SquadHud[]]
   arsenal: [a: ArsenalHud]
+  medal: [m: SectorClearMedalView]
   toast: [text: string]
   alert: [text: string]
   callout: [text: string]
   title: [card: string]
   intercom: [line: IntercomView | null]
   intercomShown: [n: number]
-  started: []
-  restart: []
+  started: [mode: RunMode]
+  restart: [mode: RunMode]
+  titleReturn: []
   over: []
   death: [s: DeathSummary]
 }>()
 
 const sound = useSound()
-const { isTouch } = useInputMode()
+const { isTouch, hint } = useInputMode()
 const canvas = ref<HTMLCanvasElement | null>(null)
 const paused = ref(false)
 const running = ref(false)
 const showBomb = computed(() => running.value && isTouch.value && !paused.value)
+let lastPauseBtnAt = 0
 
 let renderer: THREE.WebGLRenderer | null = null
 let glCanvas: HTMLCanvasElement | null = null
@@ -148,15 +190,16 @@ const out: Out = {
   boss: (hp, max, active, name) => emit('boss', hp, max, active, name),
   squad: list => emit('squad', list.map(s => ({ ...s }))),
   arsenal: a => emit('arsenal', { ...a }),
+  medal: m => emit('medal', { ...m }),
   toast: text => emit('toast', text),
   alert: text => emit('alert', text),
   callout: text => emit('callout', text),
   title: card => emit('title', card),
   intercom: line => emit('intercom', line),
   intercomShown: n => emit('intercomShown', n),
-  started: () => { running.value = true; emit('started') },
-  restart: () => emit('restart'),
-  over: () => { running.value = false; emit('over') },
+  started: mode => { running.value = true; emit('started', mode) },
+  restart: mode => emit('restart', mode),
+  over: () => { running.value = false; paused.value = false; emit('over') },
   death: s => emit('death', s),
 }
 
@@ -175,6 +218,7 @@ function update(c: Ctx, dt: number) {
   c.squad.update(simDt)
   c.enemies.update(simDt)
   c.boss.update(simDt)
+  c.phantom.update(simDt)
   c.shots.update(simDt)
   c.obstacles.update(simDt)
   c.pickups.update(simDt)
@@ -267,6 +311,13 @@ function togglePause(): void {
   else sound.music.start('starfox')
 }
 
+function onPauseButton(): void {
+  const now = performance.now()
+  if (now - lastPauseBtnAt < 120) return
+  lastPauseBtnAt = now
+  togglePause()
+}
+
 // A 3 s Escape hold cancels the run: the same end as losing the hull.
 function quitToGameOver(): void {
   if (!ctx || !live(ctx)) return
@@ -275,13 +326,34 @@ function quitToGameOver(): void {
   ctx.run.end('quit')
 }
 
-function startRun() {
+function startRun(opts?: StartOpts) {
   if (!ctx) return
+  ;(document.activeElement as HTMLElement | null)?.blur?.()
   ctx.touch = isTouch.value
   clearInput()
   paused.value = false
-  ctx.run.start()
+  ctx.run.start(opts)
 }
+
+function startCampaign() {
+  startRun({ mode: 'campaign', sector: 1 })
+}
+
+function startScoreAttack(sector: number) {
+  startRun({ mode: 'scoreAttack', sector })
+}
+
+function returnToTitle() {
+  if (!ctx) return
+  ;(document.activeElement as HTMLElement | null)?.blur?.()
+  clearInput()
+  paused.value = false
+  running.value = false
+  ctx.run.returnToTitle()
+  emit('titleReturn')
+}
+
+defineExpose({ startCampaign, startScoreAttack, returnToTitle, togglePause, quitToGameOver })
 
 // ---- input ----------------------------------------------------------------------
 const keys = new Set<string>()
@@ -303,8 +375,9 @@ function syncKeys() {
 
 function onKeyDown(e: KeyboardEvent) {
   if (!ctx) return
-  if (e.code === 'Enter' && !e.repeat && (!ctx.started || (ctx.over && ctx.run.deathEmitted))) {
-    startRun()
+  if (e.code === 'Enter' && !e.repeat && !isUiTarget(e.target) && (!ctx.started || (ctx.over && ctx.run.deathEmitted))) {
+    if (ctx.over && ctx.mode === 'scoreAttack') startScoreAttack(ctx.scoreAttackSector)
+    else startCampaign()
     return
   }
   // Escape belongs to EscHold (tap = pause, 3 s hold = quit); P pauses too.
@@ -428,7 +501,10 @@ function onTouchEnd(e: TouchEvent) {
     }
     if (!live(ctx) && tapStart && !isUiTarget(e.target)) {
       const moved = Math.hypot(t.clientX - tapStart.x, t.clientY - tapStart.y)
-      if (moved < 14 && performance.now() - tapStart.t < 400 && (!ctx.started || ctx.run.deathEmitted)) startRun()
+      if (moved < 14 && performance.now() - tapStart.t < 400 && (!ctx.started || ctx.run.deathEmitted)) {
+        if (ctx.over && ctx.mode === 'scoreAttack') startScoreAttack(ctx.scoreAttackSector)
+        else startCampaign()
+      }
       tapStart = null
     }
   }
@@ -449,6 +525,12 @@ function setThrustTouch(kind: 'boost' | 'brake', on: boolean) {
 
 function onBlur() {
   clearInput()
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'hidden' && ctx && live(ctx) && !paused.value) {
+    togglePause()
+  }
 }
 
 // ---- lifecycle ---------------------------------------------------------------------
@@ -474,6 +556,8 @@ onMounted(() => {
     arsenal: createArsenal(), shake: 0, flash: 0, flashColor: P.hot as string,
     hitStop: 0, thrustMode: 'cruise', thrustSpeedMul: 1, thrustFov: 0,
     squadIds: squadFor(callsignFrom(readStoredPlayer()?.name)), bestBefore: 0, rivalGone: false,
+    mode: 'campaign' as RunMode, scoreAttackSector: 1,
+    sectorStartScore: 0, sectorKills: 0, sectorParries: 0, sectorPhantomCleared: false, runMedals: [],
     out, sfx: createSfx(sound, () => !!ctx && live(ctx)),
   } as unknown as Ctx
   ctx = c
@@ -483,6 +567,7 @@ onMounted(() => {
   c.shots = createShots(c)
   c.story = createStoryGlue(c)
   c.boss = createBoss(c)
+  c.phantom = createPhantom(c)
   c.enemies = createEnemies(c)
   c.player = createPlayer(c)
   c.squad = createSquad(c)
@@ -504,6 +589,7 @@ onMounted(() => {
   window.addEventListener('touchend', onTouchEnd)
   window.addEventListener('touchcancel', onTouchEnd)
   window.addEventListener('blur', onBlur)
+  document.addEventListener('visibilitychange', onVisibilityChange)
   last = performance.now()
   raf = requestAnimationFrame(frame)
 })
@@ -521,6 +607,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('touchend', onTouchEnd)
   window.removeEventListener('touchcancel', onTouchEnd)
   window.removeEventListener('blur', onBlur)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   ctx?.scene.traverse((o) => {
     const m = o as THREE.Mesh
     m.geometry?.dispose?.()
@@ -554,10 +641,95 @@ onBeforeUnmount(() => {
   display: block;
   z-index: 1;
 }
-/* The Escape pills (paused, hold to quit) would sit on the intercom box
-   at the top: here they go to the open sky under it. */
+/* The Escape hold-to-quit pill sits in open sky under the intercom. */
 .sfx-wrap .esc-hold-layer.esc-hold-layer {
-  top: 30vh;
+  top: 24vh;
+}
+/* Tactile pause chip: top-right under RadioWidget on desktop (>640px),
+   top-left clear of RadioWidget & Intercom on phones (<=640px). */
+.sfx-pause.px-btn {
+  position: fixed;
+  top: calc(max(12px, var(--app-safe-top, 0px)) + 48px);
+  right: 14px;
+  z-index: 45;
+  --px-u: 2px;
+  --px-edge: #2ff3ff;
+  min-width: 38px;
+  min-height: 34px;
+  padding: 0 8px;
+  font-size: 16px;
+  line-height: 1;
+  color: #2ff3ff;
+  background: rgba(11, 6, 22, 0.86);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (max-width: 640px) {
+  .sfx-pause.px-btn {
+    top: max(12px, var(--app-safe-top, 0px));
+    left: max(12px, var(--app-safe-left, 0px));
+    right: auto;
+    min-width: 36px;
+    min-height: 32px;
+    font-size: 14px;
+  }
+}
+/* Interactive paused card: works cleanly with mouse, touch, P, and Esc. */
+.sfx-paused-layer {
+  position: fixed;
+  top: 38vh;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 55;
+  pointer-events: auto;
+}
+@media (max-height: 520px) {
+  .sfx-wrap .esc-hold-layer.esc-hold-layer { top: 14vh; }
+  .sfx-paused-layer { top: 32vh; }
+}
+.sfx-paused-card {
+  --px-edge: #2ff3ff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  min-width: 240px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  background: rgba(11, 6, 22, 0.94);
+  text-align: center;
+}
+.sfx-paused-title {
+  margin: 0;
+  --px-hud: #ffd23f;
+}
+.sfx-paused-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.sfx-paused-btn.px-btn {
+  --px-u: 2px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 16px;
+  background: #140b26;
+}
+.sfx-paused-btn--resume.px-btn {
+  --px-edge: #3fd8b0;
+  color: #3fd8b0;
+}
+.sfx-paused-btn--quit.px-btn {
+  --px-edge: #ff2fa0;
+  color: #ff8ae0;
+}
+.sfx-paused-hint {
+  margin: 0;
+  font-size: 8px;
+  line-height: 12px;
 }
 /* Touch only, during a run: bottom-right, above the bottom band (the home
    chip is hidden while a run holds the navigation lock). */

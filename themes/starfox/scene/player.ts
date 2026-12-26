@@ -310,6 +310,7 @@ export function createPlayer(ctx: Ctx): Player {
     deflect(bx, by, bz) {
       if (!live(ctx) || !visible) return
       const res = rollDeflect(rollT >= 0 ? rollT * ROLL_DUR : 0, ctx.arsenal)
+      ctx.sectorParries++
       const color = res.perfect ? P.gold : P.cyan
       ctx.fx.sparks(bx, by, bz, P.white, res.perfect ? 18 : 10, 12)
       ctx.fx.sparks(bx, by, bz, color, res.perfect ? 16 : 8, 9)

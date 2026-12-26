@@ -186,3 +186,82 @@ export function buildRival(): RivalModel {
     },
   }
 }
+
+// ---------------------------------------------------------------- SHADOW WING RIVAL (Phantom Belt)
+
+export interface ShadowRivalModel extends Model {
+  body: THREE.Group
+  animate(t: number, dt: number, state?: { bank?: number; boost?: number; charge?: number }): void
+}
+
+export const SHADOW_RIVAL_RADIUS = 2.0
+
+/**
+ * Shadow Wing's Phantom Belt interceptor: twin forward-swept obsidian blades,
+ * violet-gold trim, crimson phantom visor and a counter-rotating prism halo
+ * behind the twin engines. Nose +Z, facing the player.
+ */
+export function buildShadowRival(): ShadowRivalModel {
+  const root = new THREE.Group()
+  root.name = 'shadow-rival'
+  const body = new THREE.Group()
+  root.add(body)
+  mesh(geo('shadow/hull', g => {
+    g.loft([
+      [[0, -0.05, 2.85]],
+      ringZ(6, 0.36, 0.22, 1.85, Math.PI / 6),
+      ringZ(6, 0.62, 0.34, 0.5, Math.PI / 6),
+      ringZ(6, 0.54, 0.32, -1.0, Math.PI / 6),
+      ringZ(6, 0.32, 0.22, -2.0, Math.PI / 6),
+    ])
+    // Forward-swept twin razor wings
+    const wing: V3[] = [[0.45, 0, -0.7], [2.75, 0.22, 1.35], [2.45, 0.18, 1.65], [0.42, 0, 0.65]]
+    g.plate(wing, 0.09).plate(flip(wing), 0.09)
+    // Lower canted stabilisers
+    const stab: V3[] = [[0.4, -0.1, -0.9], [1.45, -0.65, -1.85], [1.2, -0.65, -2.05], [0.35, -0.1, -1.6]]
+    g.plate(stab, 0.08).plate(flip(stab), 0.08)
+  }), hullMat(P.stoneDeep), body)
+  mesh(geo('shadow/armor', g => {
+    g.box(0, 0.35, 0.1, 0.36, 0.12, 2.1)
+    g.fin([[0, 0.34, -0.6], [0, 1.25, -2.1], [0, 0.28, -2.2]], 0.07)
+  }), hullMat(P.purpleDark), body)
+  mesh(geo('shadow/gold', g => {
+    const edge: V3[] = [[0.55, 0.04, 0.52], [2.62, 0.24, 1.4], [2.48, 0.22, 1.62], [0.5, 0.04, 0.32]]
+    g.plate(edge, 0.13).plate(flip(edge), 0.13)
+    for (const s of [1, -1]) g.box(s * 2.58, 0.22, 1.52, 0.18, 0.18, 0.42)
+  }), glowMat(P.gold), body)
+  mesh(geo('shadow/visor', g => {
+    g.plate([[0, 0.24, 2.05], [0.42, 0.2, 1.35], [0, 0.26, 1.05], [-0.42, 0.2, 1.35]], 0.1)
+  }), glowMat(P.red), body)
+  const engines = mesh(geo('shadow/engines', g => {
+    for (const s of [1, -1]) g.box(s * 0.44, 0, -2.06, 0.26, 0.22, 0.16)
+  }), glowMat(P.cyan), body)
+  // Spinning prism halo framing the tail
+  const halo = new THREE.Group()
+  halo.position.set(0, 0.05, -1.55)
+  body.add(halo)
+  mesh(geo('shadow/halo', g => {
+    g.add(new THREE.TorusGeometry(1.18, 0.08, 3, 6))
+  }), glowMat(P.hot), halo)
+  const lights: ModelLight[] = [
+    light(body, 0, 0.24, 1.6, 0.85, P.red, 0.85),
+    light(body, 2.55, 0.22, 1.5, 0.65, P.gold, 0.7),
+    light(body, -2.55, 0.22, 1.5, 0.65, P.gold, 0.7),
+    light(body, 0, 0, -2.1, 1.4, P.cyan, 0.85),
+  ]
+  const phase = Math.random() * 6.28
+  return {
+    root, body, lights, radius: SHADOW_RIVAL_RADIUS,
+    flash: on => flashTree(root, on),
+    animate(t, dt, s) {
+      const c = s?.charge ?? 0
+      halo.rotation.z += dt * (2.6 + c * 6)
+      const hScale = 1 + c * 0.28 + Math.sin(t * 7) * 0.04
+      halo.scale.setScalar(hScale)
+      body.rotation.y = Math.sin(t * 2.1 + phase) * 0.1
+      body.rotation.z = Math.sin(t * 1.9 + phase) * 0.12 + (s?.bank ?? 0)
+      engines.scale.set(1, 1, 1 + (s?.boost ?? 0) * 1.4)
+      lights[3]!.r = 1.4 + (s?.boost ?? 0) * 1.1 + c * 0.8
+    },
+  }
+}

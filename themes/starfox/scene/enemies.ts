@@ -262,6 +262,7 @@ export function createEnemies(ctx: Ctx): Enemies {
       if (owner >= 0) kills.wing++
       else {
         kills.player++
+        ctx.sectorKills++
         ctx.squad.onPlayerKill(x, y, z)
       }
       ctx.sfx.boom(k === 'carrier' || k === 'rival' || isAce)
@@ -298,6 +299,7 @@ export function createEnemies(ctx: Ctx): Enemies {
       targets.push(t)
     }
     ctx.boss.targets(targets, targetPool)
+    ctx.phantom.targets(targets, targetPool)
     wingTargets.length = 0
     for (const t of targets) if (!chaserIds.has(t.id)) wingTargets.push(t)
   }
@@ -435,7 +437,7 @@ export function createEnemies(ctx: Ctx): Enemies {
       return false
     },
     locate(id, out) {
-      if (id < 0) return ctx.boss.locate(id, out)
+      if (id < 0) return ctx.phantom.locate(id, out) || ctx.boss.locate(id, out)
       for (const e of list) {
         if (e.active && e.uid === id) { out.x = e.x; out.y = e.y; out.z = e.z; return true }
       }

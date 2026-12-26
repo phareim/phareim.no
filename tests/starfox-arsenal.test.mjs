@@ -8,6 +8,7 @@ import {
   ROLL_DEFLECT, rollDeflect, CHARGE_SPLASH, chargeSplashBonus,
   THRUST, stepThrust, WARP, enterWarpRing, ACE_SQUADRON, completeAceSquadron,
   RING_GATE_BONUS, completeRingGate, WING_ASSIST, assistEffectFor, applyWingAssist,
+  FORMATION_VOLLEY, canTriggerFormationVolley, formationVolleyPos, formationVolleyBeamActive,
   createArsenal, newSector, applyCapsule, collectRing, shieldAbsorb, shieldUp, laserHit, useBomb,
   tickArsenal, fireRateMul, laserPierce, wingFireMul, DROP, capsuleWeights, pickCapsule,
 } from '../themes/starfox/arsenal.ts'
@@ -356,5 +357,46 @@ describe('Star Fox barrel-roll deflection, boost/brake, warp rings and assists',
     }
     assert.equal(effects.size, 5, 'all five pilots have distinct assists')
     assert.ok(WING_ASSIST.dingoBonusScore >= 1000 && WING_ASSIST.dingoWingOd > 0)
+  })
+
+  it('unlocks All-Range Formation Volley only when full squad is healthy and combo is hot', () => {
+    const healthy = [
+      { alive: true, hpFrac: 0.9 },
+      { alive: true, hpFrac: 0.85 },
+      { alive: true, hpFrac: 0.7 },
+    ]
+    assert.equal(canTriggerFormationVolley({ squad: healthy, killCount: FORMATION_VOLLEY.minKills, mult: FORMATION_VOLLEY.minMult, cooldown: 0, active: false }), true)
+    // Fails if any member is dead, injured, in trouble, or SOS
+    assert.equal(canTriggerFormationVolley({ squad: [healthy[0], healthy[1], { alive: false, hpFrac: 0 }], killCount: 16, mult: 6, cooldown: 0, active: false }), false)
+    assert.equal(canTriggerFormationVolley({ squad: [healthy[0], healthy[1], { alive: true, hpFrac: 0.3 }], killCount: 16, mult: 6, cooldown: 0, active: false }), false)
+    assert.equal(canTriggerFormationVolley({ squad: [healthy[0], { alive: true, hpFrac: 0.9, trouble: true }, healthy[2]], killCount: 16, mult: 6, cooldown: 0, active: false }), false)
+    // Fails on low combo, cooldown, or already active
+    assert.equal(canTriggerFormationVolley({ squad: healthy, killCount: FORMATION_VOLLEY.minKills - 1, mult: 6, cooldown: 0, active: false }), false)
+    assert.equal(canTriggerFormationVolley({ squad: healthy, killCount: 16, mult: 2, cooldown: 0, active: false }), false)
+    assert.equal(canTriggerFormationVolley({ squad: healthy, killCount: 16, mult: 6, cooldown: 10, active: false }), false)
+    assert.equal(canTriggerFormationVolley({ squad: healthy, killCount: 16, mult: 6, cooldown: 0, active: true }), false)
+
+    // Sweeping V-formation stays in-bounds on both wide and portrait screens with apex ahead of flanks
+    const p0 = { x: 0, y: 0, z: 0 }
+    const p1 = { x: 0, y: 0, z: 0 }
+    const p2 = { x: 0, y: 0, z: 0 }
+    for (const laneX of [11, 6.5]) {
+      for (let u = 0; u <= 1; u += 0.1) {
+        formationVolleyPos(0, u, laneX, p0)
+        formationVolleyPos(1, u, laneX, p1)
+        formationVolleyPos(2, u, laneX, p2)
+        for (const p of [p0, p1, p2]) assert.ok(Math.abs(p.x) <= laneX + 1e-9 && p.z < -5)
+        assert.ok(p1.z < p0.z && p1.y > p0.y, 'center wing forms the chevron apex')
+        assert.ok(p0.x < p2.x, 'left and right wings flank the apex')
+      }
+    }
+    assert.equal(formationVolleyBeamActive(0.05), false)
+    assert.equal(formationVolleyBeamActive(0.5), true)
+    assert.equal(formationVolleyBeamActive(0.95), false)
+
+    const s = createArsenal()
+    assert.equal(s.phantoms, 0)
+    assert.equal(s.rivalsBeaten, 0)
+    assert.equal(s.volleys, 0)
   })
 })

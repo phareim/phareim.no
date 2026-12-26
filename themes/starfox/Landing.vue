@@ -5,6 +5,7 @@
         <ModelLab v-if="modelLab" />
         <Flight
           v-else
+          ref="flight"
           @score="(s: number) => score = s"
           @distance="(m: number) => distance = m"
           @health="(n: number, m: number) => { hp = n; hpMax = m }"
@@ -12,6 +13,7 @@
           @boss="onBoss"
           @squad="(l: SquadHud[]) => squad = l"
           @arsenal="(a: ArsenalHud) => kit = a"
+          @medal="onMedal"
           @toast="(t: string) => flashMsg('toast', t, 2200)"
           @alert="(t: string) => flashMsg('alert', t, 2400)"
           @callout="(t: string) => flashMsg('callout', t, 2200)"
@@ -22,6 +24,7 @@
           @death="onGameOver"
           @restart="onGameRestart"
           @started="onGameStarted"
+          @title-return="onTitleReturn"
         />
         <Intercom v-if="!modelLab" :line="intercom" :shown="intercomShown" />
       </ClientOnly>
@@ -30,18 +33,55 @@
     <template #body>
       <SoundToggle />
       <template v-if="gameOver">
-        <h1 class="px-title">MISSION FAILED</h1>
-        <p class="px-hud">SCORE {{ score }} · {{ distance }} KM</p>
-        <div class="sfx-route-pips" aria-hidden="true">
-          <span v-for="(s, i) in SECTORS" :key="s.name" class="sfx-pip" :class="{ 'sfx-pip--on': summary && (summary.loop > 0 || i < summary.index), 'sfx-pip--here': summary && i === summary.index }" />
-        </div>
-        <p v-if="summary" class="px-hud sfx-gold">REACHED {{ summary.loop ? '' : `SECTOR ${summary.sector} · ` }}{{ summary.name }}</p>
-        <p v-if="summary" class="px-hud px-dim">{{ summary.survivors }}</p>
-        <p v-if="medals" class="px-hud sfx-medals">{{ medals }}</p>
-        <p v-if="isNewHigh && score > 0" class="px-hud px-blink" style="--px-hud: #ffd23f">NEW HIGH SCORE!</p>
-        <p v-else class="px-hud px-dim">HIGH SCORE {{ highScore }}</p>
-        <p v-if="rank" class="px-hud px-dim">WORLD RANK #{{ rank.rank }} · {{ rank.name.toUpperCase() }}</p>
-        <p class="px-hint px-blink">▶ {{ hint('PRESS ENTER TO FLY AGAIN', 'TAP TO FLY AGAIN') }} ◀</p>
+        <template v-if="summary?.mode === 'scoreAttack'">
+          <h1 class="px-title" :class="{ 'sfx-clear-title': summary.cleared }">
+            {{ summary.cleared ? 'MISSION CLEAR' : 'SORTIE FAILED' }}
+          </h1>
+          <p class="px-hud sfx-gold">SCORE ATTACK · SECTOR {{ summary.sector }} · {{ summary.name }}</p>
+          <div v-if="summary.clearMedal" class="sfx-debrief-medal px-box" :style="{ '--mcol': medalMeta(summary.clearMedal.rank).color, '--mbg': medalMeta(summary.clearMedal.rank).bg }">
+            <span class="sfx-debrief-badge">{{ medalMeta(summary.clearMedal.rank).label }} MEDAL</span>
+            <span v-if="summary.clearMedal.upgradedRank" class="sfx-debrief-new px-blink">NEW MEDAL!</span>
+            <span v-else-if="summary.clearMedal.newBestScore" class="sfx-debrief-new px-blink">NEW BEST!</span>
+            <p class="px-hud sfx-debrief-stats">
+              SCORE {{ summary.clearMedal.score }} · HITS {{ summary.clearMedal.hits }} · SQUAD {{ summary.clearMedal.squadAlive }}/{{ summary.clearMedal.squadTotal }} · PARRIES {{ summary.clearMedal.parries }}
+            </p>
+            <p class="px-hud px-dim sfx-debrief-tip">{{ summary.clearMedal.tip }}</p>
+          </div>
+          <p v-else class="px-hud">SCORE {{ score }} · {{ distance }} KM</p>
+          <p v-if="medals" class="px-hud sfx-medals">{{ medals }}</p>
+          <p class="px-hud px-dim sfx-sa-note">LOCAL MEDAL RUN · HALL OF FAME IS CAMPAIGN ONLY</p>
+          <div class="sfx-over-actions">
+            <button class="px-btn sfx-over-btn sfx-over-btn--go" type="button" @click="replayScoreAttack">▶ FLY AGAIN</button>
+            <button class="px-btn sfx-over-btn" type="button" @click="backToTitle">TITLE</button>
+          </div>
+          <p class="px-hint px-blink">▶ {{ hint('PRESS ENTER TO REPLAY', 'TAP TO REPLAY') }} ◀</p>
+        </template>
+        <template v-else>
+          <h1 class="px-title">MISSION FAILED</h1>
+          <p class="px-hud">SCORE {{ score }} · {{ distance }} KM</p>
+          <div class="sfx-route-pips" aria-hidden="true">
+            <span v-for="(s, i) in SECTORS" :key="s.name" class="sfx-pip" :class="{ 'sfx-pip--on': summary && (summary.loop > 0 || i < summary.index), 'sfx-pip--here': summary && i === summary.index }" />
+          </div>
+          <p v-if="summary" class="px-hud sfx-gold">REACHED {{ summary.loop ? '' : `SECTOR ${summary.sector} · ` }}{{ summary.name }}</p>
+          <p v-if="summary" class="px-hud px-dim">{{ summary.survivors }}</p>
+          <div v-if="summary?.medals?.length" class="sfx-run-medals">
+            <span
+              v-for="(m, idx) in summary.medals"
+              :key="`${m.sector}-${idx}`"
+              class="sfx-ribbon sfx-ribbon--lg"
+              :style="{ '--mcol': medalMeta(m.rank).color, '--mbg': medalMeta(m.rank).bg }"
+            >S{{ pad(m.sector) }} {{ medalMeta(m.rank).short }}</span>
+          </div>
+          <p v-if="medals" class="px-hud sfx-medals">{{ medals }}</p>
+          <p v-if="isNewHigh && score > 0" class="px-hud px-blink" style="--px-hud: #ffd23f">NEW HIGH SCORE!</p>
+          <p v-else class="px-hud px-dim">HIGH SCORE {{ highScore }}</p>
+          <p v-if="rank" class="px-hud px-dim">WORLD RANK #{{ rank.rank }} · {{ rank.name.toUpperCase() }}</p>
+          <div class="sfx-over-actions">
+            <button class="px-btn sfx-over-btn sfx-over-btn--go" type="button" @click="flyCampaign">▶ FLY AGAIN</button>
+            <button class="px-btn sfx-over-btn" type="button" @click="backToTitle">TITLE</button>
+          </div>
+          <p class="px-hint px-blink">▶ {{ hint('PRESS ENTER TO FLY AGAIN', 'TAP TO FLY AGAIN') }} ◀</p>
+        </template>
       </template>
 
       <template v-else-if="!gameStarted && !modelLab">
@@ -51,10 +91,28 @@
           <h1 class="px-title sfx-op"><span>OPERATION</span> <span>NIGHTLIGHT</span></h1>
         </div>
         <div class="sfx-panel sfx-route px-box px-box--pink">
-          <p class="sfx-panel-h">THE ROUTE</p>
+          <p class="sfx-panel-h sfx-route-h">
+            <span>THE ROUTE</span>
+            <span v-if="medalCounts.earned > 0" class="sfx-route-tally">★ {{ medalCounts.earned }}/{{ medalCounts.total }}</span>
+          </p>
           <ol>
-            <li v-for="(s, i) in SECTORS" :key="s.name"><span class="sfx-num">{{ i + 1 }}</span> {{ s.name }}</li>
+            <li v-for="(s, i) in SECTORS" :key="s.name">
+              <button
+                class="sfx-route-btn"
+                type="button"
+                :title="`Score Attack: ${s.name}`"
+                @click.stop="playScoreAttack(i + 1)"
+              >
+                <span class="sfx-route-left"><span class="sfx-num">{{ i + 1 }}</span> {{ s.name }}</span>
+                <span
+                  class="sfx-ribbon"
+                  :class="{ 'sfx-ribbon--ace': sectorRank(i) === 'ACE', 'sfx-ribbon--empty': sectorRank(i) === 'NONE' }"
+                  :style="{ '--mcol': medalMeta(sectorRank(i)).color, '--mbg': medalMeta(sectorRank(i)).bg }"
+                >{{ sectorRank(i) === 'NONE' ? '·' : medalMeta(sectorRank(i)).short }}</span>
+              </button>
+            </li>
           </ol>
+          <p class="sfx-route-sub">CLICK A SECTOR FOR SCORE ATTACK</p>
         </div>
         <div class="sfx-panel sfx-roster px-box px-box--gold">
           <p class="sfx-panel-h">THE SQUAD</p>
@@ -85,18 +143,27 @@
           phones the boss bar and banners move to the top, under the
           intercom, and the dock keeps only the score and the hull. -->
         <div class="sfx-dock">
-          <div v-if="bossActive || banner || msg.toast" class="sfx-alerts">
+          <div v-if="bossActive || clearMedal || banner || msg.toast" class="sfx-alerts">
             <div v-if="bossActive" class="sfx-dock-boss" :class="{ 'sfx-dock-boss--enraged': bossEnraged }">
               <span class="sfx-boss-name px-hud">{{ bossName }}</span>
               <span class="sfx-bar sfx-boss-bar" role="status" aria-label="Boss integrity">
                 <span class="sfx-bar-fill sfx-bar-boss" :style="{ width: `${bossMax > 0 ? Math.round(100 * bossHp / bossMax) : 0}%` }" />
               </span>
             </div>
+            <div
+              v-if="clearMedal"
+              class="sfx-clear-ribbon px-box"
+              :style="{ '--mcol': medalMeta(clearMedal.rank).color, '--mbg': medalMeta(clearMedal.rank).bg }"
+            >
+              <span class="sfx-clear-rank">{{ medalMeta(clearMedal.rank).label }} MEDAL</span>
+              <span v-if="clearMedal.upgradedRank" class="sfx-clear-new px-blink">NEW!</span>
+              <span class="sfx-clear-meta">+{{ clearMedal.score }} · {{ clearMedal.hits }} HITS · {{ clearMedal.squadAlive }}/{{ clearMedal.squadTotal }} UP · {{ clearMedal.parries }} PARRY</span>
+            </div>
             <p v-if="banner" class="px-hud px-blink sfx-gold sfx-banner">{{ banner }}</p>
             <p v-else-if="msg.toast" class="px-hud sfx-gold sfx-banner">{{ msg.toast }}</p>
           </div>
           <p class="location px-hud sfx-line">
-            S{{ pad(sector) }} · {{ score }}<span v-if="kit.mult > 1" class="sfx-mult" :class="multClass"> ×{{ kit.mult }}</span>
+            <span v-if="runMode === 'scoreAttack'" class="sfx-sa-tag">SA </span>S{{ pad(sector) }} · {{ score }}<span v-if="kit.mult > 1" class="sfx-mult" :class="multClass"> ×{{ kit.mult }}</span>
           </p>
           <div class="sfx-bar" role="status" aria-label="Hull integrity">
             <div class="sfx-bar-fill" :class="hpClass" :style="{ width: `${Math.round(100 * hp / hpMax)}%` }" />
@@ -112,7 +179,9 @@
           </span>
         </div>
         <div class="sfx-side sfx-side--right" :class="{ 'sfx-side--touch': isTouch }">
-          <span v-if="kit.slipstream" class="sfx-k sfx-k--t" style="--c: #ff8ae0">SLIPSTREAM {{ kit.slipstream }}</span>
+          <span v-if="kit.volley" class="sfx-k sfx-k--t sfx-k--volley" style="--c: #3fd8b0">V-VOLLEY</span>
+          <span v-if="kit.phantom" class="sfx-k sfx-k--t" style="--c: #ff8ae0">PHANTOM{{ kit.phantomT ? ` ${kit.phantomT}` : '' }}</span>
+          <span v-if="kit.slipstream && !kit.phantom" class="sfx-k sfx-k--t" style="--c: #ff8ae0">SLIPSTREAM {{ kit.slipstream }}</span>
           <span v-if="kit.shield" class="sfx-k sfx-k--t" style="--c: #3fd8b0">SHIELD {{ kit.shield }}</span>
           <span v-if="kit.overdrive" class="sfx-k sfx-k--t" style="--c: #9a4ff0">OVERDRIVE {{ kit.overdrive }}</span>
           <span v-if="kit.wingOd" class="sfx-k sfx-k--t" style="--c: #ffd23f">WING OD {{ kit.wingOd }}</span>
@@ -131,9 +200,10 @@ import DefaultLanding from '~/themes/base/DefaultLanding.vue'
 import SoundToggle from '~/themes/base/SoundToggle.vue'
 import { sectorClearBonus, HEAL_CLEAR, type SectorPhase } from './balance'
 import { laserName } from './arsenal'
+import { MEDAL_META, medalSummaryCounts, readMedalStore, type MedalRank, type MedalStore } from './medals'
 import { PILOTS, SECTORS, callsignFrom, rosterFor, type PilotId } from './cast'
 import { readStoredPlayer } from '~/composables/useLeaderboard'
-import type { ArsenalHud, DeathSummary, IntercomView, SquadHud } from './scene/ctx'
+import type { ArsenalHud, DeathSummary, IntercomView, RunMode, SectorClearMedalView, SquadHud } from './scene/ctx'
 
 /** The radio chatter panel is its own chunk (2026-09-30). */
 const Intercom = defineAsyncComponent(() => import('./Intercom.vue'))
@@ -144,10 +214,19 @@ const Flight = defineAsyncComponent(() => import('./Flight.vue'))
 const ModelLab = defineAsyncComponent(() => import('./ModelLab.vue'))
 const modelLab = useRoute().query.lab === 'models'
 
+interface FlightHandle {
+  startCampaign(): void
+  startScoreAttack(sector: number): void
+  returnToTitle(): void
+  togglePause(): void
+  quitToGameOver(): void
+}
+const flight = ref<FlightHandle | null>(null)
+
 const { navigationLocked } = useTheme()
 const { submitScore, lastSubmission } = useLeaderboard()
-/** This run's world rank, once the Hall of Fame has answered. */
-const rank = computed(() => lastSubmission.value?.game === 'starfox' && lastSubmission.value.score === score.value ? lastSubmission.value : null)
+/** This run's world rank, once the Hall of Fame has answered (Campaign only). */
+const rank = computed(() => runMode.value === 'campaign' && lastSubmission.value?.game === 'starfox' && lastSubmission.value.score === score.value ? lastSubmission.value : null)
 const { hint, isTouch } = useInputMode()
 
 const score = ref(0)
@@ -156,6 +235,8 @@ const hp = ref(100)
 const hpMax = ref(100)
 const sector = ref(1)
 const phase = ref<SectorPhase>('travel')
+const runMode = ref<RunMode>('campaign')
+const scoreAttackSector = ref(1)
 const bossHp = ref(0)
 const bossMax = ref(0)
 const bossActive = ref(false)
@@ -164,6 +245,7 @@ const squad = ref<SquadHud[]>([])
 const kit = ref<ArsenalHud>({
   laser: 1, bombs: 3, charge: 0, shield: 0, overdrive: 0, wingOd: 0,
   thrust: 1, thrustMode: 'cruise', mult: 1, streak: 0, slipstream: 0,
+  phantom: false, phantomT: 0, volley: false,
 })
 const intercom = ref<IntercomView | null>(null)
 const intercomShown = ref(0)
@@ -172,14 +254,17 @@ const isNewHigh = ref(false)
 const gameOver = ref(false)
 const gameStarted = ref(false)
 const summary = ref<DeathSummary | null>(null)
+const clearMedal = ref<SectorClearMedalView | null>(null)
+const medalStore = ref<MedalStore>({})
 const card = ref('')
 const callsign = ref('pilot')
 const leadName = ref('PILOT')
 const roster = computed(() => rosterFor(callsign.value))
+const medalCounts = computed(() => medalSummaryCounts(medalStore.value))
 
 type MsgKind = 'toast' | 'alert' | 'callout'
 const msg = reactive<Record<MsgKind, string>>({ toast: '', alert: '', callout: '' })
-const timers: Partial<Record<MsgKind | 'card', ReturnType<typeof setTimeout>>> = {}
+const timers: Partial<Record<MsgKind | 'card' | 'medal', ReturnType<typeof setTimeout>>> = {}
 
 function flashMsg(kind: MsgKind, text: string, ms: number) {
   msg[kind] = text
@@ -225,13 +310,47 @@ const multClass = computed(() => {
   return 'sfx-mult--cyan'
 })
 
+function onMedal(m: SectorClearMedalView) {
+  clearMedal.value = m
+  medalStore.value = readMedalStore()
+  if (timers.medal) clearTimeout(timers.medal)
+  timers.medal = setTimeout(() => { clearMedal.value = null }, 3600)
+}
+
+function medalMeta(r: MedalRank) {
+  return MEDAL_META[r]
+}
+
+function sectorRank(i: number): MedalRank {
+  return medalStore.value[i]?.rank ?? 'NONE'
+}
+
+function playScoreAttack(sectorNum: number) {
+  scoreAttackSector.value = sectorNum
+  flight.value?.startScoreAttack(sectorNum)
+}
+
+function replayScoreAttack() {
+  flight.value?.startScoreAttack(scoreAttackSector.value)
+}
+
+function flyCampaign() {
+  flight.value?.startCampaign()
+}
+
+function backToTitle() {
+  flight.value?.returnToTitle()
+}
+
 const medals = computed(() => {
   const s = summary.value
   if (!s) return ''
   const bits: string[] = []
-  if (s.deflects > 0) bits.push(`DEFLECTS ${s.deflects}`)
+  if (s.deflects > 0) bits.push(`PARRIES ${s.deflects}`)
   if (s.warps > 0) bits.push(`WARPS ${s.warps}`)
+  if (s.rivals > 0) bits.push(`SHADOW ${s.rivals}`)
   if (s.aces > 0) bits.push(`ACES ${s.aces}`)
+  if (s.volleys > 0) bits.push(`VOLLEYS ${s.volleys}`)
   return bits.join(' · ')
 })
 
@@ -246,6 +365,7 @@ const banner = computed(() => {
 onMounted(() => {
   const v = parseInt(localStorage.getItem('starfoxHighScore') || '0', 10)
   highScore.value = Number.isNaN(v) ? 0 : v
+  medalStore.value = readMedalStore()
   const name = readStoredPlayer()?.name
   callsign.value = callsignFrom(name)
   leadName.value = (name ?? 'PILOT').toUpperCase()
@@ -257,8 +377,11 @@ onBeforeUnmount(() => {
   for (const t of Object.values(timers)) if (t) clearTimeout(t)
 })
 
-function onGameStarted() {
+function onGameStarted(mode: RunMode) {
+  runMode.value = mode
   gameStarted.value = true
+  gameOver.value = false
+  clearMedal.value = null
   navigationLocked.value = true
 }
 
@@ -269,28 +392,49 @@ function onGameEnded() {
 
 function onGameOver(s: DeathSummary) {
   summary.value = s
+  medalStore.value = readMedalStore()
   gameOver.value = true
   bossActive.value = false
+  clearMedal.value = null
   navigationLocked.value = false
-  if (score.value > 0) submitScore('starfox', score.value)
-  isNewHigh.value = score.value > highScore.value
-  if (isNewHigh.value) {
-    highScore.value = score.value
-    localStorage.setItem('starfoxHighScore', String(highScore.value))
+  // Hall of Fame & campaign high score strictly on Main Campaign runs!
+  if (s.mode === 'campaign') {
+    if (score.value > 0) submitScore('starfox', score.value)
+    isNewHigh.value = score.value > highScore.value
+    if (isNewHigh.value) {
+      highScore.value = score.value
+      localStorage.setItem('starfoxHighScore', String(highScore.value))
+    }
+  } else {
+    isNewHigh.value = false
   }
 }
 
-function onGameRestart() {
+function onGameRestart(mode: RunMode) {
+  runMode.value = mode
   gameOver.value = false
   isNewHigh.value = false
   summary.value = null
+  clearMedal.value = null
   msg.toast = msg.alert = msg.callout = ''
   bossActive.value = false
   bossHp.value = 0
   bossMax.value = 0
-  sector.value = 1
+  sector.value = mode === 'scoreAttack' ? scoreAttackSector.value : 1
   phase.value = 'travel'
   navigationLocked.value = true
+}
+
+function onTitleReturn() {
+  gameStarted.value = false
+  gameOver.value = false
+  isNewHigh.value = false
+  summary.value = null
+  clearMedal.value = null
+  msg.toast = msg.alert = msg.callout = ''
+  bossActive.value = false
+  medalStore.value = readMedalStore()
+  navigationLocked.value = false
 }
 </script>
 
@@ -350,6 +494,78 @@ function onGameRestart() {
 }
 .sfx-route { left: 24px; }
 .sfx-route .sfx-num { color: #ff2fa0; }
+.sfx-route-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.sfx-route-tally {
+  color: #2ff3ff;
+}
+.sfx-route-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  text-shadow: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.sfx-route-btn:hover,
+.sfx-route-btn:focus-visible {
+  outline: none;
+  color: #fff4ff;
+}
+.sfx-route-btn:hover .sfx-num,
+.sfx-route-btn:focus-visible .sfx-num {
+  color: #2ff3ff;
+}
+.sfx-route-left {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sfx-route-sub {
+  margin: 6px 0 0;
+  font-size: 8px;
+  line-height: 12px;
+  color: #b9a8d9;
+  text-shadow: 1px 1px 0 #0b0616;
+}
+.sfx-ribbon {
+  flex: none;
+  display: inline-block;
+  padding: 1px 4px;
+  font-size: 8px;
+  line-height: 12px;
+  color: var(--mcol, #5a5285);
+  background: var(--mbg, #140b26);
+  box-shadow: 0 0 0 1px var(--mcol, #5a5285);
+}
+.sfx-ribbon--empty {
+  background: transparent;
+  box-shadow: none;
+  opacity: 0.45;
+}
+.sfx-ribbon--ace {
+  box-shadow: 0 0 0 1px #fff4ff, 0 0 0 2px #2ff3ff;
+}
+.sfx-ribbon--lg {
+  font-size: 10px;
+  line-height: 14px;
+  padding: 2px 6px;
+}
 .sfx-roster { right: 24px; }
 .sfx-roster li {
   display: flex;
@@ -379,10 +595,13 @@ function onGameRestart() {
     transform: translateX(-50%);
     padding: 8px 10px 6px;
   }
-  .sfx-route { top: calc(max(12px, var(--app-safe-top, 0px)) + 212px); width: 264px; }
-  .sfx-route li { font-size: 8px; line-height: 12px; }
-  .sfx-route ol { columns: 2; column-gap: 12px; }
-  .sfx-roster { top: calc(max(12px, var(--app-safe-top, 0px)) + 298px); width: 264px; }
+  .sfx-route { top: calc(max(12px, var(--app-safe-top, 0px)) + 212px); width: 316px; }
+  .sfx-route li { font-size: 8px; line-height: 12px; break-inside: avoid; }
+  .sfx-route ol { columns: 2; column-gap: 10px; }
+  .sfx-route-btn { gap: 4px; }
+  .sfx-route-sub { display: none; }
+  .sfx-ribbon { padding: 0 2px; font-size: 8px; line-height: 10px; }
+  .sfx-roster { top: calc(max(12px, var(--app-safe-top, 0px)) + 298px); width: 316px; }
   .sfx-roster ul { display: flex; justify-content: space-between; }
   .sfx-roster li { flex-direction: column; gap: 2px; margin: 0; }
   .sfx-roster .sfx-lead { display: none; }
@@ -408,7 +627,9 @@ function onGameRestart() {
   .sfx-route { left: 24px; right: auto; }
   .sfx-roster { left: auto; right: 24px; }
   .sfx-route li { font-size: 8px; line-height: 12px; }
-  .sfx-route ol { columns: 2; column-gap: 12px; }
+  .sfx-route ol { columns: 2; column-gap: 10px; }
+  .sfx-route-sub { display: none; }
+  .sfx-ribbon { padding: 0 2px; font-size: 8px; line-height: 10px; }
   .sfx-roster ul { display: flex; justify-content: space-between; }
   .sfx-roster li { flex-direction: column; gap: 2px; margin: 0; }
   .sfx-roster .sfx-lead { display: none; }
@@ -540,6 +761,37 @@ function onGameRestart() {
 .sfx-charge--ready { box-shadow: 0 0 0 2px #fff4ff; }
 .sfx-charge--ready i { background: #2ff3ff; }
 .sfx-k--t { color: var(--c); }
+.sfx-k--volley { animation: px-blink 0.35s steps(1) infinite; }
+.sfx-sa-tag { color: #ffd23f; }
+.sfx-clear-ribbon {
+  --px-edge: var(--mcol, #ffd23f);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 4px;
+  padding: 5px 10px;
+  background: rgba(11, 6, 22, 0.9);
+  font-family: var(--font-pixel);
+  -webkit-font-smoothing: none;
+  text-transform: uppercase;
+}
+.sfx-clear-rank {
+  font-size: 16px;
+  line-height: 18px;
+  color: var(--mcol, #ffd23f);
+  text-shadow: 2px 2px 0 #0b0616;
+}
+.sfx-clear-new {
+  font-size: 8px;
+  line-height: 10px;
+  color: #2ff3ff;
+}
+.sfx-clear-meta {
+  font-size: 8px;
+  line-height: 12px;
+  color: #cfc6ff;
+}
 
 /* Phones, upright or on their side: the ship flies where the desktop dock
    sits, so the dock drops to the bottom edge between the sound toggle and
@@ -642,4 +894,78 @@ function onGameRestart() {
 }
 .sfx-pip--on { background: #ffd23f; }
 .sfx-pip--here { background: #ff2fa0; animation: px-blink 1.1s steps(1) infinite; }
+.landing .px-title.sfx-clear-title { --px-title: #2ff3ff; }
+.sfx-debrief-medal {
+  --px-edge: var(--mcol, #ffd23f);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 10px auto 4px;
+  padding: 10px 16px;
+  max-width: min(460px, 92vw);
+  background: rgba(11, 6, 22, 0.88);
+  font-family: var(--font-pixel);
+  -webkit-font-smoothing: none;
+  text-transform: uppercase;
+}
+.sfx-debrief-badge {
+  font-size: 20px;
+  line-height: 24px;
+  color: var(--mcol, #ffd23f);
+  text-shadow: 2px 2px 0 #0b0616;
+}
+.sfx-debrief-new {
+  font-size: 10px;
+  line-height: 14px;
+  color: #2ff3ff;
+}
+.landing .sfx-debrief-stats {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+.landing .sfx-debrief-tip {
+  margin: 2px 0 0;
+  font-size: 10px;
+  line-height: 14px;
+}
+.sfx-run-medals {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.landing .sfx-sa-note {
+  font-size: 10px;
+  line-height: 14px;
+}
+.sfx-over-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+  pointer-events: auto;
+}
+.sfx-over-btn.px-btn {
+  --px-u: 2px;
+  --px-edge: #b9a8d9;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+  color: #cfc6ff;
+  background: #140b26;
+}
+.sfx-over-btn--go.px-btn {
+  --px-edge: #3fd8b0;
+  color: #3fd8b0;
+}
+@media (max-width: 640px) {
+  .landing .sfx-debrief-stats,
+  .landing .sfx-debrief-tip,
+  .landing .sfx-sa-note { font-size: 8px; line-height: 12px; }
+  .sfx-debrief-badge { font-size: 16px; line-height: 20px; }
+  .sfx-over-btn.px-btn { font-size: 12px; min-height: 32px; }
+}
 </style>

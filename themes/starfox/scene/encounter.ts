@@ -87,7 +87,7 @@ export function createEncounters(ctx: Ctx): Encounters {
     },
     update(dt) {
       if (!ctx.started) { demo(dt); return }
-      if (ctx.over || ctx.phase !== 'travel' || !runner) return
+      if (ctx.over || ctx.phase !== 'travel' || !runner || ctx.phantom.active) return
       const evs = runner.step(dt)
       for (let i = 0; i < evs.length; i++) handle(evs[i]!)
     },
@@ -137,6 +137,10 @@ export function createEncounters(ctx: Ctx): Encounters {
         case 'aces':
           ctx.enemies.spawnAceSquadron()
           return true
+        case 'phantom':
+          return ctx.phantom.enter()
+        case 'volley':
+          return ctx.squad.triggerVolley(true)
       }
       return false
     },

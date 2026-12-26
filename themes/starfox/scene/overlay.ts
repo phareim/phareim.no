@@ -91,6 +91,7 @@ export function createOverlay(ctx: Ctx, stage: PixelStage): Overlay {
       ctx.pickups.lights(add)
       ctx.obstacles.lights(add)
       ctx.boss.lights(add)
+      ctx.phantom.lights(add)
       ctx.fx.lights(add)
     },
     hud() {
@@ -122,8 +123,9 @@ export function createOverlay(ctx: Ctx, stage: PixelStage): Overlay {
         if (e.role === 2) tag(p, 'COBRA', P.lime, pulse)
         else corners(g, p.x * kx, p.y * ky, p.r * kx + 1, P.hot)
       }
-      // Boss telegraphs and open weak points (scene/boss.ts).
+      // Boss telegraphs and open weak points (scene/boss.ts), plus Phantom Belt Shadow Wing Rival.
       ctx.boss.hud(stage)
+      ctx.phantom.hud(stage)
       // Charge shot: shrinking diamond while charging, snap-locking brackets + homing tether when locked.
       const ch = ctx.player.charge
       const id = ctx.player.lockId
