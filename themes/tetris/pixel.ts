@@ -7,25 +7,28 @@
 import { makeCanvas, type PixelStage } from '../base/pixel/stage'
 import { mix } from '../base/pixel/sprites'
 import { DUSK, ditherGradient, drawStars, hash2, paintGrass, paintHouse, paintLamp, paintRidge, paintTreeLine, rect } from '../base/pixel/scenery'
-import type { PieceType } from './engine'
+import type { CellType, PieceType } from './engine'
 import { STAGES, stageAt, type TetrisStage } from './stages'
 
 type G = CanvasRenderingContext2D
 
 const INK = '#0b0616'
 
-/** Seven mineral tints within the site's cyan / rose / gold light families. */
-export const PIECE_BODY: Record<PieceType, string> = {
+/** Seven mineral tints + neon obsidian garbage ('G') within the site's light families. */
+export const PIECE_BODY: Record<CellType, string> = {
   I: '#3ff0ff', O: '#ffd23f', T: '#dd70c8', S: '#56c9b1',
-  Z: '#ff4f9a', J: '#75b8de', L: '#e6af73',
+  Z: '#ff4f9a', J: '#75b8de', L: '#e6af73', G: '#7a68a6',
 }
+export const PRISM_COLORS = ['#3ff0ff', '#ff4fb8', '#ffd23f', '#56c9b1', '#c77dff', '#fff4ff'] as const
 export interface PieceTones { body: string; hi: string; lo: string; edge: string; spark: string }
-const tonesCache = new Map<PieceType, PieceTones>()
-export function tones(type: PieceType): PieceTones {
+const tonesCache = new Map<CellType, PieceTones>()
+export function tones(type: CellType): PieceTones {
   let t = tonesCache.get(type)
   if (!t) {
     const body = PIECE_BODY[type]
-    t = { body, hi: mix(body, '#fff4ff', .5), lo: mix(body, INK, .48), edge: mix(body, INK, .78), spark: mix(body, '#fff4ff', .7) }
+    t = type === 'G'
+      ? { body, hi: '#d6c8f7', lo: '#2b2242', edge: '#151024', spark: '#ff8ae0' }
+      : { body, hi: mix(body, '#fff4ff', .5), lo: mix(body, INK, .48), edge: mix(body, INK, .78), spark: mix(body, '#fff4ff', .7) }
     tonesCache.set(type, t)
   }
   return t
@@ -50,12 +53,27 @@ export function previewCss(type: PieceType, links = 0, mini = false): Record<str
 
 const tileCache = new Map<string, HTMLCanvasElement>()
 /** N/E/S/W bits join cells into a growing mineral, with a readable square footprint. */
-export function tile(type: PieceType, T: number, links = 0): HTMLCanvasElement {
+export function tile(type: CellType, T: number, links = 0): HTMLCanvasElement {
   const key = `${type}:${T}:${links}`
   const cached = tileCache.get(key)
   if (cached) return cached
   const c = makeCanvas(T, T), g = c.getContext('2d')!, t = tones(type)
   const mid = Math.floor(T / 2), end = T - 1
+  if (type === 'G') {
+    // Neon basalt cheese stratum: crisp squared rock with luminous horizontal mineral fracture.
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      let col = t.lo
+      if (y === 0 && !(links & 1)) col = t.body
+      else if (x === 0 && !(links & 8)) col = mix(t.body, t.lo, 0.45)
+      else if (y === end && !(links & 4) || x === end && !(links & 2)) col = t.edge
+      rect(g, col, x, y)
+    }
+    rect(g, t.body, 1, mid, Math.max(1, T - 2), 1)
+    rect(g, t.hi, mid - 1, mid, 2, 1)
+    if (T >= 7) rect(g, t.edge, 1, end - 1, Math.max(1, T - 2), 1)
+    tileCache.set(key, c)
+    return c
+  }
   for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
     // Cut gem corners only on the outside of a cluster.
     if ((x === 0 && y === 0 && !(links & 9)) || (x === end && y === 0 && !(links & 3)) ||
@@ -177,7 +195,32 @@ export function rowSparks(out: Spark[], y: number, x0: number, width: number, co
       size: boost > 1.3 && Math.random() > 0.65 ? 2 : 1,
     })
   }
-  if (out.length > 320) out.splice(0, out.length - 320)
+  if (out.length > 360) out.splice(0, out.length - 360)
+}
+
+/** Rainbow prism burst across every row of a Neon Zone cascade detonation. */
+export function prismSparks(out: Spark[], rows: number[], T: number, cols: number) {
+  const width = cols * T
+  const perRow = Math.max(8, Math.min(26, Math.round(140 / Math.max(1, rows.length))))
+  for (const r of rows) {
+    const cy = FRAME + r * T + T * 0.5
+    for (let i = 0; i < perRow; i++) {
+      const ang = Math.random() * Math.PI * 2
+      const spd = 28 + Math.random() * 88
+      const life = 0.75 + Math.random() * 0.75
+      out.push({
+        x: FRAME + Math.random() * width,
+        y: cy + (Math.random() - 0.5) * T * 0.6,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 24,
+        life,
+        maxLife: life,
+        color: PRISM_COLORS[Math.floor(Math.random() * PRISM_COLORS.length)] ?? '#ffffff',
+        size: Math.random() > 0.5 ? 2 : 1,
+      })
+    }
+  }
+  if (out.length > 380) out.splice(0, out.length - 380)
 }
 
 /** Impact dust / light puffs at the landing edge of a hard drop. */
@@ -378,6 +421,8 @@ function paintCustomSun(g: G, cx: number, cy: number, r: number, colors: [string
 
 export interface TetrisScene {
   layout(w: number, h: number): void
+  /** Launch prism firework bursts across the dusk sky (skipped in reduced motion). */
+  fireworks(bursts?: number): void
   /** Draw the evolving Neon Coast town; `stageIdx` 0..4 selects the audiovisual chapter. */
   draw(
     stage: PixelStage,
@@ -388,7 +433,21 @@ export interface TetrisScene {
     garden: number,
     stageIdx?: number,
     energy?: number,
+    zone?: boolean,
   ): void
+}
+
+interface SkyFirework {
+  x: number
+  y: number
+  age: number
+  delay: number
+  dur: number
+  radius: number
+  colorA: string
+  colorB: string
+  rays: number
+  seed: number
 }
 
 /** The town at dusk behind the cabinet: evolves through all 5 Neon Coast stages. */
@@ -402,7 +461,32 @@ export function createTetrisScene(): TetrisScene {
   let farH = 0
   let starTop = 0
   let sun = { x: 0, y: 0, r: 0 }
+  let lastDrawTime = 0
+  const skyFireworks: SkyFirework[] = []
   const PAD = 6
+
+  function fireworks(bursts = 6) {
+    if (W <= 0 || H <= 0) return
+    const skyH = Math.max(24, starTop)
+    const count = Math.max(1, Math.min(12, Math.round(bursts)))
+    for (let i = 0; i < count; i++) {
+      const cA = PRISM_COLORS[i % PRISM_COLORS.length]!
+      const cB = PRISM_COLORS[(i + 2) % PRISM_COLORS.length]!
+      skyFireworks.push({
+        x: Math.round(W * (0.14 + Math.random() * 0.72)),
+        y: Math.round(skyH * (0.16 + Math.random() * 0.66)),
+        age: 0,
+        delay: i * 0.085 + Math.random() * 0.05,
+        dur: 1.05 + Math.random() * 0.45,
+        radius: 12 + Math.random() * 14,
+        colorA: cA,
+        colorB: cB,
+        rays: 12 + (i % 2) * 4,
+        seed: Math.random() * Math.PI * 2,
+      })
+    }
+    if (skyFireworks.length > 24) skyFireworks.splice(0, skyFireworks.length - 24)
+  }
 
   function buildStageLayers(st: TetrisStage): StageLayers {
     const pal = st.palette
@@ -503,31 +587,64 @@ export function createTetrisScene(): TetrisScene {
     garden: number,
     stageIdx = 0,
     energy = 0,
+    zone = false,
   ) {
     const g = stage.g
     const st = stageAt(stageIdx)
     const pal = st.palette
     const layers = layersFor(st.index)
     if (!layers) return
+    const dt = lastDrawTime > 0 && time >= lastDrawTime ? Math.min(0.08, time - lastDrawTime) : 0
+    lastDrawTime = time
 
     g.drawImage(layers.sky, 0, 0)
-    drawStars(g, W, starTop, time, 1 + st.index * 0.18, 17)
+    drawStars(g, W, starTop, zone ? time * 0.25 : time, 1 + st.index * 0.18 + (zone ? 0.4 : 0), 17)
     stage.emit(0, 0, W, Math.max(0, starTop))
 
-    // Luminous aurora ribbons across the upper sky from Stage 1+.
-    if (pal.aurora && starTop > 18) {
-      const [cA, cB] = pal.aurora
+    // Luminous aurora ribbons across the upper sky from Stage 1+ (or full prism during Neon Zone!).
+    if ((pal.aurora || zone) && starTop > 18) {
+      const [cA, cB] = zone
+        ? [PRISM_COLORS[Math.floor(time * 3) % 4]!, PRISM_COLORS[(Math.floor(time * 3) + 1) % 4]!]
+        : pal.aurora!
       const bandTop = Math.round(starTop * 0.22)
       for (let x = 0; x < W; x += 2) {
-        const wave = Math.sin(x * 0.045 + time * 0.9) * 5 + Math.cos(x * 0.025 - time * 0.6) * 3
+        const wave = Math.sin(x * 0.045 + time * (zone ? 0.55 : 0.9)) * 5 + Math.cos(x * 0.025 - time * 0.6) * 3
         const y = Math.round(bandTop + wave)
-        const h = 4 + Math.round((Math.sin(x * 0.09 + time * 1.4) + 1) * (2.5 + energy * 3 + flare * 3))
-        g.globalAlpha = 0.22 + energy * 0.15 + flare * 0.22
+        const h = 4 + Math.round((Math.sin(x * 0.09 + time * 1.4) + 1) * (2.5 + energy * 3 + flare * 3 + (zone ? 3.5 : 0)))
+        g.globalAlpha = (zone ? 0.42 : 0.22) + energy * 0.15 + flare * 0.22
         rect(g, cA, x, y, 2, Math.max(2, Math.floor(h * 0.55)))
         rect(g, cB, x, y + Math.floor(h * 0.55), 2, Math.max(1, Math.floor(h * 0.45)))
       }
       g.globalAlpha = 1
-      stage.emit(0, Math.max(0, bandTop - 8), W, Math.min(starTop, 26))
+      stage.emit(0, Math.max(0, bandTop - 8), W, Math.min(starTop, 30))
+    }
+
+    // Prism fireworks exploding in the dusk sky on Neon Zone cascades & All-Clears.
+    if (skyFireworks.length > 0 && time > 0) {
+      for (let i = skyFireworks.length - 1; i >= 0; i--) {
+        const fw = skyFireworks[i]!
+        fw.age += dt
+        const t = fw.age - fw.delay
+        if (t < 0) continue
+        const p = t / fw.dur
+        if (p >= 1) { skyFireworks.splice(i, 1); continue }
+        const ease = 1 - Math.pow(1 - p, 2.6)
+        const fade = Math.max(0, 1 - Math.pow(p, 1.5))
+        const drop = p * p * 9
+        stage.light(fw.x, fw.y + drop * 0.5, fw.radius * (0.9 + ease * 1.1), fw.colorA, fade * 0.72)
+        for (let r = 0; r < fw.rays; r++) {
+          const ang = fw.seed + (r / fw.rays) * Math.PI * 2
+          const dist = fw.radius * ease * (r % 2 === 0 ? 1 : 0.62)
+          const px = Math.round(fw.x + Math.cos(ang) * dist)
+          const py = Math.round(fw.y + Math.sin(ang) * dist + drop)
+          if (py >= 0 && py < horizon + 6 && px >= 0 && px < W) {
+            g.globalAlpha = fade
+            rect(g, r % 3 === 0 ? '#ffffff' : (r % 2 === 0 ? fw.colorA : fw.colorB), px, py, p < 0.35 ? 2 : 1, 1)
+            stage.emit(px, py, 2, 1)
+          }
+        }
+      }
+      g.globalAlpha = 1
     }
 
     g.drawImage(layers.sunLayer, 0, 0)
@@ -537,7 +654,7 @@ export function createTetrisScene(): TetrisScene {
     if (flare > 0.06) {
       const ringR = Math.round(sun.r * (1.1 + (1 - flare) * 2.2))
       g.globalAlpha = flare * 0.65
-      g.fillStyle = pal.pulse
+      g.fillStyle = zone ? '#3ff0ff' : pal.pulse
       const segs = 28
       for (let s = 0; s < segs; s++) {
         const ang = (s / segs) * Math.PI * 2
@@ -550,18 +667,20 @@ export function createTetrisScene(): TetrisScene {
 
     const ox = -PAD + Math.round(-view * 3)
     g.drawImage(layers.front, ox, 0)
-    stage.light(sun.x, sun.y, sun.r * (3.2 + flare * 0.8), pal.sunGlow, 0.55 + flare * 0.42)
+    stage.light(sun.x, sun.y, sun.r * (3.2 + flare * 0.8 + (zone ? 0.6 : 0)), zone ? '#3ff0ff' : pal.sunGlow, 0.55 + flare * 0.42)
     for (const L of layers.lights) stage.light(L.x + ox + PAD, L.y, L.r, L.color, L.a)
 
-    // Rising bioluminescent fireflies / crystal motes — livelier as stages evolve.
-    const moteCount = Math.min(22, 6 + st.index * 3 + Math.round(energy * 6))
+    // Rising bioluminescent fireflies / crystal motes — livelier as stages evolve, suspended during Zone.
+    const moteCount = Math.min(26, 6 + st.index * 3 + Math.round(energy * 6) + (zone ? 6 : 0))
+    const moteSpeedK = zone ? 0.22 : 1
     for (let i = 0; i < moteCount; i++) {
       const mx = Math.floor((hash2(i, 3, 211) * W + Math.sin(time * (0.6 + hash2(i, 4, 211)) + i) * 8 + W) % W)
-      const speed = 5 + hash2(i, 5, 211) * (8 + st.index * 2)
+      const speed = (5 + hash2(i, 5, 211) * (8 + st.index * 2)) * moteSpeedK
       const my = Math.floor((H - ((time * speed + hash2(i, 6, 211) * H) % Math.max(20, H - 8))))
       const blink = 0.45 + 0.55 * Math.sin(time * 3.5 + i * 2.1)
-      g.globalAlpha = blink * (0.55 + energy * 0.35)
-      rect(g, i % 3 === 0 ? '#ffffff' : pal.firefly, mx, my, 1, 1)
+      g.globalAlpha = blink * (0.55 + energy * 0.35 + (zone ? 0.15 : 0))
+      const col = zone ? PRISM_COLORS[i % PRISM_COLORS.length]! : (i % 3 === 0 ? '#ffffff' : pal.firefly)
+      rect(g, col, mx, my, 1, 1)
     }
     g.globalAlpha = 1
 
@@ -572,7 +691,7 @@ export function createTetrisScene(): TetrisScene {
       const x = Math.round(side ? W - 5 - spread * 2 : 5 + spread * 2)
       const base = H - 3 - Math.floor(hash2(i, 1, 124) * H * .1)
       const height = 7 + Math.floor(hash2(i, 2, 124) * H * .15)
-      const color = i % 3 === 0 ? '#ffd23f' : i % 3 === 1 ? pal.root : pal.canopy
+      const color = zone ? PRISM_COLORS[i % PRISM_COLORS.length]! : (i % 3 === 0 ? '#ffd23f' : i % 3 === 1 ? pal.root : pal.canopy)
       for (let y = base; y > base - height; y--) {
         const bend = Math.round(Math.sin((base - y) * .14 + i) * 2)
         rect(g, '#285c60', x + bend, y)
@@ -580,16 +699,16 @@ export function createTetrisScene(): TetrisScene {
       }
       const head = x + Math.round(Math.sin(height * .14 + i) * 2)
       bloom(g, head - 4, base - height - 4, 9, color, 1)
-      stage.light(head, base - height, 10, color, .32 + flare * 0.15)
+      stage.light(head, base - height, 10, color, .32 + flare * 0.15 + (zone ? 0.18 : 0))
     }
 
     if (beat > 0.05) {
       g.globalAlpha = Math.min(1, beat) * 0.78
-      rect(g, pal.pulse, 0, horizon + 5, W, beat > 0.65 ? 2 : 1)
+      rect(g, zone ? '#ffd23f' : pal.pulse, 0, horizon + 5, W, beat > 0.65 ? 2 : 1)
       g.globalAlpha = 1
       stage.emit(0, horizon + 5, W, beat > 0.65 ? 2 : 1)
     }
   }
 
-  return { layout, draw }
+  return { layout, fireworks, draw }
 }

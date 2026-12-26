@@ -5,7 +5,12 @@
   <div class="tetris-landing">
     <ClientOnly>
       <Horizon ref="horizon" />
-      <Arcade @state="onState" @beat="(clear, big) => horizon?.beat(clear, big)" @view="horizon?.setView($event.x)" />
+      <Arcade
+        @state="onState"
+        @beat="(clear, big) => horizon?.beat(clear, big)"
+        @fireworks="(n) => horizon?.fireworks(n)"
+        @view="horizon?.setView($event.x)"
+      />
     </ClientOnly>
     <SoundToggle />
   </div>
@@ -21,11 +26,20 @@ const horizon = ref<InstanceType<typeof Horizon> | null>(null)
 // The game itself owns navigationLocked while a run is active; reset here too
 // so a mid-run theme switch never leaves the shell locked.
 const { navigationLocked } = useTheme()
-function onState(s: { lines: number; stage: number; phase: string; combo: number; b2bCount: number; danger: number }): void {
+function onState(s: {
+  lines: number
+  stage: number
+  phase: string
+  combo: number
+  b2bCount: number
+  danger: number
+  zoneActive: boolean
+}): void {
   horizon.value?.setGarden(s.lines)
   horizon.value?.setStage(s.stage)
+  horizon.value?.setZone(s.phase === 'playing' && s.zoneActive)
   const energy = s.phase === 'playing'
-    ? Math.min(1, Math.max(0, s.combo * 0.16 + s.b2bCount * 0.22 + s.danger * 0.35))
+    ? Math.min(1, Math.max(0, (s.zoneActive ? 0.55 : 0) + s.combo * 0.16 + s.b2bCount * 0.22 + s.danger * 0.35))
     : 0
   horizon.value?.setEnergy(energy)
 }

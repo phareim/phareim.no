@@ -3,7 +3,8 @@
 // The town at dusk behind the cabinet, on Neon Shrine's pixel stage
 // (themes/base/pixel, scene in ./pixel.ts). Evolves through five Neon Coast
 // chapters as levels rise; locks pulse the horizon, clears flare the sun
-// with a shock ring, and near layers lean with the falling piece.
+// with a shock ring, Neon Zone cascades launch prism fireworks across the
+// dusk sky, and near layers lean with the falling piece.
 import { createPixelStage, type PixelStage } from '~/themes/base/pixel/stage'
 import { createTetrisScene } from './pixel'
 import { stageAt } from './stages'
@@ -23,6 +24,7 @@ let garden = 0
 let stageIdx = 0
 let energy = 0
 let energyTarget = 0
+let zone = false
 
 function draw(time: number) {
   if (!stage) return
@@ -33,11 +35,11 @@ function draw(time: number) {
     beat = Math.max(0, beat - dt * 2.4)
     flare = Math.max(0, flare - dt * 0.85)
     stage.begin()
-    scene.draw(stage, reduced ? 0 : time / 1000, view, beat, flare, garden, stageIdx, energy)
+    scene.draw(stage, reduced ? 0 : time / 1000, view, beat, flare, garden, stageIdx, energy, zone)
     const pal = stageAt(stageIdx).palette
     stage.present({
       ambient: pal.horizonAmbient,
-      flash: flare > 0.65 && !reduced ? { color: pal.pulse, a: (flare - 0.65) * 0.25 } : null,
+      flash: flare > 0.65 && !reduced ? { color: zone ? '#3ff0ff' : pal.pulse, a: (flare - 0.65) * 0.25 } : null,
     })
   }
   last = time
@@ -78,6 +80,20 @@ defineExpose({
   },
   setEnergy(val: number) {
     energyTarget = Math.max(0, Math.min(1, val))
+  },
+  setZone(active: boolean) {
+    if (zone !== active) {
+      zone = active
+      if (!reduced && active) { beat = 1; flare = Math.max(flare, 0.85) }
+      else if (reduced) draw(0)
+    }
+  },
+  fireworks(bursts = 6) {
+    if (!reduced) {
+      scene.fireworks(bursts)
+      beat = 1
+      flare = Math.max(flare, 1.15)
+    }
   },
   setView(x: number) {
     viewTarget = x

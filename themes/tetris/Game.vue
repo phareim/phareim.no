@@ -8,7 +8,7 @@
     @click="onTap"
   >
     <canvas ref="canvasRef" class="tetris-board" />
-    <!-- Floating arcade callouts: T-Spins, Back-to-Back, Combos, All-Clears, Stage shifts -->
+    <!-- Floating arcade callouts: T-Spins, Back-to-Back, Combos, All-Clears, Neon Zone, Stage shifts -->
     <div v-if="callout && phase === 'playing'" :key="callout.id" class="tetris-callout" :class="`tone-${callout.tone}`" aria-live="polite">
       <strong class="callout-title">{{ callout.title }}</strong>
       <span v-if="callout.sub" class="callout-sub">{{ callout.sub }}</span>
@@ -26,25 +26,39 @@
             :class="{ active: mode === m.id }"
             role="radio"
             :aria-checked="mode === m.id"
-            @click.stop="selectMode(m.id)"
+            @click.stop="selectMode(m.id, $event)"
           >{{ m.short }}</button>
         </div>
-        <span class="mode-desc">{{ activeModeMeta.desc }}</span>
+        <button
+          v-if="mode === 'sprint'"
+          type="button"
+          class="daily-toggle"
+          :class="{ active: dailySprint }"
+          role="switch"
+          :aria-checked="dailySprint"
+          @click.stop="toggleDailySprint($event)"
+        >DAILY {{ dailyShort }} {{ dailySprint ? 'ON' : 'OFF' }}</button>
+        <span class="mode-desc">{{ activeModeDesc }}</span>
         <button class="play-button" @click.stop="start">▶ {{ hint('PRESS ENTER', 'TAP TO PLAY') }} ◀</button>
         <span class="overlay-hint">{{ activeModeMeta.hint }}</span>
       </div>
     </div>
     <div v-else-if="phase === 'over'" class="tetris-overlay tetris-overlay-over">
-      <div class="tetris-box">
+      <div class="tetris-box over-box">
         <span class="tetris-gameover" :class="{ 'is-win': outcome === 'win', 'is-time': outcome === 'timeup' }">{{ overTitle }}</span>
-        <span v-if="mode === 'sprint' && outcome === 'win'">TIME {{ formatClock(elapsedMs, true) }}</span>
-        <span v-else-if="mode === 'sprint'">LINES {{ lines }} / {{ SPRINT_TARGET_LINES }}</span>
-        <span v-else>SCORE {{ scoreText }}</span>
-        <span v-if="newBest" class="tetris-newbest">NEW BEST</span>
-        <span v-else-if="mode === 'sprint' && sprintBestMs > 0">BEST {{ formatClock(sprintBestMs, true) }}</span>
-        <span v-else-if="mode !== 'sprint'">BEST {{ activeBestText }}</span>
-        <span v-if="runSummary" class="overlay-stats">{{ runSummary }}</span>
-        <span v-if="rank && mode === 'classic'" class="tetris-rank">WORLD RANK #{{ rank.rank }} · {{ rank.name.toUpperCase() }}</span>
+        <div class="over-score"><span>{{ overPrimaryLabel }}</span><strong>{{ overPrimaryValue }}</strong></div>
+        <span v-if="overNewBest" class="tetris-newbest">{{ overNewBestLabel }}</span>
+        <span v-else-if="overBestLine" class="over-best">{{ overBestLine }}</span>
+        <div class="mastery-grid" aria-label="Run mastery telemetry">
+          <div class="m-cell"><span>PPS</span><b>{{ mastery.pps }}</b></div>
+          <div class="m-cell"><span>TSPIN</span><b>{{ mastery.tSpins }}</b></div>
+          <div class="m-cell"><span>COMBO</span><b>{{ mastery.maxCombo }}×</b></div>
+          <div class="m-cell"><span>B2B</span><b>{{ mastery.b2b }}</b></div>
+          <div class="m-cell"><span>PC</span><b>{{ mastery.allClears }}</b></div>
+          <div class="m-cell"><span>BLOOM</span><b>{{ mastery.blooms }}</b></div>
+        </div>
+        <span v-if="rank && overMode === 'classic'" class="tetris-rank">WORLD RANK #{{ rank.rank }} · {{ rank.name.toUpperCase() }}</span>
+        <span v-else-if="masteryHighlight" class="over-highlight">{{ masteryHighlight }}</span>
         <div class="mode-picker" role="radiogroup" aria-label="Game mode" @click.stop>
           <button
             v-for="m in MODES"
@@ -54,9 +68,18 @@
             :class="{ active: mode === m.id }"
             role="radio"
             :aria-checked="mode === m.id"
-            @click.stop="selectMode(m.id)"
+            @click.stop="selectMode(m.id, $event)"
           >{{ m.short }}</button>
         </div>
+        <button
+          v-if="mode === 'sprint'"
+          type="button"
+          class="daily-toggle"
+          :class="{ active: dailySprint }"
+          role="switch"
+          :aria-checked="dailySprint"
+          @click.stop="toggleDailySprint($event)"
+        >DAILY {{ dailyShort }} {{ dailySprint ? 'ON' : 'OFF' }}</button>
         <button class="play-button" @click.stop="start">▶ {{ hint('ENTER TO RETRY', 'TAP TO RETRY') }} ◀</button>
       </div>
     </div>
@@ -79,10 +102,14 @@ import { useSound } from '~/composables/useSound'
 import { tetrisAudio } from './audio'
 import { TetrisGesture } from './gestures'
 import {
+  DIG_TARGET_LINES,
   PIECE_SHAPES,
   SPRINT_TARGET_LINES,
   TetrisEngine,
   ULTRA_DURATION_MS,
+  dailyDateKey,
+  zoneClearLabel,
+  type CellType,
   type ClearInfo,
   type EngineEvent,
   type GameMode,
@@ -92,6 +119,7 @@ import {
 import { createPixelStage, type PixelStage } from '../base/pixel/stage'
 import {
   FRAME,
+  PRISM_COLORS,
   addDropTrail,
   addShockwave,
   bloom,
@@ -101,6 +129,7 @@ import {
   dropSparks,
   ghostTile,
   paintWell,
+  prismSparks,
   rowSparks,
   stepDropTrails,
   stepShockwaves,
@@ -119,9 +148,10 @@ const { hint } = useInputMode()
 const sound = useSound()
 
 const MODES: readonly { id: GameMode; short: string; label: string; desc: string; hint: string }[] = [
-  { id: 'classic', short: 'CLASSIC', label: 'MARATHON', desc: 'ENDLESS · HALL OF FAME', hint: 'COMPLETE A ROW · WATCH IT BLOOM' },
-  { id: 'sprint', short: '40L', label: '40L SPRINT', desc: 'CLEAR 40 LINES FAST', hint: 'PURE SPEED · LOCAL BEST TIME' },
-  { id: 'ultra', short: '2M', label: '2-MIN ULTRA', desc: '2 MIN SCORE ATTACK', hint: 'CHAIN T-SPINS · COMBOS · QUADS' },
+  { id: 'classic', short: 'MARATHON', label: 'MARATHON', desc: 'ENDLESS · ZONE · HOF', hint: 'COMPLETE A ROW · FILL NEON ZONE' },
+  { id: 'sprint', short: '40L', label: '40L SPRINT', desc: 'CLEAR 40 LINES FAST', hint: 'PURE SPEED · OPTIONAL DAILY SEED' },
+  { id: 'ultra', short: '2M', label: '2-MIN ULTRA', desc: '2 MIN · ZONE · MAX PTS', hint: 'CHAIN T-SPINS · ZONE CASCADE' },
+  { id: 'dig', short: '18L DIG', label: '18L DIG', desc: 'DIG TO GLOWING FLOOR', hint: '18 CHEESE ROWS · FEWEST PIECES' },
 ]
 
 export interface TetrisState {
@@ -131,12 +161,21 @@ export interface TetrisState {
   score: number
   lines: number
   linesLeft: number
+  digLeft: number
+  digCleared: number
+  digFloorExposed: boolean
+  piecesPlaced: number
   level: number
   stage: number
   stageName: string
   best: number
   sprintBestMs: number
+  dailySprint: boolean
+  dailyDate: string
+  dailySprintBestMs: number
   ultraBest: number
+  digBestMs: number
+  digBestPieces: number
   elapsedMs: number
   remainingMs: number
   pps: number
@@ -147,6 +186,13 @@ export interface TetrisState {
   combo: number
   b2bCount: number
   danger: number
+  zoneEnabled: boolean
+  zoneCharge: number
+  zoneReady: boolean
+  zoneActive: boolean
+  zoneRemainingMs: number
+  zoneLines: number
+  zoneProgress: number
   newBest: boolean
   levelUpUntil: number
 }
@@ -159,6 +205,17 @@ interface Callout {
   until: number
 }
 
+interface MasteryTelemetry {
+  pps: string
+  tSpins: number
+  maxCombo: number
+  b2b: number
+  allClears: number
+  blooms: number
+  pieces: number
+  maxZoneLines: number
+}
+
 const props = withDefaults(defineProps<{ cellSize?: number }>(), { cellSize: 26 })
 
 const emit = defineEmits<{
@@ -167,6 +224,7 @@ const emit = defineEmits<{
   over: []
   exit: []
   beat: [clear: boolean, big?: boolean]
+  fireworks: [bursts: number]
   view: [position: { x: number, y: number }]
 }>()
 
@@ -179,7 +237,10 @@ const CLEAR_FLASH_MS = 280
 const IDLE_STEP_MS = 900
 const BEST_KEY = 'tetrisHighScore'
 const SPRINT_BEST_KEY = 'tetrisSprintBestMs'
+const SPRINT_DAILY_KEY = 'tetrisSprintDailyBest'
 const ULTRA_BEST_KEY = 'tetrisUltraBest'
+const DIG_BEST_MS_KEY = 'tetrisDigBestMs'
+const DIG_BEST_PIECES_KEY = 'tetrisDigBestPieces'
 
 const surfaceRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -189,38 +250,115 @@ const outcome = ref<GameOutcome>('none')
 const score = ref(0)
 const lines = ref(0)
 const linesLeft = ref(0)
+const digLeft = ref(DIG_TARGET_LINES)
+const digCleared = ref(0)
+const digFloorExposed = ref(false)
+const piecesPlaced = ref(0)
 const level = ref(1)
 const stageIdx = ref(0)
 const best = ref(0)
 const sprintBestMs = ref(0)
+const dailySprint = ref(false)
+const dailyDate = ref('')
+const dailySprintBestMs = ref(0)
 const ultraBest = ref(0)
+const digBestMs = ref(0)
+const digBestPieces = ref(0)
 const elapsedMs = ref(0)
 const remainingMs = ref(ULTRA_DURATION_MS)
 const pps = ref(0)
 const combo = ref(-1)
 const b2bCount = ref(0)
 const danger = ref(0)
+const zoneEnabled = ref(true)
+const zoneCharge = ref(0)
+const zoneReady = ref(false)
+const zoneActive = ref(false)
+const zoneRemainingMs = ref(0)
+const zoneLines = ref(0)
+const zoneProgress = ref(0)
 const newBest = ref(false)
+const overMode = ref<GameMode>('classic')
+const overDailySprint = ref(false)
+const overDailyDate = ref('')
+const overNewBest = ref(false)
 const levelUpUntil = ref(0)
 const nextPiece = ref<PieceType | null>(null)
 const nextQueueRef = ref<PieceType[]>([])
 const holdPieceRef = ref<PieceType | null>(null)
 const canHoldRef = ref(true)
 const callout = ref<Callout | null>(null)
-const runSummary = ref('')
+const mastery = ref<MasteryTelemetry>({
+  pps: '0.00',
+  tSpins: 0,
+  maxCombo: 0,
+  b2b: 0,
+  allClears: 0,
+  blooms: 0,
+  pieces: 0,
+  maxZoneLines: 0,
+})
 
 const activeModeMeta = computed(() => MODES.find(m => m.id === mode.value) ?? MODES[0]!)
 const currentStage = computed(() => stageAt(stageIdx.value))
+const dailyShort = computed(() => dailyDate.value ? dailyDate.value.slice(5) : '')
+const activeModeDesc = computed(() => {
+  if (mode.value === 'sprint' && dailySprint.value) {
+    return dailySprintBestMs.value > 0
+      ? `SHARED 7-BAG · PB ${formatClock(dailySprintBestMs.value, true)}`
+      : 'SHARED DAILY 7-BAG SEQUENCE'
+  }
+  return activeModeMeta.value.desc
+})
 
 /** This run's world rank, once the Hall of Fame has answered (Classic only). */
 const rank = computed(() => lastSubmission.value?.game === 'tetris' && lastSubmission.value.score === score.value ? lastSubmission.value : null)
 
 const scoreText = computed(() => String(score.value).padStart(6, '0'))
-const activeBestText = computed(() => String(mode.value === 'ultra' ? ultraBest.value : best.value).padStart(6, '0'))
+const overBestText = computed(() => String(overMode.value === 'ultra' ? ultraBest.value : best.value).padStart(6, '0'))
 const overTitle = computed(() => {
-  if (outcome.value === 'win') return '40L CLEAR!'
+  if (outcome.value === 'win') return overMode.value === 'dig' ? 'FLOOR CLEAR!' : '40L CLEAR!'
   if (outcome.value === 'timeup') return 'TIME UP!'
   return 'GAME OVER'
+})
+const overPrimaryLabel = computed(() => {
+  if (overMode.value === 'sprint') return outcome.value === 'win' ? 'TIME' : 'LINES'
+  if (overMode.value === 'dig') return outcome.value === 'win' ? 'TIME' : 'DIG'
+  return 'SCORE'
+})
+const overPrimaryValue = computed(() => {
+  if (overMode.value === 'sprint') {
+    return outcome.value === 'win' ? formatClock(elapsedMs.value, true) : `${lines.value}/${SPRINT_TARGET_LINES}`
+  }
+  if (overMode.value === 'dig') {
+    return outcome.value === 'win' ? formatClock(elapsedMs.value, true) : `${digCleared.value}/${DIG_TARGET_LINES}`
+  }
+  return scoreText.value
+})
+const overNewBestLabel = computed(() => (overMode.value === 'sprint' && overDailySprint.value) ? 'NEW DAILY PB!' : 'NEW BEST')
+const overBestLine = computed(() => {
+  if (overMode.value === 'sprint') {
+    const ms = overDailySprint.value ? dailySprintBestMs.value : sprintBestMs.value
+    return ms > 0 ? `${overDailySprint.value ? 'DAILY' : 'BEST'} ${formatClock(ms, true)}` : ''
+  }
+  if (overMode.value === 'dig') {
+    return digBestMs.value > 0 ? `BEST ${formatClock(digBestMs.value, true)}` : ''
+  }
+  return `BEST ${overBestText.value}`
+})
+const masteryHighlight = computed(() => {
+  if (overMode.value === 'dig') {
+    return digBestPieces.value > 0
+      ? `${mastery.value.pieces} PIECES · BEST ${digBestPieces.value}`
+      : `${mastery.value.pieces} PIECES`
+  }
+  if (mastery.value.maxZoneLines >= 4) {
+    return `ZONE PEAK ${mastery.value.maxZoneLines}L · ${zoneClearLabel(mastery.value.maxZoneLines)}`
+  }
+  if (overMode.value === 'sprint' && overDailySprint.value && overDailyDate.value) {
+    return `DAILY SEED · ${overDailyDate.value.slice(5)}`
+  }
+  return ''
 })
 
 // The board is a pixel stage (themes/base/pixel): each cell is a T×T
@@ -278,6 +416,7 @@ let bounceY = 0
 let bounceVel = 0
 let clearShake = 0
 let boardFlash: { color: string; a: number } | null = null
+let announcedDigFloor = false
 
 function formatClock(ms: number, centis = false): string {
   const clamped = Math.max(0, Math.floor(ms))
@@ -306,7 +445,7 @@ function emptyBoard(): (PieceType | null)[][] {
 
 function refreshStageFromEngine(announce = false): void {
   if (!engine) return
-  const nextIdx = stageIndexFor(engine.level, engine.mode, engine.lines, engine.elapsedMs)
+  const nextIdx = stageIndexFor(engine.level, engine.mode, engine.lines, engine.elapsedMs, engine.digCleared)
   if (nextIdx !== stageIdx.value) {
     stageIdx.value = nextIdx
     if (wellStage !== nextIdx) {
@@ -323,8 +462,8 @@ function refreshStageFromEngine(announce = false): void {
   }
   const d = engine.dangerLevel()
   danger.value = d
-  const energy = Math.min(1, Math.max(0, engine.combo * 0.16 + engine.b2bCount * 0.22 + d * 0.35))
-  tetrisAudio.setState({ stage: stageIdx.value, energy, danger: d })
+  const energy = Math.min(1, Math.max(0, (engine.zoneActive ? 0.5 : 0) + engine.combo * 0.16 + engine.b2bCount * 0.22 + d * 0.35))
+  tetrisAudio.setState({ stage: stageIdx.value, energy, danger: d, zone: engine.zoneActive })
 }
 
 function syncHud(): void {
@@ -332,6 +471,10 @@ function syncHud(): void {
   score.value = engine.score
   lines.value = engine.lines
   linesLeft.value = engine.linesLeft
+  digLeft.value = engine.digLeft
+  digCleared.value = engine.digCleared
+  digFloorExposed.value = engine.digFloorExposed
+  piecesPlaced.value = engine.stats.piecesPlaced
   level.value = engine.level
   elapsedMs.value = engine.elapsedMs
   remainingMs.value = engine.remainingMs
@@ -339,6 +482,13 @@ function syncHud(): void {
   combo.value = engine.combo
   b2bCount.value = engine.b2bCount
   outcome.value = engine.outcome
+  zoneEnabled.value = mode.value === 'classic' || mode.value === 'ultra'
+  zoneCharge.value = engine.zoneCharge
+  zoneReady.value = engine.zoneReady
+  zoneActive.value = engine.zoneActive
+  zoneRemainingMs.value = engine.zoneRemainingMs
+  zoneLines.value = engine.zoneLines
+  zoneProgress.value = engine.zoneProgress
   if (phase.value === 'idle') {
     nextPiece.value = null
     nextQueueRef.value = []
@@ -346,19 +496,35 @@ function syncHud(): void {
     canHoldRef.value = true
     stageIdx.value = 0
     danger.value = 0
+    digLeft.value = DIG_TARGET_LINES
+    digCleared.value = 0
+    digFloorExposed.value = false
+    zoneCharge.value = 0
+    zoneReady.value = false
+    zoneActive.value = false
+    zoneRemainingMs.value = 0
+    zoneLines.value = 0
+    zoneProgress.value = 0
   } else {
     nextPiece.value = engine.next
     nextQueueRef.value = engine.nextQueue(4)
     holdPieceRef.value = engine.hold
     canHoldRef.value = engine.canHold
     refreshStageFromEngine(phase.value === 'playing')
+    if (phase.value === 'playing' && mode.value === 'dig' && engine.digFloorExposed && !announcedDigFloor) {
+      announcedDigFloor = true
+      tetrisAudio.digFloor()
+      showCallout('GLOWING FLOOR!', 'FINAL 10 ROWS', 'gold', 1350)
+    }
   }
-  if (mode.value === 'classic' && engine.score > best.value) {
-    best.value = engine.score
-    newBest.value = true
-  } else if (mode.value === 'ultra' && engine.score > ultraBest.value) {
-    ultraBest.value = engine.score
-    newBest.value = true
+  if (phase.value === 'playing') {
+    if (engine.mode === 'classic' && engine.score > best.value) {
+      best.value = engine.score
+      newBest.value = true
+    } else if (engine.mode === 'ultra' && engine.score > ultraBest.value) {
+      ultraBest.value = engine.score
+      newBest.value = true
+    }
   }
   dirty = true
 }
@@ -372,12 +538,21 @@ function getState(): TetrisState {
     score: score.value,
     lines: lines.value,
     linesLeft: linesLeft.value,
+    digLeft: digLeft.value,
+    digCleared: digCleared.value,
+    digFloorExposed: digFloorExposed.value,
+    piecesPlaced: piecesPlaced.value,
     level: level.value,
     stage: stageIdx.value,
     stageName: st.name,
     best: best.value,
     sprintBestMs: sprintBestMs.value,
+    dailySprint: dailySprint.value,
+    dailyDate: dailyDate.value,
+    dailySprintBestMs: dailySprintBestMs.value,
     ultraBest: ultraBest.value,
+    digBestMs: digBestMs.value,
+    digBestPieces: digBestPieces.value,
     elapsedMs: elapsedMs.value,
     remainingMs: remainingMs.value,
     pps: pps.value,
@@ -388,6 +563,13 @@ function getState(): TetrisState {
     combo: combo.value,
     b2bCount: b2bCount.value,
     danger: danger.value,
+    zoneEnabled: zoneEnabled.value,
+    zoneCharge: zoneCharge.value,
+    zoneReady: zoneReady.value,
+    zoneActive: zoneActive.value,
+    zoneRemainingMs: zoneRemainingMs.value,
+    zoneLines: zoneLines.value,
+    zoneProgress: zoneProgress.value,
     newBest: newBest.value,
     levelUpUntil: levelUpUntil.value,
   }
@@ -406,7 +588,14 @@ function emitView(): void {
 function maybeEmit(): void {
   const s = getState()
   // Quantize fast timers for state emission so HUD stays crisp without thrashing every ms.
-  const key = JSON.stringify({ ...s, elapsedMs: Math.floor(s.elapsedMs / 100), remainingMs: Math.floor(s.remainingMs / 100), pps: Math.round(s.pps * 20) })
+  const key = JSON.stringify({
+    ...s,
+    elapsedMs: Math.floor(s.elapsedMs / 100),
+    remainingMs: Math.floor(s.remainingMs / 100),
+    zoneRemainingMs: Math.floor(s.zoneRemainingMs / 100),
+    zoneProgress: Math.round(s.zoneProgress * 50),
+    pps: Math.round(s.pps * 20),
+  })
   if (key !== lastEmitKey) {
     lastEmitKey = key
     emit('state', s)
@@ -417,32 +606,42 @@ function persistBests(): void {
   try {
     localStorage.setItem(BEST_KEY, String(best.value))
     if (sprintBestMs.value > 0) localStorage.setItem(SPRINT_BEST_KEY, String(Math.round(sprintBestMs.value)))
+    if (dailySprintBestMs.value > 0 && dailyDate.value) {
+      localStorage.setItem(SPRINT_DAILY_KEY, JSON.stringify({ date: dailyDate.value, ms: Math.round(dailySprintBestMs.value) }))
+    }
     if (ultraBest.value > 0) localStorage.setItem(ULTRA_BEST_KEY, String(ultraBest.value))
+    if (digBestMs.value > 0) localStorage.setItem(DIG_BEST_MS_KEY, String(Math.round(digBestMs.value)))
+    if (digBestPieces.value > 0) localStorage.setItem(DIG_BEST_PIECES_KEY, String(digBestPieces.value))
   } catch {
     // storage unavailable — ignore
   }
 }
 
-function buildRunSummary(): string {
-  if (!engine) return ''
-  const parts: string[] = []
-  if (mode.value === 'classic') parts.push(`L${String(engine.level).padStart(2, '0')}`, `${engine.lines}L`)
-  else if (mode.value === 'ultra') parts.push(`${engine.lines}L`, `${engine.pps.toFixed(1)} PPS`)
-  else parts.push(`${engine.pps.toFixed(2)} PPS`)
-  if (engine.stats.tSpins > 0) parts.push(`TS:${engine.stats.tSpins}`)
-  if (engine.stats.quads > 0) parts.push(`4L:${engine.stats.quads}`)
-  if (engine.stats.maxCombo >= 2) parts.push(`C:${engine.stats.maxCombo}×`)
-  return parts.slice(0, 3).join(' · ')
+function captureMastery(): void {
+  if (!engine) return
+  mastery.value = {
+    pps: engine.pps.toFixed(2),
+    tSpins: engine.stats.tSpins,
+    maxCombo: engine.stats.maxCombo,
+    b2b: engine.stats.b2bClears,
+    allClears: engine.stats.allClears,
+    blooms: engine.lines,
+    pieces: engine.stats.piecesPlaced,
+    maxZoneLines: engine.stats.maxZoneLines,
+  }
 }
 
 function announceClear(info: ClearInfo): void {
   const badges: string[] = []
+  if (info.zone) badges.push(`${info.count} LINES`)
   if (info.b2b) badges.push(info.b2bCount > 1 ? `B2B ×${info.b2bCount}` : 'BACK-TO-BACK')
   if (info.combo >= 1) badges.push(`${info.combo}× COMBO`)
   badges.push(`+${info.points}`)
   const sub = badges.join(' · ')
 
-  if (info.allClear) {
+  if (info.zone) {
+    showCallout(info.allClear ? `PERFECT ${info.label}!!` : `${info.label}!!`, sub, 'gold', 1900)
+  } else if (info.allClear) {
     showCallout('ALL CLEAR!!', `${info.label} · ${sub}`, 'gold', 1700)
   } else if (info.tSpin !== 'none') {
     showCallout(`${info.label}!`, sub, info.b2b ? 'gold' : 'pink', 1500)
@@ -450,7 +649,7 @@ function announceClear(info: ClearInfo): void {
     showCallout('TETRIS!', sub, 'gold', 1500)
   } else if (info.count === 3 || info.combo >= 2 || info.b2b) {
     const title = info.count === 3 ? 'TRIPLE!' : info.combo >= 2 ? `${info.combo}× COMBO!` : `${info.label}!`
-    showCallout(title, sub, info.count === 3 ? 'cyan' : 'cyan', 1200)
+    showCallout(title, sub, 'cyan', 1200)
   }
 }
 
@@ -462,6 +661,9 @@ function finishRun(runOutcome: GameOutcome): void {
   }
   phase.value = 'over'
   outcome.value = runOutcome
+  overMode.value = mode.value
+  overDailySprint.value = dailySprint.value
+  overDailyDate.value = engine?.seedKey ?? dailyDate.value
   softActive = false
   leftHeld = false
   rightHeld = false
@@ -469,26 +671,46 @@ function finishRun(runOutcome: GameOutcome): void {
   navigationLocked.value = false
   callout.value = null
 
-  if (mode.value === 'sprint' && runOutcome === 'win' && engine) {
+  if (engine && runOutcome === 'win') {
     const finishMs = Math.round(engine.elapsedMs)
-    if (sprintBestMs.value === 0 || finishMs < sprintBestMs.value) {
-      sprintBestMs.value = finishMs
-      newBest.value = true
+    if (overMode.value === 'sprint') {
+      if (overDailySprint.value) {
+        if (dailySprintBestMs.value === 0 || finishMs < dailySprintBestMs.value) {
+          dailySprintBestMs.value = finishMs
+          newBest.value = true
+        }
+      } else if (sprintBestMs.value === 0 || finishMs < sprintBestMs.value) {
+        sprintBestMs.value = finishMs
+        newBest.value = true
+      }
+    } else if (overMode.value === 'dig') {
+      if (digBestMs.value === 0 || finishMs < digBestMs.value) {
+        digBestMs.value = finishMs
+        newBest.value = true
+      }
+      if (engine.stats.piecesPlaced > 0 && (digBestPieces.value === 0 || engine.stats.piecesPlaced < digBestPieces.value)) {
+        digBestPieces.value = engine.stats.piecesPlaced
+      }
     }
   }
-  runSummary.value = buildRunSummary()
+  overNewBest.value = newBest.value
+  captureMastery()
   persistBests()
 
   // Keep Hall of Fame clean and honest: only Classic Marathon submits, and never 0.
-  if (mode.value === 'classic' && score.value > 0) {
+  if (overMode.value === 'classic' && score.value > 0) {
     submitScore('tetris', score.value)
   }
 
   syncHud()
   maybeEmit()
   tetrisAudio.stop()
-  if (runOutcome === 'win') tetrisAudio.victory()
-  else tetrisAudio.gameOver()
+  if (runOutcome === 'win') {
+    tetrisAudio.victory()
+    emit('fireworks', 8)
+  } else {
+    tetrisAudio.gameOver()
+  }
   emit('over')
 }
 
@@ -496,6 +718,37 @@ function handleEngineEvent(e: EngineEvent): void {
   if (!mounted) return
   if (e.type === 'rotate') {
     tetrisAudio.rotate(e.kickIndex, e.tSpin)
+    return
+  }
+  if (e.type === 'zoneReady') {
+    tetrisAudio.zoneReady()
+    showCallout('ZONE READY!', hint('PRESS E', 'TAP ZONE'), 'gold', 1350)
+    emit('beat', false, true)
+    syncHud()
+    return
+  }
+  if (e.type === 'zoneStart') {
+    tetrisAudio.zoneStart()
+    showCallout('NEON ZONE!', 'GRAVITY FROZEN · 6S', 'cyan', 1200)
+    emit('beat', true, true)
+    if (!reducedMotion) boardFlash = { color: '#3ff0ff', a: 0.24 }
+    syncHud()
+    return
+  }
+  if (e.type === 'zoneLine') {
+    tetrisAudio.zoneLine(e.total)
+    const tag = e.total >= 5 ? zoneClearLabel(e.total) : (e.tSpin !== 'none' ? 'T-SPIN BANKED' : 'ZONE STACK')
+    showCallout(`+${e.total}L ZONE`, tag, e.total >= 8 ? 'gold' : 'pink', 900)
+    emit('beat', false, true)
+    if (!reducedMotion && engine) {
+      const T = grid.value.T
+      addShockwave(shockwaves, [ROWS - e.total], T, '#3ff0ff', e.total >= 4)
+    }
+    syncHud()
+    return
+  }
+  if (e.type === 'zoneEnd') {
+    syncHud()
     return
   }
   if (e.type === 'lock') {
@@ -525,21 +778,36 @@ function handleEngineEvent(e: EngineEvent): void {
   }
   if (e.type === 'clear') {
     clearStarted = performance.now()
-    const big = e.count >= 4 || e.info.tSpin !== 'none' || e.info.allClear || e.info.b2b
+    const big = e.info.zone || e.count >= 4 || e.info.tSpin !== 'none' || e.info.allClear || e.info.b2b
     emit('beat', true, big)
+    if (e.info.zone) {
+      emit('fireworks', Math.min(12, Math.max(5, e.count + 2)))
+    } else if (e.info.allClear) {
+      emit('fireworks', 6)
+    }
     if (engine && !reducedMotion) {
       const T = grid.value.T
-      const waveCol = e.info.allClear || e.count >= 4 ? '#ffd23f' : e.info.tSpin !== 'none' ? '#ff4fb8' : '#2ff3ff'
-      addShockwave(shockwaves, engine.pendingClear, T, waveCol, big)
-      for (const r of engine.pendingClear) {
-        const colors = ['#ffffff', waveCol]
-        for (const v of engine.board[r] ?? []) if (v) colors.push(tones(v as PieceType).spark)
-        rowSparks(sparks, FRAME + r * T + T / 2, FRAME, COLS * T, colors, big ? 1.55 : 1)
+      const waveCol = e.info.zone || e.info.allClear || e.count >= 4
+        ? '#ffd23f'
+        : e.info.tSpin !== 'none' ? '#ff4fb8' : '#2ff3ff'
+      if (e.info.zone) {
+        engine.pendingClear.forEach((r, idx) => {
+          addShockwave(shockwaves, [r], T, PRISM_COLORS[idx % PRISM_COLORS.length]!, true)
+        })
+        prismSparks(sparks, engine.pendingClear, T, COLS)
+      } else {
+        addShockwave(shockwaves, engine.pendingClear, T, waveCol, big)
+        for (const r of engine.pendingClear) {
+          const colors = ['#ffffff', waveCol]
+          for (const v of engine.board[r] ?? []) if (v) colors.push(tones(v).spark)
+          rowSparks(sparks, FRAME + r * T + T / 2, FRAME, COLS * T, colors, big ? 1.55 : 1)
+        }
       }
-      clearShake = e.info.allClear ? 3 : big ? 2.2 : 0.8
-      if (big) boardFlash = { color: waveCol, a: e.info.allClear ? 0.32 : 0.2 }
+      clearShake = e.info.zone ? Math.min(4.2, 2 + e.count * 0.25) : e.info.allClear ? 3 : big ? 2.2 : 0.8
+      if (big) boardFlash = { color: waveCol, a: e.info.zone ? 0.36 : e.info.allClear ? 0.32 : 0.2 }
     }
-    tetrisAudio.clear(e.info)
+    if (e.info.zone) tetrisAudio.zoneDetonate(e.count, e.info.allClear)
+    else tetrisAudio.clear(e.info)
     announceClear(e.info)
     syncHud()
     if (!engine) return
@@ -614,11 +882,43 @@ function stepIdle(): void {
   if (idleCollides()) spawnIdlePiece()
 }
 
-function selectMode(nextMode: GameMode): void {
+function refreshDailyDate(): void {
+  const today = dailyDateKey()
+  if (today === dailyDate.value) return
+  dailyDate.value = today
+  dailySprintBestMs.value = 0
+  try {
+    const savedDaily = localStorage.getItem(SPRINT_DAILY_KEY)
+    if (savedDaily) {
+      const parsed = JSON.parse(savedDaily) as { date?: string; ms?: number }
+      if (parsed?.date === today && typeof parsed.ms === 'number' && parsed.ms > 0) {
+        dailySprintBestMs.value = parsed.ms
+      }
+    }
+  } catch {
+    // storage unavailable — ignore
+  }
+}
+
+function selectMode(nextMode: GameMode, e?: MouseEvent): void {
+  if (e && e.detail > 0) (e.currentTarget as HTMLElement | null)?.blur()
   if (phase.value === 'playing' || phase.value === 'paused') return
   if (mode.value === nextMode) return
   mode.value = nextMode
-  newBest.value = false
+  zoneEnabled.value = nextMode === 'classic' || nextMode === 'ultra'
+  if (nextMode === 'sprint') refreshDailyDate()
+  if (phase.value !== 'over') newBest.value = false
+  sound.unlock()
+  tetrisAudio.uiSelect()
+  maybeEmit()
+}
+
+function toggleDailySprint(e?: MouseEvent): void {
+  if (e && e.detail > 0) (e.currentTarget as HTMLElement | null)?.blur()
+  if (phase.value === 'playing' || phase.value === 'paused') return
+  refreshDailyDate()
+  dailySprint.value = !dailySprint.value
+  if (phase.value !== 'over') newBest.value = false
   sound.unlock()
   tetrisAudio.uiSelect()
   maybeEmit()
@@ -631,13 +931,15 @@ function start(): void {
     clearTimer = null
   }
   cancelGesture()
-  engine.reset(mode.value)
+  refreshDailyDate()
+  const seed = mode.value === 'sprint' && dailySprint.value ? dailyDate.value : null
+  engine.reset(mode.value, { seed })
   sparks.length = 0
   dropTrails.length = 0
   shockwaves.length = 0
   lockCells = []
   callout.value = null
-  runSummary.value = ''
+  announcedDigFloor = false
   bounceY = 0
   bounceVel = 0
   clearShake = 0
@@ -740,6 +1042,11 @@ function hold(): void {
   syncHud()
 }
 
+function activateZone(): void {
+  if (phase.value !== 'playing' || !engine) return
+  if (engine.activateZone()) syncHud()
+}
+
 function togglePause(): void {
   cancelGesture()
   if (phase.value === 'playing') {
@@ -768,11 +1075,12 @@ function exit(): void {
     clearTimer = null
   }
   persistBests()
-  if (engine) engine.reset(mode.value)
+  if (engine) engine.reset(mode.value, { seed: null })
   sparks.length = 0
   dropTrails.length = 0
   shockwaves.length = 0
   callout.value = null
+  announcedDigFloor = false
   buildIdle()
   phase.value = 'idle'
   outcome.value = 'none'
@@ -866,6 +1174,7 @@ function handleKeyDown(e: KeyboardEvent): void {
     if (code === 'Digit1') { selectMode('classic'); return }
     if (code === 'Digit2') { selectMode('sprint'); return }
     if (code === 'Digit3') { selectMode('ultra'); return }
+    if (code === 'Digit4') { selectMode('dig'); return }
     if (code === 'ArrowLeft') { e.preventDefault(); cycleMode(-1); return }
     if (code === 'ArrowRight') { e.preventDefault(); cycleMode(1); return }
     return
@@ -899,6 +1208,9 @@ function handleKeyDown(e: KeyboardEvent): void {
     case 'ShiftLeft':
     case 'ShiftRight':
       if (!e.repeat) hold()
+      break
+    case 'KeyE':
+      if (!e.repeat) activateZone()
       break
     case 'Space':
       e.preventDefault()
@@ -1023,36 +1335,84 @@ function draw(): void {
   const now = performance.now()
   const time = now / 1000
   const pal = stageAt(stageIdx.value).palette
+  const inZone = phase.value !== 'idle' && engine.zoneActive
 
-  // Stage-colored canopy above and roots below; danger adds a rose pulse at top rim.
-  stage.light(lw / 2, F, lw, pal.canopy, .45)
-  stage.light(lw / 2, lh - F, lw * .8, pal.root, .35)
-  if (phase.value === 'playing' && danger.value > 0.1) {
-    const pulse = reducedMotion ? 0.5 : 0.35 + 0.35 * Math.sin(time * 9)
-    stage.light(lw / 2, F, lw * 0.85, '#ff2fa0', danger.value * pulse)
+  // Stage-colored canopy above and roots below; Neon Zone shifts to prism glow; danger adds a rose pulse.
+  if (inZone) {
+    const zCol = PRISM_COLORS[Math.floor(time * 4) % 4]!
+    stage.light(lw / 2, F, lw, zCol, 0.78)
+    stage.light(lw / 2, lh - F, lw * 0.9, '#ffd23f', 0.65)
+  } else {
+    stage.light(lw / 2, F, lw, pal.canopy, .45)
+    stage.light(lw / 2, lh - F, lw * .8, pal.root, .35)
+    if (phase.value === 'playing' && danger.value > 0.1) {
+      const pulse = reducedMotion ? 0.5 : 0.35 + 0.35 * Math.sin(time * 9)
+      stage.light(lw / 2, F, lw * 0.85, '#ff2fa0', danger.value * pulse)
+    }
+  }
+
+  // Dig mode: glowing bedrock floor waiting beneath the 18 cheese rows.
+  if (mode.value === 'dig' && phase.value !== 'idle') {
+    const exposed = engine.digFloorExposed
+    const floorPulse = reducedMotion ? 0.8 : 0.68 + 0.32 * Math.sin(time * (exposed ? 6 : 2.5))
+    const floorCol = exposed ? '#ffd23f' : '#ff4fb8'
+    g.globalAlpha = exposed ? 0.95 : 0.45
+    g.fillStyle = floorCol
+    g.fillRect(F, F + ROWS * T - 1, COLS * T, 2)
+    if (exposed) {
+      g.fillStyle = '#3ff0ff'
+      g.fillRect(F, F + ROWS * T, COLS * T, 1)
+    }
+    g.globalAlpha = 1
+    stage.emit(F, F + ROWS * T - 1, COLS * T, 2)
+    stage.light(lw / 2, F + ROWS * T, lw * (exposed ? 0.95 : 0.65), floorCol, (exposed ? 0.82 : 0.38) * floorPulse)
   }
 
   // Hard-drop vertical light beams behind landed stack.
   if (!reducedMotion && dropTrails.length > 0) drawDropTrails(g, dropTrails)
 
   const put = (img: HTMLCanvasElement, c: number, r: number) => g.drawImage(img, F + c * T, F + r * T)
-  const board = phase.value === 'idle' ? idleBoard : engine.board as (PieceType | null)[][]
-  const linksAt = (c: number, r: number, type: PieceType) =>
+  const board = phase.value === 'idle' ? idleBoard : engine.board
+  const zoneStartRow = inZone ? ROWS - engine.zoneLines : ROWS
+  const linksAt = (c: number, r: number, type: CellType) =>
     (board[r - 1]?.[c] === type ? 1 : 0) | (board[r]?.[c + 1] === type ? 2 : 0) |
     (board[r + 1]?.[c] === type ? 4 : 0) | (board[r]?.[c - 1] === type ? 8 : 0)
   for (let r = 0; r < ROWS; r++) {
+    const isZoneRow = inZone && r >= zoneStartRow
     for (let c = 0; c < COLS; c++) {
       const v = board[r]?.[c]
       if (!v) continue
       put(tile(v, T, linksAt(c, r, v)), c, r)
       const x = F + (c + .5) * T, y = F + (r + .5) * T
-      const pulse = reducedMotion ? .5 : .35 + .25 * Math.sin(time * 2.2 - r * .5 + c * .7)
-      g.globalAlpha = pulse
-      g.fillStyle = tones(v).hi
-      g.fillRect(Math.floor(x), Math.floor(y), 1, 1)
-      g.globalAlpha = 1
-      stage.emit(Math.floor(x), Math.floor(y), 1, 1)
+      if (isZoneRow) {
+        // Banked Neon Zone prism rows shimmer with iridescent energy!
+        const pCol = PRISM_COLORS[(r + c + (reducedMotion ? 0 : Math.floor(time * 8))) % PRISM_COLORS.length]!
+        g.globalAlpha = reducedMotion ? 0.42 : 0.32 + 0.22 * Math.sin(time * 10 - r * 0.8 + c * 0.6)
+        g.fillStyle = pCol
+        g.fillRect(F + c * T + 1, F + r * T + 1, Math.max(1, T - 2), Math.max(1, T - 2))
+        g.globalAlpha = 1
+        stage.emit(F + c * T, F + r * T, T, T)
+      } else {
+        const pulse = reducedMotion ? .5 : .35 + .25 * Math.sin(time * 2.2 - r * .5 + c * .7)
+        g.globalAlpha = v === 'G' ? pulse * 0.65 : pulse
+        g.fillStyle = tones(v).hi
+        g.fillRect(Math.floor(x), Math.floor(y), 1, 1)
+        g.globalAlpha = 1
+        stage.emit(Math.floor(x), Math.floor(y), 1, 1)
+      }
     }
+    if (isZoneRow) {
+      stage.light(lw / 2, F + (r + 0.5) * T, lw * 0.7, PRISM_COLORS[r % 4]!, 0.48)
+    }
+  }
+
+  // Top-of-well Neon Zone countdown filament.
+  if (inZone) {
+    const barW = Math.max(1, Math.round(COLS * T * engine.zoneProgress))
+    const barCol = PRISM_COLORS[Math.floor(time * 6) % 3]!
+    g.fillStyle = barCol
+    g.fillRect(F, F, barW, 2)
+    stage.emit(F, F, barW, 2)
   }
 
   // On landing the light runs out through the newly rooted piece.
@@ -1073,15 +1433,17 @@ function draw(): void {
   } else {
     if (engine.pendingClear.length > 0) {
       const age = Math.min(1, (now - clearStarted) / CLEAR_FLASH_MS)
+      const bigCascade = engine.pendingClear.length >= 5
       for (const r of engine.pendingClear) for (let c = 0; c < COLS; c++) {
         const type = board[r]?.[c]
         if (!type) continue
         const x = F + c * T, y = F + r * T
         g.fillStyle = '#101923'
         g.fillRect(x, y, T, T)
-        bloom(g, x, y, T, tones(type).hi, Math.min(1, age * 2))
+        const col = bigCascade ? PRISM_COLORS[(r + c) % PRISM_COLORS.length]! : tones(type).hi
+        bloom(g, x, y, T, col, Math.min(1, age * 2))
         stage.emit(x + 1, y + 1, T - 2, T - 2)
-        stage.light(x + T / 2, y + T / 2, T * 2.2, '#ffd23f', .45)
+        stage.light(x + T / 2, y + T / 2, T * (bigCascade ? 2.8 : 2.2), bigCascade ? col : '#ffd23f', bigCascade ? .62 : .45)
       }
     }
     const a = engine.active
@@ -1223,12 +1585,23 @@ function syncHudLight(): void {
   score.value = engine.score
   lines.value = engine.lines
   linesLeft.value = engine.linesLeft
+  digLeft.value = engine.digLeft
+  digCleared.value = engine.digCleared
+  digFloorExposed.value = engine.digFloorExposed
+  piecesPlaced.value = engine.stats.piecesPlaced
   level.value = engine.level
   elapsedMs.value = engine.elapsedMs
   remainingMs.value = engine.remainingMs
   pps.value = engine.pps
   combo.value = engine.combo
   b2bCount.value = engine.b2bCount
+  zoneEnabled.value = mode.value === 'classic' || mode.value === 'ultra'
+  zoneCharge.value = engine.zoneCharge
+  zoneReady.value = engine.zoneReady
+  zoneActive.value = engine.zoneActive
+  zoneRemainingMs.value = engine.zoneRemainingMs
+  zoneLines.value = engine.zoneLines
+  zoneProgress.value = engine.zoneProgress
   if (phase.value !== 'idle') {
     nextPiece.value = engine.next
     nextQueueRef.value = engine.nextQueue(4)
@@ -1236,12 +1609,14 @@ function syncHudLight(): void {
     canHoldRef.value = engine.canHold
     refreshStageFromEngine(phase.value === 'playing')
   }
-  if (mode.value === 'classic' && engine.score > best.value) {
-    best.value = engine.score
-    newBest.value = true
-  } else if (mode.value === 'ultra' && engine.score > ultraBest.value) {
-    ultraBest.value = engine.score
-    newBest.value = true
+  if (phase.value === 'playing') {
+    if (engine.mode === 'classic' && engine.score > best.value) {
+      best.value = engine.score
+      newBest.value = true
+    } else if (engine.mode === 'ultra' && engine.score > ultraBest.value) {
+      ultraBest.value = engine.score
+      newBest.value = true
+    }
   }
 }
 
@@ -1269,9 +1644,14 @@ onMounted(() => {
     if (savedSprint) sprintBestMs.value = parseInt(savedSprint, 10) || 0
     const savedUltra = localStorage.getItem(ULTRA_BEST_KEY)
     if (savedUltra) ultraBest.value = parseInt(savedUltra, 10) || 0
+    const savedDigMs = localStorage.getItem(DIG_BEST_MS_KEY)
+    if (savedDigMs) digBestMs.value = parseInt(savedDigMs, 10) || 0
+    const savedDigPieces = localStorage.getItem(DIG_BEST_PIECES_KEY)
+    if (savedDigPieces) digBestPieces.value = parseInt(savedDigPieces, 10) || 0
   } catch {
     best.value = 0
   }
+  refreshDailyDate()
   if (!engine) engine = new TetrisEngine({ onEvent: handleEngineEvent })
   buildIdle()
   setupCanvas()
@@ -1321,12 +1701,14 @@ engine = new TetrisEngine({ onEvent: handleEngineEvent })
 defineExpose({
   start,
   selectMode,
+  toggleDailySprint,
   move,
   softDropStart,
   softDropStop,
   hardDrop,
   rotate,
   hold,
+  activateZone,
   togglePause,
   exit,
   getState,
@@ -1386,33 +1768,51 @@ defineExpose({
 }
 
 .tetris-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 4px; text-align: center; background: #0b061672; z-index: 5; }
-.tetris-overlay > .tetris-box { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(100%, 248px); }
+.tetris-overlay > .tetris-box { display: flex; flex-direction: column; align-items: center; gap: 7px; width: min(100%, 248px); max-height: 100%; overflow: hidden; }
+.tetris-overlay > .tetris-box.over-box { gap: 5px; padding: 8px 6px; }
 .tetris-box { max-width: 100%; box-sizing: border-box; padding: 10px 6px; background: rgba(11, 6, 22, .92); border: 2px solid var(--tetris-pink); box-shadow: inset 0 0 0 2px rgba(11, 6, 22, .92), inset 0 4px 0 0 rgba(47, 243, 255, .35), 4px 4px 0 #0b0616; clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 0 calc(100% - 2px), 0 2px); font: 16px/1.25 var(--font-pixel); -webkit-font-smoothing: none; color: #fff4ff; text-shadow: 2px 2px 0 #3a1a4a; }
 .tetris-gameover { font-size: 16px; color: var(--tetris-pink); text-shadow: 3px 3px 0 #0b0616, 0 0 16px #ff2fa080; }
-@media (min-width: 600px) and (min-height: 540px) { .tetris-gameover { font-size: 24px; } }
+@media (min-width: 600px) and (min-height: 540px) { .tetris-gameover { font-size: 24px; } .over-box .tetris-gameover { font-size: 16px; } }
 .tetris-gameover.is-win { color: var(--tetris-gold); text-shadow: 3px 3px 0 #0b0616, 0 0 16px #ffd23f80; }
 .tetris-gameover.is-time { color: var(--tetris-accent); text-shadow: 3px 3px 0 #0b0616, 0 0 16px #2ff3ff80; }
-.tetris-newbest { color: var(--tetris-gold); animation: tetris-blink 1.1s steps(1) infinite; }
-.tetris-rank { font-size: 8px; color: var(--tetris-pink, #ff2fa0); text-shadow: 1px 1px 0 #0b0616; }
+.over-score { display: flex; align-items: baseline; justify-content: center; gap: 6px; line-height: 1.1; }
+.over-score span { font-size: 8px; color: var(--tetris-text-muted); text-shadow: 1px 1px 0 #0b0616; }
+.over-score strong { font-size: 16px; font-weight: normal; color: #fff4ff; font-variant-numeric: tabular-nums; text-shadow: 2px 2px 0 #0b0616; }
+.over-best { font-size: 8px; line-height: 1.2; color: var(--tetris-text-muted); text-shadow: 1px 1px 0 #0b0616; font-variant-numeric: tabular-nums; }
+.over-highlight { font-size: 8px; line-height: 1.2; color: var(--tetris-gold); text-shadow: 1px 1px 0 #0b0616; }
+.tetris-newbest { font-size: 8px; line-height: 1.2; color: var(--tetris-gold); animation: tetris-blink 1.1s steps(1) infinite; text-shadow: 1px 1px 0 #0b0616; }
+.tetris-rank { font-size: 8px; line-height: 1.2; color: var(--tetris-pink, #ff2fa0); text-shadow: 1px 1px 0 #0b0616; }
 
-.mode-picker { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 3px; width: 100%; }
-.mode-btn { min-height: 28px; padding: 4px 2px; border: 2px solid #356b75; background: rgba(18, 12, 36, .95); color: var(--tetris-text-muted); font: 8px/1.2 var(--font-pixel); white-space: nowrap; text-shadow: 1px 1px 0 #0b0616; cursor: pointer; touch-action: manipulation; }
+.mastery-grid { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+.m-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px 1px; background: rgba(20, 11, 38, .9); border: 1px solid #356b75; }
+.m-cell span { font-size: 8px; line-height: 1; color: var(--tetris-text-muted); white-space: nowrap; text-shadow: 1px 1px 0 #0b0616; }
+.m-cell b { font-size: 8px; line-height: 1.1; font-weight: normal; color: var(--tetris-accent); white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: 1px 1px 0 #0b0616; }
+
+.mode-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; width: 100%; }
+.mode-btn { min-height: 24px; padding: 3px 2px; border: 2px solid #356b75; background: rgba(18, 12, 36, .95); color: var(--tetris-text-muted); font: 8px/1.2 var(--font-pixel); white-space: nowrap; text-shadow: 1px 1px 0 #0b0616; cursor: pointer; touch-action: manipulation; }
 .mode-btn.active { border-color: var(--tetris-accent); background: rgba(47, 243, 255, .18); color: var(--tetris-accent); box-shadow: inset 0 -2px 0 rgba(47, 243, 255, .45); }
 .mode-btn:focus-visible { outline: 2px solid var(--tetris-accent); outline-offset: 1px; }
-.mode-desc { font-size: 8px; color: var(--tetris-accent); text-shadow: 1px 1px 0 #0b0616; line-height: 1.4; }
-.overlay-stats { font-size: 8px; color: var(--tetris-text-muted); text-shadow: 1px 1px 0 #0b0616; line-height: 1.4; }
+.daily-toggle { width: 100%; min-height: 22px; padding: 3px 2px; border: 2px solid #356b75; background: rgba(18, 12, 36, .95); color: var(--tetris-text-muted); font: 8px/1.2 var(--font-pixel); white-space: nowrap; text-shadow: 1px 1px 0 #0b0616; cursor: pointer; touch-action: manipulation; }
+.daily-toggle.active { border-color: var(--tetris-gold); background: rgba(255, 210, 63, .16); color: var(--tetris-gold); }
+.daily-toggle:focus-visible { outline: 2px solid var(--tetris-gold); outline-offset: 1px; }
+.mode-desc { font-size: 8px; color: var(--tetris-accent); text-shadow: 1px 1px 0 #0b0616; line-height: 1.35; }
 
-.play-button { width: 100%; max-width: 100%; min-height: 44px; padding: 8px 4px; white-space: normal; line-height: 1.35; background: #ff2fa022; border: 2px solid var(--tetris-pink); border-radius: 0; color: var(--tetris-pink); font: 16px var(--font-pixel); text-shadow: 2px 2px 0 #0b0616; cursor: pointer; touch-action: manipulation; animation: tetris-blink 1.1s steps(1) infinite; }
+.play-button { width: 100%; max-width: 100%; min-height: 40px; padding: 7px 4px; white-space: normal; line-height: 1.3; background: #ff2fa022; border: 2px solid var(--tetris-pink); border-radius: 0; color: var(--tetris-pink); font: 16px var(--font-pixel); text-shadow: 2px 2px 0 #0b0616; cursor: pointer; touch-action: manipulation; animation: tetris-blink 1.1s steps(1) infinite; }
+.over-box .play-button { min-height: 40px; font-size: 8px; padding: 6px 4px; }
 .play-button:focus-visible { outline: 2px solid var(--tetris-accent); outline-offset: 2px; }
-.overlay-hint { font-size: 8px; color: var(--tetris-text-muted); text-shadow: 1px 1px 0 #0b0616; line-height: 1.5; }
+.overlay-hint { font-size: 8px; color: var(--tetris-text-muted); text-shadow: 1px 1px 0 #0b0616; line-height: 1.45; }
 @keyframes tetris-blink { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) {
   .play-button, .tetris-newbest, .tetris-callout { animation: none; }
 }
 @media (max-height: 480px) {
-  .tetris-overlay > .tetris-box { gap: 4px; padding: 6px 4px; }
+  .tetris-overlay > .tetris-box, .tetris-overlay > .tetris-box.over-box { gap: 3px; padding: 5px 4px; }
   .tetris-gameover { font-size: 16px; }
-  .play-button { min-height: 36px; font-size: 8px; padding: 6px 4px; }
-  .overlay-hint, .mode-desc, .overlay-stats { display: none; }
+  .over-score strong { font-size: 8px; }
+  .m-cell { padding: 2px 1px; gap: 1px; }
+  .mode-btn { min-height: 20px; padding: 2px; }
+  .daily-toggle { min-height: 18px; padding: 2px; }
+  .play-button, .over-box .play-button { min-height: 30px; font-size: 8px; padding: 4px; }
+  .overlay-hint, .mode-desc, .over-highlight { display: none; }
 }
 </style>

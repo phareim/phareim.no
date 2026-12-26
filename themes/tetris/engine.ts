@@ -1,17 +1,76 @@
-// Pure Russian Block Game engine: Guideline SRS, 7-bag, lock delay with move-reset cap,
-// T-Spin (Full & Mini), Back-to-Back, Combo, All-Clear, and Marathon / 40L Sprint / 2-Min Ultra.
-// No Vue, no DOM — fully deterministic given rng.
+// Pure Russian Block Game engine: Guideline SRS, 7-bag (with optional Daily
+// seeded PRNG), lock delay with move-reset cap, T-Spin (Full & Mini),
+// Back-to-Back, Combo, All-Clear, Neon Zone freeze-and-cascade, and four modes:
+// Classic Marathon, 40L Sprint, 2-Min Ultra, and 18L Dig / Cheese Survival.
+// No Vue, no DOM — fully deterministic given rng or seed.
 
 export type PieceType = 'I' | 'O' | 'T' | 'S' | 'Z' | 'J' | 'L'
-export type GameMode = 'classic' | 'sprint' | 'ultra'
+export type CellType = PieceType | 'G'
+export type GameMode = 'classic' | 'sprint' | 'ultra' | 'dig'
 export type TSpinKind = 'none' | 'mini' | 'full'
 export type GameOutcome = 'none' | 'topout' | 'win' | 'timeup' | 'quit'
 
 export const PIECE_TYPES: PieceType[] = ['I', 'O', 'T', 'S', 'Z', 'J', 'L']
 export const SPRINT_TARGET_LINES = 40
 export const ULTRA_DURATION_MS = 120_000
+export const DIG_TARGET_LINES = 18
+export const DIG_INITIAL_ROWS = 10
+export const ZONE_MAX_CHARGE = 100
+export const ZONE_DURATION_MS = 6000
 export const LOCK_DELAY_MS = 500
 export const MAX_LOCK_RESETS = 15
+
+/** UTC calendar date key (`YYYY-MM-DD`) used for the shared Daily 40L Sprint seed. */
+export function dailyDateKey(date: Date = new Date()): string {
+  const y = date.getUTCFullYear()
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0')
+  const d = String(date.getUTCDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+/** Deterministic 32-bit FNV-1a hash (always non-zero). */
+export function hashSeed(input: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i)
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+  return h === 0 ? 0x9e3779b9 : h
+}
+
+/** Deterministic Mulberry32 PRNG returning floats in [0, 1). */
+export function createSeededRng(seed: number | string): () => number {
+  let a = (typeof seed === 'string' ? hashSeed(seed) : seed) >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** Iconic multi-line cascade names for Neon Zone detonations. */
+export function zoneClearLabel(count: number): string {
+  if (count <= 0) return ''
+  const table: Record<number, string> = {
+    1: 'ZONE SINGLE',
+    2: 'ZONE DOUBLE',
+    3: 'ZONE TRIPLE',
+    4: 'ZONE TETRIS',
+    5: 'PENTRIS',
+    6: 'HEXTRIS',
+    7: 'HEPTRIS',
+    8: 'OCTRIS',
+    9: 'NONATRIS',
+    10: 'DECATRIS',
+    11: 'UNDECATRIS',
+    12: 'DODECATRIS',
+  }
+  if (table[count]) return table[count]!
+  if (count <= 15) return 'ULTIMATRIS'
+  if (count <= 17) return 'PERFECTRIS'
+  return 'ASTRALTRIS'
+}
 
 function rotateMatrixCW(m: number[][]): number[][] {
   const n = m.length
@@ -119,6 +178,7 @@ export interface ClearInfo {
   b2bCount: number
   combo: number
   allClear: boolean
+  zone: boolean
   points: number
   label: string
 }
@@ -137,6 +197,10 @@ export type EngineEvent =
   | { type: 'over', outcome: GameOutcome }
   | { type: 'score', score: number }
   | { type: 'rotate', kickIndex: number, tSpin: TSpinKind }
+  | { type: 'zoneReady' }
+  | { type: 'zoneStart', durationMs: number }
+  | { type: 'zoneLine', added: number, total: number, tSpin: TSpinKind }
+  | { type: 'zoneEnd', lines: number, label: string, points: number }
 
 export interface ActivePiece {
   type: PieceType
@@ -152,12 +216,16 @@ export interface RunStats {
   allClears: number
   maxCombo: number
   maxB2b: number
+  b2bClears: number
+  zoneActivations: number
+  maxZoneLines: number
 }
 
 export interface TetrisEngineOpts {
   cols?: number
   rows?: number
   mode?: GameMode
+  seed?: string | null
   onEvent?: (e: EngineEvent) => void
   rng?: () => number
 }
@@ -166,6 +234,7 @@ const CLEAR_SCORES = [0, 100, 300, 500, 800] as const
 const MINI_TSPIN_SCORES = [100, 200, 400, 400, 400] as const
 const FULL_TSPIN_SCORES = [400, 800, 1200, 1600, 1600] as const
 const ALL_CLEAR_BONUS = [0, 800, 1200, 1800, 2000] as const
+const ZONE_CLEAR_CHARGE = [0, 8, 16, 26, 40] as const
 
 // Smooth arcade-tuned Guideline gravity curve (ms per row), levels 1..20+.
 const GRAVITY_TABLE_MS = [
@@ -191,7 +260,8 @@ export class TetrisEngine {
   cols = 10
   rows = 20
   mode: GameMode = 'classic'
-  board: (PieceType | null)[][] = []
+  seedKey: string | null = null
+  board: (CellType | null)[][] = []
   active: ActivePiece | null = null
   hold: PieceType | null = null
   canHold = true
@@ -205,10 +275,30 @@ export class TetrisEngine {
   b2b = false
   b2bCount = 0
   elapsedMs = 0
-  stats: RunStats = { piecesPlaced: 0, tSpins: 0, quads: 0, allClears: 0, maxCombo: 0, maxB2b: 0 }
+  // Dig / Cheese Survival state
+  digTotal = 0
+  digCleared = 0
+  digQueued = 0
+  // Neon Zone state (enabled in Classic Marathon & 2-Min Ultra)
+  zoneCharge = 0
+  zoneActive = false
+  zoneRemainingMs = 0
+  zoneLines = 0
+  stats: RunStats = {
+    piecesPlaced: 0,
+    tSpins: 0,
+    quads: 0,
+    allClears: 0,
+    maxCombo: 0,
+    maxB2b: 0,
+    b2bClears: 0,
+    zoneActivations: 0,
+    maxZoneLines: 0,
+  }
 
   private queue: PieceType[] = []
   private bag: PieceType[] = []
+  private baseRng: () => number
   private rng: () => number
   private onEvent?: (e: EngineEvent) => void
   private fallTimer = 0
@@ -218,14 +308,19 @@ export class TetrisEngine {
   private lastAction: 'none' | 'move' | 'rotate' | 'drop' = 'none'
   private lastKickIndex = 0
   private pendingOutcome: GameOutcome = 'none'
+  private ultraClockMs = 0
+  private pendingDigFeed = 0
+  private lastGarbageHole = -1
+  private zoneSpins = 0
 
   constructor(opts: TetrisEngineOpts = {}) {
     if (opts.cols !== undefined) this.cols = opts.cols
     if (opts.rows !== undefined) this.rows = opts.rows
     if (opts.mode !== undefined) this.mode = opts.mode
     this.onEvent = opts.onEvent
-    this.rng = opts.rng || Math.random
-    this.reset(this.mode)
+    this.baseRng = opts.rng || Math.random
+    this.rng = this.baseRng
+    this.reset(this.mode, { seed: opts.seed ?? null })
   }
 
   /** First upcoming piece (compat getter for callers reading `engine.next`). */
@@ -251,9 +346,36 @@ export class TetrisEngine {
     return this.mode === 'sprint' ? Math.max(0, SPRINT_TARGET_LINES - this.lines) : 0
   }
 
-  /** Remaining time in ms in Ultra mode, or 0 in other modes. */
+  /** Remaining garbage lines to clear in Dig mode, or 0 in other modes. */
+  get digLeft(): number {
+    return this.mode === 'dig' ? Math.max(0, this.digTotal - this.digCleared) : 0
+  }
+
+  /** True once all underground garbage rows have surfaced and the glowing floor is right beneath row 19. */
+  get digFloorExposed(): boolean {
+    return this.mode === 'dig' && this.digQueued === 0
+  }
+
+  /** Remaining time in ms in Ultra mode (pauses during Neon Zone), or 0 in other modes. */
   get remainingMs(): number {
-    return this.mode === 'ultra' ? Math.max(0, ULTRA_DURATION_MS - this.elapsedMs) : 0
+    return this.mode === 'ultra' ? Math.max(0, ULTRA_DURATION_MS - this.ultraClockMs) : 0
+  }
+
+  /** Whether Neon Zone is available in the current mode (Marathon & Ultra). */
+  get zoneEnabled(): boolean {
+    return this.mode === 'classic' || this.mode === 'ultra'
+  }
+
+  /** True when Neon Zone is charged and ready to trigger. */
+  get zoneReady(): boolean {
+    return this.zoneEnabled && !this.zoneActive && this.zoneCharge >= ZONE_MAX_CHARGE
+  }
+
+  /** 0..1 meter fill: charge level when inactive, remaining time fraction when active. */
+  get zoneProgress(): number {
+    if (!this.zoneEnabled) return 0
+    if (this.zoneActive) return Math.max(0, Math.min(1, this.zoneRemainingMs / ZONE_DURATION_MS))
+    return Math.max(0, Math.min(1, this.zoneCharge / ZONE_MAX_CHARGE))
   }
 
   /** Pieces per second across the run so far. */
@@ -268,10 +390,10 @@ export class TetrisEngine {
     return Math.max(300, LOCK_DELAY_MS - (this.level - 15) * 40)
   }
 
-  /** 0..1 progress through lock delay when grounded, 0 when airborne. */
+  /** 0..1 progress through lock delay when grounded, 0 when airborne or in Neon Zone. */
   get lockProgress(): number {
     const a = this.active
-    if (!a || this.over || this.pendingClear.length > 0) return 0
+    if (!a || this.over || this.pendingClear.length > 0 || this.zoneActive) return 0
     if (!this.collides(a.type, a.rot, a.x, a.y + 1)) return 0
     return Math.min(1, Math.max(0, this.lockTimer / this.lockDelayMs()))
   }
@@ -288,8 +410,15 @@ export class TetrisEngine {
     return 0
   }
 
-  reset(mode: GameMode = this.mode): void {
+  reset(mode: GameMode = this.mode, opts?: { seed?: string | null }): void {
     this.mode = mode
+    if (opts && 'seed' in opts) {
+      this.seedKey = opts.seed ? opts.seed : null
+    } else if (mode !== 'sprint') {
+      this.seedKey = null
+    }
+    this.rng = this.seedKey ? createSeededRng(`tetris-daily:${this.seedKey}`) : this.baseRng
+
     this.board = []
     for (let r = 0; r < this.rows; r++) {
       this.board.push(this.emptyRow())
@@ -307,7 +436,28 @@ export class TetrisEngine {
     this.b2b = false
     this.b2bCount = 0
     this.elapsedMs = 0
-    this.stats = { piecesPlaced: 0, tSpins: 0, quads: 0, allClears: 0, maxCombo: 0, maxB2b: 0 }
+    this.ultraClockMs = 0
+    this.digTotal = 0
+    this.digCleared = 0
+    this.digQueued = 0
+    this.pendingDigFeed = 0
+    this.lastGarbageHole = -1
+    this.zoneCharge = 0
+    this.zoneActive = false
+    this.zoneRemainingMs = 0
+    this.zoneLines = 0
+    this.zoneSpins = 0
+    this.stats = {
+      piecesPlaced: 0,
+      tSpins: 0,
+      quads: 0,
+      allClears: 0,
+      maxCombo: 0,
+      maxB2b: 0,
+      b2bClears: 0,
+      zoneActivations: 0,
+      maxZoneLines: 0,
+    }
     this.queue = []
     this.bag = []
     this.fallTimer = 0
@@ -316,8 +466,130 @@ export class TetrisEngine {
     this.lowestY = -99
     this.lastAction = 'none'
     this.lastKickIndex = 0
+
+    if (this.mode === 'dig') {
+      this.initDigBoard()
+    }
     this.ensureQueue(7)
     this.spawnActive()
+  }
+
+  /** Activate Neon Zone when charged in Marathon or Ultra (freezes gravity for 6s). */
+  activateZone(): boolean {
+    if (!this.zoneEnabled || this.over || this.zoneActive) return false
+    if (this.zoneCharge < ZONE_MAX_CHARGE) return false
+    if (this.pendingClear.length > 0 || !this.active) return false
+    this.zoneActive = true
+    this.zoneCharge = 0
+    this.zoneRemainingMs = ZONE_DURATION_MS
+    this.zoneLines = 0
+    this.zoneSpins = 0
+    this.fallTimer = 0
+    this.lockTimer = 0
+    this.stats.zoneActivations += 1
+    this.emit({ type: 'zoneStart', durationMs: ZONE_DURATION_MS })
+    return true
+  }
+
+  /** Conclude Neon Zone and detonate all stacked Zone rows in a single cascade. */
+  endZone(): void {
+    if (!this.zoneActive) return
+    this.zoneActive = false
+    this.zoneRemainingMs = 0
+    this.fallTimer = 0
+    this.lockTimer = 0
+    const count = this.zoneLines
+    const spins = this.zoneSpins
+    this.zoneLines = 0
+    this.zoneSpins = 0
+
+    if (count <= 0) {
+      this.emit({ type: 'zoneEnd', lines: 0, label: '', points: 0 })
+      return
+    }
+
+    const clearedRows: number[] = []
+    for (let r = this.rows - count; r < this.rows; r++) clearedRows.push(r)
+    this.pendingClear = clearedRows
+
+    const difficult = count >= 4 || spins > 0
+    const wasB2b = this.b2b
+    let b2bTriggered = false
+    if (difficult) {
+      if (wasB2b) {
+        b2bTriggered = true
+        this.b2bCount += 1
+        this.stats.b2bClears += 1
+        if (this.b2bCount > this.stats.maxB2b) this.stats.maxB2b = this.b2bCount
+      } else {
+        this.b2b = true
+        this.b2bCount = 0
+      }
+    } else {
+      this.b2b = false
+      this.b2bCount = 0
+    }
+
+    if (count >= 4) this.stats.quads += 1
+    if (count > this.stats.maxZoneLines) this.stats.maxZoneLines = count
+
+    this.combo += 1
+    if (this.combo > this.stats.maxCombo) this.stats.maxCombo = this.combo
+
+    // Check All-Clear: every row above the Zone slab is empty.
+    let allClear = true
+    for (let r = 0; r < this.rows - count && allClear; r++) {
+      const row = this.board[r]
+      if (row && row.some(v => v !== null)) allClear = false
+    }
+    let allClearPoints = 0
+    if (allClear) {
+      this.stats.allClears += 1
+      allClearPoints = count >= 8 ? 4000 : (ALL_CLEAR_BONUS[Math.min(4, count)] ?? 2000)
+    }
+
+    const baseRaw = count <= 4
+      ? Math.round((CLEAR_SCORES[count] ?? 0) * 1.5)
+      : count * 350 + (count - 4) * 200
+    const baseWithB2b = b2bTriggered ? Math.round(baseRaw * 1.5) : baseRaw
+    const spinBonus = spins * 400
+    const comboBonus = this.combo >= 1 ? 50 * this.combo : 0
+    const gained = (baseWithB2b + spinBonus + comboBonus + allClearPoints) * this.level
+
+    this.score += gained
+    this.lines += count
+
+    const label = zoneClearLabel(count)
+    const info: ClearInfo = {
+      rows: clearedRows.slice(),
+      count,
+      tSpin: 'none',
+      b2b: b2bTriggered,
+      b2bCount: this.b2bCount,
+      combo: this.combo,
+      allClear,
+      zone: true,
+      points: gained,
+      label,
+    }
+
+    // Preserve any airborne active piece so the 7-bag sequence stays intact after collapse.
+    if (this.active) {
+      this.queue.unshift(this.active.type)
+      this.active = null
+    }
+
+    this.emit({ type: 'zoneEnd', lines: count, label, points: gained })
+    this.emit({ type: 'clear', rows: clearedRows.slice(), count, info })
+    this.emit({ type: 'score', score: this.score })
+
+    if (this.mode === 'classic' || this.mode === 'ultra') {
+      const nextLevel = Math.floor(this.lines / 10) + 1
+      if (nextLevel > this.level) {
+        this.level = nextLevel
+        this.emit({ type: 'levelup', level: this.level })
+      }
+    }
   }
 
   move(dx: -1 | 1): boolean {
@@ -409,14 +681,25 @@ export class TetrisEngine {
     if (this.over || dtMs <= 0) return
     if (this.pendingOutcome === 'none') {
       this.elapsedMs += dtMs
-      if (this.mode === 'ultra' && this.elapsedMs >= ULTRA_DURATION_MS) {
-        this.elapsedMs = ULTRA_DURATION_MS
-        if (this.pendingClear.length > 0) {
-          this.pendingOutcome = 'timeup'
-        } else {
-          this.finishWith('timeup')
+      if (this.zoneActive) {
+        this.zoneRemainingMs = Math.max(0, this.zoneRemainingMs - dtMs)
+        if (this.zoneRemainingMs <= 0) {
+          this.endZone()
         }
+        // Gravity, lock timer, and Ultra run countdown are frozen inside Neon Zone.
         return
+      }
+      if (this.mode === 'ultra') {
+        this.ultraClockMs += dtMs
+        if (this.ultraClockMs >= ULTRA_DURATION_MS) {
+          this.ultraClockMs = ULTRA_DURATION_MS
+          if (this.pendingClear.length > 0) {
+            this.pendingOutcome = 'timeup'
+          } else {
+            this.finishWith('timeup')
+          }
+          return
+        }
       }
     }
     if (!this.active || this.pendingClear.length > 0) return
@@ -476,14 +759,26 @@ export class TetrisEngine {
   finishClear(): void {
     if (this.pendingClear.length === 0) return
     const doomed = new Set(this.pendingClear)
-    const kept: (PieceType | null)[][] = []
+    const kept: (CellType | null)[][] = []
     for (let r = 0; r < this.rows; r++) {
       if (!doomed.has(r)) {
-        const row = this.board[r] as (PieceType | null)[]
+        const row = this.board[r] as (CellType | null)[]
         kept.push(row ? row.slice() : this.emptyRow())
       }
     }
     while (kept.length < this.rows) kept.unshift(this.emptyRow())
+
+    // Dig mode: feed underground staggered garbage rows from the bottom as you clear.
+    if (this.mode === 'dig' && this.pendingDigFeed > 0 && this.pendingOutcome === 'none') {
+      const feed = Math.min(this.pendingDigFeed, this.digQueued, this.pendingClear.length)
+      for (let i = 0; i < feed; i++) {
+        kept.shift()
+        kept.push(this.makeGarbageRow())
+        this.digQueued -= 1
+      }
+    }
+    this.pendingDigFeed = 0
+
     this.board = kept
     this.pendingClear = []
     if (this.pendingOutcome !== 'none') {
@@ -502,8 +797,13 @@ export class TetrisEngine {
   /** Cancel an active run cleanly into game over with outcome `'quit'`. */
   quit(): void {
     if (this.over) return
+    this.zoneActive = false
+    this.zoneRemainingMs = 0
+    this.zoneLines = 0
+    this.zoneSpins = 0
     this.pendingClear = []
     this.pendingOutcome = 'none'
+    this.pendingDigFeed = 0
     this.active = null
     this.finishWith('quit')
   }
@@ -533,10 +833,42 @@ export class TetrisEngine {
     return 'mini'
   }
 
-  private emptyRow(): (PieceType | null)[] {
-    const row: (PieceType | null)[] = []
+  private emptyRow(): (CellType | null)[] {
+    const row: (CellType | null)[] = []
     for (let c = 0; c < this.cols; c++) row.push(null)
     return row
+  }
+
+  private makeGarbageRow(): (CellType | null)[] {
+    let hole = Math.floor(this.rng() * this.cols)
+    if (this.cols > 1 && hole === this.lastGarbageHole) {
+      hole = (hole + 1 + Math.floor(this.rng() * (this.cols - 1))) % this.cols
+    }
+    this.lastGarbageHole = hole
+    const row: (CellType | null)[] = []
+    for (let c = 0; c < this.cols; c++) {
+      row.push(c === hole ? null : 'G')
+    }
+    return row
+  }
+
+  private initDigBoard(): void {
+    this.digTotal = DIG_TARGET_LINES
+    this.digCleared = 0
+    const initial = Math.min(DIG_INITIAL_ROWS, Math.max(1, this.rows - 4))
+    this.digQueued = Math.max(0, this.digTotal - initial)
+    for (let r = this.rows - initial; r < this.rows; r++) {
+      this.board[r] = this.makeGarbageRow()
+    }
+  }
+
+  private addZoneCharge(amount: number): void {
+    if (!this.zoneEnabled || this.zoneActive || amount <= 0) return
+    const wasReady = this.zoneCharge >= ZONE_MAX_CHARGE
+    this.zoneCharge = Math.min(ZONE_MAX_CHARGE, this.zoneCharge + amount)
+    if (!wasReady && this.zoneCharge >= ZONE_MAX_CHARGE) {
+      this.emit({ type: 'zoneReady' })
+    }
   }
 
   private ensureQueue(minLen: number): void {
@@ -578,6 +910,16 @@ export class TetrisEngine {
       if (!this.collides(type, 0, x, -1)) {
         y = -1
       } else {
+        // Topping out during Neon Zone detonates buffered Zone lines instead of killing you!
+        if (this.zoneActive) {
+          if (this.zoneLines > 0) {
+            this.queue.unshift(type)
+            this.active = null
+            this.endZone()
+            return
+          }
+          this.endZone()
+        }
         this.active = null
         this.finishWith('topout')
         return
@@ -605,7 +947,7 @@ export class TetrisEngine {
 
   private bumpLockDelay(): void {
     const a = this.active
-    if (!a) return
+    if (!a || this.zoneActive) return
     if (this.lockResets >= MAX_LOCK_RESETS) return
     if (this.lockTimer > 0 || this.collides(a.type, a.rot, a.x, a.y + 1)) {
       this.lockTimer = 0
@@ -624,7 +966,7 @@ export class TetrisEngine {
         const by = y + dy
         if (bx < 0 || bx >= this.cols || by >= this.rows) return true
         if (by < 0) continue
-        const brow = this.board[by] as (PieceType | null)[]
+        const brow = this.board[by] as (CellType | null)[]
         if (brow && brow[bx] !== null) return true
       }
     }
@@ -640,14 +982,74 @@ export class TetrisEngine {
     for (const cell of lockedCells) {
       if (cell.y >= 0) allAboveTop = false
       if (cell.y < 0 || cell.x < 0 || cell.x >= this.cols || cell.y >= this.rows) continue
-      const brow = this.board[cell.y] as (PieceType | null)[]
+      const brow = this.board[cell.y] as (CellType | null)[]
       if (brow) brow[cell.x] = a.type
     }
     this.stats.piecesPlaced += 1
 
+    // Inside Neon Zone, completed rows above the existing Zone slab are banked at the bottom!
+    if (this.zoneActive) {
+      const playableRows = this.rows - this.zoneLines
+      const full: number[] = []
+      for (let r = 0; r < playableRows; r++) {
+        const row = this.board[r] as (CellType | null)[]
+        if (row && row.every(v => v !== null)) full.push(r)
+      }
+
+      let lockBonus = 0
+      if (full.length === 0 && tSpin !== 'none') {
+        const base = tSpin === 'full' ? FULL_TSPIN_SCORES[0] : MINI_TSPIN_SCORES[0]
+        lockBonus = base * this.level
+        this.score += lockBonus
+        this.stats.tSpins += 1
+      }
+
+      this.emit({ type: 'lock', tSpin, points: lockBonus, hardDrop, dropDist, cells: lockedCells })
+      if (lockBonus > 0) this.emit({ type: 'score', score: this.score })
+
+      if (full.length > 0) {
+        const doomed = new Set(full)
+        const remaining: (CellType | null)[][] = []
+        const banked: (CellType | null)[][] = []
+        for (let r = 0; r < playableRows; r++) {
+          const row = (this.board[r] as (CellType | null)[]).slice()
+          if (doomed.has(r)) banked.push(row)
+          else remaining.push(row)
+        }
+        const existingZone = this.board.slice(playableRows)
+        this.board = [...remaining, ...banked, ...existingZone]
+        this.zoneLines += banked.length
+        if (tSpin !== 'none') {
+          this.stats.tSpins += 1
+          this.zoneSpins += 1
+        }
+        this.emit({ type: 'zoneLine', added: banked.length, total: this.zoneLines, tSpin })
+        if (this.zoneLines >= this.rows) {
+          this.active = null
+          this.endZone()
+          return
+        }
+      }
+
+      if (allAboveTop) {
+        this.active = null
+        if (this.zoneLines > 0) {
+          this.endZone()
+        } else {
+          this.endZone()
+          this.finishWith('topout')
+        }
+        return
+      }
+
+      this.canHold = true
+      this.spawnActive()
+      return
+    }
+
     const full: number[] = []
     for (let r = 0; r < this.rows; r++) {
-      const row = this.board[r] as (PieceType | null)[]
+      const row = this.board[r] as (CellType | null)[]
       if (row && row.every(v => v !== null)) full.push(r)
     }
 
@@ -660,6 +1062,7 @@ export class TetrisEngine {
         lockBonus = base * this.level
         this.score += lockBonus
         this.stats.tSpins += 1
+        this.addZoneCharge(tSpin === 'full' ? 20 : 14)
       }
     }
 
@@ -676,6 +1079,7 @@ export class TetrisEngine {
         if (wasB2b) {
           b2bTriggered = true
           this.b2bCount += 1
+          this.stats.b2bClears += 1
           if (this.b2bCount > this.stats.maxB2b) this.stats.maxB2b = this.b2bCount
         } else {
           this.b2b = true
@@ -713,9 +1117,27 @@ export class TetrisEngine {
         allClearPoints = count === 4 && b2bTriggered ? 3200 : (ALL_CLEAR_BONUS[count] ?? 2000)
       }
 
+      // Charge Neon Zone from stylish clears, combos, B2B and All-Clears.
+      let charge = tSpin === 'full' ? 40 : tSpin === 'mini' ? 28 : (ZONE_CLEAR_CHARGE[count] ?? 40)
+      if (b2bTriggered) charge += 15
+      if (this.combo >= 1) charge += 6 * this.combo
+      if (allClear) charge += 50
+      this.addZoneCharge(charge)
+
       const gained = (baseWithB2b + comboBonus + allClearPoints) * this.level
       this.score += gained
       this.lines += count
+
+      // Dig mode tracks garbage rows cleared (rows containing at least one 'G' cell).
+      if (this.mode === 'dig') {
+        let clearedGarbage = 0
+        for (const r of full) {
+          const row = this.board[r]
+          if (row && row.some(c => c === 'G')) clearedGarbage += 1
+        }
+        this.digCleared = Math.min(this.digTotal, this.digCleared + clearedGarbage)
+        this.pendingDigFeed = this.digCleared >= this.digTotal ? 0 : Math.min(this.digQueued, clearedGarbage)
+      }
 
       const info: ClearInfo = {
         rows: full.slice(),
@@ -725,6 +1147,7 @@ export class TetrisEngine {
         b2bCount: this.b2bCount,
         combo: this.combo,
         allClear,
+        zone: false,
         points: gained,
         label: clearLabel(count, tSpin),
       }
@@ -737,7 +1160,13 @@ export class TetrisEngine {
         return
       }
 
-      if (this.mode !== 'sprint') {
+      if (this.mode === 'dig' && this.digCleared >= this.digTotal) {
+        this.pendingOutcome = 'win'
+        this.active = null
+        return
+      }
+
+      if (this.mode !== 'sprint' && this.mode !== 'dig') {
         const nextLevel = Math.floor(this.lines / 10) + 1
         if (nextLevel > this.level) {
           this.level = nextLevel
