@@ -1,10 +1,9 @@
 /**
- * Invaders C — SYNTHWAVE HORIZON.
- * Outrun/synthwave 1984: the playfield floats above a perspective grid
- * floor (magenta #ff2fa0 on deep violet-black #0b0616) with a huge striped
- * sun (#ff6a3d -> #ffd23f) on the horizon and thin neon mountains.
- * Invaders glow magenta, the cannon/shot/bunkers/HUD glow cyan (#2ff3ff),
- * the UFO is gold. One scheme — no dark variant.
+ * Space Invaders — NEON COAST EDITION.
+ * Neon Shrine dusk over the town: deep violet-black sky (#0b0616), striped
+ * horizon sun (#ff6a3d -> #ffd23f), magenta/rose invaders (#ff2fa0), cyan
+ * player/bunkers/HUD (#2ff3ff), electric lime splitters (#b6ff4a), and gold
+ * saucers/fever overdrive (#ffd23f). One scheme — no dark variant.
  */
 
 :root {
@@ -24,12 +23,13 @@
 }
 
 .invaders-page {
-  min-height: 100vh;
+  height: 100vh;
+  height: var(--app-height, 100dvh);
   background: var(--invaders-bg);
   color: var(--invaders-text);
   font-family: var(--invaders-font);
   position: relative;
-  overflow-x: hidden;
+  overflow: hidden;
 
   /* The contract. All ten are read somewhere; add more only when a
      second theme needs the same token. */
