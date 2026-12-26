@@ -909,6 +909,15 @@ describe('Invasive: Round 2 — Daily Specimen mode', () => {
     assert.equal(g1.dailyCleared, true)
     assert.equal(g1.over, true)
     assert.equal(g1.layer, 1, 'Daily Specimen is a single-specimen dissection and must not advance to Layer 2')
+
+    // Returning to Invasion mode must restore the game's original baseRng (no Daily PRNG leak).
+    const baseRng = mulberry32(4242)
+    const g3 = createGame({ cols: 30, rows: 45, rng: baseRng })
+    startDaily(g3, '2026-12-26')
+    assert.notEqual(g3.rng, baseRng, 'Daily Specimen should run on its deterministic daily PRNG')
+    startRun(g3)
+    assert.equal(g3.mode, 'invasion')
+    assert.equal(g3.rng, baseRng, 'startRun must restore original baseRng after Daily Specimen')
   })
 })
 
@@ -968,5 +977,12 @@ describe('Invasive: the page', () => {
     assert.match(landing, /FIELD GUIDE/)
     assert.doesNotMatch(landing, /new Date\(/, 'Landing.vue must not call new Date() directly during SSR render')
     assert.match(readFileSync(new URL('../themes/leaderboard/games.ts', import.meta.url), 'utf8'), /id: 'invasive'/)
+
+    // Game.vue pause overlay & shake guards + responsive phone banner scaling/wrapping.
+    const gameVue = readFileSync(new URL('../themes/invasive/Game.vue', import.meta.url), 'utf8')
+    assert.match(gameVue, /function drawHud\([\s\S]{0,120}if \(paused\.value\) return/)
+    assert.match(gameVue, /\(reducedMotion \|\| paused\.value\) \? 0 : shake/)
+    assert.match(gameVue, /fitBigScale\(/)
+    assert.match(gameVue, /wrapText\(/)
   })
 })

@@ -18,7 +18,7 @@
  */
 import EscHold from '../base/EscHold.vue'
 import { createPixelStage, type PixelStage } from '../base/pixel/stage'
-import { bigTextWidth, drawBigText, drawText, mix, textWidth } from '../base/pixel/sprites'
+import { bigTextWidth, drawBigText, drawText, mix, textWidth, wrapText } from '../base/pixel/sprites'
 import { safeBottom } from '../base/safeBottom'
 import { parkRadio, unparkRadio, useSound } from '~/composables/useSound'
 import {
@@ -195,8 +195,18 @@ function syncBackdrop(force = false) {
 function startGame(overrideMode?: GameMode) {
   if (!game) return
   const runMode: GameMode = overrideMode ?? props.mode
-  if (runMode === 'daily') startDaily(game, props.dailyDateKey || undefined)
-  else startRun(game)
+  if (runMode === 'daily') {
+    const liveKey = osloDateKey()
+    const spec = startDaily(game, liveKey)
+    emit('dailyInfo', {
+      dateKey: spec.dateKey,
+      latinName: spec.latinName,
+      trait: spec.trait,
+      parCut: spec.parCut,
+    })
+  } else {
+    startRun(game)
+  }
   game.events.length = 0
   sparks = []
   chunks = []
@@ -1374,7 +1384,26 @@ function drawGlowing(g: CanvasRenderingContext2D, st: PixelStage, gm: Game, look
   void look
 }
 
+/** Picks the largest pixel-block scale `<= maxN` that fits inside `st.vw - 8` without clipping. */
+function fitBigScale(st: PixelStage, text: string, maxN: number): number {
+  let n = maxN
+  while (n > 1 && bigTextWidth(text, n) > st.vw - 8) n--
+  return n
+}
+
+/** Draws centered subtitle line(s), wrapping cleanly on narrow phone stages (vw ~ 120 px). */
+function drawCenteredLines(h: CanvasRenderingContext2D, st: PixelStage, text: string, y: number, color: string): number {
+  const lines = wrapText(text, Math.max(40, st.vw - 8))
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    const w = textWidth(line)
+    drawText(h, line, Math.max(1, Math.round((st.vw - w) / 2)), y + i * 9, color, INK)
+  }
+  return y + lines.length * 9
+}
+
 function drawHud(h: CanvasRenderingContext2D, st: PixelStage, gm: Game, look: Look) {
+  if (paused.value) return
   for (const p of popups) {
     const w = textWidth(p.text)
     const x = Math.max(1, Math.min(st.vw - w - 1, Math.round(p.x - w / 2)))
@@ -1385,48 +1414,47 @@ function drawHud(h: CanvasRenderingContext2D, st: PixelStage, gm: Game, look: Lo
   if (gm.demo) return
   // Live Surgical Precision Medal callouts (stacked cleanly in upper-mid sky).
   if (medalToasts.length) {
-    const baseY = Math.max(22, lay.y0 + gm.body * CELL + 4)
+    let curY = Math.max(22, lay.y0 + gm.body * CELL + 4)
     for (let idx = 0; idx < medalToasts.length; idx++) {
       const mt = medalToasts[idx]!
-      const y = baseY + idx * 16
       h.globalAlpha = Math.min(1, mt.life * 2)
-      const lw = textWidth(mt.label)
-      drawText(h, mt.label, Math.round((st.vw - lw) / 2), y, mt.color, INK)
-      const sw = textWidth(mt.sub)
-      drawText(h, mt.sub, Math.round((st.vw - sw) / 2), y + 7, WHITE, INK)
+      curY = drawCenteredLines(h, st, mt.label, curY, mt.color)
+      curY = drawCenteredLines(h, st, mt.sub, curY - 1, WHITE) + 2
     }
     h.globalAlpha = 1
   }
   const mid = Math.round(lay.y0 + (gm.rows * CELL) * 0.54)
+  const baseN = st.vw > 200 ? 3 : 2
   if (banner) {
-    const n = st.vw > 200 ? 3 : 2
+    const n = fitBigScale(st, banner.text, baseN)
     h.globalAlpha = Math.min(1, banner.life * 2)
-    drawBigText(h, banner.text, Math.round((st.vw - bigTextWidth(banner.text, n)) / 2), mid - 4 * n, n, banner.color, INK)
-    drawText(h, banner.sub, Math.round((st.vw - textWidth(banner.sub)) / 2), mid + 5 * n, WHITE, INK)
+    drawBigText(h, banner.text, Math.max(1, Math.round((st.vw - bigTextWidth(banner.text, n)) / 2)), mid - 4 * n, n, banner.color, INK)
+    drawCenteredLines(h, st, banner.sub, mid + 5 * n, WHITE)
     h.globalAlpha = 1
   } else if (gm.phase === 'descend' && gm.phaseT < 1.55) {
-    const n = st.vw > 200 ? 3 : 2
     if (gm.mode === 'daily' && gm.daily) {
       const title = 'SPECIMEN'
-      drawBigText(h, title, Math.round((st.vw - bigTextWidth(title, n)) / 2), mid - 5 * n, n, GOLD, INK)
-      const latin = gm.daily.latinName
-      drawText(h, latin, Math.round((st.vw - textWidth(latin)) / 2), mid + 4 * n, look.hi, INK)
-      const sub = `PAR CUT ${gm.daily.parCut} · ${gm.daily.trait}`
-      drawText(h, sub, Math.round((st.vw - textWidth(sub)) / 2), mid + 4 * n + 10, '#b9a8d9', INK)
+      const n = fitBigScale(st, title, baseN)
+      drawBigText(h, title, Math.max(1, Math.round((st.vw - bigTextWidth(title, n)) / 2)), mid - 5 * n, n, GOLD, INK)
+      let nextY = drawCenteredLines(h, st, gm.daily.latinName, mid + 4 * n, look.hi)
+      nextY = drawCenteredLines(h, st, `PAR CUT ${gm.daily.parCut}`, nextY + 1, GOLD)
+      drawCenteredLines(h, st, gm.daily.trait, nextY + 1, '#b9a8d9')
     } else {
       const title = gm.species.boss ? `APEX ${gm.layer}` : `LAYER ${gm.layer}`
-      drawBigText(h, title, Math.round((st.vw - bigTextWidth(title, n)) / 2), mid - 5 * n, n, look.hi, INK)
+      const n = fitBigScale(st, title, baseN)
+      drawBigText(h, title, Math.max(1, Math.round((st.vw - bigTextWidth(title, n)) / 2)), mid - 5 * n, n, look.hi, INK)
       const tier = Math.floor((gm.layer - 1) / 5)
       const baseName = gm.species.bossTitle ?? gm.species.name
       const name = tier > 0 && !gm.species.boss ? `${baseName} MK ${tier + 1}` : baseName
-      drawText(h, name, Math.round((st.vw - textWidth(name)) / 2), mid + 4 * n, look.mid, INK)
-      const eco = gm.species.ecology
-      drawText(h, eco, Math.round((st.vw - textWidth(eco)) / 2), mid + 4 * n + 10, '#b9a8d9', INK)
+      const nextY = drawCenteredLines(h, st, name, mid + 4 * n, look.mid)
+      drawCenteredLines(h, st, gm.species.ecology, nextY + 1, '#b9a8d9')
     }
   } else if (gm.phase === 'between') {
-    const n = st.vw > 200 ? 3 : 2
     const title = 'HEART DOWN'
-    if ((frameN >> 3) & 1 || gm.phaseT > 0.8) drawBigText(h, title, Math.round((st.vw - bigTextWidth(title, n)) / 2), mid - 4 * n, n, GOLD, INK)
+    const n = fitBigScale(st, title, baseN)
+    if ((frameN >> 3) & 1 || gm.phaseT > 0.8) {
+      drawBigText(h, title, Math.max(1, Math.round((st.vw - bigTextWidth(title, n)) / 2)), mid - 4 * n, n, GOLD, INK)
+    }
   } else if (gm.cannon.stun > 0 && (frameN >> 2) & 1) {
     const t = 'SNARED'
     const x = Math.max(1, Math.min(st.vw - textWidth(t) - 1, Math.round(lay.x0 + gm.cannon.x * CELL - textWidth(t) / 2)))
@@ -1468,7 +1496,7 @@ function draw() {
   for (const h of gm.houses) lit += h.lights
   const f = lit / Math.max(1, gm.houses.length * WINDOWS)
   const ambient = gm.over ? '#1c1638' : mix('#3a3064', gm.demo ? '#7468a8' : '#9486cc', f)
-  const m = reducedMotion ? 0 : shake * 2.5
+  const m = (reducedMotion || paused.value) ? 0 : shake * 2.5
   st.present({
     ambient,
     shakeX: m ? (Math.random() - 0.5) * m * 2 : 0,

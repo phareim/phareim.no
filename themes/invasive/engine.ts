@@ -471,6 +471,8 @@ export interface Game {
   /** A size asked for mid-run; taken at the next layer. */
   nextCols: number
   nextRows: number
+  /** Original RNG supplied to createGame; restored when returning from Daily Specimen to Invasion/Demo. */
+  baseRng: Rng
   rng: Rng
   kind: Uint8Array
   hp: Uint8Array
@@ -632,9 +634,11 @@ function awardMedal(g: Game, id: MedalId, x: number, y: number) {
 }
 
 export function createGame(o: GameOptions): Game {
+  const baseRng = o.rng ?? Math.random
   const g = {
     nextCols: o.cols, nextRows: o.rows,
-    rng: o.rng ?? Math.random,
+    baseRng,
+    rng: baseRng,
     dying: [], tips: [], hearts: [], houses: [],
     cannon: { x: o.cols / 2, stun: 0, grace: 0 },
     bolts: [], spores: [], motes: [],
@@ -706,7 +710,7 @@ function reset(g: Game, demo: boolean, mode: GameMode = 'invasion', daily: Daily
   g.houses = []
   g.cannon.stun = 0
   g.cannon.grace = 0
-  if (daily) g.rng = mulberry32(daily.seed)
+  g.rng = daily ? mulberry32(daily.seed) : g.baseRng
   buildLayer(g)
   g.cannon.x = g.cols / 2
 }
