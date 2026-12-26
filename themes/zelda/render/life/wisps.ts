@@ -82,8 +82,8 @@ const wisps: Critter = {
         ctx.add(wisps, `wisps_${fr}`, wx, wy, lift, false, edge)
         const flick = ctx.reduced ? 0 : 0.1 * Math.sin(clock * 11) + 0.06 * Math.sin(clock * 23)
         ctx.glow(wx, wy - lift / 16 - 0.35, 1.8, '#4ff7d0', Math.max(0, (0.5 + flick) * edge))
-        // Reflection: three faded pixels in the water below.
-        ctx.draw(wx, wy, -3, (g, px, py) => {
+        // Reflection: three faded pixels in the water below. (Its foot is under it, or the paper view sinks it.)
+        ctx.draw(wx, wy + 6 / 16, 3, (g, px, py) => {
           g.fillStyle = '#7ffbe0'
           g.globalAlpha = 0.35 * edge
           g.fillRect(px - 1, py, 3, 1)

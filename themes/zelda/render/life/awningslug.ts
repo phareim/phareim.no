@@ -61,7 +61,8 @@ const slug: Critter = {
         }
         const now = where(time)
         const cx = x + 0.5 + now.px / 16
-        const cy = y + 0.97
+        // (Before the wall, not in it: a view that builds the house hides what stands inside.)
+        const cy = y + 1.18
         const pose = !ctx.reduced && now.since < 0.16 ? 'Blink' : Math.floor(time / 0.25) % 2 === 0 || ctx.reduced ? 'Long' : 'Hump'
         // Garland: where the slug was 180, 360 and 540 ms ago, oldest in rose.
         if (!ctx.reduced) {
