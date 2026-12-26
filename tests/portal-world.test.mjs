@@ -42,21 +42,21 @@ const LIBRARY_LINKS = {
   dyrewow: 'https://dyrewow.phareim.no/?from=phareim',
   draw: 'https://draw.phareim.no/?from=phareim',
 }
-/** Night Market's second arcade hall ("ARCADE II", 2026-12-26): eleven live games on their own addresses. */
+/** Night Market's second arcade hall ("ARCADE II", 2026-12-26): eleven live games on their own addresses, all framed. */
 const NIGHT_ARCADE_LINKS = {
-  vestland: 'https://vestland.phareim.no',
+  vestland: 'https://vestland.phareim.no/?from=phareim',
   metroid: 'https://metroid.phareim.no/?from=phareim',
-  c64: 'https://c64.phareim.no',
-  drive: 'https://drive.phareim.no',
-  war: 'https://war.phareim.no',
-  fantasy: 'https://fantasy.phareim.no',
-  legacy: 'https://legacy.phareim.no',
-  carmen3d: 'https://carmen.phareim.no',
-  ganymede: 'https://ganymede.phareim.no',
-  terraform: 'https://terraform.phareim.no',
-  blue: 'https://blue.phareim.no',
+  c64: 'https://c64.phareim.no/?from=phareim',
+  drive: 'https://drive.phareim.no/?from=phareim',
+  war: 'https://war.phareim.no/?from=phareim',
+  fantasy: 'https://fantasy.phareim.no/?from=phareim',
+  legacy: 'https://legacy.phareim.no/?from=phareim',
+  carmen3d: 'https://carmen.phareim.no/?from=phareim',
+  ganymede: 'https://ganymede.phareim.no/?from=phareim',
+  terraform: 'https://terraform.phareim.no/?from=phareim',
+  blue: 'https://blue.phareim.no/?from=phareim',
 }
-const FRAMED_LINKS = { ...LINK_CABINETS, ...LIBRARY_LINKS, metroid: NIGHT_ARCADE_LINKS.metroid }
+const FRAMED_LINKS = { ...LINK_CABINETS, ...LIBRARY_LINKS, ...NIGHT_ARCADE_LINKS }
 const AWAY = LINK_CABINETS
 const ARCADE_ARTS = [...GAMES, 'adventure', 'pizzarescue', 'nova', 'horizon', 'etene']
 const EXPECTED = {
@@ -425,7 +425,7 @@ describe('portal world', () => {
     assert.deepEqual([back.map.id, Math.floor(back.hero.x), Math.floor(back.hero.y), back.hero.dir], ['arcade', spot.x, spot.y + 1, 'up'])
   })
 
-  it('frames the twelve exits (eight cabinets + four library stations) that leave the site when installed, by exit id, at the exit\'s own address', () => {
+  it('frames the twenty-two exits (eighteen cabinets + four library stations) that leave the site when installed, by exit id, at the exit\'s own address', () => {
     // docs/games/frame.md: `/?frame=<id>` shows the game inside the page. The table and the town must agree.
     assert.deepEqual(Object.keys(P.FRAMED_GAMES).sort(), Object.keys(FRAMED_LINKS).sort())
     for (const [id, url] of Object.entries(FRAMED_LINKS)) {
@@ -1168,9 +1168,11 @@ describe('the Night Market arcade', () => {
       const back = P.createGame(P.worldStartingAt('nightarcade', c.id), { seed: 1 })
       assert.deepEqual([back.map.id, Math.floor(back.hero.x), Math.floor(back.hero.y), back.hero.dir], ['nightarcade', c.x, c.y + 1, 'up'])
     }
-    // Ultra Møtråid carries ?from=phareim and is registered in FRAMED_GAMES.
-    assert.match(NIGHT_ARCADE_LINKS.metroid, /[?&]from=phareim(&|$)/)
-    assert.equal(P.framedGame('metroid')?.url, NIGHT_ARCADE_LINKS.metroid)
+    // All eleven Night Market Arcade II cabinets carry ?from=phareim and are registered in FRAMED_GAMES.
+    for (const [id, url] of Object.entries(NIGHT_ARCADE_LINKS)) {
+      assert.match(url, /[?&]from=phareim(&|$)/, `${id} missing ?from=phareim`)
+      assert.equal(P.framedGame(id)?.url, url, `${id} missing or mismatched in FRAMED_GAMES`)
+    }
     // Walk inside from Night Market, talk to Keeper Miko across the counter, and walk back outside.
     const g = session(W, true, { at: { map: 'overworld', entry: 'market' } })
     goToMap(g, 'nightarcade')
