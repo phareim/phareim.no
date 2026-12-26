@@ -12,21 +12,22 @@
  * (countdown, the run, TIME UP or GOAL) and `over` (the landing shows the
  * result; the car cruises on).
  *
- * Keys: ← → / A D steer, ↑ / W / Space gas, ↓ / S brake, M radio, P or an
- * Esc tap pause, a 3 s Esc hold quits. Touch: the car accelerates by
- * itself, drag anywhere to steer (analog, relative to where the finger went
- * down), a second finger brakes, tap the radio readout to change track.
+ * Keys: ← → / A D steer, ↑ / W / Space gas, ↓ / S brake, Shift / X / E turbo
+ * overdrive, M radio, P or an Esc tap pause, a 3 s Esc hold quits. Touch: the
+ * car accelerates by itself, drag anywhere to steer (analog, relative to where
+ * the finger went down), tap BOOST when charged, a second finger brakes, tap
+ * the radio readout to change track.
  */
 import EscHold from '../base/EscHold.vue'
 import { safeBottom } from '../base/safeBottom'
 import {
-  createGame, stepGame, autopilot, totalScore, stageDef, MAX_SPEED,
+  createGame, stepGame, autopilot, totalScore, stageDef, stageWeather, MAX_SPEED, TURBO_MIN,
   type OutrunState, type OutrunEvent, type OutrunInput, type OutrunResult,
 } from './engine'
 import { createRenderer, type Message, type OutrunRenderer, type FrameUI } from './renderer'
 import { loadArt } from './art'
 import { createBanter, cueBanter, stepBanter, spokenLine, type Cue } from './banter'
-import { CREAM, GOLD, RED } from './color'
+import { CREAM, GOLD, ORANGE, RED, TEAL } from './color'
 import { createAudio, TRACK_NAMES, type OutrunAudio } from './audio'
 import { STATION_NAMES } from '~/themes/radio/catalog'
 
@@ -52,9 +53,12 @@ let messages: Message[] = []
 let shake = 0
 /** What Nova and Rex say on this run; a new one for every run. */
 let banter = createBanter(seed())
-/** Seconds at full speed (the two of them notice), and whether the last seconds have been spoken to. */
+/** Seconds at full speed (the two of them notice), weather banter latch, storm lightning timer. */
 let fastT = 0
 let lowCued = false
+let weatherCuedCol = -1
+let lightning = 0
+let nextBolt = 4
 let radioIndex = 0
 /** Select-screen memory (local 0–2 + OFF); the music itself is global. */
 const radio = useRadio()
@@ -76,6 +80,8 @@ let steerStartY = 0
 let steerStartT = 0
 let steerValue = 0
 let brakeId: number | null = null
+/** Pulse timer when a touch player taps the BOOST pad. */
+let touchBoostT = 0
 
 function seed() {
   return (Math.random() * 1e9) | 0
@@ -100,6 +106,12 @@ function say(text: string, color: string, life = 1.6, sub?: string, big = false)
   if (messages.length > 3) messages.shift()
 }
 
+// React to global radio station switches while driving (M key or widget or canvas tap).
+watch(() => radio.station.value, (next, prev) => {
+  if (phase !== 'play' || state.status !== 'run' || next === prev) return
+  talk(next < radio.outrunOffset ? 'radio-space' : 'radio')
+})
+
 // ------------------------------------------------------------- the loop
 
 function frame(nowMs: number) {
@@ -110,6 +122,21 @@ function frame(nowMs: number) {
   last = now
   if (paused.value) return
 
+  if (touchBoostT > 0) touchBoostT = Math.max(0, touchBoostT - dt)
+  if (lightning > 0) lightning = Math.max(0, lightning - dt * 5.5)
+
+  const curWeather = stageWeather(state.col, state.node)
+  if (curWeather === 'storm' && !state.inTunnel && !reduced && phase === 'play') {
+    nextBolt -= dt
+    if (nextBolt <= 0) {
+      lightning = 1
+      nextBolt = 5.5 + Math.random() * 6.5
+      audio?.play('thunder')
+    }
+  } else {
+    nextBolt = Math.min(nextBolt, 3.5)
+  }
+
   if (phase === 'attract' || phase === 'radio') {
     stepGame(state, dt, autopilot(state), true)
     if (phase === 'radio') {
@@ -119,12 +146,17 @@ function frame(nowMs: number) {
   } else if (phase === 'play' || phase === 'over') {
     handleEvents(stepGame(state, dt, readInput(), false))
     tickRun(dt)
+    const rainLevel = curWeather === 'storm' ? 1 : curWeather === 'rain' ? 0.65 : 0
     audio?.updateEngine({
       rpm: state.rpm,
       throttle: state.throttle,
       speed: state.speed / MAX_SPEED,
       gear: state.gear,
       skid: state.skid,
+      drift: Math.abs(state.drift),
+      draft: state.draft,
+      boost: state.boostT > 0 ? Math.min(1, state.boostT) : 0,
+      rain: rainLevel,
       offroad: state.offroad,
       running: phase === 'play' || state.status === 'goal',
       tunnel: state.inTunnel,
@@ -153,6 +185,8 @@ function frame(nowMs: number) {
     radioTimer,
     shake,
     paused: paused.value,
+    touchSteer: touchMode && phase === 'play' ? { active: steerId !== null, value: steerValue } : undefined,
+    lightning,
   }
   const t0 = performance.now()
   renderer.draw(state, ui)
@@ -183,7 +217,7 @@ function exposeDevHook() {
   }
 }
 
-/** Run-level timers: the gas nudge after GO, and the hand-over after TIME UP or the goal. */
+/** Run-level timers: the gas nudge after GO, weather banter, and the hand-over after TIME UP or the goal. */
 function tickRun(dt: number) {
   if (sinceGo >= 0 && phase === 'play') {
     sinceGo += dt
@@ -200,6 +234,14 @@ function tickRun(dt: number) {
       fastT = -30
     }
   } else if (fastT > 0) fastT = 0
+  // Weather remark after settling into a dramatic weather stage.
+  if (phase === 'play' && state.status === 'run' && state.stageT > 8 && weatherCuedCol !== state.col) {
+    const w = stageWeather(state.col, state.node)
+    if (w !== 'clear') {
+      weatherCuedCol = state.col
+      talk('weather')
+    }
+  }
   if (phase === 'play' && ended) {
     endT += dt
     const done = state.status === 'goal' ? endT > GOAL_HOLD : (endT > 1.2 && state.speed < MAX_SPEED * 0.02) || endT > 4
@@ -215,7 +257,8 @@ function readInput(): OutrunInput {
   const brake = !!(keys.ArrowDown || keys.KeyS) || brakeId !== null
   // Touch drives with the throttle open; keys need ↑.
   const gas = touchMode ? !brake : !!(keys.ArrowUp || keys.KeyW || keys.Space)
-  return { steer: Math.max(-1, Math.min(1, steer)), gas, brake }
+  const boost = !!(keys.ShiftLeft || keys.ShiftRight || keys.KeyX || keys.KeyE) || touchBoostT > 0
+  return { steer: Math.max(-1, Math.min(1, steer)), gas, brake, boost }
 }
 
 /** Hand the two of them something to talk about (banter.ts decides whether they do). */
@@ -244,9 +287,53 @@ function handleEvents(events: OutrunEvent[]) {
         if (e.kind === 'tumble') say('WIPEOUT', RED, 1.8)
         break
       case 'close':
-        say(e.chain > 1 ? `CLOSE ×${e.chain} +${e.points}` : `CLOSE +${e.points}`, GOLD, 1.1)
+        say(
+          e.chain >= 8 ? `MAX CHAIN ×8 +${e.points}` : e.chain > 1 ? `CLOSE ×${e.chain} +${e.points}` : `CLOSE +${e.points}`,
+          e.chain >= 4 ? TEAL : GOLD,
+          1.15,
+        )
         audio?.play('close', e.chain)
         talk(e.chain >= 4 ? 'chain' : 'close')
+        break
+      case 'drift-boost':
+        say(e.level === 2 ? `SUPER DRIFT +${e.points}` : `DRIFT BOOST +${e.points}`, e.level === 2 ? TEAL : ORANGE, 1.35)
+        audio?.play('drift', e.level)
+        renderer?.sparksAtCar(e.level === 2 ? 18 : 10, e.level === 2 ? TEAL : GOLD)
+        renderer?.backfire()
+        talk('drift')
+        break
+      case 'slingshot':
+        say(`SLINGSHOT! +${e.points}`, GOLD, 1.35)
+        audio?.play('slingshot')
+        renderer?.sparksAtCar(14, GOLD)
+        renderer?.backfire()
+        talk('draft')
+        break
+      case 'turbo':
+        if (e.on) {
+          say('TURBO OVERDRIVE!', TEAL, 1.5)
+          shake = Math.max(shake, 0.32)
+          audio?.play('turbo')
+          renderer?.sparksAtCar(22, TEAL)
+          renderer?.backfire()
+          talk('turbo')
+        }
+        break
+      case 'rival-near':
+        say('RIVAL AHEAD', RED, 2.2, e.rival.name)
+        audio?.play('rival')
+        talk('rival')
+        break
+      case 'rival-beat':
+        say('RIVAL BEATEN!', GOLD, 2.4, `${e.rival.name} +${e.points}`)
+        audio?.play('rival-win')
+        renderer?.sparksAtCar(20, GOLD)
+        talk('rival-win')
+        break
+      case 'landmark':
+        say(e.landmark.name, CREAM, 2.1, `SCENIC BONUS +${e.points}`)
+        audio?.play('landmark')
+        talk('landmark')
         break
       case 'pass':
         audio?.pass(e.dx, state.speed / MAX_SPEED)
@@ -284,7 +371,6 @@ function handleEvents(events: OutrunEvent[]) {
         say('TIME UP', RED, 3.5, undefined, true)
         audio?.play('timeup')
         talk('timeup')
-        // The shared radio keeps playing — no music lives on the local ctx.
         ended = true
         endT = 0
         break
@@ -317,7 +403,6 @@ function toRadio() {
   }
   messages = []
   setPhase('radio')
-  // Preview the highlighted choice on the shared radio (OFF previews nothing).
   if (radioIndex >= 0) radio.playOriginStation('outrun', radioIndex)
 }
 
@@ -328,16 +413,17 @@ function beginRun() {
   banter = createBanter(seed())
   fastT = 0
   lowCued = false
+  weatherCuedCol = -1
+  lightning = 0
+  nextBolt = 4
   renderer?.resetCamera()
   messages = []
   ended = false
   endT = 0
   sinceGo = -1
   paused.value = false
-  // A press on the title whose lifting never came (a right click's menu takes it) must not hold the wheel.
   clearInput()
   setPhase('play')
-  // OFF starts muted; anything else joins the shared radio at full band.
   if (radioIndex < 0) {
     if (!radio.muted.value) radio.toggleMute()
   } else {
@@ -349,7 +435,6 @@ function beginRun() {
 }
 
 function cycleRadio() {
-  // The canvas tap cycles the global dial (mute lives in the widget).
   radio.next()
   audio?.play('select')
 }
@@ -365,10 +450,22 @@ function finish(reason: OutrunResult['reason']) {
   setPhase('over')
   clearInput()
   if (reason !== 'goal') audio?.silenceEngine()
-  // The shared radio keeps playing through the result screen.
   const route = state.route.map((n, c) => stageDef(c, n).name)
   const splits = state.status === 'goal' ? state.splits : [...state.splits, state.stageT]
-  emit('over', { score: totalScore(state), reason, route, stage: state.col + 1, splits, node: state.node })
+  emit('over', {
+    score: totalScore(state),
+    reason,
+    route,
+    stage: state.col + 1,
+    splits,
+    node: state.node,
+    maxChain: state.maxChain,
+    drifts: state.drifts,
+    drafts: state.drafts,
+    rivalsBeaten: state.rivalsBeaten,
+    landmarksSeen: state.landmarksSeen,
+    topKmh: state.topKmh,
+  })
 }
 
 function quit() {
@@ -396,6 +493,7 @@ function clearInput() {
   steerId = null
   brakeId = null
   steerValue = 0
+  touchBoostT = 0
 }
 
 // ---------------------------------------------------------------- input
@@ -405,7 +503,10 @@ function isInteractive(el: EventTarget | null) {
   return !!e?.closest?.('a, button')
 }
 
-const GAME_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyA', 'KeyD', 'KeyW', 'KeyS'])
+const GAME_KEYS = new Set([
+  'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space',
+  'KeyA', 'KeyD', 'KeyW', 'KeyS', 'ShiftLeft', 'ShiftRight', 'KeyX', 'KeyE',
+])
 
 function onKeyDown(e: KeyboardEvent) {
   if (isInteractive(e.target)) return
@@ -418,8 +519,6 @@ function onKeyDown(e: KeyboardEvent) {
     }
     return
   }
-  // M in play is owned globally by the RadioWidget; here it only walks the
-  // select-screen options.
   if (e.code === 'KeyM' && !e.repeat && phase === 'radio') {
     chooseRadio(radioIndex + 1)
     return
@@ -427,6 +526,9 @@ function onKeyDown(e: KeyboardEvent) {
   if (phase === 'radio') {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') chooseRadio(radioIndex - 1)
     else if (e.code === 'ArrowRight' || e.code === 'KeyD') chooseRadio(radioIndex + 1)
+    else if (e.code === 'Digit1') chooseRadio(0)
+    else if (e.code === 'Digit2') chooseRadio(1)
+    else if (e.code === 'Digit3') chooseRadio(2)
     else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) beginRun()
     if (GAME_KEYS.has(e.code) || e.code === 'Enter') e.preventDefault()
     return
@@ -460,12 +562,14 @@ function onPointerDown(e: PointerEvent) {
   }
   if (phase === 'play') {
     if (e.pointerType === 'mouse') return
+    if (renderer?.boostHudHit(e.clientX, e.clientY)) {
+      if (state.turbo >= TURBO_MIN) touchBoostT = 0.22
+      return
+    }
     if (renderer?.radioHudHit(e.clientX, e.clientY)) {
       cycleRadio()
       return
     }
-    // The first finger down is the only one: a wheel or a brake still held then lost its finger without a word (the phone
-    // took it), and a kept brake would stop the car for good. A palm beside a pen is another kind, and brakes.
     if (e.isPrimary && steerType === e.pointerType) steerId = null
     if (e.isPrimary && brakeType === e.pointerType) brakeId = null
     if (steerId === null) {
@@ -474,13 +578,11 @@ function onPointerDown(e: PointerEvent) {
       steerStartX = e.clientX
       steerValue = 0
     } else if (e.pointerId !== steerId) {
-      // The newest brake counts: the wheel is held all the way, so a brake finger that was lost is only told by the next one.
       brakeId = e.pointerId
       brakeType = e.pointerType
     }
     return
   }
-  // Attract / over: remember the press so a tap starts; a swipe does nothing.
   steerId = e.pointerId
   steerStartX = e.clientX
   steerStartY = e.clientY
@@ -569,7 +671,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
   if (resizeT) clearTimeout(resizeT)
-  // Local engine/SFX context only — the shared radio keeps playing.
   audio?.dispose()
   audio = null
   window.removeEventListener('keydown', onKeyDown)

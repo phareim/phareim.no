@@ -7,7 +7,8 @@
  * kept. Until a picture has loaded, asking for it gives null and the renderer
  * draws without it: the road is there from the first frame.
  */
-import { shadeRgb, type Shade } from './color'
+import { remapRivalRgb, shadeRgb, type Shade } from './color'
+import type { RivalId } from './engine'
 
 export const ART = [
   'car', 'car-left', 'car-right',
@@ -32,6 +33,8 @@ export interface Picture {
 export interface Art {
   /** A picture as it was drawn, or under an hour's shade (`key` names the shade for the cache). */
   get(name: ArtName, key?: string, shade?: Shade): Picture | null
+  /** A palette-remapped rival livery of a vehicle sprite, shaded for the current hour. */
+  livery(name: ArtName, rival: RivalId, key?: string, shade?: Shade): Picture | null
   /**
    * A backdrop band made to repeat: the picture and its mirror image side by
    * side, so the two ends always meet themselves.
@@ -100,6 +103,46 @@ export function loadArt(src: (name: ArtName) => string = name => `/outrun/${name
     return s
   }
 
+  function livery(name: ArtName, rival: RivalId, key = '', shade?: Shade): Picture | null {
+    const p = plain.get(name)
+    if (!p) return null
+    const id = `livery|${name}|${rival}|${key}`
+    let out = made.get(id)
+    if (out) return out
+    const c = canvasOf(p.w, p.h)
+    const g = c.getContext('2d')!
+    g.drawImage(p.c, 0, 0)
+    const data = g.getImageData(0, 0, p.w, p.h)
+    const d = data.data
+    const memo = new Map<number, [number, number, number]>()
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue
+      const px = (d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!
+      let o = memo.get(px)
+      if (!o) {
+        let [rr, gg, bb] = remapRivalRgb(rival, d[i]!, d[i + 1]!, d[i + 2]!)
+        if (key && shade && shade.k > 0) [rr, gg, bb] = shadeRgb(rr, gg, bb, shade)
+        memo.set(px, o = [rr, gg, bb])
+      }
+      d[i] = o[0]
+      d[i + 1] = o[1]
+      d[i + 2] = o[2]
+    }
+    g.putImageData(data, 0, 0)
+    // Add crisp twin racing stripes down the centre roof/trunk pixels.
+    const cx = Math.floor(p.w / 2)
+    g.fillStyle = rival === 'ghost-89' ? '#6cf0e8' : rival === 'sals-turbo' ? '#ffe45c' : rival === 'deputy-dale' ? '#ffe9c4' : '#ffe45c'
+    for (let y = Math.floor(p.h * 0.2); y < Math.floor(p.h * 0.72); y++) {
+      const aL = d[(y * p.w + cx - 2) * 4 + 3]!
+      const aR = d[(y * p.w + cx + 2) * 4 + 3]!
+      if (aL > 0) g.fillRect(cx - 2, y, 1, 1)
+      if (aR > 0) g.fillRect(cx + 2, y, 1, 1)
+    }
+    out = { c, w: p.w, h: p.h }
+    made.set(id, out)
+    return out
+  }
+
   function band(name: ArtName, key = '', shade?: Shade): Picture | null {
     const id = `band|${name}|${key}`
     let b = made.get(id)
@@ -151,7 +194,7 @@ export function loadArt(src: (name: ArtName) => string = name => `/outrun/${name
   }
 
   return {
-    get, band, flutter,
+    get, livery, band, flutter,
     get ready() { return loaded === ART.length },
     get loaded() { return loaded },
   }

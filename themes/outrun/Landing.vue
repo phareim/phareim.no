@@ -13,7 +13,7 @@
         <p class="px-hud drive-tag">FIFTEEN ROADS · FIVE MOUNTAINS · ONE NIGHT</p>
         <div class="drive-plate">
           <p class="px-hint px-blink">▶ {{ hint('PRESS ENTER TO DRIVE', 'TAP TO DRIVE') }} ◀</p>
-          <p class="px-hint px-dim">{{ hint('↑ GAS · ↓ BRAKE · ← → STEER · M TAPE', 'DRAG TO STEER · 2ND FINGER BRAKES') }}</p>
+          <p class="px-hint px-dim">{{ hint('↑ GAS · ↓ BRAKE · ← → STEER · SHIFT BOOST · M TAPE', 'DRAG STEER · 2ND FINGER BRAKE · TAP BOOST') }}</p>
           <p v-if="highScore > 0" class="px-hud px-dim">HIGH SCORE {{ highScore }}</p>
           <p class="px-hud drive-maker">(C) 1Q89 SLEEPY PRODUCTIONS</p>
         </div>
@@ -22,6 +22,7 @@
         <h1 class="px-title">{{ title }}</h1>
         <p v-if="ending" class="px-hud drive-ending">{{ ending }}</p>
         <p class="px-hud">SCORE {{ result.score }}</p>
+        <p v-if="statsLine" class="px-hud drive-stats">{{ statsLine }}</p>
         <table class="drive-splits">
           <tr v-for="(name, i) in result.route" :key="i">
             <td class="drive-splits-n">{{ i + 1 }}</td>
@@ -66,6 +67,18 @@ const ENDINGS = [
   'TOP OF THE WORLD. NOVA SAYS IT IS A HILL. IT IS FINE.',
 ]
 const ending = computed(() => (result.value?.reason === 'goal' ? ENDINGS[result.value.node] ?? '' : ''))
+
+/** Compact driving-style highlights for the result plate. */
+const statsLine = computed(() => {
+  const r = result.value
+  if (!r) return ''
+  const parts: string[] = []
+  if (r.topKmh && r.topKmh > 0) parts.push(`TOP ${r.topKmh} KM/H`)
+  if (r.maxChain && r.maxChain > 1) parts.push(`CHAIN ×${r.maxChain}`)
+  if (r.drifts && r.drifts > 0) parts.push(`DRIFTS ${r.drifts}`)
+  if (r.rivalsBeaten && r.rivalsBeaten > 0) parts.push(`RIVALS ${r.rivalsBeaten}`)
+  return parts.join(' · ')
+})
 
 /** Stage time the way the cabinet shows it: 1'04"37. */
 function lap(t: number) {
@@ -148,18 +161,24 @@ function onOver(r: OutrunResult) {
   display: inline-block;
   margin-top: 16px;
   padding: 10px 18px 12px;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
 }
 .drive-plate .px-hint {
   margin-top: 0;
 }
 .drive-over {
-  padding: 16px 20px 18px;
+  padding: 14px 20px 16px;
   max-width: min(94vw, 560px);
+  max-height: calc(var(--app-height, 100dvh) - var(--app-safe-bottom, 0px) - 32px);
   box-sizing: border-box;
 }
 @media (max-width: 600px) {
   .drive-over {
-    padding: 12px 8px 14px;
+    padding: 10px 10px 12px;
+  }
+  .drive-plate {
+    padding: 8px 10px 10px;
   }
 }
 
@@ -177,13 +196,13 @@ function onOver(r: OutrunResult) {
   display: block;
 }
 .drive-logo-names {
-  font-size: 40px;
+  font-size: clamp(24px, 8.5vw, 40px);
   color: #ffe9c4;
   text-shadow: 0.125em 0.125em 0 #e2343f, 0.25em 0.25em 0 #0a0c1e;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 .drive-logo-road {
-  font-size: 16px;
+  font-size: clamp(12px, 4vw, 16px);
   color: #ffe45c;
   text-shadow: 0.125em 0.125em 0 #0a0c1e;
 }
@@ -201,6 +220,17 @@ function onOver(r: OutrunResult) {
   --px-hud: #ffe9c4;
 }
 
+.landing .drive-stats {
+  --px-hud: #6cf0e8;
+  margin: 0.35em auto 0.2em;
+  line-height: 1.5;
+}
+@media (max-width: 600px) {
+  .landing .drive-stats {
+    font-size: 11px;
+  }
+}
+
 /* The maker's line, at the foot of the plate. */
 .landing .drive-plate .drive-maker {
   --px-hud: #8a90b8;
@@ -210,20 +240,25 @@ function onOver(r: OutrunResult) {
 .landing .drive-ending {
   --px-hud: #ffe45c;
   line-height: 1.5;
-  margin: 0 auto 0.8em;
+  margin: 0 auto 0.6em;
   max-width: 34em;
   text-wrap: balance;
 }
 
 /* The lap table: stage, road, time. */
 .drive-splits {
-  margin: 0.6em auto 0.6em;
+  margin: 0.5em auto 0.5em;
   border-collapse: collapse;
   font-family: var(--font-pixel);
   -webkit-font-smoothing: none;
-  font-size: 16px;
+  font-size: 14px;
   color: #ffe9c4;
   text-shadow: 2px 2px 0 #0a0c1e;
+}
+@media (min-width: 600px) {
+  .drive-splits {
+    font-size: 16px;
+  }
 }
 .drive-splits td {
   padding: 2px 8px;

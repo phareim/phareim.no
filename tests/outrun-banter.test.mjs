@@ -168,4 +168,25 @@ describe('the talk', () => {
     for (let t = 0; t < 40; t += 1 / 30) stepBanter(b, 1 / 30)
     assert.equal(spokenLine(b), null)
   })
+
+  it('covers new driving, rival, weather, radio and landmark cues with proper priorities', () => {
+    for (const urgent of ['rival', 'rival-win']) {
+      assert.equal(priority(urgent), 2, urgent)
+    }
+    for (const react of ['drift', 'draft', 'turbo', 'weather', 'radio', 'radio-space', 'landmark']) {
+      assert.equal(priority(react), 1, react)
+      assert.ok(LINES[react].length >= 3, `${react} should have varied lines`)
+    }
+    const b = createBanter(17)
+    for (let t = 0; t < IDLE_QUIET[1] + 1; t += 1 / 30) stepBanter(b, 1 / 30)
+    assert.equal(b.now.cue, 'idle')
+    // Urgent rival cue cuts in on small talk.
+    assert.ok(cueBanter(b, 'rival'))
+    assert.equal(b.now.cue, 'rival')
+    hear(b)
+    // Reaction cues obey the five-second quiet rule.
+    assert.equal(cueBanter(b, 'radio-space'), false)
+    for (let t = 0; t < REACT_QUIET + 0.1; t += 1 / 30) stepBanter(b, 1 / 30, true)
+    assert.equal(cueBanter(b, 'radio-space'), true)
+  })
 })

@@ -19,12 +19,13 @@
 }
 
 .outrun-page {
-  min-height: 100vh;
+  height: 100vh;
+  height: var(--app-height, 100dvh);
   background: var(--outrun-bg);
   color: var(--outrun-text);
   font-family: var(--outrun-font);
   position: relative;
-  overflow-x: hidden;
+  overflow: hidden;
 
   /* The contract. All ten are read somewhere; add more only when a
      second theme needs the same token. */

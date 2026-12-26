@@ -24,11 +24,18 @@
  *   gravity along the slope, so crests and dips change the speed;
  * - steering is a smoothed input (keys ramp, touch is analog) that moves the
  *   car sideways at a rate that grows with speed;
- * - curves push the car outward with speed²; asking more of the tyres than
- *   GRIP scrubs speed and squeals (the `skid` value drives smoke and audio);
+ * - curves push the car outward with speed²; steering hard into a bend or
+ *   tapping brake while turning carves a controlled DRIFT (less speed scrub,
+ *   tighter apex bite, twin rubber trails, sparks, turbo charge, and a mini
+ *   drift-exit boost on clean straightening);
+ * - tucking closely behind traffic or a rival locks into their SLIPSTREAM,
+ *   filling the draft & turbo gauges and firing a SLINGSHOT surge on pull-out;
+ * - manual TURBO overdrive (Shift/X or touch BOOST button) burns stored turbo
+ *   gauge to push past top speed (~337 km/h) with twin exhaust flames;
  * - off the asphalt the car bogs down towards OFFROAD_MAX;
- * - traffic is always slower than you: a soft hit is a BUMP (speed matched,
- *   shoved aside), a hard one a SPIN; a roadside prop at speed is a TUMBLE;
+ * - traffic is slower than you: a soft hit is a BUMP, a hard one a SPIN; a
+ *   roadside prop at speed is a TUMBLE; each stage also features a named RIVAL
+ *   driver to duel and a scenic New England LANDMARK along the route;
  * - inside a tunnel the walls hold the car on the asphalt: leaning on one
  *   scrapes speed off and throws sparks instead of wrecking the car.
  */
@@ -50,6 +57,8 @@ export const FORK_SPLIT = 3.2
 export const MAX_SPEED = SEG_LEN * 60
 /** What the speedo reads at MAX_SPEED. */
 export const KMH_AT_MAX = 293
+/** Top speed multiplier during active boost/turbo overdrive (~337 km/h). */
+export const BOOST_SPEED_MULT = 1.15
 /** Upshift points as fractions of top speed; five gears. */
 export const GEAR_UP = [0.17, 0.35, 0.53, 0.73] as const
 /** Peak acceleration per gear, units/s². */
@@ -85,6 +94,21 @@ export const SKID_SCRUB = 1400
 export const PLAYER_HALF_W = 0.22
 /** Half the length of a car, world units (collision window along z). */
 export const CAR_HALF_LEN = 150
+
+/** Drift, slipstream drafting & turbo overdrive tuning. */
+export const DRIFT_BOOST_TIME = 0.7
+export const DRIFT_SUPER_TIME = 1.5
+export const DRIFT_BONUS_1 = 1500
+export const DRIFT_BONUS_2 = 3500
+export const DRAFT_MIN_DIST = CAR_HALF_LEN * 2 + 40
+export const DRAFT_DIST = SEG_LEN * 18
+export const DRAFT_GAP = 0.42
+export const DRAFT_CHARGE_RATE = 0.85
+export const DRAFT_SLINGSHOT_AT = 0.65
+export const DRAFT_CRASH_COOLDOWN = 1.0
+export const SLINGSHOT_SCORE = 2000
+export const TURBO_MIN = 0.4
+export const SKID_HISTORY_MAX = 90
 /** Relative speed above which hitting a car spins you out instead of bumping. */
 export const SPIN_REL = MAX_SPEED * 0.3
 /** Seconds of each crash kind. */
@@ -120,6 +144,9 @@ export const CHAIN_WINDOW = 3.5
 export const CHAIN_MAX = 8
 export const STAGE_SCORE = 50000
 export const GOAL_TIME_SCORE = 20000
+export const LANDMARK_SCORE = 5000
+/** Lead distance (world units) needed to defeat an active rival after passing them. */
+export const RIVAL_BEAT_LEAD = SEG_LEN * 12
 
 // --------------------------------------------------------------- stages
 
@@ -127,11 +154,78 @@ export const GOAL_TIME_SCORE = 20000
 export type Biome = 'city' | 'shore' | 'farms' | 'woods' | 'pass' | 'peaks'
 /** The hour: the drive leaves at dusk and reaches the mountains as the sun comes up. */
 export type Sky = 'dusk' | 'night' | 'midnight' | 'dawn' | 'sunrise'
+/** Atmosphere & precipitation riding over the hour's palette. */
+export type Weather = 'clear' | 'mist' | 'rain' | 'storm' | 'aurora' | 'snow' | 'leaves'
+/** Overhead bridge / tunnel-adjacent road structures. */
+export type OverpassKind = 'highway' | 'covered' | 'neon'
+
+export type LandmarkStyle =
+  | 'citgo'
+  | 'beacon'
+  | 'clocktower'
+  | 'drivein'
+  | 'moose-tower'
+  | 'old-man'
+  | 'bridge-sign'
+  | 'pier'
+  | 'trestle'
+  | 'icefall'
+  | 'sugar-shack'
+  | 'overlook'
+  | 'monoliths'
+  | 'chalet'
+  | 'observatory'
+
+export interface LandmarkDef {
+  id: string
+  name: string
+  style: LandmarkStyle
+  bonus: number
+}
+
+export type RivalId =
+  | 'sals-turbo'
+  | 'skipper'
+  | 'big-mac'
+  | 'deputy-dale'
+  | 'ghost-89'
+  | 'apex-annie'
+  | 'summit-king'
+
+export interface RivalDef {
+  id: RivalId
+  name: string
+  /** Base traffic sprite index (0 cab, 1 truck, 2 bug, 3 wagon). */
+  carKind: number
+  livery: RivalId
+  /** Target cruise speed as a fraction of MAX_SPEED. */
+  speedRatio: number
+  bonus: number
+  /** Flashing lightbar (for County Cruiser). */
+  siren?: boolean
+}
+
+export const RIVALS: Record<RivalId, RivalDef> = {
+  'sals-turbo': { id: 'sals-turbo', name: "SAL'S TURBO", carKind: 3, livery: 'sals-turbo', speedRatio: 0.78, bonus: 15000 },
+  'skipper': { id: 'skipper', name: 'SKIPPER', carKind: 0, livery: 'skipper', speedRatio: 0.81, bonus: 17000 },
+  'big-mac': { id: 'big-mac', name: 'BIG MAC', carKind: 1, livery: 'big-mac', speedRatio: 0.80, bonus: 18000 },
+  'deputy-dale': { id: 'deputy-dale', name: 'DEPUTY DALE', carKind: 0, livery: 'deputy-dale', speedRatio: 0.84, bonus: 20000, siren: true },
+  'ghost-89': { id: 'ghost-89', name: "GHOST '89", carKind: 3, livery: 'ghost-89', speedRatio: 0.87, bonus: 22000 },
+  'apex-annie': { id: 'apex-annie', name: 'APEX ANNIE', carKind: 2, livery: 'apex-annie', speedRatio: 0.88, bonus: 23000 },
+  'summit-king': { id: 'summit-king', name: 'SUMMIT KING', carKind: 3, livery: 'summit-king', speedRatio: 0.90, bonus: 25000 },
+}
 
 export interface StageDef {
   name: string
   biome: Biome
   sky: Sky
+  weather: Weather
+  /** Northern aurora curtains across the upper sky. */
+  aurora?: boolean
+  /** Lingering alpine stars even into sunrise. */
+  alpineStars?: boolean
+  landmark: LandmarkDef
+  rival: RivalId
 }
 
 /**
@@ -140,15 +234,112 @@ export interface StageDef {
  * a column the roads to the right are higher and harder.
  */
 export const STAGES: readonly (readonly StageDef[])[] = [
-  [{ name: 'NEO BOSTON', biome: 'city', sky: 'dusk' }],
-  [{ name: 'NORTH SHORE', biome: 'shore', sky: 'night' }, { name: 'MILL TOWNS', biome: 'city', sky: 'night' }],
-  [{ name: 'BARN COUNTRY', biome: 'farms', sky: 'midnight' }, { name: 'MOOSE WOODS', biome: 'woods', sky: 'midnight' }, { name: 'GRANITE NOTCH', biome: 'pass', sky: 'midnight' }],
-  [{ name: 'COVERED BRIDGE', biome: 'farms', sky: 'dawn' }, { name: 'LOON LAKE', biome: 'woods', sky: 'dawn' }, { name: 'LOGGING ROAD', biome: 'pass', sky: 'dawn' }, { name: 'FROST HOLLOW', biome: 'peaks', sky: 'dawn' }],
-  [{ name: 'MAPLE VALLEY', biome: 'farms', sky: 'sunrise' }, { name: 'CABIN ROAD', biome: 'woods', sky: 'sunrise' }, { name: 'THE NOTCH', biome: 'pass', sky: 'sunrise' }, { name: 'SNOW LINE', biome: 'peaks', sky: 'sunrise' }, { name: 'SUMMIT ROAD', biome: 'peaks', sky: 'sunrise' }],
+  [
+    {
+      name: 'NEO BOSTON', biome: 'city', sky: 'dusk', weather: 'clear',
+      landmark: { id: 'citgo', name: 'KENMORE SIGN', style: 'citgo', bonus: LANDMARK_SCORE },
+      rival: 'sals-turbo',
+    },
+  ],
+  [
+    {
+      name: 'NORTH SHORE', biome: 'shore', sky: 'night', weather: 'mist',
+      landmark: { id: 'beacon', name: 'CAPE ANN LIGHT', style: 'beacon', bonus: LANDMARK_SCORE },
+      rival: 'skipper',
+    },
+    {
+      name: 'MILL TOWNS', biome: 'city', sky: 'night', weather: 'rain',
+      landmark: { id: 'clocktower', name: 'MILL CLOCKTOWER', style: 'clocktower', bonus: LANDMARK_SCORE },
+      rival: 'big-mac',
+    },
+  ],
+  [
+    {
+      name: 'BARN COUNTRY', biome: 'farms', sky: 'midnight', weather: 'clear',
+      landmark: { id: 'drivein', name: 'STARLIGHT DRIVE-IN', style: 'drivein', bonus: LANDMARK_SCORE },
+      rival: 'deputy-dale',
+    },
+    {
+      name: 'MOOSE WOODS', biome: 'woods', sky: 'midnight', weather: 'mist',
+      landmark: { id: 'moose-tower', name: 'FIRE LOOKOUT', style: 'moose-tower', bonus: LANDMARK_SCORE },
+      rival: 'deputy-dale',
+    },
+    {
+      name: 'GRANITE NOTCH', biome: 'pass', sky: 'midnight', weather: 'storm',
+      landmark: { id: 'old-man', name: 'OLD MAN LEDGE', style: 'old-man', bonus: LANDMARK_SCORE },
+      rival: 'ghost-89',
+    },
+  ],
+  [
+    {
+      name: 'COVERED BRIDGE', biome: 'farms', sky: 'dawn', weather: 'mist',
+      landmark: { id: 'bridge-sign', name: 'KISSING BRIDGE', style: 'bridge-sign', bonus: LANDMARK_SCORE },
+      rival: 'apex-annie',
+    },
+    {
+      name: 'LOON LAKE', biome: 'woods', sky: 'dawn', weather: 'aurora', aurora: true,
+      landmark: { id: 'pier', name: 'MIRROR PIER', style: 'pier', bonus: LANDMARK_SCORE },
+      rival: 'apex-annie',
+    },
+    {
+      name: 'LOGGING ROAD', biome: 'pass', sky: 'dawn', weather: 'mist', aurora: true,
+      landmark: { id: 'trestle', name: 'TIMBER TRESTLE', style: 'trestle', bonus: LANDMARK_SCORE },
+      rival: 'ghost-89',
+    },
+    {
+      name: 'FROST HOLLOW', biome: 'peaks', sky: 'dawn', weather: 'snow', aurora: true,
+      landmark: { id: 'icefall', name: 'ICE WATERFALL', style: 'icefall', bonus: LANDMARK_SCORE },
+      rival: 'apex-annie',
+    },
+  ],
+  [
+    {
+      name: 'MAPLE VALLEY', biome: 'farms', sky: 'sunrise', weather: 'leaves',
+      landmark: { id: 'sugar-shack', name: 'MAPLE SUGAR SHACK', style: 'sugar-shack', bonus: LANDMARK_SCORE },
+      rival: 'summit-king',
+    },
+    {
+      name: 'CABIN ROAD', biome: 'woods', sky: 'sunrise', weather: 'leaves',
+      landmark: { id: 'overlook', name: 'PINE OVERLOOK', style: 'overlook', bonus: LANDMARK_SCORE },
+      rival: 'summit-king',
+    },
+    {
+      name: 'THE NOTCH', biome: 'pass', sky: 'sunrise', weather: 'snow',
+      landmark: { id: 'monoliths', name: 'GRANITE GATEWAY', style: 'monoliths', bonus: LANDMARK_SCORE },
+      rival: 'summit-king',
+    },
+    {
+      name: 'SNOW LINE', biome: 'peaks', sky: 'sunrise', weather: 'snow', alpineStars: true,
+      landmark: { id: 'chalet', name: 'ALPINE CHALET', style: 'chalet', bonus: LANDMARK_SCORE },
+      rival: 'summit-king',
+    },
+    {
+      name: 'SUMMIT ROAD', biome: 'peaks', sky: 'sunrise', weather: 'snow', aurora: true, alpineStars: true,
+      landmark: { id: 'observatory', name: 'SUMMIT OBSERVATORY', style: 'observatory', bonus: LANDMARK_SCORE },
+      rival: 'summit-king',
+    },
+  ],
 ]
 
 export function stageDef(col: number, node: number): StageDef {
   return STAGES[col][node]
+}
+
+export function stageWeather(col: number, node: number): Weather {
+  return stageDef(col, node).weather
+}
+
+export function stageLandmark(col: number, node: number): LandmarkDef {
+  return stageDef(col, node).landmark
+}
+
+export function stageRival(col: number, node: number): RivalDef {
+  return RIVALS[stageDef(col, node).rival]
+}
+
+/** True when rain/storm/snow makes the surface slicker for extra-juicy drift charging. */
+export function isSlickWeather(weather: Weather): boolean {
+  return weather === 'rain' || weather === 'storm' || weather === 'snow'
 }
 
 /** Which side the sea lies on along a shore stage: -1 left, 1 right. */
@@ -186,8 +377,10 @@ export const PROP = {
   lamp: { w: 0.08, solid: true },
   pole: { w: 0.08, solid: true },
   sign: { w: 0.08, solid: true },
+  payphone: { w: 0.14, solid: true },
   billboard: { w: 0.42, solid: true },
   house: { w: 0.6, solid: true },
+  landmark: { w: 0.55, solid: true },
   gore: { w: 0.4, solid: true },
   chevron: { w: 0.12, solid: true },
   gantry: { w: 0, solid: false },
@@ -203,7 +396,7 @@ export interface RoadProp {
   rel: number
   /** Per-prop variation for the renderer (0..1). */
   v: number
-  /** Gantry/billboard/gore text. */
+  /** Gantry/billboard/gore/landmark text or style id. */
   label?: string
 }
 
@@ -225,6 +418,8 @@ export interface RoadSegment {
   tag?: 'start' | 'fork-decide' | 'checkpoint' | 'goal'
   /** Inside a tunnel: walls at TUNNEL_WALL, a ceiling, no props. */
   tunnel?: boolean
+  /** Overhead bridge / neon overpass / covered timber bridge crossing the road. */
+  overpass?: OverpassKind
 }
 
 // -------------------------------------------------------------- traffic
@@ -248,6 +443,16 @@ export interface TrafficCar {
   kind: number
   paint: number
   passed: boolean
+  /** Set on named rival cars patrolling a stage. */
+  rival?: RivalId
+  rivalAnnounced?: boolean
+  rivalBeaten?: boolean
+}
+
+export interface SkidMark {
+  z: number
+  x: number
+  intensity: number
 }
 
 // ---------------------------------------------------------------- state
@@ -257,6 +462,8 @@ export interface OutrunInput {
   steer: number
   gas: boolean
   brake: boolean
+  /** Trigger turbo overdrive when stored turbo >= TURBO_MIN. */
+  boost?: boolean
 }
 
 export type CrashKind = 'bump' | 'spin' | 'tumble'
@@ -277,6 +484,12 @@ export type OutrunEvent =
   | { type: 'timeup' }
   | { type: 'goal', timeBonus: number }
   | { type: 'warn', n: number }
+  | { type: 'drift-boost', points: number, level: 1 | 2 }
+  | { type: 'slingshot', points: number }
+  | { type: 'turbo', on: boolean }
+  | { type: 'rival-near', rival: RivalDef }
+  | { type: 'rival-beat', rival: RivalDef, points: number }
+  | { type: 'landmark', landmark: LandmarkDef, points: number }
 
 export type Status = 'countdown' | 'run' | 'timeout' | 'goal'
 
@@ -290,6 +503,13 @@ export interface OutrunResult {
   splits: number[]
   /** Node of the final stage reached, which picks the ending. */
   node: number
+  /** Run highlights for the result plate. */
+  maxChain?: number
+  drifts?: number
+  drafts?: number
+  rivalsBeaten?: number
+  landmarksSeen?: number
+  topKmh?: number
 }
 
 export interface OutrunState {
@@ -311,6 +531,27 @@ export interface OutrunState {
   rpm: number
   throttle: number
   skid: number
+  /** Signed controlled drift intensity (-1 left, +1 right, 0 none). */
+  drift: number
+  /** Seconds held in the current continuous drift. */
+  driftT: number
+  driftDir: -1 | 0 | 1
+  /** Slipstream drafting meter behind a car ahead, 0..1. */
+  draft: number
+  /** Car id currently being drafted (0 if none). */
+  draftCarId: number
+  /** Brief cooldown after a crash so bumping a car never sucks you right back in. */
+  draftCooldown: number
+  /** Stored turbo overdrive gauge, 0..1. */
+  turbo: number
+  /** Active boost time left (drift-exit, slingshot, or manual turbo). */
+  boostT: number
+  boostKind: 'none' | 'drift' | 'slingshot' | 'turbo'
+  /** Edge-trigger latch for the boost input. */
+  boostPressed: boolean
+  /** Recent world-space rear tyre skid positions for road trails. */
+  skidHistory: SkidMark[]
+  lastSkidZ: number
   offroad: boolean
   /** The car body's height and vertical speed: it leaves the road over sharp crests (visual only). */
   bodyY: number
@@ -331,6 +572,13 @@ export interface OutrunState {
   /** Segment index of the next checkpoint gantry (-1 until a fork is decided) and of the goal. */
   checkpointAt: number
   goalAt: number
+  /** Segment index where the current stage's body started, and its landmark segment. */
+  stageStartSeg: number
+  landmarkSeg: number
+  landmarkPassedCol: number
+  /** Last column for which a rival has been spawned (-1 if none yet). */
+  rivalSpawnedCol: number
+  activeRivalId: number
   cars: TrafficCar[]
   nextCarId: number
   spawnT: number
@@ -338,6 +586,12 @@ export interface OutrunState {
   /** Close passes in the current chain, and the seconds left to extend it. */
   chain: number
   chainT: number
+  maxChain: number
+  drifts: number
+  drafts: number
+  rivalsBeaten: number
+  landmarksSeen: number
+  topKmh: number
   /** Seconds on the current stage, and the finished stages' times. */
   stageT: number
   splits: number[]
@@ -492,13 +746,43 @@ function buildStageBody(state: OutrunState): void {
   const remain = Math.max(60, start + STAGE_SEGS - state.segments.length)
   // Easing part of the height back keeps altitude from drifting run after run.
   for (let n = 0; n < remain; n++) addSegment(state, 0, easeInOut(y0, y0 * 0.6, n / remain))
-  decorate(state, start, state.segments.length, def.biome)
+  placeOverpasses(state, start, state.segments.length, def)
+  decorate(state, start, state.segments.length, def)
 }
 
-/** Roadside dressing for a stretch, per biome. Props never sit on the asphalt. */
-function decorate(state: OutrunState, from: number, to: number, biome: Biome): void {
+/** Places dramatic overhead overpasses / covered bridges on clear stretches outside tunnels. */
+function placeOverpasses(state: OutrunState, from: number, to: number, def: StageDef): void {
+  const kind: OverpassKind | null =
+    def.name === 'COVERED BRIDGE' ? 'covered'
+      : def.biome === 'city' ? (def.sky === 'night' ? 'neon' : 'highway')
+        : def.name === 'LOGGING ROAD' ? 'covered'
+          : def.biome === 'pass' ? 'highway'
+            : null
+  if (!kind) return
+  const span = kind === 'covered' ? 14 : 4
+  const spots = kind === 'covered' ? [0.34, 0.66] : [0.24, 0.72]
+  for (const frac of spots) {
+    let at = from + Math.round((to - from) * frac)
+    // Walk forward until clear of tunnels and forks.
+    while (at + span + 8 < to) {
+      let ok = true
+      for (let k = at - 6; k <= at + span + 6; k++) {
+        const seg = state.segments[k]
+        if (!seg || seg.tunnel || seg.centers.length > 1) { ok = false; break }
+      }
+      if (ok) break
+      at += 12
+    }
+    if (at + span + 8 >= to) continue
+    for (let k = at; k < at + span; k++) state.segments[k]!.overpass = kind
+  }
+}
+
+/** Roadside dressing for a stretch, per biome, plus the stage's signature landmark. */
+function decorate(state: OutrunState, from: number, to: number, def: StageDef): void {
+  const biome = def.biome
   const covered = (i: number) => {
-    for (let k = i - 3; k <= i + 3; k++) if (state.segments[k]?.tunnel) return true
+    for (let k = i - 3; k <= i + 3; k++) if (state.segments[k]?.tunnel || state.segments[k]?.overpass) return true
     return false
   }
   const put = (i: number, kind: PropKind, rel: number, label?: string) => {
@@ -511,10 +795,11 @@ function decorate(state: OutrunState, from: number, to: number, biome: Biome): v
     const r = rand(state)
     switch (biome) {
       case 'city':
-        // Lamps down both kerbs, houses and mills behind them, a billboard now and then.
+        // Lamps down both kerbs, houses and mills behind them, a billboard or payphone now and then.
         if (i % 8 === 0) { put(i, 'lamp', -1.22); put(i, 'lamp', 1.22) }
         if (i % 4 === 0) put(i, 'house', sideOf(i / 4) * rand(state, 2.3, 4.2))
         if (i % 53 === 0) put(i, 'billboard', s * 2.1)
+        if (i % 109 === 0) put(i, 'payphone', -s * 1.52)
         if (i % 37 === 0 && r < 0.6) put(i, 'tree', -s * rand(state, 1.5, 1.9))
         break
       case 'shore': {
@@ -536,6 +821,7 @@ function decorate(state: OutrunState, from: number, to: number, biome: Biome): v
         if (i % 43 === 0 && r < 0.8) put(i, 'house', -s * rand(state, 2.4, 3.6))
         if (i % 67 === 0) put(i, 'sign', s * 1.3)
         if (i % 89 === 0) put(i, 'billboard', s * 2.1)
+        if (i % 173 === 0) put(i, 'payphone', -s * 1.52)
         break
       case 'woods':
         if (i % 4 === 0) put(i, 'pine', sideOf(i / 4) * rand(state, 1.35, 3.4))
@@ -557,6 +843,20 @@ function decorate(state: OutrunState, from: number, to: number, biome: Biome): v
         if (i % 79 === 0 && r < 0.7) put(i, 'house', -s * rand(state, 2.4, 3.2))
         break
     }
+  }
+  // Place the stage's signature scenic landmark ~62% along the stage body, clear of tunnels.
+  let lmAt = from + Math.round((to - from) * 0.62)
+  while (lmAt < to - 40 && covered(lmAt)) lmAt += 8
+  if (lmAt < to - 20) {
+    const lmSide = biome === 'shore' ? seaSide(state.node) : (state.col + state.node) % 2 === 0 ? 1 : -1
+    const lmSeg = state.segments[lmAt]
+    if (lmSeg && !covered(lmAt)) {
+      // Clear any colliding house on that exact segment so the landmark reads cleanly.
+      lmSeg.props = lmSeg.props.filter(p => Math.sign(p.rel) !== lmSide || p.kind === 'lamp')
+      lmSeg.props.push({ kind: 'landmark', side: lmSide, rel: lmSide * 2.2, v: 0.5, label: def.landmark.style })
+    }
+    state.stageStartSeg = from
+    state.landmarkSeg = lmAt
   }
 }
 
@@ -681,6 +981,18 @@ export function createGame(seed = 1986, opts: { countdown?: boolean, col?: numbe
     rpm: 0,
     throttle: 0,
     skid: 0,
+    drift: 0,
+    driftT: 0,
+    driftDir: 0,
+    draft: 0,
+    draftCarId: 0,
+    draftCooldown: 0,
+    turbo: 0,
+    boostT: 0,
+    boostKind: 'none',
+    boostPressed: false,
+    skidHistory: [],
+    lastSkidZ: -1e9,
     offroad: false,
     bodyY: 0,
     bodyVy: 0,
@@ -697,12 +1009,23 @@ export function createGame(seed = 1986, opts: { countdown?: boolean, col?: numbe
     forkZoneEnd: -1,
     checkpointAt: -1,
     goalAt: -1,
+    stageStartSeg: 0,
+    landmarkSeg: -1,
+    landmarkPassedCol: -1,
+    rivalSpawnedCol: -1,
+    activeRivalId: 0,
     cars: [],
     nextCarId: 1,
     spawnT: 0,
     closes: 0,
     chain: 0,
     chainT: 0,
+    maxChain: 0,
+    drifts: 0,
+    drafts: 0,
+    rivalsBeaten: 0,
+    landmarksSeen: 0,
+    topKmh: 0,
     stageT: 0,
     splits: [],
     inTunnel: false,
@@ -737,6 +1060,13 @@ export function courseProgress(state: OutrunState): number {
   const stageLen = STAGE_SEGS + FORK_SEGS + TRANSITION_SEGS
   const seg = state.position / SEG_LEN
   return Math.max(0, Math.min(1, seg / (stageLen * (STAGE_COUNT - 1) + STAGE_SEGS)))
+}
+
+/** Returns the active unbeaten rival car if one is currently on the road. */
+export function activeRivalCar(state: OutrunState): TrafficCar | null {
+  if (!state.activeRivalId) return null
+  const c = state.cars.find(car => car.id === state.activeRivalId)
+  return c && c.rival && !c.rivalBeaten ? c : null
 }
 
 function gearFor(ratio: number, current: number): number {
@@ -776,6 +1106,40 @@ function spawnCar(state: OutrunState, z: number): void {
     paint: Math.floor(rand(state, 0, 4)),
     passed: false,
   })
+}
+
+/** Spawns the current stage's signature rival driver ahead on the road. */
+export function spawnStageRival(state: OutrunState, aheadSegs = 54): TrafficCar | null {
+  const z = state.position + SEG_LEN * aheadSegs
+  const seg = segmentAt(state, z)
+  if (!seg || seg.tag === 'goal' || seg.index >= state.segments.length - 60) return null
+  const def = stageRival(state.col, state.node)
+  // Pick the first clear lane so a rival never spawns stacked on traffic.
+  const order = [LANES[1], LANES[0], LANES[2]] as const
+  let lane: number = LANES[1]
+  for (const cand of order) {
+    const busy = state.cars.some(c => Math.abs(c.z - z) < SEG_LEN * 8 && Math.abs(c.rel - cand) < 0.35)
+    if (!busy) { lane = cand; break }
+  }
+  const car: TrafficCar = {
+    id: state.nextCarId++,
+    z,
+    side: 1,
+    rel: lane,
+    targetRel: lane,
+    laneT: 3.5,
+    speed: MAX_SPEED * def.speedRatio,
+    kind: def.carKind,
+    paint: 0,
+    passed: false,
+    rival: def.id,
+    rivalAnnounced: false,
+    rivalBeaten: false,
+  }
+  state.cars.push(car)
+  state.rivalSpawnedCol = state.col
+  state.activeRivalId = car.id
+  return car
 }
 
 /** Keeps traffic density ahead of the car; denser on harder stages. */
@@ -874,6 +1238,20 @@ export function stepGame(state: OutrunState, dt: number, input: OutrunInput, dem
   return events
 }
 
+function addTurbo(state: OutrunState, amount: number): void {
+  state.turbo = Math.max(0, Math.min(1, state.turbo + amount))
+}
+
+function triggerBoost(state: OutrunState, dur: number, kind: 'drift' | 'slingshot' | 'turbo'): void {
+  if (dur > state.boostT) {
+    state.boostT = dur
+    state.boostKind = kind
+  } else if (kind === 'turbo') {
+    state.boostT = Math.max(state.boostT, dur)
+    state.boostKind = 'turbo'
+  }
+}
+
 function substep(state: OutrunState, dt: number, input: OutrunInput, demo: boolean, events: OutrunEvent[]): void {
   // ---- countdown: revs only
   if (state.status === 'countdown') {
@@ -894,30 +1272,79 @@ function substep(state: OutrunState, dt: number, input: OutrunInput, demo: boole
   const finished = state.status === 'timeout' || state.status === 'goal'
   // After TIME UP the car rolls to a stop; after the goal it cruises on autopilot.
   const control: OutrunInput = state.status === 'timeout'
-    ? { steer: 0, gas: false, brake: false }
+    ? { steer: 0, gas: false, brake: false, boost: false }
     : state.status === 'goal' ? autopilot(state) : input
 
   const ratio0 = state.speed / MAX_SPEED
   const seg = segmentAt(state, state.position)
   const crash = state.crash
+  const weather = stageWeather(seg.col, seg.node)
+  const slick = isSlickWeather(weather)
 
   // ---- steering (smoothed)
   const target = crash ? 0 : Math.max(-1, Math.min(1, control.steer))
   const rate = Math.abs(target) > Math.abs(state.steer) && Math.sign(target) === Math.sign(state.steer || target) ? STEER_RAMP : STEER_RETURN
   state.steer += Math.max(-rate * dt, Math.min(rate * dt, target - state.steer))
 
-  // ---- lateral
+  // ---- lateral & controlled power drift
   const grip = state.offroad ? 0.8 : 1
   const steerAuth = Math.min(1, ratio0 / 0.35)
   const steerMove = state.steer * STEER_RATE * steerAuth * grip
   const push = seg.curve * ratio0 * ratio0 * CENTRIFUGAL
   let lateral = steerMove - push
+
+  // Determine whether the car is carving a controlled drift:
+  // either leaning into a meaningful bend at speed, or brake-tapping while turning.
+  const steerSign = Math.abs(state.steer) > 0.25 ? (state.steer < 0 ? -1 : 1) : 0
+  const curveSign = Math.abs(seg.curve) >= 2.0 ? (seg.curve < 0 ? -1 : 1) : 0
+  const canDrift = !crash && !finished && !state.offroad && ratio0 > 0.48
+  const startBendDrift = canDrift && curveSign !== 0 && steerSign === curveSign && Math.abs(state.steer) > 0.62 && ratio0 > 0.54
+  const startBrakeDrift = canDrift && !!control.brake && Math.abs(state.steer) > 0.55 && ratio0 > 0.52
+  const keepDrift = canDrift && state.driftDir !== 0 && (
+    (steerSign === state.driftDir && Math.abs(state.steer) > 0.32) ||
+    (curveSign === state.driftDir && Math.abs(state.steer) > 0.2)
+  )
+
+  if (state.driftDir === 0) {
+    if (startBendDrift || startBrakeDrift) {
+      state.driftDir = steerSign as -1 | 1
+      state.driftT = 0
+    }
+  } else if (keepDrift) {
+    state.driftT += dt
+    addTurbo(state, dt * (slick ? 0.21 : 0.17))
+  } else {
+    // Exited drift: a clean release after holding long enough pays a drift-exit boost!
+    if (!crash && !state.offroad && !finished && state.driftT >= DRIFT_BOOST_TIME) {
+      const level: 1 | 2 = state.driftT >= DRIFT_SUPER_TIME ? 2 : 1
+      const points = level === 2 ? DRIFT_BONUS_2 : DRIFT_BONUS_1
+      state.drifts++
+      if (!demo) state.score += points
+      addTurbo(state, level === 2 ? 0.18 : 0.1)
+      triggerBoost(state, level === 2 ? 1.45 : 0.9, 'drift')
+      events.push({ type: 'drift-boost', points, level })
+    }
+    state.driftDir = 0
+    state.driftT = 0
+  }
+
+  const driftTarget = state.driftDir !== 0 ? state.driftDir * Math.min(1, 0.55 + state.driftT * 0.5) : 0
+  state.drift += (driftTarget - state.drift) * Math.min(1, dt * 10)
+  if (Math.abs(state.drift) < 0.01 && state.driftDir === 0) state.drift = 0
+
   // Tyres: lateral load beyond grip slides and scrubs speed.
   const load = Math.abs(state.steer) * ratio0 * 0.9 + Math.abs(seg.curve) * ratio0 * ratio0 * 0.3
-  const skidTarget = !crash && !state.offroad && ratio0 > 0.45 ? Math.max(0, Math.min(1, (load - GRIP * 0.72) / (GRIP * 0.5))) : 0
+  let skidTarget = !crash && !state.offroad && ratio0 > 0.45 ? Math.max(0, Math.min(1, (load - GRIP * 0.72) / (GRIP * 0.5))) : 0
+  if (state.driftDir !== 0) skidTarget = Math.max(skidTarget, Math.min(0.95, 0.45 + state.driftT * 0.35))
   state.skid += (skidTarget - state.skid) * Math.min(1, dt * 8)
-  // A sliding car answers the wheel less and runs wide.
-  if (state.skid > 0.05) lateral = steerMove * (1 - state.skid * 0.25) - push
+
+  if (state.driftDir !== 0) {
+    // A controlled drift carves a planted sweeping arc through the apex without washing wide or snapping inside.
+    lateral = steerMove * 0.78 - push * 0.76
+  } else if (state.skid > 0.05) {
+    // An uncontrolled slide answers the wheel less and runs wide.
+    lateral = steerMove * (1 - state.skid * 0.25) - push
+  }
   if (crash?.kind === 'bump') lateral = crash.dir * 2.2 * (crash.t / crash.dur)
   if (crash?.kind === 'spin') lateral = crash.dir * 0.8 * ratio0
   if (crash?.kind === 'tumble') lateral = crash.dir * 0.5 * ratio0
@@ -925,6 +1352,17 @@ function substep(state: OutrunState, dt: number, input: OutrunInput, demo: boole
   const lo = Math.min(...seg.centers) - 2.7
   const hi = Math.max(...seg.centers) + 2.7
   state.playerX = Math.max(lo, Math.min(hi, state.playerX))
+
+  // Record twin tyre rubber trails onto the road while drifting or hard-skidding.
+  if (!state.offroad && !crash && (Math.abs(state.drift) > 0.25 || state.skid > 0.38) && state.position - state.lastSkidZ >= SEG_LEN * 0.4) {
+    state.lastSkidZ = state.position
+    state.skidHistory.push({
+      z: state.position,
+      x: state.playerX,
+      intensity: Math.min(1, Math.max(Math.abs(state.drift), state.skid)),
+    })
+    if (state.skidHistory.length > SKID_HISTORY_MAX) state.skidHistory.shift()
+  }
 
   // ---- tunnel walls: they hold the car on the road and scrape it
   if (!!seg.tunnel !== state.inTunnel) {
@@ -946,6 +1384,8 @@ function substep(state: OutrunState, dt: number, input: OutrunInput, demo: boole
     events.push({ type: 'scrape', side: state.scrape as -1 | 1 })
     state.chain = 0
     state.chainT = 0
+    state.driftDir = 0
+    state.driftT = 0
   }
 
   // ---- off-road
@@ -954,6 +1394,73 @@ function substep(state: OutrunState, dt: number, input: OutrunInput, demo: boole
   if (off !== state.offroad) {
     state.offroad = off
     events.push({ type: 'offroad', on: off })
+    if (off) {
+      state.driftDir = 0
+      state.driftT = 0
+    }
+  }
+
+  // ---- slipstream drafting behind traffic & rivals
+  if (state.draftCooldown > 0) state.draftCooldown = Math.max(0, state.draftCooldown - dt)
+  let draftTargetCar: TrafficCar | null = null
+  let nearestDz = Infinity
+  if (!crash && !finished && !state.offroad && state.draftCooldown === 0 && ratio0 > 0.42) {
+    for (const car of state.cars) {
+      const dz = car.z - state.position
+      if (dz < DRAFT_MIN_DIST || dz > DRAFT_DIST) continue
+      const cseg = segmentAt(state, car.z)
+      const cx = worldX(cseg, car.side, car.rel)
+      if (Math.abs(cx - state.playerX) < DRAFT_GAP && dz < nearestDz) {
+        nearestDz = dz
+        draftTargetCar = car
+      }
+    }
+  }
+  const prevDraft = state.draft
+  if (draftTargetCar && control.gas && !control.brake) {
+    const closeness = 1 - Math.max(0, Math.min(1, (nearestDz - DRAFT_MIN_DIST) / (DRAFT_DIST - DRAFT_MIN_DIST)))
+    state.draft = Math.min(1, state.draft + DRAFT_CHARGE_RATE * (0.65 + closeness * 0.7) * dt)
+    state.draftCarId = draftTargetCar.id
+    addTurbo(state, dt * 0.26 * (0.7 + closeness * 0.6))
+  } else {
+    // Pulling out of a strong slipstream with gas on fires a SLINGSHOT boost!
+    if (prevDraft >= DRAFT_SLINGSHOT_AT && !draftTargetCar && !crash && !finished && !state.offroad && control.gas && !control.brake) {
+      state.drafts++
+      if (!demo) state.score += SLINGSHOT_SCORE
+      addTurbo(state, 0.16)
+      triggerBoost(state, 1.25, 'slingshot')
+      events.push({ type: 'slingshot', points: SLINGSHOT_SCORE })
+      state.draft = 0
+    } else {
+      state.draft = Math.max(0, state.draft - dt * 1.4)
+    }
+    state.draftCarId = 0
+  }
+
+  // ---- manual turbo overdrive
+  const wantBoost = !!control.boost
+  if (wantBoost && !state.boostPressed && !crash && !finished && !state.offroad && state.turbo >= TURBO_MIN) {
+    const spent = state.turbo
+    state.turbo = 0
+    triggerBoost(state, 1.0 + spent * 1.9, 'turbo')
+    events.push({ type: 'turbo', on: true })
+  }
+  state.boostPressed = wantBoost
+
+  if (state.boostT > 0) {
+    if (crash || finished) {
+      const wasTurbo = state.boostKind === 'turbo'
+      state.boostT = 0
+      state.boostKind = 'none'
+      if (wasTurbo) events.push({ type: 'turbo', on: false })
+    } else {
+      state.boostT = Math.max(0, state.boostT - dt)
+      if (state.boostT === 0) {
+        const wasTurbo = state.boostKind === 'turbo'
+        state.boostKind = 'none'
+        if (wasTurbo) events.push({ type: 'turbo', on: false })
+      }
+    }
   }
 
   // ---- longitudinal
@@ -962,7 +1469,7 @@ function substep(state: OutrunState, dt: number, input: OutrunInput, demo: boole
   // Lifting off at high revs pops the exhaust.
   if (state.gasOn && !gas && !crash && !finished && ratio0 > 0.3 && (state.rpm > 0.72 || ratio0 > 0.75)) events.push({ type: 'backfire' })
   state.gasOn = gas
-  state.throttle += ((gas || cruise ? 1 : 0) - state.throttle) * Math.min(1, dt * 8)
+  state.throttle += ((gas || cruise || state.boostT > 0 ? 1 : 0) - state.throttle) * Math.min(1, dt * 8)
   let accel = 0
   if (crash) {
     const k = crash.kind === 'tumble' ? 3.2 : crash.kind === 'spin' ? 0.7 : 0.4
@@ -970,14 +1477,22 @@ function substep(state: OutrunState, dt: number, input: OutrunInput, demo: boole
   } else {
     if (gas || cruise) {
       const g = GEAR_ACCEL[state.gear]
-      const fade = 1 - Math.pow(ratio0, 3) * 0.85
+      const fade = 1 - Math.pow(Math.min(1, ratio0), 3) * 0.85
       accel += g * fade * (state.shiftT > 0 ? 0.35 : 1) * (cruise ? 0.5 : 1)
     }
-    if (control.brake && !finished) accel -= BRAKE_DECEL
-    accel -= COAST_DECEL * (gas ? 0.2 : 1) + state.speed * DRAG
+    if (state.draft > 0.15 && gas) accel += 1300 * state.draft
+    if (state.boostT > 0) {
+      accel += state.boostKind === 'turbo' ? 4200 : 2600
+    }
+    if (control.brake && !finished) {
+      // A drift-initiation brake tap eases off decel slightly once drifting.
+      accel -= state.driftDir !== 0 ? BRAKE_DECEL * 0.55 : BRAKE_DECEL
+    }
+    accel -= COAST_DECEL * (gas || state.boostT > 0 ? 0.2 : 1) + state.speed * DRAG
     if (state.offroad && state.speed > OFFROAD_MAX) accel -= OFFROAD_DECEL
     if (state.offroad) accel -= state.speed * 0.25
-    accel -= state.skid * SKID_SCRUB
+    // Controlled drifting scrubs far less speed than an uncontrolled wash-out skid.
+    accel -= state.skid * SKID_SCRUB * (state.driftDir !== 0 ? 0.45 : 1)
     if (state.scrape) accel -= SCRAPE_DECEL
     if (state.status === 'timeout') accel -= 2200
   }
@@ -985,8 +1500,11 @@ function substep(state: OutrunState, dt: number, input: OutrunInput, demo: boole
   const next = state.segments[Math.min(state.segments.length - 1, seg.index + 1)]
   const slope = (next.y - seg.y) / SEG_LEN
   accel -= slope * GRAVITY
-  state.speed = Math.max(0, Math.min(MAX_SPEED * 1.04, state.speed + accel * dt))
-  if (state.speed < 30 && !gas) state.speed = Math.max(0, state.speed - 50 * dt)
+  const maxCap = state.boostT > 0 ? MAX_SPEED * BOOST_SPEED_MULT : MAX_SPEED * 1.04
+  // Smoothly settle back down to normal top speed once boost expires.
+  if (state.boostT === 0 && state.speed > MAX_SPEED * 1.04) accel -= 1800
+  state.speed = Math.max(0, Math.min(maxCap, state.speed + accel * dt))
+  if (state.speed < 30 && !gas && state.boostT === 0) state.speed = Math.max(0, state.speed - 50 * dt)
 
   // ---- gearbox
   const ratio = state.speed / MAX_SPEED
@@ -1002,6 +1520,10 @@ function substep(state: OutrunState, dt: number, input: OutrunInput, demo: boole
   state.shiftT = Math.max(0, state.shiftT - dt)
   const rpmTarget = rpmFor(ratio, gear) * (state.shiftT > 0 ? 0.82 : 1)
   state.rpm += (rpmTarget - state.rpm) * Math.min(1, dt * 14)
+  if (state.status === 'run') {
+    const kmh = displaySpeed(state)
+    if (kmh > state.topKmh) state.topKmh = kmh
+  }
 
   // ---- forward; the body keeps its vertical speed over a crest and falls back
   const prevY = roadY(state, state.position)
@@ -1036,7 +1558,7 @@ function substep(state: OutrunState, dt: number, input: OutrunInput, demo: boole
     }
   }
 
-  // ---- stage triggers
+  // ---- stage triggers, scenic landmarks & stage rival
   const segNow = segmentAt(state, state.position)
   if (state.forkDecide >= 0 && segNow.index >= state.forkDecide) decideFork(state, events)
   if (state.checkpointAt >= 0 && segNow.index >= state.checkpointAt) enterStage(state, state.segments[state.checkpointAt], events, demo)
@@ -1049,10 +1571,26 @@ function substep(state: OutrunState, dt: number, input: OutrunInput, demo: boole
     }
     events.push({ type: 'goal', timeBonus: state.goalBonus })
   }
+  // Landmark arrival trigger (once per stage).
+  if (state.status === 'run' && state.landmarkSeg >= 0 && state.landmarkPassedCol !== state.col && segNow.index >= state.landmarkSeg) {
+    state.landmarkPassedCol = state.col
+    const lm = stageLandmark(state.col, state.node)
+    state.landmarksSeen++
+    if (!demo) state.score += lm.bonus
+    events.push({ type: 'landmark', landmark: lm, points: lm.bonus })
+  }
+  // Spawn one named rival per stage during real runs (~22% into the stage body).
+  if (!demo && state.status === 'run' && state.rivalSpawnedCol !== state.col && state.spawnT < 1e7) {
+    const spawnSeg = state.stageStartSeg + Math.round(STAGE_SEGS * 0.22)
+    if (segNow.index >= spawnSeg && segNow.index < state.stageStartSeg + STAGE_SEGS - 350) {
+      spawnStageRival(state, 54)
+    }
+  }
 
-  // ---- traffic
+  // ---- traffic & rival duels
   moveTraffic(state, dt)
   if (state.status === 'run' || state.status === 'goal') updateTrafficSpawns(state, dt)
+  checkRivals(state, events, demo)
   if (!crash && state.status !== 'goal') collide(state, events, demo)
 
   // ---- clock and score
@@ -1074,6 +1612,31 @@ function substep(state: OutrunState, dt: number, input: OutrunInput, demo: boole
       state.status = 'timeout'
       events.push({ type: 'timeup' })
     }
+  }
+}
+
+/** Checks rival proximity announcements and clean overtake victories. */
+function checkRivals(state: OutrunState, events: OutrunEvent[], demo: boolean): void {
+  if (state.status !== 'run') return
+  for (const car of state.cars) {
+    if (!car.rival) continue
+    const def = RIVALS[car.rival]
+    const dz = car.z - state.position
+    if (!car.rivalAnnounced && dz > 0 && dz < SEG_LEN * 48) {
+      car.rivalAnnounced = true
+      events.push({ type: 'rival-near', rival: def })
+    }
+    if (!car.rivalBeaten && dz < -RIVAL_BEAT_LEAD) {
+      car.rivalBeaten = true
+      state.rivalsBeaten++
+      if (state.activeRivalId === car.id) state.activeRivalId = 0
+      addTurbo(state, 0.45)
+      if (!demo) state.score += def.bonus
+      events.push({ type: 'rival-beat', rival: def, points: def.bonus })
+    }
+  }
+  if (state.activeRivalId && !state.cars.some(c => c.id === state.activeRivalId)) {
+    state.activeRivalId = 0
   }
 }
 
@@ -1103,13 +1666,25 @@ function decideFork(state: OutrunState, events: OutrunEvent[]): void {
   // Build the next stage onto the end of the run-in.
   const prevCol = state.col
   const prevNode = state.node
+  const prevStageStart = state.stageStartSeg
+  const prevLandmarkSeg = state.landmarkSeg
   state.base = newBase
   state.col = nextCol
   state.node = nextNode
   buildStage(state)
-  // The live stage (clock, score, HUD) switches at the checkpoint gantry.
+  // Remember the next stage's start/landmark for when the checkpoint switches over;
+  // keep the current stage's values until then.
+  const nextStageStart = state.stageStartSeg
+  const nextLandmarkSeg = state.landmarkSeg
   state.col = prevCol
   state.node = prevNode
+  state.stageStartSeg = prevStageStart
+  state.landmarkSeg = prevLandmarkSeg
+  // Store upcoming landmark segment in a lightweight tag lookup on the checkpoint segment
+  // via searching props when entering stage, or stash via next stage start:
+  // Actually `enterStage` finds the stage's landmark directly from segments!
+  void nextStageStart
+  void nextLandmarkSeg
 }
 
 function enterStage(state: OutrunState, seg: RoadSegment, events: OutrunEvent[], demo: boolean): void {
@@ -1119,6 +1694,16 @@ function enterStage(state: OutrunState, seg: RoadSegment, events: OutrunEvent[],
   state.route.push(seg.node)
   state.splits.push(state.stageT)
   state.stageT = 0
+  state.stageStartSeg = seg.index
+  // Locate the newly entered stage's scenic landmark segment.
+  state.landmarkSeg = -1
+  for (let i = seg.index; i < state.segments.length; i++) {
+    const s = state.segments[i]!
+    if (s.col === seg.col && s.props.some(p => p.kind === 'landmark')) {
+      state.landmarkSeg = i
+      break
+    }
+  }
   const extend = extendFor(seg.col)
   if (!demo) {
     state.time += extend
@@ -1130,6 +1715,17 @@ function enterStage(state: OutrunState, seg: RoadSegment, events: OutrunEvent[],
 
 function moveTraffic(state: OutrunState, dt: number): void {
   for (const car of state.cars) {
+    if (car.rival && !car.rivalBeaten) {
+      const def = RIVALS[car.rival]
+      const dz = car.z - state.position
+      // Gentle arcade rubber-banding keeps the rival duel tense without feeling unfair:
+      // slows slightly if far ahead, pushes hard when you close in, yields once passed.
+      const baseSpd = MAX_SPEED * def.speedRatio
+      let targetSpd = baseSpd
+      if (dz > SEG_LEN * 42) targetSpd = Math.max(MAX_SPEED * 0.66, Math.min(baseSpd, state.speed * 0.92))
+      else if (dz < SEG_LEN * 8 && dz > -SEG_LEN * 2) targetSpd = Math.min(MAX_SPEED * 0.94, baseSpd * 1.04)
+      car.speed += (targetSpd - car.speed) * Math.min(1, dt * 2.2)
+    }
     car.z += car.speed * dt
     car.laneT -= dt
     // Only cars well ahead change lanes, so the one in front of you stays readable.
@@ -1141,9 +1737,13 @@ function moveTraffic(state: OutrunState, dt: number): void {
       car.targetRel = LANES[j]
     }
     const d = car.targetRel - car.rel
-    car.rel += Math.sign(d) * Math.min(Math.abs(d), 0.55 * dt)
+    car.rel += Math.sign(d) * Math.min(Math.abs(d), (car.rival ? 0.72 : 0.55) * dt)
   }
-  state.cars = state.cars.filter(c => c.z > state.position - SEG_LEN * 3 && c.z < state.segments.length * SEG_LEN - SEG_LEN * 4)
+  // Keep rivals alive a bit further behind so the beat trigger can fire cleanly.
+  state.cars = state.cars.filter(c => {
+    const keepBack = c.rival && !c.rivalBeaten ? RIVAL_BEAT_LEAD + SEG_LEN * 4 : SEG_LEN * 3
+    return c.z > state.position - keepBack && c.z < state.segments.length * SEG_LEN - SEG_LEN * 4
+  })
 }
 
 function collide(state: OutrunState, events: OutrunEvent[], demo: boolean): void {
@@ -1166,6 +1766,10 @@ function collide(state: OutrunState, events: OutrunEvent[], demo: boolean): void
       state.crashes++
       state.chain = 0
       state.chainT = 0
+      state.driftDir = 0
+      state.driftT = 0
+      state.draft = 0
+      state.draftCooldown = DRAFT_CRASH_COOLDOWN
       if (rel > SPIN_REL) {
         state.crash = { kind: 'spin', t: 0, dur: SPIN_TIME, dir }
         state.speed = car.speed * 0.75
@@ -1186,7 +1790,9 @@ function collide(state: OutrunState, events: OutrunEvent[], demo: boolean): void
       if (gap < CLOSE_PASS_GAP && state.speed > MAX_SPEED * 0.6) {
         state.closes++
         state.chain = state.chainT > 0 ? Math.min(CHAIN_MAX, state.chain + 1) : 1
+        if (state.chain > state.maxChain) state.maxChain = state.chain
         state.chainT = CHAIN_WINDOW
+        addTurbo(state, 0.16)
         const points = CLOSE_PASS_SCORE * state.chain
         if (!demo) state.score += points
         events.push({ type: 'close', chain: state.chain, points })
@@ -1209,6 +1815,9 @@ function collide(state: OutrunState, events: OutrunEvent[], demo: boolean): void
         state.crashes++
         state.chain = 0
         state.chainT = 0
+        state.driftDir = 0
+        state.driftT = 0
+        state.draft = 0
         if (state.speed > TUMBLE_SPEED) {
           state.crash = { kind: 'tumble', t: 0, dur: TUMBLE_TIME, dir }
           events.push({ type: 'crash', kind: 'tumble' })
