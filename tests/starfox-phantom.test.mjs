@@ -8,7 +8,7 @@ import {
   createPhantomState, beginPhantomDetour, collectPhantomRing,
   breakPhantomCrystal, damageShadowRival, stepPhantom,
 } from '../themes/starfox/phantom.ts'
-import { LANE, LANES } from '../themes/starfox/balance.ts'
+import { LANE, LANES, laneOf } from '../themes/starfox/balance.ts'
 import { mulberry32 } from '../themes/starfox/encounters.ts'
 
 describe('Star Fox Phantom Belt detour', () => {
@@ -60,10 +60,14 @@ describe('Star Fox Phantom Belt detour', () => {
     }
   })
 
-  it('places all 5 Phantom gold score rings inside the corridor and pays boost + full-sweep bonuses', () => {
+  it('places all 5 Phantom gold score rings inside open lanes of their paired crystal waves and pays boost + full-sweep bonuses', () => {
+    const rng = mulberry32(99)
     for (let i = 0; i < PHANTOM.ringCount; i++) {
       const p = phantomRingPos(i)
       assert.ok(Math.abs(p.x) <= 0.85 && p.y >= 0.2 && p.y <= 0.85, `ring ${i}`)
+      const pairedWall = phantomCrystalWall(i + 1, rng)
+      const lane = laneOf(p.x)
+      assert.equal(pairedWall.lanes[lane], false, `ring ${i} (lane ${lane}) must sit inside an open lane of crystal wave ${i + 1}`)
     }
     const st = createPhantomState(1)
     beginPhantomDetour(st, 1)

@@ -210,7 +210,7 @@ export function createPhantom(ctx: Ctx): Phantom {
     const baseZ = -182
     for (let l = 0; l < LANES; l++) {
       if (!wall.lanes[l]) continue
-      const x = laneCentreX(l, ctx.laneX) + rand(-0.6, 0.6)
+      const x = laneCentreX(l, ctx.laneX) + rand(-0.35, 0.35)
       const y = clamp(laneY(wall.yNorm) + rand(-1.5, 1.5), LANE_Y_LO + 0.4, LANE_Y_HI - 0.3)
       spawnCrystal(x, y, baseZ - rand(0, 14), rand(1.45, 2.05), (waveIdx + l) % 3 === 0)
     }

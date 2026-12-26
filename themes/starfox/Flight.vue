@@ -328,6 +328,7 @@ function quitToGameOver(): void {
 
 function startRun(opts?: StartOpts) {
   if (!ctx) return
+  ;(document.activeElement as HTMLElement | null)?.blur?.()
   ctx.touch = isTouch.value
   clearInput()
   paused.value = false
@@ -344,6 +345,7 @@ function startScoreAttack(sector: number) {
 
 function returnToTitle() {
   if (!ctx) return
+  ;(document.activeElement as HTMLElement | null)?.blur?.()
   clearInput()
   paused.value = false
   running.value = false
@@ -373,7 +375,7 @@ function syncKeys() {
 
 function onKeyDown(e: KeyboardEvent) {
   if (!ctx) return
-  if (e.code === 'Enter' && !e.repeat && (!ctx.started || (ctx.over && ctx.run.deathEmitted))) {
+  if (e.code === 'Enter' && !e.repeat && !isUiTarget(e.target) && (!ctx.started || (ctx.over && ctx.run.deathEmitted))) {
     if (ctx.over && ctx.mode === 'scoreAttack') startScoreAttack(ctx.scoreAttackSector)
     else startCampaign()
     return

@@ -203,7 +203,7 @@ export function createRun(ctx: Ctx, sound: SoundLike): Run {
       ctx.player.reset()
       ctx.squad.reset()
       ctx.story.hush()
-      sound.music.stop(false)
+      sound.music.stop()
       ctx.out.boss(0, 0, false, '')
     },
     end(reason) {

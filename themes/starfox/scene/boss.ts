@@ -44,6 +44,8 @@ export interface Boss {
   readonly dying: boolean
   readonly id: BossId | null
   readonly name: string
+  /** Current world z of the boss root (for Formation Volley beam blasts). */
+  readonly z: number
   /** World-speed multiplier while the fight runs (the Crown's chase). */
   readonly speedMul: number
   /** Start this sector's boss (or `id`, for the debug hook). */
@@ -359,6 +361,7 @@ export function createBoss(ctx: Ctx): Boss {
     get dying() { return deathT >= 0 },
     get id() { return active ? rt.id : null },
     get name() { return name },
+    get z() { return rt.z },
     get speedMul() { return active && deathT < 0 ? rt.speedMul : 1 },
     start(forceId) {
       if (active) boss.clear()

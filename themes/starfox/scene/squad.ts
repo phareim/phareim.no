@@ -274,7 +274,7 @@ export function createSquad(ctx: Ctx): Squad {
     if (ctx.phantom.locate(SHADOW_TARGET_ID, loc) && Math.abs(loc.x - m.x) < 3.4 && Math.abs(loc.y - m.y) < 3.4) {
       ctx.phantom.laserHit(loc.x, loc.y, loc.z, FORMATION_VOLLEY.beamDamage)
     }
-    if (ctx.boss.active) ctx.boss.blast(m.x, m.y, -60, 4.5, FORMATION_VOLLEY.bossDamage, FORMATION_VOLLEY.bossDamage)
+    if (ctx.boss.active) ctx.boss.blast(m.x, m.y, ctx.boss.z, 4.5, FORMATION_VOLLEY.bossDamage, FORMATION_VOLLEY.bossDamage)
     ctx.shots.clearBoltsNear(m.x, m.y, m.z - 14, 14)
   }
 

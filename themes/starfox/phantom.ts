@@ -14,7 +14,7 @@
  *   5. exiting   (0.85 s)  hyperspace flash back to the main sector climax
  */
 
-import { LANES, echoMul } from './balance.ts'
+import { LANES, echoMul, laneCenter } from './balance.ts'
 import { TELEGRAPH_MIN } from './bosses.ts'
 import { loopOf } from './ids.ts'
 
@@ -133,17 +133,18 @@ export function phantomCrystalWall(waveIndex: number, rng: () => number = Math.r
   return { lanes, gapLane, yNorm }
 }
 
-/** Normalised position (x -1..1, y 0..1) for the i-th Phantom gold score ring. */
+/**
+ * Normalised position (x -1..1, y 0..1) for the i-th Phantom gold score ring.
+ * Paired with crystal wave `i + 1`: every ring sits squarely inside an open
+ * lane of `GAP_PATTERNS[i + 1]` so threading it never collides with a crystal.
+ */
 export function phantomRingPos(index: number): { x: number; y: number } {
-  const pattern: readonly [number, number][] = [
-    [-0.4, 0.42],
-    [0.18, 0.65],
-    [0.58, 0.35],
-    [-0.12, 0.72],
-    [-0.55, 0.48],
-  ]
-  const p = pattern[((Math.floor(index) % pattern.length) + pattern.length) % pattern.length]!
-  return { x: p[0], y: p[1] }
+  const i = ((Math.floor(index) % PHANTOM.ringCount) + PHANTOM.ringCount) % PHANTOM.ringCount
+  const waveIdx = (i + 1) % GAP_PATTERNS.length
+  const [g0, g1] = GAP_PATTERNS[waveIdx]!
+  const lane = i % 2 === 0 ? g0 : g1
+  const ys = [0.45, 0.62, 0.36, 0.68, 0.48] as const
+  return { x: laneCenter(lane), y: ys[i]! }
 }
 
 /** Aerobatic figure-8 flight path for Shadow Wing inside the rift arena. */
