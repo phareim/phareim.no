@@ -547,9 +547,9 @@ function onGameRestart() {
    the top, under the intercom (at most three lines: 130 px upright, 80 px
    in the corner on a short landscape screen). */
 @media (max-width: 640px), (max-height: 520px) {
-  .sfx-dock { width: 172px; bottom: calc(12px + var(--app-safe-bottom, 0px)); }
+  .sfx-dock { width: min(190px, calc(100vw - 188px)); bottom: calc(12px + var(--app-safe-bottom, 0px)); }
   .sfx-dock .sfx-bar { width: 160px; height: 8px; }
-  .landing .sfx-dock .sfx-line { margin: 0; line-height: 1; }
+  .landing .sfx-dock .sfx-line { margin: 0; line-height: 1; white-space: nowrap; }
   .sfx-alerts {
     position: fixed;
     left: 16px;

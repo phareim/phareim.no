@@ -139,9 +139,14 @@ export function createEnemies(ctx: Ctx): Enemies {
   const chaserIds = new Set<number>()
   const kills = { player: 0, wing: 0 }
   let count = 0
-  let aceAlive = 0
   const acePt = { x: 0, y: 0, z: 0 }
   const met = new Set<EnemyKind>()
+
+  function countAces(): number {
+    let n = 0
+    for (const o of list) if (o.active && o.ace) n++
+    return n
+  }
 
   function spawn(kind: EnemyKind, x: number, y: number, z: number): Enemy | null {
     let e: Enemy | null = null
@@ -229,10 +234,7 @@ export function createEnemies(ctx: Ctx): Enemies {
       ctx.flashColor = P.gold
       triggerHitStop(ctx, 0.065)
     }
-    if (quiet) {
-      if (isAce) aceAlive = Math.max(0, aceAlive - 1)
-      return
-    }
+    if (quiet) return
     if (k === 'splitter') {
       for (let i = 0; i < POD.mites; i++) {
         const m = spawn('mite', x + (i === 0 ? -POD.spread : POD.spread), y, z)
@@ -242,21 +244,18 @@ export function createEnemies(ctx: Ctx): Enemies {
     if (k === 'carrier') ctx.pickups.capsule(null, x, y, z)
     if (e.role === 1) ctx.sets.chaserDown()
     if (e.role === 2) ctx.sets.rivalDown()
-    if (isAce) {
-      aceAlive = Math.max(0, aceAlive - 1)
-      if (aceAlive === 0 && live(ctx)) {
-        const done = completeAceSquadron(ctx.arsenal)
-        addScore(ctx, done.score)
-        ctx.fx.shock(x, y, z, 14, 0.55)
-        ctx.flash = Math.max(ctx.flash, 0.55)
-        ctx.flashColor = P.gold
-        ctx.shake = Math.max(ctx.shake, 0.9)
-        triggerHitStop(ctx, 0.065)
-        ctx.out.toast(`ACE SQUADRON CLEARED · +${done.score}`)
-        ctx.story.cue(done.cue)
-        ctx.pickups.capsule(ctx.arsenal.laser < 3 ? 'laser' : 'overdrive', clamp(x, -ctx.laneX * 0.7, ctx.laneX * 0.7), clamp(y, 0.5, 4.5), Math.min(-38, z))
-        ctx.run.arsenalDirty()
-      }
+    if (isAce && countAces() === 0 && live(ctx)) {
+      const done = completeAceSquadron(ctx.arsenal)
+      addScore(ctx, done.score)
+      ctx.fx.shock(x, y, z, 14, 0.55)
+      ctx.flash = Math.max(ctx.flash, 0.55)
+      ctx.flashColor = P.gold
+      ctx.shake = Math.max(ctx.shake, 0.9)
+      triggerHitStop(ctx, 0.065)
+      ctx.out.toast(`ACE SQUADRON CLEARED · +${done.score}`)
+      ctx.story.cue(done.cue)
+      ctx.pickups.capsule(ctx.arsenal.laser < 3 ? 'laser' : 'overdrive', clamp(x, -ctx.laneX * 0.7, ctx.laneX * 0.7), clamp(y, 0.5, 4.5), Math.min(-38, z))
+      ctx.run.arsenalDirty()
     }
     if (live(ctx)) {
       scoreKill(ctx, isAce ? ACE_SQUADRON.scoreEach : ENEMY_STATS[k].score)
@@ -385,7 +384,6 @@ export function createEnemies(ctx: Ctx): Enemies {
       e.hp = 1
     },
     spawnAceSquadron() {
-      aceAlive = 0
       const n = ACE_SQUADRON.count
       for (let i = 0; i < n; i++) {
         const pt = aceFormationPoint(i, n, 0, acePt)
@@ -397,7 +395,6 @@ export function createEnemies(ctx: Ctx): Enemies {
         e.hp = e.maxHp = ACE_SQUADRON.hp
         e.shoots = true
         e.fireT = rand(1.2, 2.6)
-        aceAlive++
       }
     },
     laserHit(x, y, z, dmg, owner, skipUid) {
@@ -486,7 +483,6 @@ export function createEnemies(ctx: Ctx): Enemies {
             }
           }
           if (e.t >= ACE_SQUADRON.duration) {
-            aceAlive = Math.max(0, aceAlive - 1)
             ctx.fx.sparks(e.x, e.y, e.z, P.gold, 10, 8)
             deactivate(e)
             continue
@@ -508,7 +504,6 @@ export function createEnemies(ctx: Ctx): Enemies {
       for (const e of list) deactivate(e)
       targets.length = 0
       wingTargets.length = 0
-      aceAlive = 0
       met.clear()
       if (!live(ctx)) { kills.player = 0; kills.wing = 0 }
     },

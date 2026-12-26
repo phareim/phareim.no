@@ -303,7 +303,7 @@ function syncKeys() {
 
 function onKeyDown(e: KeyboardEvent) {
   if (!ctx) return
-  if (e.code === 'Enter' && (!ctx.started || (ctx.over && ctx.run.deathEmitted))) {
+  if (e.code === 'Enter' && !e.repeat && (!ctx.started || (ctx.over && ctx.run.deathEmitted))) {
     startRun()
     return
   }
@@ -440,7 +440,8 @@ function onBombButton() {
 
 function setThrustTouch(kind: 'boost' | 'brake', on: boolean) {
   const inp = ctx?.player.input
-  if (!inp || !ctx || !live(ctx) || paused.value) return
+  if (!inp || !ctx) return
+  if (on && (!live(ctx) || paused.value)) return
   if (kind === 'boost') inp.boost = on
   else inp.brake = on
 }

@@ -302,7 +302,7 @@ export function createSquad(ctx: Ctx): Squad {
           if (m.sweepT <= 0) {
             m.sweepT = 0.08
             m.sweepLeft--
-            ctx.shots.laser(ctx.player.x + (m.sweepLeft % 2 ? -0.9 : 0.9), ctx.player.y + 0.1, -2.5, P.gold, 2, m.slot, 1)
+            ctx.shots.counterLaser(m.x, m.y + 0.1, m.z - 1.2, ctx.player.x + (m.sweepLeft % 2 ? -0.9 : 0.9), ctx.player.y + 0.1, -55, P.gold, 2, 1)
             ctx.fx.sparks(m.x, m.y, m.z - 1, WING_TRIMS[m.id][0], 5, 6)
           }
         }
