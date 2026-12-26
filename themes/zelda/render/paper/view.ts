@@ -31,6 +31,7 @@ import { PAPER_UNIFORMS } from './paperShader'
 import { createPaperSky, type PaperSky } from './sky'
 import { createPaperStage, type PaperStage } from './stage'
 import { createPaperStandees, type PaperStandees } from './standees'
+import { createTether, type Tether } from './tether'
 import { createPaperTerrain, type PaperTerrain } from './terrain'
 import { sceneryFor, sceneryState } from './zones'
 
@@ -116,6 +117,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
   const terrain: PaperTerrain = createPaperTerrain(stage.terrainGroup)
   const standees: PaperStandees = createPaperStandees(stage.actorGroup)
   const confetti: ConfettiSystem = createConfettiSystem(stage.fxGroup)
+  const tether: Tether = createTether(stage.fxGroup)
 
   const lights: Light[] = []
   let warmedMapId = ''
@@ -426,10 +428,12 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     kit.setSpan(null)
     kit.setFacing(0)
     kit.setHeroBare(false)
+    kit.setTetherBare(true)
 
     const allItems = kit.queue(standees.scratchContext, s, ui, qx, qy, qw, qh, lights, standees.flatContext)
 
     hookLight(s, lights)
+    tether.sync(s, time, reduced, lights, terrain.getGroundElevation)
     const glow = heroFocus && lookOf(def.look).hero
     if (glow) lights.push({ x: s.hero.x, y: s.hero.y + 0.5, z: 0.5, r: glow.r, color: glow.color, a: glow.a })
 
@@ -466,6 +470,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       degaussPulse,
       getGroundElevation: terrain.getGroundElevation,
       isExtrudedBuildingCell: terrain.isExtrudedBuildingCell,
+      eye: stage.camera.position,
     })
 
     emitGameplayConfetti(s, ui)
@@ -602,6 +607,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     terrain.dispose()
     sky.dispose()
     confetti.dispose()
+    tether.dispose()
     stage.dispose()
   }
 

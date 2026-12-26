@@ -357,7 +357,9 @@ export interface Kit {
    * what the hero holds up (a pot, a found thing) and still adds the blade's light.
    */
   setHeroBare(on: boolean): void
-  /** The scene step (px) from one world point to another, for a drawing that reaches from its own thing to a second one (the twins' tether, the king's shards); null: the classic step. */
+  /** The same for the tether between the twins (`paper/tether.ts`). */
+  setTetherBare(on: boolean): void
+  /** The scene step (px) from one world point to another, for a drawing that reaches from its own thing to a second one (a fallen foe's pop, off the way it was struck); null: the classic step. */
   setSpan(fn: ((x1: number, y1: number, x2: number, y2: number) => Vec) | null): void
   /** `into`: the colour a fade ends in (the classic night, or a view's own sheet). */
   flashFade(g: G, s: GameState, ui: FrameUI, dt: number, into?: string): number
@@ -766,9 +768,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     g.fillRect(Math.round(x - w / 2) + 1, Math.round(y) + 2, w - 2, 1)
   }
 
-  /** A thin curl of smoke off the joint: a few grey puffs rising, drifting and fading. */
-  function smoke(g: G, x: number, y: number, time: number, reduced: boolean) {
-    for (let i = 0; i < 4; i++) {
   /** A price: a paper tag beside the thing, on a string from it, clear of whoever stands before it to buy. Red to one who is short. */
   function priceTag(g: G, x: number, y: number, price: number, afford: boolean) {
     const t = String(price)
@@ -790,6 +789,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     drawText(g, t, x + 6, y + 2, afford ? '#1c5a35' : '#c2183f')
   }
 
+  /** A thin curl of smoke off the joint: a few grey puffs rising, drifting and fading. */
+  function smoke(g: G, x: number, y: number, time: number, reduced: boolean) {
+    for (let i = 0; i < 4; i++) {
       const age = reduced ? i / 4 : ((time * 0.35 + i / 4) % 1)
       const px = Math.round(x + Math.sin(age * 6 + i) * 2 + age * 3)
       const py = Math.round(y - age * 14)
@@ -1084,6 +1086,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let arc = false
   /** The view draws the hero's body and blade itself (`setHeroBare`). */
   let heroBare = false
+  let tetherBare = false
   /** How far the view's camera is turned from north (`Kit.setFacing`): figures show the side it sees. */
   let facing = 0
   /** A world angle as the view shows it (the classic view: as it is). */
@@ -1314,11 +1317,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     if (e.kind === 'gemini' && e.ai.mode !== 'down') {
       const other = this_map_twin(e)
-      if (other && !other.dead && other.ai.mode !== 'down' && e.home.x > other.home.x) {
+      if (other && !other.dead && other.ai.mode !== 'down' && e.home.x > other.home.x && !tetherBare) {
         // The tether between the twins.
-        const to = span ? span(e.x, e.y, other.x, other.y) : null
-        const ox = to ? x + to.x : other.x * T - cx
-        const oy = to ? e.y * T - cy - 10 + to.y : other.y * T - cy - 10
+        const ox = other.x * T - cx
+        const oy = other.y * T - cy - 10
         const flick = Math.floor(time * 20) % 2
         g.strokeStyle = flick ? '#ff2fa0' : '#2ff3ff'
         g.lineWidth = 2
@@ -1353,19 +1355,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       if (e.ai.tell > 0 && Math.floor(time * 16) % 2 === 0) {
         g.fillStyle = '#ff2fa0'
         g.fillRect(Math.round(x) - 14, Math.round(feet - 40), 28, 1)
-      }
-      if (!down) {
-        const bits = e.ai.shards as number
-        for (let i = 0; i < 4; i++) {
-          if (!(bits & (1 << i))) continue
-          const p = shardPos(e, i)
-          const to = span ? span(e.x, e.y, p.x, p.y) : null
-          const sx = to ? x + to.x : p.x * T - cx
-          const sy = to ? e.y * T - cy + to.y : p.y * T - cy
-          shadow(g, sx, sy + 8, 6)
-          put(g, 'shard', sx, sy + 4)
-          lights.push({ x: p.x, y: p.y, r: 1.6, color: '#ff2fa0', a: 0.8 })
-        }
       }
       return
     }
@@ -1634,8 +1623,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       items.push({ x: d.x, foot: 4 / T, y: d.y, draw: () => { shadow(g, d.x * T - cx, d.y * T - cy + 3, 5); put(g, name, d.x * T - cx, d.y * T - cy + 4 - d.z * T) } })
       if (d.kind === 'bit5' || d.kind === 'key') lights.push({ x: d.x, y: d.y, r: 0.9, color: d.kind === 'key' ? '#ffd23f' : '#2f5fd0', a: 0.5 })
     }
-        // (On the counter, not before it.)
-        ...(p.shop ? { z: 0.68 } : {}),
     for (const p of m.pickups) {
       if (p.hidden) continue
       // (One heart piece lies there as what it is kept in, and that is running.)
@@ -1646,6 +1633,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         foot: 5 / T,
         tile: true,
         y: p.y,
+        // (On the counter, not before it.)
+        ...(p.shop ? { z: 0.68 } : {}),
         draw: () => {
           const px = p.x * T - cx
           const py = p.y * T - cy
@@ -1708,6 +1697,16 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       if (roomed(kind) && e.cell !== s.zoneIndex && !(s.scroll && e.cell === s.scroll.index)) continue
       if (unseen(e, s)) continue
       items.push({ x: e.x, foot: e.r + 1 / T, ay: e.y, y: e.kind === 'eye' ? e.y + 0.4 : e.y, big: BIG.has(e.kind), draw: () => drawEnemy(g, s, e, cx, cy, lights) })
+      // The king's shards hurt where they are: each stands there by itself, and one behind him shows in front of him.
+      if (e.kind === 'king' && e.ai.mode !== 'down') for (let i = 0; i < 4; i++) {
+        if (!((e.ai.shards as number) & (1 << i))) continue
+        const p = shardPos(e, i)
+        items.push({ x: p.x, foot: 7 / T, y: p.y < e.y ? e.y + 0.01 : p.y, ay: p.y, front: p.y < e.y + e.r ? (e.y + e.r - p.y) * 1.8 + 0.2 : 0, draw: () => {
+          shadow(g, p.x * T - cx, p.y * T - cy + 8, 6)
+          put(g, 'shard', p.x * T - cx, p.y * T - cy + 4)
+        } })
+        lights.push({ x: p.x, y: p.y, r: 1.6, color: '#ff2fa0', a: 0.8 })
+      }
       const more = foePic(e.kind)?.more?.(e, picKit(s, cx, cy, lights))
       if (more) for (const o of more) items.push({ x: o.x, foot: 6 / T, y: o.y, ...(o.big ? { big: true } : {}), draw: () => o.draw(g, o.x * T - cx, o.y * T - cy + 6) })
     }
@@ -2766,6 +2765,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     setAim(fn) { aim = fn ?? (a => a) },
     setFacing(yaw) { facing = yaw; setLunaFacing(yaw) },
     setHeroBare(on) { heroBare = on },
+    setTetherBare(on) { tetherBare = on },
     setSpan(fn) { span = fn },
     flashFade,
     present,
@@ -2923,6 +2923,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     begin(s, ui, dt)
     // A view that draws the hero itself says so again each frame.
     heroBare = false
+    tetherBare = false
     // Can the view on its way in (or on screen) draw? While it cannot, the turn waits on the classic picture.
     const coming = turn.shown ? views.get(turn.shown) : undefined
     let ready = true
