@@ -5,16 +5,16 @@
 
 <script setup lang="ts">
 /**
- * SPACE INVADERS (Neon Coast Edition): canvas stage, FX, audio & input glue.
+ * SPACE INVADERS (Legend Edition): canvas stage, FX, audio & input glue.
  *
  * Pure rules live in `./engine.ts`, procedural Neon Coast audio in `./audio.ts`,
  * and Neon Shrine pixel sprites/bunkers/scenery in `./pixel.ts`.
  *
  * Shell contract: full-viewport canvas locked to `var(--app-height, 100dvh)`,
- * respects `--app-safe-bottom`, silent attract-mode autopilot until Enter/tap,
- * Esc tap pauses / 3 s hold quits, P pauses, Hangar ship colours re-read on
- * every start, global radio parked during live runs (kept parked while paused)
- * and unparked on game over / demo / unmount.
+ * respects `--app-safe-bottom`, silent animated attract-mode skirmish until
+ * Enter/tap, Esc tap pauses / 3 s hold quits, P pauses, Hangar ship colours
+ * re-read on every start, global radio parked during live runs (kept parked
+ * while paused) and unparked on game over / demo / unmount.
  */
 import EscHold from '../base/EscHold.vue'
 import { createPixelStage, type PixelStage } from '../base/pixel/stage'
@@ -23,20 +23,25 @@ import { safeBottom } from '../base/safeBottom'
 import { readShipDef } from '~/composables/useShip'
 import { parkRadio, unparkRadio, useSound } from '~/composables/useSound'
 import {
+  ABDUCTOR_SPRITE,
   BUNKER_REVEAL_DUR,
   CANNON,
   COMMAND_SPRITE,
   FEVER_DURATION,
   FEVER_THRESHOLD,
   FORM_REVEAL_DUR,
+  MEDALS,
   MITE_A,
   MITE_B,
   PICKUP_LABELS,
   ROWS,
   UFO_SPRITE,
+  WINGMAN_SPRITE,
+  bossVariantName,
   clamp,
   clampCannon,
   createGame,
+  dailyDateKey,
   fire,
   groundLine,
   invaderRect,
@@ -51,7 +56,9 @@ import {
   stepGame,
   type Game,
   type GameEvent,
+  type GameMode,
   type InputState,
+  type RunStats,
 } from './engine'
 import {
   COMMAND_LOOK,
@@ -60,9 +67,12 @@ import {
   UFO_LOOK,
   cannonRows,
   createInvadersScene,
+  drawAbductorGlow,
+  drawAbductorSprite,
   drawBossGlow,
   drawBossSprite,
   drawBunkerEmbers,
+  drawWingmanSprite,
   paintBunker,
   pickupRowsFor,
   ring,
@@ -71,17 +81,29 @@ import {
 } from './pixel'
 import { invadersAudio } from './audio'
 
+const props = withDefaults(defineProps<{
+  mode?: GameMode
+  dailyKey?: string
+}>(), {
+  mode: 'arcade',
+  dailyKey: '',
+})
+
 const emit = defineEmits<{
   score: [n: number]
   wave: [n: number]
   lives: [n: number]
   paused: [v: boolean]
-  stats: [s: { maxStreak: number; bossesDefeated: number }]
+  stats: [s: RunStats]
+  selectMode: [m: GameMode]
+  title: []
   death: []
   restart: []
   started: []
   over: []
 }>()
+
+const MODE_ORDER: readonly GameMode[] = ['arcade', 'daily', 'bossRush']
 
 const sound = useSound()
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -154,15 +176,20 @@ function rand(lo: number, hi: number): number {
 
 // ---------------------------------------------------------------- scene & FX helpers
 
-function skyVariantForWave(wave: number, started: boolean): number {
-  if (!started) return 0
-  if (isBossWave(wave)) return 3
-  return (wave - 1) % 3
+function skyVariantForWave(g: Game): number {
+  if (!g.started) return 0
+  if (g.boss) {
+    if (g.boss.variant === 'twinBeam') return 1
+    if (g.boss.variant === 'swarmMother') return 2
+    return 3
+  }
+  if (isBossWave(g.wave, g.mode)) return 3
+  return (g.wave - 1) % 3
 }
 
 function refreshScene(force = false): void {
   if (!stage || !game) return
-  const v = skyVariantForWave(game.wave, game.started)
+  const v = skyVariantForWave(game)
   if (!force && v === sceneVariant) return
   sceneVariant = v
   scene.layout(stage.vw, stage.vh, stage.px(groundLine(game)), v)
@@ -367,6 +394,49 @@ function processEvent(g: Game, ev: GameEvent, audible: boolean): void {
       }
       if (audible) invadersAudio.saucerHit(ev.killed, ev.kind === 'command')
       break
+    case 'abductorSpawn':
+      if (audible) invadersAudio.abductorSpawn()
+      break
+    case 'abductorBeam':
+      if (audible) invadersAudio.abductorBeam()
+      break
+    case 'abductorHit':
+      if (ev.killed) {
+        shatterSprite(
+          ABDUCTOR_SPRITE,
+          ev.x - (ABDUCTOR_SPRITE[0]!.length * g.px) / 2,
+          ev.y - (ABDUCTOR_SPRITE.length * g.px) / 2,
+          g.px,
+          PINK,
+        )
+        explode(ev.x, ev.y, true, PINK)
+      } else {
+        spawnParticles(ev.x, ev.y, GOLD, 10, 180)
+        shake = Math.min(1, shake + 0.16)
+      }
+      break
+    case 'wingmanRescue':
+      spawnParticles(ev.podX, ev.podY, CYAN, 22, 220)
+      spawnParticles(ev.podX, ev.podY, GOLD, 12, 180)
+      shockwaves.push({ x: ev.podX, y: ev.podY, radius: 6, life: 1, color: CYAN })
+      shockwaves.push({ x: ev.podX, y: ev.podY, radius: 12, life: 1, color: GOLD })
+      sunFlare = Math.max(sunFlare, 0.7)
+      if (audible) invadersAudio.wingmanRescue()
+      break
+    case 'wingmanLost':
+      shatterSprite(
+        WINGMAN_SPRITE,
+        ev.x - (WINGMAN_SPRITE[0]!.length * g.px) / 2,
+        ev.y - (WINGMAN_SPRITE.length * g.px) / 2,
+        g.px,
+        CYAN,
+      )
+      spawnParticles(ev.x, ev.y, '#ffffff', 12, 200)
+      shockwaves.push({ x: ev.x, y: ev.y, radius: 10, life: 1, color: CYAN })
+      whiteFlash = Math.max(whiteFlash, 0.35)
+      shake = Math.min(1, shake + 0.45)
+      if (audible) invadersAudio.wingmanLost(ev.intercepted)
+      break
     case 'feverStart':
       sunFlare = 1
       whiteFlash = 0.65
@@ -393,6 +463,17 @@ function processEvent(g: Game, ev: GameEvent, audible: boolean): void {
     case 'waveClear':
       sunFlare = 1
       if (audible) invadersAudio.waveClear()
+      break
+    case 'medal':
+      sunFlare = Math.max(sunFlare, 0.85)
+      if (audible) invadersAudio.medal(ev.medals.length)
+      break
+    case 'victory':
+      whiteFlash = 0.55
+      sunFlare = 1
+      explode(g.SW * 0.3, g.SH * 0.35, true, GOLD)
+      explode(g.SW * 0.7, g.SH * 0.35, true, CYAN)
+      if (audible) invadersAudio.victory()
       break
     case 'waveStart':
       refreshScene()
@@ -431,11 +512,22 @@ function processEvent(g: Game, ev: GameEvent, audible: boolean): void {
     case 'popup':
       popups.push({ x: ev.x, y: ev.y, text: ev.text, t: 0, color: ev.color })
       break
-    case 'over':
+    case 'over': {
       unparkRadio()
-      emit('stats', { maxStreak: g.maxStreak, bossesDefeated: g.bossesDefeated })
+      const acc = g.totalVolleysFired > 0 ? clamp(g.totalVolleysHit / g.totalVolleysFired, 0, 1) : 0
+      emit('stats', {
+        maxStreak: g.maxStreak,
+        bossesDefeated: g.bossesDefeated,
+        accuracy: acc,
+        medals: { ...g.medalsEarned },
+        wingmenRescued: g.wingmenRescued,
+        victory: g.victory,
+        mode: g.mode,
+        dailyKey: g.dailyKey,
+      })
       emit('over')
       break
+    }
     case 'death':
       emit('death')
       break
@@ -480,13 +572,20 @@ function beginDemo(): void {
   refreshScene(true)
 }
 
-function startGame(): void {
+function returnToTitle(): void {
+  beginDemo()
+  emit('title')
+}
+
+function startGame(overrideMode?: GameMode, overrideDailyKey?: string): void {
   if (!game) return
   shipDef = readShipDef()
   paused.value = false
   emit('paused', false)
   clearInput()
-  startRun(game)
+  const mode = overrideMode ?? props.mode ?? 'arcade'
+  const dk = overrideDailyKey ?? (props.dailyKey || dailyDateKey())
+  startRun(game, { mode, dailyKey: dk })
   resetFx()
   reportedScore = -1
   reportedWave = -1
@@ -511,7 +610,6 @@ function togglePause(): void {
   game.paused = paused.value
   clearInput()
   emit('paused', paused.value)
-  // Radio stays parked behind the pause card (global-radio contract).
 }
 
 function quitToGameOver(): void {
@@ -524,7 +622,7 @@ function quitToGameOver(): void {
   handleEvents(game)
 }
 
-defineExpose({ togglePause, quitToGameOver })
+defineExpose({ togglePause, quitToGameOver, startGame, returnToTitle })
 
 // ---------------------------------------------------------------- update FX
 
@@ -713,7 +811,6 @@ function drawFormation(g: CanvasRenderingContext2D, gm: Game, now: number): void
       const jx = telegraph ? Math.round(Math.sin(now * 55) * 2) * gm.px : 0
       g.globalAlpha = rowA
       const spr = drawSpriteAt(g, rows, rc.x + jx, rc.y, look, telegraph ? '#ffffff' : undefined)
-      // Hit flash overlay (e.g., shield cracked)
       if (inv.hitFlash > 0.15) {
         g.drawImage(silhouette(shaded(rows, look), '#ffffff'), L(rc.x + jx) - 1, L(rc.y) - 1)
       }
@@ -735,9 +832,8 @@ function drawDiversAndMites(g: CanvasRenderingContext2D, gm: Game): void {
     const look = ROLE_LOOK.diver
     const w = rows[0]!.length * gm.px
     const h = rows.length * gm.px
-    const spr = drawSpriteAt(g, rows, d.x - w / 2, d.y - h / 2, look, GOLD)
+    drawSpriteAt(g, rows, d.x - w / 2, d.y - h / 2, look, GOLD)
     stage!.light(L(d.x), L(d.y), 14, GOLD, 0.85)
-    void spr
   }
   const miteRows = gm.marchFrame ? MITE_B : MITE_A
   for (const m of gm.mites) {
@@ -786,7 +882,6 @@ function drawCannon(g: CanvasRenderingContext2D, gm: Game, now: number): void {
   const blink = gm.t < gm.invulnUntil && Math.floor(now * 12) % 2 === 0
   if (blink || gm.over) return
 
-  // Afterimage trail when moving fast or in Fever Overdrive
   for (const t of cannonTrail) {
     g.globalAlpha = (gm.feverTime > 0 ? 0.34 : 0.24) * (t.t / 0.24)
     g.drawImage(silhouette(cannonRows(CANNON), gm.feverTime > 0 ? PINK : hull), L(t.x) - Math.floor(spr.width / 2), y0)
@@ -799,7 +894,7 @@ function drawCannon(g: CanvasRenderingContext2D, gm: Game, now: number): void {
 }
 
 function drawPickups(g: CanvasRenderingContext2D, gm: Game): void {
-  if (!gm.started || gm.over) return
+  if (gm.over) return
   for (const p of gm.pickups) {
     const spr = sprite(pickupRowsFor(p.kind))
     const x = L(p.x) - 4
@@ -845,14 +940,12 @@ function drawGlowing(g: CanvasRenderingContext2D, gm: Game, now: number): void {
   scene.drawGlow(g, now, Math.max(pulse * 0.5, sunFlare), fever)
   drawEyes(g)
 
-  // Glowing molten bunker craters & nano-repair sweep
   for (const b of gm.bunkers) {
     if (b.hasScorch || b.repairWave > 0.01) {
       drawBunkerEmbers(g, b, L(b.x) - 1, L(b.y) - 1, now)
     }
   }
 
-  // Energy shields on Shielded Crabs + Diver telegraph brackets
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < gm.cols; c++) {
       const inv = gm.grid[r]?.[c]
@@ -864,7 +957,6 @@ function drawGlowing(g: CanvasRenderingContext2D, gm: Game, now: number): void {
         const sw = Math.max(6, L(rc.w))
         const sh = Math.max(6, L(rc.h))
         g.fillStyle = pulse > 0.45 ? '#ffffff' : CYAN
-        // Bright cyan energy buckler along bottom & sides
         g.fillRect(sx - 1, sy + sh, sw + 2, 1)
         g.fillRect(sx - 2, sy + sh - 2, 1, 2)
         g.fillRect(sx + sw + 1, sy + sh - 2, 1, 2)
@@ -878,7 +970,26 @@ function drawGlowing(g: CanvasRenderingContext2D, gm: Game, now: number): void {
     }
   }
 
-  // Boss glowing beam, telegraph, overheat aura
+  // Abductor tractor beam & pod distress glow
+  if (gm.abductor) {
+    drawAbductorGlow(g, gm.abductor, L, now)
+  }
+
+  // Rescued Auto-Wingman guardian shield pip
+  if (gm.wingman && !gm.over) {
+    const wx = L(gm.wingman.x)
+    const wy = L(gm.wingman.y)
+    if (gm.wingman.recoil > 0.25) {
+      g.fillStyle = '#fff4ff'
+      g.fillRect(wx, wy - 5, 1, 2)
+    }
+    if (Math.floor(now * 8) % 2 === 0) {
+      g.fillStyle = CYAN
+      g.fillRect(wx - 4, wy + 4, 9, 1)
+    }
+  }
+
+  // Boss glowing beams (single or twin parallel lanes), telegraph, overheat aura
   if (gm.boss) {
     drawBossGlow(
       g,
@@ -889,18 +1000,16 @@ function drawGlowing(g: CanvasRenderingContext2D, gm: Game, now: number): void {
       L(gm.boss.h),
       stage!.vh,
       now,
-      L(gm.boss.beamX),
+      gm.boss.beamLanes.map(lx => L(lx)),
     )
   }
 
-  // Kill flashes
   for (const f of flashes) {
     g.globalAlpha = Math.min(1, f.t / 0.06)
     g.drawImage(silhouette(shaded(f.rows, f.look), '#ffffff'), L(f.x) - 1, L(f.y) - 1)
   }
   g.globalAlpha = 1
 
-  // Shooting star
   if (shootStar) {
     g.globalAlpha = Math.max(0, Math.min(1, shootStar.life)) * (gm.started ? 0.9 : 0.5)
     g.fillStyle = '#fff4ff'
@@ -912,7 +1021,6 @@ function drawGlowing(g: CanvasRenderingContext2D, gm: Game, now: number): void {
     g.globalAlpha = 1
   }
 
-  // Saucer streak + Command Ship HP pips
   if (gm.saucer) {
     g.fillStyle = GOLD
     for (const t of ufoTrail) {
@@ -933,7 +1041,6 @@ function drawGlowing(g: CanvasRenderingContext2D, gm: Game, now: number): void {
     }
   }
 
-  // Piercing rail afterimage beams
   for (const rb of gm.railBeams) {
     const a = Math.max(0, rb.t / rb.dur)
     const lx = L(rb.x)
@@ -948,7 +1055,6 @@ function drawGlowing(g: CanvasRenderingContext2D, gm: Game, now: number): void {
   }
   g.globalAlpha = 1
 
-  // Cannon muzzle flash & Fever aura ring
   if (muzzleFlash > 0.1 && gm.dying <= 0 && !gm.over) {
     const mx = L(gm.cannonX)
     const my = L(gm.cannonY - 4 * gm.px - 2)
@@ -963,9 +1069,12 @@ function drawGlowing(g: CanvasRenderingContext2D, gm: Game, now: number): void {
     g.fillRect(L(gm.cannonX) - 7, L(gm.cannonY) + 4, 15, 1)
   }
 
-  // Player bolts and trails
   for (const s of gm.shots) {
-    const boltCol = s.weapon ? PICKUP_LABELS[s.weapon].color : (s.fever ? GOLD : shipDef.colors.hull)
+    const boltCol = s.fromWingman
+      ? (s.weapon === 'pierce' ? CYAN : '#7ce4ff')
+      : s.weapon
+        ? PICKUP_LABELS[s.weapon].color
+        : (s.fever ? GOLD : shipDef.colors.hull)
     for (let i = 0; i < s.trail.length; i++) {
       g.globalAlpha = ((i + 1) / s.trail.length) * 0.55
       g.fillStyle = boltCol
@@ -983,6 +1092,10 @@ function drawGlowing(g: CanvasRenderingContext2D, gm: Game, now: number): void {
       g.fillRect(bx - 1, by, 3, 4)
       g.fillStyle = '#fff1b0'
       g.fillRect(bx, by + 1, 1, 2)
+    } else if (s.fromWingman) {
+      g.fillRect(bx, by, 1, 4)
+      g.fillStyle = '#ffffff'
+      g.fillRect(bx, by + 1, 1, 2)
     } else {
       g.fillRect(bx - 1, by + 1, 3, 2)
       g.fillRect(bx, by - 1, 1, 5)
@@ -993,7 +1106,6 @@ function drawGlowing(g: CanvasRenderingContext2D, gm: Game, now: number): void {
 
   for (const b of gm.bombs) drawBomb(g, b)
 
-  // Shockwaves
   for (const sw of shockwaves) {
     g.globalAlpha = Math.max(0, sw.life)
     ring(g, L(sw.x), L(sw.y), L(sw.radius), sw.color)
@@ -1001,7 +1113,6 @@ function drawGlowing(g: CanvasRenderingContext2D, gm: Game, now: number): void {
   }
   g.globalAlpha = 1
 
-  // Particles
   for (const p of particles) {
     g.globalAlpha = Math.max(0, Math.min(1, p.life * 1.5))
     g.fillStyle = p.color
@@ -1022,43 +1133,116 @@ function drawGlowing(g: CanvasRenderingContext2D, gm: Game, now: number): void {
   }
 }
 
+function fitHudText(text: string, maxW: number): string {
+  if (textWidth(text) <= maxW) return text
+  let out = text
+  while (out.length > 3 && textWidth(out) > maxW) {
+    out = out.slice(0, -1)
+  }
+  return out.trimEnd()
+}
+
 function drawHud(h: CanvasRenderingContext2D, gm: Game, now: number): void {
-  // Floating score & callout popups
+  const vw = stage!.vw
+  const vh = stage!.vh
+  const compact = vw < 150
+
   for (const p of popups) {
     if (p.t > 1.05 && Math.floor(now * 16) % 2) continue
-    const w = textWidth(p.text)
-    const x = clamp(L(p.x) - (w >> 1), 2, stage!.vw - w - 2)
-    drawText(h, p.text, x, L(p.y - p.t * 32) - 3, p.color, '#0b0616')
+    const txt = fitHudText(p.text, vw - 4)
+    const w = textWidth(txt)
+    const x = clamp(L(p.x) - (w >> 1), 2, vw - w - 2)
+    drawText(h, txt, x, L(p.y - p.t * 32) - 3, p.color, '#0b0616')
   }
 
   if (!gm.started || gm.over) return
 
-  // Wave banner
-  if (gm.waveBannerT > 0 && gm.waveBannerText) {
+  // Dynamic Wave Intermission Callout & Challenge Medals card
+  if (gm.intermission && gm.intermission.t > 0) {
+    const im = gm.intermission
+    const fadeBlink = im.t < 0.3 && Math.floor(now * 16) % 2 === 1
+    if (!fadeBlink) {
+      const maxInnerW = vw - 12
+      const lines: { text: string; color: string }[] = [
+        { text: fitHudText(im.callout, maxInnerW), color: im.isBoss || im.medals.length >= 2 ? GOLD : CYAN },
+        {
+          text: fitHudText(
+            `ACC ${Math.round(im.accuracy * 100)}%${im.bonus > 0 ? ` +${im.bonus}` : ''}`,
+            maxInnerW,
+          ),
+          color: '#fff4ff',
+        },
+      ]
+      for (const mid of im.medals) {
+        const def = MEDALS[mid]
+        const raw = compact ? `* ${def.compact}` : `* ${def.label} +${def.bonus}`
+        lines.push({ text: fitHudText(raw, maxInnerW), color: def.color })
+      }
+      if (im.nextLabel) {
+        lines.push({ text: fitHudText(im.nextLabel, maxInnerW), color: '#b9a8d9' })
+      }
+
+      const lineH = 9
+      const padX = 5
+      const padY = 4
+      let boxW = 0
+      for (const ln of lines) boxW = Math.max(boxW, textWidth(ln.text))
+      boxW = Math.min(vw - 4, boxW + padX * 2)
+      const boxH = lines.length * lineH + padY * 2 - 1
+      const bx = Math.max(2, (vw - boxW) >> 1)
+      const by = clamp(Math.round(vh * 0.38) - (boxH >> 1), 20, vh - boxH - 24)
+      const edgeCol = im.medals.length > 0 ? GOLD : CYAN
+
+      h.fillStyle = 'rgba(11, 6, 22, 0.88)'
+      h.fillRect(bx, by, boxW, boxH)
+      h.fillStyle = edgeCol
+      h.fillRect(bx, by - 1, boxW, 1)
+      h.fillRect(bx, by + boxH, boxW, 1)
+      h.fillRect(bx - 1, by, 1, boxH)
+      h.fillRect(bx + boxW, by, 1, boxH)
+
+      for (let i = 0; i < lines.length; i++) {
+        const ln = lines[i]!
+        const lw = textWidth(ln.text)
+        drawText(h, ln.text, Math.max(bx + 2, bx + ((boxW - lw) >> 1)), by + padY + i * lineH, ln.color, '#0b0616')
+      }
+    }
+  } else if (gm.waveBannerT > 0 && gm.waveBannerText) {
     const blink = gm.waveBannerT < 0.45 && Math.floor(now * 14) % 2 === 1
     if (!blink) {
-      const col = isBossWave(gm.wave) ? PINK : GOLD
-      const w = textWidth(gm.waveBannerText)
-      drawText(h, gm.waveBannerText, Math.max(2, (stage!.vw - w) >> 1), Math.round(stage!.vh * 0.44), col, '#0b0616')
+      const col = isBossWave(gm.wave, gm.mode) ? PINK : GOLD
+      const txt = fitHudText(gm.waveBannerText, vw - 4)
+      const w = textWidth(txt)
+      drawText(h, txt, Math.max(2, (vw - w) >> 1), Math.round(vh * 0.44), col, '#0b0616')
     }
   }
 
-  // Dreadnought Boss HP bar (top center, clear of top HUD row)
+  // Boss HP bar (top center, clear of top HUD row & RadioWidget)
   if (gm.boss && gm.boss.state !== 'dying') {
     const b = gm.boss
-    const barW = Math.min(stage!.vw - 24, 92)
-    const bx = (stage!.vw - barW) >> 1
+    const barW = Math.min(vw - 24, 92)
+    const bx = (vw - barW) >> 1
     const by = Math.max(18, Math.round(L(gm.SH < 500 ? 34 : 44)))
     const frac = clamp(b.coreHp / Math.max(1, b.coreMaxHp), 0, 1)
+    const barCol = b.state === 'overheat'
+      ? GOLD
+      : b.phase === 2
+        ? PINK
+        : b.variant === 'swarmMother' ? LIME : CYAN
     h.fillStyle = '#0b0616'
     h.fillRect(bx - 1, by - 1, barW + 2, 5)
     h.fillStyle = '#2a1f4a'
     h.fillRect(bx, by, barW, 3)
-    h.fillStyle = b.state === 'overheat' ? GOLD : b.phase === 2 ? PINK : CYAN
+    h.fillStyle = barCol
     h.fillRect(bx, by, Math.round(barW * frac), 3)
-    const label = b.state === 'overheat' ? 'CORE EXPOSED 2X!' : b.phase === 2 ? 'DREADNOUGHT · OVERLOAD' : 'DREADNOUGHT'
+    const rawLabel = b.state === 'overheat'
+      ? 'CORE EXPOSED 2X!'
+      : compact
+        ? bossVariantName(b.variant, 1, true)
+        : (b.phase === 2 ? `${b.name} · OVERLOAD` : b.name)
+    const label = fitHudText(rawLabel, vw - 6)
     const lw = textWidth(label)
-    drawText(h, label, Math.max(2, (stage!.vw - lw) >> 1), by - 8, b.state === 'overheat' ? GOLD : '#fff4ff', '#0b0616')
+    drawText(h, label, Math.max(2, (vw - lw) >> 1), by - 8, b.state === 'overheat' ? GOLD : '#fff4ff', '#0b0616')
   }
 
   if (gm.dying > 0) return
@@ -1067,26 +1251,24 @@ function drawHud(h: CanvasRenderingContext2D, gm: Game, now: number): void {
   const cx = L(gm.cannonX)
   const safeBottomL = L(gm.band)
 
-  // Combo / Fever Overdrive tag above cannon
   if (gm.feverTime > 0) {
     const t = `FEVER X${gm.mult}`
     const w = textWidth(t)
     const col = Math.floor(now * 12) % 2 === 0 ? GOLD : PINK
-    drawText(h, t, clamp(cx - (w >> 1), 2, stage!.vw - w - 2), cy - 16, col, '#0b0616')
+    drawText(h, t, clamp(cx - (w >> 1), 2, vw - w - 2), cy - 16, col, '#0b0616')
   } else if (gm.mult > 1) {
     const t = `X${gm.mult} COMBO`
     const w = textWidth(t)
     const col = gm.mult >= 4 ? GOLD : gm.mult === 3 ? LIME : CYAN
-    drawText(h, t, clamp(cx - (w >> 1), 2, stage!.vw - w - 2), cy - 16, col, '#0b0616')
+    drawText(h, t, clamp(cx - (w >> 1), 2, vw - w - 2), cy - 16, col, '#0b0616')
   }
 
-  // Active weapon timer & Fever charge bar cleanly below cannon (always above --app-safe-bottom)
-  const bottomLimit = stage!.vh - safeBottomL - 9
+  const bottomLimit = vh - safeBottomL - 9
   const showFeverBar = gm.feverGauge > 4 || gm.feverTime > 0
   if (showFeverBar) {
     const gw = 26
-    const gx = clamp(cx - (gw >> 1), 3, stage!.vw - gw - 3)
-    const gy = Math.min(stage!.vh - safeBottomL - (gm.weapon ? 14 : 5), cy + 6)
+    const gx = clamp(cx - (gw >> 1), 3, vw - gw - 3)
+    const gy = Math.min(vh - safeBottomL - (gm.weapon ? 14 : 5), cy + 6)
     const frac = gm.feverTime > 0 ? clamp(gm.feverTime / FEVER_DURATION, 0, 1) : clamp(gm.feverGauge / FEVER_THRESHOLD, 0, 1)
     h.fillStyle = '#0b0616'
     h.fillRect(gx - 1, gy - 1, gw + 2, 4)
@@ -1100,7 +1282,7 @@ function drawHud(h: CanvasRenderingContext2D, gm: Game, now: number): void {
     const t = `${info.name} ${Math.ceil(gm.weaponTime)}S`
     const w = textWidth(t)
     const wy = Math.min(bottomLimit, showFeverBar ? cy + 11 : cy + 7)
-    drawText(h, t, clamp(cx - (w >> 1), 2, stage!.vw - w - 2), wy, info.color, '#0b0616')
+    drawText(h, t, clamp(cx - (w >> 1), 2, vw - w - 2), wy, info.color, '#0b0616')
   }
 }
 
@@ -1122,11 +1304,19 @@ function draw(): void {
   }
   drawDiversAndMites(g, gm)
   drawSaucer(g, gm)
+  if (gm.abductor) {
+    drawAbductorSprite(g, stage, gm.abductor, L, now)
+  }
   drawPickups(g, gm)
+  if (gm.wingman && !gm.over) {
+    drawWingmanSprite(g, stage, gm.wingman, L, fever ? GOLD : shipDef.colors.hull, shipDef.colors.trim, now)
+  }
   drawCannon(g, gm, now)
 
   for (const s of gm.shots) {
-    const col = s.weapon ? PICKUP_LABELS[s.weapon].color : (s.fever ? GOLD : shipDef.colors.hull)
+    const col = s.fromWingman
+      ? CYAN
+      : s.weapon ? PICKUP_LABELS[s.weapon].color : (s.fever ? GOLD : shipDef.colors.hull)
     stage.light(L(s.x), L(s.y - 8), s.weapon === 'pierce' ? 12 : 8, col, 0.9)
   }
   for (const b of gm.bombs) {
@@ -1146,7 +1336,7 @@ function draw(): void {
   }
 
   const ambient = !gm.started
-    ? '#766aa8'
+    ? '#7a6eb0'
     : fever
       ? '#be9ee2'
       : gm.boss
@@ -1207,7 +1397,7 @@ function isInteractiveElement(el: EventTarget | null): boolean {
   const e = el as HTMLElement | null
   if (!e) return false
   if (isEditableElement(e) || isButtonOrLink(e)) return true
-  if (e.closest && e.closest('.social-links, .flip-container, .px-box')) return true
+  if (e.closest && e.closest('.social-links, .flip-container, .px-box, .invaders-modes')) return true
   return false
 }
 
@@ -1215,6 +1405,13 @@ function clearInput(): void {
   touchActive = false
   activeTouchId = null
   keys = {}
+}
+
+function cycleTitleMode(delta: number): void {
+  const cur = MODE_ORDER.indexOf(props.mode ?? 'arcade')
+  const next = MODE_ORDER[(Math.max(0, cur) + delta + MODE_ORDER.length) % MODE_ORDER.length]!
+  invadersAudio.uiMode()
+  emit('selectMode', next)
 }
 
 function handleKeyDown(e: KeyboardEvent): void {
@@ -1227,6 +1424,24 @@ function handleKeyDown(e: KeyboardEvent): void {
     }
     return
   }
+
+  // Title screen mode selection via arrows / A-D / 1-3
+  if ((!game || !game.started) && !e.repeat) {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      e.preventDefault()
+      cycleTitleMode(-1)
+      return
+    }
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      e.preventDefault()
+      cycleTitleMode(1)
+      return
+    }
+    if (e.code === 'Digit1') { invadersAudio.uiMode(); emit('selectMode', 'arcade'); return }
+    if (e.code === 'Digit2') { invadersAudio.uiMode(); emit('selectMode', 'daily'); return }
+    if (e.code === 'Digit3') { invadersAudio.uiMode(); emit('selectMode', 'bossRush'); return }
+  }
+
   const onControl = isButtonOrLink(e.target)
   if (onControl && (e.code === 'Enter' || e.code === 'Space')) return
   keys[e.code] = true

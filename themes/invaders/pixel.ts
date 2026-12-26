@@ -1,24 +1,24 @@
 /**
- * Space Invaders in Neon Shrine's pixel look: the formation descends over the
- * dusk town. Sky, striped sun, twin ridges, tree line with lit houses and neon
- * lamps, grass along the cannon's rail.
+ * Space Invaders (Legend Edition) in Neon Shrine's pixel look: the formation
+ * descends over the dusk town. Sky, striped sun, twin ridges, tree line with
+ * lit houses and neon lamps, grass along the cannon's rail.
  *
  * Upgraded visuals:
  * - Role-distinct shaded sprites: Squid (pink), Diver (gold-crowned crimson),
  *   Crab (violet), Shielded Crab (violet + glowing cyan energy buckler),
  *   Splitter (electric lime-teal), Mini-Mite (lime-gold), Octopus (rose),
  *   Mystery Saucer (gold), Command Ship (violet-gold heavy frigate),
- *   and the multi-part Neon Dreadnought boss.
+ *   Abductor Drone + shimmering tractor beam + Allied Pod + Auto-Wingman.
+ * - Three distinct multi-part Dreadnought boss hulls & attacks:
+ *   Iron Dreadnought, Twin-Beam Carrier (dual parallel emitters), and Swarm Mother.
  * - Tactile shrine-stone bunkers with persistent charred crater rims, glowing
- *   molten scorch edges that smolder under the light map, and a shimmering
- *   bottom-to-top cyan repair wave.
- * - Four Neon Coast sky atmospheres cycling across waves (Dusk, Twilight,
- *   Ember Horizon, Bloodmoon Dread on boss waves).
+ *   molten scorch edges, and a shimmering bottom-to-top cyan repair wave.
+ * - Four Neon Coast sky atmospheres cycling across waves.
  */
 import { makeCanvas, type PixelStage } from '../base/pixel/stage'
 import { ditherGradient, DUSK, drawStars, hash2, paintGrass, paintHouse, paintLamp, paintRidge, paintSun, paintTreeLine, rect } from '../base/pixel/scenery'
-import { shade, sprite } from '../base/pixel/sprites'
-import type { Boss, Bunker, InvaderRole, PickupKind } from './engine'
+import { mix, shade, sprite } from '../base/pixel/sprites'
+import { ABDUCTOR_SPRITE, POD_SPRITE, WINGMAN_SPRITE, type Abductor, type Boss, type Bunker, type InvaderRole, type PickupKind, type Wingman } from './engine'
 
 type G = CanvasRenderingContext2D
 type Rows = readonly string[]
@@ -59,6 +59,9 @@ export const ROLE_LOOK: Record<InvaderRole, Look> = {
 export const MITE_LOOK: Look = { body: 'l', hi: 'e', lo: 'T', glow: '#b6ff4a', eyeRow: 2 }
 export const UFO_LOOK: Look = { body: 'y', hi: 'e', lo: 'Y', glow: '#ffd23f', eyeRow: 3 }
 export const COMMAND_LOOK: Look = { body: 'v', hi: 'y', lo: 'P', glow: '#ffd23f', eyeRow: 3 }
+export const ABDUCTOR_LOOK: Look = { body: 'r', hi: 'p', lo: 'V', glow: '#ff2fa0', eyeRow: 2 }
+export const POD_LOOK: Look = { body: 'c', hi: 'w', lo: 'C', glow: '#2ff3ff', eyeRow: 3 }
+export const WINGMAN_LOOK: Look = { body: 'c', hi: 'w', lo: 'C', glow: '#2ff3ff', eyeRow: 4 }
 
 const shadedCache = new Map<Rows, Map<Look, string[]>>()
 /** The shaded, outlined map for a bitmap (1 px bigger on every side). */
@@ -93,7 +96,123 @@ export function cannonRows(_rows?: Rows): string[] {
   return cannonShaded
 }
 
-// ---------------------------------------------------------------- Neon Dreadnought Boss
+// ---------------------------------------------------------------- Abductor, Pod & Auto-Wingman
+
+let wingmanCache: { key: string; spr: HTMLCanvasElement } | null = null
+
+export function drawAbductorSprite(
+  g: G,
+  stage: PixelStage,
+  ab: Abductor,
+  L: (v: number) => number,
+  now: number,
+): void {
+  const abMap = shaded(ABDUCTOR_SPRITE, ABDUCTOR_LOOK)
+  const abSpr = sprite(abMap)
+  const ax = L(ab.x) - Math.floor(abSpr.width / 2)
+  const ay = L(ab.y) - Math.floor(abSpr.height / 2)
+  g.drawImage(abSpr, ax, ay)
+  if (ab.hitFlash > 0.2) {
+    g.fillStyle = '#fff4ff'
+    g.fillRect(ax + 3, ay + 2, abSpr.width - 6, abSpr.height - 4)
+  }
+  stage.light(L(ab.x), L(ab.y), 20, ab.state === 'beam' ? '#ff2fa0' : '#ff3b5c', 0.85)
+
+  // Allied Drone Pod suspended beneath the Abductor
+  const podMap = shaded(POD_SPRITE, POD_LOOK)
+  const podSpr = sprite(podMap)
+  const px0 = L(ab.podX) - Math.floor(podSpr.width / 2)
+  const py0 = L(ab.podY) - Math.floor(podSpr.height / 2)
+  g.drawImage(podSpr, px0, py0)
+  const beacon = 0.65 + 0.35 * Math.sin(now * 14)
+  stage.light(L(ab.podX), L(ab.podY), 14, '#2ff3ff', beacon)
+}
+
+export function drawAbductorGlow(
+  g: G,
+  ab: Abductor,
+  L: (v: number) => number,
+  now: number,
+): void {
+  const ax = L(ab.x)
+  const ay = L(ab.y)
+  const px0 = L(ab.podX)
+  const py0 = L(ab.podY)
+
+  // HP pips above Abductor during beam/escape
+  if (ab.state !== 'enter') {
+    for (let i = 0; i < ab.maxHp; i++) {
+      g.fillStyle = i < ab.hp ? '#ffd23f' : '#2a1f4a'
+      g.fillRect(ax - 3 + i * 4, ay - 7, 3, 1)
+    }
+  }
+
+  // Distress beacon pip on Pod
+  if (Math.floor(now * 10) % 2 === 0) {
+    g.fillStyle = '#fff4ff'
+    g.fillRect(px0, py0 - 1, 1, 1)
+  }
+
+  // Shimmering tractor beam cone while snatching!
+  if (ab.state === 'beam') {
+    const topY = ay + 4
+    const botY = Math.max(topY + 4, py0 + 3)
+    const span = Math.max(1, botY - topY)
+    const scroll = (now * 18) % 4
+    // Translucent cyan beam edges
+    g.globalAlpha = 0.35
+    g.fillStyle = '#2ff3ff'
+    for (let y = topY; y <= botY; y += 2) {
+      const frac = (y - topY) / span
+      const hw = Math.round(3 + frac * 6)
+      g.fillRect(ax - hw, y, hw * 2 + 1, 1)
+    }
+    // Animated upward-pulling tractor rings
+    g.globalAlpha = 0.9
+    for (let y = botY - Math.round(scroll); y >= topY; y -= 4) {
+      const frac = (y - topY) / span
+      const hw = Math.round(3 + frac * 6)
+      g.fillStyle = Math.floor(y / 4) % 2 === 0 ? '#ff8ae0' : '#7ce4ff'
+      g.fillRect(ax - hw, y, hw * 2 + 1, 1)
+    }
+    g.globalAlpha = 1
+    ring(g, px0, py0, 5 + (Math.floor(now * 8) % 2), '#2ff3ff')
+  }
+}
+
+export function drawWingmanSprite(
+  g: G,
+  stage: PixelStage,
+  w: Wingman,
+  L: (v: number) => number,
+  hullColor: string,
+  trimColor: string,
+  now: number,
+): void {
+  const key = `${hullColor}|${trimColor}`
+  if (!wingmanCache || wingmanCache.key !== key) {
+    const map = shade(WINGMAN_SPRITE, 'c', 'w', 'C')
+    wingmanCache = {
+      key,
+      spr: sprite(map, {
+        c: hullColor,
+        C: mix(hullColor, '#0b0616', 0.4),
+        w: '#fff4ff',
+        e: trimColor,
+      }),
+    }
+  }
+  const spr = wingmanCache.spr
+  const wx = L(w.x)
+  const wy = L(w.y) + Math.round(w.recoil * 1.4)
+  g.drawImage(spr, wx - Math.floor(spr.width / 2), wy - Math.floor(spr.height / 2))
+  // Tiny pulsing thruster + guardian shield light
+  g.fillStyle = Math.floor(now * 18) % 2 === 0 ? '#ffd23f' : '#2ff3ff'
+  g.fillRect(wx, wy + Math.floor(spr.height / 2), 1, 1)
+  stage.light(wx, wy, 12, '#2ff3ff', 0.72)
+}
+
+// ---------------------------------------------------------------- Neon Dreadnought Bosses (3 Variants)
 
 const BOSS_HULL_P1 = [
   '..............kkkkkkkkkkkkkk..............',
@@ -129,6 +248,76 @@ const BOSS_HULL_P2 = [
   '..............kkkk......kkkk..............',
 ]
 
+/** Twin-Beam Carrier: sleek wide cyan-gold dual-pylon flagship (44×14). */
+const CARRIER_HULL_P1 = [
+  '............kkkkkkkkkkkkkkkkkkkk............',
+  '........kkkkBBbbbbbbbbbbbbbbbbBBkkkk........',
+  '.....kkkBBbbccwwwwwwwwwwwwwwwwccbbBBkkk.....',
+  '..kkkBBbccbbBBBBBBBBBBBBBBBBBBBBbbccbBBkkk..',
+  '..kBBbccybbBBBBBBKKkkkkkkKKBBBBBBbbyccbBBk..',
+  '.kBBccyybBBBBKKkkCCccccccCCkkKKBBBBbyyccBBk.',
+  '.kBccbbBBBBBkKKccyywwwwwwyyccKKkBBBBBbbccBk.',
+  '.kBBbbBBBBBBkKKccwwyyyyyywwccKKkBBBBBBbbBBk.',
+  '.kBbbBBkkBBBkKKccyyccccccyyccKKkBBBkkBBbbBk.',
+  '..kBBkk..kBBBKKkkCCccccccCCkkKKBBBk..kkBBk..',
+  '...kk....kkBBBBKKkkkkkkkkkkKKBBBBkk....kk...',
+  '..........kkkCCbbbbbbbbbbbbbbCCkkk..........',
+  '............kkkCCbbkk..kkbbCCkkk............',
+  '...............kkkk......kkkk...............',
+]
+
+const CARRIER_HULL_P2 = [
+  '............kkkkkkkkkkkkkkkkkkkk............',
+  '........kkkkCCccccccccccccccccCCkkkk........',
+  '.....kkkCCccyywwwwwwwwwwwwwwwwyyccCCkkk.....',
+  '..kkkCCcyyccCCCCCCCCCCCCCCCCCCCCccyycCCkkk..',
+  '..kCCcyypccCCCCCCKKkkkkkkKKCCCCCCccpyycCCk..',
+  '.kCCyyppcCCCCKKkkPPppppppPPkkKKCCCCcppyyCCk.',
+  '.kCyyccCCCCCkKKppyywwwwwwyyppKKkCCCCCccyyCk.',
+  '.kCCccCCCCCCkKKppwwyyyyyywwppKKkCCCCCCccCCk.',
+  '.kCccCCkkCCCkKKppyyccccccyyppKKkCCCkkCCccCk.',
+  '..kCCkk..kCCCKKkkPPppppppPPkkKKCCCk..kkCCk..',
+  '...kk....kkCCCCKKkkkkkkkkkkKKCCCCkk....kk...',
+  '..........kkkYYccccccccccccccYYkkk..........',
+  '............kkkYYcckk..kkccYYkkk............',
+  '...............kkkk......kkkk...............',
+]
+
+/** Swarm Mother: bio-mechanical lime-magenta hive queen (42×14). */
+const SWARM_HULL_P1 = [
+  '.............kkkkkkkkkkkkkkkk.............',
+  '.........kkkkTTttttttttttttTTkkkk.........',
+  '......kkkTTttllwwwwwwwwwwwwllttTTkkk......',
+  '...kkkTTtllttTTTTTTTTTTTTTTTTttlltTTkkk...',
+  '..kTTtllpptTTTTTKKkkkkkkKKTTTTTtpplltTTk..',
+  '.kTTlppttTTTKKkkLLllllllLLkkKKTTTttpplTTk.',
+  'kTTppttTTTTkKKllppwwwwwwppllKKkTTTTttppTTk',
+  'kTTttTTTTTTkKKllwwyyyyyywwllKKkTTTTTTttTTk',
+  'kTttTTkkTTTkKKllppyyyyyyppllKKkTTTkkTTttTk',
+  '.kTTkk..kTTTKKkkLLllllllLLkkKKTTTk..kkTTk.',
+  '..kk...kkTTTTTKKkkkkkkkkkkKKTTTTTkk...kk..',
+  '.........kkTTllTTTTTTTTTTTTllTTkk.........',
+  '.........kkkllTTkk......kkTTllkkk.........',
+  '............kkkk..........kkkk............',
+]
+
+const SWARM_HULL_P2 = [
+  '.............kkkkkkkkkkkkkkkk.............',
+  '.........kkkkLLllllllllllllLLkkkk.........',
+  '......kkkLLllppwwwwwwwwwwwwppllLLkkk......',
+  '...kkkLLlppLLPPPPPPPPPPPPPPPPLLpplLLkkk...',
+  '..kLLlpprrLPPPPPKKkkkkkkKKPPPPPLrrpplLLk..',
+  '.kLLprrppPPPKKkkPPppppppPPkkKKPPPpprrpLLk.',
+  'kLLrrppPPPPkKKppyywwwwwwyyppKKkPPPPpprrLLk',
+  'kLLppPPPPPPkKKppwwllllllwwppKKkPPPPPPppLLk',
+  'kLppPPkkPPPkKKppyyllllllyyppKKkPPPkkPPppLk',
+  '.kLLkk..kPPPKKkkPPppppppPPkkKKPPPk..kkLLk.',
+  '..kk...kkPPPPPKKkkkkkkkkkkKKPPPPPkk...kk..',
+  '.........kkPPllPPPPPPPPPPPPllPPkk.........',
+  '.........kkkllPPkk......kkPPllkkk.........',
+  '............kkkk..........kkkk............',
+]
+
 const BOSS_TURRET_ALIVE = [
   '..kkkkkk..',
   '.kCCccCCk.',
@@ -136,6 +325,26 @@ const BOSS_TURRET_ALIVE = [
   'kCcyyyycCk',
   '.kCCppCCk.',
   '..kppppk..',
+  '...kkkk...',
+]
+
+const PYLON_TURRET_ALIVE = [
+  '..kkkkkk..',
+  '.kYYyyYYk.',
+  'kYyywwyyYk',
+  'kYyccccyYk',
+  '.kCCccCCk.',
+  '..kcccck..',
+  '...kkkk...',
+]
+
+const BROOD_TURRET_ALIVE = [
+  '..kkkkkk..',
+  '.kTTllTTk.',
+  'kTllwwllTk',
+  'kTllppllTk',
+  '.kLLllLLk.',
+  '..kllllk..',
   '...kkkk...',
 ]
 
@@ -147,7 +356,20 @@ const BOSS_TURRET_DEAD = [
   '..kkkkkk..',
 ]
 
-/** Draw the multi-part Neon Dreadnought boss in logical stage coordinates. */
+function bossHullRows(boss: Boss): readonly string[] {
+  if (boss.variant === 'twinBeam') return boss.phase === 2 ? CARRIER_HULL_P2 : CARRIER_HULL_P1
+  if (boss.variant === 'swarmMother') return boss.phase === 2 ? SWARM_HULL_P2 : SWARM_HULL_P1
+  return boss.phase === 2 ? BOSS_HULL_P2 : BOSS_HULL_P1
+}
+
+function bossTurretRows(boss: Boss, alive: boolean): readonly string[] {
+  if (!alive) return BOSS_TURRET_DEAD
+  if (boss.variant === 'twinBeam') return PYLON_TURRET_ALIVE
+  if (boss.variant === 'swarmMother') return BROOD_TURRET_ALIVE
+  return BOSS_TURRET_ALIVE
+}
+
+/** Draw any of the 3 multi-part Dreadnought boss variants in logical stage coordinates. */
 export function drawBossSprite(
   g: G,
   stage: PixelStage,
@@ -158,11 +380,10 @@ export function drawBossSprite(
   h: number,
   now: number,
 ): void {
-  const hullSpr = sprite(boss.phase === 2 ? BOSS_HULL_P2 : BOSS_HULL_P1)
+  const hullSpr = sprite(bossHullRows(boss))
   const ox = Math.round(cx - hullSpr.width / 2)
   const oy = Math.round(topY + Math.max(0, (h - hullSpr.height) / 2))
 
-  // Main armored fuselage
   g.drawImage(hullSpr, ox, oy)
   if (boss.coreFlash > 0.25) {
     g.globalAlpha = Math.min(0.85, boss.coreFlash)
@@ -171,9 +392,8 @@ export function drawBossSprite(
     g.globalAlpha = 1
   }
 
-  // Wing turrets
   for (const t of boss.turrets) {
-    const tSpr = sprite(t.hp > 0 ? BOSS_TURRET_ALIVE : BOSS_TURRET_DEAD)
+    const tSpr = sprite(bossTurretRows(boss, t.hp > 0))
     const tx = Math.round(cx + t.side * (w * 0.36) - tSpr.width / 2)
     const ty = Math.round(topY + h * 0.56 - tSpr.height / 2)
     g.drawImage(tSpr, tx, ty)
@@ -182,23 +402,27 @@ export function drawBossSprite(
       g.fillRect(tx + 2, ty + 1, tSpr.width - 4, tSpr.height - 3)
     }
     if (t.hp > 0) {
-      stage.light(tx + tSpr.width / 2, ty + tSpr.height / 2, 11, boss.phase === 2 ? '#ff2fa0' : '#2ff3ff', 0.65)
+      const col = boss.variant === 'swarmMother'
+        ? '#b6ff4a'
+        : boss.variant === 'twinBeam'
+          ? '#ffd23f'
+          : boss.phase === 2 ? '#ff2fa0' : '#2ff3ff'
+      stage.light(tx + tSpr.width / 2, ty + tSpr.height / 2, 11, col, 0.65)
     }
   }
 
-  // Core glow light
   const coreCol = boss.state === 'overheat'
     ? '#ffd23f'
     : boss.state === 'charge' || boss.state === 'beam'
-      ? '#ff2fa0'
+      ? (boss.variant === 'twinBeam' ? '#2ff3ff' : boss.variant === 'swarmMother' ? '#b6ff4a' : '#ff2fa0')
       : boss.phase === 2
         ? '#ff3b5c'
-        : '#2ff3ff'
+        : boss.variant === 'swarmMother' ? '#b6ff4a' : '#2ff3ff'
   const corePulse = 0.7 + 0.3 * Math.sin(now * (boss.state === 'charge' ? 24 : 8))
   stage.light(cx, oy + 7, boss.state === 'overheat' ? 26 : 20, coreCol, corePulse)
 }
 
-/** Emissive pass for the Dreadnought (core pulse, charge laser telegraph, plasma beam, smoke). */
+/** Emissive pass for all 3 Dreadnought variants (core pulse, single or twin beam reticles/beams). */
 export function drawBossGlow(
   g: G,
   boss: Boss,
@@ -208,10 +432,13 @@ export function drawBossGlow(
   h: number,
   vh: number,
   now: number,
-  beamLx: number,
+  beamLanesL: number | number[],
 ): void {
+  const lanes = Array.isArray(beamLanesL) ? beamLanesL : [beamLanesL]
   const coreY = Math.round(topY + h * 0.5)
-  // Core crystal heartbeat
+  const beamOuter = boss.variant === 'twinBeam' ? '#2ff3ff' : boss.variant === 'swarmMother' ? '#b6ff4a' : '#ff2fa0'
+  const beamMid = boss.variant === 'twinBeam' ? '#ff8ae0' : boss.variant === 'swarmMother' ? '#ff2fa0' : '#ff8ae0'
+
   if (boss.state === 'overheat') {
     const blink = Math.floor(now * 14) % 2 === 0
     g.fillStyle = blink ? '#fff1b0' : '#ffd23f'
@@ -220,36 +447,39 @@ export function drawBossGlow(
   } else if (boss.state === 'charge') {
     const frac = Math.max(0, Math.min(1, 1 - boss.stateT / 1.3))
     const locked = boss.stateT <= 0.65
-    // Glowing telegraph reticle line from core down the lane
     const blink = Math.floor(now * (locked ? 24 : 10)) % 2 === 0
-    g.globalAlpha = locked ? (blink ? 0.9 : 0.45) : 0.45
-    g.fillStyle = locked ? '#ff2fa0' : '#ff8ae0'
-    for (let y = coreY + 4; y < vh; y += 3) {
-      g.fillRect(Math.round(beamLx), y, 1, 2)
+    for (const laneLx of lanes) {
+      const bx = Math.round(laneLx)
+      g.globalAlpha = locked ? (blink ? 0.92 : 0.45) : 0.45
+      g.fillStyle = locked ? beamOuter : beamMid
+      for (let y = coreY + 4; y < vh; y += 3) {
+        g.fillRect(bx, y, 1, 2)
+      }
+      if (locked) {
+        g.fillStyle = '#ffd23f'
+        g.fillRect(bx - 3, coreY + 4, 1, 4)
+        g.fillRect(bx + 3, coreY + 4, 1, 4)
+      }
+      g.globalAlpha = 1
+      const orbR = Math.max(2, Math.round(2 + frac * 4))
+      ring(g, bx, coreY + 2, orbR, beamMid)
+      g.fillStyle = '#ffffff'
+      g.fillRect(bx - 1, coreY + 1, 3, 3)
     }
-    if (locked) {
-      // Warning bracket edges showing exact beam width
-      g.fillStyle = '#ffd23f'
-      g.fillRect(Math.round(beamLx) - 3, coreY + 4, 1, 4)
-      g.fillRect(Math.round(beamLx) + 3, coreY + 4, 1, 4)
-    }
-    g.globalAlpha = 1
-    // Gathering plasma orb at core mouth
-    const orbR = Math.max(2, Math.round(2 + frac * 4))
-    ring(g, cx, coreY + 2, orbR, '#ff8ae0')
-    g.fillStyle = '#ffffff'
-    g.fillRect(Math.round(cx) - 1, coreY + 1, 3, 3)
   } else if (boss.beamActive) {
-    // Blazing vertical plasma beam!
-    const bx = Math.round(beamLx)
-    g.fillStyle = '#ff2fa0'
-    g.fillRect(bx - 3, coreY + 3, 7, vh - coreY)
-    g.fillStyle = '#ff8ae0'
-    g.fillRect(bx - 2, coreY + 3, 5, vh - coreY)
-    g.fillStyle = '#fff4ff'
-    g.fillRect(bx - 1, coreY + 3, 3, vh - coreY)
+    for (let li = 0; li < lanes.length; li++) {
+      const bx = Math.round(lanes[li]!)
+      const narrow = boss.variant === 'twinBeam' && boss.turrets[li]?.hp === 0
+      const hw = narrow ? 2 : 3
+      g.fillStyle = beamOuter
+      g.fillRect(bx - hw, coreY + 3, hw * 2 + 1, vh - coreY)
+      g.fillStyle = beamMid
+      g.fillRect(bx - Math.max(1, hw - 1), coreY + 3, Math.max(3, hw * 2 - 1), vh - coreY)
+      g.fillStyle = '#fff4ff'
+      g.fillRect(bx - 1, coreY + 3, 3, vh - coreY)
+    }
   } else {
-    g.fillStyle = boss.phase === 2 ? '#ff8ae0' : '#7ce4ff'
+    g.fillStyle = boss.phase === 2 ? '#ff8ae0' : boss.variant === 'swarmMother' ? '#b6ff4a' : '#7ce4ff'
     g.fillRect(Math.round(cx) - 3, coreY - 1, 6, 2)
   }
 
@@ -276,17 +506,11 @@ export interface PixelBunker {
   pix?: HTMLCanvasElement | null
 }
 
-/**
- * Shrine stone: brick courses, lit cyan neon top strip, dark charred soot
- * bordering blast craters, and incandescent molten scorch edges that cool
- * from white-gold -> molten orange -> hot magenta ember.
- */
 export function paintBunker(b: PixelBunker): HTMLCanvasElement {
   const c = b.pix && b.pix.width === b.gw + 2 && b.pix.height === b.gh + 2 ? b.pix : makeCanvas(b.gw + 2, b.gh + 2)
   const g = c.getContext('2d')!
   g.clearRect(0, 0, c.width, c.height)
   const on = (x: number, y: number) => x >= 0 && y >= 0 && x < b.gw && y < b.gh && b.grid[y * b.gw + x] === 1
-  // Outline first.
   g.fillStyle = '#0b0616'
   for (let y = -1; y <= b.gh; y++) {
     for (let x = -1; x <= b.gw; x++) {
@@ -332,7 +556,6 @@ export function paintBunker(b: PixelBunker): HTMLCanvasElement {
   return c
 }
 
-/** Emissive glow overlay for smoldering bunker craters & cyan repair scanline. */
 export function drawBunkerEmbers(g: G, b: Bunker, lx: number, ly: number, now: number): void {
   if (b.hasScorch) {
     const flicker = 0.8 + 0.2 * Math.sin(now * 28)
@@ -361,10 +584,8 @@ export function drawBunkerEmbers(g: G, b: Bunker, lx: number, ly: number, now: n
 export interface SceneLight { x: number; y: number; r: number; color: string; a: number }
 
 export interface InvadersScene {
-  /** Repaint the static layers for a logical size, groundY, and sky theme (0..3). */
   layout(w: number, h: number, groundY: number, variant?: number): void
   drawBack(g: G, stage: PixelStage, time: number, beat: number, fever?: boolean): void
-  /** Emissive bits after the light map (stars, the heartbeat horizon line). */
   drawGlow(g: G, time: number, beat: number, fever?: boolean): void
   readonly horizon: number
   readonly groundY: number
@@ -372,28 +593,24 @@ export interface InvadersScene {
 }
 
 const SKY_VARIANTS: { stops: string[]; sunBand: string; sunGlow: string; horizonFlash: string }[] = [
-  // 0: Classic Neon Shrine Dusk
   {
     stops: [DUSK.sky0, DUSK.sky1, DUSK.sky2, DUSK.sky3, DUSK.sky4, DUSK.sky5, DUSK.sky6],
     sunBand: DUSK.sky5,
     sunGlow: '#ff8a3d',
     horizonFlash: '#ff8ae0',
   },
-  // 1: Electric Twilight (deeper indigo-cyan neon horizon)
   {
     stops: ['#070514', '#0e0b28', '#171540', '#20215c', '#2c2f7c', '#453b96', '#7246a8'],
     sunBand: '#2c2f7c',
     sunGlow: '#2ff3ff',
     horizonFlash: '#2ff3ff',
   },
-  // 2: Sunset Ember (rich warm rose-violet)
   {
     stops: ['#0e0616', '#1c0b24', '#2e1036', '#4a184a', '#70225c', '#a83474', '#e0508a'],
     sunBand: '#70225c',
     sunGlow: '#ffd23f',
     horizonFlash: '#ffd23f',
   },
-  // 3: Bloodmoon Dread (boss wave atmosphere)
   {
     stops: ['#08020d', '#140519', '#240924', '#3d0e30', '#5e143c', '#881b48', '#b82555'],
     sunBand: '#3d0e30',
@@ -480,7 +697,6 @@ export function createInvadersScene(): InvadersScene {
       stage.light(L.x, L.y, L.r * (isSun && fever ? 1.2 : 1), col, Math.min(1, L.a * amp))
     }
     if (fever) {
-      // Subtle warm overdrive glow along the horizon
       stage.light(W / 2, horizon, Math.max(W * 0.45, 50), pal.horizonFlash, 0.25 + 0.12 * Math.sin(time * 12))
     }
   }
@@ -507,7 +723,6 @@ export function createInvadersScene(): InvadersScene {
 
 // ---------------------------------------------------------------- effects & crates
 
-/** A pixel ring (midpoint circle). */
 export function ring(g: G, cx: number, cy: number, r: number, color: string) {
   cx = Math.round(cx); cy = Math.round(cy); r = Math.round(r)
   if (r <= 0) return
@@ -526,7 +741,6 @@ export function ring(g: G, cx: number, cy: number, r: number, color: string) {
   }
 }
 
-/** 9×9 Neon Shrine power-up crates, colour-coded for instant readability. */
 export const PICKUP_P = [
   'kkkkkkkkk',
   'kccccccck',

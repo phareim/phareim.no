@@ -1,5 +1,5 @@
 /**
- * SPACE INVADERS (Neon Coast Edition): dynamic procedural Web Audio.
+ * SPACE INVADERS (Legend Edition): dynamic procedural Web Audio.
  *
  * Driven directly by simulation events (`engine.ts`) on top of the shared
  * `playTone` / `playNoise` voices (`composables/useSound.ts`), so it shares
@@ -43,6 +43,7 @@ let lastStepT = 0
 let lastKillT = 0
 let lastBombT = 0
 let lastBunkerT = 0
+let lastBeamT = 0
 let bossBeatN = 0
 
 export const invadersAudio = {
@@ -193,10 +194,51 @@ export const invadersAudio = {
       playTone({ freq: 1100, glideTo: 640, dur: 0.09, type: 'square', vol: 0.24 })
       return
     }
-    playNoise({ dur: isCommand ? 0.55 : 0.35, vol: 0.52, cutoff: 1800 })
+    playNoise({ dur: isCommand ? 0.55 : 0.35, vol: isCommand ? 0.52 : 0.45, cutoff: 1800 })
     playTone({ freq: isCommand ? 620 : 880, glideTo: 110, dur: isCommand ? 0.45 : 0.3, type: 'sawtooth', vol: 0.34 })
     for (const [i, n] of [74, 79, 86].entries()) {
       playTone({ note: n, dur: 0.1, type: 'triangle', vol: 0.24, delay: 0.06 + i * 0.06 })
+    }
+  },
+
+  abductorSpawn(): void {
+    playTone({ freq: 540, glideTo: 360, dur: 0.24, type: 'triangle', vol: 0.24 })
+    playTone({ freq: 360, glideTo: 620, dur: 0.24, type: 'triangle', vol: 0.22, delay: 0.18 })
+  },
+
+  abductorBeam(): void {
+    const t = nowMs()
+    if (t - lastBeamT < 400) return
+    lastBeamT = t
+    playTone({ freq: 440, glideTo: 720, dur: 0.22, type: 'sine', vol: 0.18 })
+    playTone({ freq: 720, glideTo: 420, dur: 0.22, type: 'sine', vol: 0.16, delay: 0.2 })
+  },
+
+  wingmanRescue(): void {
+    playNoise({ dur: 0.25, vol: 0.36, highpass: 1200 })
+    for (const [i, n] of [74, 78, 81, 86].entries()) {
+      playTone({ note: n, dur: 0.13, type: 'square', vol: 0.28, delay: i * 0.065 })
+    }
+  },
+
+  wingmanLost(intercepted: boolean): void {
+    playNoise({ dur: 0.22, vol: 0.38, highpass: 1600 })
+    playTone({ freq: intercepted ? 1320 : 980, glideTo: 320, dur: 0.24, type: 'triangle', vol: 0.34 })
+    if (intercepted) {
+      playTone({ note: 81, dur: 0.12, type: 'sine', vol: 0.24, delay: 0.08 })
+    }
+  },
+
+  medal(count: number): void {
+    const notes = count >= 3 ? [74, 78, 81, 86, 90] : [74, 81, 86]
+    for (const [i, n] of notes.entries()) {
+      playTone({ note: n, dur: 0.11, type: 'triangle', vol: 0.25, delay: 0.16 + i * 0.075 })
+    }
+  },
+
+  victory(): void {
+    for (const [i, n] of [62, 69, 74, 78, 81, 86].entries()) {
+      playTone({ note: n, dur: 0.2, type: i % 2 === 0 ? 'square' : 'triangle', vol: 0.28, delay: i * 0.085 })
     }
   },
 
@@ -267,6 +309,10 @@ export const invadersAudio = {
         playTone({ note: n, dur: 0.28, type: 'triangle', vol: 0.38, delay: 0.18 + i * 0.2 })
       }
     }
+  },
+
+  uiMode(): void {
+    playTone({ note: 79, dur: 0.055, type: 'triangle', vol: 0.22 })
   },
 
   uiStart(): void {
