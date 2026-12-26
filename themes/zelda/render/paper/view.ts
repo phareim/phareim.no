@@ -146,7 +146,6 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
   const enemySnap = new Map<Enemy, { hp: number; dead: boolean }>()
   const seenBlasts = new WeakSet<object>()
   const openedChests = new Set<string>()
-  let wasSwinging = false
   let wasRolling = false
   const filteredItems: SceneItem[] = []
   const nudgeVec = { x: 0, y: 0 }
@@ -167,7 +166,6 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     for (const flag of Object.keys(s.flags)) {
       if (flag.startsWith('chest:')) openedChests.add(flag)
     }
-    wasSwinging = !!s.hero.swing
     wasRolling = !!s.hero.roll
     lastViewSide = s.view
     sideMix = s.view === 'iso' ? 1 : 0
@@ -201,18 +199,10 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
           else confetti.spawn(
             s.hero.x,
             s.hero.y,
-            heroY + 0.55,
+            heroY + 0.52,
             s.view === 'iso' ? '#2ff3ff' : '#ffd23f',
-            10,
+            8,
             'tape',
-          )
-          if (!fight) confetti.spawn(
-            s.hero.x,
-            s.hero.y,
-            heroY + 0.45,
-            s.view === 'iso' ? '#ff2fa0' : '#f6efe2',
-            6,
-            'crt',
           )
         }
       }
@@ -233,7 +223,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     if (ui.paused || ui.attract) return
     const m = s.map
 
-    // 1. Enemy hit / kill paper-confetti & magnetic-tape bursts
+    // 1. Enemy hit / kill subtle paper-bit bursts (no tape ribbons in combat)
     for (const e of m.enemies) {
       const prev = enemySnap.get(e)
       if (!prev) {
@@ -242,11 +232,10 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       }
       if (!prev.dead && e.dead) {
         const ey = terrain.getGroundElevation(e.x, e.y)
-        confetti.spawn(e.x, e.y, ey + 0.55, '#ff2fa0', 12, 'poof')
-        confetti.spawn(e.x, e.y, ey + 0.48, '#2ff3ff', 4, 'tape')
+        confetti.spawn(e.x, e.y, ey + 0.55, '#ff2fa0', 11, 'poof')
       } else if (e.hp < prev.hp) {
         const ey = terrain.getGroundElevation(e.x, e.y)
-        confetti.spawn(e.x, e.y, ey + 0.5, s.inv.arc ? '#ffd23f' : '#2ff3ff', 8, s.view === 'iso' ? 'crt' : 'hit')
+        confetti.spawn(e.x, e.y, ey + 0.5, s.inv.arc ? '#ffd23f' : '#2ff3ff', 7, s.view === 'iso' ? 'crt' : 'hit')
       }
       prev.hp = e.hp
       prev.dead = e.dead
@@ -265,10 +254,10 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
         const row = Math.floor(i / m.w)
         const ey = terrain.getGroundElevation(col + 0.5, row + 0.5)
         if (before === '*' || before === ';' || before === 'l') {
-          confetti.spawn(col + 0.5, row + 0.5, ey + 0.35, before === '*' ? '#46b595' : '#56c9b8', 9, 'cut')
+          confetti.spawn(col + 0.5, row + 0.5, ey + 0.35, before === '*' ? '#46b595' : '#56c9b8', 7, 'cut')
           bursts++
         } else if (before === 'o' || before === 'r' || before === 'R' || before === '%') {
-          confetti.spawn(col + 0.5, row + 0.5, ey + 0.38, before === 'o' ? '#e07a4e' : '#8f86b8', 11, 'shatter')
+          confetti.spawn(col + 0.5, row + 0.5, ey + 0.38, before === 'o' ? '#e07a4e' : '#8f86b8', 9, 'shatter')
           bursts++
         }
       }
@@ -292,30 +281,19 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       }
     }
 
-    // 4. Bomb blasts (paper shatter + curly cassette-tape burst)
+    // 4. Bomb blasts (paper shatter scraps)
     for (const b of m.blasts) {
       if (seenBlasts.has(b)) continue
       seenBlasts.add(b)
       const ey = terrain.getGroundElevation(b.x, b.y)
       confetti.spawn(b.x, b.y, ey + 0.48, '#ff8a3d', 14, 'shatter')
-      confetti.spawn(b.x, b.y, ey + 0.52, '#2ff3ff', 5, 'tape')
     }
 
-    // 5. Hero swing sparks & roll dust scraps
-    const swinging = !!s.hero.swing
-    if (swinging && !wasSwinging) {
-      const a = s.hero.swing?.a ?? ({ up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 }[s.hero.dir])
-      const sx = s.hero.x + Math.cos(a) * 0.75
-      const sy = s.hero.y + Math.sin(a) * 0.75
-      const ey = terrain.getGroundElevation(sx, sy)
-      confetti.spawn(sx, sy, ey + 0.45, s.inv.arc ? '#ffd23f' : '#2ff3ff', 4, s.inv.arc ? 'crt' : 'spark')
-    }
-    wasSwinging = swinging
-
+    // 5. Roll dust scraps (bare sword swings keep just the blade & crescent arc; paper bits fly on actual hits/cuts)
     const rolling = !!s.hero.roll
     if (rolling && !wasRolling) {
       const ey = terrain.getGroundElevation(s.hero.x, s.hero.y)
-      confetti.spawn(s.hero.x, s.hero.y + 0.25, ey + 0.14, '#fff6e0', 5, 'dust')
+      confetti.spawn(s.hero.x, s.hero.y + 0.25, ey + 0.14, '#fff6e0', 4, 'dust')
     }
     wasRolling = rolling
   }
