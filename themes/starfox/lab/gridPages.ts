@@ -107,10 +107,10 @@ export const enemiesPage: PageFn = (p, scene, camera, backdrop) => {
 
 export const capsulesPage: PageFn = (p, scene, camera, backdrop) => {
   const caps = CAPSULE_IDS.map(createCapsule)
-  const rings = [createRing('silver'), createRing('gold')]
+  const rings = [createRing('silver'), createRing('gold'), createRing('warp')]
   const items: GridItem[] = [
     ...caps.map(c => ({ obj: c.root, label: CAPSULE_INFO[c.type].name, lights: c.lights, spin: false, update: (t: number, dt: number) => c.animate(t, dt) })),
-    ...rings.map(r => ({ obj: r.root, label: r.type === 'gold' ? 'GOLD RING' : 'SILVER RING', scale: 0.8, spin: false, lights: r.lights, update: (t: number, dt: number) => r.animate(t, dt) })),
+    ...rings.map(r => ({ obj: r.root, label: r.type === 'warp' ? 'WARP RING' : r.type === 'gold' ? 'GOLD RING' : 'SILVER RING', scale: 0.8, spin: false, lights: r.lights, update: (t: number, dt: number) => r.animate(t, dt) })),
   ]
   const page = gridPage('CAPSULES', p, scene, camera, backdrop, items, 4, 5, 4.2, 'coast')
   const v = new THREE.Vector3()

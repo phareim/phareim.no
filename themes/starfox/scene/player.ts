@@ -9,13 +9,14 @@
 import * as THREE from 'three'
 import { HP_MAX, applyDamage } from '../balance'
 import {
-  SHIELD, chargeLevel, laserName, chargeReady, fireRateMul, laserHit, laserPierce, pickChargeTarget, shieldAbsorb, shieldUp, useBomb,
+  CHARGE, SHIELD, chargeLevel, laserName, chargeReady, fireRateMul, laserHit, laserPierce, pickChargeTarget,
+  rollDeflect, shieldAbsorb, shieldUp, stepThrust, useBomb, type ThrustMode,
 } from '../arsenal'
 import { createChargeOrb, createEngineTrail, createMuzzleFlash, createShieldBubble } from '../models/fx'
 import { P, eachLight } from '../models/core'
 import { buildPlayerShip } from '~/themes/ships/three'
 import { readShipDef } from '~/composables/useShip'
-import { LANE_Y_HI, LANE_Y_LO, breakStreak, clamp, live, type Ctx } from './ctx'
+import { LANE_Y_HI, LANE_Y_LO, addScore, breakStreak, clamp, live, scoreKill, triggerHitStop, type Ctx } from './ctx'
 
 export interface PlayerInput {
   left: boolean; right: boolean; up: boolean; down: boolean
@@ -23,6 +24,9 @@ export interface PlayerInput {
   fire: boolean
   /** Space held, or a second finger down. */
   charging: boolean
+  /** Thruster Boost (E / C or touch BST) and Air-Brake (Q / Z or touch BRK). */
+  boost: boolean
+  brake: boolean
   /** Touch steering: the ship eases toward (tx, ty). */
   touch: boolean
   tx: number
@@ -34,13 +38,21 @@ export interface Player {
   y: number
   readonly visible: boolean
   readonly rolling: boolean
+  /** Seconds elapsed inside the current roll, or −1 when not rolling. */
+  readonly rollElapsed: number
   /** 0–1 charge while held. */
   readonly charge: number
   /** Locked target id (0 = none). */
   readonly lockId: number
+  /** 0–1 closing snap animation right after acquiring a lock. */
+  readonly lockAnim: number
   readonly input: PlayerInput
   update(dt: number): void
   damage(dmg: number): void
+  /** Deflect an incoming bolt or missile while barrel-rolling. */
+  deflect(bx: number, by: number, bz: number): void
+  /** Instant full charge (Walrus Target Sync assist). */
+  fillCharge(): void
   roll(dir: number): void
   bomb(): boolean
   /** Put the ship back for a new run. */
@@ -83,19 +95,23 @@ export function createPlayer(ctx: Ctx): Player {
   const trail = createEngineTrail(P.cyan)
   ctx.scene.add(trail.mesh)
 
-  const input: PlayerInput = { left: false, right: false, up: false, down: false, fire: false, charging: false, touch: false, tx: 0, ty: 0.5 }
+  const input: PlayerInput = { left: false, right: false, up: false, down: false, fire: false, charging: false, boost: false, brake: false, touch: false, tx: 0, ty: 0.5 }
   const ev = new THREE.Vector3()
   const avoid = { x: 0, y: 0 }
   const me = { x: 0, y: 0, z: 0 }
+  const thrustOut = { mode: 'cruise' as ThrustMode, speedMul: 1, steerMul: 1, fovDelta: 0, started: false }
   let x = 0
   let y = 0.5
   let visible = true
   let rollT = -1
   let rollDir = 1
+  let rollSparkT = 0
+  let thrustSparkT = 0
   let fireT = 0
   let chargeT = 0
   let chargeWasReady = false
   let lockId = 0
+  let lockAnim = 0
   let firstHit = true
 
   function fireInterval(): number {
@@ -137,22 +153,23 @@ export function createPlayer(ctx: Ctx): Player {
     if (fireT >= 0.5) { fireT = 0; fireLaser() }
   }
 
-  function steer(dt: number) {
+  function steer(dt: number, mul: number) {
     if (!input.touch) {
       const dx = (input.right ? 1 : 0) - (input.left ? 1 : 0)
       const dy = (input.up ? 1 : 0) - (input.down ? 1 : 0)
-      x = clamp(x + dx * 13 * dt, -ctx.laneX, ctx.laneX)
-      y = clamp(y + dy * 11 * dt, LANE_Y_LO, LANE_Y_HI)
+      x = clamp(x + dx * 13 * mul * dt, -ctx.laneX, ctx.laneX)
+      y = clamp(y + dy * 11 * mul * dt, LANE_Y_LO, LANE_Y_HI)
       input.tx = x
       input.ty = y
     } else {
-      const k = 1 - Math.exp(-12 * dt)
+      const k = 1 - Math.exp(-12 * mul * dt)
       x += (clamp(input.tx, -ctx.laneX, ctx.laneX) - x) * k
       y += (clamp(input.ty, LANE_Y_LO, LANE_Y_HI) - y) * k
     }
   }
 
   function updateCharge(dt: number) {
+    if (lockAnim > 0) lockAnim = Math.max(0, lockAnim - dt * 6.5)
     if (input.charging) {
       chargeT += dt
       const ready = chargeReady(chargeT)
@@ -162,7 +179,12 @@ export function createPlayer(ctx: Ctx): Player {
         me.x = x
         me.y = y
         const t = pickChargeTarget(me, ctx.enemies.targets)
-        lockId = t ? t.id : 0
+        const nextId = t ? t.id : 0
+        if (nextId !== 0 && nextId !== lockId) {
+          lockAnim = 1
+          ctx.sfx.lock()
+        }
+        lockId = nextId
       }
     } else if (chargeT > 0) {
       if (chargeReady(chargeT)) {
@@ -172,6 +194,7 @@ export function createPlayer(ctx: Ctx): Player {
       chargeT = 0
       chargeWasReady = false
       lockId = 0
+      lockAnim = 0
     }
     const lv = chargeLevel(chargeT)
     nose.set(chargeT > 0.15 ? lv : 0, ctx.now)
@@ -196,33 +219,75 @@ export function createPlayer(ctx: Ctx): Player {
     set y(v) { y = v },
     get visible() { return visible },
     get rolling() { return rollT >= 0 },
+    get rollElapsed() { return rollT >= 0 ? rollT * ROLL_DUR : -1 },
     get charge() { return chargeLevel(chargeT) },
     get lockId() { return lockId },
+    get lockAnim() { return lockAnim },
     input,
     update(dt) {
       if (!visible) return
       const demo = !ctx.started
-      if (demo) autopilot(dt)
-      else if (!ctx.over) steer(dt)
-      // bank and pitch from the keys (keyboard) or the follow error (touch)
+      let steerMul = 1
+      if (demo) {
+        ctx.thrustMode = 'cruise'
+        ctx.thrustSpeedMul = 1
+        ctx.thrustFov = 0
+        autopilot(dt)
+      } else if (!ctx.over) {
+        const want: ThrustMode = input.boost && !input.brake ? 'boost' : input.brake && !input.boost ? 'brake' : 'cruise'
+        stepThrust(ctx.arsenal, want, dt, thrustOut)
+        ctx.thrustMode = thrustOut.mode
+        ctx.thrustSpeedMul = thrustOut.speedMul
+        ctx.thrustFov = thrustOut.fovDelta
+        steerMul = thrustOut.steerMul
+        if (thrustOut.started) {
+          if (thrustOut.mode === 'boost') ctx.sfx.boost()
+          else if (thrustOut.mode === 'brake') ctx.sfx.brake()
+        }
+        steer(dt, steerMul)
+      }
+      // bank and pitch from the keys (keyboard) or the follow error (touch), plus thrust nose tilt
       const keyBank = ((input.left ? 1 : 0) - (input.right ? 1 : 0)) * 0.55
       const followBank = input.touch ? clamp((input.tx - x) * -0.12, -0.7, 0.7) : 0
-      const pitch = ((input.up ? 1 : 0) - (input.down ? 1 : 0)) * -0.18
+      const thrustPitch = ctx.thrustMode === 'boost' ? 0.12 : ctx.thrustMode === 'brake' ? -0.16 : 0
+      const pitch = ((input.up ? 1 : 0) - (input.down ? 1 : 0)) * -0.18 + thrustPitch
       bank.rotation.z += ((keyBank + followBank) - bank.rotation.z) * Math.min(1, dt * 8)
       bank.rotation.x += (pitch - bank.rotation.x) * Math.min(1, dt * 8)
       if (rollT >= 0) {
         rollT += dt / ROLL_DUR
         if (rollT >= 1) { rollT = -1; bank.rotation.y = 0 }
         else {
-          bank.rotation.z = rollDir * rollT * Math.PI * 2 + keyBank
+          const ang = rollDir * rollT * Math.PI * 2 + keyBank
+          bank.rotation.z = ang
           bank.rotation.y = Math.sin(rollT * Math.PI) * 0.4 * rollDir
+          rollSparkT -= dt
+          if (rollSparkT <= 0 && !ctx.reduced) {
+            rollSparkT = 0.03
+            const wx = Math.cos(ang) * LASER_OFFS
+            const wy = Math.sin(ang) * LASER_OFFS
+            ctx.fx.sparks(x + wx, y + wy, -0.3, P.cyan, 1, 3)
+            ctx.fx.sparks(x - wx, y - wy, -0.3, P.white, 1, 3)
+          }
         }
       }
       const t = ctx.now
-      root.position.set(x, y + Math.sin(t * 2.1) * 0.08, demo && ctx.portrait ? ATTRACT_Z_PORTRAIT : 0)
+      const zKick = ctx.thrustMode === 'boost' ? -0.9 : ctx.thrustMode === 'brake' ? 0.7 : 0
+      root.position.set(x, y + Math.sin(t * 2.1) * 0.08, demo && ctx.portrait ? ATTRACT_Z_PORTRAIT : zKick)
       root.visible = t >= ctx.invulnUntil || Math.floor(t * 12) % 2 === 0
-      const es = engineBase + Math.sin(t * 31) * 0.08 + ctx.worldSpeed * 0.002
-      engine.scale.set(es, es, 1)
+      const thrustFlame = ctx.thrustMode === 'boost' ? 0.48 : ctx.thrustMode === 'brake' ? -0.25 : 0
+      const es = Math.max(0.25, engineBase + Math.sin(t * 31) * 0.08 + ctx.worldSpeed * 0.002 + thrustFlame)
+      engine.scale.set(es, es, ctx.thrustMode === 'boost' ? 1.8 : 1)
+      if (live(ctx) && ctx.thrustMode !== 'cruise' && !ctx.reduced) {
+        thrustSparkT -= dt
+        if (thrustSparkT <= 0) {
+          thrustSparkT = ctx.thrustMode === 'boost' ? 0.035 : 0.055
+          if (ctx.thrustMode === 'boost') ctx.fx.sparks(x, y, 1.5, P.cyan, 2, 5)
+          else {
+            ctx.fx.sparks(x - 1.6, y, -0.6, P.gold, 1, 4)
+            ctx.fx.sparks(x + 1.6, y, -0.6, P.gold, 1, 4)
+          }
+        }
+      }
       if (live(ctx)) {
         const want = input.fire
         if (want) {
@@ -239,7 +304,51 @@ export function createPlayer(ctx: Ctx): Player {
       bubble.update(dt)
       root.updateMatrixWorld()
       engine.getWorldPosition(ev)
-      trail.update(dt, ev.x, ev.y, ev.z + 0.3, ctx.worldSpeed * 0.6)
+      const trailMul = ctx.thrustMode === 'boost' ? 1.1 : ctx.thrustMode === 'brake' ? 0.3 : 0.6
+      trail.update(dt, ev.x, ev.y, ev.z + 0.3, ctx.worldSpeed * trailMul)
+    },
+    deflect(bx, by, bz) {
+      if (!live(ctx) || !visible) return
+      const res = rollDeflect(rollT >= 0 ? rollT * ROLL_DUR : 0, ctx.arsenal)
+      const color = res.perfect ? P.gold : P.cyan
+      ctx.fx.sparks(bx, by, bz, P.white, res.perfect ? 18 : 10, 12)
+      ctx.fx.sparks(bx, by, bz, color, res.perfect ? 16 : 8, 9)
+      ctx.fx.flashLight(bx, by, bz, res.perfect ? 5 : 3.2, color, 0.28)
+      ctx.sfx.deflect(res.perfect)
+      // Ricochet a supercharged counter-laser back at the nearest forward target!
+      me.x = x; me.y = y
+      const target = pickChargeTarget(me, ctx.enemies.targets)
+      if (target) ctx.shots.counterLaser(bx, by, bz - 0.6, target.x, target.y, target.z, color, res.counterDmg, res.counterPierce)
+      else ctx.shots.laser(bx, by, bz - 0.8, color, res.counterDmg, -1, res.counterPierce)
+      if (res.perfect) {
+        scoreKill(ctx, res.score)
+        ctx.flash = Math.max(ctx.flash, 0.32)
+        ctx.flashColor = P.gold
+        ctx.shake = Math.max(ctx.shake, 0.32)
+        triggerHitStop(ctx, 0.045)
+        if (input.charging) chargeT = Math.min(CHARGE.hold, chargeT + CHARGE.hold * res.chargeBoost)
+        ctx.out.toast(`COUNTER PARRY · +${res.score * ctx.mult}`)
+        if (res.cue) ctx.story.cue(res.cue)
+      } else {
+        addScore(ctx, res.score * ctx.mult)
+        ctx.out.toast(`DEFLECT · +${res.score * ctx.mult}`)
+      }
+      ctx.run.arsenalDirty()
+    },
+    fillCharge() {
+      if (!live(ctx) || !visible) return
+      chargeT = CHARGE.hold
+      chargeWasReady = true
+      me.x = x; me.y = y
+      const t = pickChargeTarget(me, ctx.enemies.targets)
+      lockId = t ? t.id : 0
+      if (lockId !== 0) {
+        lockAnim = 1
+        ctx.sfx.lock()
+      }
+      ctx.sfx.charge()
+      ctx.fx.sparks(x, y, NOSE_Z, P.cyan, 16, 8)
+      ctx.run.arsenalDirty()
     },
     damage(dmg) {
       if (!live(ctx) || !visible || ctx.god) return
@@ -291,24 +400,31 @@ export function createPlayer(ctx: Ctx): Player {
       y = 0.5
       input.tx = 0
       input.ty = 0.5
-      input.fire = input.charging = input.touch = false
+      input.fire = input.charging = input.boost = input.brake = input.touch = false
       input.left = input.right = input.up = input.down = false
       visible = true
       root.visible = true
       trail.mesh.visible = true
       trail.reset(0, 0.5, 1.7)
       rollT = -1
+      rollSparkT = 0
+      thrustSparkT = 0
       fireT = 0
       chargeT = 0
       chargeWasReady = false
       lockId = 0
+      lockAnim = 0
       firstHit = true
       bank.rotation.set(0, 0, 0)
       nose.set(0, 0)
     },
     explode: die,
     lights(add) {
-      if (visible && root.visible) add(x, y, 1.3, 2.4, P.cyan, 0.75)
+      if (visible && root.visible) {
+        const c = ctx.thrustMode === 'brake' ? P.gold : P.cyan
+        const r = ctx.thrustMode === 'boost' ? 3.8 : 2.4
+        add(x, y, 1.3, r, c, ctx.thrustMode === 'boost' ? 0.95 : 0.75)
+      }
       if (!visible) return
       eachLight(muzzleL.lights, add)
       eachLight(muzzleR.lights, add)

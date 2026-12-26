@@ -8,11 +8,11 @@
  * Set pieces can take one over (Dingo's trouble).
  */
 import { WINGMEN, WING_INVULN, pickAggroTarget, type WingId, type WingProfile } from '../balance'
-import { wingFireMul } from '../arsenal'
+import { WING_ASSIST, applyWingAssist, wingFireMul } from '../arsenal'
 import { createWingAi, stepSquad, turnRate, type SquadMember, type WingAi, type WingStep } from '../wingmanAi'
 import { buildWingShip, WING_TRIMS, type WingShipModel } from '../models/allies'
-import { eachLight } from '../models/core'
-import { LANE_Y_HI, LANE_Y_LO, clamp, live, type Ctx, type SquadHud } from './ctx'
+import { P, eachLight } from '../models/core'
+import { LANE_Y_HI, LANE_Y_LO, addScore, clamp, live, type Ctx, type SquadHud } from './ctx'
 
 export interface WingMember {
   id: WingId
@@ -30,6 +30,13 @@ export interface WingMember {
   z: number
   /** A set piece flies this one (Dingo's trouble): it heads for (tx, ty, tz). */
   trouble: boolean
+  /** Low-hull SOS rescue window: killing a threat near this wingman pays a rescue + assist. */
+  sos: boolean
+  assistCool: number
+  assistFlashT: number
+  /** Heron Ace Sweep railgun burst counter. */
+  sweepLeft: number
+  sweepT: number
   tx: number
   ty: number
   tz: number
@@ -48,6 +55,10 @@ export interface Squad {
   kill(slot: number): void
   /** The W capsule: every downed wingman back at full hull. Returns how many. */
   reviveAll(): number
+  /** Player scored a kill at (x, y, z): triggers SOS wingman rescues & signature assists. */
+  onPlayerKill(x: number, y: number, z: number): void
+  /** Dingo rescued from his set-piece chasers: tangible combat payoff. */
+  dingoSavedReward(): void
   /** Who an aimed shot goes for: a wing slot, or −1 for the player. */
   aggro(): number
   slotOf(id: WingId): number
@@ -97,7 +108,8 @@ export function createSquad(ctx: Ctx): Squad {
     const prof = WINGMEN[id]
     return {
       id, slot, prof, model, ai: createWingAi(id), hp: prof.hp, alive: true, respawnT: 0, invulnUntil: 0, fireT: 0,
-      x: slotX(prof), y: slotY(prof), z: slotZ(prof), trouble: false, tx: 0, ty: 0, tz: 0,
+      x: slotX(prof), y: slotY(prof), z: slotZ(prof), trouble: false, sos: false, assistCool: 0, assistFlashT: 0,
+      sweepLeft: 0, sweepT: 0, tx: 0, ty: 0, tz: 0,
     }
   }
 
@@ -123,6 +135,9 @@ export function createSquad(ctx: Ctx): Squad {
   function respawn(m: WingMember, invuln: number) {
     m.alive = true
     m.hp = m.prof.hp
+    m.sos = false
+    m.assistFlashT = 0
+    m.sweepLeft = 0
     m.x = formationX(m)
     m.y = formationY(m)
     m.z = slotZ(m.prof)
@@ -133,17 +148,36 @@ export function createSquad(ctx: Ctx): Squad {
     ctx.fx.sparks(m.x, m.y, m.z, WING_TRIMS[m.id][0], 24, 10)
   }
 
+  function triggerAssist(m: WingMember, rescue: boolean) {
+    const res = applyWingAssist(ctx.arsenal, m.id)
+    m.assistCool = WING_ASSIST.assistCooldown
+    m.assistFlashT = 1.6
+    hudDirty = true
+    if (res.score > 0) addScore(ctx, res.score * ctx.mult)
+    if (res.clearBolts) ctx.shots.clearBoltsNear(ctx.player.x, ctx.player.y, -4, 16)
+    if (res.chargeFill) ctx.player.fillCharge()
+    if (res.railgunShots > 0) { m.sweepLeft = res.railgunShots; m.sweepT = 0 }
+    ctx.fx.sparks(m.x, m.y, m.z, WING_TRIMS[m.id][0], 22, 11)
+    ctx.fx.flashLight(m.x, m.y, m.z, 5, WING_TRIMS[m.id][0], 0.4)
+    ctx.sfx.assist()
+    ctx.story.wing(rescue ? 'save' : 'assist', m.slot)
+    ctx.out.toast(rescue ? `SAVED ${m.prof.name} · ${res.label}` : `${m.prof.name} · ${res.label}`)
+    ctx.run.arsenalDirty()
+  }
+
   function emitHud() {
     hudDirty = false
     for (let i = 0; i < members.length; i++) {
       const m = members[i]!
-      const h = hud[i] ?? (hud[i] = { id: m.id, hp: 0, max: 0, alive: true, respawn: 0, trouble: false })
+      const h = hud[i] ?? (hud[i] = { id: m.id, hp: 0, max: 0, alive: true, respawn: 0, trouble: false, sos: false, assist: false })
       h.id = m.id
       h.hp = Math.ceil(m.hp)
       h.max = m.prof.hp
       h.alive = m.alive
       h.respawn = Math.ceil(m.respawnT)
       h.trouble = m.trouble
+      h.sos = m.sos
+      h.assist = m.assistFlashT > 0
     }
     hud.length = members.length
     ctx.out.squad(hud)
@@ -179,6 +213,10 @@ export function createSquad(ctx: Ctx): Squad {
     reset() {
       for (const m of members) {
         m.trouble = false
+        m.sos = false
+        m.assistCool = 0
+        m.assistFlashT = 0
+        m.sweepLeft = 0
         respawn(m, 1.5)
         m.fireT = 0
       }
@@ -253,7 +291,21 @@ export function createSquad(ctx: Ctx): Squad {
         const t = ctx.now
         m.model.root.position.set(m.x, m.y + Math.sin(t * 2.1 + m.slot * 1.3) * 0.08, m.z)
         m.model.root.visible = t >= m.invulnUntil || Math.floor(t * 12) % 2 === 0
-        m.model.animate(t, dt, wingMul > 1 ? 1 : 0)
+        m.model.animate(t, dt, wingMul > 1 || m.assistFlashT > 0 ? 1 : 0)
+        if (m.assistCool > 0) m.assistCool = Math.max(0, m.assistCool - dt)
+        if (m.assistFlashT > 0) {
+          m.assistFlashT = Math.max(0, m.assistFlashT - dt)
+          if (m.assistFlashT === 0) hudDirty = true
+        }
+        if (m.sweepLeft > 0 && live(ctx)) {
+          m.sweepT -= dt
+          if (m.sweepT <= 0) {
+            m.sweepT = 0.08
+            m.sweepLeft--
+            ctx.shots.counterLaser(m.x, m.y + 0.1, m.z - 1.2, ctx.player.x + (m.sweepLeft % 2 ? -0.9 : 0.9), ctx.player.y + 0.1, -55, P.gold, 2, 1)
+            ctx.fx.sparks(m.x, m.y, m.z - 1, WING_TRIMS[m.id][0], 5, 6)
+          }
+        }
         if (live(ctx) && !m.trouble && !ctx.holdWings) {
           m.fireT += dt
           const iv = m.prof.fireInterval / wingMul * (ctx.phase === 'boss' ? 1 : TRAVEL_FIRE_SLOW)
@@ -278,6 +330,10 @@ export function createSquad(ctx: Ctx): Squad {
       if (m.hp <= 0) { squad.kill(slot); return }
       m.invulnUntil = ctx.now + 0.6
       ctx.fx.sparks(m.x, m.y, m.z, WING_TRIMS[m.id][0], 12, 8)
+      if (!m.sos && !m.trouble && m.hp / m.prof.hp <= WING_ASSIST.dangerHpFrac) {
+        m.sos = true
+        ctx.story.wing('sos', slot)
+      }
     },
     blast(x, y, z, r, dmg) {
       for (let i = 0; i < members.length; i++) {
@@ -293,6 +349,9 @@ export function createSquad(ctx: Ctx): Squad {
       m.alive = false
       m.hp = 0
       m.trouble = false
+      m.sos = false
+      m.assistFlashT = 0
+      m.sweepLeft = 0
       m.respawnT = m.prof.respawn
       m.model.root.visible = false
       ctx.fx.explode(m.x, m.y, m.z, WING_TRIMS[m.id][0], 1.6)
@@ -304,12 +363,53 @@ export function createSquad(ctx: Ctx): Squad {
     reviveAll() {
       let n = 0
       for (const m of members) {
-        if (m.alive) { m.hp = m.prof.hp; continue }
+        if (m.alive) { m.hp = m.prof.hp; m.sos = false; continue }
         respawn(m, WING_INVULN)
         n++
       }
       refreshAlive()
       return n
+    },
+    onPlayerKill(x, y, z) {
+      if (!live(ctx)) return
+      // 1. Mid-mission SOS rescue: clearing a threat while a wingman is low triggers rescue + signature assist!
+      for (const m of members) {
+        if (!m.alive || !m.sos || m.trouble) continue
+        const dx = x - m.x, dy = y - m.y
+        if (dx * dx + dy * dy < 18 * 18 || z > -75) {
+          m.sos = false
+          m.hp = Math.min(m.prof.hp, m.hp + WING_ASSIST.rescueHeal)
+          addScore(ctx, WING_ASSIST.rescueScore * ctx.mult)
+          triggerAssist(m, true)
+          return
+        }
+      }
+      // 2. High-streak synchronized wingman assist (every 10-kill streak milestone when off cooldown)
+      if (ctx.killCount > 0 && ctx.killCount % 10 === 0) {
+        for (const m of members) {
+          if (m.alive && !m.trouble && m.assistCool <= 0) {
+            triggerAssist(m, false)
+            return
+          }
+        }
+      }
+    },
+    dingoSavedReward() {
+      const slot = squad.slotOf('dingo')
+      const m = members[slot]
+      if (!m || !live(ctx)) return
+      m.hp = m.prof.hp
+      m.sos = false
+      m.assistFlashT = 2.0
+      hudDirty = true
+      addScore(ctx, WING_ASSIST.dingoBonusScore)
+      ctx.arsenal.wingOdT = Math.max(ctx.arsenal.wingOdT, WING_ASSIST.dingoWingOd)
+      ctx.arsenal.thrust = 1
+      ctx.fx.sparks(m.x, m.y, m.z, P.gold, 28, 12)
+      ctx.sfx.assist()
+      ctx.out.toast(`DINGO SAVED · +${WING_ASSIST.dingoBonusScore} · WING OD`)
+      ctx.pickups.capsule(null, clamp(m.x, -ctx.laneX * 0.7, ctx.laneX * 0.7), clamp(m.y, 0.5, 4.5), Math.min(-34, m.z))
+      ctx.run.arsenalDirty()
     },
     aggro() {
       const id = pickAggroTarget(aliveIds, Math.random())

@@ -57,6 +57,8 @@ export type EncounterEvent = EvBase & (
   /** a ring gate: silver rings in a slalom, `spacing` world z apart */
   | { type: 'ringGate'; xs: number[]; ys: number[]; spacing: number }
   | { type: 'goldRing'; x: number; y: number }
+  /** hidden prismatic warp ring: enters slipstream tactical route + Ace Squadron */
+  | { type: 'warpRing'; x: number; y: number }
   | { type: 'ring'; x: number; y: number }
   /** `capsule` null = pick by need at spawn (arsenal.ts `pickCapsule`) */
   | { type: 'capsule'; capsule: CapsuleType | null; x: number; y: number }
@@ -87,6 +89,7 @@ type Spec =
   | { type: 'turrets'; xs: number[] }
   | { type: 'ringGate'; n: number }
   | { type: 'goldRing'; x: number; y: number }
+  | { type: 'warpRing'; x: number; y: number }
   | { type: 'capsule'; capsule: CapsuleType | null; x: number; y: number }
   | { type: 'obstacle'; obstacle: ObstacleKind; x: number | null }
   | { type: 'ambush'; count: number; side: -1 | 1 }
@@ -104,6 +107,7 @@ const E = (at: number, kind: EnemyKind, x: number, y: number, story?: string): B
 const C = (at: number, x: number, y: number, story?: string): Beat => ({ at, spec: { type: 'carrier', x, y }, story })
 const T = (at: number, xs: number[], story?: string): Beat => ({ at, spec: { type: 'turrets', xs }, story })
 const G = (at: number, x: number, y: number): Beat => ({ at, spec: { type: 'goldRing', x, y } })
+const WR = (at: number, x: number, y: number): Beat => ({ at, spec: { type: 'warpRing', x, y } })
 const K = (at: number, capsule: CapsuleType | null, x: number, y: number): Beat => ({ at, spec: { type: 'capsule', capsule, x, y } })
 const O = (at: number, obstacle: ObstacleKind, x: number | null): Beat => ({ at, spec: { type: 'obstacle', obstacle, x } })
 const A = (at: number, count: number, side: -1 | 1): Beat => ({ at, spec: { type: 'ambush', count, side }, story: 'warn:behind' })
@@ -136,6 +140,7 @@ export const SCRIPTS: readonly (readonly Beat[])[] = [
     S(38, 'rings', 'end'),
     K(40, null, 0, 0.5),
     F(42, 'drone', 4, 'dropTop', -0.2, 0.6),
+    WR(45.5, -0.82, 0.88),
     F(47, 'drone', 3, 'sweepRight', 0.4, 0.5),
     E(51, 'kamikaze', -0.4, 0.5, 'meet:kamikaze'),
     E(51.6, 'kamikaze', 0.4, 0.5),
@@ -163,6 +168,7 @@ export const SCRIPTS: readonly (readonly Beat[])[] = [
     A(29, 2, 1),
     F(33, 'weaver', 3, 'sweepRight', 0, 0.5),
     S(36, 'ambush', 'end'),
+    WR(37.2, 0.86, 0.86),
     K(38, null, -0.3, 0.5),
     F(40, 'drone', 3, 'dropTop', 0.2, 0.6),
     DT(43),
@@ -200,6 +206,7 @@ export const SCRIPTS: readonly (readonly Beat[])[] = [
     F(36, 'drone', 3, 'dropTop', 0, 0.75),
     S(39, 'turrets', 'end'),
     K(40, null, 0.3, 0.5),
+    WR(41.5, -0.85, 0.14),
     F(43, 'drone', 4, 'sweepRight', -0.2, 0.55),
     E(46, 'bulwark', -0.5, 0.5),
     E(46.5, 'bulwark', 0.5, 0.5),
@@ -229,6 +236,7 @@ export const SCRIPTS: readonly (readonly Beat[])[] = [
     G(30, -0.9, 0.95),
     F(34, 'drone', 3, 'sweepRight', 0.4, 0.4),
     S(42, 'carrier', 'end'),
+    WR(43.2, 0.86, 0.12),
     K(44, null, 0, 0.5),
     E(46, 'bulwark', 0, 0.5),
     DT(47),
@@ -261,6 +269,7 @@ export const SCRIPTS: readonly (readonly Beat[])[] = [
     G(28, 0.9, 0.08),
     F(31, 'drone', 3, 'sweepRight', 0.4, 0.5),
     S(38, 'carrier', 'end'),
+    WR(39.2, -0.86, 0.9),
     K(40, null, 0, 0.5),
     S(42, 'ambush', 'start'),
     A(43, 3, 1),
@@ -576,6 +585,7 @@ export function createEncounterRunner(
         break
       }
       case 'goldRing': push({ ...base, type: 'goldRing', x: s.x, y: s.y }); break
+      case 'warpRing': push({ ...base, type: 'warpRing', x: s.x, y: s.y }); break
       case 'capsule': push({ ...base, type: 'capsule', capsule: s.capsule, x: s.x, y: s.y }); break
       case 'obstacle': push({ ...base, type: 'obstacle', obstacle: s.obstacle, x: s.x }); break
       case 'ambush': {
@@ -739,4 +749,28 @@ export function runEncounter(
 /** Kinds a sector's script introduces on purpose (its signature). */
 export function signatureKinds(index: number): readonly EnemyKind[] {
   return SIGNATURE_KINDS[((Math.floor(index) % 5) + 5) % 5]!
+}
+
+/** Acrobatic corkscrew target point (normalised x −1…1, y 0…1, world z)
+ * for fighter `i` of `n` in a Secret Ace Squadron `t` s after spawn. */
+export function aceFormationPoint(
+  i: number, n: number, t: number,
+  out: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 },
+): { x: number; y: number; z: number } {
+  const phase = (i / Math.max(1, n)) * Math.PI * 2
+  const ang = t * 1.45 + phase
+  const sweep = Math.sin(t * 0.65) * 0.25
+  out.x = Math.max(-0.88, Math.min(0.88, Math.sin(ang) * 0.68 + sweep))
+  out.y = Math.max(0.14, Math.min(0.88, 0.52 + Math.cos(ang * 2) * 0.26))
+  // Swoops in from −115, holds in the sweet mid-field −52..−34, then peels away
+  if (t < 1.2) {
+    const u = t / 1.2
+    const e = u * u * (3 - 2 * u)
+    out.z = -115 + (-44 - -115) * e - i * 3
+  } else if (t > 8.2) {
+    out.z = -44 - (t - 8.2) * 75
+  } else {
+    out.z = -44 + Math.sin(ang) * 9 - (i % 2) * 4
+  }
+  return out
 }

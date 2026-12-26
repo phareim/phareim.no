@@ -58,7 +58,11 @@ export function installDebug(ctx: Ctx, stats: FrameStats): () => void {
         ctx.pickups.ring(ctx.player.x / ctx.laneX, (ctx.player.y + 1.5) / 7.5, type === 'gold', -8)
         return type
       }
-      return `unknown: ${CAPSULE_TYPES.join(' ')} gold ring`
+      if (type === 'warp') {
+        ctx.pickups.warpRing(ctx.player.x / ctx.laneX, (ctx.player.y + 1.5) / 7.5, -14)
+        return type
+      }
+      return `unknown: ${CAPSULE_TYPES.join(' ')} gold ring warp`
     },
     spawn(kind: string) {
       const k = kind as EnemyKind
@@ -83,8 +87,11 @@ export function installDebug(ctx: Ctx, stats: FrameStats): () => void {
       return {
         started: ctx.started, over: ctx.over, phase: ctx.phase, phaseT: +ctx.phaseT.toFixed(2), sector: ctx.sector,
         biome: ctx.env.biome, t: ctx.enc.runner ? +ctx.enc.runner.t.toFixed(1) : 0, setPiece: ctx.enc.runner?.setPiece ?? null,
-        hp: ctx.hp, score: ctx.score, bombs: ctx.arsenal.bombs, laser: ctx.arsenal.laser, shield: ctx.arsenal.shieldHp,
-        overdrive: +ctx.arsenal.overdriveT.toFixed(1), wingOd: +ctx.arsenal.wingOdT.toFixed(1), charge: ctx.player.charge, lock: ctx.player.lockId,
+        hp: ctx.hp, score: ctx.score, mult: ctx.mult, bombs: ctx.arsenal.bombs, laser: ctx.arsenal.laser, shield: ctx.arsenal.shieldHp,
+        overdrive: +ctx.arsenal.overdriveT.toFixed(1), wingOd: +ctx.arsenal.wingOdT.toFixed(1),
+        thrust: +ctx.arsenal.thrust.toFixed(2), thrustMode: ctx.thrustMode, slipstream: +ctx.arsenal.slipstreamT.toFixed(1),
+        deflects: ctx.arsenal.deflects, warps: ctx.arsenal.warps, aces: ctx.arsenal.acesCleared,
+        charge: ctx.player.charge, lock: ctx.player.lockId,
         squad: sq, enemies: ctx.enemies.count, kinds, kills: { ...ctx.enemies.kills }, rival: rival ? { x: +rival.x.toFixed(1), y: +rival.y.toFixed(1), z: +rival.z.toFixed(1), hp: rival.hp } : null, bolts: ctx.shots.bolts, lasers: ctx.shots.lasers, pickups: ctx.pickups.count,
         mines: ctx.obstacles.mines, boss: ctx.boss.state(), speed: +ctx.worldSpeed.toFixed(1), warp: +ctx.env.warp.toFixed(2),
         line: ctx.story.director.spoken?.text ?? null,

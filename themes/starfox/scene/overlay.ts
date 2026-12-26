@@ -75,6 +75,11 @@ export function createOverlay(ctx: Ctx, stage: PixelStage): Overlay {
     if (!projectTo(q, ctx.camera, stage.vw, stage.vh, tx, ty, tz, 1, 0, 400)) return
     dotted(g, p.x * kx, p.y * ky, q.x * kx, q.y * ky, P.hot, blink)
   }
+  const warpTag = (x: number, y: number, z: number) => {
+    if (!projectTo(p, ctx.camera, stage.vw, stage.vh, x, y, z, 2.7, 5, 42)) return
+    const col = Math.floor(ctx.now * 10) % 2 ? P.cyan : P.hot
+    tag(p, 'WARP', col, Math.floor(ctx.now * 8) % 2)
+  }
 
   return {
     lights() {
@@ -95,27 +100,46 @@ export function createOverlay(ctx: Ctx, stage: PixelStage): Overlay {
       blink = Math.floor(ctx.now * 20) % 3
       // Capsule letters: the 3D sprite up close, a crisp badge far away.
       ctx.pickups.eachCapsule(capsule)
+      // Hidden prismatic warp rings: subtle pulsing WARP bracket when in sight.
+      ctx.pickups.eachWarpRing(warpTag)
       // Lancer sightlines: the pink line is its aim.
       ctx.enemies.eachAim(sightline)
       const cam = ctx.camera
       const pulse = Math.floor(ctx.now * 8) % 2
-      // Set pieces: Dingo and whoever is on his tail, and Mega Cobra.
+      // Set pieces: Dingo and whoever is on his tail, Mega Cobra, and Secret Ace Squadron.
       for (const m of ctx.squad.members) {
         if (!m.trouble || !m.alive) continue
         if (projectTo(p, cam, stage.vw, stage.vh, m.x, m.y, m.z, 2.2, 5, 40)) tag(p, 'DINGO', P.cyan, pulse)
       }
       for (const e of ctx.enemies.list) {
-        if (!e.active || (e.role !== 1 && e.role !== 2) || e.invuln) continue
+        if (!e.active || e.invuln) continue
+        if (e.ace) {
+          if (projectTo(p, cam, stage.vw, stage.vh, e.x, e.y, e.z, 1.8, 4, 38)) tag(p, 'ACE', pulse ? P.gold : P.sunPale, pulse)
+          continue
+        }
+        if (e.role !== 1 && e.role !== 2) continue
         if (!projectTo(p, cam, stage.vw, stage.vh, e.x, e.y, e.z, e.role === 2 ? 2.6 : 1.4, 4, 40)) continue
         if (e.role === 2) tag(p, 'COBRA', P.lime, pulse)
         else corners(g, p.x * kx, p.y * ky, p.r * kx + 1, P.hot)
       }
       // Boss telegraphs and open weak points (scene/boss.ts).
       ctx.boss.hud(stage)
-      // The charge lock.
+      // Charge shot: shrinking diamond while charging, snap-locking brackets + homing tether when locked.
+      const ch = ctx.player.charge
       const id = ctx.player.lockId
+      if (ch > 0.15 && id === 0 && projectTo(p, cam, stage.vw, stage.vh, ctx.player.x, ctx.player.y, -45, 2.2, 5, 40)) {
+        const s = Math.max(4, Math.round((1 - ch) * 14 + 5))
+        corners(g, p.x * kx, p.y * ky, s, ch >= 1 ? (pulse ? P.cyan : P.white) : P.cyanDark)
+      }
       if (id !== 0 && ctx.enemies.locate(id, loc) && projectTo(p, cam, stage.vw, stage.vh, loc.x, loc.y, loc.z, 1.6, 4, 40)) {
-        corners(g, p.x * kx, p.y * ky, p.r * kx + 2 + pulse, pulse ? P.cyan : P.white)
+        const snap = ctx.player.lockAnim * 12
+        const r = p.r * kx + 2 + pulse + snap
+        const col = pulse ? P.cyan : P.white
+        corners(g, p.x * kx, p.y * ky, r, col)
+        corners(g, p.x * kx, p.y * ky, Math.max(4, r - 3), P.gold)
+        if (projectTo(q, cam, stage.vw, stage.vh, ctx.player.x, ctx.player.y + 0.05, -2.5, 1, 0, 400)) {
+          dotted(g, q.x * kx, q.y * ky, p.x * kx, p.y * ky, P.cyan, blink)
+        }
         const w = textWidth('LOCK')
         drawText(g, 'LOCK', Math.round(p.x * kx - w / 2), Math.round(p.y * ky + p.r * ky + 5), P.cyan, P.ink)
       }

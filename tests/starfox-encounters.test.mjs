@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 import {
   SCRIPTS, FILLER, SET_PIECE_POLICY, DENSITY, RING_GATE,
   createEncounterRunner, runEncounter, mulberry32, densityCap, eventWeight,
-  ringGateLine, signatureKinds, echoExtra, dingoChasers, OUTCOME_CUES,
+  ringGateLine, signatureKinds, echoExtra, dingoChasers, OUTCOME_CUES, aceFormationPoint,
 } from '../themes/starfox/encounters.ts'
 import { TRAVEL_TIME, HORNET, SIGNATURE_KINDS, PICKABLE_KINDS, RIVAL, DINGO_TROUBLE, rivalHp } from '../themes/starfox/balance.ts'
-import { DROP } from '../themes/starfox/arsenal.ts'
+import { ACE_SQUADRON, DROP } from '../themes/starfox/arsenal.ts'
 import { BOSSES, absoluteSector } from '../themes/starfox/ids.ts'
 
 const SEEDS = [1, 7, 42, 1234, 99991]
@@ -368,6 +368,32 @@ describe('Star Fox squad and rival set pieces', () => {
     // still flying (he escaped): ECHO brings him back
     const echo = runEncounter(2, 1, mulberry32(11), 1 / 30, { rivalGone: () => false })
     assert.ok(echo.some(e => e.type === 'rival' && e.mode === 'duel'))
+  })
+
+  it('hides one prismatic warp ring per sector off the easy center line without adding enemy weight', () => {
+    for (let i = 0; i < 5; i++) {
+      const evs = run(i, 0)
+      const warps = evs.filter(e => e.type === 'warpRing')
+      assert.equal(warps.length, 1, `sector ${i + 1} has one hidden warp ring`)
+      const w = warps[0]
+      assert.ok(Math.abs(w.x) >= 0.75 || w.y >= 0.85 || w.y <= 0.15, `sector ${i + 1} warp off center`)
+      assert.equal(eventWeight(w), 0)
+    }
+  })
+
+  it('flies the secret ace squadron on an in-bounds corkscrew pass before peeling out', () => {
+    const pt = { x: 0, y: 0, z: 0 }
+    for (let i = 0; i < ACE_SQUADRON.count; i++) {
+      const start = aceFormationPoint(i, ACE_SQUADRON.count, 0, { ...pt })
+      assert.ok(start.z <= -100, 'swoops in from far ahead')
+      for (let t = 1.2; t <= 8.0; t += 0.4) {
+        aceFormationPoint(i, ACE_SQUADRON.count, t, pt)
+        assert.ok(Math.abs(pt.x) <= 0.9 && pt.y >= 0.1 && pt.y <= 0.9, `ace ${i} at t=${t}`)
+        assert.ok(pt.z <= -25 && pt.z >= -65, `ace ${i} mid-field z=${pt.z}`)
+      }
+      const end = aceFormationPoint(i, ACE_SQUADRON.count, ACE_SQUADRON.duration, { ...pt })
+      assert.ok(end.z < -100, 'peels away at the end of its window')
+    }
   })
 })
 

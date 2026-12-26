@@ -10,7 +10,7 @@
  * `laser:hyper`, `gold:all`, `shield:down`) for the intercom.
  */
 
-import { HEAL_RING, HP_MAX, type EnemyKind } from './balance.ts'
+import { HEAL_RING, HP_MAX, type EnemyKind, type WingId } from './balance.ts'
 
 export type CapsuleType = 'laser' | 'bomb' | 'shield' | 'wing' | 'overdrive'
 
@@ -138,6 +138,146 @@ export const RINGS = {
   allGold: { count: 3, score: 3000, bombs: 1 },
 } as const
 
+/** Barrel-roll deflection & snap-parry counter bonus. Rolling into an enemy
+ * bolt or missile sends a supercharged counter-laser back down the lane;
+ * catching a shot inside `perfectWindow` triggers a snap parry. */
+export const ROLL_DEFLECT = {
+  perfectWindow: 0.18,
+  score: 150,
+  perfectScore: 300,
+  counterDmg: 3,
+  counterPierce: 1,
+  thrustRefill: 0.35,
+  perfectChargeBoost: 0.35,
+} as const
+
+/** Charge orb multi-kill splash bonus (kills >= minKills). */
+export const CHARGE_SPLASH = {
+  minKills: 2,
+  bonusPerKill: 250,
+} as const
+
+/** Thruster gauge for Star Fox-style Boost and Air-Brake. */
+export type ThrustMode = 'boost' | 'brake' | 'cruise'
+
+export const THRUST = {
+  boostMul: 1.55,
+  brakeMul: 0.55,
+  boostDrain: 0.52,
+  brakeDrain: 0.38,
+  recharge: 0.28,
+  rechargeDelay: 0.55,
+  minToStart: 0.22,
+  boostFov: 11,
+  brakeFov: -6,
+  boostSteerMul: 1.18,
+  brakeSteerMul: 0.85,
+} as const
+
+/** Hidden prismatic warp rings: threading one enters a high-speed slipstream
+ * tactical route and summons a secret gold Ace Squadron. */
+export const WARP = {
+  score: 750,
+  boostScoreMul: 1.5,
+  slipstreamTime: 11,
+  slipstreamSpeedMul: 1.22,
+  heal: 15,
+} as const
+
+/** Secret bonus Ace Squadron spawned by warp rings or a perfect ring gate. */
+export const ACE_SQUADRON = {
+  count: 4,
+  hp: 2,
+  scoreEach: 400,
+  clearBonus: 2500,
+  duration: 9.5,
+} as const
+
+/** Threading every ring in a ring-gate slalom pays a bonus and calls Aces. */
+export const RING_GATE_BONUS = {
+  score: 1500,
+  heal: 15,
+} as const
+
+/** Wingman mid-mission rescue & signature assist payoffs. */
+export const WING_ASSIST = {
+  rescueScore: 400,
+  dingoBonusScore: 1000,
+  dingoWingOd: 6,
+  dangerHpFrac: 0.35,
+  rescueHeal: 20,
+  assistCooldown: 14,
+} as const
+
+export type AssistEffect = 'aceSweep' | 'ironShield' | 'mixtapeDrop' | 'manualLock' | 'flashRun'
+
+export function assistEffectFor(id: WingId): AssistEffect {
+  switch (id) {
+    case 'heron': return 'aceSweep'
+    case 'bison': return 'ironShield'
+    case 'dingo': return 'mixtapeDrop'
+    case 'walrus': return 'manualLock'
+    case 'zebra': return 'flashRun'
+  }
+}
+
+export interface AssistResult {
+  effect: AssistEffect
+  label: string
+  score: number
+  shieldAdd: number
+  thrustAdd: number
+  wingOdAdd: number
+  chargeFill: boolean
+  clearBolts: boolean
+  railgunShots: number
+}
+
+/** Apply a wingman's signature tactical assist to the player's kit. */
+export function applyWingAssist(s: ArsenalState, id: WingId): AssistResult {
+  const effect = assistEffectFor(id)
+  const out: AssistResult = {
+    effect, label: 'WING ASSIST', score: 0, shieldAdd: 0, thrustAdd: 0,
+    wingOdAdd: 0, chargeFill: false, clearBolts: false, railgunShots: 0,
+  }
+  switch (effect) {
+    case 'aceSweep':
+      out.label = 'ACE SWEEP'
+      out.score = 250
+      out.railgunShots = 5
+      break
+    case 'ironShield':
+      out.label = 'IRON SHIELD'
+      out.shieldAdd = 15
+      out.clearBolts = true
+      s.shieldHp = Math.min(SHIELD.absorb, s.shieldHp + 15)
+      s.shieldT = Math.max(s.shieldT, 6)
+      break
+    case 'mixtapeDrop':
+      out.label = 'MIXTAPE DROP'
+      out.wingOdAdd = 5
+      out.thrustAdd = 0.5
+      s.wingOdT = Math.min(WING_OD.time + 4, s.wingOdT + 5)
+      s.thrust = Math.min(1, s.thrust + 0.5)
+      break
+    case 'manualLock':
+      out.label = 'TARGET SYNC'
+      out.score = 250
+      out.chargeFill = true
+      break
+    case 'flashRun':
+      out.label = 'FLASH RUN'
+      out.thrustAdd = 0.6
+      out.shieldAdd = 10
+      out.clearBolts = true
+      s.thrust = Math.min(1, s.thrust + 0.6)
+      s.shieldHp = Math.min(SHIELD.absorb, s.shieldHp + 10)
+      s.shieldT = Math.max(s.shieldT, 5)
+      break
+  }
+  return out
+}
+
 // ---- run state ---------------------------------------------------------------
 
 export interface ArsenalState {
@@ -152,10 +292,128 @@ export interface ArsenalState {
   wingOdT: number
   /** gold rings collected this sector */
   gold: number
+  /** shared boost/brake thruster gauge 0–1 */
+  thrust: number
+  /** recharge cooldown after releasing boost/brake */
+  thrustDelay: number
+  /** active thrust mode */
+  thrustMode: ThrustMode
+  /** seconds remaining on a slipstream tactical detour */
+  slipstreamT: number
+  /** shots deflected with barrel rolls this run */
+  deflects: number
+  /** hidden warp rings threaded this run */
+  warps: number
+  /** secret ace squadrons wiped out this run */
+  acesCleared: number
 }
 
 export function createArsenal(): ArsenalState {
-  return { laser: 1, bombs: BOMB.start, bombCooldown: 0, shieldHp: 0, shieldT: 0, overdriveT: 0, wingOdT: 0, gold: 0 }
+  return {
+    laser: 1, bombs: BOMB.start, bombCooldown: 0, shieldHp: 0, shieldT: 0, overdriveT: 0, wingOdT: 0, gold: 0,
+    thrust: 1, thrustDelay: 0, thrustMode: 'cruise', slipstreamT: 0, deflects: 0, warps: 0, acesCleared: 0,
+  }
+}
+
+export interface DeflectResult {
+  perfect: boolean
+  score: number
+  counterDmg: number
+  counterPierce: number
+  thrustRefill: number
+  chargeBoost: number
+  cue: string | null
+}
+
+/** Barrel-roll deflection of a hostile bolt or missile. */
+export function rollDeflect(rollElapsed: number, s: ArsenalState): DeflectResult {
+  const perfect = rollElapsed >= 0 && rollElapsed <= ROLL_DEFLECT.perfectWindow
+  const refill = perfect ? ROLL_DEFLECT.thrustRefill : ROLL_DEFLECT.thrustRefill * 0.5
+  s.thrust = Math.min(1, s.thrust + refill)
+  s.thrustDelay = 0
+  s.deflects++
+  return {
+    perfect,
+    score: perfect ? ROLL_DEFLECT.perfectScore : ROLL_DEFLECT.score,
+    counterDmg: ROLL_DEFLECT.counterDmg,
+    counterPierce: ROLL_DEFLECT.counterPierce,
+    thrustRefill: refill,
+    chargeBoost: perfect ? ROLL_DEFLECT.perfectChargeBoost : 0,
+    cue: perfect ? 'roll:parry' : null,
+  }
+}
+
+/** Bonus for destroying multiple enemies with one charge orb detonation. */
+export function chargeSplashBonus(kills: number): { bonus: number; cue: string | null } {
+  if (kills < CHARGE_SPLASH.minKills) return { bonus: 0, cue: null }
+  return { bonus: kills * CHARGE_SPLASH.bonusPerKill, cue: 'charge:multi' }
+}
+
+export interface ThrustStep {
+  mode: ThrustMode
+  speedMul: number
+  steerMul: number
+  fovDelta: number
+  started: boolean
+}
+
+/** Advance boost/brake thruster state. Writes into `out` (zero allocation). */
+export function stepThrust(
+  s: ArsenalState, want: ThrustMode, dt: number,
+  out: ThrustStep = { mode: 'cruise', speedMul: 1, steerMul: 1, fovDelta: 0, started: false },
+): ThrustStep {
+  const prev = s.thrustMode
+  const activeWanted = want !== 'cruise'
+  const canUse = activeWanted && (prev === want ? s.thrust > 0 : s.thrust >= THRUST.minToStart)
+  const mode: ThrustMode = canUse ? want : 'cruise'
+  if (mode === 'boost') {
+    s.thrust = Math.max(0, s.thrust - THRUST.boostDrain * dt)
+    s.thrustDelay = THRUST.rechargeDelay
+  } else if (mode === 'brake') {
+    s.thrust = Math.max(0, s.thrust - THRUST.brakeDrain * dt)
+    s.thrustDelay = THRUST.rechargeDelay
+  } else {
+    if (s.thrustDelay > 0) s.thrustDelay = Math.max(0, s.thrustDelay - dt)
+    else {
+      const rate = s.slipstreamT > 0 ? THRUST.recharge * 2 : THRUST.recharge
+      s.thrust = Math.min(1, s.thrust + rate * dt)
+    }
+  }
+  s.thrustMode = mode
+  out.mode = mode
+  out.speedMul = mode === 'boost' ? THRUST.boostMul : mode === 'brake' ? THRUST.brakeMul : 1
+  out.steerMul = mode === 'boost' ? THRUST.boostSteerMul : mode === 'brake' ? THRUST.brakeSteerMul : 1
+  out.fovDelta = mode === 'boost' ? THRUST.boostFov : mode === 'brake' ? THRUST.brakeFov : 0
+  out.started = mode !== 'cruise' && mode !== prev
+  return out
+}
+
+/** Threading a hidden prismatic warp ring: enters slipstream & refills thrust. */
+export function enterWarpRing(s: ArsenalState, boosting = false): { score: number; heal: number; slipstream: number; cue: string } {
+  s.warps++
+  s.thrust = 1
+  s.thrustDelay = 0
+  s.slipstreamT = Math.max(s.slipstreamT, WARP.slipstreamTime)
+  return {
+    score: Math.round(WARP.score * (boosting ? WARP.boostScoreMul : 1)),
+    heal: WARP.heal,
+    slipstream: s.slipstreamT,
+    cue: 'warp:enter',
+  }
+}
+
+/** Wiping out every gilded fighter in a Secret Ace Squadron before escape. */
+export function completeAceSquadron(s: ArsenalState): { score: number; cue: string } {
+  s.acesCleared++
+  s.thrust = 1
+  return { score: ACE_SQUADRON.clearBonus, cue: 'ace:clear' }
+}
+
+/** Threading every single ring in a Ring Gate slalom. */
+export function completeRingGate(s: ArsenalState): { score: number; heal: number; cue: string } {
+  s.thrust = 1
+  s.thrustDelay = 0
+  return { score: RING_GATE_BONUS.score, heal: RING_GATE_BONUS.heal, cue: 'gate:perfect' }
 }
 
 /** A new sector: the gold count starts over; everything else carries. */
@@ -287,6 +545,7 @@ export function tickArsenal(
     s.wingOdT = Math.max(0, s.wingOdT - dt)
     if (s.wingOdT === 0) out.wingOdEnd = true
   }
+  if (s.slipstreamT > 0) s.slipstreamT = Math.max(0, s.slipstreamT - dt)
   return out
 }
 

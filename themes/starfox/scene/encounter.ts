@@ -41,6 +41,7 @@ export function createEncounters(ctx: Ctx): Encounters {
       case 'turrets': ctx.enemies.turrets(ev.xs); break
       case 'ringGate': ctx.pickups.ringGate(ev.xs, ev.ys, ev.spacing); break
       case 'goldRing': ctx.pickups.ring(ev.x, ev.y, true); break
+      case 'warpRing': ctx.pickups.warpRing(ev.x, ev.y); break
       case 'ring': ctx.pickups.ring(ev.x, ev.y, false); break
       case 'capsule': ctx.pickups.capsule(ev.capsule, ev.x * ctx.laneX, laneY(ev.y)); break
       case 'obstacle': ctx.obstacles.spawn(ev.obstacle, ev.x); break
@@ -129,6 +130,12 @@ export function createEncounters(ctx: Ctx): Encounters {
         case 'final':
           ctx.story.cue('cobra:duel')
           ctx.sets.rival('final', rivalHp(s, true), side)
+          return true
+        case 'warp':
+          ctx.pickups.warpRing(0, 0.55, -75)
+          return true
+        case 'aces':
+          ctx.enemies.spawnAceSquadron()
           return true
       }
       return false

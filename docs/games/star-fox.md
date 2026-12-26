@@ -5,7 +5,8 @@ Shrine's pixel look (`docs/games/pixel-look.md`). You fly your ship pick
 out of the town with Claude in the second seat and three animal wingmen
 from the Hall of Fame, through five sectors with a boss each, then on
 through ECHO loops. The title screen waits for Enter or a tap. Rebuilt
-2026-09-25; everything below verified that day.
+2026-09-25; combat, secret warp routes, wingman assists and boss
+choreography upgraded 2026-12-26.
 
 ## Files
 
@@ -95,36 +96,62 @@ a character on the game clock, so pause freezes the intercom too.
 ## Controls
 
 - Keyboard: arrows or WASD fly; Space fires, held ≥ 0.7 s it charges;
-  Shift or a double-tap left/right rolls; B or X throws a bomb; Esc tap or
-  P pauses; a 3 s Esc hold quits to game over; Enter starts.
+  Shift or a double-tap left/right rolls; E or C boosts, Q or Z brakes
+  (shared thruster gauge with FOV kick and speed streaks); B or X throws a
+  bomb; Esc tap or P pauses; a 3 s Esc hold quits to game over; Enter
+  starts.
 - Touch: drag anywhere to steer (relative) with auto-fire; a second finger
-  held charges, lifting it fires; double-tap rolls; the BOMB button
-  (bottom right, above the bottom band) throws a bomb. The home chip is
-  hidden during a run.
-- The barrel roll takes no damage: it deflects bolts and smashes small
-  enemies it touches.
+  held charges, lifting it fires; double-tap rolls; `BST` / `BRK` hold
+  pills and the `BOMB` button sit bottom-right above `--app-safe-bottom`.
+  The home chip is hidden during a run.
+- **Barrel roll deflection & counter-parry**: rolling takes no damage,
+  smashes small enemies (`ROLL SMASH`), and deflects incoming bolts and
+  missiles back at enemies as piercing counter-lasers (`+150 × mult`,
+  refilling thrust). Deflecting inside the first 0.18 s triggers a **SNAP
+  PARRY** (`COUNTER PARRY · +300 × mult`, hit-stop punch, +35% thruster
+  and +35% charge energy boost).
 
-## Weapons and capsules
+## Weapons, capsules and secret routes
 
 - **Lasers**: TWIN → TWIN+ → HYPER. `L` raises a level; a hit drops one.
 - **NOVA BOMB**: start with 3, hold up to 5, 1 s apart. It flies forward
   and bursts at 70 units or on contact: kills ordinary enemies in the
   blast, clears every bolt and missile, breaks shields, hits bosses hard.
-- **Charge shot**: hold fire; the reticle locks the nearest target in a
-  forward cone; release fires a homing orb with a small blast. It breaks
-  bulwark shields.
+- **Charge shot**: hold fire; a shrinking targeting diamond tracks the
+  charge until lock-on snaps onto the nearest target in a forward cone
+  with a homing tether and chirp; release fires a homing plasma orb with a
+  spark trail. Destroying 2+ enemies in one blast awards a **CHARGE MULTI**
+  splash bonus (`+250 × kills`). Breaks bulwark shields.
+- **Boost & Air-Brake**: shared thruster gauge (`THRUST` bar in the right
+  HUD). Boost surges speed (`1.55×`), kicks FOV outward, adds speed
+  streaks and snappier steering (`1.18×`); Brake slows to `0.55×` for
+  precision lining up on carriers, rings or turrets. Recharges after a
+  short pause (2× faster during Slipstream).
 - **Capsules** (their own shape and colour, a 5×7 letter): `L` laser,
   `B` bomb, `S` shield (a shell that absorbs 40 damage or lasts 12 s),
   `W` wing (every downed wingman back at full hull, then the squad fires
   double for 10 s), `O` overdrive (8 s of double fire and piercing prism
   lasers). A capsule of something already maxed pays 500. Carriers drop
   one; the script places the rest, picked by need.
-- **Rings**: silver heals 12; gold (off the easy line) heals 25 and pays
-  500; all three gold rings in a sector pay ALL GOLD, 3000 and a bomb.
+- **Rings & Hidden Warp Routes**:
+  - Silver rings heal 12; threading every ring of a **Ring Gate** pays
+    `PERFECT GATE · +1500`, heals 15, refills thrust and calls a Secret
+    Gold Ace Squadron.
+  - Gold rings (off the easy line) heal 25 and pay 500 (`1.5×` if
+    boosting); all three gold rings in a sector pay ALL GOLD, 3000, a
+    bomb and a bonus supply capsule.
+  - **Hidden Prismatic Warp Rings** (one per sector, tucked off-center
+    with a pulsing `WARP` bracket): threading one triggers an 11 s
+    **Slipstream** detour (+750, `1.5×` while boosting, +15 hull, full
+    thrust, prismatic streaks) and summons a **Secret Gold Ace Squadron**
+    (4 gilded fighters flying an aerobatic corkscrew pass for 9.5 s;
+    wiping all four pays `ACE SQUADRON CLEARED · +2500` and drops a
+    bonus capsule).
 
 Hull is 100. Bolts do 12, rams 25, props and rocks 20, missiles 16. A
 boss kill heals 40 and pays `1000 × sector`. Kills chain into a multiplier
-(×1, 2, 3, 4, 6, 8, two kills a step, 3 s to keep it).
+(`×1`, 2, 3, 4, 6, 8, two kills a step, 3 s to keep it), displayed live
+next to the score.
 
 ## Enemies
 
@@ -156,25 +183,34 @@ are past the ship, so nothing sweeps the camera.
 ## Bosses
 
 Each boss has parts with HP, a bar, two phases (the Crown three), an
-enrage, and an attack wheel where every attack has a telegraph, an active
-window and a recovery. `bosses.ts` proves a safe gap always exists. Lasers
-count half on bosses; charge orbs and bombs count full.
+enrage (with ember aura and pulsing bar below 30% HP), and an attack
+wheel where every attack has a telegraph, an active window and a
+recovery. `bosses.ts` proves a safe gap always exists. Lasers count half
+on bosses; charge orbs and bombs count full. Open weak points show
+double pulsing gold brackets with `HIT`/`EYE`/`HEART` labels and
+dedicated impact audio; breaking parts triggers hit-stop, shockwaves and
+tactical toasts, and phase shifts unleash shockwaves and escalation
+alerts.
 
 - **THE PINCER**: a crab carrier skimming the sea. Claws sweep hatched
-  lanes; the core in the maw only takes damage while it roars. A broken
-  claw stops sweeping. Phase 2: both claws at once, and drones.
+  lanes with directional arrows (`>>>` / `<<<`) and `SAFE` markers; the
+  core in the maw only takes damage while it roars. A broken claw stops
+  sweeping. Phase 2: both claws at once, and drones.
 - **THE MOTH**: four wing panels shield the core; shoot them off. Spore
-  mines in rows with a gap; wing beats push the ship sideways (arrows at
-  the edge warn). Phase 2: weavers.
-- **THE FURNACE**: a three-legged walker. Stomps roll a wall of heat
-  along the ground (fly above it); break a knee and it kneels with the
-  belly core open. Fire fans, lava lobs at marked spots, kamikazes.
-- **THE TWINS**: two mirrored ships; only the lit core can be hurt, and
-  the light swaps on a beat (the next one is bracketed). Crossing walls
-  with one open lane, bursts and mirrored fans. Kill both.
+  mines in rows with a gap; wing beats sweep wind particles and push the
+  ship sideways (arrows at the edge warn). Phase 2: weavers.
+- **THE FURNACE**: a three-legged walker. Stomps lift glowing legs and
+  roll a wall of heat along the ground (fly above it); break a knee and
+  it kneels with `BELLY OPEN` over the core. Fire fans, lava lobs at
+  marked spots, kamikazes.
+- **THE TWINS**: two mirrored ships linked by a glowing energy tether;
+  only the lit core can be hurt, and the light swaps on a beat (the next
+  one is bracketed). Crossing walls with one open lane, bursts and
+  mirrored fans. Kill both.
 - **THE CROWN**: the mothership. Phase 1 a ring of six turrets, spirals
-  and hornets; phase 2 the eye (a sweeping beam, fans, missiles); phase 3
-  it runs and you chase the heart through its debris and rear mines.
+  and hornets; phase 2 the eye (converging laser charge lines before a
+  sweeping beam, fans, missiles); phase 3 it runs with high-speed pursuit
+  streaks and you chase the heart through its debris and rear mines.
 
 ECHO loops multiply boss HP by `1 + 0.4 × loop` and speed the clocks up to
 1.6×; telegraphs never drop below 0.45 s.
@@ -190,8 +226,20 @@ except a boss core. On travel they fire 2.2× slower than in a boss fight
 and only at targets inside z −45, so the player gets most kills; in a boss
 fight they fire at full rate. They draw up to 45 % of the Hollow's aimed
 fire, take damage, go down (their chip greys out with a respawn count) and
-come back after 9–12 s. The squad row bottom-left shows each pilot's
-portrait and hull pips; callouts (`HERON ▸ GOING HUNTING`) show above it.
+come back after 9–12 s.
+
+**Mid-mission rescues & signature assists**: when a wingman drops below
+35% hull they flash SOS and call for cover; killing a nearby threat
+rescues them (+400 × mult, +20 wingman HP) and triggers their unique
+tactical assist (also triggered on 10-kill streaks): **Heron** (`ACE
+SWEEP`, 5-shot gold railgun volley), **Bison** (`IRON SHIELD`, +15 shield
+and local bolt clear), **Dingo** (`MIXTAPE DROP`, +5 s Wing Overdrive and
++50% thrust), **Walrus** (`TARGET SYNC`, instant full Charge Shot),
+**Zebra** (`FLASH RUN`, bolt clear, +60% thrust and +10 shield). Saving
+Dingo during his trouble set piece also pays +1000, 6 s Wing Overdrive,
+full thrust and a bonus capsule drop. The squad row bottom-left shows each
+pilot's portrait, hull pips and SOS/assist state; callouts (`HERON ▸ GOING
+HUNTING`) show above it.
 
 ## The look
 
@@ -201,12 +249,15 @@ portrait and hull pips; callouts (`HERON ▸ GOING HUNTING`) show above it.
   with a 4×4 Bayer dither, and the shared 2D stage adds the light map
   (lasers, engines, eyes, rings, flashes, projected from 3D), the whole
   number upscale, bloom and scanlines. The WebGL canvas is offscreen.
-- **Biomes**: the ground shader has a mode per biome (sea with foam and
-  sun glitter, forest floor with glow spores, basalt with lava veins, a
-  mirror lake, and none in space, where a nebula and a ringed planet take
-  over). Each biome has its own sky, fog, ridges and props (`models/props.ts`,
-  instanced); arches and mines take the biome's neon. A sector change is a
-  warp (FOV kick, speed streaks) and a title card.
+- **Biomes & atmosphere**: the ground shader has a mode per biome (sea
+  with foam and sun glitter, forest floor with glow spores, basalt with
+  lava veins, a mirror lake, and none in space, where a nebula and a
+  ringed planet take over). Each biome sets matching hemisphere/key/fill
+  lighting and a pooled ambient particle field (sea spray, drifting canopy
+  spores, rising embers, crystal motes, star-dust), plus ridges and props
+  (`models/props.ts`, instanced); arches and mines take the biome's neon.
+  Sector changes, Boost, Slipstream and Crown Phase 3 drive speed streaks
+  and dynamic FOV kicks.
 - **Models**: flat-shaded low-poly builders, geometry cached per kind,
   materials per colour, pooled up front. The Hollow is dark violet with one
   accent glow per kind; friends are pale with their pilot's trim. The
@@ -253,11 +304,14 @@ frame-time split) and `ctx`. A jump hushes the intercom.
 
 ## Tests
 
-`npm run test:starfox` runs every `starfox-*` file (159 tests): `starfox-balance`
+`npm run test:starfox` runs every `starfox-*` file (166 tests): `starfox-balance`
 (hull, bestiary, speeds, squad profiles, rival, boss HP and time-to-kill),
 `starfox-story` (the script's voices, line widths against the intercom,
-the director, the squad rules), `starfox-arsenal`, `starfox-encounters`
-(every sector's script, density, set pieces, Cobra staying gone once
+the director, the squad rules and reactive combat/assist cues),
+`starfox-arsenal` (capsules, rings, bombs, charge shot, barrel-roll
+deflection/parry, thruster boost/brake, warp rings, ace squadrons and
+wingman assists), `starfox-encounters` (every sector's script, density,
+set pieces, hidden warp rings, ace flight paths, Cobra staying gone once
 down) and `starfox-bosses` (attack wheels and the safe-gap proofs).
 `starfox-wingman` (the wingman brain and `stepSquad`, 32 tests) runs
 alone as `npm run test:wingman`. The balance tests hold invariants, not

@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three'
 import {
-  clawCovers, laneAt, pincerClawSweep, pincerPattern, type ClawPattern, type ClawSweep,
+  clawCovers, laneAt, laneX, pincerClawSweep, pincerPattern, pincerSafeLanes, type ClawPattern, type ClawSweep,
 } from '../../bosses'
 import { DMG, LANES } from '../../balance'
 import { createPincer } from '../../models/bosses'
@@ -25,6 +25,7 @@ export function createPincerBrain(ctx: Ctx): BossBrain {
   const model = createPincer()
   const mouth = new THREE.Vector3()
   const aim = { x: 0, y: 0, z: 0 }
+  const q = { x: 0, y: 0, r: 0 }
   const full: ClawPattern = { left: 1000, right: 1000 }
   const sweep: ClawSweep = { stage: 'telegraph', left: 0, right: 0 }
   const cont: ClawSweep = { stage: 'telegraph', left: 0, right: 0 }
@@ -103,7 +104,9 @@ export function createPincerBrain(ctx: Ctx): BossBrain {
             const m = mouthPos(rt)
             fan(ctx, m.x, m.y, m.z, param(atk, 'fan', 5), param(atk, 'spread', 0.8), 0.95, DMG.bossSpread)
             ctx.shake = Math.max(ctx.shake, 0.45)
-            ctx.fx.sparks(m.x, m.y, m.z, P.hot, 16, 10)
+            ctx.fx.wave(m.x, m.y, m.z, P.gold, 1.5)
+            ctx.fx.sparks(m.x, m.y, m.z, P.hot, 18, 11)
+            ctx.fx.sparks(m.x, m.y, m.z, P.gold, 12, 9)
           } else mawTo = 0
         }
         if (atk.id === 'spit') mawTo = st === 'recover' ? 0 : 0.3
@@ -197,8 +200,22 @@ export function createPincerBrain(ctx: Ctx): BossBrain {
       if (stg === 'done' || stg === 'retract') return
       const col = h.pulse ? P.hot : P.red
       const z = -7
-      if (pattern.left > 0) h.laneBox(0, pattern.left - 1, z, LANE_Y_LO - 0.5, LANE_Y_HI + 0.5, col)
-      if (pattern.right > 0) h.laneBox(LANES - pattern.right, LANES - 1, z, LANE_Y_LO - 0.5, LANE_Y_HI + 0.5, col)
+      const midY = (LANE_Y_LO + LANE_Y_HI) / 2
+      if (pattern.left > 0) {
+        h.laneBox(0, pattern.left - 1, z, LANE_Y_LO - 0.5, LANE_Y_HI + 0.5, col)
+        if (h.project(laneX((pattern.left - 1) / 2, ctx.laneX), midY, z, 1, q)) h.text('>>>', q.x, q.y - 4, col)
+      }
+      if (pattern.right > 0) {
+        h.laneBox(LANES - pattern.right, LANES - 1, z, LANE_Y_LO - 0.5, LANE_Y_HI + 0.5, col)
+        if (h.project(laneX(LANES - 1 - (pattern.right - 1) / 2, ctx.laneX), midY, z, 1, q)) h.text('<<<', q.x, q.y - 4, col)
+      }
+      if (stg === 'telegraph') {
+        const safe = pincerSafeLanes(pattern)
+        if (safe.length > 0 && safe.length <= 2) {
+          const midLane = (safe[0]! + safe[safe.length - 1]!) / 2
+          if (h.project(laneX(midLane, ctx.laneX), midY, z, 1, q)) h.text('SAFE', q.x, q.y - 4, h.pulse ? P.cyan : P.white)
+        }
+      }
     },
   }
   return brain

@@ -151,7 +151,12 @@ export function createFurnaceBrain(ctx: Ctx): BossBrain {
       for (let i = fired; i < stomps.length; i++) {
         const s = stomps[i]!
         if (legLift[s.leg]! > 0) continue
-        legLift[s.leg] = Math.max(0.001, clamp01((tA - (s.at - LIFT_LEAD)) / (LIFT_LEAD * 0.8)))
+        const lift = clamp01((tA - (s.at - LIFT_LEAD)) / (LIFT_LEAD * 0.8))
+        legLift[s.leg] = Math.max(0.001, lift)
+        if (lift > 0.2 && !ctx.reduced && Math.random() < 0.35) {
+          const f = FEET[s.leg]!
+          ctx.fx.sparks(rt.x + f[0] * rt.k, GROUND_Y + 2 + lift * 2, rt.z + f[1] * rt.k, P.gold, 1, 4)
+        }
       }
       while (fired < stomps.length && tA >= stomps[fired]!.at) {
         const s = stomps[fired++]!
@@ -193,6 +198,12 @@ export function createFurnaceBrain(ctx: Ctx): BossBrain {
       if (Math.random() < 0.6) ctx.fx.sparks(rt.x + rand(-6, 6) * rt.k, rt.y + rand(4, 12) * rt.k, rt.z + 2, P.orange, 3, 6)
     },
     hud(rt, h) {
+      if (kneelT > 0) {
+        const core = rt.parts.find(p => p.role === 'core')
+        if (core && core.alive && h.project(core.wx, core.wy, core.wz, core.wr, q)) {
+          h.text('BELLY OPEN', q.x, q.y + q.r + 5, h.pulse ? P.gold : P.white)
+        }
+      }
       const stomping = rt.clock.attack?.id === 'stomp' && rt.clock.stage !== 'recover'
       if (!stomping && rt.t > waveUntil) return
       // the band a wave sweeps at the ship's plane: stay above its crest

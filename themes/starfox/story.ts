@@ -139,6 +139,7 @@ export const CUES: Record<string, CueDef> = {
       [DI('you are back. i restarted the mixtape.')],
       [HE('back already. i am three kills up on you.')],
       [BI('back in formation. slower this time.')],
+      [W('wombat here. same hull, fresh weld. stop testing the warranty.')],
     ],
   },
 
@@ -242,6 +243,51 @@ export const CUES: Record<string, CueDef> = {
       [C('all gold. that is a bomb, on the house.')],
       [C('three for three. i am putting that in the report.')],
       [HE('all three gold. fine. that was good.')],
+      [W('three gold rings. dropping a supply pod ahead, {cs}.')],
+    ],
+  },
+  // --- combat skill & secret routes (roll parry, charge multi, warp, aces, ring gate)
+  'roll:parry': {
+    prio: 2, cooldown: 18_000, variants: [
+      [BI('clean deflection, {cs}. right back down their throat.')],
+      [HE('nice roll. i definitely taught you that angle.')],
+      [C('sent it right back. physics appreciates the effort.')],
+      [DI('did you just bounce a laser. that goes on track seven.')],
+    ],
+  },
+  'charge:multi': {
+    prio: 2, cooldown: 22_000, variants: [
+      [C('one orb, whole formation gone. tidy.')],
+      [HE('hey. those were on my list, {cs}.')],
+      [DI('boom. right on the snare hit too.')],
+    ],
+  },
+  'warp:enter': {
+    prio: 3, cooldown: 25_000, variants: [
+      [C('slipstream gate. gold aces ahead, drop them before they jump.')],
+      [W('wombat. you went off my radar. what did you fly through.')],
+      [DI('whoa. the sky went sideways. gold ships inbound.')],
+    ],
+  },
+  'ace:clear': {
+    prio: 3, cooldown: 25_000, variants: [
+      [C('every gold ace down. supply pod inbound, {cs}.')],
+      [HE('okay. even i am clapping for that one.')],
+      [W('all four aces scratched. i am naming a wrench after you.')],
+    ],
+  },
+  'gate:perfect': {
+    prio: 2, cooldown: 25_000, variants: [
+      [C('every ring in the gate. gold aces just broke cover to check.')],
+      [DI('clean sweep through the hoops. showoff.')],
+      [BI('steady stick, {cs}. watch the high gold contacts.')],
+    ],
+  },
+  'boss:stagger': {
+    prio: 2, cooldown: 12_000, variants: [
+      [C('piece blown clean off. keep hitting what opens.')],
+      [HE('that left a mark. finish it.')],
+      [BI('armor cracked. press the opening, {cs}.')],
     ],
   },
   'laser:hyper': {
@@ -310,6 +356,22 @@ export const CUES: Record<string, CueDef> = {
       [BI('covering you. take your time.')],
     ],
   },
+  // --- wingman sos, rescue & signature assist payoffs
+  'wing:sos:heron': { prio: 2, cooldown: 25_000, variants: [[HE('taking heat here. clear my wing, {cs}.')], [HE('i do not need help. okay, maybe a little.')]] },
+  'wing:sos:bison': { prio: 2, cooldown: 25_000, variants: [[BI('hull chewed up. need a hand on my six.')], [BI('drawing too much fire, {cs}. thin them out.')]] },
+  'wing:sos:dingo': { prio: 2, cooldown: 25_000, variants: [[DI('shields cooked. little help over here.')], [DI('uh, my dashboard is all red, {cs}.')]] },
+  'wing:sos:walrus': { prio: 2, cooldown: 25_000, variants: [[WA('manual page forty says ask for cover now.')], [WA('taking heavy fire on the flank, {cs}.')]] },
+  'wing:sos:zebra': { prio: 2, cooldown: 25_000, variants: [[ZE('too bright over here. shake them off me.')], [ZE('paint is smoking, {cs}. need backup.')]] },
+  'wing:save:heron': { prio: 2, cooldown: 20_000, variants: [[HE('thanks. do not let it go to your head. sweeping your line.')], [HE('owed you one. watch this railgun pass.')]] },
+  'wing:save:bison': { prio: 2, cooldown: 20_000, variants: [[BI('good cover, {cs}. sending shield charge your way.')], [BI('much obliged. clearing the bolts off your nose.')]] },
+  'wing:save:dingo': { prio: 2, cooldown: 20_000, variants: [[DI('lifesaver. cranking the mixtape, squad overdrive.')], [DI('you saved my deck. turbo and double guns, go.')]] },
+  'wing:save:walrus': { prio: 2, cooldown: 20_000, variants: [[WA('grateful. syncing your lock, charge shot is full.')], [WA('clean rescue. routing full charge to your nose.')]] },
+  'wing:save:zebra': { prio: 2, cooldown: 20_000, variants: [[ZE('nice shot, {cs}. sweeping your lane and topping your boost.')], [ZE('saved my stripes. clearing fire and fueling your jets.')]] },
+  'wing:assist:heron': { prio: 2, cooldown: 20_000, variants: [[HE('ace sweep on your line. try to keep up.')], [HE('clearing the center for you. still my kills.')]] },
+  'wing:assist:bison': { prio: 2, cooldown: 20_000, variants: [[BI('iron shield up. stay steady, {cs}.')], [BI('patching your shell and sweeping the lane.')]] },
+  'wing:assist:dingo': { prio: 2, cooldown: 20_000, variants: [[DI('drop the bass. squad overdrive online.')], [DI('side b kicked in. double fire, everyone.')]] },
+  'wing:assist:walrus': { prio: 2, cooldown: 20_000, variants: [[WA('target sync complete. your charge orb is hot.')], [WA('manual override. full charge on the nose.')]] },
+  'wing:assist:zebra': { prio: 2, cooldown: 20_000, variants: [[ZE('flash run coming through. thrusters topped.')], [ZE('sweeping the lane bright. hit the boost.')]] },
 
   // --- dingo in trouble (a set piece: shoot the gnats on his tail)
   'dingo:trouble': {
@@ -321,8 +383,9 @@ export const CUES: Record<string, CueDef> = {
   },
   'dingo:saved': {
     prio: 2, cooldown: 30_000, variants: [
-      [DI('thanks, {cs}. i owe you a track.')],
+      [DI('thanks, {cs}. i owe you a track. cranking squad overdrive.')],
       [DI('clear. okay. heart rate normal. ish.'), HE('you are welcome.'), DI('heron, you did nothing.')],
+      [DI('you are a legend, {cs}. dropping a gift and hitting play.')],
     ],
   },
   'dingo:lost': {
@@ -378,6 +441,7 @@ export const CUES: Record<string, CueDef> = {
       [K('that scratched the paint.')],
       [K('lucky.')],
       [K('careful. i know how you roll.')],
+      [K('wombat tuned that gun too tight.')],
     ],
   },
   'cobra:escape': {
@@ -582,6 +646,12 @@ export const CUES: Record<string, CueDef> = {
       [ZE('is it always this pretty up here, or just tonight.'), BI('just tonight.')],
       [C('quiet stretch. i do not trust it.')],
       [C('the town kept its lights on all night. for us.')],
+      [W('wombat. telemetry says you used the brakes. i am crying tears of joy.')],
+      [HE('remember, {cs}. style points count double.'), C('they do not.')],
+      [DI('if we find a warp ring, do i get to name it.'), C('no, dingo.')],
+      [WA('section nine says barrel rolls void the paint coat.'), W('confirmed.')],
+      [BI('tight formation, {cs}. watch the edges for hidden rings.')],
+      [ZE('bet you cannot boost through a gold ring without blinking, {cs}.')],
     ],
   },
 }

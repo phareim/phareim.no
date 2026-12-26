@@ -30,7 +30,7 @@ import { drawText, textWidth } from '../../base/pixel/sprites'
 import type { PixelStage } from '../../base/pixel/stage'
 import { projectTo } from '../pixel'
 import type { WingTarget } from '../wingmanAi'
-import { addScore, live, rand, type Ctx } from './ctx'
+import { addScore, live, rand, triggerHitStop, type Ctx } from './ctx'
 import { createHazards, type Hazards } from './bosses/hazards'
 import type { BossBrain, BossRt, HudKit, RtPart } from './bosses/types'
 import { createPincerBrain } from './bosses/pincer'
@@ -99,6 +99,7 @@ export function createBoss(ctx: Ctx): Boss {
   let lastDt = 1 / 60
   let flashT = 0
   let flashCool = 0
+  let enrageSparkT = 0
   let aimWing = false
   let ringT = RING_EVERY
 
@@ -180,7 +181,13 @@ export function createBoss(ctx: Ctx): Boss {
       brain?.phase(rt, n)
       const cue = bossPhaseCue(rt.sector - 1, n)
       if (cue) ctx.story.cue(cue)
-      ctx.shake = Math.max(ctx.shake, 0.5)
+      ctx.fx.shock(rt.x, rt.y, rt.z + 2, 18 * rt.k, 0.55)
+      ctx.fx.flashLight(rt.x, rt.y, rt.z + 2, 18, P.hot, 0.5)
+      ctx.flash = Math.max(ctx.flash, 0.45)
+      ctx.flashColor = P.hot
+      ctx.shake = Math.max(ctx.shake, 0.85)
+      ctx.sfx.phaseShift()
+      ctx.out.alert(rt.id === 'crown' && n >= 3 ? '! PURSUIT PHASE !' : `! PHASE ${n} · ESCALATION !`)
     }
   }
 
@@ -219,6 +226,18 @@ export function createBoss(ctx: Ctx): Boss {
     }
     model.setPartDestroyed(p.model.id)
     brain?.partDown(rt, p)
+    ctx.fx.wave(p.wx, p.wy, p.wz, P.gold, 1.6)
+    triggerHitStop(ctx, 0.065)
+    ctx.story.cue('boss:stagger')
+    const left = rt.alive(p.role)
+    const tag = p.role === 'claw' ? 'CLAW SHATTERED'
+      : p.role === 'panel' ? (left > 0 ? `WING PANEL DOWN · ${left} LEFT` : 'WINGS GONE · CORE OPEN')
+        : p.role === 'knee' ? 'KNEE BROKEN · BELLY OPEN'
+          : p.role === 'turret' ? (left > 0 ? `TURRET DOWN · ${left} LEFT` : 'RING BROKEN · EYE OPEN')
+            : p.role === 'eye' ? 'EYE SHATTERED · CHASE!'
+              : p.role === 'twin' ? 'TWIN DESTROYED'
+                : 'ARMOR BROKEN'
+    ctx.out.toast(p.score > 0 ? `${tag} · +${p.score * ctx.mult}` : tag)
     flash()
     updatePhase()
     emit()
@@ -414,6 +433,13 @@ export function createBoss(ctx: Ctx): Boss {
         updateDeath(dt)
         if (!active) return
       } else {
+        if (rt.enraged && rt.arrived && !ctx.reduced) {
+          enrageSparkT -= dt
+          if (enrageSparkT <= 0) {
+            enrageSparkT = 0.14
+            ctx.fx.sparks(rt.x + rand(-8, 8) * rt.k, rt.y + rand(-3, 5) * rt.k, rt.z + 2, P.hot, 2, 6)
+          }
+        }
         if (!rt.arrived) {
           rt.z = Math.min(rt.parkZ, rt.z + BOSS_DEFS[rt.id].entranceSpeed * dt)
           rt.entry = (rt.z - rt.startZ) / (rt.parkZ - rt.startZ)
@@ -502,7 +528,12 @@ export function createBoss(ctx: Ctx): Boss {
         if (p.wz + p.wr < lz || p.wz - p.wr > z1) continue
         const dx = lx - p.wx, dy = ly - p.wy
         if (dx * dx + dy * dy < p.wr * p.wr) {
-          ctx.fx.sparks(lx, ly, p.wz + p.wr * 0.5, p.model.kind === 'core' ? P.gold : P.hot, 6, 7)
+          const isCore = p.model.kind === 'core'
+          ctx.fx.sparks(lx, ly, p.wz + p.wr * 0.5, isCore ? P.gold : P.hot, isCore ? 9 : 6, isCore ? 9 : 7)
+          if (isCore) {
+            ctx.fx.sparks(lx, ly, p.wz + p.wr * 0.5, P.white, 3, 6)
+            ctx.sfx.weakHit()
+          }
           damagePart(p, dmg * BOSS_LASER_DAMAGE)
           return true
         }
@@ -559,6 +590,12 @@ export function createBoss(ctx: Ctx): Boss {
     lights(add) {
       if (!active) { hazards.lights(add); return }
       if (model) eachLight(model.lights, add, rt.k)
+      if (deathT < 0 && rt.arrived) {
+        for (const p of rt.parts) {
+          if (p.alive && p.model.kind === 'core' && p.model.open) add(p.wx, p.wy, p.wz + 1, p.wr * 1.4, P.gold, 0.85)
+        }
+        if (rt.enraged) add(rt.x, rt.y + 1, rt.z + 2, 10 * rt.k, P.hot, 0.45 + 0.25 * Math.sin(rt.t * 10))
+      }
       hazards.lights(add)
     },
     hud(stage) {
@@ -571,11 +608,16 @@ export function createBoss(ctx: Ctx): Boss {
       hazards.hud(kit)
       if (deathT >= 0 || !rt.arrived) return
       brain.hud(rt, kit)
-      // open weak points: gold corners
+      // open weak points: unmistakable double pulsing gold brackets + label
       for (const p of rt.parts) {
         if (!p.alive || p.model.kind !== 'core' || !p.model.open) continue
         if (!kit.project(p.wx, p.wy, p.wz, p.wr, hq)) continue
-        kit.corners(hq.x, hq.y, hq.r + 2 + kit.pulse, kit.pulse ? P.gold : P.sunPale)
+        const col = kit.pulse ? P.gold : P.sunPale
+        const r = hq.r + 2 + kit.pulse * 2
+        kit.corners(hq.x, hq.y, r, col)
+        kit.corners(hq.x, hq.y, Math.max(4, r - 3), P.white)
+        const label = p.role === 'eye' ? 'EYE' : p.role === 'heart' ? 'HEART' : 'HIT'
+        kit.text(label, hq.x, hq.y - r - 10, col)
       }
     },
     finish() {

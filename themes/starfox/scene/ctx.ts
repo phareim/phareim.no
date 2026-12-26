@@ -21,8 +21,9 @@
  */
 import type * as THREE from 'three'
 import type { SectorPhase, WingId } from '../balance'
-import type { ArsenalState } from '../arsenal'
+import type { ArsenalState, ThrustMode } from '../arsenal'
 import type { Speaker } from '../story'
+import { playNoise, playTone } from '~/composables/useSound'
 import type { Env } from './env'
 import type { Obstacles } from './obstacles'
 import type { Shots } from './shots'
@@ -44,9 +45,15 @@ export const LANE_Y_LO = -1.5
 export const LANE_Y_HI = 6
 export const MULT_STEPS = [1, 2, 3, 4, 6, 8] as const
 
-export interface SquadHud { id: WingId; hp: number; max: number; alive: boolean; respawn: number; trouble: boolean }
-export interface ArsenalHud { laser: number; bombs: number; charge: number; shield: number; overdrive: number; wingOd: number }
-export interface DeathSummary { sector: number; index: number; loop: number; name: string; survivors: string; score: number }
+export interface SquadHud { id: WingId; hp: number; max: number; alive: boolean; respawn: number; trouble: boolean; sos: boolean; assist: boolean }
+export interface ArsenalHud {
+  laser: number; bombs: number; charge: number; shield: number; overdrive: number; wingOd: number
+  thrust: number; thrustMode: ThrustMode; mult: number; streak: number; slipstream: number
+}
+export interface DeathSummary {
+  sector: number; index: number; loop: number; name: string; survivors: string; score: number
+  deflects: number; warps: number; aces: number
+}
 export interface IntercomView { id: number; who: Speaker; name: string; text: string }
 
 /** What the scene tells the Vue shell. */
@@ -86,6 +93,15 @@ export interface Sfx {
   roll(): void
   charge(): void
   beam(): void
+  deflect(perfect?: boolean): void
+  lock(): void
+  boost(): void
+  brake(): void
+  warp(): void
+  weakHit(): void
+  phaseShift(): void
+  assist(): void
+  rollSmash(): void
 }
 
 export interface Ctx {
@@ -124,6 +140,12 @@ export interface Ctx {
   shake: number
   flash: number
   flashColor: string
+  /** Tactile impact hit-stop (s); zero when reduced motion is enabled. */
+  hitStop: number
+  /** Active boost/brake state from player thruster step. */
+  thrustMode: ThrustMode
+  thrustSpeedMul: number
+  thrustFov: number
   /** The three wingmen in slot order. */
   squadIds: [WingId, WingId, WingId]
   /** High score when the run began (for the `best` cue). */
@@ -193,6 +215,12 @@ export function breakStreak(ctx: Ctx): void {
   ctx.streakT = 0
 }
 
+/** Brief arcade hit-stop pulse on heroic impacts (no-op under reduced motion). */
+export function triggerHitStop(ctx: Ctx, secs: number): void {
+  if (ctx.reduced) return
+  ctx.hitStop = Math.min(0.08, Math.max(ctx.hitStop, secs))
+}
+
 interface SoundLike {
   sfx: {
     laser(): void; explosion(big?: boolean): void; enemyShoot(): void; hit(): void; ring(): void
@@ -201,7 +229,7 @@ interface SoundLike {
 }
 
 export function createSfx(sound: SoundLike, isLive: () => boolean): Sfx {
-  const last = { laser: 0, boom: 0, zap: 0, tick: 0 }
+  const last = { laser: 0, boom: 0, zap: 0, tick: 0, weak: 0, lock: 0 }
   const gate = (k: keyof typeof last, ms: number): boolean => {
     if (!isLive()) return false
     const now = performance.now()
@@ -220,5 +248,54 @@ export function createSfx(sound: SoundLike, isLive: () => boolean): Sfx {
     roll() { if (isLive()) sound.sfx.roll() },
     charge() { if (isLive()) sound.sfx.charge() },
     beam() { if (isLive()) sound.sfx.beam() },
+    deflect(perfect = false) {
+      if (!isLive()) return
+      playTone({ freq: perfect ? 1320 : 980, glideTo: perfect ? 2400 : 1520, dur: perfect ? 0.14 : 0.09, type: 'triangle', vol: 0.42 })
+      if (perfect) playTone({ note: 88, dur: 0.16, type: 'sine', vol: 0.38, delay: 0.05 })
+    },
+    lock() {
+      if (!gate('lock', 120)) return
+      playTone({ freq: 1040, dur: 0.045, type: 'square', vol: 0.24 })
+      playTone({ freq: 1480, dur: 0.06, type: 'square', vol: 0.26, delay: 0.045 })
+    },
+    boost() {
+      if (!isLive()) return
+      playTone({ freq: 210, glideTo: 620, dur: 0.22, type: 'sawtooth', vol: 0.26 })
+      playNoise({ dur: 0.24, vol: 0.26, cutoff: 2600, highpass: 500 })
+    },
+    brake() {
+      if (!isLive()) return
+      playTone({ freq: 420, glideTo: 150, dur: 0.16, type: 'triangle', vol: 0.22 })
+      playNoise({ dur: 0.18, vol: 0.22, cutoff: 1400, highpass: 350 })
+    },
+    warp() {
+      if (!isLive()) return
+      for (const [i, n] of [74, 79, 83, 86, 91].entries()) {
+        playTone({ note: n, dur: 0.14, type: 'triangle', vol: 0.36, delay: i * 0.045 })
+      }
+      playNoise({ dur: 0.35, vol: 0.22, cutoff: 3200, highpass: 800 })
+    },
+    weakHit() {
+      if (!gate('weak', 70)) return
+      playTone({ freq: 720, glideTo: 360, dur: 0.07, type: 'square', vol: 0.3 })
+      playTone({ freq: 1180, dur: 0.05, type: 'triangle', vol: 0.24, delay: 0.02 })
+    },
+    phaseShift() {
+      if (!isLive()) return
+      playTone({ freq: 130, glideTo: 65, dur: 0.45, type: 'sawtooth', vol: 0.45 })
+      playTone({ note: 62, dur: 0.14, type: 'square', vol: 0.32, delay: 0.08 })
+      playTone({ note: 69, dur: 0.24, type: 'square', vol: 0.35, delay: 0.2 })
+    },
+    assist() {
+      if (!isLive()) return
+      playTone({ note: 76, dur: 0.08, type: 'triangle', vol: 0.36 })
+      playTone({ note: 81, dur: 0.08, type: 'triangle', vol: 0.36, delay: 0.07 })
+      playTone({ note: 88, dur: 0.18, type: 'triangle', vol: 0.38, delay: 0.14 })
+    },
+    rollSmash() {
+      if (!isLive()) return
+      playTone({ freq: 440, glideTo: 920, dur: 0.11, type: 'sawtooth', vol: 0.34 })
+      playNoise({ dur: 0.14, vol: 0.32, cutoff: 2200 })
+    },
   }
 }
