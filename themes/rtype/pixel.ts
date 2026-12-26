@@ -707,7 +707,7 @@ export function line(g: G, x0: number, y0: number, x1: number, y1: number, color
   let err = dx + dy
   const o = Math.floor(w / 2)
   g.fillStyle = color
-  for (let n = 0; n < 400; n++) {
+  for (let n = 0; n < 1200; n++) {
     g.fillRect(x0 - o, y0 - o, w, w)
     if (x0 === x1 && y0 === y1) break
     const e2 = 2 * err

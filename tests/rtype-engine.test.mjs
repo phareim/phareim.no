@@ -391,6 +391,62 @@ describe('Multi-phase Biomechanical Bosses & Sector Progression', () => {
     assert.ok(g.boss !== null)
     assert.ok(g.bossOpen > 0.7, 'terrain opened smoothly for the boss fight')
   })
+
+  it('Force Pod boss ram deals tactical chip damage, respects closed Aegis ring, and piercing part-kill cascade stops cleanly', () => {
+    const g = fresh()
+    const b = spawnBoss(g)
+    b.entering = false
+    b.targetX = 640
+    stepGame(g, DT)
+    const startHp = b.hp
+    // Launch pod right onto Dobkera-Prime core for 0.4 s -> chip damage only, nowhere near melting!
+    toggleForce(g)
+    g.force.vx = 0
+    for (let i = 0; i < 24; i++) {
+      g.force.x = b.x
+      g.force.y = b.y
+      stepGame(g, DT)
+    }
+    assert.ok(g.boss !== null, 'Dobkera-Prime survives 0.4s of Force Pod ramming')
+    assert.ok(b.hp > startHp * 0.65, `chip damage should leave >65% HP (got ${b.hp}/${startHp})`)
+
+    // Omega Seraph closed Aegis ring blocks Force Pod core ram with shieldClank
+    g.boss = null
+    g.sectorIdx = 3
+    const seraph = spawnBoss(g)
+    seraph.entering = false
+    seraph.targetX = 640
+    seraph.ring.angle = 0 // gap faces +x (right); -x (left) is closed armor!
+    stepGame(g, DT)
+    const seraphHp = seraph.hp
+    g.force.mode = 'launched'
+    g.force.vx = 0
+    g.force.x = seraph.x - 16
+    g.force.y = seraph.y
+    g.force.ramCooldown = 0
+    g.events = []
+    stepGame(g, DT)
+    assert.equal(seraph.hp, seraphHp, 'closed Aegis ring protects Seraph core from Force Pod ram')
+    assert.ok(g.events.some(e => e.type === 'shieldClank'))
+
+    // Piercing shot killing a boss part whose 5-HP cascade kills the boss breaks cleanly without hitting remaining parts
+    seraph.hp = 2
+    seraph.parts[0].hp = 1
+    seraph.parts[1].hp = 10
+    seraph.parts[1].ox = seraph.parts[0].ox
+    seraph.parts[1].oy = seraph.parts[0].oy
+    stepGame(g, DT)
+    g.bullets.push({
+      id: 8801, kind: 'helix', x: seraph.parts[0].x - 4, y: seraph.parts[0].y,
+      baseY: seraph.parts[0].y, amp: 0, phase: 0, vx: 200, vy: 0,
+      damage: 4, pierce: 3, hitIds: new Set(), color: '#ff3b5c', life: 1, age: 0,
+    })
+    g.events = []
+    stepGame(g, DT)
+    assert.equal(g.boss, null)
+    assert.equal(seraph.parts[0].alive, false)
+    assert.equal(seraph.parts[1].hp, 10, 'second part untouched after cascade killed boss')
+  })
 })
 
 describe('Lives, death reset, quitRun, safe bottom band, and attract demo', () => {

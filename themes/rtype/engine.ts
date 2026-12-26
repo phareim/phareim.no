@@ -2573,15 +2573,32 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
     }
     if (g.boss && (f.mode === 'launched' || f.mode === 'returning')) {
       const b = g.boss
-      const bossDps = 65 + f.level * 20
+      const bossDps = 14 + f.level * 4
       for (const part of b.parts) {
         if (part.alive && Math.hypot(part.x - f.x, part.y - f.y) < part.r + podRamR) {
           damageBossPart(g, b, part, bossDps * dt)
           if (!g.boss) break
         }
       }
-      if (g.boss && Math.hypot(g.boss.x - f.x, g.boss.y - f.y) < g.boss.coreR + podRamR) {
-        damageBossCore(g, g.boss, bossDps * dt)
+      if (g.boss) {
+        const boss = g.boss
+        const dist = Math.hypot(boss.x - f.x, boss.y - f.y)
+        let ringBlocked = false
+        if (boss.ring && !boss.ring.broken && dist < boss.ring.r + podRamR) {
+          let ang = Math.atan2(f.y - boss.y, f.x - boss.x) - boss.ring.angle
+          while (ang > Math.PI) ang -= Math.PI * 2
+          while (ang < -Math.PI) ang += Math.PI * 2
+          if (Math.abs(ang) >= boss.ring.gap / 2) {
+            ringBlocked = true
+            if (f.ramCooldown <= 0) {
+              f.ramCooldown = 0.14
+              g.events.push({ type: 'shieldClank', x: f.x, y: f.y })
+            }
+          }
+        }
+        if (!ringBlocked && dist < boss.coreR + podRamR) {
+          damageBossCore(g, boss, bossDps * dt)
+        }
       }
     }
 
@@ -2643,6 +2660,7 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
           b.hitIds.add(part.id)
           damageBossPart(g, boss, part, b.damage)
           hitBoss = true
+          if (!g.boss) break
           if (b.pierce > 0) b.pierce--
           else { removeBullet = true; break }
         }

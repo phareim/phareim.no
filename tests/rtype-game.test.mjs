@@ -30,6 +30,9 @@ describe('G-Type shell, menus, and site contracts', () => {
     assert.match(shooter, /sound\.music\.stop\(\)/)
     assert.match(shooter, /height:\s*var\(--app-height,\s*100dvh\)/)
     assert.match(shooter, /defineExpose\(\{\s*choose\s*\}\)/)
+    // Death-explosion guard: never wipe score before deathEmit triggers submitScore
+    assert.match(shooter, /!game\.started \|\| \(game\.gameOver && game\.deathEmitted\)/)
+    assert.match(shooter, /!game\.gameOver \|\| game\.deathEmitted/)
   })
 
   it('theme.css locks the viewport to --app-height with no scrolling and defines all 10 --theme-* tokens', () => {
@@ -66,8 +69,11 @@ describe('G-Type shell, menus, and site contracts', () => {
     assert.equal(Object.keys(MENUS).length, 3)
   })
 
-  it('all pixel art sprite maps in themes/rtype/pixel.ts have uniform row widths', () => {
+  it('all pixel art sprite maps in themes/rtype/pixel.ts have uniform row widths and wide line cap', () => {
     const src = read('themes/rtype/pixel.ts')
+    // Wide-screen boss lasers must span > 400 logical pixels
+    const lineGuard = src.match(/for\s*\(let n = 0; n < (\d+); n\+\+\)/)
+    assert.ok(lineGuard && Number(lineGuard[1]) >= 800, 'line() loop guard supports wide monitors')
     // Extract every string-array literal of >= 4 rows representing a sprite grid
     const blocks = [...src.matchAll(/\[\s*((?:'[A-Za-z. ]{4,}',\s*){4,})\]/g)]
     assert.ok(blocks.length >= 16, `expected >= 16 sprite maps, found ${blocks.length}`)

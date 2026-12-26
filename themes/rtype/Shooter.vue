@@ -1132,9 +1132,13 @@ function drawHud(now: number): void {
   let y0 = L(22)
   const f = game.force
   const crystalName = f.crystal ? PICKUP_SPECS[f.crystal].short : 'STD'
+  const short3 = f.crystal === 'red' ? 'HLX' : f.crystal === 'blue' ? 'RFL' : f.crystal === 'yellow' ? 'GND' : 'STD'
   const dockTag = f.mode === 'front' ? 'FRT' : f.mode === 'rear' ? 'RER' : 'OUT'
   const fCol = f.crystal ? PICKUP_SPECS[f.crystal].color : CYAN
-  hudText(`POD LV${f.level} ${crystalName} [${dockTag}]`, x0, y0, fCol)
+  const fLabel = stage!.rotated
+    ? `F${f.level} ${short3} [${dockTag[0]}]`
+    : `POD LV${f.level} ${crystalName} [${dockTag}]`
+  hudText(fLabel, x0, y0, fCol)
   y0 += 9
   const subs: string[] = []
   if (game.upgrades.missiles) subs.push('MSL')
@@ -1147,7 +1151,7 @@ function drawHud(now: number): void {
     const b = game.boss
     const bw = Math.min(stage!.hw - 40, 140)
     const bx = Math.floor((stage!.hw - bw) / 2)
-    const by = stage!.rotated ? 44 : 26
+    const by = stage!.rotated ? 48 : 26
     hudText(`${b.name} P${b.phase}`, stage!.hw / 2, by - 9, b.phase >= 2 ? PINK : ORANGE, true)
     h.fillStyle = '#0b0616'
     h.fillRect(bx - 1, by - 1, bw + 2, 6)
@@ -1356,7 +1360,7 @@ function handleKeyDown(e: KeyboardEvent): void {
     if (!e.repeat) doFlipForce()
     return
   }
-  if (!game.started || game.gameOver) {
+  if (!game.started || (game.gameOver && game.deathEmitted)) {
     if (!e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter')) resetGame()
   }
 }
@@ -1427,7 +1431,7 @@ function handleTouchEnd(e: TouchEvent): void {
   const isTap = Math.hypot(releasedPrimary.clientX - tapStartX, releasedPrimary.clientY - tapStartY) < 15
     && performance.now() - tapStartTime < 400
   if (!game.started || game.gameOver) {
-    if (isTap && !menu) resetGame()
+    if (isTap && !menu && (!game.gameOver || game.deathEmitted)) resetGame()
   } else if (isTap) {
     const now = performance.now()
     if (now - lastTapTime < 350) doToggleForce()
