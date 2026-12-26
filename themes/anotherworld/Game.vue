@@ -1001,7 +1001,7 @@ onBeforeUnmount(() => {
   position: absolute;
   left: max(10px, var(--app-safe-left, 0px));
   right: max(10px, var(--app-safe-right, 0px));
-  bottom: calc(44px + var(--app-safe-bottom, 0px));
+  bottom: calc(52px + var(--app-safe-bottom, 0px));
   display: none;
   justify-content: space-between;
   gap: 14px;
@@ -1113,13 +1113,13 @@ onBeforeUnmount(() => {
 
 .as-istouch .as-hint,
 .as-istouch .as-line {
-  bottom: calc(108px + var(--app-safe-bottom, 0px));
+  bottom: calc(116px + var(--app-safe-bottom, 0px));
 }
 
 @media (pointer: coarse) {
   .as-shell .as-hint,
   .as-shell .as-line {
-    bottom: calc(108px + var(--app-safe-bottom, 0px));
+    bottom: calc(116px + var(--app-safe-bottom, 0px));
   }
 }
 

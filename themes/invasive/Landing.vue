@@ -1,19 +1,21 @@
 <template>
   <DefaultLanding :class="{ 'invasive-playing': gameStarted && !gameOver }">
     <template #background>
-      <Game
-        ref="game"
-        @score="(s: number) => score = s"
-        @layer="onLayer"
-        @combo="onCombo"
-        @stats="onStats"
-        @hint="(t: string) => hintText = t"
-        @paused="(v: boolean) => paused = v"
-        @over="onGameEnded"
-        @death="onGameOver"
-        @restart="onGameRestart"
-        @started="onGameStarted"
-      />
+      <ClientOnly>
+        <Game
+          ref="game"
+          @score="(s: number) => score = s"
+          @layer="onLayer"
+          @combo="onCombo"
+          @stats="onStats"
+          @hint="(t: string) => hintText = t"
+          @paused="(v: boolean) => paused = v"
+          @over="onGameEnded"
+          @death="onGameOver"
+          @restart="onGameRestart"
+          @started="onGameStarted"
+        />
+      </ClientOnly>
     </template>
 
     <template #body>

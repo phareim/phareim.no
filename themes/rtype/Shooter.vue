@@ -1162,8 +1162,8 @@ function drawHud(now: number): void {
     h.fillRect(bx, by, fillW, 4)
   }
 
-  // Sector & Boss Warning Center Banner
-  if (game.banner) {
+  // Sector & Boss Warning Center Banner (hidden while paused so it never collides with PAUSED)
+  if (game.banner && !paused.value) {
     const b = game.banner
     const blink = b.color === '#ff3b5c' ? Math.floor(now * 12) % 2 === 0 : true
     if (blink) {

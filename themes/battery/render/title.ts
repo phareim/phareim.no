@@ -398,8 +398,8 @@ function drawLogo(g: G, vw: number, P: Plan, t: number) {
     const y1 = y0 + small * 7 + big * 2
     logoLine(g, 'DEAD', cx - big * 6, y1, big, t, -0.08, ['#ffe680', '#ff9a3d'], '#b01874', 1.7)
     logoLine(g, 'BATTERY', cx, y1 + big * 9, big, t, -0.08, ['#ffe680', '#ff9a3d'], '#b01874', 3.1)
-    const bn = Math.max(2, Math.round(big / 2.6))
-    logoBattery(g, cx + big * 6, y1 + big, bn, t)
+    const bn = Math.max(1, Math.floor(big / 2.5))
+    logoBattery(g, cx + big * 7, y1 + Math.round((5 * big - 14 * bn) / 2), bn, t)
     return
   }
   const big = Math.max(2, Math.min(4, Math.floor((vw - 24) / 72)))

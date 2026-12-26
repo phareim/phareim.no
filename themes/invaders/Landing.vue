@@ -3,18 +3,20 @@
     :class="{ 'invaders-playing': gameStarted && !gameOver && !paused }"
   >
     <template #background>
-      <Invaders
-        ref="game"
-        @score="(s: number) => score = s"
-        @wave="(n: number) => wave = n"
-        @lives="(n: number) => lives = n"
-        @paused="(v: boolean) => paused = v"
-        @stats="onStats"
-        @over="onGameEnded"
-        @death="onGameOver"
-        @restart="onGameRestart"
-        @started="onGameStarted"
-      />
+      <ClientOnly>
+        <Invaders
+          ref="game"
+          @score="(s: number) => score = s"
+          @wave="(n: number) => wave = n"
+          @lives="(n: number) => lives = n"
+          @paused="(v: boolean) => paused = v"
+          @stats="onStats"
+          @over="onGameEnded"
+          @death="onGameOver"
+          @restart="onGameRestart"
+          @started="onGameStarted"
+        />
+      </ClientOnly>
     </template>
 
     <template #body>
@@ -59,7 +61,7 @@
           <p v-if="highScore > 0" class="px-hud px-dim">HIGH SCORE {{ highScore }}</p>
           <p class="px-hint px-blink">▶ {{ hint('PRESS ENTER TO START', 'TAP TO START') }} ◀</p>
           <p class="px-hint px-dim">{{ hint('← → / A-D MOVE · HOLD SPACE FIRE · P PAUSE', 'DRAG TO MOVE · HOLD TO FIRE') }}</p>
-          <p class="px-hint px-dim">CRATES · P RAIL · S SPREAD · R RAPID · B BLAST · + REPAIR</p>
+          <p class="px-hint px-dim invaders-crates">CRATES · P&nbsp;RAIL · S&nbsp;SPREAD · R&nbsp;RAPID · B&nbsp;BLAST · +&nbsp;REPAIR</p>
         </div>
       </template>
     </template>
@@ -178,6 +180,15 @@ function onGameRestart() {
 .landing .invaders-over p {
   margin: 0;
   text-shadow: 2px 2px 0 #0b0616;
+}
+.landing .invaders-crates {
+  text-wrap: balance;
+}
+@media (min-width: 800px) and (min-height: 620px) {
+  .landing .invaders-start { margin-top: 48px; }
+}
+@media (min-width: 800px) and (min-height: 680px) {
+  .landing .invaders-start { margin-top: 96px; }
 }
 .landing .invaders-over-kicker {
   color: #ffd23f;

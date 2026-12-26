@@ -3,7 +3,9 @@
        callsign rank badges, arcade mastery ribbons, high scores and adventures.
        Heavy 3D and backdrop chunks stay behind defineAsyncComponent. -->
   <div class="hg-landing">
-    <Horizon />
+    <ClientOnly>
+      <Horizon />
+    </ClientOnly>
 
     <p class="hg-hud px-text">
       HANGAR<span class="hg-hud-bay"> · BAY 01</span>
@@ -76,15 +78,17 @@
         <!-- Interactive 3D Ship Garage (left column on desktop, primary tab on phones). -->
         <div class="hg-col hg-col--bay" :class="{ 'hg-col--hidden-sm': mobileTab !== 'bay' }">
           <div class="hg-viewer-box">
-            <ShipViewer
-              ref="viewerRef"
-              :ship-id="preview.id"
-              :flair-id="flairId"
-              :blueprint="blueprint"
-              :active="bayActive"
-              :locked="!previewUnlocked"
-              @reset="onViewReset"
-            />
+            <ClientOnly>
+              <ShipViewer
+                ref="viewerRef"
+                :ship-id="preview.id"
+                :flair-id="flairId"
+                :blueprint="blueprint"
+                :active="bayActive"
+                :locked="!previewUnlocked"
+                @reset="onViewReset"
+              />
+            </ClientOnly>
           </div>
 
           <div class="hg-ship-row">
