@@ -389,10 +389,10 @@ function onGameRestart() {
   text-wrap: balance;
 }
 @media (min-width: 800px) and (min-height: 620px) {
-  .landing .invaders-start { margin-top: 40px; }
+  .landing .invaders-start { margin-top: 64px; }
 }
 @media (min-width: 800px) and (min-height: 680px) {
-  .landing .invaders-start { margin-top: 84px; }
+  .landing .invaders-start { margin-top: 124px; }
 }
 .landing .invaders-over-kicker {
   color: #ffd23f;
