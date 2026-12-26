@@ -1,90 +1,104 @@
-## G-Type overview (2026-09-05; renamed from R-Type 2026-10-13)
+## G-Type (`?theme=rtype`)
 
-`?theme=rtype` is an endless side-scrolling shooter. The id stays `rtype`
-(high scores, Hall of Fame and links depend on it); only the name changed.
-Attract-mode autopilot flies behind the title menu until START or a tap on
-START. Shift or a double-tap fires the Force pod; holding Space charges a
-beam; procedural cave walls narrow with distance; kills chain into a streak
-multiplier. Cyan is the player, orange the danger hue, gold the reward (the
-multiplier from x4, capsules).
+`?theme=rtype` is an endless horizontal shmup inspired by R-Type (1987), drawn
+in Neon Shrine's pixel look (`docs/games/pixel-look.md`). The theme id stays
+`rtype` (high scores, Hall of Fame and links depend on it). Attract-mode
+autopilot flies behind the title menu until START or a tap on START. Cyan is
+the player, orange the danger hue, gold the reward.
 
-**Menus (2026-10-13).** Landing draws them; Shooter owns the cursor and the
-keys (`MENUS`, `setMenu`, `choose`, `handleMenuKey` in `Shooter.vue`).
-- Title: G-TYPE, the copyright line `(C) 2Q88, Sleepy Productions`, START and
-  HOW TO PLAY. Arrows or W/S move the cursor, Enter selects, a tap on the
-  button selects. A tap on empty space does not start the run.
-- HOW TO PLAY: the controls card, BACK (Enter or Esc returns to the title;
-  Esc is `preventDefault`ed so the theme's Escape-to-portal does not fire).
-- Pause menu: RESUME, RESTART, QUIT RUN. It opens on an Esc tap or P, or the
-  `II` button (top centre, left of the score line; phones: its row under the
-  power-up list). QUIT RUN goes to game over, like the 3 s Esc hold. EscHold
-  runs with `show-paused=false`, so there is one pause indicator.
-- Menu keys are consumed before the game's own keys while a menu is open.
-  `resetGame` and `togglePause` set the menu; the run has none.
+### Code layout (`themes/rtype/`)
 
-**Speed (2026-10-13).** Scroll `170 + min(190, m·0.4)` px/s (was 150 / 170)
-and `speedMul` starts at 1.05 (was 1). The demo scroll (90) and ship speed
-are unchanged.
+- `engine.ts` — pure deterministic simulation (no DOM, no audio, injectable RNG):
+  Force Pod physics, directional laser crystals, 3-tier Wave Cannon, 4 handcrafted
+  sectors, hazards, enemy formations, multi-phase biomechanical bosses, and menus.
+- `audio.ts` — synthesized Web Audio SFX built on `playTone` / `playNoise` from
+  `composables/useSound.ts`, sharing the global mute toggle and radio coexistence
+  (`docs/games/global-radio.md`).
+- `pixel.ts` — 4 sector textures/backdrops (Shrine Caverns, Iron Foundry, Spore
+  Sanctum, Oblivion Core), Force Pod Lv 1–3 & Orbital Bit sprites, enemy classes,
+  and destructible biomechanical boss parts.
+- `Shooter.vue` — full-viewport pixel-stage canvas renderer (`themes/base/pixel/`),
+  input/multi-touch handler, particle/shockwave layer, `EscHold` integration, and
+  live Hangar ship pickup (`readShipDef()`).
+- `Landing.vue` — lazy-loads `Shooter.vue` via `defineAsyncComponent`, renders the
+  title/help/pause menus, live sector/score/distance/lives HUD, `SoundToggle`, and
+  touch-only tactical buttons above `--app-safe-bottom`.
 
-**Artwork (2026-10-13).** The ships (`DART`, `VANDAL` in `pixel.ts`) got a
-two-tone hull, a glint on the canopy and a trim stripe; the drone is a
-magenta-rimmed lozenge with a pulsing core, the gunship an armour hull
-with a magenta band, the weaver two neon blades (magenta and gold), the hex
-a magenta, orange, red and gold stack. The boss plates have a magenta rim.
-Sprites are within about a pixel of the old sizes, and the hitboxes did not
-change. The sheet
-is rendered with `scripts/pixel-lab/sheet.mjs`; the menus with
-`scripts/rtype-lab/menus.mjs <baseUrl> <outDir>` against a dev server
-(`heavy -x chrome --`).
+### Signature mechanics
 
-**Look (2026-09-24): Neon Shrine's pixels** (`docs/games/pixel-look.md`):
-a flight through the shrine caves. The walls are pixel rock in the cliff
-palette (a tileable boulder texture, world-anchored so it scrolls with the
-cave), with a lit floor rim, teal moss, stalactite drips and crystals
-(pink, cyan, gold) that glow and light the rock round them. Behind: a
-dithered far cave, dark at the walls and warm through the middle (the cave
-mouth ahead), quiet parallax ridges and drifting stars. The ship is a pixel
-sprite in the Hangar colours (dart, or the wider vandal) with a flickering
-flame; the Force pod a trim-coloured orb; drones, weavers, hexes and
-gunships outlined orange sprites (weavers and hexes as pre-rendered
-rotation frames); the boss a pixel ring of ten plates round a pulsing
-core. The light map does the work: the engine, bolts, the charge beam
-(which flares on release), enemy shots and explosions light the walls as
-they pass. On portrait phones the stage turns the whole scene a quarter
-(`resize(…, rotate)` in `themes/base/pixel/stage.ts`); HUD text stays
-upright. The canvas HUD is small: charge pips and the Force state under
-the ship, active power-ups top left, capsule letters over their crates;
-the score line and title text are HTML in `.px-*`. About 3 CSS px per
-pixel, so the ship keeps its old size. Code: `themes/rtype/pixel.ts` and
-the draw section of `Shooter.vue`.
+- **Tactical Force Pod**:
+  - **Front & rear docking**: starts docked on the ship's nose (`front`), shielding
+    enemy bullets and ramming weak foes. `Shift` (or double-tap / touch `POD`)
+    launches the pod in its docked direction into a hovering vanguard that tracks
+    your lane and rams enemies & boss parts. Pressing `Shift` again recalls it;
+    whichever side the pod approaches from (`front` or `rear`) snaps it onto that
+    side — fly past a launched pod and recall it to guard your tail! `Q`/`E`/`X`
+    (or touch `FRONT`/`REAR`) flips a docked pod directly around the hull.
+  - **Bullet absorption**: the Force Pod always eats enemy shots, boosting Wave
+    Cannon charge slightly on each absorb.
+  - **Evolution (Lv 1 → 3) & Orbital Bits**: destroying gold **POW Armor**
+    carriers drops glowing Crystal Capsules (`R`, `B`, `Y`) and system upgrades
+    (`M` Homing Missiles, `S` Rapid Thrust, `W` Quick Charge). Collecting crystals
+    levels the Force Pod from Lv 1 → Lv 2 (caliper prongs) → Lv 3 MAX (full halo
+    claws + two **Orbital Bits** above and below the ship that block bullets and
+    fire auxiliary darts). Losing a life strips upgrades and resets the Force Pod
+    to Lv 1 standard.
+- **Directional Laser Crystals** (fired forward when front-docked, backward when
+  rear-docked):
+  - **R · HELIX**: twin intertwined crimson-magenta piercing sine-wave beams
+    (+ central lance at Lv 3).
+  - **B · REFLECT**: angled cyan crystal lasers that ricochet off cave ceilings
+    and floors up to 4 times.
+  - **Y · GROUND**: twin golden plasma rings that shoot vertically to the ceiling
+    and floor and crawl forward along the rock contour, burning wall turrets.
+- **3-Tier Wave Cannon**: holding `Space` (or dragging on touch) fires normal
+  volleys while gathering plasma at the nose across 3 tiers — **Tier 1 PULSE WAVE**
+  (0.55 s), **Tier 2 PLASMA TORPEDO** (1.15 s, hitstop + flash), and **Tier 3 NOVA
+  CANNON** (1.85 s, massive piercing beam, 55 ms hitstop, flash & rumble; `W · QUICK`
+  cuts charge times by 40%). Releasing `Space` (or lifting touch / tapping `WAVE`)
+  unleashes the charged beam, vaporizing enemy bullets and neutralizing Spore Mines.
 
-## History
+### Sectors, formations & multi-phase bosses
 
-Built by Muse Spark via `/musecode` in three parallel variants; this one
-won. The other two are in `git log`.
+Progress cycles through 4 handcrafted sectors (then loops endlessly into `LOOP 2+`
+with faster enemy fire and an extra life up to 5):
 
-## G-Type cave walls and weapon pickups (2026-09-08)
+1. **S1 · Shrine Caverns** — violet boulder walls, moss, glowing crystals, wall
+   turrets, drone V-wedges & Weaver squadrons (`FORMATION +300` on full clear).
+   Boss: **Dobkera-Prime** (2 destructible claws, undulating bio-tail, Phase 2
+   telegraphed death-beam & spore spawns).
+2. **S2 · Iron Foundry** — riveted metal bulkheads, amber beacons, periodic
+   **Bulkhead Laser Gates**, Shielded Phalanxes (block frontal pulse shots; pierce
+   with Wave Cannon, Helix, or flank with Force). Boss: **Aegis Dreadnought**
+   (destructible Twin Cannon, Missile Pod, and Bow Armor shield guarding the core).
+3. **S3 · Spore Sanctum** — organic hive walls, Spore Mines (split into 4 orbs
+   unless vaporized), Rear-Ambush Stalkers (`>>` left-edge warning), segmented
+   Bio-Serpents (head kill cascades down the chain). Boss: **Hydra Matrix**
+   (4 orbiting destructible Shield Nodes + 3-phase mutation core).
+4. **S4 · Oblivion Core** — obsidian crystal citadel, neon conduits, mixed elite
+   assaults. Boss: **Omega Seraph** (2 destructible Wing Pylons + rotating
+   10-plate Aegis Ring that shatters in Phase 3 to expose the Singularity Core).
 
-The cave rim uses world-anchored 64 px samples; ship collision uses the same
-linear interpolation the drawing samples, one logical pixel per column.
+Terrain smoothly opens into a clear boss arena during the 2.2 s boss warning.
+Score streaks climb `[1, 2, 3, 4, 6, 8]` every 8 kills; extra lives award at
+15,000 pts and every +25,000 pts thereafter (max 5).
 
-Gold capsules arrive after 8 seconds, then every 9 seconds, plus boss kills.
-They cycle through G SPREAD (three-way gun), B WIDE (wider beam, six damage),
-F TWIN (two angled pod shots), G RAPID (0.075 s firing interval), B QUICK
-(0.4 s charge), F SEEKER (homing pod shots). Upgraded pods fire while attached
-or launched. Each weapon has its own 20-second upgrade slot; collecting another
-variant replaces only that slot. The three slots stack. Timers freeze while
-paused or the ship is dead; losing a life clears upgrades and loose pickups.
-Restart resets the drop sequence. Existing shots keep their launch properties.
-Capsules show their letter and variant upright in either orientation; the top
-left HUD lists active variants and remaining seconds (nothing while every
-weapon is standard). Controls are unchanged.
+### Menus, controls & mobile orientation
 
-`npm run test:rtype` runs seven regression tests in CI: pickup cycling/stacking/
-expiry, weapon behavior, reset/paused input, angular wall collision (all from
-2026-09-08) and the title, help and pause menus (2026-10-13).
-Verified 2026-09-08: all 93 tests, typecheck and an isolated production build pass; Chromium rendering at
-1440×900, 375×667 and 667×375 with keyboard fire and injected upgraded loadouts
-shows no page errors or document overflow. Emulated portrait touch holds fire
-and releases a charged beam. Physical-phone performance is unmeasured.
+- **Menus**: Title (`G-TYPE`, `(C) 2Q88, Sleepy Productions`, `START`, `HOW TO
+  PLAY`), Help card (`BACK`, Esc returns to title with `preventDefault`), and
+  Pause (`RESUME`, `RESTART`, `QUIT RUN`). `Esc` tap or `P` or `II` pauses;
+  3 s `Esc` hold (`EscHold` with `show-paused=false`) or `QUIT RUN` ends the run
+  into `GAME OVER` and submits `submitScore('rtype', score)` (when > 0).
+- **Mobile (`375×667`)**: portrait screens rotate the pixel stage 90° (`+x` up)
+  while HUD text stays upright; multi-touch separates drag steering from the
+  bottom-right `WAVE` / `FRONT|REAR` / `POD|CALL` buttons anchored above
+  `--app-safe-bottom`.
 
+### Tests
+
+`heavy -- npm run test:rtype` runs `tests/rtype-engine.test.mjs` and
+`tests/rtype-game.test.mjs` covering Force Pod docking/absorption/bits, all three
+directional laser crystals, 3-tier Wave Cannon charging & hitstop, 4-sector
+terrain & hazards, all 4 multi-phase bosses, menu/shell contracts, and sprite
+integrity.

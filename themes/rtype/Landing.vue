@@ -6,6 +6,9 @@
         @score="(s: number) => score = s"
         @distance="(m: number) => distance = m"
         @lives="(n: number) => lives = n"
+        @sector="(c: string) => sector = c"
+        @force-state="(f) => forceInfo = f"
+        @charge-tier="(t: number) => chargeTier = t"
         @death="onGameOver"
         @restart="onGameRestart"
         @started="onGameStarted"
@@ -17,7 +20,7 @@
       <SoundToggle />
       <template v-if="gameOver">
         <h1 class="px-title rtype-px">GAME OVER</h1>
-        <p class="px-hud">SCORE {{ score }} · DIST {{ distance }}M</p>
+        <p class="px-hud">{{ sector }} · SCORE {{ score }} · DIST {{ distance }}M</p>
         <p v-if="score >= highScore && score > 0" class="px-hud px-blink" style="--px-hud: #ffd23f">NEW HIGH SCORE!</p>
         <p v-else class="px-hud px-dim">HIGH SCORE {{ highScore }}</p>
         <p v-if="rank" class="px-hud px-dim">WORLD RANK #{{ rank.rank }} · {{ rank.name.toUpperCase() }}</p>
@@ -32,7 +35,7 @@
           </template>
           <template v-else-if="menu.kind === 'pause'">
             <h1 class="px-title rtype-px">PAUSED</h1>
-            <p class="px-hud">SCORE {{ score }} · DIST {{ distance }}M</p>
+            <p class="px-hud">{{ sector }} · SCORE {{ score }} · DIST {{ distance }}M</p>
           </template>
           <template v-else>
             <h1 class="px-title rtype-px">HOW TO PLAY</h1>
@@ -58,9 +61,33 @@
       </template>
       <template v-else-if="gameStarted">
         <p class="px-hud rtype-hud-live">
-          SCORE {{ score }} · DIST {{ distance }}M · {{ '▶'.repeat(Math.max(0, lives)) }}
+          {{ sector }} · SCORE {{ score }} · {{ distance }}M · {{ '▶'.repeat(Math.max(0, lives)) }}
         </p>
         <button type="button" class="px-btn rtype-pause-btn" aria-label="Pause" @click="shooter?.choose('pause')">II</button>
+        <div v-if="isTouch" class="rtype-touch-actions">
+          <button
+            type="button"
+            class="px-btn rtype-touch-btn"
+            :class="{ 'is-ready': chargeTier >= 1, 'is-max': chargeTier >= 3 }"
+            aria-label="Fire Wave Cannon"
+            @touchstart.stop.prevent="shooter?.choose('beam')"
+            @click.stop="shooter?.choose('beam')"
+          >{{ chargeTier >= 3 ? 'NOVA!' : chargeTier >= 1 ? `WAVE ${chargeTier}` : 'WAVE' }}</button>
+          <button
+            type="button"
+            class="px-btn rtype-touch-btn"
+            aria-label="Flip Force Pod Front or Rear"
+            @touchstart.stop.prevent="shooter?.choose('flip')"
+            @click.stop="shooter?.choose('flip')"
+          >{{ forceInfo.mode === 'rear' ? 'REAR' : 'FRONT' }}</button>
+          <button
+            type="button"
+            class="px-btn rtype-touch-btn rtype-touch-btn--pod"
+            aria-label="Launch or Recall Force Pod"
+            @touchstart.stop.prevent="shooter?.choose('pod')"
+            @click.stop="shooter?.choose('pod')"
+          >{{ forceInfo.mode === 'launched' || forceInfo.mode === 'returning' ? 'CALL' : 'POD' }}</button>
+        </div>
       </template>
     </template>
   </DefaultLanding>
@@ -76,19 +103,18 @@ const Shooter = defineAsyncComponent(() => import('./Shooter.vue'))
 /** What Shooter's menus look like: the title, the help card or the pause menu. */
 interface MenuState {
   kind: 'title' | 'help' | 'pause'
-  items: { id: string; label: string }[]
+  items: readonly { id: string; label: string }[]
   index: number
 }
 
 const { navigationLocked } = useTheme()
 const { submitScore, lastSubmission } = useLeaderboard()
-/** This run's world rank, once the Hall of Fame has answered. */
 const rank = computed(() => lastSubmission.value?.game === 'rtype' && lastSubmission.value.score === score.value ? lastSubmission.value : null)
-const { hint } = useInputMode()
-/** The help card's lines: keyboard or touch, one control per line. */
+const { hint, isTouch } = useInputMode()
+
 const controls = computed(() => hint(
-  'ARROWS OR WASD MOVE · SPACE FIRE, HOLD FOR THE BEAM · SHIFT FORCE POD · P OR ESC PAUSE',
-  'DRAG TO MOVE · AUTO-FIRE · DOUBLE-TAP FORCE POD · II PAUSE',
+  'ARROWS / WASD: MOVE · SPACE: FIRE / HOLD WAVE CANNON · SHIFT: LAUNCH / RECALL FORCE POD · Q / E: FLIP FRONT / REAR DOCK · SHOOT GOLD POW FOR CRYSTALS · P / ESC: PAUSE (HOLD ESC QUIT)',
+  'DRAG: MOVE & AUTO-FIRE · RELEASE / WAVE: CHARGE BEAM · DOUBLE-TAP / POD: LAUNCH FORCE · FRONT / REAR: FLIP DOCK · SHOOT GOLD POW FOR CRYSTALS · II: PAUSE',
 ).split(' · '))
 
 const shooter = ref<{ choose: (id: string) => void } | null>(null)
@@ -96,6 +122,9 @@ const menu = ref<MenuState | null>(null)
 const score = ref(0)
 const distance = ref(0)
 const lives = ref(3)
+const sector = ref('S1')
+const forceInfo = ref<{ mode: string; level: number; crystal: string | null }>({ mode: 'front', level: 1, crystal: null })
+const chargeTier = ref(0)
 const highScore = ref(0)
 const gameOver = ref(false)
 const gameStarted = ref(false)
@@ -104,7 +133,6 @@ onMounted(() => {
   highScore.value = parseInt(localStorage.getItem('rtypeHighScore') || '0', 10)
 })
 
-// The game owns the arrow keys and horizontal touch while it runs.
 onBeforeUnmount(() => { navigationLocked.value = false })
 
 function onGameStarted() {
@@ -115,7 +143,7 @@ function onGameStarted() {
 function onGameOver() {
   gameOver.value = true
   navigationLocked.value = false
-  submitScore('rtype', score.value)
+  if (score.value > 0) submitScore('rtype', score.value)
   if (score.value > highScore.value) {
     highScore.value = score.value
     localStorage.setItem('rtypeHighScore', String(highScore.value))
@@ -136,8 +164,8 @@ function onGameRestart() {
   --px-title: #ff8a3d;
 }
 
-/* During a run the score line moves to the top centre (the canvas lists
-   active power-ups top-left); on phones it sits below that list. */
+/* During a run the score line sits at the top centre; on phones it sits below
+   the top-left Force status row so nothing collides. */
 .landing .rtype-hud-live {
   position: absolute;
   top: 16px;
@@ -149,25 +177,62 @@ function onGameRestart() {
 }
 @media (max-width: 640px) {
   .landing .rtype-hud-live {
-    top: calc(max(0.6rem, var(--app-safe-top, 0px)) + 64px);
+    top: calc(max(0.6rem, var(--app-safe-top, 0px)) + 56px);
+    left: 12px;
+    right: 54px;
+    text-align: left;
+    font-size: 16px;
+    white-space: nowrap;
+    overflow: hidden;
   }
 }
 
-/* The pause button sits just left of the score line (top centre): the radio
-   pill owns the top right corner and the sound toggle the bottom left. On
-   phones it shares the score line's row below the power-up list. */
+/* Pause button sits left of the score line (radio owns top-right, sound toggle
+   owns bottom-left). On phones it anchors cleanly on the right of the score row. */
 .landing .rtype-pause-btn {
   position: absolute;
   top: 14px;
-  right: calc(50% + 150px);
+  right: calc(50% + 178px);
   pointer-events: auto;
   z-index: 2;
 }
 @media (max-width: 640px) {
   .landing .rtype-pause-btn {
-    top: calc(max(0.6rem, var(--app-safe-top, 0px)) + 64px);
-    right: calc(50% + 120px);
+    top: calc(max(0.6rem, var(--app-safe-top, 0px)) + 52px);
+    right: 12px;
   }
+}
+
+/* Touch-only tactical buttons anchored bottom-right above --app-safe-bottom
+   (HomeChip is hidden while navigationLocked is true during a run). */
+.landing .rtype-touch-actions {
+  position: fixed;
+  right: 12px;
+  bottom: calc(14px + var(--app-safe-bottom, 0px));
+  display: flex;
+  gap: 6px;
+  z-index: 40;
+  pointer-events: auto;
+}
+.landing .rtype-touch-btn {
+  --px-edge: #2ff3ff;
+  font-size: 16px;
+  padding: 8px 8px;
+  min-height: 36px;
+  touch-action: manipulation;
+  opacity: 0.88;
+}
+.landing .rtype-touch-btn--pod {
+  --px-edge: #ff8a3d;
+}
+.landing .rtype-touch-btn.is-ready {
+  --px-edge: #ffd23f;
+  color: #ffd23f;
+}
+.landing .rtype-touch-btn.is-max {
+  --px-edge: #ffd23f;
+  background: #ffd23f;
+  color: #0b0616;
 }
 
 /* Menus: a column of pixel buttons; the cursor row is gold. */
@@ -206,10 +271,15 @@ function onGameRestart() {
   color: #ffd23f;
 }
 .landing .rtype-help {
-  max-width: 34em;
-  padding: 14px 18px;
+  max-width: min(36em, calc(100vw - 28px));
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+}
+@media (max-width: 640px) {
+  .landing .rtype-help .px-hud {
+    font-size: 16px;
+  }
 }
 </style>
