@@ -108,6 +108,7 @@ export function createWorld(o: WorldOpts): Voyage {
     overdriveTicks: 0,
     swapBonusTicks: 0,
     slideTicks: 0,
+    slideCool: 0,
     torpSaves: 0,
     systems: { valves: 0, turret: 0, burner: 0, deck: 0 },
     sugarCrash: !!o.sugarCrash && def.id === 'hansshot',
@@ -609,6 +610,13 @@ function stepBosses(w: Voyage): void {
 
     if (s.bossPhase <= 0) continue
 
+    // A fleeing ace breaks off all boss patterns immediately instead of cycling into exposed.
+    if (s.ai?.mode === 'flee') {
+      s.bossState = ''
+      s.bossTimer = 0
+      continue
+    }
+
     // Tick down active boss pattern timers.
     if (s.bossTimer > 0) {
       s.bossTimer--
@@ -631,7 +639,7 @@ function stepBosses(w: Voyage): void {
 
     const whole = wholeness(s)
     const k = SHIPS[s.kind]
-    if (s.kind === 'parmesan' && s.ai?.mode !== 'flee') {
+    if (s.kind === 'parmesan') {
       const next = s.bossPhase === 1 && whole <= BOSS.parmesanPhase2 ? 2 : s.bossPhase === 2 && whole <= BOSS.parmesanPhase3 ? 3 : 0
       if (next > 0) {
         s.bossPhase = next
@@ -645,7 +653,7 @@ function stepBosses(w: Voyage): void {
         s.bossState = 'charge'
         s.bossTimer = BOSS.chargeTicks
       }
-    } else if (s.kind === 'pigeon' && s.ai?.mode !== 'flee') {
+    } else if (s.kind === 'pigeon') {
       if (s.bossPhase === 1 && whole <= BOSS.duoPhase2) {
         s.bossPhase = 2
         s.bossState = 'charge'
@@ -746,6 +754,7 @@ function scoreKills(w: Voyage): void {
   if (w.overdriveTicks > 0) w.overdriveTicks--
   if (w.swapBonusTicks > 0) w.swapBonusTicks--
   if (w.slideTicks > 0) w.slideTicks--
+  if (w.slideCool > 0) w.slideCool--
 
   const extraEvents: typeof w.events = []
   for (const e of w.events) {
@@ -855,9 +864,11 @@ export function step(w: Voyage, input: Input): void {
         c.pitch = input.pitch; c.yaw = input.yaw; c.roll = input.roll
         c.burn = input.burn; c.brake = input.brake
         c.fire = input.fire; c.missile = input.missile
-        // Snap-Slide: braking into a hard turn pivots the nose faster.
-        if (c.brake && !c.burn && Math.hypot(c.pitch, c.yaw) > 0.65 && me.speed > SHIPS.calzone.cruise * 0.65 && w.slideTicks <= 0) {
+        // Snap-Slide: braking into a hard turn pivots the nose faster, with a cooldown between slides.
+        if (c.brake && !c.burn && Math.hypot(c.pitch, c.yaw) > 0.65 && me.speed > SHIPS.calzone.cruise * 0.65 && w.slideTicks <= 0 && w.slideCool <= 0) {
           w.slideTicks = SLIDE.duration
+          w.slideCool = SLIDE.duration + SLIDE.cool
+          w.events.push({ type: 'slide', a: me.id })
         }
       } else {
         // The partner flies; the sortie's next point is where they go when it is quiet.

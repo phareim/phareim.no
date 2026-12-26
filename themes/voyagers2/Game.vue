@@ -34,7 +34,7 @@ import { safeBottom } from '~/themes/base/safeBottom'
 import EscHold from '../base/EscHold.vue'
 import { createVoyagerAudio } from './audio'
 import type { Sfx, VoyagerAudio } from './audio'
-import { GUN, SHIPS, SLIDE } from './engine/balance'
+import { GUN, SHIPS } from './engine/balance'
 import { createBot, botInput, keyRamp } from './engine/bot'
 import type { Bot, BotProfile } from './engine/bot'
 import { MISSIONS } from './engine/missions'
@@ -351,9 +351,9 @@ function listen(w: Voyage): void {
       case 'torpShot': sound('torpSave'); break
       case 'sysCrack': sound('sysCrack'); break
       case 'sysFix': sound('sysFix'); break
+      case 'slide': sound('slide'); break
     }
   }
-  if (w.slideTicks === SLIDE.duration) sound('slide')
   // The lock's rising tone, while it builds.
   if (me && me.lock > 0 && me.lock < 1 && lockSounded && frame % Math.max(4, Math.round(16 - me.lock * 12)) === 0) sound('lockOn')
   if (me && me.lock === 0) lockSounded = 0

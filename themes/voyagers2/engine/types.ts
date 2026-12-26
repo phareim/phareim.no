@@ -269,7 +269,7 @@ export type EventType =
   | 'missile' | 'missileIn' | 'lockOn' | 'locked' | 'decoy' | 'missileMiss'
   | 'burn' | 'swap' | 'autoReady' | 'auto' | 'arrive' | 'navClear' | 'spawn'
   | 'objective' | 'land' | 'lost' | 'cue' | 'order' | 'warn' | 'scrape'
-  | 'bossPhase' | 'bossExposed' | 'overdrive' | 'streak' | 'sysCrack' | 'sysFix' | 'torpShot' | 'clutch' | 'sugar'
+  | 'bossPhase' | 'bossExposed' | 'overdrive' | 'streak' | 'sysCrack' | 'sysFix' | 'torpShot' | 'clutch' | 'sugar' | 'slide'
 
 export interface GameEvent {
   type: EventType
@@ -348,8 +348,9 @@ export interface World {
   overdriveTicks: number
   /** Ticks left in the Hot Seat bonus window after swapping seats. */
   swapBonusTicks: number
-  /** Ticks left in a Snap-Slide pivot turn. */
+  /** Ticks left in a Snap-Slide pivot turn, and cooldown ticks before the next. */
   slideTicks: number
+  slideCool: number
   /** Enemy torpedoes shot down this sortie. */
   torpSaves: number
   /** Cracked subsystem timers (0 = fine, >0 = ticks until patched). */

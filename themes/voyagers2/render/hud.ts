@@ -356,7 +356,7 @@ export function drawHud(g: G, l: Layout, w: Voyage, cam: THREE.PerspectiveCamera
     ring(g, sc, cx, cy, 7)
     ring(g, C.textLo, cx, cy, 14, 3)
     rect(g, sc, cx, cy, 1, 1)
-    text(g, 'TURRET', v.x + 26, v.y + 7, C.textDim, '#120d18')
+    if (w.crew.swapping === 0 && w.sugarTicks === 0) textC(g, 'TURRET', cx, cy - 23, C.textDim, '#120d18')
   }
 
   // Crisp hit-confirm X-tick around sight when our bolts land.
@@ -431,10 +431,12 @@ function drawBossBar(g: G, l: Layout, w: Voyage, frameNo: number): void {
   const boss = w.ships.find(s => live(s) && s.side === 'them' && (s.bossPhase > 0 || s.kind === 'vent'))
   if (!boss) return
   const v = l.view
-  const topY = l.widget ? Math.max(20, l.widget.y + l.widget.h + 2) : l.touch ? 22 : 6
-  if (topY + 24 > v.h - 40) return
   const bw = Math.min(126, v.w - 32)
   const bx = Math.round(v.x + (v.w - bw) / 2)
+  // On narrow screens (e.g. 375x667 portrait) place below top-left telemetry + pause chip so streak/OVR never collide.
+  let topY = v.w < 300 ? 28 : 6
+  if (l.widget && bx + bw > l.widget.x - 4) topY = Math.max(topY, l.widget.y + l.widget.h + 2)
+  if (topY + 24 > v.h - 40) return
   const phaseTag = boss.bossPhase > 0 ? ` ${ROMAN[boss.bossPhase] ?? ''}` : ''
   const title = boss.name + phaseTag
   textC(g, title, bx + bw / 2, topY, boss.bossState === 'exposed' ? C.gold : C.red, '#120d18')

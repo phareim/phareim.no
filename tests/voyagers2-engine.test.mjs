@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createWorld, step, makeInput, calzone, autoGoal, destroyCalzone, LAUNCH_TICKS, AUTO_TICKS, LAND_TICKS } from '../themes/voyagers2/engine/world.ts'
 import { FIRST_SHIFT, CONVOY, TAKEOUT, HANS_SHOT, DARE } from '../themes/voyagers2/engine/missions.ts'
-import { SHIPS, MISSILE, SPACE, STREAK, BOSS } from '../themes/voyagers2/engine/balance.ts'
+import { SHIPS, MISSILE, SPACE, STREAK, BOSS, SLIDE } from '../themes/voyagers2/engine/balance.ts'
 import { fly, steerTo, makeControls } from '../themes/voyagers2/engine/flight.ts'
 import { spawnShip, hurt, live, kill, wholeness } from '../themes/voyagers2/engine/ships.ts'
 import { fireGuns, stepShots } from '../themes/voyagers2/engine/guns.ts'
@@ -316,13 +316,26 @@ test('shooting down an enemy torpedo awards a Torp Save and charges Overdrive; b
   assert.equal(me.decoys, decBefore - 1, 'back seat drops manual decoy')
 })
 
-test('Hot Seat swap kill bonus and Snap-Slide pivot turn boost', () => {
+test('Hot Seat swap kill bonus and Snap-Slide pivot turn boost + cooldown', () => {
   const w = empty(15)
   const me = calzone(w)
-  // Snap-Slide: holding brake while pitching hard activates slideTicks and turns faster.
+  // Snap-Slide: holding brake while pitching hard activates slideTicks, emits 'slide', and starts SLIDE.cool cooldown.
   me.speed = SHIPS.calzone.cruise
   step(w, { ...idle, brake: true, pitch: 1 })
   assert.ok(w.slideTicks > 0, 'Snap-Slide triggered on brake + hard turn')
+  assert.ok(w.events.some(e => e.type === 'slide' && e.a === me.id), 'Snap-Slide emits slide event')
+  assert.ok(w.slideCool > SLIDE.duration, 'Snap-Slide sets cooldown')
+  // Wait for active slide to finish while still in cooldown: must not re-trigger immediately.
+  run(w, SLIDE.duration)
+  assert.equal(w.slideTicks, 0)
+  me.speed = SHIPS.calzone.cruise
+  step(w, { ...idle, brake: true, pitch: 1 })
+  assert.equal(w.slideTicks, 0, 'cooldown blocks immediate re-slide')
+  // After cooldown elapses, Snap-Slide can trigger again.
+  run(w, SLIDE.cool)
+  me.speed = SHIPS.calzone.cruise
+  step(w, { ...idle, brake: true, pitch: 1 })
+  assert.ok(w.slideTicks > 0 && w.events.some(e => e.type === 'slide'), 'Snap-Slide triggers again after cooldown')
   // Swap seats starts Hot Seat bonus window.
   step(w, { ...idle, swap: true })
   assert.ok(w.swapBonusTicks > SWAP_TICKS)
@@ -360,6 +373,18 @@ test('multi-phase boss Prince Parmesan cycles charge -> barrage -> exposed weak 
   assert.equal(p.shieldB, 100, 'weak spot hit pierces back shield')
   const hullAfter = p.armour.f + p.armour.b + p.armour.l + p.armour.r + p.core
   assert.equal(hullBefore - hullAfter, Math.round(20 * BOSS.exposedMult), 'weak spot amplifies damage 1.5x')
+  // Entering flee mid-charge clears bossState/bossTimer and never fires bossExposed while fleeing.
+  p.bossState = 'charge'
+  p.bossTimer = 5
+  p.ai.mode = 'flee'
+  let exposedWhileFleeing = false
+  for (let i = 0; i < 20; i++) {
+    step(w, idle)
+    if (w.events.some(e => e.type === 'bossExposed' && e.a === p.id)) exposedWhileFleeing = true
+  }
+  assert.equal(p.bossState, '', 'fleeing ace clears bossState')
+  assert.equal(p.bossTimer, 0, 'fleeing ace clears bossTimer')
+  assert.equal(exposedWhileFleeing, false, 'fleeing ace never fires bossExposed')
 })
 
 test('stripping turrets on OUTLET 451 speeds torpedo lock and exposes its cooling core to guns', () => {
