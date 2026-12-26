@@ -7,9 +7,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 import {
-  EMPTY, FLESH, STEM, TIP, HEART, ROOT, WINDOWS, LANCE_TIME, STUN_TIME, CANNON_DY, SPECIES,
+  EMPTY, FLESH, STEM, TIP, HEART, ROOT, ARTERY, CHITIN, SYNAPSE, REGEN,
+  WINDOWS, LANCE_TIME, LANCE_EXT_MAX, STUN_TIME, CANNON_DY, COMBO_WINDOW, MAX_COMBO, ARTERY_CALM_TIME, SPECIES,
   mulberry32, createGame, startRun, startDemo, stepGame, setField, quitRun, autopilot,
-  flood, tissue, cutValue, lowestIn, chargeNeeded, speciesFor, bodyRows, rage, danger,
+  flood, tissue, cutValue, inspectCut, lowestIn, chargeNeeded, speciesFor, bodyRows, rage, danger, comboMultiplier,
 } from '../themes/invasive/engine.ts'
 
 const DT = 1 / 60
@@ -388,6 +389,298 @@ describe('Invasive: a whole run', () => {
     assert.ok(speciesFor(6).bpm > speciesFor(1).bpm)
     assert.ok(speciesFor(11).heartHp > speciesFor(6).heartHp)
     assert.ok(speciesFor(6).charge > speciesFor(1).charge)
+  })
+})
+
+describe('Invasive: specialized anatomy & combos', () => {
+  it('rupturing or severing an ARTERY yields bonus gold, calms the heart BPM, and extends an active Lance (capped)', () => {
+    const g = still()
+    step(g, 2)
+    const calmBefore = g.beatInterval
+    put(g, 10, g.body, ARTERY, 1)
+    const direct = shoot(g, 10)
+    assert.ok(direct.some(e => e.t === 'artery' && e.ruptured), 'artery rupture event missing')
+    assert.ok(g.arteryCalm > 0 && g.arteryCalm <= ARTERY_CALM_TIME)
+    assert.ok(g.motes.some(m => m.rich), 'direct artery rupture should shed a rich gold mote')
+    // Next beat should be slower due to cardiac calm.
+    step(g, 1.5)
+    assert.ok(g.beatInterval > calmBefore * 1.1, 'arterial shock did not calm the heartbeat')
+
+    // Severing a tendril carrying an artery sprays two rich motes and pays artery bonus.
+    const g2 = still()
+    put(g2, 10, g2.body, STEM)
+    put(g2, 10, g2.body + 1, STEM)
+    put(g2, 11, g2.body + 1, STEM)
+    put(g2, 12, g2.body + 1, STEM)
+    put(g2, 12, g2.body + 2, ARTERY)
+    put(g2, 12, g2.body + 3, STEM)
+    const ev = shoot(g2, 11)
+    const sev = ev.find(e => e.t === 'sever')
+    assert.ok(sev && sev.arteriesCut === 1, 'sever did not report severed artery')
+    step(g2, 1.2)
+    assert.ok(g2.motes.filter(m => m.rich).length >= 2, 'severed artery should drop 2 rich motes')
+
+    // Burning arteries with an active Lance extends duration, capped at LANCE_EXT_MAX.
+    const g3 = still()
+    for (let y = g3.body; y < g3.body + 12; y++) put(g3, 14, y, ARTERY, 1)
+    g3.lance = LANCE_TIME
+    g3.lanceExt = 0
+    step(g3, 0.5, { move: 0, target: 14.5, fire: false })
+    assert.ok(g3.lanceExt > 0 && g3.lanceExt <= LANCE_EXT_MAX + 1e-6, `lanceExt=${g3.lanceExt} out of bounds`)
+    assert.ok(g3.lance > LANCE_TIME - 0.5, 'lance was not extended by burning arteries')
+  })
+
+  it('CHITIN resists 3 direct hits, but shatters in one surgical cut from above (and shields CORAL hearts)', () => {
+    const g = still()
+    const i = put(g, 10, g.body, CHITIN, 3)
+    const hit1 = shoot(g, 10)
+    assert.ok(hit1.some(e => e.t === 'clank' && e.kind === CHITIN && e.hpLeft === 2))
+    assert.equal(g.hp[i], 2)
+    const hit2 = shoot(g, 10)
+    assert.ok(hit2.some(e => e.t === 'clank' && e.kind === CHITIN && e.hpLeft === 1))
+    assert.equal(g.hp[i], 1)
+    shoot(g, 10)
+    assert.equal(g.kind[i], EMPTY, 'chitin should break on the 3rd hit')
+
+    // Flanking cut above chitin severs it in a single shot!
+    const g2 = still()
+    put(g2, 10, g2.body, STEM, 1)
+    put(g2, 10, g2.body + 1, STEM, 1)
+    put(g2, 11, g2.body + 1, STEM, 1)
+    put(g2, 12, g2.body + 1, STEM, 1)
+    put(g2, 12, g2.body + 2, CHITIN, 3)
+    put(g2, 12, g2.body + 3, CHITIN, 3)
+    assert.equal(inspectCut(g2, (g2.body + 1) * g2.cols + 11).chitin, 2)
+    const sev = shoot(g2, 11).find(e => e.t === 'sever')
+    assert.ok(sev && sev.chitinCut === 2, 'chitin plates were not severed by the flanking cut')
+    step(g2, 1)
+    assert.equal(g2.kind[(g2.body + 3) * g2.cols + 12], EMPTY)
+
+    // CORAL (layer 3) naturally places chitin shields below its heart.
+    assert.ok(speciesFor(3).chitin >= 0.06)
+    let chitinCount = 0
+    const l3 = createGame({ cols: 30, rows: 45, rng: mulberry32(9) })
+    l3.layer = 2
+    l3.phase = 'between'
+    l3.phaseT = 99
+    stepGame(l3, DT, IDLE)
+    assert.equal(l3.layer, 3)
+    for (let j = 0; j < l3.kind.length; j++) if (l3.kind[j] === CHITIN) chitinCount++
+    assert.ok(chitinCount >= 3, `CORAL should spawn chitin shield plates under its heart (got ${chitinCount})`)
+  })
+
+  it('SYNAPSE discharges a bio-electric arc across parallel tendrils without hurting hearts or row 0', () => {
+    const g = still()
+    // Tendril A at col 10 with a SYNAPSE at y = body + 2.
+    for (let y = g.body; y <= g.body + 4; y++) put(g, 10, y, STEM)
+    put(g, 10, g.body + 2, SYNAPSE)
+    // Parallel Tendril B at col 12 (2 cells away horizontally, across a 1-cell air gap!).
+    for (let y = g.body; y <= g.body + 8; y++) put(g, 12, y, STEM)
+    // Shoot the neck right at the synapse in col 10 (remove stems below synapse first so bolt hits synapse directly).
+    g.kind[(g.body + 3) * g.cols + 10] = EMPTY
+    g.kind[(g.body + 4) * g.cols + 10] = EMPTY
+    const ev = shoot(g, 10)
+    const arc = ev.find(e => e.t === 'synapse')
+    assert.ok(arc && arc.targets.length > 0, 'synapse did not emit bio-electric arc')
+    assert.ok(arc.targets.some(t => t.x === 12 && t.y === g.body + 2), 'synapse did not bridge across to col 12')
+    step(g, 1.2)
+    assert.equal(g.kind[(g.body + 8) * g.cols + 12], EMPTY, 'parallel tendril B should be severed by the synapse arc')
+
+    // Safety invariant: a synapse directly below a heart or near row 0 never harms heart or row 0.
+    const g2 = still()
+    const h = g2.hearts[0]
+    put(g2, h.x, h.y + 2, SYNAPSE)
+    for (let y = h.y + 3; y < g2.body; y++) g2.kind[y * g2.cols + h.x] = EMPTY
+    put(g2, 2, 1, SYNAPSE)
+    for (let y = 2; y < g2.body; y++) g2.kind[y * g2.cols + 2] = EMPTY
+    shoot(g2, h.x)
+    shoot(g2, 2)
+    assert.equal(h.hp, h.maxHp, 'synapse arc must never damage a heart')
+    assert.equal(g2.kind[2], FLESH, 'synapse arc must never destroy top row 0')
+  })
+
+  it('REGEN hydra node regrows mowed tendrils below it, but dies permanently when cut above', () => {
+    const g = still()
+    g.species = { ...g.species, regen: 0.1 }
+    put(g, 10, g.body, STEM)
+    put(g, 10, g.body + 1, STEM)
+    put(g, 10, g.body + 2, REGEN)
+    put(g, 10, g.body + 3, TIP)
+    g.tips.push({ x: 10, y: g.body + 3, run: 0, sdir: 0, len: 4, creep: false })
+    // Mow the tip below the REGEN node.
+    shoot(g, 10)
+    assert.equal(g.kind[(g.body + 3) * g.cols + 10], EMPTY)
+    // Wait a few beats: the REGEN node sprouts a fresh tip!
+    const ev = step(g, 4)
+    assert.ok(ev.some(e => e.t === 'regen'), 'REGEN node did not sprout after being mowed below')
+    assert.ok(g.tips.length > 0, 'no fresh tip sprouted from REGEN')
+
+    // Now cut ABOVE the REGEN node (flanking neck): REGEN dies and drops rich gold.
+    const g2 = still()
+    g2.species = { ...g2.species, regen: 0.1 }
+    put(g2, 10, g2.body, STEM)
+    put(g2, 10, g2.body + 1, STEM)
+    put(g2, 11, g2.body + 1, STEM)
+    put(g2, 12, g2.body + 1, STEM)
+    put(g2, 12, g2.body + 2, REGEN)
+    put(g2, 12, g2.body + 3, STEM)
+    const sev = shoot(g2, 11).find(e => e.t === 'sever')
+    assert.ok(sev && sev.regenCut === 1)
+    step(g2, 1.5)
+    assert.equal(g2.kind[(g2.body + 2) * g2.cols + 12], EMPTY)
+    assert.ok(g2.motes.some(m => m.rich), 'severed REGEN should drop a rich gold mote')
+  })
+
+  it('builds surgical combo multipliers across consecutive cuts and decays after COMBO_WINDOW', () => {
+    assert.equal(comboMultiplier(0), 1)
+    assert.equal(comboMultiplier(1), 1)
+    assert.equal(comboMultiplier(2), 1.5)
+    assert.equal(comboMultiplier(3), 2)
+    assert.equal(comboMultiplier(MAX_COMBO), 5)
+
+    const g = still()
+    // Three identical 4-cell branches hanging off separate columns.
+    for (const baseX of [6, 12, 18]) {
+      put(g, baseX - 1, g.body, STEM)
+      put(g, baseX - 1, g.body + 1, STEM)
+      put(g, baseX, g.body + 1, STEM)
+      for (let y = g.body + 1; y <= g.body + 4; y++) put(g, baseX + 1, y, STEM)
+    }
+    const s1 = shoot(g, 6).find(e => e.t === 'sever')
+    const s2 = shoot(g, 12).find(e => e.t === 'sever')
+    const ev3 = shoot(g, 18)
+    const s3 = ev3.find(e => e.t === 'sever')
+    assert.equal(s1.combo, 1)
+    assert.equal(s2.combo, 2)
+    assert.equal(s3.combo, 3)
+    assert.ok(ev3.some(e => e.t === 'combo' && e.combo === 3), 'combo milestone event at X3')
+    assert.ok(s3.score > s1.score * 1.9, `combo X3 (${s3.score}) should pay 2x base (${s1.score})`)
+    assert.equal(g.maxCombo, 3)
+    assert.equal(g.bestCut, 4)
+
+    // Letting COMBO_WINDOW pass resets combo cleanly to 0.
+    step(g, COMBO_WINDOW + 0.5)
+    assert.equal(g.combo, 0)
+
+    // Jumping over a combo milestone (2 -> 4 on a 30+ cell cut) still emits the milestone event!
+    const g2 = still()
+    g2.combo = 2
+    g2.comboTimer = COMBO_WINDOW
+    put(g2, 10, g2.body, STEM)
+    put(g2, 10, g2.body + 1, STEM)
+    put(g2, 11, g2.body + 1, STEM)
+    for (let y = g2.body + 1; y <= g2.body + 31; y++) put(g2, 12, y, STEM)
+    const bigEv = shoot(g2, 11)
+    assert.equal(g2.combo, 4)
+    assert.ok(bigEv.some(e => e.t === 'combo' && e.combo === 4), 'jumping 2 -> 4 should emit combo milestone')
+  })
+
+  it('CROWN boss heart undergoes mitosis at half HP with an Aorta bridge that heals until severed', () => {
+    const g = createGame({ cols: 36, rows: 45, rng: mulberry32(4) })
+    startRun(g)
+    g.layer = 4
+    g.phase = 'between'
+    g.phaseT = 99
+    stepGame(g, DT, IDLE) // enters layer 5 CROWN
+    assert.equal(g.layer, 5)
+    assert.equal(g.species.name, 'CROWN')
+    assert.equal(g.species.boss, true)
+    assert.equal(g.hearts.length, 1, 'CROWN starts as one Apex Heart before mitosis')
+    while (g.phase !== 'play') stepGame(g, DT, IDLE)
+    g.species = { ...g.species, heartMove: 0, grow: 0, bud: 0, heal: 0 }
+    g.events.length = 0
+
+    // Burn the Apex Heart down to half HP with the Lance -> triggers Mitosis!
+    g.lance = 99
+    let splitEvent = null
+    for (let t = 0; t < 4 && !splitEvent; t += DT) {
+      stepGame(g, DT, { move: 0, target: g.hearts[0].x + 0.5, fire: false })
+      splitEvent = g.events.find(e => e.t === 'mutate' && e.split) ?? null
+      g.events.length = 0
+    }
+    assert.ok(splitEvent, 'CROWN heart did not undergo mitosis at half HP')
+    assert.equal(g.bossSplit, true)
+    assert.equal(g.hearts.length, 2, 'mitosis should create two twin hearts')
+    assert.ok(g.hearts.every(h => h.alive && h.mutated), 'both split hearts should be alive and mutated')
+    assert.ok(Math.abs(g.hearts[0].x - g.hearts[1].x) >= 4, 'split hearts must not overlap')
+    assert.equal(flood(g, g.dist, -1), tissue(g) - g.dying.length, 'ceiling stayed connected after mitosis')
+
+    // Verify Aorta artery bridge exists and heals an injured heart every 10 beats.
+    g.lance = 0
+    g.hearts[0].hp = Math.max(2, g.hearts[0].maxHp - 4)
+    const hurtHp = g.hearts[0].hp
+    const healEvents = step(g, 12)
+    assert.ok(healEvents.some(e => e.t === 'aortaHeal'), 'Aorta bridge should heal injured split boss heart')
+    assert.ok(g.hearts[0].hp > hurtHp, 'heart HP did not increase from Aorta healing')
+
+    // Clear the Aorta bridge arteries -> healing stops!
+    for (let i = 0; i < g.kind.length; i++) if (g.kind[i] === ARTERY) g.kind[i] = FLESH
+    g.hearts[0].hp = 3
+    const noHealEvents = step(g, 12)
+    assert.ok(!noHealEvents.some(e => e.t === 'aortaHeal'), 'Aorta healed after bridge was removed')
+    assert.equal(g.hearts[0].hp, 3)
+
+    // Kill both split hearts -> layer collapses and advances to Layer 6 (MOSS Cycle 2).
+    g.lance = 99
+    const down1 = step(g, 4, { move: 0, target: g.hearts[0].x + 0.5, fire: false })
+    assert.ok(down1.some(e => e.t === 'heartDown' && !e.last))
+    assert.ok(down1.some(e => e.t === 'mutate' && !e.split), 'surviving boss heart should enrage')
+    g.lance = 99
+    const down2 = step(g, 4, { move: 0, target: g.hearts[1].x + 0.5, fire: false })
+    assert.ok(down2.some(e => e.t === 'heartDown' && e.last))
+    assert.equal(g.heartsKilled, 2)
+  })
+
+  it('CROWN edge mitosis split on narrow fields keeps twins separated and prowling without deadlocking', () => {
+    for (const cols of [16, 12]) {
+      const g = createGame({ cols, rows: 30, rng: mulberry32(7) })
+      startRun(g)
+      g.layer = 4
+      g.phase = 'between'
+      g.phaseT = 99
+      stepGame(g, DT, IDLE) // enters layer 5 CROWN
+      while (g.phase !== 'play') stepGame(g, DT, IDLE)
+      g.species = { ...g.species, grow: 0, bud: 0, heal: 0, heartMove: 2 }
+      // Move the single Apex Heart flush to the left edge before mitosis.
+      const h = g.hearts[0]
+      for (let y = 0; y < g.body; y++) for (let x = 0; x < g.cols; x++) g.kind[y * g.cols + x] = FLESH
+      h.x = 2
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        g.kind[(h.y + dy) * g.cols + (h.x + dx)] = HEART
+      }
+      g.lance = 99
+      let split = false
+      for (let t = 0; t < 4 && !split; t += DT) {
+        stepGame(g, DT, { move: 0, target: h.x + 0.5, fire: false })
+        if (g.events.some(e => e.t === 'mutate' && e.split)) split = true
+        g.events.length = 0
+      }
+      assert.ok(split, `cols=${cols}: edge mitosis did not trigger`)
+      assert.equal(g.hearts.length, 2)
+      const [h0, h1] = g.hearts
+      assert.ok(Math.abs(h0.x - h1.x) >= (cols >= 14 ? 6 : 4), `cols=${cols}: twins too close (${h0.x}, ${h1.x})`)
+      // Let several beats pass: at least one twin must actually prowl (no flip-flop deadlock).
+      g.lance = 0
+      g.arteryCalm = 0
+      const startPos = `${h0.x},${h1.x}`
+      step(g, 8)
+      assert.notEqual(`${h0.x},${h1.x}`, startPos, `cols=${cols}: split twins deadlocked at ${startPos}`)
+    }
+  })
+
+  it('drifts swaying spores within bounds and signals lanceReady near full charge', () => {
+    const g = still()
+    g.spores.push({ x: 15, y: g.body + 4, vx: 0, sway: 2.0, phase: 0, age: 0 })
+    const startX = g.spores[0].x
+    step(g, 0.35)
+    assert.notEqual(g.spores[0].x, startX, 'swaying spore should drift horizontally')
+    assert.ok(g.spores[0].x >= 0.5 && g.spores[0].x <= g.cols - 0.5)
+
+    const need = chargeNeeded(g)
+    g.charge = Math.ceil(need * 0.8) - 1
+    g.motes.push({ x: g.cannon.x, y: g.rows + CANNON_DY - 0.5, vx: 0, vy: 1 })
+    const ev = step(g, 0.2)
+    assert.ok(ev.some(e => e.t === 'lanceReady'), 'lanceReady alert should fire at 80% charge')
   })
 })
 

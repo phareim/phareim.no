@@ -3,12 +3,14 @@
  * grid is `CELL` logical pixels, and every cell of the sky is a four-pixel
  * invader with two frames, so the whole ceiling marches in place on the beat.
  *
- * Nothing here knows the rules: Game.vue reads the engine's state and asks
- * these painters for canvases.
+ * Five distinct species ecologies evolve the night sky, ridges, and vascular
+ * anatomy (pulsing arteries, cracked chitin plates, electric synapses, hydra
+ * regen nodes, and crowned mutated boss hearts). Nothing here knows the rules:
+ * Game.vue reads the engine's state and asks these painters for canvases.
  */
 import { makeCanvas } from '../base/pixel/stage'
 import { mix } from '../base/pixel/sprites'
-import { DUSK, hash2, paintRidge, paintSky, rect } from '../base/pixel/scenery'
+import { DUSK, disc, ditherGradient, hash2, paintRidge, rect } from '../base/pixel/scenery'
 
 type G = CanvasRenderingContext2D
 type Canvas = HTMLCanvasElement
@@ -20,17 +22,76 @@ export const INK = '#0b0616'
 export const CYAN = '#2ff3ff'
 export const GOLD = '#ffd23f'
 export const WHITE = '#fff4ff'
+export const CRIMSON = '#ff3b5c'
+export const LIME = '#b6ff4a'
 
-/** A species' colours: dark, body, bright, and the light it throws. */
-export interface Look { dark: string; mid: string; hi: string; glow: string }
+/** A species' organic & atmospheric ecology palette. */
+export interface Look {
+  dark: string
+  mid: string
+  hi: string
+  glow: string
+  vein: string
+  veinHi: string
+  chitin: string
+  chitinHi: string
+  synapse: string
+  regen: string
+  skyStops: readonly string[]
+  ridgeFar: string
+  ridgeFarRim: string
+  ridge: string
+  ridgeRim: string
+  feature: 'pollen' | 'storm' | 'embers' | 'aurora' | 'eclipse'
+}
 
-/** One look per species, in the engine's order (MOSS, VINE, CORAL, MYCEL, CROWN). */
+/** One ecology per species, in the engine's order (MOSS, VINE, CORAL, MYCEL, CROWN). */
 export const LOOKS: readonly Look[] = [
-  { dark: '#b01874', mid: '#ff2fa0', hi: '#ff8ae0', glow: '#ff2fa0' },
-  { dark: '#54259e', mid: '#9a4ff0', hi: '#cfc6ff', glow: '#9a4ff0' },
-  { dark: '#9e1638', mid: '#ff8a3d', hi: '#fff1b0', glow: '#ff8a3d' },
-  { dark: '#1f7a6e', mid: '#3fd8b0', hi: '#b6ff4a', glow: '#3fd8b0' },
-  { dark: '#c4861c', mid: '#ffd23f', hi: '#fff4ff', glow: '#ffd23f' },
+  {
+    dark: '#b01874', mid: '#ff2fa0', hi: '#ff8ae0', glow: '#ff2fa0',
+    vein: '#ff3b5c', veinHi: '#ffd23f',
+    chitin: '#8f86b8', chitinHi: '#f2e9ff',
+    synapse: '#2ff3ff', regen: '#b6ff4a',
+    skyStops: [DUSK.sky0, DUSK.sky1, DUSK.sky2, DUSK.sky3, DUSK.sky4, DUSK.sky5, DUSK.sky6],
+    ridgeFar: DUSK.ridgeFar, ridgeFarRim: DUSK.ridgeFarRim, ridge: DUSK.ridge, ridgeRim: DUSK.ridgeRim,
+    feature: 'pollen',
+  },
+  {
+    dark: '#54259e', mid: '#9a4ff0', hi: '#cfc6ff', glow: '#9a4ff0',
+    vein: '#ff3fae', veinHi: '#7ce4ff',
+    chitin: '#7e86c8', chitinHi: '#e8f4ff',
+    synapse: '#2ff3ff', regen: '#b6ff4a',
+    skyStops: ['#080516', '#100a2a', '#1b1144', '#2a1a62', '#442684', '#6834a6'],
+    ridgeFar: '#221854', ridgeFarRim: '#7060d0', ridge: '#150e38', ridgeRim: '#9a4ff0',
+    feature: 'storm',
+  },
+  {
+    dark: '#9e1638', mid: '#ff8a3d', hi: '#fff1b0', glow: '#ff8a3d',
+    vein: '#ff2fa0', veinHi: '#ffd23f',
+    chitin: '#9888b8', chitinHi: '#fff4ff',
+    synapse: '#3ff0ff', regen: '#b6ff4a',
+    skyStops: ['#0c0514', '#1d0a20', '#38122c', '#5e1b36', '#8c2b3c', '#bd4a3d'],
+    ridgeFar: '#3d1634', ridgeFarRim: '#b84a54', ridge: '#240d24', ridgeRim: '#ff8a3d',
+    feature: 'embers',
+  },
+  {
+    dark: '#1f7a6e', mid: '#3fd8b0', hi: '#b6ff4a', glow: '#3fd8b0',
+    vein: '#ffb13f', veinHi: '#fff4ff',
+    chitin: '#6b94ad', chitinHi: '#d9f8ff',
+    synapse: '#2ff3ff', regen: '#b6ff4a',
+    skyStops: ['#060b16', '#0a1626', '#10263a', '#163d4f', '#1c5664', '#267278'],
+    ridgeFar: '#122f46', ridgeFarRim: '#3fd8b0', ridge: '#0c1f32', ridgeRim: '#7ce4ff',
+    feature: 'aurora',
+  },
+  {
+    dark: '#c4861c', mid: '#ffd23f', hi: '#fff4ff', glow: '#ffd23f',
+    vein: '#ff3b5c', veinHi: '#fff4ff',
+    chitin: '#7a5496', chitinHi: '#ffd23f',
+    synapse: '#2ff3ff', regen: '#b6ff4a',
+    skyStops: ['#070410', '#18071a', '#340d24', '#5c142e', '#8c2238', '#bf4536'],
+    ridgeFar: '#301028', ridgeFarRim: '#e07a40', ridge: '#1c0a1e', ridgeRim: '#ffd23f',
+    feature: 'eclipse',
+  },
 ]
 
 export function lookFor(layer: number): Look {
@@ -46,28 +107,62 @@ const FRAMES: readonly (readonly string[])[] = [
 ]
 /** A hardened stem: a solid block with a rim. */
 const BARK: readonly string[] = ['XXXX', 'XooX', 'XooX', 'XXXX']
+/** Pulsing vascular artery: thick conduit that swells on the beat. */
+const ARTERY_FRAMES: readonly (readonly string[])[] = [
+  ['XooX', 'XooX', 'XooX', 'XooX'],
+  ['XooX', 'oooo', 'oooo', 'XooX'],
+]
+/** 3-HP chitin armor plates: intact (2), cracked (1), fractured (0). */
+const CHITIN_FRAMES: readonly (readonly string[])[] = [
+  ['X..X', '.oo.', 'X..X', '.XX.'],
+  ['XXXX', 'X.oX', 'Xo.X', 'XXXX'],
+  ['XXXX', 'XooX', 'XooX', 'XXXX'],
+]
+/** Electric nerve ganglion: oscillating star relay. */
+const SYNAPSE_FRAMES: readonly (readonly string[])[] = [
+  ['o..o', '.XX.', '.XX.', 'o..o'],
+  ['.oo.', 'oXXo', 'oXXo', '.oo.'],
+]
+/** Regenerative hydra bud: twin sprouting tendrils. */
+const REGEN_FRAMES: readonly (readonly string[])[] = [
+  ['X..X', '.oo.', 'XooX', '.XX.'],
+  ['.XX.', 'XooX', '.oo.', 'X..X'],
+]
 
-function glyph(rows: readonly string[], body: string, eye: string): Canvas {
+function glyph(rows: readonly string[], body: string, eye: string, rim?: string): Canvas {
   const c = makeCanvas(CELL, CELL)
   const g = c.getContext('2d')!
   for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) {
     const ch = rows[y]![x]
     if (ch === '.') continue
-    g.fillStyle = ch === 'o' ? eye : body
+    if (rim && y === 0 && ch === 'X') g.fillStyle = rim
+    else g.fillStyle = ch === 'o' ? eye : body
     g.fillRect(x, y, 1, 1)
   }
   return c
 }
 
 /** What a cell is drawn as. */
-export const PART = { Flesh: 0, Stem: 1, Tip: 2, Bark: 3, Root: 4, Dying: 5 } as const
+export const PART = {
+  Flesh: 0,
+  Stem: 1,
+  Tip: 2,
+  Bark: 3,
+  Root: 4,
+  Dying: 5,
+  Artery: 6,
+  Chitin: 7,
+  Synapse: 8,
+  Regen: 9,
+} as const
 export type Part = typeof PART[keyof typeof PART]
 
 const cellCache = new Map<string, Canvas>()
 
 /**
  * A cell's sprite. `level` 0–2 is how lit it is (the pulse from the heart
- * passes through as a wave of level 2); `frame` 0/1 is the march.
+ * passes through as a wave of level 2; for Chitin, `level` 0–2 is remaining
+ * integrity 1..3 HP); `frame` 0/1 is the march.
  */
 export function cellSprite(look: Look, part: Part, frame: number, level: number): Canvas {
   const key = `${look.mid}|${part}|${frame}|${level}`
@@ -75,6 +170,7 @@ export function cellSprite(look: Look, part: Part, frame: number, level: number)
   if (c) return c
   let body: string
   let eye = INK
+  let rim: string | undefined
   let rows = FRAMES[frame & 1]!
   switch (part) {
     case PART.Flesh:
@@ -95,32 +191,63 @@ export function cellSprite(look: Look, part: Part, frame: number, level: number)
       eye = mix(look.dark, INK, 0.4)
       break
     case PART.Root:
-      body = level === 0 ? '#9e1638' : '#ff3b5c'
+      body = level === 0 ? '#9e1638' : CRIMSON
       eye = level === 2 ? WHITE : INK
       break
+    case PART.Artery:
+      rows = ARTERY_FRAMES[level === 2 ? 1 : (frame & 1)]!
+      body = level === 2 ? look.veinHi : look.vein
+      eye = level === 2 ? WHITE : level === 1 ? look.veinHi : mix(look.vein, GOLD, 0.55)
+      break
+    case PART.Chitin: {
+      const idx = Math.max(0, Math.min(2, level))
+      rows = CHITIN_FRAMES[idx]!
+      body = idx === 2 ? look.chitin : idx === 1 ? mix(look.chitin, look.chitinHi, 0.35) : CRIMSON
+      eye = idx === 2 ? mix(look.chitin, INK, 0.6) : idx === 1 ? WHITE : GOLD
+      rim = idx === 2 ? look.chitinHi : WHITE
+      break
+    }
+    case PART.Synapse:
+      rows = SYNAPSE_FRAMES[frame & 1]!
+      body = level === 2 ? WHITE : look.synapse
+      eye = level === 2 ? GOLD : level === 1 ? WHITE : look.hi
+      break
+    case PART.Regen:
+      rows = REGEN_FRAMES[frame & 1]!
+      body = level === 2 ? WHITE : look.regen
+      eye = level === 2 ? GOLD : '#1f7a6e'
+      break
     default:
-      body = level ? WHITE : '#8f86b8'
-      eye = level ? '#8f86b8' : INK
+      // Severed dying fuse: incandescent white-hot to electric cyan-gold ember.
+      body = level === 2 ? WHITE : level === 1 ? GOLD : '#8f86b8'
+      eye = level === 2 ? CYAN : level === 1 ? WHITE : INK
   }
-  c = glyph(rows, body, eye)
+  c = glyph(rows, body, eye, rim)
   cellCache.set(key, c)
   return c
 }
 
-/** A pod: a swelling one pixel larger than its cell all round. */
-export function podSprite(look: Look, swell: boolean): Canvas {
-  const key = `pod|${look.mid}|${swell}`
+/**
+ * A pod: a swelling one pixel larger than its cell all round.
+ * `stage`: 0 = calm, 1 = pulsing on beat, 2 = swollen and about to launch a spore.
+ */
+export function podSprite(look: Look, stage: boolean | 0 | 1 | 2): Canvas {
+  const s = typeof stage === 'boolean' ? (stage ? 1 : 0) : stage
+  const key = `pod|${look.mid}|${s}`
   let c = cellCache.get(key)
   if (c) return c
-  const rows = swell
-    ? ['.XXXX.', 'XhhXXX', 'XhXXXX', 'XXXXXd', 'XXXXdd', '.XXdd.']
+  const rows = s > 0
+    ? ['.XXXX.', 'XhhXXX', 'XhccXX', 'XXccXd', 'XXXXdd', '.XXdd.']
     : ['......', '.XXXX.', '.XhXX.', '.XXXd.', '.XXdd.', '......']
   c = makeCanvas(6, 6)
   const g = c.getContext('2d')!
   for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) {
     const ch = rows[y]![x]
     if (ch === '.') continue
-    g.fillStyle = ch === 'h' ? WHITE : ch === 'd' ? '#c4861c' : GOLD
+    if (ch === 'h') g.fillStyle = WHITE
+    else if (ch === 'c') g.fillStyle = s === 2 ? CRIMSON : GOLD
+    else if (ch === 'd') g.fillStyle = s === 2 ? '#9e1638' : '#c4861c'
+    else g.fillStyle = s === 2 ? '#ff8a3d' : GOLD
     g.fillRect(x, y, 1, 1)
   }
   cellCache.set(key, c)
@@ -142,6 +269,21 @@ const HEART_ROWS: readonly string[] = [
   'XX...XX...XX',
   '............',
 ]
+/** Crowned mutated apex heart: horned silhouette with blazing crest. */
+const MUTATED_HEART_ROWS: readonly string[] = [
+  'X.XX.XX.XX.X',
+  '.XX.XXXX.XX.',
+  '..XXXXXXXX..',
+  '.XXXXXXXXXX.',
+  'XXXooXXooXXX',
+  'XXXooXXooXXX',
+  'XXXXXXXXXXXX',
+  '.XXXXXXXXXX.',
+  'X.XX.XX.XX.X',
+  '.XX..XX..XX.',
+  'XX...XX...XX',
+  '............',
+]
 /** Cracks that open as it is hurt (1 and 2 = how far gone). */
 const HEART_CRACKS: readonly string[] = [
   '............',
@@ -159,21 +301,23 @@ const HEART_CRACKS: readonly string[] = [
 ]
 
 /** `hurt` 0–2, `beat` true on the thump (it swells), `flash` true when the lance is on it. */
-export function heartSprite(look: Look, hurt: number, beat: boolean, flash: boolean): Canvas {
-  const key = `heart|${look.mid}|${hurt}|${beat}|${flash}`
+export function heartSprite(look: Look, hurt: number, beat: boolean, flash: boolean, mutated = false): Canvas {
+  const key = `heart|${look.mid}|${hurt}|${beat}|${flash}|${mutated ? 1 : 0}`
   let c = cellCache.get(key)
   if (c) return c
   const n = 12
   const base = makeCanvas(n, n)
   const g = base.getContext('2d')!
-  const body = flash ? WHITE : beat ? look.hi : look.mid
+  const rows = mutated ? MUTATED_HEART_ROWS : HEART_ROWS
+  const body = flash ? WHITE : beat ? (mutated ? WHITE : look.hi) : (mutated ? GOLD : look.mid)
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const ch = HEART_ROWS[y]![x]
+    const ch = rows[y]![x]
     if (ch === '.') { g.fillStyle = INK; g.fillRect(x, y, 1, 1); continue }
     const crack = Number(HEART_CRACKS[y]![x]) || 0
     let col = body
-    if (ch === 'o') col = flash ? '#ff3b5c' : INK
-    else if (crack && crack <= hurt) col = INK
+    if (ch === 'o') col = flash ? CRIMSON : mutated ? (beat ? WHITE : CRIMSON) : INK
+    else if (crack && crack <= hurt) col = mutated ? CRIMSON : INK
+    else if (mutated && y <= 1 && !flash) col = beat ? WHITE : CRIMSON
     else if (y > 7 && !flash) col = look.dark
     g.fillStyle = col
     g.fillRect(x, y, 1, 1)
@@ -196,13 +340,17 @@ const CANNON_ROWS: readonly string[] = [
 const CANNON_PAL: Record<string, string> = { w: WHITE, c: CYAN, C: '#1a9fc4', k: INK, K: '#5a5285' }
 
 const cannonCache = new Map<string, Canvas>()
-/** `mode`: the plain cannon, lit gold with the lance, or grey while snared. */
-export function cannonSprite(mode: 'plain' | 'lance' | 'snared'): Canvas {
+/** `mode`: plain, charging (>80% gold tip), lit gold with the lance, or grey while snared. */
+export function cannonSprite(mode: 'plain' | 'ready' | 'lance' | 'snared'): Canvas {
   let c = cannonCache.get(mode)
   if (c) return c
   const pal = mode === 'lance'
     ? { ...CANNON_PAL, c: GOLD, C: '#c4861c' }
-    : mode === 'snared' ? { ...CANNON_PAL, c: '#8f86b8', C: '#5a5285', w: '#8f86b8' } : CANNON_PAL
+    : mode === 'ready'
+      ? { ...CANNON_PAL, w: GOLD, c: '#7ce4ff', C: '#1a9fc4' }
+      : mode === 'snared'
+        ? { ...CANNON_PAL, c: '#8f86b8', C: '#5a5285', w: '#8f86b8' }
+        : CANNON_PAL
   c = makeCanvas(11, 7)
   const g = c.getContext('2d')!
   for (let y = 0; y < 7; y++) for (let x = 0; x < 11; x++) {
@@ -241,7 +389,7 @@ export function paintHouse(g: G, x: number, roofY: number, lights: number, salt:
   rect(g, wall, x + 1, roofY + 4, 18, HOUSE_H - 4)
   rect(g, wallL, x + 1, roofY + 4, 18, 1)
   // A chimney on some.
-  if (hash2(salt, 3, 71) > 0.4) rect(g, roof, x + 14, roofY - 2, 2, 3)
+  if (hasChimney(salt)) rect(g, roof, x + 14, roofY - 2, 2, 3)
   rect(g, dark ? INK : DUSK.wallD, x + 9, roofY + 8, 2, 4) // door
   for (let i = 0; i < WINDOW_X.length; i++) {
     const lit = i >= WINDOW_X.length - lights
@@ -251,23 +399,50 @@ export function paintHouse(g: G, x: number, roofY: number, lights: number, salt:
   }
 }
 
+export function hasChimney(salt: number): boolean {
+  return hash2(salt, 3, 71) > 0.4
+}
+
+/** Tiny streetlight standing on the sidewalk between houses. */
+export function paintStreetLamp(g: G, x: number, groundY: number, lit: boolean) {
+  rect(g, '#271f50', x, groundY - 7, 1, 7)
+  rect(g, lit ? GOLD : '#3a2f70', x - 1, groundY - 8, 3, 1)
+  if (lit) rect(g, WHITE, x, groundY - 8, 1, 1)
+}
+
 /**
- * The still backdrop: a night sky with dusk low on the horizon, two ridges,
- * the street, and the earth under it (the strip a finger rests on).
+ * The ecology-tinted backdrop: a night sky tailored to the active species,
+ * optional eclipse corona, two mountain ridges, the street, and the earth
+ * strip below (where a touch finger rests).
  */
-export function paintBackdrop(vw: number, vh: number, groundY: number): Canvas {
+export function paintBackdrop(vw: number, vh: number, groundY: number, layer = 1): Canvas {
+  const look = lookFor(layer)
   const c = makeCanvas(vw, vh)
   const g = c.getContext('2d')!
   const horizon = groundY - 4
-  paintSky(g, vw, horizon, true)
+  ditherGradient(g, 0, 0, vw, horizon, [...look.skyStops])
   // Fixed stars; the ceiling hides most of them until a layer falls.
-  for (let i = 0; i < (vw * horizon) / 220; i++) {
-    const x = Math.floor(hash2(i, 1, 41) * vw)
-    const y = Math.floor(Math.pow(hash2(i, 2, 41), 1.4) * horizon * 0.8)
-    rect(g, hash2(i, 3, 41) > 0.7 ? DUSK.starHi : '#6a5fa0', x, y)
+  for (let i = 0; i < (vw * horizon) / 200; i++) {
+    const x = Math.floor(hash2(i, 1, 41 + (layer % 5)) * vw)
+    const y = Math.floor(Math.pow(hash2(i, 2, 41 + (layer % 5)), 1.4) * horizon * 0.82)
+    rect(g, hash2(i, 3, 41) > 0.72 ? DUSK.starHi : '#6a5fa0', x, y)
   }
-  paintRidge(g, vw, horizon - 6, 22, groundY, DUSK.ridgeFar, DUSK.ridgeFarRim, 4, 0.6)
-  paintRidge(g, vw, horizon + 2, 12, groundY, DUSK.ridge, DUSK.ridgeRim, 9, 0.3)
+  // CROWN ecology: eclipsed crimson-gold sun peeking above the far ridge!
+  if (look.feature === 'eclipse') {
+    const sx = Math.round(vw * 0.5)
+    const sy = Math.max(18, horizon - 18)
+    const r = Math.max(11, Math.min(20, Math.round(vw * 0.085)))
+    disc(g, GOLD, sx, sy, r + 2)
+    disc(g, '#ff8a3d', sx, sy, r + 1)
+    disc(g, '#160618', sx, sy, r - 1)
+    // Crisp retro scan bands slicing the lower corona.
+    for (let by = sy + 2; by <= sy + r + 2; by += 3) {
+      rect(g, look.skyStops[look.skyStops.length - 2]!, sx - r - 3, by, (r + 3) * 2, 1)
+    }
+  }
+  const sharp = look.feature === 'storm' ? 0.95 : look.feature === 'embers' ? 0.75 : 0.55
+  paintRidge(g, vw, horizon - 6, 22, groundY, look.ridgeFar, look.ridgeFarRim, 4 + (layer % 5) * 3, sharp)
+  paintRidge(g, vw, horizon + 2, 12, groundY, look.ridge, look.ridgeRim, 9 + (layer % 5) * 3, sharp * 0.55)
   // The street and the earth below.
   rect(g, '#2a1f4a', 0, groundY, vw, 1)
   rect(g, '#1c1030', 0, groundY + 1, vw, 2)
