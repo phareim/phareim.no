@@ -482,107 +482,187 @@ function drawScreen(g: G, art: string | undefined, x: number, y: number, t: numb
       return
     }
     case 'voyagers2': {
-      // Space Voyagers II: stars streaming past, the Calzone bobbing, a slice-shaped mascot fighter, a bolt between.
+      // Space Voyagers II: overdrive star streaks, the Calzone bobbing with thruster surge, twin bolts at a Franchise slice ship.
       f('#141a33', 0, 0, W, H)
-      for (let i = 0; i < 6; i++) f(i % 2 ? '#8f9fca' : '#4a5a8c', W - 1 - (Math.floor(t * 12 + i * 4.1) % W), (i * 5 + 1) % H)
+      const surge = Math.floor(t * 0.7 + seed) % 3 === 0
+      const speed = surge ? 18 : 11
+      for (let i = 0; i < 6; i++) {
+        const sx = W - 1 - (Math.floor(t * speed + i * 4.1) % W)
+        const sy = (i * 5 + 1) % H
+        f(surge && i % 2 === 0 ? '#2ff3ff' : i % 2 ? '#8f9fca' : '#4a5a8c', sx, sy, surge && i % 3 === 0 ? 2 : 1, 1)
+      }
       const cy = 4 + Math.round(Math.sin(t * 2 + seed) * 1)
-      f('#ff8a3d', 0, cy); f('#cc3a36', 1, cy - 1); f('#cc3a36', 1, cy + 1)
+      f('#cc3a36', 1, cy - 1); f('#cc3a36', 1, cy + 1)
       f('#fff6e0', 1, cy, 4, 1); f('#9fc4dc', 3, cy - 1); f('#cc3a36', 5, cy)
+      if (surge) {
+        f('#2ff3ff', 0, cy - 1); f('#fff4ff', 0, cy); f('#2ff3ff', 0, cy + 1)
+      } else {
+        f('#ff8a3d', 0, cy)
+      }
       const ry = 2 + Math.round(Math.sin(t * 2.6 + seed + 1) * 1)
       f('#f2ca52', 8, ry, 2, 1); f('#f2ca52', 8, ry + 1); f('#784a30', 7, ry - 1); f('#784a30', 10, ry - 1)
-      if (Math.floor(t * 5) % 2 === 0) f('#ffe27a', 6 + (Math.floor(t * 10) % 2), cy)
+      if (Math.floor(t * 4 + seed) % 4 === 0) f('#ff2fa0', 8, ry)
+      if (Math.floor(t * 5) % 2 === 0) {
+        const bx = 6 + (Math.floor(t * 10) % 2)
+        f('#ffe27a', bx, cy); f('#2ff3ff', bx - 1, cy - 1)
+      }
       return
     }
     case 'breakout': {
+      // Space Paddle: Solar Monolith core flanked by chain bricks, curved plasma ball & Kinetic Parry flash on the cyan paddle.
       f('#0b0616', 0, 0, W, H)
+      const fever = Math.floor(t * 0.6 + seed) % 4 === 0
       const cols = ['#ff3b5c', '#ff8a3d', '#ffd23f']
-      for (let row = 0; row < 3; row++) for (let i = 0; i < 3; i++) if ((i + row + Math.floor(t / 3)) % 5 !== 0) f(cols[row]!, i * 3 + (row % 2), row, 2, 1)
+      for (let row = 0; row < 3; row++) for (let i = 0; i < 3; i++) {
+        const bx = i * 3 + (row % 2)
+        if (row < 2 && bx >= 3 && bx <= 5) continue
+        if ((i + row + Math.floor(t / 2.5)) % 5 !== 0) f(row === 1 && i === 2 && fever ? '#2ff3ff' : cols[row]!, bx, row, 2, 1)
+      }
+      // Solar Monolith boss anomaly pulsing at top center.
+      const pulse = Math.floor(t * 3 + seed) % 2
+      f('#ff8a3d', 4, 0, 2, 2); f(pulse ? '#fff4ff' : '#ffd23f', 4 + pulse, 0)
       const ballX = Math.round(tri(t * 7 + seed * 3, 9))
-      const ballY = 3 + Math.round(tri(t * 5, 3))
-      f('#fff4ff', ballX, ballY)
-      f('#2ff3ff', Math.max(0, Math.min(W - 3, ballX - 1)), 7, 3, 1)
+      const ballY = 2 + Math.round(tri(t * 5.2, 4))
+      const parry = ballY === 6
+      const px = Math.max(0, Math.min(W - 3, ballX - 1))
+      if (parry) f('#fff4ff', px - 1, 6, 5, 1)
+      f(fever ? '#2ff3ff' : '#ff8a3d', Math.max(0, ballX - 1), Math.max(2, ballY - 1))
+      f(fever || parry ? '#2ff3ff' : '#fff4ff', ballX, ballY)
+      f(parry ? '#fff4ff' : '#2ff3ff', px, 7, 3, 1)
       return
     }
     case 'rtype': {
+      // G-Type: scrolling cavern walls, tactical Force Pod detaching/docking, 3-tier Wave Cannon beam & biomechanical boss core.
       f('#050818', 0, 0, W, H)
-      for (let i = 0; i < 4; i++) f('#5a5285', W - 1 - (Math.floor(t * 10 + i * 4.7) % W), (i * 5 + 1) % H)
+      const scroll = Math.floor(t * 6 + seed * 3)
+      for (let i = 0; i < W; i++) {
+        if ((i + scroll) % 3 !== 0) f('#1c2a44', i, 0)
+        if ((i + scroll + 1) % 4 !== 0) f('#1c2a44', i, 7)
+      }
+      for (let i = 0; i < 3; i++) f('#5a5285', W - 1 - (Math.floor(t * 10 + i * 4.7) % W), 1 + ((i * 3 + 1) % 5))
       const sy = 3 + Math.round(Math.sin(t * 1.7 + seed))
-      f('#8f86b8', 1, sy, 3, 2); f('#2ff3ff', 4, sy, 1, 1); f('#cfc6ff', 2, sy - 1, 1, 1)
-      if (Math.floor(t * 3) % 2 === 0) f('#2ff3ff', 5, sy, 5, 1)
-      f('#ff2fa0', 7 + (Math.floor(t * 2) % 2), 1, 2, 2)
+      f('#8f86b8', 0, sy, 3, 2); f('#2ff3ff', 3, sy); f('#cfc6ff', 1, sy - 1)
+      const phase = Math.floor(t * 2.5 + seed) % 4
+      if (phase === 1) f('#ffd23f', 3, sy)
+      if (phase === 2) { f('#2ff3ff', 4, sy, 6, 1); f('#fff4ff', 5, sy, 4, 1) }
+      const podX = 4 + Math.floor(tri(t * 1.6 + seed, 3))
+      f('#ff8a3d', podX, sy, 2, 1); f(phase === 2 ? '#fff4ff' : '#ffd23f', podX, sy)
+      const bossY = 2 + (Math.floor(t * 1.3 + seed) % 3)
+      f('#b01874', 8, bossY, 2, 3); f(phase === 2 ? '#fff4ff' : '#ff2fa0', 8, bossY + 1)
       return
     }
     case 'invaders': {
+      // Space Invaders: sweeping Mystery Saucer, Shielded Crab buckler, marching formation, scorched bunkers & fever shot.
       f('#030a06', 0, 0, W, H)
+      const ufo = Math.floor(t * 4 + seed * 3) % 16
+      if (ufo < W) { f('#ff2fa0', ufo, 0, 2, 1); f('#ffd23f', ufo, 0) }
       const off = Math.floor(t * 2 + seed) % 2
       const legs = Math.floor(t * 2 + seed) % 2
       for (let row = 0; row < 2; row++) for (let i = 0; i < 2; i++) {
         const ix = 1 + i * 4 + off
-        const iy = row * 3
+        const iy = 1 + row * 2
         const col = row ? '#b6ff4a' : '#fff4ff'
         f(col, ix, iy, 3, 1)
         if (legs) { f(col, ix, iy + 1); f(col, ix + 2, iy + 1) } else f(col, ix + 1, iy + 1)
+        if (row === 0 && i === 0) f('#2ff3ff', ix, iy + 1, 3, 1)
       }
+      f('#3fa86e', 1, 5, 2, 1); f('#3fa86e', 7, 5, 2, 1)
       const cx = Math.round(tri(t * 3 + seed, 7))
       f('#b6ff4a', cx + 1, 6); f('#b6ff4a', cx, 7, 3, 1)
-      if (Math.floor(t * 5) % 3 === 0) f('#fff4ff', cx + 1, 4)
+      const shotPhase = Math.floor(t * 6 + seed) % 4
+      if (shotPhase < 2) f(shotPhase === 0 ? '#2ff3ff' : '#fff4ff', cx + 1, 4 - shotPhase, 1, 2)
       return
     }
     case 'invasive': {
-      // A ceiling that beats, two tendrils reaching for the lit windows, the cannon under them.
+      // Invasive: beating organic ceiling with a mitosis Heart, glowing organ nodes, falling gold motes & full Plasma Lance beam.
       f('#0b0616', 0, 0, W, H)
-      const beat = Math.floor(t * 2 + seed) % 2
+      const beat = Math.floor(t * 2.2 + seed) % 2
+      const lance = Math.floor(t * 1.1 + seed) % 4 === 0
       f(beat ? '#ff2fa0' : '#b01874', 0, 0, W, 2)
-      f('#fff4ff', 4, 0, 2, 1)
+      f(lance ? '#fff4ff' : '#ff3b5c', 4, 0, 2, 2); f('#fff4ff', 4 + beat, 0)
       const a = 1 + Math.floor(tri(t * 1.3 + seed, 4))
       const b = 1 + Math.floor(tri(t * 0.9 + seed + 2, 4))
-      f('#ff2fa0', 2, 2, 1, a); f('#ff8ae0', 2, 1 + a)
-      f('#ff2fa0', 7, 2, 1, b); f('#ff8ae0', 7, 1 + b)
+      f('#ff2fa0', 2, 2, 1, a); f('#b6ff4a', 2, Math.min(5, 1 + a))
+      f('#ff2fa0', 7, 2, 1, b); f('#ffd23f', 7, Math.min(5, 1 + b))
       f('#ffd23f', 1, 7); f('#ffd23f', 4, 7); f('#ffd23f', 8, 7)
-      const cx = Math.round(tri(t * 3 + seed, 8))
+      const cx = lance ? 4 : Math.round(tri(t * 3 + seed, 8))
       f('#2ff3ff', cx, 6, 2, 1)
-      if (beat) f('#2ff3ff', cx, 3, 1, 2)
+      if (lance) {
+        f('#2ff3ff', cx, 1, 2, 5); f('#fff4ff', cx, 2, 1, 4)
+        f('#ffd23f', 2, 4 + beat); f('#ffd23f', 7, 3 + beat)
+      } else if (beat) {
+        f('#2ff3ff', cx, 3, 1, 2)
+      }
       return
     }
     case 'starfox': {
-      f('#1a3a9a', 0, 0, W, 4)
-      f('#3f68d0', 0, 3, W, 1)
+      // Star Fox: scrolling terrain horizon, expanding gold Warp Ring, Arwing banking & barrel-roll parry glint with twin bolts.
+      f('#1a3a9a', 0, 0, W, 4); f('#3f68d0', 0, 3, W, 1)
       f('#123a2a', 0, 4, W, 4)
       for (let i = 0; i < 2; i++) f('#3fd8b0', 0, 4 + Math.floor((t * 6 + i * 2) % 4), W, 1)
+      const ring = Math.floor(t * 2.2 + seed) % 3
+      const rx = 3 + (ring === 0 ? 1 : 0)
+      const rw = ring === 0 ? 3 : 4
+      f('#ffd23f', rx, 1, rw, 1); f('#ffd23f', rx, 3, rw, 1)
+      f('#ffd23f', rx, 2); f('#ffd23f', rx + rw - 1, 2)
+      if (ring === 2) f('#fff4ff', rx + 1, 1, 2, 1)
       const ax = 3 + Math.round(Math.sin(t * 1.5 + seed) * 2)
-      f('#fff4ff', ax + 1, 4, 2, 1); f('#fff4ff', ax, 5, 4, 1); f('#2f5fd0', ax - 1, 5); f('#2f5fd0', ax + 4, 5)
+      const roll = Math.floor(t * 2.4 + seed) % 5 === 0
+      f('#2ff3ff', Math.min(W - 1, ax + 5), 3)
+      if (Math.floor(t * 5 + seed) % 2 === 0) { f('#b6ff4a', ax, 3); f('#b6ff4a', ax + 3, 3) }
+      f(roll ? '#2ff3ff' : '#fff4ff', ax + 1, 4, 2, 1)
+      f('#fff4ff', ax, 5, 4, 1)
+      f(roll ? '#fff4ff' : '#2f5fd0', ax - 1, 5); f(roll ? '#fff4ff' : '#2f5fd0', ax + 4, 5)
+      f('#ff8a3d', ax + 1, 6, 2, 1)
       return
     }
     case 'outrun': {
-      // A sunrise over the range, the road running up to it, the red car with a blonde and a brown head in it.
+      // OutRun: aurora over snow peaks, curving mountain highway, rival taillights ahead, and red convertible drifting with sparks.
       f('#2c3e8e', 0, 0, W, 1); f('#8a5c9c', 0, 1, W, 1); f('#f49868', 0, 2, W, 1)
+      f('#3fd8b0', Math.floor(t * 1.8 + seed) % 6, 0, 3, 1)
       f('#6a5a9a', 1, 2, 3, 1); f('#6a5a9a', 2, 1, 1, 1); f('#fff4ff', 2, 0, 1, 1)
       f('#6a5a9a', 6, 2, 3, 1); f('#fff4ff', 7, 1, 1, 1)
       f('#42684c', 0, 3, W, 5)
-      f('#34374f', 4, 3, 2, 1); f('#34374f', 3, 4, 4, 1); f('#34374f', 2, 5, 6, 1); f('#34374f', 1, 6, 8, 2)
+      const curve = Math.round(Math.sin(t * 1.4 + seed))
+      f('#34374f', 4 + curve, 3, 2, 1); f('#34374f', 3 + curve, 4, 4, 1)
+      f('#34374f', 2, 5, 6, 1); f('#34374f', 1, 6, 8, 2)
       const d = Math.floor(t * 8) % 2
-      f('#d8d2c0', 4 + d, 4 + d, 1, 1)
+      f('#d8d2c0', 4 + (d ? 1 : curve), 4 + d, 1, 1)
+      if (Math.floor(t * 1.2 + seed) % 2 === 0) f('#ff2fa0', 4 + curve, 4, 2, 1)
       const bob = Math.floor(t * 2) % 2
-      f('#e2343f', 4, 6 + bob, 2, 1); f('#ffd23f', 4, 5 + bob, 1, 1); f('#6a4432', 5, 5 + bob, 1, 1)
+      const carX = 4 - curve
+      f('#e2343f', carX, 6 + bob, 2, 1); f('#ffd23f', carX, 5 + bob, 1, 1); f('#6a4432', carX + 1, 5 + bob, 1, 1)
+      if (curve !== 0 && d === 0) f('#ffd23f', curve > 0 ? carX + 2 : carX - 1, 7)
       return
     }
     case 'russian': {
+      // Russian Block Game: SRS falling T-piece with ghost preview below, pulsing well rails & neon line-clear flash.
       f('#0b0616', 0, 0, W, H)
-      f('#4a3470', 0, 0, 1, H); f('#4a3470', W - 1, 0, 1, H)
-      const fall = Math.floor(t * 3 + seed) % 6
-      f('#2ff3ff', 3, fall, 3, 1); f('#2ff3ff', 4, fall - 1)
+      const cyc = Math.floor(t * 3.2 + seed) % 7
+      const clear = cyc === 6
+      const rail = clear ? '#9a4ff0' : '#4a3470'
+      f(rail, 0, 0, 1, H); f(rail, W - 1, 0, 1, H)
       f('#9a4ff0', 1, 7, 3, 1); f('#ffd23f', 4, 6, 2, 2); f('#b6ff4a', 6, 7, 3, 1); f('#ff3b5c', 7, 6, 2, 1)
+      if (!clear) { f('#271c46', 3, 5, 3, 1); f('#271c46', 4, 4) }
+      const fall = Math.min(4, cyc)
+      if (fall % 2 === 0) {
+        f('#2ff3ff', 3, fall, 3, 1); f('#2ff3ff', 4, fall - 1)
+      } else {
+        f('#9a4ff0', 4, fall - 1, 1, 3); f('#9a4ff0', 5, fall)
+      }
+      if (clear) f('#fff4ff', 1, 7, W - 2, 1)
       return
     }
     case 'battery': {
-      // Villa Voltvik in the storm: a crooked house, one lit window, lightning.
-      const strike = (t + seed) % 3.2 < 0.12
+      // Villa Voltvik in the storm: crooked house, lightning hitting the attic spire, lit floor windows & glowing cat eyes.
+      const strike = (t + seed) % 3.2 < 0.16
       f(strike ? '#8f86b8' : '#0b0616', 0, 0, W, H)
       f('#2a1f4a', 2, 4, 5, 4); f('#2a1f4a', 3, 3, 3, 1); f('#2a1f4a', 4, 2, 1, 1); f('#2a1f4a', 6, 1, 1, 3)
       if (Math.floor(t * 3 + seed) % 5 !== 0) f('#ffd23f', 3, 5)
       f('#ff8a3d', 5, 6)
-      if (strike) { f('#fff4ff', 8, 0); f('#fff4ff', 7, 1); f('#fff4ff', 8, 2); f('#fff4ff', 7, 3) }
-      if (Math.floor(t * 2) % 2 === 0) f('#ff8a3d', 9, 7)
+      if (Math.floor(t * 2 + seed) % 3 !== 0) f('#2ff3ff', 4, 3)
+      if (strike) { f('#fff4ff', 7, 0); f('#2ff3ff', 6, 1); f('#fff4ff', 7, 2); f('#2ff3ff', 6, 3) }
+      if (Math.floor(t * 1.6 + seed) % 3 !== 0) { f('#ffd23f', 8, 7); f('#ffd23f', 9, 7) }
       return
     }
     case 'figur': {
@@ -725,12 +805,16 @@ function drawScreen(g: G, art: string | undefined, x: number, y: number, t: numb
       return
     }
     case 'anotherworld': {
+      // Another Shore: alien dusk bands, twin moon, runner raising a cyan shield / firing a beam, and a twinkling Echo mote.
       f('#2a1450', 0, 0, W, 2); f('#6a2070', 0, 2, W, 2); f('#c0405a', 0, 4, W, 1); f('#ff8a3d', 0, 5, W, 1)
       f('#0b0616', 0, 6, W, 2); f('#0b0616', 0, 5, 3, 1); f('#0b0616', 7, 4, 3, 2)
       f('#fff1b0', 7, 1, 2, 1)
+      if (Math.floor(t * 2.5 + seed) % 3 === 0) f('#2ff3ff', 1, 1)
       const wx = 2 + (Math.floor(t * 2 + seed) % 4)
       f('#0b0616', wx, 3, 1, 3)
-      if (Math.floor(t * 7 + seed) % 23 === 0) f('#fff4ff', 5, 0, 1, 4)
+      const act = Math.floor(t * 2.4 + seed) % 6
+      if (act === 2) f('#2ff3ff', wx + 1, 3, 1, 3)
+      if (act === 4) f('#fff4ff', wx + 1, 4, Math.min(4, W - wx - 1), 1)
       return
     }
     case 'newgame': {
@@ -1535,8 +1619,10 @@ export function queueExits(
         const st = cabStyle(e.art)
         const left = px - CAB_W / 2
         const top = bottom - CAB_H
-        // Soft CRT flicker: mostly steady, with a rare dip.
-        const flick = reduced ? 1 : 0.9 + 0.06 * Math.sin(t * 13 + seed) + (Math.sin(t * 0.7 + seed * 2) > 0.985 ? -0.25 : 0.04)
+        const paperArt = e.art === 'etene'
+        // Soft CRT flicker: mostly steady, with a rare dip (Etene stays calm ink on paper).
+        const flick = reduced || paperArt ? 1 : 0.9 + 0.06 * Math.sin(t * 13 + seed) + (Math.sin(t * 0.7 + seed * 2) > 0.985 ? -0.25 : 0.04)
+        const pulse = reduced || paperArt ? 1 : 0.88 + 0.12 * Math.sin(t * 2.1 + e.x * 1.1 + e.y * 0.7)
         items.push({
           x: e.x,
           y: e.y + 0.5,
@@ -1550,18 +1636,43 @@ export function queueExits(
             g.fillStyle = 'rgba(8,4,20,0.45)'
             g.fillRect(left + 1, bottom - 1, CAB_W - 2, 2)
             g.drawImage(cabinetCanvas(e.art), left, top)
+            // Backlit acrylic marquee shimmer, trim glint & attract coin-slot/button pulse (skipped on Etene's ink cabinet).
+            if (!reduced && !paperArt) {
+              const sweep = Math.floor((t * 8 + e.x * 5 + e.y * 11) % 48)
+              if (sweep < 18) {
+                g.fillStyle = 'rgba(255,255,255,0.20)'
+                for (let ry = 0; ry < 7; ry++) {
+                  const gx = sweep - ry
+                  if (gx >= 0 && gx < 12) g.fillRect(left + 2 + gx, top + 1 + ry, 1, 1)
+                }
+                if (sweep < 14) {
+                  g.fillStyle = '#fff4ff'
+                  g.fillRect(left + 1 + sweep, top + 8, 1, 1)
+                }
+              }
+              const slotBeat = Math.floor(t * 2.2 + e.x * 0.7 + e.y) % 2
+              g.fillStyle = '#ffd23f'
+              g.fillRect(left + (slotBeat ? 6 : 9), top + 24, 1, 2)
+              if (Math.floor(t * 3 + seed) % 5 === 0) {
+                g.fillStyle = '#fff4ff'
+                g.fillRect(left + 8, top + 20, 2, 1)
+              }
+            }
             const sx = left + SCR.x
             const sy = top + SCR.y
-            drawScreen(g, e.art, sx, sy, t, seed)
-            // Glass: rounded corners, a highlight, a slow rolling scan band, flicker.
+            drawScreen(g, e.art, sx, sy, reduced ? 0 : t, seed)
+            // Glass: rounded corners, a highlight, a slow rolling scan band clamped to the screen, flicker.
             g.fillStyle = '#07040f'
             g.fillRect(sx, sy, 1, 1); g.fillRect(sx + SCR.w - 1, sy, 1, 1)
             g.fillRect(sx, sy + SCR.h - 1, 1, 1); g.fillRect(sx + SCR.w - 1, sy + SCR.h - 1, 1, 1)
             g.fillStyle = 'rgba(255,255,255,0.22)'
             g.fillRect(sx + 1, sy, 3, 1)
-            if (!reduced) {
-              g.fillStyle = 'rgba(255,255,255,0.10)'
-              g.fillRect(sx, sy + (Math.floor(t * 5 + seed) % (SCR.h + 4)) - 2, SCR.w, 1)
+            if (!reduced && !paperArt) {
+              const scanY = (Math.floor(t * 5 + seed) % (SCR.h + 4)) - 2
+              if (scanY >= 0 && scanY < SCR.h) {
+                g.fillStyle = 'rgba(255,255,255,0.10)'
+                g.fillRect(sx, sy + scanY, SCR.w, 1)
+              }
             }
             if (flick < 1) {
               g.globalAlpha = Math.min(0.6, (1 - flick) * 1.2)
@@ -1572,16 +1683,25 @@ export function queueExits(
           },
         })
         emit.push({ x: left + 2, y: top + 1, w: 12, h: 7 }, { x: left + SCR.x, y: top + SCR.y, w: SCR.w, h: SCR.h })
-        lights.push(
-          { x: e.x, y: e.y + 0.95, r: 1.9, color: st.glow, a: 0.5 * flick },
-          { x: e.x, y: e.y - 0.35, r: 1.2, color: st.glow, a: 0.55 * flick },
-          { x: e.x, y: e.y - 0.95, r: 1, color: st.trim, a: 0.4 },
-        )
+        if (paperArt) {
+          // Etene's glow stays low and warm gold so it reads as ink on paper beside the lit cabinets.
+          lights.push(
+            { x: e.x, y: e.y + 0.9, r: 1.5, color: st.glow, a: 0.28 },
+            { x: e.x, y: e.y - 0.35, r: 1.0, color: st.glow, a: 0.24 },
+          )
+        } else {
+          lights.push(
+            { x: e.x, y: e.y + 0.95, r: 1.9, color: st.glow, a: 0.5 * flick },
+            { x: e.x, y: e.y - 0.35, r: 1.25, color: st.glow, a: 0.56 * flick },
+            { x: e.x, y: e.y - 0.95, r: 1.05, color: st.trim, a: 0.42 * pulse },
+          )
+        }
         break
       }
       case 'board': {
         const left = px - BOARD_W / 2
         const top = bottom - BOARD_H
+        const breath = reduced ? 1 : 0.86 + 0.14 * Math.sin(t * 1.8)
         // Wall-mounted: anything standing on its row passes in front of it.
         items.push({
           x: e.x,
@@ -1590,22 +1710,40 @@ export function queueExits(
           y: e.y - 0.5,
           draw: () => {
             g.drawImage(boardCanvas(), left, top)
-            // A slow shimmer down the rows, like a live board refreshing.
+            // Arcade Legend gold crown beside rank 1 (`x = 13..15`, clear of `1` and `PHA`).
+            const glint = reduced || Math.floor(t * 2.5) % 2 === 0
+            r(g, '#ffd23f', left + 13, top + 14); r(g, '#ffd23f', left + 15, top + 14)
+            r(g, '#ffd23f', left + 13, top + 15, 3, 1); r(g, glint ? '#fff4ff' : '#ffd23f', left + 14, top + 15)
+            r(g, '#c4861c', left + 13, top + 16, 3, 1)
             if (!reduced) {
+              // Stepped attract-mode progress bar along the pink divider rule.
+              const prog = 4 + Math.floor(((t * 1.5) % 1) * (BOARD_W - 18))
+              r(g, '#2ff3ff', left + 7, top + 11, prog, 1)
+              r(g, '#fff4ff', left + 7 + prog - 1, top + 11, 1, 1)
+              // Podium-tinted attract row sweep (gold / silver-cyan / bronze-amber) + active row pip.
               const row = Math.floor(t * 1.5) % 3
-              g.globalAlpha = 0.35
-              g.fillStyle = '#fff4ff'
+              const rowCol = row === 0 ? '#ffd23f' : row === 1 ? '#2ff3ff' : '#ff8a3d'
+              r(g, rowCol, left + 6, top + 14 + row * 6, 1, 3)
+              g.globalAlpha = 0.22
+              g.fillStyle = rowCol
               g.fillRect(left + 7, top + 13 + row * 6, BOARD_W - 14, 5)
               g.globalAlpha = 1
+              // Subtle marquee chase pips along top and bottom gold rails.
+              const railSpan = BOARD_W - 12
+              for (let i = 0; i < 4; i++) {
+                const bx = (Math.floor(t * 10) + i * 17) % railSpan
+                r(g, i % 2 === 0 ? '#fff4ff' : '#2ff3ff', left + 6 + bx, top + 1, 2, 1)
+                r(g, i % 2 === 0 ? '#ffd23f' : '#ff2fa0', left + BOARD_W - 8 - bx, top + BOARD_H - 2, 2, 1)
+              }
             }
           },
         })
         emit.push({ x: left + 4, y: top + 1, w: BOARD_W - 8, h: BOARD_H - 2 })
         lights.push(
-          { x: e.x, y: e.y - 1.3, r: 3.2, color: '#ffd23f', a: 0.55 },
-          { x: e.x - 1.6, y: e.y - 1.1, r: 1.8, color: '#ff2fa0', a: 0.35 },
-          { x: e.x + 1.6, y: e.y - 1.1, r: 1.8, color: '#2ff3ff', a: 0.35 },
-          { x: e.x, y: e.y + 0.9, r: 2.6, color: '#ffd23f', a: 0.35 },
+          { x: e.x, y: e.y - 1.3, r: 3.2, color: '#ffd23f', a: 0.55 * breath },
+          { x: e.x - 1.6, y: e.y - 1.1, r: 1.8, color: '#ff2fa0', a: 0.36 * breath },
+          { x: e.x + 1.6, y: e.y - 1.1, r: 1.8, color: '#2ff3ff', a: 0.36 * breath },
+          { x: e.x, y: e.y + 0.9, r: 2.6, color: '#ffd23f', a: 0.36 },
         )
         break
       }

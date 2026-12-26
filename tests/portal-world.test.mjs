@@ -454,6 +454,86 @@ describe('portal world', () => {
     assert.match(robot, /THE FOUR IN THE MIDDLE ARE THE LONG ONES: PIZZA RESCUE, SOLO RESCUE, ADVENTURE, NIGHT OF THE DEAD BATTERY/)
   })
 
+  it('keeps Arcade Hall dialog pixel-font clean and draws every cabinet and board within bounds', async () => {
+    const arcade = W.maps.arcade
+    for (const m of Object.values(arcade.marks)) {
+      const e = m.ent
+      const batches = e.t === 'exit' && e.lines ? [e.lines] : e.t === 'sign' ? [e.lines] : e.t === 'npc' ? e.talk.map(b => b.lines) : []
+      for (const lines of batches) {
+        for (const l of lines) {
+          assert.match(l, /^[A-Z0-9ÆØÅ .,!?'":;\-()[\]/#%&+=*·↑↓←→{}\n]*$/, `arcade text uses unsupported glyph: ${l}`)
+          if (e.t === 'npc') assert.match(l, new RegExp(`^${e.id.toUpperCase()}: `), `${e.id} line missing speaker prefix: ${l}`)
+        }
+      }
+    }
+    // Render every arcade exit through queueExits across live and reduced-motion frames: no errors, Etene stays calm.
+    const { createRequire } = await import('node:module')
+    const { dirname, join } = await import('node:path')
+    const { fileURLToPath } = await import('node:url')
+    const esbuild = createRequire(import.meta.url)('esbuild')
+    const out = esbuild.buildSync({
+      stdin: { contents: `export { queueExits } from './render/exits'`, resolveDir: join(dirname(fileURLToPath(import.meta.url)), '../themes/zelda'), loader: 'ts' },
+      bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
+    })
+    const { queueExits } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
+    const s = P.createGame(W, { seed: 1, at: { map: 'arcade', entry: 'door' } })
+    const hadDoc = globalThis.document
+    const mkCtx = (log) => ({
+      fillStyle: '#000', globalAlpha: 1, imageSmoothingEnabled: false,
+      fillRect(x, y, w, h) { if (log) log.push(`${this.fillStyle}:${this.globalAlpha}:${x},${y},${w},${h}`) },
+      drawImage(_img, x, y) { if (log) log.push(`img:${x},${y}`) },
+    })
+    globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => mkCtx(null) }) }
+    try {
+      const run = (t, reduced) => {
+        const log = []
+        const items = []
+        const lights = []
+        const emit = []
+        queueExits(mkCtx(log), s.map.exits, 0, 0, 320, 200, t, reduced, items, lights, emit)
+        for (const it of items) it.draw()
+        return { log, items, lights, emit }
+      }
+      const a0 = run(0, true)
+      const a1 = run(7.5, true)
+      assert.equal(a0.items.length, 16, '15 cabinets + Hall of Fame board')
+      assert.deepEqual(a0.log, a1.log, 'reduced motion freezes arcade animations across timestamps')
+      const live0 = run(0.4, false)
+      const live1 = run(2.9, false)
+      assert.notDeepEqual(live0.log, live1.log, 'animated arcade screens and board advance over time')
+      const etene = s.map.exits.find(e => e.id === 'etene')
+      const breakout = s.map.exits.find(e => e.id === 'breakout')
+      const maxAlpha = (lights, spot) => Math.max(...lights.filter(l => Math.abs(l.x - spot.x) < 0.01 && Math.abs(l.y - spot.y) < 1.1).map(l => l.a))
+      assert.ok(maxAlpha(live0.lights, etene) < maxAlpha(live0.lights, breakout), 'Etene keeps lower warm glow than neon cabinets')
+      // Every cabinet and board fillRect stays strictly within its standee silhouette (zero bezel/frame overflow).
+      for (const t of [0, 0.7, 2.3, 5.1]) {
+        const items = []
+        const rects = []
+        const ctx = {
+          fillStyle: '#000', globalAlpha: 1, imageSmoothingEnabled: false,
+          fillRect(x, y, w, h) { rects.push({ x, y, w, h }) },
+          drawImage() {},
+        }
+        queueExits(ctx, s.map.exits, 0, 0, 320, 200, t, false, items, [], [])
+        for (const it of items) {
+          rects.length = 0
+          it.draw()
+          const px = Math.round(it.x * 16)
+          const bottom = Math.round((it.ay ?? it.y) * 16)
+          const [w, h] = it.wall ? [80, 32] : [16, 28]
+          const left = px - w / 2
+          const top = bottom - h
+          for (const rc of rects) {
+            assert.ok(rc.x >= left && rc.x + rc.w <= left + w && rc.y >= top && rc.y + rc.h <= bottom + 1,
+              `out-of-bounds rect ${JSON.stringify(rc)} for item at (${it.x},${it.y}) bounds [${left},${top},${w},${h}]`)
+          }
+        }
+      }
+    } finally {
+      globalThis.document = hadDoc
+    }
+  })
+
   it('leads everywhere it should, and nowhere else', () => {
     const got = Object.fromEntries(placedExits().map(e => [e.id, { map: e.map, to: e.ent.to, look: e.ent.look }]))
     assert.deepEqual(got, EXPECTED)
