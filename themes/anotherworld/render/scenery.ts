@@ -211,38 +211,42 @@ export function drawHeadland(ctx: CanvasRenderingContext2D, v: View, sc: Scene, 
   }
 }
 
-/** The beast on the far ridge (chapter I): it lifts its head as the figure passes, and does nothing. */
+/** The beast on the far ridge (chapter I): watches the figure pass, then bounds off into the dusk. */
 export function drawRidgeBeast(ctx: CanvasRenderingContext2D, v: View, sc: Scene, prop: Prop, playerX: number, time: number): void {
   const k = 0.5
   const s = v.s * 0.8
   const sx = v.width / 2 + (prop.x * k - v.camCenter * k) * v.s
-  if (sx < -120 || sx > v.width + 120) return
+  if (sx < -160 || sx > v.width + 160) return
   const base = v.horizonY + 4
   // Its own rock, so it never floats on the headland.
   const rw = 70 * s
   const rh = 62 * s
   poly(ctx, [[sx - rw, base], [sx - rw * 0.7, base - rh], [sx + rw * 0.4, base - rh - 6 * s], [sx + rw * 0.8, base - rh * 0.5], [sx + rw, base]], sc.pal[MID])
   poly(ctx, [[sx + rw * 0.4, base - rh - 6 * s], [sx + rw * 0.8, base - rh * 0.5], [sx + rw, base], [sx + rw - 6 * s, base], [sx + rw * 0.7, base - rh * 0.5]], sc.pal[MID + L])
-  const gy = base - rh - 3 * s
   const dx = playerX - prop.x
+  // After watching the pilot go by, it leaps off the far ridge into the dusk.
+  const depart = clamp((dx - 230) / 140, 0, 1)
+  if (depart >= 1) return
+  const gy = base - rh - 3 * s - Math.sin(depart * Math.PI) * 26 * s + depart * depart * 52 * s
   const look = dx > -420 && dx < 260 ? clamp((dx + 420) / 300, 0, 1) : 0
-  const bx = sx - 10 * s
-  // Body: a long black cat shape, tail down.
+  const bx = sx - 10 * s + depart * 110 * s
+  // Body: a long black cat shape, tail down (stretches as it leaps).
+  const stretch = 1 + depart * 0.22
   const body: Pt[] = [
-    [bx - 34 * s, gy], [bx - 30 * s, gy - 14 * s], [bx - 10 * s, gy - 18 * s], [bx + 16 * s, gy - 17 * s],
-    [bx + 26 * s, gy - 12 * s], [bx + 26 * s, gy], [bx + 20 * s, gy], [bx + 18 * s, gy - 8 * s],
-    [bx - 22 * s, gy - 8 * s], [bx - 26 * s, gy],
+    [bx - 34 * s * stretch, gy], [bx - 30 * s * stretch, gy - 14 * s], [bx - 10 * s, gy - 18 * s], [bx + 16 * s, gy - 17 * s],
+    [bx + 26 * s * stretch, gy - 12 * s], [bx + 26 * s * stretch, gy], [bx + 20 * s * stretch, gy], [bx + 18 * s, gy - 8 * s],
+    [bx - 22 * s, gy - 8 * s], [bx - 26 * s * stretch, gy],
   ]
   poly(ctx, body, '#05030d')
-  bar(ctx, [bx - 32 * s, gy - 12 * s], [bx - 46 * s, gy + 2 * s], 3 * s, '#05030d')
-  // The head turns from the sea toward the shore.
-  const hx = bx + 26 * s
+  bar(ctx, [bx - 32 * s * stretch, gy - 12 * s], [bx - 48 * s * stretch, gy + (2 - depart * 14) * s], 3 * s, '#05030d')
+  // The head turns from the sea toward the shore, then forward on the bound.
+  const hx = bx + 26 * s * stretch
   const hy = gy - 18 * s - look * 6 * s
-  const turn = look
+  const turn = depart > 0 ? look * (1 - depart) : look
   poly(ctx, [[hx - 6 * s, hy + 10 * s], [hx - 2 * s, hy - 2 * s], [hx + (10 - turn * 14) * s, hy - 4 * s], [hx + (14 - turn * 22) * s, hy + 3 * s], [hx + 4 * s, hy + 12 * s]], '#05030d')
-  if (look > 0.6 && Math.floor(time * 1.3) % 7 !== 0) {
+  if ((look > 0.55 || depart > 0) && Math.floor(time * 1.3) % 7 !== 0) {
     const ex = hx + (6 - turn * 12) * s
-    glow(ctx, PINK, 8, () => rect(ctx, ex, hy + 1 * s, 2.2 * s, 1.6 * s, PINK), v.cheap)
+    glow(ctx, PINK, 8, () => rect(ctx, ex, hy + 1 * s, 2.4 * s, 1.8 * s, PINK), v.cheap)
   }
 }
 

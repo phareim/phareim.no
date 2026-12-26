@@ -1,4 +1,4 @@
-import type { Buddy, Cage, ChapterId, Guard, Input, Leech, Player, World } from '../types'
+import type { Buddy, Cage, ChapterId, EchoKind, Guard, Input, Leech, Player, World } from '../types'
 import { killGuard } from './actors'
 import { emit, hasFlag, setFlag } from './util'
 
@@ -29,7 +29,7 @@ const CAGE_H = 84
 function newPlayer(x: number, y: number): Player {
   return {
     x, y, vx: 0, vy: 0, grounded: true, facing: 1, hop: false, landT: 0, crouching: false,
-    kickT: 0, mantle: null, swimming: false, hasGun: false, holdT: 0, shotT: 0, gunCool: 0, stride: 0,
+    kickT: 0, mantle: null, swimming: false, hasGun: false, holdT: 0, shotT: 0, gunCool: 0, stride: 0, sprintT: 0,
   }
 }
 
@@ -39,6 +39,7 @@ function emptyWorld(chapter: ChapterId): World {
     palette: 'dusk', scenery: 'shore',
     player: newPlayer(80, GROUND),
     platforms: [], water: [], hazards: [], actors: [], shots: [], shields: [], lamps: [], items: [],
+    echoes: [], echoMask: 0,
     lifts: [], props: [], cage: null,
     checkpoint: -1, time: 0, dying: null, flags: [], timers: {}, exit: false, exitCut: null, hint: null,
     events: [], dawn: false, nextId: 1,
@@ -59,6 +60,9 @@ function slab(w: World, x: number, top: number, width: number, h = 124): void {
 function lamp(w: World, x: number, y: number, final = false): void {
   w.lamps.push({ x, y, lit: false, final })
 }
+function echo(w: World, id: string, kind: EchoKind, x: number, y: number): void {
+  w.echoes.push({ id, kind, chapter: w.chapter, x, y, found: false, t: 0 })
+}
 function leech(w: World, x: number, y: number, minX: number, maxX: number, hanging = false): void {
   const a: Leech = { kind: 'leech', id: w.nextId++, x, y, dir: -1, state: hanging ? 'hang' : 'crawl', vy: 0, minX, maxX, t: 0 }
   w.actors.push(a)
@@ -66,7 +70,7 @@ function leech(w: World, x: number, y: number, minX: number, maxX: number, hangi
 function guard(w: World, x: number, y: number, facing: number, opts: Partial<Guard> = {}): Guard {
   const g: Guard = {
     kind: 'guard', id: w.nextId++, x, y, facing, state: 'idle', goalX: x,
-    fireT: 0.9, shieldT: 0, alertT: 0, crouch: false, crouchT: 0, t: 0,
+    fireT: 0.9, shieldT: 0, alertT: 0, crouch: false, crouchT: 0, charged: false, t: 0,
     range: 380, shieldHp: 2, fireEvery: 1.35, ...opts,
   }
   w.actors.push(g)
@@ -90,6 +94,8 @@ function buildPool(w: World): void {
   w.platforms.push({ x: 60, y: 700, w: 400, h: 200, kind: 'rock' })
   w.hazards.push({ kind: 'tentacles', x: 60, w: 400, tip: 700, floor: 700, delay: 3.2, t: 0, active: false })
   w.props.push({ kind: 'wreck', x: 300, y: 700, w: 150, h: 40 })
+  // Optional Echo I: dive right to the sunken ship's pulsing cockpit before surfacing.
+  echo(w, 'wreck-log', 'wreck', 320, 690)
   w.player = newPlayer(210, 690)
   w.player.grounded = false
   w.player.swimming = true
@@ -104,7 +110,7 @@ function buildPool(w: World): void {
   ground(w, 1250, 550)
   lamp(w, 1420, GROUND)
   // An overhang with two leeches hanging under it: keep running.
-  w.platforms.push({ x: 1500, y: 236, w: 200, h: 64, kind: 'rock' })
+  w.platforms.push({ x: 1500, y: 60, w: 200, h: 240, kind: 'rock' })
   w.props.push({ kind: 'overhang', x: 1480, y: 236, w: 240, h: 64 })
   leech(w, 1552, 300, 0, 0, true)
   leech(w, 1648, 300, 0, 0, true)
@@ -137,6 +143,9 @@ function buildBeast(w: World): void {
   // gap 1230–1330
   ground(w, 1330, 520)
   w.props.push({ kind: 'arch', x: 1520, y: 250, w: 180, h: 0 })
+  // Optional Echo II: climb up onto the ruined arch lintel before the chase begins.
+  w.platforms.push({ x: 1460, y: 300, w: 120, h: 16, kind: 'ledge' })
+  echo(w, 'causeway-cairn', 'cairn', 1520, 300)
   lamp(w, 1760, GROUND)
   // The chase course.
   // gap 1850–1940
@@ -165,6 +174,8 @@ function buildCage(w: World): void {
   w.platforms.push({ x: -60, y: 0, w: 60, h: 900, kind: 'wall' })
   w.platforms.push({ x: 0, y: GROUND, w: 2300, h: 480, kind: 'floor' })
   w.props.push({ kind: 'vent', x: 150, y: GROUND, w: 44, h: 60 })
+  // Optional Echo III: return left to the duct vent after the friend escapes.
+  echo(w, 'vent-signal', 'vent', 175, GROUND)
   w.props.push({ kind: 'doorway', x: 1560, y: GROUND, w: 70, h: 120 })
   for (const x of [260, 900, 1300, 1900]) w.props.push({ kind: 'window', x, y: 110, w: 90, h: 200 })
   for (const x of [420, 1100, 1750, 2150]) w.props.push({ kind: 'pillar', x, y: 0, w: 46, h: GROUND })
@@ -198,6 +209,9 @@ function buildHall(w: World): void {
   w.platforms.push({ x: 1300, y: 60, w: 400, h: 200, kind: 'wall' })
   w.platforms.push({ x: 1450, y: 260, w: 26, h: 160, kind: 'door', id: 'blast-1' })
   guard(w, 1620, GROUND, -1, { fireEvery: 1.2 })
+  // Optional Echo IV: high watch-balcony overlooking the lift approach (clear overhead).
+  w.platforms.push({ x: 1850, y: 290, w: 160, h: 18, kind: 'ledge' })
+  echo(w, 'hall-chart', 'chart', 1930, 290)
   // The shaft: the upper floor is out of reach until the lift comes down.
   w.platforms.push({ x: 2300, y: 170, w: 1300, h: 730, kind: 'wall' })
   w.platforms.push({ x: 2180, y: 170, w: 110, h: 16, kind: 'lift', id: 'lift-1' })
@@ -220,6 +234,9 @@ function buildTower(w: World): void {
   w.scenery = 'tower'
   ground(w, 0, 700)
   leech(w, 520, GROUND, 380, 660)
+  // Optional Echo V: storm-carved spire reachable by leaping back left from ledge 1.
+  w.platforms.push({ x: 495, y: 270, w: 105, h: 18, kind: 'ledge' })
+  echo(w, 'storm-nest', 'nest', 545, 270)
   block(w, 700, 300, 200, 900, 'ledge')
   block(w, 980, 190, 180, 900, 'ledge')
   block(w, 1220, 90, 280, 900, 'ledge')
@@ -249,9 +266,16 @@ const BUILDERS: Record<ChapterId, (w: World) => void> = {
  * lit, the figure stands at the last one, and whatever it had already
  * passed (guards, hanging rocks) is gone or down.
  */
-export function buildChapter(chapter: ChapterId, checkpoint = -1, hasGun = false): World {
+export function buildChapter(chapter: ChapterId, checkpoint = -1, hasGun = false, echoMask = 0): World {
   const w = emptyWorld(chapter)
   BUILDERS[chapter](w)
+  w.echoMask = echoMask & 0x1f
+  for (const e of w.echoes) {
+    if ((w.echoMask & (1 << (e.chapter - 1))) !== 0) {
+      e.found = true
+      e.t = 99
+    }
+  }
   w.player.hasGun = hasGun || chapter >= 4
   if (checkpoint >= 0 && checkpoint < w.lamps.length) {
     const lp = w.lamps[checkpoint]
@@ -378,6 +402,10 @@ function scriptPool(w: World): void {
     w.hint = 'kick'
   }
   if (w.hint === 'kick' && p.x > 1000) w.hint = null
+  if (!hasFlag(w, 'ridgeSeen') && !p.swimming && p.x > 1120) {
+    setFlag(w, 'ridgeSeen')
+    emit(w, { type: 'beastDistant' })
+  }
   if (p.x > w.width - 20) w.exit = true
 }
 

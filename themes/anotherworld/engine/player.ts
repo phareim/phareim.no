@@ -2,7 +2,8 @@ import type { Input, Platform, Water, World } from '../types'
 import {
   AIR_ACCEL, AIR_BRAKE, BEAM_HOLD, BEAM_SPEED, BODY_H, COYOTE_TIME, CROUCH_H, GRAVITY, GROUND_BRAKE,
   HALF_W, HARD_LANDING_VY, HOP_BELOW_VX, HOP_VELOCITY, JUMP_BUFFER, JUMP_CUT, JUMP_VELOCITY,
-  KICK_TIME, LAND_TIME, MANTLE_TIME, MAX_FALL, RUN_ACCEL, RUN_SPEED, SHOT_SPEED, TAP_HOLD,
+  KICK_TIME, LAND_TIME, MANTLE_TIME, MAX_FALL, RUN_ACCEL, RUN_SPEED, SHOT_BUFFER, SHOT_SPEED,
+  SPRINT_RAMP, SPRINT_SPEED, TAP_HOLD, TURN_ACCEL,
   approach, bodyHeight, emit, solidAt,
 } from './util'
 
@@ -15,6 +16,7 @@ import {
 export interface Controls {
   coyote: number
   buffer: number
+  shotBuf: number
   prevUp: boolean
   prevAction: boolean
   upEdge: boolean
@@ -26,7 +28,7 @@ const controlsByWorld = new WeakMap<World, Controls>()
 export function controlsFor(world: World): Controls {
   let c = controlsByWorld.get(world)
   if (!c) {
-    c = { coyote: 0, buffer: 0, prevUp: false, prevAction: false, upEdge: false, actionEdge: false }
+    c = { coyote: 0, buffer: 0, shotBuf: 0, prevUp: false, prevAction: false, upEdge: false, actionEdge: false }
     controlsByWorld.set(world, c)
   }
   return c
@@ -46,6 +48,7 @@ export function resetControls(world: World): void {
   const c = controlsFor(world)
   c.coyote = 0
   c.buffer = 0
+  c.shotBuf = 0
   c.upEdge = false
   c.actionEdge = false
 }
@@ -125,14 +128,14 @@ function moveY(world: World, h: number): Platform | null {
 function findMantle(world: World, dir: number, swimming: boolean): Platform | null {
   const p = world.player
   if (dir === 0) return null
-  const reachTop = p.y - BODY_H - (swimming ? 30 : 18)
-  const reachLow = p.y - (swimming ? 4 : 14)
+  const reachTop = p.y - BODY_H - (swimming ? 32 : 22)
+  const reachLow = p.y - (swimming ? 4 : 12)
   for (const pl of world.platforms) {
     if (pl.kind === 'lift' || pl.kind === 'door') continue
     if (pl.y < reachTop || pl.y > reachLow) continue
     const face = dir > 0 ? pl.x : pl.x + pl.w
     const edge = p.x + dir * HALF_W
-    if (Math.abs(edge - face) > 7) continue
+    if (Math.abs(edge - face) > 11) continue
     if (dir > 0 ? pl.x + pl.w < p.x + HALF_W * 3 : pl.x > p.x - HALF_W * 3) continue
     const nx = dir > 0 ? pl.x + HALF_W + 4 : pl.x + pl.w - HALF_W - 4
     if (solidAt(world, nx - HALF_W + 1, nx + HALF_W - 1, pl.y - BODY_H, pl.y - 0.5)) continue
@@ -141,22 +144,33 @@ function findMantle(world: World, dir: number, swimming: boolean): Platform | nu
   return null
 }
 
+function fireTapShot(world: World): void {
+  const p = world.player
+  const f = p.facing
+  const chestY = p.y - (p.crouching ? 12 : 34)
+  world.shots.push({ owner: 'player', kind: 'shot', x: p.x + f * 18, y: chestY, vx: f * SHOT_SPEED, alive: true, t: 0 })
+  p.gunCool = 0.2
+  p.shotT = 0.16
+  emit(world, { type: 'shot' })
+}
+
 function fireGun(world: World): void {
   const p = world.player
+  const c = controlsFor(world)
   const f = p.facing
   const held = p.holdT
   p.holdT = 0
   // Crouched, the gun fires low enough to take a leech.
   const chestY = p.y - (p.crouching ? 12 : 34)
   if (held < TAP_HOLD) {
-    if (p.gunCool > 0) return
-    world.shots.push({ owner: 'player', kind: 'shot', x: p.x + f * 18, y: chestY, vx: f * SHOT_SPEED, alive: true, t: 0 })
-    p.gunCool = 0.2
-    p.shotT = 0.16
-    emit(world, { type: 'shot' })
+    if (p.gunCool > 0) {
+      if (p.gunCool <= SHOT_BUFFER) c.shotBuf = SHOT_BUFFER
+      return
+    }
+    fireTapShot(world)
   } else if (held < BEAM_HOLD) {
     world.shields = world.shields.filter(s => s.owner !== 'player')
-    world.shields.push({ owner: 'player', ownerId: 0, x: p.x + f * 24, y: p.y, h: 58, hp: 3, t: 0, life: 3.2 })
+    world.shields.push({ owner: 'player', ownerId: 0, x: p.x + f * 24, y: p.y, h: 58, hp: 3, t: 0, life: 3.2, hitT: 0 })
     p.shotT = 0.2
     emit(world, { type: 'shield', owner: 'player' })
   } else {
@@ -173,7 +187,7 @@ function kickHits(world: World): void {
   for (const a of world.actors) {
     if (a.kind !== 'leech' || a.state === 'dead' || a.state === 'hang') continue
     const d = (a.x - p.x) * f
-    if (d > 2 && d < 46 && Math.abs(a.y - p.y) < 18) {
+    if (d > -2 && d < 48 && Math.abs(a.y - p.y) < 18) {
       a.state = 'dead'
       a.t = 0
       emit(world, { type: 'leechDie' })
@@ -209,6 +223,7 @@ export function stepPlayer(world: World, input: Input, h: number): void {
 
   c.coyote -= h
   c.buffer -= h
+  c.shotBuf = Math.max(0, c.shotBuf - h)
   if (p.landT > 0) p.landT -= h
   if (p.kickT > 0) p.kickT -= h
   if (p.shotT > 0) p.shotT -= h
@@ -219,6 +234,7 @@ export function stepPlayer(world: World, input: Input, h: number): void {
     p.swimming = true
     p.crouching = false
     p.holdT = 0
+    p.sprintT = 0
     if (p.vy > 200) emit(world, { type: 'splash' })
   } else if (!water && p.swimming) {
     p.swimming = false
@@ -242,12 +258,23 @@ export function stepPlayer(world: World, input: Input, h: number): void {
   if (dirIn !== 0 && !locked && p.kickT <= 0) p.facing = dirIn
 
   if (p.swimming) {
+    p.sprintT = 0
     p.vx = approach(p.vx, dirIn * SWIM_SPEED, 700 * h)
   } else if (locked || planted) {
+    p.sprintT = Math.max(0, p.sprintT - h * 5)
     p.vx = approach(p.vx, 0, GROUND_BRAKE * h)
   } else if (dirIn !== 0) {
-    p.vx = approach(p.vx, dirIn * RUN_SPEED, (p.grounded ? RUN_ACCEL : AIR_ACCEL) * h)
+    const reversing = p.vx * dirIn < -15
+    if (reversing) {
+      p.sprintT = 0
+    } else if (p.grounded && Math.abs(p.vx) >= RUN_SPEED - 15) {
+      p.sprintT = Math.min(1, p.sprintT + h / SPRINT_RAMP)
+    }
+    const maxSpeed = RUN_SPEED + (SPRINT_SPEED - RUN_SPEED) * p.sprintT
+    const accel = p.grounded ? (reversing ? TURN_ACCEL : RUN_ACCEL) : AIR_ACCEL
+    p.vx = approach(p.vx, dirIn * maxSpeed, accel * h)
   } else {
+    p.sprintT = Math.max(0, p.sprintT - h * 4)
     p.vx = approach(p.vx, 0, (p.grounded ? GROUND_BRAKE : AIR_BRAKE) * h)
   }
 
@@ -263,7 +290,9 @@ export function stepPlayer(world: World, input: Input, h: number): void {
     if (p.crouching || wasCrouching) {
       c.buffer = 0 // up from a crouch just stands
     } else {
-      p.hop = Math.abs(p.vx) < HOP_BELOW_VX
+      // Directional jump from near rest gets a clean stride impulse so simultaneous dir+jump clears gaps.
+      if (dirIn !== 0 && Math.abs(p.vx) < HOP_BELOW_VX) p.vx = dirIn * (HOP_BELOW_VX + 20)
+      p.hop = dirIn === 0 && Math.abs(p.vx) < HOP_BELOW_VX
       p.vy = p.hop ? -HOP_VELOCITY : -JUMP_VELOCITY
       p.grounded = false
       c.coyote = 0
@@ -280,19 +309,23 @@ export function stepPlayer(world: World, input: Input, h: number): void {
         emit(world, { type: 'kick' })
       }
     } else if (input.action) {
+      c.shotBuf = 0
       const before = p.holdT
       p.holdT += h
       if (before < TAP_HOLD && p.holdT >= TAP_HOLD) emit(world, { type: 'charge' })
       if (before < BEAM_HOLD && p.holdT >= BEAM_HOLD) emit(world, { type: 'chargeFull' })
     } else if (p.holdT > 0) {
       fireGun(world)
+    } else if (c.shotBuf > 0 && p.gunCool <= 0) {
+      c.shotBuf = 0
+      fireTapShot(world)
     }
   } else if (!input.action) {
     p.holdT = 0
   }
   c.actionEdge = false
-  // The kick lands a third of the way in.
-  if (p.kickT > 0 && p.kickT <= KICK_TIME * 0.7 && p.kickT + h > KICK_TIME * 0.7) kickHits(world)
+  // The kick stays active through its extended boot window (idempotent per leech).
+  if (p.kickT > 0 && p.kickT <= KICK_TIME * 0.72 && p.kickT >= KICK_TIME * 0.28) kickHits(world)
 
   // Vertical.
   const wasAirborne = !p.grounded
@@ -310,6 +343,7 @@ export function stepPlayer(world: World, input: Input, h: number): void {
   // Lifts carry whoever stands on them; they move in the actors step, and
   // the figure is re-seated there. Here it only has to not fall through.
   moveX(world, h)
+  if (p.vx === 0 && !p.swimming) p.sprintT = 0
   const landed = moveY(world, h)
 
   if (p.swimming && water) {
@@ -323,7 +357,10 @@ export function stepPlayer(world: World, input: Input, h: number): void {
   if (landed && wasAirborne) {
     p.hop = false
     const hard = fallVy >= HARD_LANDING_VY
-    if (hard) p.landT = LAND_TIME
+    if (hard) {
+      p.landT = LAND_TIME
+      p.sprintT = 0
+    }
     p.vy = 0
     emit(world, { type: 'land', hard })
   } else if (landed) {
@@ -331,13 +368,14 @@ export function stepPlayer(world: World, input: Input, h: number): void {
   }
 
   // Mantle: pressing into a ledge top that is within reach.
-  if (!p.grounded && (p.swimming || p.vy > -260)) {
+  if (!p.grounded && (p.swimming || p.vy > -320)) {
     const pl = findMantle(world, dirIn, p.swimming)
     if (pl) {
       const x1 = dirIn > 0 ? pl.x + HALF_W + 4 : pl.x + pl.w - HALF_W - 4
       p.mantle = { t: 0, x0: p.x, y0: p.y, x1, y1: pl.y }
       p.crouching = false
       p.holdT = 0
+      p.sprintT = 0
       emit(world, { type: 'climb' })
     }
   }

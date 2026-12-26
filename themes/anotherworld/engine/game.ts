@@ -83,13 +83,15 @@ export interface NewGame {
   hasGun?: boolean
   deaths?: number
   elapsed?: number
+  echoMask?: number
   /** start in the chapter, not the prologue */
   skipPrologue?: boolean
 }
 
 export function createGame(opts: NewGame = {}): Game {
   const chapter = opts.chapter ?? 1
-  const world = buildChapter(chapter, opts.checkpoint ?? -1, opts.hasGun ?? false)
+  const echoMask = (opts.echoMask ?? 0) & 0x1f
+  const world = buildChapter(chapter, opts.checkpoint ?? -1, opts.hasGun ?? false, echoMask)
   const fresh = chapter === 1 && (opts.checkpoint ?? -1) < 0 && !opts.skipPrologue
   return {
     mode: 'cut',
@@ -97,6 +99,7 @@ export function createGame(opts: NewGame = {}): Game {
     world,
     elapsed: opts.elapsed ?? 0,
     deaths: opts.deaths ?? 0,
+    echoMask,
     events: [{ type: 'cut', id: fresh ? 'prologue' : 'card' }],
   }
 }
@@ -109,7 +112,8 @@ function startCut(game: Game, id: CutId): void {
 
 function nextChapter(game: Game, chapter: ChapterId): void {
   const hasGun = game.world.player.hasGun
-  game.world = buildChapter(chapter, -1, hasGun)
+  game.echoMask |= game.world.echoMask
+  game.world = buildChapter(chapter, -1, hasGun, game.echoMask)
   game.events.push({ type: 'chapter', chapter })
   startCut(game, 'card')
 }
@@ -155,6 +159,7 @@ export function stepGame(game: Game, input: Input, dt: number): void {
   }
   const w = game.world
   stepWorld(w, input, dt)
+  game.echoMask |= w.echoMask
   game.elapsed += Math.min(dt, MAX_FRAME_DT)
   for (const e of w.events) {
     game.events.push(e)
@@ -163,8 +168,8 @@ export function stepGame(game: Game, input: Input, dt: number): void {
   w.events.length = 0
 
   if (w.dying && w.dying.t >= DEATH_TIME) {
-    // The hard cut back to the last lamp: the chapter as it was then.
-    game.world = buildChapter(w.chapter, w.checkpoint, w.player.hasGun)
+    // The hard cut back to the last lamp: the chapter as it was then (found echoes survive).
+    game.world = buildChapter(w.chapter, w.checkpoint, w.player.hasGun, game.echoMask)
     return
   }
   if (w.exit) {
@@ -196,6 +201,7 @@ export function saveOf(game: Game, savedAt: number): ShoreSave {
     deaths: game.deaths,
     elapsed: Math.round(game.elapsed * 10) / 10,
     savedAt,
+    echoes: (game.echoMask | w.echoMask) & 0x1f,
   }
 }
 
@@ -211,10 +217,11 @@ export function parseSave(raw: unknown): ShoreSave | null {
   const deaths = num(r.deaths, 0, 1e6)
   const elapsed = num(r.elapsed, 0, 1e7)
   const savedAt = num(r.savedAt, 0, 1e15)
-  if (checkpoint === null || deaths === null || elapsed === null || savedAt === null) return null
+  const echoes = r.echoes === undefined ? 0 : num(r.echoes, 0, 31)
+  if (checkpoint === null || deaths === null || elapsed === null || savedAt === null || echoes === null) return null
   return {
     v: 1, chapter: ch, checkpoint: Math.floor(checkpoint), hasGun: r.hasGun === true,
-    deaths: Math.floor(deaths), elapsed, savedAt,
+    deaths: Math.floor(deaths), elapsed, savedAt, echoes: Math.floor(echoes),
   }
 }
 
@@ -225,6 +232,7 @@ export function gameFromSave(save: ShoreSave): Game {
     hasGun: save.hasGun,
     deaths: save.deaths,
     elapsed: save.elapsed,
+    echoMask: save.echoes ?? 0,
     skipPrologue: true,
   })
 }

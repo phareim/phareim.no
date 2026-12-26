@@ -80,23 +80,36 @@ across; landscape at least 700.
 
 Pure and deterministic (fixed 1/120 s substeps, no randomness).
 
-- **Figure** (`player.ts`): run 250 px/s; a standing jump is a hop, a
-  running jump clears ~200 px; hold to jump full height. Crouch stops the
-  figure. Pressing into a ledge within reach pulls the figure up onto it
-  (the mantle), also out of water. Swimming: up strokes and rises, the
-  surface floats, deeper water sinks. A hard landing costs 0.25 s.
-- **Action**: without the gun, a kick that kills leeches. With it, as in
-  the original: a tap fires, a hold (0.22 s) raises a shield of three
-  hits, a longer hold (0.9 s) fires a beam that breaks shields and blast
-  doors. The figure stands still while the gun is in use; crouched, it
-  fires low (leeches). Every threat kills in one hit.
+- **Figure** (`player.ts`): run 250 px/s ramping smoothly into a 272 px/s
+  sprint stride, with snappy turn-around braking; a pure vertical jump is
+  a hop, a running or directional stride jump clears ~200 px; hold to
+  jump full height. Crouch stops the figure. Pressing into a ledge within
+  reach pulls the figure up onto it (the mantle), also out of water.
+  Swimming: up strokes and rises, the surface floats, deeper water sinks.
+  A hard landing costs 0.25 s.
+- **Action**: without the gun, a kick whose active strike window matches
+  the extended boot pose and kills leeches. With it, as in the original:
+  a tap fires (buffered across the tail of cooldown), a hold (0.22 s)
+  raises a three-hit shield with phantom-bracket preview and HP notches,
+  a longer hold (0.9 s) fires a beam with a white star-flare ready tell
+  that breaks shields and blast doors (ordinary shots deflect off blast
+  doors with a spark tell). The figure stands still while the gun is in
+  use; crouched, it fires low (leeches). Every threat kills in one hit.
 - **Threats** (`actors.ts`): tentacles rise 3.2 s after the figure first
-  swims and take it at the waist; leeches crawl or hang and drop; the tide
-  covers a low slab on a 4 s cycle; a rock drops ahead where grit
-  trickles; the beast gains slowly on a clean run and fast on a stop;
-  guards notice a figure standing on their floor within 380 px (never one
-  mid-jump), raise shields, fire every 1.05–1.6 s, crouch to meet a
-  crouching figure.
+  swims and take it at the waist (briefly startled back if the pilot
+  dives for the sunken wreck Echo); leeches crawl or hang with drip tells
+  and drop; the tide warns with rising spray before covering a low slab
+  on a 4 s cycle; a rock drops ahead where grit intensifies; the beast
+  watches and bounds off the far ridge in chapter I, then gains on you in
+  chapter II; guards notice a figure standing on their floor within
+  380 px (never one mid-jump), raise shields, telegraph every shot 0.28 s
+  ahead with a rising charge flare and aim-tell, fire every 1.05–1.6 s,
+  and crouch to meet a crouching figure.
+- **Hidden Echoes**: five optional environmental discoveries (one per
+  chapter: sunken wreck flight recorder, claw-scarred arch cairn,
+  friend's duct signal, high hall star-chart balcony, feathered storm
+  spire with a perched winged creature that takes flight). Wordless
+  storytelling that carries across respawns and enriches the ending.
 - **Deaths** are 0.9 s vignettes, then a hard cut back to the last lamp:
   the chapter is rebuilt as it was, minus what lay behind that lamp.
 - **Chapters** (`levels.ts`) are data plus a small script each (the chase,
@@ -113,9 +126,10 @@ own sound plays.
 
 ## Saves (`progress.ts`)
 
-`{ chapter, checkpoint, hasGun, deaths, elapsed, savedAt }`, written on
-every chapter, lamp and the gun, on pause, leave and a hidden tab: to
-`localStorage['phareim.shore']` and to the pilot's profile slot
-(`/api/save`, game `anotherworld`); newest write wins. A finished
-crossing clears the slot and records the time; the best time is kept.
-The Hangar shows CHAPTER n/5 and the play time, or the best finish.
+`{ chapter, checkpoint, hasGun, deaths, elapsed, savedAt, echoes }`,
+written on every chapter, lamp, Echo and the gun, on pause, leave and a
+hidden tab: to `localStorage['phareim.shore']` and to the pilot's profile
+slot (`/api/save`, game `anotherworld`); newest write wins. Older saves
+without `echoes` parse cleanly as `0`. A finished crossing clears the
+slot and records the time; the best time is kept. The Hangar shows
+CHAPTER n/5 and the play time, or the best finish.

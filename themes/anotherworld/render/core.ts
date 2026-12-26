@@ -259,7 +259,7 @@ function span(m: PixelMode, x: number, y: number, w: number, h: number): void {
   if (w <= 0 || h <= 0) return
   m.g.fillRect(x, y, w, h)
   if (m.emitting > 0) m.e.fillRect(x, y, w, h)
-  else if (m.eDirty) m.e.clearRect(x, y, w, h)
+  else if (m.eDirty && m.g.globalAlpha >= 0.99) m.e.clearRect(x, y, w, h)
   const b = m.box
   if (b) {
     if (x < b[0]!) b[0] = x

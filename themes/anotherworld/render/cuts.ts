@@ -1,7 +1,8 @@
 import type { Game } from '../types'
 import { CAPTURE_X, CHAPTERS } from '../engine/levels'
+import { countEchoes } from '../progress'
 import {
-  CYAN, GOLD, INK, PINK, SCENES,
+  CYAN, GOLD, INK, ORANGE, PINK, SCENES,
   bar, clamp, disc, emissiveLayer, glow, hash, pixelMode, pixelText, poly, rect, textStep,
   type Camera, type Pt, type View, makeView,
 } from './core'
@@ -145,14 +146,25 @@ export function drawPrologue(ctx: CanvasRenderingContext2D, st: CutState, w: num
     const storm = clamp((t - 8) / 3, 0, 1)
     if (storm > 0) {
       clouds(ctx, w, h, a.hy, storm, t)
-      if (!reduced && Math.floor(t * 7) % 13 === 0) rect(ctx, 0, 0, w, a.hy, 'rgba(207,233,255,0.08)')
+      if (!reduced && Math.floor(t * 7) % 13 === 0) {
+        rect(ctx, 0, 0, w, a.hy, 'rgba(207,233,255,0.08)')
+        // Distant internal lightning arc flickering inside the oncoming storm bank.
+        const lx = w * (0.25 + hash(Math.floor(t * 7)) * 0.5)
+        bar(ctx, [lx, a.hy * 0.14], [lx + 26, a.hy * 0.28], 2, '#f4f0ff')
+        bar(ctx, [lx + 26, a.hy * 0.28], [lx + 8, a.hy * 0.38], 1.5, '#f4f0ff')
+      }
     }
-    // The ship: into the screen toward the sun, trembling in the storm.
+    // The ship: into the screen toward the sun, trembling in the storm, thruster trailing.
     const u = clamp((t - 0.4) / 12, 0, 1)
     const shake = storm > 0 && !reduced ? (hash(Math.floor(t * 30)) - 0.5) * 6 * storm : 0
     const x = w * 0.5 + Math.sin(t * 0.7) * w * 0.05 + shake
     const y = h * 0.86 - (h * 0.86 - a.hy - 18) * u * 0.55
     const size = (small ? 26 : 38) * (1 - u * 0.45)
+    const exhaust = size * (0.85 + 0.35 * Math.sin(t * 34))
+    glow(ctx, look.accent, 14, () => {
+      poly(ctx, [[x - size * 0.18, y + size * 0.55], [x + size * 0.18, y + size * 0.55], [x, y + size * 0.55 + exhaust]], look.accent)
+      poly(ctx, [[x - size * 0.08, y + size * 0.55], [x + size * 0.08, y + size * 0.55], [x, y + size * 0.55 + exhaust * 0.55]], '#ffffff')
+    }, small, 0.55)
     drawShip(ctx, x, y, size, -Math.PI / 2 + Math.sin(t * 0.7) * 0.12, look.accent, look.trim, true, small)
     // Flight log, typed, top left: machine voice.
     const lines: Array<[string, number, string]> = [
@@ -180,8 +192,16 @@ export function drawPrologue(ctx: CanvasRenderingContext2D, st: CutState, w: num
     }
     const open = clamp((t - 12.6) / 1.0, 0, 1)
     const r = a.r * 1.05
-    // A dark door down the sun's middle; the stripes pull apart around it.
-    glow(ctx, PINK, small ? 0 : 24, () => poly(ctx, [[a.sx - r * 0.5 * open, a.sy - r], [a.sx + r * 0.5 * open, a.sy - r], [a.sx + r * 0.3 * open, a.hy], [a.sx - r * 0.3 * open, a.hy]], '#05030d'), small)
+    // A dark door down the sun's middle; the stripes pull apart around an expanding rift ring.
+    glow(ctx, PINK, small ? 0 : 24, () => {
+      poly(ctx, [[a.sx - r * 0.5 * open, a.sy - r], [a.sx + r * 0.5 * open, a.sy - r], [a.sx + r * 0.3 * open, a.hy], [a.sx - r * 0.3 * open, a.hy]], '#05030d')
+      const rw = r * (0.4 + open * 0.95)
+      for (let i = 0; i < 10; i++) {
+        const a0 = (i / 10) * Math.PI * 2 + t * 1.4
+        const a1 = ((i + 0.55) / 10) * Math.PI * 2 + t * 1.4
+        bar(ctx, [a.sx + Math.cos(a0) * rw, a.sy + Math.sin(a0) * rw * 0.8], [a.sx + Math.cos(a1) * rw, a.sy + Math.sin(a1) * rw * 0.8], 2.2, i % 2 ? PINK : CYAN)
+      }
+    }, small)
     if (t < 13.1) {
       const pts: Pt[] = [[a.sx - w * 0.2, 0]]
       for (let i = 1; i < 7; i++) pts.push([a.sx - w * 0.2 * (1 - i / 7) + (hash(i + 90) - 0.5) * 40, (a.sy - r) * (i / 7)])
@@ -264,6 +284,21 @@ export function drawCapture(ctx: CanvasRenderingContext2D, cam: Camera, game: Ga
     glow(ctx, PINK, 18, () => rect(ctx, v.X(bx), y - 2 * v.s, w - v.X(bx), 4 * v.s, PINK), v.cheap)
     if (!reduced && t < 1.22) rect(ctx, 0, 0, w, h, 'rgba(255,47,160,0.25)')
   }
+  if (t >= 1.18 && t < 1.75) {
+    // Mid-air impact starburst & scatter sparks where the bolt intercepts the leaping beast.
+    const u = (t - 1.18) / 0.57
+    const cx = v.X(bx)
+    const cy = v.Y(by - 30)
+    glow(ctx, PINK, 16, () => {
+      if (u < 0.35) disc(ctx, cx, cy, (14 * (1 - u / 0.35) + 3) * v.s, '#ffffff', 8)
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + 0.3
+        const rad = (10 + u * 58) * v.s
+        const sz = (3.5 * (1 - u) + 1) * v.s
+        rect(ctx, cx + Math.cos(ang) * rad - sz * 0.5, cy + Math.sin(ang) * rad - sz * 0.5, sz, sz, i % 2 ? '#ffffff' : PINK)
+      }
+    }, v.cheap, 0.7 * (1 - u))
+  }
   // The pilot turns, backs off; two guards walk in from the right.
   const back = t > 2.2 ? clamp((t - 2.2) / 1.6, 0, 1) * 30 : 0
   const down = t > 4.6
@@ -273,8 +308,18 @@ export function drawCapture(ctx: CanvasRenderingContext2D, cam: Camera, game: Ga
     const gx = px + 420 + i * 70 - gIn * 250
     drawGuard(ctx, v, sc, {
       kind: 'guard', id: 90 + i, x: gx, y: gy, facing: -1, state: t > 4.1 && i === 0 ? 'alert' : gIn < 1 ? 'walk' : 'idle',
-      goalX: gx, fireT: 0, shieldT: 0, alertT: 0, crouch: false, crouchT: 0, t, range: 1, shieldHp: 0, fireEvery: 0,
+      goalX: gx, fireT: 0, shieldT: 0, alertT: 0, crouch: false, crouchT: 0, charged: false, t, range: 1, shieldHp: 0, fireEvery: 0,
     }, t)
+  }
+  if (t > 4.15 && t < 4.5) {
+    // Guard's aiming charge-tell before taking down the pilot.
+    const u = (t - 4.15) / 0.35
+    const gx = v.X(px + 170 - 22)
+    const gy0 = v.Y(gy - 36)
+    glow(ctx, PINK, 12, () => {
+      disc(ctx, gx, gy0, (2 + u * 4) * v.s, '#ffffff', 8)
+      rect(ctx, v.X(px - back), gy0 - 0.7 * v.s, gx - v.X(px - back), 1.4 * v.s, PINK)
+    }, v.cheap, 0.5)
   }
   if (t >= 4.5 && t < 4.62) {
     glow(ctx, PINK, 18, () => rect(ctx, v.X(px - back), v.Y(gy - 36) - 2 * v.s, v.X(px + 170) - v.X(px - back), 4 * v.s, PINK), v.cheap)
@@ -298,7 +343,28 @@ export function drawEnding(ctx: CanvasRenderingContext2D, st: CutState, cam: Cam
     const focus = { x: lx - 90, y: ly, vx: 0, frac: 0.68, horizon: ly - 2 }
     const v = makeView(cam, world, w, h, focus)
     const lift = 0.1 + clamp(t / 8, 0, 1) * 1.15
+    const echoes = countEchoes(game.echoMask | world.echoMask)
     drawWorldBase(v, lift)
+    // Fanning dawn sun-rays and rising golden motes across the cliff.
+    const sun = sunGeom(v, lift)
+    ctx.save()
+    ctx.globalAlpha = 0.12
+    for (let i = 0; i < 5; i++) {
+      const ang = -Math.PI * 0.85 + (i / 4) * Math.PI * 0.7 + Math.sin(t * 0.25 + i) * 0.03
+      const len = Math.max(w, h) * 0.7
+      poly(ctx, [
+        [sun.x, sun.y],
+        [sun.x + Math.cos(ang - 0.04) * len, sun.y + Math.sin(ang - 0.04) * len],
+        [sun.x + Math.cos(ang + 0.04) * len, sun.y + Math.sin(ang + 0.04) * len],
+      ], GOLD)
+    }
+    ctx.restore()
+    for (let i = 0; i < 12; i++) {
+      const u = (t * 0.18 + hash(i * 11 + 3)) % 1
+      const mx = w * (0.12 + hash(i * 11 + 4) * 0.78) + Math.sin(t + i) * 8
+      const my = v.Y(ly) - u * h * 0.55
+      glow(ctx, GOLD, 5, () => rect(ctx, mx, my, 2, 2, i % 2 ? GOLD : ORANGE), v.cheap, 0.45)
+    }
     const px = lx - 70
     const gx = lx - 360
     const bxLand = gx - 30
@@ -311,7 +377,7 @@ export function drawEnding(ctx: CanvasRenderingContext2D, st: CutState, cam: Cam
       const state = t < 3.9 ? 'alert' : t < 4.5 ? 'dying' : 'dead'
       drawGuard(ctx, v, sc, {
         kind: 'guard', id: 99, x: gx, y: ly, facing: 1, state, goalX: gx, fireT: 0, shieldT: 0,
-        alertT: 0, crouch: false, crouchT: 0, t: state === 'dying' ? t - 3.9 : 1, range: 1, shieldHp: 0, fireEvery: 0,
+        alertT: 0, crouch: false, crouchT: 0, charged: false, t: state === 'dying' ? t - 3.9 : 1, range: 1, shieldHp: 0, fireEvery: 0,
       }, t)
     }
     if (t >= 3.1 && t < 3.24) glow(ctx, PINK, 16, () => rect(ctx, v.X(gx + 22), v.Y(ly - 36) - 2 * v.s, v.X(px) - v.X(gx + 22), 4 * v.s, PINK), v.cheap)
@@ -340,11 +406,22 @@ export function drawEnding(ctx: CanvasRenderingContext2D, st: CutState, cam: Cam
       // Away into the sun, smaller every beat.
       const fu = clamp((t - 10.6) / 8, 0, 1)
       const start = { x: v.X(wx), y: v.Y(wy) }
-      const sun = sunGeom(v, lift)
       const x = start.x + (sun.x - start.x) * fu
       const y = start.y + (sun.y - start.y) * fu - Math.sin(fu * Math.PI) * h * 0.08
       const k = v.s * (1.5 - fu * 1.4)
       const flyV: View = { ...v, s: k / 1, X: q => q, Y: q => q }
+      // Discovered Echoes leave a faint golden starlight wake; all 5 bring a second winged escort!
+      if (echoes > 0) {
+        for (let i = 0; i < echoes; i++) {
+          const lag = clamp(fu - (i + 1) * 0.035, 0, 1)
+          const tx = start.x + (sun.x - start.x) * lag
+          const ty = start.y + (sun.y - start.y) * lag - Math.sin(lag * Math.PI) * h * 0.08 + Math.sin(t * 4 + i * 2) * 5 * k
+          glow(ctx, GOLD, 6, () => rect(ctx, tx, ty, Math.max(1.5, 2.4 * k), Math.max(1.5, 2.4 * k), i % 2 ? CYAN : GOLD), v.cheap, 0.5)
+        }
+        if (echoes >= 5) {
+          drawWinged(ctx, flyV, x - 52 * k, y - 24 * k, 0.72, t + 0.8, 1)
+        }
+      }
       drawWinged(ctx, flyV, x, y, 1, t, 1)
       if (fu < 0.8) {
         glow(ctx, look.accent, 8, () => rect(ctx, x - 8 * k, y - 26 * k, 6 * k, 9 * k, look.accent), v.cheap)
