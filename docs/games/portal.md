@@ -71,8 +71,8 @@ door leaves as you step on it.
 On the engine's `exit` event the shell saves (with the blade), writes
 sessionStorage `portal.return` = `{ map, entry: <exit id> }`, then calls
 `useTheme().launch(theme)` or `location.assign(url)`. On mount it starts at
-`portal.return` if the world has that spot, else on the plaza start (just
-below Petter's door, facing the name), with the local save's items,
+`portal.return` if the world has that spot, else on the plaza start (out
+in the middle of the plaza, facing the name), with the local save's items,
 hearts, flags and play time. The profile's copy is pulled in the
 background and replaces the run only if nothing has been saved this
 session. Back from a URL through the browser's page cache, `pageshow`

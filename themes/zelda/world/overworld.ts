@@ -15,9 +15,9 @@
  * One gate leads on from the coast (`gates.ts`): north out of Whisper Woods, past a boulder, between two lamp posts,
  * into the Paperwood (`paperwood.ts`). The pier ends at its last step: past the cape the sea is not recorded yet.
  *
- * The start stands just below Petter's door, so the name and two buildings
- * are in view on a phone (≈15×28 tiles) and on a desktop (≈18×11).
- * tests/portal-world.test.mjs checks both. The town has no enemies.
+ * The start stands out in the middle of the plaza (tile 17,10), facing Petter's
+ * house, so the name and at least two buildings are in view on a phone and on a
+ * desktop. tests/portal-world.test.mjs checks both. The town has no enemies.
  * Tile legend: types.ts. Marker chars are listed in `marks` below.
  */
 import type { MapDef } from '../types'
@@ -44,9 +44,9 @@ export const OVERWORLD: MapDef = {
     'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH.:.ZZZ.TTTT..:.....TTTTT;;;..TTTTRTTT#..HHHBHHH....HHHÛHHH..##T:...,..:T#',
     'TTHHHHHHHHHtHHHHHHHHHHHtHHHHHHHt.ZZķZZTTTTT:.....TTTTTTT;;..TTTT.TTT#.....E....:.N...,.....##.Gz.G,.G..#',
     'TTHHHHßHHHH.HHHHHpHHHHH.HHHŁHHH...:..:TTTTTT....TTT;;TTTT...TTT;.;TT#.t,,,,,,,,,,,,,,,,,,t.##.....,....#',
-    'TTTT,¤¤¤Ð,,,,,,,,@,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TT#..,:,,,,,,,,,,,,,,:,..##.G..G,.G.g#',
+    'TTTT,¤¤¤Ð,,,,,,,,,,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TT#..,:,,,,,,,,,,,,,,:,..##.G..G,.G.g#',
     'TTT..........::,,,,,,,,,,,,,,::......TTTTTTT...TTTT;;TTT.....TT.;.TT#..,,,,,t~~~~t,,,,,,,..##z....,....#',
-    'TT..HHHHHHHHH:,,,,,,,,,,,,,:.....:....TTTTT;..;..TTTTTTT..d.....;......,,,,,,~~~~,,,,y,,,..##.G..G,.G..#',
+    'TT..HHHHHHHHH:,,,@,,,,,,,,,:.....:....TTTTT;..;..TTTTTTT..d.....;......,,,,,,~~~~,,,,y,,,..##.G..G,.G..#',
     'TT..HHHHHHHHH,,,,,t~~~~t,,,t..:...T...TTTTT;;...;TTTTTTTT.......;......,,,,,,~~~~,,,,,,,,..##:....,....#',
     'TT..HHHHHHHHH,,,,,,~~~~,,Ω,,..ZZZ...:.TTTTTT;...;;TTTTTTTTTTT;;TTTTT#..,,,,,t~~~~t,,,,,,,....,,,,,,....#',
     'TT.tHHHHHHHHHt,,8,,~~~~,,,,,.tZÞZt....TTTTTTTa.;;;;TTTTTTTTT;;;;TTTT#..,:,,,,,,,,,,,,,,:,.......+......#',

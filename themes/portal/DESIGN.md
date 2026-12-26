@@ -59,9 +59,9 @@ direction. At the start a phone (≈15×28 tiles) sees the name, the house and
 the newsstand; a desktop (≈18×11) sees the name, the house and the end of
 the arcade. `tests/portal-world.test.mjs` checks both.
 
-- **Start**: just below Petter's door, facing up at the name. (A desktop
-  view is only about 11 tiles tall, so the name has to sit within five rows
-  of the hero; the plaza and fountain open out below.)
+- **Start**: out in the middle of the plaza (tile 17,10), facing up at the
+  name, with the house door visible behind and the fountain opening right
+  beside.
 - **The name**: `PETTER HAREIM` as a scale-3 decal painted across the roof
   of Petter's house, with `PHAREIM.NO` smaller under it. The most visible
   thing on the first screen. Two rows of trees above keep it clear of the

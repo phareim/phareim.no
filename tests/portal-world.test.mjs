@@ -593,13 +593,54 @@ describe('portal world', () => {
       }
     })
     assert.ok(blocks.length >= 3, 'house, arcade and newsstand')
-    // 390×844 phone at 3× (≈15×28 tiles) and 1280×800 desktop at 1× and 2× (≈20×12.5, ≈18×11).
-    for (const [label, vw, vh] of [['phone', 14.6, 28], ['desktop 1x', 20, 12.5], ['desktop 2x', 17.8, 11.1]]) {
-      const cam = P.cameraFor(s, vw, vh)
-      const inView = (x, y, w, h) => x >= cam.x - 1e-6 && y >= cam.y - 1e-6 && x + w <= cam.x + vw + 1e-6 && y + h <= cam.y + vh + 1e-6
-      assert.ok(inView(name.x - nameW / 2, name.y, nameW, nameH), `${label}: the name is cut off`)
-      // A building counts when at least two of its tiles show.
-      const shown = blocks.filter(b => b.filter(([x, y]) => inView(x, y, 1, 1)).length >= 2)
+    // Paper Theatre 3D framing (matches themes/zelda/render/paper/stage.ts) at
+    // 390×844 phone (3×) and 1280×800 desktop (1× and 2×).
+    const T = 16
+    const halfFov = (34 * Math.PI) / 360
+    const tanHalf = Math.tan(halfFov)
+    const mapCols = def.rows[0].length
+    const mapRows = def.rows.length
+    const project = (cssW, cssH, dpr) => {
+      const Wpx = Math.round(cssW * dpr), Hpx = Math.round(cssH * dpr)
+      let hudScale = Math.max(1, Math.floor(Math.min(Wpx / (13 * T), Hpx / (11 * T))))
+      while (Wpx / hudScale > 30 * T) hudScale++
+      const scale = Hpx > Wpx && cssW <= 540 ? Math.max(hudScale, Math.floor(Wpx / (9.5 * T))) : hudScale
+      const vw = Math.ceil(Wpx / scale), vh = Math.ceil(Hpx / scale)
+      const viewTilesH = vh / T, aspect = vw / vh, isPortrait = aspect < 1
+      const tanHalfX = tanHalf * aspect
+      const classicDist = Math.max(6, (Math.max(6, viewTilesH) * 0.5) / tanHalf)
+      const rawDist = isPortrait ? (8.8 * 0.5) / tanHalfX : Math.min((11.3 * 0.5) / tanHalf, (20.8 * 0.5) / tanHalfX)
+      const maxScale = isPortrait ? 0.94 : (viewTilesH <= 10.2 ? 0.94 : 0.96)
+      const dist = Math.max(6, Math.min(rawDist, classicDist * maxScale))
+      const basePitch = (50 * Math.PI) / 180
+      const zoomedVertSpan = 2 * dist * tanHalf
+      const paperHalfX = (zoomedVertSpan * aspect) * 0.5
+      const zoomedHalfZ = (zoomedVertSpan * 0.5) / Math.sin(basePitch)
+      const minX = Math.min(mapCols * 0.5, paperHalfX * 0.92)
+      const focusX = Math.max(minX, Math.min(Math.max(mapCols * 0.5, mapCols - paperHalfX * 0.92), s.hero.x))
+      const minY = Math.min(mapRows * 0.5, zoomedHalfZ * (isPortrait ? 0.72 : 0.88))
+      const maxY = Math.max(mapRows * 0.5, mapRows - zoomedHalfZ * (isPortrait ? 0.55 : 0.75))
+      const focusZ = Math.max(minY, Math.min(maxY, s.hero.y + (isPortrait ? 1.8 : 0)))
+      const t = Math.max(0, Math.min(1, (focusZ - zoomedHalfZ - 0.15) / 2.8))
+      const northHorizon = 1 - t * t * (3 - 2 * t)
+      const pitch = (Math.max(32, 50 - (isPortrait ? 6 : 13) * northHorizon) * Math.PI) / 180
+      const fy = 0.32 + (isPortrait ? 0.42 : 0.68) * northHorizon
+      const camY = fy + dist * Math.sin(pitch)
+      const camZ = focusZ + dist * Math.cos(pitch)
+      return (x, z, y = 0) => {
+        const dx = x - focusX, dy = y - camY, dz = z - camZ
+        const depth = -(dy * Math.sin(pitch) + dz * Math.cos(pitch))
+        const up = dy * Math.cos(pitch) - dz * Math.sin(pitch)
+        return depth > 0 && Math.abs(dx / (depth * tanHalfX)) <= 1 + 1e-6 && Math.abs(up / (depth * tanHalf)) <= 1 + 1e-6
+      }
+    }
+    for (const [label, cssW, cssH, dpr] of [['phone', 390, 844, 3], ['desktop 1x', 1280, 800, 1], ['desktop 2x', 1280, 800, 2]]) {
+      const visible = project(cssW, cssH, dpr)
+      const rectInView = (x, z, w, h, y = 0) =>
+        visible(x, z, y) && visible(x + w, z, y) && visible(x, z + h, y) && visible(x + w, z + h, y)
+      assert.ok(rectInView(name.x - nameW / 2, name.y, nameW, nameH, 1.5), `${label}: the name is cut off`)
+      // A building counts when at least two of its tiles (base or roof) show.
+      const shown = blocks.filter(b => b.filter(([x, y]) => rectInView(x, y, 1, 1, 0) || rectInView(x, y, 1, 1, 1.5)).length >= 2)
       assert.ok(shown.length >= 2, `${label}: only ${shown.length} building(s) in view`)
     }
   })
