@@ -10,7 +10,7 @@
  */
 import type { Ctx, Handler, HeroId, RoomId, Script } from '../types'
 import { F } from './flags'
-import { deedCount, DEED_COUNT, endingRank } from './deeds'
+import { deedCount, DEED_COUNT, DEEDS, endingRank } from './deeds'
 import { CAR, GATE, SPOT } from './rooms/driveway'
 import { ROOF } from './rooms/roof'
 import { LAB as LABROOM } from './rooms/lab'
@@ -510,9 +510,15 @@ function* finale(c: Ctx): Script {
   yield c.sayAs('professor', 'Well, don\'t stand there dripping on my tiles. Brunhilde is waiting.')
   yield c.say('How do you know her name?')
   yield c.sayAs('professor', 'You said it forty times tonight, dear. I was on the fridge.')
-  if (c.is('lab.doodle')) yield c.sayAs('professor', 'And whoever drew the sandwich on my blackboard: remarkably well-proportioned.')
-  if (c.is(F.sardineTour)) yield c.say('And after all that, we STILL never got that sardine tin open.')
-  if (c.is(F.bonesToppled)) yield c.sayAs('dag', 'Tell Mr Bones I\'m sorry again about the ribs.')
+  // Tailored curtain-call callbacks for every secret deed pulled off during the run
+  // (radio-ears gets its punchline on the driveway below).
+  for (const d of DEEDS) {
+    if (d.id === 'radio-ears') continue
+    if (!c.is(d.flag)) continue
+    yield c.sayAs(d.curtain.who, d.curtain.text)
+    if (d.id === 'wrong-charge') yield c.sayAs('dag', 'Science is messy, Professor.')
+    if (d.id === 'arcade-easter') yield c.sayAs('professor', 'Ignore the pirate frequencies, dear.')
+  }
 
   // Out to the driveway.
   yield c.fade(1, 0.8)
@@ -570,20 +576,41 @@ function* finale(c: Ctx): Script {
     : 'Lovely boys. Terrible ears.')
   yield c.wait(0.4)
 
-  // Credits.
+  // Credits & tailored character curtain-call postcards.
   yield c.fade(1, 1.2)
   c.set(F.won)
   const deeds = deedCount(c.s)
   yield c.card('NIGHT OF THE DEAD BATTERY', 3.4)
-  yield c.card('Kjell, Dag and Espen, in rabbit suits', 3)
-  yield c.card('Villa Voltvik and everyone in it: Mr Bones, Aunt Hedvig, Gustav, Count Flapula and Professor Ottilie Voltvik', 4.2)
-  yield c.card('Brunhilde appears by kind permission of Kjell, who would like her back now', 3.4)
+  yield c.card('Kjell, Dag and Espen, in rabbit suits', 2.8)
+  yield c.card(c.is(F.arcadeEaster)
+    ? 'POSTCARD: Brunhilde passed Rex and Nova on Mountain Pass. Kjell refused to race.'
+    : c.is(F.sardineTour)
+      ? 'POSTCARD: The 1987 sardine tin rides in Brunhilde\'s glovebox. Still unopened.'
+      : 'POSTCARD: Brunhilde appears by kind permission of Kjell, who would like her back now.', 3.6)
+  yield c.card(c.is(F.bonesSerenade)
+    ? 'CURTAIN CALL: Mr Bones and Aunt Hedvig formed a 1926 jazz duo. Ribcage on drums.'
+    : c.is(F.foxtrot)
+      ? 'CURTAIN CALL: Aunt Hedvig still dances the 1926 foxtrot with her crystal ball.'
+      : c.is(F.mouseMet)
+        ? 'CURTAIN CALL: Mr Bones ordered forty kilos of carrots. The boiler mice approved.'
+        : 'CURTAIN CALL: Mr Bones finally warmed up. Aunt Hedvig still waits for postcards.', 3.8)
+  yield c.card(c.is(F.wrongCharge)
+    ? 'CURTAIN CALL: Gustav sleeps full of ham. The lab smells faintly of toasted pickle.'
+    : c.is('storeroom.interviewed')
+      ? 'CURTAIN CALL: Count Flapula and Margit co-host Spøkelsesjegerne Episode 13.'
+      : 'CURTAIN CALL: Gustav dreams of ham. Count Flapula discovered lingonberry jam.', 3.8)
+  yield c.card(c.is(F.artCritic)
+    ? 'CURTAIN CALL: Professor Voltvik straightened one portrait. The house tilted it back.'
+    : c.is(F.emfSweep)
+      ? 'CURTAIN CALL: Professor Voltvik banned EMF meters near the fridge. Mostly.'
+      : 'CURTAIN CALL: Professor Ottilie Voltvik kept the monocle and bought a quieter fridge.', 3.8)
   if (deeds >= DEED_COUNT) {
     yield c.card(`SECRET GAGS ${deeds}/${DEED_COUNT} - ${endingRank(deeds)}! Even Mrs Whiskers is impressed.`, 3.8)
   } else if (deeds >= 4) {
     yield c.card(`SECRET GAGS ${deeds}/${DEED_COUNT} - ${endingRank(deeds)}. Episode twelve is going to be huge.`, 3.6)
+  } else {
+    yield c.card(`SECRET GAGS ${deeds}/${DEED_COUNT} - ${endingRank(deeds)}. Check the Joke Box next run!`, 3.4)
   }
-  yield c.card('Made overnight for Petter by Claude', 3.2)
-  yield c.card('Thanks for playing. Drive home safe.', 3)
+  yield c.card('Made for Petter by Claude. Thanks for playing. Drive home safe.', 3.2)
   yield c.end()
 }

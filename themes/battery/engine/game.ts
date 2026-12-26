@@ -33,6 +33,10 @@ export interface Content {
   hintTarget?(c: Ctx): HeroId | null
   /** LOOK AT a friend's portrait. */
   lookHero?(c: Ctx, at: HeroId): HandlerResult
+  /** Optional soft banter when switching heroes across floors. */
+  onSwitch?(c: Ctx, from: HeroId, to: HeroId): HandlerResult
+  /** Optional rich multi-voice dumbwaiter transfer script. */
+  dumbwaiter?(c: Ctx, item: ItemId, from: HeroId, to: HeroId, up: boolean, fallbackArrive?: string): Script
   /** Optional secret gags for toast notifications. */
   deeds?: readonly DeedInfo[]
 }
@@ -698,16 +702,22 @@ export class Game {
     if (refuse) { yield* refuse; return }
     if (!this.s.inv[this.hero].includes(item)) return
     const up = floorRank(this.content.heroes[to].floor) > floorRank(this.heroDef().floor)
+    const from = this.hero
+    this.failStreak = 0
+    this.arrived[to] = this.clock
+    if (this.content.dumbwaiter) {
+      yield* this.content.dumbwaiter(c, item, from, to, up, def.arrive?.[to])
+      this.events.push({ t: 'save' })
+      return
+    }
     yield c.say(c.pick(up
       ? ['Sending it up the dumbwaiter.', 'Up it goes.', `Coming up, ${this.content.heroes[to].name}.`]
       : ['Sending it down the dumbwaiter.', 'Down it goes.', `Coming down, ${this.content.heroes[to].name}.`]))
     yield c.sfx('dumbwaiter')
     c.give(item, to)
-    this.failStreak = 0
-    this.arrived[to] = this.clock
     let sardineTourJustDone = false
     if (item === 'sardines') {
-      c.set('sardines.seen.' + this.hero)
+      c.set('sardines.seen.' + from)
       c.set('sardines.seen.' + to)
       if (c.is('sardines.seen.kjell') && c.is('sardines.seen.dag') && c.is('sardines.seen.espen') && !c.is('easter.sardineTour')) {
         c.set('easter.sardineTour')
@@ -754,6 +764,7 @@ export class Game {
   /** Start a script if nothing hard is running; returns false if it could not. */
   start(fn: () => Script, soft = false): boolean {
     if (this.stack.length && !this.soft) return false
+    if (this.stack.length && this.soft) this.cancelSoft()
     this.stack = [{ gen: fn() }]
     this.cmd = null
     this.soft = soft
@@ -772,6 +783,7 @@ export class Game {
     if (this.stack.length && this.soft) {
       this.stack = []
       this.cmd = null
+      this.speech = null
       this.soft = false
       this.walkers.delete(this.hero)
     }
@@ -779,8 +791,9 @@ export class Game {
 
   switchHero(id: HeroId) {
     if (id === this.s.hero || this.busy) return
+    const prev = this.s.hero
     this.cancelSoft()
-    this.walkers.delete(this.s.hero)
+    this.walkers.delete(prev)
     this.resetSentence()
     this.s.hero = id
     this.invScroll = 0
@@ -790,6 +803,15 @@ export class Game {
     this.syncMusic()
     this.events.push({ t: 'save' })
     this.hover = this.pointer ? this.hitTest(this.pointer.x, this.pointer.y) : null
+    if (!this.ended && !this.s.flags['won'] && this.content.onSwitch) {
+      const r = this.content.onSwitch(this.ctx(), prev, id)
+      if (typeof r === 'string') {
+        const game = this
+        this.start(function* (): Script { yield { t: 'say', who: game.hero, text: r } }, true)
+      } else if (r && typeof (r as Script).next === 'function') {
+        this.start(() => r as Script, true)
+      }
+    }
   }
 
   private pick(i: number) {

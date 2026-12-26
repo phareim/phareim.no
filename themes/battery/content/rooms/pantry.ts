@@ -12,6 +12,7 @@
  */
 import type { Ctx, RoomDef, Script } from '../../types'
 import { F } from '../flags'
+import { intercomCall } from '../banter'
 
 /** Where things are, for the painters and the story (the intro drops Dag down the chute). */
 export const PANTRY = {
@@ -174,9 +175,14 @@ export const room: RoomDef = {
         },
         use: 'I\'d fit one leg in it. One leg\'s no use to anyone up there.',
         talk: function* (c) {
-          yield c.say('Hellooo?')
-          yield c.wait(0.6)
-          yield c.say('…The shaft says hellooo back. That\'s either an echo or Espen.')
+          if (!c.is('pantry.dwIntro')) {
+            c.set('pantry.dwIntro')
+            yield c.say('Hellooo?')
+            yield c.wait(0.6)
+            yield c.say('…The shaft says hellooo back. That\'s either an echo or Espen.')
+            return
+          }
+          yield* intercomCall(c)
         },
         push: 'It slides up, it slides down. It\'s a lift. That\'s all it knows.',
       },

@@ -5,6 +5,7 @@ import { HEROES, NPCS } from './heroes'
 import { ITEMS } from './items'
 import { intro } from './story'
 import { hint, hintTarget, lookHero } from './hints'
+import { dumbwaiterReaction, switchBanter } from './banter'
 import { DEEDS } from './deeds'
 import { room as driveway } from './rooms/driveway'
 import { room as foyer } from './rooms/foyer'
@@ -29,5 +30,7 @@ export const CONTENT: Content = {
   hint,
   hintTarget,
   lookHero,
+  onSwitch: switchBanter,
+  dumbwaiter: dumbwaiterReaction,
   deeds: DEEDS,
 }
