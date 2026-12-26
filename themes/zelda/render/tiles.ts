@@ -1012,7 +1012,7 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
           break
         case 'X': {
           // Laser gate bars
-          const a = reduced ? 1 : 0.75 + 0.25 * Math.sin(time * 12 + tx)
+          const a = reduced ? 1 : 0.93 + 0.07 * Math.sin(time * 12 + tx)
           g.fillStyle = '#12081e'; g.fillRect(px, py, T, T)
           g.fillStyle = `rgba(255,47,160,${a})`
           for (let i = 2; i < T; i += 4) g.fillRect(px + i, py, 1, T)
@@ -1053,7 +1053,7 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
             r(g, '#c9b49c', px, py + 11, T, 1); r(g, '#c9b49c', px, py + 13, T, 1)
             lights.push({ x: wx, y: wy, r: 1.6, color: col, a: 0.45 })
           } else {
-            g.fillStyle = dark
+            g.fillStyle = t === 'P' ? '#a0246f' : '#17809a'
             // (Down: where it will stand, dashed as a line to cut along.)
             for (let i = 1; i < 15; i += 4) for (const e of [1, 14]) { g.fillRect(px + i, py + e, 2, 1); g.fillRect(px + e, py + i, 1, 2) }
           }

@@ -58,6 +58,7 @@ const COL_PAPER_CORE = new THREE.Color('#f7f0db')
 const COL_FENCE = new THREE.Color('#5a3040')
 /** The dark line inside every cut edge. */
 const COL_INK = new THREE.Color('#150d2a')
+const COL_GATE = new THREE.Color('#3a1c4c')
 const COL_PAPER_EDGE_SHADE = new THREE.Color('#dfd3bc')
 const COL_KRAFT_FLUTE_HI = new THREE.Color('#cbb690')
 const COL_KRAFT_FLUTE_LO = new THREE.Color('#b39b74')
@@ -84,6 +85,8 @@ function hash01(x: number, y: number, salt = 0): number {
   h ^= h >>> 16
   return (h >>> 0) / 4294967296
 }
+
+const BOX_UV = [[0, 1], [0, 0], [1, 0], [1, 1]] as const
 
 /** Lightweight indexed BufferGeometry builder for merged craft-paper meshes. */
 class MeshBuilder {
@@ -161,7 +164,7 @@ class MeshBuilder {
     this.idx.push(a, b, d)
   }
 
-  /** Axis-aligned solid paper box (primarily for trim strips, eaves & sills). */
+  /** Axis-aligned solid paper box (primarily for trim strips, eaves & sills). `ink`: the one point of the picture it is all of. */
   box(
     x0: number,
     y0: number,
@@ -169,19 +172,21 @@ class MeshBuilder {
     x1: number,
     y1: number,
     z1: number,
-    topCol: THREE.Color,
-    sideCol: THREE.Color = topCol,
+    topCol?: THREE.Color,
+    sideCol: THREE.Color | undefined = topCol,
+    ink?: readonly [number, number],
   ): void {
+    const [a, b, c, d] = ink ? [ink, ink, ink, ink] : BOX_UV
     // Top (+Y)
-    this.quad([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [0, 1, 0], [0, 1], [0, 0], [1, 0], [1, 1], topCol)
+    this.quad([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [0, 1, 0], a, b, c, d, topCol)
     // South (+Z)
-    this.quad([x0, y1, z1], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [0, 0, 1], [0, 1], [0, 0], [1, 0], [1, 1], topCol)
+    this.quad([x0, y1, z1], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [0, 0, 1], a, b, c, d, topCol)
     // North (-Z)
-    this.quad([x1, y1, z0], [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [0, 0, -1], [0, 1], [0, 0], [1, 0], [1, 1], sideCol)
+    this.quad([x1, y1, z0], [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [0, 0, -1], a, b, c, d, sideCol)
     // East (+X)
-    this.quad([x1, y1, z1], [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [1, 0, 0], [0, 1], [0, 0], [1, 0], [1, 1], sideCol)
+    this.quad([x1, y1, z1], [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [1, 0, 0], a, b, c, d, sideCol)
     // West (-X)
-    this.quad([x0, y1, z0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [-1, 0, 0], [0, 1], [0, 0], [1, 0], [1, 1], sideCol)
+    this.quad([x0, y1, z0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [-1, 0, 0], a, b, c, d, sideCol)
   }
 
   build(): THREE.BufferGeometry {
@@ -774,6 +779,9 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
           continue
         }
 
+        // (One sees the floor between the bars of a laser gate.)
+        if (t === 'X') groundChunks.at(x, y).quad([x, elev, y], [x, elev, y + 1], [x + 1, elev, y + 1], [x + 1, elev, y], [0, 1, 0], uvNW, uvSW, uvSE, uvNE)
+
         // 3. Regular stepped craft-paper ground tile (skip under solid walls).
         if (tier !== 'wall') {
           groundChunks.at(x, y).quad(
@@ -1145,8 +1153,11 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       return a.wallMask[y * cols + x] === 1
     }
 
+    /** A laser gate indoors is no wall but a cage of bars (`gate` below): the walls beside it show their sides. */
+    const isGateAt = (x: number, y: number): boolean => a.kind !== 'overworld' && isWallAt(x, y) && m.tiles[y * cols + x] === 'X'
+
     const wallHeightAt = (x: number, y: number): number => {
-      if (!isWallAt(x, y)) return 0
+      if (!isWallAt(x, y) || isGateAt(x, y)) return 0
       if (isInterior && y === rows - 1) return cutawayH
       if (isDungeon) {
         if (y === rows - 1) return cutawayH
@@ -1155,6 +1166,41 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         }
       }
       return fullH
+    }
+
+    /**
+     * A laser gate: bars over the top and down each open side of its tile, so that it is a gate from the north, from the
+     * south and in a side wall, with a rail along the edges they are bent over and one along the floor. Their light is a
+     * pixel of the tile's own art, which flickers.
+     */
+    const gate = (x: number, y: number) => {
+      const p = 1 / T
+      const south = isDungeon && y === zSouth && x >= s.zone.x && x < s.zone.x + s.zone.w
+      const h = south || y === rows - 1 ? 0.5 : fullH
+      const open = (dx: number, dy: number) => !isWallAt(x + dx, y + dy)
+      const barB = wallChunks.at(x, y)
+      const railB = trimChunks.at(x, y)
+      const [n, so, w, e] = [open(0, -1), open(0, 1), open(-1, 0), open(1, 0)]
+      for (let i = 1; i < T; i += 4) {
+        const ink = mapUV(a, x + (i + 1.5) * p, y + 0.5)
+        const bar = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => barB.box(x0, y0, z0, x1, y1, z1, undefined, undefined, ink)
+        const [b0, b1] = [i * p, (i + 2) * p]
+        bar(x + b0, h - 2 * p, y, x + b1, h - p, y + 1)
+        if (so) bar(x + b0, 0, y + 1 - 2 * p, x + b1, h - p, y + 1 - p)
+        if (n) bar(x + b0, 0, y + p, x + b1, h - p, y + 2 * p)
+        if (w) bar(x + p, 0, y + b0, x + 2 * p, h - p, y + b1)
+        if (e) bar(x + 1 - 2 * p, 0, y + b0, x + 1 - p, h - p, y + b1)
+      }
+      const rail = (x0: number, z0: number, x1: number, z1: number) => {
+        for (const [y0, y1] of [[0, 2 * p], [h - 3 * p, h]] as const) {
+          railB.box(x0, y0, z0, x1, y1, z1, COL_GATE)
+          railB.box(x0, y1, z0, x1, y1 + p, z1, COL_PAPER_CORE, COL_PAPER_EDGE_SHADE)
+        }
+      }
+      if (so) rail(x, y + 1 - 2 * p, x + 1, y + 1)
+      if (n) rail(x, y, x + 1, y + 2 * p)
+      if (w) rail(x, y, x + 2 * p, y + 1)
+      if (e) rail(x + 1 - 2 * p, y, x + 1, y + 1)
     }
 
     // A room stands on a stage: two sheets of board under it, each a step wider.
@@ -1177,6 +1223,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         const h = wallHeightAt(x, y)
         const t = m.tiles[y * cols + x]!
         if (ownTiles?.(t, x, y) || (a.kind === 'overworld' && isWallChar(t))) continue
+        if (isGateAt(x, y)) { gate(x, y); continue }
         const below = y + 1 < rows ? m.tiles[(y + 1) * cols + x]! : '#'
         const isClassicFace =
           !isWallChar(below) && !(isDungeon && (below === 'L' || below === 'K'))
@@ -1204,8 +1251,10 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         const hE = wallHeightAt(x + 1, y)
         const hW = wallHeightAt(x - 1, y)
 
-        if (printed) topQuad(x, y, h, t === '%')
-        else if (!isClassicFace && h > cutawayH + 0.05) {
+        // (A locked door in a side wall is seen from above, so it is there one must see what it is.)
+        const sideDoor = (t === 'L' || t === 'K') && (!isWallAt(x - 1, y) || !isWallAt(x + 1, y))
+        if (printed && !sideDoor) topQuad(x, y, h, t === '%')
+        else if (sideDoor || (!isClassicFace && h > cutawayH + 0.05)) {
           wallB.quad(
             [x, h, y],
             [x, h, y + 1],

@@ -2,7 +2,8 @@
 // The shell smoke: Neon Shrine's shell (Zelda.vue) in a headless Chrome, as a phone sees it. It loads the game with a
 // save, opens the menu on each of its pages with M, N and P, turns the cassette with V and with the
 // corner's button, presses its chart, and closes with Escape. It opens the newsstand with a thumb that stays down longer
-// than the button does, and swings the blade when it is closed again. Last it empties every canvas behind the game's back, as an
+// than the button does, and swings the blade when it is closed again. It changes enough tiles, out of sight, for a larger
+// sheet of cards, which must leave those in sight as they are (dev server only). Last it empties every canvas behind the game's back, as an
 // iPhone can, and changes the map: the picture must come back by itself (dev server only). After every step: the menu's state and the cassette's
 // side are the ones that step should leave, the game's canvas shows a picture, and the page has logged no error. The node tests do not run the shell, so run this after a change to it.
 //
@@ -64,6 +65,7 @@ const read = () => b.eval(`(() => {
     news: !!document.querySelector('.nw-box'),
     story: !!document.querySelector('.nw-body'),
     chain: !!window.__chain,
+    cards: !!window.__whole,
     swung: window.__swung === true,
     colours: colours.size,
     black: black > 96 * 96 / 3,
@@ -170,6 +172,24 @@ try {
       if (more < 60) console.log(`     (${more} px of the chain)`)
       await b.eval(`window.__chain = ${more >= 60}; Object.defineProperty(window.__zelda.state, 'hook', { configurable: true, enumerable: true, writable: true, value: null })`)
     }, { ...PLAY, chain: true })
+  }
+  if (await b.eval('!!window.__zelda')) {
+    // The tiles that stand are cards cut from one sheet, which is made larger when the map needs more of them. Forty blocks
+    // are set down where nobody sees them: what is seen, a ring of rocks with a chest in it, may not change by more than it does by itself.
+    const shift = () => b.eval(`(() => { const a = document.querySelector('canvas.zelda-canvas'), c = document.createElement('canvas'); c.width = a.width; c.height = a.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(a, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; const was = window.__was; window.__was ??= d; let n = 0; if (was) for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - was[i]) + Math.abs(d[i + 1] - was[i + 1]) + Math.abs(d[i + 2] - was[i + 2]) > 90) n++; return n * 1000 / (c.width * c.height) })()`)
+    /** Of a few looks the one that is least off, in thousandths of the picture: people walk through it, and the grass moves. */
+    const off = async () => { let least = Infinity; for (let i = 0; i < 6; i++) { await b.sleep(250); least = Math.min(least, await shift()) } return least }
+    await check('the cards are whole after a tile change that needs a larger sheet of them', async () => {
+      await b.eval(`(() => { const s = window.__zelda.state; s.map.enemies.length = 0; Object.assign(s.hero, { x: 51.5, y: 37.5, dir: 'down' }) })()`)
+      await b.sleep(2500)
+      await shift()
+      const before = await off()
+      await b.eval(`(() => { const m = window.__zelda.state.map, h = window.__zelda.state.hero; let n = 40; window.__tiles = m.tiles.slice(); for (let i = 0; i < m.tiles.length && n; i++) if (m.tiles[i] === '.' && Math.abs(i % m.w - h.x) > 30) { m.tiles[i] = 'b'; n-- } m.version++ })()`)
+      await b.sleep(1000)
+      const after = await off()
+      console.log(`     (${before.toFixed(1)} before, ${after.toFixed(1)} after)`)
+      await b.eval(`(() => { const m = window.__zelda.state.map; window.__whole = ${after < before + 25}; window.__tiles.forEach((t, i) => { m.tiles[i] = t }); m.version++ })()`)
+    }, { ...PLAY, cards: true })
   }
   await check('the canvases are emptied and the map changes: all of it is painted again', async () => {
     const emptied = await b.eval(`(() => {
