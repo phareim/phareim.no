@@ -1,15 +1,16 @@
 /**
- * The Hall of Fame as a place in Neon Shrine's world (2026-09-25): the
- * shrine's hall of champions at night. A brick wall with tall arched
- * windows onto the dusk sky (the striped sun low in the big arch), pillars
- * with torches, hanging banners, trophies on pedestals, and under the big
- * arch a stone statue of the hero raising a crystal blade between two
- * crystal braziers. A rose carpet runs from the statue to the viewer.
+ * The Hall of Fame as a place in Neon Shrine's world: the shrine's Neon Coast
+ * hall of champions at night. A brick wall with tall arched windows onto the
+ * dusk sky (the striped sun low in the big arch), dithered light shafts across
+ * the hall, pillars with torches, hanging banners, gold/silver/bronze trophies
+ * on pedestals, and under the big arch a stone statue of the hero raising a
+ * crystal blade between two crystal braziers. A rose carpet runs from the
+ * statue to the viewer.
  *
  * The static hall is painted once per `layout()`; `draw()` blits it and adds
- * what moves: torch flames, embers, the blade's shimmer, the lights. The
- * big arch sits right of centre on wide screens so the ranking panel (left)
- * does not cover it, and in the middle on phones.
+ * what moves: torch flames, reactive crystal brazier flames (tinted to the
+ * active cabinet, or royal gold on Arcade Legend), rising embers/starlight
+ * motes, the blade's shimmer, trophy glints, and a board-switch light pulse.
  */
 import { makeCanvas, type PixelStage } from '../base/pixel/stage'
 import { bayer, shade, sprite } from '../base/pixel/sprites'
@@ -91,9 +92,11 @@ const CROWN = [
 ]
 
 const statueRows = shade(STATUE, 'g', 'W', 'G')
-const cupRows = shade(CUP, 'y', 'e', 'Y')
-const gemRows = shade(GEM, 'c', 'w', 'C')
-const crownRows = shade(CROWN, 'y', 'e', 'Y')
+const goldCupRows = shade(CUP, 'y', 'e', 'Y')
+const silverCrownRows = shade(CROWN, 'W', 'w', 'g')
+const bronzeGemRows = shade(GEM, 'o', 'e', 'j')
+const cyanGemRows = shade(GEM, 'c', 'w', 'C')
+const haloCrown = sprite(shade(CROWN, 'y', 'e', 'Y'))
 
 interface Torch { x: number; y: number }
 interface Trophy { x: number; y: number; color: string }
@@ -111,6 +114,21 @@ export function createHallScene() {
   let braziers: Torch[] = []
   let trophies: Trophy[] = []
   let sunGlow = { x: 0, y: 0 }
+
+  // Dynamic theme reactivity from the active Hall of Fame board.
+  let accent = '#ffd23f'
+  let isLegend = true
+  let pulseUntil = -1
+  let lastTime = 0
+
+  function setTheme(nextAccent: string, legend: boolean) {
+    accent = nextAccent || '#2ff3ff'
+    isLegend = legend
+  }
+
+  function triggerPulse() {
+    pulseUntil = lastTime + 0.55
+  }
 
   /** An arched window: its outline for both the sky layer and the wall. */
   function archRows(w: number, h: number): { x0: number; x1: number }[] {
@@ -288,7 +306,7 @@ export function createHallScene() {
     H = vh
     floorY = Math.round(H * 0.8)
     const wide = W >= 260
-    focusX = Math.round(wide ? W * 0.72 : W / 2)
+    focusX = Math.round(wide ? W * 0.74 : W / 2)
     hall = makeCanvas(W, H)
     sky = makeCanvas(W, H)
     const g = hall.getContext('2d')!
@@ -347,18 +365,23 @@ export function createHallScene() {
     sg.drawImage(st, statueX, statueY)
     sg.globalCompositeOperation = 'source-over'
 
-    // Trophies on pedestals along the floor, away from the carpet.
-    const kinds = [cupRows, gemRows, crownRows]
+    // Gold, silver, bronze, and crystal trophies on pedestals along the floor.
+    const kinds: { rows: string[]; color: string }[] = [
+      { rows: goldCupRows, color: '#ffd23f' },
+      { rows: silverCrownRows, color: '#d4e4ff' },
+      { rows: bronzeGemRows, color: '#ff9d5c' },
+      { rows: cyanGemRows, color: '#2ff3ff' },
+    ]
     let k = 0
     for (const side of [-1, 1]) {
       for (let i = 0; ; i++) {
         const cx = focusX + side * (48 + i * Math.round(step / 2))
         if (cx < 8 || cx > W - 8) break
-        const rows = kinds[k++ % kinds.length]!
+        const kind = kinds[k++ % kinds.length]!
         const top = paintPedestal(g, cx, 10, 16 + (i % 2) * 4)
-        const s = sprite(rows)
+        const s = sprite(kind.rows)
         g.drawImage(s, Math.round(cx - s.width / 2), top - s.height)
-        trophies.push({ x: cx, y: top - Math.round(s.height / 2), color: rows === gemRows ? '#2ff3ff' : '#ffd23f' })
+        trophies.push({ x: cx, y: top - Math.round(s.height / 2), color: kind.color })
       }
     }
   }
@@ -373,10 +396,15 @@ export function createHallScene() {
 
   function draw(stage: PixelStage, time: number) {
     if (!hall || !sky) return
+    lastTime = time
     const g = stage.g
     g.drawImage(sky, 0, 0)
     stage.emitImage(sky)
     g.drawImage(hall, 0, 0)
+
+    const pulse = pulseUntil > time ? Math.sin(((pulseUntil - time) / 0.55) * Math.PI) : 0
+    const brazierCol = isLegend ? '#ffd23f' : accent
+    const brazierCore = isLegend ? '#fff1b0' : '#fff4ff'
 
     const fl = (i: number) => 0.85 + Math.sin(time * 11 + i * 1.7) * 0.08 + Math.sin(time * 23 + i) * 0.05
     torches.forEach((t, i) => {
@@ -388,11 +416,11 @@ export function createHallScene() {
       stage.light(t.x, t.y - 3, 14, '#fff1b0', 0.6)
     })
     braziers.forEach((b, i) => {
-      stage.light(b.x, b.y - 2, 34, '#2ff3ff', 0.75 * fl(i + 5))
+      stage.light(b.x, b.y - 2, 36 + pulse * 14, brazierCol, (0.78 + pulse * 0.35) * fl(i + 5))
     })
-    stage.light(sunGlow.x, sunGlow.y, 60, '#ff2fa0', 0.35)
-    stage.light(focusX, statueY + 2, 24, '#2ff3ff', 0.55 + Math.sin(time * 2) * 0.1)
-    for (const tr of trophies) stage.light(tr.x, tr.y, 12, tr.color, 0.45)
+    stage.light(sunGlow.x, sunGlow.y, 64, isLegend ? '#ffd23f' : '#ff2fa0', isLegend ? 0.42 : 0.35)
+    stage.light(focusX, statueY + 2, 26 + pulse * 18, brazierCol, 0.58 + pulse * 0.4 + Math.sin(time * 2) * 0.1)
+    for (const tr of trophies) stage.light(tr.x, tr.y, 13, tr.color, 0.48)
 
     // The neon strips on the pillars stay at full brightness.
     for (const t of torches) stage.emit(t.x, Math.round(floorY * 0.18), 1, Math.round(floorY * 0.34))
@@ -400,33 +428,58 @@ export function createHallScene() {
     stage.present({
       ambient: '#6f5f9e',
       afterLight: (ag) => {
+        // Subtle dithered dusk spotlight shaft slanting down from the central arch.
+        ag.fillStyle = isLegend ? 'rgba(255, 210, 63, 0.06)' : 'rgba(47, 243, 255, 0.05)'
+        for (let sy = Math.round(floorY * 0.25); sy < floorY + 14; sy += 2) {
+          const frac = (sy - floorY * 0.25) / Math.max(1, floorY * 0.85)
+          const half = Math.round(7 + frac * 18)
+          const cx = Math.round(focusX - frac * 4)
+          ag.fillRect(cx - half, sy, half * 2, 1)
+        }
+
         torches.forEach((t, i) => flame(ag, t.x, t.y - 1, time, i, '#ff8a3d', '#fff1b0'))
-        braziers.forEach((b, i) => flame(ag, b.x, b.y, time, i + 7, '#2ff3ff', '#fff4ff'))
+        braziers.forEach((b, i) => flame(ag, b.x, b.y, time, i + 7, brazierCol, brazierCore))
+
+        // On Arcade Legend: a floating golden pixel crown hovers over the statue's blade.
+        if (isLegend) {
+          const bob = Math.round(Math.sin(time * 2.6) * 1.2)
+          ag.drawImage(haloCrown, Math.round(focusX - haloCrown.width / 2), statueY - 9 + bob)
+        }
+
         // The crystal blade shimmers: one bright pixel runs up it.
         const run = Math.floor(time * 6) % 12
-        if (run < 8) rect(ag, '#fff4ff', statueX + 12, statueY + 8 - run, 1, 1)
-        // Embers and crystal motes rising.
-        const sources = [...torches.map(t => ({ ...t, c: '#ffd23f' })), ...braziers.map(b => ({ ...b, c: '#7ce4ff' }))]
+        if (run < 8) rect(ag, brazierCore, statueX + 12, statueY + 8 - run, 1, 1)
+
+        // Embers and crystal motes rising from torches & braziers.
+        const sources = [
+          ...torches.map(t => ({ ...t, c: '#ffd23f' })),
+          ...braziers.map(b => ({ ...b, c: isLegend ? '#fff1b0' : brazierCol })),
+        ]
         sources.forEach((s, si) => {
-          for (let j = 0; j < 3; j++) {
+          const count = isLegend ? 4 : 3
+          for (let j = 0; j < count; j++) {
             const life = 1.6 + hash2(si, j, 3) * 1.2
             const p = ((time + hash2(si, j, 4) * life) % life) / life
             const x = Math.round(s.x + Math.sin(time * 2 + j + si) * 2 + (hash2(si, j, 5) - 0.5) * 6)
-            const y = Math.round(s.y - 6 - p * 26)
+            const y = Math.round(s.y - 6 - p * 28)
             if (p < 0.85) rect(ag, s.c, x, y, 1, 1)
           }
         })
+
         // Trophy glints now and then.
         trophies.forEach((tr, i) => {
-          const ph = (time * 0.7 + i * 0.37) % 3
+          const ph = (time * 0.75 + i * 0.37) % 3
           if (ph < 0.25) {
             rect(ag, '#fff4ff', tr.x + 2, tr.y - 3, 1, 1)
-            if (ph < 0.12) { rect(ag, '#fff4ff', tr.x + 1, tr.y - 3, 3, 1); rect(ag, '#fff4ff', tr.x + 2, tr.y - 4, 1, 3) }
+            if (ph < 0.12) {
+              rect(ag, '#fff4ff', tr.x + 1, tr.y - 3, 3, 1)
+              rect(ag, '#fff4ff', tr.x + 2, tr.y - 4, 1, 3)
+            }
           }
         })
       },
     })
   }
 
-  return { layout, draw }
+  return { layout, draw, setTheme, triggerPulse }
 }
