@@ -4,11 +4,15 @@
  * Rescue: cream lettering on a night that is deep blue and never black, a warm
  * gold, a jacket red, one cold teal.
  */
+import type { RivalId } from './engine'
+
 export const CREAM = '#ffe9c4'
 export const GOLD = '#ffe45c'
 export const ORANGE = '#ff9a2c'
 export const RED = '#e2343f'
 export const TEAL = '#6cf0e8'
+export const AURORA_GREEN = '#4cf09a'
+export const AURORA_VIOLET = '#b06cf0'
 export const DIM = '#8a90b8'
 /** The night behind the lettering, and the darkest line on the frame. */
 export const NAVY = '#141a3c'
@@ -72,4 +76,41 @@ export function shadeHex(color: string, key: string, s: Shade): string {
     shadeCache.set(id, out)
   }
   return out
+}
+
+const RIVAL_TINTS: Record<RivalId, readonly [number, number, number]> = {
+  'sals-turbo': [232, 62, 68],
+  'skipper': [64, 212, 218],
+  'big-mac': [242, 134, 48],
+  'deputy-dale': [238, 236, 224],
+  'ghost-89': [156, 124, 242],
+  'apex-annie': [250, 214, 62],
+  'summit-king': [248, 232, 196],
+}
+
+/**
+ * Palette-swaps an indexed traffic car bitmap into a distinct rival livery
+ * while keeping dark outlines/tyres and glowing red tail lamps untouched.
+ */
+export function remapRivalRgb(livery: RivalId, r: number, g: number, b: number): [number, number, number] {
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  // Keep outlines, tyres, deep shadows, and glowing red tail lamps intact.
+  if (max < 54) return [r, g, b]
+  if (r > 210 && g < 110 && b < 110) return [r, g, b]
+  // Keep dark glass / chrome neutrally contrasted on cruiser livery.
+  const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255
+  if (livery === 'deputy-dale') {
+    if (lum > 0.52) return [Math.min(255, Math.round(215 + lum * 40)), Math.min(255, Math.round(212 + lum * 40)), Math.min(255, Math.round(200 + lum * 36))]
+    return [Math.round(24 + lum * 36), Math.round(32 + lum * 44), Math.round(62 + lum * 64)]
+  }
+  // Leave pale neutral chrome/window glints mostly crisp, repaint saturated or mid-body paint.
+  const sat = max === 0 ? 0 : (max - min) / max
+  const strength = sat > 0.18 ? 0.78 : 0.45
+  const target = RIVAL_TINTS[livery]
+  const scale = 0.45 + lum * 0.72
+  const nr = Math.min(255, Math.round(r * (1 - strength) + target[0] * scale * strength))
+  const ng = Math.min(255, Math.round(g * (1 - strength) + target[1] * scale * strength))
+  const nb = Math.min(255, Math.round(b * (1 - strength) + target[2] * scale * strength))
+  return [nr, ng, nb]
 }

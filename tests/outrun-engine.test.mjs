@@ -5,8 +5,11 @@ import {
   SEG_LEN, MAX_SPEED, STAGE_SEGS, FORK_SEGS, TRANSITION_SEGS, FORK_SPLIT, CHECKPOINT_AT,
   START_TIME, COUNTDOWN, OFFROAD_MAX, TUMBLE_TIME, CLOSE_PASS_SCORE, GOAL_TIME_SCORE,
   STAGES, STAGE_COUNT, EXTEND_TIME, LANES, TUNNEL_WALL, PLAYER_HALF_W, TUNNELS, CHAIN_WINDOW,
+  DRIFT_BOOST_TIME, DRIFT_SUPER_TIME, DRIFT_BONUS_1, DRIFT_BONUS_2, SLINGSHOT_SCORE,
+  TURBO_MIN, LANDMARK_SCORE, RIVAL_BEAT_LEAD, RIVALS,
   createGame, stepGame, autopilot, displaySpeed, totalScore, worldX, nearestCenter,
-  segmentAt, difficulty,
+  segmentAt, difficulty, stageWeather, stageLandmark, stageRival, isSlickWeather,
+  spawnStageRival, activeRivalCar,
 } from '../themes/outrun/engine.ts'
 
 const GAS = { steer: 0, gas: true, brake: false }
@@ -481,5 +484,211 @@ describe('autopilot', () => {
     }
     assert.ok(off / n < 0.03, `off-road ${Math.round((off / n) * 100)}% of the time`)
     assert.ok(LANES.length === 3)
+  })
+})
+
+describe('power drift & skid trails', () => {
+  function setupBend(col = 0, node = 0) {
+    const s = clean(31, { col, node })
+    const i = parkOnStraight(s, 260)
+    for (let k = i; k < i + 260; k++) {
+      s.segments[k].curve = 4.2
+      s.segments[k].tunnel = false
+      s.segments[k].props = []
+    }
+    s.speed = MAX_SPEED * 0.88
+    return s
+  }
+
+  it('carves a controlled drift in a bend, leaves skid trails, and fires a drift-exit boost', () => {
+    const s = setupBend()
+    const i = Math.floor(s.position / SEG_LEN)
+    // Start on the outside racing line entering a right bend, then carve across the apex.
+    s.playerX = s.segments[i].centers[0] - 0.64
+    const beforeScore = s.score
+    run(s, DRIFT_BOOST_TIME + 0.25, { steer: 1, gas: true, brake: false })
+    assert.equal(s.driftDir, 1)
+    assert.ok(s.drift > 0.3, `drift intensity ${s.drift}`)
+    assert.ok(s.turbo > 0.1, `turbo charged ${s.turbo}`)
+    assert.ok(s.skidHistory.length > 2, 'recorded twin tyre skid trails')
+    // Straightening out cleanly releases the drift-exit boost!
+    const exitEv = run(s, 0.4, { steer: 0, gas: true, brake: false })
+    const boost = exitEv.find(e => e.type === 'drift-boost')
+    assert.ok(boost, 'fired drift-boost event')
+    assert.equal(boost.level, 1)
+    assert.equal(boost.points, DRIFT_BONUS_1)
+    assert.equal(s.drifts, 1)
+    assert.ok(s.boostT > 0.3)
+    assert.ok(s.score - beforeScore > DRIFT_BONUS_1)
+  })
+
+  it('awards a super drift boost after holding a clean drift past DRIFT_SUPER_TIME', () => {
+    const s = setupBend()
+    // Keep the car centered in the wide bend while holding the drift.
+    run(s, DRIFT_SUPER_TIME + 0.2, st => {
+      const c = st.segments[Math.floor(st.position / SEG_LEN)].centers[0]
+      if (st.playerX > c + 0.5) st.playerX = c + 0.5
+      return { steer: 1, gas: true, brake: false }
+    })
+    const exitEv = run(s, 0.35, { steer: 0, gas: true, brake: false })
+    const boost = exitEv.find(e => e.type === 'drift-boost')
+    assert.ok(boost)
+    assert.equal(boost.level, 2)
+    assert.equal(boost.points, DRIFT_BONUS_2)
+  })
+
+  it('charges turbo faster on slick rain/snow roads than on dry asphalt', () => {
+    const dry = setupBend(0, 0) // NEO BOSTON (clear)
+    const wet = setupBend(1, 1) // MILL TOWNS (rain)
+    assert.equal(isSlickWeather(stageWeather(0, 0)), false)
+    assert.equal(isSlickWeather(stageWeather(1, 1)), true)
+    run(dry, 0.9, { steer: 1, gas: true, brake: false })
+    run(wet, 0.9, { steer: 1, gas: true, brake: false })
+    assert.ok(wet.turbo > dry.turbo, `wet ${wet.turbo} should exceed dry ${dry.turbo}`)
+  })
+})
+
+describe('slipstream drafting & turbo overdrive', () => {
+  it('builds slipstream behind a car ahead and fires a slingshot boost on pull-out', () => {
+    const s = clean(41)
+    const i = parkOnStraight(s, 400)
+    const c = s.segments[i].centers[0]
+    s.playerX = c
+    s.speed = MAX_SPEED * 0.78
+    s.cars = [{
+      id: 1,
+      z: s.position + SEG_LEN * 12,
+      side: 1,
+      rel: 0,
+      targetRel: 0,
+      laneT: 99,
+      speed: MAX_SPEED * 0.74,
+      kind: 3,
+      paint: 0,
+      passed: false,
+    }]
+    run(s, 0.9, GAS)
+    assert.ok(s.draft >= 0.65, `draft reached ${s.draft}`)
+    assert.equal(s.draftCarId, 1)
+    assert.ok(s.turbo > 0.15)
+    // Pull cleanly into the right lane to trigger the slingshot!
+    const scoreBefore = s.score
+    const ev = run(s, 0.6, { steer: 1, gas: true, brake: false })
+    const sling = ev.find(e => e.type === 'slingshot')
+    assert.ok(sling, 'slingshot event fired')
+    assert.equal(sling.points, SLINGSHOT_SCORE)
+    assert.equal(s.drafts, 1)
+    assert.ok(s.boostT > 0.4)
+    assert.ok(s.score - scoreBefore >= SLINGSHOT_SCORE)
+  })
+
+  it('triggers manual turbo overdrive past 300 km/h only when gauge >= TURBO_MIN', () => {
+    const s = clean(42)
+    parkOnStraight(s, 500)
+    s.speed = MAX_SPEED * 0.95
+    s.turbo = TURBO_MIN - 0.05
+    const blocked = run(s, 0.2, { steer: 0, gas: true, brake: false, boost: true })
+    assert.ok(!blocked.some(e => e.type === 'turbo'))
+    assert.equal(s.boostT, 0)
+    // Release boost key, top up turbo, then fire overdrive.
+    run(s, 0.05, GAS)
+    s.turbo = 1
+    const fired = run(s, 1.4, { steer: 0, gas: true, brake: false, boost: true })
+    assert.ok(fired.some(e => e.type === 'turbo' && e.on))
+    assert.equal(s.turbo, 0)
+    assert.ok(displaySpeed(s) > 300, `expected >300 km/h in turbo overdrive, got ${displaySpeed(s)}`)
+    assert.ok(s.topKmh > 300)
+  })
+})
+
+describe('rivals, landmarks & overpasses', () => {
+  it('assigns every stage a unique landmark, valid rival and weather', () => {
+    const landmarkIds = new Set()
+    for (let col = 0; col < STAGE_COUNT; col++) {
+      for (let node = 0; node <= col; node++) {
+        const lm = stageLandmark(col, node)
+        const rv = stageRival(col, node)
+        assert.ok(lm.name.length > 0)
+        assert.ok(RIVALS[rv.id])
+        assert.ok(stageWeather(col, node))
+        landmarkIds.add(lm.id)
+      }
+    }
+    assert.equal(landmarkIds.size, 15)
+  })
+
+  it('announces a rival ahead and awards victory bonus when overtaken cleanly', () => {
+    const s = clean(51, { col: 1, node: 0 })
+    const i = parkOnStraight(s, 500)
+    const c = s.segments[i].centers[0]
+    s.playerX = c - 0.64
+    s.speed = MAX_SPEED * 0.95
+    const rival = spawnStageRival(s, 20)
+    assert.ok(rival)
+    assert.equal(activeRivalCar(s)?.id, rival.id)
+    rival.rel = 0.64
+    rival.targetRel = 0.64
+    rival.laneT = 99
+    // Activate turbo so Nova & Rex blow right past Skipper and pull RIVAL_BEAT_LEAD clear.
+    s.turbo = 1
+    const ev = run(s, 5, { steer: 0, gas: true, brake: false, boost: true })
+    assert.ok(ev.some(e => e.type === 'rival-near' && e.rival.id === 'skipper'))
+    const win = ev.find(e => e.type === 'rival-beat')
+    assert.ok(win, 'rival beaten event fired')
+    assert.equal(win.rival.id, 'skipper')
+    assert.equal(win.points, RIVALS.skipper.bonus)
+    assert.equal(s.rivalsBeaten, 1)
+    assert.equal(activeRivalCar(s), null)
+    assert.ok(s.position - rival.z >= RIVAL_BEAT_LEAD || !s.cars.includes(rival))
+  })
+
+  it('places a scenic landmark on every stage and pays LANDMARK_SCORE on arrival', () => {
+    const s = clean(61, { col: 0, node: 0 })
+    assert.ok(s.landmarkSeg > 100)
+    const lmSeg = s.segments[s.landmarkSeg]
+    assert.ok(lmSeg.props.some(p => p.kind === 'landmark'))
+    s.position = (s.landmarkSeg - 4) * SEG_LEN
+    s.playerX = lmSeg.centers[0]
+    s.speed = MAX_SPEED * 0.8
+    const before = s.score
+    const ev = run(s, 1, GAS)
+    const lmEv = ev.find(e => e.type === 'landmark')
+    assert.ok(lmEv)
+    assert.equal(lmEv.points, LANDMARK_SCORE)
+    assert.equal(s.landmarksSeen, 1)
+    assert.ok(s.score - before >= LANDMARK_SCORE)
+  })
+
+  it('places covered bridges on COVERED BRIDGE and overpasses in city, never overlapping tunnels', () => {
+    const bridge = createGame(7, { countdown: false, col: 3, node: 0 })
+    assert.ok(bridge.segments.some(seg => seg.overpass === 'covered'))
+    const mills = createGame(7, { countdown: false, col: 1, node: 1 })
+    assert.ok(mills.segments.some(seg => seg.overpass === 'neon'))
+    for (const s of [bridge, mills]) {
+      for (const seg of s.segments) {
+        assert.ok(!(seg.tunnel && seg.overpass), `segment ${seg.index} cannot be both tunnel and overpass`)
+      }
+    }
+  })
+
+  it('spawns rivals into a clear lane and locates the next stage landmark after a checkpoint', () => {
+    const s = clean(71)
+    const z = s.position + SEG_LEN * 54
+    s.cars = [{ id: 99, z, side: 1, rel: LANES[1], targetRel: LANES[1], laneT: 99, speed: MAX_SPEED * 0.4, kind: 0, paint: 0, passed: false }]
+    const rival = spawnStageRival(s, 54)
+    assert.ok(rival)
+    assert.notEqual(rival.rel, LANES[1], 'rival should avoid stacking on center-lane traffic')
+    // Cross the fork into Stage 2 and verify Stage 2 gets its own landmarkSeg.
+    s.position = (s.forkZoneStart - 15) * SEG_LEN
+    s.playerX = 0
+    s.speed = MAX_SPEED * 0.75
+    run(s, 8, st => {
+      const seg = segmentAt(st, st.position)
+      const target = seg.centers.length === 2 ? seg.centers[0] : seg.centers[0] - 0.64
+      return { steer: Math.max(-1, Math.min(1, (target - st.playerX) * 3)), gas: true, brake: false }
+    })
+    assert.equal(s.col, 1)
+    assert.ok(s.landmarkSeg > s.stageStartSeg, 'Stage 2 landmark located after entering checkpoint')
+    assert.ok(s.segments[s.landmarkSeg].props.some(p => p.kind === 'landmark'))
   })
 })

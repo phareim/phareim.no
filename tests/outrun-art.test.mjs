@@ -4,7 +4,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { LINES } from '../themes/outrun/banter.ts'
-import { shadeRgb } from '../themes/outrun/color.ts'
+import { remapRivalRgb, shadeRgb } from '../themes/outrun/color.ts'
+import { RIVALS } from '../themes/outrun/engine.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const dir = join(here, '../public/outrun')
@@ -55,5 +56,22 @@ describe('the hour\'s shade', () => {
 
   it('is nothing at k = 0', () => {
     assert.deepEqual(shadeRgb(12, 34, 56, { tint: [0, 0, 0], k: 0 }), [12, 34, 56])
+  })
+})
+
+describe('rival liveries', () => {
+  it('gives each rival a distinct body tint while keeping dark outlines and red tail lamps intact', () => {
+    const sample = [180, 140, 60]
+    const paints = new Set()
+    for (const id of Object.keys(RIVALS)) {
+      // Dark outline untouched.
+      assert.deepEqual(remapRivalRgb(id, 18, 20, 32), [18, 20, 32])
+      // Lit tail lamp untouched.
+      assert.deepEqual(remapRivalRgb(id, 226, 52, 63), [226, 52, 63])
+      const painted = remapRivalRgb(id, sample[0], sample[1], sample[2])
+      assert.ok(painted.every(v => v >= 0 && v <= 255))
+      paints.add(painted.join(','))
+    }
+    assert.equal(paints.size, Object.keys(RIVALS).length)
   })
 })

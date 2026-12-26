@@ -8,9 +8,11 @@
  * backdrops, the clouds, the ending card) is a bitmap from `art.ts`, drawn at
  * its own size or scaled with nearest neighbour; the road is drawn one
  * scanline at a time in flat colours. Nothing is blended: no glow, no bloom,
- * no scanlines, no fog. The hour is a palette: every colour and every picture
- * goes through the hour's shade (`color.ts`), which darkens what is plain and
- * leaves what is lit. A fade is a stipple.
+ * no scanlines, no smooth alpha. The hour is a palette: every colour and every
+ * picture goes through the hour's shade (`color.ts`), which darkens what is
+ * plain and leaves what is lit. Weather (aurora curtains, coastal mist, rain,
+ * alpine snow, autumn leaves, storm lightning) and fades use flat pixels and
+ * ordered Bayer dithering.
  *
  * Projection: a pinhole camera `camDist` behind the car, `camY` above the
  * road under it, focal length F in logical pixels, horizon at HY. The camera
@@ -18,15 +20,20 @@
  * Each road segment is projected near to far with the classic
  * accumulated-curve offset; a slice is only drawn where it rises above
  * everything nearer (`maxy`), which lets crests hide the road behind them.
- * Sprites are drawn in a second pass, far to near, each clipped at the
- * terrain line of its own slice.
+ * Sprites, tunnels, overpasses and landmarks are drawn in a second pass,
+ * far to near, each clipped at the terrain line of its own slice.
  */
 import {
   SEG_LEN, DRAW_DIST, ROAD_W, LANES, MAX_SPEED, PLAYER_HALF_W, TRAFFIC_KINDS, STAGES,
-  STAGE_COUNT, TUNNEL_WALL, TUNNEL_H, CHAIN_WINDOW, displaySpeed, totalScore, roadY, segmentAt, worldX, stageDef, seaSide,
-  type OutrunState, type RoadSegment, type RoadProp, type Sky, type Biome,
+  STAGE_COUNT, TUNNEL_WALL, TUNNEL_H, CHAIN_WINDOW, TURBO_MIN, DRIFT_BOOST_TIME, DRIFT_SUPER_TIME,
+  RIVALS, activeRivalCar, displaySpeed, totalScore, roadY, segmentAt, worldX, stageDef, seaSide,
+  type OutrunState, type RoadSegment, type RoadProp, type Sky, type Biome, type Weather,
+  type OverpassKind, type LandmarkStyle,
 } from './engine'
-import { CREAM, GOLD, ORANGE, RED, TEAL, DIM, NAVY, INK, mix, shadeHex, type Shade } from './color'
+import {
+  CREAM, GOLD, ORANGE, RED, TEAL, AURORA_GREEN, AURORA_VIOLET, DIM, NAVY, INK,
+  mix, shadeHex, type Shade,
+} from './color'
 import { createPixelStage, type PixelStage } from '../base/pixel/stage'
 import { canvasPixelRatio } from '../../composables/useDeviceCapability'
 import { bayer, bigTextWidth, drawBigText, drawText, textWidth, wrapText } from '../base/pixel/sprites'
@@ -113,6 +120,10 @@ export interface FrameUI {
   radioTimer: number
   shake: number
   paused: boolean
+  /** Optional tactile touch steering indicator. */
+  touchSteer?: { active: boolean, value: number }
+  /** Optional lightning flash intensity (0..1) from storm controller. */
+  lightning?: number
 }
 
 interface Particle {
@@ -124,7 +135,7 @@ interface Particle {
   max: number
   size: number
   color: string
-  kind: 'smoke' | 'spark' | 'dust'
+  kind: 'smoke' | 'spark' | 'dust' | 'spray'
 }
 
 interface Slice {
@@ -159,6 +170,8 @@ const GROUND: Record<Biome, readonly [string, string, string, string]> = {
   peaks: ['#c4cde4', '#b4bfd9', '#e6ebf8', '#8c9ac2'],
 }
 const ASPHALT = ['#34374f', '#2f3249'] as const
+const ASPHALT_WET = ['#272b44', '#22263e'] as const
+const ASPHALT_SHADOW = ['#1e2034', '#1a1c2e'] as const
 const ASPHALT_LIT = ['#55566a', '#4f5064'] as const
 const SHOULDER = ['#6c6676', '#575160'] as const
 const PAINT = '#d8d2c0'
@@ -168,6 +181,15 @@ const RIPPLE = ['#2c5294', '#5a86c0'] as const
 const FOAM = '#c8dcec'
 const STEEL = ['#5a5e72', '#7a7e92', '#3a3e52'] as const
 const SIGN_GREEN = '#1e5a3c'
+
+const WEATHER_TAG: Partial<Record<Weather, { label: string, color: string }>> = {
+  mist: { label: 'MIST', color: '#b4c6e6' },
+  rain: { label: 'RAIN', color: TEAL },
+  storm: { label: 'STORM', color: GOLD },
+  aurora: { label: 'AURORA', color: AURORA_GREEN },
+  snow: { label: 'SNOW', color: '#eef4ff' },
+  leaves: { label: 'AUTUMN', color: ORANGE },
+}
 
 /** How far a prop's picture stands up from the road, in world units, and which picture it is. */
 function propArt(p: RoadProp, biome: Biome, seaward: boolean): [ArtName, number] | null {
@@ -180,6 +202,7 @@ function propArt(p: RoadProp, biome: Biome, seaward: boolean): [ArtName, number]
     case 'lamp': return ['lamp', 2500]
     case 'pole': return ['pole', 2800]
     case 'sign': return ['deer', 1150]
+    case 'payphone': return ['payphone', 1750]
     case 'billboard': return biome === 'city' && p.v > 0.5 ? ['screen', 2900] : ['billboard', 2900]
     case 'house':
       if (biome === 'city') return p.v < 0.45 ? ['decker', 4300] : p.v < 0.85 ? ['mill', 5200] : ['gas', 2600]
@@ -203,6 +226,7 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
   /** CSS px per logical px. */
   let K = 1
   let HY = 0
+  let baseF = 0
   let F = 0
   let camY = 0
   let camDist = 0
@@ -218,6 +242,8 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
   let frame: 'car' | 'car-left' | 'car-right' = 'car'
   let carScreenX = 0
   let carScreenY = 0
+  /** Projected screen box of the drafted car, for slipstream ribbons. */
+  let draftBox: { x: number, y: number, w: number } | null = null
   /** Seconds since the goal was reached: the ending card comes up over the road. */
   let goalT = 0
   /** Countdown lamps on the start gantry: lamps lit (0..3), or 4 for all green. */
@@ -225,6 +251,7 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
   let skyOffset = 0
   let camX = 0
   let camInit = false
+  let boostZoom = 0
   const slices: Slice[] = []
   for (let i = 0; i < DRAW_DIST; i++) slices.push({ seg: null as unknown as RoadSegment, z1: 0, z2: 0, s1: 0, s2: 0, x1: 0, x2: 0, y1: 0, y2: 0, clip: 0 })
   let sliceCount = 0
@@ -241,13 +268,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     cssW = Math.max(300, w)
     cssH = Math.max(300, h)
     portrait = cssH > cssW * 1.05
-    // The car's bitmap is 131 wide whatever the screen, so the frame is sized
-    // round it: about 440 logical pixels across on a monitor (the car a little
-    // under a third of the width), about 260 on a portrait phone (half of it).
-    // The stage scales by whole device pixels; this picks the whole number that
-    // lands nearest, among those that leave the frame wide and tall enough.
-    // The backing store stops at 2x (the road is a lot of fill on a 3x phone);
-    // the canvas's CSS `image-rendering: pixelated` keeps the last step crisp.
     const ratio = Math.max(1, Math.min(canvasPixelRatio(3), Math.min(2, dprIn || 1)))
     const wd = Math.round(cssW * ratio)
     const hd = Math.round(cssH * ratio)
@@ -262,16 +282,17 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     SW = stage.vw
     SH = stage.vh
     K = stage.k
-    // The car, the gauges and the radio tap stay above the band; the road runs through it.
+    // The car, the gauges and the radio/boost taps stay above the band; the road runs through it.
     floorY = SH - Math.max(0, bottomInset) / K
     // The camera looks down on the car as its picture does, so the horizon sits high.
     HY = Math.round(SH * (portrait ? 0.43 : 0.36))
-    // Portrait lifts the car clear of the speedo and tacho beneath it.
-    carBaseY = Math.round(floorY - (portrait ? Math.max(58 / K, SH * 0.16) : 5))
+    // Portrait lifts the car clear of the speedo, tacho and touch rail beneath it.
+    carBaseY = Math.round(floorY - (portrait ? Math.max(66 / K, SH * 0.17) : 5))
     // Solve the camera so the car is as wide as its bitmap at carBaseY.
-    F = Math.max(SW, SH) * (portrait ? 0.62 : 0.55)
-    camDist = (CAR_W * F) / CAR_PX
-    camY = ((carBaseY - HY) * camDist) / F
+    baseF = Math.max(SW, SH) * (portrait ? 0.62 : 0.55)
+    F = baseF
+    camDist = (CAR_W * baseF) / CAR_PX
+    camY = ((carBaseY - HY) * camDist) / baseF
     stars = []
     const n = Math.round(Math.min(110, (SW * HY) / 300))
     for (let i = 0; i < n; i++) {
@@ -316,9 +337,44 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     return ((v % period) + period) % period
   }
 
-  function drawSky(biome: Biome, mountains: number, ui: FrameUI) {
-    g.drawImage(skyLayer(hour), 0, 0)
-    if (hour.stars > 0) drawStars(ui)
+  function drawAurora(ui: FrameUI) {
+    // Crisp Bayer-dithered ribbons of northern lights undulating across the upper sky.
+    const t = ui.reduced ? 0 : ui.now * 0.65
+    const maxY = Math.round(HY * 0.72)
+    for (let x = 0; x < SW; x += 2) {
+      const u = (x + skyOffset * 0.08) * 0.025
+      const wave = Math.sin(u + t) * 0.55 + Math.sin(u * 2.1 - t * 0.7) * 0.45
+      if (wave < -0.15) continue
+      const top = Math.round(HY * (0.07 + 0.14 * (1 - wave)))
+      const bot = Math.min(maxY, Math.round(top + HY * (0.22 + 0.26 * (wave + 0.2))))
+      const h = Math.max(4, bot - top)
+      for (let y = top; y < bot; y += 2) {
+        const f = (y - top) / h
+        // Bright emerald core near the foot of the curtain, teal middle, violet top.
+        const dens = (1 - Math.abs(f - 0.62) * 1.55) * Math.min(1, (wave + 0.25) * 0.9)
+        if (dens <= 0.08) continue
+        if (bayer(x, y) < dens * 0.68) {
+          g.fillStyle = f < 0.28 ? AURORA_VIOLET : f < 0.62 ? TEAL : AURORA_GREEN
+          g.fillRect(x, y, 2, 2)
+        }
+      }
+    }
+  }
+
+  function drawSky(seg: RoadSegment, biome: Biome, mountains: number, ui: FrameUI) {
+    const def = stageDef(seg.col, seg.node)
+    const flash = !ui.reduced && (ui.lightning ?? 0) > 0.35
+    if (flash) {
+      g.fillStyle = '#a8b8ea'
+      g.fillRect(0, 0, SW, HY + 1)
+      g.fillStyle = '#dce6ff'
+      g.fillRect(0, Math.round(HY * 0.35), SW, Math.round(HY * 0.45))
+    } else {
+      g.drawImage(skyLayer(hour), 0, 0)
+    }
+    const starLevel = def.alpineStars ? Math.max(hour.stars, 0.55) : hour.stars
+    if (starLevel > 0 && !flash) drawStars(ui, starLevel)
+    if (def.aurora && !flash) drawAurora(ui)
     if (hour.moon) {
       const mx = Math.round(wrap(SW * 0.78 - skyOffset * 0.03, SW + 40) - 20)
       const my = Math.round(HY * 0.26)
@@ -329,10 +385,42 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       prect(g, mx + 1, my + 2, 3, 2, '#b4c0de')
     }
     if (hour.sun) {
-      // The sun is on its way up behind the range: a flat disc, no rays.
       const sx0 = Math.round(SW * 0.5 + wrap(-skyOffset * 0.04 + SW, SW * 2) - SW)
       pdisc(g, sx0, HY - 6, 13, '#ffe9a8')
       pdisc(g, sx0, HY - 6, 10, '#fff6d8')
+      // Crisp dithered golden sunrise rays fanning over the alpine peaks.
+      for (let ray = -2; ray <= 2; ray++) {
+        const ang = -Math.PI / 2 + ray * 0.34
+        const dx = Math.cos(ang)
+        const dy = Math.sin(ang)
+        g.fillStyle = '#ffe9a8'
+        for (let d = 16; d < HY * 0.8; d += 3) {
+          const rx = Math.round(sx0 + dx * d)
+          const ry = Math.round(HY - 6 + dy * d)
+          if (ry < 0 || rx < 0 || rx >= SW) break
+          if (bayer(rx, ry) < 0.35 * (1 - d / (HY * 0.85))) g.fillRect(rx, ry, 2, 1)
+        }
+      }
+    }
+    // Sweeping coastal lighthouse beam across the North Shore night sky.
+    if (biome === 'shore' && !flash) {
+      const sea = seaSide(seg.node)
+      const ox = sea < 0 ? Math.round(SW * 0.16) : Math.round(SW * 0.84)
+      const oy = HY - 14
+      const sweep = ui.reduced ? 0.4 : Math.sin(ui.now * 1.1)
+      if (sweep > -0.25) {
+        const dir = -sea * (0.7 + sweep * 0.8)
+        g.fillStyle = '#fff0b8'
+        for (let d = 6; d < SW * 0.45; d += 2) {
+          const bx = Math.round(ox + dir * d)
+          const by = Math.round(oy - d * (0.22 + sweep * 0.08))
+          if (bx < 0 || bx >= SW || by < 0 || by >= HY) break
+          const thick = Math.max(1, Math.round(d * 0.06))
+          for (let k = -thick; k <= thick; k++) {
+            if (bayer(bx, by + k) < 0.28 * (1 - d / (SW * 0.48))) g.fillRect(bx, by + k, 2, 1)
+          }
+        }
+      }
     }
     drawClouds()
     g.save()
@@ -348,6 +436,19 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       case 'woods': band('hills', 0.24, 0); break
       case 'pass': band('hills', 0.24, 26); break
       case 'peaks': break
+    }
+    // Low mountain/coastal mist band hugging the horizon in misty stages.
+    if (def.weather === 'mist' || def.weather === 'storm') {
+      const mistColor = hour.key === 'dawn' ? '#c8b4d6' : hour.key === 'night' || hour.key === 'midnight' ? '#5e709e' : '#b8c4dc'
+      const drift = ui.reduced ? 0 : Math.round(ui.now * 8)
+      const bandH = def.weather === 'mist' ? 14 : 9
+      g.fillStyle = mistColor
+      for (let y = HY - bandH; y < HY; y++) {
+        const dens = ((y - (HY - bandH)) / bandH) * 0.42
+        for (let x = 0; x < SW; x += 2) {
+          if (bayer(x + drift, y) < dens) g.fillRect(x, y, 2, 1)
+        }
+      }
     }
     g.restore()
     // Far land under the horizon, for where the road dips out of the way.
@@ -378,9 +479,9 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     }
   }
 
-  function drawStars(ui: FrameUI) {
+  function drawStars(ui: FrameUI, level: number) {
     for (const s of stars) {
-      if (s.b > hour.stars) continue
+      if (s.b > level) continue
       const tw = ui.reduced ? 1 : Math.sin(ui.now * s.sp + s.ph)
       if (tw < -0.6) continue
       const x = Math.round((((s.x - skyOffset * 0.02) % SW) + SW) % SW)
@@ -398,8 +499,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     const baseSeg = state.segments[baseIndex]
     const basePct = (camZ - baseIndex * SEG_LEN) / SEG_LEN
     const camH = roadY(state, state.position) + camY
-    // Curve offset at the car: walk from the camera to the car's z and cancel it,
-    // so the car sits where the physics puts it relative to the road.
     let x = 0
     let dx = -(baseSeg ? baseSeg.curve * basePct : 0)
     let carOffset = 0
@@ -496,6 +595,9 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
   function drawRoad(state: OutrunState, ui: FrameUI) {
     const glintStep = Math.floor(ui.now * 3)
     const paint = col(PAINT)
+    const curSeg = segmentAt(state, state.position)
+    const curWeather = stageDef(curSeg.col, curSeg.node).weather
+    const wet = curWeather === 'rain' || curWeather === 'storm'
     // After dark the headlamps put a lighter tone on the asphalt ahead of the car.
     const lamps = hour.key !== 'dusk' && hour.key !== 'sunrise'
     for (let i = 0; i < sliceCount; i++) {
@@ -511,13 +613,14 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       const rb = Math.floor(seg.index / 3) % 2
       const c0 = seg.centers[0]!
       const ground = col(gnd[bandI]!)
-      const asphalt = col(seg.tunnel ? ASPHALT[1] : ASPHALT[bandI]!)
+      const asphaltBase = seg.overpass ? ASPHALT_SHADOW[bandI]!
+        : seg.tunnel ? ASPHALT[1]
+          : wet ? ASPHALT_WET[bandI]! : ASPHALT[bandI]!
+      const asphalt = col(asphaltBase)
       const lit = seg.tunnel ? mix(ASPHALT_LIT[bandI]!, '#6a5a3a', 0.3) : col(ASPHALT_LIT[bandI]!)
       const shoulder = col(SHOULDER[rb]!)
-      // The shore stages run along the sea: a beach, then water to the horizon.
       const sea = seg.centers.length === 1 && stageDef(seg.col, seg.node).biome === 'shore' ? seaSide(seg.node) : 0
       const dash = seg.index % 6 < 3
-      // Lamplight reaches from just ahead of the car to a few car lengths out.
       const zMid = (sl.z1 + sl.z2) / 2
       const reach = (zMid - camDist) / (camDist * 3.2)
       const headlit = (lamps || state.inTunnel) && reach > 0.04 && reach < 1
@@ -533,7 +636,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
           const far = sea < 0 ? -1 : SW + 1
           span(y, beach, shore, col(SAND[bandI]!))
           span(y, shore, far, col(WATER[bandI]!))
-          // Ripples: short lighter dashes that ride the swell.
           const rip = Math.max(1, Math.round(ROAD_W * 0.3 * s))
           for (let k = 0; k < 4; k++) {
             const hk = hash2(seg.index, k + y * 3, 21)
@@ -541,7 +643,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
             const rx = sx(c0 + sea * (3.1 + hk * 9 + k * 2.1), s, xo)
             span(y, rx, rx + rip * (hk > 0.9 ? 2 : 1), col(hk > 0.93 ? RIPPLE[1] : RIPPLE[0]))
           }
-          // Foam at the waterline, the moon's glitter further out.
           span(y, shore, shore + sea * Math.max(1, 0.25 * ROAD_W * s), col(FOAM))
           if ((seg.index * 7 + glintStep) % 5 === 0 && y === rowTop) {
             const h = ((seg.index * 2654435761) >>> 0) / 4294967296
@@ -552,7 +653,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
         for (const c of seg.centers) {
           const l = sx(c - 1, s, xo)
           const r = sx(c + 1, s, xo)
-          // A gravel shoulder in two tones: what streams past at the edge of the eye.
           const rw = Math.max(1, ROAD_W * 0.09 * s)
           span(y, l - rw, l, shoulder)
           span(y, r, r + rw, shoulder)
@@ -560,6 +660,13 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
           if (headlit && (reach < 0.62 || (y & 1) === 0)) {
             const half = 0.34 + reach * 0.3
             span(y, Math.max(l, sx(state.playerX - half, s, xo)), Math.min(r, sx(state.playerX + half, s, xo)), lit)
+          }
+          // Wet road shimmer: crisp vertical lamp & neon reflection streaks on rainy asphalt.
+          if (wet && !seg.tunnel && (y & 1) === 0 && seg.index % 4 === 0) {
+            const glW = Math.max(1, ROAD_W * 0.06 * s)
+            const refl = biome === 'city' ? '#6cf0e8' : '#7b8ed4'
+            span(y, sx(c - 0.82, s, xo) - glW, sx(c - 0.82, s, xo) + glW, refl)
+            span(y, sx(c + 0.82, s, xo) - glW, sx(c + 0.82, s, xo) + glW, '#e8a848')
           }
           // Edge lines.
           const ew = Math.max(1, ROAD_W * 0.02 * s)
@@ -603,6 +710,44 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     }
   }
 
+  /** Projects twin dark rubber tyre trails from recent drift/skid history onto the road. */
+  function drawSkidTrails(state: OutrunState) {
+    const hist = state.skidHistory
+    if (hist.length < 2 || sliceCount === 0) return
+    const firstIdx = slices[0]!.seg.index
+    const camH = roadY(state, state.position) + camY
+    const curBiome = biomeOf(segmentAt(state, state.position))
+    const markColor = curBiome === 'peaks' ? col('#7a88b2') : '#171928'
+    const wheelOff = PLAYER_HALF_W * 0.72
+
+    const project = (z: number, lat: number): [number, number, number] | null => {
+      const idx = Math.floor(z / SEG_LEN) - firstIdx
+      if (idx < 0 || idx >= sliceCount) return null
+      const sl = slices[idx]!
+      const t = Math.max(0, Math.min(1, (z - sl.seg.index * SEG_LEN) / SEG_LEN))
+      const zz = sl.z1 + (sl.z2 - sl.z1) * t
+      if (zz <= 12) return null
+      const s = F / zz
+      const xo = sl.x1 + (sl.x2 - sl.x1) * t
+      const y = HY + (camH - roadY(state, z)) * s
+      if (y >= sl.clip || y >= SH || y < HY) return null
+      return [sx(lat, s, xo), y, s]
+    }
+
+    for (let i = 1; i < hist.length; i++) {
+      const a = hist[i - 1]!
+      const b = hist[i]!
+      if (b.z - a.z > SEG_LEN * 2.5) continue
+      for (const side of [-1, 1] as const) {
+        const p1 = project(a.z, a.x + side * wheelOff)
+        const p2 = project(b.z, b.x + side * wheelOff)
+        if (!p1 || !p2) continue
+        pline(g, p1[0], p1[1], p2[0], p2[1], markColor)
+        if (p2[2] * ROAD_W > 95) pline(g, p1[0] + 1, p1[1], p2[0] + 1, p2[1], markColor)
+      }
+    }
+  }
+
   // ------------------------------------------------------------ sprites
 
   /** A picture standing on (x, y), `h` pixels tall, scaled by the board (nearest neighbour). */
@@ -624,7 +769,7 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
   }
 
   function drawSprites(state: OutrunState, ui: FrameUI) {
-    // Cars indexed by segment for the far-to-near pass.
+    draftBox = null
     const bySeg = new Map<number, typeof state.cars>()
     for (const car of state.cars) {
       const i = Math.floor(car.z / SEG_LEN)
@@ -636,7 +781,7 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       const sl = slices[i]!
       const seg = sl.seg
       const clip = Math.round(sl.clip)
-      if (sl.y2 >= clip && sl.y1 >= clip && seg.props.length === 0 && !bySeg.has(seg.index) && !seg.tunnel) continue
+      if (sl.y2 >= clip && sl.y1 >= clip && seg.props.length === 0 && !bySeg.has(seg.index) && !seg.tunnel && !seg.overpass) continue
       const needClip = clip < SH
       if (needClip) {
         g.save()
@@ -649,6 +794,10 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
         const prev = state.segments[seg.index - 1]
         if (prev && !prev.tunnel && sl.z1 > 10) tunnelMouth(sl, stageDef(seg.col, seg.node).biome)
       }
+      if (seg.overpass) {
+        const prev = state.segments[seg.index - 1]
+        overpassSlice(sl, seg.overpass, !prev?.overpass, ui)
+      }
       for (const p of seg.props) drawProp(p, seg, sl, ui)
       const cars = bySeg.get(seg.index)
       if (cars) {
@@ -656,7 +805,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
         for (const car of cars) {
           const t = (car.z - seg.index * SEG_LEN) / SEG_LEN
           const z = sl.z1 + (sl.z2 - sl.z1) * t
-          // Cars dropping behind the player are gone before they fill the screen.
           if (z < camDist * 0.74) continue
           const s = F / z
           const xo = sl.x1 + (sl.x2 - sl.x1) * t
@@ -666,63 +814,180 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
           const kind = TRAFFIC_KINDS[car.kind]!
           const w = kind.halfW * 2 * ROAD_W * s
           if (w < 2 || x < -w || x > SW + w) continue
-          // Passing behind the player: stipple the car out, never fade it.
           if (z < camDist * 0.94) {
             const fade = Math.min(1, (z / camDist - 0.74) / 0.2)
             if (bayer(Math.round(x), y) > fade) continue
           }
-          const p = pic(TRAFFIC_ART[kind.name] ?? 'cab')
-          if (p) stand(p, x, y, (w * p.h) / p.w)
+          const baseName = TRAFFIC_ART[kind.name] ?? 'cab'
+          const p = car.rival
+            ? art.livery(baseName, car.rival, hour.key, hour.shade)
+            : pic(baseName)
+          const dh = p ? (w * p.h) / p.w : w * 0.65
+          if (p) stand(p, x, y, dh)
+          if (car.id === state.draftCarId) {
+            draftBox = { x, y: y - dh * 0.35, w }
+          }
+          if (car.rival) {
+            const def = RIVALS[car.rival]
+            // Flashing cruiser siren lightbar for Deputy Dale.
+            if (def.siren && dh > 8) {
+              const barY = Math.round(y - dh * 0.96)
+              const bw = Math.max(3, Math.round(w * 0.28))
+              const flip = ui.reduced ? false : Math.floor(ui.now * 10) % 2 === 0
+              prect(g, x - bw / 2, barY, bw / 2, Math.max(1, Math.round(dh * 0.08)), flip ? '#ff3848' : '#3888ff')
+              prect(g, x, barY, bw / 2, Math.max(1, Math.round(dh * 0.08)), flip ? '#3888ff' : '#ff3848')
+            }
+            // Floating pixel rival chevron & distance badge while unbeaten and ahead.
+            if (!car.rivalBeaten && car.z > state.position && dh > 6) {
+              const distM = Math.max(1, Math.round((car.z - state.position) / 15))
+              const tagY = Math.round(y - dh - 14)
+              if (tagY > 8) {
+                const label = `${def.name} ${distM}M`
+                const tw = textWidth(label)
+                const bx = Math.round(x - tw / 2 - 2)
+                if (bx > 2 && bx + tw + 4 < SW - 2) {
+                  prect(g, bx, tagY, tw + 4, 9, INK)
+                  prect(g, bx + 1, tagY + 1, tw + 2, 7, NAVY)
+                  drawText(g, label, bx + 2, tagY + 1, GOLD)
+                }
+                // Downward chevron pip.
+                prect(g, x - 2, tagY + 10, 5, 1, RED)
+                prect(g, x - 1, tagY + 11, 3, 1, GOLD)
+                prect(g, x, tagY + 12, 1, 1, CREAM)
+              }
+            }
+          }
         }
       }
       if (needClip) g.restore()
     }
   }
 
-  // ------------------------------------------------------------ tunnels
+  // ------------------------------------------------------------ tunnels & overpasses
 
   /**
-   * One segment of tunnel, drawn in the far-to-near sprite pass so nearer
-   * walls cover farther ones in any bend: two walls and a ceiling, a band of
-   * cream tile along the foot of each wall, sodium lamps down the roof.
+   * One segment of tunnel: concrete walls, cream tile band, sodium roof bars,
+   * plus electric neon teal/amber light coves inside Neo Boston / Mill Towns city tunnels.
    */
   function tunnelSlice(sl: Slice) {
     const seg = sl.seg
     const c = seg.centers[0]!
+    const city = biomeOf(seg) === 'city'
     const l1 = sx(c - TUNNEL_WALL, sl.s1, sl.x1)
     const r1 = sx(c + TUNNEL_WALL, sl.s1, sl.x1)
     const l2 = sx(c - TUNNEL_WALL, sl.s2, sl.x2)
     const r2 = sx(c + TUNNEL_WALL, sl.s2, sl.x2)
     const c1 = sl.y1 - TUNNEL_H * sl.s1
     const c2 = sl.y2 - TUNNEL_H * sl.s2
-    // Courses stream past: two tones of concrete, two of tile.
     const b = Math.floor(seg.index / 2) % 2
     const wall = b ? '#3c3e56' : '#34364e'
     const roof = b ? '#23253c' : '#1d1f34'
     pfill(g, [l1, sl.y1, l1, c1, l2, c2, l2, sl.y2], wall)
     pfill(g, [r1, sl.y1, r1, c1, r2, c2, r2, sl.y2], wall)
     pfill(g, [l1, c1, r1, c1, r2, c2, l2, c2], roof)
-    // The tile: from the kerb up to two fifths of the wall.
     const tile = b ? '#a89e88' : '#978d78'
     const t1 = sl.y1 - TUNNEL_H * 0.4 * sl.s1
     const t2 = sl.y2 - TUNNEL_H * 0.4 * sl.s2
     pfill(g, [l1, sl.y1, l1, t1, l2, t2, l2, sl.y2], tile)
     pfill(g, [r1, sl.y1, r1, t1, r2, t2, r2, sl.y2], tile)
-    pline(g, l1, t1, l2, t2, '#d8ceb4')
-    pline(g, r1, t1, r2, t2, '#d8ceb4')
+    pline(g, l1, t1, l2, t2, city ? TEAL : '#d8ceb4')
+    pline(g, r1, t1, r2, t2, city ? TEAL : '#d8ceb4')
+    if (city) {
+      // Electric neon wall strip high on each city tunnel wall.
+      const n1 = sl.y1 - TUNNEL_H * 0.82 * sl.s1
+      const n2 = sl.y2 - TUNNEL_H * 0.82 * sl.s2
+      const neonCol = Math.floor(seg.index / 6) % 2 === 0 ? TEAL : ORANGE
+      pline(g, l1, n1, l2, n2, neonCol)
+      pline(g, r1, n1, r2, n2, neonCol)
+    }
     if (seg.index % 2 === 0) {
       pline(g, l1, sl.y1, l1, c1, '#2a2c42')
       pline(g, r1, sl.y1, r1, c1, '#2a2c42')
     }
-    // Roof lamps: every fourth segment, a sodium bar down the middle.
     if (seg.index % 4 === 0) {
       const lw = 0.28
       const m1 = sx(c, sl.s1, sl.x1)
       const m2 = sx(c, sl.s2, sl.x2)
       const hw1 = lw * ROAD_W * sl.s1
       const hw2 = lw * ROAD_W * sl.s2
-      pfill(g, [m1 - hw1, c1 + 1, m1 + hw1, c1 + 1, m2 + hw2, c2 + 1, m2 - hw2, c2 + 1], '#ffb83c')
-      pline(g, m1 - hw1, c1 + 1, m1 + hw1, c1 + 1, '#fff0b0')
+      const barCol = city && seg.index % 8 === 0 ? TEAL : '#ffb83c'
+      pfill(g, [m1 - hw1, c1 + 1, m1 + hw1, c1 + 1, m2 + hw2, c2 + 1, m2 - hw2, c2 + 1], barCol)
+      pline(g, m1 - hw1, c1 + 1, m1 + hw1, c1 + 1, city && seg.index % 8 === 0 ? CREAM : '#fff0b0')
+    }
+  }
+
+  /** An overhead bridge: highway overpass, neon mill overpass, or red New England covered bridge. */
+  function overpassSlice(sl: Slice, kind: OverpassKind, isEntry: boolean, ui: FrameUI) {
+    const seg = sl.seg
+    const c = seg.centers[0]!
+    if (kind === 'covered') {
+      const l1 = sx(c - 1.24, sl.s1, sl.x1)
+      const r1 = sx(c + 1.24, sl.s1, sl.x1)
+      const l2 = sx(c - 1.24, sl.s2, sl.x2)
+      const r2 = sx(c + 1.24, sl.s2, sl.x2)
+      const eave1 = sl.y1 - 2100 * sl.s1
+      const eave2 = sl.y2 - 2100 * sl.s2
+      const peak1 = sl.y1 - 2900 * sl.s1
+      const peak2 = sl.y2 - 2900 * sl.s2
+      const m1 = sx(c, sl.s1, sl.x1)
+      const m2 = sx(c, sl.s2, sl.x2)
+      const b = seg.index % 2 === 0
+      const wood = col(b ? '#8e2b2b' : '#7a2224')
+      const roof = col(b ? '#443540' : '#3a2c38')
+      const beam = col('#523228')
+      // Timber clapboard side walls & pitched roof rafters.
+      pfill(g, [l1, sl.y1, l1, eave1, l2, eave2, l2, sl.y2], wood)
+      pfill(g, [r1, sl.y1, r1, eave1, r2, eave2, r2, sl.y2], wood)
+      pfill(g, [l1, eave1, m1, peak1, m2, peak2, l2, eave2], roof)
+      pfill(g, [r1, eave1, m1, peak1, m2, peak2, r2, eave2], roof)
+      if (b) {
+        pline(g, l1, sl.y1, l1, eave1, beam)
+        pline(g, r1, sl.y1, r1, eave1, beam)
+        pline(g, l1, eave1, r1, eave1, beam)
+      }
+      // Warm glowing oil lanterns hanging under the rafters every third segment.
+      if (seg.index % 3 === 0 && sl.s1 * ROAD_W > 18) {
+        const lr = Math.max(1, Math.round(70 * sl.s1))
+        pdisc(g, m1, eave1 + lr * 2, lr, '#ffb83c')
+        prect(g, m1, eave1 + lr * 2, 1, 1, '#fff4cc')
+      }
+      if (isEntry) {
+        // Classic white-trimmed red wooden gable portal.
+        const pw = Math.max(1, 90 * sl.s1)
+        const trim = col('#e8dcc4')
+        pfill(g, [l1 - pw, eave1, m1, peak1 - pw, r1 + pw, eave1], col('#a83232'))
+        pline(g, l1 - pw, eave1, m1, peak1 - pw, trim)
+        pline(g, m1, peak1 - pw, r1 + pw, eave1, trim)
+        prect(g, l1 - pw, eave1, pw, sl.y1 - eave1, trim)
+        prect(g, r1, eave1, pw, sl.y1 - eave1, trim)
+      }
+      return
+    }
+    // Highway / neon overpass span.
+    const l1 = sx(c - 1.45, sl.s1, sl.x1)
+    const r1 = sx(c + 1.45, sl.s1, sl.x1)
+    const deckY = sl.y1 - 2450 * sl.s1
+    const deckH = Math.max(2, 540 * sl.s1)
+    const spanL = sx(c - 6, sl.s1, sl.x1)
+    const spanR = sx(c + 6, sl.s1, sl.x1)
+    const pierW = Math.max(1, 220 * sl.s1)
+    const concrete = col('#4c5068')
+    const hi = col('#727690')
+    const dark = col('#2b2e44')
+    if (isEntry || seg.index % 2 === 0) {
+      prect(g, l1 - pierW, deckY + deckH, pierW, sl.y1 - (deckY + deckH), concrete)
+      prect(g, r1, deckY + deckH, pierW, sl.y1 - (deckY + deckH), concrete)
+    }
+    prect(g, spanL, deckY, spanR - spanL, deckH, dark)
+    if (isEntry) {
+      prect(g, spanL, deckY, spanR - spanL, Math.max(1, deckH * 0.25), hi)
+      prect(g, spanL, deckY + deckH - 1, spanR - spanL, 1, kind === 'neon' ? TEAL : col('#a8a090'))
+      if (kind === 'neon') {
+        // Neon strip & streaking overhead traffic lights across the overpass!
+        prect(g, spanL, deckY + Math.round(deckH * 0.45), spanR - spanL, 1, ORANGE)
+        const carX = spanL + wrap((ui.reduced ? 0.35 : ui.now * 0.28) * (spanR - spanL), Math.max(10, spanR - spanL))
+        prect(g, carX, deckY - Math.max(1, Math.round(90 * sl.s1)), Math.max(2, Math.round(280 * sl.s1)), Math.max(1, Math.round(90 * sl.s1)), GOLD)
+      }
     }
   }
 
@@ -744,7 +1009,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       pfill(g, [m - faceW / 2, y, m - faceW / 2, y - faceH, m + faceW / 2, y - faceH, m + faceW / 2, y, r, y, r, top, l, top, l, y], face)
       prect(g, m - faceW / 2, y - faceH, faceW, 1, litEdge)
       if (faceW > 16) {
-        // Windows on the block the road dives under.
         const cw = Math.max(2, faceW / 18)
         g.fillStyle = '#f4b83c'
         for (let yy = y - faceH + cw; yy < top - cw * 0.5; yy += cw * 1.3) {
@@ -764,44 +1028,198 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       }
       const rim = pts.slice()
       pts.push(m + faceW / 2, y, r, y, r, top, l, top, l, y)
-      // Granite in courses that scale with distance in whole steps.
       const pat = g.createPattern(rockTile(hour.key, col), 'repeat')!
       const k = Math.max(1, Math.round(ROAD_W * s * 0.035))
       pat.setTransform(new DOMMatrix([k, 0, 0, k, Math.round(m), Math.round(y)]))
       pfill(g, pts, pat)
       for (let i = 0; i < n; i++) pline(g, rim[i * 2]!, rim[i * 2 + 1]!, rim[i * 2 + 2]!, rim[i * 2 + 3]!, i < n / 2 ? litEdge : col('#383a50'))
     }
-    // The portal: a frame of dressed stone.
     const pw = Math.max(1, 70 * s)
     const stone = col('#a8a090')
     prect(g, l - pw, top - pw, r - l + pw * 2, pw, stone)
     prect(g, l - pw, top, pw, y - top, stone)
     prect(g, r, top, pw, y - top, stone)
-    prect(g, l - pw, top - pw, r - l + pw * 2, 1, col('#d0c8b4'))
+    prect(g, l - pw, top - pw, r - l + pw * 2, 1, city ? TEAL : col('#d0c8b4'))
   }
 
-  // ------------------------------------------------------------ props
+  // ------------------------------------------------------------ props & landmarks
 
   function drawProp(p: RoadProp, seg: RoadSegment, sl: Slice, ui: FrameUI) {
     const s = sl.s1
     const lat = worldX(seg, p.side, p.rel)
     const x = sx(lat, s, sl.x1)
     const y = Math.round(sl.y1)
-    const u = s // logical px per world unit
+    const u = s
     if (x < -SW * 0.6 || x > SW * 1.6) return
     switch (p.kind) {
       case 'gore': return gore(x, y, u, p.label ?? '')
       case 'chevron': return chevron(x, y, u)
       case 'gantry': return gantry(x, y, u, p.label ?? '', ui)
+      case 'landmark': return drawLandmark(x, y, u, (p.label as LandmarkStyle) ?? 'citgo', ui)
     }
     const right = lat > seg.centers[0]!
     const a = propArt(p, biomeOf(seg), (right ? 1 : -1) === seaSide(seg.node))
     if (!a) return
     const pc = pic(a[0])
     if (!pc) return
-    // A lamp reaches over the road; a tree or a rock may face either way (what is lettered may not).
     const flip = p.kind === 'lamp' ? right : (p.kind === 'tree' || p.kind === 'rock' || p.kind === 'bush') && p.v > 0.5
     stand(pc, x, y, a[1] * u, flip)
+  }
+
+  /** Scenic handcrafted pixel landmarks along every branching route. */
+  function drawLandmark(x: number, y: number, u: number, style: LandmarkStyle, ui: FrameUI) {
+    const h = 4400 * u
+    if (h < 4) return
+    const pulse = ui.reduced ? true : Math.floor(ui.now * 3) % 2 === 0
+    switch (style) {
+      case 'citgo': {
+        // Iconic glowing Kenmore / Citgo neon sign over Neo Boston.
+        const w = h * 0.72
+        const top = y - h
+        post(x - w * 0.34, top + w * 0.85, Math.max(1, w * 0.08), h - w * 0.85)
+        post(x + w * 0.26, top + w * 0.85, Math.max(1, w * 0.08), h - w * 0.85)
+        prect(g, x - w / 2, top, w, w * 0.85, '#f0eee8')
+        prect(g, x - w / 2, top, w, Math.max(1, w * 0.06), TEAL)
+        prect(g, x - w / 2, top + w * 0.79, w, Math.max(1, w * 0.06), TEAL)
+        // Blazing red neon triangle!
+        pfill(g, [x, top + w * 0.14, x - w * 0.34, top + w * 0.7, x + w * 0.34, top + w * 0.7], pulse ? RED : '#ff4c58')
+        if (w > 18) pfill(g, [x, top + w * 0.28, x - w * 0.16, top + w * 0.58, x + w * 0.16, top + w * 0.58], '#fff0d0')
+        break
+      }
+      case 'beacon': {
+        // Tall striped Cape Ann Lighthouse with blazing lantern room.
+        const w = h * 0.3
+        const top = y - h
+        pfill(g, [x - w * 0.7, y, x - w * 0.38, top + h * 0.18, x + w * 0.38, top + h * 0.18, x + w * 0.7, y], col('#ebe4d4'))
+        prect(g, x - w * 0.52, y - h * 0.55, w * 1.04, h * 0.16, col(RED))
+        prect(g, x - w * 0.45, top + h * 0.12, w * 0.9, h * 0.08, col(INK))
+        prect(g, x - w * 0.32, top + h * 0.05, w * 0.64, h * 0.1, pulse ? '#fff4b8' : GOLD)
+        pfill(g, [x - w * 0.4, top + h * 0.06, x, top - h * 0.04, x + w * 0.4, top + h * 0.06], col(RED))
+        break
+      }
+      case 'clocktower': {
+        // Red brick New England mill clocktower glowing at night.
+        const w = h * 0.38
+        const top = y - h
+        prect(g, x - w / 2, top + h * 0.2, w, h * 0.8, col('#783638'))
+        pfill(g, [x - w * 0.6, top + h * 0.22, x, top, x + w * 0.6, top + h * 0.22], col('#2c3048'))
+        const cr = Math.max(2, w * 0.32)
+        const cy = top + h * 0.38
+        pdisc(g, x, cy, cr, '#fff2c8')
+        pline(g, x, cy, x, cy - cr * 0.65, INK)
+        pline(g, x, cy, x + cr * 0.5, cy + cr * 0.2, INK)
+        break
+      }
+      case 'drivein': {
+        // Starlight Drive-In outdoor movie screen glowing under midnight stars.
+        const w = h * 1.15
+        const sh = h * 0.56
+        const top = y - h * 0.86
+        post(x - w * 0.36, top + sh, Math.max(1, w * 0.06), y - (top + sh))
+        post(x + w * 0.3, top + sh, Math.max(1, w * 0.06), y - (top + sh))
+        prect(g, x - w / 2, top, w, sh, col('#e6dcc4'))
+        prect(g, x - w * 0.46, top + sh * 0.08, w * 0.92, sh * 0.84, '#1b2654')
+        // Tiny bright pixel movie frame playing on the screen!
+        pdisc(g, x + w * 0.22, top + sh * 0.3, Math.max(1, sh * 0.14), GOLD)
+        prect(g, x - w * 0.34, top + sh * 0.62, w * 0.68, Math.max(1, sh * 0.14), RED)
+        prect(g, x - w * 0.22, top + sh * 0.48, w * 0.4, Math.max(1, sh * 0.14), CREAM)
+        break
+      }
+      case 'moose-tower': {
+        // Timber fire lookout cabin on stilts with glowing lantern window.
+        const w = h * 0.52
+        const top = y - h
+        pline(g, x - w * 0.45, y, x - w * 0.25, top + h * 0.26, col('#6a523c'))
+        pline(g, x + w * 0.45, y, x + w * 0.25, top + h * 0.26, col('#6a523c'))
+        pline(g, x - w * 0.38, y - h * 0.35, x + w * 0.32, top + h * 0.35, col('#544030'))
+        pline(g, x + w * 0.38, y - h * 0.35, x - w * 0.32, top + h * 0.35, col('#544030'))
+        prect(g, x - w * 0.4, top + h * 0.12, w * 0.8, h * 0.16, col('#7a5838'))
+        prect(g, x - w * 0.3, top + h * 0.15, w * 0.6, h * 0.08, '#ffc848')
+        pfill(g, [x - w * 0.52, top + h * 0.12, x, top, x + w * 0.52, top + h * 0.12], col('#3c4458'))
+        break
+      }
+      case 'old-man': {
+        // Jagged granite profile crag towering over Granite Notch.
+        const w = h * 0.9
+        const top = y - h
+        pfill(g, [
+          x - w * 0.5, y,
+          x - w * 0.42, top + h * 0.22,
+          x - w * 0.18, top,
+          x + w * 0.22, top + h * 0.12,
+          x + w * 0.08, top + h * 0.24,
+          x + w * 0.32, top + h * 0.34,
+          x + w * 0.12, top + h * 0.44,
+          x + w * 0.24, top + h * 0.54,
+          x + w * 0.1, top + h * 0.68,
+          x + w * 0.42, y,
+        ], col('#5a5e78'))
+        pline(g, x - w * 0.18, top, x + w * 0.22, top + h * 0.12, col('#9aa2c4'))
+        break
+      }
+      case 'icefall': {
+        // Frozen cyan-and-white waterfall shimmering beside Frost Hollow.
+        const w = h * 0.78
+        const top = y - h
+        pfill(g, [x - w * 0.5, y, x - w * 0.32, top, x + w * 0.35, top + h * 0.08, x + w * 0.5, y], col('#6c84b4'))
+        prect(g, x - w * 0.2, top + h * 0.06, w * 0.38, h * 0.94, '#b8e8ff')
+        prect(g, x - w * 0.1, top + h * 0.1, w * 0.16, h * 0.88, pulse ? '#ffffff' : TEAL)
+        break
+      }
+      case 'sugar-shack': {
+        // Red New England maple sugar house with rising white steam puffs!
+        const w = h * 0.85
+        const bh = h * 0.55
+        const top = y - bh
+        prect(g, x - w / 2, top, w, bh, col('#9e3430'))
+        pfill(g, [x - w * 0.56, top, x, top - bh * 0.45, x + w * 0.56, top], col('#4a4452'))
+        prect(g, x - w * 0.28, top + bh * 0.32, w * 0.22, bh * 0.28, '#ffc858')
+        prect(g, x + w * 0.1, top + bh * 0.32, w * 0.22, bh * 0.28, '#ffc858')
+        prect(g, x + w * 0.18, top - bh * 0.62, Math.max(2, w * 0.12), bh * 0.4, col('#666a7c'))
+        // Rising steam dots.
+        const drift = ui.reduced ? 0 : Math.floor(ui.now * 8) % 6
+        pdisc(g, x + w * 0.24 + drift * 0.4, top - bh * 0.72 - drift, Math.max(1, w * 0.08), '#f0f0f8')
+        break
+      }
+      case 'chalet': {
+        // Alpine A-frame ski chalet glowing at snow line.
+        const w = h * 0.92
+        const top = y - h * 0.78
+        pfill(g, [x - w * 0.55, y, x, top, x + w * 0.55, y], col('#563e34'))
+        pline(g, x - w * 0.55, y, x, top, '#eef4ff')
+        pline(g, x + w * 0.55, y, x, top, '#eef4ff')
+        prect(g, x - w * 0.18, y - h * 0.42, w * 0.36, h * 0.24, '#ffd060')
+        prect(g, x - w * 0.02, y - h * 0.42, Math.max(1, w * 0.04), h * 0.24, col('#3c2b24'))
+        break
+      }
+      case 'observatory': {
+        // Mount Washington Observatory white dome + red/white striped beacon tower.
+        const w = h * 0.9
+        const top = y - h
+        const domeY = y - h * 0.34
+        prect(g, x - w * 0.48, domeY, w * 0.6, h * 0.34, col('#d8dce8'))
+        pdisc(g, x - w * 0.18, domeY, Math.max(2, w * 0.28), col('#eef2fa'))
+        prect(g, x - w * 0.28, domeY + h * 0.08, w * 0.2, h * 0.1, '#ffd060')
+        // Tall red/white striped weather tower.
+        const tx = x + w * 0.28
+        const tw = Math.max(2, w * 0.12)
+        for (let k = 0; k < 6; k++) {
+          prect(g, tx - tw / 2, top + h * 0.12 + k * (h * 0.88 / 6), tw, h * 0.88 / 6 + 1, k % 2 === 0 ? col(RED) : col('#f0f2f8'))
+        }
+        pdisc(g, tx, top + h * 0.1, Math.max(1, tw * 0.7), pulse ? '#ff3848' : '#7a1c24')
+        break
+      }
+      default: {
+        // Scenic highway lookout / trestle / pier / granite gateway sign structure.
+        const w = h * 0.75
+        const top = y - h * 0.76
+        post(x - w * 0.32, top + h * 0.34, Math.max(1, w * 0.08), y - (top + h * 0.34))
+        post(x + w * 0.24, top + h * 0.34, Math.max(1, w * 0.08), y - (top + h * 0.34))
+        signBoard(x - w / 2, top, w, h * 0.36, style === 'pier' ? 'LOON PIER' : style === 'trestle' ? 'TRESTLE' : style === 'monoliths' ? 'THE NOTCH' : 'SCENIC', '#3c2a22', GOLD)
+        prect(g, x - w * 0.45, top - Math.max(1, h * 0.04), w * 0.9, Math.max(1, h * 0.04), pulse ? GOLD : ORANGE)
+        break
+      }
+    }
   }
 
   /** A highway sign: a green board with a cream line round it, lettered in the 5x7 face when it fits. */
@@ -820,7 +1238,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     if (bigTextWidth(label, n) <= inner && h - 6 >= 7 * n) {
       drawBigText(g, label, Math.round(x + (w - bigTextWidth(label, n)) / 2), Math.round(y + (h - 7 * n) / 2), n, col(ink))
     } else if (w > 6) {
-      // Too small to read: a line of paint stands in for the letters.
       prect(g, x + w * 0.2, y + h / 2, w * 0.6, 1, col(ink))
     }
   }
@@ -883,7 +1300,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     if (goal || start) signBoard(x - w / 2 - leg, y - h, w + leg * 2, bh, label, '#e8dcc0', INK)
     else signBoard(x - w / 2 - leg, y - h, w + leg * 2, bh, fork ? '' : label)
     if (fork) {
-      // Direction board before a fork: left stage left, right stage right.
       const [l, r] = label.split('|')
       const n = Math.max(1, Math.floor((bh * 0.4) / 7))
       const half = w * 0.45
@@ -898,12 +1314,10 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       return
     }
     if (goal || start) {
-      // A chequer strip under the board.
       const nq = 16
       const cw = w / nq
       for (let i = 0; i < nq; i++) prect(g, x - w / 2 + i * cw, y - h + bh, cw, Math.max(1, cw * 0.4), i % 2 ? col('#e8dcc0') : col(INK))
       if (start) {
-        // The start lights: three reds one by one, then all green on GO.
         const lr = Math.max(1, 150 * u)
         const ly = y - h + bh + cw * 0.4 + lr * 1.6
         prect(g, x - lr * 6, ly - lr * 1.4, lr * 12, lr * 2.8, INK)
@@ -916,11 +1330,98 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       }
       return
     }
-    // A checkpoint: a row of amber lamps under the board, every other one lit.
     for (let i = 0; i < 6; i++) {
       const on = ui.reduced || Math.floor(ui.now * 4 + i) % 2 === 0
       const lx = x - w / 2 + (i + 0.5) * (w / 6)
       prect(g, lx - 60 * u, y - h + bh + 40 * u, 120 * u, Math.max(1, 80 * u), on ? '#ffb83c' : '#5a4420')
+    }
+  }
+
+  // ------------------------------------------------------------ slipstream & weather
+
+  /** Crisp animated slipstream wind ribbons funneling from the drafted car to Nova's hood. */
+  function drawDraftRibbons(state: OutrunState, ui: FrameUI) {
+    if (ui.reduced || !draftBox || state.draft < 0.14 || ui.phase !== 'play') return
+    const targetX = carScreenX || SW / 2
+    const targetY = (carScreenY || carBaseY) - 34
+    const color = state.draft >= 0.65 ? GOLD : TEAL
+    for (const side of [-1, 1] as const) {
+      const sx0 = draftBox.x + side * draftBox.w * 0.48
+      const sy0 = draftBox.y
+      const ex = targetX + side * 44
+      const ey = targetY
+      for (let k = 0; k < 3; k++) {
+        const phase = (ui.now * 3.4 + k / 3) % 1
+        const p2 = Math.min(1, phase + 0.22)
+        const ax = sx0 + (ex - sx0) * phase
+        const ay = sy0 + (ey - sy0) * phase
+        const bx = sx0 + (ex - sx0) * p2
+        const by = sy0 + (ey - sy0) * p2
+        pline(g, ax, ay, bx, by, k === 0 && state.draft > 0.6 ? CREAM : color)
+      }
+    }
+  }
+
+  /** Crisp pixel-art weather particles: rain, snow, autumn leaves, midnight fireflies. */
+  function drawWeather(state: OutrunState, ui: FrameUI) {
+    if (state.inTunnel) return
+    const seg = segmentAt(state, state.position)
+    const def = stageDef(seg.col, seg.node)
+    const w = def.weather
+    const ratio = state.speed / MAX_SPEED
+    if (w === 'rain' || w === 'storm') {
+      const count = w === 'storm' ? 42 : 28
+      const slant = Math.round(-state.steer * 6 - seg.curve * 0.9)
+      const spd = ui.reduced ? 0 : ui.now * (w === 'storm' ? 320 : 240)
+      g.fillStyle = w === 'storm' ? '#dce8ff' : '#a6c4f0'
+      for (let i = 0; i < count; i++) {
+        const x = Math.round(wrap(hash2(i, 1, 71) * SW + slant * (spd * 0.01 + i), SW))
+        const y = Math.round(wrap(hash2(i, 2, 73) * SH + spd * (0.75 + hash2(i, 3, 79) * 0.5), SH))
+        const len = w === 'storm' ? 7 : 5
+        pline(g, x, y, x + Math.round(slant * 0.35), y + len, i % 4 === 0 ? '#eef4ff' : '#9ab8e8')
+      }
+      return
+    }
+    if (w === 'snow') {
+      const count = 38
+      const t = ui.reduced ? 0 : ui.now
+      for (let i = 0; i < count; i++) {
+        const ang = hash2(i, 5, 83) * Math.PI * 2
+        const prog = wrap(hash2(i, 6, 89) + t * (0.35 + ratio * 0.45 + hash2(i, 7, 97) * 0.3), 1)
+        const r = prog * prog * Math.max(SW, SH) * 0.72
+        const x = Math.round(SW / 2 + Math.cos(ang) * r - state.steer * prog * 28)
+        const y = Math.round(HY * 0.85 + Math.sin(ang) * r * 0.75 + prog * 18)
+        if (x < 0 || x >= SW || y < 0 || y >= SH) continue
+        const sz = prog > 0.68 ? 2 : 1
+        g.fillStyle = i % 3 === 0 ? '#eef6ff' : '#c6daf8'
+        g.fillRect(x, y, sz, sz)
+      }
+      return
+    }
+    if (w === 'leaves') {
+      const count = 20
+      const t = ui.reduced ? 0 : ui.now
+      const palette = [RED, ORANGE, GOLD]
+      for (let i = 0; i < count; i++) {
+        const prog = wrap(hash2(i, 9, 101) + t * (0.28 + ratio * 0.35), 1)
+        const x = Math.round(wrap(hash2(i, 10, 103) * SW + Math.sin(t * 2.5 + i) * 18 + t * 24, SW))
+        const y = Math.round(HY * 0.65 + prog * (SH - HY * 0.55))
+        g.fillStyle = palette[i % 3]!
+        g.fillRect(x, y, 2, prog > 0.55 ? 2 : 1)
+      }
+      return
+    }
+    // Midnight Barn Country fireflies hovering over the fields.
+    if (def.biome === 'farms' && def.sky === 'midnight') {
+      const t = ui.reduced ? 0 : ui.now
+      for (let i = 0; i < 14; i++) {
+        if (!ui.reduced && Math.sin(t * 3.2 + i * 2.1) < 0) continue
+        const side = i % 2 === 0 ? -1 : 1
+        const x = Math.round(SW / 2 + side * (SW * 0.22 + hash2(i, 11, 107) * SW * 0.28) + Math.sin(t + i) * 6)
+        const y = Math.round(HY + 6 + hash2(i, 12, 109) * (SH - HY) * 0.45 + Math.cos(t * 1.4 + i) * 3)
+        g.fillStyle = i % 3 === 0 ? GOLD : '#ffd86a'
+        g.fillRect(x, y, 1, 1)
+      }
     }
   }
 
@@ -932,9 +1433,9 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     let y = carBaseY
     const w = CAR_PX
     const ratio = state.speed / MAX_SPEED
-    let panel = state.steer * 0.55 + (state.skid > 0.1 ? -Math.sign(state.steer) * state.skid * 0.25 : 0)
+    // Drift adds expressive tail-out visual lean.
+    let panel = state.steer * 0.55 + state.drift * 0.35 + (state.skid > 0.1 && state.driftDir === 0 ? -Math.sign(state.steer) * state.skid * 0.25 : 0)
     let roll = 0
-    // Road buzz and the body's lift over crests, in whole pixels.
     const buzz = ui.reduced ? 0 : (state.offroad ? 1 : 0.5) * ratio * Math.sign(Math.sin(ui.now * (state.offroad ? 60 : 35)))
     y += buzz - Math.max(0, state.bodyY - roadY(state, state.position)) * s
     const c = state.crash
@@ -943,7 +1444,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       if (c.kind === 'spin') {
         panel = Math.sin(t * Math.PI * 5) * 0.9
       } else if (c.kind === 'tumble') {
-        // Two bounces, a full barrel roll on the first, then it settles.
         const k = Math.min(1, t / 0.8)
         const air = Math.abs(Math.sin(k * Math.PI * 2)) * (1 - k * 0.6) * (k < 1 ? 1 : 0)
         y -= ui.reduced ? 0 : air * SH * 0.16
@@ -955,17 +1455,14 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     }
     x = Math.max(w * 0.45, Math.min(SW - w * 0.45, x))
     flame = Math.max(0, flame - ui.dt * 7)
-    // Three frames: straight, and swung to either side. A little slack so the frame does not chatter.
     if (panel > 0.2) frame = 'car-right'
     else if (panel < -0.2) frame = 'car-left'
     else if (Math.abs(panel) < 0.1) frame = 'car'
-    // Under a tunnel's roof the car is in shade, but for the lamps it passes under.
     const seg = segmentAt(state, state.position)
-    const dim = state.inTunnel && seg.index % 4 > 1
+    const dim = (state.inTunnel && seg.index % 4 > 1) || !!seg.overpass
     const key = dim ? 'tunnel' : hour.key
     const shade = dim ? TUNNEL_SHADE : hour.shade
-    // The wind: every other beat the ends of the headbands and of her hair sit a pixel lower.
-    const windy = !ui.reduced && !ui.paused && ratio > 0.12 && Math.floor(ui.now * (6 + ratio * 6)) % 2 === 1
+    const windy = !ui.reduced && !ui.paused && ratio > 0.12 && Math.floor(ui.now * (6 + ratio * 7 + (state.boostT > 0 ? 5 : 0))) % 2 === 1
     const p = windy ? art.flutter(frame, key, shade) : art.get(frame, key, shade)
     const px = Math.round(x)
     const py = Math.round(y)
@@ -980,21 +1477,33 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
         g.drawImage(p.c, px - CAR_AX[frame], py - p.h)
       }
     }
-    // A backfire: two flat tongues at the pipes.
-    if (flame > 0.25 && !roll) {
+    // Exhaust flames: backfire pops OR roaring twin boost plumes!
+    const boosting = state.boostT > 0 && !roll
+    if ((flame > 0.25 || boosting) && !roll) {
+      const turboBoost = state.boostKind === 'turbo'
+      const flick = ui.reduced ? 0 : Math.floor(ui.now * 28) % 2
       for (const side of [-1, 1]) {
         const fx = px + side * 36 - 3
-        prect(g, fx, py - 15, 6, 3, ORANGE)
-        prect(g, fx + 1, py - 14, 4, 2, GOLD)
-        if (flame > 0.6) prect(g, fx + 1, py - 12, 4, 2, ORANGE)
+        if (boosting) {
+          const outer = turboBoost ? TEAL : ORANGE
+          const inner = turboBoost ? CREAM : GOLD
+          const len = (turboBoost ? 8 : 5) + flick * 2
+          prect(g, fx - 1, py - 15, 8, len, outer)
+          prect(g, fx + 1, py - 14, 4, Math.max(2, len - 2), inner)
+        } else {
+          prect(g, fx, py - 15, 6, 3, ORANGE)
+          prect(g, fx + 1, py - 14, 4, 2, GOLD)
+          if (flame > 0.6) prect(g, fx + 1, py - 12, 4, 2, ORANGE)
+        }
       }
     }
     carScreenX = x
     carScreenY = y
-    if (state.scrape && !ui.reduced && Math.random() < 0.8) sparks(x + state.scrape * w * 0.5, y - w * 0.12, 2, -state.scrape)
+    if (state.scrape && !ui.reduced && !ui.paused && Math.random() < 0.8) sparks(x + state.scrape * w * 0.5, y - w * 0.12, 2, -state.scrape)
 
-    // Tyre smoke, dust.
-    if (!ui.reduced && ui.phase === 'play') {
+    // Drift sparks, tyre smoke, wet spray, snow rooster-tails & dirt dust.
+    if (!ui.reduced && !ui.paused && ui.phase === 'play') {
+      const weather = stageDef(seg.col, seg.node).weather
       const emitP = (n: number, kind: Particle['kind'], color: string) => {
         for (let i = 0; i < n; i++) {
           const side = Math.random() < 0.5 ? -1 : 1
@@ -1004,16 +1513,34 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
             vx: ((Math.random() - 0.5) * 80 - state.steer * 60) / K,
             vy: (-30 - Math.random() * 60) / K,
             life: 0,
-            max: 0.8 + Math.random() * 0.4,
-            size: Math.max(1, w * (0.02 + Math.random() * 0.025)),
+            max: 0.75 + Math.random() * 0.35,
+            size: Math.max(1, w * (0.02 + Math.random() * 0.024)),
             color,
             kind,
           })
         }
       }
-      if (state.skid > 0.25 && Math.random() < state.skid * 0.7) emitP(1, 'smoke', col('#b0acc0'))
+      // Controlled drift spits crisp sparks that heat up orange -> gold -> electric teal!
+      if (state.driftDir !== 0 && !state.offroad) {
+        const sparkCol = state.driftT >= DRIFT_SUPER_TIME ? TEAL : state.driftT >= DRIFT_BOOST_TIME ? GOLD : ORANGE
+        const outerSide = -state.driftDir
+        if (Math.random() < 0.85) {
+          sparks(x + outerSide * w * 0.43, y - 4, state.driftT >= DRIFT_BOOST_TIME ? 3 : 2, outerSide * 0.7, sparkCol)
+        }
+        if (Math.random() < 0.65) emitP(1, 'smoke', weather === 'snow' ? '#e8f0ff' : col('#b4b0c6'))
+      } else if (state.skid > 0.25 && Math.random() < state.skid * 0.7) {
+        emitP(1, 'smoke', col('#b0acc0'))
+      }
+      // Wet rain spray or snow powder off rear wheels at speed.
+      if (!state.inTunnel && !state.offroad && ratio > 0.45 && Math.random() < 0.42) {
+        if (weather === 'rain' || weather === 'storm') emitP(1, 'spray', '#9ab8e4')
+        else if (weather === 'snow') emitP(1, 'spray', '#e8f2ff')
+      }
       if (state.offroad && ratio > 0.1) emitP(2, 'dust', col(GROUND[biomeOf(seg)][2]))
       if (c && c.kind !== 'bump' && c.t < c.dur * 0.8) emitP(2, 'smoke', col('#8e8aa0'))
+      if (boosting && Math.random() < 0.6) {
+        sparks(x + (Math.random() < 0.5 ? -36 : 36), y - 10, 1, 0, state.boostKind === 'turbo' ? TEAL : GOLD)
+      }
     }
   }
 
@@ -1027,9 +1554,9 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       }
       p.x += p.vx * dt
       p.y += p.vy * dt
-      p.vy += ((p.kind === 'spark' ? 400 : -10) / K) * dt
+      p.vy += ((p.kind === 'spark' ? 400 : p.kind === 'spray' ? 140 : -10) / K) * dt
     }
-    if (particles.length > 300) particles.splice(0, particles.length - 300)
+    if (particles.length > 320) particles.splice(0, particles.length - 320)
   }
 
   function drawParticles() {
@@ -1039,11 +1566,15 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       const y = Math.round(p.y)
       if (p.kind === 'spark') {
         if (t > 0.7 && (Math.floor(p.life * 20) & 1)) continue
-        g.fillStyle = t > 0.5 ? ORANGE : p.color
+        g.fillStyle = t > 0.55 && p.color === GOLD ? ORANGE : p.color
         g.fillRect(x, y, 1, 1)
         continue
       }
-      // Smoke and dust grow and thin out: a disc of stippled pixels.
+      if (p.kind === 'spray') {
+        g.fillStyle = p.color
+        g.fillRect(x, y, 1, 1)
+        continue
+      }
       const r = Math.min(8, p.size * (1 + t * 2))
       const dens = 0.55 * (1 - t)
       g.fillStyle = p.color
@@ -1058,9 +1589,18 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
   }
 
   /** Sparks from a point; `dir` biases them sideways (a wall scrape throws them away from the wall). */
-  function sparks(x: number, y: number, n: number, dir = 0) {
+  function sparks(x: number, y: number, n: number, dir = 0, color = GOLD) {
     for (let i = 0; i < n; i++) {
-      particles.push({ x, y, vx: ((Math.random() - 0.5) * 500 + dir * 260) / K, vy: (-Math.random() * 300) / K, life: 0, max: 0.4 + Math.random() * 0.3, size: 1, color: GOLD, kind: 'spark' })
+      particles.push({
+        x, y,
+        vx: ((Math.random() - 0.5) * 500 + dir * 260) / K,
+        vy: (-Math.random() * 300) / K,
+        life: 0,
+        max: 0.36 + Math.random() * 0.28,
+        size: 1,
+        color,
+        kind: 'spark',
+      })
     }
   }
 
@@ -1069,16 +1609,19 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
   /** Speed lines rushing out from the vanishing point once the car is flying: pixels, not light. */
   function drawStreaks(state: OutrunState, ui: FrameUI) {
     const ratio = state.speed / MAX_SPEED
-    const on = Math.max(0, (ratio - 0.82) / 0.18) * (state.inTunnel ? 1.6 : 1)
+    const boosting = state.boostT > 0
+    const on = Math.max(0, (ratio - (boosting ? 0.62 : 0.82)) / 0.18) * (state.inTunnel ? 1.6 : 1) * (boosting ? 1.8 : 1)
     if (ui.reduced || on <= 0 || ui.phase !== 'play') {
       streaks.length = 0
       return
     }
     const R = Math.hypot(SW, SH) * 0.6
-    while (streaks.length < 12) streaks.push({ a: Math.random() * Math.PI * 2, r: R * (0.25 + Math.random() * 0.75) })
-    g.fillStyle = col(CREAM)
+    const targetCount = boosting ? 24 : 12
+    while (streaks.length < targetCount) streaks.push({ a: Math.random() * Math.PI * 2, r: R * (0.25 + Math.random() * 0.75) })
+    if (streaks.length > targetCount) streaks.length = targetCount
+    g.fillStyle = boosting ? (state.boostKind === 'turbo' ? TEAL : GOLD) : col(CREAM)
     for (const st of streaks) {
-      st.r += R * ui.dt * (1.2 + ratio * 1.6) * (st.r / R + 0.2)
+      st.r += R * ui.dt * (1.2 + ratio * 1.6 + (boosting ? 1.1 : 0)) * (st.r / R + 0.2)
       if (st.r > R) {
         st.a = Math.random() * Math.PI * 2
         st.r = R * (0.25 + Math.random() * 0.2)
@@ -1086,9 +1629,9 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       const dx = Math.cos(st.a)
       const dy = Math.sin(st.a)
       if (dy > 0.2 && Math.abs(dx) < 0.75) continue
-      // A dotted dash: two pixels along the ray.
-      for (let k = 0; k < 2; k++) {
-        const rr = st.r + k * st.r * 0.08
+      const dots = boosting ? 3 : 2
+      for (let k = 0; k < dots; k++) {
+        const rr = st.r + k * st.r * 0.075
         g.fillRect(Math.round(SW / 2 + dx * rr), Math.round(HY + dy * rr * 0.8), 1, 1)
       }
     }
@@ -1096,11 +1639,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
 
   // ------------------------------------------------------------ the ending
 
-  /**
-   * At the goal the ending card comes up over the road in a stipple: the car
-   * at the overlook, the two of them on the wall with the pizza. A wide screen
-   * shows all of it; a phone shows the part with the people in it.
-   */
   function drawCard(level: number) {
     const card = art.get('card-goal')
     if (!card || level <= 0) return
@@ -1113,7 +1651,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     cg.globalCompositeOperation = 'source-over'
     cg.imageSmoothingEnabled = false
     const cx = SW >= card.w ? Math.round((SW - card.w) / 2) : -Math.round(Math.max(0, Math.min(card.w - SW, 236 - SW / 2)))
-    // A tall screen has the card in its upper part, where the result panel leaves it be.
     const cy = Math.max(0, Math.round(portrait ? SH * 0.08 : (floorY - card.h) / 2))
     cg.fillStyle = INK
     cg.fillRect(0, 0, SW, SH)
@@ -1136,60 +1673,91 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     return w
   }
 
-  /** Margins of the readouts, and where the talk box and the stage readout sit. */
+  /** Margins of the readouts, and where the talk box, stage readout and touch boost button sit. */
   function layout() {
     const pad = Math.max(3, Math.round(12 / K))
     const top = Math.max(3, Math.round(12 / K))
-    // The stage readout sits below the site's radio chip (top right).
     const rTop = top + Math.round(60 / K)
     const talkW = Math.min(SW - pad * 2, 236)
     const talkH = 48
     const talkX = portrait ? Math.round((SW - talkW) / 2) : pad
     const talkY = portrait ? rTop + 58 : top + 28
-    return { pad, top, rTop, talkW, talkH, talkX, talkY }
+    const by = Math.round(floorY - Math.max(8, 30 / K))
+    // Touch BOOST button box, bottom-right cleanly above the tape readout.
+    const boostW = 54
+    const boostH = 18
+    const boostX = SW - pad - boostW
+    const boostY = by - 44
+    return { pad, top, rTop, talkW, talkH, talkX, talkY, by, boostX, boostY, boostW, boostH }
   }
 
   function drawHud(state: OutrunState, ui: FrameUI) {
     const h = stage.hud
-    const { pad, top, rTop } = layout()
+    const { pad, top, rTop, by, boostX, boostY, boostW, boostH } = layout()
 
-    // Score, top left; the close-pass chain beside it with the time left to extend it.
+    // Score, top left; close-pass chain or active slipstream/drift meter beside it.
     htext(h, 'SCORE', pad, top, DIM)
     const sw = htext(h, String(totalScore(state)), pad, top + 9, CREAM)
+    const cx = pad + Math.max(46, sw + 8)
     if (state.chain > 1) {
-      const cx = pad + Math.max(46, sw + 8)
-      htext(h, `CHAIN ×${state.chain}`, cx, top, GOLD)
-      const bw = 40
+      const fever = state.chain >= 4 && !ui.reduced && Math.floor(ui.now * 8) % 2 === 0
+      htext(h, `CHAIN ×${state.chain}`, cx, top, fever ? TEAL : GOLD)
+      const bw = 42
       h.fillStyle = '#5a5020'
       h.fillRect(cx, top + 11, bw, 2)
-      h.fillStyle = GOLD
+      h.fillStyle = fever ? TEAL : GOLD
       h.fillRect(cx, top + 11, Math.round(bw * (state.chainT / CHAIN_WINDOW)), 2)
+    } else if (state.draft > 0.12) {
+      const hot = state.draft >= 0.65
+      htext(h, hot ? 'SLINGSHOT!' : 'DRAFT', cx, top, hot ? GOLD : TEAL)
+      const bw = 42
+      h.fillStyle = '#243a4c'
+      h.fillRect(cx, top + 11, bw, 2)
+      h.fillStyle = hot ? GOLD : TEAL
+      h.fillRect(cx, top + 11, Math.round(bw * state.draft), 2)
+    } else if (state.driftDir !== 0 && state.driftT > 0.15) {
+      const superReady = state.driftT >= DRIFT_SUPER_TIME
+      const ready = state.driftT >= DRIFT_BOOST_TIME
+      htext(h, superReady ? 'SUPER DRIFT' : 'DRIFT', cx, top, superReady ? TEAL : ready ? GOLD : ORANGE)
+      const bw = 42
+      h.fillStyle = '#4a3020'
+      h.fillRect(cx, top + 11, bw, 2)
+      h.fillStyle = superReady ? TEAL : ready ? GOLD : ORANGE
+      h.fillRect(cx, top + 11, Math.round(bw * Math.min(1, state.driftT / DRIFT_SUPER_TIME)), 2)
     }
 
-    // Time, top centre.
+    // Time, top centre (joins left column on portrait phones clear of RadioWidget).
     const secs = Math.max(0, Math.ceil(state.time))
     const low = secs <= 10 && state.status === 'run'
     const blinkOff = low && !ui.reduced && Math.floor(ui.now * 4) % 2 === 1
-    // On a portrait phone the site's radio chip covers the top middle, so the
-    // clock joins the score on the left.
     const tx = portrait ? pad : SW / 2
     const ty = portrait ? top + 20 : top
     const ta = portrait ? 'left' : 'center'
     htext(h, 'TIME', tx, ty, low ? RED : DIM, ta)
     if (!blinkOff) htext(h, String(secs), tx, ty + 9, low ? RED : GOLD, ta, 2)
 
-    // Stage and the route map, top right.
+    // Stage, route map & rival/weather badge, top right.
     const def = stageDef(state.col, state.node)
     htext(h, `STAGE ${state.col + 1}`, SW - pad, rTop, DIM, 'right')
     htext(h, def.name, SW - pad, rTop + 9, CREAM, 'right')
     drawRouteMap(h, state, SW - pad, rTop + 19, Math.min(44, SW * 0.2), ui)
+    const rival = activeRivalCar(state)
+    if (rival && rival.rival) {
+      const distM = Math.max(1, Math.round((rival.z - state.position) / 15))
+      const tag = rival.z >= state.position ? `RIVAL ${distM}M` : 'RIVAL BEHIND'
+      const blink = !ui.reduced && Math.floor(ui.now * 6) % 2 === 0
+      htext(h, tag, SW - pad, rTop + 37, blink ? GOLD : RED, 'right')
+    } else {
+      const wt = WEATHER_TAG[def.weather]
+      if (wt) htext(h, wt.label, SW - pad, rTop + 37, wt.color, 'right')
+    }
 
-    // Speed and revs, bottom left.
-    const by = Math.round(floorY - Math.max(8, 30 / K))
-    const kmh = String(displaySpeed(state))
-    const kw = htext(h, kmh, pad, by - 14, CREAM, 'left', 2)
+    // Speed, revs and Turbo Overdrive gauge, bottom left.
+    const kmhNum = displaySpeed(state)
+    const speedCol = state.boostT > 0 ? (state.boostKind === 'turbo' ? TEAL : GOLD) : CREAM
+    const kw = htext(h, String(kmhNum), pad, by - 14, speedCol, 'left', 2)
     htext(h, 'KM/H', pad + kw + 3, by - 7, DIM)
-    // Tacho: a segmented bar, red at the top of each gear.
+    // Tacho: segmented bar, red at the top of each gear.
     const bars = 14
     const lit = Math.round(state.rpm * bars)
     for (let i = 0; i < bars; i++) {
@@ -1200,6 +1768,50 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       h.fillRect(pad + i * 3, by - 18 - hh, 2, hh)
     }
     htext(h, `GEAR ${state.gear + 1}`, pad + bars * 3 + 3, by - 24, DIM)
+
+    // Turbo gauge bar tucked cleanly beneath the speedo (on desktop) or above the tacho.
+    const tyBar = by - 35
+    const tbW = 42
+    const ready = state.turbo >= TURBO_MIN
+    const active = state.boostT > 0
+    h.fillStyle = INK
+    h.fillRect(pad - 1, tyBar - 1, tbW + 2, 5)
+    h.fillStyle = '#22284a'
+    h.fillRect(pad, tyBar, tbW, 3)
+    const fillFrac = active ? Math.min(1, state.boostT / 2.2) : state.turbo
+    const barCol = active ? ORANGE : ready ? ((!ui.reduced && Math.floor(ui.now * 8) % 2 === 0) ? GOLD : TEAL) : '#4ca4b8'
+    h.fillStyle = barCol
+    h.fillRect(pad, tyBar, Math.round(tbW * fillFrac), 3)
+    // Threshold pip showing minimum turbo charge needed to ignite.
+    h.fillStyle = CREAM
+    h.fillRect(pad + Math.round(tbW * TURBO_MIN), tyBar - 1, 1, 5)
+    const turboTxt = active ? 'BOOST!' : ready ? (ui.touch ? 'BOOST!' : 'SHIFT') : 'TURBO'
+    htext(h, turboTxt, pad + tbW + 4, tyBar - 2, active ? ORANGE : ready ? GOLD : DIM)
+
+    // Touch BOOST pad (bottom right, above the tape readout) so phone players tap turbo with zero friction.
+    if (ui.touch) {
+      const edge = active ? ORANGE : ready ? GOLD : DIM
+      const fill = active ? '#4a1c1c' : ready ? '#24305c' : NAVY
+      box(h, boostX, boostY, boostW, boostH, edge, fill)
+      const label = active ? 'BOOST!' : ready ? 'BOOST' : `TURBO`
+      htext(h, label, boostX + boostW / 2, boostY + 5, active ? GOLD : ready ? CREAM : DIM, 'center')
+    }
+
+    // Touch analog steering rail (appears gently above floorY while steering finger is down).
+    if (ui.touch && ui.touchSteer?.active) {
+      const rw = Math.min(96, Math.round(SW * 0.36))
+      const rx = Math.round((SW - rw) / 2)
+      const ry = Math.round(floorY - 7)
+      h.fillStyle = INK
+      h.fillRect(rx - 1, ry - 1, rw + 2, 4)
+      h.fillStyle = '#2c345a'
+      h.fillRect(rx, ry, rw, 2)
+      h.fillStyle = DIM
+      h.fillRect(Math.round(SW / 2), ry - 1, 1, 4)
+      const thumbX = Math.round(SW / 2 + ui.touchSteer.value * (rw / 2 - 3))
+      h.fillStyle = ui.braking ? RED : state.driftDir !== 0 ? GOLD : CREAM
+      h.fillRect(thumbX - 2, ry - 2, 5, 6)
+    }
 
     // The tape that is playing, bottom right.
     const name = ui.radioIndex < 0 ? 'OFF' : ui.radioNames[ui.radioIndex] ?? ''
@@ -1213,7 +1825,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     const gy = 3
     const left = right - gx * (cols - 1)
     const pos = (c: number, n: number) => [left + c * gx, Math.round(top + (n - c / 2) * gy * 2 + gy * 4)] as const
-    // All nodes dim, the route travelled bright.
     for (let c = 0; c < cols; c++) {
       for (let n = 0; n <= c; n++) {
         const [x, y] = pos(c, n)
@@ -1236,12 +1847,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     }
   }
 
-  /**
-   * What one of them is saying: the talk box of Nova's Solo Rescue, small. The
-   * face on the left is a window of the 64-pixel portrait; the words come on a
-   * letter at a time. It sits in the sky, clear of the vanishing point and of
-   * the car.
-   */
   function drawTalk(ui: FrameUI) {
     const line = ui.talk
     if (!line) return
@@ -1253,7 +1858,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     if (face) h.drawImage(face.c, 10, 6, 42, 42, x + 3, y + 3, 42, 42)
     h.fillStyle = INK
     h.fillRect(x + 45, y + 2, 1, talkH - 4)
-    // The name on a tab at the top edge.
     const name = nova ? 'NOVA' : 'REX'
     const nw = textWidth(name) + 6
     h.fillStyle = nova ? CREAM : ORANGE
@@ -1274,11 +1878,9 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
   function drawMessages(ui: FrameUI) {
     const h = stage.hud
     const { talkY, talkH } = layout()
-    // Below the top row and the talk box, above the car.
     let y = Math.round(Math.max(SH * (portrait ? 0.36 : 0.3), portrait ? talkY + talkH + 8 : talkY + talkH + 6))
     for (const m of ui.messages) {
       const a = m.t < 0.12 ? m.t / 0.12 : m.t > m.life - 0.35 ? Math.max(0, (m.life - m.t) / 0.35) : 1
-      // Appear and leave in two flickered steps, not a smooth fade.
       if (a < 0.5 && Math.floor(m.t * 30) % 2) continue
       let n = m.big ? 5 : 2
       while (n > 1 && bigTextWidth(m.text, n) > SW - 8) n--
@@ -1289,7 +1891,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     }
   }
 
-  /** The tape cards, in logical px (also used for the hit test). */
   function radioCards(count: number) {
     const vertical = portrait
     const cw = vertical ? Math.min(SW - 24, 170) : Math.min(104, Math.floor((SW - 40) / count))
@@ -1307,7 +1908,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     return { cards, cw, ch, total, y0, vertical }
   }
 
-  /** PICK A TAPE: the road goes on behind a stipple, three cassettes to choose from. */
   function drawRadioSelect(ui: FrameUI) {
     const h = stage.hud
     h.fillStyle = h.createPattern(stipple(11), 'repeat')!
@@ -1320,7 +1920,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       const sel = i === ui.radioIndex
       box(h, x, y, cw, ch, sel ? GOLD : DIM)
       htext(h, `SIDE ${i < 2 ? 'A' : 'B'} · TRACK ${i + 1}`, x + 5, y + 5, sel ? ORANGE : DIM)
-      // Long names wrap onto the card's second line.
       const words = ui.radioNames[i]!.split(' ')
       let line = ''
       let ly = y + 15
@@ -1333,7 +1932,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
         } else line = next
       }
       if (line) htext(h, line, x + 5, ly, sel ? CREAM : DIM)
-      // The two reels of the chosen cassette turn.
       if (sel && !vertical) {
         const turn = ui.reduced ? 0 : Math.floor(ui.now * 6) % 2
         for (const rx of [x + cw - 26, x + cw - 12]) {
@@ -1352,7 +1950,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     htext(h, String(Math.max(0, Math.ceil(ui.radioTimer))), SW / 2, hy + 12, DIM, 'center')
   }
 
-  /** Hit-test for the tape cards (touch), in CSS px. */
   function radioCardAt(px: number, py: number, count: number): number {
     const lx = px / K
     const ly = py / K
@@ -1364,10 +1961,20 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     return -1
   }
 
+  /** True when a tap lands on the touch BOOST pad (bottom right, above tape readout), in CSS px. */
+  function boostHudHit(px: number, py: number): boolean {
+    const lx = px / K
+    const ly = py / K
+    const { boostX, boostY, boostW, boostH } = layout()
+    return lx >= boostX - 6 && lx <= boostX + boostW + 6 && ly >= boostY - 6 && ly <= boostY + boostH + 3
+  }
+
   /** True when a tap lands on the tape readout (bottom right), in CSS px. */
   function radioHudHit(px: number, py: number): boolean {
-    const floorCss = floorY * K
-    return px > cssW * 0.62 && py > floorCss - Math.max(56, cssH * 0.075) - 50 && py < floorCss - 30
+    const lx = px / K
+    const ly = py / K
+    const { pad, by } = layout()
+    return lx > SW - pad - 96 && ly >= by - 19 && ly <= by + 4
   }
 
   // --------------------------------------------------------------- frame
@@ -1377,9 +1984,12 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     hour = hourAt(seg)
     const biome = biomeOf(seg)
 
-    // Camera eases after the car sideways; the backdrop drifts with the bends.
+    // Subtle arcade FOV punch during Turbo / Slingshot overdrive!
+    const zoomTarget = !ui.reduced && state.boostT > 0 ? (state.boostKind === 'turbo' ? 0.08 : 0.045) : 0
+    boostZoom += (zoomTarget - boostZoom) * Math.min(1, ui.dt * 7)
+    F = baseF * (1 - boostZoom)
+
     const center = seg.centers.length === 1 ? seg.centers[0]! : seg.centers.reduce((a, c) => (Math.abs(c - state.playerX) < Math.abs(a - state.playerX) ? c : a))
-    // Portrait screens show less road either side, so the camera follows closer.
     const target = center + (state.playerX - center) * (portrait ? 0.85 : 0.7)
     if (!camInit) {
       camX = target
@@ -1394,18 +2004,20 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     else if (!ended) goalT = 0
 
     g = stage.begin()
-    drawSky(biome, mountainsAt(seg), ui)
+    drawSky(seg, biome, mountainsAt(seg), ui)
     projectSlices(state)
     drawRoad(state, ui)
+    drawSkidTrails(state)
     drawSprites(state, ui)
+    drawDraftRibbons(state, ui)
     drawPlayer(state, ui)
     if (!ui.paused) stepParticles(ui.dt)
     drawParticles()
+    drawWeather(state, ui)
     drawStreaks(state, ui)
     if (ended) drawCard(ui.reduced ? (goalT > 2.2 ? 16 : 0) : Math.min(16, Math.floor(((goalT - 2.2) / 0.9) * 16)))
 
     if (ui.phase === 'play') {
-      // Once the card is up the gauges are done; the two of them may still have a word to say.
       if (!(ended && goalT > 3.1)) drawHud(state, ui)
       drawTalk(ui)
     }
@@ -1413,7 +2025,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     if (ui.phase === 'radio') drawRadioSelect(ui)
 
     const shake = ui.shake > 0 && !ui.reduced ? ui.shake : 0
-    // No light map, no bloom, no scanlines: the frame goes up as it was drawn.
     stage.present({
       ambient: null,
       bloom: 0,
@@ -1431,11 +2042,13 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     frame = 'car'
     goalT = 0
     skyOffset = 0
+    boostZoom = 0
+    draftBox = null
   }
 
   return {
-    resize, draw, resetCamera, radioCardAt, radioHudHit,
-    sparksAtCar: (n: number) => sparks((carScreenX || SW / 2) + (Math.random() - 0.5) * CAR_PX * 0.5, (carScreenY || carBaseY) - CAR_PX * 0.1, n),
+    resize, draw, resetCamera, radioCardAt, radioHudHit, boostHudHit,
+    sparksAtCar: (n: number, color = GOLD) => sparks((carScreenX || SW / 2) + (Math.random() - 0.5) * CAR_PX * 0.5, (carScreenY || carBaseY) - CAR_PX * 0.1, n, 0, color),
     backfire() { flame = 1 },
     /** CSS size (touch steering measures drags against it). */
     get width() { return cssW },

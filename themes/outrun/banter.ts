@@ -1,8 +1,9 @@
 /**
  * What Nova and Rex say to each other on the drive. Pure and deterministic,
  * like the engine: the page hands it cues (a fork taken, a tunnel, a close
- * pass, silence) and it answers with the line on screen, if any. No DOM, no
- * canvas, its own seeded random numbers, so `node --test` covers it.
+ * pass, a drift, a rival duel, a tape swap, weather, silence) and it answers
+ * with the line on screen, if any. No DOM, no canvas, its own seeded random
+ * numbers, so `node --test` covers it.
  *
  * The voices are the ones of Nova's Solo Rescue (~/github/nova/docs/story.md):
  * Nova is dry and quick, three to nine words, never explains a joke. Rex is
@@ -11,9 +12,11 @@
  *
  * Rules:
  * - an exchange is one to three lines said in turn; one exchange at a time;
- * - urgent cues (the start, a fork, a new stage, a wreck, the last seconds,
- *   the end) cut in on small talk and otherwise wait for the line to finish;
- * - reactions (a bump, a tunnel, a close pass) need five quiet seconds;
+ * - urgent cues (the start, a fork, a new stage, a rival encounter, a wreck,
+ *   the last seconds, the end) cut in on small talk and otherwise wait for
+ *   the line to finish;
+ * - reactions (a bump, a tunnel, a close pass, a drift, a draft, turbo,
+ *   weather, radio vibes, a landmark) need five quiet seconds;
  * - small talk comes by itself after nine to fifteen quiet seconds;
  * - no exchange is said twice in a run; a cue whose lines are used up is
  *   passed over in silence.
@@ -39,7 +42,9 @@ export interface SpokenLine extends BanterLine {
 export type Cue =
   | 'go' | 'fork-left' | 'fork-right' | 'checkpoint' | `stage:${Biome}`
   | 'tumble' | 'spin' | 'low' | 'timeup' | 'goal'
+  | 'rival' | 'rival-win'
   | 'bump' | 'scrape' | 'offroad' | 'tunnel' | 'close' | 'chain' | 'fast' | 'backfire'
+  | 'drift' | 'draft' | 'turbo' | 'weather' | 'radio' | 'radio-space' | 'landmark'
   | 'idle'
 
 const n = (mood: NovaMood, text: string): BanterLine => ({ who: 'nova', mood, text })
@@ -58,12 +63,14 @@ export const LINES: Record<Cue, readonly (readonly BanterLine[])[]> = {
     [n('calm', 'Left it is.'), r('eating', 'Good. Fewer bumps for the pizza.')],
     [r('sheepish', 'Map says left is shorter. I think. It is upside down.')],
     [n('eyeroll', 'The easy road. Happy?'), r('cheerful', 'Very!')],
+    [r('cheerful', 'Left smells like maple syrup!'), n('calm', 'That is brake dust, Rex.')],
   ],
   'fork-right': [
     [n('set', 'Right. The fun one.'), r('worried', 'Define fun.')],
     [r('worried', 'The steep road? With the pizza?'), n('smirk', 'Hold it tighter.')],
     [n('smirk', 'Higher road, better view.'), r('cheerful', 'Better appetite!')],
     [r('worried', 'That sign had a skull on it.'), n('calm', 'That was a moose.')],
+    [r('worried', 'Why is right always uphill?'), n('laugh', 'Better view of the sunrise.')],
   ],
   checkpoint: [
     [r('cheerful', "Clock says we're good."), n('calm', "Clock's been wrong since '89.")],
@@ -124,11 +131,24 @@ export const LINES: Record<Cue, readonly (readonly BanterLine[])[]> = {
     [r('cheerful', 'We made it! Is the pizza okay?'), n('smirk', "You're wearing it.")],
     [n('smirk', "It's a hill. It's fine."), r('cheerful', "You're smiling!"), n('calm', 'Am not.')],
   ],
+  rival: [
+    [n('set', 'Company up ahead.'), r('cheerful', 'Race them! Race them!')],
+    [r('worried', 'That driver is actually fast.'), n('smirk', 'Not faster than us.')],
+    [n('smirk', 'Look who wants a race.'), r('eating', 'I bet a slice we win.')],
+    [r('cheerful', 'Is that racing stripes?'), n('set', 'Watch this.')],
+  ],
+  'rival-win': [
+    [n('laugh', 'Eat our dust.'), r('cheerful', 'Nobody eats my dust! Or my pizza!')],
+    [r('cheerful', 'Left them behind! Ten out of ten!'), n('smirk', 'Was there ever doubt?')],
+    [n('smirk', 'Check the mirror. Gone.'), r('cheerful', 'Wave goodbye!')],
+    [r('cheerful', 'We won! What is the prize?'), n('calm', 'First dibs on the sunrise.')],
+  ],
   bump: [
     [r('sheepish', 'Sorry! Why am I apologising?'), n('angry', 'Use your blinker, pal!')],
     [n('angry', 'Hey! This is a company car!')],
     [r('sheepish', "The pizza slid. It's fine. It's upside down.")],
     [n('wince', 'That was his fault.'), r('cheerful', 'Totally his fault!')],
+    [r('worried', 'My soda just changed seats.'), n('set', 'Keep it off the cassette deck.')],
   ],
   scrape: [
     [n('wince', "That's the paint."), r('cheerful', 'Sparks! Like the Fourth of July.')],
@@ -149,11 +169,53 @@ export const LINES: Record<Cue, readonly (readonly BanterLine[])[]> = {
     [n('smirk', 'Plenty of room.'), r('worried', 'I could read his dashboard.')],
     [r('cheerful', 'Hi! Bye!')],
     [n('calm', 'Checker cab. They never signal.')],
+    [r('worried', 'I just waved at his passenger.'), n('smirk', 'Polite.')],
   ],
   chain: [
     [r('worried', "You're counting them. Stop counting them."), n('smirk', 'Four.')],
     [n('laugh', 'Like delivery night on the scooter.'), r('worried', 'The scooter had less pizza at stake.')],
     [r('worried', 'Is this a race?'), n('set', 'Everything is a race.')],
+    [r('cheerful', 'You are threading needles out here!'), n('smirk', 'Stay clear of the wheel.')],
+  ],
+  drift: [
+    [r('worried', 'We are going sideways!'), n('smirk', 'Fastest way round a corner.')],
+    [n('laugh', 'Hear those tyres sing?'), r('sheepish', 'The pepperoni just slid to one side.')],
+    [r('cheerful', 'Sparks! Do it again!'), n('calm', 'Wait for the next bend.')],
+    [r('worried', 'Centrifugal force is fighting the box!'), n('set', 'Win.')],
+  ],
+  draft: [
+    [r('worried', 'We can read his bumper sticker.'), n('set', 'Stealing his wind. Watch.')],
+    [n('smirk', 'Tuck in. Feel the pull?'), r('cheerful', 'Slingshot engaged!')],
+    [r('cheerful', 'His trunk smells like garlic bread.'), n('eyeroll', 'Focus, Rex.')],
+  ],
+  turbo: [
+    [n('shout', 'Hang on!'), r('cheerful', 'MY FACE IS WIND!')],
+    [r('worried', 'Did the car just grow rockets?!'), n('laugh', 'Slop tuned the exhaust.')],
+    [n('set', 'Overdrive.'), r('sheepish', 'The pizza is pinned to my chest. Handy!')],
+    [r('cheerful', 'Three hundred! We are time travelling!'), n('smirk', 'Still 1989.')],
+  ],
+  weather: [
+    [r('worried', 'Should we put the roof up?'), n('calm', 'What roof?')],
+    [r('cheerful', 'Look at the sky! Worth the drive!'), n('smirk', 'Keep looking ahead.')],
+    [n('wince', 'Great night for a convertible.'), r('cheerful', 'Free car wash!')],
+    [r('cheerful', 'Caught a snowflake on my tongue!'), n('eyeroll', 'Close your mouth at two hundred.')],
+  ],
+  radio: [
+    [r('cheerful', 'Oh! Turn this one up!'), n('smirk', 'It only goes to ten.')],
+    [n('calm', 'Good track.'), r('cheerful', 'I made this mix with love and Scotch tape!')],
+    [r('cheerful', 'Side B hits different at midnight!'), n('laugh', 'Drive faster, got it.')],
+    [n('smirk', 'This song makes the car faster.'), r('cheerful', 'Science!')],
+  ],
+  'radio-space': [
+    [r('cheerful', 'Wait. Is this from our space ship?!'), n('smirk', 'Good reception up here.')],
+    [n('eyeroll', 'Space station radio again?'), r('cheerful', 'Reminds me of the laser snacks!')],
+    [r('cheerful', 'Space Voyagers FM! Love this jam!'), n('calm', 'Watch for asteroids.')],
+  ],
+  landmark: [
+    [r('cheerful', 'Ooh! Take a picture!'), n('calm', 'At two fifty? Sure.')],
+    [n('smirk', 'Made it past the landmark.'), r('eating', 'Means we earned another slice.')],
+    [r('cheerful', 'Look at that view!'), n('calm', 'Eyes on the road. Mostly.')],
+    [r('cheerful', 'We should put that on a postcard!'), n('smirk', 'Next trip.')],
   ],
   fast: [
     [r('worried', 'How fast is this?'), n('calm', "Needle's broken. So, fine.")],
@@ -180,7 +242,9 @@ export const LINES: Record<Cue, readonly (readonly BanterLine[])[]> = {
   ],
 }
 
-const URGENT: ReadonlySet<string> = new Set(['go', 'fork-left', 'fork-right', 'checkpoint', 'tumble', 'spin', 'low', 'timeup', 'goal'])
+const URGENT: ReadonlySet<string> = new Set([
+  'go', 'fork-left', 'fork-right', 'checkpoint', 'tumble', 'spin', 'low', 'timeup', 'goal', 'rival', 'rival-win',
+])
 /** 2 urgent, 1 a reaction, 0 small talk. */
 export function priority(cue: Cue): 0 | 1 | 2 {
   if (cue === 'idle') return 0
