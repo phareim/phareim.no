@@ -9,19 +9,27 @@ import type { ChapterId, ShoreSave } from './types'
 export const SAVE_KEY = 'phareim.shore'
 export const CLEARED_KEY = 'phareim.shoreClearedAt'
 export const BEST_KEY = 'phareim.shoreBest'
+export const RECORDS_KEY = 'phareim.shoreRecords'
+export const TIMER_HUD_KEY = 'phareim.shoreTimerHud'
 
 const ROMAN: Record<ChapterId, string> = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV', 5: 'V' }
 const TITLES: Record<ChapterId, string> = { 1: 'THE POOL', 2: 'THE BEAST', 3: 'THE CAGE', 4: 'THE HALL', 5: 'THE LAMP' }
 
 export const CHAPTER_COUNT = 5
 export const ECHO_COUNT = 5
+export const ALL_ECHOES_MASK = (1 << ECHO_COUNT) - 1
 
 /** Counts discovered echoes in a 5-bit mask. */
 export function countEchoes(mask: number): number {
   let n = 0
-  let v = mask & 0x1f
+  let v = mask & ALL_ECHOES_MASK
   while (v) { n += v & 1; v >>= 1 }
   return n
+}
+
+/** True when all five optional Echoes have been discovered across the crossing. */
+export function hasAllEchoes(mask: number): boolean {
+  return (mask & ALL_ECHOES_MASK) === ALL_ECHOES_MASK
 }
 
 export interface ShoreSummary {
@@ -51,6 +59,96 @@ export function formatTime(seconds: number): string {
   const m = Math.floor((s % 3600) / 60)
   const sec = String(s % 60).padStart(2, '0')
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
+}
+
+/** Speedrun timer readout to tenths of a second (`m:ss.d` or `h:mm:ss.d`). */
+export function formatSpeedrunTime(seconds: number): string {
+  const tenths = Math.max(0, Math.round((Number.isFinite(seconds) ? seconds : 0) * 10))
+  const totalSec = Math.floor(tenths / 10)
+  const d = tenths % 10
+  const h = Math.floor(totalSec / 3600)
+  const m = Math.floor((totalSec % 3600) / 60)
+  const sec = String(totalSec % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}.${d}` : `${m}:${sec}.${d}`
+}
+
+// ---- speedrun & challenge records (local-only, never bloats ShoreSave) ----
+
+export interface ShoreRecords {
+  bestTime: number | null
+  bestNoDeathTime: number | null
+  bestAllEchoesTime: number | null
+  fewestDeaths: number | null
+  clears: number
+  noDeathCleared: boolean
+  trueEndingCleared: boolean
+}
+
+export interface FinishOutcome {
+  records: ShoreRecords
+  isNewBest: boolean
+  isNewNoDeathBest: boolean
+  isNewAllEchoesBest: boolean
+  isNoDeath: boolean
+  isAllEchoes: boolean
+}
+
+export function emptyRecords(): ShoreRecords {
+  return {
+    bestTime: null,
+    bestNoDeathTime: null,
+    bestAllEchoesTime: null,
+    fewestDeaths: null,
+    clears: 0,
+    noDeathCleared: false,
+    trueEndingCleared: false,
+  }
+}
+
+export function parseRecords(raw: unknown): ShoreRecords {
+  const base = emptyRecords()
+  if (!raw || typeof raw !== 'object') return base
+  const r = raw as Record<string, unknown>
+  const posNum = (v: unknown): number | null =>
+    typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1e7 ? Math.round(v * 10) / 10 : null
+  const nonNegInt = (v: unknown): number | null =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1e6 ? Math.floor(v) : null
+  return {
+    bestTime: posNum(r.bestTime),
+    bestNoDeathTime: posNum(r.bestNoDeathTime),
+    bestAllEchoesTime: posNum(r.bestAllEchoesTime),
+    fewestDeaths: nonNegInt(r.fewestDeaths),
+    clears: nonNegInt(r.clears) ?? 0,
+    noDeathCleared: r.noDeathCleared === true,
+    trueEndingCleared: r.trueEndingCleared === true,
+  }
+}
+
+/** Updates local speedrun & challenge PBs after a completed crossing. */
+export function recordFinish(
+  prev: ShoreRecords,
+  run: { elapsed: number; deaths: number; echoes: number },
+): FinishOutcome {
+  const elapsed = Math.max(0.1, Math.round((Number.isFinite(run.elapsed) ? run.elapsed : 0) * 10) / 10)
+  const deaths = Math.max(0, Math.floor(Number.isFinite(run.deaths) ? run.deaths : 0))
+  const echoes = Math.max(0, Math.min(ECHO_COUNT, Math.floor(Number.isFinite(run.echoes) ? run.echoes : 0)))
+  const isNoDeath = deaths === 0
+  const isAllEchoes = echoes >= ECHO_COUNT
+
+  const isNewBest = prev.bestTime === null || elapsed < prev.bestTime
+  const isNewNoDeathBest = isNoDeath && (prev.bestNoDeathTime === null || elapsed < prev.bestNoDeathTime)
+  const isNewAllEchoesBest = isAllEchoes && (prev.bestAllEchoesTime === null || elapsed < prev.bestAllEchoesTime)
+
+  const records: ShoreRecords = {
+    bestTime: isNewBest ? elapsed : prev.bestTime,
+    bestNoDeathTime: isNewNoDeathBest ? elapsed : prev.bestNoDeathTime,
+    bestAllEchoesTime: isNewAllEchoesBest ? elapsed : prev.bestAllEchoesTime,
+    fewestDeaths: prev.fewestDeaths === null ? deaths : Math.min(prev.fewestDeaths, deaths),
+    clears: prev.clears + 1,
+    noDeathCleared: prev.noDeathCleared || isNoDeath,
+    trueEndingCleared: prev.trueEndingCleared || isAllEchoes,
+  }
+  return { records, isNewBest, isNewNoDeathBest, isNewAllEchoesBest, isNoDeath, isAllEchoes }
 }
 
 // ---- merging with the profile ----
@@ -123,4 +221,30 @@ export function readLocalBest(): number | null {
 
 export function writeLocalBest(seconds: number): void {
   write(BEST_KEY, String(seconds))
+}
+
+export function readLocalRecords(): ShoreRecords {
+  const raw = read(RECORDS_KEY)
+  let rec = emptyRecords()
+  if (raw) {
+    try { rec = parseRecords(JSON.parse(raw)) } catch { rec = emptyRecords() }
+  }
+  // Honour any legacy single-number best time already stored in BEST_KEY.
+  const legacyBest = readLocalBest()
+  if (legacyBest !== null && (rec.bestTime === null || legacyBest < rec.bestTime)) {
+    rec.bestTime = Math.round(legacyBest * 10) / 10
+  }
+  return rec
+}
+
+export function writeLocalRecords(rec: ShoreRecords): void {
+  write(RECORDS_KEY, JSON.stringify(rec))
+}
+
+export function readTimerHud(): boolean {
+  return read(TIMER_HUD_KEY) === '1'
+}
+
+export function writeTimerHud(on: boolean): void {
+  write(TIMER_HUD_KEY, on ? '1' : '0')
 }

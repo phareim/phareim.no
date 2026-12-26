@@ -22,9 +22,13 @@ ship falls through it, into a pool on the far side.
 
 Ending: the sun comes up behind the lamp; the last guard's shot takes the
 pilot down; the stranger drops on the guard, carries the pilot to a
-winged thing that has settled at the edge, and they fly into the sun. Hard
-cut to the dusk sea: the ship comes out of the sun. *Signal found.
-Welcome back, <pilot>.*
+winged thing that has settled at the edge, and they fly into the sun. If
+all five optional Echoes were discovered, a 9 s wordless Director's Cut
+epilogue opens before homecoming: twin-moon aurora curtains ignite, an
+ancient alien star-ark rises from the clouds, and silhouettes of the lost
+civilization raise a farewell salute as the twin winged riders ascend into
+the light. Hard cut to the dusk sea: the ship comes out of the sun.
+*Signal found. Welcome back, <pilot>.* (or *Resonance complete* at 5/5).
 
 What is taken from the original: the pool and the tentacles, the leeches
 and the kick, the beast first seen far away and then running you down,
@@ -105,11 +109,15 @@ Pure and deterministic (fixed 1/120 s substeps, no randomness).
   380 px (never one mid-jump), raise shields, telegraph every shot 0.28 s
   ahead with a rising charge flare and aim-tell, fire every 1.05–1.6 s,
   and crouch to meet a crouching figure.
-- **Hidden Echoes**: five optional environmental discoveries (one per
-  chapter: sunken wreck flight recorder, claw-scarred arch cairn,
+- **Hidden Echoes & Hall Prism**: five optional environmental discoveries
+  (one per chapter: sunken wreck flight recorder, claw-scarred arch cairn,
   friend's duct signal, high hall star-chart balcony, feathered storm
-  spire with a perched winged creature that takes flight). Wordless
-  storytelling that carries across respawns and enriches the ending.
+  spire with a perched winged creature that takes flight). Finding all 5
+  unlocks the extended wordless Director's Cut epilogue. Chapter IV's
+  upper gallery also features a luminescent cavern leviathan passing
+  behind translucent crystal ribs and an optional low crystal prism
+  conduit that refracts crouch-shots off ceiling relays straight past
+  guard shields.
 - **Deaths** are 0.9 s vignettes, then a hard cut back to the last lamp:
   the chapter is rebuilt as it was, minus what lay behind that lamp.
 - **Chapters** (`levels.ts`) are data plus a small script each (the chase,
@@ -119,17 +127,23 @@ Pure and deterministic (fixed 1/120 s substeps, no randomness).
 ## Sound (`audio.ts`)
 
 Silence by default; music is an event. Ambience beds per place (sea, night,
-hall, storm, dawn), one-shots for every engine event, and four cues:
-the prologue's arpeggio (cut off by the lightning), the chase, the
-capture stab, the ending theme. The site radio is parked while the run's
-own sound plays.
+hall, storm, dawn), surface-aware footsteps (stone/metal/wet + sprint),
+resonant gun charge-hum, one-shots for every engine event (including the
+crystal prism refraction and cavern leviathan song), and five cues: the
+prologue's arpeggio (cut off by the lightning), the chase, the capture
+stab, the ending theme, and the Director's Cut `resonance` coda. The site
+radio is parked while the run's own sound plays and unparked on mute or
+exit.
 
 ## Saves (`progress.ts`)
 
 `{ chapter, checkpoint, hasGun, deaths, elapsed, savedAt, echoes }`,
-written on every chapter, lamp, Echo and the gun, on pause, leave and a
-hidden tab: to `localStorage['phareim.shore']` and to the pilot's profile
-slot (`/api/save`, game `anotherworld`); newest write wins. Older saves
-without `echoes` parse cleanly as `0`. A finished crossing clears the
-slot and records the time; the best time is kept. The Hangar shows
-CHAPTER n/5 and the play time, or the best finish.
+written on every chapter, lamp, Echo, death and the gun, on pause, leave
+and a hidden tab: to `localStorage['phareim.shore']` and to the pilot's
+profile slot (`/api/save`, game `anotherworld`, `< 1 KB`); newest write
+wins. Older saves without `echoes` parse cleanly as `0`. A finished
+crossing clears the slot and records the time; speedrun & No-Death PBs
+(`0 DEATHS` badge, overall PB, 5/5 Resonance PB) live locally in
+`phareim.shoreRecords`, and an optional corner timer toggle (off by
+default) lives in `phareim.shoreTimerHud`. The Hangar shows CHAPTER n/5
+and the play time, or the best finish.

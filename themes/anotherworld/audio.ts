@@ -17,8 +17,8 @@ import { getRadioEngine } from '../radio/engine'
 import { MUTE_KEY as RADIO_MUTE_KEY } from '../radio/catalog'
 
 export type Ambience = 'sea' | 'night' | 'hall' | 'storm' | 'dawn'
-export type Cue = 'prologue' | 'chase' | 'capture' | 'ending'
-export type Beat = 'engine' | 'lightning' | 'fall' | 'splash' | 'bubbles' | 'wings' | 'flash'
+export type Cue = 'prologue' | 'chase' | 'capture' | 'ending' | 'resonance'
+export type Beat = 'engine' | 'lightning' | 'fall' | 'splash' | 'bubbles' | 'wings' | 'flash' | 'aurora' | 'vessel' | 'farewell'
 
 export interface ShoreAudio {
   /** Create/resume the AudioContext; call from a user gesture. Safe to call often. */
@@ -444,8 +444,9 @@ export function createShoreAudio(): ShoreAudio {
       partial(b, 110, 0.012, 'triangle', b.out, 0.031)
       partial(b, 164.8, 0.008, 'sine', b.out, 0.043)
       b.detail = at => {
-        // a bigger wave breaking further out
+        // a bigger wave breaking further out, sometimes with a faint horizon shimmer
         hiss({ at, dur: 2.6, attack: 1.1, peak: 0.35, type: 'lowpass', f: 380, to: 900, brown: true, dest: b.out })
+        if (Math.random() < 0.4) tone({ f: 329.6, to: 311.1, at: at + 0.6, dur: 2.0, attack: 0.8, peak: 0.012, dest: b.out, wet: 0.6 })
         return rand(7, 13)
       }
     },
@@ -460,6 +461,7 @@ export function createShoreAudio(): ShoreAudio {
       partial(b, 82.6, 0.2, 'triangle', dg)
       b.detail = at => {
         tone({ f: 98, to: 91, at, dur: 3.2, attack: 1.2, peak: 0.05, dest: b.out })
+        if (Math.random() < 0.45) hiss({ at: at + 0.4, dur: 2.4, attack: 0.9, peak: 0.03, type: 'bandpass', f: 780, to: 920, q: 9, dest: b.out, wet: 0.5 })
         return rand(10, 18)
       }
     },
@@ -467,12 +469,19 @@ export function createShoreAudio(): ShoreAudio {
       const hg = gain(0.12, b.out)
       partial(b, 55, 0.8, 'sine', hg)
       partial(b, 55.4, 0.5, 'sine', hg)
+      partial(b, 82.4, 0.14, 'sine', hg, 0.025)
       partial(b, 110, 0.25, 'sine', hg)
       partial(b, 165, 0.08, 'triangle', hg)
       const ag = gain(0.07, b.out)
       loopNoise(b, white, filt('lowpass', 900, 0.5, ag))
       lfo(b, 0.07, 0.03, ag.gain, 0.07)
       b.detail = at => {
+        if (Math.random() < 0.25) {
+          // Distant crystalline conduit resonance deep in the hall walls.
+          tone({ f: 164.8, to: 166.2, at, dur: 2.6, attack: 0.9, peak: 0.022, dest: b.out, wet: 0.7 })
+          tone({ f: 247.2, at: at + 0.2, dur: 2.2, attack: 0.8, peak: 0.014, dest: b.out, wet: 0.7 })
+          return rand(3.5, 7)
+        }
         const f = rand(2400, 4200)
         tone({ f, at, dur: 0.08, peak: 0.05, dest: b.out })
         tone({ f: f * 1.41, at, dur: 0.05, peak: 0.02, dest: b.out })
@@ -496,6 +505,7 @@ export function createShoreAudio(): ShoreAudio {
       lfo(b, 0.07, 0.3, lg.gain, 0.5)
       b.detail = at => {
         hiss({ at, dur: 4.2, attack: 1.2, peak: 0.6, type: 'lowpass', f: 140, to: 90, brown: true, dest: b.out })
+        if (Math.random() < 0.45) hiss({ at: at + 0.3, dur: 2.2, attack: 0.7, peak: 0.045, type: 'bandpass', f: 520, to: 880, q: 7, dest: b.out, wet: 0.4 })
         return rand(6, 14)
       }
     },
@@ -510,7 +520,12 @@ export function createShoreAudio(): ShoreAudio {
         partial(b, midiHz(m) * 1.0035, level * 0.5, 'sine', lp)
       })
       b.detail = at => {
-        // a seabird, far off
+        // a seabird, far off, or an airy dawn harmonic glint
+        if (Math.random() < 0.35) {
+          tone({ f: midiHz(81), at, dur: 2.2, attack: 0.6, peak: 0.015, dest: b.out, wet: 0.7 })
+          tone({ f: midiHz(86), at: at + 0.25, dur: 2.0, attack: 0.5, peak: 0.012, dest: b.out, wet: 0.7 })
+          return rand(9, 17)
+        }
         const o = tone({ f: 2200, at, dur: 0.35, attack: 0.05, peak: 0.02, dest: b.out })
         o.frequency.linearRampToValueAtTime(2800, at + 0.12)
         o.frequency.linearRampToValueAtTime(2000, at + 0.33)
@@ -687,7 +702,38 @@ export function createShoreAudio(): ShoreAudio {
     },
   }
 
-  const CUES: Record<Cue, CueDef> = { prologue, chase, capture, ending }
+  // Resonance (Director's Cut 5-Echo coda): D Lydian at 66 bpm, four spacious bars
+  // bridging the twin-moon aurora, the ancient vessel's farewell, and the flight home.
+  const RES_BEAT = 60 / 66
+  const RES_BARS: { bass: number; pad: number[]; mel: [number, number][]; chimes: number[] }[] = [
+    { bass: 42, pad: [54, 61, 66, 69], mel: [[73, 2], [74, 1], [78, 1]], chimes: [81, 86, 90] },
+    { bass: 43, pad: [55, 62, 66, 71], mel: [[81, 2], [78, 2]], chimes: [83, 86, 93] },
+    { bass: 45, pad: [57, 64, 68, 73], mel: [[80, 1.5], [81, 1.5], [85, 1]], chimes: [85, 88, 93] },
+    { bass: 38, pad: [50, 57, 62, 66, 69], mel: [[86, 4]], chimes: [86, 90, 93, 98] },
+  ]
+
+  const resonance: CueDef = {
+    step: RES_BEAT * 4,
+    steps: RES_BARS.length,
+    tail: 6,
+    play(i, at, out) {
+      const bar = RES_BARS[i]!
+      const last = i === RES_BARS.length - 1
+      const dur = RES_BEAT * (last ? 5.5 : 4)
+      pad(bar.pad, at, dur, last ? 0.026 : 0.02, last ? 1900 : 1450, out, 0.55, last ? 3.2 : 1.3)
+      tone({ f: midiHz(bar.bass), at, dur: dur + (last ? 2.5 : 0.6), attack: 0.25, peak: 0.17, dest: out })
+      let t = at
+      for (const [m, beats] of bar.mel) {
+        lead(m, t, beats * RES_BEAT, 0.068, out)
+        t += beats * RES_BEAT
+      }
+      bar.chimes.forEach((m, idx) => {
+        bell(midiHz(m), at + 0.35 + idx * 0.42, 0.028, last ? 3.8 : 2.2, [1, 2.005, 3.01], out, 0.85)
+      })
+    },
+  }
+
+  const CUES: Record<Cue, CueDef> = { prologue, chase, capture, ending, resonance }
 
   function stopCue(p: CuePlayer, fade: number): void {
     const t = ac!.currentTime
@@ -821,6 +867,26 @@ export function createShoreAudio(): ShoreAudio {
         bus.gain.linearRampToValueAtTime(base, at + 3.7)
       }
     },
+    aurora(at) {
+      // Shimmering crystalline cascade as the twin-moon aurora unfurls.
+      hiss({ at, dur: 2.6, attack: 0.8, peak: 0.08, type: 'bandpass', f: 1600, to: 3400, q: 2.5, wet: 0.8 })
+      ;[74, 81, 86, 90, 93, 98].forEach((m, i) => {
+        tone({ type: 'triangle', f: midiHz(m), at: at + i * 0.14, dur: 1.9, attack: 0.12, peak: 0.038, lp: 3800, vib: 14, wet: 0.85 })
+      })
+    },
+    vessel(at) {
+      // Deep ancient star-ark resonance horn rising out of the clouds.
+      for (const m of [38, 45, 50]) {
+        tone({ type: 'sawtooth', f: midiHz(m), to: midiHz(m) * 1.006, at, dur: 3.4, attack: 0.85, peak: 0.05, lp: 460, q: 2.2, wet: 0.75 })
+      }
+      tone({ f: midiHz(26), at, dur: 3.6, attack: 0.9, peak: 0.24, wet: 0.5 })
+    },
+    farewell(at) {
+      // Five-note Echo choir salute from the lost civilization's silhouettes.
+      ;[69, 74, 78, 81, 86].forEach((m, i) => {
+        bell(midiHz(m), at + i * 0.2, 0.045, 2.8, [1, 1.5, 2.01], sfxBus, 0.9)
+      })
+    },
   }
 
   // ---- one-shots ------------------------------------------------------------
@@ -917,9 +983,21 @@ export function createShoreAudio(): ShoreAudio {
   type Handlers = { [K in GameEvent['type']]: (e: EventOf<K>, at: number) => void }
 
   const SFX: Handlers = {
-    step(_e, at) {
-      hiss({ at, dur: 0.05, peak: rand(0.06, 0.1), f: rand(1200, 2200), q: 1.2 })
-      tone({ f: rand(100, 140), to: 70, at, dur: 0.06, peak: 0.07 })
+    step(e, at) {
+      const surface = e.surface ?? 'stone'
+      const boost = e.sprint ? 1.2 : 1
+      if (surface === 'metal') {
+        tone({ f: rand(260, 320), to: 130, at, dur: 0.055, peak: 0.055 * boost, wet: 0.25 })
+        bell(rand(1300, 1650), at, 0.018 * boost, 0.12, [1, 1.84], sfxBus, 0.25)
+        tone({ f: rand(88, 112), to: 58, at, dur: 0.05, peak: 0.055 * boost })
+      } else if (surface === 'wet') {
+        hiss({ at, dur: 0.07, peak: rand(0.08, 0.12) * boost, f: rand(1900, 2800), to: 850, q: 1.0 })
+        hiss({ at: at + 0.01, dur: 0.04, peak: 0.04 * boost, type: 'highpass', f: 3800 })
+        tone({ f: rand(95, 125), to: 65, at, dur: 0.05, peak: 0.06 * boost })
+      } else {
+        hiss({ at, dur: 0.05, peak: rand(0.06, 0.1) * boost, f: rand(1200, 2200), q: 1.2 })
+        tone({ f: rand(100, 140), to: 70, at, dur: 0.06, peak: 0.07 * boost })
+      }
     },
     jump(_e, at) {
       hiss({ at, dur: 0.16, peak: 0.08, f: 600, to: 1400, q: 1 })
@@ -985,12 +1063,19 @@ export function createShoreAudio(): ShoreAudio {
       hiss({ at, dur: 0.6, peak: 0.4, type: 'lowpass', f: 3000, to: 200, q: 0.6, wet: 0.4 })
     },
     charge(_e, at) {
-      tone({ type: 'sawtooth', f: 300, to: 1400, at, dur: 0.9, attack: 0.3, peak: 0.05, lp: 3000, vib: 25 })
-      tone({ f: 600, to: 2800, at, dur: 0.9, attack: 0.3, peak: 0.04 })
+      // Rich resonant plasma-hum rising from shield threshold toward full beam charge.
+      tone({ f: 980, at, dur: 0.045, peak: 0.04 })
+      tone({ type: 'triangle', f: 145, to: 420, at, dur: 0.72, attack: 0.18, peak: 0.075, lp: 900, q: 3.5, wet: 0.22 })
+      tone({ type: 'sawtooth', f: 300, to: 1400, at, dur: 0.74, attack: 0.24, peak: 0.05, lp: 3000, vib: 24, wet: 0.2 })
+      tone({ f: 600, to: 2600, at, dur: 0.74, attack: 0.24, peak: 0.038 })
     },
     chargeFull(_e, at) {
-      tone({ f: 1760, at, dur: 0.18, peak: 0.08 })
-      tone({ f: 2640, at: at + 0.04, dur: 0.16, peak: 0.05 })
+      // Radiant plasma lock-in harmonic triad + deep sub readiness pulse.
+      tone({ f: 110, to: 88, at, dur: 0.24, peak: 0.11 })
+      tone({ f: 880, at, dur: 0.24, peak: 0.055, wet: 0.35 })
+      tone({ f: 1320, at: at + 0.02, dur: 0.22, peak: 0.05, wet: 0.35 })
+      tone({ f: 1760, at: at + 0.03, dur: 0.2, peak: 0.075, wet: 0.4 })
+      tone({ f: 2640, at: at + 0.05, dur: 0.18, peak: 0.045, wet: 0.45 })
     },
     shield(e, at) {
       const base = e.owner === 'player' ? 220 : 150
@@ -1135,6 +1220,24 @@ export function createShoreAudio(): ShoreAudio {
         tone({ type: 'triangle', f: midiHz(m), at: at + i * 0.09, dur: 1.1, attack: 0.03, peak: 0.075, lp: 2400, vib: 12, wet: 0.7 })
       })
       bell(midiHz(notes[notes.length - 1]!), at + 0.25, 0.06, 2.6, [1, 2, 3.01], sfxBus, 0.8)
+    },
+    prism(e, at) {
+      // Crystalline refraction chime + laser ricochet sweep across the ceiling relays.
+      zap(at, 2100, 520, 0.18, 0.13)
+      const notes = e.chain ? [81, 86, 90, 93, 98, 102] : [81, 86, 90, 93]
+      notes.forEach((m, i) => {
+        bell(midiHz(m), at + i * 0.055, 0.055, 1.3, [1, 1.98, 3.02], sfxBus, 0.65)
+      })
+      if (e.chain) {
+        tone({ f: 165, to: 70, at: at + 0.12, dur: 0.45, peak: 0.28, wet: 0.4 })
+      }
+    },
+    leviathan(_e, at) {
+      // Distant abyssal whale-song gliding slowly behind the crystal ribs.
+      tone({ f: 55, to: 49, at, dur: 3.4, attack: 1.0, peak: 0.13, wet: 0.6 })
+      tone({ type: 'triangle', f: 110, to: 98, at: at + 0.15, dur: 3.0, attack: 0.9, peak: 0.065, lp: 420, vib: 16, wet: 0.85 })
+      tone({ f: 164.8, to: 146.8, at: at + 0.35, dur: 2.7, attack: 0.85, peak: 0.045, vib: 14, wet: 0.85 })
+      tone({ f: 220, to: 196, at: at + 0.5, dur: 2.3, attack: 0.7, peak: 0.025, vib: 18, wet: 0.9 })
     },
     chapter(e, at) {
       // a low bell, a step lower each chapter until the dawn

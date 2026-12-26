@@ -5,6 +5,7 @@
 export type ChapterId = 1 | 2 | 3 | 4 | 5
 export type PaletteName = 'dusk' | 'night' | 'hall' | 'storm' | 'dawn'
 export type SceneryKind = 'shore' | 'causeway' | 'hall' | 'tower'
+export type SurfaceKind = 'stone' | 'metal' | 'wet'
 
 export interface Input {
   left: boolean
@@ -174,6 +175,23 @@ export interface Echo {
   t: number
 }
 
+/** Optional floor crystal prism + ceiling relay shortcut (Chapter IV). */
+export interface Prism {
+  id: string
+  x: number
+  y: number
+  relayX: number
+  relayY: number
+  targetX: number
+  chainRelayX?: number
+  chainRelayY?: number
+  chainTargetX?: number
+  lit: boolean
+  chained: boolean
+  /** seconds since activated (or idle shimmer clock while unlit) */
+  t: number
+}
+
 // ---- the figure ----
 
 export type DeathCause = 'fall' | 'tide' | 'rockfall' | 'tentacles' | 'leech' | 'beast' | 'bolt'
@@ -237,7 +255,7 @@ export interface Prop {
 }
 
 export type GameEvent =
-  | { type: 'step' } | { type: 'jump' } | { type: 'land'; hard: boolean }
+  | { type: 'step'; surface?: SurfaceKind; sprint?: boolean } | { type: 'jump' } | { type: 'land'; hard: boolean }
   | { type: 'kick' } | { type: 'kickHit' }
   | { type: 'splash' } | { type: 'stroke' } | { type: 'climb' }
   | { type: 'tentacles' } | { type: 'leechDrop' } | { type: 'leechDie' }
@@ -252,6 +270,7 @@ export type GameEvent =
   | { type: 'cageCreak' } | { type: 'cageSnap' } | { type: 'cageCrash' }
   | { type: 'gun' } | { type: 'thunder' } | { type: 'buddy' }
   | { type: 'echo'; id: string; count: number }
+  | { type: 'prism'; chain: boolean } | { type: 'leviathan' }
   | { type: 'chapter'; chapter: ChapterId } | { type: 'cut'; id: CutId }
 
 export interface World {
@@ -277,6 +296,7 @@ export interface World {
   echoes: Echo[]
   /** 5-bit mask of discovered echoes across the crossing (bit chapter - 1). */
   echoMask: number
+  prisms: Prism[]
   lifts: Lift[]
   props: Prop[]
   cage: Cage | null

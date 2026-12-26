@@ -1,4 +1,7 @@
-export { createGame, stepGame, stepWorld, skipCut, drainEvents, saveOf, parseSave, gameFromSave, CUT_LENGTH, NONE } from './game'
+export {
+  createGame, stepGame, stepWorld, skipCut, drainEvents, saveOf, parseSave, gameFromSave,
+  CUT_LENGTH, ENDING_TRUE_LENGTH, isTrueEnding, endingLengthFor, NONE,
+} from './game'
 export type { NewGame } from './game'
 export { buildChapter, CHAPTERS, CHASE_X, CAPTURE_X, CAGE_PIVOT, GROUND, LIGHTNING_PERIOD, LIGHTNING_FRAME } from './levels'
 export { tideLevel, tidePhase } from './actors'
