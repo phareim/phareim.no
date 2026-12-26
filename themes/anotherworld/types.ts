@@ -97,6 +97,8 @@ export interface Shield {
   t: number
   /** seconds left */
   life: number
+  /** seconds left of hit-ripple flash */
+  hitT: number
 }
 
 export interface Guard {
@@ -112,6 +114,8 @@ export interface Guard {
   alertT: number
   crouch: boolean
   crouchT: number
+  /** true once the pre-fire charge tell has fired for the upcoming bolt */
+  charged: boolean
   t: number
   /** Sees this far; guards never shoot from off screen. */
   range: number
@@ -156,6 +160,20 @@ export interface Shot {
 /** The gun pickup (the cage guard drops it). */
 export interface Item { kind: 'gun'; x: number; y: number; taken: boolean }
 
+/** Optional hidden environmental story discoveries — one per chapter. */
+export type EchoKind = 'wreck' | 'cairn' | 'vent' | 'chart' | 'nest'
+
+export interface Echo {
+  id: string
+  kind: EchoKind
+  chapter: ChapterId
+  x: number
+  y: number
+  found: boolean
+  /** seconds since found (or world shimmer clock before found) */
+  t: number
+}
+
 // ---- the figure ----
 
 export type DeathCause = 'fall' | 'tide' | 'rockfall' | 'tentacles' | 'leech' | 'beast' | 'bolt'
@@ -184,6 +202,8 @@ export interface Player {
   gunCool: number
   /** run-cycle distance, drives the pose frame and footsteps */
   stride: number
+  /** 0..1 sprint momentum built over sustained ground running */
+  sprintT: number
 }
 
 export interface Cage {
@@ -225,12 +245,13 @@ export type GameEvent =
   | { type: 'lamp'; final: boolean }
   | { type: 'shot' } | { type: 'beam' } | { type: 'charge' } | { type: 'chargeFull' }
   | { type: 'shield'; owner: 'player' | 'guard' } | { type: 'shieldHit' } | { type: 'shieldBreak' }
-  | { type: 'bolt' } | { type: 'guardAlert' } | { type: 'guardDie' }
-  | { type: 'beastRoar' } | { type: 'beastPounce' }
+  | { type: 'bolt' } | { type: 'guardAlert' } | { type: 'guardCharge' } | { type: 'guardDie' }
+  | { type: 'beastRoar' } | { type: 'beastPounce' } | { type: 'beastDistant' }
   | { type: 'rockfall' } | { type: 'rockLand' }
-  | { type: 'door' } | { type: 'lift' }
+  | { type: 'door' } | { type: 'doorDeflect' } | { type: 'lift' }
   | { type: 'cageCreak' } | { type: 'cageSnap' } | { type: 'cageCrash' }
   | { type: 'gun' } | { type: 'thunder' } | { type: 'buddy' }
+  | { type: 'echo'; id: string; count: number }
   | { type: 'chapter'; chapter: ChapterId } | { type: 'cut'; id: CutId }
 
 export interface World {
@@ -253,6 +274,9 @@ export interface World {
   shields: Shield[]
   lamps: Lamp[]
   items: Item[]
+  echoes: Echo[]
+  /** 5-bit mask of discovered echoes across the crossing (bit chapter - 1). */
+  echoMask: number
   lifts: Lift[]
   props: Prop[]
   cage: Cage | null
@@ -293,11 +317,13 @@ export interface Game {
   /** play time in seconds, cutscenes excluded */
   elapsed: number
   deaths: number
+  /** 5-bit mask of discovered hidden echoes across the crossing */
+  echoMask: number
   /** events drained by the shell every frame */
   events: GameEvent[]
 }
 
-/** What survives a reload: the chapter, the last lamp, the gun, the clock. */
+/** What survives a reload: the chapter, the last lamp, the gun, the clock, echoes. */
 export interface ShoreSave {
   v: 1
   chapter: ChapterId
@@ -306,4 +332,6 @@ export interface ShoreSave {
   deaths: number
   elapsed: number
   savedAt: number
+  /** Optional 5-bit mask of discovered echoes (0..31); omitted in older saves. */
+  echoes?: number
 }

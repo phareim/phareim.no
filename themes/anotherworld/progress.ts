@@ -14,6 +14,15 @@ const ROMAN: Record<ChapterId, string> = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV', 5
 const TITLES: Record<ChapterId, string> = { 1: 'THE POOL', 2: 'THE BEAST', 3: 'THE CAGE', 4: 'THE HALL', 5: 'THE LAMP' }
 
 export const CHAPTER_COUNT = 5
+export const ECHO_COUNT = 5
+
+/** Counts discovered echoes in a 5-bit mask. */
+export function countEchoes(mask: number): number {
+  let n = 0
+  let v = mask & 0x1f
+  while (v) { n += v & 1; v >>= 1 }
+  return n
+}
 
 export interface ShoreSummary {
   chapter: ChapterId

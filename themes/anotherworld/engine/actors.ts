@@ -1,8 +1,9 @@
 import type { DeathCause, Guard, Leech, Shot, TideHazard, World } from '../types'
 import {
-  BODY_H, BOLT_SPEED, GRAVITY, GUARD_CROUCH_H, GUARD_H, GUARD_HALF_W, HALF_W,
-  bodyHeight, emit, overlaps,
+  BODY_H, BOLT_SPEED, GRAVITY, GUARD_CHARGE_TIME, GUARD_CROUCH_H, GUARD_H, GUARD_HALF_W, HALF_W,
+  bodyHeight, emit, hasFlag, overlaps,
 } from './util'
+import { countEchoes } from '../progress'
 
 // Everything that is not the figure: the tide, the rockfall, the pool's
 // tentacles, leeches, guards and their shields, the beast, the lifts, and
@@ -192,15 +193,20 @@ function stepGuard(world: World, g: Guard, h: number, live: boolean): void {
   if (!own) {
     g.shieldT -= h
     if (g.shieldT <= 0 && g.alertT > 0.35) {
-      world.shields.push({ owner: 'guard', ownerId: g.id, x: g.x + g.facing * 26, y: g.y, h: 62, hp: g.shieldHp, t: 0, life: 6 })
+      world.shields.push({ owner: 'guard', ownerId: g.id, x: g.x + g.facing * 26, y: g.y, h: 62, hp: g.shieldHp, t: 0, life: 6, hitT: 0 })
       g.shieldT = 2.4
       emit(world, { type: 'shield', owner: 'guard' })
     }
   }
   if (!live || world.dying) return
   g.fireT -= h
+  if (g.fireT <= GUARD_CHARGE_TIME && g.fireT > 0 && g.alertT > 0.35 && !g.charged) {
+    g.charged = true
+    emit(world, { type: 'guardCharge' })
+  }
   if (g.fireT <= 0 && g.alertT > 0.6) {
     g.fireT = g.fireEvery
+    g.charged = false
     world.shots.push({
       owner: 'guard', kind: 'bolt',
       x: g.x + g.facing * 22, y: g.y - (g.crouch ? 20 : 36),
@@ -213,6 +219,7 @@ function stepGuard(world: World, g: Guard, h: number, live: boolean): void {
 export function killGuard(world: World, g: Guard): void {
   g.state = 'dying'
   g.t = 0
+  g.charged = false
   world.shields = world.shields.filter(s => !(s.owner === 'guard' && s.ownerId === g.id))
   emit(world, { type: 'guardDie' })
   if (g.carriesGun) world.items.push({ kind: 'gun', x: g.x - g.facing * 18, y: g.y, taken: false })
@@ -236,10 +243,12 @@ function stepShot(world: World, s: Shot, h: number, live: boolean): DeathCause |
   for (const sh of hits) {
     if (s.kind === 'beam') {
       sh.hp = 0
+      sh.hitT = 0.2
       emit(world, { type: 'shieldBreak' })
       continue
     }
     sh.hp -= 1
+    sh.hitT = 0.18
     s.alive = false
     emit(world, { type: sh.hp <= 0 ? 'shieldBreak' : 'shieldHit' })
     return null
@@ -272,14 +281,20 @@ function stepShot(world: World, s: Shot, h: number, live: boolean): DeathCause |
     }
   }
 
-  // Walls stop everything; a beam opens a blast door.
+  // Walls stop everything; a beam opens a blast door, ordinary shots ricochet with a tell.
   for (let i = 0; i < world.platforms.length; i++) {
     const pl = world.platforms[i]
     if (pl.x > hi || pl.x + pl.w < lo || s.y < pl.y || s.y > pl.y + pl.h) continue
-    if (s.kind === 'beam' && pl.kind === 'door' && pl.id?.startsWith('blast')) {
-      world.platforms.splice(i, 1)
-      world.flags.push(`open:${pl.id}`)
-      emit(world, { type: 'door' })
+    if (pl.kind === 'door' && pl.id?.startsWith('blast')) {
+      if (s.kind === 'beam') {
+        world.platforms.splice(i, 1)
+        world.flags.push(`open:${pl.id}`)
+        if (world.hint === 'beam') world.hint = null
+        emit(world, { type: 'door' })
+      } else if (s.owner === 'player') {
+        world.hint = 'beam'
+        emit(world, { type: 'doorDeflect' })
+      }
     }
     s.alive = false
     break
@@ -297,8 +312,8 @@ function stepBeast(world: World, h: number, live: boolean): DeathCause | null {
     a.t += h
     if (a.state !== 'chase') continue
     const gap = p.x - a.x
-    // It keeps in sight when far behind, and gains slowly on a clean run.
-    a.speed = gap > 520 ? 340 : gap > 380 ? 285 : 262
+    // It keeps in sight when far behind, and gains slowly even on a clean sprint.
+    a.speed = gap > 520 ? 355 : gap > 380 ? 300 : 280
     a.x += a.speed * h
     if (live && !world.dying && gap < 40 && Math.abs(p.y - a.y) < 140) {
       a.state = 'pounce'
@@ -339,14 +354,20 @@ function stepShields(world: World, h: number): void {
   for (const s of world.shields) {
     s.t += h
     s.life -= h
+    if (s.hitT > 0) s.hitT = Math.max(0, s.hitT - h)
   }
   world.shields = world.shields.filter(s => s.life > 0 && s.hp > 0)
+}
+
+function stepEchoes(world: World, h: number): void {
+  for (const e of world.echoes) e.t += h
 }
 
 /** Everything but the figure, one substep. Returns what killed it, if anything did. */
 export function stepActors(world: World, h: number, live: boolean): DeathCause | null {
   let cause: DeathCause | null = stepHazards(world, h, live)
   stepLifts(world, h)
+  stepEchoes(world, h)
   for (const a of world.actors) {
     if (a.kind === 'leech') {
       const c = stepLeech(world, a, h, live)
@@ -387,6 +408,26 @@ export function touchThings(world: World): void {
       p.hasGun = true
       world.hint = 'gun'
       emit(world, { type: 'gun' })
+    }
+  }
+  for (const e of world.echoes) {
+    if (e.found) continue
+    if (e.kind === 'vent' && !hasFlag(world, 'free')) continue
+    const dy = e.kind === 'wreck' ? 38 : BODY_H
+    if (Math.abs(p.x - e.x) < 34 && Math.abs(p.y - e.y) < dy) {
+      e.found = true
+      e.t = 0
+      world.echoMask |= 1 << (e.chapter - 1)
+      emit(world, { type: 'echo', id: e.id, count: countEchoes(world.echoMask) })
+      // The wreck pulse briefly startles the rising tentacles so a bold dive can still surface.
+      if (e.kind === 'wreck') {
+        for (const hz of world.hazards) {
+          if (hz.kind === 'tentacles') {
+            hz.tip = Math.min(hz.floor, hz.tip + 52)
+            hz.t = Math.max(0, hz.t - 0.65)
+          }
+        }
+      }
     }
   }
 }

@@ -4,4 +4,7 @@ export { buildChapter, CHAPTERS, CHASE_X, CAPTURE_X, CAGE_PIVOT, GROUND, LIGHTNI
 export { tideLevel, tidePhase } from './actors'
 export { demoInput } from './demo'
 export { waterAt } from './player'
-export { DEATH_TIME, BODY_H, CROUCH_H, HALF_W, GUARD_H, GUARD_CROUCH_H, TAP_HOLD, BEAM_HOLD, KICK_TIME, MANTLE_TIME } from './util'
+export {
+  DEATH_TIME, BODY_H, CROUCH_H, HALF_W, GUARD_H, GUARD_CROUCH_H, GUARD_CHARGE_TIME,
+  TAP_HOLD, BEAM_HOLD, KICK_TIME, MANTLE_TIME, RUN_SPEED, SPRINT_SPEED,
+} from './util'

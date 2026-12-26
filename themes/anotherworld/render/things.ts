@@ -30,11 +30,11 @@ export function drawShot(ctx: CanvasRenderingContext2D, v: View, s: Shot, accent
   rect(ctx, dir > 0 ? x - 5 * k : x, y - 0.8 * k, 5 * k, 1.6 * k, '#ffffff')
 }
 
-/** A shield is a flat wall of light; it flickers as it wears out. */
+/** A shield is a flat wall of light; it shows remaining hits, flashes on impact, and flickers as it wears out. */
 export function drawShield(ctx: CanvasRenderingContext2D, v: View, sh: Shield, accent: string, time: number): void {
   const c = sh.owner === 'player' ? accent : PINK
-  if (sh.life < 0.6 && Math.floor(time * 20) % 2) return
-  if (sh.hp === 1 && Math.floor(time * 14) % 3 === 0) return
+  if (sh.hitT <= 0 && sh.life < 0.6 && Math.floor(time * 20) % 2) return
+  if (sh.hitT <= 0 && sh.hp === 1 && Math.floor(time * 14) % 3 === 0) return
   const x = v.X(sh.x)
   const top = v.Y(sh.y - sh.h)
   const bot = v.Y(sh.y)
@@ -42,8 +42,24 @@ export function drawShield(ctx: CanvasRenderingContext2D, v: View, sh: Shield, a
   // It snaps up from the floor over its first tenth of a second.
   const grow = Math.min(1, sh.t / 0.1)
   const t = bot - (bot - top) * grow
-  glow(ctx, c, 16, () => poly(ctx, [[x - 2 * k, bot], [x - 2.5 * k, t + 4 * k], [x, t], [x + 2.5 * k, t + 4 * k], [x + 2 * k, bot]], c), v.cheap)
+  const hit = sh.hitT > 0
+  const half = (hit ? 4.2 : 2.5) * k
+  const bodyCol = hit ? '#ffffff' : c
+  glow(ctx, c, hit ? 24 : 16, () => {
+    poly(ctx, [[x - half * 0.85, bot], [x - half, t + 4 * k], [x, t], [x + half, t + 4 * k], [x + half * 0.85, bot]], bodyCol)
+    // Diegetic HP notches along the shield wall (3 -> 2 -> 1).
+    const notches = Math.min(3, Math.max(1, sh.hp))
+    for (let i = 0; i < notches; i++) {
+      const ny = t + (10 + i * 16) * k
+      if (ny < bot - 6 * k) rect(ctx, x - 4.5 * k, ny, 9 * k, 1.6 * k, '#ffffff')
+    }
+  }, v.cheap)
   rect(ctx, x - 0.6 * k, t + 3 * k, 1.2 * k, bot - t - 4 * k, '#ffffff')
+  if (sh.hp === 1 && !hit) {
+    // Fracture gap near mid-height signals one hit left.
+    const cy = (t + bot) * 0.5
+    rect(ctx, x - 3 * k, cy - 1.5 * k, 6 * k, 3 * k, '#05030d')
+  }
 }
 
 export function drawLamp(ctx: CanvasRenderingContext2D, v: View, sc: Scene, lamp: Lamp): void {
@@ -94,7 +110,15 @@ export function drawCage(ctx: CanvasRenderingContext2D, v: View, sc: Scene, c: C
   // Cage-local u (right), w (down) around the rope's end.
   const P = (u: number, w: number): Pt => [v.X(cx + u * cos - w * sin), v.Y(top + u * sin + w * cos)]
   if (back) {
-    if (c.state !== 'down') bar(ctx, [v.X(c.pivotX), v.Y(c.pivotY)], P(0, 0), 2 * k, pal[NEAR + L])
+    if (c.state !== 'down') {
+      const strain = Math.min(1, Math.max(0, (Math.abs(c.theta) - 0.22) / 0.4))
+      const chainCol = strain > 0.6 ? GOLD : pal[NEAR + L]
+      bar(ctx, [v.X(c.pivotX), v.Y(c.pivotY)], P(0, 0), 2 * k, chainCol)
+      if (strain > 0.25) {
+        const glowCol = strain > 0.72 ? PINK : GOLD
+        glow(ctx, glowCol, 8 + strain * 10, () => disc(ctx, v.X(c.pivotX), v.Y(c.pivotY) + 3 * k, (2 + strain * 3) * k, glowCol, 8), v.cheap, 0.55)
+      }
+    }
     rect(ctx, v.X(c.pivotX) - 10 * k, v.Y(c.pivotY) - 8 * k, 20 * k, 8 * k, pal[NEAR])
     // The back bars.
     for (let i = 0; i < 5; i++) bar(ctx, P(-W / 2 + 8 + i * 16, 6), P(-W / 2 + 8 + i * 16, H), 1.4 * k, pal[MID])
@@ -123,18 +147,34 @@ export function drawTide(ctx: CanvasRenderingContext2D, v: View, sc: Scene, hz: 
   if (x1 < 0 || x0 > v.width) return
   const dyingHere = world.dying?.cause === 'tide'
   const level = dyingHere ? 1 : tideLevel(hz, world.time)
-  if (level <= 0) return
-  const full = hz.h * (dyingHere ? 1.5 : 1)
   const slabTop = Y(hz.y + hz.h)
+  const w = x1 - x0
+  if (level <= 0) {
+    // Low warning foam tick along the slab edge just before the surge begins.
+    const ph = ((((world.time + hz.phase) % hz.period) + hz.period) % hz.period) / hz.period
+    if (ph > 0.25 && ph < 0.35) {
+      const k = (ph - 0.25) / 0.1
+      rect(ctx, x0 + w * 0.15, slabTop - k * 3 * s, w * 0.7, Math.max(1.5, 2 * s), sc.pal[SKY + L])
+    }
+    return
+  }
+  const full = hz.h * (dyingHere ? 1.5 : 1)
   const top = slabTop - full * level * s
   const crest = Math.max(2, 3 * s)
-  const w = x1 - x0
   const edge: Pt[] = [[x0, top + 3 * s], [x0 + w * 0.3, top], [x0 + w * 0.7, top + 1.5 * s], [x1, top + 2.5 * s]]
   poly(ctx, [...edge, [x1, slabTop + 30 * s], [x0, slabTop + 30 * s]], sc.pal[SEA + L])
   poly(ctx, [...edge, ...edge.slice().reverse().map(([x, y]): Pt => [x, y + crest])], sc.pal[SKY + L])
+  // Rising surge spray: unmistakable tell before the tide peaks to lethal.
+  if (level < 0.99 || dyingHere) {
+    for (let i = 0; i < 4; i++) {
+      const sx = x0 + w * (0.14 + i * 0.24)
+      const lift = ((world.time * 4 + i * 0.3) % 1) * 10 * s
+      rect(ctx, sx, top - lift, 2 * s, 2 * s, sc.pal[SKY + L])
+    }
+  }
 }
 
-export function drawRock(ctx: CanvasRenderingContext2D, v: View, sc: Scene, hz: RockfallHazard, time: number): void {
+export function drawRock(ctx: CanvasRenderingContext2D, v: View, sc: Scene, hz: RockfallHazard, time: number, playerX = -9999): void {
   const { X, Y, s } = v
   const x0 = X(hz.x)
   const x1 = X(hz.x + hz.w)
@@ -143,14 +183,23 @@ export function drawRock(ctx: CanvasRenderingContext2D, v: View, sc: Scene, hz: 
   const yB = Y(hz.top + hz.h)
   const pal = sc.pal
   if (hz.state === 'hanging') {
-    // Grit trickles down where the rock will land: the threat before its motion.
+    // Grit trickles down where the rock will land; intensifies as the player nears the trigger.
+    const near = Math.abs(playerX - hz.triggerX) < 220
     const land = Y(hz.y + hz.h)
-    for (let i = 0; i < 6; i++) {
-      const u = (time * 0.9 + i / 6) % 1
-      const gx = x0 + (hz.w * (0.3 + ((i * 37) % 10) / 25)) * s
+    const n = near ? 10 : 6
+    const spd = near ? 1.35 : 0.9
+    for (let i = 0; i < n; i++) {
+      const u = (time * spd + i / n) % 1
+      const gx = x0 + (hz.w * (0.2 + ((i * 37) % 12) / 20)) * s
       const gy = land - (1 - u) * v.height * 0.9
       if (gy > land - 4 * s) continue
-      rect(ctx, gx, gy, 2 * s, 2 * s, pal[NEAR + L])
+      rect(ctx, gx, gy, (near ? 2.4 : 2) * s, (near ? 2.6 : 2) * s, near && i % 3 === 0 ? PINK : pal[NEAR + L])
+    }
+    // Faint landing dust puffs on the ledge directly below the loose rock.
+    if (near) {
+      const puff = ((time * 2.5) % 1) * 14 * s
+      rect(ctx, (x0 + x1) * 0.5 - puff, land - 2 * s, 3 * s, 2 * s, pal[NEAR + L])
+      rect(ctx, (x0 + x1) * 0.5 + puff - 3 * s, land - 2 * s, 3 * s, 2 * s, pal[NEAR + L])
     }
   }
   if (hz.state === 'landed') {

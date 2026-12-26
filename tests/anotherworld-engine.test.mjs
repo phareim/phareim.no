@@ -364,3 +364,187 @@ test('the world is deterministic for the same inputs', () => {
   assert.equal(a.player.x, b.player.x)
   assert.equal(a.player.y, b.player.y)
 })
+
+// ---- sprint, jump forgiveness, extended kick, combat tells & hidden echoes ----
+
+test('sustained running ramps into sprint momentum; reversing direction turns crisply', () => {
+  const w = E.buildChapter(1, 0)
+  run(w, press({ right: true }), 0.7)
+  assert.ok(w.player.sprintT > 0.85, `sprintT ramped to ${w.player.sprintT}`)
+  assert.ok(w.player.vx > E.RUN_SPEED + 15, `sprinting at ${w.player.vx}`)
+  run(w, press({ left: true }), 0.14)
+  assert.equal(w.player.sprintT, 0, 'reversing resets sprint')
+  assert.ok(w.player.vx < 0, `turned left briskly (${w.player.vx})`)
+})
+
+test('simultaneous direction + jump from standstill launches a stride jump, not a stubbed hop', () => {
+  const w = E.buildChapter(2)
+  E.stepWorld(w, press({ right: true, up: true }), DT)
+  assert.equal(w.player.grounded, false)
+  assert.equal(w.player.hop, false)
+  assert.ok(w.player.vx >= 130, `stride takeoff vx ${w.player.vx}`)
+  run(w, press({ right: true, up: true }), 0.9)
+  assert.ok(w.player.grounded)
+  assert.ok(w.player.x > 250, `cleared distance to x ${w.player.x}`)
+})
+
+test('kick strike stays active across the extended boot pose, not a single substep', () => {
+  const w = E.buildChapter(1, 0)
+  // Put a crawling leech just outside reach at kick start, sliding into boot range mid-kick.
+  w.actors = [{ kind: 'leech', id: 99, x: w.player.x + 50, y: w.player.y, dir: -1, state: 'crawl', vy: 0, minX: 1200, maxX: 1700, t: 0 }]
+  E.stepWorld(w, press({ action: true }), DT)
+  assert.ok(w.player.kickT > 0)
+  // Step forward ~170 ms so the leech crawls inside 48 px during the extended boot window.
+  run(w, NONE, 0.2)
+  assert.equal(w.dying, null, 'kick killed the leech instead of letting it bite through the boot')
+  assert.ok(w.actors.every(a => a.kind !== 'leech' || a.state === 'dead'))
+})
+
+test('guard emits a pre-fire charge telegraph before every bolt; tap shots buffer across cooldown', () => {
+  const w = E.buildChapter(4)
+  w.player.x = 500
+  const seq = []
+  for (let i = 0; i < 60 * 3 && !seq.includes('bolt'); i++) {
+    E.stepWorld(w, NONE, DT)
+    for (const e of w.events) if (e.type === 'guardCharge' || e.type === 'bolt') seq.push(e.type)
+    w.events.length = 0
+  }
+  assert.deepEqual(seq.slice(0, 2), ['guardCharge', 'bolt'])
+
+  // Tap shot buffer: fire, tap again just before cooldown ends, verify second shot lands.
+  const b = E.buildChapter(4)
+  b.actors = []
+  E.stepWorld(b, press({ action: true }), DT)
+  E.stepWorld(b, NONE, DT)
+  assert.equal(b.shots.length, 1)
+  // Advance 0.14 s (cooldown is 0.2 s, 0.06 s remaining <= 0.12 s buffer), tap again.
+  run(b, NONE, 0.14)
+  E.stepWorld(b, press({ action: true }), DT)
+  E.stepWorld(b, NONE, DT)
+  run(b, NONE, 0.12)
+  assert.equal(b.shots.length, 2, 'buffered tap fired as soon as cooldown cleared')
+})
+
+test('ordinary shot on a blast door emits doorDeflect and teaches beam; beam clears the hint', () => {
+  const w = E.buildChapter(4, 0)
+  w.player.x = 1300
+  w.actors = []
+  let deflected = false
+  run(w, press({ right: true }), 0.08)
+  E.stepWorld(w, press({ action: true }), DT)
+  for (let i = 0; i < 30; i++) {
+    E.stepWorld(w, NONE, DT)
+    if (w.events.some(e => e.type === 'doorDeflect')) deflected = true
+    w.events.length = 0
+  }
+  assert.ok(deflected, 'blast door deflected normal shot')
+  assert.equal(w.hint, 'beam')
+  run(w, press({ action: true }), 1.0)
+  run(w, NONE, 0.4)
+  assert.equal(w.hint, null, 'opening the blast door clears the beam hint')
+})
+
+test('chapter I emits beastDistant when passing the ridge beast', () => {
+  const w = E.buildChapter(1, 0)
+  w.player.x = 1100
+  let heard = false
+  for (let i = 0; i < 30; i++) {
+    E.stepWorld(w, press({ right: true }), DT)
+    if (w.events.some(e => e.type === 'beastDistant')) heard = true
+    w.events.length = 0
+  }
+  assert.ok(heard, 'distant beast rumble fired')
+})
+
+test('all five hidden Echoes are optional, reachable, persist across respawns and saves, and keep legacy saves valid', () => {
+  // Linear playtester walks past every Echo without accidentally claiming them.
+  for (const ch of [1, 2, 3, 4, 5]) {
+    const { w } = playChapter(ch)
+    assert.equal(w.echoes.length, 1, `chapter ${ch} has one hidden echo`)
+    assert.equal(w.echoMask, 0, `linear run in chapter ${ch} leaves optional echo untouched`)
+  }
+
+  // Chapter I: dive to the sunken wreck, claim Echo I, then still surface before tentacles grab.
+  {
+    const w = E.buildChapter(1)
+    let gotEcho = false
+    for (let i = 0; i < 60 * 2 && !gotEcho; i++) {
+      E.stepWorld(w, press({ right: true, down: true }), DT)
+      if (w.events.some(e => e.type === 'echo')) gotEcho = true
+      w.events.length = 0
+    }
+    assert.ok(gotEcho, 'claimed chapter I wreck echo')
+    assert.equal(w.echoMask, 1)
+    // Now swim up and mantle onto the bank safely.
+    const bot = makeBot()
+    for (let i = 0; i < 60 * 8 && w.player.x < 480; i++) E.stepWorld(w, bot(w), DT)
+    assert.equal(w.dying, null, 'escaped the pool after diving for Echo I')
+    assert.ok(w.player.x >= 470 && !w.player.swimming)
+  }
+
+  // Chapter II: climb onto the ruined arch lintel at x 1520, y 300.
+  {
+    const w = E.buildChapter(2)
+    w.player.x = 1380
+    run(w, press({ right: true }), 0.22)
+    E.stepWorld(w, press({ right: true, up: true }), DT)
+    for (let i = 0; i < 90 && w.echoMask === 0; i++) E.stepWorld(w, press({ right: true, up: true }), DT)
+    assert.equal(w.echoMask, 1 << 1, `claimed chapter II arch echo (at ${Math.round(w.player.x)},${Math.round(w.player.y)})`)
+  }
+
+  // Chapter III: drop cage, then walk back left to the friend's duct vent.
+  {
+    const w = E.buildChapter(3)
+    const bot = makeBot()
+    for (let i = 0; i < 60 * 20 && w.cage.state !== 'down'; i++) E.stepWorld(w, bot(w), DT)
+    run(w, press({ left: true }), 3.2)
+    assert.equal(w.echoMask, 1 << 2, `claimed chapter III vent echo (at ${Math.round(w.player.x)})`)
+  }
+
+  // Chapter IV: jump and mantle up onto the high hall watch-balcony at x 1930, y 290.
+  {
+    const w = E.buildChapter(4, 0)
+    w.actors = []
+    w.player.x = 1770
+    run(w, press({ right: true }), 0.24)
+    E.stepWorld(w, press({ right: true, up: true }), DT)
+    for (let i = 0; i < 90 && w.echoMask === 0; i++) E.stepWorld(w, press({ right: true, up: true }), DT)
+    assert.equal(w.echoMask, 1 << 3, `claimed chapter IV chart echo (at ${Math.round(w.player.x)},${Math.round(w.player.y)})`)
+  }
+
+  // Chapter V: leap back left from ledge 1 onto the storm spire at x 545, y 270.
+  {
+    const w = E.buildChapter(5)
+    w.actors = []
+    w.player.x = 760
+    w.player.y = 300
+    run(w, press({ left: true }), 0.24)
+    E.stepWorld(w, press({ left: true, up: true }), DT)
+    for (let i = 0; i < 90 && w.echoMask === 0; i++) E.stepWorld(w, press({ left: true, up: true }), DT)
+    assert.equal(w.echoMask, 1 << 4, `claimed chapter V nest echo (at ${Math.round(w.player.x)},${Math.round(w.player.y)})`)
+  }
+
+  // Persistence: Echoes survive deaths, chapter cuts, save round-trip, and legacy v1 saves parse cleanly.
+  const g = E.createGame({ chapter: 2, checkpoint: 0, echoMask: 0b00101, skipPrologue: true })
+  E.skipCut(g)
+  g.world.player.x = 1895
+  g.world.player.grounded = false
+  for (let i = 0; i < 60 * 3; i++) E.stepGame(g, NONE, DT)
+  assert.equal(g.echoMask, 0b00101, 'echoes kept after death respawn')
+  assert.equal(g.world.echoMask, 0b00101)
+
+  const saved = E.saveOf(g, 999)
+  assert.equal(saved.echoes, 0b00101)
+  assert.equal(E.countEchoes(saved.echoes), 2)
+  assert.deepEqual(E.parseSave(JSON.parse(JSON.stringify(saved))), saved)
+  const restored = E.gameFromSave(saved)
+  assert.equal(restored.echoMask, 0b00101)
+
+  // Legacy v1 save without `echoes` field still loads cleanly.
+  const legacy = { v: 1, chapter: 3, checkpoint: 0, hasGun: true, deaths: 2, elapsed: 90, savedAt: 500 }
+  const parsed = E.parseSave(legacy)
+  assert.ok(parsed)
+  assert.equal(parsed.echoes, 0)
+  // Bad echo masks are rejected.
+  assert.equal(E.parseSave({ ...saved, echoes: 99 }), null)
+})

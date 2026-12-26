@@ -1027,6 +1027,11 @@ export function createShoreAudio(): ShoreAudio {
         o.stop(at + t! + 0.2)
       }
     },
+    guardCharge(_e, at) {
+      // Crisp pre-fire whine: warns of the incoming bolt 0.28 s ahead.
+      tone({ type: 'sawtooth', f: 340, to: 1120, at, dur: 0.24, attack: 0.04, peak: 0.06, lp: 2400, q: 4 })
+      tone({ f: 680, to: 1680, at, dur: 0.22, attack: 0.03, peak: 0.035 })
+    },
     guardDie(_e, at) {
       tone({ type: 'sawtooth', f: 160, to: 50, at, dur: 0.6, peak: 0.12, lp: 700, q: 5 })
       thud(at + 0.45, 0.35, 85)
@@ -1038,6 +1043,11 @@ export function createShoreAudio(): ShoreAudio {
       hiss({ at, dur: 0.3, peak: 0.25, f: 400, to: 2000, q: 1 })
       roar(at + 0.1, 0.5, 0.35)
       thud(at + 0.3, 0.55, 80)
+    },
+    beastDistant(_e, at) {
+      // Low far-off rumble across the headland when the beast turns on the ridge.
+      tone({ type: 'sawtooth', f: 64, to: 42, at, dur: 1.5, attack: 0.3, peak: 0.09, lp: 240, wet: 0.7 })
+      hiss({ at: at + 0.1, dur: 1.3, attack: 0.35, peak: 0.12, type: 'bandpass', f: 320, to: 210, q: 3, wet: 0.6 })
     },
     rockfall(_e, at) {
       hiss({ at, dur: 1.2, attack: 0.2, peak: 0.4, type: 'lowpass', f: 200, brown: true })
@@ -1052,6 +1062,11 @@ export function createShoreAudio(): ShoreAudio {
       hiss({ at: at + 0.05, dur: 1.2, attack: 0.1, peak: 0.35, f: 200, to: 400, q: 2, brown: true })
       tone({ type: 'sawtooth', f: 45, to: 52, at, dur: 1.2, peak: 0.08, lp: 300 })
       bell(180, at + 1.25, 0.15, 0.6, [1, 2.7, 4.1])
+    },
+    doorDeflect(_e, at) {
+      // Metallic ricochet: teaches that ordinary shots bounce off a blast door.
+      bell(920, at, 0.09, 0.32, [1, 1.82, 2.74], sfxBus, 0.3)
+      tone({ type: 'square', f: 1400, to: 380, at, dur: 0.14, peak: 0.05, lp: 2800 })
     },
     lift(_e, at) {
       const c = ac!
@@ -1111,6 +1126,15 @@ export function createShoreAudio(): ShoreAudio {
     buddy(_e, at) {
       tone({ type: 'triangle', f: midiHz(72), at, dur: 0.35, attack: 0.05, peak: 0.07, lp: 1400, vib: 15, wet: 0.5 })
       tone({ type: 'triangle', f: midiHz(67), at: at + 0.32, dur: 0.5, attack: 0.05, peak: 0.07, lp: 1400, vib: 15, wet: 0.5 })
+    },
+    echo(e, at) {
+      // A haunting golden harmonic rising with each Echo found across the five chapters.
+      const shift = Math.min(4, Math.max(0, e.count - 1))
+      const notes = [69, 76, 81, 86].map(m => m + shift)
+      notes.forEach((m, i) => {
+        tone({ type: 'triangle', f: midiHz(m), at: at + i * 0.09, dur: 1.1, attack: 0.03, peak: 0.075, lp: 2400, vib: 12, wet: 0.7 })
+      })
+      bell(midiHz(notes[notes.length - 1]!), at + 0.25, 0.06, 2.6, [1, 2, 3.01], sfxBus, 0.8)
     },
     chapter(e, at) {
       // a low bell, a step lower each chapter until the dawn

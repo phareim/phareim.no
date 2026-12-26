@@ -1,5 +1,5 @@
 import type { Beast, Buddy, Guard, Leech, TentacleHazard, World } from '../types'
-import { TAP_HOLD, BEAM_HOLD, KICK_TIME } from '../engine/util'
+import { TAP_HOLD, BEAM_HOLD, GUARD_CHARGE_TIME, KICK_TIME } from '../engine/util'
 import {
   CYAN, FAR, GOLD, L, MID, NEAR, PINK, SKIN, SUIT,
   bar, clamp, disc, glow, poly, rect,
@@ -183,7 +183,13 @@ export function pilotPose(world: World): Pose | null {
     if (Math.abs(p.vx) > 100) return JUMP
     return p.vy < 0 ? HOP : FALL
   }
-  if (Math.abs(p.vx) > 30) return RUN[Math.floor(p.stride / 18) % 6]
+  if (Math.abs(p.vx) > 30) {
+    const base = RUN[Math.floor(p.stride / 18) % 6]!
+    if (p.sprintT > 0.35 && Math.abs(p.vx) > 210) {
+      return { ...base, lean: base.lean + 2.5, head: [base.head[0] + 1.8, base.head[1] - 0.6] }
+    }
+    return base
+  }
   return p.hasGun ? HOLD_GUN : IDLE
 }
 
@@ -193,16 +199,42 @@ export function drawPilot(ctx: CanvasRenderingContext2D, v: View, sc: Scene, wor
   const p = world.player
   const breath = pose === IDLE && !world.dying && world.time % 3 > 0.9 && world.time % 3 < 1.9 ? 1 : 0
   drawRig(ctx, v, pilotRig(sc, p.x, p.y, p.facing, look), pose, breath)
-  // Charging: a light at the muzzle that grows, and turns white when the beam is ready.
+  // Charging: unmistakable diegetic tells for Shield (0.22..0.9s) vs Beam (>=0.9s).
   if (p.hasGun && p.holdT > TAP_HOLD && !world.dying) {
     const u = clamp((p.holdT - TAP_HOLD) / (BEAM_HOLD - TAP_HOLD), 0, 1)
     const f = p.facing < 0 ? -1 : 1
+    const s = v.s
     const muzzleV = pose === AIM_CROUCH ? 13.5 : 42.5
-    const mx = v.X(p.x) + (pose === AIM_CROUCH ? 24 : 23) * f * v.s
-    const my = v.Y(p.y) - muzzleV * v.s
-    const r = (1.5 + u * 4) * v.s
-    const c = u >= 1 ? '#ffffff' : look.accent
-    glow(ctx, look.accent, 8 + u * 14, () => disc(ctx, mx, my, r, c, 10), v.cheap)
+    const mx = v.X(p.x) + (pose === AIM_CROUCH ? 24 : 23) * f * s
+    const my = v.Y(p.y) - muzzleV * s
+    if (u < 1) {
+      // Shield-ready zone: show faint phantom emitter brackets where the shield will snap up.
+      const shX = v.X(p.x + f * 24)
+      const shTop = v.Y(p.y - 58)
+      const shBot = v.Y(p.y)
+      if (Math.floor(world.time * 16) % 2 === 0) {
+        glow(ctx, look.accent, 6, () => {
+          rect(ctx, shX - 2.5 * s, shTop, 5 * s, 1.8 * s, look.accent)
+          rect(ctx, shX - 2.5 * s, shBot - 2 * s, 5 * s, 1.8 * s, look.accent)
+          rect(ctx, shX - 0.6 * s, shTop + 4 * s, 1.2 * s, (shBot - shTop) - 8 * s, look.accent)
+        }, v.cheap, 0.32)
+      }
+      // Three diegetic pips climbing toward beam charge.
+      const pips = Math.min(3, Math.floor(u * 3.4) + 1)
+      for (let i = 0; i < pips; i++) {
+        rect(ctx, mx - f * (4 + i * 3.2) * s, my - 7 * s, 2 * s, 2 * s, i === 2 ? '#ffffff' : look.accent)
+      }
+      const r = (1.8 + u * 3.2) * s
+      glow(ctx, look.accent, 8 + u * 10, () => disc(ctx, mx, my, r, look.accent, 10), v.cheap)
+    } else {
+      // Beam-ready: crisp white-hot star flare + pulsing outer diamond.
+      const pulse = 1 + 0.25 * Math.sin(world.time * 28)
+      const arm = 7.5 * pulse * s
+      glow(ctx, look.accent, 22, () => {
+        poly(ctx, [[mx, my - arm], [mx + 1.8 * s, my - 1.8 * s], [mx + arm, my], [mx + 1.8 * s, my + 1.8 * s], [mx, my + arm], [mx - 1.8 * s, my + 1.8 * s], [mx - arm, my], [mx - 1.8 * s, my - 1.8 * s]], '#ffffff')
+        disc(ctx, mx, my, 4.2 * s, '#ffffff', 10)
+      }, v.cheap)
+    }
   }
 }
 
@@ -222,12 +254,34 @@ export function drawGuard(ctx: CanvasRenderingContext2D, v: View, sc: Scene, g: 
   else if (g.state === 'walk') pose = { ...RUN[Math.floor(time * 8) % 6], lean: 1, gun: true }
   else if (g.state === 'alert') pose = g.crouch ? AIM_CROUCH : AIM
   else if (g.state === 'idle' && g.range === 0) pose = { ...IDLE, head: [2, 50], arms: [[-4.5, 36, -4.5, 29.5], [8, 42, 12, 50]], gun: false }
+  // Classic laser-kill flash during the first 0.14 s of a guard's death.
+  const vaporFlash = g.state === 'dying' && g.t < 0.14 && Math.floor(g.t * 40) % 2 === 0
   drawRig(ctx, v, {
     x: g.x, y: g.y, facing: g.facing, scale: 66 / 52,
-    legBack: '#05030d', legFront: pal[NEAR + L], torso: pal[MID + L], sleeve: '#05030d',
-    fore: pal[NEAR + L], hand: pal[FAR + L], head: pal[FAR + L], hair: null, torsoGlow: null,
+    legBack: vaporFlash ? PINK : '#05030d', legFront: vaporFlash ? '#ffffff' : pal[NEAR + L],
+    torso: vaporFlash ? '#ffffff' : pal[MID + L], sleeve: vaporFlash ? PINK : '#05030d',
+    fore: vaporFlash ? '#ffffff' : pal[NEAR + L], hand: vaporFlash ? '#ffffff' : pal[FAR + L],
+    head: vaporFlash ? '#ffffff' : pal[FAR + L], hair: null, torsoGlow: vaporFlash ? PINK : null,
     eye: g.state === 'dead' || g.state === 'dying' ? null : PINK, longHead: true, gunTip: PINK,
   }, pose)
+  // Pre-fire telegraph: growing pink star & dotted aim-tell 0.28 s before firing.
+  if (g.state === 'alert' && g.fireT > 0 && g.fireT <= GUARD_CHARGE_TIME && g.alertT > 0.35) {
+    const u = clamp(1 - g.fireT / GUARD_CHARGE_TIME, 0, 1)
+    const f = g.facing < 0 ? -1 : 1
+    const s = v.s
+    const mx = v.X(g.x + f * 24)
+    const my = v.Y(g.y - (g.crouch ? 20 : 36))
+    const r = (1.8 + u * 3.4) * s
+    glow(ctx, PINK, 10 + u * 10, () => {
+      disc(ctx, mx, my, r, u > 0.72 ? '#ffffff' : PINK, 8)
+      // Faint intermittent aim tell along the bolt line.
+      const span = 120 * u * s
+      for (let i = 0; i < 4; i++) {
+        const dx = f * (10 * s + (span / 4) * i)
+        rect(ctx, mx + (f > 0 ? dx : dx - 8 * s), my - 0.7 * s, 8 * s, 1.4 * s, PINK)
+      }
+    }, v.cheap, 0.55)
+  }
 }
 
 // ---- the friend ----
