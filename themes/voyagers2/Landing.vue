@@ -166,7 +166,8 @@ function backToTitle(s: Save): void {
 
 function onKeyDown(e: KeyboardEvent): void {
   if (campaign.value || e.repeat) return
-  if (e.code === 'ArrowLeft' || e.code === 'KeyA') { choose('nova'); e.preventDefault() } else if (e.code === 'ArrowRight' || e.code === 'KeyD') { choose('rex'); e.preventDefault() } else if (e.code === 'KeyG') { e.preventDefault(); startGauntlet() } else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); primary() }
+  const onAction = e.target instanceof HTMLElement && e.target.closest('button.vg2-btn') !== null
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') { choose('nova'); e.preventDefault() } else if (e.code === 'ArrowRight' || e.code === 'KeyD') { choose('rex'); e.preventDefault() } else if (e.code === 'KeyG') { e.preventDefault(); startGauntlet() } else if ((e.code === 'Enter' || e.code === 'Space') && !onAction) { e.preventDefault(); primary() }
 }
 
 /** One pixel size for every screen of the game's HTML: the card (240 × 320) and a column, whole device pixels. */

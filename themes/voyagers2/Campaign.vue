@@ -328,6 +328,8 @@ function onKeyDown(e: KeyboardEvent): void {
     return
   }
   if (e.code !== 'Enter' && e.code !== 'Space') return
+  const onBtn = e.target instanceof HTMLElement && e.target.closest('button') !== null
+  if (onBtn && (p === 'gauntlet-debrief' || p === 'hub')) return
   if (p === 'act') { e.preventDefault(); toHub() } else if (p === 'debrief') { e.preventDefault(); debriefNext() } else if (p === 'ending') { e.preventDefault(); toTitle() } else if (p === 'gauntlet-debrief' && e.code === 'Enter') { e.preventDefault(); launchGauntlet(gauntletOrigin.value ?? 'title') } else if (p === 'hub' && e.code === 'Enter') { e.preventDefault(); launch() }
 }
 
