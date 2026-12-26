@@ -72,7 +72,8 @@ export function createSetPieces(ctx: Ctx): SetPieces {
     }
     // Whoever is still on his tail goes back to being an ordinary gnat.
     for (const e of ctx.enemies.list) if (e.active && e.role === 1) { e.role = 0; e.entry = 0 }
-    if (!saved && m && m.alive) ctx.squad.kill(dSlot)
+    if (saved && m && m.alive) ctx.squad.dingoSavedReward()
+    else if (!saved && m && m.alive) ctx.squad.kill(dSlot)
     ctx.squad.touch()
   }
 

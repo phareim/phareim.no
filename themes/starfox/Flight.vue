@@ -1,6 +1,34 @@
 <template>
   <div class="sfx-wrap">
     <canvas ref="canvas" class="sfx-canvas"></canvas>
+    <div v-if="showBomb" class="sfx-thrust-btns">
+      <button
+        class="sfx-thrust-btn sfx-thrust-btn--boost px-btn"
+        type="button"
+        aria-label="Boost"
+        @touchstart.prevent.stop="setThrustTouch('boost', true)"
+        @touchend.prevent.stop="setThrustTouch('boost', false)"
+        @touchcancel.prevent.stop="setThrustTouch('boost', false)"
+        @mousedown.prevent="setThrustTouch('boost', true)"
+        @mouseup.prevent="setThrustTouch('boost', false)"
+        @mouseleave="setThrustTouch('boost', false)"
+      >
+        BST
+      </button>
+      <button
+        class="sfx-thrust-btn sfx-thrust-btn--brake px-btn"
+        type="button"
+        aria-label="Brake"
+        @touchstart.prevent.stop="setThrustTouch('brake', true)"
+        @touchend.prevent.stop="setThrustTouch('brake', false)"
+        @touchcancel.prevent.stop="setThrustTouch('brake', false)"
+        @mousedown.prevent="setThrustTouch('brake', true)"
+        @mouseup.prevent="setThrustTouch('brake', false)"
+        @mouseleave="setThrustTouch('brake', false)"
+      >
+        BRK
+      </button>
+    </div>
     <button
       v-if="showBomb"
       class="sfx-bomb px-btn"
@@ -134,20 +162,25 @@ const out: Out = {
 
 // ---- loop -------------------------------------------------------------------
 function update(c: Ctx, dt: number) {
-  c.now += dt
-  c.run.update(dt)
-  c.enc.update(dt)
-  c.sets.update(dt)
-  c.player.update(dt)
-  c.squad.update(dt)
-  c.enemies.update(dt)
-  c.boss.update(dt)
-  c.shots.update(dt)
-  c.obstacles.update(dt)
-  c.pickups.update(dt)
+  let simDt = dt
+  if (c.hitStop > 0) {
+    c.hitStop = Math.max(0, c.hitStop - dt)
+    simDt = dt * 0.14
+  }
+  c.now += simDt
+  c.run.update(simDt)
+  c.enc.update(simDt)
+  c.sets.update(simDt)
+  c.player.update(simDt)
+  c.squad.update(simDt)
+  c.enemies.update(simDt)
+  c.boss.update(simDt)
+  c.shots.update(simDt)
+  c.obstacles.update(simDt)
+  c.pickups.update(simDt)
   c.fx.update(dt)
-  c.env.update(dt)
-  c.story.update(dt)
+  c.env.update(simDt)
+  c.story.update(simDt)
   if (c.flash > 0) c.flash = Math.max(0, c.flash - dt * 2.2)
 }
 
@@ -219,7 +252,7 @@ function clearInput() {
   keys.clear()
   const inp = ctx?.player.input
   if (inp) {
-    inp.left = inp.right = inp.up = inp.down = inp.fire = inp.charging = false
+    inp.left = inp.right = inp.up = inp.down = inp.fire = inp.charging = inp.boost = inp.brake = false
     inp.touch = false
   }
   steer.id = null
@@ -264,6 +297,8 @@ function syncKeys() {
   inp.down = keys.has('ArrowDown') || keys.has('KeyS')
   inp.fire = keys.has('Space')
   inp.charging = keys.has('Space')
+  inp.boost = keys.has('KeyE') || keys.has('KeyC')
+  inp.brake = keys.has('KeyQ') || keys.has('KeyZ')
 }
 
 function onKeyDown(e: KeyboardEvent) {
@@ -403,6 +438,13 @@ function onBombButton() {
   ctx?.player.bomb()
 }
 
+function setThrustTouch(kind: 'boost' | 'brake', on: boolean) {
+  const inp = ctx?.player.input
+  if (!inp || !ctx || !live(ctx) || paused.value) return
+  if (kind === 'boost') inp.boost = on
+  else inp.brake = on
+}
+
 function onBlur() {
   clearInput()
 }
@@ -428,6 +470,7 @@ onMounted(() => {
     started: false, over: false, god: false, holdWings: false, runs: 0, score: 0, mult: 1, killCount: 0, streakT: 0,
     hp: HP_MAX, invulnUntil: 0, sector: 1, phase: 'travel' as SectorPhase, phaseT: 0, worldSpeed: 26, elapsed: 0, distance: 0,
     arsenal: createArsenal(), shake: 0, flash: 0, flashColor: P.hot as string,
+    hitStop: 0, thrustMode: 'cruise', thrustSpeedMul: 1, thrustFov: 0,
     squadIds: squadFor(callsignFrom(readStoredPlayer()?.name)), bestBefore: 0, rivalGone: false,
     out, sfx: createSfx(sound, () => !!ctx && live(ctx)),
   } as unknown as Ctx
@@ -516,15 +559,42 @@ onBeforeUnmount(() => {
 }
 /* Touch only, during a run: bottom-right, above the bottom band (the home
    chip is hidden while a run holds the navigation lock). */
+.sfx-thrust-btns {
+  position: fixed;
+  right: 14px;
+  bottom: calc(74px + var(--app-safe-bottom, 0px));
+  z-index: 6;
+  display: flex;
+  gap: 4px;
+}
+.sfx-thrust-btn.px-btn {
+  --px-u: 2px;
+  min-width: 36px;
+  min-height: 34px;
+  padding: 0 5px;
+  font-size: 8px;
+  background: #140b26;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.sfx-thrust-btn--boost.px-btn {
+  --px-edge: #2ff3ff;
+  color: #2ff3ff;
+}
+.sfx-thrust-btn--brake.px-btn {
+  --px-edge: #ffd23f;
+  color: #ffd23f;
+}
 .sfx-bomb.px-btn {
   position: fixed;
   right: 14px;
-  bottom: calc(18px + var(--app-safe-bottom, 0px));
+  bottom: calc(16px + var(--app-safe-bottom, 0px));
   z-index: 6;
   --px-u: 3px;
   --px-edge: #ff2fa0;
   min-width: 76px;
-  min-height: 56px;
+  min-height: 50px;
   padding: 0 12px;
   font-size: 16px;
   color: #ff8ae0;

@@ -37,6 +37,7 @@
         </div>
         <p v-if="summary" class="px-hud sfx-gold">REACHED {{ summary.loop ? '' : `SECTOR ${summary.sector} · ` }}{{ summary.name }}</p>
         <p v-if="summary" class="px-hud px-dim">{{ summary.survivors }}</p>
+        <p v-if="medals" class="px-hud sfx-medals">{{ medals }}</p>
         <p v-if="isNewHigh && score > 0" class="px-hud px-blink" style="--px-hud: #ffd23f">NEW HIGH SCORE!</p>
         <p v-else class="px-hud px-dim">HIGH SCORE {{ highScore }}</p>
         <p v-if="rank" class="px-hud px-dim">WORLD RANK #{{ rank.rank }} · {{ rank.name.toUpperCase() }}</p>
@@ -68,7 +69,7 @@
         <div class="sfx-dock sfx-dock--title">
           <p v-if="highScore > 0" class="px-hud px-dim">HIGH SCORE {{ highScore }}</p>
           <p class="px-hint px-blink">▶ {{ hint('PRESS ENTER TO FLY', 'TAP TO FLY') }} ◀</p>
-          <p class="px-hint px-dim sfx-controls">{{ hint('ARROWS · SPACE FIRE/HOLD CHARGE · B BOMB · SHIFT ROLL', 'DRAG · 2ND FINGER CHARGE · BOMB BUTTON · DOUBLE-TAP ROLL') }}</p>
+          <p class="px-hint px-dim sfx-controls">{{ hint('ARROWS · SPACE FIRE/CHARGE · SHIFT ROLL · E/Q BOOST/BRAKE · B BOMB', 'DRAG · 2ND FINGER CHARGE · DOUBLE-TAP ROLL · BST/BRK · BOMB') }}</p>
         </div>
       </template>
 
@@ -85,7 +86,7 @@
           intercom, and the dock keeps only the score and the hull. -->
         <div class="sfx-dock">
           <div v-if="bossActive || banner || msg.toast" class="sfx-alerts">
-            <div v-if="bossActive" class="sfx-dock-boss">
+            <div v-if="bossActive" class="sfx-dock-boss" :class="{ 'sfx-dock-boss--enraged': bossEnraged }">
               <span class="sfx-boss-name px-hud">{{ bossName }}</span>
               <span class="sfx-bar sfx-boss-bar" role="status" aria-label="Boss integrity">
                 <span class="sfx-bar-fill sfx-bar-boss" :style="{ width: `${bossMax > 0 ? Math.round(100 * bossHp / bossMax) : 0}%` }" />
@@ -94,14 +95,16 @@
             <p v-if="banner" class="px-hud px-blink sfx-gold sfx-banner">{{ banner }}</p>
             <p v-else-if="msg.toast" class="px-hud sfx-gold sfx-banner">{{ msg.toast }}</p>
           </div>
-          <p class="location px-hud sfx-line">S{{ pad(sector) }} · {{ score }}</p>
+          <p class="location px-hud sfx-line">
+            S{{ pad(sector) }} · {{ score }}<span v-if="kit.mult > 1" class="sfx-mult" :class="multClass"> ×{{ kit.mult }}</span>
+          </p>
           <div class="sfx-bar" role="status" aria-label="Hull integrity">
             <div class="sfx-bar-fill" :class="hpClass" :style="{ width: `${Math.round(100 * hp / hpMax)}%` }" />
           </div>
         </div>
         <div class="sfx-side sfx-side--left" role="status" aria-label="Squad">
           <p v-if="msg.callout" class="sfx-callout">{{ msg.callout }}</p>
-          <span v-for="w in squad" :key="w.id" class="sfx-chip" :class="{ 'sfx-chip--down': !w.alive, 'sfx-chip--trouble': w.trouble }" :style="{ '--trim': pilot(w.id).trim }">
+          <span v-for="w in squad" :key="w.id" class="sfx-chip" :class="{ 'sfx-chip--down': !w.alive, 'sfx-chip--trouble': w.trouble || w.sos, 'sfx-chip--assist': w.assist }" :style="{ '--trim': pilot(w.id).trim }">
             <img :src="pilot(w.id).portrait" width="16" height="16" alt="">
             <span class="sfx-chip-name">{{ pilot(w.id).short }}</span>
             <span v-if="w.alive" class="sfx-pips"><i v-for="k in 4" :key="k" :class="{ on: k <= Math.ceil(4 * w.hp / w.max) }" /></span>
@@ -109,11 +112,13 @@
           </span>
         </div>
         <div class="sfx-side sfx-side--right" :class="{ 'sfx-side--touch': isTouch }">
+          <span v-if="kit.slipstream" class="sfx-k sfx-k--t" style="--c: #ff8ae0">SLIPSTREAM {{ kit.slipstream }}</span>
           <span v-if="kit.shield" class="sfx-k sfx-k--t" style="--c: #3fd8b0">SHIELD {{ kit.shield }}</span>
           <span v-if="kit.overdrive" class="sfx-k sfx-k--t" style="--c: #9a4ff0">OVERDRIVE {{ kit.overdrive }}</span>
           <span v-if="kit.wingOd" class="sfx-k sfx-k--t" style="--c: #ffd23f">WING OD {{ kit.wingOd }}</span>
           <span class="sfx-k sfx-k--laser">{{ laserName(kit.laser || 1) }}</span>
           <span class="sfx-k sfx-k--bombs" :aria-label="`${kit.bombs} bombs`"><b>B</b><i v-for="k in kit.bombs" :key="k" /></span>
+          <span class="sfx-k sfx-thrust" :class="`sfx-thrust--${kit.thrustMode}`" aria-label="Thruster"><i :style="{ width: `${Math.round(kit.thrust * 100)}%` }" /></span>
           <span class="sfx-k sfx-charge" :class="{ 'sfx-charge--ready': kit.charge >= 1 }" aria-label="Charge"><i :style="{ width: `${Math.round(kit.charge * 100)}%` }" /></span>
         </div>
       </template>
@@ -156,7 +161,10 @@ const bossMax = ref(0)
 const bossActive = ref(false)
 const bossName = ref('')
 const squad = ref<SquadHud[]>([])
-const kit = ref<ArsenalHud>({ laser: 1, bombs: 3, charge: 0, shield: 0, overdrive: 0, wingOd: 0 })
+const kit = ref<ArsenalHud>({
+  laser: 1, bombs: 3, charge: 0, shield: 0, overdrive: 0, wingOd: 0,
+  thrust: 1, thrustMode: 'cruise', mult: 1, streak: 0, slipstream: 0,
+})
 const intercom = ref<IntercomView | null>(null)
 const intercomShown = ref(0)
 const highScore = ref(0)
@@ -209,6 +217,24 @@ const hpClass = computed(() => {
   return ''
 })
 
+const bossEnraged = computed(() => bossActive.value && bossMax.value > 0 && bossHp.value / bossMax.value <= 0.3)
+
+const multClass = computed(() => {
+  if (kit.value.mult >= 6) return 'sfx-mult--hot'
+  if (kit.value.mult >= 4) return 'sfx-mult--gold'
+  return 'sfx-mult--cyan'
+})
+
+const medals = computed(() => {
+  const s = summary.value
+  if (!s) return ''
+  const bits: string[] = []
+  if (s.deflects > 0) bits.push(`DEFLECTS ${s.deflects}`)
+  if (s.warps > 0) bits.push(`WARPS ${s.warps}`)
+  if (s.aces > 0) bits.push(`ACES ${s.aces}`)
+  return bits.join(' · ')
+})
+
 const banner = computed(() => {
   if (!gameStarted.value || gameOver.value) return ''
   if (msg.alert) return msg.alert
@@ -246,7 +272,7 @@ function onGameOver(s: DeathSummary) {
   gameOver.value = true
   bossActive.value = false
   navigationLocked.value = false
-  submitScore('starfox', score.value)
+  if (score.value > 0) submitScore('starfox', score.value)
   isNewHigh.value = score.value > highScore.value
   if (isNewHigh.value) {
     highScore.value = score.value
@@ -450,7 +476,7 @@ function onGameRestart() {
 }
 .sfx-side--left { left: 16px; align-items: flex-start; }
 .sfx-side--right { right: 16px; align-items: flex-end; }
-.sfx-side--touch { bottom: calc(96px + var(--app-safe-bottom, 0px)); }
+.sfx-side--touch { bottom: calc(116px + var(--app-safe-bottom, 0px)); }
 .sfx-chip {
   display: inline-flex;
   align-items: center;
@@ -466,12 +492,19 @@ function onGameRestart() {
 .sfx-chip--down { color: #5a5285; }
 .sfx-chip--down img { filter: grayscale(1) brightness(0.5); }
 .sfx-chip--trouble { animation: px-blink 0.5s steps(1) infinite; }
+.sfx-chip--assist { color: #ffd23f; }
+.sfx-chip--assist img { box-shadow: 0 0 0 2px #fff4ff; }
 .sfx-pips { display: inline-flex; gap: 2px; }
 .sfx-pips i { width: 5px; height: 10px; background: #2a1a4c; }
 .sfx-pips i.on { background: var(--trim, #ffd23f); }
 .sfx-chip-t { color: #b9a8d9; }
 .sfx-callout { margin: 0 0 2px; color: #b9a8d9; }
 .landing .sfx-line { margin-top: 2px; }
+.sfx-mult { margin-left: 4px; }
+.sfx-mult--cyan { color: #2ff3ff; }
+.sfx-mult--gold { color: #ffd23f; }
+.sfx-mult--hot { color: #ff2fa0; animation: px-blink 0.45s steps(1) infinite; }
+.sfx-medals { --px-hud: #2ff3ff; }
 .sfx-k--laser { color: #2ff3ff; }
 .sfx-k--bombs { display: inline-flex; align-items: center; gap: 4px; color: #ff2fa0; }
 .sfx-k--bombs b { font-weight: 400; margin-right: 2px; }
@@ -482,6 +515,19 @@ function onGameRestart() {
   box-shadow: 0 0 0 1px #0b0616;
   transform: rotate(45deg);
 }
+.sfx-thrust {
+  display: inline-block;
+  width: 64px;
+  height: 6px;
+  margin-top: 2px;
+  background: #1c1030;
+  box-shadow: 0 0 0 2px #2a8579;
+}
+.sfx-thrust i { display: block; height: 100%; background: #3fd8b0; }
+.sfx-thrust--boost { box-shadow: 0 0 0 2px #fff4ff; }
+.sfx-thrust--boost i { background: #2ff3ff; }
+.sfx-thrust--brake { box-shadow: 0 0 0 2px #ffd23f; }
+.sfx-thrust--brake i { background: #ffd23f; }
 .sfx-charge {
   display: inline-block;
   width: 64px;
@@ -521,11 +567,12 @@ function onGameRestart() {
 @media (max-width: 640px) {
   .sfx-dock--title { width: calc(100vw - 32px); bottom: calc(60px + var(--app-safe-bottom, 0px)); }
   .sfx-side { font-size: 8px; line-height: 12px; gap: 5px; text-shadow: 1px 1px 0 #0b0616; bottom: calc(60px + var(--app-safe-bottom, 0px)); }
-  .sfx-side--touch { bottom: calc(86px + var(--app-safe-bottom, 0px)); }
+  .sfx-side--touch { bottom: calc(114px + var(--app-safe-bottom, 0px)); }
   .sfx-chip { gap: 4px; }
   .sfx-chip img { width: 16px; height: 16px; box-shadow: 0 0 0 1px var(--trim, #ffd23f); }
   .sfx-pips i { width: 4px; height: 8px; }
   .sfx-k--bombs i { width: 6px; height: 6px; }
+  .sfx-thrust { width: 48px; height: 5px; }
   .sfx-charge { width: 48px; height: 6px; }
 }
 
@@ -571,6 +618,13 @@ function onGameRestart() {
 .sfx-bar-boss {
   background: #ff2fa0;
   box-shadow: inset 0 2px 0 #ff8ae0, inset 0 -2px 0 #b01874;
+}
+.sfx-dock-boss--enraged .sfx-boss-bar {
+  box-shadow: 0 0 0 2px #ffd23f;
+}
+.sfx-dock-boss--enraged .sfx-bar-boss {
+  background: #ff3b5c;
+  animation: px-blink 0.45s steps(1) infinite;
 }
 
 /* ---- game over ----------------------------------------------------------- */

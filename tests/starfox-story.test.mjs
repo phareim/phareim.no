@@ -367,7 +367,7 @@ test('game over says who is still flying', () => {
 
 test('every wingman has their lines; personal beats only with that pilot', () => {
   for (const id of [...WINGS, ...RESERVES]) {
-    for (const ev of ['down', 'back', 'boss', 'last']) {
+    for (const ev of ['down', 'back', 'boss', 'last', 'sos', 'save', 'assist']) {
       const c = CUES[wingCue(ev, id)]
       assert.ok(c, `${id} ${ev}`)
       for (const v of c.variants) assert.ok(v.every(l => l.who === id), `${id} ${ev}: said by ${id}`)
@@ -376,7 +376,7 @@ test('every wingman has their lines; personal beats only with that pilot', () =>
   }
   assert.ok(CUES['wing:kill:heron'] && CUES['wing:cover:bison'])
   for (const k of ['dingo:trouble', 'dingo:saved', 'dingo:lost', 'cobra:flyby', 'cobra:arrive', 'cobra:hit', 'cobra:escape',
-    'cobra:duel', 'cobra:down']) assert.ok(CUES[k], k)
+    'cobra:duel', 'cobra:down', 'roll:parry', 'charge:multi', 'warp:enter', 'ace:clear', 'gate:perfect', 'boss:stagger']) assert.ok(CUES[k], k)
   // Every cue that is not tied to one pilot can play with any squad.
   const personal = k => /^(wing:\w+:|hello:|dingo:)/.test(k)
   const squads = ['otter', 'heron', 'bison', 'dingo'].map(squadFor)

@@ -8,12 +8,13 @@
  * chasers in ./setpieces.ts.
  */
 import { DMG, ENEMY_STATS, GNAT, MISSILE, POD, bulwarkShieldOpen, formationSlot, laneY, type EnemyKind, type EntryPath } from '../balance'
-import { CHARGE, bombDamage } from '../arsenal'
+import { ACE_SQUADRON, CHARGE, bombDamage, completeAceSquadron } from '../arsenal'
+import { aceFormationPoint } from '../encounters'
 import { createEnemyModel, ENEMY_INFO, type EnemyModel, type EnemyState } from '../models/enemies'
 import { P, eachLight } from '../models/core'
 import type { WingTarget } from '../wingmanAi'
 import { stepEnemy } from './behaviours'
-import { GROUND_Y, KILL_Z, SPAWN_Z, clamp, live, rand, scoreKill, type Ctx } from './ctx'
+import { GROUND_Y, KILL_Z, SPAWN_Z, addScore, clamp, live, rand, scoreKill, triggerHitStop, type Ctx } from './ctx'
 
 export interface Enemy {
   kind: EnemyKind
@@ -57,8 +58,10 @@ export interface Enemy {
   /** −1 the player, 0–2 a wing slot */
   target: number
   missiles: boolean
-  /** 0 normal, 1 Dingo's chaser, 2 the rival */
+  /** 0 normal, 1 Dingo's chaser, 2 the rival, 3 secret gold Ace Squadron */
   role: number
+  /** Gilded bonus Ace fighter (spawned by Warp Rings or a perfect Ring Gate). */
+  ace: boolean
   /** mid-field station: it slows to a crawl at holdZ for holdT s, then comes on */
   holdZ: number
   holdT: number
@@ -78,6 +81,8 @@ export interface Enemies {
   carrier(xn: number, yn: number, missiles: boolean): void
   turrets(xs: readonly number[]): void
   missile(x: number, y: number, z: number, target: number): void
+  /** Spawn a Secret Gold Ace Squadron of gilded fighters on a corkscrew pass. */
+  spawnAceSquadron(): void
   /** A laser at (x, y, z): uid hit, −1 stopped by a shield, 0 nothing. */
   laserHit(x: number, y: number, z: number, dmg: number, owner: number, skipUid: number): number
   blast(x: number, y: number, z: number, r: number, mode: 'bomb' | 'charge'): void
@@ -134,6 +139,8 @@ export function createEnemies(ctx: Ctx): Enemies {
   const chaserIds = new Set<number>()
   const kills = { player: 0, wing: 0 }
   let count = 0
+  let aceAlive = 0
+  const acePt = { x: 0, y: 0, z: 0 }
   const met = new Set<EnemyKind>()
 
   function spawn(kind: EnemyKind, x: number, y: number, z: number): Enemy | null {
@@ -169,6 +176,7 @@ export function createEnemies(ctx: Ctx): Enemies {
     e.target = -1
     e.missiles = false
     e.role = 0
+    e.ace = false
     e.bank = 0
     e.anim.open = 0
     e.anim.charge = 0
@@ -210,12 +218,21 @@ export function createEnemies(ctx: Ctx): Enemies {
   function kill(e: Enemy, owner: number, quiet = false) {
     if (!e.active) return
     const k = e.kind
+    const isAce = e.ace
     const x = e.x, y = e.y, z = e.z
     deactivate(e)
-    const size = k === 'carrier' ? 3 : k === 'rival' ? 2.5 : k === 'mite' || k === 'missile' ? 0.5 : e.radius
-    ctx.fx.explode(x, y, z, ENEMY_INFO[k].accent, size)
-    if (k === 'carrier' || k === 'rival') { ctx.shake = Math.max(ctx.shake, 1); ctx.flash = Math.max(ctx.flash, 0.5); ctx.flashColor = P.gold }
-    if (quiet) return
+    const size = k === 'carrier' ? 3 : k === 'rival' ? 2.5 : isAce ? 1.7 : k === 'mite' || k === 'missile' ? 0.5 : e.radius
+    ctx.fx.explode(x, y, z, isAce ? P.gold : ENEMY_INFO[k].accent, size)
+    if (k === 'carrier' || k === 'rival') {
+      ctx.shake = Math.max(ctx.shake, 1)
+      ctx.flash = Math.max(ctx.flash, 0.5)
+      ctx.flashColor = P.gold
+      triggerHitStop(ctx, 0.065)
+    }
+    if (quiet) {
+      if (isAce) aceAlive = Math.max(0, aceAlive - 1)
+      return
+    }
     if (k === 'splitter') {
       for (let i = 0; i < POD.mites; i++) {
         const m = spawn('mite', x + (i === 0 ? -POD.spread : POD.spread), y, z)
@@ -225,11 +242,30 @@ export function createEnemies(ctx: Ctx): Enemies {
     if (k === 'carrier') ctx.pickups.capsule(null, x, y, z)
     if (e.role === 1) ctx.sets.chaserDown()
     if (e.role === 2) ctx.sets.rivalDown()
+    if (isAce) {
+      aceAlive = Math.max(0, aceAlive - 1)
+      if (aceAlive === 0 && live(ctx)) {
+        const done = completeAceSquadron(ctx.arsenal)
+        addScore(ctx, done.score)
+        ctx.fx.shock(x, y, z, 14, 0.55)
+        ctx.flash = Math.max(ctx.flash, 0.55)
+        ctx.flashColor = P.gold
+        ctx.shake = Math.max(ctx.shake, 0.9)
+        triggerHitStop(ctx, 0.065)
+        ctx.out.toast(`ACE SQUADRON CLEARED · +${done.score}`)
+        ctx.story.cue(done.cue)
+        ctx.pickups.capsule(ctx.arsenal.laser < 3 ? 'laser' : 'overdrive', clamp(x, -ctx.laneX * 0.7, ctx.laneX * 0.7), clamp(y, 0.5, 4.5), Math.min(-38, z))
+        ctx.run.arsenalDirty()
+      }
+    }
     if (live(ctx)) {
-      scoreKill(ctx, ENEMY_STATS[k].score)
+      scoreKill(ctx, isAce ? ACE_SQUADRON.scoreEach : ENEMY_STATS[k].score)
       if (owner >= 0) kills.wing++
-      else kills.player++
-      ctx.sfx.boom(k === 'carrier' || k === 'rival')
+      else {
+        kills.player++
+        ctx.squad.onPlayerKill(x, y, z)
+      }
+      ctx.sfx.boom(k === 'carrier' || k === 'rival' || isAce)
       if (owner >= 0) ctx.squad.credit(owner)
     }
   }
@@ -273,7 +309,14 @@ export function createEnemies(ctx: Ctx): Enemies {
     if (p.visible && Math.abs(e.z) < e.radius + 0.6) {
       const dx = e.x - p.x, dy = e.y - p.y
       if (dx * dx + dy * dy < reach * reach) {
-        if (p.rolling && e.kind !== 'carrier' && e.kind !== 'rival') { kill(e, -1); return }
+        if (p.rolling && e.kind !== 'carrier' && e.kind !== 'rival') {
+          if (e.kind === 'missile') { p.deflect(e.x, e.y, e.z); kill(e, -1, true); return }
+          ctx.sfx.rollSmash()
+          ctx.shake = Math.max(ctx.shake, 0.35)
+          ctx.fx.sparks(e.x, e.y, e.z, P.cyan, 16, 12)
+          kill(e, -1)
+          return
+        }
         p.damage(e.kind === 'missile' ? DMG.missile : DMG.ram)
         if (e.kind === 'bulwark' || e.kind === 'carrier' || e.kind === 'rival') damage(e, 1, -1)
         else kill(e, -1, e.kind === 'missile')
@@ -340,6 +383,22 @@ export function createEnemies(ctx: Ctx): Enemies {
       e.vy = rand(-2, 4)
       e.vz = MISSILE.speed
       e.hp = 1
+    },
+    spawnAceSquadron() {
+      aceAlive = 0
+      const n = ACE_SQUADRON.count
+      for (let i = 0; i < n; i++) {
+        const pt = aceFormationPoint(i, n, 0, acePt)
+        const e = spawn('drone', pt.x * ctx.laneX, laneY(pt.y), pt.z)
+        if (!e) continue
+        e.ace = true
+        e.role = 3
+        e.n = i
+        e.hp = e.maxHp = ACE_SQUADRON.hp
+        e.shoots = true
+        e.fireT = rand(1.2, 2.6)
+        aceAlive++
+      }
     },
     laserHit(x, y, z, dmg, owner, skipUid) {
       for (const e of list) {
@@ -409,7 +468,30 @@ export function createEnemies(ctx: Ctx): Enemies {
         const px = e.x
         if (e.role === 1) ctx.sets.stepChaser(e, dt)
         else if (e.role === 2) ctx.sets.stepRival(e, dt)
-        else stepEnemy(ctx, e, dt, demo)
+        else if (e.role === 3) {
+          aceFormationPoint(e.n, ACE_SQUADRON.count, e.t, acePt)
+          const tx = acePt.x * ctx.laneX
+          const ty = laneY(acePt.y)
+          const k = 1 - Math.exp(-5 * dt)
+          e.x += (tx - e.x) * k
+          e.y += (ty - e.y) * k
+          e.z += (acePt.z - e.z) * k
+          e.bank = clamp(-(tx - e.x) * 0.22, -0.95, 0.95)
+          if (Math.random() < 0.35 && !ctx.reduced) ctx.fx.sparks(e.x, e.y, e.z - 0.8, P.gold, 1, 3)
+          if (live(ctx) && e.t > 1.4 && e.t < ACE_SQUADRON.duration - 1.5) {
+            e.fireT -= dt
+            if (e.fireT <= 0) {
+              e.fireT = rand(1.6, 2.8)
+              fireAimed(e.x, e.y, e.z + 1.2, 1.05)
+            }
+          }
+          if (e.t >= ACE_SQUADRON.duration) {
+            aceAlive = Math.max(0, aceAlive - 1)
+            ctx.fx.sparks(e.x, e.y, e.z, P.gold, 10, 8)
+            deactivate(e)
+            continue
+          }
+        } else stepEnemy(ctx, e, dt, demo)
         if (!e.active) continue
         e.lat = dt > 0 ? (e.x - px) / dt : 0
         const past = e.z > PAST_Z && !(e.kind === 'dasher' && e.st === 0)
@@ -426,11 +508,16 @@ export function createEnemies(ctx: Ctx): Enemies {
       for (const e of list) deactivate(e)
       targets.length = 0
       wingTargets.length = 0
+      aceAlive = 0
       met.clear()
       if (!live(ctx)) { kills.player = 0; kills.wing = 0 }
     },
     lights(add) {
-      for (const e of list) if (e.active) eachLight(e.model.lights, add)
+      for (const e of list) {
+        if (!e.active) continue
+        eachLight(e.model.lights, add)
+        if (e.ace) add(e.x, e.y, e.z, 2.2, P.gold, 0.85)
+      }
     },
     eachAim(cb) {
       for (const e of list) if (e.active && e.aimOn) cb(e.x, e.y, e.z, e.aimX, e.aimY, e.aimZ)
@@ -445,6 +532,6 @@ function blank(kind: EnemyKind, model: EnemyModel): Enemy {
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, lat: 0, t: 0, st: 0, a: 0, b: 0, c: 0, n: 0, side: 1,
     entry: 0, path: 'dropTop', sx: 0, sy: 0, ex: 0, ey: 0, delay: 0, wob: 0, wobSpeed: 2,
     fireT: 1, sinceShot: 9, shoots: true, aimOn: false, aimX: 0, aimY: 0, aimZ: 0, flashT: 0, shieldT: 0,
-    invuln: false, owner: 0, target: -1, missiles: false, role: 0, bank: 0, holdZ: -50, holdT: 0,
+    invuln: false, owner: 0, target: -1, missiles: false, role: 0, ace: false, bank: 0, holdZ: -50, holdT: 0,
   }
 }

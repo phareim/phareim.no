@@ -7,7 +7,7 @@
 import {
   CLEAR_TIME, HEAL_CLEAR, HP_MAX, WARNING_TIME, heal, sectorClearBonus, worldSpeedFor,
 } from '../balance'
-import { createArsenal, newSector, shieldUp, tickArsenal } from '../arsenal'
+import { WARP, createArsenal, newSector, shieldUp, tickArsenal } from '../arsenal'
 import { biomeOf, sectorIndex } from '../ids'
 import { bossDownCues, callsignFrom, sectorFor, sectorVars, squadFor, survivorsText } from '../story'
 import { readStoredPlayer } from '~/composables/useLeaderboard'
@@ -42,7 +42,10 @@ const ENDING_CLEAR_MAX = 26
 
 export function createRun(ctx: Ctx, sound: SoundLike): Run {
   const tick = { shieldDown: false, overdriveEnd: false, wingOdEnd: false }
-  const hud: ArsenalHud = { laser: 0, bombs: 0, charge: 0, shield: 0, overdrive: 0, wingOd: 0 }
+  const hud: ArsenalHud = {
+    laser: 0, bombs: 0, charge: 0, shield: 0, overdrive: 0, wingOd: 0,
+    thrust: 1, thrustMode: 'cruise', mult: 1, streak: 0, slipstream: 0,
+  }
   let dirty = true
   let lastKm = 0
   let warped = false
@@ -85,7 +88,16 @@ export function createRun(ctx: Ctx, sound: SoundLike): Run {
     const shield = shieldUp(a) ? Math.ceil(a.shieldT) : 0
     const od = Math.ceil(a.overdriveT)
     const wod = Math.ceil(a.wingOdT)
-    if (!dirty && hud.laser === a.laser && hud.bombs === a.bombs && hud.charge === charge && hud.shield === shield && hud.overdrive === od && hud.wingOd === wod) return
+    const thrust = Math.round(a.thrust * 16) / 16
+    const thrustMode = a.thrustMode
+    const mult = ctx.mult
+    const streak = Math.round(Math.min(1, ctx.streakT / 3) * 12) / 12
+    const slipstream = Math.ceil(a.slipstreamT)
+    if (
+      !dirty && hud.laser === a.laser && hud.bombs === a.bombs && hud.charge === charge && hud.shield === shield
+      && hud.overdrive === od && hud.wingOd === wod && hud.thrust === thrust && hud.thrustMode === thrustMode
+      && hud.mult === mult && hud.streak === streak && hud.slipstream === slipstream
+    ) return
     dirty = false
     hud.laser = a.laser
     hud.bombs = a.bombs
@@ -93,6 +105,11 @@ export function createRun(ctx: Ctx, sound: SoundLike): Run {
     hud.shield = shield
     hud.overdrive = od
     hud.wingOd = wod
+    hud.thrust = thrust
+    hud.thrustMode = thrustMode
+    hud.mult = mult
+    hud.streak = streak
+    hud.slipstream = slipstream
     ctx.out.arsenal(hud)
   }
 
@@ -117,6 +134,10 @@ export function createRun(ctx: Ctx, sound: SoundLike): Run {
       ctx.invulnUntil = ctx.now + 1.5
       ctx.shake = 0
       ctx.flash = 0
+      ctx.hitStop = 0
+      ctx.thrustMode = 'cruise'
+      ctx.thrustSpeedMul = 1
+      ctx.thrustFov = 0
       deathEmitted = false
       summary = null
       const cs = callsignFrom(readStoredPlayer()?.name)
@@ -156,6 +177,7 @@ export function createRun(ctx: Ctx, sound: SoundLike): Run {
       summary = {
         sector: ctx.sector, index: sectorIndex(ctx.sector), loop: def.loop, name: def.echo ? `${def.echo} · ${def.name}` : def.name,
         survivors: survivorsText(ctx.squadIds, alive), score: ctx.score,
+        deflects: ctx.arsenal.deflects, warps: ctx.arsenal.warps, aces: ctx.arsenal.acesCleared,
       }
       deathAt = ctx.now + 0.9
       deathEmitted = false
@@ -163,10 +185,14 @@ export function createRun(ctx: Ctx, sound: SoundLike): Run {
     update(dt) {
       const demo = !ctx.started
       const warpBoost = ctx.env.warp * 70
+      const slipMul = ctx.arsenal.slipstreamT > 0 ? WARP.slipstreamSpeedMul : 1
       if (ctx.over) ctx.worldSpeed += (14 - ctx.worldSpeed) * Math.min(1, dt * 2)
       else if (demo) ctx.worldSpeed += (26 - ctx.worldSpeed) * Math.min(1, dt * 2)
-      else if (ctx.phase === 'boss') ctx.worldSpeed += (16 * ctx.boss.speedMul - ctx.worldSpeed) * Math.min(1, dt * 2)
-      else ctx.worldSpeed = worldSpeedFor(ctx.elapsed, ctx.sector) + warpBoost
+      else if (ctx.phase === 'boss') ctx.worldSpeed += (16 * ctx.boss.speedMul * (ctx.thrustMode === 'boost' ? 1.25 : ctx.thrustMode === 'brake' ? 0.78 : 1) - ctx.worldSpeed) * Math.min(1, dt * 4)
+      else {
+        const wantSpeed = Math.min(132, worldSpeedFor(ctx.elapsed, ctx.sector) * ctx.thrustSpeedMul * slipMul + warpBoost)
+        ctx.worldSpeed += (wantSpeed - ctx.worldSpeed) * Math.min(1, dt * 7)
+      }
       if (ctx.over && !deathEmitted && ctx.now >= deathAt && summary) {
         deathEmitted = true
         ctx.out.death(summary)

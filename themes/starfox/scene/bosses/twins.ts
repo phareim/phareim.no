@@ -26,6 +26,7 @@ export function createTwinsBrain(ctx: Ctx): BossBrain {
   const v = new THREE.Vector3()
   const aim = { x: 0, y: 0, z: 0 }
   const q = { x: 0, y: 0, r: 0 }
+  const q2 = { x: 0, y: 0, r: 0 }
   const alive: [boolean, boolean] = [true, true]
   let litT = 0
   let lit: 0 | 1 = 0
@@ -202,7 +203,15 @@ export function createTwinsBrain(ctx: Ctx): BossBrain {
       }
     },
     hud(rt, h) {
-      if (!warn || !alive[0] || !alive[1]) return
+      if (!alive[0] || !alive[1]) return
+      // Energy tether connecting the twin ships; pulses hot gold right before a swap.
+      const p0 = shipPos(rt, 0)
+      const p0x = p0.x, p0y = p0.y, p0z = p0.z
+      const p1 = shipPos(rt, 1)
+      if (h.project(p0x, p0y, p0z, 2 * rt.k, q) && h.project(p1.x, p1.y, p1.z, 2 * rt.k, q2)) {
+        h.dotted(q.x, q.y, q2.x, q2.y, warn ? (h.pulse ? P.gold : P.white) : COLORS[lit]!)
+      }
+      if (!warn) return
       // before the swap: bracket the twin that lights up next
       const next = 1 - lit
       const p = shipPos(rt, next)

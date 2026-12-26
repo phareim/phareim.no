@@ -5,10 +5,13 @@ import {
   CAPSULE_TYPES, CAPSULES, LASER_MAX, laserName, MAXED_SCORE,
   SHIELD, OVERDRIVE, WING_OD, BOMB, bombFuse, inBlast, bombDamage,
   CHARGE, chargeLevel, chargeReady, pickChargeTarget, RINGS,
+  ROLL_DEFLECT, rollDeflect, CHARGE_SPLASH, chargeSplashBonus,
+  THRUST, stepThrust, WARP, enterWarpRing, ACE_SQUADRON, completeAceSquadron,
+  RING_GATE_BONUS, completeRingGate, WING_ASSIST, assistEffectFor, applyWingAssist,
   createArsenal, newSector, applyCapsule, collectRing, shieldAbsorb, shieldUp, laserHit, useBomb,
   tickArsenal, fireRateMul, laserPierce, wingFireMul, DROP, capsuleWeights, pickCapsule,
 } from '../themes/starfox/arsenal.ts'
-import { ENEMY_STATS, HP_MAX, HEAL_RING } from '../themes/starfox/balance.ts'
+import { ENEMY_STATS, HP_MAX, HEAL_RING, SQUAD, RESERVES } from '../themes/starfox/balance.ts'
 
 const ctx = (o = {}) => ({ hp: HP_MAX, bombs: 3, laser: 1, wingDown: false, shieldOn: false, ...o })
 
@@ -241,5 +244,117 @@ describe('Star Fox wing capsule with a squad (2026-09-25)', () => {
   it('bombs hurt MEGA COBRA like a boss part, not an ordinary enemy', () => {
     assert.equal(bombDamage('rival'), BOMB.partDamage)
     assert.ok(bombDamage('rival') < ENEMY_STATS.rival.hp)
+  })
+})
+
+describe('Star Fox barrel-roll deflection, boost/brake, warp rings and assists', () => {
+  it('awards crisp deflection counter bonuses and distinguishes snap parries', () => {
+    const s = createArsenal()
+    s.thrust = 0.2
+    const parry = rollDeflect(0.08, s)
+    assert.equal(parry.perfect, true)
+    assert.equal(parry.score, ROLL_DEFLECT.perfectScore)
+    assert.equal(parry.cue, 'roll:parry')
+    assert.ok(parry.counterDmg >= 3 && parry.counterPierce >= 1)
+    assert.ok(parry.chargeBoost > 0)
+    assert.ok(s.thrust > 0.5, 'snap parry refills thruster gauge')
+    assert.equal(s.deflects, 1)
+
+    const late = rollDeflect(ROLL_DEFLECT.perfectWindow + 0.15, s)
+    assert.equal(late.perfect, false)
+    assert.equal(late.score, ROLL_DEFLECT.score)
+    assert.equal(late.cue, null)
+    assert.equal(late.chargeBoost, 0)
+    assert.equal(s.deflects, 2)
+  })
+
+  it('pays a splash bonus when a charge orb kills multiple targets', () => {
+    assert.equal(chargeSplashBonus(0).bonus, 0)
+    assert.equal(chargeSplashBonus(1).bonus, 0)
+    const multi = chargeSplashBonus(3)
+    assert.equal(multi.bonus, 3 * CHARGE_SPLASH.bonusPerKill)
+    assert.equal(multi.cue, 'charge:multi')
+  })
+
+  it('steps boost and brake on a shared thruster gauge with hysteresis and recharge', () => {
+    const s = createArsenal()
+    const out = { mode: 'cruise', speedMul: 1, steerMul: 1, fovDelta: 0, started: false }
+    assert.equal(stepThrust(s, 'boost', 0.1, out), out)
+    assert.equal(out.mode, 'boost')
+    assert.equal(out.started, true)
+    assert.equal(out.speedMul, THRUST.boostMul)
+    assert.ok(out.fovDelta > 0 && out.steerMul > 1)
+    assert.ok(s.thrust < 1)
+
+    // Holding boost continues cleanly until empty, then drops to cruise
+    while (s.thrust > 0) stepThrust(s, 'boost', 0.1, out)
+    assert.equal(s.thrust, 0)
+    stepThrust(s, 'boost', 0.05, out)
+    assert.equal(out.mode, 'cruise')
+
+    // Recharges after rechargeDelay; won't restart below minToStart
+    stepThrust(s, 'cruise', THRUST.rechargeDelay, out)
+    stepThrust(s, 'cruise', 0.2, out)
+    assert.ok(s.thrust > 0 && s.thrust < THRUST.minToStart)
+    assert.equal(stepThrust(s, 'brake', 0.05, out).mode, 'cruise')
+
+    // Full recharge + brake mode
+    stepThrust(s, 'cruise', 5, out)
+    assert.equal(s.thrust, 1)
+    stepThrust(s, 'brake', 0.1, out)
+    assert.equal(out.mode, 'brake')
+    assert.equal(out.speedMul, THRUST.brakeMul)
+    assert.ok(out.fovDelta < 0 && out.steerMul < 1)
+
+    // Slipstream doubles thruster recharge rate
+    const normal = createArsenal()
+    const slip = createArsenal()
+    normal.thrust = slip.thrust = 0.2
+    slip.slipstreamT = 5
+    stepThrust(normal, 'cruise', 1)
+    stepThrust(slip, 'cruise', 1)
+    assert.ok(slip.thrust > normal.thrust)
+  })
+
+  it('rewards warp rings, slipstream decay, ace squadrons and perfect ring gates', () => {
+    const s = createArsenal()
+    s.thrust = 0.1
+    const w = enterWarpRing(s, false)
+    assert.equal(w.score, WARP.score)
+    assert.equal(w.cue, 'warp:enter')
+    assert.equal(s.warps, 1)
+    assert.equal(s.thrust, 1)
+    assert.equal(s.slipstreamT, WARP.slipstreamTime)
+    assert.ok(enterWarpRing(s, true).score > w.score, 'boosting through a warp ring pays more')
+    tickArsenal(s, WARP.slipstreamTime + 1)
+    assert.equal(s.slipstreamT, 0)
+
+    const ace = completeAceSquadron(s)
+    assert.equal(ace.score, ACE_SQUADRON.clearBonus)
+    assert.equal(ace.cue, 'ace:clear')
+    assert.equal(s.acesCleared, 1)
+
+    s.thrust = 0.2
+    const gate = completeRingGate(s)
+    assert.equal(gate.score, RING_GATE_BONUS.score)
+    assert.equal(gate.heal, RING_GATE_BONUS.heal)
+    assert.equal(gate.cue, 'gate:perfect')
+    assert.equal(s.thrust, 1)
+  })
+
+  it('gives every wingman (including reserves) a distinct tactical assist payoff', () => {
+    const effects = new Set()
+    for (const id of [...SQUAD, ...RESERVES]) {
+      const s = createArsenal()
+      s.thrust = 0.2
+      const eff = assistEffectFor(id)
+      effects.add(eff)
+      const r = applyWingAssist(s, id)
+      assert.equal(r.effect, eff)
+      assert.ok(r.label.length > 0)
+      assert.ok(r.score > 0 || r.shieldAdd > 0 || r.thrustAdd > 0 || r.wingOdAdd > 0 || r.chargeFill || r.railgunShots > 0, id)
+    }
+    assert.equal(effects.size, 5, 'all five pilots have distinct assists')
+    assert.ok(WING_ASSIST.dingoBonusScore >= 1000 && WING_ASSIST.dingoWingOd > 0)
   })
 })

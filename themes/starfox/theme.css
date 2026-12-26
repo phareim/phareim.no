@@ -23,12 +23,12 @@
 }
 
 .starfox-page {
-  min-height: 100vh;
+  height: var(--app-height, 100dvh);
   background: var(--sfx-bg);
   color: var(--sfx-text);
   font-family: var(--sfx-font);
   position: relative;
-  overflow-x: hidden;
+  overflow: hidden;
 
   /* The contract. All ten are read somewhere; add more only when a
      second theme needs the same token. */

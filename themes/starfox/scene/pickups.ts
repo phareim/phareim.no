@@ -5,32 +5,39 @@
  * easy line, heal more, and three in one sector pay ALL GOLD.
  */
 import { HP_MAX, heal, laneY } from '../balance'
-import { CAPSULES, applyCapsule, collectRing, pickCapsule, shieldUp, type CapsuleType } from '../arsenal'
+import {
+  CAPSULES, applyCapsule, collectRing, completeRingGate, enterWarpRing, pickCapsule, shieldUp, type CapsuleType,
+} from '../arsenal'
 import { CAPSULE_IDS, createCapsule, createRing, CAPSULE_INFO, type CapsuleModel, type RingModel } from '../models/capsules'
 import { P, eachLight } from '../models/core'
-import { SPAWN_Z, addScore, live, rand, type Ctx } from './ctx'
+import { SPAWN_Z, addScore, clamp, live, rand, triggerHitStop, type Ctx } from './ctx'
 
 export interface Pickups {
   /** A capsule at world (x, y, z); `type` null picks one by need. */
   capsule(type: CapsuleType | null, x: number, y: number, z?: number): void
   /** A ring at normalised (xn, yn). */
   ring(xn: number, yn: number, gold: boolean, z?: number): void
+  /** Hidden prismatic warp ring at normalised (xn, yn). */
+  warpRing(xn: number, yn: number, z?: number): void
   ringGate(xs: readonly number[], ys: readonly number[], spacing: number): void
   update(dt: number): void
   clear(): void
   lights(add: (x: number, y: number, z: number, r: number, color: string, a: number) => void): void
   /** Visible capsules, for the HUD letter badge. */
   eachCapsule(cb: (x: number, y: number, z: number, type: CapsuleType, model: CapsuleModel) => void): void
+  /** Visible warp rings, for the HUD WARP marker. */
+  eachWarpRing(cb: (x: number, y: number, z: number) => void): void
   readonly count: number
 }
 
 const CAPSULE_SLOTS = 4
 const SILVER = 12
 const GOLD = 3
+const WARP_SLOTS = 2
 const PICK_R = 2.4
 
 interface CapSlot { models: Record<CapsuleType, CapsuleModel>; active: boolean; type: CapsuleType; x: number; y: number; z: number }
-interface RingSlot { m: RingModel; gold: boolean; active: boolean; x: number; y: number; z: number; flash: number }
+interface RingSlot { m: RingModel; kind: 'silver' | 'gold' | 'warp'; active: boolean; x: number; y: number; z: number; flash: number; gateId: number }
 
 export function createPickups(ctx: Ctx): Pickups {
   const caps: CapSlot[] = []
@@ -45,14 +52,19 @@ export function createPickups(ctx: Ctx): Pickups {
     caps.push({ models, active: false, type: 'laser', x: 0, y: 0, z: 0 })
   }
   const rings: RingSlot[] = []
-  for (let i = 0; i < SILVER + GOLD; i++) {
-    const gold = i >= SILVER
-    const m = createRing(gold ? 'gold' : 'silver')
+  for (let i = 0; i < SILVER + GOLD + WARP_SLOTS; i++) {
+    const kind = i < SILVER ? 'silver' : i < SILVER + GOLD ? 'gold' : 'warp'
+    const m = createRing(kind)
     m.root.visible = false
     ctx.scene.add(m.root)
-    rings.push({ m, gold, active: false, x: 0, y: 0, z: 0, flash: 0 })
+    rings.push({ m, kind, active: false, x: 0, y: 0, z: 0, flash: 0, gateId: 0 })
   }
   let count = 0
+  let nextGateId = 1
+  let gateIdActive = 0
+  let gateTotal = 0
+  let gateHit = 0
+  let gateBroken = false
 
   function need(): CapsuleType {
     let down = 0
@@ -84,36 +96,90 @@ export function createPickups(ctx: Ctx): Pickups {
 
   function takeRing(r: RingSlot) {
     r.flash = 1
-    ctx.fx.sparks(r.x, r.y, r.z, r.gold ? P.gold : P.lavender, 26, 12)
-    ctx.flash = Math.max(ctx.flash, r.gold ? 0.45 : 0.3)
-    ctx.flashColor = r.gold ? P.gold : P.pink
+    if (r.kind === 'warp') {
+      ctx.fx.sparks(r.x, r.y, r.z, P.cyan, 34, 15)
+      ctx.fx.sparks(r.x, r.y, r.z, P.hot, 24, 13)
+      ctx.fx.wave(r.x, r.y, -12, P.cyan, 1.8)
+      ctx.flash = Math.max(ctx.flash, 0.65)
+      ctx.flashColor = P.cyan
+      ctx.shake = Math.max(ctx.shake, 0.5)
+      triggerHitStop(ctx, 0.045)
+      if (!live(ctx)) return
+      const res = enterWarpRing(ctx.arsenal, ctx.thrustMode === 'boost')
+      addScore(ctx, res.score)
+      if (ctx.hp < HP_MAX) {
+        ctx.hp = heal(ctx.hp, res.heal)
+        ctx.out.health(ctx.hp, HP_MAX)
+      }
+      ctx.env.slipstreamPulse()
+      ctx.enemies.spawnAceSquadron()
+      ctx.story.cue(res.cue)
+      ctx.out.toast(`SLIPSTREAM WARP · +${res.score}`)
+      ctx.sfx.warp()
+      ctx.run.arsenalDirty()
+      return
+    }
+    const gold = r.kind === 'gold'
+    ctx.fx.sparks(r.x, r.y, r.z, gold ? P.gold : P.lavender, 26, 12)
+    ctx.flash = Math.max(ctx.flash, gold ? 0.45 : 0.3)
+    ctx.flashColor = gold ? P.gold : P.pink
     if (!live(ctx)) return
-    const res = collectRing(ctx.arsenal, r.gold ? 'gold' : 'silver')
-    addScore(ctx, res.score * (r.gold ? 1 : ctx.mult))
+    const res = collectRing(ctx.arsenal, gold ? 'gold' : 'silver')
+    const boostBonus = gold && ctx.thrustMode === 'boost' ? 1.5 : 1
+    addScore(ctx, Math.round(res.score * (gold ? boostBonus : ctx.mult)))
     if (ctx.hp < HP_MAX) {
       ctx.hp = heal(ctx.hp, res.heal)
       ctx.out.health(ctx.hp, HP_MAX)
     }
     if (res.cue) ctx.story.cue(res.cue)
-    if (r.gold) {
+    if (gold) {
       ctx.out.toast(res.cue === 'gold:all' ? 'ALL GOLD · +3000' : `GOLD RING ${ctx.arsenal.gold}/3`)
+      if (res.cue === 'gold:all') {
+        const anyDown = ctx.squad.members.some(m => !m.alive)
+        ctx.pickups.capsule(anyDown ? 'wing' : 'overdrive', clamp(ctx.player.x, -ctx.laneX * 0.6, ctx.laneX * 0.6), clamp(ctx.player.y, 0.5, 4.5), -95)
+      }
       ctx.run.arsenalDirty()
+    } else if (r.gateId !== 0 && r.gateId === gateIdActive && !gateBroken) {
+      gateHit++
+      if (gateHit >= gateTotal) {
+        gateIdActive = 0
+        const bonus = completeRingGate(ctx.arsenal)
+        addScore(ctx, bonus.score)
+        if (ctx.hp < HP_MAX) {
+          ctx.hp = heal(ctx.hp, bonus.heal)
+          ctx.out.health(ctx.hp, HP_MAX)
+        }
+        ctx.out.toast(`PERFECT GATE · +${bonus.score}`)
+        ctx.story.cue(bonus.cue)
+        ctx.enemies.spawnAceSquadron()
+        ctx.sfx.warp()
+        ctx.run.arsenalDirty()
+      }
     }
     ctx.sfx.ring()
   }
 
-  function ring(xn: number, yn: number, gold: boolean, z = SPAWN_Z - rand(0, 20)) {
+  function spawnRing(kind: 'silver' | 'gold' | 'warp', xn: number, yn: number, z = SPAWN_Z - rand(0, 20), gateId = 0) {
     let r: RingSlot | null = null
-    for (const v of rings) if (v.gold === gold && !v.active) { r = v; break }
+    for (const v of rings) if (v.kind === kind && !v.active) { r = v; break }
     if (!r) return
     r.active = true
     r.x = xn * ctx.laneX
     r.y = laneY(yn)
     r.z = z
     r.flash = 0
+    r.gateId = gateId
     r.m.root.visible = true
     r.m.root.scale.setScalar(1)
     r.m.root.position.set(r.x, r.y, r.z)
+  }
+
+  function ring(xn: number, yn: number, gold: boolean, z = SPAWN_Z - rand(0, 20)) {
+    spawnRing(gold ? 'gold' : 'silver', xn, yn, z, 0)
+  }
+
+  function warpRing(xn: number, yn: number, z = SPAWN_Z - rand(0, 20)) {
+    spawnRing('warp', xn, yn, z, 0)
   }
 
   return {
@@ -131,8 +197,13 @@ export function createPickups(ctx: Ctx): Pickups {
       count++
     },
     ring,
+    warpRing,
     ringGate(xs, ys, spacing) {
-      for (let i = 0; i < xs.length; i++) ring(xs[i]!, ys[i]!, false, SPAWN_Z - i * spacing)
+      gateIdActive = nextGateId++
+      gateTotal = xs.length
+      gateHit = 0
+      gateBroken = false
+      for (let i = 0; i < xs.length; i++) spawnRing('silver', xs[i]!, ys[i]!, SPAWN_Z - i * spacing, gateIdActive)
     },
     update(dt) {
       const ws = ctx.worldSpeed
@@ -161,9 +232,11 @@ export function createPickups(ctx: Ctx): Pickups {
           r.flash = Math.max(0, r.flash - dt * 2.5)
           r.m.root.scale.setScalar(1 + r.flash * 0.9)
         }
+        const pickR = r.kind === 'warp' ? 2.75 : 2.2
         if (pz < 0 && r.z >= 0 && r.flash <= 0 && p.visible && !ctx.over) {
           const dx = p.x - r.x, dy = p.y - r.y
-          if (dx * dx + dy * dy < 2.2 * 2.2) takeRing(r)
+          if (dx * dx + dy * dy < pickR * pickR) takeRing(r)
+          else if (r.gateId !== 0 && r.gateId === gateIdActive) gateBroken = true
         }
         if (r.z > 3 && r.flash <= 0) { r.active = false; r.m.root.visible = false }
       }
@@ -171,6 +244,7 @@ export function createPickups(ctx: Ctx): Pickups {
     clear() {
       for (const c of caps) { c.active = false; c.models[c.type].root.visible = false }
       count = 0
+      gateIdActive = 0
       for (const r of rings) { r.active = false; r.m.root.visible = false }
     },
     lights(add) {
@@ -179,6 +253,9 @@ export function createPickups(ctx: Ctx): Pickups {
     },
     eachCapsule(cb) {
       for (const c of caps) if (c.active) cb(c.x, c.y, c.z, c.type, c.models[c.type])
+    },
+    eachWarpRing(cb) {
+      for (const r of rings) if (r.active && r.kind === 'warp' && r.flash <= 0) cb(r.x, r.y, r.z)
     },
   }
 }

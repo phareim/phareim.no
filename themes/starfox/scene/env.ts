@@ -15,6 +15,8 @@ export interface Env {
   setBiome(id: BiomeId): void
   /** Start the warp; the biome should change about 1 s later (its peak). */
   warpIn(): void
+  /** Short prismatic slipstream surge when entering a hidden Warp Ring. */
+  slipstreamPulse(): void
   update(dt: number): void
   resize(): void
   lights(add: (x: number, y: number, z: number, r: number, color: string, a: number) => void): void
@@ -22,10 +24,20 @@ export interface Env {
 
 const RIDGES = 44
 const STREAKS = 56
+const AMBIENT_PTS = 96
 const WARP_RISE = 1.0
 const WARP_HOLD = 0.25
 const WARP_FALL = 0.8
 const OFFSET_WRAP = 4096
+
+/** Per-biome lighting & ambient particle mood (all in QUANT_PALETTE). */
+const BIOME_MOOD: Record<BiomeId, { hemiSky: number; hemiGnd: number; key: number; fill: number; pA: string; pB: string; vy: number; vzMul: number }> = {
+  coast: { hemiSky: 0x9a7bff, hemiGnd: 0x0b0616, key: 0xff2fa0, fill: 0x2ff3ff, pA: '#6fd2d6', pB: '#ffd23f', vy: 0.4, vzMul: 0.55 },
+  woods: { hemiSky: 0x5fd6b8, hemiGnd: 0x0f3445, key: 0x3fd8b0, fill: 0xcfc6ff, pA: '#5fd6b8', pB: '#b6ff4a', vy: 1.4, vzMul: 0.45 },
+  ember: { hemiSky: 0xff8a3d, hemiGnd: 0x1c1030, key: 0xff8a3d, fill: 0xffd23f, pA: '#ff8a3d', pB: '#ffd23f', vy: 3.4, vzMul: 0.6 },
+  lake: { hemiSky: 0x6fd2d6, hemiGnd: 0x1a2f78, key: 0x2ff3ff, fill: 0xcfc6ff, pA: '#2ff3ff', pB: '#fff4ff', vy: -0.6, vzMul: 0.5 },
+  space: { hemiSky: 0xcfc6ff, hemiGnd: 0x140b26, key: 0x9a4ff0, fill: 0x2ff3ff, pA: '#fff4ff', pB: '#cfc6ff', vy: 0, vzMul: 1.35 },
+}
 
 /** The attract camera looks up a little on phones, so the ship sits low under the title. */
 const ATTRACT_LOOK_UP_PORTRAIT = 1.6
@@ -34,7 +46,8 @@ export function createEnv(ctx: Ctx): Env {
   const { scene, camera } = ctx
   scene.background = new THREE.Color('#0b0616')
   scene.fog = new THREE.Fog('#6a2a7c', 60, 340)
-  scene.add(new THREE.HemisphereLight(0x9a7bff, 0x0b0616, 1.0))
+  const hemi = new THREE.HemisphereLight(0x9a7bff, 0x0b0616, 1.0)
+  scene.add(hemi)
   const key = new THREE.DirectionalLight(0xff2fa0, 1.4)
   key.position.set(-6, 10, -20)
   scene.add(key)
@@ -110,12 +123,37 @@ export function createEnv(ctx: Ctx): Env {
     sz[i] = rand(-170, 8)
   }
 
+  // ---- ambient biome particles (sea spray, forest spores, volcanic embers, lake motes, star-dust)
+  const aGeo = new THREE.BufferGeometry()
+  const aPos = new Float32Array(AMBIENT_PTS * 3)
+  const aCol = new Float32Array(AMBIENT_PTS * 3)
+  const aPhase = new Float32Array(AMBIENT_PTS)
+  for (let i = 0; i < AMBIENT_PTS; i++) {
+    aPos[i * 3] = rand(-22, 22)
+    aPos[i * 3 + 1] = rand(-4, 12)
+    aPos[i * 3 + 2] = rand(-150, 6)
+    aPhase[i] = rand(0, Math.PI * 2)
+  }
+  aGeo.setAttribute('position', new THREE.BufferAttribute(aPos, 3))
+  aGeo.setAttribute('color', new THREE.BufferAttribute(aCol, 3))
+  const ambPts = new THREE.Points(aGeo, new THREE.PointsMaterial({
+    size: 2, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.75,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  }))
+  ambPts.frustumCulled = false
+  scene.add(ambPts)
+  const cA = new THREE.Color()
+  const cB = new THREE.Color()
+
   const d = new THREE.Object3D()
   const tv = new THREE.Vector3()
   const look = new THREE.Vector3()
   let biome: BiomeId = 'coast'
   let warpT = -1
   let warp = 0
+  let slipPulse = 0
+  let fovKick = 0
+  let camZOff = 0
   let offset = 0
   let pulseT = 0
   let fovBase = 62
@@ -137,12 +175,45 @@ export function createEnv(ctx: Ctx): Env {
   function setBiome(id: BiomeId) {
     biome = id
     const b = BIOMES[id]
+    const mood = BIOME_MOOD[id]
     paintBiome(groundMat, id, skyMat)
     ;(scene.fog as THREE.Fog).color.set(b.fog)
     ridgeMat.color.set(b.ridge)
     ridges.visible = b.ridges
     sun.visible = b.sun
     ground.visible = b.mode !== 5
+    hemi.color.setHex(mood.hemiSky)
+    hemi.groundColor.setHex(mood.hemiGnd)
+    key.color.setHex(mood.key)
+    fill.color.setHex(mood.fill)
+    cA.set(mood.pA)
+    cB.set(mood.pB)
+    for (let i = 0; i < AMBIENT_PTS; i++) {
+      const c = i % 3 === 0 ? cB : cA
+      aCol[i * 3] = c.r
+      aCol[i * 3 + 1] = c.g
+      aCol[i * 3 + 2] = c.b
+    }
+    aGeo.attributes.color!.needsUpdate = true
+  }
+
+  function updateAmbient(dt: number) {
+    const mood = BIOME_MOOD[biome]
+    const motion = ctx.reduced ? 0.25 : 1
+    const vz = ctx.worldSpeed * mood.vzMul * motion
+    const t = pulseT
+    for (let i = 0; i < AMBIENT_PTS; i++) {
+      const j = i * 3
+      aPos[j]! += Math.sin(t * 1.3 + aPhase[i]!) * 0.9 * dt * motion
+      aPos[j + 1]! += mood.vy * dt * motion
+      aPos[j + 2]! += vz * dt
+      if (aPos[j + 2]! > 8 || aPos[j + 1]! > 15 || aPos[j + 1]! < -5) {
+        aPos[j] = rand(-22, 22)
+        aPos[j + 1] = mood.vy > 1 ? rand(-4.5, 2) : rand(-3, 12)
+        aPos[j + 2] = rand(-155, -70)
+      }
+    }
+    aGeo.attributes.position!.needsUpdate = true
   }
 
   function updateRidges(dt: number) {
@@ -178,11 +249,22 @@ export function createEnv(ctx: Ctx): Env {
       else warp = Math.max(0, 1 - (warpT - WARP_RISE - WARP_HOLD) / WARP_FALL)
       if (warpT > WARP_RISE + WARP_HOLD + WARP_FALL) { warpT = -1; warp = 0 }
     }
-    streaks.visible = warp > 0.02
+    if (slipPulse > 0) slipPulse = Math.max(0, slipPulse - dt * 1.5)
+    const boostAmt = ctx.thrustMode === 'boost' ? 0.72 : 0
+    const slipAmt = ctx.arsenal.slipstreamT > 0 ? Math.max(0.45, slipPulse) : slipPulse
+    const chaseAmt = ctx.boss.active && ctx.boss.speedMul > 1.05 ? 0.5 : 0
+    const streakAmt = Math.max(warp, boostAmt, slipAmt, chaseAmt)
+    streaks.visible = streakAmt > 0.02 && !ctx.reduced
     if (streaks.visible) {
-      const len = 2 + 30 * warp
+      streakMat.color.set(
+        slipAmt > warp && slipAmt >= boostAmt ? (Math.floor(pulseT * 10) % 2 ? '#ff8ae0' : '#2ff3ff')
+          : boostAmt > warp ? '#2ff3ff'
+            : '#cfc6ff',
+      )
+      const len = 1.6 + 28 * streakAmt
+      const spd = ctx.worldSpeed * (1.6 + streakAmt * 0.8) + 230 * streakAmt
       for (let i = 0; i < STREAKS; i++) {
-        sz[i]! += (ctx.worldSpeed * 2 + 260 * warp) * dt
+        sz[i]! += spd * dt
         if (sz[i]! > 12) sz[i]! -= 180
         d.position.set(sx[i]!, sy[i]!, sz[i]!)
         d.scale.set(1, 1, len)
@@ -192,9 +274,13 @@ export function createEnv(ctx: Ctx): Env {
       }
       streaks.instanceMatrix.needsUpdate = true
     }
-    // FOV kick: eased, smaller with reduced motion.
-    const kick = warp * warp * (3 - 2 * warp) * (ctx.reduced ? 6 : 24)
-    const fov = fovBase + kick
+    // Smooth FOV blending: sector warp + boost/brake + slipstream + Crown chase.
+    const warpKick = warp * warp * (3 - 2 * warp) * (ctx.reduced ? 6 : 24)
+    const slipKick = (ctx.arsenal.slipstreamT > 0 ? 4.5 : 0) + slipPulse * 9
+    const chaseKick = chaseAmt > 0 ? 5 : 0
+    const targetKick = warpKick + (ctx.thrustFov + slipKick + chaseKick) * (ctx.reduced ? 0.25 : 1)
+    fovKick += (targetKick - fovKick) * Math.min(1, dt * 8)
+    const fov = fovBase + fovKick
     if (Math.abs(fov - fovSet) > 0.01) {
       camera.fov = fov
       fovSet = fov
@@ -213,10 +299,12 @@ export function createEnv(ctx: Ctx): Env {
     const fx = portrait ? 0.35 : 0.5
     const k = 1 - Math.exp(-4.5 * dt)
     const t = ctx.now
+    const wantZ = ctx.thrustMode === 'boost' ? 1.5 : ctx.thrustMode === 'brake' ? -1.1 : 0
+    camZOff += (wantZ * (ctx.reduced ? 0.25 : 1) - camZOff) * Math.min(1, dt * 6)
     tv.set(
       p.x * fx + Math.sin(t * 1.3) * 0.15,
       (portrait ? 7 : 3.8) + p.y * 0.28 * fx + Math.sin(t * 1.7) * 0.12,
-      portrait ? 18 : 11.5,
+      (portrait ? 18 : 11.5) + camZOff,
     )
     camera.position.lerp(tv, k)
     if (ctx.shake > 0) {
@@ -238,15 +326,17 @@ export function createEnv(ctx: Ctx): Env {
     get warp() { return warp },
     setBiome,
     warpIn() { warpT = 0 },
+    slipstreamPulse() { slipPulse = 1 },
     update(dt) {
       pulseT += dt
       const beat = Math.pow(Math.max(0, Math.sin(pulseT * 2.4)), 6)
       const u = groundMat.uniforms
-      u.uPulse!.value = 0.25 + beat
+      u.uPulse!.value = 0.25 + beat + (ctx.arsenal.slipstreamT > 0 ? 0.45 : 0)
       offset = (offset + ctx.worldSpeed * dt) % OFFSET_WRAP
       u.uOffset!.value = offset
       tickBiome(groundMat, skyMat, pulseT)
       updateRidges(dt)
+      updateAmbient(dt)
       updateWarp(dt)
       updateCamera(dt)
     },

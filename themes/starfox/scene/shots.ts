@@ -6,14 +6,16 @@
  */
 import * as THREE from 'three'
 import { DMG, boltSpeedBonus, steerHoming } from '../balance'
-import { BOMB, CHARGE, bombFuse } from '../arsenal'
+import { BOMB, CHARGE, bombFuse, chargeSplashBonus } from '../arsenal'
 import { createBombShell, createChargeOrb, type BombShell, type ChargeOrb } from '../models/fx'
 import { P, eachLight } from '../models/core'
-import { SPAWN_Z, addScore, live, type Ctx } from './ctx'
+import { SPAWN_Z, addScore, live, triggerHitStop, type Ctx } from './ctx'
 
 export interface Shots {
   /** `owner` −1 player, 0–2 wing slot. `pierce` extra targets (overdrive). */
   laser(x: number, y: number, z: number, color: string, dmg: number, owner: number, pierce: number): void
+  /** Aimed counter-laser ricocheted from a barrel-roll deflection. */
+  counterLaser(x: number, y: number, z: number, tx: number, ty: number, tz: number, color: string, dmg: number, pierce: number): void
   /** An aimed bolt from (x, y, z) at (tx, ty, tz). */
   bolt(x: number, y: number, z: number, tx: number, ty: number, tz: number, speedMul?: number, dmg?: number): void
   /** A bolt along a direction (+z toward the player). */
@@ -23,6 +25,8 @@ export interface Shots {
   bomb(x: number, y: number, z: number): void
   /** Every enemy bolt gone (the bomb). */
   clearBolts(): void
+  /** Vaporize enemy bolts inside `r` of (x, y, z) (Bison/Zebra assists). */
+  clearBoltsNear(x: number, y: number, z: number, r: number): number
   update(dt: number): void
   clear(): void
   lights(add: (x: number, y: number, z: number, r: number, color: string, a: number) => void): void
@@ -42,6 +46,7 @@ export function createShots(ctx: Ctx): Shots {
   ctx.scene.add(laserMesh)
   const L = {
     on: new Uint8Array(MAX_LASERS), x: new Float32Array(MAX_LASERS), y: new Float32Array(MAX_LASERS), z: new Float32Array(MAX_LASERS),
+    vx: new Float32Array(MAX_LASERS), vy: new Float32Array(MAX_LASERS),
     dmg: new Float32Array(MAX_LASERS), pierce: new Int8Array(MAX_LASERS), owner: new Int8Array(MAX_LASERS), last: new Int32Array(MAX_LASERS),
     color: new Array<string>(MAX_LASERS).fill(P.cyan),
   }
@@ -65,12 +70,12 @@ export function createShots(ctx: Ctx): Shots {
   let boltsLive = 0
 
   // ---- orbs and bombs
-  const orbs: { m: ChargeOrb; on: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; target: number }[] = []
+  const orbs: { m: ChargeOrb; on: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; target: number; trailT: number }[] = []
   for (let i = 0; i < 2; i++) {
     const m = createChargeOrb()
     m.root.visible = false
     ctx.scene.add(m.root)
-    orbs.push({ m, on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, target: 0 })
+    orbs.push({ m, on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, target: 0, trailT: 0 })
   }
   const bombs: { m: BombShell; on: boolean; x: number; y: number; z: number; life: number }[] = []
   for (let i = 0; i < 2; i++) {
@@ -116,13 +121,25 @@ export function createShots(ctx: Ctx): Shots {
   function orbBlast(o: typeof orbs[number]) {
     o.on = false
     o.m.root.visible = false
-    ctx.fx.shock(o.x, o.y, o.z, CHARGE.blastRadius * 1.3, 0.4)
-    ctx.fx.sparks(o.x, o.y, o.z, P.cyan, 24, 12)
-    ctx.fx.flashLight(o.x, o.y, o.z, 6, P.cyan, 0.4)
+    ctx.fx.shock(o.x, o.y, o.z, CHARGE.blastRadius * 1.35, 0.42)
+    ctx.fx.sparks(o.x, o.y, o.z, P.cyan, 28, 13)
+    ctx.fx.sparks(o.x, o.y, o.z, P.white, 12, 9)
+    ctx.fx.flashLight(o.x, o.y, o.z, 7, P.cyan, 0.42)
+    const before = ctx.enemies.kills.player
     ctx.enemies.blast(o.x, o.y, o.z, CHARGE.blastRadius, 'charge')
     ctx.boss.blast(o.x, o.y, o.z, CHARGE.blastRadius, CHARGE.bossDamage, CHARGE.bossDamage)
     ctx.obstacles.blast(o.x, o.y, o.z, CHARGE.blastRadius)
-    ctx.sfx.boom(false)
+    const killed = ctx.enemies.kills.player - before
+    const splash = chargeSplashBonus(killed)
+    if (splash.bonus > 0) {
+      addScore(ctx, splash.bonus)
+      ctx.fx.wave(o.x, o.y, o.z, P.cyan, 1.5)
+      ctx.shake = Math.max(ctx.shake, 0.45)
+      triggerHitStop(ctx, 0.04)
+      ctx.out.toast(`CHARGE MULTI ×${killed} · +${splash.bonus}`)
+      if (splash.cue) ctx.story.cue(splash.cue)
+    }
+    ctx.sfx.boom(killed >= 2)
   }
 
   function bombBlast(b: typeof bombs[number]) {
@@ -140,6 +157,7 @@ export function createShots(ctx: Ctx): Shots {
     ctx.flash = Math.max(ctx.flash, 0.8)
     ctx.flashColor = P.hot
     ctx.shake = Math.max(ctx.shake, 1)
+    triggerHitStop(ctx, 0.055)
     ctx.sfx.boom(true)
   }
 
@@ -147,11 +165,29 @@ export function createShots(ctx: Ctx): Shots {
     for (let i = 0; i < MAX_BOLTS; i++) if (B.on[i]) { ctx.fx.sparks(B.x[i]!, B.y[i]!, B.z[i]!, P.pink, 2, 4); killBolt(i) }
   }
 
+  function clearBoltsNear(x: number, y: number, z: number, r: number): number {
+    const r2 = r * r
+    let n = 0
+    for (let i = 0; i < MAX_BOLTS; i++) {
+      if (!B.on[i]) continue
+      const dx = B.x[i]! - x, dy = B.y[i]! - y, dz = B.z[i]! - z
+      if (dx * dx + dy * dy + dz * dz <= r2) {
+        ctx.fx.sparks(B.x[i]!, B.y[i]!, B.z[i]!, P.gold, 5, 6)
+        killBolt(i)
+        n++
+      }
+    }
+    if (n > 0) boltMesh.instanceMatrix.needsUpdate = true
+    return n
+  }
+
   function updateLasers(dt: number) {
     if (lasersLive <= 0) return
     const vz = -(ctx.worldSpeed + LASER_SPEED)
     for (let i = 0; i < MAX_LASERS; i++) {
       if (!L.on[i]) continue
+      L.x[i]! += L.vx[i]! * dt
+      L.y[i]! += L.vy[i]! * dt
       L.z[i]! += vz * dt
       const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!
       if (z < SPAWN_Z - 20) { killLaser(i); continue }
@@ -201,8 +237,13 @@ export function createShots(ctx: Ctx): Shots {
       if (on) {
         if (p.visible) {
           const dx = x - p.x, dy = y - p.y
-          if (dx * dx + dy * dy + z * z < 1.44) {
-            if (p.rolling) { ctx.fx.sparks(x, y, z, P.white, 4, 6); killBolt(i); continue }
+          const d2 = dx * dx + dy * dy + z * z
+          if (p.rolling && d2 < 1.95 * 1.95) {
+            killBolt(i)
+            p.deflect(x, y, z)
+            continue
+          }
+          if (d2 < 1.44) {
             killBolt(i)
             p.damage(B.dmg[i]!)
             continue
@@ -239,6 +280,12 @@ export function createShots(ctx: Ctx): Shots {
       o.x += o.vx * dt
       o.y += o.vy * dt
       o.z += o.vz * dt
+      o.trailT -= dt
+      if (o.trailT <= 0 && !ctx.reduced) {
+        o.trailT = 0.024
+        ctx.fx.sparks(o.x, o.y, o.z + 0.4, P.cyan, 2, 3.5)
+        ctx.fx.sparks(o.x, o.y, o.z + 0.2, P.white, 1, 2.5)
+      }
       if (ctx.enemies.touching(o.x, o.y, o.z, 1.6) || ctx.boss.touching(o.x, o.y, o.z, 2) || o.life <= 0 || o.z < SPAWN_Z) { orbBlast(o); continue }
       o.m.root.position.set(o.x, o.y, o.z)
       o.m.set(1, ctx.now)
@@ -265,9 +312,29 @@ export function createShots(ctx: Ctx): Shots {
       if (!L.on[i]) lasersLive++
       L.on[i] = 1
       L.x[i] = x; L.y[i] = y; L.z[i] = z
+      L.vx[i] = 0; L.vy[i] = 0
       L.dmg[i] = dmg
       L.pierce[i] = pierce
       L.owner[i] = owner
+      L.last[i] = 0
+      L.color[i] = color
+      laserMesh.setColorAt(i, tmpC.set(color))
+      if (laserMesh.instanceColor) laserMesh.instanceColor.needsUpdate = true
+    },
+    counterLaser(x, y, z, tx, ty, tz, color, dmg, pierce) {
+      const i = laserCursor
+      laserCursor = (laserCursor + 1) % MAX_LASERS
+      if (!L.on[i]) lasersLive++
+      L.on[i] = 1
+      L.x[i] = x; L.y[i] = y; L.z[i] = z
+      const dz = Math.max(8, z - tz)
+      const speed = ctx.worldSpeed + LASER_SPEED
+      const flight = dz / speed
+      L.vx[i] = Math.max(-70, Math.min(70, (tx - x) / flight))
+      L.vy[i] = Math.max(-50, Math.min(50, (ty - y) / flight))
+      L.dmg[i] = dmg
+      L.pierce[i] = pierce
+      L.owner[i] = -1
       L.last[i] = 0
       L.color[i] = color
       laserMesh.setColorAt(i, tmpC.set(color))
@@ -291,6 +358,7 @@ export function createShots(ctx: Ctx): Shots {
       o.vx = 0; o.vy = 0; o.vz = -CHARGE.speed
       o.life = CHARGE.life
       o.target = target
+      o.trailT = 0
       o.m.root.visible = true
       o.m.root.position.set(x, y, z)
       ctx.sfx.beam()
@@ -305,6 +373,7 @@ export function createShots(ctx: Ctx): Shots {
       b.m.root.position.set(x, y, z)
     },
     clearBolts,
+    clearBoltsNear,
     update(dt) {
       laserMesh.visible = lasersLive > 0
       boltMesh.visible = boltsLive > 0

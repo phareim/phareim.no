@@ -120,17 +120,46 @@ function drawGlyphInto(g: CanvasRenderingContext2D, ch: string, x: number, y: nu
 
 // ---------------------------------------------------------------- rings
 
-export type RingId = 'silver' | 'gold'
+export type RingId = 'silver' | 'gold' | 'warp'
 
 export interface RingModel extends Model {
   type: RingId
 }
 
-/** Fly-through rings: radius 2.2 like Flight's (pickup when within 2.2 of the centre). */
+/** Fly-through rings: radius 2.2 (warp ring 2.6, prismatic double counter-rotating portal). */
 export function createRing(type: RingId): RingModel {
   const root = new THREE.Group()
   const spinner = new THREE.Group()
   root.add(spinner)
+  if (type === 'warp') {
+    const inner = new THREE.Group()
+    root.add(inner)
+    mesh(geo('ring/warp/outer', g => { g.add(new THREE.TorusGeometry(2.6, 0.24, 4, 8)) }), glowMat(P.cyan), spinner)
+    mesh(geo('ring/warp/frame', g => { g.add(new THREE.TorusGeometry(2.85, 0.14, 3, 8)) }), hullMat(P.purple), spinner)
+    mesh(geo('ring/warp/inner', g => { g.add(new THREE.TorusGeometry(2.05, 0.15, 4, 8)) }), glowMat(P.hot), inner)
+    mesh(geo('ring/warp/nodes', g => {
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2
+        g.add(new THREE.OctahedronGeometry(0.42), mat(Math.cos(a) * 2.6, Math.sin(a) * 2.6, 0, 0, 0, a, 1, 1, 0.8))
+      }
+    }), glowMat(P.gold), spinner)
+    const lights = [
+      light(root, 0, 2.6, 0, 2.0, P.cyan, 0.85),
+      light(root, 0, -2.6, 0, 2.0, P.hot, 0.85),
+      light(root, 0, 0, 0, 2.4, P.gold, 0.65),
+    ]
+    return {
+      type, root, lights, radius: 2.6,
+      flash: on => flashTree(root, on),
+      animate(t) {
+        spinner.rotation.z = t * 1.9
+        inner.rotation.z = -t * 2.8
+        const s = 1 + 0.06 * Math.sin(t * 7)
+        inner.scale.setScalar(s)
+        lights[2]!.a = 0.45 + 0.35 * Math.sin(t * 9)
+      },
+    }
+  }
   const gold = type === 'gold'
   mesh(geo(`ring/${type}/body`, g => { g.add(new THREE.TorusGeometry(2.2, 0.26, 4, 12)) }), hullMat(gold ? P.amber : P.grey), spinner)
   mesh(geo(`ring/${type}/glow`, g => { g.add(new THREE.TorusGeometry(1.92, 0.07, 3, 12)) }), glowMat(gold ? P.gold : P.lavender), spinner)

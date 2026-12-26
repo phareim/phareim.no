@@ -20,7 +20,7 @@ import { createCrown } from '../../models/bosses'
 import { P } from '../../models/core'
 import { LANE_Y_HI, LANE_Y_LO, rand, type Ctx } from '../ctx'
 import type { BossBrain, BossRt } from './types'
-import { activeT, approach, dueShots, fan, param, smooth } from './util'
+import { activeT, approach, dueShots, fan, param, smooth, teleU } from './util'
 
 const BASE_Y = 2
 const MINE_HEIGHTS = [0.12, 0.5, 0.88] as const
@@ -278,14 +278,20 @@ export function createCrownBrain(ctx: Ctx): BossBrain {
         }
       }
       if (atk.id === 'beam' && st === 'telegraph') {
-        // the charge line: from the eye to where the beam starts
+        // Converging charge lines tightening onto the start lane before sweep!
         const lane = crownBeamLane(0, beamFromLeft)
         const e = eyePos(rt)
         if (!h.project(e.x, e.y, e.z, 1, q)) return
         const ex = q.x, ey = q.y
         const bx = laneX(lane, ctx.laneX)
         const col = h.pulse ? P.hot : P.pink
-        if (h.project(bx, (LANE_Y_LO + LANE_Y_HI) / 2, -4, 1, q)) h.dotted(ex, ey, q.x, q.y, col)
+        const spread = (1 - teleU(rt)) * 2.8
+        if (h.project(bx, (LANE_Y_LO + LANE_Y_HI) / 2, -4, 1, q)) {
+          h.dotted(ex, ey, q.x, q.y, P.white)
+          h.text('BEAM', q.x, q.y - 12, col)
+        }
+        if (h.project(bx - spread, LANE_Y_LO, -4, 1, q)) h.dotted(ex, ey, q.x, q.y, col)
+        if (h.project(bx + spread, LANE_Y_HI, -4, 1, q)) h.dotted(ex, ey, q.x, q.y, col)
         const l = Math.round(lane)
         h.laneBox(l, l, -5, LANE_Y_LO - 0.5, LANE_Y_HI + 0.5, col)
       }

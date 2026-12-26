@@ -96,13 +96,17 @@ export function createMothBrain(ctx: Ctx): BossBrain {
         if (rt.clock.stage === 'telegraph') {
           windup = smooth(teleU(rt))
           beatRate = 1
+          if (!ctx.reduced && Math.random() < 0.45) {
+            const k = ctx.laneX / 11
+            ctx.fx.sparks(ctx.player.x - pushDir * 8 * k, ctx.player.y + rand(-2, 3), rand(-18, -4), P.mint, 1, 5)
+          }
         } else if (rt.clock.stage === 'active' && live(ctx)) {
           const push = mothWingPush(activeT(rt), rt.clock.timing.active, rt.alive('panel'), pushDir)
           // the corridor is narrower on a phone: the gust shrinks with it
           const k = ctx.laneX / 11
           ctx.player.x = clamp(ctx.player.x + push * k * dt, -ctx.laneX, ctx.laneX)
-          if (Math.random() < 0.7) {
-            ctx.fx.sparks(ctx.player.x - pushDir * 6 * k, ctx.player.y + rand(-2, 3), rand(-12, -2), P.lavender, 1, 3)
+          if (!ctx.reduced && Math.random() < 0.85) {
+            ctx.fx.sparks(ctx.player.x - pushDir * 6 * k, ctx.player.y + rand(-2, 3), rand(-14, -2), P.lavender, 2, 6)
           }
         } else windup = approach(windup, 0, 6, dt)
         return
