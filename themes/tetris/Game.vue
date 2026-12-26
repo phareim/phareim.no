@@ -26,7 +26,7 @@
             :class="{ active: mode === m.id }"
             role="radio"
             :aria-checked="mode === m.id"
-            @click.stop="selectMode(m.id)"
+            @click.stop="selectMode(m.id, $event)"
           >{{ m.short }}</button>
         </div>
         <button
@@ -36,8 +36,8 @@
           :class="{ active: dailySprint }"
           role="switch"
           :aria-checked="dailySprint"
-          @click.stop="toggleDailySprint"
-        >★ DAILY {{ dailyShort }} · {{ dailySprint ? 'ON' : 'OFF' }}</button>
+          @click.stop="toggleDailySprint($event)"
+        >DAILY {{ dailyShort }} {{ dailySprint ? 'ON' : 'OFF' }}</button>
         <span class="mode-desc">{{ activeModeDesc }}</span>
         <button class="play-button" @click.stop="start">▶ {{ hint('PRESS ENTER', 'TAP TO PLAY') }} ◀</button>
         <span class="overlay-hint">{{ activeModeMeta.hint }}</span>
@@ -47,7 +47,7 @@
       <div class="tetris-box over-box">
         <span class="tetris-gameover" :class="{ 'is-win': outcome === 'win', 'is-time': outcome === 'timeup' }">{{ overTitle }}</span>
         <div class="over-score"><span>{{ overPrimaryLabel }}</span><strong>{{ overPrimaryValue }}</strong></div>
-        <span v-if="newBest" class="tetris-newbest">{{ overNewBestLabel }}</span>
+        <span v-if="overNewBest" class="tetris-newbest">{{ overNewBestLabel }}</span>
         <span v-else-if="overBestLine" class="over-best">{{ overBestLine }}</span>
         <div class="mastery-grid" aria-label="Run mastery telemetry">
           <div class="m-cell"><span>PPS</span><b>{{ mastery.pps }}</b></div>
@@ -57,7 +57,7 @@
           <div class="m-cell"><span>PC</span><b>{{ mastery.allClears }}</b></div>
           <div class="m-cell"><span>BLOOM</span><b>{{ mastery.blooms }}</b></div>
         </div>
-        <span v-if="rank && mode === 'classic'" class="tetris-rank">WORLD RANK #{{ rank.rank }} · {{ rank.name.toUpperCase() }}</span>
+        <span v-if="rank && overMode === 'classic'" class="tetris-rank">WORLD RANK #{{ rank.rank }} · {{ rank.name.toUpperCase() }}</span>
         <span v-else-if="masteryHighlight" class="over-highlight">{{ masteryHighlight }}</span>
         <div class="mode-picker" role="radiogroup" aria-label="Game mode" @click.stop>
           <button
@@ -68,7 +68,7 @@
             :class="{ active: mode === m.id }"
             role="radio"
             :aria-checked="mode === m.id"
-            @click.stop="selectMode(m.id)"
+            @click.stop="selectMode(m.id, $event)"
           >{{ m.short }}</button>
         </div>
         <button
@@ -78,8 +78,8 @@
           :class="{ active: dailySprint }"
           role="switch"
           :aria-checked="dailySprint"
-          @click.stop="toggleDailySprint"
-        >★ DAILY {{ dailyShort }} · {{ dailySprint ? 'ON' : 'OFF' }}</button>
+          @click.stop="toggleDailySprint($event)"
+        >DAILY {{ dailyShort }} {{ dailySprint ? 'ON' : 'OFF' }}</button>
         <button class="play-button" @click.stop="start">▶ {{ hint('ENTER TO RETRY', 'TAP TO RETRY') }} ◀</button>
       </div>
     </div>
@@ -278,6 +278,10 @@ const zoneRemainingMs = ref(0)
 const zoneLines = ref(0)
 const zoneProgress = ref(0)
 const newBest = ref(false)
+const overMode = ref<GameMode>('classic')
+const overDailySprint = ref(false)
+const overDailyDate = ref('')
+const overNewBest = ref(false)
 const levelUpUntil = ref(0)
 const nextPiece = ref<PieceType | null>(null)
 const nextQueueRef = ref<PieceType[]>([])
@@ -311,39 +315,39 @@ const activeModeDesc = computed(() => {
 const rank = computed(() => lastSubmission.value?.game === 'tetris' && lastSubmission.value.score === score.value ? lastSubmission.value : null)
 
 const scoreText = computed(() => String(score.value).padStart(6, '0'))
-const activeBestText = computed(() => String(mode.value === 'ultra' ? ultraBest.value : best.value).padStart(6, '0'))
+const overBestText = computed(() => String(overMode.value === 'ultra' ? ultraBest.value : best.value).padStart(6, '0'))
 const overTitle = computed(() => {
-  if (outcome.value === 'win') return mode.value === 'dig' ? 'FLOOR CLEAR!' : '40L CLEAR!'
+  if (outcome.value === 'win') return overMode.value === 'dig' ? 'FLOOR CLEAR!' : '40L CLEAR!'
   if (outcome.value === 'timeup') return 'TIME UP!'
   return 'GAME OVER'
 })
 const overPrimaryLabel = computed(() => {
-  if (mode.value === 'sprint') return outcome.value === 'win' ? 'TIME' : 'LINES'
-  if (mode.value === 'dig') return outcome.value === 'win' ? 'TIME' : 'DIG'
+  if (overMode.value === 'sprint') return outcome.value === 'win' ? 'TIME' : 'LINES'
+  if (overMode.value === 'dig') return outcome.value === 'win' ? 'TIME' : 'DIG'
   return 'SCORE'
 })
 const overPrimaryValue = computed(() => {
-  if (mode.value === 'sprint') {
+  if (overMode.value === 'sprint') {
     return outcome.value === 'win' ? formatClock(elapsedMs.value, true) : `${lines.value}/${SPRINT_TARGET_LINES}`
   }
-  if (mode.value === 'dig') {
+  if (overMode.value === 'dig') {
     return outcome.value === 'win' ? formatClock(elapsedMs.value, true) : `${digCleared.value}/${DIG_TARGET_LINES}`
   }
   return scoreText.value
 })
-const overNewBestLabel = computed(() => (mode.value === 'sprint' && dailySprint.value) ? 'NEW DAILY PB!' : 'NEW BEST')
+const overNewBestLabel = computed(() => (overMode.value === 'sprint' && overDailySprint.value) ? 'NEW DAILY PB!' : 'NEW BEST')
 const overBestLine = computed(() => {
-  if (mode.value === 'sprint') {
-    const ms = dailySprint.value ? dailySprintBestMs.value : sprintBestMs.value
-    return ms > 0 ? `${dailySprint.value ? 'DAILY' : 'BEST'} ${formatClock(ms, true)}` : ''
+  if (overMode.value === 'sprint') {
+    const ms = overDailySprint.value ? dailySprintBestMs.value : sprintBestMs.value
+    return ms > 0 ? `${overDailySprint.value ? 'DAILY' : 'BEST'} ${formatClock(ms, true)}` : ''
   }
-  if (mode.value === 'dig') {
+  if (overMode.value === 'dig') {
     return digBestMs.value > 0 ? `BEST ${formatClock(digBestMs.value, true)}` : ''
   }
-  return `BEST ${activeBestText.value}`
+  return `BEST ${overBestText.value}`
 })
 const masteryHighlight = computed(() => {
-  if (mode.value === 'dig') {
+  if (overMode.value === 'dig') {
     return digBestPieces.value > 0
       ? `${mastery.value.pieces} PIECES · BEST ${digBestPieces.value}`
       : `${mastery.value.pieces} PIECES`
@@ -351,8 +355,8 @@ const masteryHighlight = computed(() => {
   if (mastery.value.maxZoneLines >= 4) {
     return `ZONE PEAK ${mastery.value.maxZoneLines}L · ${zoneClearLabel(mastery.value.maxZoneLines)}`
   }
-  if (mode.value === 'sprint' && dailySprint.value && dailyShort.value) {
-    return `DAILY SEED · ${dailyShort.value}`
+  if (overMode.value === 'sprint' && overDailySprint.value && overDailyDate.value) {
+    return `DAILY SEED · ${overDailyDate.value.slice(5)}`
   }
   return ''
 })
@@ -513,12 +517,14 @@ function syncHud(): void {
       showCallout('GLOWING FLOOR!', 'FINAL 10 ROWS', 'gold', 1350)
     }
   }
-  if (mode.value === 'classic' && engine.score > best.value) {
-    best.value = engine.score
-    newBest.value = true
-  } else if (mode.value === 'ultra' && engine.score > ultraBest.value) {
-    ultraBest.value = engine.score
-    newBest.value = true
+  if (phase.value === 'playing') {
+    if (engine.mode === 'classic' && engine.score > best.value) {
+      best.value = engine.score
+      newBest.value = true
+    } else if (engine.mode === 'ultra' && engine.score > ultraBest.value) {
+      ultraBest.value = engine.score
+      newBest.value = true
+    }
   }
   dirty = true
 }
@@ -655,6 +661,9 @@ function finishRun(runOutcome: GameOutcome): void {
   }
   phase.value = 'over'
   outcome.value = runOutcome
+  overMode.value = mode.value
+  overDailySprint.value = dailySprint.value
+  overDailyDate.value = engine?.seedKey ?? dailyDate.value
   softActive = false
   leftHeld = false
   rightHeld = false
@@ -664,8 +673,8 @@ function finishRun(runOutcome: GameOutcome): void {
 
   if (engine && runOutcome === 'win') {
     const finishMs = Math.round(engine.elapsedMs)
-    if (mode.value === 'sprint') {
-      if (dailySprint.value) {
+    if (overMode.value === 'sprint') {
+      if (overDailySprint.value) {
         if (dailySprintBestMs.value === 0 || finishMs < dailySprintBestMs.value) {
           dailySprintBestMs.value = finishMs
           newBest.value = true
@@ -674,7 +683,7 @@ function finishRun(runOutcome: GameOutcome): void {
         sprintBestMs.value = finishMs
         newBest.value = true
       }
-    } else if (mode.value === 'dig') {
+    } else if (overMode.value === 'dig') {
       if (digBestMs.value === 0 || finishMs < digBestMs.value) {
         digBestMs.value = finishMs
         newBest.value = true
@@ -684,11 +693,12 @@ function finishRun(runOutcome: GameOutcome): void {
       }
     }
   }
+  overNewBest.value = newBest.value
   captureMastery()
   persistBests()
 
   // Keep Hall of Fame clean and honest: only Classic Marathon submits, and never 0.
-  if (mode.value === 'classic' && score.value > 0) {
+  if (overMode.value === 'classic' && score.value > 0) {
     submitScore('tetris', score.value)
   }
 
@@ -872,21 +882,43 @@ function stepIdle(): void {
   if (idleCollides()) spawnIdlePiece()
 }
 
-function selectMode(nextMode: GameMode): void {
+function refreshDailyDate(): void {
+  const today = dailyDateKey()
+  if (today === dailyDate.value) return
+  dailyDate.value = today
+  dailySprintBestMs.value = 0
+  try {
+    const savedDaily = localStorage.getItem(SPRINT_DAILY_KEY)
+    if (savedDaily) {
+      const parsed = JSON.parse(savedDaily) as { date?: string; ms?: number }
+      if (parsed?.date === today && typeof parsed.ms === 'number' && parsed.ms > 0) {
+        dailySprintBestMs.value = parsed.ms
+      }
+    }
+  } catch {
+    // storage unavailable — ignore
+  }
+}
+
+function selectMode(nextMode: GameMode, e?: MouseEvent): void {
+  if (e && e.detail > 0) (e.currentTarget as HTMLElement | null)?.blur()
   if (phase.value === 'playing' || phase.value === 'paused') return
   if (mode.value === nextMode) return
   mode.value = nextMode
   zoneEnabled.value = nextMode === 'classic' || nextMode === 'ultra'
-  newBest.value = false
+  if (nextMode === 'sprint') refreshDailyDate()
+  if (phase.value !== 'over') newBest.value = false
   sound.unlock()
   tetrisAudio.uiSelect()
   maybeEmit()
 }
 
-function toggleDailySprint(): void {
+function toggleDailySprint(e?: MouseEvent): void {
+  if (e && e.detail > 0) (e.currentTarget as HTMLElement | null)?.blur()
   if (phase.value === 'playing' || phase.value === 'paused') return
+  refreshDailyDate()
   dailySprint.value = !dailySprint.value
-  newBest.value = false
+  if (phase.value !== 'over') newBest.value = false
   sound.unlock()
   tetrisAudio.uiSelect()
   maybeEmit()
@@ -899,7 +931,7 @@ function start(): void {
     clearTimer = null
   }
   cancelGesture()
-  if (!dailyDate.value) dailyDate.value = dailyDateKey()
+  refreshDailyDate()
   const seed = mode.value === 'sprint' && dailySprint.value ? dailyDate.value : null
   engine.reset(mode.value, { seed })
   sparks.length = 0
@@ -1577,12 +1609,14 @@ function syncHudLight(): void {
     canHoldRef.value = engine.canHold
     refreshStageFromEngine(phase.value === 'playing')
   }
-  if (mode.value === 'classic' && engine.score > best.value) {
-    best.value = engine.score
-    newBest.value = true
-  } else if (mode.value === 'ultra' && engine.score > ultraBest.value) {
-    ultraBest.value = engine.score
-    newBest.value = true
+  if (phase.value === 'playing') {
+    if (engine.mode === 'classic' && engine.score > best.value) {
+      best.value = engine.score
+      newBest.value = true
+    } else if (engine.mode === 'ultra' && engine.score > ultraBest.value) {
+      ultraBest.value = engine.score
+      newBest.value = true
+    }
   }
 }
 
@@ -1598,7 +1632,6 @@ watch(sound.muted, (m) => {
 onMounted(() => {
   mounted = true
   running = true
-  dailyDate.value = dailyDateKey()
   try {
     reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   } catch {
@@ -1609,13 +1642,6 @@ onMounted(() => {
     if (saved) best.value = parseInt(saved, 10) || 0
     const savedSprint = localStorage.getItem(SPRINT_BEST_KEY)
     if (savedSprint) sprintBestMs.value = parseInt(savedSprint, 10) || 0
-    const savedDaily = localStorage.getItem(SPRINT_DAILY_KEY)
-    if (savedDaily) {
-      const parsed = JSON.parse(savedDaily) as { date?: string; ms?: number }
-      if (parsed?.date === dailyDate.value && typeof parsed.ms === 'number' && parsed.ms > 0) {
-        dailySprintBestMs.value = parsed.ms
-      }
-    }
     const savedUltra = localStorage.getItem(ULTRA_BEST_KEY)
     if (savedUltra) ultraBest.value = parseInt(savedUltra, 10) || 0
     const savedDigMs = localStorage.getItem(DIG_BEST_MS_KEY)
@@ -1625,6 +1651,7 @@ onMounted(() => {
   } catch {
     best.value = 0
   }
+  refreshDailyDate()
   if (!engine) engine = new TetrisEngine({ onEvent: handleEngineEvent })
   buildIdle()
   setupCanvas()
@@ -1765,7 +1792,7 @@ defineExpose({
 .mode-btn { min-height: 24px; padding: 3px 2px; border: 2px solid #356b75; background: rgba(18, 12, 36, .95); color: var(--tetris-text-muted); font: 8px/1.2 var(--font-pixel); white-space: nowrap; text-shadow: 1px 1px 0 #0b0616; cursor: pointer; touch-action: manipulation; }
 .mode-btn.active { border-color: var(--tetris-accent); background: rgba(47, 243, 255, .18); color: var(--tetris-accent); box-shadow: inset 0 -2px 0 rgba(47, 243, 255, .45); }
 .mode-btn:focus-visible { outline: 2px solid var(--tetris-accent); outline-offset: 1px; }
-.daily-toggle { width: 100%; min-height: 22px; padding: 3px 4px; border: 2px solid #356b75; background: rgba(18, 12, 36, .95); color: var(--tetris-text-muted); font: 8px/1.2 var(--font-pixel); text-shadow: 1px 1px 0 #0b0616; cursor: pointer; touch-action: manipulation; }
+.daily-toggle { width: 100%; min-height: 22px; padding: 3px 2px; border: 2px solid #356b75; background: rgba(18, 12, 36, .95); color: var(--tetris-text-muted); font: 8px/1.2 var(--font-pixel); white-space: nowrap; text-shadow: 1px 1px 0 #0b0616; cursor: pointer; touch-action: manipulation; }
 .daily-toggle.active { border-color: var(--tetris-gold); background: rgba(255, 210, 63, .16); color: var(--tetris-gold); }
 .daily-toggle:focus-visible { outline: 2px solid var(--tetris-gold); outline-offset: 1px; }
 .mode-desc { font-size: 8px; color: var(--tetris-accent); text-shadow: 1px 1px 0 #0b0616; line-height: 1.35; }
