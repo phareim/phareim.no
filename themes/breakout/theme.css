@@ -26,12 +26,12 @@
 }
 
 .breakout-page {
-  min-height: 100vh;
+  height: var(--app-height, 100dvh);
   background: var(--breakout-bg);
   color: var(--breakout-text);
   font-family: var(--breakout-font);
   position: relative;
-  overflow-x: hidden;
+  overflow: hidden;
 
   /* The contract. All ten are read somewhere; add more only when a
      second theme needs the same token. */
