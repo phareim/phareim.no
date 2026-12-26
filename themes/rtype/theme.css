@@ -1,12 +1,8 @@
 /**
  * G-Type — NEON VECTOR on NEON DREAMS ground.
- * G-Type keeps the neon-vector world (stroked-outline ships, procedural cave,
- * orange enemies), but the palette comes from the Neon Dreams design system
- * (tokens/colors.css, tokens/effects.css, tokens/typography.css): violet-black
- * ground (#0b0616), cyan player/interface (#2ff3ff), lavender-white ink,
- * gold reward (#ffd23f). G-Type's own danger hue is orange (#ff7a1a), which
- * takes pink's jobs (card border, hints, over-titles). The canvas covers the
- * page; no CSS grid. One scheme — no dark variant.
+ * Violet-black ground (#0b0616), cyan player/interface (#2ff3ff), lavender-white
+ * ink, gold reward (#ffd23f), orange danger hue (#ff7a1a). Locked to the viewport
+ * via --app-height with zero scrolling.
  */
 
 :root {
@@ -26,12 +22,13 @@
 }
 
 .rtype-page {
-  min-height: 100vh;
+  height: var(--app-height, 100dvh);
+  min-height: var(--app-height, 100dvh);
   background: var(--rtype-bg);
   color: var(--rtype-text);
   font-family: var(--rtype-font);
   position: relative;
-  overflow-x: hidden;
+  overflow: hidden;
 
   /* The contract. All ten are read somewhere; add more only when a
      second theme needs the same token. */

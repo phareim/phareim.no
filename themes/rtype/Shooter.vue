@@ -3,169 +3,200 @@
   <EscHold :is-active="escActive" :paused="paused" :show-paused="false" @tap="togglePause" @hold="quitToGameOver" />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import EscHold from '../base/EscHold.vue'
 import { safeBottom } from '../base/safeBottom'
-import { createPixelStage, makeCanvas } from '../base/pixel/stage'
+import { createPixelStage, makeCanvas, type PixelStage } from '../base/pixel/stage'
 import { drawText, mix, silhouette, sprite, textWidth } from '../base/pixel/sprites'
-import { CRATE, CRYSTAL_DOWN, CRYSTAL_UP, DRONE, ENEMY_SHOT, GUNSHIP, POD, ROCK, ROCK_TW, SHIP_ROWS, caveBack, hash1, hexFrame, line, ridgeStrip, ring, rockTexture, weaverFrame } from './pixel'
+import {
+  BIT_SPRITE, BOSS_CLAW_BOT, BOSS_CLAW_TOP, BOSS_NODE, BOSS_PYLON_BOT, BOSS_PYLON_TOP,
+  BOSS_SHIELD_PLATE, BOSS_TURRET, CRATE, CRYSTAL_CAPSULE, CRYSTAL_DOWN, CRYSTAL_UP,
+  DRONE, ENEMY_SHOT, GUNSHIP, MISSILE_SPRITE, POD, POD_LV2, POD_LV3, POW_CARRIER,
+  ROCK_TW, SECTOR_VISUALS, SERPENT_BODY, SERPENT_HEAD, SHIELDER, SHIP_ROWS, SPORE_MINE,
+  STALKER, TURRET_CEIL, TURRET_FLOOR, hash1, hexFrame, line, ridgeStrip, ring,
+  sectorBack, sectorTexture, weaverFrame, type TerrainStyle,
+} from './pixel'
+import {
+  PICKUP_SPECS, chargeFraction, ceilYAt, createGame, currentChargeTier,
+  currentSector, fireOnce, flipForce, floorYAt, makeMenu, quitRun, releaseWaveCannon,
+  resizeGame, startDemo, startRun, stepGame, stepMenuIndex, toggleForce,
+  type Boss, type BossPart, type Enemy, type GameState, type MenuKind, type MenuState,
+} from './engine'
+import { rtypeSfx } from './audio'
 import { readShipDef } from '~/composables/useShip'
 import { useSound } from '~/composables/useSound'
 
+const emit = defineEmits<{
+  score: [value: number]
+  distance: [value: number]
+  lives: [value: number]
+  sector: [code: string]
+  forceState: [info: { mode: string; level: number; crystal: string | null }]
+  chargeTier: [tier: number]
+  death: []
+  restart: []
+  started: []
+  menu: [state: MenuState | null]
+}>()
+
 const sound = useSound()
-// Throttles: auto-fire and multi-kills would otherwise be a wall of noise.
-let lastPewSfx = 0
-let lastBoomSfx = 0
-let lastTickSfx = 0
-function pewSfx() {
-  const now = performance.now()
-  if (now - lastPewSfx < 90) return
-  lastPewSfx = now
-  sound.sfx.shoot()
-}
-function boomSfx(big = false) {
-  const now = performance.now()
-  if (now - lastBoomSfx < 90) return
-  lastBoomSfx = now
-  sound.sfx.explosion(big)
-}
-function tickSfx() {
-  const now = performance.now()
-  if (now - lastTickSfx < 70) return
-  lastTickSfx = now
-  sound.sfx.hit()
-}
-let lastZapSfx = 0
-function pewSfxEnemy() {
-  const now = performance.now()
-  if (now - lastZapSfx < 200) return
-  lastZapSfx = now
-  sound.sfx.enemyShoot()
-}
-/**
- * G-Type — an endless side-scrolling shooter in the mould of R-Type (1987), drawn in
- * Neon Shrine's pixel look (2026-09-24, ./pixel.ts): a flight through the
- * shrine caves on the shared pixel stage (themes/base/pixel/), lit by a
- * light map — crystals, the engine, shots and beams light the rock.
- * Same contract as breakout/Breakout.vue and invaders/Invaders.vue: a
- * full-viewport canvas behind the landing overlay, Enter/tap to start,
- * events up to Landing.vue for the HUD. Before the game starts the canvas
- * plays itself (attract mode with a simple autopilot) so the page is alive.
- *
- * Signature mechanics: the FORCE POD (orbiting orb, Shift or double-tap to
- * launch/return, second gun while attached) and the CHARGE BEAM (hold fire
- * >0.8s, release for a piercing wave beam).
- *
- * Orientation (2026-09-05): the game is simulated in WORLD space where the
- * ship always flies +x and the cave walls sit at low/high y. On a landscape
- * screen world == screen. On a portrait screen (taller than wide) the world
- * is rotated 90° so +x points UP: W = screen height, H = screen width, and
- * the pixel stage turns the whole scene once (resize(…, rotate)). Only
- * input (keys, touch) and the upright HUD text need the orientation.
- */
-const emit = defineEmits(['score', 'distance', 'lives', 'death', 'restart', 'started', 'menu'])
-
-const canvas = ref(null)
-let stage = null // Neon Shrine's pixel stage (themes/base/pixel/stage.ts)
-let animationFrameId = null
+const canvas = ref<HTMLCanvasElement | null>(null)
+let stage: PixelStage | null = null
+let animationFrameId = 0
 let gameRunning = false
-let W = 0 // world width (forward axis)
-let H = 0 // world height (lateral axis)
-let SW = 0 // screen width
-let SH = 0 // screen height
-let portrait = false // screen taller than wide -> world rotated, ship flies up
+
+let SW = 0
+let SH = 0
+let portrait = false
 let dpr = 1
-let bottomBand = 0 // --app-safe-bottom in CSS px; 0 in a browser tab
-// Ship limits that keep it and the HUD line under it out of the bottom band
-// (landscape: high world y; portrait: low world x). Band 0 = the old limits.
-const shipMinX = () => portrait && bottomBand ? bottomBand + 36 : 16
-const shipMaxY = () => !portrait && bottomBand ? H - bottomBand - 36 : H - 20
+let lastTime = 0
 
-const CYAN = '#2ff3ff' // Neon Dreams design system: cyan is the player & the interface
-const ORANGE = '#ff7a1a'
-const GOLD = '#ffd23f' // Neon Dreams design system: gold is the reward (combo x4+)
-const LIVES = 2
-const SHIP_SPEED = 430 // px/s
-const BULLET_SPEED = 780
-const FIRE_INTERVAL = 0.16 // s between shots while firing
-const CHARGE_TIME = 0.8 // s of holding fire for a full charge beam
-const BOSS_EVERY = 45 // seconds between bosses
-const MAX_PARTICLES = 300
-const BEAM_LAYERS = [[-10, CYAN, 3], [0, '#ffffff', 4], [10, CYAN, 3]]
+const CYAN = '#2ff3ff'
+const ORANGE = '#ff8a3d'
+const GOLD = '#ffd23f'
+const PINK = '#ff2fa0'
+const MAX_PARTICLES = 340
 
-// Game state
-let ship = { x: 0, y: 0, alive: true }
-let bullets = [] // player shots, travel right
-let beams = [] // active charge beams, travel right, pierce
-let ebullets = [] // enemy shots, aimed, travel mostly left
-let enemies = []
-let boss = null
-let particles = []
-let shockwaves = []
-let starsFar = []
-let starsMid = []
-let starsNear = []
-let force = { attached: true, angle: 0, x: 0, y: 0 }
-let pickups = []
-let pickupIndex = 0
-let pickupTimer = 8
-let upgrades = { gun: null, beam: null, force: null }
-let pickupNotice = null
-const POWERUPS = [
-  { slot: 'gun', mode: 'spread', label: 'G · SPREAD' },
-  { slot: 'beam', mode: 'wide', label: 'B · WIDE' },
-  { slot: 'force', mode: 'twin', label: 'F · TWIN' },
-  { slot: 'gun', mode: 'rapid', label: 'G · RAPID' },
-  { slot: 'beam', mode: 'quick', label: 'B · QUICK' },
-  { slot: 'force', mode: 'seeker', label: 'F · SEEKER' },
-]
-const chargeTime = () => upgrades.beam?.mode === 'quick' ? 0.4 : CHARGE_TIME
-function resetPowerups() {
-  pickups = []; pickupIndex = 0; pickupTimer = 8
-  upgrades = { gun: null, beam: null, force: null }; pickupNotice = null
+// Core pure game simulation state
+const game: GameState = createGame({ W: 900, H: 500 })
+
+// Visual-only effects (particles & shockwaves live on the render side)
+interface Particle {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  life: number
+  decay: number
+  size: number
+  color: string
+  shard?: boolean
+  rot?: number
+  rotV?: number
+  len?: number
+}
+interface Shockwave {
+  x: number
+  y: number
+  radius: number
+  maxSpeed: number
+  life: number
+  color: string
 }
 
-let fireAlt = false // alternate nose/pod gun while attached
-let score = 0
-let lastScoreSent = -1
-let distPx = 0
-let lastDistSent = -1
-let lives = LIVES
-let gameOver = false
-let gameStarted = false
-// Esc tap pauses (EscHold owns Escape); a 3 s hold quits into game over.
+let particles: Particle[] = []
+let shockwaves: Shockwave[] = []
+
+// Hangar ship definition, refreshed live on every reset
+let shipDef = readShipDef()
+
+// Menu & pause state
 const paused = ref(false)
-// The menus Landing draws: the title, the help card and the pause menu. This
-// file owns the cursor and the keys; Landing renders `menu` and calls choose().
-const MENUS = {
-  title: [{ id: 'start', label: 'START' }, { id: 'help', label: 'HOW TO PLAY' }],
-  help: [{ id: 'back', label: 'BACK' }],
-  pause: [{ id: 'resume', label: 'RESUME' }, { id: 'restart', label: 'RESTART' }, { id: 'quit', label: 'QUIT RUN' }],
+let menu: MenuState | null = null
+
+let lastScoreSent = -1
+let lastDistSent = -1
+let lastLivesSent = -1
+let lastSectorSent = ''
+let lastForceKey = ''
+let lastChargeSent = -1
+
+// Input state
+const keys: Record<string, boolean> = {}
+let keyFire = false
+let touchFire = false
+let primaryTouchId: number | null = null
+const touchTarget = { x: 0, y: 0, active: false }
+let tapStartX = 0
+let tapStartY = 0
+let tapStartTime = 0
+let lastTapTime = 0
+const TOUCH_X_OFFSET = -58
+const TOUCH_Y_OFFSET = -86
+const TOUCH_AHEAD = 86
+
+function emitMenu(): void {
+  emit('menu', menu ? { kind: menu.kind, items: [...menu.items], index: menu.index } : null)
 }
-let menu = null // 'title' | 'help' | 'pause' | null (the run's HUD)
-let menuIndex = 0
-function emitMenu() {
-  emit('menu', menu ? { kind: menu, items: MENUS[menu], index: menuIndex } : null)
-}
-function setMenu(name) {
-  menu = name
-  menuIndex = 0
+
+function setMenu(name: MenuKind | null): void {
+  menu = makeMenu(name, 0)
   emitMenu()
 }
-/** Runs a menu item (or the touch pause button) by id. */
-function choose(id) {
+
+function syncHudEmits(): void {
+  if (game.score !== lastScoreSent) { lastScoreSent = game.score; emit('score', game.score) }
+  const m = Math.floor(game.distPx / 50)
+  if (m !== lastDistSent) { lastDistSent = m; emit('distance', m) }
+  if (game.lives !== lastLivesSent) { lastLivesSent = game.lives; emit('lives', game.lives) }
+  const sec = currentSector(game)
+  const code = game.loop > 1 ? `${sec.code}·L${game.loop}` : sec.code
+  if (code !== lastSectorSent) { lastSectorSent = code; emit('sector', code) }
+  const fKey = `${game.force.mode}:${game.force.level}:${game.force.crystal ?? ''}`
+  if (fKey !== lastForceKey) {
+    lastForceKey = fKey
+    emit('forceState', { mode: game.force.mode, level: game.force.level, crystal: game.force.crystal })
+  }
+  const tier = currentChargeTier(game)
+  if (tier !== lastChargeSent) { lastChargeSent = tier; emit('chargeTier', tier) }
+}
+
+function resetGame(): void {
+  if (!canvas.value) return
+  shipDef = readShipDef()
+  particles = []
+  shockwaves = []
+  paused.value = false
+  setMenu(null)
+  for (const k of Object.keys(keys)) keys[k] = false
+  keyFire = false
+  touchFire = false
+  primaryTouchId = null
+  touchTarget.active = false
+  startRun(game)
+  lastScoreSent = -1
+  lastDistSent = -1
+  lastLivesSent = -1
+  lastSectorSent = ''
+  lastForceKey = ''
+  lastChargeSent = -1
+  sound.unlock()
+  rtypeSfx.uiStart()
+  sound.music.start('rtype')
+  emit('restart')
+  emit('started')
+  syncHudEmits()
+}
+
+function enterDemo(): void {
+  particles = []
+  shockwaves = []
+  paused.value = false
+  for (const k of Object.keys(keys)) keys[k] = false
+  keyFire = false
+  touchFire = false
+  primaryTouchId = null
+  touchTarget.active = false
+  sound.music.stop()
+  startDemo(game)
+  setMenu('title')
+}
+
+function choose(id: string): void {
   if (id === 'start' || id === 'restart') resetGame()
   else if (id === 'help') setMenu('help')
   else if (id === 'back') setMenu('title')
-  else if (id === 'pause') { if (gameStarted && !gameOver && !paused.value) togglePause() }
+  else if (id === 'pause') { if (game.started && !game.gameOver && !paused.value) togglePause() }
   else if (id === 'resume') { if (paused.value) togglePause() }
   else if (id === 'quit') quitToGameOver()
+  else if (id === 'pod') { if (!paused.value) doToggleForce() }
+  else if (id === 'flip') { if (!paused.value) doFlipForce() }
+  else if (id === 'beam') { if (!paused.value) doReleaseBeam() }
 }
-/** Menu keys: arrows or W/S move the cursor, Enter picks. True when the key was used. */
-function handleMenuKey(e) {
+
+function handleMenuKey(e: KeyboardEvent): boolean {
   if (!menu) return false
-  if (e.code === 'Escape' && menu === 'help') {
-    // preventDefault keeps the theme's Escape-to-portal from firing too.
+  if (e.code === 'Escape' && menu.kind === 'help') {
     e.preventDefault()
     choose('back')
     return true
@@ -173,359 +204,74 @@ function handleMenuKey(e) {
   if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowDown' || e.code === 'KeyS') {
     e.preventDefault()
     if (e.repeat) return true
-    const n = MENUS[menu].length
     const step = e.code === 'ArrowUp' || e.code === 'KeyW' ? -1 : 1
-    menuIndex = (menuIndex + step + n) % n
-    tickSfx()
+    menu = stepMenuIndex(menu, step)
+    rtypeSfx.menuTick()
     emitMenu()
     return true
   }
   if (e.code === 'Enter' || e.code === 'NumpadEnter') {
     e.preventDefault()
-    if (!e.repeat) choose(MENUS[menu][menuIndex].id)
+    if (!e.repeat) {
+      const item = menu.items[menu.index]
+      if (item) choose(item.id)
+    }
     return true
   }
   return false
 }
-let keys = {}
-let keyFire = false
-let touchFire = false
-let fireT = 0
-let chargeT = 0
-let elapsed = 0 // s since (re)start, drives difficulty + boss timer
-let spawnT = 0 // s until next spawn
-let nextBossAt = BOSS_EVERY
-let lastTime = 0
-let shake = 0
-let invulnUntil = 0
-let respawnAt = 0
-let deathAt = 0
-let deathEmitted = false
-let bossCount = 0
-const MULT_STEPS = [1, 2, 3, 4, 6, 8]
-let multIdx = 0
-let mult = 1
-let killCount = 0
-let multPop = null // { x, y, t, text } rising "x4!" pop near the ship
-let beamFlash = 0 // additive flash along the beam, decays fast
-let beamShakeT = 0 // holds the shake up for 120 ms after a beam fires
-let lastWorld = 90
 
-// Terrain: angular mountain faces over a slowly varying cave envelope.
-let scrollX = 0
-let terrainSeedA = 1.7
-let terrainSeedB = 4.2
-let terrainPhase = 0
+// ---------------------------------------------------------------- Esc pause / hold-quit
 
-// ---------------------------------------------------------------- orientation
-
-// Screen (client) -> world.
-function toWorld(cx, cy) {
-  return portrait ? { x: SH - cy, y: cx } : { x: cx, y: cy }
+function escActive(): boolean {
+  return game.started && !game.gameOver
 }
 
-// ---------------------------------------------------------------- setup
-
-function setupCanvas() {
-  const c = canvas.value
-  if (!c) return
-  dpr = window.devicePixelRatio || 1
-  SW = c.offsetWidth
-  SH = c.offsetHeight
-  portrait = SH > SW
-  W = portrait ? SH : SW
-  H = portrait ? SW : SH
-  bottomBand = safeBottom()
-  if (!stage) stage = createPixelStage(c)
-  // About 3 CSS px per pixel: the ship keeps its old ~40 px size. The
-  // minimums measure the world (forward × lateral); portrait turns it.
-  const phone = Math.min(SW, SH) < 500
-  stage.resize(SW, SH, dpr, phone ? 260 : 400, phone ? 140 : 250, portrait)
-  backdropKey = ''
-  ship.x = Math.max(shipMinX(), 40, W * 0.18)
-  ship.y = ship.y || H / 2
-  ship.y = clamp(ship.y, 30, Math.min(H - 30, shipMaxY()))
+function togglePause(): void {
+  if (!game.started || game.gameOver) return
+  paused.value = !paused.value
+  for (const k of Object.keys(keys)) keys[k] = false
+  keyFire = false
+  touchFire = false
+  setMenu(paused.value ? 'pause' : null)
+  if (paused.value) sound.music.stop(false)
+  else sound.music.start('rtype')
 }
 
-function initStars() {
-  starsFar = []
-  starsMid = []
-  starsNear = []
-  for (let i = 0; i < 60; i++) starsFar.push({ x: Math.random() * W, y: Math.random() * H })
-  for (let i = 0; i < 32; i++) starsMid.push({ x: Math.random() * W, y: Math.random() * H })
-  for (let i = 0; i < 16; i++) starsNear.push({ x: Math.random() * W, y: Math.random() * H })
-}
-
-function hash(n) {
-  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453
-  return s - Math.floor(s)
-}
-
-function resetTerrain() {
-  scrollX = 0
-  terrainPhase = 0
-  terrainSeedA = 1.7 + Math.random() * 5
-  terrainSeedB = 4.2 + Math.random() * 5
-}
-
-function gapFrac() {
-  if (!gameStarted) return 0.92 // attract mode: calm and shallow
-  return Math.max(0.55, 0.85 - elapsed * 0.0025) // 85% -> 55% over ~2 min
-}
-
-function centerY() {
-  return H * 0.5 + Math.sin(scrollX * 0.0016 + 1.3) * H * 0.06
-}
-
-function noiseY(wx, seed) {
-  return Math.sin(wx * 0.004 + seed + terrainPhase)
-    + 0.5 * Math.sin(wx * 0.009 + seed * 1.7 + terrainPhase * 1.3)
-    + 0.25 * Math.sin(wx * 0.021 + seed * 2.3 + terrainPhase * 0.7)
-}
-
-function rawCeilYAt(sx) {
-  if (!gameStarted) return H * 0.05 + Math.sin((sx + scrollX) * 0.004 + terrainPhase) * H * 0.015
-  const gap = H * gapFrac()
-  return centerY() - gap / 2 + noiseY(sx + scrollX, terrainSeedA) * H * 0.045
-}
-
-function rawFloorYAt(sx) {
-  if (!gameStarted) return H * 0.95 + Math.sin((sx + scrollX) * 0.004 + terrainPhase + 2) * H * 0.015
-  const gap = H * gapFrac()
-  return centerY() + gap / 2 + noiseY(sx + scrollX, terrainSeedB) * H * 0.045
-}
-
-// World-anchored angular ridges: the collision surface is the rendered mesh edge.
-const TERRAIN_STEP = 64
-function wallYAt(sx, side) {
-  const wx = sx + scrollX
-  const col = Math.floor(wx / TERRAIN_STEP)
-  const t = wx / TERRAIN_STEP - col
-  const sample = n => {
-    const x = n * TERRAIN_STEP - scrollX
-    const raw = side === 'ceil' ? rawCeilYAt(x) : rawFloorYAt(x)
-    const peak = hash(n * 7 + (side === 'ceil' ? 31 : 79)) ** 3
-    return raw + (side === 'ceil' ? 1 : -1) * peak * H * (gameStarted ? .07 : .035)
-  }
-  return sample(col) * (1 - t) + sample(col + 1) * t
-}
-function ceilYAt(x) { return wallYAt(x, 'ceil') }
-function floorYAt(x) { return wallYAt(x, 'floor') }
-function insideTerrain(x, y, r) {
-  return [-r, 0, r].some(dx => y - r < ceilYAt(x + dx) || y + r > floorYAt(x + dx))
-}
-
-// ---------------------------------------------------------------- state
-
-// The Hangar ship, read live: the same hull the profile shows.
-let shipDef = readShipDef()
-
-function resetGame() {
-  if (!canvas.value) return
-  shipDef = readShipDef()
-  score = 0
-  lastScoreSent = -1
-  distPx = 0
-  lastDistSent = -1
-  lives = LIVES
-  elapsed = 0
-  spawnT = 0.8
-  nextBossAt = BOSS_EVERY
-  bossCount = 0
-  boss = null
-  bullets = []
-  beams = []
-  ebullets = []
-  enemies = []
-  particles = []
-  shockwaves = []
-  shake = 0
-  gameOver = false
-  gameStarted = true
+function quitToGameOver(): void {
+  if (!game.started || game.gameOver) return
   paused.value = false
   setMenu(null)
-  keys = {}
+  for (const k of Object.keys(keys)) keys[k] = false
   keyFire = false
-  ship.x = Math.max(shipMinX(), 40, W * 0.18)
-  ship.y = H / 2
-  ship.alive = true
-  force.attached = true
-  force.angle = 0
-  fireT = 0
-  chargeT = 0
-  invulnUntil = 0
-  respawnAt = 0
-  deathAt = 0
-  deathEmitted = false
-  multIdx = 0
-  mult = 1
-  killCount = 0
-  multPop = null
-  beamFlash = 0
-  beamShakeT = 0
-  resetTerrain()
-  resetPowerups()
-  sound.unlock()
-  sound.sfx.uiStart()
-  sound.music.start('rtype')
-  emit('restart')
-  emit('started')
-  emit('score', 0)
-  emit('distance', 0)
-  emit('lives', lives)
+  touchFire = false
+  quitRun(game)
+  drainEvents()
+  syncHudEmits()
 }
 
-// Attract mode: the game plays itself behind the card until Enter/tap.
-function startDemo() {
-  gameStarted = false
-  sound.music.stop()
-  gameOver = false
-  paused.value = false
-  keys = {}
-  keyFire = false
-  lives = LIVES
-  score = 0
-  distPx = 0
-  elapsed = 0
-  spawnT = 1.2
-  boss = null
-  bossCount = 0
-  nextBossAt = BOSS_EVERY
-  bullets = []
-  beams = []
-  ebullets = []
-  enemies = []
-  particles = []
-  shockwaves = []
-  ship.x = Math.max(shipMinX(), 40, W * 0.18)
-  ship.y = H / 2
-  ship.alive = true
-  force.attached = true
-  fireT = 0
-  chargeT = 0
-  invulnUntil = 0
-  multIdx = 0
-  mult = 1
-  killCount = 0
-  multPop = null
-  beamFlash = 0
-  beamShakeT = 0
-  resetTerrain()
-  resetPowerups()
-  setMenu('title')
+function doToggleForce(): void {
+  if (paused.value) return
+  if (toggleForce(game)) drainEvents()
 }
 
-function difficulty() {
-  const m = distPx / 50 // meters
-  return {
-    m,
-    world: 170 + Math.min(190, m * 0.4),
-    spawnEvery: Math.max(0.5, 1.5 - m * 0.0024),
-    speedMul: 1.05 + Math.min(0.9, m / 900),
-    hpBonus: Math.floor(m / 400),
-    eshot: 160 + Math.min(160, elapsed * (160 / 180)), // 160 -> 320 px/s over 3 min
-  }
+function doFlipForce(): void {
+  if (paused.value) return
+  if (flipForce(game)) drainEvents()
 }
 
-// ---------------------------------------------------------------- spawn
-
-function corridorClampY(y, x) {
-  const lo = ceilYAt(x) + 24
-  const hi = floorYAt(x) - 24
-  if (lo > hi) return (lo + hi) / 2
-  return clamp(y, lo, hi)
+function doReleaseBeam(): void {
+  if (paused.value || !game.started || game.gameOver) return
+  if (releaseWaveCannon(game) > 0) drainEvents()
 }
 
-function spawnYAvoidCenter() {
-  // While idle the profile card sits center screen: keep spawns readable
-  // by pushing them into the top/bottom thirds.
-  const y = Math.random() * H
-  if (!gameStarted && y > H * 0.32 && y < H * 0.68) {
-    const pushed = y < H / 2 ? Math.random() * H * 0.28 + 10 : H * 0.72 + Math.random() * H * 0.24
-    return corridorClampY(pushed, W)
-  }
-  return corridorClampY(y, W)
-}
+// ---------------------------------------------------------------- visual effects
 
-function spawnWave(d) {
-  if (elapsed < 20) {
-    // Opening stretch: fast drones only, no gunships — a mediocre human
-    // should survive ~45 s.
-    const n = 2 + Math.floor(Math.random() * 2)
-    const y0 = spawnYAvoidCenter()
-    for (let i = 0; i < n; i++) {
-      enemies.push({
-        kind: 'drone', x: W + 30 + i * 60, y: corridorClampY(y0 + (Math.random() - 0.5) * 120, W),
-        vx: (210 + Math.random() * 90) * d.speedMul, size: 13,
-        hp: 1 + Math.min(2, d.hpBonus), t: Math.random() * 10, phase: Math.random() * Math.PI * 2, score: 50,
-      })
-    }
-    return
-  }
-  const roll = Math.random()
-  if (roll < 0.42) {
-    // Weaver formation: 5–8 spinners in a sine wave.
-    const n = 5 + Math.floor(Math.random() * 4)
-    const baseY = spawnYAvoidCenter()
-    const amp = 40 + Math.random() * 70
-    const freq = 1.6 + Math.random() * 1.4
-    const phase = Math.random() * Math.PI * 2
-    const speed = (150 + Math.random() * 60) * d.speedMul
-    for (let i = 0; i < n; i++) {
-      enemies.push({
-        kind: 'weaver', x: W + 30 + i * 46, baseY, amp, freq, phase: phase + i * 0.45,
-        y: baseY, vx: speed, size: 15, hp: 1 + (d.hpBonus > 1 ? 1 : 0), t: Math.random() * 10,
-        score: 75,
-      })
-    }
-  } else if (roll < 0.7) {
-    // Drone pair/triple: fast diamonds, straight with a wobble.
-    const n = 2 + Math.floor(Math.random() * 2)
-    const y0 = spawnYAvoidCenter()
-    for (let i = 0; i < n; i++) {
-      enemies.push({
-        kind: 'drone', x: W + 30 + i * 60, y: corridorClampY(y0 + (Math.random() - 0.5) * 120, W),
-        vx: (210 + Math.random() * 90) * d.speedMul, size: 13,
-        hp: 1 + Math.min(2, d.hpBonus), t: Math.random() * 10, phase: Math.random() * Math.PI * 2, score: 50,
-      })
-    }
-  } else if (roll < 0.88) {
-    // Hexagon: slower, more HP, drifts toward the ship's lane.
-    enemies.push({
-      kind: 'hex', x: W + 40, y: spawnYAvoidCenter(),
-      vx: (110 + Math.random() * 50) * d.speedMul, size: 19,
-      hp: 2 + Math.min(3, d.hpBonus), t: 0, score: 100,
-    })
-  } else {
-    // Gunship: slow tanky, parks at 70% width and fires aimed shots.
-    enemies.push({
-      kind: 'gunship', x: W + 50, y: corridorClampY(H * 0.2 + Math.random() * H * 0.6, W),
-      vx: (80 + Math.random() * 30) * d.speedMul, size: 24,
-      hp: 4 + Math.min(5, d.hpBonus + bossCount), t: 0, score: 250,
-      shotT: 1.2 + Math.random(), parked: false, vy: 0,
-    })
-  }
-}
-
-function spawnBoss(d) {
-  bossCount++
-  if (gameStarted) sound.sfx.ufo()
-  const hp = 26 + bossCount * 14 + Math.floor(d.m / 60)
-  boss = {
-    x: W + 120, y: H / 2, ringR: 64, coreR: 17,
-    angle: 0, gap: 0.85, hp, maxHp: hp, t: 0,
-    shotT: 1.6, burstT: 4, entering: true,
-    beamHit: new Map(),
-  }
-}
-
-// ---------------------------------------------------------------- effects
-
-function spawnParticles(x, y, color, count, spread) {
+function spawnParticles(x: number, y: number, color: string, count: number, spread = 220): void {
   for (let i = 0; i < count; i++) {
     if (particles.length >= MAX_PARTICLES) particles.shift()
     const a = Math.random() * Math.PI * 2
-    const s = 40 + Math.random() * (spread || 220)
+    const s = 35 + Math.random() * spread
     particles.push({
       x, y,
       vx: Math.cos(a) * s,
@@ -538,1111 +284,1031 @@ function spawnParticles(x, y, color, count, spread) {
   }
 }
 
-function spawnShards(x, y, color, count) {
-  // Outline shards: short rotating line segments in the victim's colour.
+function spawnShards(x: number, y: number, color: string, count: number): void {
   for (let i = 0; i < count; i++) {
     if (particles.length >= MAX_PARTICLES) particles.shift()
     const a = Math.random() * Math.PI * 2
-    const s = 60 + Math.random() * 220
+    const s = 60 + Math.random() * 230
     particles.push({
       x, y,
       vx: Math.cos(a) * s,
       vy: Math.sin(a) * s,
       life: 1,
-      decay: 1.2 + Math.random() * 1.4,
+      decay: 1.15 + Math.random() * 1.4,
+      size: 2,
       shard: true,
       rot: Math.random() * Math.PI * 2,
-      rotV: (Math.random() - 0.5) * 10,
+      rotV: (Math.random() - 0.5) * 11,
       len: 4 + Math.random() * 7,
       color,
     })
   }
 }
 
-function addKillScore(base, x, y) {
-  killCount++
-  if (killCount % 8 === 0 && multIdx < MULT_STEPS.length - 1) {
-    multIdx++
-    mult = MULT_STEPS[multIdx]
-    multPop = { x: x !== undefined ? x : ship.x + 30, y: y !== undefined ? y : ship.y - 30, t: 0, text: 'x' + mult + '!' }
-    if (gameStarted) sound.sfx.powerup()
-  }
-  if (gameStarted) {
-    score += base * mult
-    if (score !== lastScoreSent) { lastScoreSent = score; emit('score', score) }
-  }
+function triggerShockwave(x: number, y: number, color = ORANGE, maxSpeed = 460): void {
+  shockwaves.push({ x, y, radius: 6, maxSpeed, life: 1, color })
 }
 
-function triggerShockwave(x, y, color) {
-  shockwaves.push({ x, y, radius: 6, life: 1, color: color || ORANGE })
+function explode(x: number, y: number, big: boolean, accent = ORANGE): void {
+  spawnParticles(x, y, '#ffffff', big ? 12 : 6, 170)
+  spawnParticles(x, y, accent, big ? 26 : 14, 320)
+  spawnParticles(x, y, CYAN, big ? 12 : 6, 230)
+  triggerShockwave(x, y, accent, big ? 540 : 420)
 }
 
-function explode(x, y, big) {
-  spawnParticles(x, y, '#ffffff', big ? 10 : 6, 160)
-  spawnParticles(x, y, ORANGE, big ? 26 : 14, 320)
-  spawnParticles(x, y, CYAN, big ? 14 : 8, 240)
-  triggerShockwave(x, y)
-  shake = Math.min(1, shake + (big ? 0.9 : 0.4))
-}
-
-function fireBeam() {
-  beams.push({ x: ship.x + 24, y: ship.y, vx: 950, life: 1.4, t: 0, width: upgrades.beam?.mode === 'wide' ? 95 : 60, damage: upgrades.beam?.mode === 'wide' ? 6 : 4 })
-  spawnParticles(ship.x + 24, ship.y, CYAN, 12, 200)
-  shake = Math.min(1, shake + 0.55)
-  beamShakeT = 0.12 // 120 ms screen shake
-  beamFlash = 1
-  if (gameStarted) sound.sfx.beam()
-}
-
-function shootVolley() {
-  const spread = upgrades.gun?.mode === 'spread'
-  for (const vy of spread ? [-180, 0, 180] : [0]) {
-    bullets.push({ x: ship.x + 22, y: ship.y - 3, vx: BULLET_SPEED, vy })
-  }
-  fireAlt = !fireAlt
-  const mode = upgrades.force?.mode
-  if ((force.attached && fireAlt) || mode) {
-    for (const vy of mode === 'twin' ? [-110, 110] : [0]) {
-      bullets.push({ x: force.x + 8, y: force.y, vx: BULLET_SPEED, vy, seeker: mode === 'seeker' })
-    }
-  }
-}
-function fireOnce() {
-  if (!gameStarted || gameOver || !ship.alive || paused.value) return
-  shootVolley()
-  sound.sfx.shoot()
-  fireT = 0
-}
-function dropPickup(x, y) {
-  if (!gameStarted || gameOver || pickups.length >= 3) return
-  const spec = POWERUPS[pickupIndex++ % POWERUPS.length]
-  pickups.push({ ...spec, x: clamp(x, ship.x + 90, W - 30), y: corridorClampY(y, x), life: 12 })
-}
-function updatePowerups(dt, world) {
-  if (!gameStarted || gameOver || !ship.alive) return
-  for (const slot of ['gun', 'beam', 'force']) {
-    if (upgrades[slot] && (upgrades[slot].time -= dt) <= 0) upgrades[slot] = null
-  }
-  if (pickupNotice && (pickupNotice.time -= dt) <= 0) pickupNotice = null
-  pickupTimer -= dt
-  if (pickupTimer <= 0) { dropPickup(W - 40, H * (.3 + hash(pickupIndex + 9) * .4)); pickupTimer = 9 }
-  for (let i = pickups.length - 1; i >= 0; i--) {
-    const p = pickups[i]
-    p.x -= world * .7 * dt
-    p.y = corridorClampY(p.y, p.x)
-    p.life -= dt
-    if (Math.hypot(p.x - ship.x, p.y - ship.y) < 30) {
-      upgrades[p.slot] = { mode: p.mode, label: p.label, time: 20 }
-      pickupNotice = { label: p.label, time: 2.5 }
-      spawnParticles(p.x, p.y, GOLD, 16, 150)
-      triggerShockwave(p.x, p.y, GOLD)
-      pickups.splice(i, 1)
-    } else if (p.life <= 0 || p.x < -30) pickups.splice(i, 1)
-  }
-}
-
-function killEnemyAt(i) {
-  const e = enemies[i]
-  explode(e.x, e.y, e.kind === 'gunship')
-  if (gameStarted) boomSfx(e.kind === 'gunship')
-  spawnShards(e.x, e.y, ORANGE, e.kind === 'gunship' ? 14 : 8)
-  addKillScore(e.score, e.x, e.y)
-  enemies.splice(i, 1)
-}
-
-function onShipHit(now) {
-  if (now < invulnUntil || !ship.alive) return
-  explode(ship.x, ship.y, true)
-  spawnShards(ship.x, ship.y, CYAN, 12)
-  multIdx = 0 // taking a hit resets the streak multiplier to x1
-  mult = 1
-  killCount = 0
-  multPop = null
-  if (!gameStarted) {
-    // Autopilot got clipped: respawn quietly, the show goes on.
-    ship.alive = false
-    respawnAt = now + 1.0
-    invulnUntil = now + 3.0
-    return
-  }
-  upgrades = { gun: null, beam: null, force: null }
-  pickups = []
-  chargeT = 0
-  lives--
-  emit('lives', lives)
-  ship.alive = false
-  if (lives <= 0) {
-    gameOver = true
-    deathAt = now
-    sound.sfx.explosion(true)
-    sound.sfx.gameOver()
-    sound.music.stop()
-  } else {
-    sound.sfx.lifeLost()
-    respawnAt = now + 1.2
-    invulnUntil = respawnAt + 2.5 // 2.5 s blinking invulnerability after respawn
-  }
-}
-
-// ---------------------------------------------------------------- Esc pause / hold-quit
-
-function escActive() {
-  return gameStarted && !gameOver
-}
-
-function togglePause() {
-  if (!gameStarted || gameOver) return
-  paused.value = !paused.value
-  keys = {}
-  keyFire = false
-  setMenu(paused.value ? 'pause' : null)
-  if (paused.value) sound.music.stop(false)
-  else sound.music.start('rtype')
-}
-
-// A 3 s Escape hold cancels the run: the same death as losing the last ship,
-// so the landing shows GAME OVER with the run's score. Times are in seconds
-// (update() works in nowMs / 1000).
-function quitToGameOver() {
-  if (!gameStarted || gameOver) return
-  paused.value = false
-  setMenu(null)
-  keys = {}
-  keyFire = false
-  explode(ship.x, ship.y, true)
-  spawnShards(ship.x, ship.y, CYAN, 12)
-  lives = 0
-  emit('lives', lives)
-  ship.alive = false
-  gameOver = true
-  deathAt = performance.now() / 1000
-  sound.sfx.explosion(true)
-  sound.sfx.gameOver()
-  sound.music.stop()
-}
-
-// ---------------------------------------------------------------- update
-
-function clamp(v, lo, hi) {
-  return Math.max(lo, Math.min(hi, v))
-}
-
-function autopilot(dt, now) {
-  // Simple dodge: find the nearest threat ahead, swim away from its lane.
-  let threatY = null
-  let bestX = Infinity
-  for (let i = 0; i < ebullets.length; i++) {
-    const b = ebullets[i]
-    if (b.x > ship.x - 30 && b.x < ship.x + 430 && b.x < bestX) {
-      bestX = b.x
-      threatY = b.y
-    }
-  }
-  if (threatY === null) {
-    for (let i = 0; i < enemies.length; i++) {
-      const e = enemies[i]
-      if (e.x > ship.x && e.x < ship.x + 380 && e.x < bestX) {
-        bestX = e.x
-        threatY = e.y
-      }
-    }
-  }
-  let targetY = H / 2 + Math.sin(now * 0.7) * H * 0.1
-  if (threatY !== null) targetY = ship.y < threatY ? ship.y - 130 : ship.y + 130
-  // Respect the cave walls.
-  const margin = 34
-  targetY = clamp(targetY, ceilYAt(ship.x) + margin, floorYAt(ship.x) - margin)
-  targetY = clamp(targetY, 24, Math.min(H - 24, shipMaxY()))
-  if (ship.y < ceilYAt(ship.x) + 40 || ship.y > floorYAt(ship.x) - 40) {
-    targetY = (ceilYAt(ship.x) + floorYAt(ship.x)) / 2
-  }
-  const targetX = clamp(Math.max(shipMinX(), 40, W * 0.18), 20, W * 0.45)
-  ship.x += clamp(targetX - ship.x, -1, 1) * SHIP_SPEED * 0.5 * dt
-  ship.y += clamp(targetY - ship.y, -1, 1) * SHIP_SPEED * 0.9 * dt
-}
-
-function update(nowMs) {
-  const now = nowMs / 1000
-  let dt = (nowMs - lastTime) / 1000
-  if (!(dt > 0)) dt = 0.016
-  dt = Math.min(dt, 0.05) // clamp to 50ms for frame-rate independence
-  lastTime = nowMs
-  const demo = !gameStarted
-  const d = difficulty()
-
-  // Scroll the world (attract mode drifts slower, stays calm).
-  const world = demo ? 90 : d.world
-  lastWorld = world
-  distPx += demo ? 0 : world * dt
-  if (!demo) {
-    const m = Math.floor(distPx / 50)
-    if (m !== lastDistSent) {
-      lastDistSent = m
-      emit('distance', m)
-      score += 1 // distance trickle
-      if (score !== lastScoreSent) { lastScoreSent = score; emit('score', score) }
-    }
-  }
-  elapsed += dt
-
-  // Cave walls flow past (position is a function of scrollX).
-  scrollX += world * dt
-  terrainPhase += dt * 0.25
-
-  // Starfield: 3 parallax layers drift left at different rates.
-  for (let i = 0; i < starsFar.length; i++) {
-    const s = starsFar[i]
-    s.x -= (world * 0.15 + 6) * dt
-    if (s.x < -4) { s.x = W + 4; s.y = Math.random() * H }
-  }
-  for (let i = 0; i < starsMid.length; i++) {
-    const s = starsMid[i]
-    s.x -= (world * 0.35 + 10) * dt
-    if (s.x < -4) { s.x = W + 4; s.y = Math.random() * H }
-  }
-  for (let i = 0; i < starsNear.length; i++) {
-    const s = starsNear[i]
-    s.x -= (world * 0.8 + 20) * dt
-    if (s.x < -8) { s.x = W + 8; s.y = Math.random() * H }
-  }
-
-
-  // Respawn handling.
-  if (!ship.alive && !gameOver && now >= respawnAt) {
-    ship.alive = true
-    ship.x = Math.max(shipMinX(), 40, W * 0.18)
-    ship.y = H / 2
-    force.attached = true
-    force.angle = 0
-  }
-
-  // Ship movement.
-  if (ship.alive && !gameOver) {
-    if (demo) {
-      autopilot(dt, now)
-    } else {
-      const up = keys['ArrowUp'] || keys['KeyW']
-      const dn = keys['ArrowDown'] || keys['KeyS']
-      const lf = keys['ArrowLeft'] || keys['KeyA']
-      const rt = keys['ArrowRight'] || keys['KeyD']
-      let mx = (rt ? 1 : 0) - (lf ? 1 : 0)
-      let my = (dn ? 1 : 0) - (up ? 1 : 0)
-      if (portrait) {
-        // Up on the keyboard is forward (+x); left/right is lateral (y).
-        const f = my
-        my = mx
-        mx = -f
-      }
-      if (touchActive && touchTarget.active) {
-        const dx = touchTarget.x - ship.x
-        const dy = touchTarget.y - ship.y
-        const dead = 6
-        mx = Math.abs(dx) > dead ? clamp(dx / 60, -1, 1) : 0
-        my = Math.abs(dy) > dead ? clamp(dy / 60, -1, 1) : 0
-        const sp = SHIP_SPEED * 1.15
-        ship.x += mx * sp * dt
-        ship.y += my * sp * dt
-      } else {
-        if (mx && my) { mx *= Math.SQRT1_2; my *= Math.SQRT1_2 }
-        ship.x += mx * SHIP_SPEED * dt
-        ship.y += my * SHIP_SPEED * dt
-      }
-    }
-    ship.x = clamp(ship.x, shipMinX(), W * 0.45)
-    ship.y = clamp(ship.y, 20, shipMaxY())
-    // Cave walls bite; the rendered angular rim is also the collision surface.
-    if (!demo && now >= invulnUntil) {
-      if (insideTerrain(ship.x, ship.y, 9)) {
-        onShipHit(now)
-      }
-    }
-  }
-
-  // Force pod orbit / flight.
-  force.angle += dt * 4.2
-  if (force.attached) {
-    force.x = ship.x + Math.cos(force.angle) * 30
-    force.y = ship.y + Math.sin(force.angle) * 30
-  } else {
-    force.x += 900 * dt
-    force.y += (ship.y - force.y) * Math.min(1, dt * 2)
-    const maxX = ship.x + W * 0.45
-    if (force.x > maxX) force.x = maxX
-  }
-
-  // Firing: hold for auto-fire, hold >0.8s then release for charge beam.
-  updatePowerups(dt, world)
-  const firing = demo || keyFire || touchFire
-  if (firing && ship.alive && !gameOver) {
-    chargeT += dt
-    fireT += dt
-    if (fireT >= (upgrades.gun?.mode === 'rapid' ? .075 : FIRE_INTERVAL)) {
-      fireT = 0
-      shootVolley()
-      if (!demo) pewSfx()
-    }
-    if (demo && chargeT > 1.4) {
-      // Autopilot shows off the beam now and then.
-      fireBeam()
-      chargeT = 0
-    }
-  } else {
-    if (!demo && chargeT >= chargeTime() && ship.alive && !gameOver) fireBeam()
-    chargeT = 0
-    fireT = FIRE_INTERVAL // first shot immediate on press
-  }
-
-  // Player bullets.
-  for (let i = bullets.length - 1; i >= 0; i--) {
-    const b = bullets[i]
-    if (b.seeker) {
-      const target = enemies.filter(e => e.x > b.x).sort((a, c) => Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y))[0] || boss
-      if (target) b.vy += (clamp((target.y - b.y) * 5, -360, 360) - b.vy) * Math.min(1, dt * 8)
-    }
-    b.x += b.vx * dt
-    b.y += b.vy * dt
-    if (b.x > W + 20 || b.y < -30 || b.y > H + 30) bullets.splice(i, 1)
-  }
-
-  // Charge beams: fly right, pierce everything, eat enemy bullets.
-  for (let i = beams.length - 1; i >= 0; i--) {
-    const bm = beams[i]
-    bm.t += dt
-    bm.x += bm.vx * dt
-    bm.life -= dt
-    if (bm.life <= 0 || bm.x - 120 > W) { beams.splice(i, 1); continue }
-    for (let j = ebullets.length - 1; j >= 0; j--) {
-      const eb = ebullets[j]
-      if (Math.abs(eb.x - bm.x) < 90 && Math.abs(eb.y - bm.y) < bm.width) {
-        spawnParticles(eb.x, eb.y, CYAN, 2, 120)
-        ebullets.splice(j, 1)
-      }
-    }
-    for (let j = enemies.length - 1; j >= 0; j--) {
-      const e = enemies[j]
-      if (e.beamHit === bm) continue
-      if (Math.abs(e.x - bm.x) < 70 && Math.abs(e.y - bm.y) < bm.width) {
-        e.beamHit = bm
-        e.hp -= bm.damage
-        spawnParticles(e.x, e.y, '#ffffff', 6, 200)
-        if (e.hp <= 0) killEnemyAt(j)
-      }
-    }
-    if (boss && !boss.beamHit.has(bm)) {
-      const dx = boss.x - bm.x
-      const dy = boss.y - bm.y
-      if (Math.abs(dx) < 90 && Math.hypot(dx, dy) < boss.ringR + 30) {
-        boss.beamHit.set(bm, 1)
-        boss.hp -= bm.damage
-        spawnParticles(boss.x, boss.y, '#ffffff', 8, 240)
-        if (boss.hp <= 0) killBoss()
-      }
-    }
-  }
-
-  // Spawning (slower + center-safe while idle; throttled during boss).
-  spawnT -= dt
-  if (spawnT <= 0 && !gameOver) {
-    spawnWave(d)
-    spawnT = (demo ? 2.2 : d.spawnEvery) * (boss ? 1.8 : 1) * (0.8 + Math.random() * 0.4)
-  }
-
-  // Boss timer: first at ~45s, then every ~45s, endless.
-  if (!boss && elapsed >= nextBossAt && !gameOver) spawnBoss(d)
-  if (boss) updateBoss(dt, d, now)
-
-  // Enemies.
-  for (let i = enemies.length - 1; i >= 0; i--) {
-    const e = enemies[i]
-    e.t += dt
-    if (e.kind === 'weaver') {
-      e.x -= e.vx * dt
-      e.y = e.baseY + Math.sin(e.t * e.freq + e.phase) * e.amp
-    } else if (e.kind === 'drone') {
-      e.x -= e.vx * dt
-      e.y += Math.sin(e.t * 3 + e.phase) * 40 * dt
-    } else if (e.kind === 'hex') {
-      e.x -= e.vx * dt
-      e.y += Math.cos(e.t * 1.2) * 50 * dt
-      e.y += clamp(ship.y - e.y, -1, 1) * 24 * dt
-    } else if (e.kind === 'gunship') {
-      if (!e.parked) {
-        e.x -= e.vx * dt
-        if (e.x < W * 0.72) e.parked = true
-      } else {
-        e.y += Math.sin(e.t * 0.9) * 46 * dt
-      }
-      if (e.parked && !demo && ship.alive && !gameOver) {
-        e.shotT -= dt
-        if (e.shotT <= 0) {
-          e.shotT = Math.max(0.9, 1.9 - d.m * 0.001)
-          const dx = ship.x - e.x
-          const dy = ship.y - e.y
-          const len = Math.hypot(dx, dy) || 1
-          const sp = d.eshot
-          ebullets.push({ x: e.x - 20, y: e.y, vx: dx / len * sp, vy: dy / len * sp })
-          pewSfxEnemy()
-        }
-      }
-    }
-    // Sine-path followers never fly through the wall fill.
-    if (e.kind === 'weaver' || e.kind === 'drone' || e.kind === 'hex' || e.kind === 'gunship') {
-      e.y = corridorClampY(e.y, e.x)
-    }
-    if (e.x < -60) { enemies.splice(i, 1); continue }
-    // Ram check.
-    if (ship.alive && !gameOver && now >= invulnUntil) {
-      const dx = e.x - ship.x
-      const dy = e.y - ship.y
-      const r = e.size * 0.6 + 11
-      if (dx * dx + dy * dy < r * r) {
-        onShipHit(now)
-        e.hp -= 2
-        spawnParticles(e.x, e.y, ORANGE, 6, 200)
-        if (e.hp <= 0) killEnemyAt(i)
-        continue
-      }
-    }
-  }
-
-  // Force pod: rams enemies while launched, eats enemy bullets always.
-  if (ship.alive && !gameOver) {
-    if (!force.attached) {
-      for (let j = enemies.length - 1; j >= 0; j--) {
-        const e = enemies[j]
-        const dx = e.x - force.x
-        const dy = e.y - force.y
-        const r = e.size * 0.6 + 12
-        if (dx * dx + dy * dy < r * r) {
-          e.hp -= 60 * dt
-          if (Math.random() < 0.3) spawnParticles(force.x, force.y, CYAN, 1, 140)
-          if (e.hp <= 0) killEnemyAt(j)
-        }
-      }
-    }
-    const eatR = force.attached ? 14 : 18
-    for (let j = ebullets.length - 1; j >= 0; j--) {
-      const eb = ebullets[j]
-      const dx = eb.x - force.x
-      const dy = eb.y - force.y
-      if (dx * dx + dy * dy < eatR * eatR) {
-        spawnParticles(eb.x, eb.y, CYAN, 3, 140)
-        ebullets.splice(j, 1)
-      }
-    }
-  }
-
-  // Bullet vs enemy.
-  for (let i = bullets.length - 1; i >= 0; i--) {
-    const b = bullets[i]
-    let consumed = false
-    for (let j = enemies.length - 1; j >= 0; j--) {
-      const e = enemies[j]
-      const dx = b.x - e.x
-      const dy = b.y - e.y
-      const r = e.size * 0.6 + 5
-      if (dx * dx + dy * dy < r * r) {
-        e.hp--
-        spawnParticles(b.x, b.y, ORANGE, 3, 160)
-        bullets.splice(i, 1)
-        consumed = true
-        if (e.hp <= 0) killEnemyAt(j)
-        else if (gameStarted) tickSfx()
+function drainEvents(): void {
+  const audible = game.started
+  while (game.events.length > 0) {
+    const ev = game.events.shift()!
+    switch (ev.type) {
+      case 'shoot':
+        if (audible) rtypeSfx.shoot(ev.rapid)
+        break
+      case 'crystalFire':
+        if (audible) rtypeSfx.crystal(ev.crystal)
+        break
+      case 'missileFire':
+        if (audible) rtypeSfx.missile()
+        break
+      case 'chargeTier':
+        if (audible) rtypeSfx.chargeTier(ev.tier)
+        triggerShockwave(game.ship.x + 20, game.ship.y, ev.tier === 3 ? GOLD : CYAN, 220 + ev.tier * 60)
+        spawnParticles(game.ship.x + 20, game.ship.y, ev.tier === 3 ? GOLD : '#ffffff', 6 + ev.tier * 3, 140)
+        break
+      case 'waveCannon':
+        if (audible) rtypeSfx.waveCannon(ev.tier)
+        spawnParticles(ev.x, ev.y, ev.tier === 3 ? GOLD : CYAN, 10 + ev.tier * 8, 200 + ev.tier * 60)
+        triggerShockwave(ev.x, ev.y, ev.tier === 3 ? '#ffffff' : CYAN, 360 + ev.tier * 120)
+        break
+      case 'forceLaunch':
+        if (audible) rtypeSfx.forceLaunch()
+        spawnParticles(ev.x, ev.y, CYAN, 10, 180)
+        break
+      case 'forceRecall':
+        if (audible) rtypeSfx.forceRecall()
+        break
+      case 'forceDock':
+        if (audible) rtypeSfx.forceDock()
+        triggerShockwave(ev.x, ev.y, CYAN, 280)
+        spawnParticles(ev.x, ev.y, '#ffffff', 8, 140)
+        break
+      case 'forceAbsorb':
+        if (audible) rtypeSfx.forceAbsorb()
+        spawnParticles(ev.x, ev.y, CYAN, 4, 150)
+        break
+      case 'reflectBounce':
+        if (audible) rtypeSfx.reflectBounce()
+        spawnParticles(ev.x, ev.y, CYAN, 4, 120)
+        break
+      case 'shieldClank':
+        if (audible) rtypeSfx.shieldClank()
+        spawnParticles(ev.x, ev.y, '#ffffff', 5, 170)
+        break
+      case 'enemyHit':
+        if (audible) rtypeSfx.enemyHit()
+        spawnParticles(ev.x, ev.y, ORANGE, 3, 150)
+        break
+      case 'enemyKill':
+        if (audible) rtypeSfx.enemyKill(ev.heavy)
+        explode(ev.x, ev.y, ev.heavy, ev.kind === 'pow' ? GOLD : ORANGE)
+        spawnShards(ev.x, ev.y, ev.kind === 'pow' ? GOLD : ORANGE, ev.heavy ? 14 : 7)
+        break
+      case 'formationClear':
+        if (audible) rtypeSfx.formationClear()
+        triggerShockwave(ev.x, ev.y, GOLD, 420)
+        break
+      case 'enemyShoot':
+        if (audible) rtypeSfx.enemyShoot()
+        break
+      case 'pickup': {
+        const spec = PICKUP_SPECS[ev.kind]
+        if (audible) rtypeSfx.pickup(spec.isCrystal)
+        spawnParticles(ev.x, ev.y, spec.color, 18, 170)
+        triggerShockwave(ev.x, ev.y, spec.color, 360)
         break
       }
-    }
-    if (consumed) continue
-    if (boss) {
-      const dx = b.x - boss.x
-      const dy = b.y - boss.y
-      const dist = Math.hypot(dx, dy)
-      if (dist < boss.ringR + 12) {
-        // The ring blocks shots; the gap lets them through to the core.
-        let ang = Math.atan2(dy, dx) - boss.angle
-        while (ang > Math.PI) ang -= Math.PI * 2
-        while (ang < -Math.PI) ang += Math.PI * 2
-        const throughGap = Math.abs(ang) < boss.gap / 2
-        if (Math.abs(dist - boss.ringR) < 12 && !throughGap) {
-          spawnParticles(b.x, b.y, ORANGE, 3, 140)
-          bullets.splice(i, 1)
-        } else if (dist < boss.coreR + 6) {
-          boss.hp--
-          spawnParticles(b.x, b.y, '#ffffff', 4, 180)
-          bullets.splice(i, 1)
-          if (boss.hp <= 0) killBoss()
-          else if (gameStarted) tickSfx()
+      case 'multUp':
+        if (audible) rtypeSfx.formationClear()
+        break
+      case 'extraLife':
+        if (audible) rtypeSfx.extraLife()
+        triggerShockwave(game.ship.x, game.ship.y, '#3fd8b0', 480)
+        break
+      case 'playerHit':
+        explode(ev.x, ev.y, true, CYAN)
+        spawnShards(ev.x, ev.y, CYAN, 14)
+        if (audible) {
+          rtypeSfx.playerHit(ev.gameOver)
+          if (ev.gameOver) sound.music.stop()
         }
-      }
-    }
-  }
-
-  // Enemy bullets.
-  for (let i = ebullets.length - 1; i >= 0; i--) {
-    const b = ebullets[i]
-    b.x += b.vx * dt
-    b.y += b.vy * dt
-    if (b.x < -20 || b.x > W + 20 || b.y < -20 || b.y > H + 20) {
-      ebullets.splice(i, 1)
-      continue
-    }
-    if (insideTerrain(b.x, b.y, 2)) {
-      // Enemy fire dies on the cave walls.
-      spawnParticles(b.x, b.y, ORANGE, 2, 100)
-      ebullets.splice(i, 1)
-      continue
-    }
-    if (ship.alive && !gameOver && now >= invulnUntil) {
-      const dx = b.x - ship.x
-      const dy = b.y - ship.y
-      if (dx * dx + dy * dy < 13 * 13) {
-        ebullets.splice(i, 1)
-        onShipHit(now)
-      }
-    }
-  }
-
-  // Boss vs ship ram.
-  if (boss && ship.alive && !gameOver && now >= invulnUntil) {
-    const dx = boss.x - ship.x
-    const dy = boss.y - ship.y
-    if (dx * dx + dy * dy < (boss.ringR + 8) * (boss.ringR + 8)) onShipHit(now)
-  }
-
-  // Particles, shockwaves, shake, beam flash, multiplier pop.
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i]
-    p.x += p.vx * dt
-    p.y += p.vy * dt
-    p.vx *= 0.985
-    p.vy *= 0.985
-    if (p.shard) p.rot += p.rotV * dt
-    p.life -= p.decay * dt
-    if (p.life <= 0) particles.splice(i, 1)
-  }
-  for (let i = shockwaves.length - 1; i >= 0; i--) {
-    const sw = shockwaves[i]
-    sw.radius += 460 * dt
-    sw.life -= 1.7 * dt
-    if (sw.life <= 0) shockwaves.splice(i, 1)
-  }
-  shake = Math.max(0, shake - 2.6 * dt)
-  if (beamShakeT > 0) {
-    beamShakeT -= dt
-    shake = Math.max(shake, 0.55) // hold the beam shake for its 120 ms
-  }
-  beamFlash = Math.max(0, beamFlash - 6 * dt)
-  if (multPop) {
-    multPop.t += dt
-    if (multPop.t > 1) multPop = null
-  }
-
-  // Delayed death emit so the explosion plays out (breakout pattern).
-  if (gameOver && !deathEmitted && now - deathAt > 0.9) {
-    deathEmitted = true
-    emit('death')
-  }
-}
-
-function updateBoss(dt, d, now) {
-  boss.t += dt
-  if (boss.entering) {
-    boss.x -= 160 * dt
-    if (boss.x <= W * 0.78) { boss.x = W * 0.78; boss.entering = false }
-  } else {
-    boss.y = H / 2 + Math.sin(boss.t * 0.7) * H * 0.22
-    boss.x = W * 0.78 + Math.sin(boss.t * 0.4) * 30
-  }
-  boss.angle += dt * 0.65
-  if (!gameStarted) return // attract-mode boss is scenery, it never shoots
-  if (ship.alive && !gameOver && !boss.entering) {
-    boss.shotT -= dt
-    if (boss.shotT <= 0) {
-      boss.shotT = Math.max(0.8, 1.4 - bossCount * 0.1)
-      const dx = ship.x - boss.x
-      const dy = ship.y - boss.y
-      const len = Math.hypot(dx, dy) || 1
-      const sp = d.eshot * 0.9
-      ebullets.push({ x: boss.x - 30, y: boss.y, vx: dx / len * sp, vy: dy / len * sp })
-    }
-    boss.burstT -= dt
-    if (boss.burstT <= 0) {
-      boss.burstT = 4.2
-      for (let k = 0; k < 8; k++) {
-        const a = (Math.PI * 2 / 8) * k + boss.angle
-        ebullets.push({ x: boss.x, y: boss.y, vx: Math.cos(a) * d.eshot * 0.6, vy: Math.sin(a) * d.eshot * 0.6 })
-      }
+        break
+      case 'bossWarning':
+        if (audible) rtypeSfx.bossWarning()
+        break
+      case 'bossPartBreak':
+        if (audible) rtypeSfx.bossPartBreak()
+        explode(ev.x, ev.y, true, GOLD)
+        spawnShards(ev.x, ev.y, ORANGE, 16)
+        break
+      case 'bossPhase':
+        if (audible) rtypeSfx.bossPhase()
+        triggerShockwave(ev.x, ev.y, PINK, 600)
+        spawnParticles(ev.x, ev.y, PINK, 24, 300)
+        break
+      case 'bossLaserFire':
+        if (audible) rtypeSfx.bossLaser()
+        break
+      case 'bossKill':
+        if (audible) rtypeSfx.bossKill()
+        explode(ev.x, ev.y, true, GOLD)
+        explode(ev.x - 24, ev.y - 20, true, PINK)
+        explode(ev.x + 20, ev.y + 18, true, CYAN)
+        spawnShards(ev.x, ev.y, ORANGE, 24)
+        spawnShards(ev.x, ev.y, CYAN, 14)
+        break
+      case 'sectorEnter':
+        backdropKey = ''
+        rockPatStyle = null
+        break
+      case 'deathEmit':
+        emit('death')
+        break
     }
   }
 }
 
-function killBoss() {
-  explode(boss.x, boss.y, true)
-  triggerShockwave(boss.x, boss.y, CYAN)
-  spawnShards(boss.x, boss.y, ORANGE, 20)
-  spawnShards(boss.x, boss.y, CYAN, 10)
-  addKillScore(2000, boss.x, boss.y)
-  dropPickup(boss.x, boss.y)
-  if (gameStarted) {
-    boomSfx(true)
-    sound.sfx.levelClear()
-  }
-  boss = null
-  nextBossAt = elapsed + BOSS_EVERY
+// ---------------------------------------------------------------- setup & orientation
+
+function toWorld(cx: number, cy: number): { x: number; y: number } {
+  return portrait ? { x: SH - cy, y: cx } : { x: cx, y: cy }
 }
 
-// ---------------------------------------------------------------- draw
-// Everything below draws in the stage's logical pixels, in world
-// orientation (the stage turns the scene for portrait). L() takes a CSS
-// world coordinate to the pixel grid; hudAt() maps a world point to the
-// upright HUD layer. Rock, ship and enemies are lit by the light map;
-// shots, beams, sparks and crystals glow.
-
-function L(v) {
-  return Math.round(v / stage.k)
+function setupCanvas(): void {
+  const c = canvas.value
+  if (!c) return
+  dpr = window.devicePixelRatio || 1
+  SW = c.offsetWidth
+  SH = c.offsetHeight
+  portrait = SH > SW
+  const W = portrait ? SH : SW
+  const H = portrait ? SW : SH
+  const band = safeBottom()
+  if (!stage) stage = createPixelStage(c)
+  const phone = Math.min(SW, SH) < 500
+  stage.resize(SW, SH, dpr, phone ? 260 : 400, phone ? 140 : 250, portrait)
+  backdropKey = ''
+  resizeGame(game, W, H, portrait, band)
 }
 
-// World point -> upright HUD pixel (portrait: screen (y, SH - x)).
-function hudAt(wx, wy) {
-  if (!stage.rotated) return { x: L(wx), y: L(wy) }
-  return { x: L(wy), y: stage.hh - L(wx) }
+// ---------------------------------------------------------------- rendering
+
+function L(v: number): number {
+  return Math.round(v / stage!.k)
 }
 
-function hudText(text, x, y, color, center = false) {
+function hudAt(wx: number, wy: number): { x: number; y: number } {
+  if (!stage!.rotated) return { x: L(wx), y: L(wy) }
+  return { x: L(wy), y: stage!.hh - L(wx) }
+}
+
+function hudText(text: string, x: number, y: number, color: string, center = false): void {
   const w = textWidth(text)
-  drawText(stage.hud, text, Math.round(center ? x - w / 2 : x), Math.round(y), color, '#0b0616')
+  drawText(stage!.hud, text, Math.round(center ? x - w / 2 : x), Math.round(y), color, '#0b0616')
 }
 
-// --- backdrop: the far cave, parallax ridges, stars ---------------------
+// --- backdrop & multi-sector ridges -----------------------------------------
 
 let backdropKey = ''
-let backC = null
-let ridges = [] // { c, speed, top }
-function buildBackdrop() {
-  const key = stage.vw + 'x' + stage.vh
+let backC: HTMLCanvasElement | null = null
+let ridges: { c: HTMLCanvasElement; speed: number; top: boolean }[] = []
+
+function buildBackdrop(): void {
+  const style = currentSector(game).terrainStyle
+  const key = `${stage!.vw}x${stage!.vh}:${style}`
   if (key === backdropKey) return
   backdropKey = key
-  const vw = stage.vw
-  const vh = stage.vh
-  backC = caveBack(vw, vh)
+  const vw = stage!.vw
+  const vh = stage!.vh
+  const vis = SECTOR_VISUALS[style]
+  backC = sectorBack(vw, vh, style)
   const w = 512
-  const far = Math.max(8, Math.round(vh * 0.26))
+  const far = Math.max(8, Math.round(vh * 0.25))
   const mid = Math.max(6, Math.round(vh * 0.16))
   ridges = [
-    // Quiet silhouettes: dark bodies with a faint rim, so only the real walls read as walls.
-    { c: ridgeStrip(w, far, '#1c1030', '#2a1a4c', 3, true), speed: 0.2, top: true },
-    { c: ridgeStrip(w, far, '#1c1030', '#2a1a4c', 7, false), speed: 0.2, top: false },
-    { c: ridgeStrip(w, mid, '#140b26', '#43246e', 11, true), speed: 0.45, top: true },
-    { c: ridgeStrip(w, mid, '#140b26', '#43246e', 13, false), speed: 0.45, top: false },
+    { c: ridgeStrip(w, far, vis.ridgeFarBody, vis.ridgeFarRim, 3 + game.sectorIdx * 5, true), speed: 0.2, top: true },
+    { c: ridgeStrip(w, far, vis.ridgeFarBody, vis.ridgeFarRim, 7 + game.sectorIdx * 5, false), speed: 0.2, top: false },
+    { c: ridgeStrip(w, mid, vis.ridgeMidBody, vis.ridgeMidRim, 11 + game.sectorIdx * 5, true), speed: 0.45, top: true },
+    { c: ridgeStrip(w, mid, vis.ridgeMidBody, vis.ridgeMidRim, 13 + game.sectorIdx * 5, false), speed: 0.45, top: false },
   ]
 }
 
-function drawBackdrop(g, now) {
-  g.drawImage(backC, 0, 0)
-  // Stars: far dim, mid bright, near streaks (their motion lives in update()).
-  g.fillStyle = '#6a5fa0'
-  for (let i = 0; i < starsFar.length; i++) g.fillRect(L(starsFar[i].x), L(starsFar[i].y), 1, 1)
-  for (let i = 0; i < starsMid.length; i++) {
-    const s = starsMid[i]
-    g.fillStyle = Math.sin(now * 3 + i) > 0.6 ? '#fff4ff' : '#cfc6ff'
-    g.fillRect(L(s.x), L(s.y), 1, 1)
+function drawBackdrop(g: CanvasRenderingContext2D, now: number): void {
+  if (backC) g.drawImage(backC, 0, 0)
+  const streak = Math.max(1, Math.round((3 + game.lastWorldSpeed * 0.03) / stage!.k))
+  for (let i = 0; i < game.stars.length; i++) {
+    const s = game.stars[i]!
+    const lx = L(s.x)
+    const ly = L(s.y)
+    if (s.layer === 0) {
+      g.fillStyle = '#6a5fa0'
+      g.fillRect(lx, ly, 1, 1)
+    } else if (s.layer === 1) {
+      g.fillStyle = Math.sin(now * 3 + i) > 0.6 ? '#fff4ff' : '#cfc6ff'
+      g.fillRect(lx, ly, 1, 1)
+    } else {
+      g.fillStyle = '#8f86b8'
+      g.fillRect(lx + 1, ly, streak, 1)
+      g.fillStyle = '#fff4ff'
+      g.fillRect(lx, ly, 1, 1)
+    }
   }
-  const streak = Math.max(1, Math.round((3 + lastWorld * 0.03) / stage.k))
-  for (let i = 0; i < starsNear.length; i++) {
-    const s = starsNear[i]
-    g.fillStyle = '#8f86b8'
-    g.fillRect(L(s.x) + 1, L(s.y), streak, 1)
-    g.fillStyle = '#fff4ff'
-    g.fillRect(L(s.x), L(s.y), 1, 1)
-  }
-  const off = scrollX / stage.k
+  const off = game.scrollX / stage!.k
   for (const r of ridges) {
     const w = r.c.width
     let x = -Math.floor(off * r.speed) % w
     if (x > 0) x -= w
-    const y = r.top ? 0 : stage.vh - r.c.height
-    for (; x < stage.vw; x += w) g.drawImage(r.c, x, y)
+    const y = r.top ? 0 : stage!.vh - r.c.height
+    for (; x < stage!.vw; x += w) g.drawImage(r.c, x, y)
   }
 }
 
-// --- terrain: rock walls with a lit rim, moss, drips and crystals --------
+// --- terrain: multi-sector tiles, rims, crystals / beacons / bio-veins ------
 
-let rockTex = null
-let terrC = null
-let tg = null
-let rockPat = null
+let terrC: HTMLCanvasElement | null = null
+let tg: CanvasRenderingContext2D | null = null
+let rockPat: CanvasPattern | null = null
+let rockPatStyle: TerrainStyle | null = null
 let ceilA = new Int16Array(0)
 let floorA = new Int16Array(0)
+
 const CRYSTAL_LOOKS = [
   { pal: { x: '#b01874', X: '#ff2fa0' }, glow: '#ff2fa0' },
   { pal: { x: '#1a9fc4', X: '#2ff3ff' }, glow: '#2ff3ff' },
   { pal: { x: '#c4861c', X: '#ffd23f' }, glow: '#ffd23f' },
 ]
 
-function drawTerrain(g) {
-  const k = stage.k
-  const vw = stage.vw
-  const vh = stage.vh
+function drawTerrain(g: CanvasRenderingContext2D, now: number): void {
+  const k = stage!.k
+  const vw = stage!.vw
+  const vh = stage!.vh
+  const style = currentSector(game).terrainStyle
+  const vis = SECTOR_VISUALS[style]
+
   if (!terrC || terrC.width !== vw || terrC.height !== vh) {
     terrC = makeCanvas(vw, vh)
-    tg = terrC.getContext('2d')
+    tg = terrC.getContext('2d')!
     rockPat = null
+    rockPatStyle = null
     ceilA = new Int16Array(vw + 1)
     floorA = new Int16Array(vw + 1)
   }
-  if (!rockTex) rockTex = rockTexture()
-  if (!rockPat) rockPat = tg.createPattern(rockTex, 'repeat')
-  // World-anchored columns: column lx shows world pixel u = base + lx.
-  const off = scrollX / k
+  if (!rockPat || rockPatStyle !== style) {
+    rockPat = tg!.createPattern(sectorTexture(style), 'repeat')
+    rockPatStyle = style
+  }
+
+  const off = game.scrollX / k
   const base = Math.floor(off)
   const frac = off - base
-  tg.globalCompositeOperation = 'source-over'
-  tg.clearRect(0, 0, vw, vh)
-  tg.fillStyle = '#000'
+  tg!.globalCompositeOperation = 'source-over'
+  tg!.clearRect(0, 0, vw, vh)
+  tg!.fillStyle = '#000'
   for (let lx = 0; lx <= vw; lx++) {
     const x = (lx - frac + 0.5) * k
-    const cy = Math.round(ceilYAt(x) / k)
-    const fy = Math.round(floorYAt(x) / k)
+    const cy = Math.round(ceilYAt(game, x) / k)
+    const fy = Math.round(floorYAt(game, x) / k)
     ceilA[lx] = cy
     floorA[lx] = fy
-    if (cy > 0) tg.fillRect(lx, 0, 1, cy)
-    if (fy < vh) tg.fillRect(lx, fy, 1, vh - fy)
+    if (cy > 0) tg!.fillRect(lx, 0, 1, cy)
+    if (fy < vh) tg!.fillRect(lx, fy, 1, vh - fy)
   }
-  tg.globalCompositeOperation = 'source-in'
-  tg.save()
-  tg.translate(-(((base % ROCK_TW) + ROCK_TW) % ROCK_TW), 0)
-  tg.fillStyle = rockPat
-  tg.fillRect(0, 0, vw + ROCK_TW, vh)
-  tg.restore()
-  tg.globalCompositeOperation = 'source-over'
+  tg!.globalCompositeOperation = 'source-in'
+  tg!.save()
+  tg!.translate(-(((base % ROCK_TW) + ROCK_TW) % ROCK_TW), 0)
+  tg!.fillStyle = rockPat!
+  tg!.fillRect(0, 0, vw + ROCK_TW, vh)
+  tg!.restore()
+  tg!.globalCompositeOperation = 'source-over'
+
   for (let lx = 0; lx < vw; lx++) {
     const u = base + lx
-    const cy = ceilA[lx]
-    const fy = floorA[lx]
-    // Floor: lit top edge, moss on it.
-    tg.fillStyle = ROCK.rim
-    tg.fillRect(lx, fy, 1, 1)
-    tg.fillStyle = ROCK.rockL
-    tg.fillRect(lx, fy + 1, 1, 1)
-    const m = hash1(u, 21)
-    if (m > 0.5) {
-      tg.fillStyle = m > 0.8 ? ROCK.moss : ROCK.mossD
-      tg.fillRect(lx, fy - 1, 1, m > 0.9 ? 2 : 1)
-      if (m > 0.9) { tg.fillStyle = ROCK.moss; tg.fillRect(lx, fy - 2, 1, 1) }
-    }
-    // Ceiling: a dark underside and drips.
-    tg.fillStyle = ROCK.rockDD
-    tg.fillRect(lx, cy - 1, 1, 1)
-    const d = hash1(u, 22)
-    if (d > 0.84) {
-      const len = 1 + Math.floor(hash1(u, 23) * 4)
-      tg.fillStyle = ROCK.rockD
-      tg.fillRect(lx, cy, 1, len)
-      tg.fillStyle = ROCK.rockL
-      tg.fillRect(lx, cy + len - 1, 1, 1)
+    const cy = ceilA[lx]!
+    const fy = floorA[lx]!
+    tg!.fillStyle = vis.rimFloor
+    tg!.fillRect(lx, fy, 1, 1)
+    tg!.fillStyle = vis.rimSub
+    tg!.fillRect(lx, fy + 1, 1, 1)
+    tg!.fillStyle = vis.ceilDark
+    tg!.fillRect(lx, cy - 1, 1, 1)
+
+    if (style === 'cavern') {
+      const m = hash1(u, 21)
+      if (m > 0.5) {
+        tg!.fillStyle = m > 0.8 ? vis.accentA : vis.accentB
+        tg!.fillRect(lx, fy - 1, 1, m > 0.9 ? 2 : 1)
+      }
+      if (hash1(u, 22) > 0.84) {
+        const len = 1 + Math.floor(hash1(u, 23) * 4)
+        tg!.fillStyle = '#3a2c66'
+        tg!.fillRect(lx, cy, 1, len)
+      }
+    } else if (style === 'foundry') {
+      // Hazard stripes & girder teeth on bulkhead edges
+      if (((u % 12) + 12) % 12 < 3) {
+        tg!.fillStyle = vis.accentA
+        tg!.fillRect(lx, fy, 1, 1)
+        tg!.fillRect(lx, cy - 2, 1, 1)
+      }
+    } else if (style === 'hive') {
+      if (hash1(u, 25) > 0.72) {
+        tg!.fillStyle = hash1(u, 26) > 0.5 ? vis.accentA : '#ff2fa0'
+        tg!.fillRect(lx, fy - 1, 1, 1)
+      }
+    } else if (style === 'citadel') {
+      if (((u % 16) + 16) % 16 < 2) {
+        tg!.fillStyle = '#2ff3ff'
+        tg!.fillRect(lx, cy - 1, 1, 2)
+      }
     }
   }
   g.drawImage(terrC, 0, 0)
-  // Crystals at world-anchored spots on the rims; they light the rock round them.
+
+  // Glowing wall landmarks (crystals in cavern/citadel, amber beacons in foundry, spore nodes in hive)
   for (let lx = -4; lx < vw + 4; lx++) {
     const u = base + lx
-    if (u % 23 !== 0) continue
-    const h = hash1(u, 31)
-    if (h < 0.3) continue
+    if (u % 25 !== 0) continue
+    if (hash1(u, 31) < 0.32) continue
     const col = Math.max(0, Math.min(vw, lx))
-    const look = CRYSTAL_LOOKS[Math.floor(hash1(u, 32) * 3)]
     const onFloor = hash1(u, 33) > 0.45
-    const spr = sprite(onFloor ? CRYSTAL_UP : CRYSTAL_DOWN, look.pal)
-    const x = lx - 2
-    const y = onFloor ? floorA[col] - spr.height + 2 : ceilA[col] - 2
-    g.drawImage(spr, x, y)
-    stage.emit(x, y, spr.width, spr.height)
-    stage.light(x + 2.5, y + 3, 22, look.glow, 0.85)
+    if (style === 'foundry') {
+      const y = onFloor ? floorA[col]! - 2 : ceilA[col]!
+      const blink = Math.sin(now * 5 + u) > 0
+      const colB = blink ? '#ffd23f' : '#ff8a3d'
+      g.fillStyle = colB
+      g.fillRect(lx - 1, y, 3, 2)
+      stage!.emit(lx - 1, y, 3, 2)
+      stage!.light(lx, y + 1, 18, colB, blink ? 0.9 : 0.45)
+    } else {
+      const look = style === 'hive'
+        ? (hash1(u, 32) > 0.5 ? { pal: { x: '#4f9a2a', X: '#b6ff4a' }, glow: '#b6ff4a' } : CRYSTAL_LOOKS[0]!)
+        : CRYSTAL_LOOKS[Math.floor(hash1(u, 32) * 3)]!
+      const spr = sprite(onFloor ? CRYSTAL_UP : CRYSTAL_DOWN, look.pal)
+      const x = lx - 2
+      const y = onFloor ? floorA[col]! - spr.height + 2 : ceilA[col]! - 2
+      g.drawImage(spr, x, y)
+      stage!.emit(x, y, spr.width, spr.height)
+      stage!.light(x + 2.5, y + 3, 20, look.glow, 0.82)
+    }
   }
 }
 
-// --- sprites ---------------------------------------------------------------
+// --- Ship, Force Pod & Orbital Bits ----------------------------------------
 
 let shipSprKey = ''
-let shipSpr = null
-function shipSprite() {
+let shipSpr: HTMLCanvasElement | null = null
+function shipSprite(): HTMLCanvasElement {
   const c = shipDef.colors
   const key = shipDef.variant + c.hull + c.trim
-  if (key !== shipSprKey) {
+  if (key !== shipSprKey || !shipSpr) {
     shipSprKey = key
-    shipSpr = sprite(SHIP_ROWS[shipDef.variant === 'vandal' ? 'vandal' : 'dart'], { c: c.hull, C: mix(c.hull, '#0b0616', 0.45), w: mix(c.hull, '#ffffff', 0.55), T: c.trim })
+    shipSpr = sprite(
+      SHIP_ROWS[shipDef.variant === 'vandal' ? 'vandal' : 'dart'],
+      { c: c.hull, C: mix(c.hull, '#0b0616', 0.45), w: mix(c.hull, '#ffffff', 0.55), T: c.trim },
+    )
   }
   return shipSpr
 }
 
-function drawShip(now) {
-  const blink = now < invulnUntil && Math.floor(now * 12) % 2 === 0
+function drawShip(now: number): void {
+  const blink = game.t < game.ship.invulnUntil && Math.floor(now * 14) % 2 === 0
   if (blink) return
-  const g = stage.g
+  const g = stage!.g
   const spr = shipSprite()
-  const cx = L(ship.x)
-  const cy = L(ship.y)
+  const cx = L(game.ship.x)
+  const cy = L(game.ship.y)
   const x0 = cx - Math.floor(spr.width * 0.55)
   const y0 = cy - Math.floor(spr.height / 2)
-  // Engine flame behind the tail: flickering pixels in orange and the ship's glow.
-  const fl = 2 + Math.floor(Math.random() * 4)
-  g.fillStyle = '#ff8a3d'
+  // Engine thruster flame (longer & bluer with Rapid Thrust!)
+  const rapid = game.upgrades.rapid
+  const fl = (rapid ? 4 : 2) + Math.floor(Math.random() * 4)
+  g.fillStyle = rapid ? '#2ff3ff' : '#ff8a3d'
   g.fillRect(x0 - fl, cy - 1, fl, 3)
-  g.fillStyle = shipDef.colors.glow || '#ffd23f'
+  g.fillStyle = rapid ? '#ffffff' : (shipDef.colors.glow || '#ffd23f')
   g.fillRect(x0 - Math.ceil(fl / 2), cy, Math.ceil(fl / 2), 1)
   g.drawImage(spr, x0, y0)
-  stage.emit(x0 - fl, cy - 1, fl, 3)
-  stage.light(x0 - 2, cy, 16, '#ff8a3d', 0.8)
-  stage.light(cx, cy, 14, shipDef.colors.hull, 0.45)
+  stage!.emit(x0 - fl, cy - 1, fl, 3)
+  stage!.light(x0 - 2, cy, 16, rapid ? CYAN : '#ff8a3d', 0.85)
+  stage!.light(cx, cy, 14, shipDef.colors.hull, 0.45)
+
+  // Orbital Bits (Lv 3 Force)
+  const bitColor = game.force.crystal ? PICKUP_SPECS[game.force.crystal].color : shipDef.colors.trim
+  const bitSpr = sprite(BIT_SPRITE, { T: bitColor, U: mix(bitColor, '#0b0616', 0.45) })
+  for (const bit of game.bits) {
+    const bx = L(bit.x)
+    const by = L(bit.y)
+    g.drawImage(bitSpr, bx - 2, by - 2)
+    stage!.emit(bx - 2, by - 2, 5, 5)
+    stage!.light(bx, by, 10, bitColor, 0.7)
+  }
 }
 
-function drawForce() {
-  const g = stage.g
-  const trim = shipDef.colors.trim
-  const spr = sprite(POD, { T: trim, U: mix(trim, '#0b0616', 0.45) })
-  const x = L(force.x)
-  const y = L(force.y)
-  if (!force.attached) {
-    g.fillStyle = CYAN
-    g.fillRect(x - Math.round(60 / stage.k), y, Math.round(52 / stage.k), 1)
+function drawForce(): void {
+  const g = stage!.g
+  const f = game.force
+  const tint = f.crystal ? PICKUP_SPECS[f.crystal].color : shipDef.colors.trim
+  const rows = f.level >= 3 ? POD_LV3 : f.level === 2 ? POD_LV2 : POD
+  const flip = f.mode === 'rear'
+  const spr = sprite(rows, { T: tint, U: mix(tint, '#0b0616', 0.45) }, flip)
+  const x = L(f.x)
+  const y = L(f.y)
+
+  // Tether line while returning or launching
+  if (f.mode === 'returning' || (f.mode === 'launched' && Math.hypot(f.x - game.ship.x, f.y - game.ship.y) < 160)) {
+    line(g, L(game.ship.x), L(game.ship.y), x, y, f.mode === 'returning' ? '#ffffff' : mix(tint, '#0b0616', 0.4), 1)
   }
-  g.drawImage(spr, x - 3, y - 3)
-  // A spark turning round the pod.
-  const a = force.angle * 0.7
+  if (f.mode === 'launched' && Math.abs(f.vx) > 120) {
+    const tailLen = Math.round(Math.min(46, Math.abs(f.vx) * 0.06) / stage!.k)
+    g.fillStyle = tint
+    g.fillRect(f.vx > 0 ? x - tailLen - 3 : x + 4, y, tailLen, 1)
+  }
+
+  g.drawImage(spr, x - Math.floor(spr.width / 2), y - Math.floor(spr.height / 2))
+  // Orbiting plasma spark
+  const a = f.angle
+  const rad = 4 + f.level
   g.fillStyle = '#ffffff'
-  g.fillRect(Math.round(x + Math.cos(a) * 4), Math.round(y + Math.sin(a) * 4), 1, 1)
-  stage.emit(x - 3, y - 3, 7, 7)
-  stage.light(x, y, 12, trim, 0.8)
+  g.fillRect(Math.round(x + Math.cos(a) * rad), Math.round(y + Math.sin(a) * rad), 1, 1)
+
+  // Dock / absorb flash ring
+  if (f.dockFlash > 0) ring(g, x, y, Math.round(5 + (1 - f.dockFlash) * 10), '#ffffff')
+  if (f.absorbFlash > 0) ring(g, x, y, Math.round(4 + f.level * 2), CYAN)
+
+  stage!.emit(x - Math.floor(spr.width / 2), y - Math.floor(spr.height / 2), spr.width, spr.height)
+  stage!.light(x, y, 13 + f.level * 4, tint, 0.85)
 }
 
-function drawEnemy(g, e, now) {
-  let rows
-  if (e.kind === 'drone') rows = DRONE[Math.floor(now * 6 + (e.phase || 0)) % 2]
-  else if (e.kind === 'weaver') rows = weaverFrame((e.t * 3 + e.phase) / (Math.PI * 2 / 3))
-  else if (e.kind === 'hex') rows = hexFrame((e.t * 0.8) / (Math.PI / 3))
-  else rows = GUNSHIP
-  const spr = sprite(rows)
-  const x = L(e.x) - Math.floor(spr.width / 2)
-  const y = L(e.y) - Math.floor(spr.height / 2)
+// --- Enemies & Laser Gates --------------------------------------------------
+
+function enemyRows(e: Enemy, now: number): string[] {
+  if (e.kind === 'drone') return DRONE[Math.floor(now * 6 + e.phase) % 2]!
+  if (e.kind === 'weaver') return weaverFrame((e.t * 3 + e.phase) / (Math.PI * 2 / 3))
+  if (e.kind === 'hex') return hexFrame((e.t * 0.8) / (Math.PI / 3))
+  if (e.kind === 'pow') return POW_CARRIER[Math.floor(now * 7 + e.phase) % 2]!
+  if (e.kind === 'turret') return e.side === 'ceil' ? TURRET_CEIL : TURRET_FLOOR
+  if (e.kind === 'shielder') return SHIELDER
+  if (e.kind === 'stalker') return STALKER
+  if (e.kind === 'mine') return SPORE_MINE[Math.floor(now * 5 + e.phase) % 2]!
+  if (e.kind === 'serpent') return e.isHead ? SERPENT_HEAD : SERPENT_BODY
+  return GUNSHIP
+}
+
+function drawEnemy(g: CanvasRenderingContext2D, e: Enemy, now: number): void {
+  const rows = enemyRows(e, now)
+  const spr = e.flash > 0 ? silhouette(rows, '#ffffff') : sprite(rows)
+  const cx = L(e.x)
+  const cy = L(e.y)
+  const x = cx - Math.floor(spr.width / 2)
+  const y = cy - Math.floor(spr.height / 2)
   g.drawImage(spr, x, y)
-  stage.light(L(e.x), L(e.y), Math.max(8, e.size / stage.k * 1.6), '#ff8a3d', 0.55)
-}
 
-function drawBoss(g) {
-  const b = boss
-  const cx = L(b.x)
-  const cy = L(b.y)
-  const R = Math.max(6, L(b.ringR))
-  const sides = 10
-  const gapHalf = b.gap / 2
-  const inGap = a => {
-    let da = a - b.angle
-    while (da > Math.PI) da -= Math.PI * 2
-    while (da < -Math.PI) da += Math.PI * 2
-    return Math.abs(da) < gapHalf
-  }
-  // The ring: ten plates with a dark outline, a magenta neon rim, orange
-  // faces and a gold top edge.
-  for (const [w, col, rr] of [[5, '#0b0616', R], [2, '#ff2fa0', R + 1], [2, '#ff8a3d', R - 1], [1, '#ffd23f', R - 2]]) {
-    for (let i = 0; i < sides; i++) {
-      const a0 = b.angle + (Math.PI * 2 / sides) * i
-      const a1 = a0 + Math.PI * 2 / sides
-      if (inGap(a0) || inGap(a1) || inGap((a0 + a1) / 2)) continue
-      line(g, cx + Math.cos(a0) * rr, cy + Math.sin(a0) * rr, cx + Math.cos(a1) * rr, cy + Math.sin(a1) * rr, col, w)
+  // Wall turret rotating barrel + aim telegraph
+  if (e.kind === 'turret') {
+    const a = e.aimAngle ?? Math.PI
+    const bx = cx + Math.cos(a) * 5
+    const by = cy + Math.sin(a) * 5
+    const telegraph = (e.telegraphT ?? 0) > 0
+    line(g, cx, cy, bx, by, telegraph ? '#ffffff' : '#ff8a3d', 2)
+    if (telegraph) {
+      stage!.emit(Math.round(bx) - 1, Math.round(by) - 1, 3, 3)
+      stage!.light(bx, by, 14, '#ffffff', 0.9)
     }
   }
-  // Gap markers.
-  for (const sd of [-1, 1]) {
-    const a = b.angle + sd * gapHalf
-    line(g, cx + Math.cos(a) * (R - 3), cy + Math.sin(a) * (R - 3), cx + Math.cos(a) * (R + 3), cy + Math.sin(a) * (R + 3), '#ffffff', 1)
-  }
-  // Core: a pulsing orb.
-  const pulse = 0.7 + 0.3 * Math.sin(b.t * 5)
-  const cr = Math.max(3, L(b.coreR))
-  ring(g, cx, cy, cr + 1, '#0b0616')
-  for (let r2 = cr; r2 >= 1; r2--) ring(g, cx, cy, r2, r2 > cr - 2 ? '#9e1638' : '#ff8a3d')
-  g.fillStyle = '#ffffff'
-  const pr = Math.max(1, Math.round(2 * pulse))
-  g.fillRect(cx - pr + 1, cy - pr + 1, pr * 2 - 1, pr * 2 - 1)
-  stage.emit(cx - pr, cy - pr, pr * 2, pr * 2)
-  stage.light(cx, cy, R * 1.6, '#ff8a3d', 0.5 + 0.4 * pulse)
-  // HP bar above the ring.
-  const bw = Math.round(130 / stage.k)
-  const by = cy - R - 6
-  g.fillStyle = '#0b0616'
-  g.fillRect(cx - (bw >> 1) - 1, by - 1, bw + 2, 4)
-  g.fillStyle = '#5b2a1c'
-  g.fillRect(cx - (bw >> 1), by, bw, 2)
-  g.fillStyle = '#ff8a3d'
-  g.fillRect(cx - (bw >> 1), by, Math.round(bw * Math.max(0, b.hp / b.maxHp)), 2)
+  const lightCol = e.kind === 'pow' ? GOLD : e.kind === 'shielder' ? CYAN : ORANGE
+  stage!.light(cx, cy, Math.max(8, (e.size / stage!.k) * 1.6), lightCol, e.kind === 'pow' ? 0.85 : 0.55)
 }
 
-// --- glowing things (after the light map) -----------------------------------
+function drawLaserGates(g: CanvasRenderingContext2D, now: number): void {
+  for (const gate of game.gates) {
+    const lx = L(gate.x)
+    const cy = Math.round(ceilYAt(game, gate.x) / stage!.k)
+    const fy = Math.round(floorYAt(game, gate.x) / stage!.k)
+    // Emitters anchored on ceiling and floor
+    g.fillStyle = '#0b0616'
+    g.fillRect(lx - 3, cy - 2, 7, 4)
+    g.fillRect(lx - 3, fy - 2, 7, 4)
+    const capCol = gate.state === 'active' ? '#ff2fa0' : gate.state === 'warn' ? GOLD : '#5a5285'
+    g.fillStyle = capCol
+    g.fillRect(lx - 2, cy - 1, 5, 2)
+    g.fillRect(lx - 2, fy - 1, 5, 2)
+    if (gate.state === 'warn' && Math.floor(now * 20) % 2 === 0) {
+      g.fillStyle = GOLD
+      g.fillRect(lx, cy + 2, 1, Math.max(1, fy - cy - 4))
+    } else if (gate.state === 'active') {
+      g.fillStyle = PINK
+      g.fillRect(lx - 2, cy + 1, 5, Math.max(1, fy - cy - 2))
+      g.fillStyle = '#ffffff'
+      g.fillRect(lx, cy + 1, 1, Math.max(1, fy - cy - 2))
+      for (let y = cy + 8; y < fy; y += 22) stage!.light(lx, y, 18, PINK, 0.85)
+    }
+  }
+}
 
-function drawGlowing(g) {
-  // Shockwaves: pixel rings.
-  for (let i = 0; i < shockwaves.length; i++) {
-    const sw = shockwaves[i]
+// --- Multi-phase Biomechanical Boss Rendering -------------------------------
+
+function bossPartRows(p: BossPart): string[] {
+  if (p.kind === 'clawTop') return BOSS_CLAW_TOP
+  if (p.kind === 'clawBot') return BOSS_CLAW_BOT
+  if (p.kind === 'shield') return BOSS_SHIELD_PLATE
+  if (p.kind === 'node') return BOSS_NODE
+  if (p.kind === 'pylonTop') return BOSS_PYLON_TOP
+  if (p.kind === 'pylonBot') return BOSS_PYLON_BOT
+  return BOSS_TURRET
+}
+
+function drawBoss(g: CanvasRenderingContext2D, b: Boss, now: number): void {
+  const cx = L(b.x)
+  const cy = L(b.y)
+  const cr = Math.max(4, L(b.coreR))
+  const pulse = 0.65 + 0.35 * Math.sin(b.t * (b.phase >= 2 ? 9 : 5))
+
+  if (b.kind === 'dobkera') {
+    // Undulating biomechanical segmented spine tail
+    for (let i = b.tail.length - 1; i >= 0; i--) {
+      const seg = b.tail[i]!
+      const sx = L(seg.x)
+      const sy = L(seg.y)
+      const rad = Math.max(2, Math.round((14 - i * 1.4) / stage!.k))
+      ring(g, sx, sy, rad + 1, '#0b0616')
+      for (let r2 = rad; r2 >= 1; r2--) ring(g, sx, sy, r2, r2 > rad - 2 ? '#54259e' : '#ff2fa0')
+    }
+    // Armored biomechanical carapace jaw
+    const br = Math.max(8, L(b.bodyR * 0.72))
+    ring(g, cx + 2, cy, br + 2, '#0b0616')
+    for (let r2 = br; r2 >= cr + 2; r2--) {
+      ring(g, cx + 2, cy, r2, r2 % 3 === 0 ? '#9e1638' : '#3a1a4a')
+    }
+    // Enraged glowing fissures in Phase 2
+    if (b.phase >= 2) {
+      line(g, cx + 2, cy - br + 2, cx + 6, cy + br - 2, '#ff3b5c', 1)
+    }
+  } else if (b.kind === 'dreadnought') {
+    // Giant warship armored prow extending toward the right edge
+    const hullW = Math.max(24, L(120))
+    const hullH = Math.max(20, L(110))
+    g.fillStyle = '#0b0616'
+    g.fillRect(cx - 12, cy - Math.floor(hullH / 2) - 2, hullW + 4, hullH + 4)
+    g.fillStyle = '#2a1f4a'
+    g.fillRect(cx - 10, cy - Math.floor(hullH / 2), hullW, hullH)
+    g.fillStyle = '#5a5285'
+    g.fillRect(cx - 10, cy - Math.floor(hullH / 2), hullW, 3)
+    g.fillRect(cx - 10, cy - Math.floor(hullH / 2), 3, hullH)
+    // Glowing deck conduits
+    g.fillStyle = b.phase >= 2 ? '#ff3b5c' : '#ff8a3d'
+    g.fillRect(cx + 4, cy - Math.floor(hullH * 0.25), hullW - 8, 2)
+    g.fillRect(cx + 4, cy + Math.floor(hullH * 0.25), hullW - 8, 2)
+  } else if (b.kind === 'hydra') {
+    // Bio-vein energy tethers to orbiting Shield Nodes
+    for (const part of b.parts) {
+      if (!part.alive) continue
+      line(g, cx, cy, L(part.x), L(part.y), b.phase >= 2 ? '#ff2fa0' : '#3fd8b0', 1)
+    }
+    const br = Math.max(8, L(b.bodyR * 0.65))
+    ring(g, cx, cy, br + 1, '#0b0616')
+    for (let r2 = br; r2 >= cr + 1; r2--) {
+      ring(g, cx, cy, r2, r2 % 2 === 0 ? '#6d2658' : '#2a0d26')
+    }
+  } else {
+    // Omega Seraph: wing struts + iconic rotating segmented Aegis Ring!
+    for (const part of b.parts) {
+      if (!part.alive) continue
+      line(g, cx, cy, L(part.x), L(part.y), '#54259e', 3)
+      line(g, cx, cy, L(part.x), L(part.y), '#2ff3ff', 1)
+    }
+    if (b.ring && !b.ring.broken) {
+      const R = Math.max(6, L(b.ring.r))
+      const sides = 10
+      const gapHalf = b.ring.gap / 2
+      const inGap = (a: number) => {
+        let da = a - b.ring!.angle
+        while (da > Math.PI) da -= Math.PI * 2
+        while (da < -Math.PI) da += Math.PI * 2
+        return Math.abs(da) < gapHalf
+      }
+      for (const [w, col, rr] of [[5, '#0b0616', R], [2, PINK, R + 1], [2, ORANGE, R - 1], [1, GOLD, R - 2]] as const) {
+        for (let i = 0; i < sides; i++) {
+          const a0 = b.ring.angle + (Math.PI * 2 / sides) * i
+          const a1 = a0 + Math.PI * 2 / sides
+          if (inGap(a0) || inGap(a1) || inGap((a0 + a1) / 2)) continue
+          line(g, cx + Math.cos(a0) * rr, cy + Math.sin(a0) * rr, cx + Math.cos(a1) * rr, cy + Math.sin(a1) * rr, col, w)
+        }
+      }
+      for (const sd of [-1, 1]) {
+        const a = b.ring.angle + sd * gapHalf
+        line(g, cx + Math.cos(a) * (R - 3), cy + Math.sin(a) * (R - 3), cx + Math.cos(a) * (R + 3), cy + Math.sin(a) * (R + 3), '#ffffff', 1)
+      }
+    }
+  }
+
+  // Pulsing Core Eye (flashes solid white on hit!)
+  ring(g, cx, cy, cr + 1, '#0b0616')
+  const coreOuter = b.flash > 0 ? '#ffffff' : b.phase >= 3 ? PINK : b.phase === 2 ? '#ff3b5c' : '#9e1638'
+  const coreInner = b.flash > 0 ? '#ffffff' : b.phase >= 3 ? GOLD : ORANGE
+  for (let r2 = cr; r2 >= 1; r2--) ring(g, cx, cy, r2, r2 > cr - 2 ? coreOuter : coreInner)
+  const pr = Math.max(1, Math.round(2.5 * pulse))
+  g.fillStyle = '#ffffff'
+  g.fillRect(cx - pr + 1, cy - pr + 1, pr * 2 - 1, pr * 2 - 1)
+  stage!.emit(cx - pr, cy - pr, pr * 2, pr * 2)
+  stage!.light(cx, cy, L(b.bodyR) * 1.4, b.phase >= 3 ? PINK : ORANGE, 0.55 + 0.4 * pulse)
+
+  // Destructible Boss Parts
+  for (const part of b.parts) {
+    if (!part.alive) continue
+    const rows = bossPartRows(part)
+    const spr = part.flash > 0 ? silhouette(rows, '#ffffff') : sprite(rows)
+    const px = L(part.x) - Math.floor(spr.width / 2)
+    const py = L(part.y) - Math.floor(spr.height / 2)
+    g.drawImage(spr, px, py)
+    // Tiny HP bar on damaged destructible parts
+    if (part.hp < part.maxHp) {
+      const pw = Math.max(8, spr.width)
+      g.fillStyle = '#0b0616'
+      g.fillRect(px, py - 3, pw, 2)
+      g.fillStyle = GOLD
+      g.fillRect(px, py - 3, Math.max(1, Math.round(pw * (part.hp / part.maxHp))), 2)
+    }
+    stage!.light(L(part.x), L(part.y), 14, part.blocksCore ? CYAN : ORANGE, 0.6)
+  }
+
+  // Telegraphed Boss Lasers
+  for (const l of b.lasers) {
+    const lx = L(l.x)
+    const ly = L(l.y)
+    const ex = lx + Math.cos(l.angle) * stage!.vw
+    const ey = ly + Math.sin(l.angle) * stage!.vw
+    if (l.warnT > 0) {
+      const blink = Math.floor(now * 24) % 2 === 0
+      line(g, lx, ly, ex, ey, blink ? '#ffffff' : l.color, 1)
+      ring(g, lx, ly, Math.max(2, Math.round(6 * (1 - l.warnT / l.maxWarn))), '#ffffff')
+      stage!.light(lx, ly, 20, l.color, 0.9)
+    } else {
+      const w = Math.max(2, Math.round(l.width / stage!.k))
+      line(g, lx, ly, ex, ey, l.color, w)
+      line(g, lx, ly, ex, ey, '#ffffff', Math.max(1, Math.floor(w * 0.45)))
+      for (let d = 0; d < stage!.vw; d += 36) {
+        stage!.light(lx + Math.cos(l.angle) * d, ly + Math.sin(l.angle) * d, 24, l.color, 0.9)
+      }
+    }
+  }
+}
+
+// --- Glowing Emissive Pass (after light map) --------------------------------
+
+function drawGlowing(g: CanvasRenderingContext2D, now: number): void {
+  // Shockwaves
+  for (const sw of shockwaves) {
     g.globalAlpha = Math.max(0, sw.life)
     ring(g, L(sw.x), L(sw.y), L(sw.radius), sw.color)
-    if (sw.life > 0.6) ring(g, L(sw.x), L(sw.y), L(sw.radius) - 1, '#ffffff')
+    if (sw.life > 0.6) ring(g, L(sw.x), L(sw.y), Math.max(1, L(sw.radius) - 1), '#ffffff')
   }
   g.globalAlpha = 1
-  // Particles: dots and shards.
-  for (let i = 0; i < particles.length; i++) {
-    const p = particles[i]
+
+  // Particles & shards
+  for (const p of particles) {
     g.globalAlpha = Math.max(0, Math.min(1, p.life * 1.5))
     if (p.shard) {
-      const len = Math.max(1, p.len / stage.k)
-      const dx = Math.cos(p.rot) * len
-      const dy = Math.sin(p.rot) * len
+      const len = Math.max(1, (p.len ?? 5) / stage!.k)
+      const dx = Math.cos(p.rot ?? 0) * len
+      const dy = Math.sin(p.rot ?? 0) * len
       line(g, L(p.x) - dx, L(p.y) - dy, L(p.x) + dx, L(p.y) + dy, p.color, 1)
     } else {
-      const n = Math.max(1, Math.round(p.size / stage.k))
+      const n = Math.max(1, Math.round(p.size / stage!.k))
       g.fillStyle = p.color
       g.fillRect(L(p.x) - (n >> 1), L(p.y) - (n >> 1), n, n)
     }
   }
   g.globalAlpha = 1
-  // Enemy shots: orange orbs with a white core.
-  const es = sprite(ENEMY_SHOT, { O: '#ff3b5c' })
-  for (let i = 0; i < ebullets.length; i++) g.drawImage(es, L(ebullets[i].x) - 2, L(ebullets[i].y) - 2)
-  // Player shots: cyan bolts, white-hot core.
-  for (let i = 0; i < bullets.length; i++) {
-    const b = bullets[i]
+
+  // Gathering inward charge sparks at ship nose while charging Wave Cannon!
+  if (game.ship.alive && !game.gameOver && game.chargeT > 0.12) {
+    const frac = chargeFraction(game)
+    const tier = currentChargeTier(game)
+    const nx = L(game.ship.x) + 7
+    const ny = L(game.ship.y)
+    const col = tier >= 3 ? GOLD : tier >= 2 ? '#ffffff' : CYAN
+    const orbR = Math.max(1, Math.round(1.5 + frac * 3.5))
+    ring(g, nx, ny, orbR, col)
+    g.fillStyle = '#ffffff'
+    g.fillRect(nx, ny, 1, 1)
+    for (let k = 0; k < 4 + tier * 2; k++) {
+      const a = now * 9 + (Math.PI * 2 / (4 + tier * 2)) * k
+      const dist = (1 - ((now * 4 + k * 0.27) % 1)) * (6 + frac * 10)
+      g.fillStyle = k % 2 === 0 ? col : '#ffffff'
+      g.fillRect(Math.round(nx + Math.cos(a) * dist), Math.round(ny + Math.sin(a) * dist), 1, 1)
+    }
+  }
+
+  // Enemy shots
+  const es = sprite(ENEMY_SHOT)
+  for (const eb of game.ebullets) {
+    g.drawImage(es, L(eb.x) - 2, L(eb.y) - 2)
+  }
+
+  // Player shots (Pulse, Helix, Reflect laser trails, Ground Flame crawlers, Homing Missiles!)
+  const missileSpr = sprite(MISSILE_SPRITE)
+  for (const b of game.bullets) {
     const x = L(b.x)
     const y = L(b.y)
-    g.fillStyle = CYAN
-    g.fillRect(x - 2, y, 4, 1)
-    g.fillStyle = '#ffffff'
-    g.fillRect(x - 1, y, 2, 1)
+    if (b.kind === 'reflect' && b.trail && b.trail.length >= 2) {
+      for (let t = 1; t < b.trail.length; t++) {
+        line(g, L(b.trail[t - 1]!.x), L(b.trail[t - 1]!.y), L(b.trail[t]!.x), L(b.trail[t]!.y), CYAN, 2)
+        line(g, L(b.trail[t - 1]!.x), L(b.trail[t - 1]!.y), L(b.trail[t]!.x), L(b.trail[t]!.y), '#ffffff', 1)
+      }
+    } else if (b.kind === 'helix') {
+      g.fillStyle = b.color
+      g.fillRect(x - 4, y - 1, 8, 3)
+      g.fillStyle = '#ffffff'
+      g.fillRect(x - 2, y, 4, 1)
+    } else if (b.kind === 'ground') {
+      ring(g, x, y, 3, GOLD)
+      g.fillStyle = '#ffffff'
+      g.fillRect(x - 1, y - 1, 3, 3)
+    } else if (b.kind === 'missile') {
+      g.drawImage(missileSpr, x - 3, y - 2)
+      g.fillStyle = GOLD
+      g.fillRect(x - 5, y, 2, 1)
+    } else {
+      g.fillStyle = b.color
+      g.fillRect(x - 2, y, 5, 1)
+      g.fillStyle = '#ffffff'
+      g.fillRect(x - 1, y, 2, 1)
+    }
   }
-  // Charge beams: a fat sine wave in three layers.
-  for (let i = 0; i < beams.length; i++) {
-    const bm = beams[i]
-    g.globalAlpha = Math.min(1, bm.life)
-    for (const [off, color, wdt] of BEAM_LAYERS) {
-      let px = null
-      let py = null
-      for (let x = -20; x <= 110; x += 6) {
-        const wy = bm.y + off * 0.4 + Math.sin(x * 0.09 + bm.t * 22) * (bm.width * 0.35)
+
+  // Multi-tier Wave Cannon Beams
+  for (const bm of game.beams) {
+    g.globalAlpha = Math.min(1, bm.life * 1.4)
+    const layers: [number, string, number][] = bm.tier === 3
+      ? [[-16, GOLD, 2], [-8, CYAN, 2], [0, '#ffffff', 3], [8, CYAN, 2], [16, GOLD, 2]]
+      : bm.tier === 2
+        ? [[-10, CYAN, 2], [0, '#ffffff', 3], [10, CYAN, 2]]
+        : [[-5, CYAN, 1], [0, '#ffffff', 2], [5, CYAN, 1]]
+    const span = bm.tier === 3 ? 135 : bm.tier === 2 ? 115 : 85
+    for (const [off, color, wdt] of layers) {
+      let px: number | null = null
+      let py: number | null = null
+      for (let x = -24; x <= span; x += 6) {
+        const wy = bm.y + off * 0.42 + Math.sin(x * 0.085 + bm.t * 26) * (bm.width * 0.34)
         const lx = L(bm.x + x)
         const ly = L(wy)
-        if (px !== null) line(g, px, py, lx, ly, color, wdt > 3 ? 2 : 1)
+        if (px !== null && py !== null) line(g, px, py, lx, ly, color, wdt)
         px = lx
         py = ly
       }
     }
   }
   g.globalAlpha = 1
-
 }
 
-function drawLights() {
-  for (let i = 0; i < bullets.length; i++) if (i % 2 === 0) stage.light(L(bullets[i].x), L(bullets[i].y), 7, CYAN, 0.8)
-  for (let i = 0; i < ebullets.length; i++) stage.light(L(ebullets[i].x), L(ebullets[i].y), 8, '#ff8a3d', 0.8)
-  for (let i = 0; i < beams.length; i++) {
-    const bm = beams[i]
-    // The first instant of a beam flares brighter and wider (beamFlash).
-    for (let x = -20; x <= 110; x += 40) stage.light(L(bm.x + x), L(bm.y), 26 + beamFlash * 20, CYAN, Math.min(1, bm.life + beamFlash))
-  }
-  for (let i = 0; i < shockwaves.length; i++) {
-    const sw = shockwaves[i]
-    stage.light(L(sw.x), L(sw.y), Math.max(6, L(sw.radius) * 1.2), sw.color, sw.life * 0.7)
-  }
-  // Charging: the nose gathers light.
-  if (ship.alive && !gameOver && chargeT > 0.1) {
-    const c = clamp(chargeT / chargeTime(), 0, 1)
-    stage.light(L(ship.x) + 6, L(ship.y), 6 + c * 16, CYAN, 0.4 + c * 0.6)
-  }
-}
-
-// --- HUD (upright, screen space) ---------------------------------------------
-
-function drawHud(demo) {
-  const h = stage.hud
-  // Pickup letters and names, upright over their crates.
-  for (const p of pickups) {
-    const at = hudAt(p.x, p.y)
-    hudText(p.slot[0].toUpperCase(), at.x + 1, at.y - 3, GOLD, true)
-    hudText(p.mode.toUpperCase(), at.x, at.y + 8, GOLD, true)
-  }
-  // Active upgrades, top left of the screen (standard weapons show nothing).
-  if (!demo && !gameOver) {
-    const x = L(20)
-    let y = L(24)
-    for (const slot of ['gun', 'beam', 'force']) {
-      const u = upgrades[slot]
-      if (!u) continue
-      hudText(`${u.label} ${Math.ceil(u.time)}S`, x, y, GOLD)
-      y += 9
+function drawLights(): void {
+  for (let i = 0; i < game.bullets.length; i++) {
+    const b = game.bullets[i]!
+    if (b.kind !== 'pulse' || i % 2 === 0) {
+      stage!.light(L(b.x), L(b.y), b.kind === 'ground' ? 14 : b.kind === 'helix' ? 11 : 8, b.color, 0.8)
     }
-    if (pickupNotice) hudText(`${pickupNotice.label} · 20S`, x, y, GOLD)
   }
-  if (!ship.alive || gameOver) return
-  // Under the ship: the force pod's state and five charge pips, and the
-  // multiplier once it counts.
-  const col = mult >= 4 ? GOLD : CYAN
-  const at = portrait ? hudAt(ship.x - 22, ship.y - 20) : hudAt(ship.x - 20, ship.y + 20)
-  const x = at.x
-  const y = at.y
-  h.fillStyle = '#0b0616'
-  h.fillRect(x, y, 5, 5)
-  h.fillStyle = col
-  if (force.attached) h.fillRect(x, y, 4, 4)
-  else { h.fillRect(x, y, 4, 1); h.fillRect(x, y + 3, 4, 1); h.fillRect(x, y, 1, 4); h.fillRect(x + 3, y, 1, 4) }
-  const full = Math.floor(clamp(chargeT / chargeTime(), 0, 1) * 5)
-  for (let i = 0; i < 5; i++) {
-    const px = x + 7 + i * 3
-    h.fillStyle = '#0b0616'
-    h.fillRect(px + 1, y + 1, 2, 4)
-    h.fillStyle = i < full ? (full === 5 ? '#ffffff' : col) : '#3a2f70'
-    h.fillRect(px, y, 2, 4)
+  for (const eb of game.ebullets) {
+    stage!.light(L(eb.x), L(eb.y), 8, eb.color, 0.8)
   }
-  if (mult > 1) hudText('X' + mult, x + 24, y - 2, col)
-  if (multPop) {
-    const rise = multPop.t * 40
-    const p = portrait ? hudAt(multPop.x + rise, multPop.y) : hudAt(multPop.x, multPop.y - rise)
-    if (multPop.t < 0.8 || Math.floor(multPop.t * 20) % 2) hudText(multPop.text.toUpperCase(), p.x, p.y - 3, col, true)
+  for (const bm of game.beams) {
+    const rad = 22 + bm.tier * 12 + game.screenFlash * 18
+    const col = bm.tier === 3 ? GOLD : CYAN
+    for (let x = -20; x <= 120; x += 38) {
+      stage!.light(L(bm.x + x), L(bm.y), rad, col, Math.min(1, bm.life + game.screenFlash))
+    }
+  }
+  for (const sw of shockwaves) {
+    stage!.light(L(sw.x), L(sw.y), Math.max(6, L(sw.radius) * 1.2), sw.color, sw.life * 0.7)
+  }
+  if (game.ship.alive && !game.gameOver && game.chargeT > 0.1) {
+    const frac = chargeFraction(game)
+    const tier = currentChargeTier(game)
+    stage!.light(L(game.ship.x) + 7, L(game.ship.y), 7 + frac * 20, tier >= 3 ? GOLD : CYAN, 0.45 + frac * 0.55)
   }
 }
 
-function draw() {
+// --- Upright Screen-Space HUD -----------------------------------------------
+
+function drawHud(now: number): void {
+  const h = stage!.hud
+
+  // Pickup crate/crystal labels (always upright)
+  for (const p of game.pickups) {
+    const spec = PICKUP_SPECS[p.kind]
+    const at = hudAt(p.x, p.y)
+    hudText(spec.letter, at.x + 1, at.y - 3, '#ffffff', true)
+    hudText(spec.short, at.x, at.y + 8, spec.color, true)
+  }
+
+  // Rear-ambush edge warnings (`<<`)
+  for (const w of game.edgeWarnings) {
+    if (Math.floor(now * 16) % 2 === 0) continue
+    const at = hudAt(18, w.y)
+    hudText('>>', at.x, at.y - 3, '#ff3b5c', true)
+  }
+
+  // Floating combat callouts
+  for (const c of game.callouts) {
+    const rise = c.t * 34
+    const p = portrait ? hudAt(c.x + rise, c.y) : hudAt(c.x, c.y - rise)
+    if (c.t < c.maxT * 0.78 || Math.floor(c.t * 20) % 2 === 0) {
+      hudText(c.text, p.x, p.y - 3, c.color, true)
+    }
+  }
+
+  if (game.demo || game.gameOver) return
+
+  // Top-left weapon & Force status
+  const x0 = L(16)
+  let y0 = L(22)
+  const f = game.force
+  const crystalName = f.crystal ? PICKUP_SPECS[f.crystal].short : 'STD'
+  const dockTag = f.mode === 'front' ? 'FRT' : f.mode === 'rear' ? 'RER' : 'OUT'
+  const fCol = f.crystal ? PICKUP_SPECS[f.crystal].color : CYAN
+  hudText(`POD LV${f.level} ${crystalName} [${dockTag}]`, x0, y0, fCol)
+  y0 += 9
+  const subs: string[] = []
+  if (game.upgrades.missiles) subs.push('MSL')
+  if (game.upgrades.rapid) subs.push('RPD')
+  if (game.upgrades.quick) subs.push('QCK')
+  if (subs.length > 0) hudText(subs.join(' · '), x0, y0, GOLD)
+
+  // Boss HP Bar (centered near top of canvas, below HTML score line!)
+  if (game.boss) {
+    const b = game.boss
+    const bw = Math.min(stage!.hw - 40, 140)
+    const bx = Math.floor((stage!.hw - bw) / 2)
+    const by = stage!.rotated ? 44 : 26
+    hudText(`${b.name} P${b.phase}`, stage!.hw / 2, by - 9, b.phase >= 2 ? PINK : ORANGE, true)
+    h.fillStyle = '#0b0616'
+    h.fillRect(bx - 1, by - 1, bw + 2, 6)
+    h.fillStyle = '#3a1a4a'
+    h.fillRect(bx, by, bw, 4)
+    const fillW = Math.max(0, Math.round(bw * (b.hp / b.maxHp)))
+    h.fillStyle = b.phase >= 3 ? PINK : b.phase === 2 ? '#ff3b5c' : ORANGE
+    h.fillRect(bx, by, fillW, 4)
+  }
+
+  // Sector & Boss Warning Center Banner
+  if (game.banner) {
+    const b = game.banner
+    const blink = b.color === '#ff3b5c' ? Math.floor(now * 12) % 2 === 0 : true
+    if (blink) {
+      const cy = Math.floor(stage!.hh * 0.28)
+      hudText(b.title, stage!.hw / 2, cy, b.color, true)
+      hudText(b.subtitle, stage!.hw / 2, cy + 10, '#f2e9ff', true)
+    }
+  }
+
+  // Ship-adjacent compact Force & 3-tier Wave Cannon charge meter
+  if (!game.ship.alive) return
+  const col = game.mult >= 4 ? GOLD : CYAN
+  const at = portrait ? hudAt(game.ship.x - 24, game.ship.y - 20) : hudAt(game.ship.x - 22, game.ship.y + 20)
+  const sx = at.x
+  const sy = at.y
+  // Force status pip
+  h.fillStyle = '#0b0616'
+  h.fillRect(sx, sy, 5, 5)
+  h.fillStyle = fCol
+  if (f.mode === 'front' || f.mode === 'rear') h.fillRect(sx, sy, 4, 4)
+  else { h.fillRect(sx, sy, 4, 1); h.fillRect(sx, sy + 3, 4, 1); h.fillRect(sx, sy, 1, 4); h.fillRect(sx + 3, sy, 1, 4) }
+
+  // 3-tier Wave Cannon segmented charge gauge (9 pips: 3 per tier!)
+  const frac = chargeFraction(game)
+  const tier = currentChargeTier(game)
+  const pips = Math.floor(frac * 9)
+  for (let i = 0; i < 9; i++) {
+    const gap = Math.floor(i / 3) * 2
+    const px = sx + 7 + i * 3 + gap
+    h.fillStyle = '#0b0616'
+    h.fillRect(px + 1, sy + 1, 2, 4)
+    const lit = i < pips
+    const pipCol = !lit
+      ? '#3a2f70'
+      : tier >= 3
+        ? (Math.floor(now * 18) % 2 === 0 ? '#ffffff' : GOLD)
+        : i >= 6 ? GOLD : i >= 3 ? '#ffffff' : CYAN
+    h.fillStyle = pipCol
+    h.fillRect(px, sy, 2, 4)
+  }
+  if (game.mult > 1) hudText(`X${game.mult}`, sx + 40, sy - 2, col)
+}
+
+function draw(): void {
   if (!stage) return
-  const demo = !gameStarted
   const now = performance.now() / 1000
   buildBackdrop()
   const g = stage.begin()
   drawBackdrop(g, now)
-  drawTerrain(g)
-  // Enemies, boss, pickups: lit.
-  for (let i = 0; i < enemies.length; i++) drawEnemy(g, enemies[i], now)
-  if (boss) drawBoss(g)
-  const crate = sprite(CRATE)
-  for (const p of pickups) {
-    g.drawImage(crate, L(p.x) - 5, L(p.y) - 5)
-    stage.light(L(p.x), L(p.y), 12, GOLD, 0.8)
+  drawTerrain(g, now)
+  drawLaserGates(g, now)
+
+  for (const e of game.enemies) drawEnemy(g, e, now)
+  if (game.boss) drawBoss(g, game.boss, now)
+
+  // Pickups (glowing diamond Crystal capsules vs gold utility crates)
+  const crateSpr = sprite(CRATE)
+  for (const p of game.pickups) {
+    const spec = PICKUP_SPECS[p.kind]
+    const px = L(p.x) - 5
+    const py = L(p.y) - 5
+    if (spec.isCrystal) {
+      const cs = sprite(CRYSTAL_CAPSULE, { X: spec.color, x: mix(spec.color, '#0b0616', 0.45) })
+      g.drawImage(cs, px, py)
+      stage.emit(px, py, cs.width, cs.height)
+    } else {
+      g.drawImage(crateSpr, px, py)
+    }
+    stage.light(L(p.x), L(p.y), 14, spec.color, 0.85)
   }
-  if (ship.alive && !gameOver) {
+
+  if (game.ship.alive && !game.gameOver) {
     drawShip(now)
     drawForce()
   }
+
   drawLights()
-  drawHud(demo)
-  const sx = shake > 0 ? (Math.random() - 0.5) * shake * 7 / stage.k : 0
-  const sy = shake > 0 ? (Math.random() - 0.5) * shake * 7 / stage.k : 0
+  drawHud(now)
+
+  const sx = game.shake > 0 ? (Math.random() - 0.5) * game.shake * 8 / stage.k : 0
+  const sy = game.shake > 0 ? (Math.random() - 0.5) * game.shake * 8 / stage.k : 0
+  const vis = SECTOR_VISUALS[currentSector(game).terrainStyle]
+  const ambient = game.demo ? '#6a5f9c' : (game.boss || game.bossWarningT > 0 ? vis.ambientBoss : vis.ambient)
   stage.present({
-    // The cave is dim; what glows lights it. Attract mode sits darker.
-    ambient: demo ? '#6a5f9c' : '#8a7dbf',
+    ambient,
     shakeX: sx,
     shakeY: sy,
-    afterLight: g2 => drawGlowing(g2),
+    flash: game.screenFlash > 0.01 ? { color: game.screenFlashColor, a: game.screenFlash } : null,
+    afterLight: g2 => drawGlowing(g2, now),
   })
 }
 
-function gameLoop(now) {
+function update(nowMs: number): void {
+  let dt = (nowMs - lastTime) / 1000
+  if (!(dt > 0)) dt = 0.016
+  dt = Math.min(dt, 0.05)
+  lastTime = nowMs
+
+  // Compute directional input in world axes
+  const up = !!(keys['ArrowUp'] || keys['KeyW'])
+  const dn = !!(keys['ArrowDown'] || keys['KeyS'])
+  const lf = !!(keys['ArrowLeft'] || keys['KeyA'])
+  const rt = !!(keys['ArrowRight'] || keys['KeyD'])
+  let mx = (rt ? 1 : 0) - (lf ? 1 : 0)
+  let my = (dn ? 1 : 0) - (up ? 1 : 0)
+  if (portrait) {
+    const f = my
+    my = mx
+    mx = -f
+  }
+
+  const firing = keyFire || touchFire
+  stepGame(game, dt, {
+    mx,
+    my,
+    touchTarget: touchTarget.active ? { x: touchTarget.x, y: touchTarget.y } : null,
+    firing,
+  })
+
+  // Charge turbine audio hum while building Wave Cannon energy
+  if (game.started && !game.gameOver && firing && game.chargeT > 0.25) {
+    rtypeSfx.chargeHum(chargeFraction(game))
+  }
+
+  // Advance render-side particles & shockwaves (continues smoothly even during hitstop!)
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i]!
+    p.x += p.vx * dt
+    p.y += p.vy * dt
+    p.vx *= 0.985
+    p.vy *= 0.985
+    if (p.shard && p.rot !== undefined && p.rotV !== undefined) p.rot += p.rotV * dt
+    p.life -= p.decay * dt
+    if (p.life <= 0) particles.splice(i, 1)
+  }
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    const sw = shockwaves[i]!
+    sw.radius += sw.maxSpeed * dt
+    sw.life -= 1.75 * dt
+    if (sw.life <= 0) shockwaves.splice(i, 1)
+  }
+
+  drainEvents()
+  syncHudEmits()
+}
+
+function gameLoop(now: number): void {
   if (!gameRunning) return
   if (paused.value) {
-    // Frozen frame behind the PAUSED pill; keep the clock fresh for resume.
     lastTime = now
     draw()
   } else {
@@ -1654,32 +1320,20 @@ function gameLoop(now) {
 
 // ---------------------------------------------------------------- input
 
-function isInteractiveElement(el) {
-  if (!el || !el.closest) return false
-  const tag = el.tagName
+function isInteractiveElement(el: EventTarget | null): boolean {
+  const node = el as HTMLElement | null
+  if (!node || !node.closest) return false
+  const tag = node.tagName
   if (tag === 'A' || tag === 'BUTTON' || tag === 'INPUT') return true
-  if (el.closest('a, button, .social-links, .flip-container')) return true
+  if (node.closest('a, button, .social-links, .flip-container')) return true
   return false
 }
 
-function toggleForce() {
-  if (!gameStarted || gameOver || !ship.alive || paused.value) return
-  sound.sfx.hold()
-  if (force.attached) {
-    force.attached = false
-    force.x = ship.x + 24
-    force.y = ship.y
-  } else {
-    force.attached = true
-  }
-}
-
-function handleKeyDown(e) {
+function handleKeyDown(e: KeyboardEvent): void {
   if (handleMenuKey(e)) return
-  // Escape belongs to EscHold (tap = pause, 3 s hold = quit); P pauses too.
   if (e.code === 'Escape') return
   if (e.code === 'KeyP' && !e.repeat) {
-    if (gameStarted && !gameOver) {
+    if (game.started && !game.gameOver) {
       e.preventDefault()
       togglePause()
     }
@@ -1688,40 +1342,35 @@ function handleKeyDown(e) {
   keys[e.code] = true
   if (e.code === 'Space') {
     e.preventDefault()
-    if (!e.repeat) { keyFire = true; fireOnce() }
-  }
-  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-    if (!e.repeat) toggleForce()
+    if (!e.repeat && !paused.value) {
+      keyFire = true
+      if (fireOnce(game)) drainEvents()
+    }
     return
   }
-  if (!gameStarted || gameOver) {
-    if (e.code === 'Enter') resetGame()
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+    if (!e.repeat) doToggleForce()
+    return
+  }
+  if (e.code === 'KeyQ' || e.code === 'KeyE' || e.code === 'KeyX') {
+    if (!e.repeat) doFlipForce()
+    return
+  }
+  if (!game.started || game.gameOver) {
+    if (!e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter')) resetGame()
   }
 }
 
-function handleKeyUp(e) {
+function handleKeyUp(e: KeyboardEvent): void {
   keys[e.code] = false
   if (e.code === 'Space') keyFire = false
 }
 
-function handleResize() {
+function handleResize(): void {
   setupCanvas()
-  initStars()
-  resetTerrain()
-  ship.y = corridorClampY(ship.y, ship.x)
 }
 
-let touchActive = false
-let touchTarget = { x: 0, y: 0, active: false }
-let tapStartX = 0
-let tapStartY = 0
-let tapStartTime = 0
-let lastTapTime = 0
-const TOUCH_X_OFFSET = -60 // landscape: ship sits left of and above the finger
-const TOUCH_Y_OFFSET = -90
-const TOUCH_AHEAD = 90 // portrait: ship sits this far ahead (up) of the finger
-
-function setTouchTarget(cx, cy) {
+function setTouchTarget(cx: number, cy: number): void {
   if (portrait) {
     const w = toWorld(cx, cy)
     touchTarget.x = w.x + TOUCH_AHEAD
@@ -1732,59 +1381,66 @@ function setTouchTarget(cx, cy) {
   }
 }
 
-function handleTouchStart(e) {
+function handleTouchStart(e: TouchEvent): void {
   if (isInteractiveElement(e.target)) return
-  const t = e.touches[0]
-  tapStartX = t.clientX
-  tapStartY = t.clientY
-  tapStartTime = performance.now()
-  if (!gameStarted || gameOver) {
-    // Start on tap, not on touchstart, so a stray swipe does not launch
-    // the game.
-    return
-  }
-  touchActive = true
-  touchFire = true // auto-fire while touching
-  setTouchTarget(t.clientX, t.clientY)
-  touchTarget.active = true
-  fireOnce()
-}
-
-function handleTouchMove(e) {
-  if (!touchActive) return
-  if (isInteractiveElement(e.target)) return
-  e.preventDefault()
-  const t = e.touches[0]
-  setTouchTarget(t.clientX, t.clientY)
-}
-
-function handleTouchEnd(e) {
-  if (isInteractiveElement(e.target)) {
-    touchActive = false
-    touchFire = false
-    touchTarget.active = false
-    return
-  }
   const t = e.changedTouches[0]
-  const isTap = t && Math.hypot(t.clientX - tapStartX, t.clientY - tapStartY) < 15 && performance.now() - tapStartTime < 400
-  if (!gameStarted || gameOver) {
-    // Menus take their own taps: the title's START button, not the screen.
+  if (!t) return
+  if (primaryTouchId === null) {
+    tapStartX = t.clientX
+    tapStartY = t.clientY
+    tapStartTime = performance.now()
+  }
+  if (!game.started || game.gameOver) return
+  if (primaryTouchId === null) {
+    primaryTouchId = t.identifier
+    touchFire = true
+    setTouchTarget(t.clientX, t.clientY)
+    touchTarget.active = true
+    if (!paused.value && fireOnce(game)) drainEvents()
+  }
+}
+
+function handleTouchMove(e: TouchEvent): void {
+  if (primaryTouchId === null) return
+  if (isInteractiveElement(e.target)) return
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    const t = e.changedTouches[i]!
+    if (t.identifier === primaryTouchId) {
+      e.preventDefault()
+      setTouchTarget(t.clientX, t.clientY)
+      break
+    }
+  }
+}
+
+function handleTouchEnd(e: TouchEvent): void {
+  if (isInteractiveElement(e.target)) return
+  let releasedPrimary: Touch | null = null
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    const t = e.changedTouches[i]!
+    if (primaryTouchId === null || t.identifier === primaryTouchId) {
+      releasedPrimary = t
+      break
+    }
+  }
+  if (!releasedPrimary) return
+  const isTap = Math.hypot(releasedPrimary.clientX - tapStartX, releasedPrimary.clientY - tapStartY) < 15
+    && performance.now() - tapStartTime < 400
+  if (!game.started || game.gameOver) {
     if (isTap && !menu) resetGame()
   } else if (isTap) {
-    // Double-tap launches / returns the force pod.
     const now = performance.now()
-    if (now - lastTapTime < 350) toggleForce()
+    if (now - lastTapTime < 350) doToggleForce()
     lastTapTime = now
   }
-  touchActive = false
+  primaryTouchId = null
   touchFire = false
   touchTarget.active = false
 }
 
 onMounted(() => {
   setupCanvas()
-  initStars()
-  startDemo()
+  enterDemo()
   gameRunning = true
   lastTime = performance.now()
   animationFrameId = requestAnimationFrame(gameLoop)
@@ -1795,6 +1451,7 @@ onMounted(() => {
   window.addEventListener('touchstart', handleTouchStart, { passive: false })
   window.addEventListener('touchmove', handleTouchMove, { passive: false })
   window.addEventListener('touchend', handleTouchEnd)
+  window.addEventListener('touchcancel', handleTouchEnd)
 })
 
 defineExpose({ choose })
@@ -1809,6 +1466,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('touchstart', handleTouchStart)
   window.removeEventListener('touchmove', handleTouchMove)
   window.removeEventListener('touchend', handleTouchEnd)
+  window.removeEventListener('touchcancel', handleTouchEnd)
 })
 </script>
 
