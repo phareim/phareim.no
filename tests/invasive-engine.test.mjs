@@ -8,9 +8,11 @@ import { readFileSync } from 'node:fs'
 
 import {
   EMPTY, FLESH, STEM, TIP, HEART, ROOT, ARTERY, CHITIN, SYNAPSE, REGEN,
-  WINDOWS, LANCE_TIME, LANCE_EXT_MAX, STUN_TIME, CANNON_DY, COMBO_WINDOW, MAX_COMBO, ARTERY_CALM_TIME, SPECIES,
-  mulberry32, createGame, startRun, startDemo, stepGame, setField, quitRun, autopilot,
-  flood, tissue, cutValue, inspectCut, lowestIn, chargeNeeded, speciesFor, bodyRows, rage, danger, comboMultiplier,
+  WINDOWS, LANCE_TIME, LANCE_EXT_MAX, STUN_TIME, CANNON_DY, COMBO_WINDOW, MAX_COMBO, ARTERY_CALM_TIME,
+  NAUTILUS_EXPOSED_TIME, OVERMIND_FEEDBACK_DMG, MEDAL_META, SPECIES,
+  mulberry32, createGame, startRun, startDemo, startDaily, stepGame, setField, quitRun, autopilot,
+  flood, tissue, cutValue, inspectCut, lowestIn, chargeNeeded, speciesFor, bossKindForLayer,
+  osloDateKey, dailySpecimenFor, bodyRows, rage, danger, comboMultiplier,
 } from '../themes/invasive/engine.ts'
 
 const DT = 1 / 60
@@ -684,12 +686,287 @@ describe('Invasive: specialized anatomy & combos', () => {
   })
 })
 
+describe('Invasive: Round 2 — 3 rotating boss species', () => {
+  it('rotates CROWN MITOSIS (L5), ARMORED NAUTILUS (L10), and SYNAPSE OVERMIND (L15) across boss layers', () => {
+    assert.equal(bossKindForLayer(1), 'none')
+    assert.equal(bossKindForLayer(5), 'mitosis')
+    assert.equal(bossKindForLayer(10), 'nautilus')
+    assert.equal(bossKindForLayer(15), 'overmind')
+    assert.equal(bossKindForLayer(20), 'mitosis')
+    assert.equal(bossKindForLayer(25), 'nautilus')
+    assert.equal(bossKindForLayer(30), 'overmind')
+
+    assert.equal(speciesFor(5).name, 'CROWN')
+    assert.equal(speciesFor(5).bossKind, 'mitosis')
+    assert.equal(speciesFor(10).name, 'NAUTILUS')
+    assert.equal(speciesFor(10).bossKind, 'nautilus')
+    assert.equal(speciesFor(15).name, 'OVERMIND')
+    assert.equal(speciesFor(15).bossKind, 'overmind')
+    assert.ok(speciesFor(25).heartHp > speciesFor(10).heartHp)
+    assert.ok(speciesFor(30).heartHp > speciesFor(15).heartHp)
+  })
+
+  it('ARMORED NAUTILUS rotates its chitin valve slot, blocks off-valve Lance, and exposes its core when outer ribs are severed', () => {
+    for (const cols of [36, 16]) {
+      const g = createGame({ cols, rows: 45, rng: mulberry32(10) })
+      startRun(g)
+      g.layer = 9
+      g.phase = 'between'
+      g.phaseT = 99
+      stepGame(g, DT, IDLE) // enters Layer 10 ARMORED NAUTILUS
+      assert.equal(g.layer, 10)
+      assert.equal(g.species.name, 'NAUTILUS')
+      assert.equal(g.species.bossKind, 'nautilus')
+      assert.equal(flood(g, g.dist, -1), tissue(g), `cols=${cols}: nautilus start should be 4-connected`)
+      while (g.phase !== 'play') stepGame(g, DT, IDLE)
+      g.species = { ...g.species, grow: 0, bud: 0, pod: 0 }
+      g.events.length = 0
+
+      const h = g.hearts[0]
+      // Valve rotates on every 3rd beat and emits nautilusValve across distinct offsets.
+      const initValve = g.nautilusValve
+      const rotEvents = step(g, 4)
+      const valveMoves = rotEvents.filter(e => e.t === 'nautilusValve')
+      assert.ok(valveMoves.length > 0, `cols=${cols}: valve did not rotate`)
+      assert.ok(valveMoves.some(e => e.offset !== initValve), 'valve offset should advance away from initial slot')
+      assert.equal(flood(g, g.dist, -1), tissue(g) - g.dying.length, 'ceiling stayed connected after valve rotation')
+
+      // Off-valve Lance hit while carapace is closed is deflected with Chitin clank (0 damage to heart).
+      const closedOffset = g.nautilusValve === 0 ? 1 : 0
+      const closedCol = h.x + closedOffset
+      // Clear outer cells below heart in closedCol so Lance strikes the shielded heart directly.
+      for (let y = h.y + 2; y < g.rows; y++) g.kind[y * g.cols + closedCol] = EMPTY
+      const hpBeforeBlocked = h.hp
+      g.lance = 0.25
+      const blockedEv = step(g, 0.2, { move: 0, target: closedCol + 0.5, fire: false })
+      assert.equal(h.hp, hpBeforeBlocked, 'off-valve Lance hit must be deflected by Nautilus carapace')
+      assert.ok(blockedEv.some(e => e.t === 'clank' && e.kind === CHITIN), 'blocked hit should emit Chitin clank')
+
+      // On-valve Lance hit penetrates the open slot and damages the Nautilus heart!
+      const openCol = h.x + g.nautilusValve
+      g.lance = 0.25
+      const hitEv = step(g, 0.2, { move: 0, target: openCol + 0.5, fire: false })
+      assert.ok(hitEv.some(e => e.t === 'heartHit'), 'on-valve Lance hit should damage Nautilus heart')
+      assert.ok(h.hp < hpBeforeBlocked)
+      g.lance = 0
+
+      // Find an outer Shell Rib's soft ARTERY hinge stalk at y = g.body + 1 and amputate it in ONE bolt!
+      let stalkCol = -1
+      for (let x = 1; x < g.cols - 1; x++) {
+        if (g.kind[(g.body + 1) * g.cols + x] === ARTERY && lowestIn(g, x) === g.body + 1) {
+          const preview = inspectCut(g, (g.body + 1) * g.cols + x)
+          if (preview.chitin >= 2) { stalkCol = x; break }
+        }
+      }
+      assert.ok(stalkCol >= 0, `cols=${cols}: could not locate amputatable Nautilus shell rib hinge stalk`)
+      const cutEv = shoot(g, stalkCol)
+      assert.ok(cutEv.some(e => e.t === 'bossPhase' && e.boss === 'nautilus' && e.action === 'expose'), 'severing outer rib should expose Nautilus core')
+      assert.ok(g.nautilusExposed > 0 && g.nautilusExposed <= NAUTILUS_EXPOSED_TIME)
+
+      // While exposed, ANY column of the heart (including previously closed columns!) takes Lance damage.
+      const hpWhileExposed = h.hp
+      g.lance = 0.35
+      step(g, 0.3, { move: 0, target: closedCol + 0.5, fire: false })
+      assert.ok(h.hp < hpWhileExposed, 'exposed Nautilus core should take damage across all columns')
+      g.lance = 0
+
+      // Once exposure expires, carapace seals shut again!
+      const closeEv = step(g, NAUTILUS_EXPOSED_TIME + 0.5)
+      assert.ok(closeEv.some(e => e.t === 'bossPhase' && e.boss === 'nautilus' && e.action === 'close'), 'Nautilus carapace should seal after exposure expires')
+      assert.equal(g.nautilusExposed, 0)
+
+      // Dropping Nautilus to <= 50% HP triggers Phase-2 SHELL SURGE (re-armoring & mutating the heart).
+      g.nautilusExposed = 5
+      h.hp = Math.floor(h.maxHp / 2) + 1
+      g.lance = 0.2
+      const surgeEv = step(g, 0.15, { move: 0, target: h.x + 0.5, fire: false })
+      assert.ok(surgeEv.some(e => e.t === 'bossPhase' && e.boss === 'nautilus' && e.action === 'surge'), `cols=${cols}: Nautilus should trigger Phase-2 SHELL SURGE at 50% HP`)
+      assert.equal(g.bossSplit, true)
+      assert.equal(h.mutated, true)
+      assert.equal(g.nautilusExposed, 0)
+    }
+  })
+
+  it('SYNAPSE OVERMIND pulses synchronized column relays and takes massive feedback shocks when ganglia are amputated', () => {
+    const g = createGame({ cols: 36, rows: 45, rng: mulberry32(15) })
+    startRun(g)
+    g.layer = 14
+    g.phase = 'between'
+    g.phaseT = 99
+    stepGame(g, DT, IDLE) // enters Layer 15 SYNAPSE OVERMIND
+    assert.equal(g.layer, 15)
+    assert.equal(g.species.name, 'OVERMIND')
+    assert.equal(g.species.bossKind, 'overmind')
+    assert.equal(flood(g, g.dist, -1), tissue(g), 'overmind start should be 4-connected')
+
+    let startSynapses = 0
+    for (let i = 0; i < g.kind.length; i++) if (g.kind[i] === SYNAPSE) startSynapses++
+    assert.ok(startSynapses >= 2, `Overmind should spawn with >=2 Relay Ganglia (got ${startSynapses})`)
+
+    while (g.phase !== 'play') stepGame(g, DT, IDLE)
+    g.species = { ...g.species, grow: 0, bud: 0, pod: 0, heartMove: 0 }
+    g.events.length = 0
+
+    // Let Overmind run through its charge -> synchronized pulse cycle (park cannon aside so electric bolt doesn't stun it before shooting).
+    g.cannon.x = 1.5
+    const pulseEv = step(g, 8)
+    assert.ok(pulseEv.some(e => e.t === 'overmindCharge'), 'Overmind did not emit telegraph charge event')
+    const fired = pulseEv.find(e => e.t === 'overmindPulse')
+    assert.ok(fired && fired.nodes.length >= 2, 'Overmind did not fire synchronized multi-column lightning pulse')
+    assert.ok(g.spores.some(s => s.electric), 'Overmind pulse should launch electric column relay bolts')
+
+    // Put Overmind into charged telegraph state, then surgically amputate a Relay Ganglion by shooting its bent ARTERY neck!
+    g.spores = []
+    g.cannon.stun = 0
+    g.overmindCharged = true
+    g.overmindPulseCols = [10]
+    let neckCol = -1
+    for (let x = 1; x < g.cols - 1; x++) {
+      const y = lowestIn(g, x)
+      if (y === g.body + 1 && g.kind[y * g.cols + x] === ARTERY) {
+        if (inspectCut(g, y * g.cols + x).synapses >= 1) { neckCol = x; break }
+      }
+    }
+    assert.ok(neckCol >= 0, 'could not find amputatable Overmind ganglion neck')
+    const h = g.hearts[0]
+    const hpBefore = h.hp
+    const ampEv = shoot(g, neckCol)
+    const shock = ampEv.find(e => e.t === 'feedbackShock' && e.amplified)
+    assert.ok(shock, 'amputating a Relay Ganglion must trigger an amplified feedbackShock into the Overmind heart')
+    assert.equal(shock.damage, OVERMIND_FEEDBACK_DMG)
+    assert.equal(h.hp, hpBefore - OVERMIND_FEEDBACK_DMG)
+    assert.equal(g.overmindCharged, false, 'amputating a Relay Ganglion should interrupt pending Overmind charge')
+    assert.ok(ampEv.some(e => e.t === 'medal' && e.id === 'heartstrike'), 'amplified Overmind feedback should award HEARTSTRIKE medal')
+
+    // Finishing the Overmind heart via another amputated ganglion collapses the layer!
+    h.hp = OVERMIND_FEEDBACK_DMG - 1
+    let neckCol2 = -1
+    for (let x = 1; x < g.cols - 1; x++) {
+      const y = lowestIn(g, x)
+      if (y === g.body + 1 && g.kind[y * g.cols + x] === ARTERY) {
+        if (inspectCut(g, y * g.cols + x).synapses >= 1) { neckCol2 = x; break }
+      }
+    }
+    assert.ok(neckCol2 >= 0, 'second Relay Ganglion should exist')
+    const killEv = shoot(g, neckCol2)
+    assert.ok(killEv.some(e => e.t === 'heartDown' && e.last), 'feedback shock should be able to finish the Overmind heart')
+    assert.equal(g.phase, 'collapse')
+  })
+})
+
+describe('Invasive: Round 2 — Daily Specimen mode', () => {
+  it('computes Oslo dates accurately and generates deterministic funny Latin specimens with par-cut targets', () => {
+    // 2026-12-26 23:30 UTC is already 2026-12-27 00:30 in Europe/Oslo (UTC+1)!
+    assert.equal(osloDateKey(new Date('2026-12-26T23:30:00Z')), '2026-12-27')
+    assert.equal(osloDateKey(new Date('2026-12-26T12:00:00Z')), '2026-12-26')
+
+    const a = dailySpecimenFor('2026-12-26')
+    const b = dailySpecimenFor('2026-12-26')
+    const c = dailySpecimenFor('2026-12-27')
+    assert.deepEqual(a, b, 'same Oslo date must produce identical specimen')
+    assert.notEqual(a.seed, c.seed, 'different Oslo dates should produce different seeds')
+    assert.match(a.latinName, /^[A-Z]+ [A-Z]+$/, `expected binomial Latin name, got ${a.latinName}`)
+    assert.ok(a.parCut >= 18 && a.parCut <= 28, `parCut=${a.parCut} out of expected range`)
+  })
+
+  it('plays deterministically, awards Par-Cut bonus, and ends cleanly with SPECIMEN DISSECTED on heart kill', () => {
+    const g1 = createGame({ cols: 30, rows: 45, rng: mulberry32(999) })
+    const g2 = createGame({ cols: 30, rows: 45, rng: mulberry32(123) })
+    const s1 = startDaily(g1, '2026-12-26')
+    const s2 = startDaily(g2, '2026-12-26')
+    assert.equal(g1.mode, 'daily')
+    assert.equal(s1.latinName, s2.latinName)
+    assert.deepEqual([...g1.kind], [...g2.kind], 'daily specimen initial grid must be deterministic regardless of prior rng')
+    assert.equal(flood(g1, g1.dist, -1), tissue(g1))
+
+    // Hold growth still to test Par-Cut bonus + Specimen Clear cleanly.
+    g1.species = { ...g1.species, grow: 0, bud: 0, heal: 0, pod: 0, heartMove: 0 }
+    while (g1.phase !== 'play') stepGame(g1, DT, IDLE)
+    for (let i = g1.body * g1.cols; i < g1.kind.length; i++) g1.kind[i] = EMPTY
+    g1.tips = []
+    g1.events.length = 0
+
+    // Construct a hanging branch big enough to beat today's parCut in one cut.
+    const need = s1.parCut
+    put(g1, 4, g1.body, STEM)
+    put(g1, 4, g1.body + 1, STEM)
+    put(g1, 5, g1.body + 1, STEM)
+    for (let y = g1.body + 1; y <= g1.body + 1 + need; y++) put(g1, 6, y, STEM)
+    const parEv = shoot(g1, 5)
+    assert.ok(parEv.some(e => e.t === 'dailyPar' && e.parCut === need), 'beating parCut should emit dailyPar event')
+    assert.equal(g1.dailyParMet, true)
+
+    // Kill all hearts of the Daily Specimen -> collapses and ends as dailyCleared victory (does NOT advance to Layer 2).
+    g1.nautilusExposed = 99
+    const finishEv = []
+    for (const h of g1.hearts) {
+      if (!h.alive) continue
+      g1.lance = 99
+      finishEv.push(...step(g1, 4, { move: 0, target: h.x + 0.5, fire: false }))
+    }
+    finishEv.push(...step(g1, 4))
+    assert.ok(finishEv.some(e => e.t === 'dailyClear' && e.parMet === true), 'clearing daily specimen should emit dailyClear')
+    assert.equal(g1.dailyCleared, true)
+    assert.equal(g1.over, true)
+    assert.equal(g1.layer, 1, 'Daily Specimen is a single-specimen dissection and must not advance to Layer 2')
+  })
+})
+
+describe('Invasive: Round 2 — Surgical Precision Medals', () => {
+  it('awards CLEAN AMPUTATION, CASCADE SURGEON, HEARTSTRIKE, and NO-MISS LAYER once per layer with bonus points', () => {
+    const g = still()
+    // Build a 16-cell hanging branch containing an ARTERY and CHITIN -> triggers CLEAN AMPUTATION + CASCADE SURGEON!
+    put(g, 8, g.body, STEM)
+    put(g, 8, g.body + 1, STEM)
+    put(g, 9, g.body + 1, STEM)
+    put(g, 10, g.body + 1, ARTERY)
+    put(g, 10, g.body + 2, CHITIN, 3)
+    for (let y = g.body + 3; y <= g.body + 16; y++) put(g, 10, y, STEM)
+    const ev = shoot(g, 9)
+    assert.ok(ev.some(e => e.t === 'medal' && e.id === 'clean_amputation' && e.bonus === MEDAL_META.clean_amputation.bonus))
+    assert.ok(ev.some(e => e.t === 'medal' && e.id === 'cascade_surgeon' && e.bonus === MEDAL_META.cascade_surgeon.bonus))
+    assert.equal(g.medals.clean_amputation, 1)
+    assert.equal(g.medals.cascade_surgeon, 1)
+
+    // A second big cut on the same layer must not spam duplicate medals on the same layer.
+    put(g, 18, g.body, STEM)
+    put(g, 18, g.body + 1, STEM)
+    put(g, 19, g.body + 1, STEM)
+    for (let y = g.body + 1; y <= g.body + 17; y++) put(g, 20, y, STEM)
+    const ev2 = shoot(g, 19)
+    assert.ok(!ev2.some(e => e.t === 'medal' && e.id === 'clean_amputation'), 'same medal must not repeat within one layer')
+
+    // Burn the heart down with a clean Lance -> awards HEARTSTRIKE + NO-MISS LAYER (0 windows lost, 0 stuns)!
+    g.lance = 99
+    const killEv = step(g, 3, { move: 0, target: g.hearts[0].x + 0.5, fire: false })
+    assert.ok(killEv.some(e => e.t === 'medal' && e.id === 'heartstrike'))
+    assert.ok(killEv.some(e => e.t === 'medal' && e.id === 'no_miss_layer'))
+    assert.equal(g.medals.heartstrike, 1)
+    assert.equal(g.medals.no_miss_layer, 1)
+
+    // Taking a stun prevents NO-MISS LAYER on a clean run.
+    const g2 = still()
+    g2.cannon.x = 10.5
+    g2.spores.push({ x: 10.5, y: g2.rows - 2 })
+    step(g2, 0.6)
+    assert.equal(g2.layerStuns, 1)
+    step(g2, STUN_TIME + 0.3)
+    g2.lance = 99
+    const killEv2 = step(g2, 3, { move: 0, target: g2.hearts[0].x + 0.5, fire: false })
+    assert.ok(!killEv2.some(e => e.t === 'medal' && e.id === 'no_miss_layer'), 'spore snare must block NO-MISS LAYER medal')
+  })
+})
+
 describe('Invasive: the page', () => {
-  it('keeps the game out of the landing chunk and reports its score to the Hall of Fame', () => {
+  it('keeps the game out of the landing chunk, gates Hall of Fame strictly to Invasion mode, and exposes Field Guide & Daily Specimen', () => {
     const landing = readFileSync(new URL('../themes/invasive/Landing.vue', import.meta.url), 'utf8')
+    assert.match(landing, /<ClientOnly>[\s\S]*?<Game[\s\S]*?<\/ClientOnly>/)
     assert.match(landing, /defineAsyncComponent\(\(\) => import\('\.\/Game\.vue'\)\)/)
     assert.doesNotMatch(landing, /^import .* from '\.\/Game\.vue'/m)
-    assert.match(landing, /submitScore\('invasive', score\.value\)/)
+    assert.match(landing, /if \(activeMode\.value === 'invasion'\)[\s\S]{0,120}submitScore\('invasive', score\.value\)/)
+    assert.match(landing, /DAILY SPECIMEN/)
+    assert.match(landing, /FIELD GUIDE/)
+    assert.doesNotMatch(landing, /new Date\(/, 'Landing.vue must not call new Date() directly during SSR render')
     assert.match(readFileSync(new URL('../themes/leaderboard/games.ts', import.meta.url), 'utf8'), /id: 'invasive'/)
   })
 })
