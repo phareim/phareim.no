@@ -802,8 +802,8 @@ function paintRegion(world: World, m: MapState, g: G, x0: number, y0: number, x1
   dress(look)
   // Exits that bring their own sprite (cabinets, board, kiosk, terminals) stand on bare ground.
   const own = exitTiles(world, m.id)
-  // Only the arcade's signs are high-score marquees; other rooms get a plain plaque.
-  const marquee = m.id === 'arcade'
+  // Only the arcades' signs are high-score marquees; other rooms get a plain plaque.
+  const marquee = m.id === 'arcade' || m.id === 'nightarcade'
   // Terrain's heights draw the edges of what stands (`terrain.ts`).
   setTerrainPaint(m, cliffs)
   // Walls behind painted lettering keep their windows dark.

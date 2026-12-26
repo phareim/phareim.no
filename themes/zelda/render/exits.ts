@@ -389,6 +389,183 @@ CABS.etene = {
 // Adventure, Eventyrland's open instance in the arcade: the same castle on a warmer cabinet, so the two are told apart.
 CABS.adventure = { ...CABS.eventyrland!, body: '#a8542a', bodyL: '#f0a060', bodyD: '#5e2a12', trim: '#2ff3ff' }
 
+// ---- Night Market Arcade (Arcade II, 2026-12-26) ----
+
+// Neon West (vestland.phareim.no): 3D cassette-cowboy / steampunk ARPG. Rust copper with gold trim; cowboy hat,
+// cyan revolver flash and brass frontier gear on a sunset marquee.
+CABS.vestland = {
+  body: '#5c3424', bodyL: '#a46442', bodyD: '#2e1610', trim: '#ffd23f', glow: '#ff8a3d',
+  bg: ['#2a103a', '#4a1848', '#7a2c48', '#b04a3e', '#d86a3a', '#e89048', '#4a241a'],
+  marquee: M(
+    '...yyyy.....',
+    '..yYYYYy..c.',
+    '..nnnnnn.cc.',
+    '.nNNNNNNn.y.',
+    '..kssssk.yYy',
+    '..kcccck..y.',
+    '..noooon....',
+  ),
+}
+
+// Ultra Møtråid (metroid.phareim.no): 2D Metroidvania trilogy starring Kira Vix. Crimson-steel with teal trim;
+// Kira's crimson power helmet with glowing teal visor beside a pulsing alien core.
+CABS.metroid = {
+  body: '#6e162e', bodyL: '#b8324c', bodyD: '#300816', trim: '#3fd8b0', glow: '#3fd8b0',
+  bg: ['#081020', '#0c182a', '#102034', '#14263a', '#102034', '#0c182a', '#081020'],
+  marquee: M(
+    '..rrrr......',
+    '.rRRRRr..tt.',
+    'rRttttRr.tlt',
+    'rRttttRrtltl',
+    '.rRRRRr..t.t',
+    '..yyyy......',
+    '..oooo......',
+  ),
+}
+
+// Commodore 64 (c64.phareim.no): iconic breadbin taupe with Commodore blue trim and the rainbow C= badge.
+CABS.c64 = {
+  body: '#8b7a68', bodyL: '#b8a894', bodyD: '#4c4036', trim: '#6c7aff', glow: '#6c7aff',
+  bg: bg7('#352879'),
+  marquee: M(
+    '............',
+    '..cccc.rrrr.',
+    '.cc....oooo.',
+    '.c.....yyyy.',
+    '.cc....llll.',
+    '..cccc.bbbb.',
+    '............',
+  ),
+}
+
+// DRIVE (drive.phareim.no): real-world 3D OSM street driving. Midnight asphalt charcoal with electric cyan trim;
+// a sports car rear with glowing twin red tail-lights.
+CABS.drive = {
+  body: '#242a3a', bodyL: '#4c5a78', bodyD: '#101420', trim: '#2ff3ff', glow: '#2ff3ff',
+  bg: ['#0b0e20', '#101630', '#182040', '#1e2848', '#2a2a3e', '#202030', '#141422'],
+  marquee: M(
+    '............',
+    '....cccc....',
+    '..ccwwwwcc..',
+    '.kggggggggk.',
+    '.krrggggrrk.',
+    '.kKKKKKKKKk.',
+    '..kk....kk..',
+  ),
+}
+
+// Ringfall 2089 (war.phareim.no): retro-manga 3D mech-tank action on an inked Earth globe. Olive mecha plate
+// with crimson trim; ANEGO mech-tank silhouette over a curved cyan-teal horizon.
+CABS.war = {
+  body: '#32423a', bodyL: '#5c786a', bodyD: '#18221e', trim: '#ff3b5c', glow: '#ff3b5c',
+  bg: ['#181020', '#2a1628', '#4a1e2e', '#7a2a34', '#262030', '#101824', '#0b121e'],
+  marquee: M(
+    '....r.......',
+    '..ggggg.rr..',
+    '.gGGrrGg....',
+    '.gGGGGGGg...',
+    '..kk..kk....',
+    '.ccTTTTTTcc.',
+    'ccTTTTTTTTcc',
+  ),
+}
+
+// Silk Slap! (fantasy.phareim.no): 2D tea-debt comedy fighter. Lacquered crimson-plum with gold trim;
+// an open silk fan beside a porcelain teacup.
+CABS.fantasy = {
+  body: '#6e1848', bodyL: '#b83c78', bodyD: '#320820', trim: '#ffd23f', glow: '#ff5fd0',
+  bg: ['#240a24', '#360e30', '#4a123a', '#5c1842', '#6e1c48', '#4a1234', '#2a0a20'],
+  marquee: M(
+    '....yyyy....',
+    '..yyppppyy..',
+    '.yppmmmmppy.',
+    '.yppwwwwppy.',
+    '..yyyppyyy..',
+    '....yyyy..ww',
+    '.....yy...wW',
+  ),
+}
+
+// LEGACY: The Ancient Wood (legacy.phareim.no): shared retro forest text adventure. Dark forest mahogany with
+// phosphor-lime trim; an ancient emerald tree beside a glowing lantern.
+CABS.legacy = {
+  body: '#2a3822', bodyL: '#4c663c', bodyD: '#121a0e', trim: '#b6ff4a', glow: '#58ff9a',
+  bg: bg7('#081408'),
+  marquee: M(
+    '....llll....',
+    '..llLLLLll..',
+    '.lLLlLLlLLl.',
+    '..lLLLLLLl..',
+    '....nnnn..y.',
+    '....nNNn.yey',
+    '...nnNNnn.y.',
+  ),
+}
+
+// Carmens Eventyr (carmen.phareim.no): 3D lineless Chromosphere thief/parkour episodes. Scarlet and teal;
+// a wide-brim crimson hat and trenchcoat silhouette over twilight rooftops.
+CABS.carmen3d = {
+  body: '#b82848', bodyL: '#f05a72', bodyD: '#5c1024', trim: '#3fd8b0', glow: '#ff8a3d',
+  bg: ['#3a1a4a', '#6a2658', '#a03c58', '#d86248', '#ff8a3d', '#ffb060', '#241432'],
+  marquee: M(
+    '....rrrr....',
+    '..rrrrrrrr..',
+    '....ssss....',
+    '...rrrrrr...',
+    '..rrRRRRrr..',
+    'kK.kk..kk.Kk',
+    'KKKKKKKKKKKK',
+  ),
+}
+
+// Ganymede (ganymede.phareim.no): cozy hex-globe 4X of moss & music on Jupiter's moon. Mossy teal with warm gold trim;
+// banded Jupiter rising over mossy terrain and a glowing tent.
+CABS.ganymede = {
+  body: '#24524a', bodyL: '#488c7c', bodyD: '#102a26', trim: '#ffd23f', glow: '#3fd8b0',
+  bg: ['#0d1832', '#122242', '#182e52', '#1e3a5c', '#244664', '#16383a', '#102a2c'],
+  marquee: M(
+    '.......oooo.',
+    '......oyyyyo',
+    '......oiiyyo',
+    '..y....oooo.',
+    '.yyy........',
+    'ltttttlltttl',
+    'TTTTTTTTTTTT',
+  ),
+}
+
+// La Portee (terraform.phareim.no): wordless Mœbius bande-dessinée strategy redux on Ganymede. Drawn in sepia ink on
+// warm parchment paper like Etene (`eteneInk` below), with teal trim and a low warm gold glow.
+CABS.terraform = {
+  body: '#dfd0b0', bodyL: '#f7eed8', bodyD: '#a89470', trim: '#3fd8b0', glow: '#ffd23f',
+  bg: ['#a2c8da', '#b0d2de', '#c2dcdf', '#d8e4dc', '#efe4ca', '#e4d0a6', '#d4ba8a'],
+  marquee: M(
+    '.......oo...',
+    '..w...oyyo..',
+    '..w....oo...',
+    '.www........',
+    '.wNw....tt..',
+    'NNNN..ttTTtt',
+    'NNNNNNNNNNNN',
+  ),
+}
+
+// BLUE (blue.phareim.no): fast 3D arcade comet-looping on tiny planets. Electric cobalt with cyan trim;
+// a tiny azure planet orbited by a bright cyan comet tail.
+CABS.blue = {
+  body: '#163890', bodyL: '#3c74e0', bodyD: '#0a1a4a', trim: '#2ff3ff', glow: '#2ff3ff',
+  bg: bg7('#050a24'),
+  marquee: M(
+    '.........ww.',
+    '...bbbb.cc..',
+    '..bccccb....',
+    '..bcbbcb.y..',
+    '.y.bbbb.....',
+    '..c.........',
+    '............',
+  ),
+}
+
 function cabStyle(art?: string): CabStyle {
   return (art && CABS[art]) || CABS.default!
 }
@@ -434,7 +611,7 @@ function cabinetCanvas(art?: string): Canvas {
   r(g, st.bodyD, 1, 26, 14, 1)
   // Side-art stripe down the lit side.
   r(g, st.trim, 1, 10, 1, 3)
-  if (key === 'etene') eteneInk(g, st)
+  if (key === 'etene' || key === 'terraform') eteneInk(g, st)
   cabCache.set(key, c)
   return c
 }
@@ -802,6 +979,141 @@ function drawScreen(g: G, art: string | undefined, x: number, y: number, t: numb
       f('#fbf1dc', sx, 4, 5, 1); f('#ef9f8f', sx, 4); f('#ef9f8f', sx + 4, 4)
       f('#3a2418', sx + 1, 5); f('#3a2418', sx + 3, 5)
       if (Math.floor(k * 2 + seed) % 9 === 0) f('#f1cf6b', (seed * 3 + 1) % W, 1)
+      return
+    }
+    case 'vestland': {
+      // Neon West: dusk frontier mesa, silhouetted cassette-cowboy striding and firing twin cyan plasma bolts under a brass gear.
+      f('#2a103a', 0, 0, W, 2); f('#8a3048', 0, 2, W, 2); f('#e88048', 0, 4, W, 1)
+      f('#4a241a', 0, 5, W, 3); f('#2e1610', 0, 6, W, 2)
+      const gear = Math.floor(t * 3 + seed) % 2
+      f('#ffd23f', 8, 1); f('#c4861c', 7 + gear, 0); f('#c4861c', 9 - gear, 2)
+      const cx = 1 + Math.round(tri(t * 1.4 + seed, 2))
+      f('#3a2418', cx, 2, 3, 1); f('#f5c3a8', cx + 1, 3); f('#6a4432', cx + 1, 4, 2, 2); f('#2e1610', cx + 1, 6)
+      const bx = cx + 3 + (Math.floor(t * 8 + seed) % 5)
+      f('#2ff3ff', bx, 4, 2, 1); f('#fff4ff', bx + 1, 4)
+      return
+    }
+    case 'metroid': {
+      // Ultra Møtråid: subterranean alien cavern, Kira Vix leaping and firing a teal/gold beam at a pulsing floating jellyfish core.
+      f('#081020', 0, 0, W, H)
+      f('#14263a', 0, 0, W, 1); f('#14263a', 0, 7, W, 1); f('#1c3650', 0, 6, 3, 1)
+      const hop = Math.round(Math.abs(Math.sin(t * 3.2 + seed)) * 2)
+      const ky = 4 - hop
+      f('#ff3b5c', 1, ky, 2, 1); f('#3fd8b0', 2, ky); f('#ffd23f', 1, ky + 1, 2, 1); f('#9e1638', 1, ky + 2)
+      const bx = 3 + (Math.floor(t * 9 + seed) % 4)
+      f('#2ff3ff', bx, ky + 1, 2, 1); f('#fff4ff', bx + 1, ky + 1)
+      const my = 2 + Math.round(Math.sin(t * 2.4 + seed))
+      f('#3fd8b0', 7, my, 3, 2); f('#b6ff4a', 8, my); f('#1f7a6e', 7, my + 2); f('#1f7a6e', 9, my + 2)
+      return
+    }
+    case 'c64': {
+      // Commodore 64: classic light-blue border around dark-blue BASIC screen, alternating READY cursor and a bouncing hardware sprite.
+      f('#6c5eb5', 0, 0, W, H); f('#352879', 1, 1, W - 2, H - 2)
+      const mode = Math.floor((t + seed) / 2.5) % 2
+      if (mode === 0) {
+        f('#6c5eb5', 2, 2, 5, 1); f('#6c5eb5', 2, 4, 3, 1)
+        if (Math.floor(t * 2.5) % 2 === 0) f('#9a90e0', 2, 5, 1, 1)
+      } else {
+        const sx = 2 + Math.round(tri(t * 5 + seed, 5))
+        const sy = 2 + Math.round(tri(t * 3.5 + seed, 3))
+        f('#ffd23f', sx, sy, 2, 1); f('#ff3b5c', sx, sy + 1, 2, 1)
+      }
+      return
+    }
+    case 'drive': {
+      // DRIVE: live style cycle across Synthwave, Blueprint and Realism twilight; scrolling highway dashes and weaving car taillights.
+      const style = Math.floor((t + seed) / 2.6) % 3
+      const sky = style === 0 ? '#180c30' : style === 1 ? '#0e2858' : '#2c3e68'
+      const road = style === 0 ? '#140a24' : style === 1 ? '#123878' : '#2a2e3e'
+      const edge = style === 0 ? '#ff2fa0' : style === 1 ? '#2ff3ff' : '#8f86b8'
+      f(sky, 0, 0, W, 3); f(road, 0, 3, W, 5)
+      f(edge, 0, 3, W, 1); f(edge, 1, 4, 1, 4); f(edge, 8, 4, 1, 4)
+      const dash = Math.floor(t * 7 + seed) % 2
+      f(style === 1 ? '#2ff3ff' : '#ffd23f', 4, 4 + dash, 2, 1)
+      const cx = 3 + Math.round(Math.sin(t * 2 + seed))
+      f('#cfc6ff', cx + 1, 5, 2, 1); f('#242a3a', cx, 6, 4, 2)
+      f('#ff3b5c', cx, 6); f('#ff3b5c', cx + 3, 6)
+      return
+    }
+    case 'war': {
+      // Ringfall 2089: inked curved Earth horizon, ANEGO mech-tank rolling and firing white-hot shells up toward an orbital ring beam.
+      f('#181020', 0, 0, W, 5)
+      f('#3fd8b0', 1, 5, 8, 1); f('#1f7a6e', 0, 6, W, 2); f('#2ff3ff', 2, 6, 3, 1)
+      const beam = Math.floor(t * 2.5 + seed) % 5 === 0
+      f(beam ? '#fff4ff' : '#ff3b5c', 7, 0, 2, beam ? 5 : 2)
+      const mx = 1 + Math.round(tri(t * 1.4 + seed, 3))
+      f('#5c786a', mx, 3, 3, 2); f('#ff3b5c', mx + 2, 3); f('#0b0616', mx, 5, 3, 1)
+      const arc = Math.floor(t * 7 + seed) % 4
+      f('#ffd23f', mx + 2 + arc, 3 - Math.min(2, arc)); f('#fff4ff', mx + 2 + arc, 2 - Math.min(1, arc))
+      return
+    }
+    case 'fantasy': {
+      // Silk Slap!: lantern-lit tea-house stage, two fighters trading a sweeping pink silk-fan slap with gold sparks.
+      f('#240a24', 0, 0, W, 5); f('#4a123a', 0, 5, W, 3)
+      f('#ffd23f', 2, 1); f('#ff8a3d', 7, 1)
+      const beat = Math.floor(t * 2.8 + seed) % 4
+      const slap = beat === 1 || beat === 2
+      f('#ff2fa0', 2, 3, 2, 3); f('#ffd23f', 2, 2)
+      f('#2ff3ff', slap ? 7 : 6, 3, 2, 3); f('#fff4ff', slap ? 7 : 6, 2)
+      if (slap) { f('#ff8ae0', 4, 3, 2, 2); f('#ffd23f', 5, 2); f('#fff4ff', 6, 4) }
+      return
+    }
+    case 'legacy': {
+      // LEGACY: green-phosphor retro forest terminal — pine silhouettes on top, scrolling emerald lines and blinking prompt below.
+      f('#061006', 0, 0, W, H)
+      f('#1f7a6e', 2, 1); f('#4f9a2a', 1, 2, 3, 2); f('#4f9a2a', 6, 2, 3, 2); f('#b6ff4a', 7, 1)
+      f('#4f9a2a', 0, 4, W, 1)
+      const scroll = Math.floor(t * 2 + seed) % 3
+      f('#b6ff4a', 1, 5, 5 + (scroll % 3), 1)
+      f('#4f9a2a', 1, 6, 4 + ((scroll + 1) % 4), 1)
+      if (Math.floor(t * 3) % 2 === 0) f('#b6ff4a', 1, 7, 2, 1)
+      return
+    }
+    case 'carmen3d': {
+      // Carmens Eventyr: vivid Chromosphere twilight rooftops scrolling past, red-coat thief leaping a gap after a gold glint.
+      f('#4a1a52', 0, 0, W, 2); f('#b83c58', 0, 2, W, 2); f('#ff8a3d', 0, 4, W, 2)
+      const sc = Math.floor(t * 4 + seed) % 5
+      f('#1c1030', 0, 6, Math.max(2, 5 - sc), 2)
+      f('#2a1f4a', Math.max(4, 7 - sc), 5, 5, 3)
+      const jump = sc >= 2 && sc <= 3 ? 2 : 0
+      f('#ff3b5c', 3, 3 - jump, 2, 1); f('#f5c3a8', 3, 4 - jump); f('#ff3b5c', 3, 5 - jump, 2, 1)
+      f('#ffd23f', 8, 2 + (Math.floor(t * 3) % 2))
+      return
+    }
+    case 'ganymede': {
+      // Ganymede: banded Jupiter over a mossy hex-globe hill, warm amber camp glow and rising cyan/gold music motes.
+      f('#0d1832', 0, 0, W, 5)
+      f('#ff8a3d', 6, 0, 3, 3); f('#ffd23f', 6, 1, 3, 1)
+      f('#3fd8b0', 1, 5, 8, 1); f('#1f7a6e', 0, 6, W, 2); f('#b6ff4a', 3, 6, 4, 1)
+      f('#ffd23f', 4, 4, 2, 1); f('#ff8a3d', 4, 5, 2, 1)
+      const ny = 3 - (Math.floor(t * 2.5 + seed) % 3)
+      f('#fff1b0', 2 + (Math.floor(t * 1.5) % 2), ny)
+      f('#2ff3ff', 5, Math.max(0, ny - 1))
+      return
+    }
+    case 'terraform': {
+      // La Portee: Mœbius parchment page on twos (12 fps) — sepia hex ridges and spreading teal moss blooms under a pale moon.
+      const k = Math.floor((t + seed) * 12) / 12
+      f('#efe4ca', 0, 0, W, H)
+      f('#a2c8da', 0, 0, W, 2); f('#ff8a3d', 7, 0, 2, 2); f('#ffd23f', 7, 1, 2, 1)
+      f('#3a2418', 1, 4, 4, 1); f('#3a2418', 5, 5, 4, 1); f('#d4ba8a', 0, 6, W, 2)
+      const bloom = 1 + (Math.floor(k * 1.5) % 4)
+      f('#3fd8b0', 2, 5, bloom, 2); f('#1f7a6e', 2, 6, Math.max(1, bloom - 1), 1)
+      f('#fbf1dc', 2, 2, 1, 2); f('#3a2418', 2, 4)
+      return
+    }
+    case 'blue': {
+      // BLUE: deep cosmos, rotating tiny cobalt planet in the middle, bright white/cyan comet with gold tail looping its orbit.
+      f('#050a24', 0, 0, W, H)
+      f('#8f86b8', 1, 1); f('#fff4ff', 8, 6); f('#8f86b8', 8, 1)
+      f('#2f5fd0', 3, 2, 4, 4); f('#3fd8b0', 4 + (Math.floor(t * 2) % 2), 3, 2, 2)
+      const a = t * 4.5 + seed
+      const cx = Math.round(4.5 + Math.cos(a) * 3.6)
+      const cy = Math.round(3.5 + Math.sin(a) * 2.8)
+      const tx = Math.round(4.5 + Math.cos(a - 0.5) * 3.6)
+      const ty = Math.round(3.5 + Math.sin(a - 0.5) * 2.8)
+      f('#ffd23f', tx, ty); f('#2ff3ff', Math.round((cx + tx) / 2), Math.round((cy + ty) / 2))
+      f('#fff4ff', cx, cy)
       return
     }
     case 'anotherworld': {
@@ -1619,7 +1931,7 @@ export function queueExits(
         const st = cabStyle(e.art)
         const left = px - CAB_W / 2
         const top = bottom - CAB_H
-        const paperArt = e.art === 'etene'
+        const paperArt = e.art === 'etene' || e.art === 'terraform'
         // Soft CRT flicker: mostly steady, with a rare dip (Etene stays calm ink on paper).
         const flick = reduced || paperArt ? 1 : 0.9 + 0.06 * Math.sin(t * 13 + seed) + (Math.sin(t * 0.7 + seed * 2) > 0.985 ? -0.25 : 0.04)
         const pulse = reduced || paperArt ? 1 : 0.88 + 0.12 * Math.sin(t * 2.1 + e.x * 1.1 + e.y * 0.7)

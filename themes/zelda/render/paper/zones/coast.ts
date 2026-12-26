@@ -131,6 +131,18 @@ const invader = (step: boolean): Draw => (p) => {
   p.poly([0, 0, 26, 0, 26, 18, 0, 18], '#1c1030', { lit: '#5a4a86', shade: '#0b0616' })
   rows.forEach((r, j) => { for (let i = 0; i < 11; i++) if (r[i] === '#') p.dot(2 + i * 2, 1 + j * 2, j < 3 ? '#ff8ad0' : '#ff2fa0', 2, 2) })
 }
+/** On Night Market Arcade II's ridge: a neon arcade joystick rocking side to side beside twin buttons. */
+const joystick = (right: boolean): Draw => (p) => {
+  post(p, 7, 16, 8)
+  post(p, 16, 16, 8)
+  p.poly([0, 0, 26, 0, 26, 18, 0, 18], '#1c1030', { lit: '#5a4a86', shade: '#0b0616' })
+  const bx = right ? 11 : 7
+  p.dot(bx, 2, '#ff2fa0', 4, 4); p.dot(bx, 2, '#ff8ad0', 2, 2)
+  p.dot(right ? 11 : 9, 6, '#3ff0ff', 2, 5)
+  p.dot(5, 11, '#3ff0ff', 10, 4); p.dot(7, 12, '#a8fbff', 6, 1)
+  p.dot(18, 8, right ? '#ffd23f' : '#58ff9a', 4, 3)
+  p.dot(18, 13, right ? '#58ff9a' : '#ffd23f', 4, 3)
+}
 const chimney: Draw = (p) => {
   p.poly([2, 4, 12, 4, 12, 20, 2, 20], (x, y) => (y % 3 === 0 || (x + (Math.floor(y / 3) % 2) * 2) % 4 === 0 ? '#5a1c2c' : dither(x, y, 0.2) ? '#8f3a40' : '#a8504a'), { lit: '#d8806c', shade: '#5a1c2c' })
   p.poly([0, 0, 14, 0, 14, 4, 0, 4], '#6a5a7c', { lit: '#b8a8c8', shade: '#3a2c50' })
@@ -244,7 +256,7 @@ function dress(ctx: ZoneBuildContext): void {
 
   // ---- The market's tables ----
   const stalls = [cut(36, 36, stall('#ff2fa0', '#a82878', tapes)), cut(36, 36, stall('#2fa8c8', '#1f6f94', boombox))]
-  stalls.forEach((c, i) => stand(c, 84 + i * 3, ctx.groundY(84, 3.5), 3.36))
+  for (const [i, x] of [74, 85].entries()) stand(stalls[i]!, x, ctx.groundY(x, 15.5), 15.36)
 
   // ---- On the ridges ----
   const roof = (col: number, row: number, c: Cut, x: number) => {
@@ -264,6 +276,10 @@ function dress(ctx: ZoneBuildContext): void {
   const top = arcade && ridgeOf(arcade)
   const signs = top ? [false, true].map(s => float(cut(26, 24, invader(s)), 11.4, top.y - 0.1, top.z - 0.05)) : []
   if (top) glow(11.4, top.z + 0.5, top.y + 0.7, '#ff2fa0', 3.4, 0.5)
+  const arcade2 = ctx.atlas.buildings.find(o => o.x0 <= 85 && o.x1 >= 85 && o.y0 <= 3 && o.y1 >= 3)
+  const top2 = arcade2 && ridgeOf(arcade2)
+  const signs2 = top2 ? [false, true].map(s => float(cut(26, 24, joystick(s)), 85.5, top2.y - 0.1, top2.z - 0.05)) : []
+  if (top2) glow(85.5, top2.z + 0.5, top2.y + 0.7, '#3ff0ff', 3.4, 0.5)
 
   // ---- Print it ----
   const H = sy + shelf
@@ -312,6 +328,7 @@ function dress(ctx: ZoneBuildContext): void {
     const t = u.reduced ? 0 : u.stopTime
     afloat.forEach((o, i) => o.mesh!.position.set(o.at.x + drift(i, t) / PX, o.at.y + px(Math.sin(t * 1.1 + i * 1.7) * 0.9), o.at.z))
     signs.forEach((o, i) => { o.mesh!.visible = i === (t % 1.6 < 0.8 ? 0 : 1) })
+    signs2.forEach((o, i) => { o.mesh!.visible = i === (t % 1.6 < 0.8 ? 0 : 1) })
     puffs.forEach((o, i) => {
       const k = (t * 0.22 + i / puffs.length) % 1
       o.mesh!.position.set(o.at.x + px(k * k * 14 + Math.sin(k * 9) * 1.5), o.at.y + 1.2 + px(k * 26), o.at.z)

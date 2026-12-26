@@ -12,7 +12,7 @@ import { hasEntry } from '../engine/game'
 import { OVERWORLD } from './overworld'
 import { SHRINE } from './shrine'
 import { HUT, SHOP, CAVE, MOSSA, RADIO } from './interiors'
-import { ARCADE, HOME, LIBRARY, VIP } from './town'
+import { ARCADE, HOME, LIBRARY, NIGHT_ARCADE, VIP } from './town'
 import { WILDWOOD } from './wildwood'
 import { LAB1, LAB1B } from './lab1'
 import { DEEP1, DEEP2 } from './lab2'
@@ -29,6 +29,7 @@ export const CORE: World = {
     shop: SHOP,
     cave: CAVE,
     arcade: ARCADE,
+    nightarcade: NIGHT_ARCADE,
     vip: VIP,
     home: HOME,
     library: LIBRARY,
