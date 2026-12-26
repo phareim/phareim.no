@@ -769,6 +769,27 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** A thin curl of smoke off the joint: a few grey puffs rising, drifting and fading. */
   function smoke(g: G, x: number, y: number, time: number, reduced: boolean) {
     for (let i = 0; i < 4; i++) {
+  /** A price: a paper tag beside the thing, on a string from it, clear of whoever stands before it to buy. Red to one who is short. */
+  function priceTag(g: G, x: number, y: number, price: number, afford: boolean) {
+    const t = String(price)
+    const w = textWidth(t) + 8
+    for (const [color, d] of [['#2a1626', 0], ['#fff6e4', 1]] as const) {
+      g.fillStyle = color
+      g.fillRect(x + 2 + d, y + d, w - 2 - 2 * d, 11 - 2 * d)
+      g.fillRect(x + 1 + d, y + 1 + d, 2, 9 - 2 * d)
+      g.fillRect(x + d, y + 2 + d, 2, 7 - 2 * d)
+    }
+    g.fillStyle = '#d9c5a0'
+    g.fillRect(x + 3, y + 9, w - 4, 1)
+    // The hole, and the string through it.
+    g.fillStyle = '#2a1626'
+    g.fillRect(x + 2, y + 5, 2, 2)
+    g.fillStyle = '#a5673a'
+    g.fillRect(x + 1, y + 4, 2, 1)
+    g.fillRect(x - 1, y + 3, 2, 1)
+    drawText(g, t, x + 6, y + 2, afford ? '#1c5a35' : '#c2183f')
+  }
+
       const age = reduced ? i / 4 : ((time * 0.35 + i / 4) % 1)
       const px = Math.round(x + Math.sin(age * 6 + i) * 2 + age * 3)
       const py = Math.round(y - age * 14)
@@ -1613,6 +1634,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       items.push({ x: d.x, foot: 4 / T, y: d.y, draw: () => { shadow(g, d.x * T - cx, d.y * T - cy + 3, 5); put(g, name, d.x * T - cx, d.y * T - cy + 4 - d.z * T) } })
       if (d.kind === 'bit5' || d.kind === 'key') lights.push({ x: d.x, y: d.y, r: 0.9, color: d.kind === 'key' ? '#ffd23f' : '#2f5fd0', a: 0.5 })
     }
+        // (On the counter, not before it.)
+        ...(p.shop ? { z: 0.68 } : {}),
     for (const p of m.pickups) {
       if (p.hidden) continue
       // (One heart piece lies there as what it is kept in, and that is running.)
@@ -1630,10 +1653,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           put(g, icon, px, py + 5 - (p.shop ? 3 : 2) + bob)
           // What lies there to be picked up glints now and then.
           if (!p.shop && !ui.reducedMotion) chestStar(g, px + 4, py - 6 + bob, time, Math.round(p.x * 7 + p.y * 13))
-          if (p.shop) {
-            const t = String(p.shop.price)
-            drawText(g, t, Math.round(px - textWidth(t) / 2), Math.round(py + 9), '#b6ff4a', '#0b0616')
-          }
+          if (p.shop) priceTag(g, Math.round(px) + 8, Math.round(py) - 3, p.shop.price, s.inv.bits >= p.shop.price)
         },
       })
       lights.push({ x: p.x, y: p.y - 0.3, r: p.item === 'prism' ? 4 : 1.8, color: p.item === 'prism' ? '#ffd23f' : p.item === 'heartContainer' || p.item === 'heartPiece' ? '#ff2fa0' : '#ffd23f', a: 0.8 })
