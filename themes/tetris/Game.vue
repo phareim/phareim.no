@@ -802,7 +802,8 @@ function escTap(): void {
 // run's score — the same state as topping out.
 function quitToGameOver(): void {
   if (!escActive()) return
-  finishRun('quit')
+  if (engine && !engine.over) engine.quit()
+  else finishRun('quit')
 }
 
 function isEditableTarget(t: EventTarget | null): boolean {
@@ -837,7 +838,7 @@ function handleKeyDown(e: KeyboardEvent): void {
   if ((e.code === 'Space' || e.code === 'Enter') && isInteractiveElement(e.target)) return
   const code = e.code
   if (code === 'Enter') {
-    if (isInteractiveElement(e.target)) return
+    if (e.repeat || isInteractiveElement(e.target)) return
     if (phase.value === 'idle' || phase.value === 'over') {
       start()
     } else if (phase.value === 'paused') {
@@ -849,22 +850,24 @@ function handleKeyDown(e: KeyboardEvent): void {
     // Playing/paused belong to EscHold (tap = pause, hold = game over);
     // on the GAME OVER screen a tap dismisses back to idle (claimed, so the
     // shell does not also take it as "back to the portal").
-    if (phase.value === 'over') {
+    if (phase.value === 'over' && !e.repeat) {
       e.preventDefault()
       exit()
     }
     return
   }
   if (code === 'KeyP') {
+    if (e.repeat) return
     if (phase.value === 'playing' || phase.value === 'paused') togglePause()
     return
   }
   if (phase.value === 'idle' || phase.value === 'over') {
+    if (e.repeat) return
     if (code === 'Digit1') { selectMode('classic'); return }
     if (code === 'Digit2') { selectMode('sprint'); return }
     if (code === 'Digit3') { selectMode('ultra'); return }
-    if (code === 'ArrowLeft') { e.preventDefault(); if (!e.repeat) cycleMode(-1); return }
-    if (code === 'ArrowRight') { e.preventDefault(); if (!e.repeat) cycleMode(1); return }
+    if (code === 'ArrowLeft') { e.preventDefault(); cycleMode(-1); return }
+    if (code === 'ArrowRight') { e.preventDefault(); cycleMode(1); return }
     return
   }
   if (phase.value !== 'playing') return

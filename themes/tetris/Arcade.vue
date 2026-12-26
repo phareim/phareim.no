@@ -298,6 +298,13 @@ strong.is-urgent { color: var(--tetris-pink); text-shadow: 2px 2px 0 #0b0616, 0 
 .control-hint { background: rgba(11, 6, 22, .8); margin: 0; padding: 6px 4px; text-align: center; font-size: 8px; line-height: 2; color: var(--tetris-text-muted); text-shadow: 1px 1px 0 #0b0616; }
 .control-hint span { font-size: 8px; }
 @media (max-width: 600px) and (min-height: 481px) { .arcade-header { min-height: 88px; } }
+@media (max-height: 700px) {
+  .side-rail { gap: 6px; }
+  .preview-panel { gap: 4px; padding: 6px 4px; }
+  .mini-queue { gap: 4px; padding-top: 4px; }
+  .mini-third { display: none; }
+  .best-panel { gap: 2px; }
+}
 @media (min-width: 900px) { .tetris-arcade { height: min(780px, 100%); flex: 0 1 436px; } }
 @media (max-height: 480px) {
   .tetris-arcade { gap: 4px; }

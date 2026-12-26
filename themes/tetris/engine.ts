@@ -499,6 +499,15 @@ export class TetrisEngine {
     }
   }
 
+  /** Cancel an active run cleanly into game over with outcome `'quit'`. */
+  quit(): void {
+    if (this.over) return
+    this.pendingClear = []
+    this.pendingOutcome = 'none'
+    this.active = null
+    this.finishWith('quit')
+  }
+
   /** Detect Guideline 3-corner + front-corner T-Spin for piece `a`. */
   detectTSpin(a: ActivePiece | null = this.active): TSpinKind {
     if (!a || a.type !== 'T' || this.lastAction !== 'rotate') return 'none'

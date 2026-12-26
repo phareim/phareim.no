@@ -453,6 +453,24 @@ describe('Arcade modes: Classic Marathon, 40L Sprint, 2-Min Ultra', () => {
     engine.board[1][4] = 'T'
     assert.equal(engine.dangerLevel(), 1)
   })
+
+  it('quit() ends the run cleanly with outcome quit, clears pendingClear/active, and is idempotent', () => {
+    const { engine, events } = makeEngine({ mode: 'classic' })
+    fillRow(engine, 19, [0, 1, 2, 3])
+    engine.active = { type: 'I', rot: 0, x: 0, y: 18 }
+    engine.hardDrop()
+    assert.equal(engine.pendingClear.length, 1)
+    engine.quit()
+    assert.equal(engine.over, true)
+    assert.equal(engine.outcome, 'quit')
+    assert.equal(engine.active, null)
+    assert.equal(engine.pendingClear.length, 0)
+    assert.equal(events.filter(e => e.type === 'over').length, 1)
+    assert.equal(events.find(e => e.type === 'over').outcome, 'quit')
+    // Calling quit() again is a no-op.
+    engine.quit()
+    assert.equal(events.filter(e => e.type === 'over').length, 1)
+  })
 })
 
 describe('Neon Coast stage evolution & in-key harmony', () => {
