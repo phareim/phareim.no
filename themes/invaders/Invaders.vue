@@ -1188,12 +1188,26 @@ function frame(now: number): void {
 
 // ---------------------------------------------------------------- input
 
+function isEditableElement(el: EventTarget | null): boolean {
+  const e = el as HTMLElement | null
+  if (!e) return false
+  const tag = e.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
+  return !!e.isContentEditable
+}
+
+function isButtonOrLink(el: EventTarget | null): boolean {
+  const e = el as HTMLElement | null
+  if (!e) return false
+  if (e.tagName === 'A' || e.tagName === 'BUTTON') return true
+  return !!(e.closest && e.closest('a, button'))
+}
+
 function isInteractiveElement(el: EventTarget | null): boolean {
   const e = el as HTMLElement | null
-  if (!e || !e.closest) return false
-  const tag = e.tagName
-  if (tag === 'A' || tag === 'BUTTON' || tag === 'INPUT') return true
-  if (e.closest('a, button, .social-links, .flip-container, .px-box')) return true
+  if (!e) return false
+  if (isEditableElement(e) || isButtonOrLink(e)) return true
+  if (e.closest && e.closest('.social-links, .flip-container, .px-box')) return true
   return false
 }
 
@@ -1204,7 +1218,7 @@ function clearInput(): void {
 }
 
 function handleKeyDown(e: KeyboardEvent): void {
-  if (isInteractiveElement(e.target)) return
+  if (isEditableElement(e.target)) return
   if (e.code === 'Escape') return
   if (e.code === 'KeyP' && !e.repeat) {
     if (game && game.started && !game.over) {
@@ -1213,6 +1227,8 @@ function handleKeyDown(e: KeyboardEvent): void {
     }
     return
   }
+  const onControl = isButtonOrLink(e.target)
+  if (onControl && (e.code === 'Enter' || e.code === 'Space')) return
   keys[e.code] = true
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     if (!game || !game.started || game.over) return
@@ -1221,7 +1237,7 @@ function handleKeyDown(e: KeyboardEvent): void {
       if (fire(game)) handleEvents(game)
     }
   }
-  if (!game || !game.started || (game.over && game.overLockT <= 0)) {
+  if (!game || !game.started || (game.over && game.deathEmitted)) {
     if (e.code === 'Enter' && !e.repeat) startGame()
   }
 }
@@ -1263,7 +1279,7 @@ function handleTouchEnd(e: TouchEvent): void {
   const t = Array.from(e.changedTouches).find(q => q.identifier === activeTouchId)
   if (!t) return
   const isTap = Math.hypot(t.clientX - tapStartX, t.clientY - tapStartY) < 15 && performance.now() - tapStartTime < 400
-  if (game && (!game.started || (game.over && game.overLockT <= 0)) && isTap) {
+  if (game && (!game.started || (game.over && game.deathEmitted)) && isTap) {
     startGame()
   }
   clearInput()

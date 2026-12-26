@@ -273,3 +273,42 @@ test('Landing.vue keeps async Invaders import and never submits a 0 score', () =
   assert.doesNotMatch(landing, /^import\s+\w+\s+from\s+['"]\.\/Invaders\.vue['"]/m)
   assert.match(landing, /if\s*\(score\.value\s*>\s*0\)\s*submitScore\(['"]invaders['"],\s*score\.value\)/)
 })
+
+test('quick Enter or tap after death cannot restart before deathEmitted (protecting submitScore)', () => {
+  const { run } = mountShell()
+  run('game.score = 1230; quitToGameOver()')
+  assert.equal(run('game.over'), true)
+  assert.equal(run('game.deathEmitted'), false)
+  // Even after overLockT expires (0.5 s < 0.9 s death delay), Enter and tap must NOT restart yet.
+  for (let i = 0; i < 12; i++) run('stepGame(game, 0.05, { left:false, right:false, fire:false, touchX:null })')
+  assert.equal(run('game.deathEmitted'), false)
+  run(`handleKeyDown({ code: 'Enter', repeat: false, target: null, preventDefault(){} })`)
+  run(`handleTouchStart(${event(touch(9, 160))}); handleTouchEnd(${event(touch(9, 160))})`)
+  assert.equal(run('game.over'), true)
+  assert.equal(run('game.score'), 1230)
+  // Once death emits (> 0.9 s), Enter restarts cleanly.
+  for (let i = 0; i < 10; i++) run('stepGame(game, 0.05, { left:false, right:false, fire:false, touchX:null })')
+  assert.equal(run('game.deathEmitted'), true)
+  run(`handleKeyDown({ code: 'Enter', repeat: false, target: null, preventDefault(){} })`)
+  assert.equal(run('game.over'), false)
+  assert.equal(run('game.score'), 0)
+})
+
+test('focusing SoundToggle button does not lock out movement or pause keys, while yielding Enter/Space', () => {
+  const { run } = mountShell()
+  const btn = '{ tagName: "BUTTON", closest: () => true }'
+  const inp = '{ tagName: "INPUT", closest: () => null }'
+  // Movement and P still work when a button (like SoundToggle) holds focus.
+  run(`handleKeyDown({ code: 'ArrowRight', repeat: false, target: ${btn}, preventDefault(){} })`)
+  assert.equal(run('!!keys.ArrowRight'), true)
+  run(`handleKeyDown({ code: 'KeyP', repeat: false, target: ${btn}, preventDefault(){} })`)
+  assert.equal(run('paused.value'), true)
+  run(`handleKeyDown({ code: 'KeyP', repeat: false, target: ${btn}, preventDefault(){} })`)
+  assert.equal(run('paused.value'), false)
+  // Space/Enter yield to focused button so keyboard activation works.
+  run(`game.shots = []; handleKeyDown({ code: 'Space', repeat: false, target: ${btn}, preventDefault(){} })`)
+  assert.equal(run('game.shots.length'), 0)
+  // Editable inputs block all keys.
+  run(`clearInput(); handleKeyDown({ code: 'ArrowLeft', repeat: false, target: ${inp}, preventDefault(){} })`)
+  assert.equal(run('!!keys.ArrowLeft'), false)
+})
