@@ -1,6 +1,6 @@
 /** What a zone (the set pieces of a group of maps) is given to build with, and what it gives back. The zones know this file and not each other. */
 import type * as THREE from 'three'
-import type { GameState, MapDef } from '../../../types'
+import type { GameState, MapDef, World } from '../../../types'
 import type { Light } from '../../tiles'
 import type { PaperMapAtlas } from '../atlas8bit'
 
@@ -38,10 +38,13 @@ export interface ZoneLightDef {
   phase?: number
   /** Optional Side-B intensity multiplier. */
   sideBBoost?: number
+  /** How much of it there is now, 0..1: what its piece does with it. */
+  level?: (u: ZoneUpdateState) => number
 }
 
 /** Build context provided to each matching `ZonePropModule` on map load. */
 export interface ZoneBuildContext {
+  readonly world: World
   readonly state: GameState
   readonly def: MapDef
   readonly mapId: string

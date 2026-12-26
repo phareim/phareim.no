@@ -334,7 +334,7 @@ export interface Kit {
   emit: Emit[]
   /** Where the classic camera would look: the middle of its view, in tiles. */
   classicFocus(s: GameState, ui: FrameUI): Vec
-  queue(g: G, s: GameState, ui: FrameUI, cx: number, cy: number, qw: number, qh: number, lights: Light[], flat?: G): SceneItem[]
+  queue(g: G, s: GameState, ui: FrameUI, cx: number, cy: number, qw: number, qh: number, lights: Light[], flat?: G | null): SceneItem[]
   ambient(s: GameState, ui: FrameUI, lights: Light[]): string
   projectiles(g: G, s: GameState, place: Place, dirOf?: (vx: number, vy: number) => Vec): void
   /** The effects that glow by themselves, and the tough foes' and bosses' bars (`foes`: how this view draws their figures). */
@@ -1565,9 +1565,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
    * pots and the hero. Each draws itself the classic way, for a camera at
    * (cx, cy) px over a view of qw × qh px; a view with another projection
    * moves the drawing to where the item's anchor lands. `flat` takes what
-   * lies on the ground and is drawn at once.
+   * lies flat (a map's props have some) and is drawn at once; null: the
+   * view has those itself.
    */
-  function queue(g: G, s: GameState, ui: FrameUI, cx: number, cy: number, qw: number, qh: number, lights: Light[], flat: G = g): SceneItem[] {
+  function queue(g: G, s: GameState, ui: FrameUI, cx: number, cy: number, qw: number, qh: number, lights: Light[], flat: G | null = g): SceneItem[] {
     const def = mapInfo(world, s.map.id).def
     const { kind } = def
     camX = cx

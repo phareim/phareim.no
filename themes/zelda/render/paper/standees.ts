@@ -1252,8 +1252,6 @@ export interface StandeeSyncInput {
 export interface PaperStandees {
   /** Scratch 2D canvas context facade to pass into `kit.queue(...)`. */
   readonly scratchContext: CanvasRenderingContext2D
-  /** Throwaway 2D context for `kit.queue`'s `flat` argument so flat floor strokes never dirty standee captures. */
-  readonly flatContext: CanvasRenderingContext2D
   /** Capture, cache, place, tilt, and animate all queued 8-bit entities as 3D die-cut paper standees. */
   sync(input: StandeeSyncInput): void
   /** Number of active visible standees on the last frame (for diagnostics/tests). */
@@ -1363,10 +1361,6 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
   const scratchCtx = scratchCanvas.getContext('2d', { willReadFrequently: true })!
   scratchCtx.imageSmoothingEnabled = false
   const recorder = new ScratchRecorder(scratchCtx)
-
-  const flatCanvas = makeCanvas(16, 16)
-  const flatCtx = flatCanvas.getContext('2d')!
-  flatCtx.imageSmoothingEnabled = false
 
   // Reusable pixel classification buffers for building multi-ply borders & CRT halation without allocations.
   let solidMask = new Uint8Array(BIG_CAP.w * BIG_CAP.h)
@@ -2894,7 +2888,6 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
 
   return {
     scratchContext: recorder as unknown as CanvasRenderingContext2D,
-    flatContext: flatCtx,
     sync,
     activeCount: () => activeSlots,
     cacheSize: () => opaqueCache.size + translucentCache.size + liveEntries.size + particleSlots.size,

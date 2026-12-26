@@ -36,6 +36,9 @@ const COMET_B = ['#f4ffff', '#58f4ff', '#22a8d8', '#1a5a9c']
 const HISS = ['#0c0a18', '#1c1634', '#120f24', '#352b4c', '#18132c', '#5a4c70', '#141026', '#86789a']
 const HISS_B = ['#030410', '#0a1630', '#060c1e', '#164a70', '#081226', '#2488b0', '#060e20', '#7cd8f0']
 
+const EMBER = ['#160e1c', '#1e1018', '#160e1c', '#5a1420', '#d8402c', '#ffc45c', '#ff7a3c', '#7a1c28']
+const EMBER_B = ['#04040e', '#0a0618', '#04040e', '#3c0c48', '#c02090', '#ffd0f4', '#ff4ab8', '#4c1060']
+
 const TABLE = {
   none: card('#000000'),
   // ---- The clearings: sheets of paper, the lowest nearest the wood.
@@ -88,10 +91,12 @@ const TABLE = {
   vuB: { a: '#f0d8a0', glow: 0.7, b: '#98e8d8', glowB: 0.8, bare: 'card' }, duelB: { a: '#b8f0a0', glow: 0.8, b: '#98f8e0', glowB: 0.9, bare: 'card' },
   ...many('vu', 6, () => ({ a: '#f0d8a0', glow: 0.7, b: '#98e8d8', glowB: 0.8, bare: 'card' })),
   ...many('duel', 4, () => ({ a: '#b8f0a0', glow: 0.8, b: '#98f8e0', glowB: 0.9, bare: 'card' })),
+  // ---- An edge that has not stopped burning (the Gate, `rooms/deep.ts`): soot, and the fire that crawls along it.
+  ...many('ember', 8, i => ({ a: EMBER[i]!, glow: [0, 0, 0, 0.3, 0.8, 1, 0.8, 0.3][i]!, b: EMBER_B[i]!, bare: 'shade' })),
 } satisfies Record<string, Ink>
 
 /** (Of the inks that run, the first of each and the one that is asked for by name.) */
-export type InkName = keyof typeof TABLE | 'run0' | 'mrun0' | 'hiss0' | 'hiss7' | 'vu0' | 'duel0'
+export type InkName = keyof typeof TABLE | 'run0' | 'mrun0' | 'hiss0' | 'hiss7' | 'vu0' | 'duel0' | 'ember0'
 const NAMES = Object.keys(TABLE) as InkName[]
 /** The number of each ink. */
 export const I = Object.fromEntries(NAMES.map((n, i) => [n, i])) as Record<InkName, number>
@@ -155,6 +160,7 @@ export function turnInks(to: Uint8Array, base: Uint8Array, k: InkState): void {
   if (k.done) { copy(to, base, I.mirH, I.mir5); copy(to, base, I.mirP, I.mir5) }
   const turn = Math.floor(t * 7)
   for (let i = 0; i < 8; i++) copy(to, base, I.hiss0 + i, I.hiss0 + ((i + turn) % 8))
+  for (let i = 0; i < 8; i++) copy(to, base, I.ember0 + i, I.ember0 + ((i + Math.floor(t * 5)) % 8))
   // Every eleven seconds it looks at you, and blinks.
   const e = t % 11
   copy(to, base, I.eyes, e > 9.1 && !(e > 9.9 && e < 10.05) ? I.torn : I.eyes)
