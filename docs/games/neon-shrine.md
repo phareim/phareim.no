@@ -140,7 +140,7 @@ dungeons (`dungeonChunk.ts`: their maps and pictures). `engine/` — pure simula
 (`game.ts` modes/saves/camera/exits/area intros, `hero.ts`, `action.ts` (what a press of A does), `moves.ts` (the acrobatics and the hop), `enemies.ts`,
 `objects.ts`, `combat.ts`, `map.ts`; the Wildwood's `hook.ts`, `luna.ts`,
 `bosses.ts`). `render/` — `renderer.ts` (the frame's shared parts, the
-classic 2D fallback drawer for the load window and non-WebGL tests, and side-view dispatch), `paper/` (the unified 3D Paper Theatre × Neon-CRT × Analog Cassette engine: `paperShader.ts`, `stage.ts`, `sky.ts`, `confetti.ts`, `atlas8bit.ts`, `terrain.ts`, `standees.ts`, `hook.ts` (the hook's chain and claw, laid over the picture), `tether.ts` (what burns between the twins, strung in the stage along the very line that hurts), `view.ts`, the woods in `forest.ts` + `forest{Sheets,Trees,Ink,Material}.ts` (below), the outdoor rock in `rock.ts`, plus the set pieces of each place under `paper/zones/`), `side.ts` / `sideArt.ts` / `sideActors.ts` (the 2D Cut-Paper Shadow-Box & Cassette/CRT side-view stage),
+classic 2D fallback drawer for the load window and non-WebGL tests, and side-view dispatch), `paper/` (the unified 3D Paper Theatre × Neon-CRT × Analog Cassette engine: `paperShader.ts`, `stage.ts`, `sky.ts`, `confetti.ts`, `atlas8bit.ts`, `terrain.ts`, `standees.ts`, `hook.ts` (the hook's chain and claw, laid over the picture), `tether.ts` (what burns between the twins, strung in the stage along the very line that hurts), `lakeSun.ts` (the sun, or the moon, in Mirror Lake: bars of foil on the waves, with dark water round what floats and stands there), `fireflies.ts` (the fireflies of the two woods, in small bands, each about a place of its own), `view.ts`, the woods in `forest.ts` + `forest{Sheets,Trees,Ink,Material}.ts` (below), the outdoor rock in `rock.ts`, plus the set pieces of each place under `paper/zones/`), `side.ts` / `sideArt.ts` / `sideActors.ts` (the 2D Cut-Paper Shadow-Box & Cassette/CRT side-view stage),
 `tiles.ts`, `sprites.ts` + `sheet.ts` (+ `spritesWild*.ts`; the dungeons' rows `spritesDungeons.ts`), `heroFrames.ts` +
 `heroLook.ts` (the hero's frames per shape and the look from the NEW LOOK
 stall), `tones.ts` (the
@@ -699,8 +699,13 @@ every outdoor map; interiors and dungeons keep their own light.
   the horizon, and by day the lit picture is brightened past the art
   (`noonBright`: the art is painted for the dusk). The sun sinks under the horizon at nightfall, rises
   at dawn and fades out towards noon, and the stars go out by day. Fireflies
-  thicken at night and are gone at noon; the sun's glitter on Mirror Lake
-  shows at dusk and dawn.
+  thicken at night and are gone at noon. The sun in Mirror Lake (`LAKE_SUN`
+  in `world/overworld.ts`) is round whenever it is up: large and gold to pink
+  at dusk and dawn, smaller and pale gold at noon. At nightfall its bars go one
+  by one, from the shore to its top, and come back the other way at dawn; at
+  night the moon has a small cool one there. What floats in the lake is listed
+  in `paper/zones/coast.ts` (`BOATS`, `LOTUSES`, `REEDS`), and the sun leaves
+  dark water round each and round the hero.
 - **Ambient life** (`render/life/`): fairies, owls, wisps and other small critters
   round the hero, gated by map, ground and hour. `docs/games/neon-shrine-life.md`.
 - **Values** (under "Day and night"):

@@ -27,6 +27,9 @@ import { gateWarp } from './gates'
 /** The town is the first 40 columns; everything east of it is the old overworld, shifted by this much. */
 export const TOWN_W = 40
 
+/** The middle of the sun that shines in Mirror Lake, tiles. */
+export const LAKE_SUN = { x: 93, y: 35.7 } as const
+
 export const OVERWORLD: MapDef = {
   id: 'overworld',
   name: 'THE NEON COAST',

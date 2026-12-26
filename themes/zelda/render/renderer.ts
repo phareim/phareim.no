@@ -42,6 +42,7 @@ import { lookOf } from './looks/index'
 import { foeGone } from '../engine/foeBrain'
 import { chestStar, createTileLayer, drawBlock, drawLiveTiles, hash2, updateTileLayer, type Light, type TileLayer } from './tiles'
 import { drawPsiBlock } from './labTiles'
+import { LAKE_SUN } from '../world/overworld'
 import { drawHookChain, drawStaticMood, facingDir, fireflies, queueLuna, queueProps, setLunaFacing, type Item } from './wild'
 import { drawBeams, drawMovingMirror, queuePuzzles } from './puzzleTiles'
 import { createTurn, createTurnClock, ease } from './turn'
@@ -2389,10 +2390,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   const LAKE_SUN_COLS = ['#ffd23f', '#ffb13f', '#ff8a3d', '#ff5f7a', '#ff2fa0', '#c42a9a'] as const
 
-  /** The striped synthwave sun, reflected in Mirror Lake. */
+  /** The striped synthwave sun, reflected in Mirror Lake (the paper view cuts its own: `paper/lakeSun.ts`). */
   function drawLakeSun(g: G, s: GameState, cx: number, cy: number, reduced: boolean, qw = vw, qh = vh) {
-    const sx = 55 * T - cx
-    const sy = 33 * T - cy
+    const sx = LAKE_SUN.x * T - cx
+    const sy = (LAKE_SUN.y - 2) * T - cy
     if (sx < -120 || sx > qw + 120 || sy < -80 || sy > qh + 80) return
     const glare = dayOf(drawing)?.glare ?? 1
     if (glare <= 0.02) return

@@ -61,6 +61,16 @@ const lotus = ([heart, skin, low]: Glow): Draw => (p) => {
   for (const [a, b] of [[0, 5], [16, 11]] as const) p.poly([a, 6, b, 8, 8, 13, a ? 14 : 2, 12], skin, { lit: heart, shade: low })
   p.poly([8, 7, 12, 12, 8, 14, 4, 12], skin, { lit: heart, shade: low })
 }
+/**
+ * What floats and what grows in the water: a boat's or a lantern's hue is its third number. The sun in Mirror Lake
+ * leaves dark water round them (`../lakeSun.ts`), so both go by `drift`.
+ */
+export const BOATS = [[16.8, 32.6, 0], [24.6, 35.4, 1], [13.3, 36.9, 2], [27.2, 39.4, 0], [20.4, 12.9, 2], [91.6, 38.8, 1]] as const
+export const LOTUSES = [[78.4, 11.2, 0], [79.9, 10.3, 1], [84.4, 34.4, 1], [97.2, 34.3, 0], [83.4, 40.2, 2], [96.3, 39.4, 1]] as const
+export const REEDS = [[80.4, 33.6], [98.6, 36.7], [81.4, 40.6], [95.2, 41.7], [88.3, 32.6], [3.6, 30.4], [2.9, 33.8]] as const
+/** How far to the side the `i`th of them afloat (the boats, then the lanterns) is at `t`, pixels. */
+export const drift = (i: number, t: number) => Math.round(Math.sin(t * 0.21 + i * 2.3) * 9)
+
 const reeds: Draw = (p) => {
   for (const [x, y, lean, head] of [[4, 5, -2, 1], [8, 0, 0, 1], [12, 7, 2, 0], [15, 3, 1, 1], [1, 11, -1, 0]] as const) {
     p.limb(x + lean, y + 5, x, 22, 0.6, 1, '#3f9478', { lit: '#86d09a' })
@@ -197,15 +207,15 @@ function dress(ctx: ZoneBuildContext): void {
   // ---- On the water ----
   const SEA = -0.12
   const boats = [boat('#e8607c', '#b03a5c'), boat('#4fb8d8', '#2c7ca4'), boat('#f0b84c', '#b8782c')].map(d => cut(24, 19, d))
-  const afloat = ([[16.8, 32.6, 0], [24.6, 35.4, 1], [13.3, 36.9, 2], [27.2, 39.4, 0], [20.4, 12.9, 2], [91.6, 38.8, 1]] as const).map(([x, z, n]) => float(boats[n]!, x, SEA, z))
+  const afloat = BOATS.map(([x, z, n]) => float(boats[n]!, x, SEA, z))
   const lotuses = [AMBER, PINK, CYAN].map(g => cut(16, 14, lotus(g)))
   const HUE = ['#ffb13f', '#ff8ad0', '#3ff0ff']
-  for (const [x, z, n] of [[78.4, 11.2, 0], [79.9, 10.3, 1], [84.4, 34.4, 1], [94.4, 35.2, 0], [83.4, 40.2, 2], [96.3, 39.4, 1]] as const) {
+  for (const [x, z, n] of LOTUSES) {
     afloat.push(float(lotuses[n]!, x, SEA, z))
     glow(x, z + 0.2, 0.5, HUE[n]!, 2.4, 0.5)
   }
   const reed = cut(18, 23, reeds)
-  for (const [x, z] of [[80.4, 33.6], [98.6, 36.7], [81.4, 40.6], [95.2, 41.7], [91.3, 32.6], [3.6, 30.4], [2.9, 33.8]] as const) stand(reed, x, SEA, z)
+  for (const [x, z] of REEDS) stand(reed, x, SEA, z)
 
   // ---- Lights ----
   ;[31.5, 34.1, 36.7].forEach((z, i) => {
@@ -300,7 +310,7 @@ function dress(ctx: ZoneBuildContext): void {
   const px = (v: number) => Math.round(v) / PX
   ctx.addAnimator((u) => {
     const t = u.reduced ? 0 : u.stopTime
-    afloat.forEach((o, i) => o.mesh!.position.set(o.at.x + px(Math.sin(t * 0.21 + i * 2.3) * 9), o.at.y + px(Math.sin(t * 1.1 + i * 1.7) * 0.9), o.at.z))
+    afloat.forEach((o, i) => o.mesh!.position.set(o.at.x + drift(i, t) / PX, o.at.y + px(Math.sin(t * 1.1 + i * 1.7) * 0.9), o.at.z))
     signs.forEach((o, i) => { o.mesh!.visible = i === (t % 1.6 < 0.8 ? 0 : 1) })
     puffs.forEach((o, i) => {
       const k = (t * 0.22 + i / puffs.length) % 1

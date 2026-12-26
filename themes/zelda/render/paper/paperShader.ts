@@ -272,6 +272,23 @@ export function configurePixelTexture<T extends THREE.Texture>(tex: T): T {
   return tex
 }
 
+/** A picture in inks ('#rrggbb', or '#rrggbbaa' for a thin one), `w` pixels to a row from the top (null: cut away), as a texture. Plain bytes, no canvas: nothing a phone could empty. */
+export function inkTexture(px: ReadonlyArray<string | null | undefined>, w: number): THREE.DataTexture {
+  const h = Math.ceil(px.length / w)
+  const bytes = new Uint8Array(w * h * 4)
+  px.forEach((ink, i) => {
+    if (!ink) return
+    const v = parseInt(ink.slice(1, 7), 16)
+    // (The first row of the bytes is v = 0, the foot of the picture.)
+    const o = ((h - 1 - Math.floor(i / w)) * w + (i % w)) * 4
+    bytes[o] = v >> 16
+    bytes[o + 1] = (v >> 8) & 255
+    bytes[o + 2] = v & 255
+    bytes[o + 3] = ink.length > 7 ? parseInt(ink.slice(7), 16) : 255
+  })
+  return configurePixelTexture(new THREE.DataTexture(bytes, w, h, THREE.RGBAFormat))
+}
+
 export interface PaperSurfaceOptions {
   map?: THREE.Texture | null
   color?: THREE.ColorRepresentation

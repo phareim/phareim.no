@@ -10,6 +10,7 @@
  *   - `standees.ts`: multi-ply die-cut 8-bit paper-doll standees slotted into cardboard foot-tabs + curved CRT screen glass
  *   - `confetti.ts`: paper scraps and lengths of loose cassette tape in the air
  *   - `tether.ts`: what burns between the twins
+ *   - `lakeSun.ts`, `fireflies.ts`: the sun lying in Mirror Lake, and the fireflies of the woods
  *
  * Drives the smooth Cassette Side A (`s.view === 'flat'`, Craft Paper) ↔ Side B
  * (`s.view === 'iso'`, Neon-CRT Phosphor) polarity transition and delegates
@@ -25,7 +26,9 @@ import { foePic } from '../pics'
 import type { Finish, FrameUI, Kit, Place, SceneItem, Stands, Vec, View, ViewFactory } from '../renderer'
 import type { Light } from '../tiles'
 import { createConfettiSystem, type ConfettiSystem } from './confetti'
+import { createFireflies, type Fireflies } from './fireflies'
 import { drawPaperHook, hookLight } from './hook'
+import { createLakeSun, type LakeSun } from './lakeSun'
 import { lookOf } from '../looks'
 import { PAPER_UNIFORMS } from './paperShader'
 import { createPaperSky, type PaperSky } from './sky'
@@ -118,6 +121,9 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
   const standees: PaperStandees = createPaperStandees(stage.actorGroup)
   const confetti: ConfettiSystem = createConfettiSystem(stage.fxGroup)
   const tether: Tether = createTether(stage.fxGroup)
+
+  const flies: Fireflies = createFireflies(stage.fxGroup)
+  const lakeSun: LakeSun = createLakeSun(stage.terrainGroup)
 
   const lights: Light[] = []
   let warmedMapId = ''
@@ -476,6 +482,9 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     emitGameplayConfetti(s, ui)
     confetti.update(ui.paused ? 0 : dt, reduced, terrain.getGroundElevation(s.hero.x, s.hero.y), s.hero.x, s.hero.y + 0.375)
 
+    lakeSun.update(s, day, time, reduced, poses, sideMix, k)
+    flies.update({ s, look: ui.attract || kind !== 'overworld' ? undefined : def.look, day, time, reduced, poses, sideMix, focusX, focusZ, camera: stage.camera, ground: terrain.getGroundElevation })
+
     // 5. Update paper-theatre sky/backdrop & stage directional/point lighting with Cassette Side A/B polarity.
     const amb = kit.ambient(s, ui, lights)
     sky.update({
@@ -613,6 +622,8 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     sky.dispose()
     confetti.dispose()
     tether.dispose()
+    flies.dispose()
+    lakeSun.dispose()
     stage.dispose()
   }
 
