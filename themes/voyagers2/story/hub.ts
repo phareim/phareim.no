@@ -349,6 +349,137 @@ export const HOROSCOPE: Record<SortieId, string> = {
   finale: 'ALL SIGNS: TONIGHT THE HEAVENS SMELL OF OREGANO. DELIVER, DARLINGS. BABS LOVES YOU.',
 }
 
+/** Interactive room props painted into the Deep Dish rooms (`roomSpots.json`). */
+export type PropId = 'oven' | 'radio' | 'pizza' | 'porthole' | 'moped' | 'door' | 'arcade' | 'vending'
+
+export function propTalk(id: PropId, sortie: SortieId, flags: Record<string, boolean>, act: number): Talk {
+  switch (id) {
+    case 'pizza':
+      if (sortie === 'hansshot' && !flags.sugarCrash && !flags.skippedVolcano) {
+        return {
+          says: [
+            n('DO NOT TOUCH THAT SLICE. THAT IS THE TEST VOLCANO. IT MELTED TWO PANS.', 'stern'),
+            { who: 'rex', mood: 'eating', text: 'IT IS GLOWING ORANGE. I KINDA HAVE TO TRY IT.' },
+          ],
+          choice: [
+            {
+              label: 'EAT THE TEST VOLCANO',
+              reply: [
+                { who: 'rex', mood: 'worried', text: 'WHOA! MY EARS ARE WHISTLING! MY HANDS ARE BUZZING!' },
+                n('FOOLISH BOY. FLY THROUGH NAV 1 LIKE THAT AND I GIVE YOU A BONUS.', 'stern'),
+              ],
+              mood: 0.04,
+              flag: 'sugarCrash',
+            },
+            {
+              label: 'SAVE IT FOR THE HUT',
+              reply: [{ who: 'nova', mood: 'smirk', text: 'SMART. LET PRINCE PARMESAN EAT HEARTBURN.' }],
+              morale: 0.02,
+              flag: 'skippedVolcano',
+            },
+          ],
+        }
+      }
+      if (flags.sugarCrash && sortie === 'hansshot') {
+        return { says: [{ who: 'rex', mood: 'worried', text: 'STILL TASTING FIREWORKS. NO REGRETS. SOME REGRETS.' }] }
+      }
+      return {
+        says: [
+          n('TODAY IS MARGHERITA WITH EXTRA BASIL. TAKE A SLICE FOR THE ROAD.'),
+          partner('IT STAYS WARM ON THE VALVE BANK.'),
+        ],
+      }
+    case 'oven':
+      if (sortie === 'spilled' || sortie === 'lastslice') {
+        return { says: [n('HAIRLINE CRACK IN THE BRICK. STILL HOTTER THAN ANY FRANCHISE MICROWAVE.', 'stern')] }
+      }
+      return {
+        says: [
+          n('FOUR HUNDRED DEGREES OF BRICK AND STUBBORNNESS. THE HEART OF THE SHIP.'),
+          { who: 'tiny', mood: 'grin', text: 'GOOD HEAT.' },
+        ],
+      }
+    case 'radio':
+      if (sortie === 'hansshot') {
+        return { says: [m('INTERCEPTED FRANCHISE CHATTER: "TELL THE PIGEON HIS DENTAL CARD IS PRINTED." STRANGE.', 'excited')] }
+      }
+      if (sortie === 'dare') {
+        return { says: [m('PARMESAN HAS BEEN PRACTISING HIS DUEL SPEECH ON AN OPEN MIC FOR TWENTY MINUTES.', 'excited')] }
+      }
+      if (sortie === 'finale') {
+        return { says: [m('EVERY INDEPENDENT DINER ON THE DIAL IS TUNED TO US. NO PRESSURE.', 'excited')] }
+      }
+      return { says: [m('OPEN BAND IS ALL FRANCHISE JINGLES AND BAD KARAOKE. MY EARS ARE BLEEDING.')] }
+    case 'porthole':
+      if (act === 1) return { says: [you('THE PARKING BELT. TEN THOUSAND FLOATING BUMPER STICKERS AND ONE BIG NEON HUT.')] }
+      if (act === 2) return { says: [you('THE LONG HAUL. ORANGE DUST, MILE MARKERS AND EMPTY TRUCK STOPS.')] }
+      return { says: [you('THE END OF THE DIAL. THE HUT LOOMS LIKE A GIANT CHEESE DOME.')] }
+    case 'moped':
+      return {
+        says: [
+          {
+            who: 'dougie',
+            mood: flags.dougieBold ? 'eager' : 'scared',
+            text: flags.dougieBold
+              ? 'ADDED EXTRA FLAME DECALS! TINY SAYS THEY ARE A FIRE HAZARD! COOL!'
+              : 'THE SEAT STILL SMELLS LIKE GARLIC BUTTER. HELPS ME STAY CALM.',
+          },
+        ],
+      }
+    case 'door':
+      return {
+        says: [
+          { who: 'tiny', text: 'OVEN DOOR OPENS. CALZONE FLIES OUT.' },
+          { who: 'tiny', mood: 'grin', text: 'DO NOT CLIP IT.' },
+        ],
+      }
+    case 'arcade':
+      return {
+        says: [
+          { who: 'rex', mood: 'cheerful', text: 'SPACE VOYAGERS ONE! WE LOOKED SO FLAT IN TWO DIMENSIONS!' },
+          { who: 'nova', mood: 'smirk', text: 'AT LEAST NOBODY WELDED MY SCOOTER TO YOUR WAGON IN THAT ONE.' },
+        ],
+      }
+    case 'vending': {
+      const kFlag = `kickedVending-${act}`
+      if (!flags[kFlag]) {
+        return {
+          says: [
+            { who: 'tiny', text: 'COLA MACHINE IS STUCK.' },
+            partner('ONE GOOD KICK USUALLY DROPS TWO CANS.'),
+          ],
+          choice: [
+            {
+              label: 'KICK THE MACHINE',
+              reply: [
+                { who: 'tiny', mood: 'grin', text: 'TWO COLAS. NICE.' },
+                partner('WARM FIZZ. BEST PART OF THE SHIFT.'),
+              ],
+              mood: 0.06,
+              flag: kFlag,
+            },
+            {
+              label: 'LEAVE IT BE',
+              reply: [{ who: 'ridley', text: 'WISE. THE CAT SLEEPS BEHIND THE COMPRESSOR.' }],
+              flag: kFlag,
+            },
+          ],
+        }
+      }
+      return { says: [{ who: 'tiny', text: 'OUT OF COLA. ONLY WARM ROOT BEER.' }] }
+    }
+  }
+}
+
+/** Extra reactive debrief quip for standout sortie stats (streaks, torpedo saves, Iron Stomach). */
+export function debriefBonusLine(stats: { maxStreak?: number; torpSaves?: number; ironStomach?: boolean; result: 'won' | 'lost' }): Say | null {
+  if (stats.ironStomach) return n('YOU FLEW WITH MY VOLCANO IN YOUR BELLY AND LIVED. EXTRA CHEESE FOR LIFE.')
+  if ((stats.torpSaves ?? 0) > 0) return m(`YOU SHOT DOWN ${stats.torpSaves} TORPEDO${stats.torpSaves === 1 ? '' : 'ES'} MID-FLIGHT. PURE ART.`, 'excited')
+  if ((stats.maxStreak ?? 0) >= 5) return { who: 'partner', text: `A ${stats.maxStreak}-KILL HOT STREAK. NONNA IS PUTTING US ON THE WALL.` }
+  if (stats.result === 'won' && (stats.maxStreak ?? 0) >= 3) return { who: 'partner', text: `${stats.maxStreak} IN A ROW. THE CALZONE STILL HAS IT.` }
+  return null
+}
+
 /** Fill `you` and `partner` with the pilots. */
 export function speaker(s: Say, you: 'rex' | 'nova'): SpeakerId {
   if (s.who === 'you') return you

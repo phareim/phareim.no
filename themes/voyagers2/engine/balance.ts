@@ -297,3 +297,58 @@ export const SCORE = {
   /** Taking the Calzone home in one piece. */
   landed: 500,
 }
+
+/** Hot Streak scoring chain and Oven Overdrive (tube surge). */
+export const STREAK = {
+  /** Seconds before the streak decays without another kill. */
+  window: 11,
+  maxMult: 5,
+  /** Duration of Oven Overdrive in seconds. */
+  overdriveDuration: 8,
+  /** Overdrive charge gained per event. */
+  killCharge: 0.25,
+  turretKillCharge: 0.3,
+  torpSaveCharge: 0.45,
+  decoyCharge: 0.2,
+  swapKillCharge: 0.2,
+  /** Damage multiplier on superheated Overdrive bolts. */
+  overdriveDmgMult: 1.35,
+  /** Hot Seat window after changing seats (seconds). */
+  swapWindow: 4.5,
+  swapBonus: 350,
+  torpSaveBonus: 500,
+  crossfireBonus: 250,
+  clutchBonus: 300,
+  ironStomachBonus: 1000,
+}
+
+/** Multi-phase boss thresholds, telegraphs and weak-spot windows. */
+export const BOSS = {
+  parmesanPhase2: 0.72,
+  parmesanPhase3: 0.48,
+  duoPhase2: 0.65,
+  outletPhase2: 0.6,
+  buffetPhase2: 0.65,
+  buffetPhase3: 0.35,
+  /** Damage multiplier while a boss or capital core is exposed/cooling. */
+  exposedMult: 1.5,
+  /** Telegraph charge ticks, active barrage ticks, cooling/exposed window ticks. */
+  chargeTicks: 75,
+  barrageTicks: 90,
+  exposedTicks: 210,
+  /** Exposed window when all turrets on a capital ship are stripped. */
+  turretsClearedExposed: 480,
+}
+
+/** Snap-Slide: holding brake while turning hard whips the nose round faster. */
+export const SLIDE = {
+  turnBoost: 1.38,
+  duration: 36,
+  cool: 90,
+}
+
+/** Subsystem crack auto-repair durations (ticks). */
+export const SYSTEMS = {
+  repairTicks: 18 * 60,
+  deckRepairTicks: 6 * 60,
+}

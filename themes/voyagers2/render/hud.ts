@@ -7,11 +7,12 @@
  * picture", "The cockpit").
  */
 import * as THREE from 'three'
-import { GUN, SHIPS } from '../engine/balance'
+import { GUN, SHIPS, STREAK } from '../engine/balance'
 import { leadTo } from '../engine/math'
 import type { V3 } from '../engine/math'
+import { torpLockTime, turretsLeft } from '../engine/missiles'
 import { calzoneTurret } from '../engine/seats'
-import { live, shipAt } from '../engine/ships'
+import { live, shipAt, wholeness } from '../engine/ships'
 import type { Ship } from '../engine/types'
 import { calzone } from '../engine/world'
 import type { Voyage } from '../engine/world'
@@ -174,6 +175,17 @@ export interface HudState {
   burn: boolean
   paused: boolean
   reduced: boolean
+  /** Pause screen invert-pitch indicator. */
+  invert?: boolean
+  /** Crisp hit-confirm tick around gunsight. */
+  hitConfirm?: number
+  hitKind?: 'shield' | 'armour' | 'weak' | 'kill'
+  /** Directional incoming damage chevron around gunsight. */
+  hitDir?: '' | 'f' | 'b' | 'l' | 'r'
+  hitDirTicks?: number
+  /** Cockpit gun muzzle flash ticks. */
+  muzzleTicks?: number
+  muzzleSide?: number
 }
 
 export function drawHud(g: G, l: Layout, w: Voyage, cam: THREE.PerspectiveCamera, view: 'front' | 'back' | 'outside', mon: Monitor, ui: HudState, frameNo: number, dustColour: string): void {
@@ -226,12 +238,25 @@ export function drawHud(g: G, l: Layout, w: Voyage, cam: THREE.PerspectiveCamera
   // Canopy struts (front seat) or the bubble's rim (back seat).
   if (view === 'front') {
     const sx = Math.round(v.w * 0.16)
+    const rimHi = w.overdriveTicks > 0 ? ((frameNo >> 2) % 2 ? C.gold : C.orange) : C.bakeliteHi
     line(g, C.bakelite, v.x, v.y + sx, v.x + sx, v.y)
     line(g, C.bakelite, v.x, v.y + sx + 1, v.x + sx + 1, v.y)
-    line(g, C.bakeliteHi, v.x, v.y + sx + 2, v.x + sx + 2, v.y)
+    line(g, rimHi, v.x, v.y + sx + 2, v.x + sx + 2, v.y)
     line(g, C.bakelite, v.x + v.w - 1, v.y + sx, v.x + v.w - 1 - sx, v.y)
     line(g, C.bakelite, v.x + v.w - 1, v.y + sx + 1, v.x + v.w - 2 - sx, v.y)
-    line(g, C.bakeliteHi, v.x + v.w - 1, v.y + sx + 2, v.x + v.w - 3 - sx, v.y)
+    line(g, rimHi, v.x + v.w - 1, v.y + sx + 2, v.x + v.w - 3 - sx, v.y)
+    // Brief crisp cockpit muzzle flash ticks at the lower corners when firing nose guns.
+    if ((ui.muzzleTicks ?? 0) > 0) {
+      const over = w.overdriveTicks > 0
+      const sides = over ? [-1, 1] : [ui.muzzleSide ?? 1]
+      for (const sd of sides) {
+        const mx = sd < 0 ? v.x + Math.round(v.w * 0.24) : v.x + Math.round(v.w * 0.76)
+        const my = v.y + v.h - 4
+        const mc = over ? C.gold : C.boltCore
+        rect(g, mc, mx - 2, my - 2, 5, 2)
+        rect(g, over ? C.orange : C.bolt, mx - 4, my - 1, 9, 1)
+      }
+    }
   }
 
   const cx = Math.round(v.x + v.w / 2), cy = Math.round(v.y + v.h / 2)
@@ -260,16 +285,35 @@ export function drawHud(g: G, l: Layout, w: Voyage, cam: THREE.PerspectiveCamera
     } else if (!tgt) edgeArrow(g, l, C.textDim, pr.x, pr.y)
   }
 
-  // The target: brackets, the lead diamond, the lock.
+  // Incoming enemy torpedoes: pulsing red-gold diamond so players can track & shoot them down!
+  for (const m of w.missiles) {
+    if (m.side === me.side || m.kind !== 'torpedo') continue
+    project(l, cam, m.pos, pr)
+    const tc = (frameNo >> 2) % 2 === 0 ? C.red : C.gold
+    if (onView(l, pr, 6)) {
+      diamond(g, tc, pr.x, pr.y, 5)
+      textC(g, 'TORP', pr.x, pr.y - 12, tc, '#120d18')
+    } else {
+      edgeArrow(g, l, tc, pr.x, pr.y)
+    }
+  }
+
+  // The target: brackets, the lead diamond, the lock, and telegraphed boss/weak-spot alerts.
   let onDiamond = false
   if (live(tgt)) {
     const c = sideColour(tgt)
     project(l, cam, tgt.pos, pr)
     if (onView(l, pr, 4)) {
       const half = Math.max(5, Math.min(48, tgt.r * visScale(SHIPS[tgt.kind].capital === true) * pxPerMetre(l, cam, pr.dist) * 0.75))
-      brackets(g, c, pr.x, pr.y, half, half > 10 ? 4 : 3)
+      const exposed = tgt.bossState === 'exposed'
+      const charging = tgt.bossState === 'charge'
+      brackets(g, exposed ? ((frameNo >> 2) % 2 ? C.gold : C.green) : c, pr.x, pr.y, half, half > 10 ? 4 : 3)
+      if (exposed) diamond(g, C.gold, pr.x, pr.y, Math.min(18, Math.max(6, Math.round(half * 0.55))))
       const km = pr.dist >= 1000 ? (pr.dist / 1000).toFixed(1) + 'K' : String(Math.round(pr.dist))
       text(g, km, pr.x - half, pr.y + half + 3, c, '#120d18')
+      if (exposed) textC(g, 'WEAK SPOT!', pr.x, pr.y - half - 19, (frameNo >> 2) % 2 ? C.gold : C.text, '#120d18')
+      else if (charging) textC(g, 'CHARGING!', pr.x, pr.y - half - 19, (frameNo >> 2) % 2 ? C.red : C.gold, '#120d18')
+      else if (tgt.kind === 'hound' && tgt.lock > 0.2 && tgt.missiles > 0) textC(g, 'LOCKING!', pr.x, pr.y - half - 19, (frameNo >> 2) % 2 ? C.red : C.orange, '#120d18')
       if (tgt.side === 'them') {
         // The lead diamond: where to aim (the guns of the seat the player is in).
         const from = view === 'front' ? me.pos : turretWorldPos(me)
@@ -280,7 +324,7 @@ export function drawHud(g: G, l: Layout, w: Voyage, cam: THREE.PerspectiveCamera
           const lp: Projected = { x: 0, y: 0, ahead: false, dist: 0 }
           project(l, cam, LEAD, lp)
           if (onView(l, lp, 2)) {
-            diamond(g, C.lead, lp.x, lp.y, 3)
+            diamond(g, exposed ? C.gold : C.lead, lp.x, lp.y, 3)
             const assist = ui.stick ? GUN.assistTouch : GUN.assistKeys
             const focal = l.view.h / (2 * Math.tan((cam.fov * Math.PI) / 360))
             onDiamond = Math.hypot(lp.x - cx, lp.y - cy) < Math.tan(assist) * focal + 1
@@ -293,7 +337,7 @@ export function drawHud(g: G, l: Layout, w: Voyage, cam: THREE.PerspectiveCamera
           brackets(g, lc, pr.x, pr.y, half * k + 2, 2)
           const torp = me.torps > 0 && SHIPS[tgt.kind].capital === true
           if (me.lock >= 1) textC(g, torp ? 'TORPEDO' : 'LOCK', pr.x, pr.y - half - 11, C.lock, '#120d18')
-          else if (torp) textC(g, 'HOLD ' + Math.ceil((1 - me.lock) * 5), pr.x, pr.y - half - 11, C.gold, '#120d18')
+          else if (torp) textC(g, 'HOLD ' + Math.ceil((1 - me.lock) * torpLockTime(w, tgt)), pr.x, pr.y - half - 11, C.gold, '#120d18')
         }
       }
     } else {
@@ -302,7 +346,7 @@ export function drawHud(g: G, l: Layout, w: Voyage, cam: THREE.PerspectiveCamera
   }
 
   // The sight.
-  const sc = onDiamond ? C.gold : C.sight
+  const sc = w.overdriveTicks > 0 ? C.orange : onDiamond ? C.gold : C.sight
   if (view === 'front') {
     rect(g, sc, cx - 6, cy, 4, 1); rect(g, sc, cx + 3, cy, 4, 1)
     rect(g, sc, cx, cy - 6, 1, 4); rect(g, sc, cx, cy + 3, 1, 4)
@@ -315,16 +359,101 @@ export function drawHud(g: G, l: Layout, w: Voyage, cam: THREE.PerspectiveCamera
     text(g, 'TURRET', v.x + 26, v.y + 7, C.textDim, '#120d18')
   }
 
+  // Crisp hit-confirm X-tick around sight when our bolts land.
+  if ((ui.hitConfirm ?? 0) > 0) {
+    const hc = ui.hitKind === 'kill' || ui.hitKind === 'weak' ? C.red : ui.hitKind === 'shield' ? C.shield : C.gold
+    const d0 = ui.hitKind === 'kill' ? 4 : 3
+    const d1 = ui.hitKind === 'kill' ? 7 : 5
+    line(g, hc, cx - d1, cy - d1, cx - d0, cy - d0)
+    line(g, hc, cx + d1, cy - d1, cx + d0, cy - d0)
+    line(g, hc, cx - d1, cy + d1, cx - d0, cy + d0)
+    line(g, hc, cx + d1, cy + d1, cx + d0, cy + d0)
+  }
+
+  // Directional incoming damage chevron around sight.
+  if ((ui.hitDirTicks ?? 0) > 0 && ui.hitDir) {
+    const dc = (ui.hitDirTicks ?? 0) > 8 ? C.red : C.redLo
+    if (ui.hitDir === 'f') { line(g, dc, cx - 5, cy - 13, cx, cy - 16); line(g, dc, cx + 5, cy - 13, cx, cy - 16) }
+    else if (ui.hitDir === 'b') { line(g, dc, cx - 5, cy + 13, cx, cy + 16); line(g, dc, cx + 5, cy + 13, cx, cy + 16) }
+    else if (ui.hitDir === 'l') { line(g, dc, cx - 13, cy - 5, cx - 16, cy); line(g, dc, cx - 13, cy + 5, cx - 16, cy) }
+    else if (ui.hitDir === 'r') { line(g, dc, cx + 13, cy - 5, cx + 16, cy); line(g, dc, cx + 13, cy + 5, cx + 16, cy) }
+  }
+
+  // Compact arcade telemetry: Overdrive valve bar + Streak chain (clear of pause chip and radio widget).
+  drawTelemetry(g, l, w, frameNo)
+
+  // Multi-phase Boss / Capital integrity banner.
+  drawBossBar(g, l, w, frameNo)
+
   // Incoming: a missile on its way to us.
   const homing = w.missiles.some(m => m.target === me.id && m.side !== me.side)
   if (homing && (frameNo >> 3) % 2 === 0) textC(g, 'MISSILE', cx, cy + 22, C.red, '#120d18')
 
-  // Changing seats.
+  // Status alerts: seat swap, Snap-Slide, Sugar Crash tremor.
   if (w.crew.swapping > 0) textC(g, 'CHANGING SEATS', cx, cy - 26, C.gold, '#120d18')
+  else if (w.sugarTicks > 0 && (frameNo >> 2) % 2 === 0) textC(g, 'SPICE TWITCH!', cx, cy - 26, C.orange, '#120d18')
+  else if (w.slideTicks > 0) textC(g, 'SLIDE', cx, cy + 14, C.blue, '#120d18')
 
   drawSub(g, l, mon, frameNo)
   if (ui.stick) drawStick(g, ui.stick)
-  if (l.buttons) drawButtons(g, l, w, ui)
+  if (l.buttons) drawButtons(g, l, w, ui, frameNo)
+}
+
+/** Top-left Overdrive valve meter + Kill Streak badge. */
+function drawTelemetry(g: G, l: Layout, w: Voyage, frameNo: number): void {
+  const x = l.touch ? l.pause.x + l.pause.w + 4 : 4
+  const y = 4
+  const active = w.overdriveTicks > 0
+  const ready = w.overdrive >= 1
+  const frac = active ? w.overdriveTicks / (STREAK.overdriveDuration * 60) : w.overdrive
+  const bw = 34
+  const tag = active ? 'HOT!' : ready ? (l.touch ? 'OVR!' : 'OVR [V]') : 'OVR'
+  const tc = active ? ((frameNo >> 2) % 2 ? C.gold : C.orange) : ready ? ((frameNo >> 3) % 2 ? C.gold : C.text) : C.textDim
+  text(g, tag, x, y, tc, '#120d18')
+  rect(g, C.bakelite, x, y + 8, bw, 3)
+  const fill = Math.round(bw * Math.max(0, Math.min(1, frac)))
+  if (fill > 0) rect(g, active ? C.orange : ready ? C.gold : C.amber, x, y + 8, fill, 3)
+  if (w.streak >= 2) {
+    const sy = y + 14
+    const mult = Math.min(STREAK.maxMult, w.streak)
+    const sc = mult >= 5 ? ((frameNo >> 2) % 2 ? C.text : C.gold) : C.gold
+    text(g, `x${mult} STREAK`, x, sy, sc, '#120d18')
+    const sw = Math.round(bw * Math.max(0, w.streakTimer / (STREAK.window * 60)))
+    rect(g, C.bakelite, x, sy + 8, bw, 2)
+    if (sw > 0) rect(g, sc, x, sy + 8, sw, 2)
+  }
+}
+
+const ROMAN = ['', 'I', 'II', 'III']
+
+/** Top-center integrity bar for active Aces (Parmesan, Hans) and Capital Bosses (Outlet, Buffet, Vent). */
+function drawBossBar(g: G, l: Layout, w: Voyage, frameNo: number): void {
+  const boss = w.ships.find(s => live(s) && s.side === 'them' && (s.bossPhase > 0 || s.kind === 'vent'))
+  if (!boss) return
+  const v = l.view
+  const topY = l.widget ? Math.max(20, l.widget.y + l.widget.h + 2) : l.touch ? 22 : 6
+  if (topY + 24 > v.h - 40) return
+  const bw = Math.min(126, v.w - 32)
+  const bx = Math.round(v.x + (v.w - bw) / 2)
+  const phaseTag = boss.bossPhase > 0 ? ` ${ROMAN[boss.bossPhase] ?? ''}` : ''
+  const title = boss.name + phaseTag
+  textC(g, title, bx + bw / 2, topY, boss.bossState === 'exposed' ? C.gold : C.red, '#120d18')
+  const whole = Math.max(0, Math.min(1, wholeness(boss)))
+  rect(g, C.bakelite, bx, topY + 8, bw, 5)
+  frame(g, boss.bossState === 'exposed' ? C.gold : C.bezel, bx, topY + 8, bw, 5)
+  const fillC = boss.bossState === 'exposed' ? C.gold : boss.bossState === 'charge' ? C.orange : C.red
+  rect(g, fillC, bx + 1, topY + 9, Math.round((bw - 2) * whole), 3)
+  let status = ''
+  let stC: string = C.textDim
+  if (boss.bossState === 'exposed') { status = 'WEAK SPOT OPEN!'; stC = (frameNo >> 2) % 2 ? C.gold : C.green }
+  else if (boss.bossState === 'charge') { status = 'INCOMING BARRAGE!'; stC = (frameNo >> 2) % 2 ? C.red : C.gold }
+  else if (boss.bossState === 'barrage') { status = 'EVADE SPREAD!'; stC = C.red }
+  else if (SHIPS[boss.kind].capital) {
+    const t = turretsLeft(w, boss)
+    if (t.total > 0) status = t.live > 0 ? `GUNS ${t.live}/${t.total}` : 'LOCK BOOSTED!'
+    stC = t.live === 0 ? C.green : C.amber
+  }
+  if (status) textC(g, status, bx + bw / 2, topY + 15, stC, '#120d18')
 }
 
 function turretWorldPos(me: Ship): V3 {
@@ -391,13 +520,18 @@ function button(g: G, r: Rect, label: string, held: boolean, lit = true): void {
   textC(g, label, r.x + r.w / 2, r.y + Math.floor(r.h / 2) - 3, lit ? (held ? C.gold : C.text) : C.textLo)
 }
 
-function drawButtons(g: G, l: Layout, w: Voyage, ui: HudState): void {
+function drawButtons(g: G, l: Layout, w: Voyage, ui: HudState, frameNo: number): void {
   const b = l.buttons!
   const me = calzone(w)
-  button(g, b.fire, w.seat === 'back' ? 'FIRE' : 'FIRE', ui.fire)
+  button(g, b.fire, 'FIRE', ui.fire)
   const tg = me ? shipAt(w, me.target) : null
   const torp = !!me && me.torps > 0 && live(tg) && SHIPS[tg.kind].capital === true
-  const label = torp ? (me!.lock >= 1 ? 'TRP!' : 'TRP') : me && me.lock >= 1 ? 'MSL!' : 'MSL'
-  button(g, b.msl, label, false, w.seat === 'front' && !!me && (torp || me.missiles > 0))
+  const inBack = w.seat === 'back'
+  const label = inBack ? 'DEC' : torp ? (me!.lock >= 1 ? 'TRP!' : 'TRP') : me && me.lock >= 1 ? 'MSL!' : 'MSL'
+  const mslLit = inBack ? !!me && me.decoys > 0 : !!me && (torp || me.missiles > 0)
+  button(g, b.msl, label, false, mslLit)
   button(g, b.burn, 'BURN', ui.burn, w.seat === 'front')
+  const ovrReady = w.overdrive >= 1
+  const ovrOn = w.overdriveTicks > 0
+  button(g, b.ovr, ovrOn ? 'HOT!' : ovrReady ? 'OVR!' : 'OVR', ovrOn || (ovrReady && (frameNo >> 3) % 2 === 0), ovrReady || ovrOn)
 }

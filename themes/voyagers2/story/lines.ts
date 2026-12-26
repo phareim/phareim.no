@@ -102,16 +102,22 @@ export const LINES: Record<CueId, readonly Exchange[]> = {
   kill: [
     [nova('GOOD.')],
     [nova('THAT IS ONE.', 'smirk')],
+    [nova('SCRATCH ONE SINGING ROBOT.', 'smirk')],
     [rex('NICE! THAT IS A SLICE!', 'cheerful')],
     [rex('HIS HEAD CAME OFF! ON A SPRING!', 'cheerful')],
+    [rex('EXTRA CRISPY! TELL NONNA!', 'cheerful')],
   ],
   turretKill: [
     [nova('GOT ONE BACK HERE.', 'smirk')],
+    [nova('BACK SEAT SENDS ITS REGARDS.', 'smirk')],
     [rex('I GOT ONE! I GOT ONE BACK HERE!', 'cheerful')],
+    [rex('NOBODY TAILGATES THE CALZONE!', 'cheerful')],
   ],
   playerTurretKill: [
     [rex('NICE SHOOTING BACK THERE!', 'cheerful')],
+    [rex('WHOA! YOU LEFT NOTHING BUT CONFETTI!', 'cheerful')],
     [nova('NOT BAD. FOR A PASSENGER.', 'smirk')],
+    [nova('CLEAN SHOT. KEEP THE TAIL CLEAR.', 'smirk')],
   ],
   shieldsDown: [
     [nova('SHIELDS ARE GONE. STOP GETTING SHOT.', 'angry')],
@@ -129,22 +135,137 @@ export const LINES: Record<CueId, readonly Exchange[]> = {
     [mei('SKY IS CLEAR. HIT AUTO AND THE TAPE FLIES YOU TO THE NEXT NAV POINT.')],
   ],
   'order-attack': [
-    [dougie('BREAKING! GOING HUNTING!', 'eager')],
+    [mei('NO WINGMEN OUT THERE. JUST YOU TWO AND THE VALVES.')],
   ],
   'order-form': [
-    [dougie('COMING BACK! WAIT FOR ME!', 'eager')],
+    [mei('YOU ARE FLYING SOLO ON THIS ONE, CALZONE.')],
   ],
   'order-help': [
+    [mei('NO WING ON STATION. YOU HAVE EACH OTHER.', 'excited')],
+  ],
+  'order-attack-dougie': [
+    [dougie('BREAKING! GOING HUNTING!', 'eager')],
+    [dougie('FLAMES ON THE MOPED! WATCH THIS!', 'eager')],
+  ],
+  'order-form-dougie': [
+    [dougie('COMING BACK! WAIT FOR ME!', 'eager')],
+    [dougie('ON YOUR WING LIKE MELTED CHEESE!', 'eager')],
+  ],
+  'order-help-dougie': [
     [dougie('HANG ON, I AM COMING!', 'eager')],
+    [dougie('EYES OFF THE CALZONE, ROBOTS!', 'eager')],
+  ],
+  'order-attack-marge': [
+    [marge('TEN-FOUR, SWEETIE. PUTTING THE HAMMER DOWN.')],
+    [marge('BIG RIG ROLLING IN. CLEAR THE LANE.', 'spooky')],
+  ],
+  'order-form-marge': [
+    [marge('TUCKING IN ON YOUR FLANK. CONVOY STYLE.')],
+  ],
+  'order-help-marge': [
+    [marge('NOBODY PICKS ON MY KIDS. TALL TALE INBOUND!')],
+  ],
+  'order-attack-ridley': [
+    [ridley('ENGAGING. STAY OUT OF MY LINE OF FIRE.', 'grim')],
+    [ridley('TARGET MARKED. THE CAT APPROVES.')],
+  ],
+  'order-form-ridley': [
+    [ridley('FORMING UP. KEEP IT TIGHT.')],
+  ],
+  'order-help-ridley': [
+    [ridley('INTERCEPTING YOUR TAIL. HOLD STEADY.', 'grim')],
+  ],
+  'order-attack-duo': [
+    [duo('MY KIND OF ORDER. WATCH A PRO WORK.', 'grin')],
+  ],
+  'order-form-duo': [
+    [duo('FORMATION? FINE. JUST DO NOT SCRATCH MY PAINT.', 'sweat')],
+  ],
+  'order-help-duo': [
+    [duo('SAVING YOUR SKINS AGAIN. ADD IT TO THE TAB.', 'grin')],
   ],
   'order-taunt': [
     [nova('HEY, MASCOT. YOUR CRUST IS FROZEN.', 'smirk')],
     [rex('HEY! YOUR PIZZA COMES IN A BOX THAT TASTES BETTER!', 'cheerful')],
     [nova('NICE HAT. DID IT COME WITH THE MEAL?', 'smirk')],
+    [rex('HEY TIN CAN! YOUR SAUCE IS KETCHUP AND SADNESS!', 'cheerful')],
   ],
   taunted: [
     [mascot('YOU TAKE THAT BACK! I AM COMING OVER THERE!', 'bear')],
     [mascot('THAT IS IT! NO MORE BIRTHDAY SONG FOR YOU!', 'rat')],
+    [mascot('OUR SAUCE IS LEGALLY TOMATO-ADJACENT! EAT LASER!', 'gorilla')],
+  ],
+  'taunted-parmesan': [
+    [parm('HOW DARE YOU MOCK THE ROYAL RECIPE! FACE MY GRATER!', 'angry')],
+    [parm('MY CAPE IS DRY-CLEAN ONLY! PREPARE TO BE SHREDDED!', 'angry')],
+  ],
+  streak3: [
+    [rex('THREE IN A ROW! WE ARE COOKING WITH GAS!', 'cheerful'), nova('VACUUM TUBES. NOT GAS.', 'eyeroll')],
+    [nova('THREE DOWN. EVEN THE CAT WOULD CLAP.', 'smirk'), rex('DOES THAT MEAN EXTRA GARLIC BREAD?', 'cheerful')],
+  ],
+  streak5: [
+    [rex('FIVE STRAIGHT! NONNA, FRAME THIS RADAR!', 'cheerful'), mei('FIVE KILLS! YOU TWO ARE UNREAL!', 'excited')],
+    [nova('FIVE IN A ROW. FRANCHISE STOCK JUST TANKED.', 'smirk'), mei('THE WHOLE DIAL IS CHEERING!', 'excited')],
+  ],
+  overdriveReady: [
+    [rex('VALVES ARE CHERRY RED! HIT OVERDRIVE!', 'cheerful')],
+    [nova('TUBES ARE HOT. POP OVERDRIVE WHEN READY.', 'smirk')],
+  ],
+  overdriveOn: [
+    [rex('OVEN OVERDRIVE! EXTRA CRISPY MODE!', 'cheerful'), nova('DO NOT MELT THE DASHBOARD.', 'angry')],
+    [nova('TUBE SURGE ACTIVE. MELT THEIR CRUST.', 'smirk'), rex('MY HAIR IS STANDING UP! AWESOME!', 'cheerful')],
+  ],
+  torpShotDown: [
+    [mei('YOU SHOT THE TORPEDO OUT OF SPACE! WHAT A SAVE!', 'excited'), nonna('THAT IS MY KIDS!')],
+    [mei('TORPEDO INTERCEPTED! THE OVEN IS SAFE!', 'excited')],
+  ],
+  swapKill: [
+    [rex('CLIMBED OVER AND NAILED HIM! BEST CO-PILOT EVER!', 'cheerful')],
+    [nova('HOT SEAT KILL. WORTH THE ELBOW TO THE CHIN.', 'smirk')],
+  ],
+  clutchSave: [
+    [rex('WHOA! THAT WAS TOO CLOSE FOR MY CALZONE!', 'worried'), nova('STILL BREATHING. KEEP FLYING.', 'smirk')],
+    [nova('CLUTCH SAVE. BUYING US TIME.', 'smirk'), rex('AND GARLIC KNOTS. AFTER THIS.', 'cheerful')],
+  ],
+  turretsCleared: [
+    [mei('ALL TURRETS DOWN! TORPEDO LOCK BOOSTED AND CORE EXPOSED!', 'excited')],
+  ],
+  bossExposed: [
+    [rex('LOOK! HIS VALVES ARE SMOKING! HIT HIM NOW!', 'cheerful')],
+    [nova('COOLING VENTS OPEN. HIT THE WEAK SPOT NOW.', 'smirk')],
+  ],
+  'bossPhase-parmesan-2': [
+    [parm('ENOUGH! BEHOLD THE ROYAL GRATER BARRAGE!', 'angry'), nova('DUCK THE FAN SPREAD. WAIT FOR COOLING.', 'smirk')],
+  ],
+  'bossPhase-parmesan-3': [
+    [parm('MY CROWN IS DENTED! MY FATHER WILL HEAR OF THIS!', 'angry'), rex('TELL HIM WE WANT OUR TIP!', 'cheerful')],
+  ],
+  'bossPhase-duo-2': [
+    [duo('OKAY, YOU SCRATCHED THE PIGEON! KESSEL SPRINT!', 'sweat'), nova('TYPICAL HANS. ALL THRUST, NO LOYALTY.', 'angry')],
+  ],
+  'bossPhase-outlet-2': [
+    [mei('DRIVE-THROUGH WINDOW BLOWN! IT IS SCRAMBLING RATS!', 'excited'), nonna('ONE MORE TORPEDO!', 'stern')],
+  ],
+  'bossPhase-buffet-2': [
+    [mei('THE BUFFET IS OVERHEATING! WATCH THE FLAK BURST!', 'excited')],
+  ],
+  'bossPhase-buffet-3': [
+    [mei('BUFFET CORE IS CRACKING! FINISH THE ALL-YOU-CAN-EAT!', 'excited'), marge('SHUT IT DOWN, KIDS!')],
+  ],
+  sysCracked: [
+    [rex('SPARKS UNDER THE DASH! SOMETHING CRACKED! FIXING IT!', 'worried')],
+    [nova('SYSTEM CRACKED. GIVE ME A SECOND WITH THE WRENCH.', 'angry')],
+  ],
+  sysFixed: [
+    [rex('HIT IT TWICE WITH A SPATULA! GOOD AS NEW!', 'cheerful')],
+    [nova('SMACKED THE WOOD PANEL. SYSTEM IS BACK.', 'smirk')],
+  ],
+  sugarCrash: [
+    [rex('OH NO! THE TEST VOLCANO! MY HANDS ARE SHAKING!', 'worried'), nova('I TOLD YOU NOT TO EAT IT!', 'angry')],
+    [nova('SPICE TWITCH! STICK IS FLIPPING! HANG ON!', 'angry'), rex('IT WAS SO WORTH IT! OW!', 'sheepish')],
+  ],
+  ironStomach: [
+    [nonna('YOU FLEW THROUGH MY VOLCANO? IRON STOMACH. RESPECT.'), rex('I CAN SEE SOUNDS NOW!', 'cheerful')],
   ],
   'wingKill-dougie': [
     [dougie('I GOT ONE! MOM IS GONNA FREAK!', 'eager')],
@@ -253,5 +374,7 @@ export const LINES: Record<CueId, readonly Exchange[]> = {
     [nova('THE STARS LOOK FAKE.'), rex('THEY LOOK DELICIOUS.', 'eating')],
     [rex('IF WE WIN THIS, NONNA SAID SHE MAKES THE BIG LASAGNA.', 'cheerful'), nova('SHE SAID THAT LAST WAR.')],
     [nova('YOUR MIXTAPE IS STUCK IN THE NAV DECK.'), rex('THAT IS NOT A BUG. THAT IS ROMANCE.', 'sheepish')],
+    [rex('THINK TINY WELDED A CUP HOLDER BACK THERE?'), nova('I AM USING IT FOR SPARE FUSES.', 'eyeroll')],
+    [nova('REMIND ME WHY WE FLY A PIZZA OVEN INTO WAR.'), rex('FREE REFILLS AND DENTAL?', 'sheepish')],
   ],
 }

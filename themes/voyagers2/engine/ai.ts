@@ -20,13 +20,13 @@
  */
 import { GUN, SHIPS, SPACE } from './balance.ts'
 import { clearControls, steerTo } from './flight.ts'
-import { fireGuns, leadDir } from './guns.ts'
+import { fireGuns, fireSpread, leadDir } from './guns.ts'
 import {
   addTo, angleBetween, copyTo, dist, distSq, dot, forwardTo, maddTo, normTo, rightTo, rotateTo, scaleTo, setTo, subTo,
   upTo, v3,
 } from './math.ts'
 import type { V3 } from './math.ts'
-import { launchMissile } from './missiles.ts'
+import { dropDecoy, launchMissile } from './missiles.ts'
 import { chance, rand, randRange } from './rng.ts'
 import { live, shipAt, wholeness } from './ships.ts'
 import type { Ai, AiMode, Controls, Ship, World } from './types.ts'
@@ -169,8 +169,8 @@ function think(w: World, s: Ship, ai: Ai): void {
   if (ai.mode === 'flee' || ai.mode === 'idle' || ai.mode === 'turret' || ai.mode === 'nav') return
   // A freighter with no guns stays where it is told.
   if (s.role === 'protect' && SHIPS[s.kind].gunRate === 0) return
-  // Under fire from behind: jink.
-  if (ai.mode !== 'evade' && hunted(w, s) && rand(w.rng) < 0.35 + (1 - ai.nerve) * 0.4) {
+  // Under fire from behind: jink (rattled enemies over-commit and delay evading).
+  if (ai.mode !== 'evade' && s.rattled <= 0 && s.bossState === '' && hunted(w, s) && rand(w.rng) < 0.35 + (1 - ai.nerve) * 0.4) {
     setMode(ai, 'evade')
     jinkPoint(w, s, ai.aim)
     return
@@ -215,13 +215,14 @@ function think(w: World, s: Ship, ai: Ai): void {
       setMode(ai, 'break'); breakPoint(w, s, o.pos, ai.aim); return
     }
     // The joust: a light or medium fighter runs a pass for a few seconds, then breaks off.
-    const passTicks = 60 * (3 + ai.skill * 4)
-    if (ai.t > passTicks && d < 900 && k.pitch > 1.1 && chance(w.rng, 0.3)) {
+    // Rattled enemies (taunted) stay committed longer; Rats snap into crisper dive-breaks.
+    const passTicks = 60 * ((s.kind === 'rat' ? 2.4 : 3) + ai.skill * 4 + (s.rattled > 0 ? 2.5 : 0))
+    if (ai.t > passTicks && d < 900 && k.pitch > 1.1 && s.bossState === '' && chance(w.rng, s.kind === 'rat' ? 0.42 : 0.3)) {
       setMode(ai, 'break'); breakPoint(w, s, o.pos, ai.aim); return
     }
   }
   // A break extends: long enough that whoever it passed can turn onto its tail.
-  if (ai.mode === 'break' && ai.t > 60 * (1.6 + (1 - ai.skill) * 1.2)) setMode(ai, 'attack')
+  if (ai.mode === 'break' && ai.t > 60 * ((s.kind === 'rat' ? 1.3 : 1.6) + (1 - ai.skill) * 1.2)) setMode(ai, 'attack')
   if (ai.mode === 'evade') {
     if (ai.t > 60 * (1.4 + ai.nerve)) setMode(ai, 'attack')
     else jinkPoint(w, s, ai.aim)
@@ -245,6 +246,34 @@ function act(w: World, s: Ship, ai: Ai, dt: number): Controls {
       const o = shipAt(w, s.target)
       if (!live(o)) { c.pitch = 0; c.yaw = 0; c.roll = 0; break }
       const d = dist(o.pos, s.pos)
+      // Boss telegraphed pattern twists (Prince Parmesan & defected Hans Duo).
+      if (s.bossState === 'exposed') {
+        // Cooling vents open: slows down, drifts predictably, cannot shoot.
+        c.brake = true
+        c.pitch = 0; c.yaw = Math.sin(w.tick / 35) * 0.25; c.roll = 0.2
+        break
+      }
+      if (s.bossState === 'charge') {
+        // Charging up a royal slash / Kessel sprint: burns hard to line up, holds fire as telegraph.
+        leadDir(LEAD, s.pos, s, o, GUN.speed)
+        steerTo(c, s, LEAD, 0.9)
+        c.burn = s.fuel > 0.15
+        break
+      }
+      if (s.bossState === 'barrage') {
+        leadDir(LEAD, s.pos, s, o, GUN.speed)
+        steerTo(c, s, LEAD, 0.85)
+        forwardTo(FWD, s.q)
+        const offB = angleBetween(FWD, LEAD)
+        c.burn = d > 900 && s.fuel > 0.2
+        if (s.kind === 'parmesan' && offB < 0.32 && d < GUN_RANGE * 1.1 && s.bossTimer % 22 === 0) {
+          fireSpread(w, s, FWD, 3, 0.055, Math.round(k.gunDmg * 0.9))
+        } else if (s.kind === 'pigeon' && offB < 0.25 && d < GUN_RANGE) {
+          c.fire = true
+          if (s.bossTimer === 45 && s.decoys > 0) dropDecoy(w, s)
+        }
+        break
+      }
       // About to ram (a head-on pass closes at twice the speed): break now, not at the next think.
       subTo(TMP, o.pos, s.pos)
       normTo(TMP, TMP)
@@ -255,25 +284,37 @@ function act(w: World, s: Ship, ai: Ai, dt: number): Controls {
         break
       }
       leadDir(LEAD, s.pos, s, o, GUN.speed)
+      // Rat dive choreography: swoop slightly high/wide from far before snapping onto the lead.
+      if (s.kind === 'rat' && d > 850 && d < 2200) {
+        const diveSide = s.id % 2 === 0 ? 1 : -1
+        rightTo(TMP2, s.q)
+        upTo(TMP, s.q)
+        const swoop = Math.min(0.28, (d - 850) / 4500)
+        LEAD.x += (TMP2.x * diveSide + TMP.x * 0.65) * swoop
+        LEAD.y += (TMP2.y * diveSide + TMP.y * 0.65) * swoop
+        LEAD.z += (TMP2.z * diveSide + TMP.z * 0.65) * swoop
+      }
       // Its aim is off by an error picked at each look: worse pilots, bigger error.
       LEAD.x += ai.err.x; LEAD.y += ai.err.y; LEAD.z += ai.err.z
       normTo(LEAD, LEAD)
-      steerTo(c, s, LEAD, 0.6)
+      steerTo(c, s, LEAD, s.kind === 'rat' ? 0.85 : 0.6)
       forwardTo(FWD, s.q)
       const off = angleBetween(FWD, LEAD)
       // Throttle: close in fast from far or on a target running away, sit on a tail near.
-      if ((d > 2200 || (d > 1100 && closure < 60)) && s.fuel > 0.35) c.burn = true
+      if ((d > 2200 || (d > 1100 && closure < 60) || (ai.order === 'help' && d > 700)) && s.fuel > 0.35) c.burn = true
       else if (d < 450 && off < 0.5 && s.speed > o.speed) c.brake = true
       // Trigger: on the aim point (as it sees it) and in range, keeping some charge back.
       // They fire in bursts: about two thirds of the time, a rest between.
       const burst = (w.tick + s.id * 23) % 100 < 65
       if (burst && off < aimError(ai) + GUN.aiCone && d < GUN_RANGE && s.energy > 0.15) c.fire = true
-      // Missile: locked, now and then.
-      if (s.lock >= 1 && s.missiles > 0 && s.missileCool <= 0 && (w.tick + s.id) % 30 === 0 && chance(w.rng, 0.25 + ai.skill * 0.25)) c.missile = true
+      // Missile: locked, now and then (Bears & Aces commit slightly earlier).
+      const mChance = (s.kind === 'bear' ? 0.35 : 0.25) + ai.skill * 0.25
+      if (s.lock >= 1 && s.missiles > 0 && s.missileCool <= 0 && (w.tick + s.id) % 30 === 0 && chance(w.rng, mChance)) c.missile = true
       break
     }
     case 'break': {
       steerToPoint(c, s, ai.aim, 0.9)
+      if (s.kind === 'rat') c.roll = (s.id % 2 === 0 ? 1 : -1) * 0.85
       if (s.fuel > 0.3 && ai.t < 50) c.burn = true
       break
     }
@@ -315,6 +356,14 @@ function act(w: World, s: Ship, ai: Ai, dt: number): Controls {
       forwardTo(FWD, lead.q)
       const along = dot(TMP2, FWD)
       s.cruise = Math.max(k.min, Math.min(k.max, lead.speed + along * 0.6))
+      // Wing-link cover fire: while tucked on the leader's wing, snap shots at bandits crossing ahead.
+      if (d < 420 && k.gunRate > 0 && s.energy > 0.25) {
+        const opp = enemiesNear(w, s, s.pos, 1100).find(o => !SHIPS[o.kind].capital && offNose(s, o.pos) < 0.22)
+        if (opp && leadDir(LEAD, s.pos, s, opp, GUN.speed)) {
+          forwardTo(FWD, s.q)
+          if (angleBetween(FWD, LEAD) < aimError(ai) + GUN.aiCone * 1.4) c.fire = true
+        }
+      }
       break
     }
     case 'escort': {
@@ -383,19 +432,21 @@ function calzonePilot(w: World, s: Ship, ai: Ai, c: Controls): void {
     return
   }
   // Otherwise fly away from them, weaving, not too fast: let them come into the turret's arc.
+  // When shields run low, weave sharper to dodge incoming bolts.
+  const lowShield = s.shieldF < 45 || s.shieldB < 45
   copyTo(TMP, v3())
   for (const o of near) { subTo(TMP2, s.pos, o.pos); normTo(TMP2, TMP2); addTo(TMP, TMP, TMP2) }
   normTo(TMP, TMP)
   rightTo(TMP2, s.q)
-  const weave = Math.sin(w.tick / 70) * 0.55
+  const weave = Math.sin(w.tick / (lowShield ? 42 : 70)) * (lowShield ? 0.8 : 0.55)
   maddTo(TMP, TMP, TMP2, weave)
   upTo(TMP2, s.q)
-  maddTo(TMP, TMP, TMP2, Math.sin(w.tick / 110) * 0.3)
+  maddTo(TMP, TMP, TMP2, Math.sin(w.tick / (lowShield ? 64 : 110)) * (lowShield ? 0.45 : 0.3))
   normTo(TMP, TMP)
-  steerTo(c, s, TMP, 0.7)
+  steerTo(c, s, TMP, lowShield ? 0.95 : 0.7)
   // Too close behind: burn a little to open the range for the gunner.
   const closest = near[0]!
-  if (dist(closest.pos, s.pos) < 250 && s.fuel > 0.3) c.burn = true
+  if ((dist(closest.pos, s.pos) < 250 || (lowShield && s.sinceHit < 25)) && s.fuel > 0.3) c.burn = true
 }
 
 /**

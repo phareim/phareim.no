@@ -18,11 +18,11 @@
           <span class="vg2-board__title">{{ brief.title }}</span>
           <span v-for="(nav, i) in navNames" :key="i" class="vg2-board__nav">{{ i + 1 }}. {{ nav }}</span>
         </div>
-        <!-- The killboard in the break room. -->
+        <!-- The killboard in the break room: kills, score, crew morale and partner mood. -->
         <div v-if="room === 'breakroom' && spots.board" class="vg2-board" :style="box(spots.board)">
-          <span class="vg2-board__title">{{ pilotName }}</span>
-          <span class="vg2-board__nav">KILLS {{ save.kills }}</span>
-          <span class="vg2-board__nav">{{ save.score }}</span>
+          <span class="vg2-board__title">{{ pilotName }} · {{ save.kills }}K</span>
+          <span class="vg2-board__nav">PTS {{ save.score }}</span>
+          <span class="vg2-board__nav">CREW {{ moralePct }}% · CO {{ moodPct }}%</span>
         </div>
         <button
           v-for="p in here"
@@ -34,6 +34,17 @@
           :aria-label="'Talk to ' + nameOf(p)"
           @click="talkTo(p)"
         />
+        <button
+          v-for="pr in roomProps"
+          v-show="spots[pr]"
+          :key="'prop-' + pr"
+          type="button"
+          class="vg2-spot"
+          :class="{ 'vg2-spot--hot': pr === 'pizza' && volcanoWaiting }"
+          :style="spots[pr] ? box(spots[pr]) : undefined"
+          :aria-label="'Inspect ' + pr"
+          @click="inspect(pr)"
+        />
         <button v-if="room === 'hangar' && spots.calzone" type="button" class="vg2-spot" :style="box(spots.calzone)" aria-label="Launch" @click="$emit('launch')" />
         <button v-if="room === 'breakroom' && spots.tv" type="button" class="vg2-spot" :style="box(spots.tv)" aria-label="The television" @click="tv" />
       </div>
@@ -43,6 +54,10 @@
         <button v-for="p in here" :key="p" type="button" class="vg2-person" :class="{ 'vg2-person--new': isNew(p) }" @click="talkTo(p)">
           <span class="vg2-face vg2-face--small" :style="{ backgroundImage: `url(${face(p)})` }" aria-hidden="true" />
           <span class="vg2-person__name">{{ nameOf(p).split(' ').slice(-1)[0] }}</span>
+        </button>
+        <button v-if="room === 'kitchen' && volcanoWaiting" type="button" class="vg2-person vg2-person--new" @click="inspect('pizza')">
+          <span class="vg2-face vg2-face--small" :style="{ backgroundImage: 'url(/galaga/portrait-rex-eating.png)' }" aria-hidden="true" />
+          <span class="vg2-person__name">SLICE</span>
         </button>
         <button v-if="room === 'breakroom'" type="button" class="vg2-person" @click="tv">
           <span class="vg2-face vg2-face--small" :style="{ backgroundImage: 'url(/galaga/portrait-babs-wink.png)' }" aria-hidden="true" />
@@ -82,12 +97,13 @@
  * killboard, Babs on the television. The words are `story/hub.ts`. The save
  * is the Landing's; this asks for changes with `update`.
  */
+import { TREE } from './engine/campaign'
 import type { Save, SortieId } from './engine/campaign'
 import { MISSIONS } from './engine/missions'
 import { SPEAKERS } from './story/cues'
 import type { SpeakerId } from './story/cues'
-import { BRIEFINGS, GENERIC, HOROSCOPE, ROOMS, speaker, TALKS } from './story/hub'
-import type { Choice, RoomId, Say } from './story/hub'
+import { BRIEFINGS, GENERIC, HOROSCOPE, propTalk, ROOMS, speaker, TALKS } from './story/hub'
+import type { Choice, PropId, RoomId, Say } from './story/hub'
 import ROOM_SPOTS from './roomSpots.json'
 
 const props = defineProps<{ save: Save; sortie: SortieId }>()
@@ -96,17 +112,27 @@ const { hint } = useInputMode()
 
 type Box = [number, number, number, number]
 const SPOTS = ROOM_SPOTS as unknown as Record<string, Record<string, Box>>
+const ROOM_PROPS: Record<RoomId, PropId[]> = {
+  kitchen: ['oven', 'radio', 'pizza', 'porthole'],
+  hangar: ['moped', 'door'],
+  breakroom: ['arcade', 'vending'],
+}
 
 const room = ref<RoomId>('kitchen')
 const lines = ref<Say[]>([])
 const line = ref(0)
 const choice = ref<[Choice, Choice] | null>(null)
-const talking = ref<SpeakerId | null>(null)
+const talking = ref<SpeakerId | PropId | null>(null)
 
 const brief = computed(() => BRIEFINGS[props.sortie])
+const act = computed(() => TREE[props.sortie].act)
 const navNames = computed(() => (MISSIONS[props.sortie]?.navs ?? []).slice(1).map(n => n.name).concat('HOME'))
 const pilotName = computed(() => props.save.pilot.toUpperCase())
+const moralePct = computed(() => Math.round(props.save.morale * 100))
+const moodPct = computed(() => Math.round(props.save.mood * 100))
 const spots = computed(() => SPOTS[`room-${room.value}`] ?? {})
+const roomProps = computed(() => ROOM_PROPS[room.value as RoomId] ?? [])
+const volcanoWaiting = computed(() => props.sortie === 'hansshot' && !props.save.flags.sugarCrash && !props.save.flags.skippedVolcano)
 /** Hans is gone after he takes the Franchise's contract. */
 const ORDER: SortieId[] = ['firstshift', 'convoy', 'siege', 'takeout', 'spilled', 'hansshot', 'dare', 'buffet', 'lastslice', 'finale']
 const here = computed((): SpeakerId[] => {
@@ -157,6 +183,12 @@ function talkTo(p: SpeakerId): void {
     else play(GENERIC[p] ?? [{ who: p, text: '...' }])
   }
   emit('update', { ...props.save, flags: { ...props.save.flags, [`heard-${props.sortie}-${p}`]: true } })
+}
+
+function inspect(id: PropId): void {
+  talking.value = id
+  const t = propTalk(id, props.sortie, props.save.flags, act.value)
+  play(t.says, props.save.flags[`chose-${props.sortie}-${id}`] ? null : t.choice ?? null)
 }
 
 function tv(): void {

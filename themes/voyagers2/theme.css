@@ -294,6 +294,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 .vg2-spot:hover, .vg2-spot:focus-visible { outline: var(--u) dashed var(--voyagers2-gold); outline-offset: 0; }
+.vg2-spot--hot { outline: var(--u) dashed var(--voyagers2-gold); animation: vg2-blink 1.1s steps(1) infinite; }
+@media (prefers-reduced-motion: reduce) { .vg2-spot--hot { animation: none; } }
 .vg2-board {
   position: absolute;
   display: flex;

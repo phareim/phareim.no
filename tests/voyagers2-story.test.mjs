@@ -7,6 +7,7 @@ import { CUES, SPEAKERS, MAX_ROWS, ROW_CHARS } from '../themes/voyagers2/story/c
 import { LINES } from '../themes/voyagers2/story/lines.ts'
 import { createDirector, rows, portraitOf } from '../themes/voyagers2/story/director.ts'
 import { computeLayout, inside } from '../themes/voyagers2/render/layout.ts'
+import { SFX_NAMES } from '../themes/voyagers2/audio.ts'
 
 test('every line is capitals, fits three rows of 34, and has a speaker with that mood', () => {
   for (const [id, variants] of Object.entries(LINES)) {
@@ -78,16 +79,27 @@ test('the frame fills the screen at a whole number of device pixels, never with 
       // The dashboard ends above the site's bottom band.
       assert.ok(l.dash.y + l.dash.h <= l.H - Math.round(safeBottom / l.css) + 1, `${name}: dashboard over the bottom band`)
       assert.ok(l.view.h >= 120, `${name}: view ${l.view.h} rows`)
-      // The thumb buttons are on the view, clear of the dashboard and of each other.
+      // The thumb buttons are on the view, clear of the dashboard, subtitles, and of each other.
       const b = l.buttons
-      for (const k of ['fire', 'msl', 'burn']) {
+      for (const k of ['fire', 'msl', 'burn', 'ovr']) {
         const r = b[k]
         assert.ok(r.x >= 0 && r.x + r.w <= l.W && r.y >= 0 && r.y + r.h <= l.view.h, `${name}: ${k} on the view`)
       }
       assert.ok(!inside(b.fire, b.burn.x + 1, b.burn.y + 1) && !inside(b.fire, b.msl.x + 1, b.msl.y + 1), `${name}: buttons overlap`)
+      assert.ok(!inside(b.burn, b.ovr.x + 1, b.ovr.y + 1) && !inside(b.msl, b.ovr.x + 1, b.ovr.y + 1) && !inside(b.fire, b.ovr.x + 1, b.ovr.y + 1), `${name}: ovr overlaps`)
+      assert.ok(l.sub.x + l.sub.w <= b.ovr.x, `${name}: subtitles clear of ovr button`)
+      // Touch pause screen TURN BACK + INVERT buttons sit inside view and never overlap.
+      assert.ok(l.turnBack.x >= 0 && l.invertBtn.x + l.invertBtn.w <= l.W, `${name}: pause buttons inside screen`)
+      assert.ok(l.turnBack.x + l.turnBack.w <= l.invertBtn.x, `${name}: pause buttons clear of each other`)
       // Screens and radar inside the dashboard.
       for (const r of [l.left, l.right]) assert.ok(r.y >= l.dash.y && r.y + r.h <= l.dash.y + l.dash.h && r.x >= 0 && r.x + r.w <= l.W, `${name}: screen`)
     }
+  }
+})
+
+test('audio exports every new arcade and boss one-shot', () => {
+  for (const s of ['hitConfirm', 'overdrive', 'bossPhase', 'streak', 'torpSave', 'sysCrack', 'sysFix', 'slide']) {
+    assert.ok(SFX_NAMES.includes(s), `missing sfx ${s}`)
   }
 })
 

@@ -9,7 +9,7 @@ import { MISSIONS } from '../themes/voyagers2/engine/missions.ts'
 import { createWorld, step, calzone } from '../themes/voyagers2/engine/world.ts'
 import { createBot, botInput } from '../themes/voyagers2/engine/bot.ts'
 import { live } from '../themes/voyagers2/engine/ships.ts'
-import { BRIEFINGS, DEBRIEFS, TALKS, GENERIC, HOROSCOPE, ROOMS, ENDINGS } from '../themes/voyagers2/story/hub.ts'
+import { BRIEFINGS, DEBRIEFS, TALKS, GENERIC, HOROSCOPE, ROOMS, ENDINGS, propTalk, debriefBonusLine } from '../themes/voyagers2/story/hub.ts'
 import { SPEAKERS } from '../themes/voyagers2/story/cues.ts'
 
 const IDS = Object.keys(TREE)
@@ -125,4 +125,45 @@ test('help comes to the Deep Dish in the last slice, and the enemy runs', () => 
   const w = fly('lastslice', 'casual', 1, w => w.mission.flags.helped)
   assert.ok(w.mission.flags.helped)
   assert.ok(w.ships.some(s => s.kind === 'rig' && s.side === 'us' && live(s)))
+})
+
+test('every Deep Dish room prop and reactive debrief line fits, is capitals, and has portraits on disk', () => {
+  const props = ['oven', 'radio', 'pizza', 'porthole', 'moped', 'door', 'arcade', 'vending']
+  const says = []
+  for (const id of IDS) {
+    for (const p of props) {
+      const t = propTalk(p, id, {}, TREE[id].act)
+      assert.ok(t.says.length > 0, `${id}:${p}`)
+      says.push(...t.says)
+      for (const c of t.choice ?? []) {
+        assert.ok(c.label.length <= 22, `${id}:${p}:${c.label}`)
+        assert.equal(c.label, c.label.toUpperCase())
+        says.push(...c.reply)
+      }
+    }
+  }
+  // Test Volcano pizza choice before HANS SHOT FIRST sets sugarCrash.
+  const volcano = propTalk('pizza', 'hansshot', {}, 2)
+  assert.ok(volcano.choice && volcano.choice[0].flag === 'sugarCrash')
+  // Reactive debrief bonus quips.
+  for (const stats of [
+    { ironStomach: true, result: 'won' },
+    { torpSaves: 2, result: 'won' },
+    { maxStreak: 5, result: 'won' },
+    { maxStreak: 3, result: 'won' },
+  ]) {
+    const line = debriefBonusLine(stats)
+    assert.ok(line, JSON.stringify(stats))
+    says.push(line)
+  }
+  for (const s of says) {
+    assert.ok(s.text.length <= 120, `${s.text.length}: ${s.text}`)
+    assert.equal(s.text, s.text.toUpperCase())
+    if (s.who === 'you' || s.who === 'partner') continue
+    const sp = SPEAKERS[s.who]
+    assert.ok(sp, s.who)
+    const mood = s.mood ?? sp.moods[0]
+    assert.ok(sp.moods.includes(mood), `${s.who} has no mood ${mood}`)
+    assert.ok(existsSync(`public/${sp.dir}/portrait-${s.who}-${mood}.png`), `${s.who}-${mood}`)
+  }
 })

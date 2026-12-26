@@ -26,7 +26,7 @@ export function turnScale(s: Ship): number {
 }
 
 /** One tick of flight for one ship under its controls. */
-export function fly(s: Ship, c: Controls, dt: number): void {
+export function fly(s: Ship, c: Controls, dt: number, turnBoost = 1, refuelMult = 1): void {
   const k = SHIPS[s.kind]
   if (k.fixed) return
   if (k.capital && !s.ai) {
@@ -41,14 +41,14 @@ export function fly(s: Ship, c: Controls, dt: number): void {
   const wantsBurn = c.burn && s.fuel > 0.02
   s.burning = wantsBurn
   if (wantsBurn) s.fuel = Math.max(0, s.fuel - dt / k.fuel)
-  else s.fuel = Math.min(1, s.fuel + dt / k.refuel)
+  else s.fuel = Math.min(1, s.fuel + (dt / k.refuel) * refuelMult)
   const want = wantsBurn ? k.burn : c.brake ? k.min : s.cruise
   // The afterburner kicks hard; slowing down is quick too (the retros).
   const accel = wantsBurn ? k.accel * 3 : s.speed > want ? k.accel * 1.6 : k.accel
   s.speed = approach(s.speed, want, accel * dt)
 
-  // Turn: the rates chase the stick with a little lag.
-  const m = turnScale(s)
+  // Turn: the rates chase the stick with a little lag; Snap-Slide boosts pitch/yaw pivot.
+  const m = turnScale(s) * turnBoost
   const blend = Math.min(1, dt / TURN_LAG)
   s.rate.x += (clamp(c.pitch, -1, 1) * k.pitch * m - s.rate.x) * blend
   s.rate.y += (clamp(c.yaw, -1, 1) * k.yaw * m - s.rate.y) * blend

@@ -26,6 +26,27 @@ export const LOCK_RANGE = 3000
 const D = v3()
 const F = v3()
 
+/** How many live turrets remain fixed to a capital ship (or its parent, for the Hut's vent). */
+export function turretsLeft(w: World, cap: Ship): { live: number; total: number } {
+  const host = cap.kind === 'vent' && cap.parent >= 0 ? shipAt(w, cap.parent) : cap
+  if (!host) return { live: 0, total: 0 }
+  const total = SHIPS[host.kind].mounts?.length ?? 0
+  if (total === 0) return { live: 0, total: 0 }
+  let count = 0
+  for (const s of w.ships) if (s.parent === host.id && s.kind === 'turret' && live(s)) count++
+  return { live: count, total }
+}
+
+/** Current torpedo lock time (seconds) on a capital target: stripping turrets speeds lock from 5s down to 3s. */
+export function torpLockTime(w: World, target: Ship): number {
+  const { live: rem, total } = turretsLeft(w, target)
+  const stripped = total > 0 ? 1 - rem / total : 0
+  let time = MISSILE.calzoneTorpLock - stripped * 2.0
+  if (target.bossState === 'exposed') time *= 0.85
+  if (w.mission.flags.hansClear) time *= 0.75
+  return Math.max(2.1, time)
+}
+
 /** Build or lose the lock on `s`'s target. Emits lockOn when it starts, locked when it is full. */
 export function stepLock(w: World, s: Ship, dt: number): void {
   const o = shipAt(w, s.target)
@@ -40,7 +61,7 @@ export function stepLock(w: World, s: Ship, dt: number): void {
   const torp = s.kind === 'hound'
   const cone = torp ? MISSILE.lockCone * 1.4 : MISSILE.lockCone
   // A bomber's lock is long (Wing Commander's was twelve seconds): the window to catch it.
-  const time = calTorp ? MISSILE.calzoneTorpLock : torp ? MISSILE.houndLock : MISSILE.lockTime
+  const time = calTorp ? torpLockTime(w, o) : torp ? MISSILE.houndLock : MISSILE.lockTime
   const range = calTorp ? MISSILE.calzoneTorpRange : torp ? 3200 : LOCK_RANGE
   const before = s.lock
   if (d < range && angleBetween(F, D) < cone) {
@@ -95,12 +116,13 @@ export function dropDecoy(w: World, s: Ship): boolean {
   const d = { pos: maddTo(v3(), s.pos, F, -s.r * 2), vel: scaleTo(v3(), s.vel, 0.25), life: MISSILE.decoyLife, side: s.side }
   w.decoys.push(d)
   const idx = w.decoys.length - 1
+  let pulled = 0
   for (const m of w.missiles) {
     if (m.target !== s.id || m.kind === 'torpedo') continue
     const r = dist(m.pos, s.pos)
-    if (r > 120 && r < 1800 && chance(w.rng, MISSILE.decoyChance)) m.target = DECOY + idx
+    if (r > 120 && r < 1800 && chance(w.rng, MISSILE.decoyChance)) { m.target = DECOY + idx; pulled++ }
   }
-  w.events.push({ type: 'decoy', a: s.id })
+  w.events.push({ type: 'decoy', a: s.id, value: pulled })
   return true
 }
 

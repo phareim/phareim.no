@@ -4,12 +4,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createWorld, step, makeInput, calzone, autoGoal, destroyCalzone, LAUNCH_TICKS, AUTO_TICKS, LAND_TICKS } from '../themes/voyagers2/engine/world.ts'
-import { FIRST_SHIFT } from '../themes/voyagers2/engine/missions.ts'
-import { SHIPS, MISSILE, SPACE } from '../themes/voyagers2/engine/balance.ts'
+import { FIRST_SHIFT, CONVOY, TAKEOUT, HANS_SHOT, DARE } from '../themes/voyagers2/engine/missions.ts'
+import { SHIPS, MISSILE, SPACE, STREAK, BOSS } from '../themes/voyagers2/engine/balance.ts'
 import { fly, steerTo, makeControls } from '../themes/voyagers2/engine/flight.ts'
-import { spawnShip, hurt, live } from '../themes/voyagers2/engine/ships.ts'
+import { spawnShip, hurt, live, kill, wholeness } from '../themes/voyagers2/engine/ships.ts'
 import { fireGuns, stepShots } from '../themes/voyagers2/engine/guns.ts'
-import { launchMissile, stepMissiles, stepLock, dropDecoy } from '../themes/voyagers2/engine/missiles.ts'
+import { launchMissile, stepMissiles, stepLock, dropDecoy, torpLockTime } from '../themes/voyagers2/engine/missiles.ts'
 import { SWAP_TICKS, swapSeats } from '../themes/voyagers2/engine/seats.ts'
 import { createBot, botInput } from '../themes/voyagers2/engine/bot.ts'
 import { v3, q4, qLookTo, forwardTo, angleBetween, normTo, subTo, dist } from '../themes/voyagers2/engine/math.ts'
@@ -252,4 +252,174 @@ test('landing ends the sortie as won', () => {
   assert.ok(landed)
   assert.equal(w.mission.why, 'landed')
   void LAND_TICKS
+})
+
+test('streak chains multiply score, charge Oven Overdrive, and Overdrive fires superheated twin bolts', () => {
+  const w = empty(12)
+  const me = calzone(w)
+  const ahead = forwardTo(v3(), me.q)
+  me.shieldF = 40
+  me.fuel = 0.2
+  // Four kills in sequence build a 4x streak and fill Overdrive to 1.0.
+  for (let i = 0; i < 4; i++) {
+    const r = spawnShip(w, 'rat', 'them', v3(me.pos.x + ahead.x * 400, me.pos.y + ahead.y * 400, me.pos.z + ahead.z * 400), me.q, { ai: 'idle' })
+    r.shieldF = r.shieldB = r.armour.f = r.armour.b = r.armour.l = r.armour.r = 0
+    r.core = 1
+    // Fire straight into the weak rat
+    step(w, { ...idle, fire: true })
+    run(w, 25)
+  }
+  assert.ok(w.streak >= 4, `streak ${w.streak}`)
+  assert.ok(w.maxStreak >= 4)
+  assert.ok(w.overdrive >= 1, `overdrive ${w.overdrive}`)
+  assert.ok(w.score >= 100 + 200 + 300 + 400, `multiplied score ${w.score}`)
+  // Trigger Overdrive: consumes charge, surges shields & fuel, fires twin overdrive bolts!
+  const shBefore = me.shieldF
+  const fuelBefore = me.fuel
+  step(w, { ...idle, overdrive: true, fire: true })
+  assert.equal(w.overdrive, 0)
+  assert.ok(w.overdriveTicks > 0)
+  assert.ok(me.shieldF > shBefore, 'Overdrive surges shields')
+  assert.ok(me.fuel > fuelBefore, 'Overdrive boosts fuel')
+  const ovrShots = w.shots.filter(s => s.from === me.id && s.overdrive)
+  assert.equal(ovrShots.length, 2, 'Overdrive fires both nose guns simultaneously')
+  // Streak decays after the window elapses with no kills.
+  run(w, Math.round(STREAK.window * 60) + 10)
+  assert.equal(w.streak, 0)
+})
+
+test('shooting down an enemy torpedo awards a Torp Save and charges Overdrive; back seat drops manual decoys', () => {
+  const w = empty(14)
+  const me = calzone(w)
+  const ahead = forwardTo(v3(), me.q)
+  const h = spawnShip(w, 'hound', 'them', v3(me.pos.x + ahead.x * 500, me.pos.y + ahead.y * 500, me.pos.z + ahead.z * 500), qLookTo(q4(), v3(-ahead.x, -ahead.y, -ahead.z)), { ai: 'idle' })
+  h.target = w.carrier
+  h.lock = 1
+  const m = launchMissile(w, h)
+  assert.equal(m.kind, 'torpedo')
+  m.hp = 4
+  m.pos = v3(me.pos.x + ahead.x * 80, me.pos.y + ahead.y * 80, me.pos.z + ahead.z * 80)
+  m.vel = v3(0, 0, 0)
+  me.speed = 0
+  let saved = false
+  for (let i = 0; i < 30; i++) {
+    step(w, { ...idle, fire: true })
+    if (w.torpSaves > 0) { saved = true; break }
+  }
+  assert.ok(saved, 'torpedo shot down')
+  assert.ok(w.overdrive >= STREAK.torpSaveCharge)
+  // Back seat manual decoy on missile press.
+  step(w, { ...idle, swap: true })
+  run(w, SWAP_TICKS)
+  const decBefore = me.decoys
+  step(w, { ...idle, missile: true })
+  assert.equal(me.decoys, decBefore - 1, 'back seat drops manual decoy')
+})
+
+test('Hot Seat swap kill bonus and Snap-Slide pivot turn boost', () => {
+  const w = empty(15)
+  const me = calzone(w)
+  // Snap-Slide: holding brake while pitching hard activates slideTicks and turns faster.
+  me.speed = SHIPS.calzone.cruise
+  step(w, { ...idle, brake: true, pitch: 1 })
+  assert.ok(w.slideTicks > 0, 'Snap-Slide triggered on brake + hard turn')
+  // Swap seats starts Hot Seat bonus window.
+  step(w, { ...idle, swap: true })
+  assert.ok(w.swapBonusTicks > SWAP_TICKS)
+  run(w, SWAP_TICKS)
+  assert.ok(w.swapBonusTicks > 0)
+})
+
+test('multi-phase boss Prince Parmesan cycles charge -> barrage -> exposed weak spot (1.5x damage)', () => {
+  const w = createWorld({ seed: 16, mission: DARE, pilot: 'rex' })
+  w.mission.stage = 'fly'
+  const me = calzone(w)
+  const ahead = forwardTo(v3(), me.q)
+  const p = spawnShip(w, 'parmesan', 'them', v3(me.pos.x + ahead.x * 600, me.pos.y + ahead.y * 600, me.pos.z + ahead.z * 600), qLookTo(q4(), v3(-ahead.x, -ahead.y, -ahead.z)), { ai: 'attack', skill: 0.85, pilot: 'parmesan', role: 'ace' })
+  p.target = me.id
+  assert.equal(p.bossPhase, 1)
+  // Drop Parmesan below Phase 2 hull threshold.
+  p.shieldF = p.shieldB = 0
+  hurt(w, p, 220, me.pos, me.id)
+  assert.ok(wholeness(p) <= BOSS.parmesanPhase2)
+  let sawPhase2 = false, sawBarrage = false, sawExposed = false
+  for (let i = 0; i < BOSS.chargeTicks + BOSS.barrageTicks + 20; i++) {
+    step(w, idle)
+    if (w.events.some(e => e.type === 'bossPhase' && e.a === p.id && e.value === 2)) sawPhase2 = true
+    if (p.bossState === 'barrage') sawBarrage = true
+    if (p.bossState === 'exposed') { sawExposed = true; break }
+  }
+  assert.ok(sawPhase2, 'Phase 2 event fired')
+  assert.ok(sawBarrage, 'entered barrage state')
+  assert.ok(sawExposed, 'entered exposed cooling weak spot')
+  // Exposed weak spot deals 1.5x damage and pierces shields!
+  p.shieldF = p.shieldB = 100
+  const hullBefore = p.armour.f + p.armour.b + p.armour.l + p.armour.r + p.core
+  hurt(w, p, 20, me.pos, me.id)
+  assert.equal(p.shieldF, 100, 'weak spot hit pierces front shield')
+  assert.equal(p.shieldB, 100, 'weak spot hit pierces back shield')
+  const hullAfter = p.armour.f + p.armour.b + p.armour.l + p.armour.r + p.core
+  assert.equal(hullBefore - hullAfter, Math.round(20 * BOSS.exposedMult), 'weak spot amplifies damage 1.5x')
+})
+
+test('stripping turrets on OUTLET 451 speeds torpedo lock and exposes its cooling core to guns', () => {
+  const w = createWorld({ seed: 17, mission: TAKEOUT, pilot: 'nova' })
+  w.mission.stage = 'fly'
+  const me = calzone(w)
+  const out = spawnShip(w, 'outlet', 'them', v3(0, 0, -1500), q4(), { name: 'OUTLET 451', role: 'kill' })
+  const baseLock = torpLockTime(w, out)
+  assert.ok(Math.abs(baseLock - MISSILE.calzoneTorpLock) < 0.05)
+  // Destroy all its mounted turrets.
+  for (const t of w.ships.filter(s => s.parent === out.id)) kill(w, t, me.id)
+  step(w, idle)
+  assert.equal(out.bossState, 'exposed', 'stripping all turrets exposes the capital cooling core')
+  const fastLock = torpLockTime(w, out)
+  assert.ok(fastLock < baseLock - 1.5, `lock sped up from ${baseLock}s to ${fastLock}s`)
+})
+
+test('systems damage cracks on core hits, blocks autopilot while tape deck is jammed, and auto-repairs', () => {
+  const w = createWorld({ seed: 18, mission: TAKEOUT, pilot: 'rex' })
+  w.ships = w.ships.filter(s => s.id === w.player || s.id === w.carrier)
+  w.mission.stage = 'fly'
+  const me = calzone(w)
+  me.shieldF = me.shieldB = me.armour.f = 0
+  // Crack the tape deck and verify autopilot is briefly held until repaired.
+  w.systems.deck = 40
+  assert.equal(autoGoal(w), 'none', 'jammed tape deck holds autopilot')
+  let fixed = false
+  for (let i = 0; i < 60; i++) {
+    step(w, idle)
+    if (w.events.some(e => e.type === 'sysFix' && e.system === 'deck')) fixed = true
+  }
+  assert.ok(fixed, 'partner fixes jammed tape deck')
+  assert.equal(w.systems.deck, 0)
+  assert.equal(autoGoal(w), 'nav', 'autopilot returns once fixed')
+})
+
+test('Sugar Crash on HANS SHOT FIRST flips pitch on tremor and awards Iron Stomach after Nav 1', () => {
+  const w = createWorld({ seed: 19, mission: HANS_SHOT, pilot: 'rex', sugarCrash: true })
+  w.ships = w.ships.filter(s => s.id === w.player || s.id === w.carrier)
+  w.mission.stage = 'fly'
+  assert.equal(w.sugarCrash, true)
+  w.sugarTicks = 10
+  step(w, { ...idle, pitch: 1 })
+  assert.equal(w.ctl.pitch, -1, 'Spice Twitch flips pitch while active')
+  w.mission.navs[1].met = true
+  const scoreBefore = w.score
+  step(w, idle)
+  assert.equal(w.sugarCleared, true)
+  assert.equal(w.score, scoreBefore + STREAK.ironStomachBonus)
+})
+
+test('dynamic wingman orders answer in the active wingman voice and TAUNT rattles targets', () => {
+  const w = createWorld({ seed: 20, mission: CONVOY, pilot: 'rex' })
+  w.mission.stage = 'fly'
+  const me = calzone(w)
+  const rat = spawnShip(w, 'rat', 'them', v3(0, 0, -600), q4(), { ai: 'attack' })
+  me.target = rat.id
+  step(w, { ...idle, order: 'attack' })
+  assert.ok(w.events.some(e => e.type === 'cue' && e.cue === 'order-attack-marge'), 'Big Marge answers on CONVOY')
+  step(w, { ...idle, order: 'taunt' })
+  assert.ok(rat.rattled > 0, 'TAUNT rattles targeted enemy')
+  assert.equal(rat.target, me.id)
 })

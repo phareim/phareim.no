@@ -5,7 +5,7 @@
  * fighter's length in a tick). Big ships are hit as ellipsoids, small ones as
  * spheres. DESIGN.md, "Guns".
  */
-import { GUN, SHIPS, TURRET } from './balance.ts'
+import { GUN, SHIPS, STREAK, TURRET } from './balance.ts'
 import {
   addTo, angleBetween, clamp, copyTo, dot, forwardTo, leadTo, maddTo, normTo, rightTo, rotateTo, scaleTo, subTo,
   unrotateTo, v3,
@@ -30,12 +30,17 @@ const DIR = v3()
 const AIM = v3()
 const MUZ = v3()
 
-export function spawnShot(w: World, kind: ShotKind, s: Ship, seat: Seat | '', from: V3, dir: V3, speed: number, life: number, dmg: number): Shot {
+export function spawnShot(
+  w: World, kind: ShotKind, s: Ship, seat: Seat | '', from: V3, dir: V3, speed: number, life: number, dmg: number,
+  extra?: { overdrive?: boolean; heavy?: boolean },
+): Shot {
   const shot: Shot = {
     kind, side: s.side, from: s.id, seat,
     pos: copyTo(v3(), from), prev: copyTo(v3(), from),
     vel: maddTo(v3(), scaleTo(v3(), s.vel, GUN.inherit), dir, speed),
     dmg, life,
+    overdrive: extra?.overdrive,
+    heavy: extra?.heavy,
   }
   w.shots.push(shot)
   return shot
@@ -44,24 +49,55 @@ export function spawnShot(w: World, kind: ShotKind, s: Ship, seat: Seat | '', fr
 /**
  * Fire the forward guns if they are ready. `assist`: a direction (unit) the
  * bolts may bend towards when it is within `cone` of the nose (the lead pip
- * of the target), or null.
+ * of the target), or null. During Oven Overdrive both barrels fire together
+ * with superheated bolts.
  */
-export function fireGuns(w: World, s: Ship, seat: Seat | '', assist: V3 | null, cone: number): boolean {
+export function fireGuns(w: World, s: Ship, seat: Seat | '', assist: V3 | null, cone: number, overdrive = false): boolean {
   const k = SHIPS[s.kind]
   if (s.gunCool > 0 || k.gunRate <= 0) return false
-  if (s.energy < k.gunCost) return false
-  s.energy -= k.gunCost
-  s.gunCool = 1 / k.gunRate
+  const cost = overdrive ? k.gunCost * 0.65 : k.gunCost
+  if (s.energy < cost) return false
+  s.energy -= cost
+  s.gunCool = 1 / (overdrive ? k.gunRate * 1.15 : k.gunRate)
   forwardTo(FWD, s.q)
   copyTo(DIR, FWD)
   if (assist && angleBetween(FWD, assist) < cone) copyTo(DIR, assist)
   rightTo(RIGHT, s.q)
+  if (overdrive) {
+    const dmg = Math.round(k.gunDmg * STREAK.overdriveDmgMult)
+    for (const side of [-1, 1]) {
+      maddTo(MUZ, s.pos, RIGHT, k.gunSpread * side)
+      maddTo(MUZ, MUZ, FWD, s.r * 0.6)
+      spawnShot(w, 'tube', s, seat, MUZ, DIR, GUN.speed * 1.1, GUN.life, dmg, { overdrive: true })
+    }
+    w.events.push({ type: 'shot', a: s.id, seat: seat || undefined, kind: 'tube' })
+    return true
+  }
   maddTo(MUZ, s.pos, RIGHT, k.gunSpread * s.gunSide)
   maddTo(MUZ, MUZ, FWD, s.r * 0.6)
   s.gunSide = -s.gunSide
   spawnShot(w, 'tube', s, seat, MUZ, DIR, GUN.speed, GUN.life, k.gunDmg)
   w.events.push({ type: 'shot', a: s.id, seat: seat || undefined, kind: 'tube' })
   return true
+}
+
+const SPREAD_DIR = v3()
+
+/** Fire a telegraphed fan spread of heavy bolts (Prince Parmesan's Royal Grater Slash / capital flak). */
+export function fireSpread(w: World, s: Ship, dir: V3, count: number, spreadAngle: number, dmg: number, speed = GUN.speed * 0.85): void {
+  rightTo(RIGHT, s.q)
+  const mid = (count - 1) / 2
+  for (let i = 0; i < count; i++) {
+    const off = (i - mid) * spreadAngle
+    const c = Math.cos(off), sn = Math.sin(off)
+    SPREAD_DIR.x = dir.x * c + RIGHT.x * sn
+    SPREAD_DIR.y = dir.y * c + RIGHT.y * sn
+    SPREAD_DIR.z = dir.z * c + RIGHT.z * sn
+    normTo(SPREAD_DIR, SPREAD_DIR)
+    maddTo(MUZ, s.pos, SPREAD_DIR, s.r * 0.8)
+    spawnShot(w, 'flak', s, '', MUZ, SPREAD_DIR, speed, GUN.life * 1.15, dmg, { heavy: true })
+  }
+  w.events.push({ type: 'shot', a: s.id, kind: 'flak' })
 }
 
 /** Where a turret sits and points in the world now. */
@@ -119,7 +155,7 @@ export function slewTurret(s: Ship, t: Turret, worldDir: V3, dt: number): number
 }
 
 /** Fire one turret along its aim, with `spread` radians of scatter. */
-export function fireTurret(w: World, s: Ship, t: Turret, seat: Seat | '', spread: number, dmg = TURRET.dmg, twin = false, rate = TURRET.rate): boolean {
+export function fireTurret(w: World, s: Ship, t: Turret, seat: Seat | '', spread: number, dmg = TURRET.dmg, twin = false, rate = TURRET.rate, overdrive = false): boolean {
   if (t.cool > 0 || t.hp <= 0) return false
   t.cool = 1 / rate
   turretWorld(s, t, TAT, TAIM)
@@ -129,14 +165,15 @@ export function fireTurret(w: World, s: Ship, t: Turret, seat: Seat | '', spread
     TAIM.z += (rand(w.rng) - 0.5) * 2 * spread
     normTo(TAIM, TAIM)
   }
+  const extra = overdrive ? { overdrive: true } : undefined
   if (twin) {
     // Two barrels side by side, fired together (the Calzone's bubble).
     rightTo(MUZ, s.q)
     TAT.x -= MUZ.x * 0.6; TAT.y -= MUZ.y * 0.6; TAT.z -= MUZ.z * 0.6
-    spawnShot(w, 'turret', s, seat, TAT, TAIM, GUN.turretSpeed, GUN.turretLife, dmg)
+    spawnShot(w, 'turret', s, seat, TAT, TAIM, GUN.turretSpeed, GUN.turretLife, dmg, extra)
     TAT.x += MUZ.x * 1.2; TAT.y += MUZ.y * 1.2; TAT.z += MUZ.z * 1.2
   }
-  spawnShot(w, 'turret', s, seat, TAT, TAIM, GUN.turretSpeed, GUN.turretLife, dmg)
+  spawnShot(w, 'turret', s, seat, TAT, TAIM, GUN.turretSpeed, GUN.turretLife, dmg, extra)
   w.events.push({ type: 'shot', a: s.id, seat: seat || undefined, kind: 'turret' })
   return true
 }
@@ -240,22 +277,27 @@ export function stepShots(w: World, dt: number): void {
     if (!hit) {
       for (const m of w.missiles) {
         if (m.side === b.side || m.kind !== 'torpedo') continue
-        if (segHitsSphere(b.prev, b.pos, m.pos, 5)) {
+        if (segHitsSphere(b.prev, b.pos, m.pos, 6.5)) {
+          const beforeHp = m.hp
           m.hp -= b.dmg
           w.events.push({ type: 'hit', a: -1, b: b.from, seat: b.seat || undefined, kind: 'torpedo', pos: copyTo(v3(), b.pos) })
+          if (beforeHp > 0 && m.hp <= 0) {
+            w.events.push({ type: 'torpShot', a: m.id, b: b.from, seat: b.seat || undefined, pos: copyTo(v3(), m.pos), value: STREAK.torpSaveBonus })
+          }
           b.life = 0
           break
         }
       }
     }
-    if (hit && SHIPS[hit.kind].gunproof) {
-      // Guns do not hurt it: a spark on the shield and nothing more.
+    if (hit && SHIPS[hit.kind].gunproof && !(hit.bossState === 'exposed' && !SHIPS[hit.kind].scenery)) {
+      // Guns do not hurt it unless its cooling core is exposed: a spark on the shield and nothing more.
       w.events.push({ type: 'shieldHit', a: hit.id, b: b.from, pos: copyTo(v3(), b.pos), value: 0, kind: 'deflect' })
     } else if (hit) {
       // The side it lands on is the side it came from: a point back along its path.
       normTo(FROM, b.vel)
       maddTo(FROM, hit.pos, FROM, -200)
-      const res = hurt(w, hit, b.dmg, FROM, b.from, b.pos)
+      const dmg = SHIPS[hit.kind].gunproof ? Math.max(2, Math.round(b.dmg * 0.5)) : b.dmg
+      const res = hurt(w, hit, dmg, FROM, b.from, b.pos)
       // The kill is the last event `hurt` made: say which seat scored it.
       if (res.killed && b.seat) w.events[w.events.length - 1]!.seat = b.seat
       w.events.push({ type: 'hit', a: hit.id, b: b.from, seat: b.seat || undefined, pos: copyTo(v3(), b.pos) })
@@ -273,7 +315,11 @@ export function stepGunCharge(w: World, dt: number): void {
     if (!live(s)) continue
     const k = SHIPS[s.kind]
     s.gunCool = Math.max(0, s.gunCool - dt)
-    s.energy = Math.min(1, s.energy + k.gunRecharge * dt)
-    void k
+    let mult = 1
+    if (s.id === w.player) {
+      if (w.overdriveTicks > 0) mult = 1.55
+      else if (w.systems.valves > 0) mult = 0.68
+    }
+    s.energy = Math.min(1, s.energy + k.gunRecharge * mult * dt)
   }
 }

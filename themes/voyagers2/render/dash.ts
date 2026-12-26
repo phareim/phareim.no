@@ -8,6 +8,7 @@
  */
 import { SHIPS } from '../engine/balance'
 import { forwardTo, rightTo, subTo, unrotateTo, upTo, v3 } from '../engine/math'
+import { turretsLeft } from '../engine/missiles'
 import { condition, live, shipAt } from '../engine/ships'
 import type { Ship } from '../engine/types'
 import { autoGoal, calzone } from '../engine/world'
@@ -179,6 +180,13 @@ function damage(g: G, l: Layout, w: Voyage): void {
   }
   const core = Math.max(0, Math.round(c.core * 100))
   text(g, String(core), r.x + r.w - 4 - String(core).length * 6, r.y + r.h - 9, tone(c.core))
+  // Cracked subsystems (DESIGN.md, "Damage"): short amber/red codes at the bottom-left while being patched.
+  const sysTags: string[] = []
+  if (w.systems.valves > 0) sysTags.push('VLV')
+  if (w.systems.turret > 0) sysTags.push('TUR')
+  if (w.systems.burner > 0) sysTags.push('BRN')
+  if (w.systems.deck > 0) sysTags.push('TAP')
+  if (sysTags.length > 0) text(g, sysTags.slice(0, 2).join(' '), r.x + 3, r.y + r.h - 9, C.orange)
 }
 
 // ---------------------------------------------------------------- the radar
@@ -254,7 +262,15 @@ function rightScreen(g: G, l: Layout, w: Voyage): void {
       const k = condition(t)
       bar(g, 'SH', r.x + 2, r.y + r.h - 22, r.w - 4, (k.sf + k.sb) / 2, C.shield, C.shieldLo)
       bar(g, 'AR', r.x + 2, r.y + r.h - 12, r.w - 4, (k.af + k.ab + k.al + k.ar + k.core) / 5, C.armour, C.armourLo)
-      if (t.ai && r.h > 44) text(g, t.ai.mode.toUpperCase(), r.x + 2, r.y + 20, C.phosphorLo)
+      if (r.h > 44) {
+        if (t.bossState === 'exposed') text(g, 'COOLING!', r.x + 2, r.y + 20, C.gold)
+        else if (t.bossState === 'charge') text(g, 'CHARGING', r.x + 2, r.y + 20, C.red)
+        else if (t.kind === 'hound' && t.lock > 0.2 && t.missiles > 0) text(g, 'TORP LOCK', r.x + 2, r.y + 20, C.red)
+        else if (SHIPS[t.kind].capital) {
+          const tur = turretsLeft(w, t)
+          if (tur.total > 0) text(g, `GUNS ${tur.live}/${tur.total}`, r.x + 2, r.y + 20, tur.live === 0 ? C.green : C.amber)
+        } else if (t.ai) text(g, t.rattled > 0 ? 'RATTLED' : t.ai.mode.toUpperCase(), r.x + 2, r.y + 20, t.rattled > 0 ? C.amber : C.phosphorLo)
+      }
     } else {
       const nav = w.mission.navs[w.mission.nav]
       text(g, 'NAV', r.x + 2, r.y + 2, C.phosphorLo)
@@ -314,7 +330,7 @@ function gauges(g: G, l: Layout, w: Voyage, frameNo: number): void {
     const lit = me ? Math.round(me.energy * segs) : 0
     for (let i = 0; i < segs; i++) {
       const on = i < lit
-      const c = i >= segs - 2 ? (on ? C.red : C.redLo) : i >= segs - 4 ? (on ? C.amber : C.amberLo) : on ? C.green : C.greenLo
+      const c = w.overdriveTicks > 0 ? (on ? C.gold : C.amberLo) : i >= segs - 2 ? (on ? C.red : C.redLo) : i >= segs - 4 ? (on ? C.amber : C.amberLo) : on ? C.green : C.greenLo
       rect(g, c, x0 + i * 4, y0, 3, h)
     }
   }

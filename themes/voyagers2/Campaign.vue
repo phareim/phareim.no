@@ -6,6 +6,7 @@
       :mission="sortie"
       :morale="save.morale"
       :mood="save.mood"
+      :sugar-crash="!!save.flags.sugarCrash"
       @started="onStarted"
       @over="onOver"
     />
@@ -30,6 +31,11 @@
         <h2 class="vg2-over__title" :class="result.result === 'won' ? 'vg2-gold' : 'vg2-red'">{{ result.result === 'won' ? 'SORTIE WON' : 'SORTIE LOST' }}</h2>
         <p class="vg2-line">{{ WHY[result.why] ?? '' }}</p>
         <p class="vg2-line">KILLS {{ result.kills }} · SCORE {{ result.score }}</p>
+        <p v-if="result.maxStreak >= 2 || result.torpSaves > 0 || result.ironStomach" class="vg2-line vg2-gold">
+          <template v-if="result.maxStreak >= 2">BEST STREAK x{{ result.maxStreak }}</template>
+          <template v-if="result.torpSaves > 0">{{ result.maxStreak >= 2 ? ' · ' : '' }}TORP SAVES {{ result.torpSaves }}</template>
+          <template v-if="result.ironStomach">{{ (result.maxStreak >= 2 || result.torpSaves > 0) ? ' · ' : '' }}IRON STOMACH</template>
+        </p>
         <p class="vg2-line vg2-dim">CAMPAIGN {{ save.score }} · SORTIE {{ save.history.length }} OF 8</p>
         <div v-if="debriefSay" class="vg2-talk vg2-talk--panel">
           <span class="vg2-face" :style="{ backgroundImage: `url(${faceOf(debriefSay)})` }" aria-hidden="true" />
@@ -76,7 +82,7 @@ import Hub from './Hub.vue'
 import { ACTS, afterSortie, isEnd, TREE } from './engine/campaign'
 import type { Save, SortieId } from './engine/campaign'
 import { SPEAKERS } from './story/cues'
-import { DEBRIEFS, ENDINGS, speaker } from './story/hub'
+import { DEBRIEFS, debriefBonusLine, ENDINGS, speaker } from './story/hub'
 import type { Say } from './story/hub'
 
 const Game = defineAsyncComponent(() => import('./Game.vue'))
@@ -173,8 +179,14 @@ function onOver(r: SortieReport): void {
     return
   }
   result.value = r
-  store(afterSortie(save.value, r.id as SortieId, r.result, r.score, r.kills))
-  debriefLines.value = DEBRIEFS[r.id as SortieId]?.[r.result] ?? []
+  const nextSave = afterSortie(save.value, r.id as SortieId, r.result, r.score, r.kills)
+  if (r.id === 'hansshot' && nextSave.flags.sugarCrash) {
+    nextSave.flags = { ...nextSave.flags, sugarCrash: false, ...(r.ironStomach ? { ironStomach: true } : {}) }
+  }
+  store(nextSave)
+  const baseLines = DEBRIEFS[r.id as SortieId]?.[r.result] ?? []
+  const extra = debriefBonusLine({ maxStreak: r.maxStreak, torpSaves: r.torpSaves, ironStomach: r.ironStomach, result: r.result })
+  debriefLines.value = extra ? [...baseLines, extra] : baseLines
   debriefLine.value = 0
   phase.value = 'debrief'
   lastTap = performance.now()

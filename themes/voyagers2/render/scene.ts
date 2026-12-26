@@ -20,9 +20,9 @@ import { Shape } from './shapes'
 import { createPost, toonMaterial } from './toon'
 import type { PostPass } from './toon'
 
-const MAX_BOLTS = 600
+const MAX_BOLTS = 900
 const MAX_PUFFS = 400
-const MAX_CHUNKS = 160
+const MAX_CHUNKS = 220
 
 interface Chunk { mesh: THREE.Mesh; vel: THREE.Vector3; spin: THREE.Vector3; life: number }
 interface Puff { pos: THREE.Vector3; life: number }
@@ -32,14 +32,15 @@ export interface SkyPiece { src: string; dir: [number, number, number] }
 
 export interface Scene3D {
   /** Draw the world as the camera sees it into the GL canvas (its size is the view's, in logical pixels). */
-  render(w: Voyage, frame: number): void
+  render(w: Voyage, frame: number, reduced?: boolean): void
   resize(w: number, h: number): void
   /** The camera, for projecting HUD marks. */
   camera: THREE.PerspectiveCamera
   /** Where the camera sits: 'front', 'back' or 'outside'. */
   view: 'front' | 'back' | 'outside'
-  /** Tell the scene a ship was hit or killed (flashes and debris). */
+  /** Tell the scene a ship was hit or killed (flashes and debris), or kick a brief camera shake. */
   hit(id: number): void
+  shake(amount: number): void
   explode(w: Voyage, kind: ShipKind, x: number, y: number, z: number): void
   setSky(pieces: SkyPiece[], act: number): void
   dispose(): void
@@ -106,9 +107,12 @@ export function createScene(renderer: THREE.WebGLRenderer): Scene3D {
   main.add(bolts)
   const colours = {
     ours: [hexRgb(C.boltCore), hexRgb(C.bolt)],
+    overdrive: [hexRgb('#fff6e0'), hexRgb('#ff9a4a')],
     turret: [hexRgb('#ffe0b0'), hexRgb(C.turretBolt)],
-    theirs: [hexRgb(C.enemyBoltCore), hexRgb(C.enemyBolt)],
+    theirs: [hexRgb('#ffe8c8'), hexRgb(C.enemyBolt)],
+    heavy: [hexRgb('#ffd23f'), hexRgb('#ff4f6e')],
   }
+  let shakeMag = 0
 
   // ---- missiles, smoke, decoys
   const missileMeshes: THREE.Mesh[] = []
@@ -213,7 +217,7 @@ export function createScene(renderer: THREE.WebGLRenderer): Scene3D {
   let orbit = 0
   const outsideFrom = new THREE.Vector3()
 
-  function place(w: Voyage, frame: number): void {
+  function place(w: Voyage, frame: number, reduced = false): void {
     const me = calzone(w)
     const stage = w.mission.stage
     const inside = live(me) && (stage === 'fly') && !w.ejected
@@ -243,6 +247,12 @@ export function createScene(renderer: THREE.WebGLRenderer): Scene3D {
         }
         api.view = 'back'
       }
+      if (shakeMag > 0.02 && !reduced) {
+        tmpV.set((seeded(frame, 19) - 0.5) * shakeMag, (seeded(frame, 23) - 0.5) * shakeMag, 0).applyQuaternion(camera.quaternion)
+        camera.position.add(tmpV)
+      }
+      shakeMag *= 0.82
+      if (shakeMag < 0.02) shakeMag = 0
       return
     }
     api.view = 'outside'
@@ -285,7 +295,7 @@ export function createScene(renderer: THREE.WebGLRenderer): Scene3D {
     }
   }
 
-  function syncShips(w: Voyage): void {
+  function syncShips(w: Voyage, frame: number): void {
     const seen = new Set<number>()
     const me = calzone(w)
     for (const s of w.ships) {
@@ -294,10 +304,10 @@ export function createScene(renderer: THREE.WebGLRenderer): Scene3D {
       const m = meshFor(s)
       m.mesh.position.set(s.pos.x, s.pos.y, s.pos.z)
       m.mesh.quaternion.set(s.q.x, s.q.y, s.q.z, s.q.w)
-      // From the front seat the Calzone itself is the dashboard; from the bubble its tail is in view.
       // From either seat the Calzone itself is the cockpit (the dashboard, the bubble's frame): it is not drawn.
       m.mesh.visible = !(me && s.id === me.id && api.view !== 'outside')
-      m.mat.uniforms.uFlash!.value = m.flash > 0 ? 1 : 0
+      const bossBlink = (s.bossState === 'charge' && (frame >> 2) % 2 === 0) || (s.bossState === 'exposed' && (frame >> 3) % 2 === 0)
+      m.mat.uniforms.uFlash!.value = m.flash > 0 || bossBlink ? 1 : 0
       if (m.flash > 0) m.flash--
     }
     for (const [id, m] of meshes) {
@@ -313,16 +323,23 @@ export function createScene(renderer: THREE.WebGLRenderer): Scene3D {
     for (const b of w.shots) {
       if (n >= MAX_BOLTS) break
       const sp = Math.hypot(b.vel.x, b.vel.y, b.vel.z) || 1
-      const len = b.kind === 'turret' ? 14 : 22
-      const o = n * 6
-      boltPos[o] = b.pos.x; boltPos[o + 1] = b.pos.y; boltPos[o + 2] = b.pos.z
-      boltPos[o + 3] = b.pos.x - b.vel.x / sp * len
-      boltPos[o + 4] = b.pos.y - b.vel.y / sp * len
-      boltPos[o + 5] = b.pos.z - b.vel.z / sp * len
-      const c = b.side === 'them' ? colours.theirs : b.kind === 'turret' ? colours.turret : colours.ours
-      boltCol.set(c[0]!, o)
-      boltCol.set(c[1]!, o + 3)
-      n++
+      const len = b.overdrive ? 28 : b.heavy ? 26 : b.side === 'them' ? 24 : b.kind === 'turret' ? 16 : 22
+      const c = b.heavy ? colours.heavy : b.overdrive ? colours.overdrive : b.side === 'them' ? colours.theirs : b.kind === 'turret' ? colours.turret : colours.ours
+      const vx = b.vel.x / sp, vy = b.vel.y / sp, vz = b.vel.z / sp
+      const putSeg = (ox: number, oy: number): void => {
+        if (n >= MAX_BOLTS) return
+        const o = n * 6
+        boltPos[o] = b.pos.x + ox; boltPos[o + 1] = b.pos.y + oy; boltPos[o + 2] = b.pos.z
+        boltPos[o + 3] = b.pos.x + ox - vx * len
+        boltPos[o + 4] = b.pos.y + oy - vy * len
+        boltPos[o + 5] = b.pos.z - vz * len
+        boltCol.set(c[0]!, o)
+        boltCol.set(c[1]!, o + 3)
+        n++
+      }
+      putSeg(0, 0)
+      // Overdrive and heavy boss/flak bolts render as crisp twin-offset streaks for instant readability.
+      if (b.overdrive || b.heavy) putSeg(0.55, 0.35)
     }
     boltGeo.setDrawRange(0, n * 2)
     ;(boltGeo.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true
@@ -389,9 +406,9 @@ export function createScene(renderer: THREE.WebGLRenderer): Scene3D {
   const api: Scene3D = {
     camera,
     view: 'front',
-    render(w, frame) {
-      place(w, frame)
-      syncShips(w)
+    render(w, frame, reduced = false) {
+      place(w, frame, reduced)
+      syncShips(w, frame)
       syncBolts(w)
       syncMissiles(w, frame)
       stepChunks()
@@ -426,6 +443,9 @@ export function createScene(renderer: THREE.WebGLRenderer): Scene3D {
     hit(id) {
       const m = meshes.get(id)
       if (m) m.flash = 4
+    },
+    shake(amount) {
+      shakeMag = Math.min(2.8, Math.max(shakeMag, amount))
     },
     explode(_w, kind, x, y, z) {
       const big = SHIPS[kind].capital === true
