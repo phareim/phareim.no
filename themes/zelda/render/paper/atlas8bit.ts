@@ -198,7 +198,7 @@ const isWallChar = (t: TileChar) => t === '#' || t === '%' || t === '^'
 const isDoorChar = (t: TileChar) => t === 'L' || t === 'K' || t === 'X'
 
 /** Flat-ground object tiles that belong on `groundCanvas` rather than as upright cutouts. */
-const FLAT_OBJECT_TILES = new Set<TileChar>([';', ':', '=', 'x', '_', '{', '>'])
+const FLAT_OBJECT_TILES = new Set<TileChar>([';', ':', '=', 'x', '_', '{', '>', 'f'])
 
 /** Tile-layer objects that stand upright as die-cut 8-bit paper cards. */
 const STANDING_TILES = new Set<TileChar>([
@@ -722,6 +722,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   let prevLiveArchRects: PxRect[] = []
   let prevDecalDirtyRects: PxRect[] = []
   let lastFlatLiveKey = ''
+  /** Something of `drawFloorMarks` is on the ground picture, to be taken off when its cause has gone. */
+  let marksShown = false
   let lastLiveArchKey = ''
   const scratchLights: Light[] = []
   const currLiveArchRects: PxRect[] = []
@@ -1253,6 +1255,9 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     const rowsUsed = Math.ceil(slotCount / colsPerRow)
     cutH = Math.min(1024, nextPow2(Math.max(CUTOUT_CELL_H, rowsUsed * CUTOUT_CELL_H)))
     if (cutoutCanvas.width !== cutW || cutoutCanvas.height !== cutH) {
+      // (The GPU keeps a texture at the size it was first sent with: given back, it is made anew at this one.)
+      cutoutTexture.dispose()
+      cutoutEmissiveTexture.dispose()
       cutoutCanvas.width = cutW
       cutoutCanvas.height = cutH
       cutoutEmissiveCanvas.width = cutW
@@ -1413,13 +1418,19 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     }
 
     // 2. Scan visible viewport for any flat live tiles or live arch tiles (`M`/`X`).
+    const map = state.map
     let hasFlatLive = false
+    /** Which of the floor's own live tiles are in view, and what stands on them. */
+    let inView = 0
     visibleLiveArchCoords.length = 0
     for (let ty = y0; ty <= y1; ty++) {
       const rowOff = ty * cols
       for (let tx = x0; tx <= x1; tx++) {
         const idx = rowOff + tx
-        if (flatLiveMask[idx]) hasFlatLive = true
+        if (flatLiveMask[idx]) {
+          hasFlatLive = true
+          inView = (Math.imul(inView, 31) + idx * 8 + (map.phys?.weight[idx] ?? 0)) | 0
+        }
         if (liveArchMask[idx]) visibleLiveArchCoords.push(tx, ty)
       }
     }
@@ -1428,9 +1439,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     const floorMarksActive = mayHaveActiveFloorMarks(state, x0, y0, x1, y1)
     let flatLiveChanged = false
     if (hasFlatLive) {
-      const m = state.map
-      const tm = reduced ? 0 : time
-      const fk = `${m.plates.length}:${m.spellTiles.length}:${look === 'lab' ? Math.floor(tm * 4) : 0}:${m.phys ? Math.floor(tm * 4) : 0}`
+      const fk = `${inView}:${map.plates}:${map.spellTiles}:${state.flagsVersion ?? 0}:${!reduced && (look === 'lab' || map.phys) ? Math.floor(time * 4) : 0}`
       if (fk !== lastFlatLiveKey) {
         lastFlatLiveKey = fk
         flatLiveChanged = true
@@ -1440,7 +1449,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       flatLiveChanged = true
     }
 
-    if (floorMarksActive || flatLiveChanged || (prevGroundDirtyRect !== null && !hasFlatLive)) {
+    if (floorMarksActive || marksShown || flatLiveChanged || (prevGroundDirtyRect !== null && !hasFlatLive)) {
+      marksShown = floorMarksActive
       const oldRect = prevGroundDirtyRect
       if (oldRect) {
         groundCtx.drawImage(groundStaticCanvas, oldRect.x, oldRect.y, oldRect.w, oldRect.h, oldRect.x, oldRect.y, oldRect.w, oldRect.h)
@@ -1468,8 +1478,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
             }
           }
           groundCtx.clip()
-          groundCtx.translate(cx, cy)
-          drawLiveTiles(groundCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night)
+          groundCtx.translate(rx, ry)
+          drawLiveTiles(groundCtx, world, state, rx, ry, rw, rh, time, lights, reduced, night)
         } else {
           drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night)
         }
@@ -1524,9 +1534,9 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
           currLiveArchRects.push({ x: px, y: py, w: T, h: T })
         }
         archCtx.clip()
-        archCtx.translate(cx, cy)
+        archCtx.translate(x0 * T, y0 * T)
         scratchLights.length = 0
-        drawLiveTiles(archCtx, world, state, cx, cy, vw, vh, time, scratchLights, reduced, night)
+        drawLiveTiles(archCtx, world, state, x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T, time, scratchLights, reduced, night)
         archCtx.restore()
 
         for (let i = 0; i < visibleLiveArchCoords.length; i += 2) {
@@ -1734,6 +1744,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       if (fresh) {
         watchInk(groundStaticCanvas)
         uploadSubRect(renderer, groundCanvas, groundTexture, fresh.x, fresh.y, fresh.w, fresh.h)
+        lastFlatLiveKey = ''
       }
 
       // Rebuild changed tile neighborhoods if map mutated (cut bushes, opened doors, pushed blocks, drained sluice).
@@ -1756,7 +1767,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
 
       // Quantize live tile + decal + floor-mark checks to the stop-motion pose clock (e.g. 12 fps).
       const fps = Math.max(4, Math.min(24, poses || 12))
-      const beat = reduced ? 0 : Math.floor(time * fps)
+      const beat = Math.floor(time * fps)
       const camKey = `${Math.floor(cx / 64)},${Math.floor(cy / 64)}`
       const needBeat = geometryDirty || beat !== lastBeat || camKey !== lastCamKey
 

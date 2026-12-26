@@ -75,7 +75,8 @@ export const UNDERSTORY: Look = {
         return true
       }
       if (t === 'f') {
-        // Marked out for the knife: crop marks at the corners, a cross in the middle.
+        // Marked out for the knife: crop marks at the corners, a cross in the middle. (Not between the desks at the foot of the page, which would hide half of each.)
+        if (roomAt(tx, ty) === 9) return true
         for (const [x, y] of [[1, 1], [14, 1], [1, 14], [14, 14]] as const) { r(glow, x < 8 ? 1 : 11, y, 4, 1); r(glow, x, y < 8 ? 1 : 11, 1, 4) }
         g.globalAlpha = 0.5
         r(spark, 7, 5, 1, 5)
