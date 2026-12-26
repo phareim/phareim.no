@@ -693,9 +693,11 @@ function sever(g: Game) {
     g.combo = Math.min(MAX_COMBO, g.combo + boost)
     g.comboTimer = COMBO_WINDOW
     if (g.combo > g.maxCombo) g.maxCombo = g.combo
-    if (g.combo !== prevCombo && (g.combo === 3 || g.combo === 5 || g.combo === MAX_COMBO)) {
-      g.events.push({ t: 'combo', combo: g.combo })
-    }
+    const hitMilestone =
+      (prevCombo < 3 && g.combo >= 3) ||
+      (prevCombo < 5 && g.combo >= 5) ||
+      (prevCombo < MAX_COMBO && g.combo >= MAX_COMBO)
+    if (hitMilestone) g.events.push({ t: 'combo', combo: g.combo })
   }
   // Severing an artery sends a calming cardiac shock back toward the heart.
   if (arteriesCut > 0) {
@@ -795,9 +797,11 @@ function splitBossHeart(g: Game, h: Heart) {
     if (x >= 0 && y >= 0 && x < g.cols && y < g.body) setCell(g, x, y, FLESH)
   }
   const cx = h.x
-  const spread = Math.max(2, Math.min(4, Math.floor((g.cols - 6) / 3)))
-  const leftX = Math.max(2, Math.min(g.cols - 7, cx - spread))
-  const rightX = Math.min(g.cols - 3, Math.max(leftX + 4, cx + spread))
+  const minSep = g.cols >= 14 ? 6 : 4
+  const spread = Math.max(Math.ceil(minSep / 2), Math.min(4, Math.floor((g.cols - 6) / 3)))
+  let leftX = Math.max(2, Math.min(g.cols - 3 - minSep, cx - spread))
+  const rightX = Math.min(g.cols - 3, Math.max(leftX + minSep, cx + spread))
+  if (rightX - leftX < minSep) leftX = Math.max(2, rightX - minSep)
   h.x = leftX
   h.hp = splitHp
   h.maxHp = splitHp
@@ -1137,7 +1141,10 @@ function moveHearts(g: Game, sp: Species) {
     else if (g.rng() < 0.25) h.dir = -h.dir
     let nx = h.x + h.dir
     if (nx < 2 || nx > g.cols - 3) { h.dir = -h.dir; nx = h.x + h.dir }
-    if (g.hearts.some(o => o !== h && o.alive && Math.abs(o.x - nx) < 6)) { h.dir = -h.dir; continue }
+    if (g.hearts.some(o => o !== h && o.alive && Math.abs(o.x - nx) < 6 && Math.abs(o.x - nx) <= Math.abs(o.x - h.x))) {
+      h.dir = -h.dir
+      continue
+    }
     // The column it leaves turns to flesh; the one it enters becomes heart.
     const leave = h.x - h.dir
     for (let dy = -1; dy <= 1; dy++) setCell(g, leave, h.y + dy, FLESH)

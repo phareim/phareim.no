@@ -107,7 +107,7 @@ buses, and mute). The radio is parked for the run and resumed at game over.
   key speed scale with the field's width (`cols / 32`).
 - Score id `invasive` in the Hall of Fame (never submits 0).
 
-**Tests.** `npm run test:invasive` (30 tests): organism wholeness and
+**Tests.** `npm run test:invasive` (31 tests): organism wholeness and
 non-stalling, surgical cutting & ceiling integrity, bark, arteries (gold,
 cardiac calm, capped lance extension), chitin (3-HP vs flanking amputation,
 CORAL heart shields), synapse bio-electric arcs and safety invariants, regen

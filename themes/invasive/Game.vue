@@ -883,7 +883,7 @@ function drawCannon(g: CanvasRenderingContext2D, st: PixelStage, gm: Game) {
   if (snared) {
     g.fillStyle = CRIMSON
     for (let i = 0; i < 4; i++) g.fillRect(x + ((i * 3 + (frameN >> 2)) % 11), y + 1 + (i % 3) * 2, 2, 1)
-  } else if (almostLance && (frameN & 3) === 0) {
+  } else if (!paused.value && almostLance && (frameN & 3) === 0) {
     burst(x + 5, y, GOLD, 1, 22)
   }
   // Subtle thumb-rail indicator in the touch pad strip below the street.
@@ -985,7 +985,7 @@ function drawGlowing(g: CanvasRenderingContext2D, st: PixelStage, gm: Game, look
     // Impact flare at beam tip.
     g.fillStyle = WHITE
     g.fillRect(x - 1, top - 1, CELL + 2, 2)
-    if (frameN & 1) burst(x + 2, top, GOLD, 2, 55)
+    if (!paused.value && (frameN & 1)) burst(x + 2, top, GOLD, 2, 55)
   }
 
   // Synapse bio-electric arcs.
@@ -1111,7 +1111,7 @@ function draw() {
   const st = stage
   const gm = game
   if (!st || !gm || !backdrop) return
-  frameN++
+  if (!paused.value) frameN++
   const look = lookFor(gm.layer)
   const g = st.begin()
   g.drawImage(backdrop, 0, 0)

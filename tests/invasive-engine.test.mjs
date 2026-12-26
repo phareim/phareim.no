@@ -561,6 +561,18 @@ describe('Invasive: specialized anatomy & combos', () => {
     // Letting COMBO_WINDOW pass resets combo cleanly to 0.
     step(g, COMBO_WINDOW + 0.5)
     assert.equal(g.combo, 0)
+
+    // Jumping over a combo milestone (2 -> 4 on a 30+ cell cut) still emits the milestone event!
+    const g2 = still()
+    g2.combo = 2
+    g2.comboTimer = COMBO_WINDOW
+    put(g2, 10, g2.body, STEM)
+    put(g2, 10, g2.body + 1, STEM)
+    put(g2, 11, g2.body + 1, STEM)
+    for (let y = g2.body + 1; y <= g2.body + 31; y++) put(g2, 12, y, STEM)
+    const bigEv = shoot(g2, 11)
+    assert.equal(g2.combo, 4)
+    assert.ok(bigEv.some(e => e.t === 'combo' && e.combo === 4), 'jumping 2 -> 4 should emit combo milestone')
   })
 
   it('CROWN boss heart undergoes mitosis at half HP with an Aorta bridge that heals until severed', () => {
@@ -617,6 +629,43 @@ describe('Invasive: specialized anatomy & combos', () => {
     const down2 = step(g, 4, { move: 0, target: g.hearts[1].x + 0.5, fire: false })
     assert.ok(down2.some(e => e.t === 'heartDown' && e.last))
     assert.equal(g.heartsKilled, 2)
+  })
+
+  it('CROWN edge mitosis split on narrow fields keeps twins separated and prowling without deadlocking', () => {
+    for (const cols of [16, 12]) {
+      const g = createGame({ cols, rows: 30, rng: mulberry32(7) })
+      startRun(g)
+      g.layer = 4
+      g.phase = 'between'
+      g.phaseT = 99
+      stepGame(g, DT, IDLE) // enters layer 5 CROWN
+      while (g.phase !== 'play') stepGame(g, DT, IDLE)
+      g.species = { ...g.species, grow: 0, bud: 0, heal: 0, heartMove: 2 }
+      // Move the single Apex Heart flush to the left edge before mitosis.
+      const h = g.hearts[0]
+      for (let y = 0; y < g.body; y++) for (let x = 0; x < g.cols; x++) g.kind[y * g.cols + x] = FLESH
+      h.x = 2
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        g.kind[(h.y + dy) * g.cols + (h.x + dx)] = HEART
+      }
+      g.lance = 99
+      let split = false
+      for (let t = 0; t < 4 && !split; t += DT) {
+        stepGame(g, DT, { move: 0, target: h.x + 0.5, fire: false })
+        if (g.events.some(e => e.t === 'mutate' && e.split)) split = true
+        g.events.length = 0
+      }
+      assert.ok(split, `cols=${cols}: edge mitosis did not trigger`)
+      assert.equal(g.hearts.length, 2)
+      const [h0, h1] = g.hearts
+      assert.ok(Math.abs(h0.x - h1.x) >= (cols >= 14 ? 6 : 4), `cols=${cols}: twins too close (${h0.x}, ${h1.x})`)
+      // Let several beats pass: at least one twin must actually prowl (no flip-flop deadlock).
+      g.lance = 0
+      g.arteryCalm = 0
+      const startPos = `${h0.x},${h1.x}`
+      step(g, 8)
+      assert.notEqual(`${h0.x},${h1.x}`, startPos, `cols=${cols}: split twins deadlocked at ${startPos}`)
+    }
   })
 
   it('drifts swaying spores within bounds and signals lanceReady near full charge', () => {
