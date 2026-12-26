@@ -1,11 +1,13 @@
 # The frame: a game on another address, inside this page
 
-Seven cabinets and four library stations lead to pages on their own addresses:
+Eight cabinets and four library stations lead to pages on their own addresses:
 Adventure (`adventure.phareim.no`), Pizza Rescue (`fighter.phareim.no`), its
 sequel Solo Rescue (`nova.phareim.no`, since 2026-10-13), Eventyrland
 (`eventyrland.phareim.no`), Supermusene (`maileg.phareim.no`, since
 2026-10-21), Vector Horizon (`space.phareim.no`, since 2026-10-28), Etene
 (`game.phareim.no`, since 2026-11-27, behind auth.phareim.no's sign-in),
+Ultra Møtråid (`metroid.phareim.no`, since 2026-12-26, in the Night Market
+Arcade),
 A Young Lady's Primer (`a-young-ladys-primer.phareim.no`, since 2026-12-06),
 Carmen's Atlas (`a-young-ladys-primer.phareim.no/#carmen`, since 2026-12-06),
 Dyrewow (`dyrewow.phareim.no`, since 2026-12-06),
@@ -77,6 +79,7 @@ of its own reading and the frame's.
 | Solo Rescue (`~/github/nova`, built on Pizza Rescue's engine) | no header: any page may frame it | the same code in its `src/main.ts` | ARCADE on the title and the pause panel |
 | Supermusene (`~/github/maileg`) | no header: any page may frame it | `src/game/arcade.ts`, at boot when the address says `from=phareim` | "Til arkaden" on the title and in the pause menu |
 | Etene (`~/github/game`, 2026-11-27) | no header: any page may frame it | `site/gate.js`, the one script a signed-out visitor gets: hello at boot, the four insets into `--safe-t`/`-r`/`-b`/`-l`, ready once its way back is on screen (the sign-in card or the title) | "Back to the arcade" on the sign-in card, the title and the pause veil |
+| Ultra Møtråid (`~/github/ultra-motraid`, 2026-12-26) | no header: any page may frame it | `src/shared/frame.ts`: `phareim:ready` (with `from=phareim` or framed) / `phareim:hello`, insets into `--safe-top`/`-right`/`-bottom`/`-left` | ARCADE button returning via `phareim:home` when framed |
 | Vector Horizon (`~/github/space`, 2026-10-28) | no header: any page may frame it | `src/main.ts`: `phareim:ready` at boot, the four insets into `--safe-top`/`-bottom`/`-left`/`-right` (left and right since 2026-10-29, for a phone on its side) | ARCADE on the title and the pause panel, through the frame when framed |
 | A Young Lady's Primer & Carmen's Atlas (`~/github/a-young-ladys-primer`, 2026-12-06) | no header on `/` or `#carmen` (`?stage=carmen` keeps its own `studio.phareim.no` header and skips the bridge) | `src/lib/phareimFrame.ts` via `src/main.tsx`: `phareim:hello` at boot, insets into `--safe-top`/`-right`/`-bottom`/`-left` and `data-pwa="standalone"` when `installed`, `phareim:ready` on BookShelf/Carmen/Varde mount (and `phareim:hello` before leaving for auth login) | «Til byen» on the BookShelf, «Byen» top-right in Carmen's Atlas and in Varde's top margin (only when `?from=phareim` or framed) |
 | Dyrewow (`~/github/dyrewow`, 2026-12-06) | no header: any page may frame it | `src/ramme.ts` via `src/main.ts`: `phareim:hello` at boot, insets into `--safe-top`/`-right`/`-bottom`/`-left` (plus a soft top scrim in light mode when `installed` and `top > 0` so white iOS status-bar text stays legible), `phareim:ready` once «Byen» is mounted | «Byen» in the bottom bar `.dw-bar` (only when `?from=phareim` or framed) |

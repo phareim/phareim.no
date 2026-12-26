@@ -15,7 +15,7 @@ type LazyKey = 'rooms' | 'paperwood' | 'understory'
 /** Each lazy module: the maps it decorates, how it is fetched, and how close to a way in the hero must be for it (`NEAR` unless said: the town is all doors, and the game begins at one, so there it is not fetched before he walks). */
 const LAZY: Record<LazyKey, { maps: ReadonlySet<string>; load: () => Promise<ZonePropModule>; near?: number }> = {
   rooms: {
-    maps: new Set(['radio', 'home', 'library', 'vip', 'hut', 'shop', 'cave', 'shrine', 'mossa', 'lab1', 'lab1b', 'deep1', 'deep2']),
+    maps: new Set(['radio', 'home', 'library', 'vip', 'nightarcade', 'hut', 'shop', 'cave', 'shrine', 'mossa', 'lab1', 'lab1b', 'deep1', 'deep2']),
     load: () => import('./rooms').then(m => m.roomsZone),
     near: 4,
   },

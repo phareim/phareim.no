@@ -38,11 +38,11 @@ export const OVERWORLD: MapDef = {
   rows: [
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTƧTTTTTTTTTTTTTTTTTTTTTT####################################',
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTtRtTTTTTTTTTTTTTTTTTTTTT#T:..................:T######II#####',
-    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT:.Ʒ;;:TTTTTTTTTTTTTT.:.TT#..HHHHHHH.....:..:....#####IVVI####',
-    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHHTTTTTTTTTTT..Ɓ,...TTTTTTTTTTTTTT.5.TT#..HHHHHHH.....nn.nn...#####IW.I####',
-    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH....:..TTTT:..4..Œ:.....;;..TTTT...TT#t.HHHMHHH..t,,,,,,,.t.######RR#####',
-    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH.:.ZZZ.TTTT..:.....TTTTT;;;..TTTTRTTT#..HHHBHHH...,..:N.....##T:...,..:T#',
-    'TTHHHHHHHHHtHHHHHHHHHHHtHHHHHHHt.ZZķZZTTTTT:.....TTTTTTT;;..TTTT.TTT#.....E....:.,.........##.Gz.G,.G..#',
+    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT:.Ʒ;;:TTTTTTTTTTTTTT.:.TT#..HHHHHHH....HHHHHHH..#####IVVI####',
+    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHHTTTTTTTTTTT..Ɓ,...TTTTTTTTTTTTTT.5.TT#..HHHHHHH....HHHHHHH..#####IW.I####',
+    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH....:..TTTT:..4..Œ:.....;;..TTTT...TT#t.HHHMHHH.t..HHHMHHH.t######RR#####',
+    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH.:.ZZZ.TTTT..:.....TTTTT;;;..TTTTRTTT#..HHHBHHH....HHHÛHHH..##T:...,..:T#',
+    'TTHHHHHHHHHtHHHHHHHHHHHtHHHHHHHt.ZZķZZTTTTT:.....TTTTTTT;;..TTTT.TTT#.....E....:.N...,.....##.Gz.G,.G..#',
     'TTHHHHßHHHH.HHHHHpHHHHH.HHHŁHHH...:..:TTTTTT....TTT;;TTTT...TTT;.;TT#.t,,,,,,,,,,,,,,,,,,t.##.....,....#',
     'TTTT,¤¤¤Ð,,,,,,,,@,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TT#..,:,,,,,,,,,,,,,,:,..##.G..G,.G.g#',
     'TTT..........::,,,,,,,,,,,,,,::......TTTTTTT...TTTT;;TTT.....TT.;.TT#..,,,,,t~~~~t,,,,,,,..##z....,....#',
@@ -51,7 +51,7 @@ export const OVERWORLD: MapDef = {
     'TT..HHHHHHHHH,,,,,,~~~~,,Ω,,..ZZZ...:.TTTTTT;...;;TTTTTTTTTTT;;TTTTT#..,,,,,t~~~~t,,,,,,,....,,,,,,....#',
     'TT.tHHHHHHHHHt,,8,,~~~~,,,,,.tZÞZt....TTTTTTTa.;;;;TTTTTTTTT;;;;TTTT#..,:,,,,,,,,,,,,,,:,.......+......#',
     'TT..HHHHUHHHH,,,,,t~~~~tu,,,,,,,.v:...TTTTTTT...d..;TTTTTT;;*;;TTTTT#.t,,,,,,,k,,,,,,,,,,t.##.G..G..G..#',
-    'TT..,,,,,,,,,,,,,,,,,,,,,,,,.........TTTTTTTTT.....;;TTTT;;*;*;TTTTT#T..:....,,,,....:...T.##..........#',
+    'TT..,,,,,,,,,,,,,,,,,,,,,,,,.........TTTTTTTTT.....;;TTTT;;*;*;TTTTT#T..:nn..,,,,...nn:..T.##..........#',
     'TTT..........,,,,,,,,,,,9,,,.........TTTTTTTTTT..TTTT;;;;;;;*;TTTTTT#TT*....:,,,,:....*..TT##T.G..G..G.#',
     'TTTT.........:,,,,,,,,,,,,,:........TTTTTTTTTT...TTTTTTTTTTTTTTTTTTT#TTT*...,,,,,,....*TTTT##T.........#',
     'TT...........::,,,,,,,,,,,::..........TTTTTTTT...TTTTTTTTTTTTTTTTTTT#TTTT..&.,,,,,...TTTTTT##TT.......T#',
@@ -109,6 +109,8 @@ export const OVERWORLD: MapDef = {
     { x: 6.5, y: 3.55, text: 'VIP', scale: 3, align: 'center', tone: 'gold' },
     // The newsstand's roof: the wordmark of sleeper.phareim.md, over the stand's own NEWS board.
     { x: 15.5, y: 22.1, text: 'SLEEPER_', scale: 1, align: 'center', tone: 'rose' },
+    // Night Market's second arcade hall, mirroring the Night Market Shop across the plaza.
+    { x: 85.5, y: 2.55, text: 'ARCADE II', scale: 2, align: 'center', tone: 'cyan' },
   ],
   // Continue points per area (death puts you back at the last one visited),
   // the Keeper's hut door (stepping out of it), and where the town's doors put you back outside.
@@ -123,6 +125,7 @@ export const OVERWORLD: MapDef = {
     library: { x: 27.5, y: 8.5, dir: 'down' },
     wildwood: { x: 1.5, y: 26.5, dir: 'right' },
     arcade: { x: 8.5, y: 15.5, dir: 'down' },
+    nightarcade: { x: 85.5, y: 6.5, dir: 'down' },
     // The VIP hall's door is roped off while nobody is logged in; the rope is the row in front of it, so out is a row further.
     vip: { x: 6.5, y: 9.5, dir: 'down' },
     // Back from the auth page: in front of the guard, who asked for the login.
@@ -394,7 +397,8 @@ export const OVERWORLD: MapDef = {
     // ---- Night Market ----
     'B': { tile: 'D', ent: { t: 'warp', to: 'shop', entry: 'door' } },
     'E': { ent: { t: 'entry', id: 'shop', dir: 'down' } },
-    'N': { tile: 'S', ent: { t: 'sign', lines: ['THE ARCADE MOVED TO TOWN: WEST, PAST THE KEEPER\'S HUT, ALONG THE COAST ROAD.', 'THE CABINETS WERE LONELY OUT HERE.'] } },
+    'Û': { tile: 'D', ent: { t: 'warp', to: 'nightarcade', entry: 'door' } },
+    'N': { tile: 'S', ent: { t: 'sign', lines: ['ARCADE II. BACK IN BUSINESS IN NIGHT MARKET!', 'ELEVEN MORE CABINETS INSIDE. THE MAIN ARCADE STILL STANDS WEST IN TOWN.'] } },
     'k': {
       ent: {
         t: 'npc', id: 'kid', look: 'kid', wander: true,

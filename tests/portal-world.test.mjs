@@ -42,13 +42,28 @@ const LIBRARY_LINKS = {
   dyrewow: 'https://dyrewow.phareim.no/?from=phareim',
   draw: 'https://draw.phareim.no/?from=phareim',
 }
-const FRAMED_LINKS = { ...LINK_CABINETS, ...LIBRARY_LINKS }
+/** Night Market's second arcade hall ("ARCADE II", 2026-12-26): eleven live games on their own addresses. */
+const NIGHT_ARCADE_LINKS = {
+  vestland: 'https://vestland.phareim.no',
+  metroid: 'https://metroid.phareim.no/?from=phareim',
+  c64: 'https://c64.phareim.no',
+  drive: 'https://drive.phareim.no',
+  war: 'https://war.phareim.no',
+  fantasy: 'https://fantasy.phareim.no',
+  legacy: 'https://legacy.phareim.no',
+  carmen3d: 'https://carmen.phareim.no',
+  ganymede: 'https://ganymede.phareim.no',
+  terraform: 'https://terraform.phareim.no',
+  blue: 'https://blue.phareim.no',
+}
+const FRAMED_LINKS = { ...LINK_CABINETS, ...LIBRARY_LINKS, metroid: NIGHT_ARCADE_LINKS.metroid }
 const AWAY = LINK_CABINETS
 const ARCADE_ARTS = [...GAMES, 'adventure', 'pizzarescue', 'nova', 'horizon', 'etene']
 const EXPECTED = {
   // cabinets
   ...Object.fromEntries(GAMES.map(g => [g, { map: 'arcade', to: { theme: g }, look: 'cabinet' }])),
   ...Object.fromEntries(KIDS.map(g => [g, { map: 'vip', to: { theme: g }, look: 'cabinet' }])),
+  ...Object.fromEntries(Object.entries(NIGHT_ARCADE_LINKS).map(([id, url]) => [id, { map: 'nightarcade', to: { url }, look: 'cabinet' }])),
   eventyrland: { map: 'vip', to: { url: LINK_CABINETS.eventyrland }, look: 'cabinet' },
   maileg: { map: 'vip', to: { url: LINK_CABINETS.maileg }, look: 'cabinet' },
   adventure: { map: 'arcade', to: { url: LINK_CABINETS.adventure }, look: 'cabinet' },
@@ -212,7 +227,15 @@ function readThrough(g) {
 function useExit(id) {
   const spot = placedExits().find(e => e.id === id)
   // The VIP hall's door is roped off until somebody is logged in.
-  const g = session(W, true, { session: spot.map === 'vip' })
+  // The Night Market arcade sits east of the coast road; start at the Night Market continue point so the walk stays
+  // inside enemy-free Night Market + hall (its own test verifies full reachability on foot from town start).
+  const g = session(
+    W,
+    true,
+    spot.map === 'nightarcade'
+      ? { at: { map: 'overworld', entry: 'market' } }
+      : { session: spot.map === 'vip' },
+  )
   goToMap(g, spot.map)
   const walk = !P.TILE_INFO[g.s.map.tiles[spot.y * g.s.map.w + spot.x]].solid
   let lines = null
@@ -248,7 +271,7 @@ describe('portal world', () => {
     assert.equal(s.dialog, null)
     assert.equal(s.inv.sword, false)
     assert.ok(!s.map.enemies.some(e => e.x < TOWN_W), 'an enemy in the town')
-    for (const id of ['arcade', 'home', 'vip', 'library']) assert.equal(P.createGame(W, { at: { map: id, entry: 'door' } }).map.enemies.length, 0, `an enemy in ${id}`)
+    for (const id of ['arcade', 'home', 'vip', 'library', 'nightarcade']) assert.equal(P.createGame(W, { at: { map: id, entry: 'door' } }).map.enemies.length, 0, `an enemy in ${id}`)
   })
 
   it('has one cabinet per arcade game plus Adventure\'s, Pizza Rescue\'s, Nova\'s Solo Rescue\'s and Vector Horizon\'s, and Ulrikke\'s four in the VIP hall, each with a pitch that ends on the coin line', () => {
@@ -402,7 +425,7 @@ describe('portal world', () => {
     assert.deepEqual([back.map.id, Math.floor(back.hero.x), Math.floor(back.hero.y), back.hero.dir], ['arcade', spot.x, spot.y + 1, 'up'])
   })
 
-  it('frames the eleven exits (seven cabinets + four library stations) that leave the site when installed, by exit id, at the exit\'s own address', () => {
+  it('frames the twelve exits (eight cabinets + four library stations) that leave the site when installed, by exit id, at the exit\'s own address', () => {
     // docs/games/frame.md: `/?frame=<id>` shows the game inside the page. The table and the town must agree.
     assert.deepEqual(Object.keys(P.FRAMED_GAMES).sort(), Object.keys(FRAMED_LINKS).sort())
     for (const [id, url] of Object.entries(FRAMED_LINKS)) {
@@ -1083,6 +1106,180 @@ describe('the VIP hall', () => {
     assert.equal(g.s.mode, 'dialog', 'she does not talk across the bar')
     assert.match(g.s.dialog.lines.join(' '), /BARTENDER/)
     assert.match(g.s.dialog.lines.join(' '), /ON THE HOUSE/)
+  })
+})
+
+describe('the Night Market arcade', () => {
+  const NIGHT_ISLAND = ['vestland', 'metroid', 'c64', 'drive', 'war']
+  const NIGHT_BACK = ['fantasy', 'legacy', 'carmen3d', 'ganymede', 'terraform', 'blue']
+
+  it('stands across from the Night Market Shop with an ARCADE II sign, clear gate-spore entry, and zero-lock reachability from town', () => {
+    const door = P.mapInfo(W, 'overworld').warps.find(w => w.to === 'nightarcade')
+    assert.ok(door, 'no door to nightarcade')
+    assert.ok(door.x >= 68 && door.x < 92 && door.y >= 0 && door.y < 20, `door at (${door.x},${door.y}) is outside Night Market`)
+    const decal = W.maps.overworld.decals.find(d => d.text === 'ARCADE II')
+    assert.ok(decal, 'no ARCADE II roof decal')
+    assert.equal(decal.x, door.x + 0.5, 'ARCADE II decal is not centered over the door')
+    // Legacy save continue point `gate-spore` at (81.5, 2.5) stays completely clear of the building wall.
+    const gs = P.createGame(W, { seed: 1, at: { map: 'overworld', entry: 'gate-spore' } })
+    assert.ok(!P.circleBlocked(W, gs.map, gs.hero.x, gs.hero.y, 0.34), 'gate-spore is blocked')
+    // The Night Market sign celebrates the reopened arcade.
+    const signN = W.maps.overworld.marks.N.ent.lines.join(' ')
+    assert.match(signN, /ARCADE II/)
+    // Reachable on foot from town plaza start with zero items/locks (crossing Home Glade & Crossroads).
+    const s = P.createGame(W, { seed: 1 })
+    const m = s.map
+    const key = (x, y) => y * m.w + x
+    const seen = new Set([key(Math.floor(s.hero.x), Math.floor(s.hero.y))])
+    const q = [[Math.floor(s.hero.x), Math.floor(s.hero.y)]]
+    while (q.length) {
+      const [x, y] = q.shift()
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx
+        const ny = y + dy
+        if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h) continue
+        const k = key(nx, ny)
+        if (seen.has(k) || P.solidTile(W, m, nx, ny, 'hero')) continue
+        seen.add(k)
+        q.push([nx, ny])
+      }
+    }
+    assert.ok(seen.has(key(door.x, door.y)), 'Night Market Arcade door is not reachable on foot from town start with zero locks')
+  })
+
+  it('houses eleven cabinets (five headliners on the island, six on the back wall), Keeper Miko behind the counter, and portal.return spots', () => {
+    const def = W.maps.nightarcade
+    assert.equal(def.ambient, 'dim')
+    const cabinets = placedExits().filter(e => e.map === 'nightarcade' && e.ent.look === 'cabinet')
+    assert.deepEqual(cabinets.map(c => c.id).sort(), Object.keys(NIGHT_ARCADE_LINKS).sort())
+    const door = P.createGame(W, { at: { map: 'nightarcade', entry: 'door' } }).hero
+    const c64 = cabinets.find(c => c.id === 'c64')
+    assert.equal(c64.x, Math.floor(door.x), 'Commodore 64 stands in the door column')
+    for (const id of NIGHT_ISLAND) assert.equal(cabinets.find(c => c.id === id).y, c64.y, `${id} not on the island row`)
+    for (const id of NIGHT_BACK) assert.ok(cabinets.find(c => c.id === id).y < c64.y, `${id} not on the back wall`)
+    // Every cabinet sits on an M tile with a bar stool `i` directly in front, ends on INSERT COIN?, and restores cleanly on portal.return.
+    for (const c of cabinets) {
+      assert.deepEqual(c.ent.to, { url: NIGHT_ARCADE_LINKS[c.id] })
+      assert.equal(P.mapInfo(W, 'nightarcade').base[c.y * P.mapInfo(W, 'nightarcade').w + c.x], 'M', `${c.id} not on M tile`)
+      assert.equal(def.rows[c.y + 1][c.x], 'i', `no stool in front of ${c.id}`)
+      assert.ok(c.ent.label, `${c.id} has no label`)
+      assert.ok(c.ent.lines.length >= 2 && c.ent.lines.length <= 3, `${c.id} has ${c.ent.lines.length} lines`)
+      assert.equal(c.ent.lines.at(-1), 'INSERT COIN?')
+      const back = P.createGame(P.worldStartingAt('nightarcade', c.id), { seed: 1 })
+      assert.deepEqual([back.map.id, Math.floor(back.hero.x), Math.floor(back.hero.y), back.hero.dir], ['nightarcade', c.x, c.y + 1, 'up'])
+    }
+    // Ultra Møtråid carries ?from=phareim and is registered in FRAMED_GAMES.
+    assert.match(NIGHT_ARCADE_LINKS.metroid, /[?&]from=phareim(&|$)/)
+    assert.equal(P.framedGame('metroid')?.url, NIGHT_ARCADE_LINKS.metroid)
+    // Walk inside from Night Market, talk to Keeper Miko across the counter, and walk back outside.
+    const g = session(W, true, { at: { map: 'overworld', entry: 'market' } })
+    goToMap(g, 'nightarcade')
+    assert.equal(g.s.map.id, 'nightarcade')
+    const m = g.s.map
+    const miko = m.npcs.find(n => n.id === 'miko')
+    assert.ok(miko, 'no Keeper Miko NPC')
+    assert.equal(miko.look, 'vendor')
+    assert.equal(m.tiles[(Math.floor(miko.y) + 1) * m.w + Math.floor(miko.x)], 'n', 'no counter in front of Miko')
+    walkTo(g, Math.floor(miko.x), Math.floor(miko.y) + 2)
+    g.s.hero.dir = 'up'
+    g.step(inp({ aPress: true, a: true }))
+    assert.equal(g.s.mode, 'dialog', 'Miko does not talk across the counter')
+    assert.match(g.s.dialog.lines.join(' '), /MIKO: WELCOME TO ARCADE II!/)
+    readThrough(g)
+    goToMap(g, 'overworld')
+    const outDoor = P.mapInfo(W, 'overworld').warps.find(w => w.to === 'nightarcade')
+    assert.equal(Math.floor(g.s.hero.x), outDoor.x)
+    assert.equal(Math.floor(g.s.hero.y), outDoor.y + 1)
+  })
+
+  it('keeps Night Market Arcade dialog pixel-font clean (<= 3 rows at 180px) and renders all 11 bespoke cabinets cleanly within bounds', async () => {
+    const { createRequire } = await import('node:module')
+    const { dirname, join } = await import('node:path')
+    const { fileURLToPath } = await import('node:url')
+    const esbuild = createRequire(import.meta.url)('esbuild')
+    const out = esbuild.buildSync({
+      stdin: {
+        contents: `export { queueExits } from './render/exits'; export { wrapText } from '../base/pixel/font'; export { subst, TOUCH_KEYS } from './keys'`,
+        resolveDir: join(dirname(fileURLToPath(import.meta.url)), '../themes/zelda'),
+        loader: 'ts',
+      },
+      bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
+    })
+    const { queueExits, wrapText, subst, TOUCH_KEYS } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
+    const hall = W.maps.nightarcade
+    for (const m of Object.values(hall.marks)) {
+      const e = m.ent
+      const batches = e.t === 'exit' && e.lines ? [e.lines] : e.t === 'sign' ? [e.lines] : e.t === 'npc' ? e.talk.map(b => b.lines) : []
+      for (const lines of batches) {
+        for (const l of lines) {
+          const shown = subst(l, TOUCH_KEYS)
+          assert.match(shown, /^[A-Z0-9ÆØÅ .,!?'":;\-()[\]/#%&+=*·↑↓←→\n]*$/, `nightarcade text uses unsupported glyph: ${l}`)
+          assert.ok(wrapText(shown, 180).length <= 3, `nightarcade line exceeds 3 rows at 180px: ${l}`)
+          if (e.t === 'npc') assert.match(l, /^MIKO: /, `miko line missing speaker prefix: ${l}`)
+        }
+      }
+    }
+    // Every cabinet has its own CABS style and animated drawScreen branch.
+    const paint = readFileSync(new URL('../themes/zelda/render/exits.ts', import.meta.url), 'utf8')
+    for (const id of Object.keys(NIGHT_ARCADE_LINKS)) {
+      assert.match(paint, new RegExp(`^CABS\\.${id} = \\{`, 'm'), `no CABS.${id} cabinet style`)
+      assert.match(paint, new RegExp(`case '${id}':`), `no drawScreen case for ${id}`)
+    }
+    const s = P.createGame(W, { seed: 1, at: { map: 'nightarcade', entry: 'door' } })
+    const hadDoc = globalThis.document
+    const mkCtx = (log) => ({
+      fillStyle: '#000', globalAlpha: 1, imageSmoothingEnabled: false,
+      fillRect(x, y, w, h) { if (log) log.push(`${this.fillStyle}:${this.globalAlpha}:${x},${y},${w},${h}`) },
+      drawImage(_img, x, y) { if (log) log.push(`img:${x},${y}`) },
+    })
+    globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => mkCtx(null) }) }
+    try {
+      const run = (t, reduced) => {
+        const log = []
+        const items = []
+        const lights = []
+        const emit = []
+        queueExits(mkCtx(log), s.map.exits, 0, 0, 320, 200, t, reduced, items, lights, emit)
+        for (const it of items) it.draw()
+        return { log, items, lights, emit }
+      }
+      const a0 = run(0, true)
+      const a1 = run(7.5, true)
+      assert.equal(a0.items.length, 11, '11 Night Market Arcade cabinets')
+      assert.deepEqual(a0.log, a1.log, 'reduced motion freezes Night Market Arcade animations')
+      const live0 = run(0.4, false)
+      const live1 = run(2.9, false)
+      assert.notDeepEqual(live0.log, live1.log, 'animated Night Market Arcade screens advance over time')
+      const terraform = s.map.exits.find(e => e.id === 'terraform')
+      const drive = s.map.exits.find(e => e.id === 'drive')
+      const maxAlpha = (lights, spot) => Math.max(...lights.filter(l => Math.abs(l.x - spot.x) < 0.01 && Math.abs(l.y - spot.y) < 1.1).map(l => l.a))
+      assert.ok(maxAlpha(live0.lights, terraform) < maxAlpha(live0.lights, drive), 'La Portee keeps calmer ink-on-paper glow than neon cabinets')
+      // Every cabinet fillRect stays strictly within its 16×28 standee silhouette.
+      for (const t of [0, 0.7, 2.3, 5.1]) {
+        const items = []
+        const rects = []
+        const ctx = {
+          fillStyle: '#000', globalAlpha: 1, imageSmoothingEnabled: false,
+          fillRect(x, y, w, h) { rects.push({ x, y, w, h }) },
+          drawImage() {},
+        }
+        queueExits(ctx, s.map.exits, 0, 0, 320, 200, t, false, items, [], [])
+        for (const it of items) {
+          rects.length = 0
+          it.draw()
+          const px = Math.round(it.x * 16)
+          const bottom = Math.round((it.ay ?? it.y) * 16)
+          const left = px - 8
+          const top = bottom - 28
+          for (const rc of rects) {
+            assert.ok(rc.x >= left && rc.x + rc.w <= left + 16 && rc.y >= top && rc.y + rc.h <= bottom + 1,
+              `out-of-bounds rect ${JSON.stringify(rc)} for cabinet at (${it.x},${it.y}) bounds [${left},${top},16,28]`)
+          }
+        }
+      }
+    } finally {
+      globalThis.document = hadDoc
+    }
   })
 })
 

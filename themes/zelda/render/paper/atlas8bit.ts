@@ -1071,7 +1071,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     )
     scratchCtx.restore()
 
-    if (t === 'S' && map.id === 'arcade') {
+    if (t === 'S' && (map.id === 'arcade' || map.id === 'nightarcade')) {
       scratchCtx.fillStyle = '#1a0f2a'
       scratchCtx.fillRect(CUTOUT_PAD_X + 1, CUTOUT_PAD_TOP + 1, 14, 15)
       scratchCtx.fillStyle = '#3ff0ff'
@@ -1221,7 +1221,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
             key = `${t}:${flushLeft ? 1 : 0}:${flushRight ? 1 : 0}:${t === '[' || t === 'q' ? (x + y) & 3 : look === 'lab' && t === 'n' ? (x + y * 3) & 3 : 0}`
           } else if (t === 'Y') {
             key = `Y:${hash2(x, y, 61) > 0.5 ? 1 : 0}`
-          } else if (t === 'S' && map.id === 'arcade') {
+          } else if (t === 'S' && (map.id === 'arcade' || map.id === 'nightarcade')) {
             key = 'S:marquee'
           } else {
             key = `${t}:${(x * 7 + y * 11) & 1}`

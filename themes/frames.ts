@@ -21,6 +21,7 @@ export const FRAMED_GAMES: Record<string, { name: string; url: string }> = {
   maileg: { name: 'Supermusene', url: 'https://maileg.phareim.no/?from=phareim' },
   horizon: { name: 'Vector Horizon', url: 'https://space.phareim.no/?from=phareim' },
   etene: { name: 'Etene', url: 'https://game.phareim.no/?from=phareim' },
+  metroid: { name: 'Ultra Møtråid', url: 'https://metroid.phareim.no/?from=phareim' },
   primer: { name: "A Young Lady's Primer", url: 'https://a-young-ladys-primer.phareim.no/?from=phareim' },
   carmen: { name: "Carmen's Atlas", url: 'https://a-young-ladys-primer.phareim.no/?from=phareim#carmen' },
   dyrewow: { name: 'Dyrewow', url: 'https://dyrewow.phareim.no/?from=phareim' },

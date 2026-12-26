@@ -64,6 +64,14 @@ const HOUSES: Record<string, (ctx: ZoneBuildContext, cards: Cards) => void> = {
     ctx.addLight({ x: 7.6, y: 1.4, z: 1.9, r: 4, color: '#ff6cc8', a: 0.4 })
     ctx.addLight({ x: 13.5, y: 1.4, z: 1.9, r: 3.4, color: '#7cf8f8', a: 0.35 })
   },
+  nightarcade(ctx, cards) {
+    onWall(cards, sign('ARCADE II', I.cyaL, I.cyaD), 8.5)
+    onWall(cards, lanterns(68, 3), 3.4, { thick: 0 })
+    onWall(cards, lanterns(68, 3), 13.6, { thick: 0 })
+    ctx.addLight({ x: 8.5, y: 1.4, z: 1.9, r: 4.4, color: '#7cf8f8', a: 0.45 })
+    ctx.addLight({ x: 3.4, y: 1.5, z: 1.7, r: 3.2, color: '#ff80c4', a: 0.36, pulseAmp: 0.06, pulseHz: 0.6, phase: 0 })
+    ctx.addLight({ x: 13.6, y: 1.5, z: 1.7, r: 3.2, color: '#ffca72', a: 0.36, pulseAmp: 0.06, pulseHz: 0.6, phase: 2 })
+  },
   hut(ctx, cards) {
     cards.stand(prismPlan(), { x: 1.95, z: 1.6, y: 0.7, thick: 1, bare: 0 })
     windows(ctx, cards, [4.6], [5.9])
