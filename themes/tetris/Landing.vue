@@ -1,10 +1,10 @@
 <template>
-  <!-- Owns the page: the Russian Block Game cabinet over the Neon Dreams horizon. The
+  <!-- Owns the page: the Russian Block Game cabinet over the Neon Coast horizon. The
     profile column was removed 2026-09-07 — the portal carries the person,
     this theme is only the game. -->
   <div class="tetris-landing">
     <Horizon ref="horizon" />
-    <Arcade @state="horizon?.setGarden($event.lines)" @beat="horizon?.beat($event)" @view="horizon?.setView($event.x)" />
+    <Arcade @state="onState" @beat="(clear, big) => horizon?.beat(clear, big)" @view="horizon?.setView($event.x)" />
     <SoundToggle />
   </div>
 </template>
@@ -19,6 +19,14 @@ const horizon = ref<InstanceType<typeof Horizon> | null>(null)
 // The game itself owns navigationLocked while a run is active; reset here too
 // so a mid-run theme switch never leaves the shell locked.
 const { navigationLocked } = useTheme()
+function onState(s: { lines: number; stage: number; phase: string; combo: number; b2bCount: number; danger: number }): void {
+  horizon.value?.setGarden(s.lines)
+  horizon.value?.setStage(s.stage)
+  const energy = s.phase === 'playing'
+    ? Math.min(1, Math.max(0, s.combo * 0.16 + s.b2bCount * 0.22 + s.danger * 0.35))
+    : 0
+  horizon.value?.setEnergy(energy)
+}
 onBeforeUnmount(() => { navigationLocked.value = false })
 </script>
 
