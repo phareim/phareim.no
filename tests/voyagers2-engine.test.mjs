@@ -5,9 +5,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createWorld, step, makeInput, calzone, autoGoal, destroyCalzone, LAUNCH_TICKS, AUTO_TICKS, LAND_TICKS } from '../themes/voyagers2/engine/world.ts'
 import { FIRST_SHIFT, CONVOY, TAKEOUT, HANS_SHOT, DARE } from '../themes/voyagers2/engine/missions.ts'
-import { SHIPS, MISSILE, SPACE, STREAK, BOSS, SLIDE } from '../themes/voyagers2/engine/balance.ts'
+import { ACE_GAUNTLET } from '../themes/voyagers2/engine/gauntlet.ts'
+import { SHIPS, MISSILE, SPACE, STREAK, BOSS, SLIDE, TACTICS, BOND } from '../themes/voyagers2/engine/balance.ts'
 import { fly, steerTo, makeControls } from '../themes/voyagers2/engine/flight.ts'
-import { spawnShip, hurt, live, kill, wholeness } from '../themes/voyagers2/engine/ships.ts'
+import { spawnShip, hurt, live, kill, wholeness, hasWallWingman } from '../themes/voyagers2/engine/ships.ts'
 import { fireGuns, stepShots } from '../themes/voyagers2/engine/guns.ts'
 import { launchMissile, stepMissiles, stepLock, dropDecoy, torpLockTime } from '../themes/voyagers2/engine/missiles.ts'
 import { SWAP_TICKS, swapSeats } from '../themes/voyagers2/engine/seats.ts'
@@ -447,4 +448,141 @@ test('dynamic wingman orders answer in the active wingman voice and TAUNT rattle
   step(w, { ...idle, order: 'taunt' })
   assert.ok(rat.rattled > 0, 'TAUNT rattles targeted enemy')
   assert.equal(rat.target, me.id)
+})
+
+test('Shield Wall formation reduces damage, boosts shield regen, pulses on clutch, and respects synergy cooldown', () => {
+  const w = createWorld({ seed: 21, mission: CONVOY, pilot: 'rex' })
+  w.mission.stage = 'fly'
+  const me = calzone(w)
+  const marge = w.ships.find(s => s.pilot === 'marge' && live(s))
+  assert.ok(marge, 'Marge flies on CONVOY')
+  marge.pos = v3(me.pos.x + 120, me.pos.y, me.pos.z)
+  assert.equal(hasWallWingman(w, me), true)
+  // Low shields trigger clutch Shield Wall synergy pulse + score + Overdrive + Bond.
+  me.shieldF = 40
+  me.shieldB = 40
+  const score0 = w.score
+  const bond0 = w.bond
+  step(w, { ...idle, order: 'wall' })
+  assert.ok(w.wallTicks > 0, 'Shield Wall active')
+  assert.ok(me.shieldF > 40 && me.shieldB > 40, 'clutch Shield Wall pulses shields')
+  assert.equal(w.score, score0 + TACTICS.wallBonus)
+  assert.equal(w.bond, bond0 + BOND.synergy)
+  assert.ok(w.events.some(e => e.type === 'synergy' && e.kind === 'wall'))
+  assert.ok(w.events.some(e => e.type === 'cue' && e.cue === 'order-wall-marge'))
+  // Damage taken while flanked under Shield Wall is dampened by TACTICS.wallDmgMult.
+  me.shieldF = 100
+  hurt(w, me, 50, v3(me.pos.x, me.pos.y, me.pos.z - 500), -1)
+  assert.equal(me.shieldF, 100 - Math.round(50 * TACTICS.wallDmgMult))
+  // Shield regen kicks in after TACTICS.wallRegenWait (1 s) instead of 3 s.
+  me.sinceHit = TACTICS.wallRegenWait * 60 + 2
+  const sfBefore = me.shieldF
+  step(w, idle)
+  assert.ok(me.shieldF > sfBefore, 'Shield Wall accelerates shield regeneration')
+  // Spamming Shield Wall while on synergy cooldown must NOT double-pay score or shield pulse.
+  const score1 = w.score
+  const sf1 = me.shieldF
+  me.shieldF = 30
+  step(w, { ...idle, order: 'wall' })
+  assert.equal(w.score, score1, 'cooldown prevents score farming')
+  assert.ok(me.shieldF <= 35, 'cooldown prevents shield pulse spam')
+  void sf1
+})
+
+test('Focus Blitz, Clutch Cover, and Bait & Switch synergies trigger tactical payoffs', () => {
+  // Focus Blitz on priority target (Hound bomber).
+  const w1 = createWorld({ seed: 22, mission: CONVOY, pilot: 'nova' })
+  w1.mission.stage = 'fly'
+  const me1 = calzone(w1)
+  const hound = spawnShip(w1, 'hound', 'them', v3(me1.pos.x, me1.pos.y, me1.pos.z - 900), q4(), { ai: 'strike' })
+  me1.target = hound.id
+  step(w1, { ...idle, order: 'attack' })
+  assert.ok(w1.blitzTicks > 0, 'Focus Blitz activated')
+  assert.ok(w1.events.some(e => e.type === 'synergy' && e.kind === 'blitz'))
+
+  // Bait & Switch breaks Hound torpedo lock and rattles longer.
+  w1.synergyCool = 0
+  hound.lock = 0.85
+  hound.target = w1.carrier
+  step(w1, { ...idle, order: 'taunt' })
+  assert.equal(hound.lock, 0, 'Bait & Switch breaks bomber torpedo lock')
+  assert.equal(hound.target, me1.id)
+  assert.ok(hound.rattled >= 419, 'extended rattle')
+  assert.ok(w1.events.some(e => e.type === 'synergy' && e.kind === 'bait'))
+
+  // Clutch Cover intercepts chaser and pulls aggro onto the wingman.
+  const w2 = createWorld({ seed: 23, mission: CONVOY, pilot: 'rex' })
+  w2.mission.stage = 'fly'
+  const me2 = calzone(w2)
+  const marge = w2.ships.find(s => s.pilot === 'marge' && live(s))
+  const chaser = spawnShip(w2, 'rat', 'them', v3(me2.pos.x, me2.pos.y, me2.pos.z + 600), q4(), { ai: 'attack' })
+  chaser.target = me2.id
+  step(w2, { ...idle, order: 'help' })
+  assert.equal(chaser.target, marge.id, 'Clutch Cover pulls chaser aggro onto wingman')
+  assert.ok(w2.events.some(e => e.type === 'synergy' && e.kind === 'cover'))
+})
+
+test('Co-Pilot Bond grows from Hot Seat kills & Torp Saves and fires extraCheese cue at 85', () => {
+  const w = empty(24)
+  w.bond = BOND.extraCheese - 3
+  const me = calzone(w)
+  const ahead = forwardTo(v3(), me.q)
+  // Trigger seat swap then score a Hot Seat kill to push bond across 85.
+  step(w, { ...idle, swap: true })
+  run(w, SWAP_TICKS)
+  const back = forwardTo(v3(), me.q)
+  const r = spawnShip(w, 'rat', 'them', v3(me.pos.x - back.x * 220, me.pos.y - back.y * 220, me.pos.z - back.z * 220), me.q, { ai: 'idle' })
+  r.shieldF = r.shieldB = r.armour.f = r.armour.b = r.armour.l = r.armour.r = 0
+  r.core = 1
+  let sawExtra = false
+  for (let i = 0; i < 40; i++) {
+    step(w, { ...idle, fire: true })
+    if (w.events.some(e => e.type === 'cue' && e.cue === 'extraCheese')) sawExtra = true
+    if (!live(r)) break
+  }
+  assert.ok(w.swapKills >= 1, 'recorded Hot Seat swap kill')
+  assert.ok(w.bond >= BOND.extraCheese, `bond reached ${w.bond}`)
+  assert.ok(sawExtra, 'extraCheese cue fired on crossing 85 bond')
+  // Extra Cheese bond widens Hot Seat bonus window by +1 s.
+  w.swapBonusTicks = 0
+  step(w, { ...idle, swap: true })
+  assert.ok(w.swapBonusTicks >= Math.round((STREAK.swapWindow + 1) * 60) + SWAP_TICKS - 2)
+  void ahead
+})
+
+test('Ace Gauntlet runs 3 escalating boss rounds without ace retreats and tops up on jumps', () => {
+  const w = createWorld({ seed: 25, mission: ACE_GAUNTLET, pilot: 'rex' })
+  assert.equal(w.gauntletRound, 1)
+  assert.equal(w.gauntletCleared, 0)
+  assert.ok(w.events.some(e => e.type === 'cue' && e.cue === 'gauntletLaunch'))
+  const me = calzone(w)
+  assert.equal(me.torps, 3)
+  assert.equal(me.missiles, 6)
+  // Jump to Round 1 (Prince Parmesan) and verify he starts in bossPhase 1 and does NOT flee at low hull.
+  run(w, LAUNCH_TICKS + 1)
+  step(w, { ...idle, auto: true })
+  run(w, AUTO_TICKS + 2)
+  const parm = w.ships.find(s => s.kind === 'parmesan' && live(s))
+  assert.ok(parm, 'Prince Parmesan spawned in Round 1')
+  assert.equal(parm.bossPhase, 1)
+  parm.shieldF = parm.shieldB = 0
+  parm.armour.f = parm.armour.b = parm.armour.l = parm.armour.r = 10
+  parm.core = 25
+  run(w, 60)
+  assert.notEqual(parm.ai.mode, 'flee', 'Gauntlet aces never flee')
+  // Clear Round 1 manually and jump to Round 2 (Hans Duo): missiles & armour partially restored!
+  for (const s of w.ships) if (s.side === 'them' && live(s)) kill(w, s, me.id)
+  w.mission.pending.length = 0
+  run(w, 5)
+  assert.equal(w.gauntletCleared, 1)
+  me.missiles = 2
+  me.armour.f = 40
+  assert.equal(autoGoal(w), 'nav')
+  step(w, { ...idle, auto: true })
+  run(w, AUTO_TICKS + 2)
+  assert.equal(w.gauntletRound, 2)
+  assert.equal(me.missiles, 4, 'pit crew tops up +2 missiles between Gauntlet rounds')
+  assert.ok(me.armour.f > 40, 'pit crew patches armour between Gauntlet rounds')
+  const hans = w.ships.find(s => s.kind === 'pigeon' && s.side === 'them' && live(s))
+  assert.ok(hans && hans.name === 'HANS DUO' && hans.bossPhase === 1, 'Hans Duo spawns as Phase 1 boss in Round 2')
 })

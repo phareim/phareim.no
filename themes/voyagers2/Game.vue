@@ -37,9 +37,10 @@ import type { Sfx, VoyagerAudio } from './audio'
 import { GUN, SHIPS } from './engine/balance'
 import { createBot, botInput, keyRamp } from './engine/bot'
 import type { Bot, BotProfile } from './engine/bot'
+import { ACE_GAUNTLET } from './engine/gauntlet'
 import { MISSIONS } from './engine/missions'
 import { rand } from './engine/rng'
-import { live, shipAt } from './engine/ships'
+import { live, shipAt, wholeness } from './engine/ships'
 import type { Input, PilotId, WingOrder } from './engine/types'
 import { autoGoal, calzone, createWorld, makeInput, onTarget, step } from './engine/world'
 import { qLookTo } from './engine/math'
@@ -68,9 +69,16 @@ export interface SortieReport {
   maxStreak: number
   torpSaves: number
   ironStomach: boolean
+  bondGain: number
+  swapKills: number
+  clutchSaves: number
+  orderSynergies: number
+  gauntletRound: number
+  gauntletCleared: number
+  hullPct: number
 }
 
-const props = defineProps<{ pilot: PilotId; mission?: string; morale?: number; mood?: number; sugarCrash?: boolean }>()
+const props = defineProps<{ pilot: PilotId; mission?: string; morale?: number; mood?: number; sugarCrash?: boolean; bond?: number }>()
 const emit = defineEmits<{ started: []; over: [report: SortieReport] }>()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -187,10 +195,10 @@ function sound(s: Sfx, gain = 1): void {
 /** Begin a sortie. */
 function start(pilot: PilotId = props.pilot, missionId: string = props.mission ?? 'firstshift'): void {
   if (!renderer) return
-  const def = MISSIONS[missionId] ?? MISSIONS.firstshift!
+  const def = missionId === 'gauntlet' ? ACE_GAUNTLET : (MISSIONS[missionId] ?? MISSIONS.firstshift!)
   const seed = nextSeed || ((Date.now() ^ (Math.random() * 0x7FFFFFFF)) >>> 0)
   nextSeed = 0
-  world = createWorld({ seed, mission: def, pilot, morale: props.morale, mood: props.mood, sugarCrash: props.sugarCrash })
+  world = createWorld({ seed, mission: def, pilot, morale: props.morale, mood: props.mood, sugarCrash: props.sugarCrash, bond: props.bond })
   const w = world
   glue = createGlue()
   director = createDirector({
@@ -223,6 +231,7 @@ function start(pilot: PilotId = props.pilot, missionId: string = props.mission ?
 }
 
 function report(w: Voyage): SortieReport {
+  const me = calzone(w)
   return {
     result: w.mission.result === 'won' ? 'won' : 'lost',
     why: w.mission.why,
@@ -235,6 +244,13 @@ function report(w: Voyage): SortieReport {
     maxStreak: w.maxStreak,
     torpSaves: w.torpSaves,
     ironStomach: w.sugarCleared,
+    bondGain: w.bondGain,
+    swapKills: w.swapKills,
+    clutchSaves: w.clutchSaves,
+    orderSynergies: w.orderSynergies,
+    gauntletRound: w.gauntletRound,
+    gauntletCleared: w.gauntletCleared,
+    hullPct: me && live(me) ? Math.round(wholeness(me) * 100) : 0,
   }
 }
 
@@ -277,7 +293,7 @@ function readInput(w: Voyage): Input {
     const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].findIndex(d => pressed.has(d))
     if (digit >= 0) {
       if (digit === 4) input.auto = autoGoal(w) === 'land'
-      else input.order = (['attack', 'form', 'help', 'taunt'] as WingOrder[])[digit]!
+      else input.order = (['attack', 'wall', 'help', 'taunt'] as WingOrder[])[digit]!
       ui.menu = false
     }
   }
@@ -352,6 +368,10 @@ function listen(w: Voyage): void {
       case 'sysCrack': sound('sysCrack'); break
       case 'sysFix': sound('sysFix'); break
       case 'slide': sound('slide'); break
+      case 'synergy': sound('synergy'); break
+      case 'objective':
+        if (w.def.id === 'gauntlet' && e.kind === 'won') sound('medal')
+        break
     }
   }
   // The lock's rising tone, while it builds.
@@ -491,7 +511,7 @@ function onTouchStart(e: TouchEvent): void {
       for (let i = 0; i < 5; i++) {
         if (inside(menuRect(l, i), p.x, p.y + 0)) {
           if (i === 4) autoTap = autoGoal(world) === 'land'
-          else orderTap = (['attack', 'form', 'help', 'taunt'] as WingOrder[])[i]!
+          else orderTap = (['attack', 'wall', 'help', 'taunt'] as WingOrder[])[i]!
         }
       }
       ui.menu = false

@@ -11,6 +11,20 @@
       >{{ r.name.replace('THE ', '') }}</button>
     </nav>
 
+    <!-- Co-Pilot & Crew Vibe meter: tap for bond banter arcs. -->
+    <button
+      type="button"
+      class="vg2-bond"
+      :class="{ 'vg2-bond--cheese': extraCheese }"
+      @click="vibeBanter"
+    >
+      <span class="vg2-bond__label">{{ extraCheese ? '* EXTRA CHEESE *' : `VIBE · ${vibeName}` }}</span>
+      <span class="vg2-bond__bar" aria-hidden="true">
+        <span class="vg2-bond__fill" :style="{ width: `${save.bond}%` }" />
+      </span>
+      <span class="vg2-bond__pct">{{ save.bond }}%</span>
+    </button>
+
     <div class="vg2-room" :class="`vg2-room--${room}`">
       <div class="vg2-room__pic" :style="{ backgroundImage: `url(/voyagers2/room-${room}.png)` }" aria-hidden="true">
         <!-- The chalkboard in the kitchen: the sortie's route, drawn in chalk. -->
@@ -18,11 +32,11 @@
           <span class="vg2-board__title">{{ brief.title }}</span>
           <span v-for="(nav, i) in navNames" :key="i" class="vg2-board__nav">{{ i + 1 }}. {{ nav }}</span>
         </div>
-        <!-- The killboard in the break room: kills, score, crew morale and partner mood. -->
+        <!-- The killboard in the break room: kills, score, crew morale and bond. -->
         <div v-if="room === 'breakroom' && spots.board" class="vg2-board" :style="box(spots.board)">
           <span class="vg2-board__title">{{ pilotName }} · {{ save.kills }}K</span>
           <span class="vg2-board__nav">PTS {{ save.score }}</span>
-          <span class="vg2-board__nav">CREW {{ moralePct }}% · CO {{ moodPct }}%</span>
+          <span class="vg2-board__nav">CREW {{ moralePct }}% · VIBE {{ save.bond }}%</span>
         </div>
         <button
           v-for="p in here"
@@ -63,6 +77,10 @@
           <span class="vg2-face vg2-face--small" :style="{ backgroundImage: 'url(/galaga/portrait-babs-wink.png)' }" aria-hidden="true" />
           <span class="vg2-person__name">TV</span>
         </button>
+        <button v-if="room === 'breakroom'" type="button" class="vg2-person vg2-person--new" @click="inspect('arcade')">
+          <span class="vg2-face vg2-face--small" :style="{ backgroundImage: 'url(/voyagers2/portrait-parmesan-calm.png)' }" aria-hidden="true" />
+          <span class="vg2-person__name">GAUNTLET</span>
+        </button>
       </div>
     </div>
 
@@ -97,17 +115,17 @@
  * killboard, Babs on the television. The words are `story/hub.ts`. The save
  * is the Landing's; this asks for changes with `update`.
  */
-import { TREE } from './engine/campaign'
+import { addBond, bondLabel, isExtraCheese, TREE } from './engine/campaign'
 import type { Save, SortieId } from './engine/campaign'
 import { MISSIONS } from './engine/missions'
 import { SPEAKERS } from './story/cues'
 import type { SpeakerId } from './story/cues'
-import { BRIEFINGS, GENERIC, HOROSCOPE, propTalk, ROOMS, speaker, TALKS } from './story/hub'
+import { BRIEFINGS, crewBanterArc, GENERIC, HOROSCOPE, propTalk, ROOMS, speaker, TALKS } from './story/hub'
 import type { Choice, PropId, RoomId, Say } from './story/hub'
 import ROOM_SPOTS from './roomSpots.json'
 
 const props = defineProps<{ save: Save; sortie: SortieId }>()
-const emit = defineEmits<{ launch: []; update: [save: Save] }>()
+const emit = defineEmits<{ launch: []; gauntlet: []; update: [save: Save] }>()
 const { hint } = useInputMode()
 
 type Box = [number, number, number, number]
@@ -129,7 +147,8 @@ const act = computed(() => TREE[props.sortie].act)
 const navNames = computed(() => (MISSIONS[props.sortie]?.navs ?? []).slice(1).map(n => n.name).concat('HOME'))
 const pilotName = computed(() => props.save.pilot.toUpperCase())
 const moralePct = computed(() => Math.round(props.save.morale * 100))
-const moodPct = computed(() => Math.round(props.save.mood * 100))
+const vibeName = computed(() => bondLabel(props.save.bond))
+const extraCheese = computed(() => isExtraCheese(props.save.bond))
 const spots = computed(() => SPOTS[`room-${room.value}`] ?? {})
 const roomProps = computed(() => ROOM_PROPS[room.value as RoomId] ?? [])
 const volcanoWaiting = computed(() => props.sortie === 'hansshot' && !props.save.flags.sugarCrash && !props.save.flags.skippedVolcano)
@@ -182,18 +201,39 @@ function talkTo(p: SpeakerId): void {
     if (t) play(t.says, props.save.flags[`chose-${props.sortie}-${p}`] ? null : t.choice ?? null)
     else play(GENERIC[p] ?? [{ who: p, text: '...' }])
   }
-  emit('update', { ...props.save, flags: { ...props.save.flags, [`heard-${props.sortie}-${p}`]: true } })
+  const flag = `heard-${props.sortie}-${p}`
+  const isFirst = !props.save.flags[flag] && p !== 'nonna' && !!TALKS[props.sortie]?.[p]
+  const nextSave = isFirst ? addBond(props.save, 4) : props.save
+  emit('update', { ...nextSave, flags: { ...nextSave.flags, [flag]: true } })
 }
 
 function inspect(id: PropId): void {
   talking.value = id
-  const t = propTalk(id, props.sortie, props.save.flags, act.value)
-  play(t.says, props.save.flags[`chose-${props.sortie}-${id}`] ? null : t.choice ?? null)
+  const t = propTalk(id, props.sortie, props.save.flags, act.value, props.save.bond)
+  const allowChoice = id === 'arcade' ? true : !props.save.flags[`chose-${props.sortie}-${id}`]
+  play(t.says, allowChoice ? t.choice ?? null : null)
+  // First inspection of each prop per sortie warms up Crew Vibe / Bond (cannot be spammed).
+  const bFlag = `bond-${props.sortie}-prop-${id}`
+  if (!props.save.flags[bFlag]) {
+    const gain = id === 'pizza' ? 6 : id === 'radio' ? 4 : 3
+    const nextSave = addBond(props.save, gain)
+    emit('update', { ...nextSave, flags: { ...nextSave.flags, [bFlag]: true } })
+  }
+}
+
+function vibeBanter(): void {
+  talking.value = null
+  play(crewBanterArc(props.save.bond, props.sortie))
 }
 
 function tv(): void {
   talking.value = 'babs'
   play([{ who: 'babs', mood: 'purr', text: 'THIS IS BABS ARELLA ON LOVE BAND 96.9 WITH YOUR STARS.' }, { who: 'babs', mood: 'wink', text: HOROSCOPE[props.sortie] }])
+  const bFlag = `bond-${props.sortie}-tv`
+  if (!props.save.flags[bFlag]) {
+    const nextSave = addBond(props.save, 3)
+    emit('update', { ...nextSave, flags: { ...nextSave.flags, [bFlag]: true } })
+  }
 }
 
 function next(): void {
@@ -207,15 +247,24 @@ function choose(i: number): void {
   const c = choice.value?.[i]
   const who = talking.value
   if (!c || !who) return
+  if (c.action === 'gauntlet') {
+    choice.value = null
+    emit('gauntlet')
+    return
+  }
   const s = props.save
-  const flags = { ...s.flags, [`chose-${props.sortie}-${who}`]: true }
+  const choseFlag = `chose-${props.sortie}-${who}`
+  const alreadyChose = !!s.flags[choseFlag]
+  const flags = { ...s.flags, [choseFlag]: true }
   if (c.flag) flags[c.flag] = true
-  emit('update', {
+  const bondDelta = alreadyChose ? 0 : (c.bond ?? 0)
+  const updated = addBond({
     ...s,
-    morale: Math.max(0, Math.min(1, s.morale + (c.morale ?? 0))),
-    mood: Math.max(0, Math.min(1, s.mood + (c.mood ?? 0))),
+    morale: Math.max(0, Math.min(1, s.morale + (alreadyChose ? 0 : (c.morale ?? 0)))),
+    mood: Math.max(0, Math.min(1, s.mood + (alreadyChose ? 0 : (c.mood ?? 0)))),
     flags,
-  })
+  }, bondDelta)
+  emit('update', updated)
   play([{ who: 'you', text: c.label + '.' }, ...c.reply])
 }
 

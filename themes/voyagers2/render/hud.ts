@@ -12,12 +12,13 @@ import { leadTo } from '../engine/math'
 import type { V3 } from '../engine/math'
 import { torpLockTime, turretsLeft } from '../engine/missiles'
 import { calzoneTurret } from '../engine/seats'
-import { live, shipAt, wholeness } from '../engine/ships'
+import { hasWallWingman, live, shipAt, wholeness } from '../engine/ships'
 import type { Ship } from '../engine/types'
 import { calzone } from '../engine/world'
 import type { Voyage } from '../engine/world'
 import type { Monitor } from '../story/director'
 import { rows } from '../story/director'
+import { edgeAnchor } from './layout'
 import type { Layout, Rect } from './layout'
 import { picture } from './dash'
 import { visScale } from './models'
@@ -137,21 +138,52 @@ function diamond(g: G, c: string, x: number, y: number, r: number): void {
   line(g, c, cx, cy + r, cx - r, cy)
 }
 
-/** An arrow at the view's edge towards a point that is off it. */
-function edgeArrow(g: G, l: Layout, c: string, x: number, y: number): void {
-  const v = l.view
-  const cx = v.x + v.w / 2, cy = v.y + v.h / 2
-  let dx = x - cx, dy = y - cy
-  const len = Math.hypot(dx, dy) || 1
-  dx /= len; dy /= len
-  const mx = v.w / 2 - 10, my = v.h / 2 - 10
-  const k = Math.min(Math.abs(dx) > 1e-6 ? mx / Math.abs(dx) : Infinity, Math.abs(dy) > 1e-6 ? my / Math.abs(dy) : Infinity)
-  const ax = cx + dx * k, ay = cy + dy * k
-  // A small filled triangle pointing outwards.
-  const px = -dy, py = dx
-  for (let i = 0; i < 5; i++) {
-    const w = 4 - i * 0.8
+function formatDist(d: number): string {
+  return d >= 1000 ? (d / 1000).toFixed(1) + 'K' : String(Math.round(d))
+}
+
+/**
+ * Crisp off-screen directional pointer clamped to `edgeAnchor` (safe from RadioWidget,
+ * pause chip, telemetry, and touch buttons), with double-chevron styling for bosses & torpedoes.
+ */
+function edgeIndicator(
+  g: G,
+  l: Layout,
+  c: string,
+  x: number,
+  y: number,
+  opts?: { tag?: string; dist?: number; urgent?: boolean; boss?: boolean },
+): void {
+  const urgent = opts?.urgent === true
+  const boss = opts?.boss === true
+  const { ax, ay, dx, dy } = edgeAnchor(l, x, y, urgent || boss ? 13 : 10)
+  const px = -dy
+  const py = dx
+  // Filled crisp triangle pointing outward.
+  const depth = urgent || boss ? 6 : 5
+  const spread = urgent || boss ? 4.6 : 4
+  for (let i = 0; i < depth; i++) {
+    const w = spread - i * (spread / depth)
     line(g, c, ax - dx * i + px * w, ay - dy * i + py * w, ax - dx * i - px * w, ay - dy * i - py * w)
+  }
+  // Second trailing chevron wing for urgent torpedoes & off-screen bosses.
+  if (urgent || boss) {
+    const bx = ax - dx * 7
+    const by = ay - dy * 7
+    const c2 = urgent ? C.gold : C.text
+    line(g, c2, bx, by, bx - dx * 3 + px * 4, by - dy * 3 + py * 4)
+    line(g, c2, bx, by, bx - dx * 3 - px * 4, by - dy * 3 - py * 4)
+  }
+  const tag = opts?.tag ?? (opts?.dist !== undefined ? formatDist(opts.dist) : '')
+  if (tag) {
+    const v = l.view
+    const lx = Math.max(v.x + 14, Math.min(v.x + v.w - 14, Math.round(ax - dx * 13)))
+    const ly = Math.max(v.y + 10, Math.min(v.y + v.h - 10, Math.round(ay - dy * 13) - 3))
+    textC(g, tag, lx, ly, c, '#120d18')
+    if (opts?.tag && opts?.dist !== undefined && (urgent || boss)) {
+      const ly2 = ly + 8 <= v.y + v.h - 8 ? ly + 8 : ly - 8
+      textC(g, formatDist(opts.dist), lx, ly2, C.textDim, '#120d18')
+    }
   }
 }
 
@@ -282,10 +314,10 @@ export function drawHud(g: G, l: Layout, w: Voyage, cam: THREE.PerspectiveCamera
       rect(g, C.nav, pr.x - 3, pr.y, 7, 1)
       rect(g, C.nav, pr.x, pr.y - 3, 1, 7)
       text(g, nav.name, pr.x + 5, pr.y + 3, C.textDim, '#120d18')
-    } else if (!tgt) edgeArrow(g, l, C.textDim, pr.x, pr.y)
+    } else if (!tgt) edgeIndicator(g, l, C.textDim, pr.x, pr.y, { tag: 'NAV' })
   }
 
-  // Incoming enemy torpedoes: pulsing red-gold diamond so players can track & shoot them down!
+  // Incoming enemy torpedoes: pulsing red-gold diamond on-screen, urgent double-chevron arrow off-screen!
   for (const m of w.missiles) {
     if (m.side === me.side || m.kind !== 'torpedo') continue
     project(l, cam, m.pos, pr)
@@ -294,8 +326,19 @@ export function drawHud(g: G, l: Layout, w: Voyage, cam: THREE.PerspectiveCamera
       diamond(g, tc, pr.x, pr.y, 5)
       textC(g, 'TORP', pr.x, pr.y - 12, tc, '#120d18')
     } else {
-      edgeArrow(g, l, tc, pr.x, pr.y)
+      edgeIndicator(g, l, tc, pr.x, pr.y, { tag: 'TRP', dist: pr.dist, urgent: true })
     }
+  }
+
+  // Off-screen bosses & aces: always tracked with a winged directional arrow even if another ship is targeted.
+  for (const s of w.ships) {
+    if (!live(s) || s.side === 'us' || s.id === tgtId) continue
+    if (s.bossPhase <= 0 && s.kind !== 'vent') continue
+    project(l, cam, s.pos, pr)
+    if (onView(l, pr, 4)) continue
+    const exposed = s.bossState === 'exposed'
+    const bc = exposed ? ((frameNo >> 2) % 2 ? C.gold : C.green) : C.big
+    edgeIndicator(g, l, bc, pr.x, pr.y, { tag: exposed ? 'WEAK!' : 'BOSS', dist: pr.dist, boss: true })
   }
 
   // The target: brackets, the lead diamond, the lock, and telegraphed boss/weak-spot alerts.
@@ -341,7 +384,13 @@ export function drawHud(g: G, l: Layout, w: Voyage, cam: THREE.PerspectiveCamera
         }
       }
     } else {
-      edgeArrow(g, l, c, pr.x, pr.y)
+      const isBoss = tgt.bossPhase > 0 || tgt.kind === 'vent'
+      const exposed = tgt.bossState === 'exposed'
+      edgeIndicator(g, l, exposed ? C.gold : c, pr.x, pr.y, {
+        tag: isBoss ? (exposed ? 'WEAK!' : 'BOSS') : undefined,
+        dist: pr.dist,
+        boss: isBoss,
+      })
     }
   }
 
@@ -399,7 +448,7 @@ export function drawHud(g: G, l: Layout, w: Voyage, cam: THREE.PerspectiveCamera
   if (l.buttons) drawButtons(g, l, w, ui, frameNo)
 }
 
-/** Top-left Overdrive valve meter + Kill Streak badge. */
+/** Top-left Overdrive valve meter + Kill Streak + active tactical wing order badge. */
 function drawTelemetry(g: G, l: Layout, w: Voyage, frameNo: number): void {
   const x = l.touch ? l.pause.x + l.pause.w + 4 : 4
   const y = 4
@@ -413,14 +462,21 @@ function drawTelemetry(g: G, l: Layout, w: Voyage, frameNo: number): void {
   rect(g, C.bakelite, x, y + 8, bw, 3)
   const fill = Math.round(bw * Math.max(0, Math.min(1, frac)))
   if (fill > 0) rect(g, active ? C.orange : ready ? C.gold : C.amber, x, y + 8, fill, 3)
+  let nextY = y + 14
   if (w.streak >= 2) {
-    const sy = y + 14
     const mult = Math.min(STREAK.maxMult, w.streak)
     const sc = mult >= 5 ? ((frameNo >> 2) % 2 ? C.text : C.gold) : C.gold
-    text(g, `x${mult} STREAK`, x, sy, sc, '#120d18')
+    text(g, `x${mult} STREAK`, x, nextY, sc, '#120d18')
     const sw = Math.round(bw * Math.max(0, w.streakTimer / (STREAK.window * 60)))
-    rect(g, C.bakelite, x, sy + 8, bw, 2)
-    if (sw > 0) rect(g, sc, x, sy + 8, sw, 2)
+    rect(g, C.bakelite, x, nextY + 8, bw, 2)
+    if (sw > 0) rect(g, sc, x, nextY + 8, sw, 2)
+    nextY += 13
+  }
+  const me = calzone(w)
+  if (w.wallTicks > 0 && me && hasWallWingman(w, me)) {
+    text(g, 'SHLD WALL', x, nextY, (frameNo >> 3) % 2 ? C.shield : C.text, '#120d18')
+  } else if (w.blitzTicks > 0) {
+    text(g, 'BLITZ', x, nextY, (frameNo >> 3) % 2 ? C.gold : C.orange, '#120d18')
   }
 }
 
@@ -438,7 +494,8 @@ function drawBossBar(g: G, l: Layout, w: Voyage, frameNo: number): void {
   if (l.widget && bx + bw > l.widget.x - 4) topY = Math.max(topY, l.widget.y + l.widget.h + 2)
   if (topY + 24 > v.h - 40) return
   const phaseTag = boss.bossPhase > 0 ? ` ${ROMAN[boss.bossPhase] ?? ''}` : ''
-  const title = boss.name + phaseTag
+  const roundTag = w.gauntletRound > 0 ? `R${w.gauntletRound}/3 ` : ''
+  const title = roundTag + boss.name + phaseTag
   textC(g, title, bx + bw / 2, topY, boss.bossState === 'exposed' ? C.gold : C.red, '#120d18')
   const whole = Math.max(0, Math.min(1, wholeness(boss)))
   rect(g, C.bakelite, bx, topY + 8, bw, 5)

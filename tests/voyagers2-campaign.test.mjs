@@ -4,12 +4,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { TREE, ACTS, newSave, afterSortie, readSave, isEnd, SORTIE_TITLES } from '../themes/voyagers2/engine/campaign.ts'
+import { TREE, ACTS, newSave, afterSortie, readSave, isEnd, SORTIE_TITLES, addBond, bondTier, bondLabel, isExtraCheese } from '../themes/voyagers2/engine/campaign.ts'
+import { ACE_GAUNTLET, computeAceMedal, readGauntletRecord, updateGauntletRecord } from '../themes/voyagers2/engine/gauntlet.ts'
 import { MISSIONS } from '../themes/voyagers2/engine/missions.ts'
 import { createWorld, step, calzone } from '../themes/voyagers2/engine/world.ts'
 import { createBot, botInput } from '../themes/voyagers2/engine/bot.ts'
 import { live } from '../themes/voyagers2/engine/ships.ts'
-import { BRIEFINGS, DEBRIEFS, TALKS, GENERIC, HOROSCOPE, ROOMS, ENDINGS, propTalk, debriefBonusLine } from '../themes/voyagers2/story/hub.ts'
+import { BRIEFINGS, DEBRIEFS, TALKS, GENERIC, HOROSCOPE, ROOMS, ENDINGS, DAILY_SPECIALS, crewBanterArc, propTalk, debriefBonusLine } from '../themes/voyagers2/story/hub.ts'
 import { SPEAKERS } from '../themes/voyagers2/story/cues.ts'
 
 const IDS = Object.keys(TREE)
@@ -127,28 +128,43 @@ test('help comes to the Deep Dish in the last slice, and the enemy runs', () => 
   assert.ok(w.ships.some(s => s.kind === 'rig' && s.side === 'us' && live(s)))
 })
 
-test('every Deep Dish room prop and reactive debrief line fits, is capitals, and has portraits on disk', () => {
+test('every Deep Dish room prop, daily special, crew banter arc, and reactive debrief line fits and has portraits on disk', () => {
   const props = ['oven', 'radio', 'pizza', 'porthole', 'moped', 'door', 'arcade', 'vending']
   const says = []
   for (const id of IDS) {
+    assert.ok(DAILY_SPECIALS[id]?.length === 2, `daily special for ${id}`)
+    says.push(...DAILY_SPECIALS[id])
+    for (const bond of [15, 35, 65, 90]) {
+      const arc = crewBanterArc(bond, id)
+      assert.ok(arc.length >= 3, `banter arc ${id}@${bond}`)
+      says.push(...arc)
+    }
     for (const p of props) {
-      const t = propTalk(p, id, {}, TREE[id].act)
-      assert.ok(t.says.length > 0, `${id}:${p}`)
-      says.push(...t.says)
-      for (const c of t.choice ?? []) {
-        assert.ok(c.label.length <= 22, `${id}:${p}:${c.label}`)
-        assert.equal(c.label, c.label.toUpperCase())
-        says.push(...c.reply)
+      for (const bond of [15, 90]) {
+        const t = propTalk(p, id, {}, TREE[id].act, bond)
+        assert.ok(t.says.length > 0, `${id}:${p}`)
+        says.push(...t.says)
+        for (const c of t.choice ?? []) {
+          assert.ok(c.label.length <= 22, `${id}:${p}:${c.label}`)
+          assert.equal(c.label, c.label.toUpperCase())
+          says.push(...c.reply)
+        }
       }
     }
   }
+  // Arcade cabinet offers PLAY ACE GAUNTLET action on every sortie.
+  const arcade = propTalk('arcade', 'firstshift', {}, 1, 15)
+  assert.ok(arcade.choice && arcade.choice[0].action === 'gauntlet')
   // Test Volcano pizza choice before HANS SHOT FIRST sets sugarCrash.
   const volcano = propTalk('pizza', 'hansshot', {}, 2)
   assert.ok(volcano.choice && volcano.choice[0].flag === 'sugarCrash')
-  // Reactive debrief bonus quips.
+  // Reactive debrief bonus quips (including Extra Cheese, Wingman Synergies, Hot Seat).
   for (const stats of [
     { ironStomach: true, result: 'won' },
+    { extraCheese: true, result: 'won' },
     { torpSaves: 2, result: 'won' },
+    { orderSynergies: 2, result: 'won' },
+    { swapKills: 1, result: 'won' },
     { maxStreak: 5, result: 'won' },
     { maxStreak: 3, result: 'won' },
   ]) {
@@ -166,4 +182,58 @@ test('every Deep Dish room prop and reactive debrief line fits, is capitals, and
     assert.ok(sp.moods.includes(mood), `${s.who} has no mood ${mood}`)
     assert.ok(existsSync(`public/${sp.dir}/portrait-${s.who}-${mood}.png`), `${s.who}-${mood}`)
   }
+})
+
+test('Crew Bond tiers, EXTRA CHEESE threshold, and backwards-compatible save migration', () => {
+  let s = newSave('rex')
+  assert.equal(s.bond, 15)
+  assert.equal(bondTier(s.bond), 'warm')
+  assert.equal(isExtraCheese(s.bond), false)
+  s = addBond(s, 20)
+  assert.equal(bondTier(s.bond), 'special')
+  assert.equal(bondLabel(s.bond), 'HOUSE SPECIAL')
+  s = addBond(s, 30)
+  assert.equal(bondTier(s.bond), 'pepperoni')
+  s = addBond(s, 50)
+  assert.equal(s.bond, 100, 'bond clamps at 100')
+  assert.equal(bondTier(s.bond), 'extracheese')
+  assert.equal(isExtraCheese(s.bond), true)
+  // Legacy v1 save without `bond` loads cleanly with default 15.
+  const legacy = JSON.stringify({ version: 1, pilot: 'nova', next: 'convoy', score: 3000, kills: 7, morale: 0.7, mood: 0.65, flags: {}, history: [] })
+  const migrated = readSave(legacy)
+  assert.ok(migrated)
+  assert.equal(migrated.bond, 15)
+  // afterSortie applies sortie bondGain + win bonus.
+  const next = afterSortie(newSave('rex'), 'firstshift', 'won', 4000, 9, 10)
+  assert.equal(next.bond, 15 + 10 + 4)
+})
+
+test('Ace Gauntlet medal ranks (S/A/B/C), local record persistence, and sharp-bot completion', () => {
+  assert.equal(computeAceMedal({ won: false, score: 12000, roundsCleared: 2, maxStreak: 3, torpSaves: 1, hullPct: 0, secs: 150 }), 'C')
+  assert.equal(computeAceMedal({ won: true, score: 9500, roundsCleared: 3, maxStreak: 1, torpSaves: 0, hullPct: 45, secs: 220 }), 'B')
+  assert.equal(computeAceMedal({ won: true, score: 15000, roundsCleared: 3, maxStreak: 2, torpSaves: 0, hullPct: 55, secs: 180 }), 'A')
+  assert.equal(computeAceMedal({ won: true, score: 23500, roundsCleared: 3, maxStreak: 4, torpSaves: 1, hullPct: 80, secs: 140 }), 'S')
+  assert.equal(computeAceMedal({ won: true, score: 18500, roundsCleared: 3, maxStreak: 3, torpSaves: 1, hullPct: 72, secs: 160 }), 'S')
+  // Local record round-trip and highest-rank retention.
+  const first = updateGauntletRecord(null, { won: true, score: 15000, roundsCleared: 3, maxStreak: 2, torpSaves: 0, hullPct: 60, secs: 185, pilot: 'rex' })
+  assert.equal(first.rank, 'A')
+  assert.equal(first.isNewBest, true)
+  const back = readGauntletRecord(JSON.stringify(first.record))
+  assert.deepEqual(back, first.record)
+  const second = updateGauntletRecord(first.record, { won: false, score: 6000, roundsCleared: 1, maxStreak: 1, torpSaves: 0, hullPct: 0, secs: 90, pilot: 'nova' })
+  assert.equal(second.rank, 'C')
+  assert.equal(second.isNewBest, false)
+  assert.equal(second.record.bestRank, 'A')
+  assert.equal(second.record.bestScore, 15000)
+  assert.equal(readGauntletRecord('{"version":2}'), null)
+  assert.equal(readGauntletRecord('not-json'), null)
+  // Verify Ace Gauntlet is completable end-to-end by a sharp bot.
+  const wins = [1, 2, 3].map(seed => {
+    const w = createWorld({ seed, mission: ACE_GAUNTLET, pilot: seed % 2 ? 'rex' : 'nova' })
+    const b = createBot('sharp', seed)
+    for (let i = 0; i < 60 * 60 * 8 && w.mission.stage !== 'done'; i++) step(w, botInput(b, w))
+    return w
+  }).filter(w => w.mission.result === 'won')
+  assert.ok(wins.length > 0, 'a sharp bot clears all 3 rounds of Ace Gauntlet')
+  assert.equal(wins[0].gauntletCleared, 3)
 })

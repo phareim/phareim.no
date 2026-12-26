@@ -352,3 +352,42 @@ export const SYSTEMS = {
   repairTicks: 18 * 60,
   deckRepairTicks: 6 * 60,
 }
+
+/** Tactical wingman formation orders & clutch synergy payoffs. */
+export const TACTICS = {
+  /** Shield Wall active window (seconds) and wingman flank distance (metres). */
+  wallDuration: 7,
+  wallRange: 800,
+  /** Shield regen multiplier & damage taken multiplier while Shield Wall is flanked. */
+  wallRegenMult: 2.4,
+  wallRegenWait: 1,
+  wallDmgMult: 0.78,
+  /** Instant stabilizer pulse (fraction of max shield) on clutch Shield Wall activation. */
+  wallPulse: 0.22,
+  /** Focus Blitz active window (seconds) when ordering ATTACK on a priority/boss target. */
+  blitzDuration: 6.5,
+  /** Cooldown (seconds) between synergy bonus payouts (prevents order-spam farming). */
+  synergyCool: 12,
+  /** Bonus points & Overdrive charge for clutch tactical synergies. */
+  blitzBonus: 250,
+  wallBonus: 250,
+  coverBonus: 250,
+  baitBonus: 300,
+  synergyCharge: 0.18,
+}
+
+/** Co-Pilot & Crew Vibe / Bond progression (0..100). */
+export const BOND = {
+  start: 15,
+  tier1: 30,
+  tier2: 60,
+  extraCheese: 85,
+  maxSortieGain: 25,
+  swapKill: 6,
+  torpSave: 5,
+  clutchSave: 4,
+  crossfire: 3,
+  synergy: 4,
+  ironStomach: 10,
+  sortieWon: 4,
+}

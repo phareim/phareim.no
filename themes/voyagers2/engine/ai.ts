@@ -161,7 +161,8 @@ function think(w: World, s: Ship, ai: Ai): void {
     return
   }
   // An ace runs when the ship is wrecked: the prince lives to talk another day, and so does Hans.
-  if (s.role === 'ace' && ai.mode !== 'flee' && wholeness(s) < 0.35) {
+  // In the Ace Gauntlet there are no retreats: aces fight to the finish.
+  if (s.role === 'ace' && w.mission.id !== 'gauntlet' && ai.mode !== 'flee' && wholeness(s) < 0.35) {
     setMode(ai, 'flee')
     w.events.push({ type: 'cue', cue: 'aceFlees', a: s.id })
     return
@@ -176,11 +177,11 @@ function think(w: World, s: Ship, ai: Ai): void {
     return
   }
   if (ai.mode === 'form' || ai.mode === 'escort') {
-    // Wingmen: told to form up, they hold; otherwise they go for whatever comes near.
+    // Wingmen: told to form up / hold Shield Wall, they stay tight; otherwise they go for whatever comes near.
     const lead = shipAt(w, ai.leader)
     const guard = live(lead) ? lead : s
     const near = enemiesNear(w, s, guard.pos, ai.mode === 'escort' ? 2600 : 3200)
-    if (ai.order !== 'form' && near.length > 0) {
+    if (ai.order !== 'form' && ai.order !== 'wall' && near.length > 0) {
       // Go for what is chasing the leader first.
       const chasing = live(lead) ? attackersOf(w, lead, 3000) : []
       const pick = chasing.find(o => !SHIPS[o.kind].capital) ?? near.find(o => !SHIPS[o.kind].capital) ?? near[0]!
@@ -202,8 +203,8 @@ function think(w: World, s: Ship, ai: Ai): void {
         return
       }
     }
-    // A wingman told to form up drops the fight.
-    if (ai.order === 'form' && ai.leader >= 0) { setMode(ai, 'form'); return }
+    // A wingman told to form up / hold Shield Wall drops the fight.
+    if ((ai.order === 'form' || ai.order === 'wall') && ai.leader >= 0) { setMode(ai, 'form'); return }
     // Switch to whoever is hitting us, sometimes.
     const hitter = shipAt(w, s.lastHitBy)
     if (s.sinceHit < 60 && live(hitter) && hitter.side !== s.side && hitter.id !== o.id && !SHIPS[hitter.kind].capital && chance(w.rng, 0.4)) s.target = hitter.id
@@ -301,12 +302,15 @@ function act(w: World, s: Ship, ai: Ai, dt: number): Controls {
       forwardTo(FWD, s.q)
       const off = angleBetween(FWD, LEAD)
       // Throttle: close in fast from far or on a target running away, sit on a tail near.
-      if ((d > 2200 || (d > 1100 && closure < 60) || (ai.order === 'help' && d > 700)) && s.fuel > 0.35) c.burn = true
+      const blitz = s.side === 'us' && w.blitzTicks > 0
+      if ((d > (blitz ? 1300 : 2200) || (d > 1100 && closure < 60) || (ai.order === 'help' && d > 700)) && s.fuel > 0.35) c.burn = true
       else if (d < 450 && off < 0.5 && s.speed > o.speed) c.brake = true
       // Trigger: on the aim point (as it sees it) and in range, keeping some charge back.
-      // They fire in bursts: about two thirds of the time, a rest between.
-      const burst = (w.tick + s.id * 23) % 100 < 65
-      if (burst && off < aimError(ai) + GUN.aiCone && d < GUN_RANGE && s.energy > 0.15) c.fire = true
+      // They fire in bursts: about two thirds of the time, a rest between (higher during Focus Blitz / Cover).
+      const duty = blitz ? 88 : (s.side === 'us' && ai.order === 'help') ? 82 : 65
+      const burst = (w.tick + s.id * 23) % 100 < duty
+      const cone = aimError(ai) * (blitz ? 0.7 : 1) + GUN.aiCone * (blitz ? 1.4 : 1)
+      if (burst && off < cone && d < GUN_RANGE && s.energy > 0.15) c.fire = true
       // Missile: locked, now and then (Bears & Aces commit slightly earlier).
       const mChance = (s.kind === 'bear' ? 0.35 : 0.25) + ai.skill * 0.25
       if (s.lock >= 1 && s.missiles > 0 && s.missileCool <= 0 && (w.tick + s.id) % 30 === 0 && chance(w.rng, mChance)) c.missile = true
@@ -357,11 +361,17 @@ function act(w: World, s: Ship, ai: Ai, dt: number): Controls {
       const along = dot(TMP2, FWD)
       s.cruise = Math.max(k.min, Math.min(k.max, lead.speed + along * 0.6))
       // Wing-link cover fire: while tucked on the leader's wing, snap shots at bandits crossing ahead.
-      if (d < 420 && k.gunRate > 0 && s.energy > 0.25) {
-        const opp = enemiesNear(w, s, s.pos, 1100).find(o => !SHIPS[o.kind].capital && offNose(s, o.pos) < 0.22)
+      // Under Shield Wall, cover fire widens and intercepts incoming enemy missiles near the leader.
+      const walled = s.side === 'us' && w.wallTicks > 0
+      if (d < (walled ? 560 : 420) && k.gunRate > 0 && s.energy > (walled ? 0.2 : 0.25)) {
+        const opp = enemiesNear(w, s, s.pos, walled ? 1400 : 1100).find(o => !SHIPS[o.kind].capital && offNose(s, o.pos) < (walled ? 0.34 : 0.22))
         if (opp && leadDir(LEAD, s.pos, s, opp, GUN.speed)) {
           forwardTo(FWD, s.q)
-          if (angleBetween(FWD, LEAD) < aimError(ai) + GUN.aiCone * 1.4) c.fire = true
+          if (angleBetween(FWD, LEAD) < aimError(ai) + GUN.aiCone * (walled ? 2.0 : 1.4)) c.fire = true
+        }
+        if (walled && (w.tick + s.id) % 18 === 0) {
+          const threat = w.missiles.find(m => m.side !== s.side && m.kind !== 'torpedo' && m.target === lead.id && dist(m.pos, s.pos) < 620)
+          if (threat) threat.hp = 0
         }
       }
       break

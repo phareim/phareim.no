@@ -140,6 +140,9 @@ export const LINES: Record<CueId, readonly Exchange[]> = {
   'order-form': [
     [mei('YOU ARE FLYING SOLO ON THIS ONE, CALZONE.')],
   ],
+  'order-wall': [
+    [mei('NO WINGMEN ON STATION FOR A SHIELD WALL. HOLD STEADY!')],
+  ],
   'order-help': [
     [mei('NO WING ON STATION. YOU HAVE EACH OTHER.', 'excited')],
   ],
@@ -150,6 +153,10 @@ export const LINES: Record<CueId, readonly Exchange[]> = {
   'order-form-dougie': [
     [dougie('COMING BACK! WAIT FOR ME!', 'eager')],
     [dougie('ON YOUR WING LIKE MELTED CHEESE!', 'eager')],
+  ],
+  'order-wall-dougie': [
+    [dougie('SHIELD WALL! TUCKING IN TIGHT LIKE A GARLIC KNOT!', 'eager')],
+    [dougie('MOPED SHIELD WALL! MY FLAMES WILL BLOCK THEM!', 'eager')],
   ],
   'order-help-dougie': [
     [dougie('HANG ON, I AM COMING!', 'eager')],
@@ -162,6 +169,10 @@ export const LINES: Record<CueId, readonly Exchange[]> = {
   'order-form-marge': [
     [marge('TUCKING IN ON YOUR FLANK. CONVOY STYLE.')],
   ],
+  'order-wall-marge': [
+    [marge('SHIELD WALL UP! NOBODY GETS PAST MY CHROME BUMPER.')],
+    [marge('TALL TALE LOCKING FLANKS! LET YOUR VALVES COOL, KIDS.')],
+  ],
   'order-help-marge': [
     [marge('NOBODY PICKS ON MY KIDS. TALL TALE INBOUND!')],
   ],
@@ -172,6 +183,10 @@ export const LINES: Record<CueId, readonly Exchange[]> = {
   'order-form-ridley': [
     [ridley('FORMING UP. KEEP IT TIGHT.')],
   ],
+  'order-wall-ridley': [
+    [ridley('SHIELD WALL FORMATION. BOOSTING YOUR DEFLECTORS.')],
+    [ridley('TIGHT ECHELON. SCREENING MISSILES OFF YOUR FLANK.', 'grim')],
+  ],
   'order-help-ridley': [
     [ridley('INTERCEPTING YOUR TAIL. HOLD STEADY.', 'grim')],
   ],
@@ -180,6 +195,9 @@ export const LINES: Record<CueId, readonly Exchange[]> = {
   ],
   'order-form-duo': [
     [duo('FORMATION? FINE. JUST DO NOT SCRATCH MY PAINT.', 'sweat')],
+  ],
+  'order-wall-duo': [
+    [duo('SHIELD WALL? FINE, BUT I AM THE SHINY SIDE.', 'grin')],
   ],
   'order-help-duo': [
     [duo('SAVING YOUR SKINS AGAIN. ADD IT TO THE TAB.', 'grin')],
@@ -198,6 +216,70 @@ export const LINES: Record<CueId, readonly Exchange[]> = {
   'taunted-parmesan': [
     [parm('HOW DARE YOU MOCK THE ROYAL RECIPE! FACE MY GRATER!', 'angry')],
     [parm('MY CAPE IS DRY-CLEAN ONLY! PREPARE TO BE SHREDDED!', 'angry')],
+  ],
+  synergyBlitz: [
+    [rex('FOCUS BLITZ! EVERYBODY POUR SAUCE ON THAT ONE!', 'cheerful'), nova('CLEAN CALL. LAYING DOWN FIRE.', 'smirk')],
+    [nova('FOCUS BLITZ LOCKED. SQUAD ON PRIORITY TARGET.', 'smirk'), rex('IT IS LIKE A GROUP ORDER OF PAIN!', 'cheerful')],
+  ],
+  synergyWall: [
+    [rex('SHIELD WALL LOCKED! SHIELDS SURGING BACK UP!', 'cheerful'), nova('TIGHT FORMATION. GOOD CALL.', 'smirk')],
+    [nova('SHIELD WALL STABILIZED. VALVES RECHARGING FAST.', 'smirk'), rex('WE ARE A ROLLING BRICK OVEN!', 'cheerful')],
+  ],
+  synergyCover: [
+    [rex('CLUTCH COVER! THEY PULLED HIM RIGHT OFF OUR TAIL!', 'cheerful'), nova('BREATHING ROOM. BACK ON OFFENSE.', 'smirk')],
+    [nova('CLUTCH INTERCEPT. AGGRO PULLED OFF THE CALZONE.', 'smirk'), rex('BUYING THE WHOLE WING GARLIC KNOTS!', 'cheerful')],
+  ],
+  synergyBait: [
+    [rex('BAIT AND SWITCH! HE DROPPED HIS TORPEDO LOCK!', 'cheerful'), nova('HOOK, LINE, AND CHEESY CRUST.', 'smirk')],
+    [nova('LOCK BROKEN. HE TOOK THE BAIT LIKE AN AMATEUR.', 'smirk'), rex('MY TRASH TALK IS CERTIFIED LETHAL!', 'cheerful')],
+  ],
+  bondBanter: [
+    [rex('IF WE NAME THE NOSE GUNS, CAN LEFT BE GARLIC AND RIGHT BE BASIL?', 'cheerful'), nova('I AM NOT SIGNING THAT FORM.', 'eyeroll')],
+    [nova('I KEPT A WARM SLICE ON THE VALVE BANK FOR YOU.', 'smirk'), rex('NOVA! YOU DO CARE! I AM TEARING UP!', 'cheerful')],
+    [rex('RATE THEIR JINGLE OUT OF TEN. I GIVE IT A THREE.', 'eating'), nova('NEGATIVE FOUR. PASS THE TAPE DECK.', 'eyeroll')],
+    [nova('YOU ACTUALLY CHECKED OUR SIX BEFORE TURNING. WHO ARE YOU?', 'smirk'), rex('GROWTH, NOVA. PERSONAL GROWTH.', 'cheerful')],
+    [rex('DO YOU THINK RIDLEY\'S CAT WOULD FLY CO-PILOT FOR US?'), nova('THE CAT HAS STANDARDS, REX.', 'smirk')],
+    [nova('SAME TIME NEXT ORBIT, PARTNER?', 'smirk'), rex('ONLY IF NONNA MAKES THE CORNER CUT!', 'cheerful')],
+  ],
+  extraCheese: [
+    [rex('EXTRA CHEESE LEVEL SYNC! I CAN READ YOUR MIND, NOVA!', 'cheerful'), nova('STOP READING MY MIND AND SHOOT.', 'smirk')],
+    [nova('EXTRA CHEESE CHEMISTRY. EVEN TINY WOULD GRIN AT THIS.', 'smirk'), rex('WE ARE UNSTOPPABLE AND DELICIOUS!', 'cheerful')],
+  ],
+  'bondShout-dougie': [
+    [dougie('WHOA! REX AND NOVA ARE IN THE ZONE! PUT ME IN THE POSTER!', 'eager')],
+    [dougie('THAT WAS SO COOL I ALMOST DROPPED MY GARLIC BUTTER!', 'eager')],
+  ],
+  'bondShout-marge': [
+    [marge('HOT DAMN! YOU TWO FLY LIKE ONE TRUCK WITH TWO HORNS!')],
+    [marge('TEN-FOUR, LEGENDS! EVEN THE GHOST VAN IS HONKING!', 'spooky')],
+  ],
+  'bondShout-ridley': [
+    [ridley('IMPRESSIVE SYNC. THE CAT JUST STOOD UP AND APPLAUDED.')],
+    [ridley('TEXTBOOK TEAMWORK, CALZONE. KEEP THAT RHYTHM.', 'grim')],
+  ],
+  'bondShout-duo': [
+    [duo('NOT BAD, KIDS! ALMOST AS SMOOTH AS MY KESSEL RUN!', 'grin')],
+    [duo('OKAY, EXTRA CHEESE HAS STYLE. DO NOT TELL NONNA I SAID THAT.', 'grin')],
+  ],
+  gauntletLaunch: [
+    [mei('ACE GAUNTLET LIVE! THREE BOSS ROUNDS: PARMESAN, DUO, THEN OUTLET PRIME!', 'excited'),
+      nonna('NO RETREATS. BRING HOME THE GOLD MEDAL.')],
+  ],
+  gauntletR1: [
+    [parm('ROUND ONE! THE PRINCE NEVER MISSES A REMATCH!', 'angry'),
+      mei('ROUND ONE OF THREE. TAKE DOWN THE GOLDEN GRATER!', 'excited')],
+  ],
+  gauntletR2: [
+    [duo('ROUND TWO! NO HARD FEELINGS, KIDS, JUST HIGH SCORES!', 'grin'),
+      mei('HANS DUO INBOUND! WATCH HIS KESSEL SPRINT!', 'excited')],
+  ],
+  gauntletR3: [
+    [mei('FINAL ROUND! OUTLET PRIME AND BOMBER ESCORTS! TORPEDOES HOT!', 'excited'),
+      nonna('CLOSE THEIR DRIVE-THROUGH FOR GOOD!', 'stern')],
+  ],
+  gauntletWon: [
+    [mei('GAUNTLET CLEARED! ALL THREE ROUNDS! THE ARCADE BOARD IS MELTING!', 'excited'),
+      nonna('MY ACES. DOUBLE EXTRA CHEESE TONIGHT!')],
   ],
   streak3: [
     [rex('THREE IN A ROW! WE ARE COOKING WITH GAS!', 'cheerful'), nova('VACUUM TUBES. NOT GAS.', 'eyeroll')],

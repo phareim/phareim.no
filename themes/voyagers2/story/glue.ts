@@ -5,6 +5,7 @@
  * which seat, a shield gone becomes a complaint, the autopilot lighting up a
  * line. Pure; it keeps a little memory of its own (`Glue`).
  */
+import { BOND } from '../engine/balance.ts'
 import { autoGoal, calzone } from '../engine/world.ts'
 import type { Voyage } from '../engine/world.ts'
 import { CUES } from './cues.ts'
@@ -16,10 +17,11 @@ export interface Glue {
   autoWas: boolean
   fought: boolean
   nextBanter: number
+  banterCount: number
 }
 
 export function createGlue(): Glue {
-  return { shieldsWereUp: true, hurtSaid: false, autoWas: false, fought: false, nextBanter: 600 }
+  return { shieldsWereUp: true, hurtSaid: false, autoWas: false, fought: false, nextBanter: 600, banterCount: 0 }
 }
 
 const has = (id: string): id is CueId => Object.prototype.hasOwnProperty.call(CUES, id)
@@ -73,6 +75,20 @@ export function cuesFor(g: Glue, w: Voyage): CueId[] {
       case 'swap':
         out.push('swap')
         break
+      case 'streak':
+      case 'clutch':
+      case 'synergy':
+        if (w.bond >= BOND.tier1) {
+          const wing = w.ships.find(s => s.side === 'us' && s.dead === 0 && !s.gone && s.id !== w.player && has('bondShout-' + s.pilot))
+          if (wing) out.push(('bondShout-' + wing.pilot) as CueId)
+        }
+        if (w.bond >= BOND.extraCheese && (e.type === 'synergy' || (e.type === 'streak' && (e.value ?? 0) >= 3))) {
+          out.push('extraCheese')
+        }
+        break
+      case 'overdrive':
+        if (e.value === 1 && w.bond >= BOND.extraCheese) out.push('extraCheese')
+        break
     }
   }
   if (me) {
@@ -86,12 +102,19 @@ export function cuesFor(g: Glue, w: Voyage): CueId[] {
   const auto = autoGoal(w) === 'nav'
   if (auto && !g.autoWas && g.fought) { out.push('navClear'); out.push('autoTeach') }
   g.autoWas = auto
-  // Now and then: the enemy sings in a fight, the two talk when it is quiet.
+  // Now and then: the enemy sings in a fight, the two talk when it is quiet (high Bond unlocks extra banter).
   if (w.tick >= g.nextBanter) {
     g.nextBanter = w.tick + 60 * 9
     const enemies = w.ships.some(s => s.side === 'them' && s.dead === 0 && !s.gone)
-    if (w.mission.stage === 'fly') out.push(enemies ? 'jingle' : 'chatter')
-    else if (w.mission.stage === 'auto') out.push('chatter')
+    const highBond = w.bond >= BOND.tier1
+    const talkCue: CueId = highBond && (w.bond >= BOND.tier2 || g.banterCount % 2 === 0) ? 'bondBanter' : 'chatter'
+    if (w.mission.stage === 'fly') {
+      if (enemies) out.push(highBond && g.banterCount % 3 === 1 ? 'bondBanter' : 'jingle')
+      else out.push(talkCue)
+    } else if (w.mission.stage === 'auto') {
+      out.push(talkCue)
+    }
+    g.banterCount++
   }
   return out
 }

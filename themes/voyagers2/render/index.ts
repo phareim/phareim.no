@@ -111,6 +111,17 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
           }
           const lbl = labels[e.kind ?? ''] ?? 'BONUS!'
           addFx({ kind: 'word', x: e.pos.x, y: e.pos.y + 12, z: e.pos.z, life: 64, r: 0, text: `${lbl} +${e.value ?? 0}`, colour: C.orange })
+        } else if (e.type === 'synergy' && e.pos) {
+          const labels: Record<string, string> = {
+            wall: 'SHIELD WALL!',
+            blitz: 'FOCUS BLITZ!',
+            cover: 'CLUTCH COVER!',
+            bait: 'BAIT+SWITCH!',
+          }
+          const lbl = labels[e.kind ?? ''] ?? 'SYNERGY!'
+          const col = e.kind === 'wall' ? C.shield : e.kind === 'cover' ? C.green : C.gold
+          addFx({ kind: 'word', x: e.pos.x, y: e.pos.y + 14, z: e.pos.z, life: 68, r: 0, text: `${lbl} +${e.value ?? 0}`, colour: col })
+          if (e.kind === 'wall') addFx({ kind: 'shield', x: e.pos.x, y: e.pos.y, z: e.pos.z, life: 12, r: 22 })
         } else if (e.type === 'bossPhase' && e.pos) {
           scene.shake(1.6)
           addFx({ kind: 'boom', x: e.pos.x, y: e.pos.y, z: e.pos.z, life: 36, r: 22 })

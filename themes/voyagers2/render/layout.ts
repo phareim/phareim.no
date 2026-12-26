@@ -166,3 +166,45 @@ export function toLogical(l: Layout, cssX: number, cssY: number): { x: number; y
 export function inside(r: Rect, x: number, y: number): boolean {
   return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h
 }
+
+/**
+ * Clamp an off-screen directional pointer onto the safe inner perimeter of `l.view`,
+ * keeping clear of the site's RadioWidget, top-left pause/telemetry, and touch buttons.
+ */
+export function edgeAnchor(
+  l: Layout,
+  x: number,
+  y: number,
+  pad = 12,
+): { ax: number; ay: number; dx: number; dy: number } {
+  const v = l.view
+  const cx = v.x + v.w / 2
+  const cy = v.y + v.h / 2
+  let dx = x - cx
+  let dy = y - cy
+  const len = Math.hypot(dx, dy)
+  if (len < 1e-6) { dx = 0; dy = -1 } else { dx /= len; dy /= len }
+  const minX = v.x + pad
+  const maxX = v.x + v.w - pad
+  const minY = v.y + pad
+  const maxY = v.y + v.h - pad
+  const mx = Math.max(1, (maxX - minX) / 2)
+  const my = Math.max(1, (maxY - minY) / 2)
+  const k = Math.min(Math.abs(dx) > 1e-6 ? mx / Math.abs(dx) : Infinity, Math.abs(dy) > 1e-6 ? my / Math.abs(dy) : Infinity)
+  let ax = clamp(cx + dx * k, minX, maxX)
+  let ay = clamp(cy + dy * k, minY, maxY)
+  // Keep clear of the global RadioWidget in the top-right corner.
+  if (l.widget && ax >= l.widget.x - 10 && ax <= l.widget.x + l.widget.w + 4 && ay <= l.widget.y + l.widget.h + 12) {
+    ay = clamp(l.widget.y + l.widget.h + 12, minY, maxY)
+  }
+  // Keep clear of the top-left pause chip & OVR telemetry band.
+  const leftClear = l.touch ? l.pause.x + l.pause.w + 42 : 44
+  if (ax <= leftClear && ay <= 26) {
+    ay = clamp(28, minY, maxY)
+  }
+  // Keep clear of the bottom-right touch thumb buttons.
+  if (l.buttons && ax >= l.buttons.ovr.x - 10 && ay >= l.buttons.msl.y - 10) {
+    ay = clamp(l.buttons.msl.y - 12, minY, maxY)
+  }
+  return { ax: Math.round(ax), ay: Math.round(ay), dx, dy }
+}
