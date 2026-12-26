@@ -9,7 +9,7 @@ import {
   TURBO_MIN, LANDMARK_SCORE, RIVAL_BEAT_LEAD, RIVALS,
   createGame, stepGame, autopilot, displaySpeed, totalScore, worldX, nearestCenter,
   segmentAt, difficulty, stageWeather, stageLandmark, stageRival, isSlickWeather,
-  spawnStageRival, activeRivalCar,
+  spawnStageRival, activeRivalCar, forkApproach,
 } from '../themes/outrun/engine.ts'
 
 const GAS = { steer: 0, gas: true, brake: false }
@@ -690,5 +690,64 @@ describe('rivals, landmarks & overpasses', () => {
     assert.equal(s.col, 1)
     assert.ok(s.landmarkSeg > s.stageStartSeg, 'Stage 2 landmark located after entering checkpoint')
     assert.ok(s.segments[s.landmarkSeg].props.some(p => p.kind === 'landmark'))
+  })
+})
+
+describe('fork highway signs & ghost recording', () => {
+  it('surfaces upcoming left/right fork route names, final-fork flag and steer bias before forkDecide', () => {
+    const s = clean(81)
+    assert.equal(forkApproach(s), null, 'far from fork returns null')
+    // Place advance overhead highway sign well ahead of forkZoneStart.
+    assert.ok(s.segments.slice(s.forkZoneStart - 130, s.forkZoneStart - 90).some(
+      seg => seg.props.some(p => p.kind === 'gantry' && p.label === 'NORTH SHORE|MILL TOWNS'),
+    ))
+    s.position = (s.forkDecide - 80) * SEG_LEN
+    s.playerX = s.base - 0.5
+    const fa = forkApproach(s)
+    assert.ok(fa)
+    assert.equal(fa.leftName, 'NORTH SHORE')
+    assert.equal(fa.rightName, 'MILL TOWNS')
+    assert.equal(fa.finalFork, false)
+    assert.equal(fa.steerSide, -1)
+
+    // Stage 4 -> Stage 5 fork flags finalFork so A-E destination badges appear.
+    const late = clean(82, { col: 3, node: 2 })
+    late.position = (late.forkDecide - 60) * SEG_LEN
+    late.playerX = late.base + 0.5
+    const faFinal = forkApproach(late)
+    assert.ok(faFinal)
+    assert.equal(faFinal.finalFork, true)
+    assert.equal(faFinal.leftNode, 2)
+    assert.equal(faFinal.rightNode, 3)
+    assert.equal(faFinal.steerSide, 1)
+  })
+
+  it('records stage ghost samples during driving and emits splitTime, routePrefix and ghost on checkpoint and goal', () => {
+    const s = clean(83)
+    s.position = (s.forkZoneStart - 25) * SEG_LEN
+    s.playerX = 0
+    s.speed = MAX_SPEED * 0.75
+    const events = run(s, 8, st => {
+      const seg = segmentAt(st, st.position)
+      const target = seg.centers.length === 2 ? seg.centers[1] : seg.centers[0] + 0.64
+      return { steer: Math.max(-1, Math.min(1, (target - st.playerX) * 3)), gas: true, brake: false }
+    })
+    const cp = events.find(e => e.type === 'checkpoint')
+    assert.ok(cp)
+    assert.ok(cp.splitTime > 0)
+    assert.deepEqual(cp.routePrefix, [0])
+    assert.ok(Array.isArray(cp.ghost) && cp.ghost.length >= 2)
+
+    const end = clean(84, { col: 4, node: 4 })
+    end.position = (end.goalAt - 25) * SEG_LEN
+    end.playerX = end.segments[end.goalAt].centers[0]
+    end.speed = MAX_SPEED * 0.8
+    const goalEvs = run(end, 3, GAS)
+    const goal = goalEvs.find(e => e.type === 'goal')
+    assert.ok(goal)
+    assert.equal(goal.node, 4)
+    assert.ok(goal.splitTime > 0)
+    assert.equal(goal.routePrefix.length, 5)
+    assert.ok(Array.isArray(goal.ghost) && goal.ghost.length >= 2)
   })
 })

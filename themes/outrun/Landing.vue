@@ -17,6 +17,17 @@
           <p class="px-hint px-blink">▶ {{ hint('PRESS ENTER TO DRIVE', 'TAP TO DRIVE') }} ◀</p>
           <p class="px-hint px-dim">{{ hint('↑ GAS · ↓ BRAKE · ← → STEER · SHIFT BOOST · M TAPE', 'DRAG STEER · 2ND FINGER BRAKE · TAP BOOST') }}</p>
           <p v-if="highScore > 0" class="px-hud px-dim">HIGH SCORE {{ highScore }}</p>
+          <p class="px-hud drive-postcards">
+            <span>{{ postcardsBadge }}</span>
+            <span class="drive-stamps" aria-hidden="true">
+              <span
+                v-for="letter in ENDING_LETTERS"
+                :key="letter"
+                class="drive-stamp"
+                :class="{ found: discoveredEndings.includes(letter) }"
+              >{{ letter }}</span>
+            </span>
+          </p>
           <p class="px-hud drive-maker">(C) 1Q89 SLEEPY PRODUCTIONS</p>
         </div>
       </div>
@@ -35,7 +46,85 @@
       >II</button>
       <div v-else-if="phase === 'over' && result" class="drive-over">
         <h1 class="px-title">{{ title }}</h1>
-        <p v-if="ending" class="px-hud drive-ending">{{ ending }}</p>
+        <p v-if="endingPostcard" class="px-hud drive-postcard-head" :style="{ '--px-hud': endingPostcard.accent }">
+          <span>POSTCARD {{ endingPostcard.letter }} · {{ endingPostcard.title }}</span>
+          <span v-if="result.isNewEnding" class="drive-new-tag px-blink">NEW!</span>
+        </p>
+        <p v-if="endingPostcard" class="px-hud drive-ending">{{ endingPostcard.blurb }}</p>
+        <div class="drive-route-box">
+          <svg
+            class="drive-pyramid"
+            viewBox="0 0 212 72"
+            shape-rendering="crispEdges"
+            role="img"
+            :aria-label="`Route map: ${result.route.join(' to ')}`"
+          >
+            <line
+              v-for="(edge, idx) in PYRAMID_EDGES"
+              :key="'e' + idx"
+              :x1="px(edge.fromCol)"
+              :y1="py(edge.fromCol, edge.fromNode)"
+              :x2="px(edge.toCol)"
+              :y2="py(edge.toCol, edge.toNode)"
+              stroke="#2a3668"
+              stroke-width="2"
+            />
+            <line
+              v-for="(seg, idx) in routeSegments"
+              :key="'rs' + idx"
+              :x1="seg.x1"
+              :y1="seg.y1 + 2"
+              :x2="seg.x2"
+              :y2="seg.y2 + 2"
+              stroke="#6cf0e8"
+              stroke-width="2"
+            />
+            <line
+              v-for="(seg, idx) in routeSegments"
+              :key="'rg' + idx"
+              :x1="seg.x1"
+              :y1="seg.y1"
+              :x2="seg.x2"
+              :y2="seg.y2"
+              stroke="#ffe45c"
+              stroke-width="3"
+            />
+            <g v-for="nd in PYRAMID_NODES" :key="`${nd.col}-${nd.node}`">
+              <rect
+                :x="px(nd.col) - 4"
+                :y="py(nd.col, nd.node) - 4"
+                width="8"
+                height="8"
+                fill="#0a0c1e"
+              />
+              <rect
+                :x="px(nd.col) - 3"
+                :y="py(nd.col, nd.node) - 3"
+                width="6"
+                height="6"
+                :fill="nodeFill(nd.col, nd.node, nd.letter)"
+              />
+              <text
+                v-if="nd.letter"
+                :x="px(nd.col) + 10"
+                :y="py(nd.col, nd.node) + 4"
+                :fill="letterFill(nd.node, nd.letter)"
+                class="drive-pyramid-letter"
+              >{{ nd.letter }}</text>
+            </g>
+          </svg>
+          <p class="px-hud drive-postcards drive-postcards-over">
+            <span>{{ postcardsBadge }}</span>
+            <span class="drive-stamps" aria-hidden="true">
+              <span
+                v-for="letter in ENDING_LETTERS"
+                :key="letter"
+                class="drive-stamp"
+                :class="{ found: discoveredEndings.includes(letter), active: result.endingLetter === letter }"
+              >{{ letter }}</span>
+            </span>
+          </p>
+        </div>
         <p class="px-hud">SCORE {{ result.score }}</p>
         <p v-if="statsLine" class="px-hud drive-stats">{{ statsLine }}</p>
         <table class="drive-splits">
@@ -43,6 +132,11 @@
             <td class="drive-splits-n">{{ i + 1 }}</td>
             <td>{{ name }}</td>
             <td class="drive-splits-t">{{ i < result.splits.length ? lap(result.splits[i]) : '' }}</td>
+            <td
+              v-if="hasDeltas"
+              class="drive-splits-d"
+              :style="splitDeltaStyle(i)"
+            >{{ splitDeltaShort(i) }}</td>
           </tr>
         </table>
         <p v-if="isNewHigh" class="px-hud px-blink" style="--px-hud: #ffe45c">NEW HIGH SCORE!</p>
@@ -57,6 +151,11 @@
 <script setup lang="ts">
 import DefaultLanding from '~/themes/base/DefaultLanding.vue'
 import type { OutrunResult } from './engine'
+import {
+  ENDING_LETTERS, ENDINGS_STORAGE_KEY, PYRAMID_EDGES, PYRAMID_NODES,
+  endingForNode, formatPostcardsBadge, formatSplitDelta, parseEndings,
+  type EndingLetter,
+} from './records'
 
 /** The game is its own chunk (2026-09-30): the landing is the title screen. */
 const OutRun = defineAsyncComponent(() => import('./OutRun.vue'))
@@ -71,19 +170,74 @@ const paused = ref(false)
 const result = ref<OutrunResult | null>(null)
 const highScore = ref(0)
 const isNewHigh = ref(false)
+const discoveredEndings = ref<EndingLetter[]>([])
 
 /** This run's world rank, once the Hall of Fame has answered. */
 const rank = computed(() => lastSubmission.value?.game === 'outrun' && result.value && lastSubmission.value.score === result.value.score ? lastSubmission.value : null)
 
-/** One line of epilogue per road the mountains can be reached on (the fifth column, easiest to hardest). */
-const ENDINGS = [
-  'A VALLEY FULL OF RED TREES. REX FINDS THE ONLY DINER IN IT.',
-  'THE CABIN HAS A STOVE, A PORCH AND NO PHONE. PERFECT.',
-  'GRANITE ON BOTH SIDES. THE TAPE TURNS OVER TO SIDE B.',
-  'FIRST SNOW OF 1989. AGAIN. REX BUILDS A SNOW PIZZA.',
-  'TOP OF THE WORLD. NOVA SAYS IT IS A HILL. IT IS FINE.',
-]
-const ending = computed(() => (result.value?.reason === 'goal' ? ENDINGS[result.value.node] ?? '' : ''))
+const postcardsBadge = computed(() => formatPostcardsBadge(discoveredEndings.value))
+
+const endingPostcard = computed(() => (result.value?.reason === 'goal' ? endingForNode(result.value.node) : null))
+
+const routeNodes = computed<number[]>(() => {
+  const r = result.value
+  if (!r) return [0]
+  if (r.routeNodes && r.routeNodes.length > 0) return r.routeNodes
+  return r.route.map((_, i) => (i === r.route.length - 1 ? r.node : 0))
+})
+
+function px(col: number) {
+  return 16 + col * 42
+}
+
+function py(col: number, node: number) {
+  return Math.round(36 + (node - col / 2) * 14)
+}
+
+const routeSegments = computed(() => {
+  const nodes = routeNodes.value
+  const out: { x1: number, y1: number, x2: number, y2: number }[] = []
+  for (let c = 0; c + 1 < nodes.length; c++) {
+    out.push({
+      x1: px(c),
+      y1: py(c, nodes[c]!),
+      x2: px(c + 1),
+      y2: py(c + 1, nodes[c + 1]!),
+    })
+  }
+  return out
+})
+
+function nodeFill(col: number, node: number, letter?: EndingLetter) {
+  const nodes = routeNodes.value
+  if (col < nodes.length && nodes[col] === node) {
+    if (col === nodes.length - 1) return result.value?.reason === 'goal' ? '#ffe45c' : '#e2343f'
+    return '#ffe9c4'
+  }
+  if (letter && discoveredEndings.value.includes(letter)) return '#b89f4c'
+  return '#485280'
+}
+
+function letterFill(node: number, letter: EndingLetter) {
+  if (result.value?.reason === 'goal' && result.value.node === node) return '#ffe45c'
+  if (discoveredEndings.value.includes(letter)) return '#ffe9c4'
+  return '#8a90b8'
+}
+
+const hasDeltas = computed(() => (result.value?.splitDeltas?.length ?? 0) > 0)
+
+function splitDeltaShort(i: number) {
+  const r = result.value
+  if (!r?.splitDeltas || i >= r.splitDeltas.length) return ''
+  return formatSplitDelta(r.splitDeltas[i] ?? null, !!r.newPbSplits?.[i]).short
+}
+
+function splitDeltaStyle(i: number) {
+  const r = result.value
+  if (!r?.splitDeltas || i >= r.splitDeltas.length) return undefined
+  const badge = formatSplitDelta(r.splitDeltas[i] ?? null, !!r.newPbSplits?.[i])
+  return { color: badge.color }
+}
 
 /** Compact driving-style highlights for the result plate. */
 const statsLine = computed(() => {
@@ -113,7 +267,10 @@ const title = computed(() => {
 })
 
 onMounted(() => {
-  highScore.value = parseInt(localStorage.getItem('outrunHighScore') || '0', 10) || 0
+  try {
+    highScore.value = parseInt(localStorage.getItem('outrunHighScore') || '0', 10) || 0
+    discoveredEndings.value = parseEndings(localStorage.getItem(ENDINGS_STORAGE_KEY))
+  } catch { /* private mode */ }
 })
 
 // The game owns the arrows while the tape screen or a run is up.
@@ -132,11 +289,18 @@ function onPhase(p: typeof phase.value) {
 
 function onOver(r: OutrunResult) {
   result.value = r
+  if (r.discoveredEndings) {
+    discoveredEndings.value = r.discoveredEndings
+  } else {
+    try {
+      discoveredEndings.value = parseEndings(localStorage.getItem(ENDINGS_STORAGE_KEY))
+    } catch { /* private mode */ }
+  }
   if (r.score > 0) submitScore('outrun', r.score)
   isNewHigh.value = r.score > highScore.value && r.score > 0
   if (isNewHigh.value) {
     highScore.value = r.score
-    localStorage.setItem('outrunHighScore', String(r.score))
+    try { localStorage.setItem('outrunHighScore', String(r.score)) } catch { /* private mode */ }
   }
 }
 </script>
@@ -313,15 +477,84 @@ function onOver(r: OutrunResult) {
 
 .landing .drive-ending {
   --px-hud: #ffe45c;
-  line-height: 1.5;
-  margin: 0 auto 0.6em;
+  line-height: 1.4;
+  margin: 0 auto 0.45em;
   max-width: 34em;
   text-wrap: balance;
 }
+.landing .drive-postcard-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0.25em auto 0.25em;
+}
+.drive-new-tag {
+  background: #ffe45c;
+  color: #0a0c1e;
+  padding: 1px 5px;
+  text-shadow: none !important;
+}
+.landing .drive-postcards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  --px-hud: #ffe9c4;
+  margin: 4px auto 0;
+}
+.landing .drive-postcards-over {
+  margin: 2px auto 0;
+}
+.drive-stamps {
+  display: inline-flex;
+  gap: 4px;
+}
+.drive-stamp {
+  display: inline-block;
+  min-width: 14px;
+  padding: 0 3px;
+  border: 1px solid #485280;
+  color: #8a90b8;
+  background: #0e1330;
+  font-size: 0.85em;
+  line-height: 1.3;
+  text-shadow: none;
+}
+.drive-stamp.found {
+  border-color: #ffe45c;
+  color: #ffe45c;
+  background: #222a58;
+}
+.drive-stamp.active {
+  border-color: #6cf0e8;
+  color: #0a0c1e;
+  background: #ffe45c;
+}
+.drive-route-box {
+  margin: 0.35em auto 0.4em;
+  padding: 6px 10px;
+  background: #0e1330;
+  border: 1px solid #485280;
+  display: inline-block;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.drive-pyramid {
+  display: block;
+  width: 212px;
+  height: 72px;
+  margin: 0 auto;
+}
+.drive-pyramid-letter {
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  -webkit-font-smoothing: none;
+}
 
-/* The lap table: stage, road, time. */
+/* The lap table: stage, road, time, delta. */
 .drive-splits {
-  margin: 0.5em auto 0.5em;
+  margin: 0.4em auto 0.45em;
   border-collapse: collapse;
   font-family: var(--font-pixel);
   -webkit-font-smoothing: none;
@@ -332,6 +565,37 @@ function onOver(r: OutrunResult) {
 @media (min-width: 600px) {
   .drive-splits {
     font-size: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .landing .drive-over .px-title {
+    font-size: 1.75em;
+    margin: 0 0 0.2em;
+  }
+  .landing .drive-over .px-hud {
+    font-size: 11px;
+    margin-top: 2px;
+    margin-bottom: 2px;
+  }
+  .landing .drive-ending {
+    font-size: 10px;
+    line-height: 1.35;
+    margin-bottom: 4px;
+  }
+  .drive-route-box {
+    padding: 4px 8px;
+    margin: 4px auto;
+  }
+  .drive-pyramid {
+    width: 176px;
+    height: 60px;
+  }
+  .drive-splits {
+    font-size: 11px;
+    margin: 4px auto;
+  }
+  .drive-splits td {
+    padding: 1px 5px;
   }
 }
 .drive-splits td {
@@ -345,5 +609,9 @@ function onOver(r: OutrunResult) {
 .drive-splits .drive-splits-t {
   text-align: right;
   color: #ffe45c;
+}
+.drive-splits .drive-splits-d {
+  text-align: right;
+  color: #6cf0e8;
 }
 </style>

@@ -114,3 +114,24 @@ export function remapRivalRgb(livery: RivalId, r: number, g: number, b: number):
   const nb = Math.min(255, Math.round(b * (1 - strength) + target[2] * scale * strength))
   return [nr, ng, nb]
 }
+
+/**
+ * Maps an opaque vehicle pixel into a crisp checkerboard-translucent cyan
+ * pace-car hologram: outline edges stay solid bright cyan, interior pixels
+ * alternate opaque cyan / transparent so zero smooth alpha is ever used.
+ */
+export function remapGhostPixel(
+  x: number,
+  y: number,
+  r: number,
+  g: number,
+  b: number,
+  isEdge: boolean,
+): [number, number, number, number] {
+  if (isEdge) return [108, 240, 232, 255]
+  if (((x + y) & 1) === 0) return [0, 0, 0, 0]
+  const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255
+  if (lum > 0.68) return [224, 252, 250, 255]
+  if (lum > 0.35) return [108, 240, 232, 255]
+  return [46, 154, 186, 255]
+}

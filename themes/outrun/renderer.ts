@@ -27,6 +27,7 @@ import {
   SEG_LEN, DRAW_DIST, ROAD_W, LANES, MAX_SPEED, PLAYER_HALF_W, TRAFFIC_KINDS, STAGES,
   STAGE_COUNT, TUNNEL_WALL, TUNNEL_H, CHAIN_WINDOW, TURBO_MIN, DRIFT_BOOST_TIME, DRIFT_SUPER_TIME,
   RIVALS, activeRivalCar, displaySpeed, totalScore, roadY, segmentAt, worldX, stageDef, seaSide,
+  forkApproach, nearestCenter,
   type OutrunState, type RoadSegment, type RoadProp, type Sky, type Biome, type Weather,
   type OverpassKind, type LandmarkStyle,
 } from './engine'
@@ -34,6 +35,9 @@ import {
   CREAM, GOLD, ORANGE, RED, TEAL, AURORA_GREEN, AURORA_VIOLET, DIM, NAVY, INK,
   mix, shadeHex, type Shade,
 } from './color'
+import {
+  PYRAMID_EDGES, PYRAMID_NODES, destinationLetter, endingForNode, type EndingLetter,
+} from './records'
 import { createPixelStage, type PixelStage } from '../base/pixel/stage'
 import { canvasPixelRatio } from '../../composables/useDeviceCapability'
 import { bayer, bigTextWidth, drawBigText, drawText, textWidth, wrapText } from '../base/pixel/sprites'
@@ -124,6 +128,23 @@ export interface FrameUI {
   touchSteer?: { active: boolean, value: number }
   /** Optional lightning flash intensity (0..1) from storm controller. */
   lightning?: number
+  /** Beat-synced horizon pulse & accent inks when Global Radio is playing. */
+  radioBeat?: { pulse: number, accent: string, secondary: string, active: boolean }
+  /** Personal-Best Ghost Pace Car pose along the current stage. */
+  ghost?: { z: number, relX: number } | null
+  /** Stage-clear checkpoint card showing glowing route pyramid + split delta. */
+  checkpointCard?: {
+    t: number
+    life: number
+    deltaText: string
+    deltaColor: string
+    isNewPb: boolean
+    stageName: string
+    col: number
+    node: number
+  } | null
+  /** Discovered postcard ending letters ('A'..'E') for pyramid pips. */
+  discoveredEndings?: readonly EndingLetter[]
 }
 
 interface Particle {
@@ -427,6 +448,21 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     g.beginPath()
     g.rect(0, 0, SW, HY)
     g.clip()
+    // Subtle beat-synced Bayer-dithered synthwave horizon glow behind the skyline & range when Global Radio plays.
+    if (ui.radioBeat?.active && ui.radioBeat.pulse > 0.06 && !flash && !ui.reduced) {
+      const p = ui.radioBeat.pulse
+      const glowH = Math.max(3, Math.round(3 + p * 8))
+      const y0 = Math.max(0, HY - glowH)
+      for (let y = y0; y < HY; y++) {
+        const f = (y - y0) / glowH
+        const dens = f * f * p * 0.42
+        if (dens < 0.05) continue
+        g.fillStyle = f > 0.62 ? ui.radioBeat.accent : ui.radioBeat.secondary
+        for (let x = 0; x < SW; x += 2) {
+          if (bayer(x, y) < dens) g.fillRect(x, y, 2, 1)
+        }
+      }
+    }
     // The range: out of sight in town, the whole sky by the last stage.
     if (mountains > 0.02) band('mountains', 0.1, Math.round((1 - mountains) * 86))
     switch (biome) {
@@ -777,11 +813,13 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       if (!list) bySeg.set(i, list = [])
       list.push(car)
     }
+    const ghost = ui.phase === 'play' && state.status === 'run' ? ui.ghost ?? null : null
+    const ghostSeg = ghost ? Math.floor(ghost.z / SEG_LEN) : -1
     for (let i = sliceCount - 1; i >= 0; i--) {
       const sl = slices[i]!
       const seg = sl.seg
       const clip = Math.round(sl.clip)
-      if (sl.y2 >= clip && sl.y1 >= clip && seg.props.length === 0 && !bySeg.has(seg.index) && !seg.tunnel && !seg.overpass) continue
+      if (sl.y2 >= clip && sl.y1 >= clip && seg.props.length === 0 && !bySeg.has(seg.index) && seg.index !== ghostSeg && !seg.tunnel && !seg.overpass) continue
       const needClip = clip < SH
       if (needClip) {
         g.save()
@@ -854,6 +892,38 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
                 prect(g, x - 2, tagY + 10, 5, 1, RED)
                 prect(g, x - 1, tagY + 11, 3, 1, GOLD)
                 prect(g, x, tagY + 12, 1, 1, CREAM)
+              }
+            }
+          }
+        }
+      }
+      if (ghost && seg.index === ghostSeg) {
+        const gt = (ghost.z - seg.index * SEG_LEN) / SEG_LEN
+        const gz = sl.z1 + (sl.z2 - sl.z1) * gt
+        if (gz >= camDist * 0.74) {
+          const gs = F / gz
+          const gxo = sl.x1 + (sl.x2 - sl.x1) * gt
+          const gCenter = seg.centers.length === 1 ? seg.centers[0]! : nearestCenter(seg, state.playerX)
+          const gx = sx(gCenter + ghost.relX, gs, gxo)
+          const gy = Math.round(HY + (roadY(state, state.position) + camY - roadY(state, ghost.z)) * gs)
+          const gw = CAR_W * gs
+          if (gw >= 3 && gx > -gw && gx < SW + gw) {
+            const gp = art.ghost('car')
+            const gdh = gp ? (gw * gp.h) / gp.w : gw * 0.52
+            if (gp) stand(gp, gx, gy, gdh)
+            if (gdh > 7 && ghost.z > state.position) {
+              const tagY = Math.round(gy - gdh - 12)
+              if (tagY > 8) {
+                const label = 'PB GHOST'
+                const tw = textWidth(label)
+                const bx = Math.round(gx - tw / 2 - 2)
+                if (bx > 2 && bx + tw + 4 < SW - 2) {
+                  prect(g, bx, tagY, tw + 4, 9, INK)
+                  prect(g, bx + 1, tagY + 1, tw + 2, 7, NAVY)
+                  drawText(g, label, bx + 2, tagY + 1, TEAL)
+                }
+                prect(g, gx - 1, tagY + 10, 3, 1, TEAL)
+                prect(g, gx, tagY + 11, 1, 1, CREAM)
               }
             }
           }
@@ -1054,7 +1124,7 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     switch (p.kind) {
       case 'gore': return gore(x, y, u, p.label ?? '')
       case 'chevron': return chevron(x, y, u)
-      case 'gantry': return gantry(x, y, u, p.label ?? '', ui)
+      case 'gantry': return gantry(x, y, u, p.label ?? '', ui, seg)
       case 'landmark': return drawLandmark(x, y, u, (p.label as LandmarkStyle) ?? 'citgo', ui)
     }
     const right = lat > seg.centers[0]!
@@ -1286,7 +1356,7 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
   }
 
   /** A steel gantry over the road: the start, a fork's direction board, a checkpoint, the goal. */
-  function gantry(x: number, y: number, u: number, label: string, ui: FrameUI) {
+  function gantry(x: number, y: number, u: number, label: string, ui: FrameUI, seg: RoadSegment) {
     const w = ROAD_W * 2.5 * u
     const h = 2700 * u
     if (w < 4) return
@@ -1297,22 +1367,50 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     const goal = label === 'GOAL'
     const start = label === 'START'
     const fork = label.includes('|')
-    if (goal || start) signBoard(x - w / 2 - leg, y - h, w + leg * 2, bh, label, '#e8dcc0', INK)
-    else signBoard(x - w / 2 - leg, y - h, w + leg * 2, bh, fork ? '' : label)
     if (fork) {
+      // Classic OutRun dual-shield interstate overhead highway signs with flashing amber beacons.
       const [l, r] = label.split('|')
-      const n = Math.max(1, Math.floor((bh * 0.4) / 7))
-      const half = w * 0.45
-      for (const [text, left] of [[`← ${l ?? ''}`, true], [`${r ?? ''} →`, false]] as const) {
-        const tw = bigTextWidth(text, n)
-        if (tw > half || bh < 7 * n + 2) {
-          prect(g, left ? x - w * 0.4 : x + w * 0.1, y - h + bh / 2, w * 0.3, 1, col(CREAM))
-          continue
+      const finalFork = seg.col === STAGE_COUNT - 2
+      const leftTxt = finalFork ? `← ${destinationLetter(seg.node)} ${l ?? ''}` : `← ${l ?? ''}`
+      const rightTxt = finalFork ? `${r ?? ''} ${destinationLetter(seg.node + 1)} →` : `${r ?? ''} →`
+      const fw = ROAD_W * 2.9 * u
+      const trussH = Math.max(1, 90 * u)
+      const boardY = y - h - bh * 0.16
+      const boardH = bh * 1.24
+      // Steel truss beam connecting the two shields.
+      prect(g, x - fw / 2 - leg, boardY + boardH * 0.45, fw + leg * 2, trussH, col(STEEL[0]))
+      const gap = Math.max(2, 110 * u)
+      const sw = (fw + leg * 2 - gap) / 2
+      const lx0 = x - fw / 2 - leg
+      const rx0 = lx0 + sw + gap
+      signBoard(lx0, boardY, sw, boardH, '')
+      signBoard(rx0, boardY, sw, boardH, '')
+      // Twin flashing amber highway caution lamps above each shield.
+      if (sw > 12) {
+        const blinkL = ui.reduced || Math.floor(ui.now * 4) % 2 === 0
+        const lampW = Math.max(2, Math.round(130 * u))
+        const lampH = Math.max(1, Math.round(90 * u))
+        prect(g, lx0 + sw * 0.22, boardY - lampH - 1, lampW, lampH, blinkL ? GOLD : '#6a4c1e')
+        prect(g, rx0 + sw * 0.78 - lampW, boardY - lampH - 1, lampW, lampH, blinkL ? '#6a4c1e' : GOLD)
+      }
+      const n = Math.max(1, Math.floor((boardH * 0.42) / 7))
+      const inner = sw - 4
+      for (const [bx, text, short] of [[lx0, leftTxt, `← ${l ?? ''}`], [rx0, rightTxt, `${r ?? ''} →`]] as const) {
+        let pickTxt = text
+        let s = n
+        while (s > 1 && bigTextWidth(pickTxt, s) > inner) s--
+        if (bigTextWidth(pickTxt, s) > inner) pickTxt = short
+        const tw = bigTextWidth(pickTxt, s)
+        if (tw <= inner && boardH >= 7 * s + 3) {
+          drawBigText(g, pickTxt, Math.round(bx + (sw - tw) / 2), Math.round(boardY + (boardH - 7 * s) / 2), s, col(CREAM))
+        } else if (sw > 6) {
+          prect(g, bx + sw * 0.16, boardY + boardH * 0.5, sw * 0.68, 1, col(CREAM))
         }
-        drawBigText(g, text, Math.round(left ? x - w / 2 + w * 0.03 : x + w / 2 - w * 0.03 - tw), Math.round(y - h + (bh - 7 * n) / 2), n, col(CREAM))
       }
       return
     }
+    if (goal || start) signBoard(x - w / 2 - leg, y - h, w + leg * 2, bh, label, '#e8dcc0', INK)
+    else signBoard(x - w / 2 - leg, y - h, w + leg * 2, bh, label)
     if (goal || start) {
       const nq = 16
       const cw = w / nq
@@ -1639,7 +1737,253 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
 
   // ------------------------------------------------------------ the ending
 
-  function drawCard(level: number) {
+  /** Draws a miniature glowing 15-node Route Pyramid Map onto any pixel canvas. */
+  function drawGlowingPyramid(
+    ctx: CanvasRenderingContext2D,
+    route: readonly number[],
+    curCol: number,
+    curNode: number,
+    discovered: readonly EndingLetter[] | undefined,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    ui: FrameUI,
+    showLetters = true,
+  ) {
+    const padX = 5
+    const rightSpace = showLetters ? 12 : 4
+    const padY = 5
+    const uw = Math.max(16, w - padX - rightSpace)
+    const uh = Math.max(32, h - padY * 2)
+    const pt = (c: number, n: number): [number, number] => [
+      Math.round(x + padX + (c / (STAGE_COUNT - 1)) * uw),
+      Math.round(y + padY + (0.5 + (n - c / 2) / (STAGE_COUNT - 1)) * uh),
+    ]
+    // Subtle full pyramid lattice.
+    for (const e of PYRAMID_EDGES) {
+      const [ax, ay] = pt(e.fromCol, e.fromNode)
+      const [bx, by] = pt(e.toCol, e.toNode)
+      pline(ctx, ax, ay, bx, by, '#2a3668')
+    }
+    // Unvisited nodes + column-5 A..E destination letters.
+    const discSet = new Set(discovered ?? [])
+    for (const nd of PYRAMID_NODES) {
+      const [px, py] = pt(nd.col, nd.node)
+      ctx.fillStyle = INK
+      ctx.fillRect(px - 1, py - 1, 3, 3)
+      const isDisc = nd.letter ? discSet.has(nd.letter) : false
+      ctx.fillStyle = isDisc ? GOLD : '#5a6696'
+      ctx.fillRect(px, py, 1, 1)
+      if (showLetters && nd.letter) {
+        const isFinal = curCol === STAGE_COUNT - 1 && curNode === nd.node
+        drawText(ctx, nd.letter, px + 4, py - 3, isFinal ? GOLD : isDisc ? CREAM : DIM, INK)
+      }
+    }
+    // Exact scenic path taken by Nova & Rex (glowing teal outline + gold core).
+    for (let c = 0; c + 1 < route.length; c++) {
+      const [ax, ay] = pt(c, route[c]!)
+      const [bx, by] = pt(c + 1, route[c + 1]!)
+      pline(ctx, ax, ay + 1, bx, by + 1, TEAL)
+      pline(ctx, ax, ay, bx, by, GOLD)
+    }
+    for (let c = 0; c < route.length; c++) {
+      const [px, py] = pt(c, route[c]!)
+      ctx.fillStyle = INK
+      ctx.fillRect(px - 2, py - 2, 5, 5)
+      ctx.fillStyle = c === curCol ? (ui.reduced || Math.floor(ui.now * 6) % 2 === 0 ? RED : GOLD) : CREAM
+      ctx.fillRect(px - 1, py - 1, 3, 3)
+      if (c === curCol) {
+        ctx.fillStyle = GOLD
+        ctx.fillRect(px, py, 1, 1)
+      }
+    }
+  }
+
+  /** Illustrated pixel sky/backdrop flourish unique to each of the 5 destinations (A–E). */
+  function drawEndingFlourish(cg: CanvasRenderingContext2D, node: number, cx: number, cy: number, cw: number, ch: number, ui: FrameUI) {
+    const ending = endingForNode(node)
+    const t = ui.reduced ? 0 : ui.now
+    const skyBot = Math.min(SH, cy + Math.round(ch * 0.36))
+    const xL = Math.max(0, cx)
+    const xR = Math.min(SW, cx + cw)
+    const spanW = Math.max(40, xR - xL)
+
+    switch (ending.theme) {
+      case 'maple': {
+        // A: Maple Pancake Diner — golden sunrise fan over the peaks, autumn maple canopy corner & drifting red/gold leaves.
+        const sx0 = Math.round(xL + spanW * 0.72)
+        const sy0 = Math.max(18, skyBot - 2)
+        for (let ray = -3; ray <= 3; ray++) {
+          const ang = -Math.PI / 2 + ray * 0.28
+          const dx = Math.cos(ang)
+          const dy = Math.sin(ang)
+          cg.fillStyle = ray % 2 === 0 ? GOLD : ORANGE
+          for (let d = 12; d < ch * 0.36; d += 3) {
+            const rx = Math.round(sx0 + dx * d)
+            const ry = Math.round(sy0 + dy * d)
+            if (ry < cy + 4 || rx < xL || rx >= xR) break
+            if (bayer(rx, ry) < 0.38 * (1 - d / (ch * 0.38))) cg.fillRect(rx, ry, 2, 1)
+          }
+        }
+        // Autumn maple branch hanging softly into the top-right sky corner.
+        const bx = xR - 1
+        pline(cg, bx, cy + 12, bx - 30, cy + 20, '#462626')
+        pline(cg, bx - 12, cy + 15, bx - 22, cy + 26, '#462626')
+        for (const [ox, oy, r0, c0] of [
+          [-6, 12, 6, RED], [-15, 16, 5, ORANGE], [-25, 19, 5, GOLD], [-18, 25, 4, RED], [-31, 21, 4, ORANGE],
+        ] as const) {
+          pdisc(cg, bx + ox, cy + oy, r0, c0)
+        }
+        // Swirling autumn maple leaves across the postcard!
+        const leafCols = [RED, ORANGE, GOLD]
+        for (let i = 0; i < 22; i++) {
+          const lx = Math.round(xL + wrap(hash2(i, 1, 131) * spanW + t * 14 + Math.sin(t * 2 + i) * 10, spanW))
+          const ly = Math.round(cy + wrap(hash2(i, 2, 137) * ch * 0.92 + t * (10 + (i % 3) * 4), ch * 0.92))
+          cg.fillStyle = leafCols[i % 3]!
+          cg.fillRect(lx, ly, 2, (i & 1) ? 2 : 1)
+        }
+        break
+      }
+      case 'cabin': {
+        // B: Pine Ridge Cabin — soft dawn mist hugging the distant mountain valley, twinkling cabin hearth & curling woodsmoke in the right pines.
+        const mistY = cy + Math.round(ch * 0.4)
+        cg.fillStyle = '#e8b69c'
+        for (let y = mistY; y < mistY + 10; y++) {
+          const dens = Math.sin(((y - mistY) / 10) * Math.PI) * 0.28
+          for (let x = Math.round(xL + spanW * 0.36); x < xR; x += 2) {
+            if (bayer(x + Math.round(t * 5), y) < dens) cg.fillRect(x, y, 2, 1)
+          }
+        }
+        // Warm cabin window glowing nestled inside the dark right-shore pines + curling chimney smoke.
+        const kx = Math.round(xL + spanW * 0.87)
+        const ky = cy + Math.round(ch * 0.56)
+        prect(cg, kx - 5, ky - 4, 10, 5, '#3b2624')
+        pfill(cg, [kx - 7, ky - 4, kx, ky - 9, kx + 7, ky - 4], '#241c30')
+        prect(cg, kx - 3, ky - 3, 2, 2, Math.floor(t * 5) % 2 === 0 ? GOLD : ORANGE)
+        prect(cg, kx + 1, ky - 3, 2, 2, '#ffd060')
+        for (let k = 0; k < 6; k++) {
+          const rise = (t * 7 + k * 4.5) % 26
+          const sx1 = Math.round(kx + 3 + Math.sin(t * 1.6 + k) * (1 + rise * 0.14))
+          pdisc(cg, sx1, ky - 10 - rise, rise > 16 ? 2 : 1, rise > 14 ? '#c4bed8' : CREAM)
+        }
+        break
+      }
+      case 'notch': {
+        // C: Granite Notch Lookout — golden mountain rays, soaring hawk silhouette & sunlit alpine flurries.
+        const sx0 = Math.round(xL + spanW * 0.82)
+        const sy0 = Math.max(18, skyBot - 4)
+        for (let ray = -2; ray <= 2; ray++) {
+          const ang = -Math.PI / 2 - 0.3 + ray * 0.25
+          cg.fillStyle = CREAM
+          for (let d = 10; d < ch * 0.34; d += 3) {
+            const rx = Math.round(sx0 + Math.cos(ang) * d)
+            const ry = Math.round(sy0 + Math.sin(ang) * d)
+            if (ry < cy + 4 || rx < xL || rx >= xR) break
+            if (bayer(rx, ry) < 0.3 * (1 - d / (ch * 0.36))) cg.fillRect(rx, ry, 2, 1)
+          }
+        }
+        // Soaring mountain hawk silhouette gliding across the dawn sky.
+        const hx = Math.round(xL + spanW * 0.52 + wrap(t * 16, spanW * 0.44))
+        const hy = Math.round(cy + ch * 0.17 + Math.sin(t * 2.4) * 3)
+        const flap = Math.floor(t * 5) % 2
+        pline(cg, hx - 5, hy + (flap ? -2 : 1), hx, hy, INK)
+        pline(cg, hx, hy, hx + 5, hy + (flap ? -2 : 1), INK)
+        // Sunlit mountain flurries.
+        for (let i = 0; i < 20; i++) {
+          const fx = Math.round(xL + wrap(hash2(i, 3, 149) * spanW + t * 12, spanW))
+          const fy = Math.round(cy + wrap(hash2(i, 4, 151) * ch * 0.85 + t * 15, ch * 0.85))
+          cg.fillStyle = i % 3 === 0 ? GOLD : CREAM
+          cg.fillRect(fx, fy, 1, 1)
+        }
+        break
+      }
+      case 'chalet': {
+        // D: Alpine Chalet Terrace — starry alpine zenith, falling snowflakes, glowing far-shore chalet & tiny snowman seated right on the stone wall!
+        for (let i = 0; i < 28; i++) {
+          const sx1 = Math.round(xL + hash2(i, 5, 157) * spanW)
+          const sy1 = Math.round(cy + 14 + hash2(i, 6, 163) * (ch * 0.24))
+          if (Math.sin(t * 3 + i) > -0.4) {
+            cg.fillStyle = i % 3 === 0 ? CREAM : '#b8d0ff'
+            cg.fillRect(sx1, sy1, 1, 1)
+          }
+        }
+        // Distant glowing A-frame chalet tucked on the right pine shore.
+        const ax = Math.round(xL + spanW * 0.9)
+        const ay = cy + Math.round(ch * 0.56)
+        pfill(cg, [ax - 7, ay, ax, ay - 9, ax + 7, ay], '#4e3830')
+        pline(cg, ax - 7, ay, ax, ay - 9, '#eef4ff')
+        pline(cg, ax + 7, ay, ax, ay - 9, '#eef4ff')
+        prect(cg, ax - 2, ay - 4, 4, 3, '#ffd060')
+        // Cheeky tiny pixel snowman sitting firmly on the stone overlook wall next to Rex!
+        const smx = Math.round(xL + spanW * 0.8)
+        const smy = cy + Math.round(ch * 0.67)
+        pdisc(cg, smx, smy - 3, 3, '#eef4ff')
+        pdisc(cg, smx, smy - 8, 2, '#eef4ff')
+        prect(cg, smx - 2, smy - 9, 5, 1, RED)
+        prect(cg, smx + 3, smy - 8, 2, 1, RED)
+        prect(cg, smx - 1, smy - 7, 1, 1, INK)
+        prect(cg, smx + 1, smy - 7, 1, 1, INK)
+        // Falling alpine snowflakes.
+        for (let i = 0; i < 28; i++) {
+          const fx = Math.round(xL + wrap(hash2(i, 7, 167) * spanW + Math.sin(t + i) * 6, spanW))
+          const fy = Math.round(cy + wrap(hash2(i, 8, 173) * ch * 0.92 + t * (12 + (i % 3) * 5), ch * 0.92))
+          cg.fillStyle = i % 3 === 0 ? TEAL : '#eef6ff'
+          cg.fillRect(fx, fy, i % 4 === 0 ? 2 : 1, 1)
+        }
+        break
+      }
+      case 'aurora': {
+        // E: Aurora Observatory — Bayer-dithered emerald/teal/violet aurora curtains, alpine stars, shooting star & summit peak observatory dome!
+        for (let x = xL; x < xR; x += 2) {
+          const u = x * 0.032
+          const wave = Math.sin(u + t * 0.9) * 0.55 + Math.sin(u * 2.2 - t * 0.6) * 0.45
+          if (wave < -0.15) continue
+          const top = Math.round(cy + 14 + (1 - wave) * 10)
+          const bot = Math.min(skyBot, top + Math.round(16 + (wave + 0.3) * 18))
+          const hh = Math.max(4, bot - top)
+          for (let y = top; y < bot; y += 2) {
+            const f = (y - top) / hh
+            const dens = (1 - Math.abs(f - 0.6) * 1.5) * Math.min(1, (wave + 0.3) * 0.95)
+            if (dens > 0.08 && bayer(x, y) < dens * 0.72) {
+              cg.fillStyle = f < 0.28 ? AURORA_VIOLET : f < 0.62 ? TEAL : AURORA_GREEN
+              cg.fillRect(x, y, 2, 2)
+            }
+          }
+        }
+        for (let i = 0; i < 28; i++) {
+          const sx1 = Math.round(xL + hash2(i, 9, 179) * spanW)
+          const sy1 = Math.round(cy + 12 + hash2(i, 10, 181) * (ch * 0.28))
+          if (Math.sin(t * 3.5 + i) > -0.3) {
+            cg.fillStyle = i % 4 === 0 ? GOLD : CREAM
+            cg.fillRect(sx1, sy1, 1, 1)
+          }
+        }
+        // Periodic shooting star streaking across the summit sky.
+        if (!ui.reduced) {
+          const shoot = t % 4.5
+          if (shoot < 0.55) {
+            const prog = shoot / 0.55
+            const ssx = Math.round(xL + spanW * (0.42 + prog * 0.42))
+            const ssy = Math.round(cy + 16 + prog * 14)
+            pline(cg, ssx - 10, ssy - 4, ssx, ssy, CREAM)
+            prect(cg, ssx, ssy, 2, 1, GOLD)
+          }
+        }
+        // Tiny summit observatory dome + blinking red weather beacon perched cleanly atop the high right mountain peak!
+        const ox = Math.round(xL + spanW * 0.9)
+        const oy = cy + Math.round(ch * 0.26)
+        prect(cg, ox - 6, oy - 3, 9, 4, '#dce2f0')
+        pdisc(cg, ox - 2, oy - 3, 4, '#eef2fa')
+        prect(cg, ox - 4, oy - 2, 4, 1, GOLD)
+        prect(cg, ox + 4, oy - 10, 1, 10, RED)
+        pdisc(cg, ox + 4, oy - 11, 1, Math.floor(t * 4) % 2 === 0 ? '#ff3848' : GOLD)
+        break
+      }
+    }
+  }
+
+  function drawCard(state: OutrunState, ui: FrameUI, level: number) {
     const card = art.get('card-goal')
     if (!card || level <= 0) return
     if (!cardC) {
@@ -1655,6 +1999,24 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     cg.fillStyle = INK
     cg.fillRect(0, 0, SW, SH)
     cg.drawImage(card.c, cx, cy)
+    // Destination-specific animated sky & backdrop flourish.
+    drawEndingFlourish(cg, state.node, cx, cy, card.w, card.h, ui)
+    // Crisp destination postcard header stamp + miniature glowing Route Pyramid Map on the Goal Card.
+    const ending = endingForNode(state.node)
+    const stamp = ending.stamp
+    const sw = Math.min(SW - 10, textWidth(stamp) + 12)
+    const sx0 = Math.round((SW - sw) / 2)
+    const sy0 = Math.max(4, cy + 4)
+    box(cg, sx0, sy0, sw, 14, ending.accent, NAVY)
+    drawText(cg, stamp, Math.round(SW / 2 - textWidth(stamp) / 2), sy0 + 4, ending.accent, INK)
+    const mapW = 78
+    const mapH = 48
+    const mx = Math.min(SW - mapW - 6, Math.max(6, cx + card.w - mapW - 6))
+    const my = Math.min(Math.round(floorY) - mapH - 6, cy + card.h - mapH - 6)
+    if (my > sy0 + 18) {
+      box(cg, mx, my, mapW, mapH, GOLD, NAVY)
+      drawGlowingPyramid(cg, state.route, state.col, state.node, ui.discoveredEndings, mx + 2, my + 2, mapW - 4, mapH - 4, ui, true)
+    }
     if (level < 16) {
       cg.globalCompositeOperation = 'destination-in'
       cg.fillStyle = cg.createPattern(stipple(level), 'repeat')!
@@ -1813,10 +2175,91 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       h.fillRect(thumbX - 2, ry - 2, 5, 6)
     }
 
-    // The tape that is playing, bottom right.
+    // The tape that is playing, bottom right, plus tiny beat-synced pixel equalizer bars.
     const name = ui.radioIndex < 0 ? 'OFF' : ui.radioNames[ui.radioIndex] ?? ''
-    htext(h, ui.touch ? 'TAPE · TAP' : 'TAPE · M', SW - pad, by - 17, ORANGE, 'right')
+    const tapeLabel = ui.touch ? 'TAPE · TAP' : 'TAPE · M'
+    const labelW = htext(h, tapeLabel, SW - pad, by - 17, ORANGE, 'right')
+    if (ui.radioBeat?.active && ui.radioIndex >= 0) {
+      const p = ui.radioBeat.pulse
+      const eqRight = SW - pad - labelW - 5
+      for (let b = 0; b < 3; b++) {
+        const wave = ui.reduced ? 0.5 : Math.max(0.15, Math.min(1, p * (0.7 + 0.35 * Math.sin(ui.now * 14 + b * 2.1)) + 0.12))
+        const bh = Math.max(1, Math.round(wave * 7))
+        const bx = eqRight - (2 - b) * 3 - 2
+        h.fillStyle = INK
+        h.fillRect(bx - 1, by - 11 - bh, 4, bh + 2)
+        h.fillStyle = b === 1 ? ui.radioBeat.accent : ui.radioBeat.secondary
+        h.fillRect(bx, by - 10 - bh, 2, bh)
+      }
+    }
     htext(h, name, SW - pad, by - 8, CREAM, 'right')
+
+    // Classic OutRun directional overhead Fork Highway Sign as each stage split approaches.
+    if (state.status === 'run') drawForkSign(h, state, ui)
+  }
+
+  /** Crisp directional interstate Fork Highway Sign (`← LEFT` / `RIGHT →`) in upper playfield on fork approach. */
+  function drawForkSign(h: CanvasRenderingContext2D, state: OutrunState, ui: FrameUI) {
+    const fa = forkApproach(state)
+    if (!fa) return
+    const { pad, top, rTop, talkY, talkH } = layout()
+    const lTag = fa.finalFork ? `← ${destinationLetter(fa.leftNode)} ${fa.leftName}` : `← ${fa.leftName}`
+    const rTag = fa.finalFork ? `${fa.rightName} ${destinationLetter(fa.rightNode)} →` : `${fa.rightName} →`
+    const maxPanelW = Math.floor((SW - pad * 2 - 4) / 2)
+    const needW = Math.max(textWidth(lTag), textWidth(rTag)) + 10
+    const pw = Math.max(66, Math.min(maxPanelW, needW))
+    const totalW = pw * 2 + 2
+    const x0 = Math.round((SW - totalW) / 2)
+    const y0 = portrait
+      ? (ui.talk ? talkY + talkH + 5 : rTop + 50)
+      : (ui.talk ? talkY + talkH + 4 : top + 28)
+    const ph = 15
+    const urgent = fa.segsLeft < 95 && !ui.reduced && Math.floor(ui.now * 8) % 2 === 0
+
+    // Overhead gantry bar.
+    h.fillStyle = INK
+    h.fillRect(x0 - 2, y0 - 3, totalW + 4, 3)
+    h.fillStyle = STEEL[1]
+    h.fillRect(x0 - 1, y0 - 2, totalW + 2, 1)
+
+    const fit = (txt: string, maxPx: number) => {
+      if (textWidth(txt) <= maxPx) return txt
+      let out = txt
+      while (out.length > 4 && textWidth(out) > maxPx) out = out.slice(0, -1)
+      return out
+    }
+
+    const leftActive = fa.steerSide < 0
+    const rightActive = fa.steerSide > 0
+    const leftEdge = leftActive ? GOLD : (urgent ? GOLD : CREAM)
+    const rightEdge = rightActive ? GOLD : (urgent ? GOLD : CREAM)
+    box(h, x0, y0, pw, ph, leftEdge, leftActive ? '#1b6c46' : SIGN_GREEN)
+    box(h, x0 + pw + 2, y0, pw, ph, rightEdge, rightActive ? '#1b6c46' : SIGN_GREEN)
+    htext(h, fit(lTag, pw - 8), x0 + pw / 2, y0 + 4, leftActive ? GOLD : CREAM, 'center')
+    htext(h, fit(rTag, pw - 8), x0 + pw + 2 + pw / 2, y0 + 4, rightActive ? GOLD : CREAM, 'center')
+  }
+
+  /** Miniature glowing Route Pyramid + split delta panel shown right after clearing a stage checkpoint. */
+  function drawCheckpointCard(state: OutrunState, ui: FrameUI, topY: number) {
+    const card = ui.checkpointCard
+    if (!card || card.t >= card.life || ui.phase !== 'play') return
+    const h = stage.hud
+    const bw = Math.min(SW - 12, 186)
+    const bh = 46
+    const bx = Math.round((SW - bw) / 2)
+    const by = Math.min(Math.round(carBaseY - 116), topY + 4)
+    if (by < 26) return
+    box(h, bx, by, bw, bh, card.deltaColor, NAVY)
+    const mapW = Math.min(80, Math.floor(bw * 0.44))
+    drawGlowingPyramid(h, state.route, card.col, card.node, ui.discoveredEndings, bx + 4, by + 2, mapW, bh - 4, ui, true)
+    const rx = bx + mapW + 8
+    const rw = bw - mapW - 12
+    const cx = rx + Math.floor(rw / 2)
+    htext(h, `STAGE ${card.col + 1} ROUTE`, cx, by + 7, DIM, 'center')
+    htext(h, card.deltaText, cx, by + 19, card.deltaColor, 'center')
+    const foot = card.isNewPb && card.deltaText !== 'FIRST SPLIT PB!' ? 'NEW ROUTE PB!' : card.stageName
+    const footCol = card.isNewPb && card.deltaText !== 'FIRST SPLIT PB!' ? GOLD : CREAM
+    htext(h, foot, cx, by + 31, footCol, 'center')
   }
 
   function drawRouteMap(h: CanvasRenderingContext2D, state: OutrunState, right: number, top: number, width: number, ui: FrameUI) {
@@ -1875,10 +2318,18 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     }
   }
 
-  function drawMessages(ui: FrameUI) {
+  function drawMessages(state: OutrunState, ui: FrameUI) {
     const h = stage.hud
-    const { talkY, talkH } = layout()
-    let y = Math.round(Math.max(SH * (portrait ? 0.36 : 0.3), portrait ? talkY + talkH + 8 : talkY + talkH + 6))
+    const { top, rTop, talkY, talkH } = layout()
+    const baseMsgY = ui.checkpointCard && !ui.talk && !portrait ? SH * 0.24 : SH * (portrait ? 0.36 : 0.3)
+    let y = Math.round(Math.max(baseMsgY, ui.talk ? (portrait ? talkY + talkH + 8 : talkY + talkH + 6) : 0))
+    // Keep messages below the overhead Fork Highway Sign whenever a stage split is approaching.
+    if (ui.phase === 'play' && state.status === 'run' && forkApproach(state)) {
+      const signY = portrait
+        ? (ui.talk ? talkY + talkH + 5 : rTop + 50)
+        : (ui.talk ? talkY + talkH + 4 : top + 28)
+      y = Math.max(y, signY + 20)
+    }
     for (const m of ui.messages) {
       const a = m.t < 0.12 ? m.t / 0.12 : m.t > m.life - 0.35 ? Math.max(0, (m.life - m.t) / 0.35) : 1
       if (a < 0.5 && Math.floor(m.t * 30) % 2) continue
@@ -1889,6 +2340,7 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
       if (m.sub) htext(h, m.sub, SW / 2, y + sizeY + 4, m.color, 'center')
       y += sizeY + (m.sub ? 18 : 8)
     }
+    if (ui.checkpointCard && state.status === 'run') drawCheckpointCard(state, ui, y)
   }
 
   function radioCards(count: number) {
@@ -2015,13 +2467,13 @@ export function createRenderer(canvas: HTMLCanvasElement, art: Art) {
     drawParticles()
     drawWeather(state, ui)
     drawStreaks(state, ui)
-    if (ended) drawCard(ui.reduced ? (goalT > 2.2 ? 16 : 0) : Math.min(16, Math.floor(((goalT - 2.2) / 0.9) * 16)))
+    if (ended) drawCard(state, ui, ui.reduced ? (goalT > 2.2 ? 16 : 0) : Math.min(16, Math.floor(((goalT - 2.2) / 0.9) * 16)))
 
     if (ui.phase === 'play') {
       if (!(ended && goalT > 3.1)) drawHud(state, ui)
       drawTalk(ui)
     }
-    drawMessages(ui)
+    drawMessages(state, ui)
     if (ui.phase === 'radio') drawRadioSelect(ui)
 
     const shake = ui.shake > 0 && !ui.reduced ? ui.shake : 0

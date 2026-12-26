@@ -40,6 +40,13 @@
  *   scrapes speed off and throws sparks instead of wrecking the car.
  */
 
+/** One recorded ghost sample: [segments past stageStartSeg, lateral offset from road center]. */
+export type GhostSample = readonly [number, number]
+export type EndingLetter = 'A' | 'B' | 'C' | 'D' | 'E'
+/** Seconds between recorded Ghost Pace Car samples along a stage. */
+export const GHOST_SAMPLE_STEP = 0.75
+export const GHOST_MAX_SAMPLES = 160
+
 // ------------------------------------------------------------ constants
 
 /** World units per road segment. */
@@ -479,10 +486,10 @@ export type OutrunEvent =
   | { type: 'backfire' }
   | { type: 'tunnel', on: boolean }
   | { type: 'fork', side: -1 | 1, col: number, node: number }
-  | { type: 'checkpoint', col: number, node: number, extend: number }
+  | { type: 'checkpoint', col: number, node: number, extend: number, splitTime: number, routePrefix: number[], ghost: GhostSample[] }
   | { type: 'offroad', on: boolean }
   | { type: 'timeup' }
-  | { type: 'goal', timeBonus: number }
+  | { type: 'goal', timeBonus: number, splitTime: number, routePrefix: number[], node: number, ghost: GhostSample[] }
   | { type: 'warn', n: number }
   | { type: 'drift-boost', points: number, level: 1 | 2 }
   | { type: 'slingshot', points: number }
@@ -498,11 +505,23 @@ export interface OutrunResult {
   score: number
   reason: 'timeup' | 'goal' | 'quit'
   route: string[]
+  /** Pyramid node index for each column visited (e.g. [0, 1, 1, 2, 3]). */
+  routeNodes?: number[]
   stage: number
   /** Seconds spent on each stage driven, in order (the last one unfinished unless the goal was reached). */
   splits: number[]
+  /** Per-stage checkpoint split delta vs previous PB (negative = ahead, positive = behind, null = first PB / unfinished). */
+  splitDeltas?: (number | null)[]
+  /** Whether each completed stage split set a new Personal Best. */
+  newPbSplits?: boolean[]
   /** Node of the final stage reached, which picks the ending. */
   node: number
+  /** Discovered ending postcard letter ('A'..'E') when reason === 'goal'. */
+  endingLetter?: EndingLetter
+  /** True when this goal run unlocked a brand-new postcard ending. */
+  isNewEnding?: boolean
+  /** All discovered endings after this run. */
+  discoveredEndings?: EndingLetter[]
   /** Run highlights for the result plate. */
   maxChain?: number
   drifts?: number
@@ -595,6 +614,9 @@ export interface OutrunState {
   /** Seconds on the current stage, and the finished stages' times. */
   stageT: number
   splits: number[]
+  /** Recorded Ghost Pace Car samples for the current stage. */
+  stageGhost: GhostSample[]
+  nextGhostSampleT: number
   /** Inside a tunnel now; scraping a wall (-1/1, 0 none). */
   inTunnel: boolean
   scrape: number
@@ -867,11 +889,19 @@ function buildFork(state: OutrunState): void {
   state.forkZoneStart = state.segments.length
   state.forkDecide = -1
   const nextColEarly = state.col + 1
+  const leftNameEarly = stageDef(nextColEarly, state.node).name
+  const rightNameEarly = stageDef(nextColEarly, state.node + 1).name
+  const forkLabel = `${leftNameEarly}|${rightNameEarly}`
+  // Advance overhead highway sign + main split gantry so drivers read both forks well before the gore.
+  const advanceBoard = state.segments[state.forkZoneStart - 115]
+  if (advanceBoard && !advanceBoard.tunnel && !advanceBoard.overpass) {
+    advanceBoard.props.push({ kind: 'gantry', side: 1, rel: 0, v: 0, label: forkLabel })
+  }
   const board = state.segments[state.forkZoneStart - 45]
-  if (board) board.props.push({ kind: 'gantry', side: 1, rel: 0, v: 0, label: `${stageDef(nextColEarly, state.node).name}|${stageDef(nextColEarly, state.node + 1).name}` })
+  if (board) board.props.push({ kind: 'gantry', side: 1, rel: 0, v: 0, label: forkLabel })
   const nextCol = state.col + 1
-  const leftName = stageDef(nextCol, state.node).name
-  const rightName = stageDef(nextCol, state.node + 1).name
+  const leftName = leftNameEarly
+  const rightName = rightNameEarly
   let gorePlaced = false
   for (let n = 0; n < FORK_SEGS; n++) {
     const s = FORK_SPLIT * smoothstep(n / (FORK_SEGS * 0.8))
@@ -1028,6 +1058,8 @@ export function createGame(seed = 1986, opts: { countdown?: boolean, col?: numbe
     topKmh: 0,
     stageT: 0,
     splits: [],
+    stageGhost: [],
+    nextGhostSampleT: 0,
     inTunnel: false,
     scrape: 0,
     gasOn: false,
@@ -1067,6 +1099,44 @@ export function activeRivalCar(state: OutrunState): TrafficCar | null {
   if (!state.activeRivalId) return null
   const c = state.cars.find(car => car.id === state.activeRivalId)
   return c && c.rival && !c.rivalBeaten ? c : null
+}
+
+export interface ForkApproach {
+  leftName: string
+  rightName: string
+  leftNode: number
+  rightNode: number
+  nextCol: number
+  finalFork: boolean
+  /** Segments remaining until forkDecide. */
+  segsLeft: number
+  /** Current side bias (-1 left, 1 right, 0 center) based on player position relative to road center. */
+  steerSide: -1 | 0 | 1
+}
+
+/**
+ * Returns upcoming fork highway-sign details when approaching a stage Y-split
+ * (within 170 segments of `forkDecide`), or null otherwise.
+ */
+export function forkApproach(state: OutrunState): ForkApproach | null {
+  if (state.forkDecide < 0 || state.col >= STAGE_COUNT - 1) return null
+  const segsLeft = state.forkDecide - state.position / SEG_LEN
+  if (segsLeft <= 0 || segsLeft > 170) return null
+  const nextCol = state.col + 1
+  const leftNode = state.node
+  const rightNode = state.node + 1
+  const offset = state.playerX - state.base
+  const steerSide: -1 | 0 | 1 = offset < -0.15 ? -1 : offset > 0.15 ? 1 : 0
+  return {
+    leftName: stageDef(nextCol, leftNode).name,
+    rightName: stageDef(nextCol, rightNode).name,
+    leftNode,
+    rightNode,
+    nextCol,
+    finalFork: nextCol === STAGE_COUNT - 1,
+    segsLeft,
+    steerSide,
+  }
 }
 
 function gearFor(ratio: number, current: number): number {
@@ -1564,12 +1634,16 @@ function substep(state: OutrunState, dt: number, input: OutrunInput, demo: boole
   if (state.checkpointAt >= 0 && segNow.index >= state.checkpointAt) enterStage(state, state.segments[state.checkpointAt], events, demo)
   if (state.goalAt >= 0 && segNow.index >= state.goalAt && state.status === 'run') {
     state.status = 'goal'
-    state.splits.push(state.stageT)
+    const splitTime = state.stageT
+    state.splits.push(splitTime)
+    const relSeg = Math.round(((state.position / SEG_LEN) - state.stageStartSeg) * 10) / 10
+    const relX = Math.round((state.playerX - nearestCenter(segNow, state.playerX)) * 100) / 100
+    const ghost: GhostSample[] = [...state.stageGhost, [relSeg, relX]]
     if (!demo) {
       state.goalBonus = Math.ceil(state.time) * GOAL_TIME_SCORE
       state.score += state.goalBonus + STAGE_SCORE
     }
-    events.push({ type: 'goal', timeBonus: state.goalBonus })
+    events.push({ type: 'goal', timeBonus: state.goalBonus, splitTime, routePrefix: [...state.route], node: state.node, ghost })
   }
   // Landmark arrival trigger (once per stage).
   if (state.status === 'run' && state.landmarkSeg >= 0 && state.landmarkPassedCol !== state.col && segNow.index >= state.landmarkSeg) {
@@ -1598,7 +1672,16 @@ function substep(state: OutrunState, dt: number, input: OutrunInput, demo: boole
     state.chainT = Math.max(0, state.chainT - dt)
     if (state.chainT === 0) state.chain = 0
   }
-  if (state.status === 'run') state.stageT += dt
+  if (state.status === 'run') {
+    state.stageT += dt
+    if (state.stageT >= state.nextGhostSampleT && state.stageGhost.length < GHOST_MAX_SAMPLES - 1) {
+      const sNow = segmentAt(state, state.position)
+      const relSeg = Math.round(((state.position / SEG_LEN) - state.stageStartSeg) * 10) / 10
+      const relX = Math.round((state.playerX - nearestCenter(sNow, state.playerX)) * 100) / 100
+      state.stageGhost.push([relSeg, relX])
+      state.nextGhostSampleT += GHOST_SAMPLE_STEP
+    }
+  }
   if (!demo && state.status === 'run') {
     state.time -= dt
     state.score += displaySpeed(state) * SCORE_PER_KMH * dt
@@ -1688,12 +1771,19 @@ function decideFork(state: OutrunState, events: OutrunEvent[]): void {
 }
 
 function enterStage(state: OutrunState, seg: RoadSegment, events: OutrunEvent[], demo: boolean): void {
+  const splitTime = state.stageT
+  const routePrefix = [...state.route]
+  const relSeg = Math.round(((state.position / SEG_LEN) - state.stageStartSeg) * 10) / 10
+  const relX = Math.round((state.playerX - nearestCenter(seg, state.playerX)) * 100) / 100
+  const ghost: GhostSample[] = [...state.stageGhost, [relSeg, relX]]
   state.checkpointAt = -1
   state.col = seg.col
   state.node = seg.node
   state.route.push(seg.node)
-  state.splits.push(state.stageT)
+  state.splits.push(splitTime)
   state.stageT = 0
+  state.stageGhost = []
+  state.nextGhostSampleT = 0
   state.stageStartSeg = seg.index
   // Locate the newly entered stage's scenic landmark segment.
   state.landmarkSeg = -1
@@ -1710,7 +1800,7 @@ function enterStage(state: OutrunState, seg: RoadSegment, events: OutrunEvent[],
     state.score += STAGE_SCORE
   }
   state.warned = 11
-  events.push({ type: 'checkpoint', col: seg.col, node: seg.node, extend })
+  events.push({ type: 'checkpoint', col: seg.col, node: seg.node, extend, splitTime, routePrefix, ghost })
 }
 
 function moveTraffic(state: OutrunState, dt: number): void {

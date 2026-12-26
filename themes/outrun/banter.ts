@@ -42,9 +42,12 @@ export interface SpokenLine extends BanterLine {
 export type Cue =
   | 'go' | 'fork-left' | 'fork-right' | 'checkpoint' | `stage:${Biome}`
   | 'tumble' | 'spin' | 'low' | 'timeup' | 'goal'
+  | 'goal:0' | 'goal:1' | 'goal:2' | 'goal:3' | 'goal:4'
   | 'rival' | 'rival-win'
   | 'bump' | 'scrape' | 'offroad' | 'tunnel' | 'close' | 'chain' | 'fast' | 'backfire'
-  | 'drift' | 'draft' | 'turbo' | 'weather' | 'radio' | 'radio-space' | 'landmark'
+  | 'drift' | 'draft' | 'turbo' | 'weather'
+  | 'radio' | 'radio-space' | 'radio-solar' | 'radio-force' | 'radio-hive' | 'radio-crown'
+  | 'landmark'
   | 'idle'
 
 const n = (mood: NovaMood, text: string): BanterLine => ({ who: 'nova', mood, text })
@@ -131,6 +134,26 @@ export const LINES: Record<Cue, readonly (readonly BanterLine[])[]> = {
     [r('cheerful', 'We made it! Is the pizza okay?'), n('smirk', "You're wearing it.")],
     [n('smirk', "It's a hill. It's fine."), r('cheerful', "You're smiling!"), n('calm', 'Am not.')],
   ],
+  'goal:0': [
+    [r('cheerful', 'Pancakes and pizza! Greatest morning in 1989!'), n('smirk', 'We are never telling Slop.'), r('eating', 'Double maple syrup!')],
+    [n('calm', 'Maple valley. Diner is still open.'), r('cheerful', 'Short stack for the road!'), n('eyeroll', 'We just finished the road.')],
+  ],
+  'goal:1': [
+    [n('calm', 'Woodstove, porch, zero signal. Perfect.'), r('cheerful', 'Can we heat the pizza on the stove?'), n('set', 'Do not melt the box.')],
+    [r('cheerful', 'Smells like pine needles and campfire!'), n('smirk', 'Beats Southie traffic.'), r('eating', 'Ten out of ten cabin.')],
+  ],
+  'goal:2': [
+    [r('cheerful', 'Echo! Pizza! Echo!'), n('laugh', 'Granite walls. We beat the clock.'), r('cheerful', 'The cliffs agree!')],
+    [n('smirk', 'Engine ticking. Tape just flipped itself.'), r('cheerful', 'Even the car loves Side B!')],
+  ],
+  'goal:3': [
+    [r('cheerful', 'First snow! I am building a snow pizza!'), n('calm', 'Put your headband back on.'), r('sheepish', 'The snowman looked cold!')],
+    [n('surprised', 'Chalet lanterns are still lit.'), r('cheerful', 'Think they have hot cocoa?'), n('smirk', 'After the cold pizza.')],
+  ],
+  'goal:4': [
+    [r('cheerful', 'Green aurora! Did we drive to space?!'), n('laugh', 'Top of the world, Rex.'), r('cheerful', 'Best sunrise in 1989!')],
+    [n('smirk', 'Observatory roof. Not a payphone in sight.'), r('eating', 'Aurora makes the crust taste electric!')],
+  ],
   rival: [
     [n('set', 'Company up ahead.'), r('cheerful', 'Race them! Race them!')],
     [r('worried', 'That driver is actually fast.'), n('smirk', 'Not faster than us.')],
@@ -211,6 +234,26 @@ export const LINES: Record<Cue, readonly (readonly BanterLine[])[]> = {
     [n('eyeroll', 'Space station radio again?'), r('cheerful', 'Reminds me of the laser snacks!')],
     [r('cheerful', 'Space Voyagers FM! Love this jam!'), n('calm', 'Watch for asteroids.')],
   ],
+  'radio-solar': [
+    [r('cheerful', 'Solar Monolith! Feels like a cosmic paddle!'), n('smirk', 'Eyes off the prisms.')],
+    [n('calm', 'Big synth chords for a small car.'), r('eating', 'Makes this slice taste like 2001!')],
+    [r('cheerful', 'Is a monolith just a giant space breadstick?'), n('eyeroll', 'Never say that out loud again.')],
+  ],
+  'radio-force': [
+    [r('worried', 'Force Pod Run! Too fast! My napkins!'), n('laugh', 'Now we have proper driving music.')],
+    [n('set', 'One thirty-eight BPM. Good pace.'), r('cheerful', 'Bolt a laser pod to the bumper!')],
+    [r('cheerful', 'Careful, this song adds forty horsepower!'), n('smirk', 'Good. We need fifty.')],
+  ],
+  'radio-hive': [
+    [r('worried', 'Hive Protocol? Are bugs chasing the car?'), n('calm', 'Just synths, Rex. Keep chewing.')],
+    [n('smirk', 'Sounds like an eighties alien invasion.'), r('sheepish', 'Hide the pepperoni. They want cheese.')],
+    [r('worried', 'Why is this station so spooky at midnight?!'), n('calm', 'Matches the moose.')],
+  ],
+  'radio-crown': [
+    [r('cheerful', 'Crown of Neon! Hall of Fame vibes!'), n('smirk', 'Win first, brag second.')],
+    [n('laugh', 'Victory music already? Bold call.'), r('cheerful', 'Manifesting first place and extra cheese!')],
+    [r('cheerful', 'This track belongs on a golden trophy!'), n('calm', 'Drive like we earned it.')],
+  ],
   landmark: [
     [r('cheerful', 'Ooh! Take a picture!'), n('calm', 'At two fifty? Sure.')],
     [n('smirk', 'Made it past the landmark.'), r('eating', 'Means we earned another slice.')],
@@ -248,7 +291,13 @@ const URGENT: ReadonlySet<string> = new Set([
 /** 2 urgent, 1 a reaction, 0 small talk. */
 export function priority(cue: Cue): 0 | 1 | 2 {
   if (cue === 'idle') return 0
-  return URGENT.has(cue) || cue.startsWith('stage:') ? 2 : 1
+  return URGENT.has(cue) || cue.startsWith('stage:') || cue.startsWith('goal:') ? 2 : 1
+}
+
+/** Destination-specific goal banter cue for column-5 node 0..4 (A..E). */
+export function goalCueForNode(node: number): Cue {
+  const idx = Math.max(0, Math.min(4, Math.floor(node)))
+  return `goal:${idx}` as Cue
 }
 
 /** Seconds a reaction must find quiet, and the range small talk waits for. */
@@ -312,12 +361,15 @@ function draw(b: Banter, cue: Cue): readonly BanterLine[] | null {
 
 function begin(b: Banter, cue: Cue): boolean {
   // A new stage has lines of its own; when they are said, the checkpoint's do.
-  const lines = draw(b, cue) ?? (cue.startsWith('stage:') ? draw(b, 'checkpoint') : null)
+  // A destination goal falls back to generic goal lines if ever exhausted.
+  const lines = draw(b, cue)
+    ?? (cue.startsWith('stage:') ? draw(b, 'checkpoint') : null)
+    ?? (cue.startsWith('goal:') ? draw(b, 'goal') : null)
   if (!lines) return false
   b.now = { cue, lines, i: 0, t: 0, gap: 0 }
   b.pending = null
   b.said++
-  if (cue === 'timeup' || cue === 'goal') b.over = true
+  if (cue === 'timeup' || cue === 'goal' || cue.startsWith('goal:')) b.over = true
   return true
 }
 
@@ -328,7 +380,7 @@ export function cueBanter(b: Banter, cue: Cue): boolean {
   if (b.now) {
     if (p < 2) return false
     // The end of the run, and anything urgent over small talk, cuts in; else it waits its turn.
-    if (cue === 'timeup' || cue === 'goal' || priority(b.now.cue) < 2) return begin(b, cue)
+    if (cue === 'timeup' || cue === 'goal' || cue.startsWith('goal:') || priority(b.now.cue) < 2) return begin(b, cue)
     b.pending = cue
     return true
   }

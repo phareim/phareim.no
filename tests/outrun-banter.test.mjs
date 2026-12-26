@@ -2,7 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   LINES, REACT_QUIET, IDLE_QUIET, LINE_GAP,
-  createBanter, cueBanter, stepBanter, spokenLine, lineLife, priority,
+  createBanter, cueBanter, stepBanter, spokenLine, lineLife, priority, goalCueForNode,
 } from '../themes/outrun/banter.ts'
 import { STAGES } from '../themes/outrun/engine.ts'
 
@@ -188,5 +188,26 @@ describe('the talk', () => {
     assert.equal(cueBanter(b, 'radio-space'), false)
     for (let t = 0; t < REACT_QUIET + 0.1; t += 1 / 30) stepBanter(b, 1 / 30, true)
     assert.equal(cueBanter(b, 'radio-space'), true)
+  })
+
+  it('has bespoke banter for all 4 Global Radio arcade stations and all 5 postcard endings', () => {
+    for (const arcadeCue of ['radio-solar', 'radio-force', 'radio-hive', 'radio-crown']) {
+      assert.equal(priority(arcadeCue), 1, arcadeCue)
+      assert.ok(LINES[arcadeCue].length >= 3, `${arcadeCue} should have at least 3 exchanges`)
+    }
+    for (let node = 0; node < 5; node++) {
+      const cue = goalCueForNode(node)
+      assert.equal(cue, `goal:${node}`)
+      assert.equal(priority(cue), 2)
+      assert.ok(LINES[cue].length >= 2)
+      const b = createBanter(20 + node)
+      cueBanter(b, 'go')
+      assert.ok(cueBanter(b, cue), `${cue} cuts in immediately at the goal`)
+      assert.equal(b.now.cue, cue)
+      assert.equal(b.over, true)
+      const heard = hear(b)
+      assert.ok(heard.length >= 2)
+      assert.equal(cueBanter(b, 'tumble'), false)
+    }
   })
 })
