@@ -160,8 +160,9 @@ let look: CutLook = { accent: '#2ff3ff', trim: '#2ff3ff', pilot: 'PLAYER ONE', s
 let cutClock = { id: '', t: 0 }
 
 const keyState: Record<TouchKind, boolean> = { left: false, right: false, down: false, up: false, action: false }
-const touchPoints: Record<TouchKind, Set<number>> = {
-  left: new Set(), right: new Set(), down: new Set(), up: new Set(), action: new Set(),
+/** What holds each button: pointer id to pointer type ('touch', 'pen'). */
+const touchPoints: Record<TouchKind, Map<number, string>> = {
+  left: new Map(), right: new Map(), down: new Map(), up: new Map(), action: new Map(),
 }
 
 const padLeft = [
@@ -614,7 +615,9 @@ function onTouchButton(e: PointerEvent, kind: TouchKind) {
   } catch {
     // no capture: the per-button sets still work
   }
-  touchPoints[kind].add(e.pointerId)
+  // The first finger down is the only one: whatever its own kind still holds then lost its finger without a word.
+  if (e.isPrimary) for (const held of Object.values(touchPoints)) for (const [id, type] of held) if (type === e.pointerType) held.delete(id)
+  touchPoints[kind].set(e.pointerId, e.pointerType)
 }
 
 function onTouchRelease(e: PointerEvent, kind: TouchKind) {

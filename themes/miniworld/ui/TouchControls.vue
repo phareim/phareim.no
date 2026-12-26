@@ -7,6 +7,7 @@
   <div
     ref="surfaceRef"
     class="mw-touch"
+    @pointerdown.capture="dropLost"
     @pointerdown="onDown"
     @pointermove="onMove"
     @pointerup="onUp"
@@ -108,14 +109,15 @@ const YAW_PER_PX = -0.011
 const PITCH_PER_PX = 0.0088
 
 const surfaceRef = ref<HTMLElement | null>(null)
-const stick = ref<{ id: number; ox: number; oy: number; kx: number; ky: number } | null>(null)
+const stick = ref<{ id: number; type: string; ox: number; oy: number; kx: number; ky: number } | null>(null)
 const jumpDown = ref(false)
+let jumpType = ''
 const actionDown = ref(false)
 const magicDown = ref(false)
 const showHint = ref(true)
 
-/** Camera fingers: last position per pointer id. */
-const look = new Map<number, { x: number; y: number }>()
+/** Camera fingers: last position and pointer type per pointer id. */
+const look = new Map<number, { x: number; y: number; type: string }>()
 let pinchDist = 0
 
 function local(e: PointerEvent) {
@@ -123,19 +125,34 @@ function local(e: PointerEvent) {
   return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width }
 }
 
+/**
+ * The first finger down is the only one: what its own kind still holds then lost its finger without a word. A pen's first
+ * press says nothing about a thumb on the stick. Caught on the way in, since the buttons keep their presses to themselves.
+ */
+function dropLost(e: PointerEvent) {
+  if (!e.isPrimary) return
+  if (stick.value?.type === e.pointerType) releaseStick()
+  if (jumpDown.value && jumpType === e.pointerType) releaseJump()
+  for (const [id, q] of look) if (q.type === e.pointerType) look.delete(id)
+}
+
+function releaseStick() {
+  stick.value = null
+  props.input.moveX = 0
+  props.input.moveY = 0
+}
+
 function onDown(e: PointerEvent) {
   if (e.pointerType === 'mouse') return
   emit('firstTouch')
-  // The first finger down is the only one: a stick or a camera finger still held then lost its finger without a word.
-  if (e.isPrimary && (stick.value || look.size)) reset()
   const p = local(e)
   surfaceRef.value?.setPointerCapture?.(e.pointerId)
   if (!stick.value && p.x < p.w / 2) {
-    stick.value = { id: e.pointerId, ox: p.x, oy: p.y, kx: 0, ky: 0 }
+    stick.value = { id: e.pointerId, type: e.pointerType, ox: p.x, oy: p.y, kx: 0, ky: 0 }
     showHint.value = false
     return
   }
-  look.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  look.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType })
   if (look.size === 2) pinchDist = distance()
 }
 
@@ -164,7 +181,7 @@ function onMove(e: PointerEvent) {
   const last = look.get(e.pointerId)
   if (!last) return
   if (look.size >= 2) {
-    look.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    look.set(e.pointerId, { x: e.clientX, y: e.clientY, type: last.type })
     const d = distance()
     if (pinchDist > 0 && d > 0) props.input.zoom *= pinchDist / d
     pinchDist = d
@@ -172,14 +189,12 @@ function onMove(e: PointerEvent) {
   }
   props.input.camYaw += (e.clientX - last.x) * YAW_PER_PX
   props.input.camPitch += (e.clientY - last.y) * PITCH_PER_PX
-  look.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  look.set(e.pointerId, { x: e.clientX, y: e.clientY, type: last.type })
 }
 
 function onUp(e: PointerEvent) {
   if (stick.value && e.pointerId === stick.value.id) {
-    stick.value = null
-    props.input.moveX = 0
-    props.input.moveY = 0
+    releaseStick()
     return
   }
   look.delete(e.pointerId)
@@ -190,6 +205,7 @@ function pressJump(e: PointerEvent) {
   emit('firstTouch')
   ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
   jumpDown.value = true
+  jumpType = e.pointerType
   props.input.jump = true
   props.input.jumpPressed = true
 }

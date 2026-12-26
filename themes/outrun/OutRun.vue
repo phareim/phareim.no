@@ -68,8 +68,9 @@ let touchMode = false
 
 const keys: Record<string, boolean> = {}
 let steerId: number | null = null
-/** What holds the wheel: 'touch' or 'pen'. */
+/** What holds the wheel, and the brake: 'touch' or 'pen'. */
 let steerType = ''
+let brakeType = ''
 let steerStartX = 0
 let steerStartY = 0
 let steerStartT = 0
@@ -465,14 +466,17 @@ function onPointerDown(e: PointerEvent) {
     }
     // The first finger down is the only one: a wheel or a brake still held then lost its finger without a word (the phone
     // took it), and a kept brake would stop the car for good. A palm beside a pen is another kind, and brakes.
-    if (e.isPrimary && (steerId === null || e.pointerType === steerType)) { steerId = null; brakeId = null }
+    if (e.isPrimary && steerType === e.pointerType) steerId = null
+    if (e.isPrimary && brakeType === e.pointerType) brakeId = null
     if (steerId === null) {
       steerId = e.pointerId
       steerType = e.pointerType
       steerStartX = e.clientX
       steerValue = 0
-    } else if (brakeId === null && e.pointerId !== steerId) {
+    } else if (e.pointerId !== steerId) {
+      // The newest brake counts: the wheel is held all the way, so a brake finger that was lost is only told by the next one.
       brakeId = e.pointerId
+      brakeType = e.pointerType
     }
     return
   }
