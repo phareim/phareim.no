@@ -8,7 +8,8 @@
  *   - `terrain.ts` + `atlas8bit.ts` + `zones/*`: multi-ply craft-paper ground, scalloped water, 3D folded buildings,
  *     and what each zone puts up
  *   - `standees.ts`: multi-ply die-cut 8-bit paper-doll standees slotted into cardboard foot-tabs + curved CRT screen glass
- *   - `confetti.ts`: 3D fluttering cut-paper scraps & unspooled curly analog cassette-tape ribbons
+ *   - `confetti.ts`: paper scraps and lengths of loose cassette tape in the air
+ *   - `tether.ts`: what burns between the twins
  *
  * Drives the smooth Cassette Side A (`s.view === 'flat'`, Craft Paper) ↔ Side B
  * (`s.view === 'iso'`, Neon-CRT Phosphor) polarity transition and delegates
@@ -29,7 +30,8 @@ import { lookOf } from '../looks'
 import { PAPER_UNIFORMS } from './paperShader'
 import { createPaperSky, type PaperSky } from './sky'
 import { createPaperStage, type PaperStage } from './stage'
-import { createPaperStandees, type PaperStandees } from './standees'
+import { CARD_LEAN, createPaperStandees, type PaperStandees } from './standees'
+import { createTether, type Tether } from './tether'
 import { createPaperTerrain, type PaperTerrain } from './terrain'
 import { sceneryFor, sceneryState } from './zones'
 
@@ -115,6 +117,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
   const terrain: PaperTerrain = createPaperTerrain(stage.terrainGroup)
   const standees: PaperStandees = createPaperStandees(stage.actorGroup)
   const confetti: ConfettiSystem = createConfettiSystem(stage.fxGroup)
+  const tether: Tether = createTether(stage.fxGroup)
 
   const lights: Light[] = []
   let warmedMapId = ''
@@ -425,10 +428,12 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     kit.setSpan(null)
     kit.setFacing(0)
     kit.setHeroBare(false)
+    kit.setTetherBare(true)
 
     const allItems = kit.queue(standees.scratchContext, s, ui, qx, qy, qw, qh, lights, null)
 
     hookLight(s, lights)
+    tether.sync(s, time, reduced, lights, terrain.getGroundElevation)
     const glow = heroFocus && lookOf(def.look).hero
     if (glow) lights.push({ x: s.hero.x, y: s.hero.y + 0.5, z: 0.5, r: glow.r, color: glow.color, a: glow.a })
 
@@ -465,10 +470,11 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       degaussPulse,
       getGroundElevation: terrain.getGroundElevation,
       isExtrudedBuildingCell: terrain.isExtrudedBuildingCell,
+      eye: stage.camera.position,
     })
 
     emitGameplayConfetti(s, ui)
-    confetti.update(ui.paused ? 0 : dt, reduced, terrain.getGroundElevation(s.hero.x, s.hero.y))
+    confetti.update(ui.paused ? 0 : dt, reduced, terrain.getGroundElevation(s.hero.x, s.hero.y), s.hero.x, s.hero.y + 0.375)
 
     // 5. Update paper-theatre sky/backdrop & stage directional/point lighting with Cassette Side A/B polarity.
     const amb = kit.ambient(s, ui, lights)
@@ -579,6 +585,11 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
         return { x: p.x, y: p.y }
       },
       px: heroProj.pxScale,
+      // (Up a card as it stands: on its tile's near edge, leaning back, with two px of pale edge round it.)
+      top: (x, y, h) => {
+        const up = (h + 2) / T
+        return stage.projectToScene(x, y + 0.5 - up * Math.sin(CARD_LEAN), terrain.getGroundElevation(x, y) + up * Math.cos(CARD_LEAN)).y
+      },
     }
     const near = nearExit(s)
     const ref = near ? { x: near.x, y: near.y } : { x: s.hero.x, y: s.hero.y }
@@ -601,6 +612,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     terrain.dispose()
     sky.dispose()
     confetti.dispose()
+    tether.dispose()
     stage.dispose()
   }
 

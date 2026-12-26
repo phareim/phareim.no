@@ -497,6 +497,7 @@ export function queueBookTable(
     x: e.x,
     y: e.y + 0.5,
     ay: e.y,
+    foot: 0.5,
     big: true,
     props: [
       { id: 'libTableNW', dx: -1, dy: -1 },
@@ -513,6 +514,10 @@ export function queueBookTable(
   // Helper to sort tabletop items in classic view: always above the table (e.y + 0.5), ordered by their tabletop y.
   const sortOnTable = (wy: number) => e.y + 0.52 + (wy - (tcy - 1)) * 0.02
 
+  // (On the table: a view that stands things up as cards stands these on the table's own, in front of its picture, and
+  // not on the floor behind it.)
+  const onTable = { ay: e.y, foot: 0.51, tile: true }
+
   // 2. The giant open illustrated animal book on the center of the tabletop
   const bookX = tcx
   const bookY = tcy - 0.04
@@ -521,7 +526,7 @@ export function queueBookTable(
   items.push({
     x: bookX,
     y: sortOnTable(bookY),
-    ay: bookY,
+    ...onTable,
     big: true,
     props: [{ id: 'libAnimalBook', z: TABLE_Z }],
     draw: () => drawOpenBook(g, bpx, bpy - 8, t, reduced),
@@ -560,7 +565,7 @@ export function queueBookTable(
     items.push({
       x: a.x,
       y: sortOnTable(a.y),
-      ay: a.y,
+      ...onTable,
       props: [{ id: `${ANIMAL_PROP[a.kind]}_${dir}_${step}`, z: TABLE_Z }],
       draw: () => drawMiniAnimal(g, a.kind, apx, apy - 8, flipClassic, step),
     })

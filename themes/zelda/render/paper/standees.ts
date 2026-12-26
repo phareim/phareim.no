@@ -90,6 +90,8 @@ const TAPE_SHADE_R = 214
 const TAPE_SHADE_G = 192
 const TAPE_SHADE_B = 138
 
+/** How far back a card leans from upright, radians. */
+export const CARD_LEAN = Math.PI / 15
 const CARD_NORMAL = 0
 const CARD_WALL = 1
 const CARD_FOLDED = 2
@@ -1247,6 +1249,8 @@ export interface StandeeSyncInput {
   degaussPulse?: number
   getGroundElevation: (tileX: number, tileY: number) => number
   isExtrudedBuildingCell?: (col: number, row: number) => boolean
+  /** Where the camera is: `Item.front` goes towards it. */
+  eye?: THREE.Vector3
 }
 
 export interface PaperStandees {
@@ -2408,7 +2412,8 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
       let resolvedPad = BORDER_PAD
 
       if (hasLiveScreen) {
-        const liveKey = `${Math.round(it.x * 16)},${Math.round(wz * 16)},${cardKind},${wobbleBucket}`
+        // (`y` too: what lies on a table stands where the table does.)
+        const liveKey = `${Math.round(it.x * 16)},${Math.round(wz * 16)},${Math.round(it.y * 100)},${cardKind},${wobbleBucket}`
         let live = liveEntries.get(liveKey)
         const staggerPhase = live ? live.staggerPhase : (Math.abs(hashString(liveKey)) % 10) / 10
         const itemBeat = reduced ? 0 : Math.floor(time * liveRate + staggerPhase)
@@ -2787,13 +2792,20 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
       slot.pivot.visible = true
       slot.pivot.position.set(it.x + degaussShift, yBase, zWorld)
 
-      const targetLeanDeg = it.wall ? -3 : -12
-      const tiltRad = lerp(-Math.PI * 0.495, (targetLeanDeg * Math.PI) / 180, ek)
+      // Nearer along the line of sight, and as much smaller: the same place and size in the picture.
+      let near = 0
+      if (it.front && input.eye) {
+        near = it.front / Math.max(1, slot.pivot.position.distanceTo(input.eye))
+        slot.pivot.position.lerp(input.eye, near)
+      }
+      slot.pivot.scale.setScalar(1 - near)
+
+      const tiltRad = lerp(-Math.PI * 0.495, it.wall ? (-3 * Math.PI) / 180 : -CARD_LEAN, ek)
       slot.pivot.rotation.set(tiltRad, flipYaw, 0)
 
       slot.mesh.material = resolvedMaterial
       slot.mesh.customDepthMaterial = resolvedDepthMaterial ?? undefined
-      slot.mesh.castShadow = !resolvedTranslucent && !it.wall && !it.tile && ek > 0.12
+      slot.mesh.castShadow = !resolvedTranslucent && !it.wall && !it.tile && !near && ek > 0.12
       slot.mesh.receiveShadow = !resolvedTranslucent
       slot.mesh.scale.set(widthTiles, heightTiles, 1)
       slot.mesh.position.set(localCenterX, localCenterY, 0)
