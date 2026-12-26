@@ -2,7 +2,7 @@
   <section class="tetris-arcade" aria-label="Russian Block Game arcade">
     <header class="arcade-header">
       <div>
-        <span class="eyebrow">{{ headerEyebrow }}</span>
+        <span class="eyebrow" :class="{ 'zone-eyebrow': tetrisState.zoneActive }">{{ headerEyebrow }}</span>
         <h2>RUSSIAN BLOCK GAME</h2>
       </div>
       <button v-if="inRun" class="arcade-button pause-button" @click="gameRef?.togglePause()">{{ paused ? 'RESUME' : 'PAUSE' }}</button>
@@ -10,7 +10,7 @@
     </header>
     <div class="score-strip px-panel">
       <div><span>{{ stripLeftLabel }}</span><strong>{{ stripLeftValue }}</strong></div>
-      <div><span>{{ stripMidLabel }}</span><strong :class="{ 'is-urgent': isUrgent }">{{ stripMidValue }}</strong></div>
+      <div><span>{{ stripMidLabel }}</span><strong :class="{ 'is-urgent': isUrgent, 'is-floor': tetrisState.digFloorExposed && inRun }">{{ stripMidValue }}</strong></div>
       <div><span>{{ stripRightLabel }}</span><strong>{{ stripRightValue }}</strong></div>
     </div>
     <div ref="playArea" class="play-area">
@@ -20,6 +20,7 @@
           :cell-size="cellSize"
           @state="onGameState"
           @beat="(clear, big) => emit('beat', clear, big)"
+          @fireworks="(n) => emit('fireworks', n)"
           @view="emit('view', $event)"
         />
       </div>
@@ -48,6 +49,21 @@
           </div>
           <span class="rail-hint">{{ tetrisState.canHold ? hint('C · SHIFT', 'TAP') : 'USED' }}</span>
         </button>
+        <button
+          v-if="tetrisState.zoneEnabled"
+          type="button"
+          class="px-panel zone-button arcade-button"
+          :class="{ 'is-ready': playing && tetrisState.zoneReady, 'is-active': tetrisState.zoneActive }"
+          :disabled="!playing || !tetrisState.zoneReady"
+          :aria-label="zoneAriaLabel"
+          @click="gameRef?.activateZone()"
+        >
+          <span class="zone-label">{{ zoneLabel }}</span>
+          <span class="zone-track" aria-hidden="true">
+            <span class="zone-fill" :style="{ width: `${Math.round(tetrisState.zoneProgress * 100)}%` }" />
+          </span>
+          <span class="rail-hint">{{ zoneHint }}</span>
+        </button>
         <div class="best-panel">
           <span class="eyebrow" :class="{ 'streak-eyebrow': streakText }">{{ streakText || bestLabel }}</span>
           <strong>{{ bestDisplay }}</strong>
@@ -60,13 +76,13 @@
       <button class="arcade-button" :disabled="!playing" aria-label="Rotate piece" @click="gameRef?.rotate(1)"><b>↻</b> ROTATE</button>
       <button class="arcade-button drop-button" :disabled="!playing" aria-label="Hard drop" @click="gameRef?.hardDrop()"><b>↓</b> DROP</button>
     </div>
-    <p class="control-hint">{{ hint('← → MOVE · ↑/X CW · Z CCW · ↓ SOFT', 'DRAG ←→ MOVE · TAP ROTATE') }}<br><span>{{ hint('SPACE DROP · C HOLD · P/ESC PAUSE · HOLD ESC QUIT', 'FLICK ↓ DROP · DRAG ↓ LOWER · SWIPE ↑ HOLD') }}</span></p>
+    <p class="control-hint">{{ hint('← → MOVE · ↑/X CW · Z CCW · ↓ SOFT', 'DRAG ←→ MOVE · TAP ROTATE') }}<br><span>{{ hint('SPACE DROP · C HOLD · E ZONE · P/ESC PAUSE', 'FLICK ↓ DROP · DRAG ↓ LOWER · SWIPE ↑ HOLD') }}</span></p>
   </section>
 </template>
 
 <script setup lang="ts">
 import TetrisGame, { type TetrisState } from './Game.vue'
-import { PIECE_SHAPES, SPRINT_TARGET_LINES, ULTRA_DURATION_MS, type PieceType } from './engine'
+import { DIG_TARGET_LINES, PIECE_SHAPES, SPRINT_TARGET_LINES, ULTRA_DURATION_MS, type PieceType } from './engine'
 import { previewCss } from './pixel'
 import { stageAt } from './stages'
 
@@ -74,6 +90,7 @@ const { hint } = useInputMode()
 const emit = defineEmits<{
   state: [value: TetrisState]
   beat: [clear: boolean, big?: boolean]
+  fireworks: [bursts: number]
   view: [position: { x: number, y: number }]
 }>()
 
@@ -87,12 +104,21 @@ const tetrisState = ref<TetrisState>({
   score: 0,
   lines: 0,
   linesLeft: SPRINT_TARGET_LINES,
+  digLeft: DIG_TARGET_LINES,
+  digCleared: 0,
+  digFloorExposed: false,
+  piecesPlaced: 0,
   level: 1,
   stage: 0,
   stageName: stageAt(0).name,
   best: 0,
   sprintBestMs: 0,
+  dailySprint: false,
+  dailyDate: '',
+  dailySprintBestMs: 0,
   ultraBest: 0,
+  digBestMs: 0,
+  digBestPieces: 0,
   elapsedMs: 0,
   remainingMs: ULTRA_DURATION_MS,
   pps: 0,
@@ -103,6 +129,13 @@ const tetrisState = ref<TetrisState>({
   combo: -1,
   b2bCount: 0,
   danger: 0,
+  zoneEnabled: true,
+  zoneCharge: 0,
+  zoneReady: false,
+  zoneActive: false,
+  zoneRemainingMs: 0,
+  zoneLines: 0,
+  zoneProgress: 0,
   newBest: false,
   levelUpUntil: 0,
 })
@@ -113,6 +146,13 @@ const inRun = computed(() => playing.value || paused.value)
 
 const headerEyebrow = computed(() => {
   if (inRun.value) {
+    if (tetrisState.value.zoneActive) {
+      const secs = (tetrisState.value.zoneRemainingMs / 1000).toFixed(1)
+      return `NEON ZONE · ${secs}S · +${tetrisState.value.zoneLines}L`
+    }
+    if (tetrisState.value.mode === 'sprint' && tetrisState.value.dailySprint && tetrisState.value.dailyDate) {
+      return `DAILY ${tetrisState.value.dailyDate.slice(5)} · STAGE ${stageAt(tetrisState.value.stage).code}`
+    }
     const st = stageAt(tetrisState.value.stage)
     return `STAGE ${st.code} · ${st.name}`
   }
@@ -120,8 +160,11 @@ const headerEyebrow = computed(() => {
 })
 
 const modeTag = computed(() => {
-  if (tetrisState.value.mode === 'sprint') return '40L SPRINT'
+  if (tetrisState.value.mode === 'sprint') {
+    return tetrisState.value.dailySprint ? 'DAILY 40L' : '40L SPRINT'
+  }
   if (tetrisState.value.mode === 'ultra') return '2M ULTRA'
+  if (tetrisState.value.mode === 'dig') return '18L DIG'
   return 'GROW · BLOOM'
 })
 
@@ -135,31 +178,37 @@ function formatShortTime(ms: number, tenths = false): string {
   return `${base}.${Math.floor((clamped % 1000) / 100)}`
 }
 
-const stripLeftLabel = computed(() => tetrisState.value.mode === 'sprint' ? 'TIME' : 'SCORE')
+const stripLeftLabel = computed(() => (tetrisState.value.mode === 'sprint' || tetrisState.value.mode === 'dig') ? 'TIME' : 'SCORE')
 const stripLeftValue = computed(() => {
-  if (tetrisState.value.mode === 'sprint') return formatShortTime(tetrisState.value.elapsedMs, true)
+  if (tetrisState.value.mode === 'sprint' || tetrisState.value.mode === 'dig') {
+    return formatShortTime(tetrisState.value.elapsedMs, true)
+  }
   return String(tetrisState.value.score).padStart(6, '0')
 })
 
 const stripMidLabel = computed(() => {
   if (tetrisState.value.mode === 'sprint') return 'LEFT'
+  if (tetrisState.value.mode === 'dig') return 'DIG'
   if (tetrisState.value.mode === 'ultra') return 'TIME'
   return 'LINES'
 })
 const stripMidValue = computed(() => {
   if (tetrisState.value.mode === 'sprint') return String(tetrisState.value.linesLeft).padStart(2, '0')
+  if (tetrisState.value.mode === 'dig') return String(tetrisState.value.digLeft).padStart(2, '0')
   if (tetrisState.value.mode === 'ultra') return formatShortTime(tetrisState.value.remainingMs, false)
   return String(tetrisState.value.lines).padStart(2, '0')
 })
-const isUrgent = computed(() => tetrisState.value.mode === 'ultra' && playing.value && tetrisState.value.remainingMs <= 15_000)
+const isUrgent = computed(() => tetrisState.value.mode === 'ultra' && playing.value && !tetrisState.value.zoneActive && tetrisState.value.remainingMs <= 15_000)
 
 const stripRightLabel = computed(() => {
   if (tetrisState.value.mode === 'sprint') return 'PPS'
+  if (tetrisState.value.mode === 'dig') return 'PIECES'
   if (tetrisState.value.mode === 'ultra') return 'LINES'
   return 'LEVEL'
 })
 const stripRightValue = computed(() => {
   if (tetrisState.value.mode === 'sprint') return tetrisState.value.pps.toFixed(1)
+  if (tetrisState.value.mode === 'dig') return String(tetrisState.value.piecesPlaced).padStart(2, '0')
   if (tetrisState.value.mode === 'ultra') return String(tetrisState.value.lines).padStart(2, '0')
   return String(tetrisState.value.level).padStart(2, '0')
 })
@@ -169,18 +218,43 @@ const upcomingQueue = computed<PieceType[]>(() => tetrisState.value.nextQueue.sl
 
 const streakText = computed(() => {
   if (!playing.value) return ''
+  if (tetrisState.value.zoneActive) return `ZONE +${tetrisState.value.zoneLines}L`
   if (tetrisState.value.b2bCount > 0) return `B2B ×${tetrisState.value.b2bCount}`
   if (tetrisState.value.combo >= 1) return `${tetrisState.value.combo}× COMBO`
   return ''
 })
 
-const bestLabel = computed(() => tetrisState.value.mode === 'sprint' ? 'FASTEST' : 'BEST')
+const bestLabel = computed(() => {
+  if (tetrisState.value.mode === 'sprint') return tetrisState.value.dailySprint ? 'DAILY PB' : 'FASTEST'
+  if (tetrisState.value.mode === 'dig') return 'FASTEST'
+  return 'BEST'
+})
 const bestDisplay = computed(() => {
   if (tetrisState.value.mode === 'sprint') {
-    return tetrisState.value.sprintBestMs > 0 ? formatShortTime(tetrisState.value.sprintBestMs, true) : '--:--'
+    const ms = tetrisState.value.dailySprint ? tetrisState.value.dailySprintBestMs : tetrisState.value.sprintBestMs
+    return ms > 0 ? formatShortTime(ms, true) : '--:--'
+  }
+  if (tetrisState.value.mode === 'dig') {
+    return tetrisState.value.digBestMs > 0 ? formatShortTime(tetrisState.value.digBestMs, true) : '--:--'
   }
   if (tetrisState.value.mode === 'ultra') return String(tetrisState.value.ultraBest)
   return String(tetrisState.value.best)
+})
+
+const zoneLabel = computed(() => {
+  if (tetrisState.value.zoneActive) return `${(tetrisState.value.zoneRemainingMs / 1000).toFixed(1)}S`
+  if (tetrisState.value.zoneReady) return 'ZONE!'
+  return 'ZONE'
+})
+const zoneHint = computed(() => {
+  if (tetrisState.value.zoneActive) return `+${tetrisState.value.zoneLines}L`
+  if (tetrisState.value.zoneReady) return hint('PRESS E', 'TAP')
+  return `${Math.round(tetrisState.value.zoneCharge)}%`
+})
+const zoneAriaLabel = computed(() => {
+  if (tetrisState.value.zoneActive) return `Neon Zone active, ${tetrisState.value.zoneLines} lines stacked`
+  if (tetrisState.value.zoneReady) return 'Activate Neon Zone'
+  return `Neon Zone charging ${Math.round(tetrisState.value.zoneCharge)} percent`
 })
 
 function onGameState(state: TetrisState) {
@@ -259,12 +333,14 @@ onBeforeUnmount(() => observer?.disconnect())
 h2 { max-width: 15ch; margin: 4px 0 0; font: 24px/1.15 var(--font-pixel); color: var(--tetris-pink); text-shadow: 4px 4px 0 #0b0616, 0 0 18px #ff2fa066; }
 .arcade-header > .eyebrow { max-width: 10ch; text-align: right; line-height: 1.6; }
 .eyebrow { font-size: 8px; color: var(--tetris-text-muted); text-shadow: 1px 1px 0 #0b0616; }
+.zone-eyebrow { color: var(--tetris-gold); text-shadow: 1px 1px 0 #0b0616, 0 0 10px rgba(255, 210, 63, .8); }
 .streak-eyebrow { color: var(--tetris-gold); text-shadow: 1px 1px 0 #0b0616, 0 0 8px rgba(255, 210, 63, .6); }
 .score-strip { display: flex; justify-content: space-between; padding: 10px 12px 8px; }
 .score-strip div { display: grid; gap: 4px; }
 .score-strip span { font-size: 8px; color: var(--tetris-text-muted); text-shadow: 1px 1px 0 #0b0616; }
 strong { font-size: 16px; font-weight: normal; color: var(--tetris-accent); font-variant-numeric: tabular-nums; text-shadow: 2px 2px 0 #0b0616, 0 0 8px #2ff3ff55; }
 strong.is-urgent { color: var(--tetris-pink); text-shadow: 2px 2px 0 #0b0616, 0 0 10px #ff2fa099; }
+strong.is-floor { color: var(--tetris-gold); text-shadow: 2px 2px 0 #0b0616, 0 0 10px rgba(255, 210, 63, .75); }
 .play-area { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 80px; gap: 10px; }
 .game-wrapper { min-height: 0; display: flex; justify-content: center; align-items: center; }
 .side-rail { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -287,6 +363,16 @@ strong.is-urgent { color: var(--tetris-pink); text-shadow: 2px 2px 0 #0b0616, 0 
 .arcade-button:disabled { opacity: .38; cursor: default; }
 .hold-button { padding: 8px 4px; color: var(--tetris-text); }
 .hold-button.px-panel { border: 2px solid var(--tetris-pink); }
+.zone-button { min-height: 42px; display: grid; justify-items: center; gap: 4px; padding: 5px 5px; font-size: 8px; color: var(--tetris-text-muted); border: 2px solid #356b75; }
+.zone-button:disabled { opacity: .72; }
+.zone-button.is-ready { border-color: var(--tetris-gold); color: var(--tetris-gold); background: rgba(255, 210, 63, .16); box-shadow: inset 0 0 0 2px rgba(11, 6, 22, .82), 0 0 12px rgba(255, 210, 63, .55); opacity: 1; animation: zone-pulse 0.85s steps(2) infinite; }
+.zone-button.is-active { border-color: var(--tetris-accent); color: #fff4ff; background: rgba(47, 243, 255, .22); box-shadow: inset 0 0 0 2px rgba(11, 6, 22, .7), 0 0 14px rgba(47, 243, 255, .65); opacity: 1; }
+.zone-label { font-size: 8px; line-height: 1.1; text-shadow: 1px 1px 0 #0b0616; }
+.zone-track { width: 100%; height: 6px; background: #140b26; border: 1px solid #356b75; overflow: hidden; }
+.zone-fill { display: block; height: 100%; background: linear-gradient(90deg, #2ff3ff, #ff4fb8, #ffd23f); transition: width 90ms linear; }
+.zone-button.is-active .zone-fill { background: linear-gradient(90deg, #ffd23f, #2ff3ff, #ff4fb8); }
+@keyframes zone-pulse { 50% { border-color: #2ff3ff; color: #fff4ff; } }
+@media (prefers-reduced-motion: reduce) { .zone-button.is-ready { animation: none; } }
 .exit-button { margin-top: auto; min-height: 36px; font-size: 8px; color: var(--tetris-text-muted); }
 .action-row { display: grid; grid-template-columns: 48px minmax(0, 1.18fr) minmax(0, 1fr); gap: 8px; }
 .action-row .arcade-button { padding: 8px 6px; white-space: nowrap; }
@@ -299,10 +385,13 @@ strong.is-urgent { color: var(--tetris-pink); text-shadow: 2px 2px 0 #0b0616, 0 
 .control-hint span { font-size: 8px; }
 @media (max-width: 600px) and (min-height: 481px) { .arcade-header { min-height: 88px; } }
 @media (max-height: 700px) {
-  .side-rail { gap: 6px; }
-  .preview-panel { gap: 4px; padding: 6px 4px; }
-  .mini-queue { gap: 4px; padding-top: 4px; }
+  .side-rail { gap: 5px; }
+  .preview-panel { gap: 3px; padding: 4px; }
+  .preview-panel .eyebrow { font-size: 8px; }
+  .preview-slot { height: 22px; }
+  .mini-queue { gap: 3px; padding-top: 4px; }
   .mini-third { display: none; }
+  .zone-button { min-height: 36px; gap: 3px; padding: 4px; }
   .best-panel { gap: 2px; }
 }
 @media (min-width: 900px) { .tetris-arcade { height: min(780px, 100%); flex: 0 1 436px; } }
@@ -312,6 +401,7 @@ strong.is-urgent { color: var(--tetris-pink); text-shadow: 2px 2px 0 #0b0616, 0 
   .preview-panel { gap: 4px; padding: 4px; }
   .preview-panel .eyebrow { font-size: 8px; }
   .mini-third, .best-panel { display: none; }
+  .zone-button { min-height: 34px; padding: 3px 4px; gap: 2px; }
   .score-strip { padding: 4px 10px; }
   .control-hint { font-size: 8px; }
   h2 { font-size: 24px; }

@@ -253,10 +253,14 @@ export function stageIndexFor(
   mode: GameMode = 'classic',
   lines = 0,
   elapsedMs = 0,
+  digCleared = 0,
 ): number {
   const n = STAGES.length
   if (mode === 'sprint') {
     return Math.min(n - 1, Math.floor(Math.max(0, lines) / 8))
+  }
+  if (mode === 'dig') {
+    return Math.min(n - 1, Math.floor(Math.max(0, digCleared) / 4))
   }
   if (mode === 'ultra') {
     const byTime = Math.floor(Math.max(0, elapsedMs) / 24_000)

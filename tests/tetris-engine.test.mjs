@@ -2,6 +2,8 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
+  DIG_INITIAL_ROWS,
+  DIG_TARGET_LINES,
   KICKS,
   LOCK_DELAY_MS,
   MAX_LOCK_RESETS,
@@ -10,6 +12,11 @@ import {
   SPRINT_TARGET_LINES,
   TetrisEngine,
   ULTRA_DURATION_MS,
+  ZONE_DURATION_MS,
+  ZONE_MAX_CHARGE,
+  createSeededRng,
+  dailyDateKey,
+  zoneClearLabel,
 } from '../themes/tetris/engine.ts'
 import { STAGES, chordNotes, scaleNote, stageAt, stageIndexFor } from '../themes/tetris/stages.ts'
 
@@ -500,6 +507,9 @@ describe('Neon Coast stage evolution & in-key harmony', () => {
     assert.equal(stageIndexFor(1, 'sprint', 16), 2)
     assert.equal(stageIndexFor(1, 'sprint', 36), 4)
     assert.equal(stageIndexFor(1, 'ultra', 0, 50_000), 2)
+    assert.equal(stageIndexFor(1, 'dig', 0, 0, 0), 0)
+    assert.equal(stageIndexFor(1, 'dig', 0, 0, 8), 2)
+    assert.equal(stageIndexFor(1, 'dig', 0, 0, 17), 4)
 
     const st = stageAt(2)
     const n0 = scaleNote(st, 0)
@@ -510,5 +520,270 @@ describe('Neon Coast stage evolution & in-key harmony', () => {
     const chord = chordNotes(st, 1)
     assert.equal(chord.length, 4)
     assert.ok(chord[0] < chord[1] && chord[1] < chord[2] && chord[2] < chord[3])
+  })
+})
+
+describe('18L Dig / Cheese Survival mode', () => {
+  it('spawns 10 staggered neon garbage rows with non-repeating holes and 8 queued underground', () => {
+    const { engine } = makeEngine({ mode: 'dig', seed: 99 })
+    assert.equal(engine.digTotal, DIG_TARGET_LINES)
+    assert.equal(engine.digCleared, 0)
+    assert.equal(engine.digLeft, DIG_TARGET_LINES)
+    assert.equal(engine.digQueued, DIG_TARGET_LINES - DIG_INITIAL_ROWS)
+    assert.equal(engine.digFloorExposed, false)
+    assert.equal(engine.zoneEnabled, false)
+
+    // Top 10 rows empty, bottom 10 rows staggered garbage with 1 hole each.
+    for (let r = 0; r < engine.rows - DIG_INITIAL_ROWS; r++) {
+      assert.ok(engine.board[r].every(c => c === null), `row ${r} starts empty`)
+    }
+    let prevHole = -1
+    for (let r = engine.rows - DIG_INITIAL_ROWS; r < engine.rows; r++) {
+      const row = engine.board[r]
+      const holes = row.map((c, idx) => c === null ? idx : -1).filter(i => i >= 0)
+      assert.equal(holes.length, 1, `garbage row ${r} has exactly 1 hole`)
+      assert.equal(row.filter(c => c === 'G').length, engine.cols - 1)
+      assert.notEqual(holes[0], prevHole, `row ${r} hole staggered from previous row`)
+      prevHole = holes[0]
+    }
+  })
+
+  it('ignores pure player-row clears for dig progress, feeds underground rows, exposes glowing floor, and wins on row 18', () => {
+    const { engine, events } = makeEngine({ mode: 'dig', seed: 123 })
+    assert.equal(engine.digQueued, 8)
+
+    // Clear a pure player row (row 9, all non-'G') -> lines increments, digLeft unchanged!
+    fillRow(engine, 9, [0, 1, 2, 3], 'J')
+    engine.active = { type: 'I', rot: 0, x: 0, y: 8 }
+    engine.hardDrop()
+    engine.finishClear()
+    assert.equal(engine.lines, 1)
+    assert.equal(engine.digCleared, 0)
+    assert.equal(engine.digLeft, 18)
+    assert.equal(engine.digQueued, 8)
+
+    // Clear 8 garbage rows one by one to surface all underground cheese and expose the glowing floor.
+    for (let i = 0; i < 8; i++) {
+      // Clear bottom row (19) by filling its single hole directly via a controlled I piece on a clean top.
+      const hole = engine.board[19].indexOf(null)
+      assert.ok(hole >= 0)
+      // Fill every row above 19 empty except keeping existing garbage rows intact:
+      // Place an I piece vertically or horizontally? Simply leave row 19 missing 4 cols and drop I horizontal!
+      for (let r = 0; r < 10; r++) engine.board[r].fill(null)
+      // Fill row 10's hole by clearing row 10 (the top-most garbage row!).
+      const topGarbageRow = engine.board.findIndex(r => r.some(c => c === 'G'))
+      assert.equal(topGarbageRow, 10, `still 10 garbage rows on board at step ${i}`)
+      const h = engine.board[topGarbageRow].indexOf(null)
+      // Drop a horizontal I-piece cleanly on topGarbageRow by opening 4 contiguous cols including h:
+      const startCol = Math.min(engine.cols - 4, Math.max(0, h))
+      for (let c = startCol; c < startCol + 4; c++) engine.board[topGarbageRow][c] = null
+      engine.active = { type: 'I', rot: 0, x: startCol, y: 0 }
+      engine.hardDrop()
+      engine.finishClear()
+    }
+    assert.equal(engine.digCleared, 8)
+    assert.equal(engine.digLeft, 10)
+    assert.equal(engine.digQueued, 0)
+    assert.equal(engine.digFloorExposed, true, 'glowing floor exposed once underground queue drains')
+
+    // Now clear the remaining 10 garbage rows down to the glowing floor.
+    engine.tick(15_432)
+    for (let i = 0; i < 10; i++) {
+      const topGarbageRow = engine.board.findIndex(r => r.some(c => c === 'G'))
+      assert.equal(topGarbageRow, 10 + i, `garbage stack shrinks row by row (${10 - i} left)`)
+      const h = engine.board[topGarbageRow].indexOf(null)
+      const startCol = Math.min(engine.cols - 4, Math.max(0, h))
+      for (let c = startCol; c < startCol + 4; c++) engine.board[topGarbageRow][c] = null
+      engine.active = { type: 'I', rot: 0, x: startCol, y: 0 }
+      engine.hardDrop()
+      if (i < 9) {
+        engine.finishClear()
+        assert.equal(engine.over, false)
+      }
+    }
+
+    // Final 18th garbage row is in pendingClear; elapsedMs freezes during final bloom!
+    assert.equal(engine.digCleared, 18)
+    assert.equal(engine.digLeft, 0)
+    assert.equal(engine.level, 1, 'dig stays at steady level 1')
+    assert.equal(engine.over, false, 'bloom plays before dig victory triggers')
+    engine.tick(300)
+    assert.equal(engine.elapsedMs, 15_432, 'elapsedMs frozen during winning bloom')
+    engine.finishClear()
+    assert.equal(engine.over, true)
+    assert.equal(engine.outcome, 'win')
+    assert.ok(events.some(e => e.type === 'over' && e.outcome === 'win'))
+  })
+})
+
+describe('Daily 40L Sprint seeded 7-bag', () => {
+  it('formats UTC YYYY-MM-DD date keys and creates deterministic RNG streams', () => {
+    assert.equal(dailyDateKey(new Date('2026-12-26T23:59:59Z')), '2026-12-26')
+    assert.equal(dailyDateKey(new Date('2026-01-05T00:00:00Z')), '2026-01-05')
+    const r1 = createSeededRng('tetris-daily:2026-12-26')
+    const r2 = createSeededRng('tetris-daily:2026-12-26')
+    const seq1 = Array.from({ length: 12 }, () => r1())
+    const seq2 = Array.from({ length: 12 }, () => r2())
+    assert.deepEqual(seq1, seq2)
+  })
+
+  it('deals the exact same valid 7-bag sequence for two players on the same date, and a different sequence on another date', () => {
+    const dealPieces = (engine, n = 42) => {
+      const out = []
+      for (let i = 0; i < n; i++) {
+        out.push(engine.active.type)
+        engine.board.forEach(r => r.fill(null))
+        engine.hardDrop()
+        if (engine.pendingClear.length) engine.finishClear()
+      }
+      return out
+    }
+
+    const p1 = new TetrisEngine({ mode: 'sprint', seed: '2026-12-26' })
+    const p2 = new TetrisEngine({ mode: 'sprint', seed: '2026-12-26' })
+    const pNextDay = new TetrisEngine({ mode: 'sprint', seed: '2026-12-27' })
+
+    const s1 = dealPieces(p1, 42)
+    const s2 = dealPieces(p2, 42)
+    const sNext = dealPieces(pNextDay, 42)
+
+    assert.deepEqual(s1, s2, 'same date produces identical 42-piece sequence')
+    assert.notDeepEqual(s1, sNext, 'different date produces distinct sequence')
+    // Every 7-piece slice is still a strict 7-bag permutation.
+    for (let b = 0; b < 6; b++) {
+      assert.deepEqual(s1.slice(b * 7, (b + 1) * 7).sort(), [...PIECE_TYPES].sort())
+    }
+
+    // Retrying the same Daily Sprint via reset('sprint') replays the exact same opening sequence.
+    p1.reset('sprint')
+    assert.equal(p1.seedKey, '2026-12-26')
+    assert.deepEqual(dealPieces(p1, 21), s1.slice(0, 21))
+
+    // Switching off daily seed clears seedKey cleanly.
+    p1.reset('sprint', { seed: null })
+    assert.equal(p1.seedKey, null)
+  })
+})
+
+describe('Neon Zone freeze-and-cascade mechanic', () => {
+  it('is enabled only in Marathon & Ultra and charges from Tetrises, T-Spins, B2B and Combos', () => {
+    const sprint = makeEngine({ mode: 'sprint' }).engine
+    const dig = makeEngine({ mode: 'dig' }).engine
+    assert.equal(sprint.zoneEnabled, false)
+    assert.equal(dig.zoneEnabled, false)
+    assert.equal(sprint.activateZone(), false)
+
+    const { engine, events } = makeEngine({ mode: 'classic' })
+    assert.equal(engine.zoneEnabled, true)
+    assert.equal(engine.zoneCharge, 0)
+    assert.equal(engine.activateZone(), false, 'cannot activate before meter fills')
+
+    // Quad #1 -> +40 charge
+    for (let r = 16; r <= 19; r++) fillRow(engine, r, [9])
+    engine.board[15][0] = 'O'
+    engine.active = { type: 'I', rot: 1, x: 7, y: 16 }
+    engine.hardDrop()
+    engine.finishClear()
+    assert.equal(engine.zoneCharge, 40)
+
+    // Quad #2 (B2B + Combo 1) -> +40 + 15 + 6 = +61 -> hits 100 & emits zoneReady!
+    engine.board.forEach(r => r.fill(null))
+    for (let r = 16; r <= 19; r++) fillRow(engine, r, [9])
+    engine.board[15][0] = 'O'
+    engine.active = { type: 'I', rot: 1, x: 7, y: 16 }
+    engine.hardDrop()
+    engine.finishClear()
+    assert.equal(engine.zoneCharge, ZONE_MAX_CHARGE)
+    assert.equal(engine.zoneReady, true)
+    assert.equal(engine.stats.b2bClears, 1)
+    assert.ok(events.some(e => e.type === 'zoneReady'))
+  })
+
+  it('freezes gravity & Ultra countdown for 6s, stacks an 8-line OCTRIS / 12-line DODECATRIS cascade, and detonates with All-Clear', () => {
+    assert.equal(zoneClearLabel(5), 'PENTRIS')
+    assert.equal(zoneClearLabel(8), 'OCTRIS')
+    assert.equal(zoneClearLabel(12), 'DODECATRIS')
+    assert.equal(zoneClearLabel(18), 'ASTRALTRIS')
+
+    const { engine, events } = makeEngine({ mode: 'ultra', seed: 55 })
+    engine.tick(10_000)
+    const ultraBefore = engine.remainingMs
+    assert.equal(ultraBefore, ULTRA_DURATION_MS - 10_000)
+
+    // Charge and activate Neon Zone.
+    engine.zoneCharge = ZONE_MAX_CHARGE
+    assert.equal(engine.activateZone(), true)
+    assert.equal(engine.zoneActive, true)
+    assert.equal(engine.zoneCharge, 0)
+    assert.equal(engine.zoneRemainingMs, ZONE_DURATION_MS)
+    assert.equal(engine.stats.zoneActivations, 1)
+    assert.ok(events.some(e => e.type === 'zoneStart' && e.durationMs === ZONE_DURATION_MS))
+
+    // Gravity and lock delay are completely frozen while ticking inside Zone!
+    engine.active = { type: 'O', rot: 0, x: 4, y: 2 }
+    engine.tick(2000)
+    assert.equal(engine.active.y, 2, 'piece floats with gravity frozen')
+    assert.equal(engine.remainingMs, ultraBefore, 'Ultra run clock pauses during Neon Zone')
+    assert.equal(engine.zoneRemainingMs, ZONE_DURATION_MS - 2000)
+
+    // Stack THREE consecutive 4-line quads inside Neon Zone -> 12-line DODECATRIS!
+    for (let q = 0; q < 3; q++) {
+      const topPlayable = engine.rows - engine.zoneLines
+      for (let r = topPlayable - 4; r < topPlayable; r++) fillRow(engine, r, [9])
+      engine.active = { type: 'I', rot: 1, x: 7, y: 0 }
+      engine.hardDrop()
+      assert.equal(engine.pendingClear.length, 0, 'lines stay banked until Zone finishes')
+      assert.equal(engine.zoneLines, (q + 1) * 4)
+    }
+
+    // Track the active piece right before detonation so we verify it is preserved in queue.
+    const airborneType = engine.active.type
+    // Advance remaining 4000 ms so Zone concludes and detonates all 12 rows!
+    engine.tick(4000)
+    assert.equal(engine.zoneActive, false)
+    assert.equal(engine.pendingClear.length, 12)
+    assert.equal(engine.stats.maxZoneLines, 12)
+
+    const zoneEnd = events.find(e => e.type === 'zoneEnd')
+    assert.ok(zoneEnd)
+    assert.equal(zoneEnd.lines, 12)
+    assert.equal(zoneEnd.label, 'DODECATRIS')
+
+    const clearEv = events.filter(e => e.type === 'clear').at(-1)
+    assert.ok(clearEv)
+    assert.equal(clearEv.count, 12)
+    assert.equal(clearEv.info.zone, true)
+    assert.equal(clearEv.info.label, 'DODECATRIS')
+    assert.equal(clearEv.info.allClear, true, 'stack above the 12 Zone rows was empty -> All-Clear!')
+    assert.equal(engine.stats.allClears, 1)
+    assert.ok(clearEv.info.points >= 9000, 'massive Dodecatris + All-Clear points')
+
+    engine.finishClear()
+    assert.equal(engine.pendingClear.length, 0)
+    assert.equal(engine.active.type, airborneType, 'airborne piece preserved after Zone detonation')
+    assert.ok(engine.board.every(row => row.every(c => c === null)), 'all 12 rows collapsed cleanly')
+  })
+
+  it('rescues a player who tops out inside Neon Zone when lines are banked instead of killing them', () => {
+    const { engine } = makeEngine({ mode: 'classic', seed: 11 })
+    engine.zoneCharge = ZONE_MAX_CHARGE
+    assert.equal(engine.activateZone(), true)
+
+    // Bank 4 Zone lines first.
+    for (let r = 16; r <= 19; r++) fillRow(engine, r, [9])
+    engine.active = { type: 'I', rot: 1, x: 7, y: 0 }
+    engine.hardDrop()
+    assert.equal(engine.zoneLines, 4)
+
+    // Fill spawn zone completely so next piece spawn collides -> Zone detonates & saves the run!
+    for (let r = 0; r < 4; r++) fillRow(engine, r, [9])
+    engine.active = { type: 'O', rot: 0, x: 4, y: -1 }
+    engine.hardDrop()
+    assert.equal(engine.over, false, 'Zone detonation rescues player from topout')
+    assert.equal(engine.zoneActive, false)
+    assert.equal(engine.pendingClear.length, 4)
+    engine.finishClear()
+    assert.equal(engine.over, false)
+    assert.ok(engine.active, 'next piece spawns cleanly after Zone clears space')
   })
 })

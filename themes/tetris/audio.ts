@@ -28,6 +28,7 @@ class TetrisAudio {
   private stageIdx = 0
   private energy = 0
   private danger = 0
+  private zone = false
   private step = 0
   private bar = 0
   private nextStepAt = 0
@@ -51,6 +52,7 @@ class TetrisAudio {
     this.bar = 0
     this.energy = 0
     this.danger = 0
+    this.zone = false
     if (!muted) parkRadio()
     this.startLoop()
   }
@@ -69,6 +71,7 @@ class TetrisAudio {
 
   stop(): void {
     this.activeRun = false
+    this.zone = false
     this.stopLoop()
     unparkRadio()
   }
@@ -80,10 +83,11 @@ class TetrisAudio {
     else parkRadio()
   }
 
-  setState(opts: { stage?: number; energy?: number; danger?: number }): void {
+  setState(opts: { stage?: number; energy?: number; danger?: number; zone?: boolean }): void {
     if (opts.stage !== undefined) this.stageIdx = opts.stage
     if (opts.energy !== undefined) this.energy = Math.max(0, Math.min(1, opts.energy))
     if (opts.danger !== undefined) this.danger = Math.max(0, Math.min(1, opts.danger))
+    if (opts.zone !== undefined) this.zone = opts.zone
   }
 
   private startLoop(): void {
@@ -125,6 +129,25 @@ class TetrisAudio {
     const m = stage.music
     const chordOff = m.chords[bar % m.chords.length] ?? 0
     const intensity = Math.min(1, this.stageIdx * 0.18 + this.energy * 0.55 + this.danger * 0.25)
+
+    // Neon Zone: time-dilated dreamy crystal arpeggio & lush pad (drums drop out).
+    if (this.zone) {
+      if (step === 0 || step === 8) {
+        const [n0, n1, n2, n3] = chordNotes(stage, bar, 0)
+        playTone({ note: n0, dur: stepSec * 8, type: 'sine', vol: 0.075, delay })
+        playTone({ note: n2, dur: stepSec * 7.5, type: 'triangle', vol: 0.045, delay: delay + 0.01 })
+        playTone({ note: step === 0 ? n3 : n1, dur: stepSec * 6.5, type: 'sine', vol: 0.036, delay: delay + 0.025 })
+      }
+      if (step % 2 === 0) {
+        const arpDeg = m.arp[step] ?? m.arp[(step + 1) % 16] ?? 0
+        const midi = scaleNote(stage, arpDeg, chordOff, 2)
+        playTone({ note: midi, dur: stepSec * 2.4, type: 'sine', vol: 0.06, delay })
+        if (step % 4 === 0) {
+          playTone({ note: midi - 12, dur: stepSec * 2.1, type: 'triangle', vol: 0.042, delay })
+        }
+      }
+      return
+    }
 
     // Warm pad bed on downbeat of each bar.
     if (step === 0) {
@@ -304,6 +327,64 @@ class TetrisAudio {
         })
       }
     }
+  }
+
+  zoneReady(): void {
+    const s = this.currentStage()
+    const notes = [4, 7, 9]
+    notes.forEach((d, i) => {
+      playTone({ note: scaleNote(s, d, 0, 2), dur: 0.14, type: 'sine', vol: 0.18, delay: i * 0.045 })
+    })
+  }
+
+  zoneStart(): void {
+    const s = this.currentStage()
+    playTone({ freq: 140, glideTo: 42, dur: 0.34, type: 'sine', vol: 0.32 })
+    const chord = [0, 2, 4, 7, 9]
+    chord.forEach((d, i) => {
+      playTone({ note: scaleNote(s, d, 0, 1), dur: 0.38, type: 'triangle', vol: 0.19, delay: i * 0.04 })
+      playTone({ note: scaleNote(s, d, 0, 2), dur: 0.34, type: 'sine', vol: 0.12, delay: i * 0.04 + 0.02 })
+    })
+  }
+
+  zoneLine(total: number): void {
+    const s = this.currentStage()
+    const climb = Math.min(14, Math.max(0, total - 1))
+    const midi = scaleNote(s, climb, this.currentChordOffset(), 1)
+    playTone({ note: midi, dur: 0.16, type: 'triangle', vol: 0.22 })
+    playTone({ note: midi + 12, dur: 0.14, type: 'sine', vol: 0.14, delay: 0.02 })
+  }
+
+  zoneDetonate(lines: number, allClear: boolean): void {
+    const s = this.currentStage()
+    playTone({ freq: 125, glideTo: 34, dur: 0.36, type: 'sine', vol: 0.36 })
+    playNoise({ dur: 0.14, vol: 0.2, cutoff: 3400, highpass: 800, delay: 0.02 })
+    const steps = Math.min(12, Math.max(5, lines + 2))
+    for (let i = 0; i < steps; i++) {
+      playTone({
+        note: scaleNote(s, i * 2, 0, 1),
+        dur: 0.26 + (lines >= 8 ? 0.08 : 0),
+        type: i % 2 === 0 ? 'triangle' : 'sine',
+        vol: 0.24,
+        delay: 0.03 + i * 0.045,
+      })
+      if (lines >= 8 || allClear) {
+        playTone({
+          note: scaleNote(s, i * 2, 0, 2),
+          dur: 0.22,
+          type: 'sine',
+          vol: 0.13,
+          delay: 0.05 + i * 0.045,
+        })
+      }
+    }
+  }
+
+  digFloor(): void {
+    const s = this.currentStage()
+    ;[0, 4, 7].forEach((d, i) => {
+      playTone({ note: scaleNote(s, d, 0, 2), dur: 0.14, type: 'sine', vol: 0.16, delay: i * 0.04 })
+    })
   }
 
   levelUp(stageIdx: number): void {
