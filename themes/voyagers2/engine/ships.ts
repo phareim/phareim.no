@@ -4,9 +4,9 @@
  * or back), then the armour on that side (front, back, left, right), then the
  * core; the core gone and the ship is lost (DESIGN.md, "Damage").
  */
-import { BOSS, SHIPS } from './balance.ts'
+import { BOSS, SHIPS, TACTICS } from './balance.ts'
 import { makeControls } from './flight.ts'
-import { q4, qCopyTo, unrotateTo, subTo, v3, copyTo, normTo, rotateTo, addTo } from './math.ts'
+import { q4, qCopyTo, unrotateTo, subTo, v3, copyTo, normTo, rotateTo, addTo, dist } from './math.ts'
 import type { Q4, V3 } from './math.ts'
 import type { Ai, AiMode, GameEvent, Ship, ShipKind, Side, Turret, World } from './types.ts'
 
@@ -85,7 +85,7 @@ export function spawnShip(w: World, kind: ShipKind, side: Side, pos: V3, q: Q4 =
     parent: -1,
     mount: v3(),
     torps: 0,
-    bossPhase: kind === 'parmesan' || kind === 'outlet' || kind === 'buffet' ? 1 : 0,
+    bossPhase: kind === 'parmesan' || kind === 'outlet' || kind === 'buffet' || (kind === 'pigeon' && side === 'them') ? 1 : 0,
     bossState: '',
     bossTimer: 0,
     rattled: 0,
@@ -143,6 +143,15 @@ export interface HitResult {
   killed: boolean
 }
 
+/** True when at least one friendly combat wingman is flanking close enough to project Shield Wall. */
+export function hasWallWingman(w: World, me: Ship): boolean {
+  for (const s of w.ships) {
+    if (!live(s) || s.side !== me.side || s.id === me.id || s.parent >= 0 || SHIPS[s.kind].capital || s.role === 'protect') continue
+    if (dist(s.pos, me.pos) <= TACTICS.wallRange) return true
+  }
+  return false
+}
+
 /**
  * Hurt `s` by `dmg` from a point `from` (where the shot came from), done by
  * ship `by`. Returns what was taken where; emits the hit and, when it is
@@ -154,7 +163,8 @@ export function hurt(w: World, s: Ship, dmg: number, from: V3, by: number, at: V
   const k = SHIPS[s.kind]
   // Exposed cooling vents / weak spots take amplified damage and pierce residual shield flicker.
   const exposed = s.bossState === 'exposed'
-  const effectiveDmg = exposed ? Math.round(dmg * BOSS.exposedMult) : dmg
+  const walled = s.id === w.player && w.wallTicks > 0 && hasWallWingman(w, s)
+  const effectiveDmg = exposed ? Math.round(dmg * BOSS.exposedMult) : walled ? Math.max(1, Math.round(dmg * TACTICS.wallDmgMult)) : dmg
   // A big ship takes damage as one pool (the front shield, the front armour, the core): a strike is
   // counted in torpedoes, wherever they land.
   const side = k.capital || k.fixed ? 'f' : sideOf(s, from)

@@ -6,7 +6,10 @@ import { existsSync } from 'node:fs'
 import { CUES, SPEAKERS, MAX_ROWS, ROW_CHARS } from '../themes/voyagers2/story/cues.ts'
 import { LINES } from '../themes/voyagers2/story/lines.ts'
 import { createDirector, rows, portraitOf } from '../themes/voyagers2/story/director.ts'
-import { computeLayout, inside } from '../themes/voyagers2/render/layout.ts'
+import { createGlue, cuesFor } from '../themes/voyagers2/story/glue.ts'
+import { createWorld } from '../themes/voyagers2/engine/world.ts'
+import { CONVOY } from '../themes/voyagers2/engine/missions.ts'
+import { computeLayout, edgeAnchor, inside } from '../themes/voyagers2/render/layout.ts'
 import { SFX_NAMES } from '../themes/voyagers2/audio.ts'
 
 test('every line is capitals, fits three rows of 34, and has a speaker with that mood', () => {
@@ -97,10 +100,41 @@ test('the frame fills the screen at a whole number of device pixels, never with 
   }
 })
 
-test('audio exports every new arcade and boss one-shot', () => {
-  for (const s of ['hitConfirm', 'overdrive', 'bossPhase', 'streak', 'torpSave', 'sysCrack', 'sysFix', 'slide']) {
+test('audio exports every new arcade, boss, synergy and medal one-shot', () => {
+  for (const s of ['hitConfirm', 'overdrive', 'bossPhase', 'streak', 'torpSave', 'sysCrack', 'sysFix', 'slide', 'synergy', 'medal']) {
     assert.ok(SFX_NAMES.includes(s), `missing sfx ${s}`)
   }
+})
+
+test('off-screen target arrows clamp inside the view and stay clear of RadioWidget, pause chip and touch buttons', () => {
+  for (const [name, s] of Object.entries(SCREENS)) {
+    const widget = { x: s.cssW - 140, y: 8, w: 132, h: 32 }
+    const l = computeLayout({ ...s, safeBottom: 48, widget, touch: true })
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2
+      const tx = l.view.x + l.view.w / 2 + Math.cos(a) * 500
+      const ty = l.view.y + l.view.h / 2 + Math.sin(a) * 500
+      const { ax, ay } = edgeAnchor(l, tx, ty, 13)
+      assert.ok(ax >= l.view.x && ax <= l.view.x + l.view.w && ay >= l.view.y && ay <= l.view.y + l.view.h, `${name} angle ${i}: inside view`)
+      assert.ok(!inside(l.pause, ax, ay), `${name} angle ${i}: clear of pause chip`)
+      if (l.widget) assert.ok(!inside(l.widget, ax, ay), `${name} angle ${i}: clear of RadioWidget`)
+      for (const k of ['fire', 'msl', 'burn', 'ovr']) {
+        assert.ok(!inside(l.buttons[k], ax, ay), `${name} angle ${i}: clear of ${k}`)
+      }
+    }
+  }
+})
+
+test('high Crew Bond unlocks bondBanter, wingman shout-outs, and extraCheese cues in glue', () => {
+  const w = createWorld({ seed: 7, mission: CONVOY, pilot: 'rex', bond: 88 })
+  w.mission.stage = 'fly'
+  w.tick = 600
+  const g = createGlue()
+  w.events = [{ type: 'synergy', a: w.player, kind: 'wall', value: 250 }]
+  const cues = cuesFor(g, w)
+  assert.ok(cues.includes('bondShout-marge'), `expected bondShout-marge in ${cues}`)
+  assert.ok(cues.includes('extraCheese'), `expected extraCheese in ${cues}`)
+  assert.ok(cues.includes('bondBanter'), `expected bondBanter in ${cues}`)
 })
 
 test('a phone held upright is about 240 logical pixels across; a wide screen about 262 rows', () => {

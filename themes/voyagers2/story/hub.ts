@@ -20,7 +20,11 @@ export interface Choice {
   /** Moves the crew's morale and the partner's mood (−0.15..0.15). */
   morale?: number
   mood?: number
+  /** Moves Co-Pilot & Crew Vibe bond. */
+  bond?: number
   flag?: string
+  /** Special action triggered when this choice is picked (e.g. launching Ace Gauntlet). */
+  action?: 'gauntlet'
 }
 
 export interface Talk { says: Say[]; choice?: [Choice, Choice] }
@@ -150,8 +154,8 @@ export const TALKS: Partial<Record<SortieId, Partial<Record<SpeakerId, Talk>>>> 
     dougie: {
       says: [{ who: 'dougie', mood: 'eager', text: 'MY FIRST SORTIE! I PAINTED FLAMES ON THE MOPED. THEY MAKE IT FASTER.' }],
       choice: [
-        { label: 'STAY ON MY WING', reply: [{ who: 'dougie', mood: 'eager', text: 'ON YOUR WING. LIKE GLUE. LIKE CHEESE.' }], morale: 0.03 },
-        { label: 'GO GET THEM, KID', reply: [{ who: 'dougie', mood: 'eager', text: 'YES! I MEAN, YES SIR. MA\'AM. WHOEVER.' }], morale: 0.05, flag: 'dougieBold' },
+        { label: 'STAY ON MY WING', reply: [{ who: 'dougie', mood: 'eager', text: 'ON YOUR WING. LIKE GLUE. LIKE CHEESE.' }], morale: 0.03, bond: 4 },
+        { label: 'GO GET THEM, KID', reply: [{ who: 'dougie', mood: 'eager', text: 'YES! I MEAN, YES SIR. MA\'AM. WHOEVER.' }], morale: 0.05, bond: 5, flag: 'dougieBold' },
       ],
     },
     marge: { says: [{ who: 'marge', mood: 'spooky', text: 'THEY SAY A GHOST DRIVES THE PARKING BELT. AN ICE CREAM VAN. PLAYING GREENSLEEVES. NOBODY ORDERED.' }] },
@@ -164,7 +168,7 @@ export const TALKS: Partial<Record<SortieId, Partial<Record<SpeakerId, Talk>>>> 
     marge: {
       says: [{ who: 'marge', text: 'YOU TWO RIDE BEHIND ME. I HAVE A TAIL GUN AND OPINIONS.' }],
       choice: [
-        { label: 'TELL US A STORY', reply: [{ who: 'marge', mood: 'spooky', text: 'ON THE LONG HAUL THERE IS A MILE MARKER WITH NO NUMBER. YOU PASS IT TWICE. NEVER THREE TIMES.' }], morale: 0.05 },
+        { label: 'TELL US A STORY', reply: [{ who: 'marge', mood: 'spooky', text: 'ON THE LONG HAUL THERE IS A MILE MARKER WITH NO NUMBER. YOU PASS IT TWICE. NEVER THREE TIMES.' }], morale: 0.05, bond: 5 },
         { label: 'JUST DRIVE', reply: [{ who: 'marge', text: 'SUIT YOURSELF, SWEETIE. TEN-FOUR.' }], morale: -0.02 },
       ],
     },
@@ -176,7 +180,7 @@ export const TALKS: Partial<Record<SortieId, Partial<Record<SpeakerId, Talk>>>> 
     nonna: {
       says: [n('IF THE OVEN GOES OUT, IT TAKES THREE DAYS TO HEAT AGAIN. WE DO NOT HAVE THREE DAYS.', 'stern')],
       choice: [
-        { label: 'WE HOLD THE LINE', reply: [n('GOOD. THEN HOLD IT.')], morale: 0.05 },
+        { label: 'WE HOLD THE LINE', reply: [n('GOOD. THEN HOLD IT.')], morale: 0.05, bond: 5 },
         { label: 'WE COULD RUN', reply: [n('SLOP\'S DOES NOT RUN. SLOP\'S DELIVERS.', 'stern')], morale: -0.05, flag: 'saidRun' },
       ],
     },
@@ -192,7 +196,7 @@ export const TALKS: Partial<Record<SortieId, Partial<Record<SpeakerId, Talk>>>> 
     duo: {
       says: [{ who: 'duo', mood: 'grin', text: 'YOU NEED ME ON THIS ONE. I KNOW OUTLETS. I KNOW WHERE THE FRYERS ARE.' }],
       choice: [
-        { label: 'GLAD YOU ARE IN', reply: [{ who: 'duo', mood: 'grin', text: 'EVERYBODY IS.' }], morale: 0.03, flag: 'trustDuo' },
+        { label: 'GLAD YOU ARE IN', reply: [{ who: 'duo', mood: 'grin', text: 'EVERYBODY IS.' }], morale: 0.03, bond: 4, flag: 'trustDuo' },
         { label: 'WHO ARE YOU CALLING?', reply: [{ who: 'duo', mood: 'sweat', text: 'NOBODY. MY MOTHER. A PIZZA PLACE. WHY?' }], flag: 'doubtDuo' },
       ],
     },
@@ -204,7 +208,7 @@ export const TALKS: Partial<Record<SortieId, Partial<Record<SpeakerId, Talk>>>> 
     ridley: {
       says: [{ who: 'ridley', text: 'I TOW. YOU SHOOT. IF THE CAT SAYS WE STOP, WE STOP.' }],
       choice: [
-        { label: 'THE CAT IS IN CHARGE', reply: [{ who: 'ridley', text: 'FINALLY. SOMEBODY GETS IT.' }], morale: 0.05 },
+        { label: 'THE CAT IS IN CHARGE', reply: [{ who: 'ridley', text: 'FINALLY. SOMEBODY GETS IT.' }], morale: 0.05, bond: 6 },
         { label: 'IT IS A CAT', reply: [{ who: 'ridley', mood: 'grim', text: 'SO WAS THE LAST CAPTAIN.' }] },
       ],
     },
@@ -217,7 +221,7 @@ export const TALKS: Partial<Record<SortieId, Partial<Record<SpeakerId, Talk>>>> 
     mei: {
       says: [m('I HEARD HIM. ON THE FRANCHISE BAND. HE SAID THE WORD CONTRACT. TWICE.', 'excited')],
       choice: [
-        { label: 'WE WATCH HIM', reply: [m('I WATCH EVERYBODY. IT IS MY JOB.')], morale: 0.02, flag: 'watchDuo' },
+        { label: 'WE WATCH HIM', reply: [m('I WATCH EVERYBODY. IT IS MY JOB.')], morale: 0.02, bond: 4, flag: 'watchDuo' },
         { label: 'HANS IS FAMILY', reply: [m('FAMILY CAN SIGN CONTRACTS TOO.')], mood: -0.03 },
       ],
     },
@@ -233,7 +237,7 @@ export const TALKS: Partial<Record<SortieId, Partial<Record<SpeakerId, Talk>>>> 
     ridley: {
       says: [{ who: 'ridley', mood: 'grim', text: 'A DUEL IS A TRAP WITH MANNERS.' }],
       choice: [
-        { label: 'WE GO ANYWAY', reply: [{ who: 'ridley', text: 'I KNOW. TAKE THE CAT\'S ADVICE. KEEP YOUR SPEED UP.' }], morale: 0.04 },
+        { label: 'WE GO ANYWAY', reply: [{ who: 'ridley', text: 'I KNOW. TAKE THE CAT\'S ADVICE. KEEP YOUR SPEED UP.' }], morale: 0.04, bond: 5 },
         { label: 'IT IS ABOUT PRIDE', reply: [{ who: 'ridley', mood: 'grim', text: 'IT ALWAYS IS. THAT IS WHY IT IS A TRAP.' }] },
       ],
     },
@@ -255,8 +259,8 @@ export const TALKS: Partial<Record<SortieId, Partial<Record<SpeakerId, Talk>>>> 
     nonna: {
       says: [n('COME HERE. BOTH OF YOU.'), n('YOU ARE THE WORST DELIVERY BOYS I EVER HIRED. AND THE BEST.')],
       choice: [
-        { label: 'WE WILL BE BACK', reply: [n('I KNOW. I SAVED YOU SOME.')], morale: 0.08 },
-        { label: 'THIRTY MINUTES', reply: [n('OR IT IS FREE. GO.', 'stern')], morale: 0.05 },
+        { label: 'WE WILL BE BACK', reply: [n('I KNOW. I SAVED YOU SOME.')], morale: 0.08, bond: 8 },
+        { label: 'THIRTY MINUTES', reply: [n('OR IT IS FREE. GO.', 'stern')], morale: 0.05, bond: 6 },
       ],
     },
     mei: { says: [m('EVERY BAND IS QUIET. EVERYBODY IN THE DIAL IS LISTENING TO US. NO PRESSURE.', 'excited')] },
@@ -352,7 +356,82 @@ export const HOROSCOPE: Record<SortieId, string> = {
 /** Interactive room props painted into the Deep Dish rooms (`roomSpots.json`). */
 export type PropId = 'oven' | 'radio' | 'pizza' | 'porthole' | 'moped' | 'door' | 'arcade' | 'vending'
 
-export function propTalk(id: PropId, sortie: SortieId, flags: Record<string, boolean>, act: number): Talk {
+/** Nonna's rotating daily counter specials across the campaign. */
+export const DAILY_SPECIALS: Record<SortieId, [Say, Say]> = {
+  firstshift: [
+    n('TODAY\'S SPECIAL: MARGHERITA WITH EXTRA BASIL. FIRST SHIFT FUEL.'),
+    { who: 'rex', mood: 'eating', text: 'THE CRUST CRUNCHES IN STEREO. FIVE STARS.' },
+  ],
+  convoy: [
+    n('TODAY\'S SPECIAL: FOUR-CHEESE GARLIC KNOTS. UNTIL THE MOZZARELLA ARRIVES.'),
+    { who: 'nova', mood: 'smirk', text: 'GARLIC BREATH KEEPS THE MASCOTS OFF OUR SIX.' },
+  ],
+  siege: [
+    n('TODAY\'S SPECIAL: DOUBLE-CRUST CALZONE. HEAVY ARMOUR FOR A HEAVY NIGHT.', 'stern'),
+    { who: 'rex', mood: 'cheerful', text: 'FINALLY A SNACK NAMED AFTER OUR SHIP!' },
+  ],
+  takeout: [
+    n('TODAY\'S SPECIAL: SPICY DIABLO PAN SLICE. FOR CLOSING DRIVE-THROUGHS.'),
+    { who: 'nova', mood: 'smirk', text: 'HOTTER THAN THEIR FRYERS. SAVE ME A CORNER.' },
+  ],
+  spilled: [
+    n('TODAY\'S SPECIAL: EMERGENCY MARINARA DIPPERS. NO FLOUR, ALL HEART.'),
+    { who: 'rex', mood: 'eating', text: 'NONNA COULD MAKE A BANQUET OUT OF SPARE FUSES.' },
+  ],
+  hansshot: [
+    n('TODAY\'S SPECIAL: QUATTRO FORMAGGI. NOT FOR PEOPLE WHO PAY EXACT CHANGE.'),
+    { who: 'nova', mood: 'eyeroll', text: 'SUBTLE, NONNA. VERY SUBTLE.' },
+  ],
+  dare: [
+    n('TODAY\'S SPECIAL: CORNER-CUT SICILIAN. EAT IT LIKE YOU MEAN IT.'),
+    { who: 'rex', mood: 'cheerful', text: 'CORNER SLICE MEANS WE ARE WINNING THAT DUEL!' },
+  ],
+  buffet: [
+    n('TODAY\'S SPECIAL: FAMILY-SIZE SUPREME. ALL YOU CAN EAT, DONE RIGHT.'),
+    { who: 'nova', mood: 'smirk', text: 'ONE BITE BEATS THE ENTIRE FRANCHISE CARRIER.' },
+  ],
+  lastslice: [
+    n('TODAY\'S SPECIAL: LAST-SLICE TRUFFLE PIE. NOBODY LEAVES HUNGRY.', 'stern'),
+    { who: 'rex', mood: 'eating', text: 'IF THIS IS OUR LAST SLICE, IT IS A MASTERPIECE.' },
+  ],
+  finale: [
+    n('TODAY\'S SPECIAL: VICTORY LASAGNA IN THE OVEN. COME BACK FOR IT.'),
+    { who: 'nova', mood: 'smirk', text: 'REX JUST DOUBLED HIS TOP SPEED.' },
+  ],
+}
+
+/** Bond-unlocked Deep Dish kitchen & crew banter arcs (tiered by Crew Bond). */
+export function crewBanterArc(bond: number, sortie: SortieId): Say[] {
+  if (bond >= 85) {
+    return [
+      n('LOOK AT YOU TWO. FINISHING EACH OTHER\'S SENTENCES AND EACH OTHER\'S SLICES.'),
+      { who: 'rex', mood: 'cheerful', text: 'NONNA SAYS WE EARNED EXTRA CHEESE STATUS! THAT IS OFFICIAL!' },
+      { who: 'nova', mood: 'smirk', text: 'BEST CO-PILOT IN THE DIAL. EVEN WITH THE EMERGENCY PEPPERONI.' },
+      { who: 'marge', text: 'TEN-FOUR, LEGENDS. THE WHOLE DEEP DISH IS BEHIND YOU.' },
+    ]
+  }
+  if (bond >= 60) {
+    return [
+      { who: 'ridley', text: 'THE CAT SLEPT ON THE CALZONE\'S SEAT TODAY. HIGHEST HONOUR.' },
+      { who: 'nova', mood: 'smirk', text: 'HE LIKES THE WARM VACUUM TUBES. AND MAYBE US.' },
+      { who: 'rex', mood: 'cheerful', text: 'WE ARE BASICALLY FAMILY NOW. PASS THE OREGANO!' },
+    ]
+  }
+  if (bond >= 30) {
+    return [
+      { who: 'dougie', mood: 'eager', text: 'EVERYBODY IN THE HANGAR CALLS YOU TWO THE HOUSE SPECIAL!' },
+      { who: 'rex', mood: 'eating', text: 'HAS A NICE RING TO IT. SOUNDS DELICIOUS.' },
+      { who: 'nova', mood: 'eyeroll', text: 'KEEP FLYING LIKE THAT AND WE MIGHT LIVE UP TO IT.' },
+    ]
+  }
+  return [
+    m(`CREW VIBE IS WARMING UP BEFORE ${BRIEFINGS[sortie].title}.`),
+    { who: 'rex', mood: 'cheerful', text: 'EAT NONNA\'S SPECIALS, CHAT WITH THE CREW, AND NAIL CLUTCH SAVES!' },
+    { who: 'nova', mood: 'smirk', text: 'BUILD OUR BOND TO 85 FOR EXTRA CHEESE STATUS.' },
+  ]
+}
+
+export function propTalk(id: PropId, sortie: SortieId, flags: Record<string, boolean>, act: number, bond = 15): Talk {
   switch (id) {
     case 'pizza':
       if (sortie === 'hansshot' && !flags.sugarCrash && !flags.skippedVolcano) {
@@ -369,12 +448,14 @@ export function propTalk(id: PropId, sortie: SortieId, flags: Record<string, boo
                 n('FOOLISH BOY. FLY THROUGH NAV 1 LIKE THAT AND I GIVE YOU A BONUS.', 'stern'),
               ],
               mood: 0.04,
+              bond: 6,
               flag: 'sugarCrash',
             },
             {
               label: 'SAVE IT FOR THE HUT',
               reply: [{ who: 'nova', mood: 'smirk', text: 'SMART. LET PRINCE PARMESAN EAT HEARTBURN.' }],
               morale: 0.02,
+              bond: 3,
               flag: 'skippedVolcano',
             },
           ],
@@ -384,10 +465,9 @@ export function propTalk(id: PropId, sortie: SortieId, flags: Record<string, boo
         return { says: [{ who: 'rex', mood: 'worried', text: 'STILL TASTING FIREWORKS. NO REGRETS. SOME REGRETS.' }] }
       }
       return {
-        says: [
-          n('TODAY IS MARGHERITA WITH EXTRA BASIL. TAKE A SLICE FOR THE ROAD.'),
-          partner('IT STAYS WARM ON THE VALVE BANK.'),
-        ],
+        says: bond >= 85
+          ? [...DAILY_SPECIALS[sortie], n('EXTRA CHEESE ON THE HOUSE. YOU TWO EARNED IT.')]
+          : [...DAILY_SPECIALS[sortie]],
       }
     case 'oven':
       if (sortie === 'spilled' || sortie === 'lastslice') {
@@ -396,7 +476,7 @@ export function propTalk(id: PropId, sortie: SortieId, flags: Record<string, boo
       return {
         says: [
           n('FOUR HUNDRED DEGREES OF BRICK AND STUBBORNNESS. THE HEART OF THE SHIP.'),
-          { who: 'tiny', mood: 'grin', text: 'GOOD HEAT.' },
+          { who: 'tiny', mood: 'grin', text: bond >= 60 ? 'GOOD HEAT. GOOD TEAM.' : 'GOOD HEAT.' },
         ],
       }
     case 'radio':
@@ -409,7 +489,11 @@ export function propTalk(id: PropId, sortie: SortieId, flags: Record<string, boo
       if (sortie === 'finale') {
         return { says: [m('EVERY INDEPENDENT DINER ON THE DIAL IS TUNED TO US. NO PRESSURE.', 'excited')] }
       }
-      return { says: [m('OPEN BAND IS ALL FRANCHISE JINGLES AND BAD KARAOKE. MY EARS ARE BLEEDING.')] }
+      return {
+        says: bond >= 60
+          ? [m('INTERCEPTED A FRANCHISE PILOT ASKING IF SLOP\'S IS HIRING. WE ARE WINNING.', 'excited')]
+          : [m('OPEN BAND IS ALL FRANCHISE JINGLES AND BAD KARAOKE. MY EARS ARE BLEEDING.')],
+      }
     case 'porthole':
       if (act === 1) return { says: [you('THE PARKING BELT. TEN THOUSAND FLOATING BUMPER STICKERS AND ONE BIG NEON HUT.')] }
       if (act === 2) return { says: [you('THE LONG HAUL. ORANGE DUST, MILE MARKERS AND EMPTY TRUCK STOPS.')] }
@@ -436,8 +520,20 @@ export function propTalk(id: PropId, sortie: SortieId, flags: Record<string, boo
     case 'arcade':
       return {
         says: [
-          { who: 'rex', mood: 'cheerful', text: 'SPACE VOYAGERS ONE! WE LOOKED SO FLAT IN TWO DIMENSIONS!' },
-          { who: 'nova', mood: 'smirk', text: 'AT LEAST NOBODY WELDED MY SCOOTER TO YOUR WAGON IN THAT ONE.' },
+          { who: 'rex', mood: 'cheerful', text: 'SPACE VOYAGERS ONE! TINY WIRED IN AN ACE GAUNTLET BOSS SIMULATOR!' },
+          { who: 'nova', mood: 'smirk', text: 'THREE ROUNDS: PARMESAN, HANS DUO, AND OUTLET PRIME. PURE SKIRMISH.' },
+        ],
+        choice: [
+          {
+            label: 'PLAY ACE GAUNTLET',
+            reply: [{ who: 'rex', mood: 'cheerful', text: 'QUARTER IN! LET US SET A HIGH SCORE!' }],
+            action: 'gauntlet',
+          },
+          {
+            label: 'JUST ADMIRE IT',
+            reply: [{ who: 'nova', mood: 'smirk', text: 'AT LEAST NOBODY WELDED MY SCOOTER TO YOUR WAGON IN THAT ONE.' }],
+            bond: 4,
+          },
         ],
       }
     case 'vending': {
@@ -456,11 +552,13 @@ export function propTalk(id: PropId, sortie: SortieId, flags: Record<string, boo
                 partner('WARM FIZZ. BEST PART OF THE SHIFT.'),
               ],
               mood: 0.06,
+              bond: 6,
               flag: kFlag,
             },
             {
               label: 'LEAVE IT BE',
               reply: [{ who: 'ridley', text: 'WISE. THE CAT SLEEPS BEHIND THE COMPRESSOR.' }],
+              bond: 2,
               flag: kFlag,
             },
           ],
@@ -471,10 +569,21 @@ export function propTalk(id: PropId, sortie: SortieId, flags: Record<string, boo
   }
 }
 
-/** Extra reactive debrief quip for standout sortie stats (streaks, torpedo saves, Iron Stomach). */
-export function debriefBonusLine(stats: { maxStreak?: number; torpSaves?: number; ironStomach?: boolean; result: 'won' | 'lost' }): Say | null {
+/** Extra reactive debrief quip for standout sortie stats (streaks, torpedo saves, synergies, Extra Cheese). */
+export function debriefBonusLine(stats: {
+  maxStreak?: number
+  torpSaves?: number
+  ironStomach?: boolean
+  orderSynergies?: number
+  swapKills?: number
+  extraCheese?: boolean
+  result: 'won' | 'lost'
+}): Say | null {
   if (stats.ironStomach) return n('YOU FLEW WITH MY VOLCANO IN YOUR BELLY AND LIVED. EXTRA CHEESE FOR LIFE.')
+  if (stats.extraCheese && stats.result === 'won') return n('EXTRA CHEESE CHEMISTRY! EVEN TINY CLAPPED TWICE. PUT IT ON THE WALL!')
   if ((stats.torpSaves ?? 0) > 0) return m(`YOU SHOT DOWN ${stats.torpSaves} TORPEDO${stats.torpSaves === 1 ? '' : 'ES'} MID-FLIGHT. PURE ART.`, 'excited')
+  if ((stats.orderSynergies ?? 0) >= 2) return { who: 'marge', text: 'SHARPEST SQUAD ORDERS ON THE DIAL! WE FLEW LIKE ONE MACHINE!' }
+  if ((stats.swapKills ?? 0) > 0) return { who: 'partner', text: 'THAT HOT SEAT SWAP KILL WAS PURE TELEPATHY. WORTH THE BRUISED KNEE.' }
   if ((stats.maxStreak ?? 0) >= 5) return { who: 'partner', text: `A ${stats.maxStreak}-KILL HOT STREAK. NONNA IS PUTTING US ON THE WALL.` }
   if (stats.result === 'won' && (stats.maxStreak ?? 0) >= 3) return { who: 'partner', text: `${stats.maxStreak} IN A ROW. THE CALZONE STILL HAS IT.` }
   return null

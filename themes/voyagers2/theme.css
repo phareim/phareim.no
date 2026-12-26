@@ -356,3 +356,81 @@
 .vg2-talk__more, .vg2-talk__hint { margin: 0; color: var(--voyagers2-text-dim); font-size: calc(8 * var(--u)); line-height: calc(10 * var(--u)); }
 .vg2-choices { display: flex; flex-wrap: wrap; gap: calc(4 * var(--u)); margin-top: calc(2 * var(--u)); }
 .vg2-hub__foot { display: flex; justify-content: center; width: 100%; padding-bottom: calc(4 * var(--u)); }
+.vg2-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(6 * var(--u)); }
+.vg2-btn--accent { color: var(--voyagers2-gold); box-shadow: 0 0 0 calc(2 * var(--u)) var(--voyagers2-gold), inset 0 calc(-2 * var(--u)) 0 var(--voyagers2-ink); }
+
+/* Crew Vibe / Bond meter strip in the Deep Dish hub. */
+.vg2-bond {
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  width: 100%;
+  padding: calc(3 * var(--u)) calc(5 * var(--u));
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+  background: var(--voyagers2-bg-alt);
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--voyagers2-ink), inset 0 0 0 var(--u) var(--voyagers2-wood);
+  color: var(--voyagers2-text);
+  font: inherit;
+  font-size: calc(8 * var(--u));
+  line-height: calc(9 * var(--u));
+  text-transform: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.vg2-bond--cheese {
+  background: var(--voyagers2-wood-lo);
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--voyagers2-gold);
+  color: var(--voyagers2-gold);
+}
+.vg2-bond__label { flex: none; white-space: nowrap; }
+.vg2-bond__bar {
+  flex: 1;
+  height: calc(5 * var(--u));
+  background: var(--voyagers2-ink);
+  box-shadow: inset 0 0 0 var(--u) var(--voyagers2-wood-lo);
+}
+.vg2-bond__fill {
+  display: block;
+  height: 100%;
+  background: var(--voyagers2-gold);
+}
+.vg2-bond__pct { flex: none; color: var(--voyagers2-gold); }
+
+/* Golden EXTRA CHEESE title badge on Debrief & Ending cards. */
+.vg2-badge {
+  margin: 0;
+  padding: calc(3 * var(--u)) calc(8 * var(--u));
+  font-size: calc(8 * var(--u));
+  line-height: calc(10 * var(--u));
+  text-align: center;
+}
+.vg2-badge--cheese {
+  background: var(--voyagers2-gold);
+  color: var(--voyagers2-ink);
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--voyagers2-ink), 0 0 0 calc(3 * var(--u)) var(--voyagers2-red);
+}
+
+/* Ace Gauntlet Medal rank stamp (S / A / B / C). */
+.vg2-medal {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  padding: calc(4 * var(--u)) calc(10 * var(--u));
+  background: var(--voyagers2-ink);
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--voyagers2-wood);
+}
+.vg2-medal__rank {
+  font-size: calc(24 * var(--u));
+  line-height: 1;
+}
+.vg2-medal__title {
+  font-size: calc(8 * var(--u));
+  line-height: calc(10 * var(--u));
+  color: var(--voyagers2-text);
+}
+.vg2-medal--s { box-shadow: 0 0 0 calc(2 * var(--u)) var(--voyagers2-gold); color: var(--voyagers2-gold); }
+.vg2-medal--a { box-shadow: 0 0 0 calc(2 * var(--u)) #8fc4ff; color: #8fc4ff; }
+.vg2-medal--b { box-shadow: 0 0 0 calc(2 * var(--u)) #7ad66a; color: #7ad66a; }
+.vg2-medal--c { box-shadow: 0 0 0 calc(2 * var(--u)) var(--voyagers2-text-dim); color: var(--voyagers2-text-dim); }

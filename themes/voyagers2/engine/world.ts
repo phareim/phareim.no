@@ -10,8 +10,9 @@
  * landing; losing the Calzone or the Deep Dish loses it at once. DESIGN.md,
  * "A sortie".
  */
-import { BOSS, GUN, SCORE, SHIPS, SHIELD, SLIDE, SPACE, STREAK, SYSTEMS, TICK } from './balance.ts'
-import { aiWeapons, attackersOf, formOn, setMode, stepAi, stepEscapes } from './ai.ts'
+import { BOND, BOSS, GUN, SCORE, SHIPS, SHIELD, SLIDE, SPACE, STREAK, SYSTEMS, TACTICS, TICK } from './balance.ts'
+import { aiWeapons, attackersOf, enemiesNear, formOn, setMode, stepAi, stepEscapes } from './ai.ts'
+import { clampBond } from './campaign.ts'
 import { clearControls, fly, makeControls, steerTo } from './flight.ts'
 import { fireGuns, fireSpread, HULLS, leadDir, stepAutoTurrets, stepGunCharge, stepShots, turretWorld } from './guns.ts'
 import {
@@ -22,7 +23,7 @@ import type { MissionDef, Placed, ScriptDo, WingmanId } from './missions.ts'
 import { chance, makeRng, randInt, randRange } from './rng.ts'
 import { calzoneTurret, makeCrew, partnerPilot, partnerTurret, playerTurret, stepDecoys, swapSeats } from './seats.ts'
 import type { Crew } from './seats.ts'
-import { attach, hurt, kill, live, placeAttached, shipAt, spawnShip, wholeness } from './ships.ts'
+import { attach, hasWallWingman, hurt, kill, live, placeAttached, shipAt, spawnShip, wholeness } from './ships.ts'
 import type { Controls, Input, Nav, PilotId, Ship, SpawnGroup, SystemId, World } from './types.ts'
 
 export const LAUNCH_TICKS = 150
@@ -63,6 +64,8 @@ export interface WorldOpts {
   mood?: number
   /** Ate Nonna's test Volcano before sortie 5 (DESIGN.md, "The Sugar Crash"). */
   sugarCrash?: boolean
+  /** Current Co-Pilot & Crew Vibe bond (0..100). */
+  bond?: number
 }
 
 export function makeInput(): Input {
@@ -114,6 +117,16 @@ export function createWorld(o: WorldOpts): Voyage {
     sugarCrash: !!o.sugarCrash && def.id === 'hansshot',
     sugarTicks: 0,
     sugarCleared: false,
+    bond: clampBond(o.bond ?? BOND.start),
+    bondGain: 0,
+    wallTicks: 0,
+    blitzTicks: 0,
+    synergyCool: 0,
+    swapKills: 0,
+    clutchSaves: 0,
+    orderSynergies: 0,
+    gauntletRound: def.id === 'gauntlet' ? 1 : 0,
+    gauntletCleared: 0,
     def,
     crew: makeCrew(),
     ctl: makeControls(),
@@ -131,7 +144,7 @@ export function createWorld(o: WorldOpts): Voyage {
   start.y -= 30
   const me = spawnShip(w, 'calzone', 'us', start, qLookTo(q4(), dir), { name: 'CALZONE', pilot: o.pilot, speed: 120 })
   me.torps = def.torps ?? 0
-  if (me.torps > 0) me.missiles = 4
+  if (me.torps > 0) me.missiles = def.id === 'gauntlet' ? 6 : 4
   w.player = me.id
   def.wing.forEach((id, i) => {
     const wm = WINGMEN[id]
@@ -151,8 +164,19 @@ export function createWorld(o: WorldOpts): Voyage {
     formOn(s, me, i % 2 ? 1 : -1)
     if (s.ai) setTo(s.ai.slot, (i % 2 ? 1 : -1) * 160, 40, 260 + i * 120)
   })
-  w.events.push({ type: 'cue', cue: 'launch' })
+  w.events.push({ type: 'cue', cue: def.id === 'gauntlet' ? 'gauntletLaunch' : 'launch' })
   return w
+}
+
+function addWorldBond(w: Voyage, amount: number): void {
+  if (amount <= 0 || w.bondGain >= BOND.maxSortieGain) return
+  const take = Math.min(amount, BOND.maxSortieGain - w.bondGain)
+  const before = w.bond
+  w.bondGain += take
+  w.bond = clampBond(w.bond + take)
+  if (before < BOND.extraCheese && w.bond >= BOND.extraCheese) {
+    w.events.push({ type: 'cue', cue: 'extraCheese' })
+  }
 }
 
 export function calzone(w: World): Ship | null {
@@ -237,7 +261,7 @@ export function spawnGroup(w: Voyage, g: SpawnGroup, at: Nav, origin?: Ship): Sh
     const bomber = g.kind === 'hound' && g.goFor === 'carrier'
     const s = spawnShip(w, g.kind, 'them', p, q, {
       ai: bomber ? 'strike' : 'attack', skill: g.skill ?? 0.4, nerve: g.kind === 'rat' ? 0.4 : g.ace ? 1 : 0.65,
-      pilot: g.ace ?? 'mascot', name: g.ace === 'parmesan' ? 'PRINCE PARMESAN' : undefined,
+      pilot: g.ace ?? 'mascot', name: g.ace === 'parmesan' ? 'PRINCE PARMESAN' : g.ace === 'duo' ? 'HANS DUO' : undefined,
     })
     s.target = live(goal) ? goal.id : ref.id
     if (g.ace) s.role = 'ace'
@@ -273,7 +297,12 @@ function arrive(w: Voyage, idx: number): void {
   nav.met = true
   w.events.push({ type: 'arrive', value: idx })
   const ambush = w.def.navs[idx]?.ambush === true
-  w.events.push({ type: 'cue', cue: idx === 0 ? (w.def.startHome ? 'homeFight' : 'home') : ambush ? 'ambush' : 'arrive', value: idx })
+  if (w.def.id === 'gauntlet' && idx >= 1 && idx <= 3) {
+    w.gauntletRound = idx
+    w.events.push({ type: 'cue', cue: `gauntletR${idx}`, value: idx })
+  } else {
+    w.events.push({ type: 'cue', cue: idx === 0 ? (w.def.startHome ? 'homeFight' : 'home') : ambush ? 'ambush' : 'arrive', value: idx })
+  }
   for (const p of w.def.placed ?? []) if (p.nav === idx) place(w, p, nav)
   for (const g of nav.groups) {
     if (g.delay <= 0) spawnGroup(w, g, nav)
@@ -311,6 +340,20 @@ function autoJump(w: Voyage): void {
     s.shieldB = k.shield
     s.energy = 1
     s.fuel = 1
+    // Between Ace Gauntlet rounds, Tiny's pit drones top up a bit of ordnance & patch armour plates.
+    if (w.def.id === 'gauntlet' && s.id === w.player) {
+      s.missiles = Math.min(6, s.missiles + 2)
+      s.decoys = Math.min(12, s.decoys + 2)
+      const patch = k.armour * 0.25
+      s.armour.f = Math.min(k.armour, s.armour.f + patch)
+      s.armour.b = Math.min(k.armour, s.armour.b + patch)
+      s.armour.l = Math.min(k.armour, s.armour.l + patch)
+      s.armour.r = Math.min(k.armour, s.armour.r + patch)
+    }
+  }
+  if (w.def.id === 'gauntlet') {
+    if (m.navs[1]?.met) w.gauntletCleared = Math.max(w.gauntletCleared, 1)
+    if (m.navs[2]?.met) w.gauntletCleared = Math.max(w.gauntletCleared, 2)
   }
   w.systems.valves = 0
   w.systems.turret = 0
@@ -364,7 +407,7 @@ function playerTargeting(w: Voyage, me: Ship, input: Input): void {
 
 const LEAD = v3()
 
-/** Orders to the wing over the comms. */
+/** Orders to the wing over the comms: ATTACK (Focus Blitz), SHIELD WALL / FORM, COVER (Clutch Cover), TAUNT (Bait & Switch). */
 function giveOrder(w: Voyage, me: Ship, order: NonNullable<Input['order']>): void {
   w.events.push({ type: 'order', kind: order })
   if (order === 'taunt') {
@@ -372,30 +415,119 @@ function giveOrder(w: Voyage, me: Ship, order: NonNullable<Input['order']>): voi
     // The back seat opens the channel and insults whoever is targeted: it comes for the Calzone and gets rattled.
     const o = shipAt(w, me.target)
     if (live(o) && o.ai && o.side !== me.side) {
+      const targetShip = shipAt(w, o.target)
+      const isClutch = (o.kind === 'hound' && o.missiles > 0 && (o.lock > 0.15 || o.ai.mode === 'strike'))
+        || o.bossState === 'charge'
+        || (o.target !== me.id && live(targetShip) && targetShip.side === 'us' && (targetShip.role === 'protect' || targetShip.id === w.carrier))
       o.target = me.id
-      o.rattled = 300
+      o.rattled = isClutch ? 420 : 300
       if (o.ai.mode === 'strike' || o.ai.mode === 'flee') setMode(o.ai, 'attack')
+      if (isClutch) {
+        if (o.kind === 'hound') o.lock = 0
+        if (w.synergyCool <= 0) {
+          w.synergyCool = Math.round(TACTICS.synergyCool * 60)
+          w.orderSynergies++
+          w.clutchSaves++
+          w.score += TACTICS.baitBonus
+          addOverdrive(w, TACTICS.synergyCharge)
+          addWorldBond(w, BOND.synergy)
+          w.events.push({ type: 'synergy', a: me.id, b: o.id, kind: 'bait', pos: copyTo(v3(), o.pos), value: TACTICS.baitBonus })
+          w.events.push({ type: 'cue', cue: 'synergyBait', a: o.id })
+        }
+      }
       w.events.push({ type: 'cue', cue: o.pilot === 'parmesan' ? 'taunted-parmesan' : 'taunted', a: o.id })
     }
     return
   }
-  let responder = ''
+  const wingmen: Ship[] = []
   for (const s of w.ships) {
     if (!live(s) || s.side !== me.side || !s.ai || s.id === me.id || SHIPS[s.kind].capital || s.role === 'protect') continue
-    if (!responder && s.pilot) responder = s.pilot
-    s.ai.order = order
-    if (order === 'form') { setMode(s.ai, 'form') }
-    else if (order === 'attack') {
-      const t = shipAt(w, me.target)
-      if (live(t)) { s.target = t.id; setMode(s.ai, 'attack') }
-      s.ai.order = null
-    } else if (order === 'help') {
-      const a = attackersOf(w, me, 4000)[0]
-      if (a) { s.target = a.id; setMode(s.ai, 'attack') }
-      else s.ai.order = null
+    wingmen.push(s)
+  }
+  const responder = wingmen.find(s => s.pilot)?.pilot ?? ''
+  if (order === 'wall' || order === 'form') {
+    wingmen.forEach((s, i) => {
+      const side = i % 2 === 0 ? 1 : -1
+      s.ai!.order = order
+      setTo(s.ai!.slot, side * 52, 8, 45)
+      setMode(s.ai!, 'form')
+    })
+    if (wingmen.length > 0) {
+      w.wallTicks = Math.round(TACTICS.wallDuration * 60)
+      const k = SHIPS[me.kind]
+      const underPressure = me.shieldF < k.shield * 0.55 || me.shieldB < k.shield * 0.55 || attackersOf(w, me, 1500).length > 0
+      if (underPressure && w.synergyCool <= 0) {
+        w.synergyCool = Math.round(TACTICS.synergyCool * 60)
+        w.orderSynergies++
+        me.shieldF = Math.min(k.shield, me.shieldF + k.shield * TACTICS.wallPulse)
+        me.shieldB = Math.min(k.shield, me.shieldB + k.shield * TACTICS.wallPulse)
+        w.score += TACTICS.wallBonus
+        addOverdrive(w, TACTICS.synergyCharge * 0.8)
+        addWorldBond(w, BOND.synergy)
+        w.events.push({ type: 'synergy', a: me.id, kind: 'wall', pos: copyTo(v3(), me.pos), value: TACTICS.wallBonus })
+        w.events.push({ type: 'cue', cue: 'synergyWall' })
+      }
+    }
+    const base = order === 'wall' ? 'order-wall' : 'order-form'
+    w.events.push({ type: 'cue', cue: responder ? `${base}-${responder}` : base })
+    return
+  }
+  if (order === 'attack') {
+    w.wallTicks = 0
+    const t = shipAt(w, me.target)
+    wingmen.forEach((s, i) => {
+      const side = i % 2 === 0 ? 1 : -1
+      setTo(s.ai!.slot, side * 70, 10, 60)
+      if (live(t)) { s.target = t.id; setMode(s.ai!, 'attack') }
+      s.ai!.order = null
+    })
+    if (wingmen.length > 0 && live(t) && t.side !== me.side) {
+      const priority = t.bossPhase > 0 || t.bossState === 'exposed' || t.kind === 'hound' || t.kind === 'turret' || t.kind === 'gorilla' || t.role === 'ace' || t.role === 'kill'
+      if (priority) {
+        w.blitzTicks = Math.round(TACTICS.blitzDuration * 60)
+        if (w.synergyCool <= 0) {
+          w.synergyCool = Math.round(TACTICS.synergyCool * 60)
+          w.orderSynergies++
+          w.score += TACTICS.blitzBonus
+          addOverdrive(w, TACTICS.synergyCharge)
+          addWorldBond(w, BOND.synergy)
+          w.events.push({ type: 'synergy', a: me.id, b: t.id, kind: 'blitz', pos: copyTo(v3(), t.pos), value: TACTICS.blitzBonus })
+          w.events.push({ type: 'cue', cue: 'synergyBlitz', a: t.id })
+        }
+      }
+    }
+    w.events.push({ type: 'cue', cue: responder ? `order-attack-${responder}` : 'order-attack' })
+    return
+  }
+  // order === 'help' (COVER ME)
+  w.wallTicks = 0
+  const chasers = attackersOf(w, me, 4000)
+  const fallback = chasers[0] ?? enemiesNear(w, me, me.pos, 3200)[0] ?? null
+  wingmen.forEach((s, i) => {
+    const side = i % 2 === 0 ? 1 : -1
+    setTo(s.ai!.slot, side * 70, 10, 60)
+    s.ai!.order = 'help'
+    if (fallback) { s.target = fallback.id; setMode(s.ai!, 'attack') }
+    else s.ai!.order = null
+  })
+  if (wingmen.length > 0) {
+    const k = SHIPS[me.kind]
+    const closeChaser = chasers.find(c => dist(c.pos, me.pos) < 1400)
+    const missileIn = w.missiles.some(m => m.target === me.id && m.side !== me.side)
+    const lowSh = me.shieldF < k.shield * 0.4 || me.shieldB < k.shield * 0.4
+    if ((closeChaser || missileIn || lowSh) && w.synergyCool <= 0) {
+      w.synergyCool = Math.round(TACTICS.synergyCool * 60)
+      w.orderSynergies++
+      w.clutchSaves++
+      if (closeChaser) closeChaser.target = wingmen[0]!.id
+      w.score += TACTICS.coverBonus
+      addOverdrive(w, TACTICS.synergyCharge)
+      addWorldBond(w, BOND.synergy)
+      w.events.push({ type: 'synergy', a: me.id, kind: 'cover', pos: copyTo(v3(), me.pos), value: TACTICS.coverBonus })
+      w.events.push({ type: 'cue', cue: 'synergyCover' })
     }
   }
-  w.events.push({ type: 'cue', cue: responder ? `order-${order}-${responder}` : `order-${order}` })
+  w.events.push({ type: 'cue', cue: responder ? `order-help-${responder}` : 'order-help' })
 }
 
 function endMission(w: Voyage, result: 'won' | 'lost', why: string): void {
@@ -520,10 +652,23 @@ function stepMission(w: Voyage): void {
       const s = shipAt(w, e.a ?? -1)
       if (s && w.def.goal.type === 'kill' && s.kind === w.def.goal.kind) {
         m.flags.killed = true
-        w.events.push({ type: 'cue', cue: 'targetDown', a: s.id })
+        if (w.def.id === 'gauntlet') {
+          w.gauntletCleared = 3
+          w.events.push({ type: 'cue', cue: 'gauntletWon', a: s.id })
+        } else {
+          w.events.push({ type: 'cue', cue: 'targetDown', a: s.id })
+        }
         if (w.def.goal.endOnKill) m.endAt = w.tick + FINISH_TICKS
       }
       if (s && s.role === 'ace' && s.pilot === 'parmesan' && w.def.goal.type === 'duel') m.flags.duel = true
+    }
+  }
+  // Track round clears during Ace Gauntlet as each round's enemies are eliminated.
+  if (w.def.id === 'gauntlet' && m.stage === 'fly' && m.pending.length === 0) {
+    const anyFoe = w.ships.some(s => live(s) && s.side === 'them')
+    if (!anyFoe) {
+      if (m.navs[1]?.met) w.gauntletCleared = Math.max(w.gauntletCleared, 1)
+      if (m.navs[2]?.met) w.gauntletCleared = Math.max(w.gauntletCleared, 2)
     }
   }
   for (const s of w.ships) {
@@ -708,7 +853,7 @@ function stepSystems(w: Voyage, me: Ship, prevCore: number): void {
       }
     }
   }
-  const repairRate = me.sinceHit > 180 ? 2 : 1
+  const repairRate = (me.sinceHit > 180 ? 2 : 1) + (w.bond >= BOND.extraCheese && w.tick % 2 === 0 ? 1 : 0)
   for (const id of SYSTEM_IDS) {
     if (w.systems[id] <= 0) continue
     w.systems[id] = Math.max(0, w.systems[id] - repairRate)
@@ -726,6 +871,7 @@ function stepSugar(w: Voyage, me: Ship, c: Controls): void {
     w.sugarCleared = true
     w.sugarTicks = 0
     w.score += STREAK.ironStomachBonus
+    addWorldBond(w, BOND.ironStomach)
     w.events.push({ type: 'sugar', a: me.id, value: STREAK.ironStomachBonus })
     w.events.push({ type: 'cue', cue: 'ironStomach' })
     return
@@ -755,11 +901,15 @@ function scoreKills(w: Voyage): void {
   if (w.swapBonusTicks > 0) w.swapBonusTicks--
   if (w.slideTicks > 0) w.slideTicks--
   if (w.slideCool > 0) w.slideCool--
+  if (w.wallTicks > 0) w.wallTicks--
+  if (w.blitzTicks > 0) w.blitzTicks--
+  if (w.synergyCool > 0) w.synergyCool--
 
   const extraEvents: typeof w.events = []
   for (const e of w.events) {
     if (e.type === 'torpShot' && me && e.b === me.id) {
       w.torpSaves++
+      w.clutchSaves++
       w.streak++
       w.streakTimer = Math.round(STREAK.window * 60)
       if (w.streak > w.maxStreak) w.maxStreak = w.streak
@@ -767,12 +917,15 @@ function scoreKills(w: Voyage): void {
       const pts = STREAK.torpSaveBonus * mult
       w.score += pts
       addOverdrive(w, STREAK.torpSaveCharge)
+      addWorldBond(w, BOND.torpSave)
       extraEvents.push({ type: 'clutch', a: me.id, kind: 'torpSave', pos: e.pos, value: pts })
       extraEvents.push({ type: 'cue', cue: 'torpShotDown' })
     } else if (e.type === 'decoy' && me && e.a === me.id && (e.value ?? 0) > 0) {
       addOverdrive(w, STREAK.decoyCharge)
       if (w.seat === 'back') {
+        w.clutchSaves++
         w.score += STREAK.clutchBonus
+        addWorldBond(w, BOND.clutchSave)
         extraEvents.push({ type: 'clutch', a: me.id, kind: 'decoySave', pos: copyTo(v3(), me.pos), value: STREAK.clutchBonus })
         extraEvents.push({ type: 'cue', cue: 'clutchSave' })
       }
@@ -797,8 +950,10 @@ function scoreKills(w: Voyage): void {
         else if (w.streak === 5) extraEvents.push({ type: 'cue', cue: 'streak5' })
         if (w.swapBonusTicks > 0) {
           w.swapBonusTicks = 0
+          w.swapKills++
           w.score += STREAK.swapBonus
           addOverdrive(w, STREAK.swapKillCharge)
+          addWorldBond(w, BOND.swapKill)
           extraEvents.push({ type: 'clutch', a: me!.id, kind: 'swapKill', pos: e.pos, value: STREAK.swapBonus })
           extraEvents.push({ type: 'cue', cue: 'swapKill' })
         } else if (me) {
@@ -806,8 +961,10 @@ function scoreKills(w: Voyage): void {
           const savedVip = !!(vTgt && vTgt.side === 'us' && (vTgt.role === 'protect' || vTgt.id === w.carrier) && (victim.kind === 'hound' || victim.target !== me.id))
           const lowMe = me.shieldF <= 0 && me.shieldB <= 0
           if (savedVip || lowMe) {
+            w.clutchSaves++
             w.score += STREAK.clutchBonus
             addOverdrive(w, 0.15)
+            addWorldBond(w, BOND.clutchSave)
             extraEvents.push({ type: 'clutch', a: me.id, kind: 'clutchSave', pos: e.pos, value: STREAK.clutchBonus })
             extraEvents.push({ type: 'cue', cue: 'clutchSave' })
           }
@@ -817,6 +974,7 @@ function scoreKills(w: Voyage): void {
         if (me && w.tick - victim.hitByPlayerAt < 240) {
           w.score += STREAK.crossfireBonus
           addOverdrive(w, 0.12)
+          addWorldBond(w, BOND.crossfire)
           extraEvents.push({ type: 'clutch', a: me.id, kind: 'crossfire', pos: e.pos, value: STREAK.crossfireBonus })
         }
         if (me && victim.target === me.id && (me.shieldF <= 0 || me.shieldB <= 0)) {
@@ -853,7 +1011,8 @@ export function step(w: Voyage, input: Input): void {
       if (input.swap) {
         const before = crew.swapping
         swapSeats(w, crew, me)
-        if (before === 0 && crew.swapping > 0) w.swapBonusTicks = Math.round(STREAK.swapWindow * 60) + crew.swapping
+        const bonusWin = STREAK.swapWindow + (w.bond >= BOND.extraCheese ? 1 : 0)
+        if (before === 0 && crew.swapping > 0) w.swapBonusTicks = Math.round(bonusWin * 60) + crew.swapping
       }
       if (input.order) giveOrder(w, me, input.order)
       if (input.overdrive && crew.swapping === 0) activateOverdrive(w, me)
@@ -955,14 +1114,17 @@ export function step(w: Voyage, input: Input): void {
   if (live(me)) stepDecoys(w, crew, me)
   stepShots(w, dt)
   stepGunCharge(w, dt)
-  // Shields come back after a while without a hit.
+  // Shields come back after a while without a hit (faster under active Shield Wall).
   for (const s of w.ships) {
     if (!live(s)) continue
     s.sinceHit++
-    if (s.sinceHit > SHIELD.wait * 60 && s.bossState !== 'exposed') {
+    const walled = s.id === w.player && w.wallTicks > 0 && hasWallWingman(w, s)
+    const waitTicks = (walled ? TACTICS.wallRegenWait : SHIELD.wait) * 60
+    const regenRate = walled ? SHIELD.regen * TACTICS.wallRegenMult : SHIELD.regen
+    if (s.sinceHit > waitTicks && s.bossState !== 'exposed') {
       const k = SHIPS[s.kind]
-      s.shieldF = Math.min(k.shield, s.shieldF + k.shield * SHIELD.regen * dt)
-      s.shieldB = Math.min(k.shield, s.shieldB + k.shield * SHIELD.regen * dt)
+      s.shieldF = Math.min(k.shield, s.shieldF + k.shield * regenRate * dt)
+      s.shieldB = Math.min(k.shield, s.shieldB + k.shield * regenRate * dt)
     }
   }
   if (live(me)) stepSystems(w, me, prevCore)

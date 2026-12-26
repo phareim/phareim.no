@@ -73,7 +73,7 @@ export interface Input extends Controls {
   overdrive?: boolean
 }
 
-export type WingOrder = 'attack' | 'form' | 'help' | 'taunt'
+export type WingOrder = 'attack' | 'form' | 'wall' | 'help' | 'taunt'
 
 /** One armour value a side, as the damage display draws them. */
 export interface Armour { f: number; b: number; l: number; r: number }
@@ -269,7 +269,7 @@ export type EventType =
   | 'missile' | 'missileIn' | 'lockOn' | 'locked' | 'decoy' | 'missileMiss'
   | 'burn' | 'swap' | 'autoReady' | 'auto' | 'arrive' | 'navClear' | 'spawn'
   | 'objective' | 'land' | 'lost' | 'cue' | 'order' | 'warn' | 'scrape'
-  | 'bossPhase' | 'bossExposed' | 'overdrive' | 'streak' | 'sysCrack' | 'sysFix' | 'torpShot' | 'clutch' | 'sugar' | 'slide'
+  | 'bossPhase' | 'bossExposed' | 'overdrive' | 'streak' | 'sysCrack' | 'sysFix' | 'torpShot' | 'clutch' | 'sugar' | 'slide' | 'synergy'
 
 export interface GameEvent {
   type: EventType
@@ -359,4 +359,20 @@ export interface World {
   sugarCrash: boolean
   sugarTicks: number
   sugarCleared: boolean
+  /** Co-pilot & crew chemistry bond (0..100) and bond earned during this sortie. */
+  bond: number
+  bondGain: number
+  /** Active Shield Wall formation ticks (wingmen flank & reinforce shields). */
+  wallTicks: number
+  /** Active Focus Blitz ticks (wingmen focus fire on player's priority target). */
+  blitzTicks: number
+  /** Cooldown ticks before the next tactical synergy bonus payout can trigger. */
+  synergyCool: number
+  /** Sortie highlights for debrief & bond progression. */
+  swapKills: number
+  clutchSaves: number
+  orderSynergies: number
+  /** Ace Gauntlet state (0 for campaign sorties, 1..3 for Gauntlet rounds). */
+  gauntletRound: number
+  gauntletCleared: number
 }

@@ -92,11 +92,11 @@ function label(g: G, s: string, x: number, y: number): void {
 
 // ---------------------------------------------------------------- the left screen
 
-const MENU = ['1 BREAK+ATTACK', '2 FORM ON ME', '3 HELP ME OUT', '4 TAUNT', '5 REQUEST LAND']
+const MENU = ['1 FOCUS ATTACK', '2 SHIELD WALL', '3 COVER ME', '4 TAUNT', '5 REQUEST LAND']
 
 export function menuRect(l: Layout, i: number): Rect {
   const r = l.left
-  return { x: r.x, y: r.y + 3 + i * 10, w: r.w, h: 10 }
+  return { x: r.x, y: r.y + 11 + i * 9, w: r.w, h: 9 }
 }
 
 function leftScreen(g: G, l: Layout, w: Voyage, mon: Monitor, menu: boolean, frameNo: number): void {
@@ -107,7 +107,9 @@ function leftScreen(g: G, l: Layout, w: Voyage, mon: Monitor, menu: boolean, fra
       text(g, 'CB 19', r.x + 3, r.y + 2, C.phosphorLo)
       for (let i = 0; i < MENU.length; i++) {
         const lit = i < 4 || autoGoal(w) === 'land'
-        const s = r.w < 90 ? MENU[i]!.replace('BREAK+ATTACK', 'ATTACK').replace('REQUEST LAND', 'LAND').replace('FORM ON ME', 'FORM UP') : MENU[i]!
+        const s = r.w < 90
+          ? MENU[i]!.replace('FOCUS ATTACK', 'ATTACK').replace('SHIELD WALL', 'SHLD WALL').replace('REQUEST LAND', 'LAND')
+          : MENU[i]!
         text(g, s, r.x + 3, r.y + 12 + i * 9, lit ? C.phosphor : C.phosphorLo)
       }
       return
@@ -180,13 +182,15 @@ function damage(g: G, l: Layout, w: Voyage): void {
   }
   const core = Math.max(0, Math.round(c.core * 100))
   text(g, String(core), r.x + r.w - 4 - String(core).length * 6, r.y + r.h - 9, tone(c.core))
-  // Cracked subsystems (DESIGN.md, "Damage"): short amber/red codes at the bottom-left while being patched.
+  // Active tactical formation badge or cracked subsystems at bottom-left.
   const sysTags: string[] = []
   if (w.systems.valves > 0) sysTags.push('VLV')
   if (w.systems.turret > 0) sysTags.push('TUR')
   if (w.systems.burner > 0) sysTags.push('BRN')
   if (w.systems.deck > 0) sysTags.push('TAP')
   if (sysTags.length > 0) text(g, sysTags.slice(0, 2).join(' '), r.x + 3, r.y + r.h - 9, C.orange)
+  else if (w.wallTicks > 0) text(g, 'WALL', r.x + 3, r.y + r.h - 9, C.shield)
+  else if (w.blitzTicks > 0) text(g, 'BLITZ', r.x + 3, r.y + r.h - 9, C.gold)
 }
 
 // ---------------------------------------------------------------- the radar

@@ -13,7 +13,7 @@
 export const SFX_NAMES = [
   'gun', 'turret', 'enemyGun', 'shieldHit', 'armourHit', 'boom', 'bigBoom', 'lockOn', 'locked', 'missile',
   'klaxon', 'decoy', 'cb', 'auto', 'swap', 'hitUs',
-  'hitConfirm', 'overdrive', 'bossPhase', 'streak', 'torpSave', 'sysCrack', 'sysFix', 'slide',
+  'hitConfirm', 'overdrive', 'bossPhase', 'streak', 'torpSave', 'sysCrack', 'sysFix', 'slide', 'synergy', 'medal',
 ] as const
 export type Sfx = typeof SFX_NAMES[number]
 
@@ -208,6 +208,17 @@ export function createVoyagerAudio(): VoyagerAudio {
         case 'slide': // retro thruster snap-slide whoosh
           hiss(0.22, 0.14 * gain, 1200, 0.9)
           tone('sine', 190, 95, 0.2, 0.09 * gain)
+          break
+        case 'synergy': // tactical CB wing-synergy triad
+          tone('square', 587, 587, 0.06, 0.05 * gain)
+          tone('triangle', 880, 1175, 0.14, 0.07 * gain, 0.05)
+          hiss(0.08, 0.08 * gain, 2400, 1.6)
+          break
+        case 'medal': // golden Ace Gauntlet / Extra Cheese fanfare
+          tone('triangle', 523, 523, 0.09, 0.07 * gain)
+          tone('triangle', 659, 659, 0.09, 0.07 * gain, 0.09)
+          tone('triangle', 784, 784, 0.09, 0.07 * gain, 0.18)
+          tone('square', 1046, 1046, 0.26, 0.055 * gain, 0.27)
           break
       }
     } catch {

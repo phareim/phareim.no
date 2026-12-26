@@ -4,6 +4,7 @@
  * track (DESIGN.md, "The campaign"). The run's score is the Hall of Fame
  * score. Pure: the page keeps the save in localStorage (`voyagers2.save`).
  */
+import { BOND } from './balance.ts'
 import type { PilotId } from './types.ts'
 
 export type SortieId =
@@ -38,6 +39,34 @@ export const ACTS = ['', 'THE PARKING BELT', 'THE LONG HAUL', 'THE DELIVERY'] as
 
 export interface Played { id: SortieId; result: 'won' | 'lost'; score: number; kills: number }
 
+export type BondTier = 'warm' | 'special' | 'pepperoni' | 'extracheese'
+
+export const BOND_LABELS: Record<BondTier, string> = {
+  warm: 'WARMING UP',
+  special: 'HOUSE SPECIAL',
+  pepperoni: 'DOUBLE PEPPERONI',
+  extracheese: 'EXTRA CHEESE',
+}
+
+export function clampBond(n: number): number {
+  return Math.max(0, Math.min(100, Math.round(n)))
+}
+
+export function bondTier(bond: number): BondTier {
+  if (bond >= BOND.extraCheese) return 'extracheese'
+  if (bond >= BOND.tier2) return 'pepperoni'
+  if (bond >= BOND.tier1) return 'special'
+  return 'warm'
+}
+
+export function bondLabel(bond: number): string {
+  return BOND_LABELS[bondTier(bond)]
+}
+
+export function isExtraCheese(bond: number): boolean {
+  return bond >= BOND.extraCheese
+}
+
 export interface Save {
   version: 1
   pilot: PilotId
@@ -48,26 +77,37 @@ export interface Save {
   /** The crew's morale and the partner's mood, 0..1 (talk choices move them). */
   morale: number
   mood: number
+  /** Co-pilot & Deep Dish crew chemistry bond, 0..100. */
+  bond: number
   /** Things said and chosen: talks heard, choices made, wingmen talked to. */
   flags: Record<string, boolean>
   history: Played[]
 }
 
 export function newSave(pilot: PilotId): Save {
-  return { version: 1, pilot, next: 'firstshift', score: 0, kills: 0, morale: 0.6, mood: 0.6, flags: {}, history: [] }
+  return { version: 1, pilot, next: 'firstshift', score: 0, kills: 0, morale: 0.6, mood: 0.6, bond: BOND.start, flags: {}, history: [] }
+}
+
+/** Add Crew Bond points cleanly, clamped to 0..100. */
+export function addBond(s: Save, delta: number): Save {
+  if (!delta) return s
+  const next = clampBond(s.bond + delta)
+  return next === s.bond ? s : { ...s, bond: next }
 }
 
 /** Record a sortie and move on along the tree. */
-export function afterSortie(s: Save, id: SortieId, result: 'won' | 'lost', score: number, kills: number): Save {
+export function afterSortie(s: Save, id: SortieId, result: 'won' | 'lost', score: number, kills: number, bondGain = 0): Save {
   const node = TREE[id]
   const next = result === 'won' ? node.won : node.lost
   const morale = Math.max(0, Math.min(1, s.morale + (result === 'won' ? 0.08 : -0.1)))
+  const winBond = result === 'won' ? BOND.sortieWon : 0
   return {
     ...s,
     next,
     score: s.score + score,
     kills: s.kills + kills,
     morale,
+    bond: clampBond(s.bond + Math.max(0, bondGain) + winBond),
     history: [...s.history, { id, result, score, kills }],
   }
 }
@@ -87,6 +127,7 @@ export function readSave(raw: string | null): Save | null {
       version: 1, pilot: s.pilot, next: s.next as Next,
       score: Number(s.score) || 0, kills: Number(s.kills) || 0,
       morale: typeof s.morale === 'number' ? s.morale : 0.6, mood: typeof s.mood === 'number' ? s.mood : 0.6,
+      bond: typeof s.bond === 'number' ? clampBond(s.bond) : BOND.start,
       flags: s.flags && typeof s.flags === 'object' ? s.flags : {}, history: Array.isArray(s.history) ? s.history : [],
     }
   } catch {
