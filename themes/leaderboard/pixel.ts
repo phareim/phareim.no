@@ -96,7 +96,7 @@ const goldCupRows = shade(CUP, 'y', 'e', 'Y')
 const silverCrownRows = shade(CROWN, 'W', 'w', 'g')
 const bronzeGemRows = shade(GEM, 'o', 'e', 'j')
 const cyanGemRows = shade(GEM, 'c', 'w', 'C')
-const haloCrown = sprite(shade(CROWN, 'y', 'e', 'Y'))
+const haloCrownRows = shade(CROWN, 'y', 'e', 'Y')
 
 interface Torch { x: number; y: number }
 interface Trophy { x: number; y: number; color: string }
@@ -106,6 +106,7 @@ export function createHallScene() {
   let H = 1
   let hall: HTMLCanvasElement | null = null
   let sky: HTMLCanvasElement | null = null
+  let haloCrown: HTMLCanvasElement | null = null
   let floorY = 1
   let focusX = 0
   let statueX = 0
@@ -442,6 +443,7 @@ export function createHallScene() {
 
         // On Arcade Legend: a floating golden pixel crown hovers over the statue's blade.
         if (isLegend) {
+          haloCrown ??= sprite(haloCrownRows)
           const bob = Math.round(Math.sin(time * 2.6) * 1.2)
           ag.drawImage(haloCrown, Math.round(focusX - haloCrown.width / 2), statueY - 9 + bob)
         }

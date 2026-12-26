@@ -285,9 +285,30 @@ describe('Landing chunk & shell contracts', () => {
   it('keeps Hall.vue async, never locks navigation, and keeps viewport locked without scrolling', () => {
     const src = readFileSync(join(repo, 'themes/leaderboard/Landing.vue'), 'utf8')
     assert.match(src, /defineAsyncComponent\(\(\) => import\(['"]\.\/Hall\.vue['"]\)\)/)
+    assert.match(src, /<ClientOnly>[\s\S]*<Hall\b[\s\S]*<\/ClientOnly>/)
     assert.doesNotMatch(src, /^import\s+Hall\s+from/m)
     assert.doesNotMatch(src, /navigationLocked/)
     assert.match(src, /var\(--app-height,\s*100dvh\)/)
     assert.match(src, /var\(--app-safe-bottom,\s*0px\)/)
+  })
+
+  it('imports themes/leaderboard/pixel.ts cleanly on SSR (no document at import or construction)', async () => {
+    assert.equal(typeof globalThis.document, 'undefined')
+    const out = await esbuild.build({
+      entryPoints: [join(repo, 'themes/leaderboard/pixel.ts')],
+      bundle: true,
+      format: 'esm',
+      write: false,
+      platform: 'neutral',
+      logLevel: 'error',
+    })
+    const mod = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
+    const scene = mod.createHallScene()
+    assert.equal(typeof scene.layout, 'function')
+    assert.equal(typeof scene.draw, 'function')
+    assert.equal(typeof scene.setTheme, 'function')
+    assert.equal(typeof scene.triggerPulse, 'function')
+    scene.setTheme('#ffd23f', true)
+    scene.triggerPulse()
   })
 })

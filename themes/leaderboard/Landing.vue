@@ -5,7 +5,9 @@
        auto-cycle, and instant keyboard/swipe/tab switching. Nothing here locks
        the shell's navigation so Escape and ⌂ always return to the portal. -->
   <div ref="landing" class="lb-landing" @pointerdown="onLandingPointer">
-    <Hall :accent="tab.accent" :is-legend="tab.isOverall" :pulse-key="pulseKey" />
+    <ClientOnly>
+      <Hall :accent="tab.accent" :is-legend="tab.isOverall" :pulse-key="pulseKey" />
+    </ClientOnly>
 
     <header class="lb-hud px-text">
       <span class="lb-hud-icon"><PixelTrophy kind="crown" tone="gold" /></span>
@@ -631,12 +633,12 @@ function onKeyDown(e: KeyboardEvent): void {
       e.preventDefault()
     }
   } else if (e.code === 'KeyA') {
-    toggleAttract()
+    if (!e.repeat) toggleAttract()
     e.preventDefault()
   } else if (e.key === ' ') {
     const el = e.target as HTMLElement | null
     if (!el?.closest?.('button, a')) {
-      toggleAttract()
+      if (!e.repeat) toggleAttract()
       e.preventDefault()
     }
   }
@@ -775,16 +777,19 @@ watch([index, status], () => nextTick(fit))
   font-variant-numeric: tabular-nums;
 }
 
-/* Top-left Hall HUD (desktop). */
+/* Top-left Hall HUD (desktop; stays clear of top-right RadioWidget). */
 .lb-hud {
   position: absolute;
   z-index: 2;
   top: 16px;
   left: 16px;
+  right: min(calc(60vw + 24px), 364px);
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
   color: var(--lb-gold);
   text-shadow: var(--lb-shadow);
 }
@@ -797,6 +802,12 @@ watch([index, status], () => nextTick(fit))
 
 .lb-hud-meta {
   color: var(--lb-text-muted);
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+@media (max-width: 959px) {
+  .lb-hud-meta { display: none; }
 }
 
 /* Main Neon Shrine dialog box (.px-box). */
@@ -1667,14 +1678,15 @@ watch([index, status], () => nextTick(fit))
     padding: 8px 12px calc(10px + var(--app-safe-bottom, 0px));
   }
   .lb-panel {
-    width: min(540px, calc(100vw - 220px));
+    width: min(540px, calc(100vw - 300px));
     padding: 8px 10px 6px;
   }
   .lb-tabs {
-    grid-template-columns: repeat(10, 1fr);
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3px;
     margin-top: 4px;
   }
-  .lb-tab { height: 20px; }
+  .lb-tab { height: 18px; }
   .lb-rule { margin-top: 4px; }
   .lb-board { padding: 4px 0; margin-bottom: 4px; }
   .lb-row { height: 26px; }
@@ -1682,5 +1694,9 @@ watch([index, status], () => nextTick(fit))
   .lb-callout { margin-top: 4px; padding: 4px 6px; gap: 3px; }
   .lb-avatar--me { width: 24px; height: 24px; }
   .lb-footer-tier { display: none; }
+}
+
+@media (max-height: 540px) and (min-width: 820px) {
+  .lb-tabs { grid-template-columns: repeat(10, 1fr); }
 }
 </style>
