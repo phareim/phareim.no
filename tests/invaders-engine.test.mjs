@@ -8,19 +8,32 @@ import assert from 'node:assert/strict'
 
 import {
   BOSS_EVERY,
+  BOSS_RUSH_ORDER,
   COMBO_WINDOW,
+  DAILY_FORMATIONS,
+  DAILY_WAVES,
   FEVER_DURATION,
   FEVER_THRESHOLD,
   LIVES,
+  MEDALS,
+  PICKUP_LABELS,
   ROWS,
+  WAVE_NAMES,
   WEAPON_DURATION,
+  abductorRect,
   bossCoreRect,
   bossTurretRect,
+  bossVariantForWave,
+  bossVariantName,
   buildWave,
   bunkerIntegrity,
+  canFire,
   createGame,
+  dailyDateKey,
+  dailyPlanForDate,
   doStep,
   dropPickup,
+  evaluateWaveMedals,
   fire,
   hitBunkerAt,
   invaderRect,
@@ -30,12 +43,18 @@ import {
   onCannonHit,
   quitRun,
   repairBunkers,
+  seedFromDateKey,
+  spawnAbductor,
   spawnSaucer,
+  startDemo,
   startRun,
   stepGame,
   stepIntervalMs,
+  updateBombs,
   updateShots,
+  wingmanRect,
 } from '../themes/invaders/engine.ts'
+import { glyphRows } from '../themes/base/pixel/font.ts'
 
 const IDLE = { left: false, right: false, fire: false, touchX: null }
 const DT = 1 / 60
@@ -485,5 +504,320 @@ describe('dynamic heartbeat acceleration and Escape hold quit', () => {
     onCannonHit(g)
     assert.equal(g.boss.beamActive, false)
     assert.equal(g.boss.state, 'patrol')
+  })
+})
+
+describe('Round 2 arcade modes: Daily Wave & Boss Rush variants', () => {
+  it('Daily Wave is deterministic by date key, uses custom formations, and triggers victory after wave 5', () => {
+    assert.match(dailyDateKey(new Date(2026, 11, 26)), /^2026-12-26$/)
+    assert.equal(seedFromDateKey('2026-12-26'), seedFromDateKey('2026-12-26'))
+    assert.notEqual(seedFromDateKey('2026-12-26'), seedFromDateKey('2026-12-27'))
+
+    const planA = dailyPlanForDate('2026-12-26')
+    const planB = dailyPlanForDate('2026-12-26')
+    assert.deepEqual(planA, planB)
+    assert.equal(planA.length, DAILY_WAVES)
+    assert.equal(planA[DAILY_WAVES - 1], 'crucible')
+
+    // Two fresh Daily runs on the same date build identical formations & timers
+    const g1 = createGame({ SW: 375, SH: 667, stageK: 3 })
+    const g2 = createGame({ SW: 375, SH: 667, stageK: 3 })
+    startRun(g1, { mode: 'daily', dailyKey: '2026-12-26' })
+    startRun(g2, { mode: 'daily', dailyKey: '2026-12-26' })
+    assert.equal(g1.dailyFormation, g2.dailyFormation)
+    assert.equal(g1.aliveCount, g2.aliveCount)
+    assert.equal(g1.saucerTimer, g2.saucerTimer)
+    assert.ok(g1.aliveCount >= 15 && g1.aliveCount <= ROWS * g1.cols)
+    assert.equal(isBossWave(4, 'daily'), false)
+
+    // Verify all 5 daily waves build custom formations cleanly on desktop too
+    const gd = createGame({ SW: 1024, SH: 768, stageK: 4 })
+    startRun(gd, { mode: 'daily', dailyKey: '2026-12-26' })
+    for (let w = 1; w <= DAILY_WAVES; w++) {
+      gd.wave = w
+      buildWave(gd)
+      assert.equal(gd.boss, null)
+      assert.ok(gd.aliveCount >= 20, `daily wave ${w} has healthy formation`)
+    }
+
+    // Clearing wave 5 in Daily Wave triggers Victory (not endless wave 6)
+    g1.wave = DAILY_WAVES
+    buildWave(g1)
+    g1.events.length = 0
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < g1.cols; c++) g1.grid[r][c] = null
+    g1.aliveCount = 0
+    stepGame(g1, DT, IDLE)
+    assert.equal(g1.victory, true)
+    assert.equal(g1.over, true)
+    assert.ok(g1.score >= 1000, 'daily clear awards victory bonus')
+    assert.ok(g1.events.some(e => e.type === 'victory' && e.mode === 'daily'))
+    assert.ok(g1.events.some(e => e.type === 'over'))
+    const later = advance(g1, 1.0)
+    assert.ok(later.some(e => e.type === 'death'))
+
+    // Switching back from Daily Wave to Arcade / Boss Rush restores baseRng cleanly (no Daily PRNG leak)
+    const baseRng = mulberry32(777)
+    const gSwitch = createGame({ SW: 375, SH: 667, stageK: 3, rng: baseRng })
+    startRun(gSwitch, { mode: 'daily', dailyKey: '2026-12-26' })
+    assert.notEqual(gSwitch.rng, baseRng)
+    startRun(gSwitch, { mode: 'arcade' })
+    assert.equal(gSwitch.rng, baseRng)
+    startRun(gSwitch, { mode: 'bossRush' })
+    assert.equal(gSwitch.rng, baseRng)
+  })
+
+  it('Boss Rush chains Iron Dreadnought -> Twin-Beam Carrier -> Swarm Mother and ends in Victory', () => {
+    const g = createGame({ SW: 375, SH: 667, stageK: 3, rng: mulberry32(99) })
+    startRun(g, { mode: 'bossRush' })
+    assert.equal(g.boss.variant, 'iron')
+    assert.equal(bossVariantForWave('arcade', 4), 'iron')
+    assert.equal(bossVariantForWave('arcade', 8), 'twinBeam')
+    assert.equal(bossVariantForWave('arcade', 12), 'swarmMother')
+
+    // Advance to Boss 2: Twin-Beam Carrier
+    g.wave = 2
+    buildWave(g)
+    assert.equal(g.boss.variant, 'twinBeam')
+    advance(g, 1.2)
+    assert.equal(g.boss.state, 'patrol')
+
+    // Trigger Charge -> Beam: Twin-Beam Carrier locks TWO parallel beam lanes with a navigable center gap!
+    g.boss.stateT = 0.05
+    advance(g, 0.12)
+    assert.equal(g.boss.state, 'charge')
+    assert.equal(g.boss.beamLanes.length, 2)
+    const gap = Math.abs(g.boss.beamLanes[1] - g.boss.beamLanes[0])
+    assert.ok(gap >= 80, `twin beams leave fair safe corridor on 375px phone (gap=${gap})`)
+
+    g.cannonX = (g.boss.beamLanes[0] + g.boss.beamLanes[1]) / 2 // thread the needle right down the middle!
+    const livesBefore = g.lives
+    const beamEvents = advance(g, 1.45)
+    assert.equal(g.boss.state, 'beam')
+    assert.ok(beamEvents.some(e => e.type === 'bossBeam' && e.lanes.length === 2))
+    assert.equal(g.lives, livesBefore, 'centering between twin beams keeps player safe')
+
+    // Advance to Boss 3: Swarm Mother
+    g.wave = 3
+    buildWave(g)
+    assert.equal(g.boss.variant, 'swarmMother')
+    g.abductorTimer = 999
+    advance(g, 1.2)
+    assert.equal(g.boss.state, 'patrol')
+    g.boss.broodAcc = 0.05
+    advance(g, 0.15)
+    assert.ok(g.mites.length >= 1, 'Swarm Mother births weaving Mini-Mites')
+
+    // Defeating Boss 3 (Swarm Mother) completes Boss Rush with Victory!
+    g.boss.coreHp = 1
+    g.bunkers = []
+    const cr = bossCoreRect(g, g.boss)
+    g.shots = [makeBolt(cr.x + cr.w / 2, cr.y + cr.h + 4, { id: g.nextId++, volleyId: g.nextId++ })]
+    updateShots(g, 0.03)
+    assert.equal(g.boss.state, 'dying')
+    const endEvents = advance(g, 1.2)
+    assert.equal(g.victory, true)
+    assert.equal(g.over, true)
+    assert.equal(g.boss, null)
+    assert.equal(g.bossesDefeated, 1)
+    assert.ok(endEvents.some(e => e.type === 'victory' && e.mode === 'bossRush'))
+    assert.equal(BOSS_RUSH_ORDER.length, 3)
+  })
+})
+
+describe('Abductor Drone & Auto-Wingman Turret rescue', () => {
+  it('snatches pod if ignored, but blasting Abductor mid-beam rescues an Auto-Wingman that fires synced shots and absorbs 1 hit', () => {
+    const g = freshRun(21, 375, 667)
+    g.bunkers = []
+
+    // 1. Escape path: if ignored during tractor beam, Abductor escapes with the pod
+    const abEscape = spawnAbductor(g, { x: 180 })
+    assert.equal(abEscape.state, 'enter')
+    advance(g, 0.75)
+    assert.equal(g.abductor.state, 'beam')
+    const podStart = g.abductor.podStartY
+    advance(g, 1.0)
+    assert.ok(g.abductor.podY < podStart, 'tractor beam reels allied pod upward')
+    advance(g, 4.0)
+    assert.ok(!g.abductor || g.abductor.state === 'escape')
+    assert.equal(g.wingman, null)
+
+    // 2. Rescue path: blasting Abductor mid-beam deploys Auto-Wingman Drone
+    g.abductor = null
+    spawnAbductor(g, { x: 180 })
+    advance(g, 0.75)
+    assert.equal(g.abductor.state, 'beam')
+    const ar = abductorRect(g, g.abductor)
+    g.events.length = 0
+    // 2 normal hits (or 1 piercing hit) destroy Abductor mid-beam
+    g.shots = [makeBolt(ar.x + ar.w / 2, ar.y + ar.h + 2, { id: g.nextId++, volleyId: g.nextId++, weapon: 'pierce' })]
+    updateShots(g, 0.03)
+    assert.equal(g.abductor, null)
+    assert.ok(g.wingman !== null, 'Auto-Wingman Drone deploys on mid-beam rescue')
+    assert.equal(g.wingmenRescued, 1)
+    assert.ok(g.events.some(e => e.type === 'wingmanRescue'))
+
+    // Finish deploy glide so Wingman flanks cannon
+    advance(g, 0.6)
+    assert.ok(Math.abs(g.wingman.x - g.cannonX) >= 18, 'Wingman flanks cannon cleanly')
+    assert.ok(wingmanRect(g) !== null)
+
+    // Synced firing: fire() spawns player bolt + Wingman bolt without breaking 1-shot cap or accuracy!
+    g.shots = []
+    g.fireCooldown = 0
+    const volleysBefore = g.waveVolleysFired
+    assert.equal(fire(g), true)
+    assert.equal(g.shots.length, 2, 'player + synced Wingman fire together')
+    assert.equal(g.shots.filter(s => s.fromWingman).length, 1)
+    assert.equal(g.waveVolleysFired, volleysBefore + 1, 'Wingman bolt does not inflate volley count')
+    assert.equal(canFire(g), false, 'player classic 1-shot cap still enforced')
+
+    // Missing a Wingman bolt off top must NOT break player combo!
+    g.streak = 5
+    g.mult = 3
+    g.comboTimer = COMBO_WINDOW
+    const wBolt = g.shots.find(s => s.fromWingman)
+    wBolt.y = -30
+    updateShots(g, 0.016)
+    assert.equal(g.streak, 5, 'Wingman miss never breaks player combo')
+
+    // Wingman absorbs 1 stray hit aimed at the cannon, preserving lives, weapon & streak!
+    g.weapon = 'spread'
+    g.weaponTime = WEAPON_DURATION
+    const livesBefore = g.lives
+    g.events.length = 0
+    onCannonHit(g)
+    assert.equal(g.wingman, null, 'Wingman sacrificed to absorb 1 stray hit')
+    assert.equal(g.lives, livesBefore, 'player life preserved')
+    assert.equal(g.weapon, 'spread', 'active weapon preserved')
+    assert.equal(g.streak, 5, 'combo streak preserved')
+    assert.ok(g.events.some(e => e.type === 'wingmanLost' && e.intercepted))
+
+    // Without Wingman, the next hit (after invuln expires) costs a life normally
+    g.invulnUntil = 0
+    onCannonHit(g)
+    assert.equal(g.lives, livesBefore - 1)
+  })
+
+  it('Wingman directly absorbs a bomb hitting its flank hitbox', () => {
+    const g = freshRun(22, 375, 667)
+    g.bunkers = []
+    spawnAbductor(g, { x: 180 })
+    advance(g, 0.75)
+    const ar = abductorRect(g, g.abductor)
+    g.shots = [makeBolt(ar.x + ar.w / 2, ar.y + ar.h + 2, { id: g.nextId++, volleyId: g.nextId++, weapon: 'pierce' })]
+    updateShots(g, 0.03)
+    advance(g, 0.6)
+    assert.ok(g.wingman !== null)
+
+    const livesBefore = g.lives
+    g.bombs = [{
+      id: 500,
+      style: 'plunger',
+      x: g.wingman.x,
+      baseX: g.wingman.x,
+      y: g.wingman.y - 20,
+      vx: 0,
+      vy: 900,
+      t: 0,
+      frame: 0,
+      trail: [],
+    }]
+    g.events.length = 0
+    updateBombs(g, 0.05)
+    assert.equal(g.wingman, null)
+    assert.equal(g.bombs.length, 0)
+    assert.equal(g.lives, livesBefore)
+    assert.ok(g.events.some(e => e.type === 'wingmanLost' && !e.intercepted))
+  })
+})
+
+describe('Challenge Medals, Wave Intermission Callouts & Attract Skirmish', () => {
+  it('awards SHARPSHOOTER (>=75%), BUNKER GUARDIAN (intact), SAUCER HUNTER, and FEVER MASTER with dynamic callout', () => {
+    const g = freshRun(30)
+    // Simulate 3/4 hits = 75% accuracy, intact bunkers, 1 saucer kill, Fever triggered
+    g.waveVolleysFired = 4
+    g.waveVolleysHit = 3
+    g.waveSaucersKilled = 1
+    g.waveFeverTriggered = true
+
+    const scoreBefore = g.score
+    const im = evaluateWaveMedals(g)
+    assert.deepEqual(im.medals, ['sharpshooter', 'bunkerGuardian', 'saucerHunter', 'feverMaster'])
+    assert.equal(im.callout, 'LEGENDARY CLEAR!')
+    const expectedBonus = MEDALS.sharpshooter.bonus + MEDALS.bunkerGuardian.bonus + MEDALS.saucerHunter.bonus + MEDALS.feverMaster.bonus
+    assert.equal(im.bonus, expectedBonus)
+    assert.equal(g.score, scoreBefore + expectedBonus)
+    assert.equal(g.medalsEarned.sharpshooter, 1)
+    assert.equal(g.medalsEarned.bunkerGuardian, 1)
+    assert.equal(g.medalsEarned.saucerHunter, 1)
+    assert.equal(g.medalsEarned.feverMaster, 1)
+
+    // Below 75% accuracy + damaged bunker + no saucer + no fever -> 0 medals
+    const g2 = freshRun(31)
+    g2.waveVolleysFired = 4
+    g2.waveVolleysHit = 2
+    hitBunkerAt(g2, g2.bunkers[0].x + g2.bunkers[0].w / 2, g2.bunkers[0].y + 8, 2.5, false)
+    const im2 = evaluateWaveMedals(g2)
+    assert.deepEqual(im2.medals, [])
+    assert.equal(im2.bonus, 0)
+    assert.equal(im2.callout, 'SECTOR 1 CLEAR')
+  })
+
+  it('animated attract-mode skirmish populates elite roles and runs lively silent combat at 0 score', () => {
+    const g = createGame({ SW: 1024, SH: 768, stageK: 4, rng: mulberry32(44) })
+    startDemo(g)
+    assert.equal(g.started, false)
+    const roles = new Set()
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < g.cols; c++) {
+        if (g.grid[r][c]) roles.add(g.grid[r][c].role)
+      }
+    }
+    assert.ok(roles.has('diver'), 'attract skirmish showcases divers')
+    assert.ok(roles.has('shielded'), 'attract skirmish showcases shielded crabs')
+    assert.ok(roles.has('splitter'), 'attract skirmish showcases splitters')
+
+    const evs = advance(g, 3.0)
+    assert.equal(g.score, 0, 'attract mode never mutates score')
+    assert.equal(g.started, false)
+    assert.ok(evs.some(e => e.type === 'step'), 'attract formation actively marches')
+  })
+
+  it('every canvas HUD label, wave name, boss name, and medal uses only valid Neon Pixel font glyphs', () => {
+    const unknown = glyphRows('?')
+    const check = (label) => {
+      for (const ch of label) {
+        if (ch === '?') continue
+        assert.notDeepEqual(glyphRows(ch), unknown, `unsupported pixel glyph "${ch}" in "${label}"`)
+      }
+    }
+    for (const s of WAVE_NAMES) check(s)
+    for (const s of Object.values(DAILY_FORMATIONS)) check(s)
+    for (const v of BOSS_RUSH_ORDER) {
+      check(bossVariantName(v, 1, false))
+      check(bossVariantName(v, 2, false))
+      check(bossVariantName(v, 1, true))
+    }
+    for (const m of Object.values(MEDALS)) {
+      check(`* ${m.label} +${m.bonus}`)
+      check(`* ${m.compact}`)
+    }
+    for (const p of Object.values(PICKUP_LABELS)) check(p.name)
+    for (const s of [
+      'EXTRA 1UP',
+      'FEVER OVERDRIVE!',
+      'WINGMAN SAVED YOU!',
+      'WINGMAN SHIELD!',
+      'RESCUE POD!',
+      'POD LOST!',
+      'LEGENDARY CLEAR!',
+      'FLAWLESS AIM!',
+      'OVERDRIVE CLEAR!',
+      'CLUTCH DEFENSE!',
+      'UNSTOPPABLE!',
+      'BOSS RUSH CLEAR!',
+      'DAILY COMPLETE!',
+      'CORE EXPOSED 2X!',
+    ]) check(s)
   })
 })

@@ -37,10 +37,13 @@ const fakeStage = (w, h, dpr, minW, minH) => {
   return { k: scale / dpr, scale, vw: Math.ceil((w * dpr) / scale), vh: Math.ceil((h * dpr) / scale), px: v => Math.round((v * dpr) / scale) }
 }
 
-function mountShell(width = 375, height = 667, dpr = width < 600 ? 3 : 1, band = 0) {
+function mountShell(width = 375, height = 667, dpr = width < 600 ? 3 : 1, band = 0, mode = 'arcade', dailyKey = '2026-12-26') {
   const emitted = []
+  const propsObj = { mode, dailyKey }
   const context = vm.createContext({
     ref: v => ({ value: v ?? null }),
+    defineProps: () => propsObj,
+    withDefaults: (d, defs) => Object.assign({}, defs, d),
     defineEmits: () => (ev, ...args) => emitted.push([ev, ...args]),
     defineExpose: noop,
     onMounted: noop,
@@ -64,10 +67,16 @@ function mountShell(width = 375, height = 667, dpr = width < 600 ? 3 : 1, band =
     MITE_LOOK: { glow: '#b6ff4a' },
     UFO_LOOK: { glow: '#ffd23f' },
     COMMAND_LOOK: { glow: '#ffd23f' },
+    ABDUCTOR_LOOK: { glow: '#ff2fa0' },
+    POD_LOOK: { glow: '#2ff3ff' },
+    WINGMAN_LOOK: { glow: '#2ff3ff' },
     cannonRows: () => [],
+    drawAbductorGlow: noop,
+    drawAbductorSprite: noop,
     drawBossGlow: noop,
     drawBossSprite: noop,
     drawBunkerEmbers: noop,
+    drawWingmanSprite: noop,
     paintBunker: noop,
     pickupRowsFor: () => [],
     ring: noop,
@@ -90,8 +99,9 @@ function mountShell(width = 375, height = 667, dpr = width < 600 ? 3 : 1, band =
     game.bombAcc = 999;
     game.saucerTimer = 999;
     game.diverCooldown = 999;
+    game.abductorTimer = 999;
   `)
-  return { run, emitted }
+  return { run, emitted, propsObj }
 }
 
 const touch = (id, x, y = 620) => `({identifier:${id},clientX:${x},clientY:${y}})`
@@ -267,11 +277,123 @@ test('blast wave clear happens once and advances cleanly without a stale bolt', 
   assert.equal(run('game.aliveCount'), 25)
 })
 
-test('Landing.vue keeps async Invaders import and never submits a 0 score', () => {
-  const landing = readFileSync(new URL('../themes/invaders/Landing.vue', import.meta.url), 'utf8')
-  assert.match(landing, /defineAsyncComponent\(\(\) => import\(['"]\.\/Invaders\.vue['"]\)\)/)
-  assert.doesNotMatch(landing, /^import\s+\w+\s+from\s+['"]\.\/Invaders\.vue['"]/m)
-  assert.match(landing, /if\s*\(score\.value\s*>\s*0\)\s*submitScore\(['"]invaders['"],\s*score\.value\)/)
+test('Landing.vue keeps async Invaders import, zero runtime engine import, ClientOnly, SSR-safe hydration, and Arcade-only submitScore gate', () => {
+  const landingRaw = readFileSync(new URL('../themes/invaders/Landing.vue', import.meta.url), 'utf8')
+  assert.match(landingRaw, /<ClientOnly>[\s\S]*?<Invaders[\s\S]*?<\/ClientOnly>/)
+  assert.match(landingRaw, /defineAsyncComponent\(\(\) => import\(['"]\.\/Invaders\.vue['"]\)\)/)
+  assert.doesNotMatch(landingRaw, /^import\s+(?!type\b)[^\n]*from\s+['"]\.\/(Invaders\.vue|engine)['"]/m)
+  // Also ensure multi-line value imports from ./engine or ./Invaders.vue cannot sneak in
+  assert.doesNotMatch(landingRaw, /^import\s*\{[^}]*\}\s*from\s+['"]\.\/(Invaders\.vue|engine)['"]/m)
+  assert.match(landingRaw, /if\s*\(score\.value\s*>\s*0\)\s*submitScore\(['"]invaders['"],\s*score\.value\)/)
+
+  // Execute Landing.vue's real script setup to verify ONLY ARCADE submits to Hall of Fame!
+  const landingScriptTs = landingRaw
+    .split('<script setup lang="ts">')[1]
+    .split('</script>')[0]
+    .replace(/^import[\s\S]*?from\s+['"][^'"]+['"]\s*$/gm, '')
+  const landingScriptJs = esbuild.transformSync(landingScriptTs, { loader: 'ts', target: 'es2022' }).code
+
+  const submitted = []
+  const store = new Map()
+  let mountedCb = null
+  const lCtx = vm.createContext({
+    ref: v => ({ value: v }),
+    computed: fn => ({ get value() { return fn() } }),
+    defineAsyncComponent: () => ({}),
+    onMounted: cb => { mountedCb = cb },
+    onBeforeUnmount: noop,
+    useTheme: () => ({ navigationLocked: { value: false } }),
+    useLeaderboard: () => ({
+      submitScore: (id, s) => submitted.push([id, s]),
+      lastSubmission: { value: null },
+    }),
+    useInputMode: () => ({ hint: a => a }),
+    localStorage: {
+      getItem: k => store.get(k) ?? null,
+      setItem: (k, v) => store.set(k, String(v)),
+    },
+    ...engine,
+  })
+  vm.runInContext(landingScriptJs, lCtx)
+  const lRun = code => vm.runInContext(code, lCtx)
+
+  // Before onMounted (SSR parity): dailyKey is empty string so SSR never drifts from client clock
+  assert.equal(lRun('dailyKey.value'), '')
+  mountedCb()
+  assert.match(lRun('dailyKey.value'), /^\d{4}-\d{2}-\d{2}$/)
+
+  // 1. Arcade with score > 0 submits to Hall of Fame
+  lRun("pickMode('arcade'); onGameStarted(); score.value = 1850; onGameOver()")
+  assert.deepEqual(submitted, [['invaders', 1850]])
+  assert.equal(store.get('invadersHighScore'), '1850')
+
+  // 2. Arcade with score === 0 never submits
+  lRun("onGameRestart(); score.value = 0; onGameOver()")
+  assert.equal(submitted.length, 1)
+
+  // 3. Daily Wave NEVER submits to Hall of Fame, saves local daily best instead
+  lRun("pickMode('daily'); onGameStarted(); score.value = 4200; onGameOver()")
+  assert.equal(submitted.length, 1, 'Daily Wave must NEVER call submitScore')
+  const dk = lRun('dailyKey.value')
+  assert.equal(store.get(`invadersDailyBest:${dk}`), '4200')
+
+  // 4. Boss Rush NEVER submits to Hall of Fame, saves local rush best instead
+  lRun("pickMode('bossRush'); onGameStarted(); score.value = 6100; onGameOver()")
+  assert.equal(submitted.length, 1, 'Boss Rush must NEVER call submitScore')
+  assert.equal(store.get('invadersBossRushBest'), '6100')
+})
+
+test('title screen cycles 3 modes via keyboard, launches each cleanly, and returns to title unparking radio', () => {
+  const unparkBefore = radioCalls.unpark
+  const { run, emitted } = mountShell(375, 667, 3, 0, 'arcade', '2026-12-26')
+  run('beginDemo()')
+  emitted.length = 0
+
+  run(`handleKeyDown({ code: 'ArrowRight', repeat: false, target: null, preventDefault(){} })`)
+  assert.deepEqual(emitted.find(e => e[0] === 'selectMode'), ['selectMode', 'daily'])
+
+  emitted.length = 0
+  run(`handleKeyDown({ code: 'Digit3', repeat: false, target: null, preventDefault(){} })`)
+  assert.deepEqual(emitted.find(e => e[0] === 'selectMode'), ['selectMode', 'bossRush'])
+
+  // Start Boss Rush directly -> Iron Dreadnought spawns immediately on wave 1
+  run("startGame('bossRush')")
+  assert.equal(run('game.mode'), 'bossRush')
+  assert.equal(run('game.boss.variant'), 'iron')
+
+  // Start Daily Wave -> custom seeded formation on wave 1
+  run("startGame('daily', '2026-12-26')")
+  assert.equal(run('game.mode'), 'daily')
+  assert.equal(run('game.dailyKey'), '2026-12-26')
+  assert.ok(run('game.dailyFormation !== null'))
+
+  // returnToTitle() resets to attract demo, emits title, and unparks radio
+  emitted.length = 0
+  run('returnToTitle()')
+  assert.equal(run('game.started'), false)
+  assert.ok(emitted.some(e => e[0] === 'title'))
+  assert.ok(radioCalls.unpark > unparkBefore)
+})
+
+test('pause suppresses intermission card and wave banner in drawHud so PAUSED card stays clear', () => {
+  const { run } = mountShell(375, 667, 3)
+  run('evaluateWaveMedals(game); game.waveBannerT = 1.5; game.waveBannerText = "WAVE 2 · SHIELD WALL"')
+  run(`
+    const origDraw = drawText;
+    const seen = [];
+    drawText = (_h, txt) => seen.push(txt);
+    paused.value = true;
+    drawHud({ fillStyle: '', fillRect(){} }, game, 1);
+    const duringPause = [...seen];
+    seen.length = 0;
+    paused.value = false;
+    drawHud({ fillStyle: '', fillRect(){} }, game, 1);
+    const unpaused = [...seen];
+    drawText = origDraw;
+    globalThis.__hudCheck = { duringPause, unpaused };
+  `)
+  assert.equal(run('globalThis.__hudCheck.duringPause.some(t => t.includes("CLEAR") || t.includes("WAVE 2"))'), false)
+  assert.equal(run('globalThis.__hudCheck.unpaused.some(t => t.includes("CLEAR"))'), true)
 })
 
 test('quick Enter or tap after death cannot restart before deathEmitted (protecting submitScore)', () => {
