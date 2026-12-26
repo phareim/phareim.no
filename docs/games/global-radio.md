@@ -1,58 +1,50 @@
-## Global radio — én musikkspiller på tvers av spillene (2026-09-12, flettet til master samme dag)
+## Global radio — én Neon Coast-synthwave-spiller på tvers av spillene
 
-Spillerønske 2026-09-12: en musikkspiller øverst til høyre som til enhver
-tid viser radioen som spiller, og blir med på tvers av spillene. Bygd i
-worktree `~/github/phareim-radio-widget` parallelt med spill-lyd
-(`feat/invaders-powerups`) — begge flettet til master 2026-09-12.
+`components/RadioWidget.vue` (i `app.vue`, fast øverst høyre, z 60,
+`♪ STASJON n/10` + mute) leser `composables/useRadio.ts` (stasjon/mute i
+`useState`, persistert i `phareim.radioStation` / `phareim.radioMuted`).
+Lyden kommer fra singleton-motoren `themes/radio/engine.ts` — opprettes på
+første gesture og disponeres aldri ved theme-bytte. `M` sykler globalt
+(widgeten eier den); første `pointerdown`/`keydown` starter radioen.
 
-**Hvordan:** `components/RadioWidget.vue` (i `app.vue`, fast øverst høyre,
-z 60, Space Mono, `♪ STASJON n/6` + mute) leser `composables/useRadio.ts`
-(stasjon/mute i `useState`, persistert `phareim.radioStation` /
-`phareim.radioMuted`). Lyden kommer fra singleton-motoren
-`themes/radio/engine.ts` (samme sequencer-oppsett som spillene hadde:
-buss, delt noise, gated reverb, dotted-eighth delay, 25 ms / 0,14 s
-lookahead) — opprettes på første gesture, disponeres aldri ved
-theme-bytte. Katalogen `themes/radio/catalog.ts` (ren, testbar) samler alle
-seks sporene: Galaga 0–2 + OutRun 3–5. M sykler globalt (widgeten eier den),
-første pointerdown/keydown hvor som helst starter radioen.
+**Katalog (`themes/radio/catalog.ts`, `themes/radio/tracks.ts`):** ti
+stasjoner på skiven, helt uten avhengigheter til nettleser eller spill-UI:
 
-**Spillene:** Galaga (fra 2026-10-13 Rex & Nova: Space Voyagers I, samme tema-id `galaga`) og OutRun spiller musikk via `radio.*` og beholder kun
-SFX/motorlyd lokalt (to AudioContexts). Død, TIME UP og GOAL fader ikke
-lenger musikken — radioen spiller videre. Galagas `M` og intensitets-
-styring (`setIntensity` per wave/boss) går mot radioen; OutRuns
-SELECT MUSIC-screen velger global stasjon (OFF = start muted) og canvas-
-HUD-en viser sann global stasjon under kjøring. Pauser og skjult fane
-suspender begge kontekster; resume overstyrer aldri mute.
+- **0–2 (Galaga / Space Voyagers):** `STARDUST RUN`, `VOID CHOIR`, `BULLET BALLET` (noter i `themes/galaga/audio.ts`)
+- **3–5 (OutRun, `OUTRUN_OFFSET = 3`):** `FOR NOVA`, `SOUTHIE NIGHTS`, `SIDE B SUNRISE` (noter i `themes/outrun/audio.ts`)
+- **6–9 (Neon Coast Arcade, `ARCADE_OFFSET = 6`):** `SOLAR MONOLITH` (Space Paddle), `FORCE POD RUN` (G-Type), `HIVE PROTOCOL` (Invasive), `CROWN OF NEON` (Hall of Fame) (noter i `themes/radio/tracks.ts`)
 
-**Kontrakt mot lyd-agenten:** notene eies av `TRACKS` i hvert spills
-`audio.ts` (motoren importerer dem; katalogen speiler navnene og
-`tests/radio-catalog.test.mjs` feiler høyt ved avvik i stedet for å drive
-stille). `intensityVoices`/`transposeFor`/`hz` gjenbrukes fra
-`galaga/audio.ts`. Per-spill `playTrack/stopTrack/fadeMusic` er døde —
-ikke koble dem til igjen. `npm run test:radio` (5 tester); regresjonen i `galaga-game` (reset driver
-radioen) forsvant med det gamle spillet 2026-10-13, og `galaga-audio` tester nå one-shot-listen og `soundFor`.
-Verifisert: alle suiter grønne, typecheck, produksjonsbygg, SSR-widget på
-galaga/outrun/playerone (nå pensjonert)/tetris, headless Chromium uten JS-feil på fem
-themes. Fysisk telefon og reappl multi-context-batterikostnad er umålt.
+**Synthwave-motoren (`themes/radio/engine.ts`):** ren Web Audio-matte uten
+lydfiler (holder `/` lett). Hver stasjon har sin egen `SynthProfile` i
+`tracks.ts` over et fast, lav-CPU effektnett som bygges én gang per kontekst:
 
-**Spill-lyd og samspill (2026-09-12).** De andre spillene har eget lydspor
-i `composables/useSound.ts` (syntetiserte one-shots + én 16-toners sløyfe
-per spill: breakout, rtype, invaders, starfox, tetris, shore; Cyberpunk-
-sporene døde med `hacker`-temaet da det ble Galaga) med `SoundToggle`
-(`themes/base/SoundToggle.vue`) på hvert spill-landing. Attract-modus er
-alltid stille. Regelen som holder det hele på greip: et spill med eget
-soundtrack parkerer radioen mens et run pågår (`music.start` →
-radio-`suspend(true)`, `music.stop()` → resume) og holder den parkert i
-pause (`stop(false)`); one-shots spiller alltid over radioen. Resume
-overstyrer aldri mute — verken radioens eller spillets egen. To
-AudioContexts er normalt: radioens lever i widgeten, spillets i temaet.
+- **Tre-dekk crossfade:** stasjonsbytte fader utgående dekks tørr-, chorus-, romklang- og delay-send mykt ned (160 ms) mens neste dekk fader inn og ping-pong-delayen stilles om i en kort våt-dupp — ingen klikk, smell eller kryssende pad-akkorder selv ved rask `M`-sykling.
+- **Delte effekter (0 ekstra noder per tone):** Juno-inspirert stereo-chorus (to motfase-LFO-modulerte korte forsinkelser), 80-talls gated stereo plate-reverb (14 ms pre-delay, høypass 320 Hz, stramt gate-kne), stereo ping-pong tape-delay (punktert åttendel + halvtakt, dempet tilbakekobling) og myk master-kompressor/varmefilter.
+- **Stemmer:** delt akkordfilter + stereo-chorus på varme pads med 8-takters makrosveip, resonant analog bass + sub-sinus (riktig oktavretning per stasjon), full hold-lengde (`-2`-tokens) og forsinket vibrato på to-oscillator-lead, og 80-talls trommer med lett sidechain-pumping på pad/bass-bussen.
 
-**Portalen (Neon Shrines verden, én verden fra 2026-09-24).** Den spiller musikk fra
-`themes/zelda/audio.ts` og *holder* radioen med `engine.hold(true)` i stedet
-for bare å suspendere den: mens den holdes, gjenopptar ingenting radioen —
-verken widgetens første-trykk-autostart, unmute eller en lukket pausemeny.
-Portalen holder den fra den monteres (`themes/zelda/radioHold.ts`), før spillets
-egen lyd er hentet; den slippes når portalen forlates, og
-radioen fortsetter hvis den spilte og ikke er mutet. Widgeten er skjult på portalen (`app.vue`), der navneskiltet
-ligger øverst til høyre.
+**Spillene:** Galaga / Space Voyagers II og OutRun spiller musikk via `radio.*`
+og beholder kun SFX/motorlyd lokalt (to AudioContexts). Død, TIME UP og GOAL
+fader ikke lenger musikken — radioen spiller videre. Galaga og Voyagers II
+driver intensitet (`setIntensity` per bølge/boss med +2 halvtoner og tettere
+arp); OutRuns SELECT MUSIC-skjerm velger fra egne tre spor (`OUTRUN_OFFSET`),
+mens HUD-en under kjøring viser sann global stasjon på tvers av alle ti.
+Pauser og skjult fane suspender begge kontekster (med stall-vern ved
+gjenopptakelse); resume overstyrer aldri mute.
 
+**Spill-lyd og samspill:** Spill med eget lydspor i `composables/useSound.ts`
+(breakout, rtype, invaders, starfox, tetris, shore) og `themes/anotherworld/audio.ts`
+parkerer radioen mens et run pågår (`suspend(true)` / `suspend(false)`);
+one-shots spiller over radioen. Portalen / Neon Shrine (`themes/zelda/radioHold.ts`),
+Night of the Dead Battery (`themes/battery/audio.ts`), Mini World
+(`themes/miniworld/audio.ts`) og Lag Din Figur (`themes/figur/ui/sfx.ts`)
+*holder* radioen med `engine.hold(true)` til de forlates, så verken autostart,
+unmute eller lukket pausemeny vekker den mens de eier lyden.
+
+**Kontrakt og tester:** `tests/radio-catalog.test.mjs` kontrollerer at alle ti
+stasjonsnavn, offsets, noter, profiler og migrering stemmer mot
+`galaga/audio.ts`, `outrun/audio.ts` og `themes/radio/tracks.ts`.
+`tests/radio-engine.test.mjs` kjører hele motoren mot en streng falsk Web Audio
+API (alle 10 stasjoner, nodebudsjett, crossfade, hold-lengde, intensitet,
+`hold`/`suspend`/stall-vern og nedbrytning uten StereoPanner/Compressor).
+Per-spill `playTrack/stopTrack/fadeMusic` i Galaga og OutRun er døde — ikke
+koble dem til igjen.
