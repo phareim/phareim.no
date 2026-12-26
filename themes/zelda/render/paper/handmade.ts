@@ -15,5 +15,5 @@ export interface Handmade {
 
 export const HANDMADE: Readonly<Record<string, Handmade>> = {
   paperwood: { tiles: 'IZ', houses: true, level: true },
-  bindery: { tiles: '[noMS', walls: true, level: true },
+  bindery: { tiles: '[nMS', walls: true, level: true },
 }
