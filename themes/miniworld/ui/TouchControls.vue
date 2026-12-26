@@ -126,6 +126,8 @@ function local(e: PointerEvent) {
 function onDown(e: PointerEvent) {
   if (e.pointerType === 'mouse') return
   emit('firstTouch')
+  // The first finger down is the only one: a stick or a camera finger still held then lost its finger without a word.
+  if (e.isPrimary && (stick.value || look.size)) reset()
   const p = local(e)
   surfaceRef.value?.setPointerCapture?.(e.pointerId)
   if (!stick.value && p.x < p.w / 2) {

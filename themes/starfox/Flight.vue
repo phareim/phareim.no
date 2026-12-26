@@ -222,8 +222,8 @@ function clearInput() {
     inp.left = inp.right = inp.up = inp.down = inp.fire = inp.charging = false
     inp.touch = false
   }
-  steer.id = -1
-  chargeId = -1
+  steer.id = null
+  chargeId = null
 }
 
 function togglePause(): void {
@@ -308,8 +308,9 @@ function onKeyUp(e: KeyboardEvent) {
 
 // Touch: the first finger steers (auto-fire); a second finger held charges,
 // lifting it fires; a double tap rolls; the BOMB button throws a bomb.
-const steer = { id: -1, startX: 0, startY: 0, baseX: 0, baseY: 0, t: 0 }
-let chargeId = -1
+/** The finger's id, or null. Never read its sign: Safari on iOS hands out negative identifiers. */
+const steer = { id: null as number | null, startX: 0, startY: 0, baseX: 0, baseY: 0, t: 0 }
+let chargeId: number | null = null
 let tapStart: { x: number; y: number; t: number } | null = null
 let lastTapEnd = 0
 
@@ -320,12 +321,16 @@ function isUiTarget(t: EventTarget | null): boolean {
 
 function onTouchStart(e: TouchEvent) {
   if (!ctx || isUiTarget(e.target)) return
+  // A finger whose lift was never reported (a system gesture took it) must not hold the ship or the charge.
+  const down = (id: number | null) => Array.from(e.touches).some(t => t.identifier === id)
+  if (!down(steer.id)) steer.id = null
+  if (chargeId !== null && !down(chargeId)) { chargeId = null; ctx.player.input.charging = false }
   for (let i = 0; i < e.changedTouches.length; i++) {
     const t = e.changedTouches[i]!
     if (!live(ctx)) { tapStart = { x: t.clientX, y: t.clientY, t: performance.now() }; continue }
     e.preventDefault()
     const inp = ctx.player.input
-    if (steer.id < 0) {
+    if (steer.id === null) {
       steer.id = t.identifier
       steer.startX = t.clientX
       steer.startY = t.clientY
@@ -336,7 +341,7 @@ function onTouchStart(e: TouchEvent) {
       inp.fire = true
       inp.tx = ctx.player.x
       inp.ty = ctx.player.y
-    } else if (chargeId < 0) {
+    } else if (chargeId === null) {
       chargeId = t.identifier
       inp.charging = true
     }
@@ -344,7 +349,7 @@ function onTouchStart(e: TouchEvent) {
 }
 
 function onTouchMove(e: TouchEvent) {
-  if (!ctx || steer.id < 0) return
+  if (!ctx || steer.id === null) return
   for (let i = 0; i < e.touches.length; i++) {
     const t = e.touches[i]!
     if (t.identifier !== steer.id) continue
@@ -371,12 +376,12 @@ function onTouchEnd(e: TouchEvent) {
   for (let i = 0; i < e.changedTouches.length; i++) {
     const t = e.changedTouches[i]!
     if (t.identifier === chargeId) {
-      chargeId = -1
+      chargeId = null
       ctx.player.input.charging = false
       continue
     }
     if (t.identifier === steer.id) {
-      steer.id = -1
+      steer.id = null
       ctx.player.input.fire = false
       const moved = Math.hypot(t.clientX - steer.startX, t.clientY - steer.startY)
       if (moved < 14 && performance.now() - steer.t < 400) {

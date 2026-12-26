@@ -698,7 +698,10 @@ let tapT = 0
 let lastTouchEnd = -Infinity
 
 function onTouchStart(e: TouchEvent) {
-  if (isInteractive(e.target) || touchId !== null) return
+  if (isInteractive(e.target)) return
+  // The first finger keeps the cannon while it is on the glass. One whose lift was never heard (the text under it went away,
+  // or the phone took it) does not.
+  if (touchId !== null && Array.from(e.touches).some(q => q.identifier === touchId)) return
   const t = e.changedTouches[0]
   if (!t) return
   touchId = t.identifier

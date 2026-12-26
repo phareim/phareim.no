@@ -405,6 +405,11 @@ function onTouchStart(e: TouchEvent): void {
     togglePause()
     return
   }
+  // A finger whose lift was never reported (a system gesture took it) must not hold the stick or a button.
+  const down = (id: number | null) => Array.from(e.touches).some(t => t.identifier === id)
+  if (!down(stickId)) { stickId = null; ui.stick = null }
+  if (!down(fireId)) { fireId = null; ui.fire = false }
+  if (!down(burnId)) { burnId = null; ui.burn = false }
   const l = renderer.layout
   for (const t of Array.from(e.changedTouches)) {
     const p = logical(t)

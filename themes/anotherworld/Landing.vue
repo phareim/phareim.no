@@ -360,7 +360,11 @@ function syncUi() {
   chapterText.value = `${c.roman} · ${c.title}`
   hintKey.value = w.hint
   hasGun.value = w.player.hasGun
-  inCut.value = game.mode === 'cut'
+  const cut = game.mode === 'cut'
+  // A cut takes the touch zones away from under the finger, and its lifting is never heard: let go here, or the figure
+  // walks on by itself afterwards.
+  if (cut && !inCut.value) for (const held of Object.values(touchPoints)) held.clear()
+  inCut.value = cut
   lightInk.value = w.dawn || (game.mode === 'cut' && game.cut?.id === 'ending')
 }
 

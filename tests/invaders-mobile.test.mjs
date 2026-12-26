@@ -43,7 +43,7 @@ function game(width = 375, height = 667, dpr = width < 600 ? 3 : 1) {
   return run
 }
 const touch = (id, x, y = 620) => `({identifier:${id},clientX:${x},clientY:${y}})`
-const event = t => `({target:null,changedTouches:[${t}],preventDefault(){}})`
+const event = (t, on = t) => `({target:null,changedTouches:[${t}],touches:[${on}],preventDefault(){}})`
 
 test('phone sprites are larger and leave room for the formation, bunkers and finger', () => {
   for (const width of [320, 375, 390, 430]) {
@@ -79,13 +79,16 @@ test('holding a still finger keeps firing, with only one bolt at a time', () => 
 
 test('finger movement is direct and a second finger cannot steal or release control', () => {
   const run = game()
-  run(`handleTouchStart(${event(touch(1, 80))}); handleTouchStart(${event(touch(2, 310))}); handleTouchEnd(${event(touch(2, 310))})`)
+  run(`handleTouchStart(${event(touch(1, 80))}); handleTouchStart(${event(touch(2, 310), [touch(1, 80), touch(2, 310)])}); handleTouchEnd(${event(touch(2, 310))})`)
   assert.equal(run('touchActive'), true)
   run(`handleTouchMove(${event(touch(1, 290))}); updateGame(.016, 1)`)
   assert.equal(run('cannonX'), 290)
   run(`handleTouchCancel(${event(touch(1, 290))}); shot = null; updateGame(.016, 1.016)`)
   assert.equal(run('touchActive'), false)
   assert.equal(run('shot'), null)
+  // A finger whose lift was never heard: the next one alone on the glass takes the cannon.
+  run(`handleTouchStart(${event(touch(3, 80))}); handleTouchStart(${event(touch(4, 290))}); updateGame(.016, 2)`)
+  assert.equal(run('cannonX'), 290)
 })
 
 test('idle swipe does not start a game, tap does, and blur clears held input', () => {
