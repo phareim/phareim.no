@@ -81,6 +81,10 @@ export const room: RoomDef = {
         talk: 'Evening, spuds. …They wave. Slowly.',
         use: 'Raw potato. I have limits. Not many. That\'s one.',
       },
+      useWith: {
+        manual: 'I read chapter nine to the potatoes. Three of them wilted.',
+        sardines: 'Potatoes and sealed sardines. Almost dinner. Still deeply tragic.',
+      },
     },
     {
       id: 'jam', name: 'Jam shelves', rect: [96, 12, 78, 88], at: [134, 118], face: 'up',
@@ -98,6 +102,8 @@ export const room: RoomDef = {
       },
       useWith: {
         jam: 'I put it back. …No. I take it out again. It\'s mine now. We\'ve bonded.',
+        sardines: 'Swap the sardines for jam? The shelves would know. They have standards.',
+        oil: 'Lubricate the jam shelves? That\'s how you get a lingonberry avalanche.',
       },
     },
     {
@@ -112,6 +118,10 @@ export const room: RoomDef = {
         },
         push: 'It\'s soft. I push, it squishes, I stop. Nobody wins.',
         talk: 'Thanks for catching me.',
+      },
+      useWith: {
+        sandwich: 'Breakfast in bed. On a damp cellar mattress. I\'m tempted.',
+        cat: 'She sniffs the mattress and turns up her nose. Strictly a fridge cat.',
       },
     },
     {
@@ -205,6 +215,13 @@ export const room: RoomDef = {
         talk: 'Evening, lads. …They\'re not big talkers. They\'re pickled.',
         use: 'I could eat a herring. I could. I won\'t. They know too much.',
       },
+      useWith: {
+        sardines: 'I show the herring the sardine tin. They look relieved they\'re not in a tin.',
+        sandwich: 'Ham and pickled herring. Even my stomach draws a line somewhere.',
+        cat: 'Mrs Whiskers peers into the barrel and gives me a look that could curdle brine.',
+        jam: 'Lingonberry pickled herring. My grandad would disown me.',
+        manual: 'I show the herring a diagram of a Volvo 240. They seem mildly impressed.',
+      },
     },
     {
       id: 'coalchute', name: 'Coal chute', rect: [332, 4, 44, 106], at: [352, 120], face: 'up',
@@ -216,6 +233,10 @@ export const room: RoomDef = {
         pickup: 'Wet coal crumbs. No thanks.',
         talk: 'HELLO, GARDEN. …The garden says drip.',
         push: 'It\'s bolted to the wall. Everything that isn\'t bolted down here has gone mouldy.',
+      },
+      useWith: {
+        matches: 'Drop our only match into a puddle? Even I know better.',
+        jam: 'Rainwater doesn\'t loosen lids. Heat does.',
       },
     },
     {

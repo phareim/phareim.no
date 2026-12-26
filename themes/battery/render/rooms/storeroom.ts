@@ -841,10 +841,21 @@ export const painter: RoomPainter = {
     oval(g, 244, 24, 3, 4, '#ffe0a0')
     dot(g, 244, 22 - (f > 0.9 ? 1 : 0), '#ffffff'); rect(g, 243, 23, 3, 3, '#ffd23f')
     rect(g, 241, 29, 7, 2, '#c4861c')
-    // The radio's dial.
+    // The radio's dial, plus tiny musical/static notes drifting off once the ear antenna is hooked up.
     const heard = !!s.flags[F.radioHeard]
     rect(g, RADIO.x + 14, RADIO.y + 20, 12, 2, heard ? '#ffc040' : '#b07020')
     dot(g, RADIO.x + 17 + Math.round(Math.sin(v.t * 0.6) * (heard ? 4 : 0)), RADIO.y + 20, '#ff3b5c')
+    if (heard) {
+      for (let i = 0; i < 2; i++) {
+        const p = (v.t * 0.38 + i * 0.5) % 1
+        const nx = RADIO.x + 16 + Math.round(Math.sin(v.t * 2.4 + i * 3) * 5)
+        const ny = RADIO.y + 4 - Math.round(p * 16)
+        if (p < 0.85) {
+          dot(g, nx, ny, '#ffd23f')
+          dot(g, nx + 1, ny - 1, '#fff1b0')
+        }
+      }
+    }
     // Lightning in the round window, and a shaft of storm light with dust in it.
     if (v.flash > 0.12) {
       const { cx, cy, r } = ROUND

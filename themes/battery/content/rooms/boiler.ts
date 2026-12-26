@@ -168,6 +168,7 @@ function* pushBones(c: Ctx): Script {
   yield c.say('Just a friendly nudge.')
   yield c.sfx('bones-collapse')
   yield c.shake(0.25, 1)
+  c.set(F.bonesToppled)
   yield c.pose('pile', undefined, 'bones')
   yield c.wait(0.8)
   yield c.sayAs('bones', 'Sir.')
@@ -305,6 +306,15 @@ export const room: RoomDef = {
         sandwich: 'A toasted sandwich. Tempting. But I\'d have to put my hand in there, and I need that hand for eating.',
         labkey: 'It\'s an iron key, not a poker.',
         cat: 'Absolutely not.',
+        sardines: c => c.is(F.furnaceLit)
+          ? 'Heat a sealed tin in a roaring furnace? That\'s how you redecorate a cellar in fish.'
+          : 'Cold furnace, sealed tin. Two stubborn lumps of metal.',
+        letters: 'Burn Torvald\'s love letters? Hedvig would haunt me to the buffet and back.',
+        oil: c => c.is(F.furnaceLit)
+          ? 'Olive oil on a roaring furnace. Smells like a panicked restaurant.'
+          : 'Oil won\'t light damp coal. It needs dry paper and a spark.',
+        gloves: 'Melting Kjell\'s rubber gloves would be a betrayal I couldn\'t eat my way out of.',
+        clockkey: 'Melt the foyer clock key? Kjell would actually faint.',
       },
       anyItem: c => c.is(F.furnaceLit) ? 'I\'m not burning that. It hasn\'t done anything.' : 'That won\'t burn. Or it would, but not with damp coal on top.',
     },
@@ -406,6 +416,12 @@ export const room: RoomDef = {
           yield c.sayAs('cat', 'Mrrp.')
           yield c.sayAs('bones', 'She prefers to be carried by guests, sir. It is a test. You are passing.')
         },
+        sardines: function* (c) { yield c.sayAs('bones', 'Sardines, sir? I have no stomach, and even I know that tin is sealed by dark magic.') },
+        monocle: function* (c) { yield c.sayAs('bones', 'Madam\'s spare! Keep it safe, sir. I lack the eyebrows to retain a monocle.') },
+        letters: function* (c) { yield c.sayAs('bones', 'Aunt Hedvig\'s letters, sir. A butler never reads the mail. Except the postcards.') },
+        oil: function* (c) { yield c.sayAs('bones', 'For my joints, sir? Most thoughtful, though I prefer warmth to olive oil.') },
+        gloves: function* (c) { yield c.sayAs('bones', 'Yellow rubber gloves, sir? Are we expecting a thunderstorm indoors? Again?') },
+        clockkey: function* (c) { yield c.sayAs('bones', 'The foyer clock key! Madam has been waiting for that for thirty-nine years, sir.') },
       },
       anyItem: function* (c) { yield c.sayAs('bones', 'Most kind, sir, but I couldn\'t possibly.') },
     },
@@ -432,6 +448,9 @@ export const room: RoomDef = {
           if (once(c, 'lab')) yield c.solve('lab')
           yield c.say('I\'ll leave the key in the lock. Keys are happiest in locks.')
         },
+        clockkey: 'Wrong bolt. That\'s for time, not lightning.',
+        oil: 'It\'s locked, not rusty. Olive oil won\'t talk it round.',
+        sardines: 'Not even a sardine tin can bribe an iron lab door.',
       },
       anyItem: 'That doesn\'t fit a lightning-shaped keyhole. Not much does.',
       exit: {
@@ -448,10 +467,37 @@ export const room: RoomDef = {
     {
       id: 'mousehole', name: 'Mouse hole', rect: [384, 96, 12, 12], at: [380, 120], face: 'right',
       verbs: {
-        look: 'A mouse hole with a tiny doormat and a tiny doorbell. I\'m not ringing it. It\'s late.',
-        use: 'I ring the tiny doorbell. …Nobody. They\'re out. Or they\'re pretending.',
-        talk: 'Evening. …Nothing. Probably upstairs, at the party we weren\'t at.',
+        look: c => c.is(F.mouseMet)
+          ? 'A mouse hole with a tiny doormat, a tiny doorbell, and two very awake eyes peering out.'
+          : 'A mouse hole with a tiny doormat and a tiny doorbell. I\'m not ringing it. It\'s late.',
+        use: function* (c) {
+          yield c.sfx('bell')
+          const n = c.bump('boiler.mouseRings')
+          if (n === 1) { yield c.say('I ring the tiny doorbell. …Nobody. They\'re out. Or they\'re pretending.'); return }
+          if (n === 2) { yield c.say('Ding. Still nobody. Though I thought I heard tiny slippers.'); return }
+          if (n === 3) {
+            c.set(F.mouseMet)
+            yield c.sfx('squeak')
+            yield c.sayAs('narrator', 'Squeak! ("It\'s 11:59! And we\'re out of carrots too!")')
+            yield c.say('Fair enough. Goodnight, lads.')
+            return
+          }
+          yield c.sfx('squeak')
+          yield c.say('A tiny curtain snaps shut inside. I\'ve pushed my luck.')
+        },
+        talk: c => c.is(F.mouseMet)
+          ? 'Sorry for waking you. …Two tiny eyes blink slowly at me.'
+          : 'Evening. …Nothing. Probably upstairs, at the party we weren\'t at.',
         open: 'It\'s their house. I\'m not barging in.',
+      },
+      useWith: {
+        sandwich: 'A crumb for the neighbours? No—it\'s an emergency sandwich. They\'ll understand.',
+        cat: function* (c) {
+          yield c.say('Mrs Whiskers peers into the mouse hole, sighs professionally, and looks away.')
+          yield c.say('Too busy being a physicist, apparently.')
+        },
+        jam: 'Tiny mice can\'t lift a 1987 lid either.',
+        sardines: 'Leaving unopenable fish on a mouse\'s welcome mat is just rude.',
       },
       anyItem: 'I\'m not posting anything through a mouse\'s front door.',
     },

@@ -16,26 +16,44 @@ Story, cast, rooms, the full puzzle chart and the interface:
 
 **Playing.** The SCUMM panel under the scene: a sentence line, nine verbs,
 the inventory and the three heroes' faces. Click a verb, then a thing (or
-an item, then a thing: "Use oil with rusty socket"). A click with no verb
-walks; a right-click (on touch: hold) does the thing's default verb. Click a
-face to switch hero; GIVE an item to a face to send it by dumbwaiter; TALK
-TO a face for a hint. Keys: G P U O L S C T Y for the verbs, 1 2 3 switch,
-`.` skips a line, Space or P pauses, an Escape tap pauses and a 3 s hold
-saves and quits to the title. A phone held upright zooms in (since
-2026-09-26): the view is about 160 pixels wide, so the scene fills the
-screen's width at a bigger scale and the camera scrolls more, over a thumb
-panel anchored to the bottom and under the room's name. The dollhouse
-cross-section that used to fill the top is parked in `render/header.ts`.
+an item, then a thing: "Use oil with rusty socket"; using an item directly
+on an NPC also falls back cleanly to giving it). Inventory items can also
+be combined with each other for custom gags. A click with no verb walks
+(with a subtle floor ripple); a right-click (on touch: hold, with a visual
+charge ring) does the thing's default verb. Click a face to switch hero;
+GIVE an item to a face to send it by dumbwaiter; TALK TO a face (or press
+`H` / tap `?`) for a 3-tier diegetic hint (nudge, focused clue, then plain
+plan). When you go a while without progress, the most helpful friend's
+portrait softly pulses a tiny speech bubble. Hold or tap `Tab` (or tap `◎`)
+for optional Hotspot Peek brackets and labels; touch taps also add 5 px of
+hit-target forgiveness on tiny pickups. Keys: G P U O L S C T Y for the
+verbs, 1 2 3 switch, `Tab` hotspot peek, `H` hint, `.` skips a line, Space
+or P pauses, an Escape tap pauses and a 3 s hold saves and quits to the
+title. A phone held upright zooms in: the view is about 160 pixels wide, so
+the scene fills the screen's width at a bigger scale and the camera scrolls
+more, over a thumb panel anchored to the bottom and under the room's name.
+The dollhouse cross-section that used to fill the top is parked in
+`render/header.ts`.
+
+**Secret gags.** Eight optional bonus deeds (`content/deeds.ts`: Radio
+Ears, Guest of Honour, Chalk Chef, Rattle and Roll, No Carrots Here, The
+1926 Foxtrot, Unopenable Tour, Ghost Certified) unlock brief HUD toasts,
+custom callbacks in the finale and credits, and a bunny-suit rank on the
+ending card — never required to finish, keeping `SOLVE_COUNT` at 22.
 
 **Code.** `themes/battery/`: `engine/` is pure TypeScript (the sentence,
 scripts as generators yielding commands, walking with A*, the layouts,
-saves); `content/` is the game (heroes, items, shared flags, one file per
-room, the story, hints, the list of sound names); `render/` paints on the
-site's pixel stage (`themes/base/pixel/stage.ts`) — one painter per room,
-one per NPC, the hero rig, item icons, the panel; `audio.ts` synthesises
-the score (one theme, an arrangement per floor that crossfades on the bar
-when you switch hero), the storm, every sound effect and the speech blips.
-`Landing.vue` loads `Game.vue` as its own client-only chunk.
+saves, hotspot peek, deed toasts); `content/` is the game (heroes, items
+and item combinations, shared flags, secret deeds, one file per room, the
+story, 3-tier hints, the list of sound names); `render/` paints on the
+site's pixel stage (`themes/base/pixel/stage.ts`) — one painter per room
+(with ambient dust motes, glints, hearth sparks, ghost-tea steam, mouse
+eyes, greenhouse spores, and live electrical pulses), one per NPC, the hero
+rig, item icons, the panel and HUD overlays; `audio.ts` synthesises the
+score (one theme, an arrangement per floor that crossfades on the bar when
+you switch hero), the storm plus per-room ambience (fireplace crackle,
+B-flat fridge hum, lab mains & bubbles), every sound effect and the speech
+blips. `Landing.vue` loads `Game.vue` as its own client-only chunk.
 
 **Saves.** localStorage `phareim.battery` after every finished action, and
 the player's profile slot (`/api/save`, game `battery`, at most every 20 s
@@ -46,7 +64,9 @@ and records the best time.
 **Checks.** `npm run test:battery` (in CI): the engine with a made-up house
 (walking round furniture, sentences, doors, choices, the dumbwaiter,
 layouts, saves); each floor's puzzles; the story (intro, every failed
-midnight, the finale, hints); the audio against a fake Web Audio; and a
+midnight, the finale, 3-tier hints); upgrades (item combinations, natural
+NPC USE fallback, all 8 secret gags and ending callbacks, hotspot peek,
+touch slop, glyph/wrap sweep); the audio against a fake Web Audio; and a
 walkthrough that plays the whole game from a new game to the credits.
 `scripts/battery-lab/shot.mjs` screenshots any room in any state in one
 headless Chromium (run it under `flock /tmp/claude-1000/chrome.lock`).

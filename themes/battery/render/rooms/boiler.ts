@@ -568,8 +568,17 @@ export const painter: RoomPainter = {
       if (k) { box(g, 199, 11, 3, 7, '#6a6488', '#9a94b8', IRON.lo) }
     } else {
       drip(g, 198, 34, FLOOR_Y + 6, t, 2.2, 0, '#8a9ad8', '#b0c0f0')
-      // Frost on the pipes.
+      // Frost on the pipes, and cold breath-puffs near Mr Bones.
       for (const [x, y] of [[40, 12], [120, 19], [216, 30], [260, 12], [300, 11], [388, 30]] as const) { P(g, x, y, '#dfe6ff'); P(g, x + 2, y + 1, '#b0c0f0') }
+      const br = (t * 0.45) % 1
+      if (br < 0.45) P(g, 276 - Math.round(br * 12), 77 - Math.round(br * 5), '#cfe0ff')
+    }
+    // Mouse-hole eyes: shy occasional peek before meeting them, wide-awake blinking once met.
+    const met = !!s.flags[F.mouseMet]
+    const peek = met ? (Math.floor(t * 0.9) % 5 !== 0) : (t % 9 > 7.4 && t % 9 < 8.8)
+    if (peek) {
+      P(g, 389, FLOOR_Y - 2, met ? '#fff1b0' : '#ffd23f')
+      P(g, 392, FLOOR_Y - 2, met ? '#fff1b0' : '#ffd23f')
     }
   },
 
@@ -606,6 +615,12 @@ export const painter: RoomPainter = {
   glow(g, s, v) {
     const cf = Math.floor(v.t * 8) % 3
     if (!hidden(s, 'boiler', 318, 80, 4, 6, 92)) P(g, 320, 82 - (cf === 1 ? 1 : 0), '#fff4b0')
+    // Coal-dust motes floating gently in the caged wall lamp's glow.
+    for (let i = 0; i < 5; i++) {
+      const mx = 304 + hash(i * 13 + 2) * 30 + Math.sin(v.t * 0.7 + i) * 2
+      const my = 46 + ((hash(i * 7 + 5) * 32 + v.t * (1.2 + hash(i))) % 32)
+      if (hash(i + Math.floor(v.t * 2)) < 0.7) P(g, mx, my, '#ffe8b8')
+    }
     if (!lit(s)) return
     const t = v.t
     const f = flick(t)

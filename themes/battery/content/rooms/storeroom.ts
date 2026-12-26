@@ -11,6 +11,7 @@
  */
 import type { Ctx, RoomDef, Script } from '../../types'
 import { F } from '../flags'
+import { recordEmfScan } from '../deeds'
 
 /** Where things are, shared with the painter (render/rooms/storeroom.ts). */
 export const STOREROOM = {
@@ -120,9 +121,10 @@ function* radio(c: Ctx): Script {
   yield c.say('At the stroke of midnight. If midnight ever comes. Episode twelve is writing itself.')
 }
 
-const emfBeep = (line: string) => function* (c: Ctx): Script {
+const emfBeep = (key: string, line: string) => function* (c: Ctx): Script {
   yield c.sfx('emf')
   yield c.say(line)
+  yield* recordEmfScan(c, key)
 }
 
 export const room: RoomDef = {
@@ -167,7 +169,7 @@ export const room: RoomDef = {
         pickup: 'It\'s part of the house. The house would notice.',
       },
       useWith: {
-        emf: emfBeep('Beeeep. Voices in the walls! No, wait. That\'s Dag. Humming about ham.'),
+        emf: emfBeep('storeroom.dw', 'Beeeep. Voices in the walls! No, wait. That\'s Dag. Humming about ham.'),
       },
       anyItem: 'To send it, I give it to Kjell or Dag.',
     },
@@ -212,7 +214,11 @@ export const room: RoomDef = {
         push: 'I straighten it. It swings back crooked. The house likes it crooked.',
         pull: 'I straighten it. It swings back crooked. The house likes it crooked.',
       },
-      useWith: { emf: emfBeep('Beep. The beard is giving off a reading. A strong, manly reading.') },
+      useWith: {
+        emf: emfBeep('storeroom.portrait', 'Beep. The beard is giving off a reading. A strong, manly reading.'),
+        monocle: 'Torvald looks great in a monocle, honestly. Sigurd approves.',
+        letters: 'I wave the letters at Torvald. He keeps smiling heroically from the frame.',
+      },
     },
     {
       id: 'lamp',
@@ -254,7 +260,7 @@ export const room: RoomDef = {
         pull: 'It\'s full of something. Heavy. Emotional baggage, probably.',
       },
       useWith: {
-        emf: emfBeep('Beep. Beep. The needle points at the letters. Love is electromagnetic. I KNEW it.'),
+        emf: emfBeep('storeroom.trunk', 'Beep. Beep. The needle points at the letters. Love is electromagnetic. I KNEW it.'),
       },
     },
     {
@@ -287,7 +293,7 @@ export const room: RoomDef = {
         push: 'It\'s round. Round windows don\'t open. It\'s the rules.',
         talk: 'Storm, if you can hear me: episode twelve. You\'d be the star.',
       },
-      useWith: { emf: emfBeep('BEEEEP. The storm! The storm is full of electricity! This meter is a genius.') },
+      useWith: { emf: emfBeep('storeroom.window', 'BEEEEP. The storm! The storm is full of electricity! This meter is a genius.') },
     },
     {
       id: 'hatch',
@@ -306,7 +312,7 @@ export const room: RoomDef = {
           yield c.say('Nothing. Just the house breathing. It\'s the wind. It\'s the wind breathing.')
         },
       },
-      useWith: { emf: emfBeep('Beep! There\'s energy under this hatch. Or Kjell. Kjell is a kind of energy.') },
+      useWith: { emf: emfBeep('storeroom.hatch', 'Beep! There\'s energy under this hatch. Or Kjell. Kjell is a kind of energy.') },
     },
     {
       id: 'horse',
@@ -326,7 +332,12 @@ export const room: RoomDef = {
         },
         pickup: 'He\'s bigger than he looks. And he looks big.',
       },
-      useWith: { emf: emfBeep('Beep. …It rocked when it beeped. That is NOT nothing.') },
+      useWith: {
+        emf: emfBeep('storeroom.horse', 'Beep. …It rocked when it beeped. That is NOT nothing.'),
+        sandwich: 'Horses don\'t eat ham. Especially wooden haunted ones.',
+        jam: 'No jam for the rocking horse. He\'s on a strict diet of thunder.',
+        oil: 'If I oil the rockers, he\'ll stop creaking spookily. Bad for the podcast.',
+      },
     },
     {
       id: 'costumes',
@@ -357,7 +368,12 @@ export const room: RoomDef = {
           ? 'I have a costume. It\'s working for me. Mostly the tail.'
           : 'It\'s closed.',
       },
-      useWith: { emf: emfBeep('Beep. The gorilla costume is… no. No, it\'s the zip.') },
+      useWith: {
+        emf: emfBeep('storeroom.costumes', 'Beep. The gorilla costume is… no. No, it\'s the zip.'),
+        cat: 'Mrs Whiskers refuses to wear the Viking helmet. Cowardice, honestly.',
+        monocle: 'A monocle in the costume trunk? No, that\'s real brass, not a prop.',
+        sardines: 'Not a costume. Although "man haunted by sealed tin" is a vibe.',
+      },
     },
     {
       id: 'mannequin',
@@ -373,8 +389,20 @@ export const room: RoomDef = {
         push: 'I\'m not pushing a guest. That\'s bad podcast manners.',
         pull: 'She wobbles and gives me a look. Well. She would, if she had a face.',
       },
-      useWith: { emf: emfBeep('BEEP! …No. That\'s the hat pin. A very magnetic hat pin.') },
-      giveWith: { letters: 'She doesn\'t read. She\'s a mannequin. Also they\'re private.' },
+      useWith: {
+        emf: emfBeep('storeroom.mannequin', 'BEEP! …No. That\'s the hat pin. A very magnetic hat pin.'),
+        monocle: 'I perch the monocle on Margit\'s nose. Instant gravitas. Then it falls off.',
+        jam: 'Margit doesn\'t eat. She\'s strictly here for the podcast exposure.',
+        sardines: '"Any thoughts on 1987 seafood, Margit?" Silence. Riveting radio.',
+        oil: 'Margit\'s joints aren\'t squeaky. She\'s a mannequin, not a tin man.',
+        cat: 'Mrs Whiskers sniffs the old lab coat on Margit and narrows her eyes.',
+      },
+      giveWith: {
+        letters: 'She doesn\'t read. She\'s a mannequin. Also they\'re private.',
+        monocle: 'Margit declines the monocle. Too modest.',
+        jam: 'Margit doesn\'t eat. She\'s strictly here for the podcast exposure.',
+        sardines: '"Any thoughts on 1987 seafood, Margit?" Silence. Riveting radio.',
+      },
     },
     {
       id: 'radio',
@@ -394,7 +422,12 @@ export const room: RoomDef = {
         talk: 'Hello, radio. Any news? …It needs an antenna, not a chat.',
         pickup: 'It weighs as much as Dag. Not in a mean way.',
       },
-      useWith: { emf: emfBeep('BEEEEEP. Well, yes. It\'s a radio. That was on me.') },
+      useWith: {
+        emf: emfBeep('storeroom.radio', 'BEEEEEP. Well, yes. It\'s a radio. That was on me.'),
+        oil: 'Grease the valves? That\'s a different kind of static.',
+        monocle: 'Not an antenna. A very classy paperweight, though.',
+        sardines: 'I tap the tin on the radio. Still 1987. Still shut.',
+      },
     },
     {
       id: 'heavy-trunk',
@@ -431,7 +464,11 @@ export const room: RoomDef = {
         pickup: 'I\'m small but I\'m weak. I mean: it\'s very heavy.',
         talk: 'Could you move? …Trunks never move when you ask.',
       },
-      useWith: { emf: emfBeep('Nothing. The trunk is spiritually empty.') },
+      useWith: {
+        emf: emfBeep('storeroom.heavy', 'Nothing. The trunk is spiritually empty.'),
+        oil: 'The castors are fine! It\'s the wall behind it that won\'t move.',
+        jam: 'Bribe a trunk with jam? It\'s not Dag.',
+      },
     },
     {
       id: 'heavy-trunk-moved',

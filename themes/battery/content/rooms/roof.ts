@@ -9,6 +9,7 @@
  */
 import type { Ctx, RoomDef, Script } from '../../types'
 import { F } from '../flags'
+import { recordEmfScan } from '../deeds'
 // The séance lives with Aunt Hedvig in the parlour; the chimney only carries the voices.
 import { seance } from './parlour'
 
@@ -84,7 +85,7 @@ export const room: RoomDef = {
           : 'Black clouds rolling in off the sea, lit from inside. It\'s building up to something.',
         talk: 'Storm! Do your worst! …Not literally. Medium worst.',
       },
-      useWith: { emf: c => emf(c, 'BEEEEEEEP. The needle is hitting the end. The storm is ALL ghosts. Or electricity.') },
+      useWith: { emf: c => emf(c, 'roof.sky', 'BEEEEEEEP. The needle is hitting the end. The storm is ALL ghosts. Or electricity.') },
     },
     {
       id: 'town',
@@ -123,7 +124,11 @@ export const room: RoomDef = {
         pickup: 'It\'s a chimney. Even Dag couldn\'t.',
       },
       useWith: {
-        emf: c => emf(c, 'BEEP BEEP BEEP. Something in the chimney! Something below the chimney! A presence!'),
+        emf: c => emf(c, 'roof.chimney', 'BEEP BEEP BEEP. Something in the chimney! Something below the chimney! A presence!'),
+        jam: 'Drop jam down Hedvig\'s chimney? Instant ghost jam. Let\'s not.',
+        letters: 'Better to read them myself and shout like a proper spirit of the living.',
+        sardines: 'Drop a sealed tin onto a séance? Aunt Hedvig would never let us leave.',
+        monocle: 'Never drop a priceless monocle down a chimney.',
       },
     },
     {
@@ -143,7 +148,12 @@ export const room: RoomDef = {
         push: 'It\'s lying down already. It\'s the only relaxed thing on this roof.',
         talk: 'Rise, rod. RISE. …It\'s not a talker.',
       },
-      useWith: { oil: c => oilSocket(c), emf: c => emf(c, 'Beep. It\'s copper. It\'s ready. It\'s waiting for its moment.') },
+      useWith: {
+        oil: c => oilSocket(c),
+        emf: c => emf(c, 'roof.rod', 'Beep. It\'s copper. It\'s ready. It\'s waiting for its moment.'),
+        sardines: 'Sardine oil? I\'d have to open the tin first. And that\'s scientifically impossible.',
+        jam: 'A sticky lightning rod attracts bees, not volts.',
+      },
     },
     {
       id: 'rod-up',
@@ -159,7 +169,7 @@ export const room: RoomDef = {
         use: 'I give it a pat. It hums a little. That\'s either the storm or my imagination. Probably both.',
         talk: 'You\'re doing great. Just stand there. That\'s the whole job.',
       },
-      useWith: { emf: c => emf(c, 'BEEEP! It\'s full of static. My ears would stand up, if they still could.') },
+      useWith: { emf: c => emf(c, 'roof.rodup', 'BEEEP! It\'s full of static. My ears would stand up, if they still could.') },
     },
     {
       id: 'socket',
@@ -176,7 +186,11 @@ export const room: RoomDef = {
         pull: c => raiseRod(c),
         open: 'It\'s a socket, not a jar. Although, after Dag\'s jam, who knows.',
       },
-      useWith: { oil: c => oilSocket(c) },
+      useWith: {
+        oil: c => oilSocket(c),
+        sardines: 'Still can\'t open the tin to get sardine oil. Need actual oil.',
+        jam: 'Lingonberry jam is a terrible lubricant. Great on waffles, bad on rust.',
+      },
     },
     {
       id: 'cable',
@@ -190,7 +204,7 @@ export const room: RoomDef = {
         use: 'I\'m not touching a lightning cable in a thunderstorm. I\'m credulous, not stupid.',
         pickup: 'I\'m not touching a lightning cable in a thunderstorm. I\'m credulous, not stupid.',
       },
-      useWith: { emf: c => emf(c, 'Beep. There\'s charge on it already. It WANTS to be struck.') },
+      useWith: { emf: c => emf(c, 'roof.cable', 'Beep. There\'s charge on it already. It WANTS to be struck.') },
     },
     {
       id: 'vane',
@@ -205,7 +219,10 @@ export const room: RoomDef = {
         use: c => spinVane(c),
         pickup: 'It\'s up on the ridge. I\'m not climbing the ridge. The walkway is where I live now.',
       },
-      useWith: { emf: c => emf(c, 'Beep. A haunted rooster? No: a rooster in a storm, on a metal pole. Same energy.') },
+      useWith: {
+        emf: c => emf(c, 'roof.vane', 'Beep. A haunted rooster? No: a rooster in a storm, on a metal pole. Same energy.'),
+        oil: 'Too far up the ridge to oil. And he likes pointing north out of spite.',
+      },
     },
     {
       id: 'deckchair',
@@ -223,7 +240,10 @@ export const room: RoomDef = {
         open: 'It\'s as open as a deckchair gets. Any more open and it\'s a plank.',
         close: 'I fold it. It unfolds itself with a wet slap. Fine. You stay.',
       },
-      useWith: { emf: c => emf(c, 'Beep… beep… A faint reading on the thermos. Old tea has a lot of feelings.') },
+      useWith: {
+        emf: c => emf(c, 'roof.chair', 'Beep… beep… A faint reading on the thermos. Old tea has a lot of feelings.'),
+        jam: 'Storm-watching with lingonberry jam and rainwater tea. Living the Voltvik dream.',
+      },
     },
     {
       id: 'slates',
@@ -262,7 +282,7 @@ export const room: RoomDef = {
         },
         use: 'She\'s forty metres down. I\'d get there fast, but only once.',
       },
-      useWith: { emf: c => emf(c, 'Nothing. Brunhilde\'s battery is so dead it doesn\'t even register.') },
+      useWith: { emf: c => emf(c, 'roof.car', 'Nothing. Brunhilde\'s battery is so dead it doesn\'t even register.') },
     },
   ],
 }
@@ -272,7 +292,8 @@ function* spinVane(c: Ctx): Script {
   yield c.say('I can just reach its tail with the window pole. It creaks round and points at me. Rude.')
 }
 
-function* emf(c: Ctx, line: string): Script {
+function* emf(c: Ctx, key: string, line: string): Script {
   yield c.sfx('emf')
   yield c.say(line)
+  yield* recordEmfScan(c, key)
 }

@@ -60,6 +60,10 @@ const clock: HotspotDef = {
     poker: 'Poke a clock? I\'ve seen what happens to people who poke antiques on TV.',
     umbrella: 'I hook the pendulum with the duck and give it a swing. It swings once, gives the duck a look, and stops.',
     manual: 'The manual has a chapter on Brunhilde\'s clock. It\'s broken too. Everything I own stops at some point.',
+    oil: 'The clock isn\'t rusty, it\'s stubborn. It wants its own winding key.',
+    sardines: 'You cannot bribe time with tinned fish. Believe me, I wish you could.',
+    monocle: 'I hold the monocle over the dial. Yep. Still 11:59, just slightly fancier.',
+    gloves: 'I\'m not wearing rubber gloves to wind a wooden clock. Even I have dignity.',
   },
 }
 
@@ -89,6 +93,16 @@ const portrait: HotspotDef = {
     push: 'I straighten it. It tilts back. The house likes it crooked.',
     pull: 'I straighten it. It tilts back. The house likes it crooked.',
     use: 'I straighten it. It tilts back. The house likes it crooked.',
+  },
+  useWith: {
+    monocle: 'I hold the monocle up beside the painting. Exact match. Even the chain. Wait a second…',
+    cat: function* (c) {
+      yield c.say('I hold Mrs Whiskers up to the portrait. She glares at her own nose.')
+      yield c.sayAs('cat', 'Mrrp.')
+      yield c.say('Nobody says anything. Especially not me.')
+    },
+    sardines: 'Professor Voltvik does not look like a woman who settles for sealed sardines.',
+    letters: 'Wrong Voltvik. Those are Aunt Hedvig\'s.',
   },
 }
 
@@ -126,6 +140,16 @@ const armour: HotspotDef = {
     pull: 'It rocks, and the poleaxe comes a bit too close to my ear. My bent ear. I leave it.',
     use: 'I\'m not wearing it. I\'m already wearing one ridiculous suit tonight.',
     close: 'The visor is shut. It sulks behind it.',
+  },
+  useWith: {
+    umbrella: 'I tuck the umbrella under his iron arm. Now he looks like a knight going to the shops.',
+    poker: 'A medieval knight holding a fireplace poker. Very domestic.',
+    sardines: function* (c) {
+      yield c.sfx('drop')
+      yield c.say('I post the sardines through the visor. Clang, clang, clang. They clatter right out of his boot.')
+    },
+    monocle: 'Sir Monocle. Very dignified. Still completely empty.',
+    manual: 'I wedge the manual into his gauntlet. He drops it. Zero respect for Swedish engineering.',
   },
   anyItem: 'It has no hands to hold it. Well. It has hands. It has no people in the hands.',
 }
@@ -201,6 +225,8 @@ const phone: HotspotDef = {
   useWith: {
     keys: 'You can\'t dial with car keys. I tried. Twice.',
     manual: 'The manual lists a helpline. It closed in 1993.',
+    sardines: 'Nobody wants to buy unopenable sardines over the phone. Not even in 1987.',
+    clockkey: 'Wrong kind of dial.',
   },
 }
 
@@ -346,6 +372,11 @@ const trapdoor: HotspotDef = {
     },
     pickup: 'It\'s a tile. It\'s a very sneaky tile.',
   },
+  useWith: {
+    umbrella: 'I prod the loose tile with the duck. It refuses to bite. It prefers Dag.',
+    poker: 'I tap the tile with the poker. Solid as granite now. It only opens for comedy.',
+    sandwich: 'Drop Dag\'s sandwich down the trapdoor? It wouldn\'t fit through the cracks. And he\'d cry.',
+  },
 }
 
 const radiator: HotspotDef = {
@@ -361,6 +392,13 @@ const radiator: HotspotDef = {
     use: c => c.is(F.furnaceLit) ? 'I warm my paws. It\'s been a long, wet night for paws.' : 'I turn the valve. Nothing. The heat has to come from somewhere first.',
     talk: c => c.is(F.furnaceLit) ? 'It hisses at me. The friendly sort of hiss.' : 'Cold, and silent. We have that in common tonight.',
     pickup: 'It\'s bolted to the floor, and the floor is bolted to the dread.',
+  },
+  useWith: {
+    jam: c => c.is(F.furnaceLit)
+      ? 'Warm, yes, but not furnace-hot. Dag has the proper fire downstairs.'
+      : 'A cold radiator and a cold lid. A staring contest nobody wins.',
+    gloves: c => c.is(F.furnaceLit) ? 'I dry the gloves a bit on the radiator. Still squeaky.' : 'It\'s freezing. They\'d freeze again.',
+    sardines: c => c.is(F.furnaceLit) ? 'Hot sealed sardines. Still sealed, just angrier.' : 'Cold metal on cold metal.',
   },
 }
 

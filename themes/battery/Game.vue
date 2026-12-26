@@ -31,16 +31,20 @@
       <p v-if="best" class="nb-dim">BEST ESCAPE {{ formatTime(best) }}</p>
     </div>
 
-    <button v-if="phase === 'playing'" type="button" class="px-btn nb-menu-btn" aria-label="Menu" @click="pauseGame">❚❚</button>
+    <div v-if="phase === 'playing'" class="nb-hud-tools">
+      <button type="button" class="px-btn nb-tool-btn" aria-label="Menu" @click="pauseGame">❚❚</button>
+      <button type="button" class="px-btn nb-tool-btn" :class="{ 'nb-tool-btn--on': peekActive }" aria-label="Show hotspots" title="Show hotspots (Tab)" @click="flashHotspots">◎</button>
+      <button type="button" class="px-btn nb-tool-btn" :class="{ 'nb-tool-btn--hint': hintReady }" aria-label="Ask a friend for a hint" title="Ask a friend for a hint (H)" @click="triggerHint">?</button>
+    </div>
 
     <div v-if="phase === 'paused'" class="nb-menu" role="dialog" aria-label="Paused">
       <div class="px-box nb-box">
         <p class="nb-head">PAUSED</p>
-        <p class="nb-dim">{{ formatTime(playTime) }} · {{ solved }}/{{ SOLVE_COUNT }} PUZZLES</p>
+        <p class="nb-dim">{{ formatTime(playTime) }} · {{ solved }}/{{ SOLVE_COUNT }} PUZZLES · {{ deedsFound }}/{{ DEED_COUNT }} GAGS</p>
         <button type="button" class="px-btn nb-btn nb-btn--main" @click="resumeGame">RESUME{{ hint(' — SPACE', '') }}</button>
         <button type="button" class="px-btn nb-btn" @click="toggleMute">{{ muted ? '♪ SOUND OFF' : '♪ SOUND ON' }}</button>
         <button type="button" class="px-btn nb-btn" @click="quitToTitle">SAVE AND QUIT</button>
-        <p class="nb-keys">{{ hint('CLICK TO WALK · RIGHT-CLICK: DEFAULT VERB · G P U O L S C T Y: VERBS · 1 2 3: SWITCH · . SKIPS A LINE', 'TAP A VERB, THEN A THING · HOLD A THING: DEFAULT VERB · TAP A FACE TO SWITCH') }}</p>
+        <p class="nb-keys">{{ hint('CLICK: WALK · RIGHT-CLICK: DEFAULT VERB · G P U O L S C T Y: VERBS · 1 2 3: SWITCH · TAB: HOTSPOTS · H: HINT · . SKIP', 'TAP A VERB, THEN A THING · HOLD: DEFAULT VERB · ◎ HOTSPOTS · ? HINT · TAP A FACE TO SWITCH') }}</p>
       </div>
     </div>
 
@@ -49,6 +53,10 @@
         <p class="nb-head">THE END</p>
         <p class="nb-dim">BRUNHILDE STARTED. EVERYONE WENT HOME. MOSTLY.</p>
         <p class="nb-dim">{{ formatTime(endTime) }}<template v-if="newBest"> · NEW BEST!</template></p>
+        <p class="nb-rank">{{ endRank }} · {{ endDeeds.length }}/{{ DEED_COUNT }} SECRET GAGS</p>
+        <div v-if="endDeeds.length" class="nb-deeds">
+          <span v-for="d in endDeeds" :key="d.id" class="nb-deed">★ {{ d.title.toUpperCase() }}</span>
+        </div>
         <button type="button" class="px-btn nb-btn nb-btn--main" @click="toTitle">TO THE TITLE</button>
       </div>
     </div>
@@ -64,6 +72,7 @@ import { useGameSave } from '~/composables/useGameSave'
 import { createPixelStage, type PixelStage } from '../base/pixel/stage'
 import { Game, parseState, stageMin } from './engine/index'
 import { CONTENT } from './content/index'
+import { DEED_COUNT, deedCount, earnedDeeds, endingRank, type DeedDef } from './content/deeds'
 import { createRenderer } from './render/index'
 import { drawTitle } from './render/title'
 import { createBatteryAudio, type BatteryAudio } from './audio'
@@ -94,8 +103,13 @@ const saved = ref<BatterySave | null>(null)
 const best = ref<number | null>(null)
 const playTime = ref(0)
 const solved = ref(0)
+const deedsFound = ref(0)
 const endTime = ref(0)
 const newBest = ref(false)
+const endDeeds = ref<DeedDef[]>([])
+const endRank = ref('')
+const peekActive = ref(false)
+const hintReady = ref(false)
 
 const savedLine = computed(() => {
   const s = saved.value
@@ -114,7 +128,8 @@ let titleT = 0
 let resizeObserver: ResizeObserver | null = null
 let lastProfilePush = 0
 let pendingProfile = false
-let press: { id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> | null; long: boolean } | null = null
+let tabDownAt = 0
+let press: { id: number; x: number; y: number; cx: number; cy: number; at: number; timer: ReturnType<typeof setTimeout> | null; long: boolean } | null = null
 
 // ---- canvas coordinates ----
 
@@ -132,7 +147,15 @@ function toLogical(e: PointerEvent): [number, number] | null {
 
 function onPointerMove(e: PointerEvent) {
   if (phase.value !== 'playing' || !game) return
-  if (e.pointerType !== 'mouse') return
+  if (e.pointerType !== 'mouse') {
+    if (press && press.id === e.pointerId && !press.long) {
+      if (Math.hypot(e.clientX - press.cx, e.clientY - press.cy) > 10) {
+        if (press.timer) clearTimeout(press.timer)
+        press.timer = null
+      }
+    }
+    return
+  }
   const p = toLogical(e)
   if (p) game.pointerMove(p[0], p[1])
 }
@@ -147,13 +170,16 @@ function onPointerDown(e: PointerEvent) {
     game.pointerDown(p[0], p[1], e.button === 2 ? 2 : 0)
     return
   }
-  // Touch: a tap is a click; holding a thing does its default verb.
+  // Touch: a tap is a click (with 5-px forgiveness on small hotspots); holding a thing does its default verb.
   if (press?.timer) clearTimeout(press.timer)
-  const cur = { id: e.pointerId, x: p[0], y: p[1], timer: null as ReturnType<typeof setTimeout> | null, long: false }
+  const cur = {
+    id: e.pointerId, x: p[0], y: p[1], cx: e.clientX, cy: e.clientY, at: performance.now(),
+    timer: null as ReturnType<typeof setTimeout> | null, long: false,
+  }
   cur.timer = setTimeout(() => {
     cur.long = true
     cur.timer = null
-    game?.pointerDown(cur.x, cur.y, 2)
+    game?.pointerDown(cur.x, cur.y, 2, 5)
   }, LONG_PRESS_MS)
   press = cur
   game.pointerMove(p[0], p[1])
@@ -164,7 +190,7 @@ function onPointerUp(e: PointerEvent) {
   const p = press
   press = null
   if (p.timer) clearTimeout(p.timer)
-  if (!p.long && game && phase.value === 'playing') game.pointerDown(p.x, p.y, 0)
+  if (!p.long && game && phase.value === 'playing') game.pointerDown(p.x, p.y, 0, 5)
 }
 
 function onPointerCancel() {
@@ -206,10 +232,34 @@ function onKey(e: KeyboardEvent) {
   if (phase.value !== 'playing' || !game) return
   if (e.key === ' ' || e.key === 'p' || e.key === 'P' || e.key === 'F5') { e.preventDefault(); pauseGame(); return }
   if (e.key === 'Escape') return
+  if (e.key === 'Tab') {
+    e.preventDefault()
+    if (!e.repeat) { tabDownAt = performance.now(); game.peek(true) }
+    return
+  }
   if (e.key.length === 1 || e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault()
     game.key(e.key)
   }
+}
+
+function onKeyUp(e: KeyboardEvent) {
+  if (e.key !== 'Tab' || !game) return
+  const held = performance.now() - tabDownAt
+  game.peek(false)
+  if (held < 260 && phase.value === 'playing') game.flashPeek(2.6)
+}
+
+function flashHotspots() {
+  if (!game || phase.value !== 'playing') return
+  ensureAudio()
+  game.flashPeek(2.8)
+}
+
+function triggerHint() {
+  if (!game || phase.value !== 'playing') return
+  ensureAudio()
+  game.askHint()
 }
 
 // ---- loop ----
@@ -235,8 +285,13 @@ function frame(t: number) {
     }
     if (n === MAX_STEPS) acc = 0
     onEvents(game.drain())
+    peekActive.value = game.peeking
+    hintReady.value = game.hintFriend() !== null
   }
-  renderer.draw(stage, game, { cursor: !isTouch.value && phase.value === 'playing' })
+  const hold = press && !press.long && press.timer
+    ? { x: press.x, y: press.y, pct: Math.min(1, (performance.now() - press.at) / LONG_PRESS_MS) }
+    : null
+  renderer.draw(stage, game, { cursor: !isTouch.value && phase.value === 'playing', hold })
 }
 
 function onEvents(events: GameEvent[]) {
@@ -338,6 +393,8 @@ function pauseGame() {
   if (phase.value !== 'playing' || !game) return
   playTime.value = game.s.time
   solved.value = solvedCount(game.s)
+  deedsFound.value = deedCount(game.s)
+  game.peek(false)
   phase.value = 'paused'
   audio?.suspend(true)
   saveNow(true)
@@ -374,6 +431,8 @@ function finish() {
   if (!game) return
   const t = game.s.time
   endTime.value = t
+  endDeeds.value = earnedDeeds(game.s)
+  endRank.value = endingRank(endDeeds.value.length)
   const prev = readBest()
   newBest.value = !prev || t < prev
   writeBest(t)
@@ -420,6 +479,7 @@ onMounted(() => {
   resizeObserver = new ResizeObserver(() => resize())
   if (canvasRef.value) resizeObserver.observe(canvasRef.value)
   window.addEventListener('keydown', onKey)
+  window.addEventListener('keyup', onKeyUp)
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('pagehide', onPageHide)
   audio = createBatteryAudio()
@@ -432,6 +492,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
   resizeObserver?.disconnect()
   window.removeEventListener('keydown', onKey)
+  window.removeEventListener('keyup', onKeyUp)
   document.removeEventListener('visibilitychange', onVisibility)
   window.removeEventListener('pagehide', onPageHide)
   if (game && phase.value !== 'title') saveNow(true)
@@ -483,7 +544,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   gap: 16px;
-  padding: 16px;
+  padding: calc(16px + var(--nb-safe-top)) 16px calc(16px + var(--app-safe-bottom, 0px));
   font-family: var(--font-pixel);
   color: var(--battery-text);
   z-index: 20;
@@ -546,17 +607,47 @@ onBeforeUnmount(() => {
   --px-edge: #c7a6ff;
 }
 .nb-btn--main { --px-edge: #ffd23f; color: #ffd23f; }
-.nb-menu-btn {
+.nb-rank {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  color: var(--battery-accent);
+}
+.nb-deeds {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.nb-deed {
+  font-size: 8px;
+  line-height: 14px;
+  padding: 2px 6px;
+  border: 1px solid rgba(255, 210, 63, 0.5);
+  background: rgba(255, 210, 63, 0.08);
+  color: #fff1b0;
+}
+.nb-hud-tools {
   position: absolute;
   top: calc(8px + var(--nb-safe-top));
   left: 8px;
   z-index: 10;
+  display: flex;
+  gap: 6px;
+}
+.nb-tool-btn {
   font-size: 8px;
   line-height: 16px;
   padding: 2px 8px;
-  opacity: 0.55;
+  opacity: 0.58;
   --px-edge: #7d6fa6;
 }
-.nb-menu-btn:hover,
-.nb-menu-btn:focus-visible { opacity: 1; }
+.nb-touch .nb-tool-btn {
+  padding: 5px 10px;
+}
+.nb-tool-btn:hover,
+.nb-tool-btn:focus-visible,
+.nb-tool-btn--on { opacity: 1; --px-edge: #8fe8ff; color: #8fe8ff; }
+.nb-tool-btn--hint { opacity: 0.95; --px-edge: #ffd23f; color: #ffd23f; }
 </style>

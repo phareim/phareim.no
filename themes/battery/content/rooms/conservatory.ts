@@ -128,6 +128,12 @@ const gustav: HotspotDef = {
     poker: 'Poke Gustav? With a poker? That\'s how you lose a poker. And an arm.',
     jam: 'Jam is for Dag. And Gustav wants meat.',
     clockkey: 'He\'s had his turn with it. Twenty years, by the look of it.',
+    monocle: function* (c) {
+      if (awake(c)) { yield* snap(c); yield c.say('He tried to eat it! A carnivorous plant in a monocle is a step too far.'); return }
+      yield c.say('Let him sleep. He doesn\'t need to look distinguished while snoring.')
+    },
+    matches: 'Never hand a man-eating plant our only match. That\'s chapter one of common sense.',
+    keys: 'Give Brunhilde\'s keys to a plant? He doesn\'t even have a licence.',
   },
   anyItem: function* (c) { yield G(c, 'HRRMM.'); yield c.say('He sniffs it and sneers. Gustav has standards: meat, or something that has been near meat.') },
 }
@@ -221,6 +227,10 @@ const junction: HotspotDef = {
     umbrella: 'The umbrella has a metal tip and a wooden duck. Too short, and I\'d be holding the metal end.',
     clockkey: 'Much too short. I\'d be the rest of the bridge.',
     matches: 'Fire and electricity. That\'s not a bridge, that\'s a news story.',
+    sardines: 'Bridge ten thousand volts with tinned fish? That\'s how you invent instant fish soup.',
+    oil: 'Pouring olive oil into a high-voltage box. Brunhilde\'s manual just screamed in my pocket.',
+    manual: 'Paper does not conduct electricity. Also I love this book.',
+    monocle: 'A brass rim is about ten inches too short, and Mrs Whiskers would never forgive me.',
   },
   anyItem: 'That won\'t bridge the gap. It needs to be long, and metal, and not me.',
 }
@@ -277,6 +287,10 @@ const bench: HotspotDef = {
     pickup: 'The seedling snaps at my finger. Like father, like son.',
     use: 'I pot nothing. It\'s surprisingly calming.',
   },
+  useWith: {
+    sardines: 'The toothy seedling tries to bite the tin. Even baby Gustav can\'t open it.',
+    sandwich: 'Not for the baby! Save the ham for the wardrobe-sized one.',
+  },
 }
 
 const wateringCan: HotspotDef = {
@@ -290,6 +304,10 @@ const wateringCan: HotspotDef = {
     look: 'A watering can. The roof is doing its job for it.',
     pickup: 'It\'s full. Of roof.',
     use: 'Everything in here is already wet. Including me.',
+  },
+  useWith: {
+    oil: 'Olive oil in the watering can. Gustav would get ideas about salad dressing.',
+    jam: 'I\'m not making lingonberry rain.',
   },
 }
 

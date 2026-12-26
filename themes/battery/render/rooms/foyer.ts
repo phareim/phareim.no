@@ -725,6 +725,14 @@ const painterFoyer: RoomPainter = {
     if (!inv(s, 'umbrella')) paintUmbrella(g)
     if (s.flags['foyer.trapOpen']) paintTrap(g, true)
     if (s.flags[F.furnaceLit]) steam(g, 394, 82, 20, v.t, 1)
+    // Haunted-mansion gag: every ~11 s the Professor's painted eye glances sideways.
+    if (v.t % 11 > 9.6 && v.t % 11 < 10.5) {
+      dot(g, 142, 40, '#f5b898')
+      dot(g, 143, 40, INK)
+    }
+    // Subtle metallic sheen sweeping down the suit of armour's breastplate.
+    const sheen = Math.floor((v.t * 5) % 44)
+    if (sheen < 14) dot(g, 171 + (sheen % 5), 52 + sheen, '#ffffff')
   },
   front(g, _s, v) {
     chandelier(g, v)
@@ -749,9 +757,21 @@ const painterFoyer: RoomPainter = {
     flame(g, 190, 39, v.t, 7)
     flame(g, 250, 39, v.t, 8)
     rect(g, 74, 63, 6, 1, '#fff1b0')
+    // Drifting dust motes in the warm chandelier pool and pink lamp glow.
+    for (let i = 0; i < 10; i++) {
+      const mx = 212 + hash(i * 7 + 2) * 96 + Math.sin(v.t * 0.5 + i) * 4
+      const my = 36 + ((hash(i * 11 + 5) * 62 + v.t * (1.8 + hash(i) * 2)) % 62)
+      if (hash(i * 3 + Math.floor(v.t * 1.6)) < 0.72) dot(g, mx, my, '#ffe8c0')
+    }
+    if (v.flash > 0.45) {
+      // Lightning glints briefly in the empty armour's visor slit.
+      dot(g, 174, 41, '#c8d8ff')
+      dot(g, 178, 41, '#c8d8ff')
+    }
     if (v.flash > 0.5) {
-      // The fanlight burns white for a moment.
+      // The fanlight burns white for a moment, spilling pale storm light onto the runner.
       for (let y = 29; y < 40; y++) { const t = (40 - y) / 12; const hw = 22 * Math.sqrt(Math.max(0, 1 - t * t)); if (bayer(0, y) < 0.9) rect(g, 220 - hw, y, hw * 2, 1, 'rgba(220,228,255,0.35)') }
+      dither(g, 204, 108, 32, 12, '#cfd8ff', 0.22 * v.flash)
     }
     if (s.flags[F.struck] && Math.floor(v.t * 4) % 2 === 0) dot(g, 106, 30, '#ffd23f')
   },

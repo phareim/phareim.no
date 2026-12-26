@@ -13,6 +13,13 @@ import { findPath } from './walk'
 import { hit, layout, type Box, type Layout } from './layout'
 import { wrapText } from '../../base/pixel/font'
 
+export interface DeedInfo {
+  id: string
+  flag: string
+  title: string
+  blurb: string
+}
+
 export interface Content {
   rooms: Record<RoomId, RoomDef>
   items: Record<ItemId, ItemDef>
@@ -22,8 +29,12 @@ export interface Content {
   intro?: Handler
   /** TALK TO a friend's portrait. */
   hint(c: Ctx, to: HeroId): HandlerResult
+  /** Which friend portrait has the most relevant hint right now. */
+  hintTarget?(c: Ctx): HeroId | null
   /** LOOK AT a friend's portrait. */
   lookHero?(c: Ctx, at: HeroId): HandlerResult
+  /** Optional secret gags for toast notifications. */
+  deeds?: readonly DeedInfo[]
 }
 
 export type Target =
@@ -117,6 +128,17 @@ export class Game {
   pointer: { x: number; y: number } | null = null
   /** A portrait flashes when something arrives by dumbwaiter. */
   arrived: Partial<Record<HeroId, number>> = {}
+  /** Optional hotspot peek: held via Tab or flashed briefly on tap. */
+  peekHeld = false
+  peekTimer = 0
+  /** Floor ripple where the player last clicked to walk. */
+  walkMark: { room: RoomId; x: number; y: number; age: number } | null = null
+  /** Brief non-blocking banner when an optional secret gag unlocks. */
+  toast: { title: string; age: number; dur: number } | null = null
+  private toastQueue: string[] = []
+  private seenDeeds = new Set<string>()
+  private lastSolveAt = 0
+  private failStreak = 0
   // --- presentation ---
   speech: Speech | null = null
   choice: ChoiceOption[] | null = null
@@ -154,6 +176,10 @@ export class Game {
   constructor(content: Content, state?: GameState) {
     this.content = content
     this.s = state ?? newState(content)
+    this.lastSolveAt = this.s.time
+    if (content.deeds) {
+      for (const d of content.deeds) if (this.s.flags[d.flag]) this.seenDeeds.add(d.id)
+    }
   }
 
   // ------------------------------------------------------------------
@@ -196,6 +222,51 @@ export class Game {
 
   itemName(id: ItemId): string { return this.nameOf({ kind: 'item', id }) }
 
+  /** Hotspot peek is active right now (never over cutscenes, choices or split screen). */
+  get peeking(): boolean {
+    return (this.peekHeld || this.peekTimer > 0) && !this.busy && !this.choice && !this.split && !this.viewRoom && !this.ended
+  }
+
+  /** Hold/release hotspot peek (desktop Tab). */
+  peek(on: boolean) {
+    this.peekHeld = on
+    if (!on) this.peekTimer = 0
+  }
+
+  /** Briefly illuminate active hotspots in the room (touch button or Tab tap). */
+  flashPeek(sec = 2.6) {
+    this.peekTimer = Math.max(this.peekTimer, sec)
+  }
+
+  /** Best friend to call right now for an idea, regardless of whether the player seems stuck. */
+  bestHintFriend(): HeroId | null {
+    if (this.ended) return null
+    const picked = this.content.hintTarget?.(this.ctx())
+    if (picked && picked !== this.hero) return picked
+    return HERO_IDS.find(h => h !== this.hero) ?? null
+  }
+
+  /**
+   * Diegetic gentle hint nudge: returns the friend portrait that should softly
+   * pulse once the player has gone a while without progress (65 s) or hit
+   * several dead-end sentences in a row (4+). Never forces dialogue.
+   */
+  hintFriend(): HeroId | null {
+    if (this.busy || this.ended || this.split || this.viewRoom || this.s.flags['won']) return null
+    if (this.s.time - this.lastSolveAt < 65 && this.failStreak < 4) return null
+    return this.content.hintTarget?.(this.ctx()) ?? null
+  }
+
+  /** Call the most helpful friend right now (H key or ? button). */
+  askHint() {
+    if (this.busy || this.choice || this.ended) return
+    const to = this.bestHintFriend()
+    if (!to) return
+    this.resetSentence()
+    this.failStreak = 0
+    this.run(c => this.content.hint(c, to))
+  }
+
   /** The sentence line. */
   sentence(): string {
     const v = this.verb
@@ -207,6 +278,9 @@ export class Game {
     }
     if (!v && hov?.kind === 'hero') return hov.id === this.hero ? hovName : `Switch to ${hovName}`
     if (!v && hov?.kind === 'item') return `Use ${hovName}`
+    if (v === 'talk' && hov?.kind === 'hero' && hov.id !== this.hero && this.hintFriend() === hov.id) {
+      return `Talk to ${hovName} (has an idea!)`
+    }
     const label = v ? VERB_LABEL[v] : 'Walk to'
     return hovName ? `${label} ${hovName}` : label
   }
@@ -276,7 +350,7 @@ export class Game {
     return [x - this.lay.scene.x + this.camX, y - this.lay.scene.y]
   }
 
-  private hitTest(x: number, y: number): UiHit {
+  private hitTest(x: number, y: number, slop = 0): UiHit {
     const L = this.lay
     if (this.choice) {
       for (const r of this.choiceRows()) if (hit(r, x, y)) return { kind: 'choice', i: r.i }
@@ -288,7 +362,7 @@ export class Game {
     if (hit(L.scene, x, y)) {
       if (this.split || this.viewRoom) return { kind: 'scene', x, y, hs: null }
       const [rx, ry] = this.sceneToRoom(x, y)
-      return { kind: 'scene', x: rx, y: ry, hs: this.hotspotAt(rx, ry) }
+      return { kind: 'scene', x: rx, y: ry, hs: this.hotspotAt(rx, ry, slop) }
     }
     for (const v of L.verbs) if (hit(v, x, y)) return { kind: 'verb', verb: v.verb }
     for (const p of L.portraits) if (hit(p, x, y)) return { kind: 'hero', id: p.hero }
@@ -298,7 +372,7 @@ export class Game {
     return null
   }
 
-  hotspotAt(rx: number, ry: number): HotspotDef | null {
+  hotspotAt(rx: number, ry: number, slop = 0): HotspotDef | null {
     let best: HotspotDef | null = null
     let bz = -Infinity
     let bArea = Infinity
@@ -309,6 +383,22 @@ export class Game {
       const area = w * hh
       // Higher z wins; on a tie the smaller rect (the thing on the thing).
       if (z > bz || (z === bz && area < bArea)) { best = h; bz = z; bArea = area }
+    }
+    // Touch ergonomics: when a tap misses (or only hits a far background like
+    // sky/glass), give small interactive hotspots a gentle forgiving halo.
+    if (slop > 0 && (!best || best.far)) {
+      let near: HotspotDef | null = null
+      let nz = -Infinity
+      let nDist = Infinity
+      for (const h of this.hotspots()) {
+        if (h.far) continue
+        const [x, y, w, hh] = h.rect
+        if (rx < x - slop || ry < y - slop || rx >= x + w + slop || ry >= y + hh + slop) continue
+        const z = h.z ?? 0
+        const d = Math.hypot(rx - (x + w / 2), ry - (y + hh / 2))
+        if (z > nz || (z === nz && d < nDist)) { near = h; nz = z; nDist = d }
+      }
+      if (near) return near
     }
     return best
   }
@@ -367,10 +457,10 @@ export class Game {
     this.hover = null
   }
 
-  /** button 0 = primary, 2 = secondary (the default verb). */
-  pointerDown(x: number, y: number, button = 0) {
+  /** button 0 = primary, 2 = secondary (the default verb); slop expands touch targets. */
+  pointerDown(x: number, y: number, button = 0, slop = 0) {
     this.pointer = { x, y }
-    const h = this.hitTest(x, y)
+    const h = this.hitTest(x, y, slop)
     this.hover = h
     if (this.ended) return
     // Cards and lines are skipped by any click.
@@ -414,6 +504,8 @@ export class Game {
     }
     if (this.busy) return
     if (key === '1' || key === '2' || key === '3') { this.switchHero(HERO_IDS[Number(key) - 1]!); return }
+    if (key === 'h') { this.askHint(); return }
+    if (key === 'tab') { this.flashPeek(); return }
     for (const [v, kk] of Object.entries(VERB_KEY) as [Verb, string][]) {
       if (kk === key) { this.obj1 = null; this.verb = v; return }
     }
@@ -472,8 +564,8 @@ export class Game {
       this.run(() => this.sendItem(item, id))
       return
     }
-    if (this.obj1) { const it = this.obj1; this.resetSentence(); this.runLine(this.content.heroes[this.hero].failWith, it); return }
-    if (v === 'talk' && id !== this.hero) { this.resetSentence(); this.run(c => this.content.hint(c, id)); return }
+    if (this.obj1) { const it = this.obj1; this.resetSentence(); this.failStreak++; this.runLine(this.content.heroes[this.hero].failWith, it); return }
+    if (v === 'talk' && id !== this.hero) { this.resetSentence(); this.failStreak = 0; this.run(c => this.content.hint(c, id)); return }
     if (v === 'look' || (button === 2 && id !== this.hero)) {
       this.resetSentence()
       this.run(c => this.content.lookHero?.(c, id))
@@ -492,8 +584,9 @@ export class Game {
       this.resetSentence()
       // USE X, then X again: the item on its own (open the jar, read the manual).
       if (a === id) { this.run(def.useAlone ?? (() => this.failLine('use'))); return }
-      if (v === 'give') { this.runLine(this.heroDef().failWith, a); return }
+      if (v === 'give') { this.failStreak++; this.runLine(this.heroDef().failWith, a); return }
       const h = def.combine?.[a] ?? this.content.items[a].combine?.[id]
+      if (!h) this.failStreak++
       this.run(h ?? (() => this.pickLine(this.heroDef().failWith)))
       return
     }
@@ -520,7 +613,10 @@ export class Game {
       const v = this.verb ?? 'use'
       this.resetSentence()
       const table = v === 'give' ? hs.giveWith : hs.useWith
-      const h = table?.[item] ?? hs.anyItem
+      // Clicking an inventory item defaults to USE; for NPCs, let USE fall back to GIVE so feeding/gifting always feels natural.
+      const alt = v === 'use' && hs.actor ? hs.giveWith?.[item] : undefined
+      const h = table?.[item] ?? alt ?? hs.anyItem
+      if (!h) this.failStreak++
       this.sentenceOn(hs, h ?? (() => this.pickLine(this.heroDef().failWith)), v)
       return
     }
@@ -555,6 +651,7 @@ export class Game {
     const hero = this.hero
     const room = this.actor(hero).room
     if (!room) return
+    this.walkMark = { room, x, y, age: 0 }
     this.setPath(hero, x, y)
   }
 
@@ -606,11 +703,24 @@ export class Game {
       : ['Sending it down the dumbwaiter.', 'Down it goes.', `Coming down, ${this.content.heroes[to].name}.`]))
     yield c.sfx('dumbwaiter')
     c.give(item, to)
+    this.failStreak = 0
     this.arrived[to] = this.clock
+    let sardineTourJustDone = false
+    if (item === 'sardines') {
+      c.set('sardines.seen.' + this.hero)
+      c.set('sardines.seen.' + to)
+      if (c.is('sardines.seen.kjell') && c.is('sardines.seen.dag') && c.is('sardines.seen.espen') && !c.is('easter.sardineTour')) {
+        c.set('easter.sardineTour')
+        sardineTourJustDone = true
+      }
+    }
     const line = def.arrive?.[to]
     if (line) {
       yield c.wait(0.4)
       yield c.sayAs(to, line)
+    }
+    if (sardineTourJustDone) {
+      yield c.sayAs(to, 'All three of us have held this sardine tin now. Still shut. Iconic.')
     }
     this.events.push({ t: 'save' })
   }
@@ -620,6 +730,7 @@ export class Game {
   }
 
   private failLine(v: Verb): string {
+    this.failStreak++
     return this.pickLine(this.heroDef().fail[v])
   }
 
@@ -777,6 +888,15 @@ export class Game {
     }
     if (this.card) this.card.age += dt
     if (this.speech) this.speech.age += dt
+    if (this.peekTimer > 0) this.peekTimer = Math.max(0, this.peekTimer - dt)
+    if (this.walkMark) {
+      this.walkMark.age += dt
+      if (this.walkMark.age >= 0.45) this.walkMark = null
+    }
+    if (this.toast) {
+      this.toast.age += dt
+      if (this.toast.age >= this.toast.dur) this.toast = null
+    }
     this.flash = Math.max(0, this.flash - dt * 2.2)
     this.shake = Math.max(0, this.shake - dt)
     this.flashA = Math.max(0, this.flashA - dt * 1.5)
@@ -791,6 +911,7 @@ export class Game {
     this.storm(dt)
     this.moveWalkers(dt)
     this.stepScripts(dt)
+    this.syncDeeds()
     this.updateCamera(dt)
     const busy = this.stack.length > 0
     if (this.wasBusy && !busy) this.events.push({ t: 'save' })
@@ -988,7 +1109,7 @@ export class Game {
       case 'flash': this.events.push({ t: 'flash', color: c.color, a: c.a }); this.flashColor = c.color; this.flashA = c.a; this.cmd = null; return
       case 'shake': this.shake = c.s; this.shakePx = c.px ?? 2; this.events.push({ t: 'shake', s: c.s, px: c.px ?? 2 }); this.cmd = null; return
       case 'lightning': this.strike(c.a ?? 1); this.cmd = null; return
-      case 'solve': this.events.push({ t: 'solve', id: c.id }); s.flags['solved.' + c.id] = true; this.cmd = null; return
+      case 'solve': this.events.push({ t: 'solve', id: c.id }); s.flags['solved.' + c.id] = true; this.lastSolveAt = s.time; this.failStreak = 0; this.cmd = null; return
       case 'end': this.ended = true; this.events.push({ t: 'end' }); this.cmd = null; return
     }
   }
@@ -1067,6 +1188,20 @@ export class Game {
     if (this.cmd?.t === 'say') this.speech = null
     if (this.cmd?.t === 'card') this.card = null
     this.cmd = null
+  }
+
+  private syncDeeds() {
+    const deeds = this.content.deeds
+    if (!deeds) return
+    for (const d of deeds) {
+      if (this.s.flags[d.flag] && !this.seenDeeds.has(d.id)) {
+        this.seenDeeds.add(d.id)
+        this.toastQueue.push(d.title)
+      }
+    }
+    if (!this.toast && !this.busy && !this.speech && !this.card && this.toastQueue.length) {
+      this.toast = { title: this.toastQueue.shift()!, age: 0, dur: 3.4 }
+    }
   }
 
   /** Where the renderer should put a line: over the speaker's head (room coords), or null (off screen). */
