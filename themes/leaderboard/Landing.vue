@@ -285,8 +285,7 @@
           <span class="lb-footer-id">
             <span ref="footName" class="lb-footer-name">{{ player ? clip(player.name, footChars) : '· · ·' }}</span>
             <span class="lb-footer-tier" :class="`lb-tier--${myTier.color}`">
-              {{ myTier.label }}
-              <template v-if="myMastery"> · {{ myMastery.gamesPlayed }}/{{ mastery.totalGames }}</template>
+              {{ myTier.label }}<span v-if="myMastery" class="lb-footer-count"> · {{ myMastery.gamesPlayed }}/{{ mastery.totalGames }}</span>
             </span>
           </span>
         </span>
@@ -466,7 +465,7 @@ function charsIn(el: Element | null | undefined, min = 4): number | null {
 }
 
 function isLongTitle(title: string): boolean {
-  return title.length >= 18
+  return title.length >= 16
 }
 
 function pad(n: number): string {
@@ -1666,6 +1665,7 @@ watch([index, status], () => nextTick(fit))
   .lb-row .lb-row-meta { display: none; }
   .lb-pedestal-medals { display: none; }
   .lb-callout-detail { display: none; }
+  .lb-footer-count { display: none; }
 }
 
 /* --- Landscape Phones (e.g. 667×375): compact list mode left of radio --- */

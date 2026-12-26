@@ -726,7 +726,7 @@ onBeforeUnmount(() => {
   --px-edge: #ff2fa0;
   color: #ff8ae0;
 }
-.sfx-paused-hint {
+.landing p.px-hint.sfx-paused-hint {
   margin: 0;
   font-size: 8px;
   line-height: 12px;

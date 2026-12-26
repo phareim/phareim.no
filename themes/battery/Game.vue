@@ -750,6 +750,7 @@ onBeforeUnmount(() => {
   padding: 16px 18px;
   width: min(94vw, 480px);
   max-width: min(94vw, 480px);
+  box-sizing: border-box;
   --px-edge: #c7a6ff;
 }
 .nb-box--deeds {
