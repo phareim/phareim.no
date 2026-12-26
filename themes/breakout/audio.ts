@@ -1,12 +1,13 @@
 /**
- * SPACE PADDLE — THE ODYSSEY: procedural Web Audio SFX.
+ * SPACE PADDLE — THE ODYSSEY (Legend Edition): procedural Web Audio SFX.
  * Built directly on the shared `useSound` voices (`playTone`, `playNoise`), so
  * it shares the site's AudioContext, SFX bus, mute toggle, and global radio
  * coexistence contract (`docs/games/global-radio.md`).
  *
  * Brick breaks climb an A-minor synthwave pentatonic scale with combo count;
- * Nova, Volt, Prism, Warp, Parry, Synergy and Boss events each have their own
- * tailored synth signature, throttled so multi-ball chaos stays crisp.
+ * Nova, Volt, Prism, Warp, Parry, Bumpers, Mirrors, Medals, Synergies and Boss
+ * events each have their own tailored synth signature, throttled so multi-ball
+ * chaos stays crisp.
  */
 import { playNoise, playTone } from '~/composables/useSound'
 
@@ -24,6 +25,7 @@ let lastBreak = 0
 let lastBrick = 0
 let lastWall = 0
 let lastLaser = 0
+let lastArena = 0
 
 function nowMs(): number {
   return typeof performance === 'undefined' ? 0 : performance.now()
@@ -45,6 +47,29 @@ export const odysseyAudio = {
     if (t - lastWall < 30) return
     lastWall = t
     playTone({ freq: 240, glideTo: 190, dur: 0.04, type: 'triangle', vol: 0.2 })
+  },
+
+  bumper() {
+    const t = nowMs()
+    if (t - lastArena < 32) return
+    lastArena = t
+    playTone({ freq: 520, glideTo: 860, dur: 0.075, type: 'square', vol: 0.28 })
+    playTone({ freq: 1040, glideTo: 720, dur: 0.06, type: 'triangle', vol: 0.18, delay: 0.02 })
+  },
+
+  mirror() {
+    const t = nowMs()
+    if (t - lastArena < 32) return
+    lastArena = t
+    playTone({ note: 81, dur: 0.08, type: 'triangle', vol: 0.24 })
+    playTone({ note: 88, dur: 0.1, type: 'sine', vol: 0.22, delay: 0.03 })
+  },
+
+  medal() {
+    for (const [i, n] of [76, 81, 88].entries()) {
+      playTone({ note: n, dur: 0.12, type: 'square', vol: 0.26, delay: i * 0.05 })
+    }
+    playTone({ note: 93, dur: 0.18, type: 'triangle', vol: 0.22, delay: 0.14 })
   },
 
   paddle(spin = 0) {
@@ -182,6 +207,12 @@ export const odysseyAudio = {
     }
   },
 
+  coreBreach() {
+    playNoise({ dur: 0.4, vol: 0.42, cutoff: 1500 })
+    playTone({ freq: 260, glideTo: 54, dur: 0.34, type: 'sawtooth', vol: 0.36 })
+    playTone({ note: 81, dur: 0.16, type: 'square', vol: 0.24, delay: 0.08 })
+  },
+
   bossPhase() {
     playNoise({ dur: 0.35, vol: 0.38, cutoff: 1200 })
     playTone({ freq: 160, glideTo: 420, dur: 0.3, type: 'sawtooth', vol: 0.3 })
@@ -193,6 +224,13 @@ export const odysseyAudio = {
     playTone({ freq: 180, glideTo: 28, dur: 0.8, type: 'sawtooth', vol: 0.45 })
     for (const [i, n] of [69, 72, 76, 81, 84, 88].entries()) {
       playTone({ note: n, dur: 0.18, type: 'square', vol: 0.3, delay: 0.25 + i * 0.08 })
+    }
+  },
+
+  rushVictory() {
+    const notes = [69, 72, 76, 81, 84, 88, 91, 93]
+    for (const [i, n] of notes.entries()) {
+      playTone({ note: n, dur: i === notes.length - 1 ? 0.45 : 0.15, type: i % 2 === 0 ? 'square' : 'triangle', vol: 0.3, delay: i * 0.085 })
     }
   },
 

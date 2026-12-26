@@ -1,14 +1,22 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import {
   BALL_R, BASE_SPEED, MAX_SPEED, LIVES, MAX_LIVES, MAX_BALLS, PULSE_PERIOD, EXPAND_SCALE,
-  POWER_TYPES, POWER_WEIGHTS, SECTORS, CATCH_MAX_HOLD, FEVER_DURATION, CHAIN_DELAY,
-  mulberry32, geometry, colsFor, ballSpeed, boardSpec, sectorFor, isOpen, isDriftRow, paddleY,
-  comboMultiplier, activeSynergies,
-  createGame, startRun, stepGame, resize, setPaddleX, launchBalls, triggerAction, autopilotX,
-  quitRun, applyPower, pickPower,
+  POWER_TYPES, POWER_WEIGHTS, SECTORS, STAGE_ROSTER, RUSH_BOSSES, MODE_INFO, MEDAL_INFO,
+  SYNERGY_INFO, CATCH_MAX_HOLD, FEVER_DURATION, CHAIN_DELAY,
+  mulberry32, geometry, colsFor, ballSpeed, boardSpec, cellPresent, sectorFor, isOpen,
+  isDriftRow, paddleY, comboMultiplier, activeSynergies,
+  osloDateKey, dailySeed, dailySpec,
+  createGame, startDemo, startRun, stepGame, resize, setPaddleX, launchBalls, triggerAction,
+  autopilotX, quitRun, applyPower, pickPower,
 } from '../themes/breakout/engine.ts'
+import { glyphRows, textWidth } from '../themes/base/pixel/font.ts'
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 const W = 400
 const H = 800
@@ -27,6 +35,8 @@ function game(seed = 1, level = 1) {
   g.bricks = [sentinel()]
   g.planet = null
   g.portals = null
+  g.bumpers = []
+  g.mirrors = []
   g.boss = null
   g.hazards = []
   g.pendingBlasts = []
@@ -830,5 +840,395 @@ describe('attract mode and autopilot', () => {
       t += DT
     }
     assert.ok(g.level >= 2, `reached level ${g.level} in ${t.toFixed(1)} s`)
+  })
+
+  it('live AI attract mode curves, parries, and chains bricks without scoring or losing lives', () => {
+    const g = createGame({ W, H, rng: mulberry32(42) })
+    let sawSpin = false
+    let sawParry = false
+    let sawBreak = false
+    for (let t = 0; t < 30; t += DT) {
+      stepGame(g, DT, {})
+      for (const e of drain(g)) {
+        if (e.type === 'spin') sawSpin = true
+        if (e.type === 'parry' || e.type === 'pulse') sawParry = true
+        if (e.type === 'break') sawBreak = true
+      }
+    }
+    assert.equal(g.score, 0, 'attract mode never scores')
+    assert.equal(g.lives, LIVES, 'attract mode never loses lives')
+    assert.equal(g.over, false, 'attract mode never ends')
+    assert.ok(sawBreak, 'AI demo actively breaks bricks')
+    assert.ok(sawSpin, 'AI demo imparts curve spin with paddle flicks')
+    assert.ok(sawParry, 'AI demo executes Kinetic Pulse parries')
+
+    // Previewing Daily and Rush modes in attract mode also stays scoreless & immortal.
+    startDemo(g, { mode: 'daily', dateKey: '2026-12-26' })
+    run(g, 3)
+    assert.equal(g.mode, 'daily')
+    assert.equal(g.score, 0)
+    assert.equal(g.lives, LIVES)
+
+    startDemo(g, { mode: 'rush' })
+    run(g, 3)
+    assert.equal(g.mode, 'rush')
+    assert.ok(g.boss !== null)
+    assert.equal(g.score, 0)
+    assert.equal(g.lives, LIVES)
+  })
+})
+
+describe('expanded 10-sector roster (Loops 1 and 2)', () => {
+  it('defines 10 distinct handcrafted formations and stage names across Sectors 1..10', () => {
+    assert.equal(STAGE_ROSTER.length, 10)
+    const names = new Set(STAGE_ROSTER.map(s => s.name))
+    assert.equal(names.size, 10)
+
+    // Patterns 0..9 produce 10 distinct brick grids at BOTH phone (cols=5) and desktop (cols=10).
+    for (const cols of [5, 10]) {
+      const sigs = new Set()
+      for (let p = 0; p < 10; p++) {
+        const rows = 7
+        const cells = []
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (cellPresent(p, r, c, cols, rows)) cells.push(`${r}:${c}`)
+          }
+        }
+        assert.ok(cells.length >= 10, `pattern ${p} at cols=${cols} has bricks (${cells.length})`)
+        sigs.add(cells.join(','))
+      }
+      assert.equal(sigs.size, 10, `all 10 patterns must be unique at cols=${cols}`)
+    }
+  })
+
+  it('Loop 2 sectors 6..10 bring bumper-pillars, prism mirrors, portals, and Twin-Core Eclipse boss', () => {
+    const g = createGame({ W: 375, H: 667, bandBottom: 48, rng: mulberry32(19) })
+    startRun(g)
+
+    advanceToLevel(g, 6)
+    assert.equal(sectorFor(6).stageName, 'CRIMSON CITADEL')
+    assert.equal(g.bumpers.length, 1, 'Sector 6 spawns a patrolling bumper-pillar')
+    assert.ok(g.planet !== null)
+
+    advanceToLevel(g, 7)
+    assert.equal(sectorFor(7).stageName, 'PRISM CORRIDOR')
+    assert.equal(g.mirrors.length, 2, 'Sector 7 spawns angled prism mirrors')
+
+    advanceToLevel(g, 8)
+    assert.equal(sectorFor(8).stageName, 'PHANTOM RIFT')
+    assert.ok(g.portals !== null && g.planet !== null && g.mirrors.length === 2)
+
+    advanceToLevel(g, 9)
+    assert.equal(sectorFor(9).stageName, 'GRAVITY GAUNTLET')
+    assert.equal(g.bumpers.length, 2, 'Sector 9 spawns dual patrolling bumpers')
+    assert.ok(g.planet !== null)
+
+    advanceToLevel(g, 10)
+    assert.equal(sectorFor(10).stageName, 'ECLIPSE CITADEL')
+    assert.equal(g.boss?.variant, 'eclipse')
+    assert.ok(g.portals !== null && g.bumpers.length === 1)
+
+    // Loop 3 climax (Level 15) unleashes Prism Crown Monolith.
+    advanceToLevel(g, 15)
+    assert.equal(g.boss?.variant, 'crown')
+    assert.equal(g.mirrors.length, 2)
+  })
+
+  it('all 10 Odyssey sectors keep every arena element safely inside 375x667 with 48px safe-bottom', () => {
+    const g = createGame({ W: 375, H: 667, bandBottom: 48, rng: mulberry32(23) })
+    startRun(g)
+    for (let lv = 1; lv <= 10; lv++) {
+      if (lv > 1) advanceToLevel(g, lv)
+      for (const b of g.bricks) {
+        assert.ok(b.x >= 0 && b.x + b.w <= 375, `lv ${lv} brick inside X`)
+        assert.ok(b.y + b.h < g.paddle.y - 60, `lv ${lv} brick well above paddle`)
+      }
+      for (const bm of g.bumpers) {
+        assert.ok(bm.baseX - bm.amp - bm.w / 2 >= 0, `lv ${lv} bumper left bound`)
+        assert.ok(bm.baseX + bm.amp + bm.w / 2 <= 375, `lv ${lv} bumper right bound`)
+        assert.ok(bm.y < g.paddle.y - 30, `lv ${lv} bumper above paddle`)
+      }
+      for (const m of g.mirrors) {
+        assert.ok(m.x > 10 && m.x < 365, `lv ${lv} mirror inside X`)
+        assert.ok(m.y < g.paddle.y - 30, `lv ${lv} mirror above paddle`)
+      }
+      if (g.portals && g.planet) {
+        for (const pt of g.portals) {
+          const d = Math.hypot(pt.x - g.planet.x, pt.y - g.planet.y)
+          assert.ok(d > pt.r + g.planet.r + 12, `lv ${lv} portal/planet clearance (${d.toFixed(1)}px)`)
+        }
+      }
+    }
+  })
+})
+
+describe('moving bumper-pillars and angled prism mirrors', () => {
+  it('patrolling bumper-pillar stays inside bounds, kicks ball speed, and blocks standard bolts', () => {
+    const g = game(1, 6)
+    g.bumpers = [{
+      fx: 0.5, fy: 0.65, baseX: 200, x: 200, y: 500, w: 60, h: 10,
+      ampFrac: 0.2, amp: 80, speed: 1.5, phase: 0, flash: 0,
+    }]
+    g.balls = [ball(200, 476, 0, 520, 520)]
+    run(g, 0.1)
+    assert.ok(g.balls[0].vy < 0, 'bumper bounced ball upward')
+    assert.ok(g.balls[0].speed > 520, 'bumper imparted kinetic speed kick')
+    assert.ok(g.score >= 50)
+    assert.ok(drain(g).some(e => e.type === 'bumper'))
+
+    // Standard laser bolt stops on bumper, while heavy Twin-Beam bolt punches past.
+    g.bumpers[0].amp = 0
+    g.bumpers[0].x = 200
+    g.bolts = [{ x: 200, y: 520, damage: 1, heavy: false }]
+    run(g, 0.05)
+    assert.equal(g.bolts.length, 0, 'standard bolt stopped on bumper')
+    assert.ok(drain(g).some(e => e.type === 'solid'))
+
+    g.bolts = [{ x: 200, y: 520, damage: 2, heavy: true }]
+    run(g, 0.05)
+    assert.equal(g.bolts.length, 1, 'heavy bolt pierced past bumper')
+  })
+
+  it('angled prism mirror reflects ball on a 45-degree bank shot, boosts speed, and charges orb', () => {
+    const g = game(1, 7)
+    g.mirrors = [{ fx: 0.5, fy: 0.5, x: 200, y: 400, len: 42, slope: 1, flash: 0 }]
+    // Ball travelling straight up into a '/' mirror reflects rightward (vx > 0).
+    g.balls = [ball(200, 424, 0, -520, 520)]
+    run(g, 0.08)
+    const b = g.balls[0]
+    assert.ok(b.vx > 200, `expected rightward 45° bank shot, vx=${b.vx}`)
+    assert.ok(b.speed > 520, 'mirror boosted speed')
+    assert.ok((b.charged ?? 0) > 0, 'mirror supercharged orb')
+    assert.ok(g.score >= 80)
+    assert.ok(drain(g).some(e => e.type === 'mirror'))
+  })
+})
+
+describe('trick-shot medals and run stats', () => {
+  it('awards PORTAL SNIPE! when a freshly warped ball breaks a brick (once per warp)', () => {
+    const g = game(1, 3)
+    g.portals = [
+      { fx: 0.2, fy: 0.5, x: 80, y: 400, r: 17, color: '#2ff3ff' },
+      { fx: 0.8, fy: 0.5, x: 320, y: 400, r: 17, color: '#ff2fa0' },
+    ]
+    const b1 = brick(300, 340)
+    const b2 = brick(300, 310)
+    g.bricks.push(b1, b2)
+    g.balls = [ball(80, 420, 0, -520, 520)]
+    run(g, 0.25)
+    const medals = drain(g).filter(e => e.type === 'medal' && e.id === 'portal_snipe')
+    assert.equal(medals.length, 1, 'awarded PORTAL SNIPE! once for the warp shot')
+    assert.equal(g.stats.medalCounts.portal_snipe, 1)
+    assert.equal(g.stats.medals, 1)
+  })
+
+  it('awards SLINGSHOT KILL! when an orbital slingshot ball breaks a brick', () => {
+    const g = game(1, 4)
+    g.planet = { fx: 0.5, x: 200, y: 380, r: 28 }
+    g.bricks.push(brick(145, 310))
+    g.balls = [ball(165, 380, 0, -520, 520)]
+    run(g, 0.25)
+    const ev = drain(g)
+    assert.ok(ev.some(e => e.type === 'slingshot'))
+    assert.ok(ev.some(e => e.type === 'medal' && e.id === 'slingshot_kill'))
+    assert.equal(g.stats.medalCounts.slingshot_kill, 1)
+  })
+
+  it('awards PARRY ACE! when a Kinetic-Pulse parried ball breaks a brick', () => {
+    const g = game(1, 1)
+    const p = g.paddle
+    g.bricks.push(brick(p.x - 20, p.y - 90))
+    g.balls = [ball(p.x, p.y - 16, 0, 520, 520)]
+    triggerAction(g)
+    run(g, 0.25)
+    const ev = drain(g)
+    assert.ok(ev.some(e => e.type === 'parry' && e.kind === 'ball'))
+    assert.ok(ev.some(e => e.type === 'medal' && e.id === 'parry_ace'))
+    assert.equal(g.stats.parries, 1)
+    assert.equal(g.stats.medalCounts.parry_ace, 1)
+  })
+
+  it('awards NO-MISS SECTOR! only when clearing a board with zero lives lost', () => {
+    const g = game(1, 1)
+    g.bricks = []
+    stepGame(g, DT, {})
+    assert.ok(drain(g).some(e => e.type === 'medal' && e.id === 'no_miss'))
+    assert.equal(g.stats.medalCounts.no_miss, 1)
+    assert.equal(g.stats.sectorsCleared, 1)
+
+    // Losing a life before clearing suppresses NO-MISS SECTOR!.
+    g.balls = [ball(200, H + 10, 0, 100)]
+    stepGame(g, DT, {})
+    drain(g)
+    g.bricks = []
+    stepGame(g, DT, {})
+    assert.ok(!drain(g).some(e => e.type === 'medal' && e.id === 'no_miss'))
+    assert.equal(g.stats.medalCounts.no_miss, 1)
+  })
+})
+
+describe('daily sector (Oslo-date deterministic challenge)', () => {
+  it('computes Europe/Oslo calendar date keys accurately across winter CET and summer CEST midnights', () => {
+    assert.equal(osloDateKey(new Date('2026-12-26T22:30:00Z')), '2026-12-26')
+    assert.equal(osloDateKey(new Date('2026-12-26T23:30:00Z')), '2026-12-27')
+    assert.equal(osloDateKey(new Date('2026-07-10T21:30:00Z')), '2026-07-10')
+    assert.equal(osloDateKey(new Date('2026-07-10T22:30:00Z')), '2026-07-11')
+  })
+
+  it('generates identical boards and anomaly mixes for the same Oslo date and varies across dates', () => {
+    const date = '2026-12-26'
+    const a = createGame({ W, H, rng: mulberry32(1) })
+    const b = createGame({ W, H, rng: mulberry32(99999) })
+    startRun(a, { mode: 'daily', dateKey: date })
+    startRun(b, { mode: 'daily', dateKey: date })
+    assert.equal(a.dailyKey, date)
+    assert.deepEqual(a.dailyInfo, b.dailyInfo)
+    assert.ok(a.dailyInfo.anomalies.length >= 2, 'daily board brings a multi-anomaly mix')
+    const shape = g => g.bricks.map(x => [x.row, x.col, x.kind, x.hp, x.amp > 0])
+    assert.deepEqual(shape(a), shape(b), 'two browsers on the same Oslo date get the exact same board')
+
+    // 30 consecutive days produce varied seeds/codenames and stay cleanly inside 375x667.
+    const codenames = new Set()
+    const gMob = createGame({ W: 375, H: 667, bandBottom: 48, rng: mulberry32(1) })
+    for (let day = 1; day <= 30; day++) {
+      const dk = `2026-12-${String(day).padStart(2, '0')}`
+      const ds = dailySpec(dk)
+      assert.ok(dailySeed(dk) > 0)
+      codenames.add(`${ds.pattern}:${ds.anomalyLabel}`)
+      startRun(gMob, { mode: 'daily', dateKey: dk })
+      assert.ok(gMob.bricks.length > 0)
+      for (const br of gMob.bricks) {
+        assert.ok(br.x >= 0 && br.x + br.w <= 375)
+        assert.ok(br.y + br.h < gMob.paddle.y - 50)
+      }
+      if (gMob.portals && gMob.planet) {
+        for (const pt of gMob.portals) {
+          const d = Math.hypot(pt.x - gMob.planet.x, pt.y - gMob.planet.y)
+          assert.ok(d > pt.r + gMob.planet.r + 12)
+        }
+      }
+    }
+    assert.ok(codenames.size >= 15, `expected rich daily variety across 30 days, got ${codenames.size}`)
+  })
+})
+
+describe('monolith rush (3-boss escalating gauntlet)', () => {
+  it('progresses cleanly through Mk I -> Twin-Core Eclipse -> Prism Crown -> RUSH CLEAR! victory', () => {
+    const g = createGame({ W: 375, H: 667, bandBottom: 48, rng: mulberry32(7) })
+    startRun(g, { mode: 'rush' })
+    assert.equal(g.mode, 'rush')
+    assert.equal(g.level, 1)
+    assert.equal(g.boss?.variant, 'mk1')
+
+    // Defeat Boss 1 (Mk I) -> advances to Boss 2 (Twin-Core Eclipse).
+    g.boss.vx = 0
+    g.boss.x = 187.5
+    g.boss.hp = 1
+    g.balls = [ball(g.boss.x, g.boss.y + g.boss.h / 2 + 10, 0, -520, 520)]
+    run(g, 0.12)
+    assert.equal(g.level, 2)
+    assert.equal(g.boss?.variant, 'eclipse')
+    assert.ok(g.boss.coreLeft > 0 && g.boss.coreRight > 0)
+    assert.ok(g.portals !== null && g.bumpers.length === 1)
+
+    // Shattering Left Core on Twin-Core Eclipse emits corebreach; hitting dead side still damages Right Core!
+    g.boss.vx = 0
+    g.boss.x = 187.5
+    g.boss.shieldLeft = 0
+    g.boss.coreLeft = 1
+    g.boss.coreRight = 4
+    g.boss.hp = 5
+    drain(g)
+    g.balls = [ball(g.boss.x - 20, g.boss.y + g.boss.h / 2 + 10, 0, -520, 520)]
+    run(g, 0.08)
+    assert.equal(g.boss.coreLeft, 0)
+    assert.ok(drain(g).some(e => e.type === 'corebreach' && e.side === 'left'))
+    // Next shot on left side routes damage to remaining right core so no shot is wasted.
+    g.balls = [ball(g.boss.x - 20, g.boss.y + g.boss.h / 2 + 10, 0, -520, 520)]
+    run(g, 0.08)
+    assert.equal(g.boss.coreRight, 3)
+
+    // Defeat Boss 2 -> advances to Boss 3 (Prism Crown Monolith).
+    g.boss.coreRight = 1
+    g.boss.hp = 1
+    g.balls = [ball(g.boss.x + 15, g.boss.y + g.boss.h / 2 + 10, 0, -520, 520)]
+    run(g, 0.12)
+    assert.equal(g.level, 3)
+    assert.equal(g.boss?.variant, 'crown')
+    assert.ok((g.boss.crownShield ?? 0) > 0)
+    assert.equal(g.mirrors.length, 2)
+
+    // Parrying a Prismatic Shard refracts it into twin upward counter-lances!
+    g.pulseCd = 0
+    g.balls = [ball(40, 500, 0, -300, 300)]
+    g.hazards = [{ x: g.paddle.x, y: g.paddle.y - 12, vx: 0, vy: 260, r: 6, deflected: false, prismatic: true }]
+    triggerAction(g)
+    assert.equal(g.hazards.length, 2, 'prismatic shard split into twin counter-lances')
+    assert.ok(g.hazards.every(h => h.deflected && h.vy < 0))
+
+    // Defeat Boss 3 -> triggers RUSH CLEAR! victory + delayed death emit.
+    g.boss.vx = 0
+    g.boss.x = 187.5
+    g.boss.crownShield = 0
+    g.boss.hp = 1
+    g.hazards = []
+    drain(g)
+    g.balls = [ball(g.boss.x, g.boss.y + g.boss.h / 2 + 10, 0, -520, 520)]
+    run(g, 0.12)
+    const ev = drain(g)
+    assert.equal(g.over, true)
+    assert.equal(g.victory, true)
+    assert.equal(g.stats.bossesDefeated, 3)
+    assert.ok(ev.some(e => e.type === 'rushvictory'))
+    assert.ok(ev.some(e => e.type === 'gameover' && e.victory === true))
+
+    let death = false
+    for (let t = 0; t < 1.2 && !death; t += DT) {
+      stepGame(g, DT, {})
+      death = drain(g).some(e => e.type === 'death')
+    }
+    assert.ok(death, 'victory emits death after 0.9 s settle delay')
+  })
+})
+
+describe('pixel font glyph safety and shell contracts', () => {
+  it('all canvas sector, boss, medal, synergy, and daily strings contain only defined pixel-font glyphs', () => {
+    const qGlyph = glyphRows('?').join('|')
+    const strings = [
+      'AI DEMO', 'RUSH CLEAR!', 'CORE BREACH!', 'PRISM BANK!', 'DAILY SECTOR',
+      ...STAGE_ROSTER.flatMap(s => [s.name, s.sub]),
+      ...RUSH_BOSSES.flatMap(r => [r.name, r.sub]),
+      ...Object.values(MEDAL_INFO).map(m => `* ${m.label} *`),
+      ...Object.values(SYNERGY_INFO).map(s => `${s.name}!`),
+      ...Object.values(MODE_INFO).map(m => m.label),
+      ...[1, 5, 12, 19, 26].map(d => {
+        const ds = dailySpec(`2026-12-${String(d).padStart(2, '0')}`)
+        return `${ds.codename} ${ds.anomalyLabel}`
+      }),
+    ]
+    for (const s of strings) {
+      for (const ch of s) {
+        if (ch === '?') continue
+        assert.notEqual(glyphRows(ch).join('|'), qGlyph, `unsupported pixel glyph '${ch}' in "${s}"`)
+      }
+    }
+    // Single-line canvas labels fit comfortably within the 128-logical-px phone stage.
+    for (const label of [
+      ...STAGE_ROSTER.map(s => s.name),
+      ...RUSH_BOSSES.flatMap(r => [r.name, r.sub]),
+      ...Object.values(MEDAL_INFO).map(m => `* ${m.label} *`),
+    ]) {
+      assert.ok(textWidth(label) <= 122, `canvas label "${label}" (${textWidth(label)}px) fits 128px phone stage`)
+    }
+  })
+
+  it('Landing.vue keeps Hall of Fame strictly on Odyssey, uses <ClientOnly> + defineAsyncComponent, and imports no runtime engine code', () => {
+    const landing = readFileSync(join(REPO_ROOT, 'themes/breakout/Landing.vue'), 'utf8')
+    assert.match(landing, /<ClientOnly>\s*<Breakout/)
+    assert.match(landing, /defineAsyncComponent\(\(\) => import\('\.\/Breakout\.vue'\)\)/)
+    assert.doesNotMatch(landing, /import\s+\{[^}]*\}\s+from\s+['"]\.\/engine['"]/, 'Landing.vue must not statically import runtime engine code')
+    assert.match(landing, /if \(runMode\.value === 'odyssey'\)[\s\S]{0,140}submitScore\('breakout', score\.value\)/)
+    assert.equal(landing.split("submitScore('breakout'").length - 1, 1, 'exactly one submitScore call, guarded to Odyssey')
   })
 })
