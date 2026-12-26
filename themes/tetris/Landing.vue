@@ -3,8 +3,10 @@
     profile column was removed 2026-09-07 — the portal carries the person,
     this theme is only the game. -->
   <div class="tetris-landing">
-    <Horizon ref="horizon" />
-    <Arcade @state="onState" @beat="(clear, big) => horizon?.beat(clear, big)" @view="horizon?.setView($event.x)" />
+    <ClientOnly>
+      <Horizon ref="horizon" />
+      <Arcade @state="onState" @beat="(clear, big) => horizon?.beat(clear, big)" @view="horizon?.setView($event.x)" />
+    </ClientOnly>
     <SoundToggle />
   </div>
 </template>

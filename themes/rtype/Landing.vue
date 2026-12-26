@@ -1,19 +1,21 @@
 <template>
   <DefaultLanding>
     <template #background>
-      <Shooter
-        ref="shooter"
-        @score="(s: number) => score = s"
-        @distance="(m: number) => distance = m"
-        @lives="(n: number) => lives = n"
-        @sector="(c: string) => sector = c"
-        @force-state="(f) => forceInfo = f"
-        @charge-tier="(t: number) => chargeTier = t"
-        @death="onGameOver"
-        @restart="onGameRestart"
-        @started="onGameStarted"
-        @menu="(m: MenuState | null) => menu = m"
-      />
+      <ClientOnly>
+        <Shooter
+          ref="shooter"
+          @score="(s: number) => score = s"
+          @distance="(m: number) => distance = m"
+          @lives="(n: number) => lives = n"
+          @sector="(c: string) => sector = c"
+          @force-state="(f) => forceInfo = f"
+          @charge-tier="(t: number) => chargeTier = t"
+          @death="onGameOver"
+          @restart="onGameRestart"
+          @started="onGameStarted"
+          @menu="(m: MenuState | null) => menu = m"
+        />
+      </ClientOnly>
     </template>
 
     <template #body>
@@ -169,10 +171,12 @@ function onGameRestart() {
 .landing .rtype-hud-live {
   position: absolute;
   top: 16px;
-  left: 0;
-  right: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
   margin: 0;
   text-align: center;
+  white-space: nowrap;
   pointer-events: none;
 }
 @media (max-width: 640px) {
@@ -180,6 +184,8 @@ function onGameRestart() {
     top: calc(max(0.6rem, var(--app-safe-top, 0px)) + 56px);
     left: 12px;
     right: 54px;
+    width: auto;
+    transform: none;
     text-align: left;
     font-size: 16px;
     white-space: nowrap;
@@ -239,7 +245,7 @@ function onGameRestart() {
 .landing .rtype-dim {
   position: fixed;
   inset: 0;
-  background: rgba(6, 3, 16, 0.6);
+  background: rgba(6, 3, 16, 0.74);
   pointer-events: none;
 }
 .landing .rtype-menu {

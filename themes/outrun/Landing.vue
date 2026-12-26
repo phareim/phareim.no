@@ -1,7 +1,9 @@
 <template>
   <DefaultLanding>
     <template #background>
-      <OutRun @phase="onPhase" @over="onOver" />
+      <ClientOnly>
+        <OutRun ref="outrun" @phase="onPhase" @over="onOver" @paused="(v: boolean) => paused = v" />
+      </ClientOnly>
     </template>
 
     <template #body>
@@ -18,6 +20,19 @@
           <p class="px-hud drive-maker">(C) 1Q89 SLEEPY PRODUCTIONS</p>
         </div>
       </div>
+      <div v-else-if="phase === 'play' && paused" class="drive-pause-card">
+        <h1 class="px-title drive-paused">PAUSED</h1>
+        <button type="button" class="px-btn drive-pause-action" @click="resume">RESUME</button>
+        <button type="button" class="px-btn drive-pause-action" @click="quit">QUIT</button>
+        <p class="px-hud px-dim">{{ hint('ESC OR P TO RESUME · HOLD ESC TO QUIT', 'RESUME OR QUIT ABOVE') }}</p>
+      </div>
+      <button
+        v-else-if="phase === 'play'"
+        type="button"
+        class="drive-pause-btn"
+        aria-label="Pause"
+        @click="pause"
+      >II</button>
       <div v-else-if="phase === 'over' && result" class="drive-over">
         <h1 class="px-title">{{ title }}</h1>
         <p v-if="ending" class="px-hud drive-ending">{{ ending }}</p>
@@ -50,7 +65,9 @@ const { navigationLocked } = useTheme()
 const { submitScore, lastSubmission } = useLeaderboard()
 const { hint } = useInputMode()
 
+const outrun = ref<{ togglePause(): void; quit(): void } | null>(null)
 const phase = ref<'attract' | 'radio' | 'play' | 'over'>('attract')
+const paused = ref(false)
 const result = ref<OutrunResult | null>(null)
 const highScore = ref(0)
 const isNewHigh = ref(false)
@@ -102,8 +119,13 @@ onMounted(() => {
 // The game owns the arrows while the tape screen or a run is up.
 onBeforeUnmount(() => { navigationLocked.value = false })
 
+function pause() { outrun.value?.togglePause() }
+function resume() { outrun.value?.togglePause() }
+function quit() { outrun.value?.quit() }
+
 function onPhase(p: typeof phase.value) {
   phase.value = p
+  if (p !== 'play') paused.value = false
   navigationLocked.value = p === 'radio' || p === 'play'
   if (p !== 'over') isNewHigh.value = false
 }
@@ -123,7 +145,8 @@ function onOver(r: OutrunResult) {
 /* Text styles: themes/base/pixel/pixel.css (.px-*). The panels are the talk box of
    Nova's Solo Rescue: a flat night-blue field, a dark line, a cream line. No glow. */
 .drive-title-block,
-.drive-over {
+.drive-over,
+.drive-pause-card {
   pointer-events: none;
   padding: 0 16px;
   --px-hud: #ffe9c4;
@@ -135,10 +158,12 @@ function onOver(r: OutrunResult) {
 .landing .drive-title-block .px-hud,
 .landing .drive-title-block .px-hint,
 .landing .drive-over .px-hud,
-.landing .drive-over .px-hint {
+.landing .drive-over .px-hint,
+.landing .drive-pause-card .px-hud {
   text-shadow: 2px 2px 0 #0a0c1e;
 }
-.landing .drive-over .px-title {
+.landing .drive-over .px-title,
+.landing .drive-pause-card .px-title {
   text-shadow: 6px 6px 0 #0a0c1e;
 }
 
@@ -151,11 +176,31 @@ function onOver(r: OutrunResult) {
   top: 7vh;
 }
 .drive-plate,
-.drive-over {
+.drive-over,
+.drive-pause-card {
   background: #141a3c;
   border: 2px solid #ffe9c4;
   border-radius: 0;
   box-shadow: 0 0 0 2px #0a0c1e;
+}
+.drive-pause-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 22px;
+  text-align: center;
+}
+.landing .drive-paused {
+  margin: 0;
+}
+.landing .drive-pause-action {
+  --px-edge: #ffe9c4;
+  min-width: 10em;
+}
+.drive-pause-btn {
+  display: none;
 }
 .drive-plate {
   display: inline-block;
@@ -174,11 +219,40 @@ function onOver(r: OutrunResult) {
   box-sizing: border-box;
 }
 @media (max-width: 600px) {
+  .drive-title-block {
+    top: calc(max(12px, var(--app-safe-top, 0px)) + 52px);
+  }
   .drive-over {
     padding: 10px 10px 12px;
   }
   .drive-plate {
     padding: 8px 10px 10px;
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  /* Portrait phone play moves TIME under SCORE on the left, leaving top-center clear. */
+  .drive-pause-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: max(12px, var(--app-safe-top, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 36px;
+    min-height: 36px;
+    padding: 2px 10px;
+    pointer-events: auto;
+    font-family: var(--font-pixel);
+    font-size: 16px;
+    line-height: 1;
+    color: #ffe9c4;
+    background: #141a3c;
+    border: 2px solid #ffe9c4;
+    border-radius: 0;
+    box-shadow: 0 0 0 2px #0a0c1e;
+    cursor: pointer;
+    touch-action: manipulation;
   }
 }
 

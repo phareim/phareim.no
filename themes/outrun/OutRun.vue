@@ -1,6 +1,6 @@
 <template>
   <canvas ref="canvas" class="outrun-canvas" />
-  <EscHold :is-active="escActive" :paused="paused" @tap="togglePause" @hold="quit" />
+  <EscHold :is-active="escActive" :paused="paused" :show-paused="false" @tap="togglePause" @hold="quit" />
 </template>
 
 <script setup lang="ts">
@@ -34,6 +34,7 @@ import { STATION_NAMES } from '~/themes/radio/catalog'
 const emit = defineEmits<{
   phase: [phase: 'attract' | 'radio' | 'play' | 'over']
   over: [result: OutrunResult]
+  paused: [value: boolean]
 }>()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -422,6 +423,7 @@ function beginRun() {
   endT = 0
   sinceGo = -1
   paused.value = false
+  emit('paused', false)
   clearInput()
   setPhase('play')
   if (radioIndex < 0) {
@@ -447,6 +449,8 @@ function chooseRadio(i: number) {
 
 function finish(reason: OutrunResult['reason']) {
   if (phase !== 'play') return
+  paused.value = false
+  emit('paused', false)
   setPhase('over')
   clearInput()
   if (reason !== 'goal') audio?.silenceEngine()
@@ -471,6 +475,7 @@ function finish(reason: OutrunResult['reason']) {
 function quit() {
   if (phase !== 'play') return
   paused.value = false
+  emit('paused', false)
   audio?.suspend(false)
   radio.suspend(false)
   finish('quit')
@@ -483,10 +488,13 @@ function escActive() {
 function togglePause() {
   if (phase !== 'play') return
   paused.value = !paused.value
+  emit('paused', paused.value)
   audio?.suspend(paused.value)
   radio.suspend(paused.value)
   clearInput()
 }
+
+defineExpose({ togglePause, quit })
 
 function clearInput() {
   for (const k of Object.keys(keys)) keys[k] = false

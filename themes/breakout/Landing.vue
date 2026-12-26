@@ -1,17 +1,19 @@
 <template>
   <DefaultLanding>
     <template #background>
-      <Breakout
-        ref="game"
-        @score="(s: number) => score = s"
-        @lives="(n: number) => lives = n"
-        @level="(n: number) => level = n"
-        @paused="(v: boolean) => paused = v"
-        @hud="onHud"
-        @death="onGameOver"
-        @restart="onGameRestart"
-        @started="onGameStarted"
-      />
+      <ClientOnly>
+        <Breakout
+          ref="game"
+          @score="(s: number) => score = s"
+          @lives="(n: number) => lives = n"
+          @level="(n: number) => level = n"
+          @paused="(v: boolean) => paused = v"
+          @hud="onHud"
+          @death="onGameOver"
+          @restart="onGameRestart"
+          @started="onGameStarted"
+        />
+      </ClientOnly>
     </template>
 
     <template #body>
