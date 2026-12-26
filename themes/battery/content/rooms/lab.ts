@@ -84,6 +84,16 @@ function* lookBoard(c: Ctx): Script {
   if (c.is('lab.doodle')) yield c.say('And my sandwich, bottom right. It really brings the board together.')
 }
 
+function* wrongVoltage(c: Ctx, setup: string, result: string): Script {
+  yield c.pose('reach', 0.6)
+  yield c.say(setup)
+  yield c.sfx('spark')
+  yield c.flash('#9ff3ff', 0.4)
+  yield c.pose('scared', 0.7)
+  c.set(F.wrongCharge)
+  yield c.say(result)
+}
+
 export const room: RoomDef = {
   id: 'lab',
   name: 'Laboratory',
@@ -144,6 +154,23 @@ export const room: RoomDef = {
         open: 'There are no doors on it. Just portholes, and the battery winking at me.',
         talk: 'Hello, machine. …It hummed. That was either hello or a warning.',
       },
+      useWith: {
+        sandwich: c => wrongVoltage(c,
+          'I clip the jumper leads onto my ham sandwich. Just to see.',
+          'BZZT! The pickle glowed neon green. Zero volts gained. Maximum regret.'),
+        sardines: c => wrongVoltage(c,
+          'Maybe ten thousand volts will pop this stubborn sardine lid.',
+          'BZZT! The tin just got warmer and smugger. Swedish steel beats lightning.'),
+        jam: c => wrongVoltage(c,
+          'Electrified 1987 lingonberries. Either a breakthrough or a cellar fire.',
+          'BZZT! The jar buzzed in B flat. Not charging jam again.'),
+        manual: 'Charge Brunhilde\'s manual? It\'s dry enough to catch fire from a glance.',
+        monocle: 'Ten thousand volts through a monocle would make a very tiny laser.',
+        gloves: 'Rubber resists lightning. That\'s the whole point of rubber gloves.',
+        clockkey: 'Charging a clock key won\'t turn 11:59 into midnight. Nice try, though.',
+        oil: 'Olive oil in a brass lightning machine. That\'s how you deep-fry a cellar.',
+        letters: 'Electrifying love letters is a metaphor, not electrical engineering.',
+      },
       anyItem: 'It doesn\'t want that. It wants lightning. It\'s very single-minded.',
     },
     {
@@ -162,6 +189,12 @@ export const room: RoomDef = {
         labkey: 'I try using the iron key as a spanner. The brass bolts don\'t even laugh.',
         oil: 'Oiled bolts are still Professor-tight.',
         clockkey: 'Tiny clock key, giant brass bolts. Not a fair fight.',
+        sandwich: c => wrongVoltage(c,
+          'I press my ham sandwich against the dead battery terminals. For science.',
+          'Spark! Static ham! Twelve volts of deli meat, still zero cranking power.'),
+        sardines: c => wrongVoltage(c,
+          'I bridge the battery posts with the sardine tin.',
+          'ZAP! Still sealed, now lightly magnetised. Fantastic.'),
       },
     },
     {

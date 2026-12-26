@@ -12,6 +12,7 @@
  */
 import type { Handler, HotspotDef, RoomDef } from '../../types'
 import { F } from '../flags'
+import { recordPortraitLook } from '../deeds'
 import { midnight } from '../story'
 
 /**
@@ -79,14 +80,17 @@ const portrait: HotspotDef = {
         yield c.say('The Professor. White hair, one dark streak. A monocle on a chain.')
         yield c.say('The cat has a white streak. The cat now has a monocle. The cat looked at me like…')
         yield c.say('No. Don\'t be silly, Kjell. You\'re tired, and dressed as a rabbit.')
+        yield* recordPortraitLook(c, 'foyer.portrait')
         return
       }
       if (c.bump('foyer.portraitLooks') === 1) {
         yield c.say('"Professor Ottilie Voltvik, 1987." Wild white hair with one dark streak, and a monocle.')
         yield c.say('She looks like she\'s about to invent something at me.')
+        yield* recordPortraitLook(c, 'foyer.portrait')
         return
       }
       yield c.say('The monocle, the streak, the smile of someone who owns a lot of lightning. I\'ve seen that streak somewhere tonight.')
+      yield* recordPortraitLook(c, 'foyer.portrait')
     },
     talk: 'Professor? We\'re very sorry about the door. And the tile. And the chandelier. And us.',
     pickup: 'It\'s screwed to the wall. The whole house is screwed to the wall. Except the stairs.',
@@ -211,6 +215,14 @@ const phone: HotspotDef = {
       } else if (n === 2) {
         yield c.say('"…and a big hello to the Professor, who\'s bottling lightning tonight! Don\'t stay up too late!"')
         yield c.say('They\'re going to be very late with that.')
+      } else if (n === 3) {
+        yield c.say('Wait - crossed line! "Slop\'s Pizza Rescue! Delivering to Neon Shrine, cabinet nine!"')
+        yield c.say('Wrong number! I asked for a tow truck, not Wasteland pepperoni!')
+      } else if (n === 4 || !c.is(F.arcadeEaster)) {
+        c.set(F.arcadeEaster)
+        yield c.sfx('fanfare')
+        yield c.sayAs('narrator', '"...Neon Shrine arcade! Rex and Nova on OutRun Mountain Pass, cabinet nine blinking!"')
+        yield c.say('Cabinet nine? Why do I suddenly feel like somebody is moving a cursor over my head?')
       } else yield c.say(c.pick(['The jingle again. It\'s catchy. I hate that it\'s catchy.', '"Ninety-one point one!" I hum along. I stop myself.', 'The jingle. Then an advert for a Volvo 240, brand new. I have to put the phone down.']))
     },
     pickup: function* (c) {

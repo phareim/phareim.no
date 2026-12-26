@@ -14,6 +14,7 @@
 import type { Ctx, HandlerResult, HeroId, ItemId, Script } from '../types'
 import { HERO_IDS } from '../types'
 import { F } from './flags'
+import { contextualOpener, jealousLook } from './banter'
 
 type Tier3 = readonly [nudge: string, clue: string, direct: string]
 type Lines = Partial<Record<HeroId, Tier3>>
@@ -900,18 +901,19 @@ const AFTER_WIN: readonly (readonly [HeroId | 'to', string])[] = [
 export function hint(c: Ctx, to: HeroId): HandlerResult {
   return (function* (): Script {
     const me = c.hero
-    yield c.say(c.pick(OPENERS[me][to]))
+    const step = c.is(F.won) ? null : nextStep(c, me, to)
+    const stepHits = step ? c.bump('hint.' + step.id) : 0
+    const opener = !c.is(F.won) && stepHits <= 1 ? contextualOpener(c, me, to) : null
+    yield c.say(opener ?? c.pick(OPENERS[me][to]))
     if (c.is(F.won)) {
       for (const [who, line] of AFTER_WIN) yield who === 'to' ? c.sayAs(to, line) : c.say(line)
       return
     }
-    const step = nextStep(c, me, to)
     if (!step) {
       yield c.sayAs(to, 'I think we\'ve done everything. Now we wait for midnight. It\'s always nearly midnight here.')
       return
     }
-    const n = c.bump('hint.' + step.id)
-    const level: 0 | 1 | 2 = n >= 3 ? 2 : n === 2 ? 1 : 0
+    const level: 0 | 1 | 2 = stepHits >= 3 ? 2 : stepHits === 2 ? 1 : 0
     const lines = step.lines(c)
     const theirs = lines[to]
     const mine = lines[me]
@@ -930,6 +932,8 @@ export function lookHero(c: Ctx, at: HeroId): HandlerResult {
   const me = c.hero
   if (at === me) return c.pick(['That\'s me. Still a rabbit.', 'Me. On a good day.'])
   if (c.is(F.won)) return c.pick(['My friend. We got out. We got the battery.', 'Best night ever. Don\'t tell him I said that.'])
+  const jealous = jealousLook(c, me, at)
+  if (jealous) return jealous
   const flop = c.is(F.earsFlop)
   const key = `${me}>${at}`
   const lines: Record<string, readonly string[]> = {

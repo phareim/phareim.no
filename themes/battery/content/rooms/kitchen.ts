@@ -11,6 +11,7 @@
  */
 import type { Handler, HandlerMap, HotspotDef, ItemId, RoomDef } from '../../types'
 import { F } from '../flags'
+import { intercomCall } from '../banter'
 import { warmHouse } from './foyer'
 
 const CAT_COUNTER: readonly [number, number] = [352, 78]
@@ -451,7 +452,9 @@ const hatch: HotspotDef = {
       } else if (n === 2) {
         yield c.say('Espen? You up there?')
         yield c.sayAs('espen', 'Kjell! This house is INCREDIBLE. I\'ve found three cold spots and a dead moth. Episode twelve, Kjell!')
-      } else yield c.say(c.pick(['I say "hello" down the shaft. It says "hello" back, a bit wetter.', 'Talking down a food lift. My mother always said I would.']))
+      } else {
+        yield* intercomCall(c)
+      }
     },
     use: 'I don\'t fit. Believe me, I measured with my eyes. And my ears.',
     pickup: 'It\'s built into the wall. The whole wall would come with it.',

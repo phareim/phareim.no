@@ -9,6 +9,7 @@
  */
 import type { Ctx, Handler, HotspotDef, RoomDef, Script } from '../../types'
 import { F } from '../flags'
+import { recordPortraitLook } from '../deeds'
 import { warmHouse } from './foyer'
 
 const H = (c: Ctx, text: string) => c.sayAs('hedvig', text)
@@ -494,7 +495,10 @@ const painting: HotspotDef = {
   face: 'left',
   z: 1,
   verbs: {
-    look: 'A little painting of a boat in a storm. A bearded captain at the wheel. The beard is doing a lot of work.',
+    look: function* (c) {
+      yield c.say('A little painting of a boat in a storm. A bearded captain at the wheel. The beard is doing a lot of work.')
+      yield* recordPortraitLook(c, 'parlour.painting')
+    },
     pickup: 'It\'s crooked and it wants to stay crooked.',
   },
 }

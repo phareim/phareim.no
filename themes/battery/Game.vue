@@ -1,7 +1,8 @@
 <template>
   <!-- Night of the Dead Battery: own the page. The canvas is the game (the
     scene, the verb panel and the inventory are drawn on it); the title
-    menu, the pause menu and the ending are pixel-font boxes over it. -->
+    menu, the pause menu (with the Director's Joke Box deed scrapbook) and
+    the ending are pixel-font boxes over it. -->
   <div ref="shellRef" class="nb-shell" :class="{ 'nb-touch': isTouch, 'nb-playing': phase === 'playing' }">
     <canvas
       ref="canvasRef"
@@ -25,7 +26,7 @@
           CONTINUE · {{ savedLine }}
         </button>
         <button type="button" class="px-btn nb-btn" :class="{ 'nb-btn--main': !saved }" @click="newGame">
-          {{ saved ? 'NEW GAME' : 'NEW GAME' }}{{ hint(' — ENTER', '') }}
+          NEW GAME{{ hint(' — ENTER', '') }}
         </button>
       </div>
       <p v-if="best" class="nb-dim">BEST ESCAPE {{ formatTime(best) }}</p>
@@ -38,26 +39,106 @@
     </div>
 
     <div v-if="phase === 'paused'" class="nb-menu" role="dialog" aria-label="Paused">
-      <div class="px-box nb-box">
+      <div v-if="pauseTab === 'menu'" class="px-box nb-box">
         <p class="nb-head">PAUSED</p>
-        <p class="nb-dim">{{ formatTime(playTime) }} · {{ solved }}/{{ SOLVE_COUNT }} PUZZLES · {{ deedsFound }}/{{ DEED_COUNT }} GAGS</p>
+        <p class="nb-sub">{{ formatTime(playTime) }} · {{ solved }}/{{ SOLVE_COUNT }} PUZZLES · {{ deedsFound }}/{{ DEED_COUNT }} GAGS</p>
         <button type="button" class="px-btn nb-btn nb-btn--main" @click="resumeGame">RESUME{{ hint(' — SPACE', '') }}</button>
-        <button type="button" class="px-btn nb-btn" @click="toggleMute">{{ muted ? '♪ SOUND OFF' : '♪ SOUND ON' }}</button>
+        <button type="button" class="px-btn nb-btn nb-btn--gold" @click="openJokeBox">★ JOKE BOX ({{ deedsFound }}/{{ DEED_COUNT }})</button>
+        <div class="nb-row">
+          <button type="button" class="px-btn nb-btn nb-btn--sm" @click="pauseHint">? HINT</button>
+          <button type="button" class="px-btn nb-btn nb-btn--sm" @click="toggleMute">{{ muted ? '♪ OFF' : '♪ ON' }}</button>
+        </div>
         <button type="button" class="px-btn nb-btn" @click="quitToTitle">SAVE AND QUIT</button>
-        <p class="nb-keys">{{ hint('CLICK: WALK · RIGHT-CLICK: DEFAULT VERB · G P U O L S C T Y: VERBS · 1 2 3: SWITCH · TAB: HOTSPOTS · H: HINT · . SKIP', 'TAP A VERB, THEN A THING · HOLD: DEFAULT VERB · ◎ HOTSPOTS · ? HINT · TAP A FACE TO SWITCH') }}</p>
+        <p class="nb-keys">{{ hint('CLICK: WALK · RIGHT-CLICK: DEFAULT · G P U O L S C T Y: VERBS · 1 2 3: SWITCH · TAB: HOTSPOTS · H: HINT · . SKIP', 'TAP VERB, THEN THING · HOLD: DEFAULT · ◎ HOTSPOTS · ? HINT · TAP FACE TO SWITCH') }}</p>
+      </div>
+
+      <div v-else class="px-box nb-box nb-box--deeds">
+        <p class="nb-head nb-head--sm">JOKE BOX · {{ deedsFound }}/{{ DEED_COUNT }}</p>
+        <p class="nb-rank">{{ pauseRank }}</p>
+        <div class="nb-grid" role="list">
+          <button
+            v-for="d in DEEDS"
+            :key="d.id"
+            type="button"
+            class="nb-tile"
+            :class="{ 'nb-tile--got': unlockedSet.has(d.id), 'nb-tile--sel': selectedDeedId === d.id }"
+            @click="selectedDeedId = d.id"
+          >
+            <svg class="nb-icon" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+              <rect
+                v-for="(px, idx) in DEED_PIXELS[d.icon]"
+                :key="idx"
+                :x="px[0]"
+                :y="px[1]"
+                :width="px[2]"
+                :height="px[3]"
+                :fill="unlockedSet.has(d.id) ? px[4] : '#5a4a7a'"
+              />
+            </svg>
+            <span class="nb-tile-name">{{ unlockedSet.has(d.id) ? d.title.toUpperCase() : '???' }}</span>
+          </button>
+        </div>
+        <div v-if="selectedDeed" class="nb-detail">
+          <p class="nb-detail-head">{{ unlockedSet.has(selectedDeed.id) ? `★ ${selectedDeed.title.toUpperCase()}` : 'LOCKED SECRET GAG' }}</p>
+          <p class="nb-detail-copy">{{ unlockedSet.has(selectedDeed.id) ? selectedDeed.blurb.toUpperCase() : `CLUE: ${selectedDeed.hint.toUpperCase()}` }}</p>
+        </div>
+        <div class="nb-row">
+          <button type="button" class="px-btn nb-btn nb-btn--sm" @click="pauseTab = 'menu'">← BACK</button>
+          <button type="button" class="px-btn nb-btn nb-btn--sm nb-btn--main" @click="resumeGame">RESUME</button>
+        </div>
       </div>
     </div>
 
     <div v-if="phase === 'end'" class="nb-menu" role="dialog" aria-label="The end">
-      <div class="px-box nb-box">
+      <div v-if="endTab === 'card'" class="px-box nb-box">
         <p class="nb-head">THE END</p>
-        <p class="nb-dim">BRUNHILDE STARTED. EVERYONE WENT HOME. MOSTLY.</p>
-        <p class="nb-dim">{{ formatTime(endTime) }}<template v-if="newBest"> · NEW BEST!</template></p>
-        <p class="nb-rank">{{ endRank }} · {{ endDeeds.length }}/{{ DEED_COUNT }} SECRET GAGS</p>
+        <p class="nb-sub">{{ formatTime(endTime) }}<template v-if="newBest"> · NEW BEST!</template> · {{ endDeeds.length }}/{{ DEED_COUNT }} GAGS</p>
+        <p class="nb-rank">{{ endRank }}</p>
+        <p class="nb-postcard">{{ endPostcard }}</p>
         <div v-if="endDeeds.length" class="nb-deeds">
           <span v-for="d in endDeeds" :key="d.id" class="nb-deed">★ {{ d.title.toUpperCase() }}</span>
         </div>
-        <button type="button" class="px-btn nb-btn nb-btn--main" @click="toTitle">TO THE TITLE</button>
+        <button type="button" class="px-btn nb-btn nb-btn--main" @click="playAgain">PLAY AGAIN</button>
+        <div class="nb-row">
+          <button type="button" class="px-btn nb-btn nb-btn--sm nb-btn--gold" @click="openEndJokeBox">★ JOKE BOX</button>
+          <button type="button" class="px-btn nb-btn nb-btn--sm" @click="toTitle">TITLE</button>
+        </div>
+      </div>
+
+      <div v-else class="px-box nb-box nb-box--deeds">
+        <p class="nb-head nb-head--sm">JOKE BOX · {{ endDeeds.length }}/{{ DEED_COUNT }}</p>
+        <p class="nb-rank">{{ endRank }}</p>
+        <div class="nb-grid" role="list">
+          <button
+            v-for="d in DEEDS"
+            :key="d.id"
+            type="button"
+            class="nb-tile"
+            :class="{ 'nb-tile--got': endUnlockedSet.has(d.id), 'nb-tile--sel': selectedDeedId === d.id }"
+            @click="selectedDeedId = d.id"
+          >
+            <svg class="nb-icon" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+              <rect
+                v-for="(px, idx) in DEED_PIXELS[d.icon]"
+                :key="idx"
+                :x="px[0]"
+                :y="px[1]"
+                :width="px[2]"
+                :height="px[3]"
+                :fill="endUnlockedSet.has(d.id) ? px[4] : '#5a4a7a'"
+              />
+            </svg>
+            <span class="nb-tile-name">{{ endUnlockedSet.has(d.id) ? d.title.toUpperCase() : '???' }}</span>
+          </button>
+        </div>
+        <div v-if="selectedDeed" class="nb-detail">
+          <p class="nb-detail-head">{{ endUnlockedSet.has(selectedDeed.id) ? `★ ${selectedDeed.title.toUpperCase()}` : 'MISSED GAG CLUE' }}</p>
+          <p class="nb-detail-copy">{{ endUnlockedSet.has(selectedDeed.id) ? selectedDeed.blurb.toUpperCase() : `CLUE: ${selectedDeed.hint.toUpperCase()}` }}</p>
+        </div>
+        <div class="nb-row">
+          <button type="button" class="px-btn nb-btn nb-btn--sm" @click="endTab = 'card'">← BACK</button>
+          <button type="button" class="px-btn nb-btn nb-btn--sm nb-btn--main" @click="playAgain">PLAY AGAIN</button>
+        </div>
       </div>
     </div>
 
@@ -72,7 +153,10 @@ import { useGameSave } from '~/composables/useGameSave'
 import { createPixelStage, type PixelStage } from '../base/pixel/stage'
 import { Game, parseState, stageMin } from './engine/index'
 import { CONTENT } from './content/index'
-import { DEED_COUNT, deedCount, earnedDeeds, endingRank, type DeedDef } from './content/deeds'
+import {
+  DEED_COUNT, DEEDS, deedCount, earnedDeeds, endingPostcard, endingRank,
+  type DeedDef, type DeedIcon,
+} from './content/deeds'
 import { createRenderer } from './render/index'
 import { drawTitle } from './render/title'
 import { createBatteryAudio, type BatteryAudio } from './audio'
@@ -83,6 +167,51 @@ import {
 import type { GameEvent } from './types'
 
 type Phase = 'title' | 'playing' | 'paused' | 'end'
+type Px = readonly [x: number, y: number, w: number, h: number, fill: string]
+
+/** Crisp 8x8 pixel icons for each secret deed in the Director's Joke Box. */
+const DEED_PIXELS: Record<DeedIcon, readonly Px[]> = {
+  ears: [
+    [1, 1, 2, 4, '#f4ecff'], [5, 2, 2, 3, '#f4ecff'], [6, 1, 2, 1, '#ffd23f'],
+    [2, 5, 4, 2, '#c7a6ff'], [3, 6, 2, 1, '#ff7aa2'],
+  ],
+  mic: [
+    [3, 1, 2, 3, '#8fe8ff'], [2, 2, 4, 2, '#c7a6ff'], [3, 4, 2, 2, '#f4ecff'], [2, 6, 4, 1, '#ffd23f'],
+  ],
+  chalk: [
+    [1, 2, 6, 1, '#ffd23f'], [1, 3, 6, 1, '#ff7aa2'], [1, 4, 6, 1, '#7dffb8'], [1, 5, 6, 1, '#ffd23f'],
+  ],
+  skull: [
+    [2, 1, 4, 4, '#f4ecff'], [1, 2, 6, 2, '#f4ecff'], [2, 2, 1, 1, '#120a20'],
+    [5, 2, 1, 1, '#120a20'], [2, 5, 1, 2, '#f4ecff'], [4, 5, 1, 2, '#f4ecff'], [5, 5, 1, 2, '#f4ecff'],
+  ],
+  mouse: [
+    [1, 1, 2, 2, '#ffc26b'], [5, 1, 2, 2, '#ffc26b'], [2, 3, 4, 3, '#f4ecff'],
+    [3, 4, 1, 1, '#120a20'], [5, 4, 1, 1, '#120a20'], [4, 5, 1, 1, '#ff7aa2'],
+  ],
+  vinyl: [
+    [2, 1, 4, 6, '#c7a6ff'], [1, 2, 6, 4, '#c7a6ff'], [3, 3, 2, 2, '#ffd23f'],
+  ],
+  tin: [
+    [1, 2, 6, 4, '#8fe8ff'], [2, 3, 4, 2, '#1c1030'], [2, 3, 3, 1, '#f4ecff'], [5, 4, 1, 1, '#ffd23f'],
+  ],
+  emf: [
+    [2, 1, 4, 6, '#c7a6ff'], [3, 2, 2, 2, '#7dffb8'], [3, 5, 1, 1, '#ffd23f'], [4, 5, 1, 1, '#ff5c7a'],
+  ],
+  zap: [
+    [4, 0, 2, 2, '#ffd23f'], [3, 2, 3, 2, '#ffd23f'], [2, 4, 4, 1, '#fff4b0'], [3, 5, 2, 3, '#ff9a3d'],
+  ],
+  ribs: [
+    [3, 1, 2, 6, '#f4ecff'], [1, 2, 6, 1, '#ffd23f'], [1, 4, 6, 1, '#ffd23f'], [2, 6, 4, 1, '#c7a6ff'],
+  ],
+  frame: [
+    [1, 1, 6, 1, '#ffd23f'], [1, 6, 6, 1, '#ffd23f'], [1, 1, 1, 6, '#ffd23f'],
+    [6, 1, 1, 6, '#ffd23f'], [3, 3, 2, 2, '#7dffb8'],
+  ],
+  arcade: [
+    [2, 1, 4, 6, '#c7a6ff'], [3, 2, 2, 2, '#8fe8ff'], [2, 4, 4, 1, '#ff5c7a'], [3, 5, 2, 2, '#ffd23f'],
+  ],
+}
 
 const STEP = 1 / 60
 const MAX_STEPS = 6
@@ -99,17 +228,27 @@ const shellRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const probeRef = ref<HTMLElement | null>(null)
 const phase = ref<Phase>('title')
+const pauseTab = ref<'menu' | 'deeds'>('menu')
+const endTab = ref<'card' | 'deeds'>('card')
+const selectedDeedId = ref<string>(DEEDS[0]!.id)
 const saved = ref<BatterySave | null>(null)
 const best = ref<number | null>(null)
 const playTime = ref(0)
 const solved = ref(0)
 const deedsFound = ref(0)
+const unlockedIds = ref<string[]>([])
 const endTime = ref(0)
 const newBest = ref(false)
 const endDeeds = ref<DeedDef[]>([])
 const endRank = ref('')
+const endPostcard = ref('')
 const peekActive = ref(false)
 const hintReady = ref(false)
+
+const unlockedSet = computed(() => new Set(unlockedIds.value))
+const endUnlockedSet = computed(() => new Set(endDeeds.value.map(d => d.id)))
+const pauseRank = computed(() => endingRank(deedsFound.value))
+const selectedDeed = computed(() => DEEDS.find(d => d.id === selectedDeedId.value) ?? DEEDS[0]!)
 
 const savedLine = computed(() => {
   const s = saved.value
@@ -222,15 +361,19 @@ function onKey(e: KeyboardEvent) {
   const target = e.target as HTMLElement | null
   if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
   if (phase.value === 'title') {
-    if (e.key === 'Enter') { e.preventDefault(); if (saved.value) continueGame(); else newGame() }
+    if (!e.repeat && e.key === 'Enter') { e.preventDefault(); if (saved.value) continueGame(); else newGame() }
     return
   }
   if (phase.value === 'paused') {
-    if (e.key === ' ' || e.key === 'p' || e.key === 'P') { e.preventDefault(); resumeGame() }
+    if (!e.repeat && (e.key === ' ' || e.key === 'p' || e.key === 'P')) { e.preventDefault(); resumeGame() }
     return
   }
   if (phase.value !== 'playing' || !game) return
-  if (e.key === ' ' || e.key === 'p' || e.key === 'P' || e.key === 'F5') { e.preventDefault(); pauseGame(); return }
+  if (e.key === ' ' || e.key === 'p' || e.key === 'P' || e.key === 'F5') {
+    e.preventDefault()
+    if (!e.repeat) pauseGame()
+    return
+  }
   if (e.key === 'Escape') return
   if (e.key === 'Tab') {
     e.preventDefault()
@@ -239,6 +382,7 @@ function onKey(e: KeyboardEvent) {
   }
   if (e.key.length === 1 || e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault()
+    if (e.repeat && e.key.toLowerCase() === 'h') return
     game.key(e.key)
   }
 }
@@ -260,6 +404,21 @@ function triggerHint() {
   if (!game || phase.value !== 'playing') return
   ensureAudio()
   game.askHint()
+}
+
+function openJokeBox() {
+  selectedDeedId.value = unlockedIds.value[0] ?? DEEDS[0]!.id
+  pauseTab.value = 'deeds'
+}
+
+function openEndJokeBox() {
+  selectedDeedId.value = endDeeds.value[0]?.id ?? DEEDS[0]!.id
+  endTab.value = 'deeds'
+}
+
+function pauseHint() {
+  resumeGame()
+  triggerHint()
 }
 
 // ---- loop ----
@@ -365,6 +524,8 @@ function startGame(g: Game, fresh: boolean) {
   renderer = createRenderer()
   acc = 0
   last = 0
+  pauseTab.value = 'menu'
+  endTab.value = 'card'
   phase.value = 'playing'
   navigationLocked.value = true
   ensureAudio()
@@ -382,6 +543,10 @@ function newGame() {
   startGame(new Game(CONTENT), true)
 }
 
+function playAgain() {
+  newGame()
+}
+
 function continueGame() {
   const s = saved.value
   const st = s ? parseState(s.state, CONTENT) : null
@@ -393,7 +558,10 @@ function pauseGame() {
   if (phase.value !== 'playing' || !game) return
   playTime.value = game.s.time
   solved.value = solvedCount(game.s)
-  deedsFound.value = deedCount(game.s)
+  const earned = earnedDeeds(game.s)
+  deedsFound.value = earned.length
+  unlockedIds.value = earned.map(d => d.id)
+  pauseTab.value = 'menu'
   game.peek(false)
   phase.value = 'paused'
   audio?.suspend(true)
@@ -402,6 +570,7 @@ function pauseGame() {
 
 function resumeGame() {
   if (phase.value !== 'paused') return
+  pauseTab.value = 'menu'
   phase.value = 'playing'
   last = 0
   acc = 0
@@ -419,6 +588,8 @@ function quitToTitle() {
 
 function toTitle() {
   game = null
+  pauseTab.value = 'menu'
+  endTab.value = 'card'
   phase.value = 'title'
   navigationLocked.value = false
   audio?.suspend(false)
@@ -433,6 +604,8 @@ function finish() {
   endTime.value = t
   endDeeds.value = earnedDeeds(game.s)
   endRank.value = endingRank(endDeeds.value.length)
+  endPostcard.value = endingPostcard(game.s)
+  endTab.value = 'card'
   const prev = readBest()
   newBest.value = !prev || t < prev
   writeBest(t)
@@ -543,8 +716,8 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  padding: calc(16px + var(--nb-safe-top)) 16px calc(16px + var(--app-safe-bottom, 0px));
+  gap: 12px;
+  padding: calc(12px + var(--nb-safe-top)) 12px calc(12px + var(--app-safe-bottom, 0px));
   font-family: var(--font-pixel);
   color: var(--battery-text);
   z-index: 20;
@@ -573,17 +746,26 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 12px;
-  padding: 20px 24px;
-  max-width: min(92vw, 520px);
+  gap: 9px;
+  padding: 16px 18px;
+  width: min(94vw, 480px);
+  max-width: min(94vw, 480px);
   --px-edge: #c7a6ff;
+}
+.nb-box--deeds {
+  gap: 7px;
+  padding: 12px 14px;
 }
 .nb-head {
   margin: 0;
   font-size: 24px;
-  line-height: 32px;
+  line-height: 28px;
   text-align: center;
   color: var(--battery-accent);
+}
+.nb-head--sm {
+  font-size: 16px;
+  line-height: 20px;
 }
 .nb-dim {
   margin: 0;
@@ -593,40 +775,135 @@ onBeforeUnmount(() => {
   color: var(--battery-text-muted);
   text-shadow: 2px 2px 0 #07040d;
 }
-.nb-keys {
-  margin: 4px 0 0;
+.nb-sub {
+  margin: 0;
   font-size: 8px;
-  line-height: 16px;
+  line-height: 14px;
+  text-align: center;
+  color: var(--battery-text-muted);
+}
+.nb-keys {
+  margin: 2px 0 0;
+  font-size: 8px;
+  line-height: 14px;
   text-align: center;
   color: var(--battery-text-subtle);
 }
+.nb-row {
+  display: flex;
+  gap: 8px;
+}
+.nb-row > .nb-btn {
+  flex: 1 1 0;
+}
 .nb-btn {
   font-size: 16px;
-  line-height: 24px;
-  padding: 8px 16px;
+  line-height: 20px;
+  padding: 7px 12px;
   --px-edge: #c7a6ff;
 }
+.nb-btn--sm {
+  font-size: 8px;
+  line-height: 16px;
+  padding: 7px 8px;
+}
 .nb-btn--main { --px-edge: #ffd23f; color: #ffd23f; }
+.nb-btn--gold { --px-edge: #ffc26b; color: #fff1b0; }
 .nb-rank {
   margin: 0;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 8px;
+  line-height: 14px;
   text-align: center;
   color: var(--battery-accent);
+}
+.nb-postcard {
+  margin: 0;
+  padding: 7px 9px;
+  font-size: 8px;
+  line-height: 14px;
+  text-align: center;
+  color: #e8dcff;
+  border: 1px solid rgba(199, 166, 255, 0.35);
+  background: rgba(28, 16, 48, 0.72);
 }
 .nb-deeds {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
 }
 .nb-deed {
   font-size: 8px;
-  line-height: 14px;
-  padding: 2px 6px;
+  line-height: 12px;
+  padding: 2px 5px;
   border: 1px solid rgba(255, 210, 63, 0.5);
   background: rgba(255, 210, 63, 0.08);
   color: #fff1b0;
+}
+.nb-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.nb-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 44px;
+  padding: 4px 3px;
+  border: 1px solid rgba(125, 111, 166, 0.45);
+  background: rgba(28, 16, 48, 0.85);
+  color: rgba(244, 236, 255, 0.5);
+  font-family: var(--font-pixel);
+  cursor: pointer;
+}
+.nb-tile--got {
+  border-color: rgba(255, 210, 63, 0.55);
+  background: rgba(54, 34, 88, 0.85);
+  color: #fff1b0;
+}
+.nb-tile--sel {
+  border-color: #8fe8ff;
+  box-shadow: 0 0 0 1px #8fe8ff inset;
+}
+.nb-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  image-rendering: pixelated;
+}
+.nb-tile-name {
+  font-size: 8px;
+  line-height: 9px;
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nb-detail {
+  min-height: 50px;
+  padding: 6px 8px;
+  border: 1px solid rgba(199, 166, 255, 0.4);
+  background: rgba(12, 6, 24, 0.86);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.nb-detail-head {
+  margin: 0;
+  font-size: 8px;
+  line-height: 12px;
+  color: #ffd23f;
+}
+.nb-detail-copy {
+  margin: 0;
+  font-size: 8px;
+  line-height: 13px;
+  color: #f4ecff;
 }
 .nb-hud-tools {
   position: absolute;

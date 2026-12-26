@@ -11,7 +11,8 @@
  */
 import type { Ctx, RoomDef, Script } from '../../types'
 import { F } from '../flags'
-import { recordEmfScan } from '../deeds'
+import { recordEmfScan, recordPortraitLook } from '../deeds'
+import { intercomCall } from '../banter'
 
 /** Where things are, shared with the painter (render/rooms/storeroom.ts). */
 export const STOREROOM = {
@@ -94,8 +95,23 @@ function* interview(c: Ctx): Script {
 
 function* radio(c: Ctx): Script {
   if (c.is(F.radioHeard)) {
+    const n = c.bump('storeroom.radioExtra')
     yield c.sfx('radio-static')
-    yield c.sayAs('narrator', '"…a storm peaking at the stroke of midnight. And now: the shipping forecast, sung…"')
+    if (n === 1) {
+      yield c.sfx('radio-voice')
+      yield c.sayAs('narrator', '"...peak at midnight! Wait - pirate synthwave! Rex and Nova speeding up OutRun Mountain Pass!"')
+      yield c.say('Still midnight 1987... plus a red sports car racing a neon sunset on AM radio?!')
+      return
+    }
+    if (n === 2 || !c.is(F.arcadeEaster)) {
+      c.set(F.arcadeEaster)
+      yield c.sfx('fanfare')
+      yield c.sayAs('narrator', '"...Slop\'s Pizza Rescue hotline! Delivery to Neon Shrine arcade, cabinet nine!"')
+      yield c.say('Cabinet nine? Wait - Kjell, Dag, do you ever feel like somebody is clicking on us?!')
+      yield c.sayAs('kjell', 'Do not start that, Espen. Just get us a twelve-volt battery.')
+      return
+    }
+    yield c.sayAs('narrator', '"...a storm peaking at the stroke of midnight. And now: the shipping forecast, sung..."')
     yield c.say('Still 1987 in there. The same forecast, over and over. Midnight. Midnight. MIDNIGHT.')
     return
   }
@@ -160,10 +176,15 @@ export const room: RoomDef = {
         },
         close: 'It\'s closed. It\'s always closed. It opens on its own when something\'s sent.',
         talk: function* (c) {
-          yield c.say('HELLO? KJELL? DAG? Can you hear me?')
-          yield c.wait(0.8)
-          yield c.sayAs('dag', 'Is that the dinner bell?')
-          yield c.say('Dag can hear me. Dag thinks I\'m dinner.')
+          if (!c.is('storeroom.dwIntro')) {
+            c.set('storeroom.dwIntro')
+            yield c.say('HELLO? KJELL? DAG? Can you hear me?')
+            yield c.wait(0.8)
+            yield c.sayAs('dag', 'Is that the dinner bell?')
+            yield c.say('Dag can hear me. Dag thinks I\'m dinner.')
+            return
+          }
+          yield* intercomCall(c)
         },
         use: 'I can\'t fit. But things can: I just give them to Kjell or Dag.',
         pickup: 'It\'s part of the house. The house would notice.',
@@ -206,9 +227,12 @@ export const room: RoomDef = {
       at: [76, 114],
       face: 'up',
       verbs: {
-        look: c => c.is(F.lettersRead)
-          ? 'Torvald! It has to be. And that magnificent thing on his chin must be Sigurd. Hello, Sigurd.'
-          : 'A portrait of a man with an enormous ginger beard. The beard gets more of the canvas than he does.',
+        look: function* (c) {
+          yield c.say(c.is(F.lettersRead)
+            ? 'Torvald! It has to be. And that magnificent thing on his chin must be Sigurd. Hello, Sigurd.'
+            : 'A portrait of a man with an enormous ginger beard. The beard gets more of the canvas than he does.')
+          yield* recordPortraitLook(c, 'storeroom.portrait')
+        },
         talk: c => c.is(F.lettersRead) ? 'Sigurd. Looking good. Very combed.' : 'Nice beard. …He doesn\'t say thanks. The beard seems pleased.',
         pickup: 'It\'s nailed to the wall. Crooked. On purpose, I think.',
         push: 'I straighten it. It swings back crooked. The house likes it crooked.',

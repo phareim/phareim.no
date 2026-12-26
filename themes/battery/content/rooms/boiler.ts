@@ -12,6 +12,7 @@
  */
 import type { Ctx, RoomDef, Script } from '../../types'
 import { F } from '../flags'
+import { recordPortraitLook } from '../deeds'
 
 /** Where things are, for the painters and the story. */
 export const BOILER = {
@@ -66,6 +67,7 @@ const TOPICS: Topic[] = [
   { id: 'house', text: 'Is this house… alive?' },
   { id: 'food', text: 'Is there any food down here?' },
   { id: 'suit', text: 'I\'m not a rabbit, you know.' },
+  { id: 'serenade', text: 'Care for a song, Mr Bones?' },
 ]
 
 function options(c: Ctx) {
@@ -138,7 +140,30 @@ function* answer(c: Ctx, id: string): Script {
       yield c.sayAs('bones', 'It is only the ears, sir. And the tail. And the air of a gentleman who might eat a lettuce.')
       yield c.say('I might, to be fair.')
       return
+    case 'serenade':
+      yield* serenadeBones(c, 'vocal')
+      return
   }
+}
+
+function* serenadeBones(c: Ctx, mode: 'vocal' | 'pipes'): Script {
+  if (mode === 'vocal') {
+    yield c.say('Right. Clear your... ribcage. Here comes the Dead Battery Blues.')
+    yield c.say('La-la-laa, stuck in a cellar with jam on my shoes...')
+  } else {
+    yield c.sfx('pipes-knock')
+    yield c.say('CLANG-tink-clink! A little cellar percussion on the heating pipes!')
+  }
+  yield c.sfx('bones-rattle')
+  yield c.pose('give', 0.9, 'bones')
+  yield c.sayAs('bones', 'Superb tempo, sir! Allow me to accompany on ribcage xylophone!')
+  yield c.sfx('bones-rattle')
+  c.set(F.bonesSerenade)
+  yield c.sayAs('bones', 'A touch rusty in B flat, sir, though I still swing.')
+  if (c.is(F.pianoDuet) || c.is(F.foxtrot)) {
+    yield c.sayAs('bones', 'Hark! Music from the parlour pipes too! We have a full combo, sir!')
+  }
+  yield c.pose(c.is(F.furnaceLit) ? '' : 'shiver', undefined, 'bones')
 }
 
 function* talkBones(c: Ctx): Script {
@@ -347,10 +372,21 @@ export const room: RoomDef = {
         look: c => c.is(F.furnaceLit)
           ? 'The pipes are knocking and steaming. The whole house is getting warm, floor by floor.'
           : 'Pipes. They go up into the house. Some of them loop for no reason. I respect that.',
-        use: 'I\'m not a plumber. Although, the house kept one once.',
+        use: function* (c) {
+          if (c.bump('boiler.pipeTaps') >= 2 || c.is(F.furnaceLit)) {
+            yield* serenadeBones(c, 'pipes')
+            return
+          }
+          yield c.say('I\'m not a plumber. Although, the house kept one once.')
+        },
         pull: 'I don\'t pull on pipes. That\'s rule one of cellars.',
         push: 'I don\'t push on pipes either. That\'s rule two.',
         talk: c => c.is(F.furnaceLit) ? 'Bang. Bang-bang. They\'re answering. I think they\'re saying thank you.' : 'I knock on them. Silence. Cold, sulky silence.',
+      },
+      useWith: {
+        sardines: c => serenadeBones(c, 'pipes'),
+        labkey: c => serenadeBones(c, 'pipes'),
+        clockkey: c => serenadeBones(c, 'pipes'),
       },
     },
     {
@@ -369,6 +405,7 @@ export const room: RoomDef = {
         look: function* (c) {
           yield c.say('An embroidered sampler: HOME SWEET HOME. There\'s a little skull stitched in the corner.')
           if (c.actor('bones').room === 'boiler') yield c.sayAs('bones', 'My own work, sir. Forty years of evenings. The skull is a self-portrait.')
+          yield* recordPortraitLook(c, 'boiler.sampler')
         },
         pickup: 'It\'s Mr Bones\' work. You don\'t take a man\'s embroidery. Even if he isn\'t, strictly, a man any more.',
         use: 'I straighten it. It swings back crooked. The whole house is like that.',

@@ -65,4 +65,12 @@ export const F = {
   emfSweep: 'easter.emfSweep',
   /** Kjell played a piano duet over the spinning gramophone. */
   pianoDuet: 'easter.pianoDuet',
+  /** Dag tried to charge a household snack on the 10,000-volt Lightning Machine. */
+  wrongCharge: 'easter.wrongCharge',
+  /** Dag serenaded Mr Bones and got ribcage xylophone accompaniment. */
+  bonesSerenade: 'easter.bonesSerenade',
+  /** The trio inspected all four crooked wall artworks across Villa Voltvik. */
+  artCritic: 'easter.artCritic',
+  /** Tuned into the pirate Neon Coast Arcade broadcast (OutRun, Pizza Rescue, Neon Shrine). */
+  arcadeEaster: 'easter.arcadeEaster',
 } as const
