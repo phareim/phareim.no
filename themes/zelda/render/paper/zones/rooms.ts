@@ -11,6 +11,7 @@ import { furnishMossa } from './mossaHome'
 import { type Art, Cards, type StandOpts } from './pw/cards'
 import { I } from './pw/inks'
 import { mountPw } from './pw/stage'
+import { type Beat, furnishDeep } from './rooms/deep'
 import { board, crystals, deadBank, foam, glass, herbs, hissGlass, lanterns, mast, type Motif, pane, prismPlan, reelBank, scopes, sign, tank } from './rooms/pieces'
 
 /** The height of a house's walls, and where the foot of what hangs in a dungeon is. */
@@ -149,13 +150,14 @@ export const roomsZone: ZonePropModule = {
   matches: mapId => mapId in HOUSES || mapId === 'shrine' || LABS.has(mapId),
   build(ctx) {
     const cards = new Cards(ctx.groundY, () => 0)
-    if (LABS.has(ctx.mapId)) lab(ctx, cards)
+    const beats = new Map<string, Beat>()
+    if (LABS.has(ctx.mapId)) { lab(ctx, cards); furnishDeep(ctx, cards, beats) }
     else if (ctx.mapId === 'shrine') shrine(ctx, cards)
     else HOUSES[ctx.mapId]!(ctx, cards)
     const { meshes } = mountPw(ctx, cards, null)
     const cell = ctx.def.cell
     if (!cell) return
-    const rooms = [...meshes].map(([key, mesh]) => ({ mesh, y: Number(key.split(',')[1]) * cell.h }))
-    ctx.addAnimator((u) => { for (const r of rooms) r.mesh.visible = r.y <= u.s.zone.y })
+    const rooms = [...meshes].map(([key, mesh]) => ({ mesh, y: Number(key.split(',')[1]) * cell.h, beat: beats.get(key) }))
+    ctx.addAnimator((u) => { for (const r of rooms) r.mesh.visible = r.y <= u.s.zone.y && (!r.beat || r.beat(r.mesh, u)) })
   },
 }

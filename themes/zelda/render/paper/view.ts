@@ -426,7 +426,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     kit.setFacing(0)
     kit.setHeroBare(false)
 
-    const allItems = kit.queue(standees.scratchContext, s, ui, qx, qy, qw, qh, lights, standees.flatContext)
+    const allItems = kit.queue(standees.scratchContext, s, ui, qx, qy, qw, qh, lights, null)
 
     hookLight(s, lights)
     const glow = heroFocus && lookOf(def.look).hero

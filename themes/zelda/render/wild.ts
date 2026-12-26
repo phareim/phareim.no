@@ -81,12 +81,14 @@ const BULBS = ['#ff3b5c', '#ffd23f', '#b6ff4a', '#2ff3ff', '#ff2fa0']
 
 /**
  * Queue the map's props for the depth sort (or draw the flat ones now, into
- * `flat`: the ground a view projects, which is `g` itself in the classic one).
+ * `flat`: `g` itself in the classic view. Null for a view that puts up the
+ * flat ones by itself, `paper/zones/rooms/deep.ts`: they are left to it,
+ * light and all).
  * Anchors are in tiles: a prop stands with its bottom centre at (x, y).
  */
 export function queueProps(
   g: G, world: World, s: GameState, cx: number, cy: number, vw: number, vh: number,
-  time: number, reduced: boolean, items: Item[], lights: Light[], flat: G = g,
+  time: number, reduced: boolean, items: Item[], lights: Light[], flat: G | null = g,
 ): void {
   const def = mapInfo(world, s.map.id).def
   const props = def.props
@@ -128,9 +130,10 @@ export function queueProps(
         lights.push({ x: p.x, y: p.y, r: p.w ?? 3, color: TONES[p.tone ?? 'pink'], a: 0.5 + 0.1 * Math.sin(tm * 2 + p.x) })
         break
       case 'discoball': items.push({ x: p.x, y: p.y, draw: () => drawDiscoBall(g, p, x, y, tm, lights) }); break
-      case 'lights': drawLightsWall(flat, p, x, y, tm, lights); break
-      case 'rift': drawRift(flat, p, x, y, tm, lights); break
+      case 'lights': if (flat) drawLightsWall(flat, p, x, y, litLetters(p.text ?? '', time, reduced), lights); break
+      case 'rift': if (flat) drawRift(flat, p, x, y, tm, lights); break
       case 'lift': {
+        if (!flat) break
         flat.fillStyle = '#0b0616'
         flat.fillRect(Math.round(x - 8), Math.round(y - 8), 16, 16)
         flat.fillStyle = '#2ff3ff'
@@ -143,19 +146,23 @@ export function queueProps(
 }
 
 /**
- * The wall of Christmas lights: the alphabet painted on the wall, a bulb over
- * each letter on a sagging wire, and the letters of `text` lighting up one
- * at a time, over and over.
+ * Which letters of the wall of lights burn at `time`: those of its word, one
+ * every 0.8 s, then a pause as long as two of them. Held still, all of them
+ * burn: the word can be found without the blinking.
  */
-function drawLightsWall(g: G, p: Prop, x0: number, y0: number, tm: number, lights: Light[]) {
-  const word = p.text ?? ''
+export function litLetters(word: string, time: number, reduced: boolean): string {
+  if (reduced) return word
+  const step = Math.floor(time / 0.8) % (word.length + 2)
+  return time % 0.8 < 0.6 ? word[step] ?? '' : ''
+}
+
+/**
+ * The wall of Christmas lights: the alphabet painted on the wall, a bulb over
+ * each letter on a sagging wire, and the letters in `lit` burning.
+ */
+function drawLightsWall(g: G, p: Prop, x0: number, y0: number, lit: string, lights: Light[]) {
   const left = p.x * T
   const per = ((p.w ?? 13) * T) / 26
-  // One letter every 0.8 s, then a pause as long as two letters.
-  const cycle = word.length + 2
-  const step = Math.floor(tm / 0.8) % cycle
-  const lit = step < word.length ? word[step]! : ''
-  const glowOn = (tm % 0.8) < 0.6
   const baseX = x0 - (p.x * T - left)
   for (let i = 0; i < 26; i++) {
     const ch = String.fromCharCode(65 + i)
@@ -165,7 +172,7 @@ function drawLightsWall(g: G, p: Prop, x0: number, y0: number, tm: number, light
     // Wire
     g.fillStyle = '#12081e'
     g.fillRect(Math.round(baseX + i * per), by - 1, Math.ceil(per), 1)
-    const on = ch === lit && glowOn
+    const on = lit.includes(ch)
     const col = BULBS[i % BULBS.length]!
     g.fillStyle = on ? '#ffffff' : col
     g.globalAlpha = on ? 1 : 0.55

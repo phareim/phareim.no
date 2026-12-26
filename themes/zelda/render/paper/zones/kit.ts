@@ -40,6 +40,7 @@ export function createZonePropRig(
   }
 
   const ctx: ZoneBuildContext = {
+    world,
     state,
     def,
     mapId,
@@ -114,6 +115,10 @@ export function createZonePropRig(
           }
           const out = lightPool[i]!
           let alpha = defL.a
+          if (defL.level) {
+            alpha *= defL.level(u)
+            if (alpha <= 0) continue
+          }
           if (defL.pulseAmp && !u.reduced) {
             const hz = defL.pulseHz ?? 2.0
             const ph = defL.phase ?? 0
