@@ -179,23 +179,24 @@ the reopening). Inside (`NIGHT_ARCADE`, map id `nightarcade`, registered in
 with a cyan `ARCADE II` wall neon flanked by Night Market paper lanterns):
 eleven custom-drawn animated cabinets (`CABS.*` and `drawScreen` in
 `render/exits.ts`) housing the other live games Petter built on their own
-addresses, each with a bar stool in front and `portal.return` back to its
-stool, tended by Keeper Miko (`id: 'miko'`, `look: 'vendor'`) behind the
-corner counter:
+addresses, each carrying `?from=phareim`, framed inside the installed app on
+`/?frame=<id>` (`docs/games/frame.md`), with a bar stool in front and
+`portal.return` back to its stool, tended by Keeper Miko (`id: 'miko'`,
+`look: 'vendor'`) behind the corner counter:
 
 - *Center island (five headliners, Commodore 64 in the door's column):*
-  Neon West (`vestland`, `https://vestland.phareim.no`), Ultra Møtråid
-  (`metroid`, `https://metroid.phareim.no/?from=phareim`, framed in the
-  installed app on `/?frame=metroid`), Commodore 64 (`c64`,
-  `https://c64.phareim.no`), DRIVE (`drive`, `https://drive.phareim.no`) and
-  Ringfall 2089 (`war`, `https://war.phareim.no`).
+  Neon West (`vestland`, `https://vestland.phareim.no/?from=phareim`), Ultra
+  Møtråid (`metroid`, `https://metroid.phareim.no/?from=phareim`), Commodore 64
+  (`c64`, `https://c64.phareim.no/?from=phareim`), DRIVE (`drive`,
+  `https://drive.phareim.no/?from=phareim`) and Ringfall 2089 (`war`,
+  `https://war.phareim.no/?from=phareim`).
 - *Back wall (six deep cuts, flanking the arcade directory marquee):*
-  Silk Slap! (`fantasy`, `https://fantasy.phareim.no`), LEGACY (`legacy`,
-  `https://legacy.phareim.no`), Carmens Eventyr (`carmen3d`,
-  `https://carmen.phareim.no`), Ganymede (`ganymede`,
-  `https://ganymede.phareim.no`), La Portee (`terraform`,
-  `https://terraform.phareim.no`, drawn in sepia ink on parchment like Etene)
-  and BLUE (`blue`, `https://blue.phareim.no`).
+  Silk Slap! (`fantasy`, `https://fantasy.phareim.no/?from=phareim`), LEGACY
+  (`legacy`, `https://legacy.phareim.no/?from=phareim`), Carmens Eventyr
+  (`carmen3d`, `https://carmen.phareim.no/?from=phareim`), Ganymede (`ganymede`,
+  `https://ganymede.phareim.no/?from=phareim`), La Portee (`terraform`,
+  `https://terraform.phareim.no/?from=phareim`, drawn in sepia ink on parchment
+  like Etene) and BLUE (`blue`, `https://blue.phareim.no/?from=phareim`).
 
 **VIP hall** (2026-09-29). Ulrikke's games, Mini World and Lag Din Figur
 (moved out of the arcade) and Eventyrland (a cabinet that leaves for

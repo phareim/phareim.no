@@ -1,13 +1,18 @@
 # The frame: a game on another address, inside this page
 
-Eight cabinets and four library stations lead to pages on their own addresses:
-Adventure (`adventure.phareim.no`), Pizza Rescue (`fighter.phareim.no`), its
-sequel Solo Rescue (`nova.phareim.no`, since 2026-10-13), Eventyrland
-(`eventyrland.phareim.no`), Supermusene (`maileg.phareim.no`, since
-2026-10-21), Vector Horizon (`space.phareim.no`, since 2026-10-28), Etene
-(`game.phareim.no`, since 2026-11-27, behind auth.phareim.no's sign-in),
-Ultra Møtråid (`metroid.phareim.no`, since 2026-12-26, in the Night Market
-Arcade),
+Eighteen cabinets and four library stations lead to pages on their own
+addresses: Adventure (`adventure.phareim.no`), Pizza Rescue
+(`fighter.phareim.no`), its sequel Solo Rescue (`nova.phareim.no`, since
+2026-10-13), Eventyrland (`eventyrland.phareim.no`), Supermusene
+(`maileg.phareim.no`, since 2026-10-21), Vector Horizon (`space.phareim.no`,
+since 2026-10-28), Etene (`game.phareim.no`, since 2026-11-27, behind
+auth.phareim.no's sign-in), all eleven Night Market Arcade II cabinets (since
+2026-12-26: Neon West on `vestland.phareim.no`, Ultra Møtråid on
+`metroid.phareim.no`, Commodore 64 on `c64.phareim.no`, DRIVE on
+`drive.phareim.no`, Ringfall 2089 on `war.phareim.no`, Silk Slap! on
+`fantasy.phareim.no`, LEGACY on `legacy.phareim.no`, Carmens Eventyr on
+`carmen.phareim.no`, Ganymede on `ganymede.phareim.no`, La Portee on
+`terraform.phareim.no`, and BLUE on `blue.phareim.no`),
 A Young Lady's Primer (`a-young-ladys-primer.phareim.no`, since 2026-12-06),
 Carmen's Atlas (`a-young-ladys-primer.phareim.no/#carmen`, since 2026-12-06),
 Dyrewow (`dyrewow.phareim.no`, since 2026-12-06),
@@ -79,7 +84,17 @@ of its own reading and the frame's.
 | Solo Rescue (`~/github/nova`, built on Pizza Rescue's engine) | no header: any page may frame it | the same code in its `src/main.ts` | ARCADE on the title and the pause panel |
 | Supermusene (`~/github/maileg`) | no header: any page may frame it | `src/game/arcade.ts`, at boot when the address says `from=phareim` | "Til arkaden" on the title and in the pause menu |
 | Etene (`~/github/game`, 2026-11-27) | no header: any page may frame it | `site/gate.js`, the one script a signed-out visitor gets: hello at boot, the four insets into `--safe-t`/`-r`/`-b`/`-l`, ready once its way back is on screen (the sign-in card or the title) | "Back to the arcade" on the sign-in card, the title and the pause veil |
+| Neon West (`~/github/vestland`, 2026-12-26) | no header on `/` (`/studio` keeps its own studio/adminland header) | `src/ui/arcade-frame.ts` via `src/main.ts`: `phareim:hello` on the loading screen, `phareim:ready` on screens with way home, insets into `--safe-top`/`-right`/`-bottom`/`-left` (`--sat`/`--sar`/`--sab`/`--sal`) | `ARCADE` on title and `Arcade` in pause menu (only when `?from=phareim` or framed) |
 | Ultra Møtråid (`~/github/ultra-motraid`, 2026-12-26) | no header: any page may frame it | `src/shared/frame.ts`: `phareim:ready` (with `from=phareim` or framed) / `phareim:hello`, insets into `--safe-top`/`-right`/`-bottom`/`-left` | ARCADE button returning via `phareim:home` when framed |
+| Commodore 64 (`~/github/c64`, 2026-12-26) | no header: any page may frame it | `src/c64/frame.ts` via `src/main.ts`: `phareim:ready` (with `from=phareim` or framed) / `phareim:hello`, insets into `--safe-top`/`-right`/`-bottom`/`-left` and the canvas engine | `←ARCADE` hardware keycap in the C64 border (and F12; only when `?from=phareim` or framed) |
+| DRIVE (`~/github/drive`, 2026-12-26) | no header: any page may frame it | `src/shared/frame.ts` via `src/ui/index.ts`: `phareim:hello` at boot, `phareim:ready` once way home is mounted, insets into `--safe-top`/`-right`/`-bottom`/`-left` | `ARCADE` on the launch overlay, quick/pause menu and results sheet (only when `?from=phareim` or framed) |
+| Ringfall 2089 (`~/github/war`, 2026-12-26) | no header: any page may frame it | `src/frame.ts` + `src/viewport.ts`: `phareim:hello` / `phareim:ready`, insets into `--safe-top`/`-right`/`-bottom`/`-left` and `--sa-*` | `← ARCADE 帰路` on the title screen and `ARCADE` on the pause card (only when `?from=phareim` or framed) |
+| Silk Slap! (`~/github/fantasy-fighter`, 2026-12-26) | no header: any page may frame it | `site/frame.js` via `site/lobby.js`: `phareim:hello` / `phareim:ready`, insets into `--safe-top`/`-right`/`-bottom`/`-left` | `‹ ARCADE` on the home lobby and pause overlay (only when `?from=phareim` or framed) |
+| LEGACY (`~/github/legacy`, 2026-12-26) | no header: any page may frame it | `web/src/frame.ts` via `web/src/App.tsx`: `phareim:hello` / `phareim:ready`, insets into `--safe-top`/`-right`/`-bottom`/`-left` | `ARCADE` button in `TopBezel` (only when `?from=phareim` or framed) |
+| Carmens Eventyr (`~/github/carmen`, 2026-12-26) | no header: any page may frame it | `src/game/frame.ts` via `src/ui/App.vue`: `phareim:hello` / `phareim:ready`, insets into `--safe-top`/`-right`/`-bottom`/`-left` | «Til arkaden» on the episode overview, HUD/pause and style demo (only when `?from=phareim` or framed) |
+| Ganymede (`~/github/ganymede`, 2026-12-26) | no header: any page may frame it | `src/game/frame.ts` via `src/main.ts`: `phareim:hello` at boot (and before sign-in redirect), `phareim:ready` once mounted, insets into `--safe-top`/`-right`/`-bottom`/`-left` | `Arcade` button on the title screen, menu panel and victory screen (only when `?from=phareim` or framed) |
+| La Portee (`~/github/ganymede-redux`, 2026-12-26) | no header on `/` (`/lab` keeps its own studio header) | `src/core/frame.ts` via `src/tour/main.ts`: `phareim:hello` / `phareim:ready`, insets into `--safe-top`/`-right`/`-bottom`/`-left` (`--ft`/`--fr`/`--fb`/`--fl`) | `Arcade` button on the title, pause HUD, album and end page (only when `?from=phareim` or framed) |
+| BLUE (`~/github/blue-dot`, 2026-12-26) | no header: any page may frame it | `src/blue/frame.ts` via `src/ui/Hud.tsx`: `phareim:hello` / `phareim:ready`, insets into `--safe-top`/`-right`/`-bottom`/`-left` | `ARCADE` button in the HUD corner and title/pause/game-over overlays (only when `?from=phareim` or framed) |
 | Vector Horizon (`~/github/space`, 2026-10-28) | no header: any page may frame it | `src/main.ts`: `phareim:ready` at boot, the four insets into `--safe-top`/`-bottom`/`-left`/`-right` (left and right since 2026-10-29, for a phone on its side) | ARCADE on the title and the pause panel, through the frame when framed |
 | A Young Lady's Primer & Carmen's Atlas (`~/github/a-young-ladys-primer`, 2026-12-06) | no header on `/` or `#carmen` (`?stage=carmen` keeps its own `studio.phareim.no` header and skips the bridge) | `src/lib/phareimFrame.ts` via `src/main.tsx`: `phareim:hello` at boot, insets into `--safe-top`/`-right`/`-bottom`/`-left` and `data-pwa="standalone"` when `installed`, `phareim:ready` on BookShelf/Carmen/Varde mount (and `phareim:hello` before leaving for auth login) | «Til byen» on the BookShelf, «Byen» top-right in Carmen's Atlas and in Varde's top margin (only when `?from=phareim` or framed) |
 | Dyrewow (`~/github/dyrewow`, 2026-12-06) | no header: any page may frame it | `src/ramme.ts` via `src/main.ts`: `phareim:hello` at boot, insets into `--safe-top`/`-right`/`-bottom`/`-left` (plus a soft top scrim in light mode when `installed` and `top > 0` so white iOS status-bar text stays legible), `phareim:ready` once «Byen» is mounted | «Byen» in the bottom bar `.dw-bar` (only when `?from=phareim` or framed) |

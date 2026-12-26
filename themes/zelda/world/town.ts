@@ -595,50 +595,49 @@ export const NIGHT_ARCADE: MapDef = {
         ],
       },
     },
-    // Back wall: six deep cuts
-    '1': urlCabinet('fantasy', 'SILK SLAP!', 'https://fantasy.phareim.no', [
+    // Back wall: six deep cuts (all eleven ARCADE II cabinets carry ?from=phareim + phareim:home frame support)
+    '1': urlCabinet('fantasy', 'SILK SLAP!', 'https://fantasy.phareim.no/?from=phareim', [
       'SILK SLAP! A 2D FIGHTER WITH SIX FIGHTERS, THREE STAGES AND TEA DEBT.',
       'SETTLE THE TAB ON ITS OWN PAGE. MIND THE FANS.',
     ]),
-    '2': urlCabinet('legacy', 'LEGACY', 'https://legacy.phareim.no', [
+    '2': urlCabinet('legacy', 'LEGACY', 'https://legacy.phareim.no/?from=phareim', [
       'LEGACY. THE ANCIENT WOOD: A SHARED TEXT ADVENTURE THAT REMEMBERS YOU.',
       'TYPE YOUR WAY INTO THE WOODS ON ITS OWN PAGE.',
     ]),
-    '3': urlCabinet('carmen3d', 'CARMENS EVENTYR', 'https://carmen.phareim.no', [
+    '3': urlCabinet('carmen3d', 'CARMENS EVENTYR', 'https://carmen.phareim.no/?from=phareim', [
       'CARMENS EVENTYR. LINELESS 3D THIEF AND PARKOUR ACROSS BRIGHT ROOFTOPS.',
       'LEAP, SNEAK AND PULL THE HEIST ON ITS OWN PAGE.',
     ]),
-    '4': urlCabinet('ganymede', 'GANYMEDE', 'https://ganymede.phareim.no', [
+    '4': urlCabinet('ganymede', 'GANYMEDE', 'https://ganymede.phareim.no/?from=phareim', [
       "GANYMEDE. A COZY HEX-GLOBE 4X OF MOSS, TENTS AND MUSIC ON JUPITER'S MOON.",
       'BUILD A CAMP UNDER THE ICE SKY ON ITS OWN PAGE.',
     ]),
-    '5': urlCabinet('terraform', 'LA PORTEE', 'https://terraform.phareim.no', [
+    '5': urlCabinet('terraform', 'LA PORTEE', 'https://terraform.phareim.no/?from=phareim', [
       'LA PORTEE. WORDLESS BANDE-DESSINEE STRATEGY ON GANYMEDE, INK ON PAPER.',
       'CHART THE MOON WITHOUT A SINGLE WORD ON ITS OWN PAGE.',
     ]),
-    '6': urlCabinet('blue', 'BLUE', 'https://blue.phareim.no', [
+    '6': urlCabinet('blue', 'BLUE', 'https://blue.phareim.no/?from=phareim', [
       'BLUE. FAST 3D ARCADE COMET-LOOPING ACROSS TINY SPINNING PLANETS.',
       'SKIM THE HORIZON AND CHAIN YOUR LOOPS ON ITS OWN PAGE.',
     ]),
     // Center island: five headliners (Commodore 64 in the door's own column)
-    '7': urlCabinet('vestland', 'NEON WEST', 'https://vestland.phareim.no', [
+    '7': urlCabinet('vestland', 'NEON WEST', 'https://vestland.phareim.no/?from=phareim', [
       'NEON WEST. A 3D CASSETTE-COWBOY ARPG OUT ON THE FRONTIER. STEAM AND SYNTHS.',
       'SLING SPELLS AND REVOLVERS ON ITS OWN PAGE.',
     ]),
-    // Ultra Møtråid already carries ?from=phareim + phareim:home frame support.
     '8': urlCabinet('metroid', 'ULTRA MØTRÅID', 'https://metroid.phareim.no/?from=phareim', [
       'ULTRA MØTRÅID. A 2D METROIDVANIA TRILOGY STARRING KIRA VIX. DEEP CAVERNS.',
       'IT LIVES ON ITS OWN PAGE. PICK ARCADE THERE TO WALK BACK IN HERE.',
     ]),
-    '9': urlCabinet('c64', 'COMMODORE 64', 'https://c64.phareim.no', [
+    '9': urlCabinet('c64', 'COMMODORE 64', 'https://c64.phareim.no/?from=phareim', [
       'COMMODORE 64. PIXEL-PERFECT BREADBIN WITH BASIC V2, 1541 DOS AND 6581 SID.',
       'FIVE PLAYABLE GAMES ON ITS OWN PAGE. LOAD "*",8,1. READY.',
     ]),
-    '0': urlCabinet('drive', 'DRIVE', 'https://drive.phareim.no', [
+    '0': urlCabinet('drive', 'DRIVE', 'https://drive.phareim.no/?from=phareim', [
       'DRIVE. REAL-WORLD 3D STREETS FROM LIVE MAPS: REALISM, SYNTHWAVE, BLUEPRINT.',
       'CRUISE ANY TOWN ON ITS OWN PAGE. MIND THE CORNERS.',
     ]),
-    V: urlCabinet('war', 'RINGFALL 2089', 'https://war.phareim.no', [
+    V: urlCabinet('war', 'RINGFALL 2089', 'https://war.phareim.no/?from=phareim', [
       'RINGFALL 2089. RETRO-MANGA 3D MECH-TANK ACTION ON AN INKED EARTH GLOBE.',
       'ANEGO VS THE CORONA SHOGUNATE ON ITS OWN PAGE. LOCK ON AND FIRE.',
     ]),
