@@ -277,11 +277,13 @@ test('blast wave clear happens once and advances cleanly without a stale bolt', 
   assert.equal(run('game.aliveCount'), 25)
 })
 
-test('Landing.vue keeps async Invaders import, ClientOnly, SSR-safe hydration, and Arcade-only submitScore gate', () => {
+test('Landing.vue keeps async Invaders import, zero runtime engine import, ClientOnly, SSR-safe hydration, and Arcade-only submitScore gate', () => {
   const landingRaw = readFileSync(new URL('../themes/invaders/Landing.vue', import.meta.url), 'utf8')
   assert.match(landingRaw, /<ClientOnly>[\s\S]*?<Invaders[\s\S]*?<\/ClientOnly>/)
   assert.match(landingRaw, /defineAsyncComponent\(\(\) => import\(['"]\.\/Invaders\.vue['"]\)\)/)
-  assert.doesNotMatch(landingRaw, /^import\s+[\s\S]*?from\s+['"]\.\/Invaders\.vue['"]/m)
+  assert.doesNotMatch(landingRaw, /^import\s+(?!type\b)[^\n]*from\s+['"]\.\/(Invaders\.vue|engine)['"]/m)
+  // Also ensure multi-line value imports from ./engine or ./Invaders.vue cannot sneak in
+  assert.doesNotMatch(landingRaw, /^import\s*\{[^}]*\}\s*from\s+['"]\.\/(Invaders\.vue|engine)['"]/m)
   assert.match(landingRaw, /if\s*\(score\.value\s*>\s*0\)\s*submitScore\(['"]invaders['"],\s*score\.value\)/)
 
   // Execute Landing.vue's real script setup to verify ONLY ARCADE submits to Hall of Fame!
@@ -371,6 +373,27 @@ test('title screen cycles 3 modes via keyboard, launches each cleanly, and retur
   assert.equal(run('game.started'), false)
   assert.ok(emitted.some(e => e[0] === 'title'))
   assert.ok(radioCalls.unpark > unparkBefore)
+})
+
+test('pause suppresses intermission card and wave banner in drawHud so PAUSED card stays clear', () => {
+  const { run } = mountShell(375, 667, 3)
+  run('evaluateWaveMedals(game); game.waveBannerT = 1.5; game.waveBannerText = "WAVE 2 · SHIELD WALL"')
+  run(`
+    const origDraw = drawText;
+    const seen = [];
+    drawText = (_h, txt) => seen.push(txt);
+    paused.value = true;
+    drawHud({ fillStyle: '', fillRect(){} }, game, 1);
+    const duringPause = [...seen];
+    seen.length = 0;
+    paused.value = false;
+    drawHud({ fillStyle: '', fillRect(){} }, game, 1);
+    const unpaused = [...seen];
+    drawText = origDraw;
+    globalThis.__hudCheck = { duringPause, unpaused };
+  `)
+  assert.equal(run('globalThis.__hudCheck.duringPause.some(t => t.includes("CLEAR") || t.includes("WAVE 2"))'), false)
+  assert.equal(run('globalThis.__hudCheck.unpaused.some(t => t.includes("CLEAR"))'), true)
 })
 
 test('quick Enter or tap after death cannot restart before deathEmitted (protecting submitScore)', () => {

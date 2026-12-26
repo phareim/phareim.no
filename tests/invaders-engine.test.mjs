@@ -554,6 +554,16 @@ describe('Round 2 arcade modes: Daily Wave & Boss Rush variants', () => {
     assert.ok(g1.events.some(e => e.type === 'over'))
     const later = advance(g1, 1.0)
     assert.ok(later.some(e => e.type === 'death'))
+
+    // Switching back from Daily Wave to Arcade / Boss Rush restores baseRng cleanly (no Daily PRNG leak)
+    const baseRng = mulberry32(777)
+    const gSwitch = createGame({ SW: 375, SH: 667, stageK: 3, rng: baseRng })
+    startRun(gSwitch, { mode: 'daily', dailyKey: '2026-12-26' })
+    assert.notEqual(gSwitch.rng, baseRng)
+    startRun(gSwitch, { mode: 'arcade' })
+    assert.equal(gSwitch.rng, baseRng)
+    startRun(gSwitch, { mode: 'bossRush' })
+    assert.equal(gSwitch.rng, baseRng)
   })
 
   it('Boss Rush chains Iron Dreadnought -> Twin-Beam Carrier -> Swarm Mother and ends in Victory', () => {

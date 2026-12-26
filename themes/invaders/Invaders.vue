@@ -1157,8 +1157,8 @@ function drawHud(h: CanvasRenderingContext2D, gm: Game, now: number): void {
 
   if (!gm.started || gm.over) return
 
-  // Dynamic Wave Intermission Callout & Challenge Medals card
-  if (gm.intermission && gm.intermission.t > 0) {
+  // Dynamic Wave Intermission Callout & Challenge Medals card (hidden behind PAUSED card)
+  if (!paused.value && gm.intermission && gm.intermission.t > 0) {
     const im = gm.intermission
     const fadeBlink = im.t < 0.3 && Math.floor(now * 16) % 2 === 1
     if (!fadeBlink) {
@@ -1207,7 +1207,7 @@ function drawHud(h: CanvasRenderingContext2D, gm: Game, now: number): void {
         drawText(h, ln.text, Math.max(bx + 2, bx + ((boxW - lw) >> 1)), by + padY + i * lineH, ln.color, '#0b0616')
       }
     }
-  } else if (gm.waveBannerT > 0 && gm.waveBannerText) {
+  } else if (!paused.value && gm.waveBannerT > 0 && gm.waveBannerText) {
     const blink = gm.waveBannerT < 0.45 && Math.floor(now * 14) % 2 === 1
     if (!blink) {
       const col = isBossWave(gm.wave, gm.mode) ? PINK : GOLD

@@ -115,18 +115,26 @@
 <script setup lang="ts">
 import DefaultLanding from '~/themes/base/DefaultLanding.vue'
 import SoundToggle from '~/themes/base/SoundToggle.vue'
-import {
-  BOSS_RUSH_ORDER,
-  DAILY_WAVES,
-  MEDALS,
-  dailyDateKey,
-  type GameMode,
-  type MedalId,
-  type RunStats,
-} from './engine'
+import type { GameMode, MedalId, RunStats } from './engine'
 
 /** The game is its own chunk (2026-09-30): the landing is the title screen. */
 const Invaders = defineAsyncComponent(() => import('./Invaders.vue'))
+
+const DAILY_WAVES = 5
+const BOSS_RUSH_COUNT = 3
+const MEDAL_BADGES: Record<MedalId, { label: string; color: string }> = {
+  sharpshooter: { label: 'SHARPSHOOTER', color: '#2ff3ff' },
+  bunkerGuardian: { label: 'BUNKER GUARDIAN', color: '#3fd8b0' },
+  saucerHunter: { label: 'SAUCER HUNTER', color: '#ffd23f' },
+  feverMaster: { label: 'FEVER MASTER', color: '#ff2fa0' },
+}
+
+function localDateKey(d = new Date()): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
 
 const MODE_TABS: readonly { id: GameMode; label: string; color: string }[] = [
   { id: 'arcade', label: 'ARCADE', color: '#2ff3ff' },
@@ -185,9 +193,9 @@ const activeTabColor = computed(() => MODE_TABS.find(m => m.id === selectedMode.
 const accuracyPct = computed(() => Math.round(accuracy.value * 100))
 
 const earnedMedalList = computed(() =>
-  (Object.keys(MEDALS) as MedalId[])
+  (Object.keys(MEDAL_BADGES) as MedalId[])
     .filter(id => (medals.value[id] ?? 0) > 0)
-    .map(id => ({ id, label: MEDALS[id].label, color: MEDALS[id].color, count: medals.value[id] })),
+    .map(id => ({ id, label: MEDAL_BADGES[id].label, color: MEDAL_BADGES[id].color, count: medals.value[id] })),
 )
 
 const modeBadge = computed(() =>
@@ -200,7 +208,7 @@ const selectedModeSummary = computed(() => {
     return dailyBest.value > 0 ? `${seedPart} · BEST ${dailyBest.value}` : `${DAILY_WAVES}-WAVE ${seedPart}`
   }
   if (selectedMode.value === 'bossRush') {
-    const base = `${BOSS_RUSH_ORDER.length} DREADNOUGHTS`
+    const base = `${BOSS_RUSH_COUNT} DREADNOUGHTS`
     return bossRushBest.value > 0 ? `${base} · BEST ${bossRushBest.value}` : base
   }
   return highScore.value > 0 ? `HALL OF FAME · HIGH ${highScore.value}` : 'ENDLESS · HALL OF FAME'
@@ -214,7 +222,7 @@ const overModeTag = computed(() => {
 
 const overProgressLabel = computed(() => {
   if (activeMode.value === 'daily') return `WAVE ${Math.min(wave.value, DAILY_WAVES)}/${DAILY_WAVES}`
-  if (activeMode.value === 'bossRush') return `${bossesDefeated.value}/${BOSS_RUSH_ORDER.length} BOSSES`
+  if (activeMode.value === 'bossRush') return `${bossesDefeated.value}/${BOSS_RUSH_COUNT} BOSSES`
   return `WAVE ${wave.value}`
 })
 
@@ -236,7 +244,7 @@ function readStoredInt(key: string): number {
 }
 
 onMounted(() => {
-  dailyKey.value = dailyDateKey()
+  dailyKey.value = localDateKey()
   highScore.value = readStoredInt('invadersHighScore')
   dailyBest.value = readStoredInt(`invadersDailyBest:${dailyKey.value}`)
   bossRushBest.value = readStoredInt('invadersBossRushBest')
@@ -252,7 +260,9 @@ function pickMode(mode: GameMode, ev?: MouseEvent) {
 }
 
 function playSelected() {
-  game.value?.startGame(selectedMode.value, dailyKey.value || dailyDateKey())
+  const dk = localDateKey()
+  dailyKey.value = dk
+  game.value?.startGame(selectedMode.value, dk)
 }
 
 function onSelectMode(mode: GameMode) {

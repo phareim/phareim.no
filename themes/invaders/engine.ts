@@ -646,6 +646,7 @@ export type GameEvent =
 
 export interface Game {
   rng: Rng
+  baseRng: Rng
   SW: number
   SH: number
   band: number
@@ -1136,8 +1137,10 @@ export function createGame(opts: {
 } = {}): Game {
   const SW = opts.SW ?? 375
   const SH = opts.SH ?? 667
+  const baseRng = opts.rng ?? mulberry32(0x1978c0a5)
   const g: Game = {
-    rng: opts.rng ?? mulberry32(0x1978c0a5),
+    rng: baseRng,
+    baseRng,
     SW,
     SH,
     band: opts.band ?? 0,
@@ -1513,6 +1516,8 @@ function resetRunState(
     g.rng = opts.rng
   } else if (started && g.mode === 'daily') {
     g.rng = mulberry32(seedFromDateKey(g.dailyKey || '2026-01-01'))
+  } else {
+    g.rng = g.baseRng
   }
   g.started = started
   g.victory = false
