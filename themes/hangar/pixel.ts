@@ -223,6 +223,47 @@ export function createHangarScene(): HangarScene {
       if (n.h > n.w) for (let y = n.y + 8; y < n.y + n.h; y += 22) stage.light(n.x, y, 12, n.color, 0.3)
       else for (let x = n.x + 10; x < n.x + n.w; x += 30) stage.light(x, n.y, 12, n.color, 0.3)
     }
+
+    // Animated sea shimmer under the striped sun: short gold reflection dashes.
+    const seaRows = deckTop - (horizon + 1)
+    if (seaRows > 1) {
+      for (let i = 0; i < 6; i++) {
+        const y = horizon + 1 + (i % seaRows)
+        const spread = 5 + (i % 3) * 7
+        const drift = Math.round(Math.sin(time * (1.2 + i * 0.3) + i * 1.9) * spread)
+        const sx = Math.max(pillar + 2, Math.min(W - pillar - 4, sun.x + drift))
+        const sw = i % 2 === 0 ? 3 : 2
+        const col = i % 3 === 0 ? DUSK.sun0 : DUSK.sun1
+        rect(g, col, sx, y, sw, 1)
+        stage.emit(sx, y, sw, 1)
+      }
+    }
+
+    // Stone pillar telemetry beacons: quiet alternating cyan/pink bay pips.
+    const ledY = lintel + 4
+    const beat = Math.floor(time * 2.2) % 2
+    for (const side of [0, 1]) {
+      const lx = side ? W - pillar + 3 : pillar - 4
+      const active = (side === 0) ? beat === 0 : beat === 1
+      const col = active ? DUSK.neon : DUSK.neonC
+      rect(g, col, lx, ledY, 1, 1)
+      stage.emit(lx, ledY, 1, 1)
+      if (active) stage.light(lx + 0.5, ledY + 0.5, 6, col, 0.35)
+    }
+
+    // Distant coastal patrol craft gliding across the dusk sky every ~11 s.
+    if (time > 0) {
+      const cycle = time % 11
+      if (cycle < 3.4) {
+        const t = cycle / 3.4
+        const px = Math.round(pillar + 4 + t * (W - pillar * 2 - 8))
+        const py = Math.round(lintel + 6 + Math.sin(t * Math.PI) * 3)
+        rect(g, DUSK.starHi, px, py, 2, 1)
+        rect(g, DUSK.neonC, px - 2, py, 2, 1)
+        stage.emit(px - 2, py, 4, 1)
+        stage.light(px, py, 7, DUSK.neonC, 0.4)
+      }
+    }
   }
 
   return { layout, draw }

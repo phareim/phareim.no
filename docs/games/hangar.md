@@ -1,57 +1,66 @@
-## Hangar — the pilot profile, high scores and adventures
+## Hangar — the Neon Coast pilot bay, 3D ship garage and logbook
 
-`?theme=hangar` is a live theme, reached by the HANGAR door in the portal's arcade. The screen
-fills with the pilot: portrait and name, then a STATUS block (games with a score, adventures
-started), the HIGH SCORES (seven games, with rank) and the ADVENTURES rows (Neon Shrine: step n/N
-and play time; Another Shore: `CH n/5` and play time; one row per save slot, or the best finish). Nothing
-here is chosen: the ship bay and its ◀ ▶ picker went on 2026-10-13.
+`?theme=hangar` is a live theme, reached by the HANGAR door in the portal's arcade.
+The bay pairs an interactive 3D Super FX ship garage with the pilot's callsign rank
+badges, arcade mastery ribbons, high scores and adventure logbook.
 
-**Look** (2026-09-25, layout 2026-10-13): Neon Shrine's pixel look, like the games
-(`docs/games/pixel-look.md`).
+**Look**: Neon Shrine's pixel look, like the games (`docs/games/pixel-look.md`).
 
 - *Backdrop* (`Horizon.vue`, scene in `pixel.ts`): a shrine-stone launch
   bay on the coast at dusk, on the shared pixel stage. Two stone pillars
-  with braziers and cyan neon and a lintel with hanging lamps and a pink
-  strip frame the bay's mouth; through it, the sea, the ridges and the
-  striped sun. The deck runs out in perspective flagstones, and a launch
-  rail of rose path between two rails carries running lights that chase
-  out towards the sky. Reduced motion draws it once.
-- *Panel*: `.px-box` (Neon Shrine's dialog box) with all text in the
-  pixel font at 16 px (name 24/32 px). The box fills the screen; on a
-  short phone its list scrolls inside it. The portrait (`PixelPortrait.vue`)
-  is the pilot's painting shrunk into a 32×32 canvas and shown at 2×
-  (4× on wide screens) with hard pixels; `avatarFull` from `/api/profile`,
-  the thumbnail meanwhile.
-- *Layout*: one flow on phones; two columns from 720 px (pilot and status
-  left, high scores and adventures right, with the scores' column top
-  aligned to the pilot). The top padding clears the radio, the bottom the
-  ⌂ chip.
+  with braziers, pulsing telemetry pips and cyan neon plus a lintel with
+  hanging lamps and a pink strip frame the bay's mouth; through it, the
+  shimmering dusk sea, the ridges, the striped sun and an occasional
+  distant coastal patrol craft. The deck runs out in perspective flagstones
+  with chasing rail lights. Reduced motion draws it once.
+- *3D Ship Garage* (`ShipViewer.vue`, async via `defineAsyncComponent`,
+  simulation in `baySim.ts`): renders the player's ship (`themes/ships/three.ts`)
+  through Star Fox's Bayer quantizer (`themes/starfox/pixel.ts`) onto the
+  shared pixel stage at the exact whole-number scale of the bay behind it.
+  Supports mouse and single-finger touch orbit drag with rotational inertia,
+  double-click / double-tap / `R` spring reset, a 3-round staggered **FIRE**
+  test-fire volley from each craft's real hardpoints (twin wingtip cannons on
+  Dart; wide wingtips plus chin cannon on Vandal) with recoil and dynamic
+  bolt lighting, hold/tap **BURN** afterburner plasma cone and exhaust
+  sparks, **SPEC** holographic wireframe blueprint inspection with a
+  sweeping laser scan ring, and five Neon Shrine **FLAIR** accent/trail
+  liveries (`localStorage` key `phareim.shipFlair`, also read by
+  `buildPlayerShip` in Star Fox). Falls back cleanly to a 2D pixel schematic
+  if WebGL is unavailable.
+- *Pilot Callsign, Rank Badges & Logbook* (`mastery.ts`, `PixelPortrait.vue`,
+  `Landing.vue`): derives Pilot Mastery Points (MP), a 7-tier callsign rank
+  ladder (`I · CADET` through `VII · NEON LEGEND`) with a 10-cell progress
+  gauge, and six commendation ribbons (`SORTIE`, `VANDAL`, `CROWN`,
+  `PODIUM`, `TOUR`, `QUEST`) strictly client-side from `/api/profile` with
+  zero server API changes. Below the ribbons sit the nine high-score rows
+  (gold `#1`, pink podium, cyan `#4+`) and visible adventure save summaries.
+- *Audio* (`audio.ts`, `audioCues.ts`, `SoundToggle.vue`): tactile procedural
+  bay clicks, turntable clunks, Dart/Vandal weapon salvos, thruster surges,
+  blueprint sweeps and flair chimes routed through `useSound`'s shared bus.
+  Never parks the global radio and obeys `SoundToggle` mute automatically.
+- *Layout & Controls*: viewport locked to `var(--app-height, 100dvh)` with
+  safe-area clearances for `RadioWidget` (top-right), `SoundToggle`
+  (bottom-left) and `HomeChip` (bottom-right). Phones (`< 820 px`, checked
+  at 375×667) use a persistent pilot header plus a `SHIP BAY` / `LOGBOOK`
+  tab switcher so the 3D garage fits without scrolling; desktop (`>= 820 px`)
+  shows the 3D ship bay on the left and the pilot dossier + logbook on the
+  right. Keyboard: `◀`/`▶` (or `A`/`D`) cycle ships, `F`/`Space` test-fire,
+  `B` hold afterburner, `W`/`X` blueprint mode, `C` cycle flair, `R` reset
+  orbit, `Enter` equip unlocked ship; `Esc` returns straight to the portal
+  and `M` remains global for `RadioWidget`.
 
-**Ships (no longer in the Hangar).** `themes/ships/ships.ts` is still the catalogue
-the games read (colours + `dart`/`vandal` variant, plain TS shared client/server/tests).
-`dart` is the starter; `vandal` unlocks at scores in 4 distinct games. The server still
-validates the unlock (`POST /api/ship/select`, 423 when locked), and the pick is still
-stored (`players.selected_ship`, localStorage `phareim.ship`), so a player who picked the
-Vandal before 2026-10-13 still flies it in the ship games. `composables/useShip.ts` keeps
-`readShipDef()` for the games and `loadProfile()` for the Hangar; `selectShip` is still
-there, but no screen calls it. `themes/ships/three.ts` builds the low-poly model Star Fox uses.
-Removing the Vandal and the server's ship columns is a separate change: it alters what
-the games fly.
+**Ships & Wiring.** `themes/ships/ships.ts` holds the shared catalogue
+(`dart` starter; `vandal` unlocks at scores in 4 distinct games), arcade
+spec bars, local weapon/engine hardpoints and local accent/trail flairs.
+`GET /api/profile?player=` returns bests, ship states, selected ship,
+distinct game count and adventure saves; `POST /api/ship/select` validates
+the unlock (423 when locked) and stores `players.selected_ship` (mirrored
+in `localStorage` `phareim.ship` via `composables/useShip.ts`). Games
+re-read the ship on every start: G-Type, Star Fox (`buildPlayerShip`),
+Invaders and Another Shore.
 
-**Wiring.** Migration `0004_ships.sql` (`players.selected_ship`,
-`player_ships` with reserved xp/level). `GET /api/profile?player=` →
-bests + ships + selected + distinct count + `saves` (the adventure save
-slots, see `docs/games/neon-shrine.md`). Unlock is derived live
-from `COUNT(DISTINCT game)`, so no backfill. Games re-read the ship on
-every start: G-Type (hull,
-flame core, trim Force pod, vandal chin fin), Star Fox
-(`scene/player.ts` builds it with the shared `buildPlayerShip` when the
-theme mounts), Invaders (same 1978 silhouette in hull colour, trim base row,
-hull-coloured bolts; glow cache keyed per colour). The Galaga cabinet no longer wears it
-(2026-10-13): Rex & Nova: Space Voyagers I flies Rex's Wagon and Nova's Scooter, which are
-bitmaps, and does not call `readShipDef`.
-
-**Tests.** `npm run test:ships` (catalogue + unlock, in CI). The
-2D harnesses (G-Type, Invaders) stub `readShipDef` (imports are stripped in the vm) and
-assert reset/start re-reads the pick; G-Type also smoke-draws both
-variants against an absorbing ctx stub. Verified 2026-09-09 (ship bay, since removed).
+**Tests.** `npm run test:ships` (`tests/ships.test.mjs`) covers the ship
+catalogue, unlock progression, specs/hardpoints, flair overrides and
+storage safety, pilot mastery ranks and ribbons, 3D bay simulation physics,
+procedural audio cues and `Landing.vue`'s async-chunk boundary. `npm run
+test:starfox` verifies Star Fox's shared `themes/ships/` contracts.
