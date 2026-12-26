@@ -94,6 +94,47 @@ export const rtypeSfx = {
     }
   },
 
+  resonanceAmplify(tier: 2 | 3): void {
+    // Harmonic crystalline tether surge + widened plasma discharge!
+    playTone({ note: 76, dur: 0.1, type: 'triangle', vol: 0.32 })
+    playTone({ note: 83, dur: 0.12, type: 'square', vol: 0.28, delay: 0.035 })
+    playTone({ note: 88, dur: 0.18, type: 'sine', vol: 0.32, delay: 0.07 })
+    playTone({ freq: tier === 3 ? 2200 : 1750, glideTo: 130, dur: 0.48, type: 'sawtooth', vol: 0.44, delay: 0.03 })
+    playTone({ freq: 140, glideTo: 36, dur: 0.52, type: 'sine', vol: 0.62 })
+    playNoise({ dur: 0.42, vol: 0.44, cutoff: 4200, highpass: 350 })
+  },
+
+  forceJoust(): void {
+    // Heavy metallic Force-joust parry clang + golden counter harmonic!
+    playTone({ freq: 1680, glideTo: 580, dur: 0.14, type: 'square', vol: 0.36 })
+    playTone({ note: 81, dur: 0.11, type: 'triangle', vol: 0.3, delay: 0.03 })
+    playTone({ note: 88, dur: 0.16, type: 'sine', vol: 0.28, delay: 0.07 })
+    playNoise({ dur: 0.14, vol: 0.34, highpass: 1400, cutoff: 4800 })
+  },
+
+  railFire(): void {
+    playTone({ freq: 2100, glideTo: 240, dur: 0.2, type: 'sawtooth', vol: 0.32 })
+    playNoise({ dur: 0.12, vol: 0.24, highpass: 1200, cutoff: 4400 })
+  },
+
+  medal(): void {
+    for (const [i, note] of [76, 81, 88, 93].entries()) {
+      playTone({ note, dur: 0.12, type: 'triangle', vol: 0.3, delay: i * 0.065 })
+    }
+  },
+
+  rushResupply(): void {
+    for (const [i, note] of [69, 74, 78, 81, 86].entries()) {
+      playTone({ note, dur: 0.11, type: 'square', vol: 0.24, delay: i * 0.055 })
+    }
+  },
+
+  rushClear(): void {
+    for (const [i, note] of [72, 76, 79, 84, 88, 91, 96].entries()) {
+      playTone({ note, dur: 0.18, type: i % 2 === 0 ? 'square' : 'triangle', vol: 0.32, delay: i * 0.09 })
+    }
+  },
+
   forceLaunch(): void {
     playTone({ freq: 260, glideTo: 780, dur: 0.14, type: 'sawtooth', vol: 0.28 })
     playNoise({ dur: 0.12, vol: 0.2, highpass: 900, cutoff: 3600 })

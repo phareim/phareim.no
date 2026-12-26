@@ -41,8 +41,30 @@ export type SubWeaponType = 'missiles' | 'rapid' | 'quick'
 export type PickupKind = CrystalType | SubWeaponType
 export type ForceMode = 'front' | 'rear' | 'launched' | 'returning'
 export type DockSide = 'front' | 'rear'
-export type BossKind = 'dobkera' | 'dreadnought' | 'hydra' | 'seraph'
-export type EnemyKind = 'drone' | 'weaver' | 'hex' | 'gunship' | 'pow' | 'turret' | 'shielder' | 'stalker' | 'mine' | 'serpent'
+export type GameMode = 'campaign' | 'boss_rush'
+export type BossKind = 'dobkera' | 'dreadnought' | 'hydra' | 'seraph' | 'hyperion' | 'leviathan'
+export type EnemyKind =
+  | 'drone' | 'weaver' | 'hex' | 'gunship' | 'pow' | 'turret'
+  | 'shielder' | 'stalker' | 'mine' | 'serpent'
+  | 'railgun' | 'sweeper' | 'hunter'
+export type TerrainStyle = 'cavern' | 'foundry' | 'hive' | 'citadel' | 'reactor' | 'void'
+export type MedalId = 'pod_master' | 'one_life_sector' | 'resonance_kill'
+
+export interface MedalSpec {
+  id: MedalId
+  label: string
+  short: string
+  color: string
+  bonus: number
+}
+
+export const MEDAL_SPECS: Record<MedalId, MedalSpec> = {
+  pod_master: { id: 'pod_master', label: 'POD MASTER', short: 'POD', color: '#2ff3ff', bonus: 1000 },
+  one_life_sector: { id: 'one_life_sector', label: 'ONE-LIFE SECTOR', short: '1-LIFE', color: '#ffd23f', bonus: 1500 },
+  resonance_kill: { id: 'resonance_kill', label: 'RESONANCE KILL', short: 'RES', color: '#ff8ae0', bonus: 1000 },
+}
+
+export const ALL_MEDALS: readonly MedalId[] = ['pod_master', 'one_life_sector', 'resonance_kill']
 
 export interface PickupSpec {
   kind: PickupKind
@@ -77,7 +99,11 @@ export interface SectorDef {
   hasRearStalkers: boolean
   hasMines: boolean
   hasSerpents: boolean
-  terrainStyle: 'cavern' | 'foundry' | 'hive' | 'citadel'
+  hasRailguns: boolean
+  hasSweepers: boolean
+  hasHunters: boolean
+  hasCollapsingCorridors: boolean
+  terrainStyle: TerrainStyle
 }
 
 export const SECTORS: readonly SectorDef[] = [
@@ -86,6 +112,7 @@ export const SECTORS: readonly SectorDef[] = [
     bossKind: 'dobkera', bossName: 'DOBKERA-PRIME',
     baseScroll: 175, minGap: 0.58,
     hasLaserGates: false, hasRearStalkers: false, hasMines: false, hasSerpents: false,
+    hasRailguns: false, hasSweepers: false, hasHunters: false, hasCollapsingCorridors: false,
     terrainStyle: 'cavern',
   },
   {
@@ -93,6 +120,7 @@ export const SECTORS: readonly SectorDef[] = [
     bossKind: 'dreadnought', bossName: 'AEGIS DREADNOUGHT',
     baseScroll: 195, minGap: 0.56,
     hasLaserGates: true, hasRearStalkers: false, hasMines: false, hasSerpents: false,
+    hasRailguns: false, hasSweepers: false, hasHunters: false, hasCollapsingCorridors: false,
     terrainStyle: 'foundry',
   },
   {
@@ -100,14 +128,32 @@ export const SECTORS: readonly SectorDef[] = [
     bossKind: 'hydra', bossName: 'HYDRA MATRIX',
     baseScroll: 205, minGap: 0.54,
     hasLaserGates: false, hasRearStalkers: true, hasMines: true, hasSerpents: true,
+    hasRailguns: false, hasSweepers: false, hasHunters: false, hasCollapsingCorridors: false,
     terrainStyle: 'hive',
   },
   {
-    id: 3, code: 'S4', name: 'OBLIVION CORE', subtitle: 'VOID CITADEL',
+    id: 3, code: 'S4', name: 'OBLIVION CORE', subtitle: 'PRISM SANCTUARY',
     bossKind: 'seraph', bossName: 'OMEGA SERAPH',
-    baseScroll: 225, minGap: 0.52,
+    baseScroll: 220, minGap: 0.52,
     hasLaserGates: true, hasRearStalkers: true, hasMines: true, hasSerpents: true,
+    hasRailguns: false, hasSweepers: false, hasHunters: false, hasCollapsingCorridors: false,
     terrainStyle: 'citadel',
+  },
+  {
+    id: 4, code: 'S5', name: 'NEON REACTOR', subtitle: 'THERMAL COOLANT CORE',
+    bossKind: 'hyperion', bossName: 'HYPERION CORE',
+    baseScroll: 232, minGap: 0.52,
+    hasLaserGates: true, hasRearStalkers: false, hasMines: false, hasSerpents: false,
+    hasRailguns: true, hasSweepers: true, hasHunters: false, hasCollapsingCorridors: false,
+    terrainStyle: 'reactor',
+  },
+  {
+    id: 5, code: 'S6', name: 'VOID CITADEL', subtitle: 'COLLAPSING MONOLITH',
+    bossKind: 'leviathan', bossName: 'ARCHON LEVIATHAN',
+    baseScroll: 245, minGap: 0.50,
+    hasLaserGates: false, hasRearStalkers: true, hasMines: true, hasSerpents: true,
+    hasRailguns: true, hasSweepers: false, hasHunters: true, hasCollapsingCorridors: true,
+    terrainStyle: 'void',
   },
 ]
 
@@ -212,6 +258,9 @@ export interface WaveBeam {
   maxLife: number
   t: number
   hitIds: Set<number>
+  amplified: boolean
+  ampX?: number
+  ampY?: number
 }
 
 export interface EnemyBullet {
@@ -257,6 +306,16 @@ export interface Enemy {
   serpentGroupId?: number
   serpentIndex?: number
   isHead?: boolean
+  // Magnetic Rail Cannon (S5/S6)
+  railWarnT?: number
+  railTargetY?: number
+  // Laser Sweeper (S5)
+  sweepAngle?: number
+  sweepDir?: number
+  sweepWarnT?: number
+  sweepActiveT?: number
+  // Void Hunter (S6)
+  dashT?: number
   // POW drop
   dropKind?: PickupKind
 }
@@ -282,9 +341,16 @@ export interface EdgeWarning {
   enemyKind: 'stalker'
 }
 
+export type BossPartKind =
+  | 'clawTop' | 'clawBot' | 'turretTop' | 'missileBot'
+  | 'shield' | 'node' | 'pylonTop' | 'pylonBot'
+  | 'coolRod' | 'pincerTop' | 'pincerBot'
+
+export type PincerJoustState = 'attached' | 'telegraph' | 'lunge' | 'stunned' | 'return'
+
 export interface BossPart {
   id: number
-  kind: 'clawTop' | 'clawBot' | 'turretTop' | 'missileBot' | 'shield' | 'node' | 'pylonTop' | 'pylonBot'
+  kind: BossPartKind
   label: string
   ox: number
   oy: number
@@ -300,6 +366,12 @@ export interface BossPart {
   shotT: number
   score: number
   blocksCore?: boolean
+  // Detachable Force-jousting pincers (Archon Leviathan)
+  joustState?: PincerJoustState
+  joustT?: number
+  joustVx?: number
+  joustVy?: number
+  joustCooldown?: number
 }
 
 export interface BossLaser {
@@ -307,6 +379,7 @@ export interface BossLaser {
   x: number
   y: number
   angle: number
+  sweepRate?: number
   width: number
   warnT: number
   maxWarn: number
@@ -335,6 +408,8 @@ export interface Boss {
   burstT: number
   laserT: number
   spawnT: number
+  sweepSign: number
+  overheated: boolean
   parts: BossPart[]
   lasers: BossLaser[]
   tail: { x: number; y: number }[]
@@ -380,6 +455,15 @@ export interface Banner {
   maxT: number
 }
 
+export interface MedalToast {
+  id: MedalId
+  label: string
+  color: string
+  bonus: number
+  t: number
+  maxT: number
+}
+
 // ---------------------------------------------------------------------------
 // Events (consumed by Shooter.vue for audio, particles, flashes & Vue emits)
 // ---------------------------------------------------------------------------
@@ -390,12 +474,15 @@ export type GameEvent =
   | { type: 'missileFire' }
   | { type: 'chargeTier'; tier: 1 | 2 | 3 }
   | { type: 'waveCannon'; tier: 1 | 2 | 3; x: number; y: number }
+  | { type: 'resonanceAmplify'; tier: 2 | 3; x: number; y: number; mult: number }
   | { type: 'forceLaunch'; side: DockSide; x: number; y: number }
   | { type: 'forceRecall'; x: number; y: number }
   | { type: 'forceDock'; side: DockSide; x: number; y: number }
   | { type: 'forceAbsorb'; x: number; y: number }
+  | { type: 'forceJoust'; label: string; x: number; y: number; damage: number }
   | { type: 'reflectBounce'; x: number; y: number }
   | { type: 'shieldClank'; x: number; y: number }
+  | { type: 'railFire'; x: number; y: number }
   | { type: 'enemyHit'; x: number; y: number }
   | { type: 'enemyKill'; kind: EnemyKind; x: number; y: number; heavy: boolean; score: number }
   | { type: 'formationClear'; x: number; y: number; bonus: number }
@@ -403,12 +490,15 @@ export type GameEvent =
   | { type: 'pickup'; kind: PickupKind; levelUp: boolean; level: number; x: number; y: number }
   | { type: 'multUp'; mult: number; x: number; y: number }
   | { type: 'extraLife'; lives: number }
+  | { type: 'medal'; id: MedalId; label: string; bonus: number }
   | { type: 'playerHit'; x: number; y: number; lives: number; gameOver: boolean }
   | { type: 'bossWarning'; name: string; sector: number }
   | { type: 'bossPartBreak'; label: string; x: number; y: number; score: number }
   | { type: 'bossPhase'; phase: 2 | 3; name: string; x: number; y: number }
   | { type: 'bossLaserFire'; x: number; y: number }
   | { type: 'bossKill'; name: string; x: number; y: number; score: number; nextSector: number; loop: number }
+  | { type: 'bossRushResupply'; x: number; y: number }
+  | { type: 'bossRushClear'; score: number; time: number }
   | { type: 'sectorEnter'; sector: number; loop: number; name: string; subtitle: string }
   | { type: 'deathEmit' }
 
@@ -465,6 +555,7 @@ export interface GameState {
   rng: Rng
   nextId: number
 
+  mode: GameMode
   started: boolean
   demo: boolean
   gameOver: boolean
@@ -473,7 +564,7 @@ export interface GameState {
 
   t: number // simulation clock (s)
   elapsed: number // total active time (s)
-  sectorIdx: number // 0..3
+  sectorIdx: number // 0..5
   prevSectorIdx: number
   sectorBlend: number // 0..1 transition blend
   sectorElapsed: number // time in current sector (s)
@@ -486,6 +577,13 @@ export interface GameState {
   bossOpen: number // 0..1 smooth terrain widening during boss
   lastWorldSpeed: number
 
+  // Boss Rush progression
+  rushBossIndex: number
+  rushTime: number
+  rushCompleted: boolean
+  rushNextBossT: number
+  rushResupplyDone: boolean
+
   score: number
   nextExtraLifeAt: number
   distPx: number
@@ -493,6 +591,17 @@ export interface GameState {
   multIdx: number
   mult: number
   killCount: number
+
+  // Run Medals & mastery telemetry
+  medals: MedalId[]
+  medalToast: MedalToast | null
+  sectorNoHit: boolean
+  rushNoHitStreak: number
+  podKills: number
+  podAbsorbs: number
+  podJousts: number
+  resonanceKills: number
+  resonanceCount: number
 
   hitstopT: number
   shake: number
@@ -574,6 +683,25 @@ export function chargeFraction(g: GameState): number {
   return clamp(g.chargeT / Math.max(0.01, maxT), 0, 1)
 }
 
+/** Crisp 0..1 progress through the active sector (or Boss Rush gauntlet). */
+export function sectorProgress(g: GameState): number {
+  if (g.mode === 'boss_rush') {
+    const done = g.rushCompleted ? SECTORS.length : g.rushBossIndex
+    return clamp(done / SECTORS.length, 0, 1)
+  }
+  if (g.boss || g.bossWarningT > 0) return 1
+  return clamp(g.sectorElapsed / SECTOR_DURATION, 0, 1)
+}
+
+/** True when a launched Force Pod is aligned in front to amplify a Tier-2/3 Wave Cannon. */
+export function canResonatePreview(g: GameState): boolean {
+  if (!g.started || g.gameOver || !g.ship.alive) return false
+  if (currentChargeTier(g) < 2) return false
+  const f = g.force
+  if (f.mode !== 'launched' && f.mode !== 'returning') return false
+  return f.x > g.ship.x + 16 && Math.abs(f.y - g.ship.y) < 46
+}
+
 export function gapFrac(g: GameState): number {
   if (!g.started) return 0.9
   const sec = currentSector(g)
@@ -615,6 +743,15 @@ function rawWallAt(g: GameState, sx: number, side: 'ceil' | 'floor'): number {
     // Sharp angular monolith ridges.
     const tri = Math.abs(((wx * 0.004 + seed) % 2 + 2) % 2 - 1) * 2 - 1
     n = tri * 0.9 + Math.sin(wx * 0.013 + seed) * 0.45
+  } else if (style === 'reactor') {
+    // Stepped coolant manifold chambers with pulsing conduit bays.
+    const bay = Math.round(Math.sin(wx * 0.0065 + seed) * 2) / 2
+    n = bay * 0.95 + Math.sin(wx * 0.019 + g.t * 1.6) * 0.25
+  } else if (style === 'void') {
+    // Collapsing monolithic corridors: rhythmic jagged pillars that breathe inward!
+    const pillar = Math.round(Math.sin(wx * 0.007 + seed) * 1.5) / 1.5
+    const collapse = Math.sin(wx * 0.0055 - g.t * 1.45) * 0.72 * (1 - g.bossOpen * 0.9)
+    n = pillar * 0.85 + (side === 'ceil' ? Math.abs(collapse) : -Math.abs(collapse))
   }
   const amp = g.H * 0.042 * (1 - g.bossOpen * 0.65)
   return c + (side === 'ceil' ? -gap / 2 : gap / 2) + n * amp
@@ -628,7 +765,7 @@ export function wallYAt(g: GameState, sx: number, side: 'ceil' | 'floor'): numbe
   const style = currentSector(g).terrainStyle
   const peakScale = !g.started
     ? 0.03
-    : (style === 'foundry' ? 0.042 : style === 'citadel' ? 0.075 : 0.065) * (1 - g.bossOpen * 0.75)
+    : (style === 'foundry' ? 0.042 : style === 'reactor' ? 0.05 : style === 'citadel' || style === 'void' ? 0.075 : 0.065) * (1 - g.bossOpen * 0.75)
 
   const sample = (n: number) => {
     const x = n * TERRAIN_STEP - g.scrollX
@@ -717,10 +854,14 @@ export function createGame(opts: CreateOpts = {}): GameState {
   const sy = H / 2
   const g: GameState = {
     W, H, portrait, bandBottom, rng, nextId: 1,
+    mode: 'campaign',
     started: false, demo: true, gameOver: false, deathAt: 0, deathEmitted: false,
     t: 0, elapsed: 0, sectorIdx: 0, prevSectorIdx: 0, sectorBlend: 1, sectorElapsed: 0, loop: 1,
     waveStep: 0, spawnT: 1.0, powTimer: 5.5, gateTimer: 9, bossWarningT: 0, bossOpen: 0, lastWorldSpeed: 100,
+    rushBossIndex: 0, rushTime: 0, rushCompleted: false, rushNextBossT: 0, rushResupplyDone: false,
     score: 0, nextExtraLifeAt: 15000, distPx: 0, lives: LIVES_START, multIdx: 0, mult: 1, killCount: 0,
+    medals: [], medalToast: null, sectorNoHit: true, rushNoHitStreak: 0,
+    podKills: 0, podAbsorbs: 0, podJousts: 0, resonanceKills: 0, resonanceCount: 0,
     hitstopT: 0, shake: 0, beamShakeT: 0, screenFlash: 0, screenFlashColor: '#2ff3ff',
     scrollX: 0, terrainPhase: 0, terrainSeedA: 1.7 + rng() * 5, terrainSeedB: 4.2 + rng() * 5,
     ship: { x: sx, y: sy, vx: 0, vy: 0, alive: true, invulnUntil: 0, respawnAt: 0 },
@@ -736,7 +877,8 @@ export function createGame(opts: CreateOpts = {}): GameState {
   return g
 }
 
-function resetWorldCommon(g: GameState, isDemo: boolean): void {
+function resetWorldCommon(g: GameState, isDemo: boolean, mode: GameMode = 'campaign'): void {
+  g.mode = mode
   g.started = !isDemo
   g.demo = isDemo
   g.gameOver = false
@@ -754,7 +896,12 @@ function resetWorldCommon(g: GameState, isDemo: boolean): void {
   g.powTimer = isDemo ? 8 : 5.5
   g.gateTimer = 9
   g.bossWarningT = 0
-  g.bossOpen = 0
+  g.bossOpen = mode === 'boss_rush' && !isDemo ? 0.85 : 0
+  g.rushBossIndex = 0
+  g.rushTime = 0
+  g.rushCompleted = false
+  g.rushNextBossT = 0
+  g.rushResupplyDone = false
   g.score = 0
   g.nextExtraLifeAt = 15000
   g.distPx = 0
@@ -762,6 +909,15 @@ function resetWorldCommon(g: GameState, isDemo: boolean): void {
   g.multIdx = 0
   g.mult = 1
   g.killCount = 0
+  g.medals = []
+  g.medalToast = null
+  g.sectorNoHit = true
+  g.rushNoHitStreak = 0
+  g.podKills = 0
+  g.podAbsorbs = 0
+  g.podJousts = 0
+  g.resonanceKills = 0
+  g.resonanceCount = 0
   g.hitstopT = 0
   g.shake = 0
   g.beamShakeT = 0
@@ -775,8 +931,8 @@ function resetWorldCommon(g: GameState, isDemo: boolean): void {
   const sy = g.H / 2
   g.ship = { x: sx, y: sy, vx: 0, vy: 0, alive: true, invulnUntil: isDemo ? 0 : 1.5, respawnAt: 0 }
   g.force = makeForce(sx, sy)
-  if (isDemo) {
-    // Let attract mode show off a Red Helix crystal right away!
+  if (isDemo || mode === 'boss_rush') {
+    // Attract mode & Boss Rush arm the Force Pod Lv 2 + Red Helix right out of the gate!
     g.force.crystal = 'red'
     g.force.level = 2
   }
@@ -804,15 +960,28 @@ function resetWorldCommon(g: GameState, isDemo: boolean): void {
   g.events = []
 }
 
-export function startRun(g: GameState): void {
-  resetWorldCommon(g, false)
+export function startRun(g: GameState, mode: GameMode = 'campaign'): void {
+  resetWorldCommon(g, false, mode)
   const sec = currentSector(g)
-  g.banner = { title: `${sec.code} · ${sec.name}`, subtitle: sec.subtitle, color: '#2ff3ff', t: 0, maxT: 2.6 }
-  g.events.push({ type: 'sectorEnter', sector: 0, loop: 1, name: sec.name, subtitle: sec.subtitle })
+  if (mode === 'boss_rush') {
+    g.bossWarningT = 1.6
+    g.banner = {
+      title: `BOSS RUSH 1/${SECTORS.length}`,
+      subtitle: sec.bossName,
+      color: '#ff3b5c',
+      t: 0,
+      maxT: 1.6,
+    }
+    g.events.push({ type: 'sectorEnter', sector: 0, loop: 1, name: sec.name, subtitle: 'BOSS RUSH' })
+    g.events.push({ type: 'bossWarning', name: sec.bossName, sector: 0 })
+  } else {
+    g.banner = { title: `${sec.code} · ${sec.name}`, subtitle: sec.subtitle, color: '#2ff3ff', t: 0, maxT: 2.6 }
+    g.events.push({ type: 'sectorEnter', sector: 0, loop: 1, name: sec.name, subtitle: sec.subtitle })
+  }
 }
 
 export function startDemo(g: GameState): void {
-  resetWorldCommon(g, true)
+  resetWorldCommon(g, true, 'campaign')
 }
 
 export function resizeGame(g: GameState, W: number, H: number, portrait: boolean, bandBottom: number): void {
@@ -889,6 +1058,34 @@ function addCallout(g: GameState, text: string, x: number, y: number, color: str
   g.callouts.push({ text, x, y, color, t: 0, maxT })
 }
 
+function checkExtraLife(g: GameState): void {
+  while (g.score >= g.nextExtraLifeAt) {
+    g.nextExtraLifeAt += 25000
+    if (g.lives < MAX_LIVES) {
+      g.lives++
+      addCallout(g, '1UP!', g.ship.x + 12, g.ship.y - 28, '#3fd8b0', 1.4)
+      g.events.push({ type: 'extraLife', lives: g.lives })
+    }
+  }
+}
+
+export function awardMedal(g: GameState, id: MedalId): boolean {
+  if (!g.started || g.medals.includes(id)) return false
+  const spec = MEDAL_SPECS[id]
+  g.medals.push(id)
+  g.score += spec.bonus
+  checkExtraLife(g)
+  g.medalToast = { id, label: spec.label, color: spec.color, bonus: spec.bonus, t: 0, maxT: 2.6 }
+  g.events.push({ type: 'medal', id, label: spec.label, bonus: spec.bonus })
+  return true
+}
+
+function checkPodMasterMedal(g: GameState): void {
+  if ((g.force.level >= 3 && (g.podKills >= 5 || g.podAbsorbs >= 10)) || g.podJousts >= 2) {
+    awardMedal(g, 'pod_master')
+  }
+}
+
 function addScore(g: GameState, base: number, x?: number, y?: number, countKill = false): void {
   if (countKill) {
     g.killCount++
@@ -903,14 +1100,7 @@ function addScore(g: GameState, base: number, x?: number, y?: number, countKill 
   }
   if (!g.started) return
   g.score += Math.round(base * g.mult)
-  while (g.score >= g.nextExtraLifeAt) {
-    g.nextExtraLifeAt += 25000
-    if (g.lives < MAX_LIVES) {
-      g.lives++
-      addCallout(g, '1UP!', g.ship.x + 12, g.ship.y - 28, '#3fd8b0', 1.4)
-      g.events.push({ type: 'extraLife', lives: g.lives })
-    }
-  }
+  checkExtraLife(g)
 }
 
 function syncBits(g: GameState): void {
@@ -1150,6 +1340,7 @@ export function releaseWaveCannon(g: GameState, forcedTier?: 1 | 2 | 3): 0 | 1 |
     maxLife: tier === 3 ? 1.55 : 1.35,
     t: 0,
     hitIds: new Set(),
+    amplified: false,
   }
   g.beams.push(bm)
   g.shake = Math.min(1, g.shake + spec.shake)
@@ -1166,8 +1357,8 @@ export function releaseWaveCannon(g: GameState, forcedTier?: 1 | 2 | 3): 0 | 1 |
 // Pickups
 // ---------------------------------------------------------------------------
 
-export function dropPickup(g: GameState, x: number, y: number, kind?: PickupKind): Pickup | null {
-  if (!g.started || g.gameOver || g.pickups.length >= 4) return null
+export function dropPickup(g: GameState, x: number, y: number, kind?: PickupKind, forceSpawn = false): Pickup | null {
+  if (!g.started || g.gameOver || (!forceSpawn && g.pickups.length >= 4)) return null
   const k = kind ?? PICKUP_CYCLE[g.pickupCycleIdx++ % PICKUP_CYCLE.length]!
   const p: Pickup = {
     id: g.nextId++,
@@ -1182,6 +1373,27 @@ export function dropPickup(g: GameState, x: number, y: number, kind?: PickupKind
   return p
 }
 
+/** Spawns the guaranteed Mid-Rush POW Resupply crates between Boss 3 and Boss 4. */
+export function spawnRushResupply(g: GameState): Pickup[] {
+  const dropped: Pickup[] = []
+  const cx = Math.max(g.ship.x + 150, g.W * 0.62)
+  const cy = g.H / 2
+  if (g.lives < LIVES_START) {
+    g.lives++
+    addCallout(g, '1UP RESUPPLY!', g.ship.x + 20, g.ship.y - 26, '#3fd8b0', 1.5)
+    g.events.push({ type: 'extraLife', lives: g.lives })
+  }
+  const nextCrystal: CrystalType = g.force.crystal === 'red' ? 'blue' : g.force.crystal === 'blue' ? 'yellow' : 'red'
+  const nextSub: SubWeaponType = !g.upgrades.quick ? 'quick' : !g.upgrades.rapid ? 'rapid' : 'missiles'
+  const p1 = dropPickup(g, cx, cy - 36, nextCrystal, true)
+  const p2 = dropPickup(g, cx + 34, cy + 36, nextSub, true)
+  if (p1) dropped.push(p1)
+  if (p2) dropped.push(p2)
+  g.rushResupplyDone = true
+  g.events.push({ type: 'bossRushResupply', x: cx, y: cy })
+  return dropped
+}
+
 export function applyPickup(g: GameState, kind: PickupKind, x: number, y: number): void {
   const spec = PICKUP_SPECS[kind]
   let levelUp = false
@@ -1193,6 +1405,7 @@ export function applyPickup(g: GameState, kind: PickupKind, x: number, y: number
       levelUp = true
       syncBits(g)
       addCallout(g, `FORCE LV.${g.force.level} · ${spec.short}`, x, y - 16, spec.color, 1.4)
+      checkPodMasterMedal(g)
     } else {
       addScore(g, 1000, x, y)
       addCallout(g, `${spec.short} +1000`, x, y - 16, '#ffd23f', 1.2)
@@ -1331,6 +1544,87 @@ export function spawnEdgeStalkerWarning(g: GameState): EdgeWarning {
   return w
 }
 
+export function spawnRailgun(g: GameState, d = difficulty(g)): Enemy {
+  const hp = 4 + Math.min(4, d.hpBonus)
+  const e: Enemy = {
+    id: g.nextId++,
+    kind: 'railgun',
+    x: g.W + 44,
+    y: corridorClampY(g, g.H * (0.26 + g.rng() * 0.48), g.W, 34),
+    vx: 110 * d.speedMul,
+    vy: 0,
+    size: 20,
+    hp, maxHp: hp,
+    t: 0,
+    score: 260,
+    flash: 0,
+    phase: g.rng() * Math.PI * 2,
+    parked: false,
+    shotT: 1.0,
+    railWarnT: 0,
+    railTargetY: 0,
+  }
+  g.enemies.push(e)
+  return e
+}
+
+export function spawnSweeper(g: GameState, d = difficulty(g)): Enemy {
+  const hp = 4 + Math.min(4, d.hpBonus)
+  const e: Enemy = {
+    id: g.nextId++,
+    kind: 'sweeper',
+    x: g.W + 42,
+    y: corridorClampY(g, g.H * (0.3 + g.rng() * 0.4), g.W, 38),
+    vx: 105 * d.speedMul,
+    vy: 0,
+    size: 18,
+    hp, maxHp: hp,
+    t: 0,
+    score: 240,
+    flash: 0,
+    phase: g.rng() * Math.PI * 2,
+    parked: false,
+    shotT: 1.1,
+    sweepAngle: Math.PI,
+    sweepDir: g.rng() > 0.5 ? 1 : -1,
+    sweepWarnT: 0,
+    sweepActiveT: 0,
+  }
+  g.enemies.push(e)
+  return e
+}
+
+export function spawnHunterSquad(g: GameState, d = difficulty(g)): Enemy[] {
+  const fid = g.nextId++
+  const y0 = corridorClampY(g, g.H * (0.28 + g.rng() * 0.44), g.W, 44)
+  const offsets = [[0, 0], [36, -34], [36, 34]] as const
+  g.formationCounts.set(fid, { alive: offsets.length, total: offsets.length })
+  const out: Enemy[] = []
+  for (const [idx, [dx, dy]] of offsets.entries()) {
+    const hp = 2 + Math.min(3, d.hpBonus)
+    const e: Enemy = {
+      id: g.nextId++,
+      kind: 'hunter',
+      x: g.W + 30 + dx,
+      y: corridorClampY(g, y0 + dy, g.W, 24),
+      vx: 210 * d.speedMul,
+      vy: 0,
+      size: 15,
+      hp, maxHp: hp,
+      t: 0,
+      score: 170,
+      flash: 0,
+      phase: idx * 0.7,
+      formationId: fid,
+      shotT: 0.9 + idx * 0.2,
+      dashT: 0.55 + idx * 0.15,
+    }
+    g.enemies.push(e)
+    out.push(e)
+  }
+  return out
+}
+
 export function spawnWave(g: GameState, d: ReturnType<typeof difficulty>): void {
   const sec = currentSector(g)
   const step = g.waveStep++
@@ -1394,6 +1688,19 @@ export function spawnWave(g: GameState, d: ReturnType<typeof difficulty>): void 
 
   // Handcrafted sector-flavored rotation!
   const roll = g.rng()
+  if (sec.hasHunters && step % 3 === 1) {
+    spawnHunterSquad(g, d)
+    return
+  }
+  if (sec.hasRailguns && step % 4 === 0) {
+    spawnRailgun(g, d)
+    if (g.sectorIdx >= 4 && g.rng() > 0.55) spawnRailgun(g, d)
+    return
+  }
+  if (sec.hasSweepers && step % 4 === 2) {
+    spawnSweeper(g, d)
+    return
+  }
   if (sec.hasSerpents && step % 5 === 2) {
     spawnSerpent(g, d)
     return
@@ -1568,7 +1875,7 @@ export function spawnBoss(g: GameState): Boss {
         score: 650,
       })
     }
-  } else {
+  } else if (sec.bossKind === 'seraph') {
     // Omega Seraph: Wing Pylons + Rotating Aegis Ring + Singularity Core!
     const pHp = Math.round(18 * scale)
     parts = [
@@ -1576,6 +1883,49 @@ export function spawnBoss(g: GameState): Boss {
       { id: g.nextId++, kind: 'pylonBot', label: 'SOUTH PYLON', ox: -10, oy: 72, x: bx - 10, y: by + 72, r: 19, hp: pHp, maxHp: pHp, alive: true, flash: 0, shotT: 1.8, score: 1000 },
     ]
     ring = { r: 52, angle: 0, gap: 0.92, broken: false }
+  } else if (sec.bossKind === 'hyperion') {
+    // S5 Hyperion Core: 4 destructible Cooling Rods + Meltdown Laser Sweep!
+    const rodHp = Math.round(14 * scale)
+    const rodCoords = [
+      [-26, -58, 'NORTH ROD A'],
+      [18, -58, 'NORTH ROD B'],
+      [-26, 58, 'SOUTH ROD A'],
+      [18, 58, 'SOUTH ROD B'],
+    ] as const
+    parts = rodCoords.map(([ox, oy, label], idx) => ({
+      id: g.nextId++,
+      kind: 'coolRod' as const,
+      label,
+      ox,
+      oy,
+      x: bx + ox,
+      y: by + oy,
+      r: 17,
+      hp: rodHp,
+      maxHp: rodHp,
+      alive: true,
+      flash: 0,
+      shotT: 1.3 + idx * 0.35,
+      score: 850,
+    }))
+  } else {
+    // S6 Archon Leviathan: 3-phase biomechanical dreadnought with detachable Force-jousting pincers!
+    const pincerHp = Math.round(20 * scale)
+    parts = [
+      {
+        id: g.nextId++, kind: 'pincerTop', label: 'DORSAL PINCER',
+        ox: -46, oy: -58, x: bx - 46, y: by - 58, r: 22,
+        hp: pincerHp, maxHp: pincerHp, alive: true, flash: 0, shotT: 1.6, score: 1200,
+        joustState: 'attached', joustT: 0, joustVx: 0, joustVy: 0, joustCooldown: 2.0,
+      },
+      {
+        id: g.nextId++, kind: 'pincerBot', label: 'VENTRAL PINCER',
+        ox: -46, oy: 58, x: bx - 46, y: by + 58, r: 22,
+        hp: pincerHp, maxHp: pincerHp, alive: true, flash: 0, shotT: 2.2, score: 1200,
+        joustState: 'attached', joustT: 0, joustVx: 0, joustVy: 0, joustCooldown: 3.6,
+      },
+    ]
+    for (let i = 0; i < 7; i++) tail.push({ x: bx + 32 + i * 16, y: by })
   }
 
   const boss: Boss = {
@@ -1585,8 +1935,8 @@ export function spawnBoss(g: GameState): Boss {
     x: bx,
     y: by,
     targetX,
-    coreR: 22,
-    bodyR: sec.bossKind === 'seraph' ? 62 : 52,
+    coreR: sec.bossKind === 'leviathan' ? 24 : 22,
+    bodyR: sec.bossKind === 'seraph' || sec.bossKind === 'leviathan' ? 64 : 54,
     hp: baseHp,
     maxHp: baseHp,
     phase: 1,
@@ -1595,8 +1945,10 @@ export function spawnBoss(g: GameState): Boss {
     flash: 0,
     shotT: 1.4,
     burstT: 3.4,
-    laserT: 5.0,
+    laserT: sec.bossKind === 'hyperion' ? 2.8 : 4.6,
     spawnT: 6.5,
+    sweepSign: 1,
+    overheated: false,
     parts,
     lasers: [],
     tail,
@@ -1606,7 +1958,7 @@ export function spawnBoss(g: GameState): Boss {
   return boss
 }
 
-function damageBossPart(g: GameState, boss: Boss, part: BossPart, dmg: number): void {
+function damageBossPart(g: GameState, boss: Boss, part: BossPart, dmg: number, fromResonance = false, fromPod = false): void {
   if (!part.alive) return
   part.hp -= dmg
   part.flash = 0.08
@@ -1618,21 +1970,45 @@ function damageBossPart(g: GameState, boss: Boss, part: BossPart, dmg: number): 
     addScore(g, part.score, part.x, part.y, true)
     addCallout(g, `${part.label} BROKEN!`, part.x, part.y - 16, '#ffd23f', 1.2)
     g.events.push({ type: 'bossPartBreak', label: part.label, x: part.x, y: part.y, score: part.score })
+    if (fromResonance) {
+      g.resonanceKills++
+      awardMedal(g, 'resonance_kill')
+    }
+    if (fromPod) {
+      g.podKills++
+      checkPodMasterMedal(g)
+    }
+    // Hyperion Core enters thermal overheat (+1.5x core damage) when all 4 cooling rods break!
+    if (boss.kind === 'hyperion' && !boss.overheated && boss.parts.every(p => p.kind !== 'coolRod' || !p.alive)) {
+      boss.overheated = true
+      g.screenFlash = Math.max(g.screenFlash, 0.28)
+      g.screenFlashColor = '#ffd23f'
+      addCallout(g, 'CORE MELTDOWN · 1.5X!', boss.x - 16, boss.y - 42, '#ffd23f', 1.5)
+    }
     // Cascade shock damage to core!
-    damageBossCore(g, boss, 5, true)
+    damageBossCore(g, boss, part.kind === 'coolRod' ? 6 : 5, true, fromResonance)
   } else {
     g.events.push({ type: 'enemyHit', x: part.x, y: part.y })
   }
 }
 
-function damageBossCore(g: GameState, boss: Boss, dmg: number, pierceShield = false): boolean {
+function damageBossCore(g: GameState, boss: Boss, dmg: number, pierceShield = false, fromResonance = false): boolean {
   if (!pierceShield) {
     const shieldUp = boss.parts.some(p => p.alive && p.blocksCore)
     if (shieldUp) return false
   }
-  boss.hp -= dmg
+  let effDmg = dmg
+  if (boss.kind === 'hyperion') {
+    if (boss.overheated) effDmg = Math.max(dmg + 1, Math.round(dmg * 1.5))
+    else if (!pierceShield) effDmg = Math.max(1, Math.round(dmg * 0.65))
+  }
+  boss.hp -= effDmg
   boss.flash = 0.07
   if (boss.hp <= 0) {
+    if (fromResonance) {
+      g.resonanceKills++
+      awardMedal(g, 'resonance_kill')
+    }
     killBoss(g)
     return true
   }
@@ -1645,9 +2021,14 @@ function damageBossCore(g: GameState, boss: Boss, dmg: number, pierceShield = fa
     g.screenFlashColor = '#ff7a1a'
     // Clear enemy bullets on phase transition for fair momentum.
     g.ebullets = []
-    addCallout(g, 'PHASE 2 · ENRAGED!', boss.x - 20, boss.y - 44, '#ff7a1a', 1.5)
+    const p2Text = boss.kind === 'hyperion'
+      ? 'PHASE 2 · MELTDOWN!'
+      : boss.kind === 'leviathan'
+        ? 'PHASE 2 · DREADNOUGHT!'
+        : 'PHASE 2 · ENRAGED!'
+    addCallout(g, p2Text, boss.x - 20, boss.y - 44, '#ff7a1a', 1.5)
     g.events.push({ type: 'bossPhase', phase: 2, name: boss.name, x: boss.x, y: boss.y })
-  } else if (boss.phase === 2 && frac <= 0.28 && (boss.kind === 'hydra' || boss.kind === 'seraph')) {
+  } else if (boss.phase === 2 && frac <= 0.28 && (boss.kind === 'hydra' || boss.kind === 'seraph' || boss.kind === 'leviathan')) {
     boss.phase = 3
     if (boss.ring && !boss.ring.broken) boss.ring.broken = true
     g.hitstopT = Math.max(g.hitstopT, 0.06)
@@ -1655,7 +2036,8 @@ function damageBossCore(g: GameState, boss: Boss, dmg: number, pierceShield = fa
     g.screenFlash = Math.max(g.screenFlash, 0.3)
     g.screenFlashColor = '#ff2fa0'
     g.ebullets = []
-    addCallout(g, 'CORE OVERLOAD!', boss.x - 20, boss.y - 44, '#ff2fa0', 1.6)
+    const p3Text = boss.kind === 'leviathan' ? 'LEVIATHAN OVERDRIVE!' : 'CORE OVERLOAD!'
+    addCallout(g, p3Text, boss.x - 20, boss.y - 44, '#ff2fa0', 1.6)
     g.events.push({ type: 'bossPhase', phase: 3, name: boss.name, x: boss.x, y: boss.y })
   } else {
     g.events.push({ type: 'enemyHit', x: boss.x, y: boss.y })
@@ -1677,11 +2059,77 @@ function killBoss(g: GameState): void {
   g.screenFlash = 0.42
   g.screenFlashColor = '#fff4ff'
   addScore(g, bonus, bx, by, true)
-  // Guaranteed Crystal drop!
+
+  // Check ONE-LIFE SECTOR medal!
+  if (g.mode === 'campaign') {
+    if (g.sectorNoHit) awardMedal(g, 'one_life_sector')
+    g.sectorNoHit = true
+  } else {
+    if (g.sectorNoHit) {
+      g.rushNoHitStreak++
+      if (g.rushNoHitStreak >= 3) awardMedal(g, 'one_life_sector')
+    }
+    g.sectorNoHit = true
+  }
+
+  // Boss Rush progression: all 6 biomechanical bosses back-to-back!
+  if (g.mode === 'boss_rush') {
+    if (g.rushBossIndex >= SECTORS.length - 1) {
+      // ALL 6 BOSSES DEFEATED — BOSS RUSH CLEAR!
+      g.rushCompleted = true
+      addScore(g, 5000, bx, by)
+      g.gameOver = true
+      g.deathAt = g.t
+      g.banner = {
+        title: 'BOSS RUSH CLEAR!',
+        subtitle: `ALL ${SECTORS.length} BOSSES DEFEATED`,
+        color: '#ffd23f',
+        t: 0,
+        maxT: 3.5,
+      }
+      g.events.push({ type: 'bossKill', name, x: bx, y: by, score: bonus, nextSector: g.sectorIdx, loop: g.loop })
+      g.events.push({ type: 'bossRushClear', score: g.score, time: g.rushTime })
+      return
+    }
+    g.prevSectorIdx = g.sectorIdx
+    g.rushBossIndex++
+    g.sectorIdx = g.rushBossIndex
+    g.sectorBlend = 0
+    g.sectorElapsed = 0
+    const next = currentSector(g)
+
+    // Mid-Rush POW Resupply Crate right after Boss 3 (index becomes 3)!
+    if (g.rushBossIndex === 3) {
+      spawnRushResupply(g)
+      g.rushNextBossT = 3.2
+      g.banner = {
+        title: 'MID-RUSH RESUPPLY',
+        subtitle: `NEXT: ${next.bossName}`,
+        color: '#ffd23f',
+        t: 0,
+        maxT: 3.0,
+      }
+    } else {
+      const crystals: CrystalType[] = ['red', 'blue', 'yellow']
+      dropPickup(g, bx - 40, by, crystals[g.rushBossIndex % 3], true)
+      g.rushNextBossT = 1.8
+      g.banner = {
+        title: `BOSS ${g.rushBossIndex + 1}/${SECTORS.length}`,
+        subtitle: next.bossName,
+        color: '#2ff3ff',
+        t: 0,
+        maxT: 1.8,
+      }
+    }
+    g.events.push({ type: 'bossKill', name, x: bx, y: by, score: bonus, nextSector: g.sectorIdx, loop: g.loop })
+    g.events.push({ type: 'sectorEnter', sector: g.sectorIdx, loop: g.loop, name: next.name, subtitle: 'BOSS RUSH' })
+    return
+  }
+
+  // Campaign Mode: Guaranteed Crystal drop + advance through all 6 sectors (wrapping into Loop 2+)!
   const crystals: CrystalType[] = ['red', 'blue', 'yellow']
   dropPickup(g, bx - 40, by, crystals[(g.sectorIdx + g.loop) % 3])
 
-  // Advance sector (and loop after Sector 4!)
   g.prevSectorIdx = g.sectorIdx
   g.sectorIdx = (g.sectorIdx + 1) % SECTORS.length
   g.sectorBlend = 0
@@ -1712,13 +2160,23 @@ function killBoss(g: GameState): void {
 // Enemy death & damage
 // ---------------------------------------------------------------------------
 
-function killEnemyAt(g: GameState, idx: number, vaporized = false): void {
+function killEnemyAt(g: GameState, idx: number, vaporized = false, fromResonance = false, fromPod = false): void {
   const e = g.enemies[idx]!
   g.enemies.splice(idx, 1)
-  const heavy = e.kind === 'gunship' || e.kind === 'shielder' || (e.kind === 'serpent' && !!e.isHead) || e.kind === 'pow'
+  const heavy = e.kind === 'gunship' || e.kind === 'shielder' || e.kind === 'railgun' || e.kind === 'sweeper'
+    || (e.kind === 'serpent' && !!e.isHead) || e.kind === 'pow'
   if (heavy) g.hitstopT = Math.max(g.hitstopT, 0.022)
   addScore(g, e.score, e.x, e.y, true)
   g.events.push({ type: 'enemyKill', kind: e.kind, x: e.x, y: e.y, heavy, score: e.score })
+
+  if (fromResonance) {
+    g.resonanceKills++
+    awardMedal(g, 'resonance_kill')
+  }
+  if (fromPod) {
+    g.podKills++
+    checkPodMasterMedal(g)
+  }
 
   // POW Carrier drops its guaranteed capsule!
   if (e.kind === 'pow') {
@@ -1760,7 +2218,7 @@ function killEnemyAt(g: GameState, idx: number, vaporized = false): void {
       rec.alive--
       if (rec.alive <= 0) {
         g.formationCounts.delete(e.formationId)
-        const bonus = 300
+        const bonus = e.kind === 'hunter' ? 450 : 300
         addScore(g, bonus, e.x, e.y)
         addCallout(g, `FORMATION +${bonus}`, e.x, e.y - 18, '#ffd23f', 1.2)
         g.events.push({ type: 'formationClear', x: e.x, y: e.y, bonus })
@@ -1774,6 +2232,8 @@ export function onShipHit(g: GameState): void {
   g.multIdx = 0
   g.mult = 1
   g.killCount = 0
+  g.sectorNoHit = false
+  g.rushNoHitStreak = 0
   g.shake = Math.min(1, g.shake + 0.9)
   g.screenFlash = Math.max(g.screenFlash, 0.35)
   g.screenFlashColor = '#ff3b5c'
@@ -1877,13 +2337,69 @@ function updateBoss(g: GameState, dt: number, d: ReturnType<typeof difficulty>):
       part.orbitAngle += dt * (b.phase >= 2 ? 1.35 : 0.75)
       part.x = b.x + Math.cos(part.orbitAngle) * part.orbitRadius
       part.y = b.y + Math.sin(part.orbitAngle) * part.orbitRadius
+    } else if (part.kind === 'pincerTop' || part.kind === 'pincerBot') {
+      // Archon Leviathan Detachable Force-Jousting Pincers!
+      const homeX = b.x + part.ox
+      const homeY = b.y + part.oy
+      const st = part.joustState ?? 'attached'
+      if (b.entering || !g.started || g.gameOver) {
+        part.joustState = 'attached'
+        part.x = homeX
+        part.y = homeY
+      } else if (st === 'attached') {
+        part.x = homeX
+        part.y = homeY
+        part.joustCooldown = (part.joustCooldown ?? 2.6) - dt
+        if (part.joustCooldown <= 0 && g.ship.alive) {
+          part.joustState = 'telegraph'
+          part.joustT = 0.55
+          part.x = homeX - 16
+          part.y = homeY
+        }
+      } else if (st === 'telegraph') {
+        part.x = homeX - 18
+        part.y += clamp(g.ship.y - part.y, -1, 1) * 90 * dt
+        part.y = corridorClampY(g, part.y, part.x, 22)
+        part.joustT = (part.joustT ?? 0) - dt
+        if (part.joustT <= 0) {
+          part.joustState = 'lunge'
+          part.joustT = 1.05
+          part.joustVx = b.phase >= 2 ? -560 : -470
+          part.joustVy = clamp((g.ship.y - part.y) * 1.4, -140, 140)
+        }
+      } else if (st === 'lunge') {
+        part.x += (part.joustVx ?? -480) * dt
+        part.y = corridorClampY(g, part.y + (part.joustVy ?? 0) * dt, part.x, 22)
+        part.joustT = (part.joustT ?? 0) - dt
+        if (part.joustT <= 0 || part.x <= Math.max(64, g.W * 0.08)) {
+          part.joustState = 'return'
+        }
+      } else if (st === 'stunned') {
+        part.x = clamp(part.x + (part.joustVx ?? 320) * dt, 40, b.x - 10)
+        part.joustVx = (part.joustVx ?? 0) * Math.exp(-3.5 * dt)
+        part.joustT = (part.joustT ?? 0) - dt
+        if (part.joustT <= 0) part.joustState = 'return'
+      } else if (st === 'return') {
+        const dx = homeX - part.x
+        const dy = homeY - part.y
+        const dist = Math.hypot(dx, dy)
+        if (dist <= 16) {
+          part.x = homeX
+          part.y = homeY
+          part.joustState = 'attached'
+          part.joustCooldown = b.phase >= 3 ? 1.8 : b.phase === 2 ? 2.3 : 3.2
+        } else {
+          part.x += (dx / dist) * 480 * dt
+          part.y += (dy / dist) * 480 * dt
+        }
+      }
     } else {
       part.x = b.x + part.ox
       part.y = b.y + part.oy
     }
     if (!g.started || b.entering || !g.ship.alive || g.gameOver) continue
     part.shotT -= dt
-    if (part.shotT <= 0 && part.kind !== 'shield') {
+    if (part.shotT <= 0 && part.kind !== 'shield' && part.joustState !== 'lunge' && part.joustState !== 'stunned') {
       const dx = g.ship.x - part.x
       const dy = g.ship.y - part.y
       const len = Math.hypot(dx, dy) || 1
@@ -1900,6 +2416,15 @@ function updateBoss(g: GameState, dt: number, d: ReturnType<typeof difficulty>):
       } else if (part.kind === 'pylonTop' || part.kind === 'pylonBot') {
         part.shotT = b.phase >= 2 ? 1.3 : 1.85
         g.ebullets.push({ x: part.x - 12, y: part.y, vx: dx / len * sp, vy: dy / len * sp, r: 4, color: '#ff2fa0', life: 4 })
+      } else if (part.kind === 'coolRod') {
+        part.shotT = b.phase >= 2 ? 1.55 : 2.15
+        const baseA = Math.atan2(dy, dx)
+        for (const da of [-0.12, 0.12]) {
+          g.ebullets.push({ x: part.x - 10, y: part.y, vx: Math.cos(baseA + da) * sp * 0.95, vy: Math.sin(baseA + da) * sp * 0.95, r: 4, color: '#3fd8b0', life: 4 })
+        }
+      } else if (part.kind === 'pincerTop' || part.kind === 'pincerBot') {
+        part.shotT = b.phase >= 2 ? 1.45 : 2.0
+        g.ebullets.push({ x: part.x - 14, y: part.y, vx: dx / len * sp * 1.05, vy: dy / len * sp * 1.05, r: 5, color: '#ff3b5c', life: 4 })
       } else {
         part.shotT = b.phase >= 2 ? 1.35 : 1.95
         g.ebullets.push({ x: part.x - 12, y: part.y, vx: dx / len * sp, vy: dy / len * sp, r: 4, color: '#ff8a3d', life: 4 })
@@ -1908,7 +2433,7 @@ function updateBoss(g: GameState, dt: number, d: ReturnType<typeof difficulty>):
     }
   }
 
-  // Update telegraphed Boss Lasers
+  // Update telegraphed Boss Lasers (including Hyperion Meltdown & Leviathan sweeping beams!)
   for (let i = b.lasers.length - 1; i >= 0; i--) {
     const l = b.lasers[i]!
     const part = l.fromPartId ? b.parts.find(p => p.id === l.fromPartId) : null
@@ -1922,8 +2447,9 @@ function updateBoss(g: GameState, dt: number, d: ReturnType<typeof difficulty>):
         g.events.push({ type: 'bossLaserFire', x: l.x, y: l.y })
       }
     } else {
+      if (l.sweepRate) l.angle += l.sweepRate * dt
       l.activeT -= dt
-      // Check ship collision with horizontal/angled laser beam
+      // Check ship collision with horizontal/angled/sweeping laser beam
       if (g.started && g.ship.alive && !g.gameOver && g.t >= g.ship.invulnUntil) {
         const dx = g.ship.x - l.x
         const dy = g.ship.y - l.y
@@ -1962,43 +2488,102 @@ function updateBoss(g: GameState, dt: number, d: ReturnType<typeof difficulty>):
     const sp = d.eshot * (b.phase >= 2 ? 0.68 : 0.58)
     for (let k = 0; k < count; k++) {
       const a = (Math.PI * 2 / count) * k + b.t * 0.7
-      g.ebullets.push({ x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 4, color: '#ff8a3d', life: 5 })
+      g.ebullets.push({ x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 4, color: b.kind === 'hyperion' ? '#ffd23f' : '#ff8a3d', life: 5 })
     }
   }
 
-  // Telegraphed death-beam in Phase 2+ (or Seraph Pylons in Phase 1+)
+  // Telegraphed death-beams & sweeping meltdown lasers
   b.laserT -= dt
-  if (b.laserT <= 0 && (b.phase >= 2 || b.kind === 'seraph')) {
-    b.laserT = b.phase >= 3 ? 3.2 : 4.4
-    b.lasers.push({
-      id: g.nextId++,
-      x: b.x - 20,
-      y: b.y,
-      angle: Math.PI, // fires dead-left across the arena
-      width: b.phase >= 3 ? 24 : 18,
-      warnT: 1.0,
-      maxWarn: 1.0,
-      activeT: 0.75,
-      maxActive: 0.75,
-      color: b.kind === 'seraph' ? '#ff2fa0' : '#ff8a3d',
-    })
+  if (b.laserT <= 0) {
+    if (b.kind === 'hyperion') {
+      // Hyperion Core Meltdown Laser Sweep!
+      b.laserT = b.phase >= 2 ? 3.5 : 4.1
+      const sign = b.sweepSign
+      b.sweepSign = -b.sweepSign
+      if (b.phase >= 2) {
+        // Twin counter-sweeping meltdown scissor beams!
+        for (const sgn of [-1, 1]) {
+          b.lasers.push({
+            id: g.nextId++,
+            x: b.x - 20,
+            y: b.y,
+            angle: Math.PI + sgn * 0.56,
+            sweepRate: -sgn * 0.44,
+            width: 18,
+            warnT: 0.95,
+            maxWarn: 0.95,
+            activeT: 1.2,
+            maxActive: 1.2,
+            color: '#ffd23f',
+          })
+        }
+      } else {
+        b.lasers.push({
+          id: g.nextId++,
+          x: b.x - 20,
+          y: b.y,
+          angle: Math.PI - sign * 0.36,
+          sweepRate: sign * 0.62,
+          width: 20,
+          warnT: 0.9,
+          maxWarn: 0.9,
+          activeT: 1.15,
+          maxActive: 1.15,
+          color: '#3fd8b0',
+        })
+      }
+    } else if (b.kind === 'leviathan' && b.phase >= 2) {
+      b.laserT = b.phase >= 3 ? 3.1 : 4.2
+      const sign = b.sweepSign
+      b.sweepSign = -b.sweepSign
+      b.lasers.push({
+        id: g.nextId++,
+        x: b.x - 22,
+        y: b.y,
+        angle: Math.PI - sign * (b.phase >= 3 ? 0.44 : 0.25),
+        sweepRate: sign * (b.phase >= 3 ? 0.68 : 0.4),
+        width: b.phase >= 3 ? 24 : 20,
+        warnT: 0.95,
+        maxWarn: 0.95,
+        activeT: 1.0,
+        maxActive: 1.0,
+        color: '#ff2fa0',
+      })
+    } else if (b.phase >= 2 || b.kind === 'seraph') {
+      b.laserT = b.phase >= 3 ? 3.2 : 4.4
+      b.lasers.push({
+        id: g.nextId++,
+        x: b.x - 20,
+        y: b.y,
+        angle: Math.PI, // fires dead-left across the arena
+        width: b.phase >= 3 ? 24 : 18,
+        warnT: 1.0,
+        maxWarn: 1.0,
+        activeT: 0.75,
+        maxActive: 0.75,
+        color: b.kind === 'seraph' ? '#ff2fa0' : '#ff8a3d',
+      })
+    }
   }
 
-  // Bio-spore / hatchling spawns in Phase 2+ for Dobkera & Hydra
-  if (b.phase >= 2 && (b.kind === 'dobkera' || b.kind === 'hydra')) {
+  // Bio-spore / hatchling / Hunter escort spawns in Phase 2+
+  if (b.phase >= 2 && (b.kind === 'dobkera' || b.kind === 'hydra' || (b.kind === 'leviathan' && b.phase >= 3))) {
     b.spawnT -= dt
     if (b.spawnT <= 0 && g.enemies.length < 6) {
-      b.spawnT = 4.6
-      for (const oy of [-28, 28]) {
+      b.spawnT = 4.8
+      for (const oy of [-32, 32]) {
         g.enemies.push({
           id: g.nextId++,
-          kind: 'drone',
+          kind: b.kind === 'leviathan' ? 'hunter' : 'drone',
           x: b.x - 26,
           y: corridorClampY(g, b.y + oy, b.x - 26, 24),
-          vx: 195 * d.speedMul,
+          vx: (b.kind === 'leviathan' ? 220 : 195) * d.speedMul,
           vy: 0,
-          size: 12, hp: 1, maxHp: 1,
-          t: 0, score: 60, flash: 0, phase: oy,
+          size: b.kind === 'leviathan' ? 15 : 12,
+          hp: b.kind === 'leviathan' ? 2 : 1,
+          maxHp: b.kind === 'leviathan' ? 2 : 1,
+          t: 0, score: b.kind === 'leviathan' ? 140 : 60, flash: 0, phase: oy,
+          shotT: 1.1, dashT: 0.5,
         })
       }
     }
@@ -2033,6 +2618,10 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
     g.banner.t += dt
     if (g.banner.t >= g.banner.maxT) g.banner = null
   }
+  if (g.medalToast) {
+    g.medalToast.t += dt
+    if (g.medalToast.t >= g.medalToast.maxT) g.medalToast = null
+  }
 
   // Hitstop freezes physical motion briefly for heavy arcade crunch!
   if (g.hitstopT > 0) {
@@ -2046,19 +2635,23 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
   g.lastWorldSpeed = world
 
   if (!demo && !g.gameOver) {
-    const prevM = Math.floor(g.distPx / 50)
-    g.distPx += world * dt
-    const nextM = Math.floor(g.distPx / 50)
-    if (nextM > prevM) g.score += (nextM - prevM)
+    if (g.mode === 'boss_rush') {
+      g.rushTime += dt
+    } else {
+      const prevM = Math.floor(g.distPx / 50)
+      g.distPx += world * dt
+      const nextM = Math.floor(g.distPx / 50)
+      if (nextM > prevM) g.score += (nextM - prevM)
+    }
   }
   g.elapsed += dt
-  if (!g.boss && g.bossWarningT <= 0 && !g.gameOver) {
+  if (!g.boss && g.bossWarningT <= 0 && !g.gameOver && g.mode === 'campaign') {
     g.sectorElapsed += dt
   }
   if (g.sectorBlend < 1) g.sectorBlend = Math.min(1, g.sectorBlend + dt * 0.45)
 
-  // Smoothly open terrain when boss approaches or fights.
-  const wantOpen = g.boss || g.bossWarningT > 0 ? 1 : 0
+  // Smoothly open terrain when boss approaches, fights, or during Boss Rush!
+  const wantOpen = g.mode === 'boss_rush' || g.boss || g.bossWarningT > 0 ? 1 : 0
   g.bossOpen += (wantOpen - g.bossOpen) * Math.min(1, dt * 2.2)
 
   // Terrain & starfield scroll
@@ -2310,7 +2903,7 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
     }
   }
 
-  // Update Wave Cannon Beams
+  // Update Wave Cannon Beams (+ Force Pod Tether Discharge RESONANCE AMPLIFIER!)
   for (let i = g.beams.length - 1; i >= 0; i--) {
     const bm = g.beams[i]!
     bm.t += dt
@@ -2318,10 +2911,46 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
     bm.life -= dt
     if (bm.life <= 0 || bm.x - 140 > g.W) { g.beams.splice(i, 1); continue }
 
+    // RESONANCE AMPLIFIER: Tier 2/3 Wave Cannon passing through a launched Force Pod ahead!
+    if (
+      bm.tier >= 2
+      && !bm.amplified
+      && g.ship.alive
+      && !g.gameOver
+      && (f.mode === 'launched' || f.mode === 'returning')
+      && f.x > g.ship.x + 16
+      && Math.abs(bm.x - f.x) < 78
+      && Math.abs(bm.y - f.y) < bm.width * 0.58 + 26
+    ) {
+      bm.amplified = true
+      bm.ampX = f.x
+      bm.ampY = f.y
+      bm.width = Math.round(bm.width * 1.65)
+      bm.damage = Math.round(bm.damage * 1.65)
+      bm.life = Math.max(bm.life, 1.35)
+      g.resonanceCount++
+      f.dockFlash = 1.0
+      g.hitstopT = Math.max(g.hitstopT, 0.055)
+      g.shake = 1.0
+      g.beamShakeT = 0.28
+      g.screenFlash = Math.max(g.screenFlash, 0.36)
+      g.screenFlashColor = '#ff8ae0'
+      const wasMax = g.multIdx >= MULT_STEPS.length - 1
+      if (!wasMax) {
+        g.multIdx++
+        g.mult = MULT_STEPS[g.multIdx]!
+        g.events.push({ type: 'multUp', mult: g.mult, x: f.x, y: f.y - 24 })
+      }
+      addScore(g, wasMax ? 1000 : 500, f.x, f.y)
+      addCallout(g, `RESONANCE AMP X${g.mult}!`, f.x, f.y - 22, '#ff8ae0', 1.3)
+      g.events.push({ type: 'resonanceAmplify', tier: bm.tier as 2 | 3, x: f.x, y: f.y, mult: g.mult })
+    }
+
     // Vaporize enemy bullets in beam path!
+    const reachX = bm.amplified ? 120 : 100
     for (let j = g.ebullets.length - 1; j >= 0; j--) {
       const eb = g.ebullets[j]!
-      if (Math.abs(eb.x - bm.x) < 100 && Math.abs(eb.y - bm.y) < bm.width * 0.72) {
+      if (Math.abs(eb.x - bm.x) < reachX && Math.abs(eb.y - bm.y) < bm.width * 0.72) {
         g.ebullets.splice(j, 1)
       }
     }
@@ -2329,11 +2958,11 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
     for (let j = g.enemies.length - 1; j >= 0; j--) {
       const e = g.enemies[j]!
       if (bm.hitIds.has(e.id)) continue
-      if (Math.abs(e.x - bm.x) < 82 && Math.abs(e.y - bm.y) < bm.width * 0.65 + e.size * 0.5) {
+      if (Math.abs(e.x - bm.x) < (bm.amplified ? 102 : 82) && Math.abs(e.y - bm.y) < bm.width * 0.65 + e.size * 0.5) {
         bm.hitIds.add(e.id)
         e.hp -= bm.damage
         e.flash = 0.08
-        if (e.hp <= 0) killEnemyAt(g, j, true)
+        if (e.hp <= 0) killEnemyAt(g, j, true, bm.amplified)
         else g.events.push({ type: 'enemyHit', x: e.x, y: e.y })
       }
     }
@@ -2342,16 +2971,16 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
       const b = g.boss
       for (const part of b.parts) {
         if (!part.alive || bm.hitIds.has(part.id)) continue
-        if (Math.abs(part.x - bm.x) < 90 && Math.abs(part.y - bm.y) < bm.width * 0.62 + part.r) {
+        if (Math.abs(part.x - bm.x) < (bm.amplified ? 110 : 90) && Math.abs(part.y - bm.y) < bm.width * 0.62 + part.r) {
           bm.hitIds.add(part.id)
-          damageBossPart(g, b, part, bm.damage)
+          damageBossPart(g, b, part, bm.damage, bm.amplified)
           if (!g.boss) break
         }
       }
       if (g.boss && !bm.hitIds.has(g.boss.id)) {
-        if (Math.abs(g.boss.x - bm.x) < 95 && Math.abs(g.boss.y - bm.y) < bm.width * 0.62 + g.boss.coreR + 12) {
+        if (Math.abs(g.boss.x - bm.x) < (bm.amplified ? 115 : 95) && Math.abs(g.boss.y - bm.y) < bm.width * 0.62 + g.boss.coreR + 12) {
           bm.hitIds.add(g.boss.id)
-          damageBossCore(g, g.boss, bm.damage, bm.tier >= 2)
+          damageBossCore(g, g.boss, bm.damage, bm.tier >= 2, bm.amplified)
         }
       }
     }
@@ -2372,9 +3001,9 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
     }
   }
 
-  // Bulkhead Laser Gates (Sectors 2 & 4)
+  // Bulkhead Laser Gates (Sectors 2, 4, 5 — Campaign only)
   const sec = currentSector(g)
-  if (sec.hasLaserGates && !g.boss && g.bossWarningT <= 0 && g.started && !g.gameOver) {
+  if (g.mode === 'campaign' && sec.hasLaserGates && !g.boss && g.bossWarningT <= 0 && g.started && !g.gameOver) {
     g.gateTimer -= dt
     if (g.gateTimer <= 0) {
       spawnLaserGate(g)
@@ -2417,8 +3046,8 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
     }
   }
 
-  // POW Carrier schedule (ensures steady access to Crystal Weapons!)
-  if (!g.gameOver && !g.boss && g.bossWarningT <= 0) {
+  // POW Carrier schedule (Campaign / Demo only)
+  if (!g.gameOver && g.mode === 'campaign' && !g.boss && g.bossWarningT <= 0) {
     g.powTimer -= dt
     if (g.powTimer <= 0) {
       spawnPowCarrier(g)
@@ -2426,31 +3055,56 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
     }
   }
 
-  // Wave spawning & Boss Warning -> Boss Trigger
+  // Wave spawning & Boss Warning -> Boss Trigger (Campaign vs Boss Rush)
   if (!g.gameOver) {
-    if (!g.boss && g.bossWarningT <= 0 && !demo && g.sectorElapsed >= SECTOR_DURATION) {
-      g.bossWarningT = BOSS_WARNING_TIME
-      g.banner = {
-        title: 'WARNING // BOSS APPROACHING',
-        subtitle: sec.bossName,
-        color: '#ff3b5c',
-        t: 0,
-        maxT: BOSS_WARNING_TIME,
+    if (g.mode === 'boss_rush') {
+      if (!g.boss && g.bossWarningT <= 0 && g.rushNextBossT > 0) {
+        g.rushNextBossT -= dt
+        if (g.rushNextBossT <= 0) {
+          g.rushNextBossT = 0
+          g.bossWarningT = 1.4
+          g.banner = {
+            title: `WARNING // BOSS ${g.rushBossIndex + 1}/${SECTORS.length}`,
+            subtitle: sec.bossName,
+            color: '#ff3b5c',
+            t: 0,
+            maxT: 1.4,
+          }
+          g.events.push({ type: 'bossWarning', name: sec.bossName, sector: g.sectorIdx })
+        }
       }
-      g.events.push({ type: 'bossWarning', name: sec.bossName, sector: g.sectorIdx })
-    }
-    if (g.bossWarningT > 0) {
-      g.bossWarningT -= dt
+      if (g.bossWarningT > 0) {
+        g.bossWarningT -= dt
+        if (g.bossWarningT <= 0) {
+          g.bossWarningT = 0
+          spawnBoss(g)
+        }
+      }
+    } else {
+      if (!g.boss && g.bossWarningT <= 0 && !demo && g.sectorElapsed >= SECTOR_DURATION) {
+        g.bossWarningT = BOSS_WARNING_TIME
+        g.banner = {
+          title: 'WARNING // BOSS APPROACHING',
+          subtitle: sec.bossName,
+          color: '#ff3b5c',
+          t: 0,
+          maxT: BOSS_WARNING_TIME,
+        }
+        g.events.push({ type: 'bossWarning', name: sec.bossName, sector: g.sectorIdx })
+      }
+      if (g.bossWarningT > 0) {
+        g.bossWarningT -= dt
+        if (g.bossWarningT <= 0) {
+          g.bossWarningT = 0
+          spawnBoss(g)
+        }
+      }
       if (g.bossWarningT <= 0) {
-        g.bossWarningT = 0
-        spawnBoss(g)
-      }
-    }
-    if (g.bossWarningT <= 0) {
-      g.spawnT -= dt
-      if (g.spawnT <= 0) {
-        if (!g.boss) spawnWave(g, d)
-        g.spawnT = (demo ? 2.1 : d.spawnEvery) * (0.82 + g.rng() * 0.36)
+        g.spawnT -= dt
+        if (g.spawnT <= 0) {
+          if (!g.boss) spawnWave(g, d)
+          g.spawnT = (demo ? 2.1 : d.spawnEvery) * (0.82 + g.rng() * 0.36)
+        }
       }
     }
   }
@@ -2519,6 +3173,105 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
           g.events.push({ type: 'enemyShoot', x: e.x, y: e.y })
         }
       }
+    } else if (e.kind === 'railgun') {
+      // Magnetic Rail Cannon (S5/S6): parks right, locks lane telegraph, fires blazing rail slug!
+      if (!e.parked) {
+        e.x -= e.vx * dt
+        if (e.x <= g.W * 0.80) e.parked = true
+      } else {
+        // Gentle tracking when not locked in telegraph
+        if ((e.railWarnT ?? 0) <= 0) {
+          e.y = corridorClampY(g, e.y + clamp(g.ship.y - e.y, -1, 1) * 58 * dt, e.x, 30)
+        }
+        if (!demo && g.ship.alive && !g.gameOver) {
+          if ((e.railWarnT ?? 0) > 0) {
+            e.railWarnT! -= dt
+            if (e.railWarnT! <= 0) {
+              g.ebullets.push({
+                x: e.x - 16,
+                y: e.railTargetY ?? e.y,
+                vx: -Math.max(460, d.eshot * 1.65),
+                vy: 0,
+                r: 5,
+                color: '#2ff3ff',
+                life: 3.0,
+              })
+              g.events.push({ type: 'railFire', x: e.x - 14, y: e.y })
+              e.shotT = Math.max(1.5, 2.4 - (g.loop - 1) * 0.2)
+            }
+          } else {
+            e.shotT = (e.shotT ?? 1.2) - dt
+            if (e.shotT <= 0) {
+              e.railWarnT = 0.65
+              e.railTargetY = e.y
+            }
+          }
+        }
+      }
+    } else if (e.kind === 'sweeper') {
+      // Laser Sweeper (S5): parks and projects a sweeping plasma arc!
+      if (!e.parked) {
+        e.x -= e.vx * dt
+        if (e.x <= g.W * 0.72) e.parked = true
+      } else {
+        e.y = corridorClampY(g, e.y + Math.sin(e.t * 1.1 + e.phase) * 34 * dt, e.x, 34)
+        if (!demo && g.ship.alive && !g.gameOver) {
+          if ((e.sweepWarnT ?? 0) > 0) {
+            e.sweepWarnT! -= dt
+            if (e.sweepWarnT! <= 0) {
+              e.sweepActiveT = 0.95
+              g.events.push({ type: 'bossLaserFire', x: e.x - 10, y: e.y })
+            }
+          } else if ((e.sweepActiveT ?? 0) > 0) {
+            e.sweepActiveT! -= dt
+            e.sweepAngle = (e.sweepAngle ?? Math.PI) + (e.sweepDir ?? 1) * 1.15 * dt
+            // Check ship hit against 175px sweeping beam
+            if (g.t >= g.ship.invulnUntil) {
+              const a = e.sweepAngle!
+              const dx = g.ship.x - e.x
+              const dy = g.ship.y - e.y
+              const along = dx * Math.cos(a) + dy * Math.sin(a)
+              const perp = Math.abs(-dx * Math.sin(a) + dy * Math.cos(a))
+              if (along > 0 && along < 175 && perp < 12) {
+                onShipHit(g)
+              }
+            }
+            if (e.sweepActiveT! <= 0) {
+              e.sweepDir = -(e.sweepDir ?? 1)
+              e.shotT = 1.65
+            }
+          } else {
+            e.shotT = (e.shotT ?? 1.2) - dt
+            if (e.shotT <= 0) {
+              e.sweepAngle = Math.PI - (e.sweepDir ?? 1) * 0.55
+              e.sweepWarnT = 0.6
+            }
+          }
+        }
+      }
+    } else if (e.kind === 'hunter') {
+      // Void Hunter (S6): fast flanking interceptor with lane-lock dash & twin burst!
+      e.x -= e.vx * dt
+      if ((e.dashT ?? 0) > 0) {
+        e.dashT! -= dt
+        e.y = corridorClampY(g, e.y + clamp(g.ship.y - e.y, -1, 1) * 140 * dt, e.x, 22)
+      } else {
+        e.y = corridorClampY(g, e.y + Math.sin(e.t * 3.8 + e.phase) * 52 * dt, e.x, 22)
+      }
+      if (!demo && g.ship.alive && !g.gameOver && e.x > g.ship.x + 60 && e.x < g.W - 20) {
+        e.shotT = (e.shotT ?? 1.0) - dt
+        if (e.shotT <= 0) {
+          e.shotT = 1.45
+          const dx = g.ship.x - e.x
+          const dy = g.ship.y - e.y
+          const a = Math.atan2(dy, dx)
+          const sp = d.eshot * 1.05
+          for (const da of [-0.09, 0.09]) {
+            g.ebullets.push({ x: e.x - 10, y: e.y, vx: Math.cos(a + da) * sp, vy: Math.sin(a + da) * sp, r: 4, color: '#ff3b5c', life: 4 })
+          }
+          g.events.push({ type: 'enemyShoot', x: e.x, y: e.y })
+        }
+      }
     } else if (e.kind === 'gunship') {
       if (!e.parked) {
         e.x -= e.vx * dt
@@ -2559,7 +3312,7 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
     }
   }
 
-  // Force Pod & Orbital Bits: Ram enemies + Absorb enemy bullets!
+  // Force Pod & Orbital Bits: Ram enemies + Force Joust Leviathan pincers + Absorb bullets!
   if (g.ship.alive && !g.gameOver) {
     const podRamR = 13 + f.level * 2
     const ramDps = (f.mode === 'launched' || f.mode === 'returning' ? 115 : 70) + f.level * 30
@@ -2568,15 +3321,43 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
       if (Math.hypot(e.x - f.x, e.y - f.y) < e.size * 0.6 + podRamR) {
         e.hp -= ramDps * dt
         e.flash = 0.06
-        if (e.hp <= 0) killEnemyAt(g, j, true)
+        if (e.hp <= 0) killEnemyAt(g, j, true, false, true)
       }
     }
+
+    // FORCE JOUST CLASH: Pod (docked OR launched!) parries Archon Leviathan's lunging pincers!
+    if (g.boss && g.boss.kind === 'leviathan') {
+      const b = g.boss
+      for (const part of b.parts) {
+        if (
+          part.alive
+          && part.joustState === 'lunge'
+          && Math.hypot(part.x - f.x, part.y - f.y) < part.r + podRamR + 8
+        ) {
+          part.joustState = 'stunned'
+          part.joustT = 0.65
+          part.joustVx = 420
+          part.joustVy = 0
+          g.podJousts++
+          f.dockFlash = 1.0
+          g.hitstopT = Math.max(g.hitstopT, 0.045)
+          g.shake = Math.min(1, g.shake + 0.65)
+          g.ship.invulnUntil = Math.max(g.ship.invulnUntil, g.t + 0.35)
+          addCallout(g, 'FORCE JOUST!', part.x, part.y - 22, '#ffd23f', 1.2)
+          g.events.push({ type: 'forceJoust', label: part.label, x: part.x, y: part.y, damage: 8 })
+          damageBossPart(g, b, part, 8, false, true)
+          checkPodMasterMedal(g)
+          if (!g.boss) break
+        }
+      }
+    }
+
     if (g.boss && (f.mode === 'launched' || f.mode === 'returning')) {
       const b = g.boss
       const bossDps = 14 + f.level * 4
       for (const part of b.parts) {
         if (part.alive && Math.hypot(part.x - f.x, part.y - f.y) < part.r + podRamR) {
-          damageBossPart(g, b, part, bossDps * dt)
+          damageBossPart(g, b, part, bossDps * dt, false, true)
           if (!g.boss) break
         }
       }
@@ -2612,6 +3393,8 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
       }
       if (eaten) {
         f.absorbFlash = 1
+        g.podAbsorbs++
+        checkPodMasterMedal(g)
         // Reward aggressive shielding with a small Wave Cannon charge bump!
         if (firing) g.chargeT = Math.min(chargeTimeForTier(g, 3) * 1.05, g.chargeT + 0.06)
         g.events.push({ type: 'forceAbsorb', x: eb.x, y: eb.y })
@@ -2716,12 +3499,12 @@ export function stepGame(g: GameState, rawDt: number, input: StepInput = {}): vo
     }
   }
 
-  // Boss body ram vs ship
+  // Boss body ram vs ship (stunned Leviathan pincers cannot hurt the player!)
   if (g.boss && g.ship.alive && !g.gameOver && g.t >= g.ship.invulnUntil) {
     const b = g.boss
     if (Math.hypot(b.x - g.ship.x, b.y - g.ship.y) < b.bodyR * 0.72 + 8) {
       onShipHit(g)
-    } else if (b.parts.some(p => p.alive && Math.hypot(p.x - g.ship.x, p.y - g.ship.y) < p.r + 8)) {
+    } else if (b.parts.some(p => p.alive && p.joustState !== 'stunned' && Math.hypot(p.x - g.ship.x, p.y - g.ship.y) < p.r + 8)) {
       onShipHit(g)
     }
   }

@@ -9,18 +9,22 @@ import { safeBottom } from '../base/safeBottom'
 import { createPixelStage, makeCanvas, type PixelStage } from '../base/pixel/stage'
 import { drawText, mix, silhouette, sprite, textWidth } from '../base/pixel/sprites'
 import {
-  BIT_SPRITE, BOSS_CLAW_BOT, BOSS_CLAW_TOP, BOSS_NODE, BOSS_PYLON_BOT, BOSS_PYLON_TOP,
+  BIT_SPRITE, BOSS_CLAW_BOT, BOSS_CLAW_TOP, BOSS_COOL_ROD, BOSS_NODE,
+  BOSS_PINCER_BOT, BOSS_PINCER_TOP, BOSS_PYLON_BOT, BOSS_PYLON_TOP,
   BOSS_SHIELD_PLATE, BOSS_TURRET, CRATE, CRYSTAL_CAPSULE, CRYSTAL_DOWN, CRYSTAL_UP,
-  DRONE, ENEMY_SHOT, GUNSHIP, MISSILE_SPRITE, POD, POD_LV2, POD_LV3, POW_CARRIER,
-  ROCK_TW, SECTOR_VISUALS, SERPENT_BODY, SERPENT_HEAD, SHIELDER, SHIP_ROWS, SPORE_MINE,
-  STALKER, TURRET_CEIL, TURRET_FLOOR, hash1, hexFrame, line, ridgeStrip, ring,
-  sectorBack, sectorTexture, weaverFrame, type TerrainStyle,
+  DRONE, ENEMY_SHOT, GUNSHIP, HUNTER, MISSILE_SPRITE, POD, POD_LV2, POD_LV3,
+  POW_CARRIER, RAILGUN, ROCK_TW, SECTOR_VISUALS, SERPENT_BODY, SERPENT_HEAD,
+  SHIELDER, SHIP_ROWS, SPORE_MINE, STALKER, SWEEPER, TURRET_CEIL, TURRET_FLOOR,
+  hash1, hexFrame, line, ridgeStrip, ring, sectorBack, sectorTexture, weaverFrame,
+  type TerrainStyle,
 } from './pixel'
 import {
-  PICKUP_SPECS, chargeFraction, ceilYAt, createGame, currentChargeTier,
-  currentSector, fireOnce, flipForce, floorYAt, makeMenu, quitRun, releaseWaveCannon,
-  resizeGame, startDemo, startRun, stepGame, stepMenuIndex, toggleForce,
-  type Boss, type BossPart, type Enemy, type GameState, type MenuKind, type MenuState,
+  MEDAL_SPECS, PICKUP_SPECS, SECTORS, canResonatePreview, chargeFraction, ceilYAt,
+  createGame, currentChargeTier, currentSector, fireOnce, flipForce, floorYAt,
+  makeMenu, quitRun, releaseWaveCannon, resizeGame, sectorProgress, startDemo,
+  startRun, stepGame, stepMenuIndex, toggleForce,
+  type Boss, type BossPart, type Enemy, type GameMode, type GameState,
+  type MedalId, type MenuKind, type MenuState,
 } from './engine'
 import { rtypeSfx } from './audio'
 import { readShipDef } from '~/composables/useShip'
@@ -31,6 +35,9 @@ const emit = defineEmits<{
   distance: [value: number]
   lives: [value: number]
   sector: [code: string]
+  mode: [value: GameMode]
+  rushStatus: [info: { bossIndex: number; total: number; time: number; completed: boolean }]
+  medals: [list: MedalId[]]
   forceState: [info: { mode: string; level: number; crystal: string | null }]
   chargeTier: [tier: number]
   death: []
@@ -90,9 +97,10 @@ let shockwaves: Shockwave[] = []
 // Hangar ship definition, refreshed live on every reset
 let shipDef = readShipDef()
 
-// Menu & pause state
+// Menu, mode & pause state
 const paused = ref(false)
 let menu: MenuState | null = null
+let selectedMode: GameMode = 'campaign'
 
 let lastScoreSent = -1
 let lastDistSent = -1
@@ -100,6 +108,8 @@ let lastLivesSent = -1
 let lastSectorSent = ''
 let lastForceKey = ''
 let lastChargeSent = -1
+let lastRushKey = ''
+let lastMedalsKey = ''
 
 // Input state
 const keys: Record<string, boolean> = {}
@@ -139,10 +149,27 @@ function syncHudEmits(): void {
   }
   const tier = currentChargeTier(game)
   if (tier !== lastChargeSent) { lastChargeSent = tier; emit('chargeTier', tier) }
+  const rTimeTenths = Math.floor(game.rushTime * 10)
+  const rKey = `${game.mode}:${game.rushBossIndex}:${rTimeTenths}:${game.rushCompleted ? 1 : 0}`
+  if (rKey !== lastRushKey) {
+    lastRushKey = rKey
+    emit('rushStatus', {
+      bossIndex: game.rushBossIndex,
+      total: SECTORS.length,
+      time: game.rushTime,
+      completed: game.rushCompleted,
+    })
+  }
+  const mKey = game.medals.join(',')
+  if (mKey !== lastMedalsKey) {
+    lastMedalsKey = mKey
+    emit('medals', [...game.medals])
+  }
 }
 
-function resetGame(): void {
+function resetGame(modeOverride?: GameMode): void {
   if (!canvas.value) return
+  if (modeOverride) selectedMode = modeOverride
   shipDef = readShipDef()
   particles = []
   shockwaves = []
@@ -153,16 +180,21 @@ function resetGame(): void {
   touchFire = false
   primaryTouchId = null
   touchTarget.active = false
-  startRun(game)
+  startRun(game, selectedMode)
+  backdropKey = ''
+  rockPatStyle = null
   lastScoreSent = -1
   lastDistSent = -1
   lastLivesSent = -1
   lastSectorSent = ''
   lastForceKey = ''
   lastChargeSent = -1
+  lastRushKey = ''
+  lastMedalsKey = ''
   sound.unlock()
   rtypeSfx.uiStart()
   sound.music.start('rtype')
+  emit('mode', selectedMode)
   emit('restart')
   emit('started')
   syncHudEmits()
@@ -179,11 +211,29 @@ function enterDemo(): void {
   touchTarget.active = false
   sound.music.stop()
   startDemo(game)
+  backdropKey = ''
+  rockPatStyle = null
+  emit('mode', selectedMode)
   setMenu('title')
 }
 
 function choose(id: string): void {
-  if (id === 'start' || id === 'restart') resetGame()
+  if (id === 'start') resetGame(selectedMode)
+  else if (id === 'restart') resetGame(game.mode)
+  else if (id === 'boss_rush') resetGame('boss_rush')
+  else if (id === 'mode:campaign') {
+    if (selectedMode !== 'campaign') {
+      selectedMode = 'campaign'
+      rtypeSfx.menuTick()
+      emit('mode', selectedMode)
+    }
+  } else if (id === 'mode:boss_rush') {
+    if (selectedMode !== 'boss_rush') {
+      selectedMode = 'boss_rush'
+      rtypeSfx.menuTick()
+      emit('mode', selectedMode)
+    }
+  } else if (id === 'title') enterDemo()
   else if (id === 'help') setMenu('help')
   else if (id === 'back') setMenu('title')
   else if (id === 'pause') { if (game.started && !game.gameOver && !paused.value) togglePause() }
@@ -199,6 +249,17 @@ function handleMenuKey(e: KeyboardEvent): boolean {
   if (e.code === 'Escape' && menu.kind === 'help') {
     e.preventDefault()
     choose('back')
+    return true
+  }
+  if (
+    menu.kind === 'title'
+    && (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowRight' || e.code === 'KeyD')
+  ) {
+    e.preventDefault()
+    if (e.repeat) return true
+    selectedMode = selectedMode === 'campaign' ? 'boss_rush' : 'campaign'
+    rtypeSfx.menuTick()
+    emit('mode', selectedMode)
     return true
   }
   if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowDown' || e.code === 'KeyS') {
@@ -339,6 +400,43 @@ function drainEvents(): void {
         if (audible) rtypeSfx.waveCannon(ev.tier)
         spawnParticles(ev.x, ev.y, ev.tier === 3 ? GOLD : CYAN, 10 + ev.tier * 8, 200 + ev.tier * 60)
         triggerShockwave(ev.x, ev.y, ev.tier === 3 ? '#ffffff' : CYAN, 360 + ev.tier * 120)
+        break
+      case 'resonanceAmplify':
+        if (audible) rtypeSfx.resonanceAmplify(ev.tier)
+        spawnParticles(ev.x, ev.y, '#ff8ae0', 22, 320)
+        spawnParticles(ev.x, ev.y, GOLD, 16, 260)
+        spawnParticles(ev.x, ev.y, CYAN, 14, 220)
+        triggerShockwave(ev.x, ev.y, '#ff8ae0', 580)
+        triggerShockwave(ev.x, ev.y, GOLD, 410)
+        break
+      case 'forceJoust':
+        if (audible) rtypeSfx.forceJoust()
+        spawnParticles(ev.x, ev.y, GOLD, 18, 280)
+        spawnParticles(ev.x, ev.y, '#ffffff', 10, 200)
+        triggerShockwave(ev.x, ev.y, GOLD, 440)
+        break
+      case 'railFire':
+        if (audible) rtypeSfx.railFire()
+        spawnParticles(ev.x, ev.y, CYAN, 8, 190)
+        break
+      case 'medal':
+        if (audible) rtypeSfx.medal()
+        spawnParticles(game.ship.x, game.ship.y, MEDAL_SPECS[ev.id].color, 16, 210)
+        triggerShockwave(game.ship.x, game.ship.y, MEDAL_SPECS[ev.id].color, 440)
+        break
+      case 'bossRushResupply':
+        if (audible) rtypeSfx.rushResupply()
+        triggerShockwave(ev.x, ev.y, GOLD, 480)
+        spawnParticles(ev.x, ev.y, GOLD, 20, 240)
+        break
+      case 'bossRushClear':
+        if (audible) {
+          rtypeSfx.rushClear()
+          sound.music.stop()
+        }
+        explode(game.W * 0.62, game.H * 0.35, true, GOLD)
+        explode(game.W * 0.68, game.H * 0.65, true, PINK)
+        explode(game.W * 0.52, game.H * 0.5, true, CYAN)
         break
       case 'forceLaunch':
         if (audible) rtypeSfx.forceLaunch()
@@ -629,11 +727,24 @@ function drawTerrain(g: CanvasRenderingContext2D, now: number): void {
         tg!.fillStyle = '#2ff3ff'
         tg!.fillRect(lx, cy - 1, 1, 2)
       }
+    } else if (style === 'reactor') {
+      if (((u % 14) + 14) % 14 < 3) {
+        tg!.fillStyle = ((u % 28) + 28) % 28 < 14 ? vis.accentA : vis.accentB
+        tg!.fillRect(lx, fy, 1, 2)
+        tg!.fillRect(lx, cy - 2, 1, 2)
+      }
+    } else if (style === 'void') {
+      if (((u % 18) + 18) % 18 < 2) {
+        tg!.fillStyle = vis.accentA
+        tg!.fillRect(lx, fy - 1, 1, 2)
+        tg!.fillRect(lx, cy - 1, 1, 2)
+      }
     }
   }
   g.drawImage(terrC, 0, 0)
 
-  // Glowing wall landmarks (crystals in cavern/citadel, amber beacons in foundry, spore nodes in hive)
+  // Glowing wall landmarks (crystals in cavern/citadel, amber beacons in foundry,
+  // spore nodes in hive, pulsing coolant conduits in reactor, gold runes in void)
   for (let lx = -4; lx < vw + 4; lx++) {
     const u = base + lx
     if (u % 25 !== 0) continue
@@ -648,6 +759,31 @@ function drawTerrain(g: CanvasRenderingContext2D, now: number): void {
       g.fillRect(lx - 1, y, 3, 2)
       stage!.emit(lx - 1, y, 3, 2)
       stage!.light(lx, y + 1, 18, colB, blink ? 0.9 : 0.45)
+    } else if (style === 'reactor') {
+      // Pulsing vertical coolant conduit tubes anchored to floor/ceiling!
+      const hTube = 5
+      const y = onFloor ? floorA[col]! - hTube : ceilA[col]!
+      const pulse = 0.55 + 0.45 * Math.sin(now * 6 + u * 0.4)
+      const colC = pulse > 0.72 ? '#b6ff4a' : '#2ff3ff'
+      g.fillStyle = '#0b0616'
+      g.fillRect(lx - 2, y, 5, hTube)
+      g.fillStyle = colC
+      g.fillRect(lx - 1, y + 1, 3, hTube - 2)
+      g.fillStyle = '#ffffff'
+      g.fillRect(lx, y + 1, 1, hTube - 2)
+      stage!.emit(lx - 1, y, 3, hTube)
+      stage!.light(lx, y + 2, 22, colC, 0.5 + pulse * 0.45)
+    } else if (style === 'void') {
+      // Glowing crimson/gold monolith obelisk runes!
+      const y = onFloor ? floorA[col]! - 4 : ceilA[col]!
+      const blink = Math.sin(now * 4.2 + u) > -0.2
+      const colV = blink ? '#ffd23f' : '#ff2fa0'
+      g.fillStyle = '#0b0616'
+      g.fillRect(lx - 2, y, 4, 4)
+      g.fillStyle = colV
+      g.fillRect(lx - 1, y + 1, 2, 2)
+      stage!.emit(lx - 1, y + 1, 2, 2)
+      stage!.light(lx, y + 2, 20, colV, blink ? 0.85 : 0.5)
     } else {
       const look = style === 'hive'
         ? (hash1(u, 32) > 0.5 ? { pal: { x: '#4f9a2a', X: '#b6ff4a' }, glow: '#b6ff4a' } : CRYSTAL_LOOKS[0]!)
@@ -722,8 +858,13 @@ function drawForce(): void {
   const x = L(f.x)
   const y = L(f.y)
 
-  // Tether line while returning or launching
-  if (f.mode === 'returning' || (f.mode === 'launched' && Math.hypot(f.x - game.ship.x, f.y - game.ship.y) < 160)) {
+  // Tether line while returning, launching, or aligned for RESONANCE AMPLIFIER!
+  const resonanceReady = canResonatePreview(game)
+  if (resonanceReady) {
+    const blink = Math.floor(game.t * 22) % 2 === 0
+    line(g, L(game.ship.x) + 6, L(game.ship.y), x, y, blink ? '#ff8ae0' : GOLD, 1)
+    ring(g, x, y, 6 + f.level, blink ? '#ffffff' : '#ff8ae0')
+  } else if (f.mode === 'returning' || (f.mode === 'launched' && Math.hypot(f.x - game.ship.x, f.y - game.ship.y) < 160)) {
     line(g, L(game.ship.x), L(game.ship.y), x, y, f.mode === 'returning' ? '#ffffff' : mix(tint, '#0b0616', 0.4), 1)
   }
   if (f.mode === 'launched' && Math.abs(f.vx) > 120) {
@@ -759,6 +900,9 @@ function enemyRows(e: Enemy, now: number): string[] {
   if (e.kind === 'stalker') return STALKER
   if (e.kind === 'mine') return SPORE_MINE[Math.floor(now * 5 + e.phase) % 2]!
   if (e.kind === 'serpent') return e.isHead ? SERPENT_HEAD : SERPENT_BODY
+  if (e.kind === 'railgun') return RAILGUN
+  if (e.kind === 'sweeper') return SWEEPER
+  if (e.kind === 'hunter') return HUNTER
   return GUNSHIP
 }
 
@@ -782,8 +926,34 @@ function drawEnemy(g: CanvasRenderingContext2D, e: Enemy, now: number): void {
       stage!.emit(Math.round(bx) - 1, Math.round(by) - 1, 3, 3)
       stage!.light(bx, by, 14, '#ffffff', 0.9)
     }
+  } else if (e.kind === 'railgun' && (e.railWarnT ?? 0) > 0) {
+    // Magnetic Rail Cannon high-voltage lane lock sightline!
+    const ly = L(e.railTargetY ?? e.y)
+    const blink = Math.floor(now * 28) % 2 === 0
+    line(g, cx - 6, ly, 0, ly, blink ? '#ffffff' : CYAN, 1)
+    ring(g, cx - 6, ly, Math.max(2, Math.round(5 * (1 - (e.railWarnT ?? 0) / 0.65))), GOLD)
+    stage!.light(cx - 6, ly, 18, CYAN, 0.9)
+  } else if (e.kind === 'sweeper') {
+    // Laser Sweeper telegraph & sweeping emerald plasma beam!
+    const a = e.sweepAngle ?? Math.PI
+    const len = Math.max(20, L(175))
+    const ex = cx + Math.cos(a) * len
+    const ey = cy + Math.sin(a) * len
+    if ((e.sweepWarnT ?? 0) > 0) {
+      const blink = Math.floor(now * 24) % 2 === 0
+      line(g, cx, cy, ex, ey, blink ? '#ffffff' : '#b6ff4a', 1)
+      stage!.light(cx, cy, 16, '#b6ff4a', 0.85)
+    } else if ((e.sweepActiveT ?? 0) > 0) {
+      line(g, cx, cy, ex, ey, '#3fd8b0', 3)
+      line(g, cx, cy, ex, ey, '#ffffff', 1)
+      stage!.light(cx + Math.cos(a) * len * 0.5, cy + Math.sin(a) * len * 0.5, 24, '#3fd8b0', 0.9)
+    }
   }
-  const lightCol = e.kind === 'pow' ? GOLD : e.kind === 'shielder' ? CYAN : ORANGE
+  const lightCol = e.kind === 'pow' ? GOLD
+    : e.kind === 'shielder' || e.kind === 'railgun' ? CYAN
+      : e.kind === 'sweeper' ? '#3fd8b0'
+        : e.kind === 'hunter' ? '#ff3b5c'
+          : ORANGE
   stage!.light(cx, cy, Math.max(8, (e.size / stage!.k) * 1.6), lightCol, e.kind === 'pow' ? 0.85 : 0.55)
 }
 
@@ -822,6 +992,9 @@ function bossPartRows(p: BossPart): string[] {
   if (p.kind === 'node') return BOSS_NODE
   if (p.kind === 'pylonTop') return BOSS_PYLON_TOP
   if (p.kind === 'pylonBot') return BOSS_PYLON_BOT
+  if (p.kind === 'coolRod') return BOSS_COOL_ROD
+  if (p.kind === 'pincerTop') return BOSS_PINCER_TOP
+  if (p.kind === 'pincerBot') return BOSS_PINCER_BOT
   return BOSS_TURRET
 }
 
@@ -877,7 +1050,7 @@ function drawBoss(g: CanvasRenderingContext2D, b: Boss, now: number): void {
     for (let r2 = br; r2 >= cr + 1; r2--) {
       ring(g, cx, cy, r2, r2 % 2 === 0 ? '#6d2658' : '#2a0d26')
     }
-  } else {
+  } else if (b.kind === 'seraph') {
     // Omega Seraph: wing struts + iconic rotating segmented Aegis Ring!
     for (const part of b.parts) {
       if (!part.alive) continue
@@ -905,6 +1078,64 @@ function drawBoss(g: CanvasRenderingContext2D, b: Boss, now: number): void {
       for (const sd of [-1, 1]) {
         const a = b.ring.angle + sd * gapHalf
         line(g, cx + Math.cos(a) * (R - 3), cy + Math.sin(a) * (R - 3), cx + Math.cos(a) * (R + 3), cy + Math.sin(a) * (R + 3), '#ffffff', 1)
+      }
+    }
+  } else if (b.kind === 'hyperion') {
+    // S5 Hyperion Core: hexagonal fusion reactor housing + coolant manifolds to 4 Cooling Rods!
+    for (const part of b.parts) {
+      if (!part.alive) continue
+      line(g, cx, cy, L(part.x), L(part.y), '#163042', 4)
+      line(g, cx, cy, L(part.x), L(part.y), b.phase >= 2 ? GOLD : '#3fd8b0', 2)
+    }
+    const br = Math.max(10, L(b.bodyR * 0.72))
+    ring(g, cx, cy, br + 2, '#0b0616')
+    for (let r2 = br; r2 >= cr + 2; r2--) {
+      const col = b.overheated
+        ? (r2 % 2 === 0 ? '#ff7a1a' : '#ffd23f')
+        : (r2 % 3 === 0 ? '#1f7a6e' : '#163042')
+      ring(g, cx, cy, r2, col)
+    }
+    // Thermal containment arcs when rods are alive; golden meltdown flare when overheated!
+    if (!b.overheated) {
+      ring(g, cx, cy, br + 3, '#3fd8b0')
+    } else if (Math.floor(now * 16) % 2 === 0) {
+      ring(g, cx, cy, br + 4, GOLD)
+    }
+  } else {
+    // S6 Archon Leviathan: 3-phase biomechanical dreadnought + detachable Force-jousting pincers!
+    for (let i = b.tail.length - 1; i >= 0; i--) {
+      const seg = b.tail[i]!
+      const sx = L(seg.x)
+      const sy = L(seg.y)
+      const rad = Math.max(2, Math.round((16 - i * 1.4) / stage!.k))
+      ring(g, sx, sy, rad + 1, '#0b0616')
+      for (let r2 = rad; r2 >= 1; r2--) ring(g, sx, sy, r2, r2 > rad - 2 ? '#4a1848' : '#ff3b5c')
+    }
+    // Dreadnought armored ribcage
+    const hullW = Math.max(22, L(92))
+    const hullH = Math.max(22, L(112))
+    g.fillStyle = '#0b0616'
+    g.fillRect(cx - 10, cy - Math.floor(hullH / 2) - 2, hullW + 4, hullH + 4)
+    g.fillStyle = b.phase >= 3 ? '#3a0e3a' : '#240c30'
+    g.fillRect(cx - 8, cy - Math.floor(hullH / 2), hullW, hullH)
+    for (let ry = -Math.floor(hullH * 0.36); ry <= Math.floor(hullH * 0.36); ry += 6) {
+      g.fillStyle = b.phase >= 3 ? GOLD : b.phase === 2 ? PINK : '#9e1638'
+      g.fillRect(cx - 4, cy + ry, hullW - 6, 2)
+    }
+    // Glowing energy tethers & lunge telegraphs for detachable pincers!
+    for (const part of b.parts) {
+      if (!part.alive) continue
+      const px = L(part.x)
+      const py = L(part.y)
+      const st = part.joustState ?? 'attached'
+      line(g, cx - 4, cy + L(part.oy * 0.45), px, py, st === 'stunned' ? CYAN : st === 'lunge' ? GOLD : '#ff3b5c', st === 'lunge' ? 2 : 1)
+      if (st === 'telegraph') {
+        const blink = Math.floor(now * 26) % 2 === 0
+        line(g, px - 6, py, 0, py, blink ? GOLD : '#ff3b5c', 1)
+      } else if (st === 'lunge') {
+        line(g, px + 4, py, px + 16, py, GOLD, 2)
+      } else if (st === 'stunned') {
+        ring(g, px, py, Math.max(4, L(part.r) + 2), Math.floor(now * 24) % 2 === 0 ? '#ffffff' : CYAN)
       }
     }
   }
@@ -1044,25 +1275,34 @@ function drawGlowing(g: CanvasRenderingContext2D, now: number): void {
     }
   }
 
-  // Multi-tier Wave Cannon Beams
+  // Multi-tier Wave Cannon Beams (+ RESONANCE AMPLIFIER iridescent overdrive!)
   for (const bm of game.beams) {
     g.globalAlpha = Math.min(1, bm.life * 1.4)
-    const layers: [number, string, number][] = bm.tier === 3
-      ? [[-16, GOLD, 2], [-8, CYAN, 2], [0, '#ffffff', 3], [8, CYAN, 2], [16, GOLD, 2]]
-      : bm.tier === 2
-        ? [[-10, CYAN, 2], [0, '#ffffff', 3], [10, CYAN, 2]]
-        : [[-5, CYAN, 1], [0, '#ffffff', 2], [5, CYAN, 1]]
-    const span = bm.tier === 3 ? 135 : bm.tier === 2 ? 115 : 85
+    const layers: [number, string, number][] = bm.amplified
+      ? [[-24, '#ff8ae0', 2], [-15, GOLD, 2], [-7, CYAN, 2], [0, '#ffffff', 4], [7, CYAN, 2], [15, GOLD, 2], [24, '#ff8ae0', 2]]
+      : bm.tier === 3
+        ? [[-16, GOLD, 2], [-8, CYAN, 2], [0, '#ffffff', 3], [8, CYAN, 2], [16, GOLD, 2]]
+        : bm.tier === 2
+          ? [[-10, CYAN, 2], [0, '#ffffff', 3], [10, CYAN, 2]]
+          : [[-5, CYAN, 1], [0, '#ffffff', 2], [5, CYAN, 1]]
+    const span = bm.amplified ? 165 : bm.tier === 3 ? 135 : bm.tier === 2 ? 115 : 85
     for (const [off, color, wdt] of layers) {
       let px: number | null = null
       let py: number | null = null
       for (let x = -24; x <= span; x += 6) {
-        const wy = bm.y + off * 0.42 + Math.sin(x * 0.085 + bm.t * 26) * (bm.width * 0.34)
+        const wy = bm.y + off * 0.44 + Math.sin(x * 0.085 + bm.t * 28) * (bm.width * 0.34)
         const lx = L(bm.x + x)
         const ly = L(wy)
         if (px !== null && py !== null) line(g, px, py, lx, ly, color, wdt)
         px = lx
         py = ly
+      }
+    }
+    if (bm.amplified) {
+      for (let k = 0; k < 3; k++) {
+        const rx = L(bm.x + k * 42)
+        const rr = Math.max(3, Math.round((bm.width * 0.28 + Math.sin(bm.t * 24 + k * 2) * 5) / stage!.k))
+        ring(g, rx, L(bm.y), rr, k % 2 === 0 ? '#ff8ae0' : GOLD)
       }
     }
   }
@@ -1080,9 +1320,9 @@ function drawLights(): void {
     stage!.light(L(eb.x), L(eb.y), 8, eb.color, 0.8)
   }
   for (const bm of game.beams) {
-    const rad = 22 + bm.tier * 12 + game.screenFlash * 18
-    const col = bm.tier === 3 ? GOLD : CYAN
-    for (let x = -20; x <= 120; x += 38) {
+    const rad = (bm.amplified ? 38 : 22) + bm.tier * 12 + game.screenFlash * 18
+    const col = bm.amplified ? '#ff8ae0' : bm.tier === 3 ? GOLD : CYAN
+    for (let x = -20; x <= (bm.amplified ? 150 : 120); x += 38) {
       stage!.light(L(bm.x + x), L(bm.y), rad, col, Math.min(1, bm.life + game.screenFlash))
     }
   }
@@ -1127,9 +1367,9 @@ function drawHud(now: number): void {
 
   if (game.demo || game.gameOver) return
 
-  // Top-left weapon & Force status
+  // Top-left weapon, sub-weapons & compact medal pips (clear of RadioWidget & mobile score row!)
   const x0 = L(16)
-  let y0 = L(22)
+  let y0 = stage!.rotated ? L(16) : L(22)
   const f = game.force
   const crystalName = f.crystal ? PICKUP_SPECS[f.crystal].short : 'STD'
   const short3 = f.crystal === 'red' ? 'HLX' : f.crystal === 'blue' ? 'RFL' : f.crystal === 'yellow' ? 'GND' : 'STD'
@@ -1139,27 +1379,105 @@ function drawHud(now: number): void {
     ? `F${f.level} ${short3} [${dockTag[0]}]`
     : `POD LV${f.level} ${crystalName} [${dockTag}]`
   hudText(fLabel, x0, y0, fCol)
-  y0 += 9
+  if (!stage!.rotated && game.medals.length > 0) {
+    const mx0 = x0 + textWidth(fLabel) + 4
+    for (let i = 0; i < game.medals.length; i++) {
+      const mCol = MEDAL_SPECS[game.medals[i]!].color
+      const mx = mx0 + i * 5
+      h.fillStyle = '#0b0616'
+      h.fillRect(mx, y0 + 1, 4, 4)
+      h.fillStyle = mCol
+      h.fillRect(mx + 1, y0 + 1, 2, 3)
+      h.fillRect(mx, y0 + 2, 4, 1)
+    }
+  }
+  y0 += stage!.rotated ? 8 : 9
   const subs: string[] = []
   if (game.upgrades.missiles) subs.push('MSL')
   if (game.upgrades.rapid) subs.push('RPD')
   if (game.upgrades.quick) subs.push('QCK')
   if (subs.length > 0) hudText(subs.join(' · '), x0, y0, GOLD)
+  if (stage!.rotated && game.medals.length > 0) {
+    const mx0 = subs.length > 0 ? x0 + textWidth(subs.join(' · ')) + 4 : x0
+    for (let i = 0; i < game.medals.length; i++) {
+      const mCol = MEDAL_SPECS[game.medals[i]!].color
+      const mx = mx0 + i * 5
+      h.fillStyle = '#0b0616'
+      h.fillRect(mx, y0 + 1, 4, 4)
+      h.fillStyle = mCol
+      h.fillRect(mx + 1, y0 + 1, 2, 3)
+      h.fillRect(mx, y0 + 2, 4, 1)
+    }
+  }
 
-  // Boss HP Bar (centered near top of canvas, below HTML score line!)
+  // Shared top-center progress / boss bar slot (well below HTML score line on desktop & portrait 375x667!)
+  const barY = stage!.rotated ? 46 : 24
   if (game.boss) {
     const b = game.boss
-    const bw = Math.min(stage!.hw - 40, 140)
+    const bw = Math.min(stage!.hw - 28, 136)
     const bx = Math.floor((stage!.hw - bw) / 2)
-    const by = stage!.rotated ? 48 : 26
-    hudText(`${b.name} P${b.phase}`, stage!.hw / 2, by - 9, b.phase >= 2 ? PINK : ORANGE, true)
+    const label = game.mode === 'boss_rush' && !stage!.rotated
+      ? `BR ${game.rushBossIndex + 1}/${SECTORS.length} · ${b.name} P${b.phase}`
+      : `${b.name} P${b.phase}`
+    hudText(label, stage!.hw / 2, barY - 9, b.phase >= 2 ? PINK : ORANGE, true)
     h.fillStyle = '#0b0616'
-    h.fillRect(bx - 1, by - 1, bw + 2, 6)
+    h.fillRect(bx - 1, barY - 1, bw + 2, 6)
     h.fillStyle = '#3a1a4a'
-    h.fillRect(bx, by, bw, 4)
+    h.fillRect(bx, barY, bw, 4)
     const fillW = Math.max(0, Math.round(bw * (b.hp / b.maxHp)))
     h.fillStyle = b.phase >= 3 ? PINK : b.phase === 2 ? '#ff3b5c' : ORANGE
-    h.fillRect(bx, by, fillW, 4)
+    h.fillRect(bx, barY, fillW, 4)
+  } else if (game.mode === 'campaign') {
+    // Crisp 6-Sector Progress Bar (zero HUD clutter!)
+    const bw = Math.min(stage!.hw - 36, 108)
+    const bx = Math.floor((stage!.hw - bw) / 2)
+    const prog = sectorProgress(game)
+    h.fillStyle = '#0b0616'
+    h.fillRect(bx - 1, barY - 1, bw + 2, 5)
+    h.fillStyle = '#241844'
+    h.fillRect(bx, barY, bw, 3)
+    const fillW = Math.max(0, Math.round(bw * prog))
+    h.fillStyle = prog >= 0.99 ? '#ff3b5c' : CYAN
+    h.fillRect(bx, barY, fillW, 3)
+    // Sector pips below bar (6 crisp dots for S1..S6)
+    const nSec = SECTORS.length
+    const gapX = Math.floor(bw / (nSec - 1))
+    for (let s = 0; s < nSec; s++) {
+      const px = bx + (s === nSec - 1 ? bw - 2 : s * gapX)
+      h.fillStyle = '#0b0616'
+      h.fillRect(px - 1, barY + 4, 4, 3)
+      h.fillStyle = s < game.sectorIdx ? GOLD : s === game.sectorIdx ? CYAN : '#4a3d7a'
+      h.fillRect(px, barY + 5, 2, 1)
+    }
+    // Tiny boss marker diamond at right end of bar
+    h.fillStyle = game.bossWarningT > 0 && Math.floor(now * 16) % 2 === 0 ? '#ffffff' : ORANGE
+    h.fillRect(bx + bw + 3, barY, 3, 3)
+  } else {
+    // Boss Rush 6-Boss Node Strip between bosses
+    const nodeW = 10
+    const gap = 4
+    const totalW = SECTORS.length * nodeW + (SECTORS.length - 1) * gap
+    const bx = Math.floor((stage!.hw - totalW) / 2)
+    for (let i = 0; i < SECTORS.length; i++) {
+      const nx = bx + i * (nodeW + gap)
+      h.fillStyle = '#0b0616'
+      h.fillRect(nx - 1, barY - 1, nodeW + 2, 6)
+      const col = i < game.rushBossIndex || game.rushCompleted
+        ? GOLD
+        : i === game.rushBossIndex
+          ? (Math.floor(now * 10) % 2 === 0 ? '#ff3b5c' : ORANGE)
+          : '#32225a'
+      h.fillStyle = col
+      h.fillRect(nx, barY, nodeW, 4)
+    }
+  }
+
+  // Non-intrusive Medal Toast (hidden while paused!)
+  if (game.medalToast && !paused.value) {
+    const mt = game.medalToast
+    if (mt.t < mt.maxT * 0.8 || Math.floor(mt.t * 18) % 2 === 0) {
+      hudText(`* ${mt.label} +${mt.bonus}`, stage!.hw / 2, barY + 11, mt.color, true)
+    }
   }
 
   // Sector & Boss Warning Center Banner (hidden while paused so it never collides with PAUSED)
