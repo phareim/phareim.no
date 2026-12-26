@@ -1912,12 +1912,12 @@ export function nearExit(s: GameState): ExitSpot | null {
  * exit's name on a small plate above the exit, and after it `keyA`, the touch
  * deck's word for A ('' beside a keyboard: the name alone). `zoom`: scene
  * px in HUD px, for a HUD on a grid of its own scale (the camera is then in
- * scene px on that grid, see `hudLayer`).
+ * scene px on that grid, see `hudLayer`). `rise`: the row of a solid exit's top, in a view that knows it (`Stands.top`).
  */
 export function drawExitLabels(
   g: G, s: GameState, st: LabelState, cx: number, cy: number, vw: number, vh: number,
   dt: number, keyA: string, reduced: boolean, show: boolean, minY = 2, skin?: HudSkin, zoom = 1,
-  place?: (x: number, y: number) => { x: number; y: number }, unit = zoom,
+  place?: (x: number, y: number) => { x: number; y: number }, unit = zoom, rise?: (x: number, y: number, h: number) => number,
 ) {
   const F = hudFont(skin)
   const near = show && s.mode === 'play' ? nearExit(s) : null
@@ -1944,7 +1944,7 @@ export function drawExitLabels(
       const at = place(e.x, e.y)
       const above = e.walk ? T * 0.5 + 2 : lookTop(e.look) - T * 0.5
       ax = Math.round(at.x)
-      yBase = Math.round(at.y - above * unit) - h - 5
+      yBase = Math.round(rise && !e.walk ? rise(e.x, e.y, lookTop(e.look)) : at.y - above * unit) - h - 5
       heroBelowY = Math.round(place(s.hero.x, s.hero.y).y + T * 0.5 * unit) + 4
     } else {
       ax = Math.round((e.x * T - cx) * zoom)

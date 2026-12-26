@@ -30,7 +30,7 @@ import { lookOf } from '../looks'
 import { PAPER_UNIFORMS } from './paperShader'
 import { createPaperSky, type PaperSky } from './sky'
 import { createPaperStage, type PaperStage } from './stage'
-import { createPaperStandees, type PaperStandees } from './standees'
+import { CARD_LEAN, createPaperStandees, type PaperStandees } from './standees'
 import { createTether, type Tether } from './tether'
 import { createPaperTerrain, type PaperTerrain } from './terrain'
 import { sceneryFor, sceneryState } from './zones'
@@ -585,6 +585,11 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
         return { x: p.x, y: p.y }
       },
       px: heroProj.pxScale,
+      // (Up a card as it stands: on its tile's near edge, leaning back, with two px of pale edge round it.)
+      top: (x, y, h) => {
+        const up = (h + 2) / T
+        return stage.projectToScene(x, y + 0.5 - up * Math.sin(CARD_LEAN), terrain.getGroundElevation(x, y) + up * Math.cos(CARD_LEAN)).y
+      },
     }
     const near = nearExit(s)
     const ref = near ? { x: near.x, y: near.y } : { x: s.hero.x, y: s.hero.y }

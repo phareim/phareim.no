@@ -79,9 +79,10 @@ const TOUGH_LOST = '#3b2466'
 export interface FoeView { lift?: (x: number, y: number) => number }
 /**
  * Where a view that does not look from above has put the world, for what the HUD hangs over a foe: a ground point in
- * the scene's px (as `heroY` is), and how many of those one classic px of a standing figure comes to.
+ * the scene's px (as `heroY` is), and how many of those one classic px of a standing figure comes to. `top`, where a view
+ * can say it: the row `h` classic px up the front of what stands on the tile round (x, y).
  */
-export interface Stands { at(x: number, y: number): Vec; px: number }
+export interface Stands { at(x: number, y: number): Vec; px: number; top?(x: number, y: number, h: number): number }
 
 export interface FrameUI {
   paused: boolean
@@ -2106,7 +2107,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           const at = stands.at(x, y)
           return { x: (ox - sp.ox + at.x * scale) / sp.scale, y: (oy - sp.oy + at.y * scale) / sp.scale }
         }
-        drawExitLabels(g, s, labels, lx, ly, sp.vw, sp.vh, ui.paused ? 0 : dt, ui.keys.touch ? 'TAP' : '', ui.reducedMotion, !ui.paused, (hud ? 30 : 2) + top, skin, zoom, place, (stands.px * scale) / sp.scale)
+        const { top: roof } = stands
+        const rise = roof && ((x: number, y: number, h: number) => (oy - sp.oy + roof(x, y, h) * scale) / sp.scale)
+        drawExitLabels(g, s, labels, lx, ly, sp.vw, sp.vh, ui.paused ? 0 : dt, ui.keys.touch ? 'TAP' : '', ui.reducedMotion, !ui.paused, (hud ? 30 : 2) + top, skin, zoom, place, (stands.px * scale) / sp.scale, rise)
       }
       // The view strip has the banner's place while it is up.
       if (ui.banner && !pageUp && s.mode !== 'dialog' && s.mode !== 'finale' && !(ui.strip && !ui.paused)) drawBanner(g, ui.banner.text, ui.banner.t, sp.vw, sp.vh, skin)
