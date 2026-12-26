@@ -9,6 +9,7 @@
  */
 import type { Ctx, RoomDef, Script } from '../../types'
 import { F } from '../flags'
+import { recordEmfScan } from '../deeds'
 
 /** Where the Count hangs (the latch) and where he dines (a rafter). */
 export const BAT_LATCH = { x: 300, y: 60 } as const
@@ -144,7 +145,11 @@ export const room: RoomDef = {
         push: 'Nothing swings open. I pushed every book. It\'s just a shelf. A shelf with no secrets.',
         use: 'I\'d love to read them all. I have a storm to get through first.',
       },
-      useWith: { emf: emfBeep('Beep. One book is humming. "So You Have Become an Animal". Page 9 is folded down.') },
+      useWith: {
+        emf: emfBeep('study.shelves', 'Beep. One book is humming. "So You Have Become an Animal". Page 9 is folded down.'),
+        manual: 'Kjell\'s Volvo manual doesn\'t really fit between "Lightning II" and "Knitting for Bats".',
+        letters: 'Those belong to Hedvig, not the Professor\'s shelf.',
+      },
     },
     {
       id: 'desk',
@@ -213,7 +218,11 @@ export const room: RoomDef = {
         use: c => readDiary(c),
         pickup: 'It\'s her private diary. I\'ll read it here, where it lives. Like a gentleman.',
       },
-      useWith: { emf: emfBeep('Beep beep beep. The diary is VERY charged. Emotionally and literally.') },
+      useWith: {
+        emf: emfBeep('study.diary', 'Beep beep beep. The diary is VERY charged. Emotionally and literally.'),
+        monocle: 'I read the diary through her own monocle. Feels like cheating. Feels great.',
+        letters: 'Different handwriting! The diary is Ottilie\'s, the letters are Torvald\'s.',
+      },
     },
     {
       id: 'deskclock',
@@ -228,7 +237,7 @@ export const room: RoomDef = {
         pickup: 'It\'s screwed to the desk. Somebody really didn\'t want this clock to go anywhere. Or any when.',
         talk: 'Tick? …Tock? Come on. One more minute. You can do it.',
       },
-      useWith: { emf: emfBeep('Beep. Time itself is haunted. Or it\'s the brass. Probably the brass. But what if time.') },
+      useWith: { emf: emfBeep('study.clock', 'Beep. Time itself is haunted. Or it\'s the brass. Probably the brass. But what if time.') },
     },
     {
       id: 'lamp',
@@ -261,7 +270,13 @@ export const room: RoomDef = {
         use: 'I pat his head for luck. Every inventor could use some tonight.',
         push: 'He wobbles. I steady him. We share a moment.',
       },
-      useWith: { emf: emfBeep('Beep! Faint, but there. Volta\'s ghost? Or just a very proud bust.') },
+      useWith: {
+        emf: emfBeep('study.bust', 'Beep! Faint, but there. Volta\'s ghost? Or just a very proud bust.'),
+        monocle: 'Volta in a monocle. Iconic. I\'m taking it back though.',
+        jam: 'Signor Volta does not want lingonberries in his plaster curls.',
+        sardines: 'I offer Volta tinned fish. He keeps staring nobly past me.',
+        oil: 'Italian olive oil for an Italian pioneer! No—save it for rust.',
+      },
     },
     {
       id: 'window',
@@ -291,7 +306,7 @@ export const room: RoomDef = {
         push: 'I\'d rather OPEN it, like a normal person. A normal person on a roof in a storm.',
         pull: 'I\'d rather OPEN it, like a normal person. A normal person on a roof in a storm.',
       },
-      useWith: { emf: emfBeep('BEEP! That\'s the storm. And… a small, angry, cape-shaped reading.') },
+      useWith: { emf: emfBeep('study.window', 'BEEP! That\'s the storm. And… a small, angry, cape-shaped reading.') },
     },
     {
       id: 'window-out',
@@ -330,13 +345,26 @@ export const room: RoomDef = {
           yield c.sayAs('bat', 'Wheee! …I mean: HOW DARE YOU.')
         },
       },
-      giveWith: { jam: c => feedBat(c) },
+      giveWith: {
+        jam: c => feedBat(c),
+        sardines: function* (c) { yield c.sayAs('bat', 'Is it RED, rabbit? No! It is SILVER and smells of the FJORD! Away!') },
+        sandwich: function* (c) { yield c.sayAs('bat', 'Ham? Pink is NOT red! I have an aesthetic to maintain, large rabbit!') },
+        oil: function* (c) { yield c.sayAs('bat', 'Olive oil? Do I look like a salad to you, rabbit?') },
+        monocle: function* (c) { yield c.sayAs('bat', 'Madam\'s monocle! Put it away before she sees—wherever she is!') },
+        letters: function* (c) { yield c.sayAs('bat', 'Love letters? Pah! Romance is for the warm-blooded!') },
+        cat: function* (c) {
+          yield c.sfx('bat-squeak')
+          yield c.sayAs('bat', 'MADAM! Wait—no—only the cat! Why is she wearing the monocle?!')
+        },
+        matches: function* (c) { yield c.sayAs('bat', 'Fire! Keep that away from my cape! Ottilie knitted this!') },
+      },
       useWith: {
         jam: c => feedBat(c),
         emf: function* (c) {
           yield c.sfx('emf')
           yield c.say('Beep. Beep. Beep. He\'s undead! Maybe! He\'s at least very dramatic.')
           yield c.sayAs('bat', 'Stop pointing that at me. It is rude to measure a count.')
+          yield* recordEmfScan(c, 'study.bat')
         },
       },
       anyItem: function* (c) {
@@ -374,7 +402,11 @@ export const room: RoomDef = {
         push: 'I nudge it. Now it\'s looking at a cloud. I nudge it back. Brunhilde again.',
         pickup: 'It\'s brass, and taller than me. And it\'s looking at something.',
       },
-      useWith: { emf: emfBeep('Nothing. Telescopes are rarely haunted. Rarely.') },
+      useWith: {
+        emf: emfBeep('study.telescope', 'Nothing. Telescopes are rarely haunted. Rarely.'),
+        monocle: 'Double lens! I can practically see the crack in Brunhilde\'s battery from here.',
+        oil: 'The telescope swivels fine. Save the oil for rust.',
+      },
     },
     {
       id: 'porthole',
@@ -399,7 +431,11 @@ export const room: RoomDef = {
         use: 'I\'m not getting in. …It does look very comfortable.',
         talk: 'Here, kitty kitty? …Nobody home. Just hairs, and a smell of old books.',
       },
-      useWith: { emf: emfBeep('BEEP. BEEP. A strong reading from a cat bed. Whose cat is this? WHO is this cat?') },
+      useWith: {
+        emf: emfBeep('study.catbed', 'BEEP. BEEP. A strong reading from a cat bed. Whose cat is this? WHO is this cat?'),
+        cat: 'Mrs Whiskers sniffs her own bed and declines. Too busy saving the night.',
+        jam: 'Do not put jam in a cat\'s velvet bed. I know that much.',
+      },
     },
     {
       id: 'books',
@@ -453,9 +489,10 @@ function* lookScope(c: Ctx): Script {
   yield c.say('She looks lonely. Kjell would cry. Kjell would definitely cry.')
 }
 
-function emfBeep(line: string) {
+function emfBeep(key: string, line: string) {
   return function* (c: Ctx): Script {
     yield c.sfx('emf')
     yield c.say(line)
+    yield* recordEmfScan(c, key)
   }
 }

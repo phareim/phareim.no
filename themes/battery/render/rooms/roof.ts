@@ -488,7 +488,7 @@ export const painter: RoomPainter = {
       bolt(g, 253, 0, 22, Math.floor(v.t * 4), '#ffffff')
       for (let i = 0; i < 6; i++) dot(g, 253 + Math.cos(i) * (4 + i), 22 + Math.sin(i * 2) * 3, i % 2 ? '#ffd23f' : '#ffffff')
     }
-    // St Elmo's fire on the raised rod.
+    // St Elmo's fire on the raised rod, plus static zipping down the copper cable.
     if (s.flags[F.rodUp]) {
       const top = ROOF.rodTip.y
       const n = 3 + Math.round(v.flash * 8)
@@ -496,6 +496,19 @@ export const painter: RoomPainter = {
         const a = hash(i * 17 + Math.floor(v.t * 12))
         const r = 2 + hash(i * 3 + Math.floor(v.t * 12)) * (3 + v.flash * 6)
         dot(g, SOCKET.x + Math.cos(a * 6.28) * r, top - 2 + Math.sin(a * 6.28) * r, i % 2 ? '#8ad8ff' : '#ffffff')
+      }
+      // Static pulse running along the roof cable toward the edge.
+      const cp = (v.t * 1.1) % 1
+      const cx = Math.round(SOCKET.x + 5 + cp * (EDGE_X - SOCKET.x - 4))
+      const cy = cx < 380 ? WALK_Y + 2 : WALK_Y + 2 + Math.round(((cx - 380) / (EDGE_X - 380)) * 9)
+      dot(g, cx, cy, '#ffffff')
+      dot(g, cx - 1, cy - 1, '#8ad8ff')
+    }
+    // Warm ghostly embers rising from the chimney after Aunt Hedvig's séance.
+    if (s.flags[F.seanceDone]) {
+      for (let i = 0; i < 4; i++) {
+        const p = (v.t * 0.55 + i * 0.25) % 1
+        dot(g, 167 + Math.round(Math.sin(v.t * 2.5 + i) * 3 - p * 5), 4 - Math.round(p * 4), i % 2 ? '#7dffb8' : '#ffd23f')
       }
     }
     // Lightning: one or two bolts out over the sea.

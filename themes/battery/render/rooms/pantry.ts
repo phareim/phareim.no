@@ -561,6 +561,10 @@ export const painter: RoomPainter = {
     }
     // A drip from the damp ceiling above the barrel.
     drip(g, 290, 10, FLOOR_Y + 12, t, 3.1, 1.1, '#8a82c0', '#b0a8e0')
+    // Pale potato sprouts waving gently from the crate ("They wave. Slowly.").
+    const wave = Math.round(Math.sin(t * 1.1))
+    P(g, 58 + wave, 60, '#f4f0d8')
+    P(g, 72, 73 + wave, '#f4f0d8')
     // The boiler room beyond the doorway warms up when the furnace is lit.
     if (s.flags[F.furnaceLit]) {
       const f = 0.25 + 0.1 * Math.sin(t * 7) + 0.05 * Math.sin(t * 13)
@@ -610,6 +614,16 @@ export const painter: RoomPainter = {
     ellipse(g, BULB_X + sw, BULB_Y - 1, 3, 3, '#fff4c0')
     ellipse(g, BULB_X + sw, BULB_Y - 1, 2, 2, '#fffbe8')
     P(g, BULB_X - 1 + sw, BULB_Y - 2, '#ffffff')
+    // Dust motes drifting lazily in the bare bulb's warm cone, plus ruby glints on the jam jars.
+    for (let i = 0; i < 6; i++) {
+      const mx = BULB_X - 24 + hash(i * 7 + 1) * 48 + Math.sin(v.t * 0.6 + i) * 3
+      const my = BULB_Y + 8 + ((hash(i * 11 + 3) * 42 + v.t * (1.4 + hash(i) * 1.8)) % 42)
+      if (hash(i * 5 + Math.floor(v.t * 1.5)) < 0.7) P(g, mx, my, '#ffe8b8')
+    }
+    const gJar = Math.floor(v.t * 1.6) % 12
+    const jx = 104 + (gJar % 6) * 11
+    const jy = 28 + Math.floor(gJar / 6) * 17
+    if ((v.t * 1.6) % 1 < 0.4) P(g, jx, jy, '#ffe0ea')
     // The crack of light under the nailed door.
     if (!s.flags[F.stairsDown]) R(g, 8, 47, 18, 1, '#ffc070')
     if (v.flash > 0.3) rainIn(g, 345, 11, 20, 16, v.t, 10, v.flash)

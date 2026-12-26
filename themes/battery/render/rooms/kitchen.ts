@@ -371,6 +371,21 @@ const painterKitchen: RoomPainter = {
     freezer(g, s, v)
     fridge(g, v)
     puddle(g, s, v)
+    // Slow leaky tap drip into the kitchen sink.
+    const td = (v.t * 0.42) % 1
+    if (td > 0.72) {
+      const k = (td - 0.72) / 0.28
+      dot(g, 199, 70 + Math.round(k * 7), '#8fd8ff')
+    } else if (td > 0.55) {
+      dot(g, 199, 70, '#cfe8ff')
+    }
+    // Subtle warm mist off the melting puddle once the furnace heats the house.
+    if (s.flags[F.furnaceLit]) {
+      for (let i = 0; i < 3; i++) {
+        const p = (v.t * 0.35 + i * 0.33) % 1
+        dot(g, 234 + i * 6 + Math.round(Math.sin(v.t * 2 + i)), 105 - Math.round(p * 10), '#dceeff')
+      }
+    }
   },
   front(g, _s, v) {
     pendant(g, 92, v)
@@ -391,6 +406,8 @@ const painterKitchen: RoomPainter = {
       const sw = Math.round(Math.sin(v.t * 0.8 + ph) * 1)
       rect(g, x + sw - 2, 32, 4, 2, '#fff8e0')
     }
+    // Storm flash reflecting off the kitchen tiles and sink splashback.
+    if (v.flash > 0.45) dither(g, 178, 66, 34, 10, '#cfd8ff', 0.25 * v.flash)
   },
 }
 

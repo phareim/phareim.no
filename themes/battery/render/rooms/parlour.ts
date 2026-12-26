@@ -379,10 +379,30 @@ const painterParlour: RoomPainter = {
     flame(g, 283, 29, v.t, 4)
     flame(g, 287, 31, v.t, 5)
     rect(g, 384, 34, 9, 1, '#fff1b0')
+    // Warm floating fireplace sparks curling up inside the hearth.
+    for (let i = 0; i < 4; i++) {
+      const p = (v.t * 0.65 + i * 0.27) % 1
+      const sx = 56 + i * 5 + Math.sin(v.t * 3 + i * 2) * 2
+      const sy = 92 - p * 22
+      if (sy > 70) dot(g, sx, sy, p < 0.4 ? '#fff1b0' : '#ff8a3d')
+    }
+    // Storm window flash spilling cool blue light onto the parquet.
+    if (v.flash > 0.4) dither(g, 122, 108, 32, 14, '#c8d4ff', 0.24 * v.flash)
   },
   glow(g, s, v) {
     const h = s.actors['hedvig']
     if (h && h.room === 'parlour' && h.visible) hedvigGlow(g, h, v, s)
+    // Pale green ghost-tea wisps rising lazily from the four séance teacups.
+    for (const [i, dx] of [-18, -10, 10, 17].entries()) {
+      const p = (v.t * 0.45 + i * 0.25) % 1
+      const tx = 196 + dx + Math.round(Math.sin(v.t * 2 + i) * 1)
+      const ty = 98 - Math.round(p * 8)
+      if (p < 0.8) dot(g, tx, ty, '#b8ffd8')
+    }
+    // Slow emerald mist swirl inside the crystal ball even between séances.
+    const swx = 196.5 + Math.cos(v.t * 1.9) * 2
+    const swy = 95 + Math.sin(v.t * 2.3) * 1.6
+    dot(g, swx, swy, '#d8fff0')
     if (s.flags['parlour.seanceLive'] && h) {
       // The ball blazes: a pulsing halo round it.
       const r = 8 + Math.sin(v.t * 5) * 1.5

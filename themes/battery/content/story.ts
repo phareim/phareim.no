@@ -10,6 +10,7 @@
  */
 import type { Ctx, Handler, HeroId, RoomId, Script } from '../types'
 import { F } from './flags'
+import { deedCount, DEED_COUNT, endingRank } from './deeds'
 import { CAR, GATE, SPOT } from './rooms/driveway'
 import { ROOF } from './rooms/roof'
 import { LAB as LABROOM } from './rooms/lab'
@@ -509,6 +510,9 @@ function* finale(c: Ctx): Script {
   yield c.sayAs('professor', 'Well, don\'t stand there dripping on my tiles. Brunhilde is waiting.')
   yield c.say('How do you know her name?')
   yield c.sayAs('professor', 'You said it forty times tonight, dear. I was on the fridge.')
+  if (c.is('lab.doodle')) yield c.sayAs('professor', 'And whoever drew the sandwich on my blackboard: remarkably well-proportioned.')
+  if (c.is(F.sardineTour)) yield c.say('And after all that, we STILL never got that sardine tin open.')
+  if (c.is(F.bonesToppled)) yield c.sayAs('dag', 'Tell Mr Bones I\'m sorry again about the ribs.')
 
   // Out to the driveway.
   yield c.fade(1, 0.8)
@@ -561,16 +565,24 @@ function* finale(c: Ctx): Script {
   yield c.pose('wave', undefined, 'professor')
   yield* drive(c, CAR.stop, 620, 3.2)
   yield c.wait(0.6)
-  yield c.sayAs('professor', 'Lovely boys. Terrible ears.')
+  yield c.sayAs('professor', c.is(F.earsFlop)
+    ? 'Lovely boys. Terrible ears. Especially the one who lent his to my radio.'
+    : 'Lovely boys. Terrible ears.')
   yield c.wait(0.4)
 
   // Credits.
   yield c.fade(1, 1.2)
   c.set(F.won)
+  const deeds = deedCount(c.s)
   yield c.card('NIGHT OF THE DEAD BATTERY', 3.4)
   yield c.card('Kjell, Dag and Espen, in rabbit suits', 3)
   yield c.card('Villa Voltvik and everyone in it: Mr Bones, Aunt Hedvig, Gustav, Count Flapula and Professor Ottilie Voltvik', 4.2)
   yield c.card('Brunhilde appears by kind permission of Kjell, who would like her back now', 3.4)
+  if (deeds >= DEED_COUNT) {
+    yield c.card(`SECRET GAGS ${deeds}/${DEED_COUNT} - ${endingRank(deeds)}! Even Mrs Whiskers is impressed.`, 3.8)
+  } else if (deeds >= 4) {
+    yield c.card(`SECRET GAGS ${deeds}/${DEED_COUNT} - ${endingRank(deeds)}. Episode twelve is going to be huge.`, 3.6)
+  }
   yield c.card('Made overnight for Petter by Claude', 3.2)
   yield c.card('Thanks for playing. Drive home safe.', 3)
   yield c.end()

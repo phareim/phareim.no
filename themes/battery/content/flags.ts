@@ -52,4 +52,17 @@ export const F = {
   stairsDown: 'stairs.down',
   frontDoorOpen: 'frontdoor.open',
   won: 'won',
+  // optional secret gags / bonus deeds (never required to finish)
+  /** Dag accidentally toppled Mr Bones into a rattling pile. */
+  bonesToppled: 'easter.bonesToppled',
+  /** Dag rang the boiler-room mouse hole three times and woke the tenants. */
+  mouseMet: 'easter.mouseMet',
+  /** Kjell played Hedvig and Torvald's lighthouse foxtrot on the gramophone. */
+  foxtrot: 'easter.foxtrot',
+  /** The unopenable sardine tin visited all three friends by dumbwaiter. */
+  sardineTour: 'easter.sardineTour',
+  /** Espen logged five distinct paranormal EMF readings for Episode 12. */
+  emfSweep: 'easter.emfSweep',
+  /** Kjell played a piano duet over the spinning gramophone. */
+  pianoDuet: 'easter.pianoDuet',
 } as const

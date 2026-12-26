@@ -105,6 +105,10 @@ const catWith: Partial<Record<ItemId, Handler | string>> = {
   poker: 'No. Absolutely not. Who pokes a cat?',
   manual: 'She reads a paragraph over my shoulder, sniffs, and looks away. Everyone\'s a critic.',
   letters: 'She glances at the letters, then away, like she knows who wrote them.',
+  clockkey: 'She stares at the clock key and gives one tiny, urgent nod. Like she\'s been waiting.',
+  oil: 'She pulls her ears back. Definitely not a salad cat.',
+  jam: 'She sniffs the lingonberry jam wistfully, then remembers she\'s a cat and looks away.',
+  keys: 'She bats the tiny Volvo fob once, with academic interest.',
 }
 
 const catOnFridge: HotspotDef = {
@@ -156,6 +160,12 @@ const fridge: HotspotDef = {
     push: 'It\'s heavier than Brunhilde. And it has a cat on it.',
     close: 'It\'s closed. Let\'s keep it that way.',
     pickup: 'It\'s a fridge. With a cat on it. So: no, twice.',
+  },
+  useWith: {
+    cat: 'Put her BACK on the fridge? After thirty-nine years up there? She\'d never forgive me.',
+    sardines: 'It\'s a sealed tin from 1987. It doesn\'t need a fridge. It needs dynamite.',
+    sandwich: 'Dag\'s sandwich is already pocket-warmed. Chilling it now would break its spirit.',
+    jam: 'The fridge hums in B flat. It does not open jars.',
   },
   anyItem: 'I\'m not putting that in the fridge. Things go into that fridge and come out as history.',
 }
@@ -212,6 +222,9 @@ const freezer: HotspotDef = {
     umbrella: 'I chip at the ice with the duck. The duck is now also disappointed in the ice.',
     manual: 'Chapter four: "Defrosting your windscreen". Blow on it and wait. I blow on it. I wait. Nothing.',
     keys: 'Brunhilde\'s key wasn\'t built for ice. Well, she was built in Sweden. But no.',
+    oil: 'Grease a glacier? Then it\'s just a faster glacier.',
+    jam: 'Freezing a stuck jar lid is the exact opposite of physics.',
+    sardines: 'Frozen unopenable sardines. No improvement.',
   },
 }
 
@@ -400,6 +413,9 @@ const stove: HotspotDef = {
     matches: 'Our only match, on a stove with no wood? Dag would never forgive me. Actually, Dag would. I wouldn\'t.',
     manual: 'Burn Brunhilde\'s manual? Over my cold, dead Volvo.',
     sardines: 'I\'d need to open the tin. And light the stove. And want sardines.',
+    jam: 'Cold stove, stuck lid. Two stubborn antiques staring each other down.',
+    oil: 'Oil on a cold stove just makes a cold, slippery stove.',
+    poker: 'There\'s no fire in here to poke. Just a 1987 potato.',
   },
 }
 
@@ -496,6 +512,15 @@ const sink: HotspotDef = {
       yield c.say('The tap coughs, gurgles, and gives me one brown drop. Very 1987.')
     },
     open: 'Behind the curtain: a bucket, a scrubbing brush, and a spider who was here first.',
+  },
+  useWith: {
+    sardines: 'Washing the tin won\'t open it. Now it\'s just clean and smug.',
+    clockkey: function* (c) {
+      yield c.sfx('drip')
+      yield c.say('I rinse Gustav\'s slime off the clock key. Mostly. Some slime is forever.')
+    },
+    gloves: 'The label DOES say "and washing up", but there are no dishes. Just existential dread.',
+    cat: 'Put a cat in a sink? Do you want me to survive this evening or not?',
   },
 }
 

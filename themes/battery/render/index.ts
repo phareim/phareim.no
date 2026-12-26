@@ -14,13 +14,13 @@ import type { G, View } from './api'
 import { ROOM_PAINTERS } from './rooms/index'
 import { NPC_PAINTERS } from './npcs'
 import { drawHero } from './actors'
-import { drawPanel, drawSpeech, drawCard, drawCursor, drawHeader } from './ui'
+import { drawPanel, drawSpeech, drawCard, drawCursor, drawHeader, drawHotspotPeek, drawToast, drawHoldRing } from './ui'
 import { drawRain } from './fx'
 
 const BG = '#07040d'
 
 export interface Renderer {
-  draw(stage: PixelStage, game: Game, opts: { cursor: boolean }): void
+  draw(stage: PixelStage, game: Game, opts: { cursor: boolean; hold?: { x: number; y: number; pct: number } | null }): void
   /** Drop cached room backgrounds (after a hot reload). */
   reset(): void
 }
@@ -42,7 +42,7 @@ export function createRenderer(): Renderer {
     return c
   }
 
-  function draw(stage: PixelStage, game: Game, opts: { cursor: boolean }) {
+  function draw(stage: PixelStage, game: Game, opts: { cursor: boolean; hold?: { x: number; y: number; pct: number } | null }) {
     const g = stage.begin()
     const L = game.lay
     g.fillStyle = BG
@@ -79,6 +79,25 @@ export function createRenderer(): Renderer {
         }
       }
       drawActors(g)
+      if (game.walkMark && game.walkMark.room === room) {
+        const p = game.walkMark.age / 0.45
+        const r = Math.round(2 + p * 6)
+        const wx = Math.round(game.walkMark.x)
+        const wy = Math.round(game.walkMark.y)
+        const col = game.content.heroes[game.hero].color
+        g.save()
+        g.globalAlpha = Math.max(0, 1 - p)
+        g.fillStyle = col
+        for (let i = 0; i <= r; i++) {
+          const rx = r - i
+          const ry = Math.round(i * 0.45)
+          g.fillRect(wx + rx, wy + ry, 1, 1)
+          g.fillRect(wx - rx, wy + ry, 1, 1)
+          g.fillRect(wx + rx, wy - ry, 1, 1)
+          g.fillRect(wx - rx, wy - ry, 1, 1)
+        }
+        g.restore()
+      }
       painter.front?.(g, game.s, v)
       drawRain(g, def.floor, v)
       g.restore()
@@ -132,8 +151,11 @@ export function createRenderer(): Renderer {
     // The HUD layer is composited by present(), so it is drawn first.
     const h = stage.hud
     if (L.header) drawHeader(h, game, L.header)
+    drawHotspotPeek(h, game)
+    drawToast(h, game)
     drawSpeech(h, game)
     drawPanel(h, game)
+    if (opts.hold) drawHoldRing(h, opts.hold)
     if (game.card) drawCard(h, game, stage.hw, stage.hh)
     if (opts.cursor && game.pointer) drawCursor(h, game)
 

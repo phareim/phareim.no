@@ -310,6 +310,15 @@ const painterConservatory: RoomPainter = {
     plants(g, v)
     junction(g, s, v)
     buckets(g, v)
+    // Baby Gustav seedling on the potting bench occasionally snaps its tiny jaw.
+    if (Math.floor(v.t * 1.4) % 5 === 0 && (v.t * 1.4) % 1 < 0.25) {
+      rect(g, 105, 65, 3, 2, '#ff5c7a')
+      dot(g, 105, 65, '#ffffff')
+      dot(g, 107, 65, '#ffffff')
+    }
+    // Wet leather gloves on the bench drip steadily onto the terracotta floor.
+    const gd = (v.t * 0.65) % 1
+    dot(g, 124, 81 + Math.round(gd * 22), '#8fd8ff')
     if (s.flags[F.gustavFed] && !s.flags[F.clockKeyTaken]) key(g)
   },
   front(g, _s, v) {
@@ -337,6 +346,12 @@ const painterConservatory: RoomPainter = {
   glow(g, s, v) {
     const sw = Math.round(Math.sin(v.t * 0.7) * 1)
     rect(g, 150 + sw - 1, 27, 3, 3, '#fff1b0')
+    // Drifting greenhouse spores / fireflies lazily orbiting the ferns and Gustav.
+    for (let i = 0; i < 6; i++) {
+      const fx = 54 + i * 54 + Math.sin(v.t * (0.7 + i * 0.13) + i * 2) * 12
+      const fy = 66 + Math.cos(v.t * (0.9 + i * 0.11) + i) * 16
+      if (Math.sin(v.t * 2.5 + i * 1.7) > 0.15) dot(g, fx, fy, i % 2 ? '#d8ff7a' : '#fff1b0')
+    }
     if (s.flags[F.junctionBridged]) {
       const k = Math.floor(v.t * 14)
       for (let i = 0; i < 4; i++) {

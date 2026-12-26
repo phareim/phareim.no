@@ -121,6 +121,11 @@ export const room: RoomDef = {
         push: 'It swivels. There\'s nothing on the back but more maths, and a shopping list: "BRASS. MORE BRASS. MILK."',
         talk: 'I read it out loud, slowly. It doesn\'t get simpler. It gets louder.',
       },
+      useWith: {
+        manual: 'I compare the manual to the blackboard. Brunhilde does not have a reverse-polarity booth.',
+        monocle: 'I look at the maths through the monocle. Still maths. Just sharper.',
+        letters: 'No love letters in the equations. Just lightning and cats.',
+      },
     },
     {
       id: 'machine',
@@ -152,6 +157,11 @@ export const room: RoomDef = {
         use: 'It\'s flat. It needs a charge first. A big one.',
         pull: 'It doesn\'t budge. Brass bolts. Professor-strength brass bolts.',
         talk: 'Hang in there, little buddy. Kjell\'s coming for you. Kjell\'s always coming for batteries.',
+      },
+      useWith: {
+        labkey: 'I try using the iron key as a spanner. The brass bolts don\'t even laugh.',
+        oil: 'Oiled bolts are still Professor-tight.',
+        clockkey: 'Tiny clock key, giant brass bolts. Not a fair fight.',
       },
     },
     {
@@ -200,7 +210,13 @@ export const room: RoomDef = {
         talk: 'Anyone in there? …Just my reflection. It looks tired.',
         pickup: 'It\'s a booth. You don\'t pick up a booth. A booth picks you.',
       },
-      useWith: { cat: catIntoBooth, sandwich: 'It\'s not a toaster. I checked. It\'s the first thing I checked.' },
+      useWith: {
+        cat: catIntoBooth,
+        sandwich: 'It\'s not a toaster. I checked. It\'s the first thing I checked.',
+        jam: 'Transmogrify jam? Into what? Bigger jam? Don\'t tempt me.',
+        sardines: 'If I transmogrified a sealed sardine tin, I\'d probably get a sealed whale.',
+        monocle: 'The monocle belongs on the cat, not on the seat by itself.',
+      },
       giveWith: { cat: catIntoBooth },
       anyItem: 'Only one thing belongs in there, the blackboard says. Same subject, same booth.',
     },
@@ -238,6 +254,10 @@ export const room: RoomDef = {
         },
         talk: 'You and me, lever. Big night.',
       },
+      useWith: {
+        oil: 'It already clunks beautifully. Don\'t mess with a good clunk.',
+        manual: 'Kjell\'s manual does not cover ten-thousand-volt knife switches.',
+      },
     },
     {
       id: 'labclock', name: 'Clock', rect: [352, 11, 18, 18], at: [360, 114], face: 'up', z: 1,
@@ -261,6 +281,13 @@ export const room: RoomDef = {
         talk: 'Any thoughts? …It\'s thinking about it.',
         use: 'It\'s not really a brain. It can\'t help. It\'s in the same boat as me, then.',
       },
+      useWith: {
+        jam: 'Pickled cauliflower and lingonberry jam. A Norwegian tapas nobody asked for.',
+        sandwich: 'I offer the cauliflower a bite. It declines, thoughtfully.',
+        cat: 'Mrs Whiskers blinks at her spare brain. "Not my best work," her eyes say.',
+        monocle: 'A cauliflower in a monocle. Honestly, it\'s an improvement.',
+        sardines: 'Brain food meets tinned fish. Neither wants to open up.',
+      },
     },
     {
       id: 'flasks', name: 'Flasks', rect: [410, 56, 28, 30], at: [414, 120], face: 'up', z: 1,
@@ -269,6 +296,11 @@ export const room: RoomDef = {
         pickup: 'They\'re boiling without a flame. I don\'t touch anything that boils out of spite.',
         use: 'I\'ve had worse at parties. No, I haven\'t.',
         talk: 'Blub. …They said blub.',
+      },
+      useWith: {
+        sardines: 'Dissolve the tin in mysterious green fluid? And eat green sardines? Pass.',
+        jam: 'I\'m not mixing 1987 jam with the colour of Tuesday.',
+        oil: 'Oil floats on bubbling green mystery juice. Science!',
       },
       anyItem: 'I\'m not dipping anything in there. I want it back.',
     },

@@ -163,6 +163,12 @@ const hedvig: HotspotDef = {
     poker: function* (c) { yield H(c, 'No, no, you keep it, dear. The living decreed it. I don\'t argue with the living. It\'s bad manners.') },
     sardines: function* (c) { yield H(c, 'Sardines? Give those to the cat. No, don\'t. She\'ll be insulted. She has standards.') },
     manual: function* (c) { yield H(c, '"Volvo 240, owner\'s manual." Is this a book of spells?'); yield c.say('In a way. Yes.') },
+    clockkey: function* (c) { yield H(c, 'Ottilie\'s clock key! That poor clock has been holding its breath since 1987.') },
+    gloves: function* (c) { yield H(c, 'Rubber gloves? Planning to wash the ghost teacups, dear? They\'re self-cleaning.') },
+    jam: function* (c) { yield H(c, 'Lingonberry! Ottilie\'s autumn batch! The dead miss lingonberries terribly.') },
+    oil: function* (c) { yield H(c, 'Nineteen eighty-seven olive oil? Put it back, dear, it\'s practically an heirloom.') },
+    keys: function* (c) { yield H(c, 'A tiny metal carriage! Does it run on steam?'); yield c.say('Petrol. Well, usually.') },
+    matches: function* (c) { yield H(c, 'One match, dear? My fireplace is already roaring. Try somewhere colder.') },
   },
   anyItem: function* (c) { yield H(c, 'Put it on the table, dear, and the spirits will think we\'re having a jumble sale.') },
 }
@@ -237,6 +243,14 @@ const crystalBall: HotspotDef = {
       yield H(c, 'They don\'t take calls from rabbits, dear.')
     },
   },
+  useWith: {
+    monocle: 'Double magnification. Now I can see my own anxiety in stereo.',
+    cat: function* (c) {
+      yield c.say('Mrs Whiskers peers into the crystal ball and lets out a tiny, knowing hiss.')
+      yield H(c, 'Don\'t smudge the ball, Ottilie! …I mean, puss.')
+    },
+    clockkey: 'The crystal ball shows me winding a big clock. It\'s not subtle.',
+  },
 }
 
 const table: HotspotDef = {
@@ -310,6 +324,10 @@ const fireplace: HotspotDef = {
     manual: 'Burn Brunhilde\'s manual? I\'d rather burn myself. Slightly. On a finger.',
     sandwich: 'Toast. Dag would approve. But it\'s not mine to toast.',
     sardines: 'Grilled sardines. The tin won\'t open, so it would be grilled tin.',
+    gloves: 'Melt the only rubber gloves in the house? Even I\'m not that unlucky.',
+    jam: 'Warming jam in Hedvig\'s parlour fire? She\'d haunt my Volvo.',
+    letters: 'Burn Torvald\'s love letters in front of Aunt Hedvig? I choose life.',
+    oil: 'Olive oil on an open fire is how you turn a haunted house into a bonfire.',
   },
   anyItem: 'I\'m not throwing that in the fire.',
 }
@@ -328,6 +346,12 @@ const moose: HotspotDef = {
     },
     pickup: 'It\'s his hat. It\'s his party.',
     pull: 'I tug the elastic of his hat. It snaps back. The moose looks at me. The other eye looks at the ceiling.',
+  },
+  useWith: {
+    umbrella: 'I hang the umbrella on an antler. The duck and the moose share a silent understanding.',
+    monocle: 'He looks deeply aristocratic for two seconds before it slides right off his snout.',
+    sandwich: 'He\'s stuffed. Literally. In both senses.',
+    poker: 'Don\'t poke the moose. He\'s been partying since 1926, let him rest.',
   },
 }
 
@@ -369,6 +393,12 @@ const piano: HotspotDef = {
     use: function* (c) {
       yield c.sfx('piano-plonk')
       const n = c.bump('parlour.piano')
+      if (c.is('parlour.gramophone') && !c.is(F.pianoDuet)) {
+        c.set(F.pianoDuet)
+        yield c.say('I improvise over the foxtrot! Two wrong notes and one glorious chord!')
+        yield H(c, 'A duet! Oh, Torvald would have wept! Mostly at the middle C, dear, but still!')
+        return
+      }
       if (n === 1) {
         yield c.say('I play the only tune I know: the 1987 Volvo 240 advert. "Built to last… built for you…"')
         yield H(c, 'Bravo! Dreadful, but bravo.')
@@ -379,6 +409,14 @@ const piano: HotspotDef = {
     talk: 'It says nothing. Very restful after the moose.',
     push: 'It groans across the floor half an inch. So do I.',
     close: 'I shut the lid. Hedvig tuts.',
+  },
+  useWith: {
+    cat: function* (c) {
+      yield c.sfx('piano-plonk')
+      yield c.say('Mrs Whiskers steps delicately onto middle C. Even she can\'t revive middle C.')
+    },
+    poker: 'That is not how you tune a piano. Hedvig is already glaring.',
+    sardines: 'I rest the sardine tin on the keys. A flat, tinny chord.',
   },
 }
 
@@ -401,6 +439,7 @@ const gramophone: HotspotDef = {
         return
       }
       c.set('parlour.gramophone')
+      c.set(F.foxtrot)
       yield c.sfx('gramophone')
       yield c.say('I wind it up and drop the needle. A scratchy foxtrot fills the room.')
       yield H(c, 'Oh, THIS one! Torvald and I danced to this at the lighthouse ball. His beard kept time.')
@@ -408,6 +447,11 @@ const gramophone: HotspotDef = {
     pull: 'I lift the needle.',
     pickup: 'It weighs as much as a small boat.',
     talk: 'I say something into the horn. It comes out of the horn. Louder. I apologise to the room.',
+  },
+  useWith: {
+    sardines: 'I spin the sardine tin on the turntable. It plays the haunting sound of regret.',
+    monocle: 'Not a record. Much too valuable to scratch.',
+    clockkey: 'It already has a winding crank. It doesn\'t want the grandfather clock\'s key.',
   },
 }
 

@@ -116,16 +116,18 @@ function arrow(g: G, b: Box, up: boolean, on: boolean, p: { x: number; y: number
 function drawPortraits(g: G, game: Game, dim: boolean) {
   const L = game.lay
   const p = game.pointer
+  const hintFor = dim ? null : game.hintFriend()
   for (const b of L.portraits) {
     const on = b.hero === game.hero
     const hov = p && hit(b, p.x, p.y)
     const def = game.content.heroes[b.hero]
     const flashAt = game.arrived[b.hero]
     const blink = flashAt !== undefined && game.clock - flashAt < 1.6 && Math.floor((game.clock - flashAt) * 6) % 2 === 0
+    const hintPulse = hintFor === b.hero
     g.fillStyle = on ? '#2c1c48' : blink ? '#5a3a20' : UI.slot
     g.fillRect(b.x, b.y, b.w, b.h)
-    if (on || hov || blink) {
-      g.fillStyle = on ? def.color : blink ? '#ffd23f' : UI.edge
+    if (on || hov || blink || hintPulse) {
+      g.fillStyle = on ? def.color : blink ? '#ffd23f' : hintPulse ? (Math.floor(game.clock * 2.5) % 2 === 0 ? '#ffd23f' : '#c7a6ff') : UI.edge
       g.fillRect(b.x, b.y, b.w, 1)
       g.fillRect(b.x, b.y + b.h - 1, b.w, 1)
       g.fillRect(b.x, b.y, 1, b.h)
@@ -144,6 +146,22 @@ function drawPortraits(g: G, game: Game, dim: boolean) {
       g.drawImage(img, Math.round(b.x + (b.w - img.width) / 2), Math.round(b.y + (b.h - img.height) / 2))
     }
     g.globalAlpha = 1
+    // Diegetic speech-bubble pip when this friend has an idea to share.
+    if (hintPulse && !on) {
+      const bob = Math.floor(game.clock * 3) % 2
+      const bx = b.x + b.w - 10
+      const by = b.y + 1 + bob
+      g.fillStyle = UI.outline
+      g.fillRect(bx, by, 9, 6)
+      g.fillRect(bx + 1, by + 6, 2, 1)
+      g.fillStyle = '#fff1b0'
+      g.fillRect(bx + 1, by + 1, 7, 4)
+      g.fillRect(bx + 2, by + 5, 1, 1)
+      g.fillStyle = '#54259e'
+      g.fillRect(bx + 2, by + 3, 1, 1)
+      g.fillRect(bx + 4, by + 3, 1, 1)
+      g.fillRect(bx + 6, by + 3, 1, 1)
+    }
   }
 }
 
@@ -214,4 +232,105 @@ export function drawCursor(g: G, game: Game) {
 
 export function drawHeader(g: G, game: Game, b: Box) {
   drawHouseHeader(g, game, b, false)
+}
+
+/** Optional hotspot peek: pixel corner brackets + non-overlapping labels inside the scene. */
+export function drawHotspotPeek(g: G, game: Game) {
+  if (!game.peeking) return
+  const sc = game.lay.scene
+  const alpha = game.peekHeld ? 0.95 : Math.min(0.95, game.peekTimer * 1.4)
+  if (alpha <= 0.05) return
+  g.save()
+  g.beginPath()
+  g.rect(sc.x, sc.y, sc.w, sc.h)
+  g.clip()
+  g.globalAlpha = alpha
+  const placed: Box[] = []
+  const items = game.hotspots()
+    .filter(h => !h.far || !!h.exit)
+    .sort((a, b) => (b.z ?? 0) - (a.z ?? 0))
+
+  for (const h of items) {
+    const [rx, ry, rw, rh] = h.rect
+    const sx = Math.round(sc.x + rx - game.camX)
+    const sy = Math.round(sc.y + ry)
+    if (sx + rw < sc.x + 2 || sx > sc.x + sc.w - 2) continue
+    const x0 = Math.max(sc.x + 1, sx)
+    const y0 = Math.max(sc.y + 1, sy)
+    const x1 = Math.min(sc.x + sc.w - 2, sx + rw - 1)
+    const y1 = Math.min(sc.y + sc.h - 2, sy + rh - 1)
+    if (x1 - x0 < 3 || y1 - y0 < 3) continue
+    const col = h.exit ? '#ffd23f' : (h.actor || h.default === 'pickup' || (h.z ?? 0) >= 2) ? '#8fe8ff' : '#e8dcff'
+    const tick = Math.min(4, Math.floor((x1 - x0) / 2), Math.floor((y1 - y0) / 2))
+    // Shadow + bright corner ticks.
+    for (const [cx, cy, dx, dy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]] as const) {
+      g.fillStyle = UI.outline
+      g.fillRect(dx > 0 ? cx - 1 : cx - tick, cy - 1, tick + 2, 3)
+      g.fillRect(cx - 1, dy > 0 ? cy - 1 : cy - tick, 3, tick + 2)
+      g.fillStyle = col
+      g.fillRect(dx > 0 ? cx : cx - tick + 1, cy, tick, 1)
+      g.fillRect(cx, dy > 0 ? cy : cy - tick + 1, 1, tick)
+    }
+    const raw = (typeof h.name === 'function' ? h.name(game.s) : h.name).toUpperCase()
+    const label = h.exit ? `> ${raw}` : raw
+    const lw = textWidth(label)
+    const lx = Math.max(sc.x + 3, Math.min(sc.x + sc.w - lw - 3, Math.round((x0 + x1) / 2 - lw / 2)))
+    let ly = Math.max(sc.y + 3, Math.min(sc.y + sc.h - 10, Math.round((y0 + y1) / 2 - 4)))
+    // Nudge vertically if overlapping a higher-priority label.
+    for (let tries = 0; tries < 5; tries++) {
+      const box: Box = { x: lx - 2, y: ly - 1, w: lw + 4, h: 9 }
+      const clash = placed.find(b => box.x < b.x + b.w && box.x + box.w > b.x && box.y < b.y + b.h && box.y + box.h > b.y)
+      if (!clash) { placed.push(box); break }
+      ly = ly - 10 >= sc.y + 3 ? ly - 10 : Math.min(sc.y + sc.h - 10, clash.y + clash.h + 1)
+    }
+    outlined(g, label, lx, ly, col)
+  }
+  g.restore()
+}
+
+/** Brief non-blocking banner at the top of the scene when a secret gag unlocks. */
+export function drawToast(g: G, game: Game) {
+  const t = game.toast
+  if (!t || game.card) return
+  const a = Math.min(1, t.age / 0.25, (t.dur - t.age) / 0.45)
+  if (a <= 0) return
+  const sc = game.lay.scene
+  const full = `* GAG: ${t.title.toUpperCase()} *`
+  const short = `* ${t.title.toUpperCase()} *`
+  const text = textWidth(full) + 10 <= sc.w - 8 ? full : short
+  const tw = textWidth(text)
+  const bw = Math.min(sc.w - 8, tw + 10)
+  const bx = Math.round(sc.x + (sc.w - bw) / 2)
+  const by = sc.y + (game.speech ? 20 : 5)
+  g.save()
+  g.globalAlpha = Math.max(0, Math.min(1, a))
+  g.fillStyle = UI.outline
+  g.fillRect(bx - 1, by - 1, bw + 2, 13)
+  g.fillStyle = UI.panel
+  g.fillRect(bx, by, bw, 11)
+  g.fillStyle = '#ffd23f'
+  g.fillRect(bx, by, bw, 1)
+  g.fillRect(bx, by + 10, bw, 1)
+  g.fillRect(bx, by, 1, 11)
+  g.fillRect(bx + bw - 1, by, 1, 11)
+  drawText(g, text, Math.round(bx + (bw - tw) / 2), by + 2, '#ffd23f')
+  g.restore()
+}
+
+/** Expanding pixel diamond under a touch hold while charging the default verb. */
+export function drawHoldRing(g: G, hold: { x: number; y: number; pct: number } | null) {
+  if (!hold || hold.pct < 0.12) return
+  const cx = Math.round(hold.x)
+  const cy = Math.round(hold.y)
+  const r = Math.max(3, Math.round(3 + hold.pct * 8))
+  const steps = Math.max(4, Math.round(hold.pct * 16))
+  for (let i = 0; i < steps; i++) {
+    const a = (i / 16) * Math.PI * 2 - Math.PI / 2
+    const px = Math.round(cx + Math.cos(a) * r)
+    const py = Math.round(cy + Math.sin(a) * r)
+    g.fillStyle = UI.outline
+    g.fillRect(px - 1, py - 1, 3, 3)
+    g.fillStyle = '#ffd23f'
+    g.fillRect(px, py, 1, 1)
+  }
 }

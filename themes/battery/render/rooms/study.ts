@@ -483,7 +483,14 @@ export const painter: RoomPainter = {
       }
       // A puddle growing on the floorboards.
       oval(g, 300, 112, 12, 2, '#3a4a78'); oval(g, 298, 112, 6, 1, '#6a80c0')
+      // Loose sheet of paper on the Professor's desk flutters in the storm draught.
+      const fl = Math.floor(v.t * 6) % 2
+      dot(g, 191, 61 - fl, '#f4ecd8')
+      dot(g, 192, 61 - fl, '#fff8e8')
     }
+    // The desk clock's red second hand optimistically twitches toward 12 and snaps back to 11:59.
+    const tw = (v.t % 2.4) < 0.25 ? 1 : 0
+    dot(g, 147 + tw, 56 - tw, '#ff3b5c')
   },
 
   lights(L, s, v) {
@@ -504,6 +511,13 @@ export const painter: RoomPainter = {
     rect(g, x - 3, y + 4, 6, 1, '#8affc0')
     rect(g, x - 6, y + 9, 13, 1, '#fff1b0')
     dot(g, x, y + 2, '#d8a040')
+    // Drifting dust motes in the emerald banker's-lamp beam, plus a glint on the brass telescope.
+    for (let i = 0; i < 7; i++) {
+      const mx = LAMP.x - 28 + hash(i * 11 + 2) * 56 + Math.sin(v.t * 0.5 + i) * 3
+      const my = LAMP.y + 12 + ((hash(i * 5 + 3) * 30 + v.t * (1.2 + hash(i) * 1.5)) % 30)
+      if (hash(i * 7 + Math.floor(v.t * 1.4)) < 0.72) dot(g, mx, my, '#d8ffe4')
+    }
+    if ((v.t % 4.5) < 0.35) dot(g, 366, 68, '#ffffff')
     // Brunhilde's hazard lights, far below through the porthole.
     if (Math.floor(v.t * 1.6) % 2 === 0) {
       dot(g, PORT.cx - 3, PORT.cy + 4, '#ff8a3d'); dot(g, PORT.cx + 2, PORT.cy + 4, '#ff8a3d')

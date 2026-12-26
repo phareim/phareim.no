@@ -652,9 +652,19 @@ export const painter: RoomPainter = {
       const half = 1 + Math.floor(j * 0.45)
       R(g, 428 - half, 70 + j, half * 2 + 1, 1, j === 6 ? '#b0ffc8' : '#3aff9a')
     }
-    // A bubble in the brain jar.
+    // A bubble in the brain jar, and subtle bobbing of the pickled cauliflower's highlight.
     const bu = (t * 0.25) % 1
     P(g, 392 + Math.round(Math.sin(t) * 2), 80 - Math.round(bu * 18), '#e8ffd8')
+    const bob = Math.round(Math.sin(t * 1.4))
+    P(g, 396, 65 + bob, '#ffffff')
+    P(g, 399, 64 + bob, '#fff8e0')
+    // Plinth dial needles twitching gently (or wildly when armed/struck).
+    const jit = armed(s) || struck(s) ? 14 : 2.2
+    for (const [cx, baseA] of [[146, -2.2], [252, -0.9]] as const) {
+      ellipse(g, cx, 100, 3, 3, '#f0ecd8')
+      const a = baseA + Math.sin(t * jit + cx) * (armed(s) ? 0.85 : 0.18)
+      line(g, cx, 100, cx + Math.round(Math.cos(a) * 3), 100 + Math.round(Math.sin(a) * 3), INK)
+    }
     // Dag's sandwich on the blackboard.
     if (s.flags['lab.doodle']) {
       const x = 98
@@ -717,6 +727,17 @@ export const painter: RoomPainter = {
       sparks(g, t, struck(s))
       const x = 344
       if (!hidden(s, 'lab', x + 26, 34, 6, 6, 98)) ellipse(g, x + 29, 37, 2, 2, Math.floor(t * 3) % 2 ? '#ff5a5a' : '#ffb0b0')
+      // Energy pulse travelling along the floor cable from the machine plinth into the booth.
+      const cp = (t * (struck(s) ? 3.2 : 1.4)) % 1
+      const px = Math.round(267 + cp * 18)
+      const py = Math.round(105 + cp * 20)
+      P(g, px, py, '#ffffff')
+      P(g, px + 1, py, '#7ad8ff')
+    }
+    if (s.flags[F.catInBooth] && !struck(s)) {
+      // Soft translucent scan-ring gliding smoothly along the glass booth once Mrs Whiskers is seated.
+      const sy = B.y + 8 + Math.round(((Math.sin(t * 1.1) + 1) / 2) * (B.base - B.y - 16))
+      for (let x = B.x + 4; x < B.x + B.w - 4; x += 2) P(g, x, sy, '#9ffff8')
     }
     if (struck(s)) {
       // Lightning down the cable, now and then.

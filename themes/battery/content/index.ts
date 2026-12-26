@@ -4,7 +4,8 @@ import type { RoomDef, RoomId } from '../types'
 import { HEROES, NPCS } from './heroes'
 import { ITEMS } from './items'
 import { intro } from './story'
-import { hint, lookHero } from './hints'
+import { hint, hintTarget, lookHero } from './hints'
+import { DEEDS } from './deeds'
 import { room as driveway } from './rooms/driveway'
 import { room as foyer } from './rooms/foyer'
 import { room as parlour } from './rooms/parlour'
@@ -26,5 +27,7 @@ export const CONTENT: Content = {
   npcs: NPCS,
   intro,
   hint,
+  hintTarget,
   lookHero,
+  deeds: DEEDS,
 }
