@@ -111,6 +111,11 @@ export function createPickups(ctx: Ctx): Pickups {
         ctx.hp = heal(ctx.hp, res.heal)
         ctx.out.health(ctx.hp, HP_MAX)
       }
+      // Threading a Warp Ring during travel opens the secret PHANTOM BELT detour!
+      if (ctx.phase === 'travel' && !ctx.phantom.active && ctx.phantom.enter()) {
+        ctx.run.arsenalDirty()
+        return
+      }
       ctx.env.slipstreamPulse()
       ctx.enemies.spawnAceSquadron()
       ctx.story.cue(res.cue)

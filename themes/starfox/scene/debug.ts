@@ -37,6 +37,7 @@ export function installDebug(ctx: Ctx, stats: FrameStats): () => void {
       if (id && !BOSSES.includes(id)) return `unknown: ${BOSSES.join(' ')}`
       if (id && bossOf(ctx.sector) !== id) ctx.run.jump(absoluteSector(BOSSES.indexOf(id), loopOf(ctx.sector)))
       ctx.boss.clear()
+      ctx.phantom.clear()
       ctx.sets.clear()
       ctx.enemies.clear()
       ctx.phase = 'travel'
@@ -85,15 +86,16 @@ export function installDebug(ctx: Ctx, stats: FrameStats): () => void {
       const kinds: Record<string, number> = {}
       for (const e of ctx.enemies.list) if (e.active) kinds[e.kind + (e.role === 1 ? '*' : '')] = (kinds[e.kind + (e.role === 1 ? '*' : '')] ?? 0) + 1
       return {
-        started: ctx.started, over: ctx.over, phase: ctx.phase, phaseT: +ctx.phaseT.toFixed(2), sector: ctx.sector,
+        started: ctx.started, over: ctx.over, mode: ctx.mode, phase: ctx.phase, phaseT: +ctx.phaseT.toFixed(2), sector: ctx.sector,
         biome: ctx.env.biome, t: ctx.enc.runner ? +ctx.enc.runner.t.toFixed(1) : 0, setPiece: ctx.enc.runner?.setPiece ?? null,
         hp: ctx.hp, score: ctx.score, mult: ctx.mult, bombs: ctx.arsenal.bombs, laser: ctx.arsenal.laser, shield: ctx.arsenal.shieldHp,
         overdrive: +ctx.arsenal.overdriveT.toFixed(1), wingOd: +ctx.arsenal.wingOdT.toFixed(1),
         thrust: +ctx.arsenal.thrust.toFixed(2), thrustMode: ctx.thrustMode, slipstream: +ctx.arsenal.slipstreamT.toFixed(1),
         deflects: ctx.arsenal.deflects, warps: ctx.arsenal.warps, aces: ctx.arsenal.acesCleared,
+        phantoms: ctx.arsenal.phantoms, rivals: ctx.arsenal.rivalsBeaten, volleys: ctx.arsenal.volleys,
         charge: ctx.player.charge, lock: ctx.player.lockId,
         squad: sq, enemies: ctx.enemies.count, kinds, kills: { ...ctx.enemies.kills }, rival: rival ? { x: +rival.x.toFixed(1), y: +rival.y.toFixed(1), z: +rival.z.toFixed(1), hp: rival.hp } : null, bolts: ctx.shots.bolts, lasers: ctx.shots.lasers, pickups: ctx.pickups.count,
-        mines: ctx.obstacles.mines, boss: ctx.boss.state(), speed: +ctx.worldSpeed.toFixed(1), warp: +ctx.env.warp.toFixed(2),
+        mines: ctx.obstacles.mines, boss: ctx.boss.state(), phantom: ctx.phantom.state(), speed: +ctx.worldSpeed.toFixed(1), warp: +ctx.env.warp.toFixed(2),
         line: ctx.story.director.spoken?.text ?? null,
         fps: +stats.fps.toFixed(1), frameMs: +stats.frameMs.toFixed(1), workMs: +stats.workMs.toFixed(1),
         updateMs: +stats.updateMs.toFixed(1), renderMs: +stats.renderMs.toFixed(1), stageMs: +stats.stageMs.toFixed(1), readMs: +stats.readMs.toFixed(1), calls: stats.calls, tris: stats.tris, lights: stats.lights,

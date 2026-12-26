@@ -79,7 +79,7 @@ export function createStoryGlue(ctx: Ctx): StoryGlue {
     update(dt) {
       director.tick(dt)
       if (live(ctx)) {
-        nudgeCtx.flying = ctx.phase === 'travel' && !ctx.sets.rivalActive && !ctx.sets.dingoActive
+        nudgeCtx.flying = ctx.phase === 'travel' && !ctx.sets.rivalActive && !ctx.sets.dingoActive && !ctx.phantom.active
         nudgeCtx.bombs = ctx.arsenal.bombs
         const key = nudges.tick(dt, nudgeCtx)
         if (key) director.cue(key)

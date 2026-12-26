@@ -80,7 +80,7 @@ const N = 13
 const MID = 6
 
 /** A drawn portrait as a 13×13 pixel map (PAL letters, '.' clear); frame 1 is the talking beat. */
-function face(who: 'claude' | 'hollow', frame: number): string[] {
+function face(who: 'claude' | 'hollow' | 'shadow', frame: number): string[] {
   const grid = Array.from({ length: N }, () => Array<string>(N).fill('.'))
   const set = (x: number, y: number, ch: string) => { if (x >= 0 && y >= 0 && x < N && y < N) grid[y]![x] = ch }
   if (who === 'claude') {
@@ -92,6 +92,34 @@ function face(who: 'claude' | 'hollow', frame: number): string[] {
     })
     for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) set(MID + x, MID + y, 'e')
     set(MID, MID, 'w')
+  } else if (who === 'shadow') {
+    // Shadow Wing Rival: horned obsidian/violet flight helm, crimson glowing visor, gold crest.
+    const helm = [
+      '..P.......P..',
+      '.PPp.....pPP.',
+      '.PppPpppPppP.',
+      '..pPppppppP..',
+      '..ppppppppp..',
+      '..pkrrrrrkp..',
+      '..pkrwkrwkp..',
+      '..pkrrrrrkp..',
+      '...ppppppp...',
+      '...pPyyyPp...',
+      '....ppppp....',
+      '.....pPp.....',
+      '.............',
+    ]
+    for (let y = 0; y < N; y++) {
+      const row = helm[y]!
+      for (let x = 0; x < N; x++) set(x, y, row[x]!)
+    }
+    if (frame) {
+      // Talking beat: visor flares cyan-white at the glint and horns shimmer gold.
+      set(5, 6, 'c'); set(9, 6, 'c')
+      set(4, 6, 'w'); set(8, 6, 'w')
+      set(2, 0, 'y'); set(10, 0, 'y')
+      set(6, 9, 'w')
+    }
   } else {
     // A dark ringed eye: outer ring, an almond lid, a hollow iris.
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -125,7 +153,7 @@ function face(who: 'claude' | 'hollow', frame: number): string[] {
 // Called by Vue with the element on mount and null on unmount (when the
 // line may already be gone).
 function paint(el: unknown, who: Speaker | undefined, frame: number) {
-  if ((who !== 'claude' && who !== 'hollow') || !(el instanceof HTMLCanvasElement) || el.dataset.who === who) return
+  if ((who !== 'claude' && who !== 'hollow' && who !== 'shadow') || !(el instanceof HTMLCanvasElement) || el.dataset.who === who) return
   el.dataset.who = who
   const g = el.getContext('2d')
   if (!g) return
@@ -177,6 +205,9 @@ function paint(el: unknown, who: Speaker | undefined, frame: number) {
 
 .sf-intercom--hollow {
   --edge: #9a4ff0;
+}
+.sf-intercom--shadow {
+  --edge: #ff3b5c;
 }
 
 .sf-intercom-portrait {

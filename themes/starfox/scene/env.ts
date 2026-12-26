@@ -13,6 +13,8 @@ export interface Env {
   /** 0–1 while warping between sectors. */
   readonly warp: number
   setBiome(id: BiomeId): void
+  /** Switch into the Phantom Belt crystal-rift space mood and back cleanly. */
+  setPhantom(on: boolean): void
   /** Start the warp; the biome should change about 1 s later (its peak). */
   warpIn(): void
   /** Short prismatic slipstream surge when entering a hidden Warp Ring. */
@@ -149,6 +151,7 @@ export function createEnv(ctx: Ctx): Env {
   const tv = new THREE.Vector3()
   const look = new THREE.Vector3()
   let biome: BiomeId = 'coast'
+  let phantomMode = false
   let warpT = -1
   let warp = 0
   let slipPulse = 0
@@ -174,6 +177,7 @@ export function createEnv(ctx: Ctx): Env {
 
   function setBiome(id: BiomeId) {
     biome = id
+    if (phantomMode) return
     const b = BIOMES[id]
     const mood = BIOME_MOOD[id]
     paintBiome(groundMat, id, skyMat)
@@ -197,8 +201,45 @@ export function createEnv(ctx: Ctx): Env {
     aGeo.attributes.color!.needsUpdate = true
   }
 
+  function setPhantom(on: boolean) {
+    if (phantomMode === on) return
+    phantomMode = on
+    if (!on) {
+      setBiome(biome)
+      return
+    }
+    // Deep hyperspace crystal rift: vivid violet/magenta nebula, full starfield, no ground.
+    paintBiome(groundMat, 'space', skyMat)
+    const su = skyMat.uniforms
+    ;(su.top!.value as THREE.Color).set('#0b0616')
+    ;(su.mid!.value as THREE.Color).set('#2a1a4c')
+    ;(su.hor!.value as THREE.Color).set('#6a2a7c')
+    ;(su.neb1!.value as THREE.Color).set('#9a4ff0')
+    ;(su.neb2!.value as THREE.Color).set('#ff2fa0')
+    su.uStars!.value = 1
+    su.uNeb!.value = 1
+    su.uPlanet!.value = 0
+    ;(scene.fog as THREE.Fog).color.set('#2a1a4c')
+    ridges.visible = false
+    sun.visible = false
+    ground.visible = false
+    hemi.color.setHex(0x9a4ff0)
+    hemi.groundColor.setHex(0x0b0616)
+    key.color.setHex(0xff2fa0)
+    fill.color.setHex(0x2ff3ff)
+    cA.set('#2ff3ff')
+    cB.set('#ff8ae0')
+    for (let i = 0; i < AMBIENT_PTS; i++) {
+      const c = i % 3 === 0 ? cB : cA
+      aCol[i * 3] = c.r
+      aCol[i * 3 + 1] = c.g
+      aCol[i * 3 + 2] = c.b
+    }
+    aGeo.attributes.color!.needsUpdate = true
+  }
+
   function updateAmbient(dt: number) {
-    const mood = BIOME_MOOD[biome]
+    const mood = phantomMode ? BIOME_MOOD.space : BIOME_MOOD[biome]
     const motion = ctx.reduced ? 0.25 : 1
     const vz = ctx.worldSpeed * mood.vzMul * motion
     const t = pulseT
@@ -251,13 +292,14 @@ export function createEnv(ctx: Ctx): Env {
     }
     if (slipPulse > 0) slipPulse = Math.max(0, slipPulse - dt * 1.5)
     const boostAmt = ctx.thrustMode === 'boost' ? 0.72 : 0
+    const phantomAmt = phantomMode ? 0.68 : 0
     const slipAmt = ctx.arsenal.slipstreamT > 0 ? Math.max(0.45, slipPulse) : slipPulse
     const chaseAmt = ctx.boss.active && ctx.boss.speedMul > 1.05 ? 0.5 : 0
-    const streakAmt = Math.max(warp, boostAmt, slipAmt, chaseAmt)
+    const streakAmt = Math.max(warp, boostAmt, slipAmt, chaseAmt, phantomAmt)
     streaks.visible = streakAmt > 0.02 && !ctx.reduced
     if (streaks.visible) {
       streakMat.color.set(
-        slipAmt > warp && slipAmt >= boostAmt ? (Math.floor(pulseT * 10) % 2 ? '#ff8ae0' : '#2ff3ff')
+        phantomMode || (slipAmt > warp && slipAmt >= boostAmt) ? (Math.floor(pulseT * 10) % 2 ? '#ff8ae0' : '#2ff3ff')
           : boostAmt > warp ? '#2ff3ff'
             : '#cfc6ff',
       )
@@ -325,6 +367,7 @@ export function createEnv(ctx: Ctx): Env {
     get biome() { return biome },
     get warp() { return warp },
     setBiome,
+    setPhantom,
     warpIn() { warpT = 0 },
     slipstreamPulse() { slipPulse = 1 },
     update(dt) {

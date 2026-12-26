@@ -7,12 +7,17 @@
  * and fire through the shared laser pool. The W capsule revives everyone.
  * Set pieces can take one over (Dingo's trouble).
  */
+import * as THREE from 'three'
 import { WINGMEN, WING_INVULN, pickAggroTarget, type WingId, type WingProfile } from '../balance'
-import { WING_ASSIST, applyWingAssist, wingFireMul } from '../arsenal'
+import {
+  FORMATION_VOLLEY, WING_ASSIST, applyWingAssist, canTriggerFormationVolley,
+  formationVolleyBeamActive, formationVolleyPos, wingFireMul,
+} from '../arsenal'
 import { createWingAi, stepSquad, turnRate, type SquadMember, type WingAi, type WingStep } from '../wingmanAi'
 import { buildWingShip, WING_TRIMS, type WingShipModel } from '../models/allies'
-import { P, eachLight } from '../models/core'
-import { LANE_Y_HI, LANE_Y_LO, addScore, clamp, live, type Ctx, type SquadHud } from './ctx'
+import { P, eachLight, geo, glowMat, mesh } from '../models/core'
+import { SHADOW_TARGET_ID } from './phantom'
+import { LANE_Y_HI, LANE_Y_LO, addScore, clamp, live, triggerHitStop, type Ctx, type SquadHud } from './ctx'
 
 export interface WingMember {
   id: WingId
@@ -37,6 +42,8 @@ export interface WingMember {
   /** Heron Ace Sweep railgun burst counter. */
   sweepLeft: number
   sweepT: number
+  /** Synchronized emerald/gold V-formation finisher beam group attached to ship nose. */
+  volleyBeam: THREE.Group
   tx: number
   ty: number
   tz: number
@@ -46,9 +53,12 @@ export interface Squad {
   readonly members: WingMember[]
   /** Ids of the wingmen flying right now (slot order). */
   readonly aliveIds: WingId[]
+  readonly volleyActive: boolean
   setup(ids: readonly WingId[]): void
   reset(): void
   update(dt: number): void
+  /** Trigger the rare ALL-RANGE FORMATION VOLLEY (returns false if conditions not met unless forced). */
+  triggerVolley(force?: boolean): boolean
   damage(slot: number, dmg: number): void
   /** A blast at (x, y, z): every wingman inside `r` takes `dmg`. */
   blast(x: number, y: number, z: number, r: number, dmg: number): void
@@ -97,19 +107,36 @@ export function createSquad(ctx: Ctx): Squad {
   const inputs: SquadMember[] = []
   const avoid = { x: 0, y: 0 }
   const loc = { x: 0, y: 0, z: 0 }
+  const volleyPos = { x: 0, y: 0, z: 0 }
   const hud: SquadHud[] = []
   let hudDirty = true
   let lastCallout = -10
+  let volleyT = 0
+  let volleyCool = 0
+  let volleyFireT = 0
+
+  function makeVolleyBeam(): THREE.Group {
+    const g = new THREE.Group()
+    g.position.set(0, 0.06, -2.0)
+    // Outer emerald beam lance + inner gold energy core extending straight ahead (−Z)
+    mesh(geo('squad/volley-outer', b => { b.box(0, 0, -48, 0.56, 0.42, 96) }), glowMat(P.jade), g)
+    mesh(geo('squad/volley-core', b => { b.box(0, 0, -48, 0.24, 0.2, 96) }), glowMat(P.gold), g)
+    mesh(geo('squad/volley-hot', b => { b.box(0, 0, -48, 0.1, 0.1, 96) }), glowMat(P.white), g)
+    g.visible = false
+    return g
+  }
 
   function build(id: WingId, slot: number): WingMember {
     const model = buildWingShip(id)
     model.root.scale.setScalar(WING_SCALE)
+    const volleyBeam = makeVolleyBeam()
+    model.bank.add(volleyBeam)
     ctx.scene.add(model.root)
     const prof = WINGMEN[id]
     return {
       id, slot, prof, model, ai: createWingAi(id), hp: prof.hp, alive: true, respawnT: 0, invulnUntil: 0, fireT: 0,
       x: slotX(prof), y: slotY(prof), z: slotZ(prof), trouble: false, sos: false, assistCool: 0, assistFlashT: 0,
-      sweepLeft: 0, sweepT: 0, tx: 0, ty: 0, tz: 0,
+      sweepLeft: 0, sweepT: 0, volleyBeam, tx: 0, ty: 0, tz: 0,
     }
   }
 
@@ -138,6 +165,7 @@ export function createSquad(ctx: Ctx): Squad {
     m.sos = false
     m.assistFlashT = 0
     m.sweepLeft = 0
+    m.volleyBeam.visible = false
     m.x = formationX(m)
     m.y = formationY(m)
     m.z = slotZ(m.prof)
@@ -191,9 +219,70 @@ export function createSquad(ctx: Ctx): Squad {
     ctx.out.callout(`${m.prof.name} ▶ ${step.say}`)
   }
 
+  function startVolley(force = false): boolean {
+    if (!live(ctx)) return false
+    if (!force && !canTriggerFormationVolley({
+      squad: members.map(m => ({ alive: m.alive, hpFrac: m.prof.hp > 0 ? m.hp / m.prof.hp : 0, trouble: m.trouble, sos: m.sos })),
+      killCount: ctx.killCount,
+      mult: ctx.mult,
+      cooldown: volleyCool,
+      active: volleyT > 0,
+    })) return false
+    if (volleyT > 0) return false
+    if (!members.some(m => m.alive)) return false
+    volleyT = FORMATION_VOLLEY.duration
+    volleyCool = FORMATION_VOLLEY.cooldown
+    volleyFireT = 0
+    ctx.arsenal.volleys++
+    ctx.arsenal.thrust = 1
+    ctx.arsenal.thrustDelay = 0
+    for (const m of members) {
+      if (!m.alive) continue
+      m.assistFlashT = FORMATION_VOLLEY.duration
+      m.invulnUntil = Math.max(m.invulnUntil, ctx.now + FORMATION_VOLLEY.duration + 0.8)
+    }
+    hudDirty = true
+    ctx.flash = Math.max(ctx.flash, 0.45)
+    ctx.flashColor = P.jade
+    ctx.shake = Math.max(ctx.shake, 0.45)
+    triggerHitStop(ctx, 0.04)
+    ctx.sfx.volley()
+    ctx.story.cue('squad:volley')
+    ctx.out.alert('★ ALL-RANGE FORMATION VOLLEY ★')
+    ctx.out.callout('SQUAD ▶ V-FORMATION BEAM SWEEP')
+    ctx.run.arsenalDirty()
+    return true
+  }
+
+  function stepVolleyBeams(m: WingMember, firing: boolean, doDamageTick: boolean) {
+    m.volleyBeam.visible = firing
+    if (!firing) return
+    const pulse = 0.85 + 0.35 * Math.sin(ctx.now * 38 + m.slot * 2.1)
+    m.volleyBeam.scale.set(pulse, pulse, 1)
+    if (!doDamageTick) return
+    const beamCol = m.slot === 1 ? P.gold : P.jade
+    ctx.shots.laser(m.x, m.y + 0.06, m.z - 2.2, beamCol, FORMATION_VOLLEY.beamDamage, m.slot, 2)
+    ctx.fx.sparks(m.x, m.y + 0.06, m.z - 2.2, beamCol, 3, 5)
+    // Beam corridor hits enemies, phantom targets & boss open weak points directly in front of the wingman
+    for (const e of ctx.enemies.list) {
+      if (!e.active || e.invuln || e.z > m.z || e.z < -130) continue
+      if (Math.abs(e.x - m.x) < e.radius + 2.4 && Math.abs(e.y - m.y) < e.radius + 2.8) {
+        ctx.enemies.damage(e, FORMATION_VOLLEY.beamDamage, m.slot)
+        ctx.fx.sparks(e.x, e.y, e.z, P.gold, 5, 7)
+      }
+    }
+    if (ctx.phantom.locate(SHADOW_TARGET_ID, loc) && Math.abs(loc.x - m.x) < 3.4 && Math.abs(loc.y - m.y) < 3.4) {
+      ctx.phantom.laserHit(loc.x, loc.y, loc.z, FORMATION_VOLLEY.beamDamage)
+    }
+    if (ctx.boss.active) ctx.boss.blast(m.x, m.y, -60, 4.5, FORMATION_VOLLEY.bossDamage, FORMATION_VOLLEY.bossDamage)
+    ctx.shots.clearBoltsNear(m.x, m.y, m.z - 14, 14)
+  }
+
   const squad: Squad = {
     members,
     aliveIds,
+    get volleyActive() { return volleyT > 0 },
+    triggerVolley: startVolley,
     setup(ids) {
       const same = members.length === ids.length && members.every((m, i) => m.id === ids[i])
       if (!same) {
@@ -217,15 +306,46 @@ export function createSquad(ctx: Ctx): Squad {
         m.assistCool = 0
         m.assistFlashT = 0
         m.sweepLeft = 0
+        m.volleyBeam.visible = false
         respawn(m, 1.5)
         m.fireT = 0
       }
       lastCallout = -10
+      volleyT = 0
+      volleyCool = 0
+      volleyFireT = 0
       refreshAlive()
     },
     update(dt) {
       const demo = !ctx.started || ctx.over
       const p = ctx.player
+      if (volleyCool > 0 && live(ctx)) volleyCool = Math.max(0, volleyCool - dt)
+      let volleyFiring = false
+      let volleyTick = false
+      let volleyU = 0
+      if (volleyT > 0) {
+        if (!live(ctx)) {
+          volleyT = 0
+          for (const m of members) m.volleyBeam.visible = false
+        } else {
+          volleyT = Math.max(0, volleyT - dt)
+          volleyU = 1 - volleyT / FORMATION_VOLLEY.duration
+          volleyFiring = formationVolleyBeamActive(volleyU)
+          if (volleyFiring) {
+            volleyFireT -= dt
+            if (volleyFireT <= 0) {
+              volleyFireT = FORMATION_VOLLEY.beamTick
+              volleyTick = true
+            }
+          }
+          if (volleyT === 0) {
+            for (const m of members) m.volleyBeam.visible = false
+            addScore(ctx, FORMATION_VOLLEY.bonusScore)
+            ctx.out.toast(`FORMATION VOLLEY · +${FORMATION_VOLLEY.bonusScore}`)
+            ctx.run.arsenalDirty()
+          }
+        }
+      }
       stepMembers.length = 0
       stepOf.length = 0
       for (let i = 0; i < members.length; i++) {
@@ -255,7 +375,7 @@ export function createSquad(ctx: Ctx): Squad {
         inp.formation.y = formationY(m)
         inp.lane.xMax = ctx.laneX
         inp.targets = ctx.enemies.wingTargets
-        inp.demo = demo || m.trouble
+        inp.demo = demo || m.trouble || volleyT > 0
         stepMembers.push(si)
         stepOf.push(m)
       }
@@ -270,7 +390,13 @@ export function createSquad(ctx: Ctx): Squad {
         // Hunting, a wingman pushes ahead: small on screen, not parked between the camera and its target.
         let tz = slotZ(m.prof)
         if (step.mode === 'hunt' && m.ai.targetId !== null && ctx.enemies.locate(m.ai.targetId, loc)) tz = clamp(loc.z + 10, HUNT_Z, tz)
-        if (m.trouble) {
+        if (volleyT > 0) {
+          formationVolleyPos(m.slot, volleyU, ctx.laneX, volleyPos)
+          tx = volleyPos.x
+          ty = volleyPos.y
+          tz = volleyPos.z
+          rate = 8.5
+        } else if (m.trouble) {
           tx = m.tx
           ty = m.ty
           tz = m.tz
@@ -285,13 +411,14 @@ export function createSquad(ctx: Ctx): Squad {
         const bankTarget = clamp((tx - m.x) * -0.12, -0.7, 0.7)
         m.x += (tx - m.x) * kk
         m.y += (ty - m.y) * kk
-        m.z += (tz - m.z) * (1 - Math.exp(-2 * dt))
+        m.z += (tz - m.z) * (1 - Math.exp(-(volleyT > 0 ? 6 : 2) * dt))
         const bank = m.model.bank
         bank.rotation.z += (bankTarget - bank.rotation.z) * Math.min(1, dt * 8)
         const t = ctx.now
         m.model.root.position.set(m.x, m.y + Math.sin(t * 2.1 + m.slot * 1.3) * 0.08, m.z)
-        m.model.root.visible = t >= m.invulnUntil || Math.floor(t * 12) % 2 === 0
-        m.model.animate(t, dt, wingMul > 1 || m.assistFlashT > 0 ? 1 : 0)
+        m.model.root.visible = volleyT > 0 || t >= m.invulnUntil || Math.floor(t * 12) % 2 === 0
+        m.model.animate(t, dt, wingMul > 1 || m.assistFlashT > 0 || volleyT > 0 ? 1 : 0)
+        stepVolleyBeams(m, volleyFiring, volleyTick)
         if (m.assistCool > 0) m.assistCool = Math.max(0, m.assistCool - dt)
         if (m.assistFlashT > 0) {
           m.assistFlashT = Math.max(0, m.assistFlashT - dt)
@@ -306,7 +433,7 @@ export function createSquad(ctx: Ctx): Squad {
             ctx.fx.sparks(m.x, m.y, m.z - 1, WING_TRIMS[m.id][0], 5, 6)
           }
         }
-        if (live(ctx) && !m.trouble && !ctx.holdWings) {
+        if (live(ctx) && !m.trouble && volleyT <= 0 && !ctx.holdWings) {
           m.fireT += dt
           const iv = m.prof.fireInterval / wingMul * (ctx.phase === 'boss' ? 1 : TRAVEL_FIRE_SLOW)
           if (m.fireT >= iv) {
@@ -352,6 +479,7 @@ export function createSquad(ctx: Ctx): Squad {
       m.sos = false
       m.assistFlashT = 0
       m.sweepLeft = 0
+      m.volleyBeam.visible = false
       m.respawnT = m.prof.respawn
       m.model.root.visible = false
       ctx.fx.explode(m.x, m.y, m.z, WING_TRIMS[m.id][0], 1.6)
@@ -384,7 +512,9 @@ export function createSquad(ctx: Ctx): Squad {
           return
         }
       }
-      // 2. High-streak synchronized wingman assist (every 10-kill streak milestone when off cooldown)
+      // 2. Rare ALL-RANGE FORMATION VOLLEY when full squad is healthy and combo climbs high!
+      if (startVolley(false)) return
+      // 3. High-streak synchronized wingman assist (every 10-kill streak milestone when off cooldown)
       if (ctx.killCount > 0 && ctx.killCount % 10 === 0) {
         for (const m of members) {
           if (m.alive && !m.trouble && m.assistCool <= 0) {
@@ -428,6 +558,10 @@ export function createSquad(ctx: Ctx): Squad {
       for (const m of members) {
         if (!m.alive || !m.model.root.visible) continue
         eachLight(m.model.lights, add)
+        if (m.volleyBeam.visible) {
+          add(m.x, m.y + 0.06, m.z - 8, 3.6, P.jade, 0.9)
+          add(m.x, m.y + 0.06, m.z - 26, 4.2, P.gold, 0.85)
+        }
       }
     },
     touch() { hudDirty = true },

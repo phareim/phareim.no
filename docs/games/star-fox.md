@@ -4,36 +4,40 @@ An on-rails 3D shooter in three.js, drawn the Super FX way in Neon
 Shrine's pixel look (`docs/games/pixel-look.md`). You fly your ship pick
 out of the town with Claude in the second seat and three animal wingmen
 from the Hall of Fame, through five sectors with a boss each, then on
-through ECHO loops. The title screen waits for Enter or a tap. Rebuilt
-2026-09-25; combat, secret warp routes, wingman assists and boss
-choreography upgraded 2026-12-26.
+through ECHO loops. The title screen waits for Enter or a tap (or click a
+sector in THE ROUTE for Score-Attack replay). Rebuilt 2026-09-25;
+Round 1 combat/bosses and Round 2 Legend Edition (Phantom Belt & Shadow
+Wing Rival, Mission Medals & Score-Attack, All-Range Formation Volley,
+and mobile pause chip) upgraded 2026-12-26.
 
 ## Files
 
 | File | Job |
 |---|---|
-| `themes/starfox/Landing.vue` | Title, HUD dock and side blocks, sector card, game over, Hall of Fame submit; loads `Flight.vue` lazily |
-| `themes/starfox/Flight.vue` | The Vue shell: renderer, pixel stage, frame loop, input, BOMB button, EscHold |
-| `themes/starfox/scene/` | The scene, one module per system on a shared context (`ctx.ts`): `env`, `obstacles`, `player`, `squad`, `enemies` + `behaviours`, `setpieces` (Dingo, Cobra), `shots`, `pickups`, `fx`, `boss` + `bosses/<id>.ts`, `encounter`, `storyGlue`, `run`, `overlay`, `debug` |
+| `themes/starfox/Landing.vue` | Title (with route medals & Score-Attack launch), HUD dock and side blocks, Mission Clear medal ribbon, sector card, game over / debrief, Hall of Fame submit (campaign only); loads `Flight.vue` lazily |
+| `themes/starfox/Flight.vue` | The Vue shell: renderer, pixel stage, frame loop, input, `II` pause chip & pause card, touch `BST`/`BRK`/`BOMB`, EscHold |
+| `themes/starfox/scene/` | The scene, one module per system on a shared context (`ctx.ts`): `env`, `obstacles`, `player`, `squad` (incl. Formation Volley), `enemies` + `behaviours`, `setpieces` (Dingo, Cobra), `phantom` (Phantom Belt & Shadow Wing), `shots`, `pickups`, `fx`, `boss` + `bosses/<id>.ts`, `encounter`, `storyGlue`, `run`, `overlay`, `debug` |
 | `themes/starfox/cast.ts` | Sectors and ECHO names, the pilots, squad rules, name lines (what the landing needs) |
 | `themes/starfox/story.ts` | The intercom script and its director; re-exports `cast.ts` |
 | `themes/starfox/balance.ts` | Hull, damage, bestiary, speeds, the squad's profiles, Dingo's trouble, the rival |
-| `themes/starfox/arsenal.ts` | Capsules, laser levels, NOVA BOMB, charge shot, rings |
+| `themes/starfox/arsenal.ts` | Capsules, laser levels, NOVA BOMB, charge shot, rings, thrust, assists, Formation Volley |
+| `themes/starfox/phantom.ts` | Pure Phantom Belt detour state machine, crystal asteroid walls, gold rings and Shadow Wing Rival choreography |
+| `themes/starfox/medals.ts` | Pure per-mission BRONZE/SILVER/GOLD/ACE medal grading and `starfoxMedalsV1` localStorage persistence |
 | `themes/starfox/encounters.ts` | Each sector's travel as a script, filler under a density cap |
 | `themes/starfox/bosses.ts` | The five bosses: parts, phases, attack wheels, fairness helpers |
 | `themes/starfox/wingmanAi.ts` | A wingman's brain; `stepSquad` spreads three over the targets |
 | `themes/starfox/ids.ts` | Sector, biome and boss ids, ECHO loop arithmetic |
-| `themes/starfox/models/` | Low-poly models: enemies, bosses, allies (wing ships, Cobra), capsules, biome props, effects |
+| `themes/starfox/models/` | Low-poly models: enemies, bosses, allies (wing ships, Cobra, Shadow Wing), capsules, biome props, effects |
 | `themes/starfox/pixel.ts` | Render target, palette snap, biome looks and the ground shader |
-| `themes/starfox/Intercom.vue` | The intercom panel (Neon Shrine dialog box, portraits, typewriter) |
+| `themes/starfox/Intercom.vue` | The intercom panel (Neon Shrine dialog box, portraits incl. drawn Claude/Hollow/Shadow, typewriter) |
 | `themes/starfox/ModelLab.vue`, `lab/` | The model lab (`?lab=models`) |
 | `public/starfox/pilots/` | The seven 40×40 pilot portraits |
 | `scripts/make-starfox-pilots.py` | Makes those portraits |
 | `scripts/starfox-lab/` | Screenshots and draw-call counts of the model lab |
 
-All the pure modules (`cast`, `story`, `balance`, `arsenal`, `encounters`,
-`bosses`, `wingmanAi`, `ids`) import nothing from three.js, Vue or the DOM,
-so the tests run them in plain node.
+All the pure modules (`cast`, `story`, `balance`, `arsenal`, `phantom`,
+`medals`, `encounters`, `bosses`, `wingmanAi`, `ids`) import nothing from
+three.js, Vue or the DOM, so the tests run them in plain node.
 
 ## Story
 
@@ -71,6 +75,7 @@ snaps it to the game's palette with a Bayer dither.
 | `zebra` | NOVA ZEBRA, reserve | 17001 |
 | `wombat` | GLITCH WOMBAT, the mechanic in town, runs launch control | 16994 |
 | `cobra` | MEGA COBRA, a former squadmate who flies for the Hollow | 16067 |
+| `shadow` | SHADOW WING, cocky Phantom Belt rival ace | drawn crimson helm |
 | `hollow` | the armada, a machine voice in `·`-separated capitals | drawn eye |
 
 The player is addressed by the Hall of Fame animal (`Neon Otter` →
@@ -102,8 +107,11 @@ a character on the game clock, so pause freezes the intercom too.
   starts.
 - Touch: drag anywhere to steer (relative) with auto-fire; a second finger
   held charges, lifting it fires; double-tap rolls; `BST` / `BRK` hold
-  pills and the `BOMB` button sit bottom-right above `--app-safe-bottom`.
-  The home chip is hidden during a run.
+  pills and the `BOMB` button sit bottom-right above `--app-safe-bottom`;
+  a tactile `II` pause chip sits top-left on phones (clear of
+  `RadioWidget` top-right and `Intercom` below it) and top-right under
+  `RadioWidget` on desktop, opening an interactive `RESUME` / `QUIT RUN`
+  card (switching tabs also auto-pauses). The home chip is hidden during a run.
 - **Barrel roll deflection & counter-parry**: rolling takes no damage,
   smashes small enemies (`ROLL SMASH`), and deflects incoming bolts and
   missiles back at enemies as piercing counter-lasers (`+150 × mult`,
@@ -140,13 +148,38 @@ a character on the game clock, so pause freezes the intercom too.
   - Gold rings (off the easy line) heal 25 and pay 500 (`1.5×` if
     boosting); all three gold rings in a sector pay ALL GOLD, 3000, a
     bomb and a bonus supply capsule.
-  - **Hidden Prismatic Warp Rings** (one per sector, tucked off-center
-    with a pulsing `WARP` bracket): threading one triggers an 11 s
-    **Slipstream** detour (+750, `1.5×` while boosting, +15 hull, full
-    thrust, prismatic streaks) and summons a **Secret Gold Ace Squadron**
-    (4 gilded fighters flying an aerobatic corkscrew pass for 9.5 s;
-    wiping all four pays `ACE SQUADRON CLEARED · +2500` and drops a
-    bonus capsule).
+  - **Hidden Prismatic Warp Rings → PHANTOM BELT Detour & Shadow Wing Rival**:
+    one prismatic `WARP` ring per sector sits tucked off-center. Threading
+    one during travel fires a glowing hyperspace flash into the secret
+    **PHANTOM BELT** rift (pausing the main sector clock so nothing
+    overlaps): first a dense **Crystal Asteroid Gauntlet** (7 fair
+    multi-lane walls of shootable glowing crystals for `+120 × mult` each,
+    `CRYSTAL BREAKER · +1200` at 6 shattered, and 5 golden score rings
+    paying `+600` / `+900` boosting + `ALL PHANTOM RINGS · +2500`), then a
+    high-stakes dogfight with **SHADOW WING**, a cocky obsidian-and-gold
+    phantom ace with unique intercom trash-talk, telegraphed bursts/prism
+    fans/lance snipes, and a massive `+4000` (`+1000 × loop`) bounty,
+    bonus Nova Bomb and capsule drop on takedown before warping cleanly
+    back into the sector climax with 1.6 s post-warp invulnerability grace.
+    (Threading a Perfect Ring Gate still summons the 4-ship Secret Gold
+    Ace Squadron, `ACE SQUADRON CLEARED · +2500`.)
+
+## Mission Medals & Score-Attack Replay
+
+- Every cleared sector (in Main Campaign or Score-Attack) is graded into
+  **`BRONZE` / `SILVER` / `GOLD` / `ACE`** (`medals.ts`) from sector
+  score, player hits, squad survival, barrel-roll counter-parries, and
+  optional Shadow Wing Phantom Belt mastery (`ACE` requires high mastery
+  points, at least one counter-parry, and either a full surviving squad or
+  a Phantom Belt rival takedown).
+- Best medal ribbons and sector scores persist in `localStorage`
+  (`starfoxMedalsV1`), showing on the Mission Clear ribbon banner, on the
+  Title screen's `THE ROUTE` panel, and on run debriefs.
+- Clicking or tapping any of the five sectors in `THE ROUTE` on the Title
+  screen launches a focused single-sector **Score-Attack Replay** with a
+  dedicated Mission Clear medal debrief (`FLY AGAIN` / `TITLE`). Hall of
+  Fame (`submitScore('starfox', score)`) and `starfoxHighScore` remain
+  strictly Main Campaign only.
 
 Hull is 100. Bolts do 12, rams 25, props and rocks 20, missiles 16. A
 boss kill heals 40 and pays `1000 × sector`. Kills chain into a multiplier
@@ -235,9 +268,14 @@ tactical assist (also triggered on 10-kill streaks): **Heron** (`ACE
 SWEEP`, 5-shot gold railgun volley), **Bison** (`IRON SHIELD`, +15 shield
 and local bolt clear), **Dingo** (`MIXTAPE DROP`, +5 s Wing Overdrive and
 +50% thrust), **Walrus** (`TARGET SYNC`, instant full Charge Shot),
-**Zebra** (`FLASH RUN`, bolt clear, +60% thrust and +10 shield). Saving
-Dingo during his trouble set piece also pays +1000, 6 s Wing Overdrive,
-full thrust and a bonus capsule drop. The squad row bottom-left shows each
+**Zebra** (`FLASH RUN`, bolt clear, +60% thrust and +10 shield). Saving Dingo during his trouble set piece also pays +1000, 6 s Wing
+Overdrive, full thrust and a bonus capsule drop. When all three wingmen
+are alive and healthy (`≥ 55%` HP) and the player's combo climbs hot
+(`≥ 12` kills, `×4+` multiplier, 36 s cooldown), the squad unleashes a
+rare **ALL-RANGE FORMATION VOLLEY**: all three wingmen sweep across the
+corridor in tight V-formation firing synchronized emerald/gold piercing
+beams that shred enemies, clear incoming bolts, chip bosses/Shadow Wing,
+refill thrust, and pay `+1000`. The squad row bottom-left shows each
 pilot's portrait, hull pips and SOS/assist state; callouts (`HERON ▸ GOING
 HUNTING`) show above it.
 
@@ -298,21 +336,27 @@ HUNTING`) show above it.
 also into ECHO: 6 = ECHO I), `boss(id?)` / `boss(true)` (finish it),
 `bossPhase(n)`, `bossHp(frac)`, `give(type)` (a capsule, `gold`, `ring`),
 `spawn(kind)`, `setPiece(id)` (`rings turrets carrier ambush dingo flyby
-duel final`), `god(on)`, `hold(on)` (wingmen hold fire), `state()` (phase,
+duel final warp aces phantom volley`), `god(on)`, `hold(on)` (wingmen hold fire), `state()` (phase,
 sector, hull, arsenal, squad, kills, boss, the line on screen, fps and the
 frame-time split) and `ctx`. A jump hushes the intercom.
 
 ## Tests
 
-`npm run test:starfox` runs every `starfox-*` file (166 tests): `starfox-balance`
+`npm run test:starfox` runs every `starfox-*` file (179 tests): `starfox-balance`
 (hull, bestiary, speeds, squad profiles, rival, boss HP and time-to-kill),
-`starfox-story` (the script's voices, line widths against the intercom,
-the director, the squad rules and reactive combat/assist cues),
-`starfox-arsenal` (capsules, rings, bombs, charge shot, barrel-roll
-deflection/parry, thruster boost/brake, warp rings, ace squadrons and
-wingman assists), `starfox-encounters` (every sector's script, density,
-set pieces, hidden warp rings, ace flight paths, Cobra staying gone once
-down) and `starfox-bosses` (attack wheels and the safe-gap proofs).
+`starfox-story` (the script's voices including Shadow Wing, line widths
+against the intercom, the director, the squad rules and reactive
+combat/assist/Phantom/Volley cues), `starfox-arsenal` (capsules, rings,
+bombs, charge shot, barrel-roll deflection/parry, thruster boost/brake,
+warp rings, ace squadrons, wingman assists and All-Range Formation
+Volley), `starfox-phantom` (Phantom Belt hyperspace detour phase clock,
+multi-lane crystal asteroid fairness, gold score rings, Crystal Breaker,
+Shadow Wing Rival scaling/weave/telegraphs/defeat bounty),
+`starfox-medals` (per-sector BRONZE/SILVER/GOLD/ACE grading, monotonic
+merges, `starfoxMedalsV1` persistence and corrupt-storage safety),
+`starfox-encounters` (every sector's script, density, set pieces, hidden
+warp rings, ace flight paths, Cobra staying gone once down) and
+`starfox-bosses` (attack wheels and the safe-gap proofs).
 `starfox-wingman` (the wingman brain and `stepSquad`, 32 tests) runs
 alone as `npm run test:wingman`. The balance tests hold invariants, not
 the tuning numbers themselves.

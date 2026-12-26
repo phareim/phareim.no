@@ -128,6 +128,7 @@ export function createShots(ctx: Ctx): Shots {
     const before = ctx.enemies.kills.player
     ctx.enemies.blast(o.x, o.y, o.z, CHARGE.blastRadius, 'charge')
     ctx.boss.blast(o.x, o.y, o.z, CHARGE.blastRadius, CHARGE.bossDamage, CHARGE.bossDamage)
+    ctx.phantom.blast(o.x, o.y, o.z, CHARGE.blastRadius, 'charge')
     ctx.obstacles.blast(o.x, o.y, o.z, CHARGE.blastRadius)
     const killed = ctx.enemies.kills.player - before
     const splash = chargeSplashBonus(killed)
@@ -153,6 +154,7 @@ export function createShots(ctx: Ctx): Shots {
     ctx.enemies.clearMissiles()
     clearBolts()
     ctx.boss.blast(b.x, b.y, b.z, BOMB.blastRadius, BOMB.bossDamage, BOMB.partDamage)
+    ctx.phantom.blast(b.x, b.y, b.z, BOMB.blastRadius, 'bomb')
     ctx.obstacles.blast(b.x, b.y, b.z, BOMB.blastRadius)
     ctx.flash = Math.max(ctx.flash, 0.8)
     ctx.flashColor = P.hot
@@ -197,6 +199,7 @@ export function createShots(ctx: Ctx): Shots {
         else { killLaser(i); continue }
       }
       if (ctx.boss.laserHit(x, y, z, L.dmg[i]!)) { killLaser(i); continue }
+      if (ctx.phantom.laserHit(x, y, z, L.dmg[i]!)) { killLaser(i); continue }
       if (ctx.obstacles.laserHit(x, y, z) !== 0) { killLaser(i); continue }
       if (boltsLive > 0) {
         let shot = false
@@ -286,7 +289,7 @@ export function createShots(ctx: Ctx): Shots {
         ctx.fx.sparks(o.x, o.y, o.z + 0.4, P.cyan, 2, 3.5)
         ctx.fx.sparks(o.x, o.y, o.z + 0.2, P.white, 1, 2.5)
       }
-      if (ctx.enemies.touching(o.x, o.y, o.z, 1.6) || ctx.boss.touching(o.x, o.y, o.z, 2) || o.life <= 0 || o.z < SPAWN_Z) { orbBlast(o); continue }
+      if (ctx.enemies.touching(o.x, o.y, o.z, 1.6) || ctx.boss.touching(o.x, o.y, o.z, 2) || ctx.phantom.touching(o.x, o.y, o.z, 2) || o.life <= 0 || o.z < SPAWN_Z) { orbBlast(o); continue }
       o.m.root.position.set(o.x, o.y, o.z)
       o.m.set(1, ctx.now)
     }
@@ -299,7 +302,7 @@ export function createShots(ctx: Ctx): Shots {
       b.z -= BOMB.speed * dt
       b.m.root.position.set(b.x, b.y, b.z)
       b.m.animate(ctx.now)
-      if (b.life <= 0 || ctx.enemies.touching(b.x, b.y, b.z, BOMB.contactRadius) || ctx.boss.touching(b.x, b.y, b.z, BOMB.contactRadius)) bombBlast(b)
+      if (b.life <= 0 || ctx.enemies.touching(b.x, b.y, b.z, BOMB.contactRadius) || ctx.boss.touching(b.x, b.y, b.z, BOMB.contactRadius) || ctx.phantom.touching(b.x, b.y, b.z, BOMB.contactRadius)) bombBlast(b)
     }
   }
 
