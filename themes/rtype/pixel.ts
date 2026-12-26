@@ -1,9 +1,10 @@
 /**
- * G-Type in Neon Shrine's pixel look: 4 distinct handcrafted sectors
- * (Shrine Caverns, Iron Foundry, Spore Sanctum, Oblivion Core), Force Pod
- * evolution (Lv 1–3 caliper claws + Orbital Bits), POW carriers, wall turrets,
- * shielded phalanxes, rear stalkers, spore mines, biomechanical serpents, and
- * multi-part biomechanical boss sprites.
+ * G-Type in Neon Shrine's pixel look: 6 distinct handcrafted sectors
+ * (Shrine Caverns, Iron Foundry, Spore Sanctum, Oblivion Core, Neon Reactor,
+ * Void Citadel), Force Pod evolution (Lv 1–3 caliper claws + Orbital Bits),
+ * POW carriers, wall turrets, shielded phalanxes, rear stalkers, spore mines,
+ * biomechanical serpents, magnetic railguns, laser sweepers, void hunters,
+ * and multi-part biomechanical boss sprites.
  */
 import { makeCanvas } from '../base/pixel/stage'
 import { bayer, pixelize, shade } from '../base/pixel/sprites'
@@ -13,7 +14,7 @@ type C = HTMLCanvasElement
 
 export const ROCK = { rock: '#5b4b8e', rockL: '#7a68b0', rockD: '#3a2c66', rockDD: '#271c4a', rim: '#9690c4', moss: '#3fd8b0', mossD: '#1f7a6e', drip: '#1c1440' }
 
-export type TerrainStyle = 'cavern' | 'foundry' | 'hive' | 'citadel'
+export type TerrainStyle = 'cavern' | 'foundry' | 'hive' | 'citadel' | 'reactor' | 'void'
 
 export interface SectorVisual {
   style: TerrainStyle
@@ -91,6 +92,36 @@ export const SECTOR_VISUALS: Record<TerrainStyle, SectorVisual> = {
     ridgeMidBody: '#0b061e',
     ridgeMidRim: '#4c268e',
     backStops: ['#060310', '#0c0820', '#141038', '#1f1858', '#331d7a', '#561c88', '#331d7a', '#1f1858', '#141038', '#0c0820', '#060310'],
+  },
+  reactor: {
+    style: 'reactor',
+    ambient: '#7eb2b4',
+    ambientBoss: '#c07a52',
+    rimFloor: '#3fd8b0',
+    rimSub: '#1f7a6e',
+    ceilDark: '#0b1c26',
+    accentA: '#b6ff4a',
+    accentB: '#2ff3ff',
+    ridgeFarBody: '#091822',
+    ridgeFarRim: '#163c48',
+    ridgeMidBody: '#06111a',
+    ridgeMidRim: '#1f6468',
+    backStops: ['#040a12', '#071420', '#0b2030', '#103242', '#164b56', '#1e6b64', '#164b56', '#103242', '#0b2030', '#071420', '#040a12'],
+  },
+  void: {
+    style: 'void',
+    ambient: '#9672a4',
+    ambientBoss: '#cc5278',
+    rimFloor: '#ff3b5c',
+    rimSub: '#7a1642',
+    ceilDark: '#120418',
+    accentA: '#ffd23f',
+    accentB: '#ff2fa0',
+    ridgeFarBody: '#14061c',
+    ridgeFarRim: '#3a0e3a',
+    ridgeMidBody: '#0c0314',
+    ridgeMidRim: '#681242',
+    backStops: ['#05020c', '#0e0418', '#1c0728', '#2f0a36', '#4a0e40', '#6e1646', '#4a0e40', '#2f0a36', '#1c0728', '#0e0418', '#05020c'],
   },
 }
 
@@ -222,12 +253,60 @@ function citadelTexture(): C {
   return c
 }
 
+/** Tileable reactor manifold texture with coolant conduits (Sector 5: Neon Reactor). */
+function reactorTexture(): C {
+  const c = makeCanvas(ROCK_TW, ROCK_TH)
+  const g = c.getContext('2d')!
+  r(g, '#0b1a26', 0, 0, ROCK_TW, ROCK_TH)
+  for (let y = 0; y < ROCK_TH; y += 16) {
+    for (let x = 0; x < ROCK_TW; x += 32) {
+      r(g, '#163042', x + 1, y + 1, 30, 14)
+      r(g, '#285468', x + 1, y + 1, 30, 1)
+      r(g, '#08121c', x + 1, y + 14, 30, 1)
+    }
+  }
+  // Glowing cyan/emerald coolant pipes running vertically & horizontally
+  r(g, '#1f7a6e', 12, 0, 4, ROCK_TH)
+  r(g, '#3fd8b0', 13, 0, 2, ROCK_TH)
+  r(g, '#1f7a6e', 44, 0, 4, ROCK_TH)
+  r(g, '#2ff3ff', 45, 0, 2, ROCK_TH)
+  r(g, '#1a9fc4', 0, 22, ROCK_TW, 2)
+  r(g, '#b6ff4a', 13, 22, 2, 2)
+  r(g, '#ffd23f', 45, 22, 2, 2)
+  return c
+}
+
+/** Tileable fractured monolithic slab texture with void runes (Sector 6: Void Citadel). */
+function voidTexture(): C {
+  const c = makeCanvas(ROCK_TW, ROCK_TH)
+  const g = c.getContext('2d')!
+  r(g, '#100418', 0, 0, ROCK_TW, ROCK_TH)
+  const blocks = [
+    [0, 0, 22, 24], [22, 0, 20, 24], [42, 0, 22, 24],
+    [10, 24, 24, 24], [34, 24, 20, 24], [54, 24, 10, 24], [0, 24, 10, 24],
+  ] as const
+  for (const [bx, by, bw, bh] of blocks) {
+    r(g, '#240c30', bx + 1, by + 1, bw - 2, bh - 2)
+    r(g, '#4a1848', bx + 1, by + 1, bw - 2, 1)
+    r(g, '#4a1848', bx + 1, by + 1, 1, bh - 2)
+  }
+  // Crimson fissures & ancient gold glyphs
+  r(g, '#9e1638', 0, 12, ROCK_TW, 1)
+  r(g, '#ff3b5c', 18, 12, 6, 1)
+  r(g, '#ff2fa0', 46, 36, 5, 1)
+  r(g, '#ffd23f', 28, 6, 2, 4)
+  r(g, '#ffd23f', 50, 30, 2, 4)
+  return c
+}
+
 const textureCache: Partial<Record<TerrainStyle, C>> = {}
 export function sectorTexture(style: TerrainStyle): C {
   if (!textureCache[style]) {
     if (style === 'foundry') textureCache[style] = foundryTexture()
     else if (style === 'hive') textureCache[style] = hiveTexture()
     else if (style === 'citadel') textureCache[style] = citadelTexture()
+    else if (style === 'reactor') textureCache[style] = reactorTexture()
+    else if (style === 'void') textureCache[style] = voidTexture()
     else textureCache[style] = rockTexture()
   }
   return textureCache[style]!
@@ -520,6 +599,46 @@ export const SERPENT_BODY = [
   '..kkkkkk..',
 ]
 
+/** Magnetic Rail Cannon (Sector 5/6 heavy lane-locking sniper). */
+export const RAILGUN = [
+  '....kkkkkkkk..',
+  '..kkccGGGGGGk.',
+  'kkcwccGGGGggGk',
+  'kwwcKKyyyyggGk',
+  'kwwcKKeeeeGGgk',
+  'kwwcKKyyyyggGk',
+  'kkcwccGGGGggGk',
+  '..kkccGGGGGGk.',
+  '....kkkkkkkk..',
+]
+
+/** Sweeping Laser Sweeper drone (Sector 5 reactor sentinel). */
+export const SWEEPER = [
+  '...kkkkkk...',
+  '.kkGggggGkk.',
+  'kGggllttggGk',
+  'kgltwwccggGk',
+  'kltweewcGGgk',
+  'kltweewcGGgk',
+  'kgltwwccggGk',
+  'kGggllttggGk',
+  '.kkGTTTTGkk.',
+  '...kkkkkk...',
+]
+
+/** Void Hunter interceptor (Sector 6 elite chevron squadron). */
+export const HUNTER = [
+  '.......kkkk.',
+  '.....kkyyrrk',
+  '...kkyyrrrRk',
+  '.kkrrwweerrk',
+  'krrwweeeerrk',
+  '.kkrrwweerrk',
+  '...kkyyrrrRk',
+  '.....kkyyrrk',
+  '.......kkkk.',
+]
+
 // ---------------------------------------------------------------- Boss Part Sprites
 
 export const BOSS_CLAW_TOP = [
@@ -574,6 +693,34 @@ export const BOSS_PYLON_TOP = [
   '...kkkkkkkk...',
 ]
 export const BOSS_PYLON_BOT = [...BOSS_PYLON_TOP].reverse()
+
+/** Hyperion Core destructible Cooling Rod cylinder (Sector 5). */
+export const BOSS_COOL_ROD = [
+  '..kkkkkk..',
+  '.kGggggGk.',
+  '.kGccccGk.',
+  'kkclwwlckk',
+  'kclweewlck',
+  'kclweewlck',
+  'kcllwwllck',
+  'kclweewlck',
+  'kkclwwlckk',
+  '.kGccccGk.',
+  '.kGTTTTGk.',
+  '..kkkkkk..',
+]
+
+/** Archon Leviathan detachable Force-Jousting Pincers (Sector 6). */
+export const BOSS_PINCER_TOP = [
+  '......kkkkkkkkkk',
+  '...kkkppprrrrRRk',
+  '.kkpprryywwrrRRk',
+  'kppyywweeeerrRRk',
+  'kpywwrkkppprrRRk',
+  'kpyrk...kkppRRkk',
+  '.kkk......kkkkk.',
+]
+export const BOSS_PINCER_BOT = [...BOSS_PINCER_TOP].reverse()
 
 const FRAMES = 12
 function frameSet(n: number, size: number, paint: (g: G, a: number) => void): string[][] {
