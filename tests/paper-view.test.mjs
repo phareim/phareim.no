@@ -137,3 +137,64 @@ describe('paper view bundle isolation & dungeon split', () => {
     assert.ok(gz > 1000 && gz < 500_000, `paper view static closure unexpected gzip size: ${gz} bytes`)
   })
 })
+
+describe('paper combat confetti & cassette tape restraint', () => {
+  it('scatters only paper bits on combat hits, kills, cuts and shatters, reserving tape curls for cassette flips', async () => {
+    const out = esbuild.buildSync({
+      stdin: {
+        contents: [
+          `export * as THREE from 'three'`,
+          `export { createConfettiSystem } from './render/paper/confetti'`,
+        ].join('; '),
+        resolveDir: zelda,
+        loader: 'ts',
+      },
+      bundle: true,
+      format: 'esm',
+      write: false,
+      platform: 'node',
+      logLevel: 'error',
+    })
+    const { THREE, createConfettiSystem } = await import(
+      'data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64')
+    )
+    const fxGroup = new THREE.Group()
+    const confetti = createConfettiSystem(fxGroup)
+    const mesh = confetti.group.children[0]
+    const cells = mesh.geometry.getAttribute('aCell')
+    const countRows = () => {
+      let papers = 0
+      let tapes = 0
+      for (let i = 0; i < mesh.count; i++) {
+        // Row 3 (sheet top row, s.row === 0) is paper bits; rows 0..2 (s.row 1..3) are cassette tape curls.
+        if (cells.getY(i) === 3) papers++
+        else tapes++
+      }
+      return { papers, tapes }
+    }
+
+    for (const kind of ['hit', 'crt', 'poof', 'cut', 'shatter', 'spark', 'chest', 'dust']) {
+      confetti.clear()
+      confetti.spawn(5, 5, 0.5, '#2ff3ff', 12, kind)
+      confetti.update(0.1)
+      const { papers, tapes } = countRows()
+      assert.equal(papers, 12, `${kind} should spawn 12 paper scraps`)
+      assert.equal(tapes, 0, `${kind} must not spawn cassette tape ribbons`)
+    }
+
+    // Explicit cassette flip ('tape') spawns at most 2 tape curls per burst and caps live curls at 3.
+    confetti.clear()
+    confetti.spawn(5, 5, 0.5, '#ffd23f', 8, 'tape')
+    confetti.update(0.1)
+    const firstFlip = countRows()
+    assert.ok(firstFlip.tapes >= 1 && firstFlip.tapes <= 2, `tape flip spawned ${firstFlip.tapes} curls`)
+    assert.ok(firstFlip.papers > 0, 'tape flip still includes subtle paper scraps')
+
+    for (let k = 0; k < 4; k++) confetti.spawn(5, 5, 0.5, '#2ff3ff', 8, 'tape')
+    confetti.update(0.1)
+    const repeated = countRows()
+    assert.ok(repeated.tapes <= 3, `repeated flips must cap live tape curls at <= 3, got ${repeated.tapes}`)
+
+    confetti.dispose()
+  })
+})

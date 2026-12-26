@@ -1,9 +1,10 @@
 /**
- * What flies about when something is struck, cut, opened or the tape is turned over: scraps of coloured paper
- * (`MAX_CONFETTI`) and lengths of loose cassette tape (`MAX_RIBBONS`), each with a hard shadow and a glint on its
- * shiny side. All of it is drawn at the world's own pixel size on one small sheet, stands to the camera as the cut-outs
- * do, turns over by taking the next picture of itself and moves a whole pixel at a time, so nothing here is ever thinner
- * than a pixel. It gives way to the hero: none of it lies over his face. One mesh, one draw, none when nothing flies.
+ * What flies about when something is struck, cut, opened or the tape is turned over: subtle scraps of coloured paper
+ * (`MAX_CONFETTI`) for hits, kills, cuts, shatters, chests and dust, plus brief curls of loose cassette tape
+ * (`MAX_RIBBONS`) reserved for turning the cassette (`kind === 'tape'`) outside combat. All of it is drawn at the
+ * world's own pixel size on one small sheet, stands to the camera as the cut-outs do, turns over by taking the next
+ * picture of itself and moves a whole pixel at a time, so nothing here is ever thinner than a pixel. It gives way to
+ * the hero: none of it lies over his face. One mesh, one draw, none when nothing flies.
  */
 import * as THREE from 'three'
 import { TILE } from '../../types'
@@ -35,7 +36,7 @@ export type ConfettiKind =
   | 'crt'
 
 const MAX_CONFETTI = 240
-const MAX_RIBBONS = 64
+const MAX_RIBBONS = 16
 const paletteColors = CONFETTI_PALETTE.map((hex) => new THREE.Color(hex))
 const white = new THREE.Color('#ffffff')
 const tmpQuery = new THREE.Color()
@@ -78,22 +79,22 @@ const COLS = 8
 const ROWS = 4
 const FRAMES = 4
 const SCRAPS = [
-  ['.###.', '#####', '####+', '###++', '.++-.'],
-  ['..##.', '####.', '.###+', '..+-.'],
-  ['####.', '.++--'],
-  ['.##..', '####.', '#####', '.+++-', '..--.'],
-  ['##.', '##+', '.--'], ['.##', '+--'], ['##', '--'], ['.#.', '##+', '.-.'],
+  ['.###', '####', '###+', '.++-'],
+  ['.##.', '###+', '.+--'],
+  ['###+', '.--.'],
+  ['.##.', '####', '+##.', '-++.'],
+  ['##', '+-'], ['.#', '#+'], ['##', '--'], ['#.', '-+'],
 ]
-const TONE: Record<string, number> = { '#': 255, '+': 196, '-': 92 }
+const TONE: Record<string, number> = { '#': 255, '+': 198, '-': 118 }
 
 /** Down the middle of a length of tape, px in its cell, `t` from end to end: a streamer, a loop, a curl off the reel. */
 const TAPES: ReadonlyArray<(t: number, sway: number) => [number, number]> = [
-  (t, sway) => [15.5 + Math.sin(t * 10.5 + sway) * (2.6 + t * 3.4), 2.5 + t * 26],
-  (t, sway) => [2.5 + 26 * t + 9 * Math.sin(2 * Math.PI * t), 24 - 9 * (1 - Math.cos(2 * Math.PI * t)) + Math.sin(sway + t * 4) * 2.2 * (1 - Math.sin(Math.PI * t))],
-  (t, sway) => { const r = 11.5 - t * 8.5; const a = t * 10.2 + Math.sin(sway) * 0.3 - 1.2; return [15.5 + Math.cos(a) * r, 15.5 + Math.sin(a) * r * 0.86] },
+  (t, sway) => [15.5 + Math.sin(t * 9.5 + sway) * (1.8 + t * 2.2), 8 + t * 15],
+  (t, sway) => [8 + 15 * t + 5 * Math.sin(2 * Math.PI * t), 21 - 5.5 * (1 - Math.cos(2 * Math.PI * t)) + Math.sin(sway + t * 4) * 1.4 * (1 - Math.sin(Math.PI * t))],
+  (t, sway) => { const r = 7.2 - t * 5.2; const a = t * 9.6 + Math.sin(sway) * 0.3 - 1.2; return [15.5 + Math.cos(a) * r, 15.5 + Math.sin(a) * r * 0.86] },
 ]
 /** How far from the hero's middle each stays, so as not to lie over him (tiles). */
-const TAPE_WIDE = [0.85, 1.35, 1.2]
+const TAPE_WIDE = [0.65, 0.95, 0.85]
 
 function makeSheet(): THREE.DataTexture {
   const w = COLS * CELL
@@ -126,8 +127,10 @@ function makeSheet(): THREE.DataTexture {
           const x = Math.round(px)
           const y = Math.round(py)
           const [wx, wy] = Math.abs(turn) < 0.2 ? [0, 0] : steep ? [1, 0] : [0, 1]
-          if (under) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) dot(col, shape + 1, x + dx + wx, y + dy + wy, 0x140b14)
-          else {
+          if (under) {
+            dot(col, shape + 1, x + 1, y + 1, 0x140b14)
+            if (wx || wy) dot(col, shape + 1, x + wx + 1, y + wy + 1, 0x140b14)
+          } else {
             if (wx || wy) dot(col, shape + 1, x + wx, y + wy, turn < 0 ? 0x643a28 : 0xa0643a)
             dot(col, shape + 1, x, y, turn > 0.86 ? 0xfff0cf : turn < 0 ? 0x7c4a32 : 0xd08a52)
           }
@@ -215,7 +218,7 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
       .replace('#include <common>', '#include <common>\nattribute vec2 aCell;')
       .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = ( vMapUv + aCell ) / vec2( ${COLS}.0, ${ROWS}.0 );`)
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.4;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.3;')
   }
   const mesh = new THREE.InstancedMesh(geo, mat, MAX_CONFETTI + MAX_RIBBONS)
   mesh.castShadow = false
@@ -273,27 +276,27 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
     return ribbons[idx]!
   }
 
-  function spawnTape(x: number, z: number, y: number, energetic: boolean): void {
+  function spawnTape(x: number, z: number, y: number): void {
     const s = allocRibbon()
     if (!s.alive) ribLive++
     s.alive = true
     s.age = 0
     // Every one goes another way than the last, and is another shape: they do not lie in a heap.
     const a = ribCursor * 2.4 + Math.random() * 0.6
-    s.x = x + Math.cos(a) * 0.5
-    s.z = z + Math.sin(a) * 0.3
-    s.y = Math.max(0.12, y + (Math.random() - 0.2) * 0.3)
+    s.x = x + Math.cos(a) * 0.45
+    s.z = z + Math.sin(a) * 0.28
+    s.y = Math.max(0.12, y + (Math.random() - 0.2) * 0.25)
     s.row = 1 + ribCursor % TAPES.length
 
-    const spd = (energetic ? 3.2 : 2.6) + Math.random() * 2.2
-    s.vx = Math.cos(a) * spd * 1.4
+    const spd = 2.0 + Math.random() * 1.5
+    s.vx = Math.cos(a) * spd * 1.35
     s.vz = Math.sin(a) * spd
-    s.vy = (energetic ? 2.6 : 2.1) + Math.random() * 2.0
-    s.gravity = 3.6
-    s.drag = 2.8
-    s.flutter = 1.6
-    s.life = 0.7 + Math.random() * 0.45
-    s.spin = (Math.random() < 0.5 ? -1 : 1) * (3.5 + Math.random() * 3)
+    s.vy = 1.9 + Math.random() * 1.4
+    s.gravity = 4.2
+    s.drag = 2.9
+    s.flutter = 1.4
+    s.life = 0.55 + Math.random() * 0.35
+    s.spin = (Math.random() < 0.5 ? -1 : 1) * (3.5 + Math.random() * 2.5)
     s.phase = Math.random() * Math.PI * 2
   }
 
@@ -308,19 +311,16 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
     const baseColor = nearestConfettiColor(color, tmpColor)
     const total = Math.max(1, Math.min(48, Math.round(count)))
 
-    // How many lengths of tape are in this burst
+    // Loose cassette tape only on explicit 'tape' bursts (turning the cassette outside combat);
+    // combat hits, kills, cuts and shatters scatter pure cut-paper scraps only.
     let ribbonCount = 0
-    if (kind === 'tape') ribbonCount = Math.max(1, Math.round(total * 0.24))
-    else if (kind === 'crt') ribbonCount = Math.max(1, Math.round(total * 0.15))
-    else if (kind === 'poof') ribbonCount = Math.max(1, Math.round(total * 0.16))
-    else if (kind === 'hit' || kind === 'shatter') ribbonCount = total >= 6 ? Math.max(1, Math.round(total * 0.12)) : 0
+    if (kind === 'tape' && ribLive < 3) {
+      ribbonCount = Math.min(2, 3 - ribLive, Math.max(1, Math.round(total * 0.2)))
+    }
+    const paperCount = kind === 'tape' ? Math.max(0, total - ribbonCount) : total
 
-    const paperCount = kind === 'tape' ? Math.max(0, total - ribbonCount) : total - Math.floor(ribbonCount * 0.5)
-
-    // (Blow on blow on one foe does not bury him in it.)
-    if ((kind === 'hit' || kind === 'crt') && ribLive >= 3) ribbonCount = 0
     for (let r = 0; r < ribbonCount; r++) {
-      spawnTape(x, z, y, kind === 'crt' || kind === 'hit' || kind === 'shatter')
+      spawnTape(x, z, y)
     }
 
     for (let i = 0; i < paperCount; i++) {
@@ -365,25 +365,35 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
         s.life = 1.0 + Math.random() * 0.65
         s.color.copy(i % 2 === 0 ? paletteColors[2]! : paletteColors[i % paletteColors.length]!)
       } else if (kind === 'poof') {
-        const spd = 1.5 + Math.random() * 2.8
+        const spd = 1.5 + Math.random() * 2.6
         s.vx = Math.cos(a) * spd
         s.vz = Math.sin(a) * spd
-        s.vy = 1.8 + Math.random() * 2.4
-        s.gravity = 3.8
+        s.vy = 1.8 + Math.random() * 2.2
+        s.gravity = 4.4
         s.drag = 2.8
-        s.flutter = 1.5
-        s.life = 0.65 + Math.random() * 0.45
+        s.flutter = 1.4
+        s.life = 0.6 + Math.random() * 0.35
         s.color.copy(i % 3 === 0 ? paletteColors[8]! : baseColor)
-      } else if (kind === 'crt' || kind === 'tape') {
-        const spd = 1.8 + Math.random() * 3.0
+      } else if (kind === 'tape') {
+        const spd = 1.6 + Math.random() * 2.4
         s.vx = Math.cos(a) * spd
         s.vz = Math.sin(a) * spd
-        s.vy = 2.3 + Math.random() * 2.4
-        s.gravity = 5.4
-        s.drag = 2.3
-        s.flutter = 1.5
-        s.life = 0.6 + Math.random() * 0.45
-        s.color.copy(i % 3 === 0 ? paletteColors[4]! : i % 3 === 1 ? paletteColors[7]! : paletteColors[8]!)
+        s.vy = 2.1 + Math.random() * 2.0
+        s.gravity = 5.6
+        s.drag = 2.4
+        s.flutter = 1.4
+        s.life = 0.55 + Math.random() * 0.35
+        s.color.copy(i % 3 === 0 ? paletteColors[8]! : i % 3 === 1 ? baseColor : paletteColors[7]!)
+      } else if (kind === 'crt') {
+        const spd = 2.0 + Math.random() * 2.8
+        s.vx = Math.cos(a) * spd
+        s.vz = Math.sin(a) * spd
+        s.vy = 2.0 + Math.random() * 2.2
+        s.gravity = 7.6
+        s.drag = 2.2
+        s.flutter = 1.1
+        s.life = 0.45 + Math.random() * 0.32
+        s.color.copy(i % 3 === 0 ? paletteColors[8]! : i % 3 === 1 ? baseColor : paletteColors[7]!)
       } else if (kind === 'dust') {
         const spd = 0.6 + Math.random() * 1.1
         s.vx = Math.cos(a) * spd
@@ -396,14 +406,14 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
         s.color.copy(paletteColors[8]!)
       } else {
         // 'hit' | 'spark'
-        const spd = 2.2 + Math.random() * 3.4
+        const spd = 2.0 + Math.random() * 2.8
         s.vx = Math.cos(a) * spd
         s.vz = Math.sin(a) * spd
-        s.vy = 2.2 + Math.random() * 2.5
-        s.gravity = 7.4
-        s.drag = 2.0
-        s.flutter = 1.2
-        s.life = 0.5 + Math.random() * 0.4
+        s.vy = 2.0 + Math.random() * 2.2
+        s.gravity = 7.6
+        s.drag = 2.2
+        s.flutter = 1.1
+        s.life = 0.45 + Math.random() * 0.32
         s.color.copy(i % 3 === 0 ? paletteColors[8]! : i % 5 === 0 ? paletteColors[2]! : baseColor)
       }
 
@@ -445,6 +455,8 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
           s.vx *= 0.25
           s.vz *= 0.25
           s.spin = 0
+          // Paper bits settle flat on the floor (frame 2 is the flat sliver), keeping their mirror side.
+          if (s.row === 0) s.phase = s.phase > Math.PI ? 6 : 2
         }
       }
       // What would come before him in the picture goes to one side of him.
@@ -462,8 +474,9 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
       const s = pool[i]!
       if (!s.alive) continue
       const frame = ((Math.floor(s.phase + s.age * s.spin) % FRAMES) + FRAMES) % FRAMES
-      // (Lying on the ground it lies there whole.)
-      at.set(Math.round(s.x * TILE) / TILE, Math.round((s.y + 0.18) * TILE) / TILE, Math.round(s.z * TILE) / TILE)
+      // (Lying on the ground a paper bit sits flush; a tape curl lifts slightly above the floor.)
+      const lift = s.row ? 0.22 : 0.12
+      at.set(Math.round(s.x * TILE) / TILE, Math.round((s.y + lift) * TILE) / TILE, Math.round(s.z * TILE) / TILE)
       size.x = s.phase > Math.PI ? -1 : 1
       mesh.setMatrixAt(n, matrix.compose(at, upright, size))
       mesh.setColorAt(n, s.color)
