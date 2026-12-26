@@ -238,12 +238,45 @@ describe('power-ups', () => {
     assert.equal(g.paddle.w, base)
   })
 
-  it('MULTI adds balls, up to the cap', () => {
+  it('MULTI adds balls, up to the cap (including when all balls are stuck)', () => {
     const g = game()
     g.balls = [ball(200, 400, 0, 500, 500)]
     for (let i = 0; i < 6; i++) applyPower(g, 'multi', 200, 400)
     assert.ok(g.balls.length > 1)
     assert.ok(g.balls.length <= MAX_BALLS)
+
+    // Stuck-ball branch also respects MAX_BALLS.
+    const g2 = game()
+    for (let i = 0; i < 10; i++) applyPower(g2, 'multi', 200, 400)
+    assert.equal(g2.balls.length, MAX_BALLS)
+  })
+
+  it('wall bounces and prism/multi splits enforce a minimum vertical slope (no horizontal soft-lock)', () => {
+    const g = game()
+    // Nearly horizontal ball hitting the right wall gets vertical slope enforced.
+    g.balls = [ball(W - BALL_R - 2, 400, 520, 1, 520)]
+    stepGame(g, DT, {})
+    assert.ok(g.balls[0].vx < 0)
+    assert.ok(Math.abs(g.balls[0].vy) >= 520 * 0.179, `wall bounce vy=${g.balls[0].vy}`)
+
+    // Multi-ball split from a nearly horizontal ball also enforces minimum vertical slope on children.
+    const g2 = game()
+    g2.balls = [ball(200, 400, 520, 0, 520)]
+    applyPower(g2, 'multi', 200, 400)
+    for (const b of g2.balls.slice(1)) {
+      assert.ok(Math.abs(b.vy) >= b.speed * 0.179, `multi child vy=${b.vy}`)
+    }
+
+    // Prism split from a nearly horizontal ball also enforces minimum vertical slope.
+    const g3 = game()
+    const prism = brick(220, 390, { kind: 'prism' })
+    g3.bricks.push(prism)
+    g3.balls = [ball(200, 397, 520, 0, 520)]
+    stepGame(g3, 0.05, {})
+    assert.equal(g3.balls.length, 2)
+    for (const b of g3.balls) {
+      assert.ok(Math.abs(b.vy) >= b.speed * 0.179, `prism ball vy=${b.vy}`)
+    }
   })
 
   it('LASER fires bolts that break a brick above the paddle', () => {
@@ -664,6 +697,26 @@ describe('solar monolith boss anomaly', () => {
     assert.ok(g.score >= 2000)
   })
 
+  it('patrolling boss sweeping sideways onto a ball separates cleanly and deals at most 1 hit', () => {
+    const g = createGame({ W, H, rng: mulberry32(7) })
+    startRun(g)
+    advanceToLevel(g, 5)
+    g.bricks = [sentinel()]
+    const bs = g.boss
+    bs.x = 180
+    bs.vx = 180 // patrolling rightward into the ball
+    bs.shieldRight = 0 // expose core so we can verify exact hit count
+    const startHp = bs.hp
+    // Place ball right inside the boss's oncoming right flank sweep path.
+    g.balls = [ball(bs.x + bs.w / 2 + 1, bs.y, -40, 400, 402)]
+    stepGame(g, 0.05, {})
+    const b = g.balls[0]
+    assert.equal(bs.hp, startHp - 1, `expected exactly 1 hit on sweep, took ${startHp - bs.hp}`)
+    const outsideX = b.x >= bs.x + bs.w / 2 + BALL_R - 0.1 || b.x <= bs.x - bs.w / 2 - BALL_R + 0.1
+    const outsideY = b.y >= bs.y + bs.h / 2 + BALL_R - 0.1 || b.y <= bs.y - bs.h / 2 - BALL_R + 0.1
+    assert.ok(outsideX || outsideY, 'ball cleanly separated outside boss AABB')
+  })
+
   it('defeating the boss via deflected hazard while other hazards exist clears cleanly without crashing', () => {
     const g = createGame({ W, H, rng: mulberry32(7) })
     startRun(g)
@@ -726,10 +779,19 @@ describe('layout', () => {
     assert.ok(g.boss.x - g.boss.w / 2 >= 0 && g.boss.x + g.boss.w / 2 <= 375)
     for (const b of g.bricks) {
       assert.ok(b.x >= 0 && b.x + b.w <= 375)
-      assert.ok(b.y > g.boss.y + g.boss.h / 2, 'guard bricks stay below boss')
+      assert.ok(b.y > g.boss.y + g.boss.h / 2 + 28, 'guard bricks leave room for boss HP bar & label')
     }
     const shieldY = g.paddle.y + g.paddle.h + 10
     assert.ok(shieldY < 667 - 48, 'paddle and shield stay above safe-bottom band')
+
+    // Level 8 (Loop 2 Sector 3): portals and planet both spawn cleanly without overlapping at 375px.
+    advanceToLevel(g, 8)
+    assert.ok(g.portals !== null && g.planet !== null)
+    assert.equal(g.planet.fx, 0.5)
+    for (const pt of g.portals) {
+      const dist = Math.hypot(pt.x - g.planet.x, pt.y - g.planet.y)
+      assert.ok(dist > pt.r + g.planet.r + 12, `portal and planet stay well separated (${dist.toFixed(1)}px)`)
+    }
   })
 
   it('a served ball follows the paddle', () => {

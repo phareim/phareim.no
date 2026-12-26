@@ -813,15 +813,13 @@ function drawGlowing(g, nowSec) {
 
 function drawHudCanvas(nowSec) {
   const hud = stage.hud
-  // Boss HP bar centered cleanly below the live HUD.
+  // Boss HP bar & label sit cleanly below the Solar Monolith, clear of the top HUD and row-4 guard bricks.
   if (game.boss && !game.demo) {
     const bs = game.boss
     const barW = Math.min(stage.vw - 28, Math.max(76, Math.round(stage.vw * 0.56)))
     const barH = 4
     const bx = Math.round((stage.vw - barW) / 2)
-    const by = Math.max(30, L(bs.y - bs.h / 2) - 8)
-    const label = 'SOLAR MONOLITH'
-    drawText(hud, label, Math.round((stage.vw - textWidth(label)) / 2), by - 9, GOLD, INK)
+    const by = L(bs.y + bs.h / 2) + 3
     hud.fillStyle = INK
     hud.fillRect(bx - 1, by - 1, barW + 2, barH + 2)
     hud.fillStyle = '#2a163e'
@@ -831,6 +829,8 @@ function drawHudCanvas(nowSec) {
     hud.fillRect(bx, by, fillW, barH)
     hud.fillStyle = '#fff1b0'
     hud.fillRect(bx, by, fillW, 1)
+    const label = 'SOLAR MONOLITH'
+    drawText(hud, label, Math.round((stage.vw - textWidth(label)) / 2), by + barH + 2, GOLD, INK)
   }
 
   // Floating score & arcade callout popups.
@@ -891,11 +891,12 @@ function draw() {
   drawHudCanvas(nowSec)
 
   const m = (shake * 6) / stage.k
+  const activeShake = !paused.value && !reducedMotion && shake > 0
   stage.present({
     ambient: demo ? '#6a5e9c' : fever ? '#a884c8' : '#8e80c4',
     flash: screenFlash.a > 0.01 ? screenFlash : null,
-    shakeX: shake > 0 && !reducedMotion ? (Math.random() - 0.5) * m : 0,
-    shakeY: shake > 0 && !reducedMotion ? (Math.random() - 0.5) * m : 0,
+    shakeX: activeShake ? (Math.random() - 0.5) * m : 0,
+    shakeY: activeShake ? (Math.random() - 0.5) * m : 0,
     afterLight: g2 => drawGlowing(g2, nowSec),
   })
 }
@@ -933,7 +934,6 @@ function handleKeyDown(e) {
     return
   }
   keys[e.code] = true
-  if (e.code === 'Space') e.preventDefault()
   if (paused.value) return
   if (!playing()) {
     if (e.code === 'Enter' && !e.repeat && !isInteractiveElement(e.target) && canStart()) {
@@ -942,9 +942,9 @@ function handleKeyDown(e) {
     }
     return
   }
-  if (!e.repeat && (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp')) {
+  if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') {
     e.preventDefault()
-    triggerAction(game)
+    if (!e.repeat) triggerAction(game)
   }
 }
 

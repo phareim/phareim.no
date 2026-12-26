@@ -162,6 +162,8 @@ export interface Ball {
   warpCd?: number
   /** Cooldown before triggering another planet gravity slingshot bonus. */
   slingshotCd?: number
+  /** Tiny per-ball guard so a moving boss cannot score multi-hits on one sweep. */
+  bossHitCd?: number
   /** Horizontal offset on paddle when caught by Mag-Catch. */
   stuckOffset?: number
   /** How long this ball has been held by Mag-Catch. */
@@ -450,7 +452,7 @@ function layoutBricks(g: Game) {
   }
   if (g.boss) {
     g.boss.w = Math.min(144, Math.max(96, g.W * 0.34))
-    g.boss.y = geo.top + 38
+    g.boss.y = geo.top + 34
     const half = g.boss.w / 2 + 12
     g.boss.x = clamp(g.boss.x, half, Math.max(half, g.W - half))
   }
@@ -462,7 +464,7 @@ function makeBoss(g: Game, loop: number): Boss {
   const maxHp = 18 + (loop - 1) * 8
   return {
     x: g.W / 2,
-    y: geo.top + 38,
+    y: geo.top + 34,
     w,
     h: 34,
     vx: 115 + (loop - 1) * 22,
@@ -481,9 +483,9 @@ function makeBoss(g: Game, loop: number): Boss {
 function buildBossBoard(g: Game, spec: ReturnType<typeof boardSpec>) {
   const bricks: Brick[] = []
   const mid = (g.cols - 1) / 2
-  // Guard formation sits below the Solar Monolith (rows 3..5) with flanking Nova & Volt pylons.
-  const startRow = 3
-  const endRow = Math.min(5, spec.rows - 1)
+  // Guard formation sits below the Solar Monolith and its HP bar (rows 4..6) with flanking Nova & Volt pylons.
+  const startRow = 4
+  const endRow = Math.min(6, spec.rows - 1)
   for (let r = startRow; r <= endRow; r++) {
     for (let c = 0; c < g.cols; c++) {
       const dist = Math.abs(c - mid)
@@ -596,7 +598,7 @@ function buildBoard(g: Game) {
   }
   g.bricks = bricks
   g.planet = spec.planet
-    ? { fx: 0.3 + 0.4 * g.rng(), x: 0, y: 0, r: 24 + Math.min(g.level, 8) * 2 }
+    ? { fx: spec.portals ? 0.5 : 0.3 + 0.4 * g.rng(), x: 0, y: 0, r: 24 + Math.min(g.level, 8) * 2 }
     : null
   g.portals = spec.portals
     ? [
@@ -1164,7 +1166,7 @@ function stepBoss(g: Game, dt: number) {
 
 function summonBossPylons(g: Game) {
   const spec = boardSpec(g.level)
-  const row = 4
+  const row = 5
   const cols = [1, g.cols - 2].filter(c => c >= 0 && c < g.cols)
   for (const col of cols) {
     if (g.bricks.some(b => b.row === row && b.col === col)) continue
@@ -1306,6 +1308,7 @@ function stepBalls(g: Game, dt: number) {
     if ((ball.charged ?? 0) > 0) ball.charged = Math.max(0, (ball.charged ?? 0) - dt)
     if ((ball.warpCd ?? 0) > 0) ball.warpCd = Math.max(0, (ball.warpCd ?? 0) - dt)
     if ((ball.slingshotCd ?? 0) > 0) ball.slingshotCd = Math.max(0, (ball.slingshotCd ?? 0) - dt)
+    if ((ball.bossHitCd ?? 0) > 0) ball.bossHitCd = Math.max(0, (ball.bossHitCd ?? 0) - dt)
 
     if (ball.stuck) {
       const off = clamp(ball.stuckOffset ?? 0, -p.w * 0.42, p.w * 0.42)
@@ -1355,10 +1358,12 @@ function stepBalls(g: Game, dt: number) {
       // Walls and ceiling.
       if (ball.x - BALL_R < 0) {
         ball.x = BALL_R; ball.vx = Math.abs(ball.vx); ball.spin = (ball.spin ?? 0) * 0.45
+        ensureVerticalSlope(ball)
         g.events.push({ type: 'wall', x: ball.x, y: ball.y })
       }
       if (ball.x + BALL_R > g.W) {
         ball.x = g.W - BALL_R; ball.vx = -Math.abs(ball.vx); ball.spin = (ball.spin ?? 0) * 0.45
+        ensureVerticalSlope(ball)
         g.events.push({ type: 'wall', x: ball.x, y: ball.y })
       }
       if (ball.y - BALL_R < 0) {
@@ -1427,7 +1432,7 @@ function stepBalls(g: Game, dt: number) {
         continue
       }
 
-      // Solar Monolith Boss collision.
+      // Solar Monolith Boss collision (clean AABB separation handles moving boss sweeps).
       if (g.boss) {
         const bs = g.boss
         const bx0 = bs.x - bs.w / 2
@@ -1437,12 +1442,13 @@ function stepBalls(g: Game, dt: number) {
         const dx = ball.x - nx
         const dy = ball.y - ny
         if (dx * dx + dy * dy <= BALL_R * BALL_R) {
-          const fromSide = prevX < bx0 || prevX > bx0 + bs.w
-          if (fromSide) { ball.vx = -ball.vx; ball.x = prevX }
-          else { ball.vy = -ball.vy; ball.y = prevY }
+          pushOutOfBox(g, ball, bx0, by0, bs.w, bs.h, prevX, prevY)
           ensureVerticalSlope(ball)
-          const dmg = isOverdriveBall(g, ball) ? 2 : 1
-          hitBoss(g, nx, ny, dmg, isPlasmaBall(g, ball))
+          if ((ball.bossHitCd ?? 0) <= 0) {
+            ball.bossHitCd = 0.06
+            const dmg = isOverdriveBall(g, ball) ? 2 : 1
+            hitBoss(g, nx, ny, dmg, isPlasmaBall(g, ball))
+          }
           continue
         }
       }
@@ -1463,14 +1469,7 @@ function stepBalls(g: Game, dt: number) {
         const pierce = plasma && willDestroy
 
         if (!pierce) {
-          const fromSide = prevX < b.x || prevX > b.x + b.w
-          if (fromSide) {
-            ball.vx = -ball.vx
-            ball.x = prevX
-          } else {
-            ball.vy = -ball.vy
-            ball.y = prevY
-          }
+          pushOutOfBox(g, ball, b.x, b.y, b.w, b.h, prevX, prevY)
           ball.spin = (ball.spin ?? 0) * 0.45
           ensureVerticalSlope(ball)
         }
@@ -1484,6 +1483,53 @@ function stepBalls(g: Game, dt: number) {
       }
     }
     if (lost) g.balls.splice(i, 1)
+  }
+}
+
+/**
+ * Cleanly separate a ball from a box (including a patrolling boss or drifting
+ * brick that swept over it) along the crossed face or minimum penetration axis.
+ */
+function pushOutOfBox(g: Game, ball: Ball, x0: number, y0: number, w: number, h: number, prevX: number, prevY: number) {
+  const pad = BALL_R + 0.5
+  if (prevX <= x0 - BALL_R) {
+    ball.x = clamp(x0 - pad, BALL_R, g.W - BALL_R)
+    ball.vx = -Math.abs(ball.vx || ball.speed * 0.5)
+    return
+  }
+  if (prevX >= x0 + w + BALL_R) {
+    ball.x = clamp(x0 + w + pad, BALL_R, g.W - BALL_R)
+    ball.vx = Math.abs(ball.vx || ball.speed * 0.5)
+    return
+  }
+  if (prevY <= y0 - BALL_R) {
+    ball.y = Math.max(BALL_R, y0 - pad)
+    ball.vy = -Math.abs(ball.vy || ball.speed * 0.5)
+    return
+  }
+  if (prevY >= y0 + h + BALL_R) {
+    ball.y = y0 + h + pad
+    ball.vy = Math.abs(ball.vy || ball.speed * 0.5)
+    return
+  }
+  // Swept over by a moving box: eject along minimum penetration axis with outward velocity.
+  const penL = (ball.x + BALL_R) - x0
+  const penR = (x0 + w) - (ball.x - BALL_R)
+  const penT = (ball.y + BALL_R) - y0
+  const penB = (y0 + h) - (ball.y - BALL_R)
+  const minPen = Math.min(penL, penR, penT, penB)
+  if (minPen === penL) {
+    ball.x = clamp(x0 - pad, BALL_R, g.W - BALL_R)
+    ball.vx = -Math.abs(ball.vx || ball.speed * 0.5)
+  } else if (minPen === penR) {
+    ball.x = clamp(x0 + w + pad, BALL_R, g.W - BALL_R)
+    ball.vx = Math.abs(ball.vx || ball.speed * 0.5)
+  } else if (minPen === penT) {
+    ball.y = Math.max(BALL_R, y0 - pad)
+    ball.vy = -Math.abs(ball.vy || ball.speed * 0.5)
+  } else {
+    ball.y = y0 + h + pad
+    ball.vy = Math.abs(ball.vy || ball.speed * 0.5)
   }
 }
 
@@ -1614,7 +1660,7 @@ function hitBrick(g: Game, index: number, x: number, y: number, damage = 1, ball
       const sp = Math.hypot(src.vx, src.vy) || src.speed
       const base = Math.atan2(src.vy, src.vx)
       const delta = g.rng() < 0.5 ? 0.36 : -0.36
-      g.balls.push({
+      const twin: Ball = {
         x: src.x,
         y: src.y,
         vx: Math.cos(base + delta) * sp,
@@ -1626,7 +1672,9 @@ function hitBrick(g: Game, index: number, x: number, y: number, damage = 1, ball
         charged: src.charged ?? 0,
         warpCd: 0.2,
         slingshotCd: 0,
-      })
+      }
+      ensureVerticalSlope(twin)
+      g.balls.push(twin)
       split = true
     } else if (src) {
       src.charged = Math.max(src.charged ?? 0, 3.0)
@@ -1660,14 +1708,14 @@ export function applyPower(g: Game, power: PowerType, x: number, y: number) {
   if (power === 'multi') {
     const moving = g.balls.filter(b => !b.stuck)
     if (moving.length === 0) {
-      g.balls.push(newBall(g), newBall(g))
+      for (let k = 0; k < 2 && g.balls.length < MAX_BALLS; k++) g.balls.push(newBall(g))
     }
     for (const b of moving) {
       const speed = Math.hypot(b.vx, b.vy) || b.speed
       const base = Math.atan2(b.vy, b.vx)
       for (const d of [-0.4, 0.4]) {
         if (g.balls.length >= MAX_BALLS) break
-        g.balls.push({
+        const spawned: Ball = {
           x: b.x,
           y: b.y,
           vx: Math.cos(base + d) * speed,
@@ -1679,7 +1727,9 @@ export function applyPower(g: Game, power: PowerType, x: number, y: number) {
           charged: b.charged ?? 0,
           warpCd: 0,
           slingshotCd: 0,
-        })
+        }
+        ensureVerticalSlope(spawned)
+        g.balls.push(spawned)
       }
     }
   }

@@ -170,7 +170,7 @@ function onGameRestart() {
   position: absolute;
   top: max(12px, var(--app-safe-top, 0px));
   left: 14px;
-  right: 92px;
+  right: min(calc(60vw + 24px), 364px);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -309,7 +309,7 @@ function onGameRestart() {
 @media (max-width: 480px) {
   .landing .breakout-hud-live {
     left: 10px;
-    right: 84px;
+    right: 100px;
     gap: 4px;
   }
   .landing .odyssey-hud-row {
