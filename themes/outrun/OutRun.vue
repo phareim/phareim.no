@@ -21,14 +21,20 @@
 import EscHold from '../base/EscHold.vue'
 import { safeBottom } from '../base/safeBottom'
 import {
-  createGame, stepGame, autopilot, totalScore, stageDef, stageWeather, MAX_SPEED, TURBO_MIN,
+  SEG_LEN, createGame, stepGame, autopilot, totalScore, stageDef, stageWeather, MAX_SPEED, TURBO_MIN,
   type OutrunState, type OutrunEvent, type OutrunInput, type OutrunResult,
 } from './engine'
 import { createRenderer, type Message, type OutrunRenderer, type FrameUI } from './renderer'
 import { loadArt } from './art'
-import { createBanter, cueBanter, stepBanter, spokenLine, type Cue } from './banter'
+import { createBanter, cueBanter, stepBanter, spokenLine, goalCueForNode, type Cue } from './banter'
 import { CREAM, GOLD, ORANGE, RED, TEAL } from './color'
 import { createAudio, TRACK_NAMES, type OutrunAudio } from './audio'
+import {
+  ENDINGS_STORAGE_KEY, SPLITS_STORAGE_KEY, beatPulse, evaluateSplit, formatSplitDelta,
+  lookupStageGhost, parseEndings, parseSplitStore, radioCueForStation, recordEnding,
+  sampleGhostPose, serializeEndings, serializeSplitStore, stationBeatDef,
+  type EndingLetter, type SplitRecord, type SplitStore,
+} from './records'
 import { STATION_NAMES } from '~/themes/radio/catalog'
 
 const emit = defineEmits<{
@@ -70,6 +76,15 @@ let ended = false
 let sinceGo = -1
 let reduced = false
 let touchMode = false
+/** Per-route PB split times + Ghost Pace Car traces, and discovered postcard endings. */
+let splitStore: SplitStore = {}
+let discoveredEndings: EndingLetter[] = []
+let activeGhost: SplitRecord | null = null
+let splitDeltas: (number | null)[] = []
+let newPbSplits: boolean[] = []
+let checkpointCard: NonNullable<FrameUI['checkpointCard']> | null = null
+let goalUnlock: { letter: EndingLetter, isNew: boolean } | null = null
+let radioBeatOrigin = 0
 
 const keys: Record<string, boolean> = {}
 let steerId: number | null = null
@@ -109,8 +124,13 @@ function say(text: string, color: string, life = 1.6, sub?: string, big = false)
 
 // React to global radio station switches while driving (M key or widget or canvas tap).
 watch(() => radio.station.value, (next, prev) => {
+  radioBeatOrigin = performance.now() / 1000
   if (phase !== 'play' || state.status !== 'run' || next === prev) return
-  talk(next < radio.outrunOffset ? 'radio-space' : 'radio')
+  talk(radioCueForStation(next))
+})
+
+watch(() => radio.muted.value, (muted) => {
+  if (!muted) radioBeatOrigin = performance.now() / 1000
 })
 
 // ------------------------------------------------------------- the loop
@@ -167,8 +187,25 @@ function frame(nowMs: number) {
 
   for (const m of messages) m.t += dt
   messages = messages.filter(m => m.t < m.life)
+  if (checkpointCard) {
+    checkpointCard.t += dt
+    if (checkpointCard.t >= checkpointCard.life) checkpointCard = null
+  }
   shake = Math.max(0, shake - dt * 2.6)
   if (phase === 'play') stepBanter(banter, dt, state.status === 'countdown')
+
+  const radioActive = !radio.muted.value && radio.started.value && !paused.value
+  const beatStation = phase === 'radio'
+    ? (radioIndex >= 0 ? radioIndex + radio.outrunOffset : 0)
+    : radio.station.value
+  const beatDef = stationBeatDef(beatStation)
+  const pulse = beatPulse(now, radioBeatOrigin, beatStation, radioActive, reduced)
+
+  let ghost: FrameUI['ghost'] = null
+  if (phase === 'play' && state.status === 'run' && activeGhost?.ghost) {
+    const pose = sampleGhostPose(activeGhost.ghost, state.stageT, state.stageStartSeg)
+    if (pose) ghost = { z: pose.segPos * SEG_LEN, relX: pose.relX }
+  }
 
   const ui: FrameUI = {
     now,
@@ -188,6 +225,10 @@ function frame(nowMs: number) {
     paused: paused.value,
     touchSteer: touchMode && phase === 'play' ? { active: steerId !== null, value: steerValue } : undefined,
     lightning,
+    radioBeat: { pulse, accent: beatDef.accent, secondary: beatDef.secondary, active: radioActive },
+    ghost,
+    checkpointCard,
+    discoveredEndings,
   }
   const t0 = performance.now()
   renderer.draw(state, ui)
@@ -356,11 +397,32 @@ function handleEvents(events: OutrunEvent[]) {
         say(`${e.side < 0 ? '◀' : ''} ${stageDef(e.col, e.node).name} ${e.side > 0 ? '▶' : ''}`.trim(), CREAM, 1.8)
         talk(e.side < 0 ? 'fork-left' : 'fork-right')
         break
-      case 'checkpoint':
-        say('CHECKPOINT', GOLD, 2.6, `EXTENDED PLAY +${e.extend}S · STAGE ${e.col + 1}`)
+      case 'checkpoint': {
+        const evalRes = evaluateSplit(splitStore, e.routePrefix, e.splitTime, e.ghost)
+        splitStore = evalRes.nextStore
+        if (evalRes.isNewPb) {
+          try { localStorage.setItem(SPLITS_STORAGE_KEY, serializeSplitStore(splitStore)) } catch { /* private mode */ }
+        }
+        splitDeltas.push(evalRes.delta)
+        newPbSplits.push(evalRes.isNewPb)
+        const badge = formatSplitDelta(evalRes.delta, evalRes.isNewPb)
+        const nextStage = stageDef(e.col, e.node)
+        say('CHECKPOINT', GOLD, 2.8, `EXTENDED PLAY +${e.extend}S · ${badge.text}`)
+        checkpointCard = {
+          t: 0,
+          life: 3.4,
+          deltaText: badge.text,
+          deltaColor: badge.color,
+          isNewPb: evalRes.isNewPb,
+          stageName: nextStage.name,
+          col: e.col,
+          node: e.node,
+        }
+        activeGhost = lookupStageGhost(splitStore, state.route)
         audio?.play('checkpoint')
-        talk(`stage:${stageDef(e.col, e.node).biome}`)
+        talk(`stage:${nextStage.biome}`)
         break
+      }
       case 'warn':
         audio?.play('warn')
         if (!lowCued) {
@@ -375,13 +437,28 @@ function handleEvents(events: OutrunEvent[]) {
         ended = true
         endT = 0
         break
-      case 'goal':
-        say('GOAL!', GOLD, 4.5, `TIME BONUS ${e.timeBonus}`, true)
+      case 'goal': {
+        const evalRes = evaluateSplit(splitStore, e.routePrefix, e.splitTime, e.ghost)
+        splitStore = evalRes.nextStore
+        if (evalRes.isNewPb) {
+          try { localStorage.setItem(SPLITS_STORAGE_KEY, serializeSplitStore(splitStore)) } catch { /* private mode */ }
+        }
+        splitDeltas.push(evalRes.delta)
+        newPbSplits.push(evalRes.isNewPb)
+        const badge = formatSplitDelta(evalRes.delta, evalRes.isNewPb)
+        const unlocked = recordEnding(discoveredEndings, e.node)
+        discoveredEndings = unlocked.endings
+        goalUnlock = { letter: unlocked.letter, isNew: unlocked.isNew }
+        try { localStorage.setItem(ENDINGS_STORAGE_KEY, serializeEndings(discoveredEndings)) } catch { /* private mode */ }
+        checkpointCard = null
+        activeGhost = null
+        say('GOAL!', GOLD, 4.5, `${badge.text} · TIME BONUS ${e.timeBonus}`, true)
         audio?.play('goal')
-        talk('goal')
+        talk(goalCueForNode(e.node))
         ended = true
         endT = 0
         break
+      }
       case 'shift':
         break
       case 'offroad':
@@ -422,6 +499,12 @@ function beginRun() {
   ended = false
   endT = 0
   sinceGo = -1
+  splitDeltas = []
+  newPbSplits = []
+  checkpointCard = null
+  goalUnlock = null
+  activeGhost = lookupStageGhost(splitStore, [0])
+  radioBeatOrigin = performance.now() / 1000
   paused.value = false
   emit('paused', false)
   clearInput()
@@ -460,9 +543,15 @@ function finish(reason: OutrunResult['reason']) {
     score: totalScore(state),
     reason,
     route,
+    routeNodes: [...state.route],
     stage: state.col + 1,
     splits,
+    splitDeltas: [...splitDeltas],
+    newPbSplits: [...newPbSplits],
     node: state.node,
+    endingLetter: reason === 'goal' ? goalUnlock?.letter : undefined,
+    isNewEnding: reason === 'goal' ? goalUnlock?.isNew : false,
+    discoveredEndings: [...discoveredEndings],
     maxChain: state.maxChain,
     drifts: state.drifts,
     drafts: state.drafts,
@@ -657,7 +746,10 @@ onMounted(() => {
   try {
     const r = parseInt(localStorage.getItem('outrunRadio') ?? '0', 10)
     radioIndex = Number.isFinite(r) && r >= -1 && r < TRACK_NAMES.length ? r : 0
+    splitStore = parseSplitStore(localStorage.getItem(SPLITS_STORAGE_KEY))
+    discoveredEndings = parseEndings(localStorage.getItem(ENDINGS_STORAGE_KEY))
   } catch { /* private mode */ }
+  radioBeatOrigin = performance.now() / 1000
   if (canvas.value) {
     renderer = createRenderer(canvas.value, loadArt())
     resize()

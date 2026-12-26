@@ -7,7 +7,7 @@
  * kept. Until a picture has loaded, asking for it gives null and the renderer
  * draws without it: the road is there from the first frame.
  */
-import { remapRivalRgb, shadeRgb, type Shade } from './color'
+import { remapGhostPixel, remapRivalRgb, shadeRgb, type Shade } from './color'
 import type { RivalId } from './engine'
 
 export const ART = [
@@ -35,6 +35,8 @@ export interface Art {
   get(name: ArtName, key?: string, shade?: Shade): Picture | null
   /** A palette-remapped rival livery of a vehicle sprite, shaded for the current hour. */
   livery(name: ArtName, rival: RivalId, key?: string, shade?: Shade): Picture | null
+  /** A crisp checkerboard-translucent cyan silhouette for the Personal-Best Ghost Pace Car. */
+  ghost(name: ArtName): Picture | null
   /**
    * A backdrop band made to repeat: the picture and its mirror image side by
    * side, so the two ends always meet themselves.
@@ -143,6 +145,38 @@ export function loadArt(src: (name: ArtName) => string = name => `/outrun/${name
     return out
   }
 
+  function ghost(name: ArtName): Picture | null {
+    const p = plain.get(name)
+    if (!p) return null
+    const id = `ghost|${name}`
+    let out = made.get(id)
+    if (out) return out
+    const c = canvasOf(p.w, p.h)
+    const g = c.getContext('2d')!
+    g.drawImage(p.c, 0, 0)
+    const data = g.getImageData(0, 0, p.w, p.h)
+    const d = data.data
+    const alpha = new Uint8Array(p.w * p.h)
+    for (let i = 0; i < alpha.length; i++) alpha[i] = d[i * 4 + 3]!
+    const opaque = (x: number, y: number) => x >= 0 && y >= 0 && x < p.w && y < p.h && alpha[y * p.w + x]! > 0
+    for (let y = 0; y < p.h; y++) {
+      for (let x = 0; x < p.w; x++) {
+        const idx = (y * p.w + x) * 4
+        if (alpha[y * p.w + x] === 0) continue
+        const isEdge = !opaque(x - 1, y) || !opaque(x + 1, y) || !opaque(x, y - 1) || !opaque(x, y + 1)
+        const [rr, gg, bb, aa] = remapGhostPixel(x, y, d[idx]!, d[idx + 1]!, d[idx + 2]!, isEdge)
+        d[idx] = rr
+        d[idx + 1] = gg
+        d[idx + 2] = bb
+        d[idx + 3] = aa
+      }
+    }
+    g.putImageData(data, 0, 0)
+    out = { c, w: p.w, h: p.h }
+    made.set(id, out)
+    return out
+  }
+
   function band(name: ArtName, key = '', shade?: Shade): Picture | null {
     const id = `band|${name}|${key}`
     let b = made.get(id)
@@ -194,7 +228,7 @@ export function loadArt(src: (name: ArtName) => string = name => `/outrun/${name
   }
 
   return {
-    get, livery, band, flutter,
+    get, livery, ghost, band, flutter,
     get ready() { return loaded === ART.length },
     get loaded() { return loaded },
   }

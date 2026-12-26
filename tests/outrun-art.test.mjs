@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { LINES } from '../themes/outrun/banter.ts'
-import { remapRivalRgb, shadeRgb } from '../themes/outrun/color.ts'
+import { remapGhostPixel, remapRivalRgb, shadeRgb } from '../themes/outrun/color.ts'
 import { RIVALS } from '../themes/outrun/engine.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -73,5 +73,18 @@ describe('rival liveries', () => {
       paints.add(painted.join(','))
     }
     assert.equal(paints.size, Object.keys(RIVALS).length)
+  })
+})
+
+describe('ghost pace car silhouette', () => {
+  it('uses crisp solid cyan outlines and checkerboard binary alpha (never smooth blending)', () => {
+    // Edge pixel stays solid bright cyan.
+    assert.deepEqual(remapGhostPixel(0, 0, 120, 80, 60, true), [108, 240, 232, 255])
+    // Interior pixels alternate fully transparent / fully opaque cyan in checkerboard order.
+    const even = remapGhostPixel(2, 4, 200, 200, 200, false)
+    const odd = remapGhostPixel(3, 4, 200, 200, 200, false)
+    assert.equal(even[3], 0)
+    assert.equal(odd[3], 255)
+    assert.ok(odd[2] > odd[0], 'cyan tint has strong blue/green channel')
   })
 })
