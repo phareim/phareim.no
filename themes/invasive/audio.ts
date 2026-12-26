@@ -9,13 +9,15 @@
  */
 import { playNoise, playTone } from '~/composables/useSound'
 
-/** Five species scales (semitones from root): Moss, Vine, Coral, Mycel, Crown. */
+/** Species scales (semitones from root): Moss, Vine, Coral, Mycel, Crown, Nautilus, Overmind. */
 export const SPECIES_SCALES: readonly (readonly number[])[] = [
   [0, 3, 5, 7, 10], // MOSS: minor pentatonic
   [0, 2, 5, 7, 10], // VINE: suspended Dorian
   [0, 1, 5, 7, 10], // CORAL: Phrygian reef
   [0, 2, 3, 7, 8],  // MYCEL: Hirajoshi aurora
   [0, 3, 6, 7, 10], // CROWN: ominous blues-corona
+  [0, 2, 6, 7, 9],  // NAUTILUS: abyssal Lydian-shell
+  [0, 2, 4, 6, 10], // OVERMIND: electric neural whole-tone
 ]
 
 /** The note for step `n` of a run: up the species' scale, three octaves, then round again. */
@@ -149,6 +151,57 @@ export const voice = {
   aortaHeal() {
     playTone({ freq: 92, glideTo: 138, dur: 0.24, type: 'sine', vol: 0.18 })
     playTone({ freq: 184, glideTo: 220, dur: 0.18, type: 'triangle', vol: 0.09, delay: 0.05 })
+  },
+  /** Armored Nautilus coiled carapace shifting its open valve slot. */
+  nautilusValve() {
+    playNoise({ dur: 0.06, vol: 0.14, highpass: 900, cutoff: 2600 })
+    playTone({ freq: 310, glideTo: 210, dur: 0.09, type: 'triangle', vol: 0.13 })
+    playTone({ freq: 620, glideTo: 480, dur: 0.07, type: 'sine', vol: 0.08, delay: 0.03 })
+  },
+  /** Dramatic shell shatter when amputating Nautilus ribs cracks the inner core open. */
+  shellCrack(open: boolean) {
+    if (open) {
+      playNoise({ dur: 0.35, vol: 0.34, highpass: 1200 })
+      playTone({ freq: 880, glideTo: 220, dur: 0.3, type: 'sawtooth', vol: 0.22 })
+      playTone({ note: 72, dur: 0.16, type: 'triangle', vol: 0.16, delay: 0.08 })
+      playTone({ note: 79, dur: 0.22, type: 'sine', vol: 0.16, delay: 0.16 })
+    } else {
+      playNoise({ dur: 0.18, vol: 0.22, cutoff: 1400 })
+      playTone({ freq: 160, glideTo: 320, dur: 0.24, type: 'square', vol: 0.14 })
+    }
+  },
+  /** Synapse Overmind telegraph charge hum before synchronized column lightning. */
+  overmindCharge() {
+    playTone({ freq: 340, glideTo: 1020, dur: 0.28, type: 'sawtooth', vol: 0.14 })
+    playTone({ freq: 680, glideTo: 1560, dur: 0.22, type: 'sine', vol: 0.1, delay: 0.05 })
+  },
+  /** Synchronized column lightning relay volley from the Synapse Overmind. */
+  overmindPulse() {
+    playNoise({ dur: 0.14, vol: 0.26, highpass: 2600 })
+    playTone({ freq: 2200, glideTo: 440, dur: 0.15, type: 'sawtooth', vol: 0.16 })
+    playTone({ freq: 1320, glideTo: 310, dur: 0.18, type: 'square', vol: 0.12, delay: 0.025 })
+  },
+  /** Massive neural feedback shock surging back into the Overmind heart! */
+  feedbackShock(amplified: boolean) {
+    playNoise({ dur: amplified ? 0.28 : 0.1, vol: amplified ? 0.34 : 0.16, highpass: 2200 })
+    playTone({ freq: amplified ? 420 : 880, glideTo: amplified ? 2400 : 1400, dur: amplified ? 0.16 : 0.08, type: 'sawtooth', vol: amplified ? 0.2 : 0.11 })
+    if (amplified) {
+      playTone({ freq: 190, glideTo: 46, dur: 0.36, type: 'sawtooth', vol: 0.28, delay: 0.09 })
+      playTone({ note: 81, dur: 0.18, type: 'triangle', vol: 0.15, delay: 0.11 })
+    }
+  },
+  /** Crisp celebratory chime for earning a Surgical Precision Medal or Daily Par Cut. */
+  medal() {
+    playTone({ note: 74, dur: 0.075, type: 'triangle', vol: 0.15 })
+    playTone({ note: 78, dur: 0.075, type: 'triangle', vol: 0.15, delay: 0.055 })
+    playTone({ note: 81, dur: 0.16, type: 'sine', vol: 0.18, delay: 0.11 })
+  },
+  /** Triumph arpeggio when dissecting the Daily Specimen. */
+  dailyClear() {
+    const notes = [69, 73, 76, 81, 85]
+    for (let i = 0; i < notes.length; i++) {
+      playTone({ note: notes[i]!, dur: 0.18, type: 'triangle', vol: 0.18, delay: i * 0.075 })
+    }
   },
   /** Sparkling milestone flourish when hitting combo ×3, ×5, ×8. */
   comboUp(combo: number) {

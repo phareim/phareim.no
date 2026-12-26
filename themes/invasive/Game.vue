@@ -18,17 +18,17 @@
  */
 import EscHold from '../base/EscHold.vue'
 import { createPixelStage, type PixelStage } from '../base/pixel/stage'
-import { bigTextWidth, drawBigText, drawText, mix, textWidth } from '../base/pixel/sprites'
+import { bigTextWidth, drawBigText, drawText, mix, textWidth, wrapText } from '../base/pixel/sprites'
 import { safeBottom } from '../base/safeBottom'
 import { parkRadio, unparkRadio, useSound } from '~/composables/useSound'
 import {
-  ARTERY, CHITIN, COMBO_WINDOW, FLESH, HEART, LANCE_TIME, POD, REGEN, ROOT, STEM, SYNAPSE, TIP, WINDOWS,
-  autopilot, chargeNeeded, createGame, danger, descent, inspectCut, lowestIn, mulberry32, quitRun, setField, startDemo, startRun, stepGame,
-  type Game, type Input,
+  ARTERY, CHITIN, COMBO_WINDOW, FLESH, HEART, LANCE_TIME, NAUTILUS_EXPOSED_TIME, POD, REGEN, ROOT, STEM, SYNAPSE, TIP, WINDOWS,
+  autopilot, chargeNeeded, createGame, dailySpecimenFor, danger, descent, inspectCut, lowestIn, mulberry32, osloDateKey, quitRun, setField, startDaily, startDemo, startRun, stepGame,
+  type BossKind, type Game, type GameMode, type Input, type MedalId,
 } from './engine'
 import {
   CELL, CRIMSON, CYAN, GOLD, HOUSE_H, INK, LIME, PART, WHITE, WINDOW_X, WINDOW_Y,
-  cannonSprite, cellSprite, hasChimney, heartSprite, lookFor, paintBackdrop, paintHouse, paintPillar, paintStreetLamp, podSprite,
+  cannonSprite, cellSprite, hasChimney, heartSprite, lookFor, lookKeyFor, paintBackdrop, paintHouse, paintPillar, paintStreetLamp, podSprite,
   type Look,
 } from './pixel'
 import { voice } from './audio'
@@ -38,20 +38,42 @@ interface RunStats {
   maxCombo: number
   heartsKilled: number
   totalSevered: number
+  medals: Record<MedalId, number>
+  dailyCleared: boolean
+  dailyParMet: boolean
+  dailyParCut: number
+  dailyLatinName: string
+  dailyTrait: string
+}
+
+const props = withDefaults(defineProps<{
+  mode?: GameMode
+  dailyDateKey?: string
+}>(), {
+  mode: 'invasion',
+  dailyDateKey: '',
+})
+
+interface DailyInfo {
+  dateKey: string
+  latinName: string
+  trait: string
+  parCut: number
 }
 
 const emit = defineEmits<{
   score: [n: number]
-  layer: [n: number, name: string, ecology: string, boss: boolean]
+  layer: [n: number, name: string, ecology: string, boss: boolean, bossKind: BossKind, bossTitle: string]
   combo: [count: number, ratio: number]
   stats: [s: RunStats]
+  dailyInfo: [info: DailyInfo]
   hint: [text: string]
   paused: [v: boolean]
-  started: []
-  restart: []
-  /** The run has ended (the moment the last window goes out). */
+  started: [mode: GameMode]
+  restart: [mode: GameMode]
+  /** The run has ended (the moment the last window goes out or specimen is dissected). */
   over: []
-  /** A moment later, once the town has gone dark: show the game-over text. */
+  /** A moment later, once the town has gone dark (or specimen cleared): show debrief text. */
   death: []
 }>()
 
@@ -62,7 +84,7 @@ const paused = ref(false)
 let stage: PixelStage | null = null
 let game: Game | null = null
 let backdrop: HTMLCanvasElement | null = null
-let backdropLayer = -1
+let backdropKey = ''
 let raf = 0
 let running = false
 let lastT = 0
@@ -80,6 +102,7 @@ interface Arc { x0: number; y0: number; x1: number; y1: number; mx: number; my: 
 interface Popup { x: number; y: number; text: string; life: number; color: string }
 interface Flash { x: number; y: number; r: number; life: number; color: string }
 interface Banner { text: string; sub: string; life: number; color: string }
+interface MedalToast { label: string; sub: string; life: number; color: string }
 
 let sparks: Spark[] = []
 let chunks: Chunk[] = []
@@ -88,6 +111,7 @@ let arcs: Arc[] = []
 let popups: Popup[] = []
 let flashes: Flash[] = []
 let banner: Banner | null = null
+let medalToasts: MedalToast[] = []
 let shake = 0
 let hitstop = 0
 let whiteFlash = 0
@@ -126,6 +150,21 @@ function escActive(): boolean {
   return playing()
 }
 
+function activeLook(g: Game): Look {
+  return lookFor(g.layer, g.species.bossKind, g.mode === 'daily' ? g.daily?.lookIndex : undefined)
+}
+
+function activeLookKey(g: Game): string {
+  return lookKeyFor(g.layer, g.species.bossKind, g.mode === 'daily' ? g.daily?.lookIndex : undefined)
+}
+
+function activeScaleIdx(g: Game): number {
+  if (g.species.bossKind === 'nautilus') return 5
+  if (g.species.bossKind === 'overmind') return 6
+  if (g.mode === 'daily' && g.daily) return g.daily.lookIndex
+  return (g.layer - 1) % 5
+}
+
 function emitStats() {
   if (!game) return
   emit('stats', {
@@ -133,20 +172,41 @@ function emitStats() {
     maxCombo: game.maxCombo,
     heartsKilled: game.heartsKilled,
     totalSevered: game.totalSevered,
+    medals: { ...game.medals },
+    dailyCleared: game.dailyCleared,
+    dailyParMet: game.dailyParMet,
+    dailyParCut: game.daily?.parCut ?? 0,
+    dailyLatinName: game.daily?.latinName ?? '',
+    dailyTrait: game.daily?.trait ?? '',
   })
 }
 
 function syncBackdrop(force = false) {
   if (!stage || !game) return
-  const speciesSlot = (game.layer - 1) % 5
-  if (!force && backdrop && backdropLayer === speciesSlot) return
-  backdropLayer = speciesSlot
-  backdrop = paintBackdrop(stage.vw, stage.vh, lay.groundY, game.layer)
+  const key = activeLookKey(game)
+  if (!force && backdrop && backdropKey === key) return
+  backdropKey = key
+  backdrop = paintBackdrop(
+    stage.vw, stage.vh, lay.groundY, game.layer, game.species.bossKind,
+    game.mode === 'daily' ? game.daily?.lookIndex : undefined,
+  )
 }
 
-function startGame() {
+function startGame(overrideMode?: GameMode) {
   if (!game) return
-  startRun(game)
+  const runMode: GameMode = overrideMode ?? props.mode
+  if (runMode === 'daily') {
+    const liveKey = osloDateKey()
+    const spec = startDaily(game, liveKey)
+    emit('dailyInfo', {
+      dateKey: spec.dateKey,
+      latinName: spec.latinName,
+      trait: spec.trait,
+      parCut: spec.parCut,
+    })
+  } else {
+    startRun(game)
+  }
   game.events.length = 0
   sparks = []
   chunks = []
@@ -155,6 +215,7 @@ function startGame() {
   popups = []
   flashes = []
   banner = null
+  medalToasts = []
   shake = 0
   hitstop = 0
   whiteFlash = 0
@@ -173,12 +234,17 @@ function startGame() {
   sound.unlock()
   parkRadio()
   voice.start()
-  emit('restart')
-  emit('started')
-  emit('layer', 1, game.species.name, game.species.ecology, game.species.boss)
+  emit('restart', runMode)
+  emit('started', runMode)
+  emit('layer', game.layer, game.species.name, game.species.ecology, game.species.boss, game.species.bossKind, game.species.bossTitle ?? game.species.name)
   emit('combo', 0, 0)
+  emitStats()
   report()
-  hint('cut', 'CUT A TENDRIL · ALL THAT HANGS BELOW IT DIES', 9)
+  if (runMode === 'daily' && game.daily) {
+    hint('daily', `${game.daily.latinName} · TARGET PAR CUT ${game.daily.parCut}+`, 8)
+  } else {
+    hint('cut', 'CUT A TENDRIL · ALL THAT HANGS BELOW IT DIES', 9)
+  }
 }
 
 function togglePause() {
@@ -303,6 +369,11 @@ function addPopup(x: number, y: number, text: string, color: string, life = 1.15
   popups.push({ x, y, text, life, color })
 }
 
+function addMedalToast(label: string, sub: string, color = GOLD) {
+  if (medalToasts.length >= 3) medalToasts.shift()
+  medalToasts.push({ label, sub, life: 2.2, color })
+}
+
 /** Cell → the centre of it in logical px. */
 function cx(x: number): number { return lay.x0 + x * CELL + CELL / 2 }
 function cy(y: number): number { return lay.y0 + y * CELL + CELL / 2 }
@@ -318,9 +389,9 @@ function organColor(kind: number, look: Look, severed: boolean): string {
 
 function consume(g: Game) {
   const demo = g.demo
-  const look = lookFor(g.layer)
-  const speciesIdx = (g.layer - 1) % 5
-  const root = 57 + speciesIdx * 2
+  const look = activeLook(g)
+  const speciesIdx = activeScaleIdx(g)
+  const root = 57 + (speciesIdx % 5) * 2
   const twinHearts = g.hearts.filter(h => h.alive).length >= 2
 
   for (const e of g.events) {
@@ -352,7 +423,11 @@ function consume(g: Game) {
         if (e.kind === CHITIN) {
           burst(px, py, look.chitinHi, 4, 42)
           if (!demo) voice.chitinHit(e.hpLeft)
-          hint('chitin', 'CHITIN ARMOR · CUT ABOVE IT TO SHATTER IT FREE', 7)
+          if (g.species.bossKind === 'nautilus' && g.lance > 0 && g.nautilusExposed <= 0) {
+            hint('nautilus', 'AIM THE OPEN VALVE · OR SEVER OUTER RIBS TO EXPOSE CORE', 7)
+          } else {
+            hint('chitin', 'CHITIN ARMOR · CUT ABOVE IT TO SHATTER IT FREE', 7)
+          }
         } else {
           burst(px, py, WHITE, 2, 30)
           if (!demo) voice.clank()
@@ -370,7 +445,6 @@ function consume(g: Game) {
         }
         if (e.n >= 65) addPopup(px, py - 9, 'EXTIRPATION!', GOLD, 1.5)
         else if (e.n >= 35) addPopup(px, py - 9, 'AMPUTATION!', GOLD, 1.35)
-        else if (e.n >= 15) addPopup(px, py - 9, 'CLEAN CUT!', CYAN, 1.2)
         else if (e.rootsCut > 0) addPopup(px, py - 9, 'ROOT CUT!', LIME, 1.2)
         if (e.n >= 25 && !reducedMotion) {
           shake = Math.max(shake, Math.min(1, e.n / 80))
@@ -450,6 +524,133 @@ function consume(g: Game) {
         if (!demo) voice.aortaHeal()
         break
       }
+      case 'nautilusValve': {
+        const px = cx(e.x)
+        const py = cy(e.y)
+        burst(px, py, CYAN, 4, 34)
+        flash(px, py, 12, CYAN, 0.16)
+        if (!demo) voice.nautilusValve()
+        break
+      }
+      case 'bossPhase': {
+        const px = cx(e.x)
+        const py = cy(e.y)
+        if (e.boss === 'nautilus' && e.action === 'expose') {
+          burst(px, py + 6, GOLD, 26, 85)
+          burst(px, py + 6, WHITE, 16, 70)
+          addRing(px, py, 42, GOLD, 0.5)
+          addRing(px, py, 28, CYAN, 0.4)
+          flash(px, py, 56, GOLD, 0.45)
+          whiteFlash = reducedMotion ? 0.2 : 0.5
+          if (!reducedMotion) {
+            shake = Math.max(shake, 0.7)
+            hitstop = Math.max(hitstop, 0.045)
+          }
+          if (!demo) {
+            voice.shellCrack(true)
+            banner = { text: 'SHELL CRACKED!', sub: 'NAUTILUS CORE EXPOSED', life: 2.0, color: GOLD }
+          }
+        } else if (e.boss === 'nautilus' && e.action === 'close') {
+          addRing(px, py, 24, look.chitinHi, 0.35)
+          if (!demo) {
+            voice.shellCrack(false)
+            addPopup(px, py + 12, 'CARAPACE SEALED', look.chitinHi, 1.3)
+          }
+        } else if (e.action === 'surge') {
+          burst(px, py, e.boss === 'overmind' ? CYAN : GOLD, 28, 90)
+          addRing(px, py, 44, e.boss === 'overmind' ? CYAN : CRIMSON, 0.55)
+          flash(px, py, 60, e.boss === 'overmind' ? CYAN : GOLD, 0.5)
+          whiteFlash = reducedMotion ? 0.2 : 0.55
+          if (!reducedMotion) {
+            shake = Math.max(shake, 0.8)
+            hitstop = Math.max(hitstop, 0.055)
+          }
+          if (!demo) {
+            voice.mutate(true)
+            banner = e.boss === 'overmind'
+              ? { text: 'NEURAL SURGE!', sub: 'AMPUTATE NEW RELAYS', life: 2.1, color: CYAN }
+              : { text: 'SHELL SURGE!', sub: 'CARAPACE RE-ARMORED', life: 2.1, color: GOLD }
+          }
+        }
+        break
+      }
+      case 'overmindCharge': {
+        for (const n of e.nodes) {
+          addRing(cx(n.x), cy(n.y), 14, CYAN, 0.3)
+          flash(cx(n.x), cy(n.y), 16, CYAN, 0.22)
+        }
+        if (!demo) {
+          voice.overmindCharge()
+          hint('overmind', 'AMPUTATE RELAY GANGLIA TO SHOCK THE OVERMIND HEART', 8)
+        }
+        break
+      }
+      case 'overmindPulse': {
+        stormFlash = reducedMotion ? 0.15 : 0.65
+        for (let idx = 0; idx < e.nodes.length; idx++) {
+          const a = e.nodes[idx]!
+          burst(cx(a.x), cy(a.y), CYAN, 7, 56)
+          if (idx + 1 < e.nodes.length) {
+            const b = e.nodes[idx + 1]!
+            addArc(cx(a.x), cy(a.y), cx(b.x), cy(b.y), WHITE)
+            addArc(cx(a.x), cy(a.y), cx(b.x), cy(b.y), CYAN)
+          }
+        }
+        if (!demo) voice.overmindPulse()
+        break
+      }
+      case 'feedbackShock': {
+        const fx = cx(e.fromX)
+        const fy = cy(e.fromY)
+        const tx = cx(e.toX)
+        const ty = cy(e.toY)
+        const strands = e.amplified ? 3 : 1
+        for (let s = 0; s < strands; s++) {
+          addArc(fx, fy, tx, ty, s === 0 ? WHITE : CYAN)
+        }
+        burst(tx, ty, CYAN, e.amplified ? 22 : 8, e.amplified ? 85 : 48)
+        addRing(tx, ty, e.amplified ? 38 : 16, CYAN, 0.42)
+        flash(tx, ty, e.amplified ? 48 : 20, WHITE, 0.35)
+        if (e.amplified && !reducedMotion) {
+          shake = Math.max(shake, 0.72)
+          hitstop = Math.max(hitstop, 0.048)
+        }
+        if (!demo) {
+          voice.feedbackShock(e.amplified)
+          addPopup(tx, ty + 10, e.amplified ? `FEEDBACK -${e.damage}!` : `SHOCK -${e.damage}`, e.amplified ? GOLD : CYAN, 1.35)
+        }
+        break
+      }
+      case 'medal': {
+        if (!demo) {
+          voice.medal()
+          const col = e.id === 'no_miss_layer' || e.id === 'heartstrike' ? GOLD : CYAN
+          addMedalToast(e.label, `+${e.bonus} MEDAL`, col)
+          emitStats()
+        }
+        break
+      }
+      case 'dailyPar': {
+        if (!demo) {
+          voice.medal()
+          addMedalToast('PAR CUT MET!', `${e.cut} CELLS · +500`, GOLD)
+          emitStats()
+        }
+        break
+      }
+      case 'dailyClear': {
+        if (!demo) {
+          voice.dailyClear()
+          banner = {
+            text: 'DISSECTED!',
+            sub: e.parMet ? 'PAR SURGEON BONUS MET' : `BEST CUT ${e.bestCut}`,
+            life: 2.0,
+            color: GOLD,
+          }
+          emitStats()
+        }
+        break
+      }
       case 'combo':
         if (!demo) {
           voice.comboUp(e.combo)
@@ -464,9 +665,11 @@ function consume(g: Game) {
         break
       case 'beat':
         beatAge = 0
-        if (look.feature === 'storm' && (e.n % 5 === 0) && !reducedMotion) stormFlash = 0.55
+        if ((look.feature === 'storm' || look.feature === 'neural') && (e.n % 5 === 0) && !reducedMotion) stormFlash = 0.55
         if (!demo) voice.beat(danger(g), twinHearts, g.arteryCalm > 0)
-        if (g.layer === 1 && g.charge >= chargeNeeded(g) * 0.6) hint('heart', 'ALMOST CHARGED · GET UNDER THE HEART', 7)
+        if (g.layer === 1 && g.mode === 'invasion' && g.charge >= chargeNeeded(g) * 0.6) {
+          hint('heart', 'ALMOST CHARGED · GET UNDER THE HEART', 7)
+        }
         break
       case 'heartHit':
         burst(cx(e.x), cy(e.y) + 5, WHITE, 3, 65)
@@ -535,15 +738,15 @@ function consume(g: Game) {
         syncBackdrop(true)
         if (!demo) {
           voice.layer(g.species.boss)
-          emit('layer', e.n, g.species.name, g.species.ecology, g.species.boss)
+          emit('layer', e.n, g.species.name, g.species.ecology, g.species.boss, g.species.bossKind, g.species.bossTitle ?? g.species.name)
         }
         break
       case 'over':
         overAt = performance.now()
-        redPulse = 1
+        if (!g.dailyCleared) redPulse = 1
         emitStats()
         if (!demo) {
-          voice.over()
+          if (!g.dailyCleared) voice.over()
           unparkRadio()
           emit('over')
         }
@@ -585,7 +788,8 @@ function update(dt: number) {
     if (humAcc > 0.11) { humAcc = 0; voice.lanceHum(g.lanceExt > 0) }
   }
   if (!g.demo && hintUntil && g.time > hintUntil) { hintUntil = 0; emit('hint', '') }
-  if (g.over && !deathEmitted && performance.now() - overAt > 1900) {
+  const deathWait = g.dailyCleared ? 950 : 1900
+  if (g.over && !deathEmitted && performance.now() - overAt > deathWait) {
     deathEmitted = true
     emitStats()
     emit('death')
@@ -600,6 +804,12 @@ function update(dt: number) {
     banner.life -= dt
     if (banner.life <= 0) banner = null
   }
+  let mtW = 0
+  for (const mt of medalToasts) {
+    mt.life -= dt
+    if (mt.life > 0) medalToasts[mtW++] = mt
+  }
+  medalToasts.length = mtW
   let w = 0
   for (const s of sparks) {
     s.life -= dt
@@ -701,6 +911,34 @@ function drawEcologySky(g: CanvasRenderingContext2D, st: PixelStage, gm: Game, l
     // Pulsing solar corona shimmer over the eclipsed sun.
     const pulse = 0.5 + 0.5 * Math.sin(t * 2.4)
     st.light(Math.round(st.vw * 0.5), Math.max(18, lay.groundY - 22), 36 + pulse * 10, '#ff8a3d', 0.45 + pulse * 0.2)
+  } else if (look.feature === 'abyss') {
+    // Rising pearl-cyan deep-sea bubbles and ammonite halo shimmer.
+    const pulse = 0.5 + 0.5 * Math.sin(t * 1.8)
+    st.light(Math.round(st.vw * 0.5), Math.max(20, lay.groundY - 24), 34 + pulse * 8, '#48b8d0', 0.38 + pulse * 0.16)
+    g.fillStyle = '#ffe49e'
+    for (let i = 0; i < 12; i++) {
+      const bx = Math.floor(((i * 43 + Math.sin(t * 0.9 + i * 1.7) * 6) % st.vw + st.vw) % st.vw)
+      const by = Math.floor(lay.groundY - ((t * (5 + (i % 3) * 2) + i * 21) % Math.max(24, lay.groundY - 12)))
+      g.globalAlpha = 0.45
+      g.fillRect(bx, by, 1, 1)
+    }
+    g.globalAlpha = 1
+  } else if (look.feature === 'neural') {
+    // High-voltage synaptic flashes across the far neural sky.
+    if (stormFlash > 0.02) {
+      g.globalAlpha = stormFlash * 0.26
+      g.fillStyle = CYAN
+      g.fillRect(0, Math.max(0, horizon - 28), st.vw, 28)
+      g.globalAlpha = 1
+    }
+    for (let i = 0; i < 10; i++) {
+      const nx = Math.floor(((i * 57 + t * 8) % st.vw + st.vw) % st.vw)
+      const ny = Math.floor(lay.y0 + gm.body * CELL + ((i * 19 + Math.sin(t * 2 + i) * 6) % Math.max(16, lay.roofY - lay.y0 - gm.body * CELL)))
+      g.globalAlpha = 0.4
+      g.fillStyle = i % 2 === 0 ? CYAN : '#ff2fa0'
+      g.fillRect(nx, ny, 2, 1)
+    }
+    g.globalAlpha = 1
   }
 }
 
@@ -792,11 +1030,17 @@ function drawMass(g: CanvasRenderingContext2D, st: PixelStage, gm: Game, look: L
     const thump = gm.phase === 'play' && beatAge < 0.11
     const hurt = h.hp < h.maxHp * 0.34 ? 2 : h.hp < h.maxHp * 0.67 ? 1 : 0
     const struck = gm.lance > 0 && gm.beamTop >= 0 && Math.abs(Math.floor(gm.cannon.x) - h.x) <= 1 && (frameN & 1) === 0
-    const img = heartSprite(look, hurt, thump, struck, h.mutated)
+    const img = heartSprite(look, hurt, thump, struck, h.mutated, gm.species.bossKind)
     if (thump) g.drawImage(img, hx - 1, hy - 1, 14, 14)
     else g.drawImage(img, hx, hy)
     st.emit(hx, hy, 12, 12)
-    const auraColor = gm.arteryCalm > 0 ? CYAN : h.mutated ? CRIMSON : look.glow
+    const auraColor = gm.arteryCalm > 0
+      ? CYAN
+      : gm.species.bossKind === 'nautilus' && gm.nautilusExposed > 0
+        ? GOLD
+        : h.mutated
+          ? CRIMSON
+          : look.glow
     st.light(hx + 6, hy + 6, thump ? 48 : 36, auraColor, thump ? 1 : 0.75)
     // Crisp pixel vitality bar right above a damaged (or boss) heart.
     if (gm.phase === 'play' && (h.hp < h.maxHp || gm.species.boss)) {
@@ -806,12 +1050,35 @@ function drawMass(g: CanvasRenderingContext2D, st: PixelStage, gm: Game, look: L
       const fill = Math.max(1, Math.round((h.hp / h.maxHp) * 10))
       g.fillStyle = h.mutated ? CRIMSON : hurt === 2 ? CRIMSON : GOLD
       g.fillRect(hx + 1, by, fill, 1)
-      // Mark the mitosis split threshold on an unsplit boss heart.
+      // Mark the Phase-2 50% threshold on any unsplit apex boss heart.
       if (gm.species.boss && !gm.bossSplit) {
         g.fillStyle = WHITE
         g.fillRect(hx + 6, by, 1, 1)
       }
       st.emit(hx, by, 12, 2)
+    }
+    // ARMORED NAUTILUS: rotating valve slot beacon or core-exposed countdown bar!
+    if (gm.phase === 'play' && gm.species.bossKind === 'nautilus') {
+      const valveY = Math.min(gm.body - 1, h.y + 2)
+      const vyPx = lay.y0 + valveY * CELL - off
+      if (gm.nautilusExposed > 0) {
+        const expW = Math.max(1, Math.round((gm.nautilusExposed / NAUTILUS_EXPOSED_TIME) * 12))
+        g.fillStyle = INK
+        g.fillRect(hx, vyPx + 1, 12, 2)
+        g.fillStyle = (frameN & 2) ? WHITE : GOLD
+        g.fillRect(hx, vyPx + 1, expW, 1)
+        st.emit(hx, vyPx + 1, 12, 2)
+      } else {
+        const vxPx = lay.x0 + (h.x + gm.nautilusValve) * CELL
+        const pulse = ((frameN >> 2) & 1) ? WHITE : GOLD
+        g.fillStyle = pulse
+        g.fillRect(vxPx + 1, vyPx, 2, 1)
+        g.fillRect(vxPx, vyPx + 1, 4, 1)
+        g.fillStyle = CYAN
+        g.fillRect(vxPx + 1, vyPx + 2, 2, 2)
+        st.emit(vxPx, vyPx, 4, 4)
+        st.light(vxPx + 2, vyPx + 2, 14, GOLD, 0.8)
+      }
     }
   }
 }
@@ -958,6 +1225,43 @@ function drawGlowing(g: CanvasRenderingContext2D, st: PixelStage, gm: Game, look
   // Surgical sightline.
   drawSightline(g, gm)
 
+  // SYNAPSE OVERMIND neural web filaments & synchronized column lightning telegraph!
+  if (gm.phase === 'play' && gm.species.bossKind === 'overmind') {
+    const oh = gm.hearts.find(h => h.alive)
+    if (oh) {
+      const hx = cx(oh.x)
+      const hy = cy(oh.y)
+      const pulseOn = gm.overmindCharged
+      // Draw faint neural filaments from Overmind heart to live Relay Ganglia.
+      for (let i = 0; i < gm.kind.length; i++) {
+        if (gm.kind[i] !== SYNAPSE || gm.dieAt[i] || gm.dist[i] === -1) continue
+        const nx = cx(i % gm.cols)
+        const ny = cy((i - (i % gm.cols)) / gm.cols)
+        g.globalAlpha = pulseOn ? 0.65 : 0.22
+        g.fillStyle = pulseOn && (frameN & 2) ? WHITE : CYAN
+        const steps = 8
+        for (let s = 1; s < steps; s++) {
+          const t = s / steps
+          const jx = pulseOn ? (((frameN + s * 3) & 1) ? 1 : -1) : 0
+          g.fillRect(Math.round(hx + (nx - hx) * t + jx), Math.round(hy + (ny - hy) * t), 1, 1)
+        }
+      }
+      g.globalAlpha = 1
+      // Flashing telegraph warning columns right before synchronized lightning relay discharge!
+      if (pulseOn && gm.overmindPulseCols.length) {
+        for (const col of gm.overmindPulseCols) {
+          const px = lay.x0 + col * CELL + 1
+          g.globalAlpha = ((frameN >> 1) & 1) ? 0.72 : 0.28
+          g.fillStyle = ((frameN >> 1) & 1) ? WHITE : CYAN
+          for (let py = lay.y0 + gm.body * CELL; py < lay.groundY - 6; py += 4) {
+            g.fillRect(px, py, 2, 2)
+          }
+        }
+        g.globalAlpha = 1
+      }
+    }
+  }
+
   // Bolts (bright cyan core with faint pixel tail).
   for (const b of gm.bolts) {
     const bx = lay.x0 + b.col * CELL + 1
@@ -1024,16 +1328,25 @@ function drawGlowing(g: CanvasRenderingContext2D, st: PixelStage, gm: Game, look
   }
   g.globalAlpha = 1
 
-  // Spores: red living drops with swaying tail.
+  // Spores: red living drops (or crackling electric cyan Overmind relay bolts).
   for (const s of gm.spores) {
     const x = Math.round(lay.x0 + s.x * CELL)
     const y = Math.round(lay.y0 + s.y * CELL)
-    g.fillStyle = CRIMSON
-    g.fillRect(x - 1, y - 1, 2, 3)
-    g.fillStyle = WHITE
-    g.fillRect(x - 1, y + 1, 2, 1)
-    g.fillStyle = '#9e1638'
-    g.fillRect(x - 1 + ((frameN >> 2) & 1), y - 3, 1, 2)
+    if (s.electric) {
+      g.fillStyle = CYAN
+      g.fillRect(x - 1, y - 2, 2, 5)
+      g.fillStyle = WHITE
+      g.fillRect(x - 1 + ((frameN >> 1) & 1), y - 1, 1, 3)
+      g.fillStyle = GOLD
+      g.fillRect(x - 1, y + 2, 2, 1)
+    } else {
+      g.fillStyle = CRIMSON
+      g.fillRect(x - 1, y - 1, 2, 3)
+      g.fillStyle = WHITE
+      g.fillRect(x - 1, y + 1, 2, 1)
+      g.fillStyle = '#9e1638'
+      g.fillRect(x - 1 + ((frameN >> 2) & 1), y - 3, 1, 2)
+    }
   }
 
   // Motes: gold (and bright cyan-gold rich arterial) seeds twinkling on the way down.
@@ -1071,7 +1384,26 @@ function drawGlowing(g: CanvasRenderingContext2D, st: PixelStage, gm: Game, look
   void look
 }
 
+/** Picks the largest pixel-block scale `<= maxN` that fits inside `st.vw - 8` without clipping. */
+function fitBigScale(st: PixelStage, text: string, maxN: number): number {
+  let n = maxN
+  while (n > 1 && bigTextWidth(text, n) > st.vw - 8) n--
+  return n
+}
+
+/** Draws centered subtitle line(s), wrapping cleanly on narrow phone stages (vw ~ 120 px). */
+function drawCenteredLines(h: CanvasRenderingContext2D, st: PixelStage, text: string, y: number, color: string): number {
+  const lines = wrapText(text, Math.max(40, st.vw - 8))
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    const w = textWidth(line)
+    drawText(h, line, Math.max(1, Math.round((st.vw - w) / 2)), y + i * 9, color, INK)
+  }
+  return y + lines.length * 9
+}
+
 function drawHud(h: CanvasRenderingContext2D, st: PixelStage, gm: Game, look: Look) {
+  if (paused.value) return
   for (const p of popups) {
     const w = textWidth(p.text)
     const x = Math.max(1, Math.min(st.vw - w - 1, Math.round(p.x - w / 2)))
@@ -1080,26 +1412,49 @@ function drawHud(h: CanvasRenderingContext2D, st: PixelStage, gm: Game, look: Lo
   }
   h.globalAlpha = 1
   if (gm.demo) return
+  // Live Surgical Precision Medal callouts (stacked cleanly in upper-mid sky).
+  if (medalToasts.length) {
+    let curY = Math.max(22, lay.y0 + gm.body * CELL + 4)
+    for (let idx = 0; idx < medalToasts.length; idx++) {
+      const mt = medalToasts[idx]!
+      h.globalAlpha = Math.min(1, mt.life * 2)
+      curY = drawCenteredLines(h, st, mt.label, curY, mt.color)
+      curY = drawCenteredLines(h, st, mt.sub, curY - 1, WHITE) + 2
+    }
+    h.globalAlpha = 1
+  }
   const mid = Math.round(lay.y0 + (gm.rows * CELL) * 0.54)
+  const baseN = st.vw > 200 ? 3 : 2
   if (banner) {
-    const n = st.vw > 200 ? 3 : 2
+    const n = fitBigScale(st, banner.text, baseN)
     h.globalAlpha = Math.min(1, banner.life * 2)
-    drawBigText(h, banner.text, Math.round((st.vw - bigTextWidth(banner.text, n)) / 2), mid - 4 * n, n, banner.color, INK)
-    drawText(h, banner.sub, Math.round((st.vw - textWidth(banner.sub)) / 2), mid + 5 * n, WHITE, INK)
+    drawBigText(h, banner.text, Math.max(1, Math.round((st.vw - bigTextWidth(banner.text, n)) / 2)), mid - 4 * n, n, banner.color, INK)
+    drawCenteredLines(h, st, banner.sub, mid + 5 * n, WHITE)
     h.globalAlpha = 1
   } else if (gm.phase === 'descend' && gm.phaseT < 1.55) {
-    const n = st.vw > 200 ? 3 : 2
-    const title = gm.species.boss ? `APEX ${gm.layer}` : `LAYER ${gm.layer}`
-    drawBigText(h, title, Math.round((st.vw - bigTextWidth(title, n)) / 2), mid - 5 * n, n, look.hi, INK)
-    const tier = Math.floor((gm.layer - 1) / 5)
-    const name = tier > 0 ? `${gm.species.name} MK ${tier + 1}` : gm.species.name
-    drawText(h, name, Math.round((st.vw - textWidth(name)) / 2), mid + 4 * n, look.mid, INK)
-    const eco = gm.species.ecology
-    drawText(h, eco, Math.round((st.vw - textWidth(eco)) / 2), mid + 4 * n + 10, '#b9a8d9', INK)
+    if (gm.mode === 'daily' && gm.daily) {
+      const title = 'SPECIMEN'
+      const n = fitBigScale(st, title, baseN)
+      drawBigText(h, title, Math.max(1, Math.round((st.vw - bigTextWidth(title, n)) / 2)), mid - 5 * n, n, GOLD, INK)
+      let nextY = drawCenteredLines(h, st, gm.daily.latinName, mid + 4 * n, look.hi)
+      nextY = drawCenteredLines(h, st, `PAR CUT ${gm.daily.parCut}`, nextY + 1, GOLD)
+      drawCenteredLines(h, st, gm.daily.trait, nextY + 1, '#b9a8d9')
+    } else {
+      const title = gm.species.boss ? `APEX ${gm.layer}` : `LAYER ${gm.layer}`
+      const n = fitBigScale(st, title, baseN)
+      drawBigText(h, title, Math.max(1, Math.round((st.vw - bigTextWidth(title, n)) / 2)), mid - 5 * n, n, look.hi, INK)
+      const tier = Math.floor((gm.layer - 1) / 5)
+      const baseName = gm.species.bossTitle ?? gm.species.name
+      const name = tier > 0 && !gm.species.boss ? `${baseName} MK ${tier + 1}` : baseName
+      const nextY = drawCenteredLines(h, st, name, mid + 4 * n, look.mid)
+      drawCenteredLines(h, st, gm.species.ecology, nextY + 1, '#b9a8d9')
+    }
   } else if (gm.phase === 'between') {
-    const n = st.vw > 200 ? 3 : 2
     const title = 'HEART DOWN'
-    if ((frameN >> 3) & 1 || gm.phaseT > 0.8) drawBigText(h, title, Math.round((st.vw - bigTextWidth(title, n)) / 2), mid - 4 * n, n, GOLD, INK)
+    const n = fitBigScale(st, title, baseN)
+    if ((frameN >> 3) & 1 || gm.phaseT > 0.8) {
+      drawBigText(h, title, Math.max(1, Math.round((st.vw - bigTextWidth(title, n)) / 2)), mid - 4 * n, n, GOLD, INK)
+    }
   } else if (gm.cannon.stun > 0 && (frameN >> 2) & 1) {
     const t = 'SNARED'
     const x = Math.max(1, Math.min(st.vw - textWidth(t) - 1, Math.round(lay.x0 + gm.cannon.x * CELL - textWidth(t) / 2)))
@@ -1112,7 +1467,7 @@ function draw() {
   const gm = game
   if (!st || !gm || !backdrop) return
   if (!paused.value) frameN++
-  const look = lookFor(gm.layer)
+  const look = activeLook(gm)
   const g = st.begin()
   g.drawImage(backdrop, 0, 0)
   drawEcologySky(g, st, gm, look)
@@ -1128,7 +1483,7 @@ function draw() {
     const m = gm.motes[i]!
     st.light(lay.x0 + m.x * CELL, lay.y0 + m.y * CELL, m.rich ? 8 : 6, GOLD, m.rich ? 0.78 : 0.6)
   }
-  for (const s of gm.spores) st.light(lay.x0 + s.x * CELL, lay.y0 + s.y * CELL, 7, CRIMSON, 0.7)
+  for (const s of gm.spores) st.light(lay.x0 + s.x * CELL, lay.y0 + s.y * CELL, s.electric ? 10 : 7, s.electric ? CYAN : CRIMSON, s.electric ? 0.85 : 0.7)
   for (const f of flashes) st.light(f.x, f.y, f.r, f.color, Math.min(1, f.life * 5))
   if (gm.lance > 0 && gm.cannon.stun <= 0) {
     const x = lay.x0 + Math.floor(gm.cannon.x) * CELL + 2
@@ -1141,7 +1496,7 @@ function draw() {
   for (const h of gm.houses) lit += h.lights
   const f = lit / Math.max(1, gm.houses.length * WINDOWS)
   const ambient = gm.over ? '#1c1638' : mix('#3a3064', gm.demo ? '#7468a8' : '#9486cc', f)
-  const m = reducedMotion ? 0 : shake * 2.5
+  const m = (reducedMotion || paused.value) ? 0 : shake * 2.5
   st.present({
     ambient,
     shakeX: m ? (Math.random() - 0.5) * m * 2 : 0,
@@ -1274,11 +1629,18 @@ function onResize() {
   resizeT = setTimeout(() => { resizeT = null; setupCanvas() }, 150)
 }
 
-defineExpose({ togglePause, quitToGameOver })
+defineExpose({ togglePause, quitToGameOver, startGame })
 
 onMounted(() => {
   reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
   labBot = import.meta.dev && new URLSearchParams(location.search).has('bot')
+  const spec = dailySpecimenFor(osloDateKey())
+  emit('dailyInfo', {
+    dateKey: spec.dateKey,
+    latinName: spec.latinName,
+    trait: spec.trait,
+    parCut: spec.parCut,
+  })
   setupCanvas()
   if (game) startDemo(game)
   place()

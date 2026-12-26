@@ -25,6 +25,8 @@ export const WHITE = '#fff4ff'
 export const CRIMSON = '#ff3b5c'
 export const LIME = '#b6ff4a'
 
+import type { BossKind } from './engine'
+
 /** A species' organic & atmospheric ecology palette. */
 export interface Look {
   dark: string
@@ -42,7 +44,7 @@ export interface Look {
   ridgeFarRim: string
   ridge: string
   ridgeRim: string
-  feature: 'pollen' | 'storm' | 'embers' | 'aurora' | 'eclipse'
+  feature: 'pollen' | 'storm' | 'embers' | 'aurora' | 'eclipse' | 'abyss' | 'neural'
 }
 
 /** One ecology per species, in the engine's order (MOSS, VINE, CORAL, MYCEL, CROWN). */
@@ -94,7 +96,41 @@ export const LOOKS: readonly Look[] = [
   },
 ]
 
-export function lookFor(layer: number): Look {
+/** Bespoke boss ecology for ARMORED NAUTILUS (Layer 10, 25, ...): abyssal pearl & iridescent carapace. */
+export const NAUTILUS_LOOK: Look = {
+  dark: '#22527c', mid: '#48b8d0', hi: '#ffe49e', glow: '#48b8d0',
+  vein: '#ff5277', veinHi: '#ffd23f',
+  chitin: '#b8a4d6', chitinHi: '#fff4ff',
+  synapse: '#2ff3ff', regen: '#b6ff4a',
+  skyStops: ['#050816', '#09132a', '#102242', '#18365c', '#234c78', '#336694'],
+  ridgeFar: '#162d52', ridgeFarRim: '#48b8d0', ridge: '#0d1c36', ridgeRim: '#ffe49e',
+  feature: 'abyss',
+}
+
+/** Bespoke boss ecology for SYNAPSE OVERMIND (Layer 15, 30, ...): high-voltage neural crown. */
+export const OVERMIND_LOOK: Look = {
+  dark: '#2b1e78', mid: '#2ff3ff', hi: '#fff4ff', glow: '#2ff3ff',
+  vein: '#ff2fa0', veinHi: '#ffd23f',
+  chitin: '#7888cc', chitinHi: '#e6f7ff',
+  synapse: '#7ce4ff', regen: '#b6ff4a',
+  skyStops: ['#060416', '#0f0a30', '#191452', '#262078', '#3532a0', '#4850c8'],
+  ridgeFar: '#1d1c62', ridgeFarRim: '#2ff3ff', ridge: '#11103c', ridgeRim: '#ff2fa0',
+  feature: 'neural',
+}
+
+export function lookKeyFor(layer: number, bossKind: BossKind = 'none', lookIndex?: number): string {
+  if (bossKind === 'nautilus') return 'nautilus'
+  if (bossKind === 'overmind') return 'overmind'
+  if (typeof lookIndex === 'number') return `idx:${((lookIndex % LOOKS.length) + LOOKS.length) % LOOKS.length}`
+  return `slot:${(layer - 1) % LOOKS.length}`
+}
+
+export function lookFor(layer: number, bossKind: BossKind = 'none', lookIndex?: number): Look {
+  if (bossKind === 'nautilus') return NAUTILUS_LOOK
+  if (bossKind === 'overmind') return OVERMIND_LOOK
+  if (typeof lookIndex === 'number') {
+    return LOOKS[((lookIndex % LOOKS.length) + LOOKS.length) % LOOKS.length]!
+  }
   return LOOKS[(layer - 1) % LOOKS.length]!
 }
 
@@ -284,6 +320,36 @@ const MUTATED_HEART_ROWS: readonly string[] = [
   'XX...XX...XX',
   '............',
 ]
+/** Armored Nautilus heart: spiraled shell-crested core. */
+const NAUTILUS_HEART_ROWS: readonly string[] = [
+  '..XXXXXXXX..',
+  '.XX......XX.',
+  'XX.XXXXXX.XX',
+  'X.XX....XX.X',
+  'X.XooXXooX.X',
+  'X.XooXXooX.X',
+  'X.XXXXXXXX.X',
+  'XX.XXXXXX.XX',
+  '.XX.XXXX.XX.',
+  '..XX.XX.XX..',
+  '..X..XX..X..',
+  '............',
+]
+/** Synapse Overmind heart: three-eyed neural cortex with electric crown nodes. */
+const OVERMIND_HEART_ROWS: readonly string[] = [
+  'X..XX..XX..X',
+  '.XX.XXXX.XX.',
+  '..XXXXXXXX..',
+  '.XooXooXooX.',
+  'XXooXooXooXX',
+  'XXXXXXXXXXXX',
+  '.XXXXXXXXXX.',
+  '..XX.XX.XX..',
+  '.XX..XX..XX.',
+  'X..X.XX.X..X',
+  '...X....X...',
+  '............',
+]
 /** Cracks that open as it is hurt (1 and 2 = how far gone). */
 const HEART_CRACKS: readonly string[] = [
   '............',
@@ -301,24 +367,46 @@ const HEART_CRACKS: readonly string[] = [
 ]
 
 /** `hurt` 0–2, `beat` true on the thump (it swells), `flash` true when the lance is on it. */
-export function heartSprite(look: Look, hurt: number, beat: boolean, flash: boolean, mutated = false): Canvas {
-  const key = `heart|${look.mid}|${hurt}|${beat}|${flash}|${mutated ? 1 : 0}`
+export function heartSprite(
+  look: Look,
+  hurt: number,
+  beat: boolean,
+  flash: boolean,
+  mutated = false,
+  bossKind: BossKind = 'none',
+): Canvas {
+  const key = `heart|${look.mid}|${hurt}|${beat}|${flash}|${mutated ? 1 : 0}|${bossKind}`
   let c = cellCache.get(key)
   if (c) return c
   const n = 12
   const base = makeCanvas(n, n)
   const g = base.getContext('2d')!
-  const rows = mutated ? MUTATED_HEART_ROWS : HEART_ROWS
+  const rows = bossKind === 'nautilus'
+    ? NAUTILUS_HEART_ROWS
+    : bossKind === 'overmind'
+      ? OVERMIND_HEART_ROWS
+      : mutated
+        ? MUTATED_HEART_ROWS
+        : HEART_ROWS
   const body = flash ? WHITE : beat ? (mutated ? WHITE : look.hi) : (mutated ? GOLD : look.mid)
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const ch = rows[y]![x]
     if (ch === '.') { g.fillStyle = INK; g.fillRect(x, y, 1, 1); continue }
     const crack = Number(HEART_CRACKS[y]![x]) || 0
     let col = body
-    if (ch === 'o') col = flash ? CRIMSON : mutated ? (beat ? WHITE : CRIMSON) : INK
-    else if (crack && crack <= hurt) col = mutated ? CRIMSON : INK
-    else if (mutated && y <= 1 && !flash) col = beat ? WHITE : CRIMSON
-    else if (y > 7 && !flash) col = look.dark
+    if (ch === 'o') {
+      col = flash ? CRIMSON : bossKind === 'overmind' ? (beat ? WHITE : GOLD) : mutated ? (beat ? WHITE : CRIMSON) : INK
+    } else if (crack && crack <= hurt) {
+      col = mutated || bossKind !== 'none' ? CRIMSON : INK
+    } else if (bossKind === 'nautilus' && (y === 0 || x === 0 || x === 11) && !flash) {
+      col = beat ? WHITE : look.chitinHi
+    } else if (bossKind === 'overmind' && y <= 1 && !flash) {
+      col = beat ? WHITE : '#ff2fa0'
+    } else if (mutated && y <= 1 && !flash) {
+      col = beat ? WHITE : CRIMSON
+    } else if (y > 7 && !flash) {
+      col = look.dark
+    }
     g.fillStyle = col
     g.fillRect(x, y, 1, 1)
   }
@@ -415,16 +503,23 @@ export function paintStreetLamp(g: G, x: number, groundY: number, lit: boolean) 
  * optional eclipse corona, two mountain ridges, the street, and the earth
  * strip below (where a touch finger rests).
  */
-export function paintBackdrop(vw: number, vh: number, groundY: number, layer = 1): Canvas {
-  const look = lookFor(layer)
+export function paintBackdrop(
+  vw: number,
+  vh: number,
+  groundY: number,
+  layer = 1,
+  bossKind: BossKind = 'none',
+  lookIndex?: number,
+): Canvas {
+  const look = lookFor(layer, bossKind, lookIndex)
   const c = makeCanvas(vw, vh)
   const g = c.getContext('2d')!
   const horizon = groundY - 4
   ditherGradient(g, 0, 0, vw, horizon, [...look.skyStops])
   // Fixed stars; the ceiling hides most of them until a layer falls.
   for (let i = 0; i < (vw * horizon) / 200; i++) {
-    const x = Math.floor(hash2(i, 1, 41 + (layer % 5)) * vw)
-    const y = Math.floor(Math.pow(hash2(i, 2, 41 + (layer % 5)), 1.4) * horizon * 0.82)
+    const x = Math.floor(hash2(i, 1, 41 + (layer % 7)) * vw)
+    const y = Math.floor(Math.pow(hash2(i, 2, 41 + (layer % 7)), 1.4) * horizon * 0.82)
     rect(g, hash2(i, 3, 41) > 0.72 ? DUSK.starHi : '#6a5fa0', x, y)
   }
   // CROWN ecology: eclipsed crimson-gold sun peeking above the far ridge!
@@ -439,8 +534,23 @@ export function paintBackdrop(vw: number, vh: number, groundY: number, layer = 1
     for (let by = sy + 2; by <= sy + r + 2; by += 3) {
       rect(g, look.skyStops[look.skyStops.length - 2]!, sx - r - 3, by, (r + 3) * 2, 1)
     }
+  } else if (look.feature === 'abyss') {
+    // NAUTILUS ecology: giant pearl moon haloing the deep ocean trench.
+    const sx = Math.round(vw * 0.5)
+    const sy = Math.max(20, horizon - 20)
+    const r = Math.max(10, Math.min(18, Math.round(vw * 0.075)))
+    disc(g, '#48b8d0', sx, sy, r + 2)
+    disc(g, '#18365c', sx, sy, r)
+    disc(g, '#ffe49e', sx, sy, Math.max(4, Math.floor(r * 0.45)))
+    disc(g, '#09132a', sx + 2, sy, Math.max(3, Math.floor(r * 0.3)))
+  } else if (look.feature === 'neural') {
+    // OVERMIND ecology: faint synaptic lattice over the horizon.
+    g.globalAlpha = 0.22
+    for (let x = 8; x < vw; x += 18) rect(g, CYAN, x, Math.max(0, horizon - 32), 1, 32)
+    for (let y = Math.max(6, horizon - 28); y < horizon; y += 8) rect(g, '#ff2fa0', 0, y, vw, 1)
+    g.globalAlpha = 1
   }
-  const sharp = look.feature === 'storm' ? 0.95 : look.feature === 'embers' ? 0.75 : 0.55
+  const sharp = look.feature === 'storm' || look.feature === 'neural' ? 0.95 : look.feature === 'embers' ? 0.75 : 0.55
   paintRidge(g, vw, horizon - 6, 22, groundY, look.ridgeFar, look.ridgeFarRim, 4 + (layer % 5) * 3, sharp)
   paintRidge(g, vw, horizon + 2, 12, groundY, look.ridge, look.ridgeRim, 9 + (layer % 5) * 3, sharp * 0.55)
   // The street and the earth below.

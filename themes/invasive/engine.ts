@@ -98,8 +98,27 @@ export const COMBO_WINDOW = 4.8
 export const MAX_COMBO = 8
 /** Seconds of cardiac calm after rupturing an artery. */
 export const ARTERY_CALM_TIME = 3.5
-/** Beats between Aorta bridge heals on boss layers. */
+/** Beats between Aorta bridge heals on CROWN mitosis boss layers. */
 const AORTA_HEAL_EVERY = 10
+/** Seconds the Armored Nautilus carapace stays cracked open after severing its ribs. */
+export const NAUTILUS_EXPOSED_TIME = 7.0
+/** Beats between Armored Nautilus carapace valve rotations. */
+const NAUTILUS_VALVE_EVERY = 2
+/** Beats between Synapse Overmind lightning relay volleys. */
+const OVERMIND_PULSE_EVERY = 4
+/** Feedback damage dealt to the Overmind heart per amputated relay ganglion. */
+export const OVERMIND_FEEDBACK_DMG = 7
+
+export type BossKind = 'none' | 'mitosis' | 'nautilus' | 'overmind'
+export type GameMode = 'invasion' | 'daily'
+export type MedalId = 'clean_amputation' | 'cascade_surgeon' | 'heartstrike' | 'no_miss_layer'
+
+export const MEDAL_META: Record<MedalId, { label: string; bonus: number; desc: string }> = {
+  clean_amputation: { label: 'CLEAN AMPUTATION!', bonus: 150, desc: 'SEVER 15+ CELLS IN ONE CUT' },
+  cascade_surgeon: { label: 'CASCADE SURGEON!', bonus: 200, desc: 'COMBO X4+ OR 2+ ORGANS CUT' },
+  heartstrike: { label: 'HEARTSTRIKE!', bonus: 250, desc: 'DEVASTATING CORE OR FEEDBACK HIT' },
+  no_miss_layer: { label: 'NO-MISS LAYER!', bonus: 300, desc: 'CLEAR LAYER · 0 WINDOWS LOST, 0 SNARES' },
+}
 
 export interface Species {
   name: string
@@ -138,8 +157,12 @@ export interface Species {
   /** Beats until a stem hardens to two hits; 0 = never. */
   bark: number
   hearts: number
-  /** Boss organism: Apex Heart splits in two (mitosis) at half HP with an Aorta bridge. */
+  /** True on every 5th apex boss layer (or mutated boss daily specimen). */
   boss: boolean
+  /** Distinct apex boss species behavior: mitosis (L5), nautilus (L10), overmind (L15). */
+  bossKind: BossKind
+  /** Display title for boss layers. */
+  bossTitle?: string
   startTips: number
   /** Root-beats per window. */
   drain: number
@@ -147,49 +170,83 @@ export interface Species {
   charge: number
 }
 
-/** The five species, one per layer; the cycle repeats harder. */
+/** The five core species, one per layer; boss layers rotate across 3 distinct apex species. */
 export const SPECIES: readonly Species[] = [
   {
     name: 'MOSS', ecology: 'BIOLUME DUSK',
     bpm: 76, bpmGain: 0.2, grow: 0.7, side: 0.24, branch: 0.06, pod: 0.025,
     artery: 0.055, synapse: 0, chitin: 0, regen: 0,
     sporeEvery: 8, sporeSway: 0, maxTips: 6, bud: 0.6, heal: 0.3,
-    heartHp: 18, heartMove: 0, bark: 0, hearts: 1, boss: false, startTips: 4, drain: 6, charge: 18,
+    heartHp: 18, heartMove: 0, bark: 0, hearts: 1, boss: false, bossKind: 'none', startTips: 4, drain: 6, charge: 18,
   },
   {
     name: 'VINE', ecology: 'SYNAPSE STORM',
     bpm: 84, bpmGain: 0.22, grow: 0.8, side: 0.4, branch: 0.13, pod: 0.022,
     artery: 0.05, synapse: 0.08, chitin: 0, regen: 0,
     sporeEvery: 8, sporeSway: 0.7, maxTips: 8, bud: 0.7, heal: 0.3,
-    heartHp: 22, heartMove: 5, bark: 0, hearts: 1, boss: false, startTips: 5, drain: 5, charge: 22,
+    heartHp: 22, heartMove: 5, bark: 0, hearts: 1, boss: false, bossKind: 'none', startTips: 5, drain: 5, charge: 22,
   },
   {
     name: 'CORAL', ecology: 'EMBER REEF',
     bpm: 80, bpmGain: 0.2, grow: 0.72, side: 0.3, branch: 0.08, pod: 0.06,
     artery: 0.05, synapse: 0.03, chitin: 0.075, regen: 0,
     sporeEvery: 6, sporeSway: 1.0, maxTips: 7, bud: 0.62, heal: 0.4,
-    heartHp: 25, heartMove: 0, bark: 4, hearts: 1, boss: false, startTips: 5, drain: 5, charge: 24,
+    heartHp: 25, heartMove: 0, bark: 4, hearts: 1, boss: false, bossKind: 'none', startTips: 5, drain: 5, charge: 24,
   },
   {
     name: 'MYCEL', ecology: 'ABYSSAL AURORA',
     bpm: 88, bpmGain: 0.22, grow: 0.75, side: 0.32, branch: 0.11, pod: 0.04,
     artery: 0.06, synapse: 0.07, chitin: 0.03, regen: 0.06,
     sporeEvery: 7, sporeSway: 1.2, maxTips: 9, bud: 0.8, heal: 0.35,
-    heartHp: 18, heartMove: 6, bark: 0, hearts: 2, boss: false, startTips: 6, drain: 4, charge: 28,
+    heartHp: 18, heartMove: 6, bark: 0, hearts: 2, boss: false, bossKind: 'none', startTips: 6, drain: 4, charge: 28,
   },
   {
     name: 'CROWN', ecology: 'ECLIPSE CORONA',
     bpm: 90, bpmGain: 0.22, grow: 0.78, side: 0.35, branch: 0.12, pod: 0.05,
     artery: 0.075, synapse: 0.065, chitin: 0.07, regen: 0.05,
     sporeEvery: 6, sporeSway: 1.5, maxTips: 10, bud: 0.9, heal: 0.45,
-    heartHp: 28, heartMove: 4, bark: 6, hearts: 1, boss: true, startTips: 6, drain: 4, charge: 30,
+    heartHp: 28, heartMove: 4, bark: 6, hearts: 1, boss: true, bossKind: 'mitosis', bossTitle: 'CROWN MITOSIS',
+    startTips: 6, drain: 4, charge: 30,
   },
 ]
 
-/** The species of a layer (1-based), with the cycle's tier added. */
+/** Layer 10 (25, 40, ...) apex boss: coiled Chitin carapace with a moving valve slot & outer shell ribs. */
+export const NAUTILUS_SPECIES: Species = {
+  name: 'NAUTILUS', ecology: 'ABYSSAL SHELL',
+  bpm: 92, bpmGain: 0.22, grow: 0.8, side: 0.36, branch: 0.13, pod: 0.055,
+  artery: 0.075, synapse: 0.05, chitin: 0.11, regen: 0.05,
+  sporeEvery: 5, sporeSway: 1.5, maxTips: 10, bud: 0.9, heal: 0.48,
+  heartHp: 44, heartMove: 0, bark: 5, hearts: 1, boss: true, bossKind: 'nautilus', bossTitle: 'ARMORED NAUTILUS',
+  startTips: 6, drain: 4, charge: 30,
+}
+
+/** Layer 15 (30, 45, ...) apex boss: neural web pulsing synchronized column relays; amputated ganglia shock the heart. */
+export const OVERMIND_SPECIES: Species = {
+  name: 'OVERMIND', ecology: 'NEURAL CROWN',
+  bpm: 94, bpmGain: 0.23, grow: 0.82, side: 0.36, branch: 0.15, pod: 0.05,
+  artery: 0.07, synapse: 0.12, chitin: 0.05, regen: 0.06,
+  sporeEvery: 5, sporeSway: 1.6, maxTips: 11, bud: 0.95, heal: 0.45,
+  heartHp: 50, heartMove: 4, bark: 5, hearts: 1, boss: true, bossKind: 'overmind', bossTitle: 'SYNAPSE OVERMIND',
+  startTips: 6, drain: 4, charge: 30,
+}
+
+/** Which apex boss species rules layer `layer` (5: mitosis, 10: nautilus, 15: overmind, repeating). */
+export function bossKindForLayer(layer: number): BossKind {
+  if (layer <= 0 || layer % SPECIES.length !== 0) return 'none'
+  const bossIdx = Math.floor((layer - 1) / SPECIES.length) % 3
+  return bossIdx === 0 ? 'mitosis' : bossIdx === 1 ? 'nautilus' : 'overmind'
+}
+
+/** The species of a layer (1-based), rotating bosses every 5 layers with cycle tier scaling. */
 export function speciesFor(layer: number): Species {
-  const base = SPECIES[(layer - 1) % SPECIES.length]!
+  const slot = (layer - 1) % SPECIES.length
   const tier = Math.floor((layer - 1) / SPECIES.length)
+  let base = SPECIES[slot]!
+  if (slot === SPECIES.length - 1) {
+    const bk = bossKindForLayer(layer)
+    if (bk === 'nautilus') base = NAUTILUS_SPECIES
+    else if (bk === 'overmind') base = OVERMIND_SPECIES
+  }
   if (!tier) return base
   // Every cycle is a step up in speed, armor, and exotic organs.
   return {
@@ -197,14 +254,152 @@ export function speciesFor(layer: number): Species {
     bpm: Math.round(base.bpm * (1 + 0.14 * tier)),
     grow: Math.min(0.97, base.grow + 0.07 * tier),
     artery: Math.min(0.12, base.artery + 0.01 * tier),
-    synapse: Math.min(0.12, base.synapse + 0.015 * tier),
-    chitin: Math.min(0.12, base.chitin + 0.015 * tier),
+    synapse: Math.min(0.14, base.synapse + 0.015 * tier),
+    chitin: Math.min(0.14, base.chitin + 0.015 * tier),
     regen: Math.min(0.1, base.regen + 0.015 * tier),
     sporeSway: Math.min(2.2, base.sporeSway + 0.35 * tier),
     heartHp: base.heartHp + 6 * tier,
     maxTips: base.maxTips + 2 * tier,
     drain: Math.max(2, base.drain - tier),
     charge: base.charge + 4 * tier,
+  }
+}
+
+// ---------------------------------------------------------------- daily specimen
+
+export interface DailySpecimen {
+  dateKey: string
+  seed: number
+  latinName: string
+  shortName: string
+  trait: string
+  parCut: number
+  lookIndex: number
+  species: Species
+}
+
+const DAILY_GENERA = [
+  'CORALLUS', 'MYCELIUS', 'SYNAPTICUS', 'NAUTILOIDES', 'VASCULARIS',
+  'CHITINUS', 'HYDRAFLORA', 'TENTACULUS', 'SPOROPHAGA', 'CORTEXIA',
+  'CARAPAX', 'LUMENARIA', 'DENDRITIA', 'PHLOEMIUS', 'APEXIA',
+] as const
+
+const DAILY_EPITHETS = [
+  'VOLTUS', 'CHOMPUS', 'SEVERUS', 'GLOOPIS', 'NERVOSUS',
+  'ARMATUS', 'RUPTURA', 'BIFURCUS', 'SNARIUS', 'PROWLUS',
+  'GLOWICUS', 'MITOSUS', 'LURKUS', 'TANGLERIS', 'FULGUR',
+] as const
+
+const DAILY_PROFILES: readonly {
+  trait: string
+  lookIndex: number
+  bossKind: BossKind
+  hearts: number
+  artery: number
+  synapse: number
+  chitin: number
+  regen: number
+  bark: number
+  heartMove: number
+  heartHp: number
+  bpm: number
+}[] = [
+  {
+    trait: 'HIGH-VOLTAGE REEF', lookIndex: 1, bossKind: 'overmind', hearts: 1,
+    artery: 0.075, synapse: 0.12, chitin: 0.04, regen: 0.04, bark: 0, heartMove: 5, heartHp: 44, bpm: 86,
+  },
+  {
+    trait: 'COILED CARAPACE', lookIndex: 2, bossKind: 'nautilus', hearts: 1,
+    artery: 0.085, synapse: 0.04, chitin: 0.11, regen: 0.03, bark: 5, heartMove: 0, heartHp: 38, bpm: 86,
+  },
+  {
+    trait: 'MITOSIS BLOOM', lookIndex: 4, bossKind: 'mitosis', hearts: 1,
+    artery: 0.08, synapse: 0.065, chitin: 0.06, regen: 0.05, bark: 4, heartMove: 4, heartHp: 30, bpm: 86,
+  },
+  {
+    trait: 'TWIN-PULSE HYDRA', lookIndex: 3, bossKind: 'none', hearts: 2,
+    artery: 0.09, synapse: 0.07, chitin: 0.04, regen: 0.085, bark: 0, heartMove: 5, heartHp: 22, bpm: 86,
+  },
+  {
+    trait: 'BIOLUME CORTEX', lookIndex: 0, bossKind: 'overmind', hearts: 1,
+    artery: 0.09, synapse: 0.11, chitin: 0.05, regen: 0.055, bark: 4, heartMove: 4, heartHp: 42, bpm: 85,
+  },
+]
+
+/** Deterministic 32-bit FNV-1a hash for daily seeding. */
+export function hashDailyKey(key: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i)
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+  return (h || 1) >>> 0
+}
+
+/** Today's YYYY-MM-DD key in Europe/Oslo timezone (deterministic across browsers). */
+export function osloDateKey(now: Date = new Date()): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Oslo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now)
+    const y = parts.find(p => p.type === 'year')?.value
+    const m = parts.find(p => p.type === 'month')?.value
+    const d = parts.find(p => p.type === 'day')?.value
+    if (y && m && d) return `${y}-${m}-${d}`
+  } catch { /* fallback below */ }
+  return now.toISOString().slice(0, 10)
+}
+
+/** Deterministic Oslo-date Daily Specimen: funny Latin name, custom anatomy, and par-cut target. */
+export function dailySpecimenFor(dateKey: string): DailySpecimen {
+  const seed = hashDailyKey(`invasive-specimen:${dateKey}`)
+  const rng = mulberry32(seed)
+  const genus = DAILY_GENERA[Math.floor(rng() * DAILY_GENERA.length)]!
+  const epithet = DAILY_EPITHETS[Math.floor(rng() * DAILY_EPITHETS.length)]!
+  const latinName = `${genus} ${epithet}`
+  const prof = DAILY_PROFILES[Math.floor(rng() * DAILY_PROFILES.length)]!
+  const parCut = 18 + Math.floor(rng() * 11) // 18..28 cells in a single surgical cut
+  const species: Species = {
+    name: genus,
+    ecology: prof.trait,
+    bpm: prof.bpm + Math.floor(rng() * 7) - 3,
+    bpmGain: 0.21,
+    grow: 0.74 + rng() * 0.08,
+    side: 0.32 + rng() * 0.1,
+    branch: 0.1 + rng() * 0.05,
+    pod: 0.035 + rng() * 0.025,
+    artery: prof.artery,
+    synapse: prof.synapse,
+    chitin: prof.chitin,
+    regen: prof.regen,
+    sporeEvery: 6 + Math.floor(rng() * 2),
+    sporeSway: 0.9 + rng() * 0.6,
+    maxTips: 8 + Math.floor(rng() * 3),
+    bud: 0.78 + rng() * 0.14,
+    heal: 0.36 + rng() * 0.1,
+    heartHp: prof.heartHp + Math.floor(rng() * 5),
+    heartMove: prof.heartMove,
+    bark: prof.bark,
+    hearts: prof.hearts,
+    boss: prof.bossKind !== 'none',
+    bossKind: prof.bossKind,
+    bossTitle: latinName,
+    startTips: 5,
+    drain: 4,
+    charge: 24 + Math.floor(rng() * 5),
+  }
+  return {
+    dateKey,
+    seed,
+    latinName,
+    shortName: genus,
+    trait: prof.trait,
+    parCut,
+    lookIndex: prof.lookIndex,
+    species,
   }
 }
 
@@ -221,7 +416,7 @@ export interface Tip { x: number; y: number; run: number; sdir: number; len: num
 export interface Heart { x: number; y: number; hp: number; maxHp: number; alive: boolean; dir: number; mutated: boolean }
 export interface House { x0: number; x1: number; lights: number; drain: number; roots: number }
 export interface Bolt { col: number; y: number }
-export interface Spore { x: number; y: number; vx?: number; sway?: number; phase?: number; age?: number }
+export interface Spore { x: number; y: number; vx?: number; sway?: number; phase?: number; age?: number; electric?: boolean; speedMult?: number }
 export interface Mote { x: number; y: number; vx: number; vy: number; rich?: boolean }
 
 export type GameEvent =
@@ -234,6 +429,14 @@ export type GameEvent =
   | { t: 'regen'; x: number; y: number }
   | { t: 'mutate'; x: number; y: number; split: boolean }
   | { t: 'aortaHeal'; x: number; y: number }
+  | { t: 'nautilusValve'; x: number; y: number; offset: number }
+  | { t: 'bossPhase'; boss: BossKind; action: 'expose' | 'close' | 'surge'; x: number; y: number }
+  | { t: 'overmindCharge'; nodes: { x: number; y: number }[] }
+  | { t: 'overmindPulse'; nodes: { x: number; y: number }[] }
+  | { t: 'feedbackShock'; fromX: number; fromY: number; toX: number; toY: number; damage: number; count: number; amplified: boolean }
+  | { t: 'medal'; id: MedalId; label: string; bonus: number; x: number; y: number }
+  | { t: 'dailyPar'; parCut: number; cut: number }
+  | { t: 'dailyClear'; score: number; parMet: boolean; bestCut: number }
   | { t: 'combo'; combo: number }
   | { t: 'lanceReady' }
   | { t: 'beat'; n: number }
@@ -268,6 +471,8 @@ export interface Game {
   /** A size asked for mid-run; taken at the next layer. */
   nextCols: number
   nextRows: number
+  /** Original RNG supplied to createGame; restored when returning from Daily Specimen to Invasion/Demo. */
+  baseRng: Rng
   rng: Rng
   kind: Uint8Array
   hp: Uint8Array
@@ -324,8 +529,29 @@ export interface Game {
   heartsKilled: number
   /** Seconds of cardiac calm remaining after rupturing an artery. */
   arteryCalm: number
-  /** Whether the boss layer has already undergone heart mitosis. */
+  /** Whether the CROWN mitosis boss has already split. */
   bossSplit: boolean
+  /** Active mode: main endless Invasion (Hall of Fame) or deterministic Daily Specimen. */
+  mode: GameMode
+  daily: DailySpecimen | null
+  dailyCleared: boolean
+  dailyParMet: boolean
+  /** Armored Nautilus rotating valve slot (-1, 0, or 1 relative to heart.x). */
+  nautilusValve: number
+  nautilusDir: number
+  /** Seconds remaining while the Armored Nautilus inner core is cracked wide open. */
+  nautilusExposed: number
+  nautilusChitinBroken: number
+  /** Synapse Overmind telegraph charge state and active relay columns. */
+  overmindCharged: boolean
+  overmindPulseCols: number[]
+  overmindRegrowCd: number
+  /** Surgical precision medals earned across the run, plus per-layer de-dup & accuracy trackers. */
+  medals: Record<MedalId, number>
+  layerMedals: Set<MedalId>
+  layerWindowsLost: number
+  layerStuns: number
+  lanceHeartHits: number
   events: GameEvent[]
   ai: { col: number; until: number }
 }
@@ -394,10 +620,25 @@ function layoutHouses(cols: number, old: House[] | null): House[] {
   return out
 }
 
+function emptyMedals(): Record<MedalId, number> {
+  return { clean_amputation: 0, cascade_surgeon: 0, heartstrike: 0, no_miss_layer: 0 }
+}
+
+function awardMedal(g: Game, id: MedalId, x: number, y: number) {
+  if (g.demo || g.layerMedals.has(id)) return
+  g.layerMedals.add(id)
+  g.medals[id] = (g.medals[id] ?? 0) + 1
+  const meta = MEDAL_META[id]
+  g.score += meta.bonus
+  g.events.push({ t: 'medal', id, label: meta.label, bonus: meta.bonus, x, y })
+}
+
 export function createGame(o: GameOptions): Game {
+  const baseRng = o.rng ?? Math.random
   const g = {
     nextCols: o.cols, nextRows: o.rows,
-    rng: o.rng ?? Math.random,
+    baseRng,
+    rng: baseRng,
     dying: [], tips: [], hearts: [], houses: [],
     cannon: { x: o.cols / 2, stun: 0, grace: 0 },
     bolts: [], spores: [], motes: [],
@@ -408,6 +649,11 @@ export function createGame(o: GameOptions): Game {
     chain: 0, dirty: false, cutX: 0, cutY: 0,
     combo: 0, comboTimer: 0, maxCombo: 0, bestCut: 0, totalSevered: 0, heartsKilled: 0,
     arteryCalm: 0, bossSplit: false,
+    mode: 'invasion', daily: null, dailyCleared: false, dailyParMet: false,
+    nautilusValve: 0, nautilusDir: 1, nautilusExposed: 0, nautilusChitinBroken: 0,
+    overmindCharged: false, overmindPulseCols: [], overmindRegrowCd: 0,
+    medals: emptyMedals(), layerMedals: new Set<MedalId>(),
+    layerWindowsLost: 0, layerStuns: 0, lanceHeartHits: 0,
     events: [], ai: { col: -1, until: 0 },
   } as unknown as Game
   alloc(g, o.cols, o.rows)
@@ -423,8 +669,12 @@ export function setField(g: Game, cols: number, rows: number) {
   if (g.demo && (cols !== g.cols || rows !== g.rows)) startDemo(g)
 }
 
-function reset(g: Game, demo: boolean) {
+function reset(g: Game, demo: boolean, mode: GameMode = 'invasion', daily: DailySpecimen | null = null) {
   g.demo = demo
+  g.mode = mode
+  g.daily = daily
+  g.dailyCleared = false
+  g.dailyParMet = false
   g.over = false
   g.score = 0
   g.layer = 1
@@ -440,6 +690,18 @@ function reset(g: Game, demo: boolean) {
   g.heartsKilled = 0
   g.arteryCalm = 0
   g.bossSplit = false
+  g.nautilusValve = 0
+  g.nautilusDir = 1
+  g.nautilusExposed = 0
+  g.nautilusChitinBroken = 0
+  g.overmindCharged = false
+  g.overmindPulseCols = []
+  g.overmindRegrowCd = 0
+  g.medals = emptyMedals()
+  g.layerMedals = new Set<MedalId>()
+  g.layerWindowsLost = 0
+  g.layerStuns = 0
+  g.lanceHeartHits = 0
   g.time = 0
   g.bolts = []
   g.spores = []
@@ -448,12 +710,19 @@ function reset(g: Game, demo: boolean) {
   g.houses = []
   g.cannon.stun = 0
   g.cannon.grace = 0
+  g.rng = daily ? mulberry32(daily.seed) : g.baseRng
   buildLayer(g)
   g.cannon.x = g.cols / 2
 }
 
-export function startDemo(g: Game) { reset(g, true) }
-export function startRun(g: Game) { reset(g, false) }
+export function startDemo(g: Game) { reset(g, true, 'invasion', null) }
+export function startRun(g: Game) { reset(g, false, 'invasion', null) }
+/** Starts today's deterministic Oslo-date Daily Specimen dissection run. */
+export function startDaily(g: Game, dateKey?: string): DailySpecimen {
+  const spec = dailySpecimenFor(dateKey ?? osloDateKey())
+  reset(g, false, 'daily', spec)
+  return spec
+}
 
 /** A new ceiling for `g.layer`: flesh, hearts, arteries, shields, and the first tendrils. */
 export function buildLayer(g: Game) {
@@ -466,7 +735,7 @@ export function buildLayer(g: Game) {
     g.spores = []
     g.motes = []
   }
-  const sp = g.species = speciesFor(g.layer)
+  const sp = g.species = (g.mode === 'daily' && g.daily) ? g.daily.species : speciesFor(g.layer)
   g.kind.fill(EMPTY)
   g.hp.fill(0)
   g.dieAt.fill(0)
@@ -481,6 +750,17 @@ export function buildLayer(g: Game) {
   g.tendrils = 0
   g.arteryCalm = 0
   g.bossSplit = false
+  g.nautilusValve = 0
+  g.nautilusDir = 1
+  g.nautilusExposed = 0
+  g.nautilusChitinBroken = 0
+  g.overmindCharged = false
+  g.overmindPulseCols = []
+  g.overmindRegrowCd = 0
+  g.layerMedals = new Set<MedalId>()
+  g.layerWindowsLost = 0
+  g.layerStuns = 0
+  g.lanceHeartHits = 0
   g.beatInterval = 60 / sp.bpm
   g.charge = 0
   g.lance = 0
@@ -507,17 +787,34 @@ export function buildLayer(g: Game) {
   const hy = Math.max(1, g.body - 4)
   for (let h = 0; h < sp.hearts; h++) {
     const span = g.cols - 6
-    const hx = sp.hearts === 1
-      ? 3 + Math.floor(span * (0.3 + g.rng() * 0.4))
-      : 3 + Math.floor(span * (h === 0 ? 0.08 + g.rng() * 0.3 : 0.62 + g.rng() * 0.3))
+    let hx: number
+    if (sp.bossKind === 'nautilus') {
+      // Center the Nautilus so both coiled shell ribs have room to flank the carapace.
+      const pad = g.cols >= 16 ? 5 : 3
+      hx = Math.max(pad, Math.min(g.cols - 1 - pad, Math.floor(g.cols / 2) + Math.floor((g.rng() - 0.5) * 3)))
+    } else if (sp.bossKind === 'overmind') {
+      hx = Math.max(3, Math.min(g.cols - 4, Math.floor(g.cols / 2) + Math.floor((g.rng() - 0.5) * 4)))
+    } else {
+      hx = sp.hearts === 1
+        ? 3 + Math.floor(span * (0.3 + g.rng() * 0.4))
+        : 3 + Math.floor(span * (h === 0 ? 0.08 + g.rng() * 0.3 : 0.62 + g.rng() * 0.3))
+    }
     const heart: Heart = {
       x: hx, y: hy, hp: sp.heartHp, maxHp: sp.heartHp,
       alive: true, dir: g.rng() < 0.5 ? -1 : 1, mutated: false,
     }
     g.hearts.push(heart)
     stampHeart(g, heart)
-    // Vascular arteries radiate from beneath the heart into the ceiling underside.
-    stampHeartAnatomy(g, heart, sp)
+    if (sp.bossKind === 'nautilus') {
+      stampNautilusCarapace(g, heart)
+      stampNautilusRibs(g, heart)
+    } else if (sp.bossKind === 'overmind') {
+      stampHeartAnatomy(g, heart, sp)
+      stampOvermindWeb(g)
+    } else {
+      // Vascular arteries radiate from beneath the heart into the ceiling underside.
+      stampHeartAnatomy(g, heart, sp)
+    }
   }
   flood(g, g.dist, -1)
   for (let i = 0; i < Math.round(sp.startTips * g.cols / 32); i++) bud(g)
@@ -575,6 +872,205 @@ function stampAortaBridge(g: Game, a: Heart, b: Heart) {
     const i = y * g.cols + x
     if (g.kind[i] === FLESH || g.kind[i] === EMPTY) setCell(g, x, y, ARTERY)
   }
+}
+
+/**
+ * Stamps the Armored Nautilus coiled Chitin carapace immediately under its heart,
+ * leaving one moving vulnerable valve channel open at `h.x + g.nautilusValve`.
+ */
+function stampNautilusCarapace(g: Game, h: Heart) {
+  const valveY = Math.min(g.body - 1, h.y + 2)
+  if (valveY <= 0 || valveY >= g.body) return
+  // Carapace shoulders flanking the heart's lower rim.
+  for (const dx of [-2, 2]) {
+    const sx = h.x + dx
+    if (sx > 0 && sx < g.cols - 1) {
+      const i = valveY * g.cols + sx
+      if (g.kind[i] !== HEART) setCell(g, sx, valveY, CHITIN)
+      const upper = (valveY - 1) * g.cols + sx
+      if (valveY - 1 > 0 && g.kind[upper] === FLESH) setCell(g, sx, valveY - 1, CHITIN)
+    }
+  }
+  // Three core columns beneath the heart: two sealed with 3-HP Chitin, one open valve slot.
+  for (let dx = -1; dx <= 1; dx++) {
+    const sx = h.x + dx
+    if (sx < 0 || sx >= g.cols) continue
+    if (dx === g.nautilusValve) {
+      for (let y = valveY; y < g.body; y++) {
+        const i = y * g.cols + sx
+        if (g.kind[i] && g.kind[i] !== HEART) removeCell(g, i)
+      }
+      // Clear hanging ragged ceiling flesh directly under the open valve slot.
+      if (g.body < g.rows && g.kind[g.body * g.cols + sx] === FLESH) removeCell(g, g.body * g.cols + sx)
+    } else {
+      const i = valveY * g.cols + sx
+      if (g.kind[i] !== HEART) setCell(g, sx, valveY, CHITIN)
+    }
+  }
+}
+
+/**
+ * Stamps coiled outer Chitin Shell Ribs flanking the Nautilus on soft vascular
+ * hinge stalks (open air beneath each stalk column so one surgical bolt severs
+ * the whole curved rib and cracks the inner core open!).
+ */
+function stampNautilusRibs(g: Game, h: Heart) {
+  if (g.body + 3 >= g.rows - 2) return
+  for (const side of [-1, 1] as const) {
+    const inDir = -side
+    const dist = g.cols >= 18 ? 4 : 3
+    let stalkX = h.x + side * dist
+    if (stalkX < 1 || stalkX > g.cols - 2) stalkX = Math.max(1, Math.min(g.cols - 2, h.x + side * 3))
+    const in1 = stalkX + inDir
+    const in2 = stalkX + inDir * 2
+    if (in1 < 0 || in1 >= g.cols) continue
+    const ceilingIdx = (g.body - 1) * g.cols + stalkX
+    if (!g.kind[ceilingIdx] || g.dieAt[ceilingIdx]) setCell(g, stalkX, g.body - 1, FLESH)
+    // Soft vascular hinge stalk in `stalkX` (with open air beneath it and above the hanging rib!).
+    const stem0 = g.body * g.cols + stalkX
+    const hinge = (g.body + 1) * g.cols + stalkX
+    if (!g.kind[stem0] || g.kind[stem0] === FLESH) setCell(g, stalkX, g.body, STEM)
+    if (!g.kind[hinge]) setCell(g, stalkX, g.body + 1, ARTERY)
+    // Clear any ragged ceiling flesh directly above the curved rib so the hinge stalk is its sole anchor!
+    if (g.kind[g.body * g.cols + in1] === FLESH) removeCell(g, g.body * g.cols + in1)
+    if (in2 >= 1 && in2 <= g.cols - 2 && g.kind[g.body * g.cols + in2] === FLESH) removeCell(g, g.body * g.cols + in2)
+    // Coiled 3-HP Chitin rib curving inward toward the Nautilus center.
+    const ribCells: [number, number][] = [
+      [in1, g.body + 1],
+      [in1, g.body + 2],
+    ]
+    if (in2 >= 1 && in2 <= g.cols - 2 && Math.abs(in2 - h.x) >= 1) {
+      ribCells.push([in2, g.body + 2], [in2, g.body + 3])
+    }
+    for (const [rx, ry] of ribCells) {
+      if (ry >= g.rows - 2) continue
+      const ri = ry * g.cols + rx
+      if (!g.kind[ri]) setCell(g, rx, ry, CHITIN)
+    }
+  }
+}
+
+/** Cracks the Armored Nautilus carapace wide open for `NAUTILUS_EXPOSED_TIME` seconds. */
+function exposeNautilusCore(g: Game) {
+  const h = g.hearts.find(q => q.alive)
+  if (!h || g.nautilusExposed > 0) return
+  g.nautilusExposed = NAUTILUS_EXPOSED_TIME
+  g.nautilusChitinBroken = 0
+  const valveY = Math.min(g.body - 1, h.y + 2)
+  // Shatter all Chitin plates under the heart so all 3 core columns are exposed!
+  let bonusMotes = 0
+  for (let dx = -1; dx <= 1; dx++) {
+    const sx = h.x + dx
+    if (sx < 0 || sx >= g.cols) continue
+    for (let y = valveY; y < g.body; y++) {
+      const i = y * g.cols + sx
+      const k = g.kind[i]!
+      if (k && k !== HEART) {
+        removeCell(g, i)
+        g.events.push({ t: 'pop', x: sx, y, kind: k, chain: 0, severed: false })
+        if (bonusMotes < 2) { spawnMote(g, sx, y, true); bonusMotes++ }
+      }
+    }
+  }
+  // Soften shoulder plates to flesh so ceiling stays whole while shell visibly cracks.
+  for (const dx of [-2, 2]) {
+    const sx = h.x + dx
+    if (sx > 0 && sx < g.cols - 1 && valveY > 0 && valveY < g.body) {
+      if (g.kind[valveY * g.cols + sx] === CHITIN) setCell(g, sx, valveY, FLESH)
+    }
+  }
+  g.arteryCalm = Math.max(g.arteryCalm, ARTERY_CALM_TIME * 0.8)
+  g.events.push({ t: 'bossPhase', boss: 'nautilus', action: 'expose', x: h.x, y: h.y })
+  g.dirty = true
+  g.cutX = h.x
+  g.cutY = valveY
+}
+
+/** Stamps one hanging bent-neck Neural Relay Ganglion for the Synapse Overmind. */
+function stampOvermindGanglion(g: Game, neckX: number, side: 1 | -1): boolean {
+  const nodeX = neckX + side
+  if (neckX < 1 || neckX >= g.cols - 1 || nodeX < 1 || nodeX >= g.cols - 1) return false
+  if (g.body + 4 >= g.rows - 2) return false
+  // Ensure ceiling feed above neckX.
+  const ceil = (g.body - 1) * g.cols + neckX
+  if (!g.kind[ceil] || g.dieAt[ceil]) return false
+  // Ensure clean space above nodeX (no ragged ceiling flesh bypassing the surgical neck).
+  const aboveNode = g.body * g.cols + nodeX
+  if (g.kind[aboveNode] && g.kind[aboveNode] !== FLESH) return false
+  // Ensure clean space so the ganglion hangs as a distinct amputatable branch.
+  const coords: [number, number, number][] = [
+    [neckX, g.body, STEM],
+    [neckX, g.body + 1, ARTERY],
+    [nodeX, g.body + 1, STEM],
+    [nodeX, g.body + 2, SYNAPSE],
+    [nodeX, g.body + 3, STEM],
+    [nodeX, g.body + 4, TIP],
+  ]
+  for (const [cx, cy] of coords) {
+    const k = g.kind[cy * g.cols + cx]!
+    if (k && !(cy === g.body && k === FLESH)) return false
+  }
+  if (g.kind[aboveNode] === FLESH) removeCell(g, aboveNode)
+  for (const [cx, cy, kind] of coords) setCell(g, cx, cy, kind)
+  g.tips.push({ x: nodeX, y: g.body + 4, run: 0, sdir: 0, len: 5, creep: false })
+  return true
+}
+
+/** Stamps the Synapse Overmind's initial neural web of 2-3 Relay Ganglia across columns. */
+function stampOvermindWeb(g: Game) {
+  const targets = g.cols >= 22
+    ? [Math.max(2, Math.round(g.cols * 0.22)), Math.round(g.cols * 0.5), Math.min(g.cols - 3, Math.round(g.cols * 0.78))]
+    : [Math.max(2, Math.round(g.cols * 0.28)), Math.min(g.cols - 3, Math.round(g.cols * 0.72))]
+  for (let idx = 0; idx < targets.length; idx++) {
+    const nx = targets[idx]!
+    const side: 1 | -1 = idx === targets.length - 1 ? -1 : 1
+    if (!stampOvermindGanglion(g, nx, side)) stampOvermindGanglion(g, nx, side === 1 ? -1 : 1)
+  }
+}
+
+/** Collects all live connected SYNAPSE relay ganglia coordinates on the grid. */
+function liveSynapseNodes(g: Game): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = []
+  for (let i = 0; i < g.kind.length; i++) {
+    if (g.kind[i] === SYNAPSE && !g.dieAt[i] && g.dist[i] !== -1) {
+      const x = i % g.cols
+      out.push({ x, y: (i - x) / g.cols })
+    }
+  }
+  return out
+}
+
+/**
+ * Amputating (or popping) Overmind relay ganglia fires a neural feedback shock
+ * straight back into the Overmind heart — massive damage on surgical amputation!
+ */
+function overmindFeedbackShock(g: Game, fromX: number, fromY: number, count: number, amplified: boolean) {
+  const h = g.hearts.find(q => q.alive)
+  if (!h || g.phase !== 'play') return
+  const perNode = amplified ? OVERMIND_FEEDBACK_DMG : 2
+  const damage = Math.min(20, Math.max(1, count * perNode))
+  h.hp -= damage
+  if (amplified) {
+    // Amputating a relay ganglion interrupts any pending synchronized lightning pulse!
+    g.overmindCharged = false
+    g.overmindPulseCols = []
+    g.score += 150 * count
+    for (let m = 0; m < Math.min(2, count); m++) spawnMote(g, fromX, fromY, true)
+  }
+  g.events.push({
+    t: 'feedbackShock', fromX, fromY, toX: h.x, toY: h.y,
+    damage, count, amplified,
+  })
+  g.events.push({ t: 'heartHit', x: h.x, y: h.y, ratio: Math.max(0, h.hp / h.maxHp) })
+  if (amplified && damage >= OVERMIND_FEEDBACK_DMG) awardMedal(g, 'heartstrike', h.x, h.y)
+  // Trigger Overmind Phase-2 NEURAL OVERDRIVE if feedback shock drops it past 50% HP!
+  if (!g.bossSplit && h.hp > 0 && h.hp <= Math.floor(h.maxHp / 2)) {
+    g.bossSplit = true
+    h.mutated = true
+    stampOvermindWeb(g)
+    g.events.push({ t: 'bossPhase', boss: 'overmind', action: 'surge', x: h.x, y: h.y })
+  }
+  if (h.hp <= 0) killHeart(g, h)
 }
 
 // ---------------------------------------------------------------- connectivity
@@ -714,6 +1210,24 @@ function sever(g: Game) {
     t: 'sever', x: g.cutX, y: g.cutY, n, score,
     combo: g.combo, rootsCut, arteriesCut, chitinCut, synapsesCut, regenCut,
   })
+  // Surgical Precision Medals!
+  if (n >= 15) awardMedal(g, 'clean_amputation', g.cutX, g.cutY)
+  if (g.combo >= 4 || (arteriesCut + chitinCut + synapsesCut + regenCut) >= 2) {
+    awardMedal(g, 'cascade_surgeon', g.cutX, g.cutY)
+  }
+  // Daily Specimen Par-Cut target check!
+  if (g.mode === 'daily' && g.daily && !g.dailyParMet && g.bestCut >= g.daily.parCut) {
+    g.dailyParMet = true
+    g.score += 500
+    g.events.push({ t: 'dailyPar', parCut: g.daily.parCut, cut: g.bestCut })
+  }
+  // Boss-specific surgical payoffs!
+  if (g.species.bossKind === 'nautilus' && chitinCut >= 2 && g.nautilusExposed <= 0) {
+    exposeNautilusCore(g)
+  }
+  if (g.species.bossKind === 'overmind' && synapsesCut > 0) {
+    overmindFeedbackShock(g, g.cutX, g.cutY, synapsesCut, true)
+  }
 }
 
 function dropDeadTips(g: Game) {
@@ -843,13 +1357,66 @@ function hitCell(g: Game, i: number, dmg: number, lance = false) {
     const h = g.hearts.find(q => q.alive && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1)
     if (!h) { removeCell(g, i); return }
     if (!lance) { g.events.push({ t: 'clank', x, y, kind: HEART, hpLeft: h.hp }); return }
-    h.hp -= dmg
+    // Armored Nautilus deflects off-valve Lance hits unless its carapace ribs have been cracked open!
+    if (g.species.bossKind === 'nautilus' && g.nautilusExposed <= 0 && x !== h.x + g.nautilusValve) {
+      g.events.push({ t: 'clank', x, y, kind: CHITIN, hpLeft: 3 })
+      return
+    }
+    // Synapse Overmind's Neural Cortex Barrier halves Lance ticks while >=2 Relay Ganglia feed it!
+    if (g.species.bossKind === 'overmind' && liveSynapseNodes(g).length >= 2 && (g.lanceHeartHits & 1) === 1) {
+      g.lanceHeartHits++
+      g.events.push({ t: 'clank', x, y, kind: SYNAPSE, hpLeft: h.hp })
+      return
+    }
+    const deal = g.species.bossKind === 'nautilus' && g.nautilusExposed > 0
+      ? dmg + (g.lanceHeartHits & 1)
+      : dmg
+    h.hp -= deal
+    g.lanceHeartHits++
+    if (g.lanceHeartHits >= 10) awardMedal(g, 'heartstrike', h.x, h.y)
     if (g.combo > 0) g.comboTimer = Math.max(g.comboTimer, COMBO_WINDOW * 0.8)
     g.events.push({ t: 'heartHit', x: h.x, y: h.y, ratio: Math.max(0, h.hp / h.maxHp) })
-    // Boss mitosis triggers once when the Apex Heart drops to <= 50% HP.
-    if (g.species.boss && !g.bossSplit && h.hp > 0 && h.hp <= Math.floor(h.maxHp / 2) && g.cols >= 12) {
-      splitBossHeart(g, h)
-      return
+    // Phase-2 Apex Boss transitions at <= 50% HP!
+    if (!g.bossSplit && h.hp > 0 && h.hp <= Math.floor(h.maxHp / 2)) {
+      if (g.species.bossKind === 'mitosis' && g.cols >= 12) {
+        splitBossHeart(g, h)
+        return
+      }
+      if (g.species.bossKind === 'nautilus') {
+        // Nautilus Phase 2 — SHELL SURGE: coils shut, regrows fresh shell ribs, shifts valve, and fires spores!
+        g.bossSplit = true
+        h.mutated = true
+        g.nautilusExposed = 0
+        g.nautilusValve = g.nautilusValve === 0 ? 1 : -g.nautilusValve
+        stampNautilusCarapace(g, h)
+        stampNautilusRibs(g, h)
+        for (const vx of [-2.8, 0, 2.8]) {
+          if (g.spores.length < 24) {
+            g.spores.push({ x: h.x + 0.5, y: g.body + 0.5, vx, sway: g.species.sporeSway, phase: g.rng() * Math.PI * 2, age: 0 })
+          }
+        }
+        g.events.push({ t: 'bossPhase', boss: 'nautilus', action: 'surge', x: h.x, y: h.y })
+        g.dirty = true
+        g.cutX = h.x
+        g.cutY = h.y
+        return
+      }
+      if (g.species.bossKind === 'overmind') {
+        // Overmind Phase 2 — NEURAL OVERDRIVE: regrows Relay Ganglia and fires an immediate electric surge!
+        g.bossSplit = true
+        h.mutated = true
+        stampOvermindWeb(g)
+        for (const vx of [-2.6, 2.6]) {
+          if (g.spores.length < 24) {
+            g.spores.push({ x: h.x + 0.5, y: g.body + 0.5, vx, sway: 0, phase: 0, age: 0, electric: true, speedMult: 1.3 })
+          }
+        }
+        g.events.push({ t: 'bossPhase', boss: 'overmind', action: 'surge', x: h.x, y: h.y })
+        g.dirty = true
+        g.cutX = h.x
+        g.cutY = h.y
+        return
+      }
     }
     if (h.hp <= 0) killHeart(g, h)
     return
@@ -885,6 +1452,10 @@ function hitCell(g: Game, i: number, dmg: number, lance = false) {
     g.events.push({ t: 'artery', x, y, ruptured: true })
   } else if (k === SYNAPSE) {
     dischargeSynapse(g, x, y, 0)
+    if (g.species.bossKind === 'overmind') overmindFeedbackShock(g, x, y, 1, false)
+  } else if (k === CHITIN && g.species.bossKind === 'nautilus' && g.nautilusExposed <= 0 && y >= g.body) {
+    g.nautilusChitinBroken++
+    if (g.nautilusChitinBroken >= 3) exposeNautilusCore(g)
   }
   g.dirty = true
   g.cutX = x
@@ -897,6 +1468,7 @@ function killHeart(g: Game, h: Heart) {
   g.heartsKilled++
   const last = !g.hearts.some(q => q.alive)
   g.score += 500 * g.layer
+  if (g.lanceHeartHits >= 6) awardMedal(g, 'heartstrike', h.x, h.y)
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const x = h.x + dx
     const y = h.y + dy
@@ -922,9 +1494,15 @@ function killHeart(g: Game, h: Heart) {
     g.cutY = h.y
     return
   }
+  // Flawless layer clear medal: zero town windows lost and zero spore snares!
+  if (g.layerWindowsLost === 0 && g.layerStuns === 0) {
+    awardMedal(g, 'no_miss_layer', h.x, h.y)
+  }
   // The last heart: the whole layer dies, rippling out from where it was.
   g.dirty = false
   g.tips = []
+  g.overmindCharged = false
+  g.overmindPulseCols = []
   let n = 0
   for (let i = 0; i < g.kind.length; i++) {
     if (!g.kind[i]) continue
@@ -938,6 +1516,7 @@ function killHeart(g: Game, h: Heart) {
   g.score += n
   g.lance = 0
   g.lanceExt = 0
+  g.lanceHeartHits = 0
   g.phase = 'collapse'
   g.phaseT = 0
 }
@@ -1198,9 +1777,9 @@ function beat(g: Game) {
   }
   if (g.tips.length < tipLimit(g) && g.rng() < sp.bud * Math.max(1, g.cols / 32)) bud(g)
 
-  // Boss Aorta bridge healing: when two split hearts live and an arterial bridge
+  // CROWN Boss Aorta bridge healing: when two split hearts live and an arterial bridge
   // connects them along the ceiling underside, injured hearts recover 1 HP every 10 beats.
-  if (sp.boss && g.beats % AORTA_HEAL_EVERY === 0) {
+  if (sp.bossKind === 'mitosis' && g.beats % AORTA_HEAL_EVERY === 0) {
     const liveHearts = g.hearts.filter(h => h.alive)
     if (liveHearts.length >= 2) {
       const y = Math.min(g.body - 1, Math.max(liveHearts[0]!.y, liveHearts[1]!.y) + 2)
@@ -1219,7 +1798,74 @@ function beat(g: Game) {
     }
   }
 
+  // ARMORED NAUTILUS rotating carapace valve slot!
+  if (sp.bossKind === 'nautilus' && g.nautilusExposed <= 0 && g.arteryCalm <= 0 && g.beats % NAUTILUS_VALVE_EVERY === 0) {
+    const nh = g.hearts.find(h => h.alive)
+    if (nh) {
+      g.nautilusValve += g.nautilusDir
+      if (g.nautilusValve >= 1) { g.nautilusValve = 1; g.nautilusDir = -1 }
+      else if (g.nautilusValve <= -1) { g.nautilusValve = -1; g.nautilusDir = 1 }
+      stampNautilusCarapace(g, nh)
+      const valveY = Math.min(g.body - 1, nh.y + 2)
+      g.events.push({ t: 'nautilusValve', x: nh.x + g.nautilusValve, y: valveY, offset: g.nautilusValve })
+      g.dirty = true
+      g.cutX = nh.x + g.nautilusValve
+      g.cutY = valveY
+    }
+  }
+
+  // SYNAPSE OVERMIND synchronized neural relay charge, pulse, and ganglion regrowth!
+  if (sp.bossKind === 'overmind') {
+    const relayNodes = liveSynapseNodes(g)
+    if (g.overmindCharged) {
+      g.overmindCharged = false
+      const firing: { x: number; y: number }[] = []
+      const seenCols = new Set<number>()
+      for (const node of relayNodes) {
+        if (seenCols.has(node.x) || firing.length >= 4) continue
+        if (g.overmindPulseCols.length && !g.overmindPulseCols.includes(node.x)) continue
+        seenCols.add(node.x)
+        firing.push(node)
+        if (g.spores.length < 24) {
+          g.spores.push({
+            x: node.x + 0.5, y: node.y + 1, vx: 0, sway: 0, phase: 0, age: 0,
+            electric: true, speedMult: 1.35,
+          })
+        }
+      }
+      g.overmindPulseCols = []
+      if (firing.length) g.events.push({ t: 'overmindPulse', nodes: firing })
+    } else if (relayNodes.length > 0 && g.arteryCalm <= 0 && g.beats % OVERMIND_PULSE_EVERY === OVERMIND_PULSE_EVERY - 1) {
+      const colsPicked: number[] = []
+      const chargedNodes: { x: number; y: number }[] = []
+      for (const node of relayNodes) {
+        if (colsPicked.includes(node.x) || colsPicked.length >= 4) continue
+        colsPicked.push(node.x)
+        chargedNodes.push(node)
+      }
+      if (chargedNodes.length) {
+        g.overmindCharged = true
+        g.overmindPulseCols = colsPicked
+        g.events.push({ t: 'overmindCharge', nodes: chargedNodes })
+      }
+    }
+    if (relayNodes.length < 2) {
+      g.overmindRegrowCd++
+      if (g.overmindRegrowCd >= 6) {
+        g.overmindRegrowCd = 0
+        for (let tries = 0; tries < 8; tries++) {
+          const rx = 2 + Math.floor(g.rng() * Math.max(1, g.cols - 4))
+          const side: 1 | -1 = g.rng() < 0.5 ? 1 : -1
+          if (stampOvermindGanglion(g, rx, side)) break
+        }
+      }
+    } else {
+      g.overmindRegrowCd = 0
+    }
+  }
+
   // The ceiling closes its wounds; pods drop spores; stems harden; regen nodes regrow mowed tendrils.
+  const nhLive = sp.bossKind === 'nautilus' ? g.hearts.find(h => h.alive) : undefined
   const healed: number[] = []
   let tendrils = 0
   for (let i = 0; i < kind.length; i++) {
@@ -1228,6 +1874,11 @@ function beat(g: Game) {
     const y = (i - x) / cols
     if (!k) {
       if (y >= g.body) continue
+      // Keep the Armored Nautilus open valve channel (or exposed core corridor) clear of ceiling healing!
+      if (nhLive && y >= nhLive.y + 2) {
+        const dx = x - nhLive.x
+        if (g.nautilusExposed > 0 ? Math.abs(dx) <= 1 : dx === g.nautilusValve) continue
+      }
       const fed = (x > 0 && isBody(g, i - 1)) || (x < cols - 1 && isBody(g, i + 1)) || (y > 0 && isBody(g, i - cols)) || (y < g.body - 1 && isBody(g, i + cols))
       if (fed && g.rng() < sp.heal) healed.push(i)
       continue
@@ -1276,6 +1927,7 @@ function beat(g: Game) {
     if (H.drain < sp.drain) continue
     H.drain = 0
     H.lights--
+    g.layerWindowsLost++
     g.events.push({ t: 'window', house: h, lights: H.lights })
     if (H.lights > 0) continue
     // A dark house feeds nothing: its roots let go and creep on.
@@ -1414,7 +2066,7 @@ function stepFalling(g: Game, dt: number) {
   for (const s of g.spores) {
     const age = (s.age ?? 0) + dt
     s.age = age
-    s.y += SPORE_SPEED * dt
+    s.y += SPORE_SPEED * (s.speedMult ?? 1) * dt
     const vx = s.vx ?? 0
     const sway = s.sway ?? 0
     const swayVx = sway ? Math.cos(age * 4.2 + (s.phase ?? 0)) * sway : 0
@@ -1423,6 +2075,7 @@ function stepFalling(g: Game, dt: number) {
     if (s.y >= cy - 0.8 && s.y <= cy + 1 && Math.abs(s.x - c.x) < 1.7 && !g.over) {
       if (c.stun <= 0 && c.grace <= 0) {
         c.stun = STUN_TIME
+        g.layerStuns++
         g.events.push({ t: 'stun' })
       }
       continue
@@ -1463,6 +2116,25 @@ export function stepGame(g: Game, dt: number, input: Input) {
   g.time += dt
   g.phaseT += dt
   if (g.arteryCalm > 0) g.arteryCalm = Math.max(0, g.arteryCalm - dt)
+  if (g.nautilusExposed > 0 && g.phase === 'play') {
+    g.nautilusExposed = Math.max(0, g.nautilusExposed - dt)
+    if (g.nautilusExposed <= 0 && g.species.bossKind === 'nautilus') {
+      const nh = g.hearts.find(h => h.alive)
+      if (nh) {
+        stampNautilusCarapace(g, nh)
+        stampNautilusRibs(g, nh)
+        for (const vx of [-2.2, 2.2]) {
+          if (g.spores.length < 24) {
+            g.spores.push({ x: nh.x + 0.5, y: g.body + 0.5, vx, sway: g.species.sporeSway, phase: g.rng() * Math.PI * 2, age: 0 })
+          }
+        }
+        g.events.push({ t: 'bossPhase', boss: 'nautilus', action: 'close', x: nh.x, y: nh.y })
+        g.dirty = true
+        g.cutX = nh.x
+        g.cutY = nh.y
+      }
+    }
+  }
   if (g.combo > 0 && g.phase === 'play') {
     g.comboTimer -= dt
     if (g.comboTimer <= 0) {
@@ -1488,7 +2160,7 @@ export function stepGame(g: Game, dt: number, input: Input) {
     if (g.lance > 0) {
       g.lance -= dt
       stepLance(g, dt)
-      if (g.lance <= 0) { g.lance = 0; g.lanceExt = 0; g.events.push({ t: 'lance', on: false }) }
+      if (g.lance <= 0) { g.lance = 0; g.lanceExt = 0; g.lanceHeartHits = 0; g.events.push({ t: 'lance', on: false }) }
     } else if (input.fire && g.fireAcc <= 0) {
       g.fireAcc = FIRE_INTERVAL
       g.bolts.push({ col: cannonCol(g), y: g.rows + MUZZLE_DY })
@@ -1515,6 +2187,7 @@ export function stepGame(g: Game, dt: number, input: Input) {
     g.lance = LANCE_TIME
     g.lanceAcc = 0
     g.lanceExt = 0
+    g.lanceHeartHits = 0
     g.events.push({ t: 'lance', on: true })
   }
   // Phases.
@@ -1522,11 +2195,20 @@ export function stepGame(g: Game, dt: number, input: Input) {
     g.phase = 'play'
     g.phaseT = 0
   } else if (g.phase === 'collapse' && !g.dying.length) {
-    g.phase = 'between'
-    g.phaseT = 0
     // The town gets its breath back: a window in every house.
     for (const h of g.houses) h.lights = Math.min(WINDOWS, h.lights + 1)
     g.events.push({ t: 'relight' })
+    if (g.mode === 'daily') {
+      let lit = 0
+      for (const h of g.houses) lit += h.lights
+      g.score += 1000 + lit * 50
+      g.dailyCleared = true
+      g.events.push({ t: 'dailyClear', score: g.score, parMet: g.dailyParMet, bestCut: g.bestCut })
+      endRun(g)
+    } else {
+      g.phase = 'between'
+      g.phaseT = 0
+    }
   } else if (g.phase === 'between' && g.phaseT >= BETWEEN_TIME) {
     g.layer++
     buildLayer(g)
@@ -1572,8 +2254,13 @@ export function autopilot(g: Game, skill = 1, think = 0.28): Input {
 function pickColumn(g: Game, skill: number): number {
   const here = Math.floor(g.cannon.x)
   const heart = g.hearts.find(h => h.alive)
-  // With the lance lit, go for the heart.
-  if (heart && g.lance > 0) return heart.x
+  // With the lance lit, go for the heart (threading the open valve slot on Nautilus!).
+  if (heart && g.lance > 0) {
+    if (g.species.bossKind === 'nautilus' && g.nautilusExposed <= 0) {
+      return Math.max(0, Math.min(g.cols - 1, heart.x + g.nautilusValve))
+    }
+    return heart.x
+  }
   let best = here
   let bs = 0
   for (let x = 0; x < g.cols; x++) {
@@ -1585,14 +2272,16 @@ function pickColumn(g: Game, skill: number): number {
     if (skill > 0) {
       const v = inspectCut(g, i)
       const k = g.kind[i]!
+      const chitinWeight = g.species.bossKind === 'nautilus' ? 6.5 : 2.5
+      const synapseWeight = g.species.bossKind === 'overmind' ? 14 : 3
       const organBonus =
         (k === SYNAPSE ? 9 : 0) +
         (k === ARTERY ? 5 : 0) +
         (k === REGEN ? 6 : 0) +
         v.arteries * 2 +
-        v.chitin * 2.5 +
+        v.chitin * chitinWeight +
         v.regen * 3 +
-        v.synapses * 3
+        v.synapses * synapseWeight
       s = (v.n + 1 + organBonus) / g.hp[i]! + v.roots * 40 + (k === ROOT ? 40 : 0) + Math.max(0, y - (g.rows - 10)) * 3
     }
     s -= Math.abs(x - here) * 0.35
