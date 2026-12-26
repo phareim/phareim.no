@@ -6,30 +6,36 @@
 <script setup>
 import EscHold from '../base/EscHold.vue'
 /**
- * SPACE PADDLE — THE ODYSSEY. The rules are in ./engine.ts (pure, tested in
- * tests/breakout-engine.test.mjs); the look is in ./pixel.ts on Neon Shrine's
- * pixel stage; procedural SFX live in ./audio.ts. This file is the glue:
- * the canvas, the loop, hitstop, particles/lightning/popups, input, sound,
- * and the events and HUD state it reports up to Landing.vue.
+ * SPACE PADDLE — THE ODYSSEY (Legend Edition). The rules are in ./engine.ts
+ * (pure, tested in tests/breakout-engine.test.mjs); the look is in ./pixel.ts
+ * on Neon Shrine's pixel stage; procedural SFX live in ./audio.ts. This file
+ * is the glue: canvas, loop, hitstop, particles/lightning/medal stamps/popups,
+ * input, sound, and the events and HUD/stats state it reports up to Landing.vue.
  *
- * The same shell contract as before: a full-viewport canvas behind the
- * landing card. Before the run starts the canvas plays itself (attract mode)
- * so the landing is alive behind the card. `togglePause` and `quitToGameOver`
- * are exposed for the touch pause button and the pause card.
+ * Full-viewport canvas behind the landing card. Before the run starts the AI
+ * demo plays itself (curving, parrying, and chaining bricks live behind the
+ * title screen). `togglePause`, `quitToGameOver`, and `startNow` are exposed
+ * for the touch pause button, pause card, and start CTA.
  */
-const emit = defineEmits(['score', 'death', 'restart', 'started', 'lives', 'level', 'paused', 'hud'])
+const props = defineProps({
+  mode: { type: String, default: 'odyssey' },
+  dailyKey: { type: String, default: '' },
+})
+
+const emit = defineEmits(['score', 'death', 'restart', 'started', 'lives', 'level', 'paused', 'hud', 'cycle-mode', 'daily-info'])
 
 import { createPixelStage } from '../base/pixel/stage'
-import { drawBigText, bigTextWidth, drawText, textWidth } from '../base/pixel/sprites'
+import { drawBigText, bigTextWidth, drawText, textWidth, wrapText } from '../base/pixel/sprites'
 import {
-  boltCanvas, bossCanvas, brickCanvas, capsuleCanvas, createOdyssey,
-  drawAimLine, drawLightning, hazardCanvas, orbCanvas, paddleCanvas,
-  planetCanvas, portalCanvas, ring,
+  boltCanvas, bossCanvas, brickCanvas, bumperCanvas, capsuleCanvas,
+  createOdyssey, drawAimLine, drawLightning, drawMedalStamp, hazardCanvas,
+  mirrorCanvas, orbCanvas, paddleCanvas, planetCanvas, portalCanvas, ring,
 } from './pixel'
 import {
-  POWER_INFO, SYNERGY_INFO, createGame, startDemo, startRun, stepGame, resize,
-  setPaddleX, triggerAction, quitRun, isOpen, mulberry32, sectorFor,
-  comboMultiplier, hasSynergy, isPlasmaBall, isOverdriveBall,
+  POWER_INFO, RUSH_BOSSES, SYNERGY_INFO, createGame, startDemo, startRun,
+  stepGame, resize, setPaddleX, triggerAction, quitRun, isOpen, mulberry32,
+  sectorFor, comboMultiplier, hasSynergy, isPlasmaBall, isOverdriveBall,
+  osloDateKey, dailySpec,
 } from './engine'
 import { odysseyAudio } from './audio'
 import { safeBottom } from '../base/safeBottom'
@@ -44,7 +50,7 @@ let W = 0
 let H = 0
 let dpr = 1
 let stage = null // Neon Shrine's pixel stage (themes/base/pixel/stage.ts)
-const odyssey = createOdyssey() // five synthwave space sectors (./pixel.ts)
+const odyssey = createOdyssey() // synthwave cosmic backdrops (./pixel.ts)
 let game = null // the rules (./engine.ts)
 
 let flare = 0 // sun & horizon brighten on impacts, chains, and Fever
@@ -55,6 +61,7 @@ let shockwaves = []
 let voltArcs = []
 let warpStreaks = []
 let popups = []
+let stamps = []
 let deathFlash = 0 // red edge flash after a lost life, ~0.4 s decay
 let deathEmitted = false
 let shake = 0
@@ -93,12 +100,24 @@ function inRun() {
   return !!game && !game.demo
 }
 
+function activePaletteIndex(g) {
+  if (g.mode === 'rush') {
+    const idx = Math.min(Math.max(0, g.level - 1), RUSH_BOSSES.length - 1)
+    return RUSH_BOSSES[idx].sectorIdx
+  }
+  if (g.mode === 'daily') {
+    return g.dailyInfo?.sectorIdx ?? 0
+  }
+  return sectorFor(g.level).index
+}
+
 function clearFx() {
   particles = []
   shockwaves = []
   voltArcs = []
   warpStreaks = []
   popups = []
+  stamps = []
   hitstop = 0
   screenFlash = { color: '#ffffff', a: 0 }
   deathEmitted = false
@@ -108,10 +127,14 @@ function clearFx() {
   paddleRecoil = 0
 }
 
+function resolveDailyKey() {
+  return props.dailyKey || osloDateKey()
+}
+
 function startAttract() {
   game = game || createGame({ W, H, bandBottom: safeBottom(), rng: mulberry32((Math.random() * 2 ** 32) >>> 0) })
-  startDemo(game)
-  odyssey.setSector(sectorFor(game.level).index)
+  startDemo(game, { mode: props.mode, dateKey: resolveDailyKey() })
+  odyssey.setSector(activePaletteIndex(game))
   clearFx()
   paused.value = false
   keys = {}
@@ -119,9 +142,14 @@ function startAttract() {
 
 function resetGame() {
   if (!canvas.value || !game) return
-  startRun(game)
+  const dk = props.mode === 'daily' ? osloDateKey() : resolveDailyKey()
+  if (props.mode === 'daily' && dk !== props.dailyKey) {
+    const ds = dailySpec(dk)
+    emit('daily-info', { dateKey: dk, codename: ds.codename, anomalyLabel: ds.anomalyLabel })
+  }
+  startRun(game, { mode: props.mode, dateKey: dk })
   game.events.length = 0
-  odyssey.setSector(sectorFor(game.level).index)
+  odyssey.setSector(activePaletteIndex(game))
   clearFx()
   paused.value = false
   keys = {}
@@ -137,6 +165,23 @@ function resetGame() {
   reportAll()
 }
 
+function startNow() {
+  if (canStart()) resetGame()
+}
+
+watch(
+  () => props.mode,
+  () => {
+    if (game && game.demo) startAttract()
+  },
+)
+watch(
+  () => props.dailyKey,
+  (next, prev) => {
+    if (next && next !== prev && props.mode === 'daily' && game && game.demo) startAttract()
+  },
+)
+
 // ---------------------------------------------------------------- setup
 
 function setupCanvas() {
@@ -146,8 +191,6 @@ function setupCanvas() {
   W = c.offsetWidth
   H = c.offsetHeight
   if (!stage) stage = createPixelStage(c)
-  // About 3 CSS px per pixel on phones and laptops, 4 on big screens, so the
-  // orb and the shield bar read at every size.
   stage.resize(W, H, dpr, W < 600 ? 128 : 360, 225)
   const band = safeBottom()
   if (!game) {
@@ -155,7 +198,7 @@ function setupCanvas() {
   } else {
     resize(game, W, H, band)
   }
-  odyssey.setSector(sectorFor(game.level).index)
+  odyssey.setSector(activePaletteIndex(game))
   odyssey.layout(stage.vw, stage.vh, L(H * 0.62))
 }
 
@@ -167,7 +210,7 @@ function L(v) {
 // ---------------------------------------------------------------- effects
 
 function spawnParticles(x, y, color, count = 10, spread = 220) {
-  const cap = 160
+  const cap = 170
   if (particles.length > cap) particles.splice(0, particles.length - cap)
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2
@@ -195,6 +238,17 @@ function addPopup(x, y, text, color = '#ffffff') {
   popups.push({ x, y, text, color, life: 1, vy: -38 })
 }
 
+function addMedalStamp(x, y, label, points, color) {
+  if (!inRun()) return
+  if (stamps.length >= 5) stamps.shift()
+  // Stagger vertically if another stamp is already near this y so plaques stay crisp.
+  let sy = Math.max(H * 0.24, Math.min(H * 0.62, y))
+  for (const prev of stamps) {
+    if (Math.abs(prev.y - sy) < 62) sy = Math.max(H * 0.2, sy - 64)
+  }
+  stamps.push({ x: Math.max(W * 0.22, Math.min(W * 0.78, x)), y: sy, label, points, color, life: 1.85, maxLife: 1.85 })
+}
+
 function addHitstop(sec) {
   if (reducedMotion || !inRun()) return
   hitstop = Math.min(0.12, Math.max(hitstop, sec))
@@ -205,7 +259,7 @@ function flashScreen(color, a) {
   if (a > screenFlash.a) screenFlash = { color, a }
 }
 
-/** Turn the rules' events into sound, hitstop, particles, popups and HUD updates. */
+/** Turn the rules' events into sound, hitstop, particles, medal stamps, popups and HUD updates. */
 function handleEvents() {
   const ev = game.events.splice(0)
   for (const e of ev) {
@@ -219,6 +273,32 @@ function handleEvents() {
         break
       case 'wall':
         if (live) odysseyAudio.wall()
+        break
+      case 'bumper':
+        flare = Math.max(flare, 0.55)
+        triggerShockwave(e.x, e.y, CYAN, 130)
+        spawnParticles(e.x, e.y, GOLD, 10, 190)
+        if (live) odysseyAudio.bumper()
+        break
+      case 'mirror':
+        flare = Math.max(flare, 0.65)
+        triggerShockwave(e.x, e.y, '#ff8ae0', 150)
+        spawnParticles(e.x, e.y, CYAN, 12, 210)
+        spawnParticles(e.x, e.y, PINK, 6, 170)
+        if (live) {
+          addPopup(e.x, e.y - 10, 'PRISM BANK!', '#ff8ae0')
+          odysseyAudio.mirror()
+        }
+        break
+      case 'medal':
+        flare = Math.max(flare, 1.1)
+        shake = Math.max(shake, 0.45)
+        flashScreen(e.color, 0.14)
+        triggerShockwave(e.x, e.y, e.color, 220)
+        spawnParticles(e.x, e.y, e.color, 22, 270)
+        spawnParticles(e.x, e.y, GOLD, 10, 220)
+        addMedalStamp(e.x, e.y, e.label, e.points, e.color)
+        if (live) odysseyAudio.medal()
         break
       case 'paddle':
         paddleFlash = 1
@@ -370,6 +450,16 @@ function handleEvents() {
         addPopup(e.x, e.y + 14, e.wing ? 'ARMOR!' : `-${e.dmg}`, e.wing ? CYAN : GOLD)
         if (live) odysseyAudio.bossHit(e.wing)
         break
+      case 'corebreach':
+        flare = 1.4
+        shake = 1.0
+        addHitstop(0.065)
+        flashScreen(PINK, 0.22)
+        triggerShockwave(e.x, e.y, PINK, 280)
+        spawnParticles(e.x, e.y, GOLD, 26, 300)
+        addPopup(e.x, e.y + 18, 'CORE BREACH!', PINK)
+        if (live) odysseyAudio.coreBreach()
+        break
       case 'bossphase':
         flare = 1.3
         shake = 1.0
@@ -389,8 +479,17 @@ function handleEvents() {
         triggerShockwave(e.x, e.y, PINK, 300)
         spawnParticles(e.x, e.y, GOLD, 44, 360)
         spawnParticles(e.x, e.y, PINK, 30, 320)
-        addPopup(e.x, e.y, `MONOLITH DOWN +${e.bonus}!`, GOLD)
+        addPopup(e.x, e.y, `BOSS DOWN +${e.bonus}!`, GOLD)
         if (live) odysseyAudio.bossDefeat()
+        break
+      case 'rushvictory':
+        flare = 2.0
+        flashScreen(GOLD, 0.28)
+        triggerShockwave(W / 2, H * 0.45, GOLD, 440)
+        spawnParticles(W / 2, H * 0.45, GOLD, 48, 380)
+        spawnParticles(W / 2, H * 0.45, CYAN, 32, 340)
+        addMedalStamp(W / 2, H * 0.42, 'RUSH CLEAR!', e.bonus + e.livesBonus, GOLD)
+        if (live) odysseyAudio.rushVictory()
         break
       case 'jolt':
         shake = Math.max(shake, 0.7)
@@ -410,17 +509,17 @@ function handleEvents() {
         break
       case 'gameover':
         shake = 1
-        deathFlash = 1
-        triggerShockwave(e.x, e.y, CYAN, 260)
-        spawnParticles(e.x, e.y, CYAN, 40, 320)
+        if (!e.victory) deathFlash = 1
+        triggerShockwave(e.x, e.y, e.victory ? GOLD : CYAN, 280)
+        spawnParticles(e.x, e.y, e.victory ? GOLD : CYAN, 40, 320)
         spawnParticles(e.x, e.y, '#ffffff', 12, 120)
         if (live) {
-          sound.sfx.gameOver()
+          if (!e.victory) sound.sfx.gameOver()
           sound.music.stop()
         }
         break
       case 'levelclear':
-        odyssey.setSector(e.sector.index)
+        odyssey.setSector(activePaletteIndex(game))
         flare = 1.5
         flashScreen(e.sector.accent, 0.16)
         spawnParticles(W / 2, H / 2, e.sector.accent, 34, 320)
@@ -428,6 +527,7 @@ function handleEvents() {
         break
       case 'death':
         if (!deathEmitted) {
+          reportAll()
           deathEmitted = true
           emit('death')
         }
@@ -436,7 +536,7 @@ function handleEvents() {
   }
 }
 
-/** The HUD's numbers and compact meter state, sent up only when values change. */
+/** The HUD's numbers, run stats, and compact meter state, sent up only when values change. */
 function reportAll() {
   if (game.score !== reportedScore) { reportedScore = game.score; emit('score', game.score) }
   if (game.lives !== reportedLives) { reportedLives = game.lives; emit('lives', game.lives) }
@@ -458,13 +558,32 @@ function reportAll() {
     powers.push({ id: 'shield', label: POWER_INFO.shield.label, name: 'SHIELD', color: POWER_INFO.shield.color, sec: 0 })
   }
   const synergies = game.synergies.map(id => ({ id, name: SYNERGY_INFO[id].name, color: SYNERGY_INFO[id].color }))
-  const key = `${sec.index}:${sec.loop}:${game.combo}:${mult}:${game.maxCombo}:${feverPct}:${feverActive ? 1 : 0}:${powers.map(p => `${p.id}${p.sec}`).join(',')}:${synergies.map(s => s.id).join(',')}:${game.boss ? 1 : 0}`
+
+  let stageBadge = `S${sec.stage}`
+  let sectorName = sec.stageName
+  let sectorAccent = sec.accent
+  if (game.mode === 'rush') {
+    const idx = Math.min(Math.max(0, game.level - 1), RUSH_BOSSES.length - 1)
+    const r = RUSH_BOSSES[idx]
+    stageBadge = `B${idx + 1}/3`
+    sectorName = r.name
+    sectorAccent = r.accent
+  } else if (game.mode === 'daily') {
+    stageBadge = `D${game.level}`
+    sectorName = game.dailyInfo?.codename ?? 'DAILY SECTOR'
+    sectorAccent = CYAN
+  }
+
+  const st = game.stats
+  const key = `${game.mode}:${stageBadge}:${sectorName}:${sec.loop}:${game.combo}:${mult}:${game.maxCombo}:${feverPct}:${feverActive ? 1 : 0}:${powers.map(p => `${p.id}${p.sec}`).join(',')}:${synergies.map(s => s.id).join(',')}:${game.boss ? 1 : 0}:${game.victory ? 1 : 0}:${st.bricksBroken}:${st.parries}:${st.medals}:${st.bossesDefeated}`
   if (key !== reportedHudKey) {
     reportedHudKey = key
     emit('hud', {
-      sectorNum: sec.index + 1,
-      sectorName: sec.name,
-      sectorAccent: sec.accent,
+      mode: game.mode,
+      stageBadge,
+      sectorNum: sec.stage,
+      sectorName,
+      sectorAccent,
       loop: sec.loop,
       combo: game.combo,
       mult,
@@ -474,6 +593,16 @@ function reportAll() {
       powers,
       synergies,
       bossActive: !!game.boss,
+      victory: game.victory,
+      stats: {
+        bricksBroken: st.bricksBroken,
+        parries: st.parries,
+        medals: st.medals,
+        sectorsCleared: st.sectorsCleared,
+        bossesDefeated: st.bossesDefeated,
+        maxCombo: st.maxCombo,
+        synergiesTriggered: st.synergiesTriggered,
+      },
     })
   }
 }
@@ -512,7 +641,6 @@ function update(now) {
   lastTime = now
   animSec += dt
 
-  // Visual decay continues cleanly; hitstop freezes simulation for punchy impact.
   flare = Math.max(0, flare - dt * 2.3)
   shake = Math.max(0, shake - 2.8 * dt)
   deathFlash = Math.max(0, deathFlash - dt / 0.4)
@@ -562,6 +690,12 @@ function update(now) {
     pop.life -= 1.15 * dt
     if (pop.life <= 0) popups.splice(i, 1)
   }
+  for (let i = stamps.length - 1; i >= 0; i--) {
+    const st = stamps[i]
+    st.y -= 14 * dt
+    st.life -= dt
+    if (st.life <= 0) stamps.splice(i, 1)
+  }
 }
 
 // ---------------------------------------------------------------- draw
@@ -596,7 +730,6 @@ function drawPlanet(g, nowSec) {
   const px = L(pl.x)
   const py = L(pl.y)
   const pr = L(pl.r)
-  // Faint pulsing orbital gravity well rings!
   const pulse = reducedMotion ? 0 : Math.sin(nowSec * 3) * 1.5
   g.globalAlpha = 0.28
   ring(g, px, py, pr * 2.1 + pulse, TEAL)
@@ -617,7 +750,6 @@ function drawPortals(g, nowSec) {
     const pr = Math.max(4, L(pt.r))
     const img = portalCanvas(pr, pt.color)
     g.drawImage(img, px - (img.width >> 1), py - (img.height >> 1))
-    // Orbiting pixel sparks around the portal rim.
     if (!reducedMotion) {
       for (let k = 0; k < 3; k++) {
         const a = nowSec * 4.5 + (k * Math.PI * 2) / 3
@@ -630,19 +762,49 @@ function drawPortals(g, nowSec) {
   }
 }
 
+function drawBumpers(g) {
+  for (const bm of game.bumpers) {
+    const bw = Math.max(8, L(bm.w))
+    const bh = Math.max(3, L(bm.h))
+    const bx = L(bm.x) - (bw >> 1)
+    const by = L(bm.y) - (bh >> 1)
+    const img = bumperCanvas(bw, bh, bm.flash > 0.25)
+    g.drawImage(img, bx, by)
+    stage.emit(bx + 2, by + Math.floor(bh / 2), Math.max(1, bw - 4), 1)
+    stage.light(L(bm.x), L(bm.y), bw * 0.7, bm.flash > 0.25 ? GOLD : CYAN, bm.flash > 0.25 ? 0.85 : 0.45)
+  }
+}
+
+function drawMirrors(g) {
+  for (const m of game.mirrors) {
+    const img = mirrorCanvas(Math.max(8, L(m.len)), m.slope, m.flash > 0.25)
+    const mx = L(m.x)
+    const my = L(m.y)
+    g.drawImage(img, mx - (img.width >> 1), my - (img.height >> 1))
+    stage.emit(mx - 2, my - 2, 4, 4)
+    stage.light(mx, my, img.width * 1.1, m.flash > 0.25 ? GOLD : '#ff8ae0', m.flash > 0.25 ? 0.95 : 0.55)
+  }
+}
+
 function drawBoss(g, nowSec) {
   const bs = game.boss
   if (!bs) return
   const bw = Math.max(24, L(bs.w))
   const bh = Math.max(9, L(bs.h))
   const bx = L(bs.x) - (bw >> 1)
-  const by = L(bs.y) - (bh >> 1)
+  const crownOffset = bs.variant === 'crown' ? 3 : 0
+  const by = L(bs.y) - (bh >> 1) - crownOffset
   const telegraphOn = bs.telegraph > 0 && (reducedMotion || Math.floor(nowSec * 18) % 2 === 0)
-  const img = bossCanvas(bw, bh, bs.phase, bs.shieldLeft, bs.shieldRight, telegraphOn, bs.flash > 0.3)
+  const img = bossCanvas(bw, bh, bs.phase, bs.shieldLeft, bs.shieldRight, telegraphOn, bs.flash > 0.3, {
+    variant: bs.variant,
+    coreLeftAlive: (bs.coreLeft ?? 1) > 0,
+    coreRightAlive: (bs.coreRight ?? 1) > 0,
+    crownShield: bs.crownShield ?? 0,
+  })
   g.drawImage(img, bx, by)
-  const coreCol = telegraphOn ? '#ffffff' : bs.phase === 3 ? '#ff3b5c' : GOLD
-  stage.emit(bx + Math.floor(bw * 0.35), by + 1, Math.floor(bw * 0.3), bh - 2)
-  stage.light(L(bs.x), L(bs.y), bw * 0.85, coreCol, telegraphOn ? 1.0 : 0.75)
+  const coreCol = telegraphOn ? '#ffffff' : bs.phase === 3 ? '#ff3b5c' : bs.variant === 'crown' ? PINK : GOLD
+  stage.emit(bx + Math.floor(bw * 0.25), by + crownOffset + 1, Math.floor(bw * 0.5), bh - 2)
+  stage.light(L(bs.x), L(bs.y), bw * 0.9, coreCol, telegraphOn ? 1.0 : 0.78)
 }
 
 function drawDrops(g) {
@@ -674,7 +836,6 @@ function drawPaddle(g) {
   const y = L(p.y + paddleRecoil) - extraTop
   g.drawImage(img, x, y)
 
-  // Moving thruster flame on the trailing edge.
   if (Math.abs(p.vx) > 90 && !reducedMotion) {
     const side = p.vx > 0 ? x - 2 : x + w
     g.fillStyle = game.feverTimer > 0 ? GOLD : PINK
@@ -705,7 +866,6 @@ function drawBolts(g) {
 }
 
 function drawGlowing(g, nowSec) {
-  // Mag-Catch aim trajectory sightline.
   for (const ball of game.balls) {
     if (ball.stuck && ball.caught) {
       const chrono = hasSynergy(game, 'chrono')
@@ -713,13 +873,11 @@ function drawGlowing(g, nowSec) {
     }
   }
 
-  // Boss hazards.
   for (const hz of game.hazards) {
-    const img = hazardCanvas(hz.deflected)
+    const img = hazardCanvas(hz.deflected, !!hz.prismatic)
     g.drawImage(img, L(hz.x) - (img.width >> 1), L(hz.y) - (img.height >> 1))
   }
 
-  // Orbs and state-colored trails.
   const big = stage.k < 3.5
   for (const ball of game.balls) {
     const plasma = isPlasmaBall(game, ball)
@@ -745,14 +903,12 @@ function drawGlowing(g, nowSec) {
     }
   }
 
-  // Volt row-zap lightning arcs.
   for (const va of voltArcs) {
     g.globalAlpha = Math.max(0, va.life)
     drawLightning(g, 1, stage.vw - 2, L(va.y), va.seed + nowSec * 12)
   }
   g.globalAlpha = 1
 
-  // Warp teleport beams between portals.
   for (const ws of warpStreaks) {
     g.globalAlpha = Math.max(0, ws.life * 0.85)
     g.strokeStyle = CYAN
@@ -778,7 +934,6 @@ function drawGlowing(g, nowSec) {
   }
   g.globalAlpha = 1
 
-  // Active Kinetic Pulse wave above the paddle.
   if (game.pulseTimer > 0 && game.paddle.visible) {
     const p = game.paddle
     const f = game.pulseTimer / 0.16
@@ -789,7 +944,6 @@ function drawGlowing(g, nowSec) {
     g.globalAlpha = 1
   }
 
-  // Odyssey Fever pulsing golden neon rim along left/right walls.
   if (game.feverTimer > 0 && !game.demo) {
     const pulse = reducedMotion ? 0.7 : 0.45 + 0.4 * Math.sin(nowSec * 12)
     g.globalAlpha = pulse
@@ -813,7 +967,15 @@ function drawGlowing(g, nowSec) {
 
 function drawHudCanvas(nowSec) {
   const hud = stage.hud
-  // Boss HP bar & label sit cleanly below the Solar Monolith, clear of the top HUD and row-4 guard bricks.
+
+  // Subtle arcade demo tag at top-left during Live AI Attract Mode.
+  if (game.demo) {
+    hud.globalAlpha = reducedMotion ? 0.65 : 0.45 + 0.25 * Math.sin(nowSec * 3.2)
+    drawText(hud, 'AI DEMO', 5, 5, CYAN, INK)
+    hud.globalAlpha = 1
+  }
+
+  // Boss HP bar & label cleanly below the Boss, clear of top HUD and row-4 guard bricks.
   if (game.boss && !game.demo) {
     const bs = game.boss
     const barW = Math.min(stage.vw - 28, Math.max(76, Math.round(stage.vw * 0.56)))
@@ -825,11 +987,19 @@ function drawHudCanvas(nowSec) {
     hud.fillStyle = '#2a163e'
     hud.fillRect(bx, by, barW, barH)
     const fillW = Math.max(0, Math.round((bs.hp / bs.maxHp) * barW))
-    hud.fillStyle = bs.phase === 3 ? '#ff3b5c' : bs.phase === 2 ? ORANGE : PINK
+    hud.fillStyle = bs.phase === 3 ? '#ff3b5c' : bs.phase === 2 ? ORANGE : bs.variant === 'crown' ? CYAN : PINK
     hud.fillRect(bx, by, fillW, barH)
     hud.fillStyle = '#fff1b0'
     hud.fillRect(bx, by, fillW, 1)
-    const label = 'SOLAR MONOLITH'
+
+    // Twin-Core Eclipse core pips on left/right of HP bar.
+    if (bs.variant === 'eclipse') {
+      hud.fillStyle = (bs.coreLeft ?? 0) > 0 ? PINK : '#3b2654'
+      hud.fillRect(bx - 5, by, 3, barH)
+      hud.fillStyle = (bs.coreRight ?? 0) > 0 ? CYAN : '#3b2654'
+      hud.fillRect(bx + barW + 2, by, 3, barH)
+    }
+    const label = bs.name
     drawText(hud, label, Math.round((stage.vw - textWidth(label)) / 2), by + barH + 2, GOLD, INK)
   }
 
@@ -843,21 +1013,54 @@ function drawHudCanvas(nowSec) {
   }
   hud.globalAlpha = 1
 
-  // Sector transition banner in crisp pixel typography, blinking out over its last 0.4 s.
+  // Celebratory floating pixel medal stamps!
+  for (const st of stamps) {
+    const alpha = Math.min(1, st.life * 2.2)
+    drawMedalStamp(hud, stage.vw, st.label, st.points, st.color, L(st.x), L(st.y), alpha)
+  }
+
+  // Mode-aware sector/boss transition banner in crisp pixel typography.
   const blinkOff = !reducedMotion && game.banner < 0.4 && Math.floor(nowSec * 8) % 2 === 1
   if (game.banner > 0 && !game.demo && !blinkOff) {
-    const sec = sectorFor(game.level)
-    const title = sec.loop > 1 ? `LOOP ${sec.loop} · S${sec.index + 1}` : `SECTOR ${sec.index + 1}`
     const n = stage.vw > 210 ? 3 : 2
+    let title = ''
+    let sub = ''
+    let warn = ''
+    let accent = GOLD
+
+    if (game.mode === 'rush') {
+      const idx = Math.min(Math.max(0, game.level - 1), RUSH_BOSSES.length - 1)
+      const r = RUSH_BOSSES[idx]
+      title = `BOSS ${idx + 1}/3`
+      sub = r.name
+      warn = r.sub
+      accent = r.accent
+    } else if (game.mode === 'daily') {
+      title = game.level === 1 ? 'DAILY SECTOR' : `DAILY W${game.level}`
+      sub = game.dailyInfo?.codename ?? 'OSLO SEEDED'
+      warn = game.dailyInfo?.anomalyLabel ?? ''
+      accent = CYAN
+    } else {
+      const sec = sectorFor(game.level)
+      title = sec.loop > 2 ? `LOOP ${sec.loop} · S${sec.index + 1}` : `SECTOR ${sec.stage}`
+      sub = sec.stageName
+      warn = game.boss ? `${game.boss.name}` : sec.sub
+      accent = sec.accent
+    }
+
     const tw = bigTextWidth(title, n)
-    const cy = Math.round(L(H * 0.58) - 3.5 * n)
-    drawBigText(hud, title, Math.round((stage.vw - tw) / 2), cy, n, sec.accent, INK)
-    const sub = sec.name
+    const useN = tw > stage.vw - 12 ? Math.max(1, n - 1) : n
+    const tw2 = bigTextWidth(title, useN)
+    const cy = Math.round(L(H * 0.56) - 3.5 * useN)
+    drawBigText(hud, title, Math.round((stage.vw - tw2) / 2), cy, useN, accent, INK)
     const sw = textWidth(sub)
-    drawText(hud, sub, Math.round((stage.vw - sw) / 2), cy + 7 * n + 4, '#fff4ff', INK)
-    if (sec.id === 'monolith') {
-      const warn = 'BOSS ANOMALY'
-      drawText(hud, warn, Math.round((stage.vw - textWidth(warn)) / 2), cy + 7 * n + 14, GOLD, INK)
+    drawText(hud, sub, Math.round((stage.vw - sw) / 2), cy + 7 * useN + 4, '#fff4ff', INK)
+    if (warn) {
+      const lines = wrapText(warn, stage.vw - 8)
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i]
+        drawText(hud, line, Math.round((stage.vw - textWidth(line)) / 2), cy + 7 * useN + 14 + i * 9, GOLD, INK)
+      }
     }
   }
 }
@@ -871,6 +1074,8 @@ function draw() {
   odyssey.drawBack(g, stage, nowSec, reducedMotion, fever, flare)
   drawPlanet(g, nowSec)
   drawPortals(g, nowSec)
+  drawMirrors(g)
+  drawBumpers(g)
   drawBricks(g)
   drawBoss(g, nowSec)
   drawDrops(g)
@@ -882,7 +1087,7 @@ function draw() {
     stage.light(L(ball.x), L(ball.y), isPlasmaBall(game, ball) ? 26 : 20, col, 0.95)
   }
   for (const hz of game.hazards) {
-    stage.light(L(hz.x), L(hz.y), 16, hz.deflected ? CYAN : '#ff3b5c', 0.85)
+    stage.light(L(hz.x), L(hz.y), 16, hz.deflected ? CYAN : hz.prismatic ? PINK : '#ff3b5c', 0.85)
   }
   for (const sw of shockwaves) {
     stage.light(L(sw.x), L(sw.y), Math.max(4, L(sw.radius)), sw.color, sw.life * 0.5)
@@ -893,7 +1098,7 @@ function draw() {
   const m = (shake * 6) / stage.k
   const activeShake = !paused.value && !reducedMotion && shake > 0
   stage.present({
-    ambient: demo ? '#6a5e9c' : fever ? '#a884c8' : '#8e80c4',
+    ambient: demo ? '#786cb0' : fever ? '#a884c8' : '#8e80c4',
     flash: screenFlash.a > 0.01 ? screenFlash : null,
     shakeX: activeShake ? (Math.random() - 0.5) * m : 0,
     shakeY: activeShake ? (Math.random() - 0.5) * m : 0,
@@ -919,12 +1124,13 @@ function isInteractiveElement(el) {
   if (!el || !el.closest) return false
   const tag = el.tagName
   if (tag === 'A' || tag === 'BUTTON' || tag === 'INPUT') return true
-  if (el.closest('a, button, .social-links, .flip-container')) return true
+  if (el.closest('a, button, .social-links, .flip-container, .odyssey-modes')) return true
   return false
 }
 
 function handleKeyDown(e) {
   // Escape belongs to EscHold (tap = pause, 3 s hold = quit); P pauses too.
+  // M belongs to RadioWidget globally.
   if (e.code === 'Escape') return
   if (e.code === 'KeyP' && !e.repeat) {
     if (playing()) {
@@ -936,9 +1142,21 @@ function handleKeyDown(e) {
   keys[e.code] = true
   if (paused.value) return
   if (!playing()) {
-    if (e.code === 'Enter' && !e.repeat && !isInteractiveElement(e.target) && canStart()) {
-      e.preventDefault()
-      resetGame()
+    if (!e.repeat && !isInteractiveElement(e.target) && canStart()) {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        e.preventDefault()
+        emit('cycle-mode', -1)
+        return
+      }
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        e.preventDefault()
+        emit('cycle-mode', 1)
+        return
+      }
+      if (e.code === 'Enter') {
+        e.preventDefault()
+        resetGame()
+      }
     }
     return
   }
@@ -962,7 +1180,6 @@ function handleMouseMove(e) {
 }
 
 function handleMouseDown(e) {
-  // A tap also sends a mousedown after touchend: it must not serve the ball the tap just started.
   if (performance.now() - lastTouchEnd < 700) return
   if (e.button !== 0 || isInteractiveElement(e.target)) return
   if (!playing() || paused.value) return
@@ -994,7 +1211,11 @@ function handleTouchMove(e) {
 }
 
 function handleTouchEnd(e) {
-  if (isInteractiveElement(e.target)) { touchActive = false; return }
+  if (isInteractiveElement(e.target)) {
+    touchActive = false
+    lastTouchEnd = performance.now()
+    return
+  }
   const t = e.changedTouches[0]
   const isTap = t && Math.hypot(t.clientX - tapStartX, t.clientY - tapStartY) < 15 && performance.now() - tapStartTime < 380
   if (isTap && !playing()) {
@@ -1006,10 +1227,13 @@ function handleTouchEnd(e) {
   lastTouchEnd = performance.now()
 }
 
-defineExpose({ togglePause, quitToGameOver, playing: () => playing() })
+defineExpose({ togglePause, quitToGameOver, startNow, playing: () => playing() })
 
 onMounted(() => {
   reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  const dk = resolveDailyKey()
+  const ds = dailySpec(dk)
+  emit('daily-info', { dateKey: dk, codename: ds.codename, anomalyLabel: ds.anomalyLabel })
   setupCanvas()
   startAttract()
   gameRunning = true

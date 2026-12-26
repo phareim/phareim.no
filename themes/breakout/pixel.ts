@@ -1,15 +1,16 @@
 /**
- * SPACE PADDLE — THE ODYSSEY, on Neon Shrine's pixel stage (themes/base/pixel).
- * Five synthwave space sectors (Sunset Horizon, Chrome Drift, Pulse Nebula,
- * Gravity Well, Solar Monolith), seven tactile brick archetypes, a multi-mode
- * cyber paddle, glowing orbs, warp portals, a ringed gravity planet, and the
- * Solar Monolith boss. Everything is drawn in logical pixels; `Breakout.vue`
- * keeps the rules in CSS pixels and converts.
+ * SPACE PADDLE — THE ODYSSEY (Legend Edition), on Neon Shrine's pixel stage
+ * (themes/base/pixel). Five synthwave cosmic palettes across ten handcrafted
+ * sectors, seven tactile brick archetypes, a multi-mode cyber paddle, glowing
+ * orbs, warp portals, a ringed gravity planet, patrolling bumper-pillars,
+ * angled prism mirrors, celebratory medal stamps, and three distinct Monolith
+ * bosses (Mk I, Twin-Core Eclipse, Prism Crown). Everything is drawn in
+ * logical pixels; `Breakout.vue` keeps the rules in CSS pixels and converts.
  */
 import { makeCanvas, type PixelStage } from '../base/pixel/stage'
-import { drawText, mix, sprite } from '../base/pixel/sprites'
+import { drawText, mix, sprite, textWidth } from '../base/pixel/sprites'
 import { drawStars, ditherGradient, paintSun, rect } from '../base/pixel/scenery'
-import type { BrickKind } from './engine'
+import type { BossVariant, BrickKind } from './engine'
 
 type G = CanvasRenderingContext2D
 
@@ -157,7 +158,6 @@ export function brickCanvas(
       }
     }
   } else if (kind === 'nova') {
-    // Explosive Nova core: crimson-orange frame with hot gold starburst center.
     rect(g, '#a81c2c', 1, 1, w - 2, h - 2)
     rect(g, '#ff5e3a', 1, 1, w - 2, 1)
     rect(g, '#ff5e3a', 1, 1, 1, h - 2)
@@ -167,11 +167,9 @@ export function brickCanvas(
     rect(g, SYN.gold, Math.max(2, mx - 2), my, Math.min(5, w - 4), 1)
     rect(g, SYN.gold, mx, Math.max(1, my - 1), 1, Math.min(3, h - 2))
     rect(g, '#ffffff', mx, my, 1, 1)
-    // Corner hazard pips.
     rect(g, SYN.gold, 2, 1, 1, 1)
     rect(g, SYN.gold, w - 3, 1, 1, 1)
   } else if (kind === 'volt') {
-    // Electric Volt relay: deep indigo housing with bright cyan/gold lightning seam.
     rect(g, '#1d1646', 1, 1, w - 2, h - 2)
     rect(g, '#5a60d0', 1, 1, w - 2, 1)
     rect(g, '#100a28', 1, h - 2, w - 2, 1)
@@ -183,7 +181,6 @@ export function brickCanvas(
     rect(g, '#ffffff', 1, my, 1, 1)
     rect(g, '#ffffff', w - 2, my, 1, 1)
   } else if (kind === 'prism') {
-    // Refracting Prism gem: lavender-pink iridescent crystal with cyan & white cross.
     rect(g, '#c84bff', 1, 1, w - 2, h - 2)
     rect(g, '#ff9ef0', 1, 1, w - 2, 1)
     rect(g, SYN.cyan, 1, h - 2, w - 2, 1)
@@ -197,7 +194,6 @@ export function brickCanvas(
       rect(g, '#ffe0ff', mx - 1, Math.min(h - 2, my + 1), 1, 1)
     }
   } else if (kind === 'vault') {
-    // Gleaming Gold Vault brick: bullion border + diamond core + crack on damage.
     rect(g, SYN.gold, 1, 1, w - 2, h - 2)
     rect(g, '#fff1b0', 1, 1, w - 2, 1)
     rect(g, '#fff1b0', 1, 1, 1, h - 2)
@@ -222,6 +218,76 @@ export function brickCanvas(
 
   brickCache.set(key, c)
   if (brickCache.size > 500) brickCache.clear()
+  return c
+}
+
+// ---------------------------------------------------------------- bumpers & prism mirrors
+
+const bumperCache = new Map<string, HTMLCanvasElement>()
+
+/** Patrolling neon-chrome kinetic bumper-pillar. */
+export function bumperCanvas(w: number, h: number, flash: boolean): HTMLCanvasElement {
+  w = Math.max(8, Math.round(w))
+  h = Math.max(3, Math.round(h))
+  const key = `${w}x${h}:${flash ? 1 : 0}`
+  let c = bumperCache.get(key)
+  if (c) return c
+  c = makeCanvas(w, h)
+  const g = c.getContext('2d')!
+  rect(g, SYN.ink, 1, 0, w - 2, h)
+  rect(g, SYN.ink, 0, 1, w, h - 2)
+  const body = flash ? '#fff1b0' : SYN.chrome
+  const hi = flash ? '#ffffff' : SYN.chromeL
+  const cap = flash ? SYN.gold : SYN.neon
+  rect(g, body, 1, 1, w - 2, h - 2)
+  rect(g, hi, 2, 1, w - 4, 1)
+  rect(g, SYN.chromeD, 1, h - 2, w - 2, 1)
+  // Neon endcaps and pulsing kinetic core band.
+  rect(g, cap, 1, 1, 2, h - 2)
+  rect(g, cap, w - 3, 1, 2, h - 2)
+  const midY = Math.max(1, Math.floor(h / 2))
+  rect(g, flash ? '#ffffff' : SYN.cyan, 4, midY, Math.max(1, w - 8), 1)
+  bumperCache.set(key, c)
+  if (bumperCache.size > 120) bumperCache.clear()
+  return c
+}
+
+const mirrorCache = new Map<string, HTMLCanvasElement>()
+
+/** Angled 45° crystalline Prism Mirror sprite (`slope = 1` '/', `-1` '\'). */
+export function mirrorCanvas(len: number, slope: 1 | -1, flash: boolean): HTMLCanvasElement {
+  len = Math.max(8, Math.round(len))
+  const key = `${len}:${slope}:${flash ? 1 : 0}`
+  let c = mirrorCache.get(key)
+  if (c) return c
+  const span = Math.max(7, Math.round(len * Math.SQRT1_2)) + 4
+  c = makeCanvas(span, span)
+  const g = c.getContext('2d')!
+  const core = flash ? '#ffffff' : '#ffe8ff'
+  const edgeA = flash ? SYN.gold : SYN.cyan
+  const edgeB = flash ? SYN.gold : '#ff2fa0'
+  for (let i = 2; i < span - 2; i++) {
+    const x = i
+    const y = slope === 1 ? span - 1 - i : i
+    rect(g, SYN.ink, x - 1, y - 1, 3, 3)
+  }
+  for (let i = 2; i < span - 2; i++) {
+    const x = i
+    const y = slope === 1 ? span - 1 - i : i
+    rect(g, edgeA, x - 1, y, 1, 1)
+    rect(g, edgeB, x + 1, y, 1, 1)
+    rect(g, core, x, y, 1, 1)
+  }
+  // Sparkling tips.
+  const ax = 2
+  const ay = slope === 1 ? span - 3 : 2
+  const bx = span - 3
+  const by = slope === 1 ? 2 : span - 3
+  rect(g, '#ffffff', ax, ay, 1, 1)
+  rect(g, '#ffffff', bx, by, 1, 1)
+
+  mirrorCache.set(key, c)
+  if (mirrorCache.size > 120) mirrorCache.clear()
   return c
 }
 
@@ -263,18 +329,15 @@ export function paddleCanvas(w: number, h: number, opts: boolean | PaddleVisualO
   rect(g, shade, 1, y0 + 2, 1, Math.max(0, h - 4))
   rect(g, shade, w - 2, y0 + 2, 1, Math.max(0, h - 4))
 
-  // Center core gem.
   const m = Math.floor(w / 2)
   rect(g, o.fever ? SYN.neon : SYN.gold, m - 1, y0 + Math.max(1, Math.floor(h / 2) - 1), 3, Math.min(2, h - 2))
   rect(g, '#fff1b0', m - 1, y0 + Math.max(1, Math.floor(h / 2) - 1), 1, 1)
 
-  // Mag-Catch glowing side coils.
   if (o.catch) {
     rect(g, '#dffdff', 2, y0 + 1, 2, 1)
     rect(g, '#dffdff', w - 4, y0 + 1, 2, 1)
   }
 
-  // Laser turret barrels mounted on paddle shoulders (plus center railgun for Twin Beam).
   if (o.laser) {
     const lx = Math.max(2, Math.round(w * 0.15))
     const rx = Math.min(w - 3, w - 1 - lx)
@@ -289,7 +352,6 @@ export function paddleCanvas(w: number, h: number, opts: boolean | PaddleVisualO
     }
   }
 
-  // Drop shadow underneath.
   rect(g, 'rgba(5,3,12,0.5)', 2, y0 + h, w - 4, 1)
 
   paddleCache.set(key, c)
@@ -415,13 +477,48 @@ export function drawAimLine(g: G, x: number, y: number, angle: number, length: n
   }
 }
 
-// ---------------------------------------------------------------- planet, portals, boss, hazards
+/** Celebratory floating pixel medal plaque drawn on the HUD layer. */
+export function drawMedalStamp(
+  hud: G,
+  vw: number,
+  label: string,
+  points: number,
+  color: string,
+  cx: number,
+  cy: number,
+  alpha: number,
+) {
+  const topText = `* ${label} *`
+  const subText = `+${points}`
+  const tw = textWidth(topText)
+  const sw = textWidth(subText)
+  const boxW = Math.max(tw, sw) + 8
+  const boxH = 19
+  const x = Math.max(2, Math.min(vw - boxW - 2, Math.round(cx - boxW / 2)))
+  const y = Math.max(12, Math.round(cy - boxH / 2))
+
+  hud.globalAlpha = Math.max(0, Math.min(1, alpha))
+  // Notched pixel plaque background & bright neon rim.
+  rect(hud, SYN.ink, x + 1, y, boxW - 2, boxH)
+  rect(hud, SYN.ink, x, y + 1, boxW, boxH - 2)
+  rect(hud, color, x + 1, y, boxW - 2, 1)
+  rect(hud, color, x + 1, y + boxH - 1, boxW - 2, 1)
+  rect(hud, color, x, y + 1, 1, boxH - 2)
+  rect(hud, color, x + boxW - 1, y + 1, 1, boxH - 2)
+  rect(hud, '#120826', x + 1, y + 1, boxW - 2, boxH - 2)
+  rect(hud, '#ffffff', x + 2, y + 1, boxW - 4, 1)
+  drawText(hud, topText, x + Math.round((boxW - tw) / 2), y + 3, color, SYN.ink)
+  drawText(hud, subText, x + Math.round((boxW - sw) / 2), y + 11, '#fff1b0', SYN.ink)
+  hud.globalAlpha = 1
+}
+
+// ---------------------------------------------------------------- planet, portals, bosses, hazards
 
 const planetCache = new Map<number, HTMLCanvasElement>()
 
 /**
  * A ringed planet of radius r logical pixels, banded magenta and violet, with
- * a gold ring. The front of the ring crosses the disc; the back hides behind it.
+ * a gold ring.
  */
 export function planetCanvas(r: number): HTMLCanvasElement {
   r = Math.max(4, Math.round(r))
@@ -485,11 +582,20 @@ export function portalCanvas(r: number, color: string): HTMLCanvasElement {
   return c
 }
 
+export interface BossSpriteExtras {
+  variant?: BossVariant
+  coreLeftAlive?: boolean
+  coreRightAlive?: boolean
+  crownShield?: number
+}
+
 const bossCache = new Map<string, HTMLCanvasElement>()
 
 /**
- * THE SOLAR MONOLITH — articulated pixel boss chassis with glowing phase core
- * and destructible left/right wing shields.
+ * Articulated pixel boss chassis for all 3 Monolith tiers:
+ * - 'mk1': Solar Monolith Mk I (central golden eye + flanking cyan shields)
+ * - 'eclipse': Twin-Core Eclipse Monolith (dual fiery/violet eclipsed cores)
+ * - 'crown': Prism Crown Monolith (spired golden crown + crystalline diadem)
  */
 export function bossCanvas(
   w: number,
@@ -499,60 +605,121 @@ export function bossCanvas(
   shieldR: number,
   telegraph: boolean,
   flash: boolean,
+  extras: BossSpriteExtras = {},
 ): HTMLCanvasElement {
   w = Math.max(24, Math.round(w))
   h = Math.max(9, Math.round(h))
-  const key = `${w}x${h}:${phase}:${shieldL}:${shieldR}:${telegraph ? 1 : 0}:${flash ? 1 : 0}`
+  const variant = extras.variant ?? 'mk1'
+  const cl = extras.coreLeftAlive ?? true
+  const cr = extras.coreRightAlive ?? true
+  const cs = extras.crownShield ?? 0
+  const key = `${variant}:${w}x${h}:${phase}:${shieldL}:${shieldR}:${telegraph ? 1 : 0}:${flash ? 1 : 0}:${cl ? 1 : 0}:${cr ? 1 : 0}:${cs}`
   let c = bossCache.get(key)
   if (c) return c
-  c = makeCanvas(w, h)
+
+  const crownTop = variant === 'crown' ? 3 : 0
+  c = makeCanvas(w, h + crownTop)
   const g = c.getContext('2d')!
+  const y0 = crownTop
 
-  const wingW = Math.max(5, Math.round(w * 0.24))
-  const hull = flash ? '#fff4ff' : '#2c1e4a'
-  const hullHi = flash ? '#ffffff' : '#6a52a0'
-  const hullLo = flash ? '#cfc6ff' : '#160d28'
-  const trim = phase === 3 ? '#ff3b5c' : phase === 2 ? '#ff8a3d' : SYN.neon
+  const wingW = Math.max(5, Math.round(w * 0.22))
+  const hull = flash
+    ? '#fff4ff'
+    : variant === 'crown'
+      ? '#321750'
+      : variant === 'eclipse'
+        ? '#1a0c34'
+        : '#2c1e4a'
+  const hullHi = flash ? '#ffffff' : variant === 'crown' ? '#d88aff' : variant === 'eclipse' ? '#9a4ff0' : '#6a52a0'
+  const hullLo = flash ? '#cfc6ff' : '#120822'
+  const trim = phase === 3 ? '#ff3b5c' : phase === 2 ? '#ff8a3d' : variant === 'crown' ? SYN.gold : SYN.neon
 
-  // Outer silhouette with chamfered top & bottom corners.
-  rect(g, SYN.ink, 2, 0, w - 4, h)
-  rect(g, SYN.ink, 0, 2, w, h - 4)
-  rect(g, hull, 2, 1, w - 4, h - 2)
-  rect(g, hull, 1, 2, w - 2, h - 4)
-  rect(g, hullHi, 3, 1, w - 6, 1)
-  rect(g, hullLo, 2, h - 2, w - 4, 1)
-  rect(g, trim, 3, h - 3, w - 6, 1)
+  // Crown spires on top of the Prism Crown Monolith!
+  if (variant === 'crown') {
+    const mid = Math.floor(w / 2)
+    const spires = [Math.round(w * 0.28), mid, Math.round(w * 0.72)]
+    for (const sx of spires) {
+      rect(g, SYN.ink, sx - 2, 1, 5, 2)
+      rect(g, SYN.ink, sx - 1, 0, 3, 2)
+      rect(g, flash ? '#ffffff' : SYN.gold, sx - 1, 1, 3, 2)
+      rect(g, '#ffffff', sx, 0, 1, 2)
+    }
+  }
 
-  // Left & right armored wing plates (cyan when 2 HP, gold/cracked at 1 HP, dark when broken).
+  // Outer silhouette with chamfered corners.
+  rect(g, SYN.ink, 2, y0, w - 4, h)
+  rect(g, SYN.ink, 0, y0 + 2, w, h - 4)
+  rect(g, hull, 2, y0 + 1, w - 4, h - 2)
+  rect(g, hull, 1, y0 + 2, w - 2, h - 4)
+  rect(g, hullHi, 3, y0 + 1, w - 6, 1)
+  rect(g, hullLo, 2, y0 + h - 2, w - 4, 1)
+  rect(g, trim, 3, y0 + h - 3, w - 6, 1)
+
+  // Left & right armored wing plates.
   const drawWing = (x0: number, hp: number) => {
     if (hp <= 0) {
-      rect(g, '#160d28', x0 + 1, 2, wingW - 2, h - 4)
+      rect(g, '#160d28', x0 + 1, y0 + 2, wingW - 2, h - 4)
       return
     }
-    const col = flash ? '#ffffff' : hp >= 2 ? SYN.cyan : SYN.gold
+    const col = flash ? '#ffffff' : hp >= 3 ? '#ff8ae0' : hp === 2 ? SYN.cyan : SYN.gold
     const hi = mix(col, '#ffffff', 0.45)
-    rect(g, col, x0 + 1, 2, wingW - 2, h - 4)
-    rect(g, hi, x0 + 1, 2, wingW - 2, 1)
+    rect(g, col, x0 + 1, y0 + 2, wingW - 2, h - 4)
+    rect(g, hi, x0 + 1, y0 + 2, wingW - 2, 1)
     if (hp === 1) {
-      rect(g, SYN.ink, x0 + Math.floor(wingW / 2), 3, 1, h - 6)
+      rect(g, SYN.ink, x0 + Math.floor(wingW / 2), y0 + 3, 1, h - 6)
     }
   }
   drawWing(1, shieldL)
   drawWing(w - wingW - 1, shieldR)
 
-  // Central Solar Core eye.
-  const cw = Math.max(6, Math.round(w * 0.28))
-  const ch = Math.max(4, h - 4)
-  const cx = Math.floor((w - cw) / 2)
-  const cy = Math.floor((h - ch) / 2)
-  rect(g, SYN.ink, cx - 1, cy - 1, cw + 2, ch + 2)
-  const coreOuter = telegraph ? '#ffffff' : phase === 3 ? '#ff3b5c' : phase === 2 ? '#ff8a3d' : SYN.gold
-  const coreInner = telegraph ? SYN.gold : '#ffffff'
-  rect(g, coreOuter, cx, cy, cw, ch)
-  rect(g, coreInner, cx + Math.floor(cw * 0.25), cy + 1, Math.max(2, Math.floor(cw * 0.5)), Math.max(2, ch - 2))
+  if (variant === 'eclipse') {
+    // Twin-Core Eclipse: dark central bridge + left & right glowing eclipse eyes!
+    const eyeW = Math.max(5, Math.round(w * 0.17))
+    const eyeH = Math.max(4, h - 4)
+    const cy = y0 + Math.floor((h - eyeH) / 2)
+    const lx = Math.round(w * 0.34) - Math.floor(eyeW / 2)
+    const rx = Math.round(w * 0.66) - Math.floor(eyeW / 2)
+    const drawCore = (cx: number, alive: boolean, tint: string) => {
+      rect(g, SYN.ink, cx - 1, cy - 1, eyeW + 2, eyeH + 2)
+      if (!alive) {
+        rect(g, '#1e1030', cx, cy, eyeW, eyeH)
+        rect(g, '#ff3b5c', cx + 1, cy + 1, 1, 1)
+        return
+      }
+      const outer = telegraph ? '#ffffff' : phase === 3 ? '#ff3b5c' : tint
+      rect(g, outer, cx, cy, eyeW, eyeH)
+      rect(g, '#0b0616', cx + 1, cy + 1, Math.max(1, eyeW - 2), Math.max(1, eyeH - 2))
+      rect(g, '#ffffff', cx + Math.floor(eyeW / 2), cy + Math.floor(eyeH / 2), 1, 1)
+    }
+    drawCore(lx, cl, SYN.neon)
+    drawCore(rx, cr, SYN.cyan)
+    // Center eclipse seam.
+    rect(g, SYN.gold, Math.floor(w / 2), y0 + 2, 1, h - 4)
+  } else {
+    // Central Solar Core eye (Mk I & Prism Crown).
+    const cw = Math.max(6, Math.round(w * 0.28))
+    const ch = Math.max(4, h - 4)
+    const cx = Math.floor((w - cw) / 2)
+    const cy = y0 + Math.floor((h - ch) / 2)
+    rect(g, SYN.ink, cx - 1, cy - 1, cw + 2, ch + 2)
+    const coreOuter = telegraph
+      ? '#ffffff'
+      : variant === 'crown'
+        ? (phase === 3 ? '#ff3b5c' : '#ff2fa0')
+        : (phase === 3 ? '#ff3b5c' : phase === 2 ? '#ff8a3d' : SYN.gold)
+    const coreInner = telegraph ? SYN.gold : '#ffffff'
+    rect(g, coreOuter, cx, cy, cw, ch)
+    rect(g, coreInner, cx + Math.floor(cw * 0.25), cy + 1, Math.max(2, Math.floor(cw * 0.5)), Math.max(2, ch - 2))
+    // Prism Crown crystalline diadem shield bar across the core front!
+    if (variant === 'crown' && cs > 0) {
+      const barCol = cs >= 2 ? SYN.cyan : SYN.gold
+      rect(g, barCol, cx - 1, y0 + h - 2, cw + 2, 2)
+      rect(g, '#ffffff', cx, y0 + h - 2, cw, 1)
+    }
+  }
 
   bossCache.set(key, c)
-  if (bossCache.size > 160) bossCache.clear()
+  if (bossCache.size > 220) bossCache.clear()
   return c
 }
 
@@ -566,12 +733,14 @@ const HAZARD_MAP = [
   '..rRr..',
 ]
 
-export function hazardCanvas(deflected: boolean): HTMLCanvasElement {
+export function hazardCanvas(deflected: boolean, prismatic = false): HTMLCanvasElement {
   return sprite(
     HAZARD_MAP,
     deflected
       ? { r: '#2ff3ff', R: '#1a9fc4', y: '#dffdff', w: '#ffffff' }
-      : { r: '#ff3b5c', R: '#9e1638', y: '#ffd23f', w: '#ffffff' },
+      : prismatic
+        ? { r: '#ff2fa0', R: '#9a4ff0', y: '#2ff3ff', w: '#ffffff' }
+        : { r: '#ff3b5c', R: '#9e1638', y: '#ffd23f', w: '#ffffff' },
   )
 }
 
@@ -603,7 +772,6 @@ export function createOdyssey(): Odyssey {
     rect(g, theme.floor, 0, hz, W, H - hz)
     const sunR = Math.min(W * 0.2, 64)
     paintSun(g, W / 2, hz, sunR, theme.sunBand)
-    // On Solar Monolith boss sector, paint a dramatic dark eclipse core with golden corona!
     if (theme.eclipse) {
       const er = Math.max(4, Math.round(sunR * 0.68))
       for (let y = -er; y <= er; y++) {
@@ -612,7 +780,6 @@ export function createOdyssey(): Odyssey {
       }
       ring(g, W / 2, hz, er + 1, SYN.gold)
     }
-    // Perspective grid: receding lines from the vanishing point.
     for (let i = -8; i <= 8; i++) {
       const bottomX = W / 2 + i * (W / 8)
       for (let y = hz; y < H; y++) {
@@ -621,7 +788,6 @@ export function createOdyssey(): Odyssey {
         rect(g, theme.gridFar, x, y)
       }
     }
-    // Neon walls at both edges.
     rect(g, theme.wall, 0, 0, 1, H)
     rect(g, theme.wall, W - 1, 0, 1, H)
   }
@@ -644,11 +810,9 @@ export function createOdyssey(): Odyssey {
     const theme = SECTOR_THEMES[sectorIdx % SECTOR_THEMES.length]!
     if (back) g.drawImage(back, 0, 0)
     drawStars(g, W, hz, time * (fever ? 2.2 : 1), 1, 11 + sectorIdx * 7)
-    // The sun and the horizon glow brighten on hits and during Odyssey Fever.
     const boost = Math.min(0.45, flare * 0.25 + (fever ? 0.25 : 0))
     stage.light(W / 2, hz, W * 0.38, fever ? SYN.gold : theme.sunGlow, 0.4 + boost)
     stage.light(W / 2, H, W * 0.62, fever ? SYN.neon : theme.floorGlow, 0.3 + boost * 0.7)
-    // Horizontal grid lines scroll towards the viewer, accelerating in Fever!
     const speed = fever ? 1.35 : 0.7
     const phase = reduced ? 0 : (time * speed) % 1
     const gridCol = fever ? SYN.gold : theme.grid
