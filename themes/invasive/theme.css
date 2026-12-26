@@ -19,12 +19,13 @@
 }
 
 .invasive-page {
-  min-height: 100vh;
+  height: 100vh;
+  height: var(--app-height, 100dvh);
   background: var(--invasive-bg);
   color: var(--invasive-text);
   font-family: var(--invasive-font);
   position: relative;
-  overflow-x: hidden;
+  overflow: hidden;
 
   /* The contract. */
   --theme-bg: var(--invasive-bg);
