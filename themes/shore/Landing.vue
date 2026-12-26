@@ -93,7 +93,8 @@ let coarsePointer = false
 let resizeObserver: ResizeObserver | null = null
 
 const keys = { left: false, right: false, jump: false, crouch: false }
-const touches: Record<Zone, Set<number>> = { left: new Set(), right: new Set(), crouch: new Set(), jump: new Set() }
+/** What holds each zone: pointer id to pointer type ('touch', 'pen'). */
+const touches: Record<Zone, Map<number, string>> = { left: new Map(), right: new Map(), crouch: new Map(), jump: new Map() }
 
 function resetInput() {
   keys.left = keys.right = keys.jump = keys.crouch = false
@@ -332,7 +333,9 @@ function onZoneDown(e: PointerEvent, kind: Zone) {
   } catch {
     // no capture: the per-zone sets still release on pointerup
   }
-  touches[kind].add(e.pointerId)
+  // The first finger down is the only one: whatever its own kind still holds then lost its finger without a word.
+  if (e.isPrimary) for (const held of Object.values(touches)) for (const [id, type] of held) if (type === e.pointerType) held.delete(id)
+  touches[kind].set(e.pointerId, e.pointerType)
 }
 
 function onZoneUp(e: PointerEvent, kind: Zone) {

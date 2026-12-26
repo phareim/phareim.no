@@ -68,6 +68,9 @@ let touchMode = false
 
 const keys: Record<string, boolean> = {}
 let steerId: number | null = null
+/** What holds the wheel, and the brake: 'touch' or 'pen'. */
+let steerType = ''
+let brakeType = ''
 let steerStartX = 0
 let steerStartY = 0
 let steerStartT = 0
@@ -331,6 +334,8 @@ function beginRun() {
   endT = 0
   sinceGo = -1
   paused.value = false
+  // A press on the title whose lifting never came (a right click's menu takes it) must not hold the wheel.
+  clearInput()
   setPhase('play')
   // OFF starts muted; anything else joins the shared radio at full band.
   if (radioIndex < 0) {
@@ -459,12 +464,19 @@ function onPointerDown(e: PointerEvent) {
       cycleRadio()
       return
     }
+    // The first finger down is the only one: a wheel or a brake still held then lost its finger without a word (the phone
+    // took it), and a kept brake would stop the car for good. A palm beside a pen is another kind, and brakes.
+    if (e.isPrimary && steerType === e.pointerType) steerId = null
+    if (e.isPrimary && brakeType === e.pointerType) brakeId = null
     if (steerId === null) {
       steerId = e.pointerId
+      steerType = e.pointerType
       steerStartX = e.clientX
       steerValue = 0
-    } else if (brakeId === null && e.pointerId !== steerId) {
+    } else if (e.pointerId !== steerId) {
+      // The newest brake counts: the wheel is held all the way, so a brake finger that was lost is only told by the next one.
       brakeId = e.pointerId
+      brakeType = e.pointerType
     }
     return
   }

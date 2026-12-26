@@ -39,8 +39,9 @@ play. Mobile rendering omits the marching camera jolt.
 
 Touch steering follows the finger directly, like Breakout. Holding a stationary
 finger fires the next bolt as soon as the previous one clears; only one player
-bolt exists at a time. The initiating touch owns control until release/cancel;
-blur and page hiding clear held input.
+bolt exists at a time. The initiating touch owns control until release/cancel,
+or until a new finger lands while it is no longer on the glass (a lift the page
+never heard); blur and page hiding clear held input.
 Shots and bombs check the distance travelled between frames for bunker/cannon/
 invader collisions, so a slow frame cannot skip a small target or thin remnant.
 

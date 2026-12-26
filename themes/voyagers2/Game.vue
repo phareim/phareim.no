@@ -398,6 +398,12 @@ function onTouchStart(e: TouchEvent): void {
   if (!usingTouch) { usingTouch = true; measure() }
   wake()
   if (!running) return
+  // A finger whose lift was never reported (a system gesture took it) must not hold the stick or a button.
+  // Before the pause below: leaving the app pauses, and the tap that goes on is the first to tell.
+  const down = (id: number | null) => Array.from(e.touches).some(t => t.identifier === id)
+  if (!down(stickId)) { stickId = null; ui.stick = null }
+  if (!down(fireId)) { fireId = null; ui.fire = false }
+  if (!down(burnId)) { burnId = null; ui.burn = false }
   if (paused.value) {
     // Paused: TURN BACK leaves the sortie for the hub; anywhere else goes on.
     const t = e.changedTouches[0]

@@ -151,7 +151,10 @@ const color = ref<Hex>(PALETTE[9]!)
 const mirror = ref(true)
 const undoStack = newUndo()
 const undoCount = ref(0)
-const undoable = computed(() => undoCount.value > 0)
+/** The stroke being drawn: the pointer that draws it, and the picture before it. */
+const stroke = shallowRef<{ id: number; type: string; before: Texture; last: [number, number] | null } | null>(null)
+// A stroke still open counts: if its finger was lost, ANGRE may be the next thing pressed.
+const undoable = computed(() => undoCount.value > 0 || (!!stroke.value && tex.value !== stroke.value.before))
 const empty = computed(() => !tex.value.px.some(Boolean))
 const dirty = computed(() => !sameTexture(tex.value, initial))
 // Unsaved drawing: the ⌂ chip hides and the back button stays, as in a game run.
@@ -289,8 +292,6 @@ watch([tex, cell, mirror], () => { paint(); schedulePreview() }, { flush: 'post'
 
 // ---------------------------------------------------------------- painting
 
-let stroke: { id: number; before: Texture; last: [number, number] | null } | null = null
-
 function cellOf(e: PointerEvent): [number, number] | null {
   const c = gridRef.value
   if (!c) return null
@@ -305,7 +306,10 @@ function paintAt(x: number, y: number) {
 
 function onDown(e: PointerEvent) {
   // One stroke at a time: a second finger must not replace it (its undo step would be lost).
-  if (stroke) return
+  // But the first finger down of a stroke's own kind is alone on the glass, so that stroke lost its finger without a word:
+  // it ends here, and the new one draws. A palm beside a pen is another kind, and does nothing.
+  if (stroke.value && !(e.isPrimary && e.pointerType === stroke.value.type)) return
+  endStroke()
   if (e.button !== 0 && e.pointerType === 'mouse') return
   e.preventDefault()
   const at = cellOf(e)
@@ -317,23 +321,28 @@ function onDown(e: PointerEvent) {
     return
   }
   gridRef.value?.setPointerCapture(e.pointerId)
-  stroke = { id: e.pointerId, before, last: at }
+  stroke.value = { id: e.pointerId, type: e.pointerType, before, last: at }
   paintAt(at[0], at[1])
 }
 
 function onMove(e: PointerEvent) {
-  if (!stroke || e.pointerId !== stroke.id) return
+  const s = stroke.value
+  if (!s || e.pointerId !== s.id) return
   const at = cellOf(e)
-  if (!at) { stroke.last = null; return }
-  const from = stroke.last ?? at
+  if (!at) { s.last = null; return }
+  const from = s.last ?? at
   for (const [x, y] of lineCells(from[0], from[1], at[0], at[1])) paintAt(x, y)
-  stroke.last = at
+  s.last = at
 }
 
 function onUp(e: PointerEvent) {
-  if (!stroke || e.pointerId !== stroke.id) return
-  if (tex.value !== stroke.before) commitUndo(stroke.before)
-  stroke = null
+  if (stroke.value?.id === e.pointerId) endStroke()
+}
+
+/** The whole stroke is one undo step. Whatever else touches the undo stack ends an open stroke first, or its step lands out of order. */
+function endStroke() {
+  if (stroke.value && tex.value !== stroke.value.before) commitUndo(stroke.value.before)
+  stroke.value = null
 }
 
 function commitUndo(before: Texture) {
@@ -342,6 +351,7 @@ function commitUndo(before: Texture) {
 }
 
 function undo() {
+  endStroke()
   const prev = popUndo(undoStack)
   undoCount.value = undoStack.stack.length
   if (!prev) return
@@ -367,6 +377,7 @@ function toggleMirror() {
 
 function clearAll() {
   ctx.ask('Vil du tømme hele?', () => {
+    endStroke()
     commitUndo(tex.value)
     tex.value = blankTexture(kind)
     ctx.sfx('whoosh')

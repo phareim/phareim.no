@@ -1859,7 +1859,10 @@ function clearInput() {
 }
 
 function handleTouchStart(e) {
-  if (isInteractiveElement(e.target) || activeTouchId !== null) return
+  if (isInteractiveElement(e.target)) return
+  // The first finger keeps the cannon while it is on the glass. One whose lift was never heard (the text under it went away,
+  // or the phone took it) does not.
+  if (activeTouchId !== null && Array.from(e.touches).some(q => q.identifier === activeTouchId)) return
   const t = e.changedTouches[0]
   if (!t) return
   activeTouchId = t.identifier
