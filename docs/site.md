@@ -54,7 +54,7 @@ to it, start `npm run dev` and run `npm run smoke:zelda`
 (`scripts/zelda-lab/smoke.mjs`; `-- <url> [shotsDir]` for another address), a
 phone-sized headless Chrome that loads the game with a save, opens the menu's
 pages with M, N and P, turns the cassette with V and the button in the corner, presses the
-chart, closes with Escape, empties every canvas and changes the map (the picture must come back), and fails on a wrong state, a blank canvas or a
+chart, closes with Escape, changes enough tiles for a larger sheet of cards (those in sight must stay whole), empties every canvas and changes the map (the picture must come back), and fails on a wrong state, a blank canvas or a
 logged error. It needs a Chrome with WebGL (`CHROME_BIN`) and is not part of
 the deploy.
 
