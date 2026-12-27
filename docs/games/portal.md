@@ -25,7 +25,9 @@ the world to a place on the screen: the links lie over their signs by it). While
 the page is up there is no HUD, touch deck, music or menu. The address follows
 the hero: `/` up there, `/?coast=1` in the town, and the browser's Back and
 Forward walk him. `↑ HOME` in the town takes him to the foot of the stairs and up.
-Without WebGL the page is the same words and links on a plain dusk sky.
+Until the world is drawn the screen is plain night, and words and world come up
+together; without WebGL the same words and links come after eight seconds, on a
+plain dusk sky.
 Coming back from a game (`portal.return`) lands in the town.
 
 The Neon Coast below is a small neon town you walk around in, and the west end

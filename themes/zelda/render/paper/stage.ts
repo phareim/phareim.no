@@ -302,7 +302,8 @@ export function createPaperStage(): PaperStage {
     shadowDirty = true
   }
 
-  const size = { vw: 320, vh: 200, rw: 640, rh: 400, mult: 2 }
+  // (Nothing yet: the first `resize` must always set the canvas, whatever the screen.)
+  const size = { vw: 320, vh: 200, rw: 0, rh: 0, mult: 2 }
   const focus = { x: 0, z: 0 }
   // Actual zoomed visible tile span at the focus plane (updated each frame by `updateCamera`).
   let lastVisibleW = 16

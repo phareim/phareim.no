@@ -73,7 +73,7 @@ function place(k: number, at: ((x: number, y: number, up: number) => { x: number
   if (k <= 0) return
   copy.value.style.transform = `translate3d(0, ${((k - 1) * 105).toFixed(2)}%, 0)`
   const seen = String(Math.max(0, Math.min(1, k * 2.5 - 1.5)))
-  links.value.style.opacity = down.value.style.opacity = seen
+  if (placed.value || k < 1) links.value.style.opacity = down.value.style.opacity = seen
   if (!at) return
   placed.value = true
   // (The arrow hangs on the roof over the doorway the stairs come out of.)
@@ -108,13 +108,37 @@ defineExpose({ place })
 .site a,
 .site button { pointer-events: auto; }
 
-/* The hour the town is in, until the world is drawn. */
+/* Plain night until the world is drawn: then page and world come up together. Where the world never comes (no WebGL, no
+   script) the words come by themselves after a while, over a dusk of their own. */
+.site:not(.site--placed) > :not(.site-sky) {
+  opacity: 0;
+  animation: site-late 0.4s ease 8s forwards;
+}
+
+.site--placed > :not(.site-sky) { animation: site-late 0.4s ease; }
+
+@keyframes site-late {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .site-sky {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, #1c1544 0%, #3a2466 34%, #8e4a8e 50%, #3a2450 62%, #1a1030 100%);
-  transition: opacity 0.5s ease;
+  background: #160e37;
+  transition: opacity 0.4s ease;
 }
+
+.site-sky::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #1c1544 0%, #3a2466 34%, #8e4a8e 50%, #3a2450 62%, #1a1030 100%);
+  opacity: 0;
+  animation: site-late 0.4s ease 8s forwards;
+}
+
+.site--placed .site-sky::after { animation: none; }
 
 .site--placed .site-sky { opacity: 0; }
 
