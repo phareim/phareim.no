@@ -87,7 +87,7 @@ export const PAPERWOOD: MapDef = {
     'TT...,,,.....................;;;....;.............;;;..;...........j.............;;;;..;.,,,,.TT',
     'TTT.,,,.....q.TTTTTT.........;;;....;............;;;;..;.k...................TTTT;;.1;.;;;,,,,.T',
     'TTT;,,....:.;.TTTTT..;;..........;.;.....;;;...............:..;;.....;;;.....TTTT.......;;;,,,.T',
-    'TTT;,.b......TTTTZZZTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTZZZTTT.......;...,.T',
+    'TTT;,........TTTTZZZTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTZZZTTT.......;...,.T',
     'TTT.,.......TTTTTZZZTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTZZZTTT.......;.T.,,T',
     'TTTt<tTTTTTTTTTTTZZZTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTZZZTTTTTTTTTTTTTTt>t',
   ],

@@ -929,7 +929,7 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
       const wx = tx + 0.5
       const wy = ty + 0.5
       if (zone?.(t, tx, ty)) continue
-      if (drawLabLive(g, world, s, kind, info.def.look, t, tx, ty, px, py, time, reduced, lights)) continue
+      if (drawLabLive(g, world, s, kind, info.def.look, t, tx, ty, px, py, time, reduced, lights, alone)) continue
       switch (t) {
         case '~': {
           const ph = tm * 1.6 + hash2(tx, ty) * 6
@@ -1066,7 +1066,7 @@ export function drawLiveTiles(g: G, world: World, s: GameState, cx: number, cy: 
           break
         }
         case 'b': {
-          if (m.moving.some(b => b.tx === tx && b.ty === ty)) break
+          if (!alone && m.moving.some(b => b.tx === tx && b.ty === ty)) break
           drawBlock(g, px, py)
           break
         }

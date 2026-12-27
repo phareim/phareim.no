@@ -233,6 +233,7 @@ export function paintNewObject(look: string | undefined, g: G, t: TileChar, px: 
 export function drawLabLive(
   g: G, world: World, s: GameState, kind: MapKind, look: string | undefined, t: TileChar,
   tx: number, ty: number, px: number, py: number, time: number, reduced: boolean, lights: Light[],
+  alone = false,
 ): boolean {
   const m = s.map
   const info = mapInfo(world, m.id)
@@ -242,7 +243,7 @@ export function drawLabLive(
   const tm = reduced ? 0 : time
   switch (t) {
     case 'B':
-      if (m.moving.some(b => b.tx === tx && b.ty === ty)) return true
+      if (!alone && m.moving.some(b => b.tx === tx && b.ty === ty)) return true
       drawPsiBlock(g, px, py, 0.55 + 0.25 * Math.sin(tm * 3 + tx))
       lights.push({ x: wx, y: wy, r: 1.1, color: '#ff8ae0', a: 0.35 })
       return true

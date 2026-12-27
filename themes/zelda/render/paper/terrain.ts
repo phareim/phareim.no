@@ -1626,6 +1626,8 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         buildWalls(a, s)
         buildTileCutouts(a, s.map)
         buildForest(a, world, s.map, focus)
+        if (a.kind === 'dungeon') lastZoneKey = `${s.zone.x},${s.zone.y},${s.zone.w},${s.zone.h}`
+        lastMovingKey = s.map.moving.length ? s.map.moving.map(mv => `${mv.tx},${mv.ty}`).join(';') : ''
       } else {
         if (renderer) forest.more(renderer, focus)
         foresee(world, s)
