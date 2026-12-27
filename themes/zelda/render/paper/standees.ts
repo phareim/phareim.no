@@ -1905,6 +1905,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
         opacity: 0.78,
         depthWrite: false,
         side: THREE.DoubleSide,
+        forceSinglePass: true, // one flat card: three's two passes (back, front) would only draw it twice
       })
     } else {
       material = createPaperStandeeMaterial({
@@ -2049,6 +2050,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
         opacity: 0.78,
         depthWrite: false,
         side: THREE.DoubleSide,
+        forceSinglePass: true, // one flat card: three's two passes (back, front) would only draw it twice
       })
     } else {
       material = createPaperStandeeMaterial({
@@ -2145,6 +2147,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
         opacity: 0.9,
         depthWrite: false,
         side: THREE.DoubleSide,
+        forceSinglePass: true,
       })
       slot = {
         key: pKey,

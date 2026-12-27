@@ -856,14 +856,14 @@ const rulesAlone = () => ruleLoose(true, viewList())
 /** Syncs `sideBUnlocked` with `hasSideB(state)`, queuing the dramatic corner reveal when earned during active play. */
 function syncSideBUnlocked(allowReveal = true) {
   if (!state) return
-  const unlocked = hasSideB(state)
-  if (unlocked !== sideBUnlocked.value) {
-    const earned = unlocked && !sideBUnlocked.value
-    sideBUnlocked.value = unlocked
+  const sideB = hasSideB(state)
+  if (sideB !== sideBUnlocked.value) {
+    const earned = sideB && !sideBUnlocked.value
+    sideBUnlocked.value = sideB
     pausedDrawn = false
     if (earned && allowReveal) pendingCassetteReveal = true
   }
-  if (!unlocked && state.view !== 'flat') turnRule('flat')
+  if (!sideB && state.view !== 'flat') turnRule('flat')
 }
 
 /**
@@ -1748,10 +1748,10 @@ function begin(save: SaveData | null, at: Spot | null, banner = false) {
   // Keep Side A/B across warps only once unlocked; a fresh or locked run always starts on Side A ('flat').
   const side = state.view
   state = createGame(WORLD, { save, at, seed: Date.now() >>> 0, session: signedIn })
-  const unlocked = hasSideB(state)
-  sideBUnlocked.value = unlocked
+  const sideB = hasSideB(state) // not `unlocked`: that name is the sound's (awake or not), and the last lines here ask for it
+  sideBUnlocked.value = sideB
   pendingCassetteReveal = false
-  turnRule(unlocked ? side : 'flat')
+  turnRule(sideB ? side : 'flat')
   syncSound()
   writeOut(state)
   // Before the prism only in development: out there it would empty the woods at noon for anyone.
