@@ -47,7 +47,7 @@ describe('editable homepage (homepage.html)', () => {
       assert.match(spot.accent, /^#[0-9a-f]{3,8}$/i, `${spot.id} has a hex accent`)
     }
 
-    assert.match(parsed.stairs.title, /Neon Coast/i)
+    assert.ok(parsed.stairs.title.length > 0)
     assert.ok(parsed.stairs.subtitle.length > 0)
   })
 
@@ -81,6 +81,8 @@ describe('editable homepage (homepage.html)', () => {
     assert.ok(heights.filter((y, i) => i && y === heights[i - 1]).length > heights.length * 0.4, 'it has treads')
     assert.ok(Math.abs(at(STAIRS.z1 - 0.001) - STAIRS.foot) < 0.05, 'the foot is level with the plaza')
     assert.equal(at(FOOT_SPOT.y), null)
+    // Up against the railing the hero is drawn in front of his feet (2.66 at most), and still on the terrace.
+    assert.equal(houseY('overworld', 19, 2.66 + 0.375), TERRACE.y)
     assert.equal(houseY('home', STAIR_MID, 4.5), null, 'no other map has it')
     // The page is up on the terrace and gone in the town.
     assert.equal(frontOf('overworld', HOME_SPOT.x, HOME_SPOT.y), 1)

@@ -7,7 +7,7 @@
 import * as THREE from 'three'
 import { EAVES_Y, ridgeOf } from '../atlas8bit'
 import { createPaperSurfaceMaterial } from '../paperShader'
-import { STAIRS, STAIR_RISE, STAIR_TREAD, TERRACE } from '../../../world/stairs'
+import { STAIRS, STAIR_RISE, STAIR_TREAD, TERRACE, TERRACE_LIP } from '../../../world/stairs'
 import type { Plate } from '../../foes/cutout'
 import type { ZoneBuildContext } from './types'
 
@@ -58,6 +58,7 @@ export function buildHouseTop(ctx: ZoneBuildContext, glow: (x: number, y: number
   const T = TERRACE
   const lip = 0.3
   const planks = 7
+  const front = T.z1 + TERRACE_LIP
   for (let i = 0; i < planks; i++) {
     const z0 = T.z0 - 0.3 + (i * (T.z1 + 0.12 - T.z0 + 0.3)) / planks
     const z1 = T.z0 - 0.3 + ((i + 1) * (T.z1 + 0.12 - T.z0 + 0.3)) / planks
@@ -71,17 +72,18 @@ export function buildHouseTop(ctx: ZoneBuildContext, glow: (x: number, y: number
   }
   quad([T.x0 - lip, T.y - 0.012, T.z0 - 0.3], [T.x0 - lip, T.y - 0.012, T.z1 + 0.12], [T.x1 + lip, T.y - 0.012, T.z1 + 0.12], [T.x1 + lip, T.y - 0.012, T.z0 - 0.3], [0, 1, 0], '#4c3044')
   for (const [a, b] of [[T.x0 - lip, STAIRS.x0], [STAIRS.x1, T.x1 + lip]] as const) {
-    // The cream edge of the floor, and the boards of the storey under it, with its lit windows.
-    box(a, T.y - 0.12, T.z1 + 0.06, b, T.y + 0.012, T.z1 + 0.14, CREAM, CREAM_D)
-    for (let x = a, i = 0; x < b - 0.01; x += 0.25, i++) quad([x, T.y - 0.12, T.z1 + 0.06], [x, 1.2, T.z1 + 0.06], [Math.min(b, x + 0.25), 1.2, T.z1 + 0.06], [Math.min(b, x + 0.25), T.y - 0.12, T.z1 + 0.06], [0, 0, 1], BOARD[i % 2]!)
+    // The last plank, out to the railing; the cream edge of the floor; and the boards of the storey under it, with its lit windows.
+    quad([a, T.y, T.z1 + 0.1], [a, T.y, front], [b, T.y, front], [b, T.y, T.z1 + 0.1], [0, 1, 0], DECK[1])
+    box(a, T.y - 0.12, front - 0.08, b, T.y + 0.012, front, CREAM, CREAM_D)
+    for (let x = a, i = 0; x < b - 0.01; x += 0.25, i++) quad([x, T.y - 0.12, front - 0.08], [x, 1.2, front - 0.08], [Math.min(b, x + 0.25), 1.2, front - 0.08], [Math.min(b, x + 0.25), T.y - 0.12, front - 0.08], [0, 0, 1], BOARD[i % 2]!)
   }
   for (const [x, s] of [[T.x0 - lip, -1], [T.x1 + lip, 1]] as const) {
-    quad([x, T.y, T.z0 - 0.3], [x, 0, T.z0 - 0.3], [x, 0, T.z1 + 0.06], [x, T.y, T.z1 + 0.06], [s, 0, 0], BOARD[1])
+    quad([x, T.y, T.z0 - 0.3], [x, 0, T.z0 - 0.3], [x, 0, front - 0.08], [x, T.y, front - 0.08], [s, 0, 0], BOARD[1])
   }
 
   // The railing along the front, open where the stairs begin.
   const RAIL = 0.5
-  const z = T.z1 + 0.02
+  const z = front - 0.1
   for (const [a, b] of [[T.x0 - lip + 0.04, STAIRS.x0 + 0.02], [STAIRS.x1 - 0.02, T.x1 + lip - 0.04]] as const) {
     box(a, T.y + RAIL - 0.07, z - 0.04, b, T.y + RAIL, z + 0.05, CREAM, WOOD_L)
     box(a, T.y + 0.1, z - 0.02, b, T.y + 0.15, z + 0.03, WOOD_L, WOOD)
@@ -144,7 +146,7 @@ export function buildHouseTop(ctx: ZoneBuildContext, glow: (x: number, y: number
     }
     // A post at the head.
     const px = side ? STAIRS.x1 - 0.2 : STAIRS.x0
-    box(px, T.y, z - 0.08, px + 0.2, T.y + 0.72, z + 0.12, CREAM, WOOD)
+    box(px, T.y - STAIR_RISE, z - 0.08, px + 0.2, T.y + 0.72, z + 0.12, CREAM, WOOD)
   }
 
   // ---- The roof goes on over the last of the flight ----

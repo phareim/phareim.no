@@ -274,13 +274,17 @@ defineExpose({ place })
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 10px 22px 8px;
+  gap: 2px;
+  box-sizing: content-box;
+  width: 7.6em;
+  padding: 8px 14px 6px;
+  text-align: center;
+  text-wrap: balance;
   color: var(--ink);
   font: inherit;
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 500;
-  line-height: 24px;
+  line-height: 20px;
   letter-spacing: -0.01em;
   background: rgba(24, 14, 52, 0.82);
   border: 0;
@@ -296,6 +300,7 @@ defineExpose({ place })
 }
 
 .site-down svg {
+  flex: none;
   width: 26px;
   height: 26px;
   fill: none;
@@ -325,8 +330,8 @@ defineExpose({ place })
   .site-link span { padding: 1px 2px 2px; }
   .site-links { gap: 9px; }
   .site .hp-meta { font-size: 12px; max-width: 14em; text-align: right; line-height: 17px; }
-  .site-down { flex-direction: row; gap: 6px; font-size: 16px; padding: 8px 10px 8px 14px; }
-  .site-down svg { width: 22px; height: 22px; }
+  .site-down { font-size: 14px; line-height: 16px; padding: 6px 8px 3px; }
+  .site-down svg { width: 18px; height: 18px; }
 }
 
 @media (min-width: 621px) and (min-height: 880px) {
@@ -348,7 +353,7 @@ defineExpose({ place })
   .site-cta { top: 0; }
   .site-link { font-size: 12px; }
   .site .hp-lead { max-width: none; margin-top: 4px; font-size: 14.5px; line-height: 20px; }
-  .site-down { flex-direction: row; gap: 6px; padding: 5px 12px; font-size: 16px; }
+  .site-down { flex-direction: row; gap: 8px; width: 13.5em; padding: 5px 12px; font-size: 14px; line-height: 17px; }
   .site-down svg { width: 22px; height: 22px; }
 }
 

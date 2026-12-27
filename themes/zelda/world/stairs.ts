@@ -10,6 +10,9 @@
 /** The terrace: two rows deep, over the house and the library beside it. */
 export const TERRACE = { x0: 15, x1: 31, z0: 1, z1: 3, y: 3 } as const
 
+/** How far the floor and its railing stand out over the front. */
+export const TERRACE_LIP = 0.28
+
 /** The flight: two tiles wide, as deep as the house. The last of it runs under the roof, from `cover` to the doorway at `z1`. */
 export const STAIRS = { x0: 22, x1: 24, z0: 3, z1: 8, foot: 0.07, steps: 13, cover: 6.45 } as const
 
@@ -37,6 +40,8 @@ export const stepAt = (x: number, z: number) => (onStairs(x, z) ? Math.floor((z 
 export function houseY(mapId: string, x: number, z: number): number | null {
   if (mapId !== 'overworld') return null
   if (onTerrace(x, z)) return TERRACE.y
+  // (The floor goes on to the railing: whoever stands close behind it is drawn a little in front of his feet.)
+  if (onTerrace(x, z - TERRACE_LIP) && !onStairs(x, z)) return TERRACE.y
   if (!onStairs(x, z)) return null
   const at = (z - STAIRS.z0) / STAIR_TREAD
   const i = Math.floor(at)

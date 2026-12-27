@@ -107,7 +107,7 @@ export function parseHomepageHtml(raw: string): ParsedHomepage {
   const titleMatch = stairsBlock.match(/<[^>]*\bdata-stairs-title\b[^>]*>([\s\S]*?)<\/[^>]+>/i)
   const subMatch = stairsBlock.match(/<[^>]*\bdata-stairs-sub\b[^>]*>([\s\S]*?)<\/[^>]+>/i)
   const stairs: HomeStairs = {
-    title: titleMatch ? stripTags(titleMatch[1] ?? '') : 'Neon Coast',
+    title: titleMatch ? stripTags(titleMatch[1] ?? '') : 'Welcome to my weird corner of the internet',
     subtitle: subMatch ? stripTags(subMatch[1] ?? '') : 'Down the stairs, through my house',
   }
 

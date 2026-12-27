@@ -7,7 +7,7 @@ hero is in the town), written in `homepage.html` at the repo root and read by
 `homepageParser.ts`. Each profile there (LinkedIn, X, GitHub, Bluesky,
 Facebook, phareim.md) is a link and a sign on the terrace; the link is the
 whole sign. Walk up to a sign and its text takes the place of the page's own;
-A opens it. The arrow over the doorway, `Neon Coast`, walks the hero down.
+A opens it. The arrow over the doorway (its text is `data-stairs-title`) walks the hero down.
 A new profile needs a mark in `MARKS` (`zones/house.ts`); an unknown icon is a globe.
 
 **The stairs** (`themes/zelda/world/stairs.ts` has every measure: terrace,
