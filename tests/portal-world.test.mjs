@@ -837,7 +837,7 @@ describe('portal world', () => {
     assert.equal(spot.map, 'overworld')
     // East of the fountain (columns 19-22, rows 9-14), in sight of the plaza start on a phone and a desktop.
     assert.ok(spot.x >= 23 && spot.x <= 27 && spot.y >= 9 && spot.y <= 14, `the viewfinder stands at (${spot.x},${spot.y})`)
-    assert.equal(spot.ent.label, 'VIEWFINDER')
+    assert.equal(spot.ent.label, 'TAPE POST')
     assert.equal(spot.ent.lines, undefined, 'the view strip is the viewfinder\'s text')
     for (const sword of [false, true]) {
       const g = session()

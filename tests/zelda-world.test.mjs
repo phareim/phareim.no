@@ -55,7 +55,7 @@ function outThere() {
 function armed(map, entry, warp) {
   const s = Z.createGame(Z.WORLD, { seed: 2, at: { map, entry } })
   Object.assign(s.inv, { sword: true, bombBag: true, bombs: 10, hook: true })
-  for (const f of ['item:sword', 'item:bombBag', 'item:hook']) s.flags[f] = true
+  for (const f of ['item:sword', 'item:bombBag', 'item:hook', 'item:cassette']) s.flags[f] = true
   const info = Z.mapInfo(Z.WORLD, map)
   if (warp) for (let y = warp.y - 3; y <= warp.y + 3; y++) for (let x = warp.x - 3; x <= warp.x + 3; x++) {
     const t = info.base[y * info.w + x]
@@ -65,14 +65,14 @@ function armed(map, entry, warp) {
   return s
 }
 
-/** Where the folk who stand aside only for a blade stand (the wardens), as `map|tile`. */
+/** Where the folk who stand aside only for the B-Side (or a blade) stand (the wardens), as `map|tile`. */
 function bladeGuards() {
   const out = new Set()
   for (const [id, def] of Object.entries(Z.WORLD.maps)) {
     const w = [...def.rows[0]].length
     def.rows.forEach((r, y) => [...r].forEach((ch, x) => {
       const e = def.marks?.[ch]?.ent
-      if (e?.t === 'npc' && e.hide && 'item' in e.hide && e.hide.item === 'sword') out.add(`${id}|${y * w + x}`)
+      if (e?.t === 'npc' && e.hide && (('item' in e.hide && e.hide.item === 'sword') || ('flag' in e.hide && e.hide.flag === 'item:cassette'))) out.add(`${id}|${y * w + x}`)
     }))
   }
   return out

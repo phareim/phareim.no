@@ -23,7 +23,14 @@ function edged(p: Plate): HTMLCanvasElement {
 }
 
 export function furnishMossa(ctx: ZoneBuildContext): void {
-  const groups = { always: new THREE.Group(), done: new THREE.Group(), home: new THREE.Group(), before: new THREE.Group() }
+  const groups = {
+    always: new THREE.Group(),
+    sideA: new THREE.Group(),
+    sideB: new THREE.Group(),
+    done: new THREE.Group(),
+    home: new THREE.Group(),
+    before: new THREE.Group(),
+  }
   for (const g of Object.values(groups)) ctx.addDynamic(g)
 
   /** A card of w x h px, its foot at (x, y, z). */
@@ -80,13 +87,66 @@ export function furnishMossa(ctx: ZoneBuildContext): void {
   card('always', 14, 20, 2.55, 0, 1.62, chair('#4e7a3c', '#2b4a28'))
   card('home', 14, 20, 5.32, 0, 1.62, chair('#c4861c', '#6a4432'))
 
-  // Five people and a van, forty years ago: she has it where she can see it from the stove.
-  card('always', 19, 13, 2.5, 0.62, 1.03, p => {
+  // Five people and a van, forty years ago: she has it where she can see it from the stove (Side A).
+  card('sideA', 19, 13, 2.5, 0.62, 1.03, p => {
     p.poly([0, 0, 19, 0, 19, 13, 0, 13], '#c4861c', { lit: '#fff1b0', shade: '#6a4432' })
     p.poly([2, 2, 17, 2, 17, 11, 2, 11], (x, y) => (y > 8 ? '#5b4a6a' : dither(x, y, (y - 2) / 8) ? '#e8b0a8' : '#b98cc0'), { ink: null })
     p.poly([9, 4, 17, 4, 17, 9, 9, 9], '#7a6a94', { lit: '#fff4de', ink: null }); p.dot(14, 5, '#fff1b0', 2, 2); p.dot(10, 9, INK, 2, 1); p.dot(14, 9, INK, 2, 1)
     for (const [x, y, c] of [[3, 5, '#c4861c'], [5, 6, '#4e7a3c'], [7, 5, '#3a2418'], [11, 6, '#2a1f4a'], [13, 7, '#574a3c']] as const) { p.dot(x, y, '#f5c3a8', 1, 1); p.dot(x, y + 1, c, 2, 10 - y) }
   }, { glow: 0.35 })
+
+  // ---- Side B ("then" — forty years ago, the clockmaker's cottage) ----
+  // Unbroken steel breastplate resting on the stove before Mossa forged it into a waffle iron.
+  card('sideB', 24, 18, 7.45, 1.16, 1.32, p => {
+    p.poly([4, 2, 8, 0, 12, 3, 16, 0, 20, 2, 22, 8, 19, 16, 12, 18, 5, 16, 2, 8], (x, y) => (dither(x, y, 0.25 + y / 28) ? '#324a78' : '#6ff6ff'), { lit: '#ffffff', shade: '#1c2450' })
+    p.line(12, 3, 12, 16, '#ffffff', 1)
+    p.poly([7, 6, 12, 4, 17, 6, 15, 10, 12, 12, 9, 10], '#ffd23f', { lit: '#fff8d0', shade: '#9c641c' })
+  }, { glow: 0.72 })
+
+  // Clockmaker's wall clocks ticking in phosphor along the back wall.
+  card('sideB', 14, 24, 4.15, 0.32, 1.04, p => {
+    // Tall pendulum wall clock
+    p.poly([2, 3, 7, 0, 12, 3, 12, 23, 2, 23], '#1e1b4a', { lit: '#5cf8e0', shade: '#0e0b26' })
+    p.disc(7, 7, 4.2, 4.2, '#e8ffff', { shade: '#5cf8e0' })
+    p.line(7, 7, 7, 4, INK, 1)
+    p.line(7, 7, 10, 8, INK, 1)
+    p.dot(5, 13, '#100a28', 4, 8)
+    p.line(7, 13, 8, 19, '#ffd23f', 1)
+    p.disc(8, 20, 1.8, 1.8, '#ffd23f', { lit: '#ffffff' })
+  }, { glow: 0.65 })
+  card('sideB', 15, 15, 5.75, 0.58, 1.04, p => {
+    // Round brass gear-face clock
+    p.disc(7.5, 7.5, 6.8, 6.8, '#282464', { lit: '#5cf8e0', shade: '#100c2c' })
+    p.disc(7.5, 7.5, 5.2, 5.2, '#141236')
+    p.disc(7.5, 7.5, 2.8, 2.8, '#ffd23f', { lit: '#fff8c8', shade: '#9c641c' })
+    p.line(7.5, 7.5, 7.5, 3, '#ffffff', 1)
+    p.line(7.5, 7.5, 11, 7.5, '#ff6cc8', 1)
+  }, { glow: 0.68 })
+  card('sideB', 16, 13, 9.25, 0.62, 1.04, p => {
+    // Rack of three phosphor pocket watches
+    p.dot(1, 2, '#5cf8e0', 14, 2)
+    for (const [cx, col] of [[3.5, '#ffd23f'], [8, '#6ff6ff'], [12.5, '#ff8ad0']] as const) {
+      p.dot(cx - 0.5, 4, '#ffffff', 1, 2)
+      p.disc(cx, 8.5, 2.4, 2.4, col, { lit: '#ffffff', shade: '#241c4a' })
+      p.dot(cx, 8, INK, 1, 1)
+    }
+  }, { glow: 0.68 })
+  // Fresh phosphor portrait of the clockmaker and his two young daughters in place of the aged van photo.
+  card('sideB', 19, 13, 2.5, 0.62, 1.04, p => {
+    p.poly([0, 0, 19, 0, 19, 13, 0, 13], '#5cf8e0', { lit: '#ffffff', shade: '#243a78' })
+    p.poly([2, 2, 17, 2, 17, 11, 2, 11], '#141238', { ink: null })
+    for (const [x, y, c] of [[5, 5, '#ffd23f'], [9, 3, '#6ff6ff'], [13, 6, '#ff8ad0']] as const) {
+      p.dot(x, y, '#ffffff', 2, 2)
+      p.dot(x, y + 2, c, 2, 11 - (y + 2))
+    }
+  }, { glow: 0.72 })
+  // Clockmaker's gears on the table on Side B.
+  card('sideB', 12, 7, 3.6, 0.74, 1.84, p => {
+    p.disc(4, 3.5, 3, 3, '#ffd23f', { lit: '#ffffff', shade: '#8a541c' })
+    p.disc(9, 4, 2.2, 2.2, '#6ff6ff', { lit: '#ffffff', shade: '#1f5a80' })
+    p.dot(4, 3, '#141236', 1, 1)
+    p.dot(9, 4, '#141236', 1, 1)
+  }, { glow: 0.65, edge: false })
 
   // ---- Since she came home ----
   // Her coat has a peg.
@@ -111,10 +171,14 @@ export function furnishMossa(ctx: ZoneBuildContext): void {
   card('home', 10, 7, 3.86, 0.74, 1.8, plate(true), { glow: 0.45, edge: false })
 
   ctx.addLight({ x: 7.5, y: 2.1, z: 0.5, r: 3, color: '#ff8a3d', a: 0.75, pulseAmp: 0.12, pulseHz: 1.7 })
+  ctx.addLight({ x: 5.8, y: 2.0, z: 1.1, r: 4.2, color: '#5cf8e0', a: 0.05, sideBBoost: 12 })
   ctx.addAnimator((u) => {
     const { flags } = u.s
-    groups.done.visible = !!flags['pw.done']
-    groups.before.visible = !groups.done.visible
-    groups.home.visible = !!flags['pw.home']
+    const isB = u.sideMix > 0.5
+    groups.sideA.visible = !isB
+    groups.sideB.visible = isB
+    groups.done.visible = !isB && !!flags['pw.done']
+    groups.before.visible = !isB && !flags['pw.done']
+    groups.home.visible = !isB && !!flags['pw.home']
   })
 }

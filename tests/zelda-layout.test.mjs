@@ -344,13 +344,23 @@ describe('the layout matrix', () => {
 
   it('the MAP page lies on the screen above the deck, nothing over anything else, and its Prism is a target', () => {
     for (const id of MAPS()) {
+      // Before THE B-SIDE is earned, the MAP page hides the Cassette/Prism target cleanly.
+      if (Z.charted(Z.WORLD.maps[id])) {
+        const locked = game(id, false)
+        const view = viewsOf(id)[0]
+        const g = { ...screenOf(SCREENS[0], Z.WORLD.maps[id], skinOf(view)), dpr: SCREENS[0].dpr }
+        const p = pageFor(locked, g, view).layout
+        assert.equal(p.gem, null, `${id}: Prism hidden before item:cassette`)
+        assert.equal(p.gemHit, null, `${id}: Prism target hidden before item:cassette`)
+      }
       for (const s of [game(id, false), game(id, true)]) {
+        s.flags['item:cassette'] = true
         const info = Z.mapInfo(Z.WORLD, id)
         for (const view of viewsOf(id)) {
           for (const scr of SCREENS) {
             const g = { ...screenOf(scr, Z.WORLD.maps[id], skinOf(view)), dpr: scr.dpr }
             const l = pageFor(s, g, view)
-            const where = `${id}, ${view.id}, ${scr.name} ${scr.w}×${scr.h}, ${Object.keys(s.flags).length ? 'all seen' : 'arrived'}`
+            const where = `${id}, ${view.id}, ${scr.name} ${scr.w}×${scr.h}, ${Object.keys(s.flags).length > 1 ? 'all seen' : 'arrived'}`
             checkPage(l, where)
             const p = l.layout
             if (!Z.charted(Z.WORLD.maps[id])) {

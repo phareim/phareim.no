@@ -31,6 +31,8 @@ export interface PaperSkyState {
   sideMix?: number
   /** Alias for `sideMix`. */
   sideBMix?: number
+  /** Show distant twin tape reels behind the stuck sun on Side B (until the King / Overdub falls). */
+  showReels?: boolean
 }
 
 export interface PaperSky {
@@ -175,31 +177,36 @@ function paintBackdropCanvas(canvas: HTMLCanvasElement, topHex: string, horizonH
     const snip = Math.floor(x / 5)
     edge[x] = Math.round(52 + Math.sin(x * turn * 4 + 1.1) * 3 + Math.sin(x * turn * 9) * 1.5 + (hash1(snip * 3.1 + 1.7) - 0.5) * 2.4)
   }
+  const top = sideBMix > 0.05 ? mixHex(topHex, '#0a0724', sideBMix * 0.78) : topHex
+  const hor = sideBMix > 0.05 ? mixHex(horizonHex, '#381e74', sideBMix * 0.72) : horizonHex
   const stars = new Map<number, string>()
-  const amount = Math.max(starsAlpha, sideBMix * 0.65)
+  const amount = Math.max(starsAlpha, sideBMix * 0.85)
   for (let i = 0; i < 150; i++) {
     if (hash1(i * 31.1) > amount) continue
     const x = Math.floor(hash1(i * 7.3 + 2.1) * w)
     const y = Math.floor(8 + hash1(i * 11.7 + 5.9) * 36)
-    const c = sideBMix > 0.5 && i % 4 === 0 ? '#6ff6ff' : hash1(i * 5.1) > 0.6 ? '#ffecae' : mixHex('#ffecae', topHex, 0.45)
+    const c = sideBMix > 0.5
+      ? (i % 4 === 0 ? '#6ff6ff' : i % 5 === 0 ? '#ff6cc8' : '#d8e8ff')
+      : hash1(i * 5.1) > 0.6 ? '#ffecae' : mixHex('#ffecae', top, 0.45)
     stars.set(y * w + x, c)
-    if (hash1(i * 19.1) > 0.86) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) stars.set((y + dy) * w + ((x + dx + w) % w), mixHex(c, topHex, 0.5))
+    if (hash1(i * 19.1) > 0.86) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) stars.set((y + dy) * w + ((x + dx + w) % w), mixHex(c, top, 0.5))
   }
-  const low = mixHex(topHex, horizonHex, 0.22)
-  const shade = mixHex(horizonHex, topHex, 0.42)
-  const pale = mixHex(horizonHex, '#fff0d8', 0.3)
-  const scan = sideBMix > 0.5 ? mixHex(horizonHex, '#3ff0ff', 0.35) : null
+  const low = mixHex(top, hor, 0.24)
+  const shade = mixHex(hor, top, 0.42)
+  const pale = sideBMix > 0.5 ? mixHex(hor, '#6ff6ff', 0.32) : mixHex(hor, '#fff0d8', 0.3)
+  const seam = sideBMix > 0.35 ? mixHex('#f7ecd8', '#5cf8e0', Math.min(1, sideBMix)) : '#f7ecd8'
+  const scan = sideBMix > 0.4 ? mixHex(hor, '#3ff0ff', 0.28 * sideBMix) : null
   print(canvas, (x, y) => {
     const d = edge[x]! - y
-    if (d > 0) return d === 1 ? '#f7ecd8' : d === 2 ? INK : stars.get(y * w + x) ?? (dots(x, y, (14 - d) / 14) ? low : topHex)
+    if (d > 0) return d === 1 ? seam : d === 2 ? INK : stars.get(y * w + x) ?? (dots(x, y, (14 - d) / 14) ? low : top)
     if (d > -3 || (d > -5 && dots(x, y, 0.5))) return shade
     if (scan && y % 3 === 0) return scan
-    return dots(x, y, (y - 66) / 22) ? pale : horizonHex
+    return dots(x, y, (y - 66) / 22) ? pale : hor
   })
 }
 
 /** Hills cut from one sheet, their ridge in steps; `firs`: a wood stands along it. */
-function paintHillFlatCanvas(canvas: HTMLCanvasElement, fillHex: string, seed: number, height: number, firs: boolean): void {
+function paintHillFlatCanvas(canvas: HTMLCanvasElement, fillHex: string, seed: number, height: number, firs: boolean, sideBMix = 0): void {
   const w = canvas.width
   const h = canvas.height
   const turn = (Math.PI * 2) / w
@@ -219,19 +226,46 @@ function paintHillFlatCanvas(canvas: HTMLCanvasElement, fillHex: string, seed: n
       for (let dx = -3; dx <= 3; dx++) { const q = (x + dx + w) % w; top[q] = Math.max(top[q]!, ground[x % w]! + tall - Math.abs(dx) * 2 - (Math.abs(dx) === 2 ? -1 : 0)) }
     }
   }
-  const light = mixHex(fillHex, '#ff9ac8', 0.16)
-  const dark = mixHex(fillHex, '#0b0620', 0.3)
+  const body = sideBMix > 0.05 ? mixHex(fillHex, firs ? '#100c34' : '#1b144a', sideBMix * 0.78) : fillHex
+  const light = sideBMix > 0.05 ? mixHex(body, firs ? '#3ff0ff' : '#ff5cc8', 0.24) : mixHex(body, '#ff9ac8', 0.16)
+  const dark = mixHex(body, '#060314', 0.34)
+  const rim = sideBMix > 0.35 ? mixHex('#f7ecd8', firs ? '#5cf8e0' : '#ff6cc8', Math.min(1, sideBMix)) : '#f7ecd8'
   print(canvas, (x, y) => {
     const up = h - 1 - y
     const d = top[x]! - up
     const side = Math.max(top[(x + 1) % w]!, 0) < up || top[(x + w - 1) % w]! < up
     if (d < 0) return null
-    if (d === 0 || side) return '#f7ecd8'
+    if (d === 0 || side) return rim
     if (d === 1 || top[(x + 2) % w]! < up || top[(x + w - 2) % w]! < up) return INK
     const slope = top[(x + 4) % w]! - top[(x + w - 4) % w]!
     if (slope > 0 && dots(x, y, Math.max(0, 0.7 - d / 14))) return light
-    return dots(x, y, slope < 0 ? 0.6 : Math.min(0.5, (h - up) / h - 0.3)) ? dark : fillHex
+    return dots(x, y, slope < 0 ? 0.6 : Math.min(0.5, (h - up) / h - 0.3)) ? dark : body
   })
+}
+
+/** Distant phosphor cassette reel silhouette turning behind the stuck dusk on Side B. */
+function paintSkyReel(): THREE.CanvasTexture {
+  const s = 44
+  const m = s / 2
+  const c = makeCanvas(s, s)
+  print(c, (x, y) => {
+    const dx = x + 0.5 - m
+    const dy = y + 0.5 - m
+    const d = Math.hypot(dx, dy)
+    if (d > 20.5 || d < 4.2) return null
+    if (d > 19.2) return '#5cf8e0'
+    if (d > 18.0) return '#1a1244'
+    if (d < 5.6) return '#ff6cc8'
+    if (d < 7.2) {
+      const tooth = ((Math.atan2(dy, dx) / (Math.PI * 2) + 1) * 6) % 1
+      return tooth < 0.4 ? '#5cf8e0' : '#140d34'
+    }
+    // Three spoke windows cut out of the reel flange.
+    const a = ((Math.atan2(dy, dx) / (Math.PI * 2) + 1) * 3) % 1
+    if (d > 9.4 && d < 16.4 && a > 0.14 && a < 0.86) return null
+    return dots(x, y, d > 13 ? 0.45 : 0.25) ? '#32267a' : '#1c1550'
+  })
+  return pixelTexture(c)
 }
 
 /** A cloud: round lobes on a flat foot, its underside in lilac dots. */
@@ -356,6 +390,19 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     outdoorGroup.add(am)
     auroraMeshes.push(am)
   }
+
+  // Twin distant phosphor cassette reels turning behind the stuck dusk sky on Side B
+  const skyReelTex = paintSkyReel()
+  const skyReelGeo = new THREE.PlaneGeometry(44 / PX, 44 / PX)
+  const skyReelMat = new THREE.MeshBasicMaterial({ map: skyReelTex, transparent: true, opacity: 0, depthWrite: false })
+  const skyReelLeft = new THREE.Mesh(skyReelGeo, skyReelMat)
+  skyReelLeft.position.set(-3.1, 1.52, -3.72)
+  skyReelLeft.renderOrder = -18
+  const skyReelRight = new THREE.Mesh(skyReelGeo, skyReelMat)
+  skyReelRight.position.set(3.5, 1.52, -3.72)
+  skyReelRight.renderOrder = -18
+  skyReelLeft.visible = skyReelRight.visible = false
+  outdoorGroup.add(skyReelLeft, skyReelRight)
 
   // Two rows of hills, one before the other
   const hill = (z: number, y: number, order: number) => {
@@ -499,6 +546,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   let lastOutTop = ''
   let lastOutHor = ''
   let lastOutSideBStep = -1
+  let lastOutShowReels = false
   const tmpColor = new THREE.Color()
   const tmpColor2 = new THREE.Color()
 
@@ -550,6 +598,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     const skyTopRaw = state.dayLook?.skyTop ?? ''
     const skyHorRaw = state.dayLook?.skyHorizon ?? ''
 
+    const showReels = state.showReels !== false
     if (
       lookTag === lastOutLook &&
       Math.abs(state.focusX - lastOutFocusX) < 1e-4 &&
@@ -560,7 +609,8 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
       sunAngle === lastOutSunAngle &&
       skyTopRaw === lastOutTop &&
       skyHorRaw === lastOutHor &&
-      sideBStep === lastOutSideBStep
+      sideBStep === lastOutSideBStep &&
+      showReels === lastOutShowReels
     ) {
       return
     }
@@ -574,6 +624,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     lastOutTop = skyTopRaw
     lastOutHor = skyHorRaw
     lastOutSideBStep = sideBStep
+    lastOutShowReels = showReels
 
     // Anchor tightly behind the map's north rim (Z = -0.3), tracking camera focus horizontally with gentle parallax
     outdoorGroup.position.set(state.focusX, 0, -0.3)
@@ -601,12 +652,12 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
       backdropTex.needsUpdate = true
     }
 
-    const hillsKey = `${quantizeColorKey(hillBackHex)}|${quantizeColorKey(hillFrontHex)}`
+    const hillsKey = `${quantizeColorKey(hillBackHex)}|${quantizeColorKey(hillFrontHex)}|${Math.round(sideB * 4)}`
     if (hillsKey !== lastHillsKey) {
       lastHillsKey = hillsKey
-      paintHillFlatCanvas(hillBack.canvas, hillBackHex, 1.3, 13, false)
+      paintHillFlatCanvas(hillBack.canvas, hillBackHex, 1.3, 13, false, sideB)
       hillBack.tex.needsUpdate = true
-      paintHillFlatCanvas(hillFront.canvas, hillFrontHex, 3.7, 9, true)
+      paintHillFlatCanvas(hillFront.canvas, hillFrontHex, 3.7, 9, true, sideB)
       hillFront.tex.needsUpdate = true
     }
 
@@ -615,9 +666,21 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     hillBack.mesh.position.x = px * 0.08
     hillFront.mesh.position.x = px * 0.15
 
+    // Twin distant cassette reels turning behind the stuck dusk on Side B
+    const reelAlpha = showReels ? Math.max(0, (sideB - 0.15) / 0.85) * 0.56 : 0
+    const reelsVis = reelAlpha > 0.02
+    skyReelLeft.visible = skyReelRight.visible = reelsVis
+    if (reelsVis) {
+      skyReelMat.opacity = reelAlpha
+      // Quantized 12-step stop-motion rotation so the reels turn like a clockwork silhouette
+      const stepAng = Math.floor(poseT * 2.4) * ((Math.PI * 2) / 24)
+      skyReelLeft.rotation.z = -stepAng
+      skyReelRight.rotation.z = -stepAng
+    }
+
     // Cassette-ribbon night/Side-B aurora swaying gently on the 12 fps stop-motion clock
-    const auroraVis = Math.max(night * 0.85, stars * 0.45, sideB * 0.82)
-    auroraMat.opacity = auroraVis * 0.62
+    const auroraVis = Math.max(night * 0.85, stars * 0.45, sideB * 0.96)
+    auroraMat.opacity = auroraVis * (0.62 + sideB * 0.24)
     const showAurora = auroraVis > 0.08
     for (let i = 0; i < auroraMeshes.length; i++) {
       const am = auroraMeshes[i]!
@@ -638,6 +701,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
       sunRig.position.x = Math.max(-2.6, Math.min(3.4, 2.2 + Math.cos(sunAngleRad) * 1.1))
       sunRig.position.y = lerp(1.38, 1.75, sunNorm)
       tmpColor.set('#ff8d38').lerp(tmpColor2.set('#ffd23f'), Math.max(0.35, sunNorm))
+      if (sideB > 0.05) tmpColor.lerp(tmpColor2.set('#ff6cc8'), sideB * 0.45)
       sunMat.color.copy(tmpColor)
     } else {
       moonRig.position.x = 2.0 + Math.sin(poseT * 0.15) * 0.3
@@ -668,6 +732,9 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     auroraGeo.dispose()
     auroraMat.dispose()
     auroraTex.dispose()
+    skyReelGeo.dispose()
+    skyReelMat.dispose()
+    skyReelTex.dispose()
     for (const o of [hillBack, hillFront]) for (const r of [o.geo, o.mat, o.tex]) r.dispose()
     sunDisc.geometry.dispose()
     sunStick.geometry.dispose()

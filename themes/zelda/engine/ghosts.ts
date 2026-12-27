@@ -32,7 +32,7 @@ export function useDeck(c: Ctx, e: Deck) {
     return
   }
   c.ev.push({ type: 'deck', id: e.id, side: s.view })
-  openDialog(c, s.view === 'flat' && !has(s, TURNED) ? [...e.a, TURN_HINT] : e.a, null)
+  openDialog(c, s.view === 'flat' && has(s, 'item:cassette') && !has(s, TURNED) ? [...e.a, TURN_HINT] : e.a, null)
 }
 
 /** Everybody Side B shows on this map now; nobody on Side A. */

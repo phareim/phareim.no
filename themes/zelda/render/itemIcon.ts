@@ -26,6 +26,7 @@ export function itemSpriteName(item: ItemId): string {
     case 'artHop': return 'item_hop'
     case 'echo': return 'item_echo'
     case 'stomp': return 'item_stomp'
+    case 'cassette': return 'item_cassette'
     case 'pencil': return 'item_pencil'
     case 'page': return 'item_page'
     case 'trackBoots': return 'item_trackboots'

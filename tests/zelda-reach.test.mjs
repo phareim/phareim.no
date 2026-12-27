@@ -99,7 +99,7 @@ function round(W, world, opened) {
       const psi = m.info.base.some((t, i) => t === 'B' && m.cell(i % m.info.w, Math.floor(i / m.info.w)) === cell)
       return cells.has(`${m.id}|${cell}`) && (!psi || !!flags.luna)
     }
-    if ('view' in c) return true
+    if ('view' in c) return c.view === 'flat' || !!flags['item:cassette']
     return Z.condMet(g, W, c, cell)
   }
   /** Is this one away? (Who is here on one side of the tape only is here: it can be turned.) */
@@ -123,7 +123,7 @@ function round(W, world, opened) {
       if (d) return opened.has(d)
       if (NEEDS[t]) return !!flags[NEEDS[t]]
       const over = m.laid.get(i)
-      if (over && !!flags[over.flag] !== !!over.invert) return true
+      if (over && ((!over.flag || !!flags[over.flag]) && (!over.view || over.view === 'flat' || !!flags['item:cassette'])) !== !!over.invert) return true
       if (Z.TILE_INFO[t].pit) return m.filled.has(i)
       return !Z.TILE_INFO[t].solid || PUZZLES.has(t)
     }
@@ -197,7 +197,7 @@ function round(W, world, opened) {
     assert.ok(turns < 200, 'the walk settles')
     changed = false
     // (A new walk only when something has changed what can be walked on.)
-    const way = [...Object.values(NEEDS), 'item:hook', 'item:prism'].filter(f => flags[f]).join() + guardsNow().join() + Object.keys(flags).filter(f => f.startsWith('gate:')).length + Object.values(maps).flatMap(m => [...m.laid.values()].filter(t => flags[t.flag]).map(t => t.flag)).join()
+    const way = [...Object.values(NEEDS), 'item:hook', 'item:prism', 'item:cassette'].filter(f => flags[f]).join() + guardsNow().join() + Object.keys(flags).filter(f => f.startsWith('gate:')).length + Object.values(maps).flatMap(m => [...m.laid.values()].filter(t => t.flag && flags[t.flag]).map(t => t.flag)).join()
     if (way !== walkedWay) { walkedWay = way; walk(); changed = true }
     for (const m of Object.values(maps)) {
       const ring = m.def.keyring ?? 'shrine'
@@ -257,7 +257,7 @@ function round(W, world, opened) {
   const out = []
   for (const m of Object.values(maps)) {
     for (const { ent: e, x, y } of m.info.marks) {
-      if ((e.t === 'chest' && !taken.has(`chest ${e.id}`)) || (e.t === 'item' && !taken.has(`item ${e.id}`))) out.push(`${m.id}: ${e.item} at ${x},${y}`)
+      if ((e.t === 'chest' && !taken.has(`chest ${e.id}`)) || (e.t === 'item' && !taken.has(`item ${e.id}`) && !(e.item === 'cassette' && flags['item:cassette']))) out.push(`${m.id}: ${e.item} at ${x},${y}`)
       if (e.t === 'enemy' && e.carries && !taken.has(`foe ${m.id} ${x},${y}`)) out.push(`${m.id}: the ${e.carries} the ${e.kind} carries at ${x},${y}`)
     }
     for (const gate of m.info.gates) if (!gate.trap && !flags[`gate:${gate.id}`]) out.push(`${m.id}: gate ${gate.id}`)

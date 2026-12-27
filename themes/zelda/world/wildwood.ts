@@ -22,7 +22,10 @@ import { LUNA_ONCE } from './luna'
 
 const npc = (id: string, look: import('../types').NpcLook, talk: TalkBranch[], extra: Partial<{ wander: boolean; dir: import('../types').Dir; hide: import('../types').Cond }> = {}): Mark =>
   ({ ent: { t: 'npc', id, look, talk, ...extra } })
-const sign = (lines: string[]): Mark => ({ tile: 'S', ent: { t: 'sign', lines } })
+const sign = (lines: string[], b?: string[]): Mark => ({
+  tile: 'S',
+  ent: { t: 'sign', lines, ...(b ? { alt: { when: { view: 'iso' }, lines: b } } : {}) },
+})
 const glyph = (ch: string): Mark => ({ ent: { t: 'glyph', ch } })
 
 export const WILDWOOD: MapDef = {
@@ -64,7 +67,7 @@ export const WILDWOOD: MapDef = {
     'T....T..TT..TT,T.....T..TT.OOOOO.*..ZZ...*,,.......,,......TTTT.....;.HHHHH:.;.....T',
     'T;..T.T.aT..T.,;..z........OOOOO.*.......*.....;;..,,...;..TTTT..FFFF.HHHHH.;......T',
     'T...;.T.......,T...........OOOOO.*...j...*..................TTT..F:::.HHHHH:....T..T',
-    'T.T...........,.........TT.OOOOO.*.......*..................TTT..F:::.HHmHH........T',
+    'T.T...........,.........TT.OOOOO.*.ļ.....*..................TTT..F:::.HHmHH........T',
     'TT....T..z....,.........T..OOOOO.*......J*....ZZ.....ZZ.....TTT.TF:::...,......:...T',
     'T;..;........T,..T..;T...;.OOOOO.*.......*..................TTT..FFFF.;.,;..Å.ǿ....T',
     'T....;.......T,............OOOOO.*********........Z.........TTT.....:...,:.......T.T',
@@ -74,8 +77,8 @@ export const WILDWOOD: MapDef = {
     'T.T...;.l......T........TT.OOOOO.,,,,,,,,,,,,,,,,,,,,,,,,,,,,R,,,,,,,,,,,,,,,,,,,,,<',
     'T.T..N..l......T.T....hT...OOOOO.|..e.;..............;......TTT:...........;.......T',
     'T.T.....l.;..............T.OOOOO......V........;..?....e;...TTT....T..e..;...rrr...T',
-    'T.T.....T......T.;T..T.T...OOOOO...............e............TTT...;.......:..r3r...T',
-    'TTTTTTTTT......T......;..T.OOOOO.......e....................TTT............T.rrr..;T',
+    'T.T.....T......T.;T..T.T...OOOOO.ğ.............e............TTT...;.......:..r3r...T',
+    'TTTTTTTTT......T......;..T.Oß.OO.......e....................TTT............T.rrr..;T',
     'T.........TT...T....T..T...OOOOO..;...;...T;.....;........TTTTTTT....:..:........;TT',
     '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
     '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
@@ -112,6 +115,14 @@ export const WILDWOOD: MapDef = {
     // The Deep Woods' gate is healed over (docs/worlds/parked.md): a save made at it continues where it stood.
     'gate-fog': { x: 1.5, y: 20.5, dir: 'right' },
   },
+  decals: [
+    { x: 34.5, y: 42.3, text: '← OLD PIER', scale: 1, align: 'center', tone: 'cyan', when: { view: 'iso' } },
+    { x: 56.5, y: 8.2, text: 'HOLLOW →', scale: 1, align: 'center', tone: 'cyan', when: { view: 'iso' } },
+  ],
+  tapes: [
+    // The Troll's old bridge pier: broken pit on Side A, intact walkway out to the bonus chest on Side B.
+    { view: 'iso', at: [43 * 84 + 30, 43 * 84 + 31] },
+  ],
   props: [
     { kind: 'glow', x: 39.5, y: 0.5, w: 3.5, tone: 'gold' },
     { kind: 'tent', x: 47, y: 34 },
@@ -140,20 +151,41 @@ export const WILDWOOD: MapDef = {
     // The gate into the Paperwood (gates.ts): the warp's entry over there is `gate-<id>`.
     'Ƨ': gateWarp('quarry'),
     'Ɓ': sign(['↑ THE PAPERWOOD. (THE END OF IT. THE START IS EAST.)']),
-    // Its warden: bombs open the town's thicket before the blade, so the Wildwood's gate waits for it too.
-    'Ʒ': { tile: ',', ent: { t: 'npc', id: 'warden.grove', look: 'guard', hide: { item: 'sword' }, talk: [{ lines: ['WARDEN: THE PAPERWOOD. SOMEBODY FOLDED IT. MIND THE EDGES.', 'WARDEN: NO BLADE, NO GATE. THE KEEPER, EAST PAST THE TOWN, HAS ONE.'] }] } },
+    // The Paperwood needs Side B to cross its view blocks: the warden holds the gate until THE B-SIDE is earned.
+    'Ʒ': {
+      tile: ',',
+      ent: {
+        t: 'npc', id: 'warden.grove', look: 'guard', hide: { flag: 'item:cassette' },
+        talk: [{ lines: [
+          'WARDEN: THE PAPERWOOD. SOMEBODY FOLDED IT. NOW STATIC HOLDS THE EDGES SHUT.',
+          'WARDEN: DEEP UNDER THE LAB, OR EAST IN THE SHRINE, SOMETHING STILL PINS THE TAPE.',
+        ] }],
+      },
+    },
     // ---- Signs ----
     '!': sign(['THE WILDWOOD.   ↑ MOSSA\'S COTTAGE   ← THE CAMP   → PHAREIM.NO', 'KEEP TO THE TRAIL. THE WOODS ARE OLDER THAN THE TOWN.']),
     '?': sign(['CAMP OF THE PARTY. NO GROWN-UPS. (EXCEPT MOSSA. MOSSA IS OK.)']),
-    s: sign(['PROJECT HORIZON - RESTRICTED AREA.', 'BY ORDER OF THE DEPARTMENT OF SUNSETS.']),
-    k: sign(['A NOTICE, HALF TORN:', '...THE GATE STAYS OPEN UNTIL THE TEST IS DONE.', 'IF SUBJECT L ESCAPES, DO NOT FOLLOW HER INTO THE BRAMBLES...']),
+    s: sign(
+      ['PROJECT HORIZON - RESTRICTED AREA.', 'BY ORDER OF THE DEPARTMENT OF SUNSETS.'],
+      ['PROJECT HORIZON - RESTRICTED AREA.', 'SPONSOR MEMO: DO NOT SPEAK OF THE WOODS NORTH OF THE GROVE.'],
+    ),
+    k: sign(
+      ['A NOTICE, HALF TORN:', '...THE GATE STAYS OPEN UNTIL THE TEST IS DONE.', 'IF SUBJECT L ESCAPES, DO NOT FOLLOW HER INTO THE BRAMBLES...'],
+      ['...THE GATE STAYS OPEN UNTIL THE TEST IS DONE.', 'SUBJECT L HID IN THE BRAMBLES WEST OF THE FENCE.'],
+    ),
     '&': sign(['RADIO HILL. DUSTY\'S TOWER.', 'IF THE LIGHT ON THE MAST BLINKS, HE IS ON THE AIR.']),
     ']': sign(['HORIZON DEEP SITE. ELEVATOR TO THE DEEP LAB.', 'THE GRILLE OPENS WHEN THE WIND IN THE UPPER LAB IS STILLED.']),
-    V: sign(['TROLL BRIDGE. (THE BRIDGE IS GONE. THE TROLL IS NOT.)']),
+    V: sign(
+      ['TROLL BRIDGE. (THE BRIDGE IS GONE. THE TROLL IS NOT.)'],
+      ['TROLL BRIDGE - 1986. TOLL: ONE COIN, OR COME ALONG.', 'THE OLD PIER STILL HOLDS SOUTH OF THE SIGN.'],
+    ),
     // ---- Things to find ----
     '0': { ent: { t: 'chest', id: 'ww.grove', item: 'bits20' } },
     J: { ent: { t: 'chest', id: 'ww.fort', item: 'bits50' } },
     N: { ent: { t: 'chest', id: 'ww.nook', item: 'bits50' } },
+    'ß': { ent: { t: 'chest', id: 'ww.bridge.sideb', item: 'bits50', appear: { view: 'iso' } } },
+    'ğ': { ent: { t: 'npc', id: 'then.ww.troll', look: 'troll', dir: 'left', ghost: true, talk: [] } },
+    'ļ': { ent: { t: 'npc', id: 'then.ww.luna', look: 'luna', dir: 'right', ghost: true, talk: [] } },
     A: { ent: { t: 'chest', id: 'ww.riddle1', item: 'heartPiece', appear: { flag: 'riddle1' } } },
     U: { ent: { t: 'chest', id: 'ww.riddle2', item: 'heartPiece', appear: { flag: 'riddle2' } } },
     '1': { ent: { t: 'item', id: 'ww.shroom1', item: 'shroom' } },

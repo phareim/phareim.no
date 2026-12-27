@@ -343,6 +343,7 @@ export type ItemId =
   | 'artHop' // the Keeper
   | 'echo' // THE DICTAPHONE: B leaves a take of the hero (`engine/echo.ts`; `echo` is its name in the code only)
   | 'stomp' // THE STOMP: A in the air of a side map comes down hard (`engine/stomp.ts`)
+  | 'cassette' // THE B-SIDE: unlocks flipping Side A ↔ Side B (flag `item:cassette`, never in B's slot)
   // The Paperwood (`world/paperwood.ts`): all of them are only a flag, `item:<id>`, and never in B's slot
   | 'pencil' // winds a spool (`engine/tapes.ts`)
   | 'page' // one of the five pages of Folio's chronicle (which one: `took:pw.page1` … `took:pw.page5`)
@@ -472,10 +473,10 @@ export interface CastDef { look: NpcLook; dx: number; dy: number; dir?: Dir }
 
 /**
  * A length of tape across a gap (`engine/tapes.ts`): the tiles `at` (indexes into the map's tiles, authored `O`) are
- * ground while it is taut and the pit while it is slack. Taut while `flag` is set (while it is not, with `invert`);
- * nothing else about it is kept.
+ * ground while it is taut and the pit while it is slack. Taut while `flag` is set and/or `s.view === view` (inverted
+ * with `invert`); nothing else about it is kept.
  */
-export interface TapeDef { flag: string; at: number[]; invert?: boolean }
+export interface TapeDef { flag?: string; view?: ViewSide; at: number[]; invert?: boolean }
 
 /**
  * One picture of the ending: `picture` names it for the painter (`render/finale.ts`), `lines` are said under it, and it
@@ -1043,6 +1044,8 @@ export interface MapState {
   laid?: number
   /** Which of `MapDef.tapes` are taut on the floor as it lies now. */
   taut?: boolean[]
+  /** Subset of `MapDef.tapes` conditioned on `view` (Side-B "Then-Bridges"). */
+  viewTapes?: readonly TapeDef[]
   /** Seconds the map's ending has been due (`FinaleDef.wait`). */
   due?: number
   /** Until this moment (`elapsed`) no trap gate comes down: somebody is coming in by one. */

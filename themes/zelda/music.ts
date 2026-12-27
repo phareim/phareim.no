@@ -44,9 +44,7 @@ export function farHeard(world: World, s: GameState): FarSound {
   const k = Math.min(1, Math.hypot(dx, dy) / FAR)
   // (In steps, so that a walk is not a hundred messages.)
   const step = (v: number) => Math.round(v * 20) / 20
-  // Side B's picture is turned an eighth: what lies east lies down to the right there.
-  const across = s.view === 'iso' ? (dx - dy) * Math.SQRT1_2 : dx
-  return { hiss: 1, blades: step(0.75 - 0.4 * k), pan: step(Math.max(-0.7, Math.min(0.7, across / 40))) }
+  return { hiss: 1, blades: step(0.75 - 0.4 * k), pan: step(Math.max(-0.7, Math.min(0.7, dx / 40))) }
 }
 
 /**

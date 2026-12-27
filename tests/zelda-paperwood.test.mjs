@@ -17,7 +17,7 @@ const step = (s, i = inp()) => Z.stepGame(Z.WORLD, s, DT, i)
 function hero(map, entry, items = []) {
   const s = Z.createGame(Z.WORLD, { seed: 3, at: { map, entry } })
   Object.assign(s.inv, { sword: true, disc: true, hook: true, bombBag: true, bombs: 10, arts: ['artHop'], stomp: true })
-  for (const f of ['item:sword', 'item:disc', 'item:hook', 'item:bombBag', ...items.map(i => `item:${i}`)]) s.flags[f] = true
+  for (const f of ['item:sword', 'item:disc', 'item:hook', 'item:bombBag', 'item:cassette', ...items.map(i => `item:${i}`)]) s.flags[f] = true
   Z.enterMap(Z.WORLD, s, map, entry, [])
   s.dialog = null
   s.mode = 'play'
@@ -145,15 +145,21 @@ describe('tape over a gap', () => {
     const over = []
     for (const [id, def] of Object.entries(Z.WORLD.maps)) {
       for (const t of def.tapes ?? []) {
+        const tag = t.flag ?? `view:${t.view}`
         const s0 = hero(id, Object.keys(Z.mapInfo(Z.WORLD, id).entries)[0])
-        if (t.invert) s0.flags[t.flag] = true
+        if (t.flag && t.invert) s0.flags[t.flag] = true
+        if (t.view) Z.setViewRule(s0, t.invert ? t.view : (t.view === 'iso' ? 'flat' : 'iso'))
         Z.enterMap(Z.WORLD, s0, id, s0.entry.entry, [])
         const { w } = s0.map
         const of = patches(s0)
         const near = new Set()
         // (The rim of the whole pit the tape crosses.)
         const pit = new Set(t.at)
-        for (const i of t.at) assert.equal(s0.map.tiles[i], 'O', `${t.flag}: a pit while it is slack`)
+        const ends = new Set()
+        for (const i of t.at) {
+          assert.equal(s0.map.tiles[i], 'O', `${tag}: a pit while it is slack`)
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (of[i + dy * w + dx]) ends.add(of[i + dy * w + dx])
+        }
         for (const i of pit) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const j = i + dy * w + dx
           if (s0.map.tiles[j] === 'O') pit.add(j)
@@ -162,6 +168,7 @@ describe('tape over a gap', () => {
         for (const from of near) for (const [name, moves] of Object.entries(TRIES)) for (const [vx, vy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) {
           // (Only from where the pit lies that way.)
           if (s0.map.tiles[from + Math.sign(vy) * w + Math.sign(vx)] !== 'O') continue
+          if (t.view && !ends.has(of[from])) continue
           const s = s0
           s.map.enemies = []
           s.mode = 'play'
@@ -177,15 +184,18 @@ describe('tape over a gap', () => {
           }
           for (let k = 0; k < 40; k++) step(s)
           const at = of[Math.floor(s.hero.y) * w + Math.floor(s.hero.x)]
-          if (at && at !== of[from]) over.push(`${t.flag}: ${name} from ${from % w},${Math.floor(from / w)} along ${vx},${vy} lands at ${s.hero.x.toFixed(1)},${s.hero.y.toFixed(1)}`)
+          if (at && at !== of[from] && (!t.view || ends.has(at))) over.push(`${tag}: ${name} from ${from % w},${Math.floor(from / w)} along ${vx},${vy} lands at ${s.hero.x.toFixed(1)},${s.hero.y.toFixed(1)}`)
         }
         // Taut: he walks over.
-        if (t.invert) delete s0.flags[t.flag]
-        else s0.flags[t.flag] = true
-        s0.flagsVersion++
+        if (t.flag) {
+          if (t.invert) delete s0.flags[t.flag]
+          else s0.flags[t.flag] = true
+          s0.flagsVersion++
+        }
+        if (t.view) Z.setViewRule(s0, t.invert ? (t.view === 'iso' ? 'flat' : 'iso') : t.view)
         s0.hero.invuln = 1
         step(s0)
-        for (const i of t.at) assert.notEqual(s0.map.tiles[i], 'O', `${t.flag}: ground while it is taut`)
+        for (const i of t.at) assert.notEqual(s0.map.tiles[i], 'O', `${tag}: ground while it is taut`)
       }
     }
     assert.deepEqual(over, [])

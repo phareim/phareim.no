@@ -38,12 +38,12 @@ export const OVERWORLD: MapDef = {
   rows: [
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTƧTTTTTTTTTTTTTTTTTTTTTT####################################',
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTtRtTTTTTTTTTTTTTTTTTTTTT#T:..................:T######II#####',
-    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT:.Ʒ;;:TTTTTTTTTTTTTT.:.TT#..HHHHHHH....HHHHHHH..#####IVVI####',
-    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHHTTTTTTTTTTT..Ɓ,...TTTTTTTTTTTTTT.5.TT#..HHHHHHH....HHHHHHH..#####IW.I####',
+    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT:.Ʒ;;:TTTT.ł.TTTTTTT.:.TT#..HHHHHHH....HHHHHHH..#####IVVI####',
+    'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHHTTTTTTTTTTT..Ɓ,...TTTT□□□TTTTTTT.5.TT#..HHHHHHH....HHHHHHH..#####IW.I####',
     'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH....:..TTTT:..4..Œ:.....;;..TTTT...TT#t.HHHMHHH.t..HHHMHHH.t######RR#####',
     'TTHHHHHHHHHTHHHHHHHHHHHTHHHHHHH.:.ZZZ.TTTT..:.....TTTTT;;;..TTTTRTTT#..HHHBHHH....HHHÛHHH..##T:...,..:T#',
     'TTHHHHHHHHHtHHHHHHHHHHHtHHHHHHHt.ZZķZZTTTTT:.....TTTTTTT;;..TTTT.TTT#.....E....:.N...,.....##.Gz.G,.G..#',
-    'TTHHHHßHHHH.HHHHHpHHHHH.HHHŁHHH...:..:TTTTTT....TTT;;TTTT...TTT;.;TT#.t,,,,,,,,,,,,,,,,,,t.##.....,....#',
+    'TTHHHHßHHHH.HHHHHpHHHHH.HHHŁHHH...:..:TTTTTT....TTT;;TTTT...TTT;.;TT#.t,,,,,,,,,,,,,,,,,,t.##..ň..,....#',
     'TTTT,¤¤¤Ð,,,,,,,,,,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TT#..,:,,,,,,,,,,,,,,:,..##.G..G,.G.g#',
     'TTT..........::,,,,,,,,,,,,,,::......TTTTTTT...TTTT;;TTT.....TT.;.TT#..,,,,,t~~~~t,,,,,,,..##z....,....#',
     'TT..HHHHHHHHH:,,,@,,,,,,,,,:.....:....TTTTT;..;..TTTTTTT..d.....;......,,,,,,~~~~,,,,y,,,..##.G..G,.G..#',
@@ -51,7 +51,7 @@ export const OVERWORLD: MapDef = {
     'TT..HHHHHHHHH,,,,,,~~~~,,Ω,,..ZZZ...:.TTTTTT;...;;TTTTTTTTTTT;;TTTTT#..,,,,,t~~~~t,,,,,,,....,,,,,,....#',
     'TT.tHHHHHHHHHt,,8,,~~~~,,,,,.tZÞZt....TTTTTTTa.;;;;TTTTTTTTT;;;;TTTT#..,:,,,,,,,,,,,,,,:,.......+......#',
     'TT..HHHHUHHHH,,,,,t~~~~tu,,,,,,,.v:...TTTTTTT...d..;TTTTTT;;*;;TTTTT#.t,,,,,,,k,,,,,,,,,,t.##.G..G..G..#',
-    'TT..,,,,,,,,,,,,,,,,,,,,,,,,.........TTTTTTTTT.....;;TTTT;;*;*;TTTTT#T..:nn..,,,,...nn:..T.##..........#',
+    'TT..,,,,,,,,,,,,,,,,,,,,,,,,.........TTTTTTTTT.....;;TTTT;;*;*;TTTTT#T..:nn..,,,,...nn:..T.##.....ō....#',
     'TTT..........,,,,,,,,,,,9,,,.........TTTTTTTTTT..TTTT;;;;;;;*;TTTTTT#TT*....:,,,,:....*..TT##T.G..G..G.#',
     'TTTT.........:,,,,,,,,,,,,,:........TTTTTTTTTT...TTTTTTTTTTTTTTTTTTT#TTT*...,,,,,,....*TTTT##T.........#',
     'TT...........::,,,,,,,,,,,::..........TTTTTTTT...TTTTTTTTTTTTTTTTTTT#TTTT..&.,,,,,...TTTTTT##TT.......T#',
@@ -71,7 +71,7 @@ export const OVERWORLD: MapDef = {
     'TT~~~~~~~~~~~~~~~~~~=------Æ-å-Å---Ș--TTTT....,,,,,,.....;;;;.....*....TT..,,..~~~~~~~~~~~~~~~~~~~~~,,.T',
     'TT~~~~~~~~~~~~~~~~~~=--é----æ-ø-------TTTTT..,.................;;......TT..,..~~~~~~~~~~~~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTTTT.,..:.....*.............:..TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
-    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTTT..,.....*..*..e.............TT..,.~~~~~~~~~...~~~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~ĳ~~~~~~~~~~~~~~~~~TTTTT..,.....*..*..e.............TT..,.~~~~~~~~~.ŏ.~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTT...,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,===========.6.~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~Ƒ~~~~~~~~~~~~~~~~~TTTT:...;;;.......:.......;;.....,,,,,.~~~~~~~~~...~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~Ƥ~~~~~~~~~~~~~~~~~TTTT...;;;;;..rrr.....*..........TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
@@ -111,6 +111,8 @@ export const OVERWORLD: MapDef = {
     { x: 15.5, y: 22.1, text: 'SLEEPER_', scale: 1, align: 'center', tone: 'rose' },
     // Night Market's second arcade hall, mirroring the Night Market Shop across the plaza.
     { x: 85.5, y: 2.55, text: 'ARCADE II', scale: 2, align: 'center', tone: 'cyan' },
+    // Side-B phosphor print-through survey mark pointing to the bombable lakeside cave crack.
+    { x: 96.5, y: 43.3, text: '↓ CAVE', scale: 1, align: 'center', tone: 'cyan', when: { view: 'iso' } },
   ],
   // Continue points per area (death puts you back at the last one visited),
   // the Keeper's hut door (stepping out of it), and where the town's doors put you back outside.
@@ -130,8 +132,8 @@ export const OVERWORLD: MapDef = {
     vip: { x: 6.5, y: 9.5, dir: 'down' },
     // Back from the auth page: in front of the guard, who asked for the login.
     vipguard: { x: 8.5, y: 9.5, dir: 'up' },
-    // Back from the Paperwood through the gate: on the road just inside it, south of its boulder.
-    'gate-fell': { x: 45.5, y: 2.5, dir: 'down' },
+    // Back from the Paperwood through the gate: on the road just south of the warden (and clear for old saves without item:cassette).
+    'gate-fell': { x: 45.5, y: 3.5, dir: 'down' },
     // The three gates that are healed over (docs/worlds/parked.md): a save made at one continues where it stood.
     'gate-spore': { x: 81.5, y: 2.5, dir: 'down' },
     'gate-sand': { x: 101.5, y: 12.5, dir: 'left' },
@@ -144,7 +146,17 @@ export const OVERWORLD: MapDef = {
   marks: {
     // The pier: a place to stand and look out. (The entry keeps the ferry's name: saves continue at it.)
     'Ƒ': { ent: { t: 'entry', id: 'ferry', dir: 'up' }, tile: '=' },
-    'Ŋ': { ent: { t: 'sign', lines: ['THE PIER. MIND THE LAST STEP.', 'THE FERRY IS TIED UP. ASK THE FERRYMAN AT THE END.'] } },
+    'Ŋ': {
+      ent: {
+        t: 'sign',
+        lines: ['THE PIER. MIND THE LAST STEP.', 'THE FERRY IS TIED UP. ASK THE FERRYMAN AT THE END.'],
+        alt: {
+          when: { view: 'iso' },
+          lines: ['FERRY TIMETABLE - 1986: 06:00 NORTH CAPE. 18:00 LAST CROSSING.', 'SERVICE SUSPENDED UNTIL THE TAPE BEYOND THE CAPE IS RECORDED.'],
+        },
+      },
+    },
+    'ĳ': { tile: '=', ent: { t: 'npc', id: 'then.pier.waiter', look: 'driver', dir: 'down', ghost: true, talk: [] } },
     'Ƥ': { ent: { t: 'npc', id: 'ferryman', look: 'guard', talk: [{ lines: ['FERRYMAN: NO BOAT TODAY. PAST THE CAPE THE SEA IS BLANK TAPE.', 'FERRYMAN: NOBODY HAS RECORDED IT YET. I ROWED OUT ONCE. IT HISSES.', 'FERRYMAN: STAND HERE AS LONG AS YOU LIKE, THOUGH. THE VIEW IS FREE.'] }] }, tile: '=' },
     // TUVA by the pier and BO on the beach (forty years ago he was the one with the van: docs/worlds/paperwood.md).
     'Ǯ': {
@@ -188,12 +200,15 @@ export const OVERWORLD: MapDef = {
         cast: [{ look: 'alma', dx: -1.5, dy: 0.2, dir: 'right' }, { look: 'mossa19', dx: -1.9, dy: 1.9, dir: 'right' }, { look: 'driver', dx: 1.05, dy: 0.35, dir: 'left' }],
       },
     },
-    // The bomb bag lies just south of here, and may be found before the blade: the warden keeps the gate till then.
+    // The Paperwood needs Side B to cross its view blocks: the warden holds the gate until THE B-SIDE is earned.
     'Ʒ': {
       tile: ',',
       ent: {
-        t: 'npc', id: 'warden.woods', look: 'guard', hide: { item: 'sword' },
-        talk: [{ lines: ['WARDEN: FIVE WENT UP ONCE, WITH A VAN. FOUR CAME DOWN. NO VAN. SO: NO BLADE, NO GATE.', 'WARDEN: NOBODY GOES UP WITHOUT A BLADE. THE KEEPER, SOUTH OF THE WOODS, HAS ONE.'] }],
+        t: 'npc', id: 'warden.woods', look: 'guard', hide: { flag: 'item:cassette' },
+        talk: [{ lines: [
+          'WARDEN: FIVE WENT UP ONCE, WITH A VAN. FOUR CAME DOWN. NOW STATIC SEALS THE GATE.',
+          'WARDEN: THE SHRINE EAST, OR THE DEEP LAB WEST, STILL HOLDS THE WOODS SHUT.',
+        ] }],
       },
     },
     // ---- The town ----
@@ -294,9 +309,8 @@ export const OVERWORLD: MapDef = {
     J: { tile: 'S', ent: { t: 'sign', lines: ['THE NEON COAST.   ← SLEEPER NEWS   ↓ THE BEACH', "FOLLOW THE ROAD EAST TO THE KEEPER'S HUT."] } },
     u: { tile: 'S', ent: { t: 'sign', lines: ['THE FOUNTAIN. MAKE A WISH.', 'NO COINS, PLEASE. THOSE ARE FOR THE ARCADE.'] } },
     v: { tile: 'S', ent: { t: 'sign', lines: ["THE KEEPER'S HUT: DOWN TO THE COAST, THEN EAST ALONG THE ROAD.", 'THE SUN WON\'T SET. THE KEEPER IS LOOKING FOR SOMEONE TO GO GET IT BACK.'], alt: { when: { item: 'prism' }, lines: ["THE KEEPER'S HUT: DOWN TO THE COAST, THEN EAST ALONG THE ROAD.", 'THE SUN SETS AGAIN. SOMEBODY GOT IT BACK.'] } } },
-    // The viewfinder on the square, east of the fountain: a coin telescope that takes no coins. A turns the
-    // world to its next view (`views.ts`: the shell's `view` panel opens nothing), so the views are found on foot too.
-    'Ω': { tile: 'Z', ent: { t: 'exit', id: 'view', to: { panel: 'view' }, look: 'scope', label: 'VIEWFINDER', side: 'down' } },
+    // The tape post on the square, east of the fountain: A flips the cassette once THE B-SIDE is unlocked (`Zelda.vue` gates `panel: 'view'`).
+    'Ω': { tile: 'Z', ent: { t: 'exit', id: 'view', to: { panel: 'view' }, look: 'scope', label: 'TAPE POST', side: 'down' } },
     // The NEW LOOK stall, where the town's copy of the Keeper's hut stood: A at the counter opens the mirror
     // (the shell's `look` panel), where every part of the hero can be changed. The Z tiles are the rest of the stall.
     'Þ': { tile: 'Z', ent: { t: 'exit', id: 'look', to: { panel: 'look' }, look: 'stall', label: 'NEW LOOK', side: 'down' } },
@@ -394,6 +408,7 @@ export const OVERWORLD: MapDef = {
     // ---- Whisper Woods ----
     '4': { ent: { t: 'chest', id: 'ow.bombbag', item: 'bombBag' } },
     '5': { ent: { t: 'item', id: 'ow.piece.woods', item: 'heartPiece' } },
+    'ł': { ent: { t: 'chest', id: 'ow.woods.sideb', item: 'bits50' } },
     // ---- Night Market ----
     'B': { tile: 'D', ent: { t: 'warp', to: 'shop', entry: 'door' } },
     'E': { ent: { t: 'entry', id: 'shop', dir: 'down' } },
@@ -425,12 +440,35 @@ export const OVERWORLD: MapDef = {
         ],
       },
     },
-    '+': { tile: 'S', ent: { t: 'sign', lines: ['HOLLOW GRAVES.   ↑ THE NEON SHRINE   ← NIGHT MARKET', 'PLEASE DO NOT WAKE THE NEIGHBOURS.'] } },
+    '+': {
+      tile: 'S',
+      ent: {
+        t: 'sign',
+        lines: ['HOLLOW GRAVES.   ↑ THE NEON SHRINE   ← NIGHT MARKET', 'PLEASE DO NOT WAKE THE NEIGHBOURS.'],
+        alt: {
+          when: { view: 'iso' },
+          lines: ['SUNDIAL SHRINE. BUILT TO KEEP THE DUSK MOVING.', 'BEFORE THE STATIC KING CLAIMED THE ROOF.'],
+        },
+      },
+    },
+    'ň': { ent: { t: 'npc', id: 'then.graves.1', look: 'ghost', dir: 'down', ghost: true, talk: [] } },
+    'ō': { ent: { t: 'npc', id: 'then.graves.2', look: 'alma', dir: 'up', ghost: true, talk: [] } },
     // ---- Crossroads ----
     '!': { tile: 'S', ent: { t: 'sign', lines: ['↑ NIGHT MARKET   → HOLLOW GRAVES   ↓ MIRROR LAKE   ← HOME GLADE, PHAREIM.NO'] } },
     // ---- Mirror Lake ----
     '6': { ent: { t: 'chest', id: 'ow.island', item: 'bits50' } },
-    '/': { tile: 'S', ent: { t: 'sign', lines: ['MIRROR LAKE. THE SUN STILL SHINES IN IT.'] } },
+    'ŏ': { ent: { t: 'npc', id: 'then.lake.keeper', look: 'keeper', dir: 'down', ghost: true, talk: [] } },
+    '/': {
+      tile: 'S',
+      ent: {
+        t: 'sign',
+        lines: ['MIRROR LAKE. THE SUN STILL SHINES IN IT.'],
+        alt: {
+          when: { view: 'iso' },
+          lines: ['MIRROR LAKE - 1986. TWO SUNS: ONE IN THE SKY, ONE ON THE WATER.', 'A SURVEY MARK POINTS SOUTH TO THE CLIFF FACE.'],
+        },
+      },
+    },
     'A': { ent: { t: 'entry', id: 'cave', dir: 'down' } },
     'Q': { tile: 'D', ent: { t: 'warp', to: 'cave', entry: 'door' } },
     // ---- Enemies (none in the town) ----

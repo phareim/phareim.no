@@ -490,17 +490,29 @@ const FRAG_FINISH_PATCH = /* glsl */ `
   vec3 floorCard = min( diffuseColor.rgb, uPaperFloor );
   paperLit = max( paperLit, floorCard ) * pGrain;
 
-  vec3 pCore = vec3( 0.97, 0.94, 0.86 );
+  vec3 pCore = mix( vec3( 0.97, 0.94, 0.86 ), vec3( 0.38, 0.96, 0.90 ), uSideBMix * 0.85 );
+  if ( uSideBMix > 0.001 ) {
+    // Side B ("then"): shift matte craft paper into deeper magnetic-tape indigo & phosphor dusk while keeping contrast crisp.
+    float pLum = dot( paperLit, vec3( 0.299, 0.587, 0.114 ) );
+    if ( uIsStandee < 0.5 ) {
+      vec3 tapeInk = mix( vec3( 0.045, 0.032, 0.145 ), vec3( 0.26, 0.32, 0.72 ), smoothstep( 0.02, 0.78, pLum ) );
+      float scanB = 0.94 + 0.06 * sin( gl_FragCoord.y * 1.5707963 );
+      paperLit = mix( paperLit, mix( tapeInk, paperLit * vec3( 0.58, 0.64, 1.08 ), 0.44 ) * scanB, uSideBMix * 0.82 );
+    } else {
+      // Standees keep full silhouette clarity with a cool CRT phosphor balance so they sit naturally in Side B.
+      paperLit = mix( paperLit, paperLit * vec3( 0.84, 0.90, 1.14 ) + vec3( 0.015, 0.022, 0.055 ) * pLum, uSideBMix * 0.65 );
+    }
+  }
   if ( uCutEdge > 0.001 || uFoldCrease > 0.001 ) {
     vec3 pViewDir = normalize( vViewPosition );
     float pRimBase = 1.0 - saturate( abs( dot( normalize( normal ), pViewDir ) ) );
     float pRim = pRimBase * pRimBase * pRimBase;
     float pTopBias = uIsStandee > 0.5 ? 0.46 : smoothstep( 0.10, 0.80, pWorldN.y );
-    float pEdgeMix = pRim * pTopBias * uCutEdge * 0.56;
+    float pEdgeMix = pRim * pTopBias * uCutEdge * ( 0.56 + uSideBMix * 0.32 + uDegauss * 0.35 );
     // Crisp fold-crease highlight along angled folded roofs & cardstock joints
     float pFold = ( 1.0 - abs( pWorldN.y - 0.55 ) * 1.65 ) * pRimBase * pRimBase;
-    pEdgeMix += max( 0.0, pFold ) * uFoldCrease * 0.36;
-    paperLit = mix( paperLit, mix( paperLit, pCore, 0.76 ), saturate( pEdgeMix ) );
+    pEdgeMix += max( 0.0, pFold ) * uFoldCrease * ( 0.36 + uSideBMix * 0.22 );
+    paperLit = mix( paperLit, mix( paperLit, pCore, 0.76 + uSideBMix * 0.18 ), saturate( pEdgeMix ) );
   }
 
   // Neon-CRT phosphor emissive path: crisp scanlines, RGB triad shimmer, Side-B/degauss boost & halation bleed onto matte paper
@@ -562,7 +574,7 @@ if ( uPeep > 0.5 && uHero.y < vPaperWorldPos.z + vPaperWorldPos.y * 0.21 - 0.05 
 
 function applyPaperShader(mat: THREE.MeshLambertMaterial, local: PaperLocalUniforms): void {
   mat.userData.paperUniforms = local
-  mat.customProgramCacheKey = () => 'paper-lambert-v5'
+  mat.customProgramCacheKey = () => 'paper-lambert-v6'
   getPaperFibreTexture()
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uPaperFibreTex = sharedFibreUniform

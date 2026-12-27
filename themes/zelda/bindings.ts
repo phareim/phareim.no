@@ -27,7 +27,7 @@ export const ACTIONS = [
   { id: 'pBook', name: 'BOOK PAGE', key: 'KeyB', section: 'MENU' },
   { id: 'pLog', name: 'LOG PAGE', key: 'KeyG', section: 'MENU' },
   { id: 'pKeys', name: 'KEYS PAGE', key: 'KeyH', section: 'MENU' },
-  { id: 'view', name: 'VIEW', key: 'KeyV', section: 'MENU' },
+  { id: 'view', name: 'TAPE', key: 'KeyV', section: 'MENU' },
   { id: 'sound', name: 'SOUND', key: 'KeyO', section: 'MENU' },
   { id: 'town', name: 'TO TOWN', key: 'KeyT', section: 'MENU' },
 ] as const

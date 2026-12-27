@@ -7,6 +7,7 @@ import type { GameState, MapDef, World } from '../../../types'
 import { mapInfo } from '../../../engine/index'
 import type { Light } from '../../tiles'
 import type { PaperMapAtlas } from '../atlas8bit'
+import { standBlocks } from './blocks'
 import type { ZoneAnimator, ZoneBuildContext, ZoneLightDef, ZonePropModule, ZonePropRig } from './types'
 
 /** Build a zone's set pieces for the map the hero is in, and keep their beat and their lights. */
@@ -73,6 +74,8 @@ export function createZonePropRig(
   }
 
   if (mod.matches(mapId, def)) mod.build(ctx)
+  // Every map with `□` / `◇` view blocks gets animated 7-sheet card stacks automatically.
+  if (atlas.viewBlocks.length > 0) standBlocks(ctx)
 
   let hasAnimatedOnce = false
   let wasDark = false

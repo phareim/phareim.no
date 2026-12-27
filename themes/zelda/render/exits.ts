@@ -1599,11 +1599,11 @@ function queueKata(
 const TERM_W = 16
 const TERM_H = 24
 
-// The viewfinder on the square: a coin telescope on a post. Its two lenses
-// shine in the colours of the views it turns between.
+// The tape stand on the square: a diegetic cassette listening post with a
+// craft-paper cream top rim and two miniature tape reels in a dark oxide window.
 const SCOPE_W = 14
 const SCOPE_H = 24
-const SCOPE_LENS = ['#2ff3ff', '#ff2fa0', '#ffd23f']
+const SCOPE_SPOKES: ReadonlyArray<readonly [number, number]> = [[1, 0], [2, 1], [1, 2], [0, 1]]
 let scopeC: Canvas | null = null
 
 function scopeCanvas(): Canvas {
@@ -1611,31 +1611,30 @@ function scopeCanvas(): Canvas {
   const c = makeCanvas(SCOPE_W, SCOPE_H)
   const g = c.getContext('2d')!
   const r = (col: string, x: number, y: number, w: number, h: number) => { g.fillStyle = col; g.fillRect(x, y, w, h) }
-  // Foot and post.
+  // Grounded foot & dark steel stand post.
   r('#1a1030', 2, 21, 10, 3)
-  r('#54259e', 3, 21, 8, 2)
-  r('#7a4cc8', 4, 21, 6, 1)
-  r('#1a1030', 5, 10, 4, 11)
-  r('#6d5a8f', 6, 10, 2, 11)
-  r('#b9a8d9', 6, 11, 1, 9)
-  // The coin box under the head, with its slot.
-  r('#1a1030', 4, 12, 6, 5)
-  r('#3a2a5a', 5, 13, 4, 3)
-  r('#ffd23f', 6, 14, 2, 1)
-  // The head: a casing with two barrels toward the viewer.
-  r('#1a1030', 0, 1, 14, 10)
-  r('#54259e', 1, 2, 12, 8)
-  r('#7a4cc8', 1, 2, 12, 1)
-  r('#3a1a7a', 1, 9, 12, 1)
-  r('#1a1030', 1, 3, 6, 6)
-  r('#1a1030', 7, 3, 6, 6)
-  r('#0b0616', 2, 4, 4, 4)
-  r('#0b0616', 8, 4, 4, 4)
-  // Eye cups on top.
-  r('#1a1030', 2, 0, 3, 2)
-  r('#1a1030', 9, 0, 3, 2)
-  r('#6d5a8f', 3, 0, 1, 1)
-  r('#6d5a8f', 10, 0, 1, 1)
+  r('#4a3860', 3, 21, 8, 2)
+  r('#d8c3a2', 4, 21, 6, 1)
+  r('#1a1030', 5, 11, 4, 10)
+  r('#6d5a8f', 6, 11, 2, 10)
+  r('#b9a8d9', 6, 12, 1, 8)
+  // Small craft-paper placard on the post.
+  r('#1a1030', 4, 13, 6, 5)
+  r('#f6efe2', 5, 14, 4, 3)
+  r('#e08a4c', 5, 14, 4, 1)
+  // Cassette listening-post housing with warm scissor-cut cardstock top rim.
+  r('#1a1030', 0, 1, 14, 11)
+  r('#f6efe2', 1, 1, 12, 1)
+  r('#e08a4c', 1, 2, 12, 1)
+  r('#26182c', 1, 3, 12, 8)
+  r('#4b315e', 1, 10, 12, 1)
+  // Recessed dark ferric-oxide tape window holding the two reels.
+  r('#0b0616', 1, 4, 12, 6)
+  // Magnetic tape band linking the two reels.
+  r('#3a1c4a', 5, 6, 4, 2)
+  // Top tape-deck latch studs.
+  r('#1a1030', 2, 0, 3, 1)
+  r('#1a1030', 9, 0, 3, 1)
   scopeC = c
   return c
 }
@@ -2118,10 +2117,12 @@ export function queueExits(
       case 'scope': {
         const left = px - SCOPE_W / 2
         const top = bottom - SCOPE_H
-        // One lens a step ahead of the other, so the pair shows two of the views at a time.
-        const step = reduced ? 0 : Math.floor(t * 0.8)
-        const a = SCOPE_LENS[step % 3]!
-        const b = SCOPE_LENS[(step + 1) % 3]!
+        // Dual miniature cassette reels: warm Side-A paper amber on the left, cool Side-B phosphor cyan on the right.
+        const phase = reduced ? 0 : Math.floor(t * 2.5) % 4
+        const [ax, ay] = SCOPE_SPOKES[phase]!
+        const [bx, by] = SCOPE_SPOKES[(phase + 2) % 4]!
+        const a = '#ffd23f'
+        const b = '#2ff3ff'
         items.push({
           x: e.x,
           y: e.y + 0.5,
@@ -2129,20 +2130,32 @@ export function queueExits(
             g.fillStyle = 'rgba(8,4,20,0.4)'
             g.fillRect(left + 2, bottom - 1, SCOPE_W - 4, 2)
             g.drawImage(scopeCanvas(), left, top)
-            g.fillStyle = a
-            g.fillRect(left + 2, top + 4, 4, 4)
+            // Left reel (Side A warm cream/amber).
+            g.fillStyle = '#c89b6e'
+            g.fillRect(left + 2, top + 5, 3, 3)
+            g.fillStyle = '#1a1030'
+            g.fillRect(left + 3, top + 6, 1, 1)
+            g.fillStyle = '#fff6e5'
+            g.fillRect(left + 2 + ax, top + 5 + ay, 1, 1)
+            // Right reel (Side B phosphor cyan/magenta).
+            g.fillStyle = '#ff4fb8'
+            g.fillRect(left + 9, top + 5, 3, 3)
+            g.fillStyle = '#1a1030'
+            g.fillRect(left + 10, top + 6, 1, 1)
             g.fillStyle = b
-            g.fillRect(left + 8, top + 4, 4, 4)
-            g.fillStyle = 'rgba(255,255,255,0.7)'
-            g.fillRect(left + 2, top + 4, 2, 1)
-            g.fillRect(left + 8, top + 4, 2, 1)
+            g.fillRect(left + 9 + bx, top + 5 + by, 1, 1)
+            // Tiny tape indicator LEDs along the deck top.
+            g.fillStyle = a
+            g.fillRect(left + 3, top + 3, 2, 1)
+            g.fillStyle = b
+            g.fillRect(left + 9, top + 3, 2, 1)
           },
         })
-        emit.push({ x: left + 2, y: top + 4, w: 4, h: 4 }, { x: left + 8, y: top + 4, w: 4, h: 4 })
+        emit.push({ x: left + 2, y: top + 5, w: 3, h: 3 }, { x: left + 9, y: top + 5, w: 3, h: 3 })
         lights.push(
-          { x: e.x - 0.2, y: e.y - 0.7, r: 1.3, color: a, a: 0.6 },
-          { x: e.x + 0.2, y: e.y - 0.7, r: 1.3, color: b, a: 0.6 },
-          { x: e.x, y: e.y + 0.8, r: 1.6, color: a, a: 0.3 },
+          { x: e.x - 0.2, y: e.y - 0.7, r: 1.3, color: a, a: 0.45 },
+          { x: e.x + 0.2, y: e.y - 0.7, r: 1.3, color: b, a: 0.55 },
+          { x: e.x, y: e.y + 0.8, r: 1.5, color: '#ffc87a', a: 0.28 },
         )
         break
       }

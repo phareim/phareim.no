@@ -91,7 +91,7 @@
     data-game-keys
     :aria-label="turnLabel"
     :aria-keyshortcuts="shortcut(keyNames.view)"
-    :title="touchUI ? undefined : `View (${keyNames.view})`"
+    :title="touchUI ? undefined : `Flip Cassette Side A/B (${keyNames.view})`"
     @pointerdown.prevent="pagePrismPress"
     @mousedown.prevent
     @click="$event.detail === 0 && cycleView()"
@@ -197,7 +197,7 @@
         <button class="zelda-pad zelda-pad-wide zelda-pad-quit" @pointerdown.prevent.stop="toTown" @contextmenu.prevent>TO TOWN</button>
       </template>
       <template v-else-if="menuPage === 'map'">
-        <button class="zelda-pad zelda-pad-wide" @pointerdown.prevent.stop="cycleView" @contextmenu.prevent>VIEW: {{ viewLabel }}</button>
+        <button v-if="sideBUnlocked" class="zelda-pad zelda-pad-wide" @pointerdown.prevent.stop="cycleView" @contextmenu.prevent>TAPE: {{ viewLabel }}</button>
       </template>
     </div>
   </div>
@@ -278,7 +278,7 @@
  * Re-read on `storage` and when the tab comes back.
  */
 import EscHold from '../base/EscHold.vue'
-import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, createGame, hasUseItem, hasViewBlocks, HOURS, isArt, loadSpot, mapInfo, noteTurned, resumeAfterWin, risesUnderHero, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
+import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
 import { jumpIcon } from './render/side'
 import { A_PAD, createAPad } from './aPad'
 import { fetchSession } from './account'
@@ -305,11 +305,10 @@ import { loadKeys, saveKeys, syncKeys, watchKeyNames } from './keysStore'
 import { CHANGE_LOG } from './changes.gen'
 import { cursorStart, moveCursor, pickCell, sockets } from './render/itemsPage'
 import { CASSETTE_TAGS, CASSETTE_TAG_TIME, CORNER_H, CORNER_W, FLIP_SPIN_TIME, PRESS_TIME, STAND_CLEAR, TAG_TIME, VIEW_NOT_LOADED, awayStep, backStep, chartNight, chromeAlpha, cornerLayout, cornerShape, cornerTargets, hasChart, oneViewWords, paintCorner, paperStep, sunPhase, turnAmount, turnStep, type CornerState } from './render/corner'
-import { resolveParams } from './viewParams'
 import { sprite } from './render/sheet'
 import { itemIconName } from './render/itemIcon'
 import { startLiveSprites } from './render/live'
-import { KEYBOARD_KEYS, TOUCH_KEYS } from './keys'
+import { KEYBOARD_KEYS, TOUCH_KEYS, subst } from './keys'
 import type { SfxName, ZeldaAudio } from './audio'
 import { readLocalSave, writeLocalSave, clearLocalSave, readLocalBest, writeLocalBest } from './localSave'
 import { syncWithProfile } from './profileSync'
@@ -698,6 +697,12 @@ const engineLost = new Map<string, 'fetch' | 'throw'>()
 let ruleTurned = false
 /** Active Analog Cassette polarity (`'flat'` = SIDE A, `'iso'` = SIDE B), mirrored reactively from `state.view`. */
 const cassetteSide = ref<ViewSide>('flat')
+/** Whether THE B-SIDE (`item:cassette`) has been unlocked in the current run. */
+const sideBUnlocked = ref(false)
+/** Set when THE B-SIDE is picked up during play; triggers the reveal reel-spin + corner tag once the dialog closes. */
+let pendingCassetteReveal = false
+/** Paper Theatre floor-jam pulse hook (`render/paper/view.ts`), captured when the lazy chunk loads. */
+let jamTileFn: ((tx: number, ty: number) => void) | null = null
 /** The view last at rest with the rule on its side: where a refused turn goes back to. */
 let lastSettled: ViewId = DEFAULT_VIEW
 /** The view last asked for was the visitor's own choice, to be kept: a turn taken back puts the kept choice back too. */
@@ -713,6 +718,19 @@ const viewLabel = computed(() => pausedWords.value ?? CASSETTE_TAGS[cassetteSide
 /** Paper Theatre decouples Cassette Polarity (`s.view`) from the rendering engine (`ruleLoose` is always true). */
 const rulesAlone = () => ruleLoose(true, viewList())
 
+/** Syncs `sideBUnlocked` with `hasSideB(state)`, queuing the dramatic corner reveal when earned during active play. */
+function syncSideBUnlocked(allowReveal = true) {
+  if (!state) return
+  const unlocked = hasSideB(state)
+  if (unlocked !== sideBUnlocked.value) {
+    const earned = unlocked && !sideBUnlocked.value
+    sideBUnlocked.value = unlocked
+    pausedDrawn = false
+    if (earned && allowReveal) pendingCassetteReveal = true
+  }
+  if (!unlocked && state.view !== 'flat') turnRule('flat')
+}
+
 /**
  * THE call Cassette Polarity turns by: flips `state.view` (`'flat'` SIDE A ↔ `'iso'` SIDE B).
  * Returns false when a `□` or `◇` block would rise under the hero or across the hook chain, and nothing changes.
@@ -727,6 +745,7 @@ function turnRule(side: ViewSide): boolean {
   ruleTurned = true
   pausedDrawn = false
   slowT = 0
+  syncSound()
   return true
 }
 
@@ -735,7 +754,10 @@ function turnRule(side: ViewSide): boolean {
  */
 function stepRule(vs: { id: string; k: number; turning: boolean; dark: boolean }) {
   if (!renderer) return
-  if (state.view !== cassetteSide.value) cassetteSide.value = state.view
+  if (state.view !== cassetteSide.value) {
+    cassetteSide.value = state.view
+    syncSound()
+  }
   const move = ruleMove(state, vs, rulesAlone())
   if (move === 'back') turnBack()
   else if (move && move !== state.view) turnRule(move)
@@ -750,24 +772,29 @@ function turnBack() {
   })
   if (!back) return
   void showView(back, false, askKept)
-  turnRefuse(STAND_CLEAR, 'Stand clear')
+  turnRefuse(STAND_CLEAR, 'Stand clear', 'tapeJam')
 }
 
 /**
  * Flip Analog Cassette Polarity inside Paper Theatre:
  * `SIDE A` (`'flat'`, Paper `□` blocks up) ↔ `SIDE B` (`'iso'`, Neon-CRT `◇` blocks up).
- * Works on every non-`side` map (V, corner Cassette button, MAP page flip button, Plaza viewfinder).
+ * Works on every non-`side` map once `THE B-SIDE` (`item:cassette`) is unlocked.
  */
 function flipCassette() {
   const to: ViewSide = state.view === 'iso' ? 'flat' : 'iso'
-  if (!turnRule(to)) { turnRefuse(STAND_CLEAR, 'Stand clear'); return }
+  if (!turnRule(to)) {
+    const blocked = blockedViewTile(WORLD, state, to)
+    if (blocked) jamTileFn?.(blocked.x, blocked.y)
+    turnRefuse(STAND_CLEAR, 'Stand clear', 'tapeJam')
+    return
+  }
   noteTurned(state)
   const now = performance.now()
   cn.press = 'gem'
   cn.pressAt = now
   cn.flipAt = now
   if (!paused.value) cornerTag(CASSETTE_TAGS[to], now, CASSETTE_TAG_TIME * 1000)
-  audio?.sfx('menu')
+  audio?.sfx('tapeFlip')
   turnSaid.value = ''
   void nextTick(() => {
     turnSaid.value = to === 'iso' ? 'Side B, CRT blocks up' : 'Side A, Paper blocks up'
@@ -789,7 +816,7 @@ function viewFailed() {
   pausedDrawn = false
   syncSound()
   syncDress()
-  turnRefuse(VIEW_NOT_LOADED, 'View not loaded')
+  turnRefuse(VIEW_NOT_LOADED, 'Stage not loaded')
 }
 
 /**
@@ -807,7 +834,14 @@ async function showView(id: ViewId, instant = false, remember = true, arriving =
     try {
       const mod = await load()
       if (!alive || !renderer) return
-      renderer.addView(def.engine, mod.default as ViewFactory)
+      const paperMod = mod as { default: unknown; jamTile?: (tx: number, ty: number) => void }
+      if (def.engine === 'paper' && typeof paperMod.jamTile === 'function') jamTileFn = paperMod.jamTile
+      const rawFactory = paperMod.default as ViewFactory
+      renderer.addView(def.engine, (kit) => {
+        const view = rawFactory(kit) as ReturnType<ViewFactory> & { jamTile?: (tx: number, ty: number) => void }
+        if (def.engine === 'paper' && typeof view.jamTile === 'function') jamTileFn = (tx, ty) => view.jamTile!(tx, ty)
+        return view
+      })
     } catch {
       if (!alive || !renderer) return
       engineLost.set(def.engine, 'fetch')
@@ -832,10 +866,9 @@ async function showView(id: ViewId, instant = false, remember = true, arriving =
   slowT = 0
 }
 
-/** Sound chip flavour follows Paper Theatre (classic 8-bit chiptune). */
+/** Sound chip flavour follows Cassette Polarity: 8-bit chiptune on Side A (paper), 16-bit sampled tape on Side B. */
 function syncSound() {
-  const def = viewDef(viewShown) ?? viewDef(DEFAULT_VIEW) ?? viewList()[0]
-  if (audio && soundCode) audio.setFlavor(def ? soundCode.flavorForView(def.engine, resolveParams(def.engine, def.params)) : '8-bit')
+  if (audio) audio.setFlavor(state?.view === 'iso' ? '16-bit' : '8-bit')
 }
 
 /** The map last visited; Paper Theatre renders every map (including 2D side boards). */
@@ -848,12 +881,13 @@ function fitView() {
 
 function cycleView() {
   if (phase.value !== 'play') return
+  if (!hasSideB(state)) return
   learn('gem')
   const def = state ? mapInfo(WORLD, state.map.id).def : undefined
   // On 2D side-view maps (`kind === 'side'`), Cassette Polarity is pinned to SIDE A with refusal sound & tag.
   const words = def ? oneViewWords(def) : null
   if (words) {
-    turnRefuse(words.tag, words.said)
+    turnRefuse(words.tag, words.said, 'tapeJam')
     return
   }
   flipCassette()
@@ -971,8 +1005,8 @@ let keysStop: Array<() => void> = []
 const corner = ref<HTMLElement | null>(null)
 const cornerCanvas = ref<HTMLCanvasElement | null>(null)
 const turnBtn = ref<HTMLButtonElement | null>(null)
-/** Analog Cassette Polarity toggle (`SIDE A` ↔ `SIDE B`) is always mounted on the corner J-Card. */
-const viewCount = computed(() => 2)
+/** Analog Cassette Polarity toggle (`SIDE A` ↔ `SIDE B`) mounts on the corner J-Card once THE B-SIDE is unlocked. */
+const viewCount = computed(() => (sideBUnlocked.value ? 2 : 1))
 /** The hero is on the way out of the map (a door, a cabinet): the canvas goes dark and hides its HUD. */
 const leaving = ref(false)
 /** A visit's first moments: nothing while the screen is dark, then up out of it with the first picture. */
@@ -1053,7 +1087,7 @@ function cornerTag(text: string, nowMs = performance.now(), durMs = TAG_TIME * 1
  * A press of the Cassette toggle that cannot flip: it sinks a step and comes back, the tag says why for 1.6 s,
  * the live region says it, and the refusal's sound plays.
  */
-function turnRefuse(tag: string = VIEW_NOT_LOADED, said = 'View not loaded') {
+function turnRefuse(tag: string = VIEW_NOT_LOADED, said = 'Stage not loaded', sfx: SfxName = 'error') {
   const now = performance.now()
   cn.press = 'gem'
   cn.pressAt = now
@@ -1062,7 +1096,7 @@ function turnRefuse(tag: string = VIEW_NOT_LOADED, said = 'View not loaded') {
   // second refusal too, where the same words set again would change nothing.)
   turnSaid.value = ''
   void nextTick(() => { turnSaid.value = said })
-  audio?.sfx('error')
+  audio?.sfx(sfx)
   // (The corner is away on the pause screen: its view button says it there.)
   if (paused.value && tag === STAND_CLEAR) {
     pausedWords.value = tag
@@ -1126,6 +1160,7 @@ function stepCorner(nowMs: number) {
   const host = canvas.value?.parentElement
   if (chrome !== cn.chrome) { cn.chrome = chrome; host?.style.setProperty('--zelda-chrome-a', String(chrome)) }
   const s = state
+  syncSideBUnlocked(true)
   const info = mapInfo(WORLD, s.map.id)
   const def = info.def
   const chart = hasChart(WORLD, s)
@@ -1164,12 +1199,20 @@ function stepCorner(nowMs: number) {
   }
   cn.level = away ? awayStep(nowMs - cn.awayAt, reduced) : backStep(nowMs - cn.backAt, cn.backFrom, reduced)
 
+  // Dramatic reveal when THE B-SIDE is picked up: spin the new cassette reels onto the J-Card as soon as the dialog closes.
+  if (pendingCassetteReveal && sideBUnlocked.value && !away && phase.value === 'play') {
+    pendingCassetteReveal = false
+    cn.flipAt = nowMs
+    const revealTag = touchUI.value ? 'SIDE A · TAP: FLIP' : subst('SIDE A · {VIEW}: FLIP', keyboardKeys())
+    cornerTag(revealTag, nowMs, 3200)
+  }
+
   // The first visit's lessons, on touch only (they say TAP).
   const keys = !touchUI.value
   if (cn.lesson && (away || keys)) { cn.lesson = null; cn.lessonDue = nowMs + 1200 }
   else if (cn.lesson && nowMs - cn.lessonAt > LESSON_MS) learn(cn.lesson)
   else if (!cn.lesson && !keys && !away && !vs.turning && !waiting && nowMs >= cn.lessonDue && nowMs - cn.tagAt > cn.tagDur) {
-    const next = chart && !(cn.lessons & LESSON.chart) ? 'chart' : !words && !(cn.lessons & LESSON.gem) ? 'gem' : null
+    const next = chart && !(cn.lessons & LESSON.chart) ? 'chart' : sideBUnlocked.value && !words && !(cn.lessons & LESSON.gem) ? 'gem' : null
     if (next) { cn.lesson = next; cn.lessonAt = nowMs }
   }
   // A keyboard's one line, learnt when it has been shown.
@@ -1191,6 +1234,7 @@ function stepCorner(nowMs: number) {
     e: 0,
     paper: 1,
     side: s.view,
+    gem: sideBUnlocked.value,
     reel,
     time: nowMs / 1000,
     reduced,
@@ -1560,10 +1604,14 @@ function begin(save: SaveData | null, at: Spot | null, banner = false) {
   booting = false
   loadedSave = save
   pendingPull = null
-  // The rule in force goes over to the new state (it stands on its entry, floor in both views).
+  // Keep Side A/B across warps only once unlocked; a fresh or locked run always starts on Side A ('flat').
   const side = state.view
   state = createGame(WORLD, { save, at, seed: Date.now() >>> 0, session: signedIn })
-  turnRule(side)
+  const unlocked = hasSideB(state)
+  sideBUnlocked.value = unlocked
+  pendingCassetteReveal = false
+  turnRule(unlocked ? side : 'flat')
+  syncSound()
   writeOut(state)
   // Before the prism only in development: out there it would empty the woods at noon for anyone.
   if (askedHour !== null && (import.meta.dev || state.inv.prism)) setDaytime(WORLD, state, askedHour)
@@ -1647,6 +1695,7 @@ function dropSave(extra: { best?: number, won?: boolean } = {}) {
 }
 
 function syncDeck() {
+  syncSideBUnlocked(true)
   const pad = itemIconName(state)
   if (pad !== padItem.value) padItem.value = pad
   const sel = state.inv.selected
@@ -1714,8 +1763,23 @@ let panelComing: PanelId | null = null
  */
 function openPanel(id: string, p: PanelId) {
   if (phase.value !== 'play' || paused.value || panel.value) return
-  // The viewfinder on the square opens nothing: it turns the world to its next view.
-  if (p === 'view') { cycleView(); return }
+  // The tape post on the square opens nothing: before unlocking Side B it hints at the static; after, it flips the tape.
+  if (p === 'view') {
+    if (!hasSideB(state)) {
+      state.dialog = {
+        lines: [
+          '(A TAPE STAND ON THE SQUARE. ONLY ONE SIDE TURNS.)',
+          '(SOMETHING DOWN EAST IS HOLDING THE REEL.)',
+        ],
+        line: 0, chars: 0, who: null, after: null, held: true,
+      }
+      state.mode = 'dialog'
+      audio?.sfx('select')
+      return
+    }
+    cycleView()
+    return
+  }
   if (!panelsHere.has(p)) {
     if (panelComing === p) return
     panelComing = p
@@ -1808,7 +1872,6 @@ function trackFor(s: GameState): TrackId {
  * The game's sound (`audio.ts`: every song, both chips) is silent until the first key or tap, so it is no part of
  * what `/` waits for: it comes when the page has nothing else to do, or at that key or tap, whichever is first.
  */
-let soundCode: typeof import('./audio') | null = null
 let soundAsked = false
 /** A key or a tap has been seen: whatever comes to play may play. */
 let gestured = false
@@ -1818,7 +1881,6 @@ function loadSound() {
   soundAsked = true
   import('./audio').then((m) => {
     if (!alive) return
-    soundCode = m
     audio = m.createZeldaAudio()
     // A view that was shown before the sound existed still gets its chip.
     syncSound()
@@ -2491,6 +2553,7 @@ onBeforeUnmount(() => {
   // The 16-bit view holds a GPU context: give it back now, not when the collector gets round to it.
   renderer?.dispose()
   renderer = null
+  jamTileFn = null
   // (Last, after the save has been sent: `fetch` goes back to being the browser's own.)
   dev.unmount()
   navigationLocked.value = false

@@ -63,8 +63,8 @@ export function createGame(
     inv: save ? { ...freshInv(), ...save.inv } : freshInv(),
     flags: {},
     session: !!opts.session,
-    // A game opens in the isometric view; the shell says otherwise (`setViewRule`).
-    view: 'iso',
+    // Every run starts on Side A ('flat'); Side B ('iso') unlocks with THE B-SIDE (`item:cassette`).
+    view: 'flat',
     entry: { map, entry },
     zone: { x: 0, y: 0, w: 1, h: 1 },
     zoneIndex: 0,
@@ -649,6 +649,14 @@ export function respawn(world: World, s: GameState, ev: GameEvent[] = []): GameE
 // Saves
 // ---------------------------------------------------------------------------
 
+/** True once the hero has earned THE B-SIDE (flip Side A ↔ Side B). */
+export function hasSideB(s: GameState): boolean {
+  return s.flags['item:cassette'] === true
+}
+
+/** Maps inside the Paperwood/Understory where Side B is required; veteran saves here backfill `item:cassette`. */
+const WOOD_SAVE_MAPS = new Set(['paperwood', 'bindery', 'spine', 'understory'])
+
 export function toSave(s: GameState): SaveData | null {
   if (s.demo) return null
   // (The Sun Prism still held up: the ending has not come. The save has it on its pedestal, to be taken again; else a
@@ -751,12 +759,24 @@ export function parseSave(raw: unknown): SaveData | null {
   const clean: Inventory = { ...base, ...pick(inv, k => INV.has(k)), keyrings: cleanRings(inv.keyrings), ...arts }
   const kept = pick(inv, k => !INV.has(k) && !GONE_INV.has(k))
   if (Object.keys(kept).length) clean.kept = kept
+  // Veteran saves past the first climax, already in Paperwood/Understory, or with heard decks keep Side B unlocked.
+  const backfillCassette = !flags.includes('item:cassette') && (
+    flags.includes('boss')
+    || flags.includes('gateShut')
+    || clean.prism
+    || flags.includes('seen:paperwood')
+    || WOOD_SAVE_MAPS.has(r.map)
+    || flags.some(f => f.startsWith('deck.'))
+  )
+  const extraFlags: string[] = []
+  if (taught) extraFlags.push('item:artHop')
+  if (backfillCassette) extraFlags.push('item:cassette')
   // (An art in hand is judged by the arts rule above; any other B item must be one the save owns.)
   const held = bItem(clean.selected)
   if (!held || (!(ART_IDS as readonly unknown[]).includes(clean.selected) && !held.owned(clean))) clean.selected = null
   return {
     v: SAVE_VERSION, map: r.map, entry: r.entry, hp: maxHp, maxHp,
-    inv: clean, flags: taught ? [...flags, 'item:artHop'] : flags, rng: (r.rng as number) | 0, elapsed: Math.max(0, r.elapsed as number),
+    inv: clean, flags: extraFlags.length ? [...flags, ...extraFlags] : flags, rng: (r.rng as number) | 0, elapsed: Math.max(0, r.elapsed as number),
     ...(num(r.savedAt) && (r.savedAt as number) > 0 ? { savedAt: Math.floor(r.savedAt as number) } : {}),
     ...(num(r.day) && (r.day as number) >= 0 ? { day: (r.day as number) % DAY_LENGTH } : {}),
     ...(cleanExplored(r.explored) ? { explored: cleanExplored(r.explored)! } : {}),

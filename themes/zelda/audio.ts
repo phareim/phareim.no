@@ -48,7 +48,7 @@ export type SfxName =
   // Expanded hero combat techniques: Heavy Cleave, Parry Riposte, Lance Thrust, Super Whirl, Echo Resonance
   | 'cleave' | 'riposte' | 'lance' | 'superWhirl' | 'resonance'
   // The Paperwood: a pencil turning a reel, the tape it draws tight, tape let go, a deck started; and its foes' own
-  | 'wind' | 'wound' | 'tapeOut' | 'deck' | PaperSound
+  | 'wind' | 'wound' | 'tapeOut' | 'deck' | 'tapeFlip' | 'tapeJam' | PaperSound
 
 /** What is heard far off in a song with blades in it (`SectionDef.far`): tape hiss, two swords, and which way they lie (-1 left to 1 right). Levels 0 to 1. */
 export interface FarSound { hiss: number; blades: number; pan: number }
@@ -1094,7 +1094,7 @@ export const SPC_PATCHES: Record<TrackId, SpcPatch> = {
  * runs (text, menu ticks, pellets, cut grass, the low-health beep), where a
  * repeat of each would smear the next.
  */
-export const SPC_DRY_SFX: readonly SfxName[] = ['text', 'menu', 'select', 'error', 'pellet', 'cut', 'plate', 'lowHp']
+export const SPC_DRY_SFX: readonly SfxName[] = ['text', 'menu', 'select', 'error', 'pellet', 'cut', 'plate', 'lowHp', 'tapeFlip', 'tapeJam']
 
 /** Who plays a jingle's lead line on the 16-bit chip. */
 export const SPC_JINGLE_LEAD: Record<JingleName, SpcLead> = {
@@ -3225,6 +3225,24 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       nz({ dur: 0.02, vol: 0.34, f: 3100, q: 3, at: 0.055 })
       tone({ f: 38, to: 116, dur: 0.5, type: 'sawtooth', vol: 0.075, at: 0.07, attack: 0.12, lp: 420 })
       nz({ dur: 0.9, vol: 0.05, type: 'highpass', f: 3600, at: 0.1, attack: 0.3 })
+    },
+    // Turning the cassette over: door clack, plastic flip, head-drop latch, and a brief magnetic-tape hiss breath.
+    tapeFlip() {
+      nz({ dur: 0.024, vol: 0.46, f: 1900, q: 2.2 })
+      tone({ f: 170, to: 82, dur: 0.055, type: 'sine', vol: 0.36 })
+      nz({ dur: 0.02, vol: 0.3, f: 2800, q: 2.8, at: 0.052 })
+      tone({ f: 420, to: 270, dur: 0.036, type: 'triangle', vol: 0.18, at: 0.052 })
+      nz({ dur: 0.022, vol: 0.42, f: 3400, q: 3.2, at: 0.112 })
+      tone({ f: 138, to: 66, dur: 0.07, type: 'sine', vol: 0.38, at: 0.112 })
+      nz({ dur: 0.2, vol: 0.065, type: 'highpass', f: 3200, at: 0.095, attack: 0.04 })
+    },
+    // STAND CLEAR: a cassette mechanism refusing to turn — dull double-click and a brief stalled-capstan hum.
+    tapeJam() {
+      nz({ dur: 0.022, vol: 0.38, f: 950, q: 2.4 })
+      tone({ f: 118, to: 74, dur: 0.05, type: 'triangle', vol: 0.32 })
+      nz({ dur: 0.024, vol: 0.34, f: 780, q: 2.6, at: 0.065 })
+      tone({ f: 96, to: 56, dur: 0.065, type: 'triangle', vol: 0.3, at: 0.065 })
+      tone({ f: 58, to: 46, dur: 0.09, type: 'sawtooth', vol: 0.09, at: 0.03, lp: 260 })
     },
     // A sheet crushed in one hand: no two creases alike.
     crumple() {

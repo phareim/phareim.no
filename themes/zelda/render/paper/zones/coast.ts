@@ -21,7 +21,7 @@ const EDGE = '#f6efe2'
 const SHEET_W = 256
 
 /** Inks that burn: they are seen in the dark. */
-const LIT = new Set(['#ffffff', '#fff1b0', '#ffd23f', '#ffb13f', '#ff2fa0', '#ff8ad0', '#3ff0ff', '#a8fbff', '#58ff9a', '#c8ffd8'])
+const LIT = new Set(['#ffffff', '#fff1b0', '#ffd23f', '#ffb13f', '#ff2fa0', '#ff8ad0', '#ff6cc8', '#3ff0ff', '#5cf8e0', '#6ff6ff', '#a8fbff', '#58ff9a', '#c8ffd8'])
 
 interface Cut { u: number; v: number; w: number; h: number }
 type Draw = (p: Plate) => void
@@ -163,7 +163,89 @@ const prism: Draw = (p) => {
   p.poly([6, 0, 12, 7, 6, 15, 0, 7], (x, y) => (x > 6 ? (y > 7 ? '#c4642c' : '#ffb13f') : y > 7 ? '#ffd23f' : '#fff1b0'))
 }
 
+/** Phosphor Side-B cutout of Bo's 80s van parked on the beach behind him forty years ago. */
+const ghostVan: Draw = (p) => {
+  // Roof rack
+  p.dot(8, 2, '#5cf8e0', 22, 1)
+  p.dot(11, 3, '#5cf8e0', 1, 2); p.dot(26, 3, '#5cf8e0', 1, 2)
+  // Boxy van body in phosphor indigo/cyan with scanline banding
+  p.poly([4, 5, 30, 5, 35, 11, 37, 13, 37, 20, 3, 20, 3, 10], (x, y) => (y % 2 === 0 ? '#1e2860' : '#304a98'), { lit: '#6ff6ff', shade: '#101438' })
+  // Windshield & side window
+  p.poly([24, 7, 29, 7, 33, 12, 24, 12], '#6ff6ff', { lit: '#ffffff', shade: '#247aa4' })
+  p.poly([8, 7, 21, 7, 21, 12, 8, 12], (x, y) => ((x + y) % 2 ? '#3ff0ff' : '#247aa4'), { lit: '#a8fbff' })
+  // Stripe + glowing amber headlamp
+  p.dot(4, 15, '#ff6cc8', 32, 1)
+  p.dot(35, 14, '#ffd23f', 2, 3); p.dot(36, 14, '#ffffff', 1, 2)
+  // Wheels
+  for (const cx of [10.5, 29.5]) p.disc(cx, 20, 3.4, 3.4, '#101438', { lit: '#5cf8e0' })
+  for (const cx of [10.5, 29.5]) p.disc(cx, 20, 1.5, 1.5, '#6ff6ff')
+}
+
+/** Ghost-era ferry skiff moored beside the pier on Side B (when the ferry still ran). */
+const ghostFerry: Draw = (p) => {
+  p.poly([12, 0, 14, 0, 14, 13, 12, 13], '#5cf8e0', { lit: '#ffffff' })
+  p.poly([14, 2, 22, 6, 14, 10], (x, y) => (y % 2 ? '#ff8ad0' : '#5cf8e0'), { lit: '#ffffff' })
+  p.poly([1, 11, 27, 11, 23, 19, 5, 19], (x, y) => (y % 2 ? '#26387a' : '#182252'), { lit: '#6ff6ff', shade: '#0e1230' })
+  p.dot(7, 13, '#ffd23f', 2, 2); p.dot(18, 13, '#ffd23f', 2, 2)
+}
+
+/** Phosphor cassette-reel halo floating on Mirror Lake's surface on Side B. */
+const ghostReelRing: Draw = (p) => {
+  p.disc(12, 8, 10, 5.5, (x, y) => {
+    const d = Math.hypot((x - 12) / 10, (y - 8) / 5.5)
+    if (d < 0.42) return '#121840'
+    return d > 0.84 ? '#6ff6ff' : (x + y) % 2 ? '#ff6cc8' : '#2c4690'
+  })
+}
+
+/** Build the Wildwood's Side-B phosphor ghost Troll Bridge spanning the ravine (non-solid visual echo). */
+function dressWildwood(ctx: ZoneBuildContext): void {
+  const w = 80
+  const h = 32
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const g = canvas.getContext('2d')!
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const edgeY = y === 0 || y === h - 1
+    const rail = y === 1 || y === h - 2 || y === 3 || y === h - 4
+    const plank = x % 6 === 0
+    const dash = (x % 4) < 3
+    if (edgeY && dash) { g.fillStyle = '#6ff6ff'; g.fillRect(x, y, 1, 1) }
+    else if (rail && (x + y) % 2 === 0) { g.fillStyle = '#ff6cc8'; g.fillRect(x, y, 1, 1) }
+    else if (plank && y > 3 && y < h - 4) { g.fillStyle = '#5cf8e0'; g.fillRect(x, y, 1, 1) }
+    else if ((x + y) % 2 === 0 && y > 3 && y < h - 4) { g.fillStyle = '#243a7a'; g.fillRect(x, y, 1, 1) }
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  const mat = createPaperStandeeMaterial({
+    map: tex,
+    emissiveMap: tex,
+    emissiveIntensity: 0.95,
+    alphaTest: 0.4,
+    fibreScale: 2,
+    fibreStrength: 0.5,
+    cutEdge: 0,
+    wobble: 0,
+  })
+  const geo = new THREE.PlaneGeometry(5.0, 2.0)
+  geo.rotateX(-Math.PI / 2)
+  const mesh = new THREE.Mesh(geo, mat)
+  mesh.position.set(29.5, ctx.groundY(26.5, 38.5) + 0.04, 39.0)
+  mesh.visible = false
+  ctx.addDynamic(mesh)
+  for (const r of [tex, mat, geo]) ctx.trackDisposable(r)
+  ctx.addLight({ x: 29.5, y: 39.0, z: 0.7, r: 4.5, color: '#5cf8e0', a: 0.04, sideBBoost: 14 })
+  ctx.addAnimator((u) => {
+    mesh.visible = u.sideMix > 0.42
+  })
+}
+
 function dress(ctx: ZoneBuildContext): void {
+  if (ctx.mapId === 'wildwood') {
+    dressWildwood(ctx)
+    return
+  }
   // ---- The sheet ----
   const pix: string[] = []
   let sx = 0
@@ -281,6 +363,24 @@ function dress(ctx: ZoneBuildContext): void {
   const signs2 = top2 ? [false, true].map(s => float(cut(26, 24, joystick(s)), 85.5, top2.y - 0.1, top2.z - 0.05)) : []
   if (top2) glow(85.5, top2.z + 0.5, top2.y + 0.7, '#3ff0ff', 3.4, 0.5)
 
+  // ---- Side B ("then") phosphor echoes on the coast ----
+  const sideBLoose: Array<{ geo: Geo; at: THREE.Vector3; mesh?: THREE.Mesh; bob?: number }> = []
+  const floatB = (c: Cut, x: number, y: number, z: number, bob = 0) => {
+    const o: (typeof sideBLoose)[number] = { geo: { pos: [], norm: [], uv: [], idx: [] }, at: new THREE.Vector3(x, y, z), bob }
+    lay(o.geo, c, 0, 0, 0)
+    sideBLoose.push(o)
+    return o
+  }
+  // Bo's parked van on the beach behind him (connecting Beach Bo to Under the Pond)
+  floatB(cut(38, 24, ghostVan), 35.4, ctx.groundY(35.4, 30.8), 30.8, 0)
+  ctx.addLight({ x: 35.4, y: 31.1, z: 0.8, r: 3.4, color: '#5cf8e0', a: 0.03, sideBBoost: 18 })
+  // Ghost-era ferryboat tied up at the pier's end
+  floatB(cut(28, 20, ghostFerry), 18.2, SEA, 36.2, 1)
+  ctx.addLight({ x: 18.2, y: 36.2, z: 0.7, r: 3.0, color: '#ff8ad0', a: 0.03, sideBBoost: 16 })
+  // Phosphor tape-reel ring floating at the north rim of Mirror Lake
+  floatB(cut(24, 16, ghostReelRing), 93.0, SEA, 32.0, 2)
+  ctx.addLight({ x: 93.0, y: 32.0, z: 0.6, r: 3.2, color: '#5cf8e0', a: 0.03, sideBBoost: 16 })
+
   // ---- Print it ----
   const H = sy + shelf
   const sheet = (ink: (c: string) => string | null) => {
@@ -320,13 +420,19 @@ function dress(ctx: ZoneBuildContext): void {
   }
   for (const g of still.values()) mesh(g)
   for (const o of loose) { o.mesh = mesh(o.geo); o.mesh.position.copy(o.at) }
+  for (const o of sideBLoose) { o.mesh = mesh(o.geo); o.mesh.position.copy(o.at); o.mesh.visible = false; o.mesh.castShadow = false }
   for (const o of puffs) o.mesh!.castShadow = false
 
   // ---- What moves, a pixel at a time ----
   const px = (v: number) => Math.round(v) / PX
   ctx.addAnimator((u) => {
     const t = u.reduced ? 0 : u.stopTime
+    const isB = u.sideMix > 0.45
     afloat.forEach((o, i) => o.mesh!.position.set(o.at.x + drift(i, t) / PX, o.at.y + px(Math.sin(t * 1.1 + i * 1.7) * 0.9), o.at.z))
+    sideBLoose.forEach((o) => {
+      o.mesh!.visible = isB
+      if (isB && o.bob) o.mesh!.position.set(o.at.x, o.at.y + px(Math.sin(t * 1.0 + o.bob * 2.1) * 1.1), o.at.z)
+    })
     signs.forEach((o, i) => { o.mesh!.visible = i === (t % 1.6 < 0.8 ? 0 : 1) })
     signs2.forEach((o, i) => { o.mesh!.visible = i === (t % 1.6 < 0.8 ? 0 : 1) })
     puffs.forEach((o, i) => {
@@ -337,4 +443,4 @@ function dress(ctx: ZoneBuildContext): void {
   })
 }
 
-export const coastZone: ZonePropModule = { id: 'coast', matches: id => id === 'overworld', build: dress }
+export const coastZone: ZonePropModule = { id: 'coast', matches: id => id === 'overworld' || id === 'wildwood', build: dress }

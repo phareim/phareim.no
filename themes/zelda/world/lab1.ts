@@ -127,7 +127,7 @@ const SECURITY = [
 const LOBBY = [
   '#######Xp#######',
   '#t............t#',
-  '#......s.......#',
+  '#....m.s.......#',
   '#..M..nnnn..M..#',
   '#..............#',
   '................',
@@ -148,9 +148,9 @@ const STAIRS = [
   '...............#',
   '...............#',
   '#..I.......I...#',
-  '#..............#',
-  '#...........Ev.#',
-  '#t............t#',
+  '#□□□□..........#',
+  '#.5.□.......Ev.#',
+  '#t..□.........t#',
   '################',
 ]
 
@@ -175,7 +175,7 @@ const BREAKER = [
   '#######..#######',
   '#t............t#',
   '#..M}M.........#',
-  '#.....I.....I..#',
+  '#...m.I.....I..#',
   '#..............#',
   '#...............',
   '#......s........',
@@ -201,7 +201,10 @@ const LANDING = [
   '################',
 ]
 
-const NOTE = (lines: string[]) => ({ tile: 'S' as const, ent: { t: 'sign' as const, lines } })
+const NOTE = (lines: string[], b?: string[]) => ({
+  tile: 'S' as const,
+  ent: { t: 'sign' as const, lines, ...(b ? { alt: { when: { view: 'iso' as const }, lines: b } } : {}) },
+})
 
 export const LAB1: MapDef = {
   id: 'lab1',
@@ -251,6 +254,8 @@ export const LAB1: MapDef = {
     j: { ent: { t: 'plate', id: 'lab1.psi' } },
     '1': { ent: { t: 'chest', id: 'lab1.key1', item: 'smallKey', appear: { clear: true } } },
     '4': { ent: { t: 'chest', id: 'lab1.bits', item: 'bits20' } },
+    '5': { ent: { t: 'chest', id: 'lab1.sideb', item: 'bits50' } },
+    m: { ent: { t: 'npc', id: 'then.lab1.clerk', look: 'guard', dir: 'down', ghost: true, talk: [] } },
     H: { ent: { t: 'chest', id: 'lab1.hook', item: 'hook', big: true, appear: { flag: 'llama' } } },
     k: { ent: { t: 'chest', id: 'lab1.bigkey', item: 'bigKey', big: true } },
     W: { ent: { t: 'chest', id: 'lab1.walkie', item: 'walkie' } },
@@ -264,9 +269,19 @@ export const LAB1: MapDef = {
       'A TERMINAL, STILL ON:',
       'PROJECT HORIZON. WE LISTEN TO THE STATIC BETWEEN THE STATIONS. IT IS NOT NOISE. IT IS A PLACE.',
       'POWER: OFFLINE. MAIN BREAKER: SUBLEVEL B1.',
+    ], [
+      'PROJECT HORIZON - SPONSOR CHANNEL:',
+      'WE DID NOT FIND THE STATIC. SOMEONE RECORDED IT FROM THE NORTH WOODS.',
+      'KEEP THE BREAKER DOWN UNTIL THE TEST ENDS.',
     ]),
-    s: NOTE(['LAB NOTE: SUBJECT L MOVED A 40-KILO BLOCK TODAY. THEN ASKED FOR A WAFFLE.']),
-    S: NOTE(['LAB NOTE: THE PINK AND CYAN CRYSTALS ARE WIRED THROUGH THE WHOLE BUILDING.', 'FLIP ONE AND EVERY FLOOR CHANGES.']),
+    s: NOTE(
+      ['LAB NOTE: SUBJECT L MOVED A 40-KILO BLOCK TODAY. THEN ASKED FOR A WAFFLE.'],
+      ['LAB NOTE (UNREDACTED): SUBJECT L HEARS TWO VOICES IN THE STATIC.', 'ONE IS A KING. THE OTHER HAS A TAPE REEL FOR A HEART.'],
+    ),
+    S: NOTE(
+      ['LAB NOTE: THE PINK AND CYAN CRYSTALS ARE WIRED THROUGH THE WHOLE BUILDING.', 'FLIP ONE AND EVERY FLOOR CHANGES.'],
+      ['CRYSTAL RELAY LOG: BUILT FROM GLASS TAKEN OUT OF THE OLD SHRINE.', 'IT STILL REMEMBERS BOTH SIDES OF THE TAPE.'],
+    ),
   },
 }
 
@@ -296,6 +311,10 @@ export const LAB1B: MapDef = {
     '}': { ent: { t: 'lever', flag: 'lab1.power' } },
     d: { ent: { t: 'enemy', kind: 'coil' } },
     h: { ent: { t: 'enemy', kind: 'hound' } },
-    s: NOTE(['MAIN BREAKER. STUCK SINCE TUESDAY.', '(SOMEONE HAS SCRATCHED UNDER IT: THE OTHER DOOR IS IN THE DEEP LAB, PAST THE RAVINE. DO NOT GO.)']),
+    m: { ent: { t: 'npc', id: 'then.lab1b.tech', look: 'guard', dir: 'up', ghost: true, talk: [] } },
+    s: NOTE(
+      ['MAIN BREAKER. STUCK SINCE TUESDAY.', '(SOMEONE HAS SCRATCHED UNDER IT: THE OTHER DOOR IS IN THE DEEP LAB, PAST THE RAVINE. DO NOT GO.)'],
+      ['MAIN BREAKER LOG - 1986:', 'PULLED BY HAND AT 03:14. THE GATE BELOW WOULD NOT STOP HUMMING.'],
+    ),
   },
 }

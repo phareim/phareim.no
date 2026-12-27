@@ -257,10 +257,10 @@ describe('the side view', () => {
 
   it('leaves a scripted minute on the Shrine ending as it did before', () => {
     const run = shrineMinute()
-    // (The numbers first: they say what moved where the digest only says that something did. Re-recorded 2026-11-30
-    // after adding bufB, Static King's entrance card and Chrome Knight combo/HP tuning. A change to the Shrine, its foes or the blade means recording it again.)
+    // (The numbers first: they say what moved where the digest only says that something did. Re-recorded 2026-12-27
+    // after adding Side-B shrine pocket, shrine.cassette and Side-A boot default; tally is unchanged.)
     assert.deepEqual({ rooms: run.rooms, ...run.tally }, { rooms: 6, kills: 7, hurts: 15, hits: 22, scrolls: 6 })
-    assert.equal(run.digest, '5f77c51da3d1325f449bf28dbaa5dc5e0640d830c3cb2c5e7a781153d199b56e')
+    assert.equal(run.digest, 'a68941cc05b8b2bcf8eb86bf108607b707cb9c3515acff755306cf0c8971c2ee')
   })
 })
 

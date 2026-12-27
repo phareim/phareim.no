@@ -302,17 +302,17 @@ describe('the turn', () => {
         assert.deepEqual(t.dialog?.lines, [side === 'flat' ? flat : deep])
       }
     }
-    // The view is saved nowhere: a save made in the 8-bit view opens in the isometric one, as a new game does.
+    // The view is saved nowhere: a save made on Side B opens on Side A ('flat'), as a new game does.
     const s = Z.createGame(TURN, { seed: 1 })
-    assert.deepEqual([s.view, s.map.view], ['iso', 'iso'])
+    assert.deepEqual([s.view, s.map.view], ['flat', 'flat'])
     s.inv.sword = true
-    assert.equal(Z.setViewRule(s, 'flat'), true)
-    assert.equal(s.map.view, 'flat')
+    assert.equal(Z.setViewRule(s, 'iso'), true)
+    assert.equal(s.map.view, 'iso')
     const save = Z.toSave(s)
     assert.ok(!('view' in save))
     assert.doesNotMatch(JSON.stringify(save), /"view"|"flat"|"iso"/)
-    const again = Z.createGame(TURN, { save: Z.parseSave({ ...JSON.parse(JSON.stringify(save)), view: 'flat' }) })
-    assert.deepEqual([again.map.id, again.view], ['turnroom', 'iso'])
+    const again = Z.createGame(TURN, { save: Z.parseSave({ ...JSON.parse(JSON.stringify(save)), view: 'iso' }) })
+    assert.deepEqual([again.map.id, again.view], ['turnroom', 'flat'])
   })
 })
 
@@ -557,7 +557,7 @@ describe('the moment of a turn', () => {
     t.step(1 / 60)
     assert.equal(t.id, 'paper')
     const s = Z.createGame(TURN, { seed: 2 })
-    assert.equal(s.view, 'iso')
+    assert.equal(s.view, 'flat')
     for (const side of SIDES) {
       assert.equal(Z.setViewRule(s, side), true)
       assert.equal(Z.ruleMove(s, state(t), true), null)
@@ -620,5 +620,73 @@ describe('the blocks\' pictures', () => {
         assert.ok(down.filter(c => c === floorInk(face)).length < 80, 'an outline, not a slab')
       }
     }
+  })
+})
+
+describe('Side B unlock, save backfill, and Then-Bridges', () => {
+  it('unlocks Side B via THE B-SIDE key item and gates deck TURN_HINT until earned', () => {
+    const s = Z.createGame(Z.WORLD, { seed: 1 })
+    assert.equal(s.view, 'flat')
+    assert.equal(Z.hasSideB(s), false)
+    // Whisper Woods deck stays mysterious before item:cassette (no TURN_HINT).
+    const deck = Z.mapInfo(Z.WORLD, 'overworld').marks.find(m => m.ent.t === 'deck')
+    assert.ok(deck)
+    s.map.enemies = []
+    Object.assign(s.hero, { x: deck.x + 0.5, y: deck.y + 1.4, dir: 'up' })
+    Z.stepGame(Z.WORLD, s, 1 / 60, { move: { x: 0, y: 0 }, a: true, aPress: true, bPress: false, cycle: false, autoFace: false })
+    assert.ok(s.dialog?.lines?.length > 0, 'deck speaks on Side A')
+    assert.ok(!s.dialog.lines.some(l => l.includes('{VIEW}')), `unexpected TURN_HINT before unlock: ${s.dialog.lines.join(' / ')}`)
+    s.dialog = null
+    s.mode = 'play'
+    // Granting THE B-SIDE sets item:cassette, leaves B slot untouched, and enables TURN_HINT.
+    Z.grant(s, 'cassette')
+    assert.equal(Z.hasSideB(s), true)
+    assert.equal(s.inv.selected, null)
+    assert.deepEqual(Z.itemText(s, 'cassette')[0], 'YOU GOT THE B-SIDE!')
+    Z.stepGame(Z.WORLD, s, 1 / 60, { move: { x: 0, y: 0 }, a: true, aPress: true, bPress: false, cycle: false, autoFace: false })
+    assert.ok(s.dialog?.lines?.some(l => l.includes('{VIEW}')), `expected TURN_HINT after unlock: ${s.dialog?.lines?.join(' / ')}`)
+  })
+
+  it('backfills item:cassette on veteran saves only, never on early Act 1 saves', () => {
+    const base = Z.createGame(Z.WORLD, { seed: 1 })
+    base.inv.sword = true
+    base.inv.bombBag = true
+    const raw = JSON.parse(JSON.stringify(Z.toSave(base)))
+    const early = Z.parseSave(raw)
+    assert.ok(early && !early.flags.includes('item:cassette'), 'early Act 1 save stays locked on Side A')
+    const cases = [
+      { label: 'boss', patch: { flags: ['boss'] } },
+      { label: 'gateShut', patch: { flags: ['gateShut'] } },
+      { label: 'prism', patch: { inv: { ...raw.inv, prism: true } } },
+      { label: 'seen:paperwood', patch: { flags: ['seen:paperwood'] } },
+      { label: 'in paperwood', patch: { map: 'paperwood', entry: 'camp' } },
+      { label: 'deck flag', patch: { flags: ['deck.whisper'] } },
+    ]
+    for (const { label, patch } of cases) {
+      const read = Z.parseSave({ ...raw, ...patch })
+      assert.ok(read && read.flags.includes('item:cassette'), `${label}: expected item:cassette backfill`)
+    }
+  })
+
+  it('keeps Side-B Then-Bridges solid only on Side B and blocks flipping back while standing on them', () => {
+    const s = Z.createGame(Z.WORLD, { seed: 1, at: { map: 'wildwood', entry: 'bridge' } })
+    const { w } = s.map
+    const pier = [43 * w + 30, 43 * w + 31]
+    // Side A: ruined bridge is a pit.
+    assert.equal(s.view, 'flat')
+    for (const i of pier) assert.equal(s.map.tiles[i], 'O')
+    // Flip to Side B: Then-Bridge becomes solid ground immediately.
+    assert.equal(Z.setViewRule(s, 'iso'), true)
+    for (const i of pier) assert.notEqual(s.map.tiles[i], 'O')
+    // Standing on the Then-Bridge refuses flipping back to Side A and reports the exact tile.
+    Object.assign(s.hero, { x: 30.5, y: 43.5 })
+    assert.deepEqual(Z.blockedViewTile(Z.WORLD, s, 'flat'), { x: 30, y: 43 })
+    assert.equal(Z.setViewRule(s, 'flat'), false)
+    assert.equal(s.view, 'iso')
+    // Step back onto solid shore: flip to Side A succeeds and the bridge turns back to a pit.
+    Object.assign(s.hero, { x: 32.5, y: 43.5 })
+    assert.equal(Z.blockedViewTile(Z.WORLD, s, 'flat'), null)
+    assert.equal(Z.setViewRule(s, 'flat'), true)
+    for (const i of pier) assert.equal(s.map.tiles[i], 'O')
   })
 })

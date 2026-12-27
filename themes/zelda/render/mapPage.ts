@@ -380,7 +380,7 @@ function plateReach(o: PageLayoutOpts, z: number): number {
   const pic = landGeometry(o.content.land!, z, o.iso, f)
   const cx = Math.round(pic.corner.x / f)
   const cy = Math.round(pic.corner.y / f)
-  const lines = o.pin ? [o.pin, 'ONLY'] : ['ISO']
+  const lines = o.pin ? [o.pin, 'ONLY'] : [CASSETTE_TAGS.iso]
   return clearOfLand(cx, cy, cy - Math.floor(GEM_H / 2) + GEM_H + PLATE_HANG) + plateSize(lines).w
 }
 
@@ -1228,8 +1228,8 @@ export function worldNames(world: World, pic: WorldPicture, font: Pick<HudFont, 
 
 /** The corner's stub, the door with the hero in it, cut from the corner's own Craft-Paper J-Card picture. */
 export function stubPicture(world: World, s: GameState, _paper = true): CornerPicture {
-  const full = renderCorner(world, s, { e: 0, paper: 1, side: s.view, time: 0 })
-  const f = cornerParts({ chart: false, e: 0, paper: 1, pinned: null, side: s.view }).frame
+  const full = renderCorner(world, s, { e: 0, paper: 1, side: s.view, gem: false, time: 0 })
+  const f = cornerParts({ chart: false, e: 0, paper: 1, gem: false, pinned: null, side: s.view }).frame
   const B = new Buf(STUB_SIDE, STUB_SIDE)
   for (let j = 0; j < STUB_SIDE; j++) for (let i = 0; i < STUB_SIDE; i++) B.px[j * STUB_SIDE + i] = full.px[(f.y - 1 + j) * full.w + f.x - 1 + i]!
   return B
@@ -1248,9 +1248,11 @@ export interface MapPageOpts {
   /** The top of the touch deck in logical px, as the shell measured it. */
   deck?: number | null
   safe?: { top?: number; left?: number; right?: number; bottom?: number }
-  /** The keyboard's focus is on the Prism's button: the corner's gold ring round it. */
+  /** The keyboard's focus is on the Cassette button: the corner's gold ring round it. */
   focus?: boolean
-  /** The view rule turning on its own (no isometric picture, a map with view blocks): the Prism's plate names it. */
+  /** Explicit override for showing the Cassette toggle (defaults to `!!s.flags['item:cassette']`). */
+  gem?: boolean
+  /** The view rule turning on its own: the Cassette plate names it. */
   rule?: ViewSide | null
   /** Told where everything was laid, for what stands over the canvas (the Prism's button). */
   placed?: (page: PageLayout) => void
@@ -1295,6 +1297,7 @@ export function mapPageFor(world: World, s: GameState, vw: number, vh: number, o
   const css = o.css ?? (density > 1 ? 2 : 1.5)
   const def = mapDef(world, s.map.id)
   const side: ViewSide = o.rule ?? s.view
+  const gem = o.gem ?? !!s.flags['item:cassette']
   const opts: PageLayoutOpts = {
     content: mapPageContent(world, s),
     density,
@@ -1306,10 +1309,10 @@ export function mapPageFor(world: World, s: GameState, vw: number, vh: number, o
     bottom: pageBottom(vh, o, css),
     safe: o.safe,
     font: hudFont(skin),
-    gem: true,
+    gem,
     side,
     rule: side,
-    pin: pinName(def),
+    pin: gem ? pinName(def) : null,
   }
   return { layout: mapPageLayout(vw, vh, opts, atlasBox(world)), opts }
 }

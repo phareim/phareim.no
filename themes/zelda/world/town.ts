@@ -75,7 +75,21 @@ export const ARCADE: MapDef = {
     '@': { ent: { t: 'entry', id: 'door', dir: 'up' } },
     d: { tile: 'D', ent: { t: 'warp', to: 'overworld', entry: 'arcade' } },
     $: { ent: { t: 'chest', id: 'arcade.chest', item: 'bits20' } },
-    Q: { tile: 'S', ent: { t: 'sign', lines: HIGH_SCORE_SIGN } },
+    Q: {
+      tile: 'S',
+      ent: {
+        t: 'sign',
+        lines: HIGH_SCORE_SIGN,
+        alt: {
+          when: { view: 'iso' },
+          lines: [
+            'HIGH SCORES - 1986',
+            '1. ALM  482000   2. MOS  410500   3. BO   198400',
+            'BEFORE THE STATIC KING SAT ON THE BOARD.',
+          ],
+        },
+      },
+    },
     '1': cabinet('anotherworld', 'ANOTHER SHORE', [
       'ANOTHER SHORE. A STRANGER WAKES ON A LIVING ALIEN COAST. FIVE CHAPTERS TO GET HOME.',
       'RUN, CHARGE SHIELD OR BEAM, AND HUNT FIVE HIDDEN ECHOES. THE BEAST IS NEVER FAR BEHIND.',
@@ -218,7 +232,17 @@ export const ARCADE: MapDef = {
         ],
       },
     },
-    S: { tile: 'S', ent: { t: 'sign', lines: ['HOUSE RULES:', 'NO FOOD NEAR THE CABINETS. NO SPILLS ON THE CARPET. NO RAGE QUITS. (PAUSE IF YOU MUST.)'] } },
+    S: {
+      tile: 'S',
+      ent: {
+        t: 'sign',
+        lines: ['HOUSE RULES:', 'NO FOOD NEAR THE CABINETS. NO SPILLS ON THE CARPET. NO RAGE QUITS. (PAUSE IF YOU MUST.)'],
+        alt: {
+          when: { view: 'iso' },
+          lines: ['HOUSE RULES - 1986:', 'NO TAPE DECKS NEAR THE MONITORS. MAGNETS BEND THE SUNSET.'],
+        },
+      },
+    },
     u: {
       ent: {
         t: 'npc', id: 'robot', look: 'robot', dir: 'left',
@@ -406,7 +430,17 @@ export const HOME: MapDef = {
       tile: 'M',
       ent: { t: 'exit', id: 'login', to: { panel: 'account' }, look: 'console', label: 'LOGIN', side: 'down' },
     },
-    S: { tile: '^', ent: { t: 'sign', lines: ['A FRAMED PRINT: THE NEON COAST AT NIGHT, THE SUN STUCK ON THE HORIZON.'] } },
+    S: {
+      tile: '^',
+      ent: {
+        t: 'sign',
+        lines: ['A FRAMED PRINT: THE NEON COAST AT NIGHT, THE SUN STUCK ON THE HORIZON.'],
+        alt: {
+          when: { view: 'iso' },
+          lines: ['A FRAMED PRINT: THE NEON COAST IN 1986.', 'THE SUN IS STILL MOVING HERE.'],
+        },
+      },
+    },
     p: {
       ent: {
         t: 'npc', id: 'petter', look: 'petter', dir: 'left',
@@ -482,6 +516,13 @@ export const LIBRARY: MapDef = {
           'THE PHAREIM LIBRARY. QUIET VOICES, CURIOUS MINDS.',
           "LEFT: A YOUNG LADY'S PRIMER AND THE MAGIC SKETCHBOOK.   CENTER: CARMEN'S ATLAS.   RIGHT: DYREWOW.",
         ],
+        alt: {
+          when: { view: 'iso' },
+          lines: [
+            'THE PHAREIM LIBRARY. QUIET VOICES, CURIOUS MINDS.',
+            'A FAINT PENCIL MARGIN NOTE: CHECK THE WOODS NORTH OF TOWN.',
+          ],
+        },
       },
     },
     P: {

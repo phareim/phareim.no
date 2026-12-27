@@ -8,9 +8,73 @@
  * draws none itself.
  */
 import * as THREE from 'three'
-import { createPaperDepthMaterial, createPaperSurfaceMaterial } from '../paperShader'
+import { createPaperDepthMaterial, createPaperSurfaceMaterial, inkTexture } from '../paperShader'
 import { rnd } from '../forestSheets'
 import type { ZoneBuildContext } from './types'
+
+/** Active STAND CLEAR floor jam signal (shared between `view.ts` and `blocks.ts`, zero per-frame allocations). */
+const JAM_MS = 360
+const jamState = { tx: -999, ty: -999, start: -9999 }
+
+/** Trigger a brief red-white floor pulse and 1-frame sheet rattle on the tile that refused a tape flip. */
+export function jamViewTile(tx: number, ty: number): void {
+  jamState.tx = Math.floor(tx)
+  jamState.ty = Math.floor(ty)
+  jamState.start = performance.now()
+}
+
+export interface JamHighlight {
+  update(getGroundY: (x: number, y: number) => number, reduced: boolean): void
+  dispose(): void
+}
+
+/** A reusable 1-tile pixel warning frame mounted on `fxGroup` so STAND CLEAR signposts both `□`/`◇` blocks and Side-B bridges. */
+export function createJamHighlight(parent: THREE.Group): JamHighlight {
+  const px: Array<string | null> = []
+  for (let y = 0; y < PX; y++) for (let x = 0; x < PX; x++) {
+    const edge = Math.min(x, y, PX - 1 - x, PX - 1 - y)
+    const dash = ((x + y) % 4) < 3
+    const diag = Math.abs(x - y) <= 0 || Math.abs(x + y - (PX - 1)) <= 0
+    if (edge === 0 && dash) px.push('#ffffff')
+    else if (edge === 1) px.push('#ff3868')
+    else if (edge === 2 && (x + y) % 2 === 0) px.push('#ff8aa8')
+    else if (edge >= 4 && edge <= 6 && diag) px.push('#ff3868')
+    else px.push(null)
+  }
+  const tex = inkTexture(px, PX)
+  const geo = new THREE.PlaneGeometry(1, 1)
+  geo.rotateX(-Math.PI / 2)
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false })
+  const mesh = new THREE.Mesh(geo, mat)
+  mesh.name = 'paper-jam-tile'
+  mesh.renderOrder = 22
+  mesh.visible = false
+  parent.add(mesh)
+
+  return {
+    update(getGroundY, reduced) {
+      const elapsed = performance.now() - jamState.start
+      if (elapsed < 0 || elapsed >= JAM_MS) {
+        mesh.visible = false
+        return
+      }
+      const k = 1 - elapsed / JAM_MS
+      // Snappy 1-frame pixel rattle at the start of refusal
+      const rattle = !reduced && elapsed < 110 ? ((Math.floor(elapsed / 28) % 2 ? 1 : -1) / PX) : 0
+      const gy = getGroundY(jamState.tx + 0.5, jamState.ty + 0.5)
+      mesh.position.set(jamState.tx + 0.5 + rattle, gy + 0.045, jamState.ty + 0.5)
+      const pulse = 0.55 + 0.45 * Math.sin(elapsed * 0.045)
+      mat.opacity = Math.min(1, k * 1.35 * pulse)
+      mesh.visible = true
+    },
+    dispose() {
+      parent.remove(mesh)
+      geo.dispose()
+      mat.dispose()
+      tex.dispose()
+    },
+  }
+}
 
 const PX = 16
 const CELL = PX + 2

@@ -64,17 +64,17 @@ export function questStep(inv: Inventory, flags: readonly string[], mapId: strin
 }
 
 /**
- * What to do next, as an index into the twelve. The blade and bombs come first; after that, whichever of the
- * two roads the player has started (the Shrine, once the rubble is blasted or the king is down) comes first.
+ * What to do next, as an index into the twelve. The blade and bombs come first; after that, the Shrine (Act 1, where
+ * beating the Static King also unlocks Side B) comes first unless the player has already started the Wildwood road.
  */
 export function questNext(inv: Inventory, flags: readonly string[], mapId: string): number {
   const done = doneSteps(inv, flags, mapId)
   if (!done[0]) return 0
   if (!done[1]) return 1
-  const shrineStarted = done[SHRINE_FIRST]
-  const order = shrineStarted
-    ? [SHRINE_FIRST, 8, 9, KING, 2, 3, 4, 5, GATE, PRISM]
-    : [2, 3, 4, 5, GATE, SHRINE_FIRST, 8, 9, KING, PRISM]
+  const wildwoodStarted = !done[SHRINE_FIRST] && (done[2] || done[3] || done[4] || done[5] || done[6])
+  const order = wildwoodStarted
+    ? [2, 3, 4, 5, GATE, SHRINE_FIRST, 8, 9, KING, PRISM]
+    : [SHRINE_FIRST, 8, 9, KING, 2, 3, 4, 5, GATE, PRISM]
   return order.find(i => !done[i]) ?? QUEST_STEPS
 }
 
@@ -205,6 +205,6 @@ export function objective(s: GameState): string {
   const wood = next >= QUEST_STEPS || WOOD_MAPS.has(s.map.id) || endingOwed(s.flags) ? woodHint(s.flags) : null
   if (wood) return wood
   const hint = questHint(next, s.flags['pw.done'] === true)
-  const away = s.inv.sword && next < QUEST_STEPS && !s.flags['seen:paperwood']
+  const away = s.flags['item:cassette'] === true && next < QUEST_STEPS && !s.flags['seen:paperwood']
   return away && hint.length + 1 + LANDS_HINT.length <= QUEST_ROOM ? `${hint} ${LANDS_HINT}` : hint
 }

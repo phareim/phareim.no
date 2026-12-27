@@ -1,5 +1,5 @@
 /** Public engine API used by Zelda.vue, the renderer and the tests. */
-export { createGame, stepGame, respawn, resumeAfterWin, toSave, parseSave, cameraFor, enterMap, hasEntry, loadSpot, awayMap, atlasAt, asksToLeave, asksChoice } from './game'
+export { createGame, stepGame, respawn, resumeAfterWin, toSave, parseSave, hasSideB, cameraFor, enterMap, hasEntry, loadSpot, awayMap, atlasAt, asksToLeave, asksChoice } from './game'
 export { mapDef, mapInfo, cellIndex, cellRect, cellDef, tileAt, raised, crystalAt, has, keyCount, addKeys, hasBigKey, cellIsDark, condMet, setSession } from './map'
 export { shardPos, SHARD_R, enemyActive } from './enemies'
 // A door whose map did not come (`World.lazy`).
@@ -23,7 +23,7 @@ export { toughOpen, bossOpen, BIG, itemText } from './combat'
 export { clearFoes } from './map'
 export { solidTile, circleBlocked, moveCircle, lineClear, type MoveMode } from './map'
 // The view as a rule: which view blocks are solid, and the one call that turns it.
-export { setViewRule, risesUnderHero, hasViewBlocks } from './map'
+export { setViewRule, risesUnderHero, blockedViewTile, hasViewBlocks } from './map'
 export { DAY, DAY_LENGTH, HOURS, foeLevel, setDaytime, wayOut } from './day'
 export { terrainAbove, terrainRise, terrainLevel, heightAt, isRamp, RAMPS } from './terrain'
 // The physical puzzles (`puzzles/`): their state and rules for the renderer and tests, and the generator's kits.

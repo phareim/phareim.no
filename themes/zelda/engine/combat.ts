@@ -507,6 +507,7 @@ export function itemText(s: GameState, item: ItemId): string[] {
     case 'prism': return ['YOU GOT THE SUN PRISM!', 'THE SKY CAN FINALLY SET. TIME TO GO HOME.']
     case 'echo': return ['YOU GOT THE DICTAPHONE!', '{B} LEAVES A TAKE OF YOU WHERE YOU STAND. WHEN YOU CUT, IT CUTS.']
     case 'stomp': return ['YOU GOT THE STOMP!', 'SEEN FROM THE SIDE, {A} IN THE AIR COMES DOWN HARD.']
+    case 'cassette': return ['YOU GOT THE B-SIDE!', 'PRESS {VIEW} TO TURN THE TAPE OVER. SIDE A IS NOW. SIDE B IS THEN.']
     case 'hook': return ['YOU GOT THE GRAPPLING HOOK!', 'PRESS {B} TO FIRE IT. IT BITES INTO POSTS, PILLARS, LAMPS AND CHESTS, AND REELS YOU OVER PITS AND WATER.', '{CYCLE} SWAPS BETWEEN YOUR ITEMS.']
     case 'arc': return ['YOU GOT THE ARC BLADE!', "PROJECT HORIZON'S LAST PROTOTYPE. IT HITS TWICE AS HARD AND CUTS THROUGH STATIC VINES."]
     case 'bigBag': return ['A BIGGER BOMB BAG! YOU CAN CARRY 20 BOMBS NOW.']
@@ -555,7 +556,7 @@ export function grant(s: GameState, item: ItemId) {
     case 'stomp': inv.stomp = true; break
     case 'bigBag': inv.bigBag = true; inv.bombBag = true; inv.bombs = 20; if (!inv.selected) inv.selected = 'bombs'; break
     case 'shroom': inv.shrooms = Math.min(3, inv.shrooms + 1); break
-    case 'waffle': case 'tube': case 'walkie': case 'hat': case 'pencil': case 'page':
+    case 'waffle': case 'tube': case 'walkie': case 'hat': case 'cassette': case 'pencil': case 'page':
     case 'trackBoots': case 'trackEngine': case 'trackSteel': case 'trackVoice': break
     case 'artHop': learnArt(s, artOfItem(item)!); break
   }

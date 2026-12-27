@@ -311,6 +311,7 @@ export function loadMap(world: World, s: GameState, id: string): MapState {
   // Floor a flag has laid (`MapDef.stamps`), and the tapes that are taut (`MapDef.tapes`).
   for (const st of info.def.stamps ?? []) if (flag(st.flag)) for (const i of st.at) tiles[i] = st.ch
   const taut = info.def.tapes?.map(t => tapeTaut(s, t))
+  const viewTapes = info.def.tapes?.filter(t => t.view)
   info.def.tapes?.forEach((t, k) => { for (const i of t.at) tiles[i] = taut![k] ? TAPE : 'O' })
   for (const c of info.chestList) if (c.appear) tiles[c.idx] = flag(`appear:${c.id}`) ? '$' : '.'
   // A warp that waits (`when`) is floor until its condition holds, read live as the map loads.
@@ -362,15 +363,18 @@ export function loadMap(world: World, s: GameState, id: string): MapState {
     crystalAll: info.def.crystal ? (flag(`crystal:${info.def.crystal}`) ? 'cyan' : 'pink') : undefined,
     spell: '', spellTiles: [], onGlyph: -1, ring: info.def.keyring ?? 'shrine',
     ...(info.def.kind === 'side' ? { side: true as const } : {}),
-    laid: s.flagsVersion ?? 0, ...(taut ? { taut } : {}),
+    laid: s.flagsVersion ?? 0, ...(taut ? { taut } : {}), ...(viewTapes?.length ? { viewTapes } : {}),
   }
 }
 
 /** The floor a taut tape is. */
 export const TAPE: TileChar = ','
 
-/** Is this length of tape taut now? The flag says, and nothing else does. */
-export const tapeTaut = (s: GameState, t: Pick<TapeDef, 'flag' | 'invert'>) => has(s, t.flag) !== !!t.invert
+/** Is this length of tape taut now? Evaluates `flag` and/or `view` (Side-B "Then-Bridges"), inverted by `invert`. */
+export const tapeTaut = (s: GameState, t: Pick<TapeDef, 'flag' | 'view' | 'invert'>, view: ViewSide = s.view): boolean => {
+  const on = (t.flag ? has(s, t.flag) : true) && (t.view ? view === t.view : true)
+  return on !== !!t.invert
+}
 
 /** Somebody at their mark. */
 export function npcAt(m: MarkAt): Npc {
@@ -546,47 +550,80 @@ export function cellIsDark(s: GameState, info: MapInfo, i: number): boolean {
 /** The map has square or diamond blocks: the view matters here. */
 export const hasViewBlocks = (m: Pick<MapState, 'tiles'>) => m.tiles.some(isViewBlock)
 
-/**
- * Would turning to `to` raise a block under the hero: one their circle touches, or (the hook out) one the chain
- * crosses or is about to pull them over? Such a turn is refused (STAND CLEAR).
- */
-export function risesUnderHero(s: GameState, to: ViewSide): boolean {
-  if (to === s.view) return false
+function blockedViewTileOn(s: GameState, to: ViewSide, tapes?: readonly TapeDef[]): { x: number; y: number } | null {
+  if (to === s.view) return null
   const m = s.map
-  const rising = (x: number, y: number, r: number) => {
+  const vt = tapes ?? m.viewTapes
+  const drops = (tx: number, ty: number) => {
+    if (!vt?.length || tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return false
+    const idx = ty * m.w + tx
+    return vt.some(t => !!t.view && t.at.includes(idx) && tapeTaut(s, t) && !tapeTaut(s, t, to))
+  }
+  const hit = (x: number, y: number, r: number, checkDrops: boolean): { x: number; y: number } | null => {
     for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++) {
       for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
+        if (!circleHitsTile(x, y, r, tx, ty)) continue
         const t = tileAt(m, tx, ty)
-        if (blockUp(t, to) && !blockUp(t, s.view) && circleHitsTile(x, y, r, tx, ty)) return true
+        if ((blockUp(t, to) && !blockUp(t, s.view)) || (checkDrops && drops(tx, ty))) return { x: tx, y: ty }
       }
     }
-    return false
+    return null
   }
   const h = s.hero
-  if (rising(h.x, h.y, HERO_R)) return true
+  const under = hit(h.x, h.y, HERO_R, true)
+  if (under) return under
   const k = s.hook
-  if (!k) return false
+  if (!k) return null
   const end = k.to ?? k
   const n = Math.max(1, Math.ceil(Math.hypot(end.x - h.x, end.y - h.y) / 0.2))
-  for (let i = 1; i <= n; i++) if (rising(h.x + ((end.x - h.x) * i) / n, h.y + ((end.y - h.y) * i) / n, HERO_R)) return true
-  return false
+  for (let i = 1; i <= n; i++) {
+    const p = hit(h.x + ((end.x - h.x) * i) / n, h.y + ((end.y - h.y) * i) / n, HERO_R, i === n)
+    if (p) return p
+  }
+  return null
+}
+
+/**
+ * The offending tile `{ x, y }` that prevents turning to `to` (STAND CLEAR): either a `□`/`◇` block that would rise
+ * under the hero or across the hook chain, or a `view`-conditional tape bridge under the hero that would become a pit.
+ */
+export function blockedViewTile(world: World, s: GameState, to: ViewSide): { x: number; y: number } | null {
+  return blockedViewTileOn(s, to, s.map.viewTapes ?? mapDef(world, s.map.id)?.tapes?.filter(t => t.view))
+}
+
+/**
+ * Would turning to `to` raise a block under the hero (or drop a view-conditional tape bridge underfoot), or cross the
+ * hook's chain? Such a turn is refused (STAND CLEAR).
+ */
+export function risesUnderHero(s: GameState, to: ViewSide): boolean {
+  return blockedViewTileOn(s, to) !== null
 }
 
 /**
  * Turn the rule to `to`: the one call every committed turn goes through. False, and nothing changes, when a block
- * would rise under the hero. The shell lets no step run between the old rule and the new.
+ * would rise under the hero or a view-conditional tape bridge underfoot would vanish. The shell lets no step run
+ * between the old rule and the new.
  */
 export function setViewRule(s: GameState, to: ViewSide): boolean {
   if (to === s.view) return true
   if (risesUnderHero(s, to)) return false
   s.view = to
   const m = s.map
-  // (Who is here may be a matter of which side it is: `layFloor`.)
+  // (Who is here and which view-tapes are taut may be a matter of which side it is: `layFloor`.)
   m.laid = -1
-  if (!hasViewBlocks(m)) return true
-  // The pictures and the charts are made again.
-  m.version++
-  lunaTurned(s)
+  let changed = false
+  if (m.viewTapes?.length) {
+    for (const t of m.viewTapes) {
+      const taut = tapeTaut(s, t)
+      for (const i of t.at) m.tiles[i] = taut ? TAPE : 'O'
+    }
+    changed = true
+  }
+  if (hasViewBlocks(m)) {
+    changed = true
+    lunaTurned(s)
+  }
+  if (changed) m.version++
   return true
 }
 

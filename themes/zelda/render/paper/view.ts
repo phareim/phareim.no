@@ -39,6 +39,12 @@ import { CARD_LEAN, createPaperStandees, type PaperStandees } from './standees'
 import { createTether, type Tether } from './tether'
 import { createPaperTerrain, type PaperTerrain } from './terrain'
 import { sceneryFor, sceneryState } from './zones'
+import { createJamHighlight, jamViewTile, type JamHighlight } from './zones/blocks'
+
+/** Pulse the blocked floor tile (`□`/`◇` block or Side-B bridge) when STAND CLEAR refuses a tape flip. */
+export function jamTile(tx: number, ty: number): void {
+  jamViewTile(tx, ty)
+}
 
 const T = TILE
 
@@ -127,6 +133,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
   const flies: Fireflies = createFireflies(stage.fxGroup)
   const lakeSun: LakeSun = createLakeSun(stage.terrainGroup)
   const hiss: Hiss = createHiss(stage.fxGroup)
+  const jam: JamHighlight = createJamHighlight(stage.fxGroup)
 
   const lights: Light[] = []
   let warmedMapId = ''
@@ -465,6 +472,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
 
     emitGameplayConfetti(s, ui)
     confetti.update(ui.paused ? 0 : dt, reduced, terrain.getGroundElevation(s.hero.x, s.hero.y), s.hero.x, s.hero.y + 0.375)
+    jam.update(terrain.getGroundElevation, reduced)
 
     lakeSun.update(s, day, time, reduced, poses, sideMix, k)
     flies.update({ s, look: ui.attract || kind !== 'overworld' ? undefined : def.look, day, time, reduced, poses, sideMix, focusX, focusZ, camera: stage.camera, ground: terrain.getGroundElevation })
@@ -514,6 +522,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       poses,
       sideMix,
       sideBMix: sideMix,
+      showReels: !s.flags.boss && !s.flags['pw.done'],
     })
     stage.updateLighting({
       ambientHex: amb,
@@ -637,6 +646,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     flies.dispose()
     lakeSun.dispose()
     hiss.dispose()
+    jam.dispose()
     stage.dispose()
   }
 

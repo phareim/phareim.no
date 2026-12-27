@@ -150,6 +150,8 @@ describe('Phase 2 core gameplay fixes', () => {
     assert.ok(after.length <= Z.QUEST_ROOM, `fits QUEST_ROOM: ${after}`)
     const out = Z.createGame(Z.WORLD, { seed: 1 })
     out.inv.sword = true
+    assert.ok(!Z.objective(out).includes(Z.LANDS_HINT), 'Paperwood hint stays hidden until the B-Side is earned')
+    out.flags['item:cassette'] = true
     assert.ok(Z.objective(out).endsWith(Z.LANDS_HINT))
     Z.enterMap(Z.WORLD, out, 'paperwood', 'camp', [])
     assert.ok(out.flags['seen:paperwood'] && !Z.objective(out).includes(Z.LANDS_HINT), 'said until he has been there')

@@ -23,7 +23,10 @@
 import type { MapDef, Mark } from '../types'
 import { joinCells, ROCK } from './cells'
 
-const NOTE = (lines: string[]): Mark => ({ tile: 'S', ent: { t: 'sign', lines } })
+const NOTE = (lines: string[], b?: string[]): Mark => ({
+  tile: 'S',
+  ent: { t: 'sign', lines, ...(b ? { alt: { when: { view: 'iso' }, lines: b } } : {}) },
+})
 const letter = (ch: string): Mark => ({ ent: { t: 'glyph', ch } })
 
 // ---------------------------------------------------------------- deep1
@@ -37,7 +40,7 @@ const ROOM11 = [
   '#...............',
   '#......r........',
   '#..............#',
-  '#..ff..........#',
+  '#..ffg.........#',
   '#......k.......#',
   '#t............t#',
   '################',
@@ -48,7 +51,7 @@ const ELEVATOR = [
   '#t.....VV.....t#',
   '#......@.......#',
   '#..M........M..#',
-  '#..............#',
+  '#...u..........#',
   '................',
   '................',
   '#..M........M..#',
@@ -170,7 +173,7 @@ const GEMINI = [
   '#t...ZZZZZZ...t#',
   '#....ZZZZZZ....#',
   '#..............#',
-  '#..............#',
+  '#......m.......#',
   '#...A......B...#',
   '#..............#',
   '#..............#',
@@ -248,10 +251,10 @@ const SUPPLY = [
   '#......d.......#',
   '...............#',
   '...............#',
-  '#..............#',
-  '#o............o#',
-  '#o............o#',
-  '#t............t#',
+  '#..........□□□□#',
+  '#o.........□...#',
+  '#o.........□.p.#',
+  '#t.........□..t#',
   '################',
 ]
 
@@ -303,11 +306,22 @@ export const DEEP1: MapDef = {
     // The letter floor: D A W N / S U N K / M O O N — the word is DUSK.
     '1': letter('D'), '2': letter('A'), '3': letter('W'), '4': letter('N'), '5': letter('S'),
     '6': letter('U'), '7': letter('K'), '8': letter('M'), '9': letter('O'),
-    r: NOTE(['A WALL OF CHRISTMAS LIGHTS, A LETTER PAINTED UNDER EACH BULB.', 'SOME OF THE BULBS STILL BLINK, ONE AT A TIME, OVER AND OVER.']),
-    w: NOTE(['THE VAULT DOOR HAS NO KEYHOLE. A PLATE SAYS:', 'THE VAULT LISTENS FOR ONE WORD. SPEAK IT WITH YOUR FEET.']),
-    s: NOTE(['DELIVERY CHUTE TO SUBLEVEL 2. DROP CRATES, NOT STAFF.']),
+    r: NOTE(
+      ['A WALL OF CHRISTMAS LIGHTS, A LETTER PAINTED UNDER EACH BULB.', 'SOME OF THE BULBS STILL BLINK, ONE AT A TIME, OVER AND OVER.'],
+      ['PROJECT HORIZON LOG 11: SUBJECT ANSWERS TO LUNA.', 'DO NOT TURN OFF THE STRING LIGHTS. THEY KEEP THE WORD INSIDE THE WALL.'],
+    ),
+    w: NOTE(
+      ['THE VAULT DOOR HAS NO KEYHOLE. A PLATE SAYS:', 'THE VAULT LISTENS FOR ONE WORD. SPEAK IT WITH YOUR FEET.'],
+      ['VAULT CODE LOG: FOUR LETTERS, ALWAYS THE SAME HOUR.', 'THE SPONSOR LIKES THE WORD BETWEEN DAY AND NIGHT.'],
+    ),
+    s: NOTE(
+      ['DELIVERY CHUTE TO SUBLEVEL 2. DROP CRATES, NOT STAFF.'],
+      ['DELIVERY CHUTE TO SUBLEVEL 2. SPONSOR ORDERS:', 'RECORD EVERYTHING THAT COMES UP THE SHAFT. DO NOT PLAY IT BACK ON SITE.'],
+    ),
     x: NOTE(['THE STAIRS DOWN ARE CHOKED WITH STATIC VINES. THEY HUM.']),
     y: NOTE(['CRYSTAL RELAY. EVERY SWITCH IN THE DEEP LAB, BOTH FLOORS, SHARES ONE STATE.']),
+    g: { ent: { t: 'npc', id: 'then.deep1.luna', look: 'luna', dir: 'up', ghost: true, talk: [] } },
+    u: { ent: { t: 'npc', id: 'then.deep1.staff', look: 'guard', dir: 'right', ghost: true, talk: [] } },
   },
 }
 
@@ -381,10 +395,18 @@ export const DEEP2: MapDef = {
     A: { ent: { t: 'enemy', kind: 'gemini', once: 'gemini' } },
     B: { ent: { t: 'enemy', kind: 'gemini', once: 'gemini' } },
     '0': { ent: { t: 'item', id: 'deep.container', item: 'heartContainer', appear: { flag: 'gemini' } } },
+    m: { ent: { t: 'item', id: 'deep.cassette', item: 'cassette', appear: { flags: ['gateShut'], not: ['item:cassette'] } } },
+    p: { ent: { t: 'chest', id: 'deep2.sideb', item: 'bits50' } },
     d: { ent: { t: 'enemy', kind: 'drone' } },
     h: { ent: { t: 'enemy', kind: 'hound' } },
     z: { ent: { t: 'enemy', kind: 'glitch' } },
-    s: NOTE(['THE AIR HERE TASTES OF BATTERIES. THE WALLS BREATHE.', 'SOMEONE HAS SCRATCHED: WE ARE UNDER THE LAB. WE ARE ALSO SOMEWHERE ELSE.']),
-    r: NOTE(['A SIGN, UPSIDE DOWN: GATE ANTECHAMBER. CHECK THE RELAY.']),
+    s: NOTE(
+      ['THE AIR HERE TASTES OF BATTERIES. THE WALLS BREATHE.', 'SOMEONE HAS SCRATCHED: WE ARE UNDER THE LAB. WE ARE ALSO SOMEWHERE ELSE.'],
+      ['SHIFT 44 TAPE LOG: THE WALLS ARE NOT BREATHING.', 'THEY ARE REWINDING. DO NOT LET THE TWINS FINISH A SENTENCE.'],
+    ),
+    r: NOTE(
+      ['A SIGN, UPSIDE DOWN: GATE ANTECHAMBER. CHECK THE RELAY.'],
+      ['GATE ANTECHAMBER. SPONSOR FREQUENCY LOCKED.', 'TWO HEADS ON ONE REEL. IF ONE FALLS ALONE, THE OTHER DUBS IT BACK.'],
+    ),
   },
 }

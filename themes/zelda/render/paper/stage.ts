@@ -758,12 +758,32 @@ export function createPaperStage(): PaperStage {
         outCtx.fillRect(0, 0, rw, rh)
       }
 
-      if (degauss > 0.04) {
-        const ringPad = Math.round((1 - degauss) * Math.min(rw, rh) * 0.08)
-        outCtx.globalAlpha = degauss * 0.28
-        outCtx.strokeStyle = '#3ff0ff'
-        outCtx.lineWidth = Math.max(2, Math.round(mult))
-        outCtx.strokeRect(ringPad, ringPad, rw - ringPad * 2, rh - ringPad * 2)
+      if (degauss > 0.03) {
+        // Pixel-stepped horizontal CRT tracking-bar / phosphor crease sweeping top-to-bottom on flip (0 allocations).
+        const stepPx = Math.max(2, Math.round(mult))
+        const sweep = 1 - degauss
+        const bandY = Math.round((sweep * rh) / stepPx) * stepPx
+        // Dark oxide tape crease directly ahead of the tracking bar
+        outCtx.globalAlpha = degauss * 0.52
+        outCtx.fillStyle = '#090416'
+        outCtx.fillRect(0, bandY - stepPx, rw, stepPx)
+        // Bright cyan phosphor scanline head
+        outCtx.globalAlpha = degauss * 0.72
+        outCtx.fillStyle = '#6ffaff'
+        outCtx.fillRect(0, bandY, rw, stepPx)
+        // Trailing magenta phosphor ghost bar
+        outCtx.globalAlpha = degauss * 0.34
+        outCtx.fillStyle = '#ff3fb0'
+        outCtx.fillRect(0, bandY + stepPx, rw, stepPx * 2)
+        // Subtle deterministic pixel snow dashes riding the tracking crease
+        outCtx.globalAlpha = degauss * 0.48
+        outCtx.fillStyle = '#e8ffff'
+        const dashW = stepPx * 4
+        const stride = stepPx * 19
+        const offset = ((bandY * 7) % stride)
+        for (let dx = offset; dx < rw; dx += stride) {
+          outCtx.fillRect(dx, bandY - stepPx, dashW, stepPx)
+        }
       }
       outCtx.globalAlpha = 1
     }

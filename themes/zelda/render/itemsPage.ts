@@ -92,6 +92,7 @@ export const ALWAYS: ReadonlyArray<{ icon: (s: GameState) => string; owned: (s: 
   { icon: s => (s.inv.arc ? 'item_arc' : 'item_sword'), owned: s => s.inv.sword },
   { icon: () => 'item_bigbag', owned: s => s.inv.bigBag },
   { icon: () => 'item_prism', owned: s => s.inv.prism },
+  { icon: () => 'item_cassette', owned: s => s.flags['item:cassette'] === true },
   { icon: () => 'item_stomp', owned: s => s.flags['item:stomp'] === true },
   { icon: () => 'item_pencil', owned: s => s.flags['item:pencil'] === true },
 ]
@@ -134,7 +135,7 @@ export function itemsPageContent(s: GameState, o: { muted?: boolean; view?: stri
     { text: `${names.town} TOWN`, tone: 'dim' },
     { text: `${names.sound} SOUND ${o.muted ? 'OFF' : 'ON'}`, tone: o.muted ? 'hot' : 'cool' },
   ]
-  if (o.view) menu.push({ text: `${names.view} VIEW ${o.view}`, tone: 'prize' })
+  if (o.view && s.flags['item:cassette'] === true) menu.push({ text: `${names.view} TAPE ${o.view}`, tone: 'prize' })
   return {
     head: `ON ${o.button ?? KEYBOARD_KEYS.b}`,
     cells: sockets(s.inv),

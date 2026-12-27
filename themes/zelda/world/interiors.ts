@@ -12,11 +12,11 @@ export const HUT: MapDef = {
   track: 'indoor',
   rows: [
     '############',
-    '#nn.t.,..M.#',
+    '#nn.t.,S.M.#',
     '#nn...,....#',
     '#.....,..nn#',
     '#o.y..,..nn#',
-    '#.....,....#',
+    '#....a,....#',
     '#t....,...o#',
     '#o....@...t#',
     '######D#####',
@@ -24,6 +24,18 @@ export const HUT: MapDef = {
   marks: {
     '@': { ent: { t: 'entry', id: 'door', dir: 'up' } },
     D: { tile: 'D', ent: { t: 'warp', to: 'overworld', entry: 'hut' } },
+    a: { ent: { t: 'npc', id: 'then.hut.alma', look: 'alma', dir: 'down', ghost: true, talk: [] } },
+    S: {
+      tile: 'S',
+      ent: {
+        t: 'sign',
+        lines: ['A SUN PRISM DIAGRAM PINNED TO THE WALL.', 'THE HORIZON LINE IS CIRCLED THREE TIMES IN CHALK.'],
+        alt: {
+          when: { view: 'iso' },
+          lines: ['A NOTE IN SHARP HANDWRITING: LEFT MY SPARE BLADE IN THE CHEST OUTSIDE.', 'KEEP IT DRY. WE WILL BE BACK BY DAWN. - A.'],
+        },
+      },
+    },
     y: {
       ent: {
         t: 'npc', id: 'hutcat', look: 'cat', dir: 'down',
@@ -74,10 +86,10 @@ export const CAVE: MapDef = {
   cells: { '0,0': { dark: true } },
   rows: [
     '##############',
-    '##....##....##',
-    '#.a........a.#',
+    '##....##..6.##',
+    '#.a.....□□□□.#',
     '#...o....o...#',
-    '#.....II.....#',
+    '#.....II...a.#',
     '#.....5......#',
     '#.o.........o#',
     '#............#',
@@ -88,6 +100,7 @@ export const CAVE: MapDef = {
     '@': { ent: { t: 'entry', id: 'door', dir: 'up' } },
     D: { tile: 'D', ent: { t: 'warp', to: 'overworld', entry: 'cave' } },
     '5': { ent: { t: 'item', id: 'cave.piece', item: 'heartPiece' } },
+    '6': { ent: { t: 'chest', id: 'cave.sideb', item: 'bits50' } },
     a: { ent: { t: 'enemy', kind: 'bat' } },
   },
 }
@@ -109,11 +122,11 @@ export const MOSSA: MapDef = {
   track: 'indoor',
   rows: [
     '############',
-    '#Y.n1.t.[[.#',
+    '#Y.n1.t.[[S#',
     '#..........#',
     '#.o...m..(.#',
     '#......ff..#',
-    '#.Y....ff.o#',
+    '#.Y.a..bf.o#',
     '#t...,....t#',
     '#o...@.....#',
     '#####D######',
@@ -121,6 +134,19 @@ export const MOSSA: MapDef = {
   marks: {
     '@': { ent: { t: 'entry', id: 'door', dir: 'up' } },
     D: { tile: 'D', ent: { t: 'warp', to: 'wildwood', entry: 'mossa' } },
+    a: { ent: { t: 'npc', id: 'then.mossa.alma', look: 'alma', dir: 'right', ghost: true, talk: [] } },
+    b: { tile: 'f', ent: { t: 'npc', id: 'then.mossa.young', look: 'mossa19', dir: 'left', ghost: true, talk: [] } },
+    S: {
+      tile: 'S',
+      ent: {
+        t: 'sign',
+        lines: ['A PHOTOGRAPH OF FIVE PEOPLE BY A VAN.', 'THE EDGES ARE CURLING FROM FORTY YEARS OF WAFFLE STEAM.'],
+        alt: {
+          when: { view: 'iso' },
+          lines: ["A CLOCKMAKER'S LEDGER, INK STILL WET:", 'FIVE GOING NORTH AT DUSK. BRING THE GOOD BOOTS. - M.'],
+        },
+      },
+    },
     m: {
       ent: {
         t: 'npc', id: 'mossa', look: 'mossa', dir: 'down',
@@ -204,7 +230,7 @@ export const RADIO: MapDef = {
   track: 'indoor',
   rows: [
     '##########',
-    '#M.ww.M[.#',
+    '#M.ww.M[S#',
     '#..i.....#',
     '#....d...#',
     '#Y...f.o.#',
@@ -215,6 +241,17 @@ export const RADIO: MapDef = {
   marks: {
     '@': { ent: { t: 'entry', id: 'door', dir: 'up' } },
     D: { tile: 'D', ent: { t: 'warp', to: 'wildwood', entry: 'radio' } },
+    S: {
+      tile: 'S',
+      ent: {
+        t: 'sign',
+        lines: ['CEREBRO LOG: 88.4 FM - STATIC ONLY.', '101.2 FM - ELEVEN SECONDS OF SWORDS, REPEATING.'],
+        alt: {
+          when: { view: 'iso' },
+          lines: ['CEREBRO TAPE LOG - 1986: SIGNAL STRONG NORTH OF THE GROVE.', 'FOUR TRACKS ON ONE REEL. SOMEONE BROKE THE TAB OFF.'],
+        },
+      },
+    },
     d: {
       ent: {
         t: 'npc', id: 'dusty', look: 'dusty', dir: 'down',

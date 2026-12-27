@@ -186,9 +186,14 @@ describe('saves', () => {
       s.inv.bombBag = true
       q = Z.summarizeRaw(JSON.parse(JSON.stringify(Z.toSave(s))))
       assert.equal(q.step, 2)
-      assert.equal(q.goal, 'THE WILDWOOD')
+      assert.equal(q.goal, 'THE RUBBLE')
+      // Once Wildwood is started, the road stays with Wildwood until the Gate falls.
+      s.flags.luna = true
+      q = Z.summarizeRaw(JSON.parse(JSON.stringify(Z.toSave(s))))
+      assert.equal(q.step, 3)
+      assert.equal(q.goal, 'THE HOOK')
       Object.assign(s.inv, { hook: true, arc: true })
-      for (const f of ['luna', 'mistral', 'gateShut', 'bomb:overworld:513']) s.flags[f] = true
+      for (const f of ['mistral', 'gateShut', 'bomb:overworld:513']) s.flags[f] = true
       q = Z.summarizeRaw(JSON.parse(JSON.stringify(Z.toSave(s))))
       assert.equal(q.step, 8)
       assert.equal(q.goal, 'THE DISC')

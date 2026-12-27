@@ -123,7 +123,7 @@ export function oneViewWords(def: { kind?: MapDef['kind'] } | undefined): { tag:
 }
 
 /** What the tag says when Paper Theatre's module failed to load or threw. */
-export const VIEW_NOT_LOADED = 'VIEW NOT LOADED'
+export const VIEW_NOT_LOADED = 'STAGE NOT LOADED'
 
 /** What the tag says when flipping polarity would raise a block under the hero. */
 export const STAND_CLEAR = 'STAND CLEAR'
@@ -247,7 +247,7 @@ export function cornerParts(sh: CornerShape): Parts {
   const pStep = TURN_STEPS
   const w = sh.chart ? CHART_TILES + 2 * pStep : STUB
   const h = sh.chart ? CHART_TILES : STUB
-  const frame: Box = { x: sh.chart ? XR - w : XR - STUB_IN - STUB, y: Y0, w, h }
+  const frame: Box = { x: sh.chart ? XR - w : XR - (sh.gem === false ? 0 : STUB_IN) - STUB, y: Y0, w, h }
   const gem: Box | null = sh.gem === false ? null : {
     x: XR - GEM_W,
     y: sh.chart ? Y0 + GEM_PAPER_TOP[pStep]! : Y0 + STUB / 2 - GEM_H / 2,
@@ -397,6 +397,8 @@ export interface CornerState {
   paper?: number
   /** Active Analog Cassette polarity (`'flat'` = SIDE A, `'iso'` = SIDE B). Defaults to `s.view`. */
   side?: ViewSide
+  /** Whether the Analog Cassette A/B stamp is mounted (false before unlocking THE B-SIDE). Defaults to true. */
+  gem?: boolean
   /** Miniature tape-reel spoke phase (0..3) while flipping between SIDE A and SIDE B. */
   reel?: number
   /** Seconds, for the hero's blink. */
@@ -427,13 +429,14 @@ const QUIET = '#6a5aa8'
 export function cornerShape(world: World, s: GameState, st: CornerState = {}): CornerShape {
   const chart = hasChart(world, s)
   const side = st.side ?? s.view
+  const gem = st.gem ?? true
   return {
     chart,
     e: 0,
     paper: 1,
-    gem: true,
-    pinned: pinName(mapDef(world, s.map.id)),
-    tag: st.tag ?? (st.nudge ? NUDGE_TAG[st.nudge] : null),
+    gem,
+    pinned: gem ? pinName(mapDef(world, s.map.id)) : null,
+    tag: st.tag ?? (st.nudge && (st.nudge !== 'gem' || gem) ? NUDGE_TAG[st.nudge] : null),
     side,
   }
 }

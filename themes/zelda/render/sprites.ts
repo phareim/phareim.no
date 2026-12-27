@@ -208,6 +208,25 @@ const itemSword: Rows = [
   'kkk.............',
 ]
 
+const itemCassette: Rows = [
+  '................',
+  '................',
+  '.kkkkkkkkkkkkkk.',
+  'kKKKKKKKKKKKKKKk',
+  'kKewwwwwwwwwwWek',
+  'kKpppppccpppppKk',
+  'kKeeewwccwweeeKk',
+  'kKKkkkkkkkkkkKKk',
+  'kKkcykKKKKkyckKk',
+  'kKkywkKnnKkwykKk',
+  'kKKkkkkkkkkkkKKk',
+  'kKKuuuuuuuuuuKKk',
+  'kKKukukKKkukuKKk',
+  '.kkkkkkkkkkkkkk.',
+  '................',
+  '................',
+]
+
 const itemBombbag: Rows = [
   '......kk.kk.....',
   '.....kyk.kyk....',
@@ -1559,7 +1578,7 @@ const RAW: Record<string, Rows> = {
 
   item_sword: itemSword, item_bombbag: itemBombbag, item_disc: itemDisc, item_key: itemKey,
   item_bigkey: itemBigkey, item_heartpiece: itemHeartpiece, item_container: itemContainer,
-  item_prism: itemPrism, item_bits: itemBits,
+  item_prism: itemPrism, item_bits: itemBits, item_cassette: itemCassette,
 
   drop_heart: dropHeart, bit_1: bit1, bit_5: bit5, bit_20: bit20, drop_bomb: dropBomb, drop_key: dropKey,
 

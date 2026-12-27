@@ -331,6 +331,7 @@ function liveCond(c: object): boolean {
   if ('flag' in k) return text(k.flag)
   if ('notFlag' in k) return text(k.notFlag)
   if ('item' in k) return text(k.item)
+  if ('view' in k) return k.view === 'flat' || k.view === 'iso'
   if ('flags' in k) return Array.isArray(k.flags) && k.flags.length > 0 && k.flags.every(text)
   return false
 }
@@ -356,7 +357,7 @@ function paperProblems(world: World): string[] {
   const set = setFlags(world)
   const decks = new Map<string, string>()
   const spools = new Map<string, boolean>()
-  const taped = new Set(Object.values(world.maps).flatMap(d => (d.tapes ?? []).map(t => t.flag)))
+  const taped = new Set(Object.values(world.maps).flatMap(d => (d.tapes ?? []).flatMap(t => (t.flag ? [t.flag] : []))))
   for (const [id, def] of Object.entries(world.maps)) {
     const w = def.rows[0]?.length ?? 0
     const n = w * def.rows.length
@@ -364,9 +365,10 @@ function paperProblems(world: World): string[] {
     const inside = (i: number) => Number.isInteger(i) && i >= 0 && i < n
     const over = new Set<number>()
     for (const t of def.tapes ?? []) {
-      const what = `${id}: the tape of ${t.flag || '(no flag)'}`
-      if (!t.flag) out.push(`${what} hangs on nothing`)
-      else if (!set.has(t.flag)) out.push(`${what} is wound by no spool, lever, valve or talk`)
+      const what = `${id}: the tape of ${t.flag || (t.view ? `view:${t.view}` : '(no flag)')}`
+      if (!t.flag && !t.view) out.push(`${what} hangs on nothing`)
+      else if (t.flag && !set.has(t.flag)) out.push(`${what} is wound by no spool, lever, valve or talk`)
+      if (t.view && def.kind === 'side') out.push(`${what} is on a side map, where the cassette stays on Side A`)
       if (!t.at.length) out.push(`${what} lies nowhere`)
       for (const i of t.at) {
         if (!inside(i)) { out.push(`${what} runs off the map at ${i}`); continue }
