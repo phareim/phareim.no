@@ -15,8 +15,12 @@
     <HomePage ref="site" :page="page" :active="atHome" :at="sign" :moved="moved" />
 
     <template v-if="!atHome">
-      <p class="portal-hint" :class="{ 'portal-hint--gone': moved || phase !== 'play' }" aria-hidden="true">
-        {{ hint('ARROWS TO WALK · SPACE TO TALK', 'DRAG TO WALK · TAP TO TALK') }}
+      <p
+        class="portal-hint"
+        :class="{ 'portal-hint--touch': isTouch, 'portal-hint--gone': moved || phase !== 'play' }"
+        aria-hidden="true"
+      >
+        {{ hint(`ARROWS TO WALK · ${talkKey} TO TALK`, 'DRAG TO WALK · TAP TO TALK') }}
       </p>
 
       <!-- The ending: over the world, where the prism was taken. -->
@@ -72,13 +76,16 @@ import { SIGNS } from '~/themes/zelda/world/stairs'
 import { worldExits } from '~/themes/zelda/world/core'
 import { NEWS_BASE, WRITING_URL } from '~/themes/zelda/newsLinks'
 import { formatPlayTime } from '~/themes/zelda/progress'
+import { keyboardKeys, onKeysChange } from '~/themes/zelda/bindings'
 import { setTreeCounts } from '~/themes/zelda/render/tree'
 
 const Zelda = defineAsyncComponent(() => import('~/themes/zelda/Zelda.vue'))
 
 const route = useRoute()
 const router = useRouter()
-const { hint } = useInputMode()
+const { isTouch, hint } = useInputMode()
+const talkKey = ref(keyboardKeys().a)
+let stopKeys: (() => void) | null = null
 
 // The front page (`homepage.html`), and its profiles' signs for the world to put up.
 const page = parseHomepageHtml(homepageRaw)
@@ -136,9 +143,15 @@ function openSign(i: number) {
 }
 
 onMounted(() => {
+  stopKeys = onKeysChange(() => { talkKey.value = keyboardKeys().a })
   if (cameBack()) { atHome.value = false; moved.value = true }
   void loadTree()
   countVisit()
+})
+
+onBeforeUnmount(() => {
+  stopKeys?.()
+  stopKeys = null
 })
 
 // The tree on the beach: today's deploys and visitors (server/api/tree.get.ts). Until they arrive it has its plain look.
@@ -259,7 +272,24 @@ const contacts = urlExits.filter(e => e.look === 'terminal')
     0 10px 18px rgba(24, 12, 32, 0.36);
   opacity: 0;
   animation: portal-hint-in 0.6s ease 0.8s forwards;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.5s ease, background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+}
+
+/* Cassette Side B ("then"): shift the J-Card hint from warm kraft paper to dark CRT phosphor matching the corner card. */
+.portal-landing .zelda-canvas--side-b ~ .portal-hint {
+  color: #e8f8ff;
+  text-shadow: 0 2px 0 #090616;
+  background: linear-gradient(180deg, #2ff3ff 0 3px, #ff2fa0 3px 5px, #120d2a 5px 55%, #0b0618 100%);
+  box-shadow:
+    0 -2px 0 0 #2ff3ff,
+    0 2px 0 0 #2ff3ff,
+    -2px 0 0 0 #2ff3ff,
+    2px 0 0 0 #2ff3ff,
+    0 4px 0 0 #1b1138,
+    0 6px 0 0 #090616,
+    -2px 4px 0 0 #090616,
+    2px 4px 0 0 #090616,
+    0 10px 22px rgba(9, 6, 22, 0.58);
 }
 
 @media (max-width: 560px) {
@@ -380,19 +410,27 @@ const contacts = urlExits.filter(e => e.look === 'terminal')
   50% { opacity: 0.35; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .portal-end-note {
+.portal-end-note {
   margin: 0.6em 0 0;
   font-size: 16px;
   color: var(--portal-text-muted);
 }
 
-.portal-end-start { animation: none; }
+.portal-end-time {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-end-start { animation: none; }
+  .portal-landing .portal-hint,
+  .portal-landing .zelda-canvas.px16 ~ .portal-hint { transition: none; }
 }
 
 /* Visually hidden, until a keyboard user tabs into a link. */
 .portal-index:not(:focus-within) {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   padding: 0;

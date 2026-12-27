@@ -9,6 +9,7 @@
  *   Camera looks North (-Z) from South-above (+Z, +Y), turn = 0.
  */
 import * as THREE from 'three'
+import { isLowPowerDevice } from '../../../../composables/useDeviceCapability'
 import { lookOf } from '../looks/index'
 import { STAIR_MID } from '../../world/stairs'
 import type { FrameUI } from '../renderer'
@@ -30,8 +31,9 @@ const MAX_BACKING_PX = 1440
 /** How long a lost context is waited for (ms) before the stage is built on a new one. */
 const LOST_MS = 4000
 
-/** Texel-snapped directional shadow map resolution (44% fewer pixels than 2048² while staying ~84 texels/tile). */
-const SHADOW_MAP_SIZE = 1536
+/** Texel-snapped directional shadow map resolution (1024² on low-power devices, 1536² on desktop). */
+const SHADOW_MAP_SIZE_HIGH = 1536
+const SHADOW_MAP_SIZE_LOW = 1024
 
 export interface PaperLightingInput {
   ambientHex: string
@@ -61,6 +63,8 @@ export interface PaperLightingInput {
   sideMix?: number
   /** Optional externally driven CRT degauss pulse 0..1 (overrides internal pulse when supplied). */
   degaussPulse?: number
+  /** Compact hash of dynamic shadow-casting actors so stationary idle frames skip shadow depth passes. */
+  actorStamp?: number
 }
 
 export interface ProjectedPoint {
@@ -170,6 +174,8 @@ function lerp(a: number, b: number, t: number): number {
  * Throws if WebGL2 cannot be created so the caller can gracefully fall back.
  */
 export function createPaperStage(): PaperStage {
+  const lowPower = isLowPowerDevice()
+  const shadowMapSize = lowPower ? SHADOW_MAP_SIZE_LOW : SHADOW_MAP_SIZE_HIGH
   const webglCanvas = document.createElement('canvas')
   const renderer = new THREE.WebGLRenderer({
     canvas: webglCanvas,
@@ -184,7 +190,7 @@ export function createPaperStage(): PaperStage {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.type = lowPower ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap
   renderer.outputColorSpace = THREE.SRGBColorSpace
   // Keep 8-bit classic palette vibrant and colour-accurate (no ACES desaturation).
   renderer.toneMapping = THREE.NoToneMapping
@@ -246,7 +252,7 @@ export function createPaperStage(): PaperStage {
   // Warm theatre key light casting crisp layered paper shadows.
   const keyLight = new THREE.DirectionalLight('#ffdfb0', 1.55)
   keyLight.castShadow = true
-  keyLight.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE)
+  keyLight.shadow.mapSize.set(shadowMapSize, shadowMapSize)
   keyLight.shadow.bias = -0.0005
   keyLight.shadow.normalBias = 0.025
   keyLight.shadow.camera.near = 2
@@ -280,8 +286,9 @@ export function createPaperStage(): PaperStage {
   const ranked: RankedLight[] = []
 
   // Shadow-map dirty tracking: re-render immediately on camera move, key-light change,
-  // Side A/B transition, or explicit dirty mark; throttle idle wobble-only updates to 3 Hz.
+  // Side A/B transition, actor movement, or explicit dirty mark; skip completely when idle.
   let shadowDirty = true
+  let lastShadowActorStamp = NaN
   let lastShadowIdleTick = -1
   let lastShadowFocusX = NaN
   let lastShadowFocusZ = NaN
@@ -559,7 +566,7 @@ export function createPaperStage(): PaperStage {
     // Snap shadow target to texel increments using the actual zoomed visible tile span for razor-sharp shadows.
     const activeSpan = Math.max(lastVisibleW, lastVisibleZ)
     const frustumHalf = Math.max(8.5, Math.min(18, activeSpan * 0.62))
-    const texelWorld = (frustumHalf * 2) / SHADOW_MAP_SIZE
+    const texelWorld = (frustumHalf * 2) / shadowMapSize
     const snapX = Math.round(focusX / texelWorld) * texelWorld
     const snapZ = Math.round(focusZ / texelWorld) * texelWorld
     void viewTilesW
@@ -582,7 +589,10 @@ export function createPaperStage(): PaperStage {
     keyLight.castShadow = castNow
 
     const lookTag = mapLook ?? ''
-    const idleShadowTick = reduced ? 0 : Math.floor(input.time * 3)
+    const hasActorStamp = input.actorStamp !== undefined
+    const actorsMoved = hasActorStamp && input.actorStamp !== lastShadowActorStamp
+    // Only fall back to a slow 3 Hz refresh when the caller omits `actorStamp`; when tracked and stationary, skip idle depth passes.
+    const idleShadowTick = hasActorStamp || reduced ? 0 : Math.floor(input.time * 3)
     const sceneMoved =
       Math.abs(focusX - lastShadowFocusX) > 0.015 ||
       Math.abs(focusZ - lastShadowFocusZ) > 0.015 ||
@@ -592,7 +602,8 @@ export function createPaperStage(): PaperStage {
       Math.abs(sideBMix - lastShadowSideB) > 0.02 ||
       castNow !== lastShadowCast ||
       mapKind !== lastShadowMapKind ||
-      lookTag !== lastShadowMapLook
+      lookTag !== lastShadowMapLook ||
+      actorsMoved
     if (sceneMoved || idleShadowTick !== lastShadowIdleTick) {
       shadowDirty = true
       lastShadowIdleTick = idleShadowTick
@@ -606,6 +617,7 @@ export function createPaperStage(): PaperStage {
         lastShadowCast = castNow
         lastShadowMapKind = mapKind
         lastShadowMapLook = lookTag
+        if (hasActorStamp) lastShadowActorStamp = input.actorStamp!
       }
     }
     void stopTime
@@ -859,7 +871,7 @@ export function createPaperStage(): PaperStage {
     renderer.dispose()
     // (Given back now, not when the collector comes: a phone has few of them.)
     renderer.forceContextLoss()
-    outputCanvas.width = outputCanvas.height = 0
+    for (const c of [outputCanvas, vignetteCanvas, crtEdgeCanvas, scanTile, webglCanvas]) c.width = c.height = 0
     disposePaperTextures()
   }
 

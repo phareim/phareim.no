@@ -37,9 +37,6 @@ export const SHRINE: MapDef = {
     },
     '2,1': { dark: true },
   },
-  decals: [
-    { x: 18.5, y: 40.2, text: '← HOLLOW', scale: 1, align: 'center', tone: 'cyan', when: { view: 'iso' } },
-  ],
   rows: [
     '################################################',
     '#################t....I..I....t#################',
@@ -49,8 +46,8 @@ export const SHRINE: MapDef = {
     '#################.......Q......#################',
     '#################..............#################',
     '#################..............#################',
-    '#################...k.h..Y.....#################',
-    '#################..............#################',
+    '#################.....h..Y.....#################',
+    '#################......k.......#################',
     '#################t.......z....t#################',
     '#######################..#######################',
     '#######################KK#######################',
@@ -100,7 +97,17 @@ export const SHRINE: MapDef = {
     '5': { ent: { t: 'item', id: 'shrine.piece', item: 'heartPiece' } },
     '8': { ent: { t: 'chest', id: 'shrine.secret', item: 'bits50' } },
     '9': { ent: { t: 'chest', id: 'shrine.sideb', item: 'bits50' } },
-    'k': { ent: { t: 'item', id: 'shrine.cassette', item: 'cassette', appear: { flags: ['boss'], not: ['item:cassette'] } } },
+    'k': {
+      ent: {
+        t: 'item', id: 'shrine.cassette', item: 'cassette',
+        appear: { flags: ['boss'], not: ['item:cassette'] },
+        lines: [
+          'YOU GOT THE B-SIDE!',
+          "(IT FELL FROM THE KING'S CROWN. WARM PLASTIC, ONE TAB BROKEN OFF.)",
+          'PRESS {VIEW} TO TURN THE TAPE OVER. SIDE A IS NOW. SIDE B IS THEN.',
+        ],
+      },
+    },
     'w': { ent: { t: 'npc', id: 'then.shrine.guard', look: 'guard', dir: 'down', ghost: true, talk: [] } },
     'g': { tile: 'X', ent: { t: 'gate', open: { plates: ['push'] } } },
     'j': { tile: '_', ent: { t: 'plate', id: 'push' } },

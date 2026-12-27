@@ -112,8 +112,6 @@ export const OVERWORLD: MapDef = {
     { x: 15.5, y: 22.1, text: 'SLEEPER_', scale: 1, align: 'center', tone: 'rose' },
     // Night Market's second arcade hall, mirroring the Night Market Shop across the plaza.
     { x: 85.5, y: 2.55, text: 'ARCADE II', scale: 2, align: 'center', tone: 'cyan' },
-    // Side-B phosphor print-through survey mark pointing to the bombable lakeside cave crack.
-    { x: 96.5, y: 43.3, text: '↓ CAVE', scale: 1, align: 'center', tone: 'cyan', when: { view: 'iso' } },
   ],
   // Continue points per area (death puts you back at the last one visited),
   // the Keeper's hut door (stepping out of it), and where the town's doors put you back outside.
@@ -206,10 +204,28 @@ export const OVERWORLD: MapDef = {
       tile: ',',
       ent: {
         t: 'npc', id: 'warden.woods', look: 'guard', hide: { flag: 'item:cassette' },
-        talk: [{ lines: [
-          'WARDEN: FIVE WENT UP ONCE, WITH A VAN. FOUR CAME DOWN. NOW STATIC SEALS THE GATE.',
-          'WARDEN: THE SHRINE EAST, OR THE DEEP LAB WEST, STILL HOLDS THE WOODS SHUT.',
-        ] }],
+        talk: [
+          {
+            when: { flags: ['boss'], not: ['item:cassette', 'gateShut'] },
+            lines: [
+              'WARDEN: THE KING FELL, YET STATIC STILL HOLDS THIS GATE SHUT.',
+              'WARDEN: SOMETHING DROPPED FROM HIS CROWN IN THE NEON SHRINE. GO BACK FOR IT.',
+            ],
+          },
+          {
+            when: { flags: ['gateShut'], not: ['item:cassette'] },
+            lines: [
+              'WARDEN: THE GATE BELOW IS SHUT, YET STATIC STILL HOLDS THE WOODS.',
+              'WARDEN: SOMETHING CAME LOOSE BY THE SEALED GATE UNDER THE DEEP LAB. GO BACK FOR IT.',
+            ],
+          },
+          {
+            lines: [
+              'WARDEN: FIVE WENT UP ONCE, WITH A VAN. FOUR CAME DOWN. NOW STATIC SEALS THE GATE.',
+              'WARDEN: THE SHRINE EAST, OR THE DEEP LAB WEST, STILL HOLDS THE WOODS SHUT.',
+            ],
+          },
+        ],
       },
     },
     // ---- The town ----
@@ -272,7 +288,7 @@ export const OVERWORLD: MapDef = {
     },
     'ø': { tile: '-', ent: { t: 'npc', id: 'beach.guitar', look: 'guitar', dir: 'left', talk: [{ lines: ['GUITAR: I KNOW THREE CHORDS. THE SEA DOESN\'T MIND.'] }] } },
     'Æ': { tile: '-', ent: { t: 'npc', id: 'beach.hippie1', look: 'hippie', dir: 'right', talk: [{ when: { flag: 'item:prism' }, lines: ['HIPPIE: IT FINALLY SET. GOOD FOR IT. WE WILL CATCH THE NEXT ONE.'] }, { lines: ['HIPPIE: THE SUN HAS BEEN SETTING FOR THREE NIGHTS. BEST SUNSET I EVER SAW.'] }] } },
-    'Å': { tile: '-', ent: { t: 'npc', id: 'beach.hippie2', look: 'hippie', dir: 'left', talk: [{ lines: ['HIPPIE: THE ONE WITH THE RECORDS HAS PLAYED THE RADIO SINCE BEFORE THE SUN GOT STUCK. NOBODY HAS ASKED THEM TO STOP.'] }] } },
+    'Å': { tile: '-', ent: { t: 'npc', id: 'beach.hippie2', look: 'hippie', dir: 'left', talk: [{ lines: ['HIPPIE: THAT DJ HAS PLAYED THE RADIO SINCE BEFORE THE SUN STUCK. NOBODY HAS ASKED THEM TO STOP.'] }] } },
     'ü': { tile: '-', ent: { t: 'npc', id: 'beach.twirler', look: 'twirler', talk: [{ lines: ['DANCER: YOU DON\'T DANCE TO THIS. YOU LET IT DANCE YOU.'] }] } },
     'é': { tile: '-', ent: { t: 'npc', id: 'beach.sleeper', look: 'sleeper', talk: [{ lines: ['ZZZ...', '(SOMEBODY HAS BUILT A SANDCASTLE ON THEIR STOMACH.)'] }] } },
     '8': {
@@ -303,7 +319,16 @@ export const OVERWORLD: MapDef = {
         ],
       },
     }] } },
-    '0': { tile: 'S', ent: { t: 'sign', lines: ["↑ PETTER'S HOUSE, THE LIBRARY AND KODING KATA   ← THE ARCADE AND THE VIP HALL   → NEW LOOK   ↓ THE COAST ROAD, THE BEACH AND THE KEEPER'S HUT"] } },
+    '0': {
+      tile: 'S',
+      ent: {
+        t: 'sign',
+        lines: [
+          "↑ PETTER'S HOUSE, THE LIBRARY AND KODING KATA.  → NEW LOOK.",
+          "← THE ARCADE AND THE VIP HALL.  ↓ THE COAST, THE BEACH AND THE KEEPER'S HUT.",
+        ],
+      },
+    },
     // The west road: into the Wildwood, through a thicket only a blade gets through.
     '<': { tile: ',', ent: { t: 'warp', to: 'wildwood', entry: 'town' } },
     ')': { tile: 'S', ent: { t: 'sign', lines: ['← THE WILDWOOD', 'THE THICKET HAS GROWN OVER THE ROAD AGAIN. YOU WOULD NEED A BLADE.'] } },
@@ -352,7 +377,7 @@ export const OVERWORLD: MapDef = {
             give: 'artHop',
             lines: [
               'KEEPER: ONE MORE THING. THE BLADE IS ONLY HALF OF IT.',
-              'KEEPER: WHEN SOMETHING SWINGS AT YOU, DO NOT BE THERE. HOP CLEAR, KEEP YOUR EYES ON IT, AND COME STRAIGHT BACK IN.',
+              'KEEPER: WHEN SOMETHING SWINGS, DO NOT BE THERE. HOP CLEAR, WATCH IT, AND COME STRAIGHT BACK IN.',
             ],
           },
           // What he knew of Alma, once each; then the quest as ever.
@@ -390,7 +415,10 @@ export const OVERWORLD: MapDef = {
           },
           {
             when: { notFlag: 'boss' },
-            lines: ['KEEPER: THE DOOR IS SHUT! NOW TO THE SHRINE, NORTH OF THE HOLLOW GRAVES. MIND THE JELLIES. THEY BITE BACK.'],
+            lines: [
+              'KEEPER: THE DOOR IS SHUT! NOW TO THE SHRINE, NORTH OF THE HOLLOW GRAVES.',
+              'KEEPER: MIND THE JELLIES. THEY BITE BACK.',
+            ],
           },
           {
             when: { notFlag: 'item:prism' },
@@ -435,7 +463,14 @@ export const OVERWORLD: MapDef = {
         talk: [
           { when: { flags: ['pw.done'], not: ['said.ghost.done'] }, set: 'said.ghost.done', lines: ['GHOST: FOUR HUNDRED YEARS OF THEM CAME OVER, ALL AT ONCE. ONE ASKED ME THE WAY. I SAID UP.'] },
           { when: { notFlag: 'item:bombBag' }, lines: ['GHOST: BOO. SORRY. HABIT.', 'GHOST: THE SHRINE IS SEALED BY RUBBLE. ONLY A BLAST WILL MOVE IT.'] },
-          { when: { notFlag: 'gateShut' }, lines: ['GHOST: THE STATIC HUMS IN THE GROUND HERE, LIKE A DEAD CHANNEL.', 'GHOST: IT COMES FROM SOMEWHERE FAR WEST. A DOOR THAT WON\'T SHUT. THE KING IS ONLY THE FIRST THING THROUGH IT.'] },
+          {
+            when: { notFlag: 'gateShut' },
+            lines: [
+              'GHOST: THE STATIC HUMS IN THE GROUND HERE, LIKE A DEAD CHANNEL.',
+              'GHOST: IT COMES FROM SOMEWHERE FAR WEST. A DOOR THAT WILL NOT SHUT.',
+              'GHOST: THE KING IS ONLY THE FIRST THING THROUGH IT.',
+            ],
+          },
           { when: { flag: 'item:prism' }, lines: ['GHOST: DAYLIGHT AGAIN. TERRIBLE FOR THE COMPLEXION. NICE THOUGH.'] },
           { lines: ['GHOST: THE JELLIES SPARK WHEN STRUCK. ASK ME HOW I KNOW.'] },
         ],
@@ -466,7 +501,7 @@ export const OVERWORLD: MapDef = {
         lines: ['MIRROR LAKE. THE SUN STILL SHINES IN IT.'],
         alt: {
           when: { view: 'iso' },
-          lines: ['MIRROR LAKE - 1986. TWO SUNS: ONE IN THE SKY, ONE ON THE WATER.', 'A SURVEY MARK POINTS SOUTH TO THE CLIFF FACE.'],
+          lines: ['MIRROR LAKE - 1986. TWO SUNS: ONE IN THE SKY, ONE ON THE WATER.', 'BACK WHEN THE SKY STILL REMEMBERED HOW TO GO DARK.'],
         },
       },
     },

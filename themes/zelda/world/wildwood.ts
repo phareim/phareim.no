@@ -110,15 +110,11 @@ export const WILDWOOD: MapDef = {
     brambles: { x: 42.5, y: 20.5, dir: 'up' },
     bridge: { x: 36.5, y: 38.5, dir: 'left' },
     deep: { x: 26.5, y: 38.5, dir: 'left' },
-    // Back from the Paperwood through the gate: just inside it.
-    'gate-quarry': { x: 39.5, y: 1.5, dir: 'down' },
+    // Back from the Paperwood through the gate: on the road beside the warden (39,1) and clear of letter stone E (39,2).
+    'gate-quarry': { x: 38.5, y: 1.5, dir: 'down' },
     // The Deep Woods' gate is healed over (docs/worlds/parked.md): a save made at it continues where it stood.
     'gate-fog': { x: 1.5, y: 20.5, dir: 'right' },
   },
-  decals: [
-    { x: 34.5, y: 42.3, text: '← OLD PIER', scale: 1, align: 'center', tone: 'cyan', when: { view: 'iso' } },
-    { x: 56.5, y: 8.2, text: 'HOLLOW →', scale: 1, align: 'center', tone: 'cyan', when: { view: 'iso' } },
-  ],
   tapes: [
     // The Troll's old bridge pier: broken pit on Side A, intact walkway out to the bonus chest on Side B.
     { view: 'iso', at: [43 * 84 + 30, 43 * 84 + 31] },
@@ -156,10 +152,26 @@ export const WILDWOOD: MapDef = {
       tile: ',',
       ent: {
         t: 'npc', id: 'warden.grove', look: 'guard', hide: { flag: 'item:cassette' },
-        talk: [{ lines: [
-          'WARDEN: THE PAPERWOOD. SOMEBODY FOLDED IT. NOW STATIC HOLDS THE EDGES SHUT.',
-          'WARDEN: DEEP UNDER THE LAB, OR EAST IN THE SHRINE, SOMETHING STILL PINS THE TAPE.',
-        ] }],
+        talk: [
+          {
+            when: { flags: ['boss'], not: ['item:cassette', 'gateShut'] },
+            lines: [
+              'WARDEN: THE KING FELL, YET STATIC STILL HOLDS THIS GATE SHUT.',
+              'WARDEN: SOMETHING DROPPED FROM HIS CROWN IN THE NEON SHRINE. GO BACK FOR IT.',
+            ],
+          },
+          {
+            when: { flags: ['gateShut'], not: ['item:cassette'] },
+            lines: [
+              'WARDEN: THE GATE BELOW IS SHUT, YET STATIC STILL HOLDS THE WOODS.',
+              'WARDEN: SOMETHING CAME LOOSE BY THE SEALED GATE UNDER THE DEEP LAB. GO BACK FOR IT.',
+            ],
+          },
+          { lines: [
+            'WARDEN: THE PAPERWOOD. SOMEBODY FOLDED IT. NOW STATIC HOLDS THE EDGES SHUT.',
+            'WARDEN: DEEP UNDER THE LAB, OR EAST IN THE SHRINE, SOMETHING STILL PINS THE TAPE.',
+          ] },
+        ],
       },
     },
     // ---- Signs ----
@@ -171,7 +183,7 @@ export const WILDWOOD: MapDef = {
     ),
     k: sign(
       ['A NOTICE, HALF TORN:', '...THE GATE STAYS OPEN UNTIL THE TEST IS DONE.', 'IF SUBJECT L ESCAPES, DO NOT FOLLOW HER INTO THE BRAMBLES...'],
-      ['...THE GATE STAYS OPEN UNTIL THE TEST IS DONE.', 'SUBJECT L HID IN THE BRAMBLES WEST OF THE FENCE.'],
+      ['PROJECT HORIZON MEMO (UN-TORN):', '...THE GATE STAYS OPEN UNTIL THE TEST IS DONE.', 'THE SPONSORS NEVER GAVE A NAME. ONLY A FREQUENCY.'],
     ),
     '&': sign(['RADIO HILL. DUSTY\'S TOWER.', 'IF THE LIGHT ON THE MAST BLINKS, HE IS ON THE AIR.']),
     ']': sign(['HORIZON DEEP SITE. ELEVATOR TO THE DEEP LAB.', 'THE GRILLE OPENS WHEN THE WIND IN THE UPPER LAB IS STILLED.']),

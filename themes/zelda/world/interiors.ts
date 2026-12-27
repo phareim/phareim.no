@@ -39,7 +39,7 @@ export const HUT: MapDef = {
     y: {
       ent: {
         t: 'npc', id: 'hutcat', look: 'cat', dir: 'down',
-        talk: [{ lines: ["THE KEEPER'S CAT OPENS ONE EYE, THEN THE OTHER. MRRP."] }],
+        talk: [{ lines: ["(THE KEEPER'S CAT OPENS ONE EYE, THEN THE OTHER. MRRP.)"] }],
       },
     },
   },
@@ -111,7 +111,7 @@ export const CAVE: MapDef = {
 
 /** Whom her waffle is for. */
 const THE_GIRL = [
-  'MOSSA: A GIRL LIVES IN THE BRAMBLES, PAST THE BOULDERS BY THE CAMP. SHE TAKES MY WAFFLES OFF THE WINDOWSILL.',
+  'MOSSA: A GIRL HIDES IN THE BRAMBLES, PAST THE BOULDERS BY THE CAMP. SHE TAKES MY WAFFLES.',
   "MOSSA: SHE'S FRIGHTENED OF EVERYONE. TAKE HER THIS ONE, FROM ME.",
 ]
 
@@ -205,8 +205,8 @@ export const MOSSA: MapDef = {
             when: { notFlag: 'got:mossa:heartPiece' },
             lines: [
               'MOSSA: THREE GLOWSHROOMS GREW WILD THIS YEAR AND I CAN\'T REACH A SINGLE ONE. MY KNEES, DEAR.',
-              'MOSSA: ONE ON THE BEACH. ONE ON RADIO HILL, SHUT IN BY CRACKED ROCK. ONE PAST THE RAVINE, IN THE DEEP WOODS.',
-              'MOSSA: BRING ME ALL THREE AND I\'LL GIVE YOU SOMETHING GOOD.',
+              'MOSSA: ONE ON THE BEACH. ONE BEHIND CRACKED ROCK ON RADIO HILL.',
+              'MOSSA: AND ONE PAST THE RAVINE, IN THE DEEP WOODS. BRING ALL THREE FOR SOMETHING GOOD.',
             ],
           },
           { when: { flags: ['pw.home', 'item:prism'] }, lines: ['MOSSA: EVERY DUSK, ELEVEN SECONDS. THEN WE EAT.'] },
@@ -248,7 +248,7 @@ export const RADIO: MapDef = {
         lines: ['CEREBRO LOG: 88.4 FM - STATIC ONLY.', '101.2 FM - ELEVEN SECONDS OF SWORDS, REPEATING.'],
         alt: {
           when: { view: 'iso' },
-          lines: ['CEREBRO TAPE LOG - 1986: SIGNAL STRONG NORTH OF THE GROVE.', 'FOUR TRACKS ON ONE REEL. SOMEONE BROKE THE TAB OFF.'],
+          lines: ['FORESTRY RELAY LOG - 1986: 101.2 FM CLEAR ALL EVENING.', '21:14 - CARRIER WAVE FROM NORTH OF THE GROVE. ELEVEN SECONDS, THEN DEAD AIR.'],
         },
       },
     },

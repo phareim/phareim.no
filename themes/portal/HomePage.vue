@@ -89,26 +89,41 @@ const spot = computed(() => props.page.spots[props.at] ?? null)
 const SIGN_H = 2.25
 const LABEL = 25
 
+let lastVis = ''
+let lastCopyTf = ''
+let lastLinksOp = ''
+let lastNudgeOp = ''
+const lastLinkTf: string[] = []
+const lastLinkH: string[] = []
+const lastLinkMinW: string[] = []
+
 function place(k: number, at: ((x: number, y: number, up: number) => { x: number; y: number }) | null) {
   if (!root.value || !copy.value || !links.value) return
-  root.value.style.visibility = k > 0 ? '' : 'hidden'
+  const vis = k > 0 ? '' : 'hidden'
+  if (vis !== lastVis) { root.value.style.visibility = vis; lastVis = vis }
   if (k <= 0) return
-  copy.value.style.transform = `translate3d(0, ${((k - 1) * 105).toFixed(2)}%, 0)`
+  const copyTf = `translate3d(0, ${((k - 1) * 105).toFixed(2)}%, 0)`
+  if (copyTf !== lastCopyTf) { copy.value.style.transform = copyTf; lastCopyTf = copyTf }
   const seen = String(Math.max(0, Math.min(1, k * 2.5 - 1.5)))
   if (placed.value || k < 1) {
-    links.value.style.opacity = seen
-    if (nudge.value && k < 1) nudge.value.style.opacity = seen
+    if (seen !== lastLinksOp) { links.value.style.opacity = seen; lastLinksOp = seen }
+    if (nudge.value && k < 1 && seen !== lastNudgeOp) { nudge.value.style.opacity = seen; lastNudgeOp = seen }
   }
   if (!at) return
-  placed.value = true
-  Array.from(links.value.children).forEach((el, i) => {
+  if (!placed.value) placed.value = true
+  const kids = links.value.children
+  for (let i = 0; i < kids.length; i++) {
     const foot = at(signX(i), SIGN_Z, TERRACE.y)
     const top = at(signX(i), SIGN_Z, TERRACE.y + SIGN_H)
-    const s = (el as HTMLElement).style
-    s.transform = `translate(-50%, 0) translate(${foot.x.toFixed(1)}px, ${(top.y - LABEL).toFixed(1)}px)`
-    s.height = `${(foot.y - top.y + LABEL).toFixed(1)}px`
-    s.minWidth = `${(at(signX(i + 1), SIGN_Z, TERRACE.y).x - foot.x).toFixed(1)}px`
-  })
+    const next = at(signX(i + 1), SIGN_Z, TERRACE.y)
+    const tf = `translate(-50%, 0) translate(${foot.x.toFixed(1)}px, ${(top.y - LABEL).toFixed(1)}px)`
+    const h = `${(foot.y - top.y + LABEL).toFixed(1)}px`
+    const mw = `${(next.x - foot.x).toFixed(1)}px`
+    const s = (kids[i] as HTMLElement).style
+    if (tf !== lastLinkTf[i]) { s.transform = tf; lastLinkTf[i] = tf }
+    if (h !== lastLinkH[i]) { s.height = h; lastLinkH[i] = h }
+    if (mw !== lastLinkMinW[i]) { s.minWidth = mw; lastLinkMinW[i] = mw }
+  }
 }
 defineExpose({ place })
 </script>
@@ -124,6 +139,8 @@ defineExpose({ place })
   pointer-events: none;
   color: var(--ink);
   font-family: var(--font-person, system-ui, sans-serif);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .site a,
@@ -200,6 +217,7 @@ defineExpose({ place })
   font-size: 14px;
   line-height: 24px;
   color: var(--quiet);
+  font-variant-numeric: tabular-nums;
 }
 
 .site h1 {
@@ -208,6 +226,7 @@ defineExpose({ place })
   font-weight: 500;
   line-height: 1;
   letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
 /* (Before a sign, its own words stand under the bar.) */
@@ -219,6 +238,7 @@ defineExpose({ place })
   font-weight: 500;
   line-height: 1.05;
   letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 
 .site .hp-lead {
@@ -260,9 +280,11 @@ defineExpose({ place })
   text-decoration: none;
   background: var(--ink);
   border-radius: 4px;
+  transition: background-color 150ms ease, transform 120ms ease;
 }
 
 .site-cta:hover { background: #ffffff; }
+.site-cta:active { transform: scale(0.96); }
 
 @keyframes site-in {
   from { opacity: 0; transform: translateY(6px); }
@@ -322,13 +344,15 @@ defineExpose({ place })
   gap: 8px;
   padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(18, 11, 48, 0.42);
+  background: rgba(18, 11, 48, 0.64);
+  border: 1px solid rgba(255, 246, 229, 0.18);
+  box-shadow: 0 2px 10px rgba(10, 6, 24, 0.45);
   font-size: 12.5px;
   font-weight: 400;
   line-height: 18px;
   letter-spacing: 0.01em;
-  color: rgba(255, 246, 229, 0.82);
-  text-shadow: 0 1px 6px rgba(14, 8, 34, 0.9);
+  color: rgba(255, 246, 229, 0.9);
+  text-shadow: 0 1px 4px rgba(14, 8, 34, 0.9);
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
@@ -409,7 +433,7 @@ defineExpose({ place })
 }
 
 @media (max-width: 620px) {
-  .site-link { font-size: 10.5px; letter-spacing: -0.01em; }
+  .site-link { font-size: 10px; letter-spacing: -0.02em; }
   .site-link span { padding: 1px 2px 2px; }
   .site-links { gap: 9px; }
   .site .hp-meta { font-size: 12px; max-width: 14em; text-align: right; line-height: 17px; }
@@ -441,6 +465,8 @@ defineExpose({ place })
   .site-nudge-dot { animation: none; }
   .site--placed .site-nudge:not(.site-nudge--gone) { animation-duration: 0s; animation-delay: 0s; }
   .site-sky,
-  .site-nudge { transition: none; }
+  .site-nudge,
+  .site-cta { transition: none; }
+  .site-cta:active { transform: none; }
 }
 </style>

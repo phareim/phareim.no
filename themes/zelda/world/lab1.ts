@@ -314,7 +314,7 @@ export const LAB1B: MapDef = {
     m: { ent: { t: 'npc', id: 'then.lab1b.tech', look: 'guard', dir: 'up', ghost: true, talk: [] } },
     s: NOTE(
       ['MAIN BREAKER. STUCK SINCE TUESDAY.', '(SOMEONE HAS SCRATCHED UNDER IT: THE OTHER DOOR IS IN THE DEEP LAB, PAST THE RAVINE. DO NOT GO.)'],
-      ['MAIN BREAKER LOG - 1986:', 'PULLED BY HAND AT 03:14. THE GATE BELOW WOULD NOT STOP HUMMING.'],
+      ['MAIN BREAKER LOG - 1986: ALL THREE PHASES GREEN.', 'NOTE: STRANGE POWER DRAW FROM NORTH OF THE GROVE AT DUSK. IGNORED.'],
     ),
   },
 }

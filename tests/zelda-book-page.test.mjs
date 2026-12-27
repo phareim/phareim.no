@@ -149,6 +149,10 @@ describe('Monster Book layout', () => {
           // Detail inner labels stay inside detail box and never collide with one another.
           if (L.detail) {
             const d = L.detail
+            // Portrait phones stack the detail card under the grid instead of cramming a tall narrow right tower.
+            if (vh > vw) {
+              assert.ok(d.box.y >= L.cards[L.cards.length - 1].box.y + L.cards[L.cards.length - 1].box.h, `${where}: portrait detail should sit below the card grid`)
+            }
             const inner = [
               ['portrait', d.portrait],
               ['name', d.name],

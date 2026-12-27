@@ -1618,22 +1618,27 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         initMap(world, s, focus)
       }
       const a = atlas!
-      const { geometryDirty } = a.update(s, time, reduced, lights, night, cx, cy, vw, vh, poses, renderer)
+      const { groundDirty, archDirty, cutoutsDirty, forestDirty } = a.update(s, time, reduced, lights, night, cx, cy, vw, vh, poses, renderer)
 
-      if (geometryDirty) {
-        buildGroundAndWater(a, s.map)
+      if (groundDirty) buildGroundAndWater(a, s.map)
+      if (archDirty) {
         buildBuildings(a)
         buildWalls(a, s)
-        buildTileCutouts(a, s.map)
-        buildForest(a, world, s.map, focus)
         if (a.kind === 'dungeon') lastZoneKey = `${s.zone.x},${s.zone.y},${s.zone.w},${s.zone.h}`
+      }
+      if (cutoutsDirty) {
+        buildTileCutouts(a, s.map)
         lastMovingKey = s.map.moving.length ? s.map.moving.map(mv => `${mv.tx},${mv.ty}`).join(';') : ''
+      }
+      if (forestDirty) {
+        buildForest(a, world, s.map, focus)
       } else {
         if (renderer) forest.more(renderer, focus)
+      }
+
+      if (!archDirty) {
         foresee(world, s)
         if (zoneWalls !== (sceneryState(a.mapId) === 'here')) buildWalls(a, s)
-        // The zone's chunk has come and brought a ground.
-        if (a.ground && a.ground !== shownGround) buildGroundAndWater(a, s.map)
         if (a.kind === 'dungeon') {
           const zk = `${s.zone.x},${s.zone.y},${s.zone.w},${s.zone.h}`
           if (zk !== lastZoneKey) {
@@ -1641,6 +1646,12 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
             buildWalls(a, s)
           }
         }
+      }
+      if (!groundDirty && a.ground && a.ground !== shownGround) {
+        // The zone's chunk has come and brought a ground.
+        buildGroundAndWater(a, s.map)
+      }
+      if (!cutoutsDirty) {
         const mk = s.map.moving.length ? s.map.moving.map(mv => `${mv.tx},${mv.ty}`).join(';') : ''
         if (mk !== lastMovingKey) {
           lastMovingKey = mk

@@ -19,7 +19,7 @@
  */
 import type { Enemy, GameState, Rect, TileChar, ViewSide } from '../../types'
 import { roomed, TILE } from '../../types'
-import { mapInfo } from '../../engine/index'
+import { heroZ, mapInfo } from '../../engine/index'
 import { nightOf } from '../daylight'
 import { nearExit } from '../exits'
 import { NEON_SKIN } from '../hud'
@@ -48,9 +48,9 @@ export function jamTile(tx: number, ty: number): void {
 
 const T = TILE
 
-/** Duration (seconds) of the Cassette Side A <-> Side B visual polarity glide & CRT degauss pulse. */
-const SIDE_FLIP_DURATION = 0.28
-const DEGAUSS_DURATION = 0.36
+/** Duration (seconds) of the Cassette Side A <-> Side B visual polarity glide & CRT degauss pulse (aligned so wipe ends cleanly with 0 pop). */
+const SIDE_FLIP_DURATION = 0.34
+const DEGAUSS_DURATION = 0.34
 
 /**
  * Clean 2D side-board delegation (`kind === 'side'`).
@@ -329,9 +329,9 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     const def = info.def
     const kind = def.kind
 
-    // Side-view platforming/boss rooms delegate cleanly to the Paper × CRT 2× side renderer (`side.ts`).
+    // Side-view platforming/boss rooms delegate cleanly to the 2× hi-res side renderer (`side.ts` + `HIRES_WINDOW_SKIN`).
     if (kind === 'side') {
-      drawSideDelegated(kit, s, ui, dt)
+      kit.classic.side(s, ui, dt)
       return
     }
 
@@ -526,6 +526,17 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       words: ui.front?.k ?? 0,
       showReels: !s.flags.boss && !s.flags['pw.done'],
     })
+    // Compact integer hash of dynamic shadow-casting actors (hero, live enemies, NPCs) so stationary idle frames skip shadow depth passes.
+    let actorStamp = (Math.round(s.hero.x * 16) * 73856093) ^ (Math.round(s.hero.y * 16) * 19349663) ^ (Math.round(heroZ(s.hero) * 16) * 83492791) ^ s.map.version
+    for (let i = 0; i < s.map.enemies.length; i++) {
+      const e = s.map.enemies[i]!
+      if (e.dead) continue
+      actorStamp = Math.imul(actorStamp ^ (Math.round(e.x * 16) + (Math.round(e.y * 16) << 12)), 0x01000193)
+    }
+    for (let i = 0; i < s.map.npcs.length; i++) {
+      const n = s.map.npcs[i]!
+      actorStamp = Math.imul(actorStamp ^ (Math.round(n.x * 16) + (Math.round(n.y * 16) << 12)), 0x01000193)
+    }
     stage.updateLighting({
       ambientHex: amb,
       dayLook: day,
@@ -546,6 +557,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       sideMix,
       degaussPulse,
       dt: ui.paused ? 0 : dt,
+      actorStamp,
     })
 
     // 6. Render the 3D WebGL Paper Theatre scene.
@@ -565,12 +577,13 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     }
 
     const f1 = kit.finish('paper')
-    const crtScan = reduced ? 0.1 * sideMix : 0.22 * sideMix + 0.14 * degaussPulse
     const crtBloom = f1.bloom + 0.08 + 0.2 * sideMix + (reduced ? 0 : 0.22 * degaussPulse)
     const crtVig = f1.vignette + 0.08 * sideMix
-    finishBuf.scanlines = Math.max(f1.scanlines, crtScan) * k
+    // Paper Theatre owns vignette, CRT edge glow & scanlines inside `stage.composite()` using cached 256² textures;
+    // zeroing `scanlines` and `vignette` here prevents a redundant 2nd full-screen pass & device-res Retina vignette canvas in `present()`.
+    finishBuf.scanlines = 0
     finishBuf.bloom = crtBloom
-    finishBuf.vignette = crtVig
+    finishBuf.vignette = 0
     const finish = finishBuf
 
     let fade = 0
@@ -581,7 +594,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
         lift: (x, y) => terrain.getGroundElevation(x, y),
       })
       fade = kit.flashFade(ctx, s, ui, dt)
-    }, finish.vignette * k)
+    }, crtVig * k)
 
     // 8. Present composited Paper Theatre canvas with baseline neon glow on Side A & electric CRT bloom lift on Side B.
     // (A light just before the camera's own plane is drawn without end, and one of them can whiten the whole picture:

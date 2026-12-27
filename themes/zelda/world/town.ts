@@ -216,7 +216,7 @@ export const ARCADE: MapDef = {
         t: 'npc', id: 'vendor', look: 'vendor', dir: 'down',
         talk: [
           {
-            when: { flag: 'boss' },
+            when: { flag: 'item:prism' },
             lines: [
               'VENDOR: WELL, WELL! THE HERO WHO BROUGHT THE SUN BACK! STILL NO PLASTIC KEYCHAINS, THOUGH.',
               'VENDOR: YOUR REAL PRIZE IS THE ARCADE LEGEND CROWN ON THAT BOARD, OR NEW FLAIR IN THE HANGAR.',

@@ -58,10 +58,17 @@ export async function launch({ width = 1440, height = 900, dpr = 1, mobile = fal
   const port = await freePort()
   mkdirSync(join(homedir(), 'zshots'), { recursive: true })
   const profile = mkdtempSync(join(homedir(), 'zshots', 'prof-'))
-  // CHROME_BIN: another browser (the Mac's Chrome, where the lab can use the GPU). The mock keychain keeps a Mac's
-  // Chrome, started over ssh with a new profile, from asking the desktop for a keychain to store its key in.
+  // CHROME_BIN: another browser (the Mac's Chrome, where the lab can use the GPU). On headless Linux without a GPU,
+  // use ANGLE SwiftShader so WebGL2 (Paper Theatre) renders cleanly instead of falling back to 2D on bare `--disable-gpu`.
+  // The mock keychain keeps a Mac's Chrome, started over ssh with a new profile, from asking for a desktop keychain.
+  const hasGlFlag = args.some(a => a.startsWith('--use-gl') || a === '--disable-gpu')
+  const gpuFlags = process.env.CHROME_BIN || hasGlFlag
+    ? []
+    : process.platform === 'linux'
+      ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-webgl', '--ignore-gpu-blocklist']
+      : ['--disable-gpu']
   const proc = spawn(process.env.CHROME_BIN || 'chromium-browser', [
-    '--headless=new', '--no-sandbox', ...(process.env.CHROME_BIN ? [] : ['--disable-gpu']), '--hide-scrollbars', '--mute-audio', '--use-mock-keychain', '--password-store=basic', '--allow-file-access-from-files',
+    '--headless=new', '--no-sandbox', ...gpuFlags, '--hide-scrollbars', '--mute-audio', '--use-mock-keychain', '--password-store=basic', '--allow-file-access-from-files',
     `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, `--window-size=${width},${height}`, ...args, 'about:blank',
   ], { stdio: 'ignore' })
   const exited = new Promise(done => { proc.once('exit', done); proc.once('error', done) })

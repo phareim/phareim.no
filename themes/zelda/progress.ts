@@ -14,7 +14,7 @@ import type { GameState, Inventory, SaveData } from './types'
 const STEPS: Array<{ short: string; hint: string }> = [
   { short: 'THE BLADE', hint: "OPEN THE CHEST BY THE KEEPER'S HUT." },
   { short: 'THE BOMB BAG', hint: 'SEARCH WHISPER WOODS, NORTH OF HOME, FOR SOMETHING THAT GOES BOOM.' },
-  { short: 'THE WILDWOOD', hint: "CUT INTO THE WILDWOOD, WEST OF TOWN ALONG THE SHORE. SOMEONE HIDES IN THE BRAMBLES. MOSSA KNOWS WHAT SHE LIKES. (OR GO FOR THE KING: THE SHRINE IS NORTH OF THE HOLLOW GRAVES.)" },
+  { short: 'THE WILDWOOD', hint: 'CUT WEST INTO THE WILDWOOD. SOMEONE HIDES IN THE BRAMBLES. MOSSA KNOWS WHAT SHE LIKES.' },
   { short: 'THE HOOK', hint: 'THE LAB IS NORTH OF THE CAMP. THE DOOR IS BLOCKED AND THE POWER IS OUT.' },
   { short: 'MISTRAL', hint: "THE BIG KEY IS IN THE LAB'S COOLANT VAULT. MISTRAL WAITS NORTH OF THE HUB." },
   { short: 'THE ARC BLADE', hint: 'CROSS THE RAVINE TO THE DEEP LAB. THE VAULT LISTENS FOR A WORD.' },
@@ -105,7 +105,7 @@ export function woodHint(flags: Readonly<Record<string, unknown>>): string | nul
 }
 
 /**
- * What lies past the coast, for a hero with a blade who has not been there yet: the way out of the coast and the
+ * What lies past the coast, for a hero with the B-Side who has not been there yet: the way out of the coast and the
  * Wildwood (the gates, `world/gates.ts`). Where, never how.
  */
 export const LANDS_HINT = 'BEYOND: THE PAPERWOOD, NORTH OF WHISPER WOODS.'
@@ -195,15 +195,23 @@ export function reconcile(
 }
 
 /**
- * The pause screen's QUEST line for a live game: the hint for the next step, and (blade in hand, the Paperwood not
- * walked into yet) where that lies, when both fit the box. In the wood, and once the quest is over, what is left in it;
- * wherever they are, when its ending is still to be seen.
+ * The pause screen's QUEST line for a live game: the hint for the next step (or back to a dropped B-Side left behind
+ * after a boss), and (B-Side in hand, the Paperwood not walked into yet) where that lies, when both fit the box. In the
+ * wood, and once the quest is over, what is left in it; wherever they are, when its ending is still to be seen.
  */
 export function objective(s: GameState): string {
   const flags = Object.keys(s.flags)
   const next = questNext(s.inv, flags, s.map.id)
   const wood = next >= QUEST_STEPS || WOOD_MAPS.has(s.map.id) || endingOwed(s.flags) ? woodHint(s.flags) : null
   if (wood) return wood
+  if ((s.flags.boss === true || s.flags.gateShut === true) && s.flags['item:cassette'] !== true) {
+    if (s.flags.boss === true && s.flags.gateShut === true) {
+      return 'THE B-SIDE STILL LIES WHERE THE KING FELL, OR BY THE GATE UNDER THE DEEP LAB.'
+    }
+    return s.flags.boss === true
+      ? 'THE STATIC KING DROPPED SOMETHING ON THE SHRINE FLOOR. GO BACK FOR THE B-SIDE.'
+      : 'THE SEALED GATE SPAT SOMETHING OUT UNDER THE DEEP LAB. GO BACK FOR THE B-SIDE.'
+  }
   const hint = questHint(next, s.flags['pw.done'] === true)
   const away = s.flags['item:cassette'] === true && next < QUEST_STEPS && !s.flags['seen:paperwood']
   return away && hint.length + 1 + LANDS_HINT.length <= QUEST_ROOM ? `${hint} ${LANDS_HINT}` : hint

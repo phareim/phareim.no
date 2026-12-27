@@ -560,7 +560,14 @@ export interface PaperMapAtlas {
     vh: number,
     poses: number,
     renderer?: THREE.WebGLRenderer,
-  ): { geometryDirty: boolean; liveUpdated: boolean }
+  ): {
+    geometryDirty: boolean
+    groundDirty: boolean
+    archDirty: boolean
+    cutoutsDirty: boolean
+    forestDirty: boolean
+    liveUpdated: boolean
+  }
   dispose(): void
 }
 
@@ -580,6 +587,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   const mapPxH = rows * T
   const near = atlasBeyond(world, m.id)
   const ownExits = exitTiles(world, m.id)
+  const allDecalsMeta = buildDecalMeta(def.decals, mapPxW, mapPxH)
   let shownDecals = decalsShown(world, s)
   let decalMetas = buildDecalMeta(shownDecals, mapPxW, mapPxH)
 
@@ -723,6 +731,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   let prevLiveArchRects: PxRect[] = []
   let prevDecalDirtyRects: PxRect[] = []
   let lastFlatLiveKey = ''
+  let lastFloorMarkKey = ''
   /** Something of `drawFloorMarks` is on the ground picture, to be taken off when its cause has gone. */
   let marksShown = false
   let lastLiveArchKey = ''
@@ -862,9 +871,9 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   }
 
   /** Where land meets water it has been torn: a ragged cut edge on the land's own pixels, and the ink line inside it. (A beach has its foam.) */
-  function paintShores(map: MapState): void {
+  function paintShores(map: MapState, rx0 = 0, ry0 = 0, rx1 = cols - 1, ry1 = rows - 1): void {
     const wet = (x: number, y: number) => x >= 0 && y >= 0 && x < cols && y < rows && map.tiles[y * cols + x] === '~'
-    for (let ty = 0; ty < rows; ty++) for (let tx = 0; tx < cols; tx++) {
+    for (let ty = ry0; ty <= ry1; ty++) for (let tx = rx0; tx <= rx1; tx++) {
       const tier = tiers[ty * cols + tx]
       if ((tier !== 'grass' && tier !== 'plaza') || map.tiles[ty * cols + tx] === '=') continue
       const [n, s, w, e] = [wet(tx, ty - 1), wet(tx, ty + 1), wet(tx - 1, ty), wet(tx + 1, ty)]
@@ -888,7 +897,210 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     groundCtx.drawImage(groundStaticCanvas, 0, 0)
     prevGroundDirtyRect = null
     lastFlatLiveKey = ''
+    lastFloorMarkKey = ''
     groundTexture.needsUpdate = true
+  }
+
+  /**
+   * Fast decal-only update (e.g. Side A <-> Side B cassette flip revealing/hiding phosphor decals):
+   * patches ONLY the tiny old + new decal pixel rects on `archStatic`/`emissiveStatic`/`arch`/`emissive`
+   * and sub-uploads them (<10 KB vs ~15.5 MB full-map rebuild + 0 3D mesh/forest rebuilds).
+   */
+  function patchDecalsOnly(newDecals: Decal[] | undefined, renderer?: THREE.WebGLRenderer): void {
+    const dirty: PxRect[] = []
+    for (let i = 0; i < decalMetas.length; i++) {
+      const r = decalMetas[i]!.rect
+      if (r.w > 0 && r.h > 0) dirty.push(r)
+    }
+    for (let i = 0; i < prevDecalDirtyRects.length; i++) {
+      const r = prevDecalDirtyRects[i]!
+      if (r.w > 0 && r.h > 0) dirty.push(r)
+    }
+    shownDecals = newDecals
+    decalMetas = buildDecalMeta(newDecals, mapPxW, mapPxH)
+    for (let i = 0; i < decalMetas.length; i++) {
+      const r = decalMetas[i]!.rect
+      if (r.w > 0 && r.h > 0) dirty.push(r)
+    }
+    prevDecalDirtyRects = []
+    lastLiveArchKey = ''
+    if (dirty.length === 0) return
+
+    for (let i = 0; i < dirty.length; i++) {
+      const r = dirty[i]!
+      archStaticCtx.drawImage(archBaseCanvas, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h)
+      emissiveStaticCtx.clearRect(r.x, r.y, r.w, r.h)
+      copyEmissivePixels(archBaseCtx, emissiveStaticCtx, r.x, r.y, r.w, r.h)
+    }
+    if (shownDecals && decalMetas.length > 0) {
+      let hasNewRect = false
+      archStaticCtx.save()
+      emissiveStaticCtx.save()
+      archStaticCtx.beginPath()
+      emissiveStaticCtx.beginPath()
+      for (let i = 0; i < decalMetas.length; i++) {
+        const r = decalMetas[i]!.rect
+        if (r.w > 0 && r.h > 0) {
+          archStaticCtx.rect(r.x, r.y, r.w, r.h)
+          emissiveStaticCtx.rect(r.x, r.y, r.w, r.h)
+          hasNewRect = true
+        }
+      }
+      if (hasNewRect) {
+        archStaticCtx.clip()
+        emissiveStaticCtx.clip()
+        const staticDecalFrame = { t: 0, reduced: true, maxW: mapPxW }
+        scratchLights.length = 0
+        drawDecals(archStaticCtx, shownDecals, 0, 0, mapPxW, mapPxH, staticDecalFrame, scratchLights)
+        scratchLights.length = 0
+        drawDecals(emissiveStaticCtx, shownDecals, 0, 0, mapPxW, mapPxH, staticDecalFrame, scratchLights)
+      }
+      archStaticCtx.restore()
+      emissiveStaticCtx.restore()
+    }
+    for (let i = 0; i < dirty.length; i++) {
+      const r = dirty[i]!
+      archCtx.drawImage(archStaticCanvas, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h)
+      emissiveCtx.drawImage(emissiveStaticCanvas, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h)
+      uploadSubRect(renderer, archCanvas, archTexture, r.x, r.y, r.w, r.h)
+      uploadSubRect(renderer, emissiveCanvas, emissiveTexture, r.x, r.y, r.w, r.h)
+    }
+    watchInk(archStaticCanvas)
+    watchInk(emissiveStaticCanvas)
+  }
+
+  /** True if a tile mutation at `(tx, ty)` from `oldT` to `newT` is a local non-structural ground/cutout removal (e.g. cut bush, smashed pot, bombed boulder). */
+  function isLocalNonStructuralChange(map: MapState, tx: number, ty: number, oldT: TileChar, newT: TileChar): boolean {
+    const idx = ty * cols + tx
+    if (buildingMask[idx] || wallMask[idx] || ownExits.has(idx)) return false
+    const ownTiles = lookOf(look).zone
+    const unsafe = (t: TileChar): boolean =>
+      isWallChar(t) || isDoorChar(t) || isBuilding(t) || t === 'D' ||
+      t === '~' || t === 'ω' || t === '=' || t === 'T' || t === 'O' ||
+      t === 'P' || t === 'C' ||
+      isViewBlock(t) || isTerrainChar(t) || isRamp(t) ||
+      !!handmade?.tiles?.includes(t) || !!ownTiles?.(t, tx, ty) ||
+      RUN_TILES.has(t) || LIVE_STANDING_TILES.has(t)
+    if (unsafe(oldT) || unsafe(newT)) return false
+    // `newT` must not introduce a new standing cutout (no cutout atlas re-pack needed).
+    if (STANDING_TILES.has(newT)) return false
+    // Ensure neither old nor new tile is classified as an extruded arch tile.
+    if (isArchTile(map, kind, tx, ty)) return false
+    return true
+  }
+
+  /** Patch only the 3×3 neighborhood of each changed local tile on `groundStatic`/`ground` and drop removed cutouts. */
+  function patchLocalTiles(
+    map: MapState,
+    changed: readonly number[],
+    renderer?: THREE.WebGLRenderer,
+  ): { groundDirty: boolean; cutoutsDirty: boolean } {
+    updateTileLayer(baseLayer, world, map)
+    const tileFn = (qx: number, qy: number) => tileAtMap(map, kind, qx, qy, near)
+    let groundDirty = false
+    const changedSet = new Set(changed)
+
+    for (let ci = 0; ci < changed.length; ci++) {
+      const idx = changed[ci]!
+      const tx = idx % cols
+      const ty = Math.floor(idx / cols)
+      const bx0 = Math.max(0, tx - 1)
+      const by0 = Math.max(0, ty - 1)
+      const bx1 = Math.min(cols - 1, tx + 1)
+      const by1 = Math.min(rows - 1, ty + 1)
+
+      // Update ground tier / elevation / flatLiveMask in the 3×3 neighborhood.
+      for (let y = by0; y <= by1; y++) {
+        for (let x = bx0; x <= bx1; x++) {
+          const nIdx = y * cols + x
+          if (buildingMask[nIdx] || wallMask[nIdx]) continue
+          const t = map.tiles[nIdx] === 'O' ? '.' : map.tiles[nIdx]!
+          const at = atFor(x, y)
+          const rise = map.terrain ? Math.max(0, terrainRise(map, x, y)) * TERRAIN_STEP_Y : 0
+          let tier: PaperTier
+          if (t === '~' || t === 'ω') tier = 'water'
+          else if (t === '=' || t === 'f') tier = 'plaza'
+          else {
+            const gk = groundKindOf(kind, t, at)
+            if (gk === 'sand') tier = 'sand'
+            else if (gk === 'grass') tier = 'grass'
+            else if (gk === 'path') tier = 'plaza'
+            else if (kind === 'interior' && (t === ',' || (t === 'i' && (at(-1, 0) === ',' || at(1, 0) === ',' || at(-1, 0) === 'i')))) {
+              tier = 'plaza'
+            } else {
+              tier = 'floor'
+            }
+          }
+          const elev = TIER_Y[handmade?.level && tier === 'plaza' && t !== '=' ? 'grass' : tier] + rise
+          if (tiers[nIdx] !== tier || elevations[nIdx] !== elev) {
+            tiers[nIdx] = tier
+            elevations[nIdx] = elev
+            groundDirty = true
+          }
+          if (nIdx === idx) {
+            standeeMask[nIdx] = 0
+            flatLiveMask[nIdx] = (t !== '~' && t !== 'ω' && (FLAT_LIVE_TILES.has(t) || (look === 'lab' && t === 'x'))) ? 1 : 0
+          }
+        }
+      }
+
+      const rx = bx0 * T
+      const ry = by0 * T
+      const rw = (bx1 - bx0 + 1) * T
+      const rh = (by1 - by0 + 1) * T
+      groundStaticCtx.clearRect(rx, ry, rw, rh)
+      groundStaticCtx.drawImage(baseLayer.canvas, rx, ry, rw, rh, rx, ry, rw, rh)
+      groundStaticCtx.fillStyle = '#472536'
+      for (let y = by0; y <= by1; y++) {
+        for (let x = bx0; x <= bx1; x++) {
+          if (map.tiles[y * cols + x] === '=') groundStaticCtx.fillRect(x * T, y * T, T, T)
+        }
+      }
+      setTerrainPaint(map, false)
+      paintField(
+        kind,
+        look,
+        groundStaticCtx,
+        tileFn,
+        (qx, qy) => {
+          if (qx < bx0 || qy < by0 || qx > bx1 || qy > by1) return false
+          const t = map.tiles[qy * cols + qx]!
+          return FLAT_OBJECT_TILES.has(t) || (!!map.terrain && isTerrainChar(t))
+        },
+        bx0,
+        by0,
+        bx1,
+        by1,
+        0,
+        0,
+        'objects',
+      )
+      setTerrainPaint(null)
+      if (kind === 'overworld') paintShores(map, bx0, by0, bx1, by1)
+
+      groundCtx.drawImage(groundStaticCanvas, rx, ry, rw, rh, rx, ry, rw, rh)
+      uploadSubRect(renderer, groundCanvas, groundTexture, rx, ry, rw, rh)
+    }
+
+    let cutoutsDirty = false
+    if (cutouts.length > 0) {
+      let write = 0
+      for (let i = 0; i < cutouts.length; i++) {
+        const c = cutouts[i]!
+        if (changedSet.has(c.row * cols + c.col)) {
+          cutoutsDirty = true
+          continue
+        }
+        cutouts[write++] = c
+      }
+      if (write !== cutouts.length) cutouts.length = write
+    }
+
+    lastFlatLiveKey = ''
+    lastFloorMarkKey = ''
+    watchInk(baseLayer.canvas)
+    watchInk(groundStaticCanvas)
+    return { groundDirty, cutoutsDirty }
   }
 
   /** Paint clean architecture tiles + static lit decals once per map version. */
@@ -1342,9 +1554,18 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     return anyChanged
   }
 
-  /** Fast exact check: would `drawFloorMarks` actually paint anything inside `[x0..x1, y0..y1]` right now? */
-  function mayHaveActiveFloorMarks(state: GameState, x0: number, y0: number, x1: number, y1: number): boolean {
-    if (state.echo !== null) return true
+  /**
+   * Fast exact classification of `drawFloorMarks` inside `[x0..x1, y0..y1]`:
+   * - `'live'`: animated echo ring, pulsing empty pot stand (`tile !== 'o'`), or live enemy stencil/floor paint.
+   * - `'static'`: only intact static pot stands (`tile === 'o'`) or reduced-motion marks — paint once per viewport/version, 0 uploads while idle!
+   * - `'none'`: nothing on the floor.
+   */
+  function floorMarksMode(state: GameState, x0: number, y0: number, x1: number, y1: number, reduced: boolean): 'none' | 'static' | 'live' {
+    let hasStatic = false
+    if (state.echo !== null) {
+      if (!reduced) return 'live'
+      hasStatic = true
+    }
     const map = state.map
     const dungeon = kind === 'dungeon'
 
@@ -1355,7 +1576,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         const ty = Math.floor(idx / cols)
         if (tx < x0 || tx > x1 || ty < y0 || ty > y1) continue
         if (dungeon && cellIndex(info, tx + 0.5, ty + 0.5) !== state.zoneIndex && !state.scroll) continue
-        return true
+        if (map.tiles[idx] !== 'o' && !reduced) return 'live'
+        hasStatic = true
       }
     }
 
@@ -1365,10 +1587,10 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         if (e.dead) continue
         if (dungeon && e.cell !== state.zoneIndex) continue
         if (e.x < x0 - 8 || e.x > x1 + 8 || e.y < y0 - 8 || e.y > y1 + 8) continue
-        if (stencilsOf(e).length > 0 || foePic(e.kind)?.floor?.(e, 0)) return true
+        if (stencilsOf(e).length > 0 || foePic(e.kind)?.floor?.(e, 0)) return 'live'
       }
     }
-    return false
+    return hasStatic ? 'static' : 'none'
   }
 
   /**
@@ -1439,7 +1661,18 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     }
 
     // --- Ground layer: ONLY touch groundCanvas & sub-upload dirty rect when floorMarks or flat live tiles change ---
-    const floorMarksActive = mayHaveActiveFloorMarks(state, x0, y0, x1, y1)
+    const fmMode = floorMarksMode(state, x0, y0, x1, y1, reduced)
+    const floorMarksActive = fmMode !== 'none'
+    let fmKey = ''
+    if (fmMode === 'live') {
+      fmKey = `L:${Math.floor(time * 12)}:${x0},${y0},${x1},${y1}:${map.version}:${state.zoneIndex}`
+    } else if (fmMode === 'static') {
+      const ek = state.echo ? `${Math.round(state.echo.x * 16)},${Math.round(state.echo.y * 16)}` : ''
+      fmKey = `S:${x0},${y0},${x1},${y1}:${map.version}:${state.zoneIndex}:${ek}`
+    }
+    const floorMarksChanged = fmKey !== lastFloorMarkKey
+    lastFloorMarkKey = fmKey
+
     let flatLiveChanged = false
     /** Only the beat has turned: what is live is where it was, and nothing else on the floor is touched. */
     let beatOnly = false
@@ -1456,7 +1689,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       flatLiveChanged = true
     }
 
-    if (floorMarksActive || marksShown || flatLiveChanged || (prevGroundDirtyRect !== null && !hasFlatLive)) {
+    if (floorMarksChanged || (marksShown && !floorMarksActive) || flatLiveChanged || (prevGroundDirtyRect !== null && !floorMarksActive && !hasFlatLive)) {
       marksShown = floorMarksActive
       const oldRect = prevGroundDirtyRect
       if (oldRect) {
@@ -1703,7 +1936,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       if (col < 0 || row < 0 || col >= cols || row >= rows) return false
       return ownExits.has(row * cols + col)
     },
-    writtenOn: (col, row) => decalMetas.some(d => col >= d.tx0 && col <= d.tx1 && row >= d.ty0 && row <= d.ty1),
+    writtenOn: (col, row) => allDecalsMeta.some(d => col >= d.tx0 && col <= d.tx1 && row >= d.ty0 && row <= d.ty1),
     isExtrudedBuildingCell(col: number, row: number): boolean {
       if (col < 0 || row < 0 || col >= cols || row >= rows) return false
       return buildingMask[row * cols + col] === 1
@@ -1750,39 +1983,95 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       renderer?: THREE.WebGLRenderer,
     ) {
       let geometryDirty = false
+      let groundDirty = false
+      let archDirty = false
+      let cutoutsDirty = false
+      let forestDirty = false
+      let decalPatched = false
       const map = state.map
       const fresh = renderer && ground?.more?.(renderer, [groundStaticCtx, groundCtx])
       if (fresh) {
         watchInk(groundStaticCanvas)
         uploadSubRect(renderer, groundCanvas, groundTexture, fresh.x, fresh.y, fresh.w, fresh.h)
         lastFlatLiveKey = ''
+        lastFloorMarkKey = ''
       }
 
-      // Rebuild changed tile neighborhoods if map mutated (cut bushes, opened doors, pushed blocks, drained sluice).
-      // Cassette Side A <-> Side B view flips animate smoothly in 3D inside `terrain.ts` with 0 atlas rebuilds!
+      // 1. Tile mutation (`map.version++`): diff against `baseLayer.painted` so cut bushes / smashed pots /
+      //    bombed boulders patch only a tiny 3×3 neighborhood (~9 KB) and skip arch/buildings/walls/forest!
       const decals = decalsShown(world, state)
-      if (map.version !== lastVersion || decals !== shownDecals) {
+      if (map.version !== lastVersion) {
         lastVersion = map.version
-        if (decals !== shownDecals) {
-          shownDecals = decals
-          decalMetas = buildDecalMeta(decals, mapPxW, mapPxH)
+        const changed: number[] = []
+        let forestTouched = false
+        for (let i = 0; i < map.tiles.length; i++) {
+          const oldT = baseLayer.painted[i]!
+          const newT = map.tiles[i]!
+          if (newT === oldT) continue
+          changed.push(i)
+          if (oldT === 'T' || newT === 'T' || oldT === 'O' || newT === 'O') forestTouched = true
         }
-        updateTileLayer(baseLayer, world, map)
-        classifyMap(state)
-        bakeGroundStatic(map)
-        bakeArchStatic(map)
-        bakeCutoutAtlas(state)
-        watch()
-        geometryDirty = true
+
+        if (changed.length === 0) {
+          // Pure view-block flip (`setViewRule` bumps `map.version++` on maps with `□`/`◇` without altering `map.tiles`):
+          // Paper Theatre animates view blocks in 3D (`zones/blocks.ts`) — ZERO atlas rebuilds, only tiny decal rects if decals changed!
+          baseLayer.version = map.version
+          if (decals !== shownDecals) {
+            patchDecalsOnly(decals, renderer)
+            decalPatched = true
+          }
+        } else {
+          let canPatchLocal = !ground && changed.length <= 24
+          if (canPatchLocal) {
+            for (let ci = 0; ci < changed.length; ci++) {
+              const idx = changed[ci]!
+              if (!isLocalNonStructuralChange(map, idx % cols, Math.floor(idx / cols), baseLayer.painted[idx]!, map.tiles[idx]!)) {
+                canPatchLocal = false
+                break
+              }
+            }
+          }
+
+          if (canPatchLocal) {
+            const res = patchLocalTiles(map, changed, renderer)
+            groundDirty = res.groundDirty
+            cutoutsDirty = res.cutoutsDirty
+            geometryDirty = groundDirty || cutoutsDirty
+            if (decals !== shownDecals) {
+              patchDecalsOnly(decals, renderer)
+              decalPatched = true
+            }
+          } else {
+            if (decals !== shownDecals) {
+              shownDecals = decals
+              decalMetas = buildDecalMeta(decals, mapPxW, mapPxH)
+            }
+            updateTileLayer(baseLayer, world, map)
+            classifyMap(state)
+            bakeGroundStatic(map)
+            bakeArchStatic(map)
+            bakeCutoutAtlas(state)
+            watch()
+            geometryDirty = true
+            groundDirty = true
+            archDirty = true
+            cutoutsDirty = true
+            forestDirty = forestTouched
+          }
+        }
+      } else if (decals !== shownDecals) {
+        // 2. Decal-only change (Side A <-> Side B cassette flip): sub-upload ONLY the tiny decal rects (<10 KB), 0 mesh/forest rebuilds!
+        patchDecalsOnly(decals, renderer)
+        decalPatched = true
       }
 
       // Quantize live tile + decal + floor-mark checks to the stop-motion pose clock (e.g. 12 fps).
       const fps = Math.max(4, Math.min(24, poses || 12))
       const beat = Math.floor(time * fps)
       const camKey = `${Math.floor(cx / 64)},${Math.floor(cy / 64)}`
-      const needBeat = geometryDirty || beat !== lastBeat || camKey !== lastCamKey
+      const needBeat = geometryDirty || decalPatched || beat !== lastBeat || camKey !== lastCamKey
 
-      let liveUpdated = geometryDirty
+      let liveUpdated = geometryDirty || decalPatched
       if (needBeat) {
         lastBeat = beat
         lastCamKey = camKey
@@ -1797,7 +2086,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         updateDynamicLayers(state, time, reduced, lights, night, cx, cy, vw, vh, true, renderer)
       }
 
-      return { geometryDirty, liveUpdated }
+      return { geometryDirty, groundDirty, archDirty, cutoutsDirty, forestDirty, liveUpdated }
     },
     dispose(): void {
       groundTexture.dispose()

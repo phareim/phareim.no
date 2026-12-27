@@ -34,7 +34,7 @@ import { BEACH_BEAT, createLabels, drawExitLabels, queueExits, type Emit } from 
 import { forgetKept, keptBlank, watchInk } from '../../base/pixel/kept'
 import { echoSprite, ghostSprite, frameCount, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT } from './sheet'
 import { drawFloorMarks } from './floorMarks'
-import { finalePainter, foePic, folkPic, type PicKit } from './pics'
+import { finalePainter, foePic, folkPic, setFinalePainter, type PicKit } from './pics'
 import { dirVec, toDir } from '../engine/util'
 import type { HeroLook } from './heroLook'
 import type { HeroColors } from '../../miniworld/types'
@@ -56,6 +56,17 @@ import { drawStairPush, leaveSide, paintSide, sideScale, sideWindow, type SideKi
 import { ensureSideActors, scale2x, sideBladePic, sideFolkPic, sideHeroPic } from './sideActors'
 import { paintContactShadow2x } from './sideArt'
 import { isEngineId, resolveParams, type EngineId, type ParamValues } from '../viewParams'
+
+/** Lazy-load the ending's painter (`render/finale.ts`, ~13.9 KB gz) once on entering `understory` or starting `s.finale`, keeping it off `/` and out of `dungeonChunk`. */
+let finaleLoading = false
+function ensureFinalePainter(): void {
+  if (finalePainter() || finaleLoading || import.meta.server) return
+  finaleLoading = true
+  import('./finale').then(
+    (m) => { setFinalePainter(m.paintFinale) },
+    () => { finaleLoading = false },
+  )
+}
 
 /** NPC looks that live on the town's beach and move on its slow beat. */
 const BEACH_LOOKS: ReadonlySet<string> = new Set(['hippie', 'smoker', 'guitar', 'sleeper', 'twirler', 'bonfire'])
@@ -336,6 +347,8 @@ export interface Kit {
     rooms(g: G, s: GameState, pic: Picture, color: string): void
     /** The picture's lights on the bloom layer, for `present`. */
     bloom(bg: G, s: GameState, ui: FrameUI, pic: Picture): void
+    /** Full 2× hi-res side-stage render (`side.ts` + `HIRES_WINDOW_SKIN`), delegated from Paper Theatre for `kind === 'side'` maps. */
+    side(s: GameState, ui: FrameUI, dt: number): void
   }
   /** The scene the view draws on, and the light map multiplied onto it. Both change when the scale does: ask each frame. */
   scene(): G
@@ -549,6 +562,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   }
 
   function setScale(next: number) {
+    for (const c of [scene, light, hud, bloom]) if (c) c.width = c.height = 0
     scale = next
     vw = Math.ceil(W / scale)
     decalMaxW = vw - 8
@@ -568,6 +582,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     pg.fillStyle = 'rgba(0,0,0,0.13)'
     pg.fillRect(0, 0, 1, Math.max(1, Math.floor(scale / 3)))
     scan = screen.createPattern(p, 'repeat')
+    p.width = p.height = 0
   }
 
   function viewTiles() {
@@ -2769,7 +2784,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     params: (id, own) => own ? paramsOf(id) : dayParams(id),
     day: dayOf,
     finish: finishOf,
-    classic: { world: classicWorld, light: classicLight, glows: classicGlows, rooms: classicRooms, bloom: classicBloom },
+    classic: { world: classicWorld, light: classicLight, glows: classicGlows, rooms: classicRooms, bloom: classicBloom, side: drawClassic },
     scene: () => sg,
     lightMap: () => ({ g: lg, canvas: light }),
     time: () => time,
@@ -2924,7 +2939,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   function renew() {
     forgetKept()
     lookedAt = 0
+    leaveSide()
+    for (const c of glowCache.values()) c.width = c.height = 0
     glowCache.clear()
+    for (const c of [layer?.canvas, lit, vig, handC, hudFine, sideScene, sideLight]) if (c) c.width = c.height = 0
     layer = null
     lit = vig = handC = hudFine = sideScene = sideLight = null
     shade = createShade(world)
@@ -2943,6 +2961,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   function draw(s: GameState, ui: FrameUI, dt: number) {
     frameState = s
+    if (s.map.id === 'understory' || s.finale) ensureFinalePainter()
     heal(s)
     // A view whose camera turns says so again each frame (`setFacing`); every other picture is the classic way round.
     facing = 0
@@ -3060,6 +3079,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       for (const v of views.values()) try { v.dispose?.() } catch { /* nothing to be done */ }
       views.clear()
       leaveSide()
+      for (const c of glowCache.values()) c.width = c.height = 0
+      glowCache.clear()
       for (const c of [layer?.canvas, scene, light, hud, bloom, hudFine, sideScene, sideLight, lit, vig, handC]) if (c) c.width = c.height = 0
     },
     fineUnit: () => hudSrcScale < 2 ? 0 : hudScale(hudSrcScale, W, H, 2) / 2 / dpr,

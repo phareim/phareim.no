@@ -207,8 +207,8 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
   const contentW = Math.min(across - 4, 344)
   const cx0 = left + Math.floor((across - contentW) / 2)
 
-  // Wide side-by-side layout when room for grid + detail panel; stacked layout on portrait phones.
-  const wide = contentW >= 248 && bodyH >= 74
+  // Wide side-by-side layout when room for grid + detail panel on landscape screens; stacked layout on portrait phones.
+  const wide = vw > vh && contentW >= 248 && bodyH >= 74
   const gap = wide ? 4 : 3
   let gridBox: Box
   let detailBox: Box | null
@@ -218,7 +218,7 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
     gridBox = { x: cx0, y: bodyTop, w: gridW, h: bodyH }
     detailBox = { x: cx0 + gridW + gap * 2, y: bodyTop, w: detailW, h: bodyH }
   } else {
-    const detailH = bodyH >= 110 ? Math.min(62, Math.max(46, Math.floor(bodyH * 0.42))) : bodyH >= 80 ? 38 : 0
+    const detailH = bodyH >= 110 ? Math.min(76, Math.max(48, Math.floor(bodyH * 0.36))) : bodyH >= 80 ? 38 : 0
     const gridH = detailH > 0 ? bodyH - detailH - gap : bodyH
     gridBox = { x: cx0, y: bodyTop, w: contentW, h: gridH }
     detailBox = detailH > 0 ? { x: cx0, y: bodyTop + gridH + gap, w: contentW, h: detailH } : null

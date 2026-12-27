@@ -14,10 +14,10 @@ import { load } from './zelda-load.mjs'
 let Z
 before(async () => { Z = await load() })
 
-/** Solid tiles a hand alone gets past (pots, rocks) or that are puzzles, solved by their own tests. */
-const PUZZLES = new Set([...'orbPC¤ωμνκ□◇'])
-/** Solid tiles that give way to something held. */
-const NEEDS = { '*': 'item:sword', R: 'item:bombBag', '%': 'item:bombBag', l: 'item:arc', B: 'luna' }
+/** Solid tiles a hand alone gets past (pots, rocks) or that are puzzles, solved by their own tests (`◇` is flat on Side A). */
+const PUZZLES = new Set([...'orbPC¤ωμνκ◇'])
+/** Solid tiles that give way to something held (`□` is solid on Side A until THE B-SIDE is earned). */
+const NEEDS = { '*': 'item:sword', R: 'item:bombBag', '%': 'item:bombBag', l: 'item:arc', B: 'luna', '□': 'item:cassette' }
 /** The bosses that cannot be felled with the blade alone (`zelda-gauntlet.test.mjs` fights them all). */
 const BOSS_TOOL = { mistral: 'item:hook' }
 const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]]
@@ -264,7 +264,7 @@ function round(W, world, opened) {
     if (!seen[m.id].includes(1)) out.push(`${m.id}: never walked into`)
   }
   for (const d of doors) if (!opened.has(d)) out.push(d.name)
-  return { at, free, bigKey, out }
+  return { at, free, bigKey, out, flags }
 }
 
 /** The best any order of keys into doors comes to: what stays out of reach (nothing, if some order opens all). */
@@ -298,13 +298,56 @@ function solve(W) {
 const OWED = []
 
 describe('the whole world can be opened', () => {
+  const replaceItem = (W, mapId, predicate) => {
+    const def = W.maps[mapId]
+    const [ch, mark] = Object.entries(def.marks).find(([, m]) => predicate(m))
+    return { ...W, maps: { ...W.maps, [mapId]: { ...def, marks: { ...def.marks, [ch]: { ...mark, ent: { ...mark.ent, item: 'bits5' } } } } } }
+  }
+  const removeMark = (W, mapId, predicate) => {
+    const def = W.maps[mapId]
+    const [ch] = Object.entries(def.marks).find(([, m]) => predicate(m))
+    const marks = { ...def.marks }
+    delete marks[ch]
+    const rows = def.rows.map(r => r.replaceAll(ch, '.'))
+    return { ...W, maps: { ...W.maps, [mapId]: { ...def, rows, marks } } }
+  }
+
   it('reaches every chest, key, locked door and gate in some order, with only what the world gives', () => {
     assert.deepEqual([...solve(Z.WORLD)].sort(), [...OWED].sort())
     // The walk can say no: without the hook's chest what lies past it stays shut.
-    const lab = Z.WORLD.maps.lab1
-    const [ch, mark] = Object.entries(lab.marks).find(([, m]) => m.ent.item === 'hook')
-    const without = { ...Z.WORLD, maps: { ...Z.WORLD.maps, lab1: { ...lab, marks: { ...lab.marks, [ch]: { ...mark, ent: { ...mark.ent, item: 'bits5' } } } } } }
+    const without = replaceItem(Z.WORLD, 'lab1', m => m.ent.item === 'hook')
     const shut = round(without, survey(without), new Set()).out
     assert.ok(shut.includes('deep2: never walked into'), shut.join('\n'))
+  })
+
+  it('keeps Side B cleanly gated: both Act 1/2 roads finish on Side A alone, and either cassette alone opens the whole world', () => {
+    // Shrine-first (only shrine.cassette exists) and Wildwood-first (only deep.cassette exists) each open everything.
+    const onlyShrine = removeMark(Z.WORLD, 'deep2', m => m.ent.item === 'cassette')
+    const onlyDeep = removeMark(Z.WORLD, 'shrine', m => m.ent.item === 'cassette')
+    assert.deepEqual(solve(onlyShrine), [], 'Shrine-first opens the whole world')
+    assert.deepEqual(solve(onlyDeep), [], 'Wildwood-first opens the whole world')
+    // Without any cassette, Side B pockets and Paperwood stay shut while both bosses and the Sun Prism remain reachable.
+    const noSideB = removeMark(onlyShrine, 'shrine', m => m.ent.item === 'cassette')
+    const world = survey(noSideB)
+    const tried = new Set()
+    let best = null
+    const walkAll = opened => {
+      const k = [...opened].map(d => d.name).sort().join()
+      if (tried.has(k)) return
+      tried.add(k)
+      const r = round(noSideB, world, opened)
+      if (!best || r.out.length < best.out.length) best = r
+      const big = r.at.filter(d => d.big && r.bigKey(d.ring))
+      if (big.length) return walkAll(new Set([...opened, ...big]))
+      const small = r.at.filter(d => !d.big && r.free(d.ring) > 0)
+      const all = small.filter(d => r.free(d.ring) >= small.filter(o => o.ring === d.ring).length)
+      if (all.length) return walkAll(new Set([...opened, ...all]))
+      for (const d of small) walkAll(new Set([...opened, d]))
+    }
+    walkAll(new Set())
+    assert.ok(best.flags.boss && best.flags.gateShut && best.flags['item:prism'], 'both roads + prism reachable on Side A alone')
+    assert.ok(best.out.includes('paperwood: never walked into'), 'Paperwood stays shut without Side B')
+    assert.ok(best.out.some(line => line.startsWith('shrine: bits50')), 'Shrine Side-B pocket stays shut without Side B')
+    assert.ok(best.out.some(line => line.startsWith('wildwood: bits50')), 'Wildwood Then-Bridge stays shut without Side B')
   })
 })

@@ -450,3 +450,82 @@ describe('calm sentries (the grazer pen)', () => {
     }
   })
 })
+
+describe('progression, gates and Echo floor safety', () => {
+  it('keeps every QUEST step within QUEST_ROOM, appends LANDS_HINT in both orders, and catches a missed B-Side', () => {
+    for (let i = 0; i <= Z.QUEST_STEPS; i++) {
+      assert.ok(Z.questHint(i).length <= Z.QUEST_ROOM, `step ${i} hint too long: ${Z.questHint(i)}`)
+    }
+    // Shrine-first: after Static King falls + B-Side taken, QUEST moves to Wildwood with LANDS_HINT and no dead-King line.
+    const shrineFirst = newGame()
+    Object.assign(shrineFirst.inv, { sword: true, bombBag: true, disc: true, bigKey: true })
+    shrineFirst.flags.boss = true
+    shrineFirst.flags['item:cassette'] = true
+    const afterKing = Z.objective(shrineFirst)
+    assert.ok(afterKing.includes('WILDWOOD'), afterKing)
+    assert.ok(!afterKing.includes('KING'), afterKing)
+    assert.ok(afterKing.endsWith(Z.LANDS_HINT), afterKing)
+    assert.ok(afterKing.length <= Z.QUEST_ROOM, afterKing)
+    // Wildwood-first: after Gate shuts + B-Side taken, QUEST moves to Shrine with LANDS_HINT.
+    const wwFirst = newGame()
+    Object.assign(wwFirst.inv, { sword: true, bombBag: true, hook: true, arc: true })
+    Object.assign(wwFirst.flags, { luna: true, mistral: true, gateShut: true, 'item:cassette': true })
+    const afterGate = Z.objective(wwFirst)
+    assert.ok(afterGate.includes('SHRINE'), afterGate)
+    assert.ok(afterGate.endsWith(Z.LANDS_HINT), afterGate)
+    // Missed-cassette fallback when a boss fell in-session but THE B-SIDE was left behind.
+    const missedKing = newGame()
+    Object.assign(missedKing.inv, { sword: true, bombBag: true })
+    missedKing.flags.boss = true
+    assert.ok(Z.objective(missedKing).includes('SHRINE FLOOR') && Z.objective(missedKing).length <= Z.QUEST_ROOM)
+    const missedGate = newGame()
+    Object.assign(missedGate.inv, { sword: true, bombBag: true })
+    missedGate.flags.gateShut = true
+    assert.ok(Z.objective(missedGate).includes('DEEP LAB') && Z.objective(missedGate).length <= Z.QUEST_ROOM)
+    const missedBoth = newGame()
+    Object.assign(missedBoth.inv, { sword: true, bombBag: true, prism: true })
+    Object.assign(missedBoth.flags, { boss: true, gateShut: true })
+    assert.ok(Z.objective(missedBoth).includes('THE B-SIDE STILL LIES') && Z.objective(missedBoth).length <= Z.QUEST_ROOM)
+  })
+
+  it('spawns clear of warden.grove at wildwood:gate-quarry without Side B while keeping the gate sealed', () => {
+    const s = Z.createGame(Z.WORLD, { seed: 2 })
+    s.mode = 'play'
+    s.dialog = null
+    Z.enterMap(Z.WORLD, s, 'wildwood', 'gate-quarry', [])
+    assert.equal(Z.circleBlocked(Z.WORLD, s.map, s.hero.x, s.hero.y, Z.HERO_R), false, 'spawn is unblocked')
+    const y0 = s.hero.y
+    for (let k = 0; k < 45; k++) Z.stepGame(Z.WORLD, s, 1 / 60, inp({ move: { x: 0, y: 1 } }))
+    assert.ok(s.hero.y > y0 + 1.5, 'hero walks freely south from gate-quarry')
+    // Still cannot slip past warden.grove into the Paperwood warp at (39, 0) without THE B-SIDE.
+    Z.enterMap(Z.WORLD, s, 'wildwood', 'gate-quarry', [])
+    for (let k = 0; k < 120; k++) Z.stepGame(Z.WORLD, s, 1 / 60, inp({ move: { x: 0.5, y: -1 } }))
+    assert.equal(s.map.id, 'wildwood')
+    assert.notEqual(s.mode, 'warp')
+  })
+
+  it('clears Dictaphone Echo when the Then-Bridge beneath it drops back into a pit', () => {
+    const s = Z.createGame(Z.WORLD, { seed: 2 })
+    s.mode = 'play'
+    s.dialog = null
+    s.inv.echo = true
+    s.inv.selected = 'echo'
+    s.flags['item:cassette'] = true
+    Z.enterMap(Z.WORLD, s, 'wildwood', 'bridge', [])
+    // Flip to Side B so Wildwood's old bridge pier (30,43)-(31,43) rises as floor.
+    assert.equal(Z.setViewRule(s, 'iso'), true, 'flips to Side B')
+    Z.stepGame(Z.WORLD, s, 1 / 60, inp())
+    assert.equal(s.map.tiles[43 * s.map.w + 30], ',', 'pier is walkable planks on Side B')
+    s.hero.x = 30.5
+    s.hero.y = 43.5
+    Z.stepGame(Z.WORLD, s, 1 / 60, inp({ bPress: true }))
+    assert.ok(s.echo, 'echo stands on Side-B pier')
+    // Step onto shore and flip back to Side A: the pier becomes pit 'O' and Echo must vanish.
+    s.hero.x = 33.5
+    s.hero.y = 43.5
+    assert.equal(Z.setViewRule(s, 'flat'), true, 'flips back to Side A')
+    Z.stepGame(Z.WORLD, s, 1 / 60, inp())
+    assert.equal(s.map.tiles[43 * s.map.w + 30], 'O', 'pier drops back to pit on Side A')
+    assert.equal(s.echo, null, 'echo does not float over dropped pit')
+  })
+})

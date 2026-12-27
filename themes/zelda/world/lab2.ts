@@ -173,12 +173,12 @@ const GEMINI = [
   '#t...ZZZZZZ...t#',
   '#....ZZZZZZ....#',
   '#..............#',
-  '#......m.......#',
+  '#..............#',
   '#...A......B...#',
   '#..............#',
   '#..............#',
   '#......0.......#',
-  '#............Xe#',
+  '#...........mXe#',
   '#t............t#',
   '#######..#######',
 ]
@@ -395,18 +395,28 @@ export const DEEP2: MapDef = {
     A: { ent: { t: 'enemy', kind: 'gemini', once: 'gemini' } },
     B: { ent: { t: 'enemy', kind: 'gemini', once: 'gemini' } },
     '0': { ent: { t: 'item', id: 'deep.container', item: 'heartContainer', appear: { flag: 'gemini' } } },
-    m: { ent: { t: 'item', id: 'deep.cassette', item: 'cassette', appear: { flags: ['gateShut'], not: ['item:cassette'] } } },
+    m: {
+      ent: {
+        t: 'item', id: 'deep.cassette', item: 'cassette',
+        appear: { flags: ['gateShut'], not: ['item:cassette'] },
+        lines: [
+          'YOU GOT THE B-SIDE!',
+          '(THE SEALED GATE SPAT IT OUT. WARM PLASTIC, ONE TAB BROKEN OFF.)',
+          'PRESS {VIEW} TO TURN THE TAPE OVER. SIDE A IS NOW. SIDE B IS THEN.',
+        ],
+      },
+    },
     p: { ent: { t: 'chest', id: 'deep2.sideb', item: 'bits50' } },
     d: { ent: { t: 'enemy', kind: 'drone' } },
     h: { ent: { t: 'enemy', kind: 'hound' } },
     z: { ent: { t: 'enemy', kind: 'glitch' } },
     s: NOTE(
       ['THE AIR HERE TASTES OF BATTERIES. THE WALLS BREATHE.', 'SOMEONE HAS SCRATCHED: WE ARE UNDER THE LAB. WE ARE ALSO SOMEWHERE ELSE.'],
-      ['SHIFT 44 TAPE LOG: THE WALLS ARE NOT BREATHING.', 'THEY ARE REWINDING. DO NOT LET THE TWINS FINISH A SENTENCE.'],
+      ['SHIFT 44 TAPE LOG: THE WALLS ARE NOT BREATHING.', 'THE ROOM HUMS IN ELEVEN-SECOND LOOPS. NOBODY BROUGHT A TAPE DECK DOWN HERE.'],
     ),
     r: NOTE(
       ['A SIGN, UPSIDE DOWN: GATE ANTECHAMBER. CHECK THE RELAY.'],
-      ['GATE ANTECHAMBER. SPONSOR FREQUENCY LOCKED.', 'TWO HEADS ON ONE REEL. IF ONE FALLS ALONE, THE OTHER DUBS IT BACK.'],
+      ['GATE ANTECHAMBER. SPONSOR FREQUENCY LOCKED.', 'TWO VOICES ON THE LINE. BOTH OF THEM POLITE. NEITHER OF THEM HUMAN.'],
     ),
   },
 }

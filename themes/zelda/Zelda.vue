@@ -1,7 +1,7 @@
 <template>
   <!-- `px16` on every root (and on the canvas, for the page's hint beside it): the HTML wears the 16-bit dress while the canvas HUD does.
     The canvas also says when the game is paused or someone is talking, so that hint can step aside. -->
-  <canvas ref="canvas" class="zelda-canvas" :class="{ px16: dress16, 'zelda-canvas--paused': paused, 'zelda-canvas--talking': talking, 'zelda-canvas--banner': bannered }" @contextmenu.prevent />
+  <canvas ref="canvas" class="zelda-canvas" :class="{ px16: dress16, 'zelda-canvas--paused': paused, 'zelda-canvas--talking': talking, 'zelda-canvas--panel': !!panel, 'zelda-canvas--banner': bannered, 'zelda-canvas--side-b': cassetteSide === 'iso' }" @contextmenu.prevent />
   <!-- Measures the notch and status-bar insets for the HUD (installed web app, landscape). -->
   <div ref="safeProbe" class="zelda-safe" aria-hidden="true" />
   <EscHold :class="{ px16: dress16 }" :data-dev="devOn || undefined" class="zelda-esc" :is-active="() => phase === 'play' && !panel && !atHome" :paused="paused" :show-paused="false" label="HOLD ESC FOR TOWN" @tap="escTap" @hold="toTown" />
@@ -284,7 +284,8 @@
  * Re-read on `storage` and when the tab comes back.
  */
 import EscHold from '../base/EscHold.vue'
-import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
+import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
+import { openDialog } from './engine/hero'
 import { jumpIcon } from './render/side'
 import { A_PAD, createAPad } from './aPad'
 import { fetchSession } from './account'
@@ -1906,14 +1907,16 @@ function openPanel(id: string, p: PanelId) {
   // The tape post on the square opens nothing: before unlocking Side B it hints at the static; after, it flips the tape.
   if (p === 'view') {
     if (!hasSideB(state)) {
-      state.dialog = {
-        lines: [
-          '(A TAPE STAND ON THE SQUARE. ONLY ONE SIDE TURNS.)',
-          '(SOMETHING DOWN EAST IS HOLDING THE REEL.)',
-        ],
-        line: 0, chars: 0, who: null, after: null, held: true,
-      }
-      state.mode = 'dialog'
+      const missed = !!(state.flags.boss || state.flags.gateShut)
+      openDialog(ctx(WORLD, state, []), missed
+        ? [
+            '(THE REEL IS LOOSE, YET THE B-SIDE IS STILL MISSING.)',
+            '(CHECK WHERE THE KING FELL OR THE GATE SHUT.)',
+          ]
+        : [
+            '(A TAPE STAND ON THE SQUARE. ONLY ONE SIDE TURNS.)',
+            '(THE STATIC EAST OR WEST STILL HOLDS THE REEL.)',
+          ], null)
       audio?.sfx('select')
       return
     }
@@ -2730,9 +2733,10 @@ onBeforeUnmount(() => {
 }
 
 /* Paused before the first step: the page's hint (portal/Landing.vue, after the canvas) would lie on the pause screen's key line.
-   Words before the first step (a reload in a room that speaks): it would lie on a keyboard's dialog box. */
+   Words or a modal panel before the first step: it would lie on the dialog box or panel chrome. */
 .zelda-canvas--paused ~ .portal-hint,
-.zelda-canvas--talking ~ .portal-hint {
+.zelda-canvas--talking ~ .portal-hint,
+.zelda-canvas--panel ~ .portal-hint {
   visibility: hidden;
 }
 
@@ -3056,6 +3060,7 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   justify-content: center;
   gap: 14px;
+  width: 100%;
   max-width: 820px;
   margin: 0 auto;
   pointer-events: auto;
@@ -3100,8 +3105,7 @@ onBeforeUnmount(() => {
 /* Two wide buttons across a 375 px phone. */
 @media (max-width: 440px) {
   .zelda-deck-paused { gap: 6px; }
-  .zelda-pad-wide { min-width: 0; flex: 1 1 40%; font-size: 13px; }
-  .zelda-pad-wide { min-width: 0; padding: 0 12px; }
+  .zelda-pad-wide { min-width: 0; flex: 1 1 40%; padding: 0 10px; font-size: 13px; }
 }
 
 /*

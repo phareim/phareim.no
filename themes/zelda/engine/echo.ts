@@ -3,7 +3,8 @@
  * the hero stands, facing the way they faced.
  *
  * - One at a time: B again moves it. It is gone when the hero leaves the room, dies or warps, when something solid
- *   takes its tile, and out in the open once the hero is off a screen away. Never saved (`GameState.echo`).
+ *   takes its tile or the floor under it gives way (a dropped tape or flooded basin), and out in the open once the hero
+ *   is off a screen away. Never saved (`GameState.echo`).
  * - It weighs what the hero weighs, on a weighed plate or a scale pan (`puzzles/` `weightOn`: 1), and it holds a
  *   plain plate `_` down as a resting block does (`objects.ts`).
  * - When the hero cuts, it cuts: every blow of the blade (`bladeHits` calls `echoBlade` beside the hero's own) from
@@ -74,8 +75,11 @@ export function stepEcho(c: Ctx, dt: number) {
   if (e.cut) e.cut.t += dt
   const h = s.hero
   if (c.info.def.kind !== 'dungeon' && (Math.abs(e.x - h.x) > FAR.x || Math.abs(e.y - h.y) > FAR.y)) { s.echo = null; return }
-  // A chest that appeared there, a shutter, a block.
-  if (solidTile(c.w, s.map, Math.floor(e.x), Math.floor(e.y))) s.echo = null
+  // A chest that appeared there, a shutter, a block, or floor that gave way (a dropped tape or flooded basin).
+  const tx = Math.floor(e.x)
+  const ty = Math.floor(e.y)
+  const under = tileAt(s.map, tx, ty)
+  if (solidTile(c.w, s.map, tx, ty) || TILE_INFO[under].pit || under === '~' || under === 'ω') s.echo = null
 }
 
 /** Does tile (tx, ty) hold the echo (nothing is pushed onto it)? */

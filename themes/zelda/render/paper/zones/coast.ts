@@ -205,6 +205,15 @@ const ghostReelRing: Draw = (p) => {
   })
 }
 
+/** Silent Side-B phosphor spirit lantern hovering near hidden woods groves (replaces literal arrow decals). */
+const ghostLantern: Draw = (p) => {
+  p.dot(5, 1, '#5cf8e0', 2, 2)
+  p.poly([3, 3, 9, 3, 10, 11, 2, 11], (x, y) => ((x + y) % 2 ? '#243a78' : '#5cf8e0'), { lit: '#ffffff', shade: '#101438' })
+  p.dot(4, 5, '#ffd23f', 4, 4); p.dot(5, 6, '#ffffff', 2, 2)
+  p.dot(3, 11, '#ff6cc8', 6, 1)
+  p.dot(5, 12, '#5cf8e0', 2, 3)
+}
+
 /** Build the Wildwood's Side-B phosphor ghost Troll Bridge spanning the ravine (non-solid visual echo). */
 function dressWildwood(ctx: ZoneBuildContext): void {
   const w = 80
@@ -361,11 +370,13 @@ function dress(ctx: ZoneBuildContext): void {
   buildHouseTop(ctx, glow)
   const boards = SIGNS.map(({ icon, color }, i) => [false, true].map(on => float(cut(22, 26, profileSign(icon, color, on)), signX(i), TERRACE.y, SIGN_Z)))
   const headLamp = cut(12, 26, stairLantern)
-  // (Each stands in the gap between two signs, so it hides neither.)
-  const headLamps = [-1, 1].map(side => ({ side, o: float(headLamp, STAIR_MID + side * front.gap, TERRACE.y, STAIRS.z0 - 0.12) }))
-  for (const x of [STAIR_MID - 2, STAIR_MID + 2]) {
-    glow(x, STAIRS.z0 + 0.1, TERRACE.y + 0.8, '#ffd23f', 2.6, 0.5)
-  }
+  // (Each stands in the gap between two signs, so it hides neither; its golden glow moves with it.)
+  const headLamps = [-1, 1].map(side => {
+    const x = STAIR_MID + side * front.gap
+    const light = { x, y: STAIRS.z0 + 0.1, z: TERRACE.y + 0.8, r: 2.6, color: '#ffd23f', a: 0.5, pulseAmp: 0.08, pulseHz: 0.7, phase: x, sideBBoost: 1.3 }
+    ctx.addLight(light)
+    return { side, o: float(headLamp, x, TERRACE.y, STAIRS.z0 - 0.12), light }
+  })
   roof(74, 3, cut(32, 26, cassette), 74.5)
   const hut = roof(46, 26, cut(12, 18, prism), 47)
   if (hut) glow(47, hut.z + 0.4, hut.y + 0.6, '#ffba48', 3, 0.5)
@@ -396,6 +407,9 @@ function dress(ctx: ZoneBuildContext): void {
   // Phosphor tape-reel ring floating at the north rim of Mirror Lake
   floatB(cut(24, 16, ghostReelRing), 93.0, SEA, 32.0, 2)
   ctx.addLight({ x: 93.0, y: 32.0, z: 0.6, r: 3.2, color: '#5cf8e0', a: 0.03, sideBBoost: 16 })
+  // Silent Side-B phosphor spirit lantern hovering beside the hidden Whisper Woods grove (`ow.woods.sideb`)
+  floatB(cut(12, 16, ghostLantern), 52.6, ctx.groundY(52.6, 4.1) + 0.35, 4.1, 3)
+  ctx.addLight({ x: 52.6, y: 4.1, z: 0.85, r: 3.4, color: '#5cf8e0', a: 0.025, sideBBoost: 18 })
 
   // ---- Print it ----
   const H = sy + shelf
@@ -453,7 +467,11 @@ function dress(ctx: ZoneBuildContext): void {
       o.mesh!.visible = (front.at === i) === !!on
       o.mesh!.position.set(signX(i), o.at.y + (on ? px(1) : 0), o.at.z)
     }))
-    for (const { side, o } of headLamps) o.mesh!.position.x = STAIR_MID + side * front.gap
+    for (const { side, o, light } of headLamps) {
+      const x = STAIR_MID + side * front.gap
+      o.mesh!.position.x = x
+      light.x = x
+    }
     signs.forEach((o, i) => { o.mesh!.visible = i === (t % 1.6 < 0.8 ? 0 : 1) })
     signs2.forEach((o, i) => { o.mesh!.visible = i === (t % 1.6 < 0.8 ? 0 : 1) })
     puffs.forEach((o, i) => {

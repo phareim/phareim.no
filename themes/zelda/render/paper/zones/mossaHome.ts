@@ -96,11 +96,23 @@ export function furnishMossa(ctx: ZoneBuildContext): void {
   }, { glow: 0.35 })
 
   // ---- Side B ("then" — forty years ago, the clockmaker's cottage) ----
-  // Unbroken steel breastplate resting on the stove before Mossa forged it into a waffle iron.
+  // The clockmaker's brass kettle steaming on the stove beside an unfinished pocket-watch bezel
+  // (forty years before Mossa ever forged Overdub's breastplate into a waffle iron).
   card('sideB', 24, 18, 7.45, 1.16, 1.32, p => {
-    p.poly([4, 2, 8, 0, 12, 3, 16, 0, 20, 2, 22, 8, 19, 16, 12, 18, 5, 16, 2, 8], (x, y) => (dither(x, y, 0.25 + y / 28) ? '#324a78' : '#6ff6ff'), { lit: '#ffffff', shade: '#1c2450' })
-    p.line(12, 3, 12, 16, '#ffffff', 1)
-    p.poly([7, 6, 12, 4, 17, 6, 15, 10, 12, 12, 9, 10], '#ffd23f', { lit: '#fff8d0', shade: '#9c641c' })
+    // Rising phosphor steam curl above the kettle spout
+    p.dot(3, 1, '#5cf8e0', 1, 1); p.dot(4, 2, '#a8fbff', 1, 2); p.dot(3, 4, '#5cf8e0', 1, 2)
+    // Spout + curved brass kettle body + arched wooden grip handle
+    p.line(3, 8, 6, 12, '#ffd23f', 2)
+    p.poly([6, 6, 14, 6, 16, 11, 15, 16, 5, 16, 4, 11], (x, y) => (dither(x, y, 0.28 + y / 26) ? '#9c641c' : '#ffd23f'), { lit: '#fff8d0', shade: '#4e2c14' })
+    p.poly([7, 5, 13, 5, 12, 3, 8, 3], '#5cf8e0', { lit: '#ffffff', shade: '#243a78' })
+    p.dot(9, 2, '#ffd23f', 2, 1)
+    p.line(7, 5, 13, 5, '#120b20', 1)
+    p.line(15, 8, 17, 10, '#6a4432', 1); p.line(17, 10, 15, 13, '#6a4432', 1)
+    // Unfinished brass pocket-watch frame resting on the stove corner beside the kettle
+    p.disc(20.5, 13.5, 2.8, 2.8, '#ffd23f', { lit: '#fff8d0', shade: '#7a4818' })
+    p.disc(20.5, 13.5, 1.6, 1.6, '#141236', { lit: '#5cf8e0' })
+    p.dot(20, 10, '#fff8d0', 1, 1)
+    p.dot(20, 13, '#ff6cc8', 1, 1)
   }, { glow: 0.72 })
 
   // Clockmaker's wall clocks ticking in phosphor along the back wall.
