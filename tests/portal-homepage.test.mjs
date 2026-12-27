@@ -29,7 +29,7 @@ before(async () => {
 })
 
 describe('editable homepage (homepage.html)', () => {
-  it('parses intro, social profiles, and stairs down to the Neon Coast cleanly', () => {
+  it('parses intro and social profiles cleanly', () => {
     const raw = readFileSync(resolve(root, 'homepage.html'), 'utf8')
     const parsed = parseHomepageHtml(raw)
 
@@ -46,9 +46,6 @@ describe('editable homepage (homepage.html)', () => {
       assert.ok(spot.detailsHtml.length > 10, `${spot.id} has profile details`)
       assert.match(spot.accent, /^#[0-9a-f]{3,8}$/i, `${spot.id} has a hex accent`)
     }
-
-    assert.ok(parsed.stairs.title.length > 0)
-    assert.ok(parsed.stairs.subtitle.length > 0)
   })
 
   it('sanitizes non-http hrefs and falls back unknown icons to globe', () => {
@@ -59,14 +56,11 @@ describe('editable homepage (homepage.html)', () => {
           <p>Details</p>
         </article>
       </section>
-      <aside data-stairs><strong data-stairs-title>Down</strong><span data-stairs-sub>Outside</span></aside>
     `)
     assert.equal(parsed.spots.length, 1)
     assert.equal(parsed.spots[0].icon, 'globe')
     assert.equal(parsed.spots[0].href, '')
     assert.equal(parsed.spots[0].accent, '#e08a4c')
-    assert.equal(parsed.stairs.title, 'Down')
-    assert.equal(parsed.stairs.subtitle, 'Outside')
   })
 
   it('has a flight of stairs that goes step by step from the terrace, through the house, to the plaza', () => {

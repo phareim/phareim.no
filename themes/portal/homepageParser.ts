@@ -23,15 +23,9 @@ export interface HomeSpot {
   detailsHtml: string
 }
 
-export interface HomeStairs {
-  title: string
-  subtitle: string
-}
-
 export interface ParsedHomepage {
   introHtml: string
   spots: HomeSpot[]
-  stairs: HomeStairs
 }
 
 const KNOWN_ICONS = new Set<HomeIconKind>([
@@ -70,10 +64,6 @@ function stripComments(html: string): string {
   return html.replace(/<!--[\s\S]*?-->/g, '')
 }
 
-function stripTags(html: string): string {
-  return decodeAttr(html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim())
-}
-
 function safeHref(href: string): string {
   const trimmed = href.trim()
   return /^https?:\/\//i.test(trimmed) ? trimmed : ''
@@ -103,13 +93,5 @@ export function parseHomepageHtml(raw: string): ParsedHomepage {
     spots.push({ id, icon, label, href, accent, cta, detailsHtml })
   }
 
-  const stairsBlock = src.match(/<aside\b[^>]*\bdata-stairs\b[^>]*>([\s\S]*?)<\/aside>/i)?.[1] ?? ''
-  const titleMatch = stairsBlock.match(/<[^>]*\bdata-stairs-title\b[^>]*>([\s\S]*?)<\/[^>]+>/i)
-  const subMatch = stairsBlock.match(/<[^>]*\bdata-stairs-sub\b[^>]*>([\s\S]*?)<\/[^>]+>/i)
-  const stairs: HomeStairs = {
-    title: titleMatch ? stripTags(titleMatch[1] ?? '') : 'Welcome to my weird corner of the internet',
-    subtitle: subMatch ? stripTags(subMatch[1] ?? '') : 'Down the stairs, through my house',
-  }
-
-  return { introHtml, spots, stairs }
+  return { introHtml, spots }
 }

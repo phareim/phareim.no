@@ -30,11 +30,6 @@
       ><span>{{ s.label }}</span></a>
     </nav>
 
-    <button ref="down" type="button" class="site-down" :title="page.stairs.subtitle" @click="emit('down')">
-      <span>{{ page.stairs.title }}</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v17M5 13.5l7 7 7-7" /></svg>
-    </button>
-
     <!-- Subtle navigation whisper on the terrace: fades in gently once the world is up, gone on the first step. -->
     <p
       ref="nudge"
@@ -58,13 +53,13 @@
 
 <script setup lang="ts">
 /**
- * The front page's words: Petter's name and lines, a link for each profile, and the arrow down to the Neon Coast. What
+ * The front page's words: Petter's name and lines, and a link for each profile. What
  * is under them is the world itself (`zelda/Zelda.vue`): the terrace on Petter's house, its signs and the hero. The
  * text is `homepage.html`, read by `homepageParser.ts`. `place` is called with every picture of the world: the links go
  * where their signs are, and as the hero walks down the stairs the words roll off the top of the screen with the sky.
  */
 import type { ParsedHomepage } from './homepageParser'
-import { SIGN_Z, STAIRS, STAIR_MID, TERRACE, signX } from '~/themes/zelda/world/stairs'
+import { SIGN_Z, TERRACE, signX } from '~/themes/zelda/world/stairs'
 
 const props = defineProps<{
   page: ParsedHomepage
@@ -75,7 +70,6 @@ const props = defineProps<{
   /** The visitor has already walked the hero: the subtle hint stays hidden. */
   moved?: boolean
 }>()
-const emit = defineEmits<{ down: [] }>()
 
 const { isTouch } = useInputMode()
 const coarse = ref(false)
@@ -87,7 +81,6 @@ onMounted(() => {
 const root = ref<HTMLElement | null>(null)
 const copy = ref<HTMLElement | null>(null)
 const links = ref<HTMLElement | null>(null)
-const down = ref<HTMLElement | null>(null)
 const nudge = ref<HTMLElement | null>(null)
 const placed = ref(false)
 const spot = computed(() => props.page.spots[props.at] ?? null)
@@ -97,26 +90,17 @@ const SIGN_H = 2.25
 const LABEL = 25
 
 function place(k: number, at: ((x: number, y: number, up: number) => { x: number; y: number }) | null) {
-  if (!root.value || !copy.value || !links.value || !down.value) return
+  if (!root.value || !copy.value || !links.value) return
   root.value.style.visibility = k > 0 ? '' : 'hidden'
   if (k <= 0) return
   copy.value.style.transform = `translate3d(0, ${((k - 1) * 105).toFixed(2)}%, 0)`
   const seen = String(Math.max(0, Math.min(1, k * 2.5 - 1.5)))
   if (placed.value || k < 1) {
-    links.value.style.opacity = down.value.style.opacity = seen
+    links.value.style.opacity = seen
     if (nudge.value && k < 1) nudge.value.style.opacity = seen
   }
   if (!at) return
   placed.value = true
-  // (The arrow hangs on the roof over the doorway the stairs come out of.)
-  const door = at(STAIR_MID, STAIRS.z1, 1.9)
-  down.value.style.top = `${door.y.toFixed(1)}px`
-  down.value.style.left = `${door.x.toFixed(1)}px`
-  // Keep the subtle navigation hint clear of the down arrow on short viewports.
-  if (nudge.value) {
-    const tight = window.innerHeight - door.y < 52
-    nudge.value.classList.toggle('site-nudge--side', tight)
-  }
   Array.from(links.value.children).forEach((el, i) => {
     const foot = at(signX(i), SIGN_Z, TERRACE.y)
     const top = at(signX(i), SIGN_Z, TERRACE.y + SIGN_H)
@@ -327,53 +311,6 @@ defineExpose({ place })
   background: var(--ink);
 }
 
-/* ---- Down to the coast ---- */
-.site-down {
-  position: absolute;
-  bottom: calc(var(--app-safe-bottom, 0px) + clamp(12px, 2.6vh, 24px));
-  left: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  box-sizing: content-box;
-  width: 7.6em;
-  padding: 8px 14px 6px;
-  text-align: center;
-  text-wrap: balance;
-  color: var(--ink);
-  font: inherit;
-  font-size: 16px;
-  font-weight: 500;
-  line-height: 20px;
-  letter-spacing: -0.01em;
-  background: rgba(24, 14, 52, 0.82);
-  border: 0;
-  border-radius: 6px;
-  transform: translateX(-50%);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.site--placed .site-down {
-  bottom: auto;
-  transform: translate(-50%, -100%);
-}
-
-.site-down svg {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  fill: none;
-  stroke: #ffd23f;
-  stroke-width: 2.4;
-  stroke-linecap: square;
-}
-
-.site-down:hover { background: #180e34; }
-.site-down:hover svg { transform: translateY(3px); }
-.site-down svg { transition: transform 0.15s ease; }
-
 /* ---- Subtle navigation hint on the terrace ---- */
 .site-nudge {
   position: absolute;
@@ -396,11 +333,6 @@ defineExpose({ place })
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.45s ease;
-}
-
-.site-nudge.site-nudge--side {
-  left: calc(var(--app-safe-left, 0px) + 16px);
-  transform: none;
 }
 
 .site--placed .site-nudge:not(.site-nudge--gone) {
@@ -481,8 +413,6 @@ defineExpose({ place })
   .site-link span { padding: 1px 2px 2px; }
   .site-links { gap: 9px; }
   .site .hp-meta { font-size: 12px; max-width: 14em; text-align: right; line-height: 17px; }
-  .site-down { font-size: 14px; line-height: 16px; padding: 6px 8px 3px; }
-  .site-down svg { width: 18px; height: 18px; }
 }
 
 @media (min-width: 621px) and (min-height: 880px) {
@@ -504,21 +434,13 @@ defineExpose({ place })
   .site-cta { top: 0; }
   .site-link { font-size: 12px; }
   .site .hp-lead { max-width: none; margin-top: 4px; font-size: 14.5px; line-height: 20px; }
-  .site-down { flex-direction: row; gap: 8px; width: 13.5em; padding: 5px 12px; font-size: 14px; line-height: 17px; }
-  .site-down svg { width: 22px; height: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .site-spot-in,
   .site-nudge-dot { animation: none; }
-  .site-nudge.site-nudge--side {
-  left: calc(var(--app-safe-left, 0px) + 16px);
-  transform: none;
-}
-
-.site--placed .site-nudge:not(.site-nudge--gone) { animation-duration: 0s; animation-delay: 0s; }
+  .site--placed .site-nudge:not(.site-nudge--gone) { animation-duration: 0s; animation-delay: 0s; }
   .site-sky,
-  .site-down svg,
   .site-nudge { transition: none; }
 }
 </style>

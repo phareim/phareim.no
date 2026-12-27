@@ -12,7 +12,7 @@
       @sign="i => sign = i"
       @open="openSign"
     />
-    <HomePage ref="site" :page="page" :active="atHome" :at="sign" :moved="moved" @down="walk('coast')" />
+    <HomePage ref="site" :page="page" :active="atHome" :at="sign" :moved="moved" />
 
     <template v-if="!atHome">
       <p class="portal-hint" :class="{ 'portal-hint--gone': moved || phase !== 'play' }" aria-hidden="true">
