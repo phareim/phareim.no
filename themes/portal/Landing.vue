@@ -15,17 +15,6 @@
     <HomePage ref="site" :page="page" :active="atHome" :at="sign" @down="walk('coast')" />
 
     <template v-if="!atHome">
-      <button
-        v-if="phase === 'play'"
-        type="button"
-        class="portal-home-up"
-        :class="{ 'portal-home-up--touch': isTouch }"
-        data-game-keys
-        aria-label="Up the stairs to the front page"
-        @click="walk('home')"
-      >
-        <span aria-hidden="true">&#8593;</span> HOME
-      </button>
       <p class="portal-hint" :class="{ 'portal-hint--gone': moved || phase !== 'play' }" aria-hidden="true">
         {{ hint('ARROWS TO WALK · SPACE TO TALK', 'DRAG TO WALK · TAP TO TALK') }}
       </p>
@@ -89,7 +78,7 @@ const Zelda = defineAsyncComponent(() => import('~/themes/zelda/Zelda.vue'))
 
 const route = useRoute()
 const router = useRouter()
-const { hint, isTouch } = useInputMode()
+const { hint } = useInputMode()
 
 // The front page (`homepage.html`), and its profiles' signs for the world to put up.
 const page = parseHomepageHtml(homepageRaw)
@@ -230,58 +219,6 @@ const contacts = urlExits.filter(e => e.look === 'terminal')
   width: 100%;
   height: var(--app-height, 100dvh);
   overflow: hidden;
-}
-
-/* Craft-paper chip to walk back up the exterior stairs to the traditional homepage. */
-.portal-home-up {
-  position: absolute;
-  left: max(12px, var(--app-safe-left, 0px));
-  bottom: calc(14px + var(--app-safe-bottom, 0px));
-  z-index: 4;
-  padding: 7px 11px 6px;
-  font: 400 13px/16px var(--font-pixel);
-  -webkit-font-smoothing: none;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: #26182c;
-  background: linear-gradient(180deg, #e08a4c 0 3px, #c8b28e 3px 4px, #f6efe2 4px 100%);
-  border: 0;
-  cursor: pointer;
-  box-shadow:
-    0 -2px 0 0 #26182c,
-    0 2px 0 0 #26182c,
-    -2px 0 0 0 #26182c,
-    2px 0 0 0 #26182c,
-    0 4px 0 0 #d8c3a2,
-    0 6px 0 0 #26182c,
-    0 8px 14px rgba(11, 6, 22, 0.35);
-  transition: transform 0.12s ease, opacity 0.2s ease;
-}
-
-.portal-home-up:hover,
-.portal-home-up:focus-visible {
-  transform: translateY(-1px);
-  outline: none;
-}
-
-/* Hide while paused, in dialog, or when a panel is open over the world. */
-.portal-landing .zelda-canvas--paused ~ .portal-home-up,
-.portal-landing .zelda-canvas--talking ~ .portal-home-up {
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* On touch, sit cleanly at top-left below any status/hearts row so the top of the house stairs stays completely clear. */
-.portal-home-up.portal-home-up--touch {
-  top: calc(var(--app-safe-top, 0px) + 56px);
-  left: max(12px, var(--app-safe-left, 0px));
-  bottom: auto;
-  transform: none;
-}
-
-.portal-home-up.portal-home-up--touch:hover,
-.portal-home-up.portal-home-up--touch:focus-visible {
-  transform: translateY(-1px);
 }
 
 .portal-landing .portal-hint,
