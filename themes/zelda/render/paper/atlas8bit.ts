@@ -42,6 +42,7 @@ import {
 import { paintDrop } from '../drop'
 import * as props from '../props'
 import { CAVE } from '../looks/cave'
+import { houseStairY } from '../../world/stairs'
 
 const T = TILE
 
@@ -1714,6 +1715,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       watchInk(groundStaticCanvas)
     },
     getGroundElevation(tileX: number, tileY: number): number {
+      const stairY = houseStairY(m.id, tileX, tileY)
+      if (stairY !== null) return stairY
       const col = Math.max(0, Math.min(cols - 1, Math.floor(tileX)))
       const row = Math.max(0, Math.min(rows - 1, Math.floor(tileY)))
       const idx = row * cols + col

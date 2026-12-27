@@ -5,11 +5,18 @@
 die-cut paper look) where Neon Shrine's hero can walk around across social
 profile icons (LinkedIn, X, GitHub, Bluesky, Facebook, phareim.md). Walking
 onto an icon shows Petter's profile details and direct link in the upper
-paper sheet. Stairs at the bottom go down the outside of Petter's house into
-the **Neon Coast** (`/?coast=1`, or straight into the coast when returning
-from a game via `portal.return`), where matching exterior stairs stand along
-the east wall of Petter's house (`col 23, row 7`) alongside an `↑ HOME`
-paper chip to walk back up.
+paper sheet. On touch devices a shared Craft-Paper D-pad (`PaperDpad.vue`)
+sits bottom-left across both the homepage and the Neon Coast so movement
+carries uninterrupted across the stairs.
+
+A long 7-tile exterior wooden staircase (`themes/zelda/world/stairs.ts`,
+`overworld` col 23, rows 1–7, rendered as a rising 3D staircase in
+`zones/coast.ts` and stepped treads in `tiles.ts`) runs directly down the
+outside east side of Petter's house. The Neon Coast mounts quietly in standby
+behind the homepage so stepping down the stairs slides the homepage up with
+zero loading screen straight onto the top of the stairs (`x: 23.5, y: 1.72`);
+climbing back to the top (`y <= 1.42`) or tapping `↑ HOME` returns to `/`.
+Returning from a game via `portal.return` still lands directly in the Neon Coast.
 
 The Neon Coast below is a small neon town you walk around in, and the west end
 of Neon Shrine's world. Petter's name is painted on the roof of his house.

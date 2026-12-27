@@ -1,32 +1,35 @@
 <template>
   <main class="portal-landing">
-    <HomePage
-      v-if="!inCoast"
-      @enter-coast="enterCoast"
-      @preload="preloadCoast"
+    <!-- Live Neon Coast mounted directly behind the homepage (standby until you step down the stairs: zero loading screen). -->
+    <Zelda
+      v-if="coastMounted"
+      :standby="!inCoast"
+      :start-at-stairs="arrivedFromHome"
+      :auto-step-down="autoStepDown"
+      :dpad="dpadVec"
+      @ready="onCoastReady"
+      @dpad-visible="v => zeldaDpadVisible = v"
+      @moved="moved = true"
+      @phase="p => phase = p"
+      @result="onResult"
+      @ascend="goUpToHome"
     />
 
-    <template v-else>
-      <Zelda
-        :start-at-stairs="arrivedFromHome"
-        @moved="moved = true"
-        @phase="p => phase = p"
-        @result="onResult"
-        @ascend="goUpToHome"
-      />
+    <template v-if="inCoast">
       <button
         v-if="phase === 'play'"
         type="button"
         class="portal-home-up"
-        :class="{ 'portal-home-up--touch': isTouch }"
+        :class="{ 'portal-home-up--touch': showTouchDpad }"
+        data-game-keys
         aria-label="Back up the stairs to homepage"
         title="Back up to homepage"
         @click="goUpToHome"
       >
         <span aria-hidden="true">&#8593;</span> HOME
       </button>
-      <p class="portal-hint" :class="{ 'portal-hint--gone': moved || phase !== 'play', 'portal-hint--touch': isTouch }" aria-hidden="true">
-        {{ hint('ARROWS TO WALK · SPACE TO TALK', 'DRAG TO WALK · TAP TO TALK') }}
+      <p class="portal-hint" :class="{ 'portal-hint--gone': moved || phase !== 'play', 'portal-hint--touch': showTouchDpad }" aria-hidden="true">
+        {{ hint('ARROWS TO WALK · SPACE TO TALK', 'D-PAD TO WALK · TAP TO TALK') }}
       </p>
 
       <!-- The ending: over the world, where the prism was taken. -->
@@ -41,6 +44,21 @@
         </div>
       </div>
     </template>
+
+    <!-- Editable traditional homepage sitting directly at the top of the long exterior house stairs. -->
+    <HomePage
+      :active="!inCoast"
+      :dpad="dpadVec"
+      :returned-tick="returnedUpTick"
+      @enter-coast="enterCoast"
+      @preload="mountCoastSoon"
+    />
+
+    <!-- Real mobile D-pad shared across homepage & Neon Coast so your thumb stays uninterrupted down the stairs. -->
+    <PaperDpad
+      v-if="showTouchDpad && (!inCoast || zeldaDpadVisible)"
+      @move="v => dpadVec = v"
+    />
 
     <!-- The town as plain HTML, for search engines and screen readers. Hidden
       until a keyboard user tabs into it; then it shows as a panel. -->
@@ -75,6 +93,7 @@
 import { profile } from '~/themes/content'
 import { liveThemes } from '~/themes'
 import HomePage from './HomePage.vue'
+import PaperDpad from './PaperDpad.vue'
 import { worldExits } from '~/themes/zelda/world/core'
 import { NEWS_BASE, WRITING_URL } from '~/themes/zelda/newsLinks'
 import { formatPlayTime } from '~/themes/zelda/progress'
@@ -90,7 +109,18 @@ const { hint, isTouch } = useInputMode()
 
 const returnedFromGame = ref(false)
 const arrivedFromHome = ref(false)
+const autoStepDown = ref(false)
 const enteredCoast = ref(false)
+const coastMounted = ref(false)
+const coastReady = ref(false)
+const pendingEnter = ref(false)
+const returnedUpTick = ref(0)
+const dpadVec = ref({ x: 0, y: 0 })
+const zeldaDpadVisible = ref(true)
+const coarseTouch = ref(false)
+
+const showTouchDpad = computed(() => isTouch.value || coarseTouch.value)
+
 const inCoast = computed(() =>
   route.query.coast === '1' ||
   route.query.theme === 'zelda' ||
@@ -107,11 +137,15 @@ function onResult(r: { elapsed: number; best: number | null }) {
   result.value = r
 }
 
-function preloadCoast() {
-  void loadZelda().catch(() => {})
+function mountCoastSoon() {
+  if (coastMounted.value) return
+  void loadZelda().then(() => {
+    coastMounted.value = true
+  }).catch(() => {})
 }
 
-function enterCoast() {
+function revealCoast() {
+  pendingEnter.value = false
   arrivedFromHome.value = true
   enteredCoast.value = true
   moved.value = false
@@ -121,11 +155,31 @@ function enterCoast() {
   }
 }
 
+function onCoastReady() {
+  coastReady.value = true
+  if (pendingEnter.value) revealCoast()
+}
+
+function enterCoast(opts?: { autoStep?: boolean }) {
+  autoStepDown.value = !!opts?.autoStep
+  if (!coastMounted.value) {
+    coastMounted.value = true
+  }
+  if (coastReady.value) {
+    revealCoast()
+  } else {
+    pendingEnter.value = true
+  }
+}
+
 function goUpToHome() {
+  pendingEnter.value = false
   returnedFromGame.value = false
   arrivedFromHome.value = false
+  autoStepDown.value = false
   enteredCoast.value = false
   navigationLocked.value = false
+  returnedUpTick.value++
   try { sessionStorage.removeItem('portal.return') } catch { /* ignore */ }
   const back = import.meta.client ? (window.history.state as { back?: unknown } | null)?.back : null
   if (back === '/') router.back()
@@ -134,13 +188,16 @@ function goUpToHome() {
 
 // Browser Back button from `/?coast=1` returns cleanly to the traditional homepage `/`
 watch(() => route.query.coast, (val, oldVal) => {
+  if (val === '1' && !coastMounted.value) coastMounted.value = true
   if (oldVal === '1' && val !== '1') {
     enteredCoast.value = false
     returnedFromGame.value = false
+    returnedUpTick.value++
   }
 })
 
 watch(inCoast, (coast) => {
+  if (coast && !coastMounted.value) coastMounted.value = true
   if (!coast) {
     navigationLocked.value = false
     arrivedFromHome.value = false
@@ -149,16 +206,35 @@ watch(inCoast, (coast) => {
   }
 })
 
-// Back from a game or a page: the visitor has walked in the Neon Coast before, so return there.
+function onFirstTouch(e: PointerEvent) {
+  if (e.pointerType === 'touch') coarseTouch.value = true
+}
+
+// Back from a game or a page: return straight into the Neon Coast. Otherwise warm up Neon Coast behind the homepage.
 onMounted(() => {
+  try {
+    coarseTouch.value = window.matchMedia('(hover: none) and (pointer: coarse)').matches
+  } catch { /* keep false */ }
+  window.addEventListener('pointerdown', onFirstTouch, { passive: true })
   try {
     if (sessionStorage.getItem('portal.return')) {
       returnedFromGame.value = true
       moved.value = true
+      coastMounted.value = true
     }
   } catch { /* keep default homepage */ }
+  if (inCoast.value) {
+    coastMounted.value = true
+  } else {
+    // Mount Neon Coast quietly behind the homepage right after initial paint so walking down the stairs has 0ms wait.
+    window.setTimeout(mountCoastSoon, 120)
+  }
   void loadTree()
   countVisit()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pointerdown', onFirstTouch)
 })
 
 // The tree on the beach: today's deploys and visitors (server/api/tree.get.ts). Until they arrive it has its plain look.
@@ -280,17 +356,17 @@ const contacts = urlExits.filter(e => e.look === 'terminal')
   pointer-events: none;
 }
 
-/* On touch, keep clear of the left floating stick and top-left/top-right HUD. */
+/* On touch, sit cleanly at top-left below any status/hearts row so the top of the house stairs stays completely clear. */
 .portal-home-up.portal-home-up--touch {
-  top: calc(var(--app-safe-top, 0px) + 10px);
-  left: 50%;
+  top: calc(var(--app-safe-top, 0px) + 56px);
+  left: max(12px, var(--app-safe-left, 0px));
   bottom: auto;
-  transform: translateX(-50%);
+  transform: none;
 }
 
 .portal-home-up.portal-home-up--touch:hover,
 .portal-home-up.portal-home-up--touch:focus-visible {
-  transform: translateX(-50%) translateY(-1px);
+  transform: translateY(-1px);
 }
 
 .portal-landing .portal-hint,

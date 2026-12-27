@@ -13,17 +13,19 @@ const esbuild = require('esbuild')
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 let parseHomepageHtml
+let stairsMod
 before(async () => {
-  const out = esbuild.buildSync({
-    entryPoints: [resolve(root, 'themes/portal/homepageParser.ts')],
+  const bundle = (entry) => esbuild.buildSync({
+    entryPoints: [resolve(root, entry)],
     bundle: true,
     format: 'esm',
     write: false,
     platform: 'neutral',
     logLevel: 'error',
   })
-  const mod = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
+  const mod = await import('data:text/javascript;base64,' + Buffer.from(bundle('themes/portal/homepageParser.ts').outputFiles[0].text).toString('base64'))
   parseHomepageHtml = mod.parseHomepageHtml
+  stairsMod = await import('data:text/javascript;base64,' + Buffer.from(bundle('themes/zelda/world/stairs.ts').outputFiles[0].text).toString('base64'))
 })
 
 describe('editable homepage (homepage.html)', () => {
@@ -65,5 +67,15 @@ describe('editable homepage (homepage.html)', () => {
     assert.equal(parsed.spots[0].accent, '#e08a4c')
     assert.equal(parsed.stairs.title, 'Down')
     assert.equal(parsed.stairs.subtitle, 'Outside')
+  })
+
+  it('defines a continuous 7-tile rising exterior staircase on col 23 beside Petter\'s house', () => {
+    const { HOUSE_STAIRS, houseStairY } = stairsMod
+    const top = houseStairY('overworld', HOUSE_STAIRS.col + 0.5, HOUSE_STAIRS.topRow)
+    const mid = houseStairY('overworld', HOUSE_STAIRS.col + 0.5, 4.5)
+    const bot = houseStairY('overworld', HOUSE_STAIRS.col + 0.5, HOUSE_STAIRS.bottomRow + 1)
+    assert.ok(top > mid && mid > bot, `stairs descend smoothly: ${top} > ${mid} > ${bot}`)
+    assert.equal(houseStairY('overworld', HOUSE_STAIRS.col - 1, 4.5), null)
+    assert.equal(houseStairY('home', HOUSE_STAIRS.col + 0.5, 4.5), null)
   })
 })

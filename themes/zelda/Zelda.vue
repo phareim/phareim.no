@@ -284,6 +284,7 @@ import { A_PAD, createAPad } from './aPad'
 import { fetchSession } from './account'
 // (Never `world/index`: that is every dungeon on the home page. They come as a chunk, `dungeonLoad.ts`.)
 import { CORE as WORLD, worldStartingAt } from './world/core'
+import { HOUSE_STAIRS } from './world/stairs'
 import { DUNGEON_BITS } from './world/dungeon-bits'
 import { duskBlades, farHeard, partsHeard, songNow } from './music'
 import { bootPlan, doorAhead, holdStep, loadDungeons, newHold, withRetry } from './dungeonLoad'
@@ -349,8 +350,17 @@ type Spot = World['start']
 const props = withDefaults(defineProps<{
   /** True when arriving down the exterior stairs from the homepage. */
   startAtStairs?: boolean
+  /** True while warm and rendered behind the homepage (ignores input, audio & radio hold). */
+  standby?: boolean
+  /** Mobile D-pad direction vector (`-1..1`), shared across homepage and Neon Coast. */
+  dpad?: { x: number; y: number }
+  /** Brief automatic first step down the stairs when triggered by a click/tap on the stairs. */
+  autoStepDown?: boolean
 }>(), {
   startAtStairs: false,
+  standby: false,
+  dpad: () => ({ x: 0, y: 0 }),
+  autoStepDown: false,
 })
 
 const emit = defineEmits<{
@@ -360,9 +370,16 @@ const emit = defineEmits<{
   result: [result: { elapsed: number; best: number | null }]
   /** The hero climbed back up the exterior stairs beside Petter's house to the homepage. */
   ascend: []
+  /** The 3D Neon Coast picture is warm and ready for an instant zero-loading reveal. */
+  ready: []
+  /** Whether the shared mobile D-pad should be shown over the Neon Coast right now. */
+  'dpad-visible': [visible: boolean]
 }>()
 
 let stairsCooldown = 0
+let autoDescendT = 0
+let standbyDrawn = false
+let readyEmitted = false
 
 const RETURN_KEY = 'portal.return'
 /** Set while this tab's continue point is out in a land past the coast: a reload continues there (`loadSpot`), a new visit does not. */
@@ -666,9 +683,58 @@ const input: GameInput = createInput({
   onTouch: () => { touchUI.value = true; resize() },
   idle: () => phase.value !== 'play',
   paused: () => paused.value || panel.value !== null,
+  standby: () => props.standby,
   dialog: () => inTalk(),
   onIdleTap: () => { if (ended()) keepExploring() },
   onKey: shellKey,
+})
+
+watch(() => props.dpad, (v) => {
+  input.setDpad(v?.x ?? 0, v?.y ?? 0)
+}, { immediate: true, deep: true })
+
+const dpadShouldShow = computed(() =>
+  !props.standby && phase.value === 'play' && !paused.value && !panel.value && !talking.value && !leaving.value,
+)
+watch(dpadShouldShow, (v) => emit('dpad-visible', v), { immediate: true })
+
+function placeAtTopOfHouseStairs() {
+  if (state.map.id !== 'overworld') return
+  state.hero.x = HOUSE_STAIRS.spawnX
+  state.hero.y = HOUSE_STAIRS.spawnY
+  state.hero.dir = 'down'
+  state.hero.safe = { x: HOUSE_STAIRS.spawnX, y: HOUSE_STAIRS.spawnY }
+}
+
+watch(() => props.standby, (isStandby, wasStandby) => {
+  if (isStandby === wasStandby) return
+  if (isStandby) {
+    navigationLocked.value = false
+    releaseSiteRadio()
+    audio?.pause(true)
+    input.clear()
+    autoDescendT = 0
+    standbyDrawn = false
+    if (state.map.id === 'overworld') placeAtTopOfHouseStairs()
+  } else {
+    standbyDrawn = false
+    navigationLocked.value = true
+    holdSiteRadio()
+    input.wake()
+    if (props.startAtStairs && state.map.id === 'overworld' && !readReturn()) {
+      placeAtTopOfHouseStairs()
+      stairsCooldown = 0.9
+      autoDescendT = props.autoStepDown ? 0.42 : 0
+    }
+    if (gestured) {
+      if (!audio) loadSound()
+      else {
+        wakeSound()
+        audio.pause(false)
+      }
+    }
+    resize()
+  }
 })
 
 // ---- views ---------------------------------------------------------------------
@@ -1936,6 +2002,7 @@ function tuneParts() {
 /** Browsers keep audio asleep until a key or tap; the first one the sound is here for wakes it and starts the music. */
 function onGesture() {
   gestured = true
+  if (props.standby) return
   sound.unlock()
   if (!audio) { loadSound(); return }
   wakeSound()
@@ -1948,7 +2015,7 @@ function wakeSound() {
   if (unlocked) return
   unlocked = true
   audio?.music(track)
-  if (document.hidden || paused.value) audio?.pause(true)
+  if (document.hidden || paused.value || props.standby) audio?.pause(true)
 }
 
 // ---- pause menu -------------------------------------------------------------------
@@ -2249,6 +2316,17 @@ function frame(nowMs: number) {
   ui.view = viewLabel.value
   ui.rule = ruleBadge.value
 
+  // Warm standby behind the homepage: paint until the opening fade finishes, signal ready, then idle at 0% CPU.
+  if (props.standby) {
+    if (!readyEmitted) { readyEmitted = true; emit('ready') }
+    if (!standbyDrawn || renderer.viewState().dawn) {
+      standbyDrawn = true
+      drawFrame(nowMs, 0)
+    }
+    return
+  }
+  if (!readyEmitted) { readyEmitted = true; emit('ready') }
+
   // An ending: the world stays put behind the page's panel. Nothing steps, so
   // it is redrawn at a fifth of the rate rather than 60 times a second.
   if (phase.value === 'won') { if (slowTick(nowMs)) drawFrame(nowMs, reducedMotion.value ? 0 : dt); return }
@@ -2291,7 +2369,15 @@ function frame(nowMs: number) {
   const raw = input.read()
   // Not in a dialog: there a direction picks YES or NO by its sign, whichever way the picture faces.
   const turn = inTalk() ? 0 : renderer.viewState().turn
-  const inp = turn ? { ...raw, move: turnMove(raw.move, turn) } : raw
+  let inp = turn ? { ...raw, move: turnMove(raw.move, turn) } : raw
+  if (autoDescendT > 0) {
+    if (inp.move.x !== 0 || inp.move.y !== 0 || inp.aPress || inp.bPress) {
+      autoDescendT = 0
+    } else {
+      autoDescendT = Math.max(0, autoDescendT - dt)
+      inp = { ...inp, move: { x: 0, y: 1 } }
+    }
+  }
   if (!moved && (inp.move.x !== 0 || inp.move.y !== 0)) { moved = true; emit('moved') }
   // What the screen shows, so the woods' foes come and go past its edge (the turned view shows a diamond of the ground).
   const vt = renderer.viewTiles()
@@ -2304,12 +2390,11 @@ function frame(nowMs: number) {
     state.mode === 'play' &&
     !paused.value &&
     !panel.value &&
-    inp.move.y < -0.2 &&
-    state.hero.x >= 22.35 &&
-    state.hero.x <= 23.95 &&
-    state.hero.y <= 7.55
+    inp.move.y < -0.15 &&
+    Math.floor(state.hero.x) === HOUSE_STAIRS.col &&
+    state.hero.y <= HOUSE_STAIRS.ascendY
   ) {
-    stairsCooldown = 2
+    stairsCooldown = 1.4
     persist()
     clearReturn()
     emit('ascend')
@@ -2471,8 +2556,8 @@ onMounted(() => {
   try {
     touchUI.value = window.matchMedia('(hover: none) and (pointer: coarse)').matches
   } catch { touchUI.value = false }
-  // The home page owns every key: arrows walk the hero, Escape pauses.
-  navigationLocked.value = true
+  // The home page owns every key only when active (never while warm in standby behind the homepage).
+  if (!props.standby) navigationLocked.value = true
   renderer = createRenderer(canvas.value, WORLD)
   // The view the address asks for (?view=classic), the one this browser chose last, or the site's first: the 16-bit one.
   let lastView: string | null = null
@@ -2496,8 +2581,8 @@ onMounted(() => {
     void showView(firstView, false, false, true).then(release, release)
   }
   void loadHighScoreSign()
-  // The world plays its own music; the radio (and its hidden widget) stays quiet here.
-  holdSiteRadio()
+  // The world plays its own music; the radio (and its hidden widget) stays quiet once active.
+  if (!props.standby) holdSiteRadio()
   if (window.requestIdleCallback) window.requestIdleCallback(loadSound, { timeout: 4000 })
   else window.setTimeout(loadSound, 1500)
   muteStop = watch(sound.muted, (m: boolean) => audio?.setMuted(m), { immediate: true })
@@ -2517,12 +2602,9 @@ onMounted(() => {
   if (bootPlan(WORLD, local, back, out) === 'wait') waitForDungeon(local!)
   else {
     begin(local, loadSpot(WORLD, local, back, out))
-    if (props.startAtStairs && !back && !out && state.map.id === 'overworld') {
-      state.hero.x = 23.2
-      state.hero.y = 8.4
-      state.hero.dir = 'down'
-      state.hero.safe = { x: 23.2, y: 8.4 }
-      stairsCooldown = 1.4
+    if ((props.startAtStairs || props.standby) && !back && !out && state.map.id === 'overworld') {
+      placeAtTopOfHouseStairs()
+      stairsCooldown = 1.0
     }
   }
   walletStop = onWalletChange(b => purse.external(state.inv, b))

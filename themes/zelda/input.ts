@@ -26,6 +26,8 @@ export interface InputHooks {
   /** Not playing: pointer taps are reported through `onIdleTap`, game keys are ignored. */
   idle(): boolean
   paused(): boolean
+  /** True while the world is warm in standby behind the homepage: ignore all keys & pointers. */
+  standby?(): boolean
   /** A dialog is open: any tap in the world presses A. */
   dialog(): boolean
   /** A pointer press and release that stayed within a few px, while idle. */
@@ -46,6 +48,10 @@ export interface GameInput {
   releaseB(): void
   /** The touch deck's roll pad. */
   pressRoll(): void
+  /** Mobile D-pad direction vector (`-1..1`). */
+  setDpad(x: number, y: number): void
+  /** Allow an already-held walk key repeat to carry straight across a standby handoff. */
+  wake(): void
   cycle(back?: boolean): void
   attach(): void
   detach(): void
@@ -64,7 +70,7 @@ export function isGameKey(code: string) {
 const OWN_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'Tab', 'ShiftLeft', 'ShiftRight'])
 
 export function isInteractive(el: EventTarget | null) {
-  return !!(el as HTMLElement | null)?.closest?.('a, button, .radio-widget')
+  return !!(el as HTMLElement | null)?.closest?.('a, button, .radio-widget, [data-paper-dpad]')
 }
 
 export function createInput(hooks: InputHooks): GameInput {
@@ -81,6 +87,9 @@ export function createInput(hooks: InputHooks): GameInput {
   let bHeldTouch = false
   let tapSide: -1 | 1 | undefined
   let stick: { id: number; ox: number; oy: number; dx: number; dy: number } | null = null
+  let dpadX = 0
+  let dpadY = 0
+  let wakeUntil = 0
   let idleTap: { id: number; x: number; y: number } | null = null
   /** A finger that came down on the stick's side while a dialog was open: the stick, if it is still down when the lines close. */
   let waiting: { id: number; x: number; y: number } | null = null
@@ -98,6 +107,9 @@ export function createInput(hooks: InputHooks): GameInput {
     if (stick) {
       const len = Math.hypot(stick.dx, stick.dy)
       if (len < 7) { x = 0; y = 0 } else { x = stick.dx / STICK_PX; y = stick.dy / STICK_PX }
+    } else if (dpadX !== 0 || dpadY !== 0) {
+      x = dpadX
+      y = dpadY
     }
     const len = Math.hypot(x, y)
     if (len > 1) { x /= len; y /= len }
@@ -147,6 +159,7 @@ export function createInput(hooks: InputHooks): GameInput {
   }
 
   function onPointerDown(e: PointerEvent) {
+    if (hooks.standby?.()) return
     if (e.pointerType === 'touch' && !hooks.touch()) hooks.onTouch()
     if (isInteractive(e.target)) return
     const p = canvasPoint(e)
@@ -171,6 +184,7 @@ export function createInput(hooks: InputHooks): GameInput {
   }
 
   function onPointerMove(e: PointerEvent) {
+    if (hooks.standby?.()) return
     if (waiting?.id === e.pointerId) {
       // The stick starts where the finger is when the lines close, not where it landed.
       if (hooks.dialog()) { const p = canvasPoint(e); waiting.x = p.x; waiting.y = p.y; return }
@@ -213,6 +227,7 @@ export function createInput(hooks: InputHooks): GameInput {
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    if (hooks.standby?.()) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
     // A control beside the world that was reached by Tab (`data-game-keys`: the corner's buttons) owns the keys
     // that work it and no others: anything else lets go of it and is the game's, so nobody is left standing
@@ -230,7 +245,7 @@ export function createInput(hooks: InputHooks): GameInput {
     // A repeat of a key this input never saw go down was held across a page
     // change (back from a cabinet): it doesn't walk here.
     if (stepOf(e.code)) {
-      if (!e.repeat || keys.has(e.code)) keys.add(e.code)
+      if (!e.repeat || keys.has(e.code) || performance.now() < wakeUntil) keys.add(e.code)
       return
     }
     if (e.repeat) return
@@ -276,6 +291,8 @@ export function createInput(hooks: InputHooks): GameInput {
     pressB() { if (live()) { bPress = true; bHeldTouch = true } },
     releaseB() { bHeldTouch = false },
     pressRoll() { if (live()) rollPress = true },
+    setDpad(x: number, y: number) { dpadX = x; dpadY = y },
+    wake() { wakeUntil = performance.now() + 500 },
     cycle(back = false) { if (live()) { cyclePress = true; if (back) cycleBack = true } },
     attach,
     detach,

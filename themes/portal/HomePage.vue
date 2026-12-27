@@ -1,5 +1,5 @@
 <template>
-  <div class="hp-root" :class="{ 'hp-root--descending': descending }">
+  <div class="hp-root" :class="{ 'hp-root--away': !active }" :aria-hidden="!active ? 'true' : undefined">
     <!-- Subtle paper grain + warm stationery backdrop -->
     <div class="hp-paper-grain" aria-hidden="true" />
 
@@ -55,15 +55,12 @@
         </div>
       </section>
 
-      <!-- LOWER WALKABLE STAGE: Social icons + main character + stairs down the outside of Petter's house -->
+      <!-- LOWER WALKABLE STAGE: Social icons + main character + top of the long exterior stairs -->
       <section
         ref="stageEl"
         class="hp-stage"
         aria-label="Interactive homepage floor"
         @pointerdown="onStagePointerDown"
-        @pointermove="onStagePointerMove"
-        @pointerup="onStagePointerUp"
-        @pointercancel="onStagePointerUp"
       >
         <!-- Social icons laid out cleanly as tactile paper-cutout tokens -->
         <ul class="hp-spots" role="list">
@@ -93,12 +90,12 @@
           </li>
         </ul>
 
-        <!-- Quiet whisper of controls until first walk -->
+        <!-- Quiet whisper of controls until first walk (desktop only; mobile shows the real D-pad) -->
         <p class="hp-whisper" :class="{ 'hp-whisper--gone': hasMoved }" aria-hidden="true">
-          {{ isTouch ? 'Tap or drag to walk · Touch an icon' : 'Arrows / WASD or click to walk · Walk onto an icon' }}
+          Arrows / WASD or click to walk
         </p>
 
-        <!-- Stairs going down the outside of Petter's house to the Neon Coast -->
+        <!-- Top of the long exterior staircase leading directly down the outside of Petter's house -->
         <button
           ref="stairsEl"
           type="button"
@@ -108,37 +105,33 @@
           :aria-label="`${parsed.stairs.title} — ${parsed.stairs.subtitle}`"
           @click.stop="walkToStairs"
         >
-          <span class="hp-stairs-eave" aria-hidden="true">
-            <span class="hp-stairs-roof" />
-            <span class="hp-stairs-wall">
-              <span class="hp-stairs-window" />
-            </span>
-          </span>
-
-          <span class="hp-stairs-steps" aria-hidden="true">
-            <span class="hp-stairs-rail" />
-            <span class="hp-stairs-tread hp-stairs-tread--1" />
-            <span class="hp-stairs-tread hp-stairs-tread--2" />
-            <span class="hp-stairs-tread hp-stairs-tread--3" />
-            <span class="hp-stairs-tread hp-stairs-tread--4" />
-            <span class="hp-stairs-glow" />
-          </span>
-
+          <!-- Signpost sitting beside the top of the stairs -->
           <span class="hp-stairs-sign">
             <span class="hp-stairs-title">{{ parsed.stairs.title }} <span class="hp-stairs-arrow" aria-hidden="true">&#8595;</span></span>
             <span class="hp-stairs-sub">{{ parsed.stairs.subtitle }}</span>
+          </span>
+
+          <!-- Exterior roof/wall corner of Petter's house meeting the long stair chute -->
+          <span class="hp-stairs-chute" aria-hidden="true">
+            <span class="hp-stairs-house">
+              <span class="hp-stairs-roof" />
+              <span class="hp-stairs-wall">
+                <span class="hp-stairs-window" />
+              </span>
+            </span>
+            <span class="hp-stairs-flight">
+              <span class="hp-stairs-rail hp-stairs-rail--l" />
+              <span class="hp-stairs-rail hp-stairs-rail--r" />
+              <span v-for="n in 8" :key="n" class="hp-stairs-step" />
+              <span class="hp-stairs-lantern" />
+              <span class="hp-stairs-glow" />
+            </span>
           </span>
         </button>
 
         <!-- Crisp pixel-paper canvas for the main character & ground tap ring -->
         <canvas ref="heroCanvas" class="hp-hero-canvas" aria-hidden="true" />
       </section>
-    </div>
-
-    <!-- Exterior-house staircase descent diorama overlay -->
-    <div v-if="descending" class="hp-descent" aria-hidden="true">
-      <canvas ref="descentCanvas" class="hp-descent-canvas" />
-      <p class="hp-descent-caption">DOWN TO THE NEON COAST...</p>
     </div>
   </div>
 </template>
@@ -148,13 +141,25 @@ import homepageRaw from '~/homepage.html?raw'
 import { parseHomepageHtml, type HomeIconKind, type HomeSpot } from './homepageParser'
 import {
   buildHeroCutoutSprites,
-  drawHouseStairsScene,
   type HeroCutoutSprites,
   type HeroDir,
 } from './homeHero'
 
+const props = withDefaults(defineProps<{
+  /** True while the homepage is visible on screen; false once descended into the Neon Coast. */
+  active?: boolean
+  /** Shared mobile D-pad direction vector (`-1..1`). */
+  dpad?: { x: number; y: number }
+  /** Incremented when the hero climbs back up the long exterior stairs from the Neon Coast. */
+  returnedTick?: number
+}>(), {
+  active: true,
+  dpad: () => ({ x: 0, y: 0 }),
+  returnedTick: 0,
+})
+
 const emit = defineEmits<{
-  'enter-coast': []
+  'enter-coast': [opts: { autoStep: boolean }]
   preload: []
 }>()
 
@@ -223,7 +228,6 @@ function iconDef(kind: HomeIconKind): IconSvgDef {
 
 const stageEl = ref<HTMLElement | null>(null)
 const heroCanvas = ref<HTMLCanvasElement | null>(null)
-const descentCanvas = ref<HTMLCanvasElement | null>(null)
 const stairsEl = ref<HTMLElement | null>(null)
 const spotEls = new Map<string, HTMLElement>()
 
@@ -236,7 +240,6 @@ const activeSpotId = ref<string | null>(null)
 const pendingSpotId = ref<string | null>(null)
 const nearStairs = ref(false)
 const hasMoved = ref(false)
-const descending = ref(false)
 
 const activeSpot = computed<HomeSpot | null>(
   () => parsed.spots.find(s => s.id === activeSpotId.value) ?? null,
@@ -261,23 +264,23 @@ let heroY = 180
 let heroDir: HeroDir = 'down'
 let heroMoving = false
 let walkAnimT = 0
-let flipT = 1 // 0..1 paper-card horizontal flip on left<->right turn
+let flipT = 1
 let lastHoriz: 'left' | 'right' = 'right'
 let targetX: number | null = null
 let targetY: number | null = null
 let targetGoal: 'walk' | 'stairs' = 'walk'
 let tapRipple: { x: number; y: number; t: number } | null = null
-let dragPointerId: number | null = null
 let preloaded = false
 let reducedMotion = false
-let emittedEnter = false
+let stairsCooldown = 0
+let handoffSent = false
 
 const keys = new Set<string>()
 let spotBoxes: RectBox[] = []
 let stairsBox: RectBox | null = null
+let flightBox: RectBox | null = null
 let raf = 0
 let lastFrameT = 0
-let descentStartT = 0
 let resizeObs: ResizeObserver | null = null
 
 function requestPreload() {
@@ -330,26 +333,34 @@ function measureLayout(resetHero = false) {
       cx: r.left - sr.left + r.width / 2,
       cy: r.top - sr.top + r.height / 2,
     }
+    const flight = stairsEl.value.querySelector('.hp-stairs-flight') as HTMLElement | null
+    const fr = flight ? flight.getBoundingClientRect() : r
+    flightBox = {
+      id: 'flight',
+      left: fr.left - sr.left,
+      right: fr.right - sr.left,
+      top: fr.top - sr.top,
+      bottom: fr.bottom - sr.top,
+      cx: fr.left - sr.left + fr.width / 2,
+      cy: fr.top - sr.top + fr.height / 2,
+    }
   } else {
     stairsBox = null
+    flightBox = null
   }
 
   if (resetHero) {
-    // Place the hero in an inviting clear space between the icons and the bottom stairs
     const lowestSpot = nextSpots.reduce((acc, b) => Math.max(acc, b.bottom), stageH * 0.34)
-    const stairsTop = stairsBox ? stairsBox.top : stageH - 72
-    heroX = Math.max(44, Math.min(stageW - 44, stageW * 0.44))
+    const stairsTop = stairsBox ? stairsBox.top : stageH - 96
+    heroX = Math.max(44, Math.min(stageW - 44, stageW * 0.5))
     heroY = Math.max(
       lowestSpot + 28,
-      Math.min(stageH - 34, (lowestSpot + stairsTop) * 0.5 + 8),
+      Math.min(stairsTop - 22, (lowestSpot + stairsTop) * 0.5 + 4),
     )
-    if (heroY > stairsTop - 16 && stairsBox && Math.abs(heroX - stairsBox.cx) < 110) {
-      heroX = Math.max(44, stairsBox.left - 44)
-    }
     heroDir = 'down'
   } else if (prevW > 0 && prevH > 0) {
     heroX = Math.max(24, Math.min(stageW - 24, (heroX / prevW) * stageW))
-    heroY = Math.max(36, Math.min(stageH - 18, (heroY / prevH) * stageH))
+    heroY = Math.max(36, Math.min(stageH - 8, (heroY / prevH) * stageH))
   }
 }
 
@@ -367,54 +378,47 @@ function setDirection(dx: number, dy: number) {
   heroDir = next
 }
 
-function startDescent() {
-  if (descending.value) return
-  descending.value = true
-  emittedEnter = false
+function triggerCoast(autoStep: boolean) {
+  if (handoffSent || !props.active) return
+  handoffSent = true
   requestPreload()
   targetX = null
   targetY = null
   pendingSpotId.value = null
   keys.clear()
-  descentStartT = performance.now()
-  if (reducedMotion) {
-    window.setTimeout(() => {
-      if (!emittedEnter) {
-        emittedEnter = true
-        emit('enter-coast')
-      }
-    }, 180)
-  }
+  ;(document.activeElement as HTMLElement | null)?.blur?.()
+  emit('enter-coast', { autoStep })
 }
 
 function walkToStairs() {
-  if (descending.value) return
+  if (!props.active || handoffSent) return
   requestPreload()
   hasMoved.value = true
   pendingSpotId.value = null
-  if (!stairsBox) {
-    startDescent()
+  const box = flightBox ?? stairsBox
+  if (!box) {
+    triggerCoast(true)
     return
   }
-  const dist = Math.hypot(heroX - stairsBox.cx, heroY - stairsBox.cy)
-  if (dist < 42) {
-    startDescent()
+  const entryX = box.cx
+  const entryY = Math.min(stageH - 10, box.top + 32)
+  const dist = Math.hypot(heroX - entryX, heroY - entryY)
+  if (dist < 28) {
+    triggerCoast(true)
     return
   }
-  targetX = stairsBox.cx
-  targetY = stairsBox.cy
+  targetX = entryX
+  targetY = entryY
   targetGoal = 'stairs'
-  tapRipple = { x: stairsBox.cx, y: stairsBox.cy, t: 0 }
+  tapRipple = { x: entryX, y: entryY, t: 0 }
 }
 
 function onTokenClick(e: MouseEvent, spot: HomeSpot) {
-  if (descending.value) {
+  if (!props.active || handoffSent) {
     e.preventDefault()
     return
   }
-  // Modified clicks let the browser open in a new tab immediately
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
-  // Already standing on this icon? Let the link open normally!
   if (activeSpotId.value === spot.id && spot.href) return
   e.preventDefault()
   e.stopPropagation()
@@ -434,7 +438,6 @@ function onTokenClick(e: MouseEvent, spot: HomeSpot) {
 function stepOffSpot() {
   activeSpotId.value = null
   pendingSpotId.value = null
-  // Nudge hero slightly south of the icon so they don't immediately re-trigger it
   const cur = spotBoxes.find(b => Math.hypot(heroX - b.cx, heroY - b.cy) < 54)
   if (cur) {
     targetX = cur.cx
@@ -443,50 +446,29 @@ function stepOffSpot() {
   }
 }
 
-function stagePointFromEvent(e: PointerEvent): { x: number; y: number } | null {
-  const stage = stageEl.value
-  if (!stage) return null
-  const r = stage.getBoundingClientRect()
-  return {
-    x: Math.max(20, Math.min(r.width - 20, e.clientX - r.left)),
-    y: Math.max(32, Math.min(r.height - 14, e.clientY - r.top)),
-  }
-}
-
 function onStagePointerDown(e: PointerEvent) {
-  if (descending.value) return
-  // Don't hijack clicks on icon links or stairs button
+  if (!props.active || handoffSent) return
+  // On touch devices the real D-pad handles walking; tapping icons/stairs still works via click.
+  if (e.pointerType === 'touch') return
   const target = e.target as HTMLElement | null
-  if (target?.closest('a, button')) return
-  const pt = stagePointFromEvent(e)
-  if (!pt) return
+  if (target?.closest('a, button, [data-paper-dpad]')) return
+  const stage = stageEl.value
+  if (!stage) return
+  const r = stage.getBoundingClientRect()
+  const pt = {
+    x: Math.max(20, Math.min(r.width - 20, e.clientX - r.left)),
+    y: Math.max(32, Math.min(r.height - 8, e.clientY - r.top)),
+  }
   hasMoved.value = true
   pendingSpotId.value = null
   targetGoal = 'walk'
   targetX = pt.x
   targetY = pt.y
   tapRipple = { x: pt.x, y: pt.y, t: 0 }
-  dragPointerId = e.pointerId
-  try { stageEl.value?.setPointerCapture(e.pointerId) } catch { /* ignore */ }
-}
-
-function onStagePointerMove(e: PointerEvent) {
-  if (dragPointerId === null || e.pointerId !== dragPointerId || descending.value) return
-  const pt = stagePointFromEvent(e)
-  if (!pt) return
-  targetGoal = 'walk'
-  targetX = pt.x
-  targetY = pt.y
-}
-
-function onStagePointerUp(e: PointerEvent) {
-  if (dragPointerId !== null && e.pointerId === dragPointerId) {
-    dragPointerId = null
-  }
 }
 
 function onKeyDown(e: KeyboardEvent) {
-  if (descending.value) return
+  if (!props.active || handoffSent) return
   const tag = (e.target as HTMLElement | null)?.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA') return
 
@@ -505,11 +487,10 @@ function onKeyDown(e: KeyboardEvent) {
   }
 
   if (code === 'Enter' || code === 'Space') {
-    // Let focused buttons/links handle their own Enter/Space
     if (tag === 'A' || tag === 'BUTTON') return
     if (nearStairs.value) {
       e.preventDefault()
-      startDescent()
+      walkToStairs()
       return
     }
     if (activeSpot.value?.href) {
@@ -525,7 +506,6 @@ function onKeyUp(e: KeyboardEvent) {
 
 function onBlur() {
   keys.clear()
-  dragPointerId = null
 }
 
 function refreshHeroSprites() {
@@ -534,13 +514,11 @@ function refreshHeroSprites() {
 }
 
 function checkTouches() {
-  // Check icon overlap (character feet/body against each die-cut icon card)
   let bestId: string | null = null
   let bestDist = Infinity
   for (const box of spotBoxes) {
     const padX = activeSpotId.value === box.id ? 14 : 8
     const padY = activeSpotId.value === box.id ? 18 : 12
-    // Hero's visual body sits ~12px above feet (heroY)
     const bodyY = heroY - 12
     const inside =
       heroX >= box.left - padX &&
@@ -555,28 +533,25 @@ function checkTouches() {
       }
     }
   }
-  if (bestId !== activeSpotId.value) {
-    activeSpotId.value = bestId
-  }
-  if (bestId && pendingSpotId.value === bestId) {
-    pendingSpotId.value = null
-  }
+  if (bestId !== activeSpotId.value) activeSpotId.value = bestId
+  if (bestId && pendingSpotId.value === bestId) pendingSpotId.value = null
 
-  // Check proximity & step-on for the stairs down the outside of Petter's house
-  if (stairsBox) {
+  const triggerBox = flightBox ?? stairsBox
+  if (triggerBox && stairsBox) {
     const dx = Math.max(stairsBox.left - heroX, 0, heroX - stairsBox.right)
     const dy = Math.max(stairsBox.top - heroY, 0, heroY - stairsBox.bottom)
     const dist = Math.hypot(dx, dy)
     nearStairs.value = dist < 56
-    if (dist < 110) requestPreload()
+    if (dist < 140) requestPreload()
 
-    const steppedOn =
-      heroX >= stairsBox.left + 8 &&
-      heroX <= stairsBox.right - 8 &&
-      heroY >= stairsBox.top + 8 &&
-      heroY <= stairsBox.bottom + 8
-    if (steppedOn && hasMoved.value) {
-      startDescent()
+    const steppedDown =
+      stairsCooldown <= 0 &&
+      hasMoved.value &&
+      heroX >= triggerBox.left - 10 &&
+      heroX <= triggerBox.right + 10 &&
+      heroY >= triggerBox.top + 22
+    if (steppedDown) {
+      triggerCoast(false)
     }
   }
 }
@@ -593,7 +568,6 @@ function drawHero(nowMs: number) {
   ctx.clearRect(0, 0, stageW, stageH)
   ctx.imageSmoothingEnabled = false
 
-  // Subtle ink-and-paper tap target ring
   if (tapRipple) {
     const a = Math.max(0, 1 - tapRipple.t / 0.42)
     const r = 6 + tapRipple.t * 36
@@ -606,7 +580,6 @@ function drawHero(nowMs: number) {
     ctx.restore()
   }
 
-  // Integer pixel scale so every pixel & cream paper rim stays razor-sharp
   const pxScale = stageW < 520 ? 2 : 3
   const drawW = sprites.w * pxScale
   const drawH = sprites.h * pxScale
@@ -616,12 +589,10 @@ function drawHero(nowMs: number) {
   const idleBob = heroMoving || reducedMotion ? 0 : Math.round(Math.sin(nowMs * 0.0042) * 0.8)
   const walkBob = heroMoving && !reducedMotion ? Math.round(Math.abs(Math.sin(walkAnimT * 7.5 * Math.PI)) * 2) : 0
 
-  // Paper-card turn flip squash (matches Paper Theatre standees.ts FLIP_DURATION)
   const flipScaleX = reducedMotion || flipT >= 1
     ? 1
     : 0.22 + 0.78 * Math.abs(Math.cos((1 - flipT) * Math.PI * 0.5))
 
-  // Grounded elliptical contact shadow under the paper cutout's feet
   ctx.fillStyle = 'rgba(38, 24, 44, 0.22)'
   ctx.beginPath()
   ctx.ellipse(
@@ -635,7 +606,6 @@ function drawHero(nowMs: number) {
   )
   ctx.fill()
 
-  // Draw the die-cut paper standee hero
   ctx.save()
   ctx.translate(Math.round(heroX), Math.round(heroY - walkBob + idleBob))
   ctx.scale(flipScaleX, 1)
@@ -645,37 +615,15 @@ function drawHero(nowMs: number) {
   ctx.restore()
 }
 
-function drawDescent(nowMs: number) {
-  const canvas = descentCanvas.value
-  if (!canvas || !sprites) return
-  const dpr = Math.min(2, window.devicePixelRatio || 1)
-  const cw = window.innerWidth
-  const ch = window.innerHeight
-  if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
-    canvas.width = Math.round(cw * dpr)
-    canvas.height = Math.round(ch * dpr)
-  }
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  const durationMs = 1150
-  const progress = Math.min(1, (nowMs - descentStartT) / durationMs)
-  drawHouseStairsScene(ctx, cw, ch, sprites, progress, nowMs / 1000)
-  if (progress >= 1 && !emittedEnter) {
-    emittedEnter = true
-    emit('enter-coast')
-  }
-}
-
 function loop(nowMs: number) {
   raf = requestAnimationFrame(loop)
-  const dt = lastFrameT ? Math.min(0.05, (nowMs - lastFrameT) / 1000) : 0.016
-  lastFrameT = nowMs
-
-  if (descending.value) {
-    if (!reducedMotion) drawDescent(nowMs)
+  if (!props.active) {
+    lastFrameT = nowMs
     return
   }
+  const dt = lastFrameT ? Math.min(0.05, (nowMs - lastFrameT) / 1000) : 0.016
+  lastFrameT = nowMs
+  if (stairsCooldown > 0) stairsCooldown = Math.max(0, stairsCooldown - dt)
 
   let vx = 0
   let vy = 0
@@ -684,14 +632,23 @@ function loop(nowMs: number) {
   if (keys.has('ArrowUp') || keys.has('KeyW')) vy -= 1
   if (keys.has('ArrowDown') || keys.has('KeyS')) vy += 1
 
-  const speed = stageW < 520 ? 185 : 240
+  // Mobile D-pad vector
+  if (vx === 0 && vy === 0 && props.dpad && (props.dpad.x !== 0 || props.dpad.y !== 0)) {
+    vx = props.dpad.x
+    vy = props.dpad.y
+    hasMoved.value = true
+    targetX = null
+    targetY = null
+    pendingSpotId.value = null
+  }
+
+  const speed = stageW < 520 ? 190 : 240
 
   if (vx !== 0 || vy !== 0) {
     const len = Math.hypot(vx, vy)
-    vx /= len
-    vy /= len
+    if (len > 1) { vx /= len; vy /= len }
     heroX = Math.max(20, Math.min(stageW - 20, heroX + vx * speed * dt))
-    heroY = Math.max(32, Math.min(stageH - 14, heroY + vy * speed * dt))
+    heroY = Math.max(32, Math.min(stageH - 6, heroY + vy * speed * dt))
     setDirection(vx, vy)
     heroMoving = true
     walkAnimT += dt
@@ -707,14 +664,14 @@ function loop(nowMs: number) {
       heroMoving = false
       if (targetGoal === 'stairs') {
         targetGoal = 'walk'
-        startDescent()
+        triggerCoast(true)
         return
       }
     } else {
       const nx = dx / dist
       const ny = dy / dist
       heroX = Math.max(20, Math.min(stageW - 20, heroX + nx * speed * dt))
-      heroY = Math.max(32, Math.min(stageH - 14, heroY + ny * speed * dt))
+      heroY = Math.max(32, Math.min(stageH - 6, heroY + ny * speed * dt))
       setDirection(nx, ny)
       heroMoving = true
       walkAnimT += dt
@@ -734,6 +691,35 @@ function loop(nowMs: number) {
   drawHero(nowMs)
 }
 
+watch(() => props.active, (isActive) => {
+  if (isActive) {
+    handoffSent = false
+    refreshHeroSprites()
+    nextTick(() => measureLayout(false))
+  } else {
+    keys.clear()
+    targetX = null
+    targetY = null
+    heroMoving = false
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
+  }
+})
+
+// Returning back UP the exterior house stairs from Neon Coast: stand just above the top step facing up.
+watch(() => props.returnedTick, () => {
+  handoffSent = false
+  stairsCooldown = 0.85
+  nextTick(() => {
+    measureLayout(false)
+    const box = flightBox ?? stairsBox
+    if (box) {
+      heroX = Math.max(24, Math.min(stageW - 24, box.cx))
+      heroY = Math.max(40, box.top - 14)
+      heroDir = 'up'
+    }
+  })
+})
+
 onMounted(() => {
   reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   refreshHeroSprites()
@@ -749,12 +735,7 @@ onMounted(() => {
   window.addEventListener('blur', onBlur)
   window.addEventListener('storage', refreshHeroSprites)
   window.addEventListener('focus', refreshHeroSprites)
-  // Warm up Neon Coast in the background once idle so taking the stairs is instant
-  if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(() => requestPreload(), { timeout: 4500 })
-  } else {
-    globalThis.setTimeout(requestPreload, 2500)
-  }
+  requestPreload()
   raf = requestAnimationFrame(loop)
 })
 
@@ -771,13 +752,14 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .hp-root {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  z-index: 12;
   width: 100%;
   height: var(--app-height, 100dvh);
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  /* Warm cream rag stationery matching Neon Coast Paper Theatre (Side A) */
   background:
     radial-gradient(ellipse 110% 80% at 50% 0%, #fbf6eb 0%, #f3ead8 58%, #e9dcc4 100%);
   color: #26182c;
@@ -785,9 +767,17 @@ onBeforeUnmount(() => {
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+  will-change: transform;
 }
 
-/* Whisper-light paper fiber grain */
+/* Slides cleanly upward off the top of the long staircase, revealing the live Neon Coast directly underneath. */
+.hp-root--away {
+  transform: translate3d(0, -104%, 0);
+  pointer-events: none;
+}
+
 .hp-paper-grain {
   position: absolute;
   inset: 0;
@@ -841,7 +831,6 @@ onBeforeUnmount(() => {
   transition: box-shadow 0.2s ease;
 }
 
-/* Craft-paper J-card top stripe when showing a social profile */
 .hp-card::before {
   content: '';
   position: absolute;
@@ -859,7 +848,6 @@ onBeforeUnmount(() => {
   opacity: 1;
 }
 
-/* Subtle translucent masking-tape strip holding the top sheet */
 .hp-tape {
   position: absolute;
   top: -4px;
@@ -872,7 +860,6 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-/* Subtle folded dog-ear corner (matching corner.ts) */
 .hp-dogear {
   position: absolute;
   right: 0;
@@ -928,7 +915,6 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-/* Editable HTML typography inside homepage.html */
 .hp-intro-copy :deep(.hp-eyebrow),
 .hp-spot-copy :deep(.hp-handle) {
   margin: 0 0 3px;
@@ -1062,7 +1048,6 @@ onBeforeUnmount(() => {
   outline: none;
 }
 
-/* Card transition */
 .hp-card-swap-enter-active,
 .hp-card-swap-leave-active {
   transition: opacity 0.14s ease, transform 0.14s ease;
@@ -1093,7 +1078,6 @@ onBeforeUnmount(() => {
 }
 
 .hp-stage::before {
-  /* Faint stationery / cutting-mat dot guides */
   content: '';
   position: absolute;
   inset: 0;
@@ -1104,7 +1088,6 @@ onBeforeUnmount(() => {
   opacity: 0.55;
 }
 
-/* Social icons row / grid */
 .hp-spots {
   position: relative;
   z-index: 2;
@@ -1147,7 +1130,6 @@ onBeforeUnmount(() => {
   background: #fbf7ef;
   border: 2px solid #26182c;
   border-radius: 4px;
-  /* Die-cut paper-cutout cardstock edge */
   box-shadow:
     0 0 0 3px #f7f0db,
     0 0 0 4.5px rgba(38, 24, 44, 0.2),
@@ -1211,7 +1193,6 @@ onBeforeUnmount(() => {
   outline: none;
 }
 
-/* Controls whisper at bottom-left of stage */
 .hp-whisper {
   position: absolute;
   left: 14px;
@@ -1240,16 +1221,16 @@ onBeforeUnmount(() => {
   to { opacity: 1; }
 }
 
-/* ---- STAIRS DOWN THE OUTSIDE OF PETTER'S HOUSE ---- */
+/* ---- TOP OF THE LONG EXTERIOR STAIRS DOWN PETTER'S HOUSE ---- */
 .hp-stairs {
   position: absolute;
-  right: clamp(12px, 2.4vw, 24px);
+  right: clamp(14px, 3vw, 32px);
   bottom: 0;
   z-index: 2;
   display: flex;
   align-items: flex-end;
-  gap: 10px;
-  padding: 10px 12px 10px 10px;
+  gap: 12px;
+  padding: 8px 6px 0 8px;
   border: 0;
   background: transparent;
   cursor: pointer;
@@ -1263,105 +1244,11 @@ onBeforeUnmount(() => {
 .hp-stairs:hover,
 .hp-stairs:focus-visible,
 .hp-stairs--near {
-  transform: translateY(-2px);
   outline: none;
 }
 
-/* Exterior corner of Petter's plum-violet house + warm window */
-.hp-stairs-eave {
-  position: relative;
-  width: 34px;
-  height: 54px;
-  display: flex;
-  flex-direction: column;
-  border: 2px solid #26182c;
-  border-bottom: 0;
-  box-shadow: -3px -2px 0 #f7f0db, -4px -3px 0 rgba(38, 24, 44, 0.22);
-  overflow: hidden;
-  border-radius: 2px 2px 0 0;
-}
-
-.hp-stairs-roof {
-  height: 20px;
-  background:
-    repeating-linear-gradient(180deg, #7b3878 0 4px, #5b265c 4px 5px, #92488e 5px 6px);
-  border-bottom: 2px solid #26182c;
-}
-
-.hp-stairs-wall {
-  flex: 1;
-  background:
-    repeating-linear-gradient(90deg, #3d2a5a 0 5px, #2e1f46 5px 6px);
-  display: grid;
-  place-items: center;
-}
-
-.hp-stairs-window {
-  width: 12px;
-  height: 9px;
-  background: linear-gradient(90deg, #fff1b0 0 45%, #3d2a5a 45% 55%, #ffd23f 55% 100%);
-  border: 1.5px solid #26182c;
-  box-shadow: 0 0 8px rgba(255, 210, 63, 0.55);
-}
-
-/* Stepping wooden paper-cutout stairs descending into Neon Coast twilight */
-.hp-stairs-steps {
-  position: relative;
-  width: 58px;
-  height: 52px;
-  margin-left: -10px;
-  border: 2px solid #26182c;
-  border-bottom: 0;
-  border-radius: 2px 2px 0 0;
-  background: linear-gradient(180deg, #321d52 0%, #1d1035 58%, #0e071d 100%);
-  box-shadow:
-    0 0 0 3px #f7f0db,
-    0 0 0 4.5px rgba(38, 24, 44, 0.24);
-  overflow: hidden;
-}
-
-.hp-stairs-rail {
-  position: absolute;
-  left: 4px;
-  top: 5px;
-  width: 54px;
-  height: 3px;
-  background: #e5bc85;
-  border: 1px solid #26182c;
-  transform: rotate(28deg);
-  transform-origin: left center;
-  z-index: 3;
-}
-
-.hp-stairs-tread {
-  position: absolute;
-  left: 0;
-  height: 8px;
-  background: linear-gradient(180deg, #d8a76e 0 4px, #8b5738 4px 8px);
-  border-top: 1.5px solid #26182c;
-  border-right: 1.5px solid #26182c;
-}
-.hp-stairs-tread--1 { top: 8px; width: 22px; }
-.hp-stairs-tread--2 { top: 18px; width: 32px; }
-.hp-stairs-tread--3 { top: 28px; width: 42px; }
-.hp-stairs-tread--4 { top: 38px; width: 52px; }
-
-.hp-stairs-glow {
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 16px;
-  background: linear-gradient(180deg, transparent, rgba(47, 243, 255, 0.42));
-  transition: opacity 0.2s ease;
-  opacity: 0.72;
-}
-
-.hp-stairs--near .hp-stairs-glow,
-.hp-stairs:hover .hp-stairs-glow {
-  opacity: 1;
-}
-
-/* Signpost beside the stairs */
 .hp-stairs-sign {
+  margin-bottom: 14px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1373,6 +1260,12 @@ onBeforeUnmount(() => {
     0 3px 0 #d8c3a2,
     0 5px 0 #26182c,
     0 8px 14px rgba(38, 24, 44, 0.16);
+  transition: transform 0.16s ease;
+}
+
+.hp-stairs:hover .hp-stairs-sign,
+.hp-stairs--near .hp-stairs-sign {
+  transform: translateY(-2px);
 }
 
 .hp-stairs-title {
@@ -1402,7 +1295,124 @@ onBeforeUnmount(() => {
   line-height: 1.25;
 }
 
-/* Hero overlay canvas (draws crisp pixel cutout above the stage floor) */
+/* Long open stair chute tucked beside the plum exterior corner of Petter's house */
+.hp-stairs-chute {
+  display: flex;
+  align-items: flex-end;
+}
+
+.hp-stairs-house {
+  position: relative;
+  width: 34px;
+  height: 88px;
+  display: flex;
+  flex-direction: column;
+  border: 2px solid #26182c;
+  border-bottom: 0;
+  border-right: 0;
+  box-shadow: -3px -2px 0 #f7f0db, -4px -3px 0 rgba(38, 24, 44, 0.22);
+  overflow: hidden;
+  border-radius: 2px 0 0 0;
+}
+
+.hp-stairs-roof {
+  height: 30px;
+  background:
+    repeating-linear-gradient(180deg, #7b3878 0 4px, #5b265c 4px 5px, #92488e 5px 6px);
+  border-bottom: 2px solid #26182c;
+}
+
+.hp-stairs-wall {
+  flex: 1;
+  background:
+    repeating-linear-gradient(90deg, #3d2a5a 0 5px, #2e1f46 5px 6px);
+  display: grid;
+  place-items: center;
+}
+
+.hp-stairs-window {
+  width: 13px;
+  height: 10px;
+  background: linear-gradient(90deg, #fff1b0 0 45%, #3d2a5a 45% 55%, #ffd23f 55% 100%);
+  border: 1.5px solid #26182c;
+  box-shadow: 0 0 9px rgba(255, 210, 63, 0.6);
+}
+
+/* Walkable long wooden staircase descending straight into the Neon Coast below */
+.hp-stairs-flight {
+  position: relative;
+  width: 72px;
+  height: 108px;
+  padding: 5px 6px 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: linear-gradient(180deg, #4b2d22 0%, #2a1738 68%, #150b28 100%);
+  border: 2px solid #26182c;
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+  box-shadow:
+    0 0 0 3px #f7f0db,
+    0 0 0 4.5px rgba(38, 24, 44, 0.24);
+  overflow: hidden;
+}
+
+.hp-stairs-rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  background: linear-gradient(90deg, #e8c28c 0 3px, #6a4432 3px 5px);
+  border-inline: 1px solid #26182c;
+  z-index: 3;
+}
+
+.hp-stairs-rail--l { left: 0; }
+.hp-stairs-rail--r { right: 0; }
+
+.hp-stairs-step {
+  position: relative;
+  z-index: 1;
+  height: 10px;
+  flex: 1 1 auto;
+  background: linear-gradient(180deg, #f6efe2 0 1.5px, #e5bc85 1.5px 62%, #8b5738 62% 100%);
+  border-bottom: 1.5px solid #26182c;
+}
+
+.hp-stairs-step:nth-child(even) {
+  background: linear-gradient(180deg, #f6efe2 0 1.5px, #d8a76e 1.5px 62%, #74462c 62% 100%);
+}
+
+.hp-stairs-lantern {
+  position: absolute;
+  right: 5px;
+  top: 10px;
+  width: 7px;
+  height: 9px;
+  z-index: 4;
+  background: #ffd23f;
+  border: 1.5px solid #26182c;
+  box-shadow: 0 0 10px 2px rgba(255, 210, 63, 0.72);
+}
+
+.hp-stairs-glow {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 30px;
+  z-index: 2;
+  background: linear-gradient(180deg, transparent, rgba(47, 243, 255, 0.42) 72%, rgba(255, 47, 160, 0.35));
+  pointer-events: none;
+  opacity: 0.75;
+  transition: opacity 0.2s ease;
+}
+
+.hp-stairs--near .hp-stairs-glow,
+.hp-stairs:hover .hp-stairs-glow {
+  opacity: 1;
+}
+
+/* Hero overlay canvas */
 .hp-hero-canvas {
   position: absolute;
   inset: 0;
@@ -1413,45 +1423,7 @@ onBeforeUnmount(() => {
   image-rendering: pixelated;
 }
 
-/* ---- EXTERIOR-HOUSE STAIR DESCENT OVERLAY ---- */
-.hp-descent {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  background: #0b0616;
-  animation: hp-descent-in 0.18s ease forwards;
-}
-
-.hp-descent-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-  image-rendering: pixelated;
-}
-
-.hp-descent-caption {
-  position: absolute;
-  left: 50%;
-  bottom: calc(24px + var(--app-safe-bottom, 0px));
-  transform: translateX(-50%);
-  margin: 0;
-  padding: 8px 14px;
-  font-family: var(--font-pixel, var(--font-machine));
-  font-size: 14px;
-  letter-spacing: 0.05em;
-  color: #26182c;
-  background: #f6efe2;
-  border: 2px solid #26182c;
-  box-shadow: 0 3px 0 #d8c3a2, 0 5px 0 #26182c;
-  white-space: nowrap;
-}
-
-@keyframes hp-descent-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* ---- RESPONSIVE: Phones & compact viewports (checked at 375x667 and 390x844) ---- */
+/* ---- RESPONSIVE: Phones & compact viewports (leaves bottom-left free for real D-pad!) ---- */
 @media (max-width: 680px) {
   .hp-card {
     min-height: 138px;
@@ -1491,7 +1463,7 @@ onBeforeUnmount(() => {
   }
 
   .hp-spots {
-    margin-top: 14px;
+    margin-top: 12px;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px 6px;
     padding-inline: 8px;
@@ -1515,31 +1487,37 @@ onBeforeUnmount(() => {
     display: none;
   }
 
+  /* Keep the long stairs anchored cleanly bottom-right so the mobile D-pad owns bottom-left */
   .hp-stairs {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    padding: 8px 10px 8px;
+    right: 8px;
+    bottom: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    padding: 4px 2px 0;
   }
 
-  .hp-stairs:hover,
-  .hp-stairs:focus-visible,
-  .hp-stairs--near {
-    transform: translateX(-50%) translateY(-2px);
+  .hp-stairs-sign {
+    margin-bottom: 0;
+    padding: 5px 8px 4px;
   }
 
-  .hp-stairs-eave {
-    width: 28px;
-    height: 44px;
-  }
-
-  .hp-stairs-steps {
-    width: 48px;
-    height: 44px;
+  .hp-stairs-title {
+    font-size: 11.5px;
   }
 
   .hp-stairs-sub {
     display: none;
+  }
+
+  .hp-stairs-house {
+    width: 26px;
+    height: 76px;
+  }
+
+  .hp-stairs-flight {
+    width: 60px;
+    height: 92px;
   }
 }
 
@@ -1550,34 +1528,42 @@ onBeforeUnmount(() => {
   }
 
   .hp-card {
-    min-height: 122px;
+    min-height: 118px;
     padding: 12px 14px;
   }
 
   .hp-intro-copy :deep(h1) {
-    font-size: 1.65rem;
+    font-size: 1.6rem;
     margin-bottom: 4px;
   }
 
   .hp-intro-copy :deep(.hp-lead),
   .hp-spot-copy :deep(.hp-lead) {
-    font-size: 0.88rem;
-    line-height: 1.38;
+    font-size: 0.86rem;
+    line-height: 1.36;
   }
 
   .hp-spot-copy :deep(.hp-tags) {
     margin-top: 6px;
   }
+
+  .hp-stairs-house {
+    height: 64px;
+  }
+
+  .hp-stairs-flight {
+    height: 78px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hp-root,
   .hp-card-swap-enter-active,
   .hp-card-swap-leave-active,
   .hp-token,
   .hp-token-card,
   .hp-stairs,
-  .hp-whisper,
-  .hp-descent {
+  .hp-whisper {
     animation-duration: 0s;
     transition: none;
   }
