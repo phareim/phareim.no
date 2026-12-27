@@ -29,9 +29,9 @@ export interface ViewInfo extends ViewDef {
   load?: () => Promise<{ default: unknown }>
 }
 
-/** Lazy module loader per engine; `three` stays code-split off `/`. */
+/** Lazy module loader per engine; `three` stays code-split off `/` and out of the SSR bundle. */
 export const ENGINE_LOADERS: Record<EngineId, (() => Promise<{ default: unknown }>) | undefined> = {
-  paper: () => import('./render/paper/view'),
+  paper: () => (import.meta.server ? Promise.reject(new Error('client-only')) : import('./render/paper/view')),
 }
 
 export const VIEWS: readonly ViewInfo[] = [

@@ -17,7 +17,7 @@ export const HOLD_S = 8
 export const BUILD_S = 2.5
 
 export type FetchMaps = () => Promise<World['maps']>
-const fetchDungeons: FetchMaps = () => import('./dungeonChunk').then(m => m.DUNGEONS)
+const fetchDungeons: FetchMaps = () => (import.meta.server ? Promise.reject(new Error('client-only')) : import('./dungeonChunk').then(m => m.DUNGEONS))
 
 /** The fetch on its way, by the world's `lazy` (which its copies share, as they share `maps`). */
 const flights = new WeakMap<object, Promise<void>>()

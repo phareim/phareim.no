@@ -41,11 +41,15 @@ export default defineNuxtConfig({
   // Nuxt 4 turns on noUncheckedIndexedAccess; the games index arrays freely,
   // so it stays off as under Nuxt 3 (2026-10-29).
   typescript: {
-    // (Not typechecked: poly-ref/, reference art and code once handed in for the polygon engine (archived on the branch
-    // `parked/polygon-engine`), untracked and not built, should a checkout still hold it; and
-    // tmp/, git-ignored scratch, where the lab writes the pages it bundles.)
-    tsConfig: { compilerOptions: { allowImportingTsExtensions: true, noEmit: true, noUncheckedIndexedAccess: false }, exclude: ['../poly-ref', '../tmp'] },
+    // (Not typechecked: poly-ref/, archived polygon reference; tmp/, lab scratch; tests/, scripts/ and servers/,
+    // plain Node .mjs suites/tools/services outside the Nuxt app.)
+    tsConfig: {
+      compilerOptions: { allowImportingTsExtensions: true, noEmit: true, noUncheckedIndexedAccess: false },
+      exclude: ['../poly-ref', '../tmp', '../tests', '../scripts', '../servers'],
+    },
   },
+
+  sourcemap: { server: false, client: false },
 
   features: {
     // Every theme's CSS is global and adds up to 82 KB, which Nuxt inlines into
@@ -57,6 +61,9 @@ export default defineNuxtConfig({
   },
 
   nitro: {
-    preset: 'cloudflare-pages'
+    preset: 'cloudflare-pages',
+    sourceMap: false,
+    // Skip single-threaded Terser on the server bundle (saves ~10-15 s; Cloudflare compresses Worker uploads).
+    minify: false,
   }
 });

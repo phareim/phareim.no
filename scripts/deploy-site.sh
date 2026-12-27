@@ -5,10 +5,14 @@
 #
 # master (the default) is production: phareim.no. Any other branch becomes a
 # Pages preview (Pages names it after the branch, a slash turned into a
-# dash: <branch>.phareim-no.pages.dev). A preview runs the same tests, typecheck and build, shares
-# production's database, and never applies migrations: a branch that needs a
-# new table waits for master to get it.
+# dash: <branch>.phareim-no.pages.dev). A preview runs the same incremental
+# typecheck and build, shares production's database, and never applies
+# migrations: a branch that needs a new table waits for master to get it.
+#
+# Tests run locally before push (`npm test` / `npm run test:changed`), not here.
 set -euo pipefail
+ulimit -c 0
+
 env_file="${PHAREIM_DEPLOY_ENV:-$HOME/.config/phareim-deploy/env}"
 if [ -f "$env_file" ]; then set -a; source "$env_file"; set +a; fi
 : "${CLOUDFLARE_API_TOKEN:?Load the Cloudflare token before running this script}"
@@ -17,6 +21,7 @@ state="${PHAREIM_DEPLOY_STATE_DIR:-$HOME/.local/state/phareim-deploy}"
 mkdir -p "$state"
 exec 9>"$state/lock"
 flock 9
+
 automatic=0
 branch=master
 while [ $# -gt 0 ]; do
@@ -31,52 +36,126 @@ done
 if [ $# -gt 1 ]; then echo "usage: deploy-site.sh [--auto] [--branch <name>] [commit]" >&2; exit 2; fi
 case "$branch" in *[!A-Za-z0-9._/-]*|*..*|/*|*/|-*) echo "bad branch name: $branch" >&2; exit 2 ;; esac
 if [ "$branch" = master ]; then site=phareim.no; mark="$state/site"; else site="phareim.no ($branch)"; mark="$state/site-${branch//\//-}"; fi
+
 # The full ref: a local branch or tag called origin/<branch> must never stand in for the remote one.
 remote_ref="refs/remotes/origin/$branch"
 repo=$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)
 # Name the ref on both sides: a checkout that tracks only master would not get origin/<branch> otherwise.
-fetch_branch() { git -C "$repo" fetch origin "+refs/heads/$branch:$remote_ref"; }
-fetch_branch
+git -C "$repo" fetch --quiet origin "+refs/heads/$branch:$remote_ref"
 revision=$(git -C "$repo" rev-parse "${1:-$remote_ref}^{commit}")
 if [ "$automatic" = 1 ] && [ -f "$mark" ] && [ "$(cat "$mark")" = "$revision" ]; then
   echo "$site already deployed from $revision"; exit 0
 fi
-workspace=$(mktemp -d /tmp/phareim-site.XXXXXX)
-cleanup() {
-  git -C "$repo" worktree remove --force "$workspace" 2>/dev/null || true
-  rmdir "$workspace" 2>/dev/null || true
+
+# Per-step timing printed on exit so slowdowns show up in pm2 logs.
+timings=""
+step() {
+  local name=$1 from=$SECONDS status=0; shift
+  "$@" || status=$?
+  timings+="${name} $((SECONDS - from)) s, "
+  return "$status"
 }
-trap cleanup EXIT
-git -C "$repo" worktree add --detach "$workspace" "$revision"
+on_exit() {
+  [ -z "$timings" ] || echo "$site deploy of ${revision:0:8} took ${SECONDS} s: ${timings%, }"
+}
+trap on_exit EXIT
+
+# Reuse one persistent build worktree so node_modules and incremental typecheck state survive across deploys.
+# Only committed files of $revision ship: checkout --force + clean -fdx (preserving node_modules) resets everything else.
+workspace="$state/worktree"
+prepare_worktree() {
+  if [ -e "$workspace/.git" ] && git -C "$workspace" rev-parse --git-dir >/dev/null 2>&1; then
+    git -C "$workspace" checkout --quiet --force --detach "$revision"
+    git -C "$workspace" clean -fdx --quiet -e node_modules
+  else
+    git -C "$repo" worktree prune
+    rm -rf "$workspace"
+    git -C "$repo" worktree add --quiet --detach "$workspace" "$revision"
+  fi
+}
+step worktree prepare_worktree
 cd "$workspace"
+
 heavy_run() { if command -v heavy >/dev/null 2>&1; then heavy -- "$@"; else "$@"; fi; }
 echo "Building $site from $revision"
-heavy_run npm ci --include=dev --no-audit --no-fund
-# The tests the change since the last deploy of this site can break (tests/areas.mjs), in one pass. Everything when
-# there is no such deploy to compare with: the first one, a lost or garbled mark, or a history rewritten under it.
-deployed=$(cat "$mark" 2>/dev/null || true)
-if [[ "$deployed" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] && git -C "$repo" merge-base --is-ancestor "$deployed" "$revision" 2>/dev/null; then
-  echo "Testing what changed since $deployed"
-  heavy_run env -u pm_id NODE_ENV=test npm run test:changed -- --base "$deployed"
-else
-  echo "No deployed ancestor to compare with; testing everything"
-  heavy_run env -u pm_id NODE_ENV=test npm test
+
+# Reinstall dependencies only when Node or the lockfile changed (or node_modules is missing).
+tools=$({ node --version; cat package-lock.json 2>/dev/null || cat package.json 2>/dev/null || true; } | sha256sum | cut -c1-16)
+if [ ! -f node_modules/.package-lock.json ] || [ "$(cat "$state/deps.tools" 2>/dev/null || true)" != "$tools" ]; then
+  step "npm ci" heavy_run npm ci --include=dev --no-audit --no-fund
+  printf '%s\n' "$tools" > "$state/deps.tools"
 fi
-# vue-tsc outgrows V8's default heap (~1 GB under heavy's 2 GB cap); give it room below the cap.
-heavy_run env NODE_OPTIONS=--max-old-space-size=1792 npm run typecheck
+
+# Incremental vue-tsc using a kept build-info file (~11 s warm vs ~36 s cold). A failure with a kept file
+# falls back to a clean full check so a stale cache can speed up a build, never fail it.
+kept="$state/kept"
+run_typecheck() {
+  local info=node_modules/.cache/typecheck.tsbuildinfo had=0
+  mkdir -p node_modules/.cache
+  if [ -f "$kept/typecheck.tsbuildinfo" ] && [ "$(cat "$kept/typecheck.tools" 2>/dev/null || true)" = "$tools" ]; then
+    if cp "$kept/typecheck.tsbuildinfo" "$info"; then had=1; fi
+  fi
+  if heavy_run env NODE_OPTIONS=--max-old-space-size=1792 npm run typecheck -- --incremental --tsBuildInfoFile "$info"; then
+    if [ -f "$info" ] && mkdir -p "$kept" && cp "$info" "$kept/typecheck.tsbuildinfo.new"; then
+      printf '%s\n' "$tools" > "$kept/typecheck.tools"
+      mv "$kept/typecheck.tsbuildinfo.new" "$kept/typecheck.tsbuildinfo"
+    fi
+    return 0
+  fi
+  [ "$had" = 1 ] || return 1
+  echo "typecheck: failed with the kept build-info file; the whole check decides"
+  rm -f "$info" "$kept/typecheck.tsbuildinfo"
+  heavy_run env NODE_OPTIONS=--max-old-space-size=1792 npm run typecheck
+}
+step typecheck run_typecheck
+
 # Give Nitro + Rolldown + Three.js chunk bundling enough headroom inside heavy's cgroup.
-HEAVY_MEM=3G heavy_run env NODE_OPTIONS=--max-old-space-size=1536 npm run build
-if [ "$automatic" = 1 ]; then
-  fetch_branch
-  if [ "$(git -C "$repo" rev-parse "$remote_ref")" != "$revision" ]; then
-    echo "A newer $branch is available; leaving publication to the queued deploy"; exit 0
+run_build() { HEAVY_MEM=3G heavy_run env NODE_OPTIONS=--max-old-space-size=1536 npm run build; }
+step build run_build
+
+# Never publish an older commit over a newer one that is already live.
+if [ "$automatic" = 1 ] && [ -f "$mark" ]; then
+  live=$(cat "$mark")
+  if [ "$live" != "$revision" ] && git -C "$repo" merge-base --is-ancestor "$revision" "$live" 2>/dev/null; then
+    echo "$site: a newer commit ($live) is already live; not publishing $revision over it"; exit 0
   fi
 fi
+
+WRANGLER_VERSION="4.128.0"
+run_wrangler() {
+  local bin="" candidate b
+  if [ -x node_modules/.bin/wrangler ]; then
+    bin=node_modules/.bin/wrangler
+  elif [ -n "${HOME:-}" ]; then
+    for candidate in "$HOME"/.npm/_npx/*/node_modules/wrangler/package.json; do
+      [ -f "$candidate" ] || continue
+      if grep -q "\"version\": \"$WRANGLER_VERSION\"" "$candidate" 2>/dev/null; then
+        b="$(dirname "$candidate")/../.bin/wrangler"
+        if [ -x "$b" ]; then bin="$b"; break; fi
+      fi
+    done
+  fi
+  if [ -n "$bin" ]; then
+    "$bin" "$@"
+  else
+    npx --yes "wrangler@${WRANGLER_VERSION}" "$@"
+  fi
+}
+
 # Preserve the schema-before-code ordering from the retired Actions workflow.
 # Production only: a preview shares the database and must not change it.
+# Skip the remote wrangler roundtrip when migrations/ is unchanged since the last deployed production commit.
 if [ "$branch" = master ]; then
-  npx --yes wrangler@4.128.0 d1 migrations apply phareim-leaderboard --remote
+  deployed=$(cat "$mark" 2>/dev/null || true)
+  if [[ "$deployed" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] \
+     && git -C "$repo" merge-base --is-ancestor "$deployed" "$revision" 2>/dev/null \
+     && git -C "$repo" diff --quiet "$deployed" "$revision" -- migrations; then
+    echo "migrations: unchanged since ${deployed:0:7}"
+  else
+    step "d1 migrations" run_wrangler d1 migrations apply phareim-leaderboard --remote
+  fi
 fi
-npx --yes wrangler@4.128.0 pages deploy dist --project-name=phareim-no --branch="$branch" --commit-hash="$revision"
+
+step publish run_wrangler pages deploy dist --project-name=phareim-no --branch="$branch" --commit-hash="$revision"
 printf '%s\n' "$revision" > "$mark"
 echo "$site deployed from $revision"

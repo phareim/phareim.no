@@ -7,7 +7,7 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
-    "typecheck": "nuxi typecheck",
+    "typecheck": "nuxt prepare && vue-tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "test:changed": "node scripts/test-affected.mjs --worktree",
     "test:portal": "node scripts/test-affected.mjs --area portal",
