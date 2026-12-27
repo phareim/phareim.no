@@ -10,6 +10,8 @@
  */
 import * as THREE from 'three'
 import { lookOf } from '../looks/index'
+import { STAIR_MID } from '../../world/stairs'
+import type { FrameUI } from '../renderer'
 import type { Look } from '../looks/base'
 import type { MapKind, ViewSide } from '../../types'
 import { TILE } from '../../types'
@@ -112,6 +114,8 @@ export interface PaperStage {
     tiltDeg?: number,
     heroFocus?: { x: number; y: number },
     look?: Look['stage'],
+    /** The front page over the world: how much further off and lower down the picture is (`FrameUI.front`). */
+    front?: FrameUI['front'],
   ): { focusX: number; focusZ: number }
   /** Sync key theatre light, Side A/B CRT mood, shadow frustum, stop-motion clock, and pooled point lights. */
   updateLighting(input: PaperLightingInput): void
@@ -334,6 +338,8 @@ export function createPaperStage(): PaperStage {
     shadowDirty = true
   }
 
+  let lastDrop = ''
+
   function updateCamera(
     focusTileX: number,
     focusTileY: number,
@@ -347,6 +353,7 @@ export function createPaperStage(): PaperStage {
     tiltDeg = 50,
     heroFocus?: { x: number; y: number },
     look?: Look['stage'],
+    front?: FrameUI['front'],
   ): { focusX: number; focusZ: number } {
     const ek = smoothstep01(k)
     const clampedTilt = Math.max(30, Math.min(72, tiltDeg))
@@ -387,6 +394,7 @@ export function createPaperStage(): PaperStage {
     // (A phone's rooms are tall enough to show their walls already.)
     const into = look && !isPortrait ? look : null
     if (into) paperDist *= into.far
+    if (front) paperDist *= lerp(1, front.far, front.k)
     const dist = lerp(classicDist, paperDist, ek)
 
     // 3. Measure actual zoomed ground half-spans at k = 1 so camera clamping and north-horizon tilt
@@ -423,6 +431,14 @@ export function createPaperStage(): PaperStage {
       paperFocusY -= lerp(into.north[0], into.north[1], south)
     }
 
+    if (front && heroFocus) {
+      // (The front page stands still round the head of the stairs, and goes along only when the hero would leave it.)
+      const room = Math.max(0, paperHalfX - 1.6)
+      const off = heroFocus.x - STAIR_MID
+      paperFocusX = lerp(paperFocusX, STAIR_MID + Math.sign(off) * Math.max(0, Math.abs(off) - room), front.k)
+      paperFocusY = lerp(paperFocusY, zoomedHalfZ * (isPortrait ? 0.72 : 0.88), front.k)
+    }
+
     const resolvedX = lerp(focusTileX, paperFocusX, ek)
     const resolvedZ = lerp(focusTileY, paperFocusY, ek)
     focus.x = resolvedX
@@ -457,6 +473,15 @@ export function createPaperStage(): PaperStage {
     camera.position.set(fx, fy + vertDist, fz + horizDist)
     camera.lookAt(fx, fy, fz)
     camera.updateMatrixWorld()
+    // The front page: the same picture, let down so that the sky has room for the words.
+    const drop = front ? Math.round(front.k * ek * front.drop * size.vh * size.mult) / size.mult : 0
+    const dropKey = drop ? `${drop},${size.vw},${size.vh}` : ''
+    if (dropKey !== lastDrop) {
+      lastDrop = dropKey
+      shadowDirty = true
+      if (drop) camera.setViewOffset(size.vw, size.vh, 0, -drop, size.vw, size.vh)
+      else camera.clearViewOffset()
+    }
 
     void viewTilesW
     return { focusX: resolvedX, focusZ: resolvedZ }

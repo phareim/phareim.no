@@ -1,35 +1,33 @@
 <template>
   <main class="portal-landing">
-    <!-- Live Neon Coast mounted directly behind the homepage (standby until you step down the stairs: zero loading screen). -->
+    <!-- The world, and over it the front page while the hero stands on the terrace. One picture, one hero. -->
     <Zelda
-      v-if="coastMounted"
-      :standby="!inCoast"
-      :start-at-stairs="arrivedFromHome"
-      :auto-step-down="autoStepDown"
-      :dpad="dpadVec"
-      @ready="onCoastReady"
-      @dpad-visible="v => zeldaDpadVisible = v"
+      :home="startHome"
+      :go="go"
       @moved="moved = true"
       @phase="p => phase = p"
       @result="onResult"
-      @ascend="goUpToHome"
+      @home="onHome"
+      @front="(k, at) => site?.place(k, at)"
+      @sign="i => sign = i"
+      @open="openSign"
     />
+    <HomePage ref="site" :page="page" :active="atHome" :at="sign" @down="walk('coast')" />
 
-    <template v-if="inCoast">
+    <template v-if="!atHome">
       <button
         v-if="phase === 'play'"
         type="button"
         class="portal-home-up"
-        :class="{ 'portal-home-up--touch': showTouchDpad }"
+        :class="{ 'portal-home-up--touch': isTouch }"
         data-game-keys
-        aria-label="Back up the stairs to homepage"
-        title="Back up to homepage"
-        @click="goUpToHome"
+        aria-label="Up the stairs to the front page"
+        @click="walk('home')"
       >
         <span aria-hidden="true">&#8593;</span> HOME
       </button>
-      <p class="portal-hint" :class="{ 'portal-hint--gone': moved || phase !== 'play', 'portal-hint--touch': showTouchDpad }" aria-hidden="true">
-        {{ hint('ARROWS TO WALK · SPACE TO TALK', 'D-PAD TO WALK · TAP TO TALK') }}
+      <p class="portal-hint" :class="{ 'portal-hint--gone': moved || phase !== 'play' }" aria-hidden="true">
+        {{ hint('ARROWS TO WALK · SPACE TO TALK', 'DRAG TO WALK · TAP TO TALK') }}
       </p>
 
       <!-- The ending: over the world, where the prism was taken. -->
@@ -44,21 +42,6 @@
         </div>
       </div>
     </template>
-
-    <!-- Editable traditional homepage sitting directly at the top of the long exterior house stairs. -->
-    <HomePage
-      :active="!inCoast"
-      :dpad="dpadVec"
-      :returned-tick="returnedUpTick"
-      @enter-coast="enterCoast"
-      @preload="mountCoastSoon"
-    />
-
-    <!-- Real mobile D-pad shared across homepage & Neon Coast so your thumb stays uninterrupted down the stairs. -->
-    <PaperDpad
-      v-if="showTouchDpad && (!inCoast || zeldaDpadVisible)"
-      @move="v => dpadVec = v"
-    />
 
     <!-- The town as plain HTML, for search engines and screen readers. Hidden
       until a keyboard user tabs into it; then it shows as a panel. -->
@@ -84,7 +67,8 @@
 <script setup lang="ts">
 /**
  * The Portal's page: the world (town, coast and Neon Shrine, `zelda/Zelda.vue`)
- * fills the locked viewport, a hint says how to walk until the first step,
+ * fills the locked viewport, with the front page's words over it while the hero
+ * is up on the terrace (`HomePage.vue`), a hint says how to walk until the first step,
  * the ending panel shows when the quest is won, and a hidden index carries
  * the same places as real links. The links' addresses come from the world's
  * exits, so the town and the index cannot drift apart; the newsstand's two
@@ -93,40 +77,33 @@
 import { profile } from '~/themes/content'
 import { liveThemes } from '~/themes'
 import HomePage from './HomePage.vue'
-import PaperDpad from './PaperDpad.vue'
+import homepageRaw from '~/homepage.html?raw'
+import { parseHomepageHtml } from './homepageParser'
+import { SIGNS } from '~/themes/zelda/world/stairs'
 import { worldExits } from '~/themes/zelda/world/core'
 import { NEWS_BASE, WRITING_URL } from '~/themes/zelda/newsLinks'
 import { formatPlayTime } from '~/themes/zelda/progress'
 import { setTreeCounts } from '~/themes/zelda/render/tree'
 
-const loadZelda = () => import('~/themes/zelda/Zelda.vue')
-const Zelda = defineAsyncComponent(loadZelda)
+const Zelda = defineAsyncComponent(() => import('~/themes/zelda/Zelda.vue'))
 
 const route = useRoute()
 const router = useRouter()
-const { navigationLocked } = useTheme()
 const { hint, isTouch } = useInputMode()
 
-const returnedFromGame = ref(false)
-const arrivedFromHome = ref(false)
-const autoStepDown = ref(false)
-const enteredCoast = ref(false)
-const coastMounted = ref(false)
-const coastReady = ref(false)
-const pendingEnter = ref(false)
-const returnedUpTick = ref(0)
-const dpadVec = ref({ x: 0, y: 0 })
-const zeldaDpadVisible = ref(true)
-const coarseTouch = ref(false)
+// The front page (`homepage.html`), and its profiles' signs for the world to put up.
+const page = parseHomepageHtml(homepageRaw)
+SIGNS.splice(0, SIGNS.length, ...page.spots.map(s => ({ icon: s.icon, color: s.accent })))
 
-const showTouchDpad = computed(() => isTouch.value || coarseTouch.value)
-
-const inCoast = computed(() =>
-  route.query.coast === '1' ||
-  route.query.theme === 'zelda' ||
-  returnedFromGame.value ||
-  enteredCoast.value,
-)
+/** `/` is the front page; `/?coast=1` (and the game's old address) is the town. */
+const onCoast = () => route.query.coast === '1' || route.query.theme === 'zelda'
+/** Back from a game: the hero stands where he left, not on the terrace. */
+const cameBack = () => { try { return !!sessionStorage.getItem('portal.return') } catch { return false } }
+const startHome = !onCoast()
+const atHome = ref(startHome)
+const site = ref<InstanceType<typeof HomePage> | null>(null)
+const sign = ref(-1)
+const go = ref<{ to: 'home' | 'coast'; n: number }>({ to: 'coast', n: 0 })
 
 const moved = ref(false)
 const phase = ref<'play' | 'won'>('play')
@@ -137,104 +114,42 @@ function onResult(r: { elapsed: number; best: number | null }) {
   result.value = r
 }
 
-function mountCoastSoon() {
-  if (coastMounted.value) return
-  void loadZelda().then(() => {
-    coastMounted.value = true
-  }).catch(() => {})
+/** Have the hero walk the stairs, down or up. */
+function walk(to: 'home' | 'coast') {
+  ;(document.activeElement as HTMLElement | null)?.blur?.()
+  go.value = { to, n: go.value.n + 1 }
 }
 
-function revealCoast() {
-  pendingEnter.value = false
-  arrivedFromHome.value = true
-  enteredCoast.value = true
-  moved.value = false
-  phase.value = 'play'
-  if (route.query.coast !== '1') {
-    void router.push({ path: '/', query: { coast: '1' } })
-  }
+/** The address is changing because the hero walked, not the other way round. */
+let walked = false
+
+/** The hero has gone down to the town or come up from it: the address follows, so the browser's Back takes the stairs too. */
+function onHome(on: boolean) {
+  atHome.value = on
+  if (on === !onCoast()) return
+  walked = true
+  if (!on) { void router.push({ path: '/', query: { coast: '1' } }); return }
+  if ((window.history.state as { back?: unknown } | null)?.back === '/') router.back()
+  else void router.push('/')
 }
 
-function onCoastReady() {
-  coastReady.value = true
-  if (pendingEnter.value) revealCoast()
-}
-
-function enterCoast(opts?: { autoStep?: boolean }) {
-  autoStepDown.value = !!opts?.autoStep
-  if (!coastMounted.value) {
-    coastMounted.value = true
-  }
-  if (coastReady.value) {
-    revealCoast()
-  } else {
-    pendingEnter.value = true
-  }
-}
-
-function goUpToHome() {
-  pendingEnter.value = false
-  returnedFromGame.value = false
-  arrivedFromHome.value = false
-  autoStepDown.value = false
-  enteredCoast.value = false
-  navigationLocked.value = false
-  returnedUpTick.value++
-  try { sessionStorage.removeItem('portal.return') } catch { /* ignore */ }
-  const back = import.meta.client ? (window.history.state as { back?: unknown } | null)?.back : null
-  if (back === '/') router.back()
-  else void router.push({ path: '/', query: {} })
-}
-
-// Browser Back button from `/?coast=1` returns cleanly to the traditional homepage `/`
-watch(() => route.query.coast, (val, oldVal) => {
-  if (val === '1' && !coastMounted.value) coastMounted.value = true
-  if (oldVal === '1' && val !== '1') {
-    enteredCoast.value = false
-    returnedFromGame.value = false
-    returnedUpTick.value++
-  }
+watch(() => route.fullPath, () => {
+  // (The hero went first, and the address after him.)
+  if (walked) { walked = false; return }
+  // (Off to a game: the page is leaving.)
+  if (route.query.theme && route.query.theme !== 'zelda') return
+  walk(onCoast() ? 'coast' : 'home')
 })
 
-watch(inCoast, (coast) => {
-  if (coast && !coastMounted.value) coastMounted.value = true
-  if (!coast) {
-    navigationLocked.value = false
-    arrivedFromHome.value = false
-    moved.value = false
-    phase.value = 'play'
-  }
-})
-
-function onFirstTouch(e: PointerEvent) {
-  if (e.pointerType === 'touch') coarseTouch.value = true
+function openSign(i: number) {
+  const href = page.spots[i]?.href
+  if (href) window.open(href, '_blank', 'noopener,noreferrer')
 }
 
-// Back from a game or a page: return straight into the Neon Coast. Otherwise warm up Neon Coast behind the homepage.
 onMounted(() => {
-  try {
-    coarseTouch.value = window.matchMedia('(hover: none) and (pointer: coarse)').matches
-  } catch { /* keep false */ }
-  window.addEventListener('pointerdown', onFirstTouch, { passive: true })
-  try {
-    if (sessionStorage.getItem('portal.return')) {
-      returnedFromGame.value = true
-      moved.value = true
-      coastMounted.value = true
-    }
-  } catch { /* keep default homepage */ }
-  if (inCoast.value) {
-    coastMounted.value = true
-  } else {
-    // Mount Neon Coast quietly behind the homepage right after initial paint so walking down the stairs has 0ms wait.
-    window.setTimeout(mountCoastSoon, 120)
-  }
+  if (cameBack()) { atHome.value = false; moved.value = true }
   void loadTree()
   countVisit()
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('pointerdown', onFirstTouch)
 })
 
 // The tree on the beach: today's deploys and visitors (server/api/tree.get.ts). Until they arrive it has its plain look.

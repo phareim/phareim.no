@@ -69,13 +69,21 @@ describe('editable homepage (homepage.html)', () => {
     assert.equal(parsed.stairs.subtitle, 'Outside')
   })
 
-  it('defines a continuous 7-tile rising exterior staircase on col 23 beside Petter\'s house', () => {
-    const { HOUSE_STAIRS, houseStairY } = stairsMod
-    const top = houseStairY('overworld', HOUSE_STAIRS.col + 0.5, HOUSE_STAIRS.topRow)
-    const mid = houseStairY('overworld', HOUSE_STAIRS.col + 0.5, 4.5)
-    const bot = houseStairY('overworld', HOUSE_STAIRS.col + 0.5, HOUSE_STAIRS.bottomRow + 1)
-    assert.ok(top > mid && mid > bot, `stairs descend smoothly: ${top} > ${mid} > ${bot}`)
-    assert.equal(houseStairY('overworld', HOUSE_STAIRS.col - 1, 4.5), null)
-    assert.equal(houseStairY('home', HOUSE_STAIRS.col + 0.5, 4.5), null)
+  it('has a flight of stairs that goes step by step from the terrace, through the house, to the plaza', () => {
+    const { STAIRS, STAIR_MID, TERRACE, HOME_SPOT, FOOT_SPOT, houseY, frontOf } = stairsMod
+    const at = z => houseY('overworld', STAIR_MID, z)
+    const heights = []
+    for (let z = STAIRS.z0; z < STAIRS.z1; z += 0.01) heights.push(at(z))
+    assert.equal(heights[0], TERRACE.y, 'the head of the stairs is level with the terrace')
+    assert.ok(heights.every((y, i) => !i || y <= heights[i - 1]), 'it only goes down')
+    assert.ok(heights.every((y, i) => !i || heights[i - 1] - y < 0.05), 'and nowhere drops off')
+    // Treads, not a ramp: half the way is level.
+    assert.ok(heights.filter((y, i) => i && y === heights[i - 1]).length > heights.length * 0.4, 'it has treads')
+    assert.ok(Math.abs(at(STAIRS.z1 - 0.001) - STAIRS.foot) < 0.05, 'the foot is level with the plaza')
+    assert.equal(at(FOOT_SPOT.y), null)
+    assert.equal(houseY('home', STAIR_MID, 4.5), null, 'no other map has it')
+    // The page is up on the terrace and gone in the town.
+    assert.equal(frontOf('overworld', HOME_SPOT.x, HOME_SPOT.y), 1)
+    assert.equal(frontOf('overworld', FOOT_SPOT.x, FOOT_SPOT.y), 0)
   })
 })

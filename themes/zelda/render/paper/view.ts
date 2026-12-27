@@ -406,6 +406,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       tilt,
       heroFocus,
       lookOf(def.look).stage,
+      ui.front,
     )
 
     // 2. Sync layered cut-paper terrain, scalloped water, 3D folded buildings, view blocks & zone set-pieces.
@@ -522,6 +523,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       poses,
       sideMix,
       sideBMix: sideMix,
+      words: ui.front?.k ?? 0,
       showReels: !s.flags.boss && !s.flags['pw.done'],
     })
     stage.updateLighting({
@@ -605,6 +607,13 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       finish,
       outCanvas,
     )
+
+    ui.onPlace?.((x, y, up) => {
+      const p = stage.projectToScene(x, y, up)
+      return { x: (scr.ox + p.x * scr.scale) / scr.dpr, y: (scr.oy + p.y * scr.scale) / scr.dpr }
+    })
+    // (The front page is a page: nothing of the game's is written over it, but its menu if that is open.)
+    if (ui.front && !ui.paused && !s.dialog) return
 
     // 9. Draw HUD, exit prompt labels, dialogs, map & pause menus aligned to 3D `Stands` projections.
     const heroElev = terrain.getGroundElevation(s.hero.x, s.hero.y)

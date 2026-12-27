@@ -4,25 +4,25 @@
   Edit this file directly to update the start of phareim.no.
 
   1. <header data-intro>
-     Shown in the upper part of the page when the character is walking
-     around freely (not standing on an icon).
+     The page's own words, over the sky. The eyebrow is the line at the top
+     left, the meta line stands at the top right.
 
   2. <section data-spots>
-     Each <article data-spot="..."> becomes a walkable icon on the page.
-     When the character walks over an icon, the HTML inside that
-     <article> is shown in the upper part of the page.
+     Each <article data-spot="..."> becomes a link on the page and a sign
+     on the terrace. When the character walks up to a sign, the HTML
+     inside that <article> is shown in place of the page's own words.
 
      Attributes on <article>:
        data-spot    Unique id (e.g. "linkedin", "x", "github")
        data-icon    Built-in icon: linkedin | x | github | bluesky | facebook | writing | miles | globe
-       data-label   Short label under the icon
-       data-href    Profile URL opened when clicking "Visit" or pressing Enter
-       data-accent  Optional hex accent colour for the paper card stripe
+       data-label   Short label over the sign
+       data-href    Profile URL the link, the button and the sign open
+       data-accent  Optional hex colour for the sign
        data-cta     Optional button text (defaults to "Open <label>")
 
   3. <aside data-stairs>
-     Text shown beside the stairs going down the outside of Petter's
-     house to the Neon Coast.
+     The arrow at the bottom, down the stairs through Petter's house to
+     the Neon Coast. The second line is its tooltip.
 -->
 
 <header data-intro>
@@ -139,6 +139,6 @@
 </section>
 
 <aside data-stairs>
-  <strong data-stairs-title>The Neon Coast</strong>
-  <span data-stairs-sub>Stairs down the outside of my house</span>
+  <strong data-stairs-title>Neon Coast</strong>
+  <span data-stairs-sub>Down the stairs, through my house</span>
 </aside>

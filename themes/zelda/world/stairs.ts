@@ -1,32 +1,63 @@
 /**
- * The long exterior wooden staircase climbing the outside east wall of Petter's
- * house in the Neon Coast (`overworld`, col 23, rows 1–7).
- * Shared by the Paper Theatre elevation helper (`atlas8bit.ts`), the 3D stair
- * mesh (`zones/coast.ts`), and the shell's walk-up/walk-down handoff (`Zelda.vue`).
+ * The top of Petter's house: the roof terrace the front page stands on, and the flight of stairs that runs from it down
+ * through the house and out of a doorway onto the plaza (`overworld`). One set of measures for the ground's height
+ * (`render/paper/atlas8bit.ts`), what is built there (`render/paper/zones/house.ts`), the flat picture (`render/tiles.ts`)
+ * and the shell, which shows the front page while the hero is up here (`Zelda.vue`, docs/games/portal.md).
+ *
+ * Tiles throughout; x and z are the map's own columns and rows, y is up.
  */
-export const HOUSE_STAIRS = {
-  col: 23,
-  topRow: 1,
-  bottomRow: 7,
-  topY: 2.35,
-  bottomY: 0.07,
-  /** Hero Y below which walking up transitions seamlessly onto the homepage. */
-  ascendY: 1.42,
-  /** Where the hero starts at the top of the stairs when walking down from the homepage. */
-  spawnX: 23.5,
-  spawnY: 1.72,
-} as const
+
+/** The terrace: two rows deep, over the house and the library beside it. */
+export const TERRACE = { x0: 15, x1: 31, z0: 1, z1: 3, y: 3 } as const
+
+/** The flight: two tiles wide, as deep as the house. The last of it runs under the roof, from `cover` to the doorway at `z1`. */
+export const STAIRS = { x0: 22, x1: 24, z0: 3, z1: 8, foot: 0.07, steps: 13, cover: 6.45 } as const
+
+export const STAIR_MID = (STAIRS.x0 + STAIRS.x1) / 2
+export const STAIR_RISE = (TERRACE.y - STAIRS.foot) / STAIRS.steps
+export const STAIR_TREAD = (STAIRS.z1 - STAIRS.z0) / STAIRS.steps
+
+/** Where a visit begins: at the head of the stairs. */
+export const HOME_SPOT = { x: STAIR_MID, y: 2.5 } as const
+/** Where the stairs let the hero out. */
+export const FOOT_SPOT = { x: STAIR_MID, y: 8.9 } as const
+
+export const onTerrace = (x: number, z: number) => x >= TERRACE.x0 && x < TERRACE.x1 && z >= TERRACE.z0 && z < TERRACE.z1
+export const onStairs = (x: number, z: number) => x >= STAIRS.x0 && x < STAIRS.x1 && z >= STAIRS.z0 && z < STAIRS.z1
+
+const ease = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c) }
+
+/** Which step the hero is on, 0 at the head; -1 off the stairs. A change is a footfall. */
+export const stepAt = (x: number, z: number) => (onStairs(x, z) ? Math.floor((z - STAIRS.z0) / STAIR_TREAD) : -1)
 
 /**
- * Exact 3D elevation on Petter's long exterior house stairs, or null anywhere
- * outside the staircase corridor (`overworld`, col 23, rows 1–7).
+ * How high the ground is up here, or null where it is the map's own. A step is level and the foot comes down at its
+ * edge, so walking the flight goes step by step; it is no ramp.
  */
-export function houseStairY(mapId: string, tileX: number, tileY: number): number | null {
+export function houseY(mapId: string, x: number, z: number): number | null {
   if (mapId !== 'overworld') return null
-  if (Math.floor(tileX) !== HOUSE_STAIRS.col) return null
-  const zTop = HOUSE_STAIRS.topRow
-  const zBot = HOUSE_STAIRS.bottomRow + 1
-  if (tileY < zTop || tileY > zBot) return null
-  const frac = Math.max(0, Math.min(1, (zBot - tileY) / (zBot - zTop)))
-  return HOUSE_STAIRS.bottomY + frac * (HOUSE_STAIRS.topY - HOUSE_STAIRS.bottomY)
+  if (onTerrace(x, z)) return TERRACE.y
+  if (!onStairs(x, z)) return null
+  const at = (z - STAIRS.z0) / STAIR_TREAD
+  const i = Math.floor(at)
+  return TERRACE.y - STAIR_RISE * (i + ease((at - i - 0.5) / 0.5))
+}
+
+/** How much of the front page is up, 1 on the terrace to 0 near the foot of the stairs: the page rolls off as the hero walks down. */
+export function frontOf(mapId: string, x: number, z: number): number {
+  if (mapId !== 'overworld' || !(onTerrace(x, z) || onStairs(x, z))) return 0
+  return 1 - ease((z - STAIRS.z0 - 0.2) / (STAIRS.z1 - STAIRS.z0 - 1.4))
+}
+
+/** The front page's signs along the back of the terrace: one per profile in `homepage.html`, handed over by the page (`portal/Landing.vue`). */
+export const SIGNS: { icon: string; color: string }[] = []
+/** How far apart the signs stand (the page sets it by the screen's width), and the one the hero is at (-1: none). */
+export const signs = { gap: 2.4, at: -1 }
+export const SIGN_Z = 1.2
+export const signX = (i: number) => STAIR_MID + (i - (SIGNS.length - 1) / 2) * signs.gap
+/** The sign the hero stands before, or -1. */
+export function signAt(x: number, z: number): number {
+  if (!onTerrace(x, z) || z > 1.95) return -1
+  for (let i = 0; i < SIGNS.length; i++) if (Math.abs(x - signX(i)) < signs.gap * 0.45) return i
+  return -1
 }

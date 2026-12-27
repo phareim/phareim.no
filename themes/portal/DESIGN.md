@@ -1,7 +1,7 @@
 # The Portal — design
 
-phareim.no opens on a small neon town you walk around in, drawn with the
-Neon Shrine engine and art. Petter's name is painted into the world. The
+phareim.no is a small neon town you walk around in, drawn with the Neon
+Shrine engine and art, and its front page is a roof terrace in it. Petter's name is painted into the world. The
 buildings lead to everything else on the site: an arcade hall with a cabinet
 per game, Petter's own house (who he is, where to find him), and a kiosk and
 signs for the public projects. It replaces the Player One theme (retired)
@@ -27,7 +27,9 @@ is in `themes/zelda/`.
   the game is idle (a game's own Escape use wins), or the back button.
 - Coming back, the hero stands where they left: in front of the cabinet or
   outside the door they used (sessionStorage `portal.return`).
-- A reload or a new visit starts on the plaza, facing the name, carrying
+- A new visit starts on the roof of Petter's house: the front page, with the
+  stairs down through the house to the town (`docs/games/portal.md`, "The front
+  page"). `/?coast=1` starts on the plaza, facing the name. The hero carries
   whatever the save holds. The arcade games open on their own title
   screens (that screen is the insert-coin moment and shows the controls).
 

@@ -45,6 +45,8 @@ export type SfxName =
   | 'echo' | 'echoCut'
   // The stomp coming down
   | 'stomp'
+  // A foot on a stair of Petter's house
+  | 'step'
   // Expanded hero combat techniques: Heavy Cleave, Parry Riposte, Lance Thrust, Super Whirl, Echo Resonance
   | 'cleave' | 'riposte' | 'lance' | 'superWhirl' | 'resonance'
   // The Paperwood: a pencil turning a reel, the tape it draws tight, tape let go, a deck started; and its foes' own
@@ -3611,6 +3613,13 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       tone({ f: 50, to: 120, dur: 1, type: 'sawtooth', vol: 0.13, attack: 0.35, at: 0.12, lp: 900 })
       tone({ f: 100, to: 240, dur: 0.95, type: 'square', vol: 0.05, attack: 0.35, at: 0.14, lp: 1400 })
       ;[0.55, 0.68, 0.74, 0.9].forEach(at => nz({ dur: 0.025, vol: 0.14, type: 'highpass', f: 5000, at }))
+    },
+    // (Wood, with a runner on it: a soft knock and a creak now and then, never twice quite the same.)
+    step() {
+      const f = 150 + Math.random() * 40
+      tone({ f, to: f * 0.55, dur: 0.07, type: 'sine', vol: 0.26 })
+      nz({ dur: 0.045, vol: 0.13, type: 'lowpass', f: 900 })
+      if (Math.random() < 0.16) tone({ f: 320, to: 270, dur: 0.09, type: 'triangle', vol: 0.03, at: 0.03 })
     },
     land() {
       tone({ f: 140, to: 45, dur: 0.22, type: 'sine', vol: 0.5 })

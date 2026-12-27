@@ -25,7 +25,7 @@ if (shots) mkdirSync(shots, { recursive: true })
 const SAVE = {
   v: 2, map: 'overworld', entry: 'hut', hp: 6, maxHp: 8,
   inv: { sword: true, bombBag: true, bombs: 4, disc: true, bits: 12, keys: 0, bigKey: false, pieces: 1, selected: 'disc', prism: false, hook: false, arc: false, bigBag: false, shrooms: 0, keyrings: {} },
-  flags: ['item:sword', 'item:disc', 'item:bombBag'], rng: 7, elapsed: 900,
+  flags: ['item:sword', 'item:disc', 'item:bombBag', 'item:cassette'], rng: 7, elapsed: 900,
 }
 
 let b

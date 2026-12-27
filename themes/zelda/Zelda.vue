@@ -4,7 +4,7 @@
   <canvas ref="canvas" class="zelda-canvas" :class="{ px16: dress16, 'zelda-canvas--paused': paused, 'zelda-canvas--talking': talking, 'zelda-canvas--banner': bannered }" @contextmenu.prevent />
   <!-- Measures the notch and status-bar insets for the HUD (installed web app, landscape). -->
   <div ref="safeProbe" class="zelda-safe" aria-hidden="true" />
-  <EscHold :class="{ px16: dress16 }" :data-dev="devOn || undefined" class="zelda-esc" :is-active="() => phase === 'play' && !panel" :paused="paused" :show-paused="false" label="HOLD ESC FOR TOWN" @tap="escTap" @hold="toTown" />
+  <EscHold :class="{ px16: dress16 }" :data-dev="devOn || undefined" class="zelda-esc" :is-active="() => phase === 'play' && !panel && !atHome" :paused="paused" :show-paused="false" label="HOLD ESC FOR TOWN" @tap="escTap" @hold="toTown" />
   <!-- The corner (`render/corner.ts`): one object, painted on one canvas that takes no pointer, with three real
     buttons laid over it from `cornerLayout`. The chart is its body and the frame's shape says the view: a square in
     the 8-bit view, a 2:1 diamond in the isometric one, turning with the world. A press on the chart opens the menu
@@ -21,7 +21,7 @@
     v-if="phase === 'play'"
     ref="corner"
     class="zelda-corner"
-    :class="{ px16: dress16, 'zelda-corner--touch': touchUI, 'zelda-corner--away': paused || !!panel || talking || leaving, 'zelda-corner--night': turnStage === 'night', 'zelda-corner--dawn': turnStage === 'dawn' }"
+    :class="{ px16: dress16, 'zelda-corner--touch': touchUI, 'zelda-corner--away': paused || !!panel || talking || leaving || atHome, 'zelda-corner--night': turnStage === 'night', 'zelda-corner--dawn': turnStage === 'dawn' }"
   >
     <canvas ref="cornerCanvas" class="zelda-corner-canvas" :style="cornerAt.canvas" aria-hidden="true" />
     <button
@@ -30,7 +30,7 @@
       :class="{ 'zelda-chip--hidden': chartShown }"
       :style="chartShown ? undefined : cornerAt.pause"
       data-game-keys
-      :disabled="paused || !!panel || talking || leaving"
+      :disabled="paused || !!panel || talking || leaving || atHome"
       aria-label="Pause"
       :aria-keyshortcuts="shortcut(keyNames.items)"
       :title="touchUI ? undefined : `Pause (${keyNames.items})`"
@@ -49,7 +49,7 @@
         type="button"
         class="zelda-turn"
         data-game-keys
-        :disabled="paused || !!panel || talking || leaving"
+        :disabled="paused || !!panel || talking || leaving || atHome"
         :aria-label="turnLabel"
         :aria-keyshortcuts="shortcut(keyNames.view)"
         :aria-busy="turnWaiting || undefined"
@@ -69,7 +69,7 @@
       class="zelda-mini"
       :style="cornerAt.map"
       data-game-keys
-      :disabled="paused || !!panel || talking || leaving"
+      :disabled="paused || !!panel || talking || leaving || atHome"
       :aria-label="mapLabel"
       :aria-keyshortcuts="shortcut(keyNames.map)"
       :title="touchUI ? undefined : `Map (${keyNames.map})`"
@@ -145,7 +145,7 @@
   <KeysPageButtons v-if="phase === 'play' && paused && menuPage === 'keys' && !confirmReset && !touchUI && keyButtons" :buttons="keyButtons" @press="keysPage.press" />
   <!-- DEV MODE's line along the top edge (`devMode.ts`); the HUD and the corner stand under it (`safeInsets`). -->
   <DevStrip v-if="devOn" :text="devText" />
-  <FeedbackButton v-if="devOn && fb.allowed.value && phase === 'play'" :away="paused || !!panel || talking || leaving" @press="fb.begin(); openPanel('', 'feedback')" />
+  <FeedbackButton v-if="devOn && fb.allowed.value && phase === 'play'" :away="paused || !!panel || talking || leaving || atHome" @press="fb.begin(); openPanel('', 'feedback')" />
   <!-- Touch deck. The buttons float bottom-right over the world, which fills
     the whole screen, and step aside while a dialog box takes the bottom of
     the screen (any tap moves it on). The floating stick starts anywhere on
@@ -155,7 +155,7 @@
     page switches, four at most (the views are on the MAP page, and in the
     corner in play). -->
   <div
-    v-if="touchUI && phase === 'play' && !panel && (paused || !talking)"
+    v-if="touchUI && phase === 'play' && !panel && !atHome && (paused || !talking)"
     class="zelda-deck"
     :class="{ 'zelda-deck--paused': paused, px16: dress16 }"
   >
@@ -228,6 +228,12 @@
  * flags. It is written (here and on the profile) only once the hero has the
  * blade, so a visitor who walks into a house never becomes a player.
  *
+ * The front page (docs/games/portal.md): a visit to `/` starts on the terrace on Petter's house, at the head of the
+ * stairs (`world/stairs.ts`). While the hero is up there the page's own words lie over the sky (`portal/HomePage.vue`),
+ * the picture is let down to make room for them, and the game's chrome, menu keys and music wait. Walking down the
+ * stairs brings the picture up and takes the words away (`stepFront`); `go` walks him down or stands him at their foot
+ * on his way up, for the page's arrow and the way back.
+ *
  * Keys: `bindings.ts` is the one table, and the player changes it on the menu's KEYS page; the names here are the
  * first ones. Arrows / WASD move; Space (and J, Z, Enter) = A (sword, talk, lift, throw; hold then release for a
  * spin); K (and X, Shift) = B (item or art); L (and C) rolls; Q swaps item, Tab too in play when there is one (else,
@@ -284,7 +290,7 @@ import { A_PAD, createAPad } from './aPad'
 import { fetchSession } from './account'
 // (Never `world/index`: that is every dungeon on the home page. They come as a chunk, `dungeonLoad.ts`.)
 import { CORE as WORLD, worldStartingAt } from './world/core'
-import { HOUSE_STAIRS } from './world/stairs'
+import { FOOT_SPOT, HOME_SPOT, SIGNS, STAIR_MID, STAIRS, TERRACE, frontOf, onStairs, onTerrace, signAt, signs, stepAt } from './world/stairs'
 import { DUNGEON_BITS } from './world/dungeon-bits'
 import { duskBlades, farHeard, partsHeard, songNow } from './music'
 import { bootPlan, doorAhead, holdStep, loadDungeons, newHold, withRetry } from './dungeonLoad'
@@ -316,7 +322,7 @@ import { syncWithProfile } from './profileSync'
 import { usePortalAccountLink } from '../../composables/useAccount'
 import { createInput, type GameInput } from './input'
 import { holdSiteRadio, releaseSiteRadio } from './radioHold'
-import { codesOf, keyboardKeys, menuCommand, onKeysChange, stepOf, type MenuCommand } from './bindings'
+import { actionOf, codesOf, keyboardKeys, menuCommand, onKeysChange, stepOf, type MenuCommand } from './bindings'
 import { loadHighScoreSign } from './hiscore'
 import { createBitsBridge, migrateSaveBits, bitRewards, paidFlagStore, type WalletApi } from './wallet'
 import { parseHeroColors } from './render/heroColors'
@@ -346,40 +352,28 @@ const FeedbackButton = defineAsyncComponent(() => import('./feedback/FeedbackBut
 type Phase = 'play' | 'won' | 'boot'
 type ShownPhase = Exclude<Phase, 'boot'>
 type Spot = World['start']
+type Place = (x: number, y: number, up: number) => { x: number; y: number }
 
 const props = withDefaults(defineProps<{
-  /** True when arriving down the exterior stairs from the homepage. */
-  startAtStairs?: boolean
-  /** True while warm and rendered behind the homepage (ignores input, audio & radio hold). */
-  standby?: boolean
-  /** Mobile D-pad direction vector (`-1..1`), shared across homepage and Neon Coast. */
-  dpad?: { x: number; y: number }
-  /** Brief automatic first step down the stairs when triggered by a click/tap on the stairs. */
-  autoStepDown?: boolean
-}>(), {
-  startAtStairs: false,
-  standby: false,
-  dpad: () => ({ x: 0, y: 0 }),
-  autoStepDown: false,
-})
+  /** Start on the terrace, with the front page up (unless the visit comes back to an exit). */
+  home?: boolean
+  /** Take the hero down the stairs or up them; `n` counts the asks. */
+  go?: { to: 'home' | 'coast'; n: number }
+}>(), { home: false, go: () => ({ to: 'coast', n: 0 }) })
 
 const emit = defineEmits<{
   /** The visitor walked for the first time (the page hint can go). */
   moved: []
   phase: [phase: ShownPhase]
   result: [result: { elapsed: number; best: number | null }]
-  /** The hero climbed back up the exterior stairs beside Petter's house to the homepage. */
-  ascend: []
-  /** The 3D Neon Coast picture is warm and ready for an instant zero-loading reveal. */
-  ready: []
-  /** Whether the shared mobile D-pad should be shown over the Neon Coast right now. */
-  'dpad-visible': [visible: boolean]
+  /** The front page came up or went, by half. */
+  home: [on: boolean]
+  /** Each frame of the front page: how much of it is up, and where on the screen things in the world are. */
+  front: [k: number, at: Place | null]
+  /** The sign the hero stands before (-1: none), and a press of A there. */
+  sign: [at: number]
+  open: [at: number]
 }>()
-
-let stairsCooldown = 0
-let autoDescendT = 0
-let standbyDrawn = false
-let readyEmitted = false
 
 const RETURN_KEY = 'portal.return'
 /** Set while this tab's continue point is out in a land past the coast: a reload continues there (`loadSpot`), a new visit does not. */
@@ -420,6 +414,8 @@ let panelExit = ''
 /** Logged in on auth.phareim.no, as last heard: the VIP hall's rope is down while it holds. Not saved. */
 let signedIn = false
 const phase = ref<Phase>('play')
+/** The front page is up, by half or more: the game's own chrome waits. */
+const atHome = ref(props.home)
 const touchUI = ref(false)
 /** The B item's icon, as the HUD would draw it (for DIG: the tool the tile in front wants); '' with nothing out. */
 const padItem = ref('')
@@ -683,59 +679,120 @@ const input: GameInput = createInput({
   onTouch: () => { touchUI.value = true; resize() },
   idle: () => phase.value !== 'play',
   paused: () => paused.value || panel.value !== null,
-  standby: () => props.standby,
   dialog: () => inTalk(),
+  // (No A button on the front page: a sign is a link.)
+  stickEverywhere: () => atHome.value,
   onIdleTap: () => { if (ended()) keepExploring() },
   onKey: shellKey,
 })
 
-watch(() => props.dpad, (v) => {
-  input.setDpad(v?.x ?? 0, v?.y ?? 0)
-}, { immediate: true, deep: true })
+// ---- the front page (`world/stairs.ts`, `portal/HomePage.vue`) --------------------
 
-const dpadShouldShow = computed(() =>
-  !props.standby && phase.value === 'play' && !paused.value && !panel.value && !talking.value && !leaving.value,
-)
-watch(dpadShouldShow, (v) => emit('dpad-visible', v), { immediate: true })
+/** How the picture lies while the front page is up (`FrameUI.front`); `k` follows the hero down the stairs. */
+const front = { k: props.home ? 1 : 0, drop: 0.36, far: 1 }
+/** The next frame takes `k` as it is, without a glide: the hero has been put somewhere. */
+let frontSnap = true
+/** Walking by himself: down to the square, or up to the page. */
+let walk: 'home' | 'coast' | null = null
+let lastStep = -1
+/** On the terrace the game makes no sound; the first stair wakes it. */
+let hush = props.home
+/** A stair is taken slower than flat ground. */
+const STAIR_PACE = 0.72
 
-function placeAtTopOfHouseStairs() {
-  if (state.map.id !== 'overworld') return
-  state.hero.x = HOUSE_STAIRS.spawnX
-  state.hero.y = HOUSE_STAIRS.spawnY
-  state.hero.dir = 'down'
-  state.hero.safe = { x: HOUSE_STAIRS.spawnX, y: HOUSE_STAIRS.spawnY }
+function standAt(at: { x: number; y: number }, dir: 'up' | 'down') {
+  const h = state.hero
+  h.x = at.x
+  h.y = at.y
+  h.vx = h.vy = 0
+  h.dir = dir
+  h.safe = { x: at.x, y: at.y }
+  h.auto = null
+  frontSnap = true
 }
 
-watch(() => props.standby, (isStandby, wasStandby) => {
-  if (isStandby === wasStandby) return
-  if (isStandby) {
-    navigationLocked.value = false
-    releaseSiteRadio()
-    audio?.pause(true)
-    input.clear()
-    autoDescendT = 0
-    standbyDrawn = false
-    if (state.map.id === 'overworld') placeAtTopOfHouseStairs()
-  } else {
-    standbyDrawn = false
-    navigationLocked.value = true
-    holdSiteRadio()
-    input.wake()
-    if (props.startAtStairs && state.map.id === 'overworld' && !readReturn()) {
-      placeAtTopOfHouseStairs()
-      stairsCooldown = 0.9
-      autoDescendT = props.autoStepDown ? 0.42 : 0
-    }
-    if (gestured) {
-      if (!audio) loadSound()
-      else {
-        wakeSound()
-        audio.pause(false)
-      }
-    }
-    resize()
+watch(() => props.go.n, () => {
+  if (booting || phase.value !== 'play' || state.mode === 'exit') return
+  const { to } = props.go
+  // (On the stairs he turns where he is; the other way he has further to go than that.)
+  const out = state.map.id !== 'overworld' || !(onTerrace(state.hero.x, state.hero.y) || onStairs(state.hero.x, state.hero.y))
+  if (out && to === 'coast') return
+  if (panel.value) closePanel()
+  if (paused.value) togglePause()
+  if (out) {
+    persist()
+    clearReturn()
+    // From wherever he is: the foot of the stairs, out of the dark, and up.
+    if (state.map.id !== 'overworld') begin(toSave(state), WORLD.start)
+    if (state.dialog) state.dialog = null
+    if (state.mode === 'dialog') state.mode = 'play'
+    standAt({ x: STAIR_MID, y: STAIRS.z1 - 0.8 }, 'up')
+    renderer?.dawn()
   }
+  walk = to
 })
+
+/** The way he goes by himself, until the player moves him or he is there. */
+function walkInput(): { x: number; y: number } | null {
+  if (!walk) return null
+  const { hero } = state
+  const goal = walk === 'home' ? HOME_SPOT.y : FOOT_SPOT.y
+  const there = walk === 'home' ? hero.y <= goal : hero.y >= goal
+  if (state.map.id !== 'overworld' || state.mode !== 'play' || there || !(onTerrace(hero.x, hero.y) || onStairs(hero.x, hero.y) || hero.y < goal)) { walk = null; return null }
+  const off = STAIR_MID - hero.x
+  // (Along the terrace to the head of the stairs first, clear of the railing.)
+  const y = walk === 'home' ? -1 : hero.y > TERRACE.z1 - 0.35 && Math.abs(off) > 0.5 ? 0 : 1
+  const x = Math.max(-1, Math.min(1, off * 3))
+  return Math.abs(x) > 0.6 && y ? { x, y: y * 0.35 } : { x, y }
+}
+
+/** After the game's step: how much of the page is up, a footfall for each stair, and which sign he stands before. */
+function stepFront(dt: number) {
+  const { hero, map } = state
+  const to = frontOf(map.id, hero.x, hero.y)
+  if (frontSnap || reducedMotion.value) front.k = to
+  else front.k += Math.max(-dt * 1.8, Math.min(dt * 1.8, to - front.k))
+  frontSnap = false
+  const step = map.id === 'overworld' ? stepAt(hero.x, hero.y) : -1
+  if (step !== lastStep) {
+    if (hush && step >= 0) wake(false)
+    if (step >= 0 || lastStep >= 0) audio?.sfx('step')
+    lastStep = step
+  }
+  if (!hush && map.id === 'overworld' && onTerrace(hero.x, hero.y)) wake(true)
+  const on = front.k > 0.5
+  if (on !== atHome.value) {
+    atHome.value = on
+    // (Up here a reload is the front page again, not the last door he used.)
+    if (on) clearReturn()
+    emit('home', on)
+  }
+  const at = map.id === 'overworld' ? signAt(hero.x, hero.y) : -1
+  if (at !== signs.at) { signs.at = at; emit('sign', at) }
+  ui.front = front.k > 0.001 ? front : null
+}
+
+/** The page's quiet, on and off: no music and no parked radio up there. */
+function wake(quiet: boolean) {
+  hush = quiet
+  if (quiet) { audio?.pause(true); releaseSiteRadio(); return }
+  holdSiteRadio()
+  if (unlocked) audio?.pause(document.hidden || paused.value)
+}
+
+/** Drawn: the page puts its words where the world is now. (A view that cannot say where that is says nothing, and the page keeps to its own places.) */
+let toldFront = 1
+let toldPlace = false
+function tellFront(at: Place) { toldPlace = true; emit('front', front.k, at) }
+
+/** The page's measures by the screen's: how far the picture is let down, from how far off, and how wide the signs stand. */
+function fitFront(w: number, h: number) {
+  const tall = w < h
+  front.drop = tall ? 0.3 : h < 480 ? 0.42 : 0.37
+  front.far = 1.2
+  const across = tall ? 8.8 * front.far : Math.min(20.8, (11.3 * w) / Math.max(1, h)) * front.far
+  signs.gap = Math.min(2.4, (across + (tall ? 0.3 : -0.6)) / Math.max(1, SIGNS.length))
+}
 
 // ---- views ---------------------------------------------------------------------
 
@@ -934,8 +991,9 @@ async function showView(id: ViewId, instant = false, remember = true, arriving =
   engineLost.delete(def.engine)
   if (remember) try { localStorage.setItem(VIEW_KEY, def.id) } catch { /* private mode: this visit only */ }
   renderer.setParams(def.engine, def.params)
-  if (arriving) renderer.arrive(def.engine, nightLeft(), !reducedMotion.value)
-  else renderer.setView(def.engine, instant || reducedMotion.value || paused.value || panel.value !== null || ended())
+  // (On the front page the world comes up as it is, under the words: it does not fold up from the flat picture.)
+  if (arriving) renderer.arrive(def.engine, nightLeft(), !reducedMotion.value && !atHome.value)
+  else renderer.setView(def.engine, instant || atHome.value || reducedMotion.value || paused.value || panel.value !== null || ended())
   viewShown = def.id
   pausedDrawn = false
   syncSound()
@@ -1259,7 +1317,7 @@ function stepCorner(nowMs: number) {
   else if (cn.waitFrom < 0) cn.waitFrom = nowMs
   const busy = waiting && nowMs - cn.waitFrom >= WAIT_SHOWN_MS
   if (busy !== turnWaiting.value) turnWaiting.value = busy
-  const away = paused.value || panel.value !== null || talking.value || leaving.value
+  const away = paused.value || panel.value !== null || talking.value || leaving.value || atHome.value
   const reduced = reducedMotion.value
 
   if (vs.turning && !vs.waiting) cn.sawTurn = true
@@ -1547,6 +1605,11 @@ function shellKey(e: KeyboardEvent): boolean {
     if (takes(e.code) && !e.repeat) { e.preventDefault(); keepExploring() }
     return true
   }
+  // On the front page the letters are nobody's, Tab goes to the links, and A opens the sign one stands before.
+  if (atHome.value && !paused.value) {
+    if (signs.at >= 0 && actionOf(e.code) === 'a') { e.preventDefault(); if (!e.repeat) emit('open', signs.at); return true }
+    return !stepOf(e.code)
+  }
   if (paused.value && menuPage.value === 'items' && !confirmReset.value && itemsKey(e)) return true
   if (paused.value && menuPage.value === 'book' && !confirmReset.value && bookPage.key(e)) return true
   if (paused.value && menuPage.value === 'log' && !confirmReset.value && logPage.key(e)) return true
@@ -1703,7 +1766,7 @@ function begin(save: SaveData | null, at: Spot | null, banner = false) {
   leavingUrl = false
   ui.banner = banner ? { text: state.area, t: 0 } : null
   bannerArea = state.area
-  if (unlocked) audio?.pause(false)
+  if (unlocked && !hush) audio?.pause(false)
   syncDeck()
   aPad.reset()
   aShows.value = 'blade'
@@ -2002,7 +2065,6 @@ function tuneParts() {
 /** Browsers keep audio asleep until a key or tap; the first one the sound is here for wakes it and starts the music. */
 function onGesture() {
   gestured = true
-  if (props.standby) return
   sound.unlock()
   if (!audio) { loadSound(); return }
   wakeSound()
@@ -2015,7 +2077,7 @@ function wakeSound() {
   if (unlocked) return
   unlocked = true
   audio?.music(track)
-  if (document.hidden || paused.value || props.standby) audio?.pause(true)
+  if (document.hidden || paused.value || hush) audio?.pause(true)
 }
 
 // ---- pause menu -------------------------------------------------------------------
@@ -2251,7 +2313,11 @@ let steppedWaiting = false
  */
 function drawFrame(nowMs: number, dt: number) {
   if (!renderer) return
+  toldPlace = false
+  ui.onPlace = front.k > 0 ? tellFront : null
   renderer.draw(state, ui, dt)
+  if (!toldPlace && (front.k > 0 || toldFront > 0)) emit('front', front.k, null)
+  toldFront = front.k
   dev.painted()
   const vs = renderer.viewState()
   // Everything was painted again (`renew`): the corner's canvas, the deck's pictures and a paused picture are too.
@@ -2316,17 +2382,6 @@ function frame(nowMs: number) {
   ui.view = viewLabel.value
   ui.rule = ruleBadge.value
 
-  // Warm standby behind the homepage: paint until the opening fade finishes, signal ready, then idle at 0% CPU.
-  if (props.standby) {
-    if (!readyEmitted) { readyEmitted = true; emit('ready') }
-    if (!standbyDrawn || renderer.viewState().dawn) {
-      standbyDrawn = true
-      drawFrame(nowMs, 0)
-    }
-    return
-  }
-  if (!readyEmitted) { readyEmitted = true; emit('ready') }
-
   // An ending: the world stays put behind the page's panel. Nothing steps, so
   // it is redrawn at a fifth of the rate rather than 60 times a second.
   if (phase.value === 'won') { if (slowTick(nowMs)) drawFrame(nowMs, reducedMotion.value ? 0 : dt); return }
@@ -2370,36 +2425,16 @@ function frame(nowMs: number) {
   // Not in a dialog: there a direction picks YES or NO by its sign, whichever way the picture faces.
   const turn = inTalk() ? 0 : renderer.viewState().turn
   let inp = turn ? { ...raw, move: turnMove(raw.move, turn) } : raw
-  if (autoDescendT > 0) {
-    if (inp.move.x !== 0 || inp.move.y !== 0 || inp.aPress || inp.bPress) {
-      autoDescendT = 0
-    } else {
-      autoDescendT = Math.max(0, autoDescendT - dt)
-      inp = { ...inp, move: { x: 0, y: 1 } }
-    }
-  }
+  if (inp.move.x || inp.move.y || inp.aPress) walk = null
+  const by = walkInput()
+  if (by) inp = { ...inp, move: by }
+  if (onStairs(state.hero.x, state.hero.y) && state.map.id === 'overworld') inp = { ...inp, move: { x: inp.move.x * STAIR_PACE, y: inp.move.y * STAIR_PACE } }
   if (!moved && (inp.move.x !== 0 || inp.move.y !== 0)) { moved = true; emit('moved') }
   // What the screen shows, so the woods' foes come and go past its edge (the turned view shows a diamond of the ground).
   const vt = renderer.viewTiles()
   state.sight = { x: vt.w, y: vt.h, turned: turn !== 0 }
   const events = stepGame(WORLD, state, dt, inp)
-  if (stairsCooldown > 0) stairsCooldown = Math.max(0, stairsCooldown - dt)
-  if (
-    stairsCooldown <= 0 &&
-    state.map.id === 'overworld' &&
-    state.mode === 'play' &&
-    !paused.value &&
-    !panel.value &&
-    inp.move.y < -0.15 &&
-    Math.floor(state.hero.x) === HOUSE_STAIRS.col &&
-    state.hero.y <= HOUSE_STAIRS.ascendY
-  ) {
-    stairsCooldown = 1.4
-    persist()
-    clearReturn()
-    emit('ascend')
-    return
-  }
+  stepFront(dt)
   purse.step(state.inv, state.flags)
   renderer.onEvents(events)
   handleEvents(events)
@@ -2481,10 +2516,10 @@ function onVisibility() {
       // Phones kill background tabs: keep the play time up to now.
       persist()
       // With the blade there is danger about, so the run waits; before it the town just goes quiet.
-      if (state.inv.sword && !paused.value && !panel.value) togglePause()
+      if (state.inv.sword && !paused.value && !panel.value && !atHome.value) togglePause()
     }
   }
-  if (unlocked) audio?.pause(document.hidden || paused.value)
+  if (unlocked) audio?.pause(document.hidden || paused.value || hush)
   lastT = 0
 }
 
@@ -2507,6 +2542,7 @@ function resize() {
   const h = canvas.value.clientHeight
   cn.cssW = w
   cn.cssH = h
+  fitFront(w, h)
   const safe = safeInsets()
   renderer.resize(w, h, canvasPixelRatio(3), safe)
   syncUnit()
@@ -2556,8 +2592,8 @@ onMounted(() => {
   try {
     touchUI.value = window.matchMedia('(hover: none) and (pointer: coarse)').matches
   } catch { touchUI.value = false }
-  // The home page owns every key only when active (never while warm in standby behind the homepage).
-  if (!props.standby) navigationLocked.value = true
+  // The home page owns every key: arrows walk the hero, Escape pauses.
+  navigationLocked.value = true
   renderer = createRenderer(canvas.value, WORLD)
   // The view the address asks for (?view=classic), the one this browser chose last, or the site's first: the 16-bit one.
   let lastView: string | null = null
@@ -2581,8 +2617,8 @@ onMounted(() => {
     void showView(firstView, false, false, true).then(release, release)
   }
   void loadHighScoreSign()
-  // The world plays its own music; the radio (and its hidden widget) stays quiet once active.
-  if (!props.standby) holdSiteRadio()
+  // The world plays its own music; the radio (and its hidden widget) stays quiet here.
+  if (!props.home) holdSiteRadio()
   if (window.requestIdleCallback) window.requestIdleCallback(loadSound, { timeout: 4000 })
   else window.setTimeout(loadSound, 1500)
   muteStop = watch(sound.muted, (m: boolean) => audio?.setMuted(m), { immediate: true })
@@ -2597,15 +2633,15 @@ onMounted(() => {
   // Start at once on this browser's save; the profile's copy may replace it in a moment. A reload out of
   // town continues at the save's continue point there; anything else starts in front of the exit last used, or in town.
   // (Only a reload inside a dungeon waits: for its chunk.)
+  // (The front page is asked for by its address: it does not continue out in a land.)
   const back = readReturn()
-  const out = readOut()
+  const out = !props.home && readOut()
+  hush = props.home && !back
   if (bootPlan(WORLD, local, back, out) === 'wait') waitForDungeon(local!)
   else {
     begin(local, loadSpot(WORLD, local, back, out))
-    if ((props.startAtStairs || props.standby) && !back && !out && state.map.id === 'overworld') {
-      placeAtTopOfHouseStairs()
-      stairsCooldown = 1.0
-    }
+    // (The page is told: it may have thought he was on his way back from a game.)
+    if (props.home && !back) { standAt(HOME_SPOT, 'down'); emit('home', true) }
   }
   walletStop = onWalletChange(b => purse.external(state.inv, b))
   // The session first (a signed-in visitor plays under the account's profile), then the profile's save and keys.

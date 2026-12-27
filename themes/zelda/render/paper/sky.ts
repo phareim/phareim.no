@@ -31,6 +31,8 @@ export interface PaperSkyState {
   sideMix?: number
   /** Alias for `sideMix`. */
   sideBMix?: number
+  /** How much of the front page's text lies over the sky, 0–1: the clouds' threads keep out of it. */
+  words?: number
   /** Show distant twin tape reels behind the stuck sun on Side B (until the King / Overdub falls). */
   showReels?: boolean
 }
@@ -370,10 +372,13 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   const wide = (SHEET_W * 3) / PX
   const backdropCanvas = makeCanvas(SHEET_W, BACK_H)
   const backdropTex = pixelTexture(backdropCanvas, 3)
-  const backdropGeo = new THREE.PlaneGeometry(wide, BACK_H / PX)
+  // (It goes on upwards in the plain colour of its top row, for the picture that shows more sky: the front page.)
+  const over = 8
+  const backdropGeo = new THREE.PlaneGeometry(wide, BACK_H / PX + over)
+  for (const i of [0, 1]) backdropGeo.attributes.uv!.setY(i, 1 + (over * PX) / BACK_H)
   const backdropMat = new THREE.MeshBasicMaterial({ map: backdropTex, fog: false, depthWrite: false })
   const backdropMesh = new THREE.Mesh(backdropGeo, backdropMat)
-  backdropMesh.position.set(0, 4.19 - BACK_H / PX / 2, -4.4)
+  backdropMesh.position.set(0, 4.19 - BACK_H / PX / 2 + over / 2, -4.4)
   backdropMesh.renderOrder = -20
   outdoorGroup.add(backdropMesh)
 
@@ -721,7 +726,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
       // (It swings a pixel at a time and never turns.)
       cl.pivot.position.x = cl.baseX + ((px * 0.05) % 8) + Math.round(Math.sin(poseT * 0.55 + cl.phase) * 1.6) / PX
       cl.mat.color.copy(tmpColor)
-      cl.threadMat.opacity = lerp(0.82, 0.5, night)
+      cl.threadMat.opacity = lerp(0.82, 0.5, night) * (1 - (state.words ?? 0))
     }
   }
 

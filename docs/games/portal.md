@@ -1,22 +1,32 @@
-## The Portal — phareim.no's front door (built 2026-09-24, homepage front door added 2026-12-27)
+## The Portal — phareim.no's front door (built 2026-09-24, the front page on the roof 2026-12-27)
 
-`/` opens on an editable traditional homepage (`homepage.html`, rendered by
-`themes/portal/HomePage.vue` with a hint of the Neon Coast's cream rag /
-die-cut paper look) where Neon Shrine's hero can walk around across social
-profile icons (LinkedIn, X, GitHub, Bluesky, Facebook, phareim.md). Walking
-onto an icon shows Petter's profile details and direct link in the upper
-paper sheet. On touch devices a shared Craft-Paper D-pad (`PaperDpad.vue`)
-sits bottom-left across both the homepage and the Neon Coast so movement
-carries uninterrupted across the stairs.
+**The front page.** `/` opens on the roof terrace of Petter's house, in the same
+live world as the town: one engine, one map, one hero. The page's words are
+ordinary HTML over the sky (`themes/portal/HomePage.vue`, `inert` when the
+hero is in the town), written in `homepage.html` at the repo root and read by
+`homepageParser.ts`. Each profile there (LinkedIn, X, GitHub, Bluesky,
+Facebook, phareim.md) is a link and a sign on the terrace; the link is the
+whole sign. Walk up to a sign and its text takes the place of the page's own;
+A opens it. The arrow over the doorway, `Neon Coast`, walks the hero down.
+A new profile needs a mark in `MARKS` (`zones/house.ts`); an unknown icon is a globe.
 
-A long 7-tile exterior wooden staircase (`themes/zelda/world/stairs.ts`,
-`overworld` col 23, rows 1–7, rendered as a rising 3D staircase in
-`zones/coast.ts` and stepped treads in `tiles.ts`) runs directly down the
-outside east side of Petter's house. The Neon Coast mounts quietly in standby
-behind the homepage so stepping down the stairs slides the homepage up with
-zero loading screen straight onto the top of the stairs (`x: 23.5, y: 1.72`);
-climbing back to the top (`y <= 1.42`) or tapping `↑ HOME` returns to `/`.
-Returning from a game via `portal.return` still lands directly in the Neon Coast.
+**The stairs** (`themes/zelda/world/stairs.ts` has every measure: terrace,
+flight, height by step). `overworld` cols 22–23, rows 3–7, between the house
+and the library: from the terrace (rows 1–2, cols 15–30, 3 tiles up) down an open
+well, under the last of the roof and out of a doorway in the house's front.
+Built in `render/paper/zones/house.ts`. The hero takes them a step at a time,
+slower than he walks, with a footfall for each.
+
+**How page and town meet.** `frontOf` says how much of the page is up, 1 on the
+terrace to 0 near the foot of the stairs. `Zelda.vue` hands it to the renderer
+(`FrameUI.front`: the camera stands further off and the picture is let down to
+give the words sky) and to the page (`@front`, with a function from a place in
+the world to a place on the screen: the links lie over their signs by it). While
+the page is up there is no HUD, touch deck, music or menu. The address follows
+the hero: `/` up there, `/?coast=1` in the town, and the browser's Back and
+Forward walk him. `↑ HOME` in the town takes him to the foot of the stairs and up.
+Without WebGL the page is the same words and links on a plain dusk sky.
+Coming back from a game (`portal.return`) lands in the town.
 
 The Neon Coast below is a small neon town you walk around in, and the west end
 of Neon Shrine's world. Petter's name is painted on the roof of his house.
@@ -46,7 +56,7 @@ Design and the reasoning behind the layout: `themes/portal/DESIGN.md`.
 
 | File | Job |
 |---|---|
-| `themes/zelda/world/overworld.ts` | The overworld, 104×48. The town is columns 0–39 (`TOWN_W`): house and name (cols 12–22, door `p` at 17,7), the Library beside it (cols 24–30, door `Ł` at 27,7), arcade, fountain, the NEW LOOK stall east of it (where the hero's hair, clothes and colours are changed: `docs/games/neon-shrine.md` → "The hero's look"), the KODING KATA stand east of the Library ("The Koding Kata stand" below), newsstand, signpost, pier (a retired ferryman sits at its end), the beach east of it (two DJ booths, a bonfire and the people round it, tiki torches), the kid and the cat, the coast road east, the thicket and warp west into the Wildwood. East of the town the old coast: Home Glade, Whisper Woods (with the north gate into the Paperwood, `docs/worlds/atlas.md`), Night Market (cols 68–91: the Night Market Shop west at 71–77 and Arcade II east at 82–88, door `Û` at 85,5, with the market stalls flanking the south path), Hollow Graves and Mirror Lake |
+| `themes/zelda/world/overworld.ts` | The overworld, 104×48. The town is columns 0–39 (`TOWN_W`): house and name (cols 12–21, door `p` at 17,7), the terrace and the stairs down through it ("The stairs" above), the Library beside it (cols 24–30, door `Ł` at 27,7), arcade, fountain, the NEW LOOK stall east of it (where the hero's hair, clothes and colours are changed: `docs/games/neon-shrine.md` → "The hero's look"), the KODING KATA stand east of the Library ("The Koding Kata stand" below), newsstand, signpost, pier (a retired ferryman sits at its end), the beach east of it (two DJ booths, a bonfire and the people round it, tiki torches), the kid and the cat, the coast road east, the thicket and warp west into the Wildwood. East of the town the old coast: Home Glade, Whisper Woods (with the north gate into the Paperwood, `docs/worlds/atlas.md`), Night Market (cols 68–91: the Night Market Shop west at 71–77 and Arcade II east at 82–88, door `Û` at 85,5, with the market stalls flanking the south path), Hollow Graves and Mirror Lake |
 | `themes/zelda/world/town.ts` | The arcade, 17×11 (fifteen cabinets: ten games and five that leave the site, Adventure for `adventure.phareim.no`, Eventyrland's open instance, Pizza Rescue for `fighter.phareim.no`, Solo Rescue for `nova.phareim.no`, Vector Horizon for `space.phareim.no` and Etene for `game.phareim.no`; the board, HANGAR door, prize counter and vendor, the robot, the HIGH SCORES sign, a chest), the Night Market Arcade (`nightarcade`, "ARCADE II", 17×11, `ambient: 'dim'`: eleven cabinets for Petter's other live games — Neon West, Ultra Møtråid, Commodore 64, Drive, Ringfall 2089 on the island and Silk Slap!, Legacy, Carmens Eventyr, Ganymede, La Portee and Blue along the back wall — plus Keeper Miko behind the corner counter), the VIP hall, 17×11 (Mini World, Lag Din Figur, Eventyrland and Supermusene, a bar with its bartender, a mirror ball, a sign), Petter's house, 15×10 (LinkedIn, GitHub and Bluesky terminals, the red NEW GAME machine, the login console, no email on purpose, Petter at his desk), and the Library, 17×11 (`ambient: 'library'`, bookshelves, sofas, rugs, and four stations: `primer`, `draw`, `carmen` and `dyrewow`; 8-bit die-cut standee drawing in `render/library.ts` and `render/sketchbook.ts`; its windows in `render/paper/zones/rooms.ts`) |
 | `themes/zelda/engine/map.ts` | `setSession`: the shell's word on the login; the rope tiles follow it |
 | `themes/zelda/world/index.ts` | `WORLD` (the one world), `worldExits()`, `worldStartingAt()` |
@@ -57,14 +67,16 @@ Design and the reasoning behind the layout: `themes/portal/DESIGN.md`.
 | `themes/zelda/newsPress.ts` | What the paper is made of: blackletter masthead, newsprint, cut and torn edges, tape, awning, the counter with its pile, the halftone. Only the panel's chunk imports it |
 | `themes/zelda/news.ts` | sleeper.phareim.md: `fetchIndex`, `fetchArticle`, `cleanHtml` (the allowlist the feed's HTML goes through); `fetch` passed in. Only the panel's chunk imports it |
 | `themes/zelda/newsLinks.ts` | `NEWS_BASE` and `WRITING_URL`, apart, so the page's hidden index gets the addresses without the fetch code |
-| `themes/portal/Landing.vue` | The page: the shell, the first-move hint, the two ending panels, the hidden link index |
+| `homepage.html`, `themes/portal/homepageParser.ts`, `themes/portal/HomePage.vue` | The front page's text, its reader, and the words over the world |
+| `themes/zelda/world/stairs.ts`, `themes/zelda/render/paper/zones/house.ts` | The terrace, the signs and the stairs: their measures, and what is built there |
+| `themes/portal/Landing.vue` | The page: the shell, the front page and the address, the first-move hint, the two ending panels, the hidden link index |
 
 **Controls.** (The first keys; Neon Shrine's menu has a KEYS page that changes
 them, `docs/games/neon-shrine.md`.) Arrows or WASD walk; Space, J, Z or Enter is A (talk, read,
 use; with the blade, swing). K/X/Shift is B and Q swaps once there is an
 item; Tab swaps only then too, otherwise it reaches the page's link index.
 P or an Escape tap pauses. Touch: drag anywhere on the left 60 % for a
-floating stick. The world fills the whole screen and the buttons float
+floating stick (on the front page anywhere at all). The world fills the whole screen and the buttons float
 half see-through over it, bottom right: round, with pictures for letters:
 A (a sword), with B (the item) and swap once there is an item; the top-right corner holds the chart on a folded Craft-Paper Cassette J-Card with the Analog Cassette Reel / A-B Stamp on its right edge (a tap on the chart opens the menu, a tap on the Cassette button flips between `SIDE A □` Paper and `SIDE B ◇` Neon-CRT; indoors a craft-paper doorway stub opens the menu; M opens the map, P pauses; V flips Side A ↔ Side B too, the pause MAP page has a flip button, and the Plaza View-Master kiosk east of the fountain flips it on A: `docs/games/neon-shrine.md`, "Unified Paper Theatre Engine & Analog Cassette Polarity"). Any tap moves a dialog
 on; a thumb that lands on the stick's side for that and stays down is the
@@ -330,7 +342,7 @@ LOG IN. Touch: tap a button; a tap beside the box closes it. The box is at
 most 360 px wide, centred above the bottom band.
 
 **The Library** (2026-12-06). A building on the north side of the square, east
-of Petter's house (which shrank from 15 to 11 tiles wide with `PETTER HAREIM`
+of Petter's house (10 tiles wide with `PETTER HAREIM`
 at scale 2 to make room; overworld cols 24–30, rows 3–7, `LIBRARY` in amber on
 the roof, door `Ł` at 27,7; the room is `LIBRARY` in `town.ts`, 17×11, back out
 to entry `library`). Inside: warm reading-lamp lighting (`ambient: 'library'`

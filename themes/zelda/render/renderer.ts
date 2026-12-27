@@ -99,6 +99,13 @@ export interface FrameUI {
   stick: { ox: number; oy: number; dx: number; dy: number } | null
   /** Attract mode: no hero, no HUD, camera from `cam` (tiles, top-left). */
   attract: boolean
+  /**
+   * The front page over the world (`world/stairs.ts`): how much of it is up (0..1), how far its picture lies below the
+   * game's own (a share of the screen's height) and how much further off it is seen (times). No HUD while it is up.
+   */
+  front?: { k: number; drop: number; far: number } | null
+  /** Called with where things are on this picture, CSS px from the canvas's top left, by the view that knows. */
+  onPlace?: ((at: (x: number, y: number, up: number) => Vec) => void) | null
   cam: { x: number; y: number } | null
   banner: { text: string; t: number } | null
   keys: HudKeys

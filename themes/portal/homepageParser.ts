@@ -1,5 +1,5 @@
 /**
- * Parses the editable `homepage.html` into structured sections for `HomePage.vue`.
+ * Parses the editable `homepage.html` into structured sections for `Landing.vue` and `HomePage.vue`.
  * Pure and DOM-free so SSR, the browser and Node tests produce the exact same data.
  */
 
@@ -107,8 +107,8 @@ export function parseHomepageHtml(raw: string): ParsedHomepage {
   const titleMatch = stairsBlock.match(/<[^>]*\bdata-stairs-title\b[^>]*>([\s\S]*?)<\/[^>]+>/i)
   const subMatch = stairsBlock.match(/<[^>]*\bdata-stairs-sub\b[^>]*>([\s\S]*?)<\/[^>]+>/i)
   const stairs: HomeStairs = {
-    title: titleMatch ? stripTags(titleMatch[1] ?? '') : 'The Neon Coast',
-    subtitle: subMatch ? stripTags(subMatch[1] ?? '') : 'Stairs down the outside of my house',
+    title: titleMatch ? stripTags(titleMatch[1] ?? '') : 'Neon Coast',
+    subtitle: subMatch ? stripTags(subMatch[1] ?? '') : 'Down the stairs, through my house',
   }
 
   return { introHtml, spots, stairs }

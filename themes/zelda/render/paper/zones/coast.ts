@@ -10,8 +10,9 @@
 import * as THREE from 'three'
 import { dither, INK, Plate } from '../../foes/cutout'
 import { ridgeOf } from '../atlas8bit'
-import { createPaperDepthMaterial, createPaperStandeeMaterial, createPaperSurfaceMaterial } from '../paperShader'
-import { HOUSE_STAIRS } from '../../../world/stairs'
+import { createPaperDepthMaterial, createPaperStandeeMaterial } from '../paperShader'
+import { SIGNS, SIGN_Z, STAIRS, STAIR_MID, TERRACE, signX, signs as front } from '../../../world/stairs'
+import { SIGN_LIT, buildHouseTop, profileSign } from './house'
 import type { ZoneBuildContext, ZonePropModule } from './types'
 
 const PX = 16
@@ -148,7 +149,7 @@ const chimney: Draw = (p) => {
   p.poly([2, 4, 12, 4, 12, 20, 2, 20], (x, y) => (y % 3 === 0 || (x + (Math.floor(y / 3) % 2) * 2) % 4 === 0 ? '#5a1c2c' : dither(x, y, 0.2) ? '#8f3a40' : '#a8504a'), { lit: '#d8806c', shade: '#5a1c2c' })
   p.poly([0, 0, 14, 0, 14, 4, 0, 4], '#6a5a7c', { lit: '#b8a8c8', shade: '#3a2c50' })
 }
-/** Small warm paper lantern mounted on the railing posts of Petter's long exterior stairs. */
+/** The lamp each side of the head of the stairs. */
 const stairLantern: Draw = (p) => {
   post(p, 4, 10, 16)
   lantern(p, 5.5, 6, AMBER)
@@ -356,13 +357,14 @@ function dress(ctx: ZoneBuildContext): void {
   }
   const stack = cut(14, 20, chimney)
   const chim = roof(17, 5, stack, 13.6)
-  // Long 3D wooden paper-craft staircase climbing the outside east wall of Petter's house (col 23, rows 1–7)
-  buildLongHouseStairs(ctx)
-  const postLamp = cut(12, 26, stairLantern)
-  for (const lz of [7.72, 4.6, 1.5]) {
-    const ly = HOUSE_STAIRS.bottomY + ((HOUSE_STAIRS.bottomRow + 1 - lz) / (HOUSE_STAIRS.bottomRow + 1 - HOUSE_STAIRS.topRow)) * (HOUSE_STAIRS.topY - HOUSE_STAIRS.bottomY)
-    stand(postLamp, HOUSE_STAIRS.col + 0.92, ly, lz)
-    glow(HOUSE_STAIRS.col + 0.7, lz, ly + 0.8, '#ffd23f', 2.6, 0.5)
+  // The terrace on Petter's house, the front page's signs along the back of it, and the stairs down through the house
+  buildHouseTop(ctx, glow)
+  const boards = SIGNS.map(({ icon, color }, i) => [false, true].map(on => float(cut(22, 26, profileSign(icon, color, on)), signX(i), TERRACE.y, SIGN_Z)))
+  const headLamp = cut(12, 26, stairLantern)
+  // (Each stands in the gap between two signs, so it hides neither.)
+  const headLamps = [-1, 1].map(side => ({ side, o: float(headLamp, STAIR_MID + side * front.gap, TERRACE.y, STAIRS.z0 - 0.12) }))
+  for (const x of [STAIR_MID - 2, STAIR_MID + 2]) {
+    glow(x, STAIRS.z0 + 0.1, TERRACE.y + 0.8, '#ffd23f', 2.6, 0.5)
   }
   roof(74, 3, cut(32, 26, cassette), 74.5)
   const hut = roof(46, 26, cut(12, 18, prism), 47)
@@ -414,7 +416,7 @@ function dress(ctx: ZoneBuildContext): void {
     return t
   }
   const map = sheet(c => c)
-  const mat = createPaperStandeeMaterial({ map, emissiveMap: sheet(c => (LIT.has(c) ? c : null)), emissiveIntensity: 0.9, fibreScale: 1.6, fibreStrength: 0.75, cutEdge: 0.4, wobble: 0 })
+  const mat = createPaperStandeeMaterial({ map, emissiveMap: sheet(c => (LIT.has(c) || c === SIGN_LIT ? c : null)), emissiveIntensity: 0.9, fibreScale: 1.6, fibreStrength: 0.75, cutEdge: 0.4, wobble: 0 })
   const depth = createPaperDepthMaterial(map, 0.5, 0)
   ctx.trackDisposable(mat)
   ctx.trackDisposable(depth)
@@ -447,6 +449,11 @@ function dress(ctx: ZoneBuildContext): void {
       o.mesh!.visible = isB
       if (isB && o.bob) o.mesh!.position.set(o.at.x, o.at.y + px(Math.sin(t * 1.0 + o.bob * 2.1) * 1.1), o.at.z)
     })
+    boards.forEach((pair, i) => pair.forEach((o, on) => {
+      o.mesh!.visible = (front.at === i) === !!on
+      o.mesh!.position.set(signX(i), o.at.y + (on ? px(1) : 0), o.at.z)
+    }))
+    for (const { side, o } of headLamps) o.mesh!.position.x = STAIR_MID + side * front.gap
     signs.forEach((o, i) => { o.mesh!.visible = i === (t % 1.6 < 0.8 ? 0 : 1) })
     signs2.forEach((o, i) => { o.mesh!.visible = i === (t % 1.6 < 0.8 ? 0 : 1) })
     puffs.forEach((o, i) => {
@@ -455,113 +462,6 @@ function dress(ctx: ZoneBuildContext): void {
       o.mesh!.visible = i === Math.min(2, Math.floor(k * 3)) || k < 0.8
     })
   })
-}
-
-/**
- * Builds the actual walkable 3D paper-craft wooden staircase along the outside
- * east side of Petter's house (`overworld`, col 23, rows 1–7), rising smoothly
- * from the plaza (`bottomY`) up past the eaves and roof ridge (`topY`) toward
- * the homepage above.
- */
-function buildLongHouseStairs(ctx: ZoneBuildContext): void {
-  const x0 = HOUSE_STAIRS.col + 0.04
-  const x1 = HOUSE_STAIRS.col + 0.96
-  const zTop = HOUSE_STAIRS.topRow
-  const zBot = HOUSE_STAIRS.bottomRow + 1
-  const yTop = HOUSE_STAIRS.topY
-  const yBot = HOUSE_STAIRS.bottomY
-  const steps = 28
-
-  const pos: number[] = []
-  const norm: number[] = []
-  const col: number[] = []
-  const uv: number[] = []
-  const idx: number[] = []
-
-  const cTmp = new THREE.Color()
-  const quad = (
-    p0: [number, number, number],
-    p1: [number, number, number],
-    p2: [number, number, number],
-    p3: [number, number, number],
-    n: [number, number, number],
-    hex: string,
-  ) => {
-    cTmp.set(hex)
-    const base = pos.length / 3
-    pos.push(...p0, ...p1, ...p2, ...p3)
-    norm.push(...n, ...n, ...n, ...n)
-    col.push(cTmp.r, cTmp.g, cTmp.b, cTmp.r, cTmp.g, cTmp.b, cTmp.r, cTmp.g, cTmp.b, cTmp.r, cTmp.g, cTmp.b)
-    uv.push(0, 1, 0, 0, 1, 0, 1, 1)
-    idx.push(base, base + 1, base + 2, base, base + 2, base + 3)
-  }
-
-  const dz = (zBot - zTop) / steps
-  const dy = (yTop - yBot) / steps
-
-  // 28 crisp oak treads + dark risers + paper-cream landing nosings
-  for (let i = 0; i < steps; i++) {
-    const za = zTop + i * dz
-    const zb = za + dz
-    const ya = yTop - i * dy
-    const yb = Math.max(yBot, ya - dy)
-    const treadCol = i % 2 === 0 ? '#e5bc85' : '#d8a76e'
-    // Top tread surface
-    quad([x0, ya, za], [x0, ya, zb], [x1, ya, zb], [x1, ya, za], [0, 1, 0], treadCol)
-    // Cream paper nosing lip along the south front edge of each step
-    const lip = Math.min(dy * 0.28, 0.025)
-    quad([x0, ya, zb], [x0, ya - lip, zb], [x1, ya - lip, zb], [x1, ya, zb], [0, 0, 1], '#f6efe2')
-    // Dark wood riser below the lip
-    quad([x0, ya - lip, zb], [x0, yb, zb], [x1, yb, zb], [x1, ya - lip, zb], [0, 0, 1], '#74462c')
-  }
-
-  // Slanted side stringers & handrails on both sides of the staircase (west against Petter's house, east beside Library)
-  const railH = 0.56
-  const railW = 0.075
-  const yAt = (z: number) => yBot + ((zBot - z) / (zBot - zTop)) * (yTop - yBot)
-  for (const side of [0, 1]) {
-    const rx0 = side === 0 ? x0 - 0.02 : x1 - railW + 0.02
-    const rx1 = rx0 + railW
-    // Solid cream-paper + timber stringer skirt underneath the treads down to ground
-    quad([rx0, yTop, zTop], [rx0, yBot, zBot], [rx1, yBot, zBot], [rx1, yTop, zTop], [0, 0.85, 0.52], '#f6efe2')
-    // Top handrail bar running the full 7-tile flight
-    quad([rx0, yTop + railH, zTop], [rx0, yBot + railH, zBot], [rx1, yBot + railH, zBot], [rx1, yTop + railH, zTop], [0, 0.9, 0.44], '#e8c28c')
-    // Handrail front trim
-    quad([rx0, yTop + railH, zTop], [rx0, yTop + railH - 0.08, zTop], [rx0, yBot + railH - 0.08, zBot], [rx0, yBot + railH, zBot], [-1, 0, 0], '#6a4432')
-    quad([rx1, yBot + railH, zBot], [rx1, yBot + railH - 0.08, zBot], [rx1, yTop + railH - 0.08, zTop], [rx1, yTop + railH, zTop], [1, 0, 0], '#6a4432')
-    // Vertical newel posts every tile
-    for (let rz = zTop + 0.25; rz <= zBot - 0.1; rz += 1.0) {
-      const py = yAt(rz)
-      const pw = 0.07
-      quad([rx0, py + railH, rz + pw], [rx0, py - 0.02, rz + pw], [rx1, py - 0.02, rz + pw], [rx1, py + railH, rz + pw], [0, 0, 1], '#6a4432')
-      quad([rx0, py + railH, rz], [rx0, py + railH, rz + pw], [rx1, py + railH, rz + pw], [rx1, py + railH, rz], [0, 1, 0], '#f6efe2')
-    }
-  }
-
-  // Warm cream paper threshold pad at the very top (where the homepage meets the top step)
-  quad([x0 - 0.04, yTop + 0.01, zTop - 0.18], [x0 - 0.04, yTop + 0.01, zTop + 0.14], [x1 + 0.04, yTop + 0.01, zTop + 0.14], [x1 + 0.04, yTop + 0.01, zTop - 0.18], [0, 1, 0], '#fbf6ec')
-
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3))
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  geo.setIndex(idx)
-  geo.computeBoundingSphere()
-
-  const mat = createPaperSurfaceMaterial({
-    vertexColors: true,
-    fibreScale: 2.2,
-    fibreStrength: 0.45,
-    side: THREE.DoubleSide,
-  })
-  const m = new THREE.Mesh(geo, mat)
-  m.name = 'petter-house-long-stairs'
-  m.castShadow = true
-  m.receiveShadow = true
-  ctx.trackDisposable(geo)
-  ctx.trackDisposable(mat)
-  ctx.addDynamic(m)
 }
 
 export const coastZone: ZonePropModule = { id: 'coast', matches: id => id === 'overworld' || id === 'wildwood', build: dress }

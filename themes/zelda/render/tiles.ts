@@ -19,7 +19,7 @@ import { paintTerrainTile, setTerrainPaint } from './terrain'
 import { atlasBeyond, beyondTile, type Beyond } from './beyond'
 import { drawPuzzleLive, paintPuzzleBase, paintPuzzleObject } from './puzzleTiles'
 import { blockUp } from '../world/tiles'
-import { HOUSE_STAIRS } from '../world/stairs'
+import { onStairs, onTerrace } from '../world/stairs'
 import { BLOCK_INK, viewBlockPixels, type BlockShape } from './viewBlocks'
 import { INSIDE, OPEN, ROOMS, type InsideInk, type Look, type OpenInk, type RoomInk } from './looks/base'
 import type { paintDrop } from './drop'
@@ -255,19 +255,20 @@ function paintBase(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx:
       return
     case ',': case 'i':
       if (t === 'i' && (kind !== 'interior' || (at(-1, 0) !== ',' && at(1, 0) !== ',' && at(-1, 0) !== 'i'))) { ground(kind, g, px, py, tx, ty, at); return }
-      if (kind === 'overworld' && tx === HOUSE_STAIRS.col && ty >= HOUSE_STAIRS.topRow && ty <= HOUSE_STAIRS.bottomRow) {
-        // Long exterior wooden staircase beside Petter's house (4 treads per tile + twin handrails)
-        r(g, '#26182c', px, py, T, T)
-        for (let s = 0; s < 4; s++) {
-          const sy = py + s * 4
-          r(g, '#f6efe2', px + 2, sy, T - 4, 1)
-          r(g, s % 2 === 0 ? '#e5bc85' : '#d8a76e', px + 2, sy + 1, T - 4, 2)
-          r(g, '#74462c', px + 2, sy + 3, T - 4, 1)
+      if (kind === 'overworld' && onTerrace(tx, ty)) {
+        for (let i = 0; i < 4; i++) {
+          r(g, i % 2 ? '#855a6c' : '#8f6474', px, py + i * 4, T, 3)
+          r(g, '#4c3044', px, py + i * 4 + 3, T, 1)
         }
-        r(g, '#e8c28c', px, py, 2, T)
-        r(g, '#6a4432', px + 1, py, 1, T)
-        r(g, '#e8c28c', px + T - 2, py, 2, T)
-        r(g, '#6a4432', px + T - 1, py, 1, T)
+        return
+      }
+      if (kind === 'overworld' && onStairs(tx, ty)) {
+        for (let i = 0; i < 3; i++) {
+          r(g, '#6a3f34', px, py + i * 5, T, 1)
+          r(g, '#d6a468', px, py + i * 5 + 1, T, 3)
+          r(g, '#f6efe2', px, py + i * 5 + 4, T, 1)
+        }
+        r(g, '#6a3f34', px, py + 15, T, 1)
         return
       }
       if (kind === 'overworld') pathTile(g, px, py, tx, ty, at)

@@ -1,7 +1,8 @@
 /**
  * The overworld: one 104×48 map the camera scrolls over freely. The town
  * (PHAREIM.NO, phareim.no's front door) fills the west 40 columns: Petter's
- * house with his name on the roof, the arcade, the fountain, the NEW LOOK
+ * house with his name on the roof, the terrace on top of it (the front page) and the stairs down through it
+ * (`stairs.ts`), the arcade, the fountain, the NEW LOOK
  * stall east of it (where a copy of the Keeper's hut once stood), the KODING KATA stand east of
  * Petter's house (two nerds and their old computers; kata.phareim.no), the coast with
  * the SLEEPER newsstand (Sleeper's feed, read in a panel), the pier, and east of it a quiet beach (two DJs,
@@ -37,13 +38,13 @@ export const OVERWORLD: MapDef = {
   track: 'overworld',
   rows: [
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTƧTTTTTTTTTTTTTTTTTTTTTT####################################',
-    'TTTTTTTTTTTTTTTTTTTTTTT,TTTTTTTTTTTTTTTTTTTTtRtTTTTTTTTTTTTTTTTTTTTT#T:..................:T######II#####',
-    'TTTTTTTTTTTTTTTTTTTTTTT,TTTTTTTTTTTTTTTTTTT:.Ʒ;;:TTTT.ł.TTTTTTT.:.TT#..HHHHHHH....HHHHHHH..#####IVVI####',
-    'TTHHHHHHHHHTHHHHHHHHHHH,HHHHHHHTTTTTTTTTTT..Ɓ,...TTTT□□□TTTTTTT.5.TT#..HHHHHHH....HHHHHHH..#####IW.I####',
-    'TTHHHHHHHHHTHHHHHHHHHHH,HHHHHHH....:..TTTT:..4..Œ:.....;;..TTTT...TT#t.HHHMHHH.t..HHHMHHH.t######RR#####',
-    'TTHHHHHHHHHTHHHHHHHHHHH,HHHHHHH.:.ZZZ.TTTT..:.....TTTTT;;;..TTTTRTTT#..HHHBHHH....HHHÛHHH..##T:...,..:T#',
-    'TTHHHHHHHHHtHHHHHHHHHHH,HHHHHHHt.ZZķZZTTTTT:.....TTTTTTT;;..TTTT.TTT#.....E....:.N...,.....##.Gz.G,.G..#',
-    'TTHHHHßHHHH.HHHHHpHHHHH,HHHŁHHH...:..:TTTTTT....TTT;;TTTT...TTT;.;TT#.t,,,,,,,,,,,,,,,,,,t.##..ň..,....#',
+    'TTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,TTTTTTTTTTTTTtRtTTTTTTTTTTTTTTTTTTTTT#T:..................:T######II#####',
+    'TTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,TTTTTTTTTTTT:.Ʒ;;:TTTT.ł.TTTTTTT.:.TT#..HHHHHHH....HHHHHHH..#####IVVI####',
+    'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHHTTTTTTTTTTT..Ɓ,...TTTT□□□TTTTTTT.5.TT#..HHHHHHH....HHHHHHH..#####IW.I####',
+    'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHH....:..TTTT:..4..Œ:.....;;..TTTT...TT#t.HHHMHHH.t..HHHMHHH.t######RR#####',
+    'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHH.:.ZZZ.TTTT..:.....TTTTT;;;..TTTTRTTT#..HHHBHHH....HHHÛHHH..##T:...,..:T#',
+    'TTHHHHHHHHHtHHHHHHHHHH,,HHHHHHHt.ZZķZZTTTTT:.....TTTTTTT;;..TTTT.TTT#.....E....:.N...,.....##.Gz.G,.G..#',
+    'TTHHHHßHHHH.HHHHHpHHHH,,HHHŁHHH...:..:TTTTTT....TTT;;TTTT...TTT;.;TT#.t,,,,,,,,,,,,,,,,,,t.##..ň..,....#',
     'TTTT,¤¤¤Ð,,,,,,,,,,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TT#..,:,,,,,,,,,,,,,,:,..##.G..G,.G.g#',
     'TTT..........::,,,,,,,,,,,,,,::......TTTTTTT...TTTT;;TTT.....TT.;.TT#..,,,,,t~~~~t,,,,,,,..##z....,....#',
     'TT..HHHHHHHHH:,,,@,,,,,,,,,:.....:....TTTTT;..;..TTTTTTT..d.....;......,,,,,,~~~~,,,,y,,,..##.G..G,.G..#',
@@ -102,8 +103,8 @@ export const OVERWORLD: MapDef = {
   ],
   // The name on the roof of Petter's house, the library, the arcade's marquee, the newsstand's sign.
   decals: [
-    { x: 17.5, y: 3.35, text: 'PETTER HAREIM', scale: 2, align: 'center', tone: 'cyan' },
-    { x: 17.5, y: 4.65, text: 'PHAREIM.NO', scale: 2, align: 'center', tone: 'gold' },
+    { x: 17, y: 3.35, text: 'PETTER HAREIM', scale: 2, align: 'center', tone: 'cyan' },
+    { x: 17, y: 4.65, text: 'PHAREIM.NO', scale: 2, align: 'center', tone: 'gold' },
     { x: 27.5, y: 3.85, text: 'LIBRARY', scale: 2, align: 'center', tone: 'amber' },
     { x: 8.5, y: 10.55, text: 'ARCADE', scale: 2, align: 'center', tone: 'rose' },
     { x: 6.5, y: 3.55, text: 'VIP', scale: 3, align: 'center', tone: 'gold' },
