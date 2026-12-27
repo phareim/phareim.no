@@ -1,6 +1,17 @@
-## The Portal — phareim.no's front door (built 2026-09-24, one world since the same day)
+## The Portal — phareim.no's front door (built 2026-09-24, homepage front door added 2026-12-27)
 
-`/` is the Portal: a small neon town you walk around in, and the west end
+`/` opens on an editable traditional homepage (`homepage.html`, rendered by
+`themes/portal/HomePage.vue` with a hint of the Neon Coast's cream rag /
+die-cut paper look) where Neon Shrine's hero can walk around across social
+profile icons (LinkedIn, X, GitHub, Bluesky, Facebook, phareim.md). Walking
+onto an icon shows Petter's profile details and direct link in the upper
+paper sheet. Stairs at the bottom go down the outside of Petter's house into
+the **Neon Coast** (`/?coast=1`, or straight into the coast when returning
+from a game via `portal.return`), where matching exterior stairs stand along
+the east wall of Petter's house (`col 23, row 7`) alongside an `↑ HOME`
+paper chip to walk back up.
+
+The Neon Coast below is a small neon town you walk around in, and the west end
 of Neon Shrine's world. Petter's name is painted on the roof of his house.
 The buildings lead to everything else on the site: the arcade (a cabinet
 per game, three more that leave for Nova & Rex: The Pizza Rescue on fighter.phareim.no, its

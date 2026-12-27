@@ -346,12 +346,23 @@ type Phase = 'play' | 'won' | 'boot'
 type ShownPhase = Exclude<Phase, 'boot'>
 type Spot = World['start']
 
+const props = withDefaults(defineProps<{
+  /** True when arriving down the exterior stairs from the homepage. */
+  startAtStairs?: boolean
+}>(), {
+  startAtStairs: false,
+})
+
 const emit = defineEmits<{
   /** The visitor walked for the first time (the page hint can go). */
   moved: []
   phase: [phase: ShownPhase]
   result: [result: { elapsed: number; best: number | null }]
+  /** The hero climbed back up the exterior stairs beside Petter's house to the homepage. */
+  ascend: []
 }>()
+
+let stairsCooldown = 0
 
 const RETURN_KEY = 'portal.return'
 /** Set while this tab's continue point is out in a land past the coast: a reload continues there (`loadSpot`), a new visit does not. */
@@ -2286,6 +2297,24 @@ function frame(nowMs: number) {
   const vt = renderer.viewTiles()
   state.sight = { x: vt.w, y: vt.h, turned: turn !== 0 }
   const events = stepGame(WORLD, state, dt, inp)
+  if (stairsCooldown > 0) stairsCooldown = Math.max(0, stairsCooldown - dt)
+  if (
+    stairsCooldown <= 0 &&
+    state.map.id === 'overworld' &&
+    state.mode === 'play' &&
+    !paused.value &&
+    !panel.value &&
+    inp.move.y < -0.2 &&
+    state.hero.x >= 22.35 &&
+    state.hero.x <= 23.95 &&
+    state.hero.y <= 7.55
+  ) {
+    stairsCooldown = 2
+    persist()
+    clearReturn()
+    emit('ascend')
+    return
+  }
   purse.step(state.inv, state.flags)
   renderer.onEvents(events)
   handleEvents(events)
@@ -2486,7 +2515,16 @@ onMounted(() => {
   const back = readReturn()
   const out = readOut()
   if (bootPlan(WORLD, local, back, out) === 'wait') waitForDungeon(local!)
-  else begin(local, loadSpot(WORLD, local, back, out))
+  else {
+    begin(local, loadSpot(WORLD, local, back, out))
+    if (props.startAtStairs && !back && !out && state.map.id === 'overworld') {
+      state.hero.x = 23.2
+      state.hero.y = 8.4
+      state.hero.dir = 'down'
+      state.hero.safe = { x: 23.2, y: 8.4 }
+      stairsCooldown = 1.4
+    }
+  }
   walletStop = onWalletChange(b => purse.external(state.inv, b))
   // The session first (a signed-in visitor plays under the account's profile), then the profile's save and keys.
   void checkSession().then(() => { void syncProfile(); void syncKeys(keysRemote) })

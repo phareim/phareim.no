@@ -56,7 +56,7 @@ export const useTheme = () => {
     if (isHome.value) return
     // vue-router keeps the previous entry's path in history.state.back.
     const back = import.meta.client ? (window.history.state as { back?: unknown } | null)?.back : null
-    if (back === '/') router.back()
+    if (back === '/' || back === '/?coast=1') router.back()
     else router.push('/')
   }
 

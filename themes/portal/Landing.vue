@@ -1,21 +1,46 @@
 <template>
   <main class="portal-landing">
-    <Zelda @moved="moved = true" @phase="p => phase = p" @result="onResult" />
-    <p class="portal-hint" :class="{ 'portal-hint--gone': moved || phase !== 'play', 'portal-hint--touch': isTouch }" aria-hidden="true">
-      {{ hint('ARROWS TO WALK · SPACE TO TALK', 'DRAG TO WALK · TAP TO TALK') }}
-    </p>
+    <HomePage
+      v-if="!inCoast"
+      @enter-coast="enterCoast"
+      @preload="preloadCoast"
+    />
 
-    <!-- The ending: over the world, where the prism was taken. -->
-    <div v-if="phase === 'won'" class="portal-end">
-      <div class="portal-end-panel" role="status">
-        <div class="portal-end-sun" aria-hidden="true" />
-        <h2 class="portal-end-title">THE SUN SETS AT LAST</h2>
-        <p class="portal-end-time">{{ formatPlayTime(result?.elapsed ?? 0) }}</p>
-        <p v-if="isNewBest" class="portal-end-best">NEW BEST!</p>
-        <p class="portal-end-start">{{ hint('PRESS ENTER TO KEEP EXPLORING', 'TAP TO KEEP EXPLORING') }}</p>
-        <p class="portal-end-note">A NEW GAME WAITS IN PETTER'S HOUSE</p>
+    <template v-else>
+      <Zelda
+        :start-at-stairs="arrivedFromHome"
+        @moved="moved = true"
+        @phase="p => phase = p"
+        @result="onResult"
+        @ascend="goUpToHome"
+      />
+      <button
+        v-if="phase === 'play'"
+        type="button"
+        class="portal-home-up"
+        :class="{ 'portal-home-up--touch': isTouch }"
+        aria-label="Back up the stairs to homepage"
+        title="Back up to homepage"
+        @click="goUpToHome"
+      >
+        <span aria-hidden="true">&#8593;</span> HOME
+      </button>
+      <p class="portal-hint" :class="{ 'portal-hint--gone': moved || phase !== 'play', 'portal-hint--touch': isTouch }" aria-hidden="true">
+        {{ hint('ARROWS TO WALK · SPACE TO TALK', 'DRAG TO WALK · TAP TO TALK') }}
+      </p>
+
+      <!-- The ending: over the world, where the prism was taken. -->
+      <div v-if="phase === 'won'" class="portal-end">
+        <div class="portal-end-panel" role="status">
+          <div class="portal-end-sun" aria-hidden="true" />
+          <h2 class="portal-end-title">THE SUN SETS AT LAST</h2>
+          <p class="portal-end-time">{{ formatPlayTime(result?.elapsed ?? 0) }}</p>
+          <p v-if="isNewBest" class="portal-end-best">NEW BEST!</p>
+          <p class="portal-end-start">{{ hint('PRESS ENTER TO KEEP EXPLORING', 'TAP TO KEEP EXPLORING') }}</p>
+          <p class="portal-end-note">A NEW GAME WAITS IN PETTER'S HOUSE</p>
+        </div>
       </div>
-    </div>
+    </template>
 
     <!-- The town as plain HTML, for search engines and screen readers. Hidden
       until a keyboard user tabs into it; then it shows as a panel. -->
@@ -49,13 +74,30 @@
  */
 import { profile } from '~/themes/content'
 import { liveThemes } from '~/themes'
-import Zelda from '~/themes/zelda/Zelda.vue'
+import HomePage from './HomePage.vue'
 import { worldExits } from '~/themes/zelda/world/core'
 import { NEWS_BASE, WRITING_URL } from '~/themes/zelda/newsLinks'
 import { formatPlayTime } from '~/themes/zelda/progress'
 import { setTreeCounts } from '~/themes/zelda/render/tree'
 
+const loadZelda = () => import('~/themes/zelda/Zelda.vue')
+const Zelda = defineAsyncComponent(loadZelda)
+
+const route = useRoute()
+const router = useRouter()
+const { navigationLocked } = useTheme()
 const { hint, isTouch } = useInputMode()
+
+const returnedFromGame = ref(false)
+const arrivedFromHome = ref(false)
+const enteredCoast = ref(false)
+const inCoast = computed(() =>
+  route.query.coast === '1' ||
+  route.query.theme === 'zelda' ||
+  returnedFromGame.value ||
+  enteredCoast.value,
+)
+
 const moved = ref(false)
 const phase = ref<'play' | 'won'>('play')
 const result = ref<{ elapsed: number; best: number | null } | null>(null)
@@ -65,9 +107,56 @@ function onResult(r: { elapsed: number; best: number | null }) {
   result.value = r
 }
 
-// Back from a game or a page: the visitor has walked here before, so no hint.
+function preloadCoast() {
+  void loadZelda().catch(() => {})
+}
+
+function enterCoast() {
+  arrivedFromHome.value = true
+  enteredCoast.value = true
+  moved.value = false
+  phase.value = 'play'
+  if (route.query.coast !== '1') {
+    void router.push({ path: '/', query: { coast: '1' } })
+  }
+}
+
+function goUpToHome() {
+  returnedFromGame.value = false
+  arrivedFromHome.value = false
+  enteredCoast.value = false
+  navigationLocked.value = false
+  try { sessionStorage.removeItem('portal.return') } catch { /* ignore */ }
+  const back = import.meta.client ? (window.history.state as { back?: unknown } | null)?.back : null
+  if (back === '/') router.back()
+  else void router.push({ path: '/', query: {} })
+}
+
+// Browser Back button from `/?coast=1` returns cleanly to the traditional homepage `/`
+watch(() => route.query.coast, (val, oldVal) => {
+  if (oldVal === '1' && val !== '1') {
+    enteredCoast.value = false
+    returnedFromGame.value = false
+  }
+})
+
+watch(inCoast, (coast) => {
+  if (!coast) {
+    navigationLocked.value = false
+    arrivedFromHome.value = false
+    moved.value = false
+    phase.value = 'play'
+  }
+})
+
+// Back from a game or a page: the visitor has walked in the Neon Coast before, so return there.
 onMounted(() => {
-  try { if (sessionStorage.getItem('portal.return')) moved.value = true } catch { /* keep the hint */ }
+  try {
+    if (sessionStorage.getItem('portal.return')) {
+      returnedFromGame.value = true
+      moved.value = true
+    }
+  } catch { /* keep default homepage */ }
   void loadTree()
   countVisit()
 })
@@ -150,6 +239,58 @@ const contacts = urlExits.filter(e => e.look === 'terminal')
   width: 100%;
   height: var(--app-height, 100dvh);
   overflow: hidden;
+}
+
+/* Craft-paper chip to walk back up the exterior stairs to the traditional homepage. */
+.portal-home-up {
+  position: absolute;
+  left: max(12px, var(--app-safe-left, 0px));
+  bottom: calc(14px + var(--app-safe-bottom, 0px));
+  z-index: 4;
+  padding: 7px 11px 6px;
+  font: 400 13px/16px var(--font-pixel);
+  -webkit-font-smoothing: none;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #26182c;
+  background: linear-gradient(180deg, #e08a4c 0 3px, #c8b28e 3px 4px, #f6efe2 4px 100%);
+  border: 0;
+  cursor: pointer;
+  box-shadow:
+    0 -2px 0 0 #26182c,
+    0 2px 0 0 #26182c,
+    -2px 0 0 0 #26182c,
+    2px 0 0 0 #26182c,
+    0 4px 0 0 #d8c3a2,
+    0 6px 0 0 #26182c,
+    0 8px 14px rgba(11, 6, 22, 0.35);
+  transition: transform 0.12s ease, opacity 0.2s ease;
+}
+
+.portal-home-up:hover,
+.portal-home-up:focus-visible {
+  transform: translateY(-1px);
+  outline: none;
+}
+
+/* Hide while paused, in dialog, or when a panel is open over the world. */
+.portal-landing .zelda-canvas--paused ~ .portal-home-up,
+.portal-landing .zelda-canvas--talking ~ .portal-home-up {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* On touch, keep clear of the left floating stick and top-left/top-right HUD. */
+.portal-home-up.portal-home-up--touch {
+  top: calc(var(--app-safe-top, 0px) + 10px);
+  left: 50%;
+  bottom: auto;
+  transform: translateX(-50%);
+}
+
+.portal-home-up.portal-home-up--touch:hover,
+.portal-home-up.portal-home-up--touch:focus-visible {
+  transform: translateX(-50%) translateY(-1px);
 }
 
 .portal-landing .portal-hint,

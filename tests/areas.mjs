@@ -78,6 +78,7 @@ export const PATHS = [
   ['public/fonts/', ALL],
 
   // A theme, and the themes and tests that import it.
+  ['homepage.html', ['portal']],
   ['themes/zelda/account.ts', ['zelda', 'portal', 'miniworld', 'figur']],
   ['themes/zelda/', ['zelda', 'portal']],
   ['themes/portal/', ['portal', 'zelda']],

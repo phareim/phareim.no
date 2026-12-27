@@ -1,0 +1,144 @@
+<!--
+  phareim.no — editable homepage
+  ====================================================================
+  Edit this file directly to update the start of phareim.no.
+
+  1. <header data-intro>
+     Shown in the upper part of the page when the character is walking
+     around freely (not standing on an icon).
+
+  2. <section data-spots>
+     Each <article data-spot="..."> becomes a walkable icon on the page.
+     When the character walks over an icon, the HTML inside that
+     <article> is shown in the upper part of the page.
+
+     Attributes on <article>:
+       data-spot    Unique id (e.g. "linkedin", "x", "github")
+       data-icon    Built-in icon: linkedin | x | github | bluesky | facebook | writing | miles | globe
+       data-label   Short label under the icon
+       data-href    Profile URL opened when clicking "Visit" or pressing Enter
+       data-accent  Optional hex accent colour for the paper card stripe
+       data-cta     Optional button text (defaults to "Open <label>")
+
+  3. <aside data-stairs>
+     Text shown beside the stairs going down the outside of Petter's
+     house to the Neon Coast.
+-->
+
+<header data-intro>
+  <p class="hp-eyebrow">phareim.no</p>
+  <h1>Petter Hareim</h1>
+  <p class="hp-lead">Father, husband, geek, aspiring good guy. Help folks. Write code. Build things.</p>
+  <p class="hp-meta">Haugalandet, Norway &middot; 54&deg;26&#39;51 S 3&deg;19&#39;15 E</p>
+</header>
+
+<section data-spots>
+  <article
+    data-spot="linkedin"
+    data-icon="linkedin"
+    data-label="LinkedIn"
+    data-href="https://www.linkedin.com/in/phareim"
+    data-accent="#0a66c2"
+    data-cta="Open LinkedIn"
+  >
+    <p class="hp-handle">linkedin.com/in/phareim</p>
+    <h2>LinkedIn</h2>
+    <p class="hp-lead">The work, past and present &mdash; coaching teams, AI &amp; software craft at Miles, and the easiest place to get in touch.</p>
+    <ul class="hp-tags">
+      <li>Miles AS</li>
+      <li>AI &amp; Org Coach</li>
+      <li>Best way to reach me</li>
+    </ul>
+  </article>
+
+  <article
+    data-spot="x"
+    data-icon="x"
+    data-label="X"
+    data-href="https://x.com/phareim"
+    data-accent="#1f1926"
+    data-cta="Open X"
+  >
+    <p class="hp-handle">@phareim</p>
+    <h2>X</h2>
+    <p class="hp-lead">Quick thoughts, tech links, AI experiments and occasional banter on the timeline.</p>
+    <ul class="hp-tags">
+      <li>Tech &amp; AI</li>
+      <li>Quick updates</li>
+    </ul>
+  </article>
+
+  <article
+    data-spot="github"
+    data-icon="github"
+    data-label="GitHub"
+    data-href="https://github.com/phareim"
+    data-accent="#5b3ea8"
+    data-cta="Open GitHub"
+  >
+    <p class="hp-handle">github.com/phareim</p>
+    <h2>GitHub</h2>
+    <p class="hp-lead">Code, side projects, home-made web games, tools and late-night experiments.</p>
+    <ul class="hp-tags">
+      <li>Games &amp; toys</li>
+      <li>Web &amp; TypeScript</li>
+      <li>Open source</li>
+    </ul>
+  </article>
+
+  <article
+    data-spot="bluesky"
+    data-icon="bluesky"
+    data-label="Bluesky"
+    data-href="https://bsky.app/profile/phareim.no"
+    data-accent="#0285ff"
+    data-cta="Open Bluesky"
+  >
+    <p class="hp-handle">@phareim.no</p>
+    <h2>Bluesky</h2>
+    <p class="hp-lead">Short posts, side-project snapshots and thoughts from the open social web.</p>
+    <ul class="hp-tags">
+      <li>@phareim.no</li>
+      <li>Short posts</li>
+    </ul>
+  </article>
+
+  <article
+    data-spot="facebook"
+    data-icon="facebook"
+    data-label="Facebook"
+    data-href="https://www.facebook.com/phareim"
+    data-accent="#1877f2"
+    data-cta="Open Facebook"
+  >
+    <p class="hp-handle">facebook.com/phareim</p>
+    <h2>Facebook</h2>
+    <p class="hp-lead">Friends, family and everyday life outside the terminal.</p>
+    <ul class="hp-tags">
+      <li>Friends &amp; family</li>
+      <li>Haugalandet</li>
+    </ul>
+  </article>
+
+  <article
+    data-spot="writing"
+    data-icon="writing"
+    data-label="phareim.md"
+    data-href="https://phareim.md/"
+    data-accent="#c86538"
+    data-cta="Read phareim.md"
+  >
+    <p class="hp-handle">phareim.md</p>
+    <h2>Writing</h2>
+    <p class="hp-lead">Longer notes, essays and experiments &mdash; a quiet corner of the web to put text.</p>
+    <ul class="hp-tags">
+      <li>Notes &amp; essays</li>
+      <li>Norwegian &amp; English</li>
+    </ul>
+  </article>
+</section>
+
+<aside data-stairs>
+  <strong data-stairs-title>The Neon Coast</strong>
+  <span data-stairs-sub>Stairs down the outside of my house</span>
+</aside>

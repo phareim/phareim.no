@@ -147,6 +147,22 @@ const chimney: Draw = (p) => {
   p.poly([2, 4, 12, 4, 12, 20, 2, 20], (x, y) => (y % 3 === 0 || (x + (Math.floor(y / 3) % 2) * 2) % 4 === 0 ? '#5a1c2c' : dither(x, y, 0.2) ? '#8f3a40' : '#a8504a'), { lit: '#d8806c', shade: '#5a1c2c' })
   p.poly([0, 0, 14, 0, 14, 4, 0, 4], '#6a5a7c', { lit: '#b8a8c8', shade: '#3a2c50' })
 }
+/** Exterior wooden stairs climbing the outside east wall of Petter's house up toward the homepage. */
+const houseStairs: Draw = (p) => {
+  // Back support stringer & vertical posts
+  post(p, 2, 10, 28)
+  post(p, 14, 24, 14)
+  // Seven rising wooden steps from bottom-right up to Petter's roof eave on the left
+  for (let i = 0; i < 7; i++) {
+    const x = 1 + i * 2
+    const y = 6 + i * 4
+    p.poly([x, y, x + 7, y, x + 7, y + 3, x, y + 3], (_, j) => (j < y + 2 ? '#d8a76e' : '#8b5738'), { lit: '#f0cc96', shade: '#5c3624' })
+  }
+  // Slanted handrail + tiny warm lantern on the bottom post
+  p.line(2, 2, 16, 26, '#e5bc85', 1.4)
+  p.dot(14, 21, '#ffd23f', 3, 3)
+  p.dot(15, 22, '#fff1b0', 1, 1)
+}
 const puff = (r: number): Draw => p => p.disc(5, 5, r, r * 0.86, (x, y) => (dither(x, y, 0.3 + (y - 3) / 9) ? '#a99bc4' : '#e6dcec'), { shade: '#8a7aa8' })
 /** A cassette as long as a man, over the shop that sells them. */
 const cassette: Draw = (p) => {
@@ -350,6 +366,9 @@ function dress(ctx: ZoneBuildContext): void {
   }
   const stack = cut(14, 20, chimney)
   const chim = roof(17, 5, stack, 13.6)
+  // Exterior wooden stairs along the outside east wall of Petter's house (col 23, row 7 alcove)
+  stand(cut(22, 38, houseStairs), 23.1, ctx.groundY(23.1, 7.25), 7.25)
+  glow(23.3, 7.45, 0.9, '#ffd23f', 2.4, 0.45)
   roof(74, 3, cut(32, 26, cassette), 74.5)
   const hut = roof(46, 26, cut(12, 18, prism), 47)
   if (hut) glow(47, hut.z + 0.4, hut.y + 0.6, '#ffba48', 3, 0.5)

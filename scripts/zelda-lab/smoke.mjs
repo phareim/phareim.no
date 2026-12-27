@@ -18,7 +18,7 @@ import { launch } from './cdp.mjs'
 const MAC_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 if (!process.env.CHROME_BIN && process.platform === 'darwin' && existsSync(MAC_CHROME)) process.env.CHROME_BIN = MAC_CHROME
 
-const [url = 'http://localhost:3030/', shots] = process.argv.slice(2)
+const [url = 'http://localhost:3030/?coast=1', shots] = process.argv.slice(2)
 if (shots) mkdirSync(shots, { recursive: true })
 
 /** A game some way in: the blade, the disc in hand, the bomb bag; standing in town. */
