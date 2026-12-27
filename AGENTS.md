@@ -9,6 +9,9 @@ The portal itself: `docs/games/portal.md`. Site-wide detail (stack, D1,
 external APIs, fonts, icons, state, source layout, themes, cost of `/`, auth):
 `docs/site.md`.
 
+**Two crews are on Neon Shrine right now** (Antigravity and Claude). Before you touch it,
+read and claim in `docs/games/neon-shrine-coop.md`.
+
 ## Commands
 
 - `npm run dev` — dev server on port 3030 (`docs/site.md`)
