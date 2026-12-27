@@ -28,6 +28,7 @@
 import * as THREE from 'three'
 import type { Dir, GameState } from '../../types'
 import { TILE } from '../../types'
+import { heroZ } from '../../engine/index'
 import type { Emit } from '../exits'
 import type { FrameUI, SceneItem } from '../renderer'
 import { makeCanvas } from '../sheet'
@@ -1386,6 +1387,12 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
   const flips = new Map<string, FlipState>()
   let lastMapId = ''
   let lastLiveEmissive = -1
+  // Tactile 110ms cardstock landing & roll squash state for the hero standee (bottom pinned in easel tab).
+  const SQUASH_S = 0.11
+  let wasHeroAir = false
+  let wasHeroRoll = false
+  let heroSquashT = 0
+  let heroSquashAmp = 1
 
   // Pre-allocated reusable per-frame working pools (zero per-frame array/object churn).
   const rawEmitsPool: LocalEmitRect[] = []
@@ -1412,14 +1419,27 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     return slot
   }
 
+  function zeroCanvas(c: unknown): void {
+    if (typeof HTMLCanvasElement !== 'undefined' && c instanceof HTMLCanvasElement) {
+      c.width = 0
+      c.height = 0
+    }
+  }
+
   function disposeEntry(entry: CachedStandee): void {
+    zeroCanvas(entry.map.image)
     entry.map.dispose()
-    if (entry.emissiveMap) entry.emissiveMap.dispose()
+    if (entry.emissiveMap) {
+      zeroCanvas(entry.emissiveMap.image)
+      entry.emissiveMap.dispose()
+    }
     entry.material.dispose()
     if (entry.depthMaterial) entry.depthMaterial.dispose()
   }
 
   function disposeLiveEntry(entry: LiveStandeeEntry): void {
+    zeroCanvas(entry.outCanvas)
+    zeroCanvas(entry.emCanvas)
     entry.map.dispose()
     entry.emissiveMap.dispose()
     entry.material.dispose()
@@ -1427,6 +1447,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
   }
 
   function disposeParticleSlot(p: ParticleSlot): void {
+    zeroCanvas(p.canvas)
     p.map.dispose()
     p.material.dispose()
   }
@@ -2289,6 +2310,9 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     if (s.map.id !== lastMapId) {
       lastMapId = s.map.id
       flips.clear()
+      wasHeroAir = false
+      wasHeroRoll = false
+      heroSquashT = 0
       for (const live of liveEntries.values()) disposeLiveEntry(live)
       liveEntries.clear()
       for (const p of particleSlots.values()) disposeParticleSlot(p)
@@ -2331,6 +2355,22 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     const ek = smoothstep01(k)
     const reduced = ui.reducedMotion
     const stepDt = ui.paused ? 0 : dt
+    // Step hero cardstock squash-on-land / roll-launch impulse (zero-alloc, off under reducedMotion).
+    const hAir = heroZ(s.hero) > 0.08
+    const hRoll = !!s.hero.roll
+    if (wasHeroAir && !hAir) {
+      heroSquashT = SQUASH_S
+      heroSquashAmp = 1
+    } else if (!wasHeroRoll && hRoll) {
+      heroSquashT = SQUASH_S
+      heroSquashAmp = 0.72
+    }
+    wasHeroAir = hAir
+    wasHeroRoll = hRoll
+    if (heroSquashT > 0) heroSquashT = Math.max(0, heroSquashT - stepDt)
+    const squashQ = !reduced && heroSquashT > 0 ? Math.sin((heroSquashT / SQUASH_S) * Math.PI) * heroSquashAmp : 0
+    const heroSx = 1 + 0.09 * squashQ
+    const heroSy = 1 - 0.11 * squashQ
     // Stop-motion cadence for live-screen arcade cabinets / terminals (staggered 6 Hz, <= 3 updates/frame).
     const liveRate = Math.min(Math.max(4, poses), 6)
 
@@ -2807,8 +2847,10 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
       slot.mesh.customDepthMaterial = resolvedDepthMaterial ?? undefined
       slot.mesh.castShadow = !resolvedTranslucent && !it.wall && !it.tile && !near && ek > 0.12
       slot.mesh.receiveShadow = !resolvedTranslucent
-      slot.mesh.scale.set(widthTiles, heightTiles, 1)
-      slot.mesh.position.set(localCenterX, localCenterY, 0)
+      const sx = it.hero ? heroSx : 1
+      const sy = it.hero ? heroSy : 1
+      slot.mesh.scale.set(widthTiles * sx, heightTiles * sy, 1)
+      slot.mesh.position.set(localCenterX, localCenterY * sy, 0)
 
       // 7. Batch ground-level contact shadow + slotted cardboard easel foot-tab into shared InstancedMeshes.
       if (!resolvedTranslucent && !it.wall && !it.tile && ek > 0.15) {
@@ -2885,6 +2927,9 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     for (const p of particleSlots.values()) disposeParticleSlot(p)
     particleSlots.clear()
     flips.clear()
+    zeroCanvas(scratchCanvas)
+    zeroCanvas(shadowTex.image)
+    zeroCanvas(footTabTex.image)
     unitPlane.dispose()
     shadowGeo.dispose()
     shadowTex.dispose()

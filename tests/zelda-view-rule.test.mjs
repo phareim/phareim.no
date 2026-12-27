@@ -6,12 +6,14 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { walker } from './zelda-walk.mjs'
 
 const require = createRequire(import.meta.url)
 const esbuild = require('esbuild')
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'themes', 'zelda')
 
 let Z
+let P
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
@@ -36,6 +38,7 @@ before(async () => {
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/paper/view'],
   })
   Z = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
+  P = walker(Z)
 })
 
 const SIDES = ['flat', 'iso']
@@ -688,5 +691,85 @@ describe('Side B unlock, save backfill, and Then-Bridges', () => {
     assert.equal(Z.blockedViewTile(Z.WORLD, s, 'flat'), null)
     assert.equal(Z.setViewRule(s, 'flat'), true)
     for (const i of pier) assert.equal(s.map.tiles[i], 'O')
+  })
+
+  it('solves all three upgraded Act 1-2 Kishotenketsu Side-B puzzles cleanly (Shrine airlock, Lab 1 inverted airlock, Deep Lab Ketsu vault)', () => {
+    const walkOpen = (s, tx, ty) => {
+      assert.ok(P.path(s, tx, ty), `${s.map.id} (${s.view}) should reach (${tx},${ty})`)
+      P.walkTo(s, tx, ty)
+      P.settle(s)
+    }
+    const openFacing = (s, dir) => {
+      s.hero.dir = dir
+      Z.stepGame(Z.WORLD, s, 1 / 60, { ...Z.NO_INPUT, a: true, aPress: true })
+      P.settle(s)
+      for (let k = 0; k < 20 && s.mode !== 'play'; k++) Z.stepGame(Z.WORLD, s, 0.25, { ...Z.NO_INPUT, a: true, aPress: true })
+    }
+
+    // 1. KI — Shrine Hub (1,2): □ entry (26..27,27) → 2×2 airlock (26..27,25..26) → ◇ (28,25..26) → Heart Piece at (29,25).
+    {
+      const s = Z.createGame(Z.WORLD, { seed: 1, at: { map: 'shrine', entry: 'start' } })
+      s.mode = 'play'; s.dialog = null; s.flags['item:cassette'] = true; s.map.enemies = []
+      Object.assign(s.hero, { x: 26.5, y: 28.5 })
+      assert.equal(P.path(s, 26, 26), null, 'Shrine airlock blocked by □ on Side A')
+      assert.equal(Z.setViewRule(s, 'iso'), true)
+      walkOpen(s, 26, 26)
+      assert.equal(P.path(s, 29, 26), null, '◇ rises inside Shrine airlock on Side B')
+      assert.equal(Z.setViewRule(s, 'flat'), true)
+      walkOpen(s, 29, 26)
+      openFacing(s, 'up')
+      assert.ok(s.flags['chest:shrine.sideb'], 'claimed Shrine Side-B Heart Piece')
+      // Exit back out cleanly.
+      walkOpen(s, 26, 26)
+      assert.equal(Z.setViewRule(s, 'iso'), true)
+      walkOpen(s, 26, 28)
+    }
+
+    // 2. TEN — Horizon Lab Stairs (2,2): inverted ◇ outer (38,33..34) → airlock (36..37,33..34) → □ inner (35,33..34) → Heart Piece (34,33).
+    {
+      const s = Z.createGame(Z.WORLD, { seed: 1, at: { map: 'lab1', entry: 'start' } })
+      s.mode = 'play'; s.dialog = null; s.flags['item:cassette'] = true; s.map.enemies = []
+      Object.assign(s.hero, { x: 40.5, y: 33.5 })
+      // Side A: enter freely through lowered ◇ into airlock, but □ blocks the chest.
+      walkOpen(s, 36, 33)
+      assert.equal(P.path(s, 34, 34), null, 'Lab 1 chest blocked by □ on Side A')
+      // Flip to Side B inside the airlock: ◇ snaps shut behind hero, □ drops ahead!
+      assert.equal(Z.setViewRule(s, 'iso'), true)
+      assert.equal(P.path(s, 40, 33), null, '◇ seals airlock behind hero on Side B')
+      walkOpen(s, 34, 34)
+      openFacing(s, 'up')
+      assert.ok(s.flags['chest:lab1.sideb'], 'claimed Horizon Lab Side-B Heart Piece')
+      // Flip back to Side A in the airlock to exit cleanly through ◇.
+      walkOpen(s, 36, 33)
+      assert.equal(Z.setViewRule(s, 'flat'), true)
+      walkOpen(s, 40, 33)
+    }
+
+    // 3. KETSU — Deep Lab Supply (2,2): □ (40,33) + Then-Bridge (41,33) → safe island (42..43,32..34) → ◇ (44,32..34) → Heart Piece (45,33).
+    {
+      const s = Z.createGame(Z.WORLD, { seed: 1, at: { map: 'deep2', entry: 'down' } })
+      s.mode = 'play'; s.dialog = null; s.flags['item:cassette'] = true; s.map.enemies = []
+      const bridgeIdx = 33 * s.map.w + 41
+      assert.equal(s.map.tiles[bridgeIdx], 'O', 'Deep Lab chasm is pit on Side A')
+      Object.assign(s.hero, { x: 38.5, y: 33.5 })
+      assert.equal(P.path(s, 42, 33), null, 'blocked by □ + pit on Side A')
+      assert.equal(Z.setViewRule(s, 'iso'), true)
+      assert.notEqual(s.map.tiles[bridgeIdx], 'O', 'Then-Bridge snaps across chasm on Side B')
+      // Standing on the Then-Bridge refuses flipping back to Side A.
+      Object.assign(s.hero, { x: 41.5, y: 33.5 })
+      assert.equal(Z.setViewRule(s, 'flat'), false, 'refuses flip on Deep Lab Then-Bridge')
+      Object.assign(s.hero, { x: 38.5, y: 33.5 })
+      walkOpen(s, 42, 33)
+      assert.equal(P.path(s, 45, 32), null, '◇ rises on Side B before Deep Lab Heart Piece')
+      assert.equal(Z.setViewRule(s, 'flat'), true)
+      assert.equal(s.map.tiles[bridgeIdx], 'O', 'Then-Bridge vanishes behind hero on Side A')
+      walkOpen(s, 45, 32)
+      openFacing(s, 'down')
+      assert.ok(s.flags['chest:deep2.sideb'], 'claimed Deep Lab Side-B Heart Piece')
+      // Exit cleanly back over the restored Then-Bridge.
+      walkOpen(s, 42, 33)
+      assert.equal(Z.setViewRule(s, 'iso'), true)
+      walkOpen(s, 38, 33)
+    }
   })
 })

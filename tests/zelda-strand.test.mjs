@@ -50,9 +50,11 @@ function graph(W) {
     const gateTiles = new Set(info.gates.flatMap(g => g.tiles))
     const warpAt = new Map()
     for (const v of info.warps) for (let dy = 0; dy < v.h; dy++) for (let dx = 0; dx < v.w; dx++) warpAt.set((v.y + dy) * w + v.x + dx, v)
+    const tapeAt = new Map()
+    for (const tp of def.tapes ?? []) for (const ti of tp.at) tapeAt.set(ti, tp)
     maps[id] = {
-      id, def, info, w, h, heights, ground, gateTiles, warpAt,
-      hasView: info.base.some(t => t === '□' || t === '◇'),
+      id, def, info, w, h, heights, ground, gateTiles, warpAt, tapeAt,
+      hasView: info.base.some(t => t === '□' || t === '◇') || !!(def.tapes?.some(t => t.view)),
       cellOf: (x, y) => Z.cellIndex(info, x + 0.5, y + 0.5),
     }
   }
@@ -62,6 +64,11 @@ function graph(W) {
     if (m.gateTiles.has(i)) return true
     if (t === '□') return v !== 0
     if (t === '◇') return v !== 1
+    const tp = m.tapeAt.get(i)
+    if (tp) {
+      if (!tp.view) return true
+      return (tp.view === 'iso' ? v === 1 : v === 0) !== !!tp.invert
+    }
     if (GIVES_WAY.has(t)) return true
     return t !== 'O' && !T[t].solid
   }
@@ -113,7 +120,7 @@ function graph(W) {
     const sameRoom = (px, py) => !dungeon || m.cellOf(px, py) === m.cellOf(x, y)
     const warp = m.warpAt.get(i)
     if (warp) { for (const b of arriveAt(warp.to, arrival(warp.to, warp.entry))) go(a, b, 'warp'); continue }
-    if (m.hasView && info.base[i] !== '□' && info.base[i] !== '◇') go(a, nid(id, i, 1 - v), 'view')
+    if (m.hasView && passable(m, i, 1 - v)) go(a, nid(id, i, 1 - v), 'view')
     const z = m.heights ? m.heights[i] : 0
 
     for (const [dx, dy] of STEPS) {
@@ -121,21 +128,22 @@ function graph(W) {
       const ny = y + dy
       if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue
       const j = ny * w + nx
-      if (info.base[j] === 'O') {
+      if (info.base[j] === 'O' && !passable(m, j, v)) {
         // A hole: down to the same tile of the floor below, or the nearest open one within three.
         const lo = maps[m.def.below]
         if (!lo) continue
+        const lv = lo.hasView ? (v === 0 || v === 1 ? v : 0) : -1
         let land = -1
-        if (passable(lo, j, v)) land = j
+        if (passable(lo, j, lv)) land = j
         else {
           search: for (let r = 1; r <= 3; r++) for (const [ox, oy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
             const lx = nx + ox * r
             const ly = ny + oy * r
             if (lx < 0 || ly < 0 || lx >= lo.w || ly >= lo.h) continue
-            if (passable(lo, ly * lo.w + lx, v) && lo.info.base[ly * lo.w + lx] !== 'O') { land = ly * lo.w + lx; break search }
+            if (passable(lo, ly * lo.w + lx, lv) && lo.info.base[ly * lo.w + lx] !== 'O') { land = ly * lo.w + lx; break search }
           }
         }
-        if (land >= 0) go(a, nid(lo.id, land, v), 'fall')
+        if (land >= 0) for (const b of arriveAt(lo.id, land)) go(a, b, 'fall')
         continue
       }
       if (passable(m, j, v) && !above(m, j, z)) go(a, nid(id, j, v), 'step')

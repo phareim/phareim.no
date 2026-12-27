@@ -79,7 +79,7 @@ export function createForestMaterials(): ForestMaterials {
   card.emissive.set(0xffffff)
   card.emissiveIntensity = 1
   const paper = card.onBeforeCompile
-  card.customProgramCacheKey = () => 'paper-forest-v1'
+  card.customProgramCacheKey = () => 'paper-forest-v2'
   card.onBeforeCompile = (shader, renderer) => {
     paper.call(card, shader, renderer)
     shader.uniforms.uForestInk = uInk
@@ -91,16 +91,17 @@ int forestInk = int(texelFetch(uForestInk, ivec2(floor(vForestUv)), 0).r * 255.0
 if (forestInk == 0) discard;
 // The print gives out over a third of the way from ink to card, in the printer's dots, and is clean on both sides.
 bool forestBlank = smoothstep(0.34, 0.66, vForestInk.x) > forestDots(floor(vForestUv));
+float forestSide = paperSideMix();
 vec3 forestA = texelFetch(uForestPalette, ivec2(forestInk, forestBlank ? 2 : 0), 0).rgb;
 vec3 forestB = forestBlank ? forestA * vec3(0.36, 0.38, 0.74) : texelFetch(uForestPalette, ivec2(forestInk, 1), 0).rgb;
-diffuseColor.rgb = mix(forestA, forestB, uSideBMix) * vForestInk.y;
+diffuseColor.rgb = mix(forestA, forestB, forestSide) * vForestInk.y;
 `)
       .replace('#include <emissivemap_fragment>', /* glsl */ `
 {
   // Bare card throws back more of the dusk than ink does.
   vec3 forestGlowA = forestBlank ? forestA * forestA * vec3(0.2, 0.22, 0.3) : texelFetch(uForestPalette, ivec2(forestInk, 3), 0).rgb;
   vec3 forestGlowB = texelFetch(uForestPalette, ivec2(forestInk, 4), 0).rgb * (forestBlank ? 0.4 : 1.0);
-  totalEmissiveRadiance = mix(forestGlowA, forestGlowB, uSideBMix) * vForestInk.y * vForestInk.y;
+  totalEmissiveRadiance = mix(forestGlowA, forestGlowB, forestSide) * vForestInk.y * vForestInk.y;
 }
 `)
   }

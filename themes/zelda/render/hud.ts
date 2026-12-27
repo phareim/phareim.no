@@ -210,6 +210,32 @@ export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boo
   const low = h.hp <= 2
   const step = skin.heartStep ?? 9
   const hs = skin.heartScale ?? 1
+  const cy = 4 + Math.ceil(hearts / 10) * step + 2 + Math.round(7 * (hs - 1))
+  const keys = keyCount(s)
+  const showKeys = keys > 0 || s.map.ring !== 'shrine' || s.map.id === 'shrine'
+  const showBigKey = hasBigKey(s)
+  const bitsText = String(inv.bits).padStart(3, '0')
+  const bombsText = inv.bombBag ? String(inv.bombs).padStart(2, '0') : ''
+  const keysText = showKeys ? String(keys).padStart(1, '0') : ''
+  let countersEnd = 4 + 10 + F.width(bitsText) + 6
+  if (inv.bombBag) countersEnd += 10 + F.width(bombsText) + 6
+  if (showKeys) countersEnd += 10 + F.width(keysText) + 6
+  if (showBigKey) countersEnd += 12
+  const heartsEnd = 4 + Math.min(hearts, 10) * step
+  const jumps = !!world && mapDef(world, s.map.id)?.kind === 'side'
+  const box = !touch && (jumps || !!inv.selected)
+  const bx = Math.max(heartsEnd, countersEnd) + 4
+
+  // Subtle dark notched-corner readability tray behind hearts + counters so bright neon roofs never swallow the HUD.
+  // Dynamically tracks `cy + 8` so both 1-row (<=10) and 2-row (11+) heart racks fit cleanly.
+  const trayW = Math.min(box ? bx - 4 : vw - 4, Math.max(heartsEnd, countersEnd - 2) + 1)
+  const trayH = cy + 8
+  if (trayW > 4) {
+    g.fillStyle = 'rgba(11,6,22,0.56)'
+    g.fillRect(3, 2, trayW - 2, trayH)
+    g.fillRect(2, 3, trayW, trayH - 2)
+  }
+
   for (let i = 0; i < hearts; i++) {
     const hp = h.hp - i * 2
     const name = hp >= 2 ? 'hud_heart_full' : hp === 1 ? 'hud_heart_half' : 'hud_heart_empty'
@@ -220,25 +246,19 @@ export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boo
   }
   // Counters row under the hearts.
   let cx = 4
-  const cy = 4 + Math.ceil(hearts / 10) * step + 2 + Math.round(7 * (hs - 1))
-  const counter = (name: string, n: number, digits: number, color = skin.text) => {
+  const counter = (name: string, t: string, color = skin.text) => {
     icon(g, skin, name, cx, cy)
-    const t = String(n).padStart(digits, '0')
     F.draw(g, t, cx + 10, cy + 1, color, skin.outline)
     cx += 10 + F.width(t) + 6
   }
-  counter('hud_bit', inv.bits, 3, skin.ok)
-  if (inv.bombBag) counter('hud_bomb', inv.bombs, 2)
-  const keys = keyCount(s)
-  if (keys > 0 || s.map.ring !== 'shrine' || s.map.id === 'shrine') counter('hud_key', keys, 1, skin.prize)
-  if (hasBigKey(s)) { icon(g, skin, 'hud_bigkey', cx, cy); cx += 12 }
+  counter('hud_bit', bitsText, skin.ok)
+  if (inv.bombBag) counter('hud_bomb', bombsText)
+  if (showKeys) counter('hud_key', keysText, skin.prize)
+  if (showBigKey) { icon(g, skin, 'hud_bigkey', cx, cy); cx += 12 }
 
   // B-item box right of the hearts (touch shows it on the B button instead;
   // its pause chip owns the top-right corner). An art resting shows dim, its rest filling a bar under it.
   // (On a side map B is the jump, whatever is owned.)
-  const jumps = !!world && mapDef(world, s.map.id)?.kind === 'side'
-  const box = !touch && (jumps || !!inv.selected)
-  const bx = Math.max(4 + Math.min(hearts, 10) * step, cx) + 4
   if (box) {
     skin.panel(g, bx, 3, 22, 22, 'cool')
     const item = itemIconName(s)

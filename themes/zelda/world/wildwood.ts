@@ -195,7 +195,7 @@ export const WILDWOOD: MapDef = {
     '0': { ent: { t: 'chest', id: 'ww.grove', item: 'bits20' } },
     J: { ent: { t: 'chest', id: 'ww.fort', item: 'bits50' } },
     N: { ent: { t: 'chest', id: 'ww.nook', item: 'bits50' } },
-    'ß': { ent: { t: 'chest', id: 'ww.bridge.sideb', item: 'bits50', appear: { view: 'iso' } } },
+    'ß': { ent: { t: 'chest', id: 'ww.bridge.sideb', item: 'heartPiece', appear: { view: 'iso' } } },
     'ğ': { ent: { t: 'npc', id: 'then.ww.troll', look: 'troll', dir: 'left', ghost: true, talk: [] } },
     'ļ': { ent: { t: 'npc', id: 'then.ww.luna', look: 'luna', dir: 'right', ghost: true, talk: [] } },
     A: { ent: { t: 'chest', id: 'ww.riddle1', item: 'heartPiece', appear: { flag: 'riddle1' } } },

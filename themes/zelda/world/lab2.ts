@@ -251,10 +251,10 @@ const SUPPLY = [
   '#......d.......#',
   '...............#',
   '...............#',
-  '#..........□□□□#',
-  '#o.........□...#',
-  '#o.........□.p.#',
-  '#t.........□..t#',
+  '#.......########',
+  '#o......#O..◇..#',
+  '#o......□O..◇p.#',
+  '#t......#O..◇.t#',
   '################',
 ]
 
@@ -372,6 +372,10 @@ export const DEEP2: MapDef = {
     '1,2': { mood: 'static' },
     '2,2': { mood: 'static' },
   },
+  tapes: [
+    // Supply room (2,2) chasm at (41,33): pit on Side A, 1986 Then-Bridge across to the ◇ airlock on Side B.
+    { view: 'iso', at: [33 * 48 + 41] },
+  ],
   props: [
     { kind: 'rift', x: 21, y: 0.5, w: 6, h: 2.5, when: { notFlag: 'gateShut' } },
     { kind: 'lift', x: 29.5, y: 9.5, when: { flag: 'gateShut' } },
@@ -406,7 +410,7 @@ export const DEEP2: MapDef = {
         ],
       },
     },
-    p: { ent: { t: 'chest', id: 'deep2.sideb', item: 'bits50' } },
+    p: { ent: { t: 'chest', id: 'deep2.sideb', item: 'heartPiece' } },
     d: { ent: { t: 'enemy', kind: 'drone' } },
     h: { ent: { t: 'enemy', kind: 'hound' } },
     z: { ent: { t: 'enemy', kind: 'glitch' } },

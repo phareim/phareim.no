@@ -148,9 +148,9 @@ const STAIRS = [
   '...............#',
   '...............#',
   '#..I.......I...#',
-  '#□□□□..........#',
-  '#.5.□.......Ev.#',
-  '#t..□.........t#',
+  '#######........#',
+  '#.5□..◇.....Ev.#',
+  '#t.□..◇.......t#',
   '################',
 ]
 
@@ -254,7 +254,7 @@ export const LAB1: MapDef = {
     j: { ent: { t: 'plate', id: 'lab1.psi' } },
     '1': { ent: { t: 'chest', id: 'lab1.key1', item: 'smallKey', appear: { clear: true } } },
     '4': { ent: { t: 'chest', id: 'lab1.bits', item: 'bits20' } },
-    '5': { ent: { t: 'chest', id: 'lab1.sideb', item: 'bits50' } },
+    '5': { ent: { t: 'chest', id: 'lab1.sideb', item: 'heartPiece' } },
     m: { ent: { t: 'npc', id: 'then.lab1.clerk', look: 'guard', dir: 'down', ghost: true, talk: [] } },
     H: { ent: { t: 'chest', id: 'lab1.hook', item: 'hook', big: true, appear: { flag: 'llama' } } },
     k: { ent: { t: 'chest', id: 'lab1.bigkey', item: 'bigKey', big: true } },

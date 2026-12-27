@@ -252,6 +252,9 @@ function dressWildwood(ctx: ZoneBuildContext): void {
   ctx.addDynamic(mesh)
   for (const r of [tex, mat, geo]) ctx.trackDisposable(r)
   ctx.addLight({ x: 29.5, y: 39.0, z: 0.7, r: 4.5, color: '#5cf8e0', a: 0.04, sideBBoost: 14 })
+  // Silent Side-B phosphor accents framing the Old Pier Then-Bridge head (32.8, 43) and Radio Hill hollow seam (56.5, 9.5).
+  ctx.addLight({ x: 32.8, y: 43.0, z: 0.75, r: 3.4, color: '#5cf8e0', a: 0.025, pulseAmp: 0.08, pulseHz: 0.85, sideBBoost: 16 })
+  ctx.addLight({ x: 56.5, y: 9.5, z: 0.75, r: 2.9, color: '#ff8ad0', a: 0.025, pulseAmp: 0.08, pulseHz: 0.8, sideBBoost: 15 })
   ctx.addAnimator((u) => {
     mesh.visible = u.sideMix > 0.42
   })

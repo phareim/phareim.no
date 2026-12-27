@@ -347,7 +347,22 @@ describe('the whole world can be opened', () => {
     walkAll(new Set())
     assert.ok(best.flags.boss && best.flags.gateShut && best.flags['item:prism'], 'both roads + prism reachable on Side A alone')
     assert.ok(best.out.includes('paperwood: never walked into'), 'Paperwood stays shut without Side B')
-    assert.ok(best.out.some(line => line.startsWith('shrine: bits50')), 'Shrine Side-B pocket stays shut without Side B')
-    assert.ok(best.out.some(line => line.startsWith('wildwood: bits50')), 'Wildwood Then-Bridge stays shut without Side B')
+    assert.ok(best.out.includes('shrine: heartPiece at 29,25'), 'Shrine Side-B airlock stays shut without Side B')
+    assert.ok(best.out.includes('wildwood: heartPiece at 28,43'), 'Wildwood Then-Bridge stays shut without Side B')
+    assert.ok(best.out.includes('lab1: heartPiece at 34,33'), 'Horizon Lab Eye-Shield airlock stays shut without Side B')
+    assert.ok(best.out.includes('deep2: heartPiece at 45,33'), 'Deep Lab Then-Bridge + airlock stays shut without Side B')
+  })
+
+  it('keeps total Heart Pieces across the world an exact multiple of four (16 pieces → 11 max hearts)', () => {
+    let pieces = 0
+    for (const def of Object.values(Z.WORLD.maps)) {
+      for (const m of Object.values(def.marks)) {
+        const e = m.ent
+        if ((e.t === 'chest' || e.t === 'item' || e.t === 'shop') && e.item === 'heartPiece') pieces++
+        if (e.t === 'npc') for (const b of e.talk) if (b.give === 'heartPiece') pieces++
+      }
+    }
+    assert.equal(pieces, 16, `expected 16 Heart Pieces (exact +4 hearts), got ${pieces}`)
+    assert.equal(pieces % 4, 0)
   })
 })

@@ -390,6 +390,13 @@ export const OVERWORLD: MapDef = {
             lines: ['KEEPER: ALMA? SHE LEFT HER SPARE BLADE WITH ME THAT DUSK. IN THE CHEST BY MY DOOR. YES. THAT ONE.'],
           },
           {
+            when: { flags: ['item:cassette'], not: ['pw.done', 'said.keeper.sideb'] }, set: 'said.keeper.sideb',
+            lines: [
+              'KEEPER: A BROKEN-TAB CASSETTE? I KNOW THAT HISS. IT DRIFTS FROM NORTH OF WHISPER WOODS.',
+              'KEEPER: TURN IT OVER AND YOU WALK THE DUSK THEY LEFT IN. MIND WHAT YOU WAKE.',
+            ],
+          },
+          {
             when: { notFlag: 'item:bombBag' },
             lines: [
               'KEEPER: THE SHRINE LIES NORTH OF THE HOLLOW GRAVES, PAST THE NIGHT MARKET. RUBBLE SEALS ITS DOOR.',
@@ -463,6 +470,13 @@ export const OVERWORLD: MapDef = {
         talk: [
           { when: { flags: ['pw.done'], not: ['said.ghost.done'] }, set: 'said.ghost.done', lines: ['GHOST: FOUR HUNDRED YEARS OF THEM CAME OVER, ALL AT ONCE. ONE ASKED ME THE WAY. I SAID UP.'] },
           { when: { notFlag: 'item:bombBag' }, lines: ['GHOST: BOO. SORRY. HABIT.', 'GHOST: THE SHRINE IS SEALED BY RUBBLE. ONLY A BLAST WILL MOVE IT.'] },
+          {
+            when: { flags: ['item:cassette'], not: ['pw.done', 'said.ghost.sideb'] }, set: 'said.ghost.sideb',
+            lines: [
+              'GHOST: OH, LOVELY. YOU FOUND THE OLD REEL. NOW EVEN THE DEAD HAVE RERUNS.',
+              'GHOST: SOMETHING NORTH OF THE WOODS JUST TURNED OVER IN ITS SLEEP.',
+            ],
+          },
           {
             when: { notFlag: 'gateShut' },
             lines: [

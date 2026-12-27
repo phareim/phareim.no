@@ -20,7 +20,7 @@ const wood = ['item:trackBoots', 'item:trackVoice', 'pw.done']
  */
 const PEOPLE = {
   'mossa': {
-    happen: [['pw.leader.seen'], ...wood.map(f => [f]), shrooms, ['item:prism']],
+    happen: [['item:cassette'], ['pw.leader.seen'], ...wood.map(f => [f]), shrooms, ['item:prism']],
     due: [[[], 'got:mossa:waffle'], [shrooms, 'got:mossa:heartPiece'], [['pw.done'], 'pw.home']],
   },
   'troll': {
@@ -28,19 +28,19 @@ const PEOPLE = {
     due: [[['item:hat'], 'got:troll:bigBag'], [['q.bridge.met'], 'q.bridge.word']],
   },
   'dusty': {
-    happen: [['item:tube'], ['item:trackBoots'], ['pw.done'], ['gateShut']],
+    happen: [['item:cassette'], ['item:tube'], ['item:trackBoots'], ['pw.done'], ['gateShut']],
     due: [[['item:tube'], 'got:dusty:heartPiece']],
   },
   'keeper': {
-    happen: [['item:sword'], ['deck.leader'], ['pw.done'], ['item:prism'], ['luna'], ['boss']],
+    happen: [['item:cassette'], ['item:sword'], ['deck.leader'], ['pw.done'], ['item:prism'], ['luna'], ['boss']],
     due: [[['item:sword'], 'got:keeper:artHop']],
   },
   'luna': {
-    happen: [['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home']],
+    happen: [['item:cassette'], ['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home']],
     due: [[['item:waffle'], 'luna.fed']],
   },
   'owl': { happen: [['deck.grove'], ['pw.done']], due: [] },
-  'ghost': { happen: [['item:sword', 'item:bombBag'], ['pw.done'], ['luna']], due: [] },
+  'ghost': { happen: [['item:cassette'], ['item:sword', 'item:bombBag'], ['pw.done'], ['luna']], due: [] },
   'q.act.busker': { happen: [['deck.whisper'], ['deck.leader'], ['deck.label'], ['deck.window'], ['item:trackEngine'], ['pw.done']], due: [] },
   'q.map.kid': { happen: [['pw.done']], due: [] },
 }

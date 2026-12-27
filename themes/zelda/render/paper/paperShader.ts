@@ -62,6 +62,8 @@ export const PAPER_UNIFORMS = {
   uHero: { value: new THREE.Vector2(-99, -99) },
   /** Where the Other Side leaks in (`hiss.ts`): how much, the size of a world pixel in the picture, and the picture's size (px). */
   uLeak: { value: new THREE.Vector4(0, 1, 1, 1) },
+  /** Spatial magnetic-tape flip wipe: x = GL lineY (px from bottom), y = 1/featherPx, z = targetSide (0|1), w = active (0|1). */
+  uFlipLine: { value: new THREE.Vector4(0, 1, 0, 0) },
 }
 
 export interface PaperClockOptions {
@@ -416,6 +418,7 @@ uniform float uEmissiveBoost;
 uniform float uSideBMix;
 uniform float uDegauss;
 uniform vec4 uLeak;
+uniform vec4 uFlipLine;
 #ifdef USE_ALPHATEST
 uniform float uPeep;
 uniform vec2 uHero;
@@ -425,6 +428,13 @@ float paperBayer( vec2 p ) {
   vec2 h = floor( q / 2.0 );
   vec2 l = mod( q, 2.0 );
   return ( mod( l.x * 2.0 + l.y * 3.0, 4.0 ) * 4.0 + mod( h.x * 2.0 + h.y * 3.0, 4.0 ) + 0.5 ) / 16.0;
+}
+/** Screen-space magnetic-tape wipe mix: 0 = Side A craft paper, 1 = Side B CRT phosphor, Bayer-dithered across uFlipLine. */
+float paperSideMix() {
+  if ( uFlipLine.w < 0.5 ) return uSideBMix;
+  float t = smoothstep( -1.0, 1.0, ( gl_FragCoord.y - uFlipLine.x ) * uFlipLine.y );
+  float passed = step( paperBayer( floor( gl_FragCoord.xy * 0.5 ) ), t );
+  return mix( 1.0 - uFlipLine.z, uFlipLine.z, passed );
 }
 varying vec3 vPaperWorldPos;
 varying vec3 vPaperWorldNormal;
@@ -490,17 +500,18 @@ const FRAG_FINISH_PATCH = /* glsl */ `
   vec3 floorCard = min( diffuseColor.rgb, uPaperFloor );
   paperLit = max( paperLit, floorCard ) * pGrain;
 
-  vec3 pCore = mix( vec3( 0.97, 0.94, 0.86 ), vec3( 0.38, 0.96, 0.90 ), uSideBMix * 0.85 );
-  if ( uSideBMix > 0.001 ) {
+  float pSide = paperSideMix();
+  vec3 pCore = mix( vec3( 0.97, 0.94, 0.86 ), vec3( 0.38, 0.96, 0.90 ), pSide * 0.85 );
+  if ( pSide > 0.001 ) {
     // Side B ("then"): shift matte craft paper into deeper magnetic-tape indigo & phosphor dusk while keeping contrast crisp.
     float pLum = dot( paperLit, vec3( 0.299, 0.587, 0.114 ) );
     if ( uIsStandee < 0.5 ) {
       vec3 tapeInk = mix( vec3( 0.045, 0.032, 0.145 ), vec3( 0.26, 0.32, 0.72 ), smoothstep( 0.02, 0.78, pLum ) );
       float scanB = 0.94 + 0.06 * sin( gl_FragCoord.y * 1.5707963 );
-      paperLit = mix( paperLit, mix( tapeInk, paperLit * vec3( 0.58, 0.64, 1.08 ), 0.44 ) * scanB, uSideBMix * 0.82 );
+      paperLit = mix( paperLit, mix( tapeInk, paperLit * vec3( 0.58, 0.64, 1.08 ), 0.44 ) * scanB, pSide * 0.82 );
     } else {
       // Standees keep full silhouette clarity with a cool CRT phosphor balance so they sit naturally in Side B.
-      paperLit = mix( paperLit, paperLit * vec3( 0.84, 0.90, 1.14 ) + vec3( 0.015, 0.022, 0.055 ) * pLum, uSideBMix * 0.65 );
+      paperLit = mix( paperLit, paperLit * vec3( 0.84, 0.90, 1.14 ) + vec3( 0.015, 0.022, 0.055 ) * pLum, pSide * 0.65 );
     }
   }
   if ( uCutEdge > 0.001 || uFoldCrease > 0.001 ) {
@@ -508,11 +519,11 @@ const FRAG_FINISH_PATCH = /* glsl */ `
     float pRimBase = 1.0 - saturate( abs( dot( normalize( normal ), pViewDir ) ) );
     float pRim = pRimBase * pRimBase * pRimBase;
     float pTopBias = uIsStandee > 0.5 ? 0.46 : smoothstep( 0.10, 0.80, pWorldN.y );
-    float pEdgeMix = pRim * pTopBias * uCutEdge * ( 0.56 + uSideBMix * 0.32 + uDegauss * 0.35 );
+    float pEdgeMix = pRim * pTopBias * uCutEdge * ( 0.56 + pSide * 0.32 + uDegauss * 0.35 );
     // Crisp fold-crease highlight along angled folded roofs & cardstock joints
     float pFold = ( 1.0 - abs( pWorldN.y - 0.55 ) * 1.65 ) * pRimBase * pRimBase;
-    pEdgeMix += max( 0.0, pFold ) * uFoldCrease * ( 0.36 + uSideBMix * 0.22 );
-    paperLit = mix( paperLit, mix( paperLit, pCore, 0.76 + uSideBMix * 0.18 ), saturate( pEdgeMix ) );
+    pEdgeMix += max( 0.0, pFold ) * uFoldCrease * ( 0.36 + pSide * 0.22 );
+    paperLit = mix( paperLit, mix( paperLit, pCore, 0.76 + pSide * 0.18 ), saturate( pEdgeMix ) );
   }
 
   // Neon-CRT phosphor emissive path: crisp scanlines, RGB triad shimmer, Side-B/degauss boost & halation bleed onto matte paper
@@ -528,10 +539,10 @@ const FRAG_FINISH_PATCH = /* glsl */ `
         0.95 + 0.06 * sin( triad + 4.1887902 )
       );
       float flicker = 0.985 + 0.015 * sin( uTime * 28.0 + vPaperWorldPos.x * 1.7 );
-      float crtLift = 1.0 + uSideBMix * 0.36 + uDegauss * 0.45;
+      float crtLift = 1.0 + pSide * 0.36 + uDegauss * 0.45;
       vec3 crtCol = emissiveOut * mix( vec3( 1.0 ), rgbMask * scan * flicker, uCrtEmissive * 0.85 ) * crtLift;
       // Soft neon halation bleed catching surrounding craft-paper tooth
-      vec3 halation = totalEmissiveRadiance * ( 0.14 + 0.14 * uSideBMix ) * pGrain * uCrtEmissive;
+      vec3 halation = totalEmissiveRadiance * ( 0.14 + 0.14 * pSide ) * pGrain * uCrtEmissive;
       emissiveOut = crtCol + halation;
     } else {
       emissiveOut *= mix( 1.0, pGrain, 0.32 );
@@ -550,7 +561,7 @@ const FRAG_FINISH_PATCH = /* glsl */ `
     float pHeat = min( 0.99, length( pOut ) * uLeak.x ) * 3.0;
     pHeat = ( floor( pHeat ) + step( paperBayer( pCell ), smoothstep( 0.4, 0.9, fract( pHeat ) ) ) ) / 3.0;
     float pLum = dot( outgoingLight, vec3( 0.3, 0.5, 0.2 ) );
-    outgoingLight = mix( outgoingLight, mix( vec3( 1.5, 0.26, 0.12 ), vec3( 0.92, 0.26, 1.15 ), uSideBMix ) * ( pLum + 0.006 ), pHeat * 0.72 );
+    outgoingLight = mix( outgoingLight, mix( vec3( 1.5, 0.26, 0.12 ), vec3( 0.92, 0.26, 1.15 ), pSide ) * ( pLum + 0.006 ), pHeat * 0.72 );
   }
 }
 #include <opaque_fragment>
@@ -574,7 +585,7 @@ if ( uPeep > 0.5 && uHero.y < vPaperWorldPos.z + vPaperWorldPos.y * 0.21 - 0.05 
 
 function applyPaperShader(mat: THREE.MeshLambertMaterial, local: PaperLocalUniforms): void {
   mat.userData.paperUniforms = local
-  mat.customProgramCacheKey = () => 'paper-lambert-v6'
+  mat.customProgramCacheKey = () => 'paper-lambert-v7'
   getPaperFibreTexture()
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uPaperFibreTex = sharedFibreUniform
@@ -587,6 +598,7 @@ function applyPaperShader(mat: THREE.MeshLambertMaterial, local: PaperLocalUnifo
     shader.uniforms.uSideBMix = PAPER_UNIFORMS.uSideBMix
     shader.uniforms.uDegauss = PAPER_UNIFORMS.uDegauss
     shader.uniforms.uLeak = PAPER_UNIFORMS.uLeak
+    shader.uniforms.uFlipLine = PAPER_UNIFORMS.uFlipLine
     shader.uniforms.uLocalFibre = local.uLocalFibre
     shader.uniforms.uInvFibreScale = local.uInvFibreScale
     shader.uniforms.uCutEdge = local.uCutEdge

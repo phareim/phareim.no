@@ -247,6 +247,9 @@ function shrine(ctx: ZoneBuildContext, cards: Cards) {
     hang(cards, wide < 40 ? overdubEyesGlass(wide) : overdubReelGlass(wide), w + x, 1, FOOT, { chunk: '1,0', side: 'B' })
     ctx.addLight({ x: w + x + wide / 32, y: 1.8, z: 0.8, r: 3.6, color: wide < 40 ? '#ffc45c' : '#5cf8e0', a: 0.42, pulseAmp: 0.16, pulseHz: 3.1, phase: x, sideBBoost: 1.75 })
   }
+  // Silent Side-B phosphor accents for the Shrine Hub (1,2) □/◇ airlock (`shrine.sideb`) and cracked (0,3)/(1,3) hollow seam.
+  ctx.addLight({ x: 27.5, y: 26.0, z: 0.75, r: 3.4, color: '#5cf8e0', a: 0.025, pulseAmp: 0.09, pulseHz: 0.9, sideBBoost: 18 })
+  ctx.addLight({ x: 16.4, y: 41.5, z: 0.7, r: 2.8, color: '#ff8ad0', a: 0.025, pulseAmp: 0.08, pulseHz: 0.8, sideBBoost: 15 })
 }
 
 /** The labs: machines in the wall wherever there is wall for them and nothing tall before it. */
@@ -281,6 +284,12 @@ function lab(ctx: ZoneBuildContext, cards: Cards) {
       hang(cards, sponsorOverlay(seed, wide), x + from, y + 1, FOOT, { chunk, off: 0.05, side: 'B' })
       ctx.addLight({ x: x + from + a.w / 32, y: y + 1.8, z: 0.7, r: 3.4, color: dead ? '#b08cf0' : ['#ffb86c', '#7dffb0', '#ffd27a'][(n + i * 2) % 3]!, a: 0.4, pulseAmp: 0.07, pulseHz: 1.9, phase: seed, sideBBoost: 1.45 })
     }
+  }
+  // Silent Side-B phosphor accents framing the Kishotenketsu Lab Side-B vaults (`lab1.sideb` blast-shield airlock & `deep2.sideb` chasm vault).
+  if (ctx.mapId === 'lab1') {
+    ctx.addLight({ x: 36.2, y: 33.4, z: 0.75, r: 3.4, color: '#5cf8e0', a: 0.025, pulseAmp: 0.09, pulseHz: 1.1, sideBBoost: 18 })
+  } else if (ctx.mapId === 'deep2') {
+    ctx.addLight({ x: 42.5, y: 33.0, z: 0.75, r: 3.8, color: '#ff8ad0', a: 0.025, pulseAmp: 0.1, pulseHz: 1.2, sideBBoost: 18 })
   }
 }
 

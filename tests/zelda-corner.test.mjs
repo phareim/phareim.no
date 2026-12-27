@@ -241,7 +241,16 @@ describe('the Craft-Paper Cassette J-Card & Analog Cassette A/B Stamp', () => {
 
     const lay = Z.cornerLayout(1280, 800, 2, Z.cornerShape(Z.WORLD, s, { side: 'flat' }))
     assert.equal(lay.paperStep, Z.TURN_STEPS)
+    assert.ok(lay.gem, 'Cassette stamp box present when gem is enabled')
     assert.equal(sideA.px[2 * sideA.w + (lay.frame.x - lay.canvas.x) / 4], null, 'top-left corner cut at 45° by dog-ear fold')
+
+    // Before THE B-SIDE is earned (`gem: false`), the Cassette stamp and its hitbox are omitted cleanly.
+    const lockedShape = Z.cornerShape(Z.WORLD, s, { side: 'flat', gem: false })
+    const lockedLay = Z.cornerLayout(1280, 800, 2, lockedShape)
+    assert.equal(lockedLay.gem, null, 'no Cassette stamp hitbox before item:cassette')
+    const lockedPic = Z.renderCorner(Z.WORLD, s, { side: 'flat', gem: false })
+    assert.notDeepEqual(lockedPic.px, sideA.px, 'locked J-Card omits the Cassette stamp pixels')
+    assert.ok(lockedPic.px.includes(Z.PAPER_CORNER_COLORS.rim), 'locked J-Card still renders the chart frame')
   })
 
   it('dresses the indoor stub as a folded Craft-Paper Cassette J-Card with doorway arch', () => {

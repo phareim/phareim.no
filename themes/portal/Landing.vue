@@ -302,17 +302,32 @@ const contacts = urlExits.filter(e => e.look === 'terminal')
   }
 }
 
-/* On touch it is at the top, clear of the stick's side and the buttons: under the corner and the tag that hangs from it;
-   on its side, between the hearts and the corner, which leave the middle free. */
+/* On touch (or coarse-pointer phones even if a hardware key fires) it sits at the top, clear of the stick and pads:
+   under the corner and its tag; on its side, between the hearts and the corner, which leave the middle free. */
 .portal-landing .portal-hint.portal-hint--touch,
 .portal-landing .zelda-canvas.px16 ~ .portal-hint.portal-hint--touch {
   top: calc(var(--app-safe-top, 0px) + 160px);
   bottom: auto;
 }
 
+@media (hover: none) and (pointer: coarse) {
+  .portal-landing .portal-hint,
+  .portal-landing .zelda-canvas.px16 ~ .portal-hint {
+    top: calc(var(--app-safe-top, 0px) + 160px);
+    bottom: auto;
+  }
+}
+
 @media (orientation: landscape) {
   .portal-landing .portal-hint.portal-hint--touch,
   .portal-landing .zelda-canvas.px16 ~ .portal-hint.portal-hint--touch {
+    top: calc(var(--app-safe-top, 0px) + 56px);
+  }
+}
+
+@media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+  .portal-landing .portal-hint,
+  .portal-landing .zelda-canvas.px16 ~ .portal-hint {
     top: calc(var(--app-safe-top, 0px) + 56px);
   }
 }

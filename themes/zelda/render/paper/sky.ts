@@ -11,7 +11,7 @@ import * as THREE from 'three'
 import { lookOf } from '../looks/index'
 import type { MapKind } from '../../types'
 import { nightOf, type DayLook } from '../daylight'
-import { PAPER_PALETTE } from './paperShader'
+import { PAPER_PALETTE, PAPER_UNIFORMS } from './paperShader'
 
 export interface PaperSkyState {
   mapKind: MapKind
@@ -358,6 +358,68 @@ interface CloudProp {
   threadMat: THREE.MeshBasicMaterial
 }
 
+const SKY_WIPE_VS = /* glsl */ `
+uniform float uRepeatX;
+varying vec2 vUv;
+void main() {
+  vUv = vec2(uv.x * uRepeatX, uv.y);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`
+
+const SKY_WIPE_FS = /* glsl */ `
+uniform sampler2D uMapA;
+uniform sampler2D uMapB;
+uniform float uSideBMix;
+uniform vec4 uFlipLine;
+uniform float uAlphaCut;
+varying vec2 vUv;
+float skyBayer(vec2 p) {
+  vec2 q = floor(mod(p, 4.0));
+  vec2 h = floor(q / 2.0);
+  vec2 l = mod(q, 2.0);
+  return (mod(l.x * 2.0 + l.y * 3.0, 4.0) * 4.0 + mod(h.x * 2.0 + h.y * 3.0, 4.0) + 0.5) / 16.0;
+}
+float skySideMix() {
+  if (uFlipLine.w < 0.5) return uSideBMix;
+  float t = smoothstep(-1.0, 1.0, (gl_FragCoord.y - uFlipLine.x) * uFlipLine.y);
+  float passed = step(skyBayer(floor(gl_FragCoord.xy * 0.5)), t);
+  return mix(1.0 - uFlipLine.z, uFlipLine.z, passed);
+}
+void main() {
+  float m = skySideMix();
+  vec4 a = texture2D(uMapA, vUv);
+  vec4 b = texture2D(uMapB, vUv);
+  vec4 col = mix(a, b, m);
+  if (uAlphaCut > 0.5 && col.a < 0.5) discard;
+  gl_FragColor = vec4(col.rgb, uAlphaCut > 0.5 ? 1.0 : col.a);
+  #include <colorspace_fragment>
+}
+`
+
+function createDualSkyMaterial(
+  mapA: THREE.Texture,
+  mapB: THREE.Texture,
+  repeatX: number,
+  alphaCut: boolean,
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    vertexShader: SKY_WIPE_VS,
+    fragmentShader: SKY_WIPE_FS,
+    uniforms: {
+      uMapA: { value: mapA },
+      uMapB: { value: mapB },
+      uRepeatX: { value: repeatX },
+      uSideBMix: PAPER_UNIFORMS.uSideBMix,
+      uFlipLine: PAPER_UNIFORMS.uFlipLine,
+      uAlphaCut: { value: alphaCut ? 1 : 0 },
+    },
+    transparent: alphaCut,
+    depthWrite: false,
+    fog: false,
+  })
+}
+
 /** Outdoors the horizon, indoors the box. */
 export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   const root = new THREE.Group()
@@ -370,13 +432,16 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   root.add(outdoorGroup)
 
   const wide = (SHEET_W * 3) / PX
-  const backdropCanvas = makeCanvas(SHEET_W, BACK_H)
-  const backdropTex = pixelTexture(backdropCanvas, 3)
+  // Pre-baked Side A + Side B sky sheets blended on GPU via `uSideBMix`/`uFlipLine` (0 CPU repaints & 0 uploads on flip!).
+  const backdropCanvasA = makeCanvas(SHEET_W, BACK_H)
+  const backdropCanvasB = makeCanvas(SHEET_W, BACK_H)
+  const backdropTexA = pixelTexture(backdropCanvasA, 3)
+  const backdropTexB = pixelTexture(backdropCanvasB, 3)
   // (It goes on upwards in the plain colour of its top row, for the picture that shows more sky: the front page.)
   const over = 8
   const backdropGeo = new THREE.PlaneGeometry(wide, BACK_H / PX + over)
   for (const i of [0, 1]) backdropGeo.attributes.uv!.setY(i, 1 + (over * PX) / BACK_H)
-  const backdropMat = new THREE.MeshBasicMaterial({ map: backdropTex, fog: false, depthWrite: false })
+  const backdropMat = createDualSkyMaterial(backdropTexA, backdropTexB, 3, false)
   const backdropMesh = new THREE.Mesh(backdropGeo, backdropMat)
   backdropMesh.position.set(0, 4.19 - BACK_H / PX / 2 + over / 2, -4.4)
   backdropMesh.renderOrder = -20
@@ -409,17 +474,19 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   skyReelLeft.visible = skyReelRight.visible = false
   outdoorGroup.add(skyReelLeft, skyReelRight)
 
-  // Two rows of hills, one before the other
+  // Two rows of hills, one before the other (Side A + Side B pre-baked once, blended in shader with `uFlipLine`).
   const hill = (z: number, y: number, order: number) => {
-    const canvas = makeCanvas(SHEET_W, HILL_H)
-    const tex = pixelTexture(canvas, 3)
+    const canvasA = makeCanvas(SHEET_W, HILL_H)
+    const canvasB = makeCanvas(SHEET_W, HILL_H)
+    const texA = pixelTexture(canvasA, 3)
+    const texB = pixelTexture(canvasB, 3)
     const geo = new THREE.PlaneGeometry(wide, HILL_H / PX)
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.5, depthWrite: false })
+    const mat = createDualSkyMaterial(texA, texB, 3, true)
     const mesh = new THREE.Mesh(geo, mat)
     mesh.position.set(0, y, z)
     mesh.renderOrder = order
     outdoorGroup.add(mesh)
-    return { canvas, tex, geo, mat, mesh }
+    return { canvasA, canvasB, texA, texB, geo, mat, mesh }
   }
   const hillBack = hill(-3.4, -0.35, -17)
   const hillFront = hill(-1.9, -0.75, -11)
@@ -552,6 +619,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   let lastOutHor = ''
   let lastOutSideBStep = -1
   let lastOutShowReels = false
+  let lastOutWords = NaN
   const tmpColor = new THREE.Color()
   const tmpColor2 = new THREE.Color()
 
@@ -604,6 +672,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     const skyHorRaw = state.dayLook?.skyHorizon ?? ''
 
     const showReels = state.showReels !== false
+    const words = state.words ?? 0
     if (
       lookTag === lastOutLook &&
       Math.abs(state.focusX - lastOutFocusX) < 1e-4 &&
@@ -615,7 +684,8 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
       skyTopRaw === lastOutTop &&
       skyHorRaw === lastOutHor &&
       sideBStep === lastOutSideBStep &&
-      showReels === lastOutShowReels
+      showReels === lastOutShowReels &&
+      Math.abs(words - lastOutWords) < 1e-4
     ) {
       return
     }
@@ -630,6 +700,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     lastOutHor = skyHorRaw
     lastOutSideBStep = sideBStep
     lastOutShowReels = showReels
+    lastOutWords = words
 
     // Anchor tightly behind the map's north rim (Z = -0.3), tracking camera focus horizontally with gentle parallax
     outdoorGroup.position.set(state.focusX, 0, -0.3)
@@ -650,20 +721,26 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
         ? '#39627e'
         : '#382862')
 
-    const backdropKey = `${quantizeColorKey(topHex)}|${quantizeColorKey(effectiveHor)}|${Math.round(stars * 4)}|${Math.round(sideB * 4)}`
+    const backdropKey = `${quantizeColorKey(topHex)}|${quantizeColorKey(effectiveHor)}|${Math.round(stars * 4)}`
     if (backdropKey !== lastBackdropKey) {
       lastBackdropKey = backdropKey
-      paintBackdropCanvas(backdropCanvas, topHex, effectiveHor, stars, sideB)
-      backdropTex.needsUpdate = true
+      paintBackdropCanvas(backdropCanvasA, topHex, effectiveHor, stars, 0)
+      paintBackdropCanvas(backdropCanvasB, topHex, effectiveHor, stars, 1)
+      backdropTexA.needsUpdate = true
+      backdropTexB.needsUpdate = true
     }
 
-    const hillsKey = `${quantizeColorKey(hillBackHex)}|${quantizeColorKey(hillFrontHex)}|${Math.round(sideB * 4)}`
+    const hillsKey = `${quantizeColorKey(hillBackHex)}|${quantizeColorKey(hillFrontHex)}`
     if (hillsKey !== lastHillsKey) {
       lastHillsKey = hillsKey
-      paintHillFlatCanvas(hillBack.canvas, hillBackHex, 1.3, 13, false, sideB)
-      hillBack.tex.needsUpdate = true
-      paintHillFlatCanvas(hillFront.canvas, hillFrontHex, 3.7, 9, true, sideB)
-      hillFront.tex.needsUpdate = true
+      paintHillFlatCanvas(hillBack.canvasA, hillBackHex, 1.3, 13, false, 0)
+      paintHillFlatCanvas(hillBack.canvasB, hillBackHex, 1.3, 13, false, 1)
+      hillBack.texA.needsUpdate = true
+      hillBack.texB.needsUpdate = true
+      paintHillFlatCanvas(hillFront.canvasA, hillFrontHex, 3.7, 9, true, 0)
+      paintHillFlatCanvas(hillFront.canvasB, hillFrontHex, 3.7, 9, true, 1)
+      hillFront.texA.needsUpdate = true
+      hillFront.texB.needsUpdate = true
     }
 
     // Parallax offset of hills as hero moves East/West across the map
@@ -731,28 +808,39 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   }
 
   function dispose(): void {
+    const zeroTex = (t: THREE.Texture) => {
+      const img = t.image as HTMLCanvasElement | undefined
+      if (img && typeof img.width === 'number') img.width = img.height = 0
+      t.dispose()
+    }
     backdropGeo.dispose()
     backdropMat.dispose()
-    backdropTex.dispose()
+    zeroTex(backdropTexA)
+    zeroTex(backdropTexB)
     auroraGeo.dispose()
     auroraMat.dispose()
-    auroraTex.dispose()
+    zeroTex(auroraTex)
     skyReelGeo.dispose()
     skyReelMat.dispose()
-    skyReelTex.dispose()
-    for (const o of [hillBack, hillFront]) for (const r of [o.geo, o.mat, o.tex]) r.dispose()
+    zeroTex(skyReelTex)
+    for (const o of [hillBack, hillFront]) {
+      o.geo.dispose()
+      o.mat.dispose()
+      zeroTex(o.texA)
+      zeroTex(o.texB)
+    }
     sunDisc.geometry.dispose()
     sunStick.geometry.dispose()
     sunMat.dispose()
     stickMat.dispose()
-    sunTex.dispose()
+    zeroTex(sunTex)
     moonDisc.geometry.dispose()
     moonThread.geometry.dispose()
     moonMat.dispose()
     moonThreadMat.dispose()
-    moonTex.dispose()
+    zeroTex(moonTex)
     for (const g of cloudGeos) g.dispose()
-    for (const t of cloudTextures) t.dispose()
+    for (const t of cloudTextures) zeroTex(t)
     for (const cl of clouds) {
       cl.mat.dispose()
       cl.threadMat.dispose()
@@ -763,8 +851,8 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     boxBackMat.dispose()
     boxWingMat.dispose()
     boxFloorMat.dispose()
-    boxInteriorTex.dispose()
-    boxDungeonTex.dispose()
+    zeroTex(boxInteriorTex)
+    zeroTex(boxDungeonTex)
     skyGroup.remove(root)
   }
 

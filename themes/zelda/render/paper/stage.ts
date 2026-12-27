@@ -18,7 +18,7 @@ import type { MapKind, ViewSide } from '../../types'
 import { TILE } from '../../types'
 import { nightOf, type DayLook } from '../daylight'
 import type { Light } from '../tiles'
-import { PAPER_PALETTE, disposePaperTextures, updatePaperClock } from './paperShader'
+import { PAPER_PALETTE, PAPER_UNIFORMS, disposePaperTextures, updatePaperClock } from './paperShader'
 
 /** Number of dynamic pooled Three.js PointLights synced to `Picture.lights` each frame. */
 export const MAX_STAGE_LIGHTS = 6
@@ -537,6 +537,17 @@ export function createPaperStage(): PaperStage {
       degauss,
     })
 
+    // Sync screen-space magnetic-tape wipe line (`uFlipLine`) to the exact pixel row of `composite()`'s tracking crease.
+    // WebGL `gl_FragCoord.y` has origin at bottom, whereas `composite()` sweeps top->bottom (`bandYTop = (1 - degauss) * rh`).
+    const targetSide = input.viewSide === 'iso' ? 1 : input.viewSide === 'flat' ? 0 : sideBMix > 0.5 ? 1 : 0
+    if (!reduced && degauss > 0.01 && size.rh > 0) {
+      const stepPx = Math.max(2, Math.round(size.mult))
+      const bandYTop = Math.round(((1 - degauss) * size.rh) / stepPx) * stepPx
+      PAPER_UNIFORMS.uFlipLine.value.set(size.rh - bandYTop, 1 / (stepPx * 6), targetSide, 1)
+    } else {
+      PAPER_UNIFORMS.uFlipLine.value.set(0, 1, targetSide, 0)
+    }
+
     // 1. Background card colour behind sky/theatre box
     if (isOverworld) {
       const skyTop = dayLook?.skyTop ?? '#1c1544'
@@ -796,7 +807,7 @@ export function createPaperStage(): PaperStage {
         outCtx.fillRect(0, 0, rw, rh)
       }
 
-      if (degauss > 0.03) {
+      if (degauss > 0.01) {
         // Pixel-stepped horizontal CRT tracking-bar / phosphor crease sweeping top-to-bottom on flip (0 allocations).
         const stepPx = Math.max(2, Math.round(mult))
         const sweep = 1 - degauss

@@ -258,9 +258,9 @@ describe('the side view', () => {
   it('leaves a scripted minute on the Shrine ending as it did before', () => {
     const run = shrineMinute()
     // (The numbers first: they say what moved where the digest only says that something did. Re-recorded 2026-12-27
-    // after adding Side-B shrine pocket, shrine.cassette and Side-A boot default; tally is unchanged.)
+    // after Wave 2 upgraded Shrine Hub (1,2)'s Side-B pocket into a □/◇ airlock; tally is unchanged.)
     assert.deepEqual({ rooms: run.rooms, ...run.tally }, { rooms: 6, kills: 7, hurts: 15, hits: 22, scrolls: 6 })
-    assert.equal(run.digest, 'a68941cc05b8b2bcf8eb86bf108607b707cb9c3515acff755306cf0c8971c2ee')
+    assert.equal(run.digest, '7e55a805c9a1eef843a3d8b4168782d122f2abd0f68502fac6c724e0777dcd4c')
   })
 })
 

@@ -42,6 +42,7 @@ const COMMON = /* glsl */`
 uniform float uStopTime;
 uniform float uSideBMix;
 uniform float uDegauss;
+uniform vec4 uFlipLine;
 float bayer(vec2 p) {
   vec2 q = floor(mod(p, 4.0));
   vec2 h = floor(q / 2.0);
@@ -50,6 +51,12 @@ float bayer(vec2 p) {
   float b = mod(h.x * 2.0 + h.y * 3.0, 4.0);
   return (a * 4.0 + b + 0.5) / 16.0;
 }
+float sideNow() {
+  if (uFlipLine.w < 0.5) return uSideBMix;
+  float t = smoothstep(-1.0, 1.0, (gl_FragCoord.y - uFlipLine.x) * uFlipLine.y);
+  float passed = step(bayer(floor(gl_FragCoord.xy * 0.5)), t);
+  return mix(1.0 - uFlipLine.z, uFlipLine.z, passed);
+}
 /* The past is one colour: the card goes to indigo by how bright it was, and what burns keeps most of its hue. */
 vec3 tube(vec3 c) {
   float l = dot(c, vec3(0.3, 0.55, 0.15));
@@ -57,7 +64,7 @@ vec3 tube(vec3 c) {
   float lo = min(c.r, min(c.g, c.b));
   float burns = smoothstep(0.55, 0.85, hi) * smoothstep(0.25, 0.6, (hi - lo) / max(hi, 0.01));
   vec3 card = mix(vec3(0.04, 0.03, 0.16), vec3(0.34, 0.46, 0.92), clamp(pow(l, 0.85) * 1.35, 0.0, 1.0));
-  return mix(c, mix(card, mix(c, vec3(0.45, 1.0, 0.85) * hi, 0.35), burns), uSideBMix);
+  return mix(c, mix(card, mix(c, vec3(0.45, 1.0, 0.85) * hi, 0.35), burns), sideNow());
 }
 /* Those who were here: two tones of phosphor with the tube's lines across. */
 vec3 ghost(vec3 c, float row) {
@@ -103,8 +110,9 @@ void main() {
     vec2 d = vec2(vAt.x, vAt.z - vAt.y * 0.75) - uHero + vec2(0.0, 0.35);
     if (smoothstep(0.75, 1.25, length(d)) < b) discard;
   }
-  if (side > 1.5) { if (uSideBMix <= b) discard; gl_FragColor = vec4(ghost(c.rgb, px.y) * vFx.y, 1.0); return; }
-  if (side > 0.5 && uSideBMix > b) discard;
+  float sm = sideNow();
+  if (side > 1.5) { if (sm <= b) discard; gl_FragColor = vec4(ghost(c.rgb, px.y) * vFx.y, 1.0); return; }
+  if (side > 0.5 && sm > b) discard;
   gl_FragColor = vec4(tube(c.rgb * vFx.y) * (1.0 + uDegauss * 0.25), 1.0);
 }`
 
@@ -163,9 +171,10 @@ void main() {
   vec2 at = px;
   if (uWave > 0.0) at.x += floor(uWave * sin(px.y * 0.21 + uStopTime * 1.6) + 0.5);
   vec4 c = texture2D(map, (at + 0.5) / uSize);
-  float on = vSide > 1.5 ? uSideBMix : vSide > 0.5 ? 1.0 - uSideBMix : 1.0;
+  float sm = sideNow();
+  float on = vSide > 1.5 ? sm : vSide > 0.5 ? 1.0 - sm : 1.0;
   float k = floor(vFall * on * 8.0 + bayer(px)) / 8.0;
-  vec3 col = mix(c.rgb, vec3(0.42, 0.72, 0.95) * max(c.r, max(c.g, c.b)), uSideBMix * 0.6);
+  vec3 col = mix(c.rgb, vec3(0.42, 0.72, 0.95) * max(c.r, max(c.g, c.b)), sm * 0.6);
   gl_FragColor = vec4(col * k * (1.0 + uDegauss * 0.4), 1.0);
 }`
 
@@ -178,14 +187,15 @@ varying float vSide;
 varying vec3 vInk;
 varying vec2 vAt;
 void main() {
-  float on = vSide > 1.5 ? uSideBMix : vSide > 0.5 ? 1.0 - uSideBMix : 1.0;
+  float sm = sideNow();
+  float on = vSide > 1.5 ? sm : vSide > 0.5 ? 1.0 - sm : 1.0;
   float k = smoothstep(0.0, 0.8, vUv.y) * smoothstep(0.0, 0.16, min(vUv.x, 1.0 - vUv.x));
   k = vFall * on * floor(k * 2.0 + bayer(floor(vAt * 16.0)) * 0.98) / 2.0;
-  vec3 col = mix(vInk, vec3(0.42, 0.72, 0.95) * max(vInk.r, max(vInk.g, vInk.b)), uSideBMix * 0.6);
+  vec3 col = mix(vInk, vec3(0.42, 0.72, 0.95) * max(vInk.r, max(vInk.g, vInk.b)), sm * 0.6);
   gl_FragColor = vec4(col * k * (1.0 + uDegauss * 0.4), 1.0);
 }`
 
-const shared = () => ({ uStopTime: PAPER_UNIFORMS.uStopTime, uSideBMix: PAPER_UNIFORMS.uSideBMix, uDegauss: PAPER_UNIFORMS.uDegauss })
+const shared = () => ({ uStopTime: PAPER_UNIFORMS.uStopTime, uSideBMix: PAPER_UNIFORMS.uSideBMix, uDegauss: PAPER_UNIFORMS.uDegauss, uFlipLine: PAPER_UNIFORMS.uFlipLine })
 const additive = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } as const
 
 function pixelTexture(c: HTMLCanvasElement): THREE.CanvasTexture {

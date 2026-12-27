@@ -23,15 +23,15 @@ float pwDots(vec2 t) {
   return (a * 8.0 + mod(h.x + h.y, 2.0) * 4.0 + mod(c.x, 2.0) * 2.0 + h.x + 0.5) / 16.0;
 }
 `
-/** `pwInk`, `pwBare`, `pwTexel` (for the dots) and `pwTint` are set; writes the colour and keeps the light for later. */
+/** `pwInk`, `pwBare`, `pwTexel` (for the dots), `pwSideMix` and `pwTint` are set; writes the colour and keeps the light for later. */
 const COLOUR = /* glsl */ `
 vec4 pwA = texelFetch(uPwPalette, ivec2(pwInk, pwBare ? 2 : 0), 0);
 vec4 pwB = pwBare ? vec4(pwA.rgb * vec3(0.36, 0.38, 0.74), 1.0) : texelFetch(uPwPalette, ivec2(pwInk, 1), 0);
-if (mix(pwA.a, pwB.a, uSideBMix) < pwDots(pwTexel) * 0.98 + 0.01) discard;
-diffuseColor.rgb = mix(pwA.rgb, pwB.rgb, uSideBMix) * pwTint;
+if (mix(pwA.a, pwB.a, pwSideMix) < pwDots(pwTexel) * 0.98 + 0.01) discard;
+diffuseColor.rgb = mix(pwA.rgb, pwB.rgb, pwSideMix) * pwTint;
 vec3 pwGlow = mix(
   pwBare ? pwA.rgb * pwA.rgb * vec3(0.2, 0.22, 0.3) : texelFetch(uPwPalette, ivec2(pwInk, 3), 0).rgb,
-  texelFetch(uPwPalette, ivec2(pwInk, 4), 0).rgb * (pwBare ? 0.4 : 1.0), uSideBMix) * pwTint;
+  texelFetch(uPwPalette, ivec2(pwInk, 4), 0).rgb * (pwBare ? 0.4 : 1.0), pwSideMix) * pwTint;
 `
 const LIGHT = 'totalEmissiveRadiance = pwGlow;'
 
@@ -101,7 +101,7 @@ export function createPwMaterials(palette: Uint8Array, atlas: { ink: Uint8Array;
     return m
   }
 
-  const groundMat = lit(createPaperSurfaceMaterial({ map: ground?.canvas ?? null, fibreScale: 2.8, fibreStrength: 0.8, cutEdge: 0.12, foldCrease: 0.12, crtEmissive: 0.5 }), `pw-ground-v3-${ground?.two ? 2 : 1}`, (shader) => {
+  const groundMat = lit(createPaperSurfaceMaterial({ map: ground?.canvas ?? null, fibreScale: 2.8, fibreStrength: 0.8, cutEdge: 0.12, foldCrease: 0.12, crtEmissive: 0.5 }), `pw-ground-v4-${ground?.two ? 2 : 1}`, (shader) => {
     shader.uniforms.uPwFloor = { value: floor }
     shader.vertexShader = `varying vec3 vPwAt;\n${shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvPwAt = (modelMatrix * vec4(transformed, 1.0)).xyz;')}`
     shader.fragmentShader = `#define PW_SIDES ${ground?.two ? 2 : 1}\n#define PW_TAPE ${I.tape0}\nuniform highp sampler2D uPwFloor;\nuniform sampler2D uPwPalette;\nvarying vec3 vPwAt;\n${DOTS}${shader.fragmentShader
@@ -112,7 +112,8 @@ int pwRaw = int(texelFetch(uPwFloor, pwPx, 0).r * 255.0 + 0.5);
 bool pwBare = pwRaw > 127;
 int pwInk = pwRaw & 127;
 vec2 pwTexel = vec2(pwPx);
-if (PW_SIDES > 1 && uSideBMix > pwDots(pwTexel) * 0.98 + 0.01) pwInk = int(texelFetch(uPwFloor, pwPx + ivec2(0, pwSize.y), 0).r * 255.0 + 0.5);
+float pwSideMix = paperSideMix();
+if (PW_SIDES > 1 && pwSideMix > pwDots(pwTexel) * 0.98 + 0.01) pwInk = int(texelFetch(uPwFloor, pwPx + ivec2(0, pwSize.y), 0).r * 255.0 + 0.5);
 float pwTint = 1.0;
 ${COLOUR}
 // Tape shines: one broad band of the evening over all of it that lies in sight, violet to cyan, going with whoever looks.
@@ -132,7 +133,7 @@ if (pwLaid.a > 0.5 && any(greaterThan(abs(pwLaid.rgb - pwWas), vec3(0.012)))) { 
       .replace('#include <emissivemap_fragment>', LIGHT)}`
   })
 
-  const card = lit(createPaperSurfaceMaterial({ side: THREE.DoubleSide, fibreScale: 2.4, fibreStrength: 0.7, cutEdge: 0.12, foldCrease: 0.1, crtEmissive: 0.6 }), 'pw-card-v2', (shader) => {
+  const card = lit(createPaperSurfaceMaterial({ side: THREE.DoubleSide, fibreScale: 2.4, fibreStrength: 0.7, cutEdge: 0.12, foldCrease: 0.1, crtEmissive: 0.6 }), 'pw-card-v3', (shader) => {
     shader.uniforms.uPwCards = uCards
     shader.uniforms.uPwHero = uHero
     shader.vertexShader = SWAY_HEAD + shader.vertexShader.replace('#include <begin_vertex>', SWAY).replace('#include <project_vertex>', SWAY_END)
@@ -142,7 +143,8 @@ int pwInk = int(texelFetch(uPwCards, ivec2(floor(vPwUv)), 0).r * 255.0 + 0.5);
 if (pwInk == 0) discard;
 vec2 pwTexel = floor(vPwUv);
 float pwSide = floor(vPwCard.y * 0.5 + 0.001);
-if (pwSide > 0.5 && (pwSide > 1.5 ? uSideBMix : 1.0 - uSideBMix) < pwDots(pwTexel) * 0.98 + 0.01) discard;
+float pwSideMix = paperSideMix();
+if (pwSide > 0.5 && (pwSide > 1.5 ? pwSideMix : 1.0 - pwSideMix) < pwDots(pwTexel) * 0.98 + 0.01) discard;
 if (vPwAt.z > uPwHero.z + 0.35 && vPwAt.y > 0.3) {
   // Tiles, on the screen, from the hero's middle to here.
   vec2 pwOff = (vPwClip.xy / vPwClip.w - vPwHero.xy / vPwHero.w) * vPwHero.w / vPwHero.z;

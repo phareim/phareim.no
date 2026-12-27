@@ -10,6 +10,13 @@ export const LUNA_ONCE: Array<TalkBranch & { when: { flags: string[]; not: strin
     lines: [SPONSOR, 'LUNA: WE SHUT THE DOOR. BUT HE WAS NEVER BEHIND IT. HE ONLY PAID FOR IT.'],
   },
   { when: { flags: ['under.landing.seen'], not: ['pw.done', 'said.luna.sponsor'] }, set: 'said.luna.sponsor', lines: [SPONSOR, 'LUNA: HE PAID FOR THE DOOR.'] },
+  {
+    when: { flags: ['item:cassette'], not: ['pw.done', 'said.luna.sideb'] }, set: 'said.luna.sideb',
+    lines: [
+      'LUNA: THAT TAPE HUMS LIKE THE WOODS NORTH OF HERE. TWO TRACKS ON ONE REEL.',
+      'LUNA: WHEN YOU TURN IT OVER, THE AIR FEELS OLDER. DO NOT LOSE IT.',
+    ],
+  },
 ]
 
 /** Under the Paperwood she does not go: she says so at the hole, once, and stands by it when the hero is up again. */

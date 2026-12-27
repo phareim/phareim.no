@@ -202,6 +202,13 @@ export const MOSSA: MapDef = {
             lines: ["MOSSA: YOU'VE BEEN UP NORTH. YOU HAVE PAPER CUTS. HAVE A WAFFLE.", "MOSSA: THERE'S NOTHING UP THERE, DEAR. ...DID YOU HEAR ANYBODY FIGHTING?"],
           })),
           {
+            when: { flags: ['item:cassette'], not: ['pw.leader.seen', 'pw.runout.seen', 'item:trackBoots', 'item:trackVoice', 'pw.done', 'said.mossa.sideb'] }, set: 'said.mossa.sideb',
+            lines: [
+              "MOSSA: A CASSETTE? I DON'T KNOW ANYTHING ABOUT TAPES, DEAR. DO NOT PLAY IT IN THIS HOUSE.",
+              'MOSSA: ...MY KNEES WERE BETTER IN EIGHTY-SIX. NOW SIT DOWN AND HAVE A WAFFLE.',
+            ],
+          },
+          {
             when: { notFlag: 'got:mossa:heartPiece' },
             lines: [
               'MOSSA: THREE GLOWSHROOMS GREW WILD THIS YEAR AND I CAN\'T REACH A SINGLE ONE. MY KNEES, DEAR.',
@@ -277,6 +284,13 @@ export const RADIO: MapDef = {
           {
             when: { flags: ['item:trackBoots'], not: ['pw.done', 'said.dusty.tape'] }, set: 'said.dusty.tape',
             lines: ['DUSTY: SAME HISS, SAME TAPE. MINE HAS A SWORDFIGHT ON IT. ELEVEN SECONDS, OVER AND OVER.', "DUSTY: I'VE BEEN FALLING ASLEEP TO IT FOR YEARS. PLEASE DON'T TELL ME IT'S REAL."],
+          },
+          {
+            when: { flags: ['item:cassette'], not: ['pw.done', 'said.dusty.sideb'] }, set: 'said.dusty.sideb',
+            lines: [
+              'DUSTY: WHOA. CEREBRO JUST SPIKED OFF THE DIAL. HALF THE COAST IS DOUBLE-RECORDED.',
+              'DUSTY: YOU CAN FLIP THE COAST LIKE A MIXTAPE? DO NOT TELL TOBY. HE WILL TRY TO OVERDUB IT.',
+            ],
           },
           { when: { flags: ['gateShut'], not: ['pw.done'] }, lines: ['DUSTY: NO MORE NUMBERS STATION. JAZZ, WEATHER, AND A SWORDFIGHT. KIND OF MISS THE CREEPY VOICE.'] },
           { when: { flag: 'gateShut' }, lines: ['DUSTY: THE NUMBERS STATION STOPPED. JUST JAZZ AND WEATHER NOW. KIND OF MISS THE CREEPY VOICE.'] },
