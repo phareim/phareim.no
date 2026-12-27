@@ -34,6 +34,25 @@
       <span>{{ page.stairs.title }}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v17M5 13.5l7 7 7-7" /></svg>
     </button>
+
+    <!-- Subtle navigation whisper on the terrace: fades in gently once the world is up, gone on the first step. -->
+    <p
+      ref="nudge"
+      class="site-nudge"
+      :class="{ 'site-nudge--gone': moved || !active }"
+      aria-hidden="true"
+    >
+      <template v-if="touch">
+        <span class="site-nudge-stick"><span class="site-nudge-dot" /></span>
+        <span>Drag anywhere to walk</span>
+      </template>
+      <template v-else>
+        <span class="site-nudge-keys">
+          <kbd>&#8592;</kbd><kbd>&#8593;</kbd><kbd>&#8595;</kbd><kbd>&#8594;</kbd>
+        </span>
+        <span>Walk around</span>
+      </template>
+    </p>
   </div>
 </template>
 
@@ -53,13 +72,23 @@ const props = defineProps<{
   active: boolean
   /** The sign the hero stands before, -1 for none. */
   at: number
+  /** The visitor has already walked the hero: the subtle hint stays hidden. */
+  moved?: boolean
 }>()
 const emit = defineEmits<{ down: [] }>()
+
+const { isTouch } = useInputMode()
+const coarse = ref(false)
+const touch = computed(() => isTouch.value || coarse.value)
+onMounted(() => {
+  try { coarse.value = window.matchMedia('(hover: none) and (pointer: coarse)').matches } catch { /* ignore */ }
+})
 
 const root = ref<HTMLElement | null>(null)
 const copy = ref<HTMLElement | null>(null)
 const links = ref<HTMLElement | null>(null)
 const down = ref<HTMLElement | null>(null)
+const nudge = ref<HTMLElement | null>(null)
 const placed = ref(false)
 const spot = computed(() => props.page.spots[props.at] ?? null)
 
@@ -73,13 +102,21 @@ function place(k: number, at: ((x: number, y: number, up: number) => { x: number
   if (k <= 0) return
   copy.value.style.transform = `translate3d(0, ${((k - 1) * 105).toFixed(2)}%, 0)`
   const seen = String(Math.max(0, Math.min(1, k * 2.5 - 1.5)))
-  if (placed.value || k < 1) links.value.style.opacity = down.value.style.opacity = seen
+  if (placed.value || k < 1) {
+    links.value.style.opacity = down.value.style.opacity = seen
+    if (nudge.value && k < 1) nudge.value.style.opacity = seen
+  }
   if (!at) return
   placed.value = true
   // (The arrow hangs on the roof over the doorway the stairs come out of.)
   const door = at(STAIR_MID, STAIRS.z1, 1.9)
   down.value.style.top = `${door.y.toFixed(1)}px`
   down.value.style.left = `${door.x.toFixed(1)}px`
+  // Keep the subtle navigation hint clear of the down arrow on short viewports.
+  if (nudge.value) {
+    const tight = window.innerHeight - door.y < 52
+    nudge.value.classList.toggle('site-nudge--side', tight)
+  }
   Array.from(links.value.children).forEach((el, i) => {
     const foot = at(signX(i), SIGN_Z, TERRACE.y)
     const top = at(signX(i), SIGN_Z, TERRACE.y + SIGN_H)
@@ -337,6 +374,96 @@ defineExpose({ place })
 .site-down:hover svg { transform: translateY(3px); }
 .site-down svg { transition: transform 0.15s ease; }
 
+/* ---- Subtle navigation hint on the terrace ---- */
+.site-nudge {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--app-safe-bottom, 0px) + clamp(12px, 2.2vh, 22px));
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(18, 11, 48, 0.42);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: 0.01em;
+  color: rgba(255, 246, 229, 0.82);
+  text-shadow: 0 1px 6px rgba(14, 8, 34, 0.9);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.site-nudge.site-nudge--side {
+  left: calc(var(--app-safe-left, 0px) + 16px);
+  transform: none;
+}
+
+.site--placed .site-nudge:not(.site-nudge--gone) {
+  animation: site-nudge-in 0.7s ease 1.1s forwards;
+}
+
+.site-nudge.site-nudge--gone {
+  animation: none;
+  opacity: 0;
+}
+
+@keyframes site-nudge-in {
+  to { opacity: 1; }
+}
+
+.site-nudge-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.site-nudge-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 2px;
+  font-family: var(--font-machine, ui-monospace, monospace);
+  font-size: 10px;
+  line-height: 1;
+  color: rgba(255, 246, 229, 0.88);
+  border: 1px solid rgba(255, 246, 229, 0.32);
+  border-radius: 3px;
+  background: rgba(255, 246, 229, 0.08);
+}
+
+/* Tiny translucent thumb-ring hinting at the invisible floating stick on touch. */
+.site-nudge-stick {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.25px solid rgba(255, 246, 229, 0.45);
+  background: rgba(255, 246, 229, 0.06);
+  display: grid;
+  place-items: center;
+}
+
+.site-nudge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 246, 229, 0.88);
+  animation: site-stick-glide 2.6s ease-in-out infinite;
+}
+
+@keyframes site-stick-glide {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(4px, 0); }
+  55% { transform: translate(-4px, 1px); }
+  80% { transform: translate(0, 4px); }
+}
+
 .site a:focus-visible,
 .site button:focus-visible {
   outline: 3px solid #ffd23f;
@@ -382,8 +509,16 @@ defineExpose({ place })
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .site-spot-in { animation: none; }
+  .site-spot-in,
+  .site-nudge-dot { animation: none; }
+  .site-nudge.site-nudge--side {
+  left: calc(var(--app-safe-left, 0px) + 16px);
+  transform: none;
+}
+
+.site--placed .site-nudge:not(.site-nudge--gone) { animation-duration: 0s; animation-delay: 0s; }
   .site-sky,
-  .site-down svg { transition: none; }
+  .site-down svg,
+  .site-nudge { transition: none; }
 }
 </style>
