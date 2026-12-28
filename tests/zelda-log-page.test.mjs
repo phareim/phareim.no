@@ -19,7 +19,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export * from './render/logPage'; export { hudScale, hudFont, menuTabs, menuTabsY, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'`,
+      contents: `export * from './render/logPage'; export { hudScale, hudFont, menuTabs, menuTabsY, NEON_SKIN } from './render/hud'; export { HIRES_WINDOW_SKIN } from './render/hud16'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'`,
       resolveDir: join(repo, 'themes', 'zelda'), loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',

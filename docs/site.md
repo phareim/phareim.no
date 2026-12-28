@@ -156,20 +156,35 @@ Twenty-one themes in `themes/index.ts` (verified 2026-11-11): the portal (`home:
 
 ## What `/` costs
 
-Measured 2026-09-30 (4× CPU, 1.6 Mbps, 150 ms RTT, cold): 296 KB over the wire in 5 requests — the document plus 4 files. Since Nuxt 4 the entry is split into about ten modulepreloaded files (Vue's runtime, EscHold and the pixel stage sit in their own chunks; async chunks reach the entry through an import map), the same bytes in more requests. Not measured over the wire since; the build of 2026-12-23 has 453 KB gzip of scripts in the entry (612 KB before the far lands were parked, 478 KB with the sound in it) and 21 KB of styles. Six rules keep it there, the first four of them each broken once:
+Measured 2026-12-28 on a built site behind an h2 + brotli server of our own (cold, 390×844): 835 KB over the wire in 29 requests.
+
+| What | Files | KB |
+|---|---|---|
+| The document, its scripts and styles | 14 | 502 (468 scripts, 31 styles, 3 HTML) |
+| Fonts | 4 | 56 |
+| The world's picture (`render/paper/`, three.js, the coast's set pieces), asked for at mount | 6 | 250 |
+| The sound, once the picture is there | 1 | 24 |
+| Manifest, icons | 4 | 3 |
+
+The document's own scripts are 465 KB gzip (478 before the side view left them). Since Nuxt 4 the entry is split into about ten modulepreloaded files; about 80 KB of it is the other games' title screens (`themes/index.ts`).
+
+The download is not what a visitor waits for: with 9 Mbps it is done after 1.5 s, and then the town is built and drawn in one piece (4× CPU on a busy four-core machine: about 4.3 s for `ready` in `paper/view.ts`, a third of it the woods; the first drawing comes on top, and without a GPU here nobody can say what a phone's costs). So count milliseconds before the first picture first: what is out of sight is made afterwards (`forest.more`), and what is made over a whole map (`cutRock`, `printSheets`) is written for speed. `modulepreload` for the paper view makes a thin line worse: it takes the line from the entry (first picture 5.9 → 12.3 s at 1.6 Mbps).
+
+Seven rules keep it there, the first four of them each broken once:
 
 - **A landing imports no game.** `themes/index.ts` imports every `Landing.vue` statically so a cabinet has no waiting, but a `Landing.vue` must reach its game through `defineAsyncComponent(() => import(...))`. Battery, Mini World, Lag Din Figur, Space Voyagers and Star Fox's views do. Importing `Game.vue` in `themes/galaga/Landing.vue` puts the whole game in the entry. The title screen still server-renders, so this costs the first paint nothing.
 - **No prefetch hints.** `server/plugins/no-prefetch.ts` strips the `<link rel=prefetch>` tags Vite emits (21 of them, 465 KB) from the rendered head. It rewrites the one-element `html.head` array as a string; filtering that array instead removes the entire head.
 - **Styles are a file, not inline.** `features.inlineStyles: false` in `nuxt.config.ts`. All 19 theme stylesheets are global and total 82 KB; the HTML here is `cf-cache-status DYNAMIC` (the Norway gate and the sign-in cookie), so anything inlined is re-sent every visit and can never be cached.
 - **No dead assets in `public/`.** They are shipped, un-hashed and un-referenced.
-- **The game's sound comes after the page.** `themes/zelda/audio.ts` (every song and both sound chips, 24 KB gzip) is silent until the first key or tap, so `Zelda.vue` fetches it when the page is idle, or at that key or tap (`loadSound`); import only its types statically.
+- **The game's sound comes after the page.** `themes/zelda/audio.ts` (every song and both sound chips, 24 KB gzip) is silent until the first key or tap, so `Zelda.vue` fetches it when the paper view is there and the page is idle, or at that key or tap (`loadSound`); import only its types statically. (Asked for at mount it took its share of a thin line from the picture: 0.3 s at 1.6 Mbps.)
 - **No dungeon in the home page.** `Zelda.vue` and `themes/portal/Landing.vue` import `themes/zelda/world/core.ts`, never `world/index.ts` (which holds every map); a dungeon's maps are registered in `world/dungeons.ts` only, and its sprite rows in `render/spritesDungeons.ts` only.
+- **No side view in the home page.** `render/side.ts`, `sideArt.ts`, `hud16.ts` and `themes/base/pixel/font16.ts` (14 KB gzip) come as `render/sideStageChunk.ts`, on the way to a map seen from the side; everything on `/` reaches them through `render/sideStage.ts`, and imports only their types. `tests/zelda-world.test.mjs` fails otherwise.
 
 Neon Shrine's world is part of the entry, all but the far maps: the town, the coast and the Wildwood, with the engine code the world's module pulls in, are 27,200 B gzip (2026-12-23, as esbuild splits it: the entry's static closure; 60,419 B before the far lands were parked, `docs/worlds/parked.md`). The Paperwood and what lies under it are a chunk of their own (`themes/zelda/dungeonChunk.ts`): the maps, how their foes behave and are drawn, the ending, and the sprite rows of their foes, folk and props (`render/spritesDungeons.ts`; a picture seen outside them, as a treasure's icon, stays on the home page), 85,713 B gzip with everything in it. `tests/zelda-world.test.mjs` keeps the first under 45,000 B and the chunk under 95,000 B, and fails when any dungeon module or file of dungeon rows is in the first. A visitor who only walks the town never asks for the chunk. It is fetched when a hero with the blade comes within 22 tiles of a door into it (`doorAhead`), when the Monster Book is opened, or the MAP page by somebody who has been there (in an idle moment; not with Save-Data on), so on foot it is nearly always there before the door is. When it is not, the door's fade closes and stays dark, the hero and the music as they were, until it has come; after 8 seconds, or when the fetch has failed twice, the screen opens again with the hero beside the door and one line, and the next walk in asks again. A reload inside a dungeon waits in the dark for the chunk, and starts in town, the save kept, when it does not come. A tab older than the build on the server reloads itself once instead (`themes/zelda/dungeonLoad.ts`; `docs/games/neon-shrine.md`, "The world in two parts").
 
-The portal makes one more request after mount, to studio.phareim.no for the live art (`render/live.ts`): small, never awaited, and not in the 296 KB above.
+The portal makes one more request after mount, to studio.phareim.no for the live art (`render/live.ts`): small, never awaited, and not in the numbers above.
 
-The paper view's own code (`render/paper/`: three.js, its shaders and the zones' set pieces) is fetched after mounting and stays out of the entry (`tests/zelda-views.test.mjs`); the 2D fallback draws until it is there. The Wildwood's and the labs' set pieces are a chunk more, fetched on the first visit there. Not measured over the wire since the isometric view went.
+The paper view's own code (`render/paper/`: three.js, its shaders and the zones' set pieces) is fetched after mounting and stays out of the entry (`tests/zelda-views.test.mjs`); the 2D fallback draws until it is there. The set pieces of each place are chunks more, fetched on the first visit there.
 
 ## Config, geo and auth
 

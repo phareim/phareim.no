@@ -16,7 +16,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { WORLD } from './world/index'; export { createGame, setViewRule } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal, seenTile } from './engine/explore'; export * from './render/mapPage'; export { chartInks, chartLayer, chartTally, fogInks, dimInk, HERO_BODY, HERO_CORE } from './render/worldMap'; export { CORNER_SKIN } from './render/corner'; export { hudScale, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
+      contents: `export { WORLD } from './world/index'; export { createGame, setViewRule } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal, seenTile } from './engine/explore'; export * from './render/mapPage'; export { chartInks, chartLayer, chartTally, fogInks, dimInk, HERO_BODY, HERO_CORE } from './render/worldMap'; export { CORNER_SKIN } from './render/corner'; export { hudScale, NEON_SKIN } from './render/hud'; export { HIRES_WINDOW_SKIN } from './render/hud16'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
       resolveDir: root, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/paper/view'],

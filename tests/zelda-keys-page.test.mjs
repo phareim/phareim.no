@@ -29,7 +29,7 @@ before(async () => {
   Z = await bundle([
     `export * from './bindings'`, `export * from './keysStore'`, `export { createInput } from './input'`, `export * from './keys'`,
     `export { WORLD } from './world/index'`, `export { createGame, toSave } from './engine/index'`, `export { clearLocalSave } from './localSave'`,
-    `export * from './render/keysPage'`, `export { itemsPageContent } from './render/itemsPage'`, `export { drawHud, drawMoves, drawMenuTabs, menuTabs, menuTabsY, hudScale, hudFont, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'`,
+    `export * from './render/keysPage'`, `export { itemsPageContent } from './render/itemsPage'`, `export { drawHud, drawMoves, drawMenuTabs, menuTabs, menuTabsY, hudScale, hudFont, NEON_SKIN } from './render/hud'`, `export { HIRES_WINDOW_SKIN } from './render/hud16'`,
     `export { cornerParts, cornerShape } from './render/corner'`, `export { drawExitLabels, createLabels } from './render/exits'`,
   ].join('\n'))
 })

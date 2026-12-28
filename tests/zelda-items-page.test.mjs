@@ -14,7 +14,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { WORLD } from './world/index'; export { createGame, toSave, parseSave } from './engine/index'; export * from './render/itemsPage'; export { hudScale, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'`,
+      contents: `export { WORLD } from './world/index'; export { createGame, toSave, parseSave } from './engine/index'; export * from './render/itemsPage'; export { hudScale, NEON_SKIN } from './render/hud'; export { HIRES_WINDOW_SKIN } from './render/hud16'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'`,
       resolveDir: root, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',

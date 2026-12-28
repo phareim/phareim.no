@@ -286,7 +286,7 @@
 import EscHold from '../base/EscHold.vue'
 import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
 import { openDialog } from './engine/hero'
-import { jumpIcon } from './render/side'
+import { loadSideStage, sideMissing, sideStage } from './render/sideStage'
 import { A_PAD, createAPad } from './aPad'
 import { fetchSession } from './account'
 // (Never `world/index`: that is every dungeon on the home page. They come as a chunk, `dungeonLoad.ts`.)
@@ -294,12 +294,12 @@ import { CORE as WORLD, worldStartingAt } from './world/core'
 import { FOOT_SPOT, HOME_SPOT, SIGNS, STAIR_MID, STAIRS, TERRACE, frontOf, onStairs, onTerrace, signAt, signs, stepAt } from './world/stairs'
 import { DUNGEON_BITS } from './world/dungeon-bits'
 import { duskBlades, farHeard, partsHeard, songNow } from './music'
-import { bootPlan, doorAhead, holdStep, loadDungeons, newHold, withRetry } from './dungeonLoad'
+import { bootPlan, doorAhead, holdStep, loadDungeons, newHold, sideAhead, withRetry } from './dungeonLoad'
 import { createRenderer, type FrameUI, type Renderer, type ViewFactory } from './render/renderer'
 import { ease, turnMove, viewSide } from './render/turn'
 import { ruleLoose, ruleMove } from './viewRule'
 import { DEFAULT_VIEW, ENGINE_LOADERS, VIEW_KEY, setLiveViews, startView, viewDef, viewList, viewName, type LiveViews, type ViewId } from './views'
-import { HIRES_WINDOW_SKIN, menuPages, type MenuPage } from './render/hud'
+import { menuPages, type MenuPage } from './render/hud'
 import DevStrip from './DevStrip.vue'
 import BookPageButtons from './BookPageButtons.vue'
 import LogPageButtons from './LogPageButtons.vue'
@@ -502,16 +502,17 @@ const doorHold = newHold(fetchChunk, {
 
 /** Where the hero stood when it was last asked whether a door into the far maps is near. */
 let lookedAt = ''
-/** The hero has come near a door into the far maps: the chunk is fetched while there is nothing else to do. */
+/** The hero has come near a door into the far maps, or one into a side view: the chunk is fetched while there is nothing else to do. */
 function lookAhead() {
   // (Every way there is held for the blade: whoever has none, a visitor in town, downloads nothing.)
-  if (!WORLD.lazy?.pending || !state.inv.sword) return
+  if ((!WORLD.lazy?.pending && sideStage()) || !state.inv.sword) return
   const { map, hero } = state
   const here = `${map.id}|${hero.x >> 2}|${hero.y >> 2}`
   if (here === lookedAt) return
   lookedAt = here
-  if (!doorAhead(WORLD, map.id, hero) || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return
-  const fetch = () => { void loadDungeons().catch(() => { /* the door asks again */ }) }
+  const load = doorAhead(WORLD, map.id, hero) ? loadDungeons : sideAhead(WORLD, map.id, hero) ? loadSideStage : null
+  if (!load || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return
+  const fetch = () => { void load().catch(() => { /* the door asks again */ }) }
   if (window.requestIdleCallback) window.requestIdleCallback(fetch, { timeout: 2000 })
   else window.setTimeout(fetch, 300)
 }
@@ -531,7 +532,8 @@ function waitForDungeon(local: SaveData) {
     if (held) pendingPull = held
     playHint()
   }
-  void fetchChunk().then(() => go(null), () => go(loadSpot(WORLD, null, readReturn(), false)))
+  // (A side view's painter is waited for with its map.)
+  void fetchChunk().then(() => (sideMissing(WORLD, local.map) ? withRetry(loadSideStage, goneStale) : undefined)).then(() => go(null), () => go(loadSpot(WORLD, null, readReturn(), false)))
 }
 
 /** A held door is given up on: a tab older than the site reloads, once; else the door stays shut, with a line. */
@@ -634,13 +636,13 @@ const artVersion = ref(0)
 function iconUrl(name: string) {
   if (!import.meta.client) return ''
   void artVersion.value
-  const fine = dress16.value
+  const fine = dress16.value ? sideStage()?.HIRES_WINDOW_SKIN : null
   const key = fine ? `16:${name}` : name
   let url = iconCache.get(key)
-  if (!url) { url = (fine ? HIRES_WINDOW_SKIN.icon!(name) : sprite(name)).toDataURL(); iconCache.set(key, url) }
+  if (!url) { url = (fine ? fine.icon!(name) : sprite(name)).toDataURL(); iconCache.set(key, url) }
   return url
 }
-const itemIcon = computed(() => (sideRoom.value ? (import.meta.client ? jumpIcon().toDataURL() : '') : padItem.value ? iconUrl(padItem.value) : ''))
+const itemIcon = computed(() => (sideRoom.value ? (import.meta.client ? sideStage()?.jumpIcon().toDataURL() ?? '' : '') : padItem.value ? iconUrl(padItem.value) : ''))
 /** What the A pad shows (`aPad.ts`): the answer of `aWould`, once it has held a moment. */
 const aShows = ref<AWould>('blade')
 const aPad = createAPad()
@@ -2013,7 +2015,7 @@ function trackFor(s: GameState): TrackId {
 
 /**
  * The game's sound (`audio.ts`: every song, both chips) is silent until the first key or tap, so it is no part of
- * what `/` waits for: it comes when the page has nothing else to do, or at that key or tap, whichever is first.
+ * what `/` waits for: it comes once the world's view is here and the page has nothing else to do, or at that key or tap, whichever is first.
  */
 let soundAsked = false
 /** A key or a tap has been seen: whatever comes to play may play. */
@@ -2032,6 +2034,11 @@ function loadSound() {
     // (Where the browser wants the sound begun inside the gesture itself, the next one wakes it: `onGesture`.)
     if (gestured) wakeSound()
   }).catch(() => { soundAsked = false /* the next key or tap asks again */ })
+}
+
+function soundSoon() {
+  if (window.requestIdleCallback) window.requestIdleCallback(loadSound, { timeout: 4000 })
+  else window.setTimeout(loadSound, 1500)
 }
 
 function playTrack(t: TrackId | null) {
@@ -2616,23 +2623,22 @@ onMounted(() => {
   renderer.dawn()
   if (firstView !== 'classic') {
     viewHold = true
-    const release = () => { viewHold = false }
+    // (The sound waits for the view: on a thin line it would take its share from the picture.)
+    const release = () => { viewHold = false; soundSoon() }
     void showView(firstView, false, false, true).then(release, release)
-  }
+  } else soundSoon()
   void loadHighScoreSign()
   // The world plays its own music; the radio (and its hidden widget) stays quiet here.
   if (!props.home) holdSiteRadio()
-  if (window.requestIdleCallback) window.requestIdleCallback(loadSound, { timeout: 4000 })
-  else window.setTimeout(loadSound, 1500)
   muteStop = watch(sound.muted, (m: boolean) => audio?.setMuted(m), { immediate: true })
   dressHero()
   // Bits carried by a save from before the wallet move into it, once per browser.
   const local = readLocalSave()
   try { migrateSaveBits(local, localStorage, walletApi) } catch { /* no storage: nothing to move */ }
   unhookBuild = nuxtApp.hook('app:manifest:update', () => { outdated = true })
-  // In development the dungeons are fetched at once, so a script that jumps into one finds it there; `?lazy=1`
+  // In development the dungeons and the side view are fetched at once, so a script that jumps into one finds it there; `?lazy=1`
   // leaves them to come as they do on the site.
-  if (import.meta.dev && new URLSearchParams(location.search).get('lazy') !== '1') void loadDungeons().catch(() => {})
+  if (import.meta.dev && new URLSearchParams(location.search).get('lazy') !== '1') { void loadDungeons().catch(() => {}); void loadSideStage().catch(() => {}) }
   // Start at once on this browser's save; the profile's copy may replace it in a moment. A reload out of
   // town continues at the save's continue point there; anything else starts in front of the exit last used, or in town.
   // (Only a reload inside a dungeon waits: for its chunk.)

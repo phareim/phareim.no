@@ -397,6 +397,11 @@ describe('the lands', () => {
         assert.ok(onLater.has(m), `${m} is not in the dungeons' chunk`)
       }
     }
+    // The side view's painter neither (`render/sideStage.ts`). Not listed: `sideActors.ts`, which the Monster Book draws with too.
+    for (const m of ['render/side.ts', 'render/sideArt.ts', 'render/hud16.ts', '../base/pixel/font16.ts']) {
+      assert.ok(!site.held(site.home).has(m), `${m} is on /: ${site.importers(m).join(', ')} imports it statically; ask sideStage() for it`)
+      assert.ok(site.held(site.later).has(m), `${m} is not in the side view's chunk`)
+    }
     // (2026-12-23: 27,200 B on `/`; 85,713 B in the chunk, the whole Paperwood with its three bosses, all of them cut to size, and its ending, no
     // one file of it above a tenth. The chunk may grow with what is in it: it is fetched on the way to the wood's gate,
     // never on `/`. docs/site.md, "What `/` costs".)

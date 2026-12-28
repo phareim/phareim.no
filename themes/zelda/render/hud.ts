@@ -8,7 +8,7 @@ import { KEYBOARD_KEYS, TOUCH_KEYS, shortKeys, subst, type HudKeys } from '../ke
 import { drawText, textWidth, wrapText, GLYPH_H } from '../../base/pixel/font'
 import { makeCanvas, sprite } from './sheet'
 import { hasBigKey, keyCount, mapDef } from '../engine/map'
-import { jumpIcon } from './side'
+import { sideStage } from './sideStage'
 import { asksChoice } from '../engine/game'
 import { itemIconName } from './itemIcon'
 import { ARTS, MOVES, type ArtId, type MoveId } from '../types'
@@ -173,9 +173,6 @@ export const WINDOW_SKIN: HudSkin = {
   outline: '#0a0e30', veil: 'rgba(8,10,44,0.72)', slot: 'rgba(160,190,255,0.14)', off: '#2a3080',
 }
 
-/** The same windows for a view at twice the pixel density: finer bands, a real dialog font, hearts with a light on them (hud16.ts). */
-export { HIRES_WINDOW_SKIN } from './hud16'
-
 /**
  * The HUD's whole-number scale (device px per logical px) for a skin. A skin
  * at density 2 needs an even one, so each of its half pixels is a whole
@@ -264,8 +261,9 @@ export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boo
     const item = itemIconName(s)
     const rest = jumps ? 1 : isArt(inv.selected) ? artRest(s, inv.selected) : 1
     if (rest < 1) g.globalAlpha = 0.35
-    if (jumps) g.drawImage(jumpIcon(), bx + 3, 6)
-    else icon(g, skin, item, bx + 11 - sprite(item).width / 2, 6)
+    const jump = jumps ? sideStage()?.jumpIcon() : null
+    if (jump) g.drawImage(jump, bx + 3, 6)
+    else if (!jumps) icon(g, skin, item, bx + 11 - sprite(item).width / 2, 6)
     g.globalAlpha = 1
     if (rest < 1) {
       g.fillStyle = skin.off
