@@ -290,11 +290,8 @@ export const OVERWORLD: MapDef = {
           {
             when: { notFlag: 'item:sword' },
             lines: [
-              'KID: NEW HERE? WALK UP TO ANYTHING THAT GLOWS AND PRESS {A}.',
-              'KID: THE ARCADE IS WEST, ONE CABINET PER GAME. THE VIP HALL IS NEXT TO IT.',
-              "KID: THE COAST ROAD GOES EAST TO THE KEEPER'S HUT. THERE'S A JOB WAITING THERE.",
-              'KID: PETTER LIVES RIGHT THERE, UNDER HIS NAME. HE LIKES VISITORS.',
-              'KID: NEXT DOOR IS THE LIBRARY: BOOKS, A SPINNING GLOBE AND TINY ANIMALS ON A TABLE.',
+              'KID: IF IT GLOWS, PRESS {A}. ARCADE WEST. PETTER NORTH, UNDER HIS NAME.',
+              'KID: THE SUN IS STUCK, SO NO BEDTIME. THE KEEPER, OUT EAST, WANTS IT MENDED. NO HURRY.',
             ],
           },
           { lines: ['KID: IS THAT A REAL BLADE? DON\'T SWING IT AT THE CAT.', 'KID: THE ARCADE IS WEST. PETTER AND THE LIBRARY ARE UP NORTH.'] },
@@ -357,19 +354,13 @@ export const OVERWORLD: MapDef = {
         talk: [
           {
             when: { notFlag: 'item:sword' },
-            lines: [
-              'KEEPER: THE STATIC KING HAS THE PRISM IN THE SHRINE. THE SUN HAS NOT MOVED SINCE.',
-              'KEEPER: THE CHEST IS BY MY DOOR. THE BLADE INSIDE IS YOURS NOW.',
-            ],
+            lines: ['KEEPER: THE CHEST. BY MY DOOR. IT DOES NOT BITE.'],
           },
           {
             // The art (`engine/moves.ts`): once, as soon as the blade is in hand.
             when: { flags: ['item:sword'], not: ['item:artHop'] },
             give: 'artHop',
-            lines: [
-              'KEEPER: ONE MORE THING. THE BLADE IS ONLY HALF OF IT.',
-              'KEEPER: WHEN SOMETHING SWINGS, DO NOT BE THERE. HOP CLEAR, WATCH IT, AND COME STRAIGHT BACK IN.',
-            ],
+            lines: ['KEEPER: ONE MORE THING. WHEN SOMETHING SWINGS, DO NOT BE THERE.'],
           },
           // What he knew of Alma, once each; then the quest as ever.
           {
@@ -389,19 +380,13 @@ export const OVERWORLD: MapDef = {
           },
           {
             when: { notFlag: 'item:bombBag' },
-            lines: [
-              'KEEPER: THE SHRINE LIES NORTH OF THE HOLLOW GRAVES, PAST THE NIGHT MARKET. RUBBLE SEALS ITS DOOR.',
-              'KEEPER: FIRST, BOMBS. SOMETHING IN WHISPER WOODS, UP NORTH, GOES BOOM.',
-            ],
+            lines: ['KEEPER: THE KING? NORTH OF THE HOLLOW GRAVES, BEHIND RUBBLE. BOMBS FIRST. TRY THE WOODS.'],
           },
           {
             when: { flags: ['item:bombBag'], not: ['boss', 'gateShut'] },
             lines: [
-              'KEEPER: BOMBS! GOOD. THE SHRINE ROAD IS OPEN: HOLLOW GRAVES, THEN NORTH.',
-              'KEEPER: BLAST THE RUBBLE AND FACE THE KING. MIND THE JELLIES. THEY BITE BACK.',
-              'KEEPER: THE STATIC COMES FROM THE WEST, PAST THE TOWN IN THE WILDWOOD.',
-              "KEEPER: THEY OPENED SOMETHING AT THE OLD LAB THEY COULDN'T SHUT.",
-              'KEEPER: SHUT IT AND THE SUN PRISM IS YOURS. KING FIRST OR DOOR FIRST, YOUR CALL.',
+              'KEEPER: BOMBS. GOOD. HE IS NORTH OF THE HOLLOW GRAVES, IN THE SHRINE, BEHIND THE RUBBLE.',
+              'KEEPER: OR GO WEST FIRST. THEY OPENED A DOOR UNDER THE OLD LAB. BOTH WANT DOING.',
             ],
           },
           {

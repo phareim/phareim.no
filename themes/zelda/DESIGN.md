@@ -11,7 +11,7 @@ quest starts down the coast road from it. Status and checks:
 
 ## Story
 
-The sun has hung on the horizon for three nights. The Static King took the
+The sun has not set since Tuesday. The Static King took the
 Sun Prism into the old Neon Shrine. The Keeper hands you a
 blade; you bring the prism back and the sun can finally set.
 
