@@ -60,7 +60,7 @@ The Paperwood's own rules, for any map (`types.ts` has each field; `world/valida
 - `Decal.when` shows floor lettering while a condition holds; an item's `lines` are said in place of its default ones;
   `MapDef.stamps` lays tiles for good once a flag is set, the moment a talk's `set` sets it.
 - **An ending** is `MapDef.finale`: pictures with lines, played over the world once `when` holds in its room
-  (`engine/finale.ts`; the pictures: `render/finale.ts`).
+  (`engine/finale.ts`; the pictures: `render/finale.ts`, on a grid of their own, `screenGrid`: they do not grow with a phone's letters).
 - **A foe of the far maps** is a `FoeBrain` in `engine/foes/` and a `FoePic` in `render/foes/`, both added as the chunk
   loads (`dungeonChunk.ts`); its numbers are in `engine/spawn.ts`, its page in `bestiary.ts`. A boss may stop for a few
   lines (`beat`, `engine/beats.ts`) and let the room's past go round on a clock (`startReel`; where its
@@ -75,7 +75,7 @@ The Paperwood's own rules, for any map (`types.ts` has each field; `world/valida
 
 ## How the lands speak
 
-- Capitals, whole sentences, at most three rows of the narrowest box (180 px), the speaker's name first, the pixel
+- Capitals, whole sentences, at most three rows at 180 px (an upright phone's box is a little narrower and grows a row), the speaker's name first, the pixel
   font's letters, one name per place (its banner). Never how a thing is solved.
 - At most one intro a map, and only where the map confirms it.
 - A sign that names its place says something about it; none is only a heading for the banner. A person says one thing.

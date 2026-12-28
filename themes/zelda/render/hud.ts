@@ -103,6 +103,7 @@ function neonPanel(g: G, x: number, y: number, w: number, h: number, tone: 'hot'
 /** The classic view's neon boxes. */
 export const NEON_SKIN: HudSkin = {
   panel: neonPanel,
+  underHud: true,
   text: '#fff4ff', shadow: '#3a1a4a', dim: '#b9a8d9', faint: '#4a3d68',
   hot: '#ff2fa0', cool: '#2ff3ff', prize: '#ffd23f', ok: '#b6ff4a',
   outline: '#0b0616', veil: 'rgba(11,6,22,0.78)', slot: 'rgba(47,243,255,0.08)', off: '#3a2a5a',
@@ -176,6 +177,24 @@ export const WINDOW_SKIN: HudSkin = {
 /** The same windows for a view at twice the pixel density: finer bands, a real dialog font, hearts with a light on them (hud16.ts). */
 export { HIRES_WINDOW_SKIN } from './hud16'
 
+/** The whole-number scale that puts at least 13×11 tiles of logical px on a screen (`W`, `H` in device px) and at most 30 across: the grid the ending's pictures are drawn for. */
+export function screenGrid(W: number, H: number): number {
+  let scale = Math.max(1, Math.floor(Math.min(W / (13 * 16), H / (11 * 16))))
+  while (W / scale > 30 * 16) scale++
+  return scale
+}
+
+/**
+ * The HUD's scale for a screen: that grid, and on an upright phone a larger one, up to 2 CSS px a logical px (a
+ * capital letter then stands 14 high, as on a phone on its side) while the narrowest layout has room: the letters
+ * are one size at any ratio.
+ */
+export function hudGrid(W: number, H: number, dpr: number): number {
+  let scale = screenGrid(W, H)
+  if (H > W && W / dpr <= 540) while (scale < 2 * dpr && Math.ceil(W / (scale + 1)) >= HUD_MIN_W) scale++
+  return scale
+}
+
 /**
  * The HUD's whole-number scale (device px per logical px) for a skin. A skin
  * at density 2 needs an even one, so each of its half pixels is a whole
@@ -201,7 +220,19 @@ function icon(g: G, skin: HudSkin, name: string, x: number, y: number) {
   else g.drawImage(spr, x, y)
 }
 
-export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boolean, skin: HudSkin = NEON_SKIN, world?: World) {
+/** The edge of the classic heart, as runs of px (x, y, how many), and the column its right half begins on. */
+const HEART_EDGE: ReadonlyArray<readonly [number, number, number]> = [[1, 0, 2], [4, 0, 2], [0, 1, 1], [3, 1, 1], [6, 1, 1], [0, 2, 1], [6, 2, 1], [0, 3, 1], [7, 3, 1], [1, 4, 1], [6, 4, 1], [2, 5, 1], [5, 5, 1], [3, 6, 2]]
+const HEART_HALF = 4
+/** What a lost heart is edged with: seen on a dark world, quieter than a heart that is there. */
+const HOLLOW = '#7768b6'
+
+function heartEdge(g: G, x: number, y: number, color: string, from = 0) {
+  g.fillStyle = color
+  for (const [dx, dy, w] of HEART_EDGE) if (dx >= from) g.fillRect(x + dx, y + dy, w, 1)
+}
+
+/** `still`: reduced motion, where the last heart keeps its light edge and neither bobs nor blinks. Returns where it ends at the right. */
+export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boolean, skin: HudSkin = NEON_SKIN, world?: World, still = false): number {
   const h = s.hero
   const inv = s.inv
   const F = hudFont(skin)
@@ -240,9 +271,14 @@ export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boo
     const hp = h.hp - i * 2
     const name = hp >= 2 ? 'hud_heart_full' : hp === 1 ? 'hud_heart_half' : 'hud_heart_empty'
     const x = 4 + (i % 10) * step
-    const y = 4 + Math.floor(i / 10) * step - (low && hp > 0 && Math.floor(time * 4) % 2 === 0 ? 1 : 0)
+    const last = low && hp > 0
+    const y = 4 + Math.floor(i / 10) * step - (last && !still && Math.floor(time * 4) % 2 === 0 ? 1 : 0)
     if (hs === 1) icon(g, skin, name, x, y)
     else { const spr = sprite(name); g.drawImage(skin.icon ? skin.icon(name) : spr, x, y, spr.width * hs, spr.height * hs) }
+    if (skin.icon || hs !== 1) continue
+    // What is lost is a hollow heart with an edge; the last one left is edged in light, slowly on and off.
+    if (hp < 2) heartEdge(g, x, y, HOLLOW, hp === 1 ? HEART_HALF : 0)
+    if (last && (still || Math.floor(time * 2) % 2 === 0)) heartEdge(g, x, y, skin.text)
   }
   // Counters row under the hearts.
   let cx = 4
@@ -274,6 +310,7 @@ export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boo
       g.fillRect(bx + 3, 21, Math.round(16 * rest), 2)
     }
   }
+  return box ? bx + 22 : trayW + 2
 }
 
 export function drawBanner(g: G, text: string, t: number, vw: number, vh: number, skin: HudSkin = NEON_SKIN) {
@@ -336,16 +373,22 @@ function tallestRows(lines: readonly string[], who: string | null | undefined, p
   return rows
 }
 
+/** How wide a talk's box is and what its words keep off its sides: on an upright phone nearly the screen and a little less, so that three rows of large letters still hold a page. */
+export const dialogWidth = (vw: number) => Math.min(vw - 4, 280)
+export const dialogPad = (vw: number) => (vw < 220 ? 6 : 8)
+
 /**
  * Dialog box: typed text, wrapped, bottom or top depending on the hero.
+ * `free`: the columns the HUD leaves at the top, from and to, when it is up.
  */
-export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScreenY: number, keys: HudKeys, time: number, skin: HudSkin = NEON_SKIN) {
+export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScreenY: number, keys: HudKeys, time: number, skin: HudSkin = NEON_SKIN, free: readonly [number, number] | null = null) {
   const d = s.dialog
   if (!d) return
   const F = hudFont(skin)
   const line = subst(d.lines[d.line] ?? '', keys)
-  const w = Math.min(vw - 12, 280)
-  const inner = w - 16
+  const w = dialogWidth(vw)
+  const pad = dialogPad(vw)
+  const inner = w - 2 * pad
   // A skin with name plates lifts "KEEPER: " off the front of a known speaker's line; the letters still take their time to type.
   const named = skin.plate ? speakerOf(line, d.who, d.lines[0]) : null
   const body = named ? named.body : line
@@ -354,14 +397,18 @@ export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScree
   const asks = asksChoice(d)
   const textH = wrapped.length * (GLYPH_H + 4)
   const h = textH + 14 + (asks ? GLYPH_H + 8 : 0)
-  const x = Math.round((vw - w) / 2)
+  let x = Math.round((vw - w) / 2)
   const top = heroScreenY > vh * 0.58
   let y = top ? 8 : vh - h - 8
-  if (top && skin.underHud && s.inv.sword) {
+  // On a wide screen beside the hearts, at the top of it: lower it would lie on whoever stands across the room.
+  if (top && free && Math.max(x, free[0] + 3) + w <= free[1] - 2) x = Math.max(x, free[0] + 3)
+  else if (top && skin.underHud && s.inv.sword) {
     // Under the hearts, the counters and the item box, if the tallest box this talk will show (its plate and a question's row with it) still ends well over the hero's head: the box then stays where it is from line to line.
     const under = 4 + Math.ceil(Math.ceil(s.hero.maxHp / 2) / 10) * 9 + 2 + 9 + 6
-    const reach = tallestRows(d.lines, d.who, !!skin.plate, F, inner, keys) * (GLYPH_H + 4) + 14 + GLYPH_H + 8 + (skin.plate ? 10 : 0)
+    const reach = tallestRows(d.lines, d.who, !!skin.plate, F, inner, keys) * (GLYPH_H + 4) + 14 + (d.ask || d.after?.exit ? GLYPH_H + 8 : 0) + (skin.plate ? 10 : 0)
     if (under + Math.max(h, reach) <= heroScreenY - 26) y = under
+    // No room there: they step away while the box has their place, as the corner does. (Nothing else is drawn on those rows: the labels keep under them.)
+    else g.clearRect(0, 0, vw, under)
   }
   skin.panel(g, x, y, w, h, 'hot')
   if (named) {
@@ -381,7 +428,7 @@ export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScree
     const text = wrapped[i]!
     const shown = text.slice(0, Math.max(0, left))
     left -= text.length + 1
-    F.draw(g, shown, x + 8, y + 8 + i * (GLYPH_H + 4), skin.text, skin.shadow)
+    F.draw(g, shown, x + pad, y + 8 + i * (GLYPH_H + 4), skin.text, skin.shadow)
   }
   if (asks) {
     if (!done) return
@@ -429,8 +476,7 @@ function drawConfirmReset(g: G, vw: number, vh: number, keys: HudKeys, skin: Hud
 export type MenuPage = 'items' | 'moves' | 'map' | 'book' | 'log' | 'keys'
 
 /**
- * The row the menu's tabs stand on, ITEMS and MOVES alike: a small margin under the safe area, smaller on a short
- * screen. (The MAP page picks the same two by what it has to fit, `mapPage.ts`.)
+ * The row the menu's tabs stand on, on every page: a small margin under the safe area, smaller on a short screen.
  */
 export const menuTabsY = (vh: number, safeTop = 0) => safeTop + (vh < 340 ? 2 : 4)
 
@@ -481,7 +527,7 @@ export function drawMenuTabs(g: G, page: MenuPage, vw: number, y: number, keys: 
   const F = hudFont(skin)
   for (const t of menuTabs(F, vw, y, keys)) {
     const on = t.id === page
-    F.draw(g, t.label, t.x, y, on ? skin.hot : skin.faint, on ? skin.outline : undefined)
+    F.draw(g, t.label, t.x, y, on ? skin.hot : skin.dim, on ? skin.outline : undefined)
     if (on) { g.fillStyle = skin.hot; g.fillRect(t.x, y + GLYPH_H + 2, t.w, 1) }
   }
   return y + 14
@@ -542,6 +588,30 @@ const ART_HINT: Record<ArtId, { find: string; does: string }> = {
 interface ComboWord { text: string; tok: string; x: number }
 
 /**
+ * The touch deck's pads as the MOVES page shows them: a ring in the pad's own colour (`.zelda-pad-*`) with a mark of
+ * the picture on it (a blade, a hero curled up, a thing), for the pads carry no letters. 7 × 7 px, as a letter is high.
+ */
+const PAD_SIDE = 7
+const PADS: Record<string, { color: string; rows: readonly string[] }> = {
+  A: { color: '#ff2fa0', rows: ['..###..', '.#...#.', '#...o.#', '#..o..#', '#.o...#', '.#...#.', '..###..'] },
+  R: { color: '#b6ff4a', rows: ['..###..', '.#...#.', '#..o..#', '#.o.o.#', '#..oo.#', '.#...#.', '..###..'] },
+  B: { color: '#2ff3ff', rows: ['..###..', '.#...#.', '#.ooo.#', '#.ooo.#', '#.ooo.#', '.#...#.', '..###..'] },
+}
+/** What each button is, in the legend's order: `MOVES`' token and the word for what it does. */
+const LEGEND = [['A', 'SWORD'], ['R', 'ROLL'], ['B', 'ITEM']] as const
+
+function drawPad(g: G, tok: string, x: number, y: number, mark: string) {
+  const pad = PADS[tok]!
+  pad.rows.forEach((row, j) => {
+    for (let i = 0; i < PAD_SIDE; i++) {
+      if (row[i] === '.') continue
+      g.fillStyle = row[i] === '#' ? pad.color : mark
+      g.fillRect(x + i, y + j, 1, 1)
+    }
+  })
+}
+
+/**
  * A combo's buttons under the names this player's go by (`shortKeys`), `gap` apart, in rows no wider than `room` (long
  * key names take a second row).
  */
@@ -551,92 +621,149 @@ function comboRows(F: HudFont, combo: string, keys: HudKeys, room: number, gap: 
   const rows: Array<{ w: number; words: ComboWord[] }> = [{ w: 0, words: [] }]
   for (const tok of combo.split(' ')) {
     const text = names[tok] ?? tok
+    const w = keys.touch && names[tok] ? PAD_SIDE : F.width(text)
     let r = rows[rows.length - 1]!
-    if (r.words.length && r.w + gap + F.width(text) > room) rows.push(r = { w: 0, words: [] })
+    if (r.words.length && r.w + gap + w > room) rows.push(r = { w: 0, words: [] })
     const x = r.words.length ? r.w + gap : 0
     r.words.push({ text, tok, x })
-    r.w = x + F.width(text)
+    r.w = x + w
   }
   return rows
 }
 
+/** How wide the page is in one column, and its two sides where it stands in two. */
+const MOVES_W = 248
+const MOVES_SIDES = { least: 150, list: 196, gap: 14 }
+
 /**
  * The MOVES page (`N`): every combo with its buttons and how far it is from mastered (a gold MASTER once it is),
- * and the art on B, learned (what it does) or where to look for it. Laid out to fit a phone on its side. As the
- * menu's other pages it lies on the world under `PAGE_VEIL`, its tabs at the top (`top`: the safe area, logical px).
+ * and the art on B, learned (what it does) or where to look for it. As the menu's other pages it lies on the world
+ * under `PAGE_VEIL`, its tabs at the top (`safe`: the notch's insets, logical px) and the rest in the middle of the rows
+ * down to `bottom` (the touch deck, `pageBottom`). A screen wider than high with no room for it in one column has the
+ * art beside the combos.
  */
-export function drawMoves(g: G, s: GameState, vw: number, vh: number, keys: HudKeys, skin: HudSkin = NEON_SKIN, top = 0) {
+export function drawMoves(g: G, s: GameState, vw: number, vh: number, keys: HudKeys, skin: HudSkin = NEON_SKIN, safe: { top?: number; left?: number; right?: number } = {}, bottom = vh) {
   g.fillStyle = PAGE_VEIL
   g.fillRect(0, 0, vw, vh)
   const F = hudFont(skin)
-  const w = Math.min(vw - 12, 248)
-  const x = Math.round((vw - w) / 2)
-  const row = vh < 230 ? 9 : 10
   const art = ARTS[0]!
   const known = knowsArt(s, art.id)
-  const textX = 7 + 22
-  const tip = F.wrap(known ? ART_HINT[art.id].does : ART_HINT[art.id].find, w - textX - 7).slice(0, 3)
-  const artH = Math.max(20, tip.length * 10)
-  const nameW = Math.max(...MOVES.map(m => F.width(m.name)))
-  // (Beside the keys the progress bar takes 16 px at least.)
-  const combos = MOVES.map(m => comboRows(F, m.keys, keys, w - 7 - nameW - 6 - 3 - 16 - 7, keys.touch ? 4 : 6))
   const k = shortKeys(keys)
-  const legend = `${k.a} SWORD  ${k.roll} ROLL  ${k.b} ITEM`
-  // The legend stands beside the heading where it fits, else under it.
-  const beside = F.width('COMBOS') + 6 + F.width(legend) <= w - 14
-  const under2 = beside ? [] : F.wrap(legend, w - 14)
-  const panelH = 16 + under2.length * 10 + combos.reduce((n, c) => n + c.length, 0) * row + 6 + 12 + artH + 6
-  // The tabs where the other pages have them; what is under them in the middle of the screen.
-  const under = drawMenuTabs(g, 'moves', vw, menuTabsY(vh, top), keys, skin)
-  let y = Math.max(under, Math.round((vh - panelH - 14) / 2) + 14)
-  // The combos.
-  F.draw(g, 'COMBOS', x + 7, y + 6, skin.prize)
-  if (beside) F.draw(g, legend, x + w - 7 - F.width(legend), y + 6, skin.faint)
-  under2.forEach((line, i) => F.draw(g, line, x + 7, y + 16 + i * 10, skin.faint))
-  let ry = y + 18 + under2.length * 10
-  const keysX = x + 7 + nameW + 6
-  const widest = Math.max(...combos.flatMap(c => c.map(r => r.w)))
-  const barW = Math.max(16, Math.floor(Math.min(34, w - (keysX - x) - widest - 17)))
-  const barX = x + w - 7 - barW
-  // On a narrow screen the word MASTER would run into the widest buttons: a full gold bar says it instead.
-  const word = barX + barW - F.width('MASTER') >= keysX + widest + 3
-  for (const [i, m] of MOVES.entries()) {
-    const n = moveCount(s, m.id)
-    const done = mastered(s, m.id)
-    F.draw(g, m.name, x + 7, ry, done ? skin.prize : n > 0 ? skin.text : skin.dim)
-    combos[i]!.forEach((r, j) => {
-      for (const { text, tok, x: at } of r.words) F.draw(g, text, keysX + at, ry + j * row, tok === 'A' ? skin.hot : tok === 'R' ? skin.cool : tok === 'B' ? skin.prize : skin.dim)
-    })
-    if (done && word) F.draw(g, 'MASTER', barX + barW - F.width('MASTER'), ry, skin.prize)
-    else if (done) { g.fillStyle = skin.prize; g.fillRect(barX, ry + 2, barW, 3) }
-    else {
-      g.fillStyle = skin.off
-      g.fillRect(barX, ry + 2, barW, 3)
-      g.fillStyle = n > 0 ? skin.cool : skin.off
-      g.fillRect(barX, ry + 2, Math.round((barW * Math.min(n, m.need)) / m.need), 3)
+  const names: Record<string, string> = { A: k.a, R: k.roll, B: k.b }
+  /** A key's name in its button's colour; the words between them quiet. */
+  const inkOf = (tok: string) => (tok === 'A' ? skin.hot : tok === 'R' ? skin.cool : tok === 'B' ? skin.prize : skin.dim)
+  const nameW = Math.max(...MOVES.map(m => F.width(m.name)))
+  const textX = 7 + 22
+  // The legend: what each button is, on as many rows as it takes.
+  const legendW = (tok: string, word: string) => (keys.touch ? PAD_SIDE + 3 : F.width(`${names[tok]} `)) + F.width(word)
+  const legendRow = LEGEND.reduce((n, [tok, word]) => n + legendW(tok, word), 0) + 10 * (LEGEND.length - 1)
+
+  /** The page's two parts for their widths: the rows each takes, and its painter. */
+  const combosPart = (w: number, row: number) => {
+    // (Beside the keys the progress bar takes 16 px at least.)
+    const combos = MOVES.map(m => comboRows(F, m.keys, keys, w - 7 - nameW - 6 - 3 - 16 - 7, keys.touch ? 4 : 6))
+    // The legend stands beside the heading where it fits, else under it.
+    const beside = F.width('COMBOS') + 6 + legendRow <= w - 14
+    const head = beside ? 18 : 28
+    const legend = (x: number, y: number) => {
+      for (const [tok, word] of LEGEND) {
+        if (keys.touch) drawPad(g, tok, x, y, skin.text)
+        else F.draw(g, names[tok]!, x, y, inkOf(tok))
+        const at = legendW(tok, word)
+        F.draw(g, word, x + at - F.width(word), y, skin.dim)
+        x += at + 10
+      }
     }
-    ry += row * combos[i]!.length
+    return {
+      h: head + combos.reduce((n, c) => n + c.length, 0) * row,
+      draw(x: number, y: number) {
+        F.draw(g, 'COMBOS', x + 7, y + 6, skin.prize)
+        legend(beside ? x + w - 7 - legendRow : x + 7, y + (beside ? 6 : 16))
+        let ry = y + head
+        const keysX = x + 7 + nameW + 6
+        const widest = Math.max(...combos.flatMap(c => c.map(r => r.w)))
+        const barW = Math.max(16, Math.floor(Math.min(34, w - (keysX - x) - widest - 17)))
+        const barX = x + w - 7 - barW
+        // On a narrow screen the word MASTER would run into the widest buttons: a full gold bar says it instead.
+        const word = barX + barW - F.width('MASTER') >= keysX + widest + 3
+        for (const [i, m] of MOVES.entries()) {
+          const n = moveCount(s, m.id)
+          const done = mastered(s, m.id)
+          F.draw(g, m.name, x + 7, ry, done ? skin.prize : n > 0 ? skin.text : skin.dim)
+          combos[i]!.forEach((r, j) => {
+            for (const { text, tok, x: at } of r.words) {
+              if (keys.touch && names[tok]) drawPad(g, tok, keysX + at, ry + j * row, skin.text)
+              else F.draw(g, text, keysX + at, ry + j * row, inkOf(tok))
+            }
+          })
+          if (done && word) F.draw(g, 'MASTER', barX + barW - F.width('MASTER'), ry, skin.prize)
+          else if (done) { g.fillStyle = skin.prize; g.fillRect(barX, ry + 2, barW, 3) }
+          else {
+            g.fillStyle = skin.off
+            g.fillRect(barX, ry + 2, barW, 3)
+            g.fillStyle = n > 0 ? skin.cool : skin.off
+            g.fillRect(barX, ry + 2, Math.round((barW * Math.min(n, m.need)) / m.need), 3)
+          }
+          ry += row * combos[i]!.length
+        }
+      },
+    }
   }
   // The art on B: its icon in a slot (dim while it rests, underlined when in hand), its name and what it does.
-  ry += 4
-  const title = known ? art.name : 'THE ART'
-  let use = keys.touch ? 'ON THE ITEM BUTTON' : `ON ${keys.b}, ${keys.cycle} SWAPS`
-  // (Long key names leave no room for the swap's.)
-  if (!keys.touch && F.width(use) > w - 20 - F.width(title)) use = `ON ${keys.b}`
-  F.draw(g, title, x + 7, ry, skin.prize)
-  F.draw(g, use, x + w - 7 - F.width(use), ry, skin.faint)
-  ry += 11
-  g.fillStyle = skin.slot
-  g.fillRect(x + 7, ry, 20, 20)
-  if (known) {
-    const name = `item_${art.id}`
-    if (artRest(s, art.id) < 1) g.globalAlpha = 0.4
-    icon(g, skin, name, Math.round(x + 17 - sprite(name).width / 2), ry + 2)
-    g.globalAlpha = 1
-    if (s.inv.selected === art.id) { g.fillStyle = skin.prize; g.fillRect(x + 7, ry + 19, 20, 1) }
-  } else F.draw(g, '?', Math.round(x + 17 - F.width('?') / 2), ry + 7, skin.faint)
-  tip.forEach((line, i) => F.draw(g, line, x + textX, ry + (tip.length === 1 ? 7 : 2 + i * 10), known ? skin.dim : skin.faint))
-  void artH
+  const artPart = (w: number) => {
+    const title = known ? art.name : 'THE ART'
+    const tip = F.wrap(known ? ART_HINT[art.id].does : ART_HINT[art.id].find, w - textX - 7)
+    let use = keys.touch ? 'ON THE ITEM BUTTON' : `ON ${keys.b}, ${keys.cycle} SWAPS`
+    // (Long key names leave no room for the swap's.)
+    if (!keys.touch && F.width(use) > w - 20 - F.width(title)) use = `ON ${keys.b}`
+    // (Beside its name, or in a narrow column under it.)
+    const beside = F.width(title) + 6 + F.width(use) <= w - 14
+    const head = beside ? 11 : 21
+    return {
+      h: head + Math.max(20, tip.length * 10) + 2,
+      draw(x: number, y: number) {
+        F.draw(g, title, x + 7, y, skin.prize)
+        F.draw(g, use, beside ? x + w - 7 - F.width(use) : x + 7, y + head - 11, skin.dim)
+        y += head
+        g.fillStyle = skin.slot
+        g.fillRect(x + 7, y, 20, 20)
+        if (known) {
+          const name = `item_${art.id}`
+          if (artRest(s, art.id) < 1) g.globalAlpha = 0.4
+          icon(g, skin, name, Math.round(x + 17 - sprite(name).width / 2), y + 2)
+          g.globalAlpha = 1
+          if (s.inv.selected === art.id) { g.fillStyle = skin.prize; g.fillRect(x + 7, y + 19, 20, 1) }
+        } else F.draw(g, '?', Math.round(x + 17 - F.width('?') / 2), y + 7, skin.dim)
+        tip.forEach((line, i) => F.draw(g, line, x + textX, y + (tip.length === 1 ? 7 : i * 10), skin.dim))
+      },
+    }
+  }
+
+  // The tabs where the other pages have them; what is under them in the middle of the rows that are left.
+  const under = drawMenuTabs(g, 'moves', vw, menuTabsY(vh, safe.top ?? 0), keys, skin)
+  const room = Math.min(bottom, vh) - under
+  const left = safe.left ?? 0
+  const across = vw - left - (safe.right ?? 0)
+  const one = Math.min(across - 12, MOVES_W)
+  const row = vh < 230 ? 9 : 10
+  const list = combosPart(one, row)
+  const more = artPart(one)
+  const beside = across - 12 - MOVES_SIDES.gap - MOVES_SIDES.list
+  if (vw > vh && list.h + 4 + more.h > room && beside >= MOVES_SIDES.least) {
+    const l = combosPart(MOVES_SIDES.list, row)
+    const w = Math.min(beside, MOVES_SIDES.list)
+    const r = artPart(w)
+    const x = left + Math.round((across - MOVES_SIDES.list - MOVES_SIDES.gap - w) / 2)
+    const y = under + Math.max(0, Math.floor((room - l.h) / 2))
+    l.draw(x, y)
+    // (Its heading on the combos' row.)
+    r.draw(x + MOVES_SIDES.list + MOVES_SIDES.gap, y + 6)
+    return
+  }
+  const x = left + Math.round((across - one) / 2)
+  const y = under + Math.max(0, Math.floor((room - list.h - 4 - more.h) / 2))
+  list.draw(x, y)
+  more.draw(x, y + list.h + 4)
 }
 
 /** A combo's name called out where it lands: what it is, and once its first or its mastery. */

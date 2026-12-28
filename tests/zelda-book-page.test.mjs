@@ -27,9 +27,7 @@ const SCREENS = [
 function grid(scr, density) {
   const W = scr.w * scr.dpr
   const H = scr.h * scr.dpr
-  let scale = Math.max(1, Math.floor(Math.min(W / (13 * 16), H / (11 * 16))))
-  while (W / scale > 30 * 16) scale++
-  const hs = B.hudScale(scale, W, H, density)
+  const hs = B.hudScale(B.hudGrid(W, H, scr.dpr), W, H, density)
   const vw = Math.ceil(W / hs)
   const vh = Math.ceil(H / hs)
   const css = hs / scr.dpr
@@ -53,7 +51,7 @@ before(async () => {
         export * from './render/bookPage'
         export { SPRITES } from './render/sprites'
         export { DUNGEON_SPRITES } from './render/spritesDungeons'
-        export { hudFont, hudScale, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'
+        export { hudFont, hudGrid, hudScale, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'
         export { KEYBOARD_KEYS, TOUCH_KEYS } from './keys'
         export { pageBottom } from './render/mapPage'
         export { recordKill } from './engine/combat'
