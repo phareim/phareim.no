@@ -8,7 +8,7 @@ import { Art, type Cards, RAMP, tone } from '../pw/cards'
 import { I } from '../pw/inks'
 import { rnd } from '../../forestSheets'
 import type { Beat } from './deep'
-import { block, hang, hangSide, rimmed, shadeUnder } from './put'
+import { block, hang, rimmed, shadeUnder } from './put'
 
 const px = (rows: readonly string[], inks: Record<string, number>) => new Art(Math.max(...rows.map(r => r.length)), rows.length).rows(0, 0, rows, inks)
 
@@ -194,23 +194,23 @@ function bars(h: number): Art {
   for (const x of [0, 6, 12, 18, 24]) a.rect(x, 1, 2, h - 1, I.st3).rect(x, 1, 1, h - 1, I.st4)
   return a
 }
-/** On the wall by it, scratched with a spoon, in fives: forty-nine. */
+/** In the floor between it and the wall, where nobody who comes in looks: scratched with a spoon, in fives, forty-nine. */
 function tallies(): Art {
-  const a = new Art(50, 21)
+  const a = new Art(18, 37)
   for (let n = 0; n < 49; n++) {
     const five = Math.floor(n / 5)
-    const [x, y] = [1 + (five % 5) * 10, 2 + Math.floor(five / 5) * 10]
+    const [x, y] = [1 + (five % 2) * 9, 1 + Math.floor(five / 2) * 7 + (five % 2)]
     const i = n % 5
-    if (i < 4) a.rect(x + i * 2, y + ((n * 7) % 2), 1, 6, n % 3 ? I.st4 : I.cr2)
-    else a.line(x - 1, y + 5, x + 8, y + 1, I.cr2)
+    if (i < 4) a.rect(x + i * 2, y + ((n * 7) % 3 === 0 ? 1 : 0), 1, 5, I.st4)
+    else a.line(x - 1, y + 4, x + 7, y + 1, I.st4)
   }
   return a
 }
-/** The moon, cut from a crossword and hung on a thread over it. */
+/** The moon, cut from a crossword and hung on a thread by it. */
 function paperMoon(): Art {
-  const a = new Art(15, 26)
-  a.rect(7, 0, 1, 12, I.st3)
-  a.fill((x, y) => Math.hypot(x - 7.5, y - 18.5) < 7 && Math.hypot(x - 11.4, y - 16.6) >= 5.4, (x, y) => ((x | 0) % 3 === 0 || (y | 0) % 3 === 0 ? I.cr1 : (Math.floor(x / 3) * 5 + Math.floor(y / 3) * 3) % 4 === 0 ? I.ink : I.whtL))
+  const a = new Art(15, 30)
+  a.rect(8, 0, 1, 17, I.st3)
+  a.fill((x, y) => Math.hypot(x - 7.5, y - 22.5) < 7.2 && Math.hypot(x - 11.6, y - 20.6) >= 5.8, (x, y) => ((x | 0) % 4 === 3 || (y | 0) % 4 === 3 ? I.cr1 : (Math.floor(x / 4) * 5 + Math.floor(y / 4) * 3) % 5 === 1 ? I.ink : I.whtL))
   return rimmed(a)
 }
 
@@ -222,9 +222,9 @@ export function furnishEleven(cards: Cards): void {
   const [head, foot] = [rimmed(bars(14)), rimmed(bars(10))]
   cards.quad(head, [x - 0.06, 1.02, z0], [x - 0.06, 0, z0], [x + 1.69, 0, z0], [x + 1.69, 1.02, z0], { bare: 0, chunk, tint: 0.8 })
   cards.quad(foot, [x - 0.06, 0.62, z1 + 0.03], [x - 0.06, 0, z1 + 0.03], [x + 1.69, 0, z1 + 0.03], [x + 1.69, 0.62, z1 + 0.03], { bare: 0, chunk })
-  hangSide(cards, tallies(), false, 1, 3.3, 0.16, { chunk })
+  cards.lay(tallies(), { x: 1.6, z: 3, y: 0.02, thick: 0, bare: 0, chunk })
   const moon = paperMoon()
-  cards.quad(moon, [3.3, 2.5, 2.9], [3.3, 0.95, 3.05], [4.36, 0.95, 3.05], [4.36, 2.5, 2.9], { bare: 0, chunk, swayFoot: 0.05, phase: 1.3 })
+  cards.quad(moon, [1.1, 2.4, 2.1], [1.1, 0.54, 2.2], [2.16, 0.54, 2.2], [2.16, 2.4, 2.1], { bare: 0, chunk, swayFoot: 0.05, phase: 1.3 })
 }
 
 // ---- One thing each of those the labs are run by -------------------------------------------------------------------
