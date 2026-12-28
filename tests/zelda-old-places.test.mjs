@@ -16,7 +16,8 @@ const wood = ['item:trackBoots', 'item:trackVoice', 'pw.done']
 
 /**
  * Who has something to give or to pass on, what may have happened before the hero comes by (each line one happening,
- * in any order among them and between any two talks), and what must have come of it once its needs are met.
+ * in any order among them and between any two talks), and what must have come of it once its needs are met. `atMost`:
+ * how many of their once-lines may stand in front of what they always say.
  */
 const PEOPLE = {
   'mossa': {
@@ -32,8 +33,10 @@ const PEOPLE = {
     due: [[['item:tube'], 'got:dusty:heartPiece']],
   },
   'keeper': {
-    happen: [['item:cassette'], ['item:sword'], ['deck.leader'], ['pw.done'], ['item:prism'], ['luna'], ['item:bombBag'], ['boss'], ['gateShut']],
+    happen: [['item:cassette'], ['item:sword'], ['deck.leader'], ['pw.done'], ['item:prism'], ['luna'], ['item:bombBag'], ['boss'], ['gateShut'], ['fell']],
     due: [[['item:sword'], 'got:keeper:artHop']],
+    // A gift apart, what he says once never keeps his quest line waiting for more than two presses.
+    atMost: 2,
   },
   'luna': {
     happen: [['item:cassette'], ['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home'], ['boss']],
@@ -67,7 +70,7 @@ function beside(id, flags = []) {
 describe('the promise', () => {
   it('nothing old is lost, whatever order it is all taken in', () => {
     let states = 0
-    for (const [id, { happen, due }] of Object.entries(PEOPLE)) {
+    for (const [id, { happen, due, atMost = Infinity }] of Object.entries(PEOPLE)) {
       const s = beside(id)
       const here = { x: s.hero.x, y: s.hero.y, dir: s.hero.dir }
       const n = s.map.npcs.find(q => q.id === id)
@@ -114,7 +117,14 @@ describe('the promise', () => {
         for (const what of happen) next([...new Set([...flags, ...what])].sort())
         // Whoever comes by often enough from here has everything their happenings have earned.
         let at = flags
-        for (let i = 0; i < 12; i++) at = next(at)
+        let once = 0
+        for (let i = 0; i < 12; i++) {
+          const to = next(at)
+          if (to.length > at.length && !to.some(f => f.startsWith('got:') && !at.includes(f))) once++
+          at = to
+        }
+        // (The Prism is had by nobody with the king up or the Gate open.)
+        if (!flags.includes('item:prism') || (flags.includes('boss') && flags.includes('gateShut'))) assert.ok(once <= atMost, `${id}: ${once} lines before the quest, from: ${key(flags)}`)
         for (const [needs, gift] of due) {
           if (needs.every(f => flags.includes(f))) assert.ok(at.includes(gift), `${id}: ${gift} never comes, from: ${key(flags)}`)
         }
@@ -123,7 +133,7 @@ describe('the promise', () => {
       // And nobody has a line of the wood, or of the king's fall, that no order brings out.
       for (const b of entOf(id).talk) {
         const w = b.when ? JSON.stringify(b.when) : ''
-        if (/pw\.|deck\.|said\.|track|bridge|under\.|"flags?":\[?"boss"/.test(w)) assert.ok(heard.has(b.lines.join('|')), `${id} is never heard to say: ${b.lines[0]}`)
+        if (/pw\.|deck\.|said\.|track|bridge|under\.|fell|"flags?":\[?"boss"/.test(w)) assert.ok(heard.has(b.lines.join('|')), `${id} is never heard to say: ${b.lines[0]}`)
       }
     }
     assert.ok(states > 500, `${states} states`)

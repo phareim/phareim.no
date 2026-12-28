@@ -362,17 +362,30 @@ export const OVERWORLD: MapDef = {
             give: 'artHop',
             lines: ['KEEPER: ONE MORE THING. WHEN SOMETHING SWINGS, DO NOT BE THERE.'],
           },
-          // What he knew of Alma, once each; then the quest as ever.
+          // His own share in it, once each, and what he knew of Alma; then the quest as ever. Never more than two of these
+          // stand before it (tests/zelda-old-places.test.mjs).
+          {
+            when: { flags: ['fell', 'item:bombBag'], not: ['boss', 'gateShut', 'said.keeper.place'] }, set: 'said.keeper.place',
+            lines: ['KEEPER: YOU FELL OVER SOMEWHERE. I KEPT YOUR PLACE.'],
+          },
+          {
+            when: { flags: ['boss'], not: ['item:prism', 'said.keeper.soup'] }, set: 'said.keeper.soup',
+            lines: ['KEEPER: FORTY-ONE YEARS I KEPT THAT SHRINE. ONE TUESDAY I WENT HOME FOR SUPPER.', 'KEEPER: IT WAS ONLY SOUP.'],
+          },
+          {
+            when: { flags: ['item:prism'], not: ['said.keeper.set'] }, set: 'said.keeper.set',
+            lines: ['KEEPER: I WROTE IT DOWN. THEN I STAYED ALL NIGHT, TO BE SURE.'],
+          },
           {
             when: { flags: ['pw.done'], not: ['said.keeper.done'] }, set: 'said.keeper.done',
             lines: ['KEEPER: SO THE KING HAD A MASTER, AND ALMA HAD HIM BY THE COLLAR ALL THIS TIME.', 'KEEPER: AND I WAS CROSS THAT SHE NEVER WROTE.'],
           },
           {
             when: { flags: ['deck.leader'], not: ['pw.done', 'said.keeper.alma'] }, set: 'said.keeper.alma',
-            lines: ['KEEPER: ALMA? SHE LEFT HER SPARE BLADE WITH ME THAT DUSK. IN THE CHEST BY MY DOOR. YES. THAT ONE.'],
+            lines: ['KEEPER: ALMA? SHE LEFT HER SPARE BLADE WITH ME, THAT DUSK. IN THE CHEST. YES. THAT ONE.'],
           },
           {
-            when: { flags: ['item:cassette'], not: ['pw.done', 'said.keeper.sideb'] }, set: 'said.keeper.sideb',
+            when: { flags: ['item:cassette'], not: ['deck.leader', 'pw.done', 'said.keeper.sideb'] }, set: 'said.keeper.sideb',
             lines: [
               'KEEPER: A BROKEN-TAB CASSETTE? I KNOW THAT HISS. IT DRIFTS FROM NORTH OF WHISPER WOODS.',
               'KEEPER: TURN IT OVER AND YOU WALK THE DUSK THEY LEFT IN. MIND WHAT YOU WAKE.',
@@ -393,7 +406,7 @@ export const OVERWORLD: MapDef = {
             when: { flags: ['boss'], not: ['gateShut'] },
             lines: [
               'KEEPER: THE KING IS DOWN, BUT THE SUN STAYS PUT. THE DOOR HE CAME THROUGH IS STILL OPEN.',
-              'KEEPER: GO WEST ALONG THE SHORE, TO THE LAB IN THE WILDWOOD. SHUT IT, THEN CLAIM THE PRISM IN THE SHRINE.',
+              'KEEPER: WEST ALONG THE SHORE, UNDER THE LAB IN THE WILDWOOD. SHUT IT. THEN THE PRISM.',
             ],
           },
           {

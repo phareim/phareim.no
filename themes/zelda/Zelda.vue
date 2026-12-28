@@ -2285,10 +2285,11 @@ function handleEvents(events: GameEvent[]) {
       case 'secret': a?.jingle('secret'); save = true; break
       case 'shoot': a?.sfx(e.kind === 'laser' ? 'laser' : 'pellet'); break
       case 'buy': if (!e.ok) a?.sfx('error'); break
-      // (No fanfare over the two who fall quietly: the one that listened, and the one whose ending is still to come.)
+      // (No fanfare over those who fall quietly: the one that listened, the one whose ending is still to come, and the king,
+      // whose own song stops with him, `songNow`.)
       case 'bossDown':
         a?.sfx('bossDie')
-        if (e.kind !== 'whisper' && e.kind !== 'overdub') a?.jingle('fanfare')
+        if (e.kind !== 'whisper' && e.kind !== 'overdub' && e.kind !== 'king') a?.jingle('fanfare')
         save = true
         break
       case 'unlock': case 'gate': save = true; break

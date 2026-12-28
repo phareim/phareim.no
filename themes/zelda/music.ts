@@ -49,9 +49,14 @@ export function farHeard(world: World, s: GameState): FarSound {
 
 /**
  * The song instead of `now`, or `now`: with LORD OVERDUB up and walking, the wood's march is the fight's; when he falls it
- * stops dead, and the ending says when it is played again.
+ * stops dead, and the ending says when it is played again. The STATIC KING's stops with him too: the Shrine's own is back when
+ * his hall has said its one line, or, with nothing left to say, when the hero walks out or takes what he sat on.
  */
 export function songNow(s: GameState, now: TrackId | null): TrackId | null {
+  if (s.map.id === 'shrine' && has(s, 'boss')) {
+    if (now === 'boss') return null
+    if (now === null && s.mode === 'play' && has(s, 'king.warned')) return 'dungeon'
+  }
   if (now !== 'paperwood' && now !== 'overdub') return now
   if (now === 'overdub' && has(s, 'under.overdub')) return null
   return has(s, 'under.machine') && s.map.enemies.some(e => e.kind === 'overdub' && !e.dead && e.cell === s.zoneIndex) ? 'overdub' : 'paperwood'

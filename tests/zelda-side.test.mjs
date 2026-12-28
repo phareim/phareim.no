@@ -259,9 +259,10 @@ describe('the side view', () => {
     const run = shrineMinute()
     // (The numbers first: they say what moved where the digest only says that something did. Re-recorded 2026-12-27
     // after Wave 2 upgraded Shrine Hub (1,2)'s Side-B pocket into a □/◇ airlock, and 2026-12-28 after the crate room's
-    // three pillars moved: with them put back in the snapshots the digest is the old one. The tally is unchanged.)
+    // three pillars moved: with them put back in the snapshots the digest is the old one. The tally is unchanged. The same
+    // again for the Keeper's book in the first room, (26,44): one tile, and nothing walked differently.)
     assert.deepEqual({ rooms: run.rooms, ...run.tally }, { rooms: 6, kills: 7, hurts: 15, hits: 22, scrolls: 6 })
-    assert.equal(run.digest, '47995027f983dc5a013dc1e02367bcafe257d33f8fbea37e565e0a971e607e60')
+    assert.equal(run.digest, 'b38dc629da84d28aa463137563d4adc09632fce7f00654ce12cf63b6198a4cd4')
   })
 })
 
