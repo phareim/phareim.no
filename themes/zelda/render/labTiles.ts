@@ -13,7 +13,7 @@ import { TILE } from '../types'
 import { condMet, has, mapInfo } from '../engine/index'
 import { drawText } from '../../base/pixel/font'
 import { sprite } from './sheet'
-import { hash2, LATE, type Light } from './tiles'
+import { crack, hash2, LATE, type Light } from './tiles'
 
 type G = CanvasRenderingContext2D
 type At = (dx: number, dy: number) => TileChar
@@ -43,7 +43,7 @@ function labFloor(g: G, px: number, py: number, tx: number, ty: number, at: At) 
   r(g, LAB.seam, px, py + T - 1, T, 1)
   r(g, LAB.seam, px + T - 1, py, 1, T)
   r(g, LAB.rivet, px + 2, py + 2); r(g, LAB.rivet, px + T - 3, py + 2); r(g, LAB.rivet, px + 2, py + T - 3); r(g, LAB.rivet, px + T - 3, py + T - 3)
-  if (hash2(tx, ty, 12) > 0.86) { r(g, LAB.seam, px + 5, py + 6, 5, 1); r(g, LAB.seam, px + 9, py + 7, 2, 1) }
+  if (hash2(tx, ty, 12) > 0.92) crack(g, LAB.seam, px, py, tx, ty)
   const up = at(0, -1)
   if (isWall(up) || up === 'L' || up === 'K' || up === 'X') { r(g, '#0c1020', px, py, T, 3); r(g, LAB.seam, px, py + 3, T, 1) }
 }
@@ -191,8 +191,8 @@ function vines(g: G, px: number, py: number, tx: number, ty: number) {
 function stone(g: G, px: number, py: number, lab: boolean) {
   if (lab) {
     r(g, '#0b0616', px + 1, py + 1, 14, 14)
-    r(g, '#2a3050', px + 2, py + 2, 12, 12)
-    r(g, '#3a4670', px + 2, py + 2, 12, 1)
+    r(g, '#1c2346', px + 2, py + 2, 12, 12)
+    r(g, '#5a6ca4', px + 2, py + 2, 12, 1); r(g, '#5a6ca4', px + 2, py + 2, 1, 12)
     return
   }
   r(g, 'rgba(0,0,0,0.3)', px + 2, py + 11, 13, 4)
@@ -257,7 +257,7 @@ export function drawLabLive(
       const ch = info.glyphs.get(idx) ?? '?'
       const lit = m.spellTiles.includes(idx)
       const solved = (info.def.codes ?? []).some(k => has(s, k.flag) && k.word.includes(ch))
-      const col = lit ? '#2ff3ff' : solved ? '#ffd23f' : lab ? '#6a7cb0' : '#b9a8d9'
+      const col = lit ? '#2ff3ff' : solved ? '#ffd23f' : lab ? '#f4f8ff' : '#efe4ff'
       drawText(g, ch, px + 5, py + (lab ? 4 : 4), col, '#0b0616')
       if (lit || solved) lights.push({ x: wx, y: wy, r: 1.5, color: col, a: lit ? 0.9 : 0.5 })
       return true

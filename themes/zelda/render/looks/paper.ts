@@ -16,7 +16,7 @@ const ramp = (a: number, b: number, v: number) => { const k = Math.max(0, Math.m
 export const PAPER: Look = {
   open: {
     g0: '#4e4a5e', g1: '#5e576a', g2: '#403d54', g3: '#322e48', blade: '#8a7f86', tip: '#c9b79a',
-    path: '#6b4230', pathL: '#8a5a40', pathD: '#4c2c26', pebble: '#c08a5c',
+    path: '#6b4230', pathL: '#8a5a40', pathD: '#4c2c26', pebble: '#c08a5c', pathRim: '#3c221e',
     canopyD: '#29363f', canopyM: '#407c68', canopyL: '#7cbc9a', canopyH: '#fff4de', rim: '#e0905c',
     rock: '#8a6a5a', rockL: '#c9a184', rockD: '#5a4048', rockDD: '#3a2838',
     bush: '#5c7c64', bushL: '#9cc49a', bushD: '#344a48',
