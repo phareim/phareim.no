@@ -192,7 +192,7 @@ export const OVERWORLD: MapDef = {
     'Ș': {
       tile: '-',
       ent: {
-        t: 'npc', id: 'q.act.busker', look: 'guitar',
+        t: 'npc', id: 'q.act.busker', look: 'bo',
         talk: [
           {
             when: { flags: ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], not: ['said.bo.alldecks'] },

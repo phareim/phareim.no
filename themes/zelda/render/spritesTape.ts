@@ -133,6 +133,25 @@ const driver: Rows = [
   '...kkkkkk.kkkkkk....',
 ]
 
+const PSIBLOCK: Rows = [
+  'WWWWWWWWWWWWWWWW',
+  'WVVVVVVVVVVVVVVW',
+  'WVKKKKKKKKKKKKKW',
+  'WVKKKVVVVVVKKKKW',
+  'WVKKVVwwwwVVKKKW',
+  'WVKVVwwwVVVVKKKW',
+  'WVKVwwwVVVVVVKKW',
+  'WVKVwwwVVVVVVKKW',
+  'WVKVwwwVVVVVVKKW',
+  'WVKVVwwwVVVVKKKW',
+  'WVKKVVwwwwVVKKKW',
+  'WVKKKVVVVVVKKKKW',
+  'WVKKKKKKKKKKKKKW',
+  'WWWWWWWWWWWWWWWW',
+  'WGGGGGGGGGGGGGGW',
+  'WWWWWWWWWWWWWWWW',
+]
+
 export const TAPE_RAW: Record<string, Rows> = {
   alma_0: alma,
   // (Only her hair is not standing still.)
@@ -238,6 +257,27 @@ export const TAPE_RAW: Record<string, Rows> = {
     '..kknk..........',
     '..kkk...........',
     '................',
+    '................',
+  ],
+  // The block Luna moved, on an old tape (a ghost: only how light each letter is tells). Its edge is cut, the moon on it is what one sees first.
+  psiblock_0: PSIBLOCK,
+  psiblock_1: PSIBLOCK,
+  item_picture: [
+    '................',
+    '.......kk.......',
+    '......k..k......',
+    '.kkkkkkkkkkkkkk.',
+    '.kyyyyyyyyyyyYk.',
+    '.kyKKKKKKKKKKYk.',
+    '.kyKPPPPPPPPKYk.',
+    '.kyKppppppppKYk.',
+    '.kyKooeeeeooKYk.',
+    '.kyKoeeeeeeoKYk.',
+    '.kyKBBoeeoBBKYk.',
+    '.kyKBBBooBBBKYk.',
+    '.kyKKKKKKKKKKYk.',
+    '.kYYYYYYYYYYYYk.',
+    '.kkkkkkkkkkkkkk.',
     '................',
   ],
   item_page: [

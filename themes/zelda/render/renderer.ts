@@ -71,7 +71,7 @@ function ensureFinalePainter(): void {
 }
 
 /** NPC looks that live on the town's beach and move on its slow beat. */
-const BEACH_LOOKS: ReadonlySet<string> = new Set(['hippie', 'smoker', 'guitar', 'sleeper', 'twirler', 'bonfire'])
+const BEACH_LOOKS: ReadonlySet<string> = new Set(['hippie', 'smoker', 'guitar', 'bo', 'sleeper', 'twirler', 'bonfire'])
 
 /** Seconds a fallen foe's white shape bursts before its poof (`Enemy.deathT`). */
 const DEATH_POP = 0.18

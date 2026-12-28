@@ -13,6 +13,7 @@ export const SHRINE: MapDef = {
   id: 'shrine',
   name: 'THE NEON SHRINE',
   kind: 'dungeon',
+  look: 'shrine',
   track: 'dungeon',
   cell: { w: 16, h: 12 },
   cells: {

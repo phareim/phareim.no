@@ -105,7 +105,7 @@ export function queueProps(
       case 'bike': items.push({ x: p.x, y: p.y, things: [{ id: 'bike', dy: -0.2 }], shade: { dx: 0, dy: -0.2, tall: 0.5, wide: 0.35, deep: 0.1 }, draw: () => put(g, 'prop_bike', x, y) }); break
       case 'van': items.push({ x: p.x, y: p.y, things: [{ id: 'van', dy: -0.6 }], shade: { dx: 0, dy: -0.6, tall: 1.1, wide: 1.25, deep: 0.55 }, draw: () => put(g, 'prop_van', x, y) }); break
       case 'fort':
-        items.push({ x: p.x, y: p.y, things: [{ id: 'fort', dy: -0.6 }], shade: { dx: 0, dy: -0.6, tall: 1, wide: 0.75, deep: 0.55 }, draw: () => put(g, 'prop_fort', x, y) })
+        items.push({ x: p.x, y: p.y, things: [{ id: 'fort', dy: -0.6 }], shade: { dx: 0, dy: -0.6, tall: 1, wide: 0.75, deep: 0.55 }, draw: () => { put(g, 'prop_fort', x, y); if (s.flags['item:picture']) put(g, 'item_picture', x + 13, y - 3) } })
         lights.push({ x: p.x, y: p.y - 1, r: 2.4, color: '#ffd23f', a: 0.45 + 0.1 * Math.sin(tm * 2) })
         break
       case 'campfire': {

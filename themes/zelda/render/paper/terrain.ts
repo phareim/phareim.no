@@ -13,7 +13,7 @@
  *   +X = East (col), +Z = South (row), +Y = Elevation (0 = base ground)
  */
 import * as THREE from 'three'
-import { OPEN } from '../looks/base'
+import { type Look, OPEN } from '../looks/base'
 import { lookOf } from '../looks/index'
 import type { GameState, MapKind, MapState, TileChar, World } from '../../types'
 import { TILE } from '../../types'
@@ -427,6 +427,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   let zoneRig: ZonePropRig | null = null
   let zoneWalls = true
   let currentMapId = ''
+  let worn: Look | undefined
   let lastZoneKey = ''
   let lastMovingKey = ''
   let lastK = -1
@@ -1246,7 +1247,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     }
 
     // A room stands on a stage: two sheets of board under it, each a step wider.
-    if (isInterior && !ownTiles) for (const [out, y1, c] of [[1.1, -0.06, COL_STAGE], [2.6, -0.24, COL_STAGE_APRON]] as const) {
+    if (isInterior && !ownTiles?.('#', 0, 0)) for (const [out, y1, c] of [[1.1, -0.06, COL_STAGE], [2.6, -0.24, COL_STAGE_APRON]] as const) {
       trimChunks.at(0, 0).box(-out, y1 - 0.14, -out, cols + out, y1, rows + out, COL_PAPER_EDGE_SHADE)
       trimChunks.at(0, 0).box(-out + 1 / T, y1 - 0.1, -out + 1 / T, cols + out - 1 / T, y1 + 0.004, rows + out - 1 / T, COL_INK)
       trimChunks.at(0, 0).box(-out + 2 / T, y1 - 0.1, -out + 2 / T, cols + out - 2 / T, y1 + 0.008, rows + out - 2 / T, c)
@@ -1660,7 +1661,10 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     ): void {
       // (With nobody in it, as behind the title, the picture's own middle.)
       const focus = s.hero.x > -10 ? s.hero : { x: (cx + vw / 2) / T, y: (cy + vh / 2) / T }
-      if (!atlas || currentMapId !== s.map.id) {
+      // (Or the look it wears has come, with its zone's cards.)
+      const look = lookOf(mapInfo(world, s.map.id).def.look)
+      if (!atlas || currentMapId !== s.map.id || look !== worn) {
+        worn = look
         initMap(world, s, focus, vw < vh)
       }
       const a = atlas!

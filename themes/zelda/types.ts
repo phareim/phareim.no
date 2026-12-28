@@ -576,7 +576,8 @@ export type EntDef =
   | { t: 'valve'; flag: string } // a valve wheel (tile 'ξ'): a hit sets or clears `flag`
   | ExitDef
 
-export type NpcLook = 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 'petter' | 'luna' | 'mossa' | 'dusty' | 'toby' | 'max' | 'owl' | 'troll' | 'hippie' | 'smoker' | 'guitar' | 'sleeper' | 'twirler' | 'bonfire' | 'guard' | 'barmaid' | 'tree'
+export type NpcLook = 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 'petter' | 'luna' | 'mossa' | 'dusty' | 'toby' | 'max' | 'owl' | 'troll' | 'hippie' | 'smoker' | 'guitar' | 'bo' | 'sleeper' | 'twirler' | 'bonfire' | 'guard' | 'barmaid' | 'tree'
+  | 'boatlet' | 'rack' // a paper boat on the sea, and a washing line of rockets: drawn, and nobody has put them out yet
   // The Paperwood: the three heads, the bridge, the folk of folded paper, Folio and his cat
   | 'headErase' | 'headRecord' | 'headPlay' | 'bridge' | 'papersoldier' | 'paperboat' | 'folio' | 'stamp'
   // Forty years ago: Alma, Mossa at nineteen, Bo at thirty, Lord Overdub; and Bert, sitting, after
@@ -713,7 +714,7 @@ export interface Prop {
  */
 export type PaperSound = 'crumple' | 'fold' | 'tapeRun' | 'typing' | 'mask' | 'static' | 'record' | 'blades' | 'shelves'
 
-export type MapLook = 'lab' | 'wild' | 'cave' | 'paper' | 'understory'
+export type MapLook = 'lab' | 'wild' | 'cave' | 'paper' | 'understory' | 'shrine' | 'hut'
 
 export interface MapDef {
   id: string
