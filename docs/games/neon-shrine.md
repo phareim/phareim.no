@@ -474,7 +474,12 @@ it until the king is down, and are scratched out then).
     set from the first moment, so a save in the middle of it is a save after it,
     and a hero who dies in the same step has lost. What is seen is `FoePic.fall`
     (`render/foes/falls.ts`, the king's in `king.ts`): the blow held for 0.15 s,
-    then nothing but themselves, no flash and no scraps. What had to wait on it
+    then nothing but themselves, no flash and no scraps. What is heard is a sound
+    of its own (`<kind>Falls` in `audio.ts`, laid on the picture's own times, the
+    music back meanwhile: change one and change the other); `bossLies`, once,
+    says that it is down, and only then comes the fanfare (none for the king).
+    A tube is not lit, so what is on it is in inks that shine by themselves
+    (`vividNeon`, `paper/standees.ts`). What had to wait on it
     stands up out of the floor in 0.2 s when it comes. A picture that is seen for
     a second and never again adds `kept(material)` (`paper/stage.ts`) to its
     room while that is built, so that no shader is linked in the middle of it.

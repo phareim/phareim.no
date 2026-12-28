@@ -3623,7 +3623,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     // The older bosses go (`render/foes/falls.ts`, `king.ts`): nothing but what is to be seen, at the moment it is.
     // An old set: the static tears; it is quiet, and a station somewhere plays its four notes; it shuts, and the tube sings a little.
     kingFalls() {
-      for (let i = 0; i < 4; i++) nz({ dur: 0.055, vol: 0.4 - i * 0.05, f: [2600, 1200, 3800, 1700][i]!, q: 0.8, at: 0.06 + i * 0.06 })
+      for (let i = 0; i < 4; i++) nz({ dur: 0.055, vol: 0.5 - i * 0.1, f: [2600, 1200, 3800, 1700][i]!, q: 0.8, at: 0.06 + i * 0.06 })
       nz({ dur: 0.24, vol: 0.16, type: 'highpass', f: 2400, at: 0.08 })
       tone({ f: 100, dur: 0.75, type: 'sine', vol: 0.07, at: 0.3, attack: 0.1 })
       for (const [i, f] of [523, 659, 784, 659].entries()) tone({ f, dur: 0.34, type: 'triangle', vol: 0.13, at: 0.42 + i * 0.14, attack: 0.012, lp: 1500, verb: true })
@@ -3661,10 +3661,10 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     // Tape off a reel, faster and faster, and the end of it goes by.
     mistralFalls() {
       duck(1.25)
-      nz({ dur: 0.72, vol: 0.2, f: 500, to: 4600, q: 2.2, at: 0.18, attack: 0.1 })
-      nz({ dur: 0.8, vol: 0.2, type: 'lowpass', f: 900, to: 160, at: 0.15 })
-      for (let i = 0, at = 0.2; i < 14; i++, at += 0.075 - i * 0.0036) nz({ dur: 0.018, vol: 0.16, f: 1500 + i * 180, q: 4, at })
-      nz({ dur: 0.05, vol: 0.34, type: 'highpass', f: 3400, at: 1.02 })
+      nz({ dur: 0.8, vol: 0.5, f: 500, to: 4600, q: 1.6, at: 0.16, attack: 0.1 })
+      nz({ dur: 0.8, vol: 0.4, type: 'lowpass', f: 900, to: 160, at: 0.15 })
+      for (let i = 0, at = 0.2; i < 14; i++, at += 0.075 - i * 0.0036) nz({ dur: 0.022, vol: 0.4, f: 1500 + i * 180, q: 3, at })
+      nz({ dur: 0.05, vol: 0.2, type: 'highpass', f: 3400, at: 1.02 })
       tone({ f: 620, to: 90, dur: 0.18, type: 'triangle', vol: 0.12, at: 1.02 })
     },
     // Down, and the water closes: a ring, a ring, a ring.
