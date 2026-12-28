@@ -9,7 +9,9 @@
  *   - Subtle dark kraft paper thickness edge (`#3a2a1d`) along the bottom-right rim
  *   - Strict per-canvas `WeakMap` / bounded caching (zero per-frame allocations or `getImageData`!)
  */
-import { hasSprite, makeCanvas, sprite, spriteT } from './sheet'
+import { longBlade } from './bladeAngles'
+import { hasSprite, makeCanvas, paintRows, sprite, spriteT } from './sheet'
+import { PAL } from './sprites'
 
 type Canvas = HTMLCanvasElement
 
@@ -348,12 +350,27 @@ export function sideHeroPic(name: string, flip: boolean, ladder: boolean, flash 
 }
 
 /**
+ * The blade at 45 degrees, cut anew as in `blow.ts`: its sprite there is thinner than the others. One for each sword and
+ * way round. (Without the knob's dark pixels: here there is no ink line to tie them to the grip.)
+ */
+const askew = new Map<string, HTMLCanvasElement>()
+function askewBlade(name: string, flip: boolean, flipV: boolean): HTMLCanvasElement {
+  const key = `${name}|${flip}|${flipV}`
+  let c = askew.get(key)
+  if (c) return c
+  const rows = longBlade(name, 1).map(row => (flip ? [...row].reverse().join('') : row).replaceAll('k', '.'))
+  c = paintRows(flipV ? rows.reverse() : rows, PAL)
+  askew.set(key, c)
+  return c
+}
+
+/**
  * Crisp 2× die-cut sword blade picture for side-view swings, charges and spin attacks,
  * built directly from the classic `sword_*` / `sword2_*` sprites in `sheet.ts`.
  */
 export function sideBladePic(name: string, flip: boolean, flipV: boolean): SidePic | null {
   if (!hasSprite(name)) return null
-  const c2 = scale2x(spriteT(name, flip, flipV))
+  const c2 = scale2x(name.endsWith('_d') ? askewBlade(name, flip, flipV) : spriteT(name, flip, flipV))
   return cutoutCard2x(c2, {
     border: 1,
     pad: BLADE_PAD,
