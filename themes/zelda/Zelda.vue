@@ -693,7 +693,7 @@ const aPad = createAPad()
 const aImg = ref<HTMLImageElement | null>(null)
 const aWears = computed(() => aPadOf(aShows.value, hasSword.value))
 const aIcon = computed(() => (aWears.value.icon ? iconUrl(aWears.value.icon) : ''))
-/** He has just been given the blade: it comes down on the pad when the deck is back after the words about it, once. */
+/** He has just been given the blade: it comes down on the pad once, while he holds it up and before the words about it. */
 const bladeNew = ref(false)
 /** Each frame, on touch only. */
 function stepAPad(nowMs: number) {
