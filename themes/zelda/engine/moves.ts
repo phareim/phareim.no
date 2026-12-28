@@ -288,6 +288,7 @@ export function startTempest(c: Ctx, inp: Input): boolean {
 }
 
 const bladeReach = (s: GameState) => (s.inv.arc ? ARC_REACH : SWORD_REACH)
+export const tempestReach = (s: GameState) => TEMPEST.reach + (s.inv.arc ? 0.2 : 0)
 const arcMul = (s: GameState) => (s.inv.arc ? 2 : 1)
 
 /** A step of the hero in the air. */
@@ -370,7 +371,7 @@ export function stepAir(c: Ctx, inp: Input, dt: number) {
       for (let j = 0; j <= 3; j++) {
         const q = p0 + ((p - p0) * j) / 3
         const at = base + Math.PI * 2 * TEMPEST.turns * q
-        const reach = TEMPEST.reach + (s.inv.arc ? 0.2 : 0)
+        const reach = tempestReach(s)
         const opt: HitOpts = { knock: 0.7, stagger: 0.3, stop: 30, chain: true }
         n += bladeHits(c, at, reach, dmg, 'spin', a.hit, opt)
         echoBlade(c, { of: a, lap: a.hit, kind: 'tempest', base, dur: d.time }, at, reach, dmg, opt)

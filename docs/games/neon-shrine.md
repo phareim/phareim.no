@@ -72,10 +72,13 @@ downloads no dungeon.
   behave (`addBrains`, `engine/foes/`) and are drawn (`addFoePics`, `render/foes/`),
   their folk (`addFolkPics`, `render/folk/`), a side map's scenery
   (`addSideScenes`, `render/scenes/`) and the inks of their looks (`addLooks`,
-  `render/looks/`). The ending's pictures (`render/finale.ts`, `finaleFigures.ts`,
-  `finaleHero.ts`) load in a separate lazy chunk via `renderer.ts` when entering
-  the Understory or starting the finale, register module-cached canvases with
-  `onForget` (`kept.ts`) for iOS canvas recovery, and paint earned keepsakes onto
+  `render/looks/`). The two endings' pictures are two more lazy chunks: the wood's
+  (`render/finale.ts`, its people in `finaleFigures.ts` and `finaleHero.ts`) and the coast's
+  (`render/finaleSun.ts`, `finaleCoast.ts`, their people in the two `*Folk.ts`; 18 KB gz), with what
+  both use in `finaleKit.ts`. `renderer.ts` asks for one where that
+  ending may come next (`finaleNear`: the Understory, and the Shrine once the king is down and the
+  Gate shut), or at the latest when it starts. Their canvases are registered with
+  `onForget` (`kept.ts`) for iOS canvas recovery. The wood's paints earned keepsakes onto
   the final crate (`ALL_DECKS`, `book.complete`, Folio's sewn pages).
 - *Pictures.* A dungeon's sprite rows (its bosses and props) come with the maps:
   `render/spritesDungeons.ts` is the one place they are spread, and the chunk's
@@ -130,6 +133,16 @@ downloads no dungeon.
   the same line; a reload inside one waits for both chunks. A side map that is
   up without it all the same is drawn from above by the classic view, in the
   classic HUD, never dark, and the painter is asked for again every 4 s.
+- *What a door looks like* (`render/door.ts`). A dark sheet with a hole torn in it closes on
+  the hero in nine hard steps, stands shut while the maps change places, and the same tear
+  opens round him on the other side; the time is the engine's (`WARP_TIME` each way). Each
+  door has its own tear (seeded by where it leads). The sheet is painted once a step (1 to
+  2 ms) with the hole where he stood when the step began; shut, it is a plain dark, however
+  long it waits. The lamps' bloom is cut by the same sheet (`cutGlow`, called in `present`), so
+  what glows, glows through the hole only. Side B: the hole is a line of light. Reduced motion:
+  the whole picture goes in four steps, dot by dot. A leap into a pit and a death are a fall
+  into the dark. `DoorFrame.reach` keeps the hole no wider than the stage is built (nobody
+  gives it yet).
 - *The light waits for the picture.* Past the swap the warp stays at full dark
   until the new map has been drawn once and what is round the hero stands
   (`View.built`, `ZoneBuildContext.addBusy`; at most `BUILD_S`, 2.5 s): a map's
@@ -175,7 +188,7 @@ classic 2D fallback drawer for the load window and non-WebGL tests, and side-vie
 stall), `tones.ts` (the
 world's named colours as hex), `hud.ts`, `labTiles.ts` (the labs' look and
 the new tiles), `wild.ts` (props, Luna, the hook's chain, moods), `blow.ts`
-(the blade, its smear, rings and stars, the flash), `door.ts` (what closes over
+(the blade, its trail, rings and stars, the bite and the flash), `door.ts` (what closes over
 the picture at a door and a death), `ghost.ts` (the people of then), `hudPaper.ts`
 (the HUD cut from the world's own card, a boss's strip, the row over a head). The 5×7
 font and the shared palette are `themes/base/pixel/font.ts` and
@@ -334,7 +347,7 @@ it until the king is down, and are scratched out then).
   say where they stand (`Item` in `wild.ts`: x, the sort row, `foot`, `ay`,
   `wall` for what hangs on a wall, `tile` for what belongs to its tile's
   picture, like goods on a counter); `ambient()`, `projectiles()`, `fx`, `flashFade()` (`blow.ts` and `door.ts`: the flash, then a death or a door;
-  it returns how much is covered), `present()`
+  it returns how much of the bloom is lost), `present()`
   (upscale, bloom, scanlines, vignette) and `hudLayer()` (in the dress `skinFor` in `hudPaper.ts` names) are the rest. The
   fallback is one way of putting them together, the paper `View` the other: it gets
   the parts as a `Kit` and draws `draw(state, ui, dt, k)`.
@@ -524,16 +537,29 @@ it until the king is down, and are scratched out then).
   - *Moving.* Up to speed in about 0.07 s from a stand (`HERO_ACCEL`);
     turning keeps the pace and stopping is at once, so nothing slides past
     a ledge. The walk steps at 8.5 a second.
-  - *What it looks like* (`render/blow.ts` and `renderer.ts`). The blade's smear is a crescent of
-    hard pixels over the arc just swept, on the circle the blade's sprite
-    goes round the hand (white at the head, then cyan, gold for the Arc
-    Blade, then a dithered tail); the finisher's is wider and stays 60 ms
-    as a thinning rim, the spin's goes round. The hero squashes into a windup and stretches
+  - *What it looks like* (`render/blow.ts` and `renderer.ts`). Blade, trail, rings and stars
+    are cut on one sheet of cells, his hand in the middle, and laid over the lit
+    picture with the hero's own px (`gridAt`: as wide and as squat as his card
+    stands there). So a circle on the sheet is a circle on the ground, and **the
+    reach that is drawn is the reach that hits**: the trail's cream rim and the
+    blade's point lie where `swingReach`, `spinReach` and `tempestReach`
+    (`engine/hero.ts`, `moves.ts`) say; change the reach there and the picture
+    follows. The blade is drawn over its trail in every frame, in one of sixteen
+    headings, with an ink line and a cream edge, longer for a longer blow
+    (`longBlade`), and a held charge grows until it is as long as the spin will
+    reach. What is north of his hand goes behind him (`body` says which drawing he
+    stands in). The trail is a crescent in three inks, white at the blade, its
+    tail let go row by row; the finisher's, the cleave's, the spin's and the
+    TEMPEST's stand 0.12 s more and thin out from the inside. On Side B it is
+    lines of light on dark. From the side (`side()`) the blade is the sprite on
+    his drawing, and only the trail is cut, in half px. The hero squashes into a windup and stretches
     into the blow, crouches into a roll and leaves three cyan shapes of
     itself behind it. Foes
     squash flat under a blow and spring back; a fallen foe bursts white and
     flat along the blow before its poof. A blow throws sparks along it with
-    a four-ray star and a ring (a heavy one a gold ring and a cut across);
+    a star of four points (whole, thin, gone) and then a hoop of paper that ends in pieces (a heavy one a gold hoop and a cut across);
+    a blow to the hero tears a bite out of the picture's edge on the side it
+    came from (`flash`; with reduced motion only the torn rim, still);
     blows, kills, rolls, clanks, booms, chests and levers flash light on the
     ground (`ambient`); the blade lights the ground where it is in the world
     (not where the view turns its picture), with two lights trailing the
@@ -636,9 +662,9 @@ it until the king is down, and are scratched out then).
   - *What it looks like* (`render/renderer.ts` and `blow.ts`, all views alike). In the air the
     roll's ball turns a quarter at a time (lossless turns, `putRot`) the way the hero
     flies, tucked going up and crouched coming down; the FLIP CUT raises the blade
-    overhead before the chop, whose pose and whole-arc smear hold a moment after it
+    overhead before the chop, whose pose and whole-arc trail hold a moment after it
     lands (`chopAt`); the COMET is the finisher's lunge with a white streak of
-    afterimages; the TEMPEST turns the swing round twice with the spin's smear. The
+    afterimages; the TEMPEST turns the swing round twice with the spin's trail. The
     HOP is the run's own frames (low, both feet off the ground, low again) facing the
     foe, lifted off its shadow, a short cyan trail and a small puff where it lands; the HOP CUT springs
     in with the blade drawn back, a white streak of afterimages and one long cut along
@@ -1368,8 +1394,10 @@ as `zeldaClearedAt`) is not undone by an older copy. Winning keeps the run
 (since 2026-09-24): the save is written with the prism taken, the win is
 counted and the best time sent; after the ending the hero plays on where
 the prism was, and only the NEW GAME machine clears the save. While the Prism
-is still held up the ending has not come, so a save made then (`toSave`) has
-it on its pedestal, to be taken again. Best
+is still held up, or the ending's pictures are not over, nothing is won yet, so a
+save made then (`toSave`) has it on its pedestal, to be taken again. (A save from
+before the pictures, with the Prism but without the flag `won`, gets the flag as it is
+read, and is not shown them.) Best
 times meet at the lower (`zeldaBest` locally, `best_seconds` on the slot,
 which also counts clears). The Hangar shows QUEST n/12 from the slot. A player is
 still one browser, so the save does not follow a person to another device unless
@@ -1505,7 +1533,7 @@ studio.phareim.no (repo `phareim/studio-web`) and published without a deploy.
 
 **Exits.** An `exit` marker (`ExitDef` in `types.ts`) is a way out of the
 game: walk onto a door exit, or press A at a solid one and read its lines,
-and the door fade runs; at full dark the engine emits `{ type: 'exit', id,
+and the door closes; when it is shut the engine emits `{ type: 'exit', id,
 to }` and stays in mode `exit`. All exits are in the town (cabinets, board,
 HANGAR door, kiosk, DJ booths, terminals); the shell saves and navigates.
 

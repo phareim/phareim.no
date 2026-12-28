@@ -68,6 +68,7 @@ const REWORDED = {
   '3b6de29': 'there is less to fetch before the town is there, and the music comes after the picture',
   '5c7ba28': 'the Keeper gets to the point, so the first ten minutes are half the reading, and on a phone the big button is called THE BIG BUTTON',
   'e63f4c4': 'the security room in the lab is a test floor again once its power is on, and there is an old tape of how the test went',
+  '7bd153e': null,
   '86dfcc3': "there is supper on the table in the Keeper's hut, somebody's bunks in the dorms, and Bo has a face of his own",
 }
 /** The list's line for a commit (not yet in the pixel face); null: it has none. */

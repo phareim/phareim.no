@@ -508,7 +508,7 @@ const SFX_NAMES = ['sword', 'spin', 'charge', 'hit', 'kill', 'clank', 'hurt', 's
   'crystal', 'push', 'bombPlace', 'boom', 'disc', 'discHit', 'fall', 'pellet', 'laser',
   'reflect', 'warp', 'stairs', 'text', 'aside', 'menu', 'select', 'error', 'bossRoar', 'bossHit',
   'bossDie', 'kingFalls', 'crownFalls', 'knightFalls', 'llamaFalls', 'mistralFalls', 'deepseekFalls', 'geminiFalls', 'lowHp', 'gate', 'hook', 'hookHit', 'pull', 'psi', 'glyph', 'lever', 'land', 'beam', 'gust', 'bark',
-  'wind', 'wound', 'tapeOut', 'deck', 'crumple', 'fold', 'tapeRun', 'scrubOn', 'scrubBack', 'scrubGap', 'typing', 'mask', 'static', 'record', 'blades', 'shelves']
+  'wind', 'wound', 'tapeOut', 'deck', 'crumple', 'fold', 'tapeRun', 'scrubOn', 'scrubBack', 'scrubGap', 'typing', 'mask', 'static', 'record', 'blades', 'shelves', 'surf']
 
 const entryFile = join(out, '_audio-entry.js')
 const bundle = join(out, '_audio-bundle.js')

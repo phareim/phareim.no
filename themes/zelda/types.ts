@@ -212,6 +212,8 @@ export const START_HP = 6 // half-hearts
 export const MAX_HP = 30
 export const SAVE_KEY = 'zeldaSave'
 export const BEST_KEY = 'zeldaBest'
+/** That the sun has been seen to set in this browser (`GameState.again`). A best time does not say so: there were some before there were pictures. */
+export const SUNSET_KEY = 'zeldaSunset'
 /** When this browser last cleared its save (new game, win), in ms — see progress.ts reconcile. */
 export const CLEARED_KEY = 'zeldaClearedAt'
 export const SAVE_VERSION = 2
@@ -505,17 +507,20 @@ export interface CastDef { look: NpcLook; dx: number; dy: number; dir?: Dir }
 export interface TapeDef { flag?: string; view?: ViewSide; at: number[]; invert?: boolean }
 
 /**
- * One picture of the ending: `picture` names it for the painter (`render/finale.ts`), `lines` are said under it, and it
- * stands `hold` s at least when it has none (default 2). A step whose `when` does not hold as the ending begins is
- * left out.
+ * One picture of the ending: `picture` names it for the painter (`render/finale.ts`), `lines` are said under it `wait` s
+ * after it comes (default 0.9), and it stands `rest` s more when they are over (default 0). One without any stands `hold`
+ * s (default 2), and `least` s of them before A may pass it (default 0.9). A step whose `when` does not hold as the
+ * ending begins is left out.
  */
-export interface FinaleStep { picture: string; lines?: string[]; hold?: number; when?: Cond }
+export interface FinaleStep { picture: string; lines?: string[]; wait?: number; rest?: number; hold?: number; least?: number; when?: Cond }
 /**
  * An ending that is played over the world (`engine/finale.ts`). It starts by itself `wait` s (default 1.2) after `when`
  * has come to hold with the hero in the camera room `cell` ('cx,cy'), and its last step sets `set`. Until that flag is
- * there it starts again whenever the hero comes back to the room, so a tab closed in the middle loses nothing.
+ * there it starts again whenever the hero comes back to the room, so a tab closed in the middle loses nothing. One that
+ * sets 'won' is the end of the quest: its last picture stands on under the panel. `track`: its music from the second
+ * picture on (the wood's own when it does not say; the first is silent).
  */
-export interface FinaleDef { cell: string; when: Cond; set: string; wait?: number; steps: FinaleStep[] }
+export interface FinaleDef { cell: string; when: Cond; set: string; wait?: number; track?: TrackId; steps: FinaleStep[] }
 
 export interface TalkAsk {
   options: [string, string]
@@ -1413,8 +1418,13 @@ export interface GameState {
   dialog: Dialog | null
   get: null | { item: ItemId; t: number; text: string[] }
   dying: null | { t: number }
-  /** The ending under way (mode 'finale'): the steps that hold, the one shown, seconds into it. Its words are `dialog`. */
-  finale?: null | { set: string; steps: FinaleStep[]; at: number; t: number }
+  /**
+   * The ending under way (mode 'finale'): the steps that hold, the one shown, seconds into it, and how far into it its
+   * words were over. The words are `dialog`. In mode 'won' it stands at its last picture.
+   */
+  finale?: null | { set: string; steps: FinaleStep[]; at: number; t: number; said?: number }
+  /** This player has seen the sun set before (the shell says): nothing in that ending holds them. Never saved. */
+  again?: boolean
   /**
    * The wounds a hurt boss keeps while the hero steps out of its map and back (`enterMap`): hit points by enemy id. A death clears it (`respawn`); never saved.
    */
