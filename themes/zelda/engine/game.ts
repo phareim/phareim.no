@@ -17,7 +17,7 @@ import { resetEnemy } from './spawn'
 import { DAY_LENGTH, settleFoes, stepFoes } from './day'
 import { placeLuna, refreshNpcs, stepLuna } from './luna'
 import { layFloor } from './tapes'
-import { finaleDue, stepFinale } from './finale'
+import { finaleDue, startFinale, stepFinale, win } from './finale'
 import { stepReel } from './ghosts'
 import { brainOf } from './foeBrain'
 import { stepHook } from './hook'
@@ -579,13 +579,8 @@ function dialog(c: Ctx, dt: number, inp: Input) {
     const item = s.get.item
     s.get = null
     s.hero.act = 'idle'
-    if (item === 'prism') {
-      s.mode = 'won'
-      setFlag(s, 'won')
-      // The sun can set at last: the day starts at the dusk it was stuck in.
-      if (s.daytime === null) s.daytime = 0
-      c.ev.push({ type: 'won', elapsed: s.elapsed })
-    }
+    // The sun can set at last, and is seen to.
+    if (item === 'prism' && !startFinale(c)) win(c)
   }
 }
 
@@ -627,6 +622,7 @@ function dying(c: Ctx, dt: number) {
 export function resumeAfterWin(s: GameState) {
   if (s.mode !== 'won') return
   s.mode = 'play'
+  s.finale = null
   s.hero.act = 'idle'
   s.hero.actT = 0
 }
@@ -659,9 +655,9 @@ const WOOD_SAVE_MAPS = new Set(['paperwood', 'bindery', 'spine', 'understory'])
 
 export function toSave(s: GameState): SaveData | null {
   if (s.demo) return null
-  // (The Sun Prism still held up: the ending has not come. The save has it on its pedestal, to be taken again; else a
-  // tab closed here would keep the Prism and lose the ending.)
-  const held = s.get?.item === 'prism'
+  // (The Sun Prism still held up, or the sun still on its way down: the ending has not come. The save has it on its
+  // pedestal, to be taken again; else a tab closed here would keep the Prism and lose the ending.)
+  const held = s.get?.item === 'prism' || (s.mode === 'finale' && s.finale?.set === 'won')
   return {
     v: SAVE_VERSION,
     map: s.entry.map,
@@ -770,6 +766,8 @@ export function parseSave(raw: unknown): SaveData | null {
   )
   const extraFlags: string[] = []
   if (taught) extraFlags.push('item:artHop')
+  // (Whoever has the Prism has won, also from before there was a flag for it: the ending never comes a second time.)
+  if (clean.prism && !flags.includes('won')) extraFlags.push('won')
   if (backfillCassette) extraFlags.push('item:cassette')
   const kills = cleanKills(r.kills)
   const flagSet = new Set([...flags, ...extraFlags])

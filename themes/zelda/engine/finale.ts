@@ -2,8 +2,9 @@
  * The ending that is played, not won: `MapDef.finale` is a list of pictures with the lines under them, and mode
  * 'finale' shows them one after the other over the world, which stands still. A types a line out, then turns to the
  * next; it never skips a picture before it has stood a moment. The last step closes into play with the ending's flag
- * (`FinaleDef.set`). The pictures are the painter's (`render/finale.ts`), the words are the map's. A tab closed on the
- * way through starts it again: nothing is set until it is over.
+ * (`FinaleDef.set`), or, when that is 'won', into the end of the quest. The pictures are the painter's
+ * (`render/finale.ts`), the words are the map's. A tab closed on the way through starts it again: nothing is set until it
+ * is over. Whoever has seen it before (`GameState.again`) is held by nothing, and B passes a whole picture.
  */
 import type { FinaleStep, Input } from '../types'
 import { TALK_REST } from '../types'
@@ -55,22 +56,42 @@ export function startFinale(c: Ctx): boolean {
   return true
 }
 
+/** The quest is won: the Prism is back, and the day starts at the dusk it was stuck in. */
+export function win(c: Ctx) {
+  const s = c.s
+  s.mode = 'won'
+  setFlag(s, 'won')
+  if (s.daytime === null) s.daytime = 0
+  c.ev.push({ type: 'won', elapsed: s.elapsed })
+}
+
 /** One step of it; `type` runs the open lines (`game.ts` `dialog`), true when the last of them has closed. */
 export function stepFinale(c: Ctx, dt: number, inp: Input, type: (c: Ctx, dt: number, inp: Input) => boolean) {
   const s = c.s
   const f = s.finale!
   f.t += dt
   const step: FinaleStep = f.steps[f.at]!
-  if (s.dialog) { if (!type(c, dt, inp)) return }
-  else if (step.lines?.length) {
-    if (f.t >= FINALE_IN) s.dialog = { lines: step.lines, line: 0, chars: 0, who: null, after: null, held: true }
-    return
-  } else if (!(f.t >= (step.hold ?? FINALE_HOLD) || (f.t >= FINALE_IN && inp.aPress))) return
+  if (!(s.again && inp.bPress && f.t >= FINALE_IN)) {
+    if (s.dialog) {
+      if (!type(c, dt, inp)) return
+      s.dialog = null
+      f.said = f.t
+    } else if (step.lines?.length && f.said === undefined) {
+      if (f.t >= (s.again ? FINALE_IN : step.wait ?? FINALE_IN)) s.dialog = { lines: step.lines, line: 0, chars: 0, who: null, after: null, held: true }
+      return
+    }
+    // It stands: a picture without words its while, one with them as long as they are to ring.
+    const t = f.t - (f.said ?? 0)
+    const least = step.lines?.length || s.again ? FINALE_IN : step.least ?? FINALE_IN
+    if (t < (step.lines?.length ? step.rest ?? 0 : step.hold ?? FINALE_HOLD) && !(t >= least && inp.aPress)) return
+  }
   // On to the next picture, or out.
   s.dialog = null
+  const next = f.steps[f.at + 1]
+  if (!next && f.set === 'won') { win(c); return }
   f.at++
   f.t = 0
-  const next = f.steps[f.at]
+  f.said = undefined
   c.ev.push({ type: 'finale', picture: next?.picture ?? null })
   if (next) return
   s.finale = null

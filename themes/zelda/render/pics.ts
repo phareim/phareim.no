@@ -134,6 +134,9 @@ export function getSideFolkPic(name: string, flip: boolean, flash = false, tint?
   return sideFolkPicImpl ? sideFolkPicImpl(name, flip, flash, tint) : null
 }
 
+/** How a set goes out, and the sun: the picture falls to a white line, the line runs in to a dot, the dot goes. Seconds of the line, and of the dot. */
+export const OUT = { line: 0.2, dot: 0.4 } as const
+
 /** One frame of the ending: the named picture (`FinaleStep.picture`), and how long it has stood. */
 export interface FinaleFrame {
   picture: string

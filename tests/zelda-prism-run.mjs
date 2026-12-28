@@ -122,18 +122,31 @@ export function prismRun(s, { Z, OX, inp, step, settle, walkTo, face, pressA, ki
     s.hero.invuln = 1
     step(s, inp({ move: { x: dx / d, y: dy / d } }))
   }
-  // A tab closed while the Prism is held up loses nothing: the save has it on its pedestal again.
+  // A tab closed while the Prism is held up, or while the sun goes down, loses nothing: the save has it on its pedestal again.
+  const kept = () => {
+    const held = Z.createGame(Z.WORLD, { save: Z.parseSave(JSON.parse(JSON.stringify(Z.toSave(s)))) })
+    assert.ok(!held.inv.prism && !held.flags['item:prism'] && !held.flags['took:shrine.prism'] && !held.flags.won)
+    assert.ok(held.flags.boss && held.flags.gateShut, 'the pedestal still offers it')
+  }
   assert.equal(s.get?.item, 'prism')
-  const held = Z.createGame(Z.WORLD, { save: Z.parseSave(JSON.parse(JSON.stringify(Z.toSave(s)))) })
-  assert.ok(!held.inv.prism && !held.flags['item:prism'] && !held.flags['took:shrine.prism'] && !held.flags.won)
-  assert.ok(held.flags.boss && held.flags.gateShut, 'the pedestal still offers it')
-  settle(s)
+  kept()
+  const on = until => { for (let k = 0; k < 4000 && !until(); k++) step(s, inp({ aPress: k % 15 === 0, a: k % 15 === 0 })) }
+  on(() => s.mode !== 'get' && s.mode !== 'dialog')
+  // The sun goes down: nobody hurries it the first time, and the last picture stands on under the panel.
+  assert.equal(s.mode, 'finale')
+  assert.ok(!s.map.pickups.some(p => p.item === 'prism'))
+  on(() => s.finale.at > 0 || s.finale.t > 5)
+  assert.equal(s.finale.at, 0, 'A does not pass the first picture before the sun is down')
+  kept()
+  on(() => s.mode !== 'finale')
   assert.equal(s.mode, 'won')
+  assert.equal(s.finale.at, s.finale.steps.length - 1)
   // The sun can set at last: the day starts at the dusk the world was stuck in.
   assert.equal(s.daytime, 0)
   // The run goes on after the ending, with the prism, and survives a save.
   Z.resumeAfterWin(s)
   assert.equal(s.mode, 'play')
+  assert.ok(!s.finale)
   for (let k = 0; k < 30; k++) step(s, inp({ move: { x: 0, y: 1 } }))
   assert.equal(s.mode, 'play')
   const back = Z.createGame(Z.WORLD, { save: Z.parseSave(JSON.parse(JSON.stringify(Z.toSave(s)))) })
@@ -142,5 +155,9 @@ export function prismRun(s, { Z, OX, inp, step, settle, walkTo, face, pressA, ki
   assert.equal(back.daytime, Math.round(s.daytime * 10) / 10, 'and the hour survives the save')
   assert.equal(back.inv.prism, true)
   assert.ok(back.flags.won)
+  // Whoever has won is not made to win again, not even with a save from before there was a flag for it.
+  const old = JSON.parse(JSON.stringify(Z.toSave(s)))
+  old.flags = old.flags.filter(f => f !== 'won')
+  assert.ok(Z.createGame(Z.WORLD, { save: Z.parseSave(old) }).flags.won)
   return s
 }

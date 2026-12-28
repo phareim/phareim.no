@@ -59,8 +59,10 @@ import type { SideKit } from './side'
 import { loadSideStage, sideMissing, sideStage, wantSideStage, type SideStage } from './sideStage'
 import { isEngineId, resolveParams, type EngineId, type ParamValues } from '../viewParams'
 
-/** Lazy-load the ending's painter (`render/finale.ts`, ~13.9 KB gz) once on entering `understory` or starting `s.finale`, keeping it off `/` and out of `dungeonChunk`. */
+/** Lazy-load the endings' painter (`render/finale.ts`) once where one may come next, or at the latest when it starts, keeping it off `/` and out of `dungeonChunk`. */
 let finaleLoading = false
+/** An ending can be the next thing that happens: down in the understory, or with the King gone and the Gate shut. */
+const finaleNear = (s: GameState) => s.map.id === 'understory' || (s.map.id === 'shrine' && !!s.flags.boss && !!s.flags.gateShut && !s.flags.won)
 function ensureFinalePainter(): void {
   if (finalePainter() || finaleLoading || import.meta.server) return
   finaleLoading = true
@@ -2741,7 +2743,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   function draw(s: GameState, ui: FrameUI, dt: number) {
     frameState = s
-    if (s.map.id === 'understory' || s.finale) ensureFinalePainter()
+    if (s.finale || finaleNear(s)) ensureFinalePainter()
     heal(s)
     // A view whose camera turns says so again each frame (`setFacing`); every other picture is the classic way round.
     facing = 0

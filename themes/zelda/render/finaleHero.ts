@@ -13,8 +13,8 @@ export const BACK = { w: 104, h: 128 }
 const COOL = '#2ff3ff'
 let own: { of: Canvas; back: Canvas } | null = null
 
-interface Clothes { hair: string; coat: string; band: string; bow: string; long: string }
-function clothes(of: Canvas): Clothes {
+export interface Clothes { hair: string; coat: string; band: string; bow: string; long: string }
+export function clothes(of: Canvas): Clothes {
   const g = of.getContext('2d')!
   const at = (x: number, y: number) => { const [r, v, b] = g.getImageData(x, y, 1, 1).data; return '#' + [r!, v!, b!].map(n => n.toString(16).padStart(2, '0')).join('') }
   return { hair: at(8, 3), coat: at(7, 9), band: at(7, 5), bow: at(5, 1), long: at(7, 10) }
