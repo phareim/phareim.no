@@ -127,7 +127,7 @@ function comeIn(c: Ctx) {
   }
   for (const mk of c.info.marks) {
     const e = mk.ent
-    if (e.t !== 'npc' || e.ghost || e.join || !e.hide || s.map.npcs.some(n => n.id === e.id) || condMet(s, c.w, e.hide, -1)) continue
+    if (e.t !== 'npc' || e.ghost || e.join || e.later || !e.hide || s.map.npcs.some(n => n.id === e.id) || condMet(s, c.w, e.hide, -1)) continue
     if (Math.hypot(mk.x + 0.5 - s.hero.x, mk.y + 0.5 - s.hero.y) < 1) { s.map.laid = -1; continue }
     s.map.npcs.push(npcAt(mk))
   }

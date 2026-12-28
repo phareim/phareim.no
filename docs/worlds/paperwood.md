@@ -91,6 +91,11 @@ twenty-four. *You got old.* *You got late.*
 - With the Prism not yet home, Alma's last word is that the King still has the sun, and that one is the hero's.
 - **After**: Alma lives at the cottage. Every dusk, two swords ring there for eleven seconds, and stop. (Practice.)
 - The Keeper, Dusty, the owl, the troll, Luna, Bo, Tuva and the ghost each have a line that answers it.
+- **DEAR BO, NO.** The paper boats in the wood are still a letter on Side B. Once it is read, Bo asks on the beach whether there was nothing for
+  him, and the answer is the one choice in the game (`LETTER` in `world/overworld.ts`): THE LETTER, or NOTHING, which the pointer starts on and
+  which he asks again after, every other time, for as long as he is not told. Given, it is gone from the wood, he does not play, and the next time
+  the hero comes by a boat floats at his feet (`bo.boat`; `later` on an npc: never put out under his eyes). Nothing is paid, nobody thanks or
+  blames him, and who wrote it is open on purpose.
 - The blade in the Keeper's chest is Alma's spare. The last cut, from both sides, is made with a matched pair.
 - The Static King went for the sun because dusk is the only hour Overdub can change. He says so himself, once.
 - Say *the night the sun stuck*, never *three nights ago*: by the time it is said it may be weeks.
@@ -134,7 +139,7 @@ brown tape with a pale leader at each gate, and on Side B the light along it. It
 | Area | What it is | What happens there |
 |---|---|---|
 | THE LEADER (SE) | Where Whisper Woods' road comes in. White, unprinted paper trees with only their pencil outlines; colour arrives as you walk in | Deck: the start of the tape. Teaches turning to Side B. No foes |
-| THE HEADS (S, middle) | Three standing irons, ERASE, RECORD, PLAY, over the tape road; two capstans. The three witches of the piece. In the hole at their feet something looks at you, now and then | The way down: THE SPINE, behind slack tape (the pencil) |
+| THE HEADS (S, middle) | Three standing irons, ERASE, RECORD, PLAY, over the tape road, which is the day once there is one (`docs/games/neon-shrine.md`, "Day and night"); two capstans. The three witches of the piece. In the hole at their feet something looks at you, now and then | The way down: THE SPINE, behind slack tape (the pencil) |
 | THE BINDERY (left reel) | A round glade with six teeth. The binder's house, a drying line of pages, a paper soldier nobody told that the war is over | FOLIO, chronicler of the Deed of Alma, who was not there; the interior `bindery`; the pages quest |
 | THE LABEL (N) | A ruled meadow with DO NOT on it in letters the size of houses, and then something rubbed out | THE PENCIL, where it was dropped at the end of the last line, its rubber worn to nothing, by view blocks. When all is done the meadow says DO NOT ERASE |
 | THE WINDOW (centre) | A pond so clear it is a pane. On Side B the lights of the Understory burn under it, and a van stands on its nose in it | A deck. The pond is never walked on; it is looked through |

@@ -59,6 +59,34 @@ describe('the clock', () => {
   })
 })
 
+describe('the road that is the day', () => {
+  it('takes the hour with him and brings it back, moves nothing before the prism or beside it, and PLAY has heard a whole one', () => {
+    /** Walk along a row of the wood, tile centre to tile centre, foes away; how far the clock came beyond its own running. */
+    const walk = (s, y, from, to) => {
+      s.map.enemies = []
+      Object.assign(s.hero, { x: from, y: y + 0.5 })
+      const was = s.daytime
+      let n = 0
+      for (; Math.abs(s.hero.x - to) > 0.1 && n < 900; n++) Z.stepGame(Z.WORLD, s, 1 / 60, { ...NO(), move: { x: Math.sign(to - s.hero.x), y: 0 } })
+      assert.ok(n < 900, `${from} to ${to} on row ${y}`)
+      return was === null ? s.daytime : s.daytime - was - n / 60
+    }
+    const wood = prism => { const s = won('paperwood', 'heads', prism); for (const a of Z.WORLD.maps.paperwood.areas) if (a.intro) s.flags[a.intro.flag] = true; return s }
+    const s = wood(true)
+    Z.setDaytime(Z.WORLD, s, 100)
+    const out = walk(s, 53, 21.5, 46.5)
+    assert.ok(Math.abs(out - 300) < 3, `25 tiles east: ${out}`)
+    const home = walk(s, 53, s.hero.x, 21.5)
+    assert.ok(Math.abs(out + home) < 3, `and back: ${out + home}`)
+    assert.ok(!s.flags['pw.road'])
+    assert.ok(Math.abs(walk(s, 54, 21.5, 28.5)) < 0.01, 'beside it')
+    assert.ok(Math.abs(walk(s, 53, 80.5, 86.5)) < 0.01, 'past its end')
+    walk(s, 53, 21.5, 35.5)
+    assert.ok(s.flags['pw.road'], 'sixty tiles, one way or the other')
+    assert.equal(walk(wood(false), 53, 21.5, 30.5), null)
+  })
+})
+
 describe('the woods by the hour', () => {
   it('hold the placed foes at dusk and dawn, twice as many at midnight and none at noon; dungeons are left be, and the fallen return', () => {
     assert.equal(Z.foeLevel(Z.HOURS.dusk), 1)

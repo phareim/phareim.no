@@ -525,6 +525,8 @@ export interface FinaleDef { cell: string; when: Cond; set: string; wait?: numbe
 export interface TalkAsk {
   options: [string, string]
   replies: [string[], string[]]
+  /** The answer the pointer starts on, where it is not the first: the one that can be taken back, if the other cannot. (Whoever taps through a talk picks what it stands on.) */
+  from?: 1
   /** Flag set by each answer, once its reply has been heard. */
   set?: [string | null, string | null]
   /** What the first answer costs, paid when its reply has been heard; with too few in the bag it answers `short`, and nothing is taken or set. */
@@ -561,6 +563,8 @@ export type EntDef =
     t: 'npc'; id: string; look: NpcLook; dir?: Dir; talk: TalkBranch[]; wander?: boolean
     /** Not there while this holds (checked on load, after every talk and, where it asks which side the tape is on, on every turn). */
     hide?: Cond
+    /** Once `hide` lets go of it, it is there the next time its map is entered: never put out under the hero's eyes. */
+    later?: true
     /** Joins the hero as a follower once `hide` holds after a talk (Luna). */
     join?: boolean
     /** Somebody who was here then (`engine/ghosts.ts`): seen on Side B only, never in the way, never talks (`talk: []`). */
@@ -612,7 +616,8 @@ export type EntDef =
   | ExitDef
 
 export type NpcLook = 'psiblock' | 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 'petter' | 'luna' | 'mossa' | 'dusty' | 'toby' | 'max' | 'owl' | 'troll' | 'hippie' | 'smoker' | 'guitar' | 'bo' | 'sleeper' | 'twirler' | 'bonfire' | 'guard' | 'barmaid' | 'tree'
-  | 'boatlet' | 'rack' // a paper boat on the sea, and a washing line of rockets: drawn, and nobody has put them out yet
+  | 'boatlet' // a paper boat on the sea
+  | 'rack' // a washing line of rockets: drawn, and nobody has put it out yet
   // The Paperwood: the three heads, the bridge, the folk of folded paper, Folio and his cat
   | 'headErase' | 'headRecord' | 'headPlay' | 'bridge' | 'papersoldier' | 'paperboat' | 'folio' | 'stamp'
   // Forty years ago: Alma, Mossa at nineteen, Bo at thirty, Lord Overdub; and Bert, sitting, after
@@ -816,6 +821,8 @@ export interface MapDef {
   tapes?: TapeDef[]
   /** Pasts wound by walking. */
   walks?: WalkReel[]
+  /** A road that is the day (`walkDay`, `engine/day.ts`): along it the clock goes with the hero's feet. `set`: a whole day of it has been walked. */
+  dayRoad?: Rect & { set: string }
   /** The ending that is played here. */
   finale?: FinaleDef
 }
@@ -1094,6 +1101,8 @@ export interface MapState {
   taut?: boolean[]
   /** Subset of `MapDef.tapes` conditioned on `view` (Side-B "Then-Bridges"). */
   viewTapes?: readonly TapeDef[]
+  /** Seconds of the day walked on `MapDef.dayRoad` this visit, either way. */
+  roamed?: number
   /** Seconds the map's ending has been due (`FinaleDef.wait`). */
   due?: number
   /** Until this moment (`elapsed`) no trap gate comes down: somebody is coming in by one. */

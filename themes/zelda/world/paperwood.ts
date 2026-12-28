@@ -11,10 +11,10 @@
  * Label, where the pencil lies → with it the three slack tapes: into the Take-up Reel from the north or the east, and
  * down under RECORD.
  */
-import type { Dir, MapDef, Mark, NpcLook, TalkBranch } from '../types'
+import type { Cond, Dir, MapDef, Mark, NpcLook, TalkBranch } from '../types'
 import { gateHome } from './gates'
 
-const npc = (id: string, look: NpcLook, talk: TalkBranch[], extra: { wander?: boolean; dir?: Dir } = {}, tile: Mark['tile'] = '.'): Mark =>
+const npc = (id: string, look: NpcLook, talk: TalkBranch[], extra: { wander?: boolean; dir?: Dir; hide?: Cond } = {}, tile: Mark['tile'] = '.'): Mark =>
   ({ tile, ent: { t: 'npc', id, look, talk, ...extra } })
 const at = (...tiles: Array<[number, number]>) => tiles.map(([x, y]) => y * 96 + x)
 
@@ -91,6 +91,8 @@ export const PAPERWOOD: MapDef = {
     'TTT.,.......TTTTTZZZTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTZZZTTT.......;.T.,,T',
     'TTTt<tTTTTTTTTTTTZZZTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTZZZTTTTTTTTTTTTTTt>t',
   ],
+  // The tape road before THE HEADS, from its one end to the other: 58 tiles of 12 s, and a day has 60.
+  dayRoad: { x: 20, y: 52, w: 58, h: 2, set: 'pw.road' },
   areas: [
     {
       name: 'THE LABEL', x: 0, y: 0, w: 96, h: 21, entry: 'label',
@@ -267,6 +269,7 @@ export const PAPERWOOD: MapDef = {
       { lines: ['RECORD: BROWN TAPE, OVER A BROKEN TAB. IT WAS GOOD TAPE, TOO.'] },
     ], {}, ','),
     z: npc('play', 'headPlay', [
+      { when: { flags: ['pw.road'], not: ['said.play.road'] }, set: 'said.play.road', lines: ['PLAY: THAT WAS YOU, WALKING. I ONLY LISTEN.'] },
       { when: { flag: 'pw.done' }, lines: ['PLAY: I KEPT A COPY OF THE FIGHT. NOT OF HIM. ONLY OF HER.'] },
       { when: { view: 'iso', notFlag: 'pw.done' }, lines: ['PLAY: ON THIS SIDE THE REEL IS STILL FULL. ELEVEN SECONDS HAVE NOT EVEN STARTED YET.'] },
       {
@@ -308,10 +311,11 @@ export const PAPERWOOD: MapDef = {
       { when: { view: 'iso', notFlag: 'pw.done' }, lines: ['SOLDIER: HALT! THERE ARE A HUNDRED OF US ON THIS SIDE. DO NOT COUNT TOO CLOSELY.'] },
       { lines: ['SOLDIER: HALT! WHO GOES THERE, AND WHO IS WINNING?', 'SOLDIER: I AM TO HOLD THIS TREE UNTIL RELIEVED. THAT WAS A WEDNESDAY.'] },
     ]),
+    // (Read, it is a thing Bo can be told of: `overworld.ts`. Once he has it, it lies here no more.)
     l: npc('paperboat', 'paperboat', [
-      { when: { view: 'iso' }, lines: ['(ON THIS SIDE IT IS STILL A LETTER. "DEAR BO," IT SAYS, "NO.")'] },
+      { when: { view: 'iso' }, set: 'said.boat.read', lines: ['(ON THIS SIDE IT IS STILL A LETTER. "DEAR BO," IT SAYS, "NO.")'] },
       { lines: ['(A PAPER BOAT, A LONG WAY FROM ANY WATER. SOMEBODY FOLDED IT IN A TEMPER.)'] },
-    ], {}, ','),
+    ], { hide: { flag: 'bo.letter' } }, ','),
 
     // ---- Foes ----
     f: { tile: ':', ent: { t: 'enemy', kind: 'silverfish' } },

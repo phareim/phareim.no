@@ -2863,7 +2863,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
         instMatrix.compose(instPos, instQuat, instScale)
         shadowInstanced.setMatrixAt(shadowCount++, instMatrix)
 
-        if (ek > 0.25 && airLift < 0.14 && resolvedBoxW >= 8) {
+        if (ek > 0.25 && airLift < 0.14 && resolvedBoxW >= 8 && !it.afloat) {
           ensureFootTabCapacity(footTabCount + 1)
           const tabW = Math.max(0.46, Math.min(3.2, (resolvedBoxW / T) * 0.78))
           const tabD = Math.max(0.24, Math.min(0.56, tabW * 0.3))

@@ -60,6 +60,11 @@ const slate = (p: Plate) => {
   p.poly([0, 14, 0, 5, 2, 2, 5, 0, 7, 0, 10, 2, 12, 5, 12, 14], (x, y) => (dither(x, y, x / 24) ? '#4e446b' : STONE), { lit: LIT, shade: LOW })
   p.dot(3, 5, LOW, 6); p.dot(4, 8, LOW, 4); p.dot(1, 13, '#3a8a78', 3); p.dot(0, 12, '#3a8a78', 2)
 }
+/** The ghost's own, once somebody has had a sleeve over it: no moss, and one word. */
+const rubbed = (p: Plate) => {
+  p.poly([0, 14, 0, 5, 2, 2, 5, 0, 7, 0, 10, 2, 12, 5, 12, 14], (x, y) => (Math.hypot((x - 6) / 6, (y - 7) / 4) < 1 ? '#7a6fa0' : dither(x, y, x / 24) ? '#4e446b' : STONE), { lit: LIT, shade: LOW })
+  ;['##.##.#.#', '#.##.##.#'].forEach((r, y) => [...r].forEach((c, x) => { if (c === '#') p.dot(2 + x, 6 + y, BONE) }))
+}
 const leaning = (p: Plate) => {
   p.poly([3, 14, 0, 4, 2, 1, 7, 0, 10, 3, 13, 14], (x, y) => (dither(x, y, y / 20) ? '#4e446b' : STONE), { lit: LIT, shade: LOW })
   p.line(7, 1, 5, 5, INK); p.line(5, 5, 7, 7, INK); p.dot(5, 10, LOW, 5)
@@ -84,15 +89,31 @@ const collar = (p: Plate) => {
   p.disc(6, 11.4, 1.6, 1.6, '#e0a83c', { lit: GOLD })
   p.dot(0, 13, BONE, 5); p.dot(0, 12, BONE); p.dot(4, 12, BONE)
 }
-/** Who has which, from the back row to the front, west to east. */
-const KINDS = '012301230102340'
+/**
+ * Who has which, from the back row to the front, west to east. (The rain has had the name off five of them, `worn` in
+ * `world/overworld.ts`: they have each a face a name can have stood on, the ghost's own has moss, and but for the dog's no
+ * kind is theirs alone.)
+ */
+const KINDS = '130021310132041'
+/** Which of them is the ghost's (`grave.found`). */
+const HIS = 3
 
 /** Puts them up; what comes back is called once a step, and says which of the letters burn. */
 export function graves<C, F extends { mesh?: { visible: boolean } }>(ctx: ZoneBuildContext, kit: Kit<C, F>): (u: ZoneUpdateState) => void {
   const { cut, stand, float } = kit
   const stones = [slate, leaning, cassette, pencils, collar].map(d => cut(13, 14, d))
   let n = 0
-  ctx.def.rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === 'G') stand(stones[Number(KINDS[n++] ?? 0)]!, x + 0.5, ctx.groundY(x + 0.5, y + 0.5), y + 0.85) })
+  /** His, with the moss on and off. */
+  let his: F[] = []
+  ctx.def.rows.forEach((r, row) => {
+    for (let x = 0; x < r.length; x++) {
+      if ((ctx.def.marks[r[x]!]?.tile ?? r[x]) !== 'G') continue
+      const at = [x + 0.5, ctx.groundY(x + 0.5, row + 0.5), row + 0.85] as const
+      const c = stones[Number(KINDS[n] ?? 0)]!
+      if (n++ === HIS) his = [c, cut(13, 14, rubbed)].map(d => float(d, ...at))
+      else stand(c, ...at)
+    }
+  })
 
   const y = ctx.groundY(98, 4.5)
   for (const s of [0, 1]) stand(cut(24, 43, pillar(s)), 96.5 + s * 3, y, 4.05)
@@ -103,6 +124,7 @@ export function graves<C, F extends { mesh?: { visible: boolean } }>(ctx: ZoneBu
     const t = u.reduced ? 0 : u.stopTime
     const lit = u.sideMix > 0.45 || u.s.flags['item:prism'] ? 2 : t % 4.7 > 4.4 ? 1 : 0
     signs.forEach((o, i) => { o.mesh!.visible = i === lit })
+    his.forEach((o, i) => { o.mesh!.visible = i === (u.s.flags['grave.found'] ? 1 : 0) })
     dark.forEach((o, i) => { o.mesh!.visible = i === Math.floor(t * 4) % 2 })
   }
 }
