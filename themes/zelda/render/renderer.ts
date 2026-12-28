@@ -2144,10 +2144,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       // the next paint of play, or of the start-over question), and nothing of what would stand frozen behind it, since
       // it has no window of its own (a label, a banner, a line).
       const pageUp = ui.paused && !ui.confirmReset
+      let hudEnd = 0
       if (hud && !pageUp) {
         g.save()
         g.translate(left, top)
-        drawHud(g, s, sp.vw - left - right, time, ui.touch, skin, world, ui.reducedMotion)
+        hudEnd = left + drawHud(g, s, sp.vw - left - right, time, ui.touch, skin, world, ui.reducedMotion)
         g.restore()
       }
       // A combo's name where it lands (`moves.ts` credit).
@@ -2174,7 +2175,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         g.translate(0, top)
         // (Never over the head of one as big as a house who stands across the room: the talk is about that one. The box lies low then.)
         const looms = s.map.enemies.some(e => !e.dead && e.cell === s.zoneIndex && !unseen(e, s) && (foePic(e.kind)?.tall ?? 0) > 40 && e.y < s.hero.y - 1)
-        drawDialog(g, s, sp.vw, sp.vh - top - bottom, s.finale || looms ? 0 : heroRow - top, ui.keys, time, skin)
+        drawDialog(g, s, sp.vw, sp.vh - top - bottom, s.finale || looms ? 0 : heroRow - top, ui.keys, time, skin, hudEnd ? [hudEnd, sp.vw - right] : null)
         g.restore()
       }
       if (pageUp) {

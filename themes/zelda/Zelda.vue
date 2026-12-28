@@ -127,7 +127,7 @@
       v-for="tab in menuTabButtons"
       :key="tab.id"
       type="button"
-      class="zelda-page-cell"
+      class="zelda-page-cell zelda-page-tab"
       :style="tab.style"
       data-game-keys
       :aria-label="tab.label"
@@ -2944,6 +2944,8 @@ onBeforeUnmount(() => {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
+/* A tab's box is a finger high and reaches down over the page's first rows: what stands there lies on top. */
+.zelda-page-tab { z-index: 3; }
 .zelda-page-cell:disabled { cursor: default; }
 .zelda-page-cell:focus { outline: none; }
 /* What changes dress beside the canvas goes out before the flip and comes back after it (`--zelda-chrome-a`, `stepCorner`). */

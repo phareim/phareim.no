@@ -25,7 +25,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { WORLD } from './world/index'; export { createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal } from './engine/explore'; export { MAX_HP } from './types'; export { VIEWS } from './views'; export { screenScales } from './render/renderer'; export { renderCorner, cornerShape, cornerLayout, cornerTargets, refusalTag, CASSETTE_TAGS, NUDGE_TAG, STAND_CLEAR, VIEW_NOT_LOADED } from './render/corner'; export { drawHud, drawDialog, drawMoves, dialogWidth, hudScale, hudFont, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { mapPageFor, mapPageLayout, landGeometry, atlasBox, pageBottom, targetOnScreen } from './render/mapPage'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
+      contents: `export { WORLD } from './world/index'; export { createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal } from './engine/explore'; export { MAX_HP } from './types'; export { VIEWS } from './views'; export { screenScales } from './render/renderer'; export { renderCorner, cornerShape, cornerLayout, cornerTargets, refusalTag, CASSETTE_TAGS, NUDGE_TAG, STAND_CLEAR, VIEW_NOT_LOADED } from './render/corner'; export { drawHud, drawDialog, drawMoves, dialogPad, dialogWidth, hudScale, hudFont, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { mapPageFor, mapPageLayout, landGeometry, atlasBox, pageBottom, targetOnScreen } from './render/mapPage'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
       resolveDir: root, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/paper/view'],
@@ -156,10 +156,10 @@ function hudBoxes(s, g) {
     const rects = []
     const ctx = recorder(rects)
     ctx.translate(g.safe.left, g.safe.top)
-    Z.drawHud(ctx, s, g.vw - g.safe.left - g.safe.right, 0, !!g.keys.touch, g.skin, Z.WORLD)
+    const end = g.safe.left + Z.drawHud(ctx, s, g.vw - g.safe.left - g.safe.right, 0, !!g.keys.touch, g.skin, Z.WORLD)
     // (The tray behind them first, in two pieces.)
     const n = Math.ceil(s.hero.maxHp / 2)
-    return { hearts: rects.slice(2, 2 + n).map(g.css), counters: [...rects.slice(0, 2), ...rects.slice(2 + n)].map(g.css) }
+    return { end, hearts: rects.slice(2, 2 + n).map(g.css), counters: [...rects.slice(0, 2), ...rects.slice(2 + n)].map(g.css) }
   })
 }
 
@@ -179,14 +179,14 @@ function cornerPainted(pic, lay) {
 }
 
 /** The dialog box (and its name plate) and the lines of text, as `drawDialog` draws them, in the HUD's logical px. */
-function dialogBoxes(s, g, heroRow) {
+function dialogBoxes(s, g, heroRow, hudEnd) {
   const panels = []
   const texts = []
   const cleared = []
   const F = Z.hudFont(g.skin)
   const font = { width: t => F.width(t), wrap: (t, w) => F.wrap(t, w), draw: (_, text, x, y) => { if (text) texts.push({ x, y, w: F.width(text), h: 7 }) } }
   const skin = { ...g.skin, font, panel: (_, x, y, w, h) => panels.push({ x, y: y + g.safe.top, w, h }), more: undefined, pointer: undefined }
-  Z.drawDialog(recorder(null, cleared), s, g.vw, g.vh - g.safe.top - g.safe.bottom, heroRow - g.safe.top, g.keys, 0, skin)
+  Z.drawDialog(recorder(null, cleared), s, g.vw, g.vh - g.safe.top - g.safe.bottom, heroRow - g.safe.top, g.keys, 0, skin, [hudEnd, g.vw - g.safe.right])
   const down = b => ({ ...b, y: b.y + g.safe.top })
   return { panels, texts: texts.map(down), cleared: cleared.map(down) }
 }
@@ -290,10 +290,10 @@ describe('the layout matrix', () => {
         for (const scr of SCREENS) {
           const g = screenOf(scr, Z.WORLD.maps[id], skin)
           const hud = hudBoxes(s, g)
-          for (const { line, who } of biggest(g, Z.dialogWidth(g.vw) - 16)) {
+          for (const { line, who } of biggest(g, Z.dialogWidth(g.vw) - 2 * Z.dialogPad(g.vw))) {
             for (const [side, heroRow] of [['bottom', g.vh * 0.35], ['top', g.vh * 0.8]]) {
               s.dialog = { lines: [line], line: 0, chars: 999, who, ask: { options: ['YES', 'NO'] } }
-              const { panels, texts, cleared } = dialogBoxes(s, g, heroRow)
+              const { panels, texts, cleared } = dialogBoxes(s, g, heroRow, hud.end)
               const where = `${id}, ${look}, ${scr.name} ${scr.w}×${scr.h}, the box at the ${side}: "${line}"`
               assert.ok(panels.length >= 1 && texts.length >= 3, `${where}: nothing drawn`)
               for (const p of panels) assert.ok(within(p, g.safe.left, g.safe.top, g.vw - g.safe.right, g.vh - g.safe.bottom), `${where}: ${show(p)} on ${g.vw}×${g.vh}`)

@@ -231,8 +231,8 @@ function heartEdge(g: G, x: number, y: number, color: string, from = 0) {
   for (const [dx, dy, w] of HEART_EDGE) if (dx >= from) g.fillRect(x + dx, y + dy, w, 1)
 }
 
-/** `still`: reduced motion, where the last heart keeps its light edge and neither bobs nor blinks. */
-export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boolean, skin: HudSkin = NEON_SKIN, world?: World, still = false) {
+/** `still`: reduced motion, where the last heart keeps its light edge and neither bobs nor blinks. Returns where it ends at the right. */
+export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boolean, skin: HudSkin = NEON_SKIN, world?: World, still = false): number {
   const h = s.hero
   const inv = s.inv
   const F = hudFont(skin)
@@ -310,6 +310,7 @@ export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boo
       g.fillRect(bx + 3, 21, Math.round(16 * rest), 2)
     }
   }
+  return box ? bx + 22 : trayW + 2
 }
 
 export function drawBanner(g: G, text: string, t: number, vw: number, vh: number, skin: HudSkin = NEON_SKIN) {
@@ -372,19 +373,22 @@ function tallestRows(lines: readonly string[], who: string | null | undefined, p
   return rows
 }
 
-/** How wide a talk's box is: on a phone nearly the screen, so its letters can be large and its rows still hold a sentence. */
-export const dialogWidth = (vw: number) => Math.min(vw - 6, 280)
+/** How wide a talk's box is and what its words keep off its sides: on an upright phone nearly the screen and a little less, so that three rows of large letters still hold a page. */
+export const dialogWidth = (vw: number) => Math.min(vw - 4, 280)
+export const dialogPad = (vw: number) => (vw < 220 ? 6 : 8)
 
 /**
  * Dialog box: typed text, wrapped, bottom or top depending on the hero.
+ * `free`: the columns the HUD leaves at the top, from and to, when it is up.
  */
-export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScreenY: number, keys: HudKeys, time: number, skin: HudSkin = NEON_SKIN) {
+export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScreenY: number, keys: HudKeys, time: number, skin: HudSkin = NEON_SKIN, free: readonly [number, number] | null = null) {
   const d = s.dialog
   if (!d) return
   const F = hudFont(skin)
   const line = subst(d.lines[d.line] ?? '', keys)
   const w = dialogWidth(vw)
-  const inner = w - 16
+  const pad = dialogPad(vw)
+  const inner = w - 2 * pad
   // A skin with name plates lifts "KEEPER: " off the front of a known speaker's line; the letters still take their time to type.
   const named = skin.plate ? speakerOf(line, d.who, d.lines[0]) : null
   const body = named ? named.body : line
@@ -393,10 +397,12 @@ export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScree
   const asks = asksChoice(d)
   const textH = wrapped.length * (GLYPH_H + 4)
   const h = textH + 14 + (asks ? GLYPH_H + 8 : 0)
-  const x = Math.round((vw - w) / 2)
+  let x = Math.round((vw - w) / 2)
   const top = heroScreenY > vh * 0.58
   let y = top ? 8 : vh - h - 8
-  if (top && skin.underHud && s.inv.sword) {
+  // On a wide screen beside the hearts, at the top of it: lower it would lie on whoever stands across the room.
+  if (top && free && Math.max(x, free[0] + 3) + w <= free[1] - 2) x = Math.max(x, free[0] + 3)
+  else if (top && skin.underHud && s.inv.sword) {
     // Under the hearts, the counters and the item box, if the tallest box this talk will show (its plate and a question's row with it) still ends well over the hero's head: the box then stays where it is from line to line.
     const under = 4 + Math.ceil(Math.ceil(s.hero.maxHp / 2) / 10) * 9 + 2 + 9 + 6
     const reach = tallestRows(d.lines, d.who, !!skin.plate, F, inner, keys) * (GLYPH_H + 4) + 14 + (d.ask || d.after?.exit ? GLYPH_H + 8 : 0) + (skin.plate ? 10 : 0)
@@ -422,7 +428,7 @@ export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScree
     const text = wrapped[i]!
     const shown = text.slice(0, Math.max(0, left))
     left -= text.length + 1
-    F.draw(g, shown, x + 8, y + 8 + i * (GLYPH_H + 4), skin.text, skin.shadow)
+    F.draw(g, shown, x + pad, y + 8 + i * (GLYPH_H + 4), skin.text, skin.shadow)
   }
   if (asks) {
     if (!done) return

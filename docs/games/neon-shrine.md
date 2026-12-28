@@ -33,8 +33,8 @@ for the player to find out; the jokes stay. A page is one or more whole
 sentences, never a clause cut by the box; whoever talks opens with their name
 ("KEEPER: …", the name plate); a place has one name everywhere, the one on its
 banner. A page is at most three rows at 180 px (touch key names), which
-`tests/zelda-world.test.mjs` checks; the box of an upright phone holds 158 to 193
-(`dialogWidth`), so the longest take a row or two more there, and the box grows with them. A sign
+`tests/zelda-world.test.mjs` checks; the box of an upright phone holds 164 to 199
+(`dialogWidth`, `dialogPad`), so on the narrowest the longest take a row more, and the box grows with them. A sign
 may carry another text (`alt: { when, lines }`, or a list of them: the first
 whose condition holds), read instead of its lines, and a flag (`set`) that is
 set once it has been read and the hero is two tiles away from it. How the
@@ -655,8 +655,9 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   14 CSS px high, as on a phone on its side, whatever ratio the canvas draws at. The
   narrowest page is then 180 logical px (360 wide).
 - **Hearts**: a lost heart is an edge, the last one or half has a light edge that goes slowly on
-  and off (steady with reduced motion). A talk at the top stands under the HUD; where the
-  hero leaves no room there, the HUD steps away while the box has its place.
+  and off (steady with reduced motion). A talk at the top stands beside the HUD on a
+  wide screen and under it on a narrow one; where the hero leaves no room there, the HUD
+  steps away while the box has its place.
 - **For who listens**: the canvas is an `img` with a name, and a polite live region says
   each line of talk whole as it opens, its answers and the one chosen, the name on a
   banner and the start-over question (`tellWords`, `say`), in small letters. The deck's
@@ -980,7 +981,7 @@ squares. Two of it:
   first draws the world no larger than its names need.) The land and the title never go; the land
   gives up at most a quarter of its size before a part does, and more only to
   keep the world. On a wide screen the world is held at the size that names it
-  wherever giving up the list, and up to a third of the land, makes room. The
+  wherever giving up the list, and up to a third of the largest land there is room for, makes room. The
   shell hands the renderer the top of the deck's buttons (`FrameUI.deckTop`,
   measured while paused). `mapPageLayout`, `landPicture` and `worldPicture` are
   pure (`tests/zelda-map-page.test.mjs` reads the page; where its parts go on each
