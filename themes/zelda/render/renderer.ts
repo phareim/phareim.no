@@ -21,7 +21,7 @@ import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, deck
 import { itemSpriteName } from './itemIcon'
 import { dayLook, nightOf, type DayLook } from './daylight'
 import { drawText, textWidth } from '../../base/pixel/font'
-import { CALLOUT_TIME, drawBanner, drawCallout, drawDialog, drawHud, drawMoves, drawPause, drawSlow, drawViewStrip, HIRES_WINDOW_SKIN, hudFont, hudGrid, hudScale, menuTabs, menuTabsY, NEON_SKIN, screenGrid, type Callout, type HudSkin, type MenuPage } from './hud'
+import { CALLOUT_TIME, drawBanner, drawCallout, drawDialog, drawHud, drawMoves, drawPause, drawSlow, drawViewStrip, hudFont, hudGrid, hudScale, menuTabs, menuTabsY, NEON_SKIN, screenGrid, type Callout, type HudSkin, type MenuPage } from './hud'
 import { drawMapPage, pageBottom, targetOnScreen } from './mapPage'
 import { drawItemsPage } from './itemsPage'
 import { drawBookPage, type BookFilter, type BookView } from './bookPage'
@@ -52,9 +52,8 @@ import { bladeHeading } from './bladeAngles'
 import { queueWildlife } from './wildlife'
 import { queueLife } from './life'
 import { treeNow } from './tree'
-import { drawStairPush, leaveSide, paintSide, sideScale, sideWindow, type SideKit } from './side'
-import { ensureSideActors, scale2x, sideBladePic, sideFolkPic, sideHeroPic } from './sideActors'
-import { paintContactShadow2x } from './sideArt'
+import type { SideKit } from './side'
+import { loadSideStage, sideMissing, sideStage, wantSideStage, type SideStage } from './sideStage'
 import { isEngineId, resolveParams, type EngineId, type ParamValues } from '../viewParams'
 
 /** Lazy-load the ending's painter (`render/finale.ts`, ~13.9 KB gz) once on entering `understory` or starting `s.finale`, keeping it off `/` and out of `dungeonChunk`. */
@@ -214,7 +213,7 @@ export interface Renderer {
   /** Add another engine for drawing the frame (`viewParams.ts` lists them). The classic one is built in. */
   addView(id: string, make: ViewFactory): void
   hasView(id: string): boolean
-  /** `View.scenery` and `View.built` of the engine on screen; one that has neither is always ready. */
+  /** `View.scenery` and `View.built` of the engine on screen; one that has neither is always ready. A side map waits for its painter besides (`sideStage.ts`). */
   scenery(map: string): Promise<void> | null
   built(s: GameState): boolean
   /**
@@ -448,8 +447,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let ssg: G | null = null
   let sideLight: HTMLCanvasElement | null = null
   let slg: G | null = null
-  /** True while drawing onto the 2× hi-res side-view buffer (`put`, `blit`, `drawEnemy` emit 2× 16-bit art). */
-  let sideHiRes = false
+  /** The side view's painter while its 2× hi-res buffer is drawn on (`put`, `blit`, `drawEnemy` emit 2× 16-bit art); null else. */
+  let sideHiRes: SideStage | null = null
   function ensureSideBuffers() {
     const sw = vw * 2
     const sh = vh * 2
@@ -550,7 +549,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** The scale for a map: the screen's, or larger for an interior that would leave the tall view half empty. */
   function scaleFor(mapId: string): number {
     const def = mapDef(world, mapId)
-    if (def?.kind === 'side') return sideScale(W, H, def)
+    if (def?.kind === 'side') return sideStage()?.sideScale(W, H, def) ?? baseScale
     if (!def || def.kind !== 'interior' || H <= W) return baseScale
     const rows = def.rows.length
     if (rows * T * baseScale >= H * 0.8) return baseScale
@@ -833,7 +832,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
    */
   function put(g: G, name: string, x: number, y: number, flip = false, flash = false, sx = 1, sy = 1, color?: string) {
     if (sideHiRes && !color) {
-      const fp = sideFolkPic(name, flip, flash)
+      const fp = sideHiRes.sideFolkPic(name, flip, flash)
       if (fp) {
         const img = fp.c
         const w = (img.width / 2) * sx
@@ -844,7 +843,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         return
       }
       const raw = flash ? struckSprite(name, flip) : sprite(name, flip)
-      const c2 = scale2x(raw)
+      const c2 = sideHiRes.scale2x(raw)
       const w = (c2.width / 2) * sx
       const h = (c2.height / 2) * sy
       g.drawImage(c2, x - w / 2, y - h, w, h)
@@ -859,7 +858,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   /** Draws the 2× 16-bit hero sprite in side view (3/4 face left/right, back on ladders, fallback to EPX 2×). */
   function putSideHero(g: G, name: string, x: number, y: number, flip: boolean, ladder: boolean, flash = false, sx = 1, sy = 1) {
-    const hp = sideHeroPic(name, flip, ladder, flash)
+    const hp = sideHiRes?.sideHeroPic(name, flip, ladder, flash)
     if (hp) {
       const w = (hp.c.width / 2) * sx
       const h = (hp.c.height / 2) * sy
@@ -1129,14 +1128,14 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   function blit(g: G, name: string, fh: boolean, fv: boolean, x: number, y: number) {
     if (sideHiRes) {
-      const bp = sideBladePic(name, fh, fv)
+      const bp = sideHiRes.sideBladePic(name, fh, fv)
       if (bp) {
         const w = bp.c.width / 2
         const h = bp.c.height / 2
         g.drawImage(bp.c, x - w / 2, y - h / 2, w, h)
         return
       }
-      const c2 = scale2x(spriteT(name, fh, fv))
+      const c2 = sideHiRes.scale2x(spriteT(name, fh, fv))
       g.drawImage(c2, x - c2.width / 4, y - c2.height / 4, c2.width / 2, c2.height / 2)
       return
     }
@@ -1387,7 +1386,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (sideHiRes && flat && !flying && e.kind !== 'eye' && e.kind !== 'blade') {
       g.save()
       g.scale(0.5, 0.5)
-      paintContactShadow2x(g, x * 2, (feet - 1) * 2, Math.max(8, Math.round(e.r * T * 1.9)), 3, 0.42)
+      sideHiRes.paintContactShadow2x(g, x * 2, (feet - 1) * 2, Math.max(8, Math.round(e.r * T * 1.9)), 3, 0.42)
       g.restore()
     }
     if (flying && !flat) feet -= 6 + Math.round(Math.sin(time * 6 + e.home.x) * 1.5)
@@ -1490,7 +1489,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const { name, flip } = fin ? { name: 'deepseek_fin', flip: e.dir === 'left' } : enemySprite(e)
       const foot = e.y + e.r + 1 / T
       const at = place(e.x, foot, view.lift?.(e.x, foot - 0.01) ?? 0)
-      const sideFp = def.kind === 'side' ? sideFolkPic(name, flip) : null
+      const sideFp = sideHiRes?.sideFolkPic(name, flip)
       const topH = sideFp ? Math.round(sideFp.ay / 2) : Math.round(figureTop(name))
       // (A picture of its own has its own height: its rows are only its likeness in the book. A boss's bar never leaves
       // the view nor goes in under the hearts: its gold is the sign that it is open.)
@@ -1585,8 +1584,12 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     frameN++
     frameHitStop = !!ui.hitStop
     frameReduced = ui.reducedMotion
-    if (layoutMap !== s.map.id) {
-      layoutMap = s.map.id
+    // (A side map that is up without its painter is laid out anew when it comes.)
+    const bare = sideMissing(world, s.map.id)
+    if (bare) wantSideStage()
+    const lay = bare ? `${s.map.id} bare` : s.map.id
+    if (layoutMap !== lay) {
+      layoutMap = lay
       const want = scaleFor(s.map.id)
       if (want !== scale) setScale(want)
     }
@@ -2211,7 +2214,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   function classicWorld(s: GameState, ui: FrameUI, ground?: string, target: G = sg): Picture {
     const info = mapInfo(world, s.map.id)
     const kind = info.def.kind
-    const side = kind === 'side'
+    const side = kind === 'side' ? sideStage() : null
     if (!side && (layer?.mapId !== s.map.id || layer.version !== s.map.version)) {
       if (layer?.mapId !== s.map.id) layer = createTileLayer(world, s.map, 'all', true)
       else updateTileLayer(layer, world, s.map)
@@ -2232,7 +2235,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     cy -= Math.round(kn.y * T)
     const lights: Light[] = []
     const g = target
-    if (side) { sidePicture(g, s, ui, cx, cy, lights); return { cx, cy, lights } }
+    if (side) { sidePicture(side, g, s, ui, cx, cy, lights); return { cx, cy, lights } }
     g.fillStyle = ground ?? (kind === 'overworld' ? '#0e2a3c' : '#07040f')
     g.fillRect(0, 0, vw, vh)
     g.drawImage(layer!.canvas, -cx, -cy)
@@ -2250,8 +2253,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   }
 
   /** A side map's picture (`side.ts`), with 2× 16-bit hero, foes, blade and lights. */
-  function sidePicture(g: G, s: GameState, ui: FrameUI, cx: number, cy: number, lights: Light[]) {
-    ensureSideActors()
+  function sidePicture(side: SideStage, g: G, s: GameState, ui: FrameUI, cx: number, cy: number, lights: Light[]) {
     camX = cx
     camY = cy
     arc = s.inv.arc
@@ -2269,7 +2271,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         else if (e.deathT !== undefined && e.deathT < DEATH_POP && !e.away) drawDeathPop(g, s, e, cx, cy + 1)
       },
     }
-    paintSide(kit, s)
+    side.paintSide(kit, s)
     const posts: SceneItem[] = []
     queueTape(g, s, cx, cy, posts, lights)
     for (const p of posts) p.draw()
@@ -2330,7 +2332,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** Cover the world outside the current dungeon room. */
   function classicRooms(g: G, s: GameState, pic: Picture, color: string) {
     if (!roomed(mapInfo(world, s.map.id).def.kind) || s.scroll) return
-    const z = sideWindow(s, vh) ?? s.zone
+    const z = sideStage()?.sideWindow(s, vh) ?? s.zone
     g.fillStyle = color
     const zx = z.x * T - pic.cx
     const zw = z.w * T
@@ -2345,7 +2347,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const { cx, cy, lights } = pic
     const clipRoom = roomed(mapInfo(world, s.map.id).def.kind) && !s.scroll
     if (clipRoom) {
-      const z = sideWindow(s, vh) ?? s.zone
+      const z = sideStage()?.sideWindow(s, vh) ?? s.zone
       const zx = z.x * T - cx
       const zw = z.w * T
       const zy = z.y * T - cy
@@ -2370,12 +2372,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   /** `still`: a second picture of a frame another view draws (the hand-off), in which nothing moves on. */
   function drawClassic(s: GameState, ui: FrameUI, dt: number, still = false) {
-    const side = mapInfo(world, s.map.id).def.kind === 'side'
+    // (Without its painter, which every door waits for, a side map is drawn from above like any other: plain, but never dark.)
+    const side = mapInfo(world, s.map.id).def.kind === 'side' ? sideStage() : null
     if (side) {
       ensureSideBuffers()
       const g = ssg!
       const lg2 = slg!
-      sideHiRes = true
+      sideHiRes = side
       const pic = classicWorld(s, ui, undefined, g)
       classicLight(s, ui, pic, lg2)
       g.setTransform(1, 0, 0, 1, 0, 0)
@@ -2386,9 +2389,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       classicGlows(g, s, ui, dt, pic, still)
       classicRooms(g, s, pic, '#05030c')
       const fade = flashFade(g, s, ui, dt)
-      sideHiRes = false
+      sideHiRes = null
       present(fade, bg => classicBloom(bg, s, ui, pic), { ...finishOf('paper'), scanlines: 0 }, sideScene!)
-      hudLayer(s, ui, dt, pic.cx, pic.cy, s.hero.y * T - pic.cy, HIRES_WINDOW_SKIN)
+      hudLayer(s, ui, dt, pic.cx, pic.cy, s.hero.y * T - pic.cy, side.HIRES_WINDOW_SKIN)
       return
     }
     const g = sg
@@ -2470,7 +2473,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   function drawFx(g: G, s: GameState, dt: number, place: Place, paused: boolean, squash = 1, foes: FoeView = {}) {
     const h = s.hero
     // A hero held on a stair by a blow is told to push (`side.ts`).
-    if (s.map.shoved) drawStairPush(g, s, world, place, time, frameReduced)
+    if (s.map.shoved) sideStage()?.drawStairPush(g, s, world, place, time, frameReduced)
     // Dust at the hero's heels: off a roll, behind the finisher's lunge, where a run turns round.
     for (const what of heroFx) {
       const a = h.swing?.a ?? Math.atan2(h.vy, h.vx)
@@ -2947,7 +2950,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     // (A map that is left gives the memory of its pictures back at once: they are large, and a phone counts them.)
     if (s.map.id !== leftMap) {
       leftMap = s.map.id
-      leaveSide()
+      sideStage()?.leaveSide()
       if (layer) { layer.canvas.width = layer.canvas.height = 0; layer = null }
     }
     const v = turn.shown ? views.get(turn.shown) : undefined
@@ -2964,7 +2967,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   function renew() {
     forgetKept()
     lookedAt = 0
-    leaveSide()
+    sideStage()?.leaveSide()
     for (const c of glowCache.values()) c.width = c.height = 0
     glowCache.clear()
     for (const c of [layer?.canvas, lit, vig, handC, hudFine, plate, sideScene, sideLight]) if (c) c.width = c.height = 0
@@ -3093,8 +3096,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   return {
     resize, draw, onEvents, viewTiles, setHeroColors, setHeroLook,
     addView(id, make) { makers.set(id, make); views.set(id, make(kit)) },
-    scenery: map => views.get(turn.shown)?.scenery?.(map) ?? null,
-    built: s => views.get(turn.shown)?.built?.(s) ?? true,
+    // (A side map is bare without its painter, whichever view is up.)
+    scenery: map => sideMissing(world, map) ? loadSideStage() : views.get(turn.shown)?.scenery?.(map) ?? null,
+    built: s => !sideMissing(world, s.map.id) && (views.get(turn.shown)?.built?.(s) ?? true),
     hasView: id => id === 'classic' || views.has(id),
     setView, arrive, viewState,
     dawn() { dawnAt = 0 },
@@ -3103,7 +3107,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     dispose() {
       for (const v of views.values()) try { v.dispose?.() } catch { /* nothing to be done */ }
       views.clear()
-      leaveSide()
+      sideStage()?.leaveSide()
       for (const c of glowCache.values()) c.width = c.height = 0
       glowCache.clear()
       for (const c of [layer?.canvas, scene, light, hud, bloom, hudFine, plate, sideScene, sideLight, lit, vig, handC]) if (c) c.width = c.height = 0

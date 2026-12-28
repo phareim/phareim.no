@@ -75,9 +75,16 @@ export const NEAR_DOOR = 22
  * coast has such a door, the gate north out of Whisper Woods, and whoever stays in town downloads nothing.)
  */
 export function doorAhead(world: World, map: string, at: { x: number; y: number }): boolean {
-  return !!world.lazy?.pending && !!mapDef(world, map)
-    && mapInfo(world, map).warps.some(w => !mapDef(world, w.to) && Math.abs(w.x + 0.5 - at.x) < NEAR_DOOR && Math.abs(w.y + 0.5 - at.y) < NEAR_DOOR)
+  return !!world.lazy?.pending && nearDoor(world, map, at, to => !mapDef(world, to))
 }
+
+/** True when a door near the hero leads to a side view: the moment to fetch its painter (`render/sideStage.ts`), whoever has it already. */
+export function sideAhead(world: World, map: string, at: { x: number; y: number }): boolean {
+  return nearDoor(world, map, at, to => mapDef(world, to)?.kind === 'side')
+}
+
+const nearDoor = (world: World, map: string, at: { x: number; y: number }, leads: (to: string) => boolean): boolean => !!mapDef(world, map)
+  && mapInfo(world, map).warps.some(w => leads(w.to) && Math.abs(w.x + 0.5 - at.x) < NEAR_DOOR && Math.abs(w.y + 0.5 - at.y) < NEAR_DOOR)
 
 /** What `holdStep` remembers of the door it is holding. */
 export interface Hold {
