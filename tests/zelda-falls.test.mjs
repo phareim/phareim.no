@@ -37,6 +37,7 @@ describe('an old boss falls', () => {
       const { s, go, foes, once } = g
       const tiles = [...s.map.tiles]
       const had = lying(s)
+      g.ev.length = 0
       s.map.projectiles.push({ id: 999, kind: 'spark', x: s.hero.x, y: s.hero.y - 1, vx: 0, vy: 6, r: 0.26, t: 0, life: 9, friendly: false })
       for (const e of foes) Z.killEnemy(g.c(), e)
       assert.equal(s.flags[once], true, `${kind}: the flag is set by the blow`)
@@ -50,6 +51,7 @@ describe('an old boss falls', () => {
         assert.deepEqual([lying(s), s.map.tiles], [had, tiles], `${kind} at ${n}: something else has the stage`)
         assert.equal(Z.hurtHero(g.c(), 2, s.hero.x, s.hero.y - 1), false)
       }
+      assert.deepEqual(g.ev.filter(e => e.type === 'bossLies').map(e => e.kind), [kind], `${kind}: it is said once that it is down`)
       assert.ok(Math.abs(n / 60 - Z.FALL[kind]) < 0.04, `${kind} fell for ${n / 60} s`)
       go(2)
       assert.ok(s.mode === 'dialog' || lying(s).length > had.length || s.map.tiles.some((t, i) => t !== tiles[i]), `${kind}: nothing came of it`)
