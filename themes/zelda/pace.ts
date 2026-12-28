@@ -32,6 +32,10 @@ export interface PaceFacts {
   fxActive: boolean
   /** True while resting on `/` terrace with `front.k === 1`. */
   onFront?: boolean
+  /** Optional per-frame override equivalent to calling `wake()`. */
+  awake?: boolean
+  /** Optional per-frame override equivalent to calling `glides()`. */
+  gliding?: boolean
 }
 
 export interface PaceState {
@@ -75,6 +79,42 @@ export const MAX_DT = 0.1
 const GAP_WINDOW = 30
 /** Refresh-rate threshold below which the device is already in 30 Hz low-power mode. */
 const LOW_POWER_HZ = 45
+
+/** Shared latch timestamps (ms on `performance.now()` clock) for `wake()` and `glides()`. */
+let wakeUntilMs = 0
+let glideUntilMs = 0
+
+function clockNow(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now()
+}
+
+/**
+ * Hold full pace (60 Hz cap) for `seconds` — called by anything with motion of its own
+ * (boss fall, door opening, G10 storm flash, cassette wipe, rockets, fading takes).
+ * Extends (never shortens) any active wake window.
+ */
+export function wake(seconds: number, nowMs?: number): void {
+  if (!Number.isFinite(seconds) || seconds <= 0) return
+  const until = (nowMs ?? clockNow()) + seconds * 1000
+  if (until > wakeUntilMs) wakeUntilMs = until
+}
+
+/**
+ * Hold pace at on-twos (~30 FPS) and never drop to 12 FPS resting while something glides
+ * smoothly across the picture (critters in `render/life/`, walking ghosts).
+ * Defaults to a 0.25 s latch so per-frame callers can call `glides()` with no arguments.
+ */
+export function glides(seconds = 0.25, nowMs?: number): void {
+  if (!Number.isFinite(seconds) || seconds <= 0) return
+  const until = (nowMs ?? clockNow()) + seconds * 1000
+  if (until > glideUntilMs) glideUntilMs = until
+}
+
+/** Reset shared `wake()` / `glides()` latches (used by `pacer.reset()` and tests). */
+export function clearPaceLatches(): void {
+  wakeUntilMs = 0
+  glideUntilMs = 0
+}
 
 export function createPaceState(): PaceState {
   return {
@@ -158,14 +198,15 @@ function recordGap(state: PaceState, now: number): number {
 export function everyNth(now: number, facts: PaceFacts, state: PaceState): number {
   recordGap(state, now)
   const base = baseStride(state.hz)
-  if (!isCalm(facts)) {
+  if (now < wakeUntilMs || facts.awake || !isCalm(facts)) {
     state.calmSince = null
     state.mode = 'full'
     return base
   }
   if (state.calmSince === null) state.calmSince = now
   const idleMs = Math.max(0, now - state.calmSince)
-  if (idleMs >= IDLE_REST_MS) {
+  const gliding = now < glideUntilMs || !!facts.gliding
+  if (idleMs >= IDLE_REST_MS && !gliding) {
     state.mode = 'rest'
     return Math.max(base, Math.round(state.hz / 12))
   }
@@ -219,6 +260,7 @@ export function createPacer() {
       state.accumDt = 0
       state.hz = 60
       state.mode = 'full'
+      clearPaceLatches()
     },
   }
 }

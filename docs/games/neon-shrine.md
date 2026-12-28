@@ -59,9 +59,12 @@ downloads no dungeon.
 - *What else comes with them.* `dungeonChunk.ts` also adds how their foes
   behave (`addBrains`, `engine/foes/`) and are drawn (`addFoePics`, `render/foes/`),
   their folk (`addFolkPics`, `render/folk/`), a side map's scenery
-  (`addSideScenes`, `render/scenes/`), the inks of their looks (`addLooks`,
-  `render/looks/`) and the ending's pictures (`setFinalePainter`,
-  `render/finale.ts`).
+  (`addSideScenes`, `render/scenes/`) and the inks of their looks (`addLooks`,
+  `render/looks/`). The ending's pictures (`render/finale.ts`, `finaleFigures.ts`,
+  `finaleHero.ts`) load in a separate lazy chunk via `renderer.ts` when entering
+  the Understory or starting the finale, register module-cached canvases with
+  `onForget` (`kept.ts`) for iOS canvas recovery, and paint earned keepsakes onto
+  the final crate (`ALL_DECKS`, `book.complete`, Folio's sewn pages).
 - *Pictures.* A dungeon's sprite rows (its bosses and props) come with the maps:
   `render/spritesDungeons.ts` is the one place they are spread, and the chunk's
   module, `dungeonChunk.ts`, adds them to the table (`addSprites`,
@@ -161,7 +164,7 @@ it until the king is down, and are scratched out then).
 **Combat art, hero moves, wild monsters & Monster Book** (2026-12-09).
 - *Hero poses & combat patterns*: The sword sweep quantises to sixteen angles (`render/bladeAngles.ts`), with 7 extra hero poses across all 48 shapes (`idle_blink`, `idle_look`, `idle_ready`, `push_1`, `hop`, `dive`, `atk_up`; expressive idle breathing, low-HP sweat). Six expanded combat patterns live in `engine/hero.ts`, `engine/moves.ts`, `engine/echo.ts`, and `engine/side.ts`: **Heavy Cleave** (delayed 3rd hit with `CLEAVE_RING` shockwave), **Parry Riposte** (a counter-cut during `SLIP`'s edge), **Lance Thrust** (Roll from full sword charge), **Super Whirl** (hold A `>= 1.15s` for a 2-turn double spin), **Echo Resonance** (bonus damage + burst when Hero and Echo strike the same foe in one lap), and **Side-View Rising Uppercut** (midair `Up + A` once-per-jump lift).
 - *Wild monsters*: past the first nine kinds, eight live in the coast's, the graves', the Wildwood's and the labs' ground (`engine/wildFoes.ts`: crab, wisp, wraith, boar, toad, glitch, coil, floater; pictures `render/spritesExpandedFoes.ts`), each with its own tell, floor stencil and rule (armour, phase, shock).
-- *Monster Book (`BOOK` tab, default key `B`)*: `bestiary.ts` (catalog + boss veteran-save backfill), `kills.ts` (lightweight engine kill tracking kept separate from `world/core.ts` to preserve `/` bundle budget), `render/bookPage.ts` (every foe a map of the world holds, no other; what a save has slain of the parked ones stays counted in the save; filterable `ALL`/`FOES`/`BOSS` grid + portrait/lore detail panel backed by `sideActors.ts` / `sheet.ts`), `bookShell.ts`, and `BookPageButtons.vue`. Clickable top menu tabs let mouse/touch players switch directly between `ITEMS`, `MOVES`, `MAP`, `BOOK`, `LOG`, and `KEYS`.
+- *Monster Book (`BOOK` tab, default key `B`)*: `bestiary.ts` (catalog, spoiler-free lore, optional `sideB` print-through margin notes, and boss veteran-save backfill), `kills.ts` (lightweight engine kill tracking and `book.complete` 30/30 check, also backfilled in `parseSave()`, kept separate from `world/core.ts` to preserve `/` bundle budget), `render/bookPage.ts` (every foe a map of the world holds, no other; filterable `ALL`/`FOES`/`BOSS` grid, notched gold `COMPLETE` seal at 30/30, portrait/lore detail panel resolving 2× portraits through `render/pics.ts` `getSideFolkPic` with `sheet.ts` fallback; on Side B (`s.view === 'iso'`), switches to its phosphor carbon-copy edition with cyan/magenta rim, portrait scanlines, `SIDE B` margin stamp, and `entry.sideB` notes), `bookShell.ts`, and `BookPageButtons.vue`. Clickable top menu tabs let mouse/touch players switch directly between `ITEMS`, `MOVES`, `MAP`, `BOOK`, `LOG`, and `KEYS`.
 - *Tests*: `tests/zelda-book-page.test.mjs`, `tests/zelda-new-combat.test.mjs`, and `tests/zelda-wild-monsters.test.mjs`. `node scripts/zelda-lab/hero-sheet.mjs <out.png>` draws the hero's contact sheet.
 
 **The woods are a lightbox** (`render/paper/forest.ts`). Every tree tile (`T`) of an outdoor map belongs to one mass. `forestSheets.ts` measures how deep each pixel is in it and cuts the mass into six stacked sheets: leaf litter on the ground (exactly the tiles nobody can walk on), then crowns, each further in and higher, with lobed cut edges, lamps in some of the gaps, hollows, and small shapes cut from the roof. `forestTrees.ts` draws the trees and undergrowth along the edge, a few plies each. How tall a tree may be follows from how much wood lies north of it, so a crown never hides the road. `forestInk.ts` is the one table of colours per look (`coast`, `wild`, `paper`, `understory`), with Side B and unprinted card worked out from it; the art itself is ink numbers, and `forestMaterial.ts` looks them up. A set-piece in a wood (`zones/`) needs its tile in `KEPT_CLEAR`. `UNPRINTED[mapId] = (x, y) => 0..1` takes the print off a wood, tile corner by tile corner. The chunks in view are printed when the map is entered (`build`), the rest a piece at a time over the next few seconds (`more`, 5 ms a frame, nearest the hero first): coming into the Paperwood costs the forest about a tenth of a second instead of a whole one.
@@ -171,6 +174,8 @@ it until the king is down, and are scratched out then).
 - *Cards* (`pw/cards.ts`): `Art` draws in inks; `Cards.stand`, `lay` and `quad` put the picture on the stage in plies with a cream edge, one mesh a chunk. `side: 'A' | 'B'` makes a card part of one side only; it comes and goes dot by dot. `chunk` gives it a mesh of its own, to be shown or turned by itself. A card in front of the hero opens in dots round him.
 - *Cost*: 35 to 47 draw calls and up to 24 000 triangles a frame in the Paperwood (Whisper Woods: 113 and 14 000), shadows and all.
 - *People of then*: `ghostSprite` (`render/sheet.ts`) turns any sprite into four strengths of phosphor by its brightness, with every other row dimmer.
+
+**Storms in the Paperwood** (`engine/storm.ts`, `zones/pw/stormFigure.ts`, `zones/paperwood.ts`). Outdoors in the Paperwood, a storm begins once three decks have been heard (about two minutes; later one visit in four; never saved). Each 0.24 s flash drives `PAPER_UNIFORMS.uBare` (`paperShader.ts`, `forestMaterial.ts`, `zones/pw/material.ts`, preserving `pwOrigBare` for ground overlays, with a cool key-light lift in `stage.ts`), stripping print off the wood into bare unprinted card — ivory on Side A, blueprint indigo on Side B — paired with distance-graded rolling thunder (`audio.ts` registered via `setThunderSink`). A hard `>= 1.6 s` floor keeps flashes from clustering; under `reducedMotion`, three gentle 1.5 s Bayer-halftone fades replace flashes. Until the wood is quiet, an unprinted bare-card silhouette stands still among the trees during flashes (pre-warmed in the dark, never moving while lit) and advances across eleven stops toward THE HEADS (`storm.seen`/`found`/`home`). Verified by `tests/zelda-storm.test.mjs`.
 
 **Zones** (`paper/zones/`: `index.ts` says which module puts up a map's set pieces and when it is fetched, `types.ts` what it is given, `kit.ts` holds its pieces, their beat and their lights). `coast.ts` (the overworld) comes with the paper view; `rooms.ts` (everything indoors), `paperwood.ts` and `understory.ts` are `import()`ed when the hero comes near a way in (`foresee`: twelve tiles, `near` where a zone says otherwise). How a piece looks is the zone's own affair: there is no shared kit of shapes, only `blocks.ts` (`standBlocks`), which every zone with `□` or `◇` on its maps calls: the engine draws those tiles nowhere else.
 
@@ -983,10 +988,12 @@ squares. Two of it:
     older, up, left and walk-up newer (D is the switch even if it walks); `OLDER` and `NEWER` (each only where there is such a page,
     `2/4` between them) are pressed with a finger or the mouse. The page opens on
     the newest each time.
-  - **DEV MODE**: `OFF` / `ON`, gold when on; D, or a press on the row. The
-    three presses are bare buttons over the painted words (`LogPageButtons.vue`,
-    44 × 44 CSS px or more, from the layout's boxes; `logShell.ts` has the
-    keys and the page asked for). The deck holds RESUME and ITEMS.
+  - **DEV MODE**: `OFF` / `ON`, gold when on; D, or a press on the row. While
+    DEV MODE is on, a `TEST CARD` button sits beside it to run the automated
+    benchmark card (see "DEV MODE"). The presses are bare buttons over the
+    painted words (`LogPageButtons.vue`, 44 × 44 CSS px or more, from the
+    layout's boxes; `logShell.ts` has the keys and the page asked for). The
+    deck holds RESUME and ITEMS.
   - `logPageLayout` is pure (`tests/zelda-log-page.test.mjs`).
 - **The tabs** (`menuTabs`, `hud.ts`; the one source of their words and places,
   for the painters and the layouts): ITEMS, MOVES, MAP, LOG and, beside a
@@ -1057,8 +1064,28 @@ squares. Two of it:
   its strength): `60 FPS · UP 0.00 MB · DN 1.8 MB · V 86`. The shell adds its
   12 px to the top safe inset (`safeInsets`), so the HUD, the corner, the menu's
   pages and the Escape pill stand a row lower. It is written anew twice a second.
-  - **FPS**: frames the shell painted in the last half second. A menu page is
-    painted once, so it reads 0 there.
+  - **FPS**: frames the shell painted in the last half second, with the current
+    pace tag when throttled (`30 FPS (ON TWOS)`, `12 FPS (RESTING)`). A menu
+    page is painted once, so it reads 0 there.
+  - **On Twos** (`pace.ts`): `everyNth(now, facts)` and `snapDt` cap 120/144 Hz
+    displays to 60 Hz while stepping the engine every rAF so input wakes on the
+    exact same frame. After 0.9 s of calm (no input, motion, foes, dialog, or
+    effects) rendering drops to 30 FPS on twos (keeping 30 Hz low-power screens
+    at 1:1), and after 20 s to 12 FPS on the pose clock.
+  - **The Test Card** (`card/{tour,meter,run}.ts`, `card/TestCard.vue`,
+    `scripts/zelda-lab/card.mjs`): DEV MODE only. Pressing `TEST CARD` on `LOG`
+    sets `sessionStorage['zelda.card'] = '1'` and reloads `/` so the run
+    measures a real cold start; `Zelda.vue` dynamically imports `./card/run`
+    only when the flag is set (0 B on `/`). It runs on a borrowed save
+    (`CARD_SAVE`, zero writes to `localStorage`, profile sync, or wallet)
+    through eight scripted stations (~1 min), recording frame times (median,
+    p95, max, >25 ms), `linkProgram` calls, texture upload bytes, WeakRef live
+    canvases/MB, and first-picture ms. At the end, `TestCard.vue` shows a retro
+    TV calibration card (eight station bars against a 16.7 ms line plus 1/2/3 px
+    shimmer stripes) with `SEND` (via `postFeedback`, `card: 1`, no save) or
+    `COPY`, `AGAIN` (reruns with `antialias: false`), and `BACK`.
+    `scripts/zelda-lab/card.mjs <url>` runs the same minute headlessly via
+    `window.__card`.
   - **DN**: the sum of `transferSize` over the page's Performance entries, the
     navigation and every resource, since it loaded. The browser keeps 250
     resource entries from before the observer is there (a dev server has far
@@ -1274,11 +1301,14 @@ hero is a row there: hair (short, long, ponytail, pigtails) and its colour,
 what is on the head (headband, bow, nothing) and its colour, skin, shirt,
 stripe, belt, what is worn below (trousers, shorts, skirt, dress) and its
 colour, shoes. BOY is the hero as first drawn, GIRL the same hero with long
-hair, a bow and a skirt, RANDOM rolls one, and MY FIGURE (only when a made
-figure dresses the hero, see below) goes back to wearing that. The mirror
-shows the real frames walking in three directions and holding a find up.
-Nothing is worn before WEAR IT; NEVER MIND, Escape or a tap beside the box
-leave the hero as they were.
+hair, a bow and a skirt, RANDOM rolls one, MY FIGURE (only when a made
+figure dresses the hero, see below) goes back to wearing that, and four
+milestone presets (`SECRET_LOOKS` / `unlockedLooks` / `applySecretLook` in
+`render/heroLook.ts`: `SIDE B`, `SUNSET`, `ALMA`, `INKED`) appear as their
+flags are earned, preserving the player's chosen skin tone while keeping every
+row editable. The mirror shows the real frames walking in three directions and
+holding a find up. Nothing is worn before WEAR IT; NEVER MIND, Escape or a tap
+beside the box leave the hero as they were.
 
 - **The shape** (`render/heroFrames.ts`). The hero's 27 frames are no longer
   written out: `heroFrames(shape)` composes them from a head per direction
@@ -1391,7 +1421,8 @@ screen are the layout matrix (`zelda-layout`). The dungeon pieces (trap gates, t
 `tests/zelda-kit.test.mjs`; `SAVE_SIZE=1` prints what a full save holds. The
 view rule is `tests/zelda-view-rule.test.mjs` (every mover on
 both sides, the refusals, a scripted solve, the validator's failures); the A button's picture `tests/zelda-action-button.test.mjs`, the side view
-`tests/zelda-side.test.mjs`. The shell (`Zelda.vue`) is not run by these: after a
+`tests/zelda-side.test.mjs`, the Paperwood storm `tests/zelda-storm.test.mjs`,
+frame pacing `tests/zelda-pace.test.mjs`, and the Test Card `tests/zelda-card-tour.test.mjs` / `tests/zelda-card-meter.test.mjs`. The shell (`Zelda.vue`) is not run by these: after a
 change to it, run `npm run smoke:zelda` against `npm run dev`
 (`docs/site.md` → "How tests are written here").
 The town's own

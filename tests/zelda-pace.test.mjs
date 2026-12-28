@@ -148,4 +148,57 @@ describe('P6 ON TWOS pacing (`themes/zelda/pace.ts`)', () => {
     assert.equal(P.snapDt(0.4, 60), P.MAX_DT, 'clamps to MAX_DT (0.1)')
     assert.equal(P.snapDt(0, 60), 0)
   })
+
+  it('wake(seconds) holds full pace from idle/rest on the exact same frame and extends overlapping windows', () => {
+    P.clearPaceLatches()
+    const p = P.createPacer()
+    let t = 1000
+    for (let i = 0; i < 1300; i++) {
+      t += 1000 / 60
+      p.step(t, 1 / 60, CALM)
+    }
+    assert.equal(p.mode(), 'rest', 'should reach 12 FPS resting after >20 s calm')
+
+    // Trigger wake(0.4) -> must wake immediately on this very frame and stay full for 400 ms
+    t += 1000 / 60
+    P.wake(0.4, t)
+    const r0 = p.step(t, 1 / 60, CALM)
+    assert.equal(r0.draw, true)
+    assert.equal(r0.mode, 'full')
+    assert.equal(r0.n, 1)
+
+    // Shorter overlapping wake(0.1) must not shorten the 0.4 s window
+    P.wake(0.1, t + 100)
+    const rMid = p.step(t + 300, 1 / 60, CALM)
+    assert.equal(rMid.mode, 'full')
+    assert.equal(rMid.n, 1)
+
+    // After wake expires + 0.95 s calm, drops cleanly back to on-twos
+    p.step(t + 450, 1 / 60, CALM)
+    const rAfter = p.step(t + 450 + 950, 1 / 60, CALM)
+    assert.equal(rAfter.mode, 'twos')
+    assert.equal(rAfter.n, 2)
+    P.clearPaceLatches()
+  })
+
+  it('glides() holds pace at on-twos (30 FPS) and prevents dropping to 12 FPS resting while active', () => {
+    P.clearPaceLatches()
+    const s = P.createPaceState()
+    const { t } = feedHz(s, 60)
+    P.everyNth(t + 16.67, CALM, s)
+    // Past 20 s calm while gliding -> holds at twos (n=2), never rest (n=5)
+    P.glides(0.25, t + 25_000)
+    assert.equal(P.everyNth(t + 25_050, CALM, s), 2)
+    assert.equal(s.mode, 'twos')
+
+    // Once glide latch expires, seamlessly resumes resting (n=5)
+    assert.equal(P.everyNth(t + 25_400, CALM, s), 5)
+    assert.equal(s.mode, 'rest')
+
+    // Calling glides() while already resting promotes back to on-twos (n=2)
+    P.glides(0.25, t + 25_450)
+    assert.equal(P.everyNth(t + 25_500, CALM, s), 2)
+    assert.equal(s.mode, 'twos')
+    P.clearPaceLatches()
+  })
 })

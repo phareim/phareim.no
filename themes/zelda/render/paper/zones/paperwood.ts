@@ -6,6 +6,7 @@
  * Whatever stands, stands on tiles nobody can walk on, and opens round the hero when he goes behind it.
  */
 import { createStorm, emitThunder, stepStorm } from '../../../engine/storm'
+import { wake } from '../../../pace'
 import { UNPRINTED } from '../forest'
 import { PAPER_UNIFORMS } from '../paperShader'
 import { buildRoom } from './pw/bindery'
@@ -57,6 +58,7 @@ function buildWood(ctx: ZoneBuildContext) {
     const dt = u.dark || u.s.mode !== 'play' || !!u.s.dialog ? 0 : rawDt
     const out = stepStorm(storm, u.s, dt, u.reduced)
     PAPER_UNIFORMS.uBare.value = out.bare
+    if (out.bare > 0.01 || out.flash > 0) wake(0.4)
     if (out.thunder !== null) emitThunder(out.thunder)
     const fig = out.figure
     clockmaker.update({
