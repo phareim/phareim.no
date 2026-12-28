@@ -6,7 +6,7 @@
       signpost (LostScene, on the pixel stage) and Neon Shrine's dialog box
       says so. A 404 has no ?theme, so it is usually the portal's. -->
     <template v-if="pixel">
-      <LostScene />
+      <LazyLostScene />
       <div class="error-container lost-box px-box" role="alert">
         <h1 class="lost-title">404</h1>
         <p class="lost-line">NO ROAD TO <span class="lost-path">{{ requestedPath }}</span></p>

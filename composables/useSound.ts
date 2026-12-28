@@ -38,12 +38,11 @@ export type MusicStyle =
   | 'zeldaDungeon'
   | 'zeldaBoss'
 
-const MUTE_KEY = 'phareim-sound-muted'
-
 // Radio coexistence: these two modules are Web Audio + pure data (the
 // games' note tables), so importing them here cannot cycle back.
 import { getRadioEngine } from '~/themes/radio/engine'
 import { MUTE_KEY as RADIO_MUTE_KEY } from '~/themes/radio/catalog'
+import { isSoundMuted, useMute } from './useMute'
 
 // ---------------------------------------------------------------------------
 // Singleton audio graph (module scope, client only)
@@ -62,7 +61,7 @@ function ensureCtx(): AudioContext | null {
     if (!AC) return null
     ctx = new AC()
     master = ctx.createGain()
-    master.gain.value = mutedState.value ? 0 : 0.9
+    master.gain.value = isSoundMuted() ? 0 : 0.9
     master.connect(ctx.destination)
     sfxBus = ctx.createGain()
     sfxBus.gain.value = 0.5
@@ -77,21 +76,6 @@ function ensureCtx(): AudioContext | null {
   }
   if (ctx.state === 'suspended') void ctx.resume()
   return ctx
-}
-
-// Muted flag lives in module scope so the engine works even when called
-// outside a component setup (game logic in plain functions). The composable
-// mirrors it into a useState for reactive toggles.
-const mutedState = { value: false }
-let mutedLoaded = false
-
-function loadMuted(): boolean {
-  if (mutedLoaded) return mutedState.value
-  mutedLoaded = true
-  try {
-    mutedState.value = localStorage.getItem(MUTE_KEY) === '1'
-  } catch { /* private mode etc. — sound stays on */ }
-  return mutedState.value
 }
 
 // ---------------------------------------------------------------------------
@@ -484,7 +468,7 @@ function readStorage(key: string): string | null {
 export function parkRadio(): void {
   if (import.meta.server || typeof window === 'undefined' || radioParked) return
   try {
-    if (mutedState.value) return // game sound off: leave the radio alone
+    if (isSoundMuted()) return // game sound off: leave the radio alone
     if (readStorage(RADIO_MUTE_KEY) === '1') return
     const engine = getRadioEngine()
     if (engine.playing) {
@@ -523,20 +507,11 @@ export interface Sound {
 }
 
 export const useSound = (): Sound => {
-  const muted = useState('soundMuted', () => {
-    if (import.meta.server) return false
-    return loadMuted()
-  })
+  const { muted, toggleMute } = useMute()
 
-  // Keep the module-scope flag and the gain in sync (client only).
+  // Keep WebAudio master gain in sync with the shared mute flag (client only).
   if (import.meta.client) {
-    loadMuted()
-    muted.value = mutedState.value
     watch(muted, (v: boolean) => {
-      mutedState.value = v
-      try {
-        localStorage.setItem(MUTE_KEY, v ? '1' : '0')
-      } catch { /* ignore */ }
       if (master && ctx) {
         master.gain.setTargetAtTime(v ? 0 : 0.9, ctx.currentTime, 0.02)
       }
@@ -547,9 +522,7 @@ export const useSound = (): Sound => {
     sfx,
     music,
     muted,
-    toggleMute() {
-      muted.value = !muted.value
-    },
+    toggleMute,
     unlock() {
       ensureCtx()
     },

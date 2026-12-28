@@ -279,7 +279,21 @@ test('Acoustic Paper World ramps sfxVerbGain by chamber acoustics and layers pus
     audio.sfx('door')
     assert.ok(ctx.sources >= srcBefore + 5, 'push (2 noise) + door (3 noise) layer cardstock foley')
 
+    // rewind() plays mechanical cassette latch + motor whirr + stop click, and respects muted & dispose()
+    const rewSrc = ctx.sources
+    const rewOsc = ctx.oscs
+    audio.rewind()
+    assert.ok(ctx.sources >= rewSrc + 4 && ctx.oscs >= rewOsc + 4, 'rewind() layers clack, oxide hiss, and ascending motor whirr')
+    audio.setMuted(true)
+    const mutedSrc = ctx.sources
+    audio.rewind()
+    assert.equal(ctx.sources, mutedSrc, 'rewind() is silent when muted')
+    audio.setMuted(false)
+
     audio.dispose()
+    const disposedSrc = ctx.sources
+    audio.rewind()
+    assert.equal(ctx.sources, disposedSrc, 'rewind() is a safe no-op after dispose()')
     assert.deepEqual(misuse, [])
   } finally {
     delete globalThis.window

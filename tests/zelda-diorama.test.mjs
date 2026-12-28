@@ -14,6 +14,8 @@ const { outputFiles: [bundle] } = await build({
       export { paceHiss } from './render/paper/hiss'
       export { stepRibbonSpring } from './render/side'
       export { lakeSetFor, LAKE_SHEET_FOILS } from './render/paper/lakeSun'
+      export { dyingPhase, REWIND_DUR } from './render/door'
+      export { sundialShadow, SUNDIAL_AT } from './render/paper/zones/coast'
       export { createPaceState, everyNth, clearPaceLatches } from './pace'
     `,
     resolveDir,
@@ -116,5 +118,69 @@ describe('Wave 9 living cut-paper diorama & P6 pacing', () => {
     assert.equal(M.lakeSetFor(true, 0.2, 1), 'MOON_B')
     assert.equal(M.lakeSetFor(true, 0.25, 0.5), 'MOON_B')
     assert.equal(M.lakeSetFor(true, 0.75, 0.5), 'MOON')
+  })
+
+  it('door.ts dyingPhase(): G5 tape spills across death, hides HUD cleanly, shows REW card, then rewinds taut on respawn', () => {
+    assert.ok(M.REWIND_DUR > 0.5 && M.REWIND_DUR <= 1)
+    // Early spin (0.3 s): no spill yet, HUD stays up
+    const early = M.dyingPhase(0.3, null)
+    assert.equal(early.spilled, 0)
+    assert.equal(early.hud, true)
+    assert.equal(early.rewCard, false)
+
+    // Mid-spill (1.2 s): tape unspooling, HUD stepped out
+    const mid = M.dyingPhase(1.2, null)
+    assert.ok(mid.spilled > 0.4 && mid.spilled < 0.7)
+    assert.ok(mid.curtain > 0.4)
+    assert.equal(mid.hud, false)
+
+    // Full eaten tape (1.7 s): full dark curtain + REW card visible
+    const full = M.dyingPhase(1.7, null)
+    assert.equal(full.spilled, 1)
+    assert.equal(full.curtain, 1)
+    assert.equal(full.rewCard, true)
+    assert.equal(full.hud, false)
+
+    // Post-respawn mechanical rewind: starts dark+spilled+tracking, zips taut and restores HUD
+    const rw0 = M.dyingPhase(null, 0.1)
+    assert.ok(rw0.spilled > 0.85 && rw0.tracking && rw0.rewCard && !rw0.hud)
+    const rwMid = M.dyingPhase(null, 0.65)
+    assert.ok(rwMid.spilled < rw0.spilled && rwMid.hud && rwMid.tracking)
+    const rwEnd = M.dyingPhase(null, 1)
+    assert.equal(rwEnd.spilled, 0)
+    assert.equal(rwEnd.curtain, 0)
+    assert.equal(rwEnd.hud, true)
+  })
+
+  it('zones/coast.ts sundialShadow(): frozen at 20:33 pre-Prism, sweeps west->north->east post-Prism, faint moon at midnight', () => {
+    assert.deepEqual(M.SUNDIAL_AT, { x: 53.5, z: 30.2 })
+    // Pre-Prism (`daytime === null`): stuck at 20:33 dusk east-northeast
+    const stuck = M.sundialShadow(null)
+    assert.equal(stuck.stuck, true)
+    assert.equal(stuck.visible, true)
+    assert.equal(stuck.moon, false)
+    assert.ok(stuck.angle > 1.0 && stuck.length === 1.0)
+
+    // Post-Prism dawn (440): long shadow pointing west (negative angle)
+    const dawn = M.sundialShadow(440)
+    assert.equal(dawn.stuck, false)
+    assert.equal(dawn.visible, true)
+    assert.ok(dawn.angle < -1.0 && dawn.length > 0.9)
+
+    // Solar noon (580): short straight-north shadow (~0 rad)
+    const noon = M.sundialShadow(580)
+    assert.equal(noon.visible, true)
+    assert.ok(Math.abs(noon.angle) < 1e-6 && noon.length < 0.5)
+
+    // Post-Prism dusk (0): matches 20:33 dusk angle cleanly
+    const dusk = M.sundialShadow(0)
+    assert.equal(dusk.visible, true)
+    assert.ok(Math.abs(dusk.angle - stuck.angle) < 1e-6)
+
+    // Midnight (230): faint moonlight shadow
+    const night = M.sundialShadow(230)
+    assert.equal(night.visible, true)
+    assert.equal(night.moon, true)
+    assert.ok(Math.abs(night.angle) < 1e-6)
   })
 })

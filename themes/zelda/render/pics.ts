@@ -11,6 +11,7 @@
 import type { Enemy, EnemyKind, GameState, NpcLook, Rect } from '../types'
 import type { ChartArt } from './chartPaper'
 import type { Ink, SideKit } from './side'
+import type { Once } from './once'
 import type { Light } from './tiles'
 
 export type G = CanvasRenderingContext2D
@@ -188,3 +189,9 @@ export interface NewYearPic {
 let newYear: NewYearPic | null = null
 export const newYearPic = (): NewYearPic | null => newYear
 export function setNewYearPic(p: NewYearPic) { newYear = p; addFolkPics(p.folk) }
+
+/** Lazy cut-paper snowfall painter for Riddle Grove's ONCE (`render/once.ts`), loaded on demand so it stays off `/`. */
+export type OnceMaker = (seed: number, field: { x: number; y: number; w: number; h: number }, stones: ReadonlyArray<readonly [number, number]>) => Once
+let makeOnce: OnceMaker | null = null
+export const onceMaker = (): OnceMaker | null => makeOnce
+export function setOnceMaker(fn: OnceMaker) { makeOnce = fn }

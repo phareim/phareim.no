@@ -383,7 +383,7 @@ export const B_WORDS: Readonly<Record<UseItem, { name: string; does: string }> &
   disc: { name: 'THE DISC', does: 'COMES BACK. STUNS WHAT IT HITS.' },
   bombs: { name: 'BOMBS', does: 'OPEN CRACKED WALLS. MIND YOUR FEET.' },
   hop: { name: 'THE HOP', does: 'A SHORT JUMP. NOTHING LANDS ON YOU IN THE AIR.' },
-  echo: { name: 'THE DICTAPHONE', does: 'A TAKE OF YOU. WHEN YOU CUT, IT CUTS.' },
+  echo: { name: 'THE DICTAPHONE', does: 'A TAKE OF YOU. ALSO CARRIES VOICES.' },
 }
 
 /**
@@ -799,8 +799,8 @@ export interface MapDef {
   crystal?: string
   /** Pits drop to this map (same size) at the same spot instead of hurting. */
   below?: string
-  /** Letter stones: walking over them in this order sets `flag`. */
-  codes?: Array<{ word: string; flag: string }>
+  /** Letter stones: walking over them in this order sets `flag` (while `when` holds, if given). */
+  codes?: Array<{ word: string; flag: string; when?: Cond }>
   props?: Prop[]
   /**
    * A land out past the hand-made coast: a reload of the tab continues here instead of in town, and walking in
@@ -1516,6 +1516,12 @@ export interface GameState {
   newYear?: { t: number; full: boolean; still: number } | null
   /** The rockets' painter is here (the shell says, each frame); false, and none goes up. Never saved. */
   rockets?: boolean
+  /**
+   * Eleven seconds of cut-paper snow in Riddle Grove (`render/once.ts`), triggered once by spelling ONCE.
+   * `onceReady` holds `t` at 0 while the lazy chunk loads so the solo opening flake is never missed. Never saved.
+   */
+  once?: { t: number } | null
+  onceReady?: boolean
   /** It is the 31st of December or the 1st of January by the visitor's own clock (the shell says). Never saved. */
   eve?: boolean
   /**
@@ -1610,6 +1616,8 @@ export type GameEvent =
   | { type: 'finale'; picture: string | null }
   /** The rockets over the NIGHT MARKET (`engine/newyear.ts`): it begins, one leaves the line, opens (or says *fut*), it is over. */
   | { type: 'newYear'; what: 'start' | 'up' | 'open' | 'fut' | 'over'; full: boolean }
+  /** Eleven seconds of cut-paper snow in Riddle Grove (`render/once.ts`). */
+  | { type: 'once' }
   | { type: 'unlock'; x: number; y: number }
   /** A gate opened; with `shut`, a trap gate came down. */
   | { type: 'gate'; x: number; y: number; shut?: boolean }

@@ -5,7 +5,6 @@ import { defineAsyncComponent, type Component } from 'vue'
 // for the portal alone (2026-12-28).
 import './base/fonts.css'
 import './base/pixel/pixel.css'
-import './base/pixel/pixel16.css'
 import './portal/theme.css'
 
 // The portal landing is static so `/` mounts with zero flash; every other

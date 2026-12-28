@@ -366,6 +366,7 @@ interface PaperLocalUniforms {
   uIsStandee: { value: number }
   uEmissiveBoost: { value: number }
   uPeep: { value: number }
+  uWaveOff: { value: THREE.Vector2 }
 }
 
 const VERT_HEADER_PATCH = /* glsl */ `
@@ -373,9 +374,19 @@ const VERT_HEADER_PATCH = /* glsl */ `
 uniform float uStopTime;
 uniform float uWobbleStrength;
 uniform float uLocalWobble;
+uniform vec2 uWaveOff;
 varying vec3 vPaperWorldPos;
 varying vec3 vPaperWorldNormal;
 float paperHash(float n) { return fract(sin(n) * 43758.5453123); }
+`
+
+const VERT_UV_WAVE_PATCH = /* glsl */ `
+#include <uv_vertex>
+#ifdef USE_MAP
+if (uWaveOff.x != 0.0 || uWaveOff.y != 0.0) {
+  vMapUv.x += vMapUv.y > 0.505 ? uWaveOff.x : uWaveOff.y;
+}
+#endif
 `
 
 const VERT_WOBBLE_PATCH = /* glsl */ `
@@ -648,10 +659,12 @@ function applyPaperShader(mat: THREE.MeshLambertMaterial, local: PaperLocalUnifo
     shader.uniforms.uIsStandee = local.uIsStandee
     shader.uniforms.uEmissiveBoost = local.uEmissiveBoost
     shader.uniforms.uPeep = local.uPeep
+    shader.uniforms.uWaveOff = local.uWaveOff
     shader.uniforms.uHero = PAPER_UNIFORMS.uHero
 
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', VERT_HEADER_PATCH)
+      .replace('#include <uv_vertex>', VERT_UV_WAVE_PATCH)
       .replace('#include <begin_vertex>', VERT_WOBBLE_PATCH)
       .replace('#include <worldpos_vertex>', VERT_WORLDPOS_PATCH)
 
@@ -702,6 +715,7 @@ export function createPaperSurfaceMaterial(options: PaperSurfaceOptions = {}): T
     uIsStandee: { value: 0.0 },
     uEmissiveBoost: { value: options.emissiveBoost ?? 1.0 },
     uPeep: { value: 0.0 },
+    uWaveOff: { value: new THREE.Vector2(0, 0) },
   })
   return mat
 }
@@ -737,6 +751,7 @@ export function createPaperStandeeMaterial(options: PaperStandeeOptions): THREE.
     uIsStandee: { value: 1.0 },
     uEmissiveBoost: { value: options.emissiveBoost ?? 1.15 },
     uPeep: { value: options.peep ? 1.0 : 0.0 },
+    uWaveOff: { value: new THREE.Vector2(0, 0) },
   })
   return mat
 }

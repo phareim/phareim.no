@@ -283,6 +283,7 @@ export const PAPERWOOD: MapDef = {
 
     // ---- THE BRIDGE ----
     g: npc('bridge', 'bridge', [
+      { when: { flag: 'msg.done:bridge' }, lines: ['BRIDGE: WALK IN THE MIDDLE. MY KNEES ARE PINE, NOT OAK, AND HE KNOWS IT.'] },
       { when: { flag: 'bridge.down' }, lines: ['BRIDGE: WALK IN THE MIDDLE. THANK YOU.'] },
       {
         when: { flag: 'q.bridge.word' }, set: 'bridge.down',
@@ -307,6 +308,7 @@ export const PAPERWOOD: MapDef = {
 
     // ---- Folk of folded paper ----
     v: npc('papersoldier', 'papersoldier', [
+      { when: { flag: 'msg.done:soldier' }, lines: ['SOLDIER: OFF DUTY. I AM GOING TO SIT DOWN. VERY CAREFULLY, SO I DO NOT CREASE.'] },
       { when: { flag: 'pw.done' }, lines: ['SOLDIER: WE LOST? ...WHO DO I GIVE THE TREE TO?'] },
       { when: { view: 'iso', notFlag: 'pw.done' }, lines: ['SOLDIER: HALT! THERE ARE A HUNDRED OF US ON THIS SIDE. DO NOT COUNT TOO CLOSELY.'] },
       { lines: ['SOLDIER: HALT! WHO GOES THERE, AND WHO IS WINNING?', 'SOLDIER: I AM TO HOLD THIS TREE UNTIL RELIEVED. THAT WAS A WEDNESDAY.'] },

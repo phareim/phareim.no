@@ -114,6 +114,41 @@ function stubs(): Art {
   return a
 }
 
+/** G8.3 Dark Room wall sconce: five lit amber candle-beads, one soot-darkened broken sixth, one Side-B phosphor seventh. */
+function sconce(kind: 'lit' | 'broken' | 'ghost'): Art {
+  const a = new Art(9, 14)
+  // Hammered iron wall mount & arm
+  a.rect(3, 1, 3, 2, I.dark).rect(4, 1, 1, 2, I.st3)
+  a.rect(3, 9, 3, 4, I.dark).rect(4, 9, 1, 3, I.st3)
+  if (kind === 'broken') {
+    // Soot-darkened empty sixth bracket tilted crookedly above chest '2'
+    a.rect(2, 5, 5, 2, I.dark).rect(3, 5, 3, 1, I.vi1)
+    a.set(2, 7, I.dark).set(6, 7, I.st2).set(5, 8, I.dark)
+    return a
+  }
+  const glow = kind === 'ghost' ? I.cyaL : I.ambL
+  const mid = kind === 'ghost' ? I.magL : I.ambD
+  const frame = kind === 'ghost' ? I.cyaD : I.st4
+  a.rect(1, 3, 7, 7, I.dark)
+  a.rect(2, 3, 5, 1, frame).rect(2, 9, 5, 1, frame)
+  a.rect(2, 4, 5, 5, mid)
+  a.rect(3, 5, 3, 3, glow)
+  a.set(4, 6, I.whtL)
+  return a
+}
+
+/** Small brass lantern oil-can & folded wick-rag card left beside the Dark Room's north-west wall. */
+function oilCan(): Art {
+  const a = new Art(12, 10)
+  // Folded cloth rag on the right
+  a.rect(7, 6, 5, 4, I.dark).rect(8, 7, 3, 2, I.cr1).rect(8, 7, 2, 1, I.cr2)
+  // Brass oil-can body + thin angled spout
+  a.rect(2, 4, 5, 6, I.dark).rect(3, 5, 3, 4, I.ambD).rect(3, 5, 1, 3, I.ambL)
+  a.line(2, 5, 0, 2, I.dark, 2).line(2, 5, 0, 2, I.st4, 1)
+  a.rect(3, 2, 3, 2, I.dark).rect(4, 3, 1, 1, I.st3)
+  return a
+}
+
 export function furnishShrine(ctx: ZoneBuildContext, cards: Cards): void {
   for (const { lamp, light } of Object.values(SHRINE_ROOMS)) if (light) ctx.addLight({ x: light[0], y: light[1], z: light[2], r: light[3], color: lamp, a: light[4], pulseAmp: 0.04, pulseHz: 0.3, phase: light[0], sideBBoost: 1.1 })
   // The spikes light themselves, a little, and nothing else does that room.
@@ -133,4 +168,19 @@ export function furnishShrine(ctx: ZoneBuildContext, cards: Cards): void {
   hang(cards, rimmed(hisHanger()), 7, 13, 0.04, { chunk: '0,1', off: 0.05 })
 
   cards.lay(stubs(), { x: 8, z: 37.95, y: 0.02, thick: 0, bare: 0, chunk: '0,3' })
+
+  // G8.3 Dark Room ('2,1'): seven wall-sconce lantern niches along north wall y = 13 (no room floodlight!).
+  const litSconce = rimmed(sconce('lit'))
+  for (const sx of [34.4, 36.2, 38.0, 39.8, 41.6] as const) {
+    hang(cards, litSconce, sx, 13, 0.34, { chunk: '2,1', off: 0.05 })
+    ctx.addLight({ x: sx, y: 13.3, z: 0.85, r: 1.55, color: '#ffb45c', a: 0.28, pulseAmp: 0.1, pulseHz: 1.1, phase: sx, sideBBoost: 1.1 })
+  }
+  // Broken soot-darkened sixth sconce directly above chest '2' (where the sixth lamp would be)
+  hang(cards, rimmed(sconce('broken')), 43.4, 13, 0.34, { chunk: '2,1', off: 0.05 })
+  // Seventh lamp: Side-B phosphor glass lantern glowing softly only when flipping to Side B ("then")
+  hang(cards, rimmed(sconce('ghost')), 45.2, 13, 0.34, { chunk: '2,1', side: 'B', off: 0.06 })
+  ctx.addLight({ x: 45.2, y: 13.3, z: 0.85, r: 3.1, color: '#5cf8e0', a: 0.025, pulseAmp: 0.08, pulseHz: 0.9, phase: 4.5, sideBBoost: 16 })
+  // Spilled brass oil-can & wick-rag card by the north-west wall
+  shadeUnder(cards, 33.1, 13.15, 13.55, 0.72, { chunk: '2,1' })
+  cards.stand(rimmed(oilCan()), { x: 33.45, z: 13.45, y: 0, thick: 1, bare: 0, chunk: '2,1' })
 }

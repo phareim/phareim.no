@@ -17,6 +17,11 @@ let coreWorld
 let landingHelpers
 let themesMod
 let engineMeta
+let exitsMeta
+let indoorMod
+let libraryMod
+let sketchbookMod
+let atlasMod
 
 before(async () => {
   const bundleMod = async (entry, plugins = []) => {
@@ -66,6 +71,38 @@ before(async () => {
   themesMod = await import('data:text/javascript;base64,' + Buffer.from(tm.outputFiles[0].text).toString('base64'))
 
   engineMeta = await bundleMod('themes/zelda/engine/index.ts')
+
+  // Inspect static imports of `exits.ts` (dynamic `import('./library')` / `import('./sketchbook')` stay external!).
+  const lazyIndoorStub = {
+    name: 'stub-indoor-chunks',
+    setup(build) {
+      build.onResolve({ filter: /^\.\/(library|sketchbook)$/ }, (args) => {
+        if (args.kind === 'dynamic-import') return { path: args.path, external: true }
+        return null
+      })
+    },
+  }
+  exitsMeta = await bundleMod('themes/zelda/render/exits.ts', [lazyIndoorStub])
+  const ind = await bundleMod('themes/zelda/render/exitsIndoor.ts', [lazyIndoorStub])
+  indoorMod = await import('data:text/javascript;base64,' + Buffer.from(ind.outputFiles[0].text).toString('base64'))
+  const lib = await bundleMod('themes/zelda/render/library.ts')
+  libraryMod = await import('data:text/javascript;base64,' + Buffer.from(lib.outputFiles[0].text).toString('base64'))
+  const sk = await bundleMod('themes/zelda/render/sketchbook.ts')
+  sketchbookMod = await import('data:text/javascript;base64,' + Buffer.from(sk.outputFiles[0].text).toString('base64'))
+
+  // Bundle `atlas8bit.ts` with a lightweight `three` stub so we can unit-test `planLocalTilePatch`.
+  const threeStub = {
+    name: 'stub-three',
+    setup(build) {
+      build.onResolve({ filter: /^three$/ }, () => ({ path: 'three', namespace: 'stub' }))
+      build.onLoad({ filter: /^three$/, namespace: 'stub' }, () => ({
+        contents: `export const NearestFilter=0, ClampToEdgeWrapping=0, SRGBColorSpace='', NoColorSpace='', LinearFilter=0, RepeatWrapping=0; export class CanvasTexture {} export class Vector2 {}`,
+        loader: 'js',
+      }))
+    },
+  }
+  const at = await bundleMod('themes/zelda/render/paper/atlas8bit.ts', [threeStub])
+  atlasMod = await import('data:text/javascript;base64,' + Buffer.from(at.outputFiles[0].text).toString('base64'))
 })
 
 describe('cabinetAhead (3-tile look-ahead)', () => {
@@ -257,5 +294,73 @@ describe('dead kits.ts exclusion from / (engine/index.ts)', () => {
   it('does not import or bundle engine/puzzles/kits.ts via engine/index.ts', () => {
     const inputs = Object.keys(engineMeta.metafile.inputs)
     assert.ok(!inputs.some(p => p.endsWith('puzzles/kits.ts')), `kits.ts leaked into engine/index.ts: ${inputs.filter(p => p.includes('kits'))}`)
+  })
+})
+
+describe('/ wire diet static isolation (Wave 11)', () => {
+  it('keeps pixel16.css, useSound/radio, RadioWidget, GameFrame, LostScene, and library/sketchbook off /', () => {
+    const indexSrc = readFileSync(resolve(root, 'themes/index.ts'), 'utf8')
+    assert.doesNotMatch(indexSrc, /pixel16\.css/, 'themes/index.ts does not import dead pixel16.css')
+
+    const zeldaSrc = readFileSync(resolve(root, 'themes/zelda/Zelda.vue'), 'utf8')
+    assert.doesNotMatch(zeldaSrc, /\buseSound\s*\(/, 'Zelda.vue uses useMute() instead of useSound()')
+    assert.match(zeldaSrc, /\buseMute\s*\(/, 'Zelda.vue calls useMute()')
+
+    const appSrc = readFileSync(resolve(root, 'app.vue'), 'utf8')
+    assert.match(appSrc, /<LazyRadioWidget\b/, 'app.vue lazy-loads RadioWidget')
+    assert.match(appSrc, /<LazyGameFrame\b/, 'app.vue lazy-loads GameFrame')
+
+    const errSrc = readFileSync(resolve(root, 'error.vue'), 'utf8')
+    assert.match(errSrc, /<LazyLostScene\b/, 'error.vue lazy-loads LostScene')
+
+    const exitInputs = Object.keys(exitsMeta.metafile.inputs)
+    assert.ok(!exitInputs.some(p => p.endsWith('render/library.ts')), 'exits.ts does not statically bundle library.ts')
+    assert.ok(!exitInputs.some(p => p.endsWith('render/sketchbook.ts')), 'exits.ts does not statically bundle sketchbook.ts')
+
+    assert.equal(indoorMod.GLOBE_H, libraryMod.GLOBE_H)
+    assert.equal(indoorMod.BOOKTABLE_H, libraryMod.BOOKTABLE_H)
+    assert.equal(indoorMod.LECTERN_H, libraryMod.LECTERN_H)
+    assert.equal(indoorMod.EASEL_H, sketchbookMod.EASEL_H)
+  })
+})
+
+describe('atlas8bit planLocalTilePatch (P3 push-block & gate local patch)', () => {
+  const flatSet = new Set(['.', '_', ':', ';', 'α'])
+  const removableSet = new Set(['*', 'o', 'r', 'R'])
+  const makeEnv = (oldMap, newMap, cutoutAt = new Map()) => ({
+    oldAt: (i) => oldMap[i] ?? '.',
+    newAt: (i) => newMap[i] ?? '.',
+    isSafeFlat: (_i, t) => flatSet.has(t),
+    isRemovable: (_i, o, n) => (removableSet.has(o) || flatSet.has(o)) && flatSet.has(n),
+    hasCutoutAt: (i, t) => cutoutAt.get(i) === t,
+  })
+
+  it('plans single push-block move and simultaneous push-onto-plate + laser gate open locally', () => {
+    // Push 'b' from idx 10 -> 11 onto plate '_' while laser gate 'X' at idx 40 opens to '.' in the same tick.
+    const env = makeEnv(
+      { 10: 'b', 11: '_', 40: 'X' },
+      { 10: '.', 11: 'b', 40: '.' },
+      new Map([[10, 'b']]),
+    )
+    const plan = atlasMod.planLocalTilePatch([10, 11, 40], env.oldAt, env.newAt, env.isSafeFlat, env.isRemovable, env.hasCutoutAt)
+    assert.deepEqual(plan, {
+      moves: [{ fromIdx: 10, toIdx: 11, tile: 'b' }],
+      doorOpens: [40],
+      removals: [],
+    })
+  })
+
+  it('handles locked doors (L/K) and bush cuts locally, and falls back cleanly on structural walls or unmatched spawns', () => {
+    const okEnv = makeEnv({ 5: 'L', 6: 'K', 20: '*' }, { 5: '.', 6: '.', 20: '.' })
+    const okPlan = atlasMod.planLocalTilePatch([5, 6, 20], okEnv.oldAt, okEnv.newAt, okEnv.isSafeFlat, okEnv.isRemovable, okEnv.hasCutoutAt)
+    assert.deepEqual(okPlan, { moves: [], doorOpens: [5, 6], removals: [20] })
+
+    // Unmatched new 'b' without a removed 'b' must fall back to full rebuild (null).
+    const spawnEnv = makeEnv({ 12: '.' }, { 12: 'b' })
+    assert.equal(atlasMod.planLocalTilePatch([12], spawnEnv.oldAt, spawnEnv.newAt, spawnEnv.isSafeFlat, spawnEnv.isRemovable, spawnEnv.hasCutoutAt), null)
+
+    // Wall destruction '#' -> '.' must fall back to full rebuild (null).
+    const wallEnv = makeEnv({ 7: '#' }, { 7: '.' })
+    assert.equal(atlasMod.planLocalTilePatch([7], wallEnv.oldAt, wallEnv.newAt, wallEnv.isSafeFlat, wallEnv.isRemovable, wallEnv.hasCutoutAt), null)
   })
 })

@@ -15,14 +15,15 @@
  * - Foes neither see it nor strike it; walkers walk round it as round a pot (`enemies.ts` `walk`). A charge goes
  *   through it.
  */
-import type { Dir, Echo, EchoBlow, Enemy } from '../types'
+import type { Dir, Echo, EchoBlow, Enemy, GameState } from '../types'
 import { HERO_R } from '../types'
+import { MESSAGES, type VoiceMessage } from '../world/messages'
 import { TILE_INFO, isViewBlock } from '../world/tiles'
 import { isMirror } from '../world/puzzles'
 import { hitEnemy, type Ctx, type HitOpts } from './combat'
 import { enemyActive } from './enemies'
-import { bladeHits } from './hero'
-import { circleBlocked, circleOnTile, has, lineClear, solidTile, tileAt } from './map'
+import { bladeHits, openDialog } from './hero'
+import { circleBlocked, circleOnTile, clearFlag, condMet, has, lineClear, setFlag, solidTile, tileAt } from './map'
 import { puzzleInfo } from './puzzles/info'
 import { STATS } from './spawn'
 import { dirAngle, toDir } from './util'
@@ -32,6 +33,83 @@ export const ECHO_R = HERO_R
 
 /** Beyond this from the hero, out of doors, an echo is gone: it is a screen away (the foes' neighbourhood). */
 const FAR = { x: 15, y: 12 }
+
+/** S9 ("IS IT ON?"): flags and distances for carrying voice messages on the Dictaphone. */
+const HOLD_PREFIX = 'msg.hold:'
+const DONE_PREFIX = 'msg.done:'
+const MSG_REACH = 2.4
+const COMBAT_NEAR = 5.5
+
+/** True when `npcId` is `want` or one of its dusk/lake variants (`keeper.lake`, `mossa.dusk`). */
+export function sameVoiceNpc(npcId: string, want: string): boolean {
+  return npcId === want || (want === 'keeper' && npcId === 'keeper.lake') || (want === 'mossa' && npcId === 'mossa.dusk')
+}
+
+/** The voice message currently recorded on the Dictaphone (`msg.hold:<id>`), or null. */
+export function heldMessage(s: GameState): VoiceMessage | null {
+  for (const m of MESSAGES) if (has(s, `${HOLD_PREFIX}${m.id}`)) return m
+  return null
+}
+
+/** True while standing near the recipient of the currently held Dictaphone voice message (pulses the HUD REC LED). */
+export function nearRecipient(s: GameState, msg = heldMessage(s)): boolean {
+  if (!msg) return false
+  const h = s.hero
+  return s.map.npcs.some(n => sameVoiceNpc(n.id, msg.to) && Math.hypot(n.x - h.x, n.y - h.y) <= MSG_REACH + 0.8)
+}
+
+function clearMessageHold(s: GameState) {
+  for (const f of Object.keys(s.flags)) if (f.startsWith(HOLD_PREFIX)) clearFlag(s, f)
+}
+
+/** Play back `msg` to `npc`, clearing the tape hold and marking `msg.done:<id>`. */
+export function deliverMessage(c: Ctx, npc: { id: string; look: string }, msg: VoiceMessage) {
+  const s = c.s
+  clearMessageHold(s)
+  setFlag(s, `${DONE_PREFIX}${msg.id}`)
+  const live = s.map.npcs.find(n => n.id === npc.id)
+  if (live) live.dir = toDir(s.hero.x - live.x, s.hero.y - live.y, live.dir)
+  openDialog(c, msg.play, msg.who ?? npc.look)
+  c.ev.push({ type: 'sound', name: 'record' })
+  c.ev.push({ type: 'talk' })
+}
+
+/**
+ * Out of combat, pressing B with the Dictaphone near a recipient plays back the carried voice message;
+ * near an eligible undelivered sender records theirs onto the tape. Everywhere else returns false so
+ * normal combat/puzzle Echo placement runs untouched (without erasing any held tape).
+ */
+function tryTapeMessage(c: Ctx): boolean {
+  const s = c.s
+  const h = s.hero
+  if (!s.hush && s.map.enemies.some(e => !e.dead && enemyActive(c, e) && Math.hypot(e.x - h.x, e.y - h.y) < COMBAT_NEAR)) return false
+  const near = s.map.npcs
+    .filter(n => Math.hypot(n.x - h.x, n.y - h.y) <= MSG_REACH)
+    .sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))
+  if (!near.length) return false
+  const held = heldMessage(s)
+  if (held) {
+    const to = near.find(n => sameVoiceNpc(n.id, held.to))
+    if (to) { deliverMessage(c, to, held); return true }
+  }
+  for (const npc of near) {
+    const msg = MESSAGES.find(m =>
+      sameVoiceNpc(npc.id, m.from)
+      && !has(s, `${DONE_PREFIX}${m.id}`)
+      && !has(s, `${HOLD_PREFIX}${m.id}`)
+      && condMet(s, c.w, m.when, -1),
+    )
+    if (!msg) continue
+    clearMessageHold(s)
+    setFlag(s, `${HOLD_PREFIX}${msg.id}`)
+    npc.dir = toDir(h.x - npc.x, h.y - npc.y, npc.dir)
+    openDialog(c, msg.rec, npc.look)
+    c.ev.push({ type: 'sound', name: 'record' })
+    c.ev.push({ type: 'talk' })
+    return true
+  }
+  return false
+}
 
 /**
  * May an echo be left at (x, y)? On floor: not on a pit or water, not on a block that is or may come up (a crystal
@@ -57,8 +135,9 @@ export function echoMayStand(c: Ctx, x: number, y: number): boolean {
   return !circleBlocked(c.w, m, x, y, ECHO_R - 0.04)
 }
 
-/** B with the echo in hand: leave one here (the one before goes), or buzz where none may stand. */
+/** B with the echo in hand: carry/deliver a voice message near its speaker, else leave a take here (or buzz where none may stand). */
 export function setEcho(c: Ctx): boolean {
+  if (tryTapeMessage(c)) return true
   const s = c.s
   const h = s.hero
   if (!echoMayStand(c, h.x, h.y)) { c.ev.push({ type: 'error' }); return false }

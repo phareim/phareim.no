@@ -150,6 +150,7 @@ export const WILDWOOD: MapDef = {
   codes: [
     { word: 'ECHO', flag: 'riddle1' },
     { word: 'STEPS', flag: 'riddle2' },
+    { word: 'ONCE', flag: 'riddle3', when: { flags: ['riddle1', 'riddle2'] } },
   ],
   marks: {
     // ---- Coming and going ----
@@ -266,6 +267,7 @@ export const WILDWOOD: MapDef = {
         when: { flags: ['deck.grove'], not: ['said.owl.who'] }, set: 'said.owl.who',
         lines: ['OWL: SHE HIRED ME FOR MY WISDOM. I KNEW ONE WORD. WHO.', 'OWL: DOWN AMONG THE SHELVES, IT WAS THE RIGHT WORD.'],
       },
+      { when: { flags: ['riddle3'], not: ['said.owl.once'] }, set: 'said.owl.once', lines: ['OWL: HOO. FORTY YEARS IN THIS TREE, AND I NEVER SAW THAT TWICE.'] },
       {
         when: { notFlag: 'riddle1' },
         lines: [
@@ -281,6 +283,13 @@ export const WILDWOOD: MapDef = {
         ],
       },
       { when: { flags: ['item:prism'], not: ['said.owl.night'] }, set: 'said.owl.night', lines: ['OWL: I WORK NIGHTS. THERE HAD NOT BEEN ONE SINCE TUESDAY. I AM VERY FAR BEHIND.'] },
+      {
+        when: { notFlag: 'riddle3' },
+        lines: [
+          'OWL: HOO. ONE LAST WORD LIES IN THE STONES. NO CHEST FOR THIS ONE.',
+          'OWL: TWICE BREAKS ME. A TAPE CANNOT KEEP ME. HOW MANY TIMES DOES A FIRST TIME COME?',
+        ],
+      },
       { lines: ['OWL: HOO. YOU ARE WISER THAN YOU LOOK. THAT IS A COMPLIMENT, FROM AN OWL.'] },
     ]),
     y: npc('toby', 'toby', [

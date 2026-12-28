@@ -146,6 +146,8 @@ export function enterMap(world: World, s: GameState, mapId: string, entryId: str
   s.disc = null
   s.hook = null
   s.echo = null
+  s.once = null
+  delete s.onceReady
   if (!at) s.entry = { map: mapId, entry: entryId }
   // A land walked into is drawn on the MAP page's chart of the world (and the QUEST line stops pointing at the gates).
   if (info.def.away) setFlag(s, `seen:${mapId}`)
@@ -307,10 +309,17 @@ function play(c: Ctx, dt: number, inp: Input) {
     // (With none about there is nothing to be safe from, and he need not flicker.)
     if (s.map.enemies.some(e => !e.dead && Math.hypot(e.x - s.hero.x, e.y - s.hero.y) < NEAR)) s.hero.invuln = Math.max(s.hero.invuln, SAFE)
   }
-  if (!s.hush && !s.newYear?.full) stepEnemies(c, wdt)
+  if (!s.hush && !s.newYear?.full && !s.once) stepEnemies(c, wdt)
   stepObjects(c, wdt)
   if (s.mode !== 'play' || s.demo) return
   stepNewYear(c, dt, inp, hour)
+  if (s.once) {
+    if (s.map.id !== 'wildwood') { s.once = null; delete s.onceReady }
+    else if (s.onceReady !== false) {
+      s.once.t += dt
+      if (s.once.t >= 11) { s.once = null; delete s.onceReady }
+    }
+  }
   stepHook(c, dt)
   stepLuna(c, dt)
   if (s.mode !== 'play') return

@@ -82,6 +82,8 @@ export interface ZeldaAudio {
   duel(d: Duel | null): void
   sfx(name: SfxName): void
   jingle(name: JingleName): void
+  /** Mechanical Walkman cassette rewind whirr + stop click (played when rewinding back after death). */
+  rewind(): void
   pause(on: boolean): void
   setMuted(muted: boolean): void
   /** Which sound chip plays: '8-bit' (the default) or '16-bit'. The songs are the same; a playing track crossfades, it does not start over. */
@@ -4050,6 +4052,25 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       try {
         duck(playJingle(j, SPC_JINGLE_LEAD[name]))
       } catch { /* ignore */ }
+    },
+
+    rewind() {
+      if (!ac || muted) return
+      sfxDry = true
+      try {
+        // 1. REW key latch clack.
+        nz({ dur: 0.022, vol: 0.42, f: 2100, q: 2.2 })
+        tone({ f: 165, to: 78, dur: 0.05, type: 'sine', vol: 0.34 })
+        // 2. High-speed motor whirr + fluttering reverse oxide hiss zipping back onto the reel.
+        tone({ f: 120, to: 580, dur: 0.48, type: 'triangle', vol: 0.11, at: 0.04, attack: 0.05 })
+        tone({ f: 780, to: 1560, dur: 0.24, type: 'sine', vol: 0.055, at: 0.12, attack: 0.04 })
+        nz({ dur: 0.46, vol: 0.11, f: 2600, q: 1.4, at: 0.04, attack: 0.04 })
+        // 3. Auto-stop clunk + PLAY head drop.
+        nz({ dur: 0.026, vol: 0.46, f: 1650, q: 2.4, at: 0.52 })
+        tone({ f: 145, to: 62, dur: 0.06, type: 'sine', vol: 0.36, at: 0.52 })
+        nz({ dur: 0.018, vol: 0.28, f: 3000, q: 2.8, at: 0.57 })
+      } catch { /* context closed */ }
+      sfxDry = false
     },
 
     pause(on) {

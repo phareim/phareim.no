@@ -8,6 +8,7 @@ import { KEYBOARD_KEYS, TOUCH_KEYS, shortKeys, subst, type HudKeys } from '../ke
 import { drawText, textWidth, wrapText, GLYPH_H } from '../../base/pixel/font'
 import { sprite } from './sheet'
 import { hasBigKey, keyCount, mapDef } from '../engine/map'
+import { heldMessage, nearRecipient } from '../engine/echo'
 import { sideStage } from './sideStage'
 import { asksChoice } from '../engine/game'
 import { itemIconName } from './itemIcon'
@@ -270,6 +271,23 @@ export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boo
       g.fillRect(bx + 3, 21, 16, 2)
       g.fillStyle = skin.cool
       g.fillRect(bx + 3, 21, Math.round(16 * rest), 2)
+    }
+    // S9 ("IS IT ON?"): glowing red REC LED dot on the Dictaphone box while carrying a voice message.
+    const tape = !jumps && inv.selected === 'echo' ? heldMessage(s) : null
+    if (tape) {
+      const near = nearRecipient(s, tape)
+      const bright = still ? true : near ? Math.floor(time * 4) % 2 === 0 : Math.floor(time * 2) % 2 === 0
+      const dx = bx + 16
+      const dy = 6
+      g.fillStyle = skin.outline
+      g.fillRect(dx - 1, dy, 5, 3)
+      g.fillRect(dx, dy - 1, 3, 5)
+      g.fillStyle = bright ? '#ff2a55' : '#9c1b3a'
+      g.fillRect(dx, dy, 3, 3)
+      if (bright) {
+        g.fillStyle = near ? '#fff0f4' : '#ff9ab0'
+        g.fillRect(dx, dy, 1, 1)
+      }
     }
   }
   const tray: Box = [2, 2, trayW, trayH]

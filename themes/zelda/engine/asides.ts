@@ -73,7 +73,7 @@ export function stepAsides(c: Ctx, dt: number, inp: Input) {
   k.calm += dt
   if (k.fell !== null) k.fell += dt
   if (k.street !== null) k.street = has(s, 'item:sword') ? null : k.street + dt
-  k.idle = inp.move.x || inp.move.y || inp.aPress || inp.bPress ? 0 : k.idle + dt
+  k.idle = inp.move.x || inp.move.y || inp.aPress || inp.bPress || s.once || s.newYear ? 0 : k.idle + dt
   if (k.box !== null) {
     // (He has talked with them: what they would have said in passing has been said.)
     k.said[`box:${k.box}`] = true
@@ -181,7 +181,7 @@ function trouble(c: Ctx, near: number): boolean {
   const { s } = c
   const h = s.hero
   const m = s.map
-  if (h.auto || h.knock || h.act === 'hurt' || h.side || m.projectiles.length || falling(s) || s.newYear) return true
+  if (h.auto || h.knock || h.act === 'hurt' || h.side || m.projectiles.length || falling(s) || s.newYear || s.once) return true
   return !s.hush && m.enemies.some(e => !e.dead && enemyActive(c, e) && Math.hypot(e.x - h.x, e.y - h.y) < near)
 }
 

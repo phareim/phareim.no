@@ -34,7 +34,8 @@ import { BEACH_BEAT, createLabels, drawExitLabels, queueExits, type Emit } from 
 import { forgetKept, keptBlank, watchInk } from '../../base/pixel/kept'
 import { echoSprite, frameCount, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT, struckSprite } from './sheet'
 import { drawFloorMarks } from './floorMarks'
-import { finalePainter, foePic, folkPic, newYearPic, setFinalePainter, setNewYearPic, type FinalePainter, type PicKit, type Standing } from './pics'
+import { finalePainter, foePic, folkPic, newYearPic, onceMaker, setFinalePainter, setNewYearPic, setOnceMaker, type FinalePainter, type PicKit, type Standing } from './pics'
+import type { Once } from './once'
 import { dirVec, toDir } from '../engine/util'
 import type { HeroLook } from './heroLook'
 import type { HeroColors } from '../../miniworld/types'
@@ -80,6 +81,13 @@ function ensureNewYear(): void {
   if (newYearPic() || yearLoading || import.meta.server) return
   yearLoading = true
   import('./newyear').then((m) => { setNewYearPic(m.newYear); yearLoading = false }, () => { setTimeout(() => { yearLoading = false }, 4000) })
+}
+/** Riddle Grove's eleven seconds of cut-paper snow (`once.ts`), preloaded once the first two riddles are solved. */
+let onceLoading = false
+function ensureOnce(): void {
+  if (onceMaker() || onceLoading || import.meta.server) return
+  onceLoading = true
+  import('./once').then((m) => { setOnceMaker(m.createOnce); onceLoading = false }, () => { setTimeout(() => { onceLoading = false }, 4000) })
 }
 
 /** NPC looks that live on the town's beach and move on its slow beat. */
@@ -1904,8 +1912,27 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   }
 
   /** What comes over the finished scene: a blow's light, then a death or a door closing (`Kit.flashFade`). */
+  let onceInst: Once | null = null
   function flashFade(g: G, s: GameState, ui: FrameUI, dt: number, place: Place, reach = Infinity): number {
     if (s.newYear) newYearPic()?.paint(g, { s, n: s.newYear, time, reduced: ui.reducedMotion, w: vw, h: vh, top: insets.top * dpr / scale, at: place, folk: [s.hero, ...(s.luna ? [s.luna] : []), ...s.map.npcs.filter(o => o.look !== 'rack')].map(at => ({ ...place(at.x, at.y + 6 / T), at })) })
+    if (s.once) {
+      const make = onceMaker()
+      if (make) {
+        if (!onceInst) {
+          const info = mapInfo(world, s.map.id)
+          const stones: Array<readonly [number, number]> = []
+          for (const [idx, ch] of info.glyphs) if ('ONCE'.includes(ch)) stones.push([idx % info.w, Math.floor(idx / info.w)])
+          onceInst = make(Math.floor(Date.now() / 1000) || 1, { x: 32, y: 1, w: 14, h: 11 }, stones)
+        }
+        if (!ui.paused) wake(0.35)
+        onceInst.paint(g, {
+          t: s.once.t, w: vw, h: vh,
+          at: (x, y) => place(x, y),
+          folk: [s.hero, ...(s.luna ? [s.luna] : []), ...s.map.npcs.filter(o => o.look !== 'rack')].map(o => ({ x: o.x, y: o.y + 6 / T, tall: 15 })),
+          reduced: ui.reducedMotion,
+        })
+      }
+    }
     if (flash.t > 0) {
       blow.flash(g, s, flash, vw, vh, ui.reducedMotion)
       if (!ui.paused) flash.t -= dt
@@ -2828,6 +2855,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (turn.id && views.has(turn.id)) arrive(turn.id, RENEW_NIGHT_MS, false)
     lastDrawn = ''
     dawnAt = 0
+    onceInst = null
     // (Looked at once here, so that a loss is known from this moment on: it may come again before the next frame.)
     keptBlank()
   }
@@ -2836,6 +2864,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     frameState = s
     if (s.finale || finaleNear(s)) ensureFinalePainter(s.map.id)
     if (s.daytime !== null && s.flags['ny.given'] && s.map.id === 'overworld' && s.hero.x > 60) ensureNewYear()
+    if (s.map.id === 'wildwood' && (s.once || (!s.flags.riddle3 && s.flags.riddle1 && s.flags.riddle2))) ensureOnce()
+    if (!s.once) onceInst = null
+    else if (onceMaker()) s.onceReady = true
     heal(s)
     // A view whose camera turns says so again each frame (`setFacing`); every other picture is the classic way round.
     facing = 0

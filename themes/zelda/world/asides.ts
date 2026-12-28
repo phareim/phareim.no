@@ -23,6 +23,7 @@ export const ASIDES: readonly AsideDef[] = [
   { id: 'luna.book', who: 'luna', map: 'shrine', near: { x: 26.5, y: 44.5, r: 4 }, when: { ...NOW, flag: 'read.book' }, soon: true, line: 'HE ONLY MISSED ONE.' },
   { id: 'luna.shrine', who: 'luna', map: 'shrine', cell: '1,3', when: NOW, line: 'IT HUMS. LIKE MY ROOM.' },
   // ---- Luna, in the Wildwood and the labs she came out of ----
+  { id: 'luna.once', who: 'luna', map: 'wildwood', near: { x: 39, y: 5, r: 6 }, when: { ...NOW, flag: 'riddle3' }, soon: true, line: 'NO TWO OF THEM WERE ALIKE.' },
   { id: 'luna.fence', who: 'luna', map: 'wildwood', near: { x: 52, y: 30, r: 3.6 }, when: NOW, line: 'I RAN HERE. IT WAS LONGER.' },
   { id: 'luna.syrup', who: 'luna', map: 'wildwood', near: { x: 72.5, y: 34.5, r: 3.6 }, when: { ...NOW, notFlag: 'said.mossa.luna' }, line: 'IT SMELLS OF SYRUP.' },
   // (It stands between the bunks now.)

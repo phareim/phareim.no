@@ -11,6 +11,7 @@ import * as THREE from 'three'
 import { dither, INK, Plate } from '../../foes/cutout'
 import { ridgeOf } from '../atlas8bit'
 import { createPaperDepthMaterial, createPaperStandeeMaterial } from '../paperShader'
+import { DAY, DAY_LENGTH } from '../../../engine/day'
 import { SIGNS, SIGN_Z, STAIRS, STAIR_MID, TERRACE, signX, signs as front } from '../../../world/stairs'
 import { graves } from './coast/graves'
 import { SIGN_LIT, buildHouseTop, profileSign } from './house'
@@ -175,6 +176,63 @@ const cassette = (sideB: boolean): Draw => (p) => {
 const prism: Draw = (p) => {
   p.poly([3, 14, 9, 14, 11, 18, 1, 18], WOOD, { lit: WOOD_L })
   p.poly([6, 0, 12, 7, 6, 15, 0, 7], (x, y) => (x > 6 ? (y > 7 ? '#c4642c' : '#ffb13f') : y > 7 ? '#ffd23f' : '#fff1b0'))
+}
+
+/** G2 Home Glade Sundial: weathered violet-slate plinth + cream engraved dial + stone/brass gnomon (matches `finaleCoast.ts:390`). */
+const sundial: Draw = (p) => {
+  // Base step & weathered violet-slate column plinth
+  p.poly([4, 21, 18, 21, 19, 24, 3, 24], '#362c58', { lit: '#6a5a9a', shade: '#22183c' })
+  p.poly([6, 11, 16, 11, 16, 21, 6, 21], (x, y) => (y % 4 === 0 ? '#362c58' : x < 10 ? '#5b4e8c' : '#4a4078'), { lit: '#8a7ab8', shade: '#2c224a' })
+  // Wide top stone slab + cream engraved dial face with dark ink hour ticks
+  p.poly([1, 7, 21, 7, 21, 11, 1, 11], '#6a5a9a', { lit: '#a898d8', shade: '#362c58' })
+  p.poly([3, 8, 19, 8, 19, 10, 3, 10], '#f0e2c6', { ink: null })
+  for (const tx of [5, 8, 11, 14, 17]) p.dot(tx, 9, INK, 1, 1)
+  // Triangular stone & brass gnomon fin rising above the dial plate
+  p.poly([10, 0, 14, 7, 8, 7], (x) => (x === 10 ? '#ffd23f' : '#8a7ab8'), { lit: '#c4b8ee', shade: '#4a4078' })
+}
+
+/** Side-B 20:41 phosphor notch floating beside Home Glade's sundial rim (where the shadow stood forty years ago). */
+const ghostDialMark: Draw = (p) => {
+  p.dot(2, 2, '#5cf8e0', 5, 1)
+  p.dot(3, 1, '#ffffff', 3, 1)
+  p.dot(3, 3, '#ff6cc8', 3, 1)
+}
+
+export interface SundialShadow {
+  /** Radians around the vertical axis: `-1.18` west (dawn) → `0` north (noon) → `+1.12` east (dusk 20:33). */
+  angle: number
+  /** Normalized shadow reach (0.45 short noon .. 1.0 long dusk/dawn). */
+  length: number
+  visible: boolean
+  moon: boolean
+  /** True before the Sun Prism (`daytime === null`), when the dial is frozen at 20:33 dusk. */
+  stuck: boolean
+}
+
+export const SUNDIAL_AT = { x: 53.5, z: 30.2 } as const
+
+/**
+ * Pure G2 Home Glade sundial shadow kinematics:
+ * - Pre-Prism (`daytime === null`): frozen rigidly at `20:33` dusk (`+1.12 rad`, full length).
+ * - Post-Prism (`daytime !== null`): sweeps dawn (420) → short north noon (580) → east dusk (720/0),
+ *   fading through twilight and returning as a faint cool moonlight shadow around midnight (140..320).
+ */
+export function sundialShadow(daytime: number | null): SundialShadow {
+  if (daytime === null) return { angle: 1.12, length: 1.0, visible: true, moon: false, stuck: true }
+  const t = ((daytime % DAY_LENGTH) + DAY_LENGTH) % DAY_LENGTH
+  if (t >= 390 || t <= 95) {
+    // Unwrap daytime arc continuously across midnight/dusk wrap: 390 (early dawn) -> 580 (noon) -> 720 (dusk) -> 815 (blueEve)
+    const lin = t < 390 ? t + DAY_LENGTH : t
+    const u = Math.max(-1, Math.min(1, (lin - 580) / 140)) // -1 dawn, 0 noon, +1 dusk (720/0)
+    const angle = u < 0 ? u * 1.18 : u * 1.12
+    const length = 0.45 + 0.55 * u * u
+    return { angle, length, visible: true, moon: false, stuck: false }
+  }
+  if (t >= 140 && t <= 320) {
+    const u = (t - DAY.midnight) / 90 // -1 .. +1 across night
+    return { angle: u * 0.85, length: 0.6 + 0.2 * u * u, visible: true, moon: true, stuck: false }
+  }
+  return { angle: 0, length: 0, visible: false, moon: false, stuck: false }
 }
 
 /** Phosphor Side-B cutout of Bo's 80s van parked on the beach behind him forty years ago. */
@@ -409,6 +467,22 @@ function dress(ctx: ZoneBuildContext): void {
   const signs2 = top2 ? [false, true].map(s => float(cut(26, 24, joystick(s)), 85.5, top2.y - 0.1, top2.z - 0.05)) : []
   if (top2) glow(85.5, top2.z + 0.5, top2.y + 0.7, '#3ff0ff', 3.4, 0.5)
 
+  // ---- Home Glade Sundial (G2: frozen at 20:33 pre-Prism, sweeps with `daytime` once the sun moves) ----
+  const dialY = ctx.groundY(SUNDIAL_AT.x, SUNDIAL_AT.z)
+  stand(cut(22, 26, sundial), SUNDIAL_AT.x, dialY, SUNDIAL_AT.z)
+  // Dynamic flat cut-paper shadow strip pivoting smoothly over the grass around the sundial's foot.
+  const dialShadowGeo = new THREE.PlaneGeometry(0.24, 1.45)
+  dialShadowGeo.rotateX(-Math.PI / 2)
+  dialShadowGeo.translate(0, 0, -0.72)
+  const dialShadowMat = new THREE.MeshBasicMaterial({ color: '#140a28', transparent: true, opacity: 0.56, depthWrite: false })
+  const dialShadow = new THREE.Mesh(dialShadowGeo, dialShadowMat)
+  dialShadow.position.set(SUNDIAL_AT.x, dialY + 0.035, SUNDIAL_AT.z - 0.05)
+  dialShadow.castShadow = false
+  dialShadow.renderOrder = 2
+  ctx.addDynamic(dialShadow)
+  ctx.trackDisposable(dialShadowGeo)
+  ctx.trackDisposable(dialShadowMat)
+
   // ---- Side B ("then") phosphor echoes on the coast ----
   const sideBLoose: Array<{ geo: Geo; at: THREE.Vector3; mesh?: THREE.Mesh; bob?: number }> = []
   const floatB = (c: Cut, x: number, y: number, z: number, bob = 0) => {
@@ -417,6 +491,8 @@ function dress(ctx: ZoneBuildContext): void {
     sideBLoose.push(o)
     return o
   }
+  // Side-B 20:41 phosphor mark on Home Glade's sundial dial face (forty years earlier)
+  floatB(cut(9, 5, ghostDialMark), SUNDIAL_AT.x + 0.34, dialY + 0.88, SUNDIAL_AT.z + 0.05, 0)
   // Bo's parked van on the beach behind him (connecting Beach Bo to Under the Pond)
   floatB(cut(38, 24, ghostVan), 35.4, ctx.groundY(35.4, 30.8), 30.8, 0)
   ctx.addLight({ x: 35.4, y: 31.1, z: 0.8, r: 3.4, color: '#5cf8e0', a: 0.03, sideBBoost: 18 })
@@ -488,6 +564,14 @@ function dress(ctx: ZoneBuildContext): void {
       if (o.bob) o.mesh!.position.set(o.at.x, o.at.y + px(Math.sin(t * 1.0 + o.bob * 2.1) * 1.1), o.at.z)
     })
     tapeSigns.forEach((o, i) => { o.mesh!.visible = i === (isB ? 1 : 0) })
+    const dial = sundialShadow(u.s.daytime)
+    dialShadow.visible = dial.visible
+    if (dial.visible) {
+      dialShadow.rotation.y = -dial.angle
+      dialShadow.scale.set(1, 1, dial.length)
+      dialShadowMat.color.set(dial.moon ? (isB ? '#3ff0ff' : '#283668') : isB ? '#1a2058' : '#140a28')
+      dialShadowMat.opacity = dial.moon ? (isB ? 0.42 : 0.32) : 0.56
+    }
     boards.forEach((pair, i) => pair.forEach((o, on) => {
       o.mesh!.visible = (front.at === i) === !!on
       o.mesh!.position.set(signX(i), o.at.y + (on ? px(1) : 0), o.at.z)

@@ -477,7 +477,7 @@ const talking = ref(false)
 const bannered = ref(false)
 const { navigationLocked, launch } = useTheme()
 const { enter: enterFrame } = useFrame()
-const sound = useSound()
+const sound = useMute()
 const profileSave = useGameSave('zelda')
 /** The profile's hidden slot for the player's keys (`keysStore.ts`). */
 const keysRemote = useGameSave('zelda.keys')
@@ -2150,7 +2150,6 @@ function tuneParts() {
 /** Browsers keep audio asleep until a key or tap; the first one the sound is here for wakes it and starts the music. */
 function onGesture() {
   gestured = true
-  sound.unlock()
   if (!audio) { loadSound(); return }
   wakeSound()
   window.removeEventListener('keydown', onGesture, true)
@@ -2416,8 +2415,9 @@ function handleEvents(events: GameEvent[]) {
         bannerArea = e.name
         break
       case 'scroll': break
-      case 'respawn': save = true; break
+      case 'respawn': a?.rewind(); save = true; break
       case 'died': a?.jingle('gameOver'); break
+      case 'once': paceWake(11.6); save = true; break
       case 'hitStop': if (!reducedMotion.value) hitStopMs = Math.max(hitStopMs, e.ms); break
       case 'exit': leave(e.id, e.to); return
       case 'startOver': askReset(); break

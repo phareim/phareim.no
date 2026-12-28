@@ -28,8 +28,7 @@ import { PAL } from './sprites'
 import type { Light } from './tiles'
 import type { Item } from './wild'
 import { around, hudFont, NEON_SKIN, NOTHING, type Box, type HudSkin } from './hud'
-import { BOOKTABLE_H, GLOBE_H, LECTERN_H, queueBookTable, queueGlobe, queueLectern } from './library'
-import { EASEL_H, queueEasel } from './sketchbook'
+import { BOOKTABLE_H, EASEL_H, GLOBE_H, indoorExits, LECTERN_H } from './exitsIndoor'
 import { keptMap, onForget } from '../../base/pixel/kept'
 
 type G = CanvasRenderingContext2D
@@ -2318,16 +2317,16 @@ export function queueExits(
         break
       }
       case 'globe':
-        queueGlobe(g, e, px, bottom, cy, t, reduced, items, lights, emit)
+        indoorExits()?.queueGlobe(g, e, px, bottom, cy, t, reduced, items, lights, emit)
         break
       case 'booktable':
-        queueBookTable(g, e, px, bottom, cx, cy, t, reduced, items, lights, emit)
+        indoorExits()?.queueBookTable(g, e, px, bottom, cx, cy, t, reduced, items, lights, emit)
         break
       case 'lectern':
-        queueLectern(g, e, px, bottom, cy, t, reduced, items, lights, emit)
+        indoorExits()?.queueLectern(g, e, px, bottom, cy, t, reduced, items, lights, emit)
         break
       case 'easel':
-        queueEasel(g, e, px, bottom, t, reduced, items, lights, emit)
+        indoorExits()?.queueEasel(g, e, px, bottom, t, reduced, items, lights, emit)
         break
       default:
         break

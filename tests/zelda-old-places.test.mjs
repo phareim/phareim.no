@@ -18,7 +18,7 @@ before(async () => {
   P = walker(Z)
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { wrapText } from '../base/pixel/font'; export { subst, TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { speakerOf } from './render/hud'`,
+      contents: `export { wrapText } from '../base/pixel/font'; export { subst, TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { speakerOf } from './render/hud'; export { MESSAGES } from './world/messages'`,
       resolveDir: zelda, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
@@ -61,7 +61,7 @@ const PEOPLE = {
   },
   'toby': { happen: [['item:walkie'], ['luna'], ['boss'], night], due: [[['item:walkie'], 'got:toby:bits50']] },
   'max': { happen: [['luna'], ['boss'], ['item:hook'], ['mistral'], ['gateShut'], night], due: [[[], 'got:max:bombs5']] },
-  'owl': { happen: [['riddle1', 'riddle2'], ['deck.grove'], ['pw.done'], night], due: [] },
+  'owl': { happen: [['riddle1', 'riddle2'], ['riddle3'], ['deck.grove'], ['pw.done'], night], due: [] },
   // (He is told of his grave at the stone itself: `grave.found`, below.)
   'ghost': {
     happen: [['item:cassette'], ['item:sword', 'item:bombBag'], ['pw.done'], ['luna'], ['grave.found'], ['gateShut'], night],
@@ -497,5 +497,53 @@ describe('what the wood leaves in the old places', () => {
     Z.setViewRule(yard, 'iso')
     Z.stepGame(Z.WORLD, yard, 1 / 60, inp())
     assert.ok(!yard.map.npcs.some(n => n.id === 'alma.dusk' || n.id === 'mossa.dusk'), 'dusk duel hides on Side B')
+  })
+
+  it('keeps S9 Dictaphone messages and Q5 ONCE riddle/aside pixel-font clean, <= 3 rows at 180px, and post-game reachable', () => {
+    const FACE = /^[A-Z0-9ÆØÅ .,!?'":;\-()[\]/#%&+=*·↑↓←→\n]*$/
+    assert.equal(X.MESSAGES.length, 5)
+    for (const msg of X.MESSAGES) {
+      const sender = entOf(msg.from)
+      const recipient = entOf(msg.to)
+      assert.ok(sender && recipient, `message ${msg.id} marks exist (${msg.from} -> ${msg.to})`)
+      for (const [list, who] of [[msg.rec, sender.look], [msg.play, msg.who ?? recipient.look]]) {
+        assert.ok(list.length > 0, `message ${msg.id} has lines`)
+        for (const l of list) {
+          for (const keys of [X.KEYBOARD_KEYS, X.TOUCH_KEYS]) {
+            const shown = X.subst(l, keys)
+            assert.match(shown, FACE, `S9 pixel font (${msg.id}): ${l}`)
+            if (!shown.startsWith('(')) assert.ok(X.speakerOf(shown, who), `S9 nameplate (${msg.id}/${who}): ${l}`)
+            assert.ok(X.wrapText(shown, 180).length <= 3, `S9 <= 3 rows at 180px (${msg.id}): ${l}`)
+          }
+        }
+      }
+    }
+
+    // Q5 ONCE code gated on riddle1 + riddle2, Owl lines clean, Luna aside <= 28 chars.
+    const onceCode = Z.WORLD.maps.wildwood.codes.find(c => c.word === 'ONCE')
+    assert.ok(onceCode && onceCode.flag === 'riddle3', 'WILDWOOD has ONCE -> riddle3')
+    assert.deepEqual(onceCode.when, { flags: ['riddle1', 'riddle2'] })
+    const owl = entOf('owl')
+    for (const b of owl.talk) for (const l of b.lines) {
+      for (const keys of [X.KEYBOARD_KEYS, X.TOUCH_KEYS]) {
+        const shown = X.subst(l, keys)
+        assert.match(shown, FACE, `Owl pixel font: ${l}`)
+        assert.ok(X.speakerOf(shown, 'owl'), `Owl nameplate: ${l}`)
+        assert.ok(X.wrapText(shown, 180).length <= 3, `Owl <= 3 rows at 180px: ${l}`)
+      }
+    }
+    const lunaOnce = Z.WORLD.asides.find(a => a.id === 'luna.once')
+    assert.ok(lunaOnce && lunaOnce.line.length <= 28 && FACE.test(lunaOnce.line), 'luna.once aside valid')
+
+    // Post-message Paperwood NPC lines beat pw.done / bridge.down.
+    const sol = beside('papersoldier', ['pw.done', 'msg.done:soldier'])
+    Z.stepGame(Z.WORLD, sol, 1 / 60, inp({ aPress: true, a: true }))
+    assert.match(sol.dialog.lines[0], /^SOLDIER: OFF DUTY\./)
+    P.settle(sol)
+
+    const br = beside('bridge', ['bridge.down', 'msg.done:bridge'])
+    Z.stepGame(Z.WORLD, br, 1 / 60, inp({ aPress: true, a: true }))
+    assert.match(br.dialog.lines[0], /^BRIDGE: WALK IN THE MIDDLE\. MY KNEES ARE PINE/)
+    P.settle(br)
   })
 })

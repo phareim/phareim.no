@@ -11,7 +11,7 @@ import {
   SWORD_REACH, TALK_REST, TEMPEST_WINDOW, THROW_SPEED, WINDUP, roomed,
 } from '../types'
 import { aPlan, type AThing } from './action'
-import { echoBlade, echoOnTile, echoRing, setEcho } from './echo'
+import { deliverMessage, echoBlade, echoOnTile, echoRing, heldMessage, sameVoiceNpc, setEcho } from './echo'
 import { TILE_INFO, isViewBlock } from '../world/tiles'
 import { acquire, bombMax, collectDrop, hitEnemy, hurtHero, rollDrop, type Ctx, type HitOpts } from './combat'
 import { breakShards, enemyActive } from './enemies'
@@ -473,6 +473,12 @@ export function talkTo(c: Ctx, id: string) {
       const step = br.set ? `${got}:${br.set}` : got
       const paid = has(s, step) || (has(s, got) && (!br.set || has(s, br.set)))
       const give = br.give && !paid ? br.give : undefined
+      // S9 ("IS IT ON?"): deliver a carried voice message seamlessly on A only when no gift, one-off beat, question or panel waits.
+      const held = heldMessage(s)
+      if (held && sameVoiceNpc(id, held.to) && !give && !br.set && !br.ask && !br.panel) {
+        deliverMessage(c, { id, look: e.look }, held)
+        return
+      }
       openDialog(c, br.lines, e.look, { give, set: [br.set, ...(give ? [got, step] : [])].filter((x): x is string => !!x), clear: br.clear ? [br.clear] : undefined, panel: br.panel ? { id, panel: br.panel } : undefined })
       if (br.ask) putQuestion(s.dialog!, br.ask)
       c.ev.push({ type: 'talk' })
@@ -1222,7 +1228,7 @@ function stepOnGlyph(c: Ctx) {
   if (ch === undefined) { m.onGlyph = -1; return }
   if (m.onGlyph === idx) return
   m.onGlyph = idx
-  const codes = (c.info.def.codes ?? []).filter(k => !has(s, k.flag))
+  const codes = (c.info.def.codes ?? []).filter(k => !has(s, k.flag) && condFor(c, k.when))
   if (!codes.length) { c.ev.push({ type: 'glyph', x: (idx % m.w) + 0.5, y: Math.floor(idx / m.w) + 0.5, ok: true }); return }
   const next = m.spell + ch
   let ok = true
@@ -1238,6 +1244,11 @@ function stepOnGlyph(c: Ctx) {
     m.spell = ''
     m.spellTiles = []
     m.version++
-    c.ev.push({ type: 'secret' })
+    if (done.flag === 'riddle3') {
+      s.once = { t: 0 }
+      s.onceReady = false
+      m.projectiles.length = 0
+      c.ev.push({ type: 'once' })
+    } else c.ev.push({ type: 'secret' })
   }
 }

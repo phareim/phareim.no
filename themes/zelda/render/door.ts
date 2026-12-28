@@ -14,8 +14,10 @@
  * takes is the engine's affair (`WARP_TIME`, `dying` in `engine/game.ts`).
  */
 import { keptMap, onForget } from '../../base/pixel/kept'
+import { drawText, textWidth } from '../../base/pixel/font'
 import type { GameState } from '../types'
 import { WARP_TIME } from '../types'
+import { wake } from '../pace'
 import { DOTS, ink } from './blow'
 import type { Vec } from './renderer'
 import { hash2 } from './tiles'
@@ -65,7 +67,24 @@ let over: string | CanvasPattern | HTMLCanvasElement | null = null
 let kept: HTMLCanvasElement | null = null
 let shown = ''
 let cells: ImageData | null = null
-onForget(() => { shown = '' })
+/** G5 Part 2 ("The Tape Is Eaten, and Rewound"): death spill + post-respawn mechanical rewind state. */
+const TAPE_IN = 0.72
+const TAPE_FULL = 1.62
+export const REWIND_DUR = 0.75
+export const REWIND_REDUCED = 0.45
+let wasDying = false
+let rewindElapsed = -1
+let rewindDur = REWIND_DUR
+let dyingSeed = 7
+let dyingNight = false
+
+export function resetDying(): void {
+  wasDying = false
+  rewindElapsed = -1
+  rewindDur = REWIND_DUR
+}
+
+onForget(() => { shown = ''; resetDying() })
 
 /** The sheet over the picture; with `cut`, out of it. */
 function lay(g: G, vw: number, vh: number, cut = false) {
@@ -202,13 +221,236 @@ export function drawDoor(g: G, f: DoorFrame): number {
 /** The bloom under the sheet, taken away: what glows, glows through the hole only. */
 export const cutGlow = (g: G, vw: number, vh: number) => lay(g, vw, vh, true)
 
-/** He is down: a second to see it, then the dark, until he stands at the last way in. */
-export function drawDying(g: G, f: DoorFrame): number {
-  const { dying } = f.s
-  const k = dying ? Math.max(0, (dying.t - 1) / 0.8) : 0
-  dark(g, f, k)
-  return k
+export interface DyingPhase {
+  /** 0..1 magnetic ferric-oxide tape spill across the scene. */
+  spilled: number
+  /** 0..1 dark sheet curtain opacity / Bayer coverage. */
+  curtain: number
+  /** Show the cut-paper `REW <<` deck card stamp. */
+  rewCard: boolean
+  /** Show rapid VHS horizontal rewind tracking bars (never under reducedMotion). */
+  tracking: boolean
+  /** Whether the HUD should remain visible over the frame. */
+  hud: boolean
 }
 
-/** Is the HUD on the picture? (It may step out of a death.) */
-export const hudStands = (_s: GameState): boolean => true
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+
+/** Pure G5 death / rewind envelope used by `drawDying` & `hudStands` (exported for unit tests). */
+export function dyingPhase(dyingT: number | null, rewindProgress: number | null): DyingPhase {
+  if (dyingT !== null) {
+    const spilled = clamp01((dyingT - TAPE_IN) / (TAPE_FULL - TAPE_IN))
+    const curtain = clamp01((dyingT - 0.85) / 0.72)
+    return {
+      spilled,
+      curtain,
+      rewCard: dyingT >= 1.32,
+      tracking: false,
+      hud: dyingT < 1.15,
+    }
+  }
+  if (rewindProgress !== null && rewindProgress >= 0 && rewindProgress < 1) {
+    const p = clamp01(rewindProgress)
+    const ease = p * p * (3 - 2 * p)
+    return {
+      spilled: Math.max(0, 1 - p * p * 1.18),
+      curtain: Math.max(0, 1 - ease * 1.12),
+      rewCard: p < 0.62,
+      tracking: p < 0.85,
+      hud: p >= 0.48,
+    }
+  }
+  return { spilled: 0, curtain: 0, rewCard: false, tracking: false, hud: true }
+}
+
+/** Paint tangled unspooled magnetic cassette tape loops curling from dual cassette capstan guides (continuous pixel ribbons). */
+function paintTapeLoops(g: G, vw: number, vh: number, spill: number, night: boolean, seed: number, time: number, rewinding: boolean) {
+  if (spill <= 0.01) return
+  const oxide = night ? '#1d144a' : '#4a2b22'
+  const gloss = night ? '#5cf8e0' : '#8f6046'
+  const altGloss = night ? '#ff5fd0' : '#b88864'
+  const shadow = '#07030f'
+  const reelL = Math.round(vw * 0.24)
+  const reelR = Math.round(vw * 0.76)
+  // During rewind, slack loops whip rapidly taut upward toward the dual capstan guides!
+  const slack = rewinding ? Math.max(0.14, spill * spill) : spill
+  const loops = 5
+  const segs = 32
+  for (let l = 0; l < loops; l++) {
+    const fromX = l % 2 === 0 ? reelL : reelR
+    const toX = l % 2 === 0 ? reelR : reelL
+    const sway = (hash2(l, seed, 11) - 0.5) * vw * 0.52
+    const deep = vh * (0.30 + 0.145 * l) * spill
+    const twist = 2.2 + hash2(l, seed, 12) * 1.9
+    const phase = hash2(l, seed, 13) * Math.PI * 2 + (rewinding ? -time * 18 : time * 1.2)
+    const ribbonLit = l % 2 === 0 ? gloss : altGloss
+    const reach = Math.max(3, Math.floor(segs * Math.min(1, spill * 1.15)))
+    let prevX = fromX
+    let prevY = -2
+    for (let i = 1; i <= reach; i++) {
+      const u = i / segs
+      const arch = Math.sin(u * Math.PI)
+      const nx = Math.round(fromX + (toX - fromX) * u + sway * arch + Math.sin(u * Math.PI * twist + phase) * (15 + l * 5) * slack)
+      const ny = Math.round(-2 + deep * arch + Math.cos(u * Math.PI * (twist * 0.75) + phase) * (9 + l * 3.5) * slack)
+      const dist = Math.max(Math.abs(nx - prevX), Math.abs(ny - prevY), 1)
+      const steps = Math.max(1, Math.ceil(dist / 2))
+      for (let s = 0; s <= steps; s++) {
+        const px = Math.round(prevX + ((nx - prevX) * s) / steps)
+        const py = Math.round(prevY + ((ny - prevY) * s) / steps)
+        g.fillStyle = shadow
+        g.fillRect(px - 1, py + 2, 3, 2)
+        g.fillStyle = oxide
+        g.fillRect(px - 1, py - 1, 3, 3)
+        g.fillStyle = ribbonLit
+        g.fillRect(px - 1, py - 1, 3, 1)
+      }
+      prevX = nx
+      prevY = ny
+    }
+  }
+  // Twin cassette deck guide teeth at top edge where the unspooled tape feeds out
+  if (spill > 0.08) {
+    for (const rx of [reelL, reelR]) {
+      g.fillStyle = shadow
+      g.fillRect(rx - 5, 0, 10, 4)
+      g.fillStyle = night ? '#2a346e' : '#6c5a74'
+      g.fillRect(rx - 4, 0, 8, 3)
+      g.fillStyle = gloss
+      g.fillRect(rx - 3, 1, 6, 1)
+    }
+  }
+}
+
+/** Paint crisp horizontal VHS rewind tracking creases zipping up the screen during mechanical rewind. */
+function paintRewindBars(g: G, vw: number, vh: number, time: number, night: boolean, strength: number) {
+  const hi = night ? '#5cf8e0' : '#fff2dc'
+  const lo = night ? '#ff5fd0' : '#0b0616'
+  g.globalAlpha = Math.min(0.85, strength * 0.9)
+  for (let i = 0; i < 3; i++) {
+    const y = Math.floor(((vh - ((time * (210 + i * 55) + i * 73) % (vh + 16))) + vh + 16) % (vh + 16)) - 8
+    g.fillStyle = lo
+    g.fillRect(0, y + 1, vw, 2)
+    g.fillStyle = hi
+    g.fillRect(0, y, vw, 1)
+  }
+  g.globalAlpha = 1
+}
+
+/** Crisp G4 cut-paper `REW <<` cassette deck card stamp centered in the lower third. */
+function paintRewCard(g: G, vw: number, vh: number, night: boolean, time: number, reduced: boolean) {
+  const label = 'REW'
+  const tw = textWidth(label)
+  const w = tw + 22
+  const h = 15
+  const x = Math.round((vw - w) / 2)
+  const y = Math.round(vh * 0.72)
+  const body = night ? '#0b0a2a' : '#f0e2c6'
+  const lit = night ? '#5cf8e0' : '#fffaec'
+  const shade = night ? '#2a7f9c' : '#c0a488'
+  const line = night ? '#04040e' : '#0b0616'
+  const fg = night ? '#d8f4ff' : '#2a1838'
+  const pip = night ? '#ff5fd0' : '#b02a5c'
+  // 1 px outline + drop shadow + G4 cut-paper card face
+  g.fillStyle = 'rgba(7,3,15,0.55)'
+  g.fillRect(x + 1, y + 2, w + 1, h)
+  g.fillStyle = line
+  g.fillRect(x - 1, y, w + 2, h)
+  g.fillRect(x, y - 1, w, h + 2)
+  g.fillStyle = body
+  g.fillRect(x, y, w, h)
+  g.fillStyle = lit
+  g.fillRect(x, y, w, 1)
+  g.fillRect(x, y, 1, h)
+  g.fillStyle = shade
+  g.fillRect(x, y + h - 1, w, 1)
+  g.fillRect(x + w - 1, y, 1, h)
+  drawText(g, label, x + 5, y + 4, fg)
+  // Twin left-pointing mechanical rewind arrows `<<` (blinking softly on beat, steady under reducedMotion)
+  if (reduced || Math.floor(time * 5) % 2 === 0) {
+    g.fillStyle = pip
+    const ax = x + tw + 9
+    const ay = y + 7
+    for (const dx of [0, 5]) {
+      for (let col = 0; col < 4; col++) g.fillRect(ax + dx + col, ay - col, 1, col * 2 + 1)
+    }
+  }
+}
+
+/**
+ * G5 Part 2 ("The Tape Is Eaten, and Rewound"):
+ * On death, ferric-oxide tape unspools across the darkening sheet with a `REW <<` cut-paper card;
+ * on respawn, the tangled loops zip taut back onto the reels with horizontal VHS tracking bars.
+ * Under `reducedMotion`, runs a gentle 4-step Bayer halftone fade out and back in.
+ */
+export function drawDying(g: G, f: DoorFrame): number {
+  const { dying, mode, view, map } = f.s
+  if (mode === 'exit' || mode === 'won') {
+    resetDying()
+    return 0
+  }
+  const night = view === 'iso'
+  if (dying) {
+    if (!wasDying) {
+      wasDying = true
+      rewindElapsed = -1
+      dyingNight = night
+      dyingSeed = (Math.floor(f.time * 13) + map.id.length * 31) & 0xfff
+    }
+    if (!f.reduced) wake(0.35)
+    const ph = dyingPhase(dying.t, null)
+    if (ph.curtain > 0) {
+      if (f.reduced) {
+        const step = Math.min(4, Math.ceil(ph.curtain * 4))
+        g.fillStyle = step >= 4 ? (night ? NIGHT : DAY).sheet : dots(g, step, night)
+        g.fillRect(0, 0, f.vw, f.vh)
+      } else {
+        dark(g, f, ph.curtain)
+      }
+    }
+    if (!f.reduced && ph.spilled > 0) paintTapeLoops(g, f.vw, f.vh, ph.spilled, night, dyingSeed, f.time, false)
+    if (ph.rewCard) paintRewCard(g, f.vw, f.vh, night, f.time, f.reduced)
+    return ph.curtain
+  }
+
+  // Exact transition out of `s.dying` -> `respawn()`: launch mechanical rewind back onto the doorway!
+  if (wasDying) {
+    wasDying = false
+    rewindDur = f.reduced ? REWIND_REDUCED : REWIND_DUR
+    rewindElapsed = 0
+    if (!f.reduced) wake(rewindDur + 0.1)
+  }
+
+  if (rewindElapsed >= 0) {
+    rewindElapsed += f.dt
+    const progress = rewindElapsed / rewindDur
+    if (progress >= 1) {
+      rewindElapsed = -1
+      return 0
+    }
+    const ph = dyingPhase(null, progress)
+    const useNight = dyingNight || night
+    if (ph.curtain > 0) {
+      if (f.reduced) {
+        const step = Math.min(4, Math.ceil(ph.curtain * 4))
+        g.fillStyle = step >= 4 ? (useNight ? NIGHT : DAY).sheet : dots(g, step, useNight)
+        g.fillRect(0, 0, f.vw, f.vh)
+      } else {
+        dark(g, f, ph.curtain)
+      }
+    }
+    if (!f.reduced) {
+      if (ph.spilled > 0) paintTapeLoops(g, f.vw, f.vh, ph.spilled, useNight, dyingSeed, f.time, true)
+      if (ph.tracking) paintRewindBars(g, f.vw, f.vh, f.time, useNight, 1 - progress)
+    }
+    if (ph.rewCard) paintRewCard(g, f.vw, f.vh, useNight, f.time, f.reduced)
+    return ph.curtain
+  }
+  return 0
+}
+
+/** Is the HUD on the picture? Steps out cleanly while the eaten tape covers the screen and snaps back during rewind. */
+export const hudStands = (s: GameState): boolean => {
+  if (s.dying) return dyingPhase(s.dying.t, null).hud
+  if (rewindElapsed >= 0) return dyingPhase(null, rewindElapsed / rewindDur).hud
+  return true
+}

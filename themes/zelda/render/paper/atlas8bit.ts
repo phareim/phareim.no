@@ -198,6 +198,75 @@ const PAPER_BACK_HEX = '#dfd4c0'
 
 const isWallChar = (t: TileChar) => t === '#' || t === '%' || t === '^'
 const isDoorChar = (t: TileChar) => t === 'L' || t === 'K' || t === 'X'
+/** Movable block/mirror standees whose cutout slot can be relocated in-place on push (`planLocalTilePatch`). */
+const MOVABLE_TILES = new Set<TileChar>(['b', 'B', 'μ', 'ν'])
+
+export interface LocalTilePatchPlan {
+  moves: Array<{ fromIdx: number; toIdx: number; tile: TileChar }>
+  doorOpens: number[]
+  removals: number[]
+}
+
+/**
+ * Classify a small batch of tile mutations (`changed`) into zero-full-rebuild local patches:
+ * - paired push-block / mirror moves (`'b'|'B'|'μ'|'ν'` relocated in-place without re-baking the cutout or arch atlases),
+ * - opening laser gates / locked doors (`'X'|'L'|'K' -> open floor`, sub-patching only a 3×3 rect on ground/arch/emissive),
+ * - ordinary non-structural ground/cutout removals (cut bush, smashed pot, bombed boulder).
+ * Returns `null` when any tile requires a full map rebuild.
+ */
+export function planLocalTilePatch(
+  changed: readonly number[],
+  oldTileAt: (idx: number) => TileChar,
+  newTileAt: (idx: number) => TileChar,
+  isSafeFlat: (idx: number, t: TileChar) => boolean,
+  isRemovable: (idx: number, oldT: TileChar, newT: TileChar) => boolean,
+  hasCutoutAt: (idx: number, tile: TileChar) => boolean,
+): LocalTilePatchPlan | null {
+  const removedMovables: Array<{ idx: number; tile: TileChar; used: boolean }> = []
+  const addedMovables: Array<{ idx: number; tile: TileChar }> = []
+  const rest: number[] = []
+
+  for (let i = 0; i < changed.length; i++) {
+    const idx = changed[i]!
+    const oldT = oldTileAt(idx)
+    const newT = newTileAt(idx)
+    if (MOVABLE_TILES.has(oldT) && !MOVABLE_TILES.has(newT) && isSafeFlat(idx, newT) && hasCutoutAt(idx, oldT)) {
+      removedMovables.push({ idx, tile: oldT, used: false })
+    } else if (!MOVABLE_TILES.has(oldT) && MOVABLE_TILES.has(newT) && isSafeFlat(idx, oldT)) {
+      addedMovables.push({ idx, tile: newT })
+    } else {
+      rest.push(idx)
+    }
+  }
+
+  const moves: LocalTilePatchPlan['moves'] = []
+  for (const add of addedMovables) {
+    const match = removedMovables.find(r => !r.used && r.tile === add.tile)
+    if (!match) return null
+    match.used = true
+    moves.push({ fromIdx: match.idx, toIdx: add.idx, tile: add.tile })
+  }
+
+  const doorOpens: number[] = []
+  const removals: number[] = []
+  for (const r of removedMovables) {
+    if (!r.used) removals.push(r.idx)
+  }
+
+  for (const idx of rest) {
+    const oldT = oldTileAt(idx)
+    const newT = newTileAt(idx)
+    if (isDoorChar(oldT) && isSafeFlat(idx, newT)) {
+      doorOpens.push(idx)
+    } else if (isRemovable(idx, oldT, newT)) {
+      removals.push(idx)
+    } else {
+      return null
+    }
+  }
+
+  return { moves, doorOpens, removals }
+}
 
 /** Flat-ground object tiles that belong on `groundCanvas` rather than as upright cutouts. */
 const FLAT_OBJECT_TILES = new Set<TileChar>([';', ':', '=', 'x', '_', '{', '>', 'f'])
@@ -1008,6 +1077,23 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     watchInk(emissiveStaticCanvas)
   }
 
+  /** True if `t` at `(tx, ty)` is a safe open flat tile (neither structural wall/water/building nor a standing cutout). */
+  function isSafeFlatTile(map: MapState, tx: number, ty: number, t: TileChar, allowWallMask = false): boolean {
+    const idx = ty * cols + tx
+    if (buildingMask[idx] || (!allowWallMask && wallMask[idx]) || ownExits.has(idx)) return false
+    const ownTiles = lookOf(look).zone
+    if (
+      isWallChar(t) || isDoorChar(t) || isBuilding(t) || t === 'D' ||
+      t === '~' || t === 'ω' || t === '=' || t === 'T' || t === 'O' ||
+      t === 'P' || t === 'C' ||
+      isViewBlock(t) || isTerrainChar(t) || isRamp(t) ||
+      !!handmade?.tiles?.includes(t) || !!ownTiles?.(t, tx, ty) ||
+      RUN_TILES.has(t) || LIVE_STANDING_TILES.has(t) || STANDING_TILES.has(t)
+    ) return false
+    if (isArchTile(map, kind, tx, ty)) return false
+    return true
+  }
+
   /** True if a tile mutation at `(tx, ty)` from `oldT` to `newT` is a local non-structural ground/cutout removal (e.g. cut bush, smashed pot, bombed boulder). */
   function isLocalNonStructuralChange(map: MapState, tx: number, ty: number, oldT: TileChar, newT: TileChar): boolean {
     const idx = ty * cols + tx
@@ -1028,19 +1114,70 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     return true
   }
 
-  /** Patch only the 3×3 neighborhood of each changed local tile on `groundStatic`/`ground` and drop removed cutouts. */
+  /** Patch only the 3×3 neighborhoods of local removals, relocated push-blocks/mirrors, and opened doors/gates. */
   function patchLocalTiles(
     map: MapState,
-    changed: readonly number[],
+    plan: LocalTilePatchPlan,
     renderer?: THREE.WebGLRenderer,
-  ): { groundDirty: boolean; cutoutsDirty: boolean } {
+  ): { groundDirty: boolean; archDirty: boolean; cutoutsDirty: boolean } {
     updateTileLayer(baseLayer, world, map)
     const tileFn = (qx: number, qy: number) => tileAtMap(map, kind, qx, qy, near)
     let groundDirty = false
-    const changedSet = new Set(changed)
+    let archDirty = false
+    let cutoutsDirty = false
 
-    for (let ci = 0; ci < changed.length; ci++) {
-      const idx = changed[ci]!
+    const movedToSet = new Set<number>()
+    const dropSet = new Set<number>([...plan.removals, ...plan.doorOpens])
+
+    for (const idx of plan.doorOpens) {
+      wallMask[idx] = 0
+      standeeMask[idx] = 0
+      archDirty = true
+      groundDirty = true
+    }
+
+    for (const mv of plan.moves) {
+      const fromTx = mv.fromIdx % cols
+      const fromTy = Math.floor(mv.fromIdx / cols)
+      const toTx = mv.toIdx % cols
+      const toTy = Math.floor(mv.toIdx / cols)
+      const inst = cutouts.find(c => c.col === fromTx && c.row === fromTy && c.tile === mv.tile)
+      if (inst) {
+        inst.col = toTx
+        inst.row = toTy
+        if (inst.slot.live) {
+          inst.slot.tx = toTx
+          inst.slot.ty = toTy
+          inst.slot.lastFrameKey = ''
+        }
+        cutoutsDirty = true
+      }
+      standeeMask[mv.fromIdx] = 0
+      standeeMask[mv.toIdx] = 1
+      movedToSet.add(mv.toIdx)
+    }
+
+    if (dropSet.size > 0 && cutouts.length > 0) {
+      let write = 0
+      for (let i = 0; i < cutouts.length; i++) {
+        const c = cutouts[i]!
+        if (dropSet.has(c.row * cols + c.col)) {
+          cutoutsDirty = true
+          continue
+        }
+        cutouts[write++] = c
+      }
+      if (write !== cutouts.length) cutouts.length = write
+    }
+
+    const allChanged: number[] = [
+      ...plan.removals,
+      ...plan.doorOpens,
+      ...plan.moves.flatMap(m => [m.fromIdx, m.toIdx]),
+    ]
+
+    for (let ci = 0; ci < allChanged.length; ci++) {
+      const idx = allChanged[ci]!
       const tx = idx % cols
       const ty = Math.floor(idx / cols)
       const bx0 = Math.max(0, tx - 1)
@@ -1077,8 +1214,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
             groundDirty = true
           }
           if (nIdx === idx) {
-            standeeMask[nIdx] = 0
-            flatLiveMask[nIdx] = (t !== '~' && t !== 'ω' && (FLAT_LIVE_TILES.has(t) || (look === 'lab' && t === 'x'))) ? 1 : 0
+            if (!movedToSet.has(nIdx)) standeeMask[nIdx] = 0
+            flatLiveMask[nIdx] = (!movedToSet.has(nIdx) && t !== '~' && t !== 'ω' && (FLAT_LIVE_TILES.has(t) || (look === 'lab' && t === 'x'))) ? 1 : 0
           }
         }
       }
@@ -1123,25 +1260,74 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       uploadSubRect(renderer, groundCanvas, groundTexture, rx, ry, rw, rh)
     }
 
-    let cutoutsDirty = false
-    if (cutouts.length > 0) {
-      let write = 0
-      for (let i = 0; i < cutouts.length; i++) {
-        const c = cutouts[i]!
-        if (changedSet.has(c.row * cols + c.col)) {
-          cutoutsDirty = true
-          continue
+    // Sub-patch ONLY the 3×3 arch + emissive rects around any opened door/gate (avoids full 4.6 MB arch rebuild!).
+    if (plan.doorOpens.length > 0) {
+      const staticDecalFrame = { t: 0, reduced: true, maxW: mapPxW }
+      for (const idx of plan.doorOpens) {
+        const tx = idx % cols
+        const ty = Math.floor(idx / cols)
+        const bx0 = Math.max(0, tx - 1)
+        const by0 = Math.max(0, ty - 1)
+        const bx1 = Math.min(cols - 1, tx + 1)
+        const by1 = Math.min(rows - 1, ty + 1)
+        const rx = bx0 * T
+        const ry = by0 * T
+        const rw = (bx1 - bx0 + 1) * T
+        const rh = (by1 - by0 + 1) * T
+
+        archBaseCtx.clearRect(rx, ry, rw, rh)
+        setTerrainPaint(map, false)
+        paintField(
+          kind,
+          look,
+          archBaseCtx,
+          tileFn,
+          (qx, qy) => qx >= bx0 && qy >= by0 && qx <= bx1 && qy <= by1 && isArchTile(map, kind, qx, qy),
+          bx0,
+          by0,
+          bx1,
+          by1,
+          0,
+          0,
+          'objects',
+        )
+        setTerrainPaint(null)
+
+        archStaticCtx.clearRect(rx, ry, rw, rh)
+        archStaticCtx.drawImage(archBaseCanvas, rx, ry, rw, rh, rx, ry, rw, rh)
+        emissiveStaticCtx.clearRect(rx, ry, rw, rh)
+        copyEmissivePixels(archBaseCtx, emissiveStaticCtx, rx, ry, rw, rh)
+
+        if (shownDecals && decalMetas.length > 0) {
+          archStaticCtx.save()
+          emissiveStaticCtx.save()
+          archStaticCtx.beginPath(); archStaticCtx.rect(rx, ry, rw, rh); archStaticCtx.clip()
+          emissiveStaticCtx.beginPath(); emissiveStaticCtx.rect(rx, ry, rw, rh); emissiveStaticCtx.clip()
+          scratchLights.length = 0
+          drawDecals(archStaticCtx, shownDecals, 0, 0, mapPxW, mapPxH, staticDecalFrame, scratchLights)
+          scratchLights.length = 0
+          drawDecals(emissiveStaticCtx, shownDecals, 0, 0, mapPxW, mapPxH, staticDecalFrame, scratchLights)
+          archStaticCtx.restore()
+          emissiveStaticCtx.restore()
         }
-        cutouts[write++] = c
+
+        archCtx.clearRect(rx, ry, rw, rh)
+        archCtx.drawImage(archStaticCanvas, rx, ry, rw, rh, rx, ry, rw, rh)
+        emissiveCtx.clearRect(rx, ry, rw, rh)
+        emissiveCtx.drawImage(emissiveStaticCanvas, rx, ry, rw, rh, rx, ry, rw, rh)
+        uploadSubRect(renderer, archCanvas, archTexture, rx, ry, rw, rh)
+        uploadSubRect(renderer, emissiveCanvas, emissiveTexture, rx, ry, rw, rh)
       }
-      if (write !== cutouts.length) cutouts.length = write
+      lastLiveArchKey = ''
+      watchInk(archStaticCanvas)
+      watchInk(emissiveStaticCanvas)
     }
 
     lastFlatLiveKey = ''
     lastFloorMarkKey = ''
     watchInk(baseLayer.canvas)
     watchInk(groundStaticCanvas)
-    return { groundDirty, cutoutsDirty }
+    return { groundDirty, archDirty, cutoutsDirty }
   }
 
   /** Paint clean architecture tiles + static lit decals once per map version. */
@@ -2099,22 +2285,23 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
             decalPatched = true
           }
         } else {
-          let canPatchLocal = !ground && changed.length <= 24
-          if (canPatchLocal) {
-            for (let ci = 0; ci < changed.length; ci++) {
-              const idx = changed[ci]!
-              if (!isLocalNonStructuralChange(map, idx % cols, Math.floor(idx / cols), baseLayer.painted[idx]!, map.tiles[idx]!)) {
-                canPatchLocal = false
-                break
-              }
-            }
-          }
+          const plan = !ground && changed.length <= 24
+            ? planLocalTilePatch(
+                changed,
+                idx => baseLayer.painted[idx]!,
+                idx => map.tiles[idx]!,
+                (idx, t) => isSafeFlatTile(map, idx % cols, Math.floor(idx / cols), t, isDoorChar(baseLayer.painted[idx]!)),
+                (idx, oldT, newT) => isLocalNonStructuralChange(map, idx % cols, Math.floor(idx / cols), oldT, newT),
+                (idx, tile) => cutouts.some(c => c.row * cols + c.col === idx && c.tile === tile),
+              )
+            : null
 
-          if (canPatchLocal) {
-            const res = patchLocalTiles(map, changed, renderer)
+          if (plan) {
+            const res = patchLocalTiles(map, plan, renderer)
             groundDirty = res.groundDirty
+            archDirty = res.archDirty
             cutoutsDirty = res.cutoutsDirty
-            geometryDirty = groundDirty || cutoutsDirty
+            geometryDirty = groundDirty || archDirty || cutoutsDirty
             if (decals !== shownDecals) {
               patchDecalsOnly(decals, renderer)
               decalPatched = true

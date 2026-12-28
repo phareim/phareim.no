@@ -72,6 +72,19 @@ export const SHRINE_ROOMS: Readonly<Record<string, ShrineRoom>> = {
     lamp: '#ff5a7a', stone: 'brick', face: ['#50284a', '#6a385e', '#321630'],
     floor: ['#2a1e40', '#32254a', '#1c132e', '#32254a'],
   },
+  // G8.3 Dark Room (cell '2,1'): genuinely unlit (no room floodlight), soot-darkened obsidian brick,
+  // worn stone rings around the five lit braziers + empty chalk ring where the missing sixth lamp stood at (43, 14).
+  '2,1': {
+    lamp: '#ffb45c', stone: 'brick', face: ['#261e3c', '#362c52', '#161028'],
+    floor: ['#1a142c', '#221a38', '#120d20', '#3d3056'],
+    worn: (x, y) => {
+      let w = near(Math.abs(Math.hypot(x - 43.5, y - 14.5) - 0.9), 0.35, 0.15) * 0.72
+      for (const [bx, by] of [[35.5, 14.5], [39.5, 14.5], [35.5, 19.5], [39.5, 19.5], [43.5, 19.5]] as const) {
+        w = Math.max(w, near(Math.hypot(x - bx, y - by), 1.35, 0.45) * 0.65)
+      }
+      return w
+    },
+  },
 }
 
 export const shrineRoom = (tx: number, ty: number): ShrineRoom | undefined => SHRINE_ROOMS[`${tx >> 4},${Math.floor(ty / 12)}`]
