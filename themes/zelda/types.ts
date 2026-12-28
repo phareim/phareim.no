@@ -714,9 +714,9 @@ export interface Prop {
 /**
  * Sounds the far maps' foes and rooms ask for (`GameEvent` 'sound'; recipes in `audio.ts`): paper crumpled and paper
  * folded sharp, loose tape running, a typewriter's key, a mask changed, a burst of static, the red button, two blades
- * far off, shelves letting go.
+ * far off, shelves letting go, and a tape drawn past the head by hand (on, back, and over its folds).
  */
-export type PaperSound = 'crumple' | 'fold' | 'tapeRun' | 'typing' | 'mask' | 'static' | 'record' | 'blades' | 'shelves'
+export type PaperSound = 'crumple' | 'fold' | 'tapeRun' | 'scrubOn' | 'scrubBack' | 'scrubGap' | 'typing' | 'mask' | 'static' | 'record' | 'blades' | 'shelves'
 
 export type MapLook = 'lab' | 'wild' | 'cave' | 'paper' | 'understory'
 

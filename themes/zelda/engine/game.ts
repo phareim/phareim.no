@@ -18,7 +18,7 @@ import { DAY_LENGTH, settleFoes, stepFoes } from './day'
 import { placeLuna, refreshNpcs, stepLuna } from './luna'
 import { layFloor } from './tapes'
 import { finaleDue, stepFinale } from './finale'
-import { LOOSE, stepReel } from './ghosts'
+import { hearWound, LOOSE, stepReel } from './ghosts'
 import { brainOf } from './foeBrain'
 import { stepHook } from './hook'
 import { stepEcho } from './echo'
@@ -283,7 +283,9 @@ function play(c: Ctx, dt: number, inp: Input) {
     }
     // On terrain, the level the hero stands at before moving (`terrain.ts`).
     if (s.map.terrain) s.map.terrain.z = terrainLevel(s.map, s.hero.x, s.hero.y, HERO_R)
+    const x0 = s.hero.x
     stepHero(c, inp, dt)
+    if (c.info.def.walks) hearWound(c, x0)
     stepEcho(c, dt)
     revealAround(s, c.info.def, c.info.w, c.info.h)
   }

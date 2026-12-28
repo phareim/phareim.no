@@ -79,6 +79,20 @@ export const walkAt = (def: MapDef, x: number, y: number): WalkReel | undefined 
 /** How far it is wound with the hero at `x`, s: one second is one tile of floor. */
 export const woundTo = (w: WalkReel, x: number): number => Math.max(0, Math.min(w.to, x) - w.from)
 
+/** Scraps of sound to a tile of tape. */
+const SCRAPS = 2
+/** He has moved the tape since he stood at `x0`, a frame ago: it is heard the way it ran, and where it has a hole only its folds are. */
+export function hearWound(c: Ctx, x0: number) {
+  const s = c.s
+  const w = s.view === 'iso' ? walkAt(c.info.def, s.hero.x, s.hero.y) : undefined
+  if (!w) return
+  const was = woundTo(w, x0)
+  const t = woundTo(w, s.hero.x)
+  if (Math.floor(was * SCRAPS) === Math.floor(t * SCRAPS) || !condMet(s, c.w, w.when, -1)) return
+  const gone = reelAt(w.tracks[0]!, t, w.to - w.from + 1).pose === 'off'
+  c.ev.push({ type: 'sound', name: gone ? 'scrubGap' : t > was ? 'scrubOn' : 'scrubBack' })
+}
+
 /** Where a track has its ghost `t` seconds into a reel of `loop`: at its last key, or on the straight way to the next. */
 export function reelAt(track: GhostTrack, t: number, loop: number): Ghost {
   const k = track.keys

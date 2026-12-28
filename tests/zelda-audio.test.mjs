@@ -63,7 +63,7 @@ const SFX_NAMES = ['sword', 'spin', 'charge', 'hit', 'kill', 'clank', 'hurt', 's
   'bossDie', 'lowHp', 'gate', 'hook', 'hookHit', 'pull', 'psi', 'glyph', 'lever', 'land', 'beam', 'gust', 'bark',
   'flip', 'comet', 'hop', 'slip',
   'sword2', 'swordHeavy', 'hitHeavy', 'roll',
-  'wind', 'wound', 'tapeOut', 'deck', 'tapeFlip', 'tapeJam', 'crumple', 'fold', 'tapeRun', 'typing', 'mask', 'static', 'record', 'blades', 'shelves']
+  'wind', 'wound', 'tapeOut', 'deck', 'tapeFlip', 'tapeJam', 'crumple', 'fold', 'tapeRun', 'scrubOn', 'scrubBack', 'scrubGap', 'typing', 'mask', 'static', 'record', 'blades', 'shelves']
 
 test('every track and jingle compiles cleanly, and the 16-bit tables have a voice for each', () => {
   assert.deepEqual(A.validateTracks(), [])

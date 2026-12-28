@@ -104,7 +104,8 @@ Hit rules: `engine/combat.ts` (`bossRules`); brains: `engine/bosses.ts`.
   out and the power is on, the coils are gone and Side B has an old tape of SUBJECT L's test. The hero's own x is its time,
   a second a tile (`TAKE_ONE` in `world/lab1.ts`); two of her five pushes are missing (`pose: 'off'`), and are his to think of.
   The block goes home when he leaves, the prize (`picture`, for Luna) stays. The strip on the floor, the light on it and the
-  head: `render/paper/zones/rooms/takeOne.ts`. There the tanks are dry on Side B, or they would be the ghosts' own green.
+  head: `render/paper/zones/rooms/takeOne.ts`. He hears it too, two scraps to a tile, up as it runs and down as it runs back
+  (`hearWound`, sounds `scrubOn`, `scrubBack`, `scrubGap`). There the tanks are dry on Side B, or they would be the ghosts' own green.
 - **Letter stones** `{` and `MapDef.codes`; **levers** `}`; **crystal groups** (`MapDef.crystal`,
   one state in a flag across floors); **holes** (`MapDef.below`); **keyrings** (`MapDef.keyring`,
   each dungeon its own small and big keys); **room events** (`CellDef.events`: boss names, Luna's
