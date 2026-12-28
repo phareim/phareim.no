@@ -258,7 +258,8 @@ export function furnishThrone(ctx: ZoneBuildContext, cards: Cards, beats: Map<st
   beats.set('1,0,dark', (_, u) => there(u.s) && !spark(u))
   beats.set('1,0,spark', (_, u) => there(u.s) && spark(u))
 
-  // Which face each has, and when it went out.
+  // Which face each has, and when it went out (`LONG`: before anybody looked).
+  const LONG = -2
   const shows = new Int8Array(quads.length).fill(-1)
   const out = new Float32Array(WALL.length).fill(-1)
   let known = -1
@@ -269,17 +270,17 @@ export function furnishThrone(ctx: ZoneBuildContext, cards: Cards, beats: Map<st
       // (The first in the list is the first to go.)
       const on = WALL.length - i <= n
       if (on) out[i] = -1
-      else if (out[i]! < 0) out[i] = known < 0 || u.reduced ? 0.001 : u.stopTime
+      else if (out[i] === -1) out[i] = known < 0 || u.reduced ? LONG : u.stopTime
     }
     known = n
     const uv = (mesh as THREE.Mesh).geometry.getAttribute('uv') as THREE.BufferAttribute
     quads.forEach((q, k) => {
       const last = q.i === WALL.length - 1
       const x = X + WALL[q.i]![1]
-      const gone = u.stopTime - out[q.i]!
+      const gone = out[q.i] === LONG ? Infinity : u.stopTime - out[q.i]!
       const dot = last ? drawn(s) : gone < OUT.dot
       let f: Face = 'off'
-      if (out[q.i]! < 0) { const d = s.hero.x - x; f = d < -1.6 ? 'left' : d > 1.6 ? 'right' : 'mid' }
+      if (out[q.i] === -1) { const d = s.hero.x - x; f = d < -1.6 ? 'left' : d > 1.6 ? 'right' : 'mid' }
       else if (gone < OUT.line) f = 'line'
       else if (dot) f = 'dot'
       else if (q.side === 'B') f = 'reels'
