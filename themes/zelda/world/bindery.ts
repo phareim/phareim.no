@@ -35,6 +35,10 @@ const FOLIO: TalkBranch[] = [
       'FOLIO: SOMEBODY LEFT A BLANK CARD ON MY STEP ONCE. NO NAME. ONLY THE OUTLINE OF A HAT.',
     ],
   },
+  {
+    when: { flags: [SEWN, 'moves.mastered'], not: ['said.folio.moves'] }, set: 'said.folio.moves',
+    lines: ['FOLIO: THEY SAY YOU FIGHT OFF THE GROUND MORE THAN ON IT. I AM ADDING AN APPENDIX.'],
+  },
   { when: { flags: ['pw.done', SEWN] }, lines: ['FOLIO: SHE CAME IN PERSON. SHE READ ALL OF IT, STANDING UP. SHE CORRECTED THE SWORDS.'] },
   { when: { flag: SEWN }, lines: ['FOLIO: IT NEEDS AN ENDING. THEY ALL DIE IS TRADITIONAL. I AM OPEN TO OTHER IDEAS.'] },
   {

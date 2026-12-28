@@ -75,7 +75,7 @@ function drawSideDelegated(kit: Kit, s: GameState, ui: FrameUI, dt: number): voi
     vignette: fp.vignette * 0.72,
   }
   kit.present(fade, (bg) => kit.classic.bloom(bg, s, ui, pic), sideFinish)
-  const dress = skinFor(s, ui, s.view === 'iso' ? 1 : 0)
+  const dress = skinFor(s, ui)
   kit.hudLayer(s, ui, dt, pic.cx, pic.cy, s.hero.y * T - pic.cy, dress.skin, dress.from)
 }
 
@@ -656,7 +656,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     const near = nearExit(s)
     const ref = near ? { x: near.x, y: near.y } : { x: s.hero.x, y: s.hero.y }
     const refProj = stands.at(ref.x, ref.y)
-    const dress = skinFor(s, ui, sideMix)
+    const dress = skinFor(s, ui, degaussPulse)
     kit.hudLayer(
       s,
       ui,

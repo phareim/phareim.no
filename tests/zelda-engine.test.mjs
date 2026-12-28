@@ -159,6 +159,78 @@ describe('exits', () => {
   })
 })
 
+describe('the game keeps his place', () => {
+  it('set down after a death he is let alone until he moves, wherever that is, and then nothing harms him at once', () => {
+    let places = 0
+    for (const map of Object.keys(Z.WORLD.maps)) for (const entry of Object.keys(Z.mapInfo(Z.WORLD, map).entries)) {
+      const s = Z.createGame(Z.WORLD, { seed: 5, at: { map, entry } })
+      s.inv.sword = true
+      Z.respawn(Z.WORLD, s)
+      const idle = n => { for (let k = 0; k < n && s.mode === 'play'; k++) Z.stepGame(Z.WORLD, s, 1 / 60, Z.NO_INPUT) }
+      const before = s.map.enemies.map(e => [e.x, e.y])
+      idle(300)
+      assert.equal(s.hero.hp, s.hero.maxHp, `${map}:${entry}`)
+      if (s.mode === 'play' && s.hush) assert.deepEqual(s.map.enemies.map(e => [e.x, e.y]), before, `${map}:${entry}: the foes hold still`)
+      if (s.mode !== 'play') continue
+      Z.stepGame(Z.WORLD, s, 1 / 60, inp({ move: { x: 0.2, y: 0 } }))
+      if (s.mode !== 'play') continue
+      assert.ok(!s.hush, `${map}:${entry}: a step wakes them`)
+      idle(66)
+      assert.equal(s.hero.hp, s.hero.maxHp, `${map}:${entry}: safe a moment`)
+      places++
+    }
+    assert.ok(places > 100, `${places} places`)
+  })
+
+  it('a reload in a far dungeon or the Wildwood continues at the last door there, a new visit in town', () => {
+    for (const map of ['shrine', 'lab1', 'lab1b', 'deep1', 'deep2', 'wildwood']) for (const entry of Object.keys(Z.mapInfo(Z.WORLD, map).entries)) {
+      const s = Z.createGame(Z.WORLD, { seed: 5, at: { map, entry } })
+      s.inv.sword = true
+      const save = Z.parseSave(JSON.parse(JSON.stringify(Z.toSave(s))))
+      const start = reload => Z.createGame(Z.WORLD, { save, at: Z.loadSpot(Z.WORLD, save, null, reload) })
+      const back = start(true)
+      assert.deepEqual([back.entry, back.hero.x, back.hero.y, back.hush], [{ map, entry }, s.hero.x, s.hero.y, true])
+      assert.deepEqual(start(false).entry, Z.WORLD.start)
+    }
+  })
+
+  it('tells once of a B-SIDE that an old save was given as it was read', () => {
+    const s = newGame()
+    s.inv.sword = true
+    s.flags.boss = true
+    const load = from => Z.createGame(Z.WORLD, { save: Z.parseSave(JSON.parse(JSON.stringify(Z.toSave(from)))) })
+    const t = load(s)
+    assert.ok(Z.hasSideB(t))
+    // (Not before he is told: a page closed over it says it next time.)
+    const again = load(t)
+    for (let k = 0; k < 90; k++) Z.stepGame(Z.WORLD, again, 1 / 60, Z.NO_INPUT)
+    assert.equal(Z.tellLoose(Z.WORLD, again), true)
+    assert.match(again.dialog.lines[0], /B-SIDE/)
+    again.dialog = null; again.mode = 'play'
+    assert.equal(Z.tellLoose(Z.WORLD, again), false)
+    assert.equal(Z.tellLoose(Z.WORLD, load(again)), false)
+  })
+
+  it("Luna's block never comes to rest on the lab's doorstep, whoever stands in its way", () => {
+    const w = Z.WORLD.maps.wildwood.rows[0].length
+    const home = 21 * w + 52
+    for (let foe = 51; foe < 60; foe++) {
+      const s = Z.createGame(Z.WORLD, { seed: 1, at: { map: 'wildwood', entry: 'lab' } })
+      Object.assign(s.flags, { luna: true, 'luna.fed': true, [`psi:wildwood:${home}:${21 * w + 50}`]: true })
+      Z.enterMap(Z.WORLD, s, 'wildwood', 'lab', [])
+      const hound = s.map.enemies.find(e => e.kind === 'hound')
+      s.map.enemies = [Object.assign(hound, { x: foe + 0.5, y: 21.5 })]
+      Object.assign(s.hero, { x: 49.3, y: 21.5, dir: 'right', auto: null, act: 'idle' })
+      s.luna = { x: 48.5, y: 22.5, dir: 'right', walkT: 0, trail: [{ x: 48.5, y: 22.5 }], psi: 0 }
+      Z.stepGame(Z.WORLD, s, 1 / 60, { ...Z.NO_INPUT, aPress: true, a: true })
+      const again = Z.createGame(Z.WORLD, { seed: 1, save: Z.parseSave(JSON.parse(JSON.stringify(Z.toSave(s)))) })
+      assert.deepEqual([again.hero.x, again.hero.y], [52.5, 21.5])
+      for (let k = 0; k < 60; k++) Z.stepGame(Z.WORLD, again, 1 / 60, { ...Z.NO_INPUT, move: { x: 0, y: 1 } })
+      assert.ok(again.hero.y > 22.5, `a foe at ${foe}: he walks away from the door`)
+    }
+  })
+})
+
 describe('saves', () => {
   it('round-trip, reject garbage and say how far the quest has come', () => {
     const s = newGame()
@@ -217,6 +289,7 @@ describe('saves', () => {
     assert.equal(s.mode, 'play')
     assert.equal(s.hero.hp, s.hero.maxHp)
     assert.equal(s.inv.sword, true)
+    assert.ok(s.flags.fell, 'somebody has noticed')
   })
 
   const saveAt = (at, patch = {}) => ({ ...Z.toSave(newGame()), savedAt: at, ...patch })
@@ -280,6 +353,41 @@ describe('talks', () => {
     const closed = asking()
     step(closed, inp({ bPress: true }))
     assert.equal(closed.mode, 'play')
+  })
+
+  it('remember the answer once its reply is heard, take the price with it, and ask on a gravestone too', () => {
+    const answer = (bombs, second) => {
+      const s = newGame()
+      s.inv.bombs = bombs
+      s.mode = 'dialog'
+      s.dialog = { lines: ['I NEED THREE.'], line: 0, chars: 99, who: 'kid', after: null, choice: 0, held: false, ask: { options: ['THREE BOMBS', 'NOT NOW'], replies: [['THREE!'], ['OK.']], set: ['t.given', 't.not'], cost: { bombs: 3, short: ['THAT IS NOT THREE.'] } } }
+      if (second) step(s, inp({ move: { x: 1, y: 0 } }))
+      step(s, A)
+      const said = s.dialog.lines[0]
+      const before = [s.inv.bombs, !!s.flags['t.given'], !!s.flags['t.not']]
+      P.settle(s)
+      return { said, before, after: [s.inv.bombs, !!s.flags['t.given'], !!s.flags['t.not']] }
+    }
+    assert.deepEqual(answer(8), { said: 'THREE!', before: [8, false, false], after: [5, true, false] })
+    assert.deepEqual(answer(8, true), { said: 'OK.', before: [8, false, false], after: [8, false, true] })
+    assert.deepEqual(answer(2), { said: 'THAT IS NOT THREE.', before: [2, false, false], after: [2, false, false] })
+    // A stone in the graveyard, with words put on it.
+    const s = Z.createGame(Z.WORLD, { seed: 3, at: { map: 'overworld', entry: 'crossroads' } })
+    P.settle(s)
+    s.map.enemies = []
+    const [x, y] = [94, 8]
+    const at = y * s.map.w + x
+    assert.equal(s.map.tiles[at], 'G')
+    const { signs } = Z.mapInfo(Z.WORLD, 'overworld')
+    const had = signs.get(at)
+    signs.set(at, { t: 'sign', lines: ['A STONE.'], alt: { when: { flag: 't.asked' }, lines: ['THIS ONE?'], ask: { options: ['HIS', 'NOT HIS'], replies: [['YES.'], ['NO.']], set: ['t.found', null] } } })
+    s.hero.x = x + 0.5; s.hero.y = y + 1.4; s.hero.dir = 'up'
+    s.flags['t.asked'] = true
+    step(s, A)
+    assert.deepEqual(s.dialog?.lines, ['THIS ONE?'])
+    P.settle(s)
+    assert.equal(s.flags['t.found'], true)
+    if (had) signs.set(at, had); else signs.delete(at)
   })
 
   it('mashing A does not start the talk over; a rested A talks again', () => {

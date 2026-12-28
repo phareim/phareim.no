@@ -12,6 +12,7 @@ import { dither, INK, Plate } from '../../foes/cutout'
 import { ridgeOf } from '../atlas8bit'
 import { createPaperDepthMaterial, createPaperStandeeMaterial } from '../paperShader'
 import { SIGNS, SIGN_Z, STAIRS, STAIR_MID, TERRACE, signX, signs as front } from '../../../world/stairs'
+import { graves } from './coast/graves'
 import { SIGN_LIT, buildHouseTop, profileSign } from './house'
 import type { ZoneBuildContext, ZonePropModule } from './types'
 
@@ -155,15 +156,21 @@ const stairLantern: Draw = (p) => {
   lantern(p, 5.5, 6, AMBER)
 }
 const puff = (r: number): Draw => p => p.disc(5, 5, r, r * 0.86, (x, y) => (dither(x, y, 0.3 + (y - 3) / 9) ? '#a99bc4' : '#e6dcec'), { shade: '#8a7aa8' })
-/** A cassette as long as a man, over the shop that sells them. */
-const cassette: Draw = (p) => {
+/** A cassette as long as a man, over the shop that sells them (`sideB`: flipped Side-B cyan/magenta label). */
+const cassette = (sideB: boolean): Draw => (p) => {
   post(p, 5, 18, 8)
   post(p, 24, 18, 8)
-  p.poly([0, 0, 32, 0, 32, 20, 0, 20], '#33284f', { lit: '#8f86b8', shade: '#1c1430' })
-  p.poly([3, 3, 29, 3, 29, 14, 3, 14], (_, y) => (y < 5 ? '#ff2fa0' : y > 11 ? '#3ff0ff' : '#f0e4d2'))
+  p.poly([0, 0, 32, 0, 32, 20, 0, 20], sideB ? '#1a1a42' : '#33284f', { lit: sideB ? '#5cf8e0' : '#8f86b8', shade: sideB ? '#0e0c28' : '#1c1430' })
+  p.poly([3, 3, 29, 3, 29, 14, 3, 14], (_, y) =>
+    sideB
+      ? (y < 5 ? '#3ff0ff' : y > 11 ? '#ff2fa0' : '#1e2860')
+      : (y < 5 ? '#ff2fa0' : y > 11 ? '#3ff0ff' : '#f0e4d2'),
+  )
   p.poly([8, 6, 24, 6, 24, 11, 8, 11], '#1c1030', { ink: null })
-  for (const x of [11.5, 20.5]) { p.disc(x, 8.5, 2.2, 2.2, '#f0e4d2', { ink: null }); p.dot(x - 0.5, 8, INK) }
-  p.poly([8, 16, 24, 16, 26, 20, 6, 20], '#241a3a', { ink: null })
+  for (const x of [11.5, 20.5]) { p.disc(x, 8.5, 2.2, 2.2, sideB ? '#6ff6ff' : '#f0e4d2', { ink: null }); p.dot(x - 0.5, 8, INK) }
+  if (sideB) { p.dot(26, 7, '#ff6cc8', 2, 1); p.dot(26, 9, '#ff6cc8', 2, 1) }
+  else p.dot(4, 7, '#ffd23f', 2, 2)
+  p.poly([8, 16, 24, 16, 26, 20, 6, 20], sideB ? '#121232' : '#241a3a', { ink: null })
 }
 const prism: Draw = (p) => {
   p.poly([3, 14, 9, 14, 11, 18, 1, 18], WOOD, { lit: WOOD_L })
@@ -256,7 +263,9 @@ function dressWildwood(ctx: ZoneBuildContext): void {
   ctx.addLight({ x: 32.8, y: 43.0, z: 0.75, r: 3.4, color: '#5cf8e0', a: 0.025, pulseAmp: 0.08, pulseHz: 0.85, sideBBoost: 16 })
   ctx.addLight({ x: 56.5, y: 9.5, z: 0.75, r: 2.9, color: '#ff8ad0', a: 0.025, pulseAmp: 0.08, pulseHz: 0.8, sideBBoost: 15 })
   ctx.addAnimator((u) => {
-    mesh.visible = u.sideMix > 0.42
+    const show = u.sideMix > 0.42
+    mesh.visible = show
+    if (show) mat.emissiveIntensity = u.reduced ? 0.95 : 0.82 + 0.18 * Math.sin(u.stopTime * 3.1)
   })
 }
 
@@ -338,9 +347,9 @@ function dress(ctx: ZoneBuildContext): void {
       glow(right ? 21.7 : 19.3, z + 0.2, 1, HUE[n]!, 2.8, 0.5)
     }
   })
-  // From lamp to lamp behind the two basins.
+  // From lamp to lamp: over the south edge of the square's pool (north of it they hang before the last step of the stairs), and behind the other basin.
   const over = cut(80, 16, p => string(p, 80, 0, 3, [AMBER, PINK, CYAN, PINK, AMBER]))
-  for (const [x, z] of [[21, 11.5], [79, 9.5]] as const) {
+  for (const [x, z] of [[21, 14.5], [79, 9.5]] as const) {
     stand(over, x, 0.02, z)
     glow(x, z + 0.2, 0.8, '#ffb878', 3.2, 0.45)
   }
@@ -352,8 +361,11 @@ function dress(ctx: ZoneBuildContext): void {
   const spirit = cut(11, 21, grave)
   for (const [x, y, z] of [[96.2, 0.46, 4.9], [99.8, 0.46, 4.9], [93, 0.96, 11.3], [92.6, 0.96, 15.5]] as const) {
     stand(spirit, x, y, z)
-    glow(x, z + 0.3, y + 0.8, '#58ff9a', 3.4, 0.6)
+    // (The light of one of them is the sign's.)
+    if (x === 99.8) glow(98, 5.2, 3, '#ff8ad0', 4.4, 0.55)
+    else glow(x, z + 0.3, y + 0.8, '#58ff9a', 3.4, 0.6)
   }
+  const shrineFront = graves(ctx, { cut, stand, float })
 
   // ---- The market's tables ----
   const stalls = [cut(36, 36, stall('#ff2fa0', '#a82878', tapes)), cut(36, 36, stall('#2fa8c8', '#1f6f94', boombox))]
@@ -380,7 +392,11 @@ function dress(ctx: ZoneBuildContext): void {
     ctx.addLight(light)
     return { side, o: float(headLamp, x, TERRACE.y, STAIRS.z0 - 0.12), light }
   })
-  roof(74, 3, cut(32, 26, cassette), 74.5)
+  const shop = ctx.atlas.buildings.find(o => o.x0 <= 74 && o.x1 >= 74 && o.y0 <= 3 && o.y1 >= 3)
+  const shopTop = shop && ridgeOf(shop)
+  const tapeSigns = shopTop
+    ? [false, true].map(sideB => float(cut(32, 26, cassette(sideB)), 74.5, shopTop.y - 0.1, shopTop.z - 0.05))
+    : []
   const hut = roof(46, 26, cut(12, 18, prism), 47)
   if (hut) glow(47, hut.z + 0.4, hut.y + 0.6, '#ffba48', 3, 0.5)
   const puffs = chim ? [2.6, 3.6, 4.4].map(r => float(cut(10, 10, puff(r)), 13.6, chim.y, chim.z - 0.1)) : []
@@ -461,11 +477,17 @@ function dress(ctx: ZoneBuildContext): void {
   ctx.addAnimator((u) => {
     const t = u.reduced ? 0 : u.stopTime
     const isB = u.sideMix > 0.45
+    shrineFront(u)
     afloat.forEach((o, i) => o.mesh!.position.set(o.at.x + drift(i, t) / PX, o.at.y + px(Math.sin(t * 1.1 + i * 1.7) * 0.9), o.at.z))
+    const popY = u.reduced ? 1 : u.sideMix < 0.44 ? 0.38 : u.sideMix < 0.56 ? 0.72 : 1
     sideBLoose.forEach((o) => {
-      o.mesh!.visible = isB
-      if (isB && o.bob) o.mesh!.position.set(o.at.x, o.at.y + px(Math.sin(t * 1.0 + o.bob * 2.1) * 1.1), o.at.z)
+      const show = u.sideMix > 0.36
+      o.mesh!.visible = show
+      if (!show) return
+      o.mesh!.scale.set(1, popY, 1)
+      if (o.bob) o.mesh!.position.set(o.at.x, o.at.y + px(Math.sin(t * 1.0 + o.bob * 2.1) * 1.1), o.at.z)
     })
+    tapeSigns.forEach((o, i) => { o.mesh!.visible = i === (isB ? 1 : 0) })
     boards.forEach((pair, i) => pair.forEach((o, on) => {
       o.mesh!.visible = (front.at === i) === !!on
       o.mesh!.position.set(signX(i), o.at.y + (on ? px(1) : 0), o.at.z)
@@ -478,9 +500,12 @@ function dress(ctx: ZoneBuildContext): void {
     signs.forEach((o, i) => { o.mesh!.visible = i === (t % 1.6 < 0.8 ? 0 : 1) })
     signs2.forEach((o, i) => { o.mesh!.visible = i === (t % 1.6 < 0.8 ? 0 : 1) })
     puffs.forEach((o, i) => {
-      const k = (t * 0.22 + i / puffs.length) % 1
-      o.mesh!.position.set(o.at.x + px(k * k * 14 + Math.sin(k * 9) * 1.5), o.at.y + 1.2 + px(k * 26), o.at.z)
-      o.mesh!.visible = i === Math.min(2, Math.floor(k * 3)) || k < 0.8
+      const k = (t * 0.2 + i / puffs.length) % 1
+      const rise = Math.sin(k * Math.PI * 0.5)
+      const s = k < 0.18 ? 0.55 + (k / 0.18) * 0.5 : k < 0.72 ? 1.05 + ((k - 0.18) / 0.54) * 0.1 : Math.max(0.25, 1.15 * (1 - (k - 0.72) / 0.28))
+      o.mesh!.position.set(o.at.x + px(k * k * 14 + Math.sin(k * 7.5 + i) * 1.8), o.at.y + 1.15 + px(rise * 26), o.at.z)
+      o.mesh!.scale.setScalar(s)
+      o.mesh!.visible = k < 0.94
     })
   })
 }

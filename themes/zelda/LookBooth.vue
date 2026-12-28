@@ -9,12 +9,25 @@
       tabindex="-1"
     >
       <header class="look-head">
-        <h2 id="look-title" class="look-title">NEW LOOK</h2>
+        <div class="look-head-top">
+          <h2 id="look-title" class="look-title">NEW LOOK</h2>
+          <button
+            v-if="hasCassette"
+            type="button"
+            class="px-btn look-light-btn"
+            :class="{ 'is-sideb': mirrorSideB }"
+            :aria-pressed="mirrorSideB"
+            :aria-label="mirrorSideB ? 'Mirror light: Side B phosphor (switch to Side A)' : 'Mirror light: Side A studio (switch to Side B)'"
+            @click="toggleMirrorLight"
+          >
+            {{ mirrorSideB ? 'SIDE B' : 'SIDE A' }}
+          </button>
+        </div>
         <span class="look-say" role="status" aria-live="polite">{{ say }}</span>
       </header>
 
       <div class="look-top">
-        <canvas ref="mirror" class="look-mirror" :width="MIRROR_W" :height="MIRROR_H" aria-hidden="true" />
+        <canvas ref="mirror" class="look-mirror" :class="{ 'look-mirror--sideb': mirrorSideB }" :width="MIRROR_W" :height="MIRROR_H" aria-hidden="true" />
         <div class="look-presets" role="group" aria-label="WHOLE LOOKS">
           <button
             v-for="(p, i) in presets"
@@ -95,7 +108,7 @@
  * Escape / Backspace / K / X leave without changing anything.
  */
 import type { HeroColors } from '../miniworld/types'
-import { actionOf, stepOf } from './bindings'
+import { actionOf, codesOf, stepOf } from './bindings'
 import { readLocalSave } from './localSave'
 import { lookCanvases } from './render/sheet'
 import {
@@ -157,6 +170,8 @@ let frame = 0
 let frames: Record<string, HTMLCanvasElement> = {}
 
 const earned = ref<SecretLook[]>([])
+const hasCassette = ref(false)
+const mirrorSideB = ref(false)
 const presets = computed(() => {
   const list: PresetItem[] = [
     { id: 'boy', label: 'BOY' },
@@ -213,6 +228,13 @@ function preset(p: PresetItem) {
       following.value = true
       break
   }
+}
+
+function toggleMirrorLight() {
+  if (!hasCassette.value || early()) return
+  mirrorSideB.value = !mirrorSideB.value
+  say.value = mirrorSideB.value ? 'MIRROR LIGHT: SIDE B PHOSPHOR.' : 'MIRROR LIGHT: SIDE A STUDIO.'
+  paint()
 }
 
 function wear() {
@@ -277,6 +299,9 @@ function onKey(e: KeyboardEvent) {
   else if (isPress(c)) {
     e.preventDefault()
     if (!e.repeat && !early()) press()
+  } else if (hasCassette.value && codesOf('view').has(c)) {
+    e.preventDefault()
+    if (!e.repeat) toggleMirrorLight()
   } else if (isClose(c)) {
     e.preventDefault()
     if (!e.repeat) emit('close')
@@ -290,22 +315,27 @@ function paint() {
   if (!cv || !g) return
   const f = frames
   const walk = [0, 1, 0, 2][frame % 4]!
+  const b = mirrorSideB.value
   g.clearRect(0, 0, MIRROR_W, MIRROR_H)
-  g.fillStyle = '#1a1030'
+  g.fillStyle = b ? '#09112b' : '#1a1030'
   g.fillRect(0, 0, MIRROR_W, MIRROR_H)
-  g.fillStyle = '#271c46'
+  g.fillStyle = b ? '#11204c' : '#271c46'
   g.fillRect(0, MIRROR_H - 4, MIRROR_W, 4)
-  g.fillStyle = '#3b2b62'
+  g.fillStyle = b ? '#2ff3ff' : '#3b2b62'
   g.fillRect(0, MIRROR_H - 4, MIRROR_W, 1)
   const names = [`hero_down_${walk}`, `hero_side_${walk}`, `hero_up_${walk}`, 'hero_get']
   names.forEach((name, i) => {
     const c = f[name]
     if (!c) return
     const x = GAP + i * (16 + GAP)
-    g.fillStyle = 'rgba(8,4,20,0.5)'
+    g.fillStyle = b ? 'rgba(4,10,30,0.6)' : 'rgba(8,4,20,0.5)'
     g.fillRect(x + 3, MIRROR_H - 4, 10, 2)
     g.drawImage(c, x, MIRROR_H - 3 - 16)
   })
+  if (b) {
+    g.fillStyle = 'rgba(47, 243, 255, 0.1)'
+    for (let y = 1; y < MIRROR_H; y += 2) g.fillRect(0, y, MIRROR_W, 1)
+  }
 }
 
 function repaint() {
@@ -317,7 +347,10 @@ watch([look, () => props.art], repaint)
 
 onMounted(() => {
   openedAt = performance.now()
-  earned.value = unlockedLooks(readLocalSave()?.flags)
+  const saved = readLocalSave()
+  earned.value = unlockedLooks(saved?.flags, saved?.inv)
+  hasCassette.value = !!saved?.flags?.includes('item:cassette')
+  mirrorSideB.value = hasCassette.value && !!box.value?.closest('.px16')
   window.addEventListener('keydown', onKey, true)
   window.addEventListener('keyup', onKey, true)
   box.value?.focus({ preventScroll: true })
@@ -370,11 +403,42 @@ onBeforeUnmount(() => {
   border-bottom: 2px solid #271c46;
 }
 
+.look-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .look-title {
   margin: 0;
   font: inherit;
   color: #ff2fa0;
   text-shadow: 2px 2px 0 #3a1a4a;
+}
+
+.look-light-btn {
+  flex: none;
+  min-height: 24px;
+  padding: 2px 8px;
+  font-size: 12px;
+  line-height: 14px;
+  --px-edge: #ff2fa0;
+  color: #ff2fa0;
+}
+
+.look-light-btn.is-sideb {
+  --px-edge: #2ff3ff;
+  color: #2ff3ff;
+}
+
+.look--touch .look-light-btn {
+  min-height: 32px;
+  padding: 2px 10px;
+}
+
+.look-mirror--sideb {
+  box-shadow: 0 0 0 2px #2ff3ff, 0 0 0 4px #09112b, 0 0 14px rgba(47, 243, 255, 0.45);
 }
 
 .look-say {

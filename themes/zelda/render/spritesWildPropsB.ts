@@ -131,7 +131,14 @@ const propFort: Rows = (() => {
   return join(out)
 })()
 
+/** Her fort with a picture of outside pinned up by the way in. */
+const propFortPicture: Rows = (() => {
+  const g = propFort.map(r => r.split(''))
+  stamp(g, ['wWWWWWg', 'WVVVVVg', 'WPyyyPg', 'WpeeepG', 'WBBoBBG', 'gGGGGGG'], 20, 12)
+  return join(g)
+})()
+
 export const PROPS_B: Record<string, Rows> = {
   prop_van: propVan,
-  prop_fort: propFort,
+  prop_fort: propFort, prop_fort_picture: propFortPicture,
 }

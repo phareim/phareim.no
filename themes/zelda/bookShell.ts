@@ -5,10 +5,16 @@
  */
 import { shallowRef } from 'vue'
 import { codesOf, stepOf } from './bindings'
-import { filteredBestiary, type BookFilter, type BookView } from './render/bookPage'
+import { filteredBestiary, lastBookStampLayout, type BookFilter, type BookView } from './render/bookPage'
 import type { BookTargets } from './render/renderer'
 
 const FILTERS: readonly BookFilter[] = ['all', 'foes', 'bosses']
+let activeToggle: (() => boolean) | null = null
+
+/** Flip the open Monster Book between Side A and Side B editions (called by `BookPageButtons.vue`). */
+export function toggleBookEdition(): boolean {
+  return activeToggle ? activeToggle() : false
+}
 
 export interface BookShellHooks {
   repaint(): void
@@ -23,9 +29,21 @@ export function createBookShell(o: BookShellHooks) {
   let pages = 1
   let cols = 4
   let perPage = 12
+  let sideOverride: boolean | null = null
   const at = shallowRef<BookTargets | null>(null)
 
   const count = () => filteredBestiary(filter).length
+
+  function toggleSide(): boolean {
+    const lay = lastBookStampLayout()
+    if (!lay?.canFlip) return false
+    const cur = sideOverride ?? lay.sideB
+    sideOverride = !cur
+    o.repaint()
+    o.turned()
+    return true
+  }
+  activeToggle = toggleSide
 
   function select(next: number) {
     const n = count()
@@ -62,13 +80,19 @@ export function createBookShell(o: BookShellHooks) {
 
   return {
     at,
-    open() { filter = 'all'; cursor = 0; page = 0 },
-    view: (): BookView => ({ filter, page, cursor }),
+    open() { filter = 'all'; cursor = 0; page = 0; sideOverride = null },
+    view: (): BookView => ({ filter, page, cursor, ...(sideOverride !== null ? { sideB: sideOverride } : {}) }),
     setFilter,
     select,
+    toggleSide,
     prev: () => turn(-1),
     next: () => turn(1),
     key(e: KeyboardEvent): boolean {
+      if (codesOf('view').has(e.code) && lastBookStampLayout()?.canFlip) {
+        e.preventDefault()
+        if (!e.repeat) toggleSide()
+        return true
+      }
       const step = stepOf(e.code)
       const flipFilter = e.code === 'Enter' || e.code === 'NumpadEnter' || codesOf('a').has(e.code) || codesOf('cycle').has(e.code)
       if (!step && !flipFilter) return false

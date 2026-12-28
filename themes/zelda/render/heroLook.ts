@@ -11,6 +11,7 @@
  * it, any other gets a shade mixed from it.
  */
 import type { HeroColors } from '../../miniworld/types'
+import { MOVES, type Inventory } from '../types'
 import { BOTTOMS, DRAWN_SHAPE, HAIR_STYLES, HEADWEAR, type Bottoms, type HairStyle, type Headwear, type HeroShape } from './heroFrames'
 import { heroColorsKey, mix } from './heroColors'
 
@@ -304,15 +305,31 @@ export const SECRET_LOOKS: readonly SecretLook[] = [
       top: '#fff4ff', stripe: '#1c1030', belt: '#ff3b5c', bottom: 'trousers', bottomColor: '#1c1030', shoes: '#fff4ff',
     },
   },
+  {
+    id: 'master',
+    name: 'MASTER',
+    flag: 'moves.mastered',
+    quip: 'NINE FORMS, ONE HAND. EVEN ALMA WOULD NOD.',
+    look: {
+      hair: 'tail', hairColor: '#cfc6ff', head: 'band', headColor: '#ffd23f', skin: DRAWN_LOOK.skin,
+      top: '#1a2f78', stripe: '#ffd23f', belt: '#ff3b5c', bottom: 'trousers', bottomColor: '#1c1030', shoes: '#ffd23f',
+    },
+  },
 ]
 
-/** Secret mirror presets unlocked by the player's flags (accepts live `GameState.flags` or saved `string[]`). */
-export function unlockedLooks(flags: Readonly<Record<string, unknown>> | readonly string[] | null | undefined): SecretLook[] {
-  if (!flags) return []
-  const has = Array.isArray(flags)
-    ? (f: string) => flags.includes(f)
-    : (f: string) => (flags as Readonly<Record<string, unknown>>)[f] === true
-  return SECRET_LOOKS.filter(s => has(s.flag))
+/** Secret mirror presets unlocked by the player's flags (and veteran 9/9 mastery counts when `inv` is supplied). */
+export function unlockedLooks(
+  flags: Readonly<Record<string, unknown>> | readonly string[] | null | undefined,
+  inv?: Pick<Inventory, 'moves'> | null,
+): SecretLook[] {
+  if (!flags && !inv) return []
+  const has = !flags
+    ? () => false
+    : Array.isArray(flags)
+      ? (f: string) => flags.includes(f)
+      : (f: string) => (flags as Readonly<Record<string, unknown>>)[f] === true
+  const allMastered = !!inv?.moves && MOVES.every(m => (inv.moves![m.id] ?? 0) >= m.need)
+  return SECRET_LOOKS.filter(s => has(s.flag) || (s.flag === 'moves.mastered' && allMastered))
 }
 
 /** Apply a milestone preset while keeping the player's chosen skin tone. */

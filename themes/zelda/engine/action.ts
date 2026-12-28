@@ -2,7 +2,7 @@
  * The A button: what a press would do, decided once and read twice. `aPlan` is the engine's own choice of branch
  * (`hero.ts` `stepHero` asks it, then does it) and `aWould` is the touch deck's picture of it. Both are pure.
  */
-import type { EntDef, ExitSpot, GameState, ItemId, Npc, TileChar, World } from '../types'
+import type { EntDef, ExitSpot, GameState, ItemId, Npc, TalkAsk, TileChar, World } from '../types'
 import { HERO_R } from '../types'
 import { TILE_INFO } from '../world/tiles'
 import { ctx, type Ctx } from './combat'
@@ -27,7 +27,7 @@ export type AThing =
   /** A solid exit: a cabinet, a terminal, a panel, the NEW GAME machine. */
   | { do: 'exit'; exit: ExitSpot; lines: string[] | undefined }
   /** Lines to read: a sign, a moon block with nobody to move it. */
-  | { do: 'words'; lines: string[]; sign?: { x: number; y: number; flag: string } }
+  | { do: 'words'; lines: string[]; ask?: TalkAsk; sign?: { x: number; y: number; flag: string } }
   /** A tape machine (`ghosts.ts`), a spool (`tapes.ts`). */
   | { do: 'deck'; deck: Extract<EntDef, { t: 'deck' }> }
   | { do: 'spool'; idx: number; spool: Extract<EntDef, { t: 'spool' }>; turns: boolean }
@@ -112,11 +112,11 @@ function aThing(c: Ctx): AThing | null {
   const idx = ty * s.map.w + tx
   const exit = c.info.exits.get(idx)
   if (exit && !exit.walk) return { do: 'exit', exit, lines: c.info.exitLines.get(idx) }
-  if (t === 'S') {
+  if (t === 'S' || t === 'G') {
     const sign = c.info.signs.get(idx)
     if (sign) {
       const alt = [sign.alt ?? []].flat().find(a => condMet(s, c.w, a.when, -1))
-      return { do: 'words', lines: (alt ?? sign).lines, ...(sign.set && !has(s, sign.set) ? { sign: { x: tx, y: ty, flag: sign.set } } : {}) }
+      return { do: 'words', lines: (alt ?? sign).lines, ...(alt?.ask ? { ask: alt.ask } : {}), ...(sign.set && !has(s, sign.set) ? { sign: { x: tx, y: ty, flag: sign.set } } : {}) }
     }
   }
   const post = c.info.posts.get(idx)?.ent

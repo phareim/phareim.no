@@ -7,7 +7,7 @@
  */
 import type { Dir, GameState, Prop, World } from '../types'
 import { TILE } from '../types'
-import { condMet, mapInfo } from '../engine/index'
+import { condMet, has, mapInfo } from '../engine/index'
 import { drawText } from '../../base/pixel/font'
 import { frameCount, sprite, spriteT } from './sheet'
 import { TONES } from './tones'
@@ -105,7 +105,7 @@ export function queueProps(
       case 'bike': items.push({ x: p.x, y: p.y, things: [{ id: 'bike', dy: -0.2 }], shade: { dx: 0, dy: -0.2, tall: 0.5, wide: 0.35, deep: 0.1 }, draw: () => put(g, 'prop_bike', x, y) }); break
       case 'van': items.push({ x: p.x, y: p.y, things: [{ id: 'van', dy: -0.6 }], shade: { dx: 0, dy: -0.6, tall: 1.1, wide: 1.25, deep: 0.55 }, draw: () => put(g, 'prop_van', x, y) }); break
       case 'fort':
-        items.push({ x: p.x, y: p.y, things: [{ id: 'fort', dy: -0.6 }], shade: { dx: 0, dy: -0.6, tall: 1, wide: 0.75, deep: 0.55 }, draw: () => put(g, 'prop_fort', x, y) })
+        items.push({ x: p.x, y: p.y, things: [{ id: 'fort', dy: -0.6 }], shade: { dx: 0, dy: -0.6, tall: 1, wide: 0.75, deep: 0.55 }, draw: () => put(g, has(s, 'said.luna.picture') ? 'prop_fort_picture' : 'prop_fort', x, y) })
         lights.push({ x: p.x, y: p.y - 1, r: 2.4, color: '#ffd23f', a: 0.45 + 0.1 * Math.sin(tm * 2) })
         break
       case 'campfire': {
@@ -242,6 +242,9 @@ export function facingDir(d: Dir, yaw: number): Dir {
 let lunaFacing = 0
 /** The camera's turn for Luna's four ways (`Kit.setFacing`). */
 export function setLunaFacing(yaw: number): void { lunaFacing = yaw }
+let lunaSits = false
+/** He has sat down, and she sits down too. */
+export function setLunaSits(on: boolean): void { lunaSits = on }
 
 function dirKey(d: Dir): { key: string; flip: boolean } {
   d = facingDir(d, lunaFacing)
@@ -266,7 +269,7 @@ export function queueLuna(g: G, s: GameState, cx: number, cy: number, items: Ite
       const { key, flip } = dirKey(L.dir)
       const walking = L.walkT > 0
       const f = walking ? [1, 0, 2, 0][Math.floor(L.walkT * 7) % 4]! : 0
-      put(g, `luna_${key}_${f}`, x, feet, flip)
+      put(g, lunaSits && !walking ? `luna_${key}_sit` : `luna_${key}_${f}`, x, feet, flip)
     },
   })
   if (L.psi > 0) lights.push({ x: L.x, y: L.y - 0.6, r: 2.2, color: '#ff8ae0', a: 0.9 })

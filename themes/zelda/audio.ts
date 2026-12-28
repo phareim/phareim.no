@@ -1783,6 +1783,8 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
   let hall!: ConvolverNode
   let gatedVerb!: ConvolverNode
   let sfxVerb!: ConvolverNode
+  /** Zone-responsive SFX chamber reverb send (open air 0.38 -> indoor 0.52 -> stone chamber/lab 0.78). */
+  let sfxVerbGain: GainNode | null = null
   let delay!: DelayNode
   let noise!: AudioBuffer
   let pulseWave: PeriodicWave | null = null
@@ -1882,8 +1884,8 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     } else verb8On = false
     sfxVerb = c.createConvolver()
     sfxVerb.buffer = impulse(1.1, t => Math.pow(1 - t, 2.5) * 0.4)
-    const sfxVerbGain = c.createGain()
-    sfxVerbGain.gain.value = 0.5
+    sfxVerbGain = c.createGain()
+    sfxVerbGain.gain.value = 0.38
     sfxVerb.connect(sfxVerbGain)
     sfxVerbGain.connect(sfxBus)
 
@@ -3227,6 +3229,14 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     nz({ dur: 0.85, vol: 0.15 - d * 0.05, type: 'lowpass', f: 240 - d * 90, to: 68, at: 0.62 + d * 0.22, attack: 0.14, verb: true })
   }
 
+  /** One scrap of a tape drawn by hand, no two alike; `bend`: where its pitch goes. */
+  function scrub(bend: number): void {
+    const f = 290 + Math.random() * 270
+    nz({ dur: 0.05, vol: 0.06, f: 2100, to: 2100 * bend, q: 2.2 })
+    tone({ f, to: f * bend, dur: 0.085, type: 'triangle', vol: 0.08, lp: 1900 })
+    tone({ f: f * 2.5, to: f * 2.5 * bend, dur: 0.06, type: 'triangle', vol: 0.025, at: 0.012 })
+  }
+
   const SFX: Record<SfxName, () => void> = {
     sword() {
       nz({ dur: 0.13, vol: 0.4, f: 900, to: 3800, q: 1.6 })
@@ -3321,6 +3331,14 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
         nz({ dur: 0.03, vol: 0.2, f: 1500 + i * 240, q: 2.4, at: i * 0.036 })
         if (i % 3 !== 2) tone({ f: 900 + ((i * 7) % 5) * 210 + i * 40, to: 1300 + ((i * 3) % 4) * 260, dur: 0.032, type: 'triangle', vol: 0.05, at: i * 0.036 })
       }
+    },
+    // Tape drawn past the head by hand: a scrap of somebody's voice, turned up as it runs and down as it runs back.
+    scrubOn() { scrub(1.32) },
+    scrubBack() { scrub(0.72) },
+    // Where it is crumpled there is no voice on it, only its folds.
+    scrubGap() {
+      nz({ dur: 0.016, vol: 0.18, f: 3600 + Math.random() * 1400, q: 1.4 })
+      nz({ dur: 0.022, vol: 0.14, f: 1900 + Math.random() * 900, q: 1.6, at: 0.03 })
     },
     // A key on a machine nobody is sitting at: the lever, the type on the roller.
     typing() {
@@ -3464,6 +3482,8 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     },
     door() {
       nz({ dur: 0.5, vol: 0.45, type: 'lowpass', f: 420, attack: 0.03 })
+      nz({ dur: 0.08, vol: 0.18, f: 2100, to: 3400, q: 1.9, at: 0.01 })
+      nz({ dur: 0.022, vol: 0.22, f: 3200, q: 2.6, at: 0.44 })
       tone({ f: 62, dur: 0.5, type: 'sawtooth', vol: 0.18, lp: 300, attack: 0.03 })
     },
     gate() {
@@ -3480,7 +3500,11 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       tone({ f: 2637, dur: 0.4, type: 'sine', vol: 0.1, at: 0.02, verb: true })
       tone({ f: 3520, dur: 0.2, type: 'triangle', vol: 0.06, at: 0.04 })
     },
-    push() { nz({ dur: 0.3, vol: 0.38, type: 'lowpass', f: 300, to: 520, attack: 0.03 }) },
+    push() {
+      nz({ dur: 0.3, vol: 0.38, type: 'lowpass', f: 300, to: 520, attack: 0.03 })
+      nz({ dur: 0.24, vol: 0.16, f: 1450, to: 1950, q: 1.5, at: 0.02 })
+      tone({ f: 92, to: 58, dur: 0.08, type: 'triangle', vol: 0.14, at: 0.22 })
+    },
     bombPlace() {
       tone({ f: 200, dur: 0.05, type: 'triangle', vol: 0.25 })
       nz({ dur: 0.18, vol: 0.08, type: 'highpass', f: 5000, at: 0.05 })
@@ -3851,14 +3875,24 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     music(track) {
       if (!ac) return
       if (track === null) {
+        // (Quiet is part of the world's own music, a king's hall or an ending: the site's radio is not let in on it. It is
+        // let go when the page is left, `dispose`.)
         if (current) { fadeOut(current, 0.6); current = null }
-        unparkRadio()
         return
       }
       if (current && current.id === track) return
       if (current) fadeOut(current, 0.4)
       const def = TRACKS[track]
       if (!def) return
+      if (sfxVerbGain) {
+        const roomSend =
+          track === 'dungeon' || track === 'boss' || track === 'lab' || track === 'static' || track === 'overdub'
+            ? 0.78
+            : track === 'indoor'
+              ? 0.52
+              : 0.38
+        sfxVerbGain.gain.setTargetAtTime(roomSend, ac.currentTime, 0.08)
+      }
       delay.delayTime.setTargetAtTime((60 / def.bpm) * 0.75, ac.currentTime, 0.05)
       current = makePlayer(track)
       warm16(track)
@@ -3989,6 +4023,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       tapeWow = null
       wowDepth = null
       wowLfo = null
+      sfxVerbGain = null
       grit = null
       grit16 = null
       ringing = []

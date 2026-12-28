@@ -13,7 +13,7 @@
 import { drawText16, textWidth16, wrapText16 } from '../../base/pixel/font16'
 import { epxCanvas } from '../../base/pixel/epx'
 import { makeCanvas, paintRows, sprite } from './sheet'
-import { WINDOW_SKIN, type HudFont, type HudSkin } from './hud'
+import type { HudFont, HudSkin } from './hud'
 import { keptMap } from '../../base/pixel/kept'
 
 type G = CanvasRenderingContext2D
@@ -366,6 +366,75 @@ function pointer(g: G, x: number, y: number, time: number) {
   const c = art('hand', HAND)
   const dx = Math.floor(time * 3) % 2 === 0 ? 0 : 0.5
   g.drawImage(c, x - 1 + dx, y + 1, c.width / 2, c.height / 2)
+}
+
+// ---------------------------------------------------------------------------
+// The coarse stand-in, and the skin
+// ---------------------------------------------------------------------------
+
+const WINDOW_HOT = ['#3a46c8', '#2f38b0', '#262c98', '#1d2180', '#151868'] as const
+const WINDOW_COOL = ['#1f7a9a', '#1a6888', '#155676', '#104464', '#0b3252'] as const
+const windowCache = keptMap<string, HTMLCanvasElement>()
+
+function paintWindowPanel(g: G, x: number, y: number, w: number, h: number, tone: 'hot' | 'cool') {
+  const bands = tone === 'hot' ? WINDOW_HOT : WINDOW_COOL
+  for (let r = 0; r < h; r++) {
+    const f = (r / Math.max(1, h - 1)) * (bands.length - 1)
+    const i = Math.min(bands.length - 1, Math.floor(f))
+    g.fillStyle = bands[i]!
+    g.fillRect(x, y + r, w, 1)
+    // The row before a band changes is every other pixel of the next one.
+    if (f - i > 0.75 && i + 1 < bands.length) {
+      g.fillStyle = bands[i + 1]!
+      for (let c = (r + x) % 2; c < w; c += 2) g.fillRect(x + c, y + r, 1, 1)
+    }
+  }
+  // Bevel: dark outside, white, then a soft blue inside.
+  g.fillStyle = '#0a0e30'
+  g.fillRect(x + 2, y - 1, w - 4, 1); g.fillRect(x + 2, y + h, w - 4, 1)
+  g.fillRect(x - 1, y + 2, 1, h - 4); g.fillRect(x + w, y + 2, 1, h - 4)
+  g.fillRect(x, y, 2, 1); g.fillRect(x, y + 1, 1, 1); g.fillRect(x + w - 2, y, 2, 1); g.fillRect(x + w - 1, y + 1, 1, 1)
+  g.fillRect(x, y + h - 1, 2, 1); g.fillRect(x, y + h - 2, 1, 1); g.fillRect(x + w - 2, y + h - 1, 2, 1); g.fillRect(x + w - 1, y + h - 2, 1, 1)
+  g.fillStyle = '#f4f6ff'
+  g.fillRect(x + 2, y, w - 4, 1); g.fillRect(x + 2, y + h - 1, w - 4, 1)
+  g.fillRect(x, y + 2, 1, h - 4); g.fillRect(x + w - 1, y + 2, 1, h - 4)
+  g.fillRect(x + 1, y + 1, 1, 1); g.fillRect(x + w - 2, y + 1, 1, 1); g.fillRect(x + 1, y + h - 2, 1, 1); g.fillRect(x + w - 2, y + h - 2, 1, 1)
+  g.fillStyle = 'rgba(160,190,255,0.5)'
+  g.fillRect(x + 2, y + 1, w - 4, 1)
+  g.fillRect(x + 1, y + 2, 1, h - 4)
+  g.fillStyle = 'rgba(6,8,40,0.45)'
+  g.fillRect(x + 2, y + h - 2, w - 4, 1)
+  g.fillRect(x + w - 2, y + 2, 1, h - 4)
+}
+
+/**
+ * A 16-bit window: a blue gradient in bands (the machine had the colours for
+ * it, and a dither where two bands meet), a white bevel, corners cut round.
+ * Cached by size and tone in a small LRU so dithered borders aren't drawn pixel-by-pixel each frame.
+ */
+function windowPanel(g: G, x: number, y: number, w: number, h: number, tone: 'hot' | 'cool' = 'hot') {
+  const iw = Math.max(4, Math.round(w))
+  const ih = Math.max(4, Math.round(h))
+  const key = `${iw}:${ih}:${tone}`
+  let c = windowCache.get(key)
+  if (c) {
+    windowCache.delete(key)
+    windowCache.set(key, c)
+  } else {
+    if (windowCache.size >= 16) windowCache.delete(windowCache.keys().next().value!)
+    c = makeCanvas(iw + 2, ih + 2)
+    paintWindowPanel(c.getContext('2d')!, 1, 1, iw, ih, tone)
+    windowCache.set(key, c)
+  }
+  g.drawImage(c, Math.round(x) - 1, Math.round(y) - 1)
+}
+
+/** The same windows at the layout's own px, for a screen with no finer px to draw them with. */
+export const WINDOW_SKIN: HudSkin = {
+  panel: windowPanel,
+  text: '#ffffff', shadow: '#0a0e30', dim: '#b8c8ff', faint: '#6a78c0',
+  hot: '#ff9ad8', cool: '#8fe8ff', prize: '#ffe066', ok: '#a8f070',
+  outline: '#0a0e30', veil: 'rgba(8,10,44,0.72)', slot: 'rgba(160,190,255,0.14)', off: '#2a3080',
 }
 
 /** The isometric view's windows at double density: `kit.hudLayer(…, HIRES_WINDOW_SKIN)`. */

@@ -109,6 +109,7 @@ const ERRANDS: ReadonlyArray<{ icon: string; carried: (s: GameState) => boolean 
   { icon: 'item_tube', carried: s => s.flags['item:tube'] === true && s.flags['got:dusty:heartPiece'] !== true },
   { icon: 'item_walkie', carried: s => s.flags['item:walkie'] === true && s.flags['got:toby:bits50'] !== true },
   { icon: 'item_hat', carried: s => s.flags['item:hat'] === true && s.flags['got:troll:bigBag'] !== true },
+  { icon: 'item_picture', carried: s => s.flags['item:picture'] === true && s.flags['said.luna.picture'] !== true },
 ]
 
 export interface ItemsContent {

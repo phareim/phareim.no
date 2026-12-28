@@ -337,6 +337,7 @@ export type ItemId =
   | 'waffle' // for Luna
   | 'shroom' // one of Mossa's three glowshrooms
   | 'tube' // a vacuum tube for Dusty's radio
+  | 'picture' // a sunset in a frame: the prize of Horizon's test floor
   | 'walkie' // Toby's lost walkie-talkie
   | 'hat' // the troll's hat
   // The art (`engine/moves.ts`), for the B button
@@ -494,10 +495,14 @@ export interface FinaleDef { cell: string; when: Cond; set: string; wait?: numbe
 export interface TalkAsk {
   options: [string, string]
   replies: [string[], string[]]
+  /** Flag set by each answer, once its reply has been heard. */
+  set?: [string | null, string | null]
+  /** What the first answer costs, paid when its reply has been heard; with too few in the bag it answers `short`, and nothing is taken or set. */
+  cost?: { bombs: number; short: string[] }
 }
 
 /** Other words on a sign, while `when` holds. */
-export interface SignAlt { when: Cond; lines: string[] }
+export interface SignAlt { when: Cond; lines: string[]; ask?: TalkAsk }
 
 /** Entity placed by a marker char in the rows. */
 export type EntDef =
@@ -576,7 +581,8 @@ export type EntDef =
   | { t: 'valve'; flag: string } // a valve wheel (tile 'ξ'): a hit sets or clears `flag`
   | ExitDef
 
-export type NpcLook = 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 'petter' | 'luna' | 'mossa' | 'dusty' | 'toby' | 'max' | 'owl' | 'troll' | 'hippie' | 'smoker' | 'guitar' | 'sleeper' | 'twirler' | 'bonfire' | 'guard' | 'barmaid' | 'tree'
+export type NpcLook = 'psiblock' | 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 'petter' | 'luna' | 'mossa' | 'dusty' | 'toby' | 'max' | 'owl' | 'troll' | 'hippie' | 'smoker' | 'guitar' | 'bo' | 'sleeper' | 'twirler' | 'bonfire' | 'guard' | 'barmaid' | 'tree'
+  | 'boatlet' | 'rack' // a paper boat on the sea, and a washing line of rockets: drawn, and nobody has put them out yet
   // The Paperwood: the three heads, the bridge, the folk of folded paper, Folio and his cat
   | 'headErase' | 'headRecord' | 'headPlay' | 'bridge' | 'papersoldier' | 'paperboat' | 'folio' | 'stamp'
   // Forty years ago: Alma, Mossa at nineteen, Bo at thirty, Lord Overdub; and Bert, sitting, after
@@ -709,11 +715,11 @@ export interface Prop {
 /**
  * Sounds the far maps' foes and rooms ask for (`GameEvent` 'sound'; recipes in `audio.ts`): paper crumpled and paper
  * folded sharp, loose tape running, a typewriter's key, a mask changed, a burst of static, the red button, two blades
- * far off, shelves letting go.
+ * far off, shelves letting go, and a tape drawn past the head by hand (on, back, and over its folds).
  */
-export type PaperSound = 'crumple' | 'fold' | 'tapeRun' | 'typing' | 'mask' | 'static' | 'record' | 'blades' | 'shelves'
+export type PaperSound = 'crumple' | 'fold' | 'tapeRun' | 'scrubOn' | 'scrubBack' | 'scrubGap' | 'typing' | 'mask' | 'static' | 'record' | 'blades' | 'shelves'
 
-export type MapLook = 'lab' | 'wild' | 'cave' | 'paper' | 'understory'
+export type MapLook = 'coast' | 'lab' | 'wild' | 'cave' | 'paper' | 'understory' | 'shrine' | 'hut'
 
 export interface MapDef {
   id: string
@@ -763,7 +769,8 @@ export interface MapDef {
   away?: boolean
   /**
    * A reload of the tab here continues at the last door or stair used, as in a land (`awayMap`), with none of a
-   * land's other marks (`away`): a dungeon far from town.
+   * land's other marks (`away`): a dungeon far from town. Such a map holds no `exit` (`validate.ts`): who comes back
+   * from a game stands before the door he left by, and not at a stair.
    */
   resume?: true
   /** The ground has heights here (`engine/terrain.ts`): benches, terraces and ramps. */
@@ -777,6 +784,8 @@ export interface MapDef {
   stamps?: { flag: string; at: number[]; ch: TileChar }[]
   /** Lengths of tape over the map's pits: ground while they are taut. */
   tapes?: TapeDef[]
+  /** Pasts wound by walking. */
+  walks?: WalkReel[]
   /** The ending that is played here. */
   finale?: FinaleDef
 }
@@ -971,6 +980,13 @@ export interface Ghost { id: string; look: NpcLook; x: number; y: number; dir: D
  */
 export interface GhostKey { t: number; x: number; y: number; dir: Dir; pose?: string }
 export interface GhostTrack { id: string; look: NpcLook; keys: GhostKey[] }
+/**
+ * The past of a place, wound by walking (`engine/ghosts.ts` `walkAt`): inside `at` on Side B the hero is the playback
+ * head. His x between `from` and `to` is the tape's time, a second a tile: he walks and it plays, he walks back and it
+ * winds back, he stands and it stands. Nothing of it is kept. A key with the pose 'off' is a hole in the tape. The strip
+ * of tape on the floor is laid along `row` (a tile edge; `render/paper/zones/rooms/takeOne.ts`).
+ */
+export interface WalkReel { at: { x: number; y: number; w: number; h: number }; from: number; to: number; row: number; when?: Cond; tracks: GhostTrack[] }
 export interface GhostReel { t: number; loop: number; tracks: GhostTrack[] }
 
 /** An exit as the renderer sees it (tile centre). */
@@ -1292,8 +1308,8 @@ export interface Dialog {
   chars: number
   /** Speaker look, for a portrait-free name tag. */
   who: string | null
-  /** Shop purchase awaiting the last line, applied on close; `exit` starts that exit's fade on close. */
-  after: null | { panel?: { id: string; panel: PanelId }; give?: ItemId; set?: string[]; clear?: string[]; price?: number; exit?: { id: string; to: ExitTarget }; startOver?: true }
+  /** Shop purchase awaiting the last line, applied on close, like an answer's price in `bombs`; `exit` starts that exit's fade on close. */
+  after: null | { panel?: { id: string; panel: PanelId }; give?: ItemId; set?: string[]; clear?: string[]; price?: number; bombs?: number; exit?: { id: string; to: ExitTarget }; startOver?: true }
   /** Exit dialogs: the answer picked on the last line, 0 = YES (go), 1 = NO (stay). */
   choice?: 0 | 1
   /** A talk's own two-way choice on the last line (the labels replace YES / NO; the pick opens its reply). */
@@ -1303,6 +1319,8 @@ export interface Dialog {
 }
 
 export interface GameState {
+  /** Set down again after a death, or by a save continued: the foes hold still until the hero moves, strikes or rolls. */
+  hush?: true
   mode: Mode
   map: MapState
   hero: Hero

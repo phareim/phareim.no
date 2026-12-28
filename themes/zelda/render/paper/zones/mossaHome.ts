@@ -30,6 +30,8 @@ export function furnishMossa(ctx: ZoneBuildContext): void {
     done: new THREE.Group(),
     home: new THREE.Group(),
     before: new THREE.Group(),
+    plates: new THREE.Group(),
+    girl: new THREE.Group(),
   }
   for (const g of Object.values(groups)) ctx.addDynamic(g)
 
@@ -174,13 +176,19 @@ export function furnishMossa(ctx: ZoneBuildContext): void {
     p.poly([4, 2, 7, 2, 7, 9, 4, 9], (x, y) => ((x + y) % 3 ? '#b01874' : '#3a1038'), { lit: '#ff2fa0' })
     p.disc(5.5, 1.4, 1.8, 1.6, '#ffd23f', { lit: '#fff1b0' })
   }, { lean: -0.13, glow: 0.4 })
-  // Two plates. One waffle has been begun on.
+  // Two plates, once there is company. One waffle has been begun on.
   const plate = (half: boolean): Cut => (p) => {
     p.disc(5, 4.5, 5, 1.8, '#fff4ff', { shade: '#8f86b8' })
     p.poly(half ? [2, 4, 2, 1, 5, 2, 6, 4] : [1, 4, 2, 1, 5, 0, 8, 1, 9, 4], (x, y) => (x % 3 === 0 || y === 2 ? '#fff1b0' : '#e8a83a'), { lit: '#fff4c8', shade: '#a8662a' })
   }
-  card('home', 10, 7, 3.3, 0.74, 1.86, plate(false), { glow: 0.45, edge: false })
-  card('home', 10, 7, 3.86, 0.74, 1.8, plate(true), { glow: 0.45, edge: false })
+  card('plates', 10, 7, 3.3, 0.74, 1.86, plate(false), { glow: 0.45, edge: false })
+  card('plates', 10, 7, 3.86, 0.74, 1.8, plate(true), { glow: 0.45, edge: false })
+  // The third, since the girl the waffle was for sat down (`said.mossa.luna`). It has been dropped once and mended, and there is nothing left on it but syrup.
+  card('girl', 10, 7, 3.6, 0.95, 1.72, p => {
+    p.disc(5, 4.5, 5, 1.8, '#ffd8f0', { shade: '#b06ab0' })
+    p.line(6, 2, 4, 4, '#3a1038'); p.line(4, 4, 6, 6, '#3a1038'); p.dot(7, 4, '#3a1038')
+    p.dot(2, 4, '#c4861c', 2, 1); p.dot(7, 5, '#c4861c', 2, 1); p.dot(1, 4, '#ffd23f')
+  }, { glow: 0.45, edge: false })
 
   ctx.addLight({ x: 7.5, y: 2.1, z: 0.5, r: 3, color: '#ff8a3d', a: 0.75, pulseAmp: 0.12, pulseHz: 1.7 })
   ctx.addLight({ x: 5.8, y: 2.0, z: 1.1, r: 4.2, color: '#5cf8e0', a: 0.05, sideBBoost: 12 })
@@ -192,5 +200,7 @@ export function furnishMossa(ctx: ZoneBuildContext): void {
     groups.done.visible = !isB && !!flags['pw.done']
     groups.before.visible = !isB && !flags['pw.done']
     groups.home.visible = !isB && !!flags['pw.home']
+    groups.girl.visible = !isB && !!flags['said.mossa.luna']
+    groups.plates.visible = groups.home.visible || groups.girl.visible
   })
 }

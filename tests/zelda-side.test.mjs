@@ -259,9 +259,72 @@ describe('the side view', () => {
     const run = shrineMinute()
     // (The numbers first: they say what moved where the digest only says that something did. Re-recorded 2026-12-27
     // after Wave 2 upgraded Shrine Hub (1,2)'s Side-B pocket into a □/◇ airlock, and 2026-12-28 after the crate room's
-    // three pillars moved: with them put back in the snapshots the digest is the old one. The tally is unchanged.)
-    assert.deepEqual({ rooms: run.rooms, ...run.tally }, { rooms: 6, kills: 7, hurts: 15, hits: 22, scrolls: 6 })
-    assert.equal(run.digest, '47995027f983dc5a013dc1e02367bcafe257d33f8fbea37e565e0a971e607e60')
+    // three pillars moved: with them put back in the snapshots the digest is the old one. The tally is unchanged. The same
+    // again for the Keeper's book in the first room, (26,44): one tile, and nothing walked differently.)
+    // (And again: the DARK room asks instead of locking its key behind four bodies: 21 hits where there were 22.)
+    assert.deepEqual({ rooms: run.rooms, ...run.tally }, { rooms: 6, kills: 7, hurts: 15, hits: 21, scrolls: 6 })
+    assert.equal(run.digest, '1e9f1f3638306a523253bef1e7e3087db2e8d058837840da388c91fd03e3eb98')
+  })
+
+  it('resets Rising Uppercut on ladder grabs and Stomp bounces, and fires the boost on late Up input', () => {
+    const def = {
+      id: 'uppercut', name: 'UPPERCUT', kind: 'side', track: 'dungeon',
+      rows: [
+        '################',
+        '#..............#',
+        '#....Ħ.........#',
+        '#....Ħ.........#',
+        '#....Ħ.........#',
+        '#....Ħ.........#',
+        '#....Ħ.........#',
+        '#....Ħ.........#',
+        '#....Ħ.........#',
+        '#..@.Ħ...▲.....#',
+        '################',
+      ],
+      marks: { '@': { ent: { t: 'entry', id: 'start', dir: 'right' } } },
+    }
+    const W = { maps: { uppercut: def }, start: { map: 'uppercut', entry: 'start' } }
+    const s = Z.createGame(W, { seed: 1 })
+    Z.grant(s, 'sword')
+    Z.grant(s, 'stomp')
+    s.mode = 'play'; s.dialog = null
+    const Q = player(W, s)
+    Q.idle(10)
+
+    // 1. Jump, let hero begin falling, fire Rising Uppercut (uses airCut), grab ladder at x=5.5 (resets airCut), jump off ladder, uppercut again!
+    Q.step({ move: { x: 1, y: 0 }, bPress: true, jumpPress: true, jumpHeld: true })
+    for (let i = 0; i < 24; i++) Q.step({ move: { x: 0.4, y: 0 } })
+    assert.ok(s.hero.side.vy > 0, 'hero is falling before first uppercut')
+    Q.step({ move: { x: 0, y: -1 }, aPress: true, a: true })
+    assert.equal(s.hero.side.airCut, true, 'first midair Up+A consumes airCut')
+    assert.ok(s.hero.side.vy < -2.4, `first uppercut boosts upward velocity (got ${s.hero.side.vy.toFixed(2)})`)
+    for (let i = 0; i < 20; i++) Q.step({ move: { x: 0, y: 0 } })
+    // Move onto ladder and grab it midair.
+    s.hero.x = 5.5; s.hero.y = 6.5; s.hero.side.ground = false; s.hero.side.ladder = false; s.hero.side.vy = 2
+    Q.step({ move: { x: 0, y: -1 } })
+    assert.equal(s.hero.side.ladder, true, 'grabbed ladder midair')
+    assert.equal(s.hero.side.airCut, false, 'ladder grab resets airCut')
+    // Jump off the ladder and fire a late-Up uppercut (A first, then Up 1 frame later -> sideLate boosts vy!).
+    Q.step({ move: { x: 1, y: 0 }, bPress: true, jumpPress: true, jumpHeld: true })
+    for (let i = 0; i < 24; i++) Q.step({ move: { x: 0.4, y: 0 } })
+    assert.ok(s.hero.side.vy > 0, 'falling before late-Up uppercut')
+    Q.step({ move: { x: 0, y: 0 }, aPress: true, a: true })
+    assert.equal(s.hero.side.airCut, false, 'plain side swing does not consume airCut')
+    Q.step({ move: { x: 0, y: -1 }, a: true })
+    assert.equal(s.hero.dir, 'up', 'sideLate turned slash upward')
+    assert.equal(s.hero.side.airCut, true, 'sideLate fires Rising Uppercut and consumes airCut')
+    assert.ok(s.hero.side.vy < -2.4, `sideLate applies Rising Uppercut hang-boost (got ${s.hero.side.vy.toFixed(2)})`)
+
+    // 2. Stomp bounce off spring pad '^' at (9,9) resets airCut so you can chain Stomp-Bounce -> Rising Uppercut!
+    s.hero.x = 9.5; s.hero.y = 5.5; s.hero.swing = null; s.hero.side.ground = false; s.hero.side.ladder = false
+    s.hero.side.vy = 3; s.hero.side.airCut = true
+    Q.step({ move: { x: 0, y: 1 }, aPress: true, a: true })
+    assert.ok(s.hero.side.dive, 'stomp dive started toward spring pad')
+    for (let i = 0; i < 40 && s.hero.side.dive; i++) Q.step({})
+    assert.equal(s.hero.side.dive, null, 'stomp bounced off spring pad')
+    assert.ok(s.hero.side.vy < -5, 'spring bounce launched hero upward')
+    assert.equal(s.hero.side.airCut, false, 'Stomp spring bounce resets airCut')
   })
 })
 

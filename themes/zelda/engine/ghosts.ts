@@ -1,13 +1,13 @@
 /**
  * Side B is then (docs/worlds/paperwood.md): tape machines, and the people of forty years ago who are seen on that side
- * only. A ghost is a picture: never solid, never struck, never spoken to, and nothing about it is saved. Three things
- * put one there: a deck's `cast`, an npc mark with `ghost: true`, and a fight's reel (`startReel`), the past of a room
- * on a clock, which runs whichever side is up and is only seen on Side B.
+ * only. A ghost is a picture: never solid, never struck, never spoken to, and nothing about it is saved. Four things
+ * put one there: a deck's `cast`, an npc mark with `ghost: true`, a fight's reel (`startReel`), the past of a room on a
+ * clock, which runs whichever side is up and is only seen on Side B, and a past the hero winds by walking (`walkAt`).
  */
-import type { EntDef, GameState, Ghost, GhostTrack, World } from '../types'
-import type { Ctx } from './combat'
+import type { EntDef, GameState, Ghost, GhostTrack, MapDef, WalkReel, World } from '../types'
+import { ctx, itemText, type Ctx } from './combat'
 import { openDialog } from './hero'
-import { condMet, has, mapInfo, setFlag } from './map'
+import { clearFlag, condMet, has, mapInfo, setFlag } from './map'
 
 type Deck = Extract<EntDef, { t: 'deck' }>
 
@@ -18,6 +18,19 @@ export const TURNED = 'turned'
 
 /** The player has turned the tape over (the shell, on a turn he asked for: `setViewRule` also runs as a page loads). */
 export function noteTurned(s: GameState) { setFlag(s, TURNED) }
+
+/** Set by `parseSave` on a save it gives THE B-SIDE to: nobody has told him yet. */
+export const LOOSE = 'tape.loose'
+/**
+ * Tell him, once, and take the flag away; true when it was said now. The shell asks when he is out in the world and free
+ * (over the front page is no place for it).
+ */
+export function tellLoose(world: World, s: GameState): boolean {
+  if (!has(s, LOOSE) || s.mode !== 'play' || s.hero.auto || s.warp || s.scroll || s.map.side) return false
+  clearFlag(s, LOOSE)
+  openDialog(ctx(world, s, []), ['THE REEL CAME LOOSE. YOUR TAPE HAS A B-SIDE NOW.', ...itemText(s, 'cassette').slice(1)], null)
+  return true
+}
 
 /** Does this deck play now? */
 export const deckPlays = (world: World, s: GameState, e: Deck) => condMet(s, world, e.when, -1)
@@ -50,9 +63,34 @@ export function ghostsOn(world: World, s: GameState): Ghost[] {
     if (e.t !== 'npc' || !e.ghost || (e.hide && condMet(s, world, e.hide, -1))) continue
     out.push({ id: e.id, look: e.look, x: m.x + 0.5, y: m.y + 0.5, dir: e.dir ?? 'down' })
   }
+  const w = walkAt(info.def, s.hero.x, s.hero.y)
+  if (w && condMet(s, world, w.when, -1)) for (const t of w.tracks) {
+    const g = reelAt(t, woundTo(w, s.hero.x), w.to - w.from + 1)
+    if (g.pose !== 'off') out.push(g)
+  }
   const r = s.map.reel
   if (r) for (const t of r.tracks) out.push(reelAt(t, r.t, r.loop))
   return out
+}
+
+/** The past of this spot that is wound by walking, if it has one (`MapDef.walks`). */
+export const walkAt = (def: MapDef, x: number, y: number): WalkReel | undefined =>
+  def.walks?.find(({ at }) => x >= at.x && x < at.x + at.w && y >= at.y && y < at.y + at.h)
+/** How far it is wound with the hero at `x`, s: one second is one tile of floor. */
+export const woundTo = (w: WalkReel, x: number): number => Math.max(0, Math.min(w.to, x) - w.from)
+
+/** Scraps of sound to a tile of tape. */
+const SCRAPS = 2
+/** He has moved the tape since he stood at `x0`, a frame ago: it is heard the way it ran, and where it has a hole only its folds are. */
+export function hearWound(c: Ctx, x0: number) {
+  const s = c.s
+  const w = s.view === 'iso' ? walkAt(c.info.def, s.hero.x, s.hero.y) : undefined
+  if (!w) return
+  const was = woundTo(w, x0)
+  const t = woundTo(w, s.hero.x)
+  if (Math.floor(was * SCRAPS) === Math.floor(t * SCRAPS) || !condMet(s, c.w, w.when, -1)) return
+  const gone = reelAt(w.tracks[0]!, t, w.to - w.from + 1).pose === 'off'
+  c.ev.push({ type: 'sound', name: gone ? 'scrubGap' : t > was ? 'scrubOn' : 'scrubBack' })
 }
 
 /** Where a track has its ghost `t` seconds into a reel of `loop`: at its last key, or on the straight way to the next. */

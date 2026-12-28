@@ -8,7 +8,7 @@ import { STATS } from './spawn'
 import { BOOK_COMPLETE_FLAG, bestiaryKeyOf, isBookComplete } from '../kills'
 import { WILD_KINDS, wildFoeRule } from './wildFoes'
 import { chance, clamp, nextId, rnd } from './util'
-import { addKeys, cellRect, circleBlocked, mapInfo, setFlag, type MapInfo } from './map'
+import { addKeys, cellRect, circleBlocked, has, mapInfo, setFlag, type MapInfo } from './map'
 import { brainOf } from './foeBrain'
 import { artOfItem, endMoves, hopDodge, isArt, learnArt, slip } from './moves'
 
@@ -491,8 +491,10 @@ export const bombMax = (s: GameState) => (s.inv.bombBag ? (s.inv.bigBag ? 20 : 1
 
 export function itemText(s: GameState, item: ItemId): string[] {
   switch (item) {
-    case 'sword': return ['YOU GOT THE NEON BLADE!', 'PRESS {A} TO SWING, AND AGAIN TO CHAIN. HOLD AND LET GO FOR A SPIN ATTACK.', '{ROLL} DODGES HARM. {A} IN A ROLL FLIPS YOU OVER. PAUSE FOR YOUR MOVES.', 'THE KEEPER WANTS A WORD BEFORE YOU GO.']
-    case 'bombBag': return ['YOU GOT BOMBS!', 'PRESS {B} TO SET ONE. A BLAST BREAKS CRACKED ROCK AND WALLS.']
+    // (He stands two steps off: the hop and the roll are his to teach, `artHop` below.)
+    case 'sword': return ['YOU GOT THE NEON BLADE! (THE KEEPER COUGHS. HE IS NOT DONE.)', 'PRESS {A} TO SWING, AND AGAIN TO CHAIN. HOLD AND LET GO FOR A SPIN ATTACK.']
+    // (The swap is told of by whichever of the bombs and the hop comes second: before that there is nothing to swap.)
+    case 'bombBag': return ['YOU GOT BOMBS!', `{B} SETS ONE. IT BREAKS CRACKED ROCK.${has(s, 'item:artHop') ? ' {CYCLE} BRINGS BACK THE HOP.' : ''}`]
     case 'bombs5': return ['FIVE BOMBS. HANDLE WITH CARE.']
     case 'disc': return ['YOU GOT THE PRISM DISC!', 'PRESS {B} TO THROW IT. IT STUNS FOES, FETCHES LOOT AND FLIPS FAR SWITCHES.', '{CYCLE} SWAPS BETWEEN YOUR ITEMS.']
     case 'smallKey': return ['A SMALL KEY. WALK INTO A LOCKED DOOR TO OPEN IT.']
@@ -519,6 +521,7 @@ export function itemText(s: GameState, item: ItemId): string[] {
       ? ['A GLOWSHROOM! (3/3)', 'THAT IS ALL THREE. MOSSA WILL BE PLEASED.']
       : [`A GLOWSHROOM! (${s.inv.shrooms}/3)`]
     case 'tube': return ['A VACUUM TUBE, STILL GOOD.', "SOMEBODY'S RADIO NEEDS ONE OF THESE."]
+    case 'picture': return ['A PICTURE OF A SUNSET, IN A FRAME.', '(ON THE BACK: OUTSIDE. ONE EACH.)']
     case 'walkie': return ['A WALKIE-TALKIE. A STICKER ON THE BACK SAYS: PROPERTY OF TOBY. OVER.']
     case 'hat': return ['AN ENORMOUS GREEN FELT HAT. IT SMELLS OF MOSS AND BROWN CHEESE.']
     // (Their marks have words of their own, `lines`: these are for one that has none.)
@@ -528,7 +531,11 @@ export function itemText(s: GameState, item: ItemId): string[] {
     case 'trackEngine': return ['(A STRIP OF TAPE, FROM A GLOVE BOX. ON IT: A VAN, FLAT OUT, AND A MAN SAYING: TRUST ME.)']
     case 'trackSteel': return ['(A STRIP OF TAPE WITH A NICK IN IT. ON IT: TWO SWORDS. NEITHER OF THEM SOUNDS TIRED.)']
     case 'trackVoice': return ['(ELEVEN SECONDS, VERY FAINT. TWO SWORDS, AND A WOMAN OUT OF BREATH. SHE SAYS: AGAIN.)']
-    case 'artHop': return ['YOU LEARNED HOP!', 'PRESS {B} TO HOP CLEAR OF A FOE, STILL FACING IT. NO BLOW REACHES YOU IN THE AIR.', 'PRESS {A} IN THE HOP TO SPRING BACK IN WITH A CUT. THE CHAIN GOES ON THROUGH IT.', 'THE HOP SITS ON {B} WITH YOUR ITEMS: {CYCLE} SWAPS.']
+    case 'artHop': return [
+      'YOU LEARNED HOP! {B} JUMPS CLEAR. IN THE AIR, {A} CUTS BACK IN.',
+      '{ROLL} ROLLS YOU OUT OF HARM. EVERY MOVE YOU KNOW IS IN THE MENU.',
+      ...(s.inv.bombBag || s.inv.disc || s.inv.hook ? ['THE HOP SITS ON {B} WITH YOUR ITEMS: {CYCLE} SWAPS.'] : []),
+    ]
   }
 }
 
@@ -559,7 +566,7 @@ export function grant(s: GameState, item: ItemId) {
     case 'stomp': inv.stomp = true; break
     case 'bigBag': inv.bigBag = true; inv.bombBag = true; inv.bombs = 20; if (!inv.selected) inv.selected = 'bombs'; break
     case 'shroom': inv.shrooms = Math.min(3, inv.shrooms + 1); break
-    case 'waffle': case 'tube': case 'walkie': case 'hat': case 'cassette': case 'pencil': case 'page':
+    case 'waffle': case 'tube': case 'walkie': case 'picture': case 'hat': case 'cassette': case 'pencil': case 'page':
     case 'trackBoots': case 'trackEngine': case 'trackSteel': case 'trackVoice': break
     case 'artHop': learnArt(s, artOfItem(item)!); break
   }

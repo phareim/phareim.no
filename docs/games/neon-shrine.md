@@ -176,7 +176,7 @@ world's named colours as hex), `hud.ts`, `labTiles.ts` (the labs' look and
 the new tiles), `wild.ts` (props, Luna, the hook's chain, moods), `blow.ts`
 (the blade, its trail, rings and stars, the bite and the flash), `door.ts` (what closes over
 the picture at a door and a death), `ghost.ts` (the people of then), `hudPaper.ts`
-(which dress the HUD wears; the place for a boss's strip). The 5×7
+(the HUD cut from the world's own card, a boss's strip, the row over a head). The 5×7
 font and the shared palette are `themes/base/pixel/font.ts` and
 `palette.ts`. `views.ts` — the list of views. `keys.ts` — the button names
 in dialog lines. `audio.ts` —
@@ -209,9 +209,9 @@ it until the king is down, and are scratched out then).
 
 **What stands about outdoors is cut from paper too** (`paper/zones/coast.ts`, `paper/rock.ts`, `paper/sky.ts`). Everything outdoors keeps to one hand: 16 px to a tile, flat inks in dots, a line of ink inside a cream edge, moving a pixel at a time and never turning; no boxes, facets or smooth shading. Light falls in steps with dots between them, on the ground's own pixels (`paperLamp` in `paperShader.ts`, the glow in `renderer.ts`, the beam in `zones/under/stage.ts`). `coast.ts` holds the overworld's figures (boats and lotus lanterns on the water, lights along the pier, garlands, the roofs of the market's tables, the signs and the chimney on the ridges, the grave lanterns, reeds), each a few lines for the `Plate` of `foes/cutout.ts`, on one sheet in one material. The Wildwood has none: its trees, standees and tiles are enough. `rock.ts` cuts every `#`, `%` and `^` of an outdoor map in up to six sheets the way the woods are cut, each further in and higher, mossy on top, with a cream edge all round, torn at the foot too; rock south of open ground stays low enough to see the hero over, and a `%` is one low bare sheet with light in its crack. It is cut again only when such a tile has changed, but then for the whole map, in the first frame there too: `cutRock` is written for speed, a function a tile, noise read by the row (`driftRow`). Where grass meets water the land has a torn edge as well (`paintShores` in `atlas8bit.ts`), and a fence that runs away from the camera has its rails in the stage's depth (`buildWalls`), as a card would show only posts. Houses (`emitFoldedBuilding`) have a line of ink round roof and front, boarded sides with a cut edge along the foot and up the back corner, a verge under the roof and a lit window in each gable; `ridgeOf` in `atlas8bit.ts` says where a ridge is. The sky (two torn sheets, two rows of hills, clouds and the moon on threads, the sun on a stick, tape across the night) is painted at the same 16 px to a tile and repeats.
 
-**The ground out of doors keeps its shape in the dark.** What an open tile stands on is one rule (`openGround` in `tiles.ts`): the painter, the grass that hangs over a path's edge (`overgrow`) and the paper view's sheets all ask it, so a lamp among paving has no lawn round it. A path lies on the grass's own sheet, level, and its edge is one line in the print. On Side B, where ground and path come out alike, that line, the outermost pixel of a bank and the cut edges of the houses are lit in the woods' phosphor, about 2.7 to 1 against the ground: the atlas lets those pixels half through (`phosphorLine` in `atlas8bit.ts`), the paper shader reads that off the print, and it costs no draw, texture or program. So whoever copies the ground canvas clears what is under it first. *The sea* (`terrain.ts`) is two sheets of strips that slide past each other; each holds the same scallops five times (`SWELL`) with less and less light on the crowns, a row takes the one for how far from land it is, begins somewhere of its own on the sheet, and one row in four has no light at all. A bonfire by the water (`look: 'bonfire'`) lays a lane of its light on the rows south of it. *A sign* is a sheet pinned to a board under a lit tube, indoors a lectern three pixels lower, so that it stands under what is written on the wall.
+**The ground out of doors keeps its shape in the dark.** What an open tile stands on is one rule (`openGround` in `tiles.ts`): the painter, the grass that hangs over a path's edge (`overgrow`) and the paper view's sheets all ask it, so a lamp among paving has no lawn round it. A path lies on the grass's own sheet, level, and its edge is one line in the print. On Side B, where ground and path come out alike, that line, the outermost pixel of a bank, the rim of a floor plate and the cut edges of the houses are lit in the woods' phosphor, about 2.7 to 1 against the ground: the atlas lets those pixels half through (`phosphorLine` in `atlas8bit.ts`), the paper shader reads that off the print, and it costs no draw, texture or program. So whoever copies the ground canvas clears what is under it first. *The sea* (`terrain.ts`) is two sheets of strips that slide past each other; each holds the same scallops five times (`SWELL`) with less and less light on the crowns, a row takes the one for how far from land it is, begins somewhere of its own on the sheet, and one row in four has no light at all. A bonfire by the water (`look: 'bonfire'`) lays a lane of its light on the rows south of it. *A sign* is a sheet pinned to a board under a lit tube, indoors a lectern three pixels lower, so that it stands under what is written on the wall.
 
-**Indoors** everything is printed pixels on the world's grid, cut out; nothing is built of boxes. The older rooms (the town's houses, the hut, the shop, the cave, MOSSA's cottage, the Shrine, the labs) have three layers of it. *The walls* (`terrain.ts`): the front is the tile's own art, a side wall wears a front tile that nothing is written on, and the top is a print of four by four tiles (`wallPrint.ts`: boards, dressed stone, plates) with one more for a cracked wall (`%`, whose sides show the crack too), inside a pixel of cream and a pixel of ink. A laser gate (`X`) is no wall but a cage of pink bars, over its top and down each open side, with the floor to be seen between them, half as high in a room's south wall; a locked door in a side wall has the door's own picture on its top, as its front is not seen from above. The town's rooms stand on two sheets of board, so that they do not float. *What stands on the floor* is a tile's art (`render/props.ts`, which comes with the paper view through `LATE` in `tiles.ts`, for lamps, pillars, counters, tape machines and the labs' racks, tubes and benches; `furniture.ts` for the rest): it may be 29 px tall, foot on its tile, and gets its cream edge from the atlas. *What hangs on the walls* is `zones/rooms.ts` with its pictures in `zones/rooms/pieces.ts`, in the Paperwood's inks and by its means (`zones/pw/`: `Art`, `Cards`, `mountPw`): windows with the evening in them, ON AIR and the mast at the radio, the aquarium at home (its tiles are the water it stands in), the signs over the bar, the shop's lanterns, the Prism's drawing in the hut, crystals in the cave, leaded glass in the Shrine (static in the king's room), and in the labs machines built into the wall wherever the map leaves four tiles of it free. A dungeon's cards belong to their cell and are put away while the hero is north of it, as the wall they hang on is cut down then. What the Deep Lab says something with is `zones/rooms/deep.ts`, put up for the props `lights`, `rift` and `lift` of any map while their `when` holds (the 2D picture paints the same three flat, `wild.ts`; the paper view passes null for its `flat` and gets nothing from there). *The wall of lights* is a length of printer paper on two laths, the alphabet painted on it in two rows that fit a phone, a bulb over each letter; which one burns is `litLetters` for both pictures, and with reduced motion the whole word burns and stands still. *The Gate* is a hole burst open toward the room: the wall's paper in flaps, burnt at the tips (the inks `ember0` to `ember7` crawl), three plies with torn edges, a shader's static at the bottom of it with somebody looking out now and then, the tape out of the machines on both sides pulled thin across it, and an armful of it on the floor, which is why nobody walks there. It waits for the line in which it closes, swells, shrinks and folds shut; what stays is a swollen seam with strips over it and the tape whole again, with a splice in it. *The lift* is a lit shaft with arrows going up. A chunk of cards is moved or hidden by its `Beat`, a light by `ZoneLightDef.level`. The cave has a look of its own (`looks/cave.ts`, which comes with the paper view). *A carpet* is one piece whatever its shape (`carpet` in `tiles.ts`), and the tile before the door belongs to it. *A dark room* (`dark` on a cell, in a dungeon whose look has no `fill` of its own) has next to no light but the hero's and what glows: `stage.ts` takes the lamps, the fill and the least a sheet is ever lit down (`uPaperFloor`), and gives what can hurt a little of its own colour back (`uPitch`): what is cut out and stands, and what is as pale as the lip of a drop, so that a foe and an edge are seen from anywhere in the room. *A foe that is hit* goes white inside its own ink line (`struckSprite`, `sheet.ts`).
+**Indoors** everything is printed pixels on the world's grid, cut out; nothing is built of boxes. The older rooms (the town's houses, the hut, the shop, the cave, MOSSA's cottage, the Shrine, the labs) have three layers of it. *The walls* (`terrain.ts`): the front is the tile's own art, a side wall wears a front tile that nothing is written on, and the top is a print of four by four tiles (`wallPrint.ts`: boards, dressed stone, plates) with one more for a cracked wall (`%`, whose sides show the crack too), inside a pixel of cream and a pixel of ink. A laser gate (`X`) is no wall but a cage of pink bars, over its top and down each open side, with the floor to be seen between them, half as high in a room's south wall; a locked door in a side wall has the door's own picture on its top, as its front is not seen from above. The town's rooms stand on two sheets of board, so that they do not float. *What stands on the floor* is a tile's art (`render/props.ts`, which comes with the paper view through `LATE` in `tiles.ts`, for lamps, pillars, counters, tape machines and the labs' racks, tubes and benches; `furniture.ts` for the rest): it may be 29 px tall, foot on its tile, and gets its cream edge from the atlas. *What hangs on the walls* is `zones/rooms.ts` with its pictures in `zones/rooms/pieces.ts`, in the Paperwood's inks and by its means (`zones/pw/`: `Art`, `Cards`, `mountPw`): windows with the evening in them, ON AIR and the mast at the radio, the aquarium at home (its tiles are the water it stands in), the signs over the bar, the shop's lanterns, the Prism's drawing in the hut, crystals in the cave, leaded glass in the Shrine (static in the king's room), and in the labs machines built into the wall wherever the map leaves four tiles of it free. A dungeon's cards belong to their cell and are put away while the hero is north of it, as the wall they hang on is cut down then. What the Deep Lab says something with is `zones/rooms/deep.ts`, put up for the props `lights`, `rift` and `lift` of any map while their `when` holds (the 2D picture paints the same three flat, `wild.ts`; the paper view passes null for its `flat` and gets nothing from there). *The wall of lights* is a length of printer paper on two laths, the alphabet painted on it in two rows that fit a phone, a bulb over each letter; which one burns is `litLetters` for both pictures, and with reduced motion the whole word burns and stands still. *The Gate* is a hole burst open toward the room: the wall's paper in flaps, burnt at the tips (the inks `ember0` to `ember7` crawl), three plies with torn edges, a shader's static at the bottom of it with somebody looking out now and then, the tape out of the machines on both sides pulled thin across it, and an armful of it on the floor, which is why nobody walks there. It waits for the line in which it closes, swells, shrinks and folds shut; what stays is a swollen seam with strips over it and the tape whole again, with a splice in it. *The lift* is a lit shaft with arrows going up. A chunk of cards is moved or hidden by its `Beat`, a light by `ZoneLightDef.level`. The cave has a look of its own (`looks/cave.ts`, which comes with the paper view). *Places somebody lives in* (`zones/rooms/homes.ts`; its look, `looks/home.ts`, says which benches, beds and tables the tiles leave to it, and has the hut's planks and paper): the supper in the Keeper's hut, with a bowl for whoever comes and the cup nobody has drunk from, the table he draws the sun at, the bed in the wall; the third plate at MOSSA's; six bunks in the DORMS, each made its owner's way, with the crayon drawing over the first; the bed in ROOM ELEVEN, the days scratched in the floor beside it and a moon cut from a crossword; and one thing each of MISTRAL's, DEEPSEEK's and L.L.A.M.A.'s. What a room shows answers what is said in it, and nothing drawn stands where one walks: `zones/rooms/put.ts` hangs a thing on a wall or builds it on a tile that is shut already. *The Shrine is switched off* (`looks/shrine.ts`, `zones/rooms/shrineRooms.ts`): a room a cell in `SHRINE_ROOMS` (its one light and where it stands, its stone, its floor and where that is worn, `looks/worn.ts`), the glass in a room's own colour and giving no light, and five things of the Keeper's: his chair and broom, the hook by the way in (his hat is on it on Side B only), his book, the pencil stubs, a hanger free in the KNIGHT's room. The dark room and the king's have no row there. Its *front*, on the overworld, is `zones/coast/graves.ts`: pillars, static in the door, stones of five kinds, and the name over it, out but for the two letters that say ON (all of it burns on Side B, and once the Prism is found). *A carpet* is one piece whatever its shape (`carpet` in `tiles.ts`), and the tile before the door belongs to it. *A dark room* (`dark` on a cell, in a dungeon whose look has no `fill` of its own) has next to no light but the hero's and what glows: `stage.ts` takes the lamps, the fill and the least a sheet is ever lit down (`uPaperFloor`), and gives what can hurt a little of its own colour back (`uPitch`): what is cut out and stands, and what is as pale as the lip of a drop, so that a foe and an edge are seen from anywhere in the room. *A foe that is hit* goes white inside its own ink line (`struckSprite`, `sheet.ts`).
 
 **A drop looks like one everywhere** (`render/drop.ts`; the tile `O`, and a tape let go over one). The ground is paper and has been torn through: a broken cream lip all the way round, a hard shadow under it, the cut ends of three plies going down on the far and the side walls, each darker, and then black (a hole one tile wide or two deep is torn finer, so that it has a black of its own; a wide one shows more of its side walls; where the one opens into the other the tear goes over by degrees, half a tile either way), with at most two small lights a long way down. It is painted level with the ground, in the ground's own pixels; `dropAt` says what lies at a pixel and the caller has the inks (`paintDrop` for the canvas painters, which get it with the paper view, `LATE` in `tiles.ts`, so the entry of `/` does without; `zones/pw/ground.ts` for the Paperwood's, where a lip on blank card has an ink line round it). The rules: no ground one walks on has a cream lip or that black, nothing in a hole has a ground's light, colour or pattern (no static, no water, no rubble), no plate, prop or tall tree stands before a lip (`ForestInput.isHole`), and no wall's top is darker than the floor (`wallPrint.ts`: dark inside a pale edge is a hole). A tape that is slack (`render/slack.ts`) goes limp over both banks, turns over and is lost in the dark, with nothing in the middle, and never hides the lip; the same tape taut is a straight band from bank to bank, bright along both edges, the dark on either side of it. How the hero stands at one: "The lip of a drop" below.
 
@@ -460,18 +460,17 @@ it until the king is down, and are scratched out then).
       is entered again.
     - *Day and night.* It stands where it is at every hour: no rank, no twin
       (`settleFoes`).
-  - *The bosses' bar* (`BIG`: the knight, the king, the llama, Mistral,
-    DeepSeek, the twins, BERT, WHISPER, LORD OVERDUB). The tough foes' bar over each of their heads, as wide as twice the foe's radius in classic px (20 for a twin,
-    36 for the king): what is left is pink, gold while the boss is open
+  - *What a boss has left* (`BIG`: the knight, the king, the llama, Mistral,
+    DeepSeek, the twins, BERT, WHISPER, LORD OVERDUB) is told on his strip (`render/hudPaper.ts` `drawBossStrip`; "The frame is cut from the
+    same card", below): pink, gold while the boss is open
     (`bossOpen`, beside `toughOpen`: the state in which the blade takes hit
     points off it). The knight dazed or stunned (its unguarded back is open to
-    the blade too, but depends on where the hero stands, so the bar stays
-    pink); the king down; Mistral down; DeepSeek up or hauled (under the floor
-    the bar rides over the fin); a twin on its feet, so always, except while it
-    lies fallen; the llama never, its wool turns the blade; BERT with his mask
+    the blade too, but depends on where the hero stands, so the tape stays
+    pink); the king down; Mistral down; DeepSeek up or hauled; a twin on its feet, so always, except while it
+    lies fallen (their tape is no gold one: two tracks, cyan and pink as their beam, and he who lies has none on his); the llama never, its wool turns the blade; BERT with his mask
     split or spent after a lunge (his three other masks are foes of his kind with
-    `ai.mask`, and wear his bar, so that nothing tells them apart). A stunned or dazed
-    boss's stars turn between its head and the bar. A new boss adds its case to
+    `ai.mask`, and have no part in the strip). A stunned or dazed
+    boss's stars turn over its head. A new boss adds its case to
     `bossOpen` and a fight to `tests/zelda-gauntlet.test.mjs` (or names the test
     file that holds it), which plays
     each boss (a hero who stands is hurt, one who does what it asks wins) and
@@ -694,19 +693,36 @@ it until the king is down, and are scratched out then).
   (`/studio/neon-shrine.json`): the engines with their values' bounds, the
   built-in views, the cap on the round and the scenes.
 - **HUD skins** (`HudSkin` in `hud.ts`). The layout is one; a view may dress
-  it: `NEON_SKIN` (what the paper view wears), `WINDOW_SKIN` (gradient windows at the same
-  size), `HIRES_WINDOW_SKIN` (`hud16.ts`: what a side map wears, drawn at two px
+  it: `PAPER_A` and `PAPER_B` (`hudPaper.ts`, below: what the paper view wears), `NEON_SKIN` (what they
+  are made from: the menu's pages wear its colours), and in `hud16.ts` (fetched with the side view)
+  `HIRES_WINDOW_SKIN` (what a side map wears, drawn at two px
   to the logical px, with its own proportional font `base/pixel/font16.ts`,
   banded SNES windows with a bevel, redrawn hearts and icons, a name plate
-  on the dialog box). `kit.hudLayer(..., skin)`;
+  on the dialog box) and `WINDOW_SKIN` (its stand-in at one px, for a screen with no finer). `kit.hudLayer(..., skin)`.
   An odd screen scale gives the hi-res HUD an even scale of its own.
+- **The frame is cut from the same card** (`hudPaper.ts`; hard px, painted once for a size and kept). A talk is a sheet of cream
+  card torn at its foot, under a bit of tape; hearts and counters lie on dusk card, and a
+  heart is pressed out of it: what is lost is a hole, the last one has a crease and turns the whole
+  card's edge warm, which needs no motion. Every name is a length of a label maker's tape (`HudSkin.label`): who
+  speaks, a door, the answer pointed at. A place's name is a strip torn off at both ends. On Side B
+  each is the same shape in lines of light, and the tape's turn sweeps the HUD on the row it
+  sweeps the world on (`skinFor`, `Kit.hudLayer`'s `from`): never one through the other.
+  What is written on a card has the inks of `HudSkin.card`; the skin's own (`text`, `dim`, …) are for the dark.
+  `drawAside` is one row over a head (28 letters: Luna's tape is blue, a ghost has only letters
+  of light); nobody uses it yet.
+- **A boss's strip** (`drawBossStrip`): his name and place on the tape (the book's order: six on Side A, three in the wood) on a
+  cassette's spine, and what is left of him as tape between two reels: gold and cut in notches while the
+  blade can take more (`bossOpen`), pale where the last blow took it; the twins' is in stereo, a track for each. Beside a keyboard it lies at the foot of the screen, and while
+  the hero stands so low, as on touch, at the top: between the hearts and the corner, or on an upright phone under them. Away while somebody talks, until the name of the place has gone, and when he has fallen and the tape has run out. In a
+  side room a boss keeps the bar over his head (`onStrip`).
+- **Only what is inked is laid** (`Box`, `hudPaint`): each painter returns the rectangle it drew in, or null for the whole screen (a
+  page, SLIP's tint). A new one must return a box that holds all it draws, less 3 px a side; `tests/zelda-layout.test.mjs` checks the ones there are.
 - **How large the HUD is** (`hudGrid` in `hud.ts`, its own scale beside the world's,
   `screenScales`, the same on every map, a side room too). At least 13 × 11 tiles of logical px on the screen; an upright phone
   goes on up to 2 CSS px a logical px while 176 are left across, so its capitals stand
   14 CSS px high, as on a phone on its side, whatever ratio the canvas draws at. The
   narrowest page is then 180 logical px (360 wide).
-- **Hearts**: a lost heart is an edge, the last one or half has a light edge that goes slowly on
-  and off (steady with reduced motion). A talk at the top stands beside the HUD on a
+- **Where a talk lies**: a talk at the top stands beside the HUD on a
   wide screen and under it on a narrow one; where the hero leaves no room there, the HUD
   steps away while the box has its place.
 - **For who listens**: the canvas is an `img` with a name, and a polite live region says
@@ -810,6 +826,8 @@ every outdoor map; interiors and dungeons keep their own light.
 **How it starts.** A visitor stands on the plaza with nothing. Walking
 into Home Glade without the blade, the Keeper tells the story once (the
 area's `intro`, flag `intro`); the blade's chest is beside the hut door.
+From there until he may go it is eight pages, and that is the budget: what
+else there is to say of the buttons stands on MOVES.
 Before the blade there is no HUD, no swing, no B buzz, and the play clock
 (`state.elapsed`) stands still; it starts with the blade. `createGame(world,
 { save, at })` puts the hero at `at` (the plaza, or in front of the exit
@@ -821,8 +839,12 @@ visit starts in town. A map with `resume: true` is kept through a reload the sam
 and gets nothing else a land's `away` brings (no `seen:<id>` flag, no place on
 the MAP page's world): a tab reloaded inside starts at the last stair or door
 used, with its opened doors as saved. (`CellDef.stair` makes a room walked into
-from one side an entry too, so a long dungeon may continue in its middle.) A reload
-in any other dungeon or cave starts in front of the exit last used, or in town.
+from one side an entry too, so a long dungeon may continue in its middle.) The far maps
+have it, and the Shrine, the labs and the Wildwood; such a map holds no `exit` (`validate.ts`).
+A reload anywhere else starts in front of the exit last used, or in town.
+Set down after a death, or by a save, the hero has a look round first (`GameState.hush`): the
+foes hold still until he moves, strikes or rolls, and with one near he is safe for 1.2 s
+from then.
 
 **The map** (`render/worldMap.ts`, `engine/explore.ts`, 2026-11-25; the
 corner, `render/corner.ts`, and the MAP page, `render/mapPage.ts`,
@@ -1143,7 +1165,9 @@ squares. Two of it:
     displays to 60 Hz while stepping the engine every rAF so input wakes on the
     exact same frame. After 0.9 s of calm (no input, motion, foes, dialog, or
     effects) rendering drops to 30 FPS on twos (keeping 30 Hz low-power screens
-    at 1:1), and after 20 s to 12 FPS on the pose clock.
+    at 1:1), and after 20 s to 12 FPS on the pose clock. (After the same 20 s
+    the hero sits down, and Luna four seconds later, unless a foe is near:
+    `SIT_AFTER` in `renderer.ts`, on its own clock.)
   - **The Test Card** (`card/{tour,meter,run}.ts`, `card/TestCard.vue`,
     `scripts/zelda-lab/card.mjs`): DEV MODE only. Pressing `TEST CARD` on `LOG`
     sets `sessionStorage['zelda.card'] = '1'` and reloads `/` so the run
@@ -1193,9 +1217,11 @@ floating stick on the left 60 %; round buttons with pictures and no
 letters: A always (its picture says what a press would do now, below), the roll (the hero curled up, a small green
 ring over B, beside A while there is no item) once there is the blade, B
 (the chosen item or the hop; the hop resting dims and fills from the bottom) and swap (two arrows) once there is an item or the hop, and the
-lines call them THE SWORD BUTTON, THE ROLL BUTTON, THE ITEM BUTTON and THE
-SWAP BUTTON (`keys.ts`, `{ROLL}` in a line: the blade's own lines name
-the chain and the roll); on a phone lying on its side
+lines call them THE BIG BUTTON, THE ROLL BUTTON, THE ITEM BUTTON and THE
+SWAP BUTTON (`keys.ts`; the first goes by its size, since its picture
+changes and it is there before the blade. The blade's own lines name the
+chain, the hop's the hop and the roll, and the swap is told of by whichever of
+the bombs and the hop comes second: `itemText`); on a phone lying on its side
 they sit lower and more side by side, the roll a size smaller over B, so
 the row stays out of the stick's 60 %; in the top-right corner a tap on the chart (or the stub indoors) opens the menu and a tap on the cassette turns it (paused, the deck holds the menu's buttons: RESUME and the next page round (ITEMS, MOVES, MAP, LOG); on ITEMS SOUND ON/OFF and TO TOWN, and a tap on a cell of the grid puts it on B; on MOVES ITEMS; on MAP VIEW; on LOG nothing more, and OLDER, NEWER and the DEV MODE row are pressed on the page); any tap moves a dialog on (a thumb that lands on the stick's side and stays down is the stick once the lines close);
 a tap on the right of the world also swings. The world fills the whole
@@ -1224,6 +1250,10 @@ once a frame (a few tile and flag look-ups: about 1 µs).
 | key | Unlock | a locked door, with the key that opens it |
 | lever | Pull | a lever not yet thrown; a mirror, a valve; a moon block Luna can push; the viewfinder |
 | coins | Buy | a shop's ware |
+
+Before there is a blade the press does nothing where the table says SWORD, and the pad is an empty ring with a cut-here line
+for an edge (`aPadOf`); while the hero holds the new blade up, it comes down on the pad once, in 0.4 s (not with
+reduced motion). All four pads have the paper's pale edge outside their ring, Side B's cyan one there (`--cut`).
 
 Every answer but the sword has a **cyan ring** (the second cue, for a thumb over
 the picture). The button follows an answer once it has held 150 ms
@@ -1323,7 +1353,9 @@ is about 9 KB. What B holds is one of `B_ITEMS` (`types.ts`: the hook, the
 disc, bombs, the echo, the arts); a save naming anything else loads with
 nothing in hand. What a save's `inv` holds that the game has no use for (the
 parked places' treasures, `docs/worlds/parked.md`) rides along in
-`Inventory.kept` and is written back as it came. On load the shell starts on the local copy and pulls the slot in
+`Inventory.kept` and is written back as it came. A save from past the King that lacks THE
+B-SIDE is given it as it is read, with the flag `tape.loose`: he is told once, down in the
+world (`tellLoose`), and shown it like one picked up. On load the shell starts on the local copy and pulls the slot in
 the background; `reconcile` in `progress.ts` keeps the newer write, and a
 newer profile save replaces the run at the next calm frame only if this
 session has not saved yet. A new game (a cleared slot, remembered locally

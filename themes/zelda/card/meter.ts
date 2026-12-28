@@ -17,6 +17,8 @@ export interface CardStationResult {
   linkPrograms: number
   linkFrames: number[]
   texBytes: number
+  /** Milliseconds spent in dark transition (`enterStation` -> first rendered frame), `0` on station 1 terrace. */
+  doorMs: number
   /** Highest multi-draw multiplier (`1..4`) whose median stayed <= 18 ms (`"x3"`), or `null` if not probed. */
   room: number | null
 }
@@ -32,6 +34,8 @@ export interface CardReport {
   v: 1
   aa: boolean
   firstPictureMs: number
+  /** Dark-door transition ms for each map entry (stations 2..8 + mid-station warps). */
+  doorMs: number[]
   totalMs: number
   dpr: number
   viewport: { w: number; h: number }
@@ -119,10 +123,17 @@ export function formatCardReport(report: Omit<CardReport, 'lines'>): string[] {
     `SCREEN ${report.viewport.w}x${report.viewport.h} @${r2(report.dpr)}x  FIRST ${Math.round(report.firstPictureMs)}ms  TOTAL ${(report.totalMs / 1000).toFixed(1)}s`,
     `CANVASES ${report.canvases.alive} (${report.canvases.mb.toFixed(1)} MB)  LINKS ${report.totals.linkPrograms}  TEX ${mb(report.totals.texBytes)}  >25ms ${report.totals.over25}`,
   ]
+  if (report.doorMs.length > 0) {
+    const sortedDoors = report.doorMs.slice().sort((a, b) => a - b)
+    const mid = sortedDoors[sortedDoors.length >> 1]!
+    const maxD = sortedDoors[sortedDoors.length - 1]!
+    out.push(`DOORS (${report.doorMs.length}): MED ${Math.round(mid)}ms  MAX ${Math.round(maxD)}ms`)
+  }
   for (const s of report.stations) {
     const room = s.room !== null ? `  ROOM x${s.room}` : ''
+    const door = s.doorMs > 0 ? `  DOOR ${Math.round(s.doorMs)}ms` : ''
     out.push(
-      `${s.index}. ${s.label.padEnd(16)} MED ${s.medianMs.toFixed(1)}ms  P95 ${s.p95Ms.toFixed(1)}ms  MAX ${s.maxMs.toFixed(1)}ms  DRW ${Math.round(s.drawsAvg)}  LNK ${s.linkPrograms}  TEX ${kb(s.texBytes)}${room}`,
+      `${s.index}. ${s.label.padEnd(16)} MED ${s.medianMs.toFixed(1)}ms  P95 ${s.p95Ms.toFixed(1)}ms  MAX ${s.maxMs.toFixed(1)}ms  DRW ${Math.round(s.drawsAvg)}  LNK ${s.linkPrograms}  TEX ${kb(s.texBytes)}${door}${room}`,
     )
   }
   if (report.channels.length > 0) {
@@ -138,7 +149,7 @@ export interface CardMeter {
   markFirstPicture(nowMs: number): void
   beginStation(): void
   recordFrame(dtMs: number): void
-  endStation(meta: { index: number; id: string; label: string; room?: number | null }): CardStationResult
+  endStation(meta: { index: number; id: string; label: string; doorMs?: number; room?: number | null }): CardStationResult
   snapshotCanvases(): { alive: number; mb: number }
   totals(): { frames: number; linkPrograms: number; texBytes: number; over25: number }
   uninstall(): void
@@ -309,6 +320,7 @@ export function installMeter(opts: { aa: boolean; startMs?: number }): CardMeter
         linkPrograms: stationLinks,
         linkFrames: stationLinkFrames.slice(),
         texBytes: stationTexBytes,
+        doorMs: Math.max(0, Math.round(meta.doorMs ?? 0)),
         room: meta.room ?? null,
       }
     },

@@ -63,7 +63,7 @@ const SFX_NAMES = ['sword', 'spin', 'charge', 'hit', 'kill', 'clank', 'hurt', 's
   'bossDie', 'lowHp', 'gate', 'hook', 'hookHit', 'pull', 'psi', 'glyph', 'lever', 'land', 'beam', 'gust', 'bark',
   'flip', 'comet', 'hop', 'slip',
   'sword2', 'swordHeavy', 'hitHeavy', 'roll',
-  'wind', 'wound', 'tapeOut', 'deck', 'tapeFlip', 'tapeJam', 'crumple', 'fold', 'tapeRun', 'typing', 'mask', 'static', 'record', 'blades', 'shelves']
+  'wind', 'wound', 'tapeOut', 'deck', 'tapeFlip', 'tapeJam', 'crumple', 'fold', 'tapeRun', 'scrubOn', 'scrubBack', 'scrubGap', 'typing', 'mask', 'static', 'record', 'blades', 'shelves']
 
 test('every track and jingle compiles cleanly, and the 16-bit tables have a voice for each', () => {
   assert.deepEqual(A.validateTracks(), [])
@@ -235,6 +235,51 @@ test('G10 rolling thunder sink fires distance-graded layers and clears cleanly o
     audio.dispose()
     A.emitThunder(0.2)
     assert.equal(ctx.sources, srcDone, 'dispose clears thunder sink')
+    assert.deepEqual(misuse, [])
+  } finally {
+    delete globalThis.window
+    Object.assign(globalThis, real)
+  }
+})
+
+test('Acoustic Paper World ramps sfxVerbGain by chamber acoustics and layers push/door cardstock foley', () => {
+  let ctx = null
+  const real = { setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval, setTimeout: globalThis.setTimeout }
+  globalThis.window = { AudioContext: class extends Ctx { constructor() { super(); ctx = this } } }
+  globalThis.setInterval = () => 1
+  globalThis.clearInterval = () => {}
+  globalThis.setTimeout = () => 0
+  misuse.length = 0
+  try {
+    const audio = A.createZeldaAudio()
+    audio.unlock()
+    assert.ok(ctx)
+    // sfxVerbGain is initialized to 0.38 (open air) right after ensure()
+    const verbGain = ctx.gains.find(g => Math.abs(g.gain.value - 0.38) < 1e-6)
+    assert.ok(verbGain, 'expected hoisted sfxVerbGain initialized at 0.38 open-air send')
+
+    audio.music('overworld')
+    assert.equal(verbGain.gain.value, 0.38, 'overworld keeps crisp open-air reverb')
+
+    audio.music('indoor')
+    assert.equal(verbGain.gain.value, 0.52, 'indoor raises warm intimate chamber send')
+
+    audio.music('dungeon')
+    assert.equal(verbGain.gain.value, 0.78, 'dungeon raises vaulted stone chamber send')
+
+    audio.music('lab')
+    assert.equal(verbGain.gain.value, 0.78, 'lab keeps chamber acoustics')
+
+    audio.music('village')
+    assert.equal(verbGain.gain.value, 0.38, 'returning outside restores crisp open-air send')
+
+    // push() and door() fire multi-layered cardstock scrape/hinge noise + body tone cleanly
+    const srcBefore = ctx.sources
+    audio.sfx('push')
+    audio.sfx('door')
+    assert.ok(ctx.sources >= srcBefore + 5, 'push (2 noise) + door (3 noise) layer cardstock foley')
+
+    audio.dispose()
     assert.deepEqual(misuse, [])
   } finally {
     delete globalThis.window

@@ -1,11 +1,10 @@
-import type { Look } from './base'
+import { type Look, ramp } from './base'
 
 /** The hole under THE HEADS, tiles: the one in the wood that is steel all round, and sunk. */
 export const underHeads = (tx: number, ty: number) => tx >= 42 && tx <= 53 && ty >= 46 && ty <= 51
 
 /** On the road before THE HEADS one looks up at them: this far north, tiles. */
 const HEADS_UP = 3.1
-const ramp = (a: number, b: number, v: number) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k) }
 
 /**
  * The Paperwood (`look: 'paper'`), and the Bindery's one room: warm stock, manila and cardboard under a held dusk, the
