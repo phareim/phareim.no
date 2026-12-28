@@ -1,61 +1,47 @@
 import { defineAsyncComponent, type Component } from 'vue'
 
-// Every theme's CSS is global: the `.{id}-page` class on the app root
-// carries the --theme-* tokens for all routes, not just the landing page.
+// Only base/portal CSS loads statically on `/`: every other theme brings its
+// own `theme.css` alongside its async landing chunk so visitors to `/` pay
+// for the portal alone (2026-12-28).
 import './base/fonts.css'
 import './base/pixel/pixel.css'
 import './base/pixel/pixel16.css'
-import './scandi/theme.css'
-import './galaga/theme.css'
-import './voyagers2/theme.css'
-import './breakout/theme.css'
-import './space/theme.css'
-import './desk/theme.css'
-import './rtype/theme.css'
-import './invaders/theme.css'
-import './invasive/theme.css'
-import './starfox/theme.css'
-import './outrun/theme.css'
-import './tetris/theme.css'
-import './anotherworld/theme.css'
-import './shore/theme.css'
-import './leaderboard/theme.css'
-import './hangar/theme.css'
 import './portal/theme.css'
-import './battery/theme.css'
-import './miniworld/theme.css'
-import './figur/theme.css'
-import './stage/theme.css'
 
-// Static imports on purpose for LIVE cabinets: a cabinet should not wait for a
-// chunk, and a landing is only a title screen. What a landing must NOT import
-// is its game — that goes through defineAsyncComponent, or the game lands in
-// the entry chunk and every visit to `/` pays for it (2026-09-30).
-// Parked (`disabled: true`) themes are async-loaded on demand via `?theme=<id>`
-// so visitors to `/` never download retired landings or their engines.
-import Voyagers2Landing from './voyagers2/Landing.vue'
-import BreakoutLanding from './breakout/Landing.vue'
-import RtypeLanding from './rtype/Landing.vue'
-import InvadersLanding from './invaders/Landing.vue'
-import InvasiveLanding from './invasive/Landing.vue'
-import StarfoxLanding from './starfox/Landing.vue'
-import OutrunLanding from './outrun/Landing.vue'
-import TetrisLanding from './tetris/Landing.vue'
-import AnotherworldLanding from './anotherworld/Landing.vue'
-import LeaderboardLanding from './leaderboard/Landing.vue'
-import HangarLanding from './hangar/Landing.vue'
+// The portal landing is static so `/` mounts with zero flash; every other
+// theme (live cabinets and parked `?theme=` pages alike) loads its landing
+// and stylesheet in parallel on demand via `asyncTheme`.
 import PortalLanding from './portal/Landing.vue'
-import BatteryLanding from './battery/Landing.vue'
-import MiniworldLanding from './miniworld/Landing.vue'
-import FigurLanding from './figur/Landing.vue'
 
-const ScandiLanding = defineAsyncComponent(() => import('./scandi/Landing.vue'))
-const GalagaLanding = defineAsyncComponent(() => import('./galaga/Landing.vue'))
-const SpaceLanding = defineAsyncComponent(() => import('./space/Landing.vue'))
-const SpaceStarfield = defineAsyncComponent(() => import('./space/Starfield.vue'))
-const DeskLanding = defineAsyncComponent(() => import('./desk/Landing.vue'))
-const ShoreLanding = defineAsyncComponent(() => import('./shore/Landing.vue'))
-const StageLanding = defineAsyncComponent(() => import('./stage/Landing.vue'))
+function asyncTheme(load: () => Promise<{ default: Component }>, css?: () => Promise<unknown>): Component {
+  return defineAsyncComponent(async () => {
+    const [mod] = await Promise.all([load(), css?.()])
+    return mod
+  })
+}
+
+const Voyagers2Landing = asyncTheme(() => import('./voyagers2/Landing.vue'), () => import('./voyagers2/theme.css'))
+const BreakoutLanding = asyncTheme(() => import('./breakout/Landing.vue'), () => import('./breakout/theme.css'))
+const RtypeLanding = asyncTheme(() => import('./rtype/Landing.vue'), () => import('./rtype/theme.css'))
+const InvadersLanding = asyncTheme(() => import('./invaders/Landing.vue'), () => import('./invaders/theme.css'))
+const InvasiveLanding = asyncTheme(() => import('./invasive/Landing.vue'), () => import('./invasive/theme.css'))
+const StarfoxLanding = asyncTheme(() => import('./starfox/Landing.vue'), () => import('./starfox/theme.css'))
+const OutrunLanding = asyncTheme(() => import('./outrun/Landing.vue'), () => import('./outrun/theme.css'))
+const TetrisLanding = asyncTheme(() => import('./tetris/Landing.vue'), () => import('./tetris/theme.css'))
+const AnotherworldLanding = asyncTheme(() => import('./anotherworld/Landing.vue'), () => import('./anotherworld/theme.css'))
+const LeaderboardLanding = asyncTheme(() => import('./leaderboard/Landing.vue'), () => import('./leaderboard/theme.css'))
+const HangarLanding = asyncTheme(() => import('./hangar/Landing.vue'), () => import('./hangar/theme.css'))
+const BatteryLanding = asyncTheme(() => import('./battery/Landing.vue'), () => import('./battery/theme.css'))
+const MiniworldLanding = asyncTheme(() => import('./miniworld/Landing.vue'), () => import('./miniworld/theme.css'))
+const FigurLanding = asyncTheme(() => import('./figur/Landing.vue'), () => import('./figur/theme.css'))
+
+const ScandiLanding = asyncTheme(() => import('./scandi/Landing.vue'), () => import('./scandi/theme.css'))
+const GalagaLanding = asyncTheme(() => import('./galaga/Landing.vue'), () => import('./galaga/theme.css'))
+const SpaceLanding = asyncTheme(() => import('./space/Landing.vue'), () => import('./space/theme.css'))
+const SpaceStarfield = asyncTheme(() => import('./space/Starfield.vue'), () => import('./space/theme.css'))
+const DeskLanding = asyncTheme(() => import('./desk/Landing.vue'), () => import('./desk/theme.css'))
+const ShoreLanding = asyncTheme(() => import('./shore/Landing.vue'), () => import('./shore/theme.css'))
+const StageLanding = asyncTheme(() => import('./stage/Landing.vue'), () => import('./stage/theme.css'))
 
 export interface ThemeDefinition {
   /** Short id. Doubles as the CSS root class (`${id}-page`) and the `?theme=` value. */

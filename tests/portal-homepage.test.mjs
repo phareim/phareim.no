@@ -14,6 +14,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 let parseHomepageHtml
 let stairsMod
+let landingHelpers
 before(async () => {
   const bundle = (entry) => esbuild.buildSync({
     entryPoints: [resolve(root, entry)],
@@ -26,6 +27,11 @@ before(async () => {
   const mod = await import('data:text/javascript;base64,' + Buffer.from(bundle('themes/portal/homepageParser.ts').outputFiles[0].text).toString('base64'))
   parseHomepageHtml = mod.parseHomepageHtml
   stairsMod = await import('data:text/javascript;base64,' + Buffer.from(bundle('themes/zelda/world/stairs.ts').outputFiles[0].text).toString('base64'))
+  const landingSrc = readFileSync(resolve(root, 'themes/portal/Landing.vue'), 'utf8')
+  const helperMatch = landingSrc.match(/<script lang="ts">([\s\S]*?)<\/script>/)
+  assert.ok(helperMatch, 'Landing.vue exports its pure portal-boundary helpers in <script lang="ts">')
+  const js = esbuild.transformSync(helperMatch[1], { loader: 'ts', format: 'esm' }).code
+  landingHelpers = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'))
 })
 
 describe('editable homepage (homepage.html)', () => {
@@ -81,5 +87,48 @@ describe('editable homepage (homepage.html)', () => {
     // The page is up on the terrace and gone in the town.
     assert.equal(frontOf('overworld', HOME_SPOT.x, HOME_SPOT.y), 1)
     assert.equal(frontOf('overworld', FOOT_SPOT.x, FOOT_SPOT.y), 0)
+  })
+
+  it('keeps the square walk/talk hint separate from terrace movement until the hero steps off the stairs', () => {
+    const { shouldDismissSquareHint } = landingHelpers
+    const landingSrc = readFileSync(resolve(root, 'themes/portal/Landing.vue'), 'utf8')
+    assert.match(landingSrc, /portal-hint--gone':\s*movedSquare\s*\|\|\s*phase\s*!==\s*'play'/, 'portal-hint uses movedSquare, not terrace moved')
+    assert.match(landingSrc, /<HomePage[^>]*:moved="moved"/, 'HomePage keeps its own terrace moved flag')
+
+    // On the terrace or still descending the stairs: do not dismiss the square hint yet.
+    assert.equal(shouldDismissSquareHint({ atHome: true, movedSquare: false, phase: 'play', frontK: 1, paused: false, panel: false }), false)
+    assert.equal(shouldDismissSquareHint({ atHome: false, movedSquare: false, phase: 'play', frontK: 0.35, paused: false, panel: false }), false)
+    // Once on the plaza in live play: first fresh input dismisses it.
+    assert.equal(shouldDismissSquareHint({ atHome: false, movedSquare: false, phase: 'play', frontK: 0, paused: false, panel: false }), true)
+    // Not while paused, in a panel, already dismissed, or after winning.
+    assert.equal(shouldDismissSquareHint({ atHome: false, movedSquare: false, phase: 'play', frontK: 0, paused: true, panel: false }), false)
+    assert.equal(shouldDismissSquareHint({ atHome: false, movedSquare: false, phase: 'play', frontK: 0, paused: false, panel: true }), false)
+    assert.equal(shouldDismissSquareHint({ atHome: false, movedSquare: true, phase: 'play', frontK: 0, paused: false, panel: false }), false)
+    assert.equal(shouldDismissSquareHint({ atHome: false, movedSquare: false, phase: 'won', frontK: 0, paused: false, panel: false }), false)
+  })
+
+  it('routes browser Back to stairs only on the PHAREIM.NO square, and opens pause away from it', () => {
+    const { isSquareLabel, decideBackAction } = landingHelpers
+
+    // Only PHAREIM.NO with no away-map flag counts as the town square.
+    assert.equal(isSquareLabel('Map: Phareim.no', false), true)
+    assert.equal(isSquareLabel('Open map: PHAREIM.NO', false), true)
+    assert.equal(isSquareLabel('Map: Phareim.no', true), false)
+    for (const label of [null, undefined, '', 'Map', 'Map: The Neon Shrine', 'Map: Horizon Lab', 'Map: The Deep Lab', 'Map: Whisper Woods', 'Map: The Wildwood', 'Map: The Label', 'Map: The Beach', 'Map: The Understory']) {
+      assert.equal(isSquareLabel(label, false), false, `away label must not match square: ${String(label)}`)
+    }
+
+    // Back on the square or Forward from the terrace still walks the stairs.
+    assert.equal(decideBackAction({ atHome: false, onCoast: false, phase: 'play', onSquare: true, paused: false, panel: false, talking: false }), 'stairs')
+    assert.equal(decideBackAction({ atHome: true, onCoast: true, phase: 'play', onSquare: false, paused: false, panel: false, talking: false }), 'stairs')
+
+    // Back away from the square (dungeon, interior, side view, wilderness) opens pause instead of climbing stairs.
+    assert.equal(decideBackAction({ atHome: false, onCoast: false, phase: 'play', onSquare: false, paused: false, panel: false, talking: false }), 'pause')
+
+    // Already paused, talking, in a panel, or won away from the square: stay put without yanking or toggling pause off.
+    assert.equal(decideBackAction({ atHome: false, onCoast: false, phase: 'play', onSquare: false, paused: true, panel: false, talking: false }), 'stay')
+    assert.equal(decideBackAction({ atHome: false, onCoast: false, phase: 'play', onSquare: false, paused: false, panel: true, talking: false }), 'stay')
+    assert.equal(decideBackAction({ atHome: false, onCoast: false, phase: 'play', onSquare: false, paused: false, panel: false, talking: true }), 'stay')
+    assert.equal(decideBackAction({ atHome: false, onCoast: false, phase: 'won', onSquare: false, paused: false, panel: false, talking: false }), 'stay')
   })
 })

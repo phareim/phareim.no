@@ -1,14 +1,14 @@
 <template>
-  <main class="portal-landing">
+  <main ref="landing" class="portal-landing" @pointerdown.capture="onSquarePointer">
     <!-- The world, and over it the front page while the hero stands on the terrace. One picture, one hero. -->
     <Zelda
       :home="startHome"
       :go="go"
-      @moved="moved = true"
+      @moved="onMoved"
       @phase="p => phase = p"
       @result="onResult"
       @home="onHome"
-      @front="(k, at) => site?.place(k, at)"
+      @front="onFront"
       @sign="i => sign = i"
       @open="openSign"
     />
@@ -17,7 +17,7 @@
     <template v-if="!atHome">
       <p
         class="portal-hint"
-        :class="{ 'portal-hint--touch': isTouch, 'portal-hint--gone': moved || phase !== 'play' }"
+        :class="{ 'portal-hint--touch': isTouch, 'portal-hint--gone': movedSquare || phase !== 'play' }"
         aria-hidden="true"
       >
         {{ hint(`ARROWS TO WALK · ${talkKey} TO TALK`, 'DRAG TO WALK · TAP TO TALK') }}
@@ -57,6 +57,48 @@
   </main>
 </template>
 
+<script lang="ts">
+/**
+ * Pure portal-boundary helpers (tested directly in `tests/portal-homepage.test.mjs`):
+ * - `isSquareLabel`: true only when the HUD chart reports the `PHAREIM.NO` town square
+ *   (false inside dungeons, interiors, side views, Wildwood, Paperwood, or out on the coast road).
+ * - `decideBackAction`: browser Back climbs the stairs only from the square; away from the
+ *   square it keeps `/?coast=1` and opens the pause menu instead of yanking iPhone players out.
+ * - `shouldDismissSquareHint`: arms plaza hint dismissal only once the hero is off the stairs.
+ */
+export function isSquareLabel(mapLabel: string | null | undefined, awayOut = false): boolean {
+  if (awayOut || !mapLabel) return false
+  return /\bphareim\.no\b/i.test(mapLabel)
+}
+
+export type PortalBackAction = 'stairs' | 'pause' | 'stay'
+
+export function decideBackAction(opts: {
+  atHome: boolean
+  onCoast: boolean
+  phase: 'play' | 'won'
+  onSquare: boolean
+  paused: boolean
+  panel: boolean
+  talking: boolean
+}): PortalBackAction {
+  if (opts.onCoast || opts.atHome || opts.onSquare) return 'stairs'
+  if (opts.phase !== 'play' || opts.paused || opts.panel || opts.talking) return 'stay'
+  return 'pause'
+}
+
+export function shouldDismissSquareHint(opts: {
+  atHome: boolean
+  movedSquare: boolean
+  phase: 'play' | 'won'
+  frontK: number
+  paused: boolean
+  panel: boolean
+}): boolean {
+  return !opts.atHome && !opts.movedSquare && opts.phase === 'play' && opts.frontK <= 0.01 && !opts.paused && !opts.panel
+}
+</script>
+
 <script setup lang="ts">
 /**
  * The Portal's page: the world (town, coast and Neon Shrine, `zelda/Zelda.vue`)
@@ -76,7 +118,7 @@ import { SIGNS } from '~/themes/zelda/world/stairs'
 import { worldExits } from '~/themes/zelda/world/core'
 import { NEWS_BASE, WRITING_URL } from '~/themes/zelda/newsLinks'
 import { formatPlayTime } from '~/themes/zelda/progress'
-import { keyboardKeys, onKeysChange } from '~/themes/zelda/bindings'
+import { actionOf, keyboardKeys, onKeysChange, stepOf } from '~/themes/zelda/bindings'
 import { setTreeCounts } from '~/themes/zelda/render/tree'
 
 const Zelda = defineAsyncComponent(() => import('~/themes/zelda/Zelda.vue'))
@@ -97,17 +139,71 @@ const onCoast = () => route.query.coast === '1' || route.query.theme === 'zelda'
 const cameBack = () => { try { return !!sessionStorage.getItem('portal.return') } catch { return false } }
 const startHome = !onCoast()
 const atHome = ref(startHome)
+const landing = ref<HTMLElement | null>(null)
 const site = ref<InstanceType<typeof HomePage> | null>(null)
 const sign = ref(-1)
 const go = ref<{ to: 'home' | 'coast'; n: number }>({ to: 'coast', n: 0 })
 
 const moved = ref(false)
+// Separate from `moved` (terrace nudge): someone who walked down the stairs still sees the plaza walk/talk hint until they act on the square.
+const movedSquare = ref(false)
+let frontK = startHome ? 1 : 0
 const phase = ref<'play' | 'won'>('play')
 const result = ref<{ elapsed: number; best: number | null } | null>(null)
 const isNewBest = computed(() => !!result.value && result.value.best !== null && result.value.best === result.value.elapsed)
 
 function onResult(r: { elapsed: number; best: number | null }) {
   result.value = r
+}
+
+function onFront(k: number, at: ((x: number, y: number, up: number) => { x: number; y: number }) | null) {
+  frontK = k
+  site.value?.place(k, at)
+}
+
+function onMoved() {
+  moved.value = true
+  if (!atHome.value && frontK <= 0.01) movedSquare.value = true
+}
+
+function squareCanvasState() {
+  const canvas = landing.value?.querySelector('.zelda-canvas')
+  return {
+    paused: !!canvas?.classList.contains('zelda-canvas--paused'),
+    panel: !!canvas?.classList.contains('zelda-canvas--panel'),
+    talking: !!canvas?.classList.contains('zelda-canvas--talking'),
+  }
+}
+
+function onSquareKey(e: KeyboardEvent) {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+  if ((e.target as HTMLElement | null)?.closest('.portal-index')) return
+  if (stepOf(e.code) === null && actionOf(e.code) !== 'a') return
+  const { paused, panel } = squareCanvasState()
+  if (shouldDismissSquareHint({ atHome: atHome.value, movedSquare: movedSquare.value, phase: phase.value, frontK, paused, panel })) {
+    movedSquare.value = true
+  }
+}
+
+function onSquarePointer(e: PointerEvent) {
+  const el = e.target as HTMLElement | null
+  if (e.pointerType === 'mouse' && (e.button !== 0 || !el?.closest('.zelda-deck'))) return
+  if (el?.closest('.portal-index, .zelda-corner, .zelda-esc')) return
+  const { paused, panel } = squareCanvasState()
+  if (shouldDismissSquareHint({ atHome: atHome.value, movedSquare: movedSquare.value, phase: phase.value, frontK, paused, panel })) {
+    movedSquare.value = true
+  }
+}
+
+function isOnSquare(): boolean {
+  let awayOut = false
+  try { awayOut = sessionStorage.getItem('zelda.out') === '1' } catch { /* ignore */ }
+  const label = landing.value?.querySelector('.zelda-mini')?.getAttribute('aria-label')
+  return isSquareLabel(label, awayOut)
+}
+
+function openPause() {
+  landing.value?.querySelector<HTMLButtonElement>('.zelda-chip:not(:disabled)')?.click()
 }
 
 /** Have the hero walk the stairs, down or up. */
@@ -118,24 +214,17 @@ function walk(to: 'home' | 'coast') {
 
 /** The address is changing because the hero walked, not the other way round. */
 let walked = false
+let stopGuard: (() => void) | null = null
 
 /** The hero has gone down to the town or come up from it: the address follows, so the browser's Back takes the stairs too. */
 function onHome(on: boolean) {
   atHome.value = on
   if (on === !onCoast()) return
   walked = true
-  if (!on) { void router.push({ path: '/', query: { coast: '1' } }); return }
+  if (!on) { void router.push({ path: '/', query: { coast: '1' } }).finally(() => { walked = false }); return }
   if ((window.history.state as { back?: unknown } | null)?.back === '/') router.back()
-  else void router.push('/')
+  else void router.push('/').finally(() => { walked = false })
 }
-
-watch(() => route.fullPath, () => {
-  // (The hero went first, and the address after him.)
-  if (walked) { walked = false; return }
-  // (Off to a game: the page is leaving.)
-  if (route.query.theme && route.query.theme !== 'zelda') return
-  walk(onCoast() ? 'coast' : 'home')
-})
 
 function openSign(i: number) {
   const href = page.spots[i]?.href
@@ -144,7 +233,30 @@ function openSign(i: number) {
 
 onMounted(() => {
   stopKeys = onKeysChange(() => { talkKey.value = keyboardKeys().a })
-  if (cameBack()) { atHome.value = false; moved.value = true }
+  stopGuard = router.beforeEach((to) => {
+    // (The hero went first, and the address after him.)
+    if (walked) { walked = false; return true }
+    // (Off to another route or arcade game: the page is leaving.)
+    if (to.path !== '/' || (to.query.theme && to.query.theme !== 'zelda')) return true
+    const coast = to.query.coast === '1' || to.query.theme === 'zelda'
+    const { paused, panel, talking } = squareCanvasState()
+    const action = decideBackAction({
+      atHome: atHome.value,
+      onCoast: coast,
+      phase: phase.value,
+      onSquare: isOnSquare(),
+      paused,
+      panel,
+      talking,
+    })
+    if (action === 'stairs') { walk(coast ? 'coast' : 'home'); return true }
+    // Away from the town square: abort Back so vue-router restores `/?coast=1` atomically
+    // without yanking an iPhone player out of a dungeon or interior; open the pause menu when play is live.
+    if (action === 'pause') openPause()
+    return false
+  })
+  window.addEventListener('keydown', onSquareKey)
+  if (cameBack()) { atHome.value = false; moved.value = true; movedSquare.value = true; frontK = 0 }
   void loadTree()
   countVisit()
 })
@@ -152,6 +264,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
   stopKeys?.()
   stopKeys = null
+  stopGuard?.()
+  stopGuard = null
+  window.removeEventListener('keydown', onSquareKey)
 })
 
 // The tree on the beach: today's deploys and visitors (server/api/tree.get.ts). Until they arrive it has its plain look.
@@ -406,12 +521,6 @@ const contacts = urlExits.filter(e => e.look === 'terminal')
   margin: 0 0 0.6em;
   font-size: 16px;
   color: #ffd23f;
-}
-
-.portal-end-note {
-  margin: 0.6em 0 0;
-  font-size: 16px;
-  color: var(--portal-text-muted);
 }
 
 .portal-end-start {

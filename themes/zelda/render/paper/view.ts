@@ -526,15 +526,22 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       words: ui.front?.k ?? 0,
       showReels: !s.flags.boss && !s.flags['pw.done'],
     })
-    // Compact integer hash of dynamic shadow-casting actors (hero, live enemies, NPCs) so stationary idle frames skip shadow depth passes.
-    let actorStamp = (Math.round(s.hero.x * 16) * 73856093) ^ (Math.round(s.hero.y * 16) * 19349663) ^ (Math.round(heroZ(s.hero) * 16) * 83492791) ^ s.map.version
+    // Separate hero stamp (immediate shadow refresh) from frustum-culled NPC/foe stamp (throttled ≤15 Hz while hero stands)
+    // so off-screen patrols (e.g. Whisper Woods) never trigger shadow depth passes.
+    const heroStamp = (Math.round(s.hero.x * 16) * 73856093) ^ (Math.round(s.hero.y * 16) * 19349663) ^ (Math.round(heroZ(s.hero) * 16) * 83492791) ^ s.map.version
+    const shadowHalf = Math.max(9.5, Math.min(19, Math.max(viewTilesW, viewTilesH) * 0.65))
+    const inDungeon = kind === 'dungeon'
+    let actorStamp = 0x811c9dc5
     for (let i = 0; i < s.map.enemies.length; i++) {
       const e = s.map.enemies[i]!
-      if (e.dead) continue
+      if (e.dead || e.away) continue
+      if (inDungeon && e.cell !== s.zoneIndex) continue
+      if (Math.abs(e.x - focusX) > shadowHalf || Math.abs(e.y - focusZ) > shadowHalf) continue
       actorStamp = Math.imul(actorStamp ^ (Math.round(e.x * 16) + (Math.round(e.y * 16) << 12)), 0x01000193)
     }
     for (let i = 0; i < s.map.npcs.length; i++) {
       const n = s.map.npcs[i]!
+      if (Math.abs(n.x - focusX) > shadowHalf || Math.abs(n.y - focusZ) > shadowHalf) continue
       actorStamp = Math.imul(actorStamp ^ (Math.round(n.x * 16) + (Math.round(n.y * 16) << 12)), 0x01000193)
     }
     stage.updateLighting({
@@ -557,6 +564,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       sideMix,
       degaussPulse,
       dt: ui.paused ? 0 : dt,
+      heroStamp,
       actorStamp,
     })
 

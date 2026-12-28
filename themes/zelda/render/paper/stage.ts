@@ -63,8 +63,10 @@ export interface PaperLightingInput {
   sideMix?: number
   /** Optional externally driven CRT degauss pulse 0..1 (overrides internal pulse when supplied). */
   degaussPulse?: number
-  /** Compact hash of dynamic shadow-casting actors so stationary idle frames skip shadow depth passes. */
+  /** Compact hash of dynamic in-frustum shadow-casting NPCs/foes (throttled ≤15 Hz while hero stands). */
   actorStamp?: number
+  /** Compact hash of hero position/height & map version (triggers immediate shadow refresh). */
+  heroStamp?: number
 }
 
 export interface ProjectedPoint {
@@ -285,10 +287,13 @@ export function createPaperStage(): PaperStage {
   const rankedPool: RankedLight[] = Array.from({ length: 64 }, () => ({ light: null, score: 0 }))
   const ranked: RankedLight[] = []
 
-  // Shadow-map dirty tracking: re-render immediately on camera move, key-light change,
-  // Side A/B transition, actor movement, or explicit dirty mark; skip completely when idle.
+  // Shadow-map dirty tracking: re-render immediately on camera move, hero move, key-light change,
+  // Side A/B transition, or explicit dirty mark; throttle nearby NPC/foe-only movement to ≤15 Hz
+  // while the hero stands, and skip completely when stationary.
   let shadowDirty = true
+  let lastShadowHeroStamp = NaN
   let lastShadowActorStamp = NaN
+  let lastShadowNpcTick = -1
   let lastShadowIdleTick = -1
   let lastShadowFocusX = NaN
   let lastShadowFocusZ = NaN
@@ -600,10 +605,13 @@ export function createPaperStage(): PaperStage {
     keyLight.castShadow = castNow
 
     const lookTag = mapLook ?? ''
+    const hasHeroStamp = input.heroStamp !== undefined
     const hasActorStamp = input.actorStamp !== undefined
+    const heroMoved = hasHeroStamp && input.heroStamp !== lastShadowHeroStamp
     const actorsMoved = hasActorStamp && input.actorStamp !== lastShadowActorStamp
-    // Only fall back to a slow 3 Hz refresh when the caller omits `actorStamp`; when tracked and stationary, skip idle depth passes.
-    const idleShadowTick = hasActorStamp || reduced ? 0 : Math.floor(input.time * 3)
+    // Only fall back to a slow 3 Hz refresh when the caller omits both stamps; when tracked and stationary, skip idle depth passes.
+    const idleShadowTick = hasActorStamp || hasHeroStamp || reduced ? 0 : Math.floor(input.time * 3)
+    const npcTick = Math.floor(input.time * 15)
     const sceneMoved =
       Math.abs(focusX - lastShadowFocusX) > 0.015 ||
       Math.abs(focusZ - lastShadowFocusZ) > 0.015 ||
@@ -614,8 +622,9 @@ export function createPaperStage(): PaperStage {
       castNow !== lastShadowCast ||
       mapKind !== lastShadowMapKind ||
       lookTag !== lastShadowMapLook ||
-      actorsMoved
-    if (sceneMoved || idleShadowTick !== lastShadowIdleTick) {
+      heroMoved
+    const npcDue = actorsMoved && npcTick !== lastShadowNpcTick
+    if (sceneMoved || npcDue || idleShadowTick !== lastShadowIdleTick) {
       shadowDirty = true
       lastShadowIdleTick = idleShadowTick
       if (sceneMoved) {
@@ -628,7 +637,11 @@ export function createPaperStage(): PaperStage {
         lastShadowCast = castNow
         lastShadowMapKind = mapKind
         lastShadowMapLook = lookTag
-        if (hasActorStamp) lastShadowActorStamp = input.actorStamp!
+        if (hasHeroStamp) lastShadowHeroStamp = input.heroStamp!
+      }
+      if (actorsMoved) {
+        lastShadowActorStamp = input.actorStamp!
+        lastShadowNpcTick = npcTick
       }
     }
     void stopTime
