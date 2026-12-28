@@ -358,7 +358,7 @@ function askewBlade(name: string, flip: boolean, flipV: boolean): HTMLCanvasElem
   const key = `${name}|${flip}|${flipV}`
   let c = askew.get(key)
   if (c) return c
-  const rows = longBlade(name, 1).map(row => (flip ? [...row].reverse().join('') : row).replaceAll('k', '.'))
+  const rows = longBlade(name, 1).map(row => (flip ? [...row].reverse().join('') : row).replace(/k/g, '.'))
   c = paintRows(flipV ? rows.reverse() : rows, PAL)
   askew.set(key, c)
   return c
