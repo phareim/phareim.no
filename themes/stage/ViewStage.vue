@@ -21,7 +21,7 @@
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { createGame, stepGame } from '../zelda/engine/index'
-import { WORLD } from '../zelda/world/index'
+import { INTRO, WORLD } from '../zelda/world/index'
 import { NO_INPUT, type GameState, type Input } from '../zelda/types'
 import { createRenderer, type FrameUI, type Renderer, type ViewFactory } from '../zelda/render/renderer'
 import { ENGINE_LOADERS, VIEWS } from '../zelda/views'
@@ -81,7 +81,7 @@ function setHud(hud: unknown) {
   ui.attract = false
   ui.strip = null
   if (shown.hud === 'dialog') {
-    state.dialog = { lines: ['KEEPER: THE SUN HAS HUNG ON THE HORIZON FOR THREE NIGHTS. THE STATIC KING TOOK THE SUN PRISM INTO THE OLD NEON SHRINE.'], line: 0, chars: 200, who: 'keeper', after: null } as GameState['dialog']
+    state.dialog = { lines: [INTRO[0]!], line: 0, chars: 200, who: 'keeper', after: null } as GameState['dialog']
     state.mode = 'dialog'
   } else if (state.mode === 'dialog') {
     state.dialog = null

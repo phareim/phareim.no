@@ -217,6 +217,7 @@ describe('saves', () => {
     assert.equal(s.mode, 'play')
     assert.equal(s.hero.hp, s.hero.maxHp)
     assert.equal(s.inv.sword, true)
+    assert.ok(s.flags.fell, 'somebody has noticed')
   })
 
   const saveAt = (at, patch = {}) => ({ ...Z.toSave(newGame()), savedAt: at, ...patch })

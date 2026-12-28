@@ -3859,8 +3859,9 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     music(track) {
       if (!ac) return
       if (track === null) {
+        // (Quiet is part of the world's own music, a king's hall or an ending: the site's radio is not let in on it. It is
+        // let go when the page is left, `dispose`.)
         if (current) { fadeOut(current, 0.6); current = null }
-        unparkRadio()
         return
       }
       if (current && current.id === track) return

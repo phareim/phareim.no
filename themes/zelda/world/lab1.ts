@@ -11,6 +11,8 @@
  *
  * Side B of both labs is not forty years ago but the night the sun stuck, a Tuesday: the door was opened, SUBJECT L left,
  * and somebody pulled the breaker. What is written there was written that night, and nothing in here carries a year.
+ * SHIFT 44's few notes, here and in `lab2.ts`, are one man's, and so are the bunk and the crossword. The hero may meet him
+ * elsewhere; nothing in the game says that it is he, and no QUEST line or BOOK page may either.
  *
  *   floor 1 (lab1)                      B1 (lab1b)
  *   (0,0) vault   (1,0) MISTRAL (2,0) LLAMA      ·        ·         ·
@@ -72,7 +74,7 @@ const DORMS = [
   '#nn.nn....nn.nn#',
   '#..............#',
   '#..a.......a...#',
-  '#s.............#',
+  '#š.............#',
   '#......h........',
   '#...............',
   '#nn.nn....CCC..#',
@@ -209,6 +211,8 @@ const NOTE = (lines: string[], b?: string[]) => ({
   ent: { t: 'sign' as const, lines, ...(b ? { alt: { when: { view: 'iso' as const }, lines: b } } : {}) },
 })
 
+const WAFFLE_NOTE = 'LAB NOTE: SUBJECT L MOVED A 40-KILO BLOCK TODAY. THEN ASKED FOR A WAFFLE.'
+
 export const LAB1: MapDef = {
   id: 'lab1',
   name: 'HORIZON LAB',
@@ -269,20 +273,26 @@ export const LAB1: MapDef = {
     h: { ent: { t: 'enemy', kind: 'hound' } },
     a: { ent: { t: 'enemy', kind: 'glitch' } },
     r: NOTE([
-      'A TERMINAL, STILL ON:',
-      'PROJECT HORIZON. WE LISTEN TO THE STATIC BETWEEN THE STATIONS. IT IS NOT NOISE. IT IS A PLACE.',
+      'A TERMINAL, STILL ON: PROJECT HORIZON.',
+      'WE LISTEN TO THE STATIC BETWEEN THE STATIONS. IT IS NOT NOISE. IT IS A PLACE.',
       'POWER: OFFLINE. MAIN BREAKER: SUBLEVEL B1.',
     ], [
       'NIGHT DESK, TUESDAY, 23:10. THE SUN IS STILL IN THE WINDOW.',
       'I HAVE CALLED THE DEPARTMENT OF SUNSETS. THEY ARE LOOKING AT IT TOO.',
+      "SEVEN ACROSS, FIVE LETTERS: 'NOT NOISE, BUT A...' IT WILL COME TO ME.",
     ]),
     s: NOTE(
-      ['LAB NOTE: SUBJECT L MOVED A 40-KILO BLOCK TODAY. THEN ASKED FOR A WAFFLE.'],
+      [WAFFLE_NOTE],
       ['LAB NOTE, TUESDAY: SUBJECT L MOVED A 200-KILO DOOR TONIGHT.', 'SHE DID NOT ASK FOR A WAFFLE. SHE TOOK ALL OF THEM, AND LEFT.'],
+    ),
+    // The same note in the dorms, over somebody's bunk.
+    'š': NOTE(
+      [WAFFLE_NOTE, '(PINNED OVER A BUNK. UNDER IT, IN PENCIL: GAVE HER MINE.)'],
+      ['(SOMEBODY IS OUT ON THE NIGHT ROUND. HIS TORCH IS ON THE PILLOW.)'],
     ),
     S: NOTE(
       ['LAB NOTE: THE PINK AND CYAN CRYSTALS ARE WIRED THROUGH THE WHOLE BUILDING.', 'FLIP ONE AND EVERY FLOOR CHANGES.'],
-      ['LAB NOTE, TUESDAY: EVERY CRYSTAL IN THE BUILDING CHANGED COLOUR AT ONCE. NOBODY WAS NEAR ONE.', 'WE HAVE AGREED THAT IT WAS THE CLEANER.'],
+      ['LAB NOTE, TUESDAY, 20:37: EVERY CRYSTAL CHANGED COLOUR AT ONCE. NOBODY WAS NEAR ONE.', 'WE HAVE AGREED THAT IT WAS THE CLEANER.'],
     ),
   },
 }
@@ -315,7 +325,7 @@ export const LAB1B: MapDef = {
     h: { ent: { t: 'enemy', kind: 'hound' } },
     m: { ent: { t: 'npc', id: 'then.lab1b.tech', look: 'guard', dir: 'up', ghost: true, talk: [] } },
     s: NOTE(
-      ['MAIN BREAKER. STUCK SINCE TUESDAY.', '(SOMEONE HAS SCRATCHED UNDER IT: THE OTHER DOOR IS IN THE DEEP LAB, PAST THE RAVINE. DO NOT GO.)'],
+      ['MAIN BREAKER. STUCK SINCE TUESDAY.', '(SCRATCHED UNDER IT: THE OTHER DOOR IS IN THE DEEP LAB, PAST THE RAVINE. DO NOT GO.)'],
       ['MAIN BREAKER LOG, TUESDAY, 23:52: I AM PULLING IT.', 'IF IT STICKS, IT STICKS.'],
     ),
   },
