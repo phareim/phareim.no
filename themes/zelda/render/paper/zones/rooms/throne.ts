@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three'
 import type { GameState } from '../../../../types'
-import { FALL, falling, has } from '../../../../engine/index'
+import { falling, has } from '../../../../engine/index'
 import { OUT } from '../../../pics'
 import { rnd } from '../../forestSheets'
 import type { ZoneBuildContext, ZoneUpdateState } from '../types'

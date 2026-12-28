@@ -6,6 +6,9 @@
  * In a dungeon the cards belong to their room and are put away while the hero is north of it: that wall is cut down
  * then, and what hangs on it would stand in the picture.
  */
+import * as THREE from 'three'
+import { kept } from '../stage'
+import { lightMaterial } from '../standees'
 import type { ZoneBuildContext, ZonePropModule } from './types'
 import { furnishMossa } from './mossaHome'
 import { Art, Cards, type Side, type StandOpts } from './pw/cards'
@@ -256,6 +259,10 @@ function lab(ctx: ZoneBuildContext, cards: Cards) {
   }
 }
 
+/** Where one is at the last nothing but light, for a second (`../../foes/king.ts`, `falls.ts`): the ink for it is made in the dark of the door. */
+const LAST_LIGHT = new Set(['shrine', 'deep1'])
+let lastLight: THREE.Material | null = null
+
 const LABS = new Set(['lab1', 'lab1b', 'deep1', 'deep2'])
 
 export const roomsZone: ZonePropModule = {
@@ -268,6 +275,11 @@ export const roomsZone: ZonePropModule = {
     else if (ctx.mapId === 'shrine') shrine(ctx, cards, beats)
     else HOUSES[ctx.mapId]!(ctx, cards)
     const { meshes } = mountPw(ctx, cards, null)
+    if (LAST_LIGHT.has(ctx.mapId)) {
+      const speck = kept(lastLight ??= lightMaterial(new THREE.DataTexture(new Uint8Array(4), 1, 1)))
+      ctx.addDynamic(speck)
+      ctx.trackDisposable(speck.geometry)
+    }
     const cell = ctx.def.cell
     if (!cell) return
     const rooms = [...meshes].map(([key, mesh]) => ({ mesh, y: Number(key.split(',')[1]) * cell.h, beat: beats.get(key) }))
