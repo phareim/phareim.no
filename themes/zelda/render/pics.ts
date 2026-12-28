@@ -33,7 +33,8 @@ export interface PicKit {
 }
 
 /** Something of a foe's that stands apart from it: at (x, y) in tiles, drawn like a figure. */
-export interface Standing { x: number; y: number; big?: boolean; draw(g: G, x: number, feet: number): void }
+/** `foot`: how far under (x, y) it touches the floor, tiles (none: 6 px, as a person does). */
+export interface Standing { x: number; y: number; foot?: number; big?: boolean; draw(g: G, x: number, feet: number): void }
 
 export interface FoePic {
   /** Its sprite now, in place of the names above. `f` is the idle frame (0 or 1), `hurt` true while it is struck. */
@@ -59,6 +60,13 @@ export interface FoePic {
   floor?(e: Enemy, time: number): ((g: G, cx: number, cy: number) => void) | null
   /** What else of it stands in the room, each at a place of its own, in with everybody else by depth. */
   more?(e: Enemy, k: PicKit): Standing[]
+  /**
+   * It falls its own way: what is seen in place of the white pop, the poof and the sparks every other foe goes in, `t`
+   * seconds after the blow (`Enemy.deathT`, which stops when the engine is done counting; Infinity: it fell before he
+   * came). Asked every frame for as long as he is in the room with it, so what is left lying is told here too; null
+   * when there is nothing. (To take over from the body without a step: `foot: e.r + 1 / 16` at the foe's own place.)
+   */
+  fall?(e: Enemy, k: PicKit & { t: number }): Standing[] | null
   /** How tall its `draw` stands, px, where that is more than its sprite: the bar rides over it. */
   tall?: number
   /** The moment is its own: the camera leaves the hero and goes to it, in a room wider than the screen, and back after. A number: not to it but to this x (tiles). */
