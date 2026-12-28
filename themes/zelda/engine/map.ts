@@ -268,15 +268,17 @@ export function clearFlag(s: GameState, f: string) {
   if (s.flags[f]) { delete s.flags[f]; s.flagsVersion = (s.flagsVersion ?? 0) + 1 }
 }
 
+/** Does it hold? Every key that is there must (`{ view: 'iso', notFlag: 'pw.done' }` asks both). */
 export function condMet(s: GameState, world: World, c: Cond | undefined, cell: number): boolean {
   if (!c) return true
-  if ('flag' in c) return has(s, c.flag)
-  if ('notFlag' in c) return !has(s, c.notFlag)
-  if ('plates' in c) return c.plates.every(p => s.map.plates.includes(p))
-  if ('item' in c) return has(s, `item:${c.item}`)
-  if ('session' in c) return s.session === c.session
-  if ('view' in c) return s.view === c.view
-  if ('flags' in c) return c.flags.every(f => has(s, f)) && !(c.not ?? []).some(f => has(s, f))
+  if ('flag' in c && !has(s, c.flag)) return false
+  if ('notFlag' in c && has(s, c.notFlag)) return false
+  if ('plates' in c && !c.plates.every(p => s.map.plates.includes(p))) return false
+  if ('item' in c && !has(s, `item:${c.item}`)) return false
+  if ('session' in c && s.session !== c.session) return false
+  if ('view' in c && s.view !== c.view) return false
+  if ('flags' in c && !(c.flags.every(f => has(s, f)) && !(c.not ?? []).some(f => has(s, f)))) return false
+  if (!('clear' in c)) return true
   // clear: the room's enemies are all dead (and it had some)
   const inCell = clearFoes(s, cell)
   return inCell.length > 0 && inCell.every(e => e.dead)

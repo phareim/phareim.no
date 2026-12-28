@@ -130,6 +130,27 @@ describe('the promise', () => {
   })
 })
 
+describe('the two sides of the tape', () => {
+  it('a line of one side is said there, and never on the other, whatever else it asks for', () => {
+    let asked = 0
+    for (const [map, def] of Object.entries(Z.WORLD.maps)) {
+      for (const { ent } of Object.values(def.marks)) {
+        for (const when of [ent.talk, ent.alt].flat().map(b => b?.when)) {
+          if (!when?.view) continue
+          const s = Z.createGame(Z.WORLD, { seed: 5, at: { map: 'overworld', entry: 'start' } })
+          for (const f of [when.flag, ...(when.flags ?? []), when.item && `item:${when.item}`]) if (f) s.flags[f] = true
+          for (const view of ['flat', 'iso']) {
+            s.view = view
+            assert.equal(Z.condMet(s, Z.WORLD, when, -1), view === when.view, `${map}/${ent.id}: ${JSON.stringify(when)} on ${view}`)
+          }
+          asked++
+        }
+      }
+    }
+    assert.ok(asked >= 20, `${asked} lines belong to one side`)
+  })
+})
+
 describe('what the wood leaves in the old places', () => {
   it('the QUEST line speaks of the wood in the wood, and after the quest; never once it is quiet', () => {
     const s = Z.createGame(Z.WORLD, { seed: 5 })
