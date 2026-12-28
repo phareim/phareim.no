@@ -714,7 +714,7 @@ export interface Prop {
  */
 export type PaperSound = 'crumple' | 'fold' | 'tapeRun' | 'typing' | 'mask' | 'static' | 'record' | 'blades' | 'shelves'
 
-export type MapLook = 'lab' | 'wild' | 'cave' | 'paper' | 'understory' | 'shrine' | 'hut'
+export type MapLook = 'coast' | 'lab' | 'wild' | 'cave' | 'paper' | 'understory' | 'shrine' | 'hut'
 
 export interface MapDef {
   id: string

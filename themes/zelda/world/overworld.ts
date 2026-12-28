@@ -35,6 +35,7 @@ export const OVERWORLD: MapDef = {
   id: 'overworld',
   name: 'THE NEON COAST',
   kind: 'overworld',
+  look: 'coast',
   track: 'overworld',
   rows: [
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTƧTTTTTTTTTTTTTTTTTTTTTT####################################',
