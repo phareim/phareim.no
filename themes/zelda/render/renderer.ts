@@ -1218,11 +1218,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       case 'skull': return { name: hurt ? 'skull_hurt' : e.ai.mode === 'hop' || e.ai.mode === 'dodge' ? 'skull_jump' : `skull_${f('skull')}`, flip: false }
       case 'eye': return { name: 'eye', flip: false }
       case 'blade': return { name: 'blade', flip: false }
-      case 'knight': return { name: hurt ? (key === 'up' ? 'knight_up_hurt' : 'knight_hurt') : `knight_${key}_${e.ai.mode === 'charge' ? fast(`knight_${key}`) : f(`knight_${key}`)}`, flip }
-      case 'king': return { name: e.flash > 0 || e.ai.mode === 'down' ? 'king_hurt' : `king_${f('king')}`, flip: false }
+      // (Drawn in `foes/`: this is their likeness, `sprites.ts`.)
+      case 'knight': case 'llama': return { name: `${e.kind}_down_0`, flip: false }
+      case 'king': return { name: 'king_0', flip: false }
       case 'hound': return { name: hurt ? 'hound_hurt' : e.ai.mode === 'tell' ? 'hound_open' : `hound_${key}_${e.ai.mode === 'lunge' ? 1 : f(`hound_${key}`)}`, flip }
       case 'drone': return { name: hurt ? 'drone_hurt' : `drone_${fast('drone')}`, flip: false }
-      case 'llama': return { name: e.ai.mode === 'aim' ? 'llama_spit' : `llama_${key}_${e.ai.mode === 'charge' ? fast(`llama_${key}`) : f(`llama_${key}`)}`, flip }
       case 'mistral': return { name: e.ai.mode === 'down' ? 'mistral_down' : `mistral_${Math.floor(time * (e.ai.mode === 'blow' ? 14 : 7)) % frameCount('mistral', 4)}`, flip: false }
       case 'deepseek': return { name: e.ai.tell > 0 && e.ai.mode === 'up' ? 'deepseek_bite' : `deepseek_${f('deepseek')}`, flip: e.dir === 'left' }
       case 'gemini': {
