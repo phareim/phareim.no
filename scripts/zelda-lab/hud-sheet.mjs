@@ -46,7 +46,7 @@ import { createRenderer } from ${JSON.stringify(join(repo, 'themes/zelda/render/
 import { NEON_SKIN, WINDOW_SKIN } from ${JSON.stringify(join(repo, 'themes/zelda/render/hud.ts'))}
 import { HIRES_WINDOW_SKIN } from ${JSON.stringify(join(repo, 'themes/zelda/render/hud16.ts'))}
 import { createGame, stepGame } from ${JSON.stringify(join(repo, 'themes/zelda/engine/index.ts'))}
-import { WORLD } from ${JSON.stringify(join(repo, 'themes/zelda/world/index.ts'))}
+import { INTRO, WORLD } from ${JSON.stringify(join(repo, 'themes/zelda/world/index.ts'))}
 import { NO_INPUT, TILE } from ${JSON.stringify(join(repo, 'themes/zelda/types.ts'))}
 import { setSpriteOverrides } from ${JSON.stringify(join(repo, 'themes/zelda/render/sheet.ts'))}
 import { SPRITES } from ${JSON.stringify(join(repo, 'themes/zelda/render/sprites.ts'))}
@@ -105,10 +105,11 @@ r.setView('hudlab', true)
 // A phone's notch and home bar, on the side they are on when it is held this way.
 const NOTCH = W < H ? { top: 47, right: 0, bottom: 34, left: 0 } : { top: 0, right: 47, bottom: 21, left: 47 }
 r.resize(W, H, dpr, state === 'notch' ? NOTCH : { top: 0, right: 0, bottom: 0, left: 0 })
-const ui = { paused: false, confirmReset: false, muted: false, reducedMotion: false, touch, stick: null, attract: false, cam: null, banner: null, view: 'ISOMETRIC', strip: null, keys: touch ? { a: 'THE SWORD BUTTON', b: 'THE ITEM BUTTON', cycle: 'THE SWAP BUTTON', touch: true } : { a: 'SPACE', b: 'K', cycle: 'Q' } }
+const ui = { paused: false, confirmReset: false, muted: false, reducedMotion: false, touch, stick: null, attract: false, cam: null, banner: null, view: 'ISOMETRIC', strip: null, keys: touch ? { a: 'THE BIG BUTTON', b: 'THE ITEM BUTTON', cycle: 'THE SWAP BUTTON', touch: true } : { a: 'SPACE', b: 'K', cycle: 'Q' } }
 const give = () => { s.inv.sword = true; s.inv.bombBag = true; s.inv.bombs = 8; s.inv.disc = true; s.inv.hook = true; s.inv.selected = 'disc'; s.inv.bits = 123; s.inv.keys = 1; s.inv.pieces = 3; s.hero.maxHp = 12; s.hero.hp = 7; s.flags['item:waffle'] = true }
 const say = (lines, who, more = {}) => { s.dialog = { lines, line: 0, chars: 999, who, after: null, choice: 0, ...more }; s.mode = 'dialog' }
-const LONG = 'KEEPER: THE SUN HAS HUNG ON THE HORIZON FOR THREE NIGHTS. THE STATIC KING TOOK THE SUN PRISM INTO THE OLD NEON SHRINE. TAKE THE BLADE BY THE DOOR, AND MIND THE CRABS ON THE COAST ROAD!'
+// The Keeper's whole welcome on one page: longer than any line the game has.
+const LONG = 'KEEPER: ' + INTRO.map(l => l.replace('KEEPER: ', '')).join(' ')
 give()
 // The hero in the middle of the view, the camera where the classic view would put it.
 const size = r.viewTiles()

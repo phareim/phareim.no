@@ -232,6 +232,7 @@ export function sideMove(c: Ctx, inp: Input, dt: number) {
     sd.vx = sd.vy = 0
     sd.ground = !!footing(c, h.x, h.y + HERO_R + 0.2, FOOT)
     sd.ladder = !sd.ground && ladderNear(c) !== null
+    sd.airCut = false
     sd.cam = sd.anchor = h.y
   }
   const free = !h.swing && !h.spin
@@ -250,6 +251,7 @@ export function sideMove(c: Ctx, inp: Input, dt: number) {
       sd.jumpT = -1
       if (down) h.y += 0.06
       sd.ground = false
+      sd.airCut = false
       sd.coyote = 0
     }
   }
@@ -483,6 +485,13 @@ export function sideShove(c: Ctx, dt: number): boolean {
 // The blade and the roll
 // ---------------------------------------------------------------------------
 
+/** Midair rising uppercut: Up + A once per jump (reset on landing, ladder grab, or stomp bounce) grants an upward hang-boost. */
+function boostUppercut(sd: SideHero) {
+  if (sd.ground || sd.ladder || sd.airCut) return
+  sd.vy = Math.min(sd.vy, -3.6)
+  sd.airCut = true
+}
+
 /**
  * Where a cut from the side goes: up with the stick up, else left or right. The stick says which; a thumb at rest
  * turns it to the nearest foe within reach, left or right only.
@@ -504,11 +513,7 @@ export function sideAim(c: Ctx, inp: Input) {
   }
   h.dir = upward(inp) ? 'up' : sd.face
   h.aim = dirAngle(h.dir)
-  // Midair rising uppercut: Up + A once per jump grants a crisp upward hang-boost for aerial foes.
-  if (h.dir === 'up' && !sd.ground && !sd.ladder && !sd.airCut) {
-    sd.vy = Math.min(sd.vy, -3.6)
-    sd.airCut = true
-  }
+  if (h.dir === 'up') boostUppercut(sd)
 }
 
 /**
@@ -522,12 +527,13 @@ export function inSideCut(dir: Dir, dx: number, dy: number, r: number): boolean 
   return along > -0.2 && (across <= Math.max(along * Math.tan(SIDE.cutArc), 0) || across < r + 0.15)
 }
 
-/** A stick that lands a moment after A: the cut may still turn up (or to the side it was thrown). */
+/** A stick that lands a moment after A: the cut may still turn up (and trigger the rising uppercut hang-boost). */
 export function sideLate(c: Ctx, inp: Input, sw: { a?: number; dir: Dir }) {
   if (!upward(inp) || sw.dir === 'up') return
   const h = c.s.hero
   sw.dir = h.dir = 'up'
   sw.a = h.aim = dirAngle('up')
+  boostUppercut(sideOf(c))
 }
 
 /** May one walk on from x toward `way` without stepping off? The floor under the hero's middle, a little ahead. */

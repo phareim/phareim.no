@@ -23,6 +23,7 @@ before(async () => {
         `export { createInput } from './input'`,
         `export { createLogShell } from './logShell'`,
         `export { spawnDrop } from './engine/combat'`,
+        `export { songNow } from './music'`,
         `export { wrapText } from '../base/pixel/font'`,
         `export { subst, TOUCH_KEYS } from './keys'`,
       ].join('\n'),
@@ -161,8 +162,29 @@ describe('Phase 2 core gameplay fixes', () => {
     kGame.mode = 'play'
     kGame.dialog = null
     P.step(kGame)
-    assert.deepEqual(kGame.dialog?.lines, ['THE STATIC KING. HE DOES NOT SPEAK. THE STATIC IS HIS VOICE.'])
+    assert.deepEqual(kGame.dialog?.lines, ['THE STATIC KING. HE WAS SENT FOR THE SUN. NOBODY SAID WHAT TO DO WITH IT.'])
     assert.ok(kGame.flags['king.met'])
+
+    // He falls: his song stops with him. With the Gate open the hall says its one line and the Shrine's song comes back
+    // after it; with the Gate shut nothing is said, and it stays quiet until the hero walks out.
+    for (const shut of [false, true]) {
+      const s = Z.createGame(Z.WORLD, { seed: 3, at: { map: 'shrine', entry: 'start' } })
+      Object.assign(s.flags, { 'king.met': true, ...(shut ? { gateShut: true } : {}) })
+      Z.enterMap(Z.WORLD, s, 'shrine', 'start', [], { x: 23.5, y: 9.5 })
+      Object.assign(s, { mode: 'play', dialog: null })
+      const king = s.map.enemies.find(e => e.kind === 'king')
+      Object.assign(king, { hp: 1, invuln: 0 })
+      Z.killEnemy(Z.ctx(Z.WORLD, s, []), king)
+      assert.ok(s.flags.boss)
+      let song = EXTRA.songNow(s, 'boss')
+      assert.equal(song, null)
+      for (let k = 0; k < 240 && s.mode === 'play'; k++) { s.hero.invuln = 1; P.step(s) }
+      song = EXTRA.songNow(s, song)
+      assert.equal(song, null, 'quiet under the line, and with nothing to say')
+      assert.deepEqual(s.dialog?.lines ?? null, shut ? null : ['THE SUN PRISM FLICKERS ON ITS PEDESTAL. IT STAYS DARK.'])
+      Object.assign(s, { mode: 'play', dialog: null })
+      assert.equal(EXTRA.songNow(s, song), shut ? null : 'dungeon')
+    }
 
     // 3-hit sword combo lands cleanly on Chrome Knight (and King) when open.
     const kn = Z.createGame(Z.WORLD, { seed: 4, at: { map: 'shrine', entry: 'start' } })

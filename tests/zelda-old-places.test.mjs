@@ -12,39 +12,47 @@ before(async () => { Z = await load(); P = walker(Z) })
 
 const inp = (o = {}) => ({ move: { x: 0, y: 0 }, a: false, aPress: false, bPress: false, cycle: false, autoFace: false, ...o })
 const shrooms = ['took:ww.shroom1', 'took:ww.shroom2', 'took:ww.shroom3']
+const night = ['item:prism']
 const wood = ['item:trackBoots', 'item:trackVoice', 'pw.done']
 
 /**
  * Who has something to give or to pass on, what may have happened before the hero comes by (each line one happening,
- * in any order among them and between any two talks), and what must have come of it once its needs are met.
+ * in any order among them and between any two talks), and what must have come of it once its needs are met. `atMost`:
+ * how many of their once-lines may stand in front of what they always say.
  */
 const PEOPLE = {
   'mossa': {
-    happen: [['item:cassette'], ['pw.leader.seen'], ...wood.map(f => [f]), shrooms, ['item:prism']],
+    happen: [['item:cassette'], ['pw.leader.seen'], ...wood.map(f => [f]), shrooms, night, ['luna'], ['luna.home']],
     due: [[[], 'got:mossa:waffle'], [shrooms, 'got:mossa:heartPiece'], [['pw.done'], 'pw.home']],
   },
   'troll': {
-    happen: [['item:hat'], ['q.bridge.met'], ['pw.done'], ['pw.alma.met'], ['bridge.down'], ['deck.troll']],
+    happen: [['item:hat'], ['q.bridge.met'], ['pw.done'], ['pw.alma.met'], ['bridge.down'], ['deck.troll'], night],
     due: [[['item:hat'], 'got:troll:bigBag'], [['q.bridge.met'], 'q.bridge.word']],
   },
   'dusty': {
-    happen: [['item:cassette'], ['item:tube'], ['item:trackBoots'], ['pw.done'], ['gateShut']],
+    happen: [['item:cassette'], ['item:tube'], ['item:trackBoots'], ['pw.done'], ['gateShut'], night],
     due: [[['item:tube'], 'got:dusty:heartPiece']],
   },
   'keeper': {
-    happen: [['item:cassette'], ['item:sword'], ['deck.leader'], ['pw.done'], ['item:prism'], ['luna'], ['item:bombBag'], ['boss'], ['gateShut']],
+    happen: [['item:cassette'], ['item:sword'], ['deck.leader'], ['pw.done'], night, ['luna'], ['item:bombBag'], ['boss'], ['gateShut'], ['fell']],
     due: [[['item:sword'], 'got:keeper:artHop']],
+    // A gift apart, what he says once never keeps his quest line waiting for more than two presses.
+    atMost: 2,
   },
   'luna': {
-    happen: [['item:cassette'], ['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home'], ['boss']],
+    happen: [['item:cassette'], ['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home'], ['boss'], ['said.mossa.luna']],
     due: [[['item:waffle'], 'luna.fed']],
   },
-  'toby': { happen: [['item:walkie'], ['luna'], ['boss'], ['item:prism']], due: [[['item:walkie'], 'got:toby:bits50']] },
-  'max': { happen: [['luna'], ['boss'], ['item:hook'], ['gateShut']], due: [[[], 'got:max:bombs5']] },
-  'owl': { happen: [['deck.grove'], ['pw.done']], due: [] },
+  'toby': { happen: [['item:walkie'], ['luna'], ['boss'], night], due: [[['item:walkie'], 'got:toby:bits50']] },
+  'max': { happen: [['luna'], ['boss'], ['item:hook'], ['mistral'], ['gateShut'], night], due: [[[], 'got:max:bombs5']] },
+  'owl': { happen: [['riddle1', 'riddle2'], ['deck.grove'], ['pw.done'], night], due: [] },
   'ghost': { happen: [['item:cassette'], ['item:sword', 'item:bombBag'], ['pw.done'], ['luna']], due: [] },
-  'q.act.busker': { happen: [['deck.whisper'], ['deck.leader'], ['deck.label'], ['deck.window'], ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], ['item:trackEngine'], ['pw.done']], due: [] },
-  'q.map.kid': { happen: [['pw.done']], due: [] },
+  'q.act.busker': { happen: [['deck.whisper'], ['deck.leader'], ['deck.label'], ['deck.window'], ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], ['item:trackEngine'], ['pw.done'], night], due: [] },
+  'q.map.kid': { happen: [['pw.done'], night], due: [] },
+  'kid': { happen: [['item:bombBag'], night], due: [[['item:bombBag'], 'said.kid.chest']] },
+  'ferryman': { happen: [['luna'], ['luna.home'], ['gateShut'], night], due: [] },
+  // Who has nothing but what a night is to them.
+  ...Object.fromEntries(['townkid', 'vendor', 'beach.guitar', 'beach.hippie2', 'beach.twirler', 'beach.sleeper'].map(id => [id, { happen: [['item:sword'], night], due: [] }])),
 }
 
 const entOf = id => Object.values(Z.WORLD.maps).flatMap(m => Object.values(m.marks)).find(m => m.ent.t === 'npc' && m.ent.id === id && !m.ent.id.includes('/')).ent
@@ -67,7 +75,7 @@ function beside(id, flags = []) {
 describe('the promise', () => {
   it('nothing old is lost, whatever order it is all taken in', () => {
     let states = 0
-    for (const [id, { happen, due }] of Object.entries(PEOPLE)) {
+    for (const [id, { happen, due, atMost = Infinity }] of Object.entries(PEOPLE)) {
       const s = beside(id)
       const here = { x: s.hero.x, y: s.hero.y, dir: s.hero.dir }
       const n = s.map.npcs.find(q => q.id === id)
@@ -114,7 +122,14 @@ describe('the promise', () => {
         for (const what of happen) next([...new Set([...flags, ...what])].sort())
         // Whoever comes by often enough from here has everything their happenings have earned.
         let at = flags
-        for (let i = 0; i < 12; i++) at = next(at)
+        let once = 0
+        for (let i = 0; i < 12; i++) {
+          const to = next(at)
+          if (to.length > at.length && !to.some(f => f.startsWith('got:') && !at.includes(f))) once++
+          at = to
+        }
+        // (The Prism is had by nobody with the king up or the Gate open.)
+        if (!flags.includes('item:prism') || (flags.includes('boss') && flags.includes('gateShut'))) assert.ok(once <= atMost, `${id}: ${once} lines before the quest, from: ${key(flags)}`)
         for (const [needs, gift] of due) {
           if (needs.every(f => flags.includes(f))) assert.ok(at.includes(gift), `${id}: ${gift} never comes, from: ${key(flags)}`)
         }
@@ -123,7 +138,7 @@ describe('the promise', () => {
       // And nobody has a line of the wood, or of the king's fall, that no order brings out.
       for (const b of entOf(id).talk) {
         const w = b.when ? JSON.stringify(b.when) : ''
-        if (/pw\.|deck\.|said\.|track|bridge|under\.|"flags?":\[?"boss"/.test(w)) assert.ok(heard.has(b.lines.join('|')), `${id} is never heard to say: ${b.lines[0]}`)
+        if (/pw\.|deck\.|said\.|track|bridge|under\.|fell|\.night|"flags?":\[?"boss"/.test(w)) assert.ok(heard.has(b.lines.join('|')), `${id} is never heard to say: ${b.lines[0]}`)
       }
     }
     assert.ok(states > 500, `${states} states`)
@@ -244,8 +259,8 @@ describe('what the wood leaves in the old places', () => {
   it('answers when all eight tapes are heard or all thirty foes are in the Monster Book, without masking gifts', () => {
     const ALL_DECKS = ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory']
     const PAGES = [1, 2, 3, 4, 5].map(n => `took:pw.page${n}`)
-    // Folio still sews the book and gives his Heart Piece before commenting on the Monster Book, all 8 decks, or the storm.
-    const f = beside('folio', [...PAGES, ...ALL_DECKS, 'book.complete', 'storm.home'])
+    // Folio still sews the book and gives his Heart Piece before commenting on the Monster Book, all 8 decks, the storm, or blade mastery.
+    const f = beside('folio', [...PAGES, ...ALL_DECKS, 'book.complete', 'storm.home', 'moves.mastered'])
     P.pressA(f)
     assert.equal(f.flags['got:folio:heartPiece'], true, 'Folio gift is never masked')
     P.pressA(f)
@@ -254,6 +269,8 @@ describe('what the wood leaves in the old places', () => {
     assert.equal(f.flags['said.folio.alldecks'], true)
     P.pressA(f)
     assert.equal(f.flags['said.folio.storm'], true)
+    P.pressA(f)
+    assert.equal(f.flags['said.folio.moves'], true)
     // Alma still sets pw.alma.met on first meeting before commenting on all 8 decks.
     const a = Z.createGame(Z.WORLD, { seed: 5, at: { map: 'overworld', entry: 'start' } })
     for (const flag of ['pw.done', ...ALL_DECKS]) a.flags[flag] = true
@@ -262,12 +279,17 @@ describe('what the wood leaves in the old places', () => {
     assert.equal(a.flags['pw.alma.met'], true, 'Alma first meet is never masked')
     P.talkTo(a, 'alma')
     assert.equal(a.flags['said.alma.alldecks'], true)
-    // Bert & Petter react once to Monster Book 30/30 completion.
-    const b = beside('bert', ['under.bert', 'book.complete'])
+    // Bert & Petter react once to Monster Book 30/30 completion and 9/9 blade mastery.
+    const b = beside('bert', ['under.bert', 'book.complete', 'moves.mastered'])
+    b.zoneIndex = Math.floor(b.hero.y / 12) * 4 + Math.floor(b.hero.x / 16)
     P.pressA(b)
     assert.equal(b.flags['said.bert.book'], true)
-    const p = beside('petter', ['book.complete'])
+    P.pressA(b)
+    assert.equal(b.flags['said.bert.moves'], true)
+    const p = beside('petter', ['book.complete', 'moves.mastered'])
     P.pressA(p)
     assert.equal(p.flags['said.petter.book'], true)
+    P.pressA(p)
+    assert.equal(p.flags['said.petter.moves'], true)
   })
 })

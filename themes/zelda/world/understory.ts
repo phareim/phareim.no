@@ -375,6 +375,10 @@ export const UNDERSTORY: MapDef = {
             when: { flags: ['book.complete'], not: ['said.bert.book'] }, set: 'said.bert.book',
             lines: ['BERT: EVERY LAST ONE OF US IN YOUR LITTLE BOOK? I DO HOPE YOU GOT MY GOOD [MASK]. PROFILE.'],
           },
+          {
+            when: { flags: ['moves.mastered'], not: ['said.bert.moves'] }, set: 'said.bert.moves',
+            lines: ['BERT: NINE FORMS, AND NOT ONE WASTED STEP. MY [MASK]. COMPLIMENTS.'],
+          },
           { when: { flag: 'pw.done' }, lines: ['BERT: SHE HAS OFFERED ME A POSITION. SPARRING. I SAID I WOULD BE [MASK]. HONOURED.'] },
           { lines: ['BERT: I AM BETWEEN EMPLOYERS.'] },
         ],

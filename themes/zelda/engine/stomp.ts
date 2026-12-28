@@ -173,6 +173,7 @@ function bounce(c: Ctx, sd: SideHero, jumps: number) {
   sd.vy = -Math.sqrt(2 * SIDE.riseGravity * SIDE.height * jumps)
   sd.jumpT = -1
   sd.ground = false
+  sd.airCut = false
   sd.coyote = 0
   mercy(c, sd)
 }
@@ -248,6 +249,7 @@ export function stompDive(c: Ctx, sd: SideHero, dt: number) {
     sd.dive = null
     sd.vy = sd.vx = 0
     sd.ground = true
+    sd.airCut = false
     sd.coyote = 0
     if (!cracks.length) {
       // The ground takes it: the small ones near are stunned.
