@@ -128,12 +128,13 @@ describe('P5 Test Card meter (`themes/zelda/card/meter.ts`)', () => {
     }
   })
 
-  it('completes all 8 stations in startTestCard (stand, walk, swing, push, flip, roomProbe) without looping', async () => {
+  it('completes all 8 stations in startTestCard (nudge, walk, swing, push, mid-station warp, flip, roomProbe) without looping', async () => {
     const meter = M.installMeter({ aa: true, startMs: 0 })
     const entered = []
     const flips = []
     let extraDraws = 0
-    const hero = { x: 17.5, y: 8.5 }
+    let settleMoves = 0
+    const hero = { x: 17.5, y: 8.5, dir: 'down' }
     const ui = { phase: 'intro', station: 1, total: 8, banner: '', report: null, aa: true }
     let doneReport = null
     const ctrl = M.startTestCard({
@@ -144,7 +145,7 @@ describe('P5 Test Card meter (`themes/zelda/card/meter.ts`)', () => {
       host: {
         state: () => ({ hero }),
         async enterStation(map, at) {
-          entered.push(map)
+          entered.push({ map, at })
           if (at) { hero.x = at.x; hero.y = at.y }
         },
         flipSide(to) { flips.push(to) },
@@ -153,9 +154,14 @@ describe('P5 Test Card meter (`themes/zelda/card/meter.ts`)', () => {
       },
     })
     let now = 100
+    let prevEntered = 0
     for (let i = 0; i < 4000 && ctrl.isActive(); i++) {
       now += 16.67
       const inp = ctrl.step(now, 1 / 60)
+      if (entered.length > prevEntered && inp && Math.abs(inp.move.x) > 0) {
+        settleMoves++
+        prevEntered = entered.length
+      }
       if (inp) { hero.x += inp.move.x * 0.08; hero.y += inp.move.y * 0.08 }
       ctrl.afterDraw(now)
       if (i % 4 === 0) await Promise.resolve()
@@ -165,6 +171,8 @@ describe('P5 Test Card meter (`themes/zelda/card/meter.ts`)', () => {
     assert.ok(doneReport && doneReport.stations.length === 8, 'must record all 8 stations')
     assert.deepEqual(flips, ['iso', 'flat'], 'station 8 must flip Side A -> Side B -> Side A')
     assert.ok(extraDraws > 0, 'room probes must invoke redrawExtra')
-    assert.equal(entered.length, 7, 'stations 2..8 each invoke enterStation')
+    assert.equal(entered.length, 8, 'stations 2..8 + Station 6 crystal warp each invoke enterStation')
+    assert.ok(settleMoves >= 5, 'non-terrace stations emit post-enterMap Q2 hush nudge during settle')
+    assert.equal(hero.dir, 'right', 'Station 6 crystal warp faces hero toward crystal')
   })
 })

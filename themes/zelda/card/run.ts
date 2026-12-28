@@ -69,6 +69,7 @@ export function startTestCard(opts: {
   let stIdx = 0
   let stepIdx = 0
   let timer = 0
+  let nudgeFrames = 0
   let swingsDone = 0
   let swingGap = 0
   let flippedThisStep = false
@@ -96,6 +97,7 @@ export function startTestCard(opts: {
     ui.banner = stationBanner(st)
     stepIdx = 0
     timer = 0
+    nudgeFrames = 0
     swingsDone = 0
     swingGap = 0
     flippedThisStep = false
@@ -111,6 +113,7 @@ export function startTestCard(opts: {
     void host.enterStation(st.map, st.at, !!st.terrace).then(() => {
       if (!active) return
       timer = 0
+      nudgeFrames = 0
       if (st.settleSec > 0) mode = 'settle'
       else { mode = 'steps'; meter.beginStation() }
     })
@@ -194,6 +197,10 @@ export function startTestCard(opts: {
       timer += wallDt
       return { inp: { ...NO_INPUT, move: { x: act.dx, y: act.dy } }, done: timer >= act.sec * timeScale }
     }
+    if (act.kind === 'warp') {
+      // Handled directly in `step()` before `stepAction()`.
+      return { inp: NO_INPUT, done: true }
+    }
     // flip
     if (!flippedThisStep) {
       flippedThisStep = true
@@ -219,12 +226,19 @@ export function startTestCard(opts: {
       if (mode === 'entering') return NO_INPUT
       if (mode === 'settle') {
         timer += wallDt
+        // Brief 1-step micro-nudge (and return) right after `enterMap` wakes Q2's hush so enemies patrol live
+        // during measurement without knocking Station 6 off alignment with its push block.
+        let settleInp: Input = NO_INPUT
+        if (!curStation().terrace && nudgeFrames < 2) {
+          settleInp = { ...NO_INPUT, move: { x: nudgeFrames === 0 ? 0.25 : -0.25, y: 0 } }
+          nudgeFrames++
+        }
         if (timer >= curStation().settleSec * timeScale) {
           timer = 0
           mode = 'steps'
           meter.beginStation()
         }
-        return NO_INPUT
+        return settleInp
       }
       if (mode === 'room') {
         probeTimer += wallDt
@@ -253,6 +267,20 @@ export function startTestCard(opts: {
         } else {
           finishStation(null)
         }
+        return NO_INPUT
+      }
+      if (act.kind === 'warp') {
+        stepIdx++
+        timer = 0
+        swingsDone = 0
+        swingGap = 0
+        flippedThisStep = false
+        mode = 'entering'
+        void host.enterStation(st.map, act.at, false).then(() => {
+          if (!active) return
+          if (act.dir) host.state().hero.dir = act.dir
+          mode = 'steps'
+        })
         return NO_INPUT
       }
       const { inp, done } = stepAction(act, wallDt)
