@@ -66,6 +66,7 @@ const REWORDED = {
   '9819240': 'letters are large enough to read on a phone held upright, lost hearts keep their outline, talk no longer covers the hearts, and the quest stands on the MAP page too',
   '9dba9e8': 'Side B draws its roads, shores and houses in light, dark rooms are properly dark, and the sea carries the glow of the bonfire',
   '3b6de29': 'there is less to fetch before the town is there, and the music comes after the picture',
+  '5c7ba28': 'the Keeper gets to the point, so the first ten minutes are half the reading, and on a phone the big button is called THE BIG BUTTON',
 }
 /** The list's line for a commit (not yet in the pixel face); null: it has none. */
 export const lineOf = (hash, subject) => { const k = hash.slice(0, 7); return k in REWORDED ? REWORDED[k] : subject.slice(PREFIX.length) }

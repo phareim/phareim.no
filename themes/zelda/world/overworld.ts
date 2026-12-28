@@ -28,6 +28,10 @@ import { gateWarp, LEFT_BEHIND } from './gates'
 /** The town is the first 40 columns; everything east of it is the old overworld, shifted by this much. */
 export const TOWN_W = 40
 
+/** The Keeper's own share in it, and what became of it: he tells the first once the king is down, the second when the sun has set. */
+const SOUP = ['KEEPER: FORTY-ONE YEARS I KEPT THAT SHRINE. ONE TUESDAY I WENT HOME FOR SUPPER.', 'KEEPER: IT WAS ONLY SOUP.']
+const SET = 'KEEPER: THE SUN SET. I WENT UP AND WROTE IT DOWN. TONIGHT I AM SITTING UP WITH IT, TO BE SURE.'
+
 /** The middle of the sun that shines in Mirror Lake, tiles. */
 export const LAKE_SUN = { x: 93, y: 35.7 } as const
 
@@ -319,7 +323,7 @@ export const OVERWORLD: MapDef = {
         t: 'npc', id: 'beach.hippie2', look: 'hippie', dir: 'left',
         talk: [
           { when: { flags: ['item:prism'], not: ['said.hippie.night'] }, set: 'said.hippie.night', lines: ['HIPPIE: THE RADIO SAID GOODNIGHT. IT HAS NEVER DONE THAT BEFORE.'] },
-          { lines: ['HIPPIE: THAT DJ HAS PLAYED THE RADIO SINCE BEFORE THE SUN STUCK. NOBODY HAS ASKED THEM TO STOP.'] },
+          { lines: ['HIPPIE: THAT DJ HAS PLAYED SINCE BEFORE THE SUN STUCK. NOBODY HAS ASKED THEM TO STOP.'] },
         ],
       },
     },
@@ -429,14 +433,11 @@ export const OVERWORLD: MapDef = {
             when: { flags: ['fell', 'item:bombBag'], not: ['boss', 'gateShut', 'said.keeper.place'] }, set: 'said.keeper.place',
             lines: ['KEEPER: YOU FELL OVER SOMEWHERE. I KEPT YOUR PLACE.'],
           },
-          {
-            when: { flags: ['boss'], not: ['item:prism', 'said.keeper.soup'] }, set: 'said.keeper.soup',
-            lines: ['KEEPER: FORTY-ONE YEARS I KEPT THAT SHRINE. ONE TUESDAY I WENT HOME FOR SUPPER.', 'KEEPER: IT WAS ONLY SOUP.'],
-          },
-          {
-            when: { flags: ['item:prism'], not: ['said.keeper.set'] }, set: 'said.keeper.set',
-            lines: ['KEEPER: I WENT UP AND WROTE IT DOWN. TONIGHT I AM SITTING UP WITH IT, TO BE SURE.'],
-          },
+          { when: { flags: ['boss'], not: ['item:prism', 'said.keeper.soup'] }, set: 'said.keeper.soup', lines: SOUP },
+          // (With the Gate shut first the prism lies there the moment the king falls: nobody comes by in between, and he tells
+          // it all at once.)
+          { when: { flags: ['item:prism', 'said.keeper.soup'], not: ['said.keeper.set'] }, set: 'said.keeper.set', lines: [SET] },
+          { when: { flags: ['item:prism'], not: ['said.keeper.set'] }, set: 'said.keeper.set', lines: [...SOUP, SET] },
           {
             when: { flags: ['pw.done'], not: ['said.keeper.done'] }, set: 'said.keeper.done',
             lines: ['KEEPER: SO THE KING HAD A MASTER, AND ALMA HAD HIM BY THE COLLAR ALL THIS TIME.', 'KEEPER: AND I WAS CROSS THAT SHE NEVER WROTE.'],
@@ -459,8 +460,8 @@ export const OVERWORLD: MapDef = {
           {
             when: { flags: ['item:bombBag'], not: ['boss', 'gateShut'] },
             lines: [
-              'KEEPER: BOMBS. GOOD. HE IS NORTH OF THE HOLLOW GRAVES, IN THE SHRINE, BEHIND THE RUBBLE.',
-              'KEEPER: OR GO WEST FIRST. THEY OPENED A DOOR UNDER THE OLD LAB. BOTH WANT DOING.',
+              'KEEPER: BOMBS. GOOD. THE KING IS NORTH OF THE HOLLOW GRAVES, IN THE SHRINE, BEHIND THE RUBBLE.',
+              'KEEPER: OR GO WEST FIRST. THEY LEFT A DOOR OPEN UNDER THE OLD LAB. BOTH WANT DOING.',
             ],
           },
           {

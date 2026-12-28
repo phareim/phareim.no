@@ -148,8 +148,8 @@ describe('the hero\'s look', () => {
     }
   })
 
-  it('gates milestone secret looks cleanly by flag, uses valid booth choices, and preserves skin tone', () => {
-    assert.deepEqual(M.SECRET_LOOKS.map(s => s.id), ['sideb', 'sunset', 'alma', 'inked'])
+  it('gates milestone secret looks cleanly by flag (and veteran 9/9 move mastery), uses valid booth choices, and preserves skin tone', () => {
+    assert.deepEqual(M.SECRET_LOOKS.map(s => s.id), ['sideb', 'sunset', 'alma', 'inked', 'master'])
     for (const preset of M.SECRET_LOOKS) {
       assert.deepEqual(M.parseHeroLook(M.serializeHeroLook(preset.look)), preset.look, preset.id)
       for (const o of M.LOOK_OPTIONS) assert.ok(M.choiceIndex(preset.look, o) >= 0, `${preset.id}.${o.key}: ${preset.look[o.key]}`)
@@ -159,7 +159,11 @@ describe('the hero\'s look', () => {
     assert.deepEqual(M.unlockedLooks(undefined), [])
     assert.deepEqual(M.unlockedLooks([]), [])
     assert.deepEqual(M.unlockedLooks(['item:cassette', 'book.complete']).map(s => s.id), ['sideb', 'inked'])
-    assert.deepEqual(M.unlockedLooks({ 'item:prism': true, 'pw.done': true, 'book.complete': false }).map(s => s.id), ['sunset', 'alma'])
+    assert.deepEqual(M.unlockedLooks({ 'item:prism': true, 'pw.done': true, 'book.complete': false, 'moves.mastered': true }).map(s => s.id), ['sunset', 'alma', 'master'])
+    // Veteran save with all 9 moves mastered unlocks MASTER even without the moves.mastered flag.
+    const allNine = { moves: { triple: 20, whirl: 12, flip: 12, backflip: 12, comet: 10, tempest: 8, spring: 6, slip: 6, hopcut: 10 } }
+    assert.deepEqual(M.unlockedLooks([], allNine).map(s => s.id), ['master'])
+    assert.deepEqual(M.unlockedLooks([], { moves: { ...allNine.moves, hopcut: 9 } }), [])
     const base = { ...M.DRAWN_LOOK, skin: '#80492b' }
     const worn = M.applySecretLook(base, M.SECRET_LOOKS[0])
     assert.equal(worn.skin, '#80492b', 'skin tone preserved when trying on a secret outfit')

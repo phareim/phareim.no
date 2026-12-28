@@ -23,6 +23,28 @@ import { PAPER_PALETTE, PAPER_UNIFORMS, disposePaperTextures, updatePaperClock }
 /** Number of dynamic pooled Three.js PointLights synced to `Picture.lights` each frame. */
 export const MAX_STAGE_LIGHTS = 6
 
+/** P5 Test Card channel-sweep overrides (only active during DEV MODE Test Card sweeps; null otherwise). */
+export interface StageCardOverrides {
+  maxMult?: number
+  maxLamps?: number
+}
+
+let stageCardOverrides: StageCardOverrides | null = null
+
+export function setStageCardOverrides(o: StageCardOverrides | null): void {
+  stageCardOverrides = o
+  if (typeof globalThis !== 'undefined') {
+    (globalThis as { __zeldaStageCard?: StageCardOverrides | null }).__zeldaStageCard = o
+  }
+}
+
+function readStageCardOverrides(): StageCardOverrides | null {
+  const g = typeof globalThis !== 'undefined'
+    ? (globalThis as { __zeldaStageCard?: StageCardOverrides | null }).__zeldaStageCard
+    : undefined
+  return g !== undefined ? g : stageCardOverrides
+}
+
 /** Camera FOV (degrees): moderate telephoto diorama lens so standees & roofs look crafted, not distorted. */
 const STAGE_FOV = 34
 
@@ -317,17 +339,24 @@ export function createPaperStage(): PaperStage {
 
   // (Nothing yet: the first `resize` must always set the canvas, whatever the screen.)
   const size = { vw: 320, vh: 200, rw: 0, rh: 0, mult: 2 }
+  let lastRequestedScale = 2
+  let lastOverrideMult: number | undefined
   const focus = { x: 0, z: 0 }
   // Actual zoomed visible tile span at the focus plane (updated each frame by `updateCamera`).
   let lastVisibleW = 16
   let lastVisibleZ = 12
 
   function resize(vw: number, vh: number, renderScale = 2): void {
+    lastRequestedScale = renderScale
     const safeVw = Math.max(1, Math.round(vw))
     const safeVh = Math.max(1, Math.round(vh))
     // On zoomed mobile portraits `vw` is narrower (~156 logical px); keep backing width crisp (>= ~600 px) up to MAX_BACKING_PX.
     const minMult = safeVw < 240 ? Math.min(4, Math.ceil(600 / safeVw)) : 1
     let mult = Math.max(minMult, Math.min(3, renderScale || 2))
+    const maxMult = readStageCardOverrides()?.maxMult
+    lastOverrideMult = maxMult
+    // Clamp Test Card `maxMult` AFTER `minMult` so MULT 2 sweeps take effect even on zoomed 375px portrait phones.
+    if (typeof maxMult === 'number' && maxMult >= 1) mult = Math.min(mult, maxMult)
     const maxDim = Math.max(safeVw * mult, safeVh * mult)
     if (maxDim > MAX_BACKING_PX) {
       mult = Math.max(1, MAX_BACKING_PX / Math.max(safeVw, safeVh))
@@ -771,7 +800,12 @@ export function createPaperStage(): PaperStage {
     }
     if (ranked.length > 1) ranked.sort((a, b) => b.score - a.score)
 
-    const count = Math.min(MAX_STAGE_LIGHTS, ranked.length)
+    const ov = readStageCardOverrides()
+    if (ov?.maxMult !== lastOverrideMult && size.rw > 0) {
+      resize(size.vw, size.vh, lastRequestedScale)
+    }
+    const lampCap = typeof ov?.maxLamps === 'number' ? Math.max(0, Math.min(MAX_STAGE_LIGHTS, Math.floor(ov.maxLamps))) : MAX_STAGE_LIGHTS
+    const count = Math.min(lampCap, ranked.length)
     for (let i = 0; i < MAX_STAGE_LIGHTS; i++) {
       const pl = pointLights[i]!
       if (i < count) {

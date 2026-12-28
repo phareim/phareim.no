@@ -20,7 +20,16 @@ import { spriteRows } from '../sheet'
 import type { GameState, World } from '../../types'
 import { roomed, SCROLL_TIME } from '../../types'
 import { gateClosing } from '../wild'
+import { glides, wake } from '../../pace'
 import { PAPER_UNIFORMS } from './paperShader'
+
+/** P6 pacing hook for static leaks: dropouts run at full 60 Hz; rising torn pages hold on-twos (~30 FPS). */
+export function paceHiss(reduced: boolean, dropoutVisible: boolean, pagesActive: boolean): 'wake' | 'glides' | 'none' {
+  if (reduced) return 'none'
+  if (dropoutVisible) { wake(0.3); return 'wake' }
+  if (pagesActive) { glides(0.25); return 'glides' }
+  return 'none'
+}
 
 /** Where the hole is, as near as each map comes to it: the way down to the lab, and the gate itself. The closer, the worse. */
 const HOLES: Record<string, readonly [number, number]> = { wildwood: [10.5, 14.5], deep2: [24, 1.5] }
@@ -842,11 +851,14 @@ export function createHiss(group: THREE.Group): Hiss {
         while (k < KEEPS) keep[k++]!.set(-1, -1, -1, -1)
       }
 
+      const dropoutOn = band > 0 && top - band < rows
+      const pagesOn = level >= ONE && pages.some(p => p.on)
       scraps.visible = !warm || level >= ONE
       edge.visible = !warm || wear > 0.02
-      roll.visible = !warm || (band > 0 && top - band < rows)
+      roll.visible = !warm || dropoutOn
       if (!warm) { lord.visible = true; ku.uLow.value = -1 }
       warm = true
+      paceHiss(reduced, dropoutOn, pagesOn)
     },
     dispose() {
       for (const t of [map, noise, quad, geo, scrapMat, edge.geometry, edgeMat, square, kingMat, rollMat, eu.uBurn.value, ru.uUnder.value]) t?.dispose()

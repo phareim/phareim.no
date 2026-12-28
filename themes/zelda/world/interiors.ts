@@ -71,7 +71,7 @@ export const SHOP: MapDef = {
         t: 'npc', id: 'vendor', look: 'vendor', dir: 'down',
         talk: [
           { when: { flags: ['item:prism'], not: ['said.vendor.night'] }, set: 'said.vendor.night', lines: ['VENDOR: THE SIGN IS TRUE AT LAST. HALF THE MARKET WENT TO BED. HALF PRICE ON NOTHING.'] },
-          { lines: ['VENDOR: WELCOME, NIGHT OWL. FACE AN ITEM ON THE COUNTER AND PRESS {A} TO BUY.'] },
+          { lines: ['VENDOR: WELCOME, NIGHT OWL. FACE AN ITEM ON THE COUNTER. {A} BUYS IT.'] },
         ],
       },
     },

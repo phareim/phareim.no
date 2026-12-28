@@ -259,8 +259,8 @@ describe('what the wood leaves in the old places', () => {
   it('answers when all eight tapes are heard or all thirty foes are in the Monster Book, without masking gifts', () => {
     const ALL_DECKS = ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory']
     const PAGES = [1, 2, 3, 4, 5].map(n => `took:pw.page${n}`)
-    // Folio still sews the book and gives his Heart Piece before commenting on the Monster Book, all 8 decks, or the storm.
-    const f = beside('folio', [...PAGES, ...ALL_DECKS, 'book.complete', 'storm.home'])
+    // Folio still sews the book and gives his Heart Piece before commenting on the Monster Book, all 8 decks, the storm, or blade mastery.
+    const f = beside('folio', [...PAGES, ...ALL_DECKS, 'book.complete', 'storm.home', 'moves.mastered'])
     P.pressA(f)
     assert.equal(f.flags['got:folio:heartPiece'], true, 'Folio gift is never masked')
     P.pressA(f)
@@ -269,6 +269,8 @@ describe('what the wood leaves in the old places', () => {
     assert.equal(f.flags['said.folio.alldecks'], true)
     P.pressA(f)
     assert.equal(f.flags['said.folio.storm'], true)
+    P.pressA(f)
+    assert.equal(f.flags['said.folio.moves'], true)
     // Alma still sets pw.alma.met on first meeting before commenting on all 8 decks.
     const a = Z.createGame(Z.WORLD, { seed: 5, at: { map: 'overworld', entry: 'start' } })
     for (const flag of ['pw.done', ...ALL_DECKS]) a.flags[flag] = true
@@ -277,12 +279,17 @@ describe('what the wood leaves in the old places', () => {
     assert.equal(a.flags['pw.alma.met'], true, 'Alma first meet is never masked')
     P.talkTo(a, 'alma')
     assert.equal(a.flags['said.alma.alldecks'], true)
-    // Bert & Petter react once to Monster Book 30/30 completion.
-    const b = beside('bert', ['under.bert', 'book.complete'])
+    // Bert & Petter react once to Monster Book 30/30 completion and 9/9 blade mastery.
+    const b = beside('bert', ['under.bert', 'book.complete', 'moves.mastered'])
+    b.zoneIndex = Math.floor(b.hero.y / 12) * 4 + Math.floor(b.hero.x / 16)
     P.pressA(b)
     assert.equal(b.flags['said.bert.book'], true)
-    const p = beside('petter', ['book.complete'])
+    P.pressA(b)
+    assert.equal(b.flags['said.bert.moves'], true)
+    const p = beside('petter', ['book.complete', 'moves.mastered'])
     P.pressA(p)
     assert.equal(p.flags['said.petter.book'], true)
+    P.pressA(p)
+    assert.equal(p.flags['said.petter.moves'], true)
   })
 })

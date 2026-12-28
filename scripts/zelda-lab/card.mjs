@@ -33,9 +33,11 @@ try {
     ? { width: 375, height: 667, dpr: 2, mobile: true }
     : { width: 1280, height: 800, dpr: 1, mobile: false })
 
-  // Capture localStorage before the card runs so we prove zero save mutation.
+  // Capture player-owned localStorage keys before the card runs so we prove zero save/wallet mutation
+  // (ignoring studio sprite cache keys like `studio.live.neon-shrine` on studio-reachable machines).
+  const readPlayerStorage = `JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith('zelda') || k === 'phareim.wallet' || k === 'phareim-sound-muted' || k === 'figur.hero.colors').sort())`
   await b.goto(url)
-  const beforeStorage = await b.eval('JSON.stringify(Object.entries(localStorage).sort())')
+  const beforeStorage = await b.eval(readPlayerStorage)
   await b.eval(`(() => { sessionStorage.setItem('zelda.card', ${JSON.stringify(cardFlag)}); })()`)
   await b.goto(url)
 
@@ -69,7 +71,7 @@ try {
     await b.shot(shotPath)
   }
 
-  const afterStorage = await b.eval('JSON.stringify(Object.entries(localStorage).sort())')
+  const afterStorage = await b.eval(readPlayerStorage)
   for (const line of report.lines || []) console.log(line)
   console.log(`STORAGE_UNCHANGED=${beforeStorage === afterStorage}  CONSOLE_ERRORS=${b.errors.length}`)
   if (b.errors.length > 0) {

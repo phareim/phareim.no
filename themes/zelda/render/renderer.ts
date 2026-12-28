@@ -1889,15 +1889,25 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   function present(fade: number, glows: (bg: G) => void, finish: Finish = finishOf('paper'), picture?: HTMLCanvasElement) {
     screen.setTransform(1, 0, 0, 1, 0, 0)
     screen.globalCompositeOperation = 'source-over'
-    screen.fillStyle = '#0b0616'
-    screen.fillRect(0, 0, W, H)
-    const ox = Math.floor((W - vw * scale) / 2)
-    const oy = Math.floor((H - vh * scale) / 2)
+    const pw = vw * scale
+    const ph = vh * scale
+    const ox = Math.floor((W - pw) / 2)
+    const oy = Math.floor((H - ph) / 2)
+    // P4 #1: paint only the four letterbox margins (0 px when full-bleed) instead of filling the whole screen before drawImage overwrites it.
+    if (ox > 0 || oy > 0 || ox + pw < W || oy + ph < H) {
+      screen.fillStyle = '#0b0616'
+      const top = Math.max(0, oy)
+      const bot = Math.min(H, oy + ph)
+      if (oy > 0) screen.fillRect(0, 0, W, oy)
+      if (oy + ph < H) screen.fillRect(0, oy + ph, W, H - (oy + ph))
+      if (ox > 0 && bot > top) screen.fillRect(0, top, ox, bot - top)
+      if (ox + pw < W && bot > top) screen.fillRect(ox + pw, top, W - (ox + pw), bot - top)
+    }
     screen.imageSmoothingEnabled = false
     const src = picture ?? scene
     const sw = picture ? picture.width : vw
     const sh = picture ? picture.height : vh
-    screen.drawImage(src, 0, 0, sw, sh, ox, oy, vw * scale, vh * scale)
+    screen.drawImage(src, 0, 0, sw, sh, ox, oy, pw, ph)
     const soft = Math.max(0, Math.min(1, finish.smooth ?? 0))
     if (soft > 0) {
       // Filtered on its way up, and smeared a little sideways, over the hard pixels.

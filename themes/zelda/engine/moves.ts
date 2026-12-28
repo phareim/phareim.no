@@ -17,14 +17,14 @@
  *   of the chain, a roll or a held charge, and fight on: the chain keeps its count through it, and A in the hop or
  *   just after it is the HOP CUT, the chain's next hit sprung back in at the foe (critical when a blow passed under).
  */
-import type { AirKind, ArtId, Enemy, GameState, Input, ItemId, MoveId, UseItem } from '../types'
+import type { AirKind, ArtId, Enemy, GameState, Input, Inventory, ItemId, MoveId, UseItem } from '../types'
 import {
   AIR, ART_FEED, ARC_REACH, ARTS, BUFFER_A, COMET_DMG, COMET_WINDOW, FLIP_CHOP, HERO_R, HOP, LANCE_DMG, MOVES, SLIP_COOL,
   SLIP_TIME, SWORD_REACH, TEMPEST, TEMPEST_FROM, TEMPEST_WINDOW, roomed,
 } from '../types'
 import { hitEnemy, type Ctx, type HitOpts } from './combat'
 import { enemyActive } from './enemies'
-import { FEET, cellIndex, lineClear, moveCircle, solidTile, tileAt } from './map'
+import { FEET, cellIndex, lineClear, moveCircle, setFlag, solidTile, tileAt } from './map'
 import { iceUnder } from './puzzles/index'
 import { angleDiff, toDir } from './util'
 import { TILE_INFO } from '../world/tiles'
@@ -44,6 +44,11 @@ export const artOfItem = (item: ItemId): ArtId | null => ARTS.find(a => a.item =
 export const moveDef = (id: MoveId) => MOVES.find(m => m.id === id)!
 export const moveCount = (s: GameState, id: MoveId) => s.inv.moves?.[id] ?? 0
 export const mastered = (s: GameState, id: MoveId) => moveCount(s, id) >= moveDef(id).need
+/** True once every combo in `MOVES` (all 9 forms) has reached its mastery count. */
+export function allMovesMastered(inv?: Pick<Inventory, 'moves'> | null): boolean {
+  const moves = inv?.moves
+  return !!moves && MOVES.every(m => (moves[m.id] ?? 0) >= m.need)
+}
 
 /** Learn an art (no presentation): it joins the B items, and is in hand. */
 export function learnArt(s: GameState, id: ArtId) {
@@ -59,7 +64,9 @@ export function credit(c: Ctx, id: MoveId) {
   if (!inv.moves) inv.moves = {}
   const n = Math.min(999, (inv.moves[id] ?? 0) + 1)
   inv.moves[id] = n
-  c.ev.push({ type: 'move', id, n, first: n === 1, mastered: n === moveDef(id).need })
+  const justMastered = n === moveDef(id).need
+  if (justMastered && !c.s.flags['moves.mastered'] && allMovesMastered(inv)) setFlag(c.s, 'moves.mastered')
+  c.ev.push({ type: 'move', id, n, first: n === 1, mastered: justMastered })
 }
 
 /** A foe in the fight near the hero (BACKFLIP and WALL SPRING count towards mastery only then). */
