@@ -1,7 +1,7 @@
 /**
  * Side B's people (`ghostsOn` in `engine/ghosts.ts`): who was here then, in phosphor (`sheet.ts` `ghostSprite`), standing
- * where they stood. A picture and a light each, no shadow, nothing solid. One loop for them all: a deck's cast, a mark's,
- * a fight's reel. The painter (`queueTape` in `renderer.ts`) queues what comes of it with everything else that stands.
+ * where they stood. A picture each, no shadow, nothing solid, and a light for the two nearest the hero. One loop for them
+ * all: a deck's cast, a mark's, a fight's reel. The painter (`queueTape` in `renderer.ts`) queues what comes of it with everything else that stands.
  */
 import type { GameState, Ghost } from '../types'
 import { TILE } from '../types'
@@ -15,6 +15,8 @@ const T = TILE
 
 /** The light of the past. */
 export const GHOST_LIGHT = '#7dffb8'
+/** So many of them bring one, the nearest to the hero: the stage has six lamps (`paper/stage.ts`), and he, a deck and the place itself want theirs. */
+const LIT = 2
 
 /** What the painter lends. */
 export interface GhostEnv {
@@ -48,10 +50,14 @@ function figure(env: GhostEnv, n: Ghost): (() => void) | null {
 
 /** Everybody on `list`, among what stands in the world (`items`), and their lights. */
 export function drawGhosts(env: GhostEnv, items: Item[], lights: Light[], list: readonly Ghost[]): void {
+  const { hero } = env.s
+  const seen: Ghost[] = []
   for (const n of list) {
     const draw = figure(env, n)
     if (!draw) continue
     items.push({ x: n.x, foot: 6 / T, y: n.y, draw })
-    lights.push({ x: n.x, y: n.y - 0.4, r: 1.6, color: GHOST_LIGHT, a: 0.45 })
+    seen.push(n)
   }
+  const far = (n: Ghost) => Math.hypot(n.x - hero.x, n.y - hero.y)
+  for (const n of seen.sort((a, b) => far(a) - far(b)).slice(0, LIT)) lights.push({ x: n.x, y: n.y - 0.4, r: 1.6, color: GHOST_LIGHT, a: 0.45 })
 }
