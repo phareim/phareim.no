@@ -103,18 +103,19 @@ downloads no dungeon.
   line. A reload inside one waits for it in the dark of a visit's start
   (`View.ready`). Where it has failed all the same, the walls are the engine's
   plain ones, and the zone is asked for again every 4 s until it mounts.
-- *The side view's painter is held for too.* `side.ts`, `sideArt.ts`, the hi-res
-  HUD (`hud16.ts`) and its font (`font16.ts`) draw only maps of kind `side`, so
-  they are a chunk of their own, `render/sideStageChunk.ts`. `render/sideStage.ts`
-  is the one way to it: `sideStage()` is the painter or null, `loadSideStage()`
-  fetches it, and no file on `/` imports those four but for their types.
+- *The side view's painter is held for too.* `side.ts`, `sideArt.ts`,
+  `sideActors.ts`, the hi-res HUD (`hud16.ts`) and its font (`font16.ts`) draw
+  only maps of kind `side`, so they are a chunk of their own,
+  `render/sideStageChunk.ts`. `render/sideStage.ts` is the one way to it:
+  `sideStage()` is the painter or null, `loadSideStage()` fetches it, and no file
+  on `/` imports those five but for their types. (The Monster Book, open over
+  such a map, has its cut-out foes through `setSideFolkPic` in `render/pics.ts`.)
   `sideAhead` (a warp to a side map near the hero) fetches it in an idle moment,
   as `doorAhead` does for the maps; a door into a side map is held until it is
   there (it is part of `Renderer.scenery` and `built`), with the same limit and
   the same line; a reload inside one waits for both chunks. A side map that is
-  up without it all the same is drawn from above by the classic view, never
-  dark, and the painter is asked for again every 4 s. (`sideActors.ts` is still
-  on `/`, by the Monster Book: `bookPage.ts` imports `sideFolkPic`.)
+  up without it all the same is drawn from above by the classic view, in the
+  classic HUD, never dark, and the painter is asked for again every 4 s.
 - *The light waits for the picture.* Past the swap the warp stays at full dark
   until the new map has been drawn once and what is round the hero stands
   (`View.built`, `ZoneBuildContext.addBusy`; at most `BUILD_S`, 2.5 s): a map's

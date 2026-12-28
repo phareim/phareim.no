@@ -426,6 +426,8 @@ const hasItem = ref(false)
 const hasSword = ref(false)
 /** The hero is on a side map (`MapDef.kind` 'side'): B jumps, the items rest, one view. */
 const sideRoom = ref(false)
+/** The painter of such a map is here (`render/sideStage.ts`): the 16-bit dress and the jump's picture come from it. */
+const sidePainter = ref(false)
 /** A dialog is open (the floating buttons hide so they don't sit on the text). */
 const talking = ref(false)
 /** A room's name banner hangs: on an upright phone it has the page's hint's place. */
@@ -587,9 +589,9 @@ const askedHour = ((): number | null => {
 let dressWanted = dress16.value
 let dressK = 0
 
-/** After the view, map or its values changed: side maps wear the 16-bit HUD dress too (`HIRES_WINDOW_SKIN`). */
+/** After the view, map or its values changed: side maps wear the 16-bit HUD dress too (`HIRES_WINDOW_SKIN`), as the canvas does: once their painter is here. */
 function syncDress() {
-  dressWanted = wears16(viewShown) || !!state?.map.side
+  dressWanted = wears16(viewShown) || (!!state?.map.side && !!sideStage())
 }
 
 /**
@@ -640,7 +642,7 @@ function iconUrl(name: string) {
   if (!url) { url = (fine ? fine.icon!(name) : sprite(name)).toDataURL(); iconCache.set(key, url) }
   return url
 }
-const itemIcon = computed(() => (sideRoom.value ? (import.meta.client ? sideStage()?.jumpIcon().toDataURL() ?? '' : '') : padItem.value ? iconUrl(padItem.value) : ''))
+const itemIcon = computed(() => (sideRoom.value ? (sidePainter.value ? sideStage()!.jumpIcon().toDataURL() : '') : padItem.value ? iconUrl(padItem.value) : ''))
 /** What the A pad shows (`aPad.ts`): the answer of `aWould`, once it has held a moment. */
 const aShows = ref<AWould>('blade')
 const aPad = createAPad()
@@ -1061,9 +1063,7 @@ let bookArtWarmed = false
 function warmBookArt() {
   if (bookArtWarmed) return
   bookArtWarmed = true
-  const bump = () => { if (paused.value && menuPage.value === 'book') pausedDrawn = false }
-  void loadDungeons().then(bump).catch(() => {})
-  void import('./render/sideActors').then(sa => { sa.ensureSideActors(); bump() }).catch(() => {})
+  void loadDungeons().then(() => { if (paused.value && menuPage.value === 'book') pausedDrawn = false }).catch(() => {})
 }
 /** The MAP page draws a far land that has been walked into from the land itself: fetched when the page is opened. */
 function warmMap() {
@@ -1847,6 +1847,7 @@ function syncDeck() {
   const item = hasUseItem(state)
   if (item !== hasItem.value) hasItem.value = item
   if (!!state.map.side !== sideRoom.value) { sideRoom.value = !!state.map.side; releaseB(); cancelSwap(); syncDress() }
+  if (!!sideStage() !== sidePainter.value) { sidePainter.value = !!sideStage(); syncDress() }
   if (state.inv.sword !== hasSword.value) {
     hasSword.value = state.inv.sword
     if (hasSword.value && !rollIcon.value) rollIcon.value = rollIconUrl()

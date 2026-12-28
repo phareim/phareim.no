@@ -404,8 +404,8 @@ describe('the lands', () => {
         assert.ok(onLater.has(m), `${m} is not in the dungeons' chunk`)
       }
     }
-    // The side view's painter neither (`render/sideStage.ts`). Not listed: `sideActors.ts`, which the Monster Book draws with too.
-    for (const m of ['render/side.ts', 'render/sideArt.ts', 'render/hud16.ts', '../base/pixel/font16.ts']) {
+    // The side view's painter neither (`render/sideStage.ts`).
+    for (const m of ['render/side.ts', 'render/sideArt.ts', 'render/sideActors.ts', 'render/hud16.ts', '../base/pixel/font16.ts']) {
       assert.ok(!site.held(site.home).has(m), `${m} is on /: ${site.importers(m).join(', ')} imports it statically; ask sideStage() for it`)
       assert.ok(site.held(site.later).has(m), `${m} is not in the side view's chunk`)
     }
