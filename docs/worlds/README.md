@@ -65,7 +65,7 @@ The Paperwood's own rules, for any map (`types.ts` has each field; `world/valida
   loads (`dungeonChunk.ts`); its numbers are in `engine/spawn.ts`, its page in `bestiary.ts`. A boss may stop for a few
   lines (`beat`, `engine/beats.ts`) and let the room's past go round on a clock (`startReel`; where its
   people are now: `reelAt`); the map's ending stops it (`stopReel`). A `FoePic` may
-  paint the floor under everything (`floor`) and bring others who stand in the room by their own depth (`more`). A
+  paint the floor under everything (`floor`), bring others who stand in the room by their own depth (`more`) and fall its own way (`fall`). A
   large one is cut from polygons, a sheet a pose (`render/foes/cutout.ts`), not typed as rows.
 - A room's `stair` names an entry: whoever comes in by walking up and falls there wakes at it. For a boss's door.
 - A room's `hush` is a flag: near silence until it is set. `TrackDef.parts` and `music.ts` say which of a track's four

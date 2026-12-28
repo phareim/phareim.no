@@ -163,7 +163,10 @@ classic 2D fallback drawer for the load window and non-WebGL tests, and side-vie
 `heroLook.ts` (the hero's frames per shape and the look from the NEW LOOK
 stall), `tones.ts` (the
 world's named colours as hex), `hud.ts`, `labTiles.ts` (the labs' look and
-the new tiles), `wild.ts` (props, Luna, the hook's chain, moods). The 5×7
+the new tiles), `wild.ts` (props, Luna, the hook's chain, moods), `blow.ts`
+(the blade, its smear, rings and stars, the flash), `door.ts` (what closes over
+the picture at a door and a death), `ghost.ts` (the people of then), `hudPaper.ts`
+(which dress the HUD wears; the place for a boss's strip). The 5×7
 font and the shared palette are `themes/base/pixel/font.ts` and
 `palette.ts`. `views.ts` — the list of views. `keys.ts` — the button names
 in dialog lines. `audio.ts` —
@@ -188,7 +191,7 @@ it until the king is down, and are scratched out then).
 - *Ground* (`pw/ground.ts`, `pw/room.ts`): a zone gives the atlas a `MapGround` (`atlas.setGround`): how to paint tiles, and the material that shows them. The blocks round the hero are painted at once, the rest one a frame. Bit 7 (`BARE`) is an unprinted pixel. A ground may be two pictures, one a side (`Ground.both`).
 - *Cards* (`pw/cards.ts`): `Art` draws in inks; `Cards.stand`, `lay` and `quad` put the picture on the stage in plies with a cream edge, one mesh a chunk. `side: 'A' | 'B'` makes a card part of one side only; it comes and goes dot by dot. `chunk` gives it a mesh of its own, to be shown or turned by itself. A card in front of the hero opens in dots round him.
 - *Cost*: 35 to 47 draw calls and up to 24 000 triangles a frame in the Paperwood (Whisper Woods: 113 and 14 000), shadows and all.
-- *People of then*: `ghostSprite` (`render/sheet.ts`) turns any sprite into four strengths of phosphor by its brightness, with every other row dimmer.
+- *People of then* (`render/ghost.ts`, `drawGhosts`): `ghostSprite` (`render/sheet.ts`) turns any sprite into four strengths of phosphor by its brightness, with every other row dimmer. The two nearest the hero bring a light, no more (`LIT`): the stage has six lamps in all.
 
 **Storms in the Paperwood** (`engine/storm.ts`, `zones/pw/stormFigure.ts`, `zones/paperwood.ts`). Outdoors in the Paperwood, a storm begins once three decks have been heard (about two minutes; later one visit in four; never saved). Each 0.24 s flash drives `PAPER_UNIFORMS.uBare` (`paperShader.ts`, `forestMaterial.ts`, `zones/pw/material.ts`, preserving `pwOrigBare` for ground overlays, with a cool key-light lift in `stage.ts`), stripping print off the wood into bare unprinted card — ivory on Side A, blueprint indigo on Side B — paired with distance-graded rolling thunder (`audio.ts` registered via `setThunderSink`). A hard `>= 1.6 s` floor keeps flashes from clustering; under `reducedMotion`, three gentle 1.5 s Bayer-halftone fades replace flashes. Until the wood is quiet, an unprinted bare-card silhouette stands still among the trees during flashes (pre-warmed in the dark, never moving while lit) and advances across eleven stops toward THE HEADS (`storm.seen`/`found`/`home`). Verified by `tests/zelda-storm.test.mjs`.
 
@@ -319,8 +322,9 @@ it until the king is down, and are scratched out then).
   that stands in the world as items that draw themselves the classic way and
   say where they stand (`Item` in `wild.ts`: x, the sort row, `foot`, `ay`,
   `wall` for what hangs on a wall, `tile` for what belongs to its tile's
-  picture, like goods on a counter); `ambient()`, `projectiles()`, `fx`, `flashFade()`, `present()`
-  (upscale, bloom, scanlines, vignette) and `hudLayer()` are the rest. The
+  picture, like goods on a counter); `ambient()`, `projectiles()`, `fx`, `flashFade()` (`blow.ts` and `door.ts`: the flash, then a death or a door;
+  it returns how much is covered), `present()`
+  (upscale, bloom, scanlines, vignette) and `hudLayer()` (in the dress `skinFor` in `hudPaper.ts` names) are the rest. The
   fallback is one way of putting them together, the paper `View` the other: it gets
   the parts as a `Kit` and draws `draw(state, ui, dt, k)`.
 - **How the paper view comes in** (`render/turn.ts`, pure; `TURN_S` and `HANDOFF` in `renderer.ts`). Until its code
@@ -474,7 +478,8 @@ it until the king is down, and are scratched out then).
     a room wider than the screen (a phone), and on a wide screen it lifts its eyes, while he speaks, by
     `FoePic.lift` to one who stands taller than the view from the door. One over 40 px `tall` is never
     talked over: the dialog box lies low. `FoePic.hero` says that the hero is part of
-    the foe's own picture just now (the last cut), and his sprite is left out. A blow may ask the
+    the foe's own picture just now (the last cut), and his sprite is left out. `FoePic.fall` is what is seen of
+    one that falls its own way, in place of the pop, the poof and the sparks, and what it leaves lying. A blow may ask the
     very shape that is painted (`inStencil`); the painter asks it pixel by pixel.
   - *Hitstop* (the shell's freeze, none under reduced motion): chain hit 35
     ms, finisher 85, spin 55, any other hit 40, a boss hit 60, a kill 90,
@@ -494,7 +499,7 @@ it until the king is down, and are scratched out then).
   - *Moving.* Up to speed in about 0.07 s from a stand (`HERO_ACCEL`);
     turning keeps the pace and stopping is at once, so nothing slides past
     a ledge. The walk steps at 8.5 a second.
-  - *What it looks like* (`render/renderer.ts`). The blade's smear is a crescent of
+  - *What it looks like* (`render/blow.ts` and `renderer.ts`). The blade's smear is a crescent of
     hard pixels over the arc just swept, on the circle the blade's sprite
     goes round the hand (white at the head, then cyan, gold for the Arc
     Blade, then a dithered tail); the finisher's is wider and stays 60 ms
@@ -603,7 +608,7 @@ it until the king is down, and are scratched out then).
     those are too few for one column (a small phone on its side) the hop stands beside the
     combos (lab:
     `moves-hut`, `moves-new`).
-  - *What it looks like* (`render/renderer.ts`, all views alike). In the air the
+  - *What it looks like* (`render/renderer.ts` and `blow.ts`, all views alike). In the air the
     roll's ball turns a quarter at a time (lossless turns, `putRot`) the way the hero
     flies, tucked going up and crouched coming down; the FLIP CUT raises the blade
     overhead before the chop, whose pose and whole-arc smear hold a moment after it
