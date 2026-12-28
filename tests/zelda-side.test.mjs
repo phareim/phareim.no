@@ -260,8 +260,9 @@ describe('the side view', () => {
     // (The numbers first: they say what moved where the digest only says that something did. Re-recorded 2026-12-27
     // after Wave 2 upgraded Shrine Hub (1,2)'s Side-B pocket into a □/◇ airlock, and 2026-12-28 after the crate room's
     // three pillars moved: with them put back in the snapshots the digest is the old one. The tally is unchanged.)
-    assert.deepEqual({ rooms: run.rooms, ...run.tally }, { rooms: 6, kills: 7, hurts: 15, hits: 22, scrolls: 6 })
-    assert.equal(run.digest, '47995027f983dc5a013dc1e02367bcafe257d33f8fbea37e565e0a971e607e60')
+    // (And again: the DARK room asks instead of locking its key behind four bodies: 21 hits where there were 22.)
+    assert.deepEqual({ rooms: run.rooms, ...run.tally }, { rooms: 6, kills: 7, hurts: 15, hits: 21, scrolls: 6 })
+    assert.equal(run.digest, 'd9a319f5ddeee33c9c51094a3a9aa0cf3b2b7268a1775717e4df120c67016090')
   })
 })
 

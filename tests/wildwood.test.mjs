@@ -144,6 +144,24 @@ describe('the labs', () => {
     assert.deepEqual([Math.floor(s.hero.x), Math.floor(s.hero.y)], [12, 13], 'back in the chute room')
     P.walkTo(s, 20, 18) // and out through the open door to the hall
   })
+
+  it("the crystal's lock wants a hand that strikes after the hero is in, and lets him out by its own gate", () => {
+    const s = at('deep1', 'start', { bombBag: true, bombs: 3 })
+    Z.enterMap(Z.WORLD, s, 'deep1', 'start', [], { x: 42.5, y: 30.5 })
+    P.killCell(s)
+    assert.equal(s.map.crystalAll, 'pink')
+    assert.equal(P.path(s, 39, 25), null, 'the inner block stands')
+    P.swing(s, 'up')
+    assert.equal(P.path(s, 39, 28), null, 'a blow from outside shuts the outer one')
+    P.swing(s, 'up')
+    P.face(s, 'up'); s.inv.selected = 'bombs'
+    P.step(s, P.inp({ bPress: true }))
+    P.walkTo(s, 39, 28)
+    P.until(s, () => s.map.crystalAll === 'cyan')
+    P.walkTo(s, 39, 25); P.face(s, 'left'); P.pressA(s)
+    assert.ok(s.flags['chest:deep.bits'])
+    P.walkTo(s, 43, 29)
+  })
 })
 
 /** From anywhere on the coast, with the blade and bombs: through the Wildwood and both labs until the Gate is shut, and home on foot. */
@@ -383,7 +401,7 @@ function wildRun(s) {
   P.face(s, 'up'); P.pressA(s)
   got('arc')
   // The crystal relay: cyan, for the pink blocks downstairs.
-  P.walkTo(s, 42, 28)
+  P.walkTo(s, 42, 30)
   P.swing(s, 'up')
   assert.equal(s.map.crystalAll, 'cyan')
   // The vines over the stairs: only the Arc Blade cuts them.
@@ -403,6 +421,14 @@ function wildRun(s) {
   P.face(s, 'up'); P.pressA(s)
   assert.ok(s.flags['bigkey:deep'])
   // The static hall: the pink blocks are down (cyan), the locked door, the big-key door.
+  // The pit before the door: a post behind the vines, a window cut for the chain.
+  P.walkTo(s, 19, 30)
+  P.killCell(s)
+  P.swing(s, 'up')
+  s.map.drops = [] // (what a cut vine drops would come back on the hook)
+  P.walkTo(s, 19, 30)
+  P.useB(s, 'hook', 'up')
+  assert.deepEqual([s.hero.x, s.hero.y], [19.5, 26.5])
   P.walkTo(s, 23, 26)
   P.until(s, () => tile(s, 23, 24) === '.', P.inp({ move: { x: 0, y: -1 } }))
   assert.equal(Z.keyCount(s), 0, 'the static hall door took the last key')

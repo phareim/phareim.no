@@ -57,10 +57,13 @@ two forests make a ring. A warden stands in it until the hero has THE B-SIDE
 6. **The Deep Lab** (bunker, gated by `mistral`): **Room Eleven** (Luna's cell; the wall of Christmas
    lights blinks D-U-S-K; key 1) → the hall's letter floor: walk D, U, S, K → the vault: the **Arc Blade**
    → coolant room (hook over, hook down) → **DEEPSEEK** (key 2) → key 1 opens the chute: slide the block
-   north, east, then north into the hole (the psi room's answer, east first, goes past it); it lands on a plate one floor down → crystal relay to cyan → cut the
+   north, east, then north into the hole (the psi room's answer, east first, goes past it); it lands on a plate one floor down → crystal relay to cyan (one
+   free blow; the lock beside it, fifty bits, is two crystal blocks that are never down together, and wants a hand that strikes
+   after the hero is in: a bomb by the crystal, or the disc and quick feet) → cut the
    vines over the stairs → deep2: the block has opened the cage round the **big key** (a hero who
-   jumps down the chute after the block climbs the cage room's ladder back to the chute) → the static hall's
-   pink blocks are down (cyan), key 2, big key → **GEMINI** → heart container, Luna shuts the Gate
+   jumps down the chute after the block climbs the cage room's ladder back to the chute) → the static hall: a pit
+   before the door and static vines before the posts, so blade, then hook; the pink blocks are down (cyan), key 2 (the door
+   once open, a length of tape lies over the pit for good: `stamps`), big key → **GEMINI** → heart container, Luna shuts the Gate
    (`gateShut`) → the lift goes straight up to the Deep Woods.
 7. Back east: the Shrine as before. If the king is already down, the Prism now appears on its pedestal.
 
