@@ -212,6 +212,8 @@ export const START_HP = 6 // half-hearts
 export const MAX_HP = 30
 export const SAVE_KEY = 'zeldaSave'
 export const BEST_KEY = 'zeldaBest'
+/** That the sun has been seen to set in this browser (`GameState.again`). A best time does not say so: there were some before there were pictures. */
+export const SUNSET_KEY = 'zeldaSunset'
 /** When this browser last cleared its save (new game, win), in ms — see progress.ts reconcile. */
 export const CLEARED_KEY = 'zeldaClearedAt'
 export const SAVE_VERSION = 2
@@ -1361,7 +1363,7 @@ export interface GameState {
    * words were over. The words are `dialog`. In mode 'won' it stands at its last picture.
    */
   finale?: null | { set: string; steps: FinaleStep[]; at: number; t: number; said?: number }
-  /** This player has seen the sun set before (the shell says): nothing in an ending holds them. Never saved. */
+  /** This player has seen the sun set before (the shell says): nothing in that ending holds them. Never saved. */
   again?: boolean
   /**
    * The wounds a hurt boss keeps while the hero steps out of its map and back (`enterMap`): hit points by enemy id. A death clears it (`respawn`); never saved.

@@ -71,7 +71,8 @@ function ensureFinalePainter(map: string): void {
   if (finalePainter(map) || finaleLoading || import.meta.server) return
   finaleLoading = true
   const chunk: Promise<{ paintFinale: FinalePainter }> = map === 'shrine' ? import('./finaleSun') : import('./finale')
-  chunk.then((m) => { setFinalePainter(map, m.paintFinale); finaleLoading = false }, () => { finaleLoading = false })
+  // (Without a net it is asked for again in a while, not each frame.)
+  chunk.then((m) => { setFinalePainter(map, m.paintFinale); finaleLoading = false }, () => { setTimeout(() => { finaleLoading = false }, 4000) })
 }
 
 /** NPC looks that live on the town's beach and move on its slow beat. */

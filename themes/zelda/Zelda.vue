@@ -320,7 +320,7 @@ import { startLiveSprites } from './render/live'
 import { finalePainter } from './render/pics'
 import { KEYBOARD_KEYS, TOUCH_KEYS, subst } from './keys'
 import type { SfxName, ZeldaAudio } from './audio'
-import { readLocalSave, writeLocalSave, clearLocalSave, readLocalBest, writeLocalBest } from './localSave'
+import { readLocalSave, writeLocalSave, clearLocalSave, readLocalBest, writeLocalBest, readSunsetSeen, writeSunsetSeen } from './localSave'
 import { syncWithProfile } from './profileSync'
 import { usePortalAccountLink } from '../../composables/useAccount'
 import { createInput, type GameInput } from './input'
@@ -1802,7 +1802,7 @@ function begin(save: SaveData | null, at: Spot | null, banner = false) {
   // Keep Side A/B across warps only once unlocked; a fresh or locked run always starts on Side A ('flat').
   const side = state.view
   state = createGame(WORLD, { save, at, seed: Date.now() >>> 0, session: signedIn })
-  state.again = readLocalBest() !== null
+  state.again = readSunsetSeen()
   const sideB = hasSideB(state) // not `unlocked`: that name is the sound's (awake or not), and the last lines here ask for it
   sideBUnlocked.value = sideB
   pendingCassetteReveal = false
@@ -2268,6 +2268,8 @@ function finishWon() {
   const prev = readLocalBest()
   const best = prev === null || state.elapsed < prev ? state.elapsed : prev
   if (best !== prev) writeLocalBest(best)
+  // (Its words alone, without a painter, are not it.)
+  if (state.finale && finalePainter(state.map.id)) writeSunsetSeen()
   wonAt = performance.now()
   setPhase('won')
   emit('result', { elapsed: state.elapsed, best })

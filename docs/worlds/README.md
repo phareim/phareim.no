@@ -63,7 +63,9 @@ The Paperwood's own rules, for any map (`types.ts` has each field; `world/valida
   (`engine/finale.ts`; the pictures: `render/finale.ts` and `finaleSun.ts`, on a grid of their own, `screenGrid`: they do not grow with a phone's letters).
   There are two: the wood's (`world/understory.ts`) and the coast's (`world/shrine.ts`), whose `set` is `won`: its last picture stays
   up under the panel. A step may stand before its line comes (`wait`), stand on after the last one (`rest`), have no line at all
-  (`hold`), and not be hurried before `least`. Who has won before in this browser (`GameState.again`) passes them with A, and a whole picture with B.
+  (`hold`), and not be hurried before `least`. Who has seen the coast's to its end in this browser (`GameState.again`,
+  kept as `zeldaSunset`; a best time does not count) passes its pictures with A, and a whole one with B. The hero in both
+  wears what the player goes about in (`clothes` in `render/finaleHero.ts` reads it off the sprite).
 - **A foe of the far maps** is a `FoeBrain` in `engine/foes/` and a `FoePic` in `render/foes/`, both added as the chunk
   loads (`dungeonChunk.ts`); its numbers are in `engine/spawn.ts`, its page in `bestiary.ts`. A boss may stop for a few
   lines (`beat`, `engine/beats.ts`) and let the room's past go round on a clock (`startReel`; where its

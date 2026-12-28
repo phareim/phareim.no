@@ -135,6 +135,10 @@ export function prismRun(s, { Z, OX, inp, step, settle, walkTo, face, pressA, ki
   // The sun goes down: nobody hurries it the first time, and the last picture stands on under the panel.
   assert.equal(s.mode, 'finale')
   assert.ok(!s.map.pickups.some(p => p.item === 'prism'))
+  // (Somebody who has seen it before: B passes a whole picture.)
+  const seen = Object.assign(structuredClone(s), { again: true })
+  for (let k = 0; k < 600 && seen.mode === 'finale'; k++) step(seen, inp({ bPress: k % 15 === 0 }))
+  assert.equal(seen.mode, 'won')
   on(() => s.finale.at > 0 || s.finale.t > 5)
   assert.equal(s.finale.at, 0, 'A does not pass the first picture before the sun is down')
   kept()
