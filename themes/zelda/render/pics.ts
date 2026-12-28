@@ -136,7 +136,7 @@ export interface FinaleFrame {
   time: number
   reduced: boolean
   s: GameState
-  /** The size of the canvas, in the HUD's logical px (a phone's is narrow and tall). */
+  /** The size of the canvas, in px of the picture's own (`screenGrid`; a phone's is narrow and tall). */
   w: number
   h: number
 }

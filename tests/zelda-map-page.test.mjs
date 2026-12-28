@@ -16,7 +16,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { WORLD } from './world/index'; export { createGame, setViewRule } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal, seenTile } from './engine/explore'; export * from './render/mapPage'; export { chartInks, chartLayer, chartTally, fogInks, dimInk, HERO_BODY, HERO_CORE } from './render/worldMap'; export { CORNER_SKIN } from './render/corner'; export { hudScale, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
+      contents: `export { WORLD } from './world/index'; export { createGame, setViewRule } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal, seenTile } from './engine/explore'; export * from './render/mapPage'; export { chartInks, chartLayer, chartTally, fogInks, dimInk, HERO_BODY, HERO_CORE } from './render/worldMap'; export { CORNER_SKIN } from './render/corner'; export { hudGrid, hudScale, hudFont, NEON_SKIN } from './render/hud'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'`,
       resolveDir: root, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/paper/view'],
@@ -56,15 +56,14 @@ const PHONE = { w: 390, h: 844, dpr: 3, deck: { 1: 716, 2: 734 } }
 const WIDE = { w: 844, h: 390, dpr: 3, deck: { 1: 322, 2: 332 } }
 const DESK = { w: 1280, h: 800, dpr: 2, keys: true }
 const SCREENS = [PHONE, WIDE, DESK]
-const skinOf = density => (density === 2 ? Z.HIRES_WINDOW_SKIN : Z.NEON_SKIN)
+/** The paper world's dress; the page is painted at half-pixel detail (density 2) wherever the scale is even (`hudPaint`). */
+const skinOf = density => ({ ...Z.NEON_SKIN, density })
 
 /** The HUD's grid on a screen for a dress, as the renderer reckons it (`resize`, `hudSpace`). */
 function grid(scr, density) {
   const W = Math.round(scr.w * scr.dpr)
   const H = Math.round(scr.h * scr.dpr)
-  let scale = Math.max(1, Math.floor(Math.min(W / (13 * 16), H / (11 * 16))))
-  while (W / scale > 30 * 16) scale++
-  const hs = Z.hudScale(scale, W, H, density)
+  const hs = Z.hudScale(Z.hudGrid(W, H, scr.dpr), W, H, density)
   const vw = Math.ceil(W / hs)
   const vh = Math.ceil(H / hs)
   const oy = Math.floor((H - vh * hs) / 2)
@@ -197,7 +196,7 @@ describe('the land on the page', () => {
 
 const worldOf = s => Z.worldPicture(Z.WORLD, s, { k: 1, density: 2, here: Z.mapPageContent(Z.WORLD, s).world })
 const inside = (pic, l) => { const out = []; for (let y = l.y; y < l.y + l.h; y++) for (let x = l.x; x < l.x + l.w; x++) out.push(pic.px[y * pic.w + x]); return out }
-const named = pic => Z.worldNames(Z.WORLD, pic, skinOf(2).font, 2).map(n => n.id).sort()
+const named = pic => Z.worldNames(Z.WORLD, pic, Z.hudFont(skinOf(2)), 2).map(n => n.id).sort()
 
 describe('the world on the page', () => {
   it('draws every land where it lies: the unwalked in fog with a ?, the hero\'s framed in gold with their pip, live, and dim at night', () => {
@@ -316,8 +315,8 @@ function paint(s, scr, density, iso) {
     } : k === 'fillStyle' ? fill : () => {},
     set: (_, k, v) => { if (k === 'fillStyle') fill = v; return true },
   })
-  const width = skinOf(density).font?.width ?? Z.textWidth
-  const font = { width, wrap: t => [t], draw: (_, text, x, y, color) => words.push({ text, x, y, w: width(text), h: 7, color }) }
+  const { width, wrap } = Z.hudFont(skinOf(density))
+  const font = { width, wrap, draw: (_, text, x, y, color) => words.push({ text, x, y, w: width(text), h: 7, color }) }
   const skin = { ...skinOf(density), font }
   const opts = { keys: g.keys, e: iso ? 1 : 0, css: g.css, deck: g.deck }
   Z.drawMapPage(ctx, Z.WORLD, s, g.vw, g.vh, opts, skin)
@@ -382,7 +381,7 @@ describe('the MAP page, painted', () => {
     const s = farGone(game('wildwood', 'camp'))
     const said = (game, scr = PHONE) => paint(game, scr, 2, false).words.map(w => w.text)
     const phone = said(s)
-    for (const t of ['THE WILDWOOD', s.area, 'RIDDLE GROVE', 'YOU', 'DOORS', 'PASSES', 'THE WORLD', 'PAPERWOOD']) assert.ok(phone.includes(t), `${t} in ${phone}`)
+    for (const t of ['THE WILDWOOD', s.area, 'RIDDLE GROVE', 'YOU', 'DOORS', 'PASSES', 'THE WORLD', 'PAPER', 'QUEST: ']) assert.ok(phone.includes(t), `${t} in ${phone}`)
     assert.ok(!phone.includes('ESC RESUME'))
     const desk = said(s, DESK)
     assert.ok(desk.includes('ESC RESUME'), 'on keys, how to go on')

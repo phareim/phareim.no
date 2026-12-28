@@ -264,6 +264,8 @@ export { line }
 
 export const PROPS_A: Record<string, Rows> = {
   prop_tent: propTent,
+  // The other tent at the camp: teal cloth.
+  prop_tent_cyan: propTent.map(row => row.replace(/[BbVv]/g, ch => ({ B: 'T', b: 'C', V: 'T', v: 't' })[ch]!)),
   prop_campfire_0: campfire(0), prop_campfire_1: campfire(1), prop_campfire_2: campfire(2),
   prop_bike: propBike,
   prop_mast: mast(false), prop_mast_on: mast(true),

@@ -28,13 +28,16 @@ import { makeCanvas } from '../sheet'
 import { isTerrainChar, setTerrainPaint } from '../terrain'
 import { TONES } from '../tones'
 import {
+  carpet,
   createTileLayer,
   drawLiveTiles,
   hash2,
   isBuilding,
   LATE,
-  onSand,
+  openGround,
+  overgrow,
   paintField,
+  torn,
   updateTileLayer,
   type Light,
   type TileLayer,
@@ -42,7 +45,7 @@ import {
 import { paintDrop } from '../drop'
 import * as props from '../props'
 import { CAVE } from '../looks/cave'
-import { houseY } from '../../world/stairs'
+import { houseY, onStairs, onTerrace } from '../../world/stairs'
 
 const T = TILE
 
@@ -62,22 +65,12 @@ function groundKindOf(kind: MapKind, t: TileChar, at: (dx: number, dy: number) =
     case '~': case '=': case '#': case '%': case '^': case 'f': case 'O':
       return null
     case ',': case 'i':
-      if (t === 'i' && (kind !== 'interior' || (at(-1, 0) !== ',' && at(1, 0) !== ',' && at(-1, 0) !== 'i'))) return ground
+      if (t === 'i' && (kind !== 'interior' || !carpet(t, at))) return ground
       return kind === 'overworld' ? 'path' : kind === 'interior' ? null : 'floor'
     case '-':
       return 'sand'
-    case '¤':
-      return kind === 'overworld' ? 'path' : ground
-    default: {
-      if (kind === 'overworld' && (t === 'D' || t === '>')) return 'path'
-      if (kind === 'overworld' && t !== '.' && t !== ':' && t !== ';') {
-        if (onSand(at)) return 'sand'
-        let n = 0
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (at(dx, dy) === ',') n++
-        if (n >= 2) return 'path'
-      }
-      return ground
-    }
+    default:
+      return kind === 'overworld' ? openGround(t, at) ?? ground : ground
   }
 }
 
@@ -93,6 +86,14 @@ export const TIER_Y: Record<PaperTier, number> = {
   plaza: 0.07,
   building: 0.05,
   wall: 0.0,
+}
+
+/**
+ * How high a tile's sheet lies. Out of doors a path is printed on the same sheet as the grass (its edge is in the print:
+ * `overgrow`, `../tiles.ts`): a step of its own, a third of a pixel, was a cream hairline along every road.
+ */
+function tierHeight(kind: MapKind, tier: PaperTier, t: TileChar, level: boolean | undefined): number {
+  return TIER_Y[(kind === 'overworld' || level) && tier === 'plaza' && t !== '=' ? 'grass' : tier]
 }
 
 /** Vertical height per terrain elevation step on maps with `MapDef.terrain`. */
@@ -793,7 +794,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
           if (gk === 'sand') tier = 'sand'
           else if (gk === 'grass') tier = 'grass'
           else if (gk === 'path') tier = 'plaza'
-          else if (kind === 'interior' && (t === ',' || (t === 'i' && (at(-1, 0) === ',' || at(1, 0) === ',' || at(-1, 0) === 'i')))) {
+          else if (kind === 'interior' && carpet(t, at)) {
             tier = 'plaza'
           } else {
             tier = 'floor'
@@ -801,7 +802,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         }
 
         tiers[idx] = tier
-        elevations[idx] = TIER_Y[handmade?.level && tier === 'plaza' && t !== '=' ? 'grass' : tier] + rise
+        elevations[idx] = tierHeight(kind, tier, t, handmade?.level) + rise
 
         if ((buildingMask[idx] || wallMask[idx]) && (t === 'M' || t === 'X')) {
           liveArchMask[idx] = 1
@@ -869,13 +870,34 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       'objects',
     )
     setTerrainPaint(null)
-    if (kind === 'overworld') paintShores(map)
+    if (kind === 'overworld') { paintShores(map); markPaths(map) }
     showGround()
+  }
+
+  /** Half lets through what is under it (`runs`: x, y and width, one after another). The paper's shader reads that off the ground's print and draws those pixels in phosphor on Side B (`FRAG_FINISH_PATCH`, `paperShader.ts`); on Side A they are the ink they were. */
+  function phosphorLine(runs: number[]): void {
+    groundStaticCtx.globalCompositeOperation = 'destination-out'
+    groundStaticCtx.fillStyle = 'rgba(0,0,0,0.5)'
+    for (let i = 0; i < runs.length; i += 3) groundStaticCtx.fillRect(runs[i]!, runs[i + 1]!, runs[i + 2]!, 1)
+    groundStaticCtx.globalCompositeOperation = 'source-over'
+  }
+
+  /** The line along a path's edge (`overgrow`, `../tiles.ts`) is lit on Side B, so that the roads do not go out with the day. */
+  function markPaths(map: MapState, rx0 = 0, ry0 = 0, rx1 = cols - 1, ry1 = rows - 1): void {
+    if (map.terrain) return
+    const line: number[] = []
+    for (let ty = ry0; ty <= ry1; ty++) for (let tx = rx0; tx <= rx1; tx++) {
+      const t = map.tiles[ty * cols + tx]!
+      if (tiers[ty * cols + tx] !== 'plaza' || t === '=' || onTerrace(tx, ty) || onStairs(tx, ty)) continue
+      overgrow(tx, ty, atFor(tx, ty), (x, y, w, rim) => { if (rim) line.push(tx * T + x, ty * T + y, w) })
+    }
+    phosphorLine(line)
   }
 
   /** Where land meets water it has been torn: a ragged cut edge on the land's own pixels, and the ink line inside it. (A beach has its foam.) */
   function paintShores(map: MapState, rx0 = 0, ry0 = 0, rx1 = cols - 1, ry1 = rows - 1): void {
     const wet = (x: number, y: number) => x >= 0 && y >= 0 && x < cols && y < rows && map.tiles[y * cols + x] === '~'
+    const line: number[] = []
     for (let ty = ry0; ty <= ry1; ty++) for (let tx = rx0; tx <= rx1; tx++) {
       const tier = tiers[ty * cols + tx]
       if ((tier !== 'grass' && tier !== 'plaza') || map.tiles[ty * cols + tx] === '=') continue
@@ -885,13 +907,14 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         const X = tx * T + x
         const Y = ty * T + y
         // (How far this pixel is from the water, each side with its own bites.)
-        const bite = (along: number, k: number) => Math.floor(hash2(along >> 2, k, 61) * 2.2 + hash2(along, k, 62) * 0.9)
-        const d = Math.min(n ? y - bite(X, ty) : 99, s ? T - 1 - y - bite(X, ty + 1) : 99, w ? x - bite(Y, tx + 500) : 99, e ? T - 1 - x - bite(Y, tx + 501) : 99)
+        const d = Math.min(n ? y - torn(X, ty) : 99, s ? T - 1 - y - torn(X, ty + 1) : 99, w ? x - torn(Y, tx + 500) : 99, e ? T - 1 - x - torn(Y, tx + 501) : 99)
         if (d > 1) continue
         groundStaticCtx.fillStyle = d < 1 ? '#c8ac98' : '#1a1430'
         groundStaticCtx.fillRect(X, Y, 1, 1)
+        if (d === 0) line.push(X, Y, 1)
       }
     }
+    phosphorLine(line)
   }
 
   /** Copy static ground into live `groundCanvas` and upload ONCE per map version. */
@@ -1028,13 +1051,13 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
             if (gk === 'sand') tier = 'sand'
             else if (gk === 'grass') tier = 'grass'
             else if (gk === 'path') tier = 'plaza'
-            else if (kind === 'interior' && (t === ',' || (t === 'i' && (at(-1, 0) === ',' || at(1, 0) === ',' || at(-1, 0) === 'i')))) {
+            else if (kind === 'interior' && carpet(t, at)) {
               tier = 'plaza'
             } else {
               tier = 'floor'
             }
           }
-          const elev = TIER_Y[handmade?.level && tier === 'plaza' && t !== '=' ? 'grass' : tier] + rise
+          const elev = tierHeight(kind, tier, t, handmade?.level) + rise
           if (tiers[nIdx] !== tier || elevations[nIdx] !== elev) {
             tiers[nIdx] = tier
             elevations[nIdx] = elev
@@ -1079,8 +1102,9 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         'objects',
       )
       setTerrainPaint(null)
-      if (kind === 'overworld') paintShores(map, bx0, by0, bx1, by1)
+      if (kind === 'overworld') { paintShores(map, bx0, by0, bx1, by1); markPaths(map, bx0, by0, bx1, by1) }
 
+      groundCtx.clearRect(rx, ry, rw, rh)
       groundCtx.drawImage(groundStaticCanvas, rx, ry, rw, rh, rx, ry, rw, rh)
       uploadSubRect(renderer, groundCanvas, groundTexture, rx, ry, rw, rh)
     }
@@ -1723,6 +1747,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       marksShown = floorMarksActive
       const oldRect = prevGroundDirtyRect
       if (oldRect) {
+        groundCtx.clearRect(oldRect.x, oldRect.y, oldRect.w, oldRect.h)
         groundCtx.drawImage(groundStaticCanvas, oldRect.x, oldRect.y, oldRect.w, oldRect.h, oldRect.x, oldRect.y, oldRect.w, oldRect.h)
       }
 
@@ -1731,6 +1756,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         const ry = y0 * T
         const rw = (x1 - x0 + 1) * T
         const rh = (y1 - y0 + 1) * T
+        groundCtx.clearRect(rx, ry, rw, rh)
         groundCtx.drawImage(groundStaticCanvas, rx, ry, rw, rh, rx, ry, rw, rh)
         groundCtx.save()
         groundCtx.beginPath()

@@ -689,6 +689,9 @@ export function createPaperStage(): PaperStage {
       keyLight.intensity *= 1 + bareFlash * (reduced ? 0.14 : 0.45)
     }
 
+    PAPER_UNIFORMS.uPaperFloor.value.set(...PAPER_PALETTE.floor)
+    PAPER_UNIFORMS.uPitch.value = 0
+
     // 3. Hemisphere & ambient fill (warm craft-paper bounce on Side A; synthwave indigo-violet CRT glow on Side B)
     tmpColorA.set(ambientHex || '#8e82c4')
     if (isOverworld) {
@@ -721,14 +724,22 @@ export function createPaperStage(): PaperStage {
     } else {
       const lum = tmpColorA.r * 0.299 + tmpColorA.g * 0.587 + tmpColorA.b * 0.114
       const darkRoom = lum < 0.12
+      const pitch = darkRoom && lookOf(lookTag).fill == null
       hemiLight.color.copy(tmpColorA).lerp(DUNGEON_HEMI_TINT, darkRoom ? 0.18 : 0.42)
       hemiLight.groundColor.set(darkRoom ? '#251a40' : '#4a3a6a')
       if (sideBMix > 0.01 && !darkRoom) {
         hemiLight.color.lerp(SIDE_B_HEMI_SKY, sideBMix * 0.42)
       }
-      hemiLight.intensity = darkRoom ? 0.55 : 0.85
+      // (A room meant to be dark is lit by the light the hero carries and by what glows in it, and by little else: also
+      // the least a sheet is ever lit comes down. A land with a light of its own has seen to that itself.)
+      if (pitch) {
+        keyLight.intensity *= 0.3
+        PAPER_UNIFORMS.uPaperFloor.value.multiplyScalar(0.3)
+        PAPER_UNIFORMS.uPitch.value = 0.22
+      }
+      hemiLight.intensity = pitch ? 0.22 : darkRoom ? 0.55 : 0.85
       ambientLight.color.copy(tmpColorA)
-      ambientLight.intensity = darkRoom ? 0.42 : 0.56
+      ambientLight.intensity = pitch ? 0.2 : darkRoom ? 0.42 : 0.56
       const fill = lookOf(lookTag).fill ?? 1
       hemiLight.intensity *= fill
       ambientLight.intensity *= fill

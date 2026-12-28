@@ -19,7 +19,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export * from './render/logPage'; export { hudScale, hudFont, menuTabs, menuTabsY, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'`,
+      contents: `export * from './render/logPage'; export { hudGrid, hudScale, hudFont, menuTabs, menuTabsY, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'`,
       resolveDir: join(repo, 'themes', 'zelda'), loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
@@ -79,9 +79,7 @@ const SCREENS = [
 function grid(scr, density) {
   const W = scr.w * scr.dpr
   const H = scr.h * scr.dpr
-  let scale = Math.max(1, Math.floor(Math.min(W / (13 * 16), H / (11 * 16))))
-  while (W / scale > 30 * 16) scale++
-  const hs = Z.hudScale(scale, W, H, density)
+  const hs = Z.hudScale(Z.hudGrid(W, H, scr.dpr), W, H, density)
   const vw = Math.ceil(W / hs)
   const vh = Math.ceil(H / hs)
   const oy = Math.floor((H - vh * hs) / 2)

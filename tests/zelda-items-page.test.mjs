@@ -14,7 +14,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { WORLD } from './world/index'; export { createGame, toSave, parseSave } from './engine/index'; export * from './render/itemsPage'; export { hudScale, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'`,
+      contents: `export { WORLD } from './world/index'; export { createGame, toSave, parseSave } from './engine/index'; export * from './render/itemsPage'; export { hudGrid, hudScale, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'`,
       resolveDir: root, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
@@ -36,9 +36,7 @@ const SCREENS = [
 function lay(s, scr, density) {
   const W = scr.w * scr.dpr
   const H = scr.h * scr.dpr
-  let scale = Math.max(1, Math.floor(Math.min(W / (13 * 16), H / (11 * 16))))
-  while (W / scale > 30 * 16) scale++
-  const hs = Z.hudScale(scale, W, H, density)
+  const hs = Z.hudScale(Z.hudGrid(W, H, scr.dpr), W, H, density)
   const vw = Math.ceil(W / hs)
   const vh = Math.ceil(H / hs)
   const oy = Math.floor((H - vh * hs) / 2)
@@ -72,7 +70,7 @@ test('lays out on every screen: inside it, above the deck, cells of 44 CSS px, n
       const { layout: p, opts, vw, vh } = lay(s, scr, density)
       const where = `${map} ${scr.w}×${scr.h} density ${density} (${vw}×${vh}, bottom ${opts.bottom}, gave ${p.gave})`
       const page = { x: 0, y: 0, w: vw, h: Math.min(vh, opts.bottom) }
-      const parts = ['tabs', 'heading', 'grid', 'line', 'always', 'tracks', 'carried', 'quest', 'last'].filter(k => p[k]).map(k => [k, p[k]])
+      const parts = ['tabs', 'heading', 'grid', 'line', 'always', 'tracks', 'errands', 'carried', 'quest', 'last'].filter(k => p[k]).map(k => [k, p[k]])
       for (const [name, b] of parts) {
         assert.ok(within(b, page), `${where}: ${name} ${JSON.stringify([b.x, b.y, b.w, b.h])} off the page`)
         for (const v of [b.x, b.y, b.w, b.h]) assert.ok(Number.isInteger(v), `${where}: ${name} not on whole px`)
@@ -93,7 +91,8 @@ test('lays out on every screen: inside it, above the deck, cells of 44 CSS px, n
       const inside = {
         always: p.always && [p.always.label, ...p.always.icons],
         tracks: p.tracks && [p.tracks.label, ...p.tracks.pins],
-        carried: p.carried && [p.carried.label, p.carried.pieces, p.carried.key, p.carried.bigKey, p.carried.pages, ...p.carried.errands].filter(Boolean),
+        carried: p.carried && [p.carried.label, p.carried.pieces, p.carried.key, p.carried.bigKey].filter(Boolean),
+        errands: p.errands && [p.errands.label, ...p.errands.icons, p.errands.count].filter(Boolean),
         quest: p.quest && [p.quest.title, ...p.quest.lines],
         last: p.last && p.last.hints,
       }

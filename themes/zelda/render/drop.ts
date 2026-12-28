@@ -18,14 +18,47 @@ export const PLY = 3
 const PLIES = 3
 export const VOID = 16
 
+type Solid = (dx: number, dy: number) => boolean
+
+/** How finely it is torn, how round its corners are, how steep its sides look and how many px of the plies one sees. */
+type Tear = [fine: number, round: number, side: number, most: number]
+/** The tear of the open tile (i, j) away: a hole a tile wide is torn finer, one two tiles deep a little so, or its edges would fill it. */
+function tearOf(i: number, j: number, solid: Solid, out: Tear) {
+  const low = solid(i, j - 1) && solid(i, j + 1)
+  const slim = low || (solid(i - 1, j) && solid(i + 1, j))
+  const fine = slim ? 0.5 : (solid(i, j - 1) && solid(i, j + 2)) || (solid(i, j - 2) && solid(i, j + 1)) ? 0.7 : 1
+  out[0] = fine
+  out[1] = slim ? 7 : 8 * fine
+  out[2] = fine < 1 ? 2.8 : 1.8
+  out[3] = 4 * fine * (low ? 1 : fine < 1 ? 2 : PLIES)
+}
+
+/** The tears round the tile last asked about (one `solid` speaks for one tile): its own, and of those of the open tiles beside it the ones asked for so far. */
+let asked: Solid | null = null
+const known = [false, false, false, false, false]
+const tears: Tear[] = known.map((): Tear => [1, 8, 1.8, 12])
+function tear(n: number, i: number, j: number, solid: Solid): Tear {
+  if (!known[n]) { tearOf(i, j, solid, tears[n]!); known[n] = true }
+  return tears[n]!
+}
+
 /** The hole at (X, Y), px of the map, in a tile that is one; `solid`: is the tile that far from it ground? */
-export function dropAt(X: number, Y: number, solid: (dx: number, dy: number) => boolean): number {
+export function dropAt(X: number, Y: number, solid: Solid): number {
   const x = X & 15
   const y = Y & 15
-  // (A hole a tile wide is torn finer, one two tiles deep a little so, or its edges would fill it.)
-  const low = solid(0, -1) && solid(0, 1)
-  const slim = low || (solid(-1, 0) && solid(1, 0))
-  const fine = slim ? 0.5 : (solid(0, -1) && solid(0, 2)) || (solid(0, -2) && solid(0, 1)) ? 0.7 : 1
+  if (solid !== asked) { asked = solid; known.fill(false) }
+  let [fine, r, side, most] = tear(0, 0, 0, solid)
+  // (Where a narrow one opens into a wide one the tear goes over from the one to the other across half a tile either way.)
+  const lean = (to: Tear, k: number) => {
+    fine += (to[0] - fine) * k
+    r += (to[1] - r) * k
+    side += (to[2] - side) * k
+    most += (to[3] - most) * k
+  }
+  const si = x < 8 ? -1 : 1
+  const sj = y < 8 ? -1 : 1
+  if (!solid(si, 0)) lean(tear(si < 0 ? 1 : 2, si, 0, solid), Math.abs(x - 7.5) / 16)
+  if (!solid(0, sj)) lean(tear(sj < 0 ? 3 : 4, 0, sj, solid), Math.abs(y - 7.5) / 16)
   let edge = 99
   let wall = 99
   let [a, b] = [99, 99]
@@ -37,10 +70,9 @@ export function dropAt(X: number, Y: number, solid: (dx: number, dy: number) => 
     if (!j) a = Math.min(a, across)
     if (!i) b = Math.min(b, down)
     // (The sides are seen from above: foreshortened.)
-    if (j < 1) wall = Math.min(wall, Math.max(across * (fine < 1 ? 2.8 : 1.8), down))
+    if (j < 1) wall = Math.min(wall, Math.max(across * side, down))
   }
   // (No hand tears a square corner; and a small hole with corners would be a hatch.)
-  const r = slim ? 7 : 8 * fine
   if (a < r && b < r) edge = Math.min(edge, r - Math.hypot(r - a, r - b))
   // Torn, not cut: in long bites, rough along them, and with a flap left hanging here and there.
   const back = (noise(X, Y + 90, 9) * 4 - 1) * fine
@@ -49,7 +81,7 @@ export function dropAt(X: number, Y: number, solid: (dx: number, dy: number) => 
   if (at <= 0) return at > -1.2 ? RIM : 0
   if (at < lip) return at > lip - 1 ? LIP_D : LIP
   const deep = wall - back - lip - 2.6
-  if (deep >= 0) for (let n = 0; n < (low ? 1 : fine < 1 ? 2 : PLIES); n++) {
+  if (deep >= 0 && deep < most + (noise(X, 80, 6) * 2.4 - 1.2) * fine) for (let n = 0; n < PLIES; n++) {
     const d = deep / fine - n * 4 - noise(X, n * 40, 6) * 2.4 + 1.2
     if (d < 4) return d < 0 && !n ? VOID : PLY + n * 2 + (d * fine < 1 ? 0 : 1)
   }

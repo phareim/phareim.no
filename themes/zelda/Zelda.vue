@@ -1,7 +1,7 @@
 <template>
   <!-- `px16` on every root (and on the canvas, for the page's hint beside it): the HTML wears the 16-bit dress while the canvas HUD does.
     The canvas also says when the game is paused or someone is talking, so that hint can step aside. -->
-  <canvas ref="canvas" class="zelda-canvas" :class="{ px16: dress16, 'zelda-canvas--paused': paused, 'zelda-canvas--talking': talking, 'zelda-canvas--panel': !!panel, 'zelda-canvas--banner': bannered, 'zelda-canvas--side-b': cassetteSide === 'iso' }" @contextmenu.prevent />
+  <canvas ref="canvas" class="zelda-canvas" :class="{ px16: dress16, 'zelda-canvas--paused': paused, 'zelda-canvas--talking': talking, 'zelda-canvas--panel': !!panel, 'zelda-canvas--banner': bannered, 'zelda-canvas--side-b': cassetteSide === 'iso' }" role="img" aria-label="Neon Shrine, an adventure game seen from above" @contextmenu.prevent />
   <!-- Measures the notch and status-bar insets for the HUD (installed web app, landscape). -->
   <div ref="safeProbe" class="zelda-safe" aria-hidden="true" />
   <EscHold :class="{ px16: dress16 }" :data-dev="devOn || undefined" class="zelda-esc" :is-active="() => phase === 'play' && !panel && !atHome" :paused="paused" :show-paused="false" label="HOLD ESC FOR TOWN" @tap="escTap" @hold="toTown" />
@@ -80,6 +80,8 @@
     />
   </div>
   <span class="zelda-turn-said" role="status" aria-live="polite">{{ turnSaid }}</span>
+  <!-- What the canvas says in letters, for who listens: a line of talk whole as it opens, its answers, a place's name (`tellWords`). -->
+  <span class="zelda-turn-said" role="status" aria-live="polite">{{ wordsSaid }}</span>
   <!-- The Sun Prism on the menu's MAP page, which is painted on the canvas: a bare button over it, placed where the
     page laid it (`placePagePrism`). A press turns the view, as the deck's VIEW button and V do. -->
   <button
@@ -125,7 +127,7 @@
       v-for="tab in menuTabButtons"
       :key="tab.id"
       type="button"
-      class="zelda-page-cell"
+      class="zelda-page-cell zelda-page-tab"
       :style="tab.style"
       data-game-keys
       :aria-label="tab.label"
@@ -183,22 +185,18 @@
       </div>
     </template>
     <div v-else-if="confirmReset" class="zelda-deck-paused">
-      <button class="zelda-pad zelda-pad-wide zelda-pad-quit" @pointerdown.prevent.stop="resetRun" @contextmenu.prevent>YES, START OVER</button>
-      <button class="zelda-pad zelda-pad-wide" @pointerdown.prevent.stop="cancelReset" @contextmenu.prevent>NO</button>
+      <button class="zelda-pad zelda-pad-wide zelda-pad-quit" @pointerdown.prevent.stop="resetRun" @click="$event.detail === 0 && resetRun()" @contextmenu.prevent>YES, START OVER</button>
+      <button class="zelda-pad zelda-pad-wide" @pointerdown.prevent.stop="cancelReset" @click="$event.detail === 0 && cancelReset()" @contextmenu.prevent>NO</button>
     </div>
+    <!-- (RESUME and the next page first, and in the same two places on every page; what else a page has stands beside or over them. The clicks: a screen reader's press and Enter, which bring no pointer.) -->
     <div v-else ref="pausedRow" class="zelda-deck-paused">
-      <button class="zelda-pad zelda-pad-wide" @pointerdown.prevent.stop="togglePause()" @contextmenu.prevent>RESUME</button>
-      <button class="zelda-pad zelda-pad-wide" @pointerdown.prevent.stop="openPage(nextPage)" @contextmenu.prevent>{{ nextPage.toUpperCase() }}</button>
-      <template v-if="menuPage === 'moves'">
-        <button class="zelda-pad zelda-pad-wide" @pointerdown.prevent.stop="openPage('items')" @contextmenu.prevent>ITEMS</button>
+      <button class="zelda-pad zelda-pad-wide" @pointerdown.prevent.stop="togglePause()" @click="$event.detail === 0 && togglePause()" @contextmenu.prevent>RESUME</button>
+      <button class="zelda-pad zelda-pad-wide" @pointerdown.prevent.stop="openPage(nextPage)" @click="$event.detail === 0 && openPage(nextPage)" @contextmenu.prevent>{{ nextPage.toUpperCase() }}</button>
+      <template v-if="menuPage === 'items'">
+        <button class="zelda-pad zelda-pad-wide" :aria-pressed="!sound.muted.value" @pointerdown.prevent.stop="toggleSound" @click="$event.detail === 0 && toggleSound()" @contextmenu.prevent>{{ sound.muted.value ? 'SOUND OFF' : 'SOUND ON' }}</button>
+        <button class="zelda-pad zelda-pad-wide zelda-pad-quit" @pointerdown.prevent.stop="toTown" @click="$event.detail === 0 && toTown()" @contextmenu.prevent>TO TOWN</button>
       </template>
-      <template v-else-if="menuPage === 'items'">
-        <button class="zelda-pad zelda-pad-wide" :aria-pressed="!sound.muted.value" @pointerdown.prevent.stop="toggleSound" @contextmenu.prevent>{{ sound.muted.value ? 'SOUND OFF' : 'SOUND ON' }}</button>
-        <button class="zelda-pad zelda-pad-wide zelda-pad-quit" @pointerdown.prevent.stop="toTown" @contextmenu.prevent>TO TOWN</button>
-      </template>
-      <template v-else-if="menuPage === 'map'">
-        <button v-if="sideBUnlocked" class="zelda-pad zelda-pad-wide" @pointerdown.prevent.stop="cycleView" @contextmenu.prevent>TAPE: {{ viewLabel }}</button>
-      </template>
+      <button v-else-if="menuPage === 'map' && sideBUnlocked" class="zelda-pad zelda-pad-wide" @pointerdown.prevent.stop="cycleView" @click="$event.detail === 0 && cycleView()" @contextmenu.prevent>TAPE: {{ viewLabel }}</button>
     </div>
   </div>
   <!-- The login console in Petter's house: the world stands still behind it. -->
@@ -1194,6 +1192,8 @@ const turnStage = ref<'night' | 'dawn' | 'up'>('night')
 const turnWaiting = ref(false)
 /** What a screen reader is told when Cassette Polarity flips, or a press is refused. */
 const turnSaid = ref('')
+/** The same for what the canvas says in letters (`tellWords`). */
+const wordsSaid = ref('')
 /** The Cassette's button on the MAP page, and where the page last painted it (null: nowhere). */
 const pagePrism = ref<HTMLButtonElement | null>(null)
 const pagePrismAt = shallowRef<BoxStyle | null>(null)
@@ -2176,6 +2176,30 @@ function toggleSound() {
   pausedDrawn = false
 }
 
+/** Told politely by the live region, in small letters: some voices spell out a word in capitals. Emptied first, so the same words twice are told twice (`turnRefuse`). */
+function say(words: string) {
+  wordsSaid.value = ''
+  if (words) void nextTick(() => { wordsSaid.value = words.toLowerCase() })
+}
+
+/** The talk or banner last told, and the line and answer of it. */
+let told: { of: unknown; line: number; pick: string } = { of: null, line: 0, pick: '' }
+
+/** Each frame: a line of talk is told whole as it opens (on the canvas it is typed), with its answers and the one the cursor is on; then a turn of the cursor. With nobody talking, the name on a banner. */
+function tellWords() {
+  const d = state.dialog
+  const of = d ?? ui.banner
+  const line = d?.line ?? 0
+  const answers = d && asksChoice(d) ? d.ask?.options ?? ['YES', 'NO'] : null
+  const pick = answers ? answers[d!.choice ?? 0]! : ''
+  if (of === told.of && line === told.line && pick === told.pick) return
+  const turned = of === told.of && line === told.line
+  told = { of, line, pick }
+  if (turned) say(pick)
+  else if (d) say(subst(d.lines[line] ?? '', ui.keys) + (answers ? ` ${answers.join(' or ')}? ${pick}.` : ''))
+  else say(ui.banner?.text ?? '')
+}
+
 /** The NEW GAME machine's lines closed: stop the world and ask. */
 function askReset() {
   if (phase.value !== 'play') return
@@ -2184,6 +2208,7 @@ function askReset() {
   askedAt = performance.now()
   input.clear()
   audio?.pause(true)
+  say('Start over? Your quest, items and hearts will be gone, here and on your pilot. Your best time stays.')
 }
 
 /** No: back to the world, standing at the machine. */
@@ -2502,6 +2527,7 @@ function frame(nowMs: number) {
   stepRule(renderer.viewState())
   if (ui.banner) { ui.banner.t += dt; if (ui.banner.t > 2.2) ui.banner = null }
   bannered.value = !!ui.banner
+  tellWords()
   syncDeck()
   stepAPad(nowMs)
   if (state.hero.hp > 0 && state.hero.hp <= 2 && state.mode === 'play') {
@@ -3074,6 +3100,8 @@ onBeforeUnmount(() => {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
+/* A tab's box is a finger high and reaches down over the page's first rows: what stands there lies on top. */
+.zelda-page-tab { z-index: 3; }
 .zelda-page-cell:disabled { cursor: default; }
 .zelda-page-cell:focus { outline: none; }
 /* What changes dress beside the canvas goes out before the flip and comes back after it (`--zelda-chrome-a`, `stepCorner`). */
@@ -3211,21 +3239,28 @@ onBeforeUnmount(() => {
   height: 48px;
 }
 
+/* The menu's buttons: a row of four places, RESUME and the next page always in the two in the middle (as YES and NO
+   are), what else the page has at the ends. */
 .zelda-deck-paused {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   width: 100%;
   max-width: 820px;
   margin: 0 auto;
   pointer-events: auto;
 }
+.zelda-deck-paused > * { grid-row: 1; }
+.zelda-deck-paused > :nth-child(1) { grid-column: 2; }
+.zelda-deck-paused > :nth-child(2) { grid-column: 3; }
+.zelda-deck-paused > :nth-child(3) { grid-column: 4; }
+.zelda-deck-paused > :nth-child(3):not(:last-child) { grid-column: 1; }
+.zelda-deck-paused > :nth-child(4) { grid-column: 4; }
 
 .zelda-pad-wide {
   position: static;
   border-radius: 0;
-  min-width: 118px;
+  min-width: 0;
   min-height: 54px;
   border: 0;
   --edge: #2ff3ff;
@@ -3258,10 +3293,17 @@ onBeforeUnmount(() => {
   .zelda-deck-btns.zelda-deck-btns--side:not(.zelda-deck-btns--solo) { height: 136px; }
 }
 
-/* Two wide buttons across a 375 px phone. */
-@media (max-width: 440px) {
-  .zelda-deck-paused { gap: 6px; }
-  .zelda-pad-wide { min-width: 0; flex: 1 1 40%; padding: 0 10px; font-size: 13px; }
+/* Upright on a phone two stand side by side, over the whole width: RESUME and the next page at the very bottom, the rest over them. */
+@media (max-width: 560px) {
+  .zelda-deck-paused { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .zelda-deck-paused > * { grid-row: 1; }
+  .zelda-deck-paused > :nth-child(1) { grid-area: 2 / 1; }
+  .zelda-deck-paused > :nth-child(2) { grid-area: 2 / 2; }
+  .zelda-deck-paused > :nth-child(3):last-child { grid-column: 1 / -1; }
+  .zelda-deck-paused > :nth-child(4) { grid-column: 2; }
+  /* (Two alone: no empty row over them.) */
+  .zelda-deck .zelda-deck-paused:not(:has(> :nth-child(3))) { row-gap: 0; }
+  .zelda-pad-wide { padding: 0 8px; font-size: 14px; }
 }
 
 /*
@@ -3314,16 +3356,10 @@ onBeforeUnmount(() => {
 
 /*
  * The pause buttons: windows like the pause screen's; the way out in the dialog's blue with pink letters.
- * Four in a row where four fit at this unit, else two rows of two, never three and one: the narrowest a column
- * may be flips from a quarter of the row to half of it when four of the least width no longer fit.
+ * They stand where the other dress has them.
  */
 .px16 .zelda-deck-paused {
-  --zelda-pad-gap: calc(8 * var(--px16-u));
-  --zelda-pad-least: calc(140 * var(--px16-u));
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(clamp(25% - var(--zelda-pad-gap), (var(--zelda-pad-least) * 4 + var(--zelda-pad-gap) * 3 - 100%) * 9999, 50% - var(--zelda-pad-gap)), 1fr));
-  gap: var(--zelda-pad-gap);
-  width: 100%;
+  gap: calc(8 * var(--px16-u));
   max-width: calc(760 * var(--px16-u));
 }
 .px16 .zelda-pad-wide {

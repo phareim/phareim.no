@@ -56,6 +56,8 @@ const CHUNK_SIZE = 16
 /** Warm cream craft-paper core colours for folded edges, eaves & cut rims. */
 const COL_PAPER_CORE = new THREE.Color('#f7f0db')
 const COL_FENCE = new THREE.Color('#5a3040')
+/** A fence's cream. (Its blue is under what the paper shader lights on Side B: the rails across us are cards, and stay card.) */
+const COL_FENCE_EDGE = new THREE.Color('#dcc8a6')
 /** The dark line inside every cut edge. */
 const COL_INK = new THREE.Color('#150d2a')
 const COL_GATE = new THREE.Color('#3a1c4c')
@@ -255,30 +257,42 @@ class ChunkedBuilders {
   }
 }
 
-/** A strip of the sea: cut paper in scallops. 16 px to a tile, five high; four tiles and it repeats. */
+/** The strips a sheet of waves holds, one above another, all with the same scallops: they differ in the light on their crowns. */
+const SWELL = { shore: 0, mid: 1, far: 2, bare: 3, fire: 4 } as const
+type Swell = (typeof SWELL)[keyof typeof SWELL]
+const SWELLS = 5
+const WAVE_W = T * 8
+const WAVE_H = 6
+
+/** The sea's strips: cut paper in scallops. 16 px to a tile, five high (and a clear line between two); eight tiles and it repeats. */
 function createScallopWaveTexture(kind: MapKind, look: string | undefined, variant: 0 | 1): THREE.CanvasTexture {
-  const W = T * 4
-  const H = 5
-  const canvas = makeCanvas(W, H)
+  const H = WAVE_H - 1
+  const canvas = makeCanvas(WAVE_W, WAVE_H * SWELLS)
   const g = canvas.getContext('2d')!
   let ink = { base: '#173e84', deep: '#0d2660', light: '#2a62b8', foam: '#7ce4ff' }
   if (look === 'lab') ink = { base: LAB.coolant, deep: LAB.coolantD, light: '#146e78', foam: LAB.coolantL }
   else if (kind !== 'overworld') ink = { base: '#14266a', deep: '#0c1848', light: '#23429a', foam: '#78dcff' }
   ink = lookOf(look).waves ?? ink
-  const put = (c: string, x: number, y: number, h = 1) => { g.fillStyle = c; g.fillRect(x, y, 1, h) }
-  // Long, unlike scallops; only the crown of each catches the light, and one of them has a cream edge.
-  const arcs = variant ? [23, 17, 24] : [19, 26, 19]
-  let x = 0
-  arcs.forEach((wide, n) => {
-    for (let i = 0; i < wide; i++, x++) {
-      const e = Math.min(i, wide - 1 - i)
-      const top = e < 2 ? 2 : e < 6 ? 1 : 0
-      put(variant ? ink.light : ink.base, x, top, H - top)
-      put(e > wide / 2 - 4 ? (n === 1 ? PAPER_PALETTE.coreHex : ink.foam) : ink.light, x, top)
-      if (e < 2) put(ink.deep, x, top)
-      put(variant ? ink.base : ink.deep, x, H - 1)
-    }
-  })
+  // Long, unlike scallops; only the crown of each catches the light, less of it and on fewer the further out, and one of them has a cream edge.
+  const arcs = variant ? [23, 17, 24, 21, 27, 16] : [19, 26, 19, 24, 15, 25]
+  for (let swell = 0; swell < SWELLS; swell++) {
+    const put = (c: string, x: number, y: number, h = 1) => { g.fillStyle = c; g.fillRect(x, swell * WAVE_H + y, 1, h) }
+    let x = 0
+    arcs.forEach((wide, n) => {
+      const crown = swell === SWELL.shore ? 4 : swell === SWELL.mid ? (n % 3 === 2 ? 0 : 3) : swell === SWELL.far ? (n % 3 ? 0 : 2) : swell === SWELL.fire ? 7 : 0
+      const lit = swell === SWELL.fire ? (n % 2 ? '#ffd27a' : '#ff9a4c') : n === 1 && swell === SWELL.shore ? PAPER_PALETTE.coreHex : ink.foam
+      for (let i = 0; i < wide; i++, x++) {
+        const e = Math.min(i, wide - 1 - i)
+        const top = e < 2 ? 2 : e < 6 ? 1 : 0
+        put(variant ? ink.light : ink.base, x, top, H - top)
+        put(e > wide / 2 - crown ? lit : ink.light, x, top)
+        // (Firelight lies on the wave's face as well.)
+        if (swell === SWELL.fire && e > wide / 2 - crown + 2) put('#96506a', x, top + 1)
+        if (e < 2) put(ink.deep, x, top)
+        put(variant ? ink.base : ink.deep, x, H - 1)
+      }
+    })
+  }
   return repeatingTexture(canvas, THREE.ClampToEdgeWrapping)
 }
 
@@ -688,6 +702,30 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       }
     }
 
+    // How many tiles from land each stretch of open water is (the map's edge is no land), up to nine.
+    const offshore = new Uint8Array(cols * rows)
+    const reach = (x: number, y: number, d: number) => (x < 0 || y < 0 || x >= cols || y >= rows ? 9 : offshore[y * cols + x]! + d)
+    for (let i = 0; i < offshore.length; i++) if (a.tiers[i] === 'water') offshore[i] = Math.min(9, reach(i % cols - 1, Math.floor(i / cols), 1), reach(i % cols, Math.floor(i / cols) - 1, 1))
+    for (let i = offshore.length - 1; i >= 0; i--) if (offshore[i]) offshore[i] = Math.min(offshore[i]!, reach(i % cols + 1, Math.floor(i / cols), 1), reach(i % cols, Math.floor(i / cols) + 1, 1))
+
+    /** Fires burning by the water, and the first row of it south of each: their light lies on it, towards the one who looks. */
+    const fires: Array<{ x: number; y: number }> = []
+    for (const n of m.npcs) {
+      if (n.look !== 'bonfire') continue
+      for (let y = Math.floor(n.y); y < Math.min(rows, n.y + 4); y++) if (a.tiers[y * cols + Math.floor(n.x)] === 'water') { fires.push({ x: n.x, y }); break }
+    }
+    /** The lane on one row of waves, from and to: wider, looser and with more gaps the further from the fire. */
+    const laneOn = (row: number, x: number): readonly [number, number] | null => {
+      for (const f of fires) {
+        const out = row / 2 - f.y
+        if (out < 0 || out > 8 || Math.abs(x + 0.5 - f.x) > 4 || hash01(row, 3, 77) < (out - 1.5) * 0.075) continue
+        const half = 0.45 + out * 0.12 + hash01(row, 1, 77) * 0.5
+        const mid = f.x + (hash01(row, 2, 77) - 0.5) * (0.4 + out * 0.12)
+        return [Math.round((mid - half) * T) / T, Math.round((mid + half) * T) / T]
+      }
+      return null
+    }
+
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
         const idx = y * cols + x
@@ -719,20 +757,24 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
             const zTop = zFoot - 0.26
             const yFoot = TIER_Y.water - 0.03
             const yTop = TIER_Y.water + 0.13 + sub * 0.015
-            const target = ((y * 2 + sub) & 1) === 0 ? waveEvenChunks.at(x, y) : waveOddChunks.at(x, y)
-            const uStart = x * 0.25
-            const uEnd = (x + 1) * 0.25
-            target.quad(
-              [x, yTop, zTop],
-              [x, yFoot, zFoot],
-              [x + 1, yFoot, zFoot],
-              [x + 1, yTop, zTop],
-              [0, 0.58, 0.81],
-              [uStart, 1],
-              [uStart, 0],
-              [uEnd, 0],
-              [uEnd, 1],
-            )
+            const row = y * 2 + sub
+            const target = (row & 1) === 0 ? waveEvenChunks.at(x, y) : waveOddChunks.at(x, y)
+            // Each row begins somewhere else on the sheet, and one in four has no light on it: else the crowns stand in columns.
+            const from = Math.floor(hash01(row, 5, 23) * WAVE_W) / WAVE_W
+            const out = offshore[idx]! + hash01(row, 6, 23) * 2
+            const swell = hash01(row, 7, 23) > 0.76 ? SWELL.bare : out < 2.5 ? SWELL.shore : out < 5 ? SWELL.mid : SWELL.far
+            const cut = (x0: number, x1: number, kind: Swell) => {
+              if (x1 <= x0) return
+              const [u0, u1] = [from + x0 / 8, from + x1 / 8]
+              const v1 = 1 - kind / SWELLS
+              const v0 = v1 - (WAVE_H - 1) / (WAVE_H * SWELLS)
+              target.quad([x0, yTop, zTop], [x0, yFoot, zFoot], [x1, yFoot, zFoot], [x1, yTop, zTop], [0, 0.58, 0.81], [u0, v1], [u0, v0], [u1, v0], [u1, v1])
+            }
+            const lane = laneOn(row, x)
+            if (!lane || lane[1] <= x || lane[0] >= x + 1) { cut(x, x + 1, swell); continue }
+            cut(x, lane[0], swell)
+            cut(Math.max(x, lane[0]), Math.min(x + 1, lane[1]), SWELL.fire)
+            cut(lane[1], x + 1, swell)
           }
           if (tier === 'water') continue
         }
@@ -1215,7 +1257,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         // A fence that runs away from us: its two rails, from the post before to this one.
         if (a.kind === 'overworld' && m.tiles[y * cols + x] === 'F' && y > 0 && m.tiles[(y - 1) * cols + x] === 'F') {
           for (const h of [0.24, 0.6]) {
-            trimChunks.at(x, y).box(x + 0.15, h, y - 0.1, x + 0.27, h + 1 / T, y + 0.9, COL_PAPER_EDGE_SHADE)
+            trimChunks.at(x, y).box(x + 0.15, h, y - 0.1, x + 0.27, h + 1 / T, y + 0.9, COL_FENCE_EDGE)
             trimChunks.at(x, y).box(x + 0.16, h - 1.5 / T, y - 0.1, x + 0.26, h, y + 0.9, COL_FENCE)
           }
         }
@@ -1570,6 +1612,9 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       waveMatOdd!.map = waveTexOdd
     }
 
+    // Out of doors the cut edges (a house's corners and eaves, a bank) are lit on Side B, as the woods' are.
+    ;(trimMat!.userData.paperUniforms as { uCrtEmissive: { value: number } }).uCrtEmissive.value = a.kind === 'overworld' ? 1 : 0
+
     buildGroundAndWater(a, s.map)
     buildBuildings(a)
     buildWalls(a, s)
@@ -1665,10 +1710,10 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       if (stopT !== lastWaveStopT) {
         lastWaveStopT = stopT
         if (waveTexEven) {
-          waveTexEven.offset.x = Math.round(((stopT * 0.09 + Math.sin(stopT * 0.9) * 0.04) % 1) * T * 4) / (T * 4)
+          waveTexEven.offset.x = Math.round(((stopT * 0.045 + Math.sin(stopT * 0.9) * 0.02) % 1) * WAVE_W) / WAVE_W
         }
         if (waveTexOdd) {
-          waveTexOdd.offset.x = Math.round(((-stopT * 0.07 + Math.cos(stopT * 0.8) * 0.045) % 1) * T * 4) / (T * 4)
+          waveTexOdd.offset.x = Math.round(((-stopT * 0.035 + Math.cos(stopT * 0.8) * 0.022) % 1) * WAVE_W) / WAVE_W
         }
       }
 
