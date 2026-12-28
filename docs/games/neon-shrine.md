@@ -47,9 +47,10 @@ once: Luna's and the KID's in a save (`heard.<id>`), a ghost's in a visit; her A
 visit. It is company only while it is rare: nobody begins before the hero has been a moment in the place
 and 2.6 s have gone by with nothing on (a foe within 8 tiles, a blow, a box, a door, a bomb, a machine that shows its
 name, the name of the place), nor within 20 s of the last row or 70 s of Luna's last, nor to one who has not touched a key
-for 9 s; and what begins sends the row away at once (a foe within 5). A row cut short before it could be read has not been
-heard, and comes another time. A new one goes on the list with a place, or with nothing but who says it, and must be
-true of what is on the screen there, never a hint, 28 letters at the most: `tests/zelda-asides.test.mjs` plays them all.
+for 9 s; and what begins sends the row away at once (a foe within 5), as it goes when he has walked out of earshot (six
+tiles or so). A row cut short before it could be read has not been heard, and comes another time. A new one goes on the
+list with a place, or with nothing but who says it, and must be true of what is on the screen there, never a hint, 28
+letters at the most: `tests/zelda-asides.test.mjs` plays them all.
 
 **The world in two parts** (2026-11-27). A visitor who only walks the town
 downloads no dungeon.
@@ -739,8 +740,8 @@ it until the king is down, and are scratched out then).
   What is written on a card has the inks of `HudSkin.card`; the skin's own (`text`, `dim`, …) are for the dark.
   A row in passing (`GameState.aside`) is a length of the same tape with a nick towards who says it:
   Luna's is blue, a ghost has only letters of light (`drawAside`). `layAside` puts it over their head, or at their
-  feet where it would else be on the hero, on the hearts or on the name of a machine, and leaves it out if
-  neither is free.
+  feet where it would else be on the hero, on the hearts, under the notch or on the name of a machine, and leaves it out if
+  neither is free or whoever says it is out of the picture.
 - **A boss's strip** (`drawBossStrip`): his name and place on the tape (the book's order: six on Side A, three in the wood) on a
   cassette's spine, and what is left of him as tape between two reels: gold and cut in notches while the
   blade can take more (`bossOpen`), pale where the last blow took it; the twins' is in stereo, a track for each. Beside a keyboard it lies at the foot of the screen, and while

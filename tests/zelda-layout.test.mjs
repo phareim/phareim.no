@@ -377,17 +377,24 @@ describe('the layout matrix', () => {
       const g = screenOf(scr, null, Z.PAPER_A)
       const place = (x, y) => ({ x: g.vw / 2 + x * 16, y: g.vh / 2 + y * 13 })
       const head = (x, y, tall = 16) => place(x, y).y - tall
-      const p = { vw: g.vw, side: 'A', hudEnd: 64, hudFoot: 26, place, head, half: 9, reduced: true }
+      const { top, left, right } = g.safe
+      const p = { vw: g.vw, vh: g.vh, safe: g.safe, side: 'A', hudEnd: left + 64, hudFoot: top + 26, place, head, half: 9, reduced: true }
       const him = { x: g.vw / 2 - 8, y: head(0, 0), w: 16, h: 17 }
-      for (const [who, tall] of [['luna', 16], ['town', 16], ['ghost', 24]]) for (let y = -5; y <= 5; y += 0.5) for (let x = -5; x <= 5; x++) {
+      // (Out to the edges, where the hearts are, and past them: a row with nobody under it is not there.)
+      const [far, high] = [Math.ceil(g.vw / 32) + 2, Math.ceil(g.vh / 26) + 2]
+      for (const [who, tall] of [['luna', 16], ['town', 16], ['ghost', 24]]) for (let y = -high; y <= high; y += 0.5) for (let x = -far; x <= far; x++) {
         if (Math.hypot(x, y) < 0.9) continue
         for (const name of [[0, 0, 0, 0], [g.vw / 2 - 30, g.vh / 2 - 60, 60, 14]]) {
           const rects = []
-          const [, by, w] = withDocument(() => Z.layAside(recorder(rects), { id: 'x', line: 'THERE ARE TWO OF EVERYTHING.', who, look: who, x, y, t: 1, stays: 3 }, { x: 0, y: 0 }, { ...p, tall, name }))
+          const [bx, by, w] = withDocument(() => Z.layAside(recorder(rects), { id: 'x', line: 'THERE ARE TWO OF EVERYTHING.', who, look: who, x, y, t: 1, stays: 3 }, { x: 0, y: 0 }, { ...p, tall, name }))
           const where = `${who} at ${x},${y} on ${g.vw}×${g.vh}`
-          if (!w) { assert.ok(name[2], `${where}: not there`); continue }
+          const at = place(x, y)
+          const seen = at.x >= -9 && at.x <= g.vw + 9 && at.y >= 0 && at.y - tall <= g.vh
+          if (!seen) { assert.ok(!w, `${where}: and nobody there`); continue }
+          if (!w) { assert.ok(name[2] || at.y < top + 40, `${where}: not there`); continue }
+          assert.ok(bx >= left && bx + w <= g.vw - right && by >= top, `${where}: under the notch`)
           if (by > g.vh / 2) low++
-          for (const [what, box] of [['the hero', him], ['the hearts', { x: 0, y: 0, w: 64, h: 26 }], ['the name', { x: name[0], y: name[1], w: name[2], h: name[3] }]]) {
+          for (const [what, box] of [['the hero', him], ['the hearts', { x: left, y: top, w: 64, h: 26 }], ['the name', { x: name[0], y: name[1], w: name[2], h: name[3] }]]) {
             const on = box.w && rects.find(b => meets(b, box))
             assert.ok(!on, `${where}: ${on && show(on)} on ${what}`)
           }

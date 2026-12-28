@@ -2146,7 +2146,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         ink(name)
         // What somebody says in passing (`engine/asides.ts`), over nobody's head but their own.
         const unit = (stands.px * scale) / sp.scale
-        if (s.aside && s.mode === 'play' && !ui.paused) ink(layAside(g, s.aside, s.hero, { vw: sp.vw, side: skin.card === PAPER_B.card ? 'B' : 'A', hudEnd, hudFoot, place, head: (x, y, tall = HEAD) => rise?.(x, y, tall) ?? place(x, y).y - tall * unit, tall: spriteRows(`${s.aside.look}_0`)?.length ?? HEAD, half: 9 * unit, name, reduced: ui.reducedMotion }))
+        if (s.aside && s.mode === 'play' && !ui.paused) ink(layAside(g, s.aside, s.hero, { vw: sp.vw, vh: sp.vh, safe: { top, left, right }, side: skin.card === PAPER_B.card ? 'B' : 'A', hudEnd, hudFoot, place, head: (x, y, tall = HEAD) => rise?.(x, y, tall) ?? place(x, y).y - tall * unit, tall: spriteRows(`${s.aside.look}_0`)?.length ?? HEAD, half: 9 * unit, name, reduced: ui.reducedMotion }))
       }
       // The view strip has the banner's place while it is up.
       if (ui.banner && !pageUp && s.mode !== 'dialog' && s.mode !== 'finale' && !(ui.strip && !ui.paused)) ink(drawBanner(g, ui.banner.text, ui.banner.t, sp.vw, sp.vh, skin, ui.reducedMotion))

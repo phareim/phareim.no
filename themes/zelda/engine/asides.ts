@@ -8,7 +8,7 @@
  * Luna's and the town's rows are kept in the save (`heard.<id>`). A ghost's are not: whoever comes back with the tape
  * turned over hears the same evening again, once in a visit, as nothing on that side can change.
  */
-import type { AsideClocks, AsideDef, GameState, Input } from '../types'
+import type { AsideClocks, AsideDef, GameState, Input, Vec } from '../types'
 import type { Ctx } from './combat'
 import { falling } from './combat'
 import { enemyActive } from './enemies'
@@ -32,8 +32,11 @@ const FRESH = 300
 /** With a foe this near, tiles, and awake, nobody begins; and one who is speaking stops for one this near. */
 const FOE = 8
 const FOE_COMES = 5
-/** How near a ghost he hears it. */
+/** How near a ghost he hears it; to the side less, as an upright phone shows four tiles and a half that way. */
 const HEAR = 5
+const SIDEWAYS = 1.2
+/** One who walks on is out of earshot so many tiles off. */
+const GONE = 6.5
 /** A machine or a door this near shows its name, or is about to (`render/exits.ts`): he is reading that. */
 const NAMED = 2.4
 
@@ -87,6 +90,7 @@ export function stepAsides(c: Ctx, dt: number, inp: Input) {
   if (s.aside) {
     const at = whereIs(c, s.aside.id)
     if (!at || trouble(c, FOE_COMES)) { hold(c, k); return }
+    if (off(s, at) > GONE) { hush(c, k); return }
     s.aside.x = at.x
     s.aside.y = at.y
     s.aside.t += dt
@@ -156,13 +160,15 @@ function holds(c: Ctx, k: AsideClocks, d: AsideDef): boolean {
     if (d.cell && cellIndex(c.info, h.x, h.y) !== cellAt(c, d.cell)) return false
   } else {
     const at = whereIs(c, d.id)
-    if (!at || Math.hypot(h.x - at.x, h.y - at.y) > (d.within ?? HEAR)) return false
+    if (!at || off(s, at) > (d.within ?? HEAR)) return false
   }
   // (Walking by, so the help on how to walk is gone; below the stairs, where the front page is; and not to one who has talked to him.)
   if (d.fresh && (k.street === null || k.street > FRESH || h.y < 9.5 || k.idle > 0.6 || k.said[`box:${lookOf(s, d.who)}`])) return false
   return condMet(s, c.w, d.when, s.zoneIndex)
 }
 
+/** How far off somebody is, for one who listens. */
+const off = (s: GameState, at: Vec) => Math.hypot((s.hero.x - at.x) * SIDEWAYS, s.hero.y - at.y)
 const lookOf = (s: GameState, id: string) => s.map.npcs.find(n => n.id === id)?.look
 const cellAt = (c: Ctx, cell: string) => {
   const [x, y] = cell.split(',').map(Number) as [number, number]

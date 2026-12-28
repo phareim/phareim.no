@@ -252,6 +252,9 @@ const TIP = 3
 /** Where things are for a row, all in the HUD's own px. */
 export interface RowPlace {
   vw: number
+  vh: number
+  /** Clear of the notch. */
+  safe: { top: number; right: number; left: number }
   side: Side
   /** Under the hearts' foot, and how far across they reach. */
   hudEnd: number
@@ -268,7 +271,7 @@ export interface RowPlace {
   reduced: boolean
 }
 
-/** On which side of whoever says it a row lies: it does not go to and fro as they walk. */
+/** On which side of whoever says it a row lies: it stays there as they walk, for as long as it can (one is reading it). */
 let lies: { of: Aside | null; low: boolean } = { of: null, low: false }
 const COMES = 0.12
 const GOES = 0.2
@@ -276,30 +279,36 @@ const GOES = 0.2
 /**
  * A row in passing (`engine/asides.ts`) where it belongs: over the head of whoever says it, or at their feet when over it
  * would be on the hero (she walks a step behind him, so on the way up he is just over her), on the hearts or on the name
- * of a machine. It rises into place and goes as print goes; with reduced motion on it is there, and then not.
+ * of a machine. Nobody in the picture, no row. It rises into place and goes as print goes; with reduced motion on it is
+ * there, and then not.
  */
 export function layAside(g: G, a: Aside, hero: { x: number; y: number }, p: RowPlace): Box {
-  if (lies.of !== a) lies = { of: a, low: false }
-  const w = textWidth(a.line) + 8
   const at = p.place(a.x, a.y)
-  const x = Math.max(4, Math.min(p.vw - w - 4, Math.round(at.x - w / 2)))
+  if (at.x < -p.half || at.x > p.vw + p.half || at.y < 0 || p.head(a.x, a.y, p.tall) > p.vh) return NOTHING
+  const w = textWidth(a.line) + 8
+  const { top, left, right } = p.safe
+  const x = Math.max(left + 4, Math.min(p.vw - right - w - 4, Math.round(at.x - w / 2)))
   const h = p.place(hero.x, hero.y)
   const [heroTop, heroFoot] = [p.head(hero.x, hero.y) - 2, h.y + 3]
-  /** Would a row whose foot is on `y` be over him, or within `room` of him? */
-  const onHim = (y: number, room: number) => x < h.x + p.half + 2 && x + w > h.x - p.half - 2 && y > heroTop - room && y - ROW_H - TIP < heroFoot + room
-  const over = p.head(a.x, a.y, p.tall) - TIP - 1
-  const under = at.y + ROW_H + TIP + 4
+  /** Would a row whose foot is on `y` be over him? */
+  const onHim = (y: number) => x < h.x + p.half + 2 && x + w > h.x - p.half - 2 && y > heroTop && y - ROW_H - TIP < heroFoot
   /** The name of a machine or a door goes first: is a row there in its way? */
   const [nx, ny, nw, nh] = p.name
   const onName = (y: number) => nw > 0 && x < nx + nw + 2 && x + w > nx - 2 && y + TIP + 3 > ny && y - ROW_H - TIP - 2 < ny + nh
   /** As high as it may lie: on the screen, clear of the hearts and of the corner's chart. */
-  const roof = ROW_H + 3 + Math.max(x < p.hudEnd + 3 ? p.hudFoot : 0, x + w > p.vw - CORNER_W ? CORNER_FOOT : 0)
-  lies.low = (onHim(over, lies.low ? 5 : 0) || onName(over) || over < roof) && !onHim(under, 0)
+  const roof = ROW_H + 3 + Math.max(top, x < p.hudEnd + 3 ? p.hudFoot : 0, x + w > p.vw - right - CORNER_W ? top + CORNER_FOOT : 0)
+  const free = (y: number) => !onHim(y) && !onName(y)
+  const over = p.head(a.x, a.y, p.tall) - TIP - 1
+  const under = at.y + ROW_H + TIP + 4
+  const [canOver, canUnder] = [over >= roof && free(over), under - TIP - 1 >= roof && free(under)]
+  if (lies.of !== a) lies = { of: a, low: false }
+  if (lies.low ? !canUnder : !canOver && canUnder) lies.low = !lies.low
+  // (With no room for it on the screen over a head, a little lower; never on him.)
   const foot = lies.low ? under : Math.max(over, roof)
-  if (onHim(foot, 0) || onName(foot)) return NOTHING
+  if (!lies.low && !free(foot)) return NOTHING
   const still = p.reduced
   const comes = still ? 1 : Math.min(1, a.t / COMES)
-  const box = drawAside(g, at.x, foot + Math.round((1 - comes) * 3) * (lies.low ? -1 : 1), a.line, a.who, p.side, p.vw, { x: at.x, up: lies.low })
+  const box = drawAside(g, x + w / 2, foot + Math.round((1 - comes) * 3) * (lies.low ? -1 : 1), a.line, a.who, p.side, p.vw, { x: at.x, up: lies.low })
   if (!still) thin(g, box, Math.min(1, 0.4 + a.t / COMES, (a.stays - a.t) / GOES))
   return box
 }

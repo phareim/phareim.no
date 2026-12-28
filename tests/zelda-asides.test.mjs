@@ -89,6 +89,14 @@ describe('Neon Shrine: one row over a head', () => {
     assert.ok(!s.flags[Z.heardFlag(d)])
     s.map.enemies = []
     assert.deepEqual(play(s, 100).map(r => r.id), [d.id], 'and another time it is said whole')
+    // He walks on, and is out of earshot before it is said: not heard either.
+    const kid = ROWS.find(r => r.fresh)
+    s = at(kid, 'overworld', { x: 16.5, y: 14.5 })
+    while (!s.aside) play(s, 1 / 60)
+    s.hero.x += 7
+    step(s, inp({ move: { x: 1, y: 0 } }))
+    assert.equal(s.aside, null)
+    assert.ok(!s.flags[Z.heardFlag(kid)])
     // A box.
     s = at(d, 'overworld', spot)
     while (!s.aside) play(s, 1 / 60)
