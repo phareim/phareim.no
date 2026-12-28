@@ -134,6 +134,13 @@ export function silhouette(name: string, color: string, flip = false): Canvas {
   return c
 }
 
+/** Anything else made from a sprite, kept until that sprite is drawn anew (another look, the studio's rows): `key` is its name, a `|`, and what was done to it. */
+export function madeOf(key: string, make: () => Canvas): Canvas {
+  let c = tinted.get(key)
+  if (!c) tinted.set(key, c = make())
+  return c
+}
+
 /** What is drawn on `c` goes white, but its ink line and the dark of its face stay, so that one sees who it was. */
 export function blanch(c: Canvas) {
   const g = c.getContext('2d')!

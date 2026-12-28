@@ -7,14 +7,13 @@
  * he lifts. Everything about him comes from the take and its clock, never from the painter's: a frame of him is the same
  * whoever asks for it.
  */
-import { keptMap } from '../../base/pixel/kept'
 import type { Dir, GameState, Ghost, ItemId, TakeFrame } from '../types'
 import { COMBO, TILE, WINDUP } from '../types'
 import { swingAngle } from '../engine/index'
 import { glides } from '../pace'
 import type { Blow } from './blow'
 import { itemSpriteName } from './itemIcon'
-import { ghostSprite, sprite, spriteRows } from './sheet'
+import { ghostSprite, madeOf, sprite, spriteRows } from './sheet'
 import type { Light } from './tiles'
 import type { Item } from './wild'
 
@@ -45,13 +44,9 @@ export interface GhostEnv {
 
 /** How many of a picture's lines are there, as he comes up out of the dark and goes back into it: every fourth, then two, then three. */
 const LINES = [0, 2, 1, 3]
-const thin = keptMap<string, HTMLCanvasElement>()
 
 /** One of his frames printed twice, in cyan and in magenta, a px apart: what is heard through the tape before it comes. */
-function apart(name: string, flip: boolean): HTMLCanvasElement {
-  const key = `${name}|${flip}|apart`
-  let c = thin.get(key)
-  if (c) return c
+const apart = (name: string, flip: boolean) => madeOf(`${name}|${flip}|apart`, () => {
   const src = sprite(name, flip)
   const { width: w, height: h } = src
   const from = src.getContext('2d')!.getImageData(0, 0, w, h).data
@@ -60,7 +55,7 @@ function apart(name: string, flip: boolean): HTMLCanvasElement {
     const i = (y * w + x) * 4
     return x < 0 || x >= w || !from[i + 3] ? 0 : 0.42 + 0.58 * Math.sqrt((from[i]! * 0.3 + from[i + 1]! * 0.59 + from[i + 2]! * 0.11) / 255)
   }
-  c = document.createElement('canvas')
+  const c = document.createElement('canvas')
   c.width = w + 1
   c.height = h
   const g = c.getContext('2d')!
@@ -72,24 +67,20 @@ function apart(name: string, flip: boolean): HTMLCanvasElement {
     img.data.set([Math.round(47 + 208 * magenta), Math.round(20 + 200 * cyan), 235, 255], (y * (w + 1) + x) * 4)
   }
   g.putImageData(img, 0, 0)
-  thin.set(key, c)
   return c
-}
+})
 
 /** One of his frames in phosphor, with `n` of every four of its lines (4: all). */
 function lines(name: string, flip: boolean, n: number, ahead = false): HTMLCanvasElement {
   const whole = ahead ? apart(name, flip) : ghostSprite(name, flip, false, true)
-  if (n >= 4) return whole
-  const key = `${name}|${flip}|${n}|${ahead}`
-  let c = thin.get(key)
-  if (c) return c
-  c = document.createElement('canvas')
-  c.width = whole.width
-  c.height = whole.height
-  const g = c.getContext('2d')!
-  for (let y = 0; y < c.height; y++) if (LINES.indexOf(y % 4) < n) g.drawImage(whole, 0, y, c.width, 1, 0, y, c.width, 1)
-  thin.set(key, c)
-  return c
+  return n >= 4 ? whole : madeOf(`${name}|${flip}|${n}|${ahead}`, () => {
+    const c = document.createElement('canvas')
+    c.width = whole.width
+    c.height = whole.height
+    const g = c.getContext('2d')!
+    for (let y = 0; y < c.height; y++) if (LINES.indexOf(y % 4) < n) g.drawImage(whole, 0, y, c.width, 1, 0, y, c.width, 1)
+    return c
+  })
 }
 
 /** What has not happened yet, or not in this game, is no cardboard: this thin, the paper view gives a drawing neither an edge nor a shadow (`paper/standees.ts`). */
@@ -139,7 +130,7 @@ function himself(env: GhostEnv, n: Ghost, f: TakeFrame): (() => void) | null {
   const { key, flip } = env.key(at.way)
   const name = at.bare ? at.pose : `hero_${key}_${at.pose}`
   if (!spriteRows(name)) return null
-  // (He is not at rest: the picture is painted for every frame of the screen for as long as he moves.)
+  // (He walks: the picture never goes to rest on the pose clock for as long as he does.)
   if (!f.still || (f.ahead && f.pace > 0.5)) glides()
   return () => {
     const c = lines(name, !at.bare && flip, there, f.ahead)

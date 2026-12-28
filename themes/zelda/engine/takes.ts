@@ -183,9 +183,10 @@ function keep(s: GameState, id: string) {
 }
 
 /** The tape is cut: he is somewhere else, or somebody again. What was to be kept is kept as far as it goes. */
-function cut(s: GameState) {
+function cut({ s, w }: Ctx) {
   const r = s.rec!
-  if (r.keys.at(-1)?.pose === 'dead') keep(s, 'fall')
+  // (Not in a side view: nobody is seen there on Side B, and it is his next fall that counts.)
+  if (r.keys.at(-1)?.pose === 'dead' && mapInfo(w, r.map).def.kind !== 'side') keep(s, 'fall')
   for (const d of [...r.due]) keep(s, d.id)
   r.keys = []
   r.t = 0
@@ -210,7 +211,7 @@ export function stepTakes(c: Ctx, dt: number) {
       r.due.push({ id: d.id, t: AFTER })
     }
   }
-  if (r.map !== s.map.id || r.cell !== s.zoneIndex || (r.act === 'dead' && h.act !== 'dead') || Math.hypot(h.x - r.x, h.y - r.y) > JUMP) cut(s)
+  if (r.map !== s.map.id || r.cell !== s.zoneIndex || (r.act === 'dead' && h.act !== 'dead') || Math.hypot(h.x - r.x, h.y - r.y) > JUMP) cut(c)
   r.map = s.map.id
   r.cell = s.zoneIndex
   const did = moment(s, r)
@@ -269,13 +270,14 @@ function kept(s: GameState, d: TakeDef): Take | null {
 /** Out of doors he is seen from where the picture reaches him, and so much further, tiles. */
 const EDGE = 2
 
-/** Whom of himself he could see from where he stands, on Side B: one in a room, and none where somebody else's past is shown or a master of the place lives. */
+/** Whom of himself he could see from where he stands, on Side B: one in a room, and none where somebody else's past is shown, a master of the place lives, or he is still to go ahead of himself. */
 function inReach(world: World, s: GameState): TakeDef | null {
   if (s.view !== 'iso' || s.map.side || s.map.reel) return null
   const h = s.hero
   const info = mapInfo(world, s.map.id)
   const wound = walkAt(info.def, h.x, h.y)
-  if ((wound && condMet(s, world, wound.when, -1)) || roomOf(world, s)) return null
+  const { ahead } = info.def
+  if ((wound && condMet(s, world, wound.when, -1)) || roomOf(world, s) || (ahead && condMet(s, world, ahead.when, -1))) return null
   const rooms = roomed(info.def.kind)
   const wide = (s.sight?.x ?? 28) / 2 + EDGE
   const high = (s.sight?.y ?? 18) / 2 + EDGE
