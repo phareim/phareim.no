@@ -49,6 +49,7 @@ before(async () => {
       contents: `
         export * from './bestiary'
         export * from './render/bookPage'
+        export { createBookShell, toggleBookEdition } from './bookShell'
         export { SPRITES } from './render/sprites'
         export { DUNGEON_SPRITES } from './render/spritesDungeons'
         export { hudFont, hudGrid, hudScale, NEON_SKIN } from './render/hud'
@@ -66,6 +67,13 @@ before(async () => {
     platform: 'neutral',
     logLevel: 'error',
     external: ['./render/paper/view'],
+    plugins: [{
+      name: 'stub-vue',
+      setup(build) {
+        build.onResolve({ filter: /^vue$/ }, () => ({ path: 'vue', namespace: 'stub-vue' }))
+        build.onLoad({ filter: /.*/, namespace: 'stub-vue' }, () => ({ contents: 'export const shallowRef = v => ({ value: v })', loader: 'js' }))
+      },
+    }],
   })
   B = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
 })
@@ -222,20 +230,70 @@ describe('Monster Book layout', () => {
           assert.ok(joined.startsWith(expected.slice(0, 18)), `${where}: flavor renders ${sideB ? 'sideB' : 'Side A'} text`)
         }
       }
-      // Coast foe without sideB falls back cleanly to Side A flavor with printThrough = false.
-      const coastB = B.bookPageLayout(vw, vh, {
-        kills: allKills,
-        flags: {},
-        view: { filter: 'foes', page: 0, cursor: blobIdx },
-        sideB: true,
-        css,
-        keys: !scr.touch,
-        tabKeys: scr.touch ? B.TOUCH_KEYS : B.KEYBOARD_KEYS,
-        bottom,
-        safe: scr.safe,
-        font: F,
-      })
-      if (coastB.detail) assert.equal(coastB.detail.printThrough, false, `blob fallback on Side B ${scr.w}x${scr.h} d=${density}`)
+      // Regular coast foe renders its Side B phosphor margin note when present (30/30 complete) and Side A otherwise.
+      for (const sideB of [false, true]) {
+        const coast = B.bookPageLayout(vw, vh, {
+          kills: allKills,
+          flags: { 'item:cassette': true },
+          view: { filter: 'foes', page: 0, cursor: blobIdx },
+          sideB,
+          css,
+          keys: !scr.touch,
+          tabKeys: scr.touch ? B.TOUCH_KEYS : B.KEYBOARD_KEYS,
+          bottom,
+          safe: scr.safe,
+          font: F,
+        })
+        const where = `interactive stamp sideB=${sideB} ${scr.w}x${scr.h} d=${density}`
+        assert.equal(coast.canFlip, true, where)
+        assert.ok(coast.stamp && coast.stamp.interactive, `${where}: cassette owner always gets interactive SIDE A/B stamp`)
+        assert.equal(coast.stamp.label.text, sideB ? 'SIDE B' : 'SIDE A', where)
+        assert.ok(within(coast.stamp.box, page), `${where}: stamp inside page`)
+        for (const f of coast.filters) {
+          assert.ok(!meets(coast.stamp.box, f.box), `${where}: stamp box overlaps filter ${f.id}`)
+          assert.ok(!meets(coast.stamp.hit, f.hit), `${where}: stamp hit overlaps filter ${f.id} hit`)
+        }
+        assert.ok(!meets(coast.stamp.box, coast.title), `${where}: stamp overlaps title`)
+        if (coast.seal) assert.ok(!meets(coast.stamp.box, coast.seal.box), `${where}: stamp overlaps COMPLETE seal`)
+        if (coast.detail) {
+          assert.equal(coast.detail.printThrough, sideB && Boolean(coast.detail.entry.sideB), where)
+        }
+      }
+    }
+  })
+
+  it('toggles in-book Side A / Side B edition cleanly via bookShell and resets to world side on open()', () => {
+    let repaints = 0, turns = 0
+    const shell = B.createBookShell({ repaint: () => repaints++, moved: () => {}, turned: () => turns++ })
+    // Paint a minimal fake canvas so lastBookStampLayout() populates with canFlip = true.
+    const noop = () => {}
+    const fakeG = { fillStyle: '', fillRect: noop, drawImage: noop, clearRect: noop }
+    const prevDoc = globalThis.document
+    globalThis.document = { createElement: () => ({ width: 16, height: 16, getContext: () => fakeG }) }
+    try {
+      const s = Z.createGame(Z.WORLD, { seed: 1 })
+      s.flags['item:cassette'] = true
+      s.view = 'flat'
+      B.drawBookPage(fakeG, s, 320, 200, { keys: B.KEYBOARD_KEYS, view: shell.view(), css: 2, deck: null }, B.NEON_SKIN)
+      assert.equal(B.lastBookStampLayout()?.canFlip, true)
+      assert.equal(B.lastBookStampLayout()?.sideB, false)
+      // Click toggle flips Side A -> Side B in place without mutating s.view.
+      assert.equal(B.toggleBookEdition(), true)
+      assert.equal(shell.view().sideB, true)
+      assert.equal(s.view, 'flat', 'in-book flip does not mutate world tape polarity')
+      assert.equal(repaints, 1)
+      assert.equal(turns, 1)
+      // Pressing {VIEW} (KeyV) flips Side B -> Side A.
+      let prevented = false
+      assert.equal(shell.key({ code: 'KeyV', repeat: false, preventDefault: () => { prevented = true } }), true)
+      assert.equal(prevented, true)
+      assert.equal(shell.view().sideB, false)
+      // Reopening BOOK clears the override so it follows world s.view again.
+      shell.open()
+      assert.equal(shell.view().sideB, undefined)
+    } finally {
+      if (prevDoc === undefined) delete globalThis.document
+      else globalThis.document = prevDoc
     }
   })
 })

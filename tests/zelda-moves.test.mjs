@@ -4,11 +4,25 @@
 // is in `zelda-old-saves.test.mjs`.
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { load } from './zelda-load.mjs'
 import { arena as room } from './zelda-arena.mjs'
 
-let Z
-before(async () => { Z = await load() })
+const require = createRequire(import.meta.url)
+const esbuild = require('esbuild')
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../themes/zelda')
+
+let Z, M
+before(async () => {
+  Z = await load()
+  const out = esbuild.buildSync({
+    stdin: { contents: `export { allMovesMastered, credit } from './engine/moves'`, resolveDir: root, loader: 'ts' },
+    bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
+  })
+  M = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
+})
 
 const inp = (o = {}) => ({ move: { x: 0, y: 0 }, a: false, aPress: false, bPress: false, cycle: false, autoFace: false, ...o })
 const A = () => inp({ aPress: true, a: true })
@@ -231,6 +245,20 @@ describe('SLIP and mastery', () => {
     const hp1 = foe.hp
     go(A()); go(inp(), 30)
     assert.equal(hp1 - foe.hp, Z.COMBO[2].dmg + 1)
+  })
+
+  it('sets moves.mastered and allMovesMastered only once all 9 blade moves reach mastery', () => {
+    const { W, s, ev } = arena(1.2)
+    assert.equal(M.allMovesMastered(s.inv), false)
+    s.inv.moves = {}
+    for (const m of Z.MOVES) s.inv.moves[m.id] = m.need
+    const last = Z.MOVES.at(-1)
+    s.inv.moves[last.id] = last.need - 1
+    assert.equal(M.allMovesMastered(s.inv), false, '8 of 9 is not all mastered')
+    assert.ok(!s.flags['moves.mastered'], 'flag stays unset at 8 of 9')
+    M.credit(Z.ctx(W, s, ev), last.id)
+    assert.equal(M.allMovesMastered(s.inv), true, '9 of 9 reaches allMovesMastered')
+    assert.equal(s.flags['moves.mastered'], true, '9th mastery sets moves.mastered flag')
   })
 })
 

@@ -632,6 +632,8 @@ export function respawn(world: World, s: GameState, ev: GameEvent[] = []): GameE
   s.mode = 'play'
   s.hero.hp = s.hero.maxHp
   s.hero.invuln = 1.2
+  // (That he has fallen at least once, anywhere: the Keeper has noticed.)
+  setFlag(s, 'fell')
   // A death starts a boss's fight over: what it kept while the hero was out is lost.
   delete s.wounds
   // (The map the hero died in is let go with its foes: none of them writes its wounds down.)

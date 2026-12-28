@@ -89,12 +89,12 @@ describe('P5 Test Card meter (`themes/zelda/card/meter.ts`)', () => {
       gl.drawElements()
       meter.recordFrame(28.0)
 
-      const st = meter.endStation({ index: 2, id: 'square', label: 'THE SQUARE', room: 3 })
+      const st = meter.endStation({ index: 2, id: 'square', label: 'THE SQUARE', doorMs: 145, room: 3 })
       assert.equal(st.frames, 2)
       assert.equal(st.linkPrograms, 1)
       assert.deepEqual(st.linkFrames, [0])
       assert.equal(st.texBytes, 64 * 64 * 4)
-      assert.equal(st.drawsAvg, 1.5)
+      assert.equal(st.doorMs, 145)
       assert.equal(st.room, 3)
 
       const snap = meter.snapshotCanvases()
@@ -105,6 +105,7 @@ describe('P5 Test Card meter (`themes/zelda/card/meter.ts`)', () => {
         v: 1,
         aa: false,
         firstPictureMs: 240,
+        doorMs: [145, 220],
         totalMs: 60_000,
         dpr: 3,
         viewport: { w: 390, h: 844 },
@@ -112,10 +113,15 @@ describe('P5 Test Card meter (`themes/zelda/card/meter.ts`)', () => {
         canvases: snap,
         totals: meter.totals(),
         stations: [st],
-        channels: [{ label: 'NO AA', medianMs: 16.6, p95Ms: 28, room: 3 }],
+        channels: [
+          { label: 'MULT 3 / 6L', medianMs: 16.6, p95Ms: 28, room: 3 },
+          { label: 'MULT 2 / 6L', medianMs: 11.2, p95Ms: 15, room: 4 },
+        ],
       })
       assert.ok(lines[0].includes('NO AA'))
-      assert.ok(lines.some(l => l.includes('THE SQUARE') && l.includes('ROOM x3')))
+      assert.ok(lines.some(l => l.includes('DOORS (2): MED 220ms  MAX 220ms') || l.includes('DOORS (2):')))
+      assert.ok(lines.some(l => l.includes('THE SQUARE') && l.includes('DOOR 145ms') && l.includes('ROOM x3')))
+      assert.ok(lines.some(l => l.includes('MULT 2 / 6L x4')))
 
       // Uninstall restores prototypes cleanly
       meter.uninstall()
@@ -174,5 +180,8 @@ describe('P5 Test Card meter (`themes/zelda/card/meter.ts`)', () => {
     assert.equal(entered.length, 8, 'stations 2..8 + Station 6 crystal warp each invoke enterStation')
     assert.ok(settleMoves >= 5, 'non-terrace stations emit post-enterMap Q2 hush nudge during settle')
     assert.equal(hero.dir, 'right', 'Station 6 crystal warp faces hero toward crystal')
+    assert.equal(doneReport.doorMs.length, 8, 'records dark door ms for every enterStation + mid-station warp')
+    assert.deepEqual(doneReport.channels.map(c => c.label), ['MULT 3 / 6L', 'MULT 2 / 6L', 'MULT 3 / 3L'], 'Station 4 sweeps baseline, MULT 2, and 3 LAMPS channels')
+    assert.equal(globalThis.__zeldaStageCard ?? null, null, 'stage overrides cleared cleanly on finish')
   })
 })

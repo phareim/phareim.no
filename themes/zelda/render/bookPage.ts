@@ -25,6 +25,8 @@ export interface BookView {
   filter: BookFilter
   page: number
   cursor: number
+  /** Optional in-book cassette edition override (`null`/`undefined` follows world `s.view === 'iso'`). */
+  sideB?: boolean | null
 }
 
 export interface BookLabel extends Box { text: string }
@@ -64,14 +66,16 @@ export interface BookDetailBox {
 
 export interface BookLayout {
   wide: boolean
-  /** True when opened on Cassette Side B (`s.view === 'iso'`). */
+  /** True when showing the Cassette Side B phosphor edition. */
   sideB: boolean
+  /** True when the player owns THE B-SIDE and can flip editions right inside the book. */
+  canFlip: boolean
   tabs: Box
   title: BookLabel
   /** Crisp gold COMPLETE seal beside the title when every entry (30/30) is filled in and header room permits. */
   seal: { box: Box; label: BookLabel } | null
-  /** Compact cyan SIDE B margin stamp when opened on Side B and header room permits. */
-  stamp: { box: Box; label: BookLabel } | null
+  /** Compact SIDE A / SIDE B header stamp (interactive toggle pill when `canFlip` is true). */
+  stamp: { box: Box; hit: Box; label: BookLabel; interactive: boolean } | null
   filters: BookFilterBox[]
   cols: number
   rows: number
@@ -166,7 +170,17 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
   const list = filteredBestiary(o.view.filter)
   const titleText = `BOOK ${totals.seen}/${totals.total}`
 
-  // ---- Header row: tally + filter pills ----
+  // ---- Header row: tally + optional COMPLETE seal + SIDE A/B stamp + filter pills ----
+  const sideB = Boolean(o.sideB)
+  const canFlip = Boolean(o.flags['item:cassette'])
+  const complete = totals.seen === totals.total
+  const wantStamp = sideB || canFlip
+  const sealText = 'COMPLETE'
+  const stampText = sideB ? 'SIDE B' : 'SIDE A'
+  const sealW = complete ? textW(F, sealText) + 8 : 0
+  const stampW = wantStamp ? textW(F, stampText) + 6 : 0
+  const badgesW = (complete ? 5 + sealW : 0) + (wantStamp ? (complete ? 4 : 5) + stampW : 0)
+
   const headY = tabs.y + tabs.h + (short ? 2 : 4)
   const pillH = Math.max(11, Math.min(13, Math.ceil(22 / Math.max(0.5, o.css))))
   const pillGap = 4
@@ -175,18 +189,21 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
   const titleW = textW(F, titleText)
   const headerMaxW = Math.min(across - 4, 344)
   const hx0 = left + Math.floor((across - headerMaxW) / 2)
-  const sameRow = titleW + 8 + pillsTotalW <= headerMaxW
-  const title = label(F, titleText, sameRow ? hx0 : left + Math.floor((across - titleW) / 2), headY + Math.floor((pillH - LINE) / 2))
+  const sameRow = titleW + (canFlip ? badgesW : 0) + 8 + pillsTotalW <= headerMaxW
+  const row1FitW = titleW + (titleW + badgesW <= across - 4 ? badgesW : wantStamp && titleW + 5 + stampW <= across - 4 ? 5 + stampW : 0)
+  const titleX = sameRow ? hx0 : left + Math.floor((across - row1FitW) / 2)
+  const title = label(F, titleText, titleX, headY + Math.floor((pillH - LINE) / 2))
 
   let fx = sameRow ? hx0 + headerMaxW - pillsTotalW : left + Math.floor((across - pillsTotalW) / 2)
-  const fy = sameRow ? headY : headY + LINE + 3
+  const fy = sameRow ? headY : headY + pillH + 2
   const firstFilterX = fx
   const filters: BookFilterBox[] = FILTER_LABELS.map((f, i) => {
     const w = pillWidths[i]!
     const box: Box = { x: fx, y: fy, w, h: pillH }
     const lx = fx + Math.floor((w - textW(F, f.text)) / 2)
     const ly = fy + Math.floor((pillH - LINE) / 2)
-    const hit: Box = { x: fx - 1, y: Math.max(tabs.y + tabs.h, fy - 2), w: w + 2, h: Math.min(bottom - Math.max(tabs.y + tabs.h, fy - 2), pillH + 4) }
+    const hitTop = sameRow ? Math.max(tabs.y + tabs.h, fy - 2) : fy - 1
+    const hit: Box = { x: fx - 1, y: hitTop, w: w + 2, h: Math.min(bottom - hitTop, pillH + (sameRow ? 4 : 2)) }
     fx += w + pillGap
     return {
       id: f.id,
@@ -197,34 +214,37 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
     }
   })
 
-  // Optional crisp gold COMPLETE seal when 30/30 entries are recorded, and compact SIDE B margin stamp on Side B.
-  const sideB = Boolean(o.sideB)
-  const complete = totals.seen === totals.total
+  // Optional crisp gold COMPLETE seal when 30/30 entries are recorded, and SIDE A/B cassette edition stamp.
   const badgeMaxX = sameRow ? firstFilterX - 4 : right - 2
-  const badgeH = sameRow ? pillH : LINE + 2
-  const badgeY = sameRow ? headY : title.y - 1
-  const badgeMaxY = sameRow ? fy + pillH : fy
+  const badgeH = sameRow ? pillH : Math.min(pillH, LINE + 2)
+  const badgeY = sameRow ? headY : headY + Math.floor((pillH - badgeH) / 2)
+  const badgeMaxY = sameRow ? fy + pillH : fy - 1
   const badgeFitsY = badgeY >= tabs.y + tabs.h && badgeY + badgeH <= badgeMaxY
 
   let seal: BookLayout['seal'] = null
   if (complete && badgeFitsY) {
-    const sealText = 'COMPLETE'
-    const sealW = textW(F, sealText) + 8
     const sealX = title.x + title.w + 5
-    if (sealX + sealW <= badgeMaxX) {
+    const needAfter = canFlip ? 4 + stampW : 0
+    if (sealX + sealW + needAfter <= badgeMaxX) {
       const box: Box = { x: sealX, y: badgeY, w: sealW, h: badgeH }
       seal = { box, label: label(F, sealText, sealX + 4, badgeY + Math.floor((badgeH - LINE) / 2)) }
     }
   }
 
   let stamp: BookLayout['stamp'] = null
-  if (sideB && badgeFitsY) {
-    const stampText = 'SIDE B'
-    const stampW = textW(F, stampText) + 6
+  if (wantStamp && badgeFitsY) {
     const stampX = seal ? seal.box.x + seal.box.w + 4 : title.x + title.w + 5
     if (stampX + stampW <= badgeMaxX) {
       const box: Box = { x: stampX, y: badgeY, w: stampW, h: badgeH }
-      stamp = { box, label: label(F, stampText, stampX + 3, badgeY + Math.floor((badgeH - LINE) / 2)) }
+      const hitX = Math.max(left, stampX - 1)
+      const hitY = Math.max(tabs.y + tabs.h, badgeY - 2)
+      const hit: Box = {
+        x: hitX,
+        y: hitY,
+        w: Math.min(badgeMaxX - hitX, stampW + 2),
+        h: Math.min(badgeMaxY - hitY, badgeH + 4),
+      }
+      stamp = { box, hit, label: label(F, stampText, stampX + 3, badgeY + Math.floor((badgeH - LINE) / 2)), interactive: canFlip }
     }
   }
 
@@ -232,7 +252,9 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
   const last: BookLabel[] = []
   let footY = bottom
   if (o.keys) {
-    const hint = across >= 224 ? 'ESC RESUME · ARROWS PICK · ENTER FILTER' : 'ESC RESUME · ARROWS PICK'
+    const hint = canFlip
+      ? (across >= 252 ? 'ESC RESUME · ARROWS PICK · V SIDE' : across >= 210 ? 'ESC RESUME · V SIDE' : 'ESC RESUME · ARROWS PICK')
+      : (across >= 224 ? 'ESC RESUME · ARROWS PICK · ENTER FILTER' : 'ESC RESUME · ARROWS PICK')
     const hw = textW(F, hint)
     if (hw <= across - 4) {
       footY -= LINE + 1
@@ -372,10 +394,24 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
   const next = page < pages - 1 && countLbl ? makeWord('NEXT >', Math.min(cx0 + contentW - textW(F, 'NEXT >'), countLbl.x + countLbl.w + 14)) : null
 
   return {
-    wide, sideB, tabs, title, seal, stamp, filters, cols, rows, perPage,
+    wide, sideB, canFlip, tabs, title, seal, stamp, filters, cols, rows, perPage,
     totalEntries: list.length, complete, page, pages, cursor, cards, detail,
     prev, next, count: countLbl, last,
   }
+}
+
+export interface BookStampLayout {
+  filter0Hit: Box
+  stampHit: Box
+  canFlip: boolean
+  sideB: boolean
+}
+
+let lastBookStamp: BookStampLayout | null = null
+
+/** Latest painted Monster Book SIDE A/B stamp geometry (logical canvas px) for `BookPageButtons.vue` & `bookShell.ts`. */
+export function lastBookStampLayout(): BookStampLayout | null {
+  return lastBookStamp
 }
 
 export interface BookPageOpts {
@@ -435,7 +471,7 @@ export function drawBookPage(g: G, s: GameState, vw: number, vh: number, o: Book
     kills: s.kills,
     flags: s.flags,
     view: o.view,
-    sideB: s.view === 'iso',
+    sideB: o.view.sideB ?? (s.view === 'iso'),
     css: o.css,
     keys: !o.keys.touch,
     tabKeys: o.keys,
@@ -443,6 +479,9 @@ export function drawBookPage(g: G, s: GameState, vw: number, vh: number, o: Book
     safe: o.safe,
     font: F,
   })
+  lastBookStamp = L.stamp?.interactive && L.filters[0]
+    ? { filter0Hit: L.filters[0].hit, stampHit: L.stamp.hit, canFlip: L.canFlip, sideB: L.sideB }
+    : null
   o.placed?.(L)
 
   // Veil & Esc-menu top tabs
@@ -450,7 +489,7 @@ export function drawBookPage(g: G, s: GameState, vw: number, vh: number, o: Book
   g.fillRect(0, 0, vw, vh)
   drawMenuTabs(g, 'book', vw, L.tabs.y, o.keys, skin)
 
-  // Header tally, 30/30 gold seal, Side B phosphor stamp & filter pills
+  // Header tally, 30/30 gold seal, Side A/B stamp & filter pills
   const sideB = L.sideB
   const complete = L.complete
   F.draw(g, L.title.text, L.title.x, L.title.y, complete ? skin.prize : sideB ? '#d8f6ff' : WHITE, skin.outline)
@@ -464,11 +503,11 @@ export function drawBookPage(g: G, s: GameState, vw: number, vh: number, o: Book
   }
   if (L.stamp) {
     const st = L.stamp.box
-    paintFrame(g, st, '#0c1a36', skin.cool)
-    g.fillStyle = skin.hot
+    paintFrame(g, st, sideB ? '#0c1a36' : '#231747', sideB ? skin.cool : skin.hot)
+    g.fillStyle = sideB ? skin.hot : skin.cool
     g.fillRect(st.x + 1, st.y + 1, 1, 1)
     g.fillRect(st.x + st.w - 2, st.y + st.h - 2, 1, 1)
-    F.draw(g, L.stamp.label.text, L.stamp.label.x, L.stamp.label.y, skin.cool, skin.outline)
+    F.draw(g, L.stamp.label.text, L.stamp.label.x, L.stamp.label.y, sideB ? skin.cool : skin.hot, skin.outline)
   }
 
   for (const f of L.filters) {
