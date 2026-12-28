@@ -210,6 +210,25 @@ describe('the game keeps his place', () => {
     assert.equal(Z.tellLoose(Z.WORLD, again), false)
     assert.equal(Z.tellLoose(Z.WORLD, load(again)), false)
   })
+
+  it("Luna's block never comes to rest on the lab's doorstep, whoever stands in its way", () => {
+    const w = Z.WORLD.maps.wildwood.rows[0].length
+    const home = 21 * w + 52
+    for (let foe = 51; foe < 60; foe++) {
+      const s = Z.createGame(Z.WORLD, { seed: 1, at: { map: 'wildwood', entry: 'lab' } })
+      Object.assign(s.flags, { luna: true, 'luna.fed': true, [`psi:wildwood:${home}:${21 * w + 50}`]: true })
+      Z.enterMap(Z.WORLD, s, 'wildwood', 'lab', [])
+      const hound = s.map.enemies.find(e => e.kind === 'hound')
+      s.map.enemies = [Object.assign(hound, { x: foe + 0.5, y: 21.5 })]
+      Object.assign(s.hero, { x: 49.3, y: 21.5, dir: 'right', auto: null, act: 'idle' })
+      s.luna = { x: 48.5, y: 22.5, dir: 'right', walkT: 0, trail: [{ x: 48.5, y: 22.5 }], psi: 0 }
+      Z.stepGame(Z.WORLD, s, 1 / 60, { ...Z.NO_INPUT, aPress: true, a: true })
+      const again = Z.createGame(Z.WORLD, { seed: 1, save: Z.parseSave(JSON.parse(JSON.stringify(Z.toSave(s)))) })
+      assert.deepEqual([again.hero.x, again.hero.y], [52.5, 21.5])
+      for (let k = 0; k < 60; k++) Z.stepGame(Z.WORLD, again, 1 / 60, { ...Z.NO_INPUT, move: { x: 0, y: 1 } })
+      assert.ok(again.hero.y > 22.5, `a foe at ${foe}: he walks away from the door`)
+    }
+  })
 })
 
 describe('saves', () => {

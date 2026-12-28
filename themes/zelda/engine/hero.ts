@@ -1171,6 +1171,10 @@ export function psiPush(c: Ctx, tx: number, ty: number, d: Dir) {
     x = nx
     y = ny
   }
+  // Out in the open a block stays where it stops, so it never stops on a doorstep (a foe in its row can make it): whoever
+  // comes out there next, or continues a save there, would stand inside it.
+  const doorstep = () => Object.values(c.info.entries).some(e => Math.floor(e.x) === x && Math.floor(e.y) === y)
+  if (!roomed(c.info.def.kind)) while ((x !== tx || y !== ty) && doorstep()) { x -= v.x; y -= v.y }
   if (s.luna) { s.luna.psi = 0.7; s.luna.dir = toDir(tx + 0.5 - s.luna.x, ty + 0.5 - s.luna.y, s.luna.dir) }
   c.ev.push({ type: 'psi', x: tx + 0.5, y: ty + 0.5 })
   if (x === tx && y === ty) return
