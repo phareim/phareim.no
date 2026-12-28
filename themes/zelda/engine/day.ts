@@ -22,8 +22,8 @@
  * Pure engine: no randomness is drawn (ranks, twins and the ways in come from
  * hashes of where things stand), so seeded runs stay the same.
  */
-import type { Enemy, EnemyKind, GameState, MapState, Vec, World } from '../types'
-import { circleBlocked, mapInfo, moveCircle } from './map'
+import type { Enemy, EnemyKind, GameState, MapDef, MapState, Rect, Vec, World } from '../types'
+import { circleBlocked, mapInfo, moveCircle, setFlag } from './map'
 import { STATS, spawnEnemy } from './spawn'
 
 /** Seconds in a whole day. */
@@ -37,6 +37,22 @@ export const DAY = {
 
 /** The hours a look can be held at (the studio's `daytime` value): seconds into the day. */
 export const HOURS = { dusk: 0, night: 230, dawn: 430, noon: 580 } as const
+
+/** On a road that is the day (`MapDef.dayRoad`) a tile east is this many seconds of it, and a tile west takes them back. */
+const ROAD_TILE = 12
+
+/** Whether the hero stands on it. */
+export const onDayRoad = ({ hero: h }: GameState, r: Rect) => h.x >= r.x && h.x < r.x + r.w && h.y >= r.y && h.y < r.y + r.h
+/** The clock goes with the hero along such a road, whatever it is that carries him, so the way back is the way back. `x0`: where he stood before this step. */
+export function walkDay(s: GameState, road: NonNullable<MapDef['dayRoad']>, x0: number) {
+  const dx = s.hero.x - x0
+  if (s.daytime === null || !dx || !onDayRoad(s, road) || x0 < road.x || x0 >= road.x + road.w) return
+  // (Put back from a hole he has not come along it.)
+  if (Math.abs(dx) > 0.5) return
+  s.daytime = (s.daytime + dx * ROAD_TILE + DAY_LENGTH) % DAY_LENGTH
+  s.map.roamed = (s.map.roamed ?? 0) + Math.abs(dx) * ROAD_TILE
+  if (s.map.roamed >= DAY_LENGTH) setFlag(s, road.set)
+}
 
 /** How many foes the woods hold at `t`: 0 at noon, 1 at dusk and dawn, 2 at midnight. */
 const LEVEL: ReadonlyArray<readonly [number, number]> = [

@@ -813,6 +813,11 @@ every outdoor map; interiors and dungeons keep their own light.
   night the moon has a small cool one there. What floats in the lake is listed
   in `paper/zones/coast.ts` (`BOATS`, `LOTUSES`, `REEDS`), and the sun leaves
   dark water round each and round the hero.
+- **The road that is the day** (`MapDef.dayRoad`, `walkDay` in `engine/day.ts`): on the Paperwood's tape road before THE HEADS (rows 52 and
+  53, x 20 to 77) a tile east is twelve seconds of the day and a tile west takes them back, so its 58 tiles are a day but for two, and
+  he walks it in eleven seconds. This is how to keep an appointment with an hour; before the prism the road does nothing. There the
+  picture shows the hour in steps of 15 s (30 with reduced motion; `hourOf` in `renderer.ts`): a sky that followed him would be painted anew
+  twelve times a second, and is so three times. Nothing in the game says it is there but PLAY, once, to one who has walked a whole day on it.
 - **Ambient life** (`render/life/`): fairies, owls, wisps and other small critters
   round the hero, gated by map, ground and hour. `docs/games/neon-shrine-life.md`.
 - **Values** (under "Day and night"):
@@ -1284,8 +1289,15 @@ button says so. A person in front of the hero is skipped while a foe is awake
 within 8 tiles (as Luna is): the press swings, and the button says SWORD. Pictures:
 `render/spritesPad.ts` (coins: `item_bits`).
 
-A talk branch can end in a two-way question (`ask` on `TalkBranch`: two labels, a reply each; left/right or a tap picks, B closes). The town cat uses it: TALK or PET (2026-10-01).
+A talk branch can end in a two-way question (`ask` on `TalkBranch`: two labels, a reply each; left/right or a tap picks, B closes). The town cat uses it: TALK or PET (2026-10-01). A sign can end in one too (`ask` on `SignAlt`). The pointer starts on the first answer; `from: 1` puts it on the second, for a question whose first answer cannot be taken back (Bo's letter): whoever taps through a talk picks what it stands on.
 After lines close, A only swings until it has rested `TALK_REST` (0.35 s, restarted by each press), so mashing through someone's lines never starts them over (2026-10-06).
+
+**A grave for the ghost** (`worn` in `world/overworld.ts`). The rain has had the name off five of the fifteen stones in the Hollow
+Graves, one of them is the ghost's, and once he has the hero's ear (the bomb bag, and what he says of the tape) he tells what lay round
+it. From then on each worn stone asks HIS or NOT HIS, for as long as it takes; the right one pays at him, once. The five look like the
+rest (`KINDS` in `paper/zones/coast/graves.ts`; a new stone keeps it so) until his is found: from then on it has its word and no moss
+(`rubbed`). On Side B the rain has not been yet. A stone is not read with a foe awake within three tiles in plain sight, where a sign
+is: two zappers live there, and that press is a blow.
 
 **Dungeon pieces: gates and keys.** A gate is an `X` run with one
 `gate` mark; it opens for good once its condition holds (`open`: a flag,
