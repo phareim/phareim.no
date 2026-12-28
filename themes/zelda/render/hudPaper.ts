@@ -6,7 +6,7 @@
  *
  * All of it is hard px on the HUD's own grid, painted once for each size and kept.
  */
-import type { GameState, Enemy } from '../types'
+import type { Aside, GameState, Enemy } from '../types'
 import { BIG, bossOpen } from '../engine/index'
 import { BESTIARY } from '../bestiary'
 import { drawText, textWidth, GLYPH_H } from '../../base/pixel/font'
@@ -217,20 +217,100 @@ export function skinFor(s: GameState, _ui: FrameUI, turning = 0): Dress {
 /**
  * One row over somebody's head: a length of label tape, Luna's in her blue; a ghost has no tape, only letters of light.
  * (x, y): the middle of its foot; it keeps 4 px off the sides of a screen `vw` wide. 28 letters fit the narrowest phone.
+ * `tip`: the tape's nick towards who says it, at that x, under the tape or (`up`) over it.
  */
-export function drawAside(g: G, x: number, y: number, text: string, who: 'luna' | 'ghost' | 'town', side: Side, vw: number): Box {
+export function drawAside(g: G, x: number, y: number, text: string, who: 'luna' | 'ghost' | 'town', side: Side, vw: number, tip?: { x: number; up: boolean }): Box {
   const w = textWidth(text) + 8
   const at = Math.max(4, Math.min(vw - w - 4, Math.round(x - w / 2)))
-  const top = Math.round(y) - GLYPH_H - 4
+  const top = Math.round(y) - ROW_H
   if (who === 'ghost') {
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) drawText(g, text, at + 4 + dx, top + 2 + dy, '#04040e')
+    for (let i = 0; i < 9; i++) if (i !== 4) drawText(g, text, at + 3 + (i % 3), top + 1 + Math.floor(i / 3), '#04040e')
     drawText(g, text, at + 4, top + 2, '#c8fff0')
-    return [at, top, w, GLYPH_H + 4]
+    return [at, top, w, ROW_H]
   }
   const of = who === 'luna' ? 'luna' : side
-  const b = label(g, of, at, top, w, GLYPH_H + 4)
+  const b = label(g, of, at, top, w, ROW_H)
+  if (tip) {
+    const px = Math.max(at + 6, Math.min(at + w - 7, Math.round(tip.x)))
+    for (let i = 0; i < TIP; i++) {
+      const row = tip.up ? top - 1 - i : top + ROW_H + i
+      const half = TIP - 1 - i
+      g.fillStyle = LINE
+      g.fillRect(px - half - 1, row, half * 2 + 3, 1)
+      if (i === TIP - 1) g.fillRect(px, row + (tip.up ? -1 : 1), 1, 1)
+      g.fillStyle = LABEL[of][tip.up ? 1 : 2]
+      g.fillRect(px - half, row, half * 2 + 1, 1)
+    }
+  }
   drawText(g, text, at + 4, top + 2, LABEL[of][3], LABEL[of][2])
-  return b
+  return tip ? [b[0], b[1] - (tip.up ? TIP : 0), b[2], b[3] + TIP] : b
+}
+const ROW_H = GLYPH_H + 4
+/** How far the nick stands out. */
+const TIP = 3
+
+/** Where things are for a row, all in the HUD's own px. */
+export interface RowPlace {
+  vw: number
+  vh: number
+  /** Clear of the notch. */
+  safe: { top: number; right: number; left: number }
+  side: Side
+  /** Under the hearts' foot, and how far across they reach. */
+  hudEnd: number
+  hudFoot: number
+  /** The ground at a point in tiles, and the row over the head of a person who stands there. */
+  place(x: number, y: number): { x: number; y: number }
+  head(x: number, y: number, tall?: number): number
+  /** How tall whoever says it is, px of their drawing. */
+  tall: number
+  /** Half a person's breadth. */
+  half: number
+  /** The name that is up over a machine or a door, if one is. */
+  name: Box
+  reduced: boolean
+}
+
+/** On which side of whoever says it a row lies: it stays there as they walk, for as long as it can (one is reading it). */
+let lies: { of: Aside | null; low: boolean } = { of: null, low: false }
+const COMES = 0.12
+const GOES = 0.2
+
+/**
+ * A row in passing (`engine/asides.ts`) where it belongs: over the head of whoever says it, or at their feet when over it
+ * would be on the hero (she walks a step behind him, so on the way up he is just over her), on the hearts or on the name
+ * of a machine. Nobody in the picture, no row. It rises into place and goes as print goes; with reduced motion on it is
+ * there, and then not.
+ */
+export function layAside(g: G, a: Aside, hero: { x: number; y: number }, p: RowPlace): Box {
+  const at = p.place(a.x, a.y)
+  if (at.x < -p.half || at.x > p.vw + p.half || at.y < 0 || p.head(a.x, a.y, p.tall) > p.vh) return NOTHING
+  const w = textWidth(a.line) + 8
+  const { top, left, right } = p.safe
+  const x = Math.max(left + 4, Math.min(p.vw - right - w - 4, Math.round(at.x - w / 2)))
+  const h = p.place(hero.x, hero.y)
+  const [heroTop, heroFoot] = [p.head(hero.x, hero.y) - 2, h.y + 3]
+  /** Would a row whose foot is on `y` be over him? */
+  const onHim = (y: number) => x < h.x + p.half + 2 && x + w > h.x - p.half - 2 && y > heroTop && y - ROW_H - TIP < heroFoot
+  /** The name of a machine or a door goes first: is a row there in its way? */
+  const [nx, ny, nw, nh] = p.name
+  const onName = (y: number) => nw > 0 && x < nx + nw + 2 && x + w > nx - 2 && y + TIP + 3 > ny && y - ROW_H - TIP - 2 < ny + nh
+  /** As high as it may lie: on the screen, clear of the hearts and of the corner's chart. */
+  const roof = ROW_H + 3 + Math.max(top, x < p.hudEnd + 3 ? p.hudFoot : 0, x + w > p.vw - right - CORNER_W ? top + CORNER_FOOT : 0)
+  const free = (y: number) => !onHim(y) && !onName(y)
+  const over = p.head(a.x, a.y, p.tall) - TIP - 1
+  const under = at.y + ROW_H + TIP + 4
+  const [canOver, canUnder] = [over >= roof && free(over), under - TIP - 1 >= roof && free(under)]
+  if (lies.of !== a) lies = { of: a, low: false }
+  if (lies.low ? !canUnder : !canOver && canUnder) lies.low = !lies.low
+  // (With no room for it on the screen over a head, a little lower; never on him.)
+  const foot = lies.low ? under : Math.max(over, roof)
+  if (!lies.low && !free(foot)) return NOTHING
+  const still = p.reduced
+  const comes = still ? 1 : Math.min(1, a.t / COMES)
+  const box = drawAside(g, x + w / 2, foot + Math.round((1 - comes) * 3) * (lies.low ? -1 : 1), a.line, a.who, p.side, p.vw, { x: at.x, up: lies.low })
+  if (!still) thin(g, box, Math.min(1, 0.4 + a.t / COMES, (a.stays - a.t) / GOES))
+  return box
 }
 
 // ---- a boss's strip ---------------------------------------------------------------------------------------------

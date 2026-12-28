@@ -472,6 +472,31 @@ export interface TalkBranch {
   ask?: TalkAsk
 }
 
+/** One row over somebody's head as the hero goes by: no press, no box (`engine/asides.ts` says when, `world/asides.ts` what). */
+export interface AsideDef {
+  /** Luna's and the town's are heard once in a save (`heard.<id>`), a ghost's once in a visit. */
+  id: string
+  /** `luna` while she is along, a ghost of Side B, or somebody of the town: his mark's id. */
+  who: string
+  /** The map; null: any. */
+  map: string | null
+  /** The hero is this near a spot (tiles)... */
+  near?: { x: number; y: number; r: number }
+  /** ...or in this room of a dungeon ("cx,cy")... */
+  cell?: string
+  /** ...or, with neither, this near whoever says it. */
+  within?: number
+  when?: Cond
+  /** She says it of a death: he has just been set down again (once a visit on each map). */
+  again?: true
+  /** Only to one who has just come in from the street and is walking by. */
+  fresh?: true
+  /** It answers what he has just read: hers need not lie so far apart. */
+  soon?: true
+  /** 28 letters at the most. */
+  line: string
+}
+
 /** Somebody standing by a deck on Side B: `dx`, `dy` from the machine's own tile, in tiles. */
 export interface CastDef { look: NpcLook; dx: number; dy: number; dir?: Dir }
 
@@ -817,6 +842,8 @@ export interface World {
   luna?: TalkBranch[]
   /** Maps she does not follow into (nor into any side map), and what she says, once, as the hero comes to the way down (an entry). */
   lunaStays?: { maps: string[]; at: { map: string; entry: string }; when: Cond; set: string; lines: string[] }
+  /** What is said in passing, one row over a head, and heard once (`engine/asides.ts`). The first that holds is said. */
+  asides?: readonly AsideDef[]
   /** Dialog opened when a new game (no save) starts, after any walk-out from the start entry. */
   intro?: { lines: string[]; who?: string | null }
   /**
@@ -1311,6 +1338,39 @@ export interface Follower {
   armed?: boolean
 }
 
+/** The row that is over a head now (`engine/asides.ts`): whose it is, what they look like and where they stand, seconds into it and how long it stays. */
+export interface Aside { id: string; line: string; who: 'luna' | 'ghost' | 'town'; look: string; x: number; y: number; t: number; stays: number }
+
+/** What keeps the next row waiting (`engine/asides.ts`), all in seconds of play. */
+export interface AsideClocks {
+  /** Until it is looked again whether there is something to say. */
+  next: number
+  /** Since the last row; since Luna's last; since she last spoke in a box. */
+  row: number
+  hers: number
+  told: number
+  /** Since anything went on: a foe near, a blow, a box, a door, the name of a place. */
+  calm: number
+  /** Since a key was touched. */
+  idle: number
+  /** Where that was: a new map, room, area or side begins it again. */
+  map: MapState | null
+  zone: number
+  area: string
+  view: ViewSide
+  /** The one whose place he is in, and since when. */
+  of: string
+  there: number
+  /** Whose box is open ('': nobody's); null: none is. */
+  box: string | null
+  /** Seconds since he was set down again after a death, till it is said or too late. */
+  fell: number | null
+  /** Seconds since he came in from the street; null: he came some other way. */
+  street: number | null
+  /** What has been said in this visit and is not kept. */
+  said: Record<string, true>
+}
+
 /** 'exit' is terminal like 'won': the screen stays dark and the shell navigates away. */
 /** 'finale': the ending's pictures (`engine/finale.ts`); play goes on where it was. */
 export type Mode = 'play' | 'scroll' | 'warp' | 'dialog' | 'get' | 'dying' | 'won' | 'exit' | 'finale'
@@ -1392,6 +1452,9 @@ export interface GameState {
   /** The echo on the floor, if one is left (`engine/echo.ts`). Never saved. */
   echo: Echo | null
   luna: Follower | null
+  /** One row over somebody's head (`engine/asides.ts`), and its clocks. Never saved. */
+  aside?: Aside | null
+  asides?: AsideClocks
   /**
    * Seconds into the day (`engine/day.ts`, 0 … 720), or null while the sun is
    * stuck on the horizon (before the Sun Prism).
@@ -1517,6 +1580,8 @@ export type GameEvent =
   | { type: 'warp' }
   | { type: 'talk' }
   | { type: 'text' } // a character was typed (throttled by the shell)
+  /** Somebody says a row in passing. */
+  | { type: 'aside'; who: Aside['who'] }
   | { type: 'choose' } // the YES/NO cursor moved
   | { type: 'back' } // an exit's lines were closed without leaving
   | { type: 'buy'; ok: boolean }
