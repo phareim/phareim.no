@@ -17,7 +17,7 @@ import { toDir } from './util'
 
 /** The middle of the fountain, tiles; and how near it he is when he is by it. */
 export const FOUNTAIN = { x: 79, y: 11 } as const
-const BY = 7
+const BY = 5
 /** How long after midnight he waits for him: till the blue of the morning. */
 const DARK = DAY.nightEnd + 40
 /** Where the KID stands to light them: at the end of the line. */

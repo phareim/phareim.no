@@ -2352,7 +2352,8 @@ function handleEvents(events: GameEvent[]) {
       case 'newYear':
         if (e.what === 'start') {
           paceWake(yearLasts(e.full) + 0.5)
-          if (e.full) playTrack(null)
+          // (Nor is the name of the place in front of the first of them, for one who has just come.)
+          if (e.full) { playTrack(null); ui.banner = null }
         } else if (e.what === 'over') {
           if (e.full) { playTrack(trackFor(state)); save = true }
         } else a?.sfx(e.what === 'up' ? 'rocket' : e.what === 'open' ? 'star' : 'fut')

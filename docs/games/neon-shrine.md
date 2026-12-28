@@ -849,7 +849,7 @@ every outdoor map; interiors and dungeons keep their own light.
   WHISPER WOODS was the KID's of the NIGHT MARKET. Once he has said so (`said.kid.chest`) he asks for three of them
   (`ny.given`, a `TalkAsk` with a `cost`), and hangs five rockets on a line by the fountain (the `rack`, an NPC that
   hides until then). They go up between `DAY.midnight` and the blue of the morning (330), the first time the hero is
-  within 7 tiles of the fountain at that hour, so never before the Prism, and a midnight spent elsewhere, or walked
+  within 5 tiles of the fountain at that hour, so never before the Prism, and a midnight spent elsewhere, or walked
   past on a road, is not used up: he said he would wait. Nine seconds and a half, no text, the hero may walk; the
   lamps go down by half, everybody looks up, no foe stirs, the music stops, and one who touches nothing sits down to
   it. Then `ny.done`, and one small rocket over the market every midnight he is there for. `GameState.newYear`
