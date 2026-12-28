@@ -12,6 +12,7 @@ import type { GameState, MapKind, TileChar, World } from '../types'
 import { TILE } from '../types'
 import { condMet, has, mapInfo } from '../engine/index'
 import { drawText } from '../../base/pixel/font'
+import { rug } from './furniture'
 import { sprite } from './sheet'
 import { crack, hash2, LATE, type Light } from './tiles'
 
@@ -80,6 +81,7 @@ export function paintLabBase(g: G, t: TileChar, px: number, py: number, tx: numb
     case '~': coolant(g, px, py, tx, ty, at); return true
     case 'O': labFloor(g, px, py, tx, ty, at); LATE.drop(g, px, py, tx, ty, (dx, dy) => at(dx, dy) !== 'O', LAB.coolant); return true
     case ',': labFloor(g, px, py, tx, ty, at); r(g, 'rgba(47,243,255,0.08)', px + 2, py + 2, T - 4, T - 4); return true
+    case 'f': rug(g, px, py, tx, ty, at); return true
     default: labFloor(g, px, py, tx, ty, at); return true
   }
 }

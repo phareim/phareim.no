@@ -162,8 +162,8 @@ function grass(g: G, px: number, py: number, tx: number, ty: number, at: At) {
 
 const bites = new Int8Array(80)
 
-/** The pixels of a path tile that the grass round it hangs over, and (`rim`) the one line of the path's own along them. */
-export function overgrow(tx: number, ty: number, at: At, put: (x: number, y: number, rim: boolean) => void) {
+/** The pixels of a path tile that the grass round it hangs over, and (`rim`) the one line of the path's own along them, in runs of `w` along a row. */
+export function overgrow(tx: number, ty: number, at: At, put: (x: number, y: number, w: number, rim: boolean) => void) {
   const green = (dx: number, dy: number) => openGround(at(dx, dy), (ex, ey) => at(dx + ex, dy + ey)) === 'grass'
   const [n, s, w, e] = [green(0, -1), green(0, 1), green(-1, 0), green(1, 0)]
   const [nw, ne, sw, se] = [green(-1, -1), green(1, -1), green(-1, 1), green(1, 1)]
@@ -184,10 +184,17 @@ export function overgrow(tx: number, ty: number, at: At, put: (x: number, y: num
     const d = x >= bites[y + 61]!
     return (a && (n || (nw && c) || (ne && d))) || (b && (s || (sw && c) || (se && d))) || (c && w) || (d && e)
   }
-  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
-    if (x > 3 && x < T - 4 && y > 3 && y < T - 4) { x = T - 5; continue }
-    if (over(x, y)) put(x, y, false)
-    else if (over(x, y - 1) || over(x, y + 1) || over(x - 1, y) || over(x + 1, y)) put(x, y, true)
+  for (let y = 0; y < T; y++) {
+    let [from, was] = [0, 0]
+    for (let x = 0; x <= T; x++) {
+      // (The middle of the tile is out of reach of every bite.)
+      if (x === 6 && y > 4 && y < T - 5) x = T - 5
+      const is = x === T ? 0 : over(x, y) ? 1 : over(x, y - 1) || over(x, y + 1) || over(x - 1, y) || over(x + 1, y) ? 2 : 0
+      if (is === was) continue
+      if (was) put(from, y, x - from, was === 2)
+      from = x
+      was = is
+    }
   }
 }
 
@@ -202,7 +209,7 @@ function pathTile(g: G, px: number, py: number, tx: number, ty: number, at: At) 
   const up = at(0, -1)
   if (isTree(up) || isWall(up) || isBuilding(up)) r(g, OW.pathD, px, py, T, 2)
   // The grass is the sheet above: it hangs over the path's edge, and its own edge lies along it.
-  overgrow(tx, ty, at, (x, y, rim) => r(g, rim ? OW.pathRim : OW.g0, px + x, py + y))
+  overgrow(tx, ty, at, (x, y, w, rim) => r(g, rim ? OW.pathRim : OW.g0, px + x, py + y, w, 1))
 }
 
 /** The beach: warm sand in soft drifts, a few shells, darker and wet along the water. */
@@ -288,7 +295,8 @@ function interiorFloor(g: G, px: number, py: number, tx: number, ty: number, at:
  */
 export function carpet(t: TileChar, at: At): boolean {
   if (t === ',') return true
-  if (t === 'i') return at(-1, 0) === ',' || at(1, 0) === ',' || at(-1, 0) === 'i'
+  // (A seat stands on what is beside it; seats in a row stand on one piece.)
+  if (t === 'i') return at(-1, 0) === ',' || at(1, 0) === ',' || at(-1, 0) === 'i' || at(1, 0) === 'i'
   return t === '.' && at(0, 1) === 'D' && (at(0, -1) === ',' || at(-1, 0) === ',' || at(1, 0) === ',')
 }
 
@@ -770,7 +778,7 @@ function lockedDoor(g: G, px: number, py: number, big: boolean) {
   const [x, w] = big ? [px + 3, 11] : [px + 4, 9]
   r(g, '#0b0616', px + 4, py + 3, 9, 5); r(g, '#0b0616', px + 5, py + 2, 7, 1)
   r(g, '#0b0616', x - 1, py + 7, w + 2, 8)
-  const bow = big ? '#c4861c' : '#cfc6ff'
+  const bow = big ? '#ffd23f' : '#cfc6ff'
   r(g, bow, px + 6, py + 3, 5, 1); r(g, bow, px + 5, py + 4, 2, 4); r(g, bow, px + 10, py + 4, 2, 4)
   r(g, '#ffd23f', x, py + 8, w, 6)
   r(g, '#fff1b0', x, py + 8, w, 1)

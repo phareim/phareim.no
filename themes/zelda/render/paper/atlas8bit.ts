@@ -871,27 +871,30 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     showGround()
   }
 
-  /** Half lets through what is under it. The paper's shader reads that off the ground's print and draws those pixels in phosphor on Side B (`FRAG_FINISH_PATCH`, `paperShader.ts`); on Side A they are the ink they were. */
-  function phosphorLine(X: number, Y: number): void {
+  /** Half lets through what is under it (`runs`: x, y and width, one after another). The paper's shader reads that off the ground's print and draws those pixels in phosphor on Side B (`FRAG_FINISH_PATCH`, `paperShader.ts`); on Side A they are the ink they were. */
+  function phosphorLine(runs: number[]): void {
     groundStaticCtx.globalCompositeOperation = 'destination-out'
     groundStaticCtx.fillStyle = 'rgba(0,0,0,0.5)'
-    groundStaticCtx.fillRect(X, Y, 1, 1)
+    for (let i = 0; i < runs.length; i += 3) groundStaticCtx.fillRect(runs[i]!, runs[i + 1]!, runs[i + 2]!, 1)
     groundStaticCtx.globalCompositeOperation = 'source-over'
   }
 
   /** The line along a path's edge (`overgrow`, `../tiles.ts`) is lit on Side B, so that the roads do not go out with the day. */
   function markPaths(map: MapState, rx0 = 0, ry0 = 0, rx1 = cols - 1, ry1 = rows - 1): void {
     if (map.terrain) return
+    const line: number[] = []
     for (let ty = ry0; ty <= ry1; ty++) for (let tx = rx0; tx <= rx1; tx++) {
       const t = map.tiles[ty * cols + tx]!
       if (tiers[ty * cols + tx] !== 'plaza' || t === '=' || onTerrace(tx, ty) || onStairs(tx, ty)) continue
-      overgrow(tx, ty, atFor(tx, ty), (x, y, rim) => { if (rim) phosphorLine(tx * T + x, ty * T + y) })
+      overgrow(tx, ty, atFor(tx, ty), (x, y, w, rim) => { if (rim) line.push(tx * T + x, ty * T + y, w) })
     }
+    phosphorLine(line)
   }
 
   /** Where land meets water it has been torn: a ragged cut edge on the land's own pixels, and the ink line inside it. (A beach has its foam.) */
   function paintShores(map: MapState, rx0 = 0, ry0 = 0, rx1 = cols - 1, ry1 = rows - 1): void {
     const wet = (x: number, y: number) => x >= 0 && y >= 0 && x < cols && y < rows && map.tiles[y * cols + x] === '~'
+    const line: number[] = []
     for (let ty = ry0; ty <= ry1; ty++) for (let tx = rx0; tx <= rx1; tx++) {
       const tier = tiers[ty * cols + tx]
       if ((tier !== 'grass' && tier !== 'plaza') || map.tiles[ty * cols + tx] === '=') continue
@@ -905,9 +908,10 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         if (d > 1) continue
         groundStaticCtx.fillStyle = d < 1 ? '#c8ac98' : '#1a1430'
         groundStaticCtx.fillRect(X, Y, 1, 1)
-        if (d === 0) phosphorLine(X, Y)
+        if (d === 0) line.push(X, Y, 1)
       }
     }
+    phosphorLine(line)
   }
 
   /** Copy static ground into live `groundCanvas` and upload ONCE per map version. */
