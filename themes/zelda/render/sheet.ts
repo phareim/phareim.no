@@ -196,13 +196,9 @@ const GHOST_TONES: ReadonlyArray<readonly [upTo: number, tone: readonly [number,
 ]
 const GHOST_LINE = 0.74
 
-/** A sprite as somebody who was here then: nothing but phosphor, with the tube's lines across. */
-export function ghostSprite(name: string, flip = false): Canvas {
-  const key = `${name}|${flip ? 'f' : ''}|ghost`
-  let c = tinted.get(key)
-  if (c) return c
-  const src = sprite(name, flip)
-  c = makeCanvas(src.width, src.height)
+/** `src` in nothing but phosphor, with the tube's lines across. */
+export function ghostTones(src: Canvas): Canvas {
+  const c = makeCanvas(src.width, src.height)
   const g = c.getContext('2d')!
   g.drawImage(src, 0, 0)
   const img = g.getImageData(0, 0, c.width, c.height)
@@ -215,6 +211,15 @@ export function ghostSprite(name: string, flip = false): Canvas {
     for (let j = 0; j < 3; j++) d[i + j] = tone[j]! * k
   }
   g.putImageData(img, 0, 0)
+  return c
+}
+
+/** A sprite as somebody who was here then. */
+export function ghostSprite(name: string, flip = false, flipV = false): Canvas {
+  const key = `${name}|${flip ? 'f' : ''}${flipV ? 'v' : ''}|ghost`
+  let c = tinted.get(key)
+  if (c) return c
+  c = ghostTones(spriteT(name, flip, flipV))
   tinted.set(key, c)
   return c
 }
