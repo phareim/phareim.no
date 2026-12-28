@@ -51,7 +51,7 @@ import { PAL } from './sprites'
 import { createBlow, HURT, SHOCK, type Chop, type Flash, type Held } from './blow'
 import { cutGlow, drawDoor, drawDying, hudStands, type DoorFrame } from './door'
 import { drawGhosts, GHOST_LIGHT } from './ghost'
-import { drawBossStrip, onStrip, skinFor } from './hudPaper'
+import { drawBossStrip, layAside, onStrip, PAPER_B, skinFor } from './hudPaper'
 import { queueWildlife } from './wildlife'
 import { queueLife } from './life'
 import { treeNow } from './tree'
@@ -101,6 +101,8 @@ export interface FoeView { lift?: (x: number, y: number) => number }
  * can say it: the row `h` classic px up the front of what stands on the tile round (x, y).
  */
 export interface Stands { at(x: number, y: number): Vec; px: number; top?(x: number, y: number, h: number): number }
+/** How tall a person's card is, classic px. */
+const HEAD = 16
 
 export interface FrameUI {
   paused: boolean
@@ -2143,7 +2145,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         }
         const { top: roof } = stands
         const rise = roof && ((x: number, y: number, h: number) => (oy - sp.oy + roof(x, y, h) * scale) / sp.scale)
-        ink(drawExitLabels(g, s, labels, lx, ly, sp.vw, sp.vh, ui.paused ? 0 : dt, ui.keys.touch ? 'TAP' : '', ui.reducedMotion, !ui.paused, hudFoot + 4, skin, zoom, place, (stands.px * scale) / sp.scale, rise))
+        const name = drawExitLabels(g, s, labels, lx, ly, sp.vw, sp.vh, ui.paused ? 0 : dt, ui.keys.touch ? 'TAP' : '', ui.reducedMotion, !ui.paused, hudFoot + 4, skin, zoom, place, (stands.px * scale) / sp.scale, rise)
+        ink(name)
+        // What somebody says in passing (`engine/asides.ts`), over nobody's head but their own.
+        const unit = (stands.px * scale) / sp.scale
+        if (s.aside && s.mode === 'play' && !ui.paused) ink(layAside(g, s.aside, s.hero, { vw: sp.vw, vh: sp.vh, safe: { top, left, right }, side: skin.card === PAPER_B.card ? 'B' : 'A', hudEnd, hudFoot, place, head: (x, y, tall = HEAD) => rise?.(x, y, tall) ?? place(x, y).y - tall * unit, tall: spriteRows(`${s.aside.look}_0`)?.length ?? HEAD, half: 9 * unit, name, reduced: ui.reducedMotion }))
       }
       // The view strip has the banner's place while it is up.
       if (ui.banner && !pageUp && s.mode !== 'dialog' && s.mode !== 'finale' && !(ui.strip && !ui.paused)) ink(drawBanner(g, ui.banner.text, ui.banner.t, sp.vw, sp.vh, skin, ui.reducedMotion))

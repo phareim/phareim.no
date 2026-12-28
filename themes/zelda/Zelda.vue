@@ -2204,7 +2204,8 @@ let told: { of: unknown; line: number; pick: string } = { of: null, line: 0, pic
 /** Each frame: a line of talk is told whole as it opens (on the canvas it is typed), with its answers and the one the cursor is on; then a turn of the cursor. With nobody talking, the name on a banner. */
 function tellWords() {
   const d = state.dialog
-  const of = d ?? ui.banner
+  const by = state.aside
+  const of = d ?? ui.banner ?? by
   const line = d?.line ?? 0
   const answers = d && asksChoice(d) ? d.ask?.options ?? ['YES', 'NO'] : null
   const pick = answers ? answers[d!.choice ?? 0]! : ''
@@ -2213,7 +2214,7 @@ function tellWords() {
   told = { of, line, pick }
   if (turned) say(pick)
   else if (d) say(subst(d.lines[line] ?? '', ui.keys) + (answers ? ` ${answers.join(' or ')}? ${pick}.` : ''))
-  else say(ui.banner?.text ?? '')
+  else say(ui.banner?.text ?? (by ? `${by.who === 'luna' ? 'LUNA: ' : ''}${by.line}` : ''))
 }
 
 /** The NEW GAME machine's lines closed: stop the world and ask. */
@@ -2301,7 +2302,7 @@ const SFX: Partial<Record<GameEvent['type'], SfxName>> = {
   cut: 'cut', shatter: 'shatter', lift: 'lift', throw: 'throw', unlock: 'unlock', gate: 'gate',
   choose: 'select', back: 'menu',
   plate: 'plate', crystal: 'crystal', push: 'push', bombPlace: 'bombPlace', boom: 'boom', disc: 'disc',
-  discHit: 'discHit', fall: 'fall', reflect: 'reflect', warp: 'stairs', text: 'text', talk: 'select',
+  discHit: 'discHit', fall: 'fall', reflect: 'reflect', warp: 'stairs', text: 'text', aside: 'aside', talk: 'select',
   error: 'error', cycle: 'select', died: 'die', bossPhase: 'bossRoar',
   hook: 'hook', hookHit: 'hookHit', pull: 'pull', psi: 'psi', glyph: 'glyph', lever: 'lever', land: 'land',
   gust: 'gust', bark: 'bark',

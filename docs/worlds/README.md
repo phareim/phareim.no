@@ -78,6 +78,7 @@ The Paperwood's own rules, for any map (`types.ts` has each field; `world/valida
   voices are heard, and what is far off behind them (`SectionDef.far`).
 - A map may be charted in materials of its own (`ChartArt`, added with the chunk: `addChartArt` in `render/pics.ts`), over its look's inks.
 - `World.lunaStays` names maps Luna does not follow into, and what she says at the way down.
+- `World.asides` (`world/asides.ts`): a row in passing over Luna's head, a ghost's or somebody's of the town, once (`docs/games/neon-shrine.md`, "In passing").
 
 ## How the lands speak
 

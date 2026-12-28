@@ -59,7 +59,7 @@ class Ctx {
 const SFX_NAMES = ['sword', 'spin', 'charge', 'hit', 'kill', 'clank', 'hurt', 'shock', 'die', 'cut',
   'shatter', 'lift', 'throw', 'coin', 'heart', 'key', 'chest', 'unlock', 'door', 'plate',
   'crystal', 'push', 'bombPlace', 'boom', 'disc', 'discHit', 'fall', 'pellet', 'laser',
-  'reflect', 'warp', 'stairs', 'text', 'menu', 'select', 'error', 'bossRoar', 'bossHit',
+  'reflect', 'warp', 'stairs', 'text', 'aside', 'menu', 'select', 'error', 'bossRoar', 'bossHit',
   'bossDie', 'kingFalls', 'crownFalls', 'knightFalls', 'llamaFalls', 'mistralFalls', 'deepseekFalls', 'geminiFalls', 'lowHp', 'gate', 'hook', 'hookHit', 'pull', 'psi', 'glyph', 'lever', 'land', 'beam', 'gust', 'bark',
   'flip', 'comet', 'hop', 'slip',
   'sword2', 'swordHeavy', 'hitHeavy', 'roll',
