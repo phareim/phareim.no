@@ -27,7 +27,7 @@ import { DRAWN_LOOK, GIRL_LOOK, type HeroLook } from './heroLook'
 import { PAL } from './sprites'
 import type { Light } from './tiles'
 import type { Item } from './wild'
-import { hudFont, NEON_SKIN, type HudSkin } from './hud'
+import { around, hudFont, NEON_SKIN, NOTHING, type Box, type HudSkin } from './hud'
 import { BOOKTABLE_H, GLOBE_H, LECTERN_H, queueBookTable, queueGlobe, queueLectern } from './library'
 import { EASEL_H, queueEasel } from './sketchbook'
 import { keptMap, onForget } from '../../base/pixel/kept'
@@ -2376,12 +2376,14 @@ export function nearExit(s: GameState): ExitSpot | null {
  * deck's word for A ('' beside a keyboard: the name alone). `zoom`: scene
  * px in HUD px, for a HUD on a grid of its own scale (the camera is then in
  * scene px on that grid, see `hudLayer`). `rise`: the row of a solid exit's top, in a view that knows it (`Stands.top`).
+ * Returns the box round all it drew.
  */
 export function drawExitLabels(
   g: G, s: GameState, st: LabelState, cx: number, cy: number, vw: number, vh: number,
   dt: number, keyA: string, reduced: boolean, show: boolean, minY = 2, skin?: HudSkin, zoom = 1,
   place?: (x: number, y: number) => { x: number; y: number }, unit = zoom, rise?: (x: number, y: number, h: number) => number,
-) {
+): Box {
+  let inked = NOTHING
   const F = hudFont(skin)
   const near = show && s.mode === 'play' ? nearExit(s) : null
   const exits = s.map.exits ?? []
@@ -2424,16 +2426,19 @@ export function drawExitLabels(
     x = Math.max(2, Math.min(vw - w - 2, x))
     y = Math.max(2, Math.min(vh - h - 2, y))
     g.globalAlpha = next
+    inked = around(inked, [x, y, w, h + 4])
     if (skin && skin !== NEON_SKIN) {
       // Another view's dress: its own panel, the name and the key in its colours.
-      skin.panel(g, x, y, w, h + 1, 'hot')
+      const tape = skin.label
+      if (tape) tape.draw(g, x, y, w, h)
+      else skin.panel(g, x, y, w, h + 1, 'hot')
       let sx = x + 4
-      F.draw(g, text, sx, y + 3, skin.text, skin.shadow)
+      F.draw(g, text, sx, y + 3, tape?.text ?? skin.text, tape?.shadow ?? skin.shadow)
       if (key) {
         sx += tw + 3
-        F.draw(g, '·', sx, y + 3, skin.hot)
+        F.draw(g, '·', sx, y + 3, tape?.key ?? skin.hot)
         sx += 2 + 3
-        F.draw(g, key, sx, y + 3, skin.cool, skin.shadow)
+        F.draw(g, key, sx, y + 3, tape?.key ?? skin.cool, tape?.shadow ?? skin.shadow)
       }
       g.globalAlpha = 1
       continue
@@ -2463,4 +2468,5 @@ export function drawExitLabels(
     }
     g.globalAlpha = 1
   }
+  return inked
 }
