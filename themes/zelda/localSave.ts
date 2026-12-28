@@ -4,7 +4,7 @@
  * write here is stamped so the two can be compared.
  */
 import { parseSave } from './engine/index'
-import { SAVE_KEY, BEST_KEY, CLEARED_KEY, type SaveData } from './types'
+import { SAVE_KEY, BEST_KEY, CLEARED_KEY, SUNSET_KEY, type SaveData } from './types'
 
 export function readLocalSave(): SaveData | null {
   try {
@@ -43,4 +43,13 @@ export function readLocalBest(): number | null {
 
 export function writeLocalBest(seconds: number): void {
   try { localStorage.setItem(BEST_KEY, String(seconds)) } catch { /* ignore */ }
+}
+
+/** Has the first ending been played to its end here? */
+export function readSunsetSeen(): boolean {
+  try { return localStorage.getItem(SUNSET_KEY) !== null } catch { return false }
+}
+
+export function writeSunsetSeen(): void {
+  try { localStorage.setItem(SUNSET_KEY, '1') } catch { /* ignore */ }
 }

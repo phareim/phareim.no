@@ -4,66 +4,18 @@
  * are one move of the camera, upward: the shelves let go, the tapes and everybody on them rise past the sheets the wood
  * is made of, and out over its crowns, whose lamps light as they pass. Then the one with the hat, the two sisters, what
  * is left of the sky, and the iron. Under reduced motion (`f.reduced`) each stands still at its best moment. The people are
- * cut in `finaleFigures.ts`. Comes with the lazy chunk.
+ * cut in `finaleFigures.ts`. A lazy chunk of its own, as the first ending's five are (`finaleSun.ts`).
  */
 import { drawText, textWidth } from '../../base/pixel/font'
 import { dither, INK, speck, type Canvas } from './foes/cutout'
+import { box, clamp, COOL, CREAM, ease, glow, has, HOT, layer, painterOf, shine, upright, wash } from './finaleKit'
 import { alma, BUST, flipped, GENT, gent, HAND, hand, HUES, ironOpen, mossa, voice, VOICE, type Look } from './finaleFigures'
 import { BACK, heroBack } from './finaleHero'
-import type { FinaleFrame, FinalePainter, G } from './pics'
+import type { FinaleFrame, G } from './pics'
 import { makeCanvas, silhouette, sprite } from './sheet'
-import { keptMap, onForget } from '../../base/pixel/kept'
+import { onForget } from '../../base/pixel/kept'
 
-const HOT = '#ff2fa0'
-const COOL = '#2ff3ff'
-const CREAM = '#fff4de'
 const { round, floor, min, max, sin, cos, abs, PI } = Math
-const clamp = (v: number, a = 0, b = 1) => max(a, min(b, v))
-const ease = (k: number) => { k = clamp(k); return k * k * (3 - 2 * k) }
-
-/** Sheets of the scenery, painted once for a size of screen; only the last size's are kept. */
-let size = ''
-const kept = keptMap<string, Canvas>()
-function layer(f: FinaleFrame, name: string, w: number, h: number, paint: (g: G, w: number, h: number) => void): Canvas {
-  const now = `${f.w}x${f.h}`
-  if (now !== size) { kept.clear(); size = now }
-  let c = kept.get(name)
-  if (!c) { c = makeCanvas(w, h); paint(c.getContext('2d') as G, w, h); kept.set(name, c) }
-  return c
-}
-const box = (g: G, c: string, x: number, y: number, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(round(x), round(y), w, h) }
-
-/** Rows of colours that run into one another in a checker, top to bottom. */
-function wash(g: G, w: number, y0: number, y1: number, inks: string[]) {
-  for (let y = y0; y < y1; y++) {
-    const k = ((y - y0) / (y1 - y0)) * (inks.length - 1)
-    const i = min(inks.length - 2, floor(k))
-    box(g, inks[i]!, 0, y, w)
-    g.fillStyle = inks[i + 1]!
-    for (let x = 0; x < 4; x++) if (dither(x, y, k - i)) for (let q = x; q < w; q += 4) g.fillRect(q, y, 1, 1)
-  }
-}
-/** Light with nothing round about it: a disc that thins out in a checker. */
-function glow(g: G, x: number, y: number, r: number, c: string, a = 1, flat = 1) {
-  x = round(x); y = round(y)
-  g.fillStyle = c
-  g.globalAlpha = a
-  for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
-    const d = Math.hypot(i, j / flat) / r
-    if (d < 1 && dither(x + i, y + j, (1 - d) * 0.75)) g.fillRect(x + i, y + j, 1, 1)
-  }
-  g.globalAlpha = 1
-}
-const glows = keptMap<string, Canvas>()
-/** The same, made once and laid on (a lamp in every tree would be too many to work out each frame). */
-function shine(g: G, x: number, y: number, r: number, c: string, a = 1) {
-  const key = `${r}${c}`
-  let s = glows.get(key)
-  if (!s) { s = makeCanvas(r * 2 + 1, r * 2 + 1); glow(s.getContext('2d') as G, r, r, r, c); glows.set(key, s) }
-  g.globalAlpha = a
-  g.drawImage(s, round(x) - r, round(y) - r)
-  g.globalAlpha = 1
-}
 
 /** Brown tape on its way up: a ribbon from (x, y) down, turning over as it goes, one face lit. */
 function tape(g: G, x: number, y: number, len: number, t: number, seed: number, wide = 3, bright = true) {
@@ -302,7 +254,7 @@ function sheets(g: G, f: FinaleFrame) {
     goer(g, x, y, i, t, 74)
   }
   // (The next picture is large: one sheet of it a frame, while there is time.)
-  if (f.t > 2) { const next = RIDGES.findIndex((_, i) => !kept.has(`ridge${i}`)); if (next >= 0) ridge(f, next) }
+  if (f.t > 2) { const next = RIDGES.findIndex((_, i) => !has(`ridge${i}`)); if (next >= 0) ridge(f, next) }
   if (f.t < 0.35 && !f.reduced) { g.globalAlpha = 1 - f.t / 0.35; box(g, '#0d0a1c', 0, 0, w, h); g.globalAlpha = 1 }
 }
 function lamp(g: G, x: number, y: number, on: boolean, t: number, seed: number) {
@@ -693,24 +645,6 @@ function steam(g: G, x: number, y: number, high: number, t: number) {
   }
 }
 
-/** Higher than a page: these are framed for it, and painted larger (`paintFinale`). */
-const upright = (f: { w: number; h: number }) => f.h > f.w * 1.5
 const NEAR = new Set(['sisters', 'king', 'iron'])
 const PICTURES: Record<string, (g: G, f: FinaleFrame) => void> = { shelves, sheets, crowns, hat, sisters, king, iron: (g, f) => (upright(f) ? helped : ironed)(g, f) }
-let plate: Canvas | null = null
-onForget(() => { plate = null })
-/** Where the grid's pixels are small (a phone's whole screen in single points), a picture is painted at half size or less and laid on larger. */
-export const paintFinale: FinalePainter = (g, f) => {
-  const paint = PICTURES[f.picture]
-  const k = NEAR.has(f.picture) && upright(f) ? max(1, round(f.w / 130)) : max(1, floor(min(f.w / 180, f.h / 190)))
-  if (!paint || k === 1) return paint?.(g, f)
-  const [w, h] = [Math.ceil(f.w / k), Math.ceil(f.h / k)]
-  if (!plate || plate.width !== w || plate.height !== h) plate = makeCanvas(w, h)
-  const own = plate.getContext('2d') as G
-  own.imageSmoothingEnabled = false
-  paint(own, { ...f, w, h })
-  const soft = g.imageSmoothingEnabled
-  g.imageSmoothingEnabled = false
-  g.drawImage(plate, 0, 0, w * k, h * k)
-  g.imageSmoothingEnabled = soft
-}
+export const paintFinale = painterOf(PICTURES, NEAR)
