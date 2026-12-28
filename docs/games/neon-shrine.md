@@ -787,6 +787,8 @@ every outdoor map; interiors and dungeons keep their own light.
 **How it starts.** A visitor stands on the plaza with nothing. Walking
 into Home Glade without the blade, the Keeper tells the story once (the
 area's `intro`, flag `intro`); the blade's chest is beside the hut door.
+From there until he may go it is eight pages, and that is the budget: what
+else there is to say of the buttons stands on MOVES.
 Before the blade there is no HUD, no swing, no B buzz, and the play clock
 (`state.elapsed`) stands still; it starts with the blade. `createGame(world,
 { save, at })` puts the hero at `at` (the plaza, or in front of the exit
@@ -1170,9 +1172,11 @@ floating stick on the left 60 %; round buttons with pictures and no
 letters: A always (its picture says what a press would do now, below), the roll (the hero curled up, a small green
 ring over B, beside A while there is no item) once there is the blade, B
 (the chosen item or the hop; the hop resting dims and fills from the bottom) and swap (two arrows) once there is an item or the hop, and the
-lines call them THE SWORD BUTTON, THE ROLL BUTTON, THE ITEM BUTTON and THE
-SWAP BUTTON (`keys.ts`, `{ROLL}` in a line: the blade's own lines name
-the chain and the roll); on a phone lying on its side
+lines call them THE BIG BUTTON, THE ROLL BUTTON, THE ITEM BUTTON and THE
+SWAP BUTTON (`keys.ts`; the first goes by its size, since its picture
+changes and it is there before the blade. The blade's own lines name the
+chain, the hop's the hop and the roll, and the swap is told of by whichever of
+the bombs and the hop comes second: `itemText`); on a phone lying on its side
 they sit lower and more side by side, the roll a size smaller over B, so
 the row stays out of the stick's 60 %; in the top-right corner a tap on the chart (or the stub indoors) opens the menu and a tap on the cassette turns it (paused, the deck holds the menu's buttons: RESUME and the next page round (ITEMS, MOVES, MAP, LOG); on ITEMS SOUND ON/OFF and TO TOWN, and a tap on a cell of the grid puts it on B; on MOVES ITEMS; on MAP VIEW; on LOG nothing more, and OLDER, NEWER and the DEV MODE row are pressed on the page); any tap moves a dialog on (a thumb that lands on the stick's side and stays down is the stick once the lines close);
 a tap on the right of the world also swings. The world fills the whole
