@@ -985,8 +985,8 @@ export interface Ghost { id: string; look: NpcLook; x: number; y: number; dir: D
 
 /** What he does in a take (`engine/takes.ts`), as far as its picture needs to know: the three blows of the chain, and `use` for a throw and the hook too. */
 export type TakePose = 'idle' | 'walk' | 'swing' | 'back' | 'lunge' | 'spin' | 'charge' | 'carry' | 'push' | 'use' | 'hurt' | 'get' | 'fall' | 'dead' | 'roll' | 'air'
-/** One moment of a take: `p` how far he is through the pose (0 to 1), `t` seconds into the take, `pace` tiles/s, `show` how much of him is there (0 to 1: he comes and goes), `still` for a photograph, `holds` what he lifts in the pose `get`, `ahead` for what he has not done yet. */
-export interface TakeFrame { pose: TakePose; p: number; t: number; pace: number; show: number; still: boolean; holds?: string; ahead?: true }
+/** One moment of a take: `p` how far he is through the pose (0 to 1), `t` seconds into the take, `pace` tiles/s, `show` how much of him is there (0 to 1: he comes and goes), `still` for a photograph, `holds` what he lifts in the pose `get`, `ahead` for what he has not done yet, `under` for what he did in another game. */
+export interface TakeFrame { pose: TakePose; p: number; t: number; pace: number; show: number; still: boolean; holds?: string; ahead?: true; under?: true }
 /** The tape that is running (`engine/takes.ts`): his last eleven seconds, and which of them is to be kept when. Never saved. */
 export interface Recorder {
   /** A key each quarter second: where he was, and what he did until the next (`told`: a blow, a blink, which nothing that lasts may write over). */
@@ -1305,6 +1305,8 @@ export interface Inventory {
    * `flags` because a build that does not know it keeps it for him (`kept`): a tab left open since yesterday may save.
    */
   takes?: Readonly<Record<string, string>>
+  /** The same of the games before this one, handed on by NEW GAME (`handOn`): each is seen, fainter, until he has done that thing in this one. */
+  under?: Readonly<Record<string, string>>
   /**
    * What the save's `inv` holds that this game has no use for: the parked places' treasures (docs/worlds/parked.md) and
    * any field a newer build wrote. Nothing reads it; `toSave` writes each back in its old place, as it came.

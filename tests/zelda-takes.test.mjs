@@ -163,4 +163,33 @@ describe('The takes', () => {
     const [g] = himself(u)
     assert.ok(g && !g.take.ahead && !g.take.still, 'then the tape has him')
   })
+
+  it('a new game is handed what he did in the last, fainter, until he has done it again', () => {
+    const s = Z.createGame(W, { seed: 3, at: { map: 'overworld', entry: 'glade' } })
+    s.inv.sword = true
+    s.inv.takes = { hook: `lab1|90.1o.${'mgR'.repeat(20)}|hook` }
+    s.inv.under = { hook: `lab1|90.1o.${'agh'.repeat(20)}`, luna: `wildwood|8c.7c.${'ggg'.repeat(20)}` }
+    const under = Z.handOn(s)
+    assert.deepEqual(under, { luna: s.inv.under.luna, hook: s.inv.takes.hook }, 'this one over those before it')
+    assert.equal(Z.handOn(Z.createGame(W, { seed: 3 })), undefined, 'nothing from a game where nothing happened')
+    const fresh = Z.createGame(W, { seed: 4 })
+    fresh.inv.sword = true
+    fresh.inv.under = under
+    fresh.flags['item:cassette'] = true
+    const t = again(fresh, 'overworld', 'glade')
+    assert.deepEqual(t.inv.under, under, 'the save has them')
+    assert.equal(t.inv.takes, undefined, 'and he has done nothing yet')
+    const inWood = () => {
+      Z.enterMap(W, t, 'wildwood', '', [], { x: 37.5, y: 33.5 })
+      t.mode = 'play'; t.hero.auto = null; t.map.enemies.length = 0
+      Z.setViewRule(t, 'iso')
+      for (let i = 0; i < 90; i++) Z.stepGame(W, t, 1 / 60, inp())
+      return himself(t)
+    }
+    const [g] = inWood()
+    assert.ok(g?.take.under, 'somebody has been here')
+    t.flags['luna.fed'] = true
+    t.flagsVersion = (t.flagsVersion ?? 0) + 1
+    assert.ok(inWood().every(o => !o.take.under), 'and is gone when he has done it himself')
+  })
 })

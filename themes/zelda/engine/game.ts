@@ -779,7 +779,7 @@ export function parseSave(raw: unknown): SaveData | null {
   const flags = r.flags as string[]
   // Whoever knew an art the game has dropped knows the HOP, as if the Keeper had taught it.
   const taught = !!arts.arts?.includes('hop') && !flags.includes('item:artHop')
-  const clean: Inventory = { ...base, ...pick(inv, k => INV.has(k)), keyrings: cleanRings(inv.keyrings), ...arts, takes: cleanTakes(inv.takes) }
+  const clean: Inventory = { ...base, ...pick(inv, k => INV.has(k)), keyrings: cleanRings(inv.keyrings), ...arts, takes: cleanTakes(inv.takes), under: cleanTakes(inv.under) }
   const kept = pick(inv, k => !INV.has(k) && !GONE_INV.has(k))
   if (Object.keys(kept).length) clean.kept = kept
   // Veteran saves past the first climax, already in Paperwood/Understory, or with heard decks keep Side B unlocked.
@@ -813,7 +813,7 @@ export function parseSave(raw: unknown): SaveData | null {
 }
 
 /** The fields the game reads from a save's `inv`. Any other (what the parked places gave: `docs/worlds/parked.md`) goes into `kept`, whatever it holds. */
-const INV: ReadonlySet<string> = new Set([...Object.keys(freshInv()), 'arts', 'moves', 'takes'])
+const INV: ReadonlySet<string> = new Set([...Object.keys(freshInv()), 'arts', 'moves', 'takes', 'under'])
 /** What the game dropped for good: dig & build's materials and hammer kind (gone 2026-11-26); tonics. */
 const GONE_INV: ReadonlySet<string> = new Set(['mats', 'build', 'tonics'])
 

@@ -92,8 +92,8 @@ function lines(name: string, flip: boolean, n: number, ahead = false): HTMLCanva
   return c
 }
 
-/** What has not happened yet is no cardboard: this thin, the paper view gives a drawing neither an edge nor a shadow (`paper/standees.ts`). */
-const FAINT = 0.5
+/** What has not happened yet, or not in this game, is no cardboard: this thin, the paper view gives a drawing neither an edge nor a shadow (`paper/standees.ts`). */
+const FAINT = 4 / 6
 
 /** Round and round, a quarter at a time. */
 const ROUND: readonly Dir[] = ['down', 'left', 'up', 'right']
@@ -146,10 +146,10 @@ function himself(env: GhostEnv, n: Ghost, f: TakeFrame): (() => void) | null {
     const x = n.x * T - cx
     const feet = n.y * T - cy + 6 - at.lift
     const { blade } = at
+    g.globalAlpha = f.ahead || f.under ? FAINT : 1
     const hold = () => { if (blade && there === 4) env.blade(g, x, feet - 7, env.aim(blade.a), { ink: 'ghost', rx: blade.r, body: c }) }
     const over = f.pose === 'carry' ? 'pot' : f.pose === 'get' && f.holds ? itemSpriteName(f.holds as ItemId) : null
     hold()
-    g.globalAlpha = f.ahead ? FAINT : 1
     g.drawImage(c, Math.round(x - c.width / 2), Math.round(feet - c.height))
     if (over && spriteRows(over)) {
       const o = lines(over, false, there)
@@ -188,6 +188,6 @@ export function drawGhosts(env: GhostEnv, items: Item[], lights: Light[], list: 
   }
   const far = (n: Ghost) => Math.hypot(n.x - hero.x, n.y - hero.y)
   for (const n of seen.sort((a, b) => far(a) - far(b)).slice(0, LIT)) {
-    lights.push({ x: n.x, y: n.y - 0.4, r: n.take ? 2.5 : 1.6, color: n.take?.ahead ? '#b06cff' : GHOST_LIGHT, a: n.take ? (n.take.ahead ? 0.4 : 0.6) * (env.reduced ? 1 : n.take.show) : 0.45 })
+    lights.push({ x: n.x, y: n.y - 0.4, r: n.take ? 2.5 : 1.6, color: n.take?.ahead ? '#b06cff' : GHOST_LIGHT, a: n.take ? (n.take.ahead || n.take.under ? 0.4 : 0.6) * (env.reduced ? 1 : n.take.show) : 0.45 })
   }
 }

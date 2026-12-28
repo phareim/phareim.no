@@ -131,6 +131,14 @@ export function cleanTakes(raw: unknown): Record<string, string> | undefined {
   return Object.keys(out).length ? out : undefined
 }
 
+/**
+ * What a new game is given of the one that ends (`Inventory.under`): a tape that is recorded over is never quite clean.
+ * What he did in this one, and beneath it what he did in those before and not again.
+ */
+export function handOn(s: GameState): Record<string, string> | undefined {
+  return cleanTakes({ ...s.inv.under, ...s.inv.takes })
+}
+
 // ---------------------------------------------------------------------------
 // Recording
 // ---------------------------------------------------------------------------
@@ -246,6 +254,12 @@ const stillOf = (d: TakeDef): Take | null => d.still
   : null
 const STILL: Readonly<Record<string, Take | null>> = Object.fromEntries(TAKES.map(d => [d.id, stillOf(d)]))
 
+/** Has he not done it yet in this game, somebody did in the last (`Inventory.under`): that take, or nothing. */
+function under(s: GameState, d: TakeDef): Take | null {
+  const raw = s.inv.under?.[d.id]
+  return raw && !s.inv.takes?.[d.id] && !(d.flag && has(s, d.flag)) ? takeOf(d.id, raw) : null
+}
+
 /** What this save has of a moment: its take, the photograph, or nothing. */
 function kept(s: GameState, d: TakeDef): Take | null {
   const raw = s.inv.takes?.[d.id]
@@ -266,10 +280,9 @@ function inReach(world: World, s: GameState): TakeDef | null {
   const wide = (s.sight?.x ?? 28) / 2 + EDGE
   const high = (s.sight?.y ?? 18) / 2 + EDGE
   const near = (x: number, y: number) => (rooms ? cellIndex(info, x, y) === s.zoneIndex : info.def.kind === 'interior' || (Math.abs(x - h.x) < wide && Math.abs(y - h.y) < high))
-  const def = TAKES.find((d) => {
-    const t = kept(s, d)
-    return t?.map === s.map.id && t.track.keys.some(k => near(k.x, k.y))
-  })
+  const here = (t: Take | null) => t?.map === s.map.id && t.track.keys.some(k => near(k.x, k.y))
+  // (Of this game before one of the last.)
+  const def = TAKES.find(d => here(kept(s, d))) ?? (s.inv.under && TAKES.find(d => here(under(s, d))))
   return def && !s.map.enemies.some(e => BIG.has(e.kind) && !e.dead && near(e.x, e.y)) ? def : null
 }
 
@@ -384,8 +397,10 @@ export function takesOn(world: World, s: GameState): Ghost[] {
   if (!shown || s.view !== 'iso') return []
   if (shown.id !== '*') {
     const d = TAKES.find(o => o.id === shown.id)
-    const take = d && kept(s, d)
+    const own = d && kept(s, d)
+    const take = own ?? (d && under(s, d))
     const g = take && take.map === s.map.id ? frameOf(take, shown.t) : null
+    if (g && !own) g.take!.under = true
     return g ? [g] : []
   }
   const room = roomOf(world, s)

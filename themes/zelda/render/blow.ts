@@ -319,7 +319,7 @@ export function createBlow(env: BlowEnv): Blow {
   let grip: { a: number; tip: number; spark: 0 | 1 | 2; at: number } | null = null
 
   /** The blades that are not his, for this frame's `trail` to lay over the picture: whose hand, which way, how far out its middle is, and what goes before it. */
-  let loose: Array<{ o: CutOut; x: number; y: number; a: number; r: number; body?: HTMLCanvasElement; at: number }> = []
+  let loose: Array<{ o: CutOut; x: number; y: number; a: number; r: number; body?: HTMLCanvasElement; at: number; thin: number }> = []
 
   function body(name: string, flip: boolean, sx = 1, sy = 1) { who = { name, flip, sx, sy, at: env.time() } }
 
@@ -333,7 +333,7 @@ export function createBlow(env: BlowEnv): Blow {
     // (On its card it would end at the card's foot, and be a paper arm: it goes over the picture as the hero's own does.)
     if (!env.side()) {
       const cam = env.camera()
-      loose.push({ o: bladeOf(name, askew(name), fh, fv, how.ink), x: (x + cam.x) / T, y: (y + HAND - 6 + cam.y) / T, a: angle, r: rx, body: how.body, at: env.time() })
+      loose.push({ o: bladeOf(name, askew(name), fh, fv, how.ink), x: (x + cam.x) / T, y: (y + HAND - 6 + cam.y) / T, a: angle, r: rx, body: how.body, at: env.time(), thin: g.globalAlpha })
       return
     }
     const c = INKED[how.ink].sprite(name, fh, fv)
@@ -511,13 +511,15 @@ export function createBlow(env: BlowEnv): Blow {
     spinning = !!h.spin
     // The hero before what is north of his hand.
     mask = who?.at === time && !side ? maskOf(sprite(who.name, who.flip), hand.card, who.sx, who.sy) : null
-    for (const { o, x, y, a, r, body, at: then } of loose) {
+    for (const { o, x, y, a, r, body, at: then, thin } of loose) {
       if (then !== time) continue
       const S = sheets[1] ??= makeSheet(1)
       S.px.fill(0)
       const at = gridAt(place, x, y, 0)
       stamp(S, o, Math.round(SHEET_R + Math.cos(a) * r - o.w / 2), Math.round(SHEET_R + Math.sin(a) * r - o.h / 2), body && Math.sin(a) < AWAY ? maskOf(body, at.card) : null)
+      g.globalAlpha = thin
       laySheet(g, S, at)
+      g.globalAlpha = 1
     }
     loose = []
     const sweep = sweepOf(s, chop)
