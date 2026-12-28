@@ -868,6 +868,25 @@ every outdoor map; interiors and dungeons keep their own light.
   dev server with `__zelda.state.daytime` set by hand. In the lab,
   `PARAMS='{"daytime":"noon"}'` holds the light. `tests/zelda-day.test.mjs`
   covers the clock, its save, the woods by the hour and the light.
+- **New Year** (`engine/newyear.ts`, `render/newyear.ts`; `tests/zelda-newyear.test.mjs`). The chest of bombs in
+  WHISPER WOODS was the KID's of the NIGHT MARKET. Once he has said so (`said.kid.chest`) he asks for three of them
+  (`ny.given`, a `TalkAsk` with a `cost`), and hangs five rockets on a line by the fountain (the `rack`, an NPC that
+  hides until then). They go up between `DAY.midnight` and the blue of the morning (330), the first time the hero is
+  within 5 tiles of the fountain at that hour, so never before the Prism, and a midnight spent elsewhere, or walked
+  past on a road, is not used up: he said he would wait. Nine seconds and a half, no text, the hero may walk; the
+  lamps go down by half, everybody looks up, no foe stirs, the music stops, and one who touches nothing sits down to
+  it. Then `ny.done`, and one small rocket over the market every midnight he is there for. `GameState.newYear`
+  (seconds in, all five or one, how long he has been still) is never saved, and a map left in the middle has it
+  again. The times of each rocket are one table, `FIVE`, which the painter and the sounds (`rocket`, `star`, `fut`)
+  go by: two that open are a second apart or more. The painter is a chunk of its own (6 KB gz), asked for once the
+  rockets hang and the hero is east of the town; until it is here (`GameState.rockets`, the shell says) nothing
+  starts, and he waits. It cuts the stars with the plies of `foes/cutout.ts` (the small one out of two sheets of
+  petals, by how long he has played), ahead of time where the browser says it is idle, paints over the finished
+  world (`flashFade`), adds the stars' light to the frame's lamps (`queue`), and takes over how the `rack` and the
+  KID are drawn. On Side B the same card is drawn in light. With reduced motion nothing climbs, falls or flares: the
+  stars stand open and go. What the date is outside plays no part in it, but on the 31st of December and the 1st of
+  January the KID in town wishes a happy new year, once, and points to his cousin, who says what he is short of
+  (`Cond` `{ eve: true }`: `GameState.eve`, set by the shell from the visitor's clock, never saved).
 
 **How it starts.** A visitor stands on the plaza with nothing. Walking
 into Home Glade without the blade, the Keeper tells the story once (the

@@ -53,10 +53,13 @@ const PEOPLE = {
   },
   'q.act.busker': { happen: [['deck.whisper'], ['deck.leader'], ['deck.label'], ['deck.window'], ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], ['item:trackEngine'], ['pw.done'], night, ['said.boat.read'], ['said.boat.afloat']], due: [[['said.boat.read'], 'bo.letter']] },
   'q.map.kid': { happen: [['pw.done'], night], due: [] },
-  'kid': { happen: [['item:bombBag'], night], due: [[['item:bombBag'], 'said.kid.chest']] },
+  // (`eve` is no flag but the visitor's own New Year, `GameState.eve`.)
+  'kid': { happen: [['item:bombBag'], night, ['said.kid.chest', 'ny.given'], ['said.kid.chest', 'ny.given', 'ny.done'], ['eve']], due: [[['item:bombBag'], 'said.kid.chest']] },
+  'vendor': { happen: [['item:sword'], night, ['ny.done']], due: [] },
+  'townkid': { happen: [['item:sword'], night, ['eve']], due: [] },
   'ferryman': { happen: [['luna'], ['luna.home'], ['gateShut'], night], due: [] },
   // Who has nothing but what a night is to them.
-  ...Object.fromEntries(['townkid', 'vendor', 'beach.guitar', 'beach.hippie2', 'beach.twirler', 'beach.sleeper'].map(id => [id, { happen: [['item:sword'], night], due: [] }])),
+  ...Object.fromEntries(['beach.guitar', 'beach.hippie2', 'beach.twirler', 'beach.sleeper'].map(id => [id, { happen: [['item:sword'], night], due: [] }])),
 }
 
 const entOf = id => Object.values(Z.WORLD.maps).flatMap(m => Object.values(m.marks)).find(m => m.ent.t === 'npc' && m.ent.id === id && !m.ent.id.includes('/')).ent
@@ -90,6 +93,7 @@ describe('the promise', () => {
       const talk = (flags, second = false) => {
         s.flags = Object.fromEntries(flags.map(f => [f, true]))
         s.inv = { ...structuredClone(inv0), sword: flags.includes('item:sword'), bombBag: flags.includes('item:bombBag'), prism: flags.includes('item:prism') }
+        s.eve = flags.includes('eve')
         s.mode = 'play'
         s.dialog = null
         s.luna = null

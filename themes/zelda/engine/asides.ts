@@ -181,7 +181,7 @@ function trouble(c: Ctx, near: number): boolean {
   const { s } = c
   const h = s.hero
   const m = s.map
-  if (h.auto || h.knock || h.act === 'hurt' || h.side || m.projectiles.length || falling(s)) return true
+  if (h.auto || h.knock || h.act === 'hurt' || h.side || m.projectiles.length || falling(s) || s.newYear) return true
   return !s.hush && m.enemies.some(e => !e.dead && enemyActive(c, e) && Math.hypot(e.x - h.x, e.y - h.y) < near)
 }
 

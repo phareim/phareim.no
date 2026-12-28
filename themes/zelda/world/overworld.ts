@@ -21,7 +21,7 @@
  * desktop. tests/portal-world.test.mjs checks both. The town has no enemies.
  * Tile legend: types.ts. Marker chars are listed in `marks` below.
  */
-import type { MapDef, Mark, TalkAsk } from '../types'
+import type { MapDef, Mark, TalkAsk, TalkBranch } from '../types'
 import { INTRO } from './intro'
 import { gateWarp, LEFT_BEHIND } from './gates'
 
@@ -31,6 +31,24 @@ export const TOWN_W = 40
 /** The Keeper's own share in it, and what became of it: he tells the first once the king is down, the second when the sun has set. */
 const SOUP = ['KEEPER: FORTY-ONE YEARS I KEPT THAT SHRINE. ONE TUESDAY I WENT HOME FOR SUPPER.', 'KEEPER: IT WAS ONLY SOUP.']
 const SET = 'KEEPER: THE SUN SET. I WENT UP AND WROTE IT DOWN. TONIGHT I AM SITTING UP WITH IT, TO BE SURE.'
+
+/** Where things are, from the KID in town; and what he says first on the last and the first day of the year outside. */
+const WAYS = [
+  'KID: IF IT GLOWS, PRESS {A}. ARCADE WEST. PETTER NORTH, UNDER HIS NAME.',
+  'KID: THE SUN IS STUCK, SO NO BEDTIME. THE KEEPER, OUT EAST, WANTS IT MENDED. NO HURRY.',
+]
+const EVE = 'KID: HAPPY NEW YEAR, OUT THERE! IN HERE IT IS UP TO MY COUSIN. HE LIVES IN THE NIGHT MARKET.'
+/** What the KID in the NIGHT MARKET keeps his word on, and how he asks for his bombs back (`why` first, `yes` when he has them). */
+const MIDNIGHT = 'MIDNIGHT, BY THE FOUNTAIN. I WILL NOT START WITHOUT YOU.'
+const threeBombs = (why: string, yes: string): Pick<TalkBranch, 'lines' | 'ask'> => ({
+  lines: [why, 'KID: IF YOU HAVE SOME LEFT, I NEED THREE. FOR SCIENCE. DO NOT ASK MY MOM.'],
+  ask: {
+    options: ['THREE BOMBS', 'NOT NOW'],
+    replies: [[yes], ['KID: THAT IS WHAT MOM SAYS.']],
+    set: ['ny.given', null],
+    cost: { bombs: 3, short: ['KID: THAT IS NOT THREE. I CAN COUNT TO THREE.'] },
+  },
+})
 
 /** What Bo is told of the letter in the wood. The hero has never said a word, and NOTHING is the one time that is a lie. (It is under the pointer: he asks again after it, and a letter given is given.) */
 const LETTER: TalkAsk = {
@@ -92,7 +110,7 @@ export const OVERWORLD: MapDef = {
     'TT..HHHHHHHHH:,,,@,,,,,,,,,:.....:....TTTTT;..;..TTTTTTT..d.....;......,,,,,,~~~~,,,,y,,,..##.Ć..ć,.Ĉ..#',
     'TT..HHHHHHHHH,,,,,t~~~~t,,,t..:...T...TTTTT;;...;TTTTTTTT.......;......,,,,,,~~~~,,,,,,,,..##:....,....#',
     'TT..HHHHHHHHH,,,,,,~~~~,,Ω,,..ZZZ...:.TTTTTT;...;;TTTTTTTTTTT;;TTTTT#..,,,,,t~~~~t,,,,,,,....,,,,,,....#',
-    'TT.tHHHHHHHHHt,,8,,~~~~,,,,,.tZÞZt....TTTTTTTa.;;;;TTTTTTTTT;;;;TTTT#..,:,,,,,,,,,,,,,,:,.......+......#',
+    'TT.tHHHHHHHHHt,,8,,~~~~,,,,,.tZÞZt....TTTTTTTa.;;;;TTTTTTTTT;;;;TTTT#..,:,,,,,,,,,Ж,,,,:,.......+......#',
     'TT..HHHHUHHHH,,,,,t~~~~tu,,,,,,,.v:...TTTTTTT...d..;TTTTTT;;*;;TTTTT#.t,,,,,,,k,,,,,,,,,,t.##.ĉ..Ċ..ċ..#',
     'TT..,,,,,,,,,,,,,,,,,,,,,,,,.........TTTTTTTTT.....;;TTTT;;*;*;TTTTT#T..:nn..,,,,...nn:..T.##.....ō....#',
     'TTT..........,,,,,,,,,,,9,,,.........TTTTTTTTTT..TTTT;;;;;;;*;TTTTTT#TT*....:,,,,:....*..TT##T.Č..č..Ď.#',
@@ -402,13 +420,10 @@ export const OVERWORLD: MapDef = {
       ent: {
         t: 'npc', id: 'townkid', look: 'kid', wander: true,
         talk: [
-          {
-            when: { notFlag: 'item:sword' },
-            lines: [
-              'KID: IF IT GLOWS, PRESS {A}. ARCADE WEST. PETTER NORTH, UNDER HIS NAME.',
-              'KID: THE SUN IS STUCK, SO NO BEDTIME. THE KEEPER, OUT EAST, WANTS IT MENDED. NO HURRY.',
-            ],
-          },
+          // (On two days of the visitor's year, once.)
+          { when: { eve: true, flags: ['item:sword'], not: ['said.townkid.eve'] }, set: 'said.townkid.eve', lines: [EVE] },
+          { when: { eve: true, notFlag: 'said.townkid.eve' }, set: 'said.townkid.eve', lines: [EVE, ...WAYS] },
+          { when: { notFlag: 'item:sword' }, lines: WAYS },
           { when: { flags: ['item:prism'], not: ['said.townkid.night'] }, set: 'said.townkid.night', lines: ['KID: IT GETS DARK NOW. I HAVE A BEDTIME AGAIN. I HOPE YOU ARE HAPPY.'] },
           { lines: ['KID: IS THAT A REAL BLADE? DON\'T SWING IT AT THE CAT.', 'KID: THE ARCADE IS WEST. PETTER AND THE LIBRARY ARE UP NORTH.'] },
         ],
@@ -556,9 +571,25 @@ export const OVERWORLD: MapDef = {
       ent: {
         t: 'npc', id: 'kid', look: 'kid', wander: true,
         talk: [
+          { when: { eve: true, notFlag: 'item:bombBag' }, lines: ['KID: NEW YEAR? NOT WITHOUT MY BOMBS. THEY ARE IN A CHEST IN THE WOODS. IT IS A LONG STORY.'] },
           { when: { notFlag: 'item:bombBag' }, lines: ['KID: BUSHES AND POTS HIDE BITS. THE SHOP TAKES BITS. DO THE MATH.'] },
+          // New Year (`engine/newyear.ts`): his bombs, asked for once he has owned up to the chest; then a midnight.
+          { when: { flag: 'ny.done' }, lines: ['KID: AGAIN! MOM SAYS ONCE A YEAR. HOW LONG IS A YEAR? IS IT OVER YET?'] },
+          { when: { flags: ['ny.given', 'item:prism'] }, lines: ['KID: IT GETS DARK NOW! ' + MIDNIGHT] },
+          { when: { flag: 'ny.given' }, lines: ['KID: NOW I ONLY NEED A MIDNIGHT. DO YOU KNOW ANYBODY WHO CAN FIX THAT?'] },
           { when: { flags: ['item:prism'], not: ['said.kid.night'] }, set: 'said.kid.night', lines: ['KID: MOM SAYS THERE ARE NIGHTS NOW. I SAID WE HAD ONE ALREADY. WE ARE NOT SPEAKING.'] },
+          { when: { flags: ['said.kid.chest', 'item:prism'] }, ...threeBombs('KID: THOSE BOMBS WERE FOR NEW YEAR. NOW WE HAVE A MIDNIGHT, AND I HAVE NOTHING TO LIGHT.', 'KID: THREE! ' + MIDNIGHT) },
+          { when: { flag: 'said.kid.chest' }, ...threeBombs('KID: THOSE BOMBS WERE FOR NEW YEAR. BUT IT IS NEVER MIDNIGHT, SO IT IS NEVER NEW YEAR.', 'KID: THREE! NOW I ONLY NEED A MIDNIGHT. DO YOU KNOW ANYBODY WHO CAN FIX THAT?') },
           { set: 'said.kid.chest', lines: ['KID: YOU FOUND THE BOMBS IN THE WOODS? THAT WAS MY CHEST. DON\'T TELL MY MOM.'] },
+        ],
+      },
+    },
+    'Ж': {
+      ent: {
+        t: 'npc', id: 'ny.rack', look: 'rack', hide: { notFlag: 'ny.given' },
+        talk: [
+          { when: { flag: 'ny.done' }, lines: ['(AN EMPTY WASHING LINE, AND ONE SMALL ROCKET. SOMEBODY WATERS THE CARROT.)'] },
+          { lines: ['(A WASHING LINE OF ROCKETS, TIED TO STICKS. ONE IS A CARROT.)'] },
         ],
       },
     },
