@@ -456,6 +456,7 @@ describe('progression, gates and Echo floor safety', () => {
     for (let i = 0; i < Z.QUEST_STEPS; i++) {
       assert.ok(`${Z.questHint(i)} ${Z.LANDS_HINT}`.length <= Z.QUEST_ROOM, `step ${i} hint too long: ${Z.questHint(i)}`)
     }
+    for (const quiet of [false, true]) assert.ok(Z.questHint(Z.QUEST_STEPS, quiet).length <= Z.QUEST_ROOM, Z.questHint(Z.QUEST_STEPS, quiet))
     // Shrine-first: after Static King falls + B-Side taken, QUEST moves to Wildwood with LANDS_HINT and no dead-King line.
     const shrineFirst = newGame()
     Object.assign(shrineFirst.inv, { sword: true, bombBag: true, disc: true, bigKey: true })

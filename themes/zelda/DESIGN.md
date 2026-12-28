@@ -22,7 +22,7 @@ Shrine road is open from the start (2026-10-01): king first or Gate first,
 and the Sun Prism appears once both are done. The Wildwood part:
 `docs/games/wildwood.md`.
 
-Quest (`progress.ts`, twelve milestones, either road first; the hint follows the road the player has started, and is a rumour: who wants what, never which way or which door): blade · bomb bag · Luna · hook ·
+Quest (`progress.ts`, twelve milestones, either road first; the hint follows the road the player has started, and is a rumour: who wants what, never which door): blade · bomb bag · Luna · hook ·
 Mistral · Arc Blade · Gemini (the Gate shut) · rubble · disc · big key ·
 Static King · Sun Prism.
 

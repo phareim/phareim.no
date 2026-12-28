@@ -192,7 +192,7 @@ export const WILDWOOD: MapDef = {
     ']': sign(['HORIZON DEEP SITE. ELEVATOR TO THE DEEP LAB.', 'THE GRILLE OPENS WHEN THE WIND IN THE UPPER LAB IS STILLED.']),
     V: sign(
       ['TROLL BRIDGE. (THE BRIDGE IS GONE. THE TROLL IS NOT.)'],
-      ['TROLL BRIDGE - 1986. TOLL: ONE COIN.', '(IN CHALK, STILL WET: CLOSED TONIGHT. THE BRIDGE IS COMING TOO.)'],
+      ['TROLL BRIDGE - 1986. TOLL: ONE COIN.', '(IN FRESH CHALK: CLOSED TONIGHT. THE BRIDGE IS COMING TOO.)'],
     ),
     // ---- Things to find ----
     '0': { ent: { t: 'chest', id: 'ww.grove', item: 'bits20' } },

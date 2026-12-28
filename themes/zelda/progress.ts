@@ -11,14 +11,15 @@ import type { GameState, Inventory, SaveData } from './types'
  * road is open from the start (2026-10-01), so the Static King (steps 7–10)
  * and the Gate in the Deep Lab (2–6) can be done in either order.
  *
- * A hint is what people say, as `woodHint`'s are: who wants what, and which place it is said of. Never which way or which
- * door (the chart knows), never how. Each leaves room for `LANDS_HINT` after it in the box.
+ * A hint is what people say, as `woodHint`'s are: who wants what, and which place it is said of (the first one says which
+ * way too, for somebody who has only seen the town). Never which door, the chart knows, and never how. It stays true from
+ * the moment its step comes up until the step is done, and leaves room for `LANDS_HINT` after it in the box.
  */
 const STEPS: Array<{ short: string; hint: string }> = [
   { short: 'THE BLADE', hint: 'THE KEEPER, EAST ALONG THE COAST, NEEDS A PAIR OF HANDS. HE HAS A BLADE IN A CHEST.' },
   { short: 'THE BOMB BAG', hint: 'SOMETHING IN WHISPER WOODS GOES BOOM. THE KEEPER WANTS IT TO GO BOOM SOMEWHERE ELSE.' },
   { short: 'THE WILDWOOD', hint: 'THE DOOR THE STATIC CAME THROUGH IS STILL OPEN. A WAFFLE THIEF IN THE WILDWOOD KNOWS WHERE.' },
-  { short: 'THE HOOK', hint: 'HORIZON LAB HAS BEEN DARK SINCE TUESDAY. LUNA SAYS THERE IS A LLAMA IN IT, WITH A HOOK.' },
+  { short: 'THE HOOK', hint: 'HORIZON LAB WENT DARK ON TUESDAY. LUNA SAYS THERE IS STILL A LLAMA IN IT, WITH A HOOK.' },
   { short: 'MISTRAL', hint: "A WIND LIVES IN HORIZON LAB. IT TOOK A TROLL'S HAT OVER THE RAVINE. HE WOULD LIKE A WORD." },
   { short: 'THE ARC BLADE', hint: "LUNA'S OLD ROOM IS IN THE DEEP LAB, PAST THE RAVINE. SHE DOES NOT WANT TO GO IN ALONE." },
   { short: 'GEMINI', hint: 'LUNA WANTS THE GATE UNDER THE DEEP LAB SHUT. GEMINI DOES NOT. NEITHER DOES GEMINI.' },

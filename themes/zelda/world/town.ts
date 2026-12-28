@@ -227,7 +227,7 @@ export const ARCADE: MapDef = {
           {
             when: { flag: 'boss' },
             lines: [
-              'VENDOR: THE KING IS OFF THE BOARD! HE HAD THE TOP THREE AND NEVER ONCE PUT IN A COIN.',
+              'VENDOR: THE KING IS OFF THE BOARD! HE HAD THE TOP THREE, AND NOBODY EVER SAW HIM PLAY.',
               'VENDOR: THAT LEAVES ROOM AT THE TOP. SCORES ON FOUR CABINETS UNLOCK A SHIP IN THE HANGAR, TOO.',
             ],
           },
