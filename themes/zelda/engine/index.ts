@@ -4,11 +4,11 @@ export { mapDef, mapInfo, cellIndex, cellRect, cellDef, tileAt, raised, crystalA
 export { shardPos, SHARD_R, enemyActive } from './enemies'
 // A door whose map did not come (`World.lazy`).
 export { abortWarp, DOOR_SHUT, DOOR_SHUT_OFFLINE } from './abortWarp'
-export { aimOf, hasUseItem, swingAngle, swingDur, useItems } from './hero'
+export { aimOf, hasUseItem, spinReach, swingAngle, swingDur, swingReach, useItems } from './hero'
 // What a press of A would do (`action.ts`): the touch deck's picture, and the engine's own choice.
 export { aWould, type AWould } from './action'
 // The acrobatics and the arts (`moves.ts`)
-export { heroZ, airTime, mastered, moveCount, moveDef, knowsArt, artDef, artReady, artRest, isArt, ART_IDS } from './moves'
+export { heroZ, airTime, tempestReach, mastered, moveCount, moveDef, knowsArt, artDef, artReady, artRest, isArt, ART_IDS } from './moves'
 export { STATS } from './spawn'
 // The echo (`echo.ts`), and what the floor is stencilled with.
 export { echoMayStand, echoAim, ECHO_R } from './echo'
