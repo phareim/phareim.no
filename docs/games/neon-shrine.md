@@ -1218,6 +1218,10 @@ once a frame (a few tile and flag look-ups: about 1 µs).
 | lever | Pull | a lever not yet thrown; a mirror, a valve; a moon block Luna can push; the viewfinder |
 | coins | Buy | a shop's ware |
 
+Before there is a blade the press does nothing where the table says SWORD, and the pad is an empty ring with a cut-here line
+for an edge (`aPadOf`); while the hero holds the new blade up, it comes down on the pad once, in 0.4 s (not with
+reduced motion). All four pads have the paper's pale edge outside their ring, Side B's cyan one there (`--cut`).
+
 Every answer but the sword has a **cyan ring** (the second cue, for a thumb over
 the picture). The button follows an answer once it has held 150 ms
 (`A_PAD_HOLD`, `aPad.ts`), so walking past a row of pots does not flicker it,
