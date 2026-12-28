@@ -19,7 +19,7 @@
  *   (0,1) dorms   (1,1) hub     (2,1) psi room   ·     (1,1) shaft     ·
  *   (0,2) security(1,2) lobby   (2,2) stairwell  ·     (1,2) breaker (2,2) landing
  */
-import type { MapDef } from '../types'
+import type { Dir, GhostKey, GhostTrack, MapDef } from '../types'
 import { joinCells, ROCK } from './cells'
 
 // ---------------------------------------------------------------- floor 1
@@ -116,16 +116,16 @@ const PSI = [
 
 const SECURITY = [
   '################',
-  '#M.M.M....M.M.M#',
-  '#..............#',
-  '#...d......d...#',
-  '#..............#',
-  '#......1........',
+  '#M.M.M..w.M.M.M#',
+  '#..I......I....#',
+  '#...d..IJ..d...#',
+  '#.............I#',
+  '#...B..1........',
   '#...............',
-  '#..nn......nn..#',
-  '#......d.......#',
   '#..............#',
-  '#t............t#',
+  '#..nn......nn..#',
+  '#.....nd.......#',
+  '#t.........q..t#',
   '################',
 ]
 
@@ -212,11 +212,35 @@ const NOTE = (lines: string[], b?: string[]) => ({
 })
 
 const WAFFLE_NOTE = 'LAB NOTE: SUBJECT L MOVED A 40-KILO BLOCK TODAY. THEN ASKED FOR A WAFFLE.'
+/** A key of the test floor's tape: seconds, then a tile of the room (it starts at row 24). One second is one tile of floor. */
+const at = (t: number, x: number, y: number, dir: Dir, pose?: string): GhostKey => ({ t, x: x + 0.5, y: 24 + y + 0.5, dir, ...(pose ? { pose } : {}) })
+/** SUBJECT L, TAKE ONE: the block goes right, down, right, up, left. The second push and the third are lost. */
+const TAKE_ONE: GhostTrack[] = [
+  {
+    id: 'take.block', look: 'psiblock', keys: [
+      at(0, 4, 5, 'down'), at(1.6, 4, 5, 'down'), at(2.4, 6, 5, 'down'), at(3.6, 6, 5, 'down', 'off'),
+      at(6.4, 10, 8, 'down'), at(8, 10, 8, 'down'), at(8.8, 10, 3, 'down'), at(10.4, 10, 3, 'down'), at(11, 8, 3, 'down'),
+    ],
+  },
+  {
+    id: 'take.luna', look: 'luna', keys: [
+      at(0, 2, 5, 'right'), at(1, 3, 5, 'right'), at(1.5, 3, 5, 'right', 'psi'), at(2.5, 3, 5, 'right'), at(3.6, 5, 4, 'right', 'off'),
+      at(6.4, 9, 9, 'right'), at(7.2, 10, 9, 'up'), at(7.9, 10, 9, 'up', 'psi'), at(8.9, 10, 9, 'up'), at(9.6, 10, 5, 'up'), at(9.8, 11, 4, 'up'),
+      at(10, 11, 3, 'left'), at(10.3, 11, 3, 'left', 'psi'), at(11, 11, 3, 'left'), at(11.6, 11, 3, 'right'),
+    ],
+  },
+  { id: 'take.guard', look: 'guard', keys: [
+    at(0, 13, 9, 'left'), at(9.6, 13, 9, 'left'), at(10.6, 13, 5, 'left'), at(11.4, 12, 3, 'left'),
+    // The test is over. He looks right, he looks left, he bends down.
+    at(11.9, 12, 3, 'right'), at(12.2, 12, 3, 'left'), at(12.5, 12, 3, 'left', 'use'),
+  ] },
+]
 
 export const LAB1: MapDef = {
   id: 'lab1',
   name: 'HORIZON LAB',
   kind: 'dungeon',
+  resume: true,
   keyring: 'lab1',
   track: 'lab',
   look: 'lab',
@@ -249,6 +273,7 @@ export const LAB1: MapDef = {
     [SECURITY, LOBBY, STAIRS],
   ]),
   below: 'lab1b',
+  walks: [{ at: { x: 0, y: 24, w: 16, h: 12 }, from: 1.5, to: 14.5, row: 30, when: { flag: 'lab1.power' }, tracks: TAKE_ONE }],
   marks: {
     '@': { ent: { t: 'entry', id: 'start', dir: 'up' } },
     V: { tile: '>', ent: { t: 'warp', to: 'wildwood', entry: 'lab' } },
@@ -260,6 +285,12 @@ export const LAB1: MapDef = {
     g: { tile: 'X', ent: { t: 'gate', open: { plates: ['lab1.psi'] } } },
     j: { ent: { t: 'plate', id: 'lab1.psi' } },
     '1': { ent: { t: 'chest', id: 'lab1.key1', item: 'smallKey', appear: { clear: true } } },
+    w: { ent: { t: 'chest', id: 'lab1.picture', item: 'picture', appear: { plates: ['lab1.take'] } } },
+    J: { ent: { t: 'plate', id: 'lab1.take' } },
+    q: NOTE(
+      ['TEST FLOOR 2. ONE BLOCK, ONE MARK, FIVE PUSHES. PRIZE: OUTSIDE.'],
+      ['TEST FLOOR 2, AN OLD TAPE. THE MIDDLE OF IT IS GONE. SOMEBODY SAT ON IT.'],
+    ),
     '4': { ent: { t: 'chest', id: 'lab1.bits', item: 'bits20' } },
     '5': { ent: { t: 'chest', id: 'lab1.sideb', item: 'heartPiece' } },
     m: { ent: { t: 'npc', id: 'then.lab1.clerk', look: 'guard', dir: 'down', ghost: true, talk: [] } },
@@ -269,7 +300,8 @@ export const LAB1: MapDef = {
     '0': { ent: { t: 'item', id: 'lab1.container', item: 'heartContainer', appear: { flag: 'mistral' } } },
     N: { ent: { t: 'enemy', kind: 'llama', once: 'llama', dir: 'down' } },
     Q: { ent: { t: 'enemy', kind: 'mistral', once: 'mistral' } },
-    d: { ent: { t: 'enemy', kind: 'coil' } },
+    // (The coils of the security room are gone for good once its key is out and the power is on: the room is a test floor again.)
+    d: { ent: { t: 'enemy', kind: 'coil', hide: { flags: ['lab1.power', 'appear:lab1.key1'] } } },
     h: { ent: { t: 'enemy', kind: 'hound' } },
     a: { ent: { t: 'enemy', kind: 'glitch' } },
     r: NOTE([
@@ -301,6 +333,7 @@ export const LAB1B: MapDef = {
   id: 'lab1b',
   name: 'HORIZON LAB B1',
   kind: 'dungeon',
+  resume: true,
   keyring: 'lab1',
   track: 'lab',
   look: 'lab',

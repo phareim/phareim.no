@@ -64,7 +64,7 @@ export function prismRun(s, { Z, OX, inp, step, settle, walkTo, face, pressA, ki
   walkTo(s, 39, 21)
   for (let k = 0; k < 60; k++) step(s)
   killCell(s)
-  walkTo(s, 39, 18)
+  walkTo(s, 43, 15)
   face(s, 'up'); pressA(s)
   assert.equal(s.inv.keys, 2)
   // Hub west door → crystal room

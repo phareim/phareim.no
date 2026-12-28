@@ -57,10 +57,13 @@ two forests make a ring. A warden stands in it until the hero has THE B-SIDE
 6. **The Deep Lab** (bunker, gated by `mistral`): **Room Eleven** (Luna's cell; the wall of Christmas
    lights blinks D-U-S-K; key 1) → the hall's letter floor: walk D, U, S, K → the vault: the **Arc Blade**
    → coolant room (hook over, hook down) → **DEEPSEEK** (key 2) → key 1 opens the chute: slide the block
-   north, east, then north into the hole (the psi room's answer, east first, goes past it); it lands on a plate one floor down → crystal relay to cyan → cut the
+   north, east, then north into the hole (the psi room's answer, east first, goes past it); it lands on a plate one floor down → crystal relay to cyan (one
+   free blow; the lock beside it, fifty bits, is two crystal blocks that are never down together, and wants a hand that strikes
+   after the hero is in: a bomb by the crystal, or the disc and quick feet) → cut the
    vines over the stairs → deep2: the block has opened the cage round the **big key** (a hero who
-   jumps down the chute after the block climbs the cage room's ladder back to the chute) → the static hall's
-   pink blocks are down (cyan), key 2, big key → **GEMINI** → heart container, Luna shuts the Gate
+   jumps down the chute after the block climbs the cage room's ladder back to the chute) → the static hall: a pit
+   before the door and static vines before the posts, so blade, then hook; the pink blocks are down (cyan), key 2 (the door
+   once open, a length of tape lies over the pit for good: `stamps`), big key → **GEMINI** → heart container, Luna shuts the Gate
    (`gateShut`) → the lift goes straight up to the Deep Woods.
 7. Back east: the Shrine as before. If the king is already down, the Prism now appears on its pedestal.
 
@@ -97,6 +100,12 @@ Hit rules: `engine/combat.ts` (`bossRules`); brains: `engine/bosses.ts`.
   Back within 2.2 tiles of where she joined (her fort), after the hero has been 3.5 tiles away, she
   sits down there (flag `luna.home`, an NPC again); her talk branch with `clear` ends it. A psi block
   without her says where she waits. `TalkBranch.clear` and `Cond { flags, not }` came with this.
+- **A past wound by walking** (`MapDef.walks`, `engine/ghosts.ts` `walkAt`): in the lab's security room, once the key is
+  out and the power is on, the coils are gone and Side B has an old tape of SUBJECT L's test. The hero's own x is its time,
+  a second a tile (`TAKE_ONE` in `world/lab1.ts`); two of her five pushes are missing (`pose: 'off'`), and are his to think of.
+  The block goes home when he leaves, the prize (`picture`, for Luna) stays. The strip on the floor, the light on it and the
+  head: `render/paper/zones/rooms/takeOne.ts`. He hears it too, two scraps to a tile, up as it runs and down as it runs back
+  (`hearWound`, sounds `scrubOn`, `scrubBack`, `scrubGap`). There the tanks are dry on Side B, or they would be the ghosts' own green.
 - **Letter stones** `{` and `MapDef.codes`; **levers** `}`; **crystal groups** (`MapDef.crystal`,
   one state in a flag across floors); **holes** (`MapDef.below`); **keyrings** (`MapDef.keyring`,
   each dungeon its own small and big keys); **room events** (`CellDef.events`: boss names, Luna's
@@ -106,7 +115,7 @@ Hit rules: `engine/combat.ts` (`bossRules`); brains: `engine/bosses.ts`.
 
 ### Checks
 
-`npm run test:zelda` runs `tests/wildwood.test.mjs`: Luna waiting at her fort, the letter stones, the labs' keys,
+`npm run test:zelda` runs `tests/wildwood.test.mjs`: Luna waiting at her fort, the letter stones, the labs' keys, SUBJECT L's tape and block,
 the Deep Lab's chute and ladder, and a **full scripted run** from the town's thicket to the Gate shutting
 (`tests/zelda-walk.mjs` is the shared walker). Each boss's fight and rule is `tests/zelda-gauntlet.test.mjs`, old
 saves `tests/zelda-old-saves.test.mjs`. As built (2026-09-24), boss fights were also played by simple scripted bots

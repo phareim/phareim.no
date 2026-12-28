@@ -10,7 +10,7 @@
  */
 import type { GameState, MapKind, TileChar, World } from '../types'
 import { TILE } from '../types'
-import { condMet, has, mapInfo } from '../engine/index'
+import { condMet, has, mapInfo, walkAt } from '../engine/index'
 import { drawText } from '../../base/pixel/font'
 import { rug } from './furniture'
 import { sprite } from './sheet'
@@ -152,13 +152,13 @@ export function paintLabObject(g: G, t: TileChar, px: number, py: number, tx: nu
 
 export function drawPsiBlock(g: G, px: number, py: number, glow = 0.6) {
   r(g, '#0b0616', px, py, T, T)
-  r(g, '#3a2466', px + 1, py + 1, 14, 14)
-  r(g, '#553488', px + 1, py + 1, 14, 3)
-  r(g, '#24163f', px + 1, py + 12, 14, 3)
+  // A lid seen from above, a front under it: a block, and no mat.
+  r(g, '#6b4bb0', px + 1, py + 1, 14, 4); r(g, '#9a7ae0', px + 1, py + 1, 14, 1)
+  r(g, '#3f2874', px + 1, py + 6, 14, 9); r(g, '#553488', px + 1, py + 6, 14, 1); r(g, '#24163f', px + 1, py + 13, 14, 2)
   // A crescent moon: Luna's mark.
   g.globalAlpha = glow
-  r(g, '#ff8ae0', px + 6, py + 5, 3, 1); r(g, '#ff8ae0', px + 5, py + 6, 2, 3); r(g, '#ff8ae0', px + 6, py + 9, 3, 1)
-  r(g, '#fff4ff', px + 5, py + 7, 1, 1)
+  r(g, '#ff8ae0', px + 7, py + 7, 3, 1); r(g, '#ff8ae0', px + 6, py + 8, 2, 4); r(g, '#ff8ae0', px + 7, py + 12, 3, 1)
+  r(g, '#fff4ff', px + 6, py + 9, 1, 2)
   g.globalAlpha = 1
 }
 
@@ -176,18 +176,28 @@ function post(g: G, px: number, py: number, lab: boolean) {
   r(g, '#ffffff', px + 5, py + 3, 1, 1)
 }
 
+/** Static vines: a knot of them with a long loose end and a short one in the air. It stands, for it stops a chain. */
 function vines(g: G, px: number, py: number, tx: number, ty: number) {
-  r(g, '#1a0718', px, py, T, T)
-  for (let i = 0; i < 7; i++) {
-    const x0 = Math.floor(hash2(tx, ty, 40 + i) * T)
-    let x = x0
-    for (let y = 0; y < T; y++) {
-      x += Math.round((hash2(tx * 3 + i, ty * 5 + y, 50) - 0.5) * 2)
-      x = Math.max(0, Math.min(T - 2, x))
-      r(g, i % 2 ? '#5a1440' : '#7a1c5a', px + x, py + y, 2, 1)
+  const n = (k: number) => hash2(tx, ty, k)
+  const long = (tx * 7 + ty * 11) & 1 ? 3 : 4
+  // The dark of it, a hump.
+  for (let x = 0; x < T; x++) r(g, '#1a0718', px + x, py + 3 + Math.floor((x - 7.5) ** 2 / 14), 1, 13 - Math.floor((x - 7.5) ** 2 / 14))
+  // Stalks that wind round each other from the floor up, the back ones first; the last two stand out of it and curl over.
+  for (const [i, x0] of [0.5, 11.5, 6, 3, 9].entries()) {
+    const out = i > 2
+    const [dark, body, light] = out ? ['#5a1440', '#a02c74', '#d0589a'] : ['#3c0d2c', '#6a184c', '#8a2464']
+    const top = i === long ? -4 : out ? 1 : 5 + i
+    const lean = i === 3 ? -1 : 1
+    let x = 0
+    for (let y = T - 1; y >= top; y--) {
+      x = Math.max(0, Math.min(T - 3, Math.round(x0 + Math.sin(y * 0.52 + n(50) * 6 + i * 2.1) * (out && y < 3 ? 0.8 : 1.7))))
+      r(g, dark!, px + x + 2, py + y, 1, 1); r(g, body!, px + x, py + y, 2, 1)
+      if (y % 3) r(g, light!, px + x, py + y, 1, 1)
+      if (out && y > 2 && y % 5 === 2) r(g, light!, px + (lean < 0 ? Math.max(0, x - 1) : Math.min(T - 1, x + 3)), py + y, 1, 1)
     }
+    if (out) { r(g, body!, px + x + (lean < 0 ? -1 : 1), py + top - 1, 2, 1); r(g, '#ff6ab0', px + x + (lean < 0 ? -2 : 3), py + top, 1, 2) }
   }
-  for (let i = 0; i < 3; i++) r(g, '#ff3b8c', px + Math.floor(hash2(tx, ty, 60 + i) * 14), py + Math.floor(hash2(tx, ty, 70 + i) * 14), 1, 1)
+  for (const [i, x] of [3, 8, 12].entries()) r(g, i === 1 ? '#ffd0ec' : '#ff3b8c', px + x + Math.floor(n(60 + i) * 2), py + 6 + Math.floor(n(70 + i) * 8), 1, 1)
 }
 
 function stone(g: G, px: number, py: number, lab: boolean) {
@@ -278,10 +288,11 @@ export function drawLabLive(
   if (!lab) return false
   switch (t) {
     case 'I': {
-      const f = Math.floor(tm * 3 + tx) % 2
-      const spr = sprite(`prop_tank_${f}`)
+      // (In a past that is wound by walking they are empty: lit, they are the very green the ghosts are.)
+      const dry = s.view === 'iso' && !!walkAt(info.def, wx, wy)
+      const spr = sprite(dry ? 'prop_tank_dry' : `prop_tank_${Math.floor(tm * 3 + tx) % 2}`)
       g.drawImage(spr, px + 8 - spr.width / 2, py + T - spr.height)
-      lights.push({ x: wx, y: wy - 0.6, r: 1.8, color: '#3fd8b0', a: 0.55 })
+      if (!dry) lights.push({ x: wx, y: wy - 0.6, r: 1.8, color: '#3fd8b0', a: 0.55 })
       return true
     }
     case 'M': {
