@@ -76,6 +76,9 @@ function walkIn(w, s, door) {
   assert.fail(`no way into the door to ${door.to} on ${s.map.id}`)
 }
 
+/** The way from one map to another. */
+const way = (w, from, to) => Z.mapInfo(w, from).warps.find(d => d.to === to)
+
 describe('the dungeons\' chunk', () => {
   it('the split changes nothing: the same maps, rewards, doors and exits, in two parts', () => {
     const core = Object.keys(Z.CORE.maps)
@@ -128,10 +131,12 @@ describe('the dungeons\' chunk', () => {
     assert.equal(Z.createGame(w, { save: old }).explored?.['fr:3,4'], undefined)
     const at = (map, entry) => Z.mapInfo(w, map).entries[entry]
     assert.ok(Z.doorAhead(w, 'overworld', at('overworld', 'gate-fell')) && !Z.doorAhead(w, 'overworld', at('overworld', 'start')), 'the chunk is fetched near a door into it, not in town')
+    const wood = Z.mapInfo(Z.WORLD, 'paperwood').entries
+    assert.ok(Z.sideAhead(Z.WORLD, 'paperwood', wood.spine) && !Z.sideAhead(Z.WORLD, 'paperwood', wood[way(Z.WORLD, 'wildwood', 'paperwood').entry]), 'the side view\'s painter near a door into one, not at the wood\'s gate')
 
     const copy = Z.worldStartingAt('overworld', 'start', w)
     const s = onMap(w, 'wildwood')
-    const door = Z.mapInfo(w, 'wildwood').warps.find(d => d.to === 'paperwood')
+    const door = way(w, 'wildwood', 'paperwood')
     walkIn(w, s, door)
     let arrive
     const hold = Z.newHold(() => Z.loadDungeons(() => new Promise(r => { arrive = r }), w))
@@ -155,7 +160,7 @@ describe('the dungeons\' chunk', () => {
 
   it('a door is held for the walls behind it too, and the dark after it until they stand', async () => {
     const w = { ...Z.CORE, maps: { ...Z.CORE.maps, ...Z.DUNGEONS }, lazy: { pending: false } }
-    const door = Z.mapInfo(w, 'wildwood').warps.find(d => d.to === 'paperwood')
+    const door = way(w, 'wildwood', 'paperwood')
     const walk = () => { const s = onMap(w, 'wildwood'); walkIn(w, s, door); return s }
     let s = walk()
     let come, asked = 0, stands = false
@@ -279,7 +284,7 @@ describe('the dungeons\' chunk', () => {
           contents: `export * from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'
             export { CORE } from './world/core'; export { loadDungeons } from './dungeonLoad'; export { SPRITES } from './render/sprites'
             export { sprite } from './render/sheet'; export { createRenderer } from './render/renderer'; export { itemSpriteName } from './render/itemIcon'
-            export { B_ITEMS } from './types'`,
+            export { loadSideStage } from './render/sideStage'; export { B_ITEMS } from './types'`,
           resolveDir: zelda, loader: 'ts', sourcefile: 'home.ts',
         },
         bundle: true, splitting: true, format: 'esm', outdir: dir, platform: 'neutral', logLevel: 'error', external: ['./render/paper/view'],
@@ -314,6 +319,16 @@ describe('the dungeons\' chunk', () => {
       await H.loadDungeons()
       if (rows[0]) assert.ok(H.sprite(rows[0]).width > 1 && H.sprite(rows[0], true).width > 1)
       assert.deepEqual(rows.filter(n => !Object.hasOwn(H.SPRITES, n)), [])
+
+      // The side view's painter is a file of its own again: a map that needs it says so at its door (`Hold.scenery`), a
+      // fetch that failed is forgotten, and whoever is there without it still gets a picture, though the dark is held for it.
+      const spine = H.createGame(H.CORE, { seed: 7, at: { map: 'spine', entry: 'top' } })
+      assert.equal(renderer.scenery('understory'), null)
+      await assert.rejects(H.loadSideStage(() => Promise.reject(new TypeError('Failed to fetch'))))
+      draw(spine)
+      assert.equal(renderer.built(spine), false)
+      await renderer.scenery('spine')
+      assert.deepEqual([renderer.scenery('spine'), renderer.built(spine)], [null, true])
       // (Adding the rows looked each name up first.)
       missing.clear()
 

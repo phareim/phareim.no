@@ -70,7 +70,8 @@ import { mapInfo, cellIndex, cellRect } from ${JSON.stringify(join(repo, 'themes
 import { charted, reveal, revealAround } from ${JSON.stringify(join(repo, 'themes/zelda/engine/explore.ts'))}
 import { TILE_INFO } from ${JSON.stringify(join(repo, 'themes/zelda/world/tiles.ts'))}
 import { drawMapPage, mapPageFor, atlasBox } from ${JSON.stringify(join(repo, 'themes/zelda/render/mapPage.ts'))}
-import { HIRES_WINDOW_SKIN, NEON_SKIN, hudGrid, hudScale } from ${JSON.stringify(join(repo, 'themes/zelda/render/hud.ts'))}
+import { NEON_SKIN, hudGrid, hudScale } from ${JSON.stringify(join(repo, 'themes/zelda/render/hud.ts'))}
+import { HIRES_WINDOW_SKIN } from ${JSON.stringify(join(repo, 'themes/zelda/render/hud16.ts'))}
 import { KEYBOARD_KEYS, TOUCH_KEYS } from ${JSON.stringify(join(repo, 'themes/zelda/keys.ts'))}
 
 const CASES = ${JSON.stringify(CASES)}

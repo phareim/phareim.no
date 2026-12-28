@@ -226,8 +226,11 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
   mesh.frustumCulled = false
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   mesh.setColorAt(0, white)
-  // (There from the start with nothing in it, so that its shader is made with the map and not at the first blow.)
+  // (There from the start with nothing in it for one frame so its shader compiles with the map,
+  // then hidden via `mesh.visible = false` whenever empty so quiet frames skip the draw call.)
   mesh.count = 0
+  mesh.visible = true
+  let warmed = false
   group.add(mesh)
 
   const scraps = makeScrapPool(MAX_CONFETTI, '#ffd23f')
@@ -422,6 +425,8 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
     }
 
     poseAccum = 1
+    warmed = true
+    mesh.visible = true
   }
 
   /** On a step: where they are now, and how many still fly. `low`: from how high over his feet the hero is left clear. */
@@ -489,11 +494,20 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
   function update(dt: number, reducedMotion = false, groundY = 0.06, heroX = -99, heroZ = -99): void {
     if (live <= 0 && ribLive <= 0) {
       mesh.count = 0
+      if (warmed) mesh.visible = false
+      else warmed = true
       return
     }
+    warmed = true
     const clampedDt = Math.max(0, Math.min(0.05, dt))
     ;({ active: live, nextHigh: highWater } = stepPool(scraps, highWater, clampedDt, groundY, heroX, heroZ, 0.3))
     ;({ active: ribLive, nextHigh: ribHighWater } = stepPool(ribbons, ribHighWater, clampedDt, groundY, heroX, heroZ, -0.7))
+    if (live <= 0 && ribLive <= 0) {
+      mesh.count = 0
+      mesh.visible = false
+      return
+    }
+    mesh.visible = true
 
     // Seen on the 12 fps stop-motion beat.
     poseAccum += clampedDt
@@ -501,6 +515,7 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
     if (poseAccum < step) return
     poseAccum = 0
     mesh.count = lay(ribbons, ribHighWater, lay(scraps, highWater, 0, 0.16), 0.22)
+    mesh.visible = mesh.count > 0
     mesh.instanceMatrix.needsUpdate = true
     mesh.instanceColor!.needsUpdate = true
     cells.needsUpdate = true
@@ -515,6 +530,7 @@ export function createConfettiSystem(fxGroup: THREE.Group): ConfettiSystem {
     ribHighWater = 0
     poseAccum = 1
     mesh.count = 0
+    if (warmed) mesh.visible = false
   }
 
   function dispose(): void {

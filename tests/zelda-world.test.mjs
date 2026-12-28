@@ -361,16 +361,22 @@ describe('the lands', () => {
       const r = esbuild.buildSync({ ...opts, splitting: true, outdir: 'out', stdin: { contents, resolveDir: zelda, loader: 'ts' } })
       const outputs = r.metafile.outputs
       const files = new Map(r.outputFiles.map(f => [f.path, f.contents]))
-      const home = new Set()
-      const walk = k => {
-        if (home.has(k)) return
-        home.add(k)
-        for (const imp of outputs[k].imports) if (imp.kind === 'import-statement') walk(imp.path)
+      const reach = entry => {
+        const got = new Set()
+        const walk = k => {
+          if (got.has(k)) return
+          got.add(k)
+          for (const imp of outputs[k].imports) if (imp.kind === 'import-statement') walk(imp.path)
+        }
+        walk(Object.keys(outputs).find(k => outputs[k].entryPoint === entry))
+        return got
       }
-      walk(Object.keys(outputs).find(k => outputs[k].entryPoint === '<stdin>'))
+      const home = reach('<stdin>')
       const later = Object.keys(outputs).filter(k => !home.has(k))
       return {
         home: [...home], later,
+        /** What the `import()` of one module fetches besides. */
+        fetched: entry => [...reach(entry)].filter(k => !home.has(k)),
         gz: keys => keys.reduce((n, k) => n + gzipSync(files.get(join(zelda, k))).length, 0),
         held: keys => new Set(keys.flatMap(k => Object.keys(outputs[k].inputs))),
         /** The modules on `/` that import `m`. */
@@ -378,10 +384,11 @@ describe('the lands', () => {
       }
     }
     // The sizes: the home page's world; and the dungeons' chunk (maps and pictures) behind an `import()`, the sprite
-    // table it adds to being on `/` already.
+    // table it adds to being on `/` already. (The side view's painter, which its maps may ask for, is a chunk more.)
     const world = split(`export * from './world/core'; export const dungeons = () => import('./world/dungeons')`)
     const table = split(`export * from './world/core'; export * from './render/sprites'; export const dungeons = () => import('./dungeonChunk')`)
-    const [now, chunk] = [world.gz(world.home), table.gz(table.later)]
+    const dungeons = table.fetched('dungeonChunk.ts')
+    const [now, chunk] = [world.gz(world.home), table.gz(dungeons)]
     if (process.env.WORLD_SIZE) console.log(`world on /: ${now} B gz; the dungeons' chunk: ${chunk} B gz`)
     // No dungeon module on `/`, to the byte: each one `dungeons.ts` imports, and each file of rows `spritesDungeons.ts`
     // spreads, comes later and never at once, seen from the world, the shell's own loader and the painters of both views.
@@ -397,10 +404,15 @@ describe('the lands', () => {
         assert.ok(onLater.has(m), `${m} is not in the dungeons' chunk`)
       }
     }
-    // (2026-12-23: 27,200 B on `/`; 85,713 B in the chunk, the whole Paperwood with its three bosses, all of them cut to size, and its ending, no
+    // The side view's painter neither (`render/sideStage.ts`).
+    for (const m of ['render/side.ts', 'render/sideArt.ts', 'render/sideActors.ts', 'render/hud16.ts', '../base/pixel/font16.ts']) {
+      assert.ok(!site.held(site.home).has(m), `${m} is on /: ${site.importers(m).join(', ')} imports it statically; ask sideStage() for it`)
+      assert.ok(site.held(site.later).has(m), `${m} is not in the side view's chunk`)
+    }
+    // (2026-12-28: 32,400 B on `/`; 79,800 B in the chunk, the whole Paperwood with its three bosses, all of them cut to size, and its ending, no
     // one file of it above a tenth. The chunk may grow with what is in it: it is fetched on the way to the wood's gate,
     // never on `/`. docs/site.md, "What `/` costs".)
     assert.ok(now <= 45_000, `the world on / is ${now} B gzipped`)
-    assert.ok(table.later.length > 0 && chunk <= 95_000, `the dungeons' chunk is ${chunk} B gzipped, in ${table.later.length} files`)
+    assert.ok(dungeons.length > 0 && chunk <= 95_000, `the dungeons' chunk is ${chunk} B gzipped, in ${dungeons.length} files`)
   })
 })

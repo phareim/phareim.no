@@ -142,12 +142,12 @@
   <!-- The menu's BOOK page (Monster Book), painted on the canvas: its buttons over it, placed where the page laid them. -->
   <BookPageButtons v-if="phase === 'play' && paused && menuPage === 'book' && !confirmReset && bookAt" :at="bookAt" @filter="bookPage.setFilter" @select="bookPage.select" @prev="bookPage.prev" @next="bookPage.next" />
   <!-- The menu's LOG page, painted on the canvas: its buttons over it, placed where the page laid them. -->
-  <LogPageButtons v-if="phase === 'play' && paused && menuPage === 'log' && !confirmReset && logAt" :at="logAt" :dev="devOn" @older="logPage.older" @newer="logPage.newer" @dev="toggleDev" />
+  <LogPageButtons v-if="phase === 'play' && paused && menuPage === 'log' && !confirmReset && logAt" :at="logAt" :dev="devOn" @older="logPage.older" @newer="logPage.newer" @dev="toggleDev" @run-card="startCard" />
   <!-- The menu's KEYS page (a keyboard's), painted on the canvas: its buttons over it, placed where the page laid them. -->
   <KeysPageButtons v-if="phase === 'play' && paused && menuPage === 'keys' && !confirmReset && !touchUI && keyButtons" :buttons="keyButtons" @press="keysPage.press" />
   <!-- DEV MODE's line along the top edge (`devMode.ts`); the HUD and the corner stand under it (`safeInsets`). -->
   <DevStrip v-if="devOn" :text="devText" />
-  <FeedbackButton v-if="devOn && fb.allowed.value && phase === 'play'" :away="paused || !!panel || talking || leaving || atHome" @press="fb.begin(); openPanel('', 'feedback')" />
+  <FeedbackButton v-if="devOn && fb.allowed.value && phase === 'play' && !carded" :away="paused || !!panel || talking || leaving || atHome" @press="fb.begin(); openPanel('', 'feedback')" />
   <!-- Touch deck. The buttons float bottom-right over the world, which fills
     the whole screen, and step aside while a dialog box takes the bottom of
     the screen (any tap moves it on). The floating stick starts anywhere on
@@ -206,6 +206,7 @@
   <!-- The newsstand on the coast: Sleeper's feed, read here. Its own chunk, fetched when the stand is first used. -->
   <NewsStand v-if="panel === 'news'" :class="{ px16: dress16 || cassetteSide === 'iso' }" :touch="touchUI" @close="closePanel" />
   <FeedbackPanel v-if="panel === 'feedback'" :class="{ px16: dress16 }" :fb="fb" :touch="touchUI" @close="closePanel" />
+  <TestCard v-if="cardUi" :ui="cardUi" :fb-allowed="fb.allowed.value" :send-report="sendCardReport" @again="cardAgain" @back="cardBack" />
 </template>
 
 <script setup lang="ts">
@@ -282,9 +283,9 @@
  * Re-read on `storage` and when the tab comes back.
  */
 import EscHold from '../base/EscHold.vue'
-import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
+import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, enterMap, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
 import { openDialog } from './engine/hero'
-import { jumpIcon } from './render/side'
+import { loadSideStage, sideMissing, sideStage } from './render/sideStage'
 import { A_PAD, createAPad } from './aPad'
 import { fetchSession } from './account'
 // (Never `world/index`: that is every dungeon on the home page. They come as a chunk, `dungeonLoad.ts`.)
@@ -292,16 +293,17 @@ import { CORE as WORLD, worldStartingAt } from './world/core'
 import { FOOT_SPOT, HOME_SPOT, SIGNS, STAIR_MID, STAIRS, TERRACE, frontOf, onStairs, onTerrace, signAt, signs, stepAt } from './world/stairs'
 import { DUNGEON_BITS } from './world/dungeon-bits'
 import { duskBlades, farHeard, partsHeard, songNow } from './music'
-import { bootPlan, doorAhead, holdStep, loadDungeons, newHold, withRetry } from './dungeonLoad'
+import { bootPlan, doorAhead, holdStep, loadDungeons, newHold, sideAhead, withRetry } from './dungeonLoad'
 import { createRenderer, type FrameUI, type Renderer, type ViewFactory } from './render/renderer'
 import { ease, turnMove, viewSide } from './render/turn'
 import { ruleLoose, ruleMove } from './viewRule'
 import { DEFAULT_VIEW, ENGINE_LOADERS, VIEW_KEY, setLiveViews, startView, viewDef, viewList, viewName, type LiveViews, type ViewId } from './views'
-import { HIRES_WINDOW_SKIN, menuPages, type MenuPage } from './render/hud'
+import { menuPages, type MenuPage } from './render/hud'
 import DevStrip from './DevStrip.vue'
 import BookPageButtons from './BookPageButtons.vue'
 import LogPageButtons from './LogPageButtons.vue'
 import { STRIP_H, createDevMode } from './devMode'
+import { createPacer, wake as paceWake, type PaceFacts } from './pace'
 import { createBookShell } from './bookShell'
 import { createLogShell } from './logShell'
 import { useFeedback } from './feedback/useFeedback'
@@ -343,6 +345,43 @@ const LookBooth = defineAsyncComponent(PANELS.look)
 const NewsStand = defineAsyncComponent(PANELS.news)
 const FeedbackPanel = defineAsyncComponent(PANELS.feedback)
 const FeedbackButton = defineAsyncComponent(() => import('./feedback/FeedbackButton.vue'))
+const TestCard = defineAsyncComponent(() => import('./card/TestCard.vue'))
+
+// P5 Test Card (`sessionStorage['zelda.card']`): borrowed save, zero persistence/API writes, lazy chunk off `/`.
+const CARD_KEY = 'zelda.card'
+const cardFlag = (() => {
+  try { return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(CARD_KEY) : null } catch { return null }
+})()
+const carded = cardFlag === '1' || cardFlag === 'noaa' || cardFlag === 'fast' || cardFlag === 'fast-noaa'
+const cardAA = cardFlag !== 'noaa' && cardFlag !== 'fast-noaa'
+const cardFast = cardFlag === 'fast' || cardFlag === 'fast-noaa'
+const cardUi = ref<import('./card/run').CardUiState | null>(null)
+let cardCtrl: import('./card/run').CardController | null = null
+const pacer = createPacer()
+let lastCamX = NaN
+let lastCamY = NaN
+
+function startCard() {
+  try { sessionStorage.setItem(CARD_KEY, '1') } catch { /* private */ }
+  location.replace('/')
+}
+function cardAgain() { cardCtrl?.againNoAA() }
+function cardBack() { cardCtrl?.back() }
+async function sendCardReport(shotDataUrl: string, text: string, meta: Record<string, unknown>): Promise<{ ok: boolean; reason?: string }> {
+  const [{ postFeedback }, { FEEDBACK_BASE }] = await Promise.all([import('./feedback/send'), import('./feedback/url')])
+  let shot: Blob | null = null
+  if (shotDataUrl) {
+    try { shot = await (await fetch(shotDataUrl)).blob() } catch { shot = null }
+  }
+  return postFeedback({
+    fetch: (...a) => fetch(...a),
+    url: FEEDBACK_BASE,
+    meta: { v: 1, app: 'zelda', card: 1, ...meta },
+    save: null,
+    text,
+    shot,
+  })
+}
 
 /**
  * 'won': the ending, under a panel of the page (`portal/Landing.vue`).
@@ -426,6 +465,8 @@ const hasItem = ref(false)
 const hasSword = ref(false)
 /** The hero is on a side map (`MapDef.kind` 'side'): B jumps, the items rest, one view. */
 const sideRoom = ref(false)
+/** The painter of such a map is here (`render/sideStage.ts`): the 16-bit dress and the jump's picture come from it. */
+const sidePainter = ref(false)
 /** A dialog is open (the floating buttons hide so they don't sit on the text). */
 const talking = ref(false)
 /** A room's name banner hangs: on an upright phone it has the page's hint's place. */
@@ -468,8 +509,12 @@ let leavingUrl = false
 let bannerArea = ''
 let wonAt = 0
 const walletApi: WalletApi = { read: readWallet, add: addToWallet }
+const noopWallet: WalletApi = { read: () => 0, add: () => 0 }
 // A chest pays into the wallet once per browser, not once per run.
-const purse = createBitsBridge(walletApi, { rewards: new Map([...bitRewards(WORLD), ...Object.entries(DUNGEON_BITS)]), paid: paidFlagStore(() => localStorage) })
+const purse = createBitsBridge(
+  carded ? noopWallet : walletApi,
+  { rewards: new Map([...bitRewards(WORLD), ...Object.entries(DUNGEON_BITS)]), paid: carded ? { has: () => true, add: () => {} } : paidFlagStore(() => localStorage) },
+)
 let askedAt = 0
 
 // ---- the dungeons' chunk (`dungeonLoad.ts`) --------------------------------------
@@ -500,16 +545,17 @@ const doorHold = newHold(fetchChunk, {
 
 /** Where the hero stood when it was last asked whether a door into the far maps is near. */
 let lookedAt = ''
-/** The hero has come near a door into the far maps: the chunk is fetched while there is nothing else to do. */
+/** The hero has come near a door into the far maps, or one into a side view: the chunk is fetched while there is nothing else to do. */
 function lookAhead() {
   // (Every way there is held for the blade: whoever has none, a visitor in town, downloads nothing.)
-  if (!WORLD.lazy?.pending || !state.inv.sword) return
+  if ((!WORLD.lazy?.pending && sideStage()) || !state.inv.sword) return
   const { map, hero } = state
   const here = `${map.id}|${hero.x >> 2}|${hero.y >> 2}`
   if (here === lookedAt) return
   lookedAt = here
-  if (!doorAhead(WORLD, map.id, hero) || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return
-  const fetch = () => { void loadDungeons().catch(() => { /* the door asks again */ }) }
+  const load = doorAhead(WORLD, map.id, hero) ? loadDungeons : sideAhead(WORLD, map.id, hero) ? loadSideStage : null
+  if (!load || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return
+  const fetch = () => { void load().catch(() => { /* the door asks again */ }) }
   if (window.requestIdleCallback) window.requestIdleCallback(fetch, { timeout: 2000 })
   else window.setTimeout(fetch, 300)
 }
@@ -529,7 +575,8 @@ function waitForDungeon(local: SaveData) {
     if (held) pendingPull = held
     playHint()
   }
-  void fetchChunk().then(() => go(null), () => go(loadSpot(WORLD, null, readReturn(), false)))
+  // (A side view's painter is waited for with its map.)
+  void fetchChunk().then(() => (sideMissing(WORLD, local.map) ? withRetry(loadSideStage, goneStale) : undefined)).then(() => go(null), () => go(loadSpot(WORLD, null, readReturn(), false)))
 }
 
 /** A held door is given up on: a tab older than the site reloads, once; else the door stays shut, with a line. */
@@ -585,9 +632,9 @@ const askedHour = ((): number | null => {
 let dressWanted = dress16.value
 let dressK = 0
 
-/** After the view, map or its values changed: side maps wear the 16-bit HUD dress too (`HIRES_WINDOW_SKIN`). */
+/** After the view, map or its values changed: side maps wear the 16-bit HUD dress too (`HIRES_WINDOW_SKIN`), as the canvas does: once their painter is here. */
 function syncDress() {
-  dressWanted = wears16(viewShown) || !!state?.map.side
+  dressWanted = wears16(viewShown) || (!!state?.map.side && !!sideStage())
 }
 
 /**
@@ -632,13 +679,13 @@ const artVersion = ref(0)
 function iconUrl(name: string) {
   if (!import.meta.client) return ''
   void artVersion.value
-  const fine = dress16.value
+  const fine = dress16.value ? sideStage()?.HIRES_WINDOW_SKIN : null
   const key = fine ? `16:${name}` : name
   let url = iconCache.get(key)
-  if (!url) { url = (fine ? HIRES_WINDOW_SKIN.icon!(name) : sprite(name)).toDataURL(); iconCache.set(key, url) }
+  if (!url) { url = (fine ? fine.icon!(name) : sprite(name)).toDataURL(); iconCache.set(key, url) }
   return url
 }
-const itemIcon = computed(() => (sideRoom.value ? (import.meta.client ? jumpIcon().toDataURL() : '') : padItem.value ? iconUrl(padItem.value) : ''))
+const itemIcon = computed(() => (sideRoom.value ? (sidePainter.value ? sideStage()!.jumpIcon().toDataURL() : '') : padItem.value ? iconUrl(padItem.value) : ''))
 /** What the A pad shows (`aPad.ts`): the answer of `aWould`, once it has held a moment. */
 const aShows = ref<AWould>('blade')
 const aPad = createAPad()
@@ -926,6 +973,7 @@ function flipCassette() {
   cn.press = 'gem'
   cn.pressAt = now
   cn.flipAt = now
+  paceWake(1.4, now)
   if (!paused.value) cornerTag(CASSETTE_TAGS[to], now, CASSETTE_TAG_TIME * 1000)
   audio?.sfx('tapeFlip')
   turnSaid.value = ''
@@ -988,7 +1036,7 @@ async function showView(id: ViewId, instant = false, remember = true, arriving =
   }
   if (ask !== viewAsk) return
   engineLost.delete(def.engine)
-  if (remember) try { localStorage.setItem(VIEW_KEY, def.id) } catch { /* private mode: this visit only */ }
+  if (remember && !carded) try { localStorage.setItem(VIEW_KEY, def.id) } catch { /* private mode: this visit only */ }
   renderer.setParams(def.engine, def.params)
   // (On the front page the world comes up as it is, under the words: it does not fold up from the flat picture.)
   if (arriving) renderer.arrive(def.engine, nightLeft(), !reducedMotion.value && !atHome.value)
@@ -1059,9 +1107,7 @@ let bookArtWarmed = false
 function warmBookArt() {
   if (bookArtWarmed) return
   bookArtWarmed = true
-  const bump = () => { if (paused.value && menuPage.value === 'book') pausedDrawn = false }
-  void loadDungeons().then(bump).catch(() => {})
-  void import('./render/sideActors').then(sa => { sa.ensureSideActors(); bump() }).catch(() => {})
+  void loadDungeons().then(() => { if (paused.value && menuPage.value === 'book') pausedDrawn = false }).catch(() => {})
 }
 /** The MAP page draws a far land that has been walked into from the land itself: fetched when the page is opened. */
 function warmMap() {
@@ -1247,7 +1293,7 @@ function learn(what: keyof typeof LESSON) {
   if (cn.lesson === what) { cn.lesson = null; cn.lessonDue = performance.now() + LESSON_GAP_MS }
   if (cn.lessons & LESSON[what]) return
   cn.lessons |= LESSON[what]
-  try { localStorage.setItem(LESSON_KEY, String(cn.lessons)) } catch { /* private mode: this visit only */ }
+  if (!carded) try { localStorage.setItem(LESSON_KEY, String(cn.lessons)) } catch { /* private mode: this visit only */ }
 }
 
 /** A pointer on the chart or the stub (or, for the gem, from `turnPress`): its press shows, and its lesson is learnt. False for a mouse's other buttons. */
@@ -1509,8 +1555,8 @@ function turnRelease() {
   setTimeout(() => { cn.byPointer = false }, 0)
 }
 /** Enter or Space on the focused button, or a screen reader's own press. */
-function turnClick() {
-  if (cn.byPointer) { cn.byPointer = false; return }
+function turnClick(e: MouseEvent) {
+  if (e.detail !== 0 || cn.byPointer) { cn.byPointer = false; return }
   pressCorner('gem')
   cycleView()
 }
@@ -1729,6 +1775,7 @@ function readOut(): boolean {
 
 /** Keeps OUT_KEY in step with the continue point. */
 function writeOut(s: GameState) {
+  if (carded) return
   try {
     if (awayMap(WORLD, s.entry.map, s.entry.entry)) sessionStorage.setItem(OUT_KEY, '1')
     else sessionStorage.removeItem(OUT_KEY)
@@ -1813,7 +1860,7 @@ function setPhase(p: ShownPhase) {
 /** Saves here and on the player's profile (the first save creates the player) — once the hero has the blade. */
 function persist() {
   // (Waiting for a dungeon, `state` is not the player's run yet.)
-  if (booting) return
+  if (booting || carded) return
   writeOut(state)
   if (!state.inv.sword) return
   const save = toSave(state)
@@ -1827,6 +1874,7 @@ function persist() {
 
 /** Drops the save here and, if this browser has a player, on the profile. */
 function dropSave(extra: { best?: number, won?: boolean } = {}) {
+  if (carded) return
   const had = readLocalSave() !== null
   const at = Date.now()
   clearLocalSave(at)
@@ -1845,6 +1893,7 @@ function syncDeck() {
   const item = hasUseItem(state)
   if (item !== hasItem.value) hasItem.value = item
   if (!!state.map.side !== sideRoom.value) { sideRoom.value = !!state.map.side; releaseB(); cancelSwap(); syncDress() }
+  if (!!sideStage() !== sidePainter.value) { sidePainter.value = !!sideStage(); syncDress() }
   if (state.inv.sword !== hasSword.value) {
     hasSword.value = state.inv.sword
     if (hasSword.value && !rollIcon.value) rollIcon.value = rollIconUrl()
@@ -2013,7 +2062,7 @@ function trackFor(s: GameState): TrackId {
 
 /**
  * The game's sound (`audio.ts`: every song, both chips) is silent until the first key or tap, so it is no part of
- * what `/` waits for: it comes when the page has nothing else to do, or at that key or tap, whichever is first.
+ * what `/` waits for: it comes once the world's view is here and the page has nothing else to do, or at that key or tap, whichever is first.
  */
 let soundAsked = false
 /** A key or a tap has been seen: whatever comes to play may play. */
@@ -2032,6 +2081,11 @@ function loadSound() {
     // (Where the browser wants the sound begun inside the gesture itself, the next one wakes it: `onGesture`.)
     if (gestured) wakeSound()
   }).catch(() => { soundAsked = false /* the next key or tap asks again */ })
+}
+
+function soundSoon() {
+  if (window.requestIdleCallback) window.requestIdleCallback(loadSound, { timeout: 4000 })
+  else window.setTimeout(loadSound, 1500)
 }
 
 function playTrack(t: TrackId | null) {
@@ -2191,6 +2245,7 @@ function toTown() {
 }
 
 function finishWon() {
+  if (carded) return
   // The run is kept: the world stays, the prism in hand. Starting over is the player's call (pause menu).
   const save = toSave(state)
   if (save) {
@@ -2360,7 +2415,9 @@ function frame(nowMs: number) {
   raf = requestAnimationFrame(frame)
   dev.tick(nowMs)
   if (!renderer) return
-  const dt = lastT ? Math.min((nowMs - lastT) / 1000, 0.1) : 0
+  if (carded && cardUi.value?.phase === 'done') return
+  const rawDt = lastT ? (nowMs - lastT) / 1000 : 0
+  const dt = lastT ? (carded ? Math.min(rawDt, 0.1) : pacer.snapDt(rawDt)) : 0
   lastT = nowMs
 
   // Nothing is on screen to change while the tab is in the background, and a
@@ -2454,6 +2511,10 @@ function frame(nowMs: number) {
   // Not in a dialog: there a direction picks YES or NO by its sign, whichever way the picture faces.
   const turn = inTalk() ? 0 : renderer.viewState().turn
   let inp = turn ? { ...raw, move: turnMove(raw.move, turn) } : raw
+  if (carded && cardCtrl) {
+    if (state.dialog) { state.dialog = null; if (state.mode === 'dialog') state.mode = 'play' }
+    inp = cardCtrl.step(nowMs, dt) ?? inp
+  }
   if (inp.move.x || inp.move.y || inp.aPress) walk = null
   const by = walkInput()
   if (by) inp = { ...inp, move: by }
@@ -2488,7 +2549,42 @@ function frame(nowMs: number) {
   }
   // A door into a dungeon whose chunk is still on its way is held dark, so long and no longer.
   if (holdStep(state, WORLD, doorHold, dt) === 'abort') doorShut()
-  drawFrame(nowMs, dt)
+  if (carded) {
+    dev.setPace('full')
+    drawFrame(nowMs, dt)
+    cardCtrl?.afterDraw(nowMs)
+  } else {
+    // P6 ON TWOS: step every frame so input never lags; throttle idle redraws (0.9 s -> on twos, 20 s -> 12 FPS).
+    const h = state.hero
+    const camMoved = Math.abs(h.x - lastCamX) > 1e-4 || Math.abs(h.y - lastCamY) > 1e-4
+    lastCamX = h.x
+    lastCamY = h.y
+    const halfW = (state.sight?.x ?? 16) * 0.5 + 2
+    const halfH = (state.sight?.y ?? 12) * 0.5 + 2
+    let foeNear = state.map.projectiles.length > 0
+    if (!foeNear) {
+      for (let i = 0; i < state.map.enemies.length; i++) {
+        const e = state.map.enemies[i]!
+        if (e.dead || e.away) continue
+        if (Math.abs(e.x - h.x) <= halfW && Math.abs(e.y - h.y) <= halfH) { foeNear = true; break }
+      }
+    }
+    const vsNow = renderer.viewState()
+    const paceFacts: PaceFacts = {
+      input: !!(inp.move.x || inp.move.y || inp.a || inp.aPress || inp.bPress || inp.rollPress || inp.jumpPress || inp.jumpHeld || inp.cycle || inp.cycleBack || input.stick),
+      heroBusy: !!(h.vx || h.vy || h.swing || h.spin || h.roll || h.air || h.wind || h.knock || h.auto),
+      mode: state.mode,
+      eventActive: !!(state.dialog || ui.banner || state.warp || state.scroll || state.get || state.dying || state.finale || state.shake > 0 || hitStopMs > 0 || events.length > 0),
+      viewBusy: !!(vsNow.turning || vsNow.waiting || vsNow.dawn || vsNow.dark || (cn.flipAt > 0 && nowMs - cn.flipAt < 1400) || (cn.pressAt > 0 && nowMs - cn.pressAt < 400)),
+      cameraMoved: camMoved || (front.k > 0.001 && front.k < 0.999),
+      foeNear,
+      fxActive: !!(state.disc || state.hook || state.map.bombs.length || state.map.blasts.length || state.map.thrown.length || state.map.moving.length),
+      onFront: front.k >= 0.999 && state.mode === 'play',
+    }
+    const ps = pacer.step(nowMs, dt, paceFacts)
+    dev.setPace(ps.mode)
+    if (ps.draw) drawFrame(nowMs, ps.drawDt)
+  }
   if (state.mode === 'won') finishWon()
 }
 
@@ -2506,7 +2602,7 @@ function dressHero() {
     const raw = localStorage.getItem(HERO_LOOK_KEY)
     look = wornLook(raw, colors)
     // A figure made over since: the stall's look is the older choice now, for good.
-    if (raw !== null && !look) localStorage.removeItem(HERO_LOOK_KEY)
+    if (raw !== null && !look && !carded) localStorage.removeItem(HERO_LOOK_KEY)
   } catch { /* private mode: as drawn */ }
   heroLook.value = look
   figureColors.value = colors
@@ -2603,9 +2699,24 @@ let muteStop: (() => void) | null = null
 let liveStop: (() => void) | null = null
 let walletStop: (() => void) | null = null
 
-onMounted(() => {
+onMounted(async () => {
   if (!canvas.value) return
   alive = true
+  // P5 Test Card (`sessionStorage['zelda.card']`): install pre-renderer meter BEFORE createRenderer (0 B on `/` otherwise).
+  let cardMod: null | {
+    meter: import('./card/meter').CardMeter
+    startTestCard: typeof import('./card/run').startTestCard
+    cloneCardSave: typeof import('./card/tour').cloneCardSave
+  } = null
+  if (carded) {
+    const [{ installMeter }, { startTestCard }, { cloneCardSave }] = await Promise.all([
+      import('./card/meter'),
+      import('./card/run'),
+      import('./card/tour'),
+    ])
+    if (!alive || !canvas.value) return
+    cardMod = { meter: installMeter({ aa: cardAA }), startTestCard, cloneCardSave }
+  }
   // Before the first request and the first size: DEV MODE counts from here, and takes its row off the top.
   dev.mount()
   // The studio's published art over the drawn sprites, before the first frame (render/live.ts).
@@ -2643,39 +2754,89 @@ onMounted(() => {
   renderer.dawn()
   if (firstView !== 'classic') {
     viewHold = true
-    const release = () => { viewHold = false }
+    // (The sound waits for the view: on a thin line it would take its share from the picture.)
+    const release = () => { viewHold = false; soundSoon() }
     void showView(firstView, false, false, true).then(release, release)
-  }
-  void loadHighScoreSign()
+  } else soundSoon()
+  if (!carded) void loadHighScoreSign()
   // The world plays its own music; the radio (and its hidden widget) stays quiet here.
   if (!props.home) holdSiteRadio()
-  if (window.requestIdleCallback) window.requestIdleCallback(loadSound, { timeout: 4000 })
-  else window.setTimeout(loadSound, 1500)
   muteStop = watch(sound.muted, (m: boolean) => audio?.setMuted(m), { immediate: true })
   dressHero()
   // Bits carried by a save from before the wallet move into it, once per browser.
-  const local = readLocalSave()
-  try { migrateSaveBits(local, localStorage, walletApi) } catch { /* no storage: nothing to move */ }
+  const local = cardMod ? cardMod.cloneCardSave() : readLocalSave()
+  if (!carded) {
+    try { migrateSaveBits(local, localStorage, walletApi) } catch { /* no storage: nothing to move */ }
+  }
   unhookBuild = nuxtApp.hook('app:manifest:update', () => { outdated = true })
-  // In development the dungeons are fetched at once, so a script that jumps into one finds it there; `?lazy=1`
+  // In development the dungeons and the side view are fetched at once, so a script that jumps into one finds it there; `?lazy=1`
   // leaves them to come as they do on the site.
-  if (import.meta.dev && new URLSearchParams(location.search).get('lazy') !== '1') void loadDungeons().catch(() => {})
+  if (import.meta.dev && new URLSearchParams(location.search).get('lazy') !== '1') { void loadDungeons().catch(() => {}); void loadSideStage().catch(() => {}) }
   // Start at once on this browser's save; the profile's copy may replace it in a moment. A reload out of
   // town continues at the save's continue point there; anything else starts in front of the exit last used, or in town.
   // (Only a reload inside a dungeon waits: for its chunk.)
   // (The front page is asked for by its address: it does not continue out in a land.)
-  const back = readReturn()
-  const out = !props.home && readOut()
-  hush = props.home && !back
-  if (bootPlan(WORLD, local, back, out) === 'wait') waitForDungeon(local!)
+  const back = carded ? null : readReturn()
+  const out = !carded && !props.home && readOut()
+  hush = (props.home && !back) || carded
+  if (cardMod) {
+    begin(local, WORLD.start)
+    standAt(HOME_SPOT, 'down')
+    emit('home', true)
+    const uiState = reactive<import('./card/run').CardUiState>({
+      phase: 'intro',
+      station: 1,
+      total: 8,
+      banner: 'THE TERRACE',
+      report: null,
+      aa: cardAA,
+    })
+    cardUi.value = uiState
+    cardCtrl = cardMod.startTestCard({
+      aa: cardAA,
+      fast: cardFast,
+      meter: cardMod.meter,
+      ui: uiState,
+      host: {
+        state: () => state,
+        async enterStation(map, at, terrace) {
+          if (!(map in WORLD.maps)) await loadDungeons()
+          if (!alive || !(map in WORLD.maps)) return
+          const ev: GameEvent[] = []
+          enterMap(WORLD, state, map, 'start', ev, at ?? undefined)
+          if (terrace) {
+            standAt(HOME_SPOT, 'down')
+            front.k = 1
+          } else {
+            front.k = 0
+          }
+          frontSnap = true
+          emit('home', terrace)
+          state.dialog = null
+          state.mode = 'play'
+          ui.banner = null
+          fitView()
+          syncDeck()
+        },
+        flipSide(to) {
+          if (state.view !== to) flipCassette()
+        },
+        redrawExtra() {
+          renderer?.draw(state, ui, 0)
+        },
+      },
+    })
+  } else if (bootPlan(WORLD, local, back, out) === 'wait') waitForDungeon(local!)
   else {
     begin(local, loadSpot(WORLD, local, back, out))
     // (The page is told: it may have thought he was on his way back from a game.)
     if (props.home && !back) { standAt(HOME_SPOT, 'down'); emit('home', true) }
   }
-  walletStop = onWalletChange(b => purse.external(state.inv, b))
-  // The session first (a signed-in visitor plays under the account's profile), then the profile's save and keys.
-  void checkSession().then(() => { void syncProfile(); void syncKeys(keysRemote) })
+  if (!carded) {
+    walletStop = onWalletChange(b => purse.external(state.inv, b))
+    // The session first (a signed-in visitor plays under the account's profile), then the profile's save and keys.
+    void checkSession().then(() => { void syncProfile(); void syncKeys(keysRemote) })
+  }
   resize()
   if (!booting) playHint()
   observer = new ResizeObserver(resize)
@@ -2707,6 +2868,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   alive = false
+  cardCtrl?.abort()
+  cardCtrl = null
   canvas.value?.parentElement?.style.removeProperty('--px16-fine')
   canvas.value?.parentElement?.style.removeProperty('--zelda-chrome-a')
   canvas.value?.parentElement?.style.removeProperty('--zelda-hint-play')

@@ -22,7 +22,7 @@ import { roomed, TILE } from '../../types'
 import { heroZ, mapInfo } from '../../engine/index'
 import { nightOf } from '../daylight'
 import { nearExit } from '../exits'
-import { NEON_SKIN } from '../hud'
+import { skinFor } from '../hudPaper'
 import { foePic } from '../pics'
 import type { Finish, FrameUI, Kit, Place, SceneItem, Stands, Vec, View, ViewFactory } from '../renderer'
 import type { Light } from '../tiles'
@@ -67,7 +67,7 @@ function drawSideDelegated(kit: Kit, s: GameState, ui: FrameUI, dt: number): voi
   g.globalCompositeOperation = 'source-over'
   kit.classic.glows(g, s, ui, dt, pic)
   kit.classic.rooms(g, s, pic, '#05030c')
-  const fade = kit.flashFade(g, s, ui, dt)
+  const fade = kit.flashFade(g, s, ui, dt, (x, y, z = 0) => ({ x: x * T - pic.cx, y: (y - z) * T - pic.cy }))
   const fp = kit.finish('paper')
   const sideFinish: Finish = {
     scanlines: ui.reducedMotion ? 0.08 : 0.14,
@@ -75,7 +75,8 @@ function drawSideDelegated(kit: Kit, s: GameState, ui: FrameUI, dt: number): voi
     vignette: fp.vignette * 0.72,
   }
   kit.present(fade, (bg) => kit.classic.bloom(bg, s, ui, pic), sideFinish)
-  kit.hudLayer(s, ui, dt, pic.cx, pic.cy, s.hero.y * T - pic.cy)
+  const dress = skinFor(s, ui, s.view === 'iso' ? 1 : 0)
+  kit.hudLayer(s, ui, dt, pic.cx, pic.cy, s.hero.y * T - pic.cy, dress.skin, dress.from)
 }
 
 /** How often in a visit a stage that could not be built is tried again. */
@@ -239,7 +240,8 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       }
       if (!prev.dead && e.dead) {
         const ey = terrain.getGroundElevation(e.x, e.y)
-        confetti.spawn(e.x, e.y, ey + 0.55, '#ff2fa0', 11, 'poof')
+        // (Nothing flies off one that falls its own way.)
+        if (!foePic(e.kind)?.fall) confetti.spawn(e.x, e.y, ey + 0.55, '#ff2fa0', 11, 'poof')
       } else if (e.hp < prev.hp) {
         const ey = terrain.getGroundElevation(e.x, e.y)
         confetti.spawn(e.x, e.y, ey + 0.5, s.inv.arc ? '#ffd23f' : '#2ff3ff', 7, s.view === 'iso' ? 'crt' : 'hit')
@@ -601,7 +603,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       kit.fx(ctx, s, dt, place, ui.paused, 1 - 0.35 * k, {
         lift: (x, y) => terrain.getGroundElevation(x, y),
       })
-      fade = kit.flashFade(ctx, s, ui, dt)
+      fade = kit.flashFade(ctx, s, ui, dt, place)
     }, crtVig * k)
 
     // 8. Present composited Paper Theatre canvas with baseline neon glow on Side A & electric CRT bloom lift on Side B.
@@ -654,6 +656,7 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
     const near = nearExit(s)
     const ref = near ? { x: near.x, y: near.y } : { x: s.hero.x, y: s.hero.y }
     const refProj = stands.at(ref.x, ref.y)
+    const dress = skinFor(s, ui, sideMix)
     kit.hudLayer(
       s,
       ui,
@@ -661,8 +664,8 @@ const createPaperView: ViewFactory = (kit: Kit): View => {
       Math.round(ref.x * T - refProj.x),
       Math.round(ref.y * T - refProj.y),
       heroProj.y,
-      NEON_SKIN,
-      undefined,
+      dress.skin,
+      dress.from,
       stands,
     )
   }

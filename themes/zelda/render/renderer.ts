@@ -16,12 +16,12 @@
  * light map.
  */
 import type { Dir, Enemy, GameEvent, GameState, ViewSide, World } from '../types'
-import { BOMB_FUSE, CLEAVE_WINDOW, FLIP_CHOP, KNOCK_TIME, ROLL_TIME, SPIN_TIME, SUPER_CHARGE_TIME, TEMPEST, TILE, WARP_TIME, WINDUP, roomed } from '../types'
+import { BOMB_FUSE, CLEAVE_WINDOW, FLIP_CHOP, KNOCK_TIME, ROLL_TIME, SPIN_TIME, TEMPEST, TILE, WINDUP, roomed } from '../types'
 import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, deckPlays, decalsShown, ghostsOn, heroZ, HOURS, mapDef, mapInfo, shardPos, swingAngle, swingDur, tapeTaut, toughOpen, winding } from '../engine/index'
 import { itemSpriteName } from './itemIcon'
 import { dayLook, nightOf, type DayLook } from './daylight'
 import { drawText, textWidth } from '../../base/pixel/font'
-import { CALLOUT_TIME, drawBanner, drawCallout, drawDialog, drawHud, drawMoves, drawPause, drawSlow, drawViewStrip, HIRES_WINDOW_SKIN, hudFont, hudGrid, hudScale, menuTabs, menuTabsY, NEON_SKIN, screenGrid, type Callout, type HudSkin, type MenuPage } from './hud'
+import { CALLOUT_TIME, drawBanner, drawCallout, drawDialog, drawHud, drawMoves, drawPause, drawSlow, drawViewStrip, hudFont, hudGrid, hudScale, menuTabs, menuTabsY, NEON_SKIN, screenGrid, type Callout, type HudSkin, type MenuPage } from './hud'
 import { drawMapPage, pageBottom, targetOnScreen } from './mapPage'
 import { drawItemsPage } from './itemsPage'
 import { drawBookPage, type BookFilter, type BookView } from './bookPage'
@@ -32,9 +32,9 @@ import { AMBIENCE } from './tones'
 import { bloomDecals, drawDecals, lightDecals } from './decals'
 import { BEACH_BEAT, createLabels, drawExitLabels, queueExits, type Emit } from './exits'
 import { forgetKept, keptBlank, watchInk } from '../../base/pixel/kept'
-import { echoSprite, ghostSprite, frameCount, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT, struckSprite } from './sheet'
+import { echoSprite, frameCount, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT, struckSprite } from './sheet'
 import { drawFloorMarks } from './floorMarks'
-import { finalePainter, foePic, folkPic, setFinalePainter, type PicKit } from './pics'
+import { finalePainter, foePic, folkPic, setFinalePainter, type PicKit, type Standing } from './pics'
 import { dirVec, toDir } from '../engine/util'
 import type { HeroLook } from './heroLook'
 import type { HeroColors } from '../../miniworld/types'
@@ -48,13 +48,15 @@ import { drawBeams, drawMovingMirror, queuePuzzles } from './puzzleTiles'
 import { createTurn, createTurnClock, ease } from './turn'
 import { createShade } from './shade'
 import { PAL } from './sprites'
-import { bladeHeading } from './bladeAngles'
+import { createBlow, HURT, SHOCK, type Chop, type Flash } from './blow'
+import { drawDoor, drawDying, hudStands, type DoorFrame } from './door'
+import { drawGhosts, GHOST_LIGHT } from './ghost'
+import { drawBossStrip, onStrip, skinFor } from './hudPaper'
 import { queueWildlife } from './wildlife'
 import { queueLife } from './life'
 import { treeNow } from './tree'
-import { drawStairPush, leaveSide, paintSide, sideScale, sideWindow, type SideKit } from './side'
-import { ensureSideActors, scale2x, sideBladePic, sideFolkPic, sideHeroPic } from './sideActors'
-import { paintContactShadow2x } from './sideArt'
+import type { SideKit } from './side'
+import { loadSideStage, sideMissing, sideStage, wantSideStage, type SideStage } from './sideStage'
 import { isEngineId, resolveParams, type EngineId, type ParamValues } from '../viewParams'
 
 /** Lazy-load the ending's painter (`render/finale.ts`, ~13.9 KB gz) once on entering `understory` or starting `s.finale`, keeping it off `/` and out of `dungeonChunk`. */
@@ -75,9 +77,6 @@ const BEACH_LOOKS: ReadonlySet<string> = new Set(['hippie', 'smoker', 'guitar', 
 const DEATH_POP = 0.18
 
 const T = TILE
-
-/** The light of the past on Side B (`sheet.ts` `ghostSprite`). */
-const GHOST_LIGHT = '#7dffb8'
 
 /** A tough foe's colours (its outline and bar, and a boss's bar): pink, gold while it is open; the bar's rim and what it has lost. */
 const TOUGH_PINK = '#ff2fa0'
@@ -172,8 +171,8 @@ export type SceneItem = Item & { hero?: boolean; tree?: boolean }
  * An effect in the world (tiles), drawn over the lit scene. `star`: an impact's four rays; `slash`: a cut across a
  * foe along (vx, vy) (it does not move); `dust`: a puff that rises off the ground. `lift`: classic px up the screen.
  */
-/** `line`: the HOP CUT's streak, from (x, y) by (vx, vy). */
-interface Fx { kind: 'sprite' | 'spark' | 'leaf' | 'ring' | 'bit' | 'text' | 'star' | 'slash' | 'dust' | 'line'; x: number; y: number; vx: number; vy: number; t: number; life: number; name?: string; frames?: number; color: string; size: number; text?: string; lift?: number }
+/** `line`: the HOP CUT's streak, from (x, y) by (vx, vy). `by`: the event it came of. */
+interface Fx { kind: 'sprite' | 'spark' | 'leaf' | 'ring' | 'bit' | 'text' | 'star' | 'slash' | 'dust' | 'line'; x: number; y: number; vx: number; vy: number; t: number; life: number; name?: string; frames?: number; color: string; size: number; text?: string; lift?: number; by?: GameEvent['type'] }
 
 /** A short burst of light on the ground (a blow landing, a kill, a roll), on the renderer's clock. */
 interface Pulse { x: number; y: number; r: number; color: string; a: number; at: number; life: number }
@@ -214,7 +213,7 @@ export interface Renderer {
   /** Add another engine for drawing the frame (`viewParams.ts` lists them). The classic one is built in. */
   addView(id: string, make: ViewFactory): void
   hasView(id: string): boolean
-  /** `View.scenery` and `View.built` of the engine on screen; one that has neither is always ready. */
+  /** `View.scenery` and `View.built` of the engine on screen; one that has neither is always ready. A side map waits for its painter besides (`sideStage.ts`). */
   scenery(map: string): Promise<void> | null
   built(s: GameState): boolean
   /**
@@ -386,8 +385,11 @@ export interface Kit {
   setTetherBare(on: boolean): void
   /** The scene step (px) from one world point to another, for a drawing that reaches from its own thing to a second one (a fallen foe's pop, off the way it was struck); null: the classic step. */
   setSpan(fn: ((x1: number, y1: number, x2: number, y2: number) => Vec) | null): void
-  /** `into`: the colour a fade ends in (the classic night, or a view's own sheet). */
-  flashFade(g: G, s: GameState, ui: FrameUI, dt: number, into?: string): number
+  /**
+   * The light of a blow over the picture, and what closes over it at a door, a death and the way out (`door.ts`); returns
+   * how much of it is covered (0..1), for `present`. `reach`: how far round the hero the view has its world built, tiles (none: all of it).
+   */
+  flashFade(g: G, s: GameState, ui: FrameUI, dt: number, place: Place, reach?: number): number
   /**
    * `picture`: the view's own finished picture, finer than the scene (any whole multiple, or a size that is a whole
    * number of device px a px), laid where the scene would be instead of it.
@@ -448,8 +450,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let ssg: G | null = null
   let sideLight: HTMLCanvasElement | null = null
   let slg: G | null = null
-  /** True while drawing onto the 2× hi-res side-view buffer (`put`, `blit`, `drawEnemy` emit 2× 16-bit art). */
-  let sideHiRes = false
+  /** The side view's painter while its 2× hi-res buffer is drawn on (`put`, `blit`, `drawEnemy` emit 2× 16-bit art); null else. */
+  let sideHiRes: SideStage | null = null
   function ensureSideBuffers() {
     const sw = vw * 2
     const sh = vh * 2
@@ -494,7 +496,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** Frames drawn (it counts on in a hitstop, when the clock stands still): struck foes shiver by it. */
   let frameN = 0
   let frameHitStop = false
-  let flashT = 0
+  /** The light over the whole picture after a blow (`blow.ts` `flash`). */
+  let flash: Flash = { t: 0, color: '#ffffff' }
   /** The MAP page's Prism as last painted (`Renderer.pagePrism`). */
   let prismAt: { x: number; y: number; w: number; h: number } | null = null
   /** The ITEMS page's cells as last painted (`Renderer.itemCells`). */
@@ -507,7 +510,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let bookAt: BookTargets | null = null
   /** The Esc-menu top tab bar's clickable boxes (`Renderer.menuTabTargets`). */
   let menuTabsAt: MenuTabTarget[] | null = null
-  let flashColor = '#ffffff'
   const glowCache = new Map<string, HTMLCanvasElement>()
   let scan: CanvasPattern | null = null
   const labels = createLabels()
@@ -550,7 +552,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** The scale for a map: the screen's, or larger for an interior that would leave the tall view half empty. */
   function scaleFor(mapId: string): number {
     const def = mapDef(world, mapId)
-    if (def?.kind === 'side') return sideScale(W, H, def)
+    if (def?.kind === 'side') return sideStage()?.sideScale(W, H, def) ?? baseScale
     if (!def || def.kind !== 'interior' || H <= W) return baseScale
     const rows = def.rows.length
     if (rows * T * baseScale >= H * 0.8) return baseScale
@@ -635,6 +637,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   function onEvents(ev: GameEvent[]) {
     for (const e of ev) {
+      const had = fx.length
       switch (e.type) {
         case 'hit': {
           const color = e.kind === 'king' ? '#ff2fa0' : arc ? '#ffd23f' : '#2ff3ff'
@@ -651,8 +654,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         case 'swing': {
           if (e.n === 2 || e.cleave || e.riposte) heroFx.push('lunge')
           if (e.riposte) {
-            flashT = Math.max(flashT, 0.08)
-            flashColor = '#ffd23f'
+            flash = { t: Math.max(flash.t, 0.08), color: '#ffd23f' }
             fx.push({ kind: 'ring', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0.22, color: '#ffd23f', size: 1.1, name: 'hero' })
           }
           // The HOP CUT springs back in: a streak where it goes (`engine/moves.ts`).
@@ -686,19 +688,19 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           if (e.first || e.mastered || (e.id !== 'triple' && e.id !== 'whirl')) callout = { id: e.id, t: 0, first: e.first, mastered: e.mastered }
           break
         case 'slip':
-          flashT = 0.1
-          flashColor = '#2ff3ff'
+          flash = { t: 0.1, color: '#2ff3ff' }
           fx.push({ kind: 'ring', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0.35, color: '#2ff3ff', size: 1.4, name: 'hero' })
           fx.push({ kind: 'star', x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.14, color: '#2ff3ff', size: 10, lift: 6 })
           break
         case 'kill':
+          // (One that falls its own way has nothing but that: `FoePic.fall`.)
+          if (foePic(e.kind)?.fall) break
           fx.push(fxSprite('poof', 0.36, e.x, e.y, -0.1))
           spark(e.x, e.y, 8, '#ff2fa0', 4, 0.5)
           pulse(e.x, e.y, 3, '#ff2fa0', 0.2)
           if (e.kind === 'king' || e.kind === 'knight') {
             for (let i = 0; i < 6; i++) fx.push(fxSprite('boom', 0.5, e.x + (Math.random() - 0.5) * 2.5, e.y + (Math.random() - 0.5) * 2, -i * 0.18))
-            flashT = 0.5
-            flashColor = '#ffffff'
+            flash = { t: 0.5, color: '#ffffff' }
           }
           break
         case 'clank': {
@@ -719,13 +721,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           spark(e.x, e.y, 12, '#ff8a3d', 7, 0.45)
           pulse(e.x, e.y, 4, '#ff8a3d', 0.25)
           break
-        case 'hurt': flashT = 0.12; flashColor = '#ff3b5c'; break
-        case 'shock': flashT = 0.16; flashColor = '#b6ff4a'; spark(e.x, e.y, 10, '#b6ff4a', 7); pulse(e.x, e.y, 3, '#b6ff4a', 0.18); break
+        case 'hurt': flash = { ...HURT }; break
+        case 'shock': flash = { ...SHOCK }; spark(e.x, e.y, 10, '#b6ff4a', 7); pulse(e.x, e.y, 3, '#b6ff4a', 0.18); break
         case 'chest': spark(e.x, e.y - 0.3, 14, '#ffd23f', 4, 0.6); pulse(e.x, e.y - 0.3, 3, '#ffd23f', 0.3); break
         case 'itemGet': fx.push({ kind: 'ring', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0.6, color: '#ffd23f', size: 1, name: 'hero' }); break
         case 'collect': fx.push({ kind: 'ring', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0.25, color: e.kind === 'heart' ? '#ff2fa0' : e.kind === 'key' ? '#ffd23f' : '#b6ff4a', size: 0.5, name: 'hero' }); break
         case 'unlock': case 'gate': spark(e.x, e.y, 12, '#ffd23f', 3, 0.6); break
-        case 'crystal': flashT = 0.08; flashColor = e.state === 'pink' ? '#ff2fa0' : '#2ff3ff'; break
+        case 'crystal': flash = { t: 0.08, color: e.state === 'pink' ? '#ff2fa0' : '#2ff3ff' }; break
         case 'reflect': spark(e.x, e.y, 6, '#2ff3ff', 5); pulse(e.x, e.y, 2, '#2ff3ff', 0.12); break
         case 'discHit': spark(e.x, e.y, 6, '#2ff3ff', 4); pulse(e.x, e.y, 2, '#2ff3ff', 0.12); break
         case 'charged':
@@ -750,8 +752,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           spark(e.x, e.y, 10, '#2ff3ff', 6, 0.3)
           pulse(e.x, e.y, 3.0, '#ff8ae0', 0.18)
           break
-        case 'bossPhase': flashT = 0.3; flashColor = '#ff2fa0'; break
-        case 'won': flashT = 1; flashColor = '#ffd23f'; break
+        case 'bossPhase': flash = { t: 0.3, color: '#ff2fa0' }; break
+        case 'won': flash = { t: 1, color: '#ffd23f' }; break
         // An echo left: a ring where it stands; its blows flash there; a pot back on its stand.
         case 'echo': fx.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.45, color: '#2ff3ff', size: 1 }); pulse(e.x, e.y, 2.4, '#2ff3ff', 0.25); break
         case 'echoCut': pulse(e.x, e.y, 2, '#2ff3ff', 0.14, 0.8); break
@@ -767,10 +769,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           break
         }
         case 'hookHit': spark(e.x, e.y, 6, '#cfc6ff', 4, 0.3); break
-        case 'lever': spark(e.x, e.y, 12, '#b6ff4a', 5, 0.5); flashT = 0.1; flashColor = '#b6ff4a'; pulse(e.x, e.y, 2.5, '#b6ff4a', 0.2); break
+        case 'lever': spark(e.x, e.y, 12, '#b6ff4a', 5, 0.5); flash = { t: 0.1, color: '#b6ff4a' }; pulse(e.x, e.y, 2.5, '#b6ff4a', 0.2); break
         case 'glyph': if (e.ok) fx.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.4, color: '#2ff3ff', size: 0.6 }); break
         case 'join': fx.push({ kind: 'ring', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0.8, color: '#ff8ae0', size: 1.6, name: 'hero' }); break
       }
+      for (let i = had; i < fx.length; i++) fx[i]!.by = e.type
     }
     if (fx.length > 260) fx = fx.slice(fx.length - 260)
   }
@@ -833,7 +836,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
    */
   function put(g: G, name: string, x: number, y: number, flip = false, flash = false, sx = 1, sy = 1, color?: string) {
     if (sideHiRes && !color) {
-      const fp = sideFolkPic(name, flip, flash)
+      const fp = sideHiRes.sideFolkPic(name, flip, flash)
       if (fp) {
         const img = fp.c
         const w = (img.width / 2) * sx
@@ -844,7 +847,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         return
       }
       const raw = flash ? struckSprite(name, flip) : sprite(name, flip)
-      const c2 = scale2x(raw)
+      const c2 = sideHiRes.scale2x(raw)
       const w = (c2.width / 2) * sx
       const h = (c2.height / 2) * sy
       g.drawImage(c2, x - w / 2, y - h, w, h)
@@ -859,7 +862,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   /** Draws the 2× 16-bit hero sprite in side view (3/4 face left/right, back on ladders, fallback to EPX 2×). */
   function putSideHero(g: G, name: string, x: number, y: number, flip: boolean, ladder: boolean, flash = false, sx = 1, sy = 1) {
-    const hp = sideHeroPic(name, flip, ladder, flash)
+    const hp = sideHiRes?.sideHeroPic(name, flip, ladder, flash)
     if (hp) {
       const w = (hp.c.width / 2) * sx
       const h = (hp.c.height / 2) * sy
@@ -987,15 +990,15 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (h.act === 'air' && h.air) {
       const f = airFrame(s)
       const away = facingDir(h.dir, facing) === 'up'
-      if (f.blade && away) drawBlade(g, s, x, feet - 7, lights, f.blade)
+      if (f.blade && away) blow.held(g, s, x, feet - 7, lights, f.blade)
       if (!heroBare) putRot(g, f.name, x, feet, f.flip, f.rot)
-      if (f.blade && !away) drawBlade(g, s, x, feet - 7, lights, f.blade)
+      if (f.blade && !away) blow.held(g, s, x, feet - 7, lights, f.blade)
       return
     }
     // FLIP CUT's chop, held a moment after landing.
     if (chopAt && (h.act === 'idle' || h.act === 'walk') && time - chopAt.at < 0.14 && time >= chopAt.at) {
       if (!heroBare) put(g, `hero_${key}_atk_land`, x, feet, flip, false, ...heroSquash(s))
-      drawBlade(g, s, x, feet - 7, lights, { a: chopAt.a, reach: 12 })
+      blow.held(g, s, x, feet - 7, lights, { a: chopAt.a, reach: 12 })
       return
     }
     let name = `hero_${key}_0`
@@ -1060,7 +1063,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         const dd = dirKey(seq[(start + Math.floor(p * 4 * turns)) % 4]!)
         name = `hero_${dd.key}_atk`
         if (!heroBare) put(g, name, x, feet, dd.flip)
-        drawSpinBlade(g, s, x, feet - 7, lights)
+        blow.spun(g, s, x, feet - 7, lights)
         return
       }
       case 'lift': name = `hero_${key}_carry_0`; break
@@ -1075,9 +1078,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (h.lip && !blade && (h.act === 'idle' || h.act === 'walk')) name = `hero_${key}_lip_${frameReduced ? 0 : Math.floor(h.lip.t * (h.lip.t < 1.5 ? 9 : 4)) % 2}`
     // Blade behind the body when facing up (on the screen: a turned camera may see another side).
     const away = facingDir(h.dir, facing) === 'up'
-    if (blade && away) drawBlade(g, s, x, feet - 7, lights)
+    if (blade && away) blow.held(g, s, x, feet - 7, lights)
     if (!heroBare) put(g, name, x, feet, mirror, false, sx, sy)
-    if (blade && !away) drawBlade(g, s, x, feet - 7, lights)
+    if (blade && !away) blow.held(g, s, x, feet - 7, lights)
     // Delayed Heavy Cleave sweet-spot glint (between hit 2 and hit 3) or calm weapon-check sparkle.
     const cleaveWindow = h.combo?.n === 1 && h.combo.t > 0 && h.combo.t <= CLEAVE_WINDOW && !h.swing
     if (!heroBare && (cleaveWindow || idleGlint)) {
@@ -1118,25 +1121,16 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let aim: (a: number) => number = a => a
   /** The scene step between two world points in a view that moves drawings (null: the classic view, where it is plain arithmetic). */
   let span: ((x1: number, y1: number, x2: number, y2: number) => Vec) | null = null
-  function bladeSprite(a: number): { name: string; fh: boolean; fv: boolean } {
-    const b = bladeSprite1(a)
-    return arc ? { ...b, name: b.name.replace('sword_', 'sword2_') } : b
-  }
-
-  function bladeSprite1(a: number): { name: string; fh: boolean; fv: boolean } {
-    return bladeHeading(a)
-  }
-
   function blit(g: G, name: string, fh: boolean, fv: boolean, x: number, y: number) {
     if (sideHiRes) {
-      const bp = sideBladePic(name, fh, fv)
+      const bp = sideHiRes.sideBladePic(name, fh, fv)
       if (bp) {
         const w = bp.c.width / 2
         const h = bp.c.height / 2
         g.drawImage(bp.c, x - w / 2, y - h / 2, w, h)
         return
       }
-      const c2 = scale2x(spriteT(name, fh, fv))
+      const c2 = sideHiRes.scale2x(spriteT(name, fh, fv))
       g.drawImage(c2, x - c2.width / 4, y - c2.height / 4, c2.width / 2, c2.height / 2)
       return
     }
@@ -1144,56 +1138,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2))
   }
 
-  /**
-   * The blade in the hand. `at`: where it points instead of the swing or the held charge (the air's moves): a world
-   * angle, or with `screen` one on the screen (overhead, straight down: no way along the ground).
-   */
-  function drawBlade(g: G, s: GameState, x: number, y: number, lights: Light[], at?: { a: number; reach: number; screen?: boolean }) {
-    const h = s.hero
-    let wa: number
-    let reach = 11
-    const p = h.swing ? h.swing.t / swingDur(h.swing) : 0
-    if (at) { wa = at.a; reach = at.reach }
-    else if (h.swing) wa = swingAngle(h.swing, p)
-    else {
-      wa = { up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 }[h.dir]
-      reach = 9
-    }
-    // The lights stand in the world, so they go by the world's angle; the sprite by the one the view shows.
-    const a = at?.screen ? wa : aim(wa)
-    const charged = !at && !h.swing && h.charge >= 0.55
-    const superCharged = !at && !h.swing && h.charge >= SUPER_CHARGE_TIME
-    const hx = (x + camX) / T
-    const hy = (y + camY) / T
-    const color = superCharged ? '#ff2fa0' : (arc || h.swing?.cleave || h.swing?.riposte) ? '#ffd23f' : '#2ff3ff'
-    lights.push({ x: hx + (at?.screen ? 0 : Math.cos(wa)), y: hy + (at?.screen ? 0 : Math.sin(wa)), r: superCharged ? 3.2 : charged ? 2.6 : h.swing || at ? 2.4 : 1.8, color, a: charged ? (Math.floor(time * 12) % 2 ? 1 : 0.5) : 0.7 })
-    // The sweep's trail lights the ground behind the blade.
-    if (h.swing && !at) for (let k = 1; k <= 2; k++) {
-      const q = p - 0.12 * k
-      if (q < (h.swing.n === undefined ? 0 : WINDUP)) break
-      const ta = swingAngle(h.swing, q)
-      lights.push({ x: hx + Math.cos(ta) * 0.9, y: hy + Math.sin(ta) * 0.9, r: 1.4, color, a: k === 1 ? 0.5 : 0.2 })
-    }
-    if (heroBare) return
-    const bs = bladeSprite(a)
-    const bx = x + Math.cos(a) * reach
-    const by = y + Math.sin(a) * reach
-    blit(g, bs.name, bs.fh, bs.fv, bx, by)
-    if (charged && Math.floor(time * 12) % 2 === 0) {
-      const tx = Math.round(x + Math.cos(a) * 17)
-      const ty = Math.round(y + Math.sin(a) * 17)
-      if (superCharged) {
-        g.fillStyle = '#ff2fa0'
-        g.fillRect(tx - 2, ty, 5, 1)
-        g.fillRect(tx, ty - 2, 1, 5)
-        g.fillStyle = '#ffd23f'
-        g.fillRect(tx - 1, ty - 1, 3, 3)
-      }
-      g.fillStyle = '#ffffff'
-      g.fillRect(tx - 1, ty, 3, 1)
-      g.fillRect(tx, ty - 1, 1, 3)
-    }
-  }
+  const blow = createBlow({
+    time: () => time,
+    aim: a => aim(a),
+    camera: () => ({ x: camX, y: camY }),
+    bare: () => heroBare,
+    blit,
+  })
 
   /**
    * The echo (`engine/echo.ts`): the hero's own frames in two tones of cyan; while it cuts, its swing
@@ -1230,34 +1181,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const away = facingDir(way, facing) === 'up'
     // (Nearly whole: it stands on lit keys and in lamplight, and it has to be seen from across the room.)
     g.globalAlpha = frameReduced || Math.sin(time * 5) > -0.6 ? 1 : 0.86
-    const drawIts = () => {
-      if (!blade) return
-      const a = aim(blade.a)
-      const bs = bladeSprite(a)
-      const c = echoSprite(bs.name, bs.fh, bs.fv)
-      g.drawImage(c, Math.round(x + Math.cos(a) * blade.reach - c.width / 2), Math.round(feet - 7 + Math.sin(a) * blade.reach - c.height / 2))
-    }
+    const drawIts = () => { if (blade) blow.blade(g, x, feet - 7, aim(blade.a), { arc, ink: 'echo', rx: blade.reach }) }
     if (away) drawIts()
     const c = echoSprite(`hero_${key}_${pose}`, flip)
     g.drawImage(c, Math.round(x - c.width / 2), Math.round(feet - c.height))
     if (!away) drawIts()
     g.globalAlpha = 1
     lights.push({ x: e.x, y: e.y - 0.3, r: blade ? 2.2 : 1.5, color: '#2ff3ff', a: blade ? 0.75 : 0.5 })
-  }
-
-  function drawSpinBlade(g: G, s: GameState, x: number, y: number, lights: Light[]) {
-    const h = s.hero
-    const sup = !!h.spin?.super
-    const dur = sup ? SPIN_TIME * 1.45 : SPIN_TIME
-    const turns = sup ? 2 : 1
-    const p = h.spin ? h.spin.t / dur : 0
-    const base = { up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 }[h.dir]
-    const a = aim(base) + p * Math.PI * 2 * turns
-    lights.push({ x: h.x, y: h.y, r: sup ? 4.2 : 3.2, color: sup ? '#ffd23f' : '#2ff3ff', a: sup ? 0.95 : 0.8 })
-    if (heroBare) return
-    const bs = bladeSprite(a)
-    const reach = sup ? 14 : 12
-    blit(g, bs.name, bs.fh, bs.fv, x + Math.cos(a) * reach, y + Math.sin(a) * (reach - 1))
   }
 
   /** What a picture of the far maps draws with (`pics.ts`). */
@@ -1360,7 +1290,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const pic = foePic(e.kind)
     const kit = pic && picKit(s, cx, cy, lights)
     if (kit) pushLights(lights, pic!.light?.(e, kit))
-    const flying = (typeof pic?.flies === 'function' ? pic.flies(e) : !!pic?.flies) || e.kind === 'bat' || e.kind === 'king' || e.kind === 'drone' || e.kind === 'wisp' || e.kind === 'wraith' || e.kind === 'floater' || (e.kind === 'mistral' && e.ai.mode !== 'down') || (e.kind === 'gemini' && e.ai.mode !== 'down')
+    const flies = typeof pic?.flies === 'function' ? pic.flies(e) : pic?.flies
+    const flying = flies ?? (e.kind === 'bat' || e.kind === 'king' || e.kind === 'drone' || e.kind === 'wisp' || e.kind === 'wraith' || e.kind === 'floater' || (e.kind === 'mistral' && e.ai.mode !== 'down') || (e.kind === 'gemini' && e.ai.mode !== 'down'))
     if (e.kind === 'mistral') lights.push({ x: e.x, y: e.y - 1, r: 4, color: '#9ff6ff', a: e.ai.mode === 'down' ? 1 : 0.6 })
     if (e.kind === 'gemini') lights.push({ x: e.x, y: e.y - 1, r: 2.4, color: e.home.x < (this_map_twin(e)?.home.x ?? Infinity) ? '#2ff3ff' : '#ff2fa0', a: e.ai.mode === 'down' ? 0.3 : 0.8 })
     if (e.kind === 'drone') lights.push({ x: e.x, y: e.y - 0.6, r: 1.2, color: '#ff3b5c', a: 0.7 })
@@ -1369,7 +1300,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (e.kind === 'floater') lights.push({ x: e.x, y: e.y - 0.5, r: 2.4, color: e.ai.tell > 0 ? '#ff2fa0' : '#2ff3ff', a: 0.7 })
     if (e.kind === 'coil' && e.stun <= 0) lights.push({ x: e.x, y: e.y - 0.4, r: 2.0, color: '#2ff3ff', a: 0.65 })
     if (e.kind === 'glitch') lights.push({ x: e.x, y: e.y - 0.4, r: 1.6, color: Math.floor(time * 16) % 2 ? '#ff2fa0' : '#2ff3ff', a: 0.6 })
-    if (e.kind === 'king') {
+    if (e.kind === 'king' && !pic?.draw) {
       const down = e.ai.mode === 'down'
       const hover = down ? 0 : 6 + Math.sin(time * 2) * 2
       shadow(g, x, feet - 2, 30)
@@ -1387,7 +1318,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (sideHiRes && flat && !flying && e.kind !== 'eye' && e.kind !== 'blade') {
       g.save()
       g.scale(0.5, 0.5)
-      paintContactShadow2x(g, x * 2, (feet - 1) * 2, Math.max(8, Math.round(e.r * T * 1.9)), 3, 0.42)
+      sideHiRes.paintContactShadow2x(g, x * 2, (feet - 1) * 2, Math.max(8, Math.round(e.r * T * 1.9)), 3, 0.42)
       g.restore()
     }
     if (flying && !flat) feet -= 6 + Math.round(Math.sin(time * 6 + e.home.x) * 1.5)
@@ -1490,7 +1421,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const { name, flip } = fin ? { name: 'deepseek_fin', flip: e.dir === 'left' } : enemySprite(e)
       const foot = e.y + e.r + 1 / T
       const at = place(e.x, foot, view.lift?.(e.x, foot - 0.01) ?? 0)
-      const sideFp = def.kind === 'side' ? sideFolkPic(name, flip) : null
+      const sideFp = sideHiRes?.sideFolkPic(name, flip)
       const topH = sideFp ? Math.round(sideFp.ay / 2) : Math.round(figureTop(name))
       // (A picture of its own has its own height: its rows are only its likeness in the book. A boss's bar never leaves
       // the view nor goes in under the hearts: its gold is the sign that it is open.)
@@ -1501,7 +1432,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       // Stunned: its stars turn in the gap between its head and the bar.
       const dazed = ((e.kind === 'knight' || e.kind === 'llama') && e.ai.mode === 'dazed') || (e.kind === 'mistral' && e.ai.mode === 'down')
       if (e.stun > 0 || dazed) drawStars(g, at.x, head - 1)
-      bar(g, Math.round(at.x), head - 6, big ? Math.round(e.r * T) * 2 : 12, e)
+      if (!onStrip(e, s)) bar(g, Math.round(at.x), head - 6, big ? Math.round(e.r * T) * 2 : 12, e)
     }
   }
 
@@ -1522,9 +1453,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
    * the king hovers, its picture hung 8 px low, and Mistral and the twins fly while they are up.
    */
   function standsAbove(e: Enemy): number {
-    if (e.kind === 'king') return (e.ai.mode === 'down' ? 0 : 8) - 8
-    if ((e.kind === 'mistral' || e.kind === 'gemini') && e.ai.mode !== 'down') return 7
     const pic = foePic(e.kind)
+    if (e.kind === 'king' && !pic?.draw) return (e.ai.mode === 'down' ? 0 : 8) - 8
+    if ((e.kind === 'mistral' || e.kind === 'gemini') && e.ai.mode !== 'down' && pic?.flies === undefined) return 7
     return ((typeof pic?.flies === 'function' ? pic.flies(e) : pic?.flies) ? 7 : 0)
   }
 
@@ -1585,8 +1516,12 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     frameN++
     frameHitStop = !!ui.hitStop
     frameReduced = ui.reducedMotion
-    if (layoutMap !== s.map.id) {
-      layoutMap = s.map.id
+    // (A side map that is up without its painter is laid out anew when it comes.)
+    const bare = sideMissing(world, s.map.id)
+    if (bare) wantSideStage()
+    const lay = bare ? `${s.map.id} bare` : s.map.id
+    if (layoutMap !== lay) {
+      layoutMap = lay
       const want = scaleFor(s.map.id)
       if (want !== scale) setScale(want)
     }
@@ -1710,8 +1645,21 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const beforeExits = items.length
     queueExits(g, m.exits ?? [], cx, cy, qw, qh, ui.reducedMotion ? 0 : time, ui.reducedMotion, items, lights, emit)
     for (let i = beforeExits; i < items.length; i++) items[i]!.big = true
+    /** What a foe has standing in the room apart from itself, or in its place. */
+    const stand = (all: Standing[] | null | undefined) => {
+      for (const o of all ?? []) {
+        const foot = o.foot ?? 6 / T
+        items.push({ x: o.x, foot, y: o.y, ...(o.big ? { big: true } : {}), draw: () => o.draw(g, o.x * T - cx, o.y * T - cy + foot * T) })
+      }
+    }
     for (const e of m.enemies) {
       if (e.dead) {
+        // It falls its own way, and may leave something lying (`FoePic.fall`).
+        const fall = foePic(e.kind)?.fall
+        if (fall) {
+          if (!e.away && (!roomed(kind) || e.cell === s.zoneIndex || (s.scroll && e.cell === s.scroll.index))) stand(fall(e, { ...picKit(s, cx, cy, lights), t: e.deathT ?? Infinity }))
+          continue
+        }
         // Just fallen: the pop, where it stood.
         if (e.deathT !== undefined && e.deathT < DEATH_POP && !e.away && !BIG.has(e.kind) && (!roomed(kind) || e.cell === s.zoneIndex)) {
           items.push({ x: e.x, foot: e.r + 1 / T, ay: e.y, y: e.y, draw: () => drawDeathPop(g, s, e, cx, cy) })
@@ -1731,8 +1679,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         } })
         lights.push({ x: p.x, y: p.y, r: 1.6, color: '#ff2fa0', a: 0.8 })
       }
-      const more = foePic(e.kind)?.more?.(e, picKit(s, cx, cy, lights))
-      if (more) for (const o of more) items.push({ x: o.x, foot: 6 / T, y: o.y, ...(o.big ? { big: true } : {}), draw: () => o.draw(g, o.x * T - cx, o.y * T - cy + 6) })
+      stand(foePic(e.kind)?.more?.(e, picKit(s, cx, cy, lights)))
     }
     for (const b of m.bombs) {
       const fast = b.t > BOMB_FUSE - 0.6
@@ -1798,23 +1745,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         draw: () => { shadow(g, p.x * T - cx, p.y * T - cy + 6, 12); put(g, name, p.x * T - cx, p.y * T - cy + 7, flip) },
       })
     }
-    for (const n of ghostsOn(world, s)) {
-      const f = Math.floor(time * 2 + n.x) % 2
-      const name = n.pose && spriteRows(`${n.look}_${n.pose}`) ? `${n.look}_${n.pose}` : `${n.look}_${f}`
-      if (!spriteRows(name)) continue
-      items.push({
-        x: n.x, foot: 6 / T, y: n.y,
-        draw: () => {
-          const c = ghostSprite(name, n.dir === 'left')
-          // (The tube wanders a px out of register now and then.)
-          const off = !frameReduced && Math.floor(time * 6 + n.x) % 17 === 0 ? 1 : 0
-          g.globalAlpha = 0.82
-          g.drawImage(c, Math.round(n.x * T - cx - c.width / 2) + off, Math.round(n.y * T - cy + 6 - c.height))
-          g.globalAlpha = 1
-        },
-      })
-      lights.push({ x: n.x, y: n.y - 0.4, r: 1.6, color: GHOST_LIGHT, a: 0.45 })
-    }
+    drawGhosts({ g, s, cx, cy, time, reduced: frameReduced, blade: blow.blade }, items, lights, ghostsOn(world, s))
   }
 
   /** What is painted flat on the floor (`floorMarks.ts`): the foes' stencils, pot stands, the echo's ring. */
@@ -1826,8 +1757,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let ghosts: Array<{ x: number; y: number; lift: number; name: string; flip: boolean; rot: number; at: number; life: number; color: string }> = []
   /** The combo being called out (`hud.ts` drawCallout). */
   let callout: Callout | null = null
-  /** FLIP CUT's chop: where and when it came down (the pose and the smear hold a moment). */
-  let chopAt: { x: number; y: number; a: number; at: number } | null = null
+  /** FLIP CUT's chop, just come down (the pose and the smear hold a moment). */
+  let chopAt: Chop | null = null
 
   /** What leaves afterimages now, how often, for how long, in which colour (null: nothing). */
   function ghostTrail(s: GameState): null | { every: number; life: number; color: string; frame: { name: string; flip: boolean; rot: number } } {
@@ -1932,31 +1863,14 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
   }
 
-  /** The screen flash and the warp, death and exit fades over the scene; returns the fade (0..1). */
-  function flashFade(g: G, s: GameState, ui: FrameUI, dt: number, into = '#0b0616'): number {
-    // Screen flash (none under reduced motion: the blow is told by the hearts and the sound)
-    if (flashT > 0) {
-      if (!ui.reducedMotion) {
-        g.globalAlpha = Math.min(0.55, flashT * 2.2)
-        g.fillStyle = flashColor
-        g.fillRect(0, 0, vw, vh)
-        g.globalAlpha = 1
-      }
-      if (!ui.paused) flashT -= dt
+  /** What comes over the finished scene: a blow's light, then a death or a door closing (`Kit.flashFade`). */
+  function flashFade(g: G, s: GameState, ui: FrameUI, dt: number, place: Place, reach = Infinity): number {
+    if (flash.t > 0) {
+      blow.flash(g, s, flash, vw, vh, ui.reducedMotion)
+      if (!ui.paused) flash.t -= dt
     }
-    // Warp / death fades
-    let fade = 0
-    if (s.warp) fade = s.warp.t < WARP_TIME ? s.warp.t / WARP_TIME : 2 - s.warp.t / WARP_TIME
-    if (s.dying) fade = Math.max(0, (s.dying.t - 1) / 0.8)
-    // Leaving the game: hold full dark until the shell navigates away.
-    if (s.mode === 'exit') fade = 1
-    if (fade > 0) {
-      g.globalAlpha = Math.min(1, fade)
-      g.fillStyle = into
-      g.fillRect(0, 0, vw, vh)
-      g.globalAlpha = 1
-    }
-    return fade
+    const f: DoorFrame = { s, vw, vh, at: place(s.hero.x, s.hero.y, 0.5), reach, time, dt: ui.paused ? 0 : dt, reduced: ui.reducedMotion }
+    return Math.max(drawDying(g, f), drawDoor(g, f))
   }
 
   /**
@@ -2130,7 +2044,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const lx = cx - (ox - sp.ox) / scale
     const ly = cy - (oy - sp.oy) / scale
     const heroRow = (oy - sp.oy + heroY * scale) / sp.scale
-    if (!ui.attract && s.mode !== 'exit') {
+    if (!ui.attract && s.mode !== 'exit' && hudStands(s)) {
       // Hearts, bits and items appear with the blade; before that the town is just a town.
       const hud = s.inv.sword
       // Clear of the notch and the status bar when the page fills the whole screen.
@@ -2150,6 +2064,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         g.translate(left, top)
         hudEnd = left + drawHud(g, s, sp.vw - left - right, time, ui.touch, skin, world, ui.reducedMotion)
         g.restore()
+        drawBossStrip(g, s, skin, { vw: sp.vw, vh: sp.vh, safe: { top, right, bottom, left }, hudEnd, heroRow, time, reduced: ui.reducedMotion, touch: ui.touch })
       }
       // A combo's name where it lands (`moves.ts` credit).
       if (callout && !ui.paused && s.mode === 'play') {
@@ -2211,7 +2126,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   function classicWorld(s: GameState, ui: FrameUI, ground?: string, target: G = sg): Picture {
     const info = mapInfo(world, s.map.id)
     const kind = info.def.kind
-    const side = kind === 'side'
+    const side = kind === 'side' ? sideStage() : null
     if (!side && (layer?.mapId !== s.map.id || layer.version !== s.map.version)) {
       if (layer?.mapId !== s.map.id) layer = createTileLayer(world, s.map, 'all', true)
       else updateTileLayer(layer, world, s.map)
@@ -2232,7 +2147,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     cy -= Math.round(kn.y * T)
     const lights: Light[] = []
     const g = target
-    if (side) { sidePicture(g, s, ui, cx, cy, lights); return { cx, cy, lights } }
+    if (side) { sidePicture(side, g, s, ui, cx, cy, lights); return { cx, cy, lights } }
     g.fillStyle = ground ?? (kind === 'overworld' ? '#0e2a3c' : '#07040f')
     g.fillRect(0, 0, vw, vh)
     g.drawImage(layer!.canvas, -cx, -cy)
@@ -2250,8 +2165,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   }
 
   /** A side map's picture (`side.ts`), with 2× 16-bit hero, foes, blade and lights. */
-  function sidePicture(g: G, s: GameState, ui: FrameUI, cx: number, cy: number, lights: Light[]) {
-    ensureSideActors()
+  function sidePicture(side: SideStage, g: G, s: GameState, ui: FrameUI, cx: number, cy: number, lights: Light[]) {
     camX = cx
     camY = cy
     arc = s.inv.arc
@@ -2261,15 +2175,15 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       g, world, cx, cy, vw, vh, time, reduced: ui.reducedMotion, lights,
       put: (name, x, y, flip, flash, sx, sy) => put(g, name, x, y, flip, flash, sx, sy),
       heroPut: (name, x, y, flip, ladder, flash, sx, sy) => putSideHero(g, name, x, y, flip, ladder, flash, sx, sy),
-      blade: (x, y) => drawBlade(g, s, x, y, lights),
-      spin: (x, y) => drawSpinBlade(g, s, x, y, lights),
+      blade: (x, y) => blow.held(g, s, x, y, lights),
+      spin: (x, y) => blow.spun(g, s, x, y, lights),
       // (A px lower than from above: its feet on the floor's lit edge.)
       foe(e) {
         if (!e.dead) drawEnemy(g, s, e, cx, cy + 1, lights, true)
         else if (e.deathT !== undefined && e.deathT < DEATH_POP && !e.away) drawDeathPop(g, s, e, cx, cy + 1)
       },
     }
-    paintSide(kit, s)
+    side.paintSide(kit, s)
     const posts: SceneItem[] = []
     queueTape(g, s, cx, cy, posts, lights)
     for (const p of posts) p.draw()
@@ -2318,19 +2232,22 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     return amb
   }
 
+  /** A world point on that picture: plain arithmetic. */
+  const classicPlace = ({ cx, cy }: Picture): Place => (x, y, z = 0) => ({ x: x * T - cx, y: (y - z) * T - cy })
+
   /** What shines by itself, drawn after the light: the sun in the lake, the Other Side's static, shots, effects. `still` draws the effects without moving them on. */
   function classicGlows(g: G, s: GameState, ui: FrameUI, dt: number, pic: Picture, still = false) {
     const { cx, cy } = pic
     if (s.map.id === 'overworld') drawLakeSun(g, s, cx, cy, ui.reducedMotion)
     if (staticMood(s, mapInfo(world, s.map.id))) drawStaticMood(g, vw, vh, cx, cy, time, ui.reducedMotion)
     projectiles(g, s, (x, y) => ({ x: x * T - cx, y: y * T - cy }))
-    drawFx(g, s, dt, (x, y, z = 0) => ({ x: x * T - cx, y: (y - z) * T - cy }), ui.paused || still)
+    drawFx(g, s, dt, classicPlace(pic), ui.paused || still)
   }
 
   /** Cover the world outside the current dungeon room. */
   function classicRooms(g: G, s: GameState, pic: Picture, color: string) {
     if (!roomed(mapInfo(world, s.map.id).def.kind) || s.scroll) return
-    const z = sideWindow(s, vh) ?? s.zone
+    const z = sideStage()?.sideWindow(s, vh) ?? s.zone
     g.fillStyle = color
     const zx = z.x * T - pic.cx
     const zw = z.w * T
@@ -2345,7 +2262,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const { cx, cy, lights } = pic
     const clipRoom = roomed(mapInfo(world, s.map.id).def.kind) && !s.scroll
     if (clipRoom) {
-      const z = sideWindow(s, vh) ?? s.zone
+      const z = sideStage()?.sideWindow(s, vh) ?? s.zone
       const zx = z.x * T - cx
       const zw = z.w * T
       const zy = z.y * T - cy
@@ -2370,12 +2287,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   /** `still`: a second picture of a frame another view draws (the hand-off), in which nothing moves on. */
   function drawClassic(s: GameState, ui: FrameUI, dt: number, still = false) {
-    const side = mapInfo(world, s.map.id).def.kind === 'side'
+    // (Without its painter, which every door waits for, a side map is drawn from above like any other: plain, but never dark.)
+    const side = mapInfo(world, s.map.id).def.kind === 'side' ? sideStage() : null
     if (side) {
       ensureSideBuffers()
       const g = ssg!
       const lg2 = slg!
-      sideHiRes = true
+      sideHiRes = side
       const pic = classicWorld(s, ui, undefined, g)
       classicLight(s, ui, pic, lg2)
       g.setTransform(1, 0, 0, 1, 0, 0)
@@ -2385,10 +2303,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       g.setTransform(2, 0, 0, 2, 0, 0)
       classicGlows(g, s, ui, dt, pic, still)
       classicRooms(g, s, pic, '#05030c')
-      const fade = flashFade(g, s, ui, dt)
-      sideHiRes = false
+      const fade = flashFade(g, s, ui, dt, classicPlace(pic))
+      sideHiRes = null
       present(fade, bg => classicBloom(bg, s, ui, pic), { ...finishOf('paper'), scanlines: 0 }, sideScene!)
-      hudLayer(s, ui, dt, pic.cx, pic.cy, s.hero.y * T - pic.cy, HIRES_WINDOW_SKIN)
+      hudLayer(s, ui, dt, pic.cx, pic.cy, s.hero.y * T - pic.cy, side.HIRES_WINDOW_SKIN)
       return
     }
     const g = sg
@@ -2400,9 +2318,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     g.globalCompositeOperation = 'source-over'
     classicGlows(g, s, ui, dt, pic, still)
     classicRooms(g, s, pic, '#05030c')
-    const fade = flashFade(g, s, ui, dt)
+    const fade = flashFade(g, s, ui, dt, classicPlace(pic))
     present(fade, bg => classicBloom(bg, s, ui, pic))
-    hudLayer(s, ui, dt, pic.cx, pic.cy, s.hero.y * T - pic.cy)
+    const dress = skinFor(s, ui, s.view === 'iso' ? 1 : 0)
+    hudLayer(s, ui, dt, pic.cx, pic.cy, s.hero.y * T - pic.cy, dress.skin, dress.from)
   }
 
   let lit: HTMLCanvasElement | null = null
@@ -2470,7 +2389,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   function drawFx(g: G, s: GameState, dt: number, place: Place, paused: boolean, squash = 1, foes: FoeView = {}) {
     const h = s.hero
     // A hero held on a stair by a blow is told to push (`side.ts`).
-    if (s.map.shoved) drawStairPush(g, s, world, place, time, frameReduced)
+    if (s.map.shoved) sideStage()?.drawStairPush(g, s, world, place, time, frameReduced)
     // Dust at the hero's heels: off a roll, behind the finisher's lunge, where a run turns round.
     for (const what of heroFx) {
       const a = h.swing?.a ?? Math.atan2(h.vy, h.vx)
@@ -2483,7 +2402,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       if (sp > 3 && heroV.s > 3 && (h.vx * heroV.x + h.vy * heroV.y) / (sp * heroV.s) < -0.4 && h.act === 'walk') dust(h.x, h.y, 4, { x: -h.vx * 0.2, y: -h.vy * 0.2 })
       heroV = { x: h.vx, y: h.vy, s: sp }
     }
-    if (!heroBare && h.x > -10) drawSmear(g, s, place)
+    if (!heroBare && h.x > -10) blow.trail(g, s, place, chopAt)
     const keep: Fx[] = []
     for (const f of fx) {
       if (!paused) f.t += dt
@@ -2492,31 +2411,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       if (f.t < 0) continue
       const p = f.t / f.life
       const lift = f.lift ?? 0
-      if (f.kind === 'star') {
-        // Four rays out from a white core, growing then gone.
-        const at = place(f.x, f.y, lift / T)
-        const x = Math.round(at.x)
-        const y = Math.round(at.y)
-        const len = Math.round(3 + (f.size - 3) * Math.min(1, p * 1.6))
-        // The rays in the blow's colour, white toward the middle; short diagonals between them; a dark rim so it
-        // reads on a foe flashing white.
-        g.globalAlpha = 0.5
-        g.fillStyle = '#0b0616'
-        g.fillRect(x - len, y - 1, len * 2 + 1, 3)
-        g.fillRect(x - 1, y - len, 3, len * 2 + 1)
-        g.globalAlpha = 1
-        g.fillStyle = f.color
-        g.fillRect(x - len, y, len * 2 + 1, 1)
-        g.fillRect(x, y - len, 1, len * 2 + 1)
-        const d = Math.round(len * 0.45)
-        for (let i = 1; i <= d; i++) { g.fillRect(x - i, y - i, 1, 1); g.fillRect(x + i, y - i, 1, 1); g.fillRect(x - i, y + i, 1, 1); g.fillRect(x + i, y + i, 1, 1) }
-        const w = Math.max(1, Math.round(len / 2))
-        g.fillStyle = '#ffffff'
-        g.fillRect(x - w, y, w * 2 + 1, 1)
-        g.fillRect(x, y - w, 1, w * 2 + 1)
-        g.fillRect(x - 1, y - 1, 2, 2)
-        continue
-      }
+      if (f.kind === 'star') { blow.star(g, place(f.x, f.y, lift / T), f, p); continue }
       if (f.kind === 'slash') {
         // A straight cut across the foe, along the blade's way; it shrinks to its middle as it fades.
         const at = place(f.x, f.y, lift / T)
@@ -2569,21 +2464,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         g.drawImage(spr, Math.round(at.x - spr.width / 2), Math.round(at.y - spr.height / 2))
         continue
       }
-      if (f.kind === 'ring') {
-        const at = f.name === 'hero' ? place(s.hero.x, s.hero.y) : place(f.x, f.y, lift / T)
-        const x = at.x
-        const y = at.y
-        const rad = 4 + p * 16 * f.size
-        g.globalAlpha = 1 - p
-        g.strokeStyle = f.color
-        g.lineWidth = 1
-        g.beginPath()
-        if (squash === 1) g.arc(Math.round(x), Math.round(y), rad, 0, Math.PI * 2)
-        else g.ellipse(Math.round(x), Math.round(y), rad, rad * squash, 0, 0, Math.PI * 2)
-        g.stroke()
-        g.globalAlpha = 1
-        continue
-      }
+      if (f.kind === 'ring') { blow.ring(g, f.name === 'hero' ? place(s.hero.x, s.hero.y) : place(f.x, f.y, lift / T), f, p, squash); continue }
       if (!paused) {
         f.x += f.vx * dt
         f.y += f.vy * dt
@@ -2603,132 +2484,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   /** The hero's velocity last frame (a run turning round raises dust). */
   let heroV = { x: 0, y: 0, s: 0 }
-  /** The chain's finisher, held on screen a moment after the swing ends. */
-  let lastSwing: { sw: NonNullable<GameState['hero']['swing']>; x: number; y: number } | null = null
-  let lingerAt = -1
-
-  /**
-   * The blade's smear: a crescent of hard pixels over the arc the blade has just swept, white at its head, then
-   * cyan (gold for the Arc Blade), then a dithered deep tail, at the finest px the layer has. It is the circle the
-   * blade's sprite sweeps round the hero's hand on the screen (`rOut` px), each px at the world angle the view's
-   * ground gives its direction (`place`), so it follows the blade in every view. The chain's finisher is wider and
-   * lingers a moment; the spin's goes round the whole circle.
-   */
-  function drawSmear(g: G, s: GameState, place: Place) {
-    const h = s.hero
-    let head: number, tail: number, rOut: number, fade = 1
-    // The finisher's linger keeps only the rim, narrowing as it fades: a thin crescent, not the swept wedge.
-    let rim = 0
-    let lift = 0
-    let hx = h.x, hy = h.y
-    let smearMid = arc ? '#ffd23f' : '#2ff3ff'
-    let smearDeep = arc ? '#9a4ff0' : '#1a9fc4'
-    if (h.swing) {
-      const sw = h.swing
-      const p = Math.min(1, sw.t / swingDur(sw))
-      const from = sw.n === undefined ? 0 : WINDUP
-      if (p <= from + 0.02) { lastSwing = null; return }
-      head = swingAngle(sw, p)
-      tail = swingAngle(sw, Math.max(from, p - (sw.cleave ? 0.62 : sw.n === 2 || sw.riposte ? 0.5 : 0.35)))
-      rOut = (arc ? 18 : 16) * (sw.cleave ? 1.32 : sw.riposte ? 1.24 : sw.n === 2 ? 1.15 : 1)
-      if (sw.cleave) { smearMid = '#ffd23f'; smearDeep = '#ff2fa0' }
-      else if (sw.riposte) { smearMid = '#ffd23f'; smearDeep = '#fff4ff' }
-      lastSwing = sw.n === 2 || sw.cleave ? { sw: { ...sw }, x: h.x, y: h.y } : null
-      lingerAt = -1
-    } else if (h.spin) {
-      const sup = !!h.spin.super
-      const dur = sup ? SPIN_TIME * 1.45 : SPIN_TIME
-      const turns = sup ? 2 : 1
-      const p = Math.min(1, h.spin.t / dur)
-      const base = { up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 }[h.dir]
-      head = base + Math.PI * 2 * turns * p
-      tail = head - Math.min(Math.PI * 2 * turns * p, sup ? Math.PI * 1.65 : Math.PI * 1.25)
-      rOut = (arc ? 20 : 18) * (sup ? 1.25 : 1)
-      if (sup) { smearMid = '#ffd23f'; smearDeep = '#ff2fa0' }
-      lastSwing = null
-    } else if (h.air?.kind === 'tempest') {
-      // The tempest's whirl, round and round, in the air.
-      const p = Math.min(1, h.air.t / airTime('tempest'))
-      head = h.air.a + Math.PI * 2 * TEMPEST.turns * p
-      tail = head - Math.min(Math.PI * 2 * TEMPEST.turns * p, Math.PI * 1.4)
-      rOut = arc ? 21 : 19
-      lift = heroZ(h)
-      lastSwing = null
-    } else if (chopAt && time - chopAt.at < 0.1 && time >= chopAt.at) {
-      // FLIP CUT's chop: the whole arc at once, thinning out.
-      fade = 1 - (time - chopAt.at) / 0.1
-      head = chopAt.a + FLIP_CHOP.arc / 2
-      tail = chopAt.a - FLIP_CHOP.arc / 2
-      rOut = (arc ? 20 : 18) * 1.1
-      rim = rOut * (0.35 + 0.4 * (1 - fade))
-      hx = chopAt.x
-      hy = chopAt.y
-      lastSwing = null
-    } else if (lastSwing) {
-      // The finisher's smear stays a moment after the blow, thinning out.
-      if (lingerAt < 0) lingerAt = time
-      fade = 1 - (time - lingerAt) / 0.06
-      if (fade <= 0 || time < lingerAt) { lastSwing = null; return }
-      const sw = lastSwing.sw
-      head = swingAngle(sw, 1)
-      tail = swingAngle(sw, 0.5)
-      rOut = (arc ? 18 : 16) * 1.15
-      rim = rOut * (0.6 + 0.3 * (1 - fade))
-      hx = lastSwing.x
-      hy = lastSwing.y
-    } else return
-    const span0 = Math.abs(head - tail)
-    if (span0 < 0.05) return
-    const dirS = head > tail ? 1 : -1
-    // The ground's axes on the scene at the hero, and back.
-    const o = place(hx, hy)
-    const ex = place(hx + 1, hy)
-    const ey = place(hx, hy + 1)
-    const ax = ex.x - o.x, ay = ex.y - o.y, bx = ey.x - o.x, by = ey.y - o.y
-    const det = ax * by - bx * ay
-    if (Math.abs(det) < 1e-6) return
-    // The hand: 7 px up over the feet, as the classic painter holds the blade.
-    const hand = place(hx, hy + 6 / T, 7 / T + lift)
-    const px = hand.x
-    const py = hand.y
-    const mid = smearMid
-    const deep = smearDeep
-    // Crisp 3-band crescent polygon along the swept arc (white head, bright mid, soft deep tail).
-    const band = (ageStart: number, ageEnd: number, steps: number, col: string, alpha: number) => {
-      if (alpha <= 0.01) return
-      g.beginPath()
-      for (let i = 0; i <= steps; i++) {
-        const age = ageStart + (ageEnd - ageStart) * (i / steps)
-        const ang = head - dirS * span0 * age
-        const cs = Math.cos(ang), sn = Math.sin(ang)
-        const sx = ax * cs + bx * sn, sy = ay * cs + by * sn
-        const inv = 1 / (Math.hypot(sx, sy) || 1)
-        const ox = px + sx * inv * rOut
-        const oy = py + sy * inv * rOut
-        if (i === 0) g.moveTo(ox, oy)
-        else g.lineTo(ox, oy)
-      }
-      for (let i = steps; i >= 0; i--) {
-        const age = ageStart + (ageEnd - ageStart) * (i / steps)
-        const ang = head - dirS * span0 * age
-        const cs = Math.cos(ang), sn = Math.sin(ang)
-        const sx = ax * cs + bx * sn, sy = ay * cs + by * sn
-        const inv = 1 / (Math.hypot(sx, sy) || 1)
-        const rIn = Math.min(rOut - 0.5, Math.max(5 + rOut * 0.45 * age, rim))
-        g.lineTo(px + sx * inv * rIn, py + sy * inv * rIn)
-      }
-      g.closePath()
-      g.fillStyle = col
-      g.globalAlpha = alpha
-      g.fill()
-    }
-    const segs = Math.max(4, Math.min(14, Math.ceil(span0 * 4)))
-    band(0.55, 1, segs, deep, fade * 0.52)
-    band(0.15, 0.55, segs, mid, fade * 0.94)
-    band(0, 0.15, Math.max(3, Math.ceil(segs * 0.5)), '#fff4ff', fade)
-    g.globalAlpha = 1
-  }
-
   /** The Other Side's mood: a dungeon room marked 'static', or an overworld area with the 'static' track. */
   function staticMood(s: GameState, info: ReturnType<typeof mapInfo>): boolean {
     if (roomed(info.def.kind)) return cellDef(info, s.zoneIndex)?.mood === 'static'
@@ -2947,7 +2702,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     // (A map that is left gives the memory of its pictures back at once: they are large, and a phone counts them.)
     if (s.map.id !== leftMap) {
       leftMap = s.map.id
-      leaveSide()
+      sideStage()?.leaveSide()
       if (layer) { layer.canvas.width = layer.canvas.height = 0; layer = null }
     }
     const v = turn.shown ? views.get(turn.shown) : undefined
@@ -2964,7 +2719,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   function renew() {
     forgetKept()
     lookedAt = 0
-    leaveSide()
+    sideStage()?.leaveSide()
     for (const c of glowCache.values()) c.width = c.height = 0
     glowCache.clear()
     for (const c of [layer?.canvas, lit, vig, handC, hudFine, plate, sideScene, sideLight]) if (c) c.width = c.height = 0
@@ -3093,8 +2848,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   return {
     resize, draw, onEvents, viewTiles, setHeroColors, setHeroLook,
     addView(id, make) { makers.set(id, make); views.set(id, make(kit)) },
-    scenery: map => views.get(turn.shown)?.scenery?.(map) ?? null,
-    built: s => views.get(turn.shown)?.built?.(s) ?? true,
+    // (A side map is bare without its painter, whichever view is up.)
+    scenery: map => sideMissing(world, map) ? loadSideStage() : views.get(turn.shown)?.scenery?.(map) ?? null,
+    built: s => !sideMissing(world, s.map.id) && (views.get(turn.shown)?.built?.(s) ?? true),
     hasView: id => id === 'classic' || views.has(id),
     setView, arrive, viewState,
     dawn() { dawnAt = 0 },
@@ -3103,7 +2859,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     dispose() {
       for (const v of views.values()) try { v.dispose?.() } catch { /* nothing to be done */ }
       views.clear()
-      leaveSide()
+      sideStage()?.leaveSide()
       for (const c of glowCache.values()) c.width = c.height = 0
       glowCache.clear()
       for (const c of [layer?.canvas, scene, light, hud, bloom, hudFine, plate, sideScene, sideLight, lit, vig, handC]) if (c) c.width = c.height = 0

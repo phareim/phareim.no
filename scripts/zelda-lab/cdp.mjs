@@ -79,6 +79,12 @@ export async function launch({ width = 1440, height = 900, dpr = 1, mobile = fal
     // (Its helpers may still be writing for a moment: `rmSync` tries again.)
     try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }) } catch (e) { console.warn(`cdp: ${profile} not removed: ${e.message}`) }
   }
+  // A script that ends without `close` (an error, Ctrl+C, `timeout`) takes its browser with it: left alone, one that draws the town burns
+  // half a core until somebody notices.
+  const dropped = () => { proc.kill('SIGKILL'); try { rmSync(profile, { recursive: true, force: true }) } catch { /* its helpers were still writing */ } }
+  process.once('exit', dropped)
+  exited.then(() => process.off('exit', dropped))
+  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) if (!process.listenerCount(signal)) process.once(signal, () => process.exit(code))
   let targets
   for (let i = 0; i < 160; i++) {
     try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.length) break } catch { /* not yet */ }

@@ -19,6 +19,7 @@ import ribbonkit from './ribbonkit'
 import wicktail from './wicktail'
 import wisps from './wisps'
 import { keptMap } from '../../../base/pixel/kept'
+import { glides } from '../../pace'
 export type { Critter, LifeCtx } from './types'
 
 export const CRITTERS: readonly Critter[] = [
@@ -36,6 +37,17 @@ export const CRITTERS: readonly Critter[] = [
   wicktail,
   wisps,
 ]
+
+/**
+ * Critters that glide continuously across the picture (`pace.ts` P6 `glides()`).
+ * While any of these queues on screen (and motion is not reduced), hold render pacing
+ * at on-twos (~30 FPS) so smooth motion never steps down to 12 FPS resting.
+ */
+export const GLIDING_CRITTERS: ReadonlySet<string> = new Set([
+  'dragonfly',
+  'glimmerfae',
+  'wisps',
+])
 
 /** The lab (`scripts/zelda-lab/shot.mjs`, LIFE_FILE) shows one critter file in place of the registry. */
 let critters: readonly Critter[] = CRITTERS
@@ -125,5 +137,13 @@ export function queueLife(a: LifeArgs, only?: readonly string[]): void {
     },
     glow(x, y, r, color, al) { a.lights.push({ x, y, r, color, a: al }) },
   }
-  for (const c of critters) if ((!only || only.includes(c.id)) && lifeShows(c, m.id, a.kind, a.sun)) c.queue(ctx)
+  let gliding = false
+  for (const c of critters) {
+    if ((!only || only.includes(c.id)) && lifeShows(c, m.id, a.kind, a.sun)) {
+      const before = a.items.length
+      c.queue(ctx)
+      if (!a.reduced && GLIDING_CRITTERS.has(c.id) && a.items.length > before) gliding = true
+    }
+  }
+  if (gliding) glides()
 }
