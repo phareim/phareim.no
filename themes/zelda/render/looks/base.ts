@@ -10,7 +10,7 @@ import type { TileChar } from '../../types'
 /** Out of doors. */
 export const OPEN = {
   g0: '#245573', g1: '#2d6682', g2: '#1b4560', g3: '#163a52', blade: '#3f8fa8', tip: '#6fd2d6',
-  path: '#7d4d7c', pathL: '#9b6593', pathD: '#5e3862', pebble: '#b784ad',
+  path: '#7d4d7c', pathL: '#9b6593', pathD: '#5e3862', pebble: '#b784ad', pathRim: '#4a2a50',
   canopyD: '#0f3445', canopyM: '#1b5763', canopyL: '#2a8579', canopyH: '#5fd6b8', rim: '#d0509e', trunk: '#3a2240', trunkD: '#24142c',
   rock: '#5b4b8e', rockL: '#7a68b0', rockD: '#3a2c66', rockDD: '#271c4a', plateau: '#1d4560', plateauL: '#2a5a76',
   water: '#123372', waterD: '#0b2358', bank: '#2b55a4', foam: '#7ce4ff',

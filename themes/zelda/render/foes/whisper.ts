@@ -9,7 +9,7 @@ import { glyphRows } from '../../../base/pixel/font'
 import { LEAP, RING_SPEED, ROW, SOFT, SOFT_SPEED, type WhisperMind } from '../../engine/foes/whisper'
 import type { FoePic, G } from '../pics'
 import { CELL_H, CELL_W } from '../../world/cells'
-import { sheet, turned } from './cutout'
+import { sheet, STRUCK, turned } from './cutout'
 import { cutWhisper, WHISPER_AT, WHISPER_H, WHISPER_PAD, WHISPER_W, type WhisperPose } from './whisperCut'
 
 const HOT = '#ff2fa0'
@@ -83,7 +83,7 @@ export const whisper: FoePic = {
     // (Hearing something, it trembles.)
     const shake = pose === 'hear' && !k.reduced ? (Math.floor(k.time * 24) % 2 ? 1 : 0) : 0
     const ax = WHISPER_AT.x + WHISPER_PAD.x
-    const c = turned(name, cut, flip, k.flash ? '#fff4ff' : undefined)
+    const c = turned(name, cut, flip, k.flash ? STRUCK : undefined)
     g.drawImage(c, Math.round(x) - (flip ? WHISPER_W - ax : ax) + shake, Math.round(feet) - WHISPER_AT.y - WHISPER_PAD.y - up)
   },
   floor(e, time) {

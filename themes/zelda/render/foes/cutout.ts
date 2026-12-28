@@ -5,6 +5,7 @@
  * WHISPER, LORD OVERDUB and the ending's pictures are cut with it.
  */
 import { keptMap } from '../../../base/pixel/kept'
+import { blanch } from '../sheet'
 
 export type Canvas = HTMLCanvasElement
 /** A colour, or one for each pixel (null: a hole). */
@@ -95,6 +96,8 @@ export function sheet(name: string, w: number, h: number, cut: (p: Plate) => voi
   }
   return c
 }
+/** For `turned`, in place of a colour: the figure in the moment it is hit (`blanch`, `../sheet.ts`). */
+export const STRUCK = 'struck'
 /** The same sheet mirrored, or as a plain shape in one colour. */
 export function turned(name: string, from: Canvas, flip: boolean, color?: string): Canvas {
   if (!flip && !color) return from
@@ -107,7 +110,8 @@ export function turned(name: string, from: Canvas, flip: boolean, color?: string
   const g = c.getContext('2d')!
   if (flip) { g.translate(c.width, 0); g.scale(-1, 1) }
   g.drawImage(from, 0, 0)
-  if (color) {
+  if (color === STRUCK) blanch(c)
+  else if (color) {
     g.globalCompositeOperation = 'source-in'
     g.fillStyle = color
     g.fillRect(0, 0, c.width, c.height)

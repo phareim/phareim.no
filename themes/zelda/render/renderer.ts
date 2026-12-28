@@ -32,7 +32,7 @@ import { AMBIENCE } from './tones'
 import { bloomDecals, drawDecals, lightDecals } from './decals'
 import { BEACH_BEAT, createLabels, drawExitLabels, queueExits, type Emit } from './exits'
 import { forgetKept, keptBlank, watchInk } from '../../base/pixel/kept'
-import { echoSprite, ghostSprite, frameCount, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT } from './sheet'
+import { echoSprite, ghostSprite, frameCount, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT, struckSprite } from './sheet'
 import { drawFloorMarks } from './floorMarks'
 import { finalePainter, foePic, folkPic, setFinalePainter, type PicKit } from './pics'
 import { dirVec, toDir } from '../engine/util'
@@ -843,14 +843,14 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         g.drawImage(img, x - ax, y - ay, w, h)
         return
       }
-      const raw = flash ? silhouette(name, '#ffffff', flip) : sprite(name, flip)
+      const raw = flash ? struckSprite(name, flip) : sprite(name, flip)
       const c2 = scale2x(raw)
       const w = (c2.width / 2) * sx
       const h = (c2.height / 2) * sy
       g.drawImage(c2, x - w / 2, y - h, w, h)
       return
     }
-    const c = color ? silhouette(name, color, flip) : flash ? silhouette(name, '#ffffff', flip) : sprite(name, flip)
+    const c = color ? silhouette(name, color, flip) : flash ? struckSprite(name, flip) : sprite(name, flip)
     if (sx === 1 && sy === 1) { g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height)); return }
     const w = Math.max(1, Math.round(c.width * sx))
     const h = Math.max(1, Math.round(c.height * sy))

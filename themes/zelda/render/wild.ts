@@ -100,7 +100,8 @@ export function queueProps(
     const y = p.y * T - cy
     if (x < -80 || x > vw + 80 || y < -80 || y > vh + 120) continue
     switch (p.kind) {
-      case 'tent': items.push({ x: p.x, y: p.y, things: [{ id: 'tent', dy: -0.62 }], shade: { dx: 0, dy: -0.62, tall: 0.9, wide: 0.75, deep: 0.6 }, draw: () => put(g, 'prop_tent', x, y + 2) }); break
+      // (Drawn lit from its right: one that has the fire on its left is turned about.)
+      case 'tent': items.push({ x: p.x, y: p.y, things: [{ id: 'tent', dy: -0.62 }], shade: { dx: 0, dy: -0.62, tall: 0.9, wide: 0.75, deep: 0.6 }, draw: () => put(g, p.tone === 'cyan' ? 'prop_tent_cyan' : 'prop_tent', x, y + 2, props.some(q => q.kind === 'campfire' && q.x < p.x)) }); break
       case 'bike': items.push({ x: p.x, y: p.y, things: [{ id: 'bike', dy: -0.2 }], shade: { dx: 0, dy: -0.2, tall: 0.5, wide: 0.35, deep: 0.1 }, draw: () => put(g, 'prop_bike', x, y) }); break
       case 'van': items.push({ x: p.x, y: p.y, things: [{ id: 'van', dy: -0.6 }], shade: { dx: 0, dy: -0.6, tall: 1.1, wide: 1.25, deep: 0.55 }, draw: () => put(g, 'prop_van', x, y) }); break
       case 'fort':

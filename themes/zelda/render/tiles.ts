@@ -61,8 +61,6 @@ let DG = ROOMS
 let IN = INSIDE
 /** Crowns over this much of the noise are moonlit. */
 let moonFrom = 0.56
-/** The Wildwood's deeper night: darker grass, more moonlit violet crowns. */
-let wild = false
 let worn: string | undefined
 /** The tiles this look paints itself. */
 let ownPaint: Look['paint']
@@ -77,9 +75,8 @@ function dress(look: string | undefined) {
   OW = w.ow
   DG = w.dg
   IN = w.inn
-  wild = look === 'wild'
   ownPaint = l.paint
-  moonFrom = wild ? 0.4 : l.moonlit != null ? 0.8 - l.moonlit * 0.7 : 0.56
+  moonFrom = l.moonlit != null ? 0.8 - l.moonlit * 0.7 : 0.56
 }
 
 function r(g: G, c: string, x: number, y: number, w = 1, h = 1) {
@@ -105,7 +102,6 @@ const isWall = (t: TileChar) => t === '#' || t === '%' || t === '^'
 const isWater = (t: TileChar) => t === '~'
 const isTree = (t: TileChar) => t === 'T'
 const isBuilding = (t: TileChar) => t === 'H' || t === 'M'
-const isPath = (t: TileChar) => t === ',' || t === '=' || t === 'D' || t === '>'
 const isSand = (t: TileChar) => t === '-'
 /** An object tile standing on the beach: two or more sand neighbours (the DJ booths' blocked tiles count as sand). */
 export const onSand = (at: At) => {
@@ -114,18 +110,39 @@ export const onSand = (at: At) => {
   return near.some(isSand) && near.filter(t => isSand(t) || t === 'Z').length >= 2
 }
 
+/**
+ * What an open-air tile stands on, whatever stands there: a lamp, a sign or a pot among paving is on paving, and the
+ * paving beside it runs on under it. Null for what is no such ground (water, rock, a house, a hole).
+ */
+export function openGround(t: TileChar, at: At): 'grass' | 'path' | 'sand' | null {
+  if (t === '.' || t === ':' || t === ';') return 'grass'
+  if (t === '-') return 'sand'
+  if (t === ',' || t === 'D' || t === '>' || t === '¤') return 'path'
+  if (isWater(t) || isWall(t) || isBuilding(t) || t === '=' || t === 'O') return null
+  if (onSand(at)) return 'sand'
+  let n = 0
+  if (at(1, 0) === ',') n++
+  if (at(-1, 0) === ',') n++
+  if (at(0, 1) === ',') n++
+  if (at(0, -1) === ',') n++
+  return n >= 2 ? 'path' : 'grass'
+}
+
+/** How deep a torn edge bites at pixel `along` of the line `k`: in steps, with teeth. */
+export const torn = (along: number, k: number) => Math.floor(hash2(along >> 2, k, 61) * 2.2 + hash2(along, k, 62) * 0.9)
+
 // ---------------------------------------------------------------------------
 // Ground pass
 // ---------------------------------------------------------------------------
 
 function grass(g: G, px: number, py: number, tx: number, ty: number, at: At) {
-  r(g, wild ? '#1b4260' : OW.g0, px, py, T, T)
+  r(g, OW.g0, px, py, T, T)
   // Large soft patches from value noise, in 4-px blocks.
   for (let by = 0; by < T; by += 4) {
     for (let bx = 0; bx < T; bx += 4) {
       const n = noise(tx * T + bx, ty * T + by, 56) * 0.7 + noise(tx * T + bx, ty * T + by, 14, 3) * 0.3
-      if (n > 0.64) r(g, wild ? '#234f6c' : OW.g1, px + bx, py + by, 4, 4)
-      else if (n < 0.3) r(g, wild ? '#132f48' : OW.g2, px + bx, py + by, 4, 4)
+      if (n > 0.64) r(g, OW.g1, px + bx, py + by, 4, 4)
+      else if (n < 0.3) r(g, OW.g2, px + bx, py + by, 4, 4)
     }
   }
   // A few blades, fewer on dark patches.
@@ -143,6 +160,44 @@ function grass(g: G, px: number, py: number, tx: number, ty: number, at: At) {
   if (isTree(up) || isWall(up) || isBuilding(up) || up === 'G' || up === 'I') { r(g, OW.g3, px, py, T, 3); r(g, OW.g2, px, py + 3, T, 1) }
 }
 
+const bites = new Int8Array(80)
+
+/** The pixels of a path tile that the grass round it hangs over, and (`rim`) the one line of the path's own along them, in runs of `w` along a row. */
+export function overgrow(tx: number, ty: number, at: At, put: (x: number, y: number, w: number, rim: boolean) => void) {
+  const green = (dx: number, dy: number) => openGround(at(dx, dy), (ex, ey) => at(dx + ex, dy + ey)) === 'grass'
+  const [n, s, w, e] = [green(0, -1), green(0, 1), green(-1, 0), green(1, 0)]
+  const [nw, ne, sw, se] = [green(-1, -1), green(1, -1), green(-1, 1), green(1, 1)]
+  if (!(n || s || w || e || nw || ne || sw || se)) return
+  const X = tx * T
+  const Y = ty * T
+  // (How deep each side's bites go along the tile, and one pixel past it either way.)
+  for (let i = 0; i < T + 2; i++) {
+    bites[i] = 1 + torn(X + i - 1, ty)
+    bites[20 + i] = T - 1 - torn(X + i - 1, ty + 1)
+    bites[40 + i] = 1 + torn(Y + i - 1, tx + 500)
+    bites[60 + i] = T - 1 - torn(Y + i - 1, tx + 501)
+  }
+  const over = (x: number, y: number) => {
+    const a = y < bites[x + 1]!
+    const b = y >= bites[x + 21]!
+    const c = x < bites[y + 41]!
+    const d = x >= bites[y + 61]!
+    return (a && (n || (nw && c) || (ne && d))) || (b && (s || (sw && c) || (se && d))) || (c && w) || (d && e)
+  }
+  for (let y = 0; y < T; y++) {
+    let [from, was] = [0, 0]
+    for (let x = 0; x <= T; x++) {
+      // (The middle of the tile is out of reach of every bite.)
+      if (x === 6 && y > 4 && y < T - 5) x = T - 5
+      const is = x === T ? 0 : over(x, y) ? 1 : over(x, y - 1) || over(x, y + 1) || over(x - 1, y) || over(x + 1, y) ? 2 : 0
+      if (is === was) continue
+      if (was) put(from, y, x - from, was === 2)
+      from = x
+      was = is
+    }
+  }
+}
+
 function pathTile(g: G, px: number, py: number, tx: number, ty: number, at: At) {
   r(g, OW.path, px, py, T, T)
   for (let i = 0; i < 4; i++) {
@@ -151,22 +206,10 @@ function pathTile(g: G, px: number, py: number, tx: number, ty: number, at: At) 
     r(g, i % 2 ? OW.pathL : OW.pathD, px + hx, py + hy, 2, 1)
   }
   r(g, OW.pebble, px + Math.floor(hash2(tx, ty, 7) * 14), py + Math.floor(hash2(tx, ty, 8) * 14), 1, 1)
-  // Grass overhang where the path meets grass.
-  const grassy = (t: TileChar) => !isPath(t) && !isWater(t) && !isWall(t) && !isSand(t)
-  const edge = (horiz: boolean, ox: number, oy: number, inward: number) => {
-    for (let i = 0; i < T; i++) {
-      const d = 1 + Math.floor(hash2(tx * 3 + i, ty * 5 + (horiz ? 1 : 2), ox + oy) * 2.2)
-      if (horiz) r(g, OW.g0, px + i, oy === 0 ? py : py + T - d, 1, d)
-      else r(g, OW.g0, ox === 0 ? px : px + T - d, py + i, d, 1)
-    }
-    void inward
-  }
-  if (grassy(at(0, -1))) edge(true, 0, 0, 1)
-  if (grassy(at(0, 1))) edge(true, 0, 1, -1)
-  if (grassy(at(-1, 0))) edge(false, 0, 0, 1)
-  if (grassy(at(1, 0))) edge(false, 1, 0, -1)
   const up = at(0, -1)
   if (isTree(up) || isWall(up) || isBuilding(up)) r(g, OW.pathD, px, py, T, 2)
+  // The grass is the sheet above: it hangs over the path's edge, and its own edge lies along it.
+  overgrow(tx, ty, at, (x, y, w, rim) => r(g, rim ? OW.pathRim : OW.g0, px + x, py + y, w, 1))
 }
 
 /** The beach: warm sand in soft drifts, a few shells, darker and wet along the water. */
@@ -210,13 +253,29 @@ function water(g: G, px: number, py: number, tx: number, ty: number, at: At, dee
   if (land(at(1, 0))) { r(g, OW.foam, px + T - 3, py, 1, T); r(g, OW.bank, px + T - 2, py, 2, T) }
 }
 
+/** A crack in a slab: every one runs its own way, and now and then it forks. */
+export function crack(g: G, c: string, px: number, py: number, tx: number, ty: number) {
+  const die = (n: number) => hash2(tx * 7 + n, ty, 44)
+  const run = (x: number, y: number, dx: number, dy: number, n: number, salt: number) => {
+    for (let i = 0; i < n && x > 1 && x < T - 2 && y > 1 && y < T - 2; i++) {
+      r(g, c, px + x, py + y)
+      if (i === 3 && die(salt + 20) > 0.55) run(x + dx, y - dy, dx, -dy, 3, salt + 40)
+      const go = die(salt + i)
+      if (go < 0.72) x += dx
+      if (go > 0.5) y += dy
+    }
+  }
+  const [dx, dy] = [die(1) > 0.5 ? 1 : -1, die(2) > 0.5 ? 1 : -1]
+  run(8 - dx * Math.floor(2 + die(3) * 4), 8 - dy * Math.floor(die(4) * 5), dx, dy, 6 + Math.floor(die(5) * 6), 6)
+}
+
 function dungeonFloor(g: G, px: number, py: number, tx: number, ty: number, at: At) {
   const alt = (tx + ty) % 2 === 0
   r(g, alt ? DG.floor : DG.floorL, px, py, T, T)
   r(g, DG.grout, px, py + T - 1, T, 1)
   r(g, DG.grout, px + T - 1, py, 1, T)
   r(g, alt ? DG.floorL : DG.floor, px + 3, py + 3, T - 7, T - 7)
-  if (hash2(tx, ty, 4) > 0.82) { r(g, DG.crack, px + 4, py + 9, 4, 1); r(g, DG.crack, px + 7, py + 10, 3, 1) }
+  if (hash2(tx, ty, 4) > 0.9) crack(g, DG.crack, px, py, tx, ty)
   const up = at(0, -1)
   if (isWall(up) || up === 'I' || up === 'L' || up === 'K' || up === 'X') { r(g, DG.crack, px, py, T, 3); r(g, DG.grout, px, py + 3, T, 1) }
 }
@@ -228,6 +287,33 @@ function interiorFloor(g: G, px: number, py: number, tx: number, ty: number, at:
   for (let i = 0; i < 4; i++) r(g, IN.floorD, px + ((off + 5 + i * 9) % T), py + i * 4, 1, 3)
   if (hash2(tx, ty) > 0.7) r(g, IN.floorL, px + 3, py + 5, 6, 1)
   if (isWall(at(0, -1))) r(g, IN.floorD, px, py, T, 3)
+}
+
+/**
+ * Is this indoor tile carpet? A runner goes all the way: the tile before the door is its last, though the map has the
+ * way in there and not the carpet's own letter.
+ */
+export function carpet(t: TileChar, at: At): boolean {
+  if (t === ',') return true
+  // (A seat stands on what is beside it; seats in a row stand on one piece.)
+  if (t === 'i') return at(-1, 0) === ',' || at(1, 0) === ',' || at(-1, 0) === 'i' || at(1, 0) === 'i'
+  return t === '.' && at(0, 1) === 'D' && (at(0, -1) === ',' || at(-1, 0) === ',' || at(1, 0) === ',')
+}
+
+/** One piece of carpet, whatever its shape: a light line inside its edge, a fringe at its ends, a small figure in each square. */
+function carpetTile(g: G, px: number, py: number, at: At) {
+  const bare = (dx: number, dy: number) => !carpet(at(dx, dy), (ex, ey) => at(dx + ex, dy + ey))
+  const [n, s, w, e] = [bare(0, -1), bare(0, 1), bare(-1, 0), bare(1, 0)]
+  const [nw, ne, sw, se] = [bare(-1, -1), bare(1, -1), bare(-1, 1), bare(1, 1)]
+  r(g, IN.rug, px, py, T, T)
+  r(g, IN.rugL, px + 7, py + 5, 2, 1); r(g, IN.rugL, px + 5, py + 7, 2, 2); r(g, IN.rugL, px + 9, py + 7, 2, 2); r(g, IN.rugL, px + 7, py + 10, 2, 1)
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const [u, v] = [T - 1 - x, T - 1 - y]
+    const ends = Math.min(n ? y : 99, s ? v : 99)
+    const d = Math.min(ends, w ? x : 99, e ? u : 99, nw ? Math.max(x, y) : 99, ne ? Math.max(u, y) : 99, sw ? Math.max(x, v) : 99, se ? Math.max(u, v) : 99)
+    if (d === 2) r(g, IN.rugL, px + x, py + y)
+    else if (ends === 0) r(g, x % 2 ? IN.floorD : IN.rugL, px + x, py + y)
+  }
 }
 
 function ground(kind: MapKind, g: G, px: number, py: number, tx: number, ty: number, at: At) {
@@ -254,7 +340,7 @@ function paintBase(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx:
       water(g, px, py, tx, ty, at, OW.waterD, OW.water)
       return
     case ',': case 'i':
-      if (t === 'i' && (kind !== 'interior' || (at(-1, 0) !== ',' && at(1, 0) !== ',' && at(-1, 0) !== 'i'))) { ground(kind, g, px, py, tx, ty, at); return }
+      if (t === 'i' && (kind !== 'interior' || !carpet(t, at))) { ground(kind, g, px, py, tx, ty, at); return }
       if (kind === 'overworld' && onTerrace(tx, ty)) {
         for (let i = 0; i < 4; i++) {
           r(g, i % 2 ? '#855a6c' : '#8f6474', px, py + i * 4, T, 3)
@@ -273,9 +359,7 @@ function paintBase(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx:
       }
       if (kind === 'overworld') pathTile(g, px, py, tx, ty, at)
       else if (kind === 'interior') {
-        r(g, IN.rug, px, py, T, T)
-        r(g, IN.rugL, px + 2, py + 2, T - 4, 1)
-        r(g, IN.rugL, px + 2, py + T - 3, T - 4, 1)
+        carpetTile(g, px, py, at)
       } else dungeonFloor(g, px, py, tx, ty, at)
       return
     case '#': case '%': case '^':
@@ -295,13 +379,10 @@ function paintBase(kind: MapKind, g: G, t: TileChar, px: number, py: number, tx:
       LATE.drop(g, px, py, tx, ty, (dx, dy) => at(dx, dy) !== 'O')
       return
     default: {
-      if (kind === 'overworld' && (t === 'D' || t === '>')) { pathTile(g, px, py, tx, ty, at); return }
-      if (kind === 'overworld' && t !== '.' && t !== ':' && t !== ';') {
-        if (onSand(at)) { sandTile(g, px, py, tx, ty, at); return }
-        let n = 0
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (at(dx, dy) === ',') n++
-        if (n >= 2) { pathTile(g, px, py, tx, ty, at); return }
-      }
+      const on = kind === 'overworld' ? openGround(t, at) : null
+      if (on === 'sand') { sandTile(g, px, py, tx, ty, at); return }
+      if (on === 'path') { pathTile(g, px, py, tx, ty, at); return }
+      if (kind === 'interior' && carpet(t, at)) { carpetTile(g, px, py, at); return }
       ground(kind, g, px, py, tx, ty, at)
     }
   }
@@ -586,12 +667,17 @@ function sign(g: G, px: number, py: number, kind: MapKind, marquee: boolean) {
   }
   r(g, kind === 'overworld' ? OW.g3 : 'rgba(8,4,20,0.4)', px + 3, py + 13, 10, 2)
   r(g, OW.woodD, px + 7, py + 9, 2, 6)
+  // (Indoors it is a lectern, and lower: what is written on the wall behind is to be read over it.)
+  if (kind === 'interior') py += 3
   r(g, OW.woodD, px + 2, py + 3, 12, 8)
   r(g, OW.wood, px + 3, py + 4, 10, 6)
-  r(g, OW.woodL, px + 3, py + 4, 10, 1)
-  r(g, OW.woodD, px + 5, py + 6, 6, 1)
-  r(g, OW.woodD, px + 5, py + 8, 4, 1)
+  // A sheet pinned to it with something written on it, and a lit tube along the board: there is a word here for you.
+  r(g, '#f0e4cc', px + 4, py + 4, 8, 6)
+  r(g, '#cdb99c', px + 4, py + 9, 8, 1)
+  r(g, '#5a3f5e', px + 5, py + 6, 6, 1)
+  r(g, '#5a3f5e', px + 5, py + 8, 4, 1)
   if (kind === 'interior') { r(g, IN.trim, px + 2, py + 3, 12, 1); r(g, '#2ff3ff', px + 2, py + 10, 12, 1) }
+  else r(g, '#2ff3ff', px + 3, py + 3, 10, 1)
 }
 
 function grave(g: G, px: number, py: number) {
@@ -688,11 +774,16 @@ function lockedDoor(g: G, px: number, py: number, big: boolean) {
   r(g, '#0b0616', px, py, T, T)
   r(g, big ? '#6a3a1a' : '#3a2f70', px + 1, py + 1, 14, 15)
   r(g, big ? '#c4861c' : '#5a4a9a', px + 1, py + 1, 14, 2)
-  r(g, big ? '#c4861c' : '#5a4a9a', px + 1, py + 8, 14, 1)
-  r(g, big ? '#ffd23f' : '#ffd23f', px + 6, py + 5, 4, 5)
-  r(g, '#0b0616', px + 7, py + 6, 2, 2)
-  r(g, '#0b0616', px + 7, py + 8, 1, 2)
-  if (big) { r(g, '#ff2fa0', px + 7, py + 11, 2, 2); r(g, '#ffd23f', px + 1, py + 14, 14, 1) }
+  // A padlock across the leaf, big enough to be nothing else: a steel bow, a gold body, a keyhole. The great door's is wider, its bow gold and the keyhole lit.
+  const [x, w] = big ? [px + 3, 11] : [px + 4, 9]
+  r(g, '#0b0616', px + 4, py + 3, 9, 5); r(g, '#0b0616', px + 5, py + 2, 7, 1)
+  r(g, '#0b0616', x - 1, py + 7, w + 2, 8)
+  const bow = big ? '#ffd23f' : '#cfc6ff'
+  r(g, bow, px + 6, py + 3, 5, 1); r(g, bow, px + 5, py + 4, 2, 4); r(g, bow, px + 10, py + 4, 2, 4)
+  r(g, '#ffd23f', x, py + 8, w, 6)
+  r(g, '#fff1b0', x, py + 8, w, 1)
+  r(g, '#c4861c', x, py + 13, w, 1)
+  r(g, big ? '#ff2fa0' : '#0b0616', px + 7, py + 9, 3, 2); r(g, big ? '#ff2fa0' : '#0b0616', px + 8, py + 11, 1, 2)
 }
 
 function spikes(g: G, px: number, py: number) {

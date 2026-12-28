@@ -52,6 +52,8 @@ export const PAPER_UNIFORMS = {
   uShadeTint: { value: new THREE.Vector3(...PAPER_PALETTE.shadeDay) },
   /** Minimum linear craft-paper floor. */
   uPaperFloor: { value: new THREE.Vector3(...PAPER_PALETTE.floor) },
+  /** In a dark room what is cut out and stands (foes above all) and what is as pale as the lip of a drop keep this much of their own colour, lit or not. */
+  uPitch: { value: 0 },
   /** 0 by day/dusk, 1 at deep night. */
   uNightMix: { value: 0 },
   /** Cassette polarity: 0 = Side A (warm craft paper), 1 = Side B (Neon-CRT phosphor). */
@@ -416,6 +418,7 @@ uniform float uCrtEmissive;
 uniform float uIsStandee;
 uniform vec3 uShadeTint;
 uniform vec3 uPaperFloor;
+uniform float uPitch;
 uniform float uEmissiveBoost;
 uniform float uSideBMix;
 uniform float uDegauss;
@@ -522,7 +525,7 @@ const FRAG_FINISH_PATCH = /* glsl */ `
   vec3 basePaper = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   vec3 shadowCard = basePaper * mix( vec3( 1.0 ), uShadeTint * 1.48, 0.42 );
   vec3 paperLit = mix( shadowCard, basePaper, litMix );
-  vec3 floorCard = min( diffuseColor.rgb, uPaperFloor );
+  vec3 floorCard = max( min( diffuseColor.rgb, uPaperFloor ), diffuseColor.rgb * uPitch * max( uIsStandee, step( 0.36, diffuseColor.g ) ) );
   paperLit = max( paperLit, floorCard ) * pGrain;
 
   float pSide = paperSideMix();
@@ -531,9 +534,19 @@ const FRAG_FINISH_PATCH = /* glsl */ `
     // Side B ("then"): shift matte craft paper into deeper magnetic-tape indigo & phosphor dusk while keeping contrast crisp.
     float pLum = dot( paperLit, vec3( 0.299, 0.587, 0.114 ) );
     if ( uIsStandee < 0.5 ) {
-      vec3 tapeInk = mix( vec3( 0.045, 0.032, 0.145 ), vec3( 0.26, 0.32, 0.72 ), smoothstep( 0.02, 0.78, pLum ) );
+      vec3 tapeInk = mix( vec3( 0.045, 0.032, 0.145 ) * ( 1.0 - 2.4 * uPitch ), vec3( 0.26, 0.32, 0.72 ), smoothstep( 0.02, 0.78, pLum ) );
       float scanB = 0.94 + 0.06 * sin( gl_FragCoord.y * 1.5707963 );
       paperLit = mix( paperLit, mix( tapeInk, paperLit * vec3( 0.58, 0.64, 1.08 ), 0.44 ) * scanB, pSide * 0.82 );
+      // The lines that keep the land's shape in the dark take the woods' phosphor: the pixels the ground's print half
+      // lets through (phosphorLine, atlas8bit.ts), and the cream of a cut edge where its sheet asks for it (uCrtEmissive).
+      #ifndef USE_ALPHATEST
+        #ifdef USE_COLOR
+          float pLine = step( 0.4, vColor.b ) * uCrtEmissive;
+        #else
+          float pLine = step( diffuseColor.a, 0.75 );
+        #endif
+        paperLit = mix( paperLit, vec3( 0.045, 0.30, 0.34 ) * ( 0.7 + pLum ), pLine * pSide );
+      #endif
     } else {
       // Standees keep full silhouette clarity with a cool CRT phosphor balance so they sit naturally in Side B.
       paperLit = mix( paperLit, paperLit * vec3( 0.84, 0.90, 1.14 ) + vec3( 0.015, 0.022, 0.055 ) * pLum, pSide * 0.65 );
@@ -620,6 +633,7 @@ function applyPaperShader(mat: THREE.MeshLambertMaterial, local: PaperLocalUnifo
     shader.uniforms.uWobbleStrength = PAPER_UNIFORMS.uWobbleStrength
     shader.uniforms.uShadeTint = PAPER_UNIFORMS.uShadeTint
     shader.uniforms.uPaperFloor = PAPER_UNIFORMS.uPaperFloor
+    shader.uniforms.uPitch = PAPER_UNIFORMS.uPitch
     shader.uniforms.uSideBMix = PAPER_UNIFORMS.uSideBMix
     shader.uniforms.uDegauss = PAPER_UNIFORMS.uDegauss
     shader.uniforms.uLeak = PAPER_UNIFORMS.uLeak
