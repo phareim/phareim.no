@@ -14,7 +14,7 @@ import { beginExit, openDialog, stepHero, WALK_OUT_TIME } from './hero'
 import { cellDef, cellIndex, cellRect, clearFlag, condMet, has, loadMap, mapDef, mapInfo, moveCircle, setFlag, stepClear } from './map'
 import { stepObjects } from './objects'
 import { resetEnemy } from './spawn'
-import { DAY_LENGTH, settleFoes, stepFoes } from './day'
+import { DAY_LENGTH, settleFoes, stepFoes, walkDay } from './day'
 import { stepNewYear } from './newyear'
 import { placeLuna, refreshNpcs, stepLuna } from './luna'
 import { layFloor } from './tapes'
@@ -288,6 +288,7 @@ function play(c: Ctx, dt: number, inp: Input) {
     const x0 = s.hero.x
     stepHero(c, inp, dt)
     if (c.info.def.walks) hearWound(c, x0)
+    if (c.info.def.dayRoad) walkDay(s, c.info.def.dayRoad, x0)
     stepEcho(c, dt)
     revealAround(s, c.info.def, c.info.w, c.info.h)
   }

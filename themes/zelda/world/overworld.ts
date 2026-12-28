@@ -21,7 +21,7 @@
  * desktop. tests/portal-world.test.mjs checks both. The town has no enemies.
  * Tile legend: types.ts. Marker chars are listed in `marks` below.
  */
-import type { MapDef, TalkBranch } from '../types'
+import type { MapDef, Mark, TalkAsk, TalkBranch } from '../types'
 import { INTRO } from './intro'
 import { gateWarp, LEFT_BEHIND } from './gates'
 
@@ -50,6 +50,43 @@ const threeBombs = (why: string, yes: string): Pick<TalkBranch, 'lines' | 'ask'>
   },
 })
 
+/** What Bo is told of the letter in the wood. The hero has never said a word, and NOTHING is the one time that is a lie. (It is under the pointer: he asks again after it, and a letter given is given.) */
+const LETTER: TalkAsk = {
+  options: ['THE LETTER', 'NOTHING'],
+  from: 1,
+  replies: [
+    ['(HE READS IT. IT IS ONE WORD. IT TAKES HIM SOME TIME.)', 'BO: ...WELL. SHE SPELLED MY NAME RIGHT.', '(HE FOLDS IT BACK THE WAY IT WAS. NOT AS WELL.)'],
+    ['BO: NO. I DID NOT THINK SO.'],
+  ],
+  set: ['bo.letter', 'bo.turn'],
+}
+/** What the ghost remembers of his grave: two stones lie by the baker, and one of them has that man at its feet. */
+const BESIDE = 'GHOST: I HAD THE BAKER BESIDE ME. SHE ROSE EARLY. AT MY FEET, A MAN WHO WAS PROVED RIGHT.'
+/** A stone in the Hollow Graves, and what is cut in it. */
+const grave = (line: string): Mark => ({ tile: 'G', ent: { t: 'sign', lines: [line] } })
+/**
+ * One of the five the rain has had the name off. `was`: what it still says on Side B, where the rain has not been yet. The ghost
+ * has forgotten which is his, and once he has asked (`grave.asked`) each of them can be answered for him: `felt` is what a
+ * hand on the stone says to HIS, and `found` is on the one it is true of. Nothing else tells them apart, least of all their
+ * looks (`render/paper/zones/coast/graves.ts`).
+ */
+const worn = (was: string, felt: string, found = false): Mark => ({
+  tile: 'G',
+  ent: {
+    t: 'sign',
+    lines: ['(THE NAME HAS WORN OFF.)'],
+    alt: [
+      { when: { view: 'iso' }, lines: [was] },
+      ...(found ? [{ when: { flag: 'grave.found' }, lines: [was] }] : []),
+      {
+        when: { flags: ['grave.asked'], not: ['grave.found'] },
+        lines: ['(THE NAME HAS WORN OFF. IS THIS THE GHOST\'S?)'],
+        ask: { options: ['HIS', 'NOT HIS'], replies: [[felt], ['(YOU LEAVE IT TO WHOEVER IT IS.)']], set: [found ? 'grave.found' : null, null] },
+      },
+    ],
+  },
+})
+
 /** The middle of the sun that shines in Mirror Lake, tiles. */
 export const LAKE_SUN = { x: 93, y: 35.7 } as const
 
@@ -66,17 +103,17 @@ export const OVERWORLD: MapDef = {
     'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHHTTTTTTTTTTT..Ɓ,...TTTT□□□TTTTTTT.5.TT#..HHHHHHH....HHHHHHH..#####IW.I####',
     'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHH....:..TTTT:..4..Œ:.....;;..TTTT...TT#t.HHHMHHH.t..HHHMHHH.t######RR#####',
     'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHH.:.ZZZ.TTTT..:.....TTTTT;;;..TTTTRTTT#..HHHBHHH....HHHÛHHH..##T:...,..:T#',
-    'TTHHHHHHHHHtHHHHHHHHHH,,HHHHHHHt.ZZķZZTTTTT:.....TTTTTTT;;..TTTT.TTT#.....E....:.N...,.....##.Gz.G,.G..#',
+    'TTHHHHHHHHHtHHHHHHHHHH,,HHHHHHHt.ZZķZZTTTTT:.....TTTTTTT;;..TTTT.TTT#.....E....:.N...,.....##.Āz.ā,.Ă..#',
     'TTHHHHßHHHH.HHHHHpHHHH,,HHHŁHHH...:..:TTTTTT....TTT;;TTTT...TTT;.;TT#.t,,,,,,,,,,,,,,,,,,t.##..ň..,....#',
-    'TTTT,¤¤¤Ð,,,,,,,,,,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TT#..,:,,,,,,,,,,,,,,:,..##.G..G,.G.g#',
+    'TTTT,¤¤¤Ð,,,,,,,,,,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TT#..,:,,,,,,,,,,,,,,:,..##.ă..Ą,.ą.g#',
     'TTT..........::,,,,,,,,,,,,,,::......TTTTTTT...TTTT;;TTT.....TT.;.TT#..,,,,,t~~~~t,,,,,,,..##z....,....#',
-    'TT..HHHHHHHHH:,,,@,,,,,,,,,:.....:....TTTTT;..;..TTTTTTT..d.....;......,,,,,,~~~~,,,,y,,,..##.G..G,.G..#',
+    'TT..HHHHHHHHH:,,,@,,,,,,,,,:.....:....TTTTT;..;..TTTTTTT..d.....;......,,,,,,~~~~,,,,y,,,..##.Ć..ć,.Ĉ..#',
     'TT..HHHHHHHHH,,,,,t~~~~t,,,t..:...T...TTTTT;;...;TTTTTTTT.......;......,,,,,,~~~~,,,,,,,,..##:....,....#',
     'TT..HHHHHHHHH,,,,,,~~~~,,Ω,,..ZZZ...:.TTTTTT;...;;TTTTTTTTTTT;;TTTTT#..,,,,,t~~~~t,,,,,,,....,,,,,,....#',
     'TT.tHHHHHHHHHt,,8,,~~~~,,,,,.tZÞZt....TTTTTTTa.;;;;TTTTTTTTT;;;;TTTT#..,:,,,,,,,,,Ж,,,,:,.......+......#',
-    'TT..HHHHUHHHH,,,,,t~~~~tu,,,,,,,.v:...TTTTTTT...d..;TTTTTT;;*;;TTTTT#.t,,,,,,,k,,,,,,,,,,t.##.G..G..G..#',
+    'TT..HHHHUHHHH,,,,,t~~~~tu,,,,,,,.v:...TTTTTTT...d..;TTTTTT;;*;;TTTTT#.t,,,,,,,k,,,,,,,,,,t.##.ĉ..Ċ..ċ..#',
     'TT..,,,,,,,,,,,,,,,,,,,,,,,,.........TTTTTTTTT.....;;TTTT;;*;*;TTTTT#T..:nn..,,,,...nn:..T.##.....ō....#',
-    'TTT..........,,,,,,,,,,,9,,,.........TTTTTTTTTT..TTTT;;;;;;;*;TTTTTT#TT*....:,,,,:....*..TT##T.G..G..G.#',
+    'TTT..........,,,,,,,,,,,9,,,.........TTTTTTTTTT..TTTT;;;;;;;*;TTTTTT#TT*....:,,,,:....*..TT##T.Č..č..Ď.#',
     'TTTT.........:,,,,,,,,,,,,,:........TTTTTTTTTT...TTTTTTTTTTTTTTTTTTT#TTT*...,,,,,,....*TTTT##T.........#',
     'TT...........::,,,,,,,,,,,::..........TTTTTTTT...TTTTTTTTTTTTTTTTTTT#TTTT..&.,,,,,...TTTTTT##TT.......T#',
     'TT...:T....t.......,,,.......t...:T...TTTTTTTT..TTTTTTTTTTTTTTTTTTTT#TTTTTTTTTT,,TTTTTTTTTT##TT..*..*.T#',
@@ -94,7 +131,7 @@ export const OVERWORLD: MapDef = {
     'TT~~~~~~~~~~~~~~~~~~=-t--------------tTTTT:?.o.....,.......:...........TT...,,...~~~~~~~~~~~~~~~~~.,,..T',
     'TT~~~~~~~~~~~~~~~~~~=------Æ-å-Å---Ș--TTTT....,,,,,,.....;;;;.....*....TT..,,..~~~~~~~~~~~~~~~~~~~~~,,.T',
     'TT~~~~~~~~~~~~~~~~~~=--é----æ-ø-------TTTTT..,.................;;......TT..,..~~~~~~~~~~~~~~~~~~~~~~~,.T',
-    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTTTT.,..:.....*.............:..TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~Ē~TTTTTT.,..:.....*.............:..TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~ĳ~~~~~~~~~~~~~~~~~TTTTT..,.....*..*..e.............TT..,.~~~~~~~~~.ŏ.~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTT...,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,===========.6.~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~Ƒ~~~~~~~~~~~~~~~~~TTTT:...;;;.......:.......;;.....,,,,,.~~~~~~~~~...~~~~~~~~~~~~,.T',
@@ -222,13 +259,27 @@ export const OVERWORLD: MapDef = {
             set: 'said.bo.alldecks',
             lines: ['BO: EIGHT REELS? LOOK, THE POND WAS DARK, THE HEADLIGHTS WERE GOOD, AND MOSTLY I LED IT.'],
           },
+          // The letter in the wood (`paperboat`, `paperwood.ts`): he asks once on top of everything. Told NOTHING he asks again, and
+          // given it he speaks of the boat till it is seen on the water, every other time (`bo.turn`: it has just been said).
+          { when: { flags: ['said.boat.read'], not: ['bo.asked'] }, set: 'bo.asked', lines: ['BO: YOU HAVE BEEN UP THERE. THERE WAS NOTHING FOR ME, WAS THERE?'], ask: LETTER },
+          { when: { flags: ['deck.label'], not: ['pw.done', 'said.bo.sign'] }, set: 'said.bo.sign', lines: ['BO: SHE WROTE IT ON A FIELD, SO NOBODY COULD SAY THEY DID NOT SEE IT. I SAW IT.'] },
           { when: { flags: ['item:prism'], not: ['item:trackEngine', 'pw.done', 'said.bo.night'] }, set: 'said.bo.night', lines: ['BO: TWO LIGHTS UP NORTH, LOW DOWN, CLOSE TOGETHER. ONLY AT NIGHT. ...I KNOW THOSE LIGHTS.'] },
-          { when: { flag: 'pw.done' }, lines: ['BO: SHE IS BACK? TALL, SWORD, GIVES ORDERS? ...SHE IS GOING TO ASK ABOUT THE VAN.'] },
-          { when: { item: 'trackEngine' }, lines: ['BO: THE LIGHTS ARE STILL ON? ...I TOLD THEM THAT WAS A GOOD VAN.'] },
-          { when: { flag: 'deck.window' }, lines: ['BO: I DID NOT CRASH IT. I PARKED IT. THE POND WAS NOT MARKED.'] },
-          ...['deck.whisper', 'deck.leader', 'deck.label'].map(flag => ({ when: { flag }, lines: ['BO: FORTY YEARS AGO? SURE I WAS THERE. I MORE OR LESS LED IT.'] })),
-          { lines: ['BO: THIS ONE HAS NO ENDING. I PLAY IT TILL PEOPLE LEAVE. IT WORKS EVERY TIME.'] },
+          { when: { flags: ['bo.asked'], not: ['bo.letter', 'bo.turn'] }, lines: ['BO: YOU ARE SURE THERE WAS NOTHING?'], ask: LETTER },
+          { when: { flags: ['bo.letter'], not: ['said.boat.afloat', 'bo.turn'] }, set: 'bo.turn', lines: ['BO: IT WAS A GOOD BOAT. SOMEBODY SHOULD PUT IT IN THE WATER.'] },
+          { when: { flag: 'pw.done' }, clear: 'bo.turn', lines: ['BO: SHE IS BACK? TALL, SWORD, GIVES ORDERS? ...SHE IS GOING TO ASK ABOUT THE VAN.'] },
+          { when: { item: 'trackEngine' }, clear: 'bo.turn', lines: ['BO: THE LIGHTS ARE STILL ON? ...I TOLD THEM THAT WAS A GOOD VAN.'] },
+          { when: { flag: 'deck.window' }, clear: 'bo.turn', lines: ['BO: I DID NOT CRASH IT. I PARKED IT. THE POND WAS NOT MARKED.'] },
+          ...['deck.whisper', 'deck.leader', 'deck.label'].map(flag => ({ when: { flag }, clear: 'bo.turn', lines: ['BO: FORTY YEARS AGO? SURE I WAS THERE. I MORE OR LESS LED IT.'] })),
+          { clear: 'bo.turn', lines: ['BO: THIS ONE HAS NO ENDING. I PLAY IT TILL PEOPLE LEAVE. IT WORKS EVERY TIME.'] },
         ],
+      },
+    },
+    // Folded again and put on the sea by the time one next comes by. Nobody says by whom.
+    'Ē': {
+      tile: '~',
+      ent: {
+        t: 'npc', id: 'bo.boat', look: 'boatlet', hide: { notFlag: 'bo.letter' }, later: true,
+        talk: [{ set: 'said.boat.afloat', lines: ['(A PAPER BOAT, FOLDED TWICE. ONE OF THE TIMES BADLY. IT FLOATS.)'] }],
       },
     },
     // ---- The gate into the Paperwood (gates.ts): the warp's entry over there is `gate-<id>` ----
@@ -550,7 +601,13 @@ export const OVERWORLD: MapDef = {
     'g': {
       ent: {
         t: 'npc', id: 'ghost', look: 'ghost', dir: 'left',
+        // He has lost his grave (the stones below). What he remembers of it, and later how it was to lie there, he says every
+        // other time (`ghost.turn`: it has just been said), so that it hides nothing he has always said.
         talk: [
+          {
+            when: { flags: ['grave.found'], not: ['got:ghost:bits50'] }, set: 'ghost.turn', give: 'bits50',
+            lines: ['GHOST: RESERVED? ...THEN I AM NOT LATE. I AM EARLY.', 'GHOST: HERE. I PUT THIS BY FOR WHOEVER CAME. NOBODY CAME, SO IT HAS GROWN.'],
+          },
           { when: { flags: ['pw.done'], not: ['said.ghost.done'] }, set: 'said.ghost.done', lines: ['GHOST: FOUR HUNDRED YEARS OF THEM CAME OVER, ALL AT ONCE. ONE ASKED ME THE WAY. I SAID UP.'] },
           { when: { notFlag: 'item:bombBag' }, lines: ['GHOST: BOO. SORRY. HABIT.', 'GHOST: THE SHRINE IS SEALED BY RUBBLE. ONLY A BLAST WILL MOVE IT.'] },
           {
@@ -561,18 +618,40 @@ export const OVERWORLD: MapDef = {
             ],
           },
           {
-            when: { notFlag: 'gateShut' },
+            when: { flags: ['item:bombBag'], not: ['grave.asked'] }, set: 'grave.asked',
+            lines: ['GHOST: ONE OF THESE IS MINE. THE RAIN TOOK THE NAMES, AND I WAS NEVER GOOD WITH FACES.', BESIDE],
+          },
+          { when: { flags: ['grave.asked'], not: ['grave.found', 'ghost.turn'] }, set: 'ghost.turn', lines: [BESIDE] },
+          { when: { flags: ['got:ghost:bits50'], not: ['ghost.turn'] }, set: 'ghost.turn', lines: ['GHOST: I HAVE LAIN ON IT. IT FITS. I GOT UP AGAIN. THERE IS NO HURRY.'] },
+          {
+            when: { notFlag: 'gateShut' }, clear: 'ghost.turn',
             lines: [
               'GHOST: THE STATIC HUMS IN THE GROUND HERE, LIKE A DEAD CHANNEL.',
               'GHOST: IT COMES FROM SOMEWHERE FAR WEST. A DOOR THAT WILL NOT SHUT.',
               'GHOST: THE KING IS ONLY THE FIRST THING THROUGH IT.',
             ],
           },
-          { when: { flag: 'item:prism' }, lines: ['GHOST: IT WENT DOWN, AND IT CAME UP AGAIN. MOST OF US HERE ONLY MANAGED THE FIRST HALF.'] },
-          { lines: ['GHOST: THE JELLIES SPARK WHEN STRUCK. ASK ME HOW I KNOW.'] },
+          { when: { flag: 'item:prism' }, clear: 'ghost.turn', lines: ['GHOST: IT WENT DOWN, AND IT CAME UP AGAIN. MOST OF US HERE ONLY MANAGED THE FIRST HALF.'] },
+          { clear: 'ghost.turn', lines: ['GHOST: THE JELLIES SPARK WHEN STRUCK. ASK ME HOW I KNOW.'] },
         ],
       },
     },
+    // Who lies here, from the back row to the front, west to east.
+    'Ā': worn('SHE SANG. THE CHOIR HAS BEEN IN TUNE SINCE.', '(NO. THIS FEELS LIKE SOMEBODY WHO SANG.)'),
+    'ā': grave('HE ALWAYS SAID HE WOULD BE LATE FOR THIS.'),
+    'Ă': grave('SHE READ THE SIGN. SHE WENT IN ANYWAY.'),
+    'ă': worn('RESERVED.', '(YOU RUB OFF THE MOSS WITH YOUR SLEEVE. THERE IS ONE WORD: RESERVED.)', true),
+    'Ą': grave('THE BAKER. FOR ONCE SHE IS NOT UP FIRST.'),
+    'ą': worn('NO FLOWERS. NO VISITORS. THIS MEANS YOU.', '(NO. THIS FEELS LIKE SOMEBODY WHO WANTS TO BE LEFT ALONE.)'),
+    'Ć': grave('HE SAID IT WOULD RAIN.'),
+    'ć': grave('BELOVED BY EVERYBODY WHO OWED HIM MONEY.'),
+    'Ĉ': grave('HE COULD SWIM. IT WAS THE OTHER THING.'),
+    'ĉ': grave('SHE WANTED TO BE NEAR THE DOOR.'),
+    'Ċ': grave('IT WAS NOT THE MUSHROOMS.'),
+    'ċ': worn('PLEASE KEEP OFF.', '(NO. YOU ARE STANDING ON HER. SHE MINDS.)'),
+    'Č': grave('HE LEFT EVERYTHING TO THE CAT. THE CAT IS FINE.'),
+    'č': worn('BISCUIT. A GOOD DOG. A VERY SMALL ONE.', '(NO. THIS FEELS LIKE A VERY SMALL DOG.)'),
+    'Ď': grave('SHE WAS IN THE MIDDLE OF A'),
     '+': {
       tile: 'S',
       ent: {

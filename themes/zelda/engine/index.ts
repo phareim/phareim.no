@@ -24,7 +24,7 @@ export { clearFoes } from './map'
 export { solidTile, circleBlocked, moveCircle, lineClear, type MoveMode } from './map'
 // The view as a rule: which view blocks are solid, and the one call that turns it.
 export { setViewRule, risesUnderHero, blockedViewTile, hasViewBlocks } from './map'
-export { DAY, DAY_LENGTH, HOURS, foeLevel, setDaytime, wayOut } from './day'
+export { DAY, DAY_LENGTH, HOURS, foeLevel, onDayRoad, setDaytime, wayOut } from './day'
 // New Year in the NIGHT MARKET: its times, for the painter.
 export { FIVE, ONE, FOUNTAIN, SITS, yearLasts, stepNewYear, type Rocket, type RocketShape } from './newyear'
 export { terrainAbove, terrainRise, terrainLevel, heightAt, isRamp, RAMPS } from './terrain'

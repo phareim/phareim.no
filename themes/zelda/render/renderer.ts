@@ -17,7 +17,7 @@
  */
 import type { Dir, Enemy, GameEvent, GameState, ViewSide, World } from '../types'
 import { BOMB_FUSE, CLEAVE_WINDOW, FLIP_CHOP, KNOCK_TIME, ROLL_TIME, SPIN_TIME, TEMPEST, TILE, WINDUP, roomed } from '../types'
-import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, deckPlays, decalsShown, ghostsOn, heroZ, HOURS, mapDef, mapInfo, shardPos, SITS, swingAngle, swingDur, tapeTaut, tempestReach, toughOpen, winding } from '../engine/index'
+import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, DAY_LENGTH, deckPlays, decalsShown, ghostsOn, heroZ, HOURS, mapDef, mapInfo, onDayRoad, shardPos, SITS, swingAngle, swingDur, tapeTaut, tempestReach, toughOpen, winding } from '../engine/index'
 import { itemSpriteName } from './itemIcon'
 import { dayLook, nightOf, type DayLook } from './daylight'
 import { drawText, textWidth } from '../../base/pixel/font'
@@ -83,7 +83,7 @@ function ensureNewYear(): void {
 }
 
 /** NPC looks that live on the town's beach and move on its slow beat. */
-const BEACH_LOOKS: ReadonlySet<string> = new Set(['hippie', 'smoker', 'guitar', 'bo', 'sleeper', 'twirler', 'bonfire'])
+const BEACH_LOOKS: ReadonlySet<string> = new Set(['hippie', 'smoker', 'guitar', 'bo', 'boatlet', 'sleeper', 'twirler', 'bonfire'])
 
 /** Seconds a fallen foe's white shape bursts before its poof (`Enemy.deathT`). */
 const DEATH_POP = 0.18
@@ -1641,13 +1641,16 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     for (const n of m.npcs) {
       // The beach's people move on its track's slow beat; everyone else steps at 2 Hz.
       const chill = BEACH_LOOKS.has(n.look)
-      const f = Math.floor(time * (chill ? BEACH_BEAT : 2) + (chill ? 0 : n.home.x)) % frameCount(n.look, 2)
+      // (Bo has his letter: he does not play again until the boat is out on the water, which is the next time one comes by.)
+      const still = n.look === 'bo' && s.flags['bo.letter'] && !m.npcs.some(q => q.id === 'bo.boat')
+      const f = still ? 0 : Math.floor(time * (chill ? BEACH_BEAT : 2) + (chill ? 0 : n.home.x)) % frameCount(n.look, 2)
       items.push({
         x: n.x,
         foot: 6 / T,
         y: n.y,
         big: n.look === 'tree' || !!folkPic(n.look)?.big,
         ...(n.look === 'tree' ? { tree: true } : {}),
+        ...(n.look === 'boatlet' ? { afloat: true } : {}),
         // The bonfire drawn by hand in the round for the isometric view (part 23, `iso/things.ts`).
         ...(n.look === 'bonfire' ? { things: [{ id: `bonfire_${f}`, dy: -0.3 }] } : {}),
         draw: () => {
@@ -2586,9 +2589,14 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** Seconds into the day outdoors for this engine, or null: before the prism, under a roof, or no state yet. */
   function hourOf(id: EngineId): number | null {
     const s = frameState
-    if (!s || mapInfo(world, s.map.id).def.kind !== 'overworld') return null
+    const def = s && mapInfo(world, s.map.id).def
+    if (!def || def.kind !== 'overworld') return null
     const hold = paramsOf(id).daytime
-    return typeof hold === 'string' && hold in HOURS ? HOURS[hold as keyof typeof HOURS] : s.daytime
+    if (typeof hold === 'string' && hold in HOURS) return HOURS[hold as keyof typeof HOURS]
+    // Where the hour goes with his feet it is shown a step at a time, as a clock's hand goes, 48 to the day (24 with reduced
+    // motion): a sky that followed him all the way would be painted anew twelve times a second.
+    const step = s.daytime !== null && def.dayRoad && onDayRoad(s, def.dayRoad) ? frameReduced ? 30 : 15 : 0
+    return step ? (Math.round(s.daytime! / step) * step) % DAY_LENGTH : s.daytime
   }
   function dayEntry(id: EngineId) {
     const t = hourOf(id)
