@@ -16,6 +16,13 @@ export function walker(Z, W = Z.WORLD) {
     for (let i = 0; i < 60 && s.mode === 'play' && s.hero.talkRest > 0; i++) { s.hero.invuln = Math.max(s.hero.invuln, 0.2); step(s) }
   }
 
+  /** On to a talk's question, and over to its second answer (the first is what `settle` gives). */
+  function other(s) {
+    while (s.dialog && !Z.asksChoice(s.dialog)) { step(s, inp(), 0.1); step(s, inp({ aPress: true, a: true })) }
+    for (let i = 0; i < 40; i++) step(s, inp(), 0.1)
+    step(s, inp({ move: { x: 1, y: 0 } }))
+  }
+
   /** BFS over tiles the hero can stand on. */
   function path(s, tx, ty) {
     const m = s.map
@@ -118,8 +125,8 @@ export function walker(Z, W = Z.WORLD) {
     return null
   }
 
-  /** Walk up to `id` (entering its map at the entry nearest to it, the foes cleared), talk to it and return the lines. */
-  function talkTo(s, id) {
+  /** Walk up to `id` (entering its map at the entry nearest to it, the foes cleared), talk to it and return the lines (`second`: a question gets its second answer). */
+  function talkTo(s, id, { second = false } = {}) {
     const at = whereIs(id)
     assert.ok(at, `${id} stands somewhere`)
     const entries = Z.mapInfo(W, at.map).entries
@@ -144,9 +151,10 @@ export function walker(Z, W = Z.WORLD) {
     face(s, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'))
     step(s, inp({ aPress: true, a: true }))
     const said = s.dialog?.lines
+    if (second) other(s)
     settle(s)
     return said
   }
 
-  return { inp, step, frames, settle, path, walkTo, route, until, face, pressA, swing, useB, killCell, whereIs, talkTo }
+  return { inp, step, frames, settle, other, path, walkTo, route, until, face, pressA, swing, useB, killCell, whereIs, talkTo }
 }

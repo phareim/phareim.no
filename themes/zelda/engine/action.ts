@@ -90,14 +90,15 @@ function aThing(c: Ctx): AThing | null {
 
   // Luna, a step behind — she talks only when no hostile foe is attacking nearby with clear line of sight (in a fight, A swings).
   const L = s.luna
-  const calm = !s.map.enemies.some(e =>
+  const quiet = (reach: number) => !s.map.enemies.some(e =>
     enemyActive(c, e)
     && !(e.calm && !e.ai.angry)
     && !STATS[e.kind].invulnerable
     && !brainOf(e.kind)?.low?.(e)
-    && Math.hypot(e.x - h.x, e.y - h.y) < 5
+    && Math.hypot(e.x - h.x, e.y - h.y) < reach
     && lineClear(c.w, s.map, h.x, h.y, e.x, e.y),
   )
+  const calm = quiet(5)
   if (L && calm && Math.hypot(L.x - fx, L.y - fy) < 0.75 && c.w.luna) {
     const br = c.w.luna.find(b => condMet(s, c.w, b.when, -1))
     if (br) return { do: 'luna', lines: br.lines, set: br.set }
@@ -112,7 +113,8 @@ function aThing(c: Ctx): AThing | null {
   const idx = ty * s.map.w + tx
   const exit = c.info.exits.get(idx)
   if (exit && !exit.walk) return { do: 'exit', exit, lines: c.info.exitLines.get(idx) }
-  if (t === 'S' || t === 'G') {
+  // (A gravestone is no reason to put the blade away: with something awake at arm's length it is not read.)
+  if (t === 'S' || (t === 'G' && quiet(3))) {
     const sign = c.info.signs.get(idx)
     if (sign) {
       const alt = [sign.alt ?? []].flat().find(a => condMet(s, c.w, a.when, -1))

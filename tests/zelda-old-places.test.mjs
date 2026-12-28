@@ -46,7 +46,11 @@ const PEOPLE = {
   'toby': { happen: [['item:walkie'], ['luna'], ['boss'], night], due: [[['item:walkie'], 'got:toby:bits50']] },
   'max': { happen: [['luna'], ['boss'], ['item:hook'], ['mistral'], ['gateShut'], night], due: [[[], 'got:max:bombs5']] },
   'owl': { happen: [['riddle1', 'riddle2'], ['deck.grove'], ['pw.done'], night], due: [] },
-  'ghost': { happen: [['item:cassette'], ['item:sword', 'item:bombBag'], ['pw.done'], ['luna']], due: [] },
+  // (He is told of his grave at the stone itself: `grave.found`, below.)
+  'ghost': {
+    happen: [['item:cassette'], ['item:sword', 'item:bombBag'], ['pw.done'], ['luna'], ['grave.found'], ['gateShut'], night],
+    due: [[['item:bombBag', 'grave.found'], 'got:ghost:bits50'], [['item:bombBag'], 'grave.asked']],
+  },
   'q.act.busker': { happen: [['deck.whisper'], ['deck.leader'], ['deck.label'], ['deck.window'], ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], ['item:trackEngine'], ['pw.done'], night], due: [] },
   'q.map.kid': { happen: [['pw.done'], night], due: [] },
   'kid': { happen: [['item:bombBag'], night], due: [[['item:bombBag'], 'said.kid.chest']] },
@@ -82,8 +86,8 @@ describe('the promise', () => {
       const stand = { x: n.x, y: n.y }
       const start = structuredClone(s.inv)
       const inv0 = { ...start, sword: false }
-      /** One press of A beside them with these flags: what is set after it, and what was said. */
-      const talk = (flags) => {
+      /** One press of A beside them with these flags: what is set after it, what was said, and whether it asked for an answer (`second`: the other one is given). */
+      const talk = (flags, second = false) => {
         s.flags = Object.fromEntries(flags.map(f => [f, true]))
         s.inv = { ...structuredClone(inv0), sword: flags.includes('item:sword'), bombBag: flags.includes('item:bombBag'), prism: flags.includes('item:prism') }
         s.mode = 'play'
@@ -97,8 +101,10 @@ describe('the promise', () => {
         Z.stepGame(Z.WORLD, s, 1 / 60, inp({ aPress: true, a: true }))
         assert.equal(s.mode, 'dialog', `${id} says something with ${flags.join(' ') || 'nothing'}`)
         const said = s.dialog.lines.join('|')
+        const asks = !!s.dialog.ask
+        if (second) P.other(s)
         P.settle(s)
-        return { said, flags: Object.keys(s.flags).filter(f => s.flags[f] === true).sort() }
+        return { said, asks, flags: Object.keys(s.flags).filter(f => s.flags[f] === true).sort() }
       }
       const seen = new Map()
       const heard = new Set()
@@ -111,6 +117,7 @@ describe('the promise', () => {
           heard.add(r.said)
           seen.set(k, r.flags)
           queue.push(flags)
+          if (r.asks) queue.push(talk(flags, true).flags)
         }
         return seen.get(k)
       }
@@ -138,10 +145,58 @@ describe('the promise', () => {
       // And nobody has a line of the wood, or of the king's fall, that no order brings out.
       for (const b of entOf(id).talk) {
         const w = b.when ? JSON.stringify(b.when) : ''
-        if (/pw\.|deck\.|said\.|track|bridge|under\.|fell|\.night|"flags?":\[?"boss"/.test(w)) assert.ok(heard.has(b.lines.join('|')), `${id} is never heard to say: ${b.lines[0]}`)
+        if (/pw\.|deck\.|said\.|track|bridge|under\.|fell|\.night|grave\.|ghost\.|"flags?":\[?"boss"/.test(w) || b.clear === 'ghost.turn') assert.ok(heard.has(b.lines.join('|')), `${id} is never heard to say: ${b.lines[0]}`)
       }
     }
     assert.ok(states > 500, `${states} states`)
+  })
+})
+
+describe('the ghost who has lost his grave', () => {
+  it('fifteen stones can be read, one of them fits what he remembers, and HIS is the answer to that one only', () => {
+    const s = Z.createGame(Z.WORLD, { seed: 5, at: { map: 'overworld', entry: 'graves' } })
+    Object.assign(s.flags, { 'item:sword': true, 'item:bombBag': true })
+    Object.assign(s.inv, { sword: true, bombBag: true })
+    const info = Z.mapInfo(Z.WORLD, 'overworld')
+    const stones = info.marks.filter(m => m.ent.t === 'sign' && info.base[m.y * info.w + m.x] === 'G')
+    assert.equal(stones.length, info.base.filter(t => t === 'G').length)
+    assert.equal(stones.length, 15)
+    /** Walk up to a stone from the south and read it; `second`: to its question the other answer is given. */
+    const read = ({ x, y }, second) => {
+      s.map.enemies = []
+      P.walkTo(s, x, y + 1)
+      P.face(s, 'up')
+      P.step(s, inp({ aPress: true, a: true }))
+      const { lines, ask } = s.dialog
+      if (second) P.other(s)
+      P.settle(s)
+      return { line: lines[0], asks: !!ask }
+    }
+    const cut = new Map(stones.map(m => [m, read(m)]))
+    assert.ok([...cut.values()].every(r => !r.asks), 'nobody has asked yet')
+    const worn = stones.filter(m => cut.get(m).line === '(THE NAME HAS WORN OFF.)')
+    assert.equal(worn.length, 5)
+    const baker = from => stones.some(m => m.y === from.y && Math.abs(m.x - from.x) === 3 && cut.get(m).line.startsWith('THE BAKER'))
+    const feet = from => stones.filter(m => m.x === from.x && m.y > from.y).sort((a, b) => a.y - b.y)[0]
+    const fits = worn.filter(m => baker(m) && cut.get(feet(m)).line === 'HE SAID IT WOULD RAIN.')
+    assert.equal(fits.length, 1)
+    P.talkTo(s, 'ghost')
+    assert.ok(s.flags['grave.asked'])
+    for (const m of worn.filter(m => m !== fits[0])) assert.ok(read(m).asks && !s.flags['grave.found'], `not ${m.x},${m.y}`)
+    read(fits[0], true)
+    assert.ok(!s.flags['grave.found'], 'NOT HIS is not an answer')
+    // (With a jelly at his elbow the press is a blow, whatever stands before him.)
+    const at = { x: s.hero.x + 1.4, y: s.hero.y }
+    s.map.enemies = [{ id: 'jelly', kind: 'zapper', ...at, r: Z.STATS.zapper.r, hp: 3, maxHp: 3, dir: 'left', cell: 0, invuln: 0, stun: 0, knock: null, ai: { mode: 'idle', t: 99, tell: 0 }, home: at, dead: false, flash: 0 }]
+    assert.equal(Z.aWould(Z.WORLD, s), 'blade')
+    s.map.enemies = []
+    assert.equal(Z.aWould(Z.WORLD, s), 'read')
+    read(fits[0])
+    assert.ok(s.flags['grave.found'])
+    const { bits } = s.inv
+    P.talkTo(s, 'ghost')
+    assert.equal(s.inv.bits, bits + 50)
+    assert.ok([...worn].every(m => !read(m).asks), 'and nothing is asked of anybody after that')
   })
 })
 

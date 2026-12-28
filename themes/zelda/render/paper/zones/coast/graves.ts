@@ -84,15 +84,19 @@ const collar = (p: Plate) => {
   p.disc(6, 11.4, 1.6, 1.6, '#e0a83c', { lit: GOLD })
   p.dot(0, 13, BONE, 5); p.dot(0, 12, BONE); p.dot(4, 12, BONE)
 }
-/** Who has which, from the back row to the front, west to east. */
-const KINDS = '012301230102340'
+/**
+ * Who has which, from the back row to the front, west to east. (The rain has had the name off five of them, `worn` in
+ * `world/overworld.ts`: they have each a face a name can have stood on, the ghost's own has moss, and but for the dog's no
+ * kind is theirs alone.)
+ */
+const KINDS = '130021310132041'
 
 /** Puts them up; what comes back is called once a step, and says which of the letters burn. */
 export function graves<C, F extends { mesh?: { visible: boolean } }>(ctx: ZoneBuildContext, kit: Kit<C, F>): (u: ZoneUpdateState) => void {
   const { cut, stand, float } = kit
   const stones = [slate, leaning, cassette, pencils, collar].map(d => cut(13, 14, d))
   let n = 0
-  ctx.def.rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === 'G') stand(stones[Number(KINDS[n++] ?? 0)]!, x + 0.5, ctx.groundY(x + 0.5, y + 0.5), y + 0.85) })
+  ctx.def.rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if ((ctx.def.marks[r[x]!]?.tile ?? r[x]) === 'G') stand(stones[Number(KINDS[n++] ?? 0)]!, x + 0.5, ctx.groundY(x + 0.5, y + 0.5), y + 0.85) })
 
   const y = ctx.groundY(98, 4.5)
   for (const s of [0, 1]) stand(cut(24, 43, pillar(s)), 96.5 + s * 3, y, 4.05)
