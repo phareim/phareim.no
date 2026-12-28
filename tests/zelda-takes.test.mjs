@@ -109,6 +109,32 @@ describe('The takes', () => {
     for (const takes of ['x', 3, [], null, {}]) assert.equal(again(s, 'overworld', 'glade', v => ({ ...v, inv: { ...v.inv, takes } })).inv.takes, undefined)
   })
 
+  it('all of them play at once in THE MACHINE when the night is over, each on its own floor', () => {
+    const s = Z.createGame(W, { seed: 3, at: { map: 'overworld', entry: 'glade' } })
+    // (One that walks 17 tiles east, which is further than the room is wide, and the rest from their flags.)
+    s.inv.takes = { blade: `overworld|1f.1f.${'mgR'.repeat(44)}` }
+    for (const d of Z.TAKES) if (d.flag) s.flags[d.flag] = true
+    s.flags['item:cassette'] = true
+    const t = again(s, 'overworld', 'glade')
+    const floor = Z.mapInfo(W, 'understory').def.takes.floor
+    const there = () => { Z.enterMap(W, t, 'understory', '', [], { x: 57, y: 6.5 }); t.mode = 'play'; t.hero.auto = null; Z.setViewRule(t, 'iso') }
+    there()
+    for (let i = 0; i < 30; i++) Z.stepGame(W, t, 1 / 60, inp())
+    assert.equal(himself(t).length, 0, 'not before')
+    t.flags['pw.done'] = t.flags['under.bert'] = t.flags['under.whisper'] = t.flags['under.overdub'] = true
+    there()
+    let most = 0
+    for (let i = 0; i < 840; i++) {
+      t.hero.x = 57; t.hero.y = 6.5
+      Z.stepGame(W, t, 1 / 60, inp())
+      const all = himself(t)
+      most = Math.max(most, all.length)
+      for (const g of all) assert.ok(g.x >= floor.x && g.x <= floor.x + floor.w && g.y >= floor.y && g.y <= floor.y + floor.h, `${g.id} at ${g.x}, ${g.y}`)
+    }
+    assert.equal(most, Z.TAKES.length - 1, 'everyone but the one there is no picture of')
+    assert.equal(t.mode, 'play', 'and nobody says a word')
+  })
+
   it('in the cave somebody goes three steps ahead until the chest is open, and is behind him afterwards', () => {
     const s = Z.createGame(W, { seed: 3, at: { map: 'overworld', entry: 'glade' } })
     s.flags['item:cassette'] = true

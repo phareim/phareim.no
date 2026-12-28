@@ -588,6 +588,7 @@ export type NpcLook = 'psiblock' | 'hero' | 'keeper' | 'vendor' | 'kid' | 'robot
   // Forty years ago: Alma, Mossa at nineteen, Bo at thirty, Lord Overdub; and Bert, sitting, after
   | 'alma' | 'mossa19' | 'driver' | 'overdub' | 'bert' | 'woodpile'
   | 'fourtrack' // the machine in the Understory's last room: spoken to with A, it takes the four tracks
+  | 'lasttape' // a small tape machine with one tape in it, in the same room when all is over: it plays on Side B, and is no `deck`
 
 /**
  * Where an exit leads: another theme on phareim.no (`?theme=<id>`), the
