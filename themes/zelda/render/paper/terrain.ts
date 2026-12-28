@@ -1500,7 +1500,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
   }
 
   /** The woods, cut anew only when a tree tile has changed. */
-  function buildForest(a: PaperMapAtlas, world: World, m: MapState, focus: { x: number; y: number }): void {
+  function buildForest(a: PaperMapAtlas, world: World, m: MapState, focus: { x: number; y: number }, tall: boolean): void {
     forest.build({
       mapId: m.id,
       look: a.look,
@@ -1511,11 +1511,12 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       groundY: (col, row) => a.elevations[row * a.cols + col] ?? 0,
       unprinted: UNPRINTED[m.id],
       focus,
+      tall,
     })
   }
 
   /** Initialize all textures, reuse persistent materials, and build 3D paper meshes for a newly entered map. */
-  function initMap(world: World, s: GameState, focus: { x: number; y: number }): void {
+  function initMap(world: World, s: GameState, focus: { x: number; y: number }, tall: boolean): void {
     disposeMapResources()
 
     const a = createPaperMapAtlas(world, s)
@@ -1619,7 +1620,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     buildBuildings(a)
     buildWalls(a, s)
     buildTileCutouts(a, s.map)
-    buildForest(a, world, s.map, focus)
+    buildForest(a, world, s.map, focus, tall)
 
     zoneRig = buildZoneProps(zoneRoot, world, s, a, (tx, ty) => a.getGroundElevation(tx, ty))
 
@@ -1660,7 +1661,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       // (With nobody in it, as behind the title, the picture's own middle.)
       const focus = s.hero.x > -10 ? s.hero : { x: (cx + vw / 2) / T, y: (cy + vh / 2) / T }
       if (!atlas || currentMapId !== s.map.id) {
-        initMap(world, s, focus)
+        initMap(world, s, focus, vw < vh)
       }
       const a = atlas!
       const { groundDirty, archDirty, cutoutsDirty, forestDirty } = a.update(s, time, reduced, lights, night, cx, cy, vw, vh, poses, renderer)
@@ -1676,7 +1677,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
         lastMovingKey = s.map.moving.length ? s.map.moving.map(mv => `${mv.tx},${mv.ty}`).join(';') : ''
       }
       if (forestDirty) {
-        buildForest(a, world, s.map, focus)
+        buildForest(a, world, s.map, focus, vw < vh)
       } else {
         if (renderer) forest.more(renderer, focus)
       }
