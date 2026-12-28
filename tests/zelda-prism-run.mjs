@@ -44,7 +44,7 @@ export function prismRun(s, { Z, OX, inp, step, settle, walkTo, face, pressA, ki
   walkTo(s, 39, 44)
   face(s, 'up'); pressA(s)
   assert.equal(s.inv.keys, 1)
-  // Push room (2,2): block (38,28) → right ×4, down ×3, right ×1 onto the plate (43,31)
+  // Push room (2,2): block (38,28) → down ×4, right ×5, up ×1 onto the plate (43,31)
   walkTo(s, 36, 34)
   const push = (fromX, fromY, dir, n) => {
     for (let k = 0; k < n; k++) {
@@ -54,9 +54,9 @@ export function prismRun(s, { Z, OX, inp, step, settle, walkTo, face, pressA, ki
       for (let f = 0; f < 20; f++) step(s)
     }
   }
-  push(37, 28, 'right', 4)
-  push(42, 27, 'down', 3)
-  push(41, 31, 'right', 1)
+  push(38, 27, 'down', 4)
+  push(37, 32, 'right', 5)
+  push(43, 33, 'up', 1)
   for (let k = 0; k < 10; k++) step(s)
   assert.ok(s.map.plates.includes('push'), 'plate pressed')
   assert.equal(s.map.tiles[24 * s.map.w + 39], '.', 'gate open')

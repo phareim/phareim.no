@@ -258,9 +258,10 @@ describe('the side view', () => {
   it('leaves a scripted minute on the Shrine ending as it did before', () => {
     const run = shrineMinute()
     // (The numbers first: they say what moved where the digest only says that something did. Re-recorded 2026-12-27
-    // after Wave 2 upgraded Shrine Hub (1,2)'s Side-B pocket into a □/◇ airlock; tally is unchanged.)
+    // after Wave 2 upgraded Shrine Hub (1,2)'s Side-B pocket into a □/◇ airlock, and 2026-12-28 after the crate room's
+    // three pillars moved: with them put back in the snapshots the digest is the old one. The tally is unchanged.)
     assert.deepEqual({ rooms: run.rooms, ...run.tally }, { rooms: 6, kills: 7, hurts: 15, hits: 22, scrolls: 6 })
-    assert.equal(run.digest, '7e55a805c9a1eef843a3d8b4168782d122f2abd0f68502fac6c724e0777dcd4c')
+    assert.equal(run.digest, '47995027f983dc5a013dc1e02367bcafe257d33f8fbea37e565e0a971e607e60')
   })
 })
 
