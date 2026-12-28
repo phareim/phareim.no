@@ -15,7 +15,7 @@ import { addLooks } from '../../looks/index'
 import { HUT, LAB } from '../../looks/home'
 import { SHRINE } from '../../looks/shrine'
 import { type Beat, furnishDeep } from './rooms/deep'
-import { furnishDorms, furnishHut, furnishSecurity } from './rooms/homes'
+import { furnishDeepseek, furnishDorms, furnishEleven, furnishHut, furnishLlama, furnishMistral, furnishSecurity } from './rooms/homes'
 import { hang, hangSide } from './rooms/put'
 import { board, crystals, deadBank, foam, glass, herbs, hissGlass, lanterns, mast, type Motif, pane, prismPlan, reelBank, scopes, sign, tank, write } from './rooms/pieces'
 import { furnishShrine } from './rooms/shrineRooms'
@@ -71,7 +71,7 @@ function almaSpareBlade(): Art {
   return a.cut()
 }
 
-/** Keeper's Hut on Side B: crossed blades & cassette sketch on the wall beside the Prism plan. */
+/** Keeper's Hut on Side B: crossed blades & cassette sketch on the wall by the supper table. */
 function bladeSketch(): Art {
   const a = new Art(22, 16)
   a.rect(0, 0, 22, 16, I.dark).rect(1, 1, 20, 14, I.vi0)
@@ -190,7 +190,7 @@ const HOUSES: Record<string, (ctx: ZoneBuildContext, cards: Cards) => void> = {
   },
   hut(ctx, cards) {
     cards.stand(prismPlan(), { x: 1.95, z: 1.6, y: 0.7, thick: 1, bare: 0 })
-    hang(cards, bladeSketch(), 4.5, 1, 0.34, { off: 0.05, side: 'B' })
+    hangSide(cards, bladeSketch(), true, 11, 1.9, 0.34, { off: 0.05, side: 'B' })
     cards.stand(almaSpareBlade(), { x: 8.45, z: 1.24, y: 0.02, thick: 1, bare: 0, side: 'B' })
     windows(ctx, cards, [4.6], [5.9])
     furnishHut(ctx, cards)
@@ -245,6 +245,8 @@ function shrine(ctx: ZoneBuildContext, cards: Cards) {
   ctx.addLight({ x: 16.4, y: 41.5, z: 0.7, r: 2.8, color: '#ff8ad0', a: 0.025, pulseAmp: 0.08, pulseHz: 0.8, sideBBoost: 15 })
 }
 
+/** (There one of those who run the place has something of its own instead: `rooms/homes.ts`.) */
+const HOMELY = new Set(['lab1 2,0', 'deep1 2,1'])
 /** The labs: machines in the wall wherever there is wall for them and nothing tall before it. */
 function lab(ctx: ZoneBuildContext, cards: Cards) {
   const { def, cols, rows } = ctx
@@ -268,6 +270,7 @@ function lab(ctx: ZoneBuildContext, cards: Cards) {
     }
     const n = cx + cy * 2 + ctx.mapId.length
     for (const [i, from] of (rift ? [1.95, 12.2] : [2.1, 10.1]).entries()) {
+      if (HOMELY.has(`${ctx.mapId} ${chunk}`) && !i) continue
       if (!free(x + Math.floor(from), x + Math.floor(from + (rift ? 1.8 : 3.7)), y)) continue
       const seed = n * 5 + i * 3
       const wide = rift ? 30 : 60
@@ -286,8 +289,9 @@ function lab(ctx: ZoneBuildContext, cards: Cards) {
   }
 }
 
-const LIVED_IN: Record<string, (ctx: ZoneBuildContext, cards: Cards) => void> = {
-  lab1(ctx, cards) { furnishDorms(ctx, cards); furnishSecurity(ctx, cards) },
+const LIVED_IN: Record<string, (ctx: ZoneBuildContext, cards: Cards, beats: Map<string, Beat>) => void> = {
+  lab1(ctx, cards, beats) { furnishDorms(ctx, cards); furnishSecurity(ctx, cards); furnishMistral(cards, beats); furnishLlama(ctx, cards) },
+  deep1(ctx, cards) { furnishEleven(cards); furnishDeepseek(ctx, cards) },
 }
 
 const LABS = new Set(['lab1', 'lab1b', 'deep1', 'deep2'])
@@ -298,7 +302,7 @@ export const roomsZone: ZonePropModule = {
   build(ctx) {
     const cards = new Cards(ctx.groundY, () => 0)
     const beats = new Map<string, Beat>()
-    if (LABS.has(ctx.mapId)) { lab(ctx, cards); furnishDeep(ctx, cards, beats); LIVED_IN[ctx.mapId]?.(ctx, cards) }
+    if (LABS.has(ctx.mapId)) { lab(ctx, cards); furnishDeep(ctx, cards, beats); LIVED_IN[ctx.mapId]?.(ctx, cards, beats) }
     else if (ctx.mapId === 'shrine') shrine(ctx, cards)
     else HOUSES[ctx.mapId]!(ctx, cards)
     const { meshes } = mountPw(ctx, cards, null)

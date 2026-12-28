@@ -7,7 +7,8 @@ import type { ZoneBuildContext } from '../types'
 import { Art, type Cards, RAMP, tone } from '../pw/cards'
 import { I } from '../pw/inks'
 import { rnd } from '../../forestSheets'
-import { block, hang, rimmed, shadeUnder } from './put'
+import type { Beat } from './deep'
+import { block, hang, hangSide, rimmed, shadeUnder } from './put'
 
 const px = (rows: readonly string[], inks: Record<string, number>) => new Art(Math.max(...rows.map(r => r.length)), rows.length).rows(0, 0, rows, inks)
 
@@ -104,8 +105,213 @@ function supper(ctx: ZoneBuildContext, cards: Cards) {
   ctx.addLight({ x: 10, y: 4.6, z: 1.3, r: 2.6, color: '#ffc890', a: 0.4 })
 }
 
+/** The top of the table he draws at: a sheet pinned down, half a sun on it, a rule across, and what he drew it with. */
+function drawingTable(): Art {
+  const a = boards(30, 22, 3)
+  a.rect(3, 2, 17, 15, I.dark).rect(4, 3, 15, 13, I.cr2).rect(4, 14, 15, 2, I.cr1)
+  a.fill((x, y) => Math.hypot(x - 11, y - 10) < 4 && y < 10, I.or3).rect(6, 10, 11, 1, I.ink)
+  for (const [x, y] of [[11, 4], [7, 6], [15, 6]] as const) a.set(x, y, I.or2)
+  for (const [x, y] of [[4, 3], [18, 3]] as const) a.set(x, y, I.rd2)
+  // His rule, lying as he left it, a pencil, and the crumbs of a rubber.
+  a.line(15, 18, 27, 12, I.dark, 3).line(15, 18, 27, 12, I.kr3, 1)
+  a.rect(22, 4, 6, 3, I.dark).rect(23, 5, 3, 1, I.or2).set(26, 5, I.cr2)
+  return a.set(21, 9, I.rd3).set(23, 10, I.cr2).set(20, 11, I.cr2)
+}
+/** A jar with the pencils in it that are still any good. */
+const jar = () => px(['.o..r.g..', '.o.ko.g..', '.OkrOkG..', 'kOkRkGkk.', 'ksOkRkGsk', 'ksskkkssk', 'kSssssSSk', 'kSSsSSSSk', '.kkkkkkk.'], { k: I.dark, o: I.or3, O: I.or2, r: I.rd3, R: I.rd2, g: I.gn3, G: I.gn2, s: I.st4, S: I.st3 })
+
+/** Pinned to the wall: the sun on the edge of the world, and that edge circled three times in chalk, a little lower each time. */
+function horizons(): Art {
+  const a = new Art(27, 17)
+  a.rect(0, 0, 27, 17, I.dark).rect(1, 1, 25, 15, I.paneD).rect(1, 1, 25, 1, I.paneL)
+  for (const [rx, ry, ink] of [[7.6, 1.7, I.whtL], [10, 3.8, I.cr1], [12, 6, I.whtL]] as const) for (let k = 0; k < Math.PI * 2; k += 0.04) a.set(Math.round(13 + Math.cos(k) * rx), Math.round(9 + Math.sin(k) * ry), ink)
+  a.fill((x, y) => Math.hypot(x - 13.5, y - 9) < 5 && y < 9, I.dark).fill((x, y) => Math.hypot(x - 13.5, y - 9) < 4 && y < 9, I.ambL)
+  return a.rect(2, 9, 23, 1, I.or3).set(2, 2, I.redL).set(24, 2, I.redL)
+}
+/** (What hangs there, then: a few lines in a sharp hand, on whatever was to hand.) */
+const note = () => new Art(14, 13).rect(0, 0, 14, 13, I.cr2).rect(0, 12, 14, 1, I.cr0).rect(2, 3, 9, 1, I.ink).rect(2, 5, 7, 1, I.ink).rect(2, 7, 10, 1, I.ink).rect(2, 9, 4, 1, I.ink).line(8, 11, 11, 9, I.ink).set(6, 1, I.redL).set(7, 1, I.redL)
+/** Two drawers under it, one of them never quite shut. */
+function drawers(): Art {
+  const a = new Art(15, 9)
+  a.rect(0, 0, 15, 9, I.dark).rect(1, 0, 13, 4, I.kr2).rect(1, 0, 13, 1, I.kr3).rect(1, 5, 13, 3, I.kr1).rect(1, 5, 13, 1, I.kr2)
+  return a.rect(6, 2, 3, 1, I.ambD).rect(6, 6, 3, 1, I.ambD).rect(2, 4, 5, 1, I.cr1)
+}
+
+/** He sleeps in the wall: a cupboard with a bed in it, the curtain half drawn, and a quilt of suns, sewn from whatever there was. */
+function cupboardBed(): Art {
+  const a = new Art(32, 22)
+  a.rect(0, 0, 32, 22, I.dark).rect(1, 1, 30, 20, I.kr1).rect(1, 1, 30, 1, I.kr3).rect(1, 1, 1, 20, I.kr2).rect(30, 1, 1, 20, I.kr0)
+  a.rect(3, 3, 26, 16, I.dark).rect(4, 4, 24, 5, I.vi0)
+  // The pillow, with a hollow in it.
+  a.rect(20, 7, 8, 5, I.dark).rect(21, 8, 6, 3, I.cr2).rect(22, 9, 3, 1, I.cr1)
+  const patch = [I.rd1, I.or2, I.gn1, I.rule, I.kr2]
+  a.fill((x, y) => x > 4 && x < 28 && y > 11 && y < 18, (x, y) => {
+    const [u, v] = [Math.floor(x / 5), Math.floor((y - 11) / 4)]
+    const [i, j] = [Math.floor(x) % 5, Math.floor(y - 11) % 4]
+    return (u + v) % 2 === 0 && i > 0 && i < 4 && j > 0 && j < 3 ? I.or3 : patch[(u * 2 + v * 3) % 5]!
+  })
+  a.rect(4, 11, 24, 1, I.cr1)
+  // The curtain, pushed to one side and never washed since it was hung.
+  a.fill((x, y) => x > 3 && x < 13 - (y > 12 ? 1 : 0) && y > 3 && y < 19, (x, y) => ((x | 0) % 4 === 0 ? I.vi1 : (x | 0) % 4 === 1 ? I.vi3 : I.vi2)).rect(4, 3, 24, 1, I.ambD)
+  return a.rect(3, 19, 26, 2, I.kr2).rect(3, 19, 26, 1, I.kr3)
+}
+/** A shelf: the kettle, two tins, and a cup on a nail for whoever comes. */
+const shelf = () => px([
+  '..kkk..........', '.kSSSk....kkk..', 'kksssSkk.krrRk.', 'ksssssksk' + 'kwwWk.', 'kssssSk.kkrrRk.', 'kSsssSk.gkrrRk.', '.kkkkk.kgkkkkk.',
+  'kkkkkkkkkkkkkkk', 'kbbbbbbbbbbbbbk', 'kkkkkkkkkkkkkkk', '..kk......kk...',
+], { k: I.dark, S: I.st4, s: I.st3, r: I.rd2, R: I.rd1, w: I.cr2, W: I.cr1, g: I.gn2, b: I.kr2 })
+
 export function furnishHut(ctx: ZoneBuildContext, cards: Cards): void {
   supper(ctx, cards)
+  shadeUnder(cards, 1.08, 1.6, 2.92, 1.88)
+  block(cards, { x: 1.06, z0: 1.52, z1: 2.9, y: 0.64, top: drawingTable(), front: legs(30, 10), end: I.kr0 })
+  cards.stand(rimmed(jar()), { x: 2.6, z: 1.86, y: 0.66, thick: 0, bare: 0 })
+  shadeUnder(cards, 7.04, 1.04, 1.5, 0.94)
+  block(cards, { x: 7.03, z0: 1.02, z1: 1.46, y: 0.42, top: new Art(15, 7).rect(0, 0, 15, 7, I.kr2).rect(2, 2, 11, 1, I.kr3).rect(9, 3, 3, 1, I.whtL).rect(4, 4, 2, 1, I.whtL), front: drawers(), end: I.kr0 })
+  hang(cards, rimmed(horizons()), 7.12, 1, 0.5, { side: 'A', off: 0.05, tall: 0.95 })
+  hang(cards, rimmed(note()), 7.5, 1, 0.55, { side: 'B', off: 0.05 })
+  hang(cards, rimmed(cupboardBed()), 4.93, 1, 0.02, { off: 0.04, tall: 1.4 })
+  hang(cards, rimmed(shelf()), 2.98, 1, 0.55, { off: 0.05 })
+}
+
+// ---- Room eleven, where a child was kept ---------------------------------------------------------------------------
+
+/** An iron bed from above, its head to the wall: a thin blanket thrown back, as somebody throws it who is not coming back to it. */
+function ironBed(): Art {
+  const a = new Art(26, 30)
+  a.rect(0, 0, 26, 30, I.st2).rect(1, 1, 24, 28, I.cr1)
+  for (let y = 3; y < 28; y += 4) for (let x = 2; x < 24; x += 4) a.set(x + ((y >> 2) % 2) * 2, y, I.cr0)
+  a.rect(5, 2, 16, 7, I.dark).rect(6, 3, 14, 5, I.cut).rect(7, 7, 12, 1, I.cr1).rect(10, 4, 6, 2, I.cr2)
+  // The blanket lies over the foot of it, from the left corner to the right, its lining up along the fold.
+  const fold = (x: number) => 22 - x * 0.34 + Math.sin(x * 0.7) * 1.2
+  a.fill((x, y) => x > 1 && x < 25 && y > fold(x) && y < 29, (x, y) => (y < fold(x) + 1 ? I.dark : y < fold(x) + 4 ? I.st4 : (x | 0) % 6 === 1 ? I.vi3 : Math.sin(x * 0.5 + y * 0.8) < -0.7 ? I.vi1 : I.vi2))
+  return a
+}
+/** Its two ends, bars of pipe: the head is higher than the foot. */
+function bars(h: number): Art {
+  const a = new Art(26, h)
+  a.rect(0, 1, 26, 2, I.st3).rect(1, 0, 24, 1, I.st4).rect(0, h - 3, 26, 1, I.st2)
+  for (const x of [0, 6, 12, 18, 24]) a.rect(x, 1, 2, h - 1, I.st3).rect(x, 1, 1, h - 1, I.st4)
+  return a
+}
+/** On the wall by it, scratched with a spoon, in fives: forty-nine. */
+function tallies(): Art {
+  const a = new Art(50, 21)
+  for (let n = 0; n < 49; n++) {
+    const five = Math.floor(n / 5)
+    const [x, y] = [1 + (five % 5) * 10, 2 + Math.floor(five / 5) * 10]
+    const i = n % 5
+    if (i < 4) a.rect(x + i * 2, y + ((n * 7) % 2), 1, 6, n % 3 ? I.st4 : I.cr2)
+    else a.line(x - 1, y + 5, x + 8, y + 1, I.cr2)
+  }
+  return a
+}
+/** The moon, cut from a crossword and hung on a thread over it. */
+function paperMoon(): Art {
+  const a = new Art(15, 26)
+  a.rect(7, 0, 1, 12, I.st3)
+  a.fill((x, y) => Math.hypot(x - 7.5, y - 18.5) < 7 && Math.hypot(x - 11.4, y - 16.6) >= 5.4, (x, y) => ((x | 0) % 3 === 0 || (y | 0) % 3 === 0 ? I.cr1 : (Math.floor(x / 3) * 5 + Math.floor(y / 3) * 3) % 4 === 0 ? I.ink : I.whtL))
+  return rimmed(a)
+}
+
+export function furnishEleven(cards: Cards): void {
+  const chunk = '0,0'
+  const [x, z0, z1, y] = [2.2, 2.05, 3.92, 0.42]
+  shadeUnder(cards, x, z0, z1, 1.63, { chunk })
+  block(cards, { x, z0, z1, y, foot: 0.24, top: ironBed(), front: new Art(26, 3).rect(0, 0, 26, 3, I.st2).rect(0, 0, 26, 1, I.st4), end: I.st1, chunk })
+  const [head, foot] = [rimmed(bars(14)), rimmed(bars(10))]
+  cards.quad(head, [x - 0.06, 1.02, z0], [x - 0.06, 0, z0], [x + 1.69, 0, z0], [x + 1.69, 1.02, z0], { bare: 0, chunk, tint: 0.8 })
+  cards.quad(foot, [x - 0.06, 0.62, z1 + 0.03], [x - 0.06, 0, z1 + 0.03], [x + 1.69, 0, z1 + 0.03], [x + 1.69, 0.62, z1 + 0.03], { bare: 0, chunk })
+  hangSide(cards, tallies(), false, 1, 3.3, 0.16, { chunk })
+  const moon = paperMoon()
+  cards.quad(moon, [3.3, 2.5, 2.9], [3.3, 0.95, 3.05], [4.36, 0.95, 3.05], [4.36, 2.5, 2.9], { bare: 0, chunk, swayFoot: 0.05, phase: 1.3 })
+}
+
+// ---- One thing each of those the labs are run by -------------------------------------------------------------------
+
+/** It blows from the north, out of this: slats, bent outward, and frost in the corners. */
+function vent(): Art {
+  const a = new Art(56, 17)
+  a.rect(0, 0, 56, 17, I.dark).rect(1, 1, 54, 15, I.st3).rect(1, 1, 54, 1, I.st4).rect(3, 3, 50, 11, I.dark)
+  for (const y of [4, 7, 10]) a.rect(4, y, 48, 2, I.st1).rect(4, y, 48, 1, I.st4)
+  // (One has been blown clean out.)
+  a.fill((x, y) => x > 30 && x < 41 && y > 6 && y < 9, I.dark).line(30, 8, 36, 12, I.st4, 1)
+  for (const x of [2, 53]) for (const y of [2, 14]) a.set(x, y, I.dark)
+  return a.fill((x, y) => x + y < 7 + rnd(x | 0, y | 0, 5) * 5 || 55 - x + 16 - y < 6 + rnd(x | 0, y | 0, 6) * 6, (x, y) => ((x + y) % 2 ? I.whtL : I.paneL))
+}
+/** A strip of paper that somebody tied to it, to see whether it blew. From its knot down. */
+function strip(ink: number, low: number, seed: number): Art {
+  const a = new Art(8, 28)
+  for (let y = 0; y < 28; y++) {
+    const x = 2 + Math.round(Math.sin(y * 0.42 + seed) * 1.5 * (y / 28))
+    a.rect(x - 1, y, 5, 1, I.dark).rect(x, y, 3, 1, Math.sin(y * 0.42 + seed + 1.2) > -0.2 ? ink : low)
+  }
+  return a.rect(1, 27, 5, 1, I.dark)
+}
+export function furnishMistral(cards: Cards, beats: Map<string, Beat>): void {
+  const [chunk, blown, limp] = ['1,0', '1,0,blown', '1,0,limp']
+  hang(cards, rimmed(vent()), 22.2, 1, 0.02, { chunk, off: 0.05 })
+  // They stand straight out into the room; and once there is nobody left to blow, they hang.
+  ;[0.5, 1.02, 1.6, 2.2, 2.66, 3.14].forEach((x, i) => {
+    const [ink, low] = ([[I.cr2, I.cr0], [I.or3, I.or1], [I.cr2, I.cr0]] as const)[i % 3]!
+    const [at, long, y] = [22 + x, 1.3 + (i * 7 % 5) * 0.13, 0.86 - (i % 2) * 0.2]
+    const a = strip(ink, low, i * 1.9)
+    cards.quad(a, [at, y, 1.1], [at + 0.1, y - 0.1, 1.1 + long], [at + 0.6, y - 0.1, 1.1 + long], [at + 0.5, y, 1.1], { bare: 0, chunk: blown, swayFoot: 0.06, phase: i * 1.7 })
+    cards.quad(a, [at, y, 1.08], [at, 0.05, 1.14], [at + 0.5, 0.05, 1.14], [at + 0.5, y, 1.08], { bare: 0, chunk: limp, crop: [0, 0, 8, 14] })
+  })
+  beats.set(blown, (_, u) => !u.s.flags.mistral)
+  beats.set(limp, (_, u) => !!u.s.flags.mistral)
+}
+
+/** A tank as long as the wall. It has been cracked from the inside, and what was in it is on the floor. */
+function crackedTank(): Art {
+  const a = new Art(72, 19)
+  a.rect(0, 0, 72, 19, I.dark).rect(1, 1, 70, 2, I.st3).rect(1, 1, 70, 1, I.st4).rect(1, 15, 70, 3, I.st2).rect(1, 15, 70, 1, I.st3)
+  a.fill((x, y) => x > 2 && x < 70 && y > 4 && y < 14, (x, y) => (y < 8 + Math.sin(x * 0.4) * 0.6 ? tone([I.paneK, I.paneD], 0.7 - y / 20, x | 0, y | 0) : y < 9.4 + Math.sin(x * 0.4) * 0.6 ? I.gleam : tone([I.pane, I.paneL], 1 - (y - 9) / 6, x | 0, y | 0)))
+  for (const x of [18, 53]) a.rect(x, 3, 2, 12, I.st2).rect(x, 3, 1, 12, I.st3)
+  // The crack: a star with long legs, low down.
+  for (const [x, y] of [[26, 4], [44, 5], [30, 14], [42, 14], [24, 10], [47, 10]] as const) a.line(35, 10, x, y, I.paneT)
+  a.disc(35, 10, 2.4, I.dark).line(34, 12, 34, 18, I.gleam).line(37, 12, 37, 18, I.gleam)
+  return a
+}
+/** Wet: a shape on the floor with the light of the tank along its edge. */
+function puddle(): Art {
+  const a = new Art(58, 30)
+  const r = (x: number, y: number) => Math.hypot((x - 27) / (24 + Math.sin(y * 0.5) * 3), (y - 11) / (11 + Math.sin(x * 0.23) * 3.5))
+  return a.fill((x, y) => r(x, y) < 1, (x, y) => (r(x, y) > 0.88 ? I.paneL : (Math.floor(x) + Math.floor(y / 5) * 9) % 23 < 6 && Math.floor(y) % 5 === 2 ? I.gleam : r(x, y) < 0.7 || (Math.floor(x) + Math.floor(y)) % 2 ? I.pane : I.paneD))
+}
+export function furnishDeepseek(ctx: ZoneBuildContext, cards: Cards): void {
+  const chunk = '2,1'
+  hang(cards, crackedTank(), 33.9, 13, 0.06, { chunk, off: 0.05 })
+  cards.lay(puddle(), { x: 36, z: 14.05, y: 0.02, thick: 0, bare: 0, chunk })
+  ctx.addLight({ x: 36.1, y: 14, z: 0.6, r: 3.6, color: '#5cd8f0', a: 0.75, pulseAmp: 0.06, pulseHz: 0.4, sideBBoost: 1.3 })
+}
+
+/** He is kept in a stall: boards, straw, and a bowl with his badge on it. */
+function stallBoards(): Art {
+  const a = new Art(60, 17)
+  for (let i = 0; i < 10; i++) a.rect(i * 6, 1 + (i * 5) % 3, 6, 16, I.dark).rect(i * 6 + 1, 2 + (i * 5) % 3, 4, 14, I.kr1).rect(i * 6 + 1, 2 + (i * 5) % 3, 1, 14, I.kr2)
+  for (const y of [5, 12]) a.rect(0, y, 60, 3, I.dark).rect(0, y, 60, 2, I.kr2).rect(0, y, 60, 1, I.kr3)
+  // (One has been kicked.)
+  return a.line(32, 4, 36, 10, I.dark, 2).line(36, 10, 33, 15, I.dark, 1)
+}
+function straw(): Art {
+  const a = new Art(62, 32)
+  for (let i = 0; i < 230; i++) {
+    const [u, v] = [rnd(i, 1, 41) * 2 - 1, rnd(i, 2, 41) * 2 - 1]
+    if (u * u + v * v > 1) continue
+    const t = rnd(i, 3, 41) * Math.PI
+    a.line(31 + u * 27, 15 + v * 12, 31 + u * 27 + Math.cos(t) * 4, 15 + v * 12 + Math.sin(t) * 2.4, [I.kr2, I.kr3, I.or2, I.kr1][i % 4]!)
+  }
+  return a
+}
+const badgeBowl = () => px(['..kkkkkkkkk..', '.kooOooOoook.', 'kskkkkkkkkksk', 'ksswwwwwwssSk', 'kssworrowssSk', '.kswwwwwwsSk.', '..kkkkkkkkk..'], { k: I.dark, o: I.or3, O: I.kr2, s: I.st4, S: I.st2, w: I.cr2, r: I.rd2 })
+export function furnishLlama(ctx: ZoneBuildContext, cards: Cards): void {
+  const chunk = '2,0'
+  hang(cards, rimmed(stallBoards()), 33.95, 1, 0.02, { chunk, off: 0.05 })
+  cards.lay(straw(), { x: 35.9, z: 2.05, y: 0.02, thick: 0, bare: 0, chunk })
+  cards.stand(rimmed(badgeBowl()), { x: 37.1, z: 1.36, y: 0, thick: 1, bare: 0, chunk })
+  ctx.addLight({ x: 36, y: 2.2, z: 0.9, r: 3.2, color: '#ffc070', a: 0.4 })
 }
 
 // ---- The dorms of floor one ----------------------------------------------------------------------------------------

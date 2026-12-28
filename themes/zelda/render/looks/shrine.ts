@@ -2,6 +2,7 @@ import type { TileChar } from '../../types'
 import { dither } from '../foes/cutout'
 import { hash2 } from '../tiles'
 import type { Look } from './base'
+import { near, way } from './worn'
 
 /**
  * The Shrine, a room at a time: one light each, and a floor that is worn where somebody walked for forty-one years. It
@@ -20,13 +21,6 @@ export interface ShrineRoom {
   face: readonly [string, string, string]
   /** How worn it is here, 0 to 1 (tiles). */
   worn?(x: number, y: number): number
-}
-
-const near = (d: number, from: number, to: number) => Math.max(0, Math.min(1, (from - d) / (from - to)))
-/** How far a point is from the way a-b. */
-const way = (x: number, y: number, ax: number, ay: number, bx: number, by: number) => {
-  const k = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)))
-  return Math.hypot(x - ax - (bx - ax) * k, y - ay - (by - ay) * k)
 }
 
 /** By cell. The dark room and the king's own are not here: the one is unlit, and the other has seen to itself. */
