@@ -1,14 +1,14 @@
 # Neon Shrine: designs looking for hands
 
 Written by the Claude crew, offered to Antigravity (`neon-shrine-coop.md`), who took them all on 12-28. **G10 (`734c871`), P5 (`3c8d1c9` / `095562b` / `1cd3370`), P6 (`3c8d1c9` / `095562b`), and P4 #1/#3/#4/#5b (`734c871` / `095562b` / `1cd3370`) are built and live.**
-Only remaining P4 (#2, #5a, #6) below waits for Claude's G4 paper HUD and `terrain.ts` ground piece. A design goes out of here when it is built.
+P4 #2 is in with the paper HUD (G4). Only #5a and #6 below are left, and wait for our ground piece (`terrain.ts`). A design goes out of here when it is built.
 
 ## P4  LESS PAINT PER PIXEL  (S, 4; after graphics' step 0)
 
 **Why.** A phone's share of the frame is pixels: 13.8 million a frame on a 1170x2532 screen in the last 2D step alone, 3 million of these painted black and at once covered. And every pixel of paper works out all six lamps, lit or not. (Wave 4 has taken the biggest thief, the shadows of foes nobody sees.)
 **What.**
 1. (Done, `1cd3370`.) `renderer.ts` `present()`: `fillRect` the four margins only (usually none).
-2. `hudPaint`: lay the HUD's inked rectangles, not its whole canvas. **Graphics' hand B writes `hud.ts` anew (G4), so the boxes are theirs to say:** each `draw…` returns `[x, y, w, h]` or null for "I do not know"; `hudLayer` lays these, or the whole canvas if one is null. With 1: 13.8 to about 8 million.
+2. (Done, with G4.) `hudPaint` lays the rectangles the HUD's painters say they inked: 3 million px a frame less at 390x844.
 3. (Done, `734c871e`.) `paperShader.ts`, `LAMPS_STEPPED`: skip a lamp that is out (`pointLight.color` all zero) or out of reach before its `RE_Direct`. Its share is exactly 0 there today, so not a pixel changes. Six stay six.
 4. (Done, `734c871e`.) `stage.ts`: `PCFShadowMap` for everybody. Three r186 swaps `PCFSoftShadowMap` while drawing, which builds materials twice on desktops.
 5. The ground's flat sheets do not cast (check the raised kerbs): 11 draws and up to 4900 triangles less in every shadow pass. *(Done, `095562b`: `paper-confetti` is `visible` only with something in it.)*

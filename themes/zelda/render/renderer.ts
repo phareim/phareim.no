@@ -21,7 +21,7 @@ import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, deck
 import { itemSpriteName } from './itemIcon'
 import { dayLook, nightOf, type DayLook } from './daylight'
 import { drawText, textWidth } from '../../base/pixel/font'
-import { CALLOUT_TIME, drawBanner, drawCallout, drawDialog, drawHud, drawMoves, drawPause, drawSlow, drawViewStrip, hudFont, hudGrid, hudScale, menuTabs, menuTabsY, NEON_SKIN, screenGrid, type Callout, type HudSkin, type MenuPage } from './hud'
+import { around, CALLOUT_TIME, drawBanner, drawCallout, drawDialog, drawHud, drawMoves, drawPause, drawSlow, drawViewStrip, hudFont, hudGrid, hudScale, menuTabs, menuTabsY, NEON_SKIN, screenGrid, type Box, type Callout, type HudSkin, type MenuPage } from './hud'
 import { drawMapPage, pageBottom, targetOnScreen } from './mapPage'
 import { drawItemsPage } from './itemsPage'
 import { drawBookPage, type BookFilter, type BookView } from './bookPage'
@@ -397,10 +397,9 @@ export interface Kit {
   present(fade: number, glows: (bg: G) => void, finish?: Finish, picture?: HTMLCanvasElement): void
   /**
    * The HUD in a skin (none: the classic neon one). `from`: the skin this one
-   * is taking over from and how far it has (0–1), for a view that turns in
-   * from another dress: the old one fades out over the first half and this
-   * one in over the second, instead of one giving way to the other in a
-   * single frame. Their letters are never on top of each other.
+   * is taking over from, and how far down the screen it has come (0–1): the
+   * tape's turn sweeps the HUD on the row it sweeps the world on, this one
+   * above it and the old one below. Neither is ever seen through the other.
    */
   hudLayer(s: GameState, ui: FrameUI, dt: number, cx: number, cy: number, heroY: number, skin?: HudSkin, from?: { skin: HudSkin; mix: number }, stands?: Stands): void
 }
@@ -1983,13 +1982,19 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     keysAt = null
     bookAt = null
     menuTabsAt = null
-    const to = wearable(skin)
-    const old = from ? wearable(from.skin) : to
-    const mix = old === to ? 1 : Math.max(0, Math.min(1, from!.mix))
-    // Between two dresses both are painted, the one being left over the one coming in, so the HUD is never
-    // gone. (The second painting takes no time: its labels' fades have already moved this frame.)
-    if (old !== to && mix > 0 && mix < 1) { hudPaint(s, ui, dt, cx, cy, heroY, to, mix, stands); hudPaint(s, ui, 0, cx, cy, heroY, old, 1 - mix, stands) }
-    else hudPaint(s, ui, dt, cx, cy, heroY, mix < 0.5 ? old : to, 1, stands)
+    const line = from ? Math.round(H * from.mix) : H
+    const part = (y: number, h: number, dt: number, skin: HudSkin) => {
+      if (h <= 0) return
+      screen.save()
+      screen.beginPath()
+      screen.rect(0, y, W, h)
+      screen.clip()
+      hudPaint(s, ui, dt, cx, cy, heroY, wearable(skin), stands)
+      screen.restore()
+    }
+    if (line >= H) hudPaint(s, ui, dt, cx, cy, heroY, wearable(skin), stands)
+    // (The second painting takes no time: its labels' fades have already moved this frame.)
+    else { part(0, line, dt, skin); part(line, H - line, line > 0 ? 0 : dt, from!.skin) }
 
     // Touch stick
     if (ui.stick) {
@@ -2010,7 +2015,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
    * The ending's picture, on a grid of its own (`screenGrid`): a phone's letters are larger than its people and its iron
    * are drawn for.
    */
-  function endingPicture(s: GameState, ui: FrameUI, alpha: number) {
+  function endingPicture(s: GameState, ui: FrameUI) {
     const paint = finalePainter()
     const step = s.finale?.steps[s.finale.at]
     if (!paint || !step) return
@@ -2022,13 +2027,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     g.imageSmoothingEnabled = false
     g.clearRect(0, 0, w, h)
     paint(g, { picture: step.picture, t: s.finale!.t, at: s.finale!.at, of: s.finale!.steps.length, s, w, h, time, reduced: ui.reducedMotion })
-    screen.globalAlpha = alpha
     screen.drawImage(plate, 0, 0, w, h, Math.floor((W - w * ps) / 2), Math.floor((H - h * ps) / 2), w * ps, h * ps)
-    screen.globalAlpha = 1
   }
 
-  /** One skin's HUD, painted on its own grid and laid on the screen at `alpha`. */
-  function hudPaint(s: GameState, ui: FrameUI, dt: number, cx: number, cy: number, heroY: number, skin: HudSkin, alpha: number, stands: Stands) {
+  /** One skin's HUD, painted on its own grid and laid on the screen. */
+  function hudPaint(s: GameState, ui: FrameUI, dt: number, cx: number, cy: number, heroY: number, skin: HudSkin, stands: Stands) {
     const ox = Math.floor((W - vw * scale) / 2)
     const oy = Math.floor((H - vh * scale) / 2)
     // The MAP page is painted at half-pixel detail wherever the grid has it to give (an even scale, as on any phone), whatever the skin: a tile of the land may then be one and a half logical px.
@@ -2043,11 +2046,28 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     const g = density > 1 ? fineHud(sp.vw * density, sp.vh * density, density) : hg
     g.clearRect(0, 0, sp.vw, sp.vh)
-    /** Lays what is painted on the screen. */
+    /** What is painted and not laid yet, no box over another (what is half clear would be laid there twice); null: anywhere. */
+    let inked: Box[] | null = []
+    const ink = (box: Box | null) => {
+      if (!box) inked = null
+      if (!inked || !box![2]) return
+      const x = Math.max(0, Math.floor(box![0]) - 3)
+      const y = Math.max(0, Math.floor(box![1]) - 3)
+      let b: Box = [x, y, Math.min(sp.vw, Math.ceil(box![0] + box![2]) + 3) - x, Math.min(sp.vh, Math.ceil(box![1] + box![3]) + 3) - y]
+      for (let i = 0; i < inked.length; i++) {
+        const o = inked[i]!
+        if (o[0] >= b[0] + b[2] || b[0] >= o[0] + o[2] || o[1] >= b[1] + b[3] || b[1] >= o[1] + o[3]) continue
+        b = around(b, o)
+        inked.splice(i, 1)
+        i = -1
+      }
+      inked.push(b)
+    }
+    /** Lays it on the screen. */
     const lay = () => {
-      if (alpha < 1) screen.globalAlpha = alpha
-      screen.drawImage(g.canvas, 0, 0, sp.vw * density, sp.vh * density, sp.ox, sp.oy, sp.vw * sp.scale, sp.vh * sp.scale)
-      if (alpha < 1) screen.globalAlpha = 1
+      for (const [x, y, w, h] of inked ?? [[0, 0, sp.vw, sp.vh]]) {
+        if (w > 0 && h > 0) screen.drawImage(g.canvas, x * density, y * density, w * density, h * density, sp.ox + x * sp.scale, sp.oy + y * sp.scale, w * sp.scale, h * sp.scale)
+      }
     }
     // The camera and the hero's row arrive in scene px; on a HUD grid of another scale they are these.
     const zoom = scale / sp.scale
@@ -2063,24 +2083,29 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const right = Math.ceil(insets.right * dpr / sp.scale)
       const bottom = Math.ceil(insets.bottom * dpr / sp.scale)
       // SLIP's slow world: a cool tint and a frame round it.
-      if (s.slow && !ui.paused) drawSlow(g, s.slow, sp.vw, sp.vh, skin)
+      if (s.slow && !ui.paused) { drawSlow(g, s.slow, sp.vw, sp.vh, skin); ink(null) }
       // A page of the menu is the whole screen's: no hearts, counters or item box under its veil (they are back with
       // the next paint of play, or of the start-over question), and nothing of what would stand frozen behind it, since
       // it has no window of its own (a label, a banner, a line).
       const pageUp = ui.paused && !ui.confirmReset
       let hudEnd = 0
+      let hudFoot = top - 2
       if (hud && !pageUp) {
         g.save()
         g.translate(left, top)
-        hudEnd = left + drawHud(g, s, sp.vw - left - right, time, ui.touch, skin, world, ui.reducedMotion)
+        const [x, y, w, h] = drawHud(g, s, sp.vw - left - right, time, ui.touch, skin, world, ui.reducedMotion)
         g.restore()
-        drawBossStrip(g, s, skin, { vw: sp.vw, vh: sp.vh, safe: { top, right, bottom, left }, hudEnd, heroRow, time, reduced: ui.reducedMotion, touch: ui.touch })
+        ink([left + x, top + y, w, h])
+        hudEnd = left + x + w
+        hudFoot = top + y + h
+        const foes = s.map.enemies.filter(e => onStrip(e, s) && !e.away && !unseen(e, s) && !foePic(e.kind)?.hero?.(e, s))
+        ink(drawBossStrip(g, s, skin, { vw: sp.vw, vh: sp.vh, safe: { top, right, bottom, left }, hudEnd, hudFoot, heroRow, time, reduced: ui.reducedMotion, touch: ui.touch, named: !!ui.banner, foes }))
       }
       // A combo's name where it lands (`moves.ts` credit).
       if (callout && !ui.paused && s.mode === 'play') {
-        if (alpha >= 0.5) callout.t += dt
+        callout.t += dt
         if (callout.t > CALLOUT_TIME) callout = null
-        else drawCallout(g, callout, sp.vw, sp.vh, skin, heroRow - 46)
+        else ink(drawCallout(g, callout, sp.vw, sp.vh, skin, heroRow - 46))
       }
       if (!pageUp) {
         const place = (x: number, y: number) => {
@@ -2089,20 +2114,23 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         }
         const { top: roof } = stands
         const rise = roof && ((x: number, y: number, h: number) => (oy - sp.oy + roof(x, y, h) * scale) / sp.scale)
-        drawExitLabels(g, s, labels, lx, ly, sp.vw, sp.vh, ui.paused ? 0 : dt, ui.keys.touch ? 'TAP' : '', ui.reducedMotion, !ui.paused, (hud ? 30 : 2) + top, skin, zoom, place, (stands.px * scale) / sp.scale, rise)
+        ink(drawExitLabels(g, s, labels, lx, ly, sp.vw, sp.vh, ui.paused ? 0 : dt, ui.keys.touch ? 'TAP' : '', ui.reducedMotion, !ui.paused, hudFoot + 4, skin, zoom, place, (stands.px * scale) / sp.scale, rise))
       }
       // The view strip has the banner's place while it is up.
-      if (ui.banner && !pageUp && s.mode !== 'dialog' && s.mode !== 'finale' && !(ui.strip && !ui.paused)) drawBanner(g, ui.banner.text, ui.banner.t, sp.vw, sp.vh, skin)
+      if (ui.banner && !pageUp && s.mode !== 'dialog' && s.mode !== 'finale' && !(ui.strip && !ui.paused)) ink(drawBanner(g, ui.banner.text, ui.banner.t, sp.vw, sp.vh, skin, ui.reducedMotion))
       // (Over the hearts and all that is painted yet, under the words: what there is goes on the screen first.)
-      if (s.finale && !pageUp) { lay(); g.clearRect(0, 0, sp.vw, sp.vh); endingPicture(s, ui, alpha) }
+      if (s.finale && !pageUp) { lay(); g.clearRect(0, 0, sp.vw, sp.vh); inked = []; endingPicture(s, ui) }
       if (s.dialog && !pageUp) {
         g.save()
         g.translate(0, top)
         // (Never over the head of one as big as a house who stands across the room: the talk is about that one. The box lies low then.)
         const looms = s.map.enemies.some(e => !e.dead && e.cell === s.zoneIndex && !unseen(e, s) && (foePic(e.kind)?.tall ?? 0) > 40 && e.y < s.hero.y - 1)
-        drawDialog(g, s, sp.vw, sp.vh - top - bottom, s.finale || looms ? 0 : heroRow - top, ui.keys, time, skin, hudEnd ? [hudEnd, sp.vw - right] : null)
+        const [x, y, w, h] = drawDialog(g, s, sp.vw, sp.vh - top - bottom, s.finale || looms ? 0 : heroRow - top, ui.keys, time, skin, hudEnd ? [hudEnd, sp.vw - right] : null)
         g.restore()
+        ink([x, y + top, w, h])
       }
+      // (A page, or the question, veils the whole screen.)
+      if (ui.paused) ink(null)
       if (pageUp) {
         const curPage: MenuPage = ui.page ?? 'items'
         const tabs = menuTabs(hudFont(skin), sp.vw, menuTabsY(sp.vh, top), ui.keys)
@@ -2123,7 +2151,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       else if (ui.paused && ui.page === 'keys' && ui.keysPage && !ui.confirmReset) drawKeysPage(g, sp.vw, sp.vh, { keys: ui.keys, view: ui.keysPage, css: sp.scale / dpr, safe: { top, left, right, bottom }, placed: p => { const at = (b: CssBox) => targetOnScreen(b, sp, dpr, { w: W / dpr, h: H / dpr }); keysAt = { wide: p.wide, pages: p.pages, rows: p.rows.map(r => ({ index: r.index, box: at(r.box) })), reset: p.reset && at(p.reset.box), more: p.pager && at(p.pager.hit) } } }, skin)
       // (The ITEMS page keeps above the deck as the MAP page does, and says where its cells came to lie.)
       else if (ui.paused) drawItemsPage(g, s, sp.vw, sp.vh, { keys: ui.keys, cursor: ui.itemCursor ?? 0, css: sp.scale / dpr, deck: ui.deckTop == null ? null : Math.floor((ui.deckTop * dpr - sp.oy) / sp.scale), safe: { top, left, right, bottom }, muted: ui.muted, view: ui.view, placed: p => { cellsAt = p.cells.map(b => targetOnScreen(b, sp, dpr, { w: W / dpr, h: H / dpr })) } }, skin)
-      else if (ui.strip && !s.dialog) drawViewStrip(g, ui.strip, sp.vw, sp.vh - bottom, !!ui.keys.touch, skin)
+      else if (ui.strip && !s.dialog) ink(drawViewStrip(g, ui.strip, sp.vw, sp.vh - bottom, !!ui.keys.touch, skin))
     }
     lay()
   }
@@ -2330,7 +2358,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     classicRooms(g, s, pic, '#05030c')
     const fade = flashFade(g, s, ui, dt, classicPlace(pic))
     present(fade, bg => classicBloom(bg, s, ui, pic))
-    const dress = skinFor(s, ui, s.view === 'iso' ? 1 : 0)
+    const dress = skinFor(s, ui)
     hudLayer(s, ui, dt, pic.cx, pic.cy, s.hero.y * T - pic.cy, dress.skin, dress.from)
   }
 

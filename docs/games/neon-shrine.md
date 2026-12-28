@@ -166,7 +166,7 @@ world's named colours as hex), `hud.ts`, `labTiles.ts` (the labs' look and
 the new tiles), `wild.ts` (props, Luna, the hook's chain, moods), `blow.ts`
 (the blade, its smear, rings and stars, the flash), `door.ts` (what closes over
 the picture at a door and a death), `ghost.ts` (the people of then), `hudPaper.ts`
-(which dress the HUD wears; the place for a boss's strip). The 5×7
+(the HUD cut from the world's own card, a boss's strip, the row over a head). The 5×7
 font and the shared palette are `themes/base/pixel/font.ts` and
 `palette.ts`. `views.ts` — the list of views. `keys.ts` — the button names
 in dialog lines. `audio.ts` —
@@ -450,18 +450,17 @@ it until the king is down, and are scratched out then).
       is entered again.
     - *Day and night.* It stands where it is at every hour: no rank, no twin
       (`settleFoes`).
-  - *The bosses' bar* (`BIG`: the knight, the king, the llama, Mistral,
-    DeepSeek, the twins, BERT, WHISPER, LORD OVERDUB). The tough foes' bar over each of their heads, as wide as twice the foe's radius in classic px (20 for a twin,
-    36 for the king): what is left is pink, gold while the boss is open
+  - *What a boss has left* (`BIG`: the knight, the king, the llama, Mistral,
+    DeepSeek, the twins, BERT, WHISPER, LORD OVERDUB) is told on his strip (`render/hudPaper.ts` `drawBossStrip`; "The frame is cut from the
+    same card", below): pink, gold while the boss is open
     (`bossOpen`, beside `toughOpen`: the state in which the blade takes hit
     points off it). The knight dazed or stunned (its unguarded back is open to
-    the blade too, but depends on where the hero stands, so the bar stays
-    pink); the king down; Mistral down; DeepSeek up or hauled (under the floor
-    the bar rides over the fin); a twin on its feet, so always, except while it
-    lies fallen; the llama never, its wool turns the blade; BERT with his mask
+    the blade too, but depends on where the hero stands, so the tape stays
+    pink); the king down; Mistral down; DeepSeek up or hauled; a twin on its feet, so always, except while it
+    lies fallen (their tape is no gold one: two tracks, cyan and pink as their beam, and he who lies has none on his); the llama never, its wool turns the blade; BERT with his mask
     split or spent after a lunge (his three other masks are foes of his kind with
-    `ai.mask`, and wear his bar, so that nothing tells them apart). A stunned or dazed
-    boss's stars turn between its head and the bar. A new boss adds its case to
+    `ai.mask`, and have no part in the strip). A stunned or dazed
+    boss's stars turn over its head. A new boss adds its case to
     `bossOpen` and a fight to `tests/zelda-gauntlet.test.mjs` (or names the test
     file that holds it), which plays
     each boss (a hero who stands is hurt, one who does what it asks wins) and
@@ -671,19 +670,36 @@ it until the king is down, and are scratched out then).
   (`/studio/neon-shrine.json`): the engines with their values' bounds, the
   built-in views, the cap on the round and the scenes.
 - **HUD skins** (`HudSkin` in `hud.ts`). The layout is one; a view may dress
-  it: `NEON_SKIN` (what the paper view wears), `WINDOW_SKIN` (gradient windows at the same
-  size), `HIRES_WINDOW_SKIN` (`hud16.ts`: what a side map wears, drawn at two px
+  it: `PAPER_A` and `PAPER_B` (`hudPaper.ts`, below: what the paper view wears), `NEON_SKIN` (what they
+  are made from: the menu's pages wear its colours), and in `hud16.ts` (fetched with the side view)
+  `HIRES_WINDOW_SKIN` (what a side map wears, drawn at two px
   to the logical px, with its own proportional font `base/pixel/font16.ts`,
   banded SNES windows with a bevel, redrawn hearts and icons, a name plate
-  on the dialog box). `kit.hudLayer(..., skin)`;
+  on the dialog box) and `WINDOW_SKIN` (its stand-in at one px, for a screen with no finer). `kit.hudLayer(..., skin)`.
   An odd screen scale gives the hi-res HUD an even scale of its own.
+- **The frame is cut from the same card** (`hudPaper.ts`; hard px, painted once for a size and kept). A talk is a sheet of cream
+  card torn at its foot, under a bit of tape; hearts and counters lie on dusk card, and a
+  heart is pressed out of it: what is lost is a hole, the last one has a crease and turns the whole
+  card's edge warm, which needs no motion. Every name is a length of a label maker's tape (`HudSkin.label`): who
+  speaks, a door, the answer pointed at. A place's name is a strip torn off at both ends. On Side B
+  each is the same shape in lines of light, and the tape's turn sweeps the HUD on the row it
+  sweeps the world on (`skinFor`, `Kit.hudLayer`'s `from`): never one through the other.
+  What is written on a card has the inks of `HudSkin.card`; the skin's own (`text`, `dim`, …) are for the dark.
+  `drawAside` is one row over a head (28 letters: Luna's tape is blue, a ghost has only letters
+  of light); nobody uses it yet.
+- **A boss's strip** (`drawBossStrip`): his name and place on the tape (the book's order: six on Side A, three in the wood) on a
+  cassette's spine, and what is left of him as tape between two reels: gold and cut in notches while the
+  blade can take more (`bossOpen`), pale where the last blow took it; the twins' is in stereo, a track for each. Beside a keyboard it lies at the foot of the screen, and while
+  the hero stands so low, as on touch, at the top: between the hearts and the corner, or on an upright phone under them. Away while somebody talks, until the name of the place has gone, and when he has fallen and the tape has run out. In a
+  side room a boss keeps the bar over his head (`onStrip`).
+- **Only what is inked is laid** (`Box`, `hudPaint`): each painter returns the rectangle it drew in, or null for the whole screen (a
+  page, SLIP's tint). A new one must return a box that holds all it draws, less 3 px a side; `tests/zelda-layout.test.mjs` checks the ones there are.
 - **How large the HUD is** (`hudGrid` in `hud.ts`, its own scale beside the world's,
   `screenScales`, the same on every map, a side room too). At least 13 × 11 tiles of logical px on the screen; an upright phone
   goes on up to 2 CSS px a logical px while 176 are left across, so its capitals stand
   14 CSS px high, as on a phone on its side, whatever ratio the canvas draws at. The
   narrowest page is then 180 logical px (360 wide).
-- **Hearts**: a lost heart is an edge, the last one or half has a light edge that goes slowly on
-  and off (steady with reduced motion). A talk at the top stands beside the HUD on a
+- **Where a talk lies**: a talk at the top stands beside the HUD on a
   wide screen and under it on a narrow one; where the hero leaves no room there, the HUD
   steps away while the box has its place.
 - **For who listens**: the canvas is an `img` with a name, and a polite live region says
@@ -1205,6 +1221,10 @@ once a frame (a few tile and flag look-ups: about 1 µs).
 | key | Unlock | a locked door, with the key that opens it |
 | lever | Pull | a lever not yet thrown; a mirror, a valve; a moon block Luna can push; the viewfinder |
 | coins | Buy | a shop's ware |
+
+Before there is a blade the press does nothing where the table says SWORD, and the pad is an empty ring with a cut-here line
+for an edge (`aPadOf`); while the hero holds the new blade up, it comes down on the pad once, in 0.4 s (not with
+reduced motion). All four pads have the paper's pale edge outside their ring, Side B's cyan one there (`--cut`).
 
 Every answer but the sword has a **cyan ring** (the second cue, for a thumb over
 the picture). The button follows an answer once it has held 150 ms
