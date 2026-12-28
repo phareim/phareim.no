@@ -25,6 +25,8 @@ export { solidTile, circleBlocked, moveCircle, lineClear, type MoveMode } from '
 // The view as a rule: which view blocks are solid, and the one call that turns it.
 export { setViewRule, risesUnderHero, blockedViewTile, hasViewBlocks } from './map'
 export { DAY, DAY_LENGTH, HOURS, foeLevel, setDaytime, wayOut } from './day'
+// New Year in the NIGHT MARKET: its times, for the painter.
+export { FIVE, ONE, FOUNTAIN, SITS, over, stepNewYear, type Rocket, type RocketShape } from './newyear'
 export { terrainAbove, terrainRise, terrainLevel, heightAt, isRamp, RAMPS } from './terrain'
 // The physical puzzles (`puzzles/`): their state and rules for the renderer and tests, and the generator's kits.
 export { puzzleInfo, phys, weightOn, startRoll, SLIDE_SPEED, ROLL_SPEED } from './puzzles/index'

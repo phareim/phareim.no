@@ -277,6 +277,7 @@ export function condMet(s: GameState, world: World, c: Cond | undefined, cell: n
   if ('item' in c && !has(s, `item:${c.item}`)) return false
   if ('session' in c && s.session !== c.session) return false
   if ('view' in c && s.view !== c.view) return false
+  if ('eve' in c && !s.eve) return false
   if ('flags' in c && !(c.flags.every(f => has(s, f)) && !(c.not ?? []).some(f => has(s, f)))) return false
   if (!('clear' in c)) return true
   // clear: the room's enemies are all dead (and it had some)

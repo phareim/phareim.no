@@ -272,6 +272,7 @@ function substep(world: World, s: GameState, dt: number, inp: Input, ev: GameEve
 
 function play(c: Ctx, dt: number, inp: Input) {
   const s = c.s
+  const hour = s.daytime
   layFloor(c)
   if (!s.demo) {
     // The quest clock starts with the blade: strolling round the town is free.
@@ -303,6 +304,7 @@ function play(c: Ctx, dt: number, inp: Input) {
   if (!s.hush) stepEnemies(c, wdt)
   stepObjects(c, wdt)
   if (s.mode !== 'play' || s.demo) return
+  stepNewYear(c, dt, inp, hour)
   stepHook(c, dt)
   stepLuna(c, dt)
   if (s.mode !== 'play') return

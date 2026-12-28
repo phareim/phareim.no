@@ -452,6 +452,7 @@ export type Cond =
   | { flags: string[]; not?: string[] } // all of `flags`, none of `not`
   | { session: boolean } // logged in on auth.phareim.no (true) or not (false); never saved
   | { view: ViewSide } // the view rule in force now (`GameState.view`); never saved
+  | { eve: true } // the last or the first day of the year where the visitor is (`GameState.eve`); never saved
 
 export interface TalkBranch {
   /** First branch whose condition holds is spoken. No condition = default. */
@@ -585,7 +586,8 @@ export type EntDef =
   | ExitDef
 
 export type NpcLook = 'psiblock' | 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 'petter' | 'luna' | 'mossa' | 'dusty' | 'toby' | 'max' | 'owl' | 'troll' | 'hippie' | 'smoker' | 'guitar' | 'bo' | 'sleeper' | 'twirler' | 'bonfire' | 'guard' | 'barmaid' | 'tree'
-  | 'boatlet' | 'rack' // a paper boat on the sea, and a washing line of rockets: drawn, and nobody has put them out yet
+  | 'boatlet' // a paper boat on the sea: drawn, and nobody has put it out yet
+  | 'rack' // a washing line of rockets, in the NIGHT MARKET
   // The Paperwood: the three heads, the bridge, the folk of folded paper, Folio and his cat
   | 'headErase' | 'headRecord' | 'headPlay' | 'bridge' | 'papersoldier' | 'paperboat' | 'folio' | 'stamp'
   // Forty years ago: Alma, Mossa at nineteen, Bo at thirty, Lord Overdub; and Bert, sitting, after
@@ -1386,6 +1388,13 @@ export interface GameState {
    */
   daytime: number | null
   /**
+   * The rockets over the NIGHT MARKET (`engine/newyear.ts`): seconds into them, all five or the one of every midnight
+   * after, and how long nobody has touched anything. Never saved: a tab closed under them has them again.
+   */
+  newYear?: { t: number; full: boolean; still: number } | null
+  /** It is the 31st of December or the 1st of January by the visitor's own clock (the shell says). Never saved. */
+  eve?: boolean
+  /**
    * What the screen shows (the shell says, each frame): the classic view's
    * size in tiles, and whether the picture is turned (the 16-bit view, which
    * shows a diamond of the ground). The woods' foes walk in from past it.
@@ -1475,6 +1484,8 @@ export type GameEvent =
   /** The ending: a picture of it comes up; `picture` null when it is over. */
   | { type: 'sound'; name: PaperSound }
   | { type: 'finale'; picture: string | null }
+  /** The rockets over the NIGHT MARKET (`engine/newyear.ts`): it begins, one leaves the line, opens (or says *fut*), it is over. */
+  | { type: 'newYear'; what: 'start' | 'up' | 'open' | 'fut' | 'over'; full: boolean }
   | { type: 'unlock'; x: number; y: number }
   /** A gate opened; with `shut`, a trap gate came down. */
   | { type: 'gate'; x: number; y: number; shut?: boolean }
