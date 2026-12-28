@@ -67,11 +67,12 @@ let plate: Canvas | null = null
 onForget(() => { plate = null })
 /**
  * One painter of a table of pictures. Where the grid's pixels are small (a phone's whole screen in single points), a picture
- * is painted at half size or less and laid on larger; those in `near` sooner than the others on a phone held upright.
+ * is painted at half size or less and laid on larger; those in `near` sooner than the others on a phone held upright, where
+ * `narrow` is the least a picture is painted across (the narrowest phones are 320 wide).
  */
-export const painterOf = (pictures: Record<string, (g: G, f: FinaleFrame) => void>, near?: ReadonlySet<string>): FinalePainter => (g, f) => {
+export const painterOf = (pictures: Record<string, (g: G, f: FinaleFrame) => void>, near?: ReadonlySet<string>, narrow = 180): FinalePainter => (g, f) => {
   const paint = pictures[f.picture]
-  const k = near?.has(f.picture) && upright(f) ? max(1, round(f.w / 130)) : max(1, floor(min(f.w / 180, f.h / 190)))
+  const k = near?.has(f.picture) && upright(f) ? max(1, round(f.w / 130)) : max(1, floor(min(f.w / (upright(f) ? narrow : 180), f.h / 190)))
   if (!paint || k === 1) return paint?.(g, f)
   const [w, h] = [Math.ceil(f.w / k), Math.ceil(f.h / k)]
   if (!plate || plate.width !== w || plate.height !== h) plate = makeCanvas(w, h)

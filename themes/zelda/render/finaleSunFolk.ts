@@ -62,24 +62,37 @@ function wears() {
   return worn
 }
 
+/** What is below his belt, light enough to be told from the dark behind it. */
+const below = (c: Clothes) => mix(c.legs, '#8a7ae0', 0.3)
+/** Hair that is tied: a tail from high on the back of his head, or two bunches, one by each ear. `y`: the middle of the head; `d`: the breeze. */
+function tied(p: Pen, l: ReturnType<typeof light>, c: Clothes, hair: Fill, y: number, d: number) {
+  if (c.back === 'tail') {
+    p.poly([-2, y - 4, 2, y - 4, 3.4, y + 3, 2.6 - d, y + 9, 0.4 - d * 1.6, y + 14, -2.4 - d, y + 9, -3.4, y + 3], hair, l.edge)
+    p.disc(0, y - 4.6, 2.4, 1.8, hair, l.edge)
+  }
+  if (c.back === 'pigtails') for (const s of [-1, 1]) p.poly([s * 6, y - 1.6, s * 9.4, y - 1, s * 11.4 - d, y + 4, s * 10 - d * 1.6, y + 9.4, s * 7.4 - d, y + 6, s * 6, y + 2], hair, l.edge)
+}
+
 const HERO = [34, 66, 17, 62] as const
 /** From behind, on his feet: what he came for held up in both hands, or his arms down again. `fly`: his headband in the breeze (0 to 2). */
 export function heroStands(hour: Hour, pose: 'up' | 'down', fly: number, k: number): Cut {
   const { c, key } = wears()
   return cut(`sun.hero.${hour}.${pose}.${fly}.${key}`, k, HERO, p => {
     const l = light(hour)
-    const jeans = '#40389a'
+    const pants = l.cloth(below(c), -16, -2)
+    const bare = l.tone(c.skin, 0.04)
     for (const s of [-1, 1]) {
-      p.limb(s * 2.6, -15, s * 3.6, -8, 3, 2.6, l.cloth(jeans, -16, -2), l.edge)
-      p.limb(s * 3.6, -8, s * 4, -3, 2.6, 2.2, l.cloth(jeans, -16, -2), l.edge)
-      p.poly([s * 1.6, -3.4, s * 6.4, -3.4, s * 7, 0, s * 1.4, 0], l.tone('#f4f0ff'), l.edge)
+      p.limb(s * 2.6, -15, s * 3.6, -8, 3, 2.6, c.hem === 'skirt' ? bare : pants, l.edge)
+      p.limb(s * 3.6, -8, s * 4, -3, c.hem === 'trousers' ? 2.6 : 2.1, c.hem === 'trousers' ? 2.2 : 1.9, c.hem === 'trousers' ? pants : bare, l.edge)
+      p.poly([s * 1.6, -3.4, s * 6.4, -3.4, s * 7, 0, s * 1.4, 0], l.tone(c.shoes), l.edge)
       p.dot(s > 0 ? 2 : -6, -1.4, l.tone('#ff2fa0'), 4, 1)
     }
+    if (c.hem === 'skirt') p.poly([-6.4, -16, 6.4, -16, 9.6, -7.6, 4.4, -6.4, 0, -7.4, -4.4, -6.4, -9.6, -7.6], (x, y) => l.tone(below(c), (x + 400) % Math.round(5 * k) < 1 ? 0.24 : dither(x + 400, y + 400, 0.3) ? 0.1 : 0), l.edge)
     const arm = (s: number) => {
       const [ex, ey, hx, hy] = pose === 'up' ? [9.6, -36.5, 5.6, -45.5] : [8.8, -22.5, 9.2, -16]
       p.limb(s * 6.4, -29, s * ex, ey, 2.7, 2.3, l.cloth(c.coat, -30, -14), l.edge)
       p.limb(s * ex, ey, s * hx, hy, 2.2, 1.8, l.cloth(c.coat, -46, -14), l.edge)
-      p.disc(s * hx, hy + (pose === 'up' ? -1.6 : 1.8), 1.9, 1.9, l.tone('#f0b890', -0.1), l.edge)
+      p.disc(s * hx, hy + (pose === 'up' ? -1.6 : 1.8), 1.9, 1.9, l.tone(c.skin, -0.1), l.edge)
     }
     if (pose === 'down') { arm(-1); arm(1) }
     p.poly([-7.4, -29, -3, -32, 3, -32, 7.4, -29, 6.6, -14, -6.6, -14], l.cloth(c.coat, -30, -12), l.edge)
@@ -92,24 +105,28 @@ export function heroStands(hour: Hour, pose: 'up' | 'down', fly: number, k: numb
     p.disc(12, -40.2, 1.6, 1.6, l.tone('#ffd23f', -0.1), { lit: l.rim })
     if (pose === 'up') { arm(-1); arm(1) }
     // The head: more hair than order.
-    p.poly([-2.4, -34, 2.4, -34, 2.8, -30, -2.8, -30], l.tone('#a8686a'))
-    p.disc(-6.6, -36.6, 1.5, 2.2, l.tone('#e8a888'), l.edge)
-    p.disc(6.6, -36.6, 1.5, 2.2, l.tone('#e8a888'), l.edge)
+    p.poly([-2.4, -34, 2.4, -34, 2.8, -30, -2.8, -30], l.tone(mix(c.skin, NIGHT, 0.36)))
+    p.disc(-6.6, -36.6, 1.5, 2.2, l.tone(c.skin, 0.04), l.edge)
+    p.disc(6.6, -36.6, 1.5, 2.2, l.tone(c.skin, 0.04), l.edge)
     const hair: Fill = (x, y) => l.tone(c.hair, (x * 3 - y * 2 + 900) % 9 < 2 ? -0.22 : dither(x + 400, y + 400, 0.35) ? 0.14 : 0)
-    if (c.long === c.hair) p.poly([-6, -36, -7.4, -22, -3, -24, 0, -20, 4, -24, 7.4, -22, 6, -36], hair, l.edge)
+    if (c.back === 'long') p.poly([-6, -36, -7.4, -22, -3, -24, 0, -20, 4, -24, 7.4, -22, 6, -36], hair, l.edge)
     p.poly([-6.8, -34, -7.4, -39, -5.4, -43.4, -2, -45, 0.6, -46.6, 3, -44.8, 6, -42.6, 7.4, -38.6, 6.6, -33.6, 4.6, -30.8, 3, -32.4, 0.6, -30, -1.4, -32, -4, -30.4, -5, -32.6], hair, l.edge)
     if (c.band !== c.hair) {
       const red = l.tone(c.band, -0.06)
       p.poly([-7.4, -39.4, 0, -37.6, 7.4, -39.4, 7.2, -36.4, 0, -34.6, -7.2, -36.4], red, { lit: l.tone(c.band, -0.34), ink: null })
       const [a, b] = ([[3, 0], [6, -3], [4.6, -1.4]] as const)[fly]!
-      p.poly([-1, -37, -5 - a, -33 + b, -8 - a * 1.7, -28.6 + b * 1.7, -5.4 - a * 1.5, -28 + b * 1.4, -1, -33.4], red, { lit: l.tone(c.band, -0.34) })
-      p.poly([-0.4, -36, -3 - a * 0.7, -30 + b * 0.6, -4 - a, -25 + b, -1.8 - a * 0.7, -25.4 + b, 1, -33], red, { lit: l.tone(c.band, -0.34) })
-      p.disc(0, -36, 2, 1.8, red, { lit: l.tone(c.band, -0.4) })
+      // (Hair that is tied up covers the knot.)
+      if (c.back !== 'tail') {
+        p.poly([-1, -37, -5 - a, -33 + b, -8 - a * 1.7, -28.6 + b * 1.7, -5.4 - a * 1.5, -28 + b * 1.4, -1, -33.4], red, { lit: l.tone(c.band, -0.34) })
+        p.poly([-0.4, -36, -3 - a * 0.7, -30 + b * 0.6, -4 - a, -25 + b, -1.8 - a * 0.7, -25.4 + b, 1, -33], red, { lit: l.tone(c.band, -0.34) })
+        p.disc(0, -36, 2, 1.8, red, { lit: l.tone(c.band, -0.4) })
+      }
     } else if (c.bow !== c.hair) {
       const bow = l.tone(c.bow, -0.06)
       for (const s of [-1, 1]) p.poly([0, -44, s * 6.4, -48.6, s * 7, -41.4], bow, { lit: l.tone(c.bow, -0.34) })
       p.disc(0, -44, 1.7, 1.7, bow, { lit: l.rim })
     }
+    tied(p, l, c, hair, -38, fly - 1)
   })
 }
 
@@ -157,27 +174,30 @@ export function heroSits(hour: Hour, k: number): Cut {
     for (const s of [-1, 1]) {
       p.limb(s * 6, -15, s * 10.4, -8, 2.6, 2.2, l.cloth(c.coat, -16, 0), l.edge)
       p.limb(s * 10.4, -8, s * 12, -2, 2.1, 1.8, l.cloth(c.coat, -16, 0), l.edge)
-      p.disc(s * 12.4, -0.8, 2, 1.4, l.tone('#f0b890', -0.1), l.edge)
+      p.disc(s * 12.4, -0.8, 2, 1.4, l.tone(c.skin, -0.1), l.edge)
     }
-    p.poly([-9, 0, -7.4, -4, 7.4, -4, 9, 0], l.tone('#40389a'), l.edge)
+    p.poly(c.hem === 'skirt' ? [-11, 0, -8.4, -5, 8.4, -5, 11, 0] : [-9, 0, -7.4, -4, 7.4, -4, 9, 0], l.tone(below(c)), l.edge)
     p.poly([-7.4, -14.6, -3, -17.6, 3, -17.6, 7.4, -14.6, 6.8, -1.6, -6.8, -1.6], l.cloth(c.coat, -16, 0), l.edge)
     p.dot(-6, -2.4, l.tone('#ffd23f'), 12, 1)
     // The head well back.
     const hair: Fill = (x, y) => l.tone(c.hair, (x * 3 - y * 2 + 900) % 9 < 2 ? -0.22 : dither(x + 400, y + 400, 0.35) ? 0.14 : 0)
-    p.poly([-2.4, -19, 2.4, -19, 2.8, -15.6, -2.8, -15.6], l.tone('#a8686a'))
-    if (c.long === c.hair) p.poly([-5.6, -21, -7, -8, -2, -10, 2, -8, 7, -10, 5.6, -21], hair, l.edge)
+    p.poly([-2.4, -19, 2.4, -19, 2.8, -15.6, -2.8, -15.6], l.tone(mix(c.skin, NIGHT, 0.36)))
+    if (c.back === 'long') p.poly([-5.6, -21, -7, -8, -2, -10, 2, -8, 7, -10, 5.6, -21], hair, l.edge)
     p.poly([-6.8, -20, -7.2, -25, -4.6, -29, 0, -30.4, 4.6, -29, 7.2, -25, 6.6, -19.6, 4.4, -15.6, 2.8, -17, 0.4, -14.4, -1.6, -16.6, -4.2, -15, -5, -18], hair, l.edge)
     if (c.band !== c.hair) {
       const red = l.tone(c.band, -0.06)
       p.poly([-7.2, -23, 0, -20.4, 7.2, -23, 7, -20, 0, -17.4, -7, -20], red, { lit: l.tone(c.band, -0.34), ink: null })
-      p.poly([-1, -19, -4.4, -13, -5.6, -8, -3, -8.6, 0.6, -16], red, { lit: l.tone(c.band, -0.34) })
-      p.poly([0, -19, 2.4, -13, 2.2, -8.6, 4.4, -9.4, 2.4, -17], red, { lit: l.tone(c.band, -0.34) })
-      p.disc(0, -19, 2, 1.8, red, { lit: l.tone(c.band, -0.4) })
+      if (c.back !== 'tail') {
+        p.poly([-1, -19, -4.4, -13, -5.6, -8, -3, -8.6, 0.6, -16], red, { lit: l.tone(c.band, -0.34) })
+        p.poly([0, -19, 2.4, -13, 2.2, -8.6, 4.4, -9.4, 2.4, -17], red, { lit: l.tone(c.band, -0.34) })
+        p.disc(0, -19, 2, 1.8, red, { lit: l.tone(c.band, -0.4) })
+      }
     } else if (c.bow !== c.hair) {
       const bow = l.tone(c.bow, -0.06)
       for (const s of [-1, 1]) p.poly([0, -27, s * 6.4, -31, s * 7, -24], bow, { lit: l.tone(c.bow, -0.34) })
       p.disc(0, -27, 1.7, 1.7, bow, { lit: l.rim })
     }
+    tied(p, l, c, hair, -21, 0)
   })
 }
 /** Luna beside him. `point`: at the first of them; then there are more than one can point at. */

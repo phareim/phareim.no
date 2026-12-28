@@ -13,11 +13,22 @@ export const BACK = { w: 104, h: 128 }
 const COOL = '#2ff3ff'
 let own: { of: Canvas; back: Canvas } | null = null
 
-export interface Clothes { hair: string; coat: string; band: string; bow: string; long: string }
+/** What he goes about in. `band`, `bow` and `long` are the hair's own colour when he has none; `back`: how it hangs behind; `hem`: what is worn below the belt (a dress is a skirt in the coat's colour). */
+export interface Clothes {
+  hair: string; coat: string; band: string; bow: string; long: string
+  back: 'short' | 'long' | 'tail' | 'pigtails'
+  skin: string; legs: string; shoes: string; hem: 'trousers' | 'shorts' | 'skirt'
+}
 export function clothes(of: Canvas): Clothes {
   const g = of.getContext('2d')!
   const at = (x: number, y: number) => { const [r, v, b] = g.getImageData(x, y, 1, 1).data; return '#' + [r!, v!, b!].map(n => n.toString(16).padStart(2, '0')).join('') }
-  return { hair: at(8, 3), coat: at(7, 9), band: at(7, 5), bow: at(5, 1), long: at(7, 10) }
+  // (Read where the frames in `heroFrames.ts` differ: `ink` is the line round him.)
+  const [ink, hair, skin, legs, bow, long] = [at(3, 12), at(8, 3), at(3, 11), at(5, 12), at(5, 1), at(7, 10)]
+  return {
+    hair, coat: at(4, 10), band: at(5, 4), bow: bow === ink ? hair : bow, long,
+    back: long === hair ? 'long' : long === ink ? 'tail' : at(0, 6) === ink ? 'pigtails' : 'short',
+    skin, legs, shoes: at(4, 14), hem: at(3, 13) !== ink ? 'skirt' : at(4, 13) === skin ? 'shorts' : 'trousers',
+  }
 }
 
 /** Made anew only when he has changed clothes. */

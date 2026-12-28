@@ -203,7 +203,7 @@ function last(g: G, f: FinaleFrame) {
   const reach = cx - r - (tall ? 3 : 14)
   g.drawImage(headland(f, reach, n), 0, H - 46)
   // Somebody is up, over there.
-  if (t > DROP + NEXT * 3 + 0.35) { const x = round(reach * ROOF); const y = H - cape(x, reach); shine(g, x, y - 2, 7, '#ff8a3d', 0.7); box(g, '#ffe9a0', x - 1, y - 3, 2, 2); for (let i = 0; i < 3; i++) box(g, '#ffc04a', x - 1 + (i % 2), H + 3 + i * 3, 2) }
+  if (t > DROP + NEXT * 3 + 0.35) { const x = round(reach * ROOF); const y = H - cape(x, reach); shine(g, x, y - 2, 6, '#ff8a3d', 0.4); box(g, '#ffc04a', x - 2, y - 4, 4, 4); box(g, '#ffe9a0', x - 1, y - 3, 2, 2); for (let i = 0; i < 3; i++) box(g, '#ffc04a', x - 1 + (i % 2), H + 3 + i * 3, 2) }
   // The sea's edge.
   for (let i = 0; i < 3; i++) {
     const b = f.reduced ? 1 : on(f.t, 0.25)
@@ -339,7 +339,8 @@ function luna(g: G, f: FinaleFrame) {
   // One; she has to be sure of it; then the ones next to it, and there is no end to them.
   const all = stars(w, H + OVER, sx, sy + OVER)
   const t = f.reduced ? 99 : f.t
-  const count = f.reduced ? 1e4 : t < 1.2 ? 0 : 1 + max(0, t - 2.4) * 5 + max(0, t - 2.4) ** 2 * 3.4 + more * 25 + more ** 2 * 30
+  // (Where nothing may move it is one, and then it is all of them.)
+  const count = f.reduced ? (line ? 1e4 : 1) : t < 1.2 ? 0 : 1 + max(0, t - 2.4) * 5 + max(0, t - 2.4) ** 2 * 3.4 + more * 25 + more ** 2 * 30
   const many = min(all.length, floor(count))
   // (The band comes after the near ones, and out from her star as they do.)
   const reach = (all[min(all.length - 1, many)]?.d ?? 0) - 40 + max(0, count - all.length) * 1.4
@@ -367,13 +368,11 @@ function luna(g: G, f: FinaleFrame) {
   }
   g.drawImage(strand(f, base, 3), 0, base - 6)
   const seat = base + round(tall ? 12 : 5)
-  // Nobody has taken the blade off him since the hut. It stands in the sand.
-  if (!f.s.flags['luna.home']) {
-    const hx = lx - round(27 * k)
-    lay(g, heroSits('stars', k), hx, seat)
-  }
+  // (She may have gone home before he came here, as in the first picture. Then she has this one to herself.)
+  const his = !f.s.flags['luna.home']
+  if (his) lay(g, heroSits('stars', k), lx - round(27 * k), seat)
   const says = f.s.dialog && f.s.dialog.chars < (f.s.dialog.lines[f.s.dialog.line] ?? '').length
-  lay(g, lunaSits('stars', line === 1 && (says || more < 1.6) ? 'him' : 'up', many > 0 && many < 24 && !f.reduced, k), lx, seat)
+  lay(g, lunaSits('stars', his && line === 1 && (says || more < 1.6) ? 'him' : 'up', many > 0 && many < 24, k), lx, seat)
   g.restore()
 }
 
@@ -422,4 +421,4 @@ const turning = (paint: Paint): Paint => (g, f) => {
   old.drawImage(g.canvas, 0, 0)
 }
 
-export const paintFinale = painterOf(Object.fromEntries(Object.entries(PAINT).map(([name, paint]) => [name, turning(paint)])))
+export const paintFinale = painterOf(Object.fromEntries(Object.entries(PAINT).map(([name, paint]) => [name, turning(paint)])), undefined, 150)

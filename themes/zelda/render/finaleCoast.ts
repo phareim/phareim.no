@@ -173,7 +173,7 @@ const lampAt = (f: FinaleFrame, i: number) => {
   return { x: round(f.w * (0.09 + u * 0.82)), y: round(base - (upright(f) ? 104 : 90) * (upright(f) ? k * 0.92 : 1) + (i % 2) * 6) }
 }
 const WORD = 'NIGHT MARKET'
-const signAt = (f: FinaleFrame) => { const w = textWidth(WORD) + 12; return { x: round(f.w / 2 - w / 2), y: ground(f) - (upright(f) ? round(124 * size(f)) : 120), w, h: 15 } }
+const signAt = (f: FinaleFrame) => { const w = textWidth(WORD) + 12; return { x: round(f.w / 2 - w / 2), y: max(3, ground(f) - (upright(f) ? round(124 * size(f)) : 120)), w, h: 15 } }
 const LAMP = ['#ff5a7a', '#ffd23f', '#38d8b0', '#ff8a3d', '#c87aff', '#5ad8ff', '#ffe08a']
 /** The square of it, twice: as it stands in the dusk, and as it is with the lamps on. */
 function stalls(f: FinaleFrame, lit: boolean): Canvas {
