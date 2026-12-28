@@ -284,7 +284,7 @@
  * Re-read on `storage` and when the tab comes back.
  */
 import EscHold from '../base/EscHold.vue'
-import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, enterMap, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapDef, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, tellLoose, toSave, type AWould } from './engine/index'
+import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, enterMap, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapDef, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, tellLoose, toSave, type AWould, FALL } from './engine/index'
 import { openDialog } from './engine/hero'
 import { loadSideStage, sideMissing, sideStage } from './render/sideStage'
 import { aPadOf, createAPad } from './aPad'
@@ -2352,12 +2352,18 @@ function handleEvents(events: GameEvent[]) {
       case 'shoot': a?.sfx(e.kind === 'laser' ? 'laser' : 'pellet'); break
       case 'buy': if (!e.ok) a?.sfx('error'); break
       // (No fanfare over those who fall quietly: the one that listened, the one whose ending is still to come, and the king,
-      // whose own song stops with him, `songNow`.)
+      // whose own song stops with him, `songNow`. Nor over anybody who is not down yet: who has a fall has the sound of it.)
       case 'bossDown':
-        a?.sfx('bossDie')
-        if (e.kind !== 'whisper' && e.kind !== 'overdub' && e.kind !== 'king') a?.jingle('fanfare')
+        if (FALL[e.kind]) a?.sfx(`${e.kind}Falls` as SfxName)
+        else {
+          a?.sfx('bossDie')
+          if (e.kind !== 'whisper' && e.kind !== 'overdub') a?.jingle('fanfare')
+        }
+        // (On Side B his crown goes out with him.)
+        if (e.kind === 'king' && state.view !== 'iso') a?.sfx('crownFalls')
         save = true
         break
+      case 'bossLies': if (e.kind !== 'king') a?.jingle('fanfare'); break
       case 'unlock': case 'gate': save = true; break
       case 'enter':
         save = true

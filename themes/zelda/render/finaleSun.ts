@@ -150,7 +150,7 @@ function grass(g: G, x: number, y: number, tall: number, n: number, lean: number
 
 function last(g: G, f: FinaleFrame) {
   const { w, h } = f
-  const t = f.reduced ? (f.t < 1.6 ? 0.9 : 99) : f.t
+  const t = f.reduced ? (f.t < 3.6 ? 0.9 : 99) : f.t
   const tall = upright(f)
   const k = size(f)
   const H = round(h * (tall ? 0.52 : 0.55))

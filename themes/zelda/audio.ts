@@ -38,6 +38,8 @@ export type SfxName =
   | 'crystal' | 'push' | 'bombPlace' | 'boom' | 'disc' | 'discHit' | 'fall' | 'pellet' | 'laser'
   | 'reflect' | 'warp' | 'stairs' | 'text' | 'menu' | 'select' | 'error' | 'bossRoar' | 'bossHit'
   | 'bossDie' | 'lowHp' | 'gate'
+  // How each of the older bosses goes, as long as its picture (`FALL`, engine/combat.ts), and what he leaves
+  | 'kingFalls' | 'crownFalls' | 'knightFalls' | 'llamaFalls' | 'mistralFalls' | 'deepseekFalls' | 'geminiFalls'
   // The Wildwood and Project Horizon
   | 'hook' | 'hookHit' | 'pull' | 'psi' | 'glyph' | 'lever' | 'land' | 'gust' | 'bark'
   // The blade's acrobatics and the art (engine/moves.ts): a flip, the comet, the hop, a slip into slow time
@@ -3211,6 +3213,16 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     src.stop(at + o.dur + 0.05)
   }
 
+  /** The music steps back for `len` seconds: for a jingle, and while an old boss goes. */
+  function duck(len: number): void {
+    const t = ac!.currentTime
+    musicBus.gain.cancelScheduledValues(t)
+    musicBus.gain.setValueAtTime(musicBus.gain.value, t)
+    musicBus.gain.linearRampToValueAtTime(MUSIC_LEVEL * 0.15, t + 0.06)
+    duckUntil = Math.max(duckUntil, t + len)
+    ensureTimer()
+  }
+
   /** G10 Paperwood rolling thunder graded by normalized distance `dist` (0 = overhead crack, 1 = distant horizon rumble). */
   function playThunder(dist: number): void {
     if (!ac || paused) return
@@ -3624,6 +3636,70 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       }
       tone({ f: 900, to: 50, dur: 1.9, type: 'sawtooth', vol: 0.2, lp: 2000 })
     },
+    // The older bosses go (`render/foes/falls.ts`, `king.ts`): nothing but what is to be seen, at the moment it is.
+    // An old set: the static tears; it is quiet, and a station somewhere plays its four notes; it shuts, and the tube sings a little.
+    kingFalls() {
+      for (let i = 0; i < 4; i++) nz({ dur: 0.055, vol: 0.5 - i * 0.1, f: [2600, 1200, 3800, 1700][i]!, q: 0.8, at: 0.06 + i * 0.06 })
+      nz({ dur: 0.24, vol: 0.16, type: 'highpass', f: 2400, at: 0.08 })
+      tone({ f: 100, dur: 0.75, type: 'sine', vol: 0.07, at: 0.3, attack: 0.1 })
+      for (const [i, f] of [523, 659, 784, 659].entries()) tone({ f, dur: 0.34, type: 'triangle', vol: 0.13, at: 0.42 + i * 0.14, attack: 0.012, lp: 1500, verb: true })
+      nz({ dur: 0.03, vol: 0.4, f: 1500, q: 2, at: 1 })
+      tone({ f: 1500, to: 48, dur: 0.22, type: 'sine', vol: 0.34, at: 1 })
+      tone({ f: 6900, to: 5200, dur: 0.42, type: 'sine', vol: 0.035, at: 1.18, attack: 0.03 })
+    },
+    // Glass and gold on a stone floor: down, a hop, and round once.
+    crownFalls() {
+      for (const [at, vol] of [[1.26, 0.2], [1.4, 0.11]] as const) {
+        nz({ dur: 0.03, vol: vol * 1.3, type: 'highpass', f: 4200, at })
+        tone({ f: 1180, dur: 0.24, type: 'triangle', vol, at, verb: true })
+        tone({ f: 2790, dur: 0.16, type: 'sine', vol: vol * 0.6, at })
+      }
+      for (let i = 0; i < 4; i++) tone({ f: 1320 - i * 90, dur: 0.05, type: 'triangle', vol: 0.06 - i * 0.012, at: 1.45 + i * 0.045 })
+    },
+    // Plate by plate, each with its own ring, and the helmet last: there is nothing in it.
+    knightFalls() {
+      duck(1.15)
+      for (const [at, f, dur, vol] of [[0.29, 392, 0.26, 0.2], [0.37, 622, 0.3, 0.17], [0.48, 1660, 0.42, 0.13], [0.62, 784, 0.18, 0.14], [0.75, 330, 0.16, 0.16], [0.95, 523, 0.5, 0.22], [1.05, 540, 0.3, 0.09]] as const) {
+        nz({ dur: 0.035, vol: vol * 1.2, type: 'highpass', f: 3200, at })
+        tone({ f, dur, type: 'triangle', vol, at, verb: true })
+        tone({ f: f * 2.41, dur: dur * 0.6, vol: vol * 0.35, at, lp: 5200 })
+      }
+    },
+    // On its knees, on its belly, and one long breath; its badge goes on a little.
+    llamaFalls() {
+      duck(1.15)
+      for (const [at, vol] of [[0.2, 0.3], [0.4, 0.42], [0.8, 0.22]] as const) { tone({ f: 105, to: 44, dur: 0.16, type: 'sine', vol, at }); nz({ dur: 0.12, vol: vol * 0.5, type: 'lowpass', f: 520, at }) }
+      tone({ f: 330, to: 172, dur: 0.5, type: 'triangle', vol: 0.17, at: 0.44, attack: 0.05, lp: 1300 })
+      nz({ dur: 0.42, vol: 0.12, f: 900, to: 320, q: 1.2, at: 0.62, attack: 0.1 })
+      for (const at of [0.72, 0.84, 0.96]) tone({ f: 1960, dur: 0.035, vol: 0.05, at })
+      tone({ f: 1960, to: 220, dur: 0.1, vol: 0.05, at: 1.02 })
+    },
+    // Tape off a reel, faster and faster, and the end of it goes by.
+    mistralFalls() {
+      duck(1.25)
+      nz({ dur: 0.8, vol: 0.5, f: 500, to: 4600, q: 1.6, at: 0.16, attack: 0.1 })
+      nz({ dur: 0.8, vol: 0.4, type: 'lowpass', f: 900, to: 160, at: 0.15 })
+      for (let i = 0, at = 0.2; i < 14; i++, at += 0.075 - i * 0.0036) nz({ dur: 0.022, vol: 0.4, f: 1500 + i * 180, q: 3, at })
+      nz({ dur: 0.05, vol: 0.2, type: 'highpass', f: 3400, at: 1.02 })
+      tone({ f: 620, to: 90, dur: 0.18, type: 'triangle', vol: 0.12, at: 1.02 })
+    },
+    // Down, and the water closes: a ring, a ring, a ring.
+    deepseekFalls() {
+      duck(1.15)
+      tone({ f: 260, to: 38, dur: 0.72, type: 'sine', vol: 0.36, at: 0.12 })
+      nz({ dur: 0.6, vol: 0.2, type: 'lowpass', f: 700, to: 120, at: 0.15 })
+      for (const [i, at] of [0.2, 0.44, 0.68].entries()) tone({ f: 700 - i * 160, to: 1240 - i * 300, dur: 0.1, type: 'sine', vol: 0.18 - i * 0.03, at, verb: true })
+      tone({ f: 120, to: 300, dur: 0.12, type: 'sine', vol: 0.2, at: 0.8, verb: true })
+    },
+    // Two notes that were one. The first is folded, three times; the other holds on, sees it, and lets go.
+    geminiFalls() {
+      duck(1.25)
+      tone({ f: 494, dur: 0.3, type: 'triangle', vol: 0.16, lp: 2400, verb: true })
+      tone({ f: 330, to: 326, dur: 0.95, type: 'triangle', vol: 0.18, attack: 0.02, lp: 2000 })
+      for (let i = 0; i < 3; i++) nz({ dur: 0.07, vol: 0.26, f: 3200 - i * 500, q: 0.9, at: 0.32 + i * 0.1 })
+      tone({ f: 326, to: 110, dur: 0.3, type: 'triangle', vol: 0.15, at: 0.9, lp: 1600, verb: true })
+      nz({ dur: 0.26, vol: 0.24, type: 'lowpass', f: 1100, to: 260, at: 0.96, attack: 0.05 })
+    },
     lowHp() {
       tone({ f: 880, dur: 0.07, type: 'sine', vol: 0.1 })
       tone({ f: 880, dur: 0.07, type: 'sine', vol: 0.08, at: 0.14 })
@@ -3932,13 +4008,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       const j = JINGLES[name]
       if (!j) return
       try {
-        const len = playJingle(j, SPC_JINGLE_LEAD[name])
-        const t = ac.currentTime
-        musicBus.gain.cancelScheduledValues(t)
-        musicBus.gain.setValueAtTime(musicBus.gain.value, t)
-        musicBus.gain.linearRampToValueAtTime(MUSIC_LEVEL * 0.15, t + 0.06)
-        duckUntil = Math.max(duckUntil, t + len)
-        ensureTimer()
+        duck(playJingle(j, SPC_JINGLE_LEAD[name]))
       } catch { /* ignore */ }
     },
 

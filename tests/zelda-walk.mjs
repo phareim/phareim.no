@@ -97,11 +97,12 @@ export function walker(Z, W = Z.WORLD) {
     settle(s)
   }
 
-  /** Kill every enemy in the hero's room. */
+  /** Kill every enemy in the hero's room, and wait out a boss's fall. */
   function killCell(s) {
     const c = Z.ctx(W, s, [])
     for (const e of s.map.enemies) if (e.cell === s.zoneIndex && !e.dead && e.kind !== 'eye') Z.killEnemy(c, e)
     frames(s, 5)
+    while (Z.falling(s)) frames(s, 1)
   }
 
   /** Where an NPC is written: its map and tile. */
