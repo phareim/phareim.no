@@ -641,6 +641,11 @@ export function swingAngle(sw: { dir: Dir; a?: number; n?: number; side?: number
   return base - (side * arc) / 2 + side * arc * e
 }
 
+/** How far a swing and a spin reach, tiles from the hero's middle to a foe's edge (`render/blow.ts` draws the trail's rim there). */
+export const swingReach = (s: GameState, sw: { n?: number; cleave?: true; riposte?: true }) =>
+  (s.inv.arc ? ARC_REACH : SWORD_REACH) + (sw.n === 2 ? 0.1 : 0) + (sw.cleave ? 0.25 : 0) + (sw.riposte ? 0.3 : 0)
+export const spinReach = (s: GameState, sp: { super?: true }) => SPIN_REACH + (s.inv.arc ? 0.2 : 0) + (sp.super ? 0.3 : 0)
+
 function stepSwing(c: Ctx, inp: Input, dt: number) {
   const h = c.s.hero
   const sw = h.swing!
@@ -665,7 +670,7 @@ function stepSwing(c: Ctx, inp: Input, dt: number) {
   // A mastered TRIPLE CUT's finisher bites one harder, and a mastered HOP CUT; Heavy Cleave adds +1 base dmg.
   const more = (sw.n === 2 && mastered(c.s, 'triple') ? 1 : 0) + (sw.spring !== undefined && mastered(c.s, 'hopcut') ? 1 : 0) + (sw.cleave ? 1 : 0)
   const dmg = (hit ? hit.dmg + more : 1) * (arc ? 2 : 1)
-  const reach = (arc ? ARC_REACH : SWORD_REACH) + (sw.n === 2 ? 0.1 : 0) + (sw.cleave ? 0.25 : 0) + (sw.riposte ? 0.3 : 0) + (c.info.def.kind === 'side' && sw.dir === 'up' ? 0.2 : 0)
+  const reach = swingReach(c.s, sw) + (c.info.def.kind === 'side' && sw.dir === 'up' ? 0.2 : 0)
   const wind = sw.riposte ? 0.05 : WINDUP
   const opt: HitOpts | undefined = hit
     ? {
@@ -891,7 +896,7 @@ function stepSpin(c: Ctx, dt: number) {
     sp.hit = []
   }
   const base = dirAngle(h.dir)
-  const reach = SPIN_REACH + (c.s.inv.arc ? 0.2 : 0) + (sp.super ? 0.3 : 0)
+  const reach = spinReach(c.s, sp)
   for (let k = 0; k <= 3; k++) {
     const a = base + Math.PI * 2 * turns * (p0 + ((p1 - p0) * k) / 3)
     const dmg = (c.s.inv.arc ? 3 : 2) + (mastered(c.s, 'whirl') ? 1 : 0) + (sp.super ? 1 : 0)
