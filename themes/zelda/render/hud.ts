@@ -6,7 +6,7 @@
 import type { GameState, World } from '../types'
 import { KEYBOARD_KEYS, TOUCH_KEYS, shortKeys, subst, type HudKeys } from '../keys'
 import { drawText, textWidth, wrapText, GLYPH_H } from '../../base/pixel/font'
-import { makeCanvas, sprite } from './sheet'
+import { sprite } from './sheet'
 import { hasBigKey, keyCount, mapDef } from '../engine/map'
 import { sideStage } from './sideStage'
 import { asksChoice } from '../engine/game'
@@ -14,9 +14,23 @@ import { itemIconName } from './itemIcon'
 import { ARTS, MOVES, type ArtId, type MoveId } from '../types'
 import { artRest, isArt, knowsArt, mastered, moveCount } from '../engine/moves'
 import { PAGE_VEIL } from './mapPage'
-import { keptMap } from '../../base/pixel/kept'
 
 type G = CanvasRenderingContext2D
+
+/**
+ * What a painter has inked, in the HUD's logical px: x, y, wide, high. The screen is as large as a phone has pixels and
+ * the HUD is a few small things on it, so only these are laid on it (`hudPaint` in renderer.ts, which gives each a
+ * little air for its edge and its shade). A painter that covers the screen, or does not know, says null: all of it is laid then.
+ */
+export type Box = [x: number, y: number, w: number, h: number]
+export const NOTHING: Box = [0, 0, 0, 0]
+/** The box round two of them. */
+export function around(a: Box, b: Box): Box {
+  if (!a[2] || !b[2]) return a[2] ? a : b
+  const x = Math.min(a[0], b[0])
+  const y = Math.min(a[1], b[1])
+  return [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y]
+}
 
 /**
  * A skin's own lettering, measured and placed in the HUD's logical pixels
@@ -63,8 +77,18 @@ export interface HudSkin {
   /** The hearts drawn this much larger than their sprite (none: 1), and this far apart (none: 9 logical px). */
   heartScale?: number
   heartStep?: number
+  /** The hearts as this skin cuts them, `left` halves there (0 to 2), 10 by 9 px with an edge outside the sprite's own 8 by 7; `last`: he is down to this one (none: the sprites, and `heartEdge`). */
+  heart?(left: number, last: boolean): HTMLCanvasElement
+  /** What lies behind the hearts and the counters, `last` with only one heart left (none: a dark tray). */
+  tray?(g: G, x: number, y: number, w: number, h: number, last: boolean): void
   /** A known speaker's name ("KEEPER: …") goes on a plate on the dialog box's edge instead of in front of the line. */
   plate?: boolean
+  /** The strip a name stands on, and an answer pointed at, with the ink on it, its shadow and a key's (none: a cool panel, the prize's ink). */
+  label?: { draw(g: G, x: number, y: number, w: number, h: number): void; text: string; shadow: string; key: string }
+  /** Its panels are of a light card: what is written on one has these inks, never those below. */
+  card?: { text: string; dim: string; shadow?: string }
+  /** The place's name, or what he was given, `t` seconds after it came up, 2.2 in all (none: a panel that fades). `still`: reduced motion. */
+  banner?(g: G, text: string, t: number, vw: number, vh: number, still: boolean): Box
   /** A dialog box at the top of the screen starts under the hearts and the counters instead of on them, when the hero leaves it the room. */
   underHud?: boolean
   /** The skin worn in its place on a screen too coarse for its density (a screen scale of 1), where it has no finer pixel to draw with. */
@@ -107,71 +131,6 @@ export const NEON_SKIN: HudSkin = {
   text: '#fff4ff', shadow: '#3a1a4a', dim: '#b9a8d9', faint: '#4a3d68',
   hot: '#ff2fa0', cool: '#2ff3ff', prize: '#ffd23f', ok: '#b6ff4a',
   outline: '#0b0616', veil: 'rgba(11,6,22,0.78)', slot: 'rgba(47,243,255,0.08)', off: '#3a2a5a',
-}
-
-const WINDOW_HOT = ['#3a46c8', '#2f38b0', '#262c98', '#1d2180', '#151868'] as const
-const WINDOW_COOL = ['#1f7a9a', '#1a6888', '#155676', '#104464', '#0b3252'] as const
-const windowCache = keptMap<string, HTMLCanvasElement>()
-
-function paintWindowPanel(g: G, x: number, y: number, w: number, h: number, tone: 'hot' | 'cool') {
-  const bands = tone === 'hot' ? WINDOW_HOT : WINDOW_COOL
-  for (let r = 0; r < h; r++) {
-    const f = (r / Math.max(1, h - 1)) * (bands.length - 1)
-    const i = Math.min(bands.length - 1, Math.floor(f))
-    g.fillStyle = bands[i]!
-    g.fillRect(x, y + r, w, 1)
-    // The row before a band changes is every other pixel of the next one.
-    if (f - i > 0.75 && i + 1 < bands.length) {
-      g.fillStyle = bands[i + 1]!
-      for (let c = (r + x) % 2; c < w; c += 2) g.fillRect(x + c, y + r, 1, 1)
-    }
-  }
-  // Bevel: dark outside, white, then a soft blue inside.
-  g.fillStyle = '#0a0e30'
-  g.fillRect(x + 2, y - 1, w - 4, 1); g.fillRect(x + 2, y + h, w - 4, 1)
-  g.fillRect(x - 1, y + 2, 1, h - 4); g.fillRect(x + w, y + 2, 1, h - 4)
-  g.fillRect(x, y, 2, 1); g.fillRect(x, y + 1, 1, 1); g.fillRect(x + w - 2, y, 2, 1); g.fillRect(x + w - 1, y + 1, 1, 1)
-  g.fillRect(x, y + h - 1, 2, 1); g.fillRect(x, y + h - 2, 1, 1); g.fillRect(x + w - 2, y + h - 1, 2, 1); g.fillRect(x + w - 1, y + h - 2, 1, 1)
-  g.fillStyle = '#f4f6ff'
-  g.fillRect(x + 2, y, w - 4, 1); g.fillRect(x + 2, y + h - 1, w - 4, 1)
-  g.fillRect(x, y + 2, 1, h - 4); g.fillRect(x + w - 1, y + 2, 1, h - 4)
-  g.fillRect(x + 1, y + 1, 1, 1); g.fillRect(x + w - 2, y + 1, 1, 1); g.fillRect(x + 1, y + h - 2, 1, 1); g.fillRect(x + w - 2, y + h - 2, 1, 1)
-  g.fillStyle = 'rgba(160,190,255,0.5)'
-  g.fillRect(x + 2, y + 1, w - 4, 1)
-  g.fillRect(x + 1, y + 2, 1, h - 4)
-  g.fillStyle = 'rgba(6,8,40,0.45)'
-  g.fillRect(x + 2, y + h - 2, w - 4, 1)
-  g.fillRect(x + w - 2, y + 2, 1, h - 4)
-}
-
-/**
- * A 16-bit window: a blue gradient in bands (the machine had the colours for
- * it, and a dither where two bands meet), a white bevel, corners cut round.
- * Cached by size and tone in a small LRU so dithered borders aren't drawn pixel-by-pixel each frame.
- */
-function windowPanel(g: G, x: number, y: number, w: number, h: number, tone: 'hot' | 'cool' = 'hot') {
-  const iw = Math.max(4, Math.round(w))
-  const ih = Math.max(4, Math.round(h))
-  const key = `${iw}:${ih}:${tone}`
-  let c = windowCache.get(key)
-  if (c) {
-    windowCache.delete(key)
-    windowCache.set(key, c)
-  } else {
-    if (windowCache.size >= 16) windowCache.delete(windowCache.keys().next().value!)
-    c = makeCanvas(iw + 2, ih + 2)
-    paintWindowPanel(c.getContext('2d')!, 1, 1, iw, ih, tone)
-    windowCache.set(key, c)
-  }
-  g.drawImage(c, Math.round(x) - 1, Math.round(y) - 1)
-}
-
-/** The isometric view's 16-bit windows. */
-export const WINDOW_SKIN: HudSkin = {
-  panel: windowPanel,
-  text: '#ffffff', shadow: '#0a0e30', dim: '#b8c8ff', faint: '#6a78c0',
-  hot: '#ff9ad8', cool: '#8fe8ff', prize: '#ffe066', ok: '#a8f070',
-  outline: '#0a0e30', veil: 'rgba(8,10,44,0.72)', slot: 'rgba(160,190,255,0.14)', off: '#2a3080',
 }
 
 /** The whole-number scale that puts at least 13×11 tiles of logical px on a screen (`W`, `H` in device px) and at most 30 across: the grid the ending's pictures are drawn for. */
@@ -228,8 +187,11 @@ function heartEdge(g: G, x: number, y: number, color: string, from = 0) {
   for (const [dx, dy, w] of HEART_EDGE) if (dx >= from) g.fillRect(x + dx, y + dy, w, 1)
 }
 
-/** `still`: reduced motion, where the last heart keeps its light edge and neither bobs nor blinks. Returns where it ends at the right. */
-export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boolean, skin: HudSkin = NEON_SKIN, world?: World, still = false): number {
+/** The row under the hearts' (`rows` of them, ten in each) and the counters'. */
+const underHearts = (rows: number, skin: HudSkin) => 4 + rows * (skin.heartStep ?? 9) + 2
+
+/** `still`: reduced motion, where the last heart keeps its light edge and neither bobs nor blinks. */
+export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boolean, skin: HudSkin = NEON_SKIN, world?: World, still = false): Box {
   const h = s.hero
   const inv = s.inv
   const F = hudFont(skin)
@@ -238,7 +200,7 @@ export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boo
   const low = h.hp <= 2
   const step = skin.heartStep ?? 9
   const hs = skin.heartScale ?? 1
-  const cy = 4 + Math.ceil(hearts / 10) * step + 2 + Math.round(7 * (hs - 1))
+  const cy = underHearts(Math.ceil(hearts / 10), skin) + Math.round(7 * (hs - 1))
   const keys = keyCount(s)
   const showKeys = keys > 0 || s.map.ring !== 'shrine' || s.map.id === 'shrine'
   const showBigKey = hasBigKey(s)
@@ -258,7 +220,8 @@ export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boo
   // Dynamically tracks `cy + 8` so both 1-row (<=10) and 2-row (11+) heart racks fit cleanly.
   const trayW = Math.min(box ? bx - 4 : vw - 4, Math.max(heartsEnd, countersEnd - 2) + 1)
   const trayH = cy + 8
-  if (trayW > 4) {
+  if (skin.tray) skin.tray(g, 1, 1, trayW + 1, trayH + 1, low && h.hp > 0)
+  else if (trayW > 4) {
     g.fillStyle = 'rgba(11,6,22,0.56)'
     g.fillRect(3, 2, trayW - 2, trayH)
     g.fillRect(2, 3, trayW, trayH - 2)
@@ -270,6 +233,7 @@ export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boo
     const x = 4 + (i % 10) * step
     const last = low && hp > 0
     const y = 4 + Math.floor(i / 10) * step - (last && !still && Math.floor(time * 4) % 2 === 0 ? 1 : 0)
+    if (skin.heart) { g.drawImage(skin.heart(Math.max(0, Math.min(2, hp)), last), x - 1, y - 1); continue }
     if (hs === 1) icon(g, skin, name, x, y)
     else { const spr = sprite(name); g.drawImage(skin.icon ? skin.icon(name) : spr, x, y, spr.width * hs, spr.height * hs) }
     if (skin.icon || hs !== 1) continue
@@ -308,12 +272,17 @@ export function drawHud(g: G, s: GameState, vw: number, time: number, touch: boo
       g.fillRect(bx + 3, 21, Math.round(16 * rest), 2)
     }
   }
-  return box ? bx + 22 : trayW + 2
+  const tray: Box = [2, 2, trayW, trayH]
+  return box ? around(tray, [bx, 3, 22, 22]) : tray
 }
 
-export function drawBanner(g: G, text: string, t: number, vw: number, vh: number, skin: HudSkin = NEON_SKIN) {
-  const a = Math.min(1, t * 3, (2.2 - t) * 2)
-  if (a <= 0) return
+/** How long a banner is up (seconds). */
+export const BANNER_TIME = 2.2
+
+export function drawBanner(g: G, text: string, t: number, vw: number, vh: number, skin: HudSkin = NEON_SKIN, still = false): Box {
+  const a = Math.min(1, t * 3, (BANNER_TIME - t) * 2)
+  if (a <= 0) return NOTHING
+  if (skin.banner) return skin.banner(g, text, t, vw, vh, still)
   const F = hudFont(skin)
   g.globalAlpha = a
   const w = F.width(text)
@@ -332,6 +301,7 @@ export function drawBanner(g: G, text: string, t: number, vw: number, vh: number
     F.draw(g, text, x, y, skin.text, skin.shadow)
   }
   g.globalAlpha = 1
+  return [x - 8, y - 5, w + 16, GLYPH_H + 10]
 }
 
 /** A line that opens with a name: "KEEPER: …". */
@@ -379,10 +349,11 @@ export const dialogPad = (vw: number) => (vw < 220 ? 6 : 8)
  * Dialog box: typed text, wrapped, bottom or top depending on the hero.
  * `free`: the columns the HUD leaves at the top, from and to, when it is up.
  */
-export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScreenY: number, keys: HudKeys, time: number, skin: HudSkin = NEON_SKIN, free: readonly [number, number] | null = null) {
+export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScreenY: number, keys: HudKeys, time: number, skin: HudSkin = NEON_SKIN, free: readonly [number, number] | null = null): Box {
   const d = s.dialog
-  if (!d) return
+  if (!d) return NOTHING
   const F = hudFont(skin)
+  const ink = { ...skin, ...skin.card }
   const line = subst(d.lines[d.line] ?? '', keys)
   const w = dialogWidth(vw)
   const pad = dialogPad(vw)
@@ -402,20 +373,22 @@ export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScree
   if (top && free && Math.max(x, free[0] + 3) + w <= free[1] - 2) x = Math.max(x, free[0] + 3)
   else if (top && skin.underHud && s.inv.sword) {
     // Under the hearts, the counters and the item box, if the tallest box this talk will show (its plate and a question's row with it) still ends well over the hero's head: the box then stays where it is from line to line.
-    const under = 4 + Math.ceil(Math.ceil(s.hero.maxHp / 2) / 10) * 9 + 2 + 9 + 6
+    const under = underHearts(Math.ceil(Math.ceil(s.hero.maxHp / 2) / 10), skin) + 9 + 6
     const reach = tallestRows(d.lines, d.who, !!skin.plate, F, inner, keys) * (GLYPH_H + 4) + 14 + (d.ask || d.after?.exit ? GLYPH_H + 8 : 0) + (skin.plate ? 10 : 0)
     if (under + Math.max(h, reach) <= heroScreenY - 26) y = under
     // No room there: they step away while the box has their place, as the corner does. (Nothing else is drawn on those rows: the labels keep under them.)
     else g.clearRect(0, 0, vw, under)
   }
   skin.panel(g, x, y, w, h, 'hot')
+  const inked: Box = [x, y - 9, w, h + 18]
   if (named) {
     // The plate rides the box's edge on the side away from the screen's: over a box at the bottom, under one at the top.
     const name = named.name
     const pw = F.width(name) + 12
     const py = top ? y + h - 4 : y - 9
-    skin.panel(g, x + 6, py, pw, GLYPH_H + 6, 'cool')
-    F.draw(g, name, x + 12, py + 3, skin.prize, skin.shadow)
+    if (skin.label) skin.label.draw(g, x + 6, py, pw, GLYPH_H + 6)
+    else skin.panel(g, x + 6, py, pw, GLYPH_H + 6, 'cool')
+    F.draw(g, name, x + 12, py + 3, skin.label?.text ?? skin.prize, skin.label?.shadow ?? skin.shadow)
   }
   // The engine types the line as it is written; a key's name in its place may be longer ({B} is THE ITEM BUTTON on
   // touch), so the line is all there as soon as either length is reached.
@@ -426,31 +399,35 @@ export function drawDialog(g: G, s: GameState, vw: number, vh: number, heroScree
     const text = wrapped[i]!
     const shown = text.slice(0, Math.max(0, left))
     left -= text.length + 1
-    F.draw(g, shown, x + pad, y + 8 + i * (GLYPH_H + 4), skin.text, skin.shadow)
+    F.draw(g, shown, x + pad, y + 8 + i * (GLYPH_H + 4), ink.text, ink.shadow)
   }
   if (asks) {
-    if (!done) return
+    if (!done) return inked
     const row = y + 8 + textH + 4
     const answers = d.ask?.options ?? ['YES', 'NO']
     answers.forEach((label, i) => {
       const on = (d.choice ?? 0) === i
       const cx = x + Math.round(w * (i === 0 ? 0.3 : 0.7))
       const tx = Math.round(cx - F.width(label) / 2)
-      F.draw(g, label, tx, row, on ? skin.cool : skin.dim, on && skin.shadow ? skin.outline : undefined)
+      // The answer pointed at has a strip under it, as a name has.
+      const tape = on ? skin.label : undefined
+      tape?.draw(g, tx - 12, row - 3, F.width(label) + 16, GLYPH_H + 6)
+      F.draw(g, label, tx, row, tape?.text ?? (on ? skin.cool : ink.dim), tape?.shadow ?? (on && skin.shadow ? skin.outline : undefined))
       if (!on) return
       if (skin.pointer) skin.pointer(g, tx - 8, row, time)
-      else F.draw(g, '>', tx - 8, row, skin.cool)
+      else F.draw(g, '>', tx - 8, row, tape?.text ?? skin.cool)
     })
-    return
+    return inked
   }
-  if (!done) return
-  if (skin.more) { skin.more(g, x + w - 11, y + h - 7, time); return }
-  if (Math.floor(time * 3) % 2 === 0) {
+  if (!done) return inked
+  if (skin.more) skin.more(g, x + w - 11, y + h - 7, time)
+  else if (Math.floor(time * 3) % 2 === 0) {
     g.fillStyle = skin.cool
     g.fillRect(x + w - 11, y + h - 7, 5, 1)
     g.fillRect(x + w - 10, y + h - 6, 3, 1)
     g.fillRect(x + w - 9, y + h - 5, 1, 1)
   }
+  return inked
 }
 
 /** The NEW GAME machine's "start over?" question, over the stopped world until answered. */
@@ -465,7 +442,7 @@ function drawConfirmReset(g: G, vw: number, vh: number, keys: HudKeys, skin: Hud
   F.draw(g, title, Math.round((vw - F.width(title)) / 2), y, skin.hot, skin.outline)
   y += 14
   skin.panel(g, x, y, w, h, 'hot')
-  lines.forEach((l, i) => F.draw(g, l, x + 8, y + 10 + i * 10, skin.text))
+  lines.forEach((l, i) => F.draw(g, l, x + 8, y + 10 + i * 10, (skin.card ?? skin).text))
   const hint = keys.touch ? 'YES OR NO BELOW' : 'Y YES   N NO'
   F.draw(g, hint, Math.round((vw - F.width(hint)) / 2), y + h + 8, skin.dim)
 }
@@ -547,9 +524,9 @@ export const STRIP_TIME = 2.6
  * goes again, so a visitor sees that there is a round to go. (The pause
  * screen, where the views are chosen, names the view itself.)
  */
-export function drawViewStrip(g: G, strip: { views: ReadonlyArray<{ name: string; tag: string }>; at: number; t: number }, vw: number, vh: number, touch: boolean, skin: HudSkin = NEON_SKIN) {
+export function drawViewStrip(g: G, strip: { views: ReadonlyArray<{ name: string; tag: string }>; at: number; t: number }, vw: number, vh: number, touch: boolean, skin: HudSkin = NEON_SKIN): Box {
   const n = strip.views.length
-  if (!n || strip.t >= STRIP_TIME) return
+  if (!n || strip.t >= STRIP_TIME) return NOTHING
   const F = hudFont(skin)
   const cardW = (v: { name: string; tag: string }) => Math.ceil(Math.max(F.width(v.name), F.width(v.tag))) + 12
   const gap = 3
@@ -560,21 +537,25 @@ export function drawViewStrip(g: G, strip: { views: ReadonlyArray<{ name: string
   while (shown.length > 1 && rowW(shown) > vw - 8) shown = shown.filter(c => c.i === strip.at)
   const w = rowW(shown)
   const h = GLYPH_H * 2 + 11
-  let x = Math.round((vw - w) / 2)
+  const x0 = Math.round((vw - w) / 2)
+  let x = x0
   // Under the HUD's rows, in the top third: the bottom of the screen is the dialog box's and the page's own hint.
   const y = Math.max(40, Math.round(vh * 0.14))
   for (const { v, i } of shown) {
     const cw = cardW(v)
     const on = i === strip.at
-    skin.panel(g, x, y, cw, h, on ? 'hot' : 'cool')
-    if (!on) { g.fillStyle = skin.veil; g.fillRect(x + 1, y + 1, cw - 2, h - 2) }
-    F.draw(g, v.name, x + Math.round((cw - F.width(v.name)) / 2), y + 4, on ? skin.text : skin.dim, on ? skin.shadow : undefined)
-    F.draw(g, v.tag, x + Math.round((cw - F.width(v.tag)) / 2), y + 6 + GLYPH_H, on ? skin.prize : skin.faint)
+    const ink = on ? { ...skin, ...skin.card, ...(skin.card && { prize: skin.card.dim }) } : skin
+    if (!on && skin.tray) skin.tray(g, x, y, cw, h, false)
+    else skin.panel(g, x, y, cw, h, on ? 'hot' : 'cool')
+    if (!on && !skin.tray) { g.fillStyle = skin.veil; g.fillRect(x + 1, y + 1, cw - 2, h - 2) }
+    F.draw(g, v.name, x + Math.round((cw - F.width(v.name)) / 2), y + 4, on ? ink.text : skin.dim, on ? ink.shadow : undefined)
+    F.draw(g, v.tag, x + Math.round((cw - F.width(v.tag)) / 2), y + 6 + GLYPH_H, on ? ink.prize : skin.faint)
     x += cw + gap
   }
   void touch
   const count = `${strip.at + 1}/${n}`
   F.draw(g, count, Math.round((vw - F.width(count)) / 2), y + h + 4, skin.dim, skin.outline)
+  return [x0, y, w, h + 4 + GLYPH_H]
 }
 
 /** The art on the MOVES page: where it is to be found before it is learned (where to go, never how), what it does after. */
@@ -769,11 +750,11 @@ export interface Callout { id: MoveId; t: number; first: boolean; mastered: bool
 export const CALLOUT_TIME = 1.1
 
 /** `at`: the row the call-out stands on (over the hero's head); none: a third of the way down. */
-export function drawCallout(g: G, c: Callout, vw: number, vh: number, skin: HudSkin = NEON_SKIN, at?: number) {
+export function drawCallout(g: G, c: Callout, vw: number, vh: number, skin: HudSkin = NEON_SKIN, at?: number): Box {
   const m = MOVES.find(x => x.id === c.id)
-  if (!m) return
+  if (!m) return NOTHING
   const a = Math.min(1, c.t * 10, (CALLOUT_TIME - c.t) * 5)
-  if (a <= 0) return
+  if (a <= 0) return NOTHING
   const F = hudFont(skin)
   const rise = Math.round(Math.max(0, 1 - c.t * 8) * 4)
   const y = Math.round(Math.max(36, Math.min(vh - 48, at ?? vh * 0.3))) + rise
@@ -783,6 +764,8 @@ export function drawCallout(g: G, c: Callout, vw: number, vh: number, skin: HudS
   F.draw(g, m.name, Math.round((vw - F.width(m.name)) / 2), y, c.mastered ? skin.prize : skin.text, skin.outline)
   if (c.mastered) F.draw(g, m.perk, Math.round((vw - F.width(m.perk)) / 2), y + 11, skin.dim, skin.outline)
   g.globalAlpha = 1
+  const w = Math.max(F.width(sub), F.width(m.name), c.mastered ? F.width(m.perk) : 0)
+  return [Math.floor((vw - w) / 2) - 1, y - 12, w + 3, GLYPH_H + 24]
 }
 
 /** SLIP: the world running slow, a cool tint and a frame round the edge, coming and going. */

@@ -4,7 +4,7 @@
  */
 import type { AWould } from './engine/action'
 
-export const A_PAD: Record<AWould, { icon: string; label: string }> = {
+const A_PAD: Record<AWould, { icon: string; label: string }> = {
   blade: { icon: 'item_sword', label: 'Sword' },
   talk: { icon: 'pad_talk', label: 'Talk' },
   read: { icon: 'pad_read', label: 'Read' },
@@ -16,6 +16,10 @@ export const A_PAD: Record<AWould, { icon: string; label: string }> = {
   pull: { icon: 'pad_pull', label: 'Pull' },
   buy: { icon: 'item_bits', label: 'Buy' },
 }
+/** Before there is a blade A does nothing by itself: the pad is an empty ring then, with the line round it that something is still to be cut along. */
+const BARE = { icon: '', label: 'Act' }
+/** What the pad wears for an answer; `sword`: the hero has the blade. */
+export const aPadOf = (shows: AWould, sword: boolean) => (shows === 'blade' && !sword ? BARE : A_PAD[shows])
 
 /** How long an answer must hold before the button follows it (ms). */
 export const A_PAD_HOLD = 150
