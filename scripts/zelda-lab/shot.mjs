@@ -383,8 +383,13 @@ function wild(luna = false) {
   if (luna) s.flags.luna = true
 }
 function go(map, x, y, dir) { enterMap(world, s, map, '', ev, { x, y }); s.hero.dir = dir; s.hero.auto = null; s.mode = 'play'; s.dialog = null }
+// What a place fetches at first sight (\`zones/index.ts\`: all that hangs on a room's walls) lies in this bundle, but comes
+// as a promise all the same: one frame that takes no time asks for it, and the pause lets it in before the rest are drawn.
+const letIn = () => new Promise(done => setTimeout(done, 0))
 // Several frames so fades (exit labels) settle and the clock moves.
 ;(async () => {
+  r.draw(s, ui, 0)
+  await letIn()
   if (q.get('t')) r.draw(s, ui, +q.get('t'))
   const frames = +(q.get('frames') || 40)
   for (let k = 0; k < frames; k++) {
