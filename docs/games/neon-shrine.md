@@ -1289,7 +1289,7 @@ button says so. A person in front of the hero is skipped while a foe is awake
 within 8 tiles (as Luna is): the press swings, and the button says SWORD. Pictures:
 `render/spritesPad.ts` (coins: `item_bits`).
 
-A talk branch can end in a two-way question (`ask` on `TalkBranch`: two labels, a reply each; left/right or a tap picks, B closes). The town cat uses it: TALK or PET (2026-10-01). A sign can end in one too (`ask` on `SignAlt`).
+A talk branch can end in a two-way question (`ask` on `TalkBranch`: two labels, a reply each; left/right or a tap picks, B closes). The town cat uses it: TALK or PET (2026-10-01). A sign can end in one too (`ask` on `SignAlt`). The pointer starts on the first answer; `from: 1` puts it on the second, for a question whose first answer cannot be taken back (Bo's letter): whoever taps through a talk picks what it stands on.
 After lines close, A only swings until it has rested `TALK_REST` (0.35 s, restarted by each press), so mashing through someone's lines never starts them over (2026-10-06).
 
 **A grave for the ghost** (`worn` in `world/overworld.ts`). The rain has had the name off five of the fifteen stones in the Hollow

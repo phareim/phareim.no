@@ -32,9 +32,10 @@ export const TOWN_W = 40
 const SOUP = ['KEEPER: FORTY-ONE YEARS I KEPT THAT SHRINE. ONE TUESDAY I WENT HOME FOR SUPPER.', 'KEEPER: IT WAS ONLY SOUP.']
 const SET = 'KEEPER: THE SUN SET. I WENT UP AND WROTE IT DOWN. TONIGHT I AM SITTING UP WITH IT, TO BE SURE.'
 
-/** What Bo is told of the letter in the wood. The hero has never said a word, and NOTHING is the one time that is a lie. */
+/** What Bo is told of the letter in the wood. The hero has never said a word, and NOTHING is the one time that is a lie. (It is under the pointer: he asks again after it, and a letter given is given.) */
 const LETTER: TalkAsk = {
   options: ['THE LETTER', 'NOTHING'],
+  from: 1,
   replies: [
     ['(HE READS IT. IT IS ONE WORD. IT TAKES HIM SOME TIME.)', 'BO: ...WELL. SHE SPELLED MY NAME RIGHT.', '(HE FOLDS IT BACK THE WAY IT WAS. NOT AS WELL.)'],
     ['BO: NO. I DID NOT THINK SO.'],

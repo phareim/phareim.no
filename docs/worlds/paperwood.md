@@ -92,10 +92,10 @@ twenty-four. *You got old.* *You got late.*
 - **After**: Alma lives at the cottage. Every dusk, two swords ring there for eleven seconds, and stop. (Practice.)
 - The Keeper, Dusty, the owl, the troll, Luna, Bo, Tuva and the ghost each have a line that answers it.
 - **DEAR BO, NO.** The paper boats in the wood are still a letter on Side B. Once it is read, Bo asks on the beach whether there was nothing for
-  him, and the answer is the one choice in the game (`LETTER` in `world/overworld.ts`): THE LETTER, or NOTHING, which he asks again after,
-  every other time, for as long as he is not told. Given, it is gone from the wood, he does not play, and the next time the hero comes by a
-  boat floats at his feet (`bo.boat`; `later` on an npc: never put out under his eyes). Nothing is paid, nobody thanks or blames him, and who
-  wrote it is open on purpose.
+  him, and the answer is the one choice in the game (`LETTER` in `world/overworld.ts`): THE LETTER, or NOTHING, which the pointer starts on and
+  which he asks again after, every other time, for as long as he is not told. Given, it is gone from the wood, he does not play, and the next time
+  the hero comes by a boat floats at his feet (`bo.boat`; `later` on an npc: never put out under his eyes). Nothing is paid, nobody thanks or
+  blames him, and who wrote it is open on purpose.
 - The blade in the Keeper's chest is Alma's spare. The last cut, from both sides, is made with a matched pair.
 - The Static King went for the sun because dusk is the only hour Overdub can change. He says so himself, once.
 - Say *the night the sun stuck*, never *three nights ago*: by the time it is said it may be weeks.

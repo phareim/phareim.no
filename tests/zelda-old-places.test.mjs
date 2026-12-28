@@ -107,6 +107,8 @@ describe('the promise', () => {
         return { said, asks, flags: Object.keys(s.flags).filter(f => s.flags[f] === true).sort() }
       }
       const seen = new Map()
+      /** Where the other answer leads, from wherever there is a question. */
+      const over = new Map()
       const heard = new Set()
       const queue = [[]]
       const key = f => f.join(' ')
@@ -117,7 +119,7 @@ describe('the promise', () => {
           heard.add(r.said)
           seen.set(k, r.flags)
           queue.push(flags)
-          if (r.asks) queue.push(talk(flags, true).flags)
+          if (r.asks) { over.set(k, talk(flags, true).flags); queue.push(over.get(k)) }
         }
         return seen.get(k)
       }
@@ -127,18 +129,21 @@ describe('the promise', () => {
         // A talk, or something happens.
         next(next(flags))
         for (const what of happen) next([...new Set([...flags, ...what])].sort())
-        // Whoever comes by often enough from here has everything their happenings have earned.
+        // Whoever comes by often enough from here has everything their happenings have earned, or is asked for it.
         let at = flags
+        const had = new Set()
         let once = 0
         for (let i = 0; i < 12; i++) {
           const to = next(at)
           if (to.length > at.length && !to.some(f => f.startsWith('got:') && !at.includes(f))) once++
+          for (const f of over.get(key(at)) ?? []) had.add(f)
           at = to
         }
+        for (const f of at) had.add(f)
         // (The Prism is had by nobody with the king up or the Gate open.)
         if (!flags.includes('item:prism') || (flags.includes('boss') && flags.includes('gateShut'))) assert.ok(once <= atMost, `${id}: ${once} lines before the quest, from: ${key(flags)}`)
         for (const [needs, gift] of due) {
-          if (needs.every(f => flags.includes(f))) assert.ok(at.includes(gift), `${id}: ${gift} never comes, from: ${key(flags)}`)
+          if (needs.every(f => flags.includes(f))) assert.ok(had.has(gift), `${id}: ${gift} never comes, from: ${key(flags)}`)
         }
       }
       states += seen.size
@@ -297,20 +302,20 @@ describe('what the wood leaves in the old places', () => {
     P.pressA(s)
     assert.ok(s.flags['said.boat.read'])
     Z.setViewRule(s, 'flat')
-    // NOTHING, twice; what he has always said is said in between.
-    P.talkTo(s, 'q.act.busker', { second: true })
+    // NOTHING, twice, which is what a player says who taps through him; what he has always said is said in between.
+    P.talkTo(s, 'q.act.busker')
     assert.ok(s.flags['bo.asked'] && !s.flags['bo.letter'])
     const said = []
     for (let i = 0; i < 4; i++) {
       s.hero.talkRest = 0
       P.step(s, inp({ aPress: true, a: true }))
       said.push(s.dialog.lines[0])
-      if (s.dialog.ask) P.other(s)
       P.settle(s)
     }
     assert.deepEqual(said.map(l => l === 'BO: YOU ARE SURE THERE WAS NOTHING?'), [false, true, false, true])
+    assert.ok(!s.flags['bo.letter'])
     P.pressA(s)
-    P.pressA(s)
+    P.talkTo(s, 'q.act.busker', { other: true })
     assert.ok(s.flags['bo.letter'], 'THE LETTER')
     assert.ok(!lies('bo.boat'), 'not under his eyes')
     Z.enterMap(Z.WORLD, s, 'overworld', 'start', [])

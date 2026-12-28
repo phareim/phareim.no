@@ -500,6 +500,8 @@ export interface FinaleDef { cell: string; when: Cond; set: string; wait?: numbe
 export interface TalkAsk {
   options: [string, string]
   replies: [string[], string[]]
+  /** The answer the pointer starts on, where it is not the first: the one that can be taken back, if the other cannot. (Whoever taps through a talk picks what it stands on.) */
+  from?: 1
   /** Flag set by each answer, once its reply has been heard. */
   set?: [string | null, string | null]
   /** What the first answer costs, paid when its reply has been heard; with too few in the bag it answers `short`, and nothing is taken or set. */
