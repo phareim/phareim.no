@@ -43,7 +43,7 @@ There is no menu and no page route but `/`. `servers/mw-world/` is not part of t
 
 ## Key Patterns
 
-- **What `/` costs** (835 KB over the wire in 29 requests, 502 of them the document's own scripts and styles; what one waits for is the town being built after that; numbers in `docs/site.md`). Seven rules, the first four each broken once:
+- **What `/` costs** (754 KB over the wire in 35 requests, 420 of them the document with its scripts and styles; what one waits for is the town being built after that; numbers in `docs/site.md`). Seven rules, the first four each broken once:
   - **A landing imports no game.** A `Landing.vue` reaches its game through `defineAsyncComponent(() => import(...))`, never a static import of `Game.vue`.
   - **No prefetch hints.** `server/plugins/no-prefetch.ts` strips them; it rewrites `html.head` as a string, and filtering that array removes the entire head.
   - **Styles are a file, not inline.** `features.inlineStyles: false` in `nuxt.config.ts`.
