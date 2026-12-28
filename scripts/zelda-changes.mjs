@@ -67,6 +67,7 @@ const REWORDED = {
   '9dba9e8': 'Side B draws its roads, shores and houses in light, dark rooms are properly dark, and the sea carries the glow of the bonfire',
   '3b6de29': 'there is less to fetch before the town is there, and the music comes after the picture',
   '5c7ba28': 'the Keeper gets to the point, so the first ten minutes are half the reading, and on a phone the big button is called THE BIG BUTTON',
+  '86dfcc3': "there is supper on the table in the Keeper's hut, somebody's bunks in the dorms, and Bo has a face of his own",
 }
 /** The list's line for a commit (not yet in the pixel face); null: it has none. */
 export const lineOf = (hash, subject) => { const k = hash.slice(0, 7); return k in REWORDED ? REWORDED[k] : subject.slice(PREFIX.length) }
