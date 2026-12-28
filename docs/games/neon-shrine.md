@@ -705,7 +705,7 @@ it until the king is down, and are scratched out then).
 - **A boss's strip** (`drawBossStrip`): his name and place on the tape (the book's order: six on Side A, three in the wood) on a
   cassette's spine, and what is left of him as tape between two reels: gold and cut in notches while the
   blade can take more (`bossOpen`), pale where the last blow took it; the twins' is in stereo, a track for each. Beside a keyboard it lies at the foot of the screen, and while
-  the hero stands so low, as on touch, at the top: between the hearts and the corner, or on an upright phone under them. Away while somebody talks, until the name of the place has gone, and when he has fallen and the tape has run out. In a
+  the hero stands so low, as on touch, at the top: between the hearts and the corner, or on an upright phone under them, on the corner's left, so that a room's back wall stays free. Away while somebody talks, until the name of the place has gone, and when he has fallen and the tape has run out. In a
   side room a boss keeps the bar over his head (`onStrip`).
 - **Only what is inked is laid** (`Box`, `hudPaint`): each painter returns the rectangle it drew in, or null for the whole screen (a
   page, SLIP's tint). A new one must return a box that holds all it draws, less 3 px a side; `tests/zelda-layout.test.mjs` checks the ones there are.
