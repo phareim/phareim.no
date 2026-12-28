@@ -242,6 +242,9 @@ export function facingDir(d: Dir, yaw: number): Dir {
 let lunaFacing = 0
 /** The camera's turn for Luna's four ways (`Kit.setFacing`). */
 export function setLunaFacing(yaw: number): void { lunaFacing = yaw }
+let lunaSits = false
+/** He has sat down, and she sits down too. */
+export function setLunaSits(on: boolean): void { lunaSits = on }
 
 function dirKey(d: Dir): { key: string; flip: boolean } {
   d = facingDir(d, lunaFacing)
@@ -266,7 +269,7 @@ export function queueLuna(g: G, s: GameState, cx: number, cy: number, items: Ite
       const { key, flip } = dirKey(L.dir)
       const walking = L.walkT > 0
       const f = walking ? [1, 0, 2, 0][Math.floor(L.walkT * 7) % 4]! : 0
-      put(g, `luna_${key}_${f}`, x, feet, flip)
+      put(g, lunaSits && !walking ? `luna_${key}_sit` : `luna_${key}_${f}`, x, feet, flip)
     },
   })
   if (L.psi > 0) lights.push({ x: L.x, y: L.y - 0.6, r: 2.2, color: '#ff8ae0', a: 0.9 })
