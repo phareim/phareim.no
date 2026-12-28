@@ -15,6 +15,12 @@ import type { Light } from './tiles'
 
 export type G = CanvasRenderingContext2D
 
+/**
+ * How a picture goes out that somebody switches off, seconds: shut to a line, the line to a dot and the dot gone. One
+ * pair of numbers for all that do it: the STATIC KING, the televisions behind him, a sun.
+ */
+export const OUT = { line: 0.2, dot: 0.4 } as const
+
 /** What a picture may ask for while it draws. */
 export interface PicKit {
   /** The painter's clock (s), and true when nothing may move for show. */

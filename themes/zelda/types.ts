@@ -1499,6 +1499,7 @@ export type GameEvent =
   | { type: 'buy'; ok: boolean }
   | { type: 'bossPhase'; phase: number }
   | { type: 'bossDown'; kind: EnemyKind }
+  | { type: 'bossLies'; kind: EnemyKind } // one that falls for a while (`FALL`) is down, and the room moves again
   | { type: 'won'; elapsed: number }
   | { type: 'exit'; id: string; to: ExitTarget }
   | { type: 'startOver' } // the NEW GAME machine's lines closed: the shell asks yes or no

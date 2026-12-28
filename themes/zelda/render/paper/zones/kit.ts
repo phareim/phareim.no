@@ -84,8 +84,9 @@ export function createZonePropRig(
 
   return {
     update(u, lights, focusX, focusZ, viewW, viewH): void {
-      // (With reduced motion the stop-motion clock stands still, and a door gone through or a flag set must still be seen.)
-      const beat = u.reduced ? Math.floor(u.time * 12) : u.stopTime
+      // (With reduced motion the clock stands, and the beats go on: a set goes out and a gate shuts there too, and each beat
+      // has its own still picture for `u.reduced`.)
+      const beat = u.reduced ? -2 - Math.floor(u.time * 12) : u.stopTime
       const animNeed =
         !hasAnimatedOnce ||
         u.dark || wasDark ||

@@ -102,6 +102,21 @@ export interface ProjectedPoint {
   visible: boolean
 }
 
+/**
+ * A speck that wears `material` in the first picture it is part of, and in no other. Three links a shader program in the
+ * first frame that needs it and throws it away with the last material that does: a thing that is seen once, for a second
+ * (the STATIC KING's last light), would link in the middle of it. Whoever owns such a moment hands its material over
+ * when its room is built, in the dark of a door, and never disposes of it.
+ */
+export function kept(material: THREE.Material): THREE.Mesh {
+  const speck = new THREE.BufferGeometry()
+  for (const [name, n] of [['position', 3], ['normal', 3], ['uv', 2]] as const) speck.setAttribute(name, new THREE.BufferAttribute(new Float32Array(n * 3), n))
+  const mesh = new THREE.Mesh(speck, material)
+  mesh.frustumCulled = false
+  mesh.onAfterRender = () => { mesh.visible = false }
+  return mesh
+}
+
 export interface PaperStage {
   readonly renderer: THREE.WebGLRenderer
   readonly scene: THREE.Scene
@@ -211,6 +226,8 @@ export function createPaperStage(): PaperStage {
     preserveDrawingBuffer: false,
   })
   renderer.setPixelRatio(1)
+  // (Asking whether a program linked is waiting for it.)
+  renderer.debug.checkShaderErrors = import.meta.dev
   renderer.shadowMap.enabled = true
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
