@@ -927,6 +927,12 @@ export function stampCassette(
     }
     for (const [si, sj] of spokes) B.set(rx + si, ry + sj, pal.S)
   }
+  // Glowing CRT phosphor indicator pip on the upper-right stripe when Side B is active & unpinned.
+  if (isB) {
+    const blink = ((reel % 2) + 2) % 2 === 0
+    B.set(x + 9, y + 1, blink ? '#6ffaff' : '#ffffff')
+    B.set(x + 10, y + 1, '#2ff3ff')
+  }
 }
 
 function paintGem(B: Buf, s: GameState, shape: CornerShape, parts: Parts, st: CornerState, skin: CornerSkin) {
@@ -934,15 +940,20 @@ function paintGem(B: Buf, s: GameState, shape: CornerShape, parts: Parts, st: Co
   const gem = parts.gem
   const side: ViewSide = shape.side ?? s.view
   const ringInk = PAPER_CORNER_COLORS.ink
+  // Subtle stop-motion reel spin while Side B plays, plus crisp 2-frame horizontal shudder when jammed (`STAND CLEAR`).
+  const isJammed = !st.reduced && shape.tag === STAND_CLEAR
+  const jamDx = isJammed ? (Math.floor((st.time ?? 0) * 24) % 2 === 0 ? -1 : 1) : 0
+  const idleReel = !st.reduced && side === 'iso' && !shape.pinned ? Math.floor((st.time ?? 0) * 2.2) % 4 : 0
+  const reel = st.reduced ? 0 : ((st.reel ?? 0) + idleReel) % 4
   stampCassette(
     B,
-    gem.x,
+    gem.x + jamDx,
     gem.y + (st.pressed === 'gem' ? 1 : 0),
     side,
     sunPhase(s.daytime),
     !!shape.pinned,
-    st.focus === 'gem' ? skin.prize : st.nudge === 'gem' ? skin.hot : ringInk,
-    st.reduced ? 0 : (st.reel ?? 0),
+    st.focus === 'gem' ? skin.prize : st.nudge === 'gem' ? skin.hot : isJammed ? skin.hot : ringInk,
+    reel,
   )
 }
 
@@ -1025,7 +1036,12 @@ export function renderCorner(world: World, s: GameState, st: CornerState = {}, s
     B.plate({ x: parts.frame.x - w - 3, y: parts.frame.y, w, h: PLATE_H }, text, '#fff6e5', badgeEdge, inkCol)
   }
   if (parts.tag && shape.tag) {
-    const edge = st.nudge
+    const isJammed = !st.reduced && shape.tag === STAND_CLEAR
+    const jamDx = isJammed ? (Math.floor((st.time ?? 0) * 24) % 2 === 0 ? -1 : 1) : 0
+    const tagBox = jamDx
+      ? { ...parts.tag, x: Math.max(0, Math.min(B.w - parts.tag.w, parts.tag.x + jamDx)) }
+      : parts.tag
+    const edge = st.nudge || isJammed
       ? skin.hot
       : shape.pinned && shape.tag === refusalTag(shape.pinned)
         ? skin.dim
@@ -1034,7 +1050,7 @@ export function renderCorner(world: World, s: GameState, st: CornerState = {}, s
           : shape.tag === CASSETTE_TAGS.flat
             ? PAPER_CORNER_COLORS.stripeA
             : PAPER_CORNER_COLORS.flap
-    B.plate(parts.tag, shape.tag, '#fff6e5', edge, inkCol)
+    B.plate(tagBox, shape.tag, '#fff6e5', edge, inkCol)
   }
   if (away) {
     const keep = (4 - away) * 4

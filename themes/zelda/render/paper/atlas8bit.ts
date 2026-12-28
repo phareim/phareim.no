@@ -587,8 +587,11 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   const mapPxH = rows * T
   const near = atlasBeyond(world, m.id)
   const ownExits = exitTiles(world, m.id)
-  const allDecalsMeta = buildDecalMeta(def.decals, mapPxW, mapPxH)
-  let shownDecals = decalsShown(world, s)
+  // Paperwood (`look === 'paper'`) paints its ruled-label pencil lettering directly in `zones/pw/lettering.ts`
+  // rather than as glowing neon roof decals — skip neon decal light pools & baking there.
+  const neonDecals = (d: Decal[] | undefined) => (look === 'paper' ? undefined : d)
+  const allDecalsMeta = buildDecalMeta(neonDecals(def.decals), mapPxW, mapPxH)
+  let shownDecals = neonDecals(decalsShown(world, s))
   let decalMetas = buildDecalMeta(shownDecals, mapPxW, mapPxH)
 
   // 1. Official `classic` base tile layer + static/live ground canvases.
@@ -1593,6 +1596,33 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     return hasStatic ? 'static' : 'none'
   }
 
+  /** Collect live-tile lights via `drawLiveTiles`, stripping Neon Coast `:` flower glows on matte `look === 'paper'` maps (Paperwood's ruled label). */
+  function collectLiveTileLights(
+    g: CanvasRenderingContext2D,
+    state: GameState,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    time: number,
+    lights: Light[],
+    reduced: boolean,
+    night: number,
+  ): void {
+    const before = lights.length
+    drawLiveTiles(g, world, state, x, y, w, h, time, lights, reduced, night)
+    if (look !== 'paper') return
+    let dst = before
+    for (let i = before; i < lights.length; i++) {
+      const L = lights[i]!
+      const tx = Math.floor(L.x)
+      const ty = Math.floor(L.y)
+      if (tx >= 0 && tx < cols && ty >= 0 && ty < rows && state.map.tiles[ty * cols + tx] === ':') continue
+      lights[dst++] = L
+    }
+    lights.length = dst
+  }
+
   /**
    * Dirty-rect dynamic layer compositor:
    * - Collects all visible tile + decal lights every frame (zero GPU cost).
@@ -1636,7 +1666,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     }
 
     if (forceDecalLightOnly) {
-      drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night)
+      collectLiveTileLights(lightDummyCtx, state, cx, cy, vw, vh, time, lights, reduced, night)
       return false
     }
 
@@ -1719,9 +1749,9 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
           }
           groundCtx.clip()
           groundCtx.translate(rx, ry)
-          drawLiveTiles(groundCtx, world, state, rx, ry, rw, rh, time, lights, reduced, night)
+          collectLiveTileLights(groundCtx, state, rx, ry, rw, rh, time, lights, reduced, night)
         } else {
-          drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night)
+          collectLiveTileLights(lightDummyCtx, state, cx, cy, vw, vh, time, lights, reduced, night)
         }
         groundCtx.restore()
         if (beatOnly && liveTiles <= 48) {
@@ -1739,12 +1769,12 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       } else if (oldRect) {
         uploadSubRect(renderer, groundCanvas, groundTexture, oldRect.x, oldRect.y, oldRect.w, oldRect.h)
         prevGroundDirtyRect = null
-        drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night)
+        collectLiveTileLights(lightDummyCtx, state, cx, cy, vw, vh, time, lights, reduced, night)
       }
       anyUpload = true
     } else {
       // Pure idle / static ground fast path: ZERO groundCanvas writes, ZERO GPU uploads!
-      drawLiveTiles(lightDummyCtx, world, state, cx, cy, vw, vh, time, lights, reduced, night)
+      collectLiveTileLights(lightDummyCtx, state, cx, cy, vw, vh, time, lights, reduced, night)
     }
 
     // --- Live Architecture (`M`/`X`): 4 Hz fingerprinted + 16×16 dirty-rect sub-uploads ---
@@ -1999,7 +2029,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
 
       // 1. Tile mutation (`map.version++`): diff against `baseLayer.painted` so cut bushes / smashed pots /
       //    bombed boulders patch only a tiny 3×3 neighborhood (~9 KB) and skip arch/buildings/walls/forest!
-      const decals = decalsShown(world, state)
+      const decals = neonDecals(decalsShown(world, state))
       if (map.version !== lastVersion) {
         lastVersion = map.version
         const changed: number[] = []

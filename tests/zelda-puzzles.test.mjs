@@ -447,6 +447,37 @@ describe('kits for the generator', () => {
     assert.equal(p.sluices[0].flag, 'r1.sluice.drain')
     assert.equal(s.map.tiles[5 * 12 + 6], 'ω')
   })
+
+  it('bolts a sprung mirror to its post: neither pushing nor a bomb shoves it off, while hitting turns it in place', () => {
+    const w = room([
+      '#########',
+      '#.......#',
+      '#...@m..#',
+      '#.......#',
+      '#########',
+    ], {
+      m: { tile: 'μ', ent: { t: 'sprung', hold: 2, until: 'solved' } },
+    })
+    w.s.inv.bombBag = true
+    w.s.inv.bombs = 4
+    w.s.inv.selected = 'bombs'
+    // Leaning east against the bolted mirror never pushes it onto (6,2).
+    hold(w, w.s, 'right', 60)
+    assert.equal(tile(w.s, 5, 2), 'μ', 'push refuses bolted mirror')
+    assert.equal(tile(w.s, 6, 2), '.')
+    // A bomb beside it never blasts it off its spring post either.
+    put(w.s, 4, 2)
+    w.s.hero.dir = 'down'
+    step(w, w.s, inp({ bPress: true }))
+    put(w.s, 1, 2)
+    step(w, w.s, inp(), 140)
+    assert.equal(tile(w.s, 5, 2), 'μ', 'bomb refuses bolted mirror')
+    assert.equal(tile(w.s, 6, 2), '.')
+    // Hitting it with A still rotates it in place.
+    put(w.s, 4, 2)
+    pressA(w, w.s, 'right')
+    assert.equal(tile(w.s, 5, 2), 'ν', 'turns in place on its post')
+  })
 })
 
 describe('the older maps', () => {

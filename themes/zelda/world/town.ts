@@ -251,12 +251,13 @@ export const ARCADE: MapDef = {
             when: { notFlag: 'item:sword' },
             lines: [
               'ROBOT: BEEP. WELCOME TO THE ARCADE. FIFTEEN CABINETS. FREE PLAY. FRESHLY TUNED. BOOP.',
-              'ROBOT: THE FOUR IN THE MIDDLE ARE THE LONG ONES: PIZZA RESCUE, SOLO RESCUE, ADVENTURE, NIGHT OF THE DEAD BATTERY.',
-              'ROBOT: THE BACK WALL IS RUNNING HOT: FORCE PODS, WARP RINGS, DRIFT TURBOS, T-SPINS AND ONE SOLAR MONOLITH.',
+              'ROBOT: THE FOUR IN THE MIDDLE ARE THE LONG ONES: PIZZA RESCUE AND SOLO RESCUE.',
+              'ROBOT: BESIDE THEM: ADVENTURE AND NIGHT OF THE DEAD BATTERY.',
+              'ROBOT: THE BACK WALL RUNS HOT: FORCE PODS, WARP RINGS, DRIFT TURBOS, T-SPINS, SOLAR MONOLITH.',
               'ROBOT: THE ONE LEFT OF THE DOOR IS VECTOR HORIZON. SPACE, LASERS, DRAMA. BOOP.',
               'ROBOT: THE PALE ONE ON THE OTHER SIDE IS ETENE. IT IS NOT LIT. IT IS DRAWN. I DO NOT UNDERSTAND ART. BEEP.',
-              'ROBOT: FACE A CABINET AND PRESS {A}. CHASE PODIUMS AND THE ARCADE LEGEND CROWN ON THE BOARD AT THE BACK.',
-              'ROBOT: THE HANGAR DOOR BACK THERE OPENS THE 3D SHIP BAY: ORBIT YOUR CRAFT, TEST-FIRE CANNONS, CHECK RANKS.',
+              'ROBOT: FACE A CABINET, PRESS {A}. CHASE PODIUMS AND THE CROWN ON THE BACK BOARD.',
+              'ROBOT: THE HANGAR DOOR OPENS THE 3D SHIP BAY: ORBIT YOUR CRAFT, TEST CANNONS, CHECK RANKS.',
               'ROBOT: THE KIDS\' GAMES MOVED NEXT DOOR, TO THE VIP HALL. ACCOUNT HOLDERS ONLY.',
             ],
           },
@@ -445,7 +446,26 @@ export const HOME: MapDef = {
       ent: {
         t: 'npc', id: 'petter', look: 'petter', dir: 'left',
         talk: [
+          {
+            when: { flags: ['book.complete'], not: ['said.petter.book'] }, set: 'said.petter.book',
+            lines: ['PETTER: THIRTY OUT OF THIRTY IN THE MONSTER BOOK? YOU EVEN FOUND THE ONES I FORGOT I DREW.'],
+          },
+          {
+            when: { flags: ['pw.done', 'item:prism'] },
+            lines: [
+              'PETTER: THE SUN SETS AGAIN AND THE PAPERWOOD IS QUIET. YOU ACTUALLY SAW ALL OF IT.',
+              'PETTER: THANKS FOR WALKING ROUND MY LITTLE TOWN, BOTH SIDES OF THE TAPE.',
+            ],
+          },
+          {
+            when: { flag: 'pw.done' },
+            lines: ['PETTER: YOU WENT ALL THE WAY UNDER THE PAPERWOOD? NOT MANY MAKE IT PAST THE FOURTH TRACK.'],
+          },
           { when: { flag: 'item:prism' }, lines: ['PETTER: YOU ACTUALLY FINISHED IT! THANKS FOR WALKING ROUND MY LITTLE TOWN.'] },
+          {
+            when: { flags: ['item:cassette'], not: ['said.petter.sideb'] }, set: 'said.petter.sideb',
+            lines: ['PETTER: OH, YOU FOUND THE B-SIDE! TRY FLIPPING IT IN HERE. MY WALL PRINT STILL REMEMBERS.'],
+          },
           {
             lines: [
               "PETTER: OH, HI! I'M PETTER HAREIM. WELCOME TO MY LITTLE TOWN.",
@@ -689,6 +709,13 @@ export const NIGHT_ARCADE: MapDef = {
         look: 'vendor',
         dir: 'down',
         talk: [
+          {
+            when: { flags: ['pw.done', 'item:prism'] },
+            lines: [
+              'MIKO: THE SUN SETS AGAIN AND THE WOODS WENT QUIET. EVEN THE C64 TAPE DECK STOPPED HISSING.',
+              'MIKO: ELEVEN CABINETS, FREE PLAY ALL NIGHT. YOU EARNED A STOOL.',
+            ],
+          },
           {
             when: { flag: 'item:prism' },
             lines: [

@@ -500,6 +500,33 @@ describe('the way through the wood', () => {
     P.frames(s, 60 * 11)
     assert.ok(Math.abs(alma().x - 52) < 0.2, 'and again, eleven seconds later')
   })
+
+  it('hides Mossa\'s seventeenth-try thermos nook on the west shelf of THE DARK, reachable and cleanly left', () => {
+    const s = hero('spine', 'top')
+    const c = climber(s)
+    P.settle(s)
+    // Climb naturally down to THE DARK's row-29 landing (then detour west off the ladder landing).
+    c.walk(7.4, 4); c.walk(9.6, 5); c.walk(12, 7); c.walk(2.5, 9)
+    c.ladder(1, 15); c.walk(7.5, 15); c.drop(18); c.drop(21)
+    c.walk(8.5, 21); c.ladder(1, 29)
+    // Hop west from the row-29 platform (x=7) across the 2-tile gap onto the west shelf (x=1..4, y=29).
+    c.walk(7.3, 29)
+    c.jump(3.2, 29)
+    c.walk(2.5, 29)
+    c.read('left', /SEVENTEENTH TRY\. DROPPED THE THERMOS/)
+    // Jump up through the upper tissue shelf (row 27) and open the hidden thermos cache (50 bits).
+    c.jump(2.5, 27)
+    const before = s.inv.bits
+    P.face(s, 'left')
+    step(s, inp({ aPress: true, a: true }))
+    P.settle(s)
+    assert.ok(s.flags['chest:spine.thermos'], 'opened hidden Spine thermos chest')
+    assert.equal(s.inv.bits, before + 50)
+    // Drop back to row 29 and jump cleanly back to the main platform.
+    c.drop(29)
+    c.walk(4.6, 29)
+    c.jump(8.0, 29)
+  })
 })
 
 describe('the validator', () => {

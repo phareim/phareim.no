@@ -179,11 +179,11 @@ export const WILDWOOD: MapDef = {
     '?': sign(['CAMP OF THE PARTY. NO GROWN-UPS. (EXCEPT MOSSA. MOSSA IS OK.)']),
     s: sign(
       ['PROJECT HORIZON - RESTRICTED AREA.', 'BY ORDER OF THE DEPARTMENT OF SUNSETS.'],
-      ['PROJECT HORIZON - RESTRICTED AREA.', 'SPONSOR MEMO: DO NOT SPEAK OF THE WOODS NORTH OF THE GROVE.'],
+      ['PROJECT HORIZON - RESTRICTED AREA.', 'MEMO - 1986: DO NOT SPEAK OF THE WOODS NORTH OF THE GROVE.'],
     ),
     k: sign(
       ['A NOTICE, HALF TORN:', '...THE GATE STAYS OPEN UNTIL THE TEST IS DONE.', 'IF SUBJECT L ESCAPES, DO NOT FOLLOW HER INTO THE BRAMBLES...'],
-      ['PROJECT HORIZON MEMO (UN-TORN):', '...THE GATE STAYS OPEN UNTIL THE TEST IS DONE.', 'THE SPONSORS NEVER GAVE A NAME. ONLY A FREQUENCY.'],
+      ['PROJECT HORIZON MEMO (UN-TORN):', '...THE GATE STAYS OPEN UNTIL THE TEST IS DONE.', 'THE SIGNAL NEVER GAVE A NAME. ONLY A FREQUENCY.'],
     ),
     '&': sign(['RADIO HILL. DUSTY\'S TOWER.', 'IF THE LIGHT ON THE MAST BLINKS, HE IS ON THE AIR.']),
     ']': sign(['HORIZON DEEP SITE. ELEVATOR TO THE DEEP LAB.', 'THE GRILLE OPENS WHEN THE WIND IN THE UPPER LAB IS STILLED.']),
@@ -248,6 +248,11 @@ export const WILDWOOD: MapDef = {
           'ALMA: THAT IS MY SPARE BLADE. KEEP IT. IT HAS SEEN MORE OF THE WORLD THAN MINE.',
           'ALMA: I OWE A TROLL MONEY. AFTER THAT, I AM TAKING THE WEEK OFF.',
         ],
+      },
+      {
+        when: { flags: ['pw.alma.met', 'deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], not: ['said.alma.alldecks'] },
+        set: 'said.alma.alldecks',
+        lines: ["ALMA: ALL EIGHT REELS? EVEN BO'S VERSION? ...KEEP THAT ONE OFF THE SHELF."],
       },
       { lines: ['ALMA: SHE LETS ME WIN. SHE THINKS I HAVE NOT NOTICED.'] },
     ], { hide: { notFlag: 'pw.done' } }),

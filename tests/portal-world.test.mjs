@@ -474,7 +474,7 @@ describe('portal world', () => {
     for (let y = adventure.y + 1; y < Math.floor(door.y); y++) assert.match(rows[y][adventure.x], /[.,i]/, `row ${y} blocks the way from the door`)
     // The robot's welcome points at them.
     const robot = Object.values(W.maps.arcade.marks).find(m => m.ent.t === 'npc' && m.ent.id === 'robot').ent.talk[0].lines.join(' ')
-    assert.match(robot, /THE FOUR IN THE MIDDLE ARE THE LONG ONES: PIZZA RESCUE, SOLO RESCUE, ADVENTURE, NIGHT OF THE DEAD BATTERY/)
+    assert.match(robot, /THE FOUR IN THE MIDDLE ARE THE LONG ONES: PIZZA RESCUE AND SOLO RESCUE\..*ADVENTURE AND NIGHT OF THE DEAD BATTERY/)
   })
 
   it('keeps Arcade Hall dialog pixel-font clean and draws every cabinet and board within bounds', async () => {

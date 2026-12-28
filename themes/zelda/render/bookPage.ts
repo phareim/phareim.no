@@ -15,7 +15,7 @@ import { drawMenuTabs, hudFont, menuTabsBox, menuTabsY, type HudFont, type HudSk
 import { MARK_INKS, type Box } from './worldMap'
 import { PAGE_VEIL, pageBottom } from './mapPage'
 import { hasSprite, silhouette, sprite } from './sheet'
-import { sideFolkPic } from './sideActors'
+import { getSideFolkPic } from './pics'
 
 type G = CanvasRenderingContext2D
 
@@ -64,6 +64,8 @@ export interface BookLayout {
   wide: boolean
   tabs: Box
   title: BookLabel
+  /** Crisp gold COMPLETE seal beside the title when every entry (30/30) is filled in and header room permits. */
+  seal: { box: Box; label: BookLabel } | null
   filters: BookFilterBox[]
   cols: number
   rows: number
@@ -170,6 +172,7 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
 
   let fx = sameRow ? hx0 + headerMaxW - pillsTotalW : left + Math.floor((across - pillsTotalW) / 2)
   const fy = sameRow ? headY : headY + LINE + 3
+  const firstFilterX = fx
   const filters: BookFilterBox[] = FILTER_LABELS.map((f, i) => {
     const w = pillWidths[i]!
     const box: Box = { x: fx, y: fy, w, h: pillH }
@@ -185,6 +188,24 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
       active: o.view.filter === f.id,
     }
   })
+
+  // Optional crisp gold COMPLETE seal when 30/30 entries are recorded and header width has room.
+  const complete = totals.seen === totals.total
+  let seal: BookLayout['seal'] = null
+  if (complete) {
+    const sealText = 'COMPLETE'
+    const sealTextW = textW(F, sealText)
+    const sealW = sealTextW + 8
+    const sealX = title.x + title.w + 5
+    const sealMaxX = sameRow ? firstFilterX - 4 : right - 2
+    if (sealX + sealW <= sealMaxX) {
+      const sealY = sameRow ? headY : title.y - Math.floor((pillH - LINE) / 2)
+      if (sealY >= tabs.y + tabs.h && sealY + pillH <= fy + pillH) {
+        const box: Box = { x: sealX, y: sealY, w: sealW, h: pillH }
+        seal = { box, label: label(F, sealText, sealX + 4, sealY + Math.floor((pillH - LINE) / 2)) }
+      }
+    }
+  }
 
   // ---- Footer: keyboard hints + PREV / page count / NEXT ----
   const last: BookLabel[] = []
@@ -329,8 +350,8 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
   const next = page < pages - 1 && countLbl ? makeWord('NEXT >', Math.min(cx0 + contentW - textW(F, 'NEXT >'), countLbl.x + countLbl.w + 14)) : null
 
   return {
-    wide, tabs, title, filters, cols, rows, perPage,
-    totalEntries: list.length, complete: totals.seen === totals.total, page, pages, cursor, cards, detail,
+    wide, tabs, title, seal, filters, cols, rows, perPage,
+    totalEntries: list.length, complete, page, pages, cursor, cards, detail,
     prev, next, count: countLbl, last,
   }
 }
@@ -353,7 +374,7 @@ function drawPortrait(g: G, entry: BestiaryEntry, box: Box, known: boolean, hire
 
   let img: HTMLCanvasElement | null = null
   if (hires) {
-    const pic = known ? sideFolkPic(entry.sprite, false) : sideFolkPic(entry.sprite, false, false, silColor)
+    const pic = known ? getSideFolkPic(entry.sprite, false) : getSideFolkPic(entry.sprite, false, false, silColor)
     if (pic) img = pic.c
   }
   if (!img && hasSprite(entry.sprite)) {
@@ -406,9 +427,17 @@ export function drawBookPage(g: G, s: GameState, vw: number, vh: number, o: Book
   g.fillRect(0, 0, vw, vh)
   drawMenuTabs(g, 'book', vw, L.tabs.y, o.keys, skin)
 
-  // Header tally & filter pills
+  // Header tally, 30/30 gold seal & filter pills
   const complete = L.complete
   F.draw(g, L.title.text, L.title.x, L.title.y, complete ? skin.prize : WHITE, skin.outline)
+  if (L.seal) {
+    const sb = L.seal.box
+    paintFrame(g, sb, '#2b1e0a', skin.prize)
+    g.fillStyle = '#fff1b0'
+    g.fillRect(sb.x + 1, sb.y + 1, 1, 1)
+    g.fillRect(sb.x + sb.w - 2, sb.y + 1, 1, 1)
+    F.draw(g, L.seal.label.text, L.seal.label.x, L.seal.label.y, skin.prize, skin.outline)
+  }
 
   for (const f of L.filters) {
     paintFrame(g, f.box, f.active ? '#231747' : '#120b28', f.active ? skin.hot : '#42316e')

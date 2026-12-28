@@ -11,8 +11,23 @@ import type { MapDef, TalkBranch } from '../types'
 const HOOKS = [3, 5, 7, 9, 11]
 const PAGES = HOOKS.map((_, i) => `took:pw.page${i + 1}`)
 const SEWN = 'got:folio:heartPiece'
+const ALL_DECKS = ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory']
 
 const FOLIO: TalkBranch[] = [
+  {
+    when: { flags: [SEWN, 'book.complete'], not: ['said.folio.book'] }, set: 'said.folio.book',
+    lines: [
+      'FOLIO: THIRTY CREATURES, SKETCHED AND COUNTED? A RIVAL CHRONICLER, IN MY OWN WOODS.',
+      'FOLIO: ...LEAVE IT ON THE SECOND SHELF. BELOW MINE.',
+    ],
+  },
+  {
+    when: { flags: [SEWN, ...ALL_DECKS], not: ['said.folio.alldecks'] }, set: 'said.folio.alldecks',
+    lines: [
+      'FOLIO: ALL EIGHT TAPES? EVEN THE DRIVER AND THE OWL?',
+      'FOLIO: VERY WELL. I SHALL ADD A FOOTNOTE. IN SMALL TYPE.',
+    ],
+  },
   { when: { flags: ['pw.done', SEWN] }, lines: ['FOLIO: SHE CAME IN PERSON. SHE READ ALL OF IT, STANDING UP. SHE CORRECTED THE SWORDS.'] },
   { when: { flag: SEWN }, lines: ['FOLIO: IT NEEDS AN ENDING. THEY ALL DIE IS TRADITIONAL. I AM OPEN TO OTHER IDEAS.'] },
   {
@@ -71,6 +86,20 @@ export const BINDERY: MapDef = {
         lines: ['(AN EMPTY COVER. ON THE SPINE, IN GOLD: THE DEED OF ALMA. BELOW THAT: CONTAINS FENCING.)'],
         alt: [
           { when: { view: 'iso' }, lines: ['(A PLAN, IN THREE HANDS. STEP ONE: GO IN. STEP TWO HAS BEEN CROSSED OUT.)'] },
+          {
+            when: { flags: ['pw.done', SEWN, ...ALL_DECKS] },
+            lines: [
+              '(THERE IS A SIXTH PAGE NOW, IN PENCIL. IT SAYS: AND THEN SOMEBODY WENT AND GOT HER.)',
+              "(IN THE BACK, EIGHT CASSETTES DRAWN IN PENCIL. EVERY VERSION OF THAT NIGHT, EVEN BO'S.)",
+            ],
+          },
+          {
+            when: { flags: [SEWN, ...ALL_DECKS] },
+            lines: [
+              '(FIVE PAGES. THE MARGINS ARE FULL OF PENCIL.)',
+              "(IN THE BACK, EIGHT CASSETTES DRAWN IN PENCIL. EVERY VERSION OF THAT NIGHT, EVEN BO'S.)",
+            ],
+          },
           { when: { flags: ['pw.done', SEWN] }, lines: ['(THERE IS A SIXTH PAGE NOW, IN PENCIL. IT SAYS: AND THEN SOMEBODY WENT AND GOT HER.)'] },
           { when: { flag: SEWN }, lines: ['(FIVE PAGES. THE MARGINS ARE FULL OF PENCIL.)'] },
         ],

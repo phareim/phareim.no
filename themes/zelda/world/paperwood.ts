@@ -247,6 +247,7 @@ export const PAPERWOOD: MapDef = {
           'ERASE: I ONLY GO WHERE I AM POINTED. ASK WHO POINTED.',
         ],
       },
+      { when: { view: 'iso', notFlag: 'pw.done' }, lines: ['ERASE: ON THIS SIDE MY HEAD IS WARM. FORTY YEARS AGO I STILL HAD MY WORK AHEAD OF ME.'] },
       { when: { item: 'trackBoots' }, lines: ['ERASE: IS THAT THEM? KEEP IT AWAY FROM ME. I MEAN IT KINDLY.'] },
       { lines: ['ERASE: I ONLY GO WHERE I AM POINTED. ASK WHO POINTED.'] },
     ]),
@@ -260,12 +261,14 @@ export const PAPERWOOD: MapDef = {
           'RECORD: SHE HAD PUT HER GOOD SHOES ON FOR IT. I DO NOT ASK.',
         ],
       },
+      { when: { view: 'iso', notFlag: 'pw.done' }, lines: ['RECORD: PRESS THE RED ONE, SHE SAID. THEN BREAK THE TAB. BOTH HANDS SHOOK EVEN THEN.'] },
       { when: { flag: 'pw.tape.down' }, lines: ['RECORD: HE IS DOWN THERE, AND WHAT HE HAS ON IS NEARLY WORN OUT.', 'RECORD: HE WILL WANT SOMETHING CLEAN. DO NOT LET HIM GET ME AND YOU IN ONE ROOM.'] },
       { when: { item: 'pencil' }, lines: ['RECORD: THAT PENCIL. SHE HAD IT BEHIND HER EAR, THE ONE WHO LEANED ON ME.'] },
       { lines: ['RECORD: BROWN TAPE, OVER A BROKEN TAB. IT WAS GOOD TAPE, TOO.'] },
     ], {}, ','),
     z: npc('play', 'headPlay', [
       { when: { flag: 'pw.done' }, lines: ['PLAY: I KEPT A COPY OF THE FIGHT. NOT OF HIM. ONLY OF HER.'] },
+      { when: { view: 'iso', notFlag: 'pw.done' }, lines: ['PLAY: ON THIS SIDE THE REEL IS STILL FULL. ELEVEN SECONDS HAVE NOT EVEN STARTED YET.'] },
       {
         lines: [
           'PLAY: FORTY YEARS I PLAYED THE SAME ELEVEN SECONDS. A WOMAN AND A SORCERER, SWORD TO SWORD.', 'PLAY: SHE NEVER LOST ONCE.',
@@ -302,6 +305,7 @@ export const PAPERWOOD: MapDef = {
     // ---- Folk of folded paper ----
     v: npc('papersoldier', 'papersoldier', [
       { when: { flag: 'pw.done' }, lines: ['SOLDIER: WE LOST? ...WHO DO I GIVE THE TREE TO?'] },
+      { when: { view: 'iso', notFlag: 'pw.done' }, lines: ['SOLDIER: HALT! THERE ARE A HUNDRED OF US ON THIS SIDE. DO NOT COUNT TOO CLOSELY.'] },
       { lines: ['SOLDIER: HALT! WHO GOES THERE, AND WHO IS WINNING?', 'SOLDIER: I AM TO HOLD THIS TREE UNTIL RELIEVED. THAT WAS A WEDNESDAY.'] },
     ]),
     l: npc('paperboat', 'paperboat', [

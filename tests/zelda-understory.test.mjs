@@ -229,6 +229,11 @@ describe('the Understory', () => {
     const guard = () => s.map.enemies.filter(e => e.kind === 'paperguard' && e.cell === s.zoneIndex)
     go(s, ARMOURY, 2, 5)
     for (const e of guard()) Object.assign(e, { x: e.home.x, y: e.home.y, stun: 999 })
+    // Leaning east into the bolted east shield never shoves it off its post onto plate θ at (13, 8).
+    go(s, ARMOURY, 11, 8)
+    P.frames(s, 60, P.inp({ move: { x: 1, y: 0 } }))
+    assert.equal(tile(s, at(...ARMOURY, 12, 8)), 'ν', 'bolted shield stays on its spring post')
+    assert.equal(tile(s, at(...ARMOURY, 13, 8)), 'θ', 'plate beside bolted shield stays clear')
     go(s, ARMOURY, 13, 8)
     P.frames(s, 5)
     assert.ok(s.map.phys.beams.length, 'daylight, while he stands there')

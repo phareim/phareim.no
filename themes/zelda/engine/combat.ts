@@ -5,7 +5,7 @@
 import type { DropKind, Enemy, EnemyKind, GameEvent, GameState, ItemId, World } from '../types'
 import { HERO_R, INVULN, KNOCK_SPEED, KNOCK_TIME, MAX_BITS, ROLL_IFRAMES, TOUGH } from '../types'
 import { STATS } from './spawn'
-import { bestiaryKeyOf } from '../kills'
+import { BOOK_COMPLETE_FLAG, bestiaryKeyOf, isBookComplete } from '../kills'
 import { WILD_KINDS, wildFoeRule } from './wildFoes'
 import { chance, clamp, nextId, rnd } from './util'
 import { addKeys, cellRect, circleBlocked, mapInfo, setFlag, type MapInfo } from './map'
@@ -420,6 +420,9 @@ export function killEnemy(c: Ctx, e: Enemy) {
   const first = recordKill(c, e)
   c.ev.push({ type: 'kill', x: e.x, y: e.y, kind: e.kind, ...(first ? { first: true } : {}) })
   if (e.once) setFlag(c.s, e.once)
+  if (!c.s.demo && !c.s.flags[BOOK_COMPLETE_FLAG] && isBookComplete(c.s.kills, f => c.s.flags[f] === true)) {
+    setFlag(c.s, BOOK_COMPLETE_FLAG)
+  }
   // A reward that waits on this fall and is to lie where it happened.
   for (const p of c.s.map.pickups) if (p.atFall && p.appear && 'flag' in p.appear && p.appear.flag === e.once) Object.assign(p, footing(c, e))
   if (BOSSES.has(e.kind)) {

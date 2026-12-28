@@ -528,4 +528,32 @@ describe('progression, gates and Echo floor safety', () => {
     assert.equal(s.map.tiles[43 * s.map.w + 30], 'O', 'pier drops back to pit on Side A')
     assert.equal(s.echo, null, 'echo does not float over dropped pit')
   })
+
+  it('sets book.complete on the 30th Monster Book entry and backfills veteran 30/30 saves in parseSave', () => {
+    const REGULAR = [
+      'blob', 'bat', 'dasher', 'spitter', 'zapper', 'skull', 'hound', 'drone', 'crab', 'wisp',
+      'wraith', 'toad', 'boar', 'glitch', 'coil', 'floater', 'silverfish', 'crane', 'tapeworm', 'hiss', 'paperguard',
+    ]
+    const BOSS_FLAGS = ['miniboss', 'boss', 'llama', 'mistral', 'deepseek', 'gemini', 'under.bert', 'under.whisper', 'under.overdub']
+    // Live gameplay: 29/30 leaves book.complete unset; slaying the 30th sets flags['book.complete'] immediately.
+    const s = newGame()
+    s.kills = Object.fromEntries(REGULAR.filter(k => k !== 'blob').map(k => [k, 1]))
+    for (const f of BOSS_FLAGS) s.flags[f] = true
+    assert.ok(!s.flags['book.complete'], '29/30 is not complete yet')
+    const blob = s.map.enemies.find(e => e.kind === 'blob')
+    assert.ok(blob)
+    Z.killEnemy(Z.ctx(Z.WORLD, s, []), blob)
+    assert.equal(s.flags['book.complete'], true, '30/30 sets book.complete immediately')
+    // Veteran save backfill: parseSave adds book.complete when all 30 entries are covered (regular kills + boss once flags).
+    const vet = Z.toSave(s)
+    vet.flags = vet.flags.filter(f => f !== 'book.complete')
+    const parsed = Z.parseSave(JSON.parse(JSON.stringify(vet)))
+    assert.ok(parsed && parsed.flags.includes('book.complete'), 'veteran 30/30 save backfills book.complete')
+    // Incomplete save (29/30) never backfills book.complete.
+    const partial = Z.toSave(s)
+    partial.flags = partial.flags.filter(f => f !== 'book.complete')
+    delete partial.kills.paperguard
+    const parsedPartial = Z.parseSave(JSON.parse(JSON.stringify(partial)))
+    assert.ok(parsedPartial && !parsedPartial.flags.includes('book.complete'), '29/30 save does not backfill')
+  })
 })

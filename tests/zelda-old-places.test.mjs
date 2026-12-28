@@ -41,7 +41,7 @@ const PEOPLE = {
   },
   'owl': { happen: [['deck.grove'], ['pw.done']], due: [] },
   'ghost': { happen: [['item:cassette'], ['item:sword', 'item:bombBag'], ['pw.done'], ['luna']], due: [] },
-  'q.act.busker': { happen: [['deck.whisper'], ['deck.leader'], ['deck.label'], ['deck.window'], ['item:trackEngine'], ['pw.done']], due: [] },
+  'q.act.busker': { happen: [['deck.whisper'], ['deck.leader'], ['deck.label'], ['deck.window'], ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], ['item:trackEngine'], ['pw.done']], due: [] },
   'q.map.kid': { happen: [['pw.done']], due: [] },
 }
 
@@ -216,5 +216,33 @@ describe('what the wood leaves in the old places', () => {
     assert.equal(s.luna, null, 'not under the wood')
     Z.enterMap(Z.WORLD, s, 'paperwood', 'spine', [])
     assert.ok(s.luna, 'by the hole, listening')
+  })
+
+  it('answers when all eight tapes are heard or all thirty foes are in the Monster Book, without masking gifts', () => {
+    const ALL_DECKS = ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory']
+    const PAGES = [1, 2, 3, 4, 5].map(n => `took:pw.page${n}`)
+    // Folio still sews the book and gives his Heart Piece before commenting on the Monster Book or all 8 decks.
+    const f = beside('folio', [...PAGES, ...ALL_DECKS, 'book.complete'])
+    P.pressA(f)
+    assert.equal(f.flags['got:folio:heartPiece'], true, 'Folio gift is never masked')
+    P.pressA(f)
+    assert.equal(f.flags['said.folio.book'], true)
+    P.pressA(f)
+    assert.equal(f.flags['said.folio.alldecks'], true)
+    // Alma still sets pw.alma.met on first meeting before commenting on all 8 decks.
+    const a = Z.createGame(Z.WORLD, { seed: 5, at: { map: 'overworld', entry: 'start' } })
+    for (const flag of ['pw.done', ...ALL_DECKS]) a.flags[flag] = true
+    Z.enterMap(Z.WORLD, a, 'wildwood', 'mossa', [])
+    P.talkTo(a, 'alma')
+    assert.equal(a.flags['pw.alma.met'], true, 'Alma first meet is never masked')
+    P.talkTo(a, 'alma')
+    assert.equal(a.flags['said.alma.alldecks'], true)
+    // Bert & Petter react once to Monster Book 30/30 completion.
+    const b = beside('bert', ['under.bert', 'book.complete'])
+    P.pressA(b)
+    assert.equal(b.flags['said.bert.book'], true)
+    const p = beside('petter', ['book.complete'])
+    P.pressA(p)
+    assert.equal(p.flags['said.petter.book'], true)
   })
 })

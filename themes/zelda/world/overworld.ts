@@ -173,6 +173,11 @@ export const OVERWORLD: MapDef = {
       ent: {
         t: 'npc', id: 'q.act.busker', look: 'guitar',
         talk: [
+          {
+            when: { flags: ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], not: ['said.bo.alldecks'] },
+            set: 'said.bo.alldecks',
+            lines: ['BO: ALL EIGHT REELS? LOOK, THE POND WAS DARK AND THE HEADLIGHTS WERE GOOD. MOSTLY I LED IT.'],
+          },
           { when: { flag: 'pw.done' }, lines: ['BO: SHE IS BACK? TALL, SWORD, GIVES ORDERS? ...SHE IS GOING TO ASK ABOUT THE VAN.'] },
           { when: { item: 'trackEngine' }, lines: ['BO: THE LIGHTS ARE STILL ON? ...I TOLD THEM THAT WAS A GOOD VAN.'] },
           { when: { flag: 'deck.window' }, lines: ['BO: I DID NOT CRASH IT. I PARKED IT. THE POND WAS NOT MARKED.'] },

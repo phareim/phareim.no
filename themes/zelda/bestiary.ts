@@ -50,7 +50,7 @@ export const BESTIARY: readonly BestiaryEntry[] = [
   // ---- Bosses & Minibosses ---------------------------------------------
   { id: 'knight', name: 'SHIELD KNIGHT', boss: true, sprite: 'knight_down_0', habitat: 'THE NEON SHRINE', flavor: 'HELD THE SHRINE HALL FOR YEARS BEHIND THAT SHIELD. NEVER HEARD THE SHIFT ENDED.', once: ['miniboss', 'echobarrow.shield1', 'echobarrow.shield2'] },
   { id: 'king', name: 'STATIC KING', boss: true, sprite: 'king_0', habitat: 'THE NEON SHRINE', flavor: 'CROWNED IN DEAD TELEVISION. STOLE THE SUN PRISM SO THE NIGHT WOULD NOT CHANGE CHANNELS.', once: ['boss'] },
-  { id: 'llama', name: 'WOOL LLAMA', boss: true, sprite: 'llama_down_0', habitat: 'HORIZON LAB', flavor: 'ESCAPED TEST SUBJECT. THE LAB TAG READS L.L.A.M.A., WHICH NOBODY EVER EXPLAINED.', once: ['llama'] },
+  { id: 'llama', name: 'L.L.A.M.A.', boss: true, sprite: 'llama_down_0', habitat: 'HORIZON LAB', flavor: 'ESCAPED UPPER-WING TEST SUBJECT. NOBODY EVER EXPLAINED WHAT THE LETTERS STOOD FOR.', once: ['llama'] },
   { id: 'mistral', name: 'MISTRAL', boss: true, sprite: 'mistral_0', habitat: 'HORIZON LAB', flavor: 'PROJECT HORIZON BOTTLED A GALE IN THE UPPER WING. IT HAS BEEN TRYING TO LEAVE SINCE.', once: ['mistral'] },
   { id: 'deepseek', name: 'DEEPSEEK', boss: true, sprite: 'deepseek_0', habitat: 'THE DEEP LAB', flavor: 'SWIMS THROUGH CONCRETE LIKE BLACK WATER. THE LOWER STAFF STOPPED MOPPING.', once: ['deepseek'] },
   { id: 'gemini', name: 'GEMINI TWINS', boss: true, sprite: 'gemini_a_0', habitat: 'THE OTHER SIDE', flavor: 'TWO HALVES OF ONE BROADCAST, TUNED TO THE SAME FREQUENCY IN STEREO.', once: ['gemini'] },

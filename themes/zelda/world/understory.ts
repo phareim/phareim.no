@@ -355,7 +355,19 @@ export const UNDERSTORY: MapDef = {
     // ---- The three of them, and what they leave ----
     ...bossMarks({
     B: { ent: { t: 'enemy', kind: 'bert', once: 'under.bert' } },
-    b: { ent: { t: 'npc', id: 'bert', look: 'bert', dir: 'down', hide: { notFlag: 'under.bert' }, talk: [{ when: { flag: 'pw.done' }, lines: ['BERT: SHE HAS OFFERED ME A POSITION. SPARRING. I SAID I WOULD BE [MASK]. HONOURED.'] }, { lines: ['BERT: I AM BETWEEN EMPLOYERS.'] }] } },
+    b: {
+      ent: {
+        t: 'npc', id: 'bert', look: 'bert', dir: 'down', hide: { notFlag: 'under.bert' },
+        talk: [
+          {
+            when: { flags: ['book.complete'], not: ['said.bert.book'] }, set: 'said.bert.book',
+            lines: ['BERT: EVERY LAST ONE OF US IN YOUR LITTLE BOOK? I DO HOPE YOU GOT MY GOOD [MASK]. PROFILE.'],
+          },
+          { when: { flag: 'pw.done' }, lines: ['BERT: SHE HAS OFFERED ME A POSITION. SPARRING. I SAID I WOULD BE [MASK]. HONOURED.'] },
+          { lines: ['BERT: I AM BETWEEN EMPLOYERS.'] },
+        ],
+      },
+    },
     A: { ent: { t: 'item', id: 'under.echo', item: 'echo', appear: { flag: 'under.bert' } } },
     W: { ent: { t: 'enemy', kind: 'whisper', once: 'under.whisper' } },
     c: { ent: { t: 'item', id: 'under.voice', item: 'trackVoice', appear: { flag: 'under.whisper' }, lines: ['(ELEVEN SECONDS, VERY FAINT. TWO SWORDS, AND A WOMAN OUT OF BREATH. SHE SAYS: AGAIN.)'] } },
@@ -387,7 +399,16 @@ export const UNDERSTORY: MapDef = {
     }),
 
     // ---- FOOT OF THE PAGE: the gate is open while somebody stands on the plate, and for good once you are through. ----
-    p: { ent: { t: 'sign', lines: ['PROJECT HORIZON. LISTENING POST 1. OUR SPONSOR THANKS YOU FOR YOUR SILENCE.'] } },
+    p: {
+      ent: {
+        t: 'sign',
+        lines: ['PROJECT HORIZON. LISTENING POST 1. OUR SPONSOR THANKS YOU FOR YOUR SILENCE.'],
+        alt: {
+          when: { view: 'iso' },
+          lines: ['PROJECT HORIZON. LISTENING POST 1 - 1986.', 'CONTRACT SIGNED IN PENCIL. SIGNATURE UNREADABLE.'],
+        },
+      },
+    },
     '1': { ent: { t: 'gate', open: { plates: ['foot'] }, latch: { flag: 'under.landing.seen' } } },
     '2': { tile: 'θ', ent: { t: 'plate', id: 'foot' } },
 
@@ -399,7 +420,16 @@ export const UNDERSTORY: MapDef = {
 
     // ---- THE FAINT ROOM ----
     u: { ent: { t: 'spool', flag: 'under.faint', toggle: true } },
-    P: { ent: { t: 'sign', lines: ['NOTICE. STAFF MUST NOT LEAVE GAPS IN CONVERSATION. SOMETHING FILLS THEM.'] } },
+    P: {
+      ent: {
+        t: 'sign',
+        lines: ['NOTICE. STAFF MUST NOT LEAVE GAPS IN CONVERSATION. SOMETHING FILLS THEM.'],
+        alt: {
+          when: { view: 'iso' },
+          lines: ['NOTICE - 1986: NIGHT SHIFT REPORTS A POLITE VOICE ON THE INTERCOM.', 'WE DO NOT HAVE AN INTERCOM.'],
+        },
+      },
+    },
 
     // ---- THE CUTTINGS: the small key, when nothing in there moves any more, on either side. ----
     r: { tile: ';', ent: { t: 'enemy', kind: 'silverfish' } },
@@ -435,6 +465,10 @@ export const UNDERSTORY: MapDef = {
       ent: {
         t: 'sign', set: 'under.typing.read',
         lines: ['TRANSCRIPT. NIGHT 1: (SILENCE). NIGHT 2: (SILENCE). NIGHT 3: THANK YOU FOR WATCHING.', '(ONE MACHINE IS STILL TYPING. IT SAYS: STANDS. READS THIS. LOOKS BEHIND.)'],
+        alt: {
+          when: { flag: 'pw.done' },
+          lines: ['TRANSCRIPT. NIGHT 1: (SILENCE). NIGHT 2: (SILENCE). NIGHT 3: THANK YOU FOR WATCHING.', '(THE PAPER FEED HAS STOPPED. ONE LAST LINE IN PENCIL: THANK YOU FOR LISTENING.)'],
+        },
       },
     },
     T: { ent: { t: 'gate', trap: true, when: { flag: 'under.typing.read' } } },

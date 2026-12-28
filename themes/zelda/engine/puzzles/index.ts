@@ -234,6 +234,8 @@ function shove(c: Ctx, tx: number, ty: number, dx: number, dy: number): boolean 
   const m = s.map
   const t = tileAt(m, tx, ty)
   const from = ty * m.w + tx
+  // A mirror bolted to a spring post turns in place, never slides off its post (push or blast).
+  if (pz(c).sprung.has(from)) return false
   let x = tx
   let y = ty
   let fills = -1

@@ -95,9 +95,48 @@ chest.picture = (big: boolean, open: boolean) => chestPic2x(big, open)
 // ---------------------------------------------------------------------------
 
 let still: { of: MapState; version: number; canvas: HTMLCanvasElement } | null = null
-onForget(() => { still = arrow = null })
+
+// 2× cut-paper dust puffs emitted on landing, stomp impact, and roll launch (bounded pool, zero idle allocs).
+interface SideDust { x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; color: string }
+const MAX_DUST = 16
+const dustPool: SideDust[] = []
+let dustMapId = ''
+let dustLastT = -1
+let wasSideGround = true
+let wasSideDive = false
+let wasSideRoll = false
+
+function resetSideDust(mapId = ''): void {
+  dustPool.length = 0
+  dustMapId = mapId
+  dustLastT = -1
+  wasSideGround = true
+  wasSideDive = false
+  wasSideRoll = false
+}
+
+function spawnSideDust(x: number, y: number, count: number, burst = false): void {
+  for (let i = 0; i < count; i++) {
+    const dir = (i % 2 === 0 ? -1 : 1) * (0.55 + ((i >> 1) * 0.45))
+    const p: SideDust = {
+      x: x + dir * 2.5,
+      y: y - 1 - (i % 2),
+      vx: dir * (burst ? 26 : 16),
+      vy: -(burst ? 18 : 10) - (i % 3) * 4,
+      t: 0,
+      life: burst ? 0.3 : 0.22,
+      size: burst ? 2 : 1.5,
+      color: burst && i % 3 === 0 ? CYAN : '#faf0dc',
+    }
+    if (dustPool.length >= MAX_DUST) dustPool.shift()
+    dustPool.push(p)
+  }
+}
+
+onForget(() => { still = arrow = null; resetSideDust() })
 /** The map is left: what was painted for the whole of it is large, and its memory goes back now. */
 export function leaveSide(): void {
+  resetSideDust()
   if (!still) return
   still.canvas.width = still.canvas.height = 0
   sideScene(still.of.id)?.leave?.()
@@ -153,6 +192,54 @@ function backdrop(k: SideKit, ink: Ink, z: Rect) {
       r(g, 'rgba(250,240,220,0.14)', bx, by, 1, tall)
       for (let wy = by + 5; wy < by + tall - 4; wy += 9) if (hash2(i, wy - by, 55) > 0.62) r(g, ink.top, bx + 4 + Math.floor(hash2(i, wy - by, 56) * (wide - 9)), wy, 2, 3)
     }
+  }
+  g.restore()
+}
+
+/**
+ * 2× shadow-box mid-parallax layer (0.35× camera drift) painted over `scene.back` and under the foreground tiles:
+ * hanging cut-paper book-spine ribbons & subtle timber cross-rafters with cream scissor-cut rims and drop shadows.
+ */
+function midParallax(k: SideKit, ink: Ink, z: Rect) {
+  const { g, cx, cy, vw, vh } = k
+  const x = z.x * T - cx
+  const y = z.y * T - cy
+  const w = z.w * T
+  const h = z.h * T
+  const mx = Math.round((cx - (z.x * T + (w - vw) / 2)) * 0.35)
+  const my = Math.round((cy - (z.y * T + (h - vh) / 2)) * 0.35)
+  g.save()
+  g.beginPath()
+  g.rect(x, y, w, h)
+  g.clip()
+  // Soft shadow-box hanging paper tape strips / bookmark ribbons from the room's upper lip.
+  for (let i = 0; i < Math.ceil(w / 62) + 1; i++) {
+    const sw = 7 + Math.floor(hash2(i, z.y, 71) * 5)
+    const sh = 20 + Math.floor(hash2(i, z.y, 72) * 34)
+    const sx = x + mx + 14 + i * 62 + Math.floor(hash2(i, z.y, 73) * 16)
+    const sy = y + Math.round(my * 0.25)
+    // Drop shadow onto the pressed-leaf wallpaper behind
+    r(g, 'rgba(5,3,12,0.28)', sx + 2, sy, sw, sh + 2)
+    // Cut-paper ribbon body (translucent over wallpaper so leaves peek warmly around it)
+    g.globalAlpha = 0.72
+    r(g, ink.shade, sx, sy, sw, sh - 3)
+    r(g, ink.shade, sx, sy + sh - 3, Math.floor(sw / 2) - 1, 3)
+    r(g, ink.shade, sx + Math.ceil(sw / 2) + 1, sy + sh - 3, Math.floor(sw / 2) - 1, 3)
+    // Cream scissor-cut highlight rim + subtle bookbinder's thread stitches down the center
+    g.globalAlpha = 0.42
+    r(g, '#faf0dc', sx, sy, 1, sh)
+    r(g, '#faf0dc', sx + sw - 1, sy, 1, sh)
+    for (let dy = 5; dy < sh - 5; dy += 6) r(g, '#faf0dc', sx + Math.floor(sw / 2), sy + dy, 1, 2.5)
+    g.globalAlpha = 1
+  }
+  // Distant shadow-box cross-rafter casting a gentle horizontal shelf shadow behind the ledges.
+  const beamY = y + Math.round(my * 0.45) + Math.round(h * 0.28)
+  if (beamY > y - 8 && beamY < y + h + 8) {
+    r(g, 'rgba(5,3,12,0.22)', x, beamY + 4, w, 3)
+    g.globalAlpha = 0.52
+    r(g, ink.shade, x, beamY, w, 4)
+    r(g, '#faf0dc', x, beamY, w, 0.5)
+    g.globalAlpha = 1
   }
   g.restore()
 }
@@ -396,13 +483,15 @@ export function paintSide(k: SideKit, s: GameState) {
   const scene = sideScene(m.id)
   for (const z of zones) {
     backdrop(k, ink, z)
-    if (!scene?.back) continue
-    g.save()
-    g.beginPath()
-    g.rect(z.x * T - cx, z.y * T - cy, z.w * T, z.h * T)
-    g.clip()
-    scene.back(k, s, z)
-    g.restore()
+    if (scene?.back) {
+      g.save()
+      g.beginPath()
+      g.rect(z.x * T - cx, z.y * T - cy, z.w * T, z.h * T)
+      g.clip()
+      scene.back(k, s, z)
+      g.restore()
+    }
+    midParallax(k, ink, z)
   }
   // Static 2× tile layer drawn at exact logical map dimensions -> 1:1 hi-res pixels on our 2× buffer!
   g.drawImage(layerOf(world, m), -cx, -cy, m.w * T, m.h * T)
@@ -474,6 +563,43 @@ export function paintSide(k: SideKit, s: GameState) {
     k.foe(e)
   }
   if (s.hero.x > -10) hero(k, s)
+  // Step & paint 2× tactile cut-paper dust puffs (landing, stomp impact, roll launch; off in reducedMotion).
+  if (dustMapId !== m.id) resetSideDust(m.id)
+  if (!reduced && s.hero.x > -10) {
+    const sd = s.hero.side
+    const ground = !!sd?.ground
+    const dive = !!sd?.dive
+    const roll = s.hero.act === 'roll'
+    const fx = s.hero.x * T
+    const fy = (s.hero.y + HERO_R) * T
+    if (!wasSideGround && ground && !sd?.ladder) spawnSideDust(fx, fy, wasSideDive ? 6 : 4, wasSideDive)
+    else if (!wasSideRoll && roll && ground) spawnSideDust(fx, fy, 3, false)
+    wasSideGround = ground
+    wasSideDive = dive
+    wasSideRoll = roll
+    const dt = dustLastT >= 0 ? Math.max(0, Math.min(0.05, time - dustLastT)) : 0
+    dustLastT = time
+    for (let i = dustPool.length - 1; i >= 0; i--) {
+      const p = dustPool[i]!
+      p.t += dt
+      if (p.t >= p.life) { dustPool.splice(i, 1); continue }
+      p.x += p.vx * dt
+      p.y += p.vy * dt
+      p.vx *= 0.9
+      p.vy += 26 * dt
+      const q = 1 - p.t / p.life
+      const px = p.x - cx
+      const py = p.y - cy
+      const sz = Math.max(0.5, p.size * (0.55 + 0.45 * q))
+      g.save()
+      g.globalAlpha = q * 0.9
+      r(g, '#3a2a1d', px - sz * 0.5 - 0.5, py - sz * 0.5 - 0.5, sz + 1, sz + 1)
+      r(g, p.color, px - sz * 0.5, py - sz * 0.5, sz, sz)
+      g.restore()
+    }
+  } else if (reduced && dustPool.length) {
+    dustPool.length = 0
+  }
   paintCrtCassetteFrame(k, s, ink, (cellDef(info, s.zoneIndex)?.track ?? info.def.track) === 'boss')
 }
 

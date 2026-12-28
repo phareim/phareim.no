@@ -127,6 +127,7 @@ describe('Monster Book layout', () => {
           const topParts = [
             ['tabs', L.tabs],
             ['title', L.title],
+            ...(L.seal ? [['seal', L.seal.box]] : []),
             ...L.filters.map(f => [`filter:${f.id}`, f.box]),
             ...L.cards.map(c => [`card:${c.entry.id}`, c.box]),
             ...(L.detail ? [['detail', L.detail.box]] : []),
@@ -168,7 +169,38 @@ describe('Monster Book layout', () => {
               assert.ok(!meets(inner[i][1], inner[j][1]), `${where}: detail.${inner[i][0]} overlaps detail.${inner[j][0]}`)
             }
           }
+          assert.equal(L.complete, false, `${where}: partial kills should not be complete`)
+          assert.equal(L.seal, null, `${where}: partial kills should not draw COMPLETE seal`)
         }
+      }
+    }
+
+    // Full 30/30 completion: sets complete = true and places the gold COMPLETE seal cleanly with zero overlap.
+    const allKills = Object.fromEntries(B.BESTIARY.map(e => [e.id, 1]))
+    for (const scr of SCREENS) for (const density of [1, 2]) {
+      const skin = density === 2 ? B.HIRES_WINDOW_SKIN : B.NEON_SKIN
+      const F = B.hudFont(skin)
+      const { vw, vh, css, bottom } = grid(scr, density)
+      const page = { x: scr.safe?.left ?? 0, y: scr.safe?.top ?? 0, w: vw - (scr.safe?.left ?? 0) - (scr.safe?.right ?? 0), h: bottom - (scr.safe?.top ?? 0) }
+      const L = B.bookPageLayout(vw, vh, {
+        kills: allKills,
+        flags: {},
+        view: { filter: 'all', page: 0, cursor: 0 },
+        css,
+        keys: !scr.touch,
+        tabKeys: scr.touch ? B.TOUCH_KEYS : B.KEYBOARD_KEYS,
+        bottom,
+        safe: scr.safe,
+        font: F,
+      })
+      const where = `complete ${scr.w}x${scr.h} d=${density}`
+      assert.equal(L.complete, true, where)
+      if (vw >= 240) assert.ok(L.seal, `${where}: wide enough header should show COMPLETE seal`)
+      if (L.seal) {
+        assert.ok(within(L.seal.box, page), `${where}: seal outside page`)
+        assert.ok(!meets(L.seal.box, L.title), `${where}: seal overlaps title`)
+        assert.ok(!meets(L.seal.box, L.tabs), `${where}: seal overlaps tabs`)
+        for (const f of L.filters) assert.ok(!meets(L.seal.box, f.box), `${where}: seal overlaps filter ${f.id}`)
       }
     }
   })

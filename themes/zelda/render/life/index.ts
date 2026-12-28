@@ -15,6 +15,7 @@ import moonbloom from './moonbloom'
 import owlwatch from './owlwatch'
 import pitweaver from './pitweaver'
 import ribbonkit from './ribbonkit'
+import wicktail from './wicktail'
 import wisps from './wisps'
 import { keptMap } from '../../../base/pixel/kept'
 export type { Critter, LifeCtx } from './types'
@@ -30,6 +31,7 @@ export const CRITTERS: readonly Critter[] = [
   owlwatch,
   pitweaver,
   ribbonkit,
+  wicktail,
   wisps,
 ]
 

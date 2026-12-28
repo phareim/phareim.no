@@ -1770,6 +1770,8 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
   let master!: GainNode
   let sfxBus!: GainNode
   let musicBus!: GainNode
+  /** Walkman auto-reverse lowpass filter on `musicBus` (transparent at rest; dips on `tapeFlip`). */
+  let tapeFilter: BiquadFilterNode | null = null
   let hall!: ConvolverNode
   let gatedVerb!: ConvolverNode
   let sfxVerb!: ConvolverNode
@@ -1837,7 +1839,12 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     sfxBus.connect(master)
     musicBus = c.createGain()
     musicBus.gain.value = MUSIC_LEVEL
-    musicBus.connect(master)
+    tapeFilter = c.createBiquadFilter()
+    tapeFilter.type = 'lowpass'
+    tapeFilter.frequency.value = Math.min(20000, Math.floor(c.sampleRate * 0.49))
+    tapeFilter.Q.value = 0.7
+    musicBus.connect(tapeFilter)
+    tapeFilter.connect(master)
 
     noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
     const nd = noise.getChannelData(0)
@@ -3228,8 +3235,20 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       tone({ f: 38, to: 116, dur: 0.5, type: 'sawtooth', vol: 0.075, at: 0.07, attack: 0.12, lp: 420 })
       nz({ dur: 0.9, vol: 0.05, type: 'highpass', f: 3600, at: 0.1, attack: 0.3 })
     },
-    // Turning the cassette over: door clack, plastic flip, head-drop latch, and a brief magnetic-tape hiss breath.
+    // Turning the cassette over: door clack, plastic flip, head-drop latch, Walkman auto-reverse
+    // lowpass dip across `musicBus` synced to the 0.34 s tape wipe, and a warm ferric hiss breath.
     tapeFlip() {
+      if (ac && tapeFilter) {
+        const now = ac.currentTime
+        const open = Math.min(20000, Math.floor(ac.sampleRate * 0.49))
+        const dip = Math.min(750, Math.floor(open * 0.35))
+        const f = tapeFilter.frequency
+        f.cancelScheduledValues(now)
+        f.setValueAtTime(Math.max(dip, f.value || open), now)
+        f.exponentialRampToValueAtTime(dip, now + 0.085)
+        f.setValueAtTime(dip, now + 0.145)
+        f.exponentialRampToValueAtTime(open, now + 0.325)
+      }
       nz({ dur: 0.024, vol: 0.46, f: 1900, q: 2.2 })
       tone({ f: 170, to: 82, dur: 0.055, type: 'sine', vol: 0.36 })
       nz({ dur: 0.02, vol: 0.3, f: 2800, q: 2.8, at: 0.052 })
@@ -3237,6 +3256,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       nz({ dur: 0.022, vol: 0.42, f: 3400, q: 3.2, at: 0.112 })
       tone({ f: 138, to: 66, dur: 0.07, type: 'sine', vol: 0.38, at: 0.112 })
       nz({ dur: 0.2, vol: 0.065, type: 'highpass', f: 3200, at: 0.095, attack: 0.04 })
+      nz({ dur: 0.24, vol: 0.045, type: 'bandpass', f: 2400, q: 0.9, at: 0.085, attack: 0.04 })
     },
     // STAND CLEAR: a cassette mechanism refusing to turn — dull double-click and a brief stalled-capstan hum.
     tapeJam() {
@@ -3916,6 +3936,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       unparkRadio()
       if (live) live.close().catch(() => {})
       ac = live = null
+      tapeFilter = null
       grit = null
       grit16 = null
       ringing = []

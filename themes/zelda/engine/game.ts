@@ -28,7 +28,7 @@ import { TILE_INFO } from '../world/tiles'
 import { terrainLevel } from './terrain'
 import { resetPuzzleRoom } from './puzzles/index'
 import { cleanExplored, revealAround, reveal } from './explore'
-import { cleanKills } from '../kills'
+import { BOOK_COMPLETE_FLAG, cleanKills, isBookComplete } from '../kills'
 import { ART_IDS, endMoves, resetMoves, stepSlow } from './moves'
 
 function freshInv(): Inventory {
@@ -771,6 +771,9 @@ export function parseSave(raw: unknown): SaveData | null {
   const extraFlags: string[] = []
   if (taught) extraFlags.push('item:artHop')
   if (backfillCassette) extraFlags.push('item:cassette')
+  const kills = cleanKills(r.kills)
+  const flagSet = new Set([...flags, ...extraFlags])
+  if (!flagSet.has(BOOK_COMPLETE_FLAG) && isBookComplete(kills, f => flagSet.has(f))) extraFlags.push(BOOK_COMPLETE_FLAG)
   // (An art in hand is judged by the arts rule above; any other B item must be one the save owns.)
   const held = bItem(clean.selected)
   if (!held || (!(ART_IDS as readonly unknown[]).includes(clean.selected) && !held.owned(clean))) clean.selected = null
@@ -780,7 +783,7 @@ export function parseSave(raw: unknown): SaveData | null {
     ...(num(r.savedAt) && (r.savedAt as number) > 0 ? { savedAt: Math.floor(r.savedAt as number) } : {}),
     ...(num(r.day) && (r.day as number) >= 0 ? { day: (r.day as number) % DAY_LENGTH } : {}),
     ...(cleanExplored(r.explored) ? { explored: cleanExplored(r.explored)! } : {}),
-    ...(cleanKills(r.kills) ? { kills: cleanKills(r.kills)! } : {}),
+    ...(kills ? { kills } : {}),
   }
 }
 

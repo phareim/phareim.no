@@ -6,6 +6,41 @@ import type { Enemy, EnemyKind } from './types'
 
 export type BestiaryId = Exclude<EnemyKind, 'eye' | 'blade'>
 
+export const BOOK_COMPLETE_FLAG = 'book.complete'
+
+/** Every Bestiary entry id (`bestiary.ts`), kept here as a tiny list so `bestiary.ts` stays off `/`. */
+export const BESTIARY_KEYS: readonly BestiaryId[] = [
+  'blob', 'bat', 'dasher', 'spitter', 'zapper', 'skull', 'hound', 'drone', 'crab', 'wisp',
+  'wraith', 'toad', 'boar', 'glitch', 'coil', 'floater', 'silverfish', 'crane', 'tapeworm', 'hiss', 'paperguard',
+  'knight', 'king', 'llama', 'mistral', 'deepseek', 'gemini', 'bert', 'whisper', 'overdub',
+]
+
+/** Boss `once` flags matching `bestiary.ts` so veteran saves count bosses already felled before kill tracking. */
+const BOSS_ONCE: Readonly<Partial<Record<BestiaryId, readonly string[]>>> = {
+  knight: ['miniboss', 'echobarrow.shield1', 'echobarrow.shield2'],
+  king: ['boss'],
+  llama: ['llama'],
+  mistral: ['mistral'],
+  deepseek: ['deepseek'],
+  gemini: ['gemini'],
+  bert: ['under.bert'],
+  whisper: ['under.whisper'],
+  overdub: ['under.overdub'],
+}
+
+/** True once every Bestiary entry has been defeated (counting veteran boss `once` flags). */
+export function isBookComplete(
+  kills: Partial<Record<string, number>> | undefined,
+  hasFlag: (flag: string) => boolean,
+): boolean {
+  for (const id of BESTIARY_KEYS) {
+    if ((kills?.[id] ?? 0) > 0) continue
+    const once = BOSS_ONCE[id]
+    if (!once || !once.some(hasFlag)) return false
+  }
+  return true
+}
+
 const VALID_ID = /^[a-z]{2,16}$/
 
 /** Map a live enemy to its Bestiary entry id, or null for invulnerable hazards (`eye`, `blade`). */

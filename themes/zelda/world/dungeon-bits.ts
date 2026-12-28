@@ -5,5 +5,6 @@
  */
 export const DUNGEON_BITS: Record<string, number> = {
   'chest:pw.salad': 50,
+  'chest:spine.thermos': 50,
   'chest:under.salad': 50,
 }
