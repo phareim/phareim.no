@@ -10,11 +10,11 @@
  * the same second; with reduced motion nothing flies or flares, and the stars stand open one after the other.
  */
 import type { GameState } from '../types'
-import { FIVE, FOUNTAIN, ONE, over, type Rocket, type RocketShape } from '../engine/newyear'
+import { FIVE, FOUNTAIN, ONE, yearLasts, type Rocket, type RocketShape } from '../engine/newyear'
 import { INK, sheet, speck, type Canvas, type Plate } from './foes/cutout'
 import { cut, numbers } from './once'
 import type { FolkPic, G, NewYearFrame, NewYearPic } from './pics'
-import { paintRows, spriteRows } from './sheet'
+import { spriteRows } from './sheet'
 import { PAL } from './sprites'
 import type { Light } from './tiles'
 import { drawText } from '../../base/pixel/font'
@@ -44,7 +44,9 @@ const STARS: Record<Exclude<RocketShape, 'small'>, Star> = {
   sun: { x: 79, y: 9.2, z: 4.2, r: 22, papers: SUN, peg: 25.5 },
 }
 const NIGHTLY = [PINK, CYAN, GOLD]
-const small = (s: GameState): Star => ({ x: 79, y: 9.8, z: 3.6, r: 13, papers: NIGHTLY[floor(s.elapsed / 720) % 3]!, peg: 15.5 })
+/** The one square of paper this midnight's is cut from: the minute it began in. */
+const seedOf = (s: GameState) => floor((s.elapsed - (s.newYear?.t ?? 0)) / 60) + 1
+const small = (s: GameState): Star => ({ x: 79, y: 9.8, z: 3.6, r: 13, papers: NIGHTLY[seedOf(s) % 3]!, peg: 15.5 })
 const starOf = (shape: RocketShape, s: GameState): Star => (shape === 'small' ? small(s) : STARS[shape])
 
 /** The washing line (its middle), and where the carrot comes down. */
@@ -259,9 +261,6 @@ function middle(f: NewYearFrame, o: Star) {
 /** Which pose it has `t` after it opened: three on their way, one on its way out. */
 const poseAt = (t: number, left: number) => (left < 0.17 ? 3 : t < 1 / 12 ? 0 : t < 2 / 12 ? 1 : 2)
 
-/** The one square of paper this midnight's is cut from. */
-const seedOf = (s: GameState) => floor(s.elapsed / 60) + 1
-
 /** A rocket on its way up, with what it leaves behind it. */
 function climb(g: G, f: NewYearFrame, r: Rocket, o: Star, b: boolean) {
   const k = (f.n.t - r.up) / (r.open - r.up)
@@ -352,7 +351,9 @@ function sunset(g: G, f: NewYearFrame, r: Rocket, o: Star, b: boolean) {
   const t = f.n.t - r.open
   const hangs = 0.75
   const c = middle(f, o)
-  const sea = round(f.at(FOUNTAIN.x, SEA, 0).y)
+  // (He has walked off, and the water with it: it sets where it hangs, behind nothing.)
+  const water = round(f.at(FOUNTAIN.x, SEA, 0).y)
+  const sea = water > c.y + o.r + 9 ? water : c.y + o.r + 13
   const k = f.reduced ? 0 : clamp((on(t) - hangs) / (r.gone - r.open - hangs)) ** 1.15
   const y = f.reduced ? sea - 4 : round(c.y + (sea + o.r + 1 - c.y) * k)
   const x = round(c.x + (f.at(FOUNTAIN.x, SEA, 0).x - c.x) * min(1, k * 2))
@@ -371,7 +372,7 @@ function sunset(g: G, f: NewYearFrame, r: Rocket, o: Star, b: boolean) {
   if (low && chord > 0) { g.fillStyle = CREAM; g.fillRect(round(x - chord), sea, round(chord * 2), 1) }
   // (The last of a sun over water is green, to those who look for it.)
   if (chord > 0 && k > 0.95) { g.fillStyle = '#a8f08a'; g.fillRect(x - 3, sea - 1, 7, 2) }
-  if (chord > 0) onWater(g, f.at, FOUNTAIN.x, k > 0.55 ? '#ff5f6a' : '#ffb060', chord, low ? 0.9 : 0.6, f.time, SEA)
+  if (chord > 0 && sea === water) onWater(g, f.at, FOUNTAIN.x, k > 0.55 ? '#ff5f6a' : '#ffb060', chord, low ? 0.9 : 0.6, f.time, SEA)
 }
 
 /** The fourth: up, *fut*, and down again, point first, into the flower bed. */
@@ -404,7 +405,7 @@ function dud(g: G, f: NewYearFrame, r: Rocket, o: Star, b: boolean) {
 /** How much of the lamps is left: they go down by half while the five are up. */
 function lamps(n: NonNullable<GameState['newYear']>): number {
   if (!n.full) return 1
-  return 1 - 0.5 * min(clamp(n.t / 0.6), clamp((over(true) - n.t) / 0.6))
+  return 1 - 0.5 * min(clamp(n.t / 0.6), clamp((yearLasts(true) - n.t) / 0.6))
 }
 
 export const newYear: NewYearPic = {
@@ -425,7 +426,7 @@ export const newYear: NewYearPic = {
   paint(g, f) {
     const { n, s, reduced } = f
     const b = s.view === 'iso'
-    const end = over(n.full)
+    const end = yearLasts(n.full)
     const list = n.full ? FIVE : ONE
     const seed = seedOf(s)
     const soft = g.imageSmoothingEnabled

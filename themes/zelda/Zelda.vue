@@ -284,7 +284,7 @@
  * Re-read on `storage` and when the tab comes back.
  */
 import EscHold from '../base/EscHold.vue'
-import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, enterMap, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapDef, mapInfo, noteTurned, over, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, tellLoose, toSave, type AWould, FALL } from './engine/index'
+import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, enterMap, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapDef, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, tellLoose, toSave, yearLasts, type AWould, FALL } from './engine/index'
 import { openDialog } from './engine/hero'
 import { loadSideStage, sideMissing, sideStage } from './render/sideStage'
 import { aPadOf, createAPad } from './aPad'
@@ -2352,7 +2352,7 @@ function handleEvents(events: GameEvent[]) {
       case 'newYear':
         if (e.what === 'start') {
           if (!newYearPic()) { state.newYear = null; break }
-          paceWake(over(e.full) + 0.5)
+          paceWake(yearLasts(e.full) + 0.5)
           if (e.full) playTrack(null)
         } else if (e.what === 'over') {
           if (e.full) { playTrack(trackFor(state)); save = true }

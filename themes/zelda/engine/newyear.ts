@@ -35,7 +35,7 @@ export const FIVE: readonly Rocket[] = [
 ]
 export const ONE: readonly Rocket[] = [{ shape: 'small', up: 0.3, open: 0.95, gone: 2 }]
 /** When it is over, and the lamps are up again. */
-export const over = (full: boolean) => full ? 9.6 : 3.4
+export const yearLasts = (full: boolean) => full ? 9.6 : 3.4
 
 /** Its share of a step, once the clock has moved: `was` is the hour before. */
 export function stepNewYear(c: Ctx, dt: number, inp: Input, was: number | null) {
@@ -83,7 +83,7 @@ export function stepNewYear(c: Ctx, dt: number, inp: Input, was: number | null) 
   h.talkRest = Math.max(h.talkRest, 0.1)
   n.still = inp.move.x || inp.move.y || inp.aPress || inp.bPress || inp.rollPress ? 0 : n.still + dt
   if (n.still > SITS && h.act === 'idle') h.dir = 'up'
-  if (n.t < over(n.full)) return
+  if (n.t < yearLasts(n.full)) return
   if (n.full) {
     setFlag(s, 'ny.done')
     // (Nor does any come at him while he still sits there; and the KID has turned to him.)
