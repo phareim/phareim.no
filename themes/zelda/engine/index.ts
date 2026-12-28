@@ -32,6 +32,7 @@ export { puzzleKits, solveKit, solveGrid, stampKit, type PuzzleKit, type KitSolu
 // Tape as ground, Side B's people, a fight's past on a clock, its story beats, and the ending that is played.
 export { layFloor, winding, NO_PENCIL, TIGHT } from './tapes'
 export { ghostsOn, deckPlays, startReel, stopReel, reelAt, walkAt, woundTo, tellLoose, noteTurned, TURNED, TURN_HINT } from './ghosts'
+export { TAKES } from './takes'
 export { beat, told, BREATH } from './beats'
 export { startFinale, FINALE_IN, FINALE_HOLD, FINALE_WAIT } from './finale'
 export { decalsShown, tapeTaut, TAPE, type PostAt } from './map'

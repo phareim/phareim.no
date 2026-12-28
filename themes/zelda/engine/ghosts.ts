@@ -1,13 +1,15 @@
 /**
  * Side B is then (docs/worlds/paperwood.md): tape machines, and the people of forty years ago who are seen on that side
- * only. A ghost is a picture: never solid, never struck, never spoken to, and nothing about it is saved. Four things
- * put one there: a deck's `cast`, an npc mark with `ghost: true`, a fight's reel (`startReel`), the past of a room on a
- * clock, which runs whichever side is up and is only seen on Side B, and a past the hero winds by walking (`walkAt`).
+ * only. A ghost is a picture: never solid, never struck, never spoken to. Five things put one there: a deck's `cast`, an
+ * npc mark with `ghost: true`, a fight's reel (`startReel`), the past of a room on a clock, which runs whichever side is
+ * up and is only seen on Side B, a past the hero winds by walking (`walkAt`), and he himself (`takes.ts`), the only one
+ * of whom anything is saved.
  */
 import type { EntDef, GameState, Ghost, GhostTrack, MapDef, WalkReel, World } from '../types'
 import { ctx, itemText, type Ctx } from './combat'
 import { openDialog } from './hero'
 import { clearFlag, condMet, has, mapInfo, setFlag } from './map'
+import { takesOn } from './takes'
 
 type Deck = Extract<EntDef, { t: 'deck' }>
 
@@ -70,6 +72,7 @@ export function ghostsOn(world: World, s: GameState): Ghost[] {
   }
   const r = s.map.reel
   if (r) for (const t of r.tracks) out.push(reelAt(t, r.t, r.loop))
+  out.push(...takesOn(world, s))
   return out
 }
 
