@@ -357,6 +357,11 @@ export const WILDWOOD: MapDef = {
         talk: [
           // At her fort, what she would have said on the way.
           ...LUNA_ONCE.map(b => ({ ...b, when: { flags: ['luna.home', ...b.when.flags], not: b.when.not } })),
+          // Her picture of outside hangs by the door, and there are evenings again.
+          {
+            when: { flags: ['luna.home', 'item:prism', 'said.luna.picture'], not: ['said.luna.moves'] }, set: 'said.luna.moves',
+            lines: ['(LUNA LOOKS FROM HER PICTURE TO THE SKY OVER THE TREES.)', 'LUNA: THIS ONE MOVES.'],
+          },
           // Left at her fort (walk her back to it): talk to her and she comes along again.
           { when: { flag: 'luna.home' }, lines: ['LUNA: OUT AGAIN? OK. I AM COMING.'], clear: 'luna.home' },
           { when: { notFlag: 'item:waffle' }, lines: ['...', '(THE GIRL HUGS HER KNEES AND WATCHES YOU. HER STOMACH GROWLS.)'] },

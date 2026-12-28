@@ -40,7 +40,7 @@ const PEOPLE = {
     atMost: 2,
   },
   'luna': {
-    happen: [['item:cassette'], ['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home'], ['boss'], ['said.mossa.luna'], ['item:picture']],
+    happen: [['item:cassette'], ['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home'], ['boss'], ['said.mossa.luna'], ['item:picture'], ['item:prism']],
     due: [[['item:waffle'], 'luna.fed']],
   },
   'toby': { happen: [['item:walkie'], ['luna'], ['boss'], night], due: [[['item:walkie'], 'got:toby:bits50']] },
