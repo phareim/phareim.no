@@ -6,7 +6,7 @@
         <span class="tc-badge">TEST CARD</span>
         <span v-if="!ui.aa" class="tc-badge tc-badge--warn">NO AA</span>
       </div>
-      <p class="tc-lead">TEST CARD. PUT THE PHONE DOWN. IT PLAYS BY ITSELF FOR A MINUTE.</p>
+      <p class="tc-lead">TEST CARD. PUT THE PHONE DOWN FLAT. DO NOT ADJUST YOUR SET. ONE MINUTE.</p>
       <div class="tc-actions">
         <button type="button" class="px-btn tc-btn" @click="emit('back')">BACK</button>
       </div>
@@ -46,13 +46,18 @@
         <span v-if="roomSummary">ROOM <b>{{ roomSummary }}</b></span>
       </div>
 
-      <p class="tc-status" :class="{ 'tc-status--ok': sentOk, 'tc-status--err': sendFailed }" role="status" aria-live="polite">
+      <p
+        class="tc-status"
+        :class="{ 'tc-status--ok': sentOk || copied, 'tc-status--err': sendFailed && !copied && !sentOk }"
+        role="status"
+        aria-live="polite"
+      >
         {{ statusLine }}
       </p>
 
       <div class="tc-actions">
         <button
-          v-if="showSend"
+          v-if="fbAllowed"
           type="button"
           class="px-btn px-btn--pink tc-btn"
           :disabled="sending || sentOk"
@@ -61,7 +66,7 @@
           {{ sending ? 'SENDING...' : sentOk ? 'SENT' : 'SEND' }}
         </button>
         <button
-          v-else
+          v-if="!fbAllowed || sendFailed"
           type="button"
           class="px-btn tc-btn tc-btn--cool"
           @click="onCopy"
@@ -107,6 +112,7 @@ const TARGET_MS = 16.7
 const OVER_PINK = '#ff2fa0'
 const CREAM = '#fff4de'
 const DEEP = '#160e37'
+const LAST_CARD_KEY = 'zelda.card.last'
 
 const cardCanvas = ref<HTMLCanvasElement | null>(null)
 const sending = ref(false)
@@ -114,7 +120,6 @@ const sentOk = ref(false)
 const sendFailed = ref(false)
 const copied = ref(false)
 
-const showSend = computed(() => props.fbAllowed && !sendFailed.value)
 const dprText = computed(() => {
   const d = props.ui.report?.dpr ?? 1
   return (Math.round(d * 10) / 10).toString()
@@ -132,8 +137,8 @@ const roomSummary = computed(() => {
 const statusLine = computed(() => {
   if (sending.value) return 'TRANSMITTING...'
   if (sentOk.value) return 'SENT. NORMAL SERVICE WILL RESUME.'
-  if (sendFailed.value) return 'NO CARRIER. USE COPY INSTEAD.'
   if (copied.value) return 'COPIED. STAND BY.'
+  if (sendFailed.value) return 'NO CARRIER. IT IS KEPT. TRY AGAIN LATER.'
   return props.ui.aa ? 'AGAIN RUNS WITHOUT ANTIALIASING' : 'NO ANTIALIASING ACTIVE'
 })
 
@@ -352,33 +357,48 @@ function redraw() {
   }
 }
 
+/** Keep only the single last failed report offline in localStorage (never written unless SEND fails). */
+function keepLastCard(text: string, meta: Record<string, unknown>) {
+  try {
+    localStorage.setItem(LAST_CARD_KEY, JSON.stringify({ text, meta, at: Date.now() }))
+  } catch {
+    // Storage unavailable (private browsing / quota); COPY remains available.
+  }
+}
+
 async function onSend() {
   const report = props.ui.report
   if (!report || sending.value || sentOk.value) return
   sending.value = true
   sendFailed.value = false
+  copied.value = false
+  const text = report.lines.join('\n')
+  const meta: Record<string, unknown> = {
+    v: 1,
+    app: 'zelda',
+    card: 1,
+    aa: report.aa,
+    firstPictureMs: report.firstPictureMs,
+    totalMs: report.totalMs,
+    dpr: report.dpr,
+    viewport: report.viewport,
+    canvases: report.canvases,
+    totals: report.totals,
+    stations: report.stations,
+    channels: report.channels,
+  }
   try {
     const shot = cardCanvas.value?.toDataURL('image/png') ?? ''
-    const text = report.lines.join('\n')
-    const meta: Record<string, unknown> = {
-      v: 1,
-      app: 'zelda',
-      card: 1,
-      aa: report.aa,
-      firstPictureMs: report.firstPictureMs,
-      totalMs: report.totalMs,
-      dpr: report.dpr,
-      viewport: report.viewport,
-      canvases: report.canvases,
-      totals: report.totals,
-      stations: report.stations,
-      channels: report.channels,
-    }
     const res = await props.sendReport(shot, text, meta)
-    if (res.ok) sentOk.value = true
-    else sendFailed.value = true
+    if (res.ok) {
+      sentOk.value = true
+    } else {
+      sendFailed.value = true
+      keepLastCard(text, meta)
+    }
   } catch {
     sendFailed.value = true
+    keepLastCard(text, meta)
   } finally {
     sending.value = false
   }
@@ -638,6 +658,9 @@ onBeforeUnmount(() => {
   .tc-metrics {
     font-size: 11px;
     gap: 3px 8px;
+  }
+  .tc-actions {
+    gap: 6px;
   }
   .tc-btn {
     font-size: 13px;

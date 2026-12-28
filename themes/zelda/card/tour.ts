@@ -5,7 +5,7 @@
  * Zero DOM, zero localStorage, zero network imports — keeps `world/core.ts` and `/` completely untouched
  * until Wave 7 wires `TestCard.vue`, `card/meter.ts`, `card/run.ts`, and `scripts/zelda-lab/card.mjs`.
  */
-import type { Input, Inventory, SaveData, Vec } from '../types'
+import type { Dir, Input, Inventory, SaveData, Vec } from '../types'
 import { NO_INPUT, SAVE_VERSION } from '../types'
 
 /** Full-kit borrowed save used only while the DEV MODE Test Card runs (never persisted to storage or wallet). */
@@ -76,6 +76,7 @@ export type StationAction =
   | { kind: 'walk'; to: Vec; sec: number }
   | { kind: 'swing'; count: number }
   | { kind: 'push'; dx: number; dy: number; sec: number }
+  | { kind: 'warp'; at: Vec; dir?: Dir }
   | { kind: 'flip'; to: 'iso' | 'flat'; hold: number }
 
 export interface CardStation {
@@ -134,11 +135,15 @@ export const CARD_STATIONS: readonly CardStation[] = [
     ],
   },
   {
-    index: 6, id: 'shrine', label: 'THE NEON SHRINE', map: 'shrine', at: { x: 24, y: 45.5 }, settleSec: 1,
+    index: 6, id: 'shrine', label: 'THE NEON SHRINE', map: 'shrine', at: { x: 37.3, y: 28.5 }, settleSec: 1,
     steps: [
-      { kind: 'walk', to: { x: 24, y: 42 }, sec: 2 },
-      { kind: 'push', dx: 0, dy: -1, sec: 1.5 },
-      { kind: 'push', dx: 1, dy: 0, sec: 1.5 },
+      // Push the block at (38,28) east twice: (38,28) -> (39,28) -> (40,28), then jump to CRYSTAL and strike (11,30).
+      { kind: 'push', dx: 1, dy: 0, sec: 0.65 },
+      { kind: 'stand', sec: 0.25 },
+      { kind: 'push', dx: 1, dy: 0, sec: 0.65 },
+      { kind: 'stand', sec: 0.3 },
+      { kind: 'warp', at: { x: 10.35, y: 30.5 }, dir: 'right' },
+      { kind: 'swing', count: 2 },
     ],
   },
   {
