@@ -457,7 +457,8 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
     very shape that is painted (`inStencil`); the painter asks it pixel by pixel.
   - *Hitstop* (the shell's freeze, none under reduced motion): chain hit 35
     ms, finisher 85, spin 55, any other hit 40, a boss hit 60, a kill 90,
-    a boss's second phase 120, the hero hurt 70. A struck foe is solid white
+    a boss's second phase 120, the hero hurt 70. A struck foe is white inside
+    its own ink line (`blanch`, `render/sheet.ts`; the large cut-out figures too)
     for its first 60 ms and shivers a pixel either way while the world is
     held (`FrameUI.hitStop`).
   - *The roll* (L or C, the roll pad; once the hero has the blade, so the

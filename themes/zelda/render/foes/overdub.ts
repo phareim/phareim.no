@@ -12,7 +12,7 @@ import { gazeAt, seenWide } from '../../engine/util'
 import { CELL_H, CELL_W } from '../../world/cells'
 import type { FoePic, G, PicKit, Standing } from '../pics'
 import { heroWhole, WHOLE } from '../finaleHero'
-import { sheet, speck, turned, type Canvas } from './cutout'
+import { sheet, speck, STRUCK, turned, type Canvas } from './cutout'
 import { cutOverdub, OVERDUB_AT, OVERDUB_H, OVERDUB_PAD, OVERDUB_W, type OverdubPose } from './overdubCut'
 import { ALMA_POSES, cutAlma, cutIron, cutMossa, HANDS, IRON_AT, PHOSPHOR, SISTER, type AlmaPoseName, type IronState, type MossaPose } from './sistersCut'
 import { inRoom } from './whisper'
@@ -97,7 +97,7 @@ function figure(g: G, e: Enemy, x: number, feet: number, k: PicKit & { flash: bo
     g.drawImage(turned(name, cut, flip, COOL), px + off, py)
     g.globalAlpha = 1
   }
-  const own = turned(name, cut, flip, k.flash ? '#fff4ff' : undefined)
+  const own = turned(name, cut, flip, k.flash ? STRUCK : undefined)
   const gone = e.ai.mode === 'slip' ? (e.ai.step === 'out' ? 1 - (num(e.ai.t) - SLIP.tell + SLIP.gone) / SLIP.gone : e.ai.step === 'in' ? Math.max(0, num(e.ai.t) - 0.12) / (SLIP.tell - SLIP.gone) : 0) : 0
   if (gone > 0) {
     // Out in bands: every strip of him leaves for a side of its own, and comes back from it.

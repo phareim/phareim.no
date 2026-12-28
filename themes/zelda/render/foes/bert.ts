@@ -12,7 +12,7 @@ import { gazeAt, seenWide } from '../../engine/util'
 import type { FoePic, G, PicKit } from '../pics'
 import { blank, rowsAt, type Rows } from '../spritesWildKit'
 import { BERT_SHEET, cutBert, cutFace, FACE_SHEET, HILT, SWING, type BertPose, type FacePose } from './bertCut'
-import { sheet, turned } from './cutout'
+import { sheet, STRUCK, turned } from './cutout'
 
 /** His small likeness, in the Monster Book: the figure himself is cut in `bertCut.ts`. */
 const small: Rows = [
@@ -96,12 +96,11 @@ const dealt = (e: Enemy) => Math.min(1, Math.max(0, (1 - e.ai.t / BERT.deal - ((
 
 const figure = (pose: BertPose) => sheet(`bert.${pose}`, BERT_SHEET.w, BERT_SHEET.h, p => cutBert(p, pose), BERT_SHEET.x, BERT_SHEET.y)
 const faceOf = (pose: FacePose, swing: number, beat: number) => sheet(`bert.${pose}.${swing}.${beat}`, FACE_SHEET.w, FACE_SHEET.h, p => cutFace(p, pose, swing, beat), FACE_SHEET.x, FACE_SHEET.y)
-const WHITE = '#fff4ff'
 
 /** A mask of his, its chin at (x, y). */
 function hung(g: G, pose: FacePose, x: number, y: number, swing: number, beat: number, flash: boolean) {
   const c = faceOf(pose, swing, beat)
-  g.drawImage(turned(`bert.${pose}.${swing}.${beat}`, c, false, flash ? WHITE : undefined), Math.round(x) - FACE_SHEET.x, Math.round(y) - FACE_SHEET.y)
+  g.drawImage(turned(`bert.${pose}.${swing}.${beat}`, c, false, flash ? STRUCK : undefined), Math.round(x) - FACE_SHEET.x, Math.round(y) - FACE_SHEET.y)
 }
 /** How high over its place a hung chin is, how tall the face over it, px. */
 const CHIN = 24
@@ -175,7 +174,7 @@ export const bert: FoePic = {
       else rod(g, px, py, m === 'spent' ? 1.2 : 0.7, -3, 22, steel(1, false))
     }
     if (back || m === 'struck') sword()
-    const c = turned(`bert.${pose}`, figure(pose), flip, k.flash ? WHITE : undefined)
+    const c = turned(`bert.${pose}`, figure(pose), flip, k.flash ? STRUCK : undefined)
     g.drawImage(c, Math.round(x) - (flip ? BERT_SHEET.w - BERT_SHEET.x : BERT_SHEET.x), Math.round(feet) - BERT_SHEET.y)
     if (!back && m !== 'struck') sword()
     // Half a face, on the floor where it fell.
