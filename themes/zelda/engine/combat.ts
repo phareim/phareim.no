@@ -53,6 +53,8 @@ export function hurtHero(c: Ctx, dmg: number, fromX: number, fromY: number, shoc
   const h = s.hero
   // Nothing hurts while the hero steps out of a door.
   if (h.auto) return false
+  // Nor while a boss falls. (In the very step it fell in, a blow still lands: who dies with it has died.)
+  if (falling(s)?.deathT) return false
   if (s.mode !== 'play' || h.invuln > 0 || h.act === 'fall' || h.act === 'dead' || h.act === 'get') return false
   // The first moments of a dodge roll: nothing lands.
   if (h.roll && h.roll.t < ROLL_IFRAMES) { if (foe) slip(c, fromX, fromY); return false }
@@ -106,6 +108,18 @@ export type HitSource = 'sword' | 'spin' | 'disc' | 'bomb' | 'pot' | 'shot' | 'h
 export const BIG = new Set<EnemyKind>(['king', 'knight', 'llama', 'mistral', 'deepseek', 'gemini', 'bert', 'whisper', 'overdub'])
 /** The ones whose fall clears the room of its small fry and plays the boss fanfare. */
 const BOSSES: ReadonlySet<EnemyKind> = BIG
+
+/** Seconds an old boss takes to fall (its picture: `render/foes/falls.ts`), with nothing else on the stage (`falling`). */
+export const FALL: Partial<Record<EnemyKind, number>> = { king: 1.6, knight: 1.1, llama: 1.1, mistral: 1.2, deepseek: 1.1, gemini: 1.2 }
+
+/**
+ * The boss that is falling in the hero's room, if one is. Until it is down the room holds still: no shot flies, no other
+ * foe moves, nobody speaks, and what waited on it (a find, a chest, a gate) waits. Its flag is set from the first moment.
+ */
+export function falling(s: GameState): Enemy | null {
+  for (const e of s.map.enemies) if (e.dead && e.deathT !== undefined && e.cell === s.zoneIndex && e.deathT < (FALL[e.kind] ?? 0)) return e
+  return null
+}
 
 /** The blade, whoever holds it: the hero's chain, moves and spin, and the echo's. */
 const blade = (src: HitSource) => src === 'sword' || src === 'spin' || src === 'echo'
@@ -427,7 +441,7 @@ export function killEnemy(c: Ctx, e: Enemy) {
   for (const p of c.s.map.pickups) if (p.atFall && p.appear && 'flag' in p.appear && p.appear.flag === e.once) Object.assign(p, footing(c, e))
   if (BOSSES.has(e.kind)) {
     c.ev.push({ type: 'bossDown', kind: e.kind })
-    c.s.shake = 0.6
+    c.s.shake = FALL[e.kind] ? 0.25 : 0.6
     // The room's small fry go with their master (another heavy foe stays).
     for (const o of c.s.map.enemies) if (o !== e && o.cell === e.cell && !o.dead && o.kind !== 'eye' && !BIG.has(o.kind)) { o.dead = true; o.deathT = 0; c.ev.push({ type: 'kill', x: o.x, y: o.y, kind: o.kind }) }
     brainOf(e.kind)?.fell?.(c, e)

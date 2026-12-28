@@ -7,7 +7,7 @@ import type { Cond, MapState } from '../types'
 import { BOMB_FUSE, BOMB_RADIUS, DISC_RANGE, DISC_SPEED, HERO_R, PUSH_TIME, STAND_WAIT, THROW_RANGE } from '../types'
 import { echoOnTile } from './echo'
 import { TILE_INFO } from '../world/tiles'
-import { collectDrop, hitEnemy, hurtHero, rollDrop, type Ctx } from './combat'
+import { collectDrop, falling, hitEnemy, hurtHero, rollDrop, type Ctx } from './combat'
 import { breakShards, enemyActive } from './enemies'
 import { cutTile, throwLever, toggleCrystal } from './hero'
 import { cellIndex, cellRect, circleBlocked, circleOnTile, clearFoes, condMet, has, moveCircle, setFlag, solidTile, tileAt, type GateInfo } from './map'
@@ -210,6 +210,8 @@ function stepProjectiles(c: Ctx, dt: number) {
   const s = c.s
   const m = s.map
   const h = s.hero
+  // A boss's shots go out with it.
+  if (m.projectiles.length && falling(s)) m.projectiles = m.projectiles.filter(p => p.friendly)
   for (let i = m.projectiles.length - 1; i >= 0; i--) {
     const p = m.projectiles[i]!
     p.t += dt
@@ -311,6 +313,8 @@ function stepPuzzles(c: Ctx, dt: number) {
   m.plates = pressed
   // What was read, and is behind him now.
   if (m.read && Math.hypot(s.hero.x - m.read.x - 0.5, s.hero.y - m.read.y - 0.5) > READ_AWAY) { setFlag(s, m.read.flag); m.read = null }
+  // What opens or appears in the room of a falling boss waits until it is down.
+  if (falling(s)) return
   // Gates.
   for (const g of c.info.gates) {
     if (g.trap) { stepTrap(c, g, dt); continue }
