@@ -440,6 +440,8 @@ onBeforeUnmount(() => {
 }
 
 .look-rows {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
   margin: 8px 0;
@@ -454,7 +456,10 @@ onBeforeUnmount(() => {
 .look-row {
   display: flex;
   align-items: stretch;
-  min-height: 28px;
+  box-sizing: border-box;
+  /* 32 px for a finger, and closer only where the screen has not the height for all of them. */
+  flex: 0 1 32px;
+  min-height: 26px;
   border-bottom: 2px solid #1a1030;
 }
 
@@ -552,7 +557,6 @@ onBeforeUnmount(() => {
   .look-top { grid-column: 1; grid-row: 2; align-self: start; }
   .look-rows { grid-column: 2; grid-row: 1 / 4; margin: 0; }
   .look-foot { grid-column: 1; grid-row: 3; }
-  .look-row { min-height: 22px; }
   .look-keys { display: none; }
 }
 
