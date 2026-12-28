@@ -51,6 +51,8 @@ export interface BookCardBox {
 export interface BookDetailBox {
   entry: BestiaryEntry
   count: number
+  /** True when showing a known entry's Side B phosphor print-through margin note. */
+  printThrough: boolean
   box: Box
   portrait: Box
   name: BookLabel
@@ -62,10 +64,14 @@ export interface BookDetailBox {
 
 export interface BookLayout {
   wide: boolean
+  /** True when opened on Cassette Side B (`s.view === 'iso'`). */
+  sideB: boolean
   tabs: Box
   title: BookLabel
   /** Crisp gold COMPLETE seal beside the title when every entry (30/30) is filled in and header room permits. */
   seal: { box: Box; label: BookLabel } | null
+  /** Compact cyan SIDE B margin stamp when opened on Side B and header room permits. */
+  stamp: { box: Box; label: BookLabel } | null
   filters: BookFilterBox[]
   cols: number
   rows: number
@@ -88,6 +94,8 @@ export interface BookLayoutOpts {
   kills?: Partial<Record<string, number>>
   flags: Record<string, boolean>
   view: BookView
+  /** True when the book is opened on Cassette Side B (`s.view === 'iso'`). */
+  sideB?: boolean
   css: number
   keys: boolean
   tabKeys?: TabKeys
@@ -189,21 +197,34 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
     }
   })
 
-  // Optional crisp gold COMPLETE seal when 30/30 entries are recorded and header width has room.
+  // Optional crisp gold COMPLETE seal when 30/30 entries are recorded, and compact SIDE B margin stamp on Side B.
+  const sideB = Boolean(o.sideB)
   const complete = totals.seen === totals.total
+  const badgeMaxX = sameRow ? firstFilterX - 4 : right - 2
+  const badgeH = sameRow ? pillH : LINE + 2
+  const badgeY = sameRow ? headY : title.y - 1
+  const badgeMaxY = sameRow ? fy + pillH : fy
+  const badgeFitsY = badgeY >= tabs.y + tabs.h && badgeY + badgeH <= badgeMaxY
+
   let seal: BookLayout['seal'] = null
-  if (complete) {
+  if (complete && badgeFitsY) {
     const sealText = 'COMPLETE'
-    const sealTextW = textW(F, sealText)
-    const sealW = sealTextW + 8
+    const sealW = textW(F, sealText) + 8
     const sealX = title.x + title.w + 5
-    const sealMaxX = sameRow ? firstFilterX - 4 : right - 2
-    if (sealX + sealW <= sealMaxX) {
-      const sealY = sameRow ? headY : title.y - Math.floor((pillH - LINE) / 2)
-      if (sealY >= tabs.y + tabs.h && sealY + pillH <= fy + pillH) {
-        const box: Box = { x: sealX, y: sealY, w: sealW, h: pillH }
-        seal = { box, label: label(F, sealText, sealX + 4, sealY + Math.floor((pillH - LINE) / 2)) }
-      }
+    if (sealX + sealW <= badgeMaxX) {
+      const box: Box = { x: sealX, y: badgeY, w: sealW, h: badgeH }
+      seal = { box, label: label(F, sealText, sealX + 4, badgeY + Math.floor((badgeH - LINE) / 2)) }
+    }
+  }
+
+  let stamp: BookLayout['stamp'] = null
+  if (sideB && badgeFitsY) {
+    const stampText = 'SIDE B'
+    const stampW = textW(F, stampText) + 6
+    const stampX = seal ? seal.box.x + seal.box.w + 4 : title.x + title.w + 5
+    if (stampX + stampW <= badgeMaxX) {
+      const box: Box = { x: stampX, y: badgeY, w: stampW, h: badgeH }
+      stamp = { box, label: label(F, stampText, stampX + 3, badgeY + Math.floor((badgeH - LINE) / 2)) }
     }
   }
 
@@ -294,7 +315,8 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
     const rawName = known ? chosen.name : '???'
     const badgeText = chosen.boss ? 'BOSS' : 'FOE'
     const slainText = known ? `SLAIN ${count}` : 'UNSEEN'
-    const loreText = known ? chosen.flavor : 'DEFEAT THIS FOE TO RECORD IT.'
+    const printThrough = Boolean(known && sideB && chosen.sideB)
+    const loreText = !known ? 'DEFEAT THIS FOE TO RECORD IT.' : printThrough ? chosen.sideB! : chosen.flavor
 
     if (wide) {
       const pSize = Math.min(44, Math.max(22, Math.floor(innerH * (innerH < 96 ? 0.28 : 0.36))))
@@ -313,7 +335,7 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
       const avail = Math.max(0, detailBox.y + detailBox.h - pad - dy)
       const maxRows = Math.floor((avail + 2) / (LINE + 2))
       const flavor = wrapTight(F, loreText, innerW, maxRows).map((row, ri) => label(F, row, innerX, dy + ri * (LINE + 2)))
-      detail = { entry: chosen, count, box: detailBox, portrait, name, badge, slain, habitat, flavor }
+      detail = { entry: chosen, count, printThrough, box: detailBox, portrait, name, badge, slain, habitat, flavor }
     } else {
       const pSize = Math.min(32, Math.max(22, innerH - 2))
       const portrait: Box = { x: innerX, y: detailBox.y + Math.floor((detailBox.h - pSize) / 2), w: pSize, h: pSize }
@@ -335,7 +357,7 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
       const avail = Math.max(0, detailBox.y + detailBox.h - pad - dy)
       const maxRows = Math.floor((avail + 2) / (LINE + 2))
       const flavor = wrapTight(F, loreText, tw, maxRows).map((row, ri) => label(F, row, tx, dy + ri * (LINE + 2)))
-      detail = { entry: chosen, count, box: detailBox, portrait, name, badge, slain, habitat, flavor }
+      detail = { entry: chosen, count, printThrough, box: detailBox, portrait, name, badge, slain, habitat, flavor }
     }
   }
 
@@ -350,7 +372,7 @@ export function bookPageLayout(vw: number, vh: number, o: BookLayoutOpts): BookL
   const next = page < pages - 1 && countLbl ? makeWord('NEXT >', Math.min(cx0 + contentW - textW(F, 'NEXT >'), countLbl.x + countLbl.w + 14)) : null
 
   return {
-    wide, tabs, title, seal, filters, cols, rows, perPage,
+    wide, sideB, tabs, title, seal, stamp, filters, cols, rows, perPage,
     totalEntries: list.length, complete, page, pages, cursor, cards, detail,
     prev, next, count: countLbl, last,
   }
@@ -413,6 +435,7 @@ export function drawBookPage(g: G, s: GameState, vw: number, vh: number, o: Book
     kills: s.kills,
     flags: s.flags,
     view: o.view,
+    sideB: s.view === 'iso',
     css: o.css,
     keys: !o.keys.touch,
     tabKeys: o.keys,
@@ -427,9 +450,10 @@ export function drawBookPage(g: G, s: GameState, vw: number, vh: number, o: Book
   g.fillRect(0, 0, vw, vh)
   drawMenuTabs(g, 'book', vw, L.tabs.y, o.keys, skin)
 
-  // Header tally, 30/30 gold seal & filter pills
+  // Header tally, 30/30 gold seal, Side B phosphor stamp & filter pills
+  const sideB = L.sideB
   const complete = L.complete
-  F.draw(g, L.title.text, L.title.x, L.title.y, complete ? skin.prize : WHITE, skin.outline)
+  F.draw(g, L.title.text, L.title.x, L.title.y, complete ? skin.prize : sideB ? '#d8f6ff' : WHITE, skin.outline)
   if (L.seal) {
     const sb = L.seal.box
     paintFrame(g, sb, '#2b1e0a', skin.prize)
@@ -438,21 +462,40 @@ export function drawBookPage(g: G, s: GameState, vw: number, vh: number, o: Book
     g.fillRect(sb.x + sb.w - 2, sb.y + 1, 1, 1)
     F.draw(g, L.seal.label.text, L.seal.label.x, L.seal.label.y, skin.prize, skin.outline)
   }
+  if (L.stamp) {
+    const st = L.stamp.box
+    paintFrame(g, st, '#0c1a36', skin.cool)
+    g.fillStyle = skin.hot
+    g.fillRect(st.x + 1, st.y + 1, 1, 1)
+    g.fillRect(st.x + st.w - 2, st.y + st.h - 2, 1, 1)
+    F.draw(g, L.stamp.label.text, L.stamp.label.x, L.stamp.label.y, skin.cool, skin.outline)
+  }
 
   for (const f of L.filters) {
-    paintFrame(g, f.box, f.active ? '#231747' : '#120b28', f.active ? skin.hot : '#42316e')
-    F.draw(g, f.label.text, f.label.x, f.label.y, f.active ? skin.hot : DIM)
+    const activeRim = sideB ? skin.cool : skin.hot
+    const activeFill = sideB ? '#142447' : '#231747'
+    const idleFill = sideB ? '#0c132d' : '#120b28'
+    paintFrame(g, f.box, f.active ? activeFill : idleFill, f.active ? activeRim : sideB ? '#2b4d78' : '#42316e')
+    F.draw(g, f.label.text, f.label.x, f.label.y, f.active ? activeRim : DIM)
   }
 
   // Paginated monster card grid
   for (const c of L.cards) {
     const known = c.count > 0
-    const rim = c.selected ? skin.hot : c.entry.boss ? (known ? skin.prize : '#735828') : (known ? '#4e3f87' : '#2d2152')
-    const fill = c.selected ? '#25194d' : known ? '#150d30' : '#0f0921'
+    const rim = c.selected
+      ? (sideB ? skin.cool : skin.hot)
+      : c.entry.boss
+        ? (known ? skin.prize : '#735828')
+        : (known ? (sideB ? '#2f5d8f' : '#4e3f87') : (sideB ? '#1e2c54' : '#2d2152'))
+    const fill = c.selected
+      ? (sideB ? '#15244d' : '#25194d')
+      : known
+        ? (sideB ? '#0d1533' : '#150d30')
+        : (sideB ? '#090e24' : '#0f0921')
     paintFrame(g, c.box, fill, rim)
     if (c.selected) {
       // Corner selection ticks
-      g.fillStyle = skin.cool
+      g.fillStyle = sideB ? skin.hot : skin.cool
       g.fillRect(c.box.x + 1, c.box.y + 1, 2, 1)
       g.fillRect(c.box.x + c.box.w - 3, c.box.y + 1, 2, 1)
       g.fillRect(c.box.x + 1, c.box.y + c.box.h - 2, 2, 1)
@@ -475,9 +518,25 @@ export function drawBookPage(g: G, s: GameState, vw: number, vh: number, o: Book
   if (L.detail) {
     const d = L.detail
     const known = d.count > 0
-    paintFrame(g, d.box, '#140c2d', d.entry.boss && known ? skin.prize : '#4b3b82')
-    paintFrame(g, d.portrait, '#0d0720', known ? (d.entry.boss ? skin.prize : skin.cool) : '#35275c')
+    const detailBg = sideB ? '#0b122b' : '#140c2d'
+    const detailRim = d.entry.boss && known ? skin.prize : sideB ? skin.cool : '#4b3b82'
+    paintFrame(g, d.box, detailBg, detailRim)
+    if (sideB) {
+      // Crisp carbon-copy cyan/magenta top rim rule inside the detail frame.
+      g.fillStyle = skin.hot
+      g.fillRect(d.box.x + 2, d.box.y + 1, Math.max(4, Math.floor((d.box.w - 4) * 0.35)), 1)
+      g.fillStyle = skin.cool
+      g.fillRect(d.box.x + 2 + Math.max(4, Math.floor((d.box.w - 4) * 0.35)), d.box.y + 1, d.box.w - 4 - Math.max(4, Math.floor((d.box.w - 4) * 0.35)), 1)
+    }
+    paintFrame(g, d.portrait, sideB ? '#070d22' : '#0d0720', known ? (d.entry.boss ? skin.prize : skin.cool) : (sideB ? '#24416b' : '#35275c'))
     drawPortrait(g, d.entry, d.portrait, known, hires)
+    if (sideB) {
+      // Subtle 2px phosphor scanlines across the Side B portrait frame.
+      g.fillStyle = 'rgba(47, 243, 255, 0.12)'
+      for (let sy = d.portrait.y + 1; sy < d.portrait.y + d.portrait.h - 1; sy += 2) {
+        g.fillRect(d.portrait.x + 1, sy, d.portrait.w - 2, 1)
+      }
+    }
     if (!known) {
       const qx = d.portrait.x + Math.floor((d.portrait.w - textW(F, '?')) / 2)
       const qy = d.portrait.y + Math.floor((d.portrait.h - LINE) / 2)
@@ -487,7 +546,8 @@ export function drawBookPage(g: G, s: GameState, vw: number, vh: number, o: Book
     F.draw(g, d.badge.text, d.badge.x, d.badge.y, d.entry.boss ? skin.prize : skin.cool)
     F.draw(g, d.slain.text, d.slain.x, d.slain.y, known ? skin.hot : QUIET)
     F.draw(g, d.habitat.text, d.habitat.x, d.habitat.y, DIM)
-    for (const row of d.flavor) F.draw(g, row.text, row.x, row.y, known ? skin.text : QUIET)
+    const flavorColor = !known ? QUIET : d.printThrough ? skin.cool : skin.text
+    for (const row of d.flavor) F.draw(g, row.text, row.x, row.y, flavorColor, d.printThrough ? skin.outline : undefined)
   }
 
   // Pager & hint footer

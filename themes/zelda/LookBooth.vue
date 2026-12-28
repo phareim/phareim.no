@@ -21,8 +21,8 @@
             :key="p.id"
             type="button"
             class="px-btn look-btn"
-            :class="{ 'is-sel': row === PRESET_ROW && col === i }"
-            @click="preset(p.id)"
+            :class="{ 'is-sel': row === PRESET_ROW && col === i, 'look-btn--secret': !!p.secret }"
+            @click="preset(p)"
             @pointerenter="point(PRESET_ROW, i)"
           >
             {{ p.label }}
@@ -96,10 +96,11 @@
  */
 import type { HeroColors } from '../miniworld/types'
 import { actionOf, stepOf } from './bindings'
+import { readLocalSave } from './localSave'
 import { lookCanvases } from './render/sheet'
 import {
-  DRAWN_LOOK, GIRL_LOOK, LOOK_OPTIONS, choiceName, lookFromColors, optionApplies, randomLook, stepLook,
-  type HeroLook, type LookKey,
+  DRAWN_LOOK, GIRL_LOOK, LOOK_OPTIONS, applySecretLook, choiceName, lookFromColors, optionApplies, randomLook,
+  stepLook, unlockedLooks, type HeroLook, type LookKey, type SecretLook,
 } from './render/heroLook'
 
 const props = defineProps<{
@@ -121,7 +122,10 @@ const emit = defineEmits<{
   wear: [look: HeroLook | null]
 }>()
 
-type PresetId = 'boy' | 'girl' | 'random' | 'figure'
+type BasePresetId = 'boy' | 'girl' | 'random' | 'figure'
+type PresetItem =
+  | { id: BasePresetId; label: string; secret?: undefined }
+  | { id: string; label: string; secret: SecretLook }
 
 /** Presses this soon after opening are the ones that opened it (a held Enter, a tap lifting off): ignored. */
 const GRACE_MS = 350
@@ -152,13 +156,15 @@ let frame = 0
 /** The look's frames as canvases, painted once per look; a tick of the walk only copies them. */
 let frames: Record<string, HTMLCanvasElement> = {}
 
+const earned = ref<SecretLook[]>([])
 const presets = computed(() => {
-  const list: Array<{ id: PresetId; label: string }> = [
+  const list: PresetItem[] = [
     { id: 'boy', label: 'BOY' },
     { id: 'girl', label: 'GIRL' },
     { id: 'random', label: 'RANDOM' },
   ]
   if (props.figure) list.push({ id: 'figure', label: 'MY FIGURE' })
+  for (const s of earned.value) list.push({ id: s.id, label: s.name, secret: s })
   return list
 })
 
@@ -191,9 +197,13 @@ function step(i: number, d: 1 | -1) {
   change(next, `${o.label}: ${choiceName(next, o)}.`)
 }
 
-function preset(id: PresetId) {
+function preset(p: PresetItem) {
   if (early()) return
-  switch (id) {
+  if (p.secret) {
+    change(applySecretLook(look.value, p.secret), p.secret.quip)
+    return
+  }
+  switch (p.id) {
     case 'boy': change(DRAWN_LOOK, 'THE CLASSIC. NEVER GOES OUT OF STYLE.'); break
     case 'girl': change(GIRL_LOOK, 'LONG HAIR, A BOW AND A SKIRT.'); break
     case 'random': change(randomLook(), 'BOLD. I LIKE IT.'); break
@@ -243,7 +253,7 @@ function side(d: 1 | -1) {
 }
 
 function press() {
-  if (row.value === PRESET_ROW) { const p = presets.value[col.value]; if (p) preset(p.id) }
+  if (row.value === PRESET_ROW) { const p = presets.value[col.value]; if (p) preset(p) }
   else if (row.value === FOOT_ROW) { if (col.value === 0) wear(); else leave() }
   else step(row.value - 1, 1)
 }
@@ -307,6 +317,7 @@ watch([look, () => props.art], repaint)
 
 onMounted(() => {
   openedAt = performance.now()
+  earned.value = unlockedLooks(readLocalSave()?.flags)
   window.addEventListener('keydown', onKey, true)
   window.addEventListener('keyup', onKey, true)
   box.value?.focus({ preventScroll: true })
@@ -368,9 +379,8 @@ onBeforeUnmount(() => {
 
 .look-say {
   display: block;
-  height: 32px;
+  min-height: 32px;
   margin-top: 4px;
-  overflow: hidden;
   color: #2ff3ff;
   text-shadow: 0 0 8px rgba(47, 243, 255, 0.45);
 }
@@ -399,6 +409,10 @@ onBeforeUnmount(() => {
   padding: 2px;
 }
 
+.look-presets {
+  flex-wrap: wrap;
+}
+
 .look-btn {
   flex: 1 1 0;
   box-sizing: border-box;
@@ -409,6 +423,38 @@ onBeforeUnmount(() => {
   line-height: 16px;
   text-align: center;
   white-space: nowrap;
+  transition: transform 0.1s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.look-presets .look-btn {
+  flex: 1 1 66px;
+  padding: 4px 6px;
+}
+
+@media (max-width: 420px) {
+  .look-say {
+    font-size: 14px;
+    line-height: 16px;
+    min-height: 32px;
+  }
+  .look-presets {
+    gap: 6px;
+  }
+  .look-presets .look-btn {
+    flex: 1 1 64px;
+    padding: 4px 4px;
+    font-size: 14px;
+  }
+}
+
+.look-btn--secret {
+  --px-edge: #ffd23f;
+  color: #ffd23f;
+}
+
+.look-btn:active,
+.look-arrow:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .look-btn.is-sel {
@@ -418,6 +464,10 @@ onBeforeUnmount(() => {
 }
 
 /* A finger chooses by touching: no row or button stands chosen beforehand, and a tap leaves no hover behind. */
+.look--touch .look-btn {
+  min-height: 40px;
+}
+
 .look--touch .look-btn,
 .look--touch .look-btn.is-sel,
 .look--touch .look-btn:hover {
@@ -428,6 +478,10 @@ onBeforeUnmount(() => {
 .look--touch .look-btn:active {
   color: #0b0616;
   background: var(--px-edge);
+}
+
+.look--touch .look-row {
+  min-height: 40px;
 }
 
 .look--touch .look-row.is-sel {
@@ -482,6 +536,7 @@ onBeforeUnmount(() => {
   flex: none;
   width: 40px;
   color: #6f5ca6;
+  transition: transform 0.1s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .look-row.is-sel .look-arrow {
@@ -553,6 +608,9 @@ onBeforeUnmount(() => {
   .look-rows { grid-column: 2; grid-row: 1 / 4; margin: 0; }
   .look-foot { grid-column: 1; grid-row: 3; }
   .look-row { min-height: 22px; }
+  .look--touch .look-row { min-height: 30px; }
+  .look-presets { gap: 4px; }
+  .look-presets .look-btn { flex-basis: 62px; min-height: 28px; padding: 2px 4px; font-size: 13px; }
   .look-keys { display: none; }
 }
 
@@ -597,4 +655,14 @@ onBeforeUnmount(() => {
 .px16.look--touch .look-row.is-sel { background: none; }
 .px16.look--touch .look-row.is-sel .look-arrow,
 .px16.look--touch .look-arrow { color: var(--px16-prize); }
+.px16 .look-btn--secret,
+.px16.look--touch .look-btn--secret,
+.px16.look--touch .look-btn--secret.is-sel { color: var(--px16-prize); }
+
+@media (prefers-reduced-motion: reduce) {
+  .look-btn,
+  .look-arrow { transition: none; }
+  .look-btn:active,
+  .look-arrow:active:not(:disabled) { transform: none; }
+}
 </style>

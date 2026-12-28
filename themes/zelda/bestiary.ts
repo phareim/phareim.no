@@ -19,6 +19,8 @@ export interface BestiaryEntry {
   habitat: string
   /** Short evocative character & place note (never spoils boss or puzzle mechanics). */
   flavor: string
+  /** Optional Side B phosphor carbon-copy margin note (spoiler-free, uppercase pixel-font text). */
+  sideB?: string
   /** Boss/miniboss `once` flags used to backfill veteran saves that predate kill tracking. */
   once?: readonly string[]
 }
@@ -41,22 +43,22 @@ export const BESTIARY: readonly BestiaryEntry[] = [
   { id: 'glitch', name: 'STATIC GLITCH', boss: false, sprite: 'glitch_0', habitat: 'THE LABS', flavor: 'A SKIP IN THE SIGNAL. NEVER QUITE WHERE IT WAS A SECOND AGO.' },
   { id: 'coil', name: 'SPARK COIL', boss: false, sprite: 'coil_0', habitat: 'THE LABS', flavor: 'COPPER WIRE WITH NOWHERE LEFT TO PLUG IN. IT TAKES THAT OUT ON VISITORS.' },
   { id: 'floater', name: 'GLOW FLOATER', boss: false, sprite: 'floater_0', habitat: 'THE DEEP LAB', flavor: 'A GLOWING CAVERN JELLY THAT DRIFTS OVER DROPS IT DOES NOT NEED TO MIND.' },
-  { id: 'silverfish', name: 'SILVERFISH', boss: false, sprite: 'silverfish_0', habitat: 'THE PAPERWOOD', flavor: 'EATS PAPER, STARTING WITH THE LAST PAGE. IT HATES A SPOILER.' },
-  { id: 'crane', name: 'PAPER CRANE', boss: false, sprite: 'crane_0', habitat: 'THE PAPERWOOD', flavor: 'FOLDED ONCE BY SOMEBODY PATIENT. IT HAS NOT BEEN PATIENT SINCE.' },
-  { id: 'tapeworm', name: 'TAPEWORM', boss: false, sprite: 'tapeworm_0', habitat: 'THE TAPE ROAD', flavor: 'A LENGTH OF ROAD THAT GOT UP. IT REMEMBERS EVERYBODY WHO WALKED ON IT.' },
-  { id: 'hiss', name: 'HISS', boss: false, sprite: 'hiss_0', habitat: 'THE PAPERWOOD', flavor: 'WHAT IS LEFT ON THE TAPE WHERE NOBODY SAID ANYTHING. IT WOULD LIKE A WORD.' },
-  { id: 'paperguard', name: 'PAPER GUARD', boss: false, sprite: 'paperguard_0', habitat: 'THE PAPERWOOD', flavor: 'THE LAST OF A HUNDRED. HOLLOW, FLAT, AND UNDER ORDERS NOBODY CAME BACK TO CHANGE.' },
+  { id: 'silverfish', name: 'SILVERFISH', boss: false, sprite: 'silverfish_0', habitat: 'THE PAPERWOOD', flavor: 'EATS PAPER, STARTING WITH THE LAST PAGE. IT HATES A SPOILER.', sideB: 'STILL CHEWING ON PAGE FIVE. NEVER TOUCHED THE MARGINS. - F.' },
+  { id: 'crane', name: 'PAPER CRANE', boss: false, sprite: 'crane_0', habitat: 'THE PAPERWOOD', flavor: 'FOLDED ONCE BY SOMEBODY PATIENT. IT HAS NOT BEEN PATIENT SINCE.', sideB: 'FOLDED FROM A 1986 TRAIN TICKET. STILL HEADED NORTH.' },
+  { id: 'tapeworm', name: 'TAPEWORM', boss: false, sprite: 'tapeworm_0', habitat: 'THE TAPE ROAD', flavor: 'A LENGTH OF ROAD THAT GOT UP. IT REMEMBERS EVERYBODY WHO WALKED ON IT.', sideB: 'SEVEN FEET OF C-90 TAPE. REMEMBERS THE BOOTS BETTER THAN THE ROAD.' },
+  { id: 'hiss', name: 'HISS', boss: false, sprite: 'hiss_0', habitat: 'THE PAPERWOOD', flavor: 'WHAT IS LEFT ON THE TAPE WHERE NOBODY SAID ANYTHING. IT WOULD LIKE A WORD.', sideB: 'RECORDED AT 21:14, 1986. NOBODY IN THE ROOM WAS SPEAKING.' },
+  { id: 'paperguard', name: 'PAPER GUARD', boss: false, sprite: 'paperguard_0', habitat: 'THE PAPERWOOD', flavor: 'THE LAST OF A HUNDRED. HOLLOW, FLAT, AND UNDER ORDERS NOBODY CAME BACK TO CHANGE.', sideB: 'A HUNDRED CUT IN ONE NIGHT. ONE BRIDGE HELD THEM TILL DAWN. - M.' },
 
   // ---- Bosses & Minibosses ---------------------------------------------
-  { id: 'knight', name: 'SHIELD KNIGHT', boss: true, sprite: 'knight_down_0', habitat: 'THE NEON SHRINE', flavor: 'HELD THE SHRINE HALL FOR YEARS BEHIND THAT SHIELD. NEVER HEARD THE SHIFT ENDED.', once: ['miniboss', 'echobarrow.shield1', 'echobarrow.shield2'] },
-  { id: 'king', name: 'STATIC KING', boss: true, sprite: 'king_0', habitat: 'THE NEON SHRINE', flavor: 'CROWNED IN DEAD TELEVISION. STOLE THE SUN PRISM SO THE NIGHT WOULD NOT CHANGE CHANNELS.', once: ['boss'] },
-  { id: 'llama', name: 'L.L.A.M.A.', boss: true, sprite: 'llama_down_0', habitat: 'HORIZON LAB', flavor: 'ESCAPED UPPER-WING TEST SUBJECT. NOBODY EVER EXPLAINED WHAT THE LETTERS STOOD FOR.', once: ['llama'] },
-  { id: 'mistral', name: 'MISTRAL', boss: true, sprite: 'mistral_0', habitat: 'HORIZON LAB', flavor: 'PROJECT HORIZON BOTTLED A GALE IN THE UPPER WING. IT HAS BEEN TRYING TO LEAVE SINCE.', once: ['mistral'] },
-  { id: 'deepseek', name: 'DEEPSEEK', boss: true, sprite: 'deepseek_0', habitat: 'THE DEEP LAB', flavor: 'SWIMS THROUGH CONCRETE LIKE BLACK WATER. THE LOWER STAFF STOPPED MOPPING.', once: ['deepseek'] },
-  { id: 'gemini', name: 'GEMINI TWINS', boss: true, sprite: 'gemini_a_0', habitat: 'THE OTHER SIDE', flavor: 'TWO HALVES OF ONE BROADCAST, TUNED TO THE SAME FREQUENCY IN STEREO.', once: ['gemini'] },
-  { id: 'bert', name: 'BERT', boss: true, sprite: 'bertFight_0', habitat: 'THE UNDERSTORY', flavor: 'FOUR MASKS, ONE SWORD, AND THE BEST MANNERS IN THE WOOD. HE IS SORRY ABOUT THIS.', once: ['under.bert'] },
-  { id: 'whisper', name: 'WHISPER', boss: true, sprite: 'whisper_0', habitat: 'THE UNDERSTORY', flavor: 'IT WRITES DOWN WHAT IT HEARS. IT HEARS THINGS IN THE QUIET.', once: ['under.whisper'] },
-  { id: 'overdub', name: 'LORD OVERDUB', boss: true, sprite: 'overdubFight_0', habitat: 'THE UNDERSTORY', flavor: 'NINTH GENERATION. FOUR HUNDRED YEARS OF OTHER PEOPLE, WORN THIN.', once: ['under.overdub'] },
+  { id: 'knight', name: 'SHIELD KNIGHT', boss: true, sprite: 'knight_down_0', habitat: 'THE NEON SHRINE', flavor: 'HELD THE SHRINE HALL FOR YEARS BEHIND THAT SHIELD. NEVER HEARD THE SHIFT ENDED.', sideB: 'LEFT AT THE SHRINE DOOR WHEN THE SUNDIAL STOPPED. STILL POLISHING BRASS.', once: ['miniboss', 'echobarrow.shield1', 'echobarrow.shield2'] },
+  { id: 'king', name: 'STATIC KING', boss: true, sprite: 'king_0', habitat: 'THE NEON SHRINE', flavor: 'CROWNED IN DEAD TELEVISION. STOLE THE SUN PRISM SO THE NIGHT WOULD NOT CHANGE CHANNELS.', sideB: 'HE WAS ONLY THE FIRST THING OUT OF THE HOLE. MY HANDS SHOOK. - M.', once: ['boss'] },
+  { id: 'llama', name: 'L.L.A.M.A.', boss: true, sprite: 'llama_down_0', habitat: 'HORIZON LAB', flavor: 'ESCAPED UPPER-WING TEST SUBJECT. NOBODY EVER EXPLAINED WHAT THE LETTERS STOOD FOR.', sideB: 'HORIZON TAG #04: SPITS AT MANAGEMENT. DO NOT ISSUE SECURITY BADGE.', once: ['llama'] },
+  { id: 'mistral', name: 'MISTRAL', boss: true, sprite: 'mistral_0', habitat: 'HORIZON LAB', flavor: 'PROJECT HORIZON BOTTLED A GALE IN THE UPPER WING. IT HAS BEEN TRYING TO LEAVE SINCE.', sideB: 'UPPER-WING VENTILATION LOG: THREE CLIPBOARDS NEVER CAME BACK DOWN.', once: ['mistral'] },
+  { id: 'deepseek', name: 'DEEPSEEK', boss: true, sprite: 'deepseek_0', habitat: 'THE DEEP LAB', flavor: 'SWIMS THROUGH CONCRETE LIKE BLACK WATER. THE LOWER STAFF STOPPED MOPPING.', sideB: 'LOWER-SHAFT SONAR LOG: SOMETHING SWAM RIGHT THROUGH THE WET CONCRETE.', once: ['deepseek'] },
+  { id: 'gemini', name: 'GEMINI TWINS', boss: true, sprite: 'gemini_a_0', habitat: 'THE OTHER SIDE', flavor: 'TWO HALVES OF ONE BROADCAST, TUNED TO THE SAME FREQUENCY IN STEREO.', sideB: 'STEREO RELAY TEST: ONE MICROPHONE ON THE FLOOR. TWO VOICES ANSWERED.', once: ['gemini'] },
+  { id: 'bert', name: 'BERT', boss: true, sprite: 'bertFight_0', habitat: 'THE UNDERSTORY', flavor: 'FOUR MASKS, ONE SWORD, AND THE BEST MANNERS IN THE WOOD. HE IS SORRY ABOUT THIS.', sideB: 'FOUR MASKS, ZERO SCUFFS ON THE SHOES. HE ALWAYS BOWS FIRST. - A.', once: ['under.bert'] },
+  { id: 'whisper', name: 'WHISPER', boss: true, sprite: 'whisper_0', habitat: 'THE UNDERSTORY', flavor: 'IT WRITES DOWN WHAT IT HEARS. IT HEARS THINGS IN THE QUIET.', sideB: "IT KEPT EVERY WORD WE DROPPED ON THE WAY IN. EVEN BO'S. - M.", once: ['under.whisper'] },
+  { id: 'overdub', name: 'LORD OVERDUB', boss: true, sprite: 'overdubFight_0', habitat: 'THE UNDERSTORY', flavor: 'NINTH GENERATION. FOUR HUNDRED YEARS OF OTHER PEOPLE, WORN THIN.', sideB: "HE TRIED ON FATHER'S HAT. IT DID NOT FIT HIM EITHER. - M.", once: ['under.overdub'] },
 ]
 
 const BY_ID = new Map<string, BestiaryEntry>(BESTIARY.map(e => [e.id, e]))

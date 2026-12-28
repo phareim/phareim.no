@@ -1772,6 +1772,13 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
   let musicBus!: GainNode
   /** Walkman auto-reverse lowpass filter on `musicBus` (transparent at rest; dips on `tapeFlip`). */
   let tapeFilter: BiquadFilterNode | null = null
+  /** Subtle analog cassette wow & flutter on Side B (`16-bit` only; zeroed on Side A `8-bit`). */
+  let tapeWow: DelayNode | null = null
+  let wowDepth: GainNode | null = null
+  let wowLfo: OscillatorNode | null = null
+  const TAPE_WOW_BASE = 0.008
+  const TAPE_WOW_HZ = 0.55
+  const TAPE_WOW_DEPTH = 0.00045
   let hall!: ConvolverNode
   let gatedVerb!: ConvolverNode
   let sfxVerb!: ConvolverNode
@@ -1844,7 +1851,18 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     tapeFilter.frequency.value = Math.min(20000, Math.floor(c.sampleRate * 0.49))
     tapeFilter.Q.value = 0.7
     musicBus.connect(tapeFilter)
-    tapeFilter.connect(master)
+    tapeWow = c.createDelay(0.05)
+    tapeWow.delayTime.value = TAPE_WOW_BASE
+    wowDepth = c.createGain()
+    wowDepth.gain.value = flavor === '16-bit' ? TAPE_WOW_DEPTH : 0
+    wowLfo = c.createOscillator()
+    wowLfo.type = 'sine'
+    wowLfo.frequency.value = TAPE_WOW_HZ
+    wowLfo.connect(wowDepth)
+    wowDepth.connect(tapeWow.delayTime)
+    wowLfo.start()
+    tapeFilter.connect(tapeWow)
+    tapeWow.connect(master)
 
     noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
     const nd = noise.getChannelData(0)
@@ -3353,6 +3371,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     },
     roll() {
       nz({ dur: 0.24, vol: 0.3, f: 380, to: 1300, q: 0.9 })
+      nz({ dur: 0.028, vol: 0.14, f: 2400, to: 3800, q: 1.8, at: 0.02 })
       nz({ dur: 0.12, vol: 0.12, type: 'lowpass', f: 500, at: 0.12 })
     },
     spin() {
@@ -3507,10 +3526,12 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       tone({ f: 1200, dur: 0.02, vol: 0.05 })
     },
     menu() {
+      nz({ dur: 0.014, vol: 0.13, f: 3200, q: 2.8 })
       tone({ f: 660, dur: 0.05, vol: 0.12 })
       tone({ f: 990, dur: 0.07, vol: 0.12, at: 0.05 })
     },
     select() {
+      nz({ dur: 0.016, vol: 0.15, f: 3800, q: 2.5 })
       tone({ f: 990, dur: 0.04, vol: 0.12 })
       tone({ f: 1320, dur: 0.06, vol: 0.1, at: 0.04 })
     },
@@ -3898,6 +3919,12 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       try {
         if (verbTimer) { clearTimeout(verbTimer); verbTimer = null }
         const sixteen = f === '16-bit'
+        if (wowDepth) {
+          const now = ac.currentTime
+          wowDepth.gain.cancelScheduledValues(now)
+          wowDepth.gain.setValueAtTime(wowDepth.gain.value, now)
+          wowDepth.gain.linearRampToValueAtTime(sixteen ? TAPE_WOW_DEPTH : 0, now + 0.18)
+        }
         if (sixteen) {
           if (spc && !spc.roomOn) { spc.room.connect(spc.roomTone); spc.roomTone.connect(spc.in); spc.roomOn = true }
         } else if (!verb8On) {
@@ -3934,9 +3961,13 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       current = null
       fading.length = 0
       unparkRadio()
+      if (wowLfo) { try { wowLfo.stop() } catch { /* gone */ } }
       if (live) live.close().catch(() => {})
       ac = live = null
       tapeFilter = null
+      tapeWow = null
+      wowDepth = null
+      wowLfo = null
       grit = null
       grit16 = null
       ringing = []

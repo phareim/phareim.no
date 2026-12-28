@@ -34,7 +34,14 @@ export function finaleDue(c: Ctx, dt: number): boolean {
 export function startFinale(c: Ctx): boolean {
   const s = c.s
   const def = c.info.def.finale
-  const steps = (def?.steps ?? []).filter(f => condMet(s, c.w, f.when, -1))
+  // First matching step per picture wins, so milestone epilogue variants override defaults without repeating a scene.
+  const seen = new Set<string>()
+  const steps: FinaleStep[] = []
+  for (const f of def?.steps ?? []) {
+    if (seen.has(f.picture) || !condMet(s, c.w, f.when, -1)) continue
+    seen.add(f.picture)
+    steps.push(f)
+  }
   if (!def || !steps.length) return false
   s.mode = 'finale'
   s.finale = { set: def.set, steps, at: 0, t: 0 }

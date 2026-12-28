@@ -79,7 +79,7 @@ describe('Monster Book catalog', () => {
       assert.ok(!ids.has(entry.id), `duplicate bestiary id: ${entry.id}`)
       ids.add(entry.id)
       assert.ok(allSprites.has(entry.sprite), `${entry.id}: sprite "${entry.sprite}" missing from SPRITES/DUNGEON_SPRITES`)
-      for (const field of [entry.name, entry.habitat, entry.flavor]) {
+      for (const field of [entry.name, entry.habitat, entry.flavor, ...(entry.sideB ? [entry.sideB] : [])]) {
         assert.ok(field.length > 0, `${entry.id}: empty text`)
         assert.match(field, FACE, `${entry.id}: unsupported glyph in "${field}"`)
       }
@@ -175,17 +175,60 @@ describe('Monster Book layout', () => {
       }
     }
 
-    // Full 30/30 completion: sets complete = true and places the gold COMPLETE seal cleanly with zero overlap.
+    // Full 30/30 completion + Side B phosphor print-through edition: zero overlap across all screens & densities.
     const allKills = Object.fromEntries(B.BESTIARY.map(e => [e.id, 1]))
+    const kingIdx = B.filteredBestiary('bosses').findIndex(e => e.id === 'king')
+    const blobIdx = B.filteredBestiary('foes').findIndex(e => e.id === 'blob')
     for (const scr of SCREENS) for (const density of [1, 2]) {
       const skin = density === 2 ? B.HIRES_WINDOW_SKIN : B.NEON_SKIN
       const F = B.hudFont(skin)
       const { vw, vh, css, bottom } = grid(scr, density)
       const page = { x: scr.safe?.left ?? 0, y: scr.safe?.top ?? 0, w: vw - (scr.safe?.left ?? 0) - (scr.safe?.right ?? 0), h: bottom - (scr.safe?.top ?? 0) }
-      const L = B.bookPageLayout(vw, vh, {
+      for (const sideB of [false, true]) {
+        const L = B.bookPageLayout(vw, vh, {
+          kills: allKills,
+          flags: {},
+          view: { filter: 'bosses', page: 0, cursor: kingIdx },
+          sideB,
+          css,
+          keys: !scr.touch,
+          tabKeys: scr.touch ? B.TOUCH_KEYS : B.KEYBOARD_KEYS,
+          bottom,
+          safe: scr.safe,
+          font: F,
+        })
+        const where = `complete sideB=${sideB} ${scr.w}x${scr.h} d=${density}`
+        assert.equal(L.complete, true, where)
+        assert.equal(L.sideB, sideB, where)
+        if (vw >= 240) assert.ok(L.seal, `${where}: wide enough header should show COMPLETE seal`)
+        if (sideB && vw >= 260) assert.ok(L.stamp, `${where}: wide enough Side B header should show SIDE B stamp`)
+        if (!sideB) assert.equal(L.stamp, null, `${where}: Side A must not show SIDE B stamp`)
+        const headerBoxes = [
+          ['tabs', L.tabs],
+          ['title', L.title],
+          ...(L.seal ? [['seal', L.seal.box]] : []),
+          ...(L.stamp ? [['stamp', L.stamp.box]] : []),
+          ...L.filters.map(f => [`filter:${f.id}`, f.box]),
+        ]
+        for (const [name, b] of headerBoxes) {
+          if (name !== 'tabs') assert.ok(within(b, page), `${where}: ${name} outside page`)
+        }
+        for (let i = 0; i < headerBoxes.length; i++) for (let j = i + 1; j < headerBoxes.length; j++) {
+          assert.ok(!meets(headerBoxes[i][1], headerBoxes[j][1]), `${where}: ${headerBoxes[i][0]} overlaps ${headerBoxes[j][0]}`)
+        }
+        if (L.detail) {
+          assert.equal(L.detail.printThrough, sideB, `${where}: known boss with sideB note toggles printThrough`)
+          const joined = L.detail.flavor.map(r => r.text).join(' ')
+          const expected = sideB ? L.detail.entry.sideB : L.detail.entry.flavor
+          assert.ok(joined.startsWith(expected.slice(0, 18)), `${where}: flavor renders ${sideB ? 'sideB' : 'Side A'} text`)
+        }
+      }
+      // Coast foe without sideB falls back cleanly to Side A flavor with printThrough = false.
+      const coastB = B.bookPageLayout(vw, vh, {
         kills: allKills,
         flags: {},
-        view: { filter: 'all', page: 0, cursor: 0 },
+        view: { filter: 'foes', page: 0, cursor: blobIdx },
+        sideB: true,
         css,
         keys: !scr.touch,
         tabKeys: scr.touch ? B.TOUCH_KEYS : B.KEYBOARD_KEYS,
@@ -193,15 +236,7 @@ describe('Monster Book layout', () => {
         safe: scr.safe,
         font: F,
       })
-      const where = `complete ${scr.w}x${scr.h} d=${density}`
-      assert.equal(L.complete, true, where)
-      if (vw >= 240) assert.ok(L.seal, `${where}: wide enough header should show COMPLETE seal`)
-      if (L.seal) {
-        assert.ok(within(L.seal.box, page), `${where}: seal outside page`)
-        assert.ok(!meets(L.seal.box, L.title), `${where}: seal overlaps title`)
-        assert.ok(!meets(L.seal.box, L.tabs), `${where}: seal overlaps tabs`)
-        for (const f of L.filters) assert.ok(!meets(L.seal.box, f.box), `${where}: seal overlaps filter ${f.id}`)
-      }
+      if (coastB.detail) assert.equal(coastB.detail.printThrough, false, `blob fallback on Side B ${scr.w}x${scr.h} d=${density}`)
     }
   })
 })

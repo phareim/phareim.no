@@ -336,6 +336,24 @@ describe('the Understory', () => {
     assert.doesNotMatch(Z.objective(s), /^HE IS/)
   })
 
+  it('plays exactly one iron epilogue step: default without all 8 tapes, all-8-tapes variant once every deck is heard', () => {
+    const ALL_DECKS = ['whisper', 'grove', 'troll', 'leader', 'label', 'window', 'reel', 'understory'].map(d => `deck.${d}`)
+    const run = (extraFlags) => {
+      const s = hero('listen', ['pencil', 'trackBoots', 'trackEngine', 'trackSteel', 'trackVoice'])
+      for (const f of ['seen:paperwood', 'under.whisper', 'under.machine', 'under.overdub', ...extraFlags]) s.flags[f] = true
+      assert.equal(Z.startFinale(Z.ctx(Z.WORLD, s, [])), true)
+      return s.finale.steps
+    }
+    const base = run([])
+    const baseIron = base.filter(st => st.picture === 'iron')
+    assert.equal(baseIron.length, 1, 'exactly one iron step on default ending')
+    assert.ok(!baseIron[0].lines.some(l => l.includes('EIGHT TAPES')), baseIron[0].lines.join(' / '))
+    const complete = run(ALL_DECKS)
+    const completeIron = complete.filter(st => st.picture === 'iron')
+    assert.equal(completeIron.length, 1, 'exactly one iron step on all-8-tapes ending (never doubled)')
+    assert.ok(completeIron[0].lines.some(l => l.includes('EIGHT TAPES')), completeIron[0].lines.join(' / '))
+  })
+
   it('lets a hero in by the torn corner with nothing done, and out again below', () => {
     const s = hero('tab', [])
     assert.ok(s.flags['under.corner.seen'])

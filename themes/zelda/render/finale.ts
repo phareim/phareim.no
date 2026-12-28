@@ -12,7 +12,7 @@ import { alma, BUST, flipped, GENT, gent, HAND, hand, HUES, ironOpen, mossa, voi
 import { BACK, heroBack } from './finaleHero'
 import type { FinaleFrame, FinalePainter, G } from './pics'
 import { makeCanvas, silhouette, sprite } from './sheet'
-import { keptMap } from '../../base/pixel/kept'
+import { keptMap, onForget } from '../../base/pixel/kept'
 
 const HOT = '#ff2fa0'
 const COOL = '#2ff3ff'
@@ -591,6 +591,53 @@ function crowned(g: G, x: number, y: number, f: FinaleFrame) {
 }
 
 // ---- 7: the iron -------------------------------------------------------------------------------------------------
+const ALL_DECKS = ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'] as const
+
+/** Diegetic keepsakes on the `THIS SIDE UP` crate, earned by what the player actually finished. */
+function keepsakes(g: G, flags: Record<string, boolean>, lx: number, rx: number, px: number, cy: number) {
+  // All 8 tape decks heard: a neat stack of eight colour-labelled cassettes on the crate's left edge.
+  if (ALL_DECKS.every(id => flags[id] === true)) {
+    box(g, '#5c3424', lx - 1, cy + 2, 14, 2)
+    for (let i = 0; i < 8; i++) {
+      const y = cy - 1 - i * 2
+      const ox = (i & 1) ? 1 : 0
+      box(g, INK, lx + ox - 1, y - 1, 13, 3)
+      box(g, '#3b2c5c', lx + ox, y, 11, 2)
+      box(g, LABELS[i % LABELS.length]!, lx + ox + 1, y, 6, 1)
+      box(g, CREAM, lx + ox + 8, y, 2, 1)
+    }
+  }
+  // 30/30 Monster Book: leather-bound field tome with gold corner clasp and a hanging gold bookmark ribbon.
+  if (flags['book.complete']) {
+    box(g, '#5c3424', rx - 1, cy + 2, 18, 2)
+    box(g, INK, rx - 1, cy - 8, 18, 11)
+    box(g, '#6a2248', rx, cy - 7, 16, 6)
+    box(g, '#a83c72', rx + 1, cy - 7, 14, 1)
+    box(g, '#ffd23f', rx + 2, cy - 5, 3, 2)
+    box(g, '#ffd23f', rx + 12, cy - 6, 2, 2)
+    box(g, CREAM, rx + 1, cy - 1, 14, 2)
+    box(g, '#c8b28e', rx + 1, cy, 14, 1)
+    // Gold ribbon bookmark draped over the crate's front lip.
+    box(g, INK, rx + 6, cy + 1, 4, 6)
+    box(g, '#ffd23f', rx + 7, cy + 1, 2, 5)
+    box(g, '#fff4c8', rx + 7, cy + 1, 1, 3)
+  }
+  // Folio's 5 pages sewn: the six-sided yellow pencil resting flat beside the iron.
+  if (flags['got:folio:heartPiece']) {
+    const py = cy + 6
+    box(g, '#5c3424', px + 1, py + 3, 21, 1)
+    box(g, INK, px - 1, py - 1, 24, 5)
+    box(g, '#ff78bc', px, py, 3, 3)
+    box(g, '#cfc6ff', px + 3, py, 2, 3)
+    box(g, '#ffd23f', px + 5, py, 13, 1)
+    box(g, '#e8a83a', px + 5, py + 1, 13, 1)
+    box(g, '#b87224', px + 5, py + 2, 13, 1)
+    box(g, '#f5c3a8', px + 18, py, 2, 3)
+    box(g, '#f5c3a8', px + 20, py + 1, 1, 1)
+    box(g, '#1a1030', px + 21, py + 1, 1, 1)
+  }
+}
+
 function ironed(g: G, f: FinaleFrame) {
   const { w, h } = f
   const t = f.reduced ? 3 : f.t
@@ -608,6 +655,7 @@ function ironed(g: G, f: FinaleFrame) {
   const mark = 'THIS SIDE UP'
   drawText(g, mark, round(mid - textWidth(mark) / 2), cy + 22, '#5c3424')
   g.drawImage(ironOpen(), round(mid - 70), y)
+  keepsakes(g, f.s.flags, round(mid - 85), round(mid + 64), round(mid + 43), cy)
   // Steam: it says something too.
   steam(g, mid - 36, y + 50, 74, t)
 }
@@ -630,6 +678,7 @@ function helped(g: G, f: FinaleFrame) {
   drawText(g, mark, round(mid - textWidth(mark) / 2), cy + 31, '#5c3424')
   for (let q = 0; q < h - low; q++) box(g, q < 5 ? '#0b0616' : '#171034', 0, low + q, w)
   g.drawImage(ironOpen(), round(mid - 64), y)
+  keepsakes(g, f.s.flags, 7, max(round(mid + 46), w - 21), min(w - 30, round(mid + 20)), cy)
   steam(g, mid - 30, y + 50, min(170, y + 40), t)
   const reach = f.reduced ? 1 : ease((t - 1.1) / 1)
   const shy = f.reduced ? 1 : ease((t - 1.7) / 0.9)
@@ -649,6 +698,7 @@ const upright = (f: { w: number; h: number }) => f.h > f.w * 1.5
 const NEAR = new Set(['sisters', 'king', 'iron'])
 const PICTURES: Record<string, (g: G, f: FinaleFrame) => void> = { shelves, sheets, crowns, hat, sisters, king, iron: (g, f) => (upright(f) ? helped : ironed)(g, f) }
 let plate: Canvas | null = null
+onForget(() => { plate = null })
 /** Where the HUD's pixels are small (a phone's whole screen in single points), a picture is painted at half size or less and laid on larger. */
 export const paintFinale: FinalePainter = (g, f) => {
   const paint = PICTURES[f.picture]

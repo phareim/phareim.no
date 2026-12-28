@@ -1,10 +1,10 @@
 /**
  * Neon dragonflies (docs/art/life-catalog.json → dragonfly). They hover over the shallows,
  * dart a tile or two in a straight line, hover again, wings flickering pink and cyan. They dart away
- * when the hero gets close; a white glint shows at each hover and a soft glow follows each one. Frames drawn by Codex
- * (scripts/life-lab/draw.sh).
+ * when the hero gets close; a white glint shows at each hover and a soft glow follows each one at dusk/night.
+ * Frames drawn by Codex (scripts/life-lab/draw.sh).
  */
-import type { Critter } from '../types'
+import type { Critter } from './types'
 
 const BODIES = ['', 'c', 'p'] as const
 const STEP = 1.5 // seconds per hover-and-dart step
@@ -14,7 +14,7 @@ const fly: Critter = {
   id: 'dragonfly',
   maps: ['overworld', 'wildwood'],
   when: 'always',
-  pal: {n: '#132443', e: '#fff6de', o: '#49688d', w: '#b9f4ff', g: '#ffffff', t: '#1fd6b0', d: '#0f8f8f', l: '#8bffe0', b: '#2f9bff', s: '#285dbe', u: '#8fd0ff', p: '#ff4fa8', m: '#ae347a', r: '#ff9bd0'},
+  pal: { n: '#132443', e: '#fff6de', o: '#1a2d54', w: '#b9f4ff', g: '#ffffff', t: '#1fd6b0', d: '#0f8f8f', l: '#8bffe0', b: '#2f9bff', s: '#285dbe', u: '#8fd0ff', p: '#ff4fa8', m: '#ae347a', r: '#ff9bd0' },
   frames: {
     dragonfly_0: [
       '......oo.oo..',
@@ -133,7 +133,7 @@ const fly: Critter = {
         const heading = b[0] - a[0]
         const flip = heading < 0
         ctx.add(fly, `dragonfly_${body}${wing}`, fx, fy, lift, flip)
-        ctx.glow(fx, fy - 0.4, 0.7, body === 'p' ? '#ff4fa8' : body === 'c' ? '#2f9bff' : '#1fd6b0', 0.32)
+        if (ctx.sun <= 0.35) ctx.glow(fx, fy - 0.4, 0.7, body === 'p' ? '#ff4fa8' : body === 'c' ? '#2f9bff' : '#1fd6b0', 0.32)
         // A little pink-and-cyan dust behind it while it darts.
         if (!ctx.reduced && t > 0 && t < 1) {
           for (let i = 1; i <= 3; i++) {

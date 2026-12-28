@@ -251,3 +251,71 @@ export function randomLook(rnd: () => number = Math.random): HeroLook {
   for (const o of LOOK_OPTIONS) out[o.key] = o.choices[Math.min(o.choices.length - 1, Math.floor(rnd() * o.choices.length))]!.v
   return out as unknown as HeroLook
 }
+
+export interface SecretLook {
+  id: string
+  name: string
+  /** Quest flag required to unlock this look in the NEW LOOK booth. */
+  flag: string
+  /** Mirror quip shown in the booth when trying this outfit on. */
+  quip: string
+  look: HeroLook
+}
+
+/** Signature looks unlocked in the NEW LOOK mirror by major quest milestones (pure style, zero stats). */
+export const SECRET_LOOKS: readonly SecretLook[] = [
+  {
+    id: 'sideb',
+    name: 'SIDE B',
+    flag: 'item:cassette',
+    quip: 'THE OTHER SIDE OF THE TAPE. GOOD LIGHT ON YOU.',
+    look: {
+      hair: 'short', hairColor: '#2ff3ff', head: 'band', headColor: '#ff2fa0', skin: DRAWN_LOOK.skin,
+      top: '#1c1030', stripe: '#2ff3ff', belt: '#ff2fa0', bottom: 'trousers', bottomColor: '#1a2f78', shoes: '#2ff3ff',
+    },
+  },
+  {
+    id: 'sunset',
+    name: 'SUNSET',
+    flag: 'item:prism',
+    quip: 'THE SUN SETS WHEN IT LIKES. SO DO YOU.',
+    look: {
+      hair: 'short', hairColor: '#b0543a', head: 'band', headColor: '#ffd23f', skin: DRAWN_LOOK.skin,
+      top: '#ff8a3d', stripe: '#ffd23f', belt: '#ff2fa0', bottom: 'trousers', bottomColor: '#9a4ff0', shoes: '#fff4ff',
+    },
+  },
+  {
+    id: 'alma',
+    name: 'ALMA',
+    flag: 'pw.done',
+    quip: 'FORTY YEARS OUT OF FASHION. STILL THE SHARPEST COAT ON THE COAST.',
+    look: {
+      hair: 'tail', hairColor: '#3a1a4a', head: 'bow', headColor: '#ffd23f', skin: DRAWN_LOOK.skin,
+      top: '#ff8a3d', stripe: '#fff4ff', belt: '#ffd23f', bottom: 'skirt', bottomColor: '#6a4432', shoes: '#6a4432',
+    },
+  },
+  {
+    id: 'inked',
+    name: 'INKED',
+    flag: 'book.complete',
+    quip: 'THIRTY OUT OF THIRTY. FRESH OFF THE PRESS.',
+    look: {
+      hair: 'long', hairColor: '#1c1030', head: 'band', headColor: '#ff3b5c', skin: DRAWN_LOOK.skin,
+      top: '#fff4ff', stripe: '#1c1030', belt: '#ff3b5c', bottom: 'trousers', bottomColor: '#1c1030', shoes: '#fff4ff',
+    },
+  },
+]
+
+/** Secret mirror presets unlocked by the player's flags (accepts live `GameState.flags` or saved `string[]`). */
+export function unlockedLooks(flags: Readonly<Record<string, unknown>> | readonly string[] | null | undefined): SecretLook[] {
+  if (!flags) return []
+  const has = Array.isArray(flags)
+    ? (f: string) => flags.includes(f)
+    : (f: string) => (flags as Readonly<Record<string, unknown>>)[f] === true
+  return SECRET_LOOKS.filter(s => has(s.flag))
+}
+
+/** Apply a milestone preset while keeping the player's chosen skin tone. */
+export function applySecretLook(base: HeroLook, preset: SecretLook): HeroLook {
+  return { ...preset.look, skin: base.skin }
+}

@@ -97,6 +97,11 @@ interface Fly {
   lit: number
   at: THREE.Vector3
   left: boolean
+  /** Active sword/spin/roll gust offset and momentary bright flare (tiles, seconds). */
+  gx: number
+  gz: number
+  gy: number
+  flare: number
 }
 
 /** The ground one may have its place on. */
@@ -125,7 +130,7 @@ function placesOf(s: GameState): Fly[] {
     for (let i = 0; i < n; i++) {
       const a = (i / n + hash(cx, cy, 4)) * Math.PI * 2
       const off = i ? 0.8 + hash(cx, cy, 30 + i) * 0.9 : 0
-      flies.push({ x: bx + 0.5 + Math.cos(a) * off, z: by + 0.5 + Math.sin(a) * off, seed: hash(cx, cy, 10 + i) * 100, rank: order + i * 0.08, about: false, lit: 0, at: new THREE.Vector3(), left: true })
+      flies.push({ x: bx + 0.5 + Math.cos(a) * off, z: by + 0.5 + Math.sin(a) * off, seed: hash(cx, cy, 10 + i) * 100, rank: order + i * 0.08, about: false, lit: 0, at: new THREE.Vector3(), left: true, gx: 0, gz: 0, gy: 0, flare: 0 })
     }
   }
   return flies
@@ -222,6 +227,14 @@ export function createFireflies(parent: THREE.Group): Fireflies {
   let fliesOf = ''
   let last = ''
   let warmed = false
+  let lastGustId: unknown = null
+  let pendingGust = false
+  let gustX = 0
+  let gustZ = 0
+  let gustSpin = false
+  let lastBeatTime = 0
+  let prevSideMix = 0
+  let flipToB = true
 
   /** Where `f` is at `t`: slow loops about its place, from the grass to a man's shoulder, so that its light lies close under it. */
   function where(f: Fly, t: number, hx: number, hz: number, out: THREE.Vector3): THREE.Vector3 {
@@ -268,13 +281,36 @@ export function createFireflies(parent: THREE.Group): Fireflies {
       if (fresh) {
         fliesOf = s.map.id
         flies = placesOf(s)
+        lastBeatTime = o.time
+        lastGustId = null
+        pendingGust = false
       }
+      // Track cassette wipe direction so both A→B and B→A sweep cleanly north-to-south with `uFlipLine`.
+      if (o.sideMix > prevSideMix + 1e-4) flipToB = true
+      else if (o.sideMix < prevSideMix - 1e-4) flipToB = false
+      prevSideMix = o.sideMix
+
+      // Trigger once per distinct sword swing (even chained combos), spin lap, or dodge roll without extra 60 Hz VBO uploads.
+      const gustId = reduced
+        ? null
+        : s.hero.swing ?? (s.hero.spin ? `sp:${s.hero.spin.lap ?? 0}` : s.hero.roll ?? (s.hero.act === 'roll' ? 'roll' : null))
+      if (gustId !== null && gustId !== lastGustId) {
+        pendingGust = true
+        gustX = s.hero.x
+        gustZ = s.hero.y
+        gustSpin = s.hero.spin != null
+      }
+      lastGustId = gustId
+
       const poses = Math.max(1, Math.min(12, o.poses))
       const beat = reduced ? 0 : Math.floor(o.time * poses)
       const key = reduced ? `${Math.round(s.hero.x)},${Math.round(s.hero.y)},${o.sideMix},${Math.round(amount * 20)}` : `${beat},${o.sideMix}`
-      if (fresh || key !== last) {
+      if (fresh || key !== last || pendingGust) {
         last = key
         const t = beat / poses
+        const stepDt = lastBeatTime > 0 ? Math.max(0, Math.min(0.25, o.time - lastBeatTime)) : 0
+        lastBeatTime = o.time
+        const decay = stepDt > 0 ? Math.exp(-stepDt * 3.6) : 1
         // The picture's own up: they face it squarely, so a pixel is a pixel.
         const uy = o.camera.matrixWorld.elements[5]!
         const uz = o.camera.matrixWorld.elements[6]!
@@ -282,23 +318,66 @@ export function createFireflies(parent: THREE.Group): Fireflies {
         const [hx, hz] = reduced ? [-99, -99] : [s.hero.x, s.hero.y]
         const snap = (v: number) => Math.round(v * PX) / PX
         const wide = sideways((o.camera as THREE.PerspectiveCamera).aspect)
+        const applyGust = pendingGust
+        const gustRadius = gustSpin ? 3.2 : 2.8
+        pendingGust = false
         sparks.start()
         glows.start()
         for (const f of flies) {
           f.lit = reduced ? (f.seed * 7) % 1 < 0.6 ? 2 : 0 : brightness(f, t)
           // They come and go unseen, while they are out.
           if (fresh || reduced || f.lit === 0) f.about = f.rank < amount
-          if (!f.about) continue
+          if (!f.about) {
+            f.gx = f.gz = f.gy = f.flare = 0
+            continue
+          }
           const south = f.z - o.focusZ
           if (Math.abs(f.x - o.focusX) > wide || south > SOUTH || south < -NORTH) continue
           const was = f.at.x
           where(f, t, hx, hz, f.at)
+          if (reduced) {
+            f.gx = f.gz = f.gy = f.flare = 0
+          } else {
+            if (applyGust) {
+              const gdx = f.at.x - gustX
+              const gdz = f.at.z - gustZ
+              const gd = Math.hypot(gdx, gdz)
+              if (gd < gustRadius) {
+                const fall = 1 - gd / gustRadius
+                const rx = gd > 1e-4 ? gdx / gd : Math.cos(f.seed)
+                const rz = gd > 1e-4 ? gdz / gd : Math.sin(f.seed)
+                const amp = (gustSpin ? 1.35 : 0.95) * (0.45 + 0.55 * fall)
+                // Radial push + tangential vortex swirl and a brief bright spark.
+                f.gx = Math.max(-1.8, Math.min(1.8, f.gx + (rx * 0.62 - rz * 0.78) * amp))
+                f.gz = Math.max(-1.8, Math.min(1.8, f.gz + (rz * 0.62 + rx * 0.78) * amp))
+                f.gy = Math.max(-0.2, Math.min(0.95, f.gy + 0.28 + 0.36 * fall))
+                f.flare = Math.max(f.flare, 0.52 + 0.24 * fall)
+              }
+            }
+            if (f.flare > 0 || Math.abs(f.gx) > 0.005 || Math.abs(f.gz) > 0.005 || Math.abs(f.gy) > 0.005) {
+              f.at.x += f.gx
+              f.at.y += f.gy
+              f.at.z += f.gz
+              if (f.flare > 0) f.lit = 3
+              f.gx *= decay
+              f.gz *= decay
+              f.gy *= decay
+              f.flare = Math.max(0, f.flare - stepDt)
+            }
+          }
           // (Which way it flies, kept while it hangs still.)
           if (Math.abs(f.at.x - was) > 0.004) f.left = f.at.x < was
           const lie = o.ground(f.at.x, f.at.z)
           f.at.set(f.at.x, lie + f.at.y, f.at.z)
           const [x, y, z] = [snap(f.at.x), snap(f.at.y), snap(f.at.z)]
-          const tube = o.sideMix > (f.seed * 13) % 1
+          let tube: boolean
+          if (o.sideMix >= 0.999) tube = true
+          else if (o.sideMix <= 0.001) tube = false
+          else {
+            const jitter = ((f.seed * 13) % 1 - 0.5) * 0.06
+            const screenFrac = Math.max(0.02, Math.min(0.98, (f.z - o.focusZ + 11) / 20 + jitter))
+            tube = flipToB ? o.sideMix > screenFrac : 1 - o.sideMix <= screenFrac
+          }
           // The wings go three times a second.
           const beatOf = reduced ? 0 : (Math.floor((beat * 6) / poses + f.seed) & 1)
           const u = (tube ? ((f.seed * 5) % 1 < 0.5 ? 8 : 16) : 0) + beatOf * 4 + f.lit

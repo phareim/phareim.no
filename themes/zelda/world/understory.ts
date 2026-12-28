@@ -229,6 +229,9 @@ const bare = (): TalkBranch[] => {
   return out
 }
 
+/** All eight tape decks across the coast, Wildwood, Paperwood and Understory. */
+const ALL_DECKS = ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory']
+
 /** The ending (`engine/finale.ts`, pictures `render/finale.ts`): from the shelves letting go to the two sisters. (His last words are the fight's: `engine/foes/overdub.ts`.) */
 const ENDING: FinaleStep[] = [
   { picture: 'shelves', hold: 5 },
@@ -240,6 +243,15 @@ const ENDING: FinaleStep[] = [
   { picture: 'king', when: { item: 'prism' }, lines: ['MOSSA: THAT ONE SAW TO HIM.'] },
   { picture: 'king', when: { flags: ['boss'], not: ['item:prism'] }, lines: ['ALMA: THE SUN IS STILL STUCK? THEN WHAT ARE YOU STANDING HERE FOR?'] },
   { picture: 'king', when: { not: ['boss', 'item:prism'], flags: [] }, lines: ['ALMA: AND TOOK THE SUN. THAT ONE IS YOURS.'] },
+  {
+    picture: 'iron',
+    when: { flags: ALL_DECKS },
+    lines: [
+      'ALMA: ...IS THERE ANYTHING TO EAT?',
+      '(MOSSA LOOKS AT THE IRON. IT IS STILL WARM.)',
+      '(BESIDE IT ON THE CRATE, ALL EIGHT TAPES LIE IN ORDER.)',
+    ],
+  },
   { picture: 'iron', lines: ['ALMA: ...IS THERE ANYTHING TO EAT?', '(MOSSA LOOKS AT THE IRON. IT IS STILL WARM.)'] },
 ]
 

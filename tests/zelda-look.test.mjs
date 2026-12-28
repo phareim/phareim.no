@@ -147,4 +147,23 @@ describe('the hero\'s look', () => {
       assert.ok(seen.size > 8, 'the dice are stuck')
     }
   })
+
+  it('gates milestone secret looks cleanly by flag, uses valid booth choices, and preserves skin tone', () => {
+    assert.deepEqual(M.SECRET_LOOKS.map(s => s.id), ['sideb', 'sunset', 'alma', 'inked'])
+    for (const preset of M.SECRET_LOOKS) {
+      assert.deepEqual(M.parseHeroLook(M.serializeHeroLook(preset.look)), preset.look, preset.id)
+      for (const o of M.LOOK_OPTIONS) assert.ok(M.choiceIndex(preset.look, o) >= 0, `${preset.id}.${o.key}: ${preset.look[o.key]}`)
+      assert.ok(preset.quip.length > 0 && preset.name.length > 0, preset.id)
+    }
+    assert.deepEqual(M.unlockedLooks(null), [])
+    assert.deepEqual(M.unlockedLooks(undefined), [])
+    assert.deepEqual(M.unlockedLooks([]), [])
+    assert.deepEqual(M.unlockedLooks(['item:cassette', 'book.complete']).map(s => s.id), ['sideb', 'inked'])
+    assert.deepEqual(M.unlockedLooks({ 'item:prism': true, 'pw.done': true, 'book.complete': false }).map(s => s.id), ['sunset', 'alma'])
+    const base = { ...M.DRAWN_LOOK, skin: '#80492b' }
+    const worn = M.applySecretLook(base, M.SECRET_LOOKS[0])
+    assert.equal(worn.skin, '#80492b', 'skin tone preserved when trying on a secret outfit')
+    assert.equal(worn.top, M.SECRET_LOOKS[0].look.top)
+    assert.deepEqual(M.parseHeroLook(worn), worn)
+  })
 })

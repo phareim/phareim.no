@@ -22,32 +22,32 @@ const misuse = []
 const bad = msg => { misuse.push(msg); throw new Error(msg) }
 const finite = (v, what) => { if (typeof v !== 'number' || !Number.isFinite(v)) bad(`${what}: ${v}`) }
 class Param {
-  constructor(v = 0) { this.value = v }
-  setValueAtTime(v, t) { finite(v, 'set'); finite(t, 'time'); return this }
-  linearRampToValueAtTime(v, t) { finite(v, 'lin'); finite(t, 'time'); return this }
-  exponentialRampToValueAtTime(v, t) { finite(v, 'exp'); finite(t, 'time'); if (v <= 0) bad('exp ramp to ' + v); return this }
-  setTargetAtTime(v, t, c) { finite(v, 'target'); finite(t, 'time'); finite(c, 'constant'); return this }
+  constructor(v = 0) { this.value = v; this.ramps = [] }
+  setValueAtTime(v, t) { finite(v, 'set'); finite(t, 'time'); this.value = v; return this }
+  linearRampToValueAtTime(v, t) { finite(v, 'lin'); finite(t, 'time'); this.ramps.push({ v, t }); this.value = v; return this }
+  exponentialRampToValueAtTime(v, t) { finite(v, 'exp'); finite(t, 'time'); if (v <= 0) bad('exp ramp to ' + v); this.ramps.push({ v, t }); this.value = v; return this }
+  setTargetAtTime(v, t, c) { finite(v, 'target'); finite(t, 'time'); finite(c, 'constant'); this.value = v; return this }
   cancelScheduledValues() { return this }
 }
 class Node {
-  constructor(ctx) { this.ctx = ctx }
-  connect(d) { if (!(d instanceof Node) && !(d instanceof Param)) bad('connect to non-node'); if (d.ctx && d.ctx !== this.ctx) bad('cross-context connect'); return d }
+  constructor(ctx) { this.ctx = ctx; this.targets = [] }
+  connect(d) { if (!(d instanceof Node) && !(d instanceof Param)) bad('connect to non-node'); if (d.ctx && d.ctx !== this.ctx) bad('cross-context connect'); this.targets.push(d); return d }
   disconnect() {}
 }
 class Src extends Node {
   start(t = 0) { finite(t, 'start'); if (this.started) bad('started twice'); this.started = true }
-  stop(t = 0) { finite(t, 'stop'); if (!this.started) bad('stop before start') }
+  stop(t = 0) { finite(t, 'stop'); if (!this.started) bad('stop before start'); this.stopped = true }
 }
 class Ctx {
-  constructor() { this.currentTime = 0; this.sampleRate = 8000; this.state = 'running'; this.destination = new Node(this); this.sources = 0; this.oscs = 0; this.buffers = 0; this.filters = [] }
-  createGain() { const n = new Node(this); n.gain = new Param(1); return n }
+  constructor() { this.currentTime = 0; this.sampleRate = 8000; this.state = 'running'; this.destination = new Node(this); this.sources = 0; this.oscs = 0; this.buffers = 0; this.filters = []; this.delays = []; this.gains = []; this.oscList = [] }
+  createGain() { const n = new Node(this); n.gain = new Param(1); this.gains.push(n); return n }
   createBiquadFilter() { const n = new Node(this); n.frequency = new Param(350); n.Q = new Param(1); n.gain = new Param(0); this.filters.push(n); return n }
   createStereoPanner() { const n = new Node(this); n.pan = new Param(0); return n }
   createDynamicsCompressor() { const n = new Node(this); for (const k of ['threshold', 'knee', 'ratio', 'attack', 'release']) n[k] = new Param(0); return n }
   createConvolver() { return new Node(this) }
   createWaveShaper() { return new Node(this) }
-  createDelay() { const n = new Node(this); n.delayTime = new Param(0); return n }
-  createOscillator() { const o = new Src(this); this.oscs++; o.frequency = new Param(440); o.detune = new Param(0); o.setPeriodicWave = () => {}; return o }
+  createDelay() { const n = new Node(this); n.delayTime = new Param(0); this.delays.push(n); return n }
+  createOscillator() { const o = new Src(this); this.oscs++; o.frequency = new Param(440); o.detune = new Param(0); o.setPeriodicWave = () => {}; this.oscList.push(o); return o }
   createBufferSource() { const s = new Src(this); this.sources++; s.playbackRate = new Param(1); s.start = function (t = 0, off = 0) { finite(off, 'offset'); if (!this.buffer) bad('no buffer'); Src.prototype.start.call(this, t) }; return s }
   createBuffer(ch, len, rate) { this.buffers++; if (len < 1) bad('empty buffer'); finite(rate, 'rate'); const d = Array.from({ length: ch }, () => new Float32Array(len)); return { getChannelData: i => d[i], length: len, sampleRate: rate } }
   createPeriodicWave() { return {} }
@@ -159,3 +159,45 @@ for (const flavor of ['8-bit', '16-bit']) {
     }
   })
 }
+
+test('Side B analog wow & flutter activates strictly on 16-bit, zeros on 8-bit, and stops cleanly on dispose', () => {
+  let ctx = null
+  const real = { setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval, setTimeout: globalThis.setTimeout }
+  globalThis.window = { AudioContext: class extends Ctx { constructor() { super(); ctx = this } } }
+  globalThis.setInterval = () => 1
+  globalThis.clearInterval = () => {}
+  globalThis.setTimeout = () => 0
+  misuse.length = 0
+  try {
+    const audio = A.createZeldaAudio()
+    audio.unlock()
+    assert.ok(ctx)
+    const wowDelay = ctx.delays.find(d => Math.abs(d.delayTime.value - 0.008) < 1e-6)
+    assert.ok(wowDelay, 'expected 8 ms analog tape wow DelayNode')
+    const wowDepth = ctx.gains.find(g => g.targets.includes(wowDelay.delayTime))
+    assert.ok(wowDepth, 'expected wow depth GainNode driving delayTime')
+    const wowLfo = ctx.oscList.find(o => o.targets.includes(wowDepth))
+    assert.ok(wowLfo && wowLfo.started, 'expected running wow LFO OscillatorNode')
+    assert.equal(wowDepth.gain.value, 0, '8-bit Side A must keep wow depth at 0')
+
+    audio.setFlavor('16-bit')
+    assert.ok(wowDepth.gain.value > 0 && wowDepth.gain.value < 0.001, '16-bit Side B must enable subtle wow depth')
+
+    audio.setFlavor('8-bit')
+    assert.equal(wowDepth.gain.value, 0, 'returning to 8-bit Side A must zero wow depth')
+
+    // Cardstock foley fires noise sources on menu, select, and roll without misuse.
+    const srcBefore = ctx.sources
+    audio.sfx('menu')
+    audio.sfx('select')
+    audio.sfx('roll')
+    assert.ok(ctx.sources >= srcBefore + 4, 'menu, select, and roll should layer cardstock noise sources')
+
+    audio.dispose()
+    assert.equal(wowLfo.stopped, true, 'dispose must stop the wow LFO')
+    assert.deepEqual(misuse, [])
+  } finally {
+    delete globalThis.window
+    Object.assign(globalThis, real)
+  }
+})

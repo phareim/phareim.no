@@ -8,6 +8,7 @@ import type { Critter, LifeCtx } from './types'
 import glimmerfae from './glimmerfae'
 import awningslug from './awningslug'
 import bellbloom from './bellbloom'
+import dragonfly from './dragonfly'
 import fairyring from './fairyring'
 import inkwisp from './inkwisp'
 import lacecrab from './lacecrab'
@@ -24,6 +25,7 @@ export const CRITTERS: readonly Critter[] = [
   glimmerfae,
   awningslug,
   bellbloom,
+  dragonfly,
   fairyring,
   inkwisp,
   lacecrab,

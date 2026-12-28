@@ -7,6 +7,7 @@
 import { dither, Plate, speck, type Canvas } from './foes/cutout'
 import { mix } from './heroColors'
 import { sprite } from './sheet'
+import { onForget } from '../../base/pixel/kept'
 
 export const BACK = { w: 104, h: 128 }
 const COOL = '#2ff3ff'
@@ -72,6 +73,7 @@ function cut(p: Plate, c: Clothes) {
 export const WHOLE = { w: 96, h: 64, x: 40, y: 56 }
 export type HeroPose = 'guard' | 'cut' | 'done'
 let whole: { of: Canvas; cuts: Partial<Record<HeroPose, Canvas>> } | null = null
+onForget(() => { own = null; whole = null })
 /** Him whole, turned to the right and away, (`WHOLE.x`, `WHOLE.y`) between his feet: Alma's own stance, and her other sword. */
 export function heroWhole(pose: HeroPose): Canvas {
   const of = sprite('hero_up_0')
