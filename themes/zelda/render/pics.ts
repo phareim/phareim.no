@@ -118,6 +118,14 @@ export function addChartArt(more: Record<string, ChartArt>) {
   for (const [k, v] of Object.entries(more)) CHARTS.set(k, v)
 }
 
+/** Optional 2× die-cut standee portrait hook registered lazily by `sideActors.ts` / `sideStageChunk.ts` so `bookPage.ts` stays off `/`. */
+export type SideFolkPicFn = (name: string, flip: boolean, flash?: boolean, tint?: string) => { c: HTMLCanvasElement; ax: number; ay: number } | null
+let sideFolkPicImpl: SideFolkPicFn | null = null
+export function setSideFolkPic(fn: SideFolkPicFn | null): void { sideFolkPicImpl = fn }
+export function getSideFolkPic(name: string, flip: boolean, flash = false, tint?: string) {
+  return sideFolkPicImpl ? sideFolkPicImpl(name, flip, flash, tint) : null
+}
+
 /** One frame of the ending: the named picture (`FinaleStep.picture`), and how long it has stood. */
 export interface FinaleFrame {
   picture: string

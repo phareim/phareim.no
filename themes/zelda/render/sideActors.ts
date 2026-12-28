@@ -35,9 +35,6 @@ const STANDEE_PAD = 3
 /** Tighter 2× padding (hi-res px) for blades so swing arcs stay razor-crisp. */
 const BLADE_PAD = 2
 
-/** No-op kept for caller compatibility (`renderer.ts`): 8-bit classic sprites need no lazy iso modules. */
-export function ensureSideActors(): void {}
-
 // ---------------------------------------------------------------------------
 // EPX (Scale2x) pixel-art upscaler — crisp 2× smoothing with zero blur
 // ---------------------------------------------------------------------------

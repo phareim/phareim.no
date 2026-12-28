@@ -15,7 +15,7 @@ import { drawMenuTabs, hudFont, menuTabsBox, menuTabsY, type HudFont, type HudSk
 import { MARK_INKS, type Box } from './worldMap'
 import { PAGE_VEIL, pageBottom } from './mapPage'
 import { hasSprite, silhouette, sprite } from './sheet'
-import { sideFolkPic } from './sideActors'
+import { getSideFolkPic } from './pics'
 
 type G = CanvasRenderingContext2D
 
@@ -353,7 +353,7 @@ function drawPortrait(g: G, entry: BestiaryEntry, box: Box, known: boolean, hire
 
   let img: HTMLCanvasElement | null = null
   if (hires) {
-    const pic = known ? sideFolkPic(entry.sprite, false) : sideFolkPic(entry.sprite, false, false, silColor)
+    const pic = known ? getSideFolkPic(entry.sprite, false) : getSideFolkPic(entry.sprite, false, false, silColor)
     if (pic) img = pic.c
   }
   if (!img && hasSprite(entry.sprite)) {
