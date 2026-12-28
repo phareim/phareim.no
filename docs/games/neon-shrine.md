@@ -457,7 +457,7 @@ it until the king is down, and are scratched out then).
     points off it). The knight dazed or stunned (its unguarded back is open to
     the blade too, but depends on where the hero stands, so the tape stays
     pink); the king down; Mistral down; DeepSeek up or hauled; a twin on its feet, so always, except while it
-    lies fallen; the llama never, its wool turns the blade; BERT with his mask
+    lies fallen (their tape is no gold one: two tracks, cyan and pink as their beam, and he who lies has none on his); the llama never, its wool turns the blade; BERT with his mask
     split or spent after a lunge (his three other masks are foes of his kind with
     `ai.mask`, and have no part in the strip). A stunned or dazed
     boss's stars turn over its head. A new boss adds its case to
@@ -689,7 +689,7 @@ it until the king is down, and are scratched out then).
   of light); nobody uses it yet.
 - **A boss's strip** (`drawBossStrip`): his name and place on the tape (the book's order: six on Side A, three in the wood) on a
   cassette's spine, and what is left of him as tape between two reels: gold and cut in notches while the
-  blade can take more (`bossOpen`), pale where the last blow took it, both twins as one. Beside a keyboard it lies at the foot of the screen, and while
+  blade can take more (`bossOpen`), pale where the last blow took it; the twins' is in stereo, a track for each. Beside a keyboard it lies at the foot of the screen, and while
   the hero stands so low, as on touch, at the top: between the hearts and the corner, or on an upright phone under them. Away while somebody talks, until the name of the place has gone, and when he has fallen and the tape has run out. In a
   side room a boss keeps the bar over his head (`onStrip`).
 - **Only what is inked is laid** (`Box`, `hudPaint`): each painter returns the rectangle it drew in, or null for the whole screen (a

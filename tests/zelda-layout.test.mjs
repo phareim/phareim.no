@@ -337,7 +337,8 @@ describe('the layout matrix', () => {
           const rects = []
           const draw = (time, hp) => withDocument(() => {
             rects.length = 0
-            const foes = [{ kind, hp, maxHp: 10, cell: 0, dead: hp <= 0, stun: 0, ai: { mode: 'walk' } }]
+            // (The twins are two, a track of the tape each.)
+            const foes = (kind === 'gemini' ? [hp, hp / 2] : [hp]).map(hp => ({ kind, hp, maxHp: 10, cell: 0, dead: hp <= 0, stun: 0, ai: { mode: 'walk' } }))
             const box = Z.drawBossStrip(recorder(rects), s, g.skin, { vw: g.vw, vh: g.vh, safe: g.safe, hudEnd: hud.end, hudFoot: hud.foot, heroRow, time, reduced: false, touch: !!g.keys.touch, named: false, foes })
             return box
           })

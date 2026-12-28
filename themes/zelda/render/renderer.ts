@@ -2079,6 +2079,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       // it has no window of its own (a label, a banner, a line).
       const pageUp = ui.paused && !ui.confirmReset
       let hudEnd = 0
+      let hudFoot = top - 2
       if (hud && !pageUp) {
         g.save()
         g.translate(left, top)
@@ -2086,8 +2087,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         g.restore()
         ink([left + x, top + y, w, h])
         hudEnd = left + x + w
+        hudFoot = top + y + h
         const foes = s.map.enemies.filter(e => onStrip(e, s) && !e.away && !unseen(e, s) && !foePic(e.kind)?.hero?.(e, s))
-        ink(drawBossStrip(g, s, skin, { vw: sp.vw, vh: sp.vh, safe: { top, right, bottom, left }, hudEnd, hudFoot: top + y + h, heroRow, time, reduced: ui.reducedMotion, touch: ui.touch, named: !!ui.banner, foes }))
+        ink(drawBossStrip(g, s, skin, { vw: sp.vw, vh: sp.vh, safe: { top, right, bottom, left }, hudEnd, hudFoot, heroRow, time, reduced: ui.reducedMotion, touch: ui.touch, named: !!ui.banner, foes }))
       }
       // A combo's name where it lands (`moves.ts` credit).
       if (callout && !ui.paused && s.mode === 'play') {
@@ -2102,7 +2104,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         }
         const { top: roof } = stands
         const rise = roof && ((x: number, y: number, h: number) => (oy - sp.oy + roof(x, y, h) * scale) / sp.scale)
-        ink(drawExitLabels(g, s, labels, lx, ly, sp.vw, sp.vh, ui.paused ? 0 : dt, ui.keys.touch ? 'TAP' : '', ui.reducedMotion, !ui.paused, (hud ? 30 : 2) + top, skin, zoom, place, (stands.px * scale) / sp.scale, rise))
+        ink(drawExitLabels(g, s, labels, lx, ly, sp.vw, sp.vh, ui.paused ? 0 : dt, ui.keys.touch ? 'TAP' : '', ui.reducedMotion, !ui.paused, hudFoot + 4, skin, zoom, place, (stands.px * scale) / sp.scale, rise))
       }
       // The view strip has the banner's place while it is up.
       if (ui.banner && !pageUp && s.mode !== 'dialog' && s.mode !== 'finale' && !(ui.strip && !ui.paused)) ink(drawBanner(g, ui.banner.text, ui.banner.t, sp.vw, sp.vh, skin, ui.reducedMotion))

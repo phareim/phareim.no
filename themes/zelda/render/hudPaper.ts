@@ -264,8 +264,8 @@ const CORNER_FOOT = 51
 const TRACKS = BESTIARY.filter(b => b.boss)
 const SIDE_A = 6
 
-/** The strip as it lies: whose it is, since when, how much of him it shows, how long he has been down, whether at the foot of the screen. */
-const strip = { of: '', t: 0, shown: 1, down: 0, at: 0, low: true }
+/** The strip as it lies: whose it is, since when, how much of him it shows (of each, where they are two), how long he has been down, whether at the foot of the screen. */
+const strip = { of: '', t: 0, shown: [] as number[], down: 0, at: 0, low: true }
 /** How long the strip takes to slide in, how fast (of the whole, a second) the tape follows a blow, and how long it stays when he has fallen. */
 const SLIDE = 0.16
 const RUN = 0.55
@@ -274,27 +274,34 @@ const STAYS = 1.4
 /** Does a boss have his strength on the strip? Then there is no bar over his head. (In the rooms, that is: a side view keeps the bar.) */
 export const onStrip = (e: Enemy, s: GameState): boolean => BIG.has(e.kind) && e.cell >= 0 && e.cell === s.zoneIndex && !s.map.side
 
+/** What is left of him: its face, its light, its shade; and of two, the left track and the right one, as their beam is cyan and pink. */
+const TAPES = {
+  A: { shut: ['#d8245f', '#ff8ab4', '#8a103c'], open: ['#ffb81c', '#fff0a0', '#c47a10'], left: ['#19b8d0', '#8af4ff', ''], right: ['#e8307c', '#ff9cc0', ''] },
+  B: { shut: ['#ff3fae', '#ffd0f4', '#8a1a68'], open: ['#ffd23f', '#fff6c0', '#c48a18'], left: ['#2ff3ff', '#d8fcff', ''], right: ['#ff3fae', '#ffd0f4', ''] },
+} as const
+
 const REEL = 6
-/** A reel with `wound` of the tape on it (0 to 1), turned `turn` twelfths. */
+/** A reel with `wound` of the tape on it (0 to 1), its hub's four teeth straight or, half a step on, aslant. */
 function reel(g: G, side: Side, cx: number, cy: number, wound: number, turn: number) {
   const k = STOCK[side].card
   const step = Math.round(wound * 6)
-  const t = ((turn % 4) + 4) % 4
-  g.drawImage(print(`reel${side}${step}:${t}`, 13, 13, (px, py) => {
+  const aslant = turn % 2 !== 0
+  g.drawImage(print(`reel${side}${step}${aslant}`, 13, 13, (px, py) => {
     const x = px - REEL
     const y = py - REEL
     const d = Math.hypot(x, y)
     if (d > 6.4) return null
-    const tooth = (Math.floor((Math.atan2(y, x) / Math.PI) * 6 + 12) + t) % 4 === 0
-    return d > 5.6 || d < 1.2 ? k.line : d < 2.6 ? (tooth ? k.line : k.lit) : d <= 2.6 + step / 2 ? (side === 'A' ? '#5a3a30' : '#a8348c') : side === 'A' ? k.shade : k.body
+    const hole = d < 1.5 && (aslant ? Math.abs(x) === Math.abs(y) : !x || !y)
+    return d > 5.6 || hole ? k.line : d < 2.6 ? k.lit : d <= 2.6 + step / 2 ? (side === 'A' ? '#5a3a30' : '#a8348c') : side === 'A' ? k.shade : k.body
   }), cx - REEL, cy - REEL)
 }
 
 /**
  * Who he is, on the spine of a cassette's card, and what is left of his tape: it runs from the one reel to the other as
- * he is worn down, gold and cut in notches while the blade can take more. Beside a keyboard it lies at the foot of the
- * screen, over the wall that is there, and while the hero stands so low, as on touch, at the top: between the hearts and
- * the chart, or on an upright phone under them. Away while somebody talks.
+ * he is worn down, gold and cut in notches while the blade can take more. The twins are one tape in stereo: a track for
+ * each, in the colour of its own end of the beam between them. Beside a keyboard it lies at the foot of the screen, over
+ * the wall that is there, and while the hero stands so low, as on touch, at the top: between the hearts and the chart, or
+ * on an upright phone under them. Away while somebody talks.
  */
 export function drawBossStrip(g: G, s: GameState, skin: HudSkin, at: StripPlace): Box {
   const foes = at.foes
@@ -302,19 +309,21 @@ export function drawBossStrip(g: G, s: GameState, skin: HudSkin, at: StripPlace)
   const of = n < 0 ? '' : `${s.map.id}:${foes[0]!.cell}`
   // (The masks that hang beside BERT are foes of his kind, with no strength of their own.)
   const his = foes.filter(e => !e.ai.mask)
-  const left = his.reduce((a, e) => a + (e.dead ? 0 : Math.max(0, e.hp)), 0) / his.reduce((a, e) => a + e.maxHp, 0)
+  const left = his.map(e => (e.dead ? 0 : Math.max(0, e.hp) / e.maxHp))
+  const alive = left.some(l => l > 0)
   const dt = Math.max(0, Math.min(0.1, at.time - strip.at))
   strip.at = at.time
   // (He who lies there already when the hero comes in has none.)
-  if (strip.of !== of || (left > 0 && strip.down)) Object.assign(strip, { of, t: 0, shown: left, down: left > 0 ? 0 : STAYS, low: true })
+  if (strip.of !== of || (alive && strip.down)) Object.assign(strip, { of, t: 0, shown: left, down: alive ? 0 : STAYS, low: true })
   if (!of || strip.down >= STAYS) return NOTHING
   // A dialog in this room is his: the strip comes when it has been said.
-  if (s.dialog) { strip.t = 0; if (left <= 0) strip.down = STAYS; return NOTHING }
+  if (s.dialog) { strip.t = 0; if (!alive) strip.down = STAYS; return NOTHING }
   // (Nor does it come in under the name of the place.)
   if (at.named && !strip.t) return NOTHING
   strip.t += dt
-  if (left <= 0) strip.down += dt
-  strip.shown = at.reduced || left > strip.shown ? left : Math.max(left, strip.shown - RUN * dt)
+  if (!alive) strip.down += dt
+  strip.shown = left.map((l, i) => (at.reduced ? l : Math.max(l, (strip.shown[i] ?? 0) - RUN * dt)))
+  const wound = strip.shown.reduce((a, l) => a + l, 0) / his.length
 
   const { vw, vh, safe } = at
   const low = !at.touch && at.heroRow < vh - (strip.low ? 40 : 56)
@@ -343,21 +352,27 @@ export function drawBossStrip(g: G, s: GameState, skin: HudSkin, at: StripPlace)
   const x1 = x + w - 19
   const row = one ? y + 5 : y + 14
   const mid = one ? y + 7 : y + 13
-  const open = foes.some(e => bossOpen(e))
-  const [face, lit, foot] = side === 'A' ? (open ? ['#ffb81c', '#fff0a0', '#c47a10'] : ['#d8245f', '#ff8ab4', '#8a103c']) : open ? ['#ffd23f', '#fff6c0', '#c48a18'] : ['#ff3fae', '#ffd0f4', '#8a1a68']
   const room = x1 - x0
-  const now = left > 0 ? Math.max(1, Math.round(room * left)) : 0
   const box = (c: string, dx: number, dy: number, bw: number, bh: number) => { g.fillStyle = c; g.fillRect(x0 + dx, row + dy, bw, bh) }
   box(STOCK[side].card.line, -1, -1, room + 2, 7)
-  box(side === 'A' ? '#5a3a30' : '#141a5c', 0, 0, room, 5)
-  // What the last blow took goes pale before it runs off.
-  box(side === 'A' ? '#fff2dc' : '#d8f4ff', 0, 0, Math.round(room * strip.shown), 5)
-  box(face!, 0, 0, now, 5)
-  box(lit!, 0, 0, now, 1)
-  box(foot!, 0, 4, now, 1)
-  if (open) for (let i = 5; i < now; i += 6) box(STOCK[side].card.line, i, 1, 1, 3)
-  const turn = Math.round((1 - strip.shown) * 40)
-  reel(g, side, x0 - 9, mid, strip.shown, turn)
-  reel(g, side, x1 + 9, mid, 1 - strip.shown, turn)
+  // (The empty length is darker than the tape on the reels: the red has to be told from it by those who see no red.)
+  box(side === 'A' ? '#2e1c20' : '#141a5c', 0, 0, room, 5)
+  const two = his.length > 1
+  his.forEach((e, i) => {
+    const open = !two && bossOpen(e)
+    const [face, lit, foot] = TAPES[side][two ? (i ? 'right' : 'left') : open ? 'open' : 'shut']
+    const from = i * 3
+    const high = two ? 2 : 5
+    const now = left[i]! > 0 ? Math.max(1, Math.round(room * left[i]!)) : 0
+    // What the last blow took goes pale before it runs off.
+    box(side === 'A' ? '#fff2dc' : '#d8f4ff', 0, from, Math.round(room * strip.shown[i]!), high)
+    box(face, 0, from, now, high)
+    box(lit, 0, from, now, 1)
+    if (!two) box(foot, 0, 4, now, 1)
+    if (open) for (let n = 5; n < now; n += 6) box(STOCK[side].card.line, n, 1, 1, 3)
+  })
+  const turn = Math.round((1 - wound) * 40)
+  reel(g, side, x0 - 9, mid, wound, turn)
+  reel(g, side, x1 + 9, mid, 1 - wound, turn)
   return b
 }
