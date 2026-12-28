@@ -1640,6 +1640,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         y: n.y,
         big: n.look === 'tree' || !!folkPic(n.look)?.big,
         ...(n.look === 'tree' ? { tree: true } : {}),
+        ...(n.look === 'boatlet' ? { afloat: true } : {}),
         // The bonfire drawn by hand in the round for the isometric view (part 23, `iso/things.ts`).
         ...(n.look === 'bonfire' ? { things: [{ id: `bonfire_${f}`, dy: -0.3 }] } : {}),
         draw: () => {
