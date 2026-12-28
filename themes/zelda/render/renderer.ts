@@ -1186,9 +1186,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const away = facingDir(way, facing) === 'up'
     // (Nearly whole: it stands on lit keys and in lamplight, and it has to be seen from across the room.)
     g.globalAlpha = frameReduced || Math.sin(time * 5) > -0.6 ? 1 : 0.86
-    const drawIts = () => { if (blade) blow.blade(g, x, feet - 7, aim(blade.a), { arc, ink: 'echo', rx: blade.reach }) }
-    if (away) drawIts()
     const c = echoSprite(`hero_${key}_${pose}`, flip)
+    const drawIts = () => { if (blade) blow.blade(g, x, feet - 7, aim(blade.a), { arc, ink: 'echo', rx: blade.reach, body: c }) }
+    if (away) drawIts()
     g.drawImage(c, Math.round(x - c.width / 2), Math.round(feet - c.height))
     if (!away) drawIts()
     g.globalAlpha = 1

@@ -19,7 +19,7 @@ import { CHARGE_TIME, CLEAVE_RING, FLIP_CHOP, SPIN_TIME, SUPER_CHARGE_TIME, SWOR
 import { airTime, heroZ, spinReach, swingAngle, swingDur, swingReach, tempestReach } from '../engine/index'
 import { bladeHeading, longBlade } from './bladeAngles'
 import type { Place, Vec } from './renderer'
-import { echoSprite, paintRows, sprite, spriteT } from './sheet'
+import { echoSprite, echoTones, paintRows, sprite, spriteT } from './sheet'
 import { PAL } from './sprites'
 import { hash2, type Light } from './tiles'
 
@@ -51,6 +51,8 @@ export interface Blade {
   /** From the hand to its middle, px across the picture and down it (none: 11, and as far down as across). */
   rx?: number
   ry?: number
+  /** His own figure as it is drawn: a blade that points away from us goes behind it. */
+  body?: HTMLCanvasElement
 }
 
 /** Where the blade points instead of the swing or the held charge (the air's moves): a world angle, or with `screen` one on the screen (overhead, straight down: no way along the ground). */
@@ -105,8 +107,8 @@ const HAND = 7
 const RAISED = 3
 const LEAN = Math.PI / 15
 
-/** Where his hand is on the picture, and how wide and how high one px of his drawing is there. */
-interface Grid { x: number; y: number; ux: number; uy: number }
+/** Where his hand is on the picture, how wide and how high one px of his drawing is there, and whether he is a card (with its border round him). */
+interface Grid { x: number; y: number; ux: number; uy: number; card: boolean }
 
 /** The grid of the hero's drawing at (hx, hy), `lift` tiles up. (Asked of what stands, never of the ground beside him: that may be a ledge.) */
 function gridAt(place: Place, hx: number, hy: number, lift: number): Grid {
@@ -116,7 +118,7 @@ function gridAt(place: Place, hx: number, hy: number, lift: number): Grid {
   // (From straight above, or by the plain painter, a drawing lies on the picture as it is.)
   const card = stands < 0.98
   const uy = card ? ux * Math.cos(Math.acos(Math.max(0, stands)) - LEAN) : ux
-  return { x: foot.x, y: foot.y - (HAND + lift * T + (card ? RAISED : 0)) * uy, ux, uy }
+  return { x: foot.x, y: foot.y - (HAND + lift * T + (card ? RAISED : 0)) * uy, ux, uy, card }
 }
 
 /** A colour as a pixel of an `ImageData`. */
@@ -182,18 +184,25 @@ function cutOut(c: HTMLCanvasElement): CutOut {
 /** The blade grown longer, cut out: one for each length, heading and way round. */
 const grown = new Map<string, CutOut>()
 
-function grownBlade(name: string, more: number, fh: boolean, fv: boolean): CutOut {
-  const key = `${name}|${more}|${fh ? 'f' : ''}${fv ? 'v' : ''}`
+/** A blade cut out, `more` px longer than it is drawn. (Askew it is always 1 px longer: its sprite there is thinner than the others, and reaches too far.) */
+function bladeOf(name: string, more: number, fh: boolean, fv: boolean, echo = false): CutOut {
+  if (!more) return cutOut(echo ? echoSprite(name, fh, fv) : spriteT(name, fh, fv))
+  const key = `${name}|${more}|${fh ? 'f' : ''}${fv ? 'v' : ''}${echo ? 'e' : ''}`
   let o = grown.get(key)
   if (o) return o
-  const up = cutOut(paintRows(longBlade(name, more), PAL))
+  const c = paintRows(longBlade(name, more), PAL)
+  const up = cutOut(echo ? echoTones(c) : c)
   const { w, h } = up
   o = { w, h, px: up.px.map((_, i) => up.px[(fv ? h - 1 - Math.floor(i / w) : Math.floor(i / w)) * w + (fh ? w - 1 - (i % w) : i % w)]!) }
   grown.set(key, o)
   return o
 }
 
-/** Where a figure is, its card's border with it (2 px all round): 1 for each px, two more on every side. */
+/** How much longer a blade of this heading is at least, px; and from where on a blade points away from us, behind the one who has it (its sine). */
+const askew = (name: string) => (name.endsWith('_d') ? 1 : 0)
+const AWAY = -0.3
+
+/** Where a figure is (2) and its card's border (1, 2 px all round), two px more on every side. */
 interface Shape { w: number; h: number; on: Uint8Array }
 const shapes = new WeakMap<HTMLCanvasElement, Shape>()
 
@@ -206,7 +215,8 @@ function shapeOf(c: HTMLCanvasElement): Shape {
   const on = new Uint8Array(w * h)
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
     if (d[(y * c.width + x) * 4 + 3]! < 128) continue
-    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) < 4) on[(y + 2 + dy) * w + x + 2 + dx] = 1
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) < 4) on[(y + 2 + dy) * w + x + 2 + dx] ||= 1
+    on[(y + 2) * w + x + 2] = 2
   }
   o = { w, h, on }
   shapes.set(c, o)
@@ -294,15 +304,15 @@ type Mask = (i: number, j: number) => boolean
 export function createBlow(env: BlowEnv): Blow {
   const sheets: Record<number, Sheet> = {}
   /** Where his hand is on the picture and how large his px are there, and what of the sheet he himself hides (as of this frame's `trail`). */
-  let hand: Grid = { x: 0, y: 0, ux: 1, uy: 1 }
+  let hand: Grid = { x: 0, y: 0, ux: 1, uy: 1, card: false }
   let mask: Mask | null = null
   let spinning = false
   /** The frame he is drawn in now, and how his blade is held, by the painter's clock. */
   let who: { name: string; flip: boolean; sx: number; sy: number; at: number } | null = null
   let grip: { a: number; tip: number; spark: 0 | 1 | 2; at: number } | null = null
 
-  /** A blade that is not his, for this frame's `trail` to lay over the picture: whose hand, which way, and how far out its middle is. */
-  let loose: { c: HTMLCanvasElement; x: number; y: number; a: number; r: number; at: number } | null = null
+  /** A blade that is not his, for this frame's `trail` to lay over the picture: whose hand, which way, how far out its middle is, and what goes before it. */
+  let loose: { o: CutOut; x: number; y: number; a: number; r: number; body?: HTMLCanvasElement; at: number } | null = null
 
   function body(name: string, flip: boolean, sx = 1, sy = 1) { who = { name, flip, sx, sy, at: env.time() } }
 
@@ -313,13 +323,13 @@ export function createBlow(env: BlowEnv): Blow {
     const mx = x + Math.cos(angle) * rx
     const my = y + Math.sin(angle) * (how.ry ?? rx)
     if (!how.ink) { env.blit(g, name, fh, fv, mx, my); return }
-    const c = echoSprite(name, fh, fv)
-    // (Pointing south it would end at the card's foot: it goes over the picture with the hero's own.)
-    if (!env.side() && Math.sin(angle) > 0.2) {
+    // (On its card it would end at the card's foot, and be a paper arm: it goes over the picture as the hero's own does.)
+    if (!env.side()) {
       const cam = env.camera()
-      loose = { c, x: (x + cam.x) / T, y: (y + HAND - 6 + cam.y) / T, a: angle, r: rx, at: env.time() }
+      loose = { o: bladeOf(name, askew(name), fh, fv, true), x: (x + cam.x) / T, y: (y + HAND - 6 + cam.y) / T, a: angle, r: rx, body: how.body, at: env.time() }
       return
     }
+    const c = echoSprite(name, fh, fv)
     g.drawImage(c, Math.round(mx - c.width / 2), Math.round(my - c.height / 2))
   }
 
@@ -493,13 +503,14 @@ export function createBlow(env: BlowEnv): Blow {
     hand = gridAt(place, h.x, h.y, heroZ(h))
     spinning = !!h.spin
     // The hero before what is north of his hand.
-    mask = who?.at === time && !side ? maskOf(who) : null
+    mask = who?.at === time && !side ? maskOf(sprite(who.name, who.flip), hand.card, who.sx, who.sy) : null
     if (loose?.at === time) {
       const S = sheets[1] ??= makeSheet(1)
       S.px.fill(0)
-      const o = cutOut(loose.c)
-      stamp(S, o, Math.round(SHEET_R + Math.cos(loose.a) * loose.r - o.w / 2), Math.round(SHEET_R + Math.sin(loose.a) * loose.r - o.h / 2), null)
-      laySheet(g, S, gridAt(place, loose.x, loose.y, 0))
+      const { o, a, r, body } = loose
+      const at = gridAt(place, loose.x, loose.y, 0)
+      stamp(S, o, Math.round(SHEET_R + Math.cos(a) * r - o.w / 2), Math.round(SHEET_R + Math.sin(a) * r - o.h / 2), body && Math.sin(a) < AWAY ? maskOf(body, at.card) : null)
+      laySheet(g, S, at)
     }
     loose = null
     const sweep = sweepOf(s, chop)
@@ -530,13 +541,14 @@ export function createBlow(env: BlowEnv): Blow {
     }
   }
 
-  /** Whether cell (i, j) of the sheet lies under the hero as he is drawn. */
-  function maskOf(w: NonNullable<typeof who>): Mask {
-    const o = shapeOf(sprite(w.name, w.flip))
+  /** Whether cell (i, j) of the sheet lies under this figure as it is drawn there, on a card (its border too) or bare. */
+  function maskOf(body: HTMLCanvasElement, card: boolean, sx = 1, sy = 1): Mask {
+    const o = shapeOf(body)
+    const least = card ? 1 : 2
     return (i, j) => {
-      const x = Math.floor((i + 0.5 - SHEET_R) / w.sx + o.w / 2)
-      const y = Math.floor((j + 0.5 - SHEET_R - HAND) / w.sy + o.h - 2)
-      return x >= 0 && y >= 0 && x < o.w && y < o.h && o.on[y * o.w + x] === 1
+      const x = Math.floor((i + 0.5 - SHEET_R) / sx + o.w / 2)
+      const y = Math.floor((j + 0.5 - SHEET_R - HAND) / sy + o.h - 2)
+      return x >= 0 && y >= 0 && x < o.w && y < o.h && o.on[y * o.w + x]! >= least
     }
   }
 
@@ -548,11 +560,11 @@ export function createBlow(env: BlowEnv): Blow {
     // (In the hand by the way it is drawn, one of sixteen, so that the hilt never slips.)
     const a = Math.round(b.a / (Math.PI / 8)) * (Math.PI / 8)
     const own = arc ? name.replace('sword_', 'sword2_') : name
-    const more = Math.max(0, Math.round(b.tip - SWORD_REACH * T))
-    const o = more ? grownBlade(own, more, fh, fv) : cutOut(spriteT(own, fh, fv))
+    const more = Math.max(askew(name), Math.round(b.tip - SWORD_REACH * T))
+    const o = bladeOf(own, more, fh, fv)
     // (Its hilt stays in the hand, whatever its length.)
     const mid = b.tip - (more ? 6.5 + more / 2 : 7)
-    stamp(S, o, Math.round(c + Math.cos(a) * mid - o.w / 2), Math.round(c + Math.sin(a) * mid - o.h / 2), Math.sin(a) < -0.3 ? mask : null)
+    stamp(S, o, Math.round(c + Math.cos(a) * mid - o.w / 2), Math.round(c + Math.sin(a) * mid - o.h / 2), Math.sin(a) < AWAY ? mask : null)
     if (!b.spark) return
     // Its point sparks while the charge is held.
     const tx = Math.round(c + Math.cos(a) * b.tip - 0.5)
