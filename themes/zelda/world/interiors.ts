@@ -89,6 +89,11 @@ export const CAVE: MapDef = {
   look: 'cave',
   track: 'indoor',
   cells: { '0,0': { dark: true } },
+  // Round the pillars and up to the chest: somebody goes before him.
+  ahead: {
+    way: [{ x: 6.5, y: 7.5 }, { x: 8.5, y: 5.5 }, { x: 8.5, y: 4.5 }, { x: 10.5, y: 4.5 }, { x: 10.5, y: 2.5 }],
+    when: { flags: ['item:cassette'], not: ['chest:cave.sideb'] },
+  },
   rows: [
     '##############',
     '##....##..6.##',

@@ -197,7 +197,7 @@ it on Side B, in two tones of phosphor:
 | THE TORN CORNER | the hole in the ceiling with brown tape across it, badly, and the shaft that comes past it | the corner whole, a pencilled line where it is to be broken, and two at it |
 | THE BLANKS | masks on strings, and among them a great blank face that follows the hero, a dotted line for a mouth | the masks from behind |
 | THE LISTENING ROOM | an ear as tall as the wall between two horns, on foam; its rings in the floor boards | those who sat and listened |
-| THE MACHINE | shelves up into the dark, a tape on every one, each with two small lights, all turned to the middle; emptied after `pw.done`, with a shaft of day | a person on each shelf |
+| THE MACHINE | shelves up into the dark, a tape on every one, each with two small lights, all turned to the middle; emptied after `pw.done`, with a shaft of day, and one small machine with one tape left in it | a person on each shelf; after `pw.done` the hero himself, every take of him at once |
 | THE FAINT ROOM | a home that is not there, in the two thin colours of a bad print | the same home with people in it |
 | THE LANDING | the Window from below, bright, with a wood's underside round it; its light on the floor | the digging crew's lamps in the roots |
 | THE TWO-HANDER | two levers the height of the wall, a fist round each | the two who pulled them |

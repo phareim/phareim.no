@@ -428,6 +428,11 @@ export const FOLK_PICS: Partial<Record<NpcLook, FolkPic>> = {
   headErase: { big: true, light: (x, y) => ({ x, y: y - 0.8, r: 1.4, color: '#ff3b5c', a: 0.6 }) },
   headRecord: { big: true, light: (x, y) => ({ x, y: y - 0.8, r: 1.4, color: '#ff8a3d', a: 0.6 }) },
   headPlay: { big: true, light: (x, y) => ({ x, y: y - 0.8, r: 1.4, color: '#b6ff4a', a: 0.6 }) },
+  // (The decks' own drawing, its reels turning on Side B.)
+  lasttape: {
+    draw(g, x, feet, k) { k.put(g, `deck_${k.sideB && !k.reduced ? Math.floor(k.time * 4) % 2 : 0}`, x, feet + 1) },
+    light: (x, y, k) => ({ x, y: y - 0.4, r: k.sideB ? 2.4 : 1, color: k.sideB ? '#7dffb8' : '#ff8a3d', a: k.sideB ? 0.6 : 0.4 }),
+  },
   fourtrack: {
     big: true,
     draw(g, x, feet, k) {
