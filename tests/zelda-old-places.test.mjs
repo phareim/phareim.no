@@ -12,6 +12,7 @@ before(async () => { Z = await load(); P = walker(Z) })
 
 const inp = (o = {}) => ({ move: { x: 0, y: 0 }, a: false, aPress: false, bPress: false, cycle: false, autoFace: false, ...o })
 const shrooms = ['took:ww.shroom1', 'took:ww.shroom2', 'took:ww.shroom3']
+const night = ['item:prism']
 const wood = ['item:trackBoots', 'item:trackVoice', 'pw.done']
 
 /**
@@ -21,19 +22,19 @@ const wood = ['item:trackBoots', 'item:trackVoice', 'pw.done']
  */
 const PEOPLE = {
   'mossa': {
-    happen: [['item:cassette'], ['pw.leader.seen'], ...wood.map(f => [f]), shrooms, ['item:prism']],
+    happen: [['item:cassette'], ['pw.leader.seen'], ...wood.map(f => [f]), shrooms, night],
     due: [[[], 'got:mossa:waffle'], [shrooms, 'got:mossa:heartPiece'], [['pw.done'], 'pw.home']],
   },
   'troll': {
-    happen: [['item:hat'], ['q.bridge.met'], ['pw.done'], ['pw.alma.met'], ['bridge.down'], ['deck.troll']],
+    happen: [['item:hat'], ['q.bridge.met'], ['pw.done'], ['pw.alma.met'], ['bridge.down'], ['deck.troll'], night],
     due: [[['item:hat'], 'got:troll:bigBag'], [['q.bridge.met'], 'q.bridge.word']],
   },
   'dusty': {
-    happen: [['item:cassette'], ['item:tube'], ['item:trackBoots'], ['pw.done'], ['gateShut']],
+    happen: [['item:cassette'], ['item:tube'], ['item:trackBoots'], ['pw.done'], ['gateShut'], night],
     due: [[['item:tube'], 'got:dusty:heartPiece']],
   },
   'keeper': {
-    happen: [['item:cassette'], ['item:sword'], ['deck.leader'], ['pw.done'], ['item:prism'], ['luna'], ['item:bombBag'], ['boss'], ['gateShut'], ['fell']],
+    happen: [['item:cassette'], ['item:sword'], ['deck.leader'], ['pw.done'], night, ['luna'], ['item:bombBag'], ['boss'], ['gateShut'], ['fell']],
     due: [[['item:sword'], 'got:keeper:artHop']],
     // A gift apart, what he says once never keeps his quest line waiting for more than two presses.
     atMost: 2,
@@ -42,12 +43,15 @@ const PEOPLE = {
     happen: [['item:cassette'], ['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home'], ['boss']],
     due: [[['item:waffle'], 'luna.fed']],
   },
-  'toby': { happen: [['item:walkie'], ['luna'], ['boss'], ['item:prism']], due: [[['item:walkie'], 'got:toby:bits50']] },
-  'max': { happen: [['luna'], ['boss'], ['item:hook'], ['gateShut']], due: [[[], 'got:max:bombs5']] },
-  'owl': { happen: [['deck.grove'], ['pw.done']], due: [] },
+  'toby': { happen: [['item:walkie'], ['luna'], ['boss'], night], due: [[['item:walkie'], 'got:toby:bits50']] },
+  'max': { happen: [['luna'], ['boss'], ['item:hook'], ['mistral'], ['gateShut'], night], due: [[[], 'got:max:bombs5']] },
+  'owl': { happen: [['riddle1', 'riddle2'], ['deck.grove'], ['pw.done'], night], due: [] },
   'ghost': { happen: [['item:cassette'], ['item:sword', 'item:bombBag'], ['pw.done'], ['luna']], due: [] },
-  'q.act.busker': { happen: [['deck.whisper'], ['deck.leader'], ['deck.label'], ['deck.window'], ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], ['item:trackEngine'], ['pw.done']], due: [] },
-  'q.map.kid': { happen: [['pw.done']], due: [] },
+  'q.act.busker': { happen: [['deck.whisper'], ['deck.leader'], ['deck.label'], ['deck.window'], ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], ['item:trackEngine'], ['pw.done'], night], due: [] },
+  'q.map.kid': { happen: [['pw.done'], night], due: [] },
+  'kid': { happen: [['item:bombBag'], night], due: [[['item:bombBag'], 'said.kid.chest']] },
+  // Who has nothing but what a night is to them.
+  ...Object.fromEntries(['townkid', 'vendor', 'ferryman', 'beach.guitar', 'beach.hippie2', 'beach.twirler', 'beach.sleeper'].map(id => [id, { happen: [['item:sword'], night], due: [] }])),
 }
 
 const entOf = id => Object.values(Z.WORLD.maps).flatMap(m => Object.values(m.marks)).find(m => m.ent.t === 'npc' && m.ent.id === id && !m.ent.id.includes('/')).ent
@@ -133,7 +137,7 @@ describe('the promise', () => {
       // And nobody has a line of the wood, or of the king's fall, that no order brings out.
       for (const b of entOf(id).talk) {
         const w = b.when ? JSON.stringify(b.when) : ''
-        if (/pw\.|deck\.|said\.|track|bridge|under\.|fell|"flags?":\[?"boss"/.test(w)) assert.ok(heard.has(b.lines.join('|')), `${id} is never heard to say: ${b.lines[0]}`)
+        if (/pw\.|deck\.|said\.|track|bridge|under\.|fell|\.night|"flags?":\[?"boss"/.test(w)) assert.ok(heard.has(b.lines.join('|')), `${id} is never heard to say: ${b.lines[0]}`)
       }
     }
     assert.ok(states > 500, `${states} states`)

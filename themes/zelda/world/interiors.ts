@@ -68,7 +68,10 @@ export const SHOP: MapDef = {
     v: {
       ent: {
         t: 'npc', id: 'vendor', look: 'vendor', dir: 'down',
-        talk: [{ lines: ['VENDOR: WELCOME, NIGHT OWL. FACE AN ITEM ON THE COUNTER AND PRESS {A} TO BUY.'] }],
+        talk: [
+          { when: { flags: ['item:prism'], not: ['said.vendor.night'] }, set: 'said.vendor.night', lines: ['VENDOR: THE SIGN IS TRUE AT LAST. HALF THE MARKET WENT TO BED. HALF PRICE ON NOTHING.'] },
+          { lines: ['VENDOR: WELCOME, NIGHT OWL. FACE AN ITEM ON THE COUNTER AND PRESS {A} TO BUY.'] },
+        ],
       },
     },
     '1': { tile: 'n', ent: { t: 'shop', id: 'shop.bombs', item: 'bombs5', price: 15 } },
@@ -292,6 +295,7 @@ export const RADIO: MapDef = {
               'DUSTY: YOU CAN FLIP THE COAST LIKE A MIXTAPE? DO NOT TELL TOBY. HE WILL TRY TO OVERDUB IT.',
             ],
           },
+          { when: { flags: ['item:prism'], not: ['said.dusty.night'] }, set: 'said.dusty.night', lines: ['DUSTY: SHORTWAVE CARRIES AFTER DARK. I GOT PORTUGAL. IT WAS ABOUT FISH.'] },
           { when: { flags: ['gateShut'], not: ['pw.done'] }, lines: ['DUSTY: NO MORE NUMBERS STATION. JAZZ, WEATHER, AND A SWORDFIGHT. KIND OF MISS THE CREEPY VOICE.'] },
           { when: { flag: 'gateShut' }, lines: ['DUSTY: THE NUMBERS STATION STOPPED. JUST JAZZ AND WEATHER NOW. KIND OF MISS THE CREEPY VOICE.'] },
           {
