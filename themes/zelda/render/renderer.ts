@@ -34,7 +34,7 @@ import { BEACH_BEAT, createLabels, drawExitLabels, queueExits, type Emit } from 
 import { forgetKept, keptBlank, watchInk } from '../../base/pixel/kept'
 import { echoSprite, frameCount, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT, struckSprite } from './sheet'
 import { drawFloorMarks } from './floorMarks'
-import { finalePainter, foePic, folkPic, setFinalePainter, type PicKit, type Standing } from './pics'
+import { finalePainter, foePic, folkPic, setFinalePainter, type FinalePainter, type PicKit, type Standing } from './pics'
 import { dirVec, toDir } from '../engine/util'
 import type { HeroLook } from './heroLook'
 import type { HeroColors } from '../../miniworld/types'
@@ -59,17 +59,18 @@ import type { SideKit } from './side'
 import { loadSideStage, sideMissing, sideStage, wantSideStage, type SideStage } from './sideStage'
 import { isEngineId, resolveParams, type EngineId, type ParamValues } from '../viewParams'
 
-/** Lazy-load the endings' painter (`render/finale.ts`) once where one may come next, or at the latest when it starts, keeping it off `/` and out of `dungeonChunk`. */
+/**
+ * Lazy-load the painter of a map's ending (`render/finaleSun.ts` in the Shrine, `render/finale.ts` under the wood) once where
+ * one may come next, or at the latest when it starts, keeping it off `/` and out of `dungeonChunk`.
+ */
 let finaleLoading = false
 /** An ending can be the next thing that happens: down in the understory, or with the King gone and the Gate shut. */
 const finaleNear = (s: GameState) => s.map.id === 'understory' || (s.map.id === 'shrine' && !!s.flags.boss && !!s.flags.gateShut && !s.flags.won)
-function ensureFinalePainter(): void {
-  if (finalePainter() || finaleLoading || import.meta.server) return
+function ensureFinalePainter(map: string): void {
+  if (finalePainter(map) || finaleLoading || import.meta.server) return
   finaleLoading = true
-  import('./finale').then(
-    (m) => { setFinalePainter(m.paintFinale) },
-    () => { finaleLoading = false },
-  )
+  const chunk: Promise<{ paintFinale: FinalePainter }> = map === 'shrine' ? import('./finaleSun') : import('./finale')
+  chunk.then((m) => { setFinalePainter(map, m.paintFinale); finaleLoading = false }, () => { finaleLoading = false })
 }
 
 /** NPC looks that live on the town's beach and move on its slow beat. */
@@ -2013,7 +2014,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
    * are drawn for.
    */
   function endingPicture(s: GameState, ui: FrameUI, alpha: number) {
-    const paint = finalePainter()
+    const paint = finalePainter(s.map.id)
     const step = s.finale?.steps[s.finale.at]
     if (!paint || !step) return
     const ps = screenGrid(W, H)
@@ -2753,7 +2754,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   function draw(s: GameState, ui: FrameUI, dt: number) {
     frameState = s
-    if (s.finale || finaleNear(s)) ensureFinalePainter()
+    if (s.finale || finaleNear(s)) ensureFinalePainter(s.map.id)
     heal(s)
     // A view whose camera turns says so again each frame (`setFacing`); every other picture is the classic way round.
     facing = 0
@@ -2763,7 +2764,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     heroBare = false
     tetherBare = false
     // An ending's picture is all there is to see, but for the first moment of it: the world stands still under it and is not painted.
-    if (s.finale && !ui.paused && finalePainter() && (s.finale.at > 0 || s.finale.t > 0.8)) {
+    if (s.finale && !ui.paused && finalePainter(s.map.id) && (s.finale.at > 0 || s.finale.t > 0.8)) {
       const dress = skinFor(s, ui, s.view === 'iso' ? 1 : 0)
       hudLayer(s, ui, dt, 0, 0, 0, dress.skin, dress.from)
       return

@@ -61,11 +61,12 @@ downloads no dungeon.
   behave (`addBrains`, `engine/foes/`) and are drawn (`addFoePics`, `render/foes/`),
   their folk (`addFolkPics`, `render/folk/`), a side map's scenery
   (`addSideScenes`, `render/scenes/`) and the inks of their looks (`addLooks`,
-  `render/looks/`). The two endings' pictures (`render/finale.ts`; the wood's people in
-  `finaleFigures.ts` and `finaleHero.ts`, the coast's in `finaleSun*.ts` and `finaleCoast*.ts`,
-  what both use in `finaleKit.ts`) are one more lazy chunk. `renderer.ts` asks for it where an
+  `render/looks/`). The two endings' pictures are two more lazy chunks: the wood's
+  (`render/finale.ts`, its people in `finaleFigures.ts` and `finaleHero.ts`) and the coast's
+  (`render/finaleSun.ts`, `finaleCoast.ts`, their people in the two `*Folk.ts`; 18 KB gz), with what
+  both use in `finaleKit.ts`. `renderer.ts` asks for one where that
   ending may come next (`finaleNear`: the Understory, and the Shrine once the king is down and the
-  Gate shut), or at the latest when one starts. Its canvases are registered with
+  Gate shut), or at the latest when it starts. Their canvases are registered with
   `onForget` (`kept.ts`) for iOS canvas recovery. The wood's paints earned keepsakes onto
   the final crate (`ALL_DECKS`, `book.complete`, Folio's sewn pages).
 - *Pictures.* A dungeon's sprite rows (its bosses and props) come with the maps:

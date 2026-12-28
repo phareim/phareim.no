@@ -3,9 +3,9 @@
  * screen, skies that run in a checker, light with nothing round about it.
  */
 import { dither, type Canvas } from './foes/cutout'
-import type { FinaleFrame, G } from './pics'
+import type { FinaleFrame, FinalePainter, G } from './pics'
 import { makeCanvas } from './sheet'
-import { keptMap } from '../../base/pixel/kept'
+import { keptMap, onForget } from '../../base/pixel/kept'
 
 export const HOT = '#ff2fa0'
 export const COOL = '#2ff3ff'
@@ -62,3 +62,25 @@ export function shine(g: G, x: number, y: number, r: number, c: string, a = 1) {
 export const upright = (f: { w: number; h: number }) => f.h > f.w * 1.5
 /** Has this sheet been painted? */
 export const has = (name: string) => kept.has(name)
+
+let plate: Canvas | null = null
+onForget(() => { plate = null })
+/**
+ * One painter of a table of pictures. Where the grid's pixels are small (a phone's whole screen in single points), a picture
+ * is painted at half size or less and laid on larger; those in `near` sooner than the others on a phone held upright.
+ */
+export const painterOf = (pictures: Record<string, (g: G, f: FinaleFrame) => void>, near?: ReadonlySet<string>): FinalePainter => (g, f) => {
+  const paint = pictures[f.picture]
+  const k = near?.has(f.picture) && upright(f) ? max(1, round(f.w / 130)) : max(1, floor(min(f.w / 180, f.h / 190)))
+  if (!paint || k === 1) return paint?.(g, f)
+  const [w, h] = [Math.ceil(f.w / k), Math.ceil(f.h / k)]
+  if (!plate || plate.width !== w || plate.height !== h) plate = makeCanvas(w, h)
+  const own = plate.getContext('2d') as G
+  own.imageSmoothingEnabled = false
+  own.clearRect(0, 0, w, h)
+  paint(own, { ...f, w, h })
+  const soft = g.imageSmoothingEnabled
+  g.imageSmoothingEnabled = false
+  g.drawImage(plate, 0, 0, w * k, h * k)
+  g.imageSmoothingEnabled = soft
+}

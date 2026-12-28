@@ -1,11 +1,11 @@
 /**
- * The first ending's pictures (`MapDef.finale` of `../world/shrine.ts`; the frame they are shown in is `finale.ts`): the
+ * The first ending's pictures (`MapDef.finale` of `../world/shrine.ts`; a lazy chunk of its own, as the wood's are): the
  * sun goes down for the first time since Tuesday, and what four others make of it. `sun.last` has no words. It goes out as
  * the King's screen does (`OUT`, `pics.ts`): a picture, a line, a dot, and only then the sky, in hard steps. There is not
  * one star before `sun.luna`: they are the first she sees. The scenery is painted once; what moves, moves on the pose clock.
  */
 import { dither, speck, type Canvas } from './foes/cutout'
-import { box, clamp, CREAM, ease, has, HOT, layer, shine, upright, wash } from './finaleKit'
+import { box, clamp, CREAM, ease, has, HOT, layer, painterOf, shine, upright, wash } from './finaleKit'
 import { heroSits, heroStands, lay, lunaSits, lunaStands } from './finaleSunFolk'
 import { COAST, COAST_SHEETS } from './finaleCoast'
 import { OUT, type FinaleFrame, type G } from './pics'
@@ -422,4 +422,4 @@ const turning = (paint: Paint): Paint => (g, f) => {
   old.drawImage(g.canvas, 0, 0)
 }
 
-export const SUN: Record<string, Paint> = Object.fromEntries(Object.entries(PAINT).map(([name, paint]) => [name, turning(paint)]))
+export const paintFinale = painterOf(Object.fromEntries(Object.entries(PAINT).map(([name, paint]) => [name, turning(paint)])))

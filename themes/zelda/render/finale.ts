@@ -4,15 +4,14 @@
  * are one move of the camera, upward: the shelves let go, the tapes and everybody on them rise past the sheets the wood
  * is made of, and out over its crowns, whose lamps light as they pass. Then the one with the hat, the two sisters, what
  * is left of the sky, and the iron. Under reduced motion (`f.reduced`) each stands still at its best moment. The people are
- * cut in `finaleFigures.ts`. The first ending's five are in `finaleSun.ts`. Comes with the lazy chunk.
+ * cut in `finaleFigures.ts`. A lazy chunk of its own, as the first ending's five are (`finaleSun.ts`).
  */
 import { drawText, textWidth } from '../../base/pixel/font'
 import { dither, INK, speck, type Canvas } from './foes/cutout'
-import { box, clamp, COOL, CREAM, ease, glow, has, HOT, layer, shine, upright, wash } from './finaleKit'
+import { box, clamp, COOL, CREAM, ease, glow, has, HOT, layer, painterOf, shine, upright, wash } from './finaleKit'
 import { alma, BUST, flipped, GENT, gent, HAND, hand, HUES, ironOpen, mossa, voice, VOICE, type Look } from './finaleFigures'
 import { BACK, heroBack } from './finaleHero'
-import { SUN } from './finaleSun'
-import type { FinaleFrame, FinalePainter, G } from './pics'
+import type { FinaleFrame, G } from './pics'
 import { makeCanvas, silhouette, sprite } from './sheet'
 import { onForget } from '../../base/pixel/kept'
 
@@ -647,22 +646,5 @@ function steam(g: G, x: number, y: number, high: number, t: number) {
 }
 
 const NEAR = new Set(['sisters', 'king', 'iron'])
-const PICTURES: Record<string, (g: G, f: FinaleFrame) => void> = { shelves, sheets, crowns, hat, sisters, king, iron: (g, f) => (upright(f) ? helped : ironed)(g, f), ...SUN }
-let plate: Canvas | null = null
-onForget(() => { plate = null })
-/** Where the grid's pixels are small (a phone's whole screen in single points), a picture is painted at half size or less and laid on larger. */
-export const paintFinale: FinalePainter = (g, f) => {
-  const paint = PICTURES[f.picture]
-  const k = NEAR.has(f.picture) && upright(f) ? max(1, round(f.w / 130)) : max(1, floor(min(f.w / 180, f.h / 190)))
-  if (!paint || k === 1) return paint?.(g, f)
-  const [w, h] = [Math.ceil(f.w / k), Math.ceil(f.h / k)]
-  if (!plate || plate.width !== w || plate.height !== h) plate = makeCanvas(w, h)
-  const own = plate.getContext('2d') as G
-  own.imageSmoothingEnabled = false
-  own.clearRect(0, 0, w, h)
-  paint(own, { ...f, w, h })
-  const soft = g.imageSmoothingEnabled
-  g.imageSmoothingEnabled = false
-  g.drawImage(plate, 0, 0, w * k, h * k)
-  g.imageSmoothingEnabled = soft
-}
+const PICTURES: Record<string, (g: G, f: FinaleFrame) => void> = { shelves, sheets, crowns, hat, sisters, king, iron: (g, f) => (upright(f) ? helped : ironed)(g, f) }
+export const paintFinale = painterOf(PICTURES, NEAR)

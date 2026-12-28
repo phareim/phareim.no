@@ -154,6 +154,7 @@ export interface FinaleFrame {
 /** Draws over the world and under the words, on a clear layer: what it leaves unpainted, the world shows through. */
 export type FinalePainter = (g: G, f: FinaleFrame) => void
 
-let painter: FinalePainter | null = null
-export const finalePainter = (): FinalePainter | null => painter
-export function setFinalePainter(p: FinalePainter) { painter = p }
+const painters: Record<string, FinalePainter> = {}
+/** The painter of a map's ending, once it has come: each ending is a chunk of its own. */
+export const finalePainter = (map: string): FinalePainter | null => painters[map] ?? null
+export function setFinalePainter(map: string, p: FinalePainter) { painters[map] = p }
