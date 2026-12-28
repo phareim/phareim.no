@@ -15,6 +15,7 @@ import { cellDef, cellIndex, cellRect, clearFlag, condMet, has, loadMap, mapDef,
 import { stepObjects } from './objects'
 import { resetEnemy } from './spawn'
 import { DAY_LENGTH, settleFoes, stepFoes } from './day'
+import { stepNewYear } from './newyear'
 import { placeLuna, refreshNpcs, stepLuna } from './luna'
 import { layFloor } from './tapes'
 import { finaleDue, startFinale, stepFinale, win } from './finale'
@@ -301,7 +302,7 @@ function play(c: Ctx, dt: number, inp: Input) {
     // (With none about there is nothing to be safe from, and he need not flicker.)
     if (s.map.enemies.some(e => !e.dead && Math.hypot(e.x - s.hero.x, e.y - s.hero.y) < NEAR)) s.hero.invuln = Math.max(s.hero.invuln, SAFE)
   }
-  if (!s.hush) stepEnemies(c, wdt)
+  if (!s.hush && !s.newYear?.full) stepEnemies(c, wdt)
   stepObjects(c, wdt)
   if (s.mode !== 'play' || s.demo) return
   stepNewYear(c, dt, inp, hour)

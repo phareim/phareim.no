@@ -161,3 +161,30 @@ const painters: Record<string, FinalePainter> = {}
 /** The painter of a map's ending, once it has come: each ending is a chunk of its own. */
 export const finalePainter = (map: string): FinalePainter | null => painters[map] ?? null
 export function setFinalePainter(map: string, p: FinalePainter) { painters[map] = p }
+
+/** One frame of the rockets over the NIGHT MARKET (`newyear.ts`). */
+export interface NewYearFrame {
+  s: GameState
+  n: NonNullable<GameState['newYear']>
+  /** The painter's clock, s. */
+  time: number
+  reduced: boolean
+  /** The picture, in the world's own pixels, and where on it a place in the world is (tiles, and how high over the ground). */
+  w: number
+  h: number
+  /** How much of its top is the phone's own (a notch). */
+  top: number
+  at: (x: number, y: number, z?: number) => { x: number; y: number }
+  /** Who stands in it: his feet there, and the place itself. */
+  folk: ReadonlyArray<{ x: number; y: number; at: { x: number; y: number } }>
+}
+export interface NewYearPic {
+  /** The frame's lamps, taken down; and the stars' own. */
+  light(lights: Light[], s: GameState, reduced: boolean): void
+  /** Over the finished world and under the hearts. */
+  paint(g: G, f: NewYearFrame): void
+  folk: Partial<Record<NpcLook, FolkPic>>
+}
+let newYear: NewYearPic | null = null
+export const newYearPic = (): NewYearPic | null => newYear
+export function setNewYearPic(p: NewYearPic) { newYear = p; addFolkPics(p.folk) }

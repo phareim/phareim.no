@@ -17,7 +17,7 @@
  */
 import type { Dir, Enemy, GameEvent, GameState, ViewSide, World } from '../types'
 import { BOMB_FUSE, CLEAVE_WINDOW, FLIP_CHOP, KNOCK_TIME, ROLL_TIME, SPIN_TIME, TEMPEST, TILE, WINDUP, roomed } from '../types'
-import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, deckPlays, decalsShown, ghostsOn, heroZ, HOURS, mapDef, mapInfo, shardPos, swingAngle, swingDur, tapeTaut, toughOpen, winding } from '../engine/index'
+import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, deckPlays, decalsShown, ghostsOn, heroZ, HOURS, mapDef, mapInfo, shardPos, SITS, swingAngle, swingDur, tapeTaut, toughOpen, winding } from '../engine/index'
 import { itemSpriteName } from './itemIcon'
 import { dayLook, nightOf, type DayLook } from './daylight'
 import { drawText, textWidth } from '../../base/pixel/font'
@@ -34,7 +34,7 @@ import { BEACH_BEAT, createLabels, drawExitLabels, queueExits, type Emit } from 
 import { forgetKept, keptBlank, watchInk } from '../../base/pixel/kept'
 import { echoSprite, frameCount, makeCanvas, setHeroColors, setHeroLook, silhouette, sprite, spriteRows, spriteT, struckSprite } from './sheet'
 import { drawFloorMarks } from './floorMarks'
-import { finalePainter, foePic, folkPic, setFinalePainter, type FinalePainter, type PicKit, type Standing } from './pics'
+import { finalePainter, foePic, folkPic, newYearPic, setFinalePainter, setNewYearPic, type FinalePainter, type PicKit, type Standing } from './pics'
 import { dirVec, toDir } from '../engine/util'
 import type { HeroLook } from './heroLook'
 import type { HeroColors } from '../../miniworld/types'
@@ -72,6 +72,13 @@ function ensureFinalePainter(map: string): void {
   finaleLoading = true
   const chunk: Promise<{ paintFinale: FinalePainter }> = map === 'shrine' ? import('./finaleSun') : import('./finale')
   chunk.then((m) => { setFinalePainter(map, m.paintFinale); finaleLoading = false }, () => { finaleLoading = false })
+}
+/** The rockets' painter (`newyear.ts`), in the same way: once they hang on their line and the hero is over that way. */
+let yearLoading = false
+function ensureNewYear(): void {
+  if (newYearPic() || yearLoading || import.meta.server) return
+  yearLoading = true
+  import('./newyear').then((m) => { setNewYearPic(m.newYear); yearLoading = false }, () => { yearLoading = false })
 }
 
 /** NPC looks that live on the town's beach and move on its slow beat. */
@@ -1522,7 +1529,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     } else idleT = 0
     // He sits down when there is nothing to do and nobody to mind, and Luna a little after him.
     sat = idleT > SIT_AFTER && !h.carry && !h.lip && !s.map.enemies.some(e => !e.dead && !e.away && !e.calm && (roomed(mapInfo(world, s.map.id).def.kind) ? e.cell === s.zoneIndex : Math.hypot(e.x - h.x, e.y - h.y) < 9))
-    setLunaSits(sat && idleT > SIT_AFTER + 4)
+    // (And to the rockets at once.)
+    const looks = !!s.newYear && s.newYear.still > SITS && h.act === 'idle' && !h.carry
+    sat ||= looks
+    setLunaSits(sat && (looks || idleT > SIT_AFTER + 4))
     frameN++
     frameHitStop = !!ui.hitStop
     frameReduced = ui.reducedMotion
@@ -1736,6 +1746,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         } })
       })
     }
+    if (s.newYear) newYearPic()?.light(lights, s, ui.reducedMotion)
     return items
   }
 
@@ -1881,6 +1892,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
 
   /** What comes over the finished scene: a blow's light, then a death or a door closing (`Kit.flashFade`). */
   function flashFade(g: G, s: GameState, ui: FrameUI, dt: number, place: Place, reach = Infinity): number {
+    if (s.newYear) newYearPic()?.paint(g, { s, n: s.newYear, time, reduced: ui.reducedMotion, w: vw, h: vh, top: insets.top * dpr / scale, at: place, folk: [s.hero, ...(s.luna ? [s.luna] : []), ...s.map.npcs.filter(o => o.look !== 'rack')].map(at => ({ ...place(at.x, at.y + 6 / T), at })) })
     if (flash.t > 0) {
       blow.flash(g, s, flash, vw, vh, ui.reducedMotion)
       if (!ui.paused) flash.t -= dt
@@ -2797,6 +2809,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   function draw(s: GameState, ui: FrameUI, dt: number) {
     frameState = s
     if (s.finale || finaleNear(s)) ensureFinalePainter(s.map.id)
+    if (s.daytime !== null && s.flags['ny.given'] && s.map.id === 'overworld' && s.hero.x > 60) ensureNewYear()
     heal(s)
     // A view whose camera turns says so again each frame (`setFacing`); every other picture is the classic way round.
     facing = 0

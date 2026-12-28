@@ -6,19 +6,20 @@
  * and it only runs with the Sun Prism home: before that it is never midnight. Elsewhere midnight passes and nothing is
  * spent.
  *
- * While they fly nobody talks and everybody looks up; the hero may walk, and one who stands still turns to look too. The
+ * While the five fly nobody talks, no foe stirs and everybody looks up; the hero may walk, and one who stands still turns to look too. The
  * times are here, for the painter (`render/newyear.ts`) and the sounds to go by.
  */
 import type { Input } from '../types'
 import type { Ctx } from './combat'
 import { DAY } from './day'
 import { has, setFlag } from './map'
+import { toDir } from './util'
 
 /** The middle of the fountain, tiles; and how near it he is when he is by it. */
 export const FOUNTAIN = { x: 79, y: 11 } as const
 const BY = 7
 /** Where the KID stands to light them: at the end of the line. */
-const LIGHTS = { x: 80.6, y: 14.2 } as const
+const LIGHTS = { x: 80.3, y: 14.3 } as const
 /** Seconds without a touch before the hero sits down to it. */
 export const SITS = 1.4
 
@@ -49,6 +50,7 @@ export function stepNewYear(c: Ctx, dt: number, inp: Input, was: number | null) 
       : was < DAY.midnight && hour >= DAY.midnight && s.area === 'NIGHT MARKET'
     if (!now) return
     s.newYear = { t: 0, full, still: 0 }
+    if (full) s.map.projectiles.length = 0
     c.ev.push({ type: 'newYear', what: 'start', full })
   }
   const n = s.newYear
@@ -65,19 +67,30 @@ export function stepNewYear(c: Ctx, dt: number, inp: Input, was: number | null) 
     p.t = Math.max(p.t, 0.4)
     p.dir = 'up'
     if (!n.full || p.id !== 'kid') continue
-    const [dx, dy] = [LIGHTS.x - p.x, LIGHTS.y - p.y]
-    const way = Math.hypot(dx, dy)
+    const dx = LIGHTS.x - p.x
+    // (Up to the edge of the water, along it, and down: that way he is before the hero's nose and never through him.)
+    const far = Math.abs(dx) > 0.5
+    const dy = (far ? 13.5 : LIGHTS.y) - p.y
+    const [u, v] = far && dy < -0.1 ? [0, dy] : [dx, dy]
+    const way = Math.hypot(u, v)
     const step = Math.min(1, (4.5 * dt) / way)
-    if (way < 0.05 || Math.hypot(p.x + dx * step - h.x, p.y + dy * step - h.y) < 0.75) continue
-    p.x += dx * step
-    p.y += dy * step
-    if (way > 0.3) p.dir = dx < 0 ? 'left' : 'right'
+    const near = Math.hypot(p.x + u * step - h.x, p.y + v * step - h.y)
+    if (way < 0.05 || (near < 0.68 && near < Math.hypot(p.x - h.x, p.y - h.y))) continue
+    p.x += u * step
+    p.y += v * step
+    if (far) p.dir = dx < 0 ? 'left' : 'right'
   }
   h.talkRest = Math.max(h.talkRest, 0.1)
   n.still = inp.move.x || inp.move.y || inp.aPress || inp.bPress || inp.rollPress ? 0 : n.still + dt
   if (n.still > SITS && h.act === 'idle') h.dir = 'up'
   if (n.t < over(n.full)) return
-  if (n.full) setFlag(s, 'ny.done')
+  if (n.full) {
+    setFlag(s, 'ny.done')
+    // (Nor does any come at him while he still sits there; and the KID has turned to him.)
+    s.hush = true
+    const kid = s.map.npcs.find(p => p.id === 'kid')
+    if (kid) { kid.dir = toDir(h.x - kid.x, h.y - kid.y, 'down'); kid.t = 5 }
+  }
   s.newYear = null
   c.ev.push({ type: 'newYear', what: 'over', full: n.full })
 }

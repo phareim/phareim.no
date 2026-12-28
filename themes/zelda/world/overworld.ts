@@ -37,7 +37,7 @@ const WAYS = [
   'KID: IF IT GLOWS, PRESS {A}. ARCADE WEST. PETTER NORTH, UNDER HIS NAME.',
   'KID: THE SUN IS STUCK, SO NO BEDTIME. THE KEEPER, OUT EAST, WANTS IT MENDED. NO HURRY.',
 ]
-const EVE = 'KID: HAPPY NEW YEAR, OUT THERE! IN HERE IT COMES WHEN MY COUSIN IN THE NIGHT MARKET HAS HIS BOMBS BACK.'
+const EVE = 'KID: HAPPY NEW YEAR, OUT THERE! IN HERE IT IS UP TO MY COUSIN. HE LIVES IN THE NIGHT MARKET.'
 /** What the KID in the NIGHT MARKET keeps his word on, and how he asks for his bombs back (`why` first, `yes` when he has them). */
 const MIDNIGHT = 'MIDNIGHT, BY THE FOUNTAIN. I WILL NOT START WITHOUT YOU.'
 const threeBombs = (why: string, yes: string): Pick<TalkBranch, 'lines' | 'ask'> => ({
@@ -520,6 +520,7 @@ export const OVERWORLD: MapDef = {
       ent: {
         t: 'npc', id: 'kid', look: 'kid', wander: true,
         talk: [
+          { when: { eve: true, notFlag: 'item:bombBag' }, lines: ['KID: NEW YEAR? NOT WITHOUT MY BOMBS. THEY ARE IN A CHEST IN THE WOODS. IT IS A LONG STORY.'] },
           { when: { notFlag: 'item:bombBag' }, lines: ['KID: BUSHES AND POTS HIDE BITS. THE SHOP TAKES BITS. DO THE MATH.'] },
           // New Year (`engine/newyear.ts`): his bombs, asked for once he has owned up to the chest; then a midnight.
           { when: { flag: 'ny.done' }, lines: ['KID: AGAIN! MOM SAYS ONCE A YEAR. HOW LONG IS A YEAR? IS IT OVER YET?'] },

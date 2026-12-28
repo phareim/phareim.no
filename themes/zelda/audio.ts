@@ -54,6 +54,8 @@ export type SfxName =
   | 'cleave' | 'riposte' | 'lance' | 'superWhirl' | 'resonance'
   // The Paperwood: a pencil turning a reel, the tape it draws tight, tape let go, a deck started; and its foes' own
   | 'wind' | 'wound' | 'tapeOut' | 'deck' | 'tapeFlip' | 'tapeJam' | PaperSound
+  // New Year in the NIGHT MARKET: a rocket goes up, its card folds open, and one only says *fut*
+  | 'rocket' | 'star' | 'fut'
 
 /** What is heard far off in a song with blades in it (`SectionDef.far`): tape hiss, two swords, and which way they lie (-1 left to 1 right). Levels 0 to 1. */
 export interface FarSound { hiss: number; blades: number; pan: number }
@@ -3161,6 +3163,9 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
 
   interface ToneOpts { f: number; to?: number; dur: number; type?: OscillatorType; vol: number; at?: number; attack?: number; verb?: boolean; lp?: number }
 
+/** Which of the evening's stars this is, and when the last was heard (`star`). */
+  let starN = 0
+  let starAt = -9
   function tone(o: ToneOpts): void {
     const c = ac!
     const at = c.currentTime + (o.at ?? 0)
@@ -3286,6 +3291,25 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     tapeOut() {
       tone({ f: 392, to: 62, dur: 0.42, type: 'triangle', vol: 0.3 })
       for (let i = 0; i < 5; i++) nz({ dur: 0.045, vol: 0.26 - i * 0.04, f: 2100 - i * 260, q: 1.6, at: 0.07 + i * (0.06 + i * 0.012) })
+    },
+    // A fuse, and paper going up through the air.
+    rocket() {
+      nz({ dur: 0.62, vol: 0.26, f: 900, to: 5200, q: 1.6, attack: 0.05 })
+      tone({ f: 260, to: 1480, dur: 0.6, type: 'triangle', vol: 0.07, attack: 0.08 })
+    },
+    // Card, not powder: a soft clap, three folds letting go, and a chord that is higher for each until the last, which is home.
+    star() {
+      const now = ac!.currentTime
+      starN = now - starAt < 5 ? starN + 1 : 0
+      starAt = now
+      const f = [392, 440, 523.25, 261.63][starN % 4]!
+      nz({ dur: 0.3, vol: 0.5, type: 'lowpass', f: 900, to: 140 })
+      for (let i = 0; i < 3; i++) nz({ dur: 0.05, vol: 0.3 - i * 0.05, f: 2400 + i * 700, q: 1.4, at: i * 0.083 })
+      for (const [i, k] of [1, 1.25, 1.5, 2].entries()) tone({ f: f * k, dur: 1.3 - i * 0.15, type: i === 3 ? 'sine' : 'triangle', vol: 0.13 - i * 0.02, at: 0.05 + i * 0.045, verb: true })
+    },
+    fut() {
+      nz({ dur: 0.13, vol: 0.3, type: 'lowpass', f: 700, to: 200 })
+      tone({ f: 196, to: 104, dur: 0.2, type: 'triangle', vol: 0.22, at: 0.02 })
     },
     // PLAY goes down: the key, the latch, a motor finding its speed, and the hiss that was always there.
     deck() {

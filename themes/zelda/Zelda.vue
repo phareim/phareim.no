@@ -284,7 +284,7 @@
  * Re-read on `storage` and when the tab comes back.
  */
 import EscHold from '../base/EscHold.vue'
-import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, enterMap, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapDef, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, tellLoose, toSave, type AWould, FALL } from './engine/index'
+import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, enterMap, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapDef, mapInfo, noteTurned, over, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, tellLoose, toSave, type AWould, FALL } from './engine/index'
 import { openDialog } from './engine/hero'
 import { loadSideStage, sideMissing, sideStage } from './render/sideStage'
 import { aPadOf, createAPad } from './aPad'
@@ -317,7 +317,7 @@ import { CASSETTE_TAGS, CASSETTE_TAG_TIME, CORNER_H, CORNER_W, FLIP_SPIN_TIME, P
 import { sprite } from './render/sheet'
 import { itemIconName } from './render/itemIcon'
 import { startLiveSprites } from './render/live'
-import { finalePainter } from './render/pics'
+import { finalePainter, newYearPic } from './render/pics'
 import { KEYBOARD_KEYS, TOUCH_KEYS, subst } from './keys'
 import type { SfxName, ZeldaAudio } from './audio'
 import { readLocalSave, writeLocalSave, clearLocalSave, readLocalBest, writeLocalBest } from './localSave'
@@ -1794,6 +1794,9 @@ function clearReturn() {
   try { sessionStorage.removeItem(RETURN_KEY) } catch { /* ignore */ }
 }
 
+/** The last or the first day of the year, by the visitor's own clock: the KID in town has heard. */
+const newYearsEve = () => /^(Dec 31|Jan 01)/.test(new Date().toString().slice(4))
+
 /** A new state at `at` (null: the save's own continue point) from `save` (items, hearts, flags, play time); the bits are the wallet's. */
 function begin(save: SaveData | null, at: Spot | null, banner = false) {
   booting = false
@@ -1803,6 +1806,7 @@ function begin(save: SaveData | null, at: Spot | null, banner = false) {
   const side = state.view
   state = createGame(WORLD, { save, at, seed: Date.now() >>> 0, session: signedIn })
   state.again = readLocalBest() !== null
+  state.eve = newYearsEve()
   const sideB = hasSideB(state) // not `unlocked`: that name is the sound's (awake or not), and the last lines here ask for it
   sideBUnlocked.value = sideB
   pendingCassetteReveal = false
@@ -2340,6 +2344,16 @@ function handleEvents(events: GameEvent[]) {
         if (state.finale && !finalePainter(state.map.id)) state.finale.steps = state.finale.steps.filter(f => f.lines)
         playTrack(state.finale?.at === 0 ? null : mapDef(WORLD, state.map.id)?.finale?.track ?? 'paperwood')
         if (e.picture === null) { a?.jingle('fanfare'); save = true }
+        break
+      // New Year: the band is quiet while the five go up. (No painter has come: they wait for it, the night is long.)
+      case 'newYear':
+        if (e.what === 'start') {
+          if (!newYearPic()) { state.newYear = null; break }
+          paceWake(over(e.full) + 0.5)
+          if (e.full) playTrack(null)
+        } else if (e.what === 'over') {
+          if (e.full) { playTrack(trackFor(state)); save = true }
+        } else a?.sfx(e.what === 'up' ? 'rocket' : e.what === 'open' ? 'star' : 'fut')
         break
       case 'collect': a?.sfx(e.kind === 'heart' ? 'heart' : e.kind === 'key' ? 'key' : 'coin'); break
       case 'chest': a?.sfx('chest'); break
