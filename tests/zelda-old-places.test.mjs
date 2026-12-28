@@ -22,7 +22,7 @@ const wood = ['item:trackBoots', 'item:trackVoice', 'pw.done']
  */
 const PEOPLE = {
   'mossa': {
-    happen: [['item:cassette'], ['pw.leader.seen'], ...wood.map(f => [f]), shrooms, night],
+    happen: [['item:cassette'], ['pw.leader.seen'], ...wood.map(f => [f]), shrooms, night, ['luna'], ['luna.home']],
     due: [[[], 'got:mossa:waffle'], [shrooms, 'got:mossa:heartPiece'], [['pw.done'], 'pw.home']],
   },
   'troll': {
@@ -40,7 +40,7 @@ const PEOPLE = {
     atMost: 2,
   },
   'luna': {
-    happen: [['item:cassette'], ['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home'], ['boss']],
+    happen: [['item:cassette'], ['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home'], ['boss'], ['said.mossa.luna']],
     due: [[['item:waffle'], 'luna.fed']],
   },
   'toby': { happen: [['item:walkie'], ['luna'], ['boss'], night], due: [[['item:walkie'], 'got:toby:bits50']] },

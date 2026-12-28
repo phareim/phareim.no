@@ -180,6 +180,16 @@ export const MOSSA: MapDef = {
               "MOSSA: THAT ON THE TABLE WAS FATHER'S. IT KEEPS TIME. YOU HAVE IT.",
             ],
           },
+          // The girl the waffle was for, at the hero's heels.
+          {
+            when: { flags: ['luna', 'got:mossa:waffle'], not: ['luna.home', 'said.mossa.luna'] }, set: 'said.mossa.luna',
+            lines: [
+              'MOSSA: SO YOU ARE THE ONE. SIT. NOT BY THE WINDOW. THAT IS WHERE THEY COOL.',
+              '(LUNA LOOKS AT THE WAFFLE IRON FOR A LONG TIME.)',
+              'LUNA: IT USED TO BE SOMETHING ELSE.',
+              'MOSSA: SO DID I, DEAR. SYRUP?',
+            ],
+          },
           {
             when: { flags: ['item:trackVoice'], not: ['pw.done', 'said.mossa.voice'] }, set: 'said.mossa.voice',
             lines: [
