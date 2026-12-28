@@ -615,7 +615,7 @@ export type EntDef =
   | { t: 'valve'; flag: string } // a valve wheel (tile 'ξ'): a hit sets or clears `flag`
   | ExitDef
 
-export type NpcLook = 'psiblock' | 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 'petter' | 'luna' | 'mossa' | 'dusty' | 'toby' | 'max' | 'owl' | 'troll' | 'hippie' | 'smoker' | 'guitar' | 'bo' | 'sleeper' | 'twirler' | 'bonfire' | 'guard' | 'barmaid' | 'tree'
+export type NpcLook = 'psiblock' | 'hero' | 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 'petter' | 'luna' | 'mossa' | 'dusty' | 'toby' | 'max' | 'owl' | 'troll' | 'hippie' | 'smoker' | 'guitar' | 'bo' | 'sleeper' | 'twirler' | 'bonfire' | 'guard' | 'barmaid' | 'tree'
   | 'boatlet' // a paper boat on the sea
   | 'rack' // a washing line of rockets: drawn, and nobody has put it out yet
   // The Paperwood: the three heads, the bridge, the folk of folded paper, Folio and his cat
@@ -623,6 +623,7 @@ export type NpcLook = 'psiblock' | 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat'
   // Forty years ago: Alma, Mossa at nineteen, Bo at thirty, Lord Overdub; and Bert, sitting, after
   | 'alma' | 'mossa19' | 'driver' | 'overdub' | 'bert' | 'woodpile'
   | 'fourtrack' // the machine in the Understory's last room: spoken to with A, it takes the four tracks
+  | 'lasttape' // a small tape machine with one tape in it, in the same room when all is over: it plays on Side B, and is no `deck`
 
 /**
  * Where an exit leads: another theme on phareim.no (`?theme=<id>`), the
@@ -821,6 +822,10 @@ export interface MapDef {
   tapes?: TapeDef[]
   /** Pasts wound by walking. */
   walks?: WalkReel[]
+  /** A room of the map where every take he has is seen at once, on Side B (`engine/takes.ts`): the floor they keep to (tiles), and where each begins on it. */
+  takes?: { floor: Rect; at: Vec[]; when?: Cond }
+  /** The way he will go here, tile centres: on Side B, while `when` holds, he is seen three steps further along it than he is. */
+  ahead?: { way: Vec[]; when: Cond }
   /** A road that is the day (`walkDay`, `engine/day.ts`): along it the clock goes with the hero's feet. `set`: a whole day of it has been walked. */
   dayRoad?: Rect & { set: string }
   /** The ending that is played here. */
@@ -1010,7 +1015,37 @@ export interface Npc {
 }
 
 /** Somebody seen on Side B (`engine/ghosts.ts`): a picture where they stood then. `pose`: which, for the painter (none: standing). */
-export interface Ghost { id: string; look: NpcLook; x: number; y: number; dir: Dir; pose?: string }
+export interface Ghost { id: string; look: NpcLook; x: number; y: number; dir: Dir; pose?: string; /** He himself, from a take. */ take?: TakeFrame }
+
+/** What he does in a take (`engine/takes.ts`), as far as its picture needs to know: the three blows of the chain, and `use` for a throw and the hook too. */
+export type TakePose = 'idle' | 'walk' | 'swing' | 'back' | 'lunge' | 'spin' | 'charge' | 'carry' | 'push' | 'use' | 'hurt' | 'get' | 'fall' | 'dead' | 'roll' | 'air'
+/** One moment of a take: `p` how far he is through the pose (0 to 1), `t` seconds into the take, `pace` tiles/s, `show` how much of him is there (0 to 1: he comes and goes), `still` for a photograph, `holds` what he lifts in the pose `get`, `ahead` for what he has not done yet, `under` for what he did in another game. */
+export interface TakeFrame { pose: TakePose; p: number; t: number; pace: number; show: number; still: boolean; holds?: string; ahead?: true; under?: true }
+/** The tape that is running (`engine/takes.ts`): his last eleven seconds, and which of them is to be kept when. Never saved. */
+export interface Recorder {
+  /** A key each quarter second: where he was, and what he did until the next (`told`: a blow, a blink, which nothing that lasts may write over). */
+  keys: Array<{ x: number; y: number; dir: Dir; pose: TakePose; told: boolean }>
+  /** Seconds to the next key, and what he has done that waits for one. */
+  t: number
+  soon: Array<{ pose: TakePose; dir: Dir }>
+  /** Where he was a step ago, what he did, and the blow he was at. */
+  map: string
+  cell: number
+  x: number
+  y: number
+  act: HeroAct
+  swing: Hero['swing']
+  /** What he lifted last, and for how long its words have been up. */
+  item?: ItemId
+  lift: number
+  /** `GameState.flagsVersion` as it was looked at last, the moments that have been, and those to be kept in `t` seconds. */
+  flags: number
+  had: string[]
+  due: Array<{ id: string; t: number }>
+  /** Whom of himself he sees now and for how long he has ('*': all of them), and the one he is not to see until he has been away. */
+  shown: { id: string; t: number } | null
+  wait: string | null
+}
 
 /**
  * The past in a fight's room, on a clock (`engine/ghosts.ts`): each track is one of them, where they are at each of its
@@ -1302,6 +1337,13 @@ export interface Inventory {
   /** Each combo's count towards mastery (`MOVES`; absent: none yet). */
   moves?: Partial<Record<MoveId, number>>
   /**
+   * What the cassette has on it about him, by moment (`engine/takes.ts`; absent: nothing). It lies here and not beside
+   * `flags` because a build that does not know it keeps it for him (`kept`): a tab left open since yesterday may save.
+   */
+  takes?: Readonly<Record<string, string>>
+  /** The same of the games before this one, handed on by NEW GAME (`handOn`): each is seen, fainter, until he has done that thing in this one. */
+  under?: Readonly<Record<string, string>>
+  /**
    * What the save's `inv` holds that this game has no use for: the parked places' treasures (docs/worlds/parked.md) and
    * any field a newer build wrote. Nothing reads it; `toSave` writes each back in its old place, as it came.
    */
@@ -1450,6 +1492,8 @@ export interface GameState {
   hook: Hook | null
   /** The echo on the floor, if one is left (`engine/echo.ts`). Never saved. */
   echo: Echo | null
+  /** The tape that is running (`engine/takes.ts`). Never saved. */
+  rec?: Recorder
   luna: Follower | null
   /** One row over somebody's head (`engine/asides.ts`), and its clocks. Never saved. */
   aside?: Aside | null

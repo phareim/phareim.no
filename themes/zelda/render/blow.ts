@@ -19,7 +19,7 @@ import { CHARGE_TIME, CLEAVE_RING, FLIP_CHOP, SPIN_TIME, SUPER_CHARGE_TIME, SWOR
 import { airTime, heroZ, spinReach, swingAngle, swingDur, swingReach, tempestReach } from '../engine/index'
 import { bladeHeading, longBlade } from './bladeAngles'
 import type { Place, Vec } from './renderer'
-import { echoSprite, echoTones, paintRows, sprite, spriteT } from './sheet'
+import { echoSprite, echoTones, ghostSprite, ghostTones, paintRows, sprite, spriteT } from './sheet'
 import { PAL } from './sprites'
 import { hash2, type Light } from './tiles'
 
@@ -46,8 +46,8 @@ export interface BlowEnv {
 export interface Blade {
   /** The Arc Blade, not the neon one. */
   arc?: boolean
-  /** Not in its own colours: in the echo's two tones. */
-  ink?: 'echo'
+  /** Not in its own colours: in the echo's two tones, or in a ghost's phosphor. */
+  ink?: 'echo' | 'ghost'
   /** From the hand to its middle, px across the picture and down it (none: 11, and as far down as across). */
   rx?: number
   ry?: number
@@ -181,17 +181,24 @@ function cutOut(c: HTMLCanvasElement): CutOut {
   return o
 }
 
+/** How a drawing gets each of a blade's inks. */
+const INKED = {
+  own: { sprite: spriteT, tones: (c: HTMLCanvasElement) => c },
+  echo: { sprite: echoSprite, tones: echoTones },
+  ghost: { sprite: ghostSprite, tones: (c: HTMLCanvasElement) => ghostTones(c) },
+}
+
 /** The blade grown longer, cut out: one for each length, heading and way round. */
 const grown = new Map<string, CutOut>()
 
 /** A blade cut out, `more` px longer than it is drawn. (Askew it is always 1 px longer: its sprite there is thinner than the others, and reaches too far.) */
-function bladeOf(name: string, more: number, fh: boolean, fv: boolean, echo = false): CutOut {
-  if (!more) return cutOut(echo ? echoSprite(name, fh, fv) : spriteT(name, fh, fv))
-  const key = `${name}|${more}|${fh ? 'f' : ''}${fv ? 'v' : ''}${echo ? 'e' : ''}`
+function bladeOf(name: string, more: number, fh: boolean, fv: boolean, ink?: Blade['ink']): CutOut {
+  if (!more) return cutOut(INKED[ink ?? 'own'].sprite(name, fh, fv))
+  const key = `${name}|${more}|${fh ? 'f' : ''}${fv ? 'v' : ''}|${ink ?? ''}`
   let o = grown.get(key)
   if (o) return o
   const c = paintRows(longBlade(name, more), PAL)
-  const up = cutOut(echo ? echoTones(c) : c)
+  const up = cutOut(INKED[ink ?? 'own'].tones(c))
   const { w, h } = up
   o = { w, h, px: up.px.map((_, i) => up.px[(fv ? h - 1 - Math.floor(i / w) : Math.floor(i / w)) * w + (fh ? w - 1 - (i % w) : i % w)]!) }
   grown.set(key, o)
@@ -311,8 +318,8 @@ export function createBlow(env: BlowEnv): Blow {
   let who: { name: string; flip: boolean; sx: number; sy: number; at: number } | null = null
   let grip: { a: number; tip: number; spark: 0 | 1 | 2; at: number } | null = null
 
-  /** A blade that is not his, for this frame's `trail` to lay over the picture: whose hand, which way, how far out its middle is, and what goes before it. */
-  let loose: { o: CutOut; x: number; y: number; a: number; r: number; body?: HTMLCanvasElement; at: number } | null = null
+  /** The blades that are not his, for this frame's `trail` to lay over the picture: whose hand, which way, how far out its middle is, and what goes before it. */
+  let loose: Array<{ o: CutOut; x: number; y: number; a: number; r: number; body?: HTMLCanvasElement; at: number; thin: number }> = []
 
   function body(name: string, flip: boolean, sx = 1, sy = 1) { who = { name, flip, sx, sy, at: env.time() } }
 
@@ -326,10 +333,10 @@ export function createBlow(env: BlowEnv): Blow {
     // (On its card it would end at the card's foot, and be a paper arm: it goes over the picture as the hero's own does.)
     if (!env.side()) {
       const cam = env.camera()
-      loose = { o: bladeOf(name, askew(name), fh, fv, true), x: (x + cam.x) / T, y: (y + HAND - 6 + cam.y) / T, a: angle, r: rx, body: how.body, at: env.time() }
+      loose.push({ o: bladeOf(name, askew(name), fh, fv, how.ink), x: (x + cam.x) / T, y: (y + HAND - 6 + cam.y) / T, a: angle, r: rx, body: how.body, at: env.time(), thin: g.globalAlpha })
       return
     }
-    const c = echoSprite(name, fh, fv)
+    const c = INKED[how.ink].sprite(name, fh, fv)
     g.drawImage(c, Math.round(mx - c.width / 2), Math.round(my - c.height / 2))
   }
 
@@ -504,15 +511,17 @@ export function createBlow(env: BlowEnv): Blow {
     spinning = !!h.spin
     // The hero before what is north of his hand.
     mask = who?.at === time && !side ? maskOf(sprite(who.name, who.flip), hand.card, who.sx, who.sy) : null
-    if (loose?.at === time) {
+    for (const { o, x, y, a, r, body, at: then, thin } of loose) {
+      if (then !== time) continue
       const S = sheets[1] ??= makeSheet(1)
       S.px.fill(0)
-      const { o, a, r, body } = loose
-      const at = gridAt(place, loose.x, loose.y, 0)
+      const at = gridAt(place, x, y, 0)
       stamp(S, o, Math.round(SHEET_R + Math.cos(a) * r - o.w / 2), Math.round(SHEET_R + Math.sin(a) * r - o.h / 2), body && Math.sin(a) < AWAY ? maskOf(body, at.card) : null)
+      g.globalAlpha = thin
       laySheet(g, S, at)
+      g.globalAlpha = 1
     }
-    loose = null
+    loose = []
     const sweep = sweepOf(s, chop)
     const held = grip?.at === time ? grip : null
     grip = null

@@ -1772,7 +1772,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         draw: () => { shadow(g, p.x * T - cx, p.y * T - cy + 6, 12); put(g, name, p.x * T - cx, p.y * T - cy + 7, flip) },
       })
     }
-    drawGhosts({ g, s, cx, cy, time, reduced: frameReduced, blade: blow.blade }, items, lights, ghostsOn(world, s))
+    drawGhosts({ g, s, cx, cy, time, reduced: frameReduced, blade: blow.blade, aim, key: dirKey }, items, lights, ghostsOn(world, s))
   }
 
   /** What is painted flat on the floor (`floorMarks.ts`): the foes' stencils, pot stands, the echo's ring. */

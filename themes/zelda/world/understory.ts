@@ -78,12 +78,12 @@ const LISTEN = [
   '#######::#######',
 ]
 // (The machine against the far wall, he a sword's length to the side of whoever stands at it, so that all three are
-// seen as he comes, and the whole floor for the rest.)
+// seen as he comes, and the whole floor for the rest. A step behind his place, ž, stands what is left when he is gone.)
 const MACHINE = [
   '################',
   '#t............t#',
   '#......M.......#',
-  '#..............#',
+  '#.........ž....#',
   '#.........O....#',
   'Ŧ..............#',
   'Ŧ..............#',
@@ -214,6 +214,9 @@ const THE_NIGHT = [
   '(ELEVEN SECONDS OF TWO SWORDS. THEN THE SAME ELEVEN SECONDS.)',
 ]
 
+/** The one machine that was still typing, on Side B, when all is over. */
+const STOPPED = '(THE MACHINE HAS STOPPED. IT IS WAITING FOR THE NEXT LINE.)'
+
 /** The four pins and what is written under them; what the machine says with some of them bare, one branch for each way that can be. */
 const PINS: [string, string][] = [['item:trackBoots', 'BOOTS'], ['item:trackEngine', 'ENGINE'], ['item:trackSteel', 'STEEL'], ['item:trackVoice', 'VOICE']]
 const ALL_ON = PINS.map(p => p[0])
@@ -334,6 +337,11 @@ export const UNDERSTORY: MapDef = {
       }],
     },
   },
+  // The last tape, on Side B: whoever has walked all this way without a word (`engine/takes.ts`). Each begins on a mark of his own.
+  takes: {
+    floor: { x: 50, y: 3.4, w: 12, h: 6.2 }, when: { flag: 'pw.done' },
+    at: [[56, 6.4], [51.6, 4.6], [60.6, 4.6], [53.4, 8.8], [59, 8.6], [51.2, 7], [61, 6.8], [54.2, 5.4], [58.4, 6], [56.4, 9.2], [61, 9]].map(([x, y]) => ({ x: x!, y: y! })),
+  },
   finale: { cell: '3,0', when: { flag: 'under.overdub' }, set: 'pw.done', steps: ENDING },
   rows: joinCells([
     [CORNER, bossRows(BLANKS), bossRows(LISTEN), bossRows(MACHINE)],
@@ -401,6 +409,13 @@ export const UNDERSTORY: MapDef = {
           ...bare(),
           { lines: ['(A TAPE MACHINE WITH FOUR EMPTY PINS. EVERY SHELF IN THE ROOM IS TURNED TO FACE IT.)'] },
         ],
+      },
+    },
+    // (Nobody says whose it is. No `deck`: those are eight.)
+    ž: {
+      ent: {
+        t: 'npc', id: 'lasttape', look: 'lasttape', hide: { notFlag: 'pw.done' },
+        talk: [{ when: { view: 'flat' }, lines: ['(ONE TAPE IS LEFT. THERE IS NO NAME ON IT. IT IS NEARLY FULL.)'] }],
       },
     },
     H: { ent: { t: 'item', id: 'under.heart', item: 'heartContainer', appear: { flag: 'pw.done' } } },
@@ -481,10 +496,15 @@ export const UNDERSTORY: MapDef = {
       ent: {
         t: 'sign', set: 'under.typing.read',
         lines: ['TRANSCRIPT. NIGHT 1: (SILENCE). NIGHT 2: (SILENCE). NIGHT 3: THANK YOU FOR WATCHING.', '(ONE MACHINE IS STILL TYPING. IT SAYS: STANDS. READS THIS. LOOKS BEHIND.)'],
-        alt: {
-          when: { flag: 'pw.done' },
-          lines: ['TRANSCRIPT. NIGHT 1: (SILENCE). NIGHT 2: (SILENCE). NIGHT 3: THANK YOU FOR WATCHING.', '(THE PAPER FEED HAS STOPPED. ONE LAST LINE IN PENCIL: THANK YOU FOR LISTENING.)'],
-        },
+        alt: [
+          // (On Side B it is his own page.)
+          { when: { flags: ['pw.done', 'got:troll:bigBag'], view: 'iso' }, lines: ['TRANSCRIPT, LAST PAGE: GAVE A TROLL HIS HAT. WALKED A GIRL HOME. SAID NOTHING.', STOPPED] },
+          { when: { flag: 'pw.done', view: 'iso' }, lines: ['TRANSCRIPT, LAST PAGE: WALKED A GIRL HOME. SAID NOTHING.', STOPPED] },
+          {
+            when: { flag: 'pw.done' },
+            lines: ['TRANSCRIPT. NIGHT 1: (SILENCE). NIGHT 2: (SILENCE). NIGHT 3: THANK YOU FOR WATCHING.', '(THE PAPER FEED HAS STOPPED. ONE LAST LINE IN PENCIL: THANK YOU FOR LISTENING.)'],
+          },
+        ],
       },
     },
     T: { ent: { t: 'gate', trap: true, when: { flag: 'under.typing.read' } } },
