@@ -2752,6 +2752,12 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     // A view that draws the hero itself says so again each frame.
     heroBare = false
     tetherBare = false
+    // An ending's picture is all there is to see, but for the first moment of it: the world stands still under it and is not painted.
+    if (s.finale && !ui.paused && finalePainter() && (s.finale.at > 0 || s.finale.t > 0.8)) {
+      const dress = skinFor(s, ui, s.view === 'iso' ? 1 : 0)
+      hudLayer(s, ui, dt, 0, 0, 0, dress.skin, dress.from)
+      return
+    }
     // Can the view on its way in (or on screen) draw? While it cannot, the turn waits on the classic picture.
     const coming = turn.shown ? views.get(turn.shown) : undefined
     let ready = true

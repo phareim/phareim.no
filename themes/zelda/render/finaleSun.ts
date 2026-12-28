@@ -7,6 +7,7 @@
 import { dither, speck, type Canvas } from './foes/cutout'
 import { box, clamp, CREAM, ease, has, HOT, layer, shine, upright, wash } from './finaleKit'
 import { heroSits, heroStands, lay, lunaSits, lunaStands } from './finaleSunFolk'
+import { COAST, COAST_SHEETS } from './finaleCoast'
 import { OUT, type FinaleFrame, type G } from './pics'
 import { makeCanvas, sprite } from './sheet'
 import { keptMap, onForget } from '../../base/pixel/kept'
@@ -366,7 +367,7 @@ function luna(g: G, f: FinaleFrame) {
 /** From one to the next: what was there goes a grain at a time, as a wipe of its checker. */
 const TURN = 0.45
 let was: { c: Canvas; at: number; left: number } | null = null
-onForget(() => { was = null })
+onForget(() => { was = null; ahead = null })
 const mesh = keptMap<number, Canvas>()
 /** Sixteenths of a sheet, as grains to lay over it. */
 function grains(n: number): Canvas {
@@ -374,8 +375,25 @@ function grains(n: number): Canvas {
   if (!c) { c = makeCanvas(4, 4); const g = c.getContext('2d') as G; for (let i = 0; i < 16; i++) if (dither(i % 4, i >> 2, (n + 0.5) / 16)) box(g, '#000', i % 4, i >> 2); mesh.set(n, c) }
   return c
 }
-const turning = (paint: (g: G, f: FinaleFrame) => void) => (g: G, f: FinaleFrame) => {
+type Paint = (g: G, f: FinaleFrame) => void
+const PAINT: Record<string, Paint> = { 'sun.last': last, ...COAST, 'sun.luna': luna }
+/** What is still to be painted of the picture that comes next: a sheet a frame, while this one has nothing left to do. */
+let ahead: { of: string; todo: Array<() => void> } | null = null
+function paintAhead(f: FinaleFrame) {
+  const next = f.s.finale?.steps?.[f.at + 1]?.picture
+  const paint = next && PAINT[next]
+  const said = f.s.finale?.said
+  if (!paint || (said === undefined ? f.t < 7.4 : f.t < said + 0.2)) return
+  if (ahead?.of !== next) {
+    const spare = makeCanvas(f.w, f.h).getContext('2d') as G
+    // (Its first moment and a later one, for the people in it.)
+    ahead = { of: next, todo: [...(COAST_SHEETS[next]?.(f) ?? []), ...[0, 2.3].map(t => () => { paint(spare, { ...f, picture: next, at: f.at + 1, t }) })] }
+  }
+  ahead.todo.shift()?.()
+}
+const turning = (paint: Paint): Paint => (g, f) => {
   paint(g, f)
+  paintAhead(f)
   if (f.reduced || f.s.mode === 'won') return
   if (!was || was.c.width !== f.w || was.c.height !== f.h) was = { c: makeCanvas(f.w, f.h), at: f.at, left: 16 }
   const old = was.c.getContext('2d') as G
@@ -391,4 +409,4 @@ const turning = (paint: (g: G, f: FinaleFrame) => void) => (g: G, f: FinaleFrame
   old.drawImage(g.canvas, 0, 0)
 }
 
-export const SUN: Record<string, (g: G, f: FinaleFrame) => void> = { 'sun.last': turning(last), 'sun.luna': turning(luna) }
+export const SUN: Record<string, Paint> = Object.fromEntries(Object.entries(PAINT).map(([name, paint]) => [name, turning(paint)]))

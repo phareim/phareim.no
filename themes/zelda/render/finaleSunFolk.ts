@@ -27,14 +27,20 @@ export function cut(name: string, k: number, [w, h, x, y]: readonly [number, num
 export const lay = (g: CanvasRenderingContext2D, f: Cut, x: number, y: number) => g.drawImage(f.c, Math.round(x) - f.x, Math.round(y) - f.y)
 
 /** What light they stand in: how far their colours are gone, and what runs along their edges. */
-export type Hour = 'sun' | 'dusk' | 'stars'
+export type Hour = 'sun' | 'dusk' | 'stars' | 'fireLeft' | 'fireRight' | 'unlit' | 'lamp' | 'door'
 const HOURS: Record<Hour, { dark: number; rim: string; far: string }> = {
   sun: { dark: 0.42, rim: '#ffd9a0', far: '#ff8a5a' },
   dusk: { dark: 0.66, rim: '#8a6ac0', far: '#4a3a80' },
   stars: { dark: 0.6, rim: '#a8a0e8', far: '#4a4088' },
+  // (By the fire they are lit on the side of them it burns at.)
+  fireLeft: { dark: 0.2, rim: '#ffd08a', far: '#4a2a5c' },
+  fireRight: { dark: 0.2, rim: '#6a4a90', far: '#ffb070' },
+  unlit: { dark: 0.72, rim: '#4c4690', far: '#1c1640' },
+  lamp: { dark: 0.1, rim: '#fff0c0', far: '#a8587a' },
+  door: { dark: 0.24, rim: '#ffd98a', far: '#c8783c' },
 }
 const NIGHT = '#140b2c'
-function light(hour: Hour) {
+export function light(hour: Hour) {
   const { dark, rim, far } = HOURS[hour]
   const tone = (c: string, more = 0) => mix(c, NIGHT, Math.max(0, Math.min(1, dark + more)))
   return {

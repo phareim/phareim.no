@@ -42,6 +42,9 @@ export const SHRINE: MapDef = {
     cell: '1,0', set: 'won', when: { item: 'prism' }, track: 'ending',
     steps: [
       { picture: 'sun.last', hold: 8.4, least: 6.6 },
+      { picture: 'sun.beach', wait: 2, rest: 1.2, lines: ['(THE BEACH CLAPS. ONE OF THEM SLEEPS THROUGH IT.)'] },
+      { picture: 'sun.market', wait: 3.2, rest: 1, lines: ['VENDOR: ...OH. SO THAT IS WHAT THE LAMPS ARE FOR.'] },
+      { picture: 'sun.keeper', wait: 3, rest: 1.4, lines: ['KEEPER: 20:33.'] },
       { picture: 'sun.luna', wait: 2.6, rest: 4, lines: ['LUNA: IT IS DARK. IT IS SUPPOSED TO BE DARK.', 'LUNA: ...IS IT ALWAYS THIS BIG?'] },
     ],
   },
