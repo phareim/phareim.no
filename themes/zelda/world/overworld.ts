@@ -23,7 +23,7 @@
  */
 import type { MapDef } from '../types'
 import { INTRO } from './intro'
-import { gateWarp } from './gates'
+import { gateWarp, LEFT_BEHIND } from './gates'
 
 /** The town is the first 40 columns; everything east of it is the old overworld, shifted by this much. */
 export const TOWN_W = 40
@@ -151,7 +151,7 @@ export const OVERWORLD: MapDef = {
         lines: ['THE PIER. MIND THE LAST STEP.', 'THE FERRY IS TIED UP. ASK THE FERRYMAN AT THE END.'],
         alt: {
           when: { view: 'iso' },
-          lines: ['FERRY TIMETABLE - 1986: 06:00 NORTH CAPE. 18:00 LAST CROSSING.', 'SERVICE SUSPENDED UNTIL THE TAPE BEYOND THE CAPE IS RECORDED.'],
+          lines: ['FERRY TIMETABLE - 1986: 06:00 NORTH CAPE. 18:00 LAST CROSSING.'],
         },
       },
     },
@@ -210,24 +210,11 @@ export const OVERWORLD: MapDef = {
       ent: {
         t: 'npc', id: 'warden.woods', look: 'guard', hide: { flag: 'item:cassette' },
         talk: [
-          {
-            when: { flags: ['boss'], not: ['item:cassette', 'gateShut'] },
-            lines: [
-              'WARDEN: THE KING FELL, YET STATIC STILL HOLDS THIS GATE SHUT.',
-              'WARDEN: SOMETHING DROPPED FROM HIS CROWN IN THE NEON SHRINE. GO BACK FOR IT.',
-            ],
-          },
-          {
-            when: { flags: ['gateShut'], not: ['item:cassette'] },
-            lines: [
-              'WARDEN: THE GATE BELOW IS SHUT, YET STATIC STILL HOLDS THE WOODS.',
-              'WARDEN: SOMETHING CAME LOOSE BY THE SEALED GATE UNDER THE DEEP LAB. GO BACK FOR IT.',
-            ],
-          },
+          ...LEFT_BEHIND,
           {
             lines: [
-              'WARDEN: FIVE WENT UP ONCE, WITH A VAN. FOUR CAME DOWN. NOW STATIC SEALS THE GATE.',
-              'WARDEN: THE SHRINE EAST, OR THE DEEP LAB WEST, STILL HOLDS THE WOODS SHUT.',
+              'WARDEN: FIVE WENT UP ONCE, WITH A VAN. FOUR CAME DOWN. NO VAN.',
+              'WARDEN: THE GATE IS NOT LOCKED. IT IS STUCK, LIKE THE SUN. SOMEBODY MUST MAKE THE STATIC LET GO.',
             ],
           },
         ],
@@ -371,9 +358,8 @@ export const OVERWORLD: MapDef = {
           {
             when: { notFlag: 'item:sword' },
             lines: [
-              'KEEPER: THERE YOU ARE. THE SUN HAS HUNG ON THE HORIZON FOR THREE NIGHTS NOW.',
-              'KEEPER: THE STATIC KING CRAWLED OUT OF THE OLD NEON SHRINE AND TOOK THE SUN PRISM.',
-              'KEEPER: OPEN THAT CHEST. THE BLADE INSIDE IS YOURS NOW.',
+              'KEEPER: THE STATIC KING HAS THE PRISM IN THE SHRINE. THE SUN HAS NOT MOVED SINCE.',
+              'KEEPER: THE CHEST IS BY MY DOOR. THE BLADE INSIDE IS YOURS NOW.',
             ],
           },
           {
@@ -460,7 +446,7 @@ export const OVERWORLD: MapDef = {
         t: 'npc', id: 'kid', look: 'kid', wander: true,
         talk: [
           { when: { notFlag: 'item:bombBag' }, lines: ['KID: BUSHES AND POTS HIDE BITS. THE SHOP TAKES BITS. DO THE MATH.'] },
-          { lines: ['KID: YOU GOT BOMBS? DON\'T TELL MY MOM WHERE YOU GOT THEM.'] },
+          { lines: ['KID: YOU FOUND THE BOMBS IN THE WOODS? THAT WAS MY CHEST. DON\'T TELL MY MOM.'] },
         ],
       },
     },
@@ -490,7 +476,7 @@ export const OVERWORLD: MapDef = {
               'GHOST: THE KING IS ONLY THE FIRST THING THROUGH IT.',
             ],
           },
-          { when: { flag: 'item:prism' }, lines: ['GHOST: DAYLIGHT AGAIN. TERRIBLE FOR THE COMPLEXION. NICE THOUGH.'] },
+          { when: { flag: 'item:prism' }, lines: ['GHOST: IT WENT DOWN, AND IT CAME UP AGAIN. MOST OF US HERE ONLY MANAGED THE FIRST HALF.'] },
           { lines: ['GHOST: THE JELLIES SPARK WHEN STRUCK. ASK ME HOW I KNOW.'] },
         ],
       },
@@ -502,7 +488,7 @@ export const OVERWORLD: MapDef = {
         lines: ['HOLLOW GRAVES.   ↑ THE NEON SHRINE   ← NIGHT MARKET', 'PLEASE DO NOT WAKE THE NEIGHBOURS.'],
         alt: {
           when: { view: 'iso' },
-          lines: ['SUNDIAL SHRINE. BUILT TO KEEP THE DUSK MOVING.', 'BEFORE THE STATIC KING CLAIMED THE ROOF.'],
+          lines: ['SUNDIAL SHRINE. BUILT TO KEEP THE DUSK MOVING.', 'OPEN EVERY DAY. CLOSED FOR ABOUT A MINUTE AT SUNSET.'],
         },
       },
     },
@@ -520,7 +506,7 @@ export const OVERWORLD: MapDef = {
         lines: ['MIRROR LAKE. THE SUN STILL SHINES IN IT.'],
         alt: {
           when: { view: 'iso' },
-          lines: ['MIRROR LAKE - 1986. TWO SUNS: ONE IN THE SKY, ONE ON THE WATER.', 'BACK WHEN THE SKY STILL REMEMBERED HOW TO GO DARK.'],
+          lines: ['MIRROR LAKE - 1986. TWO SUNSETS EVERY EVENING, ONE OF THEM UPSIDE DOWN.'],
         },
       },
     },

@@ -11,7 +11,7 @@ Every outdoor map has a place on one grid of tiles (`themes/zelda/world/atlas.ts
 the overworld's top-left at (0, 0).
 
 - **Gates.** The two ways into the Paperwood are warps (`world/gates.ts`): each is a short road between two lamp posts
-  with a warden who stands aside only for the blade, and its two ends lie in one line on the grid. Both ends name the
+  with a warden who stands aside only for THE B-SIDE, and its two ends lie in one line on the grid. Both ends name the
   entry `gate-<id>`; ids never change, since saves continue there.
 - **Seams.** Walking off an edge where the ground is open carries the hero into the map that holds the next tile of the
   grid, at the same place along the edge (`edgeOut` in `engine/game.ts`, `atlasAt`). No two maps of today meet in one;

@@ -10,20 +10,23 @@ import type { GameState, Inventory, SaveData } from './types'
  * The quest as twelve milestones, in the order the hints suggest. The Shrine
  * road is open from the start (2026-10-01), so the Static King (steps 7–10)
  * and the Gate in the Deep Lab (2–6) can be done in either order.
+ *
+ * A hint is what people say, as `woodHint`'s are: who wants what, and which place it is said of. Never which way or which
+ * door (the chart knows), never how. Each leaves room for `LANDS_HINT` after it in the box.
  */
 const STEPS: Array<{ short: string; hint: string }> = [
-  { short: 'THE BLADE', hint: "OPEN THE CHEST BY THE KEEPER'S HUT." },
-  { short: 'THE BOMB BAG', hint: 'SEARCH WHISPER WOODS, NORTH OF HOME, FOR SOMETHING THAT GOES BOOM.' },
-  { short: 'THE WILDWOOD', hint: 'CUT WEST INTO THE WILDWOOD. SOMEONE HIDES IN THE BRAMBLES. MOSSA KNOWS WHAT SHE LIKES.' },
-  { short: 'THE HOOK', hint: 'THE LAB IS NORTH OF THE CAMP. THE DOOR IS BLOCKED AND THE POWER IS OUT.' },
-  { short: 'MISTRAL', hint: "THE BIG KEY IS IN THE LAB'S COOLANT VAULT. MISTRAL WAITS NORTH OF THE HUB." },
-  { short: 'THE ARC BLADE', hint: 'CROSS THE RAVINE TO THE DEEP LAB. THE VAULT LISTENS FOR A WORD.' },
-  { short: 'GEMINI', hint: 'FIND THE STAIRS UNDER THE VINES. GEMINI GUARDS THE GATE. SHUT IT.' },
-  { short: 'THE RUBBLE', hint: 'BLAST THE RUBBLE AT THE NORTH END OF THE HOLLOW GRAVES. THE SHRINE IS BEHIND IT.' },
-  { short: 'THE DISC', hint: "FIND THE SHRINE'S TREASURE. KEYS OPEN THE WAY WEST OF THE GREAT HALL." },
-  { short: 'THE BIG KEY', hint: 'A KNIGHT GUARDS THE BIG KEY, NORTH OF THE CRYSTAL ROOM.' },
-  { short: 'THE STATIC KING', hint: 'OPEN THE GREAT DOOR AND FACE THE STATIC KING.' },
-  { short: 'THE SUN PRISM', hint: 'CLAIM THE SUN PRISM.' },
+  { short: 'THE BLADE', hint: 'THE KEEPER, EAST ALONG THE COAST, NEEDS A PAIR OF HANDS. HE HAS A BLADE IN A CHEST.' },
+  { short: 'THE BOMB BAG', hint: 'SOMETHING IN WHISPER WOODS GOES BOOM. THE KEEPER WANTS IT TO GO BOOM SOMEWHERE ELSE.' },
+  { short: 'THE WILDWOOD', hint: 'THE DOOR THE STATIC CAME THROUGH IS STILL OPEN. A WAFFLE THIEF IN THE WILDWOOD KNOWS WHERE.' },
+  { short: 'THE HOOK', hint: 'HORIZON LAB HAS BEEN DARK SINCE TUESDAY. LUNA SAYS THERE IS A LLAMA IN IT, WITH A HOOK.' },
+  { short: 'MISTRAL', hint: "A WIND LIVES IN HORIZON LAB. IT TOOK A TROLL'S HAT OVER THE RAVINE. HE WOULD LIKE A WORD." },
+  { short: 'THE ARC BLADE', hint: "LUNA'S OLD ROOM IS IN THE DEEP LAB, PAST THE RAVINE. SHE DOES NOT WANT TO GO IN ALONE." },
+  { short: 'GEMINI', hint: 'LUNA WANTS THE GATE UNDER THE DEEP LAB SHUT. GEMINI DOES NOT. NEITHER DOES GEMINI.' },
+  { short: 'THE RUBBLE', hint: 'THE KING TOOK THE SUN INTO THE SHRINE. THE HOLLOW GRAVES HAVE NOT SLEPT SINCE.' },
+  { short: 'THE DISC', hint: 'THEY SAY THE SHRINE HAS A TREASURE YOU CAN THROW AWAY, AND IT COMES BACK.' },
+  { short: 'THE BIG KEY', hint: 'A KNIGHT IN THE SHRINE WAS TOLD TO MIND THE BIG KEY. NOBODY SAID FOR HOW LONG.' },
+  { short: 'THE STATIC KING', hint: 'SOMEBODY IN THE SHRINE IS SITTING ON THE SUN. THE WHOLE COAST WOULD LIKE HIM TO GET UP.' },
+  { short: 'THE SUN PRISM', hint: 'THE SUN PRISM STANDS IN THE SHRINE, AND NOBODY IS SITTING ON IT. THE KEEPER IS WAITING UP.' },
 ]
 
 export const QUEST_STEPS = STEPS.length

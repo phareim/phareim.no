@@ -17,7 +17,7 @@
  * are listed in `marks`. Row 0 is the north edge; the sea is the south.
  */
 import type { MapDef, Mark, TalkBranch } from '../types'
-import { gateWarp } from './gates'
+import { gateWarp, LEFT_BEHIND } from './gates'
 import { LUNA_ONCE } from './luna'
 
 const npc = (id: string, look: import('../types').NpcLook, talk: TalkBranch[], extra: Partial<{ wander: boolean; dir: import('../types').Dir; hide: import('../types').Cond }> = {}): Mark =>
@@ -27,6 +27,22 @@ const sign = (lines: string[], b?: string[]): Mark => ({
   ent: { t: 'sign', lines, ...(b ? { alt: { when: { view: 'iso' }, lines: b } } : {}) },
 })
 const glyph = (ch: string): Mark => ({ ent: { t: 'glyph', ch } })
+
+/** What Toby has to say to anyone who has not found Luna yet. */
+const TOBYS_MISSION = [
+  'TOBY: SHH. WE\'RE ON A MISSION. A GIRL FROM THE LAB IS HIDING IN THE BRAMBLES, WEST OF CAMP.',
+  'TOBY: SHE WON\'T TALK TO US. MOSSA SAYS SHE STEALS WAFFLES.',
+  'TOBY: ALSO, I DROPPED MY WALKIE IN THE LAB WHEN THE DRONES CAME. NOT THAT I WAS SCARED.',
+]
+/** Luna over her waffle; what she has to say of the king in the middle of it. */
+const lunaFed = (...king: string[]) => [
+  '... WAFFLE?',
+  '(SHE EATS IT IN FOUR BITES.)',
+  'LUNA: I AM LUNA. I RAN. THEY OPENED A DOOR IN THE LAB, AND SOMETHING CAME THROUGH.',
+  ...king,
+  'LUNA: I CAN MOVE THINGS. (A PEBBLE SLIDES AWAY FROM HER.) I WILL HELP. WE CLOSE THE DOOR.',
+  'LUNA: IF YOU WANT TO GO ALONE FOR A BIT, WALK ME BACK TO MY FORT. I WILL WAIT THERE.',
+]
 
 export const WILDWOOD: MapDef = {
   id: 'wildwood',
@@ -67,7 +83,7 @@ export const WILDWOOD: MapDef = {
     'T....T..TT..TT,T.....T..TT.OOOOO.*..ZZ...*,,.......,,......TTTT.....;.HHHHH:.;.....T',
     'T;..T.T.aT..T.,;..z........OOOOO.*.......*.....;;..,,...;..TTTT..FFFF.HHHHH.;......T',
     'T...;.T.......,T...........OOOOO.*...j...*..................TTT..F:::.HHHHH:....T..T',
-    'T.T...........,.........TT.OOOOO.*.ļ.....*..................TTT..F:::.HHmHH........T',
+    'T.T...........,.........TT.OOOOO.*.......*..................TTT..F:::.HHmHH........T',
     'TT....T..z....,.........T..OOOOO.*......J*....ZZ.....ZZ.....TTT.TF:::...,......:...T',
     'T;..;........T,..T..;T...;.OOOOO.*.......*..................TTT..FFFF.;.,;..Å.ǿ....T',
     'T....;.......T,............OOOOO.*********........Z.........TTT.....:...,:.......T.T',
@@ -153,23 +169,10 @@ export const WILDWOOD: MapDef = {
       ent: {
         t: 'npc', id: 'warden.grove', look: 'guard', hide: { flag: 'item:cassette' },
         talk: [
-          {
-            when: { flags: ['boss'], not: ['item:cassette', 'gateShut'] },
-            lines: [
-              'WARDEN: THE KING FELL, YET STATIC STILL HOLDS THIS GATE SHUT.',
-              'WARDEN: SOMETHING DROPPED FROM HIS CROWN IN THE NEON SHRINE. GO BACK FOR IT.',
-            ],
-          },
-          {
-            when: { flags: ['gateShut'], not: ['item:cassette'] },
-            lines: [
-              'WARDEN: THE GATE BELOW IS SHUT, YET STATIC STILL HOLDS THE WOODS.',
-              'WARDEN: SOMETHING CAME LOOSE BY THE SEALED GATE UNDER THE DEEP LAB. GO BACK FOR IT.',
-            ],
-          },
+          ...LEFT_BEHIND,
           { lines: [
-            'WARDEN: THE PAPERWOOD. SOMEBODY FOLDED IT. NOW STATIC HOLDS THE EDGES SHUT.',
-            'WARDEN: DEEP UNDER THE LAB, OR EAST IN THE SHRINE, SOMETHING STILL PINS THE TAPE.',
+            'WARDEN: THE PAPERWOOD. SOMEBODY FOLDED IT, AND THE STATIC IS HOLDING THE EDGES.',
+            'WARDEN: I PUSHED THE GATE. IT PUSHED BACK. TRY AGAIN WHEN THE STATIC HAS LOST A FIGHT.',
           ] },
         ],
       },
@@ -189,7 +192,7 @@ export const WILDWOOD: MapDef = {
     ']': sign(['HORIZON DEEP SITE. ELEVATOR TO THE DEEP LAB.', 'THE GRILLE OPENS WHEN THE WIND IN THE UPPER LAB IS STILLED.']),
     V: sign(
       ['TROLL BRIDGE. (THE BRIDGE IS GONE. THE TROLL IS NOT.)'],
-      ['TROLL BRIDGE - 1986. TOLL: ONE COIN, OR COME ALONG.', 'THE OLD PIER STILL HOLDS SOUTH OF THE SIGN.'],
+      ['TROLL BRIDGE - 1986. TOLL: ONE COIN.', '(IN CHALK, STILL WET: CLOSED TONIGHT. THE BRIDGE IS COMING TOO.)'],
     ),
     // ---- Things to find ----
     '0': { ent: { t: 'chest', id: 'ww.grove', item: 'bits20' } },
@@ -197,7 +200,6 @@ export const WILDWOOD: MapDef = {
     N: { ent: { t: 'chest', id: 'ww.nook', item: 'bits50' } },
     'ß': { ent: { t: 'chest', id: 'ww.bridge.sideb', item: 'heartPiece', appear: { view: 'iso' } } },
     'ğ': { ent: { t: 'npc', id: 'then.ww.troll', look: 'troll', dir: 'left', ghost: true, talk: [] } },
-    'ļ': { ent: { t: 'npc', id: 'then.ww.luna', look: 'luna', dir: 'right', ghost: true, talk: [] } },
     A: { ent: { t: 'chest', id: 'ww.riddle1', item: 'heartPiece', appear: { flag: 'riddle1' } } },
     U: { ent: { t: 'chest', id: 'ww.riddle2', item: 'heartPiece', appear: { flag: 'riddle2' } } },
     '1': { ent: { t: 'item', id: 'ww.shroom1', item: 'shroom' } },
@@ -287,14 +289,9 @@ export const WILDWOOD: MapDef = {
         lines: ['TOBY: MY WALKIE! YOU WENT INTO THE LAB FOR IT? YOU\'RE INSANE. IN A GOOD WAY.', 'TOBY: HERE, OUR WHOLE ALLOWANCE. DON\'T TELL MAX.'],
         give: 'bits50',
       },
-      {
-        when: { notFlag: 'luna' },
-        lines: [
-          'TOBY: SHH. WE\'RE ON A MISSION. THERE\'S A GIRL IN THE BRAMBLES, WEST OF CAMP. SHE RAN AWAY FROM THE LAB.',
-          'TOBY: SHE WON\'T TALK TO US. MOSSA SAYS SHE STEALS WAFFLES.',
-          'TOBY: ALSO I LOST MY WALKIE-TALKIE IN THE LAB WHEN THE DRONES CHASED US. NOT THAT I WAS SCARED.',
-        ],
-      },
+      // (The road from the coast mostly leads here past the king: the camp has heard.)
+      { when: { flags: ['boss'], not: ['luna'] }, lines: ['TOBY: WAIT, YOU GOT THE STATIC KING? YOU? MAX SAID YOU WOULD BE TALLER.', ...TOBYS_MISSION] },
+      { when: { notFlag: 'luna' }, lines: TOBYS_MISSION },
       { lines: ['TOBY: YOU FOUND LUNA! COOL. COOL COOL COOL.', 'TOBY: MY WALKIE\'S STILL IN THE LAB SOMEWHERE. THE DORMS, I THINK. BEHIND SOME GLOWY BLOCKS.'] },
     ]),
     p: npc('max', 'max', [
@@ -302,6 +299,10 @@ export const WILDWOOD: MapDef = {
         when: { notFlag: 'got:max:bombs5' },
         lines: ['MAX: YOU\'VE GOT BOMBS? SAME. FOUND A CRATE OF THEM IN THE LAB VAN. HAVE A FEW.'],
         give: 'bombs5',
+      },
+      {
+        when: { flags: ['boss'], not: ['luna'] },
+        lines: ['MAX: IF THE KING\'S GONE, WHY IS IT STILL CRACKLING OUT HERE? SOMEBODY LEFT A DOOR OPEN.', 'MAX: THE GIRL IN THE BRAMBLES KNOWS. CUT THROUGH THE BUSHES, THEN BE NICE. AND BRING FOOD.'],
       },
       { when: { notFlag: 'luna' }, lines: ['MAX: THE GIRL IN THE BRAMBLES? SHE MOVED A ROCK BY LOOKING AT IT. I SAW IT.', 'MAX: CUT THROUGH THE BUSHES, THEN BE NICE. AND BRING FOOD.'] },
       { when: { notFlag: 'item:hook' }, lines: ['MAX: HI, LUNA.', '(LUNA DOES NOT SAY HI BACK. MAX LOOKS DELIGHTED ANYWAY.)'] },
@@ -344,7 +345,7 @@ export const WILDWOOD: MapDef = {
           'TROLL: I HAD A BRIDGE ONCE. NOBODY PAID THE TOLL, SO IT LEFT.',
         ],
       },
-      { lines: ['TROLL: HAT ON, TROLL HAPPY. MIND THE RAVINE, LITTLE ONE.'] },
+      { lines: ['TROLL: GOOD HAT. IT HAS BEEN THROUGH A LOT. MIND THE RAVINE, LITTLE ONE.', '(THE HAT SMELLS FAINTLY OF FIREWORKS.)'] },
     ]),
     j: {
       ent: {
@@ -355,17 +356,12 @@ export const WILDWOOD: MapDef = {
           // Left at her fort (walk her back to it): talk to her and she comes along again.
           { when: { flag: 'luna.home' }, lines: ['LUNA: OUT AGAIN? OK. I AM COMING.'], clear: 'luna.home' },
           { when: { notFlag: 'item:waffle' }, lines: ['...', '(THE GIRL HUGS HER KNEES AND WATCHES YOU. HER STOMACH GROWLS.)'] },
+          // To one who has met the king already she does not have to say who he is.
           {
-            lines: [
-              '... WAFFLE?',
-              '(SHE EATS IT IN FOUR BITES.)',
-              'LUNA: I AM LUNA. I RAN FROM THE LAB. THEY OPENED A DOOR TO THE OTHER SIDE. SOMETHING CAME THROUGH.',
-              'LUNA: THE STATIC KING. HE TOOK YOUR SUN. THE DOOR IS STILL OPEN, DEEP UNDER THE LAB.',
-              'LUNA: I CAN MOVE THINGS. (SHE STARES AT A PEBBLE. IT SLIDES AWAY.) I WILL HELP. WE CLOSE THE DOOR.',
-              'LUNA: IF YOU WANT TO GO ALONE FOR A BIT, WALK ME BACK TO MY FORT. I WILL WAIT THERE.',
-            ],
-            set: 'luna.fed',
+            when: { flag: 'boss' }, set: 'luna.fed',
+            lines: lunaFed('LUNA: THE STATIC KING. ...YOU MET HIM. YOU STILL SMELL OF IT.', 'LUNA: YOU STOPPED THE KING. YOU DID NOT STOP THE DOOR. IT IS STILL OPEN, DEEP UNDER THE LAB.'),
           },
+          { set: 'luna.fed', lines: lunaFed('LUNA: THE STATIC KING. HE TOOK YOUR SUN. THE DOOR IS STILL OPEN, DEEP UNDER THE LAB.') },
         ],
       },
     },

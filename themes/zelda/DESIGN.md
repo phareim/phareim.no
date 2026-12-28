@@ -11,8 +11,8 @@ quest starts down the coast road from it. Status and checks:
 
 ## Story
 
-The sun has hung on the horizon for three nights. The Static King crawled
-out of the old Neon Shrine and took the Sun Prism. The Keeper hands you a
+The sun has hung on the horizon for three nights. The Static King took the
+Sun Prism into the old Neon Shrine. The Keeper hands you a
 blade; you bring the prism back and the sun can finally set.
 
 The King came from somewhere: Project Horizon, a lab in the Wildwood west of
@@ -22,7 +22,7 @@ Shrine road is open from the start (2026-10-01): king first or Gate first,
 and the Sun Prism appears once both are done. The Wildwood part:
 `docs/games/wildwood.md`.
 
-Quest (`progress.ts`, twelve milestones, either road first; the hint follows the road the player has started): blade · bomb bag · Luna · hook ·
+Quest (`progress.ts`, twelve milestones, either road first; the hint follows the road the player has started, and is a rumour: who wants what, never which way or which door): blade · bomb bag · Luna · hook ·
 Mistral · Arc Blade · Gemini (the Gate shut) · rubble · disc · big key ·
 Static King · Sun Prism.
 

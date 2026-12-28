@@ -27,6 +27,9 @@ Three things carry it, and every object, line and rule should be made of at leas
 
 **The rule of sides**, everywhere in the game from now on: Side A is now, Side B is then. Nothing on Side B can be
 spoken *to*; it can only be heard. The rule is broken once, in the last room, when Alma looks at you.
+Then is not one evening everywhere: on the coast, in the old woods and here it is 1986, the dusk the five drove north. In the labs it
+is the night the sun stuck, a Tuesday (they are a new recording, and Luna is a child), so nothing in there carries a year. What is
+written on Side B was written *then*: it does not know what came after, and it never says how a thing is done.
 
 ## The story: DO NOT ERASE
 
@@ -82,8 +85,8 @@ twenty-four. *You got old.* *You got late.*
 
 ### How it meets the rest of the game
 
-- It can be done before or after the King, the Gate and the Prism, and it is not one of the twelve milestones. It is who was
-  behind them. The ghost in the Hollow Graves has always said it: the King is only the first thing through.
+- It opens once the King or the Gate has given up THE B-SIDE; the other of the two, and the Prism, can come before it or after. It is not
+  one of the twelve milestones. It is who was behind them. The ghost in the Hollow Graves has always said it: the King is only the first thing through.
 - PROJECT HORIZON had a sponsor nobody ever met. He came by radio. They built the door for him.
 - With the Prism not yet home, Alma's last word is that the King still has the sun, and that one is the hero's.
 - **After**: Alma lives at the cottage. Every dusk, two swords ring there for eleven seconds, and stop. (Practice.)
@@ -97,8 +100,8 @@ twenty-four. *You got old.* *You got late.*
 
 The two gates that led north keep their places, lamps, wardens and ids (`gate-fell` in Whisper Woods behind its
 boulder, `gate-quarry` in the Riddle Grove) and now both lead into the Paperwood, so the two old woods and the new one
-make a ring: town → Whisper Woods → the Paperwood → the Riddle Grove → the Wildwood → town. Blade and bombs are what
-it takes. The other four ways out are healed over with the ground that was there before them.
+make a ring: town → Whisper Woods → the Paperwood → the Riddle Grove → the Wildwood → town. THE B-SIDE is what it
+takes (the wardens stand aside for it), and a bomb for the boulder. The other four ways out are healed over with the ground that was there before them.
 
 ## THE PAPERWOOD (`paperwood`), 96×60
 

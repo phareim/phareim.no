@@ -6,15 +6,21 @@
 import type { ExitDef, MapDef } from '../types'
 
 /**
- * The arcade's HIGH SCORES sign. This is the offline text; in the browser
- * `hiscore.ts` rewrites the array in place with a real top three from one
- * Hall of Fame game, picked at random on each visit.
+ * The arcade's HIGH SCORES sign, while the king's three scores stand on it and
+ * once he is down. In the browser `hiscore.ts` puts a real top three in front of
+ * both, from one Hall of Fame game picked at random on each visit. The king's
+ * pages stay after it: the ROBOT and the board of 1986 answer them.
  */
-export const HIGH_SCORE_SIGN: string[] = [
-  'HIGH SCORES',
-  '1. KNG  999999   2. KNG  999998   3. KNG  999997',
-  'SOMEONE SHOULD DO SOMETHING ABOUT THAT KING.',
-]
+export const HIGH_SCORE_SIGN: { standing: string[]; struck: string[] } = {
+  standing: [
+    'HIGH SCORES · EVERY CABINET\n1. KNG 999999\n2. KNG 999998\n3. KNG 999997',
+    'SOMEONE SHOULD DO SOMETHING ABOUT THAT KING.',
+  ],
+  struck: [
+    'HIGH SCORES · EVERY CABINET\n1. ---\n2. ---\n3. ---',
+    '(KNG IS SCRATCHED OUT, THREE TIMES. WHOEVER DID IT PRESSED HARD.)',
+  ],
+}
 
 /**
  * The arcade hall, 17×11, so the whole hall fits one desktop screen (≈18×11
@@ -79,15 +85,11 @@ export const ARCADE: MapDef = {
       tile: 'S',
       ent: {
         t: 'sign',
-        lines: HIGH_SCORE_SIGN,
-        alt: {
-          when: { view: 'iso' },
-          lines: [
-            'HIGH SCORES - 1986',
-            '1. ALM  482000   2. MOS  410500   3. BO   198400',
-            'BEFORE THE STATIC KING SAT ON THE BOARD.',
-          ],
-        },
+        lines: HIGH_SCORE_SIGN.standing,
+        alt: [
+          { when: { view: 'iso' }, lines: ['HIGH SCORES - 1986\n1. ALM 482000\n2. MOS 410500\n3. BO 198400'] },
+          { when: { flag: 'boss' }, lines: HIGH_SCORE_SIGN.struck },
+        ],
       },
     },
     '1': cabinet('anotherworld', 'ANOTHER SHORE', [
@@ -220,6 +222,13 @@ export const ARCADE: MapDef = {
             lines: [
               'VENDOR: WELL, WELL! THE HERO WHO BROUGHT THE SUN BACK! STILL NO PLASTIC KEYCHAINS, THOUGH.',
               'VENDOR: YOUR REAL PRIZE IS THE ARCADE LEGEND CROWN ON THAT BOARD, OR NEW FLAIR IN THE HANGAR.',
+            ],
+          },
+          {
+            when: { flag: 'boss' },
+            lines: [
+              'VENDOR: THE KING IS OFF THE BOARD! HE HAD THE TOP THREE AND NEVER ONCE PUT IN A COIN.',
+              'VENDOR: THAT LEAVES ROOM AT THE TOP. SCORES ON FOUR CABINETS UNLOCK A SHIP IN THE HANGAR, TOO.',
             ],
           },
           {
@@ -438,7 +447,7 @@ export const HOME: MapDef = {
         lines: ['A FRAMED PRINT: THE NEON COAST AT NIGHT, THE SUN STUCK ON THE HORIZON.'],
         alt: {
           when: { view: 'iso' },
-          lines: ['A FRAMED PRINT: THE NEON COAST IN 1986.', 'THE SUN IS STILL MOVING HERE.'],
+          lines: ['A FRAMED PRINT: THE NEON COAST, THE SUN ON ITS WAY DOWN.', '(THE PAINT IS NOT QUITE DRY.)'],
         },
       },
     },
@@ -540,7 +549,7 @@ export const LIBRARY: MapDef = {
           when: { view: 'iso' },
           lines: [
             'THE PHAREIM LIBRARY. QUIET VOICES, CURIOUS MINDS.',
-            'A FAINT PENCIL MARGIN NOTE: CHECK THE WOODS NORTH OF TOWN.',
+            '(A LOAN CARD. MOSSA, AGE 19: LOCKS, AND HOW THEY THINK. DUE BACK ON THURSDAY.)',
           ],
         },
       },

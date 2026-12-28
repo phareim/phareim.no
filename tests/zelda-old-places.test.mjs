@@ -32,13 +32,15 @@ const PEOPLE = {
     due: [[['item:tube'], 'got:dusty:heartPiece']],
   },
   'keeper': {
-    happen: [['item:cassette'], ['item:sword'], ['deck.leader'], ['pw.done'], ['item:prism'], ['luna'], ['boss']],
+    happen: [['item:cassette'], ['item:sword'], ['deck.leader'], ['pw.done'], ['item:prism'], ['luna'], ['item:bombBag'], ['boss'], ['gateShut']],
     due: [[['item:sword'], 'got:keeper:artHop']],
   },
   'luna': {
-    happen: [['item:cassette'], ['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home']],
+    happen: [['item:cassette'], ['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home'], ['boss']],
     due: [[['item:waffle'], 'luna.fed']],
   },
+  'toby': { happen: [['item:walkie'], ['luna'], ['boss'], ['item:prism']], due: [[['item:walkie'], 'got:toby:bits50']] },
+  'max': { happen: [['luna'], ['boss'], ['item:hook'], ['gateShut']], due: [[[], 'got:max:bombs5']] },
   'owl': { happen: [['deck.grove'], ['pw.done']], due: [] },
   'ghost': { happen: [['item:cassette'], ['item:sword', 'item:bombBag'], ['pw.done'], ['luna']], due: [] },
   'q.act.busker': { happen: [['deck.whisper'], ['deck.leader'], ['deck.label'], ['deck.window'], ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], ['item:trackEngine'], ['pw.done']], due: [] },
@@ -118,10 +120,10 @@ describe('the promise', () => {
         }
       }
       states += seen.size
-      // And nobody has a line of the wood that no order brings out.
+      // And nobody has a line of the wood, or of the king's fall, that no order brings out.
       for (const b of entOf(id).talk) {
         const w = b.when ? JSON.stringify(b.when) : ''
-        if (/pw\.|deck\.|said\.|track|bridge|under\./.test(w)) assert.ok(heard.has(b.lines.join('|')), `${id} is never heard to say: ${b.lines[0]}`)
+        if (/pw\.|deck\.|said\.|track|bridge|under\.|"flags?":\[?"boss"/.test(w)) assert.ok(heard.has(b.lines.join('|')), `${id} is never heard to say: ${b.lines[0]}`)
       }
     }
     assert.ok(states > 500, `${states} states`)

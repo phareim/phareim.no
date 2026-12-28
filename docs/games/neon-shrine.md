@@ -19,8 +19,8 @@ North of the coast and the Wildwood lies THE PAPERWOOD, on one grid with both
 the wood is: `docs/worlds/paperwood.md`). Two gates lead into it, north out of
 Whisper Woods past a boulder and north out of the Wildwood's Riddle Grove, so
 the woods make a ring. Each gate is a short road between two lamp posts with a
-sign, and a warden who stands aside only for the blade: the bomb bag can be
-found first, and a bomb also cuts the town's thicket. Seven more lands, the
+sign, and a warden who stands aside only for THE B-SIDE, which the Static King
+drops, or the Gate under the Deep Lab: the wood is crossed by turning the tape. Seven more lands, the
 Underglow, the dungeons past the coast, the seven Weights and a second ending
 under the Shrine were here until 2026-12-22 and are parked on a branch, with
 their docs (`docs/worlds/parked.md`).
@@ -155,7 +155,8 @@ deck, audio, saves, pause menu, exits, navigation lock; `aPad.ts` the A pad's pi
 `profileSync.ts` — the profile pull.
 `progress.ts` — quest steps and the save merge. `hiscore.ts` — a real top
 three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
-`/api/leaderboard` without a player id; offline it keeps the KNG joke).
+`/api/leaderboard` without a player id; the KNG scores stand on the page after
+it until the king is down, and are scratched out then).
 
 **Combat art, hero moves, wild monsters & Monster Book** (2026-12-09).
 - *Hero poses & combat patterns*: The sword sweep quantises to sixteen angles (`render/bladeAngles.ts`), with 7 extra hero poses across all 48 shapes (`idle_blink`, `idle_look`, `idle_ready`, `push_1`, `hop`, `dive`, `atk_up`; expressive idle breathing, low-HP sweat). Six expanded combat patterns live in `engine/hero.ts`, `engine/moves.ts`, `engine/echo.ts`, and `engine/side.ts`: **Heavy Cleave** (delayed 3rd hit with `CLEAVE_RING` shockwave), **Parry Riposte** (a counter-cut during `SLIP`'s edge), **Lance Thrust** (Roll from full sword charge), **Super Whirl** (hold A `>= 1.15s` for a 2-turn double spin), **Echo Resonance** (bonus damage + burst when Hero and Echo strike the same foe in one lap), and **Side-View Rising Uppercut** (midair `Up + A` once-per-jump lift).

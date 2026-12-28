@@ -58,7 +58,7 @@ describe('Phase 2 core gameplay fixes', () => {
     assert.equal(s2.inv.bombs, 19, 'bombs5 refilled above 12 when holding bigBag')
   })
 
-  it('S5: bombing non-Shrine overworld rocks does not skip THE RUBBLE, and progress hint has no spoiler', () => {
+  it('S5: bombing non-Shrine overworld rocks does not skip THE RUBBLE', () => {
     const s = Z.createGame(Z.WORLD, { seed: 1, at: { map: 'overworld', entry: 'start' } })
     Object.assign(s.inv, { sword: true, bombBag: true, hook: true, arc: true })
     const baseFlags = ['luna', 'mistral', 'gateShut']
@@ -69,7 +69,6 @@ describe('Phase 2 core gameplay fixes', () => {
     // Shrine rubble (513 or 514) DOES advance past step 7.
     assert.equal(Z.questNext(s.inv, [...baseFlags, 'bomb:overworld:513'], 'overworld'), 8)
     assert.equal(Z.questNext(s.inv, [...baseFlags, 'bomb:overworld:514'], 'overworld'), 8)
-    assert.equal(Z.questHint(3), 'THE LAB IS NORTH OF THE CAMP. THE DOOR IS BLOCKED AND THE POWER IS OUT.')
   })
 
   it('S9: spawnDrop never evicts permanent small key drops', () => {

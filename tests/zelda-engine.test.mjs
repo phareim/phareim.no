@@ -452,9 +452,9 @@ describe('calm sentries (the grazer pen)', () => {
 })
 
 describe('progression, gates and Echo floor safety', () => {
-  it('keeps every QUEST step within QUEST_ROOM, appends LANDS_HINT in both orders, and catches a missed B-Side', () => {
-    for (let i = 0; i <= Z.QUEST_STEPS; i++) {
-      assert.ok(Z.questHint(i).length <= Z.QUEST_ROOM, `step ${i} hint too long: ${Z.questHint(i)}`)
+  it('keeps room for LANDS_HINT after every QUEST step, appends it in both orders, and catches a missed B-Side', () => {
+    for (let i = 0; i < Z.QUEST_STEPS; i++) {
+      assert.ok(`${Z.questHint(i)} ${Z.LANDS_HINT}`.length <= Z.QUEST_ROOM, `step ${i} hint too long: ${Z.questHint(i)}`)
     }
     // Shrine-first: after Static King falls + B-Side taken, QUEST moves to Wildwood with LANDS_HINT and no dead-King line.
     const shrineFirst = newGame()

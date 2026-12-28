@@ -252,7 +252,7 @@ export const RADIO: MapDef = {
       tile: 'S',
       ent: {
         t: 'sign',
-        lines: ['CEREBRO LOG: 88.4 FM - STATIC ONLY.', '101.2 FM - ELEVEN SECONDS OF SWORDS, REPEATING.'],
+        lines: ['CEREBRO LOG: 88.4 FM - STATIC ONLY.', '101.2 FM - PRIVATE. (UNDERLINED TWICE. BELOW IT, EVERY NIGHT FOR YEARS: GOODNIGHT.)'],
         alt: {
           when: { view: 'iso' },
           lines: ['FORESTRY RELAY LOG - 1986: 101.2 FM CLEAR ALL EVENING.', '21:14 - CARRIER WAVE FROM NORTH OF THE GROVE. ELEVEN SECONDS, THEN DEAD AIR.'],
@@ -265,7 +265,7 @@ export const RADIO: MapDef = {
         talk: [
           {
             when: { flags: ['item:tube'], not: ['got:dusty:heartPiece'] },
-            lines: ['DUSTY: IS THAT A 6L6 TUBE? FROM THE LAB? YOU ABSOLUTE LEGEND.', '(HE SLOTS IT IN. THE WHOLE TOWER HUMS.)', 'DUSTY: TAKE THIS. I WAS SAVING IT FOR A GIRLFRIEND IN CANADA. SHE\'S... REAL. PROBABLY.'],
+            lines: ['DUSTY: IS THAT A 6L6 TUBE? FROM THE LAB? YOU ABSOLUTE LEGEND.', '(HE SLOTS IT IN. THE WHOLE TOWER HUMS.)', 'DUSTY: TAKE THIS. I WAS SAVING IT FOR MY FIRST LISTENER. SO THAT\'S YOU. HI. THIS IS DUSTY.'],
             give: 'heartPiece',
           },
           {

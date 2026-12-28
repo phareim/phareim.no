@@ -9,6 +9,9 @@
  * cyan blocks, and the coolant vault is crossed hook by hook to the big key.
  * MISTRAL waits north of the hub.
  *
+ * Side B of both labs is not forty years ago but the night the sun stuck, a Tuesday: the door was opened, SUBJECT L left,
+ * and somebody pulled the breaker. What is written there was written that night, and nothing in here carries a year.
+ *
  *   floor 1 (lab1)                      B1 (lab1b)
  *   (0,0) vault   (1,0) MISTRAL (2,0) LLAMA      ·        ·         ·
  *   (0,1) dorms   (1,1) hub     (2,1) psi room   ·     (1,1) shaft     ·
@@ -270,17 +273,16 @@ export const LAB1: MapDef = {
       'PROJECT HORIZON. WE LISTEN TO THE STATIC BETWEEN THE STATIONS. IT IS NOT NOISE. IT IS A PLACE.',
       'POWER: OFFLINE. MAIN BREAKER: SUBLEVEL B1.',
     ], [
-      'PROJECT HORIZON - SPONSOR CHANNEL:',
-      'WE DID NOT FIND THE STATIC. SOMEONE RECORDED IT FROM THE NORTH WOODS.',
-      'KEEP THE BREAKER DOWN UNTIL THE TEST ENDS.',
+      'NIGHT DESK, TUESDAY, 23:10. THE SUN IS STILL IN THE WINDOW.',
+      'I HAVE CALLED THE DEPARTMENT OF SUNSETS. THEY ARE LOOKING AT IT TOO.',
     ]),
     s: NOTE(
       ['LAB NOTE: SUBJECT L MOVED A 40-KILO BLOCK TODAY. THEN ASKED FOR A WAFFLE.'],
-      ['LAB NOTE (UNREDACTED): SUBJECT L HEARS TWO VOICES IN THE STATIC.', 'ONE IS A KING. THE OTHER HAS A TAPE REEL FOR A HEART.'],
+      ['LAB NOTE, TUESDAY: SUBJECT L MOVED A 200-KILO DOOR TONIGHT.', 'SHE DID NOT ASK FOR A WAFFLE. SHE TOOK ALL OF THEM, AND LEFT.'],
     ),
     S: NOTE(
       ['LAB NOTE: THE PINK AND CYAN CRYSTALS ARE WIRED THROUGH THE WHOLE BUILDING.', 'FLIP ONE AND EVERY FLOOR CHANGES.'],
-      ['CRYSTAL RELAY LOG: BUILT FROM GLASS TAKEN OUT OF THE OLD SHRINE.', 'IT STILL REMEMBERS BOTH SIDES OF THE TAPE.'],
+      ['LAB NOTE, TUESDAY: EVERY CRYSTAL IN THE BUILDING CHANGED COLOUR AT ONCE. NOBODY WAS NEAR ONE.', 'WE HAVE AGREED THAT IT WAS THE CLEANER.'],
     ),
   },
 }
@@ -314,7 +316,7 @@ export const LAB1B: MapDef = {
     m: { ent: { t: 'npc', id: 'then.lab1b.tech', look: 'guard', dir: 'up', ghost: true, talk: [] } },
     s: NOTE(
       ['MAIN BREAKER. STUCK SINCE TUESDAY.', '(SOMEONE HAS SCRATCHED UNDER IT: THE OTHER DOOR IS IN THE DEEP LAB, PAST THE RAVINE. DO NOT GO.)'],
-      ['MAIN BREAKER LOG - 1986: ALL THREE PHASES GREEN.', 'NOTE: STRANGE POWER DRAW FROM NORTH OF THE GROVE AT DUSK. IGNORED.'],
+      ['MAIN BREAKER LOG, TUESDAY, 23:52: I AM PULLING IT.', 'IF IT STICKS, IT STICKS.'],
     ),
   },
 }

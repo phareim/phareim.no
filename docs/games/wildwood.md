@@ -24,8 +24,8 @@ warp). A little way in, two cracked boulders on the trail need a bomb
 **Going on.** One gate leads on (`world/gates.ts`, `docs/worlds/atlas.md`),
 at the end of a short road between two lamp posts: north out of the Riddle
 Grove (39,0) into the Paperwood, whose other gate is Whisper Woods', so the
-two forests make a ring. A warden stands in it until the hero has the blade
-(a bomb cuts the town's thicket too, so the woods can be reached without one).
+two forests make a ring. A warden stands in it until the hero has THE B-SIDE
+(the king's, or the one the Gate gives up when it shuts).
 
 ### Maps (`themes/zelda/world/`)
 
@@ -57,7 +57,7 @@ two forests make a ring. A warden stands in it until the hero has the blade
 6. **The Deep Lab** (bunker, gated by `mistral`): **Room Eleven** (Luna's cell; the wall of Christmas
    lights blinks D-U-S-K; key 1) → the hall's letter floor: walk D, U, S, K → the vault: the **Arc Blade**
    → coolant room (hook over, hook down) → **DEEPSEEK** (key 2) → key 1 opens the chute: slide the block
-   east, then north into the hole; it lands on a plate one floor down → crystal relay to cyan → cut the
+   north, east, then north into the hole (the psi room's answer, east first, goes past it); it lands on a plate one floor down → crystal relay to cyan → cut the
    vines over the stairs → deep2: the block has opened the cage round the **big key** (a hero who
    jumps down the chute after the block climbs the cage room's ladder back to the chute) → the static hall's
    pink blocks are down (cyan), key 2, big key → **GEMINI** → heart container, Luna shuts the Gate
