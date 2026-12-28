@@ -134,7 +134,7 @@ function mistral(e: Enemy, k: Kit): Standing[] | null {
     g.restore()
   }))
   k.lights.push({ x: e.x, y: e.y + e.r, r: 1 + left * 0.12, color: '#9ff6ff', a: 0.6 })
-  // And out of its foot the one line of it, to the east and under the wall.
+  // And out from behind its foot the one line of it, to the east and under the wall.
   const wall = (k.s.zone.x + k.s.zone.w - 1 - e.x) * TILE
   const far = wall * over(t, 0.18, 0.42) ** 0.7
   const near = wall * over(t, 0.84, 1.18) ** 1.6
@@ -143,7 +143,7 @@ function mistral(e: Enemy, k: Kit): Standing[] | null {
     const [x0, x1] = [Math.max(near, a * REEL * TILE), Math.min(far, (a + 1) * REEL * TILE)]
     if (x1 - x0 < 6) continue
     const mid = (a + 0.5) * REEL * TILE
-    out.push(at(e, mid, 3, (g, x, feet) => { const l = Math.round(x) - (REEL * TILE) / 2 + Math.round(x0 - a * REEL * TILE); tape(g, l, Math.round(feet) - 7, Math.round(x1 - x0), run - Math.round(x0)) }, true))
+    out.push(at(e, mid, -2, (g, x, feet) => { const l = Math.round(x) - (REEL * TILE) / 2 + Math.round(x0 - a * REEL * TILE); tape(g, l, Math.round(feet) - 4, Math.round(x1 - x0), run - Math.round(x0)) }, true))
   }
   return out
 }

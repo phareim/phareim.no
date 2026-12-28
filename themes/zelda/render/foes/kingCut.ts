@@ -134,33 +134,42 @@ export function cutCrownDown(p: Plate) {
 const LAST = [18.6, 15.6] as const
 const PANE = [17, 14] as const
 
-/** The picture under the static, (x, y) from its middle: a long table in a warm room, laid for two under a lamp, and two chairs drawn out from it. Nobody has sat down. */
+/**
+ * The picture under the static, (x, y) from its middle: a long table under a lamp, a bowl of soup at each end of it with
+ * the steam still going up, bread, a bottle, and two chairs drawn out from it. Nobody has sat down. (What stands on it is
+ * not the same on both sides, or the whole of it is a face; and what the lamp falls on is in inks that shine in the paper
+ * view, `vividNeon` in `paper/standees.ts`: a tube is not lit.)
+ */
 export function supper(x: number, y: number): string {
   const ax = x < 0 ? -x - 1 : x
   const lit = x < 0
   // The lamp: a cord, a shade, the light in it.
-  if (y < -8) return ax < 1 ? '#3a1830' : wall(x, y)
-  if (y < -5 && ax < 2 + (y + 8) * 1.5) return y === -6 ? '#fff6c0' : '#8a3a34'
-  // Two places: a plate, a glass.
-  if (y === 1 && ax > 3 && ax < 7) return '#ffffff'
-  if (y > -2 && y < 2 && ax === 2) return y < 0 ? '#e8fbff' : '#7cd8f0'
-  // The cloth, over the ends of it and down in points.
-  if (y === 2 && ax < 8) return '#fff6e0'
-  if (y > 2 && y < 6 && ax < 8) return y === 5 && (x + 60) % 3 !== 0 ? '#5a2834' : (x + 60) % 3 === 1 ? '#ffd9a0' : '#ffc070'
-  if (y > 5 && y < 11 && (ax === 6 || ax === 5)) return ax === 6 ? '#4a2030' : '#a8583a'
-  // The chairs: a back as high as somebody's shoulders, a seat, two legs.
-  if (ax === 13 && y > -6 && y < 11) return '#3a1428'
-  if (ax === 12 && y > -6 && y < 4) return y === -5 || y === -2 ? '#3a1428' : lit ? '#ffc070' : '#e08a4c'
-  if (y === 4 && ax > 9 && ax < 13) return lit ? '#ffd9a0' : '#ffc070'
-  if (y === 5 && ax > 9 && ax < 13) return '#3a1428'
-  if (ax === 10 && y > 5 && y < 11) return '#3a1428'
-  if (y > 8) return dither(x + 80, y + 80, 0.7 - ax / 22) ? '#8a4a3c' : '#5a2834'
-  return wall(x, y)
+  if (y < -10) return ax < 1 ? '#2a1024' : room(x, y)
+  if (y < -7 && ax < 1 + (y + 11) * 1.5) return lit ? '#ff6a4a' : '#c23c40'
+  if (y === -7 && ax < 5) return '#fff07a'
+  // A bowl before each chair, and what goes up from it.
+  if (y > -2 && y < 1 && ax > 5 - y && ax < 9 - y) return y ? '#78f4ff' : '#3a8ad0'
+  if (y > -7 && y < -2 && ax === 7 + (y & 1)) return '#fff6e0'
+  // The bread, and the bottle.
+  if (y > -2 && y < 1 && x > 0 && x < 5) return y ? '#ffa84a' : '#a84c2c'
+  if (x > -4 && x < -1 && y > -3 && y < 1) return x === -3 ? '#50f0a8' : '#1f6a60'
+  if (x === -3 && y > -5 && y < -2) return '#2f9a80'
+  // The cloth: the top of it, and how far it hangs.
+  if (y === 1 && ax < 11) return '#fff07a'
+  if (y > 1 && y < 5 && ax < 11 && (y < 4 || ax > 7)) return (x + 61) % 5 === 0 ? '#d8803c' : lit ? '#ffd070' : '#ffbc5a'
+  if (y > 3 && y < 10 && (ax === 8 || ax === 7)) return ax === 8 ? '#2a1024' : '#7a3428'
+  // The chairs, seen from the side: a back as high as somebody's shoulders, a seat, two legs.
+  if (y > -7 && y < 4 && (ax === 14 || ax === 13)) return ax === 13 ? '#ffb45a' : '#a84c2c'
+  if (y > 3 && y < 6 && ax > 11 && ax < 15) return y === 4 ? '#ffd070' : '#a84c2c'
+  if (y > 5 && y < 10 && (ax === 11 || ax === 13)) return ax === 11 ? '#ffb45a' : '#c8703a'
+  return room(x, y)
 }
-function wall(x: number, y: number): string {
-  const d = Math.hypot(x + 0.5, (y + 4) * 1.15)
-  if (d < 12.5) return dither(x + 80, y + 80, 3 - d / 3.4) ? '#ffb35c' : '#e8843f'
-  return dither(x + 80, y + 82, 4.8 - d / 3.4) ? '#c4693c' : '#9a4c40'
+/** What the lamp makes of the room: warm round it, and less and less so. */
+function room(x: number, y: number): string {
+  if (y > 9) return dither(x + 80, y + 80, 0.8 - Math.abs(x + 0.5) / 15) ? '#8a4440' : '#4a1c34'
+  const d = Math.hypot(x + 0.5, (y + 6) * 0.9)
+  if (d < 9) return dither(x + 80, y + 80, 1.6 - d / 6) ? '#c8643a' : '#a0483c'
+  return dither(x + 80, y + 80, 1.9 - d / 8.5) ? '#a0483c' : dither(x + 81, y + 80, 1.9 - d / 13) ? '#6a2a3c' : '#4a1c34'
 }
 
 /** The first third of a second: `i` 0 to 3. The static tears along its lines, the eye goes from the outside in, the hands drop. */

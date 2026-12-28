@@ -3,7 +3,8 @@
  * sheet when. His rows (`king_0`, `king_1`) are only his likeness, in the book, on the walls and in a dropout.
  *
  * And how he goes (`FALL`, `../../engine/combat.ts`): as an old set does. The static tears and runs out, there is a
- * picture under it for a little while, it shuts to a line, a dot, and is out. The crown is left.
+ * picture under it for a little while, it shuts to a line, a dot, and is out. The crown hangs where it was until then,
+ * and is what is left.
  */
 import type { Enemy } from '../../types'
 import { wake } from '../../pace'
@@ -29,9 +30,13 @@ const dark = () => cutOf('dark', cutDark)
 /** When the picture is a line, and when there is none. */
 const LINE = 1 + OUT.line
 const GONE = LINE + OUT.dot
-/** When the crown lets go, and how long it is in the air. */
-const LETS = 0.55
-const DROP = 0.3
+/** The crown: knocked up clear of the glass (px) and left hanging over it as long as there is something to see there, and when
+    it lets go; the seconds it falls, hops and rolls. It is down as the dot goes out. */
+const UP = 14
+const LETS = 1.02
+const [DROP, HOP, ROLL] = [0.24, 0.14, 0.2]
+/** How it leans on the way, tenths of a radian, by how far it has come; then it is on its side. */
+const TUMBLE = [3, 4, 8, 13, 10] as const
 
 /** All he goes through is cut before he needs it, a sheet a frame while he is up. */
 let cut = 0
@@ -39,6 +44,7 @@ function ready() {
   if (cut < LAST.length) { const [, name, how] = LAST[cut]!; cutOf(name, how) }
   else if (cut === LAST.length) crownDown()
   else if (cut === LAST.length + 1) dark()
+  else if (cut < LAST.length + 2 + TUMBLE.length) crown(3, TUMBLE[cut - LAST.length - 2]!)
   else return
   cut++
 }
@@ -90,22 +96,16 @@ function rollOf(e: Enemy, k: PicKit): number {
 function loose(e: Enemy, k: PicKit, t: number): Standing {
   const to = rollOf(e, k)
   const m = Math.sign(to)
-  const far = Math.abs(to)
-  const n = 3
-  const c = Math.max(0, t - LETS)
-  let [x, up, c0] = [m * 3, -BROW - 3, crown(n, 3)]
-  if (c > 0) {
-    const fell = Math.min(1, c / DROP)
-    const hop = Math.min(1, Math.max(0, (c - DROP) / 0.16))
-    const roll = Math.min(1, Math.max(0, (c - DROP - 0.16) / 0.22))
-    x = m * (4 + (far - 12) * fell ** 0.7 + 5 * hop + 7 * roll)
-    up = fell < 1 ? (-BROW - 3) * (1 - fell ** 2) + Math.sin(fell * Math.PI) * 5 : Math.sin(hop * Math.PI) * 6
-    c0 = fell < 0.35 ? crown(n, 4) : fell < 0.8 ? crown(n, 8) : hop < 0.6 ? crown(n, 13) : hop < 1 ? crown(n, 10) : crownDown()
-  }
-  const at = c0
-  const flip = m < 0
-  const name = `king.loose.${at === crownDown() ? 'down' : c < DROP * 0.35 ? (c > 0 ? 4 : 3) : c < DROP * 0.8 ? 8 : c < DROP + 0.1 ? 13 : 10}`
-  return { x: e.x + Math.round(x) / 16, y: e.y + e.r + 0.5, foot: 0, draw: (g, px, feet) => wear(g, turned(name, at, flip), px, feet - 6 - Math.round(Math.max(0, up))) }
+  const part = (from: number, s: number) => Math.max(0, Math.min(1, (t - from) / s))
+  const fell = part(LETS, DROP)
+  const hop = part(LETS + DROP, HOP)
+  const roll = part(LETS + DROP + HOP, ROLL)
+  const x = m * (3 + (Math.abs(to) - 15) * fell ** 0.7 + 5 * hop + 7 * roll)
+  const top = -BROW - 3 + UP * part(0, 0.12) ** 0.5
+  const up = fell < 1 ? top * (1 - fell ** 2) : Math.sin(hop * Math.PI) * 6
+  const step: number = !fell ? 0 : fell < 0.35 ? 1 : fell < 0.8 ? 2 : hop < 0.6 ? 3 : hop < 1 ? 4 : -1
+  const c = step < 0 ? crownDown() : crown(3, TUMBLE[step]!)
+  return { x: e.x + Math.round(x) / 16, y: e.y + e.r + 0.5, foot: 0, draw: (g, px, feet) => wear(g, turned(`king.loose.${step}`, c, m < 0), px, feet - 6 - Math.round(up)) }
 }
 
 /** What is only light: no card, no edge, not lit by anything. (Three thin sheets of it, one on the other, for one lets the room through.) */
@@ -130,7 +130,7 @@ export const king: FoePic = {
     const still = k.reduced
     const out: Standing[] = []
     // (Then he has not lost it yet.)
-    if (!k.sideB || t < LINE) out.push(loose(e, k, still ? 9 : k.sideB ? 0 : t))
+    if (!k.sideB || t < LINE) out.push(loose(e, k, still ? 9 : k.sideB ? Math.min(t, LETS) : t))
     if (t >= GONE) return out
     wake(0.3)
     const x = e.x, y = e.y
