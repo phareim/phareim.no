@@ -3,7 +3,7 @@
  * exit / lift / throw / sword), the charged spin, B items, block pushing,
  * doors, walking out of a door, and the tiles underfoot.
  */
-import type { Dir, ExitSpot, GameState, Input, TileChar, ToolId, UseItem } from '../types'
+import type { Dialog, Dir, ExitSpot, GameState, Input, TalkAsk, TileChar, ToolId, UseItem } from '../types'
 import {
   ARC_REACH, B_ITEMS, BUFFER_A, BUFFER_B, CARRY_SPEED, CHAIN_CANCEL, CHARGE_SPEED, CHARGE_TIME, CLEAVE_ARC, CLEAVE_RING,
   CLEAVE_WINDOW, COMBO, COMBO_WINDOW, HERO_ACCEL, HERO_R, HERO_SPEED, HOP, LIFT_TIME, LIP_HOLD, LUNGE_TIME, PSI_SPEED, PUSH_DELAY,
@@ -433,7 +433,7 @@ function useThing(c: Ctx, a: AThing) {
       else beginExit(c, exit)
       return
     }
-    case 'words': openDialog(c, a.lines, null); if (a.ask) s.dialog!.ask = a.ask; if (a.sign) s.map.read = a.sign; return
+    case 'words': openDialog(c, a.lines, null); if (a.ask) putQuestion(s.dialog!, a.ask); if (a.sign) s.map.read = a.sign; return
     case 'deck': useDeck(c, a.deck); return
     case 'spool': useSpool(c, a.idx, a.spool); return
     case 'psi': psiPush(c, a.tx, a.ty, h.dir); return
@@ -474,7 +474,7 @@ export function talkTo(c: Ctx, id: string) {
       const paid = has(s, step) || (has(s, got) && (!br.set || has(s, br.set)))
       const give = br.give && !paid ? br.give : undefined
       openDialog(c, br.lines, e.look, { give, set: [br.set, ...(give ? [got, step] : [])].filter((x): x is string => !!x), clear: br.clear ? [br.clear] : undefined, panel: br.panel ? { id, panel: br.panel } : undefined })
-      if (br.ask) s.dialog!.ask = br.ask
+      if (br.ask) putQuestion(s.dialog!, br.ask)
       c.ev.push({ type: 'talk' })
       return
     }
@@ -485,7 +485,7 @@ function condFor(c: Ctx, cond: import('../types').Cond | undefined) {
   return condMet(c.s, c.w, cond, -1)
 }
 
-export function openDialog(c: Ctx, lines: string[], who: string | null, after: import('../types').Dialog['after'] = null) {
+export function openDialog(c: Ctx, lines: string[], who: string | null, after: Dialog['after'] = null) {
   const s = c.s
   s.dialog = { lines, line: 0, chars: 0, who, after, choice: 0, held: true }
   s.mode = 'dialog'
@@ -497,6 +497,12 @@ export function openDialog(c: Ctx, lines: string[], who: string | null, after: i
   h.bufB = 0
   h.charge = -1
   if (h.act === 'walk' || h.act === 'push') h.act = 'idle'
+}
+
+/** The talk that has just opened ends in a question. */
+function putQuestion(d: Dialog, ask: TalkAsk) {
+  d.ask = ask
+  d.choice = ask.from ?? 0
 }
 
 /** Start the door fade that leaves the game through an exit (see game.ts `warp`). */

@@ -63,7 +63,7 @@ with a banner, a music track and a continue point:
 | Home Glade | SW | the coast road arrives here; Keeper's hut (door → hut), Keeper, sword chest, pots, blobs, rock-ring chest |
 | Whisper Woods | NW | bats, dashers, **bomb bag** chest, heart piece behind a boulder |
 | Night Market | N | shop, kid, cat, fountain, market stalls and a sign where the old arcade stood (the arcade is in town since 2026-09-24); `village` music |
-| Hollow Graves | NE | zappers, sentry, ghost; rubble seals the Shrine stairs |
+| Hollow Graves | NE | zappers, sentry, fifteen stones that can be read, and the ghost who has lost his; rubble seals the Shrine stairs |
 | Crossroads | centre | signpost, spitters, a sentry |
 | Mirror Lake | SE | the sun's reflection, island chest, bomb-able cliff → cave |
 
