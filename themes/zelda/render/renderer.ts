@@ -55,6 +55,7 @@ import { drawBossStrip, onStrip, skinFor } from './hudPaper'
 import { queueWildlife } from './wildlife'
 import { queueLife } from './life'
 import { treeNow } from './tree'
+import { wake } from '../pace'
 import type { SideKit } from './side'
 import { loadSideStage, sideMissing, sideStage, wantSideStage, type SideStage } from './sideStage'
 import { isEngineId, resolveParams, type EngineId, type ParamValues } from '../viewParams'
@@ -493,6 +494,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let kick = { x: 0, y: 0, at: -1, life: 0.09 }
   /** Effects at the hero, waiting for the frame's state: a roll's dust, a lunge's. */
   let heroFx: Array<'roll' | 'lunge'> = []
+  /** The finds that have had to wait, and when each came. */
+  const risen = new WeakMap<object, number>()
   /** Frames drawn (it counts on in a hitstop, when the clock stands still): struck foes shiver by it. */
   let frameN = 0
   let frameHitStop = false
@@ -1583,7 +1586,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       if (d.kind === 'bit5' || d.kind === 'key') lights.push({ x: d.x, y: d.y, r: 0.9, color: d.kind === 'key' ? '#ffd23f' : '#2f5fd0', a: 0.5 })
     }
     for (const p of m.pickups) {
-      if (p.hidden) continue
+      if (p.hidden) { risen.set(p, Infinity); continue }
+      // What had to be waited for stands up out of the floor. (The prism has been there all along.)
+      if (risen.get(p) === Infinity) risen.set(p, p.item === 'prism' || ui.reducedMotion ? 0 : time)
+      const low = Math.ceil(Math.max(0, 1 - (time - (risen.get(p) ?? 0)) / 0.2) * 4) * 4
+      if (low) wake(0.1)
       // (One heart piece lies there as what it is kept in, and that is running.)
       const icon = p.id === 'mossa.watch' ? `item_watch_${ui.reducedMotion ? 0 : Math.floor(time * 2) % 4}` : itemSpriteName(p.item)
       const bob = p.shop || ui.reducedMotion ? 0 : Math.round(Math.sin(time * 3 + p.x) * 1.5)
@@ -1598,13 +1605,15 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           const px = p.x * T - cx
           const py = p.y * T - cy
           if (!p.shop) shadow(g, px, py + 5, 8)
-          put(g, icon, px, py + 5 - (p.shop ? 3 : 2) + bob)
+          if (low) { g.save(); g.beginPath(); g.rect(px - 16, py - 32, 32, 36); g.clip() }
+          put(g, icon, px, py + 5 - (p.shop ? 3 : p.item === 'prism' ? 4 : 2) + bob + low)
+          if (low) g.restore()
           // What lies there to be picked up glints now and then.
-          if (!p.shop && !ui.reducedMotion) chestStar(g, px + 4, py - 6 + bob, time, Math.round(p.x * 7 + p.y * 13))
+          if (!p.shop && !low && !ui.reducedMotion) chestStar(g, px + 4, py - 6 + bob, time, Math.round(p.x * 7 + p.y * 13))
           if (p.shop) priceTag(g, Math.round(px) + 8, Math.round(py) + 2, p.shop.price, s.inv.bits >= p.shop.price)
         },
       })
-      lights.push({ x: p.x, y: p.y - 0.3, r: p.item === 'prism' ? 4 : 1.8, color: p.item === 'prism' ? '#ffd23f' : p.item === 'heartContainer' || p.item === 'heartPiece' ? '#ff2fa0' : '#ffd23f', a: 0.8 })
+      lights.push({ x: p.x, y: p.y - 0.3, r: p.item === 'prism' ? 3 : 1.8, color: p.item === 'prism' ? '#7cf8f8' : p.item === 'heartContainer' || p.item === 'heartPiece' ? '#ff2fa0' : '#ffd23f', a: 0.8 })
     }
     for (const n of m.npcs) {
       // The beach's people move on its track's slow beat; everyone else steps at 2 Hz.

@@ -12,7 +12,8 @@ import { Art, Cards, type Side, type StandOpts } from './pw/cards'
 import { I } from './pw/inks'
 import { mountPw } from './pw/stage'
 import { type Beat, furnishDeep } from './rooms/deep'
-import { board, crystals, deadBank, foam, glass, herbs, hissGlass, lanterns, mast, type Motif, pane, prismPlan, reelBank, scopes, sign, tank, write } from './rooms/pieces'
+import { furnishThrone } from './rooms/throne'
+import { board, crystals, deadBank, foam, glass, herbs, lanterns, mast, type Motif, pane, prismPlan, reelBank, scopes, sign, tank, write } from './rooms/pieces'
 
 /** The height of a house's walls, and where the foot of what hangs in a dungeon is. */
 const WALL = 1.48
@@ -84,38 +85,6 @@ function bladeSketch(): Art {
   a.line(4, 12, 17, 3, I.cyaL, 1).line(17, 12, 4, 3, I.whtL, 1)
   a.rect(7, 10, 8, 4, I.cyaD).set(9, 12, I.ambL).set(13, 12, I.ambL)
   return a.cut()
-}
-
-/** Neon Shrine King's chamber on Side B: twin spinning cassette reels watching through the flanking static windows. */
-function overdubReelGlass(w: number): Art {
-  const a = new Art(w, 17)
-  a.rect(0, 0, w, 17, I.dark).rect(1, 1, w - 2, 15, I.vi1).rect(2, 2, w - 4, 13, I.dark)
-  const cx = w >> 1
-  a.ring(cx, 8.5, 6.2, 1.5, I.cyaL).ring(cx, 8.5, 3.2, 1.2, I.magL)
-  for (let q = 0; q < 12; q++) {
-    const t = (q / 12) * Math.PI * 2
-    a.set(cx + Math.cos(t) * 4.7, 8.5 + Math.sin(t) * 4.5, I.run0 + q)
-  }
-  a.disc(cx, 8.5, 1.5, I.whtL)
-  // Running tape lines linking the reels across the glass
-  a.rect(3, 13, w - 6, 1, I.cyaD)
-  for (let x = 4; x < w - 4; x += 4) a.set(x, 13, I.run0 + ((x >> 2) % 12))
-  return a
-}
-
-/** Neon Shrine King's chamber on Side B: Overdub's collared silhouette & pale eyes looming behind the center crown. */
-function overdubEyesGlass(w: number): Art {
-  const a = new Art(w, 17)
-  a.rect(0, 0, w, 17, I.dark).rect(1, 1, w - 2, 15, I.vi1).rect(2, 2, w - 4, 13, I.dark)
-  const c = w >> 1
-  // High collar & head silhouette
-  a.poly([[c - 9, 14], [c - 7, 7], [c - 4, 10], [c, 12], [c + 4, 10], [c + 7, 7], [c + 9, 14]], I.vi2)
-  a.disc(c, 7, 4.5, I.vi1, 4.2)
-  // Two pale phosphor eyes + red REC dot on the brow
-  a.rect(c - 3, 6, 2, 2, I.whtL).rect(c + 1, 6, 2, 2, I.whtL)
-  a.set(c - 2, 7, I.cyaL).set(c + 2, 7, I.cyaL)
-  a.set(c, 3, I.blink)
-  return a
 }
 
 /** Horizon Lab & Deep Lab on Side B: the radio sponsor's carrier waveform & reel signal bleeding onto wall banks. */
@@ -233,20 +202,14 @@ const GLASS: ReadonlyArray<readonly [cell: string, x: number, motif: Motif, tint
 ]
 const TINT = { cyan: '#5cf4ff', rose: '#ff70c0', amber: '#ffc45c' } as const
 
-function shrine(ctx: ZoneBuildContext, cards: Cards) {
+function shrine(ctx: ZoneBuildContext, cards: Cards, beats: Map<string, Beat>) {
   const { w, h } = ctx.def.cell!
   for (const [cell, x, motif, tint] of GLASS) {
     const [cx, cy] = cell.split(',').map(Number) as [number, number]
     hang(cards, glass(motif, tint), cx * w + x, cy * h + 1, FOOT, { chunk: cell })
     ctx.addLight({ x: cx * w + x + 1.06, y: cy * h + 1.7, z: 0.7, r: 3, color: TINT[tint], a: 0.42, pulseAmp: 0.05, pulseHz: 0.4, phase: x })
   }
-  // The king's own room: three windows, and what he is made of in all of them.
-  // On Side B, Overdub's twin spinning reels and watching silhouette bleed through behind the static.
-  for (const [x, wide] of [[2.3, 58], [7, 32], [10.1, 58]] as const) {
-    hang(cards, hissGlass(wide, wide < 40), w + x, 1, FOOT, { chunk: '1,0', side: 'A' })
-    hang(cards, wide < 40 ? overdubEyesGlass(wide) : overdubReelGlass(wide), w + x, 1, FOOT, { chunk: '1,0', side: 'B' })
-    ctx.addLight({ x: w + x + wide / 32, y: 1.8, z: 0.8, r: 3.6, color: wide < 40 ? '#ffc45c' : '#5cf8e0', a: 0.42, pulseAmp: 0.16, pulseHz: 3.1, phase: x, sideBBoost: 1.75 })
-  }
+  furnishThrone(ctx, cards, beats)
   // Silent Side-B phosphor accents for the Shrine Hub (1,2) □/◇ airlock (`shrine.sideb`) and cracked (0,3)/(1,3) hollow seam.
   ctx.addLight({ x: 27.5, y: 26.0, z: 0.75, r: 3.4, color: '#5cf8e0', a: 0.025, pulseAmp: 0.09, pulseHz: 0.9, sideBBoost: 18 })
   ctx.addLight({ x: 16.4, y: 41.5, z: 0.7, r: 2.8, color: '#ff8ad0', a: 0.025, pulseAmp: 0.08, pulseHz: 0.8, sideBBoost: 15 })
@@ -302,7 +265,7 @@ export const roomsZone: ZonePropModule = {
     const cards = new Cards(ctx.groundY, () => 0)
     const beats = new Map<string, Beat>()
     if (LABS.has(ctx.mapId)) { lab(ctx, cards); furnishDeep(ctx, cards, beats) }
-    else if (ctx.mapId === 'shrine') shrine(ctx, cards)
+    else if (ctx.mapId === 'shrine') shrine(ctx, cards, beats)
     else HOUSES[ctx.mapId]!(ctx, cards)
     const { meshes } = mountPw(ctx, cards, null)
     const cell = ctx.def.cell
