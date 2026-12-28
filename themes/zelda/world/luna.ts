@@ -2,7 +2,7 @@
 import type { TalkBranch, World } from '../types'
 
 const SPONSOR = 'LUNA: THE LAB HAD A SPONSOR. NOBODY EVER MET HIM. HE CAME BY RADIO, ELEVEN SECONDS AT A TIME.'
-/** What she knows of LORD OVERDUB, once each, whether she follows or sits in her fort (`wildwood.ts`). */
+/** What she knows of LORD OVERDUB, and that she has eaten at MOSSA's, once each, whether she follows or sits in her fort (`wildwood.ts`). */
 export const LUNA_ONCE: Array<TalkBranch & { when: { flags: string[]; not: string[] } }> = [
   { when: { flags: ['pw.done'], not: ['said.luna.done'] }, set: 'said.luna.done', lines: ['LUNA: HE LISTENED TO ME TOO, ONCE. HE SAID I WAS ALREADY FULL.'] },
   {
@@ -20,6 +20,10 @@ export const LUNA_ONCE: Array<TalkBranch & { when: { flags: string[]; not: strin
   {
     when: { flags: ['item:picture'], not: ['said.luna.picture'] }, set: 'said.luna.picture',
     lines: ['LUNA: THEY SAID THE PRIZE WAS OUTSIDE. IT WAS A PICTURE OF OUTSIDE.', 'LUNA: I COULD LOOK UNTIL THE BELL. THEN IT WENT BACK IN THE BOX, FOR NEXT TIME.'],
+  },
+  {
+    when: { flags: ['said.mossa.luna'], not: ['said.luna.plate'] }, set: 'said.luna.plate',
+    lines: ['LUNA: I HAVE A PLATE NOW. IT HAS A CRACK IN IT. SHE SAYS ALL THE GOOD ONES DO.'],
   },
 ]
 
@@ -63,5 +67,6 @@ export const LUNA_TALK: TalkBranch[] = [
     ],
   },
   { when: { notFlag: 'boss' }, lines: ['LUNA: THE GATE IS SHUT. THE KING HAS NOTHING LEFT TO LEAN ON.', 'LUNA: GO GET YOUR SUN. I AM COMING TOO.'] },
+  { when: { flag: 'said.mossa.luna' }, lines: ['LUNA: YOU NEVER SAID YOU WOULD. YOU JUST DID IT.', 'LUNA: ... MORE WAFFLES?'] },
   { lines: ['LUNA: YOU NEVER SAID YOU WOULD. YOU JUST DID IT.', 'LUNA: ... CAN WE GET WAFFLES NOW?'] },
 ]

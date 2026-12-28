@@ -11,7 +11,7 @@ quest starts down the coast road from it. Status and checks:
 
 ## Story
 
-The sun has hung on the horizon for three nights. The Static King took the
+The sun has not set since Tuesday. The Static King took the
 Sun Prism into the old Neon Shrine. The Keeper hands you a
 blade; you bring the prism back and the sun can finally set.
 
@@ -21,6 +21,16 @@ escaped test subject, you go down through both labs and shut the Gate. The
 Shrine road is open from the start (2026-10-01): king first or Gate first,
 and the Sun Prism appears once both are done. The Wildwood part:
 `docs/games/wildwood.md`.
+
+**The first story's human being is the Keeper.** He kept the Shrine for
+forty-one years (a minute's work every sunset, and that minute he was needed),
+and one Tuesday he went home for soup. His book lies open in the Shrine's
+first room. Its hours are true, two minutes earlier every evening: Sunday
+20:41, Monday 20:39; Tuesday's would have been 20:37, which is when the
+crystals in Horizon Lab changed colour; the sun the hero brings back sets at
+20:33 on the Thursday. Nobody in the game points any of it out, and nobody
+may. The King was sent for the sun and never told what to do with it; no
+line explains him further than that.
 
 Quest (`progress.ts`, twelve milestones, either road first; the hint follows the road the player has started, and is a rumour: who wants what, never which door): blade · bomb bag · Luna · hook ·
 Mistral · Arc Blade · Gemini (the Gate shut) · rubble · disc · big key ·

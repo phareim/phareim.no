@@ -28,6 +28,10 @@ import { gateWarp, LEFT_BEHIND } from './gates'
 /** The town is the first 40 columns; everything east of it is the old overworld, shifted by this much. */
 export const TOWN_W = 40
 
+/** The Keeper's own share in it, and what became of it: he tells the first once the king is down, the second when the sun has set. */
+const SOUP = ['KEEPER: FORTY-ONE YEARS I KEPT THAT SHRINE. ONE TUESDAY I WENT HOME FOR SUPPER.', 'KEEPER: IT WAS ONLY SOUP.']
+const SET = 'KEEPER: THE SUN SET. I WENT UP AND WROTE IT DOWN. TONIGHT I AM SITTING UP WITH IT, TO BE SURE.'
+
 /** The middle of the sun that shines in Mirror Lake, tiles. */
 export const LAKE_SUN = { x: 93, y: 35.7 } as const
 
@@ -156,13 +160,34 @@ export const OVERWORLD: MapDef = {
       },
     },
     'ĳ': { tile: '=', ent: { t: 'npc', id: 'then.pier.waiter', look: 'driver', dir: 'down', ghost: true, talk: [] } },
-    'Ƥ': { ent: { t: 'npc', id: 'ferryman', look: 'guard', talk: [{ lines: ['FERRYMAN: NO BOAT TODAY. PAST THE CAPE THE SEA IS BLANK TAPE.', 'FERRYMAN: NOBODY HAS RECORDED IT YET. I ROWED OUT ONCE. IT HISSES.', 'FERRYMAN: STAND HERE AS LONG AS YOU LIKE, THOUGH. THE VIEW IS FREE.'] }] }, tile: '=' },
+    'Ƥ': {
+      tile: '=',
+      ent: {
+        t: 'npc', id: 'ferryman', look: 'guard',
+        talk: [
+          // With Luna at the hero's heels. (Nobody says how they know each other.)
+          {
+            when: { flags: ['luna', 'gateShut'], not: ['luna.home', 'said.ferryman.across'] }, set: 'said.ferryman.across',
+            lines: ['FERRYMAN: EVENING, MISS. ...SEVEN ACROSS STILL HAS ME BEAT.', 'LUNA: PLACE.', 'FERRYMAN: PLACE. ...WELL. THERE IT IS.'],
+          },
+          { when: { flags: ['item:prism'], not: ['said.ferryman.night'] }, set: 'said.ferryman.night', lines: ['FERRYMAN: SO NOW IT GETS DARK. THE VIEW IS STILL FREE. THERE IS ONLY LESS OF IT.'] },
+          {
+            lines: [
+              'FERRYMAN: NO BOAT TODAY. PAST THE CAPE THE SEA IS BLANK TAPE.',
+              'FERRYMAN: NOBODY HAS RECORDED IT YET. I ROWED OUT ONCE. IT HISSES.',
+              'FERRYMAN: STAND HERE AS LONG AS YOU LIKE, THOUGH. THE VIEW IS FREE.',
+            ],
+          },
+        ],
+      },
+    },
     // TUVA by the pier and BO on the beach (forty years ago he was the one with the van: docs/worlds/paperwood.md).
     'Ǯ': {
       tile: '-',
       ent: {
         t: 'npc', id: 'q.map.kid', look: 'kid',
         talk: [
+          { when: { flags: ['item:prism'], not: ['said.tuva.night'] }, set: 'said.tuva.night', lines: ['TUVA: THE WAVES ARE NOT THE SAME IN THE DARK. I HAVE HAD TO START AGAIN.'] },
           { when: { flag: 'pw.done' }, lines: ['TUVA: A LADY WITH A SWORD ASKED ME WHAT YEAR IT WAS. I TOLD HER. SHE SAT DOWN FOR A BIT.'] },
           { lines: ['TUVA: I AM COUNTING THE WAVES. THAT ONE DOES NOT COUNT. I HAVE HAD IT BEFORE.'] },
         ],
@@ -176,8 +201,9 @@ export const OVERWORLD: MapDef = {
           {
             when: { flags: ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], not: ['said.bo.alldecks'] },
             set: 'said.bo.alldecks',
-            lines: ['BO: ALL EIGHT REELS? LOOK, THE POND WAS DARK AND THE HEADLIGHTS WERE GOOD. MOSTLY I LED IT.'],
+            lines: ['BO: EIGHT REELS? LOOK, THE POND WAS DARK, THE HEADLIGHTS WERE GOOD, AND MOSTLY I LED IT.'],
           },
+          { when: { flags: ['item:prism'], not: ['item:trackEngine', 'pw.done', 'said.bo.night'] }, set: 'said.bo.night', lines: ['BO: TWO LIGHTS UP NORTH, LOW DOWN, CLOSE TOGETHER. ONLY AT NIGHT. ...I KNOW THOSE LIGHTS.'] },
           { when: { flag: 'pw.done' }, lines: ['BO: SHE IS BACK? TALL, SWORD, GIVES ORDERS? ...SHE IS GOING TO ASK ABOUT THE VAN.'] },
           { when: { item: 'trackEngine' }, lines: ['BO: THE LIGHTS ARE STILL ON? ...I TOLD THEM THAT WAS A GOOD VAN.'] },
           { when: { flag: 'deck.window' }, lines: ['BO: I DID NOT CRASH IT. I PARKED IT. THE POND WAS NOT MARKED.'] },
@@ -265,7 +291,8 @@ export const OVERWORLD: MapDef = {
     },
     // The tree above the coast road, across from the beach (its crown is drawn by render/tree.ts from the day's counts).
     'ë': { tile: '.', ent: { t: 'npc', id: 'coast.tree', look: 'tree', talk: [{ lines: ['(A TREE ON THE COAST ROAD. THE LEAVES TURN TOWARD THE SEA.)'] }] } },
-    // The people on the sand and their fire (letters with marks, since the town has used up the plain ones).
+    // The people on the sand and their fire (letters with marks, since the town has used up the plain ones). What a night
+    // is to each of them (`said.<who>.night`, here and on the rest of the coast) is said once, and is true at any hour.
     'å': { tile: '-', ent: { t: 'npc', id: 'bonfire', look: 'bonfire', talk: [{ lines: ['(THE FIRE CRACKLES. SOMEBODY HAS PUT A KETTLE ON IT.)'] }] } },
     'æ': {
       tile: '-',
@@ -278,11 +305,47 @@ export const OVERWORLD: MapDef = {
         ],
       },
     },
-    'ø': { tile: '-', ent: { t: 'npc', id: 'beach.guitar', look: 'guitar', dir: 'left', talk: [{ lines: ['GUITAR: I KNOW THREE CHORDS. THE SEA DOESN\'T MIND.'] }] } },
+    'ø': {
+      tile: '-',
+      ent: {
+        t: 'npc', id: 'beach.guitar', look: 'guitar', dir: 'left',
+        talk: [
+          { when: { flags: ['item:prism'], not: ['said.guitar.night'] }, set: 'said.guitar.night', lines: ['GUITAR: THERE IS A FOURTH CHORD. IT ONLY WORKS AT NIGHT.'] },
+          { lines: ['GUITAR: I KNOW THREE CHORDS. THE SEA DOESN\'T MIND.'] },
+        ],
+      },
+    },
     'Æ': { tile: '-', ent: { t: 'npc', id: 'beach.hippie1', look: 'hippie', dir: 'right', talk: [{ when: { flag: 'item:prism' }, lines: ['HIPPIE: IT FINALLY SET. GOOD FOR IT. WE WILL CATCH THE NEXT ONE.'] }, { lines: ['HIPPIE: THE SUN HAS BEEN SETTING FOR THREE NIGHTS. BEST SUNSET I EVER SAW.'] }] } },
-    'Å': { tile: '-', ent: { t: 'npc', id: 'beach.hippie2', look: 'hippie', dir: 'left', talk: [{ lines: ['HIPPIE: THAT DJ HAS PLAYED THE RADIO SINCE BEFORE THE SUN STUCK. NOBODY HAS ASKED THEM TO STOP.'] }] } },
-    'ü': { tile: '-', ent: { t: 'npc', id: 'beach.twirler', look: 'twirler', talk: [{ lines: ['DANCER: YOU DON\'T DANCE TO THIS. YOU LET IT DANCE YOU.'] }] } },
-    'é': { tile: '-', ent: { t: 'npc', id: 'beach.sleeper', look: 'sleeper', talk: [{ lines: ['ZZZ...', '(SOMEBODY HAS BUILT A SANDCASTLE ON THEIR STOMACH.)'] }] } },
+    'Å': {
+      tile: '-',
+      ent: {
+        t: 'npc', id: 'beach.hippie2', look: 'hippie', dir: 'left',
+        talk: [
+          { when: { flags: ['item:prism'], not: ['said.hippie.night'] }, set: 'said.hippie.night', lines: ['HIPPIE: THE RADIO SAID GOODNIGHT. IT HAS NEVER DONE THAT BEFORE.'] },
+          { lines: ['HIPPIE: THAT DJ HAS PLAYED SINCE BEFORE THE SUN STUCK. NOBODY HAS ASKED THEM TO STOP.'] },
+        ],
+      },
+    },
+    'ü': {
+      tile: '-',
+      ent: {
+        t: 'npc', id: 'beach.twirler', look: 'twirler',
+        talk: [
+          { when: { flags: ['item:prism'], not: ['said.dancer.night'] }, set: 'said.dancer.night', lines: ['DANCER: IN THE DARK NOBODY CAN SEE THAT YOU ARE NOT DANCING.'] },
+          { lines: ['DANCER: YOU DON\'T DANCE TO THIS. YOU LET IT DANCE YOU.'] },
+        ],
+      },
+    },
+    'é': {
+      tile: '-',
+      ent: {
+        t: 'npc', id: 'beach.sleeper', look: 'sleeper',
+        talk: [
+          { when: { flags: ['item:prism'], not: ['said.sleeper.night'] }, set: 'said.sleeper.night', lines: ['ZZZ...', '(THERE IS A NIGHT FOR THAT NOW. THEY HAVE A HEAD START.)'] },
+          { lines: ['ZZZ...', '(SOMEBODY HAS BUILT A SANDCASTLE ON THEIR STOMACH.)'] },
+        ],
+      },
+    },
     '8': {
       ent: {
         t: 'npc', id: 'townkid', look: 'kid', wander: true,
@@ -290,13 +353,11 @@ export const OVERWORLD: MapDef = {
           {
             when: { notFlag: 'item:sword' },
             lines: [
-              'KID: NEW HERE? WALK UP TO ANYTHING THAT GLOWS AND PRESS {A}.',
-              'KID: THE ARCADE IS WEST, ONE CABINET PER GAME. THE VIP HALL IS NEXT TO IT.',
-              "KID: THE COAST ROAD GOES EAST TO THE KEEPER'S HUT. THERE'S A JOB WAITING THERE.",
-              'KID: PETTER LIVES RIGHT THERE, UNDER HIS NAME. HE LIKES VISITORS.',
-              'KID: NEXT DOOR IS THE LIBRARY: BOOKS, A SPINNING GLOBE AND TINY ANIMALS ON A TABLE.',
+              'KID: IF IT GLOWS, PRESS {A}. ARCADE WEST. PETTER NORTH, UNDER HIS NAME.',
+              'KID: THE SUN IS STUCK, SO NO BEDTIME. THE KEEPER, OUT EAST, WANTS IT MENDED. NO HURRY.',
             ],
           },
+          { when: { flags: ['item:prism'], not: ['said.townkid.night'] }, set: 'said.townkid.night', lines: ['KID: IT GETS DARK NOW. I HAVE A BEDTIME AGAIN. I HOPE YOU ARE HAPPY.'] },
           { lines: ['KID: IS THAT A REAL BLADE? DON\'T SWING IT AT THE CAT.', 'KID: THE ARCADE IS WEST. PETTER AND THE LIBRARY ARE UP NORTH.'] },
         ],
       },
@@ -357,31 +418,35 @@ export const OVERWORLD: MapDef = {
         talk: [
           {
             when: { notFlag: 'item:sword' },
-            lines: [
-              'KEEPER: THE STATIC KING HAS THE PRISM IN THE SHRINE. THE SUN HAS NOT MOVED SINCE.',
-              'KEEPER: THE CHEST IS BY MY DOOR. THE BLADE INSIDE IS YOURS NOW.',
-            ],
+            lines: ['KEEPER: THE CHEST. BY MY DOOR. IT DOES NOT BITE.'],
           },
           {
             // The art (`engine/moves.ts`): once, as soon as the blade is in hand.
             when: { flags: ['item:sword'], not: ['item:artHop'] },
             give: 'artHop',
-            lines: [
-              'KEEPER: ONE MORE THING. THE BLADE IS ONLY HALF OF IT.',
-              'KEEPER: WHEN SOMETHING SWINGS, DO NOT BE THERE. HOP CLEAR, WATCH IT, AND COME STRAIGHT BACK IN.',
-            ],
+            lines: ['KEEPER: ONE MORE THING. WHEN SOMETHING SWINGS, DO NOT BE THERE.'],
           },
-          // What he knew of Alma, once each; then the quest as ever.
+          // His own share in it, once each, and what he knew of Alma; then the quest as ever. Never more than two of these
+          // stand before it (tests/zelda-old-places.test.mjs).
+          {
+            when: { flags: ['fell', 'item:bombBag'], not: ['boss', 'gateShut', 'said.keeper.place'] }, set: 'said.keeper.place',
+            lines: ['KEEPER: YOU FELL OVER SOMEWHERE. I KEPT YOUR PLACE.'],
+          },
+          { when: { flags: ['boss'], not: ['item:prism', 'said.keeper.soup'] }, set: 'said.keeper.soup', lines: SOUP },
+          // (With the Gate shut first the prism lies there the moment the king falls: nobody comes by in between, and he tells
+          // it all at once.)
+          { when: { flags: ['item:prism', 'said.keeper.soup'], not: ['said.keeper.set'] }, set: 'said.keeper.set', lines: [SET] },
+          { when: { flags: ['item:prism'], not: ['said.keeper.set'] }, set: 'said.keeper.set', lines: [...SOUP, SET] },
           {
             when: { flags: ['pw.done'], not: ['said.keeper.done'] }, set: 'said.keeper.done',
             lines: ['KEEPER: SO THE KING HAD A MASTER, AND ALMA HAD HIM BY THE COLLAR ALL THIS TIME.', 'KEEPER: AND I WAS CROSS THAT SHE NEVER WROTE.'],
           },
           {
             when: { flags: ['deck.leader'], not: ['pw.done', 'said.keeper.alma'] }, set: 'said.keeper.alma',
-            lines: ['KEEPER: ALMA? SHE LEFT HER SPARE BLADE WITH ME THAT DUSK. IN THE CHEST BY MY DOOR. YES. THAT ONE.'],
+            lines: ['KEEPER: ALMA? SHE LEFT HER SPARE BLADE WITH ME, THAT DUSK. IN THE CHEST. YES. THAT ONE.'],
           },
           {
-            when: { flags: ['item:cassette'], not: ['pw.done', 'said.keeper.sideb'] }, set: 'said.keeper.sideb',
+            when: { flags: ['item:cassette'], not: ['deck.leader', 'pw.done', 'said.keeper.sideb'] }, set: 'said.keeper.sideb',
             lines: [
               'KEEPER: A BROKEN-TAB CASSETTE? I KNOW THAT HISS. IT DRIFTS FROM NORTH OF WHISPER WOODS.',
               'KEEPER: TURN IT OVER AND YOU WALK THE DUSK THEY LEFT IN. MIND WHAT YOU WAKE.',
@@ -389,26 +454,20 @@ export const OVERWORLD: MapDef = {
           },
           {
             when: { notFlag: 'item:bombBag' },
-            lines: [
-              'KEEPER: THE SHRINE LIES NORTH OF THE HOLLOW GRAVES, PAST THE NIGHT MARKET. RUBBLE SEALS ITS DOOR.',
-              'KEEPER: FIRST, BOMBS. SOMETHING IN WHISPER WOODS, UP NORTH, GOES BOOM.',
-            ],
+            lines: ['KEEPER: THE KING? NORTH OF THE HOLLOW GRAVES, BEHIND RUBBLE. BOMBS FIRST. TRY THE WOODS.'],
           },
           {
             when: { flags: ['item:bombBag'], not: ['boss', 'gateShut'] },
             lines: [
-              'KEEPER: BOMBS! GOOD. THE SHRINE ROAD IS OPEN: HOLLOW GRAVES, THEN NORTH.',
-              'KEEPER: BLAST THE RUBBLE AND FACE THE KING. MIND THE JELLIES. THEY BITE BACK.',
-              'KEEPER: THE STATIC COMES FROM THE WEST, PAST THE TOWN IN THE WILDWOOD.',
-              "KEEPER: THEY OPENED SOMETHING AT THE OLD LAB THEY COULDN'T SHUT.",
-              'KEEPER: SHUT IT AND THE SUN PRISM IS YOURS. KING FIRST OR DOOR FIRST, YOUR CALL.',
+              'KEEPER: BOMBS. GOOD. THE KING IS NORTH OF THE HOLLOW GRAVES, IN THE SHRINE, BEHIND THE RUBBLE.',
+              'KEEPER: OR GO WEST FIRST. THEY LEFT A DOOR OPEN UNDER THE OLD LAB. BOTH WANT DOING.',
             ],
           },
           {
             when: { flags: ['boss'], not: ['gateShut'] },
             lines: [
               'KEEPER: THE KING IS DOWN, BUT THE SUN STAYS PUT. THE DOOR HE CAME THROUGH IS STILL OPEN.',
-              'KEEPER: GO WEST ALONG THE SHORE, TO THE LAB IN THE WILDWOOD. SHUT IT, THEN CLAIM THE PRISM IN THE SHRINE.',
+              'KEEPER: WEST ALONG THE SHORE, UNDER THE LAB IN THE WILDWOOD. SHUT IT. THEN THE PRISM.',
             ],
           },
           {
@@ -446,7 +505,8 @@ export const OVERWORLD: MapDef = {
         t: 'npc', id: 'kid', look: 'kid', wander: true,
         talk: [
           { when: { notFlag: 'item:bombBag' }, lines: ['KID: BUSHES AND POTS HIDE BITS. THE SHOP TAKES BITS. DO THE MATH.'] },
-          { lines: ['KID: YOU FOUND THE BOMBS IN THE WOODS? THAT WAS MY CHEST. DON\'T TELL MY MOM.'] },
+          { when: { flags: ['item:prism'], not: ['said.kid.night'] }, set: 'said.kid.night', lines: ['KID: MOM SAYS THERE ARE NIGHTS NOW. I SAID WE HAD ONE ALREADY. WE ARE NOT SPEAKING.'] },
+          { set: 'said.kid.chest', lines: ['KID: YOU FOUND THE BOMBS IN THE WOODS? THAT WAS MY CHEST. DON\'T TELL MY MOM.'] },
         ],
       },
     },

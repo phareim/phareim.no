@@ -14,7 +14,7 @@ export const KEYBOARD_KEYS: HudKeys & { menu: MenuKeys } = {
   menu: { items: 'P', moves: 'N', map: 'M', book: 'B', log: 'G', keys: 'H', view: 'V', sound: 'O', town: 'T' },
 }
 /** The touch deck's buttons carry pictures, no letters: the lines name the picture. */
-export const TOUCH_KEYS: HudKeys = { a: 'THE SWORD BUTTON', b: 'THE ITEM BUTTON', cycle: 'THE SWAP BUTTON', roll: 'THE ROLL BUTTON', touch: true }
+export const TOUCH_KEYS: HudKeys = { a: 'THE BIG BUTTON', b: 'THE ITEM BUTTON', cycle: 'THE SWAP BUTTON', roll: 'THE ROLL BUTTON', touch: true }
 
 /** A touch pad's letter, where a page names a button in a word. */
 export const PAD_LETTERS = { a: 'A', b: 'B', roll: 'R' }

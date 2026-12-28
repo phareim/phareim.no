@@ -43,7 +43,15 @@
         <span>CANV <b>{{ ui.report.canvases.alive }}</b> ({{ ui.report.canvases.mb.toFixed(1) }}MB)</span>
         <span>LNK <b>{{ ui.report.totals.linkPrograms }}</b></span>
         <span>TEX <b>{{ texMb }}MB</b></span>
+        <span v-if="doorSummary">DOOR <b>{{ doorSummary }}</b></span>
         <span v-if="roomSummary">ROOM <b>{{ roomSummary }}</b></span>
+      </div>
+
+      <div v-if="channelBadges.length" class="tc-channels" aria-label="Station 4 channel trials">
+        <span class="tc-ch-tag">CH</span>
+        <span v-for="ch in channelBadges" :key="ch.label" class="tc-ch-item">
+          {{ ch.label }} <b>{{ ch.val }}</b>
+        </span>
       </div>
 
       <p
@@ -128,11 +136,26 @@ const texMb = computed(() => {
   const b = props.ui.report?.totals.texBytes ?? 0
   return (b / (1024 * 1024)).toFixed(1)
 })
+const doorSummary = computed(() => {
+  const doors = props.ui.report?.doorMs ?? []
+  if (!doors.length) return ''
+  const sorted = doors.slice().sort((a, b) => a - b)
+  const med = Math.round(sorted[sorted.length >> 1]!)
+  const max = Math.round(sorted[sorted.length - 1]!)
+  return doors.length === 1 ? `${med}MS` : `${med}/${max}MS`
+})
 const roomSummary = computed(() => {
   const st = props.ui.report?.stations ?? []
   const probed = st.filter(s => s.room !== null)
   if (!probed.length) return ''
   return probed.map(s => `${s.index}:X${s.room}`).join(' ')
+})
+const channelBadges = computed(() => {
+  const ch = props.ui.report?.channels ?? []
+  return ch.map(c => ({
+    label: c.label,
+    val: `X${c.room} ${Math.round(c.medianMs)}MS`,
+  }))
 })
 const statusLine = computed(() => {
   if (sending.value) return 'TRANSMITTING...'
@@ -379,6 +402,7 @@ async function onSend() {
     card: 1,
     aa: report.aa,
     firstPictureMs: report.firstPictureMs,
+    doorMs: report.doorMs,
     totalMs: report.totalMs,
     dpr: report.dpr,
     viewport: report.viewport,
@@ -609,6 +633,27 @@ onBeforeUnmount(() => {
   color: #fff4de;
 }
 
+.tc-channels {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px 10px;
+  font-size: 11px;
+  line-height: 14px;
+  color: #8fd8e8;
+  font-variant-numeric: tabular-nums;
+}
+
+.tc-ch-tag {
+  color: #2ff3ff;
+}
+
+.tc-ch-item b {
+  font-weight: 400;
+  color: #fff4de;
+}
+
 .tc-status {
   margin: 0;
   text-align: center;
@@ -658,6 +703,10 @@ onBeforeUnmount(() => {
   .tc-metrics {
     font-size: 11px;
     gap: 3px 8px;
+  }
+  .tc-channels {
+    font-size: 10px;
+    gap: 2px 7px;
   }
   .tc-actions {
     gap: 6px;

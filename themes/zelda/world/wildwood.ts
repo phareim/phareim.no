@@ -183,7 +183,7 @@ export const WILDWOOD: MapDef = {
     '?': sign(['CAMP OF THE PARTY. NO GROWN-UPS. (EXCEPT MOSSA. MOSSA IS OK.)']),
     s: sign(
       ['PROJECT HORIZON - RESTRICTED AREA.', 'BY ORDER OF THE DEPARTMENT OF SUNSETS.'],
-      ['PROJECT HORIZON - RESTRICTED AREA.', 'MEMO - 1986: DO NOT SPEAK OF THE WOODS NORTH OF THE GROVE.'],
+      ['PROJECT HORIZON - RESTRICTED AREA.', 'MEMO: DO NOT SPEAK OF THE WOODS NORTH OF THE GROVE.'],
     ),
     k: sign(
       ['A NOTICE, HALF TORN:', '...THE GATE STAYS OPEN UNTIL THE TEST IS DONE.', 'IF SUBJECT L ESCAPES, DO NOT FOLLOW HER INTO THE BRAMBLES...'],
@@ -270,7 +270,7 @@ export const WILDWOOD: MapDef = {
         when: { notFlag: 'riddle1' },
         lines: [
           'OWL: HOO. A RIDDLE FOR A WALKER. ANSWER IT WITH YOUR FEET, ON THE STONES.',
-          'OWL: I SPEAK WITHOUT A MOUTH AND HEAR WITHOUT EARS. I HAVE NO BODY, BUT THE HILLS GIVE ME ONE. WHAT AM I?',
+          'OWL: I SPEAK WITH NO MOUTH AND HEAR WITH NO EARS. THE HILLS GIVE ME A BODY. WHAT AM I?',
         ],
       },
       {
@@ -280,6 +280,7 @@ export const WILDWOOD: MapDef = {
           'OWL: THE MORE OF ME YOU TAKE, THE MORE OF ME YOU LEAVE BEHIND. WHAT AM I?',
         ],
       },
+      { when: { flags: ['item:prism'], not: ['said.owl.night'] }, set: 'said.owl.night', lines: ['OWL: I WORK NIGHTS. THERE HAD NOT BEEN ONE SINCE TUESDAY. I AM VERY FAR BEHIND.'] },
       { lines: ['OWL: HOO. YOU ARE WISER THAN YOU LOOK. THAT IS A COMPLIMENT, FROM AN OWL.'] },
     ]),
     y: npc('toby', 'toby', [
@@ -308,6 +309,7 @@ export const WILDWOOD: MapDef = {
       { when: { notFlag: 'luna' }, lines: ['MAX: THE GIRL IN THE BRAMBLES? SHE MOVED A ROCK BY LOOKING AT IT. I SAW IT.', 'MAX: CUT THROUGH THE BUSHES, THEN BE NICE. AND BRING FOOD.'] },
       { when: { notFlag: 'item:hook' }, lines: ['MAX: HI, LUNA.', '(LUNA DOES NOT SAY HI BACK. MAX LOOKS DELIGHTED ANYWAY.)'] },
       { when: { notFlag: 'mistral' }, lines: ['MAX: A HOOK! CAN I TRY IT? NO? OK.'] },
+      { when: { flags: ['item:prism'], not: ['said.max.night'] }, set: 'said.max.night', lines: ['MAX: THE NIGHTS ARE BACK. TOBY IS NOT SCARED. HE HAS TOLD ME FOUR TIMES.'] },
       { when: { flag: 'gateShut' }, lines: ['MAX: TWO FLOORS, RIGHT? I KNEW IT. TOBY OWES ME FIVE BITS.'] },
       { lines: ['MAX: THE DEEP LAB IS PAST THE RAVINE. TOBY SAYS IT GOES DOWN FOREVER.', 'MAX: I SAY IT GOES DOWN TWO FLOORS. WE\'LL SEE.'] },
     ]),
@@ -346,6 +348,7 @@ export const WILDWOOD: MapDef = {
           'TROLL: I HAD A BRIDGE ONCE. NOBODY PAID THE TOLL, SO IT LEFT.',
         ],
       },
+      { when: { flags: ['item:prism'], not: ['said.troll.night'] }, set: 'said.troll.night', lines: ['TROLL: NIGHTS AGAIN. GOOD. TROLLS GO TO STONE IN THE SUN. IT STARTS IN THE KNEES.'] },
       { lines: ['TROLL: GOOD HAT. IT HAS BEEN THROUGH A LOT. MIND THE RAVINE, LITTLE ONE.', '(THE HAT SMELLS FAINTLY OF FIREWORKS.)'] },
     ]),
     j: {
