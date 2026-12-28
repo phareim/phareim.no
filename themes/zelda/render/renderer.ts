@@ -71,7 +71,7 @@ function ensureFinalePainter(): void {
 }
 
 /** NPC looks that live on the town's beach and move on its slow beat. */
-const BEACH_LOOKS: ReadonlySet<string> = new Set(['hippie', 'smoker', 'guitar', 'bo', 'sleeper', 'twirler', 'bonfire'])
+const BEACH_LOOKS: ReadonlySet<string> = new Set(['hippie', 'smoker', 'guitar', 'bo', 'boatlet', 'sleeper', 'twirler', 'bonfire'])
 
 /** Seconds a fallen foe's white shape bursts before its poof (`Enemy.deathT`). */
 const DEATH_POP = 0.18
@@ -1617,7 +1617,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     for (const n of m.npcs) {
       // The beach's people move on its track's slow beat; everyone else steps at 2 Hz.
       const chill = BEACH_LOOKS.has(n.look)
-      const f = Math.floor(time * (chill ? BEACH_BEAT : 2) + (chill ? 0 : n.home.x)) % frameCount(n.look, 2)
+      // (Bo has his letter: he does not play again until the boat is out on the water, which is the next time one comes by.)
+      const still = n.look === 'bo' && s.flags['bo.letter'] && !m.npcs.some(q => q.id === 'bo.boat')
+      const f = still ? 0 : Math.floor(time * (chill ? BEACH_BEAT : 2) + (chill ? 0 : n.home.x)) % frameCount(n.look, 2)
       items.push({
         x: n.x,
         foot: 6 / T,

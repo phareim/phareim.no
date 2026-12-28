@@ -21,7 +21,7 @@
  * desktop. tests/portal-world.test.mjs checks both. The town has no enemies.
  * Tile legend: types.ts. Marker chars are listed in `marks` below.
  */
-import type { MapDef, Mark } from '../types'
+import type { MapDef, Mark, TalkAsk } from '../types'
 import { INTRO } from './intro'
 import { gateWarp, LEFT_BEHIND } from './gates'
 
@@ -32,6 +32,15 @@ export const TOWN_W = 40
 const SOUP = ['KEEPER: FORTY-ONE YEARS I KEPT THAT SHRINE. ONE TUESDAY I WENT HOME FOR SUPPER.', 'KEEPER: IT WAS ONLY SOUP.']
 const SET = 'KEEPER: THE SUN SET. I WENT UP AND WROTE IT DOWN. TONIGHT I AM SITTING UP WITH IT, TO BE SURE.'
 
+/** What Bo is told of the letter in the wood. The hero has never said a word, and NOTHING is the one time that is a lie. */
+const LETTER: TalkAsk = {
+  options: ['THE LETTER', 'NOTHING'],
+  replies: [
+    ['(HE READS IT. IT IS ONE WORD. IT TAKES HIM SOME TIME.)', 'BO: ...WELL. SHE SPELLED MY NAME RIGHT.', '(HE FOLDS IT BACK THE WAY IT WAS. NOT AS WELL.)'],
+    ['BO: NO. I DID NOT THINK SO.'],
+  ],
+  set: ['bo.letter', 'bo.turn'],
+}
 /** What the ghost remembers of his grave: two stones lie by the baker, and one of them has that man at its feet. */
 const BESIDE = 'GHOST: I HAD THE BAKER BESIDE ME. SHE ROSE EARLY. AT MY FEET, A MAN WHO WAS PROVED RIGHT.'
 /** A stone in the Hollow Graves, and what is cut in it. */
@@ -103,7 +112,7 @@ export const OVERWORLD: MapDef = {
     'TT~~~~~~~~~~~~~~~~~~=-t--------------tTTTT:?.o.....,.......:...........TT...,,...~~~~~~~~~~~~~~~~~.,,..T',
     'TT~~~~~~~~~~~~~~~~~~=------Æ-å-Å---Ș--TTTT....,,,,,,.....;;;;.....*....TT..,,..~~~~~~~~~~~~~~~~~~~~~,,.T',
     'TT~~~~~~~~~~~~~~~~~~=--é----æ-ø-------TTTTT..,.................;;......TT..,..~~~~~~~~~~~~~~~~~~~~~~~,.T',
-    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTTTT.,..:.....*.............:..TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~Ē~TTTTTT.,..:.....*.............:..TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~ĳ~~~~~~~~~~~~~~~~~TTTTT..,.....*..*..e.............TT..,.~~~~~~~~~.ŏ.~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTT...,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,===========.6.~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~Ƒ~~~~~~~~~~~~~~~~~TTTT:...;;;.......:.......;;.....,,,,,.~~~~~~~~~...~~~~~~~~~~~~,.T',
@@ -231,13 +240,27 @@ export const OVERWORLD: MapDef = {
             set: 'said.bo.alldecks',
             lines: ['BO: EIGHT REELS? LOOK, THE POND WAS DARK, THE HEADLIGHTS WERE GOOD, AND MOSTLY I LED IT.'],
           },
+          // The letter in the wood (`paperboat`, `paperwood.ts`): he asks once on top of everything. Told NOTHING he asks again, and
+          // given it he speaks of the boat till it is seen on the water, every other time (`bo.turn`: it has just been said).
+          { when: { flags: ['said.boat.read'], not: ['bo.asked'] }, set: 'bo.asked', lines: ['BO: YOU HAVE BEEN UP THERE. THERE WAS NOTHING FOR ME, WAS THERE?'], ask: LETTER },
+          { when: { flags: ['deck.label'], not: ['pw.done', 'said.bo.sign'] }, set: 'said.bo.sign', lines: ['BO: SHE WROTE IT ON A FIELD, SO NOBODY COULD SAY THEY DID NOT SEE IT. I SAW IT.'] },
           { when: { flags: ['item:prism'], not: ['item:trackEngine', 'pw.done', 'said.bo.night'] }, set: 'said.bo.night', lines: ['BO: TWO LIGHTS UP NORTH, LOW DOWN, CLOSE TOGETHER. ONLY AT NIGHT. ...I KNOW THOSE LIGHTS.'] },
-          { when: { flag: 'pw.done' }, lines: ['BO: SHE IS BACK? TALL, SWORD, GIVES ORDERS? ...SHE IS GOING TO ASK ABOUT THE VAN.'] },
-          { when: { item: 'trackEngine' }, lines: ['BO: THE LIGHTS ARE STILL ON? ...I TOLD THEM THAT WAS A GOOD VAN.'] },
-          { when: { flag: 'deck.window' }, lines: ['BO: I DID NOT CRASH IT. I PARKED IT. THE POND WAS NOT MARKED.'] },
-          ...['deck.whisper', 'deck.leader', 'deck.label'].map(flag => ({ when: { flag }, lines: ['BO: FORTY YEARS AGO? SURE I WAS THERE. I MORE OR LESS LED IT.'] })),
-          { lines: ['BO: THIS ONE HAS NO ENDING. I PLAY IT TILL PEOPLE LEAVE. IT WORKS EVERY TIME.'] },
+          { when: { flags: ['bo.asked'], not: ['bo.letter', 'bo.turn'] }, lines: ['BO: YOU ARE SURE THERE WAS NOTHING?'], ask: LETTER },
+          { when: { flags: ['bo.letter'], not: ['said.boat.afloat', 'bo.turn'] }, set: 'bo.turn', lines: ['BO: IT WAS A GOOD BOAT. SOMEBODY SHOULD PUT IT IN THE WATER.'] },
+          { when: { flag: 'pw.done' }, clear: 'bo.turn', lines: ['BO: SHE IS BACK? TALL, SWORD, GIVES ORDERS? ...SHE IS GOING TO ASK ABOUT THE VAN.'] },
+          { when: { item: 'trackEngine' }, clear: 'bo.turn', lines: ['BO: THE LIGHTS ARE STILL ON? ...I TOLD THEM THAT WAS A GOOD VAN.'] },
+          { when: { flag: 'deck.window' }, clear: 'bo.turn', lines: ['BO: I DID NOT CRASH IT. I PARKED IT. THE POND WAS NOT MARKED.'] },
+          ...['deck.whisper', 'deck.leader', 'deck.label'].map(flag => ({ when: { flag }, clear: 'bo.turn', lines: ['BO: FORTY YEARS AGO? SURE I WAS THERE. I MORE OR LESS LED IT.'] })),
+          { clear: 'bo.turn', lines: ['BO: THIS ONE HAS NO ENDING. I PLAY IT TILL PEOPLE LEAVE. IT WORKS EVERY TIME.'] },
         ],
+      },
+    },
+    // Folded again and put on the sea by the time one next comes by. Nobody says by whom.
+    'Ē': {
+      tile: '~',
+      ent: {
+        t: 'npc', id: 'bo.boat', look: 'boatlet', hide: { notFlag: 'bo.letter' }, later: true,
+        talk: [{ set: 'said.boat.afloat', lines: ['(A PAPER BOAT, FOLDED TWICE. ONE OF THE TIMES BADLY. IT FLOATS.)'] }],
       },
     },
     // ---- The gate into the Paperwood (gates.ts): the warp's entry over there is `gate-<id>` ----

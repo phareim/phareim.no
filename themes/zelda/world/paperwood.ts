@@ -11,10 +11,10 @@
  * Label, where the pencil lies → with it the three slack tapes: into the Take-up Reel from the north or the east, and
  * down under RECORD.
  */
-import type { Dir, MapDef, Mark, NpcLook, TalkBranch } from '../types'
+import type { Cond, Dir, MapDef, Mark, NpcLook, TalkBranch } from '../types'
 import { gateHome } from './gates'
 
-const npc = (id: string, look: NpcLook, talk: TalkBranch[], extra: { wander?: boolean; dir?: Dir } = {}, tile: Mark['tile'] = '.'): Mark =>
+const npc = (id: string, look: NpcLook, talk: TalkBranch[], extra: { wander?: boolean; dir?: Dir; hide?: Cond } = {}, tile: Mark['tile'] = '.'): Mark =>
   ({ tile, ent: { t: 'npc', id, look, talk, ...extra } })
 const at = (...tiles: Array<[number, number]>) => tiles.map(([x, y]) => y * 96 + x)
 
@@ -308,10 +308,11 @@ export const PAPERWOOD: MapDef = {
       { when: { view: 'iso', notFlag: 'pw.done' }, lines: ['SOLDIER: HALT! THERE ARE A HUNDRED OF US ON THIS SIDE. DO NOT COUNT TOO CLOSELY.'] },
       { lines: ['SOLDIER: HALT! WHO GOES THERE, AND WHO IS WINNING?', 'SOLDIER: I AM TO HOLD THIS TREE UNTIL RELIEVED. THAT WAS A WEDNESDAY.'] },
     ]),
+    // (Read, it is a thing Bo can be told of: `overworld.ts`. Once he has it, it lies here no more.)
     l: npc('paperboat', 'paperboat', [
-      { when: { view: 'iso' }, lines: ['(ON THIS SIDE IT IS STILL A LETTER. "DEAR BO," IT SAYS, "NO.")'] },
+      { when: { view: 'iso' }, set: 'said.boat.read', lines: ['(ON THIS SIDE IT IS STILL A LETTER. "DEAR BO," IT SAYS, "NO.")'] },
       { lines: ['(A PAPER BOAT, A LONG WAY FROM ANY WATER. SOMEBODY FOLDED IT IN A TEMPER.)'] },
-    ], {}, ','),
+    ], { hide: { flag: 'bo.letter' } }, ','),
 
     // ---- Foes ----
     f: { tile: ':', ent: { t: 'enemy', kind: 'silverfish' } },

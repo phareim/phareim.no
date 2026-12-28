@@ -51,7 +51,7 @@ const PEOPLE = {
     happen: [['item:cassette'], ['item:sword', 'item:bombBag'], ['pw.done'], ['luna'], ['grave.found'], ['gateShut'], night],
     due: [[['item:bombBag', 'grave.found'], 'got:ghost:bits50'], [['item:bombBag'], 'grave.asked']],
   },
-  'q.act.busker': { happen: [['deck.whisper'], ['deck.leader'], ['deck.label'], ['deck.window'], ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], ['item:trackEngine'], ['pw.done'], night], due: [] },
+  'q.act.busker': { happen: [['deck.whisper'], ['deck.leader'], ['deck.label'], ['deck.window'], ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], ['item:trackEngine'], ['pw.done'], night, ['said.boat.read'], ['said.boat.afloat']], due: [[['said.boat.read'], 'bo.letter']] },
   'q.map.kid': { happen: [['pw.done'], night], due: [] },
   'kid': { happen: [['item:bombBag'], night], due: [[['item:bombBag'], 'said.kid.chest']] },
   'ferryman': { happen: [['luna'], ['luna.home'], ['gateShut'], night], due: [] },
@@ -145,7 +145,7 @@ describe('the promise', () => {
       // And nobody has a line of the wood, or of the king's fall, that no order brings out.
       for (const b of entOf(id).talk) {
         const w = b.when ? JSON.stringify(b.when) : ''
-        if (/pw\.|deck\.|said\.|track|bridge|under\.|fell|\.night|grave\.|ghost\.|"flags?":\[?"boss"/.test(w) || b.clear === 'ghost.turn') assert.ok(heard.has(b.lines.join('|')), `${id} is never heard to say: ${b.lines[0]}`)
+        if (/pw\.|deck\.|said\.|track|bridge|under\.|fell|\.night|grave\.|ghost\.|bo\.|"flags?":\[?"boss"/.test(w) || b.clear) assert.ok(heard.has(b.lines.join('|')), `${id} is never heard to say: ${b.lines[0]}`)
       }
     }
     assert.ok(states > 500, `${states} states`)
@@ -286,6 +286,39 @@ describe('what the wood leaves in the old places', () => {
     Z.enterMap(Z.WORLD, s, 'wildwood', 'mossa', [])
     P.talkTo(s, 'alma')
     assert.equal(s.flags['pw.alma.met'], true)
+  })
+
+  it('the letter in the wood can be given to Bo or kept from him, for as long as he asks; given, it floats when one next comes by', () => {
+    const s = beside('paperboat', ['item:cassette'])
+    const lies = id => s.map.npcs.some(n => n.id === id)
+    P.pressA(s)
+    assert.ok(!s.flags['said.boat.read'], 'on Side A it is a boat')
+    Z.setViewRule(s, 'iso')
+    P.pressA(s)
+    assert.ok(s.flags['said.boat.read'])
+    Z.setViewRule(s, 'flat')
+    // NOTHING, twice; what he has always said is said in between.
+    P.talkTo(s, 'q.act.busker', { second: true })
+    assert.ok(s.flags['bo.asked'] && !s.flags['bo.letter'])
+    const said = []
+    for (let i = 0; i < 4; i++) {
+      s.hero.talkRest = 0
+      P.step(s, inp({ aPress: true, a: true }))
+      said.push(s.dialog.lines[0])
+      if (s.dialog.ask) P.other(s)
+      P.settle(s)
+    }
+    assert.deepEqual(said.map(l => l === 'BO: YOU ARE SURE THERE WAS NOTHING?'), [false, true, false, true])
+    P.pressA(s)
+    P.pressA(s)
+    assert.ok(s.flags['bo.letter'], 'THE LETTER')
+    assert.ok(!lies('bo.boat'), 'not under his eyes')
+    Z.enterMap(Z.WORLD, s, 'overworld', 'start', [])
+    assert.ok(lies('bo.boat'))
+    P.talkTo(s, 'bo.boat')
+    assert.ok(s.flags['said.boat.afloat'])
+    Z.enterMap(Z.WORLD, s, 'paperwood', 'heads', [])
+    assert.ok(!lies('paperboat'), 'and not in the wood any more')
   })
 
   it('Luna says it once at the hole in the wood, does not go down, and is there again when the hero is up', () => {

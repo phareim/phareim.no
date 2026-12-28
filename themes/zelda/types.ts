@@ -531,6 +531,8 @@ export type EntDef =
     t: 'npc'; id: string; look: NpcLook; dir?: Dir; talk: TalkBranch[]; wander?: boolean
     /** Not there while this holds (checked on load, after every talk and, where it asks which side the tape is on, on every turn). */
     hide?: Cond
+    /** Once `hide` lets go of it, it is there the next time its map is entered: never put out under the hero's eyes. */
+    later?: true
     /** Joins the hero as a follower once `hide` holds after a talk (Luna). */
     join?: boolean
     /** Somebody who was here then (`engine/ghosts.ts`): seen on Side B only, never in the way, never talks (`talk: []`). */
@@ -582,7 +584,8 @@ export type EntDef =
   | ExitDef
 
 export type NpcLook = 'psiblock' | 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 'petter' | 'luna' | 'mossa' | 'dusty' | 'toby' | 'max' | 'owl' | 'troll' | 'hippie' | 'smoker' | 'guitar' | 'bo' | 'sleeper' | 'twirler' | 'bonfire' | 'guard' | 'barmaid' | 'tree'
-  | 'boatlet' | 'rack' // a paper boat on the sea, and a washing line of rockets: drawn, and nobody has put them out yet
+  | 'boatlet' // a paper boat on the sea
+  | 'rack' // a washing line of rockets: drawn, and nobody has put it out yet
   // The Paperwood: the three heads, the bridge, the folk of folded paper, Folio and his cat
   | 'headErase' | 'headRecord' | 'headPlay' | 'bridge' | 'papersoldier' | 'paperboat' | 'folio' | 'stamp'
   // Forty years ago: Alma, Mossa at nineteen, Bo at thirty, Lord Overdub; and Bert, sitting, after
