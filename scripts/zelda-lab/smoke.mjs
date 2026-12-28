@@ -162,15 +162,23 @@ try {
     }, { ...PLAY, news: false, swung: true })
   }
   if (await b.eval('!!window.__zelda')) {
-    // The chain's card edge is a colour of its own: its pixels are counted with the hook in, and with it held out.
-    const edge = () => b.eval(`(() => { const a = document.querySelector('canvas.zelda-canvas'), c = document.createElement('canvas'); c.width = a.width; c.height = a.height; const g = c.getContext('2d'); g.drawImage(a, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 203) + Math.abs(d[i + 1] - 176) + Math.abs(d[i + 2] - 156) < 24) n++; return n })()`)
+    // The chain's card edge is a colour other cards have too, and the town moves. So: the pixels that have it every time the hook
+    // is held out, and never while it is in, before or after; from one to three tiles right of the hero (who is in the middle, and
+    // whose own card changes as he throws).
+    const look = kind => b.eval(`(() => { const a = document.querySelector('canvas.zelda-canvas'), c = document.createElement('canvas'); c.width = a.width; c.height = a.height; const g = c.getContext('2d'); g.drawImage(a, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; const e = window.__edge ??= { in: new Uint8Array(d.length / 4), out: new Uint8Array(d.length / 4) }; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 203) + Math.abs(d[i + 1] - 176) + Math.abs(d[i + 2] - 156) < 24) e.${kind}[i / 4]++ })()`)
+    const looks = async (kind) => { for (let i = 0; i < 4; i++) { await b.sleep(250); await look(kind) } }
+    const reel = held => b.eval(held
+      ? `(() => { const s = window.__zelda.state, h = s.hero; const k = { x: h.x + 3, y: h.y, dx: 1, dy: 0, dist: 3, phase: 'out', to: null, hit: [], carrying: [] }; Object.defineProperty(s, 'hook', { configurable: true, enumerable: true, get: () => ({ ...k }), set() {} }) })()`
+      : `Object.defineProperty(window.__zelda.state, 'hook', { configurable: true, enumerable: true, writable: true, value: null })`)
     await check('the hook is seen on its way out', async () => {
-      const before = await edge()
-      await b.eval(`(() => { const s = window.__zelda.state, h = s.hero; const k = { x: h.x + 3, y: h.y, dx: 1, dy: 0, dist: 3, phase: 'out', to: null, hit: [], carrying: [] }; Object.defineProperty(s, 'hook', { configurable: true, enumerable: true, get: () => ({ ...k }), set() {} }) })()`)
-      await b.sleep(500)
-      const more = await edge() - before
-      if (more < 60) console.log(`     (${more} px of the chain)`)
-      await b.eval(`window.__chain = ${more >= 60}; Object.defineProperty(window.__zelda.state, 'hook', { configurable: true, enumerable: true, writable: true, value: null })`)
+      await looks('in')
+      await reel(true)
+      await looks('out')
+      await reel(false)
+      await looks('in')
+      const seen = await b.eval(`(() => { const e = window.__edge, w = document.querySelector('canvas.zelda-canvas').width; let n = 0; for (let i = 0; i < e.in.length; i++) { const x = (i % w) / w; if (x > 0.6 && x < 0.78 && e.out[i] === 4 && !e.in[i]) n++ } return n })()`)
+      if (seen < 40) console.log(`     (${seen} px of the chain)`)
+      await b.eval(`window.__chain = ${seen >= 40}`)
     }, { ...PLAY, chain: true })
   }
   if (await b.eval('!!window.__zelda')) {
