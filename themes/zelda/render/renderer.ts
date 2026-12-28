@@ -17,7 +17,7 @@
  */
 import type { Dir, Enemy, GameEvent, GameState, ViewSide, World } from '../types'
 import { BOMB_FUSE, CLEAVE_WINDOW, FLIP_CHOP, KNOCK_TIME, ROLL_TIME, SPIN_TIME, TEMPEST, TILE, WINDUP, roomed } from '../types'
-import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, DAY_LENGTH, deckPlays, decalsShown, ghostsOn, heroZ, HOURS, mapDef, mapInfo, onDayRoad, shardPos, swingAngle, swingDur, tapeTaut, toughOpen, winding } from '../engine/index'
+import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, DAY_LENGTH, deckPlays, decalsShown, ghostsOn, heroZ, HOURS, mapDef, mapInfo, onDayRoad, shardPos, swingAngle, swingDur, tapeTaut, tempestReach, toughOpen, winding } from '../engine/index'
 import { itemSpriteName } from './itemIcon'
 import { dayLook, nightOf, type DayLook } from './daylight'
 import { drawText, textWidth } from '../../base/pixel/font'
@@ -48,13 +48,14 @@ import { drawBeams, drawMovingMirror, queuePuzzles } from './puzzleTiles'
 import { createTurn, createTurnClock, ease } from './turn'
 import { createShade } from './shade'
 import { PAL } from './sprites'
-import { createBlow, HURT, SHOCK, type Chop, type Flash } from './blow'
-import { drawDoor, drawDying, hudStands, type DoorFrame } from './door'
+import { createBlow, HURT, SHOCK, type Chop, type Flash, type Held } from './blow'
+import { cutGlow, drawDoor, drawDying, hudStands, type DoorFrame } from './door'
 import { drawGhosts, GHOST_LIGHT } from './ghost'
 import { drawBossStrip, onStrip, skinFor } from './hudPaper'
 import { queueWildlife } from './wildlife'
 import { queueLife } from './life'
 import { treeNow } from './tree'
+import { wake } from '../pace'
 import type { SideKit } from './side'
 import { loadSideStage, sideMissing, sideStage, wantSideStage, type SideStage } from './sideStage'
 import { isEngineId, resolveParams, type EngineId, type ParamValues } from '../viewParams'
@@ -364,7 +365,7 @@ export interface Kit {
   ambient(s: GameState, ui: FrameUI, lights: Light[]): string
   projectiles(g: G, s: GameState, place: Place, dirOf?: (vx: number, vy: number) => Vec): void
   /** The effects that glow by themselves, and the tough foes' and bosses' bars (`foes`: how this view draws their figures). */
-  fx(g: G, s: GameState, dt: number, place: Place, paused: boolean, squash?: number, foes?: FoeView): void
+  fx(g: G, s: GameState, dt: number, place: Place, paused: boolean, foes?: FoeView): void
   /**
    * The camera's kick from the last blow, in tiles (world axes): the picture leans that far along the blow and
    * settles in a few hundredths of a second. Zero under reduced motion.
@@ -496,6 +497,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let kick = { x: 0, y: 0, at: -1, life: 0.09 }
   /** Effects at the hero, waiting for the frame's state: a roll's dust, a lunge's. */
   let heroFx: Array<'roll' | 'lunge'> = []
+  /** The finds that have had to wait, and when each came. */
+  const risen = new WeakMap<object, number>()
   /** Frames drawn (it counts on in a hitstop, when the clock stands still): struck foes shiver by it. */
   let frameN = 0
   let frameHitStop = false
@@ -701,10 +704,6 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           fx.push(fxSprite('poof', 0.36, e.x, e.y, -0.1))
           spark(e.x, e.y, 8, '#ff2fa0', 4, 0.5)
           pulse(e.x, e.y, 3, '#ff2fa0', 0.2)
-          if (e.kind === 'king' || e.kind === 'knight') {
-            for (let i = 0; i < 6; i++) fx.push(fxSprite('boom', 0.5, e.x + (Math.random() - 0.5) * 2.5, e.y + (Math.random() - 0.5) * 2, -i * 0.18))
-            flash = { t: 0.5, color: '#ffffff' }
-          }
           break
         case 'clank': {
           const color = '#ffd23f'
@@ -911,7 +910,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
    * blade overhead before the chop; the COMET is the finisher's lunge, blade first; the TEMPEST turns the swing
    * round twice; the HOP is the run's own frames, low, off the ground with both feet, low again, facing the foe.
    */
-  function airFrame(s: GameState): { name: string; flip: boolean; rot: number; blade: null | { a: number; reach: number; screen?: boolean } } {
+  function airFrame(s: GameState): { name: string; flip: boolean; rot: number; blade: Held | null } {
     const h = s.hero
     const a = h.air!
     const { key, flip } = dirKey(h.dir)
@@ -935,7 +934,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         const seq: Dir[] = ['down', 'left', 'up', 'right']
         const start = seq.indexOf(h.dir)
         const dd = dirKey(seq[(start + Math.floor(p * 4 * TEMPEST.turns)) % 4]!)
-        return { name: `hero_${dd.key}_atk`, flip: dd.flip, rot: 0, blade: { a: turn, reach: 12 } }
+        return { name: `hero_${dd.key}_atk`, flip: dd.flip, rot: 0, blade: { a: turn, reach: 12, tip: tempestReach(s) } }
       }
       case 'hop': return { name: p < 0.14 ? `hero_${key}_run_1` : p < 0.82 ? `hero_${key}_hop` : `hero_${key}_run_4`, flip, rot: 0, blade: null }
     }
@@ -993,6 +992,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (h.act === 'air' && h.air) {
       const f = airFrame(s)
       const away = facingDir(h.dir, facing) === 'up'
+      blow.body(f.name, f.flip)
       if (f.blade && away) blow.held(g, s, x, feet - 7, lights, f.blade)
       if (!heroBare) putRot(g, f.name, x, feet, f.flip, f.rot)
       if (f.blade && !away) blow.held(g, s, x, feet - 7, lights, f.blade)
@@ -1000,8 +1000,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     // FLIP CUT's chop, held a moment after landing.
     if (chopAt && (h.act === 'idle' || h.act === 'walk') && time - chopAt.at < 0.14 && time >= chopAt.at) {
+      blow.body(`hero_${key}_atk_land`, flip, ...heroSquash(s))
       if (!heroBare) put(g, `hero_${key}_atk_land`, x, feet, flip, false, ...heroSquash(s))
-      blow.held(g, s, x, feet - 7, lights, { a: chopAt.a, reach: 12 })
+      blow.held(g, s, x, feet - 7, lights, { a: chopAt.a, reach: 12, tip: FLIP_CHOP.reach })
       return
     }
     let name = `hero_${key}_0`
@@ -1067,6 +1068,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         const start = seq.indexOf(h.dir)
         const dd = dirKey(seq[(start + Math.floor(p * 4 * turns)) % 4]!)
         name = `hero_${dd.key}_atk`
+        blow.body(name, dd.flip)
         if (!heroBare) put(g, name, x, feet, dd.flip)
         blow.spun(g, s, x, feet - 7, lights)
         return
@@ -1083,6 +1085,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (h.lip && !blade && (h.act === 'idle' || h.act === 'walk')) name = `hero_${key}_lip_${frameReduced ? 0 : Math.floor(h.lip.t * (h.lip.t < 1.5 ? 9 : 4)) % 2}`
     // Blade behind the body when facing up (on the screen: a turned camera may see another side).
     const away = facingDir(h.dir, facing) === 'up'
+    blow.body(name, mirror, sx, sy)
     if (blade && away) blow.held(g, s, x, feet - 7, lights)
     if (!heroBare) put(g, name, x, feet, mirror, false, sx, sy)
     if (blade && !away) blow.held(g, s, x, feet - 7, lights)
@@ -1148,6 +1151,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     aim: a => aim(a),
     camera: () => ({ x: camX, y: camY }),
     bare: () => heroBare,
+    side: () => !!sideHiRes,
     blit,
   })
 
@@ -1186,9 +1190,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const away = facingDir(way, facing) === 'up'
     // (Nearly whole: it stands on lit keys and in lamplight, and it has to be seen from across the room.)
     g.globalAlpha = frameReduced || Math.sin(time * 5) > -0.6 ? 1 : 0.86
-    const drawIts = () => { if (blade) blow.blade(g, x, feet - 7, aim(blade.a), { arc, ink: 'echo', rx: blade.reach }) }
-    if (away) drawIts()
     const c = echoSprite(`hero_${key}_${pose}`, flip)
+    const drawIts = () => { if (blade) blow.blade(g, x, feet - 7, aim(blade.a), { arc, ink: 'echo', rx: blade.reach, body: c }) }
+    if (away) drawIts()
     g.drawImage(c, Math.round(x - c.width / 2), Math.round(feet - c.height))
     if (!away) drawIts()
     g.globalAlpha = 1
@@ -1224,11 +1228,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       case 'skull': return { name: hurt ? 'skull_hurt' : e.ai.mode === 'hop' || e.ai.mode === 'dodge' ? 'skull_jump' : `skull_${f('skull')}`, flip: false }
       case 'eye': return { name: 'eye', flip: false }
       case 'blade': return { name: 'blade', flip: false }
-      case 'knight': return { name: hurt ? (key === 'up' ? 'knight_up_hurt' : 'knight_hurt') : `knight_${key}_${e.ai.mode === 'charge' ? fast(`knight_${key}`) : f(`knight_${key}`)}`, flip }
-      case 'king': return { name: e.flash > 0 || e.ai.mode === 'down' ? 'king_hurt' : `king_${f('king')}`, flip: false }
+      // (Drawn in `foes/`: this is their likeness, `sprites.ts`.)
+      case 'knight': case 'llama': return { name: `${e.kind}_down_0`, flip: false }
+      case 'king': return { name: 'king_0', flip: false }
       case 'hound': return { name: hurt ? 'hound_hurt' : e.ai.mode === 'tell' ? 'hound_open' : `hound_${key}_${e.ai.mode === 'lunge' ? 1 : f(`hound_${key}`)}`, flip }
       case 'drone': return { name: hurt ? 'drone_hurt' : `drone_${fast('drone')}`, flip: false }
-      case 'llama': return { name: e.ai.mode === 'aim' ? 'llama_spit' : `llama_${key}_${e.ai.mode === 'charge' ? fast(`llama_${key}`) : f(`llama_${key}`)}`, flip }
       case 'mistral': return { name: e.ai.mode === 'down' ? 'mistral_down' : `mistral_${Math.floor(time * (e.ai.mode === 'blow' ? 14 : 7)) % frameCount('mistral', 4)}`, flip: false }
       case 'deepseek': return { name: e.ai.tell > 0 && e.ai.mode === 'up' ? 'deepseek_bite' : `deepseek_${f('deepseek')}`, flip: e.dir === 'left' }
       case 'gemini': {
@@ -1591,7 +1595,11 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       if (d.kind === 'bit5' || d.kind === 'key') lights.push({ x: d.x, y: d.y, r: 0.9, color: d.kind === 'key' ? '#ffd23f' : '#2f5fd0', a: 0.5 })
     }
     for (const p of m.pickups) {
-      if (p.hidden) continue
+      if (p.hidden) { risen.set(p, Infinity); continue }
+      // What had to be waited for stands up out of the floor. (The prism has been there all along.)
+      if (risen.get(p) === Infinity) risen.set(p, p.item === 'prism' || ui.reducedMotion ? 0 : time)
+      const low = Math.ceil(Math.max(0, 1 - (time - (risen.get(p) ?? 0)) / 0.2) * 4) * 4
+      if (low) wake(0.1)
       // (One heart piece lies there as what it is kept in, and that is running.)
       const icon = p.id === 'mossa.watch' ? `item_watch_${ui.reducedMotion ? 0 : Math.floor(time * 2) % 4}` : itemSpriteName(p.item)
       const bob = p.shop || ui.reducedMotion ? 0 : Math.round(Math.sin(time * 3 + p.x) * 1.5)
@@ -1606,13 +1614,15 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           const px = p.x * T - cx
           const py = p.y * T - cy
           if (!p.shop) shadow(g, px, py + 5, 8)
-          put(g, icon, px, py + 5 - (p.shop ? 3 : 2) + bob)
+          if (low) { g.save(); g.beginPath(); g.rect(px - 16, py - 32, 32, 36); g.clip() }
+          put(g, icon, px, py + 5 - (p.shop ? 3 : p.item === 'prism' ? 4 : 2) + bob + low)
+          if (low) g.restore()
           // What lies there to be picked up glints now and then.
-          if (!p.shop && !ui.reducedMotion) chestStar(g, px + 4, py - 6 + bob, time, Math.round(p.x * 7 + p.y * 13))
+          if (!p.shop && !low && !ui.reducedMotion) chestStar(g, px + 4, py - 6 + bob, time, Math.round(p.x * 7 + p.y * 13))
           if (p.shop) priceTag(g, Math.round(px) + 8, Math.round(py) + 2, p.shop.price, s.inv.bits >= p.shop.price)
         },
       })
-      lights.push({ x: p.x, y: p.y - 0.3, r: p.item === 'prism' ? 4 : 1.8, color: p.item === 'prism' ? '#ffd23f' : p.item === 'heartContainer' || p.item === 'heartPiece' ? '#ff2fa0' : '#ffd23f', a: 0.8 })
+      lights.push({ x: p.x, y: p.y - 0.3, r: p.item === 'prism' ? 3 : 1.8, color: p.item === 'prism' ? '#7cf8f8' : p.item === 'heartContainer' || p.item === 'heartPiece' ? '#ff2fa0' : '#ffd23f', a: 0.8 })
     }
     for (const n of m.npcs) {
       // The beach's people move on its track's slow beat; everyone else steps at 2 Hz.
@@ -1879,7 +1889,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       blow.flash(g, s, flash, vw, vh, ui.reducedMotion)
       if (!ui.paused) flash.t -= dt
     }
-    const f: DoorFrame = { s, vw, vh, at: place(s.hero.x, s.hero.y, 0.5), reach, time, dt: ui.paused ? 0 : dt, reduced: ui.reducedMotion }
+    const at = place(s.hero.x, s.hero.y, 0.5)
+    const tile = place(s.hero.x + 1, s.hero.y, 0.5).x - at.x
+    const f: DoorFrame = { s, vw, vh, at, tile, reach, time, dt: ui.paused ? 0 : dt, reduced: ui.reducedMotion }
     return Math.max(drawDying(g, f), drawDoor(g, f))
   }
 
@@ -1929,6 +1941,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       bg.imageSmoothingEnabled = false
       glows(bg)
       bg.globalAlpha = 1
+      cutGlow(bg, vw, vh)
       screen.globalCompositeOperation = 'lighter'
       // More than the classic amount is the same glow laid on again.
       for (let b = finish.bloom; b > 0; b -= 1) {
@@ -2435,7 +2448,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     g.globalAlpha = 1
   }
 
-  function drawFx(g: G, s: GameState, dt: number, place: Place, paused: boolean, squash = 1, foes: FoeView = {}) {
+  function drawFx(g: G, s: GameState, dt: number, place: Place, paused: boolean, foes: FoeView = {}) {
     const h = s.hero
     // A hero held on a stair by a blow is told to push (`side.ts`).
     if (s.map.shoved) sideStage()?.drawStairPush(g, s, world, place, time, frameReduced)
@@ -2513,7 +2526,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         g.drawImage(spr, Math.round(at.x - spr.width / 2), Math.round(at.y - spr.height / 2))
         continue
       }
-      if (f.kind === 'ring') { blow.ring(g, f.name === 'hero' ? place(s.hero.x, s.hero.y) : place(f.x, f.y, lift / T), f, p, squash); continue }
+      if (f.kind === 'ring') { blow.ring(g, f.name === 'hero' ? place(s.hero.x, s.hero.y) : place(f.x, f.y, lift / T), f, p); continue }
       if (!paused) {
         f.x += f.vx * dt
         f.y += f.vy * dt

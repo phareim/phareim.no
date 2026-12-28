@@ -1267,6 +1267,16 @@ export interface PaperStandees {
   dispose(): void
 }
 
+/** What is light and no card (a picture all of whose dots are seen through): unlit, and no shade of it on the floor. */
+export const lightMaterial = (map: THREE.Texture) => new THREE.MeshBasicMaterial({
+  map,
+  transparent: true,
+  opacity: 0.78,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  forceSinglePass: true, // one flat card: three's two passes (back, front) would only draw it twice
+})
+
 /**
  * Create the 8-bit die-cut paper-doll standee system mounted into `stage.actorGroup`.
  */
@@ -1899,14 +1909,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     let material: THREE.Material
     let depthMaterial: THREE.MeshDepthMaterial | null = null
     if (isTranslucent) {
-      material = new THREE.MeshBasicMaterial({
-        map,
-        transparent: true,
-        opacity: 0.78,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        forceSinglePass: true, // one flat card: three's two passes (back, front) would only draw it twice
-      })
+      material = lightMaterial(map)
     } else {
       material = createPaperStandeeMaterial({
         map,
@@ -2044,14 +2047,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     let material: THREE.Material
     let depthMaterial: THREE.MeshDepthMaterial | null = null
     if (isTranslucent) {
-      material = new THREE.MeshBasicMaterial({
-        map,
-        transparent: true,
-        opacity: 0.78,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        forceSinglePass: true, // one flat card: three's two passes (back, front) would only draw it twice
-      })
+      material = lightMaterial(map)
     } else {
       material = createPaperStandeeMaterial({
         map,

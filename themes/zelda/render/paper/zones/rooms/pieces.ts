@@ -187,19 +187,6 @@ export function glass(motif: Motif, tint: 'cyan' | 'rose' | 'amber' | 'green'): 
   return a.rows(17 - Math.floor(rows[0]!.length / 2), 9 - Math.floor(rows.length / 2), rows, { y: I.ambL, w: I.whtL })
 }
 
-/** A window with nothing in it but static: the king's. `w` by 17. */
-export function hissGlass(w: number, crowned: boolean): Art {
-  const a = new Art(w, 17)
-  a.rect(0, 0, w, 17, I.dark).rect(1, 1, w - 2, 15, I.vi2).rect(1, 1, w - 2, 1, I.vi3).rect(2, 2, w - 4, 13, I.dark)
-  a.fill((x, y) => x > 3 && x < w - 3 && y > 3 && y < 14, (x, y) => I.hiss0 + ((Math.floor(rnd(x >> 1, y | 0, 77) * 8) + (y >> 1)) % 8))
-  for (let x = 12; x < w - 8; x += 12) a.rect(x, 3, 1, 11, I.dark)
-  if (crowned) {
-    const c = w >> 1
-    a.rect(c - 8, 3, 16, 11, I.dark).rows(c - 7, 4, ['y.....y.....y', 'yy...yyy...yy', 'yyy.yyyyy.yyy', 'yyyyyyyyyyyyy', 'yryyyyryyyyry', 'yyyyyyyyyyyyy'], { y: I.ambL, r: I.redL }).rect(c - 7, 11, 13, 1, I.ambD)
-  }
-  return a
-}
-
 // ---- The labs ------------------------------------------------------------------------------------------------------
 
 const BAY = 60

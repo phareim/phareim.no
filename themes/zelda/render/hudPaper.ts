@@ -330,12 +330,15 @@ export function drawBossStrip(g: G, s: GameState, skin: HudSkin, at: StripPlace)
   if (low !== strip.low) Object.assign(strip, { low, t: 0 })
   const beside = vw - safe.right - CORNER_W - at.hudEnd - 4
   const top = !low && beside >= LEAST
-  const w = Math.min(top ? beside : vw - safe.left - safe.right - 14, 264)
+  // (Upright it keeps to the chart's left where that is wide enough: a row higher, off what stands along the back wall.)
+  const lane = vw - safe.right - CORNER_W - safe.left - 2
+  const under = !low && !top && lane >= LEAST
+  const w = Math.min(top ? beside : under ? lane : vw - safe.left - safe.right - 14, 264)
   const one = w >= 236
   const h = one ? 15 : 25
-  const x = top ? at.hudEnd + 4 + Math.floor((beside - w) / 2) : safe.left + Math.round((vw - safe.left - safe.right - w) / 2)
+  const x = top ? at.hudEnd + 4 + Math.floor((beside - w) / 2) : under ? safe.left + 2 : safe.left + Math.round((vw - safe.left - safe.right - w) / 2)
   const slide = at.reduced ? 0 : Math.ceil(Math.max(0, 1 - strip.t / SLIDE, 1 - (STAYS - strip.down) / SLIDE) * 3) * 8
-  const y = low ? vh - safe.bottom - h - 4 + slide : (top ? safe.top + 3 : Math.max(at.hudFoot + 4, vw - CORNER_W < x + w ? safe.top + CORNER_FOOT : 0)) - slide
+  const y = low ? vh - safe.bottom - h - 4 + slide : (top ? safe.top + 3 : Math.max(at.hudFoot + 4, vw - safe.right - CORNER_W < x + w ? safe.top + CORNER_FOOT : 0)) - slide
 
   const side: Side = skin === PAPER_B ? 'B' : 'A'
   const ink = INK[side]
