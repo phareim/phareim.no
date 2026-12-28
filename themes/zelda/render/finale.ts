@@ -1,6 +1,6 @@
 /**
  * The ending's pictures (`MapDef.finale` in `../world/understory.ts`, played by `../engine/finale.ts`): one function a
- * name, each drawing one frame of `f.w` × `f.h` HUD px, wide on a desk and narrow and tall on a phone. The first three
+ * name, each drawing one frame of `f.w` × `f.h` px of its own grid, wide on a desk and narrow and tall on a phone. The first three
  * are one move of the camera, upward: the shelves let go, the tapes and everybody on them rise past the sheets the wood
  * is made of, and out over its crowns, whose lamps light as they pass. Then the one with the hat, the two sisters, what
  * is left of the sky, and the iron. Under reduced motion (`f.reduced`) each stands still at its best moment. The people are
@@ -649,7 +649,7 @@ const upright = (f: { w: number; h: number }) => f.h > f.w * 1.5
 const NEAR = new Set(['sisters', 'king', 'iron'])
 const PICTURES: Record<string, (g: G, f: FinaleFrame) => void> = { shelves, sheets, crowns, hat, sisters, king, iron: (g, f) => (upright(f) ? helped : ironed)(g, f) }
 let plate: Canvas | null = null
-/** Where the HUD's pixels are small (a phone's whole screen in single points), a picture is painted at half size or less and laid on larger. */
+/** Where the grid's pixels are small (a phone's whole screen in single points), a picture is painted at half size or less and laid on larger. */
 export const paintFinale: FinalePainter = (g, f) => {
   const paint = PICTURES[f.picture]
   const k = NEAR.has(f.picture) && upright(f) ? max(1, round(f.w / 130)) : max(1, floor(min(f.w / 180, f.h / 190)))

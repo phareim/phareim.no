@@ -21,7 +21,7 @@ import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, deck
 import { itemSpriteName } from './itemIcon'
 import { dayLook, nightOf, type DayLook } from './daylight'
 import { drawText, textWidth } from '../../base/pixel/font'
-import { CALLOUT_TIME, drawBanner, drawCallout, drawDialog, drawHud, drawMoves, drawPause, drawSlow, drawViewStrip, HIRES_WINDOW_SKIN, hudFont, hudGrid, hudScale, menuTabs, menuTabsY, NEON_SKIN, type Callout, type HudSkin, type MenuPage } from './hud'
+import { CALLOUT_TIME, drawBanner, drawCallout, drawDialog, drawHud, drawMoves, drawPause, drawSlow, drawViewStrip, HIRES_WINDOW_SKIN, hudFont, hudGrid, hudScale, menuTabs, menuTabsY, NEON_SKIN, screenGrid, type Callout, type HudSkin, type MenuPage } from './hud'
 import { drawMapPage, pageBottom, targetOnScreen } from './mapPage'
 import { drawItemsPage } from './itemsPage'
 import { drawBookPage, type BookFilter, type BookView } from './bookPage'
@@ -439,6 +439,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** The HUD canvas of a skin with finer pixels than the scene's (`fineHud`); none until one is worn. */
   let hudFine: HTMLCanvasElement | null = null
   let hgFine: G | null = null
+  /** The ending's picture (`endingPicture`); none until there is one. */
+  let plate: HTMLCanvasElement | null = null
   let bloom = makeCanvas(1, 1)
   let bg = bloom.getContext('2d')!
   /** Dedicated 2× hi-res buffers for side-view (`kind: 'side'`) maps (32 px/tile), allocated lazily. */
@@ -2018,7 +2020,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     return (skin.density ?? 1) > 1 && hudBaseScale < 2 && skin.coarse ? skin.coarse() : skin
   }
 
-  /** Where a skin's HUD lies on the screen . */
+  /** Where a skin's HUD lies on the screen. */
   function hudSpace(skin: HudSkin = NEON_SKIN): { scale: number; ox: number; oy: number; vw: number; vh: number } {
     skin = wearable(skin)
     const hs = hudScale(hudBaseScale, W, H, skin.density)
@@ -2080,6 +2082,27 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** The dialog the box's side was taken for, and the hero's row it was taken by. */
   let dialogRow: { of: unknown; y: number } = { of: null, y: 0 }
 
+  /**
+   * The ending's picture, on a grid of its own (`screenGrid`): a phone's letters are larger than its people and its iron
+   * are drawn for.
+   */
+  function endingPicture(s: GameState, ui: FrameUI, alpha: number) {
+    const paint = finalePainter()
+    const step = s.finale?.steps[s.finale.at]
+    if (!paint || !step) return
+    const ps = screenGrid(W, H)
+    const w = Math.ceil(W / ps)
+    const h = Math.ceil(H / ps)
+    if (!plate || plate.width !== w || plate.height !== h) plate = makeCanvas(w, h)
+    const g = plate.getContext('2d')!
+    g.imageSmoothingEnabled = false
+    g.clearRect(0, 0, w, h)
+    paint(g, { picture: step.picture, t: s.finale!.t, at: s.finale!.at, of: s.finale!.steps.length, s, w, h, time, reduced: ui.reducedMotion })
+    screen.globalAlpha = alpha
+    screen.drawImage(plate, 0, 0, w, h, Math.floor((W - w * ps) / 2), Math.floor((H - h * ps) / 2), w * ps, h * ps)
+    screen.globalAlpha = 1
+  }
+
   /** One skin's HUD, painted on its own grid and laid on the screen at `alpha`. */
   function hudPaint(s: GameState, ui: FrameUI, dt: number, cx: number, cy: number, heroY: number, skin: HudSkin, alpha: number, stands: Stands) {
     const ox = Math.floor((W - vw * scale) / 2)
@@ -2096,6 +2119,12 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     const g = density > 1 ? fineHud(sp.vw * density, sp.vh * density, density) : hg
     g.clearRect(0, 0, sp.vw, sp.vh)
+    /** Lays what is painted on the screen. */
+    const lay = () => {
+      if (alpha < 1) screen.globalAlpha = alpha
+      screen.drawImage(g.canvas, 0, 0, sp.vw * density, sp.vh * density, sp.ox, sp.oy, sp.vw * sp.scale, sp.vh * sp.scale)
+      if (alpha < 1) screen.globalAlpha = 1
+    }
     // The camera and the hero's row arrive in scene px; on a HUD grid of another scale they are these.
     const zoom = scale / sp.scale
     const lx = cx - (ox - sp.ox) / scale
@@ -2138,10 +2167,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       }
       // The view strip has the banner's place while it is up.
       if (ui.banner && !pageUp && s.mode !== 'dialog' && s.mode !== 'finale' && !(ui.strip && !ui.paused)) drawBanner(g, ui.banner.text, ui.banner.t, sp.vw, sp.vh, skin)
-      if (s.finale && !pageUp) {
-        const step = s.finale.steps[s.finale.at]
-        if (step) finalePainter()?.(g, { picture: step.picture, t: s.finale.t, at: s.finale.at, of: s.finale.steps.length, s, w: sp.vw, h: sp.vh, time, reduced: ui.reducedMotion })
-      }
+      // (Over the hearts and all that is painted yet, under the words: what there is goes on the screen first.)
+      if (s.finale && !pageUp) { lay(); g.clearRect(0, 0, sp.vw, sp.vh); endingPicture(s, ui, alpha) }
       if (s.dialog && !pageUp) {
         g.save()
         g.translate(0, top)
@@ -2172,9 +2199,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       else if (ui.paused) drawItemsPage(g, s, sp.vw, sp.vh, { keys: ui.keys, cursor: ui.itemCursor ?? 0, css: sp.scale / dpr, deck: ui.deckTop == null ? null : Math.floor((ui.deckTop * dpr - sp.oy) / sp.scale), safe: { top, left, right, bottom }, muted: ui.muted, view: ui.view, placed: p => { cellsAt = p.cells.map(b => targetOnScreen(b, sp, dpr, { w: W / dpr, h: H / dpr })) } }, skin)
       else if (ui.strip && !s.dialog) drawViewStrip(g, ui.strip, sp.vw, sp.vh - bottom, !!ui.keys.touch, skin)
     }
-    if (alpha < 1) screen.globalAlpha = alpha
-    screen.drawImage(density > 1 ? hudFine! : hud, 0, 0, sp.vw * density, sp.vh * density, sp.ox, sp.oy, sp.vw * sp.scale, sp.vh * sp.scale)
-    if (alpha < 1) screen.globalAlpha = 1
+    lay()
   }
 
   // ---------------------------------------------------------------------------
@@ -2941,9 +2966,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     leaveSide()
     for (const c of glowCache.values()) c.width = c.height = 0
     glowCache.clear()
-    for (const c of [layer?.canvas, lit, vig, handC, hudFine, sideScene, sideLight]) if (c) c.width = c.height = 0
+    for (const c of [layer?.canvas, lit, vig, handC, hudFine, plate, sideScene, sideLight]) if (c) c.width = c.height = 0
     layer = null
-    lit = vig = handC = hudFine = sideScene = sideLight = null
+    lit = vig = handC = hudFine = plate = sideScene = sideLight = null
     shade = createShade(world)
     setScale(scale)
     for (const id of [...views.keys()]) {
@@ -3080,7 +3105,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       leaveSide()
       for (const c of glowCache.values()) c.width = c.height = 0
       glowCache.clear()
-      for (const c of [layer?.canvas, scene, light, hud, bloom, hudFine, sideScene, sideLight, lit, vig, handC]) if (c) c.width = c.height = 0
+      for (const c of [layer?.canvas, scene, light, hud, bloom, hudFine, plate, sideScene, sideLight, lit, vig, handC]) if (c) c.width = c.height = 0
     },
     fineUnit: () => hudBaseScale < 2 ? 0 : hudScale(hudBaseScale, W, H, 2) / 2 / dpr,
     pagePrism: () => prismAt,

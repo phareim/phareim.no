@@ -177,14 +177,20 @@ export const WINDOW_SKIN: HudSkin = {
 /** The same windows for a view at twice the pixel density: finer bands, a real dialog font, hearts with a light on them (hud16.ts). */
 export { HIRES_WINDOW_SKIN } from './hud16'
 
-/**
- * The HUD's whole-number scale for a screen (`W`, `H` in device px): at least 13×11 tiles of logical px on it, at
- * most 30 across. An upright phone takes a larger one, up to 2 CSS px a logical px (a capital letter then stands 14
- * high, as on a phone on its side) while the narrowest layout has room: the letters are one size at any ratio.
- */
-export function hudGrid(W: number, H: number, dpr: number): number {
+/** The whole-number scale that puts at least 13×11 tiles of logical px on a screen (`W`, `H` in device px) and at most 30 across: the grid the ending's pictures are drawn for. */
+export function screenGrid(W: number, H: number): number {
   let scale = Math.max(1, Math.floor(Math.min(W / (13 * 16), H / (11 * 16))))
   while (W / scale > 30 * 16) scale++
+  return scale
+}
+
+/**
+ * The HUD's scale for a screen: that grid, and on an upright phone a larger one, up to 2 CSS px a logical px (a
+ * capital letter then stands 14 high, as on a phone on its side) while the narrowest layout has room: the letters
+ * are one size at any ratio.
+ */
+export function hudGrid(W: number, H: number, dpr: number): number {
+  let scale = screenGrid(W, H)
   if (H > W && W / dpr <= 540) while (scale < 2 * dpr && Math.ceil(W / (scale + 1)) >= HUD_MIN_W) scale++
   return scale
 }
