@@ -170,7 +170,7 @@ export const knight: FoePic = {
     const way = wayOf(e.dir)
     const pose = knightPose(e, k)
     put(g, `knight.${way}.${pose}`, knightSheet(way, pose), KNIGHT_SHEET, x, feet, e.dir === 'left', k.flash)
-    if (e.ai.tell > 0) mark(g, x, feet - 62)
+    if (e.ai.tell > 0) mark(g, x, feet - 58)
   },
 }
 
@@ -323,7 +323,7 @@ export function cutLlamaDown(p: Plate, i: 0 | 1 | 2 | 3, lit: boolean) {
 }
 export const llama: FoePic = {
   tells: true,
-  tall: 57,
+  tall: 54,
   draw(g, e, x, feet, k) {
     const way = wayOf(e.dir)
     const pose = llamaPose(e, k)
