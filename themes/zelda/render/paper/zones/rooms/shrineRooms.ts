@@ -11,12 +11,12 @@ import { hang, rimmed, shadeUnder } from './put'
 
 // ---- His book ------------------------------------------------------------------------------------------------------
 
-/** A desk on one leg, of the same stone as the walls: the foot, the shaft, and the lip a book rests on. */
+/** A desk on one leg, of the same stone as the walls: the foot and the shaft. (It ends under the board, which hides where.) */
 function deskFoot(): Art {
-  const a = new Art(16, 14)
-  a.rect(1, 10, 14, 4, I.dark).rect(2, 11, 12, 2, I.vi1).rect(2, 11, 12, 1, I.vi3)
-  a.fill((x, y) => y < 11 && Math.abs(x - 8) < 3.6 - Math.sin((y / 11) * Math.PI) * 1.2, (x) => tone([I.vi0, I.vi1, I.vi2, I.vi3], 0.9 - (x - 4.6) / 7.5, x | 0, 1))
-  return a.rect(4, 4, 8, 1, I.dark).rect(4, 5, 8, 1, I.magL)
+  const a = new Art(16, 9)
+  a.rect(1, 5, 14, 4, I.dark).rect(2, 6, 12, 2, I.vi1).rect(2, 6, 12, 1, I.vi3)
+  a.fill((x, y) => y < 6 && Math.abs(x - 8) < 3, (x) => tone([I.vi0, I.vi1, I.vi2, I.vi3], 0.9 - (x - 4.6) / 7.5, x | 0, 1))
+  return a.rect(5, 2, 6, 1, I.dark).rect(5, 3, 6, 1, I.magL)
 }
 /** The book, open at a Tuesday: two pages of short lines in the same hand, and a ribbon. */
 function openBook(): Art {
@@ -42,16 +42,16 @@ export function lectern(cards: Cards, x: number, y: number, chunk: string) {
 
 // ---- What else he left ---------------------------------------------------------------------------------------------
 
-/** A hook by the door, and on the stones under it, where no soot came for forty-one years, what used to hang there. */
+/** A hook by the door, and on the stones round it, where no soot came for forty-one years, what used to hang there. */
 function hatHook(): Art {
-  const a = new Art(15, 16)
-  a.rows(0, 4, HAT.map(r => r.replace(/[^.]/g, 'x')), { x: I.vi3 }).over((_, y) => (y | 0) % 4 === 3, I.vi2).over((x, y) => y > 4 && (x | 0) % 8 === ((y | 0) % 8 < 4 ? 2 : 6), I.vi2)
-  return a.rect(4, 0, 6, 4, I.dark).rect(5, 1, 4, 2, I.st3).rect(5, 1, 4, 1, I.st4).rect(5, 3, 5, 5, I.dark).rect(6, 3, 1, 4, I.st4).rect(6, 6, 3, 1, I.st4).set(8, 5, I.st4)
+  const a = new Art(15, 12)
+  a.rows(0, 0, HAT.map(r => r.replace(/[^.]/g, 'x')), { x: I.vi2 }).over((_, y) => (y | 0) % 4 === 0, I.vi3).over((x, y) => (y | 0) % 4 === 3 || (x | 0) % 8 === ((y | 0) % 8 < 4 ? 2 : 6), I.vi1)
+  return a.rows(5, 1, ['.kkk..', 'ks4sk.', '.k4k..', '.k4kkk', '.k4k4k', '.k444k', '..kkk.'], { k: I.dark, s: I.st3, 4: I.st4 })
 }
 /** (And there it hangs, then.) */
 const HAT = [
-  '......kkk......', '.....kpmpk.....', '....kvvmvvk....', '...kvvvvvVk....', '...kvwvvvVk....', '..kvvwvvvVVk...',
-  '..kvvvvvvVVk...', '..kbbbbbbBBk...', '.kvvvvvvvVVVk..', 'kvvvvvvvvVVVVk.', 'kVVVVVVVVVVVVk.', '.kkkkkkkkkkkk..',
+  '.....kkkkk.....', '....kvpmpvk....', '....kwvmvVk....', '...kvwvvvVVk...', '...kvwvvvVVk...', '...kvvvvvVVk...',
+  '...kbbbbbbBk...', '.kkkbbbbbbBkkk.', 'kvvvvvvvvvVVVVk', 'kVvvvvvvvVVVVVk', '.kkVVVVVVVVVkk.', '...kkkkkkkkk...',
 ]
 function hat(): Art {
   return new Art(15, 12).rows(0, 0, HAT, { k: I.dark, p: I.magL, m: I.whtL, v: I.vi2, V: I.vi1, w: I.vi3, b: I.ambD, B: I.kr1 })
@@ -120,7 +120,7 @@ export function furnishShrine(ctx: ZoneBuildContext, cards: Cards): void {
   for (const [x, y] of [[34, 39], [46, 39], [34, 45], [46, 45]] as const) ctx.addLight({ x, y, z: 0.1, r: 4, color: SHRINE_ROOMS['2,3']!.lamp, a: 1.4, pulseAmp: 0.1, pulseHz: 0.9, phase: x + y, sideBBoost: 1.1 })
 
   lectern(cards, 26, 44, '1,3')
-  hang(cards, hatHook(), 21.95, 37, 0.3, { chunk: '1,3', side: 'A' })
+  hang(cards, hatHook(), 21.95, 37, 0.32, { chunk: '1,3', side: 'A' })
   hang(cards, rimmed(hat()), 21.9, 37, 0.24, { chunk: '1,3', side: 'B', off: 0.06 })
 
   hang(cards, leant(), 18.2, 25, 0.62, { chunk: '1,2' })

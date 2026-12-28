@@ -39,7 +39,8 @@ const slab = (on: (row: number, i: number) => boolean): Draw => (p) => {
   ;['NEON', 'SHRINE'].forEach((word, row) => {
     const big = 2 - row
     ;[...word].forEach((ch, i) => {
-      const [x0, y0] = row ? [21 + i * 6, 21] : [16 + i * 12, 4]
+      // (An I is two px narrower than the others: it and what comes after it close up.)
+      const [x0, y0] = row ? [22 + i * 6 - Math.max(0, Math.min(2, i - 2)), 21] : [16 + i * 12, 4]
       const burns = on(row, i)
       const [core, tube, halo] = burns ? row ? ['#ffffff', '#3ff0ff', '#1f7f9c'] : ['#ffffff', '#ff6cc8', '#8a1f6a'] : ['#a49cc0', '#6a6480', '']
       const each = (f: (x: number, y: number) => void) => glyphRows(ch).forEach((r, j) => { for (let k = 0; k < 5; k++) if (r[k] === '#') f(x0 + k * big, y0 + j * big) })

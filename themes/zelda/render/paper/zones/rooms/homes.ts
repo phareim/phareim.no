@@ -15,8 +15,8 @@ const px = (rows: readonly string[], inks: Record<string, number>) => new Art(Ma
 // ---- On a table ----------------------------------------------------------------------------------------------------
 
 const CHINA = { k: I.dark, w: I.cr2, W: I.cr1, V: I.cr0, b: I.rule, o: I.or2, O: I.or1, e: I.or3, s: I.st4, S: I.st2 }
-/** Soup, up to the rim, with a skin on it, and the spoon standing in it. */
-const bowl = () => px([
+/** Soup, up to the rim, with a skin on it, and the spoon standing in it. (`warm`: that night it is the one thing on the table with a light of its own.) */
+const bowl = (warm = false) => px([
   '..........kk.',
   '..kkkkkkkkssk',
   'kkwwwwwwwksSk',
@@ -27,7 +27,7 @@ const bowl = () => px([
   '.kwwwwwwWWk..',
   '..kkwwwWkk...',
   '....kkkk.....',
-], CHINA)
+], warm ? { ...CHINA, o: I.ambD, O: I.ambD, e: I.ambL } : CHINA)
 const cup = () => px([
   '.kkkkk..',
   'kdddddk.',
@@ -47,12 +47,20 @@ const dustyCup = () => px([
   '.kVgVkt..',
   '..kkk.t..',
 ], { ...CHINA, V: I.pl2, d: I.pl0, g: I.pl1, t: I.pl3 })
-/** Steam: the light goes up it, on the side of the tape where there is any. */
-function steam(): Art {
-  const a = new Art(9, 13)
-  for (let y = 0; y < 13; y++) for (const [x, d] of [[2, 0], [6, 5]] as const) if (y > d / 2) a.set(x + Math.round(Math.sin((y + d) * 0.8) * 1.3), y, I.run0 + ((y + d) % 12))
-  return a
-}
+/** Steam, off a full cup or a full bowl: two threads that go thin on their way up, printed in light. */
+const steam = () => px([
+  '.......s.',
+  '..s....s.',
+  '..s...s..',
+  '.s....s..',
+  '.w....ww.',
+  '.w.....w.',
+  '.ww....w.',
+  '..w...ww.',
+  '..w...w..',
+  '.ww...w..',
+  '.w....ww.',
+], { w: I.cyaL, s: I.st4 })
 
 /** A table top of boards, a rim of light round it. */
 function boards(w: number, h: number, seed: number, ramp: readonly number[] = RAMP.kraft): Art {
@@ -75,14 +83,13 @@ function legs(w: number, h: number, ramp: readonly number[] = RAMP.kraft): Art {
   return a.rect(4, h - 4, w - 8, 1, ramp[0]!)
 }
 
-/** The back of a chair, seen over the table it is pushed up to; what lies in it is `cloth`. */
+/** The back of a chair, seen over the table it is pushed up to; what lies in it is `cloth`. (No higher than this: one can walk behind it.) */
 function chair(cloth: readonly [number, number]): Art {
-  const a = new Art(14, 18)
-  a.rect(0, 0, 14, 18, 0).rect(0, 1, 3, 17, I.dark).rect(11, 1, 3, 17, I.dark).rect(1, 0, 12, 1, I.dark)
-  a.rect(1, 1, 1, 16, I.kr3).rect(2, 1, 1, 16, I.kr1).rect(11, 1, 1, 16, I.kr2).rect(12, 1, 1, 16, I.kr1)
-  for (const y of [2, 7]) a.rect(2, y - 1, 10, 4, I.dark).rect(3, y, 8, 2, I.kr2).rect(3, y, 8, 1, I.kr3)
-  a.rect(1, 12, 12, 5, I.dark).rect(2, 13, 10, 3, cloth[0]).rect(2, 13, 10, 1, cloth[1])
-  return a
+  const a = new Art(14, 13)
+  a.rect(0, 1, 3, 12, I.dark).rect(11, 1, 3, 12, I.dark).rect(1, 0, 12, 1, I.dark)
+  a.rect(1, 1, 1, 11, I.kr3).rect(2, 1, 1, 11, I.kr1).rect(11, 1, 1, 11, I.kr2).rect(12, 1, 1, 11, I.kr1)
+  a.rect(2, 1, 10, 4, I.dark).rect(3, 2, 8, 2, I.kr2).rect(3, 2, 8, 1, I.kr3)
+  return a.rect(1, 6, 12, 6, I.dark).rect(2, 7, 10, 4, cloth[0]).rect(2, 7, 10, 1, cloth[1])
 }
 
 // ---- The Keeper ----------------------------------------------------------------------------------------------------
@@ -94,14 +101,15 @@ function supper(ctx: ZoneBuildContext, cards: Cards) {
   shadeUnder(cards, 9.06, 3.5, 4.86, 1.88)
   block(cards, { x: 9.03, z0: 3.4, z1: 4.86, y: TABLE, top: boards(30, 23, 7), front: legs(30, 11), end: I.kr0 })
   // His chair is where he got up from it; hers has not been moved.
-  cards.stand(rimmed(chair([I.rd1, I.rd2])), { x: 9.44, z: 3.2, y: 0, thick: 1, bare: 0 })
+  cards.stand(rimmed(chair([I.rd1, I.rd2])), { x: 9.4, z: 3.3, y: 0, thick: 1, bare: 0 })
   cards.stand(rimmed(chair([I.vi1, I.vi2])), { x: 10.44, z: 3.34, y: 0, thick: 1, bare: 0 })
   const on = (a: Art, x: number, z: number, side?: 'A' | 'B') => cards.stand(a, { x, z, y: TABLE + 0.01, thick: 0, bare: 0, side })
-  on(bowl(), 9.56, 4.6)
+  on(bowl(), 9.56, 4.6, 'A')
+  on(bowl(true), 9.56, 4.6, 'B')
   on(cup(), 9.98, 3.98)
   on(dustyCup(), 10.55, 4.34, 'A')
   on(cup(), 10.55, 4.34, 'B')
-  cards.stand(steam(), { x: 10.5, z: 4.24, y: TABLE + 0.46, thick: 0, bare: 0, side: 'B' })
+  for (const [x, z, y] of [[9.44, 4.5, 0.62], [10.5, 4.24, 0.5]] as const) cards.stand(steam(), { x, z, y: TABLE + y, thick: 0, bare: 0, side: 'B', sway: 0.03 })
   ctx.addLight({ x: 10, y: 4.6, z: 1.3, r: 2.6, color: '#ffc890', a: 0.4 })
 }
 
@@ -208,10 +216,11 @@ function tallies(): Art {
 }
 /** The moon, cut from a crossword and hung on a thread by it. */
 function paperMoon(): Art {
-  const a = new Art(15, 30)
-  a.rect(8, 0, 1, 17, I.st3)
-  a.fill((x, y) => Math.hypot(x - 7.5, y - 22.5) < 7.2 && Math.hypot(x - 11.6, y - 20.6) >= 5.8, (x, y) => ((x | 0) % 4 === 3 || (y | 0) % 4 === 3 ? I.cr1 : (Math.floor(x / 4) * 5 + Math.floor(y / 4) * 3) % 5 === 1 ? I.ink : I.whtL))
-  return rimmed(a)
+  const a = new Art(20, 33)
+  const sq = (v: number) => Math.floor(v / 4)
+  a.fill((x, y) => Math.hypot(x - 10, y - 23) < 9.5 && Math.hypot(x - 14.6, y - 21.8) >= 8, (x, y) => ((x | 0) % 4 === 3 || (y | 0) % 4 === 1 ? I.cr0 : (sq(x) * 5 + sq(y + 2) * 3) % 7 === 2 ? I.ink : I.whtL))
+  // (The thread is thread: no scissors have been round it.)
+  return rimmed(a).rect(12, 0, 1, 15, I.st2)
 }
 
 export function furnishEleven(cards: Cards): void {
@@ -224,7 +233,7 @@ export function furnishEleven(cards: Cards): void {
   cards.quad(foot, [x - 0.06, 0.62, z1 + 0.03], [x - 0.06, 0, z1 + 0.03], [x + 1.69, 0, z1 + 0.03], [x + 1.69, 0.62, z1 + 0.03], { bare: 0, chunk })
   cards.lay(tallies(), { x: 1.6, z: 3, y: 0.02, thick: 0, bare: 0, chunk })
   const moon = paperMoon()
-  cards.quad(moon, [1.1, 2.4, 2.1], [1.1, 0.54, 2.2], [2.16, 0.54, 2.2], [2.16, 2.4, 2.1], { bare: 0, chunk, swayFoot: 0.05, phase: 1.3 })
+  cards.quad(moon, [1.04, 2.44, 2.1], [1.04, 0.44, 2.2], [2.3, 0.44, 2.2], [2.3, 2.44, 2.1], { bare: 0, chunk, swayFoot: 0.05, phase: 1.3 })
 }
 
 // ---- One thing each of those the labs are run by -------------------------------------------------------------------
@@ -237,7 +246,9 @@ function vent(): Art {
   // (One has been blown clean out.)
   a.fill((x, y) => x > 30 && x < 41 && y > 6 && y < 9, I.dark).line(30, 8, 36, 12, I.st4, 1)
   for (const x of [2, 53]) for (const y of [2, 14]) a.set(x, y, I.dark)
-  return a.fill((x, y) => x + y < 7 + rnd(x | 0, y | 0, 5) * 5 || 55 - x + 16 - y < 6 + rnd(x | 0, y | 0, 6) * 6, (x, y) => ((x + y) % 2 ? I.whtL : I.paneL))
+  // (Frost: thick in the corner, and needles of it along the slats.)
+  const frost = (d: number, x: number, y: number) => d < 5 || (d < 15 - (y % 3) * 4 && rnd(x >> 1, y, 5) > 0.35)
+  return a.fill((x, y) => frost(x + y, x | 0, y | 0) || frost(56 - x + 17 - y, x | 0, y | 0), (x, y) => (x + y < 7 || 73 - x - y < 7 ? I.whtL : (x | 0) % 3 ? I.st4 : I.paneL))
 }
 /** A strip of paper that somebody tied to it, to see whether it blew. From its knot down. */
 function strip(ink: number, low: number, seed: number): Art {

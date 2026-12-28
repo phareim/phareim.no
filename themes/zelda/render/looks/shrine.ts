@@ -27,7 +27,7 @@ export interface ShrineRoom {
 export const SHRINE_ROOMS: Readonly<Record<string, ShrineRoom>> = {
   // In at the door and straight on.
   '1,3': {
-    lamp: '#ff4fb8', light: [24, 46.4, -0.2, 6.5, 0.9], stone: 'brick', face: ['#46306e', '#5a3f88', '#2c1c4c'],
+    lamp: '#ff4fb8', light: [24, 45.6, 0, 5, 0.95], stone: 'brick', face: ['#46306e', '#5a3f88', '#2c1c4c'],
     floor: ['#30234e', '#3a2a5a', '#221638', '#5a4078'],
     worn: (x, y) => near(Math.abs(x - 24), 1.1 + Math.max(0, y - 42) * 0.7, 0.5),
   },
