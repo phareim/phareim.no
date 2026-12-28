@@ -70,7 +70,7 @@ import { mapInfo, cellIndex, cellRect } from ${JSON.stringify(join(repo, 'themes
 import { charted, reveal, revealAround } from ${JSON.stringify(join(repo, 'themes/zelda/engine/explore.ts'))}
 import { TILE_INFO } from ${JSON.stringify(join(repo, 'themes/zelda/world/tiles.ts'))}
 import { drawMapPage, mapPageFor, atlasBox } from ${JSON.stringify(join(repo, 'themes/zelda/render/mapPage.ts'))}
-import { HIRES_WINDOW_SKIN, NEON_SKIN, hudScale } from ${JSON.stringify(join(repo, 'themes/zelda/render/hud.ts'))}
+import { HIRES_WINDOW_SKIN, NEON_SKIN, hudGrid, hudScale } from ${JSON.stringify(join(repo, 'themes/zelda/render/hud.ts'))}
 import { KEYBOARD_KEYS, TOUCH_KEYS } from ${JSON.stringify(join(repo, 'themes/zelda/keys.ts'))}
 
 const CASES = ${JSON.stringify(CASES)}
@@ -184,9 +184,7 @@ function visit(name) {
 /** The renderer's own scale for a screen (\`resize\`, \`hudSpace\`). */
 function grid(p, skin) {
   const W = Math.round(p.w * p.dpr), H = Math.round(p.h * p.dpr)
-  let scale = Math.max(1, Math.floor(Math.min(W / (13 * 16), H / (11 * 16))))
-  while (W / scale > 30 * 16) scale++
-  const hs = hudScale(scale, W, H, skin.density)
+  const hs = hudScale(hudGrid(W, H, p.dpr), W, H, skin.density)
   const vw = Math.ceil(W / hs), vh = Math.ceil(H / hs)
   return { W, H, hs, vw, vh, ox: Math.floor((W - vw * hs) / 2), oy: Math.floor((H - vh * hs) / 2), css: hs / p.dpr }
 }

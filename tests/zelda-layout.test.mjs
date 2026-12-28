@@ -1,10 +1,11 @@
 // The layout matrix: everything that has to fit a screen, laid out on real maps and measured. For every charted map
 // (read from the world, so a new one joins by itself) and one interior, on each screen below, in each view of the
-// round the map allows:
+// round the map allows, in the paper world's dress and the side rooms':
 //   - in play: the top right corner (`cornerLayout`, `renderCorner`) and the HUD's hearts and counters (`drawHud`)
 //     lie inside the screen and its safe area, above the deck and off one another, and the corner's buttons are big
 //     enough to tap;
 //   - in a talk: the dialog box (`drawDialog`) lies inside the screen and off the hearts;
+//   - the menu's MOVES page (`drawMoves`) lies over the paused deck, no word over another;
 //   - the menu's MAP page (`mapPageFor`) lies inside the screen, above the paused deck, nothing over anything else,
 //     with its Prism a target.
 // (The corner and the deck are away while a box talks, and the HUD is not drawn on the MAP page, so those never meet.)
@@ -24,7 +25,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { WORLD } from './world/index'; export { createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal } from './engine/explore'; export { MAX_HP } from './types'; export { VIEWS } from './views'; export { screenScales } from './render/renderer'; export { renderCorner, cornerShape, cornerLayout, cornerTargets, refusalTag, CASSETTE_TAGS, NUDGE_TAG, STAND_CLEAR, VIEW_NOT_LOADED } from './render/corner'; export { drawHud, drawDialog, hudScale, hudFont, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { mapPageFor, mapPageLayout, landGeometry, atlasBox, targetOnScreen } from './render/mapPage'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
+      contents: `export { WORLD } from './world/index'; export { createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal } from './engine/explore'; export { MAX_HP } from './types'; export { VIEWS } from './views'; export { screenScales } from './render/renderer'; export { renderCorner, cornerShape, cornerLayout, cornerTargets, refusalTag, CASSETTE_TAGS, NUDGE_TAG, STAND_CLEAR, VIEW_NOT_LOADED } from './render/corner'; export { drawHud, drawDialog, drawMoves, dialogWidth, hudScale, hudFont, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'; export { mapPageFor, mapPageLayout, landGeometry, atlasBox, pageBottom, targetOnScreen } from './render/mapPage'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
       resolveDir: root, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/paper/view'],
@@ -79,7 +80,10 @@ const charted = () => Object.entries(Z.WORLD.maps).filter(([, d]) => Z.charted(d
 const MAPS = () => [...charted(), 'hut']
 /** The unified Paper Theatre view and both Analog Cassette polarities (`SIDE A` / `SIDE B`). */
 const viewsOf = () => Z.VIEWS
-const skinOf = () => Z.HIRES_WINDOW_SKIN
+/** The HUD's two dresses: the paper world's, and the side rooms'. */
+const SKINS = () => [Z.NEON_SKIN, Z.HIRES_WINDOW_SKIN]
+/** Every view in every dress, with a name for each. */
+const looksOf = () => viewsOf().flatMap(view => SKINS().map(skin => ({ view, skin, look: `${view.id}, density ${skin.density ?? 1}` })))
 
 /** A game with the blade on a map; `all`: every land walked into and seen, else only what the entry shows. */
 function game(id, all) {
@@ -119,8 +123,8 @@ function inPolygon(x, y, poly) {
 }
 const show = b => `${+b.x.toFixed(1)},${+b.y.toFixed(1)} ${+b.w.toFixed(1)}×${+b.h.toFixed(1)}`
 
-/** A stand-in 2D context that keeps what is drawn on it, as rectangles moved by `translate`. */
-function recorder(rects) {
+/** A stand-in 2D context that keeps what is drawn on it, as rectangles moved by `translate`; `cleared`: what was rubbed out. */
+function recorder(rects, cleared) {
   const noop = () => {}
   const stack = []
   let at = { x: 0, y: 0 }
@@ -129,6 +133,7 @@ function recorder(rects) {
     restore: () => { at = stack.pop() ?? at },
     translate: (x, y) => { at = { x: at.x + x, y: at.y + y } },
     fillRect: (x, y, w, h) => rects?.push({ x: x + at.x, y: y + at.y, w, h }),
+    clearRect: (x, y, w, h) => cleared?.push({ x: x + at.x, y: y + at.y, w, h }),
     drawImage: (c, ...a) => { const [x, y, w, h] = a.length >= 8 ? a.slice(4) : a; rects?.push({ x: x + at.x, y: y + at.y, w: w ?? c.width, h: h ?? c.height }) },
     getImageData: (x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
     createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
@@ -152,8 +157,9 @@ function hudBoxes(s, g) {
     const ctx = recorder(rects)
     ctx.translate(g.safe.left, g.safe.top)
     Z.drawHud(ctx, s, g.vw - g.safe.left - g.safe.right, 0, !!g.keys.touch, g.skin, Z.WORLD)
+    // (The tray behind them first, in two pieces.)
     const n = Math.ceil(s.hero.maxHp / 2)
-    return { hearts: rects.slice(0, n).map(g.css), counters: rects.slice(n).map(g.css) }
+    return { hearts: rects.slice(2, 2 + n).map(g.css), counters: [...rects.slice(0, 2), ...rects.slice(2 + n)].map(g.css) }
   })
 }
 
@@ -176,11 +182,13 @@ function cornerPainted(pic, lay) {
 function dialogBoxes(s, g, heroRow) {
   const panels = []
   const texts = []
+  const cleared = []
   const F = Z.hudFont(g.skin)
   const font = { width: t => F.width(t), wrap: (t, w) => F.wrap(t, w), draw: (_, text, x, y) => { if (text) texts.push({ x, y, w: F.width(text), h: 7 }) } }
   const skin = { ...g.skin, font, panel: (_, x, y, w, h) => panels.push({ x, y: y + g.safe.top, w, h }), more: undefined, pointer: undefined }
-  Z.drawDialog(recorder(null), s, g.vw, g.vh - g.safe.top - g.safe.bottom, heroRow - g.safe.top, g.keys, 0, skin)
-  return { panels, texts: texts.map(t => ({ ...t, y: t.y + g.safe.top })) }
+  Z.drawDialog(recorder(null, cleared), s, g.vw, g.vh - g.safe.top - g.safe.bottom, heroRow - g.safe.top, g.keys, 0, skin)
+  const down = b => ({ ...b, y: b.y + g.safe.top })
+  return { panels, texts: texts.map(down), cleared: cleared.map(down) }
 }
 
 /** Every talk the world's data holds: each array of lines on a person (their answers too) or a sign. */
@@ -208,12 +216,12 @@ describe('the layout matrix', () => {
       s.hero.maxHp = s.hero.hp = Z.MAX_HP
       Object.assign(s.inv, { bombBag: true, bombs: 30, bits: 999, keys: 9, bigKey: true, disc: true, selected: 'disc' })
       assert.ok(viewsOf(id).length, `${id}: no view of the round`)
-      for (const view of viewsOf(id)) {
-        const painted = new Map()
+      const painted = new Map()
+      for (const { view, skin, look } of looksOf()) {
         for (const scr of SCREENS) {
-          const g = screenOf(scr, Z.WORLD.maps[id], skinOf(view))
+          const g = screenOf(scr, Z.WORLD.maps[id], skin)
           const hud = hudBoxes(s, g)
-          const where = `${id}, ${view.id}, ${scr.name} ${scr.w}×${scr.h}`
+          const where = `${id}, ${look}, ${scr.name} ${scr.w}×${scr.h}`
           assert.equal(hud.hearts.length, Math.ceil(Z.MAX_HP / 2), where)
           assert.ok(hud.counters.length >= 5, `${where}: the counters`)
           for (const b of [...hud.hearts, ...hud.counters]) {
@@ -278,23 +286,49 @@ describe('the layout matrix', () => {
     for (const id of MAPS()) {
       const s = game(id, false)
       s.hero.maxHp = s.hero.hp = Z.MAX_HP
-      for (const view of viewsOf(id)) {
+      for (const { skin, look } of looksOf()) {
         for (const scr of SCREENS) {
-          const g = screenOf(scr, Z.WORLD.maps[id], skinOf(view))
+          const g = screenOf(scr, Z.WORLD.maps[id], skin)
           const hud = hudBoxes(s, g)
-          for (const { line, who } of biggest(g, Math.min(g.vw - 12, 280) - 16)) {
+          for (const { line, who } of biggest(g, Z.dialogWidth(g.vw) - 16)) {
             for (const [side, heroRow] of [['bottom', g.vh * 0.35], ['top', g.vh * 0.8]]) {
               s.dialog = { lines: [line], line: 0, chars: 999, who, ask: { options: ['YES', 'NO'] } }
-              const { panels, texts } = dialogBoxes(s, g, heroRow)
-              const where = `${id}, ${view.id}, ${scr.name} ${scr.w}×${scr.h}, the box at the ${side}: "${line}"`
+              const { panels, texts, cleared } = dialogBoxes(s, g, heroRow)
+              const where = `${id}, ${look}, ${scr.name} ${scr.w}×${scr.h}, the box at the ${side}: "${line}"`
               assert.ok(panels.length >= 1 && texts.length >= 3, `${where}: nothing drawn`)
               for (const p of panels) assert.ok(within(p, g.safe.left, g.safe.top, g.vw - g.safe.right, g.vh - g.safe.bottom), `${where}: ${show(p)} on ${g.vw}×${g.vh}`)
               for (const t of texts) assert.ok(panels.some(p => within(t, p.x, p.y, p.x + p.w, p.y + p.h)), `${where}: words outside the box at ${show(t)}`)
-              // The 8-bit dress's box at the top lies over the hearts on purpose; every other keeps off them.
-              if (side === 'top' && !g.skin.underHud) continue
-              for (const p of panels.map(g.css)) for (const h of [...hud.hearts, ...hud.counters]) assert.ok(!meets(p, h), `${where}: ${show(p)} over the HUD at ${show(h)}`)
+              // Off the HUD, or, where the hero leaves no room under it, with the whole of it rubbed out first.
+              const away = cleared.map(g.css)
+              for (const h of [...hud.hearts, ...hud.counters]) {
+                if (away.some(c => within(h, c.x, c.y, c.x + c.w, c.y + c.h))) continue
+                for (const p of panels.map(g.css)) assert.ok(!meets(p, h), `${where}: ${show(p)} over the HUD at ${show(h)}`)
+              }
             }
           }
+        }
+      }
+    }
+  })
+
+  it('the MOVES page lies on the screen over the deck, no word over another', () => {
+    for (const { skin, look } of looksOf().slice(0, SKINS().length)) {
+      for (const scr of SCREENS) {
+        for (const known of [false, true]) {
+          const s = game('overworld', false)
+          if (known) Object.assign(s.inv, { arts: ['hop'], selected: 'hop' })
+          const g = screenOf(scr, Z.WORLD.maps.overworld, skin)
+          const bottom = Z.pageBottom(g.vh, { keys: g.keys, deck: g.deckTop == null ? null : Math.floor((g.deckTop * scr.dpr - g.oy) / g.hs), safe: g.safe }, g.hs / scr.dpr)
+          const F = Z.hudFont(g.skin)
+          const texts = []
+          const rects = []
+          const font = { width: t => F.width(t), wrap: (t, w) => F.wrap(t, w), draw: (_, text, x, y) => { if (text) texts.push({ text, x, y, w: F.width(text), h: 7 }) } }
+          withDocument(() => Z.drawMoves(recorder(rects), s, g.vw, g.vh, g.keys, { ...g.skin, font }, g.safe, bottom))
+          const where = `${look}, ${scr.name} ${scr.w}×${scr.h}${known ? ', the hop learned' : ''}`
+          assert.ok(texts.length > 15, `${where}: nothing drawn`)
+          // (The first rectangle is the veil, over all of the screen.)
+          for (const b of [...texts, ...rects.slice(1)]) assert.ok(within(b, g.safe.left, g.safe.top, g.vw - g.safe.right, bottom), `${where}: ${b.text ?? 'a box'} at ${show(b)}, bottom ${bottom}`)
+          for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) assert.ok(!meets(texts[i], texts[j]), `${where}: "${texts[i].text}" over "${texts[j].text}"`)
         }
       }
     }
@@ -306,7 +340,7 @@ describe('the layout matrix', () => {
     const o = l.opts
     const f = o.density
     const safe = o.safe ?? { top: 0, left: 0, right: 0 }
-    const parts = ['tabs', 'title', 'land', 'gem', 'plate', 'cap', 'stub', 'places', 'legend', 'world', 'last'].filter(k => p[k]).map(k => [k, p[k]])
+    const parts = ['tabs', 'title', 'land', 'gem', 'plate', 'cap', 'stub', 'quest', 'places', 'legend', 'world', 'last'].filter(k => p[k]).map(k => [k, p[k]])
     for (const [i, c] of (p.world?.caption ?? []).entries()) parts.push([`caption ${i}`, c])
     assert.ok(p.title.w > 0, `${where}: nothing laid out`)
     for (const [name, b] of parts) {
@@ -341,14 +375,19 @@ describe('the layout matrix', () => {
   }
 
   const pageFor = (s, g, view) => ({ ...g, ...Z.mapPageFor(Z.WORLD, s, g.vw, g.vh, { keys: g.keys, e: view.engine === 'iso' ? 1 : 0, css: g.hs / g.dpr, deck: g.deckTop == null ? null : Math.floor((g.deckTop * g.dpr - g.oy) / g.hs), safe: g.safe }, g.skin) })
+  /** The page's own grid: at half-pixel detail wherever the scale is even, as the renderer paints it (`hudPaint`). */
+  const pageScreen = (scr, def, skin) => {
+    const g = screenOf(scr, def, skin)
+    return { ...g, dpr: scr.dpr, ...(g.density < 2 && g.hs % 2 === 0 ? { density: 2, skin: { ...g.skin, density: 2 } } : {}) }
+  }
 
   it('the MAP page lies on the screen above the deck, nothing over anything else, and its Prism is a target', () => {
     for (const id of MAPS()) {
       // Before THE B-SIDE is earned, the MAP page hides the Cassette/Prism target cleanly.
       if (Z.charted(Z.WORLD.maps[id])) {
         const locked = game(id, false)
-        const view = viewsOf(id)[0]
-        const g = { ...screenOf(SCREENS[0], Z.WORLD.maps[id], skinOf(view)), dpr: SCREENS[0].dpr }
+        const { view, skin } = looksOf()[0]
+        const g = pageScreen(SCREENS[0], Z.WORLD.maps[id], skin)
         const p = pageFor(locked, g, view).layout
         assert.equal(p.gem, null, `${id}: Prism hidden before item:cassette`)
         assert.equal(p.gemHit, null, `${id}: Prism target hidden before item:cassette`)
@@ -356,11 +395,11 @@ describe('the layout matrix', () => {
       for (const s of [game(id, false), game(id, true)]) {
         s.flags['item:cassette'] = true
         const info = Z.mapInfo(Z.WORLD, id)
-        for (const view of viewsOf(id)) {
+        for (const { view, skin, look } of looksOf()) {
           for (const scr of SCREENS) {
-            const g = { ...screenOf(scr, Z.WORLD.maps[id], skinOf(view)), dpr: scr.dpr }
+            const g = pageScreen(scr, Z.WORLD.maps[id], skin)
             const l = pageFor(s, g, view)
-            const where = `${id}, ${view.id}, ${scr.name} ${scr.w}×${scr.h}, ${Object.keys(s.flags).length > 1 ? 'all seen' : 'arrived'}`
+            const where = `${id}, ${look}, ${scr.name} ${scr.w}×${scr.h}, ${Object.keys(s.flags).length > 1 ? 'all seen' : 'arrived'}`
             checkPage(l, where)
             const p = l.layout
             if (!Z.charted(Z.WORLD.maps[id])) {
@@ -376,47 +415,47 @@ describe('the layout matrix', () => {
             const hit = Z.targetOnScreen(p.gemHit, { scale: g.hs, ox: g.ox, oy: g.oy }, scr.dpr, { w: scr.w, h: scr.h })
             assert.ok(hit.w >= 44 - EPS && hit.h >= 44 - EPS, `${where}: the target ${show(hit)}`)
             assert.ok(within(hit, 0, 0, scr.w, g.deckTop ?? scr.h), `${where}: the target at ${show(hit)}`)
-            for (const part of ['tabs', 'places', 'legend', 'world', 'last']) if (p[part]) assert.ok(!meets(p.gemHit, p[part]), `${where}: the target over ${part}`)
+            for (const part of ['tabs', 'quest', 'places', 'legend', 'world', 'last']) if (p[part]) assert.ok(!meets(p.gemHit, p[part]), `${where}: the target over ${part}`)
           }
         }
       }
     }
   })
 
-  it('a MAP page squeezed row by row gives the list and the words up before the world', () => {
+  it('a MAP page squeezed row by row gives the list, the words and the quest up before the world', () => {
     const [scr] = SCREENS
-    for (const view of viewsOf('paperwood')) {
-      const g = { ...screenOf(scr, Z.WORLD.maps.paperwood, skinOf(view)), dpr: scr.dpr }
+    for (const { view, skin, look } of looksOf()) {
+      const g = pageScreen(scr, Z.WORLD.maps.paperwood, skin)
       const l = pageFor(game('paperwood', true), g, view)
       const seen = []
       // The deck creeps up the screen until the world no longer fits.
       for (let bottom = l.opts.bottom; bottom >= 90; bottom--) {
         const opts = { ...l.opts, bottom }
         const layout = Z.mapPageLayout(g.vw, g.vh, opts, Z.atlasBox(Z.WORLD))
-        checkPage({ ...l, opts, layout }, `${view.id} squeezed to ${bottom} of ${g.vw}×${g.vh}`)
+        checkPage({ ...l, opts, layout }, `${look} squeezed to ${bottom} of ${g.vw}×${g.vh}`)
         seen.push(layout.gave)
         if (layout.gave.includes('world')) break
       }
       const said = [...new Set(seen.map(v => v.join(',')))].join(' | ')
-      assert.ok(seen.at(-1).includes('world') && seen.at(-1).includes('places') && seen.at(-1).includes('words'), `${view.id}: ${said}`)
-      assert.ok(seen.some(v => v.includes('places') && !v.includes('world')), `${view.id}: ${said}`)
+      assert.ok(['places', 'words', 'quest', 'world'].every(p => seen.at(-1).includes(p)), `${look}: ${said}`)
+      assert.ok(seen.some(v => v.includes('places') && !v.includes('quest')), `${look}: ${said}`)
     }
   })
 
-  it('zooms the classic 8-bit world closer on phones in integer pixels without bloating the HUD or changing desktop', () => {
-    // Portrait phones zoom world scale to ~9.5-11.7 tiles across while keeping hudBaseScale sleek.
+  it('zooms the world closer on phones in integer pixels, with letters big enough to read, and leaves desktop alone', () => {
+    // Portrait phones zoom world scale to ~9.5-11.7 tiles across; a logical px of the HUD is two CSS px, so its capitals stand 14 high.
     const iphone2x = Z.screenScales(390, 844, 2)
-    assert.equal(iphone2x.hudBaseScale, 3)
+    assert.equal(iphone2x.hudBaseScale, 4)
     assert.equal(iphone2x.baseScale, 5)
     assert.ok(iphone2x.W / iphone2x.baseScale / 16 >= 9.5 && iphone2x.W / iphone2x.baseScale / 16 <= 10.5)
 
     const iphone3x = Z.screenScales(390, 844, 3)
-    assert.equal(iphone3x.hudBaseScale, 5)
+    assert.equal(iphone3x.hudBaseScale, 6)
     assert.equal(iphone3x.baseScale, 7)
     assert.ok(iphone3x.W / iphone3x.baseScale / 16 >= 9.5 && iphone3x.W / iphone3x.baseScale / 16 <= 11.0)
 
     const smallPhone = Z.screenScales(360, 640, 2)
-    assert.equal(smallPhone.hudBaseScale, 3)
+    assert.equal(smallPhone.hudBaseScale, 4)
     assert.equal(smallPhone.baseScale, 4)
     assert.ok(smallPhone.W / smallPhone.baseScale / 16 <= 11.5)
 

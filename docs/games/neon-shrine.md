@@ -32,8 +32,9 @@ line of character. Item pickups say what the item does, once. The rest is
 for the player to find out; the jokes stay. A page is one or more whole
 sentences, never a clause cut by the box; whoever talks opens with their name
 ("KEEPER: …", the name plate); a place has one name everywhere, the one on its
-banner. A page is at most three rows of the narrowest box
-(180 px, touch key names), which `tests/zelda-world.test.mjs` checks. A sign
+banner. A page is at most three rows at 180 px (touch key names), which
+`tests/zelda-world.test.mjs` checks; the box of an upright phone holds 158 to 193
+(`dialogWidth`), so the longest take a row or two more there, and the box grows with them. A sign
 may carry another text (`alt: { when, lines }`, or a list of them: the first
 whose condition holds), read instead of its lines, and a flag (`set`) that is
 set once it has been read and the hero is two tiles away from it. How the
@@ -565,16 +566,19 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
     harder. A save from the four arts' days knows the hop, in hand where an art was
     (`parseSave`'s `OLD_ARTS`), with `item:artHop` set so the Keeper does not teach it
     twice; no boss teaches anything now.
-  - *The MOVES page* (N, the second of the menu's four pages; on touch the deck's
-    page button goes round ITEMS, MOVES, MAP, LOG): every combo with its buttons (the
-    blade in the hot colour, the roll in the cool one, the item button in gold, each
-    called by its bound key's name beside a keyboard and by the pad's letter on touch,
-    `shortKeys` in `keys.ts`; long names take a second row; a legend names the three)
+  - *The MOVES page* (N, the second of the menu's pages; on touch the deck's
+    page button goes round them all): every combo with its buttons (beside a keyboard
+    each by its bound key's name, `shortKeys` in `keys.ts`, the blade in the hot colour,
+    the roll in the cool one, the item button in gold, long names on a second row; on
+    touch the pads themselves, small: a ring in the pad's own colour with its sign in
+    it, `PADS`; a legend names the three)
     and a bar to its mastery, MASTER in gold once it is (a full gold bar where the word
     would run into the buttons); under them the hop in its slot (dim while resting,
     underlined in hand) with what it does, or `?` and where to find it (where to go,
     never how). No window: it lies on `PAGE_VEIL` with the tabs at the top, like
-    the menu's other pages. It fits a phone on its side, and upright indoors (lab:
+    the menu's other pages, in the middle of the rows over the deck (`pageBottom`); where
+    those are too few for one column (a small phone on its side) the hop stands beside the
+    combos (lab:
     `moves-hut`, `moves-new`).
   - *What it looks like* (`render/renderer.ts`, all views alike). In the air the
     roll's ball turns a quarter at a time (lossless turns, `putRot`) the way the hero
@@ -645,6 +649,21 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   banded SNES windows with a bevel, redrawn hearts and icons, a name plate
   on the dialog box). `kit.hudLayer(..., skin)`;
   An odd screen scale gives the hi-res HUD an even scale of its own.
+- **How large the HUD is** (`hudGrid` in `hud.ts`, its own scale beside the world's,
+  `screenScales`, the same on every map, a side room too). At least 13 × 11 tiles of logical px on the screen; an upright phone
+  goes on up to 2 CSS px a logical px while 176 are left across, so its capitals stand
+  14 CSS px high, as on a phone on its side, whatever ratio the canvas draws at. The
+  narrowest page is then 180 logical px (360 wide).
+- **Hearts**: a lost heart is an edge, the last one or half has a light edge that goes slowly on
+  and off (steady with reduced motion). A talk at the top stands under the HUD; where the
+  hero leaves no room there, the HUD steps away while the box has its place.
+- **For who listens**: the canvas is an `img` with a name, and a polite live region says
+  each line of talk whole as it opens, its answers and the one chosen, the name on a
+  banner and the start-over question (`tellWords`, `say`), in small letters. The deck's
+  menu buttons take a click with no pointer (a screen reader's, Enter's) beside the press.
+- **The menu's deck** (touch): RESUME and the next page first and always in the same two
+  places at the same width: the two in the middle of four on a wide screen, the bottom
+  row upright. SOUND and TO TOWN (ITEMS) and TAPE (MAP) stand beside or over them.
   `scripts/zelda-lab/hud-sheet.mjs` renders every skin in every state.
 - **The shell's HTML in the 16-bit dress** (2026-11-12). What the shell
   draws in the DOM (the touch deck's pictures, the
@@ -658,7 +677,7 @@ three on the arcade's HIGH SCORES sign (one Hall of Fame game at random,
   in the font `--font-pixel16`, `font16.ts` as a webfont
   (`docs/games/pixel-look.md`). What stands beside the canvas HUD is sized by
   that HUD's own pixel: `Renderer.fineUnit()` (CSS px to one fine HUD pixel
-  on this screen and in this map), snapped to whole device px and written as
+  on this screen), snapped to whole device px and written as
   `--px16-fine` on the element the shell sits in by `syncUnit` (after a
   resize, and on the frame it changes), so letters in the HTML and on the
   canvas are one size; the panels and the ending keep 1 CSS px, because they
@@ -846,7 +865,7 @@ squares. Two of it:
   MAP page's manner: no window, no HUD behind it, the corner's colours on the
   page's own veil (`PAGE_VEIL`), the menu's tabs at the top. Top to bottom on an
   upright phone:
-  - **ON** and the item button's name (the bound key's; B on touch): a grid of 3 × 3 cells, one for each thing of `B_ITEMS` in its order,
+  - **ON** and the item button's name (the bound key's; THE ITEM BUTTON on touch): a grid of 3 × 3 cells, one for each thing of `B_ITEMS` in its order,
     44 × 44 CSS px or more. An owned one shows its icon (bombs with their count);
     one not owned, and every cell after the last, is an empty socket with a dim
     outline and no hint. The one in hand has a gold frame. The cursor, cyan
@@ -859,9 +878,10 @@ squares. Two of it:
     STOMP (flag `item:stomp`) and the pencil.
   - **TRACKS**: the four pins of the machine under the Paperwood, each with its
     tape or empty; there from the first found until they are on the machine.
-  - **HEART PIECES** (the four-part heart), in a place with a keyring (and in the
-    Shrine) its small keys and its Big Key, and what is carried for someone
-    (Folio's pages with their number).
+  - **CARRYING**: what is kept for someone until it is handed over, Folio's pages
+    first with their number.
+  - **HEART PIECES** (the four-part heart), and in a place with a keyring (and in the
+    Shrine) its small keys and its Big Key.
   - **QUEST**: the pause screen's hint (`objective`).
   - Beside a keyboard, the last lines: `ESC RESUME`, `ARROWS PICK`, `ENTER TAKE`,
     then `T TOWN`, `O SOUND ON`, `V VIEW …` (those three letters are the keys in
@@ -871,7 +891,7 @@ squares. Two of it:
   column at the right. Where room is short the parts stand closer and the cells
   shrink (never under 44 CSS px), then they give way in this order
   (`ITEMS_GIVE_WAY`): the ALWAYS row, the TRACKS, the quest's lines after the first (a cut
-  one ends in `...`), the hearts' row. The grid and its line stay.
+  one ends in `...`), the CARRYING and hearts' rows. The grid and its line stay.
   `itemsPageLayout` says where everything goes; it is pure, as are the pictures.
   - **Picking.** While the menu is open on ITEMS the arrows and the walk keys move
     the cursor (it stops at the edges) and Enter or A's keys put what is under it
@@ -883,7 +903,8 @@ squares. Two of it:
     empty socket), and the cursor follows the keyboard's focus. The pick sets
     `inv.selected` and nothing else; it is saved with the next save.
 - **The MAP page** of the menu (M; `render/mapPage.ts`) is the corner's
-  chart unfolded, in the corner's five colours in both dresses, with no window:
+  chart unfolded, in the corner's five colours in both dresses, at half a logical px
+  wherever the screen's scale is even (`hudPaint`: every phone), with no window:
   it lies on the stopped world under a veil of its own, the same in both dresses
   (the corner's ink at 0.86, `PAGE_VEIL`). It has the whole screen from the
   menu's tabs (see "The tabs"), at the top with a small margin,
@@ -917,9 +938,11 @@ squares. Two of it:
     layout's `gemHit`, under the deck) which turns the cassette as V does,
     refusal and live region and all; the keyboard's focus puts the corner's gold
     ring round it. Tab moves the focus while the menu is open.
+  - **QUEST**: the ITEMS page's hint (`objective`), whole or not at all.
   - **The places**: the areas by number, in two columns where both fit, each as
-    wide as what it shows; a seen one by name, the hero's in gold, one not
-    seen `???`.
+    wide as what it shows (numbered down, or across where the long names stand better
+    so; without their THE where that is what it takes); a seen one by name, the hero's
+    in gold, one not seen `???`.
   - **The legend**, every glyph in words: `YOU`, `CHESTS 0/3` (opened of the
     map's chests), `HEARTS 0/1` (heart pieces taken of those lying about),
     `DOORS`, `PASSES`; on two rows where one does
@@ -941,17 +964,17 @@ squares. Two of it:
     so neither leaves its box or the gold frame.
 
   Off the grid (the Shrine, the labs, the Understory) there is the
-  title, the land and the legend, in the middle of the page. **Indoors** the
+  title, the land, the quest and the legend, in the middle of the page. **Indoors** the
   corner's stub (the door with the hero in it) stands large in the middle under
   the room's name and `OUTSIDE: <land>`, the one map its ways out lead to
   (`outsideOf`), with the world under it, the gold frame on that land and the
   pip at the door.
 
   A screen wider than it is tall puts the title, the land and the legend at the
-  left and the world and the places in a column at the right. When room is
+  left and the world, the quest and the places in a column at the right. When room is
   short, parts give way in this order (`GIVE_WAY`): the list of places (the
-  pins stay), the legend's words (glyphs and tallies stay), the world's size
-  and with it its names, the world. The land and the title never go; the land
+  pins stay; on a wide screen the quest goes before it), the legend's words (glyphs
+  and tallies stay), the quest, the world's size and with it its names, the world. The land and the title never go; the land
   gives up at most a quarter of its size before a part does, and more only to
   keep the world. On a wide screen the world is held at the size that names it
   wherever giving up the list, and up to a third of the land, makes room. The

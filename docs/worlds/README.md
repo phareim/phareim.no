@@ -75,7 +75,7 @@ The Paperwood's own rules, for any map (`types.ts` has each field; `world/valida
 
 ## How the lands speak
 
-- Capitals, whole sentences, at most three rows of the narrowest box (180 px), the speaker's name first, the pixel
+- Capitals, whole sentences, at most three rows at 180 px (an upright phone's box is a little narrower and grows a row), the speaker's name first, the pixel
   font's letters, one name per place (its banner). Never how a thing is solved.
 - At most one intro a map, and only where the map confirms it.
 - A sign that names its place says something about it; none is only a heading for the banner. A person says one thing.

@@ -29,7 +29,7 @@ before(async () => {
   Z = await bundle([
     `export * from './bindings'`, `export * from './keysStore'`, `export { createInput } from './input'`, `export * from './keys'`,
     `export { WORLD } from './world/index'`, `export { createGame, toSave } from './engine/index'`, `export { clearLocalSave } from './localSave'`,
-    `export * from './render/keysPage'`, `export { itemsPageContent } from './render/itemsPage'`, `export { drawHud, drawMoves, drawMenuTabs, menuTabs, menuTabsY, hudScale, hudFont, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'`,
+    `export * from './render/keysPage'`, `export { itemsPageContent } from './render/itemsPage'`, `export { drawHud, drawMoves, drawMenuTabs, menuTabs, menuTabsY, hudGrid, hudScale, hudFont, NEON_SKIN, HIRES_WINDOW_SKIN } from './render/hud'`,
     `export { cornerParts, cornerShape } from './render/corner'`, `export { drawExitLabels, createLabels } from './render/exits'`,
   ].join('\n'))
 })
@@ -133,7 +133,7 @@ test('keys through the real input: the first ones, a change, a swap, what is ref
   const page = listening(Z.NEON_SKIN)
   const game = Z.createGame(Z.WORLD, { seed: 7, at: { map: 'overworld', entry: 'start' } })
   Z.drawMoves(nowhere(), game, 320, 200, Z.keyboardKeys(), page.skin)
-  assert.deepEqual([Z.itemsPageContent(game, { button: Z.shortKeys(Z.keyboardKeys()).b }).head, page.said.includes('U'), page.said.includes('B'), page.said.includes('F SWORD  L ROLL  U ITEM')], ['ON U', true, false, true])
+  assert.deepEqual([Z.itemsPageContent(game, { button: Z.shortKeys(Z.keyboardKeys()).b }).head, page.said.includes('U'), page.said.includes('B'), ['F', 'SWORD', 'L', 'ROLL', 'ITEM'].every(w => page.said.includes(w))], ['ON U', true, false, true])
   Z.saveKeys(Z.defaultKeys())
   assert.deepEqual([Z.bindings(), JSON.parse(localStorage.getItem(Z.KEYS_STORE)).map], [Z.defaultKeys(), { dance: 'KeyU' }])
 
@@ -156,9 +156,7 @@ const FACE = /^[A-Z0-9ÆØÅ .,!?'":;\-()/#%&+=*·↑↓←→<]*$/
 function grid(scr, density) {
   const W = scr.w * scr.dpr
   const H = scr.h * scr.dpr
-  let scale = Math.max(1, Math.floor(Math.min(W / (13 * 16), H / (11 * 16))))
-  while (W / scale > 30 * 16) scale++
-  const hs = Z.hudScale(scale, W, H, density)
+  const hs = Z.hudScale(Z.hudGrid(W, H, scr.dpr), W, H, density)
   return { vw: Math.ceil(W / hs), vh: Math.ceil(H / hs), css: hs / scr.dpr }
 }
 

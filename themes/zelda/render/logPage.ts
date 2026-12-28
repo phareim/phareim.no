@@ -33,7 +33,7 @@ const WHITE = MARK_INKS.P
 /** A day over its lines: the lilac, dimmed. */
 const DAY = '#8d7cc4'
 /** The side of a switch that is not on. */
-const QUIET = '#6a5aa8'
+const QUIET = '#8a78c8'
 
 export const NO_HISTORY = 'NO HISTORY IN THIS BUILD'
 const KEY_HINTS = ['ESC RESUME', 'D DEV MODE', 'ARROWS OLDER/NEWER']

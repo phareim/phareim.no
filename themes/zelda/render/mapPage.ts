@@ -2,12 +2,12 @@
  * The MAP page of the menu: the corner's chart unfolded. The whole land in the same inks, fog, marks and frame as
  * the corner (`corner.ts`, `worldMap.ts`), square and north up in the 8-bit view and the isometric projection in
  * the other, the Sun Prism on its corner (the shell lays a button over it: `gemHit`); a numbered pin in each area
- * seen and the list of their names; a legend with what is left to find; and the world, every land of the grid where
- * it lies, the ones not walked into under fog. No window and no HUD: it lies on the world under a veil of its own
+ * seen and the list of their names; the QUEST, as the ITEMS page says it; a legend with what is left to find; and the
+ * world, every land of the grid where it lies, the ones not walked into under fog. No window and no HUD: it lies on the world under a veil of its own
  * (`PAGE_VEIL`), from the menu's tabs at the top to the touch deck.
  *
- * Grids. The page is drawn into the HUD's canvas in a skin's logical px, each `density` fine px a side (2 in the
- * isometric view's dress, 1 in the 8-bit one). L, the unit of the chart's own art (the marks, the pins, the gem,
+ * Grids. The page is drawn into the HUD's canvas in a skin's logical px, each `density` fine px a side (2 wherever
+ * the screen's scale is even, as on any phone: `hudPaint`; else the skin's own). L, the unit of the chart's own art (the marks, the pins, the gem,
  * the plates), is one logical px; the land and the world are drawn on the fine grid.
  *
  * `mapPageContent` says what there is to show, `mapPageLayout` where each part goes on a screen and what gave way,
@@ -18,8 +18,9 @@ import type { GameState, MapDef, World, ViewSide } from '../types'
 import type { HudKeys } from '../keys'
 import { cellDef, mapDef, mapInfo } from '../engine/map'
 import { charted, seenTile } from '../engine/explore'
+import { objective } from '../progress'
 import { glyphRows } from '../../base/pixel/font'
-import { drawMenuTabs, hudFont, menuTabsBox, type HudFont, type HudSkin, type TabKeys } from './hud'
+import { drawMenuTabs, hudFont, menuTabsBox, menuTabsY, type HudFont, type HudSkin, type TabKeys } from './hud'
 import {
   Buf, CAP_H, CAP_W, CASSETTE_TAGS, CORNER_SKIN, GEM_H, GEM_W, PAPER_CORNER_COLORS, PLATE_H, STUB, chartProjection, cornerParts, pinName,
   renderCorner, stampCap, stampCassette, stampChain, stampPlate, sunPhase, TURN_STEPS, type CornerPicture, type PinName,
@@ -36,7 +37,7 @@ type G = CanvasRenderingContext2D
 const SKIN = CORNER_SKIN
 const WHITE = MARK_INKS.P
 /** A place not seen yet, and what else is only hinted at. */
-const QUIET = '#6a5aa8'
+const QUIET = '#8a78c8'
 /**
  * The page's own veil over the stopped world, the same in both dresses: the corner's ink, thick enough that the page
  * reads as a chart table and plain lettering holds without plates (a dress's own veil lets the bright isometric scene
@@ -69,6 +70,8 @@ export interface PageContent {
   hero: { x: number; y: number } | null
   places: PagePlace[]
   legend: LegendEntry[]
+  /** What the player is after now (`progress.ts`). */
+  quest: string
   world: WorldHere | null
 }
 
@@ -113,6 +116,7 @@ export function outsideOf(world: World, id: string): { map: string; x: number; y
 export function mapPageContent(world: World, s: GameState): PageContent {
   const def = mapDef(world, s.map.id)!
   const title = (def.name || s.map.id).toUpperCase()
+  const quest = objective(s)
   // The world's chart: on and under the maps of the grid, once the blade is in hand (before it, the coast is all).
   const onGrid = (map: string) => s.inv.sword && !!world.atlas?.[map]
   if (!hasChart(world, s)) {
@@ -128,6 +132,7 @@ export function mapPageContent(world: World, s: GameState): PageContent {
       hero: null,
       places: [],
       legend: [],
+      quest,
       world: out && onGrid(out.map) ? { ...out, night: there!.kind === 'overworld' ? nightLevel(s.daytime) : 0 } : null,
     }
   }
@@ -154,6 +159,7 @@ export function mapPageContent(world: World, s: GameState): PageContent {
     hero: { x: Math.floor(s.hero.x), y: Math.floor(s.hero.y) },
     places,
     legend,
+    quest,
     world: onGrid(s.map.id) ? { map: s.map.id, x: s.hero.x, y: s.hero.y, night: chartNight(world, s) } : null,
   }
 }
@@ -228,7 +234,7 @@ export interface PageLayoutOpts {
   bottom: number
   safe?: { top?: number; left?: number; right?: number }
   /** The dress's lettering, for widths. */
-  font: Pick<HudFont, 'width'>
+  font: Pick<HudFont, 'width' | 'wrap'>
   /** There is a Prism (always, today), and the one view it is pinned to (`pinName`). */
   gem: boolean
   /** Active Cassette polarity (`'flat'` = SIDE A, `'iso'` = SIDE B). */
@@ -239,11 +245,11 @@ export interface PageLayoutOpts {
 }
 
 /**
- * What gives way when room is short, in this order. `names`: the world is on the page at less than the scale that
+ * What gives way when room is short, in this order (the ITEMS page has the quest too). `names`: the world is on the page at less than the scale that
  * names its lands, whether it gave that up for rows (after the list and the legend's words) or the screen is too
  * narrow ever to hold it, where giving up the list would not bring the names back.
  */
-export const GIVE_WAY = ['places', 'words', 'names', 'world'] as const
+export const GIVE_WAY = ['places', 'words', 'quest', 'names', 'world'] as const
 export type Gave = (typeof GIVE_WAY)[number]
 
 export interface PlaceBox extends PagePlace { x: number; y: number; w: number }
@@ -266,6 +272,8 @@ export interface PageLayout {
   chain: Box | null
   /** The corner's stub indoors, `m` L to each of its px. */
   stub: (Box & { m: number }) | null
+  /** The quest's rows; the first opens with `QUEST_WORD`. */
+  quest: (Box & { lines: Array<Box & { text: string }> }) | null
   places: (Box & { cols: number; entries: PlaceBox[] }) | null
   legend: (Box & { rows: number; entries: LegendBox[] }) | null
   /** The world's chart, `k` tiles a fine px, and where its caption stands (one line, or the two words of it). */
@@ -276,6 +284,7 @@ export interface PageLayout {
 }
 
 export const CAPTION = 'THE WORLD'
+export const QUEST_WORD = 'QUEST: '
 export const LAST_LINE = 'ESC RESUME'
 /** A line of lettering, and the room from one to the next. */
 const LINE = 7
@@ -457,12 +466,16 @@ function textWidthL(text: string): number {
 }
 
 function sizePlaces(o: PageLayoutOpts, pitch: number, room: number): Sized<NonNullable<PageLayout['places']>> | null {
-  const list = o.content.places
+  const full = o.content.places
   const width = (p: PagePlace) => PIN_W + PIN_GAP + Math.ceil(o.font.width(p.name))
-  // Each column as wide as what it shows, and the pair in the middle of its room.
-  for (const cols of list.length > 1 ? [2, 1] : [1]) {
+  // Two columns, each as wide as what it shows, and the pair in the middle of its room: numbered down each, else across
+  // (whichever way the long names stand together), whole names before names without their THE; else one.
+  const short = full.map(p => ({ ...p, name: p.name.replace(/^THE /, '') }))
+  const forms = [[full, 2, false], [full, 2, true], [short, 2, false], [short, 2, true], [full, 1, false]] as const
+  for (const [list, cols, byRow] of full.length > 1 ? forms : forms.slice(-1)) {
     const rows = Math.ceil(list.length / cols)
-    const wide = Array.from({ length: cols }, (_, c) => Math.max(...list.slice(c * rows, (c + 1) * rows).map(width)))
+    const colOf = (i: number) => (byRow ? i % cols : Math.floor(i / rows))
+    const wide = Array.from({ length: cols }, (_, c) => Math.max(...list.filter((_, i) => colOf(i) === c).map(width)))
     // (A px more at the left, over and under, for the pins' ink.)
     const w = wide.reduce((a, b) => a + b, 0) + BETWEEN_PLACES * (cols - 1) + 1
     if (w > room) continue
@@ -472,8 +485,8 @@ function sizePlaces(o: PageLayoutOpts, pitch: number, room: number): Sized<NonNu
       at: (x, y) => ({
         x, y, w, h, cols,
         entries: list.map((p, i) => {
-          const c = Math.floor(i / rows)
-          return { ...p, x: x + 1 + wide.slice(0, c).reduce((a, b) => a + b + BETWEEN_PLACES, 0), y: y + 1 + (i % rows) * pitch, w: width(p) }
+          const c = colOf(i)
+          return { ...p, x: x + 1 + wide.slice(0, c).reduce((a, b) => a + b + BETWEEN_PLACES, 0), y: y + 1 + (byRow ? Math.floor(i / cols) : i % rows) * pitch, w: width(p) }
         }),
       }),
     }
@@ -514,6 +527,19 @@ function sizeLegend(o: PageLayoutOpts, words: boolean, room: number): Sized<NonN
     }
   }
   return null
+}
+
+/** The quest's widest, logical px: as on the ITEMS page. */
+const QUEST_W = 224
+/** What its words keep off the margin (or the land) on either side. */
+const QUEST_EDGE = 3
+
+/** The quest, whole: a line cut short would say less than none. */
+function sizeQuest(o: PageLayoutOpts, room: number): Sized<NonNullable<PageLayout['quest']>> {
+  const lines = o.font.wrap(QUEST_WORD + o.content.quest, Math.min(room - 2 * QUEST_EDGE, QUEST_W)).map(text => ({ text, w: Math.ceil(o.font.width(text)) }))
+  const w = Math.max(...lines.map(l => l.w)) + 2 * QUEST_EDGE
+  const h = (lines.length - 1) * PITCH + LINE
+  return { w, h, at: (x, y) => ({ x, y, w, h, lines: lines.map((l, i) => ({ ...l, x: x + QUEST_EDGE, y: y + i * PITCH, h: LINE })) }) }
 }
 
 /** The narrowest the legend can be: on two rows. */
@@ -569,32 +595,36 @@ type Spacing = 'easy' | 'tight' | 'packed'
 const PITCHES: Record<Spacing, number> = { easy: PIN_H + 3, tight: PIN_H + 1, packed: PIN_H }
 
 /** One way of fitting the page: what is left on it. */
-interface Level { places: boolean; words: boolean; smaller: boolean; world: boolean }
+interface Level { places: boolean; words: boolean; quest: boolean; smaller: boolean; world: boolean }
 
-/** The levels to try, each giving up the next part in `GIVE_WAY`; a part the page has none of is not a level. */
-function levels(c: PageContent): Level[] {
-  const all: Level = { places: true, words: true, smaller: false, world: true }
+/**
+ * The levels to try, each giving up the next part in `GIVE_WAY`; a part the page has none of is not a level. On a wide
+ * page the quest makes room for the list before the list goes: upright is a phone, where a tap on the chart brings
+ * the player here first, and beside a keyboard the ITEMS page is as near.
+ */
+function levels(c: PageContent, wide: boolean): Level[] {
+  const all: Level = { places: true, words: true, quest: true, smaller: false, world: true }
   const out = [all]
   let l = all
   const give = (change: Partial<Level>, has: boolean) => { l = { ...l, ...change }; if (has) out.push(l) }
+  if (wide && c.quest && c.places.length) out.push({ ...all, quest: false })
   give({ places: false }, c.places.length > 0)
   give({ words: false }, c.legend.length > 0)
+  give({ quest: false }, !!c.quest)
   give({ smaller: true }, !!c.world)
   give({ world: false }, !!c.world)
   return out
 }
 
 const SIDE = 2
-/** The rows over the tabs, at the top of the page: easy, and where room is short. */
-const MARGIN = { easy: 4, tight: 2 }
 /** The room between a wide page's two sides, easy and tight. */
 const COLUMN_GAP = { easy: 9, tight: 5 }
 
 /**
  * Where every part of the page goes on a screen of vw × vh logical px. The tabs stand at the top, a small margin
  * under the safe area, and what is under them takes the middle of the rows left. Upright the parts stack: title,
- * land, places, legend, world, last line. Wide, the title, the land and the legend stand at the left and the world
- * and the places in a column at the right. The land takes the most px a tile that fits (never under one L); it gives up at
+ * land, quest, places, legend, world, last line. Wide, the title, the land and the legend stand at the left and the
+ * world, the quest and the places in a column at the right. The land takes the most px a tile that fits (never under one L); it gives up at
  * most a quarter of that before the next part gives way (`GIVE_WAY`), and more only to keep the world on the page
  * (never narrower than the world's chart). On a wide screen the world is held at the scale that names its lands
  * (182 logical px wide) wherever the list giving way and the land giving up a third make room for it. Nothing
@@ -607,7 +637,8 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
   const left = (o.safe?.left ?? 0) + SIDE
   const right = vw - (o.safe?.right ?? 0) - SIDE
   const room = right - left
-  const top = (o.safe?.top ?? 0) + MARGIN.easy
+  // (Where every page has its tabs, so they stand still from page to page.)
+  const top = menuTabsY(vh, o.safe?.top)
   const bottom = Math.min(o.bottom, vh)
   const wide = vw > vh
   const lastW = Math.ceil(o.font.width(LAST_LINE))
@@ -625,9 +656,8 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
     const gap = tight ? 2 : 6
     const under = tight ? 2 : 5
     // The tabs stand at the top of the page; what is under them takes the middle of the rows that are left.
-    const first = tight ? (o.safe?.top ?? 0) + MARGIN.tight : top
     const tail = o.keys ? lastH + gap : 0
-    const bodyTop = first + TABS_H + under
+    const bodyTop = top + TABS_H + under
     // (Over a square the title keeps to the left, and the Prism's plate takes the right of the same rows.)
     const align = c.land && !o.iso ? 'left' : 'centre'
 
@@ -699,6 +729,8 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
     const parts = (w: number) => {
       const places = l.places && c.places.length ? sizePlaces(o, PITCHES[close], w) : null
       if (l.places && c.places.length && !places) return null
+      const quest = l.quest && c.quest ? sizeQuest(o, w) : null
+      if (quest && quest.w > w) return null
       const legend = !wide && c.legend.length ? sizeLegend(o, l.words, w) : null
       if (!wide && c.legend.length && !legend) return null
       let map: Sized<NonNullable<PageLayout['world']>> | null = null
@@ -711,7 +743,7 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
         map = sizeWorld(o, grid, k, tight || wide, w)
         if (!map) return null
       }
-      return { places, legend, map, k }
+      return { places, quest, legend, map, k }
     }
 
     const finish = (y: number, h: ReturnType<NonNullable<ReturnType<typeof head>>['place']>, placed: Array<Partial<PageLayout>>, k: number, lastY: number): PageLayout => {
@@ -726,13 +758,14 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
         cap: h.chart?.cap ?? null,
         chain: h.chart?.chain ?? null,
         stub: h.stub,
-        places: null, legend: null, world: null,
+        quest: null, places: null, legend: null, world: null,
         last: o.keys ? { x: Math.floor((vw - lastW) / 2), y: lastY, w: lastW, h: LINE } : null,
         gave: [],
       }
       for (const p of placed) Object.assign(out, p)
       if (c.places.length && !out.places) out.gave.push('places')
       if (c.legend.length && !l.words) out.gave.push('words')
+      if (c.quest && !out.quest) out.gave.push('quest')
       // The names are gone wherever the world is drawn smaller than the scale that names its lands: given up a step
       // for the rows, or never to be had at this width.
       if (c.world && out.world && k > kNamed) out.gave.push('names')
@@ -745,24 +778,24 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
       const hd = head(left, right)
       const rest = parts(room)
       if (!hd || !rest) return null
-      const stack = [rest.places, rest.legend, rest.map].filter((p): p is NonNullable<typeof p> => !!p)
+      const stack = [rest.quest, rest.places, rest.legend, rest.map].filter((p): p is NonNullable<typeof p> => !!p)
       const fixed = TABS_H + under + hd.height + stack.reduce((a, p) => a + p.h, 0) + gap * stack.length + tail
-      const spare = bottom - first - fixed
+      const spare = bottom - top - fixed
       if (spare < 0) return null
       // Room left over opens the gaps a little and stands what is under the tabs in the middle of the rest.
       const joins = stack.length + 1 + (o.keys ? 1 : 0)
       const more = Math.min(7, Math.floor(spare / (joins + 2)))
-      let y = first + TABS_H + under + Math.floor((spare - more * joins) / 2) + more
+      let y = top + TABS_H + under + Math.floor((spare - more * joins) / 2) + more
       const h = hd.place(y)
       y += hd.height
       const placed: Array<Partial<PageLayout>> = []
-      for (const [key, p] of [['places', rest.places], ['legend', rest.legend], ['world', rest.map]] as const) {
+      for (const [key, p] of [['quest', rest.quest], ['places', rest.places], ['legend', rest.legend], ['world', rest.map]] as const) {
         if (!p) continue
         y += gap + more
         placed.push({ [key]: p.at(left + Math.floor((room - p.w) / 2), y) })
         y += p.h
       }
-      return finish(first, h, placed, rest.k, y + gap + more)
+      return finish(top, h, placed, rest.k, y + gap + more)
     }
 
     // Wide: the land's side (title, land, legend) takes what it needs, the column at the right the world and the list.
@@ -773,7 +806,7 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
     const pictureW = c.land ? landGeometry(c.land, z, o.iso, f).w / f : STUB_SIDE * z
     const oneLine = sizeTitle(o, true, 'centre', across)?.w ?? 0
     const twoLines = sizeTitle(o, false, 'centre', across)?.w ?? 0
-    const alone = !(l.places && c.places.length) && !(l.world && c.world)
+    const alone = !(l.places && c.places.length) && !(l.quest && c.quest) && !(l.world && c.world)
     // (The Prism leans up to 5 L past the picture, where the page is not tight.)
     const lean = c.land && o.gem && !tight ? 5 : 0
     // The least the left side can be, and what it would like: the legend on one row, the title beside itself.
@@ -781,9 +814,9 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
     const wish = Math.max(least, Math.min(oneLine, pictureW + 24), c.legend.length ? sizeLegend(o, l.words, Infinity)!.w : 0)
     if (least > across) return null
     const colRoom = alone ? 0 : across - least - edge.between
-    const rest = alone ? { places: null, legend: null, map: null, k: 0 } : colRoom > 0 ? parts(colRoom) : null
+    const rest = alone ? { places: null, quest: null, legend: null, map: null, k: 0 } : colRoom > 0 ? parts(colRoom) : null
     if (!rest) return null
-    const stack = ([['world', rest.map], ['places', rest.places]] as const).filter(([, p]) => !!p)
+    const stack = ([['world', rest.map], ['quest', rest.quest], ['places', rest.places]] as const).filter(([, p]) => !!p)
     const colW = stack.length ? Math.max(...stack.map(([, p]) => p!.w)) : 0
     const sideW = colW ? Math.min(wish, across - colW - edge.between) : across
     // The picture stands at the left of its side's middle, the lean to its right.
@@ -807,11 +840,11 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
       y += p!.h + gap
     }
     // (The last line stands at the bottom, apart from the list over it.)
-    return finish(first, h, placed, rest.k, bottom - LINE)
+    return finish(top, h, placed, rest.k, bottom - LINE)
   }
 
   // The land's scales: from the most that fits with only the tabs and the title, down to one L a tile.
-  const bare: Level = { places: false, words: false, smaller: false, world: false }
+  const bare: Level = { places: false, words: false, quest: false, smaller: false, world: false }
   const sizes: number[] = []
   if (c.land) {
     for (let z = Math.ceil((vw * f) / Math.max(1, c.land.w)); z >= f; z--) sizes.push(z)
@@ -825,7 +858,7 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
   const floor = Math.max(c.land ? f : 2, Math.ceil(most * 0.75))
   /** The page with the world at whatever scale its width allows. */
   const unnamed = (): PageLayout => {
-    for (const l of levels(c)) {
+    for (const l of levels(c, wide)) {
       // (The world goes last of all, after the smaller land below.)
       if (!l.world && c.world) continue
       let best: PageLayout | null = null
@@ -838,7 +871,7 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
       if (best) return best
     }
     // Before the world goes, a smaller land: as long as it stays at least as wide as the world's chart.
-    for (const l of levels(c)) {
+    for (const l of levels(c, wide)) {
       if (!l.world || !c.world || !c.land) continue
       for (const z of sizes) {
         if (z >= floor) continue
@@ -846,7 +879,7 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
         if (page?.land && page.world && page.land.w >= page.world.w) return page
       }
     }
-    const last = levels(c).at(-1)!
+    const last = levels(c, wide).at(-1)!
     for (const z of sizes) {
       const page = z <= most ? fit(last, z) : null
       if (page) return page
@@ -861,7 +894,7 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
   // land (or the stub) gives up as much as a third of what it would have had for them.
   const had = plain.land?.z ?? plain.stub?.m ?? most
   const least = Math.max(c.land ? f : 1, Math.ceil((had * 2) / 3))
-  for (const l of levels(c)) {
+  for (const l of levels(c, wide)) {
     if (!l.world || l.smaller) continue
     for (const z of sizes) {
       const page = z <= had && z >= least ? fit(l, z, true) : null
@@ -874,12 +907,12 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
 function empty(o: PageLayoutOpts, vw: number, top: number): PageLayout {
   return {
     wide: false, tabs: menuTabsBox(o.font, vw, top, o.tabKeys ?? o.keys), title: { x: 2, y: top + 14, w: 0, h: 0, name: { x: 2, y: top + 14 }, sub: null },
-    land: null, gem: null, gemHit: null, plate: null, cap: null, chain: null, stub: null, places: null, legend: null, world: null, last: null,
+    land: null, gem: null, gemHit: null, plate: null, cap: null, chain: null, stub: null, quest: null, places: null, legend: null, world: null, last: null,
     gave: [...GIVE_WAY],
   }
 }
 
-/** The room of the shell's button over the Prism: 44 × 44 CSS px or more round the Prism and its plate, on the screen, under the tabs, over the deck, and off the list, the legend and the world. */
+/** The room of the shell's button over the Prism: 44 × 44 CSS px or more round the Prism and its plate, on the screen, under the tabs, over the deck, and off the quest, the list, the legend and the world. */
 function gemTarget(o: PageLayoutOpts, p: PageLayout, vw: number, top: number, bottom: number): Box {
   const side = Math.ceil(44 / o.css)
   const art = around([p.gem, p.plate])
@@ -889,7 +922,7 @@ function gemTarget(o: PageLayoutOpts, p: PageLayout, vw: number, top: number, bo
   const x = fit(art.x + Math.floor((art.w - w) / 2), w, 0, vw)
   let y = fit(art.y + Math.floor((art.h - h) / 2), h, top, bottom)
   const box = () => ({ x, y, w, h })
-  for (const part of [p.places, p.legend, p.world, p.last]) if (part && meets(box(), part) && part.y >= art.y) y = Math.max(top, part.y - h)
+  for (const part of [p.quest, p.places, p.legend, p.world, p.last]) if (part && meets(box(), part) && part.y >= art.y) y = Math.max(top, part.y - h)
   return box()
 }
 
@@ -1357,6 +1390,11 @@ export function drawMapPage(g: G, world: World, s: GameState, vw: number, vh: nu
   // The hero over the Prism too, where they stand under it.
   if (land) blit(g, land.hero.art, p.land!.x + land.hero.x, p.land!.y + land.hero.y, 1)
 
+  p.quest?.lines.forEach((l, i) => {
+    const lead = i === 0 ? QUEST_WORD : ''
+    text(lead, l.x, l.y, SKIN.prize)
+    text(l.text.slice(lead.length), l.x + F.width(lead) + (lead ? 1 : 0), l.y, WHITE)
+  })
   const places = p.places?.entries ?? []
   for (const e of places) {
     const pin = pinPicture(e.n, e.here ? 'here' : e.seen ? 'seen' : 'unseen')

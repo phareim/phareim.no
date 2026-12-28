@@ -42,6 +42,16 @@ export function isLowPowerDevice(): boolean {
 }
 
 /**
+ * An iPhone, which never steps below 2. WebKit does not say how many cores it has (a rounded 4 or 8, and the
+ * phones on sale have six), so the ladder's first rule takes every one that says 4 for a weak phone; and at 1 the
+ * pixel letters are drawn at half the screen's own detail. The step costs a 2x phone little: 750×1334 is a third of
+ * the 1170×2532 a 3x phone would draw at its own ratio, and less than the 780×1688 it draws one step down.
+ */
+function isIPhone(): boolean {
+  return /iPhone|iPod/.test(navigator.userAgent)
+}
+
+/**
  * The device pixel ratio a canvas game should render at: the device's own,
  * capped at 3, stepped down to 2 or 1 where the device is plainly short on
  * cores, memory or both.
@@ -54,5 +64,5 @@ export function canvasPixelRatio(max = 3): number {
   const dpr = window.devicePixelRatio || 1
   const ceiling = Math.max(1, Math.min(max, Math.round(dpr)))
   if (!isLowPowerDevice()) return ceiling
-  return Math.max(1, ceiling - 1)
+  return Math.max(isIPhone() ? Math.min(2, ceiling) : 1, ceiling - 1)
 }
