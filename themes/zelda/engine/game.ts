@@ -8,7 +8,7 @@
  */
 import type { AreaIntro, ArtId, Dialog, Enemy, GameEvent, GameState, Input, Inventory, SaveData, Spot, TrackId, Vec, World } from '../types'
 import { HERO_R, MAX_HP, MOVES, NO_INPUT, SAVE_VERSION, SCROLL_TIME, SLIP_SCALE, START_HP, STEP, TALK_REST, WARP_TIME, bItem, roomed } from '../types'
-import { acquire, BIG, ctx, type Ctx } from './combat'
+import { acquire, BIG, ctx, type Ctx, falling } from './combat'
 import { stepEnemies } from './enemies'
 import { beginExit, openDialog, stepHero, WALK_OUT_TIME } from './hero'
 import { cellDef, cellIndex, cellRect, clearFlag, condMet, has, loadMap, mapDef, mapInfo, moveCircle, setFlag, stepClear } from './map'
@@ -372,8 +372,8 @@ function play(c: Ctx, dt: number, inp: Input) {
       return
     }
   }
-  // A room's scripted beat (a boss's name, Luna remembering, the Gate shutting).
-  if (roomed(c.info.def.kind)) {
+  // A room's scripted beat (a boss's name, Luna remembering, the Gate shutting), when nobody is falling in it.
+  if (roomed(c.info.def.kind) && !falling(s)) {
     const ev = cellDef(c.info, s.zoneIndex)?.events?.find(e => !has(s, e.set) && condMet(s, c.w, e.when, s.zoneIndex))
     if (ev) {
       setFlag(s, ev.set)

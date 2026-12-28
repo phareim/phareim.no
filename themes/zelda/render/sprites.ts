@@ -1036,84 +1036,10 @@ const knightDown0 = rowsAt(KNIGHT_DOWN0, 10, [
   '..kkk..kpPmmPPk..kk.....',
   '........kkpPkk..........',
 ])
-const knightDown1 = rowsAt(knightDown0, 19, [
-  '........kWGk.kgGk.......',
-  '........kgGk.kWGk.......',
-  '.......kWWGk.kgGk.......',
-  '.......kgggk.kWWGk......',
-  '.......kkkkk.kgggk......',
-])
-const knightUp0: Rows = [
-  '...........kkk..........',
-  '..........kmpmk.........',
-  '..........kPppmk........',
-  '........kkkkPpkkk.......',
-  '.......kWWWWWWggGk......',
-  '......kWwWWWWWgggGk.....',
-  '......kWWWWWWWWggGk.....',
-  '......kWWWWWWWWggGk.....',
-  '......kgWWWWWWggGGk.....',
-  '.....kkggGGGGGGgGGkk....',
-  '....kWGkkWWWWWWgkkWWk...',
-  '...kWgGkWwWWWWWggkWwWk..',
-  '...kWgGkWWWWWWWggkgWWk..',
-  '...kkkkkkyyyyyyykkkkkk..',
-  '..kgGkkWWWWWWWggGkkgGk..',
-  '..kggkkWggggggGGGkkggk..',
-  '..kkGkkgGGGGGGGGGkkGkk..',
-  '...kk.kggGGGGGGgGk.kk...',
-  '.......kgGk..kgGk.......',
-  '.......kWGk..kWGk.......',
-  '.......kgGk..kgGk.......',
-  '......kWWGk..kWWGk......',
-  '......kgggk..kgggk......',
-  '......kkkkk..kkkkk......',
-]
-const knightUp1 = rowsAt(knightUp0, 19, [
-  '.......kWGk..kgGk.......',
-  '.......kgGk..kWGk.......',
-  '......kWWGk..kgGk.......',
-  '......kgggk..kWWGk......',
-  '......kkkkk..kgggk......',
-])
-const knightSide0: Rows = [
-  '........kkk.............',
-  '.......kmpmk............',
-  '......kmppPk............',
-  '......kkpPkkkkk.........',
-  '.....kkWWWwWWgGk........',
-  '....kWWwWWWWWggGk.......',
-  '....kWWWWWWkkkkkk.......',
-  '....kWWWWWkppppppk......',
-  '....kgWWWWWkkkkkkk......',
-  '....kggGGGGGGgGk........',
-  '...kWWkWWWWWWWkkkk......',
-  '..kWwWkWWWWWWkPpppk.....',
-  '..kWWgkWWWWWWkpmmPPk....',
-  '..kkkkkyyyyyykpmyyPPk...',
-  '..kgGkWWWWWWgkpmyyPPk...',
-  '..kggkWggggGGkpmmmPPk...',
-  '..kkGkgGGGGGGkppmmPPk...',
-  '...kk.kggGGGGkkppPPk....',
-  '......kgGk.kgGkkkkk.....',
-  '......kWGk.kWGk.........',
-  '......kgGk.kgGk.........',
-  '.....kWWGk.kWWGk........',
-  '.....kgggk.kgggk........',
-  '.....kkkkk.kkkkk........',
-]
-const knightSide1 = rowsAt(knightSide0, 18, [
-  '......kgGk..kgGk........',
-  '.....kWGk....kWGk.......',
-  '.....kgGk....kgGk.......',
-  '....kWWGk....kWWGk......',
-  '....kgggk....kgggk......',
-  '....kkkkk....kkkkk......',
-])
 
 // The Static King — procedural TV-static body, chrome rim, one huge eye,
 // a pink neon crown and glitch stripes.
-function kingSprite(frame: number, hurt: boolean): Rows {
+function kingSprite(): Rows {
   const S = 48
   const g = blank(S, S)
   const cx = 24
@@ -1128,20 +1054,17 @@ function kingSprite(frame: number, hurt: boolean): Rows {
       const edge2 = !inBody(x - 2, y) || !inBody(x + 2, y) || !inBody(x, y - 2) || !inBody(x, y + 2)
       if (edge) { g[y]![x] = 'k'; continue }
       if (edge2) { g[y]![x] = y < cy ? (x < cx ? 'W' : 'g') : (x < cx ? 'g' : 'G'); continue }
-      const n = hash(x, y, 7 + frame * 13 + (hurt ? 101 : 0))
+      const n = hash(x, y, 7)
       const shade = (y - cy) / ry + (x - cx) / rx * 0.4
       let ch: string
-      if (hurt) ch = n < 0.3 ? 'W' : n < 0.55 ? 'g' : n < 0.8 ? 'm' : 'w'
-      else if (shade < -0.3) ch = n < 0.35 ? 'W' : n < 0.75 ? 'g' : 'G'
+      if (shade < -0.3) ch = n < 0.35 ? 'W' : n < 0.75 ? 'g' : 'G'
       else if (shade < 0.35) ch = n < 0.2 ? 'W' : n < 0.55 ? 'g' : n < 0.9 ? 'G' : 'u'
       else ch = n < 0.2 ? 'g' : n < 0.6 ? 'G' : 'u'
       g[y]![x] = ch
     }
   }
-  // Glitch stripes: horizontal tears offset per frame.
-  const stripes: Array<[number, string, number, number]> = frame === 0
-    ? [[17, 'c', 12, 30], [33, 'p', 10, 22], [37, 'c', 26, 36]]
-    : [[19, 'p', 18, 36], [31, 'c', 12, 26], [38, 'p', 16, 30]]
+  // Glitch stripes: horizontal tears.
+  const stripes: Array<[number, string, number, number]> = [[17, 'c', 12, 30], [33, 'p', 10, 22], [37, 'c', 26, 36]]
   for (const [y, ch, x0, x1] of stripes) {
     for (let x = x0; x <= x1; x++) if (g[y]![x] !== '.' && g[y]![x] !== 'k') g[y]![x] = ch
   }
@@ -1153,17 +1076,13 @@ function kingSprite(frame: number, hurt: boolean): Rows {
       const d = ((x + 0.5 - ex) / 9.5) ** 2 + ((y + 0.5 - ey) / 6.5) ** 2
       if (d > 1) continue
       const rim = ((x + 0.5 - ex) / 8.5) ** 2 + ((y + 0.5 - ey) / 5.5) ** 2 > 1
-      if (hurt) {
-        g[y]![x] = rim ? 'k' : y === ey ? 'k' : y < ey ? 'P' : 'R'
-        continue
-      }
       if (rim) { g[y]![x] = 'k'; continue }
-      const ix = ex + (frame === 0 ? 0 : 1)
-      const di = Math.hypot(x + 0.5 - ix, y + 0.5 - ey)
+      const di = Math.hypot(x + 0.5 - ex, y + 0.5 - ey)
       g[y]![x] = di < 1.8 ? 'k' : di < 3.2 ? 'p' : di < 4.4 ? (y < ey ? 'm' : 'P') : (y < ey - 2 ? 'w' : 'W')
     }
   }
-  if (!hurt) { g[ey - 2]![ex - 2 + (frame === 0 ? 0 : 1)] = 'w'; g[ey - 1]![ex - 2 + (frame === 0 ? 0 : 1)] = 'w' }
+  g[ey - 2]![ex - 2] = 'w'
+  g[ey - 1]![ex - 2] = 'w'
   // Crown: five neon spikes with gold gems.
   const crownBase = 13
   for (let x = 12; x <= 36; x++) { g[crownBase]![x] = 'k'; g[crownBase - 1]![x] = 'p'; g[crownBase - 2]![x] = 'P' }
@@ -1179,7 +1098,7 @@ function kingSprite(frame: number, hurt: boolean): Rows {
       g[y]![sx + half + 1] = 'k'
     }
     g[crownBase - 3 - h]![sx] = 'k'
-    g[crownBase - 2 - h]![sx] = frame === 0 ? 'w' : 'm'
+    g[crownBase - 2 - h]![sx] = 'w'
     g[crownBase - 4]![sx] = 'y'
   })
   // Floating chrome hands.
@@ -1187,11 +1106,10 @@ function kingSprite(frame: number, hurt: boolean): Rows {
     const shape = ['.kkkk.', 'kWWwgk', 'kWggGk', 'kgGGGk', '.kGGk.', 'k.kk.k']
     shape.forEach((row, y) => row.split('').forEach((ch, x) => { if (ch !== '.') g[hy + y]![hx + x] = ch }))
   }
-  const bob = frame === 0 ? 0 : 1
-  hand(1, 30 + bob)
-  hand(41, 30 - bob)
+  hand(1, 30)
+  hand(41, 30)
   // Shadow wisps under the body (it hovers).
-  for (let x = 16; x <= 32; x++) if (hash(x, 44, frame) > 0.5) g[44]![x] = 'u'
+  for (let x = 16; x <= 32; x++) if (hash(x, 44, 0) > 0.5) g[44]![x] = 'u'
   for (let x = 20; x <= 28; x++) g[46]![x] = 'u'
   for (let x = 18; x <= 30; x += 3) g[47]![x] = 'u'
   return join(g)
@@ -1599,10 +1517,8 @@ const RAW: Record<string, Rows> = {
   zapper_0: zapper0, zapper_1: zapper1,
   skull_0: skull0, skull_1: skull1, skull_jump: skullJump,
   eye, blade,
-  knight_down_0: knightDown0, knight_down_1: knightDown1,
-  knight_up_0: knightUp0, knight_up_1: knightUp1,
-  knight_side_0: knightSide0, knight_side_1: knightSide1,
-  king_0: kingSprite(0, false), king_1: kingSprite(1, false), king_hurt: kingSprite(0, true),
+  // (Only their likeness: they are drawn in `foes/`.)
+  knight_down_0: knightDown0, king_0: kingSprite(),
 
   keeper_0: keeper0, keeper_1: keeper1,
   vendor_0: vendor0, vendor_1: vendor1Fixed,
