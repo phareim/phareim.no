@@ -320,7 +320,7 @@ import { startLiveSprites } from './render/live'
 import { finalePainter, newYearPic } from './render/pics'
 import { KEYBOARD_KEYS, TOUCH_KEYS, subst } from './keys'
 import type { SfxName, ZeldaAudio } from './audio'
-import { readLocalSave, writeLocalSave, clearLocalSave, readLocalBest, writeLocalBest } from './localSave'
+import { readLocalSave, writeLocalSave, clearLocalSave, readLocalBest, writeLocalBest, readSunsetSeen, writeSunsetSeen } from './localSave'
 import { syncWithProfile } from './profileSync'
 import { usePortalAccountLink } from '../../composables/useAccount'
 import { createInput, type GameInput } from './input'
@@ -1805,7 +1805,7 @@ function begin(save: SaveData | null, at: Spot | null, banner = false) {
   // Keep Side A/B across warps only once unlocked; a fresh or locked run always starts on Side A ('flat').
   const side = state.view
   state = createGame(WORLD, { save, at, seed: Date.now() >>> 0, session: signedIn })
-  state.again = readLocalBest() !== null
+  state.again = readSunsetSeen()
   state.eve = newYearsEve()
   const sideB = hasSideB(state) // not `unlocked`: that name is the sound's (awake or not), and the last lines here ask for it
   sideBUnlocked.value = sideB
@@ -2272,6 +2272,8 @@ function finishWon() {
   const prev = readLocalBest()
   const best = prev === null || state.elapsed < prev ? state.elapsed : prev
   if (best !== prev) writeLocalBest(best)
+  // (Its words alone, without a painter, are not it.)
+  if (state.finale && finalePainter(state.map.id)) writeSunsetSeen()
   wonAt = performance.now()
   setPhase('won')
   emit('result', { elapsed: state.elapsed, best })
@@ -2338,10 +2340,11 @@ function handleEvents(events: GameEvent[]) {
       case 'wound': a?.sfx(e.taut ? 'wound' : 'tapeOut'); save = true; break
       case 'deck': a?.sfx('deck'); break
       case 'sound': a?.sfx(e.name); break
-      // An ending: its first picture is silent, and the music comes with the second.
+      // An ending: there is no music to its first picture (the coast's has the sea), and it comes with the second.
       case 'finale':
         // (No painter has come: its words alone, over the world as it stands.)
         if (state.finale && !finalePainter(state.map.id)) state.finale.steps = state.finale.steps.filter(f => f.lines)
+        if (state.finale?.steps[state.finale.at]?.picture === 'sun.last') a?.sfx('surf')
         playTrack(state.finale?.at === 0 ? null : mapDef(WORLD, state.map.id)?.finale?.track ?? 'paperwood')
         if (e.picture === null) { a?.jingle('fanfare'); save = true }
         break

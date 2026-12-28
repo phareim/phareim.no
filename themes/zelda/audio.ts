@@ -54,6 +54,8 @@ export type SfxName =
   | 'cleave' | 'riposte' | 'lance' | 'superWhirl' | 'resonance'
   // The Paperwood: a pencil turning a reel, the tape it draws tight, tape let go, a deck started; and its foes' own
   | 'wind' | 'wound' | 'tapeOut' | 'deck' | 'tapeFlip' | 'tapeJam' | PaperSound
+  // The sea, while the sun goes down into it
+  | 'surf'
   // New Year in the NIGHT MARKET: a rocket goes up, its card folds open, and one only says *fut*
   | 'rocket' | 'star' | 'fut'
 
@@ -3202,6 +3204,8 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     const at = c.currentTime + (o.at ?? 0)
     const src = c.createBufferSource()
     src.buffer = noise
+    // (There are two seconds of it, and it is begun anywhere in the first of them.)
+    src.loop = o.dur > 0.5
     const f = c.createBiquadFilter()
     f.type = o.type ?? 'bandpass'
     f.frequency.setValueAtTime(o.f, at)
@@ -3278,6 +3282,14 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
         nz({ dur: 0.022, vol: 0.34, f: 2300 + i * 130, q: 4, at })
         tone({ f: 620 + i * 34, to: 410 + i * 30, dur: 0.028, type: 'triangle', vol: 0.2, at })
       })
+    },
+    // The first ending's first picture (`render/finaleSun.ts`): a wave comes in, and one more. It has drawn back when the sun
+    // goes, so that goes in silence; the next one comes in the dark.
+    surf() {
+      for (const [at, vol] of [[0.1, 1], [2.5, 0.75], [6, 0.9]] as const) {
+        nz({ dur: 2.9, vol: 0.2 * vol, type: 'lowpass', f: 260, to: 620, q: 0.5, at, attack: 1.1 })
+        nz({ dur: 2.5, vol: 0.07 * vol, f: 1500, to: 3400, q: 0.6, at: at + 0.35, attack: 0.9 })
+      }
     },
     // The tape comes tight: the slack goes out of it in one pull, it sings, and stays.
     wound() {
