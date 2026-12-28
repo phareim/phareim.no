@@ -4,7 +4,7 @@
  * are one move of the camera, upward: the shelves let go, the tapes and everybody on them rise past the sheets the wood
  * is made of, and out over its crowns, whose lamps light as they pass. Then the one with the hat, the two sisters, what
  * is left of the sky, and the iron. Under reduced motion (`f.reduced`) each stands still at its best moment. The people are
- * cut in `finaleFigures.ts`. Comes with the lazy chunk.
+ * cut in `finaleFigures.ts`. The first ending's five are in `finaleSun.ts`. Comes with the lazy chunk.
  */
 import { drawText, textWidth } from '../../base/pixel/font'
 import { dither, INK, speck, type Canvas } from './foes/cutout'

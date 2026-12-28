@@ -495,7 +495,8 @@ else: give the exit a `url` again, delete `NewsStand.vue`, `newsPress.ts`, `news
 
 **Page.** The canvas fills the locked viewport in the unified 3D Paper Theatre × Neon-CRT × Analog Cassette engine (`docs/games/neon-shrine.md`, "Unified Paper Theatre Engine & Analog Cassette Polarity"; `SIDE A □` Paper ↔ `SIDE B ◇` Neon-CRT flips on V, the corner Cassette Reel, or the Plaza View-Master kiosk; the retired `classic` and `iso` views are archived on `origin/parked/classic-and-iso-views`). The craft-paper J-Card hint ("ARROWS TO WALK ·
 SPACE TO TALK" / "DRAG TO WALK · TAP TO TALK") fades in (on touch at the top, under the corner, or between the hearts and the corner on a phone on its side; it waits while a room's name banner hangs there) and goes at the first
-step; it is skipped once `portal.return` exists. Winning shows the ending
+step; it is skipped once `portal.return` exists. Winning shows the ending's
+pictures (`docs/worlds/README.md`), and over the last of them the ending
 panel (THE SUN SETS AT LAST, play time, NEW BEST!); Enter or a tap after
 1.2 s closes it and play goes on where the prism was taken, the run kept
 (the NEW GAME machine in Petter's house is the way to a fresh quest). A visually hidden `nav` holds the

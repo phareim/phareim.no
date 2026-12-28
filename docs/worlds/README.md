@@ -61,6 +61,9 @@ The Paperwood's own rules, for any map (`types.ts` has each field; `world/valida
   `MapDef.stamps` lays tiles for good once a flag is set, the moment a talk's `set` sets it.
 - **An ending** is `MapDef.finale`: pictures with lines, played over the world once `when` holds in its room
   (`engine/finale.ts`; the pictures: `render/finale.ts`, on a grid of their own, `screenGrid`: they do not grow with a phone's letters).
+  There are two: the wood's (`world/understory.ts`) and the coast's (`world/shrine.ts`), whose `set` is `won`: its last picture stays
+  up under the panel. A step may stand before its line comes (`wait`), stand on after the last one (`rest`), have no line at all
+  (`hold`), and not be hurried before `least`. Who has won before in this browser (`GameState.again`) passes them with A, and a whole picture with B.
 - **A foe of the far maps** is a `FoeBrain` in `engine/foes/` and a `FoePic` in `render/foes/`, both added as the chunk
   loads (`dungeonChunk.ts`); its numbers are in `engine/spawn.ts`, its page in `bestiary.ts`. A boss may stop for a few
   lines (`beat`, `engine/beats.ts`) and let the room's past go round on a clock (`startReel`; where its

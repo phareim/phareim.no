@@ -61,10 +61,12 @@ downloads no dungeon.
   behave (`addBrains`, `engine/foes/`) and are drawn (`addFoePics`, `render/foes/`),
   their folk (`addFolkPics`, `render/folk/`), a side map's scenery
   (`addSideScenes`, `render/scenes/`) and the inks of their looks (`addLooks`,
-  `render/looks/`). The ending's pictures (`render/finale.ts`, `finaleFigures.ts`,
-  `finaleHero.ts`) load in a separate lazy chunk via `renderer.ts` when entering
-  the Understory or starting the finale, register module-cached canvases with
-  `onForget` (`kept.ts`) for iOS canvas recovery, and paint earned keepsakes onto
+  `render/looks/`). The two endings' pictures (`render/finale.ts`; the wood's people in
+  `finaleFigures.ts` and `finaleHero.ts`, the coast's in `finaleSun*.ts` and `finaleCoast*.ts`,
+  what both use in `finaleKit.ts`) are one more lazy chunk. `renderer.ts` asks for it where an
+  ending may come next (`finaleNear`: the Understory, and the Shrine once the king is down and the
+  Gate shut), or at the latest when one starts. Its canvases are registered with
+  `onForget` (`kept.ts`) for iOS canvas recovery. The wood's paints earned keepsakes onto
   the final crate (`ALL_DECKS`, `book.complete`, Folio's sewn pages).
 - *Pictures.* A dungeon's sprite rows (its bosses and props) come with the maps:
   `render/spritesDungeons.ts` is the one place they are spread, and the chunk's
@@ -1312,8 +1314,10 @@ as `zeldaClearedAt`) is not undone by an older copy. Winning keeps the run
 (since 2026-09-24): the save is written with the prism taken, the win is
 counted and the best time sent; after the ending the hero plays on where
 the prism was, and only the NEW GAME machine clears the save. While the Prism
-is still held up the ending has not come, so a save made then (`toSave`) has
-it on its pedestal, to be taken again. Best
+is still held up, or the ending's pictures are not over, nothing is won yet, so a
+save made then (`toSave`) has it on its pedestal, to be taken again. (A save from
+before the pictures, with the Prism but without the flag `won`, gets the flag as it is
+read, and is not shown them.) Best
 times meet at the lower (`zeldaBest` locally, `best_seconds` on the slot,
 which also counts clears). The Hangar shows QUEST n/12 from the slot. A player is
 still one browser, so the save does not follow a person to another device unless
