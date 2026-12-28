@@ -194,8 +194,8 @@ const leg = (p: Plate, x: number, y: number, fx: number, fy: number, back = fals
   p.limb(x, y, fx, fy - 3, 2.4, 1.6, back ? '#8f84bd' : '#c4bae6', back ? { shade: '#6f649c' } : HIDE)
   p.poly([fx - 2, fy - 2.6, fx + 2.2, fy - 2.6, fx + 3, fy, fx - 2, fy], '#3a2f5c', { lit: '#5b5088' })
 }
-/** What it has round its neck: the cables it was fed with, and its badge. */
-function ruff(p: Plate, x: number, y: number, w: number, badge: 0 | 1 | -1, lit = true) {
+/** What it has round its neck: the cables it was fed with, and its badge. `left`: the sheet will be turned, and its letter is not to be. */
+function ruff(p: Plate, x: number, y: number, w: number, badge: 0 | 1 | -1, lit = true, left = false) {
   for (const [i, c] of ['#22c4e0', NEON, GOLD, '#46c878', '#7a4fd0'].entries()) {
     const at = (i - 2) / 2.5
     p.limb(x + at * w, y - 2, x + at * w * 1.25 + 1, y + 2.6 + (i % 2) * 1.8, 1.25, 1, c)
@@ -204,7 +204,7 @@ function ruff(p: Plate, x: number, y: number, w: number, badge: 0 | 1 | -1, lit 
   if (!badge) return
   const bx = Math.round(x + badge * w * 0.2 - 3)
   p.poly([bx, y + 3, bx + 7, y + 3, bx + 7, y + 11, bx, y + 11], lit ? GOLD : '#6a5a68', lit ? { lit: '#fff2b0', shade: '#a85a14' } : { lit: '#8a7a88', shade: '#3a2f45' })
-  p.dot(bx + 2, y + 5, INK, 1, 4)
+  p.dot(bx + (left ? 4 : 2), y + 5, INK, 1, 4)
   p.dot(bx + 2, y + 8, INK, 3)
 }
 const ear = (p: Plate, x: number, y: number, tx: number, ty: number) => { p.limb(x, y, tx, ty, 1.9, 0.9, '#d8cff4', FUR); p.line(x + (tx - x) * 0.3, y + (ty - y) * 0.3, x + (tx - x) * 0.7, y + (ty - y) * 0.7, '#ff8ad0') }
@@ -241,7 +241,7 @@ function face(p: Plate, x: number, y: number, look: 0 | 1 | 2, out: number) {
 }
 
 export type LlamaPose = 'walk0' | 'walk1' | 'aim' | 'rear' | 'charge0' | 'charge1' | 'dazed'
-export function cutLlama(p: Plate, way: Way, pose: LlamaPose) {
+export function cutLlama(p: Plate, way: Way, pose: LlamaPose, left = false) {
   const one = pose.endsWith('1')
   const run = pose.startsWith('charge')
   if (way === 'side') {
@@ -259,7 +259,7 @@ export function cutLlama(p: Plate, way: Way, pose: LlamaPose) {
     const mid = pose === 'aim' ? [9, -31] : run ? [15, -24] : pose === 'dazed' ? [17, -19] : [ax + 3, (ay + hy) / 2]
     p.limb(ax, ay, mid[0]!, mid[1]!, 5, 3.8, wool(ax, ay, 9), FUR)
     p.limb(mid[0]!, mid[1]!, hx - (pose === 'aim' ? -1 : 1), hy + (pose === 'dazed' ? -1 : 2), 3.8, 3.2, wool(ax, ay - 8, 9), { ...FUR, ink: null })
-    ruff(p, ax + 1.6, ay + 1, 5, 1)
+    ruff(p, ax + 1.6, ay + 1, 5, 1, true, left)
     profile(p, hx, hy, pose === 'aim' ? 2 : pose === 'dazed' ? 0 : 1, run ? 4 : pose === 'aim' ? 2.4 : pose === 'dazed' ? -1 : 0)
     return
   }
@@ -289,18 +289,19 @@ export function cutLlama(p: Plate, way: Way, pose: LlamaPose) {
   else { neck(0, -38 - up); ruff(p, 0, -20 - up, 7, -1); face(p, 0, -39 + (one ? 1 : 0) - up, 1, 0) }
 }
 
-const llamaSheet = (way: Way, pose: LlamaPose) => sheet(`llama.${way}.${pose}`, LLAMA_SHEET.w, LLAMA_SHEET.h, p => cutLlama(p, way, pose), LLAMA_SHEET.x, LLAMA_SHEET.y)
+const llamaName = (e: Enemy, pose: LlamaPose) => `llama.${e.dir}.${pose}`
+const llamaSheet = (e: Enemy, pose: LlamaPose) => sheet(llamaName(e, pose), LLAMA_SHEET.w, LLAMA_SHEET.h, p => cutLlama(p, wayOf(e.dir), pose, e.dir === 'left'), LLAMA_SHEET.x, LLAMA_SHEET.y)
 
 const llamaPose = (e: Enemy, k: PicKit | null): LlamaPose => {
   const m = e.ai.mode
   return m === 'aim' ? 'aim' : m === 'rear' ? 'rear' : m === 'charge' ? (k && stepOf(e, k, true) ? 'charge1' : 'charge0') : m === 'dazed' || e.stun > 0 ? 'dazed' : k && stepOf(e, k, false) ? 'walk1' : 'walk0'
 }
 export function llamaStruck(g: G, e: Enemy, x: number, feet: number) {
-  const [way, pose] = [wayOf(e.dir), llamaPose(e, null)]
-  put(g, `llama.${way}.${pose}`, llamaSheet(way, pose), LLAMA_SHEET, x, feet, e.dir === 'left', true)
+  const pose = llamaPose(e, null)
+  put(g, llamaName(e, pose), llamaSheet(e, pose), LLAMA_SHEET, x, feet, e.dir === 'left', true)
 }
 /** Going down, from the side: 0 on its knees, 1 on its belly, 2 its neck on the way, 3 along the floor. `lit`: its badge. */
-export function cutLlamaDown(p: Plate, i: 0 | 1 | 2 | 3, lit: boolean) {
+export function cutLlamaDown(p: Plate, i: 0 | 1 | 2 | 3, lit: boolean, left = false) {
   if (i === 0) {
     leg(p, -8, -10, -10, 0, true)
     leg(p, -7, -10, -6, 0)
@@ -318,15 +319,14 @@ export function cutLlamaDown(p: Plate, i: 0 | 1 | 2 | 3, lit: boolean) {
   const [mx, my] = ([[13, -23], [13, -19], [17, -15], [17, -5]] as const)[i]!
   p.limb(ax, ay, mx, my, 5, 3.8, wool(ax, ay, 9), FUR)
   p.limb(mx, my, hx - 1, hy + (i < 2 ? 2 : 0), 3.8, 3.2, wool(ax, ay - 8, 9), { ...FUR, ink: null })
-  ruff(p, ax + 1.6, ay + (i ? -1.4 : 1), 5, 1, lit)
+  ruff(p, ax + 1.6, ay + (i ? -1.4 : 1), 5, 1, lit, left)
   profile(p, hx, hy, i < 2 ? 1 : 3, i < 2 ? 2 : 3)
 }
 export const llama: FoePic = {
   tells: true,
   tall: 54,
   draw(g, e, x, feet, k) {
-    const way = wayOf(e.dir)
     const pose = llamaPose(e, k)
-    put(g, `llama.${way}.${pose}`, llamaSheet(way, pose), LLAMA_SHEET, x, feet, e.dir === 'left', k.flash)
+    put(g, llamaName(e, pose), llamaSheet(e, pose), LLAMA_SHEET, x, feet, e.dir === 'left', k.flash)
   },
 }

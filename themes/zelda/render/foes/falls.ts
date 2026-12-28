@@ -100,8 +100,8 @@ function llama(e: Enemy, k: Kit): Standing[] {
   const i = t < 0.38 ? 0 : t < 0.62 ? 1 : t < 0.78 ? 2 : 3
   // Its badge: three times more, and out.
   const lit = t < 0.66 || (t < 1.02 && Math.floor((t - 0.66) / 0.06) % 2 === 1)
-  const name = `llama.fall.${i}.${lit ? 1 : 0}`
-  const c = sheet(name, LLAMA_SHEET.w, LLAMA_SHEET.h, p => cutLlamaDown(p, i, lit), LLAMA_SHEET.x, LLAMA_SHEET.y)
+  const name = `llama.fall.${i}.${lit ? 1 : 0}.${flip ? 'l' : 'r'}`
+  const c = sheet(name, LLAMA_SHEET.w, LLAMA_SHEET.h, p => cutLlamaDown(p, i, lit, flip), LLAMA_SHEET.x, LLAMA_SHEET.y)
   if (lit && t > 0.66) k.lights.push({ x: e.x + (flip ? -0.5 : 0.5), y: e.y + e.r + 1, r: 2, color: '#ffd23f', a: 0.5 })
   return [at(e, 0, 0, (g, x, feet) => g.drawImage(turned(name, c, flip), Math.round(x) - (flip ? LLAMA_SHEET.w - LLAMA_SHEET.x : LLAMA_SHEET.x), Math.round(feet) - LLAMA_SHEET.y))]
 }
