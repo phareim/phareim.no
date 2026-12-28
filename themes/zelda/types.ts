@@ -789,6 +789,8 @@ export interface MapDef {
   tapes?: TapeDef[]
   /** Pasts wound by walking. */
   walks?: WalkReel[]
+  /** A road that is the day (`walkDay`, `engine/day.ts`): along it the clock goes with the hero's feet. `set`: a whole day of it has been walked. */
+  dayRoad?: Rect & { set: string }
   /** The ending that is played here. */
   finale?: FinaleDef
 }
@@ -1065,6 +1067,8 @@ export interface MapState {
   taut?: boolean[]
   /** Subset of `MapDef.tapes` conditioned on `view` (Side-B "Then-Bridges"). */
   viewTapes?: readonly TapeDef[]
+  /** Seconds of the day walked on `MapDef.dayRoad` this visit, either way. */
+  roamed?: number
   /** Seconds the map's ending has been due (`FinaleDef.wait`). */
   due?: number
   /** Until this moment (`elapsed`) no trap gate comes down: somebody is coming in by one. */

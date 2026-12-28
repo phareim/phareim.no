@@ -772,6 +772,11 @@ every outdoor map; interiors and dungeons keep their own light.
   night the moon has a small cool one there. What floats in the lake is listed
   in `paper/zones/coast.ts` (`BOATS`, `LOTUSES`, `REEDS`), and the sun leaves
   dark water round each and round the hero.
+- **The road that is the day** (`MapDef.dayRoad`, `walkDay` in `engine/day.ts`): on the Paperwood's tape road before THE HEADS (rows 52 and
+  53, x 20 to 77) a tile east is twelve seconds of the day and a tile west takes them back, so its 58 tiles are a day but for two, and
+  he walks it in eleven seconds. This is how to keep an appointment with an hour; before the prism the road does nothing. There the
+  picture shows the hour in steps of 15 s (30 with reduced motion; `hourOf` in `renderer.ts`): a sky that followed him would be painted anew
+  twelve times a second, and is so three times. Nothing in the game says it is there but PLAY, once, to one who has walked a whole day on it.
 - **Ambient life** (`render/life/`): fairies, owls, wisps and other small critters
   round the hero, gated by map, ground and hour. `docs/games/neon-shrine-life.md`.
 - **Values** (under "Day and night"):

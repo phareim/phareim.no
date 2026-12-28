@@ -91,6 +91,8 @@ export const PAPERWOOD: MapDef = {
     'TTT.,.......TTTTTZZZTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTZZZTTT.......;.T.,,T',
     'TTTt<tTTTTTTTTTTTZZZTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTZZZTTTTTTTTTTTTTTt>t',
   ],
+  // The tape road before THE HEADS, from its one end to the other: 58 tiles of 12 s, and a day has 60.
+  dayRoad: { x: 20, y: 52, w: 58, h: 2, set: 'pw.road' },
   areas: [
     {
       name: 'THE LABEL', x: 0, y: 0, w: 96, h: 21, entry: 'label',
@@ -267,6 +269,7 @@ export const PAPERWOOD: MapDef = {
       { lines: ['RECORD: BROWN TAPE, OVER A BROKEN TAB. IT WAS GOOD TAPE, TOO.'] },
     ], {}, ','),
     z: npc('play', 'headPlay', [
+      { when: { flags: ['pw.road'], not: ['said.play.road'] }, set: 'said.play.road', lines: ['PLAY: THAT WAS YOU, WALKING. I ONLY LISTEN.'] },
       { when: { flag: 'pw.done' }, lines: ['PLAY: I KEPT A COPY OF THE FIGHT. NOT OF HIM. ONLY OF HER.'] },
       { when: { view: 'iso', notFlag: 'pw.done' }, lines: ['PLAY: ON THIS SIDE THE REEL IS STILL FULL. ELEVEN SECONDS HAVE NOT EVEN STARTED YET.'] },
       {

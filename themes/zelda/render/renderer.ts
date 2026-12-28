@@ -17,7 +17,7 @@
  */
 import type { Dir, Enemy, GameEvent, GameState, ViewSide, World } from '../types'
 import { BOMB_FUSE, CLEAVE_WINDOW, FLIP_CHOP, KNOCK_TIME, ROLL_TIME, SPIN_TIME, TEMPEST, TILE, WINDUP, roomed } from '../types'
-import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, deckPlays, decalsShown, ghostsOn, heroZ, HOURS, mapDef, mapInfo, shardPos, swingAngle, swingDur, tapeTaut, toughOpen, winding } from '../engine/index'
+import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, DAY_LENGTH, deckPlays, decalsShown, ghostsOn, heroZ, HOURS, mapDef, mapInfo, onDayRoad, shardPos, swingAngle, swingDur, tapeTaut, toughOpen, winding } from '../engine/index'
 import { itemSpriteName } from './itemIcon'
 import { dayLook, nightOf, type DayLook } from './daylight'
 import { drawText, textWidth } from '../../base/pixel/font'
@@ -2559,9 +2559,14 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   /** Seconds into the day outdoors for this engine, or null: before the prism, under a roof, or no state yet. */
   function hourOf(id: EngineId): number | null {
     const s = frameState
-    if (!s || mapInfo(world, s.map.id).def.kind !== 'overworld') return null
+    const def = s && mapInfo(world, s.map.id).def
+    if (!def || def.kind !== 'overworld') return null
     const hold = paramsOf(id).daytime
-    return typeof hold === 'string' && hold in HOURS ? HOURS[hold as keyof typeof HOURS] : s.daytime
+    if (typeof hold === 'string' && hold in HOURS) return HOURS[hold as keyof typeof HOURS]
+    // Where the hour goes with his feet it is shown a step at a time, as a clock's hand goes, 48 to the day (24 with reduced
+    // motion): a sky that followed him all the way would be painted anew twelve times a second.
+    const step = s.daytime !== null && def.dayRoad && onDayRoad(s, def.dayRoad) ? frameReduced ? 30 : 15 : 0
+    return step ? (Math.round(s.daytime! / step) * step) % DAY_LENGTH : s.daytime
   }
   function dayEntry(id: EngineId) {
     const t = hourOf(id)
