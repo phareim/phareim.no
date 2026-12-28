@@ -134,6 +134,23 @@ export function silhouette(name: string, color: string, flip = false): Canvas {
   return c
 }
 
+/** A sprite in the moment it is hit: white, but its ink line and the dark of its face stay, so that one sees who it was. */
+export function struckSprite(name: string, flip = false): Canvas {
+  const key = `${name}|${flip ? 'f' : ''}|struck`
+  let c = tinted.get(key)
+  if (c) return c
+  const src = sprite(name, flip)
+  c = makeCanvas(src.width, src.height)
+  const g = c.getContext('2d')!
+  g.drawImage(src, 0, 0)
+  const img = g.getImageData(0, 0, c.width, c.height)
+  const d = img.data
+  for (let i = 0; i < d.length; i += 4) if (d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11 > 34) d[i] = d[i + 1] = d[i + 2] = 255
+  g.putImageData(img, 0, 0)
+  tinted.set(key, c)
+  return c
+}
+
 /** The echo's two tones of cyan: the sprite's light pixels and its dark ones. */
 const ECHO_TONES = { light: [0xc4, 0xfb, 0xff], dark: [0x22, 0xb4, 0xd8] } as const
 
