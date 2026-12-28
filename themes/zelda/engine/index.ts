@@ -29,6 +29,8 @@ export { terrainAbove, terrainRise, terrainLevel, heightAt, isRamp, RAMPS } from
 // The physical puzzles (`puzzles/`): their state and rules for the renderer and tests, and the generator's kits.
 export { puzzleInfo, phys, weightOn, startRoll, SLIDE_SPEED, ROLL_SPEED } from './puzzles/index'
 export { puzzleKits, solveKit, solveGrid, stampKit, type PuzzleKit, type KitSolution, type KitMove } from './puzzles/kits'
+// One row over a head, in passing.
+export { asideStays, heardFlag } from './asides'
 // Tape as ground, Side B's people, a fight's past on a clock, its story beats, and the ending that is played.
 export { layFloor, winding, NO_PENCIL, TIGHT } from './tapes'
 export { ghostsOn, deckPlays, startReel, stopReel, reelAt, walkAt, woundTo, tellLoose, noteTurned, TURNED, TURN_HINT } from './ghosts'

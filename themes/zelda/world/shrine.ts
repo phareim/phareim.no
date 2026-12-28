@@ -126,6 +126,7 @@ export const SHRINE: MapDef = {
       tile: 'S',
       ent: {
         t: 'sign',
+        set: 'read.book',
         lines: ["THE KEEPER'S BOOK. SUNDAY: SET, 20:41. MONDAY: SET, 20:39. TUESDAY: SUPPER."],
         alt: [
           { when: { view: 'iso' }, lines: ["THE KEEPER'S BOOK, THE FIRST ONE. EVERY DAY IS FILLED IN. THE HAND IS VERY PROUD OF ITSELF."] },

@@ -16,6 +16,7 @@ import { stepObjects } from './objects'
 import { resetEnemy } from './spawn'
 import { DAY_LENGTH, settleFoes, stepFoes, walkDay } from './day'
 import { placeLuna, refreshNpcs, stepLuna } from './luna'
+import { stepAsides } from './asides'
 import { layFloor } from './tapes'
 import { finaleDue, startFinale, stepFinale, win } from './finale'
 import { hearWound, LOOSE, stepReel } from './ghosts'
@@ -251,6 +252,7 @@ export function stepGame(world: World, s: GameState, dt: number, input: Input): 
     const inp = first ? input : { ...input, aPress: false, bPress: false, cycle: false, rollPress: false, jumpPress: false }
     first = false
     substep(world, s, h, inp, ev)
+    stepAsides(ctx(world, s, ev), h, inp)
   }
   return ev
 }
