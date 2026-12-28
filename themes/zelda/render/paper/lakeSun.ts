@@ -41,11 +41,25 @@ const SUN_B: readonly Foil[] = [
   ['#ff9ccc', '#f43a88', '#b028a4'], ['#fa98e0', '#e432a8', '#8c26ac'], ['#e89af0', '#c830c0', '#6824a8'], ['#cc9cf8', '#9c34cc', '#46229c'],
 ]
 const MOON: readonly Foil[] = [['#ffffff', '#e4eeff', '#9cb8ec'], ['#ffffff', '#d4e4fc', '#88a6e4'], ['#eef4ff', '#bcd2f8', '#7490d6'], ['#dceaff', '#a4c0f4', '#5f7cc8']]
-const SETS = [SUN_A, SUN_B, MOON] as const
-const [A, B, NIGHT] = [0, 1, 2] as const
+/** Side B moonlight: cool phosphor ice-cyan to violet tube bands with chromatic end-fringes like `SUN_B`. */
+const MOON_B: readonly Foil[] = [
+  ['#ffffff', '#c4fbff', '#58b8e8'],
+  ['#e8fbff', '#9ee6ff', '#5c94e4'],
+  ['#dceeff', '#94b8ff', '#6c72dc'],
+  ['#e4d4ff', '#aa8cff', '#5c46be'],
+]
+const SETS = [SUN_A, SUN_B, MOON, MOON_B] as const
+const [A, B, NIGHT, NIGHT_B] = [0, 1, 2, 3] as const
 /** Where each set begins on the sheet, in foils. */
-const START = [0, SUN_A.length, SUN_A.length + SUN_B.length] as const
-const FOILS = SUN_A.length + SUN_B.length + MOON.length
+const START = [0, SUN_A.length, SUN_A.length + SUN_B.length, SUN_A.length + SUN_B.length + MOON.length] as const
+const FOILS = SUN_A.length + SUN_B.length + MOON.length + MOON_B.length
+
+/** Pure palette selector for a wave row (`rowFrac` 0..1 from far to near) across Side A ↔ Side B wipe. */
+export function lakeSetFor(moon: boolean, rowFrac: number, sideMix: number): 'SUN_A' | 'SUN_B' | 'MOON' | 'MOON_B' {
+  const isB = rowFrac < sideMix
+  return moon ? (isB ? 'MOON_B' : 'MOON') : (isB ? 'SUN_B' : 'SUN_A')
+}
+export const LAKE_SHEET_FOILS = FOILS
 
 const hash = (n: number, salt: number) => {
   const v = Math.sin(n * 127.1 + salt * 311.7) * 43758.5453
@@ -67,13 +81,13 @@ function printSheet(): THREE.DataTexture {
       let ink: string | null = null
       if (y >= top && e >= inset) {
         const glint = hash(Math.floor(x / 5) + hue * 40, 3 + cut) > 0.8
-        if (y === top) ink = glint || n === NIGHT ? edge : bump > 6 && bump < 18 ? edge : body
+        if (y === top) ink = glint || n === NIGHT || n === NIGHT_B ? edge : bump > 6 && bump < 18 ? edge : body
         else if (y === STRIP_H - 1) ink = '#1c1040'
         else if (y === STRIP_H - 2) ink = shade
         else if (y === STRIP_H - 3) ink = (x + y) % 2 ? next : body
         else ink = glint && y === top + 1 ? edge : body
         // (The tube's colours do not quite meet at the ends of a line.)
-        if (n === B && e < inset + 2) ink = x < STRIP / 2 ? '#2ff3ff' : '#ff2fa0'
+        if ((n === B || n === NIGHT_B) && e < inset + 2) ink = x < STRIP / 2 ? '#2ff3ff' : '#ff2fa0'
       }
       px.push(ink)
     }
@@ -234,7 +248,8 @@ export function createLakeSun(parent: THREE.Group): LakeSun {
       const n = row - FIRST
       const down = (row + 0.4 - mid) / deep
       openWater(row, t, hx, hy)
-      const set = moon ? NIGHT : n / (LAST - FIRST + 1) < sideMix ? B : A
+      const isB = n / (LAST - FIRST + 1) < sideMix
+      const set = moon ? (isB ? NIGHT_B : NIGHT) : (isB ? B : A)
       // How far down the sun this is, and so its place in the row of foils: a low sun runs all the way along it, a high one stays at the pale end.
       const f = clamp01((down + 1) / 2.4)
       const foil = (more: number) => {

@@ -452,4 +452,44 @@ describe('the Understory', () => {
       assert.ok(seen.size > 200, `${seen.size} states`)
     }
   })
+
+  it('auto-aims the Dictaphone Echo at adjacent puzzle mirrors and valves regardless of facing', () => {
+    const s = hero('spine')
+    // UNDER THE POND: enter POND directly, drop Echo at (1,2) facing DOWN (away from outer valve ξ at (1,1)), cross the moat, and swing.
+    const [px, py] = at(...POND, 7, 1)
+    Z.enterMap(Z.WORLD, s, 'understory', 'spine', [], { x: px + 0.5, y: py + 0.5 })
+    P.settle(s)
+    go(s, POND, 1, 2)
+    use(s, 'up')
+    P.face(s, 'down')
+    take(s)
+    assert.equal(s.echo.dir, 'down', 'Echo starts facing away from the valve')
+    go(s, POND, 7, 3)
+    const beforeValve = !!s.flags['under.valve']
+    P.swing(s, 'left')
+    P.frames(s, 30)
+    assert.notEqual(!!s.flags['under.valve'], beforeValve, 'Echo turns the adjacent valve behind its back')
+
+    // THE ARMOURY: enter ARMOURY directly, drop Echo on plate θ(13,8) facing RIGHT (into the wall, away from sprung shield ν(12,8)).
+    const [ax, ay] = at(...ARMOURY, 2, 5)
+    Z.enterMap(Z.WORLD, s, 'understory', 'spine', [], { x: ax + 0.5, y: ay + 0.5 })
+    P.settle(s)
+    for (const e of s.map.enemies.filter(q => q.kind === 'paperguard' && q.cell === s.zoneIndex)) e.dead = true
+    go(s, ARMOURY, 13, 8)
+    P.frames(s, 5)
+    P.face(s, 'right')
+    take(s)
+    assert.equal(s.echo.dir, 'right', 'Echo starts facing the wall away from the sprung shield')
+    go(s, ARMOURY, 4, 7)
+    use(s, 'down')
+    go(s, ARMOURY, 5, 5)
+    P.swing(s, 'up')
+    P.frames(s, 30)
+    assert.ok(s.flags['under.case'], 'Echo auto-aims left and turns the sprung shield to solve THE ARMOURY')
+    // Once under.case is solved, Echo stops snapping back to the already-solved sprung shield.
+    const solvedTile = tile(s, at(...ARMOURY, 12, 8))
+    P.swing(s, 'up')
+    P.frames(s, 20)
+    assert.equal(tile(s, at(...ARMOURY, 12, 8)), solvedTile, 'solved sprung shield stays undisturbed')
+  })
 })

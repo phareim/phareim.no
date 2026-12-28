@@ -45,7 +45,20 @@ export interface CardController {
 
 const INTRO_SEC = 1.2
 const PROBE_SEC = 0.55
+const CHANNEL_SEC = 0.45
 const ROOM_CEIL_MS = 18
+
+type ChannelSpec = { label: string; overrides: { maxMult?: number; maxLamps?: number } | null }
+const CHANNEL_SWEEPS: readonly ChannelSpec[] = [
+  { label: 'MULT 2 / 6L', overrides: { maxMult: 2, maxLamps: 6 } },
+  { label: 'MULT 3 / 3L', overrides: { maxMult: 3, maxLamps: 3 } },
+]
+
+function setStageOverrides(o: { maxMult?: number; maxLamps?: number } | null): void {
+  if (typeof globalThis !== 'undefined') {
+    (globalThis as { __zeldaStageCard?: { maxMult?: number; maxLamps?: number } | null }).__zeldaStageCard = o
+  }
+}
 
 export function startTestCard(opts: {
   aa: boolean
@@ -65,7 +78,7 @@ export function startTestCard(opts: {
   ui.aa = aa
 
   let active = true
-  let mode: 'intro' | 'entering' | 'settle' | 'steps' | 'room' | 'done' = 'intro'
+  let mode: 'intro' | 'entering' | 'settle' | 'steps' | 'room' | 'channel' | 'done' = 'intro'
   let stIdx = 0
   let stepIdx = 0
   let timer = 0
@@ -76,18 +89,28 @@ export function startTestCard(opts: {
   let lastStepMs = 0
   let lastDrawMs = 0
 
+  // Per-door dark transition timing: from `enterStation` start until the first `afterDraw` after it resolves.
+  const doorMsList: number[] = []
+  let doorStartMs = 0
+  let awaitingDoorDraw = false
+  let currentStationDoorMs = 0
+
   // Headroom multi-draw room probe state (draws 2x, 3x, 4x per frame for 0.55 s each until median > 18 ms)
   const probeSamples = new Float32Array(256)
   let probeCount = 0
   let probeMult = 2
   let probeBest = 1
+  let stationRoomBest = 1
   let probeTimer = 0
+  let channelIdx = 0
+  let channelWarmup = false
   let currentResult: CardStationResult | null = null
 
   const results: CardStationResult[] = []
   const channels: CardChannelResult[] = []
 
   const curStation = (): CardStation => CARD_STATIONS[stIdx]!
+  const nowClock = () => (typeof performance !== 'undefined' ? performance.now() : 0)
 
   function beginStation(idx: number) {
     stIdx = idx
@@ -102,6 +125,7 @@ export function startTestCard(opts: {
     swingGap = 0
     flippedThisStep = false
     currentResult = null
+    currentStationDoorMs = 0
 
     if (idx === 0 && st.terrace) {
       // Station 1 is already standing on the terrace from boot.
@@ -110,8 +134,11 @@ export function startTestCard(opts: {
       return
     }
     mode = 'entering'
+    doorStartMs = nowClock()
+    awaitingDoorDraw = false
     void host.enterStation(st.map, st.at, !!st.terrace).then(() => {
       if (!active) return
+      awaitingDoorDraw = true
       timer = 0
       nudgeFrames = 0
       if (st.settleSec > 0) mode = 'settle'
@@ -127,19 +154,30 @@ export function startTestCard(opts: {
     probeTimer = 0
   }
 
-  function finishStation(room: number | null) {
-    const st = curStation()
-    const res = currentResult ? { ...currentResult, room } : meter.endStation({ index: st.index, id: st.id, label: st.label, room })
-    results.push(res)
-    if (st.channelProbe && room !== null) {
-      const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1
-      channels.push({
-        label: aa ? `DPR ${Math.min(3, Math.round(dpr * 10) / 10)}x AA` : 'NO AA',
-        medianMs: res.medianMs,
-        p95Ms: res.p95Ms,
-        room,
-      })
+  function startChannelSweep(idx: number) {
+    const spec = CHANNEL_SWEEPS[idx]
+    if (!spec) {
+      setStageOverrides(null)
+      finishStation(stationRoomBest)
+      return
     }
+    channelIdx = idx
+    mode = 'channel'
+    setStageOverrides(spec.overrides)
+    channelWarmup = true
+    probeMult = 1
+    probeBest = 1
+    probeCount = 0
+    probeTimer = 0
+  }
+
+  function finishStation(room: number | null) {
+    setStageOverrides(null)
+    const st = curStation()
+    const res = currentResult
+      ? { ...currentResult, doorMs: currentStationDoorMs, room }
+      : meter.endStation({ index: st.index, id: st.id, label: st.label, doorMs: currentStationDoorMs, room })
+    results.push(res)
     currentResult = null
     if (stIdx + 1 < CARD_STATIONS.length) beginStation(stIdx + 1)
     else finishAll()
@@ -148,11 +186,13 @@ export function startTestCard(opts: {
   function finishAll() {
     active = false
     mode = 'done'
-    const now = typeof performance !== 'undefined' ? performance.now() : 0
+    setStageOverrides(null)
+    const now = nowClock()
     const base: Omit<CardReport, 'lines'> = {
       v: 1,
       aa,
       firstPictureMs: meter.firstPictureMs(),
+      doorMs: doorMsList.slice(),
       totalMs: Math.max(0, Math.round(now - meter.startMs)),
       dpr: typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1,
       viewport: typeof window !== 'undefined' ? { w: window.innerWidth, h: window.innerHeight } : { w: 0, h: 0 },
@@ -253,7 +293,54 @@ export function startTestCard(opts: {
               return NO_INPUT
             }
           }
-          finishStation(probeBest)
+          const st = curStation()
+          if (st.channelProbe && currentResult) {
+            stationRoomBest = probeBest
+            channels.push({
+              label: 'MULT 3 / 6L',
+              medianMs: currentResult.medianMs,
+              p95Ms: currentResult.p95Ms,
+              room: stationRoomBest,
+            })
+            startChannelSweep(0)
+          } else {
+            finishStation(probeBest)
+          }
+        }
+        return NO_INPUT
+      }
+      if (mode === 'channel') {
+        probeTimer += wallDt
+        if (probeTimer >= CHANNEL_SEC * timeScale && probeCount >= 2) {
+          const sum = summarizeFrameTimes(probeSamples, probeCount)
+          const spec = CHANNEL_SWEEPS[channelIdx]!
+          if (probeMult === 1) {
+            const baseMed = sum.medianMs
+            const baseP95 = sum.p95Ms
+            if (baseMed <= ROOM_CEIL_MS) {
+              // Probe x2..x3 headroom under this channel override
+              probeBest = 1
+              probeMult = 2
+              probeCount = 0
+              probeTimer = 0
+              channels.push({ label: spec.label, medianMs: baseMed, p95Ms: baseP95, room: 1 })
+              return NO_INPUT
+            }
+            channels.push({ label: spec.label, medianMs: baseMed, p95Ms: baseP95, room: 1 })
+            startChannelSweep(channelIdx + 1)
+            return NO_INPUT
+          }
+          if (sum.medianMs <= ROOM_CEIL_MS) {
+            probeBest = probeMult
+            if (channels.length > 0) channels[channels.length - 1]!.room = probeBest
+            if (probeMult < 4) {
+              probeMult++
+              probeCount = 0
+              probeTimer = 0
+              return NO_INPUT
+            }
+          }
+          startChannelSweep(channelIdx + 1)
         }
         return NO_INPUT
       }
@@ -262,7 +349,7 @@ export function startTestCard(opts: {
       const act = st.steps[stepIdx]
       if (!act) {
         if (st.roomProbe) {
-          currentResult = meter.endStation({ index: st.index, id: st.id, label: st.label, room: null })
+          currentResult = meter.endStation({ index: st.index, id: st.id, label: st.label, doorMs: currentStationDoorMs, room: null })
           startRoomProbe()
         } else {
           finishStation(null)
@@ -276,9 +363,12 @@ export function startTestCard(opts: {
         swingGap = 0
         flippedThisStep = false
         mode = 'entering'
+        doorStartMs = nowClock()
+        awaitingDoorDraw = false
         void host.enterStation(st.map, act.at, false).then(() => {
           if (!active) return
           if (act.dir) host.state().hero.dir = act.dir
+          awaitingDoorDraw = true
           mode = 'steps'
         })
         return NO_INPUT
@@ -296,16 +386,27 @@ export function startTestCard(opts: {
 
     afterDraw(nowMs: number) {
       if (!active) return
+      if (awaitingDoorDraw) {
+        awaitingDoorDraw = false
+        const elapsedDoor = Math.max(0, Math.round(nowClock() - doorStartMs))
+        doorMsList.push(elapsedDoor)
+        if (currentStationDoorMs === 0) currentStationDoorMs = elapsedDoor
+      }
       const frameMs = lastDrawMs > 0 ? Math.max(0, nowMs - lastDrawMs) : 0
       lastDrawMs = nowMs
       if (mode === 'steps') {
         if (frameMs > 0) meter.recordFrame(frameMs)
         return
       }
-      if (mode === 'room') {
-        const t0 = typeof performance !== 'undefined' ? performance.now() : nowMs
+      if (mode === 'room' || mode === 'channel') {
+        if (mode === 'channel' && channelWarmup) {
+          // Skip the first draw after switching stage overrides so a 1-frame `resize()` rebuild doesn't skew the median.
+          channelWarmup = false
+          return
+        }
+        const t0 = nowClock()
         for (let k = 1; k < probeMult; k++) host.redrawExtra()
-        const extraMs = typeof performance !== 'undefined' ? Math.max(0, performance.now() - t0) : 0
+        const extraMs = Math.max(0, nowClock() - t0)
         const sample = frameMs > 0 ? frameMs + extraMs : extraMs
         if (sample > 0 && probeCount < probeSamples.length) probeSamples[probeCount++] = sample
       }
@@ -317,6 +418,7 @@ export function startTestCard(opts: {
       if (!active) return
       active = false
       mode = 'done'
+      setStageOverrides(null)
       meter.uninstall()
     },
 

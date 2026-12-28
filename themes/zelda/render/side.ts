@@ -16,6 +16,7 @@ import { sideScene } from './pics'
 import { frameCount, hasSprite, makeCanvas, paintRows } from './sheet'
 import { chestPic2x, paintContactShadow2x, paintSpring2x, paintTile2x, paintTorchFlame2x, T2 } from './sideArt'
 import { keptMap, onForget, watchInk } from '../../base/pixel/kept'
+import { glides } from '../pace'
 
 type G = CanvasRenderingContext2D
 const T = TILE
@@ -106,6 +107,54 @@ let wasSideGround = true
 let wasSideDive = false
 let wasSideRoll = false
 
+// Bounded damped-pendulum pool for hanging cut-paper bookmark ribbons in `midParallax()` (zero per-frame allocs).
+export interface RibbonSpring { angle: number; vel: number }
+const RIBBON_CAP = 32
+const ribbonKeys = new Int32Array(RIBBON_CAP).fill(-1)
+const ribbonAngle = new Float32Array(RIBBON_CAP)
+const ribbonVel = new Float32Array(RIBBON_CAP)
+let ribbonNext = 0
+let ribbonLastT = -1
+const ribbonTmp: RibbonSpring = { angle: 0, vel: 0 }
+
+/**
+ * Step one hanging cut-paper bookmark ribbon pendulum by `dt` seconds with an optional horizontal
+ * draft impulse (px/s). Completely damped & stationary under `reduced`. Returns true while swinging.
+ */
+export function stepRibbonSpring(sp: RibbonSpring, dt: number, impulse: number, reduced: boolean): boolean {
+  if (reduced) {
+    sp.angle = 0
+    sp.vel = 0
+    return false
+  }
+  if (impulse !== 0) sp.vel = Math.max(-42, Math.min(42, sp.vel + impulse))
+  if (dt > 0) {
+    const step = Math.min(0.05, dt)
+    const acc = -28 * sp.angle - 3.4 * sp.vel
+    sp.vel += acc * step
+    sp.angle += sp.vel * step
+    if (sp.angle > 6.5) { sp.angle = 6.5; sp.vel *= -0.35 }
+    else if (sp.angle < -6.5) { sp.angle = -6.5; sp.vel *= -0.35 }
+    if (Math.abs(sp.angle) < 0.02 && Math.abs(sp.vel) < 0.04) {
+      sp.angle = 0
+      sp.vel = 0
+    }
+  }
+  return Math.abs(sp.vel) > 0.02 || Math.abs(sp.angle) > 0.04
+}
+
+function ribbonSlot(zx: number, zy: number, i: number): number {
+  // Unique integer key per (room, ribbon) so two scrolling rooms never share one pendulum.
+  const key = ((zx & 0x3ff) << 14) | ((zy & 0x3ff) << 4) | (i & 0xf)
+  for (let s = 0; s < RIBBON_CAP; s++) if (ribbonKeys[s] === key) return s
+  const slot = ribbonNext
+  ribbonNext = (ribbonNext + 1) % RIBBON_CAP
+  ribbonKeys[slot] = key
+  ribbonAngle[slot] = 0
+  ribbonVel[slot] = 0
+  return slot
+}
+
 function resetSideDust(mapId = ''): void {
   dustPool.length = 0
   dustMapId = mapId
@@ -113,6 +162,11 @@ function resetSideDust(mapId = ''): void {
   wasSideGround = true
   wasSideDive = false
   wasSideRoll = false
+  ribbonKeys.fill(-1)
+  ribbonAngle.fill(0)
+  ribbonVel.fill(0)
+  ribbonNext = 0
+  ribbonLastT = -1
 }
 
 function spawnSideDust(x: number, y: number, count: number, burst = false): void {
@@ -198,39 +252,94 @@ function backdrop(k: SideKit, ink: Ink, z: Rect) {
 
 /**
  * 2× shadow-box mid-parallax layer (0.35× camera drift) painted over `scene.back` and under the foreground tiles:
- * hanging cut-paper book-spine ribbons & subtle timber cross-rafters with cream scissor-cut rims and drop shadows.
+ * hanging cut-paper book-spine ribbons that gently sway in the hero's draft (jumps, rolls, swings, stomps) on crisp
+ * stepped 2× horizontal slices, plus a subtle timber cross-rafter casting a shadow behind the ledges.
+ * Returns true if any ribbon is actively swinging (so `paintSide` can hold P6 on-twos via `glides()`).
  */
-function midParallax(k: SideKit, ink: Ink, z: Rect) {
-  const { g, cx, cy, vw, vh } = k
+function midParallax(k: SideKit, s: GameState, ink: Ink, z: Rect, dt: number): boolean {
+  const { g, cx, cy, vw, vh, time, reduced } = k
   const x = z.x * T - cx
   const y = z.y * T - cy
   const w = z.w * T
   const h = z.h * T
   const mx = Math.round((cx - (z.x * T + (w - vw) / 2)) * 0.35)
   const my = Math.round((cy - (z.y * T + (h - vh) / 2)) * 0.35)
+  const hObj = s.hero
+  const heroOn = hObj.x > -10
+  const heroX = hObj.x * T - cx
+  const heroY = (hObj.y + HERO_R) * T - cy - 8
+  const sd = hObj.side
+  const gusting = !!(sd?.dive || hObj.swing || hObj.spin)
+  const stirring = gusting || hObj.act === 'roll' || Math.abs(hObj.vx) > 0.8 || (sd && !sd.ground && Math.abs(sd.vy) > 1.2)
+  let anyActive = false
+
   g.save()
   g.beginPath()
   g.rect(x, y, w, h)
   g.clip()
   // Soft shadow-box hanging paper tape strips / bookmark ribbons from the room's upper lip.
-  for (let i = 0; i < Math.ceil(w / 62) + 1; i++) {
+  const count = Math.ceil(w / 62) + 1
+  for (let i = 0; i < count; i++) {
     const sw = 7 + Math.floor(hash2(i, z.y, 71) * 5)
     const sh = 20 + Math.floor(hash2(i, z.y, 72) * 34)
     const sx = x + mx + 14 + i * 62 + Math.floor(hash2(i, z.y, 73) * 16)
     const sy = y + Math.round(my * 0.25)
-    // Drop shadow onto the pressed-leaf wallpaper behind
-    r(g, 'rgba(5,3,12,0.28)', sx + 2, sy, sw, sh + 2)
-    // Cut-paper ribbon body (translucent over wallpaper so leaves peek warmly around it)
-    g.globalAlpha = 0.72
-    r(g, ink.shade, sx, sy, sw, sh - 3)
-    r(g, ink.shade, sx, sy + sh - 3, Math.floor(sw / 2) - 1, 3)
-    r(g, ink.shade, sx + Math.ceil(sw / 2) + 1, sy + sh - 3, Math.floor(sw / 2) - 1, 3)
-    // Cream scissor-cut highlight rim + subtle bookbinder's thread stitches down the center
-    g.globalAlpha = 0.42
-    r(g, '#faf0dc', sx, sy, 1, sh)
-    r(g, '#faf0dc', sx + sw - 1, sy, 1, sh)
-    for (let dy = 5; dy < sh - 5; dy += 6) r(g, '#faf0dc', sx + Math.floor(sw / 2), sy + dy, 1, 2.5)
-    g.globalAlpha = 1
+    const slot = ribbonSlot(z.x, z.y, i)
+    ribbonTmp.angle = ribbonAngle[slot]!
+    ribbonTmp.vel = ribbonVel[slot]!
+
+    // Screen-px proximity so hero wake matches the 0.35× parallax ribbon position.
+    let impulse = 0
+    if (!reduced && heroOn && stirring && dt > 0) {
+      const dx = sx + sw * 0.5 - heroX
+      const dy = sy + sh * 0.65 - heroY
+      if (Math.abs(dx) < 52 && Math.abs(dy) < 64) {
+        const fall = (1 - Math.abs(dx) / 52) * (1 - Math.abs(dy) / 64)
+        const away = dx >= 0 ? 1 : -1
+        const dir = gusting ? away : Math.abs(hObj.vx) > 0.8 ? Math.sign(hObj.vx) * 0.65 + away * 0.35 : away
+        impulse = dir * (gusting ? 34 : 18) * fall * Math.min(1, dt * 16)
+      }
+    }
+    const active = stepRibbonSpring(ribbonTmp, dt, impulse, reduced)
+    ribbonAngle[slot] = ribbonTmp.angle
+    ribbonVel[slot] = ribbonTmp.vel
+    if (active && Math.abs(ribbonTmp.vel) > 0.02) anyActive = true
+
+    const ambient = reduced ? 0 : Math.sin(time * 0.9 + hash2(i, z.y, 74) * 6.28) * 0.65
+    const tipShift = reduced ? 0 : ribbonTmp.angle + ambient
+    const midX = Math.floor(sw / 2)
+    const leftProng = midX - 1
+    const rightProng = Math.ceil(sw / 2) + 1
+    const rightProngW = Math.max(1, sw - rightProng)
+
+    // Stepped 2× horizontal paper slices (snapped to 0.5 logical px = 1 hi-res px, zero blurry rotation).
+    for (let ry = 0; ry < sh; ry += 2) {
+      const sliceH = Math.min(2, sh - ry)
+      const u = Math.min(1, (ry + sliceH * 0.5) / sh)
+      const off = tipShift === 0 ? 0 : Math.round(tipShift * u * u * 2) / 2
+      const rx = sx + off
+      const py = sy + ry
+      const notch = ry >= sh - 3
+
+      // Drop shadow onto the pressed-leaf wallpaper behind.
+      r(g, 'rgba(5,3,12,0.28)', rx + 2, py + (ry + sliceH >= sh ? 2 : 0), sw, sliceH)
+      // Cut-paper ribbon body (translucent so wallpaper leaves peek warmly around it).
+      g.globalAlpha = 0.72
+      if (notch) {
+        if (leftProng > 0) r(g, ink.shade, rx, py, leftProng, sliceH)
+        r(g, ink.shade, rx + rightProng, py, rightProngW, sliceH)
+      } else {
+        r(g, ink.shade, rx, py, sw, sliceH)
+      }
+      // Cream scissor-cut highlight rims + subtle bookbinder thread stitches down the center.
+      g.globalAlpha = 0.42
+      r(g, '#faf0dc', rx, py, 1, sliceH)
+      r(g, '#faf0dc', rx + sw - 1, py, 1, sliceH)
+      if (!notch && ry >= 4 && ry < sh - 5 && (ry - 4) % 6 < 3) {
+        r(g, '#faf0dc', rx + midX, py, 1, Math.min(sliceH, 2))
+      }
+      g.globalAlpha = 1
+    }
   }
   // Distant shadow-box cross-rafter casting a gentle horizontal shelf shadow behind the ledges.
   const beamY = y + Math.round(my * 0.45) + Math.round(h * 0.28)
@@ -242,6 +351,7 @@ function midParallax(k: SideKit, ink: Ink, z: Rect) {
     g.globalAlpha = 1
   }
   g.restore()
+  return anyActive
 }
 
 /** Finds how many tiles below `(x, feetY)` the nearest solid floor or platform lies (up to `maxDist`, else null). */
@@ -481,6 +591,10 @@ export function paintSide(k: SideKit, s: GameState) {
   const tall = sideWindow(s, vh)
   const zones = tall ? [tall] : s.scroll ? [s.scroll.from, s.scroll.to] : [s.zone]
   const scene = sideScene(m.id)
+  if (dustMapId !== m.id) resetSideDust(m.id)
+  const ribbonDt = ribbonLastT >= 0 ? Math.max(0, Math.min(0.05, time - ribbonLastT)) : 0
+  ribbonLastT = time
+  let ribbonSwinging = false
   for (const z of zones) {
     backdrop(k, ink, z)
     if (scene?.back) {
@@ -491,8 +605,9 @@ export function paintSide(k: SideKit, s: GameState) {
       scene.back(k, s, z)
       g.restore()
     }
-    midParallax(k, ink, z)
+    if (midParallax(k, s, ink, z, ribbonDt)) ribbonSwinging = true
   }
+  if (ribbonSwinging && !reduced) glides(0.25)
   // Static 2× tile layer drawn at exact logical map dimensions -> 1:1 hi-res pixels on our 2× buffer!
   g.drawImage(layerOf(world, m), -cx, -cy, m.w * T, m.h * T)
   // A pad just struck, pressed flat for a moment (the still layer has it at rest).
@@ -564,7 +679,6 @@ export function paintSide(k: SideKit, s: GameState) {
   }
   if (s.hero.x > -10) hero(k, s)
   // Step & paint 2× tactile cut-paper dust puffs (landing, stomp impact, roll launch; off in reducedMotion).
-  if (dustMapId !== m.id) resetSideDust(m.id)
   if (!reduced && s.hero.x > -10) {
     const sd = s.hero.side
     const ground = !!sd?.ground

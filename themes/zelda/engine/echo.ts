@@ -18,10 +18,12 @@
 import type { Dir, Echo, EchoBlow, Enemy } from '../types'
 import { HERO_R } from '../types'
 import { TILE_INFO, isViewBlock } from '../world/tiles'
+import { isMirror } from '../world/puzzles'
 import { hitEnemy, type Ctx, type HitOpts } from './combat'
 import { enemyActive } from './enemies'
 import { bladeHits } from './hero'
 import { circleBlocked, circleOnTile, has, lineClear, solidTile, tileAt } from './map'
+import { puzzleInfo } from './puzzles/info'
 import { STATS } from './spawn'
 import { dirAngle, toDir } from './util'
 
@@ -104,10 +106,19 @@ export function echoAim(c: Ctx, e: Pick<Echo, 'x' | 'y'>, reach: number): number
     near = d - f.r
     best = Math.atan2(f.y - e.y, f.x - e.x)
   }
+  const pz = puzzleInfo(c.info)
   for (let ty = Math.floor(e.y - reach - 1); ty <= Math.floor(e.y + reach + 1); ty++) {
     for (let tx = Math.floor(e.x - reach - 1); tx <= Math.floor(e.x + reach + 1); tx++) {
       const t = tileAt(m, tx, ty)
-      if (t !== 'c' && t !== 'o' && !(t === '}' && !has(s, c.info.levers.get(ty * m.w + tx) ?? ''))) continue
+      const idx = ty * m.w + tx
+      const mirror = pz.on && isMirror(t)
+      const sp = mirror ? pz.sprung.get(idx) : undefined
+      const hitable = t === 'c'
+        || t === 'o'
+        || (t === '}' && !has(s, c.info.levers.get(idx) ?? ''))
+        || (pz.on && t === 'ξ')
+        || (mirror && !(sp && has(s, sp.until)))
+      if (!hitable) continue
       const d = Math.hypot(tx + 0.5 - e.x, ty + 0.5 - e.y)
       if (d - 0.5 >= near) continue
       const a = Math.atan2(ty + 0.5 - e.y, tx + 0.5 - e.x)

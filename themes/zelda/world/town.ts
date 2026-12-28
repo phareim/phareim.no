@@ -318,11 +318,28 @@ export const VIP: MapDef = {
   marks: {
     '@': { ent: { t: 'entry', id: 'door', dir: 'up' } },
     d: { tile: 'D', ent: { t: 'warp', to: 'overworld', entry: 'vip' } },
-    S: { tile: 'S', ent: { t: 'sign', lines: ['THE VIP HALL. FOR PEOPLE WITH AN ACCOUNT.', 'THE GUARD OUTSIDE LET YOU IN, SO YOU ARE ON THE LIST.', 'ULRIKKE\'S GAMES ON THE LEFT. THE BAR IS ON THE RIGHT.'] } },
+    S: {
+      tile: 'S',
+      ent: {
+        t: 'sign',
+        lines: ['THE VIP HALL. FOR PEOPLE WITH AN ACCOUNT.', 'THE GUARD OUTSIDE LET YOU IN, SO YOU ARE ON THE LIST.', 'ULRIKKE\'S GAMES ON THE LEFT. THE BAR IS ON THE RIGHT.'],
+        alt: {
+          when: { view: 'iso' },
+          lines: ['THE VIP BAR - 1986. TAB STILL OPEN UNDER "BO (VAN OUTSIDE)".', 'DRINK OF THE NIGHT: THE CASSETTE REWIND. SERVED BACKWARDS.'],
+        },
+      },
+    },
     W: {
       ent: {
         t: 'npc', id: 'bartender', look: 'barmaid', dir: 'down',
         talk: [
+          {
+            when: { flags: ['pw.done', 'item:prism'] },
+            lines: [
+              'BARTENDER: THE SUN SETS AND THE WOODS ARE QUIET! POURING THE B-SIDE SPECIAL, ON THE HOUSE.',
+              'BARTENDER: TWO LAYERS, WARM ON TOP AND COOL UNDERNEATH. DO NOT ASK HOW IT STAYS SEPARATE.',
+            ],
+          },
           {
             when: { flag: 'boss' },
             lines: [
@@ -458,6 +475,10 @@ export const HOME: MapDef = {
           {
             when: { flags: ['book.complete'], not: ['said.petter.book'] }, set: 'said.petter.book',
             lines: ['PETTER: THIRTY OUT OF THIRTY IN THE MONSTER BOOK? YOU EVEN FOUND THE ONES I FORGOT I DREW.'],
+          },
+          {
+            when: { flags: ['moves.mastered'], not: ['said.petter.moves'] }, set: 'said.petter.moves',
+            lines: ['PETTER: YOU MASTERED ALL NINE BLADE MOVES? EVEN I ONLY LAND TEMPEST BY ACCIDENT.'],
           },
           {
             when: { flags: ['pw.done', 'item:prism'] },
@@ -663,6 +684,13 @@ export const NIGHT_ARCADE: MapDef = {
           'ARCADE II - NIGHT MARKET. ELEVEN CABINETS FROM BEYOND TOWN.',
           'ISLAND: NEON WEST, ULTRA MØTRÅID, C64, DRIVE, RINGFALL. BACK: SIX GEMS.',
         ],
+        alt: {
+          when: { view: 'iso' },
+          lines: [
+            'NIGHT MARKET ANNEX - 1986. ONE COMMODORE 64 AND TEN EMPTY PLUGS.',
+            '(TAPED TO THE C64: DO NOT OVERWRITE SIDE B. HIGH SCORES INSIDE. - B.)',
+          ],
+        },
       },
     },
     // Back wall: six deep cuts (all eleven ARCADE II cabinets carry ?from=phareim + phareim:home frame support)
