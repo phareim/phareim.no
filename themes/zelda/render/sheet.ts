@@ -160,7 +160,7 @@ export function struckSprite(name: string, flip = false): Canvas {
 const ECHO_TONES = { light: [0xc4, 0xfb, 0xff], dark: [0x22, 0xb4, 0xd8] } as const
 
 /** A canvas in two tones (the echo's cyan): every pixel the light or the dark one by how bright it was; its alpha as it was. */
-function echoTones(src: Canvas): Canvas {
+export function echoTones(src: Canvas): Canvas {
   const c = makeCanvas(src.width, src.height)
   const g = c.getContext('2d')!
   g.drawImage(src, 0, 0)

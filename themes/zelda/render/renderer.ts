@@ -17,7 +17,7 @@
  */
 import type { Dir, Enemy, GameEvent, GameState, ViewSide, World } from '../types'
 import { BOMB_FUSE, CLEAVE_WINDOW, FLIP_CHOP, KNOCK_TIME, ROLL_TIME, SPIN_TIME, TEMPEST, TILE, WINDUP, roomed } from '../types'
-import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, deckPlays, decalsShown, ghostsOn, heroZ, HOURS, mapDef, mapInfo, shardPos, swingAngle, swingDur, tapeTaut, toughOpen, winding } from '../engine/index'
+import { airTime, BIG, bossOpen, cameraFor, cellDef, cellIndex, cellIsDark, deckPlays, decalsShown, ghostsOn, heroZ, HOURS, mapDef, mapInfo, shardPos, swingAngle, swingDur, tapeTaut, tempestReach, toughOpen, winding } from '../engine/index'
 import { itemSpriteName } from './itemIcon'
 import { dayLook, nightOf, type DayLook } from './daylight'
 import { drawText, textWidth } from '../../base/pixel/font'
@@ -48,8 +48,8 @@ import { drawBeams, drawMovingMirror, queuePuzzles } from './puzzleTiles'
 import { createTurn, createTurnClock, ease } from './turn'
 import { createShade } from './shade'
 import { PAL } from './sprites'
-import { createBlow, HURT, SHOCK, type Chop, type Flash } from './blow'
-import { drawDoor, drawDying, hudStands, type DoorFrame } from './door'
+import { createBlow, HURT, SHOCK, type Chop, type Flash, type Held } from './blow'
+import { cutGlow, drawDoor, drawDying, hudStands, type DoorFrame } from './door'
 import { drawGhosts, GHOST_LIGHT } from './ghost'
 import { drawBossStrip, onStrip, skinFor } from './hudPaper'
 import { queueWildlife } from './wildlife'
@@ -365,7 +365,7 @@ export interface Kit {
   ambient(s: GameState, ui: FrameUI, lights: Light[]): string
   projectiles(g: G, s: GameState, place: Place, dirOf?: (vx: number, vy: number) => Vec): void
   /** The effects that glow by themselves, and the tough foes' and bosses' bars (`foes`: how this view draws their figures). */
-  fx(g: G, s: GameState, dt: number, place: Place, paused: boolean, squash?: number, foes?: FoeView): void
+  fx(g: G, s: GameState, dt: number, place: Place, paused: boolean, foes?: FoeView): void
   /**
    * The camera's kick from the last blow, in tiles (world axes): the picture leans that far along the blow and
    * settles in a few hundredths of a second. Zero under reduced motion.
@@ -910,7 +910,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
    * blade overhead before the chop; the COMET is the finisher's lunge, blade first; the TEMPEST turns the swing
    * round twice; the HOP is the run's own frames, low, off the ground with both feet, low again, facing the foe.
    */
-  function airFrame(s: GameState): { name: string; flip: boolean; rot: number; blade: null | { a: number; reach: number; screen?: boolean } } {
+  function airFrame(s: GameState): { name: string; flip: boolean; rot: number; blade: Held | null } {
     const h = s.hero
     const a = h.air!
     const { key, flip } = dirKey(h.dir)
@@ -934,7 +934,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         const seq: Dir[] = ['down', 'left', 'up', 'right']
         const start = seq.indexOf(h.dir)
         const dd = dirKey(seq[(start + Math.floor(p * 4 * TEMPEST.turns)) % 4]!)
-        return { name: `hero_${dd.key}_atk`, flip: dd.flip, rot: 0, blade: { a: turn, reach: 12 } }
+        return { name: `hero_${dd.key}_atk`, flip: dd.flip, rot: 0, blade: { a: turn, reach: 12, tip: tempestReach(s) } }
       }
       case 'hop': return { name: p < 0.14 ? `hero_${key}_run_1` : p < 0.82 ? `hero_${key}_hop` : `hero_${key}_run_4`, flip, rot: 0, blade: null }
     }
@@ -992,6 +992,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (h.act === 'air' && h.air) {
       const f = airFrame(s)
       const away = facingDir(h.dir, facing) === 'up'
+      blow.body(f.name, f.flip)
       if (f.blade && away) blow.held(g, s, x, feet - 7, lights, f.blade)
       if (!heroBare) putRot(g, f.name, x, feet, f.flip, f.rot)
       if (f.blade && !away) blow.held(g, s, x, feet - 7, lights, f.blade)
@@ -999,8 +1000,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     }
     // FLIP CUT's chop, held a moment after landing.
     if (chopAt && (h.act === 'idle' || h.act === 'walk') && time - chopAt.at < 0.14 && time >= chopAt.at) {
+      blow.body(`hero_${key}_atk_land`, flip, ...heroSquash(s))
       if (!heroBare) put(g, `hero_${key}_atk_land`, x, feet, flip, false, ...heroSquash(s))
-      blow.held(g, s, x, feet - 7, lights, { a: chopAt.a, reach: 12 })
+      blow.held(g, s, x, feet - 7, lights, { a: chopAt.a, reach: 12, tip: FLIP_CHOP.reach })
       return
     }
     let name = `hero_${key}_0`
@@ -1066,6 +1068,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         const start = seq.indexOf(h.dir)
         const dd = dirKey(seq[(start + Math.floor(p * 4 * turns)) % 4]!)
         name = `hero_${dd.key}_atk`
+        blow.body(name, dd.flip)
         if (!heroBare) put(g, name, x, feet, dd.flip)
         blow.spun(g, s, x, feet - 7, lights)
         return
@@ -1082,6 +1085,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (h.lip && !blade && (h.act === 'idle' || h.act === 'walk')) name = `hero_${key}_lip_${frameReduced ? 0 : Math.floor(h.lip.t * (h.lip.t < 1.5 ? 9 : 4)) % 2}`
     // Blade behind the body when facing up (on the screen: a turned camera may see another side).
     const away = facingDir(h.dir, facing) === 'up'
+    blow.body(name, mirror, sx, sy)
     if (blade && away) blow.held(g, s, x, feet - 7, lights)
     if (!heroBare) put(g, name, x, feet, mirror, false, sx, sy)
     if (blade && !away) blow.held(g, s, x, feet - 7, lights)
@@ -1147,6 +1151,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     aim: a => aim(a),
     camera: () => ({ x: camX, y: camY }),
     bare: () => heroBare,
+    side: () => !!sideHiRes,
     blit,
   })
 
@@ -1185,9 +1190,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     const away = facingDir(way, facing) === 'up'
     // (Nearly whole: it stands on lit keys and in lamplight, and it has to be seen from across the room.)
     g.globalAlpha = frameReduced || Math.sin(time * 5) > -0.6 ? 1 : 0.86
-    const drawIts = () => { if (blade) blow.blade(g, x, feet - 7, aim(blade.a), { arc, ink: 'echo', rx: blade.reach }) }
-    if (away) drawIts()
     const c = echoSprite(`hero_${key}_${pose}`, flip)
+    const drawIts = () => { if (blade) blow.blade(g, x, feet - 7, aim(blade.a), { arc, ink: 'echo', rx: blade.reach, body: c }) }
+    if (away) drawIts()
     g.drawImage(c, Math.round(x - c.width / 2), Math.round(feet - c.height))
     if (!away) drawIts()
     g.globalAlpha = 1
@@ -1882,7 +1887,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       blow.flash(g, s, flash, vw, vh, ui.reducedMotion)
       if (!ui.paused) flash.t -= dt
     }
-    const f: DoorFrame = { s, vw, vh, at: place(s.hero.x, s.hero.y, 0.5), reach, time, dt: ui.paused ? 0 : dt, reduced: ui.reducedMotion }
+    const at = place(s.hero.x, s.hero.y, 0.5)
+    const tile = place(s.hero.x + 1, s.hero.y, 0.5).x - at.x
+    const f: DoorFrame = { s, vw, vh, at, tile, reach, time, dt: ui.paused ? 0 : dt, reduced: ui.reducedMotion }
     return Math.max(drawDying(g, f), drawDoor(g, f))
   }
 
@@ -1932,6 +1939,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       bg.imageSmoothingEnabled = false
       glows(bg)
       bg.globalAlpha = 1
+      cutGlow(bg, vw, vh)
       screen.globalCompositeOperation = 'lighter'
       // More than the classic amount is the same glow laid on again.
       for (let b = finish.bloom; b > 0; b -= 1) {
@@ -2438,7 +2446,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     g.globalAlpha = 1
   }
 
-  function drawFx(g: G, s: GameState, dt: number, place: Place, paused: boolean, squash = 1, foes: FoeView = {}) {
+  function drawFx(g: G, s: GameState, dt: number, place: Place, paused: boolean, foes: FoeView = {}) {
     const h = s.hero
     // A hero held on a stair by a blow is told to push (`side.ts`).
     if (s.map.shoved) sideStage()?.drawStairPush(g, s, world, place, time, frameReduced)
@@ -2516,7 +2524,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         g.drawImage(spr, Math.round(at.x - spr.width / 2), Math.round(at.y - spr.height / 2))
         continue
       }
-      if (f.kind === 'ring') { blow.ring(g, f.name === 'hero' ? place(s.hero.x, s.hero.y) : place(f.x, f.y, lift / T), f, p, squash); continue }
+      if (f.kind === 'ring') { blow.ring(g, f.name === 'hero' ? place(s.hero.x, s.hero.y) : place(f.x, f.y, lift / T), f, p); continue }
       if (!paused) {
         f.x += f.vx * dt
         f.y += f.vy * dt
