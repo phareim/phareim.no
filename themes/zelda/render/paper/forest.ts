@@ -20,8 +20,15 @@ const CHUNK = 16
 /** What `more` prints at a time (tiles, square), and how long it may go on in one frame (ms). */
 const PIECE = 8
 const BUDGET = 5
-/** How far round the middle of the view something can be seen, tiles: to either side, up the map, down it. */
-const SEEN = { x: 14, north: 14, south: 10 } as const
+/**
+ * What the picture holds, tiles, on a screen that is wide and on one held upright (`stage.ts` lays the camera; a tree's crown is added):
+ * how near the map's sides, top and foot its middle comes, how far south of the hero that is, and how far one sees from there: to
+ * either side in the upper half and in the lower, up the map, down it.
+ */
+const SEEN = {
+  wide: { side: 9, top: 6.5, foot: 5.5, below: 0, up: 15, down: 12, north: 14, south: 8 },
+  tall: { side: 4, top: 9, foot: 6, below: 1.8, up: 9, down: 6.5, north: 18, south: 11 },
+} as const
 const ATLAS_W = 1024
 /** A block with its rim repeated two texels out, so no edge ever reads its neighbour. */
 const CELL = PX + 4
@@ -75,8 +82,10 @@ export interface ForestInput {
   groundY(col: number, row: number): number
   /** See `UNPRINTED`. It arrives in printer's dots; leave it out and everything is printed. */
   unprinted?: ((x: number, y: number) => number) | null
-  /** The middle of the view, tiles: what is round it is printed first. Left out, everything is printed at once. */
+  /** Where the hero stands, tiles: what is seen from there is printed first. Left out, everything is printed at once. */
   focus?: { x: number; y: number }
+  /** The screen is taller than it is wide: there is less to see to either side, and more down the map. */
+  tall?: boolean
 }
 
 export interface ForestCounts { meshes: number; triangles: number; blocks: number; trees: number; plants: number; atlasH: number; /** What `build` took. */ ms: number; /** Chunks still to come. */ waiting: number }
@@ -379,12 +388,19 @@ export function createPaperForest(parent: THREE.Group): PaperForest {
     }
 
     const jobs: Job[] = []
+    const f = input.focus
+    const seen = input.tall ? SEEN.tall : SEEN.wide
+    const inSight = (hero: { x: number; y: number }, x: number, y: number) => {
+      const midX = Math.max(seen.side, Math.min(cols - seen.side, hero.x))
+      const midY = Math.max(seen.top, Math.min(rows - seen.foot, hero.y + seen.below))
+      const wide = y < midY ? seen.up : seen.down
+      return x < midX + wide && x + CHUNK > midX - wide && y < midY + seen.south && y + CHUNK > midY - seen.north
+    }
     for (let y = 0; y < rows; y += CHUNK) {
       for (let x = 0; x < cols; x += CHUNK) {
         if (!wood.any(x, y, CHUNK, CHUNK)) continue
         const job: Job = { x, y, pieces: [], b: new CardBuilder() }
-        const f = input.focus
-        if (!f || (x < f.x + SEEN.x && x + CHUNK > f.x - SEEN.x && y < f.y + SEEN.south && y + CHUNK > f.y - SEEN.north)) { print(job, x, y, CHUNK); finish(job); continue }
+        if (!f || inSight(f, x, y)) { print(job, x, y, CHUNK); finish(job); continue }
         for (let py = y; py < Math.min(rows, y + CHUNK); py += PIECE) for (let px = x; px < Math.min(cols, x + CHUNK); px += PIECE) if (wood.any(px, py, PIECE, PIECE)) job.pieces.push([px, py])
         jobs.push(job)
       }

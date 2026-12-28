@@ -50,6 +50,33 @@ export function drift(x: number, y: number, size: number, salt: number): number 
   return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv
 }
 
+/** A row of it: `out[i]` is `drift(x + i, y, size, salt)` to the last bit, for a fraction of the price: the corners of a cell are thrown once. */
+export function driftRow(x: number, y: number, size: number, salt: number, n: number, out: Float64Array): void {
+  const fy = y / size
+  const y0 = Math.floor(fy)
+  const v = fy - y0
+  const sv = v * v * (3 - 2 * v)
+  let cell = NaN
+  let a = 0
+  let b = 0
+  let c = 0
+  let d = 0
+  for (let i = 0; i < n; i++) {
+    const fx = (x + i) / size
+    const x0 = Math.floor(fx)
+    if (x0 !== cell) {
+      a = cell === x0 - 1 ? b : rnd(x0, y0, salt)
+      c = cell === x0 - 1 ? d : rnd(x0, y0 + 1, salt)
+      b = rnd(x0 + 1, y0, salt)
+      d = rnd(x0 + 1, y0 + 1, salt)
+      cell = x0
+    }
+    const u = fx - x0
+    const su = u * u * (3 - 2 * u)
+    out[i] = a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv
+  }
+}
+
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 /** Ordered dither threshold at a map pixel, 0..1. */
 const bayer = (x: number, y: number): number => (BAYER[((y & 3) << 2) | (x & 3)]! + 0.5) / 16
