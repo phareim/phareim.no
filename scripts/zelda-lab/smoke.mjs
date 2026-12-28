@@ -190,6 +190,8 @@ try {
     await check('the cards are whole after a tile change that needs a larger sheet of them', async () => {
       await b.eval(`(() => { const s = window.__zelda.state; s.map.enemies.length = 0; Object.assign(s.hero, { x: 51.5, y: 37.5, dir: 'down' }) })()`)
       await b.sleep(2500)
+      // (The name of the place has to be gone first: it is a strip of cream card, 2 % of the picture.)
+      for (let i = 0; i < 60 && await b.eval(`!!document.querySelector('.zelda-canvas--banner')`); i++) await b.sleep(200)
       await shift()
       const before = await off()
       await b.eval(`(() => { const m = window.__zelda.state.map, h = window.__zelda.state.hero; let n = 40; window.__tiles = m.tiles.slice(); for (let i = 0; i < m.tiles.length && n; i++) if (m.tiles[i] === '.' && Math.abs(i % m.w - h.x) > 30) { m.tiles[i] = 'b'; n-- } m.version++ })()`)
