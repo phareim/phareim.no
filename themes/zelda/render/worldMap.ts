@@ -96,8 +96,9 @@ export const WORLD_SHORT: Readonly<Record<string, readonly string[]>> = /* @__PU
  */
 export function chartLook(def: Pick<MapDef, 'look' | 'kind'>): string {
   const has = (k: string) => Object.prototype.hasOwnProperty.call(CHART_INKS, k)
-  // (The cave is stone too, and is never charted.)
+  // (The cave is stone too, and is never charted; no more is the hut on the coast.)
   if (def.look === 'cave') return 'shrine'
+  if (def.look === 'hut') return 'coast'
   if (def.look) return has(def.look) ? def.look : 'old'
   return def.kind === 'overworld' ? 'coast' : def.kind === 'dungeon' ? 'shrine' : 'old'
 }

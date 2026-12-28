@@ -871,6 +871,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     )
     setTerrainPaint(null)
     if (kind === 'overworld') { paintShores(map); markPaths(map) }
+    markPlates(map)
     showGround()
   }
 
@@ -892,6 +893,18 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       overgrow(tx, ty, atFor(tx, ty), (x, y, w, rim) => { if (rim) line.push(tx * T + x, ty * T + y, w) })
     }
     phosphorLine(line)
+  }
+
+  /** A plate's rim (`plateBase`, `../tiles.ts`) too, or nobody would see one there. */
+  function markPlates(map: MapState, rx0 = 0, ry0 = 0, rx1 = cols - 1, ry1 = rows - 1): void {
+    const rim: number[] = []
+    for (let ty = ry0; ty <= ry1; ty++) for (let tx = rx0; tx <= rx1; tx++) {
+      if (map.tiles[ty * cols + tx] !== '_') continue
+      const [x, y] = [tx * T + 2, ty * T + 2]
+      rim.push(x, y, 12, x, y + 11, 12)
+      for (let v = 1; v < 11; v++) rim.push(x, y + v, 1, x + 11, y + v, 1)
+    }
+    phosphorLine(rim)
   }
 
   /** Where land meets water it has been torn: a ragged cut edge on the land's own pixels, and the ink line inside it. (A beach has its foam.) */
@@ -1103,6 +1116,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
       )
       setTerrainPaint(null)
       if (kind === 'overworld') { paintShores(map, bx0, by0, bx1, by1); markPaths(map, bx0, by0, bx1, by1) }
+      markPlates(map, bx0, by0, bx1, by1)
 
       groundCtx.clearRect(rx, ry, rw, rh)
       groundCtx.drawImage(groundStaticCanvas, rx, ry, rw, rh, rx, ry, rw, rh)

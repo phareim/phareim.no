@@ -272,10 +272,91 @@ const djRecords1: Rows = [
   '................',
 ]
 
+// ---------------------------------------------------------------------------
+// Bo at seventy: the cap and the sheepskin collar he drove in, white stubble, and a guitar he holds by the rim, both
+// hands, as he held the wheel. He takes the bend, and straightens up again.
+// ---------------------------------------------------------------------------
+
+const bo0: Rows = [
+  '....kkkkkkk.......',
+  '..kkgggggGGkk.....',
+  '..kGGGGyyGGGk.....',
+  '.kKKKKKKKKKKKk..kk',
+  '..kSSSSSSSSSk..kNk',
+  '..kskksskkSSk.knnk',
+  '..ksssSSsssSkknnk.',
+  '..kwswSSSwSwknnk..',
+  '..kkwswkwswknnk...',
+  '.kbeekkkkkknnkbk..',
+  '.kbssoojjoonssBk..',
+  '.kbssojkkjoossBk..',
+  '.kBkoookkoooikBk..',
+  '.kBBkioooooikBBk..',
+  'kBBBBkkkkkkkBBBBk.',
+  'kkkkkkkkkkkkkkkkk.',
+]
+/** The bend: the wheel is over, the near hand down, the neck in front of his shoulder. */
+const bo1: Rows = [
+  ...bo0.slice(0, 3),
+  '.kKKKKKKKKKKKk....',
+  '..kSSSSSSSSSk.....',
+  '..kskksskkSSk.....',
+  '..ksssSSsssSk.....',
+  '..kwswSSSwSwk...kk',
+  '..kkwswkwswkkkkkNk',
+  '.kssekkkkkkknnnnnk',
+  '.kssoojjoonnnnkkk.',
+  '.kbkojkkjooiksk...',
+  '.kBkoookkoooissk..',
+  '.kBBkioooooikssk..',
+  ...bo0.slice(14),
+]
+
+// A paper boat, folded twice; one of the times badly.
+const boatlet: Rows = [
+  '........kk....',
+  '.......kwWk...',
+  '......kwwWk...',
+  '....kkwwWWWk..',
+  'kk.kwwgwWgWk..',
+  'kwkkkkkkkkkkkk',
+  '.kwwwgWWgWWWwk',
+  '..kwwwwWWWWWk.',
+  '...kkkkkkkkk..',
+]
+
+// Four rockets on a washing line, tied to sticks. And a carrot.
+const rack: Rows = [
+  '.k............................k.',
+  'knk..........................knk',
+  'knke........................eknk',
+  'knk.eeeee..............eeeee.knk',
+  'knk..e...eeeeeeeeeeeeee..e...knk',
+  'kNk..k....e....e....e....k...kNk',
+  'knk.kwk...k....k...LlL..kwk..knk',
+  'knkkrrRk.kwk..kwk..klk.kppPk.knk',
+  'knkkrrRkkccCkkyyYkoooiikppPk.knk',
+  'knkkwwWkkccCkkyyYkooiiikwwWk.knk',
+  'kNkkrrRkkwwWkkwwWkoooiikppPk.kNk',
+  'knkkrrRkkccCkkyyYkkioikkppPk.knk',
+  'knkkrrRkkccCkkyyYkkooikkppPk.knk',
+  'knkkrrRkkccCkkyyYkkooikkkkkk.knk',
+  'knkkkkkkkkkkkkyyYk.kok....n..knk',
+  'kNk...n....n.kyyYk.kok....n..kNk',
+  'knk...n....n.kkkkk..k.....n..knk',
+  'knk...n....n....n.........n..knk',
+  'knk...n....n....n............knk',
+  'knk.............n............knk',
+  'kkk.............n............kkk',
+]
+
 export const BEACH_RAW: Record<string, string[]> = {
   hippie_0: hippie0, hippie_1: hippie1,
   smoker_0: smoker0, smoker_1: smoker1,
   guitar_0: guitar0, guitar_1: guitar1,
+  bo_0: bo0, bo_1: bo1,
+  rack_0: rack, rack_1: rack,
+  boatlet_0: boatlet, boatlet_1: ['.'.repeat(14), ...boatlet.slice(0, 8)],
   sleeper_0: sleeper0, sleeper_1: sleeper1,
   twirler_0: twirler0, twirler_1: twirler1,
   bonfire_0: bonfire0, bonfire_1: bonfire1,
