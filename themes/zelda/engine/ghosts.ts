@@ -5,9 +5,9 @@
  * clock, which runs whichever side is up and is only seen on Side B, and a past the hero winds by walking (`walkAt`).
  */
 import type { EntDef, GameState, Ghost, GhostTrack, MapDef, WalkReel, World } from '../types'
-import type { Ctx } from './combat'
+import { ctx, itemText, type Ctx } from './combat'
 import { openDialog } from './hero'
-import { condMet, has, mapInfo, setFlag } from './map'
+import { clearFlag, condMet, has, mapInfo, setFlag } from './map'
 
 type Deck = Extract<EntDef, { t: 'deck' }>
 
@@ -18,6 +18,19 @@ export const TURNED = 'turned'
 
 /** The player has turned the tape over (the shell, on a turn he asked for: `setViewRule` also runs as a page loads). */
 export function noteTurned(s: GameState) { setFlag(s, TURNED) }
+
+/** Set by `parseSave` on a save it gives THE B-SIDE to: nobody has told him yet. */
+export const LOOSE = 'tape.loose'
+/**
+ * Tell him, once, and take the flag away; true when it was said now. The shell asks when he is out in the world and free
+ * (over the front page is no place for it).
+ */
+export function tellLoose(world: World, s: GameState): boolean {
+  if (!has(s, LOOSE) || s.mode !== 'play' || s.hero.auto || s.warp || s.scroll || s.map.side) return false
+  clearFlag(s, LOOSE)
+  openDialog(ctx(world, s, []), ['THE REEL CAME LOOSE. YOUR TAPE HAS A B-SIDE NOW.', ...itemText(s, 'cassette').slice(1)], null)
+  return true
+}
 
 /** Does this deck play now? */
 export const deckPlays = (world: World, s: GameState, e: Deck) => condMet(s, world, e.when, -1)

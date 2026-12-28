@@ -768,7 +768,8 @@ export interface MapDef {
   away?: boolean
   /**
    * A reload of the tab here continues at the last door or stair used, as in a land (`awayMap`), with none of a
-   * land's other marks (`away`): a dungeon far from town.
+   * land's other marks (`away`): a dungeon far from town. Such a map holds no `exit` (`validate.ts`): who comes back
+   * from a game stands before the door he left by, and not at a stair.
    */
   resume?: true
   /** The ground has heights here (`engine/terrain.ts`): benches, terraces and ramps. */
@@ -1317,6 +1318,8 @@ export interface Dialog {
 }
 
 export interface GameState {
+  /** Set down again after a death, or by a save continued: the foes hold still until the hero moves, strikes or rolls. */
+  hush?: true
   mode: Mode
   map: MapState
   hero: Hero

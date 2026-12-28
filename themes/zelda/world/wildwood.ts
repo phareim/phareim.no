@@ -48,6 +48,7 @@ export const WILDWOOD: MapDef = {
   id: 'wildwood',
   name: 'THE WILDWOOD',
   kind: 'overworld',
+  resume: true,
   track: 'forest',
   look: 'wild',
   rows: [

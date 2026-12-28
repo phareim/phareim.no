@@ -104,6 +104,7 @@ export function validateWorld(world: World): string[] {
         if (!e.id) out.push(`${id}: exit at ${x},${y} has no id`)
         else if (exitIds.has(e.id)) out.push(`${id}: exit id ${e.id} is used twice`)
         else if (markerEntries.has(e.id)) out.push(`${id}: exit id ${e.id} clashes with an entry marker`)
+        if (def.resume) out.push(`${id}: exit ${e.id} in a map a reload continues in (\`resume\`)`)
         exitIds.add(e.id)
         entries.add(e.id)
         const bad = badTarget(e.to)

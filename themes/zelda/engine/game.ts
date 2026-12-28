@@ -18,7 +18,7 @@ import { DAY_LENGTH, settleFoes, stepFoes } from './day'
 import { placeLuna, refreshNpcs, stepLuna } from './luna'
 import { layFloor } from './tapes'
 import { finaleDue, stepFinale } from './finale'
-import { stepReel } from './ghosts'
+import { LOOSE, stepReel } from './ghosts'
 import { brainOf } from './foeBrain'
 import { stepHook } from './hook'
 import { stepEcho } from './echo'
@@ -89,7 +89,7 @@ export function createGame(
   if (seen) s.explored = seen
   const savedKills = save ? cleanKills(save.kills) : undefined
   if (savedKills) s.kills = savedKills
-  if (save) for (const f of save.flags) setFlag(s, f)
+  if (save) { s.hush = true; for (const f of save.flags) setFlag(s, f) }
   const ev: GameEvent[] = []
   enterMap(world, s, map, entry, ev)
   // A new game's intro waits until the hero has stepped out of the start door.
@@ -292,7 +292,13 @@ function play(c: Ctx, dt: number, inp: Input) {
   const wdt = s.slow ? dt * SLIP_SCALE : dt
   stepSlow(s, dt)
   stepReel(c, wdt)
-  stepEnemies(c, wdt)
+  // Set down again, he has a look round first: the foes hold still until he does something, and he is safe from then on.
+  if (s.hush && (inp.move.x || inp.move.y || inp.aPress || inp.bPress || inp.rollPress)) {
+    delete s.hush
+    // (With none about there is nothing to be safe from, and he need not flicker.)
+    if (s.map.enemies.some(e => !e.dead && Math.hypot(e.x - s.hero.x, e.y - s.hero.y) < NEAR)) s.hero.invuln = Math.max(s.hero.invuln, SAFE)
+  }
+  if (!s.hush) stepEnemies(c, wdt)
   stepObjects(c, wdt)
   if (s.mode !== 'play' || s.demo) return
   stepHook(c, dt)
@@ -641,11 +647,16 @@ export function resumeAfterWin(s: GameState) {
   s.hero.actT = 0
 }
 
+/** No harm comes to a hero just set down, s; and how near a foe is one to be safe from, tiles. */
+const SAFE = 1.2
+const NEAR = 10
+
 export function respawn(world: World, s: GameState, ev: GameEvent[] = []): GameEvent[] {
   s.dying = null
   s.mode = 'play'
   s.hero.hp = s.hero.maxHp
-  s.hero.invuln = 1.2
+  s.hero.invuln = SAFE
+  s.hush = true
   // A death starts a boss's fight over: what it kept while the hero was out is lost.
   delete s.wounds
   // (The map the hero died in is let go with its foes: none of them writes its wounds down.)
@@ -716,12 +727,12 @@ function rescueSave(world: World, v: SaveData): SaveData {
  * (`MapDef.resume`), or one a save names that the world moved out there.
  */
 export function awayMap(world: World, map: string, entry = ''): boolean {
-  const def = mapDef(world, map)
-  if (def) return !!def.away || !!def.resume
+  const stays = (id: string) => { const d = mapDef(world, id); return !!d?.away || !!d?.resume }
+  if (mapDef(world, map)) return stays(map)
   const to = world.rescue?.(map, entry)
   // (An id nobody knows, while a chunk is still to come, is one of its maps, and those are all `resume`.)
   if (!to) return !!world.lazy?.pending
-  return !!mapDef(world, to.map)?.away
+  return stays(to.map)
 }
 
 /**
@@ -780,7 +791,7 @@ export function parseSave(raw: unknown): SaveData | null {
   )
   const extraFlags: string[] = []
   if (taught) extraFlags.push('item:artHop')
-  if (backfillCassette) extraFlags.push('item:cassette')
+  if (backfillCassette) extraFlags.push('item:cassette', LOOSE)
   const kills = cleanKills(r.kills)
   const flagSet = new Set([...flags, ...extraFlags])
   if (!flagSet.has(BOOK_COMPLETE_FLAG) && isBookComplete(kills, f => flagSet.has(f))) extraFlags.push(BOOK_COMPLETE_FLAG)

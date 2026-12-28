@@ -63,6 +63,14 @@ test('keys through the real input: the first ones, a change, a swap, what is ref
   assert.deepEqual(['KeyK', 'KeyX', 'ShiftLeft', 'KeyL', 'KeyC', 'KeyQ', 'Tab'].map(does), ['b', 'b', 'b', 'roll', 'roll', 'cycle', 'cycle'])
   assert.deepEqual(['KeyW', 'ArrowUp', 'KeyA', 'KeyS', 'KeyD'].map(does), ['y-1', 'y-1', 'x-1', 'y1', 'x1'])
 
+  // Two keys for A down at once: a charge is held until the last of them is let go.
+  input.clear()
+  on.keydown({ code: 'Space', target: null, repeat: false, preventDefault() {} }); on.keydown({ code: 'KeyJ', target: null, repeat: false, preventDefault() {} })
+  on.keyup({ code: 'KeyJ' })
+  assert.equal(input.read().a, true)
+  on.keyup({ code: 'Space' })
+  assert.equal(input.read().a, false)
+
   const change = (action, code) => { const r = Z.bindKey(Z.bindings(), action, code); assert.ok(r.table, `${action} → ${code}`); Z.applyKeys(r.table); return r }
   change('a', 'KeyF')
   assert.deepEqual(['KeyF', 'Space', 'KeyJ', 'Enter'].map(does), ['a', '', 'a', 'a'])

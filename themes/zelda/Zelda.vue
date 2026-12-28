@@ -283,7 +283,7 @@
  * Re-read on `storage` and when the tab comes back.
  */
 import EscHold from '../base/EscHold.vue'
-import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, enterMap, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
+import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, enterMap, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, tellLoose, toSave, type AWould } from './engine/index'
 import { openDialog } from './engine/hero'
 import { loadSideStage, sideMissing, sideStage } from './render/sideStage'
 import { A_PAD, createAPad } from './aPad'
@@ -1388,6 +1388,8 @@ function stepCorner(nowMs: number) {
     const revealTag = touchUI.value ? 'SIDE A · TAP: FLIP' : subst('SIDE A · {VIEW}: FLIP', keyboardKeys())
     cornerTag(revealTag, nowMs, 3200)
   }
+  // An old save was given THE B-SIDE as it was read: told once, down in the world, and shown like one picked up.
+  if (!hush && !walk && !ui.front && !away && phase.value === 'play' && tellLoose(WORLD, state)) { pendingCassetteReveal = true; persist() }
 
   // The first visit's lessons, on touch only (they say TAP).
   const keys = !touchUI.value

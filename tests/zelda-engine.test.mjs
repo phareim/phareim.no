@@ -159,6 +159,59 @@ describe('exits', () => {
   })
 })
 
+describe('the game keeps his place', () => {
+  it('set down after a death he is let alone until he moves, wherever that is, and then nothing harms him at once', () => {
+    let places = 0
+    for (const map of Object.keys(Z.WORLD.maps)) for (const entry of Object.keys(Z.mapInfo(Z.WORLD, map).entries)) {
+      const s = Z.createGame(Z.WORLD, { seed: 5, at: { map, entry } })
+      s.inv.sword = true
+      Z.respawn(Z.WORLD, s)
+      const idle = n => { for (let k = 0; k < n && s.mode === 'play'; k++) Z.stepGame(Z.WORLD, s, 1 / 60, Z.NO_INPUT) }
+      const before = s.map.enemies.map(e => [e.x, e.y])
+      idle(300)
+      assert.equal(s.hero.hp, s.hero.maxHp, `${map}:${entry}`)
+      if (s.mode === 'play' && s.hush) assert.deepEqual(s.map.enemies.map(e => [e.x, e.y]), before, `${map}:${entry}: the foes hold still`)
+      if (s.mode !== 'play') continue
+      Z.stepGame(Z.WORLD, s, 1 / 60, inp({ move: { x: 0.2, y: 0 } }))
+      if (s.mode !== 'play') continue
+      assert.ok(!s.hush, `${map}:${entry}: a step wakes them`)
+      idle(66)
+      assert.equal(s.hero.hp, s.hero.maxHp, `${map}:${entry}: safe a moment`)
+      places++
+    }
+    assert.ok(places > 100, `${places} places`)
+  })
+
+  it('a reload in a far dungeon or the Wildwood continues at the last door there, a new visit in town', () => {
+    for (const map of ['shrine', 'lab1', 'lab1b', 'deep1', 'deep2', 'wildwood']) for (const entry of Object.keys(Z.mapInfo(Z.WORLD, map).entries)) {
+      const s = Z.createGame(Z.WORLD, { seed: 5, at: { map, entry } })
+      s.inv.sword = true
+      const save = Z.parseSave(JSON.parse(JSON.stringify(Z.toSave(s))))
+      const start = reload => Z.createGame(Z.WORLD, { save, at: Z.loadSpot(Z.WORLD, save, null, reload) })
+      const back = start(true)
+      assert.deepEqual([back.entry, back.hero.x, back.hero.y, back.hush], [{ map, entry }, s.hero.x, s.hero.y, true])
+      assert.deepEqual(start(false).entry, Z.WORLD.start)
+    }
+  })
+
+  it('tells once of a B-SIDE that an old save was given as it was read', () => {
+    const s = newGame()
+    s.inv.sword = true
+    s.flags.boss = true
+    const load = from => Z.createGame(Z.WORLD, { save: Z.parseSave(JSON.parse(JSON.stringify(Z.toSave(from)))) })
+    const t = load(s)
+    assert.ok(Z.hasSideB(t))
+    // (Not before he is told: a page closed over it says it next time.)
+    const again = load(t)
+    for (let k = 0; k < 90; k++) Z.stepGame(Z.WORLD, again, 1 / 60, Z.NO_INPUT)
+    assert.equal(Z.tellLoose(Z.WORLD, again), true)
+    assert.match(again.dialog.lines[0], /B-SIDE/)
+    again.dialog = null; again.mode = 'play'
+    assert.equal(Z.tellLoose(Z.WORLD, again), false)
+    assert.equal(Z.tellLoose(Z.WORLD, load(again)), false)
+  })
+})
+
 describe('saves', () => {
   it('round-trip, reject garbage and say how far the quest has come', () => {
     const s = newGame()

@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url'
 import { load } from './zelda-load.mjs'
 import { walker } from './zelda-walk.mjs'
 
+/** A reload continues there. */
+const stays = id => !!(Z.WORLD.maps[id].away || Z.WORLD.maps[id].resume)
 const OLD = JSON.parse(readFileSync(new URL('./zelda-old-saves.json', import.meta.url), 'utf8'))
 
 let Z
@@ -62,7 +64,7 @@ const KEPT = {
     const [map, entry] = want ?? ['overworld', 'gate-fell']
     assert.deepEqual([s.entry.map, s.entry.entry], [map, entry], 'in the kept place near it')
     assert.deepEqual([s.inv.sword, s.flags['chest:fr:7,2.c0'], s.flags['q.seed.heard']], [true, true, true], 'items and flags kept')
-    if (save.map.startsWith('fr:')) assert.equal(Z.awayMap(Z.WORLD, save.map, save.entry), !!Z.WORLD.maps[map].away, 'a reload knows where it is')
+    if (save.map.startsWith('fr:')) assert.equal(Z.awayMap(Z.WORLD, save.map, save.entry), stays(map), 'a reload knows where it is')
   },
   'dig-and-build': ({ read, s, save }) => {
     assert.equal(read.inv.selected, null, 'the tools put away')
@@ -138,7 +140,7 @@ describe('old saves', () => {
         const s = Z.createGame(Z.WORLD, { save: Z.parseSave({ ...copy(save), map, entry }) })
         assert.equal(`${s.entry.map}:${s.entry.entry}`, to, id)
         assert.ok(!Z.circleBlocked(Z.WORLD, s.map, s.hero.x, s.hero.y, 0.34), `${id}: in a wall`)
-        assert.equal(Z.awayMap(Z.WORLD, map, entry), !!Z.WORLD.maps[to.split(':')[0]].away, `${id}: a reload knows where it is`)
+        assert.equal(Z.awayMap(Z.WORLD, map, entry), stays(to.split(':')[0]), `${id}: a reload knows where it is`)
       }
     }
   })

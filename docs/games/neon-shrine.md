@@ -798,8 +798,12 @@ visit starts in town. A map with `resume: true` is kept through a reload the sam
 and gets nothing else a land's `away` brings (no `seen:<id>` flag, no place on
 the MAP page's world): a tab reloaded inside starts at the last stair or door
 used, with its opened doors as saved. (`CellDef.stair` makes a room walked into
-from one side an entry too, so a long dungeon may continue in its middle.) A reload
-in any other dungeon or cave starts in front of the exit last used, or in town.
+from one side an entry too, so a long dungeon may continue in its middle.) The far maps
+have it, and the Shrine, the labs and the Wildwood; such a map holds no `exit` (`validate.ts`).
+A reload anywhere else starts in front of the exit last used, or in town.
+Set down after a death, or by a save, the hero has a look round first (`GameState.hush`): the
+foes hold still until he moves, strikes or rolls, and with one near he is safe for 1.2 s
+from then.
 
 **The map** (`render/worldMap.ts`, `engine/explore.ts`, 2026-11-25; the
 corner, `render/corner.ts`, and the MAP page, `render/mapPage.ts`,
@@ -1300,7 +1304,9 @@ is about 9 KB. What B holds is one of `B_ITEMS` (`types.ts`: the hook, the
 disc, bombs, the echo, the arts); a save naming anything else loads with
 nothing in hand. What a save's `inv` holds that the game has no use for (the
 parked places' treasures, `docs/worlds/parked.md`) rides along in
-`Inventory.kept` and is written back as it came. On load the shell starts on the local copy and pulls the slot in
+`Inventory.kept` and is written back as it came. A save from past the King that lacks THE
+B-SIDE is given it as it is read, with the flag `tape.loose`: he is told once, down in the
+world (`tellLoose`), and shown it like one picked up. On load the shell starts on the local copy and pulls the slot in
 the background; `reconcile` in `progress.ts` keeps the newer write, and a
 newer profile save replaces the run at the next calm frame only if this
 session has not saved yet. A new game (a cleared slot, remembered locally
