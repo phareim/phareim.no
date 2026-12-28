@@ -1,7 +1,7 @@
 /**
  * New Year in the NIGHT MARKET. The bombs in Whisper Woods were the KID's (`world/overworld.ts`), and with three of them
  * back he has rockets on a line by the fountain (`ny.given`). They go up at the first midnight that has the hero by the
- * fountain: five in nine seconds, and he waits for him till the night is over, as he said he would. Then it is done
+ * fountain: five in nine seconds, and he waits for him as long as it is dark, as he said he would. Then it is done
  * (`ny.done`), and there is one small one over the market every midnight after. What the clock says is all that counts,
  * and it only runs with the Sun Prism home: before that it is never midnight. Elsewhere midnight passes and nothing is
  * spent.
@@ -18,6 +18,8 @@ import { toDir } from './util'
 /** The middle of the fountain, tiles; and how near it he is when he is by it. */
 export const FOUNTAIN = { x: 79, y: 11 } as const
 const BY = 7
+/** How long after midnight he waits for him: till the blue of the morning. */
+const DARK = DAY.nightEnd + 40
 /** Where the KID stands to light them: at the end of the line. */
 const LIGHTS = { x: 80.3, y: 14.3 } as const
 /** Seconds without a touch before the hero sits down to it. */
@@ -46,9 +48,10 @@ export function stepNewYear(c: Ctx, dt: number, inp: Input, was: number | null) 
   if (!s.newYear) {
     const full = !has(s, 'ny.done')
     const now = full
-      ? hour >= DAY.midnight && hour < DAY.nightEnd && Math.hypot(h.x - FOUNTAIN.x, h.y - FOUNTAIN.y) < BY
+      ? hour >= DAY.midnight && hour < DARK && Math.hypot(h.x - FOUNTAIN.x, h.y - FOUNTAIN.y) < BY
       : was < DAY.midnight && hour >= DAY.midnight && s.area === 'NIGHT MARKET'
-    if (!now) return
+    // (Whoever is to draw them is not here yet: they hang where they hang, and he waits for that too.)
+    if (!now || s.rockets === false) return
     s.newYear = { t: 0, full, still: 0 }
     if (full) s.map.projectiles.length = 0
     c.ev.push({ type: 'newYear', what: 'start', full })

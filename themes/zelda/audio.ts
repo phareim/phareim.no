@@ -3165,7 +3165,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
 
   interface ToneOpts { f: number; to?: number; dur: number; type?: OscillatorType; vol: number; at?: number; attack?: number; verb?: boolean; lp?: number }
 
-/** Which of the evening's stars this is, and when the last was heard (`star`). */
+  /** Which of the evening's stars this is, and when the last was heard (`star`). */
   let starN = 0
   let starAt = -9
   function tone(o: ToneOpts): void {

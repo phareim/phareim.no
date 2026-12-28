@@ -2348,10 +2348,9 @@ function handleEvents(events: GameEvent[]) {
         playTrack(state.finale?.at === 0 ? null : mapDef(WORLD, state.map.id)?.finale?.track ?? 'paperwood')
         if (e.picture === null) { a?.jingle('fanfare'); save = true }
         break
-      // New Year: the band is quiet while the five go up. (No painter has come: they wait for it, the night is long.)
+      // New Year: the band is quiet while the five go up.
       case 'newYear':
         if (e.what === 'start') {
-          if (!newYearPic()) { state.newYear = null; break }
           paceWake(yearLasts(e.full) + 0.5)
           if (e.full) playTrack(null)
         } else if (e.what === 'over') {
@@ -2389,9 +2388,12 @@ function handleEvents(events: GameEvent[]) {
         playTrack(e.track)
         break
       case 'area':
-        if (e.name !== bannerArea) ui.banner = { text: e.name, t: 0 }
+        // (One who walks off under the five rockets hears no other band before they are done, and nothing is written over them.)
+        if (!state.newYear?.full) {
+          if (e.name !== bannerArea) ui.banner = { text: e.name, t: 0 }
+          playTrack(e.track)
+        }
         bannerArea = e.name
-        playTrack(e.track)
         break
       case 'scroll': break
       case 'respawn': save = true; break
@@ -2558,6 +2560,7 @@ function frame(nowMs: number) {
   // What the screen shows, so the woods' foes come and go past its edge (the turned view shows a diamond of the ground).
   const vt = renderer.viewTiles()
   state.sight = { x: vt.w, y: vt.h, turned: turn !== 0 }
+  state.rockets = !!newYearPic()
   const events = stepGame(WORLD, state, dt, inp)
   stepFront(dt)
   purse.step(state.inv, state.flags)

@@ -3,7 +3,7 @@
  * once the KID has his bombs back and the hero is east of the town). A rocket leaves the line by the fountain, and what
  * it lets out is folded paper: a fan that comes round to a ring, a ring of darts, a waffle, a carrot, and a sun, which
  * sets. Each opens in three poses and comes down as scraps, and the scraps lie where they fell till the lamps are up.
- * The one of every midnight after is a square folded three times and cut, as the snow is (`once.ts`): no two alike.
+ * The one of every midnight after is two sheets cut in petals, one on the other, and hardly ever the same two.
  *
  * It is painted over the world and under the hearts; the caller says where a place in the world is on the screen. On the
  * other side of the tape all of it is drawn in light, as everything there is. Five lights in nine seconds, never two in
@@ -12,7 +12,6 @@
 import type { GameState } from '../types'
 import { FIVE, FOUNTAIN, ONE, yearLasts, type Rocket, type RocketShape } from '../engine/newyear'
 import { INK, sheet, speck, type Canvas, type Plate } from './foes/cutout'
-import { cut, numbers } from './once'
 import type { FolkPic, G, NewYearFrame, NewYearPic } from './pics'
 import { spriteRows } from './sheet'
 import { PAL } from './sprites'
@@ -44,9 +43,9 @@ const STARS: Record<Exclude<RocketShape, 'small'>, Star> = {
   sun: { x: 79, y: 9.2, z: 4.2, r: 22, papers: SUN, peg: 25.5 },
 }
 const NIGHTLY = [PINK, CYAN, GOLD]
-/** The one square of paper this midnight's is cut from: the minute it began in. */
-const seedOf = (s: GameState) => floor((s.elapsed - (s.newYear?.t ?? 0)) / 60) + 1
-const small = (s: GameState): Star => ({ x: 79, y: 9.8, z: 3.6, r: 13, papers: NIGHTLY[seedOf(s) % 3]!, peg: 15.5 })
+/** What this midnight's is cut by: how long he has played. (Not by the minute: a day is twelve of them, and every star would be of the same paper.) */
+const seedOf = (s: GameState) => floor((s.elapsed - (s.newYear?.t ?? 0)) / 97) + 1
+const small = (s: GameState): Star => ({ x: 79, y: 9.8, z: 3.6, r: 16, papers: NIGHTLY[seedOf(s) % 3]!, peg: 15.5 })
 const starOf = (shape: RocketShape, s: GameState): Star => (shape === 'small' ? small(s) : STARS[shape])
 
 /** The washing line (its middle), and where the carrot comes down. */
@@ -140,14 +139,25 @@ function carrot(p: Plate, { lit, body, deep }: Papers, turn: number) {
     return u < -1 ? lit : u > 2 ? deep : body
   }, { lit: CREAM, shade: deep })
 }
-/** A square folded three times and cut (`once.ts`), in coloured card; `w` px either side of the fold it opens about. */
-function folded(p: Plate, r: number, { lit, body, deep }: Papers, seed: number, w: number) {
-  const paper = cut(r, numbers(seed))
-  const n = 2 * r + 1
-  p.ply((x, y) => {
-    const [i, j] = [round(((x - 0.5) * r) / w), round(y - 0.5)]
-    return abs(i) <= r && abs(j) <= r && paper[(j + r) * n + i + r] === 1
-  }, (x, y) => (x < 0 ? (y < 0 ? lit : body) : y < 0 ? body : deep))
+/** How far out a petal reaches between its two folds (`q`, 0 to 1): a point, a round one, one nicked at its tip. */
+const PETALS: ReadonlyArray<(q: number) => number> = [
+  q => tent(q) ** 1.3,
+  q => sin(q * PI) ** 0.55,
+  q => min(1, tent(q) * 2.2) - max(0, tent(q) - 0.7) * 1.1,
+]
+/** Every midnight's own: two sheets cut in petals, the upper one turned half a petal and in the next paper, and a cream middle. `loose`: they let go. */
+function posy(p: Plate, r: number, seed: number, loose: boolean) {
+  const pick = (k: number, n: number) => floor(speck(seed, k) * n)
+  const n = [6, 8, 8, 10][pick(1, 4)]!
+  const upper = NIGHTLY[(seed + 1 + pick(2, 2)) % 3]!
+  const sheetOf = (R: number, turn: number, petal: (q: number) => number, { lit, body, deep }: Papers) => {
+    const q = (a: number) => ((a / TAU) * n + turn) % 1
+    p.ply(polar((d, a) => d < R * (0.42 + 0.58 * petal(q(a))) && (!loose || d > R * 0.55)),
+      (x, y) => (q(angle(x, y)) < 0.5 ? (hypot(x, y) > R * 0.62 ? lit : body) : deep), { lit: CREAM, shade: deep })
+  }
+  sheetOf(r, 0.5, PETALS[pick(3, 3)]!, NIGHTLY[seed % 3]!)
+  sheetOf(r * 0.62, 0, PETALS[pick(4, 3)]!, upper)
+  if (!loose) p.ply((x, y) => hypot(x, y) < r * 0.17, CREAM, { shade: '#d8b8d8' })
 }
 
 /** The other side's: the same thing drawn in light. Its edge and its cream are the lines, and a lit face glows a little. */
@@ -171,13 +181,22 @@ function star(shape: RocketShape, o: Star, pose: number, b: boolean, seed: numbe
     else if (shape === 'rays') darts(p, r, c, [0.06, 0.16, 0.3, 0.6][pose]!, [0.42, 0.74, 1, 1.06][pose]!, pose === 2)
     else if (shape === 'waffle') { for (const k of [[0], [4, 1, 0], [3, 2, 4, 1, 0], [3, 2, 4, 1, 0]][pose]!) { const a = (k * TAU) / 5; const d = pose === 3 ? 5 : 0; heart(p, r, c, a, { x: sin(a) * d, y: -cos(a) * d }) } }
     else if (shape === 'sun') sunDisc(p, [r * 0.5, r * 0.8, r, r][pose]!, c, [0, 7, 12, 12][pose]!)
-    else if (shape === 'small') folded(p, r, c, seed, [2, r * 0.6, r, r][pose]!)
+    else if (shape === 'small') posy(p, [r * 0.45, r * 0.8, r, r][pose]!, seed, pose === 3)
     if (b) inLight(p, c)
   }, half, half)
 }
 const spin = (k: number, b: boolean) => sheet(`ny.carrot.${k & 7}.${b}`, 56, 56, (p) => { carrot(p, ORANGE, ((k & 7) / 8) * TAU); if (b) inLight(p, ORANGE) }, 28, 28)
 /** One heart by itself, on its way down. */
 const crumb = (k: number, b: boolean) => sheet(`ny.heart.${k}.${b}`, 26, 26, (p) => { heart(p, 22, GOLD, [0.35, 0, -0.35, 0][k]!, { x: 0, y: 11 }); if (b) inLight(p, GOLD) }, 13, 13)
+/** While they hang there: a sheet at a time, when the browser has nothing else to do (where it says so), so that an old phone need not cut while they fly. */
+const cutAhead = new Set<boolean>()
+function ahead(b: boolean) {
+  if (cutAhead.has(b) || typeof requestIdleCallback === 'undefined') return
+  cutAhead.add(b)
+  const jobs = FIVE.flatMap(({ shape }) => (shape === 'carrot' ? [0, 1, 3, 4].map(k => () => spin(k, b)) : [0, 1, 2, 3].map(k => () => star(shape, STARS[shape as keyof typeof STARS], k, b, 0))))
+  const next = (d: IdleDeadline) => { if (d.timeRemaining() > 6) jobs.shift()!(); if (jobs.length) requestIdleCallback(next) }
+  requestIdleCallback(next)
+}
 /** A scrap, four ways up, and as it lies. */
 const SCRAPS = [['###', '##+', '#+.'], ['.##', '##+', '.+.'], ['#', '#', '+'], ['##.', '+##', '.+#'], ['.###.', '##++.']]
 function scrap(k: number, lit: string, deep: string, b: boolean): Canvas {
@@ -189,7 +208,7 @@ function scrap(k: number, lit: string, deep: string, b: boolean): Canvas {
 /** What hangs on the line, by its columns (`rack` in `spritesBeach.ts`), in the order they are lit. */
 const PEGS = [[3, 7], [8, 12], [13, 16], [17, 22], [23, 27]] as const
 /** After it: one small rocket. */
-const LAST = ['.kwk.', '.kwk.', 'kkpkk', '.kwk.', '.kpk.', '.kkk.', '..n..', '..n..', '..n..']
+const LAST = ['..k..', '.kwk.', 'kppPk', 'kwwWk', 'kppPk', 'kppPk', '.kkk.', '..n..', '..n..']
 function line(gone: number, last: boolean): Canvas {
   return sheet(`ny.line.${gone}.${last}`, 32, 21, (p) => {
     const rows = spriteRows('rack_0')!
@@ -229,6 +248,7 @@ const rack: FolkPic = {
   draw(g, x, feet, { s }) {
     const n = s.newYear
     const done = !!s.flags['ny.done']
+    if (!n && !done) ahead(s.view === 'iso')
     g.drawImage(line(lit(s), done && !(n && n.t >= ONE[0]!.up)), round(x) - 16, round(feet) - 21)
     if (done) g.drawImage(painted('bed', BED), round(x + (PLANTED.x - LINE.x) * 16) - 4, round(feet) - 6)
   },
@@ -372,6 +392,8 @@ function sunset(g: G, f: NewYearFrame, r: Rocket, o: Star, b: boolean) {
   if (low && chord > 0) { g.fillStyle = CREAM; g.fillRect(round(x - chord), sea, round(chord * 2), 1) }
   // (The last of a sun over water is green, to those who look for it.)
   if (chord > 0 && k > 0.95) { g.fillStyle = '#a8f08a'; g.fillRect(x - 3, sea - 1, 7, 2) }
+  // (Where there is no water it brings its own: a few strokes of it, as on a poster.)
+  if (chord > 0 && sea !== water && gap < 12) { g.fillStyle = k > 0.55 ? '#ff5f6a' : '#ffb060'; for (let i = 0; i < 4; i++) { const w = round(chord * (0.95 - i * 0.2)); g.fillRect(x - w + (i % 2 ? 2 : -1), sea + 3 + i * 3, w * 2, 1) } }
   if (chord > 0 && sea === water) onWater(g, f.at, FOUNTAIN.x, k > 0.55 ? '#ff5f6a' : '#ffb060', chord, low ? 0.9 : 0.6, f.time, SEA)
 }
 

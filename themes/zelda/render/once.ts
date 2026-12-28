@@ -31,7 +31,7 @@ export interface OnceFrame {
 export interface Once { paint: (g: CanvasRenderingContext2D, f: OnceFrame) => void }
 
 /** Numbers from a seed (mulberry32). */
-export function numbers(a: number) {
+function numbers(a: number) {
   return () => {
     a = (a + 0x6d2b79f5) | 0
     let t = Math.imul(a ^ (a >>> 15), 1 | a)
@@ -47,7 +47,7 @@ const weight = (px: Uint8Array) => px.reduce((a, v) => a + v, 0) / px.length
  * eight ways. Always the two folds, straight and slanting, with teeth out of them, a middle, and at times a ring that ties
  * them together; again if there is hardly any paper left, or hardly a hole in it, or if it is a net and not a star.
  */
-export function cut(r: number, rnd: () => number): Uint8Array {
+function cut(r: number, rnd: () => number): Uint8Array {
   const n = 2 * r + 1
   const px = new Uint8Array(n * n)
   const put = (x: number, y: number) => {

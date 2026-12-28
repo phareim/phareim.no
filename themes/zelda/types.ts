@@ -1402,6 +1402,8 @@ export interface GameState {
    * after, and how long nobody has touched anything. Never saved: a tab closed under them has them again.
    */
   newYear?: { t: number; full: boolean; still: number } | null
+  /** The rockets' painter is here (the shell says, each frame); false, and none goes up. Never saved. */
+  rockets?: boolean
   /** It is the 31st of December or the 1st of January by the visitor's own clock (the shell says). Never saved. */
   eve?: boolean
   /**

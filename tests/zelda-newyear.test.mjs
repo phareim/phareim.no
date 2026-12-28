@@ -62,8 +62,15 @@ it('New Year: three bombs, and a midnight he is there for', () => {
   till(Z.DAY.midnight - 1, [79.6, 28])
   step(120)
   assert.deepEqual([heard, s.flags['ny.done']], [[], undefined])
-  // He said he would wait: the same night, an hour late, they go. A map left in the middle of it, and they go again.
+  // By the fountain, but nobody is here to draw them (the shell says): they hang where they hang, and he can still be talked to.
+  s.rockets = false
   ;[s.hero.x, s.hero.y] = [79.6, 14.4]
+  step(60)
+  assert.deepEqual(heard, [])
+  assert.match(talk('kid'), /WITHOUT YOU/)
+  // He said he would wait: the same night, hours late, they go. A map left in the middle of it, and they go again.
+  s.rockets = true
+  till(Z.DAY.midnight + 95)
   step(60 * 4)
   assert.ok(s.newYear && s.flags['ny.done'] === undefined)
   const kid = s.map.npcs.find(n => n.id === 'kid')
