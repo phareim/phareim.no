@@ -16,6 +16,7 @@ import { I } from './pw/inks'
 import { mountPw } from './pw/stage'
 import { type Beat, furnishDeep } from './rooms/deep'
 import { furnishThrone } from './rooms/throne'
+import { letOutTapes } from './rooms/takeOne'
 import { board, crystals, deadBank, foam, glass, herbs, lanterns, mast, type Motif, pane, prismPlan, reelBank, scopes, sign, tank, write } from './rooms/pieces'
 
 /** The height of a house's walls, and where the foot of what hangs in a dungeon is. */
@@ -271,7 +272,7 @@ export const roomsZone: ZonePropModule = {
   build(ctx) {
     const cards = new Cards(ctx.groundY, () => 0)
     const beats = new Map<string, Beat>()
-    if (LABS.has(ctx.mapId)) { lab(ctx, cards); furnishDeep(ctx, cards, beats) }
+    if (LABS.has(ctx.mapId)) { lab(ctx, cards); furnishDeep(ctx, cards, beats); letOutTapes(ctx, cards, beats) }
     else if (ctx.mapId === 'shrine') shrine(ctx, cards, beats)
     else HOUSES[ctx.mapId]!(ctx, cards)
     const { meshes } = mountPw(ctx, cards, null)

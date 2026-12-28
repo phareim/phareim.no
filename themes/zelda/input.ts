@@ -71,7 +71,8 @@ export function isInteractive(el: EventTarget | null) {
 
 export function createInput(hooks: InputHooks): GameInput {
   const keys = new Set<string>()
-  let aHeldKey = false
+  /** The keys for A that are down: a charge is held as long as one of them is. */
+  const aKeys = new Set<string>()
   let aHeldTouch = false
   let aPress = false
   let bPress = false
@@ -105,7 +106,7 @@ export function createInput(hooks: InputHooks): GameInput {
     if (len > 1) { x /= len; y /= len }
     const input: Input = {
       move: { x, y },
-      a: aHeldKey || aHeldTouch,
+      a: aKeys.size > 0 || aHeldTouch,
       aPress,
       bPress,
       cycle: cyclePress,
@@ -127,7 +128,7 @@ export function createInput(hooks: InputHooks): GameInput {
 
   function clear() {
     keys.clear()
-    aHeldKey = false
+    aKeys.clear()
     aHeldTouch = false
     aPress = false
     bPress = false
@@ -238,7 +239,7 @@ export function createInput(hooks: InputHooks): GameInput {
     }
     if (e.repeat) return
     const action = actionOf(e.code)
-    if (action === 'a') { aPress = true; aHeldKey = true }
+    if (action === 'a') { aPress = true; aKeys.add(e.code) }
     else if (action === 'b') { bPress = true; bKeys.add(e.code) }
     else if (action === 'cycle') { cyclePress = true; if (e.shiftKey) cycleBack = true }
     else if (action === 'roll') rollPress = true
@@ -246,8 +247,8 @@ export function createInput(hooks: InputHooks): GameInput {
 
   function onKeyUp(e: KeyboardEvent) {
     keys.delete(e.code)
+    aKeys.delete(e.code)
     bKeys.delete(e.code)
-    if (actionOf(e.code) === 'a') aHeldKey = false
   }
 
   function attach() {

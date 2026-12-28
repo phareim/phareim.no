@@ -206,8 +206,9 @@ function talks() {
   const out = []
   for (const def of Object.values(Z.WORLD.maps)) {
     for (const { ent } of Object.values(def.marks)) {
-      for (const t of ent.talk ?? []) for (const lines of [t.lines, ...(t.ask?.replies ?? [])]) if (lines) out.push({ lines, who: ent.look ?? null })
-      if (ent.t === 'sign') for (const lines of [ent.lines, ...[ent.alt ?? []].flat().map(a => a.lines)]) out.push({ lines, who: null })
+      const said = t => [t.lines, ...(t.ask?.replies ?? []), t.ask?.cost?.short].filter(Boolean)
+      for (const lines of (ent.talk ?? []).flatMap(said)) out.push({ lines, who: ent.look ?? null })
+      if (ent.t === 'sign') for (const lines of [ent.lines, ...[ent.alt ?? []].flat().flatMap(said)]) out.push({ lines, who: null })
     }
   }
   return out

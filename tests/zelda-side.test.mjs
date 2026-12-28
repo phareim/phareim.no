@@ -261,8 +261,9 @@ describe('the side view', () => {
     // after Wave 2 upgraded Shrine Hub (1,2)'s Side-B pocket into a □/◇ airlock, and 2026-12-28 after the crate room's
     // three pillars moved: with them put back in the snapshots the digest is the old one. The tally is unchanged. The same
     // again for the Keeper's book in the first room, (26,44): one tile, and nothing walked differently.)
-    assert.deepEqual({ rooms: run.rooms, ...run.tally }, { rooms: 6, kills: 7, hurts: 15, hits: 22, scrolls: 6 })
-    assert.equal(run.digest, 'b38dc629da84d28aa463137563d4adc09632fce7f00654ce12cf63b6198a4cd4')
+    // (And again: the DARK room asks instead of locking its key behind four bodies: 21 hits where there were 22.)
+    assert.deepEqual({ rooms: run.rooms, ...run.tally }, { rooms: 6, kills: 7, hurts: 15, hits: 21, scrolls: 6 })
+    assert.equal(run.digest, '1e9f1f3638306a523253bef1e7e3087db2e8d058837840da388c91fd03e3eb98')
   })
 
   it('resets Rising Uppercut on ladder grabs and Stomp bounces, and fires the boost on late Up input', () => {

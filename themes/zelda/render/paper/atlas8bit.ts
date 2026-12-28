@@ -1268,7 +1268,8 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         return flag && has(state, flag) ? 'ξ:1' : 'ξ:0'
       }
       case 'I':
-        return look === 'lab' ? `IL:${Math.floor(tm * 3 + tx) % 2}` : 'I:0'
+        // (The side too: in a past wound by walking the tanks are dry on Side B, `labTiles.ts`.)
+        return look === 'lab' ? `IL:${Math.floor(tm * 3 + tx) % 2}:${state.view}` : 'I:0'
       case 'M':
         if (look === 'lab') return `ML:${Math.floor(tm * 4)}`
         return `M:${Math.floor(tm * 4 + tx) % 12}`

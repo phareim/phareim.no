@@ -346,9 +346,9 @@ function dress(ctx: ZoneBuildContext): void {
       glow(right ? 21.7 : 19.3, z + 0.2, 1, HUE[n]!, 2.8, 0.5)
     }
   })
-  // From lamp to lamp behind the two basins.
+  // From lamp to lamp: over the south edge of the square's pool (north of it they hang before the last step of the stairs), and behind the other basin.
   const over = cut(80, 16, p => string(p, 80, 0, 3, [AMBER, PINK, CYAN, PINK, AMBER]))
-  for (const [x, z] of [[21, 11.5], [79, 9.5]] as const) {
+  for (const [x, z] of [[21, 14.5], [79, 9.5]] as const) {
     stand(over, x, 0.02, z)
     glow(x, z + 0.2, 0.8, '#ffb878', 3.2, 0.45)
   }

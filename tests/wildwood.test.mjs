@@ -144,6 +144,51 @@ describe('the labs', () => {
     assert.deepEqual([Math.floor(s.hero.x), Math.floor(s.hero.y)], [12, 13], 'back in the chute room')
     P.walkTo(s, 20, 18) // and out through the open door to the hall
   })
+
+  it("the crystal's lock wants a hand that strikes after the hero is in, and lets him out by its own gate", () => {
+    const s = at('deep1', 'start', { bombBag: true, bombs: 3 })
+    Z.enterMap(Z.WORLD, s, 'deep1', 'start', [], { x: 42.5, y: 30.5 })
+    P.killCell(s)
+    assert.equal(s.map.crystalAll, 'pink')
+    assert.equal(P.path(s, 39, 25), null, 'the inner block stands')
+    P.swing(s, 'up')
+    assert.equal(P.path(s, 39, 28), null, 'a blow from outside shuts the outer one')
+    P.swing(s, 'up')
+    P.face(s, 'up'); s.inv.selected = 'bombs'
+    P.step(s, P.inp({ bPress: true }))
+    P.walkTo(s, 39, 28)
+    P.until(s, () => s.map.crystalAll === 'cyan')
+    P.walkTo(s, 39, 25); P.face(s, 'left'); P.pressA(s)
+    assert.ok(s.flags['chest:deep.bits'])
+    P.walkTo(s, 43, 29)
+  })
+
+  it('on Side B his own steps wind the tape of the test floor, and what is left of it shows the way of her block', () => {
+    const s = at('lab1', 'start', { hook: true }, ['luna', 'lab1.power', 'appear:lab1.key1'])
+    Z.enterMap(Z.WORLD, s, 'lab1', 'start', [], { x: 14.5, y: 30.5 })
+    assert.ok(s.luna && !s.map.enemies.some(e => e.x < 16 && e.y > 24), 'the room is still')
+    const taken = () => Z.ghostsOn(Z.WORLD, s).filter(g => g.id.startsWith('take.'))
+    const block = () => { const g = taken().find(q => q.id === 'take.block'); return g && [g.x - 0.5, g.y - 24.5].map(v => Math.round(v * 10) / 10).join() }
+    assert.deepEqual(taken(), [], 'nothing of it on Side A')
+    s.view = 'iso'
+    const seen = {}
+    for (const x of [14, 10, 8, 6, 4, 2]) { P.walkTo(s, x, 30); seen[x] = block() }
+    for (const x of [4, 6, 8, 10, 14]) { P.walkTo(s, x, 30); assert.equal(block(), seen[x], `wound the other way, x ${x}`) }
+    assert.deepEqual(seen, { 2: '4,5', 4: '6,5', 6: undefined, 8: '10,8', 10: '10,3', 14: '8,3' })
+    const at0 = () => { const i = s.map.tiles.findIndex((t, k) => t === 'B' && k % s.map.w < 16 && k >= 24 * s.map.w); return `${i % s.map.w},${Math.floor(i / s.map.w) - 24}` }
+    const went = [at0()]
+    for (const [dir, x, y] of [['right', 3, 5], ['down', 6, 4], ['right', 5, 8], ['up', 10, 9], ['left', 11, 3]]) {
+      P.walkTo(s, x, 24 + y); P.face(s, dir); P.pressA(s); P.frames(s, 60)
+      went.push(at0())
+    }
+    assert.deepEqual(went, ['4,5', '6,5', '6,8', '10,8', '10,3', '8,3'])
+    P.walkTo(s, 8, 26); P.face(s, 'up'); P.pressA(s)
+    assert.ok(s.flags['item:picture'])
+    // Out and in again: her block is home, the prize is not lost, and the door was never shut.
+    P.walkTo(s, 18, 30); P.walkTo(s, 14, 30)
+    assert.equal(at0(), '4,5')
+    assert.equal(tile(s, 8, 25), '$')
+  })
 })
 
 /** From anywhere on the coast, with the blade and bombs: through the Wildwood and both labs until the Gate is shut, and home on foot. */
@@ -383,7 +428,7 @@ function wildRun(s) {
   P.face(s, 'up'); P.pressA(s)
   got('arc')
   // The crystal relay: cyan, for the pink blocks downstairs.
-  P.walkTo(s, 42, 28)
+  P.walkTo(s, 42, 30)
   P.swing(s, 'up')
   assert.equal(s.map.crystalAll, 'cyan')
   // The vines over the stairs: only the Arc Blade cuts them.
@@ -403,6 +448,14 @@ function wildRun(s) {
   P.face(s, 'up'); P.pressA(s)
   assert.ok(s.flags['bigkey:deep'])
   // The static hall: the pink blocks are down (cyan), the locked door, the big-key door.
+  // The pit before the door: a post behind the vines, a window cut for the chain.
+  P.walkTo(s, 19, 30)
+  P.killCell(s)
+  P.swing(s, 'up')
+  s.map.drops = [] // (what a cut vine drops would come back on the hook)
+  P.walkTo(s, 19, 30)
+  P.useB(s, 'hook', 'up')
+  assert.deepEqual([s.hero.x, s.hero.y], [19.5, 26.5])
   P.walkTo(s, 23, 26)
   P.until(s, () => tile(s, 23, 24) === '.', P.inp({ move: { x: 0, y: -1 } }))
   assert.equal(Z.keyCount(s), 0, 'the static hall door took the last key')

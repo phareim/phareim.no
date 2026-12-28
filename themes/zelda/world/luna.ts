@@ -18,6 +18,10 @@ export const LUNA_ONCE: Array<TalkBranch & { when: { flags: string[]; not: strin
     ],
   },
   {
+    when: { flags: ['item:picture'], not: ['said.luna.picture'] }, set: 'said.luna.picture',
+    lines: ['LUNA: THEY SAID THE PRIZE WAS OUTSIDE. IT WAS A PICTURE OF OUTSIDE.', 'LUNA: I COULD LOOK UNTIL THE BELL. THEN IT WENT BACK IN THE BOX, FOR NEXT TIME.'],
+  },
+  {
     when: { flags: ['said.mossa.luna'], not: ['said.luna.plate'] }, set: 'said.luna.plate',
     lines: ['LUNA: I HAVE A PLATE NOW. IT HAS A CRACK IN IT. SHE SAYS ALL THE GOOD ONES DO.'],
   },
