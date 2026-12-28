@@ -38,6 +38,8 @@ export type SfxName =
   | 'crystal' | 'push' | 'bombPlace' | 'boom' | 'disc' | 'discHit' | 'fall' | 'pellet' | 'laser'
   | 'reflect' | 'warp' | 'stairs' | 'text' | 'menu' | 'select' | 'error' | 'bossRoar' | 'bossHit'
   | 'bossDie' | 'lowHp' | 'gate'
+  // Somebody says a row in passing
+  | 'aside'
   // How each of the older bosses goes, as long as its picture (`FALL`, engine/combat.ts), and what he leaves
   | 'kingFalls' | 'crownFalls' | 'knightFalls' | 'llamaFalls' | 'mistralFalls' | 'deepseekFalls' | 'geminiFalls'
   // The Wildwood and Project Horizon
@@ -1099,7 +1101,7 @@ export const SPC_PATCHES: Record<TrackId, SpcPatch> = {
  * runs (text, menu ticks, pellets, cut grass, the low-health beep), where a
  * repeat of each would smear the next.
  */
-export const SPC_DRY_SFX: readonly SfxName[] = ['text', 'menu', 'select', 'error', 'pellet', 'cut', 'plate', 'lowHp', 'tapeFlip', 'tapeJam']
+export const SPC_DRY_SFX: readonly SfxName[] = ['text', 'aside', 'menu', 'select', 'error', 'pellet', 'cut', 'plate', 'lowHp', 'tapeFlip', 'tapeJam']
 
 /** Who plays a jingle's lead line on the 16-bit chip. */
 export const SPC_JINGLE_LEAD: Record<JingleName, SpcLead> = {
@@ -3581,6 +3583,8 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       lastText = now
       tone({ f: 1200, dur: 0.02, vol: 0.05 })
     },
+    // Three of the talk's own ticks, lower and half as loud: heard by whoever is near, and no signal.
+    aside() { for (const [i, f] of [990, 1120, 940].entries()) tone({ f, dur: 0.025, vol: 0.026, at: i * 0.075 }) },
     menu() {
       nz({ dur: 0.014, vol: 0.13, f: 3200, q: 2.8 })
       tone({ f: 660, dur: 0.05, vol: 0.12 })

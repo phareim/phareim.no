@@ -26,7 +26,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { WORLD } from './world/index'; export { BIG, createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal } from './engine/explore'; export { MAX_HP } from './types'; export { VIEWS } from './views'; export { screenScales } from './render/renderer'; export { renderCorner, cornerShape, cornerLayout, cornerTargets, refusalTag, CASSETTE_TAGS, NUDGE_TAG, STAND_CLEAR, VIEW_NOT_LOADED } from './render/corner'; export { drawHud, drawDialog, drawMoves, dialogPad, dialogWidth, hudScale, hudFont } from './render/hud'; export { PAPER_A, PAPER_B, drawBossStrip, drawAside } from './render/hudPaper'; export { HIRES_WINDOW_SKIN } from './render/hud16'; export { mapPageFor, mapPageLayout, landGeometry, atlasBox, pageBottom, targetOnScreen } from './render/mapPage'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
+      contents: `export { WORLD } from './world/index'; export { BIG, createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal } from './engine/explore'; export { MAX_HP } from './types'; export { VIEWS } from './views'; export { screenScales } from './render/renderer'; export { renderCorner, cornerShape, cornerLayout, cornerTargets, refusalTag, CASSETTE_TAGS, NUDGE_TAG, STAND_CLEAR, VIEW_NOT_LOADED } from './render/corner'; export { drawHud, drawDialog, drawMoves, dialogPad, dialogWidth, hudScale, hudFont } from './render/hud'; export { PAPER_A, PAPER_B, drawBossStrip, drawAside, layAside } from './render/hudPaper'; export { HIRES_WINDOW_SKIN } from './render/hud16'; export { mapPageFor, mapPageLayout, landGeometry, atlasBox, pageBottom, targetOnScreen } from './render/mapPage'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
       resolveDir: root, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/paper/view'],
@@ -369,6 +369,32 @@ describe('the layout matrix', () => {
       laid(rects, box, who)
       for (const b of rects) assert.ok(within(b, 0, 0, g.vw, 104), `${who} at ${x}: ${show(b)} on ${g.vw}`)
     }
+  })
+
+  it('what is said in passing is never on the hero, the hearts or a name that is up, wherever they stand who say it', () => {
+    let low = 0
+    for (const scr of SCREENS) {
+      const g = screenOf(scr, null, Z.PAPER_A)
+      const place = (x, y) => ({ x: g.vw / 2 + x * 16, y: g.vh / 2 + y * 13 })
+      const head = (x, y, tall = 16) => place(x, y).y - tall
+      const p = { vw: g.vw, side: 'A', hudEnd: 64, hudFoot: 26, place, head, half: 9, reduced: true }
+      const him = { x: g.vw / 2 - 8, y: head(0, 0), w: 16, h: 17 }
+      for (const [who, tall] of [['luna', 16], ['town', 16], ['ghost', 24]]) for (let y = -5; y <= 5; y += 0.5) for (let x = -5; x <= 5; x++) {
+        if (Math.hypot(x, y) < 0.9) continue
+        for (const name of [[0, 0, 0, 0], [g.vw / 2 - 30, g.vh / 2 - 60, 60, 14]]) {
+          const rects = []
+          const [, by, w] = withDocument(() => Z.layAside(recorder(rects), { id: 'x', line: 'THERE ARE TWO OF EVERYTHING.', who, look: who, x, y, t: 1, stays: 3 }, { x: 0, y: 0 }, { ...p, tall, name }))
+          const where = `${who} at ${x},${y} on ${g.vw}×${g.vh}`
+          if (!w) { assert.ok(name[2], `${where}: not there`); continue }
+          if (by > g.vh / 2) low++
+          for (const [what, box] of [['the hero', him], ['the hearts', { x: 0, y: 0, w: 64, h: 26 }], ['the name', { x: name[0], y: name[1], w: name[2], h: name[3] }]]) {
+            const on = box.w && rects.find(b => meets(b, box))
+            assert.ok(!on, `${where}: ${on && show(on)} on ${what}`)
+          }
+        }
+      }
+    }
+    assert.ok(low > 20)
   })
 
   it('the MOVES page lies on the screen over the deck, no word over another', () => {

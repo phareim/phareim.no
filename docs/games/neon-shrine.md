@@ -40,6 +40,17 @@ whose condition holds), read instead of its lines, and a flag (`set`) that is
 set once it has been read and the hero is two tiles away from it. How the
 lands use their words: `docs/worlds/README.md`, "How the lands speak".
 
+**In passing**: one row over a head, with no press and no box (`world/asides.ts` says what,
+`engine/asides.ts` when). Luna sees things, six of Side B's people can be overheard, and the KID on the square
+says where to go to whoever came in from the street and has talked to nobody. Each is heard
+once: Luna's and the KID's in a save (`heard.<id>`), a ghost's in a visit; her AGAIN. after a death once on each map in a
+visit. It is company only while it is rare: nobody begins before the hero has been a moment in the place
+and 2.6 s have gone by with nothing on (a foe within 8 tiles, a blow, a box, a door, a bomb, a machine that shows its
+name, the name of the place), nor within 20 s of the last row or 70 s of Luna's last, nor to one who has not touched a key
+for 9 s; and what begins sends the row away at once (a foe within 5). A row cut short before it could be read has not been
+heard, and comes another time. A new one goes on the list with a place, or with nothing but who says it, and must be
+true of what is on the screen there, never a hint, 28 letters at the most: `tests/zelda-asides.test.mjs` plays them all.
+
 **The world in two parts** (2026-11-27). A visitor who only walks the town
 downloads no dungeon.
 
@@ -150,13 +161,13 @@ is in git history before the one-world merge.
 marker chars: `overworld.ts` (town + coast, 104×48), `town.ts` (the arcade
 and Petter's house, `HIGH_SCORE_SIGN`), `interiors.ts` (hut, shop, cave),
 `shrine.ts`, `intro.ts` (the Keeper's story), tile behaviour (`tiles.ts`),
-`validate.ts`; the Wildwood: `wildwood.ts`, `lab1.ts`, `lab2.ts`, `luna.ts`,
+`validate.ts`; the Wildwood: `wildwood.ts`, `lab1.ts`, `lab2.ts`, `luna.ts`, `asides.ts`,
 `cells.ts`. `core.ts` holds the home page's world (`CORE`; start: the plaza),
 `worldExits()` and `worldStartingAt()`; `dungeons.ts` the dungeons' maps;
 `index.ts` the two joined (`WORLD`, below). `dungeonLoad.ts` fetches the
 dungeons (`dungeonChunk.ts`: their maps and pictures). `engine/` — pure simulation split by concern
 (`game.ts` modes/saves/camera/exits/area intros, `hero.ts`, `action.ts` (what a press of A does), `moves.ts` (the acrobatics and the hop), `enemies.ts`,
-`objects.ts`, `combat.ts`, `map.ts`; the Wildwood's `hook.ts`, `luna.ts`,
+`objects.ts`, `combat.ts`, `map.ts`; the Wildwood's `hook.ts`, `luna.ts`, `asides.ts`,
 `bosses.ts`). `render/` — `renderer.ts` (the frame's shared parts, the
 classic 2D fallback drawer for the load window and non-WebGL tests, and side-view dispatch), `paper/` (the unified 3D Paper Theatre × Neon-CRT × Analog Cassette engine: `paperShader.ts`, `stage.ts`, `sky.ts`, `confetti.ts`, `atlas8bit.ts`, `terrain.ts`, `standees.ts`, `hook.ts` (the hook's chain and claw, laid over the picture), `tether.ts` (what burns between the twins, strung in the stage along the very line that hurts), `lakeSun.ts` (the sun, or the moon, in Mirror Lake: bars of foil on the waves, with dark water round what floats and stands there), `fireflies.ts` (the fireflies of the two woods, in small bands, each about a place of its own), `hiss.ts` (the Other Side leaking in: the picture burning in from its edges, torn pages, dropouts), `view.ts`, the woods in `forest.ts` + `forest{Sheets,Trees,Ink,Material}.ts` (below), the outdoor rock in `rock.ts`, plus the set pieces of each place under `paper/zones/`), `side.ts` / `sideArt.ts` / `sideActors.ts` (the 2D Cut-Paper Shadow-Box & Cassette/CRT side-view stage),
 `tiles.ts`, `sprites.ts` + `sheet.ts` (+ `spritesWild*.ts`; the dungeons' rows `spritesDungeons.ts`), `heroFrames.ts` +
@@ -700,8 +711,10 @@ it until the king is down, and are scratched out then).
   each is the same shape in lines of light, and the tape's turn sweeps the HUD on the row it
   sweeps the world on (`skinFor`, `Kit.hudLayer`'s `from`): never one through the other.
   What is written on a card has the inks of `HudSkin.card`; the skin's own (`text`, `dim`, …) are for the dark.
-  `drawAside` is one row over a head (28 letters: Luna's tape is blue, a ghost has only letters
-  of light); nobody uses it yet.
+  A row in passing (`GameState.aside`) is a length of the same tape with a nick towards who says it:
+  Luna's is blue, a ghost has only letters of light (`drawAside`). `layAside` puts it over their head, or at their
+  feet where it would else be on the hero, on the hearts or on the name of a machine, and leaves it out if
+  neither is free.
 - **A boss's strip** (`drawBossStrip`): his name and place on the tape (the book's order: six on Side A, three in the wood) on a
   cassette's spine, and what is left of him as tape between two reels: gold and cut in notches while the
   blade can take more (`bossOpen`), pale where the last blow took it; the twins' is in stereo, a track for each. Beside a keyboard it lies at the foot of the screen, and while

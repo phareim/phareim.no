@@ -8,7 +8,7 @@
  * Walk her back to where she joined (her fort) and she sits down there and
  * waits (flag `luna.home`); talking to her clears it and she follows again.
  */
-import type { Dir, GameState, World } from '../types'
+import type { Dir, GameState, Vec, World } from '../types'
 import { HERO_SPEED } from '../types'
 import type { Ctx } from './combat'
 import { TILE_INFO } from '../world/tiles'
@@ -29,12 +29,10 @@ export function placeLuna(world: World, s: GameState) {
   // (She does not climb: on a side map she is not along. Nor will she go where he who paid for the lab lives.)
   if (!has(s, 'luna') || has(s, 'luna.home') || s.map.side || world.lunaStays?.maps.includes(s.map.id)) { s.luna = null; return }
   const h = s.hero
-  // A step behind the hero if there is floor there, else right on his heels.
+  // A step behind the hero if there is floor there, else at his side (just in at a door they stand there together), else right on his heels.
   const v = dirVec(h.dir)
-  let x = h.x - v.x * 0.9
-  let y = h.y - v.y * 0.9
-  const t = tileAt(s.map, Math.floor(x), Math.floor(y))
-  if (TILE_INFO[t].solid || t === 'O' || t === 'D' || t === '>') { x = h.x; y = h.y }
+  const floor = (p: Vec) => { const t = tileAt(s.map, Math.floor(p.x), Math.floor(p.y)); return !TILE_INFO[t].solid && t !== 'O' && t !== 'D' && t !== '>' }
+  const { x, y } = [[-v.x, -v.y], [-v.y, v.x], [v.y, -v.x]].map(([dx, dy]) => ({ x: h.x + dx! * 0.9, y: h.y + dy! * 0.9 })).find(floor) ?? { x: h.x, y: h.y }
   s.luna = { x, y, dir: h.dir, walkT: 0, trail: [{ x, y }, { x: h.x, y: h.y }], psi: 0 }
 }
 
