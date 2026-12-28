@@ -194,10 +194,19 @@ export function echoSprite(name: string, flip = false, flipV = false): Canvas {
 const GHOST_TONES: ReadonlyArray<readonly [upTo: number, tone: readonly [number, number, number]]> = [
   [14, [0x10, 0x4c, 0x44]], [62, [0x2a, 0x9c, 0x72]], [122, [0x58, 0xdc, 0x9c]], [255, [0xd8, 0xff, 0xe4]],
 ]
+/**
+ * And of him who walks there himself (`TakeFrame`): he is to be known across a dark hall, from behind, where he is
+ * nothing but a cap with a band. The two brightest are so green that the paper view takes them for lit glass (`vividNeon` in
+ * `paper/standees.ts`), on the dimmer rows too: he shines by himself, with no lamp near him.
+ */
+const OWN_TONES: typeof GHOST_TONES = [
+  [14, [0x08, 0x3a, 0x38]], [70, [0x1e, 0x90, 0x66]], [140, [0x48, 0xff, 0x9c]], [255, [0x7a, 0xff, 0xe0]],
+]
 const GHOST_LINE = 0.74
+const OWN_LINE = 0.9
 
-/** `src` in nothing but phosphor, with the tube's lines across. */
-export function ghostTones(src: Canvas): Canvas {
+/** `src` in nothing but phosphor, with the tube's lines across; `own`: the brighter one. */
+export function ghostTones(src: Canvas, own = false): Canvas {
   const c = makeCanvas(src.width, src.height)
   const g = c.getContext('2d')!
   g.drawImage(src, 0, 0)
@@ -206,8 +215,8 @@ export function ghostTones(src: Canvas): Canvas {
   for (let i = 0; i < d.length; i += 4) {
     if (!d[i + 3]) continue
     const light = d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11
-    const tone = GHOST_TONES.find(([upTo]) => light <= upTo)![1]
-    const k = Math.floor(i / 4 / c.width) % 2 ? GHOST_LINE : 1
+    const tone = (own ? OWN_TONES : GHOST_TONES).find(([upTo]) => light <= upTo)![1]
+    const k = Math.floor(i / 4 / c.width) % 2 ? (own ? OWN_LINE : GHOST_LINE) : 1
     for (let j = 0; j < 3; j++) d[i + j] = tone[j]! * k
   }
   g.putImageData(img, 0, 0)
@@ -215,11 +224,11 @@ export function ghostTones(src: Canvas): Canvas {
 }
 
 /** A sprite as somebody who was here then. */
-export function ghostSprite(name: string, flip = false, flipV = false): Canvas {
-  const key = `${name}|${flip ? 'f' : ''}${flipV ? 'v' : ''}|ghost`
+export function ghostSprite(name: string, flip = false, flipV = false, own = false): Canvas {
+  const key = `${name}|${flip ? 'f' : ''}${flipV ? 'v' : ''}|ghost${own ? ' own' : ''}`
   let c = tinted.get(key)
   if (c) return c
-  c = ghostTones(spriteT(name, flip, flipV))
+  c = ghostTones(spriteT(name, flip, flipV), own)
   tinted.set(key, c)
   return c
 }

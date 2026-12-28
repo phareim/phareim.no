@@ -185,7 +185,7 @@ function cutOut(c: HTMLCanvasElement): CutOut {
 const INKED = {
   own: { sprite: spriteT, tones: (c: HTMLCanvasElement) => c },
   echo: { sprite: echoSprite, tones: echoTones },
-  ghost: { sprite: ghostSprite, tones: ghostTones },
+  ghost: { sprite: ghostSprite, tones: (c: HTMLCanvasElement) => ghostTones(c) },
 }
 
 /** The blade grown longer, cut out: one for each length, heading and way round. */

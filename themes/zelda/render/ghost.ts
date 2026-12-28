@@ -14,7 +14,7 @@ import { swingAngle } from '../engine/index'
 import { glides } from '../pace'
 import type { Blow } from './blow'
 import { itemSpriteName } from './itemIcon'
-import { ghostSprite, spriteRows } from './sheet'
+import { ghostSprite, sprite, spriteRows } from './sheet'
 import type { Light } from './tiles'
 import type { Item } from './wild'
 
@@ -47,11 +47,40 @@ export interface GhostEnv {
 const LINES = [0, 2, 1, 3]
 const thin = keptMap<string, HTMLCanvasElement>()
 
+/** One of his frames printed twice, in cyan and in magenta, a px apart: what is heard through the tape before it comes. */
+function apart(name: string, flip: boolean): HTMLCanvasElement {
+  const key = `${name}|${flip}|apart`
+  let c = thin.get(key)
+  if (c) return c
+  const src = sprite(name, flip)
+  const { width: w, height: h } = src
+  const from = src.getContext('2d')!.getImageData(0, 0, w, h).data
+  // (How much ink is on px x of a row: the dark line round him takes none.)
+  const inked = (x: number, y: number) => {
+    const i = (y * w + x) * 4
+    return x < 0 || x >= w || !from[i + 3] ? 0 : 0.42 + 0.58 * Math.sqrt((from[i]! * 0.3 + from[i + 1]! * 0.59 + from[i + 2]! * 0.11) / 255)
+  }
+  c = document.createElement('canvas')
+  c.width = w + 1
+  c.height = h
+  const g = c.getContext('2d')!
+  const img = g.createImageData(w + 1, h)
+  for (let y = 0; y < h; y++) for (let x = 0; x <= w; x++) {
+    const cyan = inked(x, y)
+    const magenta = inked(x - 1, y)
+    if (!cyan && !magenta) continue
+    img.data.set([Math.round(47 + 208 * magenta), Math.round(20 + 200 * cyan), 235, 255], (y * (w + 1) + x) * 4)
+  }
+  g.putImageData(img, 0, 0)
+  thin.set(key, c)
+  return c
+}
+
 /** One of his frames in phosphor, with `n` of every four of its lines (4: all). */
-function lines(name: string, flip: boolean, n: number): HTMLCanvasElement {
-  const whole = ghostSprite(name, flip)
+function lines(name: string, flip: boolean, n: number, ahead = false): HTMLCanvasElement {
+  const whole = ahead ? apart(name, flip) : ghostSprite(name, flip, false, true)
   if (n >= 4) return whole
-  const key = `${name}|${flip}|${n}`
+  const key = `${name}|${flip}|${n}|${ahead}`
   let c = thin.get(key)
   if (c) return c
   c = document.createElement('canvas')
@@ -62,6 +91,9 @@ function lines(name: string, flip: boolean, n: number): HTMLCanvasElement {
   thin.set(key, c)
   return c
 }
+
+/** What has not happened yet is no cardboard: this thin, the paper view gives a drawing neither an edge nor a shadow (`paper/standees.ts`). */
+const FAINT = 0.5
 
 /** Round and round, a quarter at a time. */
 const ROUND: readonly Dir[] = ['down', 'left', 'up', 'right']
@@ -108,20 +140,22 @@ function himself(env: GhostEnv, n: Ghost, f: TakeFrame): (() => void) | null {
   const name = at.bare ? at.pose : `hero_${key}_${at.pose}`
   if (!spriteRows(name)) return null
   // (He is not at rest: the picture is painted for every frame of the screen for as long as he moves.)
-  if (!f.still) glides()
+  if (!f.still || (f.ahead && f.pace > 0.5)) glides()
   return () => {
-    const c = lines(name, !at.bare && flip, there)
+    const c = lines(name, !at.bare && flip, there, f.ahead)
     const x = n.x * T - cx
     const feet = n.y * T - cy + 6 - at.lift
     const { blade } = at
     const hold = () => { if (blade && there === 4) env.blade(g, x, feet - 7, env.aim(blade.a), { ink: 'ghost', rx: blade.r, body: c }) }
     const over = f.pose === 'carry' ? 'pot' : f.pose === 'get' && f.holds ? itemSpriteName(f.holds as ItemId) : null
-    if (key === 'up') hold()
+    hold()
+    g.globalAlpha = f.ahead ? FAINT : 1
     g.drawImage(c, Math.round(x - c.width / 2), Math.round(feet - c.height))
-    if (key !== 'up') hold()
-    if (!over || !spriteRows(over)) return
-    const o = lines(over, false, there)
-    g.drawImage(o, Math.round(x - o.width / 2), Math.round(feet - (f.pose === 'carry' ? 28 : 18 + o.height)))
+    if (over && spriteRows(over)) {
+      const o = lines(over, false, there)
+      g.drawImage(o, Math.round(x - o.width / 2), Math.round(feet - (f.pose === 'carry' ? 28 : 18 + o.height)))
+    }
+    g.globalAlpha = 1
   }
 }
 
@@ -153,5 +187,7 @@ export function drawGhosts(env: GhostEnv, items: Item[], lights: Light[], list: 
     seen.push(n)
   }
   const far = (n: Ghost) => Math.hypot(n.x - hero.x, n.y - hero.y)
-  for (const n of seen.sort((a, b) => far(a) - far(b)).slice(0, LIT)) lights.push({ x: n.x, y: n.y - 0.4, r: 1.6, color: GHOST_LIGHT, a: 0.45 })
+  for (const n of seen.sort((a, b) => far(a) - far(b)).slice(0, LIT)) {
+    lights.push({ x: n.x, y: n.y - 0.4, r: n.take ? 2.5 : 1.6, color: n.take?.ahead ? '#b06cff' : GHOST_LIGHT, a: n.take ? (n.take.ahead ? 0.4 : 0.6) * (env.reduced ? 1 : n.take.show) : 0.45 })
+  }
 }

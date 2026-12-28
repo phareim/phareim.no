@@ -56,6 +56,7 @@ describe('The takes', () => {
     // cuts a corner by a quarter of what he walks in a key at most, and by the clock he may be out by the half of it,
     // where he turned on his heel.
     const KEY = Z.HERO_SPEED / 4
+    for (let i = 0; i < 60 && !himself(t).length; i++) Z.stepGame(W, t, 1 / 60, inp())
     let atKey = 0, offWay = 0, byClock = 0, seen = 0
     const poses = new Set()
     for (let i = 0; i < n * 15 - 16; i++) {
@@ -91,6 +92,7 @@ describe('The takes', () => {
     s.inv.sword = true
     for (const f of ['item:sword', 'item:cassette', 'fell']) Z.ctx(W, s, []).s.flags[f] = true
     const old = again(s, 'overworld', 'glade')
+    for (let i = 0; i < 60; i++) Z.stepGame(W, old, 1 / 60, inp())
     for (let i = 0; i < 200; i++) {
       Z.stepGame(W, old, 1 / 60, inp())
       const g = himself(old)
@@ -105,5 +107,34 @@ describe('The takes', () => {
     assert.deepEqual(t.inv.takes, { pencil: cases.pencil }, 'only what is a take (one whose map is gone among them)')
     for (const m of ['shrine', 'paperwood', 'overworld']) { Z.enterMap(W, t, m, Object.keys(Z.mapInfo(W, m).entries)[0], []); for (let i = 0; i < 30; i++) Z.stepGame(W, t, 1 / 60, inp()); Z.ghostsOn(W, t) }
     for (const takes of ['x', 3, [], null, {}]) assert.equal(again(s, 'overworld', 'glade', v => ({ ...v, inv: { ...v.inv, takes } })).inv.takes, undefined)
+  })
+
+  it('in the cave somebody goes three steps ahead until the chest is open, and is behind him afterwards', () => {
+    const s = Z.createGame(W, { seed: 3, at: { map: 'overworld', entry: 'glade' } })
+    s.flags['item:cassette'] = true
+    const t = again(s, 'cave', 'door')
+    const seen = []
+    const go = (x, y) => {
+      for (let i = 0; i < 200 && Math.hypot(x - t.hero.x, y - t.hero.y) > 0.1; i++) {
+        const dx = x - t.hero.x, dy = y - t.hero.y, d = Math.hypot(dx, dy)
+        t.hero.hp = t.hero.maxHp
+        Z.stepGame(W, t, 1 / 60, inp({ move: { x: dx / d, y: dy / d } }))
+        const g = himself(t)
+        assert.ok(g.length <= 1)
+        if (g[0]) seen.push({ ahead: g[0].take.ahead, far: Math.hypot(g[0].x - t.hero.x, g[0].y - t.hero.y), y: g[0].y, pose: g[0].take.pose })
+      }
+    }
+    for (const e of t.map.enemies) e.dead = true
+    for (const [x, y] of [[8.5, 5.5], [8.5, 4.5], [10.5, 4.5], [10.5, 2.45]]) go(x, y)
+    assert.ok(seen.length > 40 && seen.every(g => g.ahead && g.far > 1.2 && g.far < 3.8), 'ahead of him all the way')
+    assert.ok(seen.every((g, i) => !i || g.y <= seen[i - 1].y + 1e-6) && seen.at(-1).pose === 'use', 'to the chest, where he does what is to be done')
+    assert.equal(himself(t).length, 0, 'nobody when he is there himself')
+    t.hero.dir = 'up'
+    Z.stepGame(W, t, 1 / 60, inp({ a: true, aPress: true }))
+    for (let i = 0; i < 600 && !t.inv.takes?.ahead; i++) Z.stepGame(W, t, 1 / 60, inp({ aPress: i % 20 === 0 }))
+    const u = again(t, 'cave', 'door')
+    for (let i = 0; i < 90; i++) Z.stepGame(W, u, 1 / 60, inp())
+    const [g] = himself(u)
+    assert.ok(g && !g.take.ahead && !g.take.still, 'then the tape has him')
   })
 })

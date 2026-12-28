@@ -788,6 +788,8 @@ export interface MapDef {
   walks?: WalkReel[]
   /** A room of the map where every take he has is seen at once, on Side B (`engine/takes.ts`): the floor they keep to (tiles), and where each begins on it. */
   takes?: { floor: Rect; at: Vec[]; when?: Cond }
+  /** The way he will go here, tile centres: on Side B, while `when` holds, he is seen three steps further along it than he is. */
+  ahead?: { way: Vec[]; when: Cond }
   /** The ending that is played here. */
   finale?: FinaleDef
 }
@@ -977,8 +979,8 @@ export interface Ghost { id: string; look: NpcLook; x: number; y: number; dir: D
 
 /** What he does in a take (`engine/takes.ts`), as far as its picture needs to know: the three blows of the chain, and `use` for a throw and the hook too. */
 export type TakePose = 'idle' | 'walk' | 'swing' | 'back' | 'lunge' | 'spin' | 'charge' | 'carry' | 'push' | 'use' | 'hurt' | 'get' | 'fall' | 'dead' | 'roll' | 'air'
-/** One moment of a take: `p` how far he is through the pose (0 to 1), `t` seconds into the take, `pace` tiles/s, `show` how much of him is there (0 to 1: he comes and goes), `still` for a photograph, `holds` what he lifts in the pose `get`. */
-export interface TakeFrame { pose: TakePose; p: number; t: number; pace: number; show: number; still: boolean; holds?: string }
+/** One moment of a take: `p` how far he is through the pose (0 to 1), `t` seconds into the take, `pace` tiles/s, `show` how much of him is there (0 to 1: he comes and goes), `still` for a photograph, `holds` what he lifts in the pose `get`, `ahead` for what he has not done yet. */
+export interface TakeFrame { pose: TakePose; p: number; t: number; pace: number; show: number; still: boolean; holds?: string; ahead?: true }
 /** The tape that is running (`engine/takes.ts`): his last eleven seconds, and which of them is to be kept when. Never saved. */
 export interface Recorder {
   /** A key each quarter second: where he was, and what he did until the next (`told`: a blow, a blink, which nothing that lasts may write over). */

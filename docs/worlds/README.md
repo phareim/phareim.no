@@ -56,7 +56,8 @@ The Paperwood's own rules, for any map (`types.ts` has each field; `world/valida
 - **A deck** is a mark `{ t: 'deck', id, a, b, cast?, when?, set? }`, solid. A on Side A says `a`; on Side B `cast` stands
   round it and A plays `b`, then sets `deck.<id>`, which puts a cassette on the MAP page. **A ghost** with no deck is an npc
   mark with `ghost: true`. Ghosts are seen on Side B only, are never solid, and nothing about them is saved.
-  (`engine/ghosts.ts`)
+  (`engine/ghosts.ts`) The hero's own are another matter (`engine/takes.ts`; `docs/games/neon-shrine.md`, "The takes"):
+  `MapDef.ahead` lets him be seen going before himself along a way.
 - `Decal.when` shows floor lettering while a condition holds; an item's `lines` are said in place of its default ones;
   `MapDef.stamps` lays tiles for good once a flag is set, the moment a talk's `set` sets it.
 - **An ending** is `MapDef.finale`: pictures with lines, played over the world once `when` holds in its room

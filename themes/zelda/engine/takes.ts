@@ -12,8 +12,8 @@
  * at the hero.
  */
 import type { Dir, GameState, Ghost, GhostKey, GhostTrack, ItemId, MapDef, Recorder, TakePose, World } from '../types'
-import { roomed } from '../types'
-import { BIG, type Ctx } from './combat'
+import { HERO_SPEED, roomed } from '../types'
+import { BIG, falling, type Ctx } from './combat'
 import { reelAt, walkAt } from './ghosts'
 import { cellIndex, condMet, has, mapInfo } from './map'
 
@@ -26,6 +26,8 @@ const AFTER = 2.5
 const LIFT = 1.25
 const LEAST = 10
 const DARK = 2
+/** The tape is turned over, or he has come in at the door: so long before anybody is there, s. */
+const LEAD = 0.5
 /** He comes up out of the dark, and goes back into it, in so many seconds. */
 const FADE = 0.4
 /** Further than this in one step and it was no step, tiles: he has been put somewhere else. */
@@ -230,7 +232,8 @@ export function stepTakes(c: Ctx, dt: number) {
     if (first || LOUD.indexOf(now) >= LOUD.indexOf(k.pose)) { k.pose = now; k.dir = first?.dir ?? h.dir }
     k.told = !!first
   }
-  for (const d of [...r.due]) if ((d.t -= dt) <= 0) keep(s, d.id)
+  // (What he does when a boss has fallen begins when it is down: until then he stands and looks.)
+  if (!falling(s)) for (const d of [...r.due]) if ((d.t -= dt) <= 0) keep(s, d.id)
   stepShown(c, dt)
 }
 
@@ -257,7 +260,8 @@ function inReach(world: World, s: GameState): TakeDef | null {
   if (s.view !== 'iso' || s.map.side || s.map.reel) return null
   const h = s.hero
   const info = mapInfo(world, s.map.id)
-  if (walkAt(info.def, h.x, h.y) || roomOf(world, s)) return null
+  const wound = walkAt(info.def, h.x, h.y)
+  if ((wound && condMet(s, world, wound.when, -1)) || roomOf(world, s)) return null
   const rooms = roomed(info.def.kind)
   const wide = (s.sight?.x ?? 28) / 2 + EDGE
   const high = (s.sight?.y ?? 18) / 2 + EDGE
@@ -275,15 +279,15 @@ function stepShown(c: Ctx, dt: number) {
   const r = s.rec!
   const id = roomOf(c.w, s) ? '*' : inReach(c.w, s)?.id
   if (r.wait && r.wait !== id) r.wait = null
-  r.shown = !id || id === r.wait ? null : r.shown?.id === id ? { id, t: r.shown.t + dt } : { id, t: 0 }
+  r.shown = !id || id === r.wait ? null : r.shown?.id === id ? { id, t: r.shown.t + dt } : { id, t: -LEAD }
 }
 
-/** `take` as it is `t` seconds after it began; null in the dark between two rounds. */
+/** `take` as it is `t` seconds after it began; null in the dark before it and between two rounds. */
 function frameOf(take: Take, t: number): Ghost | null {
   const { keys } = take.track
   const photo = take.len === 0
   const at = photo ? 0 : t % (take.len + DARK)
-  if (!photo && at >= take.len) return null
+  if (t < 0 || (!photo && at >= take.len)) return null
   const g = reelAt(take.track, at, take.len + DARK)
   const pose = g.pose as TakePose
   // How far he is through what he is doing: a blow is over in one key, a roll or a fall lasts for as many as say so.
@@ -299,7 +303,7 @@ function frameOf(take: Take, t: number): Ghost | null {
     ...g,
     take: {
       pose, pace, t: at, p: Math.min(0.999, (at - a * EVERY) / ((b - a + 1) * EVERY)), still: photo,
-      show: photo ? 1 : Math.max(0, Math.min(1, at / FADE, (take.len - at) / FADE)),
+      show: photo ? Math.min(1, t / FADE) : Math.max(0, Math.min(1, at / FADE, (take.len - at) / FADE)),
       ...(take.item ? { holds: take.item } : {}),
     },
   }
@@ -323,8 +327,59 @@ const BACK: Readonly<Record<Dir, Dir>> = { up: 'down', down: 'up', left: 'right'
 /** So long after one another they come up, s. */
 const NEXT = 0.3
 
+/** So far in front of him the one ahead goes, tiles; and when he is this near the end himself there is nobody there. */
+const STEPS = 3
+const NEAR = 1.6
+
+/**
+ * Him who goes ahead (`MapDef.ahead`): what lies on a tape a turn further in is heard through it, faintly, before it
+ * comes. He is wound by the hero's own steps: he goes when the hero goes, stands when he stands, and goes backwards, his
+ * face still to the way, when the hero turns round. At the end he does what is to be done there.
+ */
+function aheadOn(world: World, s: GameState): Ghost | null {
+  const a = mapInfo(world, s.map.id).def.ahead
+  if (!a || !condMet(s, world, a.when, -1)) return null
+  const h = s.hero
+  const { way } = a
+  // How far along it he is, by the nearest place on it; and how long it is.
+  let gone = 0
+  let all = 0
+  let off = Infinity
+  way.slice(1).forEach((b, i) => {
+    const p = way[i]!
+    const len = Math.hypot(b.x - p.x, b.y - p.y)
+    const k = Math.max(0, Math.min(1, ((h.x - p.x) * (b.x - p.x) + (h.y - p.y) * (b.y - p.y)) / (len * len)))
+    const d = Math.hypot(p.x + (b.x - p.x) * k - h.x, p.y + (b.y - p.y) * k - h.y)
+    if (d < off) { off = d; gone = all + k * len }
+    all += len
+  })
+  const left = all - gone
+  if (left < NEAR) return null
+  let to = Math.min(all, gone + STEPS)
+  const there = to >= all
+  let i = 1
+  for (; i < way.length - 1; i++) {
+    const len = Math.hypot(way[i]!.x - way[i - 1]!.x, way[i]!.y - way[i - 1]!.y)
+    if (to <= len) break
+    to -= len
+  }
+  const [p, b] = [way[i - 1]!, way[i]!]
+  const len = Math.hypot(b.x - p.x, b.y - p.y)
+  const k = Math.min(1, to / len)
+  const [dx, dy] = [b.x - p.x, b.y - p.y]
+  const pace = Math.hypot(h.vx, h.vy)
+  return {
+    id: 'take.next', look: 'hero', x: p.x + dx * k, y: p.y + dy * k,
+    dir: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up',
+    // (His legs go by the ground he covers, as far as the hero's own would take him in a second.)
+    take: { pose: there ? 'use' : pace > 0.5 ? 'walk' : 'idle', p: 0, t: gone / HERO_SPEED, pace, show: Math.min(1, (left - NEAR) / 0.4), still: true, ahead: true },
+  }
+}
+
 /** Every one he sees of himself now. */
 export function takesOn(world: World, s: GameState): Ghost[] {
+  const next = aheadOn(world, s)
+  if (next) return [next]
   const shown = s.rec?.shown
   if (!shown || s.view !== 'iso') return []
   if (shown.id !== '*') {
@@ -341,7 +396,7 @@ export function takesOn(world: World, s: GameState): Ghost[] {
     const take = kept(s, d)
     const mark = room.at[i % room.at.length]!
     const t = shown.t - i * NEXT
-    const g = take && t >= 0 ? frameOf(take, t) : null
+    const g = take && frameOf(take, t)
     if (!g) return
     // From his own mark in this room, the way he went there; at a wall he turns.
     const from = take!.track.keys[0]!
