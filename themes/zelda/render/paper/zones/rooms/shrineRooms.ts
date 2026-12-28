@@ -4,9 +4,10 @@
  * and what the rooms are lit and laid with.)
  */
 import type { ZoneBuildContext } from '../types'
+import { SHRINE_ROOMS } from '../../../looks/shrine'
 import { Art, type Cards, tone } from '../pw/cards'
 import { I } from '../pw/inks'
-import { rimmed, shadeUnder } from './put'
+import { hang, rimmed, shadeUnder } from './put'
 
 // ---- His book ------------------------------------------------------------------------------------------------------
 
@@ -39,7 +40,97 @@ export function lectern(cards: Cards, x: number, y: number, chunk: string) {
   cards.quad(board, at(1.2, back - 0.03, -w - 0.08), at(0.84, front + 0.03, -w - 0.08), at(0.84, front + 0.03, w + 0.08), at(1.2, back - 0.03, w + 0.08), { bare: 0, chunk })
 }
 
-export function furnishShrine(_ctx: ZoneBuildContext, cards: Cards): void {
-  lectern(cards, 26, 44, '1,3')
+// ---- What else he left ---------------------------------------------------------------------------------------------
+
+/** A hook by the door, and on the stones under it, where no soot came for forty-one years, what used to hang there. */
+function hatHook(): Art {
+  const a = new Art(15, 16)
+  a.rows(0, 4, HAT.map(r => r.replace(/[^.]/g, 'x')), { x: I.vi3 }).over((_, y) => (y | 0) % 4 === 3, I.vi2).over((x, y) => y > 4 && (x | 0) % 8 === ((y | 0) % 8 < 4 ? 2 : 6), I.vi2)
+  return a.rect(4, 0, 6, 4, I.dark).rect(5, 1, 4, 2, I.st3).rect(5, 1, 4, 1, I.st4).rect(5, 3, 5, 5, I.dark).rect(6, 3, 1, 4, I.st4).rect(6, 6, 3, 1, I.st4).set(8, 5, I.st4)
+}
+/** (And there it hangs, then.) */
+const HAT = [
+  '......kkk......', '.....kpmpk.....', '....kvvmvvk....', '...kvvvvvVk....', '...kvwvvvVk....', '..kvvwvvvVVk...',
+  '..kvvvvvvVVk...', '..kbbbbbbBBk...', '.kvvvvvvvVVVk..', 'kvvvvvvvvVVVVk.', 'kVVVVVVVVVVVVk.', '.kkkkkkkkkkkk..',
+]
+function hat(): Art {
+  return new Art(15, 12).rows(0, 0, HAT, { k: I.dark, p: I.magL, m: I.whtL, v: I.vi2, V: I.vi1, w: I.vi3, b: I.ambD, B: I.kr1 })
 }
 
+/** A kitchen chair with its back to the wall. The seat of it is worn as pale as the floor before it. */
+function kitchenChair(): Art {
+  const a = new Art(14, 17)
+  a.rect(1, 0, 12, 9, I.dark).rect(2, 1, 10, 7, I.kr1).rect(2, 1, 10, 1, I.kr3).rect(2, 1, 1, 7, I.kr3).rect(11, 2, 1, 6, I.kr0)
+  a.rect(4, 3, 6, 3, I.dark).rect(5, 3, 4, 2, I.vi0)
+  a.rect(0, 8, 14, 5, I.dark).rect(1, 9, 12, 3, I.kr2).rect(1, 9, 12, 1, I.kr3).rect(4, 9, 6, 2, I.cr2)
+  for (const x of [0, 10]) a.rect(x, 12, 4, 5, I.dark).rect(x + 1, 12, 2, 4, I.kr2).rect(x + 1, 12, 1, 4, I.kr3)
+  return a.rect(4, 13, 6, 3, I.vi0).rect(4, 14, 6, 1, I.kr0)
+}
+/** Leant in the corner by it. Its handle is worn pale at one height. */
+function broom(): Art {
+  const a = new Art(11, 27)
+  a.line(9, 0, 6, 17, I.dark, 4).line(9, 1, 6, 17, I.kr2, 2).line(8, 5, 7, 10, I.cr2, 2)
+  a.poly([[2, 17], [9, 17], [11, 27], [0, 27]], I.dark).rect(3, 18, 5, 2, I.rd2)
+  for (let y = 20; y < 26; y++) for (let x = 2 - ((y - 18) >> 2); x < 9 + ((y - 19) >> 2); x++) a.set(x, y, (x + (y >> 2)) % 3 ? I.kr3 : I.kr1)
+  return a
+}
+/** Where his back was against the wall: rubbed pale. */
+function leant(): Art {
+  return new Art(18, 12).fill((x, y) => ((x - 9) / 9) ** 2 + ((y - 6) / 6) ** 2 < 1 && (x | 0) % 2 === (y | 0) % 2, (x, y) => (Math.hypot(x - 9, (y - 6) * 1.5) < 5 ? I.st4 : I.st3))
+}
+
+/** A suit of the guard's: helmet, plates, two arms. Nobody in it. */
+const SUIT = ['.....rr.....', '....kkkk....', '...kSSsdk...', '...kSSsdk...', '...kkkkkk...', '...kssddk...', '.kkkkkkkkkk.', 'kSkSSSsddkSk', 'ksksSSsddksk', 'ksksSSsddkdk', 'kkkkrrrrkkkk', '..ksSkksdk..', '..ksSkksdk..', '..kkkkkkkk..']
+/** A rail with `n` of them on it, all alike. */
+function suits(n: number): Art {
+  const a = new Art(n * 15 + 3, 18)
+  a.rect(0, 0, a.w, 3, I.dark).rect(0, 1, a.w, 1, I.st4)
+  for (let i = 0; i < n; i++) a.rows(i * 15 + 3, 3, SUIT, { k: I.dark, S: I.pl4, s: I.st4, d: I.st3, r: I.rd2 })
+  return rimmed(a)
+}
+/** His own, between the two pillars, under a lamp: broader than theirs, of wood, with a name plate nobody has cleaned lately. There is nothing on it. */
+function hisHanger(): Art {
+  const a = new Art(30, 21)
+  a.rect(8, 16, 14, 5, I.dark).rect(9, 17, 12, 3, I.ambD).rect(9, 17, 12, 1, I.ambL)
+  for (const x of [11, 13, 14, 16, 18]) a.set(x, 18, I.kr0)
+  a.rect(12, 0, 6, 3, I.dark).rect(13, 1, 4, 1, I.st4).line(15, 2, 15, 5, I.st4)
+  a.poly([[15, 4], [29, 10], [29, 14], [26, 14], [15, 9.5], [4, 14], [1, 14], [1, 10]], I.dark)
+  a.line(3, 11, 14, 6, I.kr3, 2).line(16, 6, 26, 11, I.kr2, 2)
+  return a
+}
+
+/** His pencils: a stub a year, the first and longest to the left, on a cloth. The last ones he could hardly hold. */
+function stubs(): Art {
+  const a = new Art(92, 20)
+  a.rect(0, 0, 92, 20, I.cut).rect(1, 1, 90, 18, I.rd1).rect(2, 2, 88, 16, I.rd0)
+  for (let x = 3; x < 89; x += 3) a.set(x, 2, I.rd1).set(x, 17, I.rd1)
+  const paint = [I.or2, I.rd2, I.gn2, I.or3, I.cyaD, I.vi3, I.or2, I.gn3]
+  for (let i = 0; i < 41; i++) {
+    const n = Math.max(2, Math.round(13 - i * 0.28 + ((i * 7) % 3) * 0.3))
+    const x = 5 + i * 2
+    a.rect(x, 16 - n, 1, n, paint[(i * 5) % 8]!).set(x, 16 - n, I.ink)
+    if (n > 3) a.set(x, 17 - n, I.cr2).set(x, 15, I.rd3)
+  }
+  return a
+}
+
+export function furnishShrine(ctx: ZoneBuildContext, cards: Cards): void {
+  for (const { lamp, light } of Object.values(SHRINE_ROOMS)) if (light) ctx.addLight({ x: light[0], y: light[1], z: light[2], r: light[3], color: lamp, a: light[4], pulseAmp: 0.04, pulseHz: 0.3, phase: light[0], sideBBoost: 1.1 })
+  // The spikes light themselves, a little, and nothing else does that room.
+  for (const [x, y] of [[34, 39], [46, 39], [34, 45], [46, 45]] as const) ctx.addLight({ x, y, z: 0.1, r: 4, color: SHRINE_ROOMS['2,3']!.lamp, a: 1.4, pulseAmp: 0.1, pulseHz: 0.9, phase: x + y, sideBBoost: 1.1 })
+
+  lectern(cards, 26, 44, '1,3')
+  hang(cards, hatHook(), 21.95, 37, 0.3, { chunk: '1,3', side: 'A' })
+  hang(cards, rimmed(hat()), 21.9, 37, 0.24, { chunk: '1,3', side: 'B', off: 0.06 })
+
+  hang(cards, leant(), 18.2, 25, 0.62, { chunk: '1,2' })
+  shadeUnder(cards, 18.3, 25.06, 25.5, 0.86, { chunk: '1,2' })
+  cards.stand(rimmed(kitchenChair()), { x: 18.72, z: 25.42, y: 0, thick: 1, bare: 0, chunk: '1,2' })
+  cards.stand(rimmed(broom()), { x: 19.55, z: 25.26, y: 0, thick: 1, bare: 0, chunk: '1,2' })
+
+  hang(cards, suits(3), 2.6, 13, 0.1, { chunk: '0,1' })
+  hang(cards, suits(3), 10.4, 13, 0.1, { chunk: '0,1' })
+  hang(cards, rimmed(hisHanger()), 7, 13, 0.04, { chunk: '0,1', off: 0.05 })
+
+  cards.lay(stubs(), { x: 8, z: 37.95, y: 0.02, thick: 0, bare: 0, chunk: '0,3' })
+}

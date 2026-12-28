@@ -169,9 +169,9 @@ const MOTIFS: Record<string, readonly string[]> = {
 export type Motif = keyof typeof MOTIFS
 
 /** Leaded glass in a stone arch, 34 by 17, lit from behind: rays from a sign in the middle. */
-export function glass(motif: Motif, tint: 'cyan' | 'rose' | 'amber'): Art {
+export function glass(motif: Motif, tint: 'cyan' | 'rose' | 'amber' | 'green'): Art {
   const a = new Art(34, 17)
-  const [hot, low] = { cyan: [I.cyaL, I.cyaD], rose: [I.magL, I.redD], amber: [I.ambL, I.ambD] }[tint] as [number, number]
+  const [hot, low] = { cyan: [I.cyaL, I.cyaD], rose: [I.magL, I.redD], amber: [I.ambL, I.ambD], green: [I.grnL, I.grnD] }[tint] as [number, number]
   const arch = (e: number) => (x: number, y: number) => x > e && x < 34 - e && y > e + Math.max(0, Math.abs(x - 17) - 9) * 0.7 && y < 17 - e
   a.fill(arch(0), I.dark).fill(arch(1), (x, y) => tone([I.vi1, I.vi2, I.vi3], 0.75 - y / 24, x | 0, y | 0)).fill(arch(3), I.dark)
   a.fill(arch(4), (x, y) => {

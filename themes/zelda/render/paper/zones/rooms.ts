@@ -215,25 +215,22 @@ const HOUSES: Record<string, (ctx: ZoneBuildContext, cards: Cards) => void> = {
   },
 }
 
-/** The Shrine's back walls: what glass is in which room (its cell), and at which tiles of it. */
-const GLASS: ReadonlyArray<readonly [cell: string, x: number, motif: Motif, tint: 'cyan' | 'rose' | 'amber']> = [
-  ['1,3', 2.9, 'note', 'cyan'], ['1,3', 10.9, 'note', 'rose'],
-  ['1,2', 2.9, 'reel', 'cyan'], ['1,2', 10.9, 'reel', 'rose'],
+/** The Shrine's back walls: what glass is in which room (its cell), and at which tiles of it. (None where the armour hangs, and none among the spikes.) */
+const GLASS: ReadonlyArray<readonly [cell: string, x: number, motif: Motif, tint: 'cyan' | 'rose' | 'amber' | 'green']> = [
+  ['1,3', 2.9, 'note', 'rose'], ['1,3', 10.9, 'note', 'rose'],
+  ['1,2', 3.9, 'reel', 'cyan'], ['1,2', 10.9, 'reel', 'cyan'],
   ['1,1', 2.9, 'crown', 'amber'], ['1,1', 10.9, 'crown', 'amber'],
-  ['0,1', 2.4, 'sword', 'rose'], ['0,1', 11.4, 'sword', 'rose'],
-  ['0,2', 3, 'prism', 'cyan'], ['0,2', 11, 'prism', 'cyan'],
+  ['0,2', 3, 'prism', 'green'], ['0,2', 11, 'prism', 'green'],
   ['0,3', 6.9, 'note', 'amber'],
   ['2,2', 3, 'reel', 'cyan'], ['2,2', 11, 'reel', 'cyan'],
-  ['2,3', 3, 'sword', 'amber'], ['2,3', 11, 'sword', 'amber'],
 ]
-const TINT = { cyan: '#5cf4ff', rose: '#ff70c0', amber: '#ffc45c' } as const
 
 function shrine(ctx: ZoneBuildContext, cards: Cards) {
   const { w, h } = ctx.def.cell!
   for (const [cell, x, motif, tint] of GLASS) {
     const [cx, cy] = cell.split(',').map(Number) as [number, number]
+    // (It burns, and lights nothing: a room has one light, `rooms/shrineRooms.ts`.)
     hang(cards, glass(motif, tint), cx * w + x, cy * h + 1, FOOT, { chunk: cell })
-    ctx.addLight({ x: cx * w + x + 1.06, y: cy * h + 1.7, z: 0.7, r: 3, color: TINT[tint], a: 0.42, pulseAmp: 0.05, pulseHz: 0.4, phase: x })
   }
   furnishShrine(ctx, cards)
   // The king's own room: three windows, and what he is made of in all of them.
