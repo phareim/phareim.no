@@ -306,6 +306,8 @@ function milk(w: number, h: number, sx: number, sy: number) {
 }
 /** When she stopped counting: at her second line, or when the panel is up. By the painter's clock, since the ending's own has stopped by then. */
 let gave: { of: unknown; at: number } | null = null
+/** And when the last box went. */
+let hush: { of: unknown; at: number } | null = null
 
 function luna(g: G, f: FinaleFrame) {
   const { w, h } = f
@@ -313,44 +315,54 @@ function luna(g: G, f: FinaleFrame) {
   const k = size(f)
   const base = h - (tall ? 84 : 47)
   const H = base - (tall ? 22 : 13)
-  const lx = round(tall ? w * 0.46 : w * 0.14)
+  const lx = round(tall ? w * 0.46 : max(57, w * 0.14))
   const [sx, sy] = [lx + round(9 * k), round(h * (tall ? 0.2 : 0.26))]
-  g.drawImage(layer(f, 'luna.sky', w, h, (c, W) => {
-    wash(c, W, 0, H, ['#05051a', '#080824', '#0d0c34', '#151246', '#231a58', '#3c246a'])
-    wash(c, W, H - 9, H, ['#3c246a', '#7a3a78'])
-    wash(c, W, H, h, ['#1c1650', '#0f0c30', '#0a0820'])
-    box(c, '#c8587c', 0, H, W)
-  }), 0, 0)
-  const line = f.s.mode === 'won' || f.s.finale?.said !== undefined ? 9 : f.s.dialog?.line ?? 0
+  // When she has said it we look up as well: the box is gone, and the ground goes down to where it stood.
+  const OVER = tall ? 48 : 22
+  const over = f.s.mode === 'won' || f.s.finale?.said !== undefined
+  if (!over) hush = null
+  else if (hush?.of !== f.s.finale) hush = { of: f.s.finale, at: f.time }
+  const up = hush ? round(ease(f.reduced ? 1 : (f.time - hush.at - 0.5) / 2.8) * OVER) : 0
+  g.save()
+  g.translate(0, up)
+  g.drawImage(layer(f, 'luna.sky', w, h + OVER, (c, W) => {
+    const L = H + OVER
+    wash(c, W, 0, L, ['#05051a', '#05051a', '#080824', '#0d0c34', '#151246', '#231a58', '#3c246a'])
+    wash(c, W, L - 9, L, ['#3c246a', '#7a3a78'])
+    wash(c, W, L, h + OVER, ['#1c1650', '#0f0c30', '#0a0820'])
+    box(c, '#c8587c', 0, L, W)
+  }), 0, -OVER)
+  const line = over ? 9 : f.s.dialog?.line ?? 0
   if (!line) gave = null
   else if (gave?.of !== f.s.finale) gave = { of: f.s.finale, at: f.time }
   const more = gave ? max(0, f.time - gave.at) : 0
   // One; she has to be sure of it; then the ones next to it, and there is no end to them.
-  const all = stars(w, H, sx, sy)
+  const all = stars(w, H + OVER, sx, sy + OVER)
   const t = f.reduced ? 99 : f.t
   const count = f.reduced ? 1e4 : t < 1.2 ? 0 : 1 + max(0, t - 2.4) * 5 + max(0, t - 2.4) ** 2 * 3.4 + more * 25 + more ** 2 * 30
   const many = min(all.length, floor(count))
   // (The band comes after the near ones, and out from her star as they do.)
   const reach = (all[min(all.length - 1, many)]?.d ?? 0) - 40 + max(0, count - all.length) * 1.4
-  if (f.t > 0.3 || f.reduced) g.drawImage(band(w, H, sx, sy, reach), 0, 0)
+  if (f.t > 0.3 || f.reduced) g.drawImage(band(w, H + OVER, sx, sy + OVER, reach), 0, -OVER)
   const beat = floor(f.time * 4)
   for (let i = 0; i < many; i++) {
     const s = all[i]!
+    const at = s.y - OVER
     const fresh = !f.reduced && many < all.length && i > 0 && i > many - 5
     // (Some of them are not quite steady.)
     const dim = !f.reduced && i % 11 === 3 && speck(i, beat) < 0.3
     const big = fresh ? 1 : dim ? 0 : s.big
-    if (big > 1) shine(g, s.x, s.y, big > 2 ? 9 : 5, '#8a80d0', 0.6)
-    if (big) { const l = big > 1 ? big : 1; const c = big > 1 ? '#8a86d8' : s.c; box(g, c, s.x - l, s.y, l * 2 + 1); box(g, c, s.x, s.y - l, 1, l * 2 + 1) }
-    if (big > 1) { box(g, '#ffffff', s.x - 1, s.y, 3); box(g, '#ffffff', s.x, s.y - 1, 1, 3) }
-    box(g, big ? '#ffffff' : dim ? '#54489c' : s.c, s.x, s.y)
+    if (big > 1) shine(g, s.x, at, big > 2 ? 9 : 5, '#8a80d0', 0.6)
+    if (big) { const l = big > 1 ? big : 1; const c = big > 1 ? '#8a86d8' : s.c; box(g, c, s.x - l, at, l * 2 + 1); box(g, c, s.x, at - l, 1, l * 2 + 1) }
+    if (big > 1) { box(g, '#ffffff', s.x - 1, at, 3); box(g, '#ffffff', s.x, at - 1, 1, 3) }
+    box(g, big ? '#ffffff' : dim ? '#54489c' : s.c, s.x, at)
     // The sea has them too, those that hang low.
-    if (s.y > H * 0.66 && i % 3 === 0) { const y = H + 2 + floor((H - s.y) * 0.16); if (y < base - 7) box(g, '#5a50a0', s.x + (beat + i) % 2, y, 2) }
+    if (at > H * 0.66 && i % 3 === 0) { const y = H + 2 + floor((H - at) * 0.16); if (y < base - 7) box(g, '#5a50a0', s.x + (beat + i) % 2, y, 2) }
   }
   // Now and then one of them has had enough.
   const [n, go] = [floor((more - 2.6) / 9.5), (((more - 2.6) % 9.5) + 9.5) % 9.5 / 0.7]
   if (!f.reduced && more > 2.6 && go < 1) {
-    const [x, y] = [w * (0.25 + speck(n, 41) * 0.6), H * (0.06 + speck(n, 42) * 0.3)]
+    const [x, y] = [w * (0.25 + speck(n, 41) * 0.6), H * (0.06 + speck(n, 42) * 0.3) - up]
     for (let q = 0; q < 16; q++) { const at = go * 40 - q; if (at > 0) box(g, q < 3 ? '#ffffff' : q < 9 ? '#b8b0f0' : '#54489c', x - at * 1.6, y + at * 0.7, 2) }
   }
   g.drawImage(strand(f, base, 3), 0, base - 6)
@@ -362,6 +374,7 @@ function luna(g: G, f: FinaleFrame) {
   }
   const says = f.s.dialog && f.s.dialog.chars < (f.s.dialog.lines[f.s.dialog.line] ?? '').length
   lay(g, lunaSits('stars', line === 1 && (says || more < 1.6) ? 'him' : 'up', many > 0 && many < 24 && !f.reduced, k), lx, seat)
+  g.restore()
 }
 
 /** From one to the next: what was there goes a grain at a time, as a wipe of its checker. */
