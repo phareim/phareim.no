@@ -90,6 +90,8 @@ export interface LogLayout {
   count: Label | null
   /** The DEV MODE row: its words, the switch's two sides, the gold or dim frame round the side that is on. */
   dev: { label: Label; off: Label; on: Label; frame: Box; hit: Box }
+  /** P5 DEV MODE TEST CARD button beside the DEV MODE switch (null when DEV MODE is off). */
+  card: (LogWord & { frame: Box }) | null
   /** The keys' line. */
   last: Label[]
 }
@@ -207,6 +209,13 @@ export function logPageLayout(vw: number, vh: number, o: LogLayoutOpts): LogLayo
   const devWords = { label: textW(F, 'DEV MODE'), off: textW(F, 'OFF'), on: textW(F, 'ON') }
   const devW = devWords.label + 8 + devWords.off + 10 + devWords.on + 3
   const devHitW = Math.max(side, devW + 8)
+  // P5 TEST CARD button beside DEV MODE when DEV MODE is on.
+  const cardText = 'TEST CARD'
+  const cardLabelW = textW(F, cardText)
+  const cardFrameW = cardLabelW + 8
+  const cardHitW = Math.max(side, cardFrameW + 4)
+  const showCard = o.dev && devHitW + 6 + cardHitW <= across
+  const controlsW = showCard ? devHitW + 6 + cardHitW : devHitW
   // The pages' row: NEWER, the number, OLDER, each word in a room of its own.
   const wordW = (t: string) => Math.max(side, textW(F, t) + 10)
 
@@ -222,17 +231,17 @@ export function logPageLayout(vw: number, vh: number, o: LogLayoutOpts): LogLayo
   if (pages.length > 1) {
     const countW = textW(F, '88/88')
     const pagerW = wordW('NEWER') + countW + wordW('OLDER') + 4
-    shared = vw > vh && pagerW + 8 + devHitW <= across
+    shared = vw > vh && pagerW + 8 + controlsW <= across
     pagerTop = shared ? devTop : devTop - 1 - rowH
     listBottom = pagerTop - sp.gap
     pages = logPages(days, capOf(listBottom))
   }
   const page = Math.max(0, Math.min(pages.length - 1, Math.floor(o.page) || 0))
 
-  // Beside each other: the pages' row at the left of the pair, the switch at the right.
+  // Beside each other: the pages' row at the left of the pair, the switch (and TEST CARD) at the right.
   const countW = textW(F, '88/88')
   const pagerW = wordW('NEWER') + countW + wordW('OLDER') + 4
-  const pairX = shared ? mid(pagerW + 8 + devHitW) : 0
+  const pairX = shared ? mid(pagerW + 8 + controlsW) : 0
   let newer: LogWord | null = null
   let older: LogWord | null = null
   let count: Label | null = null
@@ -249,7 +258,7 @@ export function logPageLayout(vw: number, vh: number, o: LogLayoutOpts): LogLayo
     count = label(F, n, countX + Math.floor((countW - textW(F, n)) / 2), textY(top))
     if (page < pages.length - 1) older = word('OLDER', countX + countW + 2)
   }
-  const devHitX = shared ? pairX + pagerW + 8 : mid(devHitW)
+  const devHitX = shared ? pairX + pagerW + 8 : mid(controlsW)
   const dx = devHitX + Math.floor((devHitW - devW) / 2)
   const dy = textY(devTop)
   const devLabel = label(F, 'DEV MODE', dx, dy)
@@ -257,6 +266,18 @@ export function logPageLayout(vw: number, vh: number, o: LogLayoutOpts): LogLayo
   const on = label(F, 'ON', off.x + off.w + 10, dy)
   const lit = o.dev ? on : off
   const dev = { label: devLabel, off, on, frame: { x: lit.x - 3, y: dy - 2, w: lit.w + 6, h: LINE + 4 }, hit: { x: devHitX, y: devTop, w: devHitW, h: rowH } }
+
+  let card: LogLayout['card'] = null
+  if (showCard) {
+    const cardHitX = devHitX + devHitW + 6
+    const cardFrameX = cardHitX + Math.floor((cardHitW - cardFrameW) / 2)
+    const cardLabelX = cardFrameX + Math.floor((cardFrameW - cardLabelW) / 2)
+    card = {
+      ...label(F, cardText, cardLabelX, dy),
+      frame: { x: cardFrameX, y: dy - 2, w: cardFrameW, h: LINE + 4 },
+      hit: { x: cardHitX, y: devTop, w: cardHitW, h: rowH },
+    }
+  }
 
   const list: Box = { x: x0, y: listTop, w: colW, h: Math.max(0, listBottom - listTop) }
   const rows: LogRow[] = []
@@ -272,7 +293,13 @@ export function logPageLayout(vw: number, vh: number, o: LogLayoutOpts): LogLayo
       else rows.push({ ...label(F, slot.text, x0 + INDENT, ry), kind: 'line', change: slot.change, first: slot.first, mark: { x: x0 + 1, y: ry + 3, w: 2, h: 2 } })
     })
   }
-  return { tabs, title, stamp, list, rows, page, pages: pages.length, older, newer, count, dev, last }
+  return { tabs, title, stamp, list, rows, page, pages: pages.length, older, newer, count, dev, card, last }
+}
+
+/** Last painted LOG layout's logical DEV + TEST CARD boxes, so `LogPageButtons.vue` can place the TEST CARD button without touching `renderer.ts`. */
+let lastCardLayout: { devHit: Box; cardHit: Box | null } | null = null
+export function lastLogCardLayout(): { devHit: Box; cardHit: Box | null } | null {
+  return lastCardLayout
 }
 
 export interface LogPageOpts {
@@ -303,6 +330,7 @@ export function drawLogPage(g: G, vw: number, vh: number, o: LogPageOpts, skin: 
   g.fillRect(0, 0, vw, vh)
   const F = hudFont(skin)
   const p = logPageFor(vw, vh, o, skin)
+  lastCardLayout = { devHit: p.dev.hit, cardHit: p.card?.hit ?? null }
   o.placed?.(p)
   const say = (l: Label, color: string) => F.draw(g, l.text, l.x, l.y, color, SKIN.outline)
   drawMenuTabs(g, 'log', vw, p.tabs.y, o.keys, skin)
@@ -325,5 +353,16 @@ export function drawLogPage(g: G, vw: number, vh: number, o: LogPageOpts, skin: 
   g.fillRect(f.x + 1, f.y + f.h - 1, f.w - 2, 1)
   g.fillRect(f.x, f.y + 1, 1, f.h - 2)
   g.fillRect(f.x + f.w - 1, f.y + 1, 1, f.h - 2)
+  if (p.card) {
+    const cf = p.card.frame
+    g.fillStyle = '#0d1b38'
+    g.fillRect(cf.x + 1, cf.y + 1, cf.w - 2, cf.h - 2)
+    g.fillStyle = SKIN.cool
+    g.fillRect(cf.x + 1, cf.y, cf.w - 2, 1)
+    g.fillRect(cf.x + 1, cf.y + cf.h - 1, cf.w - 2, 1)
+    g.fillRect(cf.x, cf.y + 1, 1, cf.h - 2)
+    g.fillRect(cf.x + cf.w - 1, cf.y + 1, 1, cf.h - 2)
+    say(p.card, SKIN.cool)
+  }
   for (const l of p.last) say(l, SKIN.dim)
 }

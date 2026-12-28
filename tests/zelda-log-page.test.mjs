@@ -134,6 +134,12 @@ test('lays out on every screen: inside it, above the deck, nothing over anything
         const screen = { x: 0, y: g.safe.top, w: g.vw, h: bottom - g.safe.top }
         // What is pressed: 44 CSS px or more, the word it is for inside it.
         const hits = [['switch', p.dev.hit, [p.dev.label, p.dev.off, p.dev.on, p.dev.frame]]]
+        if (page % 2 === 1) {
+          assert.ok(p.card, `${where}: TEST CARD button must appear when DEV MODE is on`)
+          hits.push(['card', p.card.hit, [p.card, p.card.frame]])
+        } else {
+          assert.equal(p.card, null, `${where}: TEST CARD button must stay hidden when DEV MODE is off`)
+        }
         for (const [name, w] of [['newer', p.newer], ['older', p.older]]) if (w) hits.push([name, w.hit, [w]])
         for (const [name, hit, words] of hits) {
           assert.ok(hit.w * g.css >= 44 && hit.h * g.css >= 44, `${where}: ${name} ${hit.w * g.css} × ${hit.h * g.css} CSS px`)

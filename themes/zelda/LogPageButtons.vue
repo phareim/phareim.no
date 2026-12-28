@@ -1,7 +1,6 @@
-<!-- The three places to press on the menu's LOG page, which is painted on the canvas (`render/logPage.ts`): a bare
-  button over OLDER, NEWER (each only where there is such a page) and the DEV MODE row, placed where the page laid
-  them. As the other pages' buttons, they take a pointer's press at once and keep no focus from it; reached by Tab
-  they own Enter, Space and Tab only (`data-game-keys`, input.ts). -->
+<!-- The interactive buttons on the menu's LOG page, painted on the canvas (`render/logPage.ts`): OLDER, NEWER (when
+  another page exists), the DEV MODE switch, and — only while DEV MODE is on — TEST CARD. Placed cleanly over the
+  canvas boxes so pointer taps act immediately without keeping focus; Tab owns Enter, Space, and Tab (`data-game-keys`). -->
 <template>
   <button
     v-for="b in buttons"
@@ -24,24 +23,49 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { LogTargets } from './render/renderer'
+import { lastLogCardLayout } from './render/logPage'
 
 const props = defineProps<{ at: LogTargets; dev: boolean }>()
-const emit = defineEmits<{ older: []; newer: []; dev: [] }>()
+const emit = defineEmits<{ older: []; newer: []; dev: []; 'run-card': [] }>()
 
-type Id = 'newer' | 'older' | 'dev'
-const NAMES: Record<Id, { label: string; keys: string }> = {
+type Id = 'newer' | 'older' | 'dev' | 'card'
+const NAMES: Record<Id, { label: string; keys?: string }> = {
   newer: { label: 'Newer changes', keys: 'ArrowUp' },
   older: { label: 'Older changes', keys: 'ArrowDown' },
   dev: { label: 'Dev mode', keys: 'D' },
+  card: { label: 'Test card' },
 }
-const buttons = computed(() => (['newer', 'older', 'dev'] as const).flatMap((id) => {
-  const b = props.at[id]
-  return b ? [{ id, ...NAMES[id], style: { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` } }] : []
-}))
+
+function cardCssBox() {
+  if (!props.dev) return null
+  const lay = lastLogCardLayout()
+  if (!lay?.cardHit || !lay.devHit.w || !lay.devHit.h) return null
+  const devCss = props.at.dev
+  const sx = devCss.w / lay.devHit.w
+  const sy = devCss.h / lay.devHit.h
+  return {
+    x: Math.round(devCss.x + (lay.cardHit.x - lay.devHit.x) * sx),
+    y: Math.round(devCss.y + (lay.cardHit.y - lay.devHit.y) * sy),
+    w: Math.round(lay.cardHit.w * sx),
+    h: Math.round(lay.cardHit.h * sy),
+  }
+}
+
+const buttons = computed(() => {
+  const out: Array<{ id: Id; label: string; keys?: string; style: Record<string, string> }> = []
+  for (const id of ['newer', 'older', 'dev'] as const) {
+    const b = props.at[id]
+    if (b) out.push({ id, ...NAMES[id], style: { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` } })
+  }
+  const c = cardCssBox()
+  if (c) out.push({ id: 'card', ...NAMES.card, style: { left: `${c.x}px`, top: `${c.y}px`, width: `${c.w}px`, height: `${c.h}px` } })
+  return out
+})
 
 function act(id: Id) {
   if (id === 'newer') emit('newer')
   else if (id === 'older') emit('older')
+  else if (id === 'card') emit('run-card')
   else emit('dev')
 }
 /** (The click that follows a pointer is not a second press.) */
