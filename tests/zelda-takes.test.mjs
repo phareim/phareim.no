@@ -138,6 +138,8 @@ describe('The takes', () => {
   it('in the cave somebody goes three steps ahead until the chest is open, and is behind him afterwards', () => {
     const s = Z.createGame(W, { seed: 3, at: { map: 'overworld', entry: 'glade' } })
     s.flags['item:cassette'] = true
+    // (Another game's take of the same chest does not step in beside it.)
+    s.inv.under = { ahead: `cave|2c.k.${'ggg'.repeat(44)}` }
     const t = again(s, 'cave', 'door')
     const seen = []
     const go = (x, y) => {
