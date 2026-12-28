@@ -2336,10 +2336,11 @@ function handleEvents(events: GameEvent[]) {
       case 'wound': a?.sfx(e.taut ? 'wound' : 'tapeOut'); save = true; break
       case 'deck': a?.sfx('deck'); break
       case 'sound': a?.sfx(e.name); break
-      // An ending: its first picture is silent, and the music comes with the second.
+      // An ending: there is no music to its first picture (the coast's has the sea), and it comes with the second.
       case 'finale':
         // (No painter has come: its words alone, over the world as it stands.)
         if (state.finale && !finalePainter(state.map.id)) state.finale.steps = state.finale.steps.filter(f => f.lines)
+        if (state.finale?.steps[state.finale.at]?.picture === 'sun.last') a?.sfx('surf')
         playTrack(state.finale?.at === 0 ? null : mapDef(WORLD, state.map.id)?.finale?.track ?? 'paperwood')
         if (e.picture === null) { a?.jingle('fanfare'); save = true }
         break
