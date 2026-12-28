@@ -1928,6 +1928,13 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
   watch()
 
   let lastVersion = m.version
+  /**
+   * Which crystal blocks are up. The switch changes no tile (`P` stays `P`), and a block that waits for the hero to step
+   * off (`pending`) not even the version: what stands is asked for by itself.
+   */
+  const crystals = m.tiles.some(t => t === 'P' || t === 'C')
+  const upKey = (map: MapState) => (crystals ? `${map.crystalAll ?? ''}|${Object.entries(map.crystal).join()}|${map.pending.join()}` : '')
+  let lastUp = upKey(m)
   let lastBeat = -1
   let lastCamKey = ''
 
@@ -2093,6 +2100,20 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
         // 2. Decal-only change (Side A <-> Side B cassette flip): sub-upload ONLY the tiny decal rects (<10 KB), 0 mesh/forest rebuilds!
         patchDecalsOnly(decals, renderer)
         decalPatched = true
+      }
+
+      // The crystal has been struck: the blocks that rise are cut out, those that sink lie on the floor again.
+      const up = upKey(map)
+      if (up !== lastUp) {
+        lastUp = up
+        if (!archDirty) {
+          classifyMap(state)
+          bakeCutoutAtlas(state)
+          watch()
+          lastFlatLiveKey = ''
+          geometryDirty = true
+          cutoutsDirty = true
+        }
       }
 
       // Quantize live tile + decal + floor-mark checks to the stop-motion pose clock (e.g. 12 fps).
