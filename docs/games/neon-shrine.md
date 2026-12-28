@@ -973,8 +973,11 @@ squares. Two of it:
   A screen wider than it is tall puts the title, the land and the legend at the
   left and the world, the quest and the places in a column at the right. When room is
   short, parts give way in this order (`GIVE_WAY`): the list of places (the
-  pins stay; on a wide screen the quest goes before it), the legend's words (glyphs
-  and tallies stay), the quest, the world's size and with it its names, the world. The land and the title never go; the land
+  pins stay), the legend's words (glyphs and tallies stay), the quest, the world's
+  size and with it its names, the world. Before the list goes the quest makes room
+  for it: ITEMS says the quest too, and nothing else says what the pins' numbers
+  are. Where the list goes all the same, the quest has its rows. (An upright tablet
+  first draws the world no larger than its names need.) The land and the title never go; the land
   gives up at most a quarter of its size before a part does, and more only to
   keep the world. On a wide screen the world is held at the size that names it
   wherever giving up the list, and up to a third of the land, makes room. The

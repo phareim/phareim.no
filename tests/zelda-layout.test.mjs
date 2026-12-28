@@ -422,7 +422,7 @@ describe('the layout matrix', () => {
     }
   })
 
-  it('a MAP page squeezed row by row gives the list, the words and the quest up before the world', () => {
+  it('a MAP page squeezed row by row keeps the list before the quest, and gives both and the words up before the world', () => {
     const [scr] = SCREENS
     for (const { view, skin, look } of looksOf()) {
       const g = pageScreen(scr, Z.WORLD.maps.paperwood, skin)
@@ -438,6 +438,8 @@ describe('the layout matrix', () => {
       }
       const said = [...new Set(seen.map(v => v.join(',')))].join(' | ')
       assert.ok(['places', 'words', 'quest', 'world'].every(p => seen.at(-1).includes(p)), `${look}: ${said}`)
+      // The quest makes room for the list, and has its rows where the list goes all the same.
+      assert.ok(seen.some(v => v.includes('quest') && !v.includes('places')), `${look}: ${said}`)
       assert.ok(seen.some(v => v.includes('places') && !v.includes('quest')), `${look}: ${said}`)
     }
   })

@@ -245,7 +245,8 @@ export interface PageLayoutOpts {
 }
 
 /**
- * What gives way when room is short, in this order (the ITEMS page has the quest too). `names`: the world is on the page at less than the scale that
+ * What gives way when room is short, in this order; before the list goes the quest makes room for it (`levels`).
+ * `names`: the world is on the page at less than the scale that
  * names its lands, whether it gave that up for rows (after the list and the legend's words) or the screen is too
  * narrow ever to hold it, where giving up the list would not bring the names back.
  */
@@ -594,20 +595,22 @@ function sizeWorld(o: PageLayoutOpts, grid: Grid, k: number, beside: boolean, ro
 type Spacing = 'easy' | 'tight' | 'packed'
 const PITCHES: Record<Spacing, number> = { easy: PIN_H + 3, tight: PIN_H + 1, packed: PIN_H }
 
-/** One way of fitting the page: what is left on it. */
-interface Level { places: boolean; words: boolean; quest: boolean; smaller: boolean; world: boolean }
+/** One way of fitting the page: what is left on it. `snug`: the world no larger than names its lands. */
+interface Level { places: boolean; words: boolean; quest: boolean; snug: boolean; smaller: boolean; world: boolean }
 
 /**
- * The levels to try, each giving up the next part in `GIVE_WAY`; a part the page has none of is not a level. On a wide
- * page the quest makes room for the list before the list goes: upright is a phone, where a tap on the chart brings
- * the player here first, and beside a keyboard the ITEMS page is as near.
+ * The levels to try, each giving up the next part in `GIVE_WAY`; a part the page has none of is not a level. The
+ * quest makes room for the list before the list goes, and has its rows where it goes all the same: ITEMS says the
+ * quest too, and nothing else says what the pins' numbers are. `large`: the page is wide enough for a world larger
+ * than it need be, which goes first of all.
  */
-function levels(c: PageContent, wide: boolean): Level[] {
-  const all: Level = { places: true, words: true, quest: true, smaller: false, world: true }
+function levels(c: PageContent, large: boolean): Level[] {
+  const all: Level = { places: true, words: true, quest: true, snug: false, smaller: false, world: true }
   const out = [all]
   let l = all
   const give = (change: Partial<Level>, has: boolean) => { l = { ...l, ...change }; if (has) out.push(l) }
-  if (wide && c.quest && c.places.length) out.push({ ...all, quest: false })
+  give({ snug: large }, large && !!c.world)
+  if (c.quest && c.places.length) out.push({ ...l, quest: false })
   give({ places: false }, c.places.length > 0)
   give({ words: false }, c.legend.length > 0)
   give({ quest: false }, !!c.quest)
@@ -627,7 +630,7 @@ const COLUMN_GAP = { easy: 9, tight: 5 }
  * world, the quest and the places in a column at the right. The land takes the most px a tile that fits (never under one L); it gives up at
  * most a quarter of that before the next part gives way (`GIVE_WAY`), and more only to keep the world on the page
  * (never narrower than the world's chart). On a wide screen the world is held at the scale that names its lands
- * (182 logical px wide) wherever the list giving way and the land giving up a third make room for it. Nothing
+ * (182 logical px wide) wherever the list giving way and the land giving up a third of its most make room for it. Nothing
  * overlaps and nothing scrolls.
  * `grid`: the world's grid (`atlasBox`). Pure.
  */
@@ -737,7 +740,8 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
       let k = 0
       if (l.world && c.world) {
         // The scale that names the lands, or the fewest tiles a px the width allows; a step smaller where that gives way.
-        const base = named ? kNamed : worldScale(grid, w, f)
+        const fits = worldScale(grid, w, f)
+        const base = named ? kNamed : l.snug ? fits && Math.max(fits, kNamed) : fits
         k = base && base + (l.smaller ? 1 : 0)
         if (!k) return null
         map = sizeWorld(o, grid, k, tight || wide, w)
@@ -844,7 +848,7 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
   }
 
   // The land's scales: from the most that fits with only the tabs and the title, down to one L a tile.
-  const bare: Level = { places: false, words: false, quest: false, smaller: false, world: false }
+  const bare: Level = { places: false, words: false, quest: false, snug: false, smaller: false, world: false }
   const sizes: number[] = []
   if (c.land) {
     for (let z = Math.ceil((vw * f) / Math.max(1, c.land.w)); z >= f; z--) sizes.push(z)
@@ -856,9 +860,10 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
   const largest = (l: Level) => sizes.find(z => fit(l, z))
   const most = largest(beside) ?? largest(bare) ?? sizes[sizes.length - 1]!
   const floor = Math.max(c.land ? f : 2, Math.ceil(most * 0.75))
+  const tries = levels(c, !wide && worldScale(grid, room, f) < kNamed)
   /** The page with the world at whatever scale its width allows. */
   const unnamed = (): PageLayout => {
-    for (const l of levels(c, wide)) {
+    for (const l of tries) {
       // (The world goes last of all, after the smaller land below.)
       if (!l.world && c.world) continue
       let best: PageLayout | null = null
@@ -871,7 +876,7 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
       if (best) return best
     }
     // Before the world goes, a smaller land: as long as it stays at least as wide as the world's chart.
-    for (const l of levels(c, wide)) {
+    for (const l of tries) {
       if (!l.world || !c.world || !c.land) continue
       for (const z of sizes) {
         if (z >= floor) continue
@@ -879,7 +884,7 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
         if (page?.land && page.world && page.land.w >= page.world.w) return page
       }
     }
-    const last = levels(c, wide).at(-1)!
+    const last = tries.at(-1)!
     for (const z of sizes) {
       const page = z <= most ? fit(last, z) : null
       if (page) return page
@@ -891,10 +896,10 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
   const plain = unnamed()
   if (!wide || !c.world || (plain.world && plain.world.k <= kNamed && !plain.gave.length)) return plain
   // On a wide screen the world is wanted at the scale that names it: the list goes before the names do, and the
-  // land (or the stub) gives up as much as a third of what it would have had for them.
+  // land (or the stub) gives up as much as a third of the most it could have for them.
   const had = plain.land?.z ?? plain.stub?.m ?? most
-  const least = Math.max(c.land ? f : 1, Math.ceil((had * 2) / 3))
-  for (const l of levels(c, wide)) {
+  const least = Math.max(c.land ? f : 1, Math.ceil((most * 2) / 3))
+  for (const l of tries) {
     if (!l.world || l.smaller) continue
     for (const z of sizes) {
       const page = z <= had && z >= least ? fit(l, z, true) : null

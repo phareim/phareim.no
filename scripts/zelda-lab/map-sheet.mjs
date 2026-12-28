@@ -30,13 +30,13 @@ const out = resolve(outArg ?? join(repo, 'tmp/shrine-review/map-sheets'))
 const backdrop = join(resolve(process.env.BACKDROPS ?? join(repo, 'tmp/shrine-review/shots')), 'paperwood.png')
 mkdirSync(out, { recursive: true })
 
-/** The paused deck's buttons on the MAP page in the real shell, CSS px [x, y, w, h], by screen and dress. */
+/** The paused deck's buttons on the MAP page in the real shell (RESUME, BOOK, TAPE), CSS px [x, y, w, h], by screen and dress. */
 const DECK = {
-  '390x844': { classic: [[46, 716, 146, 54], [198, 716, 146, 54], [46, 776, 298, 54]], iso: [[14, 734, 177, 44], [199, 734, 177, 44], [14, 786, 177, 44]] },
-  '360x640': { classic: [[31, 512, 146, 54], [183, 512, 146, 54], [31, 572, 298, 54]], iso: [[14, 530, 162, 44], [184, 530, 162, 44], [14, 582, 162, 44]] },
-  '375x667': { classic: [[38, 539, 146, 54], [191, 539, 146, 54], [38, 599, 298, 54]], iso: [[14, 557, 170, 44], [192, 557, 170, 44], [14, 609, 170, 44]] },
-  '844x390': { classic: [[216, 322, 118, 54], [348, 322, 118, 54], [480, 322, 148, 54]], iso: [[42, 332, 248, 44], [298, 332, 248, 44], [554, 332, 248, 44]] },
-  '667x375': { classic: [[128, 307, 118, 54], [260, 307, 118, 54], [392, 307, 148, 54]], iso: [[14, 317, 208, 44], [230, 317, 208, 44], [445, 317, 208, 44]] },
+  '390x844': { classic: [[14, 776, 178, 54], [198, 776, 178, 54], [14, 716, 362, 54]], iso: [[14, 786, 177, 44], [199, 786, 177, 44], [14, 734, 362, 44]] },
+  '360x640': { classic: [[14, 572, 163, 54], [183, 572, 163, 54], [14, 512, 332, 54]], iso: [[14, 582, 162, 44], [184, 582, 162, 44], [14, 530, 332, 44]] },
+  '375x667': { classic: [[14, 599, 171, 54], [191, 599, 171, 54], [14, 539, 347, 54]], iso: [[14, 609, 170, 44], [192, 609, 170, 44], [14, 557, 347, 44]] },
+  '844x390': { classic: [[222, 322, 194, 54], [429, 322, 194, 54], [637, 322, 194, 54]], iso: [[220, 332, 198, 44], [426, 332, 198, 44], [632, 332, 198, 44]] },
+  '667x375': { classic: [[177, 307, 149, 54], [341, 307, 149, 54], [504, 307, 149, 54]], iso: [[176, 317, 154, 44], [337, 317, 154, 44], [499, 317, 154, 44]] },
 }
 
 // [case, map, from entry, to entry (the walk), how, extra]
@@ -191,7 +191,9 @@ function grid(p, skin) {
 
 /** A page painted as the renderer paints it: on the HUD's canvas, laid on the screen's. */
 function paint(p, s, backImage) {
-  const skin = p.dress === 'iso' ? HIRES_WINDOW_SKIN : NEON_SKIN
+  // (Both dresses at half-pixel detail where the screen's scale is even, as in \`hudPaint\`.)
+  const even = hudGrid(Math.round(p.w * p.dpr), Math.round(p.h * p.dpr), p.dpr) % 2 === 0
+  const skin = p.dress === 'iso' ? HIRES_WINDOW_SKIN : even ? { ...NEON_SKIN, density: 2 } : NEON_SKIN
   const g0 = grid(p, skin)
   const density = skin.density ?? 1
   const hud = document.createElement('canvas')
@@ -201,7 +203,7 @@ function paint(p, s, backImage) {
   g.imageSmoothingEnabled = false
   g.setTransform(density, 0, 0, density, 0, 0)
   const buttons = p.keys ? null : DECK[p.w + 'x' + p.h][p.dress]
-  const deck = buttons ? Math.floor((buttons[0][1] * p.dpr - g0.oy) / g0.hs) : null
+  const deck = buttons ? Math.floor((Math.min(...buttons.map(b => b[1])) * p.dpr - g0.oy) / g0.hs) : null
   const o = { keys: p.keys ? KEYBOARD_KEYS : TOUCH_KEYS, e: p.dress === 'iso' ? 1 : 0, css: g0.css, deck, safe: {} }
   drawMapPage(g, WORLD, s, g0.vw, g0.vh, o, skin)
   const screen = document.createElement('canvas')
@@ -225,7 +227,7 @@ function paint(p, s, backImage) {
     sg.fillStyle = '#2ff3ff'
     sg.font = 13 * p.dpr + 'px Menlo, monospace'
     sg.textAlign = 'center'
-    sg.fillText(['RESUME', 'ITEMS', 'VIEW'][i] ?? '', (x + w / 2) * p.dpr, (y + h / 2 + 4) * p.dpr)
+    sg.fillText(['RESUME', 'BOOK', 'TAPE: SIDE A'][i] ?? '', (x + w / 2) * p.dpr, (y + h / 2 + 4) * p.dpr)
   }
   const made = mapPageFor(WORLD, s, g0.vw, g0.vh, o, skin)
   return { screen, hud, g0, density, deck, ...made }
