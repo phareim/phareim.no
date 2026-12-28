@@ -28,6 +28,13 @@ const FOLIO: TalkBranch[] = [
       'FOLIO: VERY WELL. I SHALL ADD A FOOTNOTE. IN SMALL TYPE.',
     ],
   },
+  {
+    when: { flags: [SEWN, 'storm.home'], not: ['said.folio.storm'] }, set: 'said.folio.storm',
+    lines: [
+      'FOLIO: OUT IN THE LIGHTNING? WHEN THE INK DROPS OFF THE WOOD, OLD CUTS STILL SHOW.',
+      'FOLIO: SOMEBODY LEFT A BLANK CARD ON MY STEP ONCE. NO NAME. ONLY THE OUTLINE OF A HAT.',
+    ],
+  },
   { when: { flags: ['pw.done', SEWN] }, lines: ['FOLIO: SHE CAME IN PERSON. SHE READ ALL OF IT, STANDING UP. SHE CORRECTED THE SWORDS.'] },
   { when: { flag: SEWN }, lines: ['FOLIO: IT NEEDS AN ENDING. THEY ALL DIE IS TRADITIONAL. I AM OPEN TO OTHER IDEAS.'] },
   {

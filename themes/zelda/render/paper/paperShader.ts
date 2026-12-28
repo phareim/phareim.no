@@ -64,6 +64,8 @@ export const PAPER_UNIFORMS = {
   uLeak: { value: new THREE.Vector4(0, 1, 1, 1) },
   /** Spatial magnetic-tape flip wipe: x = GL lineY (px from bottom), y = 1/featherPx, z = targetSide (0|1), w = active (0|1). */
   uFlipLine: { value: new THREE.Vector4(0, 1, 0, 0) },
+  /** G10 Paperwood storm bare-card strip: 0 = printed ink, 1 = bare unprinted cardstock (0 outside storms). */
+  uBare: { value: 0 },
 }
 
 export interface PaperClockOptions {
@@ -419,6 +421,7 @@ uniform float uSideBMix;
 uniform float uDegauss;
 uniform vec4 uLeak;
 uniform vec4 uFlipLine;
+uniform float uBare;
 #ifdef USE_ALPHATEST
 uniform float uPeep;
 uniform vec2 uHero;
@@ -450,9 +453,31 @@ float paperLamp( float f ) {
 }
 `
 
+// P4 #3: skip dead (all-zero colour) or out-of-range point lights before `sqrt`/`normalize`/`paperLamp`,
+// keeping all 6 slots compiled so Three never rebuilds shaders while saving fragment ALU on mobile GPUs.
+const POINT_LIGHT_SKIP = /* glsl */ `\tvoid getPointLightInfo( const in PointLight pointLight, const in vec3 geometryPosition, out IncidentLight light ) {
+\t\tif ( dot( pointLight.color, pointLight.color ) <= 0.0 ) {
+\t\t\tlight.color = vec3( 0.0 );
+\t\t\tlight.visible = false;
+\t\t\treturn;
+\t\t}
+\t\tvec3 lVector = pointLight.position - geometryPosition;
+\t\tfloat distSq = dot( lVector, lVector );
+\t\tif ( pointLight.distance > 0.0 && distSq >= pointLight.distance * pointLight.distance ) {
+\t\t\tlight.color = vec3( 0.0 );
+\t\t\tlight.visible = false;
+\t\t\treturn;
+\t\t}
+\t\tfloat lightDistance = sqrt( distSq );
+\t\tlight.direction = lVector / max( lightDistance, 1e-5 );
+\t\tlight.color = pointLight.color;
+\t\tlight.color *= paperLamp( getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay ) );
+\t\tlight.visible = ( light.color != vec3( 0.0 ) );
+\t}`
+
 const LAMPS_STEPPED = THREE.ShaderChunk.lights_pars_begin.replace(
-  'getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay )',
-  'paperLamp( getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay ) )',
+  /[\t ]*void getPointLightInfo[\s\S]*?\n[\t ]*\}/,
+  POINT_LIGHT_SKIP,
 )
 
 /**
@@ -585,7 +610,7 @@ if ( uPeep > 0.5 && uHero.y < vPaperWorldPos.z + vPaperWorldPos.y * 0.21 - 0.05 
 
 function applyPaperShader(mat: THREE.MeshLambertMaterial, local: PaperLocalUniforms): void {
   mat.userData.paperUniforms = local
-  mat.customProgramCacheKey = () => 'paper-lambert-v7'
+  mat.customProgramCacheKey = () => 'paper-lambert-v8'
   getPaperFibreTexture()
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uPaperFibreTex = sharedFibreUniform
@@ -599,6 +624,7 @@ function applyPaperShader(mat: THREE.MeshLambertMaterial, local: PaperLocalUnifo
     shader.uniforms.uDegauss = PAPER_UNIFORMS.uDegauss
     shader.uniforms.uLeak = PAPER_UNIFORMS.uLeak
     shader.uniforms.uFlipLine = PAPER_UNIFORMS.uFlipLine
+    shader.uniforms.uBare = PAPER_UNIFORMS.uBare
     shader.uniforms.uLocalFibre = local.uLocalFibre
     shader.uniforms.uInvFibreScale = local.uInvFibreScale
     shader.uniforms.uCutEdge = local.uCutEdge

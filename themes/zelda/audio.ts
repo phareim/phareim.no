@@ -27,6 +27,7 @@
  */
 
 import type { PaperSound, TrackId } from './types'
+import { setThunderSink } from './engine/storm'
 import { holdSiteRadio, releaseSiteRadio } from './radioHold'
 
 export type SfxName =
@@ -1863,6 +1864,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     wowLfo.start()
     tapeFilter.connect(tapeWow)
     tapeWow.connect(master)
+    setThunderSink(playThunder)
 
     noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
     const nd = noise.getChannelData(0)
@@ -3207,6 +3209,24 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
     src.stop(at + o.dur + 0.05)
   }
 
+  /** G10 Paperwood rolling thunder graded by normalized distance `dist` (0 = overhead crack, 1 = distant horizon rumble). */
+  function playThunder(dist: number): void {
+    if (!ac || paused) return
+    const d = Math.max(0, Math.min(1, Number.isFinite(dist) ? dist : 0.5))
+    // Close lightning carries a sharp electrostatic crack & slap before the deep canyon boom.
+    if (d < 0.55) {
+      const close = 1 - d / 0.55
+      nz({ dur: 0.045, vol: Math.max(0.01, 0.36 * close), f: 2200 - d * 1200, q: 1.4, verb: true })
+      nz({ dur: 0.095, vol: Math.max(0.01, 0.26 * close), f: 920 - d * 350, q: 0.9, at: 0.035, verb: true })
+    }
+    // Primary thunder body (lowpass noise clap + deep sub-sine drop).
+    nz({ dur: 0.75 + d * 0.55, vol: 0.42 - d * 0.17, type: 'lowpass', f: 680 - d * 420, to: 95, at: 0.02 + d * 0.04, attack: 0.03 + d * 0.09, verb: true })
+    tone({ f: 74 - d * 20, to: 30, dur: 0.65 + d * 0.35, type: 'sine', vol: 0.32 - d * 0.13, at: 0.015 + d * 0.03, attack: 0.025 + d * 0.06 })
+    // Staggered rolling echoes fading across the trees.
+    nz({ dur: 0.65, vol: 0.22 - d * 0.08, type: 'lowpass', f: 360 - d * 150, to: 82, at: 0.28 + d * 0.14, attack: 0.08, verb: true })
+    nz({ dur: 0.85, vol: 0.15 - d * 0.05, type: 'lowpass', f: 240 - d * 90, to: 68, at: 0.62 + d * 0.22, attack: 0.14, verb: true })
+  }
+
   const SFX: Record<SfxName, () => void> = {
     sword() {
       nz({ dur: 0.13, vol: 0.4, f: 900, to: 3800, q: 1.6 })
@@ -3961,6 +3981,7 @@ function buildAudio(host: BaseAudioContext | null): ZeldaAudio & { tick(): void 
       current = null
       fading.length = 0
       unparkRadio()
+      setThunderSink(null)
       if (wowLfo) { try { wowLfo.stop() } catch { /* gone */ } }
       if (live) live.close().catch(() => {})
       ac = live = null
