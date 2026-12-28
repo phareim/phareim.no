@@ -49,7 +49,7 @@ import { createTurn, createTurnClock, ease } from './turn'
 import { createShade } from './shade'
 import { PAL } from './sprites'
 import { createBlow, HURT, SHOCK, type Chop, type Flash, type Held } from './blow'
-import { drawDoor, drawDying, hudStands, type DoorFrame } from './door'
+import { cutGlow, drawDoor, drawDying, hudStands, type DoorFrame } from './door'
 import { drawGhosts, GHOST_LIGHT } from './ghost'
 import { drawBossStrip, onStrip, skinFor } from './hudPaper'
 import { queueWildlife } from './wildlife'
@@ -1874,7 +1874,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       blow.flash(g, s, flash, vw, vh, ui.reducedMotion)
       if (!ui.paused) flash.t -= dt
     }
-    const f: DoorFrame = { s, vw, vh, at: place(s.hero.x, s.hero.y, 0.5), reach, time, dt: ui.paused ? 0 : dt, reduced: ui.reducedMotion }
+    const at = place(s.hero.x, s.hero.y, 0.5)
+    const tile = place(s.hero.x + 1, s.hero.y, 0.5).x - at.x
+    const f: DoorFrame = { s, vw, vh, at, tile, reach, time, dt: ui.paused ? 0 : dt, reduced: ui.reducedMotion }
     return Math.max(drawDying(g, f), drawDoor(g, f))
   }
 
@@ -1914,6 +1916,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       bg.imageSmoothingEnabled = false
       glows(bg)
       bg.globalAlpha = 1
+      cutGlow(bg, vw, vh)
       screen.globalCompositeOperation = 'lighter'
       // More than the classic amount is the same glow laid on again.
       for (let b = finish.bloom; b > 0; b -= 1) {

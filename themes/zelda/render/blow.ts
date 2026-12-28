@@ -119,13 +119,13 @@ function gridAt(place: Place, hx: number, hy: number, lift: number): Grid {
   return { x: foot.x, y: foot.y - (HAND + lift * T + (card ? RAISED : 0)) * uy, ux, uy }
 }
 
-/** A colour as a pixel of the sheet. */
-const ink = (hex: string, a = 255) => { const v = parseInt(hex.slice(1), 16); return ((a << 24) | ((v & 255) << 16) | (v & 0xff00) | (v >> 16)) >>> 0 }
+/** A colour as a pixel of an `ImageData`. */
+export const ink = (hex: string, a = 255) => { const v = parseInt(hex.slice(1), 16); return ((a << 24) | ((v & 255) << 16) | (v & 0xff00) | (v >> 16)) >>> 0 }
 const LINE = ink('#0b0616')
 const CREAM = ink('#fff2dc')
 const WHITE = ink('#fffaf0')
 /** Printer's dots, 4 by 4: what thins out goes dot by dot. */
-const DOTS = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+export const DOTS = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 const dot = (i: number, j: number) => (DOTS[((j & 3) << 2) | (i & 3)]! + 0.5) / 16
 
 /** The furthest any blow reaches, px, and room for the blade's edge. */

@@ -119,6 +119,16 @@ downloads no dungeon.
   the same line; a reload inside one waits for both chunks. A side map that is
   up without it all the same is drawn from above by the classic view, in the
   classic HUD, never dark, and the painter is asked for again every 4 s.
+- *What a door looks like* (`render/door.ts`). A dark sheet with a hole torn in it closes on
+  the hero in nine hard steps, stands shut while the maps change places, and the same tear
+  opens round him on the other side; the time is the engine's (`WARP_TIME` each way). Each
+  door has its own tear (seeded by where it leads). The sheet is painted once a step (1 to
+  2 ms) with the hole where he stood when the step began; shut, it is a plain dark, however
+  long it waits. The lamps' bloom is cut by the same sheet (`cutGlow`, called in `present`), so
+  what glows, glows through the hole only. Side B: the hole is a line of light. Reduced motion:
+  the whole picture goes in four steps, dot by dot. A leap into a pit and a death are a fall
+  into the dark. `DoorFrame.reach` keeps the hole no wider than the stage is built (nobody
+  gives it yet).
 - *The light waits for the picture.* Past the swap the warp stays at full dark
   until the new map has been drawn once and what is round the hero stands
   (`View.built`, `ZoneBuildContext.addBusy`; at most `BUILD_S`, 2.5 s): a map's
@@ -323,7 +333,7 @@ it until the king is down, and are scratched out then).
   say where they stand (`Item` in `wild.ts`: x, the sort row, `foot`, `ay`,
   `wall` for what hangs on a wall, `tile` for what belongs to its tile's
   picture, like goods on a counter); `ambient()`, `projectiles()`, `fx`, `flashFade()` (`blow.ts` and `door.ts`: the flash, then a death or a door;
-  it returns how much is covered), `present()`
+  it returns how much of the bloom is lost), `present()`
   (upscale, bloom, scanlines, vignette) and `hudLayer()` (in the dress `skinFor` in `hudPaper.ts` names) are the rest. The
   fallback is one way of putting them together, the paper `View` the other: it gets
   the parts as a `Kit` and draws `draw(state, ui, dt, k)`.
@@ -1458,7 +1468,7 @@ studio.phareim.no (repo `phareim/studio-web`) and published without a deploy.
 
 **Exits.** An `exit` marker (`ExitDef` in `types.ts`) is a way out of the
 game: walk onto a door exit, or press A at a solid one and read its lines,
-and the door fade runs; at full dark the engine emits `{ type: 'exit', id,
+and the door closes; when it is shut the engine emits `{ type: 'exit', id,
 to }` and stays in mode `exit`. All exits are in the town (cabinets, board,
 HANGAR door, kiosk, DJ booths, terminals); the shell saves and navigates.
 
