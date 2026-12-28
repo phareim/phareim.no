@@ -1295,8 +1295,9 @@ After lines close, A only swings until it has rested `TALK_REST` (0.35 s, restar
 **A grave for the ghost** (`worn` in `world/overworld.ts`). The rain has had the name off five of the fifteen stones in the Hollow
 Graves, one of them is the ghost's, and once he has the hero's ear (the bomb bag, and what he says of the tape) he tells what lay round
 it. From then on each worn stone asks HIS or NOT HIS, for as long as it takes; the right one pays at him, once. The five look like the
-rest (`KINDS` in `paper/zones/coast/graves.ts`; a new stone keeps it so), and on Side B the rain has not been yet. A stone is not read
-with a foe awake within three tiles in plain sight, where a sign is: two zappers live there, and that press is a blow.
+rest (`KINDS` in `paper/zones/coast/graves.ts`; a new stone keeps it so) until his is found: from then on it has its word and no moss
+(`rubbed`). On Side B the rain has not been yet. A stone is not read with a foe awake within three tiles in plain sight, where a sign
+is: two zappers live there, and that press is a blow.
 
 **Dungeon pieces: gates and keys.** A gate is an `X` run with one
 `gate` mark; it opens for good once its condition holds (`open`: a flag,
