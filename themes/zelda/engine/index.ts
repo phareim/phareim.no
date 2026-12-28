@@ -28,9 +28,8 @@ export { DAY, DAY_LENGTH, HOURS, foeLevel, onDayRoad, setDaytime, wayOut } from 
 // New Year in the NIGHT MARKET: its times, for the painter.
 export { FIVE, ONE, FOUNTAIN, SITS, yearLasts, stepNewYear, type Rocket, type RocketShape } from './newyear'
 export { terrainAbove, terrainRise, terrainLevel, heightAt, isRamp, RAMPS } from './terrain'
-// The physical puzzles (`puzzles/`): their state and rules for the renderer and tests, and the generator's kits.
+// The physical puzzles (`puzzles/`): their state and rules for the renderer and tests (generator kits stay in `puzzles/kits.ts`).
 export { puzzleInfo, phys, weightOn, startRoll, SLIDE_SPEED, ROLL_SPEED } from './puzzles/index'
-export { puzzleKits, solveKit, solveGrid, stampKit, type PuzzleKit, type KitSolution, type KitMove } from './puzzles/kits'
 // One row over a head, in passing.
 export { asideStays, heardFlag } from './asides'
 // Tape as ground, Side B's people, a fight's past on a clock, its story beats, and the ending that is played.

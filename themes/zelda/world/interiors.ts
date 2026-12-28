@@ -160,6 +160,8 @@ export const MOSSA: MapDef = {
     m: {
       ent: {
         t: 'npc', id: 'mossa', look: 'mossa', dir: 'down',
+        // Once all her gifts and Alma's meeting are done, she steps outside with Alma for the dusk practice (`engine/dusk.ts`).
+        hide: { flags: ['item:prism', 'pw.done', 'pw.home', 'pw.alma.met', 'got:mossa:waffle', 'got:mossa:heartPiece'], hour: [0, 60] },
         // Her two gifts first, whatever else has happened (she comes home from the Paperwood with the rest of it still to
         // give); then her sister; then the glowshrooms she asks for. What she says of the wood is said once each.
         talk: [

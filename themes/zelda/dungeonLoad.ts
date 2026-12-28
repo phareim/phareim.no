@@ -69,6 +69,8 @@ export function bootPlan(world: World, local: SaveData | null, back: World['star
 
 /** A door this near (tiles, either way) is about to be used: a few seconds' walk. */
 export const NEAR_DOOR = 22
+/** A cabinet or door into another theme this near (tiles, either way) is about to be opened. */
+export const NEAR_CABINET = 3
 
 /**
  * True when a door near the hero leads to a map that has not come yet: the moment to fetch it ahead of him. (Near: the
@@ -81,6 +83,20 @@ export function doorAhead(world: World, map: string, at: { x: number; y: number 
 /** True when a door near the hero leads to a side view: the moment to fetch its painter (`render/sideStage.ts`), whoever has it already. */
 export function sideAhead(world: World, map: string, at: { x: number; y: number }): boolean {
   return nearDoor(world, map, at, to => mapDef(world, to)?.kind === 'side')
+}
+
+/** Theme ids of cabinets or doors on `map` within `near` tiles of `at`, so the portal can warm their chunks before A is pressed. */
+export function cabinetAhead(world: World, map: string, at: { x: number; y: number }, near = NEAR_CABINET): string[] {
+  if (!mapDef(world, map)) return []
+  const out: string[] = []
+  for (const m of mapInfo(world, map).marks) {
+    if (m.ent.t !== 'exit' || !('theme' in m.ent.to)) continue
+    if (Math.abs(m.x + 0.5 - at.x) <= near && Math.abs(m.y + 0.5 - at.y) <= near) {
+      const id = m.ent.to.theme
+      if (!out.includes(id)) out.push(id)
+    }
+  }
+  return out
 }
 
 const nearDoor = (world: World, map: string, at: { x: number; y: number }, leads: (to: string) => boolean): boolean => !!mapDef(world, map)

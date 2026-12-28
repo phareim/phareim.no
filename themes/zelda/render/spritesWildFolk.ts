@@ -159,6 +159,34 @@ const mossa0: Rows = [
   '...kkkkkkkkkkkkk',
 ].map(r => r.slice(0, 16))
 const mossa1 = edit(mossa0, [14, 9, 'w'], [15, 10, 'c'], [12, 11, 'c'], [6, 5, 'S'], [10, 5, 'S'])
+// G9.8 (S10 dusk sword practice): Mossa without her basket, holding a steady veteran guard and stepping into a quick riposte.
+const mossaGuard: Rows = rowsAt(mossa0, 3, [
+  '....kWwWWWWgk.kk',
+  '....kWsssssgkkwk',
+  '....kskssskskwWk',
+  '....kssSsSskwWk.',
+  '...kjjjkkkjjYyk.',
+  '..kjiiijyjiiySk.',
+  '..kaiiiiiiiikyk.',
+  '...kaiiiiiakkk..',
+  '...kFffffffkk...',
+  '..kFffffffffk...',
+  '..kFffffffffk...',
+  '..kFFFFFFFFFk...',
+  '...kkkkkkkkk....',
+])
+const mossaCut: Rows = rowsAt(mossaGuard, 6, [
+  '....kssSsSssk.kw',
+  '....kjjjkkkjjkkk',
+  '...kjiiijyjiywwW',
+  '...kaiiiiiisWWWk',
+  '....kaiiiiiakkkk',
+  '....kFffffffkk..',
+  '...kFffffffffk..',
+  '...kFffffffffk..',
+  '...kFFFFFFFFFk..',
+  '....kkkkkkkkk...',
+])
 
 // ---------------------------------------------------------------------------
 // Dusty — curly hair, white trucker cap, big headphones with cyan lights.
@@ -304,7 +332,7 @@ export const FOLK: Record<string, Rows> = {
   luna_side_0: LUNA_SIDE, luna_side_1: lunaSide1, luna_side_2: lunaSide2,
   luna_down_sit: lunaDownSit, luna_up_sit: lunaUpSit, luna_side_sit: lunaSideSit,
   luna_psi: lunaPsi,
-  mossa_0: mossa0, mossa_1: mossa1,
+  mossa_0: mossa0, mossa_1: mossa1, mossa_guard: mossaGuard, mossa_cut: mossaCut,
   dusty_0: dusty0, dusty_1: dusty1,
   toby_0: toby0, toby_1: toby1,
   max_0: max0, max_1: max1,

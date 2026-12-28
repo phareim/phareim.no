@@ -11,6 +11,7 @@
       @front="onFront"
       @sign="i => sign = i"
       @open="openSign"
+      @near="onNearTheme"
     />
     <HomePage ref="site" :page="page" :active="atHome" :at="sign" :moved="moved" />
 
@@ -97,6 +98,46 @@ export function shouldDismissSquareHint(opts: {
 }): boolean {
   return !opts.atHome && !opts.movedSquare && opts.phase === 'play' && opts.frontK <= 0.01 && !opts.paused && !opts.panel
 }
+
+export interface BuildMeta {
+  id: string
+  timestamp?: number
+}
+
+export interface PreloadDeps {
+  saveData?: boolean
+  onLine?: boolean
+  dev?: boolean
+  buildId: string
+  latestUrl: string
+  load: () => Promise<unknown>
+  fetchLatest?: (url: string) => Promise<BuildMeta | null>
+  onManifestUpdate?: (meta: { id: string; timestamp: number }) => void | Promise<void>
+  schedule?: (fn: () => void) => void
+}
+
+/**
+ * Warms a theme's async landing + stylesheet chunks when the hero nears its cabinet (P9).
+ * Skips under Data Saver (`saveData`); if the fetch fails while online and the server is on
+ * a newer deploy, fires Nuxt's `app:manifest:update` hook so pressing A on the cabinet turns
+ * into a clean full load of the new deploy instead of hitting a stale chunk 404.
+ */
+export function preloadThemeOnNear(deps: PreloadDeps): void {
+  if (deps.saveData) return
+  const run = () => {
+    void deps.load().catch(async () => {
+      if (deps.dev || deps.onLine === false || !deps.buildId || !deps.fetchLatest) return
+      try {
+        const meta = await deps.fetchLatest(`${deps.latestUrl}?${Date.now()}`)
+        if (meta?.id && meta.id !== deps.buildId) {
+          await deps.onManifestUpdate?.({ id: meta.id, timestamp: meta.timestamp ?? Date.now() })
+        }
+      } catch { /* offline or mid-deploy: asyncTheme's fallback checks again on launch */ }
+    })
+  }
+  if (deps.schedule) deps.schedule(run)
+  else run()
+}
 </script>
 
 <script setup lang="ts">
@@ -110,7 +151,7 @@ export function shouldDismissSquareHint(opts: {
  * come from `zelda/newsLinks.ts`, where the stand's own addresses live.
  */
 import { profile } from '~/themes/content'
-import { liveThemes } from '~/themes'
+import { allThemes, liveThemes } from '~/themes'
 import HomePage from './HomePage.vue'
 import homepageRaw from '~/homepage.html?raw'
 import { parseHomepageHtml } from './homepageParser'
@@ -125,6 +166,10 @@ const Zelda = defineAsyncComponent(() => import('~/themes/zelda/Zelda.vue'))
 
 const route = useRoute()
 const router = useRouter()
+const nuxtApp = useNuxtApp()
+const { app: appCfg } = useRuntimeConfig()
+const latestBuildUrl = `${appCfg.baseURL.replace(/\/$/, '')}${appCfg.buildAssetsDir}builds/latest.json`
+let manifestFlagged = false
 const { isTouch, hint } = useInputMode()
 const talkKey = ref(keyboardKeys().a)
 let stopKeys: (() => void) | null = null
@@ -229,6 +274,37 @@ function onHome(on: boolean) {
 function openSign(i: number) {
   const href = page.spots[i]?.href
   if (href) window.open(href, '_blank', 'noopener,noreferrer')
+}
+
+function onNearTheme(id: string) {
+  const target = allThemes.find(t => t.id === id)
+  if (!target?.load) return
+  const saveData = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
+  preloadThemeOnNear({
+    saveData,
+    onLine: navigator.onLine !== false,
+    dev: import.meta.dev,
+    buildId: appCfg.buildId,
+    latestUrl: latestBuildUrl,
+    load: target.load,
+    fetchLatest: async (url) => {
+      if (manifestFlagged) return null
+      const r = await fetch(url, {
+        cache: 'no-store',
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined,
+      })
+      return r.ok ? (await r.json() as BuildMeta) : null
+    },
+    onManifestUpdate: async (meta) => {
+      if (manifestFlagged) return
+      manifestFlagged = true
+      await nuxtApp.hooks.callHook('app:manifest:update', meta)
+    },
+    schedule: (fn) => {
+      if (window.requestIdleCallback) window.requestIdleCallback(fn, { timeout: 2000 })
+      else window.setTimeout(fn, 300)
+    },
+  })
 }
 
 onMounted(() => {

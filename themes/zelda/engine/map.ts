@@ -9,6 +9,7 @@ import type {
 import { HERO_R, TOUGH } from '../types'
 import { TILE_INFO, blockUp, isTileChar, isViewBlock } from '../world/tiles'
 import { puzzleMarkTile } from '../world/puzzles'
+import { DUSK_DUEL_COND, hourIn, wildwoodDuskMarks } from './dusk'
 import { loadPuzzleTiles } from './puzzles/load'
 import { spawnEnemy } from './spawn'
 import { terrainAbove, terrainLevel, terrainLoad } from './terrain'
@@ -114,6 +115,16 @@ function buildInfo(def: MapDef): MapInfo {
       if (ch === ',') n++
     }
     if (n >= 2) base[idx] = ','
+  }
+  // S10: inject Wildwood Shore's living dusk practice marks and hide stationary Alma during dusk 0..60 (0 edits to world/wildwood.ts).
+  if (def.id === 'wildwood') {
+    for (let i = 0; i < marks.length; i++) {
+      const m = marks[i]!
+      if (m.ent.t === 'npc' && m.ent.id === 'alma') {
+        marks[i] = { ...m, ent: { ...m.ent, when: { flag: 'pw.done' }, hide: DUSK_DUEL_COND } }
+      }
+    }
+    marks.push(...wildwoodDuskMarks())
   }
   const cw = def.cell?.w ?? w
   const chh = def.cell?.h ?? h
@@ -278,11 +289,20 @@ export function condMet(s: GameState, world: World, c: Cond | undefined, cell: n
   if ('session' in c && s.session !== c.session) return false
   if ('view' in c && s.view !== c.view) return false
   if ('eve' in c && !s.eve) return false
+  if ('hour' in c && !hourIn(s.daytime, c.hour)) return false
   if ('flags' in c && !(c.flags.every(f => has(s, f)) && !(c.not ?? []).some(f => has(s, f)))) return false
   if (!('clear' in c)) return true
   // clear: the room's enemies are all dead (and it had some)
   const inCell = clearFoes(s, cell)
   return inCell.length > 0 && inCell.every(e => e.dead)
+}
+
+/** Is this living NPC mark present now (checks `ghost`, positive `when`, and negative `hide`)? */
+export function npcPresent(s: GameState, world: World, e: Extract<EntDef, { t: 'npc' }>): boolean {
+  if (e.ghost) return false
+  if (e.when && !condMet(s, world, e.when, -1)) return false
+  if (e.hide && condMet(s, world, e.hide, -1)) return false
+  return true
 }
 
 /** How near a chest they stand who hold it shut, tiles. */
@@ -344,7 +364,7 @@ export function loadMap(world: World, s: GameState, id: string): MapState {
       enemies.push(foe)
     } else if (e.t === 'npc') {
       // (Somebody of Side B is a ghost, never one of the people: `ghosts.ts`.)
-      if (e.ghost || (e.hide && condMet(s, world, e.hide, -1))) continue
+      if (!npcPresent(s, world, e)) continue
       npcs.push(npcAt(m))
     } else if (e.t === 'item') {
       if (flag(`took:${e.id}`)) continue

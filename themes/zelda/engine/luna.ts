@@ -12,7 +12,8 @@ import type { Dir, GameState, Vec, World } from '../types'
 import { HERO_SPEED } from '../types'
 import type { Ctx } from './combat'
 import { TILE_INFO } from '../world/tiles'
-import { condMet, has, setFlag, tileAt } from './map'
+import { hasHourCond } from './dusk'
+import { condMet, has, npcPresent, setFlag, tileAt } from './map'
 import type { MarkAt } from './map'
 import { openDialog } from './hero'
 import { LUNA_GAP, dirVec, toDir, trailPoint } from './util'
@@ -88,15 +89,15 @@ function sitDown(c: Ctx, home: MarkAt) {
   c.ev.push({ type: 'wait' })
 }
 
-/** After a talk: NPCs whose `hide` now holds leave; a `join` NPC becomes Luna. */
+/** After a talk: NPCs whose `hide`/`when` no longer let them stay leave; a `join` NPC becomes Luna. */
 export function refreshNpcs(c: Ctx) {
   const s = c.s
   const m = s.map
   for (const mk of c.info.marks) {
     const e = mk.ent
-    if (e.t !== 'npc' || !e.hide) continue
+    if (e.t !== 'npc' || (!e.hide && !e.when) || hasHourCond(e)) continue
     const i = m.npcs.findIndex(n => n.id === e.id)
-    if (i < 0 || !condMet(s, c.w, e.hide, -1)) continue
+    if (i < 0 || npcPresent(s, c.w, e)) continue
     const n = m.npcs[i]!
     m.npcs.splice(i, 1)
     if (e.join) {

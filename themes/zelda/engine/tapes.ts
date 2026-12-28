@@ -10,7 +10,8 @@ import { HERO_R, WIND_TIME } from '../types'
 import { TILE_INFO } from '../world/tiles'
 import { BIG, killEnemy, type Ctx } from './combat'
 import { openDialog } from './hero'
-import { TAPE, circleBlocked, clearFlag, condMet, has, npcAt, setFlag, tapeTaut, tileAt } from './map'
+import { hasHourCond, stepDuskDuel } from './dusk'
+import { TAPE, circleBlocked, clearFlag, has, npcAt, npcPresent, setFlag, tapeTaut, tileAt } from './map'
 import { STATS } from './spawn'
 
 type Spool = Extract<EntDef, { t: 'spool' }>
@@ -61,6 +62,7 @@ export function layFloor(c: Ctx) {
   const m = s.map
   const now = s.flagsVersion ?? 0
   if (m.laid === now) return
+  const viewTurn = m.laid === -1
   m.laid = now
   let changed = false
   for (const st of c.info.def.stamps ?? []) {
@@ -79,7 +81,7 @@ export function layFloor(c: Ctx) {
     if (!taut) letGo(c, new Set(t.at))
   })
   if (changed) m.version++
-  comeIn(c)
+  comeIn(c, viewTurn)
 }
 
 /** The tape has gone from under whatever stood on it. (The hero falls by himself: `underfoot`.) */
@@ -118,19 +120,26 @@ function ground(c: Ctx, x: number, y: number): { x: number; y: number } | null {
  * here on one side of the tape only is gone the moment it turns. (Who leaves for any other reason goes after a talk:
  * `refreshNpcs`.)
  */
-function comeIn(c: Ctx) {
+function comeIn(c: Ctx, viewTurn: boolean) {
   const s = c.s
   for (const mk of c.info.marks) {
     const e = mk.ent
-    if (e.t !== 'npc' || !e.hide || !('view' in e.hide) || e.hide.view !== s.view) continue
+    if (e.t !== 'npc' || e.ghost) continue
+    const viewKey = (e.hide && 'view' in e.hide) || (e.when && 'view' in e.when)
+    if (!viewKey || npcPresent(s, c.w, e)) continue
     s.map.npcs = s.map.npcs.filter(n => n.id !== e.id)
   }
+  let addedDusk = false
   for (const mk of c.info.marks) {
     const e = mk.ent
-    if (e.t !== 'npc' || e.ghost || e.join || e.later || !e.hide || s.map.npcs.some(n => n.id === e.id) || condMet(s, c.w, e.hide, -1)) continue
+    if (e.t !== 'npc' || e.ghost || e.join || e.later || (!e.hide && !e.when) || s.map.npcs.some(n => n.id === e.id) || !npcPresent(s, c.w, e)) continue
+    // Hour-conditioned folk arrive out of sight via `stepHourNpcs` unless returning right after a cassette flip.
+    if (hasHourCond(e) && !viewTurn) continue
     if (Math.hypot(mk.x + 0.5 - s.hero.x, mk.y + 0.5 - s.hero.y) < 1) { s.map.laid = -1; continue }
     s.map.npcs.push(npcAt(mk))
+    if (e.id === 'alma.dusk' || e.id === 'mossa.dusk') addedDusk = true
   }
+  if (addedDusk) stepDuskDuel(s)
 }
 
 /** How far a spool under the hero's hand is wound, 0 to 1 (the painter's; null: nobody winds). */

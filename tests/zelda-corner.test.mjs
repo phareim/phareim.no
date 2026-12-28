@@ -301,4 +301,52 @@ describe('the Craft-Paper Cassette J-Card & Analog Cassette A/B Stamp', () => {
       }
     }
   })
+
+  it('dresses corner tags and plates in G4 cut-paper cards & embossed label-maker tape across Side A and Side B', () => {
+    const s = game('overworld', 'start')
+    seeAll(s)
+    const stA = Z.CORNER_TAG_STYLE.flat
+    const stB = Z.CORNER_TAG_STYLE.iso
+
+    // Side A regular area tag -> G4 cream cut-paper card with dark plum ink
+    const areaA = Z.renderCorner(Z.WORLD, s, { side: 'flat', tag: 'NIGHT MARKET' })
+    assert.ok(areaA.px.includes(stA.card.body), 'Side A area tag wears G4 cream card face')
+    assert.ok(areaA.px.includes(stA.card.lit), 'Side A area tag has scissor-cut cream lit rim')
+    assert.ok(areaA.px.includes(stA.card.text), 'Side A area tag uses dark plum ink')
+
+    // Side A nudge (`TAP MAP: MENU`) -> G4 embossed rose label-maker tape
+    const nudgeA = Z.renderCorner(Z.WORLD, s, { side: 'flat', nudge: 'chart' })
+    assert.ok(nudgeA.px.includes(stA.tape.body), 'Side A nudge wears G4 rose label-maker tape')
+    assert.ok(nudgeA.px.includes(stA.tape.lit), 'Side A nudge has label-tape top edge')
+    assert.ok(nudgeA.px.includes(stA.tape.text), 'Side A nudge has embossed cream text')
+
+    // Side B regular area tag -> G4 lines-of-light dark phosphor card
+    const areaB = Z.renderCorner(Z.WORLD, s, { side: 'iso', tag: 'NIGHT MARKET' })
+    assert.ok(areaB.px.includes(stB.card.body), 'Side B area tag wears G4 night card face')
+    assert.ok(areaB.px.includes(stB.card.lit), 'Side B area tag has cyan phosphor lit rim')
+    assert.ok(areaB.px.includes(stB.card.text), 'Side B area tag uses phosphor-white text')
+
+    // Side B nudge (`TAP TAPE: FLIP`) -> G4 Side-B indigo/magenta label tape
+    const nudgeB = Z.renderCorner(Z.WORLD, s, { side: 'iso', nudge: 'gem' })
+    assert.ok(nudgeB.px.includes(stB.tape.body), 'Side B nudge wears G4 indigo label tape')
+    assert.ok(nudgeB.px.includes(stB.tape.lit), 'Side B nudge has magenta top highlight')
+    assert.ok(nudgeB.px.includes(stB.tape.text), 'Side B nudge has rose-white embossed text')
+
+    // Side-map pinned plate + refusal tag -> G4 dusk card
+    const spine = game('spine')
+    const pinnedPic = Z.renderCorner(Z.WORLD, spine, { side: 'flat', tag: 'SIDE A ONLY HERE' })
+    assert.ok(pinnedPic.px.includes(stA.dusk.body), 'Pinned refusal wears G4 dusk card')
+    assert.ok(pinnedPic.px.includes(stA.dusk.lit), 'Pinned refusal has warm cream dusk rim')
+
+    // Every map & area tag fits cleanly with its 1 px outer G4 outline inside CORNER_W x CORNER_H
+    for (const d of Object.values(Z.WORLD.maps)) {
+      for (const n of [d.name, ...(d.areas ?? []).map(a => a.name)]) {
+        const tag = Z.areaTag(n)
+        const parts = Z.cornerParts({ chart: true, pinned: null, tag, side: 'flat' })
+        assert.ok(parts.tag, tag)
+        assert.ok(parts.tag.x >= 1 && parts.tag.x + parts.tag.w <= Z.CORNER_W - 2, `${tag} fits horizontally with 1 px outline`)
+        assert.ok(parts.tag.y >= 1 && parts.tag.y + parts.tag.h <= Z.CORNER_H - 2, `${tag} fits vertically with 1 px outline + drop`)
+      }
+    }
+  })
 })

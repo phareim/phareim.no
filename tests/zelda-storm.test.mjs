@@ -129,6 +129,32 @@ describe('G10 Paperwood bare-card storm', () => {
     assert.ok(maxStepDelta < 0.08, `bare fade stayed smooth (max delta ${maxStepDelta.toFixed(4)}/frame)`)
   })
 
+  it('completes the Clockmaker journey (0 -> 5 -> 10, storm.home + hat tip) in a single 3-breath reducedMotion storm', () => {
+    const storm = Z.createStorm(23)
+    const s = paperwoodHero({ 'deck.leader': true, 'deck.label': true, 'deck.window': true })
+    s.hero.x = Z.STORM_STOPS[0].x + 1.5
+    s.hero.y = Z.STORM_STOPS[0].y
+    Z.triggerStorm(storm, true)
+    const dt = 1 / 60
+    const seenStops = []
+    let tipped = false
+    for (let k = 0; k < 60 * 130 && storm.active; k++) {
+      const target = Z.STORM_STOPS[storm.stop]
+      s.hero.x = target.x + 1.5
+      s.hero.y = target.y + 1.5
+      const out = Z.stepStorm(storm, s, dt, true)
+      if (out.figure?.visible) {
+        if (seenStops.at(-1) !== out.figure.stop) seenStops.push(out.figure.stop)
+        if (out.figure.tip) tipped = true
+      }
+    }
+    assert.deepEqual(seenStops, [0, 5, 10], 'three reducedMotion breaths stride cleanly across stops 0 -> 5 -> 10')
+    assert.equal(s.flags['storm.seen'], true)
+    assert.equal(s.flags['storm.found'], true)
+    assert.equal(s.flags['storm.home'], true)
+    assert.equal(tipped, true, 'Clockmaker lifts his hat at stop 10 within one reducedMotion storm')
+  })
+
   it('triggers on 3rd deck outdoors in Paperwood, pauses during dialog, resets on leaving, and rolls 1-in-4 later', () => {
     const storm = Z.createStorm(5)
     const s = paperwoodHero({ 'deck.leader': true, 'deck.label': true })

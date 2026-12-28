@@ -294,7 +294,7 @@ import { CORE as WORLD, worldStartingAt } from './world/core'
 import { FOOT_SPOT, HOME_SPOT, SIGNS, STAIR_MID, STAIRS, TERRACE, frontOf, onStairs, onTerrace, signAt, signs, stepAt } from './world/stairs'
 import { DUNGEON_BITS } from './world/dungeon-bits'
 import { duskBlades, farHeard, partsHeard, songNow } from './music'
-import { bootPlan, doorAhead, holdStep, loadDungeons, newHold, sideAhead, withRetry } from './dungeonLoad'
+import { bootPlan, cabinetAhead, doorAhead, holdStep, loadDungeons, newHold, sideAhead, withRetry } from './dungeonLoad'
 import { createRenderer, type FrameUI, type Renderer, type ViewFactory } from './render/renderer'
 import { ease, turnMove, viewSide } from './render/turn'
 import { ruleLoose, ruleMove } from './viewRule'
@@ -413,6 +413,8 @@ const emit = defineEmits<{
   /** The sign the hero stands before (-1: none), and a press of A there. */
   sign: [at: number]
   open: [at: number]
+  /** A cabinet or door into another theme is within reach (`lookAhead`): warm its chunk ahead of pressing A. */
+  near: [theme: string]
 }>()
 
 const RETURN_KEY = 'portal.return'
@@ -545,13 +547,27 @@ const doorHold = newHold(fetchChunk, {
   built: s => renderer?.built(s) ?? true,
 })
 
+/** Where the hero stood when cabinets were last checked (1-tile bucket), and which themes were already reported. */
+let lookedCabAt = ''
+const nearThemes = new Set<string>()
 /** Where the hero stood when it was last asked whether a door into the far maps is near. */
 let lookedAt = ''
-/** The hero has come near a door into the far maps, or one into a side view: the chunk is fetched while there is nothing else to do. */
+/** The hero has come near a cabinet, a door into the far maps, or one into a side view: the chunk is fetched while there is nothing else to do. */
 function lookAhead() {
+  const { map, hero } = state
+  if (!carded) {
+    const cabAt = `${map.id}|${Math.floor(hero.x)}|${Math.floor(hero.y)}`
+    if (cabAt !== lookedCabAt) {
+      lookedCabAt = cabAt
+      for (const id of cabinetAhead(WORLD, map.id, hero)) {
+        if (nearThemes.has(id)) continue
+        nearThemes.add(id)
+        emit('near', id)
+      }
+    }
+  }
   // (Every way there is held for the blade: whoever has none, a visitor in town, downloads nothing.)
   if ((!WORLD.lazy?.pending && sideStage()) || !state.inv.sword) return
-  const { map, hero } = state
   const here = `${map.id}|${hero.x >> 2}|${hero.y >> 2}`
   if (here === lookedAt) return
   lookedAt = here
@@ -2843,6 +2859,8 @@ onMounted(async () => {
         state: () => state,
         async enterStation(map, at, terrace) {
           if (!(map in WORLD.maps)) await loadDungeons()
+          const sc = renderer?.scenery(map)
+          if (sc) await sc
           if (!alive || !(map in WORLD.maps)) return
           const ev: GameEvent[] = []
           enterMap(WORLD, state, map, 'start', ev, at ?? undefined)

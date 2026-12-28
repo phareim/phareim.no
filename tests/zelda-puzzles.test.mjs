@@ -4,11 +4,21 @@
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { load } from './zelda-load.mjs'
 
 let Z
-before(async () => { Z = await load() })
+let KITS
+before(async () => {
+  Z = await load()
+  const esbuild = createRequire(import.meta.url)('esbuild')
+  const out = esbuild.buildSync({
+    entryPoints: [join(dirname(fileURLToPath(import.meta.url)), '..', 'themes', 'zelda', 'engine', 'puzzles', 'kits.ts')],
+    bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
+  })
+  KITS = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
+})
 
 const inp = (o = {}) => ({ move: { x: 0, y: 0 }, a: false, aPress: false, bPress: false, cycle: false, autoFace: false, ...o })
 const DIR = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
@@ -433,7 +443,7 @@ describe('kits for the generator', () => {
     let def = base
     const conds = []
     for (const [id, x, y] of [['beam-mirrors', 1, 1], ['sluice', 6, 4]]) {
-      const r = Z.stampKit(def, Z.puzzleKits.find(k => k.id === id), x, y, `r1.${id}`)
+      const r = KITS.stampKit(def, KITS.puzzleKits.find(k => k.id === id), x, y, `r1.${id}`)
       def = r.def
       conds.push(r.solved)
     }

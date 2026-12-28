@@ -132,7 +132,7 @@ export const OVERWORLD: MapDef = {
     'TT~~~~~~~~~~~~~~~~~~=------Æ-å-Å---Ș--TTTT....,,,,,,.....;;;;.....*....TT..,,..~~~~~~~~~~~~~~~~~~~~~,,.T',
     'TT~~~~~~~~~~~~~~~~~~=--é----æ-ø-------TTTTT..,.................;;......TT..,..~~~~~~~~~~~~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~Ē~TTTTTT.,..:.....*.............:..TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
-    'TT~~~~~~~~~~~~~~~~~~ĳ~~~~~~~~~~~~~~~~~TTTTT..,.....*..*..e.............TT..,.~~~~~~~~~.ŏ.~~~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~ĳ~~~~~~~~~~~~~~~~~TTTTT..,.....*..*..e.............TT..,.~~~~~~~~~Ŏŏ.~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTT...,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,===========.6.~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~Ƒ~~~~~~~~~~~~~~~~~TTTT:...;;;.......:.......;;.....,,,,,.~~~~~~~~~...~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~Ƥ~~~~~~~~~~~~~~~~~TTTT...;;;;;..rrr.....*..........TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
@@ -482,6 +482,7 @@ export const OVERWORLD: MapDef = {
     '3': {
       ent: {
         t: 'npc', id: 'keeper', look: 'keeper', dir: 'left',
+        hide: { flags: ['item:prism', 'item:artHop'], hour: [0, 40] },
         talk: [
           {
             when: { notFlag: 'item:sword' },
@@ -670,6 +671,15 @@ export const OVERWORLD: MapDef = {
     // ---- Mirror Lake ----
     '6': { ent: { t: 'chest', id: 'ow.island', item: 'bits50' } },
     'ŏ': { ent: { t: 'npc', id: 'then.lake.keeper', look: 'keeper', dir: 'down', ghost: true, talk: [] } },
+    // At dusk after the sun moves again, he comes down to clock it from the island (`engine/day.ts`); Side B swaps to his 1986 ghost.
+    'Ŏ': {
+      ent: {
+        t: 'npc', id: 'keeper.lake', look: 'keeper', dir: 'down',
+        when: { flags: ['item:prism', 'item:artHop'], hour: [0, 40] },
+        hide: { view: 'iso' },
+        talk: [{ lines: ['KEEPER: SHH. IT IS NEARLY DOWN. ...20:31.'] }],
+      },
+    },
     '/': {
       tile: 'S',
       ent: {

@@ -66,6 +66,25 @@ export const PAPER_CORNER_COLORS = {
   crtRim: '#2ff3ff',
 } as const
 
+/**
+ * G4 cut-paper card & embossed label-maker tape palettes for corner tags & plates,
+ * matching `render/hudPaper.ts` (`STOCK` / `LABEL` / `INK`) pixel-for-pixel across Side A & Side B.
+ */
+export const CORNER_TAG_STYLE = {
+  flat: {
+    card: { body: '#f0e2c6', fleck: '#e2cfae', lit: '#fffaec', shade: '#c0a488', line: '#0b0616', text: '#2a1838', shadow: null as string | null, fall: 'rgba(11,6,22,0.5)' },
+    dusk: { body: '#241a3c', fleck: '#30234c', lit: '#f0d8b4', shade: '#a88c86', line: '#0b0616', text: '#fff6e5', shadow: null as string | null, fall: 'rgba(11,6,22,0.5)' },
+    tape: { body: '#b02a5c', fleck: '#b02a5c', lit: '#e0608a', shade: '#701438', line: '#0b0616', text: '#fff4e4', shadow: '#701438' as string | null, fall: 'rgba(11,6,22,0.5)' },
+  },
+  iso: {
+    card: { body: '#0b0a2a', fleck: '#1b1a56', lit: '#5cf8e0', shade: '#2a7f9c', line: '#04040e', text: '#d8f4ff', shadow: null as string | null, fall: 'rgba(4,4,14,0.55)' },
+    dusk: { body: '#0b0a2a', fleck: '#1b1a56', lit: '#2a7f9c', shade: '#1f5a80', line: '#04040e', text: '#d8f4ff', shadow: null as string | null, fall: 'rgba(4,4,14,0.55)' },
+    tape: { body: '#141a5c', fleck: '#141a5c', lit: '#ff5fd0', shade: '#8a2a7c', line: '#04040e', text: '#ffd0f4', shadow: '#8a2a7c' as string | null, fall: 'rgba(4,4,14,0.55)' },
+  },
+} as const
+
+export type CornerTagKind = keyof typeof CORNER_TAG_STYLE.flat
+
 /** The paper-fold step: permanently full Paper Theatre Craft-Paper J-Card (`TURN_STEPS`). */
 export function paperStep(paper?: number): number {
   if (paper === undefined) return TURN_STEPS
@@ -978,6 +997,44 @@ export function stampPlate(B: Buf, text: string, b: Box, skin: CornerSkin = CORN
   B.plate(b, text, WHITE, skin.dim, skin.outline)
 }
 
+/**
+ * Paint a G4-dressed corner tag or plate directly into `Buf`:
+ * - `'card'` / `'dusk'`: cut-paper card with notched corners, top-left lit scissor rim, bottom-right bevel, subtle fleck,
+ *   1 px dark ink outline, and crisp 1 px drop shadow (matching `hudPaper.ts` `sheet()`).
+ * - `'tape'`: embossed label-maker tape with machine-cut vertical end teeth, top highlight, bottom bevel, 1 px ink rim,
+ *   and shadowed embossed lettering (matching `hudPaper.ts` `label()`).
+ */
+export function stampPaperTag(B: Buf, b: Box, text: string, side: ViewSide, kind: CornerTagKind) {
+  const st = CORNER_TAG_STYLE[side][kind]
+  const isTape = kind === 'tape'
+  const on = (i: number, j: number): boolean => {
+    if (i < 0 || j < 0 || i >= b.w || j >= b.h) return false
+    if (isTape) return !((i === 0 || i === b.w - 1) && j % 2 === 1)
+    return !((i === 0 || i === b.w - 1) && (j === 0 || j === b.h - 1))
+  }
+  for (let j = -1; j <= b.h + 1; j++) {
+    for (let i = -1; i <= b.w + 1; i++) {
+      if (on(i, j)) {
+        if (isTape) {
+          B.set(b.x + i, b.y + j, j === 0 ? st.lit : j === b.h - 1 ? st.shade : st.body)
+        } else {
+          const cutLit = !on(i, j - 1) || !on(i - 1, j)
+          const cutShade = !on(i, j + 1) || !on(i + 1, j)
+          const speck = ((i * 73 + j * 151) & 63) === 0
+          B.set(b.x + i, b.y + j, cutLit ? st.lit : cutShade ? st.shade : speck ? st.fleck : st.body)
+        }
+      } else if (on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1)) {
+        B.set(b.x + i, b.y + j, st.line)
+      } else if (on(i - 1, j - 1) || on(i - 1, j - 2)) {
+        if (B.get(b.x + i, b.y + j) === null) B.set(b.x + i, b.y + j, st.fall)
+      }
+    }
+  }
+  const end = b.x + b.w - 3
+  if (st.shadow) B.text(text, b.x + 3, b.y + 4, st.shadow, end)
+  B.text(text, b.x + 3, b.y + 3, st.text, end)
+}
+
 /** The 4 × 4 order the away steps thin the picture by. */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 
@@ -1027,30 +1084,27 @@ export function renderCorner(world: World, s: GameState, st: CornerState = {}, s
   paintGem(B, s, shape, parts, st, skin)
   if (shape.pinned && parts.chain && parts.plate) {
     stampChain(B, parts.chain, skin)
-    stampPlate(B, shape.pinned, parts.plate, skin)
+    stampPaperTag(B, parts.plate, shape.pinned, side, 'dusk')
   }
   if (st.rule) {
     const text = CASSETTE_TAGS[st.rule]
     const w = textWidth(text) + 6
-    const badgeEdge = st.rule === 'iso' ? PAPER_CORNER_COLORS.crtRim : PAPER_CORNER_COLORS.stripeA
-    B.plate({ x: parts.frame.x - w - 3, y: parts.frame.y, w, h: PLATE_H }, text, '#fff6e5', badgeEdge, inkCol)
+    stampPaperTag(B, { x: parts.frame.x - w - 3, y: parts.frame.y, w, h: PLATE_H }, text, st.rule, 'card')
   }
   if (parts.tag && shape.tag) {
     const isJammed = !st.reduced && shape.tag === STAND_CLEAR
     const jamDx = isJammed ? (Math.floor((st.time ?? 0) * 24) % 2 === 0 ? -1 : 1) : 0
     const tagBox = jamDx
-      ? { ...parts.tag, x: Math.max(0, Math.min(B.w - parts.tag.w, parts.tag.x + jamDx)) }
+      ? { ...parts.tag, x: Math.max(1, Math.min(B.w - parts.tag.w - 2, parts.tag.x + jamDx)) }
       : parts.tag
-    const edge = st.nudge || isJammed
-      ? skin.hot
-      : shape.pinned && shape.tag === refusalTag(shape.pinned)
-        ? skin.dim
-        : shape.tag === CASSETTE_TAGS.iso
-          ? PAPER_CORNER_COLORS.crtRim
-          : shape.tag === CASSETTE_TAGS.flat
-            ? PAPER_CORNER_COLORS.stripeA
-            : PAPER_CORNER_COLORS.flap
-    B.plate(tagBox, shape.tag, '#fff6e5', edge, inkCol)
+    const isRefusal = !!(shape.pinned && shape.tag === refusalTag(shape.pinned))
+    const tagKind: CornerTagKind = st.nudge || isJammed ? 'tape' : isRefusal ? 'dusk' : 'card'
+    const tagSide: ViewSide = shape.tag === CASSETTE_TAGS.iso
+      ? 'iso'
+      : shape.tag === CASSETTE_TAGS.flat
+        ? 'flat'
+        : side
+    stampPaperTag(B, tagBox, shape.tag, tagSide, tagKind)
   }
   if (away) {
     const keep = (4 - away) * 4

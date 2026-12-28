@@ -207,7 +207,9 @@ it until the king is down, and are scratched out then).
 **Combat art, hero moves, wild monsters & Monster Book** (2026-12-09).
 - *Hero poses & combat patterns*: The sword sweep quantises to sixteen angles (`render/bladeAngles.ts`), with 7 extra hero poses across all 48 shapes (`idle_blink`, `idle_look`, `idle_ready`, `push_1`, `hop`, `dive`, `atk_up`; expressive idle breathing, low-HP sweat). Six expanded combat patterns live in `engine/hero.ts`, `engine/moves.ts`, `engine/echo.ts`, and `engine/side.ts`: **Heavy Cleave** (delayed 3rd hit with `CLEAVE_RING` shockwave), **Parry Riposte** (a counter-cut during `SLIP`'s edge), **Lance Thrust** (Roll from full sword charge), **Super Whirl** (hold A `>= 1.15s` for a 2-turn double spin), **Echo Resonance** (bonus damage + burst when Hero and Echo strike the same foe in one lap), and **Side-View Rising Uppercut** (midair `Up + A` once-per-jump lift).
 - *Wild monsters*: past the first nine kinds, eight live in the coast's, the graves', the Wildwood's and the labs' ground (`engine/wildFoes.ts`: crab, wisp, wraith, boar, toad, glitch, coil, floater; pictures `render/spritesExpandedFoes.ts`), each with its own tell, floor stencil and rule (armour, phase, shock).
-- *Monster Book (`BOOK` tab, default key `B`)*: `bestiary.ts` (catalog, spoiler-free lore, optional `sideB` print-through margin notes, and boss veteran-save backfill), `kills.ts` (lightweight engine kill tracking and `book.complete` 30/30 check, also backfilled in `parseSave()`, kept separate from `world/core.ts` to preserve `/` bundle budget), `render/bookPage.ts` (every foe a map of the world holds, no other; filterable `ALL`/`FOES`/`BOSS` grid, notched gold `COMPLETE` seal at 30/30, portrait/lore detail panel resolving 2× portraits through `render/pics.ts` `getSideFolkPic` with `sheet.ts` fallback; on Side B (`s.view === 'iso'`), switches to its phosphor carbon-copy edition with cyan/magenta rim, portrait scanlines, `SIDE B` margin stamp, and `entry.sideB` notes), `bookShell.ts`, and `BookPageButtons.vue`. Clickable top menu tabs let mouse/touch players switch directly between `ITEMS`, `MOVES`, `MAP`, `BOOK`, `LOG`, and `KEYS`.
+- *Monster Book (`BOOK` tab, default key `B`)*: `bestiary.ts` (catalog, spoiler-free lore, complete 30/30 `sideB` phosphor print-through margin notes, and boss veteran-save backfill), `kills.ts` (lightweight engine kill tracking and `book.complete` 30/30 check, also backfilled in `parseSave()`, kept separate from `world/core.ts` to preserve `/` bundle budget), `render/bookPage.ts` (every foe a map of the world holds, no other; filterable `ALL`/`FOES`/`BOSS` grid, notched gold `COMPLETE` seal at 30/30, portrait/lore detail panel resolving 2× portraits through `render/pics.ts` `getSideFolkPic` with `sheet.ts` fallback; on Side B (`s.view === 'iso'`) or via the interactive in-book `SIDE A` / `SIDE B` edition pill (`bookShell.ts` / `BookPageButtons.vue`, unlocked with THE B-SIDE), switches to its phosphor carbon-copy edition with cyan/magenta rim, portrait scanlines, `SIDE B` margin stamp, and `entry.sideB` notes). Clickable top menu tabs let mouse/touch players switch directly between `ITEMS`, `MOVES`, `MAP`, `BOOK`, `LOG`, and `KEYS`.
+- *Blade mastery (`moves.mastered`)*: Mastering all nine moves on `MOVES` sets `moves.mastered` (also backfilled in `parseSave()`), unlocking the fifth NEW LOOK preset (`MASTER`) and once-only reactions from Bert, Folio, and Petter.
+- *Zone acoustics (`audio.ts`)*: `sfxVerbGain` adjusts reverb send by room type (`indoor`, `dungeon`/`lab`/`understory`, outdoors) alongside cardboard paper foley on pushed blocks and doors.
 - *Tests*: `tests/zelda-book-page.test.mjs`, `tests/zelda-new-combat.test.mjs`, and `tests/zelda-wild-monsters.test.mjs`. `node scripts/zelda-lab/hero-sheet.mjs <out.png>` draws the hero's contact sheet.
 
 **The woods are a lightbox** (`render/paper/forest.ts`). Every tree tile (`T`) of an outdoor map belongs to one mass. `forestSheets.ts` measures how deep each pixel is in it and cuts the mass into six stacked sheets: leaf litter on the ground (exactly the tiles nobody can walk on), then crowns, each further in and higher, with lobed cut edges, lamps in some of the gaps, hollows, and small shapes cut from the roof. `forestTrees.ts` draws the trees and undergrowth along the edge, a few plies each. How tall a tree may be follows from how much wood lies north of it, so a crown never hides the road. `forestInk.ts` is the one table of colours per look (`coast`, `wild`, `paper`, `understory`), with Side B and unprinted card worked out from it; the art itself is ink numbers, and `forestMaterial.ts` looks them up. A set-piece in a wood (`zones/`) needs its tile in `KEPT_CLEAR`. `UNPRINTED[mapId] = (x, y) => 0..1` takes the print off a wood, tile corner by tile corner. The chunks in view (`SEEN`: what the camera of `stage.ts` holds on a wide screen and on one held upright, kept off the map's rim as the camera is) are printed when the map is entered (`build`), the rest a piece at a time over the next few seconds (`more`, 5 ms a frame, nearest the hero first): coming into the Paperwood costs the forest about a tenth of a second instead of a whole one.
@@ -862,6 +864,9 @@ every outdoor map; interiors and dungeons keep their own light.
   the town has none, dungeons, bosses, key carriers and
   tough foes are untouched. A sentry (a grazer too) leaves at noon and has no
   night twin.
+- **Two who keep the time** (`Cond.hour`, `engine/day.ts` `stepHourNpcs`, `engine/dusk.ts`). After the Sun Prism, two dusk sights run on `GameState.daytime` and appear or leave strictly out of sight (by `day.ts`'s `MARGIN`, checked at 1 Hz; Side B hides them so 1986 ghosts stay uncloned). Every quest giver remains at their home mark at every hour until all of their gifts are given:
+  - *Mirror Lake (`0–40 s`)*: once `item:prism` and `item:artHop` are owned, the Keeper leaves Home Glade and stands on Mirror Lake island (`keeper.lake`, `(86, 35)`) to clock the sunset (`20:31`, two minutes earlier than Thursday's `20:33`).
+  - *Outside Mossa's cottage (`0–60 s`)*: once `item:prism`, `pw.done`, `pw.home`, `pw.alma.met`, and Mossa's waffle and glowshroom gifts are all done, kitchen Mossa and stationary Alma step onto Wildwood Shore (`alma.dusk` `(74, 35)`, `mossa.dusk` `(77, 35)`), sparring on the sixteen strokes of `ELEVEN` during `0–11 s` (synced to `music.ts` `duskBlades`, with sword poses `alma_guard`/`alma_cut` and `mossa_guard`/`mossa_cut`) and catching their breath until `60 s`.
 - **Trying it.** `/?daytime=dusk|night|dawn|noon|<seconds>` starts the
   clock at that hour (light and woods): after the prism, and before it only
   in development. Lab and live checks used `scripts/zelda-lab/cdp.mjs` on the
@@ -957,7 +962,7 @@ squares. Two of it:
   Cassette Reel button beside it (pinned with `SIDE A ONLY HERE` on side maps). Under
   the frame (beside the stub: as low as under a chart, clear of a room's
   counters) a **tag** stands 1.6 s: the view's name after a turn, a pinned
-  cassette's refusal, a lesson. The area's own name is not on it: the HUD's
+  cassette's refusal, a lesson — dressed in the G4 cut-paper card look (Side A cream card, embossed rose label-maker tape for nudges/`STAND CLEAR`, dusk card for pinned refusals; Side B cyan/magenta lines-of-light cards). The area's own name is not on it: the HUD's
   banner says that. Three real buttons lie over the picture, placed from
   `cornerLayout` 14 px from the top and the right inside the safe area: the
   **chart** (`.zelda-mini`) opens the menu on its MAP page, as M does; its
@@ -1240,7 +1245,7 @@ squares. Two of it:
     only when the flag is set (0 B on `/`). It runs on a borrowed save
     (`CARD_SAVE`, zero writes to `localStorage`, profile sync, or wallet)
     through eight scripted stations (~1 min), recording frame times (median,
-    p95, max, >25 ms), `linkProgram` calls, texture upload bytes, WeakRef live
+    p95, max, >25 ms), per-door dark durations (`doorMs`), Station 4 channel sweeps (`setStageCardOverrides` in `stage.ts`), `linkProgram` calls, texture upload bytes, WeakRef live
     canvases/MB, and first-picture ms. At the end, `TestCard.vue` shows a retro
     TV calibration card (eight station bars against a 16.7 ms line plus 1/2/3 px
     shimmer stripes) with `SEND` (via `postFeedback`, `card: 1`, no save) or
@@ -1481,11 +1486,11 @@ what is on the head (headband, bow, nothing) and its colour, skin, shirt,
 stripe, belt, what is worn below (trousers, shorts, skirt, dress) and its
 colour, shoes. BOY is the hero as first drawn, GIRL the same hero with long
 hair, a bow and a skirt, RANDOM rolls one, MY FIGURE (only when a made
-figure dresses the hero, see below) goes back to wearing that, and four
+figure dresses the hero, see below) goes back to wearing that, and five
 milestone presets (`SECRET_LOOKS` / `unlockedLooks` / `applySecretLook` in
-`render/heroLook.ts`: `SIDE B`, `SUNSET`, `ALMA`, `INKED`) appear as their
+`render/heroLook.ts`: `SIDE B`, `SUNSET`, `ALMA`, `INKED`, `MASTER`) appear as their
 flags are earned, preserving the player's chosen skin tone while keeping every
-row editable. The mirror shows the real frames walking in three directions and
+row editable; the mirror reflects Side A / Side B lighting once THE B-SIDE is owned. The mirror shows the real frames walking in three directions and
 holding a find up. Nothing is worn before WEAR IT; NEVER MIND, Escape or a tap
 beside the box leave the hero as they were.
 
@@ -1578,6 +1583,7 @@ game: walk onto a door exit, or press A at a solid one and read its lines,
 and the door closes; when it is shut the engine emits `{ type: 'exit', id,
 to }` and stays in mode `exit`. All exits are in the town (cabinets, board,
 HANGAR door, kiosk, DJ booths, terminals); the shell saves and navigates.
+Walking within 3 tiles of a theme cabinet (`cabinetAhead` in `dungeonLoad.ts`, `near` emit from `Zelda.vue`) prefetches that theme's landing chunk on idle (`themes/portal/Landing.vue`, skipped under `Save-Data`); if a deploy invalidated the old build, it triggers `app:manifest:update` (with a one-shot `sessionStorage`-guarded reload fallback in `themes/index.ts`) so the cabinet still opens cleanly.
 
 **Checks.** `npm run test:zelda` (run by the deploy; the Wildwood's own checks
 are in `docs/games/wildwood.md`; how tests are written: `docs/site.md`). Played
@@ -1601,7 +1607,7 @@ screen are the layout matrix (`zelda-layout`). The dungeon pieces (trap gates, t
 view rule is `tests/zelda-view-rule.test.mjs` (every mover on
 both sides, the refusals, a scripted solve, the validator's failures); the A button's picture `tests/zelda-action-button.test.mjs`, the side view
 `tests/zelda-side.test.mjs`, the Paperwood storm `tests/zelda-storm.test.mjs`,
-frame pacing `tests/zelda-pace.test.mjs`, and the Test Card `tests/zelda-card-tour.test.mjs` / `tests/zelda-card-meter.test.mjs`. The shell (`Zelda.vue`) is not run by these: after a
+frame pacing `tests/zelda-pace.test.mjs`, diorama craft `tests/zelda-diorama.test.mjs`, cabinet preloading `tests/portal-preload.test.mjs`, and the Test Card `tests/zelda-card-tour.test.mjs` / `tests/zelda-card-meter.test.mjs`. The shell (`Zelda.vue`) is not run by these: after a
 change to it, run `npm run smoke:zelda` against `npm run dev`
 (`docs/site.md` → "How tests are written here").
 The town's own

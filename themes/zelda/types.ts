@@ -455,6 +455,7 @@ export type Cond =
   | { session: boolean } // logged in on auth.phareim.no (true) or not (false); never saved
   | { view: ViewSide } // the view rule in force now (`GameState.view`); never saved
   | { eve: true } // the last or the first day of the year where the visitor is (`GameState.eve`); never saved
+  | { hour: readonly [number, number] } // seconds of the day [from, to) wrapping mod DAY_LENGTH; false while daytime is null
 
 export interface TalkBranch {
   /** First branch whose condition holds is spoken. No condition = default. */
@@ -562,6 +563,8 @@ export type EntDef =
   }
   | {
     t: 'npc'; id: string; look: NpcLook; dir?: Dir; talk: TalkBranch[]; wander?: boolean
+    /** Only there while this holds (checked alongside `hide`). */
+    when?: Cond
     /** Not there while this holds (checked on load, after every talk and, where it asks which side the tape is on, on every turn). */
     hide?: Cond
     /** Once `hide` lets go of it, it is there the next time its map is entered: never put out under the hero's eyes. */
@@ -1008,6 +1011,8 @@ export interface Npc {
   x: number
   y: number
   dir: Dir
+  /** Optional pose suffix (`${look}_${pose}`) driven by living schedules such as the dusk practice duel. */
+  pose?: string
   home: Vec
   wander: boolean
   t: number

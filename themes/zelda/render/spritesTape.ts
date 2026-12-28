@@ -133,10 +133,59 @@ const driver: Rows = [
   '...kkkkkk.kkkkkk....',
 ]
 
+// G9.8 (S10 dusk sword practice): Alma with her practice blade raised in guard, and lunging into a horizontal cut.
+const almaGuard: Rows = rowsAt(alma, 7, [
+  'khk..khSkSSSkSSk..kk',
+  '.kk..kkSSSSSRSSk.kwk',
+  '......kSSSSRSSSkkwWk',
+  '......kSSSSkkSk.kwWk',
+  '.......kkSSSSkkkwWk.',
+  '....kkkkkkSSkkkwWk..',
+  '...kyyYkwwkkwwkYyk..',
+  '..kyyyYYkkyYkkkySSk.',
+  '..kyYyykSSPPkYykyyk.',
+  '..kyYkykSSpPkyykkk..',
+  '..kyYYkyykPPkYYYk...',
+  '...kyyykkkpPkyyk....',
+  '...kkykyyyyyyyykk...',
+  '....kKkYYYYYYYYkk...',
+  '....kyyyYkyyYyYYk...',
+  '...kyyyYkyyYYyYYk...',
+  '...kyyyYkKyyYkyYYk..',
+  '..kyyyYkKKkyYkyYYk..',
+  '..kyyYkkKKk.kKkyYk..',
+  '..kyyYkkKKk.kKKkYk..',
+  '..kkkkkKKk...kKKkkk.',
+  '.....kNNNk...kNNNk..',
+  '.....kkkkk...kkkkk..',
+])
+const almaCut: Rows = rowsAt(almaGuard, 12, [
+  '.....kkkkkkSSkkkk.kw',
+  '....kyyYkwwkkwwkYkkw',
+  '...kyyyYYkkyYkyykkkk',
+  '...kyYyykSSkSSywwwwW',
+  '...kyYkykSSkYykWWWWk',
+  '...kyYYkyykPPkYkkkk.',
+  '....kyyykkkpPkyyyk..',
+  '....kkykyyyyyyyykk..',
+  '.....kKkYYYYYYYYkk..',
+  '....kyyyYkyyYyYYYk..',
+  '...kyyyYkyyYYkyYYk..',
+  '...kyyyYkKyyYkkyYYk.',
+  '..kyyyYkKKkyYk.kyYYk',
+  '..kyyYkkKKk..k.kkyYk',
+  '..kyyYkkKKk...kkKkYk',
+  '..kkkkkKKk.....kkkkk',
+  '....kNNNk......kNNNk',
+  '....kkkkk......kkkkk',
+])
+
 export const TAPE_RAW: Record<string, Rows> = {
   alma_0: alma,
   // (Only her hair is not standing still.)
   alma_1: edit(alma, [0, 3, '.'], [1, 3, 'k'], [0, 7, 'k'], [1, 7, 'h'], [2, 7, 'h'], [3, 7, 'k'], [0, 6, 'k'], [1, 8, 'k'], [2, 8, 'h'], [3, 8, 'k'], [2, 9, 'k'], [2, 4, 'h'], [0, 4, 'k']),
+  alma_guard: almaGuard,
+  alma_cut: almaCut,
   // What she has done with the morning.
   woodpile_0: WOODPILE, woodpile_1: WOODPILE,
   item_watch_0: edit(WATCH, [8, 8, 'c'], [5, 11, 'p'], [7, 11, 'p'], [6, 12, 'p']),

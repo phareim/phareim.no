@@ -18,7 +18,7 @@ let L
 before(async () => {
   Z = await load()
   const out = esbuild.buildSync({
-    stdin: { contents: `export { dayLook } from './render/daylight'; export { resolveParams } from './viewParams'`, resolveDir: root, loader: 'ts' },
+    stdin: { contents: `export { dayLook } from './render/daylight'; export { resolveParams } from './viewParams'; export * from './engine/dusk'`, resolveDir: root, loader: 'ts' },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
   })
   L = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
@@ -193,5 +193,150 @@ describe('the light of the hour', () => {
       assert.ok(Math.abs(d.shadow - prev.shadow) < 0.05, `shadow strength jumps at ${t}`)
       prev = d
     }
+  })
+})
+
+describe('S10: two who keep the time', () => {
+  it('evaluates Cond.hour with wrap-around and stays false before the Sun Prism', () => {
+    assert.equal(L.hourIn(null, [0, 40]), false, 'always false when daytime is null')
+    assert.equal(L.hourIn(0, [0, 40]), true)
+    assert.equal(L.hourIn(39.9, [0, 40]), true)
+    assert.equal(L.hourIn(40, [0, 40]), false)
+    assert.equal(L.hourIn(715, [700, 40]), true, 'wraps across 720 -> 0')
+    assert.equal(L.hourIn(15, [700, 40]), true, 'wraps into start of day')
+    assert.equal(L.hourIn(50, [700, 40]), false)
+  })
+
+  it('keeps every quest/gift giver at their mark at every hour of the day while their quest or gift is still open', () => {
+    const s = Z.createGame(Z.WORLD, { seed: 2 })
+    // Even if Prism is owned (day running), any NPC whose gift/greeting is not yet given stays home 0..719!
+    s.inv.sword = true
+    s.inv.prism = true
+    s.flags['item:sword'] = true
+    s.flags['item:prism'] = true
+    // Test Keeper before item:artHop (gift open) across all 720 seconds of the day on overworld.
+    Z.enterMap(Z.WORLD, s, 'overworld', 'glade', [])
+    for (let t = 0; t < Z.DAY_LENGTH; t += 15) {
+      Z.setDaytime(Z.WORLD, s, t)
+      assert.ok(s.map.npcs.some(n => n.id === 'keeper'), `keeper missing at Home Glade at t=${t} while artHop is still open`)
+      assert.ok(!s.map.npcs.some(n => n.id === 'keeper.lake'), `keeper.lake should not appear at t=${t} before artHop`)
+    }
+    // Test Mossa in kitchen with each individual gift/greeting still open (waffle, heartPiece, pw.home, pw.alma.met).
+    for (const missing of ['got:mossa:waffle', 'got:mossa:heartPiece', 'pw.home', 'pw.alma.met']) {
+      const m = Z.createGame(Z.WORLD, { seed: 2 })
+      for (const f of L.DUSK_DUEL_FLAGS) if (f !== missing) m.flags[f] = true
+      m.inv.prism = true
+      Z.enterMap(Z.WORLD, m, 'mossa', 'door', [])
+      for (let t = 0; t < Z.DAY_LENGTH; t += 15) {
+        Z.setDaytime(Z.WORLD, m, t)
+        assert.ok(m.map.npcs.some(n => n.id === 'mossa'), `mossa missing from kitchen at t=${t} while ${missing} is unset`)
+      }
+      // Same on Wildwood Shore: dusk duelists must NOT spawn while any gift/greeting is still open.
+      Z.enterMap(Z.WORLD, m, 'wildwood', 'mossa', [])
+      for (let t = 0; t < Z.DAY_LENGTH; t += 15) {
+        Z.setDaytime(Z.WORLD, m, t)
+        assert.ok(!m.map.npcs.some(n => n.id === 'alma.dusk' || n.id === 'mossa.dusk'), `dusk duelists spawned at t=${t} with ${missing} unset`)
+      }
+    }
+  })
+
+  it('brings Alma & Mossa out on Wildwood Shore at dusk 0..60, syncs all 16 strokes of ELEVEN on 0..11, rests 11..60, and never pops in sight', () => {
+    const s = Z.createGame(Z.WORLD, { seed: 9 })
+    for (const f of L.DUSK_DUEL_FLAGS) s.flags[f] = true
+    s.flags['item:cassette'] = true
+    s.inv.sword = true; s.inv.prism = true
+    Z.enterMap(Z.WORLD, s, 'wildwood', 'mossa', [])
+    s.sight = { x: 13, y: 11 }
+    s.mode = 'play'; s.dialog = null
+
+    // At dusk t=0: alma.dusk & mossa.dusk are out on the lawn, stationary alma is hidden (no clone!).
+    Z.setDaytime(Z.WORLD, s, 0)
+    const alma = () => s.map.npcs.find(n => n.id === 'alma.dusk')
+    const mossa = () => s.map.npcs.find(n => n.id === 'mossa.dusk')
+    assert.ok(alma() && mossa(), 'both dusk duelists stand on Wildwood Shore at t=0')
+    assert.ok(!s.map.npcs.some(n => n.id === 'alma'), 'stationary Alma hidden while dueling (no clone)')
+
+    // Verify all 16 ELEVEN strokes fire 'cut' poses across 0..11 s.
+    let almaCuts = 0, mossaCuts = 0
+    for (const step of L.ELEVEN_STROKES) {
+      const t = step * (11 / 64) + 0.01
+      Z.setDaytime(Z.WORLD, s, t)
+      if (alma()?.pose === 'cut') almaCuts++
+      if (mossa()?.pose === 'cut') mossaCuts++
+    }
+    assert.equal(almaCuts, 9, 'Alma strikes on the 8 even + final lock strokes of ELEVEN')
+    assert.equal(mossaCuts, 8, 'Mossa answers on the 8 odd strokes of ELEVEN')
+
+    // Talk mid-bout (t=3) vs breather (t=25).
+    Z.setDaytime(Z.WORLD, s, 3)
+    const wwMarks = Z.mapInfo(Z.WORLD, 'wildwood').marks
+    const almaDef = wwMarks.find(m => m.ent.t === 'npc' && m.ent.id === 'alma.dusk').ent
+    const mossaDef = wwMarks.find(m => m.ent.t === 'npc' && m.ent.id === 'mossa.dusk').ent
+    assert.equal(almaDef.talk.find(b => Z.condMet(s, Z.WORLD, b.when, -1)).lines[0], 'ALMA: ONE, TWO, AND YOU ARE LATE. AGAIN.')
+    assert.equal(mossaDef.talk.find(b => Z.condMet(s, Z.WORLD, b.when, -1)).lines[0], 'MOSSA: NOT NOW, DEAR! SHE ONLY COUNTS TO ELEVEN.')
+
+    // During 11..60 breather: blades rest in 'guard', zero silent slashing, breather lines spoken.
+    Z.setDaytime(Z.WORLD, s, 25)
+    assert.equal(alma().pose, 'guard')
+    assert.equal(mossa().pose, 'guard')
+    assert.equal(almaDef.talk.find(b => Z.condMet(s, Z.WORLD, b.when, -1)).lines[0], 'ALMA: ELEVEN SECONDS. SHE STILL DROPS HER LEFT.')
+
+    // Side B polarity flip: dusk duelists vanish on Side B and return cleanly on Side A.
+    assert.equal(Z.setViewRule(s, 'iso'), true)
+    Z.stepGame(Z.WORLD, s, 1 / 60, NO())
+    assert.ok(!alma() && !mossa(), 'dusk duelists hide cleanly on Side B')
+    assert.equal(Z.setViewRule(s, 'flat'), true)
+    Z.stepGame(Z.WORLD, s, 1 / 60, NO())
+    assert.ok(alma() && mossa(), 'dusk duelists return on Side A')
+
+    // Out-of-sight invariant: standing right beside them as t crosses 60, they NEVER vanish on screen!
+    s.hero.x = 75.5; s.hero.y = 34.5
+    Z.setDaytime(Z.WORLD, s, 59.5)
+    assert.ok(alma() && mossa())
+    for (let k = 0; k < 180; k++) Z.stepGame(Z.WORLD, s, 1 / 60, NO())
+    assert.ok(s.daytime >= 62, 'crossed dusk end while hero watches')
+    assert.ok(alma() && mossa(), 'never vanish in sight of the player')
+    assert.equal(alma().pose, undefined, 'blades lowered after 60 s')
+
+    // Walk far away out of sight (west to Camp): within 1 second they leave and stationary Alma returns!
+    s.hero.x = 50.5; s.hero.y = 38.5
+    for (let k = 0; k < 120; k++) Z.stepGame(Z.WORLD, s, 1 / 60, NO())
+    assert.ok(!alma() && !mossa(), 'dusk duelists left once out of sight')
+    assert.ok(s.map.npcs.some(n => n.id === 'alma'), 'stationary Alma returned once out of sight')
+  })
+
+  it('keeps Mirror Lake Keeper out of sight on arrival/departure and swaps cleanly on Side B', () => {
+    const s = Z.createGame(Z.WORLD, { seed: 3 })
+    s.flags['item:prism'] = true
+    s.flags['item:artHop'] = true
+    s.flags['item:cassette'] = true
+    s.inv.sword = true; s.inv.prism = true
+    Z.enterMap(Z.WORLD, s, 'overworld', 'lake', [])
+    s.sight = { x: 13, y: 11 }
+    s.mode = 'play'; s.dialog = null
+
+    // If overworld has keeper.lake wired, verify no-clone + out-of-sight + Side B swap!
+    const hasLakeMark = Z.mapInfo(Z.WORLD, 'overworld').marks.some(m => m.ent.t === 'npc' && m.ent.id === 'keeper.lake')
+    if (!hasLakeMark) return
+    Z.setDaytime(Z.WORLD, s, 10)
+    assert.ok(s.map.npcs.some(n => n.id === 'keeper.lake'), 'keeper.lake stands at Mirror Lake at dusk t=10')
+    assert.ok(!s.map.npcs.some(n => n.id === 'keeper'), 'Home Glade keeper away during dusk 0..40 (no clone)')
+    // Side B swaps today's Keeper cleanly for his 1986 ghost (no double Keeper!).
+    assert.equal(Z.setViewRule(s, 'iso'), true)
+    Z.stepGame(Z.WORLD, s, 1 / 60, NO())
+    assert.ok(!s.map.npcs.some(n => n.id === 'keeper.lake'), 'keeper.lake hides on Side B beside 1986 ghost')
+    assert.equal(Z.setViewRule(s, 'flat'), true)
+    Z.stepGame(Z.WORLD, s, 1 / 60, NO())
+    assert.ok(s.map.npcs.some(n => n.id === 'keeper.lake'), 'keeper.lake returns on Side A')
+    // Out-of-sight departure when t crosses 40 while hero watches.
+    s.hero.x = 86.5; s.hero.y = 36.5
+    Z.setDaytime(Z.WORLD, s, 39.5)
+    for (let k = 0; k < 180; k++) Z.stepGame(Z.WORLD, s, 1 / 60, NO())
+    assert.ok(s.map.npcs.some(n => n.id === 'keeper.lake'), 'keeper.lake does not vanish in sight at t=42')
+    // Walk away to Square: within 1 s keeper.lake departs and Home Glade keeper returns.
+    s.hero.x = 20.5; s.hero.y = 17.5
+    for (let k = 0; k < 120; k++) Z.stepGame(Z.WORLD, s, 1 / 60, NO())
+    assert.ok(!s.map.npcs.some(n => n.id === 'keeper.lake'), 'keeper.lake leaves once out of sight')
+    assert.ok(s.map.npcs.some(n => n.id === 'keeper'), 'Home Glade keeper returns once out of sight')
   })
 })

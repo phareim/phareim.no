@@ -13,11 +13,98 @@ import './portal/theme.css'
 // and stylesheet in parallel on demand via `asyncTheme`.
 import PortalLanding from './portal/Landing.vue'
 
-function asyncTheme(load: () => Promise<{ default: Component }>, css?: () => Promise<unknown>): Component {
-  return defineAsyncComponent(async () => {
+/** sessionStorage key tracking the buildId we already reloaded away from, so a stale tab never reload-loops. */
+export const THEME_STALE_KEY = 'theme.stale'
+
+export interface ThemeChunkEnv {
+  isClient: boolean
+  onLine: boolean
+  dev: boolean
+  buildId: string
+  checkStale: () => Promise<boolean>
+  getReloaded: () => string | null
+  setReloaded: (id: string) => void
+  reload: () => void
+}
+
+function defaultThemeChunkEnv(): ThemeChunkEnv {
+  const isClient = typeof window !== 'undefined'
+  const app = isClient
+    ? (window as unknown as { __NUXT__?: { config?: { app?: { baseURL?: string; buildAssetsDir?: string; buildId?: string } } } }).__NUXT__?.config?.app
+    : undefined
+  const buildId = app?.buildId ?? ''
+  const base = (app?.baseURL ?? '/').replace(/\/$/, '')
+  const assets = app?.buildAssetsDir ?? '/_nuxt/'
+  return {
+    isClient,
+    onLine: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
+    dev: !!(import.meta as { dev?: boolean }).dev,
+    buildId,
+    async checkStale() {
+      if (!buildId) return false
+      try {
+        const res = await fetch(`${base}${assets}builds/latest.json?${Date.now()}`, {
+          cache: 'no-store',
+          signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined,
+        })
+        if (!res.ok) return false
+        const meta = await res.json() as { id?: string }
+        return !!meta?.id && meta.id !== buildId
+      } catch {
+        return false
+      }
+    },
+    getReloaded: () => { try { return sessionStorage.getItem(THEME_STALE_KEY) } catch { return null } },
+    setReloaded: (id: string) => { try { sessionStorage.setItem(THEME_STALE_KEY, id) } catch { /* private */ } },
+    reload: () => { window.location.reload() },
+  }
+}
+
+/**
+ * Loads a theme's async landing and stylesheet in parallel. If a client chunk
+ * fails to fetch while online, checks `builds/latest.json` for a newer deploy
+ * and performs a one-shot `sessionStorage`-guarded reload (or a single retry on
+ * transient failure when the build is still current).
+ */
+export async function loadThemeChunk(
+  load: () => Promise<{ default: Component }>,
+  css?: () => Promise<unknown>,
+  env?: ThemeChunkEnv,
+): Promise<{ default: Component }> {
+  const fetchBoth = async () => {
     const [mod] = await Promise.all([load(), css?.()])
     return mod
-  })
+  }
+  try {
+    return await fetchBoth()
+  } catch (e) {
+    const ctx = env ?? defaultThemeChunkEnv()
+    if (!ctx.isClient || !ctx.onLine) throw e
+    if (!ctx.dev && ctx.buildId && await ctx.checkStale()) {
+      if (ctx.getReloaded() !== ctx.buildId) {
+        ctx.setReloaded(ctx.buildId)
+        ctx.reload()
+        return new Promise<never>(() => {})
+      }
+      throw e
+    }
+    if (!/MIME|\b404\b/i.test(String((e as { message?: unknown } | null)?.message ?? e))) {
+      return await fetchBoth()
+    }
+    throw e
+  }
+}
+
+interface AsyncThemeHandle {
+  landing: Component
+  load: () => Promise<unknown>
+}
+
+function asyncTheme(load: () => Promise<{ default: Component }>, css?: () => Promise<unknown>): AsyncThemeHandle {
+  return {
+    load: () => Promise.all([load(), css?.()]),
+    landing: defineAsyncComponent(() => loadThemeChunk(load, css)),
+  }
 }
 
 const Voyagers2Landing = asyncTheme(() => import('./voyagers2/Landing.vue'), () => import('./voyagers2/theme.css'))
@@ -53,6 +140,8 @@ export interface ThemeDefinition {
   themeColorDark?: string
   /** Full landing page. Owns everything inside the viewport. */
   landing: Component
+  /** Optional: warms the theme's async landing and stylesheet chunks ahead of navigation. */
+  load?: () => Promise<unknown>
   /** Optional: rendered behind every route (starfield, texture, …). */
   backdrop?: Component
   /**
@@ -89,7 +178,7 @@ export const allThemes: ThemeDefinition[] = [
     name: 'Another Shore',
     themeColor: '#2a1446',
     themeColorDark: '#2a1446',
-    landing: AnotherworldLanding,
+    ...AnotherworldLanding,
   },
   {
     id: 'shore',
@@ -97,7 +186,7 @@ export const allThemes: ThemeDefinition[] = [
     disabled: true,
     name: 'Another Shore II',
     themeColor: '#1f414f',
-    landing: ShoreLanding,
+    ...ShoreLanding,
   },
   {
     id: 'scandi',
@@ -105,7 +194,7 @@ export const allThemes: ThemeDefinition[] = [
     name: 'Scandinavian Glass',
     themeColor: '#f5f5f3',
     themeColorDark: '#1a1c1e',
-    landing: ScandiLanding,
+    ...ScandiLanding,
   },
   {
     // Night of the Dead Battery (2026-09-26): a DOTT-style point-and-click
@@ -115,7 +204,7 @@ export const allThemes: ThemeDefinition[] = [
     ownRadio: true,
     themeColor: '#07040d',
     themeColorDark: '#07040d',
-    landing: BatteryLanding,
+    ...BatteryLanding,
   },
   {
     // Mini World (2026-09-26): Ulrikke's game, a sunny blocky 3D town (three.js,
@@ -125,7 +214,7 @@ export const allThemes: ThemeDefinition[] = [
     ownRadio: true,
     themeColor: '#6ecbff',
     themeColorDark: '#6ecbff',
-    landing: MiniworldLanding,
+    ...MiniworldLanding,
   },
   {
     // Lag Din Figur (2026-09-26): Ulrikke's figure maker, one figure in four
@@ -136,7 +225,7 @@ export const allThemes: ThemeDefinition[] = [
     ownRadio: true,
     themeColor: '#f6d8ff',
     themeColorDark: '#f6d8ff',
-    landing: FigurLanding,
+    ...FigurLanding,
   },
   {
     id: 'galaga',
@@ -144,31 +233,31 @@ export const allThemes: ThemeDefinition[] = [
     disabled: true,
     name: 'Rex & Nova: Space Voyagers I',
     themeColor: '#141a33',
-    landing: GalagaLanding,
+    ...GalagaLanding,
   },
   {
     id: 'voyagers2',
     name: 'Rex & Nova: Space Voyagers II',
     themeColor: '#141a33',
-    landing: Voyagers2Landing,
+    ...Voyagers2Landing,
   },
   {
     id: 'breakout',
     name: 'Space Paddle — The Odyssey',
     themeColor: '#0b0616',
-    landing: BreakoutLanding,
+    ...BreakoutLanding,
   },
   {
     id: 'rtype',
     name: 'G-Type',
     themeColor: '#0b0616',
-    landing: RtypeLanding,
+    ...RtypeLanding,
   },
   {
     id: 'invaders',
     name: 'Space Invaders',
     themeColor: '#0b0616',
-    landing: InvadersLanding,
+    ...InvadersLanding,
   },
   {
     // Invasive (2026-11-11): Invaders Mk II. No rows: the sky is one organism
@@ -176,26 +265,26 @@ export const allThemes: ThemeDefinition[] = [
     id: 'invasive',
     name: 'Invasive',
     themeColor: '#0b0616',
-    landing: InvasiveLanding,
+    ...InvasiveLanding,
   },
   {
     id: 'starfox',
     name: 'Star Fox',
     themeColor: '#0b0616',
-    landing: StarfoxLanding,
+    ...StarfoxLanding,
   },
   {
     id: 'outrun',
     name: "Nova & Rex' Drive to the Mountains",
     themeColor: '#0a0c1e',
-    landing: OutrunLanding,
+    ...OutrunLanding,
   },
   {
     id: 'russian',
     name: 'Russian Block Game',
     themeColor: '#0b0616',
     themeColorDark: '#0b0616',
-    landing: TetrisLanding,
+    ...TetrisLanding,
   },
   {
     // Hall of Fame (2026-09-08): the world ranking of the six score games.
@@ -203,7 +292,7 @@ export const allThemes: ThemeDefinition[] = [
     name: 'Hall of Fame',
     themeColor: '#0b0616',
     themeColorDark: '#0b0616',
-    landing: LeaderboardLanding,
+    ...LeaderboardLanding,
   },
   {
     // Hangar (2026-09-09): the pilot profile — avatar, high scores and
@@ -213,15 +302,15 @@ export const allThemes: ThemeDefinition[] = [
     name: 'Hangar',
     themeColor: '#0b0616',
     themeColorDark: '#0b0616',
-    landing: HangarLanding,
+    ...HangarLanding,
   },
   {
     id: 'space',
     disabled: true,
     name: 'Space',
     themeColor: '#0a0a0f',
-    landing: SpaceLanding,
-    backdrop: SpaceStarfield,
+    ...SpaceLanding,
+    backdrop: SpaceStarfield.landing,
   },
   {
     id: 'desk',
@@ -229,7 +318,7 @@ export const allThemes: ThemeDefinition[] = [
     name: 'Tufte Desk',
     themeColor: '#7a7062',
     themeColorDark: '#2a2622',
-    landing: DeskLanding,
+    ...DeskLanding,
   },
   {
     // The view stage (2026-11-11): Neon Shrine's world with nothing around it, shown in a frame by the
@@ -241,7 +330,7 @@ export const allThemes: ThemeDefinition[] = [
     name: 'View stage',
     themeColor: '#0b0616',
     themeColorDark: '#0b0616',
-    landing: StageLanding,
+    ...StageLanding,
   },
 ]
 

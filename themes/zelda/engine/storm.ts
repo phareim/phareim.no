@@ -327,7 +327,11 @@ export function stepStorm(storm: StormState, s: GameState, dt: number, reduced =
 
     if (bare <= 0.01 && storm.stop < lastIdx) {
       if (storm.litThisStop && distToStop <= 7.5) {
-        storm.stop++
+        // Under reducedMotion (3 gentle breaths = 2 dark transitions), stride dynamically so one storm reaches stop 10 (0 -> 5 -> 10).
+        const stride = reduced
+          ? Math.max(1, Math.ceil((lastIdx - storm.stop) / Math.max(1, REDUCED_BREATHS - storm.breathsDone)))
+          : 1
+        storm.stop = Math.min(lastIdx, storm.stop + stride)
         storm.litThisStop = false
       }
     }

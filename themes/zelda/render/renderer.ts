@@ -55,7 +55,7 @@ import { drawBossStrip, layAside, onStrip, PAPER_B, skinFor } from './hudPaper'
 import { queueWildlife } from './wildlife'
 import { queueLife } from './life'
 import { treeNow } from './tree'
-import { wake } from '../pace'
+import { glides, wake } from '../pace'
 import type { SideKit } from './side'
 import { loadSideStage, sideMissing, sideStage, wantSideStage, type SideStage } from './sideStage'
 import { isEngineId, resolveParams, type EngineId, type ParamValues } from '../viewParams'
@@ -1646,6 +1646,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       // (Bo has his letter: he does not play again until the boat is out on the water, which is the next time one comes by.)
       const still = n.look === 'bo' && s.flags['bo.letter'] && !m.npcs.some(q => q.id === 'bo.boat')
       const f = still ? 0 : Math.floor(time * (chill ? BEACH_BEAT : 2) + (chill ? 0 : n.home.x)) % frameCount(n.look, 2)
+      const poseKey = n.pose && spriteRows(`${n.look}_${n.pose}`) ? `${n.look}_${n.pose}` : `${n.look}_${f}`
+      if (n.pose === 'cut' && !ui.reducedMotion) glides(0.25)
       items.push({
         x: n.x,
         foot: 6 / T,
@@ -1662,7 +1664,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           const pic = folkPic(n.look)
           if (n.look !== 'bonfire' && !pic?.flat) shadow(g, x, y - 1, 10)
           if (pic?.draw) pic.draw(g, x, y, { ...picKit(s, cx, cy, lights), f, flip: n.dir === 'left' })
-          else put(g, `${n.look}_${f}`, x, y, n.dir === 'left')
+          else put(g, poseKey, x, y, n.dir === 'left')
           if (n.look === 'smoker') smoke(g, x + (n.dir === 'left' ? -1 : 1) * (f ? 6 : 7), y - (f ? 9 : 5), time, ui.reducedMotion)
         },
       })
@@ -2097,6 +2099,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       const x = Math.max(0, Math.floor(box![0]) - 3)
       const y = Math.max(0, Math.floor(box![1]) - 3)
       let b: Box = [x, y, Math.min(sp.vw, Math.ceil(box![0] + box![2]) + 3) - x, Math.min(sp.vh, Math.ceil(box![1] + box![3]) + 3) - y]
+      if (b[2] <= 0 || b[3] <= 0) return
       for (let i = 0; i < inked.length; i++) {
         const o = inked[i]!
         if (o[0] >= b[0] + b[2] || b[0] >= o[0] + o[2] || o[1] >= b[1] + b[3] || b[1] >= o[1] + o[3]) continue

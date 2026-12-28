@@ -4,11 +4,27 @@
 // go down.
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
 import { load } from './zelda-load.mjs'
 import { walker } from './zelda-walk.mjs'
 
-let Z, P
-before(async () => { Z = await load(); P = walker(Z) })
+const zelda = join(dirname(fileURLToPath(import.meta.url)), '..', 'themes', 'zelda')
+const esbuild = createRequire(import.meta.url)('esbuild')
+let Z, P, X
+before(async () => {
+  Z = await load()
+  P = walker(Z)
+  const out = esbuild.buildSync({
+    stdin: {
+      contents: `export { wrapText } from '../base/pixel/font'; export { subst, TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { speakerOf } from './render/hud'`,
+      resolveDir: zelda, loader: 'ts',
+    },
+    bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
+  })
+  X = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
+})
 
 const inp = (o = {}) => ({ move: { x: 0, y: 0 }, a: false, aPress: false, bPress: false, cycle: false, autoFace: false, ...o })
 const shrooms = ['took:ww.shroom1', 'took:ww.shroom2', 'took:ww.shroom3']
@@ -388,5 +404,98 @@ describe('what the wood leaves in the old places', () => {
     assert.equal(p.flags['said.petter.book'], true)
     P.pressA(p)
     assert.equal(p.flags['said.petter.moves'], true)
+  })
+
+  it('keeps dusk hours at Mirror Lake and outside Mossa\'s cottage without cloning or masking gifts', () => {
+    const FACE = /^[A-Z0-9ÆØÅ .,!?'":;\-()[\]/#%&+=*·↑↓←→\n]*$/
+    const owMarks = Z.mapInfo(Z.WORLD, 'overworld').marks
+    const wwMarks = Z.mapInfo(Z.WORLD, 'wildwood').marks
+    const duskMarks = [
+      owMarks.find(m => m.ent.t === 'npc' && m.ent.id === 'keeper.lake'),
+      wwMarks.find(m => m.ent.t === 'npc' && m.ent.id === 'alma.dusk'),
+      wwMarks.find(m => m.ent.t === 'npc' && m.ent.id === 'mossa.dusk'),
+    ]
+    for (const mk of duskMarks) {
+      assert.ok(mk && mk.ent.t === 'npc', 'dusk mark present in mapInfo')
+      for (const b of mk.ent.talk) {
+        for (const l of b.lines) {
+          for (const keys of [X.KEYBOARD_KEYS, X.TOUCH_KEYS]) {
+            const shown = X.subst(l, keys)
+            assert.match(shown, FACE, `dusk line in pixel font: ${l}`)
+            assert.ok(X.speakerOf(shown, mk.ent.look), `dusk line has nameplate: ${l}`)
+            assert.ok(X.wrapText(shown, 180).length <= 3, `dusk line <= 3 rows at 180px: ${l}`)
+          }
+        }
+      }
+    }
+
+    const talkBeside = (s, id) => {
+      const n = s.map.npcs.find(q => q.id === id)
+      assert.ok(n, `${id} present on ${s.map.id}`)
+      const [dx, dy, dir] = [[0, 1, 'up'], [1, 0, 'left'], [-1, 0, 'right'], [0, -1, 'down']]
+        .find(([x, y]) => !Z.solidTile(Z.WORLD, s.map, Math.floor(n.x + x), Math.floor(n.y + y), 'hero'))
+      Object.assign(s.hero, { x: n.x + dx * 0.9, y: n.y + dy * 0.9, dir, auto: null, talkRest: 0 })
+      s.map.enemies = []
+      Z.stepGame(Z.WORLD, s, 1 / 60, inp({ aPress: true, a: true }))
+      assert.equal(s.mode, 'dialog', `${id} opens dialog`)
+      const lines = [...s.dialog.lines]
+      P.settle(s)
+      return lines
+    }
+
+    // Keeper stays at Home Glade until BOTH item:prism and item:artHop are owned.
+    const noHop = Z.createGame(Z.WORLD, { seed: 5, at: { map: 'overworld', entry: 'glade' } })
+    noHop.flags['item:prism'] = true
+    noHop.daytime = 20
+    Z.enterMap(Z.WORLD, noHop, 'overworld', 'glade', [])
+    assert.ok(noHop.map.npcs.some(n => n.id === 'keeper'), 'Keeper stays at Home Glade before artHop')
+    assert.ok(!noHop.map.npcs.some(n => n.id === 'keeper.lake'), 'keeper.lake hidden before artHop')
+
+    // At dusk 0..40 with prism + artHop: Home Glade Keeper is away, Mirror Lake Keeper clocks 20:31, and Side B swaps to his 1986 ghost.
+    const lake = Z.createGame(Z.WORLD, { seed: 5, at: { map: 'overworld', entry: 'lake' } })
+    Object.assign(lake.flags, { 'item:prism': true, 'item:artHop': true, 'item:cassette': true })
+    lake.daytime = 20
+    Z.enterMap(Z.WORLD, lake, 'overworld', 'lake', [])
+    assert.ok(!lake.map.npcs.some(n => n.id === 'keeper'), 'Home Glade Keeper away during 0..40')
+    assert.deepEqual(talkBeside(lake, 'keeper.lake'), ['KEEPER: SHH. IT IS NEARLY DOWN. ...20:31.'])
+    Z.setViewRule(lake, 'iso')
+    Z.stepGame(Z.WORLD, lake, 1 / 60, inp())
+    assert.ok(!lake.map.npcs.some(n => n.id === 'keeper.lake'), 'keeper.lake hides on Side B (no double Keeper)')
+    assert.ok(Z.ghostsOn(Z.WORLD, lake).some(g => g.id === 'then.lake.keeper'), '1986 ghost takes his place on Side B')
+
+    // Past dusk (daytime = 50): Mirror Lake Keeper leaves and Home Glade Keeper is back.
+    lake.view = 'flat'
+    lake.daytime = 50
+    Z.enterMap(Z.WORLD, lake, 'overworld', 'glade', [])
+    assert.ok(lake.map.npcs.some(n => n.id === 'keeper'), 'Home Glade Keeper returns after dusk 0..40')
+    assert.ok(!lake.map.npcs.some(n => n.id === 'keeper.lake'), 'keeper.lake gone after dusk 0..40')
+
+    // Kitchen Mossa never leaves at dusk if any gift or Alma meeting is still open; once all 6 flags hold, she duels Alma outside on Side A and hides on Side B.
+    const DUSK_DUEL = ['item:prism', 'pw.done', 'pw.home', 'pw.alma.met', 'got:mossa:waffle', 'got:mossa:heartPiece']
+    for (const drop of DUSK_DUEL) {
+      const s = Z.createGame(Z.WORLD, { seed: 5, at: { map: 'mossa', entry: 'door' } })
+      for (const f of DUSK_DUEL) if (f !== drop) s.flags[f] = true
+      s.daytime = 20
+      Z.enterMap(Z.WORLD, s, 'mossa', 'door', [])
+      assert.ok(s.map.npcs.some(n => n.id === 'mossa'), `kitchen Mossa stays when ${drop} is missing`)
+      Z.enterMap(Z.WORLD, s, 'wildwood', 'mossa', [])
+      assert.ok(!s.map.npcs.some(n => n.id === 'alma.dusk' || n.id === 'mossa.dusk'), `yard duel hidden when ${drop} is missing`)
+    }
+
+    const yard = Z.createGame(Z.WORLD, { seed: 5, at: { map: 'mossa', entry: 'door' } })
+    for (const f of [...DUSK_DUEL, 'item:cassette']) yard.flags[f] = true
+    yard.daytime = 5
+    Z.enterMap(Z.WORLD, yard, 'mossa', 'door', [])
+    assert.ok(!yard.map.npcs.some(n => n.id === 'mossa'), 'kitchen Mossa away during dusk 0..60 once all gifts are done')
+    Z.enterMap(Z.WORLD, yard, 'wildwood', 'mossa', [])
+    assert.ok(!yard.map.npcs.some(n => n.id === 'alma'), 'stationary Alma away during dusk duel')
+    assert.deepEqual(talkBeside(yard, 'alma.dusk'), ['ALMA: ONE, TWO, AND YOU ARE LATE. AGAIN.'])
+    assert.match(talkBeside(yard, 'mossa.dusk')[0], /^MOSSA: /)
+    yard.daytime = 25
+    assert.match(talkBeside(yard, 'alma.dusk')[0], /^ALMA: /)
+    assert.match(talkBeside(yard, 'mossa.dusk')[0], /^MOSSA: /)
+    Z.setViewRule(yard, 'iso')
+    Z.stepGame(Z.WORLD, yard, 1 / 60, inp())
+    assert.ok(!yard.map.npcs.some(n => n.id === 'alma.dusk' || n.id === 'mossa.dusk'), 'dusk duel hides on Side B')
   })
 })

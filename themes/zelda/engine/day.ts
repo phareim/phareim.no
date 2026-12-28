@@ -23,8 +23,11 @@
  * hashes of where things stand), so seeded runs stay the same.
  */
 import type { Enemy, EnemyKind, GameState, MapDef, MapState, Rect, Vec, World } from '../types'
-import { circleBlocked, mapInfo, moveCircle, setFlag } from './map'
+import { hasHourCond, hourIn, stepDuskDuel } from './dusk'
+import { circleBlocked, mapInfo, moveCircle, npcAt, npcPresent, setFlag } from './map'
 import { STATS, spawnEnemy } from './spawn'
+
+export { hourIn }
 
 /** Seconds in a whole day. */
 export const DAY_LENGTH = 720
@@ -242,11 +245,56 @@ export function settleFoes(world: World, s: GameState) {
     if (level >= e.rank) { if (e.away) freshAt(e, e.home.x, e.home.y) }
     else goAway(e)
   }
+  settleHourNpcs(world, s)
+}
+
+const lastNpcSec = new WeakMap<MapState, number>()
+
+/** Place or clear hour-conditioned NPCs immediately (map entry or manual `?daytime=` jump). */
+export function settleHourNpcs(world: World, s: GameState) {
+  if (s.demo) return
+  const info = mapInfo(world, s.map.id)
+  for (const mk of info.marks) {
+    const e = mk.ent
+    if (e.t !== 'npc' || e.ghost || !hasHourCond(e)) continue
+    const want = npcPresent(s, world, e)
+    const i = s.map.npcs.findIndex(n => n.id === e.id)
+    if (want && i < 0) s.map.npcs.push(npcAt(mk))
+    else if (!want && i >= 0) s.map.npcs.splice(i, 1)
+  }
+  stepDuskDuel(s)
+}
+
+/**
+ * Once a second, ask hour-conditioned NPCs whether they belong here now, and let them come or go ONLY out of sight
+ * (by the same `MARGIN` foes use). Also advances the living dusk sword practice every frame while active.
+ */
+export function stepHourNpcs(world: World, s: GameState) {
+  stepDuskDuel(s)
+  if (!dayHere(world, s)) return
+  const sec = Math.floor(s.daytime ?? -1)
+  if (lastNpcSec.get(s.map) === sec) return
+  lastNpcSec.set(s.map, sec)
+  const info = mapInfo(world, s.map.id)
+  for (const mk of info.marks) {
+    const e = mk.ent
+    if (e.t !== 'npc' || e.ghost || !hasHourCond(e)) continue
+    const want = npcPresent(s, world, e)
+    const i = s.map.npcs.findIndex(n => n.id === e.id)
+    if (want && i < 0) {
+      if (!inSight(s, mk.x + 0.5, mk.y + 0.5, MARGIN)) s.map.npcs.push(npcAt(mk))
+    } else if (!want && i >= 0) {
+      const n = s.map.npcs[i]!
+      if (!inSight(s, n.x, n.y, MARGIN)) s.map.npcs.splice(i, 1)
+    }
+  }
+  stepDuskDuel(s)
 }
 
 /** The clock's hand on the woods, every step: who walks in, who walks out. */
 export function stepFoes(world: World, s: GameState) {
   if (!dayHere(world, s)) return
+  stepHourNpcs(world, s)
   const m = s.map
   const level = foeLevel(s.daytime)
   for (const e of m.enemies) {
@@ -318,6 +366,7 @@ export function setDaytime(world: World, s: GameState, t: number | null) {
       if (e.away) freshAt(e, e.home.x, e.home.y)
       e.rank = undefined
     }
+    settleHourNpcs(world, s)
     return
   }
   // The dead come back if the new hour wants them.
