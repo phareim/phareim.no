@@ -50,8 +50,9 @@ const PEOPLE = {
   'q.act.busker': { happen: [['deck.whisper'], ['deck.leader'], ['deck.label'], ['deck.window'], ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], ['item:trackEngine'], ['pw.done'], night], due: [] },
   'q.map.kid': { happen: [['pw.done'], night], due: [] },
   'kid': { happen: [['item:bombBag'], night], due: [[['item:bombBag'], 'said.kid.chest']] },
+  'ferryman': { happen: [['luna'], ['luna.home'], ['gateShut'], night], due: [] },
   // Who has nothing but what a night is to them.
-  ...Object.fromEntries(['townkid', 'vendor', 'ferryman', 'beach.guitar', 'beach.hippie2', 'beach.twirler', 'beach.sleeper'].map(id => [id, { happen: [['item:sword'], night], due: [] }])),
+  ...Object.fromEntries(['townkid', 'vendor', 'beach.guitar', 'beach.hippie2', 'beach.twirler', 'beach.sleeper'].map(id => [id, { happen: [['item:sword'], night], due: [] }])),
 }
 
 const entOf = id => Object.values(Z.WORLD.maps).flatMap(m => Object.values(m.marks)).find(m => m.ent.t === 'npc' && m.ent.id === id && !m.ent.id.includes('/')).ent

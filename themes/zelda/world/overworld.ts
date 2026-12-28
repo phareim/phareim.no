@@ -161,6 +161,11 @@ export const OVERWORLD: MapDef = {
       ent: {
         t: 'npc', id: 'ferryman', look: 'guard',
         talk: [
+          // With Luna at the hero's heels. (Nobody says how they know each other.)
+          {
+            when: { flags: ['luna', 'gateShut'], not: ['luna.home', 'said.ferryman.across'] }, set: 'said.ferryman.across',
+            lines: ['FERRYMAN: EVENING, MISS. ...SEVEN ACROSS STILL HAS ME BEAT.', 'LUNA: PLACE.', 'FERRYMAN: PLACE. ...WELL. THERE IT IS.'],
+          },
           { when: { flags: ['item:prism'], not: ['said.ferryman.night'] }, set: 'said.ferryman.night', lines: ['FERRYMAN: SO NOW IT GETS DARK. THE VIEW IS STILL FREE. THERE IS ONLY LESS OF IT.'] },
           {
             lines: [
