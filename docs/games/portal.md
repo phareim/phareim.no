@@ -302,7 +302,7 @@ check finds an account (`Zelda.vue` `checkSession`, or the console just signed o
 `syncProfile` brings the profile's save in (newest `savedAt` wins, as before). One account, one profile on every
 device: Neon Shrine's save and best time, the bits wallet, the hero's colours and the Hall of Fame scores. A profile
 that belongs to an account answers `/api/save` only to its owner (401/403 otherwise); anonymous play is unchanged.
-A different account than the last one signing in on the browser clears the local copies (`zeldaSave`, `zeldaBest`,
+A different account than the last one signing in on the browser clears the local copies (`zeldaSave`, `zeldaBest`, `zeldaSunset`,
 `zeldaClearedAt`, the wallet, the profile) and reloads. Signing out in the console keeps the local copy and does not
 reload, so writes fail (403) until someone signs in again. Outside Norway `/api/account/*` answers 403, so the link
 is skipped and the town plays anonymously. Tests: `tests/miniworld-account.test.mjs` ("Neon Shrine's slot").
@@ -495,7 +495,8 @@ else: give the exit a `url` again, delete `NewsStand.vue`, `newsPress.ts`, `news
 
 **Page.** The canvas fills the locked viewport in the unified 3D Paper Theatre × Neon-CRT × Analog Cassette engine (`docs/games/neon-shrine.md`, "Unified Paper Theatre Engine & Analog Cassette Polarity"; `SIDE A □` Paper ↔ `SIDE B ◇` Neon-CRT flips on V, the corner Cassette Reel, or the Plaza View-Master kiosk; the retired `classic` and `iso` views are archived on `origin/parked/classic-and-iso-views`). The craft-paper J-Card hint ("ARROWS TO WALK ·
 SPACE TO TALK" / "DRAG TO WALK · TAP TO TALK") fades in (on touch at the top, under the corner, or between the hearts and the corner on a phone on its side; it waits while a room's name banner hangs there) and goes at the first
-step; it is skipped once `portal.return` exists. Winning shows the ending
+step; it is skipped once `portal.return` exists. Winning shows the ending's
+pictures (`docs/worlds/README.md`), and over the last of them the ending
 panel (THE SUN SETS AT LAST, play time, NEW BEST!); Enter or a tap after
 1.2 s closes it and play goes on where the prism was taken, the run kept
 (the NEW GAME machine in Petter's house is the way to a fresh quest). A visually hidden `nav` holds the

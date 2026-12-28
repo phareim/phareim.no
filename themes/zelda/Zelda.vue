@@ -284,7 +284,7 @@
  * Re-read on `storage` and when the tab comes back.
  */
 import EscHold from '../base/EscHold.vue'
-import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, enterMap, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, tellLoose, toSave, type AWould, FALL } from './engine/index'
+import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, enterMap, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapDef, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, tellLoose, toSave, type AWould, FALL } from './engine/index'
 import { openDialog } from './engine/hero'
 import { loadSideStage, sideMissing, sideStage } from './render/sideStage'
 import { aPadOf, createAPad } from './aPad'
@@ -317,9 +317,10 @@ import { CASSETTE_TAGS, CASSETTE_TAG_TIME, CORNER_H, CORNER_W, FLIP_SPIN_TIME, P
 import { sprite } from './render/sheet'
 import { itemIconName } from './render/itemIcon'
 import { startLiveSprites } from './render/live'
+import { finalePainter } from './render/pics'
 import { KEYBOARD_KEYS, TOUCH_KEYS, subst } from './keys'
 import type { SfxName, ZeldaAudio } from './audio'
-import { readLocalSave, writeLocalSave, clearLocalSave, readLocalBest, writeLocalBest } from './localSave'
+import { readLocalSave, writeLocalSave, clearLocalSave, readLocalBest, writeLocalBest, readSunsetSeen, writeSunsetSeen } from './localSave'
 import { syncWithProfile } from './profileSync'
 import { usePortalAccountLink } from '../../composables/useAccount'
 import { createInput, type GameInput } from './input'
@@ -1801,6 +1802,7 @@ function begin(save: SaveData | null, at: Spot | null, banner = false) {
   // Keep Side A/B across warps only once unlocked; a fresh or locked run always starts on Side A ('flat').
   const side = state.view
   state = createGame(WORLD, { save, at, seed: Date.now() >>> 0, session: signedIn })
+  state.again = readSunsetSeen()
   const sideB = hasSideB(state) // not `unlocked`: that name is the sound's (awake or not), and the last lines here ask for it
   sideBUnlocked.value = sideB
   pendingCassetteReveal = false
@@ -2266,6 +2268,8 @@ function finishWon() {
   const prev = readLocalBest()
   const best = prev === null || state.elapsed < prev ? state.elapsed : prev
   if (best !== prev) writeLocalBest(best)
+  // (Its words alone, without a painter, are not it.)
+  if (state.finale && finalePainter(state.map.id)) writeSunsetSeen()
   wonAt = performance.now()
   setPhase('won')
   emit('result', { elapsed: state.elapsed, best })
@@ -2332,9 +2336,12 @@ function handleEvents(events: GameEvent[]) {
       case 'wound': a?.sfx(e.taut ? 'wound' : 'tapeOut'); save = true; break
       case 'deck': a?.sfx('deck'); break
       case 'sound': a?.sfx(e.name); break
-      // The ending: he goes in silence, and the march comes back with everybody in it as the shelves let go.
+      // An ending: there is no music to its first picture (the coast's has the sea), and it comes with the second.
       case 'finale':
-        playTrack(state.finale?.at === 0 ? null : 'paperwood')
+        // (No painter has come: its words alone, over the world as it stands.)
+        if (state.finale && !finalePainter(state.map.id)) state.finale.steps = state.finale.steps.filter(f => f.lines)
+        if (state.finale?.steps[state.finale.at]?.picture === 'sun.last') a?.sfx('surf')
+        playTrack(state.finale?.at === 0 ? null : mapDef(WORLD, state.map.id)?.finale?.track ?? 'paperwood')
         if (e.picture === null) { a?.jingle('fanfare'); save = true }
         break
       case 'collect': a?.sfx(e.kind === 'heart' ? 'heart' : e.kind === 'key' ? 'key' : 'coin'); break
@@ -2483,7 +2490,8 @@ function frame(nowMs: number) {
 
   // An ending: the world stays put behind the page's panel. Nothing steps, so
   // it is redrawn at a fifth of the rate rather than 60 times a second.
-  if (phase.value === 'won') { if (slowTick(nowMs)) drawFrame(nowMs, reducedMotion.value ? 0 : dt); return }
+  // (The sky the ending has left standing keeps its own time: what twinkles there is slow already.)
+  if (phase.value === 'won') { if (slowTick(nowMs)) drawFrame(nowMs, reducedMotion.value ? 0 : state.finale ? SLOW_MS / 1000 : dt); return }
   // Paused: dt is 0, so the picture is already identical to last frame's. Draw
   // it once more in case the pause was what changed it, then leave the pixels
   // alone until something resumes.
