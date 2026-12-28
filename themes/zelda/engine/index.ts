@@ -19,7 +19,7 @@ export { SIDE, type SideHero } from './side'
 export { STOMP, stompAim, type StompAim } from './stomp'
 // Test hooks: the play-through test kills bosses directly.
 export { ctx, killEnemy, hitEnemy, hurtHero, grant } from './combat'
-export { toughOpen, bossOpen, BIG, itemText } from './combat'
+export { toughOpen, bossOpen, BIG, FALL, falling, itemText } from './combat'
 export { clearFoes } from './map'
 export { solidTile, circleBlocked, moveCircle, lineClear, type MoveMode } from './map'
 // The view as a rule: which view blocks are solid, and the one call that turns it.

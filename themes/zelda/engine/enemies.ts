@@ -10,7 +10,7 @@ import { deepseek, gemini, llama, mistral } from './bosses'
 import { roundEcho } from './echo'
 import { brainOf, foeGone } from './foeBrain'
 import { stepWildFoe, wildFoeHarmless } from './wildFoes'
-import { BIG, type Ctx, hurtHero, hitEnemy, toughOpen } from './combat'
+import { BIG, type Ctx, FALL, falling, hurtHero, hitEnemy, toughOpen } from './combat'
 import { cellRect, lineClear, moveCircle, type MoveMode } from './map'
 import { knockHazard } from './puzzles/index'
 import { sideEdge, sideWorld } from './side'
@@ -39,11 +39,18 @@ export function enemyActive(c: Ctx, e: Enemy): boolean {
 
 export function stepEnemies(c: Ctx, dt: number) {
   const list = c.s.map.enemies
+  const hold = falling(c.s)
   for (let i = 0; i < list.length; i++) {
     const e = list[i]!
-    // The renderer's clock for a fallen foe's pop.
-    if (e.dead && e.deathT !== undefined && e.deathT < 1.5) e.deathT += dt
-    if (!enemyActive(c, e)) continue
+    // The renderer's clock for a fallen foe: its pop, a boss's fall (`FALL`).
+    if (e.dead && e.deathT !== undefined && e.deathT < 2) {
+      const fall = FALL[e.kind] ?? 0
+      const up = e.deathT < fall
+      e.deathT += dt
+      // (The twins are down together: one of them says so.)
+      if (up && e.deathT >= fall && !list.some((o, j) => j < i && o.kind === e.kind && o.dead && o.cell === e.cell)) c.ev.push({ type: 'bossLies', kind: e.kind })
+    }
+    if (hold || !enemyActive(c, e)) continue
     stepEnemy(c, e, dt)
   }
   if (c.info.def.kind === 'side') sideWorld(c, dt)
