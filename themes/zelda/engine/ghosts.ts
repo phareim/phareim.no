@@ -1,10 +1,10 @@
 /**
  * Side B is then (docs/worlds/paperwood.md): tape machines, and the people of forty years ago who are seen on that side
- * only. A ghost is a picture: never solid, never struck, never spoken to, and nothing about it is saved. Three things
- * put one there: a deck's `cast`, an npc mark with `ghost: true`, and a fight's reel (`startReel`), the past of a room
- * on a clock, which runs whichever side is up and is only seen on Side B.
+ * only. A ghost is a picture: never solid, never struck, never spoken to, and nothing about it is saved. Four things
+ * put one there: a deck's `cast`, an npc mark with `ghost: true`, a fight's reel (`startReel`), the past of a room on a
+ * clock, which runs whichever side is up and is only seen on Side B, and a past the hero winds by walking (`walkAt`).
  */
-import type { EntDef, GameState, Ghost, GhostTrack, World } from '../types'
+import type { EntDef, GameState, Ghost, GhostTrack, MapDef, WalkReel, World } from '../types'
 import type { Ctx } from './combat'
 import { openDialog } from './hero'
 import { condMet, has, mapInfo, setFlag } from './map'
@@ -50,10 +50,21 @@ export function ghostsOn(world: World, s: GameState): Ghost[] {
     if (e.t !== 'npc' || !e.ghost || (e.hide && condMet(s, world, e.hide, -1))) continue
     out.push({ id: e.id, look: e.look, x: m.x + 0.5, y: m.y + 0.5, dir: e.dir ?? 'down' })
   }
+  const w = walkAt(info.def, s.hero.x, s.hero.y)
+  if (w && condMet(s, world, w.when, -1)) for (const t of w.tracks) {
+    const g = reelAt(t, woundTo(w, s.hero.x), w.to - w.from + 1)
+    if (g.pose !== 'off') out.push(g)
+  }
   const r = s.map.reel
   if (r) for (const t of r.tracks) out.push(reelAt(t, r.t, r.loop))
   return out
 }
+
+/** The past of this spot that is wound by walking, if it has one (`MapDef.walks`). */
+export const walkAt = (def: MapDef, x: number, y: number): WalkReel | undefined =>
+  def.walks?.find(({ at }) => x >= at.x && x < at.x + at.w && y >= at.y && y < at.y + at.h)
+/** How far it is wound with the hero at `x`, s: one second is one tile of floor. */
+export const woundTo = (w: WalkReel, x: number): number => Math.max(0, Math.min(w.to, x) - w.from)
 
 /** Where a track has its ghost `t` seconds into a reel of `loop`: at its last key, or on the straight way to the next. */
 export function reelAt(track: GhostTrack, t: number, loop: number): Ghost {

@@ -79,22 +79,24 @@ export function createZonePropRig(
 
   let hasAnimatedOnce = false
   let wasDark = false
-  let lastStopTime = -1
+  let lastBeat = -1
   let lastSideMix = -1
 
   return {
     update(u, lights, focusX, focusZ, viewW, viewH): void {
+      // (With reduced motion the stop-motion clock stands still, and a door gone through or a flag set must still be seen.)
+      const beat = u.reduced ? Math.floor(u.time * 12) : u.stopTime
       const animNeed =
         !hasAnimatedOnce ||
         u.dark || wasDark ||
-        u.stopTime !== lastStopTime ||
+        beat !== lastBeat ||
         Math.abs(u.sideMix - lastSideMix) > 1e-3 ||
         u.degauss > 1e-3
 
       if (animNeed && animators.length > 0) {
         hasAnimatedOnce = true
         wasDark = u.dark
-        lastStopTime = u.stopTime
+        lastBeat = beat
         lastSideMix = u.sideMix
         for (let i = 0; i < animators.length; i++) {
           animators[i]!(u)

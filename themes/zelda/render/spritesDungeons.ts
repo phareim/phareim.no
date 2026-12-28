@@ -9,5 +9,6 @@
  */
 import { FOE_ROWS } from './foes'
 import { FOLK_ROWS } from './folk/paperFolk'
+import { LAB_ROWS } from './spritesLab'
 
-export const DUNGEON_SPRITES: Record<string, string[]> = { ...FOE_ROWS, ...FOLK_ROWS }
+export const DUNGEON_SPRITES: Record<string, string[]> = { ...FOE_ROWS, ...FOLK_ROWS, ...LAB_ROWS }

@@ -162,6 +162,33 @@ describe('the labs', () => {
     assert.ok(s.flags['chest:deep.bits'])
     P.walkTo(s, 43, 29)
   })
+
+  it('on Side B his own steps wind the tape of the test floor, and what is left of it shows the way of her block', () => {
+    const s = at('lab1', 'start', { hook: true }, ['luna', 'lab1.power', 'appear:lab1.key1'])
+    Z.enterMap(Z.WORLD, s, 'lab1', 'start', [], { x: 14.5, y: 30.5 })
+    assert.ok(s.luna && !s.map.enemies.some(e => e.x < 16 && e.y > 24), 'the room is still')
+    const taken = () => Z.ghostsOn(Z.WORLD, s).filter(g => g.id.startsWith('take.'))
+    const block = () => { const g = taken().find(q => q.id === 'take.block'); return g && [g.x - 0.5, g.y - 24.5].map(v => Math.round(v * 10) / 10).join() }
+    assert.deepEqual(taken(), [], 'nothing of it on Side A')
+    s.view = 'iso'
+    const seen = {}
+    for (const x of [14, 10, 8, 6, 4, 2]) { P.walkTo(s, x, 30); seen[x] = block() }
+    for (const x of [4, 6, 8, 10, 14]) { P.walkTo(s, x, 30); assert.equal(block(), seen[x], `wound the other way, x ${x}`) }
+    assert.deepEqual(seen, { 2: '4,5', 4: '6,5', 6: undefined, 8: '10,8', 10: '10,3', 14: '8,3' })
+    const at0 = () => { const i = s.map.tiles.findIndex((t, k) => t === 'B' && k % s.map.w < 16 && k >= 24 * s.map.w); return `${i % s.map.w},${Math.floor(i / s.map.w) - 24}` }
+    const went = [at0()]
+    for (const [dir, x, y] of [['right', 3, 5], ['down', 6, 4], ['right', 5, 8], ['up', 10, 9], ['left', 11, 3]]) {
+      P.walkTo(s, x, 24 + y); P.face(s, dir); P.pressA(s); P.frames(s, 60)
+      went.push(at0())
+    }
+    assert.deepEqual(went, ['4,5', '6,5', '6,8', '10,8', '10,3', '8,3'])
+    P.walkTo(s, 8, 26); P.face(s, 'up'); P.pressA(s)
+    assert.ok(s.flags['item:picture'])
+    // Out and in again: her block is home, the prize is not lost, and the door was never shut.
+    P.walkTo(s, 18, 30); P.walkTo(s, 14, 30)
+    assert.equal(at0(), '4,5')
+    assert.equal(tile(s, 8, 25), '$')
+  })
 })
 
 /** From anywhere on the coast, with the blade and bombs: through the Wildwood and both labs until the Gate is shut, and home on foot. */

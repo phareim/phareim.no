@@ -17,6 +17,10 @@ export const LUNA_ONCE: Array<TalkBranch & { when: { flags: string[]; not: strin
       'LUNA: WHEN YOU TURN IT OVER, THE AIR FEELS OLDER. DO NOT LOSE IT.',
     ],
   },
+  {
+    when: { flags: ['item:picture'], not: ['said.luna.picture'] }, set: 'said.luna.picture',
+    lines: ['LUNA: THEY SAID THE PRIZE WAS OUTSIDE. IT WAS A PICTURE OF OUTSIDE.', 'LUNA: I COULD LOOK UNTIL THE BELL. THEN IT WENT BACK IN THE BOX, FOR NEXT TIME.'],
+  },
 ]
 
 /** Under the Paperwood she does not go: she says so at the hole, once, and stands by it when the hero is up again. */

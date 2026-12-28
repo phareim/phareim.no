@@ -10,7 +10,7 @@
  */
 import type { GameState, MapKind, TileChar, World } from '../types'
 import { TILE } from '../types'
-import { condMet, has, mapInfo } from '../engine/index'
+import { condMet, has, mapInfo, walkAt } from '../engine/index'
 import { drawText } from '../../base/pixel/font'
 import { rug } from './furniture'
 import { sprite } from './sheet'
@@ -278,10 +278,11 @@ export function drawLabLive(
   if (!lab) return false
   switch (t) {
     case 'I': {
-      const f = Math.floor(tm * 3 + tx) % 2
-      const spr = sprite(`prop_tank_${f}`)
+      // (In a past that is wound by walking they are empty: lit, they are the very green the ghosts are.)
+      const dry = s.view === 'iso' && !!walkAt(info.def, wx, wy)
+      const spr = sprite(dry ? 'prop_tank_dry' : `prop_tank_${Math.floor(tm * 3 + tx) % 2}`)
       g.drawImage(spr, px + 8 - spr.width / 2, py + T - spr.height)
-      lights.push({ x: wx, y: wy - 0.6, r: 1.8, color: '#3fd8b0', a: 0.55 })
+      if (!dry) lights.push({ x: wx, y: wy - 0.6, r: 1.8, color: '#3fd8b0', a: 0.55 })
       return true
     }
     case 'M': {

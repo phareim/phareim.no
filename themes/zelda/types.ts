@@ -337,6 +337,7 @@ export type ItemId =
   | 'waffle' // for Luna
   | 'shroom' // one of Mossa's three glowshrooms
   | 'tube' // a vacuum tube for Dusty's radio
+  | 'picture' // a sunset in a frame: the prize of Horizon's test floor
   | 'walkie' // Toby's lost walkie-talkie
   | 'hat' // the troll's hat
   // The art (`engine/moves.ts`), for the B button
@@ -580,7 +581,7 @@ export type EntDef =
   | { t: 'valve'; flag: string } // a valve wheel (tile 'ξ'): a hit sets or clears `flag`
   | ExitDef
 
-export type NpcLook = 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 'petter' | 'luna' | 'mossa' | 'dusty' | 'toby' | 'max' | 'owl' | 'troll' | 'hippie' | 'smoker' | 'guitar' | 'sleeper' | 'twirler' | 'bonfire' | 'guard' | 'barmaid' | 'tree'
+export type NpcLook = 'psiblock' | 'keeper' | 'vendor' | 'kid' | 'robot' | 'cat' | 'ghost' | 'petter' | 'luna' | 'mossa' | 'dusty' | 'toby' | 'max' | 'owl' | 'troll' | 'hippie' | 'smoker' | 'guitar' | 'sleeper' | 'twirler' | 'bonfire' | 'guard' | 'barmaid' | 'tree'
   // The Paperwood: the three heads, the bridge, the folk of folded paper, Folio and his cat
   | 'headErase' | 'headRecord' | 'headPlay' | 'bridge' | 'papersoldier' | 'paperboat' | 'folio' | 'stamp'
   // Forty years ago: Alma, Mossa at nineteen, Bo at thirty, Lord Overdub; and Bert, sitting, after
@@ -781,6 +782,8 @@ export interface MapDef {
   stamps?: { flag: string; at: number[]; ch: TileChar }[]
   /** Lengths of tape over the map's pits: ground while they are taut. */
   tapes?: TapeDef[]
+  /** Pasts wound by walking. */
+  walks?: WalkReel[]
   /** The ending that is played here. */
   finale?: FinaleDef
 }
@@ -975,6 +978,13 @@ export interface Ghost { id: string; look: NpcLook; x: number; y: number; dir: D
  */
 export interface GhostKey { t: number; x: number; y: number; dir: Dir; pose?: string }
 export interface GhostTrack { id: string; look: NpcLook; keys: GhostKey[] }
+/**
+ * The past of a place, wound by walking (`engine/ghosts.ts` `walkAt`): inside `at` on Side B the hero is the playback
+ * head. His x between `from` and `to` is the tape's time, a second a tile: he walks and it plays, he walks back and it
+ * winds back, he stands and it stands. Nothing of it is kept. A key with the pose 'off' is a hole in the tape. The strip
+ * of tape on the floor is laid along `row` (a tile edge; `render/paper/zones/rooms/takeOne.ts`).
+ */
+export interface WalkReel { at: { x: number; y: number; w: number; h: number }; from: number; to: number; row: number; when?: Cond; tracks: GhostTrack[] }
 export interface GhostReel { t: number; loop: number; tracks: GhostTrack[] }
 
 /** An exit as the renderer sees it (tile centre). */

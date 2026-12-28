@@ -36,7 +36,7 @@ const PEOPLE = {
     due: [[['item:sword'], 'got:keeper:artHop']],
   },
   'luna': {
-    happen: [['item:cassette'], ['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home'], ['boss']],
+    happen: [['item:cassette'], ['item:waffle'], ['under.landing.seen'], ['gateShut'], ['pw.done'], ['luna.home'], ['boss'], ['item:picture']],
     due: [[['item:waffle'], 'luna.fed']],
   },
   'toby': { happen: [['item:walkie'], ['luna'], ['boss'], ['item:prism']], due: [[['item:walkie'], 'got:toby:bits50']] },

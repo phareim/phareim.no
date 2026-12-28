@@ -100,6 +100,11 @@ Hit rules: `engine/combat.ts` (`bossRules`); brains: `engine/bosses.ts`.
   Back within 2.2 tiles of where she joined (her fort), after the hero has been 3.5 tiles away, she
   sits down there (flag `luna.home`, an NPC again); her talk branch with `clear` ends it. A psi block
   without her says where she waits. `TalkBranch.clear` and `Cond { flags, not }` came with this.
+- **A past wound by walking** (`MapDef.walks`, `engine/ghosts.ts` `walkAt`): in the lab's security room, once the key is
+  out and the power is on, the coils are gone and Side B has an old tape of SUBJECT L's test. The hero's own x is its time,
+  a second a tile (`TAKE_ONE` in `world/lab1.ts`); two of her five pushes are missing (`pose: 'off'`), and are his to think of.
+  The block goes home when he leaves, the prize (`picture`, for Luna) stays. The strip on the floor, the light on it and the
+  head: `render/paper/zones/rooms/takeOne.ts`. There the tanks are dry on Side B, or they would be the ghosts' own green.
 - **Letter stones** `{` and `MapDef.codes`; **levers** `}`; **crystal groups** (`MapDef.crystal`,
   one state in a flag across floors); **holes** (`MapDef.below`); **keyrings** (`MapDef.keyring`,
   each dungeon its own small and big keys); **room events** (`CellDef.events`: boss names, Luna's
@@ -109,7 +114,7 @@ Hit rules: `engine/combat.ts` (`bossRules`); brains: `engine/bosses.ts`.
 
 ### Checks
 
-`npm run test:zelda` runs `tests/wildwood.test.mjs`: Luna waiting at her fort, the letter stones, the labs' keys,
+`npm run test:zelda` runs `tests/wildwood.test.mjs`: Luna waiting at her fort, the letter stones, the labs' keys, SUBJECT L's tape and block,
 the Deep Lab's chute and ladder, and a **full scripted run** from the town's thicket to the Gate shutting
 (`tests/zelda-walk.mjs` is the shared walker). Each boss's fight and rule is `tests/zelda-gauntlet.test.mjs`, old
 saves `tests/zelda-old-saves.test.mjs`. As built (2026-09-24), boss fights were also played by simple scripted bots

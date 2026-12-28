@@ -21,6 +21,7 @@ export function itemSpriteName(item: ItemId): string {
     case 'shroom': return 'item_shroom'
     case 'tube': return 'item_tube'
     case 'walkie': return 'item_walkie'
+    case 'picture': return 'item_picture'
     case 'hat': return 'item_hat'
     // The art learned (`engine/moves.ts`): its own icon.
     case 'artHop': return 'item_hop'
