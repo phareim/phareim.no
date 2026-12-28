@@ -531,7 +531,7 @@ export function itemText(s: GameState, item: ItemId): string[] {
     case 'trackSteel': return ['(A STRIP OF TAPE WITH A NICK IN IT. ON IT: TWO SWORDS. NEITHER OF THEM SOUNDS TIRED.)']
     case 'trackVoice': return ['(ELEVEN SECONDS, VERY FAINT. TWO SWORDS, AND A WOMAN OUT OF BREATH. SHE SAYS: AGAIN.)']
     case 'artHop': return [
-      'YOU LEARNED HOP! {B} JUMPS CLEAR. {A} IN THE AIR CUTS BACK IN.',
+      'YOU LEARNED HOP! {B} JUMPS CLEAR. IN THE AIR, {A} CUTS BACK IN.',
       '{ROLL} ROLLS YOU OUT OF HARM. EVERY MOVE YOU KNOW IS IN THE MENU.',
       ...(s.inv.bombBag || s.inv.disc || s.inv.hook ? ['THE HOP SITS ON {B} WITH YOUR ITEMS: {CYCLE} SWAPS.'] : []),
     ]
