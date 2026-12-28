@@ -344,8 +344,8 @@ function setFlags(world: World): Set<string> {
   const out = new Set<string>()
   for (const def of Object.values(world.maps)) for (const { ent: e } of Object.values(def.marks)) {
     if (e.t === 'spool' || e.t === 'lever' || e.t === 'valve' || e.t === 'receiver') out.add(e.flag)
-    else if (e.t === 'sign') { if (e.set) out.add(e.set) }
-    else if (e.t === 'npc') for (const b of e.talk) { if (b.set) out.add(b.set) }
+    else if (e.t === 'sign') { if (e.set) out.add(e.set); for (const a of [e.alt ?? []].flat()) for (const f of a.ask?.set ?? []) if (f) out.add(f) }
+    else if (e.t === 'npc') for (const b of e.talk) { if (b.set) out.add(b.set); for (const f of b.ask?.set ?? []) if (f) out.add(f) }
     else if (e.t === 'deck') { out.add(`deck.${e.id}`); if (e.set) out.add(e.set) }
   }
   return out

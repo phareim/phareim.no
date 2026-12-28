@@ -433,7 +433,7 @@ function useThing(c: Ctx, a: AThing) {
       else beginExit(c, exit)
       return
     }
-    case 'words': openDialog(c, a.lines, null); if (a.sign) s.map.read = a.sign; return
+    case 'words': openDialog(c, a.lines, null); if (a.ask) s.dialog!.ask = a.ask; if (a.sign) s.map.read = a.sign; return
     case 'deck': useDeck(c, a.deck); return
     case 'spool': useSpool(c, a.idx, a.spool); return
     case 'psi': psiPush(c, a.tx, a.ty, h.dir); return

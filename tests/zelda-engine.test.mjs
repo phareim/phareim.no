@@ -282,6 +282,41 @@ describe('talks', () => {
     assert.equal(closed.mode, 'play')
   })
 
+  it('remember the answer once its reply is heard, take the price with it, and ask on a gravestone too', () => {
+    const answer = (bombs, second) => {
+      const s = newGame()
+      s.inv.bombs = bombs
+      s.mode = 'dialog'
+      s.dialog = { lines: ['I NEED THREE.'], line: 0, chars: 99, who: 'kid', after: null, choice: 0, held: false, ask: { options: ['THREE BOMBS', 'NOT NOW'], replies: [['THREE!'], ['OK.']], set: ['t.given', 't.not'], cost: { bombs: 3, short: ['THAT IS NOT THREE.'] } } }
+      if (second) step(s, inp({ move: { x: 1, y: 0 } }))
+      step(s, A)
+      const said = s.dialog.lines[0]
+      const before = [s.inv.bombs, !!s.flags['t.given'], !!s.flags['t.not']]
+      P.settle(s)
+      return { said, before, after: [s.inv.bombs, !!s.flags['t.given'], !!s.flags['t.not']] }
+    }
+    assert.deepEqual(answer(8), { said: 'THREE!', before: [8, false, false], after: [5, true, false] })
+    assert.deepEqual(answer(8, true), { said: 'OK.', before: [8, false, false], after: [8, false, true] })
+    assert.deepEqual(answer(2), { said: 'THAT IS NOT THREE.', before: [2, false, false], after: [2, false, false] })
+    // A stone in the graveyard, with words put on it.
+    const s = Z.createGame(Z.WORLD, { seed: 3, at: { map: 'overworld', entry: 'crossroads' } })
+    P.settle(s)
+    s.map.enemies = []
+    const [x, y] = [94, 8]
+    const at = y * s.map.w + x
+    assert.equal(s.map.tiles[at], 'G')
+    const { signs } = Z.mapInfo(Z.WORLD, 'overworld')
+    const had = signs.get(at)
+    signs.set(at, { t: 'sign', lines: ['A STONE.'], alt: { when: { flag: 't.asked' }, lines: ['THIS ONE?'], ask: { options: ['HIS', 'NOT HIS'], replies: [['YES.'], ['NO.']], set: ['t.found', null] } } })
+    s.hero.x = x + 0.5; s.hero.y = y + 1.4; s.hero.dir = 'up'
+    s.flags['t.asked'] = true
+    step(s, A)
+    assert.deepEqual(s.dialog?.lines, ['THIS ONE?'])
+    P.settle(s)
+    assert.equal(s.flags['t.found'], true)
+    if (had) signs.set(at, had); else signs.delete(at)
+  })
+
   it('mashing A does not start the talk over; a rested A talks again', () => {
     const s = Z.createGame(Z.WORLD, { seed: 3, at: Z.WORLD.start })
     P.settle(s)

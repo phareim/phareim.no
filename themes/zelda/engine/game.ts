@@ -545,7 +545,16 @@ function type(c: Ctx, dt: number, inp: Input): boolean {
     }
     if (inp.aPress && inp.tapSide) d.choice = inp.tapSide < 0 ? 0 : 1
     if (d.ask && inp.aPress) {
-      openDialog(c, d.ask.replies[d.choice ?? 0], d.who, d.after)
+      const pick = d.choice ?? 0
+      const { replies, set, cost } = d.ask
+      // (Too few in the bag: nothing is taken, and nothing is said to have happened.)
+      if (cost && pick === 0 && s.inv.bombs < cost.bombs) { openDialog(c, cost.short, d.who); return false }
+      const flag = set?.[pick]
+      openDialog(c, replies[pick], d.who, {
+        ...d.after,
+        ...(flag ? { set: [...(d.after?.set ?? []), flag] } : {}),
+        ...(cost && pick === 0 ? { bombs: cost.bombs } : {}),
+      })
       return false
     }
     if (inp.aPress && d.choice === 1) { closeWithoutLeaving(c); return false }
@@ -565,6 +574,7 @@ function dialog(c: Ctx, dt: number, inp: Input) {
   s.mode = 'play'
   s.hero.talkRest = TALK_REST
   if (d.after) {
+    if (d.after.bombs) s.inv.bombs = Math.max(0, s.inv.bombs - d.after.bombs)
     for (const f of d.after.set ?? []) setFlag(s, f)
     for (const f of d.after.clear ?? []) clearFlag(s, f)
     // (A bridge that has agreed to lie down lies down now.)
