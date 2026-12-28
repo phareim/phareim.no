@@ -134,6 +134,9 @@ export function getSideFolkPic(name: string, flip: boolean, flash = false, tint?
   return sideFolkPicImpl ? sideFolkPicImpl(name, flip, flash, tint) : null
 }
 
+/** How a set goes out, and the sun: the picture falls to a white line, the line runs in to a dot, the dot goes. Seconds of the line, and of the dot. */
+export const OUT = { line: 0.2, dot: 0.4 } as const
+
 /** One frame of the ending: the named picture (`FinaleStep.picture`), and how long it has stood. */
 export interface FinaleFrame {
   picture: string
@@ -151,6 +154,7 @@ export interface FinaleFrame {
 /** Draws over the world and under the words, on a clear layer: what it leaves unpainted, the world shows through. */
 export type FinalePainter = (g: G, f: FinaleFrame) => void
 
-let painter: FinalePainter | null = null
-export const finalePainter = (): FinalePainter | null => painter
-export function setFinalePainter(p: FinalePainter) { painter = p }
+const painters: Record<string, FinalePainter> = {}
+/** The painter of a map's ending, once it has come: each ending is a chunk of its own. */
+export const finalePainter = (map: string): FinalePainter | null => painters[map] ?? null
+export function setFinalePainter(map: string, p: FinalePainter) { painters[map] = p }
