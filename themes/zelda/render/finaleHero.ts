@@ -59,9 +59,9 @@ function cut(p: Plate, c: Clothes) {
   // The head: more hair than order, short at the neck.
   p.disc(25, 42, 3.6, 6, '#6a3a4c', { lit: '#f0b890', shade: '#2a1230' })
   p.disc(77, 42, 3.6, 6, '#6a3a4c', { lit: COOL, shade: '#2a1230' })
+  if (c.long === c.hair) p.poly([28, 46, 24, 78, 32, 108, 42, 100, 51, 112, 60, 100, 71, 108, 78, 78, 75, 46], hair, { lit: '#9adfff', shade: '#0d0618' })
   p.poly([26, 48, 24, 32, 28, 17, 38, 8, 46, 9, 52, 4, 62, 9, 70, 12, 77, 24, 78, 38, 75, 50, 70, 52, 68, 60, 62, 57, 58, 64, 51, 58, 45, 64, 41, 57, 34, 60, 32, 52], hair, { lit: '#9adfff', shade: '#0d0618' })
   for (const [x, y, l] of [[36, 14, 9], [48, 9, 12], [60, 14, 10], [68, 22, 8], [30, 24, 7]] as const) p.line(x, y, x - 3 + Math.round(speck(x, y) * 5), y + l, mix(dim(c.hair, 0.3), '#9adfff', 0.3))
-  if (c.long === c.hair) p.poly([28, 46, 24, 78, 32, 108, 42, 100, 51, 112, 60, 100, 71, 108, 78, 78, 75, 46], hair, { lit: '#9adfff', shade: '#0d0618' })
   if (c.band !== c.hair) {
     // The band round his head, tied behind: a knot, and two ends that have been through a lot.
     const red = (x: number, y: number) => (dither(x, y, 0.3) ? mix(c.band, '#3a0838', 0.55) : mix(c.band, '#3a0838', 0.3))
