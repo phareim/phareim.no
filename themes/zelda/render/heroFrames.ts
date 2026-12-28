@@ -631,6 +631,10 @@ export function heroFrames(shape: HeroShape): Record<string, Rows> {
     return grounded(join(g))
   })()
 
+  const knee = shorts ? 's' : 'B'
+  const sitDown = (...ops: Op[]) => stack('down', 3, ['...kkcCwwCckk...', `..kCc${knee.repeat(2)}kk${knee.repeat(2)}cCk..`, '..kCCCCssCCCCk..'], ['..kkEEEkkEEEkk..', '...kkkk..kkkk...'], ...ops)
+  const sitSide = (...ops: Op[]) => stack('side', 3, ['.....kkCcckkk...', `....kCcccCk${knee.repeat(2)}k..`, `....kCccCCCCs${knee}k.`], ['....kBBBBBkkEEEk', '....kkkkkkkkkkkk'], ...ops)
+
   const fight: Record<string, Rows> = {
     // H1: winding up (the blade arm drawn back over the far shoulder) and the backhand (swept out the other way).
     hero_down_atk_wind: stack('down', 0, ['...kkcCwwCckksk.', '..kCccCwwCCCCk..', '..kCccCwwCccCk..', '..kskCcyycCkk...'], mirror(LEGS_DOWN_W1)),
@@ -706,6 +710,12 @@ export function heroFrames(shape: HeroShape): Record<string, Rows> {
     hero_down_idle_ready: stack('down', 1, ['..kCccCwwCccCk..', '..kCCcCwwCcCCk..', '..kskCcyycCksk..'], D_BRACE),
     hero_up_idle_ready: stack('up', 1, ['..kCccccccccCk..', '..kCccccccCCCk..', '..kskCCCCCCksk..'], mirror(D_BRACE)),
     hero_side_idle_ready: stack('side', 1, ['....kCcccCcck...', '....kCccCCCsk...', '....kCcCck......'], S_BRACE),
+    // Sat down, since nobody has touched anything for a while: his arms round his knees.
+    hero_down_sit: sitDown(),
+    hero_up_sit: stack('up', 3, ['...kkccccccCk...', '..kCccccccccCk..', '..kCccccccCCCk..'], ['..kkBBBBBBBBkk..', '...kkkkkkkkkk...']),
+    hero_side_sit: sitSide(),
+    hero_down_sit_blink: sitDown(...squint('down', 3)),
+    hero_side_sit_blink: sitSide(...squint('side', 3)),
     hero_down_push_1: rowsAt(shiftDown(down0, 1), 11, [
       '..kCCcsssscCCk..',
       '..kkBsskssBkk...',

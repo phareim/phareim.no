@@ -43,7 +43,7 @@ import { foeGone } from '../engine/foeBrain'
 import { chestStar, createTileLayer, drawBlock, drawLiveTiles, hash2, updateTileLayer, type Light, type TileLayer } from './tiles'
 import { drawPsiBlock } from './labTiles'
 import { LAKE_SUN } from '../world/overworld'
-import { drawHookChain, drawStaticMood, facingDir, fireflies, queueLuna, queueProps, setLunaFacing, type Item } from './wild'
+import { drawHookChain, drawStaticMood, facingDir, fireflies, queueLuna, queueProps, setLunaFacing, setLunaSits, type Item } from './wild'
 import { drawBeams, drawMovingMirror, queuePuzzles } from './puzzleTiles'
 import { createTurn, createTurnClock, ease } from './turn'
 import { createShade } from './shade'
@@ -72,10 +72,12 @@ function ensureFinalePainter(): void {
 }
 
 /** NPC looks that live on the town's beach and move on its slow beat. */
-const BEACH_LOOKS: ReadonlySet<string> = new Set(['hippie', 'smoker', 'guitar', 'sleeper', 'twirler', 'bonfire'])
+const BEACH_LOOKS: ReadonlySet<string> = new Set(['hippie', 'smoker', 'guitar', 'bo', 'sleeper', 'twirler', 'bonfire'])
 
 /** Seconds a fallen foe's white shape bursts before its poof (`Enemy.deathT`). */
 const DEATH_POP = 0.18
+/** Seconds without a touch before he sits down. (`../pace.ts` rests at the same time, on its own clock.) */
+const SIT_AFTER = 20
 
 const T = TILE
 
@@ -484,6 +486,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
   let time = 0
   /** Seconds the hero has stood calm and idle (drives organic blinks, glances, weapon-check & cold shivers). */
   let idleT = 0
+  /** Nobody has touched anything for so long that he has sat down (`SIT_AFTER`). */
+  let sat = false
   /** The frame's reduced-motion setting (`begin`), for parts drawn without the frame's UI. */
   let frameReduced = false
   let fx: Fx[] = []
@@ -1012,6 +1016,8 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         // Held charge: braced low, the blade behind. Otherwise expressive idle (breathing, blinks, glances, ready stance).
         if (h.charge > 0.12 && s.inv.sword && !h.carry) {
           name = `hero_${key}_charge`
+        } else if (sat) {
+          name = `hero_${key}_sit${key !== 'up' && !frameReduced && idleT % 5.3 < 0.16 ? '_blink' : ''}`
         } else if (!frameReduced) {
           const def = mapInfo(world, s.map.id).def
           const nearFoe = s.inv.sword && s.map.enemies.some(e => !e.dead && !e.away && !e.calm && (!roomed(def.kind) || e.cell === s.zoneIndex) && Math.hypot(e.x - h.x, e.y - h.y) < 5.5)
@@ -1511,6 +1517,9 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     if (still) {
       idleT += dt
     } else idleT = 0
+    // He sits down when there is nothing to do and nobody to mind, and Luna a little after him.
+    sat = idleT > SIT_AFTER && !h.carry && !h.lip && !s.map.enemies.some(e => !e.dead && !e.away && !e.calm && (roomed(mapInfo(world, s.map.id).def.kind) ? e.cell === s.zoneIndex : Math.hypot(e.x - h.x, e.y - h.y) < 9))
+    setLunaSits(sat && idleT > SIT_AFTER + 4)
     frameN++
     frameHitStop = !!ui.hitStop
     frameReduced = ui.reducedMotion

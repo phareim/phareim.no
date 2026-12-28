@@ -110,6 +110,12 @@ const lunaSide2 = rowsAt(LUNA_SIDE, 10, [
 ])
 
 // Psi: one hand raised toward you, a thin nosebleed, a pink glow at the palm.
+// Sat down beside him, her arms round her knees.
+const SEAT: Rows = Array<string>(5).fill('.'.repeat(16))
+const lunaDownSit = [...SEAT, ...LUNA_HEAD.slice(2), '....kbbssbbk....', '...kbBssssBbk...', '...kbppppppbk...', '...kpwwkkwwPk...', '...kkNNkkNNkk...']
+const lunaUpSit = [...SEAT, ...lunaUp0.slice(2, 8), '....kbbbbbbk....', '...kbbbbbbbbk...', '...kbmmmmmmbk...', '...kpppppppPk...', '....kkkkkkkk....']
+const lunaSideSit = [...SEAT, ...LUNA_SIDE.slice(2, 8), '.....kbbbbkkk...', '....kbbwbbkppk..', '....kbbBbssspk..', '....kpppppkwNk..', '....kkkkkkkkkk..']
+
 const lunaPsi: Rows = [
   '................',
   '................',
@@ -296,6 +302,7 @@ export const FOLK: Record<string, Rows> = {
   luna_down_0: lunaDown0, luna_down_1: lunaDown1, luna_down_2: lunaDown2,
   luna_up_0: lunaUp0, luna_up_1: lunaUp1, luna_up_2: lunaUp2,
   luna_side_0: LUNA_SIDE, luna_side_1: lunaSide1, luna_side_2: lunaSide2,
+  luna_down_sit: lunaDownSit, luna_up_sit: lunaUpSit, luna_side_sit: lunaSideSit,
   luna_psi: lunaPsi,
   mossa_0: mossa0, mossa_1: mossa1,
   dusty_0: dusty0, dusty_1: dusty1,
