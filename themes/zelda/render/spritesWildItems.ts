@@ -267,10 +267,33 @@ const itemEcho: Rows = [
   '...kkkkkkkkkk...',
 ]
 
+// ---------------------------------------------------------------------------
+// The prize of Horizon's test floor (item `picture`): a sunset, framed.
+// ---------------------------------------------------------------------------
+
+const itemPicture: Rows = [
+  '................',
+  '.kkkkkkkkkkkkkk.',
+  '.kwWWWWWWWWWWgk.',
+  '.kWVVVVVVVVVVgk.',
+  '.kWVVVVVVVVVVgk.',
+  '.kWPPPPPPPPPPgk.',
+  '.kWPPPyyyyPPPgk.',
+  '.kWpppyyyypppgk.',
+  '.kWppyyyyyyppgk.',
+  '.kWooeeeeeeoogk.',
+  '.kWBBBBoyBBBBgk.',
+  '.kWbbbboobbbbgk.',
+  '.kWBBBBBoBBBBgk.',
+  '.kgGGGGGGGGGGGk.',
+  '.kkkkkkkkkkkkkk.',
+  '................',
+]
+
 export const ITEMS: Record<string, Rows> = {
   item_hook: itemHook, item_arc: itemArc, item_bigbag: itemBigbag, item_waffle: itemWaffle,
   item_shroom: itemShroom, item_tube: itemTube, item_walkie: itemWalkie, item_hat: itemHat,
-  item_echo: itemEcho,
+  item_echo: itemEcho, item_picture: itemPicture,
   hook_head_v: hookHeadV, hook_head_h: hookHeadH, hook_link: hookLink,
   hook_claw_v: hookClawV, hook_claw_h: rotCW(hookClawV), hook_ring_v: hookRingV, hook_ring_h: rotCW(hookRingV),
   hook_edge_v: hookEdgeV, hook_edge_h: rotCW(hookEdgeV),

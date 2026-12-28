@@ -521,6 +521,7 @@ export function itemText(s: GameState, item: ItemId): string[] {
       ? ['A GLOWSHROOM! (3/3)', 'THAT IS ALL THREE. MOSSA WILL BE PLEASED.']
       : [`A GLOWSHROOM! (${s.inv.shrooms}/3)`]
     case 'tube': return ['A VACUUM TUBE, STILL GOOD.', "SOMEBODY'S RADIO NEEDS ONE OF THESE."]
+    case 'picture': return ['A PICTURE OF A SUNSET, IN A FRAME.', '(ON THE BACK: OUTSIDE. ONE EACH.)']
     case 'walkie': return ['A WALKIE-TALKIE. A STICKER ON THE BACK SAYS: PROPERTY OF TOBY. OVER.']
     case 'hat': return ['AN ENORMOUS GREEN FELT HAT. IT SMELLS OF MOSS AND BROWN CHEESE.']
     // (Their marks have words of their own, `lines`: these are for one that has none.)
@@ -565,7 +566,7 @@ export function grant(s: GameState, item: ItemId) {
     case 'stomp': inv.stomp = true; break
     case 'bigBag': inv.bigBag = true; inv.bombBag = true; inv.bombs = 20; if (!inv.selected) inv.selected = 'bombs'; break
     case 'shroom': inv.shrooms = Math.min(3, inv.shrooms + 1); break
-    case 'waffle': case 'tube': case 'walkie': case 'hat': case 'cassette': case 'pencil': case 'page':
+    case 'waffle': case 'tube': case 'walkie': case 'picture': case 'hat': case 'cassette': case 'pencil': case 'page':
     case 'trackBoots': case 'trackEngine': case 'trackSteel': case 'trackVoice': break
     case 'artHop': learnArt(s, artOfItem(item)!); break
   }

@@ -322,7 +322,8 @@ describe('the lands', () => {
   })
 
   it('speaks in the pixel font out there, a page at most three rows of the narrowest box, each speaker named first', () => {
-    const talkOf = e => (e.t === 'npc' ? e.talk.flatMap(b => [...b.lines, ...(b.ask ? [...b.ask.options, ...b.ask.replies.flat()] : [])]) : e.t === 'sign' ? [...e.lines, ...[e.alt ?? []].flat().flatMap(a => a.lines)] : [])
+    const asked = a => (a ? [...a.options, ...a.replies.flat(), ...(a.cost?.short ?? [])] : [])
+    const talkOf = e => (e.t === 'npc' ? e.talk.flatMap(b => [...b.lines, ...asked(b.ask)]) : e.t === 'sign' ? [...e.lines, ...[e.alt ?? []].flat().flatMap(a => [...a.lines, ...asked(a.ask)])] : [])
     const OWN = new Set(['KEEPER', 'MOSSA', 'MAX', 'TOBY', 'OWL', 'DUSTY', 'TROLL', 'LUNA', 'PETTER', 'BARTENDER'])
     const maps = outThere().map(id => Z.WORLD.maps[id])
     const lines = []
@@ -338,7 +339,7 @@ describe('the lands', () => {
     // Every room's card and events say their lines on a page too, in every map.
     for (const d of Object.values(Z.WORLD.maps)) for (const c of Object.values(d.cells ?? {})) lines.push(...(c.card ? [c.card.title, ...c.card.lines] : []), ...(c.events ?? []).flatMap(e => e.lines ?? []))
     // Luna's talk, too: every branch and every page of it.
-    for (const b of Z.WORLD.luna) lines.push(...b.lines, ...(b.ask ? [...b.ask.options, ...b.ask.replies.flat()] : []))
+    for (const b of Z.WORLD.luna) lines.push(...b.lines, ...asked(b.ask))
     for (const l of new Set(lines)) {
       const shown = X.subst(l, X.TOUCH_KEYS)
       assert.match(shown, /^[A-Z0-9ÆØÅ .,!?'":;\-()[\]/#%&+=*·↑↓←→\n]*$/, `not in the font: ${l}`)

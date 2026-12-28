@@ -12,6 +12,7 @@ import { dither, INK, Plate } from '../../foes/cutout'
 import { ridgeOf } from '../atlas8bit'
 import { createPaperDepthMaterial, createPaperStandeeMaterial } from '../paperShader'
 import { SIGNS, SIGN_Z, STAIRS, STAIR_MID, TERRACE, signX, signs as front } from '../../../world/stairs'
+import { graves } from './coast/graves'
 import { SIGN_LIT, buildHouseTop, profileSign } from './house'
 import type { ZoneBuildContext, ZonePropModule } from './types'
 
@@ -346,9 +347,9 @@ function dress(ctx: ZoneBuildContext): void {
       glow(right ? 21.7 : 19.3, z + 0.2, 1, HUE[n]!, 2.8, 0.5)
     }
   })
-  // From lamp to lamp behind the two basins.
+  // From lamp to lamp: over the south edge of the square's pool (north of it they hang before the last step of the stairs), and behind the other basin.
   const over = cut(80, 16, p => string(p, 80, 0, 3, [AMBER, PINK, CYAN, PINK, AMBER]))
-  for (const [x, z] of [[21, 11.5], [79, 9.5]] as const) {
+  for (const [x, z] of [[21, 14.5], [79, 9.5]] as const) {
     stand(over, x, 0.02, z)
     glow(x, z + 0.2, 0.8, '#ffb878', 3.2, 0.45)
   }
@@ -360,8 +361,11 @@ function dress(ctx: ZoneBuildContext): void {
   const spirit = cut(11, 21, grave)
   for (const [x, y, z] of [[96.2, 0.46, 4.9], [99.8, 0.46, 4.9], [93, 0.96, 11.3], [92.6, 0.96, 15.5]] as const) {
     stand(spirit, x, y, z)
-    glow(x, z + 0.3, y + 0.8, '#58ff9a', 3.4, 0.6)
+    // (The light of one of them is the sign's.)
+    if (x === 99.8) glow(98, 5.2, 3, '#ff8ad0', 4.4, 0.55)
+    else glow(x, z + 0.3, y + 0.8, '#58ff9a', 3.4, 0.6)
   }
+  const shrineFront = graves(ctx, { cut, stand, float })
 
   // ---- The market's tables ----
   const stalls = [cut(36, 36, stall('#ff2fa0', '#a82878', tapes)), cut(36, 36, stall('#2fa8c8', '#1f6f94', boombox))]
@@ -473,6 +477,7 @@ function dress(ctx: ZoneBuildContext): void {
   ctx.addAnimator((u) => {
     const t = u.reduced ? 0 : u.stopTime
     const isB = u.sideMix > 0.45
+    shrineFront(u)
     afloat.forEach((o, i) => o.mesh!.position.set(o.at.x + drift(i, t) / PX, o.at.y + px(Math.sin(t * 1.1 + i * 1.7) * 0.9), o.at.z))
     const popY = u.reduced ? 1 : u.sideMix < 0.44 ? 0.38 : u.sideMix < 0.56 ? 0.72 : 1
     sideBLoose.forEach((o) => {

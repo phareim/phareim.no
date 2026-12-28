@@ -3,7 +3,7 @@
  * through a doorway scrolls the camera to the next room, LTTP style.
  *
  *   (1,0) BOSS — the Static King
- *   (0,1) Miniboss (Chrome Knight → Big Key)   (1,1) Ante (disc switch, big-key door)   (2,1) Dark room (key 2)
+ *   (0,1) Miniboss (Chrome Knight → Big Key)   (1,1) Ante (disc switch, big-key door)   (2,1) Dark room (key 2, where the sixth lamp would be)
  *   (0,2) Crystal room (Prism Disc)            (1,2) Hub (locked door west)              (2,2) Block puzzle (gate north)
  *   (0,3) Secret (bomb the west wall)          (1,3) Entry (stairs out)                  (2,3) Spikes + bats (key 1)
  */
@@ -13,6 +13,8 @@ export const SHRINE: MapDef = {
   id: 'shrine',
   name: 'THE NEON SHRINE',
   kind: 'dungeon',
+  resume: true,
+  look: 'shrine',
   track: 'dungeon',
   cell: { w: 16, h: 12 },
   cells: {
@@ -62,14 +64,14 @@ export const SHRINE: MapDef = {
     '#######################..#######################',
     '#######################KK#######################',
     '#t....I..I....t##t.....PP.....t##..............#',
-    '#..............##......PP......##..............#',
-    '#..............##~~~~~~..~~~~~~##...a......a...#',
-    '#..............##~~c~~~..~~~~~~##..............#',
-    '#.......N......##~~~~~~..~~~~~~##......2.......#',
+    '#..............##......PP......##..t...t...2...#',
+    '#..............##~~~~~~..~~~~~~##..............#',
+    '#..............##~~c~~~..~~~~~~##....a.....a...#',
+    '#.......N......##~~~~~~..~~~~~~##..............#',
     '#..............##..............##..............#',
-    '#.......3......##.E..........E.##...s......s...#',
+    '#.......3......##.E..........E.##..t...t...t...#',
     '#..............##..............##..............#',
-    '#..............##..o........o..##..............#',
+    '#..............##..o........o..##...s......s...#',
     '#t............t##t............t##..............#',
     '#######..##############..##############..#######',
     '#######LL##############..##############gX#######',
@@ -101,7 +103,7 @@ export const SHRINE: MapDef = {
     '@': { ent: { t: 'entry', id: 'start', dir: 'up' } },
     'V': { tile: '>', ent: { t: 'warp', to: 'overworld', entry: 'shrine' } },
     '1': { ent: { t: 'chest', id: 'shrine.key1', item: 'smallKey', appear: { clear: true } } },
-    '2': { ent: { t: 'chest', id: 'shrine.key2', item: 'smallKey', appear: { clear: true } } },
+    '2': { ent: { t: 'chest', id: 'shrine.key2', item: 'smallKey' } },
     '3': { ent: { t: 'chest', id: 'shrine.bigkey', item: 'bigKey', big: true, appear: { flag: 'miniboss' } } },
     'B': { ent: { t: 'chest', id: 'shrine.disc', item: 'disc', big: true } },
     '5': { ent: { t: 'item', id: 'shrine.piece', item: 'heartPiece' } },

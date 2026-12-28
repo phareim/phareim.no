@@ -14,6 +14,8 @@ export interface Handmade {
 }
 
 export const HANDMADE: Readonly<Record<string, Handmade>> = {
+  // (The graves, and the Shrine's front: `zones/coast/graves.ts`.)
+  overworld: { tiles: 'GI' },
   paperwood: { tiles: 'IZ', houses: true, level: true },
   bindery: { tiles: '[nMS', walls: true, level: true },
 }

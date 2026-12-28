@@ -7,13 +7,15 @@
  * where walking that word opens the vault with the ARC BLADE; the coolant
  * room (hook) and DEEPSEEK's pit (a small key); the chute, where Luna
  * slides a psi block into a hole so it lands on a plate one floor down;
- * the crystal switch; and the stairs down, overgrown with static vines only
- * the Arc Blade cuts.
+ * the crystal switch, beside a lock of two crystal blocks that are never down
+ * together (it wants a hand that strikes after the hero is in); and the
+ * stairs down, overgrown with static vines only the Arc Blade cuts.
  * Floor 2 (deep2): a ladder in the cage room climbs back to the chute (a
  * hero who follows the block down the hole is not stuck inside the vines);
  * the block from the chute opens the cage round the big
- * key; the static hall's pink blocks drop only when the switch upstairs has
- * turned the lab cyan; GEMINI waits by the Gate.
+ * key; the static hall has a pit before its door and vines before the posts,
+ * and its pink blocks drop only when the switch upstairs has turned the lab
+ * cyan; GEMINI waits by the Gate.
  *
  *   deep1                                       deep2
  *   (0,0) Room 11 (1,0) elevator (2,0) coolant   ·          (1,0) GEMINI    ·
@@ -153,14 +155,14 @@ const VAULT = [
 
 const CRYSTAL = [
   '################',
-  '#t............t#',
+  '#t...#p..z....t#',
+  '#....#...#.....#',
+  '#....##P###....#',
+  '#....#...#.....#',
+  '.....#...#c....#',
+  '.....##C##.....#',
   '#..............#',
-  '#..CCC....c....#',
-  '#..CpC.........#',
-  '...CCC.........#',
-  '...............#',
-  '#.......y......#',
-  '#..............#',
+  '#...y..........#',
   '#......d.......#',
   '#t............t#',
   '################',
@@ -230,15 +232,15 @@ const ARRIVAL = [
 
 const STATIC = [
   '#######LL#######',
-  '#t.....PP.....t#',
+  '#..|...PP...|..#',
   '#..............#',
-  '#..h........h..#',
-  '#..............#',
-  '................',
+  '#OOOOOOOOOOOOOO#',
+  '#OOOOOOOOOOOOOO#',
+  '...l........l...',
   '................',
   '#..............#',
   '#..I...r....I..#',
-  '#..............#',
+  '#..h........h..#',
   '#t............t#',
   '################',
 ]
@@ -268,6 +270,7 @@ export const DEEP1: MapDef = {
   id: 'deep1',
   name: 'THE DEEP LAB',
   kind: 'dungeon',
+  resume: true,
   keyring: 'deep',
   track: 'lab',
   look: 'lab',
@@ -299,6 +302,8 @@ export const DEEP1: MapDef = {
     q: { ent: { t: 'chest', id: 'deep.key2', item: 'smallKey', appear: { flag: 'deepseek' } } },
     A: { ent: { t: 'chest', id: 'deep.arc', item: 'arc', big: true } },
     p: { ent: { t: 'chest', id: 'deep.bits', item: 'bits50' } },
+    // The way out of the lock: open for good once the chest is.
+    z: { tile: 'X', ent: { t: 'gate', open: { flag: 'chest:deep.bits' } } },
     Q: { ent: { t: 'enemy', kind: 'deepseek', once: 'deepseek' } },
     d: { ent: { t: 'enemy', kind: 'drone' } },
     h: { ent: { t: 'enemy', kind: 'hound' } },
@@ -335,6 +340,7 @@ export const DEEP2: MapDef = {
   id: 'deep2',
   name: 'THE OTHER SIDE',
   kind: 'dungeon',
+  resume: true,
   keyring: 'deep',
   track: 'static',
   look: 'lab',
@@ -378,6 +384,8 @@ export const DEEP2: MapDef = {
     '1,2': { mood: 'static' },
     '2,2': { mood: 'static' },
   },
+  // The static hall's locked door, once open, holds a length of tape over the pit for good.
+  stamps: [{ flag: `door:deep2:${24 * 48 + 23}`, at: [27 * 48 + 23, 27 * 48 + 24, 28 * 48 + 23, 28 * 48 + 24], ch: ',' }],
   tapes: [
     // Supply room (2,2) chasm at (41,33): pit on Side A, a bridge from then across to the ◇ airlock on Side B.
     { view: 'iso', at: [33 * 48 + 41] },

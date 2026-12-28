@@ -175,12 +175,13 @@
         </button>
         <button
           class="zelda-pad zelda-pad-a"
-          :class="{ 'zelda-pad-a--use': aShows !== 'blade' }"
-          :aria-label="A_PAD[aShows].label"
+          :class="{ 'zelda-pad-a--use': aShows !== 'blade', 'zelda-pad-a--bare': !aWears.icon, 'zelda-pad-a--new': bladeNew }"
+          :aria-label="aWears.label"
           @pointerdown.prevent.stop="pressA"
           @pointerup.prevent.stop="releaseA"
           @pointercancel="releaseA"
           @contextmenu.prevent
+          @animationend="bladeNew = false"
         ><img v-if="aIcon" ref="aImg" :src="aIcon" alt="" aria-hidden="true" draggable="false" class="zelda-pad-icon zelda-pad-icon--big"></button>
       </div>
     </template>
@@ -283,10 +284,10 @@
  * Re-read on `storage` and when the tab comes back.
  */
 import EscHold from '../base/EscHold.vue'
-import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, enterMap, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapDef, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, toSave, type AWould } from './engine/index'
+import { abortWarp, artRest, asksChoice, awayMap, aWould, BIG, blockedViewTile, createGame, ctx, enterMap, hasSideB, hasUseItem, HOURS, isArt, loadSpot, mapDef, mapInfo, noteTurned, resumeAfterWin, setDaytime, setSession, setViewRule, stepGame, tellLoose, toSave, type AWould } from './engine/index'
 import { openDialog } from './engine/hero'
 import { loadSideStage, sideMissing, sideStage } from './render/sideStage'
-import { A_PAD, createAPad } from './aPad'
+import { aPadOf, createAPad } from './aPad'
 import { fetchSession } from './account'
 // (Never `world/index`: that is every dungeon on the home page. They come as a chunk, `dungeonLoad.ts`.)
 import { CORE as WORLD, worldStartingAt } from './world/core'
@@ -691,7 +692,10 @@ const itemIcon = computed(() => (sideRoom.value ? (sidePainter.value ? sideStage
 const aShows = ref<AWould>('blade')
 const aPad = createAPad()
 const aImg = ref<HTMLImageElement | null>(null)
-const aIcon = computed(() => iconUrl(A_PAD[aShows.value].icon))
+const aWears = computed(() => aPadOf(aShows.value, hasSword.value))
+const aIcon = computed(() => (aWears.value.icon ? iconUrl(aWears.value.icon) : ''))
+/** He has just been given the blade: it comes down on the pad once, while he holds it up and before the words about it. */
+const bladeNew = ref(false)
 /** Each frame, on touch only. */
 function stepAPad(nowMs: number) {
   if (touchUI.value) aShows.value = aPad.step(aWould(WORLD, state), nowMs)
@@ -1389,6 +1393,8 @@ function stepCorner(nowMs: number) {
     const revealTag = touchUI.value ? 'SIDE A · TAP: FLIP' : subst('SIDE A · {VIEW}: FLIP', keyboardKeys())
     cornerTag(revealTag, nowMs, 3200)
   }
+  // An old save was given THE B-SIDE as it was read: told once, down in the world, and shown like one picked up.
+  if (!hush && !walk && !ui.front && !away && phase.value === 'play' && tellLoose(WORLD, state)) { pendingCassetteReveal = true; persist() }
 
   // The first visit's lessons, on touch only (they say TAP).
   const keys = !touchUI.value
@@ -2338,6 +2344,7 @@ function handleEvents(events: GameEvent[]) {
       case 'collect': a?.sfx(e.kind === 'heart' ? 'heart' : e.kind === 'key' ? 'key' : 'coin'); break
       case 'chest': a?.sfx('chest'); break
       case 'itemGet':
+        if (e.item === 'sword' && !reducedMotion.value) bladeNew.value = true
         a?.jingle(e.item === 'prism' ? 'fanfare' : e.item === 'heartPiece' || e.item === 'heartContainer' ? 'heartPiece' : 'item')
         save = true
         break
@@ -3155,7 +3162,10 @@ onBeforeUnmount(() => {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
   background: rgba(11, 6, 22, 0.35);
+  /* Cut out as everything else is: a pale edge outside the ring (Side B's is of light), and its shade. */
+  --cut: 0 0 0 2px var(--card-edge, #f0d8b4), 4px 4px 0 2px #0b0616;
 }
+.zelda-canvas--side-b ~ .zelda-deck { --card-edge: #2a7f9c; }
 
 .zelda-pad:active {
   filter: brightness(1.6);
@@ -3169,13 +3179,35 @@ onBeforeUnmount(() => {
   height: 88px;
   border: 4px solid #ff2fa0;
   color: #ff2fa0;
-  box-shadow: 4px 4px 0 #0b0616;
+  box-shadow: var(--cut);
 }
 
 /* A would do something else than swing: the ring says so too, in the colour of the interface (a thumb may hide the picture). */
 .zelda-pad-a--use {
   border-color: #2ff3ff;
   color: #2ff3ff;
+}
+
+/* No blade yet: nothing is on the pad but the line it will be cut along. */
+.zelda-pad-a--bare {
+  border: 3px dashed var(--card-edge, #f0d8b4);
+  box-shadow: none;
+}
+
+/* The blade comes down on it, and the ring closes as it lands. */
+.zelda-pad-a--new { animation: zelda-pad-cut 0.4s step-end; }
+.zelda-pad-a--new .zelda-pad-icon { animation: zelda-blade-lands 0.4s linear; }
+@keyframes zelda-pad-cut {
+  0% { border: 3px dashed var(--card-edge, #f0d8b4); box-shadow: none; }
+  55% { border: 4px solid #fff4ff; box-shadow: var(--cut); }
+  80% { border: 4px solid #ff2fa0; box-shadow: var(--cut); }
+}
+@keyframes zelda-blade-lands {
+  0% { transform: translate(-50%, -300%); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.7); }
+  55% { transform: translate(-50%, -50%); animation-timing-function: step-end; }
+  70% { transform: translate(-50%, -38%); }
+  85% { transform: translate(-50%, -54%); }
+  100% { transform: translate(-50%, -50%); }
 }
 
 .zelda-pad-b {
@@ -3185,7 +3217,7 @@ onBeforeUnmount(() => {
   height: 72px;
   border: 4px solid #2ff3ff;
   color: #2ff3ff;
-  box-shadow: 4px 4px 0 #0b0616;
+  box-shadow: var(--cut);
 }
 
 /* An art resting on B: the picture dim, its rest filling the pad from the bottom. */
@@ -3207,7 +3239,7 @@ onBeforeUnmount(() => {
   padding: 0;
   border: 4px solid #b6ff4a;
   color: #b6ff4a;
-  box-shadow: 4px 4px 0 #0b0616;
+  box-shadow: var(--cut);
 }
 
 /* A and the roll alone, before the hero has an item: side by side. */
@@ -3227,7 +3259,7 @@ onBeforeUnmount(() => {
   height: 56px;
   padding: 0;
   border: 4px solid #b9a8d9;
-  box-shadow: 4px 4px 0 #0b0616;
+  box-shadow: var(--cut);
   pointer-events: auto;
 }
 

@@ -334,6 +334,7 @@ code, and finds each gift still given and each line heard by somebody.
 | Tape bridge (`MapDef.tapes: { flag, at, invert? }[]`) | Slack: hangs into the gap, no ground. Taut (its flag set): a bridge. Two bridges on one spool, one `invert`ed, are one tape: when one is taut the other hangs |
 | Deck (`{ t: 'deck', id, a, b, cast?, when?, set? }`) | As above; sets `deck.<id>` |
 | Ghost (an NPC with `ghost: true`) | Seen on Side B only, never in the way, never talks |
+| A past wound by walking (`MapDef.walks`) | Ghosts whose time is the hero's own x, Side B only (`docs/games/wildwood.md`) |
 | Signs with several words (`alt: [{ when, lines }]`, `set`) | First condition that holds is read. `set`: a flag once it is read **and** the hero is two tiles off |
 | Trap gate with `when` | Not a trap until the condition holds |
 | `wakes: '<flag>'` on a foe | It is not there (unseen, untouchable) until the flag is set, but the room's `clear` waits for it all the same |

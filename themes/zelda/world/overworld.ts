@@ -39,6 +39,7 @@ export const OVERWORLD: MapDef = {
   id: 'overworld',
   name: 'THE NEON COAST',
   kind: 'overworld',
+  look: 'coast',
   track: 'overworld',
   rows: [
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTƧTTTTTTTTTTTTTTTTTTTTTT####################################',
@@ -66,7 +67,7 @@ export const OVERWORLD: MapDef = {
     'TT......T.....HHH..........T.......T..TTTTTT:..,..:TTTTTT*......*TTTTTTTT..j...,,......*...T#T;;;...;TT#',
     'TT..T:......T.HHH::,,,:.:......T......TTTTT....,.......................,,,,,,,,,,,..!......T#T;..q..;;T#',
     'TT.*..;;.:*...HHH..,,,...*...*..;;:.*.TTTT.....,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..;.....;TT#',
-    'TTT.)........tnmnt.,,,t:ë..:..t......TTTTT..HHHHHH.,.:........;;;...t..TT.....q..,,,,,,,,,,,...;..;..TT#',
+    'TTT.)........tnmnt.,,,t:ë..:..t......TTTTT..HHHHHH.,.:........;;;...t.qTT........,,,,,,,,,,,...;..;..TT#',
     '<,**,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,HHHHHH.,..........;;;......TTT..*....,,..j...:TT#TTTTTTTTTT#',
     '<,**,,,,,,,,,,,,,,,,,,J,,,,,,,,,,,,,,,,,,,,,HHHHHH.,...t..e...;;;......TTTTTTTTTT,,TTTTTTTTT############',
     'TT.T...............t,t-Ǯ--------------TTTT,,HHHhHH.,.......:...........TTTTTTTTTT,,TTTTTTTTTTTTTTTTTTTTT',
@@ -196,7 +197,7 @@ export const OVERWORLD: MapDef = {
     'Ș': {
       tile: '-',
       ent: {
-        t: 'npc', id: 'q.act.busker', look: 'guitar',
+        t: 'npc', id: 'q.act.busker', look: 'bo',
         talk: [
           {
             when: { flags: ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory'], not: ['said.bo.alldecks'] },

@@ -782,6 +782,7 @@ export function createPaperStage(): PaperStage {
     for (let i = 0; i < lights.length; i++) {
       const l = lights[i]!
       if (l.a <= 0.01 || l.r <= 0.1) continue
+      if (PAPER_UNIFORMS.uPitch.value > 0.01 && (Math.floor(l.x / 16) !== Math.floor(focusX / 16) || Math.floor(l.y / 12) !== Math.floor(focusZ / 12))) continue
       const dxL = l.x - focusX
       const dzL = l.y - focusZ
       const maxR = maxDist + l.r

@@ -62,16 +62,18 @@ let IN = INSIDE
 /** Crowns over this much of the noise are moonlit. */
 let moonFrom = 0.56
 let worn: string | undefined
+let wornLook: Look | undefined
 /** The tiles this look paints itself. */
 let ownPaint: Look['paint']
-const wardrobe = new Map<string, { ow: OpenInk; dg: RoomInk; inn: InsideInk }>()
+const wardrobe = new Map<Look, { ow: OpenInk; dg: RoomInk; inn: InsideInk }>()
 
 function dress(look: string | undefined) {
-  if (look === worn) return
-  worn = look
   const l = lookOf(look)
-  let w = wardrobe.get(look ?? '')
-  if (!w) wardrobe.set(look ?? '', w = { ow: { ...OPEN, ...l.open }, dg: { ...ROOMS, ...l.rooms }, inn: { ...INSIDE, ...l.inside } })
+  if (look === worn && l === wornLook) return
+  worn = look
+  wornLook = l
+  let w = wardrobe.get(l)
+  if (!w) wardrobe.set(l, w = { ow: { ...OPEN, ...l.open }, dg: { ...ROOMS, ...l.rooms }, inn: { ...INSIDE, ...l.inside } })
   OW = w.ow
   DG = w.dg
   IN = w.inn

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Neon Shrine HUD lab: the HUD alone over a dusk backdrop, through the real
-// renderer's hudLayer(), in every state, at three screens, in three skins.
+// renderer's hudLayer(), in every state, at three screens, in every skin.
 // Snap Chromium: outDir must be a non-hidden path under $HOME.
 //
 //   node scripts/zelda-lab/hud-sheet.mjs <outDir> [skins] [states] [screens]
 //
-// Each filter is a comma list (or `all`): skins neon,window,hires; screens
+// Each filter is a comma list (or `all`): skins
+// paper (Side A), light (Side B), neon, window, hires; screens
 // 1280, 390, 667 (and 300, only when asked for); states
 //   play, dialog, name, top, ask, banner, pause, reset, strip, label
 //   low      two rows of hearts, the last half one blinking, a talk at the top
@@ -14,7 +15,7 @@
 //   norsk    Æ Ø Å, the ellipsis and the long dashes
 //   errands  the pause screen with everything carried
 //   notch    a talk at the top on a screen with safe-area insets
-//   mix      the skin three quarters in from the neon one (both are painted, the neon one a quarter over it)
+//   mix      the tape's turn: the skin above the line, the other side's below it
 //   studio   the full heart and the bit as the studio might redraw them
 // Screens:
 // 1280 (1280×800, dpr 1, scale 4), 390 (390×844, dpr 3, scale 5: odd, so the
@@ -43,8 +44,9 @@ mkdirSync(out, { recursive: true })
 
 const entry = `
 import { createRenderer } from ${JSON.stringify(join(repo, 'themes/zelda/render/renderer.ts'))}
-import { NEON_SKIN, WINDOW_SKIN } from ${JSON.stringify(join(repo, 'themes/zelda/render/hud.ts'))}
-import { HIRES_WINDOW_SKIN } from ${JSON.stringify(join(repo, 'themes/zelda/render/hud16.ts'))}
+import { NEON_SKIN } from ${JSON.stringify(join(repo, 'themes/zelda/render/hud.ts'))}
+import { HIRES_WINDOW_SKIN, WINDOW_SKIN } from ${JSON.stringify(join(repo, 'themes/zelda/render/hud16.ts'))}
+import { PAPER_A, PAPER_B } from ${JSON.stringify(join(repo, 'themes/zelda/render/hudPaper.ts'))}
 import { createGame, stepGame } from ${JSON.stringify(join(repo, 'themes/zelda/engine/index.ts'))}
 import { INTRO, WORLD } from ${JSON.stringify(join(repo, 'themes/zelda/world/index.ts'))}
 import { NO_INPUT, TILE } from ${JSON.stringify(join(repo, 'themes/zelda/types.ts'))}
@@ -55,7 +57,7 @@ const q = new URLSearchParams(location.hash.slice(1))
 const W = +q.get('w'), H = +q.get('h'), dpr = +(q.get('dpr') || 1)
 const state = q.get('state')
 const touch = q.get('touch') === '1'
-const skin = { neon: NEON_SKIN, window: WINDOW_SKIN, hires: HIRES_WINDOW_SKIN }[q.get('skin')]
+const skin = { paper: PAPER_A, light: PAPER_B, neon: NEON_SKIN, window: WINDOW_SKIN, hires: HIRES_WINDOW_SKIN }[q.get('skin')]
 const canvas = document.createElement('canvas')
 canvas.style.cssText = 'display:block;width:' + W + 'px;height:' + H + 'px'
 document.body.style.cssText = 'margin:0;background:#0b0616;overflow:hidden'
@@ -132,7 +134,7 @@ switch (state) {
   case 'norsk': say(['MOSSA: BLÅBÆRSYLTETØY PÅ CAFÉ… ZZZ… PROJECT HORIZON — RESTRICTED AREA. 10–20 BITS, 50% & MER! ÅLESUND, ÆRØ, ÅÆØ.', 'NEXT'], 'mossa'); break
   case 'errands': ui.paused = true; s.inv.pieces = 1; s.inv.shrooms = 3; for (const k of ['item:tube', 'item:walkie', 'item:hat']) s.flags[k] = true; break
   case 'notch': say([LONG, 'NEXT'], 'keeper'); frame.heroY = size.h * TILE * 0.8; break
-  case 'mix': from = { skin: NEON_SKIN, mix: 0.75 }; say([LONG, 'NEXT'], 'keeper'); break
+  case 'mix': from = { skin: skin === PAPER_B ? PAPER_A : PAPER_B, mix: 0.85 }; say([LONG, 'NEXT'], 'keeper'); break
   // Mirrored, so they are told from the drawn ones: a skin with art of its own for these must show the studio's instead.
   case 'studio': setSpriteOverrides(Object.fromEntries(['hud_heart_full', 'hud_bit'].map(n => [n, SPRITES[n].rows.map(row => [...row].reverse().join(''))]))); break
   case 'label': s.hero.x = 15.5; s.hero.y = 26.5; s.hero.dir = 'up'; for (let k = 0; k < 5; k++) r.onEvents(stepGame(WORLD, s, 1 / 60, NO_INPUT)); aim(); break
@@ -149,7 +151,7 @@ const html = join(out, '_hud.html')
 writeFileSync(html, `<!doctype html><meta charset="utf-8"><body><script src="${bundle}"></script>`)
 
 const SCREENS = { 1280: [1280, 800, 1], 390: [390, 844, 3], 667: [667, 375, 2], 300: [300, 220, 1] }
-const SKINS = ['neon', 'window', 'hires']
+const SKINS = ['paper', 'light', 'neon', 'window', 'hires']
 const STATES = ['play', 'dialog', 'name', 'top', 'ask', 'banner', 'pause', 'reset', 'strip', 'label', 'low', 'typing', 'heading', 'norsk', 'errands', 'notch', 'mix', 'studio']
 const extra = +(process.env.HUD_T || 0)
 const pick = (arg, all) => !arg || arg === 'all' ? all : arg.split(',').filter(a => all.includes(a))

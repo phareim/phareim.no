@@ -5,6 +5,7 @@
 //     lie inside the screen and its safe area, above the deck and off one another, and the corner's buttons are big
 //     enough to tap;
 //   - in a talk: the dialog box (`drawDialog`) lies inside the screen and off the hearts;
+//   - in a fight: a boss's strip (`drawBossStrip`) lies inside the screen, off the hearts, the corner and the hero;
 //   - the menu's MOVES page (`drawMoves`) lies over the paused deck, no word over another;
 //   - the menu's MAP page (`mapPageFor`) lies inside the screen, above the paused deck, nothing over anything else,
 //     with its Prism a target.
@@ -25,7 +26,7 @@ let Z
 before(async () => {
   const out = esbuild.buildSync({
     stdin: {
-      contents: `export { WORLD } from './world/index'; export { createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal } from './engine/explore'; export { MAX_HP } from './types'; export { VIEWS } from './views'; export { screenScales } from './render/renderer'; export { renderCorner, cornerShape, cornerLayout, cornerTargets, refusalTag, CASSETTE_TAGS, NUDGE_TAG, STAND_CLEAR, VIEW_NOT_LOADED } from './render/corner'; export { drawHud, drawDialog, drawMoves, dialogPad, dialogWidth, hudScale, hudFont, NEON_SKIN } from './render/hud'; export { HIRES_WINDOW_SKIN } from './render/hud16'; export { mapPageFor, mapPageLayout, landGeometry, atlasBox, pageBottom, targetOnScreen } from './render/mapPage'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
+      contents: `export { WORLD } from './world/index'; export { BIG, createGame } from './engine/index'; export { enterMap } from './engine/game'; export { mapInfo } from './engine/map'; export { charted, reveal } from './engine/explore'; export { MAX_HP } from './types'; export { VIEWS } from './views'; export { screenScales } from './render/renderer'; export { renderCorner, cornerShape, cornerLayout, cornerTargets, refusalTag, CASSETTE_TAGS, NUDGE_TAG, STAND_CLEAR, VIEW_NOT_LOADED } from './render/corner'; export { drawHud, drawDialog, drawMoves, dialogPad, dialogWidth, hudScale, hudFont } from './render/hud'; export { PAPER_A, PAPER_B, drawBossStrip, drawAside } from './render/hudPaper'; export { HIRES_WINDOW_SKIN } from './render/hud16'; export { mapPageFor, mapPageLayout, landGeometry, atlasBox, pageBottom, targetOnScreen } from './render/mapPage'; export { TOUCH_KEYS, KEYBOARD_KEYS } from './keys'; export { textWidth } from '../base/pixel/font'`,
       resolveDir: root, loader: 'ts',
     },
     bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error', external: ['./render/paper/view'],
@@ -80,10 +81,10 @@ const charted = () => Object.entries(Z.WORLD.maps).filter(([, d]) => Z.charted(d
 const MAPS = () => [...charted(), 'hut']
 /** The unified Paper Theatre view and both Analog Cassette polarities (`SIDE A` / `SIDE B`). */
 const viewsOf = () => Z.VIEWS
-/** The HUD's two dresses: the paper world's, and the side rooms'. */
-const SKINS = () => [Z.NEON_SKIN, Z.HIRES_WINDOW_SKIN]
+/** The HUD's dresses: the paper world's on either side of the tape (one layout in two inks), and the side rooms'. */
+const SKINS = () => [Z.PAPER_A, Z.PAPER_B, Z.HIRES_WINDOW_SKIN]
 /** Every view in every dress, with a name for each. */
-const looksOf = () => viewsOf().flatMap(view => SKINS().map(skin => ({ view, skin, look: `${view.id}, density ${skin.density ?? 1}` })))
+const looksOf = () => viewsOf().flatMap(view => SKINS().map(skin => ({ view, skin, look: `${view.id}, ${skin === Z.PAPER_A ? 'paper' : skin === Z.PAPER_B ? 'light' : 'density 2'}` })))
 
 /** A game with the blade on a map; `all`: every land walked into and seen, else only what the entry shows. */
 function game(id, all) {
@@ -150,16 +151,23 @@ function withDocument(f) {
   try { return f() } finally { globalThis.document = had }
 }
 
+/** What a painter says it has inked holds all it drew, but for the 3 px of air the renderer gives it (`hudPaint` lays no more on the screen). */
+function laid(rects, [x, y, w, h], what) {
+  for (const b of rects) assert.ok(within(b, x - 3, y - 3, x + w + 3, y + h + 3), `${what}: ${show(b)} outside the ${[x, y, w, h]} it told of`)
+}
+
 /** The hearts and the counters (and on keys the item box) as `drawHud` draws them, in CSS px. */
 function hudBoxes(s, g) {
   return withDocument(() => {
     const rects = []
     const ctx = recorder(rects)
     ctx.translate(g.safe.left, g.safe.top)
-    const end = g.safe.left + Z.drawHud(ctx, s, g.vw - g.safe.left - g.safe.right, 0, !!g.keys.touch, g.skin, Z.WORLD)
-    // (The tray behind them first, in two pieces.)
+    const [x, y, w, h] = Z.drawHud(ctx, s, g.vw - g.safe.left - g.safe.right, 0, !!g.keys.touch, g.skin, Z.WORLD)
+    // (The tray behind them first: a sheet of card, or two pieces.)
     const n = Math.ceil(s.hero.maxHp / 2)
-    return { end, hearts: rects.slice(2, 2 + n).map(g.css), counters: [...rects.slice(0, 2), ...rects.slice(2 + n)].map(g.css) }
+    const t = g.skin.tray ? 1 : 2
+    laid(rects, [x + g.safe.left, y + g.safe.top, w, h], 'the hearts')
+    return { end: g.safe.left + x + w, foot: g.safe.top + y + h, hearts: rects.slice(t, t + n).map(g.css), counters: [...rects.slice(0, t), ...rects.slice(t + n)].map(g.css) }
   })
 }
 
@@ -185,8 +193,10 @@ function dialogBoxes(s, g, heroRow, hudEnd) {
   const cleared = []
   const F = Z.hudFont(g.skin)
   const font = { width: t => F.width(t), wrap: (t, w) => F.wrap(t, w), draw: (_, text, x, y) => { if (text) texts.push({ x, y, w: F.width(text), h: 7 }) } }
-  const skin = { ...g.skin, font, panel: (_, x, y, w, h) => panels.push({ x, y: y + g.safe.top, w, h }), more: undefined, pointer: undefined }
-  Z.drawDialog(recorder(null, cleared), s, g.vw, g.vh - g.safe.top - g.safe.bottom, heroRow - g.safe.top, g.keys, 0, skin, [hudEnd, g.vw - g.safe.right])
+  const panel = (_, x, y, w, h) => panels.push({ x, y: y + g.safe.top, w, h })
+  const skin = { ...g.skin, font, panel, label: g.skin.label && { ...g.skin.label, draw: panel }, more: undefined, pointer: undefined }
+  const [x, y, w, h] = Z.drawDialog(recorder(null, cleared), s, g.vw, g.vh - g.safe.top - g.safe.bottom, heroRow - g.safe.top, g.keys, 0, skin, [hudEnd, g.vw - g.safe.right])
+  laid(panels, [x, y + g.safe.top, w, h], 'the dialog')
   const down = b => ({ ...b, y: b.y + g.safe.top })
   return { panels, texts: texts.map(down), cleared: cleared.map(down) }
 }
@@ -196,8 +206,9 @@ function talks() {
   const out = []
   for (const def of Object.values(Z.WORLD.maps)) {
     for (const { ent } of Object.values(def.marks)) {
-      for (const t of ent.talk ?? []) for (const lines of [t.lines, ...(t.ask?.replies ?? [])]) if (lines) out.push({ lines, who: ent.look ?? null })
-      if (ent.t === 'sign') for (const lines of [ent.lines, ...[ent.alt ?? []].flat().map(a => a.lines)]) out.push({ lines, who: null })
+      const said = t => [t.lines, ...(t.ask?.replies ?? []), t.ask?.cost?.short].filter(Boolean)
+      for (const lines of (ent.talk ?? []).flatMap(said)) out.push({ lines, who: ent.look ?? null })
+      if (ent.t === 'sign') for (const lines of [ent.lines, ...[ent.alt ?? []].flat().flatMap(said)]) out.push({ lines, who: null })
     }
   }
   return out
@@ -308,6 +319,55 @@ describe('the layout matrix', () => {
           }
         }
       }
+    }
+  })
+
+  it("a boss's strip lies on the screen, off the hearts, the corner and whoever stands low in the room", () => {
+    let seen = 0
+    for (const [id, kind] of Object.entries(Z.WORLD.maps).flatMap(([id, d]) => (d.side ? [] : Object.values(d.marks).filter(m => Z.BIG.has(m.ent.kind)).map(m => [id, m.ent.kind])))) {
+      seen++
+      const s = game(id, false)
+      s.hero.maxHp = s.hero.hp = Z.MAX_HP
+      for (const skin of [Z.PAPER_A, Z.PAPER_B]) for (const scr of SCREENS) {
+        const g = screenOf(scr, Z.WORLD.maps[id], skin)
+        const where = `${kind}, ${scr.name} ${scr.w}×${scr.h}`
+        const hud = hudBoxes(s, g)
+        const lay = Z.cornerLayout(scr.w, scr.h, g.u, Z.cornerShape(Z.WORLD, s, { e: 0, paper: 1, side: 'flat' }), { top: scr.safe?.top ?? 0, right: scr.safe?.right ?? 0 })
+        for (const row of [0.4, 0.95]) {
+          const heroRow = Math.round(g.vh * row)
+          const rects = []
+          const draw = (time, hp) => withDocument(() => {
+            rects.length = 0
+            // (The twins are two, a track of the tape each.)
+            const foes = (kind === 'gemini' ? [hp, hp / 2] : [hp]).map(hp => ({ kind, hp, maxHp: 10, cell: 0, dead: hp <= 0, stun: 0, ai: { mode: 'walk' } }))
+            const box = Z.drawBossStrip(recorder(rects), s, g.skin, { vw: g.vw, vh: g.vh, safe: g.safe, hudEnd: hud.end, hudFoot: hud.foot, heroRow, time, reduced: false, touch: !!g.keys.touch, named: false, foes })
+            return box
+          })
+          for (let t = 0; t < 1; t += 0.1) draw(t, 6)
+          const box = draw(1, 6)
+          assert.ok(rects.length > 8, `${where}: no strip`)
+          laid(rects, box, where)
+          const card = rects[0]
+          assert.ok(within(card, g.safe.left, g.safe.top, g.vw - g.safe.right, g.vh - g.safe.bottom), `${where}: at ${show(card)} on ${g.vw}×${g.vh}`)
+          for (const b of [...hud.hearts, ...hud.counters]) assert.ok(!meets(g.css(card), b), `${where}: ${show(g.css(card))} over the HUD at ${show(b)}`)
+          for (const b of [lay.menu, lay.gem]) if (b) assert.ok(!meets(g.css(card), b), `${where}: ${show(g.css(card))} over the corner at ${show(b)}`)
+          if (!scr.deck) assert.ok(!meets(card, { x: 0, y: heroRow - 20, w: g.vw, h: 24 }), `${where}: over the hero on row ${heroRow}, at ${show(card)}`)
+          // He falls: the tape runs out, and the strip goes.
+          for (let t = 1.1; t < 4; t += 0.1) draw(t, 0)
+          assert.deepEqual(draw(4, 0), [0, 0, 0, 0], where)
+        }
+      }
+    }
+    assert.ok(seen >= 9, `${seen} bosses in the world`)
+  })
+
+  it('a row of 28 letters over somebody at the very edge lies whole on the narrowest phone', () => {
+    const g = screenOf(SCREENS[0], null, Z.PAPER_A)
+    for (const x of [0, g.vw / 2, g.vw]) for (const who of ['town', 'luna', 'ghost']) {
+      const rects = []
+      const box = withDocument(() => Z.drawAside(recorder(rects), x, 100, 'THE SUN IS NOT YOURS TO MOVE', who, 'A', g.vw))
+      laid(rects, box, who)
+      for (const b of rects) assert.ok(within(b, 0, 0, g.vw, 104), `${who} at ${x}: ${show(b)} on ${g.vw}`)
     }
   })
 

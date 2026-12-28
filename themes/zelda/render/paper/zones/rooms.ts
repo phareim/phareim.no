@@ -8,31 +8,26 @@
  */
 import type { ZoneBuildContext, ZonePropModule } from './types'
 import { furnishMossa } from './mossaHome'
-import { Art, Cards, type Side, type StandOpts } from './pw/cards'
+import { Art, Cards, type StandOpts } from './pw/cards'
 import { I } from './pw/inks'
 import { mountPw } from './pw/stage'
+import { addLooks } from '../../looks/index'
+import { HUT, LAB } from '../../looks/home'
+import { SHRINE } from '../../looks/shrine'
 import { type Beat, furnishDeep } from './rooms/deep'
+import { letOutTapes } from './rooms/takeOne'
+import { furnishDeepseek, furnishDorms, furnishEleven, furnishHut, furnishLlama, furnishMistral } from './rooms/homes'
+import { hang, hangSide } from './rooms/put'
 import { board, crystals, deadBank, foam, glass, herbs, hissGlass, lanterns, mast, type Motif, pane, prismPlan, reelBank, scopes, sign, tank, write } from './rooms/pieces'
+import { furnishShrine } from './rooms/shrineRooms'
+
+// The rooms' own looks come with their cards (`../terrain.ts` lays a map anew whose look has come).
+addLooks({ shrine: SHRINE, hut: HUT, lab: LAB })
 
 /** The height of a house's walls, and where the foot of what hangs in a dungeon is. */
 const WALL = 1.48
 const FOOT = 0.08
 
-/** Flat against a back wall whose foot is at `z`: its left edge at `x`, `y` over the floor. */
-function hang(cards: Cards, a: Art, x: number, z: number, y: number, o: { chunk?: string; off?: number; tall?: number; side?: Side } = {}) {
-  const w = a.w / 16
-  const h = o.tall ?? a.h / 16
-  const at = z + (o.off ?? 0.03)
-  cards.quad(a, [x, y + h, at], [x, y, at], [x + w, y, at], [x + w, y + h, at], { bare: 0, chunk: o.chunk, side: o.side })
-}
-/** The same on a side wall, its middle at `z`. */
-function hangSide(cards: Cards, a: Art, east: boolean, x: number, z: number, y: number, o: { chunk?: string; off?: number; side?: Side } = {}) {
-  const w = a.w / 32
-  const h = a.h / 16
-  const off = o.off ?? 0.03
-  if (east) cards.quad(a, [x - off, y + h, z - w], [x - off, y, z - w], [x - off, y, z + w], [x - off, y + h, z + w], { bare: 0, chunk: o.chunk, side: o.side })
-  else cards.quad(a, [x + off, y + h, z + w], [x + off, y, z + w], [x + off, y, z - w], [x + off, y + h, z - w], { bare: 0, chunk: o.chunk, side: o.side })
-}
 /** Standing on top of the back wall. */
 const onWall = (cards: Cards, a: Art, x: number, o: Partial<StandOpts> = {}) => cards.stand(a, { x, z: 0.86, y: WALL, thick: 1, bare: 0, ...o })
 
@@ -77,7 +72,7 @@ function almaSpareBlade(): Art {
   return a.cut()
 }
 
-/** Keeper's Hut on Side B: crossed blades & cassette sketch on the wall beside the Prism plan. */
+/** Keeper's Hut on Side B: crossed blades & cassette sketch on the wall by the supper table. */
 function bladeSketch(): Art {
   const a = new Art(22, 16)
   a.rect(0, 0, 22, 16, I.dark).rect(1, 1, 20, 14, I.vi0)
@@ -196,9 +191,10 @@ const HOUSES: Record<string, (ctx: ZoneBuildContext, cards: Cards) => void> = {
   },
   hut(ctx, cards) {
     cards.stand(prismPlan(), { x: 1.95, z: 1.6, y: 0.7, thick: 1, bare: 0 })
-    hang(cards, bladeSketch(), 4.5, 1, 0.34, { off: 0.05, side: 'B' })
+    hangSide(cards, bladeSketch(), true, 11, 1.9, 0.34, { off: 0.05, side: 'B' })
     cards.stand(almaSpareBlade(), { x: 8.45, z: 1.24, y: 0.02, thick: 1, bare: 0, side: 'B' })
     windows(ctx, cards, [4.6], [5.9])
+    furnishHut(ctx, cards)
     ctx.addLight({ x: 2, y: 1.9, z: 1.4, r: 3, color: '#fff0c8', a: 0.4 })
     ctx.addLight({ x: 8.45, y: 1.6, z: 1.1, r: 2.6, color: '#5cf8e0', a: 0.04, sideBBoost: 14 })
   },
@@ -220,26 +216,24 @@ const HOUSES: Record<string, (ctx: ZoneBuildContext, cards: Cards) => void> = {
   },
 }
 
-/** The Shrine's back walls: what glass is in which room (its cell), and at which tiles of it. */
-const GLASS: ReadonlyArray<readonly [cell: string, x: number, motif: Motif, tint: 'cyan' | 'rose' | 'amber']> = [
-  ['1,3', 2.9, 'note', 'cyan'], ['1,3', 10.9, 'note', 'rose'],
-  ['1,2', 2.9, 'reel', 'cyan'], ['1,2', 10.9, 'reel', 'rose'],
+/** The Shrine's back walls: what glass is in which room (its cell), and at which tiles of it. (None where the armour hangs, and none among the spikes.) */
+const GLASS: ReadonlyArray<readonly [cell: string, x: number, motif: Motif, tint: 'cyan' | 'rose' | 'amber' | 'green']> = [
+  ['1,3', 2.9, 'note', 'rose'], ['1,3', 10.9, 'note', 'rose'],
+  ['1,2', 3.9, 'reel', 'cyan'], ['1,2', 10.9, 'reel', 'cyan'],
   ['1,1', 2.9, 'crown', 'amber'], ['1,1', 10.9, 'crown', 'amber'],
-  ['0,1', 2.4, 'sword', 'rose'], ['0,1', 11.4, 'sword', 'rose'],
-  ['0,2', 3, 'prism', 'cyan'], ['0,2', 11, 'prism', 'cyan'],
+  ['0,2', 3, 'prism', 'green'], ['0,2', 11, 'prism', 'green'],
   ['0,3', 6.9, 'note', 'amber'],
   ['2,2', 3, 'reel', 'cyan'], ['2,2', 11, 'reel', 'cyan'],
-  ['2,3', 3, 'sword', 'amber'], ['2,3', 11, 'sword', 'amber'],
 ]
-const TINT = { cyan: '#5cf4ff', rose: '#ff70c0', amber: '#ffc45c' } as const
 
 function shrine(ctx: ZoneBuildContext, cards: Cards) {
   const { w, h } = ctx.def.cell!
   for (const [cell, x, motif, tint] of GLASS) {
     const [cx, cy] = cell.split(',').map(Number) as [number, number]
+    // (It burns, and lights nothing: a room has one light, `rooms/shrineRooms.ts`.)
     hang(cards, glass(motif, tint), cx * w + x, cy * h + 1, FOOT, { chunk: cell })
-    ctx.addLight({ x: cx * w + x + 1.06, y: cy * h + 1.7, z: 0.7, r: 3, color: TINT[tint], a: 0.42, pulseAmp: 0.05, pulseHz: 0.4, phase: x })
   }
+  furnishShrine(ctx, cards)
   // The king's own room: three windows, and what he is made of in all of them.
   // On Side B, Overdub's twin spinning reels and watching silhouette bleed through behind the static.
   for (const [x, wide] of [[2.3, 58], [7, 32], [10.1, 58]] as const) {
@@ -252,6 +246,8 @@ function shrine(ctx: ZoneBuildContext, cards: Cards) {
   ctx.addLight({ x: 16.4, y: 41.5, z: 0.7, r: 2.8, color: '#ff8ad0', a: 0.025, pulseAmp: 0.08, pulseHz: 0.8, sideBBoost: 15 })
 }
 
+/** (There one of those who run the place has something of its own instead: `rooms/homes.ts`.) */
+const HOMELY = new Set(['lab1 2,0', 'deep1 2,1'])
 /** The labs: machines in the wall wherever there is wall for them and nothing tall before it. */
 function lab(ctx: ZoneBuildContext, cards: Cards) {
   const { def, cols, rows } = ctx
@@ -275,6 +271,7 @@ function lab(ctx: ZoneBuildContext, cards: Cards) {
     }
     const n = cx + cy * 2 + ctx.mapId.length
     for (const [i, from] of (rift ? [1.95, 12.2] : [2.1, 10.1]).entries()) {
+      if (HOMELY.has(`${ctx.mapId} ${chunk}`) && !i) continue
       if (!free(x + Math.floor(from), x + Math.floor(from + (rift ? 1.8 : 3.7)), y)) continue
       const seed = n * 5 + i * 3
       const wide = rift ? 30 : 60
@@ -293,6 +290,11 @@ function lab(ctx: ZoneBuildContext, cards: Cards) {
   }
 }
 
+const LIVED_IN: Record<string, (ctx: ZoneBuildContext, cards: Cards, beats: Map<string, Beat>) => void> = {
+  lab1(ctx, cards, beats) { furnishDorms(ctx, cards); furnishMistral(cards, beats); furnishLlama(ctx, cards) },
+  deep1(ctx, cards) { furnishEleven(cards); furnishDeepseek(ctx, cards) },
+}
+
 const LABS = new Set(['lab1', 'lab1b', 'deep1', 'deep2'])
 
 export const roomsZone: ZonePropModule = {
@@ -301,7 +303,7 @@ export const roomsZone: ZonePropModule = {
   build(ctx) {
     const cards = new Cards(ctx.groundY, () => 0)
     const beats = new Map<string, Beat>()
-    if (LABS.has(ctx.mapId)) { lab(ctx, cards); furnishDeep(ctx, cards, beats) }
+    if (LABS.has(ctx.mapId)) { lab(ctx, cards); furnishDeep(ctx, cards, beats); letOutTapes(ctx, cards, beats); LIVED_IN[ctx.mapId]?.(ctx, cards, beats) }
     else if (ctx.mapId === 'shrine') shrine(ctx, cards)
     else HOUSES[ctx.mapId]!(ctx, cards)
     const { meshes } = mountPw(ctx, cards, null)

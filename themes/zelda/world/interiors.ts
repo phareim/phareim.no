@@ -9,6 +9,7 @@ export const HUT: MapDef = {
   id: 'hut',
   name: "KEEPER'S HUT",
   kind: 'interior',
+  look: 'hut',
   track: 'indoor',
   rows: [
     '############',
