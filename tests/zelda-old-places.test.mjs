@@ -223,14 +223,16 @@ describe('what the wood leaves in the old places', () => {
   it('answers when all eight tapes are heard or all thirty foes are in the Monster Book, without masking gifts', () => {
     const ALL_DECKS = ['deck.whisper', 'deck.grove', 'deck.troll', 'deck.leader', 'deck.label', 'deck.window', 'deck.reel', 'deck.understory']
     const PAGES = [1, 2, 3, 4, 5].map(n => `took:pw.page${n}`)
-    // Folio still sews the book and gives his Heart Piece before commenting on the Monster Book or all 8 decks.
-    const f = beside('folio', [...PAGES, ...ALL_DECKS, 'book.complete'])
+    // Folio still sews the book and gives his Heart Piece before commenting on the Monster Book, all 8 decks, or the storm.
+    const f = beside('folio', [...PAGES, ...ALL_DECKS, 'book.complete', 'storm.home'])
     P.pressA(f)
     assert.equal(f.flags['got:folio:heartPiece'], true, 'Folio gift is never masked')
     P.pressA(f)
     assert.equal(f.flags['said.folio.book'], true)
     P.pressA(f)
     assert.equal(f.flags['said.folio.alldecks'], true)
+    P.pressA(f)
+    assert.equal(f.flags['said.folio.storm'], true)
     // Alma still sets pw.alma.met on first meeting before commenting on all 8 decks.
     const a = Z.createGame(Z.WORLD, { seed: 5, at: { map: 'overworld', entry: 'start' } })
     for (const flag of ['pw.done', ...ALL_DECKS]) a.flags[flag] = true

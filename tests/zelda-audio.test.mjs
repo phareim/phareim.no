@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url)
 const esbuild = require('esbuild')
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'themes', 'zelda')
 const out = esbuild.buildSync({
-  stdin: { contents: `export * from './audio'`, resolveDir: root, loader: 'ts' },
+  stdin: { contents: `export * from './audio'; export { emitThunder } from './engine/storm'`, resolveDir: root, loader: 'ts' },
   bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'error',
 })
 const A = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
@@ -195,6 +195,46 @@ test('Side B analog wow & flutter activates strictly on 16-bit, zeros on 8-bit, 
 
     audio.dispose()
     assert.equal(wowLfo.stopped, true, 'dispose must stop the wow LFO')
+    assert.deepEqual(misuse, [])
+  } finally {
+    delete globalThis.window
+    Object.assign(globalThis, real)
+  }
+})
+
+test('G10 rolling thunder sink fires distance-graded layers and clears cleanly on dispose', () => {
+  let ctx = null
+  const real = { setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval, setTimeout: globalThis.setTimeout }
+  globalThis.window = { AudioContext: class extends Ctx { constructor() { super(); ctx = this } } }
+  globalThis.setInterval = () => 1
+  globalThis.clearInterval = () => {}
+  globalThis.setTimeout = () => 0
+  misuse.length = 0
+  try {
+    const audio = A.createZeldaAudio()
+    audio.unlock()
+    assert.ok(ctx)
+    // Close thunder (dist = 0.1) triggers crack + slap + boom + 2 rolling echoes (5 noise + 1 sub-sine)
+    const src0 = ctx.sources
+    const osc0 = ctx.oscs
+    A.emitThunder(0.1)
+    assert.equal(ctx.sources - src0, 5, 'close thunder fires crack, slap, boom and 2 echoes')
+    assert.equal(ctx.oscs - osc0, 1, 'close thunder fires sub-sine boom')
+
+    // Distant horizon thunder (dist = 0.9) omits crack/slap (3 noise + 1 sub-sine)
+    const src1 = ctx.sources
+    A.emitThunder(0.9)
+    assert.equal(ctx.sources - src1, 3, 'far thunder omits sharp crack/slap')
+
+    // Mid-distance thunder on Side B (16-bit) also runs cleanly with zero misuse
+    audio.setFlavor('16-bit')
+    A.emitThunder(0.45)
+
+    // After dispose, emitThunder is a safe no-op (no stale context access!)
+    const srcDone = ctx.sources
+    audio.dispose()
+    A.emitThunder(0.2)
+    assert.equal(ctx.sources, srcDone, 'dispose clears thunder sink')
     assert.deepEqual(misuse, [])
   } finally {
     delete globalThis.window

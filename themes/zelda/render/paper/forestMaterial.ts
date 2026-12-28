@@ -79,7 +79,7 @@ export function createForestMaterials(): ForestMaterials {
   card.emissive.set(0xffffff)
   card.emissiveIntensity = 1
   const paper = card.onBeforeCompile
-  card.customProgramCacheKey = () => 'paper-forest-v2'
+  card.customProgramCacheKey = () => 'paper-forest-v3'
   card.onBeforeCompile = (shader, renderer) => {
     paper.call(card, shader, renderer)
     shader.uniforms.uForestInk = uInk
@@ -90,7 +90,8 @@ export function createForestMaterials(): ForestMaterials {
 int forestInk = int(texelFetch(uForestInk, ivec2(floor(vForestUv)), 0).r * 255.0 + 0.5);
 if (forestInk == 0) discard;
 // The print gives out over a third of the way from ink to card, in the printer's dots, and is clean on both sides.
-bool forestBlank = smoothstep(0.34, 0.66, vForestInk.x) > forestDots(floor(vForestUv));
+// G10 storm: uBare strips printed ink to bare cardstock in printer's dots (full on flash, halftone fade in reducedMotion).
+bool forestBlank = max(smoothstep(0.34, 0.66, vForestInk.x), uBare) > forestDots(floor(vForestUv));
 float forestSide = paperSideMix();
 vec3 forestA = texelFetch(uForestPalette, ivec2(forestInk, forestBlank ? 2 : 0), 0).rgb;
 vec3 forestB = forestBlank ? forestA * vec3(0.36, 0.38, 0.74) : texelFetch(uForestPalette, ivec2(forestInk, 1), 0).rgb;

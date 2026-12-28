@@ -101,7 +101,7 @@ export function createPwMaterials(palette: Uint8Array, atlas: { ink: Uint8Array;
     return m
   }
 
-  const groundMat = lit(createPaperSurfaceMaterial({ map: ground?.canvas ?? null, fibreScale: 2.8, fibreStrength: 0.8, cutEdge: 0.12, foldCrease: 0.12, crtEmissive: 0.5 }), `pw-ground-v4-${ground?.two ? 2 : 1}`, (shader) => {
+  const groundMat = lit(createPaperSurfaceMaterial({ map: ground?.canvas ?? null, fibreScale: 2.8, fibreStrength: 0.8, cutEdge: 0.12, foldCrease: 0.12, crtEmissive: 0.5 }), `pw-ground-v5-${ground?.two ? 2 : 1}`, (shader) => {
     shader.uniforms.uPwFloor = { value: floor }
     shader.vertexShader = `varying vec3 vPwAt;\n${shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvPwAt = (modelMatrix * vec4(transformed, 1.0)).xyz;')}`
     shader.fragmentShader = `#define PW_SIDES ${ground?.two ? 2 : 1}\n#define PW_TAPE ${I.tape0}\nuniform highp sampler2D uPwFloor;\nuniform sampler2D uPwPalette;\nvarying vec3 vPwAt;\n${DOTS}${shader.fragmentShader
@@ -109,9 +109,10 @@ export function createPwMaterials(palette: Uint8Array, atlas: { ink: Uint8Array;
 ivec2 pwSize = textureSize(uPwFloor, 0) / ivec2(1, PW_SIDES);
 ivec2 pwPx = clamp(ivec2(floor(vPwAt.xz * 16.0)), ivec2(0), pwSize - 1);
 int pwRaw = int(texelFetch(uPwFloor, pwPx, 0).r * 255.0 + 0.5);
-bool pwBare = pwRaw > 127;
+bool pwOrigBare = pwRaw > 127;
 int pwInk = pwRaw & 127;
 vec2 pwTexel = vec2(pwPx);
+bool pwBare = pwOrigBare || (uBare > 0.001 && uBare > pwDots(pwTexel));
 float pwSideMix = paperSideMix();
 if (PW_SIDES > 1 && pwSideMix > pwDots(pwTexel) * 0.98 + 0.01) pwInk = int(texelFetch(uPwFloor, pwPx + ivec2(0, pwSize.y), 0).r * 255.0 + 0.5);
 float pwTint = 1.0;
@@ -127,13 +128,13 @@ if (pwInk >= PW_TAPE && pwInk < PW_TAPE + 4 && !pwBare) {
   pwGlow += pwHue * pwLit * pwInkLit * 0.22;
 }
 vec4 pwLaid = texelFetch(map, ivec2(pwPx.x, pwSize.y - 1 - pwPx.y), 0);
-vec3 pwWas = texelFetch(uPwPalette, ivec2(pwRaw & 127, pwBare ? 2 : 5), 0).rgb;
+vec3 pwWas = texelFetch(uPwPalette, ivec2(pwRaw & 127, pwOrigBare ? 2 : 5), 0).rgb;
 if (pwLaid.a > 0.5 && any(greaterThan(abs(pwLaid.rgb - pwWas), vec3(0.012)))) { diffuseColor.rgb = pwLaid.rgb; pwGlow = pwLaid.rgb * 0.35; }
 `)
       .replace('#include <emissivemap_fragment>', LIGHT)}`
   })
 
-  const card = lit(createPaperSurfaceMaterial({ side: THREE.DoubleSide, fibreScale: 2.4, fibreStrength: 0.7, cutEdge: 0.12, foldCrease: 0.1, crtEmissive: 0.6 }), 'pw-card-v3', (shader) => {
+  const card = lit(createPaperSurfaceMaterial({ side: THREE.DoubleSide, fibreScale: 2.4, fibreStrength: 0.7, cutEdge: 0.12, foldCrease: 0.1, crtEmissive: 0.6 }), 'pw-card-v4', (shader) => {
     shader.uniforms.uPwCards = uCards
     shader.uniforms.uPwHero = uHero
     shader.vertexShader = SWAY_HEAD + shader.vertexShader.replace('#include <begin_vertex>', SWAY).replace('#include <project_vertex>', SWAY_END)
@@ -151,7 +152,7 @@ if (vPwAt.z > uPwHero.z + 0.35 && vPwAt.y > 0.3) {
   pwOff.x *= vPwHero.z / PW_ACROSS;
   if (smoothstep(1.75, 1.05, length(pwOff)) > pwDots(floor(gl_FragCoord.xy / 3.0))) discard;
 }
-bool pwBare = smoothstep(0.34, 0.66, vPwCard.x) > pwDots(pwTexel);
+bool pwBare = max(smoothstep(0.34, 0.66, vPwCard.x), uBare) > pwDots(pwTexel);
 float pwTint = vPwCard.y - pwSide * 2.0;
 ${COLOUR}
 `.replace('PW_ACROSS', 'vPwAcross'))

@@ -41,6 +41,7 @@ export function createDevMode(version: number) {
   let down = 0
   let fps = 0
   let frames = 0
+  let paceSuffix = ''
   /** When the half second being counted began (0: with the next frame). */
   let since = 0
   let running = false
@@ -49,7 +50,7 @@ export function createDevMode(version: number) {
   let unwrapFetch: (() => boolean) | null = null
   let unwrapBeacon: (() => boolean) | null = null
 
-  const write = () => { text.value = `${fps} FPS · UP ${mb(up)} MB · DN ${mb(down)} MB · V ${version}` }
+  const write = () => { text.value = `${fps} FPS${paceSuffix} · UP ${mb(up)} MB · DN ${mb(down)} MB · V ${version}` }
   const sent = (body: unknown) => { if (running) up += bodyBytes(body) }
 
   function wrapFetch() {
@@ -136,6 +137,13 @@ export function createDevMode(version: number) {
       } catch { /* private mode: for this visit only */ }
       if (on.value) start()
       else stop()
+    },
+    /** P6 ON TWOS: surface idle throttling in DEV MODE so 30/12 FPS is never misreported as lag. */
+    setPace(mode: 'full' | 'twos' | 'rest') {
+      const next = mode === 'rest' ? ' (RESTING)' : mode === 'twos' ? ' (ON TWOS)' : ''
+      if (next === paceSuffix) return
+      paceSuffix = next
+      if (running) write()
     },
     /** A frame was painted. */
     painted() { if (running) frames++ },

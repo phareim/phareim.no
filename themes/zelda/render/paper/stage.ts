@@ -192,7 +192,8 @@ export function createPaperStage(): PaperStage {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
-  renderer.shadowMap.type = lowPower ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap
+  // P4 #4: PCFShadowMap everywhere (Three r186 deprecates PCFSoftShadowMap and swaps it mid-draw, compiling desktop materials twice).
+  renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.outputColorSpace = THREE.SRGBColorSpace
   // Keep 8-bit classic palette vibrant and colour-accurate (no ACES desaturation).
   renderer.toneMapping = THREE.NoToneMapping
@@ -680,6 +681,14 @@ export function createPaperStage(): PaperStage {
     const lamp = lookOf(lookTag).key
     if (lamp) keyLight.color.lerp(tmpColorC.set(lamp.color), lamp.k)
 
+    // G10 Paperwood storm: cool-silver directional flash lifts bare-card cut shadows cleanly off the floor.
+    const bareFlash = PAPER_UNIFORMS.uBare.value
+    if (bareFlash > 0.001) {
+      const kFlash = reduced ? bareFlash * 0.25 : bareFlash * 0.72
+      keyLight.color.lerp(tmpColorC.set('#e8f2ff'), kFlash)
+      keyLight.intensity *= 1 + bareFlash * (reduced ? 0.14 : 0.45)
+    }
+
     // 3. Hemisphere & ambient fill (warm craft-paper bounce on Side A; synthwave indigo-violet CRT glow on Side B)
     tmpColorA.set(ambientHex || '#8e82c4')
     if (isOverworld) {
@@ -891,6 +900,7 @@ export function createPaperStage(): PaperStage {
   }
 
   function dispose(): void {
+    PAPER_UNIFORMS.uBare.value = 0
     keyLight.shadow.map?.dispose()
     renderer.dispose()
     // (Given back now, not when the collector comes: a phone has few of them.)
