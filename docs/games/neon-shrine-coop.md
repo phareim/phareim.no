@@ -21,6 +21,7 @@ leave deletes it, with its line in `AGENTS.md`.
 ## Who has what
 
 | Crew | Area | Files | Since |
+| Codex | Portal welcome | overworld.ts, sword interactions and rendering, portal tests | Dec 29 |
 |---|---|---|---|
 | Claude (second wave, the last one) | One painter for a rectangle of ground, and only what moved is painted again (P1a, P3, P1b) | `render/paper/{terrain,atlas8bit}.ts`, `zones/pw/stage.ts`, `tiles.ts` | 12-28 11:55 |
 | Claude (third wave, the last one) | **NEW YEAR** over the market (Q7), please before the 31st; with its critic | `render/newyear.ts`, `engine/{newyear,game}.ts`, `world/{overworld,interiors}.ts`, `audio.ts` | 12-28 12:27 |
