@@ -33,7 +33,7 @@ export const HUT: MapDef = {
         lines: ['A SUN PRISM DIAGRAM PINNED TO THE WALL.', 'THE HORIZON LINE IS CIRCLED THREE TIMES IN CHALK.'],
         alt: {
           when: { view: 'iso' },
-          lines: ['A NOTE IN SHARP HANDWRITING: LEFT MY SPARE BLADE IN THE CHEST OUTSIDE.', 'KEEP IT DRY. WE WILL BE BACK BY DAWN. - A.'],
+          lines: ['A NOTE IN SHARP HANDWRITING: LEFT MY SPARE BLADE WITH THE KEEPER.', 'KEEP IT DRY. WE WILL BE BACK BY DAWN. - A.'],
         },
       },
     },

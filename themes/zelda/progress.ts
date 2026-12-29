@@ -16,7 +16,7 @@ import type { GameState, Inventory, SaveData } from './types'
  * the moment its step comes up until the step is done, and leaves room for `LANDS_HINT` after it in the box.
  */
 const STEPS: Array<{ short: string; hint: string }> = [
-  { short: 'THE BLADE', hint: 'THE KEEPER, EAST ALONG THE COAST, NEEDS A PAIR OF HANDS. HE HAS A BLADE IN A CHEST.' },
+  { short: 'THE BLADE', hint: 'THE KEEPER HAS A BLADE FOR YOU BY THE FOUNTAIN IN TOWN.' },
   { short: 'THE BOMB BAG', hint: 'SOMETHING IN WHISPER WOODS GOES BOOM. THE KEEPER WANTS IT TO GO BOOM SOMEWHERE ELSE.' },
   { short: 'THE WILDWOOD', hint: 'THE DOOR THE STATIC CAME THROUGH IS STILL OPEN. A WAFFLE THIEF IN THE WILDWOOD KNOWS WHERE.' },
   { short: 'THE HOOK', hint: 'HORIZON LAB WENT DARK ON TUESDAY. LUNA SAYS THERE IS STILL A LLAMA IN IT, WITH A HOOK.' },

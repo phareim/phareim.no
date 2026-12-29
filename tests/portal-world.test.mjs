@@ -805,12 +805,11 @@ describe('portal world', () => {
     assert.equal(P.worldStartingAt('overworld', 'kiosk').start.map, 'overworld')
   })
 
-  it('has a NEW LOOK stall where the town\'s copy of the Keeper\'s hut stood: A opens the look panel, and nothing leaves', () => {
+  it('has a NEW LOOK stall above the beach: A opens the look panel, and nothing leaves', () => {
     const spot = placedExits().find(e => e.id === 'look')
     const info = P.mapInfo(W, 'overworld')
     assert.equal(spot.map, 'overworld')
-    // The hut copy filled columns 28-33, rows 10-13 of the town, its door in row 13.
-    assert.ok(spot.x >= 28 && spot.x <= 33 && spot.y >= 10 && spot.y <= 13, `the stall stands at (${spot.x},${spot.y})`)
+    assert.ok(spot.x === 31 && spot.y === 24, `the stall stands at (${spot.x},${spot.y})`)
     assert.equal(info.base[spot.y * info.w + spot.x], 'Z', 'the stall is its own sprite on a blocked tile')
     assert.equal(spot.ent.label, 'NEW LOOK')
     assert.equal(spot.ent.lines, undefined, 'the panel is the stall\'s text')
@@ -828,8 +827,8 @@ describe('portal world', () => {
     }
     // The sign that stood by the hut's door still points to the real hut, and the signpost names the stall.
     const signs = Object.values(W.maps.overworld.marks).filter(m => m.ent.t === 'sign').map(m => m.ent.lines.join(' '))
-    assert.ok(signs.some(l => /KEEPER'S HUT: DOWN TO THE COAST/.test(l)), 'the sign to the Keeper\'s hut is gone')
-    assert.ok(signs.some(l => /→ NEW LOOK/.test(l)), 'the signpost does not name the stall')
+    assert.ok(signs.some(l => /KEEPER'S HUT: EAST, THEN SOUTH/.test(l)), 'the sign to the Keeper\'s hut is gone')
+    assert.ok(signs.some(l => /↓ NEW LOOK/.test(l)), 'the signpost does not name the stall')
   })
 
   it('has a viewfinder on the square by the fountain: A asks the shell for the next view, and nothing leaves', () => {

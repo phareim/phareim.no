@@ -50,8 +50,10 @@ describe('the first minute', () => {
     walkTo(s, OX - 3, 26)
     walkTo(s, OX + 6, 30)
     assert.equal(s.mode, 'play')
-    // The chest beside the door holds the blade; the clock starts with it.
-    face(s, 'up'); pressA(s)
+    walkTo(s, 24, 10, { keepDialog: true })
+    assert.equal(s.dialog.who, 'keeper')
+    assert.match(s.dialog.lines[0], /DANGEROUS TO GO ALONE/)
+    settle(s)
     assert.equal(s.inv.sword, true)
     for (let k = 0; k < 60; k++) step(s)
     assert.ok(s.elapsed > 0.9)

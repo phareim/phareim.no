@@ -8,8 +8,8 @@ import assert from 'node:assert/strict'
 export function prismRun(s, { Z, OX, inp, step, settle, walkTo, face, pressA, killCell, gate }) {
   const got = item => assert.ok(s.flags[`item:${item}`], `expected ${item}`)
   // Blade
-  walkTo(s, OX + 6, 30)
-  face(s, 'up'); pressA(s); got('sword')
+  walkTo(s, 24, 10)
+  settle(s); got('sword')
   // Bomb bag in Whisper Woods (chest at OX+5,4 — stand below it)
   walkTo(s, OX + 5, 5)
   face(s, 'up'); pressA(s); got('bombBag')

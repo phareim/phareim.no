@@ -367,7 +367,7 @@ export function loadMap(world: World, s: GameState, id: string): MapState {
       if (!npcPresent(s, world, e)) continue
       npcs.push(npcAt(m))
     } else if (e.t === 'item') {
-      if (flag(`took:${e.id}`)) continue
+      if (flag(`took:${e.id}`) || (e.item === 'sword' && s.inv.sword)) continue
       pickups.push({ id: e.id, item: e.item, x: cx, y: cy, appear: e.appear, hidden: !!e.appear, ...(e.atFall ? { atFall: true } : {}), ...(e.lines ? { lines: e.lines } : {}) })
     } else if (e.t === 'shop') {
       if (e.once && flag(`took:${e.id}`)) continue

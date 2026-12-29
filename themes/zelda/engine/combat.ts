@@ -590,6 +590,9 @@ export function grant(s: GameState, item: ItemId) {
 /** Grant with the item-get pose and text (`lines`: in place of the item's own, `itemText`). */
 export function acquire(c: Ctx, item: ItemId, lines?: string[]) {
   const s = c.s
+  if (item === 'sword') {
+    s.map.pickups = s.map.pickups.filter(p => p.item !== 'sword')
+  }
   grant(s, item)
   s.mode = 'get'
   s.get = { item, t: 0, text: lines ?? itemText(s, item) }

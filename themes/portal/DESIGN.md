@@ -8,8 +8,7 @@ signs for the public projects. It replaces the Player One theme (retired)
 and the random first-visit theme.
 
 One world (Petter, 2026-09-24): the town is the west end of Neon Shrine's
-overworld, and a road east along the coast leads to the Keeper's hut, where
-the adventure starts. Sword, items, pause menu and saves are the same
+overworld, and the adventure starts beside the fountain. Sword, items, pause menu and saves are the same
 everywhere. Theme id `portal`; the page is `themes/portal/Landing.vue`, and
 everything else (world data, engine, renderer, audio, the shell `Zelda.vue`)
 is in `themes/zelda/`.
@@ -71,10 +70,10 @@ the arcade. `tests/portal-world.test.mjs` checks both.
 - **North**: Petter's house, 15 wide, under the name (door → `home` interior).
 - **West**: THE ARCADE, a big building with a neon marquee decal (door →
   `arcade` interior).
-- **East**: the NEW LOOK stall where the Keeper's hut copy used to stand (exit
+- **East**: a road straight into Whisper Woods. Above the beach stands NEW LOOK (exit
   `look`, look `stall`, target `{ panel: 'look' }`): the hero's hair, clothes
   and colours are changed at its mirror (`docs/games/neon-shrine.md` → "The
-  hero's look"). Beside it a sign pointing down to the coast road.
+  hero's look"). The square sign points south to it.
 - **South**: the coast path: a small newsstand building (`SLEEPER_` decal; PHAREIM.MD until 2026-10-13)
   with the kiosk counter in front. Since 2026-10-13 it opens a panel (exit
   `{ panel: 'news' }`) where Sleeper's feed, sleeper.phareim.md, is read

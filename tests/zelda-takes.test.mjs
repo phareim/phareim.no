@@ -37,18 +37,14 @@ describe('The takes', () => {
     const P = walker({ ...Z, stepGame }, W)
     P.settle(s)
     s.flags['item:cassette'] = true
-    // (He walks there from the crossroads by himself; the last stretch, the chest and what follows are ours.)
-    P.walkTo(s, 50, 34)
-    for (const [x, y, n] of [[-1, 0, 25], [-0.7, -0.7, 20], [0, 0, 20], [-1, 0, 10], [1, 0, 12], [0, -1, 30]]) for (let i = 0; i < n; i++) step(inp({ move: { x, y } }))
-    for (let i = 0; i < 400 && Math.hypot(46.5 - s.hero.x, 30.45 - s.hero.y) > 0.1; i++) { const dx = 46.5 - s.hero.x, dy = 30.45 - s.hero.y, d = Math.hypot(dx, dy); step(inp({ move: { x: dx / d, y: dy / d } })) }
-    for (let i = 0; i < 6; i++) step(inp({ move: { x: 0, y: -1 } }))
-    step(inp({ a: true, aPress: true }))
+    P.walkTo(s, 45, 16)
+    P.walkTo(s, 24, 10, { keepDialog: true })
     for (let i = 0; i < 900 && !kept; i++) step(s.mode === 'dialog' ? inp({ aPress: i % 2 === 0 }) : inp({ move: { x: i % 90 < 45 ? 1 : -1, y: 0 }, aPress: i % 30 === 0 }))
     const raw = s.inv.takes?.blade
     assert.ok(raw, 'kept')
     assert.ok(raw.length <= 180, `${raw.length} letters`)
 
-    const t = again(s, 'overworld', 'glade')
+    const t = again(s, 'overworld', 'home')
     assert.equal(t.inv.takes.blade, raw, 'the save has it')
     const n = raw.split('.')[2].split('|')[0].length / 3
     const from = Math.floor((kept - 1e-9) / 0.25) * 0.25 - (n - 1) * 0.25

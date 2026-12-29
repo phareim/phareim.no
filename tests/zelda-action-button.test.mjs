@@ -31,13 +31,13 @@ describe('the A button', () => {
     const go = (map, entry) => { Z.enterMap(Z.WORLD, s, map, entry, []); P.frames(s, 30); P.settle(s) }
     const tile = (x, y) => s.map.tiles[y * s.map.w + x]
 
-    // A chest: the blade, beside the Keeper's door.
-    goTo(OX + 6, 30, 'up')
-    would('open', 'the chest')
-    assert.ok(press(s).includes('chest'))
-    assert.equal(s.inv.sword, true)
+    goTo(25, 11, 'up')
+    would('talk', 'the Keeper')
+    press(s)
+    assert.match(s.dialog.lines[0], /DANGEROUS TO GO ALONE/)
     P.settle(s)
-    would('blade', 'the chest is open')
+    assert.equal(s.inv.sword, true)
+    assert.ok(!s.map.pickups.some(p => p.item === 'sword'))
 
     // A sign.
     goTo(OX + 3, 32, 'up')
@@ -73,7 +73,7 @@ describe('the A button', () => {
     would('blade', 'the pot thrown')
 
     // A person.
-    goTo(OX + 8, 30, 'up')
+    goTo(25, 11, 'up')
     would('talk', 'the Keeper')
     // A foe awake within 8 tiles: A is the blade for people too, and the picture says so; the foe gone, the Keeper again.
     s.map.enemies.push({ ...foe, calm: false, x: s.hero.x + 3, y: s.hero.y })
@@ -158,7 +158,7 @@ describe('the A button', () => {
       P.settle(g)
     }
     prismRun(s, { ...P, Z, OX, pressA })
-    assert.deepEqual(said, { open: 6, blade: 2 })
+    assert.deepEqual(said, { open: 5, blade: 2 })
     // Taken from the same walk on the engine as it was before the refactor. (Bits and enemy bomb drops fall by chance.)
     // (What the walk ends holding, of what it held when this was recorded: a treasure added to the game since is not its business.)
     assert.ok(s.inv.bombs >= 6, `expected >= 6 bombs remaining, got ${s.inv.bombs}`)
@@ -172,11 +172,11 @@ const BEFORE = {
   inv: { sword: true, bombBag: true, disc: true, keys: 0, bigKey: true, pieces: 1, selected: 'disc', prism: true, hook: false, arc: false, echo: false, bigBag: false, shrooms: 0, keyrings: {} },
   flags: [
     'appear:shrine.bigkey', 'appear:shrine.key1', 'bomb:overworld:513', 'bomb:overworld:514',
-    'bomb:overworld:584', 'boss', 'chest:ow.bombbag', 'chest:ow.sword', 'chest:shrine.bigkey', 'chest:shrine.disc',
+    'bomb:overworld:584', 'boss', 'chest:ow.bombbag', 'chest:shrine.bigkey', 'chest:shrine.disc',
     'chest:shrine.key1', 'chest:shrine.key2', 'door:shrine:1159', 'door:shrine:1160', 'door:shrine:1408',
     'door:shrine:1456', 'door:shrine:599', 'door:shrine:600', 'gate:shrine.39,24', 'gateShut', 'item:bigKey',
     'item:bombBag', 'item:cassette', 'item:disc', 'item:heartContainer', 'item:heartPiece', 'item:prism',
-    'item:smallKey', 'item:sword', 'king.met', 'miniboss', 'took:ow.piece.woods', 'took:shrine.cassette',
+    'item:smallKey', 'item:sword', 'king.met', 'miniboss', 'took:ow.piece.woods', 'took:ow.sword', 'took:shrine.cassette',
     'took:shrine.container', 'took:shrine.prism', 'won',
   ],
 }

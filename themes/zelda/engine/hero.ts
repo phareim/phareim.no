@@ -393,7 +393,8 @@ export function collect(c: Ctx) {
     if (Math.hypot(p.x - h.x, p.y - h.y) < HERO_R + (TILE_INFO[tileAt(m, Math.floor(p.x), Math.floor(p.y))].solid ? 0.6 : 0.45)) {
       m.pickups.splice(i, 1)
       setFlag(s, `took:${p.id}`)
-      acquire(c, p.item, p.lines)
+      if (p.id === 'ow.sword' && p.lines) openDialog(c, p.lines, 'keeper', { give: p.item })
+      else acquire(c, p.item, p.lines)
       return
     }
   }

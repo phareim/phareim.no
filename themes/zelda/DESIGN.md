@@ -36,10 +36,7 @@ Quest (`progress.ts`, twelve milestones, either road first; the hint follows the
 Mistral · Arc Blade · Gemini (the Gate shut) · rubble · disc · big key ·
 Static King · Sun Prism.
 
-A visitor starts in the town square facing Petter's name, with nothing. The
-coast road east leads to Home Glade; walking in without the blade, the
-Keeper (standing by the hut door) tells the story once (the area's `intro`),
-and the blade's chest is right next to the door. The quest clock starts with
+A visitor starts on the roof. The Keeper waits beside the floating blade by the fountain. Walk into it or talk to him to take it. The quest clock starts with
 the blade.
 
 ## World (`world/`)
@@ -60,7 +57,7 @@ with a banner, a music track and a continue point:
 | Area | Where | What |
 |---|---|---|
 | PHAREIM.NO | W, the start | the town: Petter's house, the arcade, fountain, the NEW LOOK stall, the KODING KATA stand, newsstand, pier; no enemies; `village` music. Details: `themes/portal/DESIGN.md` |
-| Home Glade | SW | the coast road arrives here; Keeper's hut (door → hut), Keeper, sword chest, pots, blobs, rock-ring chest |
+| Home Glade | SW | the coast road arrives here; Keeper's hut (door → hut), pots, blobs, rock-ring chest |
 | Whisper Woods | NW | bats, dashers, **bomb bag** chest, heart piece behind a boulder |
 | Night Market | N | shop, kid, cat, fountain, market stalls and a sign where the old arcade stood (the arcade is in town since 2026-09-24); `village` music |
 | Hollow Graves | NE | zappers, sentry, fifteen stones that can be read, and the ghost who has lost his; rubble seals the Shrine stairs |

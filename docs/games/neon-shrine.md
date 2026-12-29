@@ -893,11 +893,7 @@ every outdoor map; interiors and dungeons keep their own light.
   January the KID in town wishes a happy new year, once, and points to his cousin, who says what he is short of
   (`Cond` `{ eve: true }`: `GameState.eve`, set by the shell from the visitor's clock, never saved).
 
-**How it starts.** A visitor stands on the plaza with nothing. Walking
-into Home Glade without the blade, the Keeper tells the story once (the
-area's `intro`, flag `intro`); the blade's chest is beside the hut door.
-From there until he may go it is eight pages, and that is the budget: what
-else there is to say of the buttons stands on MOVES.
+**How it starts.** The hero starts on the roof. The Keeper waits beside the fountain below. Walking into the floating blade or talking to him starts the same offer. Visitors who reach Home Glade unarmed hear the story once and get directions back to the square.
 Before the blade there is no HUD, no swing, no B buzz, and the play clock
 (`state.elapsed`) stands still; it starts with the blade. `createGame(world,
 { save, at })` puts the hero at `at` (the plaza, or in front of the exit

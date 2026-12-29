@@ -1639,7 +1639,10 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
           const py = p.y * T - cy
           if (!p.shop) shadow(g, px, py + 5, 8)
           if (low) { g.save(); g.beginPath(); g.rect(px - 16, py - 32, 32, 36); g.clip() }
-          put(g, icon, px, py + 5 - (p.shop ? 3 : p.item === 'prism' ? 4 : 2) + bob + low)
+          if (p.item === 'sword') {
+            const turn = ui.reducedMotion ? 1 : Math.cos(time * 1.4)
+            put(g, icon, px, py - 1 + bob, turn < 0, false, 0.22 + Math.abs(turn), 1.25)
+          } else put(g, icon, px, py + 5 - (p.shop ? 3 : p.item === 'prism' ? 4 : 2) + bob + low)
           if (low) g.restore()
           // What lies there to be picked up glints now and then.
           if (!p.shop && !low && !ui.reducedMotion) chestStar(g, px + 4, py - 6 + bob, time, Math.round(p.x * 7 + p.y * 13))

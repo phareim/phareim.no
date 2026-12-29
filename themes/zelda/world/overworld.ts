@@ -3,12 +3,11 @@
  * (PHAREIM.NO, phareim.no's front door) fills the west 40 columns: Petter's
  * house with his name on the roof, the terrace on top of it (the front page) and the stairs down through it
  * (`stairs.ts`), the arcade, the fountain, the NEW LOOK
- * stall east of it (where a copy of the Keeper's hut once stood), the KODING KATA stand east of
+ * stall above the beach, the KODING KATA stand east of
  * Petter's house (two nerds and their old computers; kata.phareim.no), the coast with
  * the SLEEPER newsstand (Sleeper's feed, read in a panel), the pier, and east of it a quiet beach (two DJs,
  * a bonfire, people lying about). The coast road
- * runs east along the water into Home Glade and round to the Keeper's hut,
- * where the quest begins.
+ * runs east along the water into Home Glade and round to the Keeper's hut. The square leads straight east into Whisper Woods.
  * East of that the old Neon Coast: Whisper Woods (NW), Night Market (N),
  * Hollow Graves (NE, the Shrine's door), Home Glade (SW), the Crossroads and
  * Mirror Lake (SE).
@@ -29,13 +28,14 @@ import { gateWarp, LEFT_BEHIND } from './gates'
 export const TOWN_W = 40
 
 /** The Keeper's own share in it, and what became of it: he tells the first once the king is down, the second when the sun has set. */
+const OFFER = ["KEEPER: IT'S DANGEROUS TO GO ALONE, TAKE THIS"]
 const SOUP = ['KEEPER: FORTY-ONE YEARS I KEPT THAT SHRINE. ONE TUESDAY I WENT HOME FOR SUPPER.', 'KEEPER: IT WAS ONLY SOUP.']
 const SET = 'KEEPER: THE SUN SET. I WENT UP AND WROTE IT DOWN. TONIGHT I AM SITTING UP WITH IT, TO BE SURE.'
 
 /** Where things are, from the KID in town; and what he says first on the last and the first day of the year outside. */
 const WAYS = [
   'KID: IF IT GLOWS, PRESS {A}. ARCADE WEST. PETTER NORTH, UNDER HIS NAME.',
-  'KID: THE SUN IS STUCK, SO NO BEDTIME. THE KEEPER, OUT EAST, WANTS IT MENDED. NO HURRY.',
+  'KID: THE SUN IS STUCK, SO NO BEDTIME. THE KEEPER, BY THE FOUNTAIN, WANTS IT MENDED. NO HURRY.',
 ]
 const EVE = 'KID: HAPPY NEW YEAR, OUT THERE! IN HERE IT IS UP TO MY COUSIN. HE LIVES IN THE NIGHT MARKET.'
 /** What the KID in the NIGHT MARKET keeps his word on, and how he asks for his bombs back (`why` first, `yes` when he has them). */
@@ -107,26 +107,26 @@ export const OVERWORLD: MapDef = {
     'TTHHHHßHHHH.HHHHHpHHHH,,HHHŁHHH...:..:TTTTTT....TTT;;TTTT...TTT;.;TT#.t,,,,,,,,,,,,,,,,,,t.##..ň..,....#',
     'TTTT,¤¤¤Ð,,,,,,,,,,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TT#..,:,,,,,,,,,,,,,,:,..##.ă..Ą,.ą.g#',
     'TTT..........::,,,,,,,,,,,,,,::......TTTTTTT...TTTT;;TTT.....TT.;.TT#..,,,,,t~~~~t,,,,,,,..##z....,....#',
-    'TT..HHHHHHHHH:,,,@,,,,,,,,,:.....:....TTTTT;..;..TTTTTTT..d.....;......,,,,,,~~~~,,,,y,,,..##.Ć..ć,.Ĉ..#',
+    'TT..HHHHHHHHH:,,,@,,,,,,23,:.....:....TTTTT;..;..TTTTTTT..d.....;......,,,,,,~~~~,,,,y,,,..##.Ć..ć,.Ĉ..#',
     'TT..HHHHHHHHH,,,,,t~~~~t,,,t..:...T...TTTTT;;...;TTTTTTTT.......;......,,,,,,~~~~,,,,,,,,..##:....,....#',
-    'TT..HHHHHHHHH,,,,,,~~~~,,Ω,,..ZZZ...:.TTTTTT;...;;TTTTTTTTTTT;;TTTTT#..,,,,,t~~~~t,,,,,,,....,,,,,,....#',
-    'TT.tHHHHHHHHHt,,8,,~~~~,,,,,.tZÞZt....TTTTTTTa.;;;;TTTTTTTTT;;;;TTTT#..,:,,,,,,,,,Ж,,,,:,.......+......#',
+    'TT..HHHHHHHHH,,,,,,~~~~,,Ω,,........:.TTTTTT;...;;TTTTTTTTTTT;;TTTTT#..,,,,,t~~~~t,,,,,,,....,,,,,,....#',
+    'TT.tHHHHHHHHHt,,8,,~~~~,,,,,..........TTTTTTTa.;;;;TTTTTTTTT;;;;TTTT#..,:,,,,,,,,,Ж,,,,:,.......+......#',
     'TT..HHHHUHHHH,,,,,t~~~~tu,,,,,,,.v:...TTTTTTT...d..;TTTTTT;;*;;TTTTT#.t,,,,,,,k,,,,,,,,,,t.##.ĉ..Ċ..ċ..#',
-    'TT..,,,,,,,,,,,,,,,,,,,,,,,,.........TTTTTTTTT.....;;TTTT;;*;*;TTTTT#T..:nn..,,,,...nn:..T.##.....ō....#',
-    'TTT..........,,,,,,,,,,,9,,,.........TTTTTTTTTT..TTTT;;;;;;;*;TTTTTT#TT*....:,,,,:....*..TT##T.Č..č..Ď.#',
-    'TTTT.........:,,,,,,,,,,,,,:........TTTTTTTTTT...TTTTTTTTTTTTTTTTTTT#TTT*...,,,,,,....*TTTT##T.........#',
-    'TT...........::,,,,,,,,,,,::..........TTTTTTTT...TTTTTTTTTTTTTTTTTTT#TTTT..&.,,,,,...TTTTTT##TT.......T#',
-    'TT...:T....t.......,,,.......t...:T...TTTTTTTT..TTTTTTTTTTTTTTTTTTTT#TTTTTTTTTT,,TTTTTTTTTT##TT..*..*.T#',
-    'TT.............::..,,,0.::............TTTTTTTT..TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,TTTTTTTTTTT#TTT..z..TT#',
-    'TTTTTTTTTTTTTTTTTT.,,,.TTTTTTTTTTTTTTTTTTTTTT....TTTTTTTTTT:.:TTTTTTTTTTTT:....,,.....:...TT#TT;;..;;TT#',
-    'TT......T.....HHH..........T.......T..TTTTTT:..,..:TTTTTT*......*TTTTTTTT..j...,,......*...T#T;;;...;TT#',
-    'TT..T:......T.HHH::,,,:.:......T......TTTTT....,.......................,,,,,,,,,,,..!......T#T;..q..;;T#',
-    'TT.*..;;.:*...HHH..,,,...*...*..;;:.*.TTTT.....,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..;.....;TT#',
+    'TT..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.....;;TTTT;;*;*;TTTTT#T..:nn..,,,,...nn:..T.##.....ō....#',
+    'TTT..........,,,,,,,,,,,9,,,,,,,,,,,,,,,,,,,,,T..TTTT;;;;;;;*;TTTTTT#TT*....:,,,,:....*..TT##T.Č..č..Ď.#',
+    'TTTT.........:,,,,,,,,,,,,,:........TTTTTTTT,,...TTTTTTTTTTTTTTTTTTT#TTT*...,,,,,,....*TTTT##T.........#',
+    'TT...........::,,,,,,,,,,,::..........TTTTTT,,...TTTTTTTTTTTTTTTTTTT#TTTT..&.,,,,,...TTTTTT##TT.......T#',
+    'TT...:T....t.......,,,.......t...:T...TTTTTT,,..TTTTTTTTTTTTTTTTTTTT#TTTTTTTTTT,,TTTTTTTTTT##TT..*..*.T#',
+    'TT.............::..,,,0.::............TTTTTT,,..TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,TTTTTTTTTTT#TTT..z..TT#',
+    'TTTTTTTTTTTTTTTTTT.,,,.TTTTTTTTTTTTTTTTTTTTT,,...TTTTTTTTTT:.:TTTTTTTTTTTT:....,,.....:...TT#TT;;..;;TT#',
+    'TT......T.....HHH..........T.......T..TTTTTT,,.,..:TTTTTT*......*TTTTTTTT..j...,,......*...T#T;;;...;TT#',
+    'TT..T:......T.HHH::,,,:.:.....ZZZ.....TTTTT.,,.,.......................,,,,,,,,,,,..!......T#T;..q..;;T#',
+    'TT.*..;;.:*...HHH..,,,...*...*ZÞZ;:.*.TTTT.....,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..;.....;TT#',
     'TTT.)........tnmnt.,,,t:ë..:..t......TTTTT..HHHHHH.,.:........;;;...t.qTT........,,,,,,,,,,,...;..;..TT#',
     '<,**,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,HHHHHH.,..........;;;......TTT..*....,,..j...:TT#TTTTTTTTTT#',
     '<,**,,,,,,,,,,,,,,,,,,J,,,,,,,,,,,,,,,,,,,,,HHHHHH.,...t..e...;;;......TTTTTTTTTT,,TTTTTTTTT############',
     'TT.T...............t,t-Ǯ--------------TTTT,,HHHhHH.,.......:...........TTTTTTTTTT,,TTTTTTTTTTTTTTTTTTTTT',
-    'TT~~~~~~~~~~~~~~~~~~=Ŋ--ZZZ-----ZZZ---TTTT,,t.2.3..,.........*..*......TTT:.....,,...:..*....:....TTTTTT',
+    'TT~~~~~~~~~~~~~~~~~~=Ŋ--ZZZ-----ZZZ---TTTT,,t......,.........*..*......TTT:.....,,...:..*....:....TTTTTT',
     'TT~~~~~~~~~~~~~~~~~~=---ZØZ--ü--Z]Z---TTTT,,,,1....,............e......TT.....,,,,,,,,,,,,,,,,,,,,,,:TTT',
     'TT~~~~~~~~~~~~~~~~~~=-t--------------tTTTT:?.o.....,.......:...........TT...,,...~~~~~~~~~~~~~~~~~.,,..T',
     'TT~~~~~~~~~~~~~~~~~~=------Æ-å-Å---Ș--TTTT....,,,,,,.....;;;;.....*....TT..,,..~~~~~~~~~~~~~~~~~~~~~,,.T',
@@ -444,7 +444,7 @@ export const OVERWORLD: MapDef = {
       ent: {
         t: 'sign',
         lines: [
-          "↑ PETTER'S HOUSE, THE LIBRARY AND KODING KATA.  → NEW LOOK.",
+          "↑ PETTER'S HOUSE, THE LIBRARY AND KODING KATA.  → WHISPER WOODS.  ↓ NEW LOOK.",
           "← THE ARCADE AND THE VIP HALL.  ↓ THE COAST, THE BEACH AND THE KEEPER'S HUT.",
         ],
       },
@@ -454,10 +454,10 @@ export const OVERWORLD: MapDef = {
     ')': { tile: 'S', ent: { t: 'sign', lines: ['← THE WILDWOOD', 'THE THICKET HAS GROWN OVER THE ROAD AGAIN. YOU WOULD NEED A BLADE.'] } },
     J: { tile: 'S', ent: { t: 'sign', lines: ['THE NEON COAST.   ← SLEEPER NEWS   ↓ THE BEACH', "FOLLOW THE ROAD EAST TO THE KEEPER'S HUT."] } },
     u: { tile: 'S', ent: { t: 'sign', lines: ['THE FOUNTAIN. MAKE A WISH.', 'NO COINS, PLEASE. THOSE ARE FOR THE ARCADE.'] } },
-    v: { tile: 'S', ent: { t: 'sign', lines: ["THE KEEPER'S HUT: DOWN TO THE COAST, THEN EAST ALONG THE ROAD.", 'THE SUN WON\'T SET. THE KEEPER IS LOOKING FOR SOMEONE TO GO GET IT BACK.'], alt: { when: { item: 'prism' }, lines: ["THE KEEPER'S HUT: DOWN TO THE COAST, THEN EAST ALONG THE ROAD.", 'THE SUN SETS AGAIN. SOMEBODY GOT IT BACK.'] } } },
+    v: { tile: 'S', ent: { t: 'sign', lines: ["THE KEEPER'S HUT: EAST, THEN SOUTH.", 'THE SUN WON\'T SET. THE KEEPER IS LOOKING FOR SOMEONE TO GO GET IT BACK.'], alt: { when: { item: 'prism' }, lines: ["THE KEEPER'S HUT: EAST, THEN SOUTH.", 'THE SUN SETS AGAIN. SOMEBODY GOT IT BACK.'] } } },
     // The tape post on the square, east of the fountain: A flips the cassette once THE B-SIDE is unlocked (`Zelda.vue` gates `panel: 'view'`).
     'Ω': { tile: 'Z', ent: { t: 'exit', id: 'view', to: { panel: 'view' }, look: 'scope', label: 'TAPE POST', side: 'down' } },
-    // The NEW LOOK stall, where the town's copy of the Keeper's hut stood: A at the counter opens the mirror
+    // The NEW LOOK stall, above the beach: A at the counter opens the mirror
     // (the shell's `look` panel), where every part of the hero can be changed. The Z tiles are the rest of the stall.
     'Þ': { tile: 'Z', ent: { t: 'exit', id: 'look', to: { panel: 'look' }, look: 'stall', label: 'NEW LOOK', side: 'down' } },
     // The KODING KATA stand east of Petter's house (2026-10-27): two nerds at a desk, old computers piled round it,
@@ -478,7 +478,7 @@ export const OVERWORLD: MapDef = {
     },
     // ---- Home Glade ----
     '1': { ent: { t: 'entry', id: 'glade', dir: 'up' } },
-    '2': { ent: { t: 'chest', id: 'ow.sword', item: 'sword' } },
+    '2': { ent: { t: 'item', id: 'ow.sword', item: 'sword', lines: OFFER } },
     '3': {
       ent: {
         t: 'npc', id: 'keeper', look: 'keeper', dir: 'left',
@@ -486,7 +486,8 @@ export const OVERWORLD: MapDef = {
         talk: [
           {
             when: { notFlag: 'item:sword' },
-            lines: ['KEEPER: THE CHEST. BY MY DOOR. IT DOES NOT BITE.'],
+            give: 'sword',
+            lines: OFFER,
           },
           {
             // The art (`engine/moves.ts`): once, as soon as the blade is in hand.
@@ -511,7 +512,7 @@ export const OVERWORLD: MapDef = {
           },
           {
             when: { flags: ['deck.leader'], not: ['pw.done', 'said.keeper.alma'] }, set: 'said.keeper.alma',
-            lines: ['KEEPER: ALMA? SHE LEFT HER SPARE BLADE WITH ME, THAT DUSK. IN THE CHEST. YES. THAT ONE.'],
+            lines: ['KEEPER: ALMA? SHE LEFT HER SPARE BLADE WITH ME, THAT DUSK. IN THE SQUARE. YES. THAT ONE.'],
           },
           {
             when: { flags: ['item:cassette'], not: ['deck.leader', 'pw.done', 'said.keeper.sideb'] }, set: 'said.keeper.sideb',
