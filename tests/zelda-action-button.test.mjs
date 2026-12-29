@@ -31,7 +31,7 @@ describe('the A button', () => {
     const go = (map, entry) => { Z.enterMap(Z.WORLD, s, map, entry, []); P.frames(s, 30); P.settle(s) }
     const tile = (x, y) => s.map.tiles[y * s.map.w + x]
 
-    goTo(25, 11, 'up')
+    goTo(26, 11, 'up')
     would('talk', 'the Keeper')
     press(s)
     assert.match(s.dialog.lines[0], /DANGEROUS TO GO ALONE/)
@@ -73,7 +73,7 @@ describe('the A button', () => {
     would('blade', 'the pot thrown')
 
     // A person.
-    goTo(25, 11, 'up')
+    goTo(26, 11, 'up')
     would('talk', 'the Keeper')
     // A foe awake within 8 tiles: A is the blade for people too, and the picture says so; the foe gone, the Keeper again.
     s.map.enemies.push({ ...foe, calm: false, x: s.hero.x + 3, y: s.hero.y })
