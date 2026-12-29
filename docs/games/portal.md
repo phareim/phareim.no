@@ -9,6 +9,8 @@ Facebook, phareim.md) is a link and a sign on the terrace; the link is the
 whole sign. Walk up to a sign and its text takes the place of the page's own;
 A opens it. Walking down the stairs takes the hero into the Neon Coast.
 A new profile needs a mark in `MARKS` (`zones/house.ts`); an unknown icon is a globe.
+**Beyond the terrace.** The A/B tape post stands beside the east road at the edge of town. In Whisper Woods the cream signs lead to Underskog, Flickr and Threads. Across the Mirror Lake bridge, the open book on the island table leads to Petter’s master’s thesis in NVA. Each asks before leaving. The links live in `world/overworld.ts` and their pixel art in `render/exits.ts`.
+
 
 **The stairs** (`themes/zelda/world/stairs.ts` has every measure: terrace,
 flight, height by step). `overworld` cols 22–23, rows 3–7, between the house

@@ -77,6 +77,10 @@ const EXPECTED = {
   kiosk: { map: 'overworld', to: { panel: 'news' }, look: 'kiosk' },
   radio: { map: 'overworld', to: { url: 'https://radio.phareim.no/?from=phareim' }, look: 'booth' },
   jam: { map: 'overworld', to: { url: 'https://jam.phareim.no' }, look: 'booth' },
+  underskog: { map: 'overworld', to: { url: 'https://underskog.no/medlem/phareim' }, look: 'profile' },
+  flickr: { map: 'overworld', to: { url: 'https://www.flickr.com/photos/petterhareim/' }, look: 'profile' },
+  threads: { map: 'overworld', to: { url: 'https://www.threads.com/@phareim' }, look: 'profile' },
+  thesis: { map: 'overworld', to: { url: 'https://nva.sikt.no/registration/019c914c469f-1bc944b6-28df-4ab5-8897-b547243b6e0a' }, look: 'thesis' },
   linkedin: { map: 'home', to: { url: 'https://www.linkedin.com/in/phareim' }, look: 'terminal' },
   github: { map: 'home', to: { url: 'https://github.com/phareim' }, look: 'terminal' },
   bluesky: { map: 'home', to: { url: 'https://bsky.app/profile/phareim.no' }, look: 'terminal' },
@@ -86,7 +90,7 @@ const EXPECTED = {
   login: { map: 'home', to: { panel: 'account' }, look: 'console' },
   // The NEW LOOK stall on the square: A opens the shell's look panel (the hero's hair, clothes and colours).
   look: { map: 'overworld', to: { panel: 'look' }, look: 'stall' },
-  // The viewfinder on the square: A turns the world to its next view (the shell's `view` panel opens nothing).
+  // The viewfinder on the east road: A turns the world to its next view (the shell's `view` panel opens nothing).
   view: { map: 'overworld', to: { panel: 'view' }, look: 'scope' },
   // The KODING KATA stand east of the library: a stall of its own look that leaves for kata.phareim.no, which
   // shows «Til byen» back here when the address says where the visit came from.
@@ -236,6 +240,8 @@ function useExit(id) {
       ? { at: { map: 'overworld', entry: 'market' } }
       : { session: spot.map === 'vip' },
   )
+  // The forest and lake are combat areas. Walk the real route with the enemies cleared.
+  if (spot.map === 'overworld' && spot.x >= 40) g.s.map.enemies.length = 0
   goToMap(g, spot.map)
   const walk = !P.TILE_INFO[g.s.map.tiles[spot.y * g.s.map.w + spot.x]].solid
   let lines = null
@@ -831,11 +837,10 @@ describe('portal world', () => {
     assert.ok(signs.some(l => /↓ NEW LOOK/.test(l)), 'the signpost does not name the stall')
   })
 
-  it('has a viewfinder on the square by the fountain: A asks the shell for the next view, and nothing leaves', () => {
+  it('has a viewfinder on the east road: A asks the shell for the next view, and nothing leaves', () => {
     const spot = placedExits().find(e => e.id === 'view')
     assert.equal(spot.map, 'overworld')
-    // East of the fountain (columns 19-22, rows 9-14), in sight of the plaza start on a phone and a desktop.
-    assert.ok(spot.x >= 23 && spot.x <= 27 && spot.y >= 9 && spot.y <= 14, `the viewfinder stands at (${spot.x},${spot.y})`)
+    assert.ok(spot.x === 37 && spot.y === 14, `the viewfinder stands at (${spot.x},${spot.y})`)
     assert.equal(spot.ent.label, 'TAPE POST')
     assert.equal(spot.ent.lines, undefined, 'the view strip is the viewfinder\'s text')
     for (const sword of [false, true]) {

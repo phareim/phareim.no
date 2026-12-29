@@ -48,7 +48,7 @@ function r(g: G, c: string, x: number, y: number, w = 1, h = 1) {
 // ---------------------------------------------------------------------------
 
 /** Looks that bring their own sprite and replace the tile's painted object. */
-const OWN_SPRITE: ReadonlySet<ExitLook> = new Set<ExitLook>(['cabinet', 'board', 'kiosk', 'terminal', 'console', 'stall', 'globe', 'booktable', 'lectern', 'easel'])
+const OWN_SPRITE: ReadonlySet<ExitLook> = new Set<ExitLook>(['profile', 'thesis', 'cabinet', 'board', 'kiosk', 'terminal', 'console', 'stall', 'globe', 'booktable', 'lectern', 'easel'])
 const tileCache = new WeakMap<object, Map<number, ExitLook>>()
 
 /** Tile index → look, for exits whose sprite replaces the tile's object. */
@@ -1893,6 +1893,8 @@ function lookTop(look: ExitLook): number {
     case 'sign': return 14
     case 'booth': return LIGHTS_TOP
     case 'stall': return STALL_H
+    case 'profile': return 23
+    case 'thesis': return 18
     case 'scope': return SCOPE_H
     case 'globe': return GLOBE_H
     case 'booktable': return BOOKTABLE_H
@@ -1907,6 +1909,49 @@ function lookTop(look: ExitLook): number {
 // ---------------------------------------------------------------------------
 
 type SortItem = Item
+
+// Small outdoor signs use the terrace's cream face, dark frame and coloured stripe.
+const profiles: Record<string, [string, string[]]> = {
+  underskog: ['#39bd71', ['....#....','...###...','..#####..','...###...','..#####..','.#######.','#########','....#....','....#....']],
+  flickr: ['#ff338d', ['.........','.........','.........','.bb...pp.','bbbb.pppp','.bb...pp.','.........','.........','.........']],
+  threads: ['#9e7ae8', ['..#####..','.#.....#.','#..###...','#.....#..','#..#####.','#.#...#.#','#..###..#','.#.....#.','..#####..']],
+}
+
+function drawProfile(g: G, id: string, x: number, y: number) {
+  const [band, icon] = profiles[id]!
+  r(g, '#321e36', x - 2, y - 7, 4, 7)
+  r(g, '#bb7551', x - 1, y - 5, 2, 5)
+  r(g, '#321e36', x - 9, y - 23, 18, 19)
+  r(g, '#d68a54', x - 8, y - 22, 16, 16)
+  r(g, '#fff0c8', x - 7, y - 21, 14, 14)
+  r(g, band, x - 7, y - 9, 14, 2)
+  icon.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      const c = row[i]
+      if (c !== '.') r(g, c === 'b' ? '#0063dc' : c === 'p' ? band : '#281a34', x - 4 + i, y - 20 + j)
+    }
+  })
+}
+
+function drawThesis(g: G, x: number, y: number) {
+  const ink = '#311e37'
+  for (const leg of [x - 9, x + 5]) {
+    r(g, ink, leg, y - 8, 4, 8)
+    r(g, '#ac5e40', leg + 1, y - 6, 2, 5)
+  }
+  r(g, ink, x - 12, y - 13, 24, 9)
+  r(g, '#b96745', x - 11, y - 12, 22, 7)
+  r(g, '#fbae63', x - 11, y - 8, 22)
+  // Open pages, blue binding and a ribbon over the front edge.
+  r(g, ink, x - 10, y - 17, 20, 10)
+  r(g, '#386698', x - 9, y - 16, 18, 8)
+  for (const page of [x - 8, x]) {
+    r(g, '#edb978', page, y - 17, 8, 8)
+    r(g, '#fff3cb', page + 1, y - 18, 7, 8)
+    for (let i = 0; i < 3; i++) r(g, i ? '#b77f69' : ink, page + 2, y - 17 + 2 * i, i === 2 ? 3 : 5)
+  }
+  r(g, '#ed3159', x - 1, y - 12, 2, 7)
+}
 
 /**
  * Queue every visible exit's sprite into the y-sorted list and collect its
@@ -2111,6 +2156,19 @@ export function queueExits(
           { x: e.x, y: e.y - 0.6, r: 1.4, color: glow, a: 0.6 },
           { x: e.x, y: e.y + 0.8, r: 1.8, color: glow, a: 0.35 },
         )
+        break
+      }
+      case 'profile':
+      case 'thesis': {
+        items.push({
+          x: e.x, y: e.y + 0.5,
+          draw: () => {
+            r(g, 'rgba(8,4,20,0.4)', px - 8, bottom - 1, 16, 2)
+            if (e.look === 'profile') drawProfile(g, e.id, px, bottom)
+            else drawThesis(g, px, bottom)
+          },
+        })
+        lights.push({ x: e.x, y: e.y - 0.4, r: 1.5, color: '#ffcb77', a: 0.45 })
         break
       }
       case 'scope': {

@@ -103,15 +103,15 @@ export const OVERWORLD: MapDef = {
     'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHHTTTTTTTTTTT..Ɓ,...TTTT□□□TTTTTTT.5.TT#..HHHHHHH....HHHHHHH..#####IW.I####',
     'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHH....:..TTTT:..4..Œ:.....;;..TTTT...TT#t.HHHMHHH.t..HHHMHHH.t######RR#####',
     'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHH.:.ZZZ.TTTT..:.....TTTTT;;;..TTTTRTTT#..HHHBHHH....HHHÛHHH..##T:...,..:T#',
-    'TTHHHHHHHHHtHHHHHHHHHH,,HHHHHHHt.ZZķZZTTTTT:.....TTTTTTT;;..TTTT.TTT#.....E....:.N...,.....##.Āz.ā,.Ă..#',
-    'TTHHHHßHHHH.HHHHHpHHHH,,HHHŁHHH...:..:TTTTTT....TTT;;TTTT...TTT;.;TT#.t,,,,,,,,,,,,,,,,,,t.##..ň..,....#',
+    'TTHHHHHHHHHtHHHHHHHHHH,,HHHHHHHt.ZZķZZTTTTT:......Į.TTTT;;..TTTT.TTT#.....E....:.N...,.....##.Āz.ā,.Ă..#',
+    'TTHHHHßHHHH.HHHHHpHHHH,,HHHŁHHH...:..:TTTTTT........;TTTT...TTT;.;TT#.t,,,,,,,,,,,,,,,,,,t.##..ň..,....#',
     'TTTT,¤¤¤Ð,,,,,,,,,,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TT#..,:,,,,,,,,,,,,,,:,..##.ă..Ą,.ą.g#',
     'TTT..........::,,,,,,,,,,,,,,::......TTTTTTT...TTTT;;TTT.....TT.;.TT#..,,,,,t~~~~t,,,,,,,..##z....,....#',
     'TT..HHHHHHHHH:,,,@,,,,,,23,:.....:....TTTTT;..;..TTTTTTT..d.....;......,,,,,,~~~~,,,,y,,,..##.Ć..ć,.Ĉ..#',
     'TT..HHHHHHHHH,,,,,t~~~~t,,,t..:...T...TTTTT;;...;TTTTTTTT.......;......,,,,,,~~~~,,,,,,,,..##:....,....#',
-    'TT..HHHHHHHHH,,,,,,~~~~,,Ω,,........:.TTTTTT;...;;TTTTTTTTTTT;;TTTTT#..,,,,,t~~~~t,,,,,,,....,,,,,,....#',
-    'TT.tHHHHHHHHHt,,8,,~~~~,,,,,..........TTTTTTTa.;;;;TTTTTTTTT;;;;TTTT#..,:,,,,,,,,,Ж,,,,:,.......+......#',
-    'TT..HHHHUHHHH,,,,,t~~~~tu,,,,,,,.v:...TTTTTTT...d..;TTTTTT;;*;;TTTTT#.t,,,,,,,k,,,,,,,,,,t.##.ĉ..Ċ..ċ..#',
+    'TT..HHHHHHHHH,,,,,,~~~~,,,,,........:.TTTTTT;...;.Ħ.TTTTTTTTT;;TTTTT#..,,,,,t~~~~t,,,,,,,....,,,,,,....#',
+    'TT.tHHHHHHHHHt,,8,,~~~~,,,,,..........TT...TTa.;;...TTTTTTTT;;;;TTTT#..,:,,,,,,,,,Ж,,,,:,.......+......#',
+    'TT..HHHHUHHHH,,,,,t~~~~tu,,,,,,,.v:..ΩTT.Đ.TT...d..;TTTTTT;;*;;TTTTT#.t,,,,,,,k,,,,,,,,,,t.##.ĉ..Ċ..ċ..#',
     'TT..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.....;;TTTT;;*;*;TTTTT#T..:nn..,,,,...nn:..T.##.....ō....#',
     'TTT..........,,,,,,,,,,,9,,,,,,,,,,,,,,,,,,,,,T..TTTT;;;;;;;*;TTTTTT#TT*....:,,,,:....*..TT##T.Č..č..Ď.#',
     'TTTT.........:,,,,,,,,,,,,,:........TTTTTTTT,,...TTTTTTTTTTTTTTTTTTT#TTT*...,,,,,,....*TTTT##T.........#',
@@ -132,9 +132,9 @@ export const OVERWORLD: MapDef = {
     'TT~~~~~~~~~~~~~~~~~~=------Æ-å-Å---Ș--TTTT....,,,,,,.....;;;;.....*....TT..,,..~~~~~~~~~~~~~~~~~~~~~,,.T',
     'TT~~~~~~~~~~~~~~~~~~=--é----æ-ø-------TTTTT..,.................;;......TT..,..~~~~~~~~~~~~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~Ē~TTTTTT.,..:.....*.............:..TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
-    'TT~~~~~~~~~~~~~~~~~~ĳ~~~~~~~~~~~~~~~~~TTTTT..,.....*..*..e.............TT..,.~~~~~~~~~Ŏŏ.~~~~~~~~~~~~,.T',
-    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTT...,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,===========.6.~~~~~~~~~~~,.T',
-    'TT~~~~~~~~~~~~~~~~~~Ƒ~~~~~~~~~~~~~~~~~TTTT:...;;;.......:.......;;.....,,,,,.~~~~~~~~~...~~~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~ĳ~~~~~~~~~~~~~~~~~TTTTT..,.....*..*..e.............TT..,.~~~~~~~~~Ŏŏ..Ŧ.~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTT...,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,===========.6...~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~Ƒ~~~~~~~~~~~~~~~~~TTTT:...;;;.......:.......;;.....,,,,,.~~~~~~~~~.....~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~Ƥ~~~~~~~~~~~~~~~~~TTTT...;;;;;..rrr.....*..........TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT....;;;.rr.7.r....:.....e....TT../..~~~~~~~~~~~~~~~~~~~~~~~,.T',
     'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT........rr...r........*......TT..,,..~~~~~~~~~~~~~~~~~~~~~.,.T',
@@ -455,7 +455,35 @@ export const OVERWORLD: MapDef = {
     J: { tile: 'S', ent: { t: 'sign', lines: ['THE NEON COAST.   ← SLEEPER NEWS   ↓ THE BEACH', "FOLLOW THE ROAD EAST TO THE KEEPER'S HUT."] } },
     u: { tile: 'S', ent: { t: 'sign', lines: ['THE FOUNTAIN. MAKE A WISH.', 'NO COINS, PLEASE. THOSE ARE FOR THE ARCADE.'] } },
     v: { tile: 'S', ent: { t: 'sign', lines: ["THE KEEPER'S HUT: EAST, THEN SOUTH.", 'THE SUN WON\'T SET. THE KEEPER IS LOOKING FOR SOMEONE TO GO GET IT BACK.'], alt: { when: { item: 'prism' }, lines: ["THE KEEPER'S HUT: EAST, THEN SOUTH.", 'THE SUN SETS AGAIN. SOMEBODY GOT IT BACK.'] } } },
-    // The tape post on the square, east of the fountain: A flips the cassette once THE B-SIDE is unlocked (`Zelda.vue` gates `panel: 'view'`).
+    'Đ': {
+      tile: 'Z', ent: {
+        t: 'exit', id: 'underskog', look: 'profile', side: 'down', label: "UNDERSKOG",
+        to: { url: 'https://underskog.no/medlem/phareim' },
+        lines: ["DEEPER INTO THE WOODS? VISIT PETTER ON UNDERSKOG?"],
+      },
+    },
+    'Ħ': {
+      tile: 'Z', ent: {
+        t: 'exit', id: 'flickr', look: 'profile', side: 'down', label: "FLICKR",
+        to: { url: 'https://www.flickr.com/photos/petterhareim/' },
+        lines: ["SEE THE WORLD THROUGH PETTER'S LENS ON FLICKR?"],
+      },
+    },
+    'Į': {
+      tile: 'Z', ent: {
+        t: 'exit', id: 'threads', look: 'profile', side: 'down', label: "THREADS",
+        to: { url: 'https://www.threads.com/@phareim' },
+        lines: ["FOLLOW THE THREAD TO PETTER ON THREADS?"],
+      },
+    },
+    'Ŧ': {
+      tile: 'Z', ent: {
+        t: 'exit', id: 'thesis', look: 'thesis', side: 'down', label: "MASTER'S THESIS",
+        to: { url: 'https://nva.sikt.no/registration/019c914c469f-1bc944b6-28df-4ab5-8897-b547243b6e0a' },
+        lines: ["OPEN PETTER'S MASTER'S THESIS IN THE NATIONAL RESEARCH ARCHIVE?"],
+      },
+    },
+    // The tape post on the east road: A flips the cassette once THE B-SIDE is unlocked (`Zelda.vue` gates `panel: 'view'`).
     'Ω': { tile: 'Z', ent: { t: 'exit', id: 'view', to: { panel: 'view' }, look: 'scope', label: 'TAPE POST', side: 'down' } },
     // The NEW LOOK stall, above the beach: A at the counter opens the mirror
     // (the shell's `look` panel), where every part of the hero can be changed. The Z tiles are the rest of the stall.

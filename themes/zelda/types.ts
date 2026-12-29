@@ -646,7 +646,7 @@ export type ExitTarget = { theme: string } | { home: true } | { url: string } | 
 export type PanelId = 'account' | 'look' | 'news' | 'view' | 'feedback'
 
 /** How the renderer draws an exit. The engine ignores it. */
-export type ExitLook = 'door' | 'cabinet' | 'board' | 'kiosk' | 'terminal' | 'console' | 'sign' | 'booth' | 'stall' | 'scope' | 'globe' | 'booktable' | 'lectern' | 'easel'
+export type ExitLook = 'profile' | 'thesis' | 'door' | 'cabinet' | 'board' | 'kiosk' | 'terminal' | 'console' | 'sign' | 'booth' | 'stall' | 'scope' | 'globe' | 'booktable' | 'lectern' | 'easel'
 
 /**
  * A way out of the game: the town's cabinets, doors, kiosk and terminals.
