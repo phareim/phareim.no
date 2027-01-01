@@ -93,7 +93,7 @@ const EXPECTED = {
   look: { map: 'overworld', to: { panel: 'look' }, look: 'stall' },
   // The viewfinder on the east road: A turns the world to its next view (the shell's `view` panel opens nothing).
   view: { map: 'overworld', to: { panel: 'view' }, look: 'scope' },
-  // The KODING KATA stand east of the library: a stall of its own look that leaves for kata.phareim.no, which
+  // The KODING KATA stand west of Sleeper News: a stall of its own look that leaves for kata.phareim.no, which
   // shows «Til byen» back here when the address says where the visit came from.
   kata: { map: 'overworld', to: { url: 'https://kata.phareim.no/?from=phareim' }, look: 'stall' },
   // The town library: A Young Lady's Primer (lectern), Carmen's Atlas (spinning magical globe), Dyrewow (open book + tiny animals),
@@ -846,7 +846,7 @@ describe('portal world', () => {
     // The sign that stood by the hut's door still points to the real hut, and the signpost names the stall.
     const signs = Object.values(W.maps.overworld.marks).filter(m => m.ent.t === 'sign').map(m => m.ent.lines.join(' '))
     assert.ok(signs.some(l => /KEEPER'S HUT: EAST, THEN SOUTH/.test(l)), 'the sign to the Keeper\'s hut is gone')
-    assert.ok(signs.some(l => /↓ NEW LOOK/.test(l)), 'the signpost does not name the stall')
+    assert.ok(signs.some(l => /↓ [^.]*NEW LOOK/.test(l)), 'the signpost does not name the stall')
   })
 
   it('has a viewfinder on the east road: A asks the shell for the next view, and nothing leaves', () => {
@@ -868,12 +868,12 @@ describe('portal world', () => {
     }
   })
 
-  it('has a KODING KATA stand east of Petter\'s house that asks before it leaves for kata.phareim.no, and comes back to it', () => {
+  it('has a KODING KATA stand west of Sleeper News that asks before it leaves for kata.phareim.no, and comes back to it', () => {
     const spot = placedExits().find(e => e.id === 'kata')
     const info = P.mapInfo(W, 'overworld')
     assert.equal(spot.map, 'overworld')
-    // In the open ground east of the house, north of the square, inside the town.
-    assert.ok(spot.x >= 28 && spot.x < TOWN_W - 3 && spot.y >= 4 && spot.y <= 8, `the stand stands at (${spot.x},${spot.y})`)
+    const news = placedExits().find(e => e.id === 'kiosk')
+    assert.deepEqual([spot.x, spot.y], [news.x - 5, news.y])
     assert.equal(info.base[spot.y * info.w + spot.x], 'Z', 'the stand is its own sprite on a blocked tile')
     // Its piles of old computers stand on blocked tiles either side; the hero uses it from the open tile below.
     for (const dx of [-2, -1, 1, 2]) assert.equal(info.base[spot.y * info.w + spot.x + dx], 'Z', `nothing blocks (${spot.x + dx},${spot.y})`)
@@ -885,7 +885,7 @@ describe('portal world', () => {
     assert.match(spot.ent.lines.join(' '), /JAVASCRIPT/)
     assert.match(spot.ent.lines.join(' '), /NORWEGIAN/, 'the lines do not say the tasks are in Norwegian')
     const signs = Object.values(W.maps.overworld.marks).filter(m => m.ent.t === 'sign').map(m => m.ent.lines.join(' '))
-    assert.ok(signs.some(l => /↑ PETTER'S HOUSE.*KODING KATA/.test(l)), 'the signpost does not name the stand')
+    assert.ok(signs.some(l => /↓ KODING KATA, SLEEPER NEWS/.test(l)), 'the signpost does not name the stand')
     // Back from kata.phareim.no, portal.return stands the hero in front of the desk, facing it.
     const back = P.worldStartingAt('overworld', 'kata')
     assert.equal(back.start.map, 'overworld')

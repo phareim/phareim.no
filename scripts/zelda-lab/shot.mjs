@@ -303,7 +303,7 @@ switch (bossHit ? scene.slice(0, -4) : bossDown ? 'l-mistral' : scene) {
   // The newsstand on the coast road: from beside it (the roof's neon in the clear) and at its counter (the label up).
   case 'r-kiosk': s.hero.x = 18.5; s.hero.y = 26.5; s.hero.dir = 'left'; run(20); break
   case 'r-kioskat': s.hero.x = 15.5; s.hero.y = 26.5; s.hero.dir = 'up'; run(5); break
-  case 'r-kata': s.hero.x = 35.5; s.hero.y = 7.5; s.hero.dir = 'up'; run(5); break
+  case 'r-kata': s.hero.x = 10.5; s.hero.y = 26.5; s.hero.dir = 'up'; run(5); break
   case 'r-library-out': s.hero.x = 27.5; s.hero.y = 8.5; s.hero.dir = 'up'; run(20); break
   case 'r-library': place('library', 'door'); run(20); break
   case 'r-library-globe': place('library', 'carmen'); run(15); break

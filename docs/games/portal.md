@@ -41,7 +41,7 @@ Hall of Fame board, the Hangar door), the VIP hall next door
 (Ulrikke's games and a bar, for logged-in visitors), Petter's house (who he
 is, three terminals to his profiles, the login console), the Library beside it
 (A Young Lady's Primer, Carmen's Atlas on a spinning globe, Dyrewow's open-book
-animal table, and an easel whose sketchbook draws itself), the KODING KATA stand east of the library
+animal table, and an easel whose sketchbook draws itself), the KODING KATA stand west of Sleeper News
 (two nerds and their old computers, in front of kata.phareim.no), the SLEEPER newsstand
 (where Sleeper's feed is read inside the game: "The newsstand" below),
 and east of the pier a quiet beach: two hippie
@@ -60,7 +60,7 @@ Design and the reasoning behind the layout: `themes/portal/DESIGN.md`.
 
 | File | Job |
 |---|---|
-| `themes/zelda/world/overworld.ts` | The overworld, 144×48. The town is columns 0–39 (`TOWN_W`): house and name (cols 12–21, door `p` at 17,7), the terrace and the stairs down through it ("The stairs" above), the Library beside it (cols 24–30, door `Ł` at 27,7), arcade, fountain, the NEW LOOK stall above the beach (where the hero's hair, clothes and colours are changed: `docs/games/neon-shrine.md` → "The hero's look"), the KODING KATA stand east of the Library ("The Koding Kata stand" below), newsstand, signpost, pier (a retired ferryman sits at its end), the beach east of it (two DJ booths, a bonfire and the people round it, tiki torches), the kid and the cat, the coast road east, the thicket and warp west into the Wildwood. East of the town the old coast: Home Glade, Whisper Woods (with the north gate into the Paperwood, `docs/worlds/atlas.md`), Night Market (cols 108–131: the Night Market Shop west at 111–117 and Arcade II east at 122–128, door `Û` at 125,5, with the market stalls flanking the south path), Hollow Graves and Mirror Lake |
+| `themes/zelda/world/overworld.ts` | The overworld, 144×48. The town is columns 0–39 (`TOWN_W`): house and name (cols 12–21, door `p` at 17,7), the terrace and the stairs down through it ("The stairs" above), the Library beside it (cols 24–30, door `Ł` at 27,7), arcade, fountain, the NEW LOOK stall above the beach (where the hero's hair, clothes and colours are changed: `docs/games/neon-shrine.md` → "The hero's look"), the KODING KATA stand west of Sleeper News ("The Koding Kata stand" below), newsstand, signpost, pier (a retired ferryman sits at its end), the beach east of it (two DJ booths, a bonfire and the people round it, tiki torches), the kid and the cat, the coast road east, the thicket and warp west into the Wildwood. East of the town the old coast: Home Glade, Whisper Woods (with the north gate into the Paperwood, `docs/worlds/atlas.md`), Night Market (cols 108–131: the Night Market Shop west at 111–117 and Arcade II east at 122–128, door `Û` at 125,5, with the market stalls flanking the south path), Hollow Graves and Mirror Lake |
 | `themes/zelda/world/town.ts` | The arcade, 17×11 (fifteen cabinets: ten games and five that leave the site, Adventure for `adventure.phareim.no`, Eventyrland's open instance, Pizza Rescue for `fighter.phareim.no`, Solo Rescue for `nova.phareim.no`, Vector Horizon for `space.phareim.no` and Etene for `game.phareim.no`; the board, HANGAR door, prize counter and vendor, the robot, the HIGH SCORES sign, a chest), the Night Market Arcade (`nightarcade`, "ARCADE II", 17×11, `ambient: 'dim'`: eleven cabinets for Petter's other live games — Neon West, Ultra Møtråid, Commodore 64, Drive, Ringfall 2089 on the island and Silk Slap!, Legacy, Carmens Eventyr, Ganymede, La Portee and Blue along the back wall — plus Keeper Miko behind the corner counter), the VIP hall, 17×11 (Mini World, Lag Din Figur, Eventyrland and Supermusene, a bar with its bartender, a mirror ball, a sign), Petter's house, 15×10 (LinkedIn, GitHub and Bluesky terminals, the red NEW GAME machine, the login console, no email on purpose, Petter at his desk), and the Library, 17×11 (`ambient: 'library'`, bookshelves, sofas, rugs, and four stations: `primer`, `draw`, `carmen` and `dyrewow`; 8-bit die-cut standee drawing in `render/library.ts` and `render/sketchbook.ts`; its windows in `render/paper/zones/rooms.ts`) |
 | `themes/zelda/engine/map.ts` | `setSession`: the shell's word on the login; the rope tiles follow it |
 | `themes/zelda/world/index.ts` | `WORLD` (the one world), `worldExits()`, `worldStartingAt()` |
@@ -307,7 +307,7 @@ A different account than the last one signing in on the browser clears the local
 reload, so writes fail (403) until someone signs in again. Outside Norway `/api/account/*` answers 403, so the link
 is skipped and the town plays anonymously. Tests: `tests/miniworld-account.test.mjs` ("Neon Shrine's slot").
 
-**Check In.** The gold CHECK IN stall east of the fountain at (26,13) opens the account panel. CREATE ACCOUNT opens public game sign-up on auth.phareim.no. Existing Reader users can choose email login there. See `docs/game-access.md`. The return entry is `overworld/checkin`.
+**Check In.** The gold CHECK IN stall on the lawn east of the fountain at (31,13) opens the account panel. CREATE ACCOUNT opens public game sign-up on auth.phareim.no. Existing Reader users can choose email login there. See `docs/game-access.md`. The return entry is `overworld/checkin`.
 
 **Login console.** Sleeper, Petter's server, stands against the east wall
 of his house by the aquarium (tile 13,3 of `home`; exit id `login`, look
@@ -384,10 +384,9 @@ the sketchbook's in `render/sketchbook.ts` (staged as die-cut paper standees; th
 the retired isometric `render/iso/libraryProps.ts` is archived on
 `origin/parked/classic-and-iso-views`).
 
-**The Koding Kata stand** (2026-10-27; shifted two tiles east to 35,6 on
-2026-12-06 for the Library). East of the Library, in the open ground north of
-the square (exit id `kata` at tile 35,6 of `overworld`, mark `ķ`, used from
-35,7), a stall leads to `https://kata.phareim.no/?from=phareim`:
+**The Koding Kata stand**. On the coast road just left of Sleeper News
+(exit id `kata` at tile 10,25 of `overworld`, mark `ķ`, used from 10,26),
+a stall leads to `https://kata.phareim.no/?from=phareim`:
 Kodekata, small JavaScript and Java tasks with pixel monsters, in Norwegian. It has the
 NEW LOOK stall's look with `art: 'kata'`, which `queueKata` in
 `render/exits.ts` draws as its own: a KODING KATA board in lime over a lime
@@ -401,7 +400,7 @@ look at the computers) end on PULL UP A CHAIR?. `from=phareim` makes kata show
 ⌂ Til byen in its header, back to `https://phareim.no/`, where
 `portal.return` stands the hero at the desk again (kata's `src/app/town.ts`).
 It is not framed in the installed app, like the beach's booths. The signpost
-on the square says ↑ PETTER'S HOUSE, THE LIBRARY AND KODING KATA. Look lab:
+on the square says ↓ KODING KATA, SLEEPER NEWS AND NEW LOOK. Look lab:
 `shot.mjs <outDir> r-kata` (with `FRAMES=270` for the board lit and the code
 green: at the default 40 frames the board is in its rare flicker).
 

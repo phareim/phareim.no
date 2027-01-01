@@ -3,8 +3,8 @@
  * (PHAREIM.NO, phareim.no's front door) fills the west 40 columns: Petter's
  * house with his name on the roof, the terrace on top of it (the front page) and the stairs down through it
  * (`stairs.ts`), the arcade, the fountain, CHECK IN, the NEW LOOK
- * stall above the beach, the KODING KATA stand east of
- * Petter's house (two nerds and their old computers; kata.phareim.no), the coast with
+ * stall above the beach, the KODING KATA stand west of
+ * Sleeper News (two nerds and their old computers; kata.phareim.no), the coast with
  * the SLEEPER newsstand (Sleeper's feed, read in a panel), the pier, and east of it a quiet beach (two DJs,
  * a bonfire, people lying about). The coast road
  * runs east along the water into Home Glade and round to the Keeper's hut. The square leads straight east into Whisper Woods.
@@ -102,15 +102,15 @@ export const OVERWORLD: MapDef = {
     'TTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,TTTTTTTTTTTT:.Ʒ;;:TTTT.ł.TTTTTTT.:.TTTT.......TTTTTTT..TT;TT..TTTTT.....TTTTT#..HHHHHHH....HHHHHHH..#####IVVI####',
     'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHHTTTTTTTTTTT..Ɓ,...TTTT□□□TTTTTTT.5.TTT.........TTTTT.....~..::.TTTT..Ǵ:.T;TTT#..HHHHHHH....HHHHHHH..#####IW.I####',
     'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHH....:..TTTT:..4..Œ:.....;;..TTTT...TTT.........TT;.....~~~~~.;:.TTT....;...TT#t.HHHMHHH.t..HHHMHHH.t######RR#####',
-    'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHH.:.ZZZ.TTTT..:.....TTTTT;;;..TTTTRTTT..........T..a....~~~.~~.;.TTTT:.TT.:.TT#..HHHBHHH....HHHÛHHH..##T:...,..:T#',
-    'TTHHHHHHHHHtHHHHHHHHHH,,HHHHHHHt.ZZķZZTTTTT:......Į.TTTT;;..TTTT.TTT...........:...............TTTTTTTTT*TTT#.....E....:.N...,.....##.Āz.ā,.Ă..#',
+    'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHH.:.....TTTT..:.....TTTTT;;;..TTTTRTTT..........T..a....~~~.~~.;.TTTT:.TT.:.TT#..HHHBHHH....HHHÛHHH..##T:...,..:T#',
+    'TTHHHHHHHHHtHHHHHHHHHH,,HHHHHHHt......TTTTT:......Į.TTTT;;..TTTT.TTT...........:...............TTTTTTTTT*TTT#.....E....:.N...,.....##.Āz.ā,.Ă..#',
     'TTHHHHßHHHH.HHHHHpHHHH,,HHHŁHHH...:..:TTTTTT........;TTTT...TTT;.;TTT.t.....t.T.....T..........:.;.TTTT..:TT#.t,,,,,,,,,,,,,,,,,,t.##..ň..,....#',
     'TTTT,¤¤¤Ð,,,,,,,,,,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TTT........TT.:..TT.........;..;...TT.TTTT#..,:,,,,,,,,,,,,,,:,..##.ă..Ą,.ą.g#',
     'TTT..........::,,,,,,,,,,,,,,::......TTTTTTT...TTTT;;TTT.....TT.;.TT.ǳ:......TTT...TT..........,,,,,.:.:....#..,,,,,t~~~~t,,,,,,,..##z....,....#',
     'TT..HHHHHHHHH:,,,@,,,,,,2,3,,,...:....TTTTT;..;..TTTTTTT..d,,,..;...,,,,,,,,...;.;............:....;,,,;.:.,...,,,,,,~~~~,,,,y,,,..##.Ć..ć,.Ĉ..#',
-    'TT..HHHHHHHHH,,,,,t~~~~t,,,,,,t...T...TTTTT;;...;TTTTTTTT.,,,...;...,.;.;:..,,,..;..:.t.....t.T.T.:;.:.,,,,,...,,,,,,~~~~,,,,,,,,..##:....,....#',
-    'TT..HHHHHHHHH,,,,,,~~~~,,ZZZ,,........TTTTTT;...;.Ħ.TTTTT,,,T;;TTTTTTTTT....:..,,,,,,,.......TTTTT...;......#..,,,,,t~~~~t,,,,,,,....,,,,,,.,,,,',
-    'TT.tHHHHHHHHHt,,8,,~~~~,,ZǼZ,,........TT...TTa.;;...TTTT,,,T;;;;TTTTTTT............:.:;..TTTTTTT........TTTT#..,:,,,,,,,,,Ж,,,,:,.......+...,,,,',
+    'TT..HHHHHHHHH,,,,,t~~~~t,,,,,,....T...TTTTT;;...;TTTTTTTT.,,,...;...,.;.;:..,,,..;..:.t.....t.T.T.:;.:.,,,,,...,,,,,,~~~~,,,,,,,,..##:....,....#',
+    'TT..HHHHHHHHH,,,,,,~~~~,,,,,,,ZZZ.....TTTTTT;...;.Ħ.TTTTT,,,T;;TTTTTTTTT....:..,,,,,,,.......TTTTT...;......#..,,,,,t~~~~t,,,,,,,....,,,,,,.,,,,',
+    'TT.tHHHHHHHHHt,,8,,~~~~,,,,,,,ZǼZ.....TT...TTa.;;...TTTT,,,T;;;;TTTTTTT............:.:;..TTTTTTT........TTTT#..,:,,,,,,,,,Ж,,,,:,.......+...,,,,',
     'TT..HHHHUHHHH,,,,,t~~~~tu,,,,,,,.v:..ΩTT.Đ.TT...d..;TTT,,,;;*;;TTTTTTT.........T...T.T~.TTTTTTT.........TTTT#.t,,,,,,,k,,,,,,,,,,t.##.ĉ..Ċ..ċ..#',
     'TT..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.....,,,,TT;;*;*;TTTTTT..........TTTT~~~~~~~TTTTT.........TTTT#T..:nn..,,,,...nn:..T.##.....ō....#',
     'TTT..........,,,,,,,,,,,9,,,,,,,,,,,,,,,,,,,,,T..TTTT;;;;;;;*;TTTTTTTT..........T.T~~~~~~~T.TT..........TTTT#TT*....:,,,,:....*..TT##T.Č..č..Ď.#',
@@ -121,8 +121,8 @@ export const OVERWORLD: MapDef = {
     'TTTTTTTTTTTTTTTTTT.,,,.TTTTTTTTTTTTTTTTTTTTT,,...TTTTTTTTTT:.:TTTTTTTTTTTT.....TTTTT........TTTTT.;;..TTTTTTTTTTTT:....,,.....:...TT#TT;;..;;TT#',
     'TT......T.....HHH..........T.......T..TTTTTT,,.,..:TTTTTT*......*TTT.TTT;;.....TTTTTT;;.....T.:.:......TTT.TTTTTT..j...,,......*...T#T;;;...;TT#',
     'TT..T:......T.HHH::,,,:.:.....ZZZ.....TTTTT.,,.,..........................;...;.:.TTT.::;;....;,,,,...::.......,,,,,,,,,,,..!......T#T;..q..;;T#',
-    'TT.*..;;.:*...HHH..,,,...*...*ZÞZ;:.*.TTTT.....,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,....T.T:.T;...,,..::,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..;.....;TT#',
-    'TTT.)........tnmnt.,,,t:ë..:..t......TTTTT..HHHHHH.,.:........;;;.......;....;.,,,...;.;.;:,,...;......;;...t.qTT........,,,,,,,,,,,...;..;..TT#',
+    'TT.*..;;.ZZZ..HHH..,,,...*...*ZÞZ;:.*.TTTT.....,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,....T.T:.T;...,,..::,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..;.....;TT#',
+    'TTT.)...ZZķZZtnmnt.,,,t:ë..:..t......TTTTT..HHHHHH.,.:........;;;.......;....;.,,,...;.;.;:,,...;......;;...t.qTT........,,,,,,,,,,,...;..;..TT#',
     '<,**,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,HHHHHH.,..........;;;....;.T...:...;..,,,,,,,,,....TTTTT;:.;...T...TTT..*....,,..j...:TT#TTTTTTTTTT#',
     '<,**,,,,,,,,,,,,,,,,,,J,,,,,,,,,,,,,,,,,,,,,HHHHHH.,...t..e...;;;...TTT.....:.T.....t..t.:..TTTTTTT...:..;TT...TTTTTTTTTT,,TTTTTTTTT############',
     'TT.T...............t,t-Ǯ--------------TTTT,,HHHhHH.,.......:........TTT:...:;..~~~~~~==~~~~~~TTTTTT...d;:.TT...TTTTTTTTTT,,TTTTTTTTTTTTTTTTTTTTT',
@@ -444,7 +444,7 @@ export const OVERWORLD: MapDef = {
       ent: {
         t: 'sign',
         lines: [
-          "↑ PETTER'S HOUSE, THE LIBRARY AND KODING KATA.  → WHISPER WOODS.  ↓ NEW LOOK.",
+          "↑ PETTER'S HOUSE AND THE LIBRARY.  → WHISPER WOODS.  ↓ KODING KATA, SLEEPER NEWS AND NEW LOOK.",
           "← THE ARCADE AND THE VIP HALL.  ↓ THE COAST, THE BEACH AND THE KEEPER'S HUT.",
         ],
       },
@@ -489,7 +489,7 @@ export const OVERWORLD: MapDef = {
     // The NEW LOOK stall, above the beach: A at the counter opens the mirror
     // (the shell's `look` panel), where every part of the hero can be changed. The Z tiles are the rest of the stall.
     'Þ': { tile: 'Z', ent: { t: 'exit', id: 'look', to: { panel: 'look' }, look: 'stall', label: 'NEW LOOK', side: 'down' } },
-    // The KODING KATA stand east of Petter's house (2026-10-27): two nerds at a desk, old computers piled round it,
+    // The KODING KATA stand west of Sleeper News (2026-10-27): two nerds at a desk, old computers piled round it,
     // and kata.phareim.no behind it, small JavaScript and Java tasks with pixel monsters. `from=phareim` gives kata its
     // «Til byen» button back here. A stall like NEW LOOK, drawn as its own (`art: 'kata'`); the Z tiles are the rest.
     'ķ': {

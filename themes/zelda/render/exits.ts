@@ -1371,7 +1371,7 @@ function stallPerson(look: HeroLook): Canvas {
 }
 
 // ---------------------------------------------------------------------------
-// The KODING KATA stand east of Petter's house (2026-10-27): a stall (`art: 'kata'`)
+// The KODING KATA stand west of Sleeper News (2026-10-27): a stall (`art: 'kata'`)
 // with Linus and Ada at a desk, a beige computer typing code between them, and
 // older machines piled round the stand, none of them plugged in
 // ---------------------------------------------------------------------------
