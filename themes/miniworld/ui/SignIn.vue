@@ -1,7 +1,7 @@
 <template>
   <!-- Mini World before the world: nothing of the game is loaded, only this
     window. Sunny sky, Neon Shrine's dialog box in candy colours, big
-    buttons. Sign-up is not here (invite only): a grown-up does it on the
+    buttons. Sign-up is on the
     auth page, and the last line says so. -->
   <div class="mw-root mw-gate" lang="nb" :style="{ '--mw-kb': `${keyboardInset}px` }">
     <p v-if="account.state.value === 'checking'" class="mw-gate-title mw-t" role="status">MINI WORLD</p>
@@ -22,6 +22,7 @@
         <form v-else class="mw-gate-form" novalidate @submit.prevent="submit">
           <p class="mw-h mw-center">LOGG INN FOR Å SPILLE</p>
 
+          <a class="mw-gate-link" :href="gameLogin">Bruk spillkonto</a>
           <label class="mw-gate-label mw-t" for="mw-email">E-POST</label>
           <input
             id="mw-email"
@@ -83,11 +84,13 @@
 import { ref, computed, onMounted } from 'vue'
 import PxIcon from './PxIcon.vue'
 import './mw.css'
+import { authPageUrl } from '~/themes/zelda/account'
 import type { AccountApi } from '~/composables/useAccount'
 import { useKeyboardInset } from '~/composables/useKeyboardInset'
 
 const props = defineProps<{ account: AccountApi }>()
 const keyboardInset = useKeyboardInset()
+const gameLogin = authPageUrl('signin', window.location.href)
 
 const email = ref('')
 const password = ref('')

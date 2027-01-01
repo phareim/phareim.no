@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   const game = saveGameById(q.game)
   if (!game) throw createError({ statusCode: 400, statusMessage: 'unknown game' })
   setResponseHeader(event, 'Cache-Control', 'no-store')
-  if (isAccountGame(game.id)) await requireAccountPlayer(event, q.player)
+  if (isAccountGame(game.id)) await requireAccountPlayer(event, q.player, game.id)
   else await guardLinkedPlayer(event, q.player)
   return { save: await getStore(event).getSave(q.player, game.id) }
 })

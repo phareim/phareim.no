@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
   if (!isPlayerId(body.playerId)) throw createError({ statusCode: 400, statusMessage: 'bad player id' })
   const game = saveGameById(body.game)
   if (!game) throw createError({ statusCode: 400, statusMessage: 'unknown game' })
-  if (isAccountGame(game.id)) await requireAccountPlayer(event, body.playerId)
+  if (isAccountGame(game.id)) await requireAccountPlayer(event, body.playerId, game.id)
   else await guardLinkedPlayer(event, body.playerId)
 
   const savedAt = body.savedAt

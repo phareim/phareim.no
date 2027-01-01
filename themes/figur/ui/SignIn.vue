@@ -1,7 +1,7 @@
 <template>
   <!-- Lag Din Figur before the studio: nothing of it is loaded, only this
     window. Lilac and pink, the pixel look's dialog box, Pip waving, big
-    buttons. Sign-up is not here (invite only): a grown-up does it on the
+    buttons. Sign-up is on the
     auth page, and the last line says so. -->
   <div class="fg-root fg-gate" lang="nb" :style="{ '--fg-kb': `${keyboardInset}px` }">
     <p v-if="account.state.value === 'checking'" class="fg-gate-title fg-t" role="status">LAG DIN FIGUR</p>
@@ -22,6 +22,7 @@
         <form v-else class="fg-gate-form" novalidate @submit.prevent="submit">
           <p class="fg-h fg-gate-center">LOGG INN FOR Å LAGE FIGURER</p>
 
+          <a class="fg-gate-link" :href="gameLogin">Bruk spillkonto</a>
           <label class="fg-gate-label fg-t" for="fg-email">E-POST</label>
           <input
             id="fg-email"
@@ -82,11 +83,13 @@
 import { ref, computed, onMounted } from 'vue'
 import FgIcon from './FgIcon.vue'
 import './figur.css'
+import { authPageUrl } from '~/themes/zelda/account'
 import type { AccountApi } from '~/composables/useAccount'
 import { useKeyboardInset } from '~/composables/useKeyboardInset'
 
 const props = defineProps<{ account: AccountApi }>()
 const keyboardInset = useKeyboardInset()
+const gameLogin = authPageUrl('signin', window.location.href)
 
 const email = ref('')
 const password = ref('')

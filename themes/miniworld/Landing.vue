@@ -5,8 +5,14 @@
   <div class="mw-page">
     <p v-if="!norwayOk" class="mw-loading mw-closed">BARE ÅPENT I NORGE</p>
     <ClientOnly v-else>
-      <MiniWorldGame v-if="account.state.value === 'in'" />
-      <MwSignIn v-else :account="account" />
+      <LazyGameLocked
+        v-if="account.state.value === 'in' && account.user.value?.game && !account.user.value.grants?.includes('miniworld')"
+        title="Mini World" :account="account"
+      />
+      <template v-else>
+        <MiniWorldGame v-if="account.state.value === 'in'" />
+        <MwSignIn v-else :account="account" />
+      </template>
       <template #fallback>
         <p class="mw-loading">MINI WORLD</p>
       </template>

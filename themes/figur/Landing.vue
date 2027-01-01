@@ -5,8 +5,14 @@
   <div class="fg-page">
     <p v-if="!norwayOk" class="fg-loading fg-closed">BARE ÅPENT I NORGE</p>
     <ClientOnly v-else>
-      <FigurGame v-if="account.state.value === 'in'" />
-      <FgSignIn v-else :account="account" />
+      <LazyGameLocked
+        v-if="account.state.value === 'in' && account.user.value?.game && !account.user.value.grants?.includes('figur')"
+        title="Lag Din Figur" :account="account"
+      />
+      <template v-else>
+        <FigurGame v-if="account.state.value === 'in'" />
+        <FgSignIn v-else :account="account" />
+      </template>
       <template #fallback>
         <p class="fg-loading">LAG DIN FIGUR</p>
       </template>
