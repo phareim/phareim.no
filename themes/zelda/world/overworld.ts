@@ -2,7 +2,7 @@
  * The overworld: one 144×48 map the camera scrolls over freely. The town
  * (PHAREIM.NO, phareim.no's front door) fills the west 40 columns: Petter's
  * house with his name on the roof, the terrace on top of it (the front page) and the stairs down through it
- * (`stairs.ts`), the arcade, the fountain, the NEW LOOK
+ * (`stairs.ts`), the arcade, the fountain, CHECK IN, the NEW LOOK
  * stall above the beach, the KODING KATA stand east of
  * Petter's house (two nerds and their old computers; kata.phareim.no), the coast with
  * the SLEEPER newsstand (Sleeper's feed, read in a panel), the pier, and east of it a quiet beach (two DJs,
@@ -109,8 +109,8 @@ export const OVERWORLD: MapDef = {
     'TTT..........::,,,,,,,,,,,,,,::......TTTTTTT...TTTT;;TTT.....TT.;.TT.ǳ:......TTT...TT..........,,,,,.:.:....#..,,,,,t~~~~t,,,,,,,..##z....,....#',
     'TT..HHHHHHHHH:,,,@,,,,,,2,3,,,...:....TTTTT;..;..TTTTTTT..d,,,..;...,,,,,,,,...;.;............:....;,,,;.:.,...,,,,,,~~~~,,,,y,,,..##.Ć..ć,.Ĉ..#',
     'TT..HHHHHHHHH,,,,,t~~~~t,,,,,,t...T...TTTTT;;...;TTTTTTTT.,,,...;...,.;.;:..,,,..;..:.t.....t.T.T.:;.:.,,,,,...,,,,,,~~~~,,,,,,,,..##:....,....#',
-    'TT..HHHHHHHHH,,,,,,~~~~,,,,,,,........TTTTTT;...;.Ħ.TTTTT,,,T;;TTTTTTTTT....:..,,,,,,,.......TTTTT...;......#..,,,,,t~~~~t,,,,,,,....,,,,,,.,,,,',
-    'TT.tHHHHHHHHHt,,8,,~~~~,,,,,,,........TT...TTa.;;...TTTT,,,T;;;;TTTTTTT............:.:;..TTTTTTT........TTTT#..,:,,,,,,,,,Ж,,,,:,.......+...,,,,',
+    'TT..HHHHHHHHH,,,,,,~~~~,,ZZZ,,........TTTTTT;...;.Ħ.TTTTT,,,T;;TTTTTTTTT....:..,,,,,,,.......TTTTT...;......#..,,,,,t~~~~t,,,,,,,....,,,,,,.,,,,',
+    'TT.tHHHHHHHHHt,,8,,~~~~,,ZǼZ,,........TT...TTa.;;...TTTT,,,T;;;;TTTTTTT............:.:;..TTTTTTT........TTTT#..,:,,,,,,,,,Ж,,,,:,.......+...,,,,',
     'TT..HHHHUHHHH,,,,,t~~~~tu,,,,,,,.v:..ΩTT.Đ.TT...d..;TTT,,,;;*;;TTTTTTT.........T...T.T~.TTTTTTT.........TTTT#.t,,,,,,,k,,,,,,,,,,t.##.ĉ..Ċ..ċ..#',
     'TT..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.....,,,,TT;;*;*;TTTTTT..........TTTT~~~~~~~TTTTT.........TTTT#T..:nn..,,,,...nn:..T.##.....ō....#',
     'TTT..........,,,,,,,,,,,9,,,,,,,,,,,,,,,,,,,,,T..TTTT;;;;;;;*;TTTTTTTT..........T.T~~~~~~~T.TT..........TTTT#TT*....:,,,,:....*..TT##T.Č..č..Ď.#',
@@ -187,7 +187,7 @@ export const OVERWORLD: MapDef = {
     wildwood: { x: 1.5, y: 26.5, dir: 'right' },
     arcade: { x: 8.5, y: 15.5, dir: 'down' },
     nightarcade: { x: 125.5, y: 6.5, dir: 'down' },
-    // The VIP hall's door is roped off while nobody is logged in; the rope is the row in front of it, so out is a row further.
+    // The VIP hall's door is roped off without a family session; the rope is the row in front of it, so out is a row further.
     vip: { x: 6.5, y: 9.5, dir: 'down' },
     // Back from the auth page: in front of the guard, who asked for the login.
     vipguard: { x: 8.5, y: 9.5, dir: 'up' },
@@ -321,7 +321,7 @@ export const OVERWORLD: MapDef = {
     p: { tile: 'D', ent: { t: 'warp', to: 'home', entry: 'door' } },
     'Ł': { tile: 'D', ent: { t: 'warp', to: 'library', entry: 'door' } },
     U: { tile: 'D', ent: { t: 'warp', to: 'arcade', entry: 'door' } },
-    // The VIP hall, north of the arcade: the kids' games. The rope ('¤') across its door is down while logged in.
+    // The VIP hall, north of the arcade: the kids' games. The rope ('¤') across its door is down for family.
     'ß': { tile: 'D', ent: { t: 'warp', to: 'vip', entry: 'door' } },
     'Ð': {
       tile: ',',
@@ -333,7 +333,7 @@ export const OVERWORLD: MapDef = {
             lines: ['GUARD: EVENING. THE ROPE IS DOWN FOR YOU. GO RIGHT IN.', 'GUARD: THE KIDS\' GAMES ARE INSIDE. NO TROUBLE FROM ME.'],
           },
           {
-            lines: ['GUARD: HOLD ON. THE VIP HALL IS FOR PEOPLE WITH AN ACCOUNT.', 'GUARD: LOG IN AND THE ROPE COMES DOWN. THE CONSOLE IS RIGHT HERE.'],
+            lines: ['GUARD: HOLD ON. THE VIP HALL IS FAMILY ONLY.', 'GUARD: LOG IN WITH A FAMILY ACCOUNT TO COME IN.'],
             panel: 'account',
           },
         ],
@@ -485,6 +485,7 @@ export const OVERWORLD: MapDef = {
     },
     // The tape post on the east road: A flips the cassette once THE B-SIDE is unlocked (`Zelda.vue` gates `panel: 'view'`).
     'Ω': { tile: 'Z', ent: { t: 'exit', id: 'view', to: { panel: 'view' }, look: 'scope', label: 'TAPE POST', side: 'down' } },
+    'Ǽ': { tile: 'Z', ent: { t: 'exit', id: 'checkin', to: { panel: 'account' }, look: 'stall', label: 'CHECK IN', side: 'down' } },
     // The NEW LOOK stall, above the beach: A at the counter opens the mirror
     // (the shell's `look` panel), where every part of the hero can be changed. The Z tiles are the rest of the stall.
     'Þ': { tile: 'Z', ent: { t: 'exit', id: 'look', to: { panel: 'look' }, look: 'stall', label: 'NEW LOOK', side: 'down' } },

@@ -87,6 +87,7 @@ const EXPECTED = {
   // Leaves nothing: its lines close into the shell's start-over question.
   newgame: { map: 'home', to: { reset: true }, look: 'cabinet' },
   // Leaves nothing either: A opens the shell's account panel (auth.phareim.no).
+  checkin: { map: 'overworld', to: { panel: 'account' }, look: 'stall' },
   login: { map: 'home', to: { panel: 'account' }, look: 'console' },
   // The NEW LOOK stall on the square: A opens the shell's look panel (the hero's hair, clothes and colours).
   look: { map: 'overworld', to: { panel: 'look' }, look: 'stall' },
@@ -277,7 +278,7 @@ describe('portal world', () => {
     assert.equal(s.dialog, null)
     assert.equal(s.inv.sword, false)
     assert.ok(!s.map.enemies.some(e => e.x < TOWN_W), 'an enemy in the town')
-    for (const id of ['arcade', 'home', 'vip', 'library', 'nightarcade']) assert.equal(P.createGame(W, { at: { map: id, entry: 'door' } }).map.enemies.length, 0, `an enemy in ${id}`)
+    for (const id of ['arcade', 'home', 'vip', 'library', 'nightarcade']) assert.equal(P.createGame(W, { session: id === 'vip', at: { map: id, entry: 'door' } }).map.enemies.length, 0, `an enemy in ${id}`)
   })
 
   it('has one cabinet per arcade game plus Adventure\'s, Pizza Rescue\'s, Nova\'s Solo Rescue\'s and Vector Horizon\'s, and Ulrikke\'s four in the VIP hall, each with a pitch that ends on the coin line', () => {
@@ -668,7 +669,7 @@ describe('portal world', () => {
     /** Stand at the exit, press A, and type out every line but the last. */
     const open = (e) => {
       const w = P.worldStartingAt(e.map, e.id)
-      const s = P.createGame(w, { seed: 1 })
+      const s = P.createGame(w, { seed: 1, session: e.map === 'vip' })
       const ev = []
       const step = (i = inp(), dt = 1 / 60) => ev.push(...P.stepGame(w, s, dt, i))
       step(inp({ aPress: true, a: true }))
@@ -750,6 +751,17 @@ describe('portal world', () => {
     const after = use(true)
     assert.deepEqual(after.lines, spot.ent.lines)
     assert.equal(after.asked, 1)
+  })
+
+  it('walks to Check In from spawn and reopens at the counter', () => {
+    const g = session()
+    const spot = placedExits().find(e => e.id === 'checkin')
+    walkTo(g, spot.x, spot.y + 1)
+    g.s.hero.dir = 'up'
+    g.step(inp({ aPress: true, a: true }))
+    assert.deepEqual(g.events.filter(e => e.type === 'panel'), [{ type: 'panel', id: 'checkin', panel: 'account' }])
+    const back = P.createGame(W, { at: { map: 'overworld', entry: 'checkin' } })
+    assert.deepEqual([Math.floor(back.hero.x), Math.floor(back.hero.y)], [spot.x, spot.y + 1])
   })
 
   it('has a login console in Petter\'s house: A opens the account panel, and nothing leaves', () => {
@@ -885,7 +897,7 @@ describe('portal world', () => {
     for (const e of placedExits()) {
       const w = P.worldStartingAt(e.map, e.id)
       assert.ok(w, `${e.id}: no way back`)
-      const s = P.createGame(w, { seed: 1 })
+      const s = P.createGame(w, { seed: 1, session: e.map === 'vip' })
       assert.equal(s.map.id, e.map)
       assert.equal(s.mode, 'play')
       // One tile below it (every exit here opens to the south), and not on another exit or door.
@@ -1113,6 +1125,12 @@ describe('the VIP hall', () => {
     P.setSession(W, h.s, false)
     goToMap(h, 'overworld')
     assert.deepEqual(ropeTiles(h.s), rope)
+  })
+
+  it('rejects a stale VIP cabinet return without family access', () => {
+    const at = { map: 'vip', entry: 'door' }
+    assert.equal(P.createGame(W, { at }).map.id, 'overworld')
+    assert.equal(P.createGame(W, { at, session: true }).map.id, 'vip')
   })
 
   it('never puts the login into a save', () => {

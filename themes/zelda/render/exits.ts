@@ -2322,14 +2322,23 @@ export function queueExits(
         const glint = reduced ? 3 : Math.floor(t * 5 + seed) % 22
         /** What moves: the lit NEW LOOK, the mirror's bulbs and shine, and the people behind the counter. */
         const live = () => {
-          drawText(g, 'NEW LOOK', left + Math.round((STALL_W - textWidth('NEW LOOK')) / 2), top + 2, on ? '#ff2fa0' : '#5a1a4a')
+          const checkin = e.id === 'checkin'
+          const sign = checkin ? 'CHECK IN' : 'NEW LOOK'
+          drawText(g, sign, left + Math.round((STALL_W - textWidth(sign)) / 2), top + 2, checkin ? '#ffd23f' : on ? '#ff2fa0' : '#5a1a4a')
           // The mirror's bulbs, and a shine that crosses the glass now and then.
           for (let i = 0; i < 4; i++) r(g, (Math.floor(t * 3) + i) % 4 === 0 && !reduced ? '#fff4ff' : '#ffd23f', left + 6 + i * 3, top + 21, 1, 1)
           if (glint < 8) { r(g, '#cfc6ff', left + 6 + glint, top + 23, 1, 2); r(g, '#fff4ff', left + 7 + glint, top + 25, 1, 2) }
           // Waist up behind the counter: the mannequin on its pole, the stylist in the middle.
           const rows = STALL_COUNTER - 20
-          g.drawImage(stallPerson(model), 0, 0, 16, rows, left + 35, top + 20, 16, rows)
-          if (fresh) { r(g, '#fff4ff', left + 37, top + 21, 1, 1); r(g, '#fff4ff', left + 48, top + 24, 1, 1); r(g, '#ffd23f', left + 46, top + 20, 1, 1) }
+          if (checkin) {
+            // A turquoise ID badge in the second display, beside the attendant.
+            r(g, '#130a26', left + 35, top + 21, 14, 11)
+            r(g, '#2ff3ff', left + 36, top + 22, 12, 9)
+            r(g, '#171333', left + 38, top + 24, 3, 3)
+            r(g, '#171333', left + 37, top + 28, 5, 2)
+            for (const y of [25, 27]) r(g, '#171333', left + 43, top + y, 4, 1)
+          } else g.drawImage(stallPerson(model), 0, 0, 16, rows, left + 35, top + 20, 16, rows)
+          if (!checkin && fresh) { r(g, '#fff4ff', left + 37, top + 21, 1, 1); r(g, '#fff4ff', left + 48, top + 24, 1, 1); r(g, '#ffd23f', left + 46, top + 20, 1, 1) }
           g.drawImage(stallPerson(STYLIST), 0, 0, 16, rows - bob, left + 18, top + 20 + bob, 16, rows - bob)
         }
         items.push({

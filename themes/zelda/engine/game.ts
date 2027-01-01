@@ -110,6 +110,12 @@ export function createGame(
  * (a drop through a hole); the continue point stays where it was.
  */
 export function enterMap(world: World, s: GameState, mapId: string, entryId: string, ev: GameEvent[], at?: Vec) {
+  // Check again on arrival, including saved games, cabinet returns and a session lost mid-warp.
+  if (mapId === 'vip' && !s.session) {
+    mapId = 'overworld'
+    entryId = 'vip'
+    at = undefined
+  }
   const info = mapInfo(world, mapId)
   // A boss that has been hurt keeps its wounds when the hero leaves its map (`GameState.wounds`, by the foe's id).
   for (const e of s.map?.enemies ?? []) {

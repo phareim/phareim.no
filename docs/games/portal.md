@@ -237,13 +237,13 @@ addresses, each carrying `?from=phareim`, framed inside the installed app on
 `eventyrland.phareim.no`), have a room of their own, a building north of the
 arcade (overworld cols 2–10, rows 3–7, VIP in gold on the roof, door `ß` at
 6,7; the room is `VIP` in `town.ts`, 17×11, back out to entry `vip`). Its
-door is open only to a visitor logged in on auth.phareim.no:
+door requires an authenticated Reader user with `family === true`. The server assigns membership. A save or cabinet return cannot grant it.
 
-- *Logged in:* the velvet rope in front of the door (tile `¤`, row 8, cols
+- *Family:* the velvet rope in front of the door (tile `¤`, row 8, cols
   5–7) is gone, and the guard beside it (NPC `vipguard`, look `guard`, 8,8)
   only says the rope is down for you.
-- *Not logged in* (or the auth server unreachable): the rope is solid, the
-  door cannot be reached, and the guard asks for an account. When his lines
+- *Everyone else* (or the auth server unreachable): the rope is solid, the
+  door cannot be reached, and the guard asks for a family account. When his lines
   close, the login console's panel opens over the world (`TalkBranch.panel`,
   the engine's `panel` event). LOG IN saves the spot as `{ overworld,
   vipguard }` (a registered entry in front of him), so the auth page's
@@ -277,9 +277,7 @@ on open, and LOG OUT). `setSession` opens or closes the rope on the map the
 hero is on, unless the hero stands on a rope tile (it stays open until the
 map loads again); every other map reads `session` in `loadMap`. Until the
 first answer arrives the rope is up. `Cond` has `{ session: boolean }` for
-NPC talk and hide. **The games themselves still open without a login**
-(`?theme=miniworld|figur` by URL; Norway-only stays as before): login on the
-games is the next round.
+NPC talk and hide. The room controls access in town. Individual games retain their own sign-in policies for direct links.
 
 **Pause menu.** Two pages, ITEMS (P) and MAP (M; `docs/games/neon-shrine.md`, "The map"). RESUME · SOUND ON/OFF (O; the game's sound, the same flag as the arcade ♪ toggle, 2026-09-30) · TO TOWN (T): saves and puts the hero on the plaza
 start, hearts full. Holding Escape for 3 s does the same (pill: HOLD ESC
@@ -309,6 +307,8 @@ A different account than the last one signing in on the browser clears the local
 reload, so writes fail (403) until someone signs in again. Outside Norway `/api/account/*` answers 403, so the link
 is skipped and the town plays anonymously. Tests: `tests/miniworld-account.test.mjs` ("Neon Shrine's slot").
 
+**Check In.** The gold CHECK IN stall east of the fountain at (26,13) opens the account panel. CREATE ACCOUNT takes an invited player straight to sign-up. The return entry is `overworld/checkin`.
+
 **Login console.** Sleeper, Petter's server, stands against the east wall
 of his house by the aquarium (tile 13,3 of `home`; exit id `login`, look
 `console`, target `{ panel: 'account' }`): a violet tower with a glowing
@@ -318,11 +318,11 @@ login prompt, a blinking cursor and status lights, drawn in
 which stands still but keeps glowing, with the touch deck and the Escape
 pill out of the way. Petter mentions it when you talk to him.
 
-The panel is Neon Shrine's dialog box in the pixel font (SLEEPER ACCOUNT).
+The panel is Neon Shrine's dialog box in the pixel font (CHECK IN).
 On open it asks `GET https://auth.phareim.no/api/session` with the cookie
 (`credentials: 'include'`, 6 s timeout) and shows one of:
 
-- signed out: NOBODY LOGGED IN, then LOG IN, CREATE ACCOUNT, CLOSE and the
+- signed out: save sync explanation, then CREATE ACCOUNT, LOG IN, CLOSE and the
   note that new accounts need the invite phrase;
 - signed in: LOGGED IN AS the name (or the email's first part) and the
   email, then LOG OUT (`POST /api/sign-out` with the cookie, then the

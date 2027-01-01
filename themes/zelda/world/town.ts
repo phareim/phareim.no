@@ -267,7 +267,7 @@ export const ARCADE: MapDef = {
               'ROBOT: THE PALE ONE ON THE OTHER SIDE IS ETENE. IT IS NOT LIT. IT IS DRAWN. I DO NOT UNDERSTAND ART. BEEP.',
               'ROBOT: FACE A CABINET, PRESS {A}. CHASE PODIUMS AND THE CROWN ON THE BACK BOARD.',
               'ROBOT: THE HANGAR DOOR OPENS THE 3D SHIP BAY: ORBIT YOUR CRAFT, TEST CANNONS, CHECK RANKS.',
-              'ROBOT: THE KIDS\' GAMES MOVED NEXT DOOR, TO THE VIP HALL. ACCOUNT HOLDERS ONLY.',
+              'ROBOT: THE KIDS\' GAMES MOVED NEXT DOOR, TO THE VIP HALL. FAMILY ONLY.',
             ],
           },
           { when: { notFlag: 'item:disc' }, lines: ['ROBOT: BEEP. THE KING HAS NEVER PLAYED A SINGLE CABINET. NOT EVEN ONE T-SPIN. SUSPICIOUS. BOOP.'] },
@@ -286,7 +286,7 @@ export const ARCADE: MapDef = {
  * right-hand corner, with a bartender behind it and a shelf of bottles. The
  * room is dim on purpose: a mirror ball throws four coloured spots over the
  * dance floor and neon glows on the walls. The door in the town is roped off
- * until the visitor is logged in on auth.phareim.no; a guard stands beside
+ * until a family member is logged in on auth.phareim.no; a guard stands beside
  * it. 17×11, like the arcade.
  */
 export const VIP: MapDef = {
@@ -322,7 +322,7 @@ export const VIP: MapDef = {
       tile: 'S',
       ent: {
         t: 'sign',
-        lines: ['THE VIP HALL. FOR PEOPLE WITH AN ACCOUNT.', 'THE GUARD OUTSIDE LET YOU IN, SO YOU ARE ON THE LIST.', 'ULRIKKE\'S GAMES ON THE LEFT. THE BAR IS ON THE RIGHT.'],
+        lines: ['THE VIP HALL. FAMILY ONLY.', 'THE GUARD OUTSIDE LET YOU IN, SO YOU ARE ON THE LIST.', 'ULRIKKE\'S GAMES ON THE LEFT. THE BAR IS ON THE RIGHT.'],
         alt: {
           when: { view: 'iso' },
           lines: ['THE VIP BAR - 1986. TAB STILL OPEN UNDER "BO (VAN OUTSIDE)".', 'DRINK OF THE NIGHT: THE CASSETTE REWIND. SERVED BACKWARDS.'],

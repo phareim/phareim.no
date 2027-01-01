@@ -26,6 +26,7 @@ export interface AuthUser {
   email: string
   name: string | null
   image: string | null
+  family?: boolean
 }
 
 export type Session =
@@ -49,7 +50,7 @@ export function parseSession(body: unknown): Session | null {
   const id = str(o.id)
   const email = str(o.email)
   if (!id || !email) return null
-  return { state: 'in', user: { id, email, name: str(o.name), image: str(o.image) } }
+  return { state: 'in', user: { id, email, name: str(o.name), image: str(o.image), ...(o.family === true ? { family: true } : {}) } }
 }
 
 async function call(f: Fetch, url: string, init: RequestInit, timeoutMs: number): Promise<Response | null> {

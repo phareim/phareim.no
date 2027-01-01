@@ -8,7 +8,7 @@
       aria-labelledby="acct-title"
     >
       <header class="acct-head">
-        <h2 id="acct-title" class="acct-title">SLEEPER ACCOUNT</h2>
+        <h2 id="acct-title" class="acct-title">CHECK IN</h2>
         <span class="acct-host" aria-hidden="true">AUTH.PHAREIM.NO</span>
       </header>
 
@@ -23,7 +23,7 @@
           <p>&gt; LOGGED IN AS</p>
           <p class="acct-name">{{ displayName }}</p>
           <p class="acct-dim acct-mail">{{ user.email }}</p>
-          <p>&gt; READY<span class="acct-cursor" aria-hidden="true" /></p>
+          <p>&gt; {{ user.family ? 'FAMILY · VIP OPEN' : 'READY' }}<span class="acct-cursor" aria-hidden="true" /></p>
         </template>
         <template v-else-if="view === 'offline'">
           <p class="acct-warn">&gt; NO CARRIER.</p>
@@ -31,8 +31,8 @@
         </template>
         <template v-else>
           <p v-if="loggedOut">&gt; LOGGED OUT. SLEEP WELL.</p>
-          <p v-else>&gt; NOBODY LOGGED IN.</p>
-          <p>&gt; LOGIN:<span class="acct-cursor" aria-hidden="true" /></p>
+          <p v-else>SAVE YOUR GAME AND PLAY ON ANY DEVICE.</p>
+          <p>&gt; PHAREIM.NO<span class="acct-cursor" aria-hidden="true" /></p>
         </template>
       </div>
 
@@ -98,7 +98,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   /** Who is logged in, as far as this panel has found out (on open, and after LOG OUT): the town's VIP rope follows it. */
-  session: [signedIn: boolean]
+  session: [signedIn: boolean, family?: boolean]
   /** Go to an auth page (a full page load): the shell saves the spot first. */
   leave: [url: string]
 }>()
@@ -138,8 +138,8 @@ const actions = computed<Action[]>(() => {
     case 'offline':
       if (!import.meta.client) return [close]
       return [
-        { id: 'login', label: 'LOG IN', href: authPageUrl('signin', back()) },
         { id: 'signup', label: 'CREATE ACCOUNT', href: authPageUrl('signup', back()), pink: true },
+        { id: 'login', label: 'LOG IN', href: authPageUrl('signin', back()) },
         close,
       ]
     default: return [close]
@@ -193,7 +193,7 @@ async function load() {
   if (!alive) return
   if (s.state === 'in') user.value = s.user
   view.value = s.state
-  if (s.state !== 'offline') emit('session', s.state === 'in')
+  emit('session', s.state === 'in', s.state === 'in' && s.user.family === true)
 }
 
 async function logout() {

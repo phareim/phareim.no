@@ -69,6 +69,13 @@ describe('account console: auth.phareim.no', () => {
     assert.equal(calls[0].init.method, 'GET')
   })
 
+  it('accepts family access only for an explicit boolean true', () => {
+    for (const family of [true, false, undefined, 'true', 1]) {
+      const session = A.parseSession({ user: { ...USER, family } })
+      assert.equal(session.user.family === true, family === true)
+    }
+  })
+
   it('reads a signed-out session', async () => {
     assert.deepEqual(await A.fetchSession(fake(() => json({ user: null })).f), { state: 'out' })
   })

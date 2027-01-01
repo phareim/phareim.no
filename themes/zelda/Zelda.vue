@@ -453,8 +453,9 @@ const heroLook = ref<HeroLook | null>(null)
 const figureColors = ref<HeroColors | null>(null)
 /** The exit that opened the panel: coming back from the auth page stands the hero in front of it. */
 let panelExit = ''
-/** Logged in on auth.phareim.no, as last heard: the VIP hall's rope is down while it holds. Not saved. */
+/** Account linking and keys use signedIn. Only a family session lowers the VIP rope. Not saved. */
 let signedIn = false
+let family = false
 const phase = ref<Phase>('play')
 /** The front page is up, by half or more: the game's own chrome waits. */
 const atHome = ref(props.home)
@@ -1820,7 +1821,7 @@ function begin(save: SaveData | null, at: Spot | null, banner = false) {
   pendingPull = null
   // Keep Side A/B across warps only once unlocked; a fresh or locked run always starts on Side A ('flat').
   const side = state.view
-  state = createGame(WORLD, { save, at, seed: Date.now() >>> 0, session: signedIn })
+  state = createGame(WORLD, { save, at, seed: Date.now() >>> 0, session: family })
   state.again = readSunsetSeen()
   state.eve = newYearsEve()
   const sideB = hasSideB(state) // not `unlocked`: that name is the sound's (awake or not), and the last lines here ask for it
@@ -1948,23 +1949,25 @@ function leave(id: string, to: ExitTarget) {
   else { leavingUrl = true; window.location.assign(to.url) }
 }
 
-/** The visitor is (or is no longer) logged in: the VIP hall's rope goes down or up. */
-function applySession(on: boolean) {
+/** Everyone can link a profile. Only family can enter the VIP hall. */
+function applySession(on: boolean, member = false) {
   const first = on && !signedIn
   signedIn = on
-  setSession(WORLD, state, on)
+  family = on && member
+  setSession(WORLD, state, family)
+  if (!family && state.map.id === 'vip') begin(toSave(state), { map: 'overworld', entry: 'vip' })
   // (The KEYS page says whether the browser is signed in.)
   pausedDrawn = false
   // Signed in through the console just now: link the profile, then bring its save and its keys in.
   if (first && !linkedUser) void checkSession().then(() => { void syncProfile(); void syncKeys(keysRemote) })
 }
 
-/** Asks auth.phareim.no who this browser is. Offline counts as nobody, and leaves the rope as it was. */
+/** Asks auth.phareim.no who this browser is. Offline closes the VIP hall. */
 async function checkSession() {
   const s = await fetchSession()
   const needLink = s.state === 'in' && linkedUser !== s.user.id
   if (needLink) linkedUser = s.user.id // before applySession, which links a first sign-in itself
-  if (alive && s.state !== 'offline') applySession(s.state === 'in')
+  if (alive) applySession(s.state === 'in', s.state === 'in' && s.user.family === true)
   // Signed in: this browser plays as the account from here on. Another account's local copies are gone then, and
   // the page starts again on a clean slate.
   if (alive && needLink && s.state === 'in' && (await linkAccount(s.user)) === 'switched') window.location.reload()
@@ -2693,7 +2696,7 @@ function lookOver() {
 }
 
 function onVisibility() {
-  if (!document.hidden) { dressHero(); lookOver() }
+  if (!document.hidden) { dressHero(); lookOver(); if (family) void checkSession() }
   if (document.hidden) {
     input.clear()
     if (phase.value === 'play') {
@@ -2887,7 +2890,10 @@ onMounted(async () => {
       },
     })
   } else if (bootPlan(WORLD, local, back, out) === 'wait') waitForDungeon(local!)
-  else {
+  else if (back?.map === 'vip') {
+    // A cabinet return needs the current family's session before restoring the room.
+    booting = true
+  } else {
     begin(local, loadSpot(WORLD, local, back, out))
     // (The page is told: it may have thought he was on his way back from a game.)
     if (props.home && !back) { standAt(HOME_SPOT, 'down'); emit('home', true) }
@@ -2895,7 +2901,12 @@ onMounted(async () => {
   if (!carded) {
     walletStop = onWalletChange(b => purse.external(state.inv, b))
     // The session first (a signed-in visitor plays under the account's profile), then the profile's save and keys.
-    void checkSession().then(() => { void syncProfile(); void syncKeys(keysRemote) })
+    void checkSession().then(() => {
+      if (!alive) return
+      if (booting && back?.map === 'vip') begin(local, back)
+      void syncProfile()
+      void syncKeys(keysRemote)
+    })
   }
   resize()
   if (!booting) playHint()

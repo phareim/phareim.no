@@ -452,7 +452,7 @@ export type Cond =
   | { plates: string[] }
   | { item: ItemId }
   | { flags: string[]; not?: string[] } // all of `flags`, none of `not`
-  | { session: boolean } // logged in on auth.phareim.no (true) or not (false); never saved
+  | { session: boolean } // family on auth.phareim.no (true) or not (false); never saved
   | { view: ViewSide } // the view rule in force now (`GameState.view`); never saved
   | { eve: true } // the last or the first day of the year where the visitor is (`GameState.eve`); never saved
   | { hour: readonly [number, number] } // seconds of the day [from, to) wrapping mod DAY_LENGTH; false while daytime is null
@@ -1453,7 +1453,7 @@ export interface GameState {
   kills?: Partial<Record<string, number>>
   /** Monotonic counter bumped whenever `flags` changes (`setFlag`/`clearFlag`). Never saved. */
   flagsVersion?: number
-  /** Logged in on auth.phareim.no right now (the shell tells the engine). Not progress: never saved. */
+  /** Family session on auth.phareim.no right now (the shell tells the engine). Not progress: never saved. */
   session: boolean
   /**
    * Which view blocks are solid: the side of the view on screen. The shell says it, at the moment a turn is committed

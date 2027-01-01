@@ -28,7 +28,7 @@ before(async () => {
 
 /** A game with the blade on a map, nothing seen but what the entry shows. */
 function game(map, entry) {
-  const s = Z.createGame(Z.WORLD, { seed: 7, at: { map: 'overworld', entry: 'start' } })
+  const s = Z.createGame(Z.WORLD, { seed: 7, session: map === 'vip', at: { map: 'overworld', entry: 'start' } })
   s.explored = {}
   s.flags = {}
   s.exploreAt = undefined

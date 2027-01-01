@@ -726,7 +726,7 @@ export function hasBigKey(s: GameState, ring = s.map.ring): boolean {
 }
 
 /**
- * The shell's word on whether the visitor is logged in. Opens the velvet rope
+ * The shell's word on whether the visitor has family access. Opens the velvet rope
  * on the map they stand in (other maps read it when they load), or closes it
  * again, unless the hero is standing on a rope tile: that one stays open until
  * the map next loads.
