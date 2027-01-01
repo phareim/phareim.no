@@ -52,5 +52,7 @@ test('only the owner can list game accounts and grant access to each private gam
   assert.deepEqual((await list(admin)).users[0].grants, ['miniworld'])
   await assert.rejects(read('figur'), { statusCode: 403 })
   await assert.rejects(write('figur'), { statusCode: 403 })
+  const profile = await routes['profile.get']({ ...player, query: { player: playerId } })
+  assert.equal(profile.profile.saves.figur, undefined)
   await write('miniworld')
 })

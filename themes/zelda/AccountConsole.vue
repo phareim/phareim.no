@@ -22,7 +22,7 @@
         <template v-else-if="view === 'in' && user">
           <p>&gt; LOGGED IN AS</p>
           <p class="acct-name">{{ displayName }}</p>
-          <p class="acct-dim acct-mail">{{ user.email }}</p>
+          <p class="acct-dim acct-mail">{{ user.game ? 'GAME ACCOUNT' : user.email }}</p>
           <p>&gt; {{ user.family ? 'FAMILY · VIP OPEN' : 'READY' }}<span class="acct-cursor" aria-hidden="true" /></p>
         </template>
         <template v-else-if="view === 'offline'">
@@ -63,7 +63,7 @@
         </template>
       </div>
 
-      <p v-if="view === 'out' || view === 'offline'" class="acct-note">NEW ACCOUNTS NEED THE INVITE PHRASE.</p>
+      <p v-if="view === 'out' || view === 'offline'" class="acct-note">PLAYER NAME + PASSWORD. NO EMAIL NEEDED.</p>
       <p v-if="!touch" class="acct-keys" aria-hidden="true">ENTER RUNS · ESC CLOSES</p>
     </section>
   </div>
@@ -104,7 +104,7 @@ const emit = defineEmits<{
 }>()
 
 type View = 'dialing' | 'in' | 'out' | 'offline' | 'busy'
-type ActionId = 'login' | 'signup' | 'logout' | 'close'
+type ActionId = 'miniworld' | 'figur' | 'login' | 'signup' | 'logout' | 'close'
 interface Action { id: ActionId; label: string; href?: string; pink?: boolean }
 
 /** Presses this soon after opening are the ones that opened it (a held Enter, a tap lifting off): ignored. */
@@ -133,7 +133,13 @@ const displayName = computed(() => {
 const actions = computed<Action[]>(() => {
   const close: Action = { id: 'close', label: 'CLOSE' }
   switch (view.value) {
-    case 'in': return [{ id: 'logout', label: 'LOG OUT', pink: true }, close]
+    case 'in': {
+      const grants = user.value?.grants ?? []
+      const links: Action[] = []
+      if (grants.includes('miniworld')) links.push({ id: 'miniworld', label: 'MINI WORLD', href: '/?theme=miniworld' })
+      if (grants.includes('figur')) links.push({ id: 'figur', label: 'LAG DIN FIGUR', href: '/?theme=figur' })
+      return [...links, { id: 'logout', label: 'LOG OUT', pink: true }, close]
+    }
     case 'out':
     case 'offline':
       if (!import.meta.client) return [close]
@@ -198,9 +204,10 @@ async function load() {
 
 async function logout() {
   view.value = 'busy'
-  const ok = await signOut(f, AUTH_BASE)
+  const ok = await signOut(f, AUTH_BASE, undefined, user.value?.game)
   if (!alive) return
   if (ok) {
+    if (user.value?.game) { window.location.reload(); return }
     user.value = null
     loggedOut.value = true
     view.value = 'out'

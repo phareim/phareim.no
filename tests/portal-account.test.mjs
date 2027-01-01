@@ -52,8 +52,8 @@ describe('account console: auth.phareim.no', () => {
   })
 
   it('links to the auth page in the neon theme, back to where it was opened', () => {
-    assert.equal(A.authPageUrl('signin', 'https://phareim.no/'), 'https://auth.phareim.no/?theme=neon&redirect=https%3A%2F%2Fphareim.no%2F')
-    assert.equal(A.authPageUrl('signup', 'https://phareim.no/'), 'https://auth.phareim.no/?theme=neon&redirect=https%3A%2F%2Fphareim.no%2F&mode=signup')
+    assert.equal(A.authPageUrl('signin', 'https://phareim.no/'), 'https://auth.phareim.no/?theme=neon&redirect=https%3A%2F%2Fphareim.no%2F&game=1')
+    assert.equal(A.authPageUrl('signup', 'https://phareim.no/'), 'https://auth.phareim.no/?theme=neon&redirect=https%3A%2F%2Fphareim.no%2F&game=1&mode=signup')
     const u = new URL(A.authPageUrl('signup', 'http://localhost:3030/'))
     assert.equal(u.searchParams.get('redirect'), 'http://localhost:3030/')
     assert.equal(u.searchParams.get('theme'), 'neon')
@@ -150,7 +150,7 @@ describe('account console: auth.phareim.no', () => {
     const panel = readFileSync(join(root, 'themes/zelda/AccountConsole.vue'), 'utf8')
     assert.match(panel, /fetchSession\(f, AUTH_BASE\)/)
     assert.match(panel, /props\.fetcher \?\? fetch/)
-    assert.match(panel, /INVITE PHRASE/)
+    assert.match(panel, /NO EMAIL NEEDED/)
     assert.match(panel, /window\.location\.origin/)
   })
 })

@@ -165,31 +165,45 @@ function fail(e: unknown): never {
 const cookieOf = (event: H3Event) => getRequestHeader(event, 'cookie')
 
 /** The signed-in user, or a 401. */
-export async function requireAccount(event: H3Event): Promise<AuthUser> {
+export async function requireAccount(event: H3Event, fresh = false): Promise<AuthUser> {
   setResponseHeader(event, 'Cache-Control', 'no-store')
   try {
-    return await userFromCookie(checkerFor(), cookieOf(event))
+    return await userFromCookie(fresh && !override ? createSessionChecker() : checkerFor(), cookieOf(event))
   } catch (e) { return fail(e) }
 }
 
 /** The signed-in user, who must own `playerId` (claimed if free). 401 or 403 otherwise. */
-export async function requireAccountPlayer(event: H3Event, playerId: unknown): Promise<AuthUser> {
-  const user = await requireAccount(event)
+export async function requireAccountPlayer(event: H3Event, playerId: unknown, game = 'miniworld'): Promise<AuthUser> {
+  const user = await gameIdentity(event) ?? await requireAccount(event)
+  if (user.game && !(await hasGameGrant(event, user.id, game))) {
+    throw createError({ statusCode: 403, statusMessage: 'Game access required' })
+  }
   try {
     await authorizePlayer(getAccountLinks(event), user, playerId)
     return user
   } catch (e) { return fail(e) }
 }
 
+async function gameIdentity(event: H3Event): Promise<AuthUser | null> {
+  const u = await gameUser(event)
+  return u ? { ...u, image: null, email: '', game: true } : null
+}
+
 /** The wallet without a game hint: open for a profile nobody linked, the owner's for a linked one. */
 export async function guardLinkedPlayer(event: H3Event, playerId: unknown): Promise<void> {
   try {
-    await guardLinked(getAccountLinks(event), checkerFor(), cookieOf(event), playerId)
+    const game = await gameIdentity(event)
+    const checker: SessionChecker = game
+      ? { check: async () => ({ state: 'in', user: game }), clear() {} }
+      : checkerFor()
+    await guardLinked(getAccountLinks(event), checker, cookieOf(event), playerId)
   } catch (e) { fail(e) }
 }
 
 /** The signed-in user or null, never an error (for routes that open more to owners). */
 export async function softAccount(event: H3Event): Promise<AuthUser | null> {
+  const game = await gameIdentity(event)
+  if (game) return game
   const v = await checkerFor().check(cookieOf(event))
   return v.state === 'in' ? v.user : null
 }

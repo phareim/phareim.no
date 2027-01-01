@@ -75,6 +75,18 @@ function originAllowed(origin: string | undefined): boolean {
 // tests' fake one. Unset in production, where it is https://auth.phareim.no.
 const sessions = createSessionChecker(process.env.MW_WORLD_AUTH_BASE ? { base: process.env.MW_WORLD_AUTH_BASE } : {})
 
+async function allowed(auth: SessionChecker, cookie?: string) {
+  const guest = /(?:^|;\s*)(__Secure-mw-guest=[a-f0-9]{64})(?:;|$)/.exec(cookie ?? '')?.[1]
+  if (!guest) return (await auth.check(cookie)).state === 'in'
+  try {
+    const base = process.env.MW_WORLD_AUTH_BASE ?? 'https://phareim.no'
+    const res = await fetch(`${base}/api/game/world`, {
+      headers: { cookie: guest }, signal: AbortSignal.timeout(4000), redirect: 'error',
+    })
+    return res.ok && (await res.json() as { allowed?: boolean }).allowed === true
+  } catch { return false }
+}
+
 function startServer(port: number, host = '127.0.0.1', auth: SessionChecker = sessions): Promise<{ port: number; close: () => Promise<void> }> {
   const started = Date.now()
   const room = createRoom({ log: line => console.log(`[mw-world] ${line}`) })
@@ -102,10 +114,10 @@ function startServer(port: number, host = '127.0.0.1', auth: SessionChecker = se
     }
     // The Cookie header is the credential; it goes to the checker and nowhere else (never logged).
     socket.on('error', () => { /* the client left while auth was being asked */ })
-    void auth.check(req.headers.cookie).then((who) => {
+    void allowed(auth, req.headers.cookie).then((ok) => {
       if (socket.destroyed) return
-      if (who.state !== 'in') {
-        console.log(`[mw-world] refused: ${who.state === 'down' ? 'auth unreachable' : 'no session'}`)
+      if (!ok) {
+        console.log('[mw-world] refused: no valid session')
         return refuse('401 Unauthorized')
       }
       wss.handleUpgrade(req, socket, head, ws => {

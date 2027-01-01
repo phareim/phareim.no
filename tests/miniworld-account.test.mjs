@@ -485,13 +485,13 @@ describe('routes', { skip: !d1 && 'node:sqlite needs Node 22.5 or newer' }, asyn
     await call('save.post', { token: 'alice-token', body: { playerId: P, game: 'miniworld', data: { persons: [] }, savedAt: at } })
     await call('save.post', { token: 'alice-token', body: { playerId: P, game: 'zelda', data: { v: 1 }, savedAt: at } })
     const keys = async token => Object.keys((await call('profile.get', { token, query: { player: P } })).profile.saves).sort()
-    assert.deepEqual(await keys(undefined), ['zelda'])
-    assert.deepEqual(await keys('bob-token'), ['zelda'])
+    assert.deepEqual(await keys(undefined), [])
+    assert.deepEqual(await keys('bob-token'), [])
     assert.deepEqual(await keys('alice-token'), ['miniworld', 'zelda'])
     // Auth down is no proof of anything: the slot stays hidden.
     auth.mode = 'down'
     clk.tick(6 * 60_000)
-    assert.deepEqual(await keys('alice-token'), ['zelda'])
+    assert.deepEqual(await keys('alice-token'), [])
   })
 
   test('/api/account/link: needs a session; claims, remembers, and gives a new device the same profile', async () => {

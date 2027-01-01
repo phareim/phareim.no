@@ -60,7 +60,7 @@ export interface AccountApi {
   submit(email: string, password: string): Promise<boolean>
   /** `before` runs first (the game's last save and wallet sync). Reloads on success. */
   logOut(before?: () => Promise<void>): Promise<boolean>
-  /** The auth page's sign-up form for this page: sign-up is invite-only and stays there. */
+  /** The auth page's sign-up form for this page: game sign-up is public. */
   signUpUrl(): string
   /** Quiet re-check when the tab comes back: a session that ended sends the window back. */
   recheck(): Promise<void>
@@ -98,9 +98,9 @@ function reconcileUser(userId: string, wipe: Wiper = clearLocalCopies): boolean 
 type Linked = { ok: true; playerId: string; name: string } | { ok: false; why: 'signed-out' | 'unreachable' }
 
 /** Asks the site's own server which profile is the account's. */
-async function linkProfile(): Promise<Linked> {
+async function linkProfile(game = false): Promise<Linked> {
   try {
-    const res = await fetch('/api/account/link', {
+    const res = await fetch(game ? '/api/game/link' : '/api/account/link', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ playerId: readStoredPlayer()?.id ?? null }),
@@ -132,7 +132,7 @@ export function usePortalAccountLink(): (user: AuthUser) => Promise<'linked' | '
   const { adopt } = useLeaderboard()
   return async (user) => {
     const switched = reconcileUser(user.id)
-    const linked = await linkProfile()
+    const linked = await linkProfile(user.game)
     if (!linked.ok) return 'skipped'
     adopt({ id: linked.playerId, name: linked.name })
     return switched ? 'switched' : 'linked'
@@ -149,7 +149,7 @@ export function useAccount(): AccountApi {
   /** A session is found: link the profile, then play. */
   async function settle(u: AuthUser): Promise<void> {
     reconcileUser(u.id)
-    const linked = await linkProfile()
+    const linked = await linkProfile(u.game)
     if (linked.ok) {
       adopt({ id: linked.playerId, name: linked.name })
       user.value = u
@@ -218,7 +218,7 @@ export function useAccount(): AccountApi {
     busy.value = true
     try {
       try { await before?.() } catch { /* the last save is best effort */ }
-      if (!(await signOut())) {
+      if (!(await signOut(undefined, undefined, undefined, user.value?.game))) {
         problem.value = ACCOUNT_TEXT.logoutFailed
         return false
       }
@@ -234,7 +234,8 @@ export function useAccount(): AccountApi {
   async function recheck(): Promise<void> {
     if (busy.value || state.value !== 'in') return
     const s = await fetchSession()
-    if (s.state === 'out') {
+    if (s.state === 'in' && s.user.game && s.user.id === user.value?.id) user.value = s.user
+    if (s.state === 'out' || (s.state === 'in' && s.user.id !== user.value?.id)) {
       user.value = null
       problem.value = ACCOUNT_TEXT.loggedOut
       state.value = 'out'

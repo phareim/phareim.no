@@ -211,6 +211,10 @@ async function fakeAuth() {
   const server = http.createServer((req, res) => {
     auth.calls.push({ path: req.url, cookie: req.headers.cookie })
     if (auth.mode === 'down') { res.writeHead(500).end('{}'); return }
+    if (req.url === '/api/game/world') {
+      res.end(JSON.stringify({ allowed: req.headers.cookie === '__Secure-mw-guest=' + 'a'.repeat(64) }))
+      return
+    }
     const token = /session_token=([^;]+)/.exec(req.headers.cookie ?? '')?.[1]
     res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ user: users[token] ?? null }))
   })
@@ -294,6 +298,11 @@ test('service: no session, a dead one or auth down is 401 before the upgrade; th
     const c = wsClient(svc.port, ORIGIN, 'session_token=other')
     await c.opened
     c.ws.close()
+
+    const guest = wsClient(svc.port, ORIGIN, 'theme=dark; __Secure-mw-guest=' + 'a'.repeat(64))
+    await guest.opened
+    guest.ws.close()
+    await assert.rejects(wsClient(svc.port, ORIGIN, '__Secure-mw-guest=' + 'b'.repeat(64)).opened, /HTTP 401/)
 
     // Auth down: fail closed, for a token it has not answered for yet.
     svc.auth.mode = 'down'

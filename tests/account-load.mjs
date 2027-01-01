@@ -30,7 +30,7 @@ function walk(dir) {
 /** Every route file under server/api as `mw/friend.post`, no extension. */
 export const routeNames = walk(join(repo, 'server/api')).map(p => relative(join(repo, 'server/api'), p).replace(/\.ts$/, '')).sort()
 
-const utils = ['store', 'miniworld', 'miniworldApi', 'account', 'accountLinks', 'sessionCheck', 'avatar', 'norway']
+const utils = ['store', 'miniworld', 'miniworldApi', 'account', 'accountLinks', 'sessionCheck', 'avatar', 'norway', 'gameGrants', 'gameAuth']
 
 /** h3's and Nitro's globals, as much of them as the routes touch. */
 function installGlobals(server) {
@@ -39,6 +39,9 @@ function installGlobals(server) {
   server.readBody = async e => e.body
   server.getQuery = e => e.query ?? {}
   server.getRequestHeader = (e, n) => e.headers?.[n.toLowerCase()]
+  server.getCookie = (e, n) => e.cookies?.[n]
+  server.setCookie = (e, n, v, opts) => { (e.cookies ??= {})[n] = v; (e.cookieOptions ??= {})[n] = opts }
+  server.deleteCookie = (e, n) => { if (e.cookies) delete e.cookies[n] }
   server.setResponseHeader = () => {}
   server.getRequestURL = () => new URL('https://phareim.no/')
 }

@@ -12,7 +12,7 @@
  * reflects phareim.no and *.phareim.no origins. Anything else (localhost, the
  * server down) comes back as `offline`. The in-game sign-in windows of Mini
  * World and Lag Din Figur (composables/useAccount.ts) use `signIn`; sign-up
- * stays on the auth page (invite only).
+ * stays on the auth page. Game credentials go only to the portal.
  */
 
 /** The one place the auth server's address lives. */
@@ -27,6 +27,8 @@ export interface AuthUser {
   name: string | null
   image: string | null
   family?: boolean
+  game?: true
+  grants?: string[]
 }
 
 export type Session =
@@ -68,6 +70,17 @@ async function call(f: Fetch, url: string, init: RequestInit, timeoutMs: number)
 
 /** Who is logged in on auth.phareim.no, from this browser. */
 export async function fetchSession(f: Fetch = fetch, base = AUTH_BASE, timeoutMs = AUTH_TIMEOUT_MS): Promise<Session> {
+  if (typeof document !== 'undefined' && document.cookie?.split('; ').includes('__Host-playing=1')) {
+    const game = await call(f, '/api/game/session', { method: 'GET' }, timeoutMs)
+    if (!game?.ok) return { state: 'offline' }
+    const body = await game.json().catch(() => undefined)
+    if (body?.user !== null) {
+      const u = body?.user
+      if (u?.game !== true || !str(u.id)?.startsWith('game:') || !str(u.name)) return { state: 'offline' }
+      return { state: 'in', user: { id: u.id, name: u.name, email: '', image: null, game: true,
+        grants: Array.isArray(u.grants) ? u.grants.filter((v: unknown) => v === 'miniworld' || v === 'figur') : [] } }
+    }
+  }
   const res = await call(f, `${base}/api/session`, { method: 'GET', headers: { accept: 'application/json' } }, timeoutMs)
   if (!res?.ok) return { state: 'offline' }
   try {
@@ -78,7 +91,10 @@ export async function fetchSession(f: Fetch = fetch, base = AUTH_BASE, timeoutMs
 }
 
 /** Ends the session. True when the server said so. */
-export async function signOut(f: Fetch = fetch, base = AUTH_BASE, timeoutMs = AUTH_TIMEOUT_MS): Promise<boolean> {
+export async function signOut(f: Fetch = fetch, base = AUTH_BASE, timeoutMs = AUTH_TIMEOUT_MS, game = false): Promise<boolean> {
+  if (game) return !!(await call(f, '/api/game/sign-out', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+  }, timeoutMs))?.ok
   const res = await call(f, `${base}/api/sign-out`, { method: 'POST' }, timeoutMs)
   return !!res?.ok
 }
@@ -112,8 +128,9 @@ export async function signIn(email: string, password: string, f: Fetch = fetch, 
 }
 
 /** The auth page in the neon theme, coming back to `back` afterwards. */
-export function authPageUrl(mode: 'signin' | 'signup', back: string, base = AUTH_BASE): string {
+export function authPageUrl(mode: 'signin' | 'signup', back: string, base = AUTH_BASE, game = true): string {
   const q = new URLSearchParams({ theme: 'neon', redirect: back })
+  if (game) q.set('game', '1')
   if (mode === 'signup') q.set('mode', 'signup')
   return `${base}/?${q.toString()}`
 }

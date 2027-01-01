@@ -307,7 +307,7 @@ A different account than the last one signing in on the browser clears the local
 reload, so writes fail (403) until someone signs in again. Outside Norway `/api/account/*` answers 403, so the link
 is skipped and the town plays anonymously. Tests: `tests/miniworld-account.test.mjs` ("Neon Shrine's slot").
 
-**Check In.** The gold CHECK IN stall east of the fountain at (26,13) opens the account panel. CREATE ACCOUNT takes an invited player straight to sign-up. The return entry is `overworld/checkin`.
+**Check In.** The gold CHECK IN stall east of the fountain at (26,13) opens the account panel. CREATE ACCOUNT opens public game sign-up on auth.phareim.no. Existing Reader users can choose email login there. See `docs/game-access.md`. The return entry is `overworld/checkin`.
 
 **Login console.** Sleeper, Petter's server, stands against the east wall
 of his house by the aquarium (tile 13,3 of `home`; exit id `login`, look
@@ -319,13 +319,13 @@ which stands still but keeps glowing, with the touch deck and the Escape
 pill out of the way. Petter mentions it when you talk to him.
 
 The panel is Neon Shrine's dialog box in the pixel font (CHECK IN).
-On open it asks `GET https://auth.phareim.no/api/session` with the cookie
+On open it checks `/api/game/session` for players with the game cookie hint, falling back to `GET https://auth.phareim.no/api/session` for Reader
 (`credentials: 'include'`, 6 s timeout) and shows one of:
 
 - signed out: save sync explanation, then CREATE ACCOUNT, LOG IN, CLOSE and the
-  note that new accounts need the invite phrase;
+  player name and password hint;
 - signed in: LOGGED IN AS the name (or the email's first part) and the
-  email, then LOG OUT (`POST /api/sign-out` with the cookie, then the
+  email or the available game links, then LOG OUT (`POST /api/sign-out` with the cookie, then the
   signed-out view) and CLOSE;
 - unreachable, refused or a body that is not the contract (local dev: the
   server's CORS only reflects phareim.no and *.phareim.no): NO CARRIER, and
@@ -333,7 +333,7 @@ On open it asks `GET https://auth.phareim.no/api/session` with the cookie
 
 LOG IN and CREATE ACCOUNT save (with the blade), write `portal.return` =
 `{ map: 'home', entry: 'login' }`, close the panel and load
-`https://auth.phareim.no/?theme=neon&redirect=<origin>/` (plus
+`https://auth.phareim.no/?theme=neon&game=1&redirect=<origin>/` (plus
 `&mode=signup`), so the auth page's redirect brings the hero back standing
 at the console. A modified click (new tab) is left to the browser. The auth
 address lives only in `account.ts` (`AUTH_BASE`).

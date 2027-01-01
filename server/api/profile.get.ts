@@ -17,8 +17,14 @@ export default defineEventHandler(async (event) => {
   if (!profile) return { profile: null, player: null } as const
   const { player, bests, ships, selected, distinctGames } = profile
   let saves = profile.saves
-  if (ACCOUNT_GAMES.some(g => saves[g]) && !(await ownsPlayer(event, playerId))) {
-    saves = Object.fromEntries(Object.entries(saves).filter(([g]) => !isAccountGame(g)))
+  if (Object.keys(saves).length) {
+    const owner = await getAccountLinks(event).ownerOf(playerId)
+    const user = owner ? await softAccount(event) : null
+    if (owner && user?.id !== owner) saves = {}
+    else if (!owner || user?.game) {
+      const grants = user?.game ? await gameGrants(event, user.id) : []
+      saves = Object.fromEntries(Object.entries(saves).filter(([g]) => !isAccountGame(g) || grants.includes(g)))
+    }
   }
   return {
     profile: { bests, ships, selected, distinctGames, saves },
