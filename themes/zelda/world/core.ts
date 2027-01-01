@@ -13,6 +13,7 @@ import { OVERWORLD } from './overworld'
 import { SHRINE } from './shrine'
 import { HUT, SHOP, CAVE, MOSSA, RADIO } from './interiors'
 import { ARCADE, HOME, LIBRARY, NIGHT_ARCADE, VIP } from './town'
+import { EASTWOOD } from './eastwood'
 import { WILDWOOD } from './wildwood'
 import { LAB1, LAB1B } from './lab1'
 import { DEEP1, DEEP2 } from './lab2'
@@ -35,6 +36,7 @@ export const CORE: World = {
     home: HOME,
     library: LIBRARY,
     wildwood: WILDWOOD,
+    eastwood: EASTWOOD,
     mossa: MOSSA,
     radio: RADIO,
     lab1: LAB1,

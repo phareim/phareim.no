@@ -201,13 +201,13 @@ const named = pic => Z.worldNames(Z.WORLD, pic, Z.hudFont(skinOf(2)), 2).map(n =
 describe('the world on the page', () => {
   it('draws every land where it lies: the unwalked in fog with a ?, the hero\'s framed in gold with their pip, live, and dim at night', () => {
     const lands = Object.keys(Z.WORLD.atlas).sort()
-    // A first look: the coast and the Wildwood are known always, the rest are fog, a ? and no name. (Seen squares
+    // A first look: the coast and both adjoining woods are known always, the rest are fog, a ? and no name. (Seen squares
     // without the flag are no walk into a land.)
     const first = game('overworld')
     seeAll(first, 'paperwood')
     const pic = worldOf(first)
     assert.deepEqual(pic.lands.map(l => l.id).sort(), lands)
-    const known = ['overworld', 'wildwood']
+    const known = ['eastwood', 'overworld', 'wildwood']
     assert.deepEqual(pic.lands.filter(l => l.walked).map(l => l.id).sort(), known)
     assert.deepEqual(named(pic), known)
     const fog = new Set(['#1b1032', '#2a1d4e', Z.CORNER_SKIN.dim, Z.CORNER_SKIN.outline])

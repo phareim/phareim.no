@@ -164,9 +164,16 @@ describe('the chart\'s data', () => {
     let ways = 0
     for (const id of Object.keys(Z.WORLD.atlas)) {
       const passes = Z.landPasses(Z.WORLD, id)
-      // One a way: the gate and the open rim it stands in are one pass.
-      assert.equal(new Set(passes.map(p => p.to)).size, passes.length, `${id}: ${JSON.stringify(passes)}`)
-      for (const p of passes) assert.ok(Z.landPasses(Z.WORLD, p.to).some(q => q.to === id), `${p.to} has no way back to ${id}`)
+      // Two separate roads cross the same boundary. Each must have its own return pin.
+      const coast = id === 'eastwood' ? 'overworld' : id === 'overworld' ? 'eastwood' : null
+      if (coast) {
+        const roads = passes.filter(p => p.to === coast)
+        assert.deepEqual(roads.map(p => p.y).sort((a, b) => a - b), [12, 30])
+        for (const p of roads) assert.equal(p.x, id === 'eastwood' ? 0 : 103)
+      }
+      const others = passes.filter(p => p.to !== coast)
+      assert.equal(new Set(others.map(p => p.to)).size, others.length, id)
+      for (const p of passes) assert.ok(Z.landPasses(Z.WORLD, p.to).some(q => q.to === id && (p.to !== coast || p.y === q.y)), `${p.to} has no way back to ${id}`)
       ways += passes.length
     }
     assert.ok(ways >= Object.keys(Z.WORLD.atlas).length)

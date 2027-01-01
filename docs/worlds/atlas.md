@@ -19,6 +19,7 @@ local = global − origin (`themes/zelda/world/atlas.ts`).
 | Map id | Banner | Origin | Size | Look | Track |
 |---|---|---|---|---|---|
 | `overworld` | THE NEON COAST | (0, 0) | 104×48 | coast | overworld |
+| `eastwood` | THE EASTWOOD | (104, 0) | 64×48 | wild | forest |
 | `wildwood` | THE WILDWOOD | (−84, −12) | 84×52 | wild | forest |
 | `paperwood` | THE PAPERWOOD | (−49, −72) | 96×60 | paper | paperwood |
 
@@ -31,6 +32,10 @@ index. The Paperwood's last row lies at y −13, right above the Wildwood; betwe
 twelve rows of woods nobody walks, so Whisper Woods' road goes a little further than it looks.
 
 ## Ways between maps
+
+The Eastwood extends the diagram to the right (x 104–167). Walk east through Hollow Graves (rows 12–13)
+or along Mirror Lake (30–31). Both roads work in both directions. The six pairs of lanterns mark 5×3
+stall plots on the quiet loop (centres in `world/eastwood.ts`). Three bridges lead to the hunting grounds.
 
 The town and the Wildwood meet at a warp on the coast road, as they always have. The Paperwood has two gates
 (`world/gates.ts`; warps, ids never change: saves continue at `gate-<id>` on either side):
