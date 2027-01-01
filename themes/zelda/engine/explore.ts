@@ -7,7 +7,7 @@
  *
  * Pure; no canvas, no DOM.
  */
-import type { GameState, MapDef, Rect } from '../types'
+import type { SaveData, GameState, MapDef, Rect } from '../types'
 
 export const CHUNK = 8
 /** Tiles round the hero that count as seen: about what the isometric view shows of the ground. */
@@ -40,6 +40,28 @@ function withBit(str: string, i: number): string {
   while (s.length <= k) s += 'A'
   const v = (VALUE.get(s[k]!) ?? 0) | (1 << (i % 6))
   return s.slice(0, k) + DIGITS[v] + s.slice(k + 1)
+}
+
+/** The 40 new columns precede Night Market. Old chart column 8 straddled
+ * the cut at x=68, so its two halves now belong to separate squares. */
+export function widenCoast(save: SaveData): SaveData {
+  if (save.coastWidth === 144) return save
+  const flags = save.flags.map(f => f.replace(/^(bomb|door|fill):overworld:(\d+)$/, (_, kind, index) => {
+    const x = Number(index) % 104
+    return `${kind}:overworld:${Math.floor(Number(index) / 104) * 144 + x + (x >= 68 ? 40 : 0)}`
+  }))
+  const old = save.explored?.overworld
+  const next = { ...save, flags, coastWidth: 144 }
+  if (old) {
+    let chart = ''
+    for (let y = 0; y < 6; y++) for (let x = 0; x < 13; x++) {
+      if (!bit(old, y * 13 + x)) continue
+      if (x <= 8) chart = withBit(chart, y * 18 + x)
+      if (x >= 8) chart = withBit(chart, y * 18 + x + 5)
+    }
+    next.explored = { ...save.explored, overworld: chart }
+  }
+  return next
 }
 
 /** True once the square holding tile (tx, ty) of a w-wide map has been seen. */

@@ -37,8 +37,8 @@ const KING = 10
 const GATE = 6
 const PRISM = 11
 
-/** The two rubble tiles ('R') blocking the Shrine entrance in Hollow Graves (`overworld.ts`, row 4 cols 97-98). */
-const SHRINE_RUBBLE_FLAGS = new Set(['bomb:overworld:513', 'bomb:overworld:514'])
+/** The two rubble tiles ('R') blocking the Shrine entrance in Hollow Graves (`overworld.ts`, row 4 cols 137–138; summaries can also read pre-expansion saves). */
+const SHRINE_RUBBLE_FLAGS = new Set(['bomb:overworld:713', 'bomb:overworld:714', 'bomb:overworld:513', 'bomb:overworld:514'])
 
 /** Which of the twelve are done. The prism needs the king down and the Gate shut. */
 function doneSteps(inv: Inventory, flags: readonly string[], mapId: string): boolean[] {

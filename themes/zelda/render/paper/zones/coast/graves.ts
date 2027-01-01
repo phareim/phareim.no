@@ -115,11 +115,11 @@ export function graves<C, F extends { mesh?: { visible: boolean } }>(ctx: ZoneBu
     }
   })
 
-  const y = ctx.groundY(98, 4.5)
-  for (const s of [0, 1]) stand(cut(24, 43, pillar(s)), 96.5 + s * 3, y, 4.05)
-  const dark = [0, 1].map(f => float(cut(38, 40, inside(f)), 98, y, 3.9))
+  const y = ctx.groundY(138, 4.5)
+  for (const s of [0, 1]) stand(cut(24, 43, pillar(s)), 136.5 + s * 3, y, 4.05)
+  const dark = [0, 1].map(f => float(cut(38, 40, inside(f)), 138, y, 3.9))
   // Everything out but two; the second of them wavers; everything on.
-  const signs = [(r: number, i: number) => !r && i > 1, (r: number, i: number) => !r && i === 2, () => true].map(on => float(cut(76, 32, slab(on)), 98, y + 3.02, 3.62))
+  const signs = [(r: number, i: number) => !r && i > 1, (r: number, i: number) => !r && i === 2, () => true].map(on => float(cut(76, 32, slab(on)), 138, y + 3.02, 3.62))
   return (u) => {
     const t = u.reduced ? 0 : u.stopTime
     const lit = u.sideMix > 0.45 || u.s.flags['item:prism'] ? 2 : t % 4.7 > 4.4 ? 1 : 0

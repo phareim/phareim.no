@@ -69,9 +69,9 @@ const lotus = ([heart, skin, low]: Glow): Draw => (p) => {
  * What floats and what grows in the water: a boat's or a lantern's hue is its third number. The sun in Mirror Lake
  * leaves dark water round them (`../lakeSun.ts`), so both go by `drift`.
  */
-export const BOATS = [[16.8, 32.6, 0], [24.6, 35.4, 1], [13.3, 36.9, 2], [27.2, 39.4, 0], [20.4, 12.9, 2], [91.6, 38.8, 1]] as const
-export const LOTUSES = [[78.4, 11.2, 0], [79.9, 10.3, 1], [84.4, 34.4, 1], [97.2, 34.3, 0], [83.4, 40.2, 2], [96.3, 39.4, 1]] as const
-export const REEDS = [[80.4, 33.6], [98.6, 36.7], [81.4, 40.6], [95.2, 41.7], [88.3, 32.6], [3.6, 30.4], [2.9, 33.8]] as const
+export const BOATS = [[16.8, 32.6, 0], [24.6, 35.4, 1], [13.3, 36.9, 2], [27.2, 39.4, 0], [20.4, 12.9, 2], [131.6, 38.8, 1]] as const
+export const LOTUSES = [[118.4, 11.2, 0], [119.9, 10.3, 1], [124.4, 34.4, 1], [137.2, 34.3, 0], [123.4, 40.2, 2], [136.3, 39.4, 1]] as const
+export const REEDS = [[120.4, 33.6], [138.6, 36.7], [121.4, 40.6], [135.2, 41.7], [128.3, 32.6], [3.6, 30.4], [2.9, 33.8]] as const
 /** How far to the side the `i`th of them afloat (the boats, then the lanterns) is at `t`, pixels. */
 export const drift = (i: number, t: number) => Math.round(Math.sin(t * 0.21 + i * 2.3) * 9)
 
@@ -407,27 +407,27 @@ function dress(ctx: ZoneBuildContext): void {
   })
   // From lamp to lamp: over the south edge of the square's pool (north of it they hang before the last step of the stairs), and behind the other basin.
   const over = cut(80, 16, p => string(p, 80, 0, 3, [AMBER, PINK, CYAN, PINK, AMBER]))
-  for (const [x, z] of [[21, 14.5], [79, 9.5]] as const) {
+  for (const [x, z] of [[21, 14.5], [119, 9.5]] as const) {
     stand(over, x, 0.02, z)
     glow(x, z + 0.2, 0.8, '#ffb878', 3.2, 0.45)
   }
   const line = cut(80, 26, posted([PINK, AMBER, CYAN, AMBER, PINK]))
-  for (const x of [80.6, 87.6]) {
+  for (const x of [120.6, 127.6]) {
     stand(line, x, 0.96, 0.62)
     glow(x, 1.3, 1.6, '#ff9cb0', 3.8, 0.55)
   }
   const spirit = cut(11, 21, grave)
-  for (const [x, y, z] of [[96.2, 0.46, 4.9], [99.8, 0.46, 4.9], [93, 0.96, 11.3], [92.6, 0.96, 15.5]] as const) {
+  for (const [x, y, z] of [[136.2, 0.46, 4.9], [139.8, 0.46, 4.9], [133, 0.96, 11.3], [132.6, 0.96, 15.5]] as const) {
     stand(spirit, x, y, z)
     // (The light of one of them is the sign's.)
-    if (x === 99.8) glow(98, 5.2, 3, '#ff8ad0', 4.4, 0.55)
+    if (x === 139.8) glow(138, 5.2, 3, '#ff8ad0', 4.4, 0.55)
     else glow(x, z + 0.3, y + 0.8, '#58ff9a', 3.4, 0.6)
   }
   const shrineFront = graves(ctx, { cut, stand, float })
 
   // ---- The market's tables ----
   const stalls = [cut(36, 36, stall('#ff2fa0', '#a82878', tapes)), cut(36, 36, stall('#2fa8c8', '#1f6f94', boombox))]
-  for (const [i, x] of [74, 85].entries()) stand(stalls[i]!, x, ctx.groundY(x, 15.5), 15.36)
+  for (const [i, x] of [114, 125].entries()) stand(stalls[i]!, x, ctx.groundY(x, 15.5), 15.36)
 
   // ---- On the ridges ----
   const roof = (col: number, row: number, c: Cut, x: number) => {
@@ -450,10 +450,10 @@ function dress(ctx: ZoneBuildContext): void {
     ctx.addLight(light)
     return { side, o: float(headLamp, x, TERRACE.y, STAIRS.z0 - 0.12), light }
   })
-  const shop = ctx.atlas.buildings.find(o => o.x0 <= 74 && o.x1 >= 74 && o.y0 <= 3 && o.y1 >= 3)
+  const shop = ctx.atlas.buildings.find(o => o.x0 <= 114 && o.x1 >= 114 && o.y0 <= 3 && o.y1 >= 3)
   const shopTop = shop && ridgeOf(shop)
   const tapeSigns = shopTop
-    ? [false, true].map(sideB => float(cut(32, 26, cassette(sideB)), 74.5, shopTop.y - 0.1, shopTop.z - 0.05))
+    ? [false, true].map(sideB => float(cut(32, 26, cassette(sideB)), 114.5, shopTop.y - 0.1, shopTop.z - 0.05))
     : []
   const hut = roof(46, 26, cut(12, 18, prism), 47)
   if (hut) glow(47, hut.z + 0.4, hut.y + 0.6, '#ffba48', 3, 0.5)
@@ -462,10 +462,10 @@ function dress(ctx: ZoneBuildContext): void {
   const top = arcade && ridgeOf(arcade)
   const signs = top ? [false, true].map(s => float(cut(26, 24, invader(s)), 11.4, top.y - 0.1, top.z - 0.05)) : []
   if (top) glow(11.4, top.z + 0.5, top.y + 0.7, '#ff2fa0', 3.4, 0.5)
-  const arcade2 = ctx.atlas.buildings.find(o => o.x0 <= 85 && o.x1 >= 85 && o.y0 <= 3 && o.y1 >= 3)
+  const arcade2 = ctx.atlas.buildings.find(o => o.x0 <= 125 && o.x1 >= 125 && o.y0 <= 3 && o.y1 >= 3)
   const top2 = arcade2 && ridgeOf(arcade2)
-  const signs2 = top2 ? [false, true].map(s => float(cut(26, 24, joystick(s)), 85.5, top2.y - 0.1, top2.z - 0.05)) : []
-  if (top2) glow(85.5, top2.z + 0.5, top2.y + 0.7, '#3ff0ff', 3.4, 0.5)
+  const signs2 = top2 ? [false, true].map(s => float(cut(26, 24, joystick(s)), 125.5, top2.y - 0.1, top2.z - 0.05)) : []
+  if (top2) glow(125.5, top2.z + 0.5, top2.y + 0.7, '#3ff0ff', 3.4, 0.5)
 
   // ---- Home Glade Sundial (G2: frozen at 20:33 pre-Prism, sweeps with `daytime` once the sun moves) ----
   const dialY = ctx.groundY(SUNDIAL_AT.x, SUNDIAL_AT.z)
@@ -500,8 +500,8 @@ function dress(ctx: ZoneBuildContext): void {
   floatB(cut(28, 20, ghostFerry), 18.2, SEA, 36.2, 1)
   ctx.addLight({ x: 18.2, y: 36.2, z: 0.7, r: 3.0, color: '#ff8ad0', a: 0.03, sideBBoost: 16 })
   // Phosphor tape-reel ring floating at the north rim of Mirror Lake
-  floatB(cut(24, 16, ghostReelRing), 93.0, SEA, 32.0, 2)
-  ctx.addLight({ x: 93.0, y: 32.0, z: 0.6, r: 3.2, color: '#5cf8e0', a: 0.03, sideBBoost: 16 })
+  floatB(cut(24, 16, ghostReelRing), 133.0, SEA, 32.0, 2)
+  ctx.addLight({ x: 133.0, y: 32.0, z: 0.6, r: 3.2, color: '#5cf8e0', a: 0.03, sideBBoost: 16 })
   // Silent Side-B phosphor spirit lantern hovering beside the hidden Whisper Woods grove (`ow.woods.sideb`)
   floatB(cut(12, 16, ghostLantern), 52.6, ctx.groundY(52.6, 4.1) + 0.35, 4.1, 3)
   ctx.addLight({ x: 52.6, y: 4.1, z: 0.85, r: 3.4, color: '#5cf8e0', a: 0.025, sideBBoost: 18 })

@@ -628,7 +628,7 @@ const COLUMN_GAP = { easy: 9, tight: 5 }
  * under the safe area, and what is under them takes the middle of the rows left. Upright the parts stack: title,
  * land, quest, places, legend, world, last line. Wide, the title, the land and the legend stand at the left and the
  * world, the quest and the places in a column at the right. The land takes the most px a tile that fits (never under one L); it gives up at
- * most a quarter of that before the next part gives way (`GIVE_WAY`), and more only to keep the world on the page
+ * most a quarter of that on wide screens or a third in portrait before the next part gives way (`GIVE_WAY`), and more only to keep the world on the page
  * (never narrower than the world's chart). On a wide screen the world is held at the scale that names its lands
  * (182 logical px wide) wherever the list giving way and the land giving up a third of its most make room for it. Nothing
  * overlaps and nothing scrolls.
@@ -647,7 +647,7 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
   const lastW = Math.ceil(o.font.width(LAST_LINE))
   const lastH = o.keys ? LINE : 0
 
-  /** The fewest tiles a fine px that names the world's lands: the chart 182 logical px wide in either dress. */
+  /** The fewest tiles a fine px that names the world's lands: the chart at half a logical px per tile in either dress. */
   const kNamed = 2 / f
 
   /**
@@ -859,7 +859,7 @@ export function mapPageLayout(vw: number, vh: number, o: PageLayoutOpts, grid: G
   const beside: Level = { ...bare, world: wide && !!c.world }
   const largest = (l: Level) => sizes.find(z => fit(l, z))
   const most = largest(beside) ?? largest(bare) ?? sizes[sizes.length - 1]!
-  const floor = Math.max(c.land ? f : 2, Math.ceil(most * 0.75))
+  const floor = Math.max(c.land ? f : 2, Math.ceil(most * (wide ? 0.75 : 2 / 3)))
   const tries = levels(c, !wide && worldScale(grid, room, f) < kNamed)
   /** The page with the world at whatever scale its width allows. */
   const unnamed = (): PageLayout => {

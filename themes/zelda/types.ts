@@ -1682,6 +1682,8 @@ export type GameEvent =
 // ---------------------------------------------------------------------------
 
 export interface SaveData {
+  /** Absent on saves from the original 104-column coast. */
+  coastWidth?: number
   v: typeof SAVE_VERSION
   map: string
   entry: string

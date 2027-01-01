@@ -267,7 +267,7 @@ describe('saves', () => {
       assert.equal(q.step, 3)
       assert.equal(q.goal, 'THE HOOK')
       Object.assign(s.inv, { hook: true, arc: true })
-      for (const f of ['mistral', 'gateShut', 'bomb:overworld:513']) s.flags[f] = true
+      for (const f of ['mistral', 'gateShut', 'bomb:overworld:713']) s.flags[f] = true
       q = Z.summarizeRaw(JSON.parse(JSON.stringify(Z.toSave(s))))
       assert.equal(q.step, 8)
       assert.equal(q.goal, 'THE DISC')
@@ -377,7 +377,7 @@ describe('talks', () => {
     const s = Z.createGame(Z.WORLD, { seed: 3, at: { map: 'overworld', entry: 'crossroads' } })
     P.settle(s)
     s.map.enemies = []
-    const [x, y] = [94, 8]
+    const [x, y] = [134, 8]
     const at = y * s.map.w + x
     assert.equal(s.map.tiles[at], 'G')
     const { signs } = Z.mapInfo(Z.WORLD, 'overworld')

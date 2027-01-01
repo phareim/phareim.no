@@ -171,8 +171,8 @@ const BEFORE = {
   map: 'shrine', mode: 'play', hp: 8,
   inv: { sword: true, bombBag: true, disc: true, keys: 0, bigKey: true, pieces: 1, selected: 'disc', prism: true, hook: false, arc: false, echo: false, bigBag: false, shrooms: 0, keyrings: {} },
   flags: [
-    'appear:shrine.bigkey', 'appear:shrine.key1', 'bomb:overworld:513', 'bomb:overworld:514',
-    'bomb:overworld:584', 'boss', 'chest:ow.bombbag', 'chest:shrine.bigkey', 'chest:shrine.disc',
+    'appear:shrine.bigkey', 'appear:shrine.key1', 'bomb:overworld:713', 'bomb:overworld:714',
+    'bomb:overworld:784', 'boss', 'chest:ow.bombbag', 'chest:shrine.bigkey', 'chest:shrine.disc',
     'chest:shrine.key1', 'chest:shrine.key2', 'door:shrine:1159', 'door:shrine:1160', 'door:shrine:1408',
     'door:shrine:1456', 'door:shrine:599', 'door:shrine:600', 'gate:shrine.39,24', 'gateShut', 'item:bigKey',
     'item:bombBag', 'item:cassette', 'item:disc', 'item:heartContainer', 'item:heartPiece', 'item:prism',

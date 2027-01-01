@@ -16,12 +16,12 @@ import { has, setFlag } from './map'
 import { toDir } from './util'
 
 /** The middle of the fountain, tiles; and how near it he is when he is by it. */
-export const FOUNTAIN = { x: 79, y: 11 } as const
+export const FOUNTAIN = { x: 119, y: 11 } as const
 const BY = 5
 /** How long after midnight he waits for him: till the blue of the morning. */
 const DARK = DAY.nightEnd + 40
 /** Where the KID stands to light them: at the end of the line. */
-const LIGHTS = { x: 80.3, y: 14.3 } as const
+const LIGHTS = { x: 120.3, y: 14.3 } as const
 /** Seconds without a touch before the hero sits down to it. */
 export const SITS = 1.4
 

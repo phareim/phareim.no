@@ -1161,11 +1161,11 @@ describe('the Night Market arcade', () => {
   it('stands across from the Night Market Shop with an ARCADE II sign, clear gate-spore entry, and zero-lock reachability from town', () => {
     const door = P.mapInfo(W, 'overworld').warps.find(w => w.to === 'nightarcade')
     assert.ok(door, 'no door to nightarcade')
-    assert.ok(door.x >= 68 && door.x < 92 && door.y >= 0 && door.y < 20, `door at (${door.x},${door.y}) is outside Night Market`)
+    assert.ok(door.x >= 108 && door.x < 132 && door.y >= 0 && door.y < 20, `door at (${door.x},${door.y}) is outside Night Market`)
     const decal = W.maps.overworld.decals.find(d => d.text === 'ARCADE II')
     assert.ok(decal, 'no ARCADE II roof decal')
     assert.equal(decal.x, door.x + 0.5, 'ARCADE II decal is not centered over the door')
-    // Legacy save continue point `gate-spore` at (81.5, 2.5) stays completely clear of the building wall.
+    // Legacy save continue point `gate-spore` at (121.5, 2.5) stays completely clear of the building wall.
     const gs = P.createGame(W, { seed: 1, at: { map: 'overworld', entry: 'gate-spore' } })
     assert.ok(!P.circleBlocked(W, gs.map, gs.hero.x, gs.hero.y, 0.34), 'gate-spore is blocked')
     // The Night Market sign celebrates the reopened arcade.
@@ -1188,6 +1188,9 @@ describe('the Night Market arcade', () => {
         seen.add(k)
         q.push([nx, ny])
       }
+    }
+    for (const [x, y] of [[73, 5], [89, 9], [74, 16], [99, 16]]) {
+      assert.ok(seen.has(key(x, y)), `Whisper Woods clearing ${x},${y} reachable without a map change or equipment`)
     }
     assert.ok(seen.has(key(door.x, door.y)), 'Night Market Arcade door is not reachable on foot from town start with zero locks')
   })

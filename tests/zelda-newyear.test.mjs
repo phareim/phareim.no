@@ -14,7 +14,7 @@ it('New Year: three bombs, and a midnight he is there for', () => {
   let s = Z.createGame(Z.WORLD, { seed: 4, at: { map: 'overworld', entry: 'market' } })
   const heard = []
   const step = (n, inp = {}) => { for (let k = 0; k < n; k++) for (const e of Z.stepGame(Z.WORLD, s, 1 / 60, { ...NO(), ...inp })) if (e.type === 'newYear') heard.push(e.what + (e.full ? '' : ' small')) }
-  const till = (hour, at = [79.6, 14.4]) => { heard.length = 0; Z.setDaytime(Z.WORLD, s, hour); [s.hero.x, s.hero.y] = at }
+  const till = (hour, at = [119.6, 14.4]) => { heard.length = 0; Z.setDaytime(Z.WORLD, s, hour); [s.hero.x, s.hero.y] = at }
   /** Talk to somebody by his id: every line of it, `pick` at a question (0, 1; null: B). */
   const talk = (id, pick = 0) => {
     const p = s.map.npcs.find(n => n.id === id)
@@ -59,12 +59,12 @@ it('New Year: three bombs, and a midnight he is there for', () => {
   s.inv.prism = s.flags['item:prism'] = true
   till(Z.DAY.midnight - 1, [50, 9])
   step(120)
-  till(Z.DAY.midnight - 1, [79.6, 28])
+  till(Z.DAY.midnight - 1, [119.6, 28])
   step(120)
   assert.deepEqual([heard, s.flags['ny.done']], [[], undefined])
   // By the fountain, but nobody is here to draw them (the shell says): they hang where they hang, and he can still be talked to.
   s.rockets = false
-  ;[s.hero.x, s.hero.y] = [79.6, 14.4]
+  ;[s.hero.x, s.hero.y] = [119.6, 14.4]
   step(60)
   assert.deepEqual(heard, [])
   assert.match(talk('kid'), /WITHOUT YOU/)

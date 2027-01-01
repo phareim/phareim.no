@@ -329,7 +329,7 @@ describe('S10: two who keep the time', () => {
     Z.stepGame(Z.WORLD, s, 1 / 60, NO())
     assert.ok(s.map.npcs.some(n => n.id === 'keeper.lake'), 'keeper.lake returns on Side A')
     // Out-of-sight departure when t crosses 40 while hero watches.
-    s.hero.x = 86.5; s.hero.y = 36.5
+    s.hero.x = 126.5; s.hero.y = 36.5
     Z.setDaytime(Z.WORLD, s, 39.5)
     for (let k = 0; k < 180; k++) Z.stepGame(Z.WORLD, s, 1 / 60, NO())
     assert.ok(s.map.npcs.some(n => n.id === 'keeper.lake'), 'keeper.lake does not vanish in sight at t=42')

@@ -117,7 +117,7 @@ describe('Neon Shrine: one row over a head', () => {
     const s = at(ROWS[0], 'overworld', { x: 20.5, y: 15.5 }, true)
     const said = []
     let t = 0
-    for (const [x, y, sec] of [[20.5, 15.5, 300], [28.5, 31.5, 300], [52.5, 30.5, 500], [48.5, 12.5, 300], [80.5, 16.5, 500], [79.5, 32.5, 500], [97.5, 6.5, 500], [20.5, 15.5, 700]]) {
+    for (const [x, y, sec] of [[20.5, 15.5, 300], [28.5, 31.5, 300], [52.5, 30.5, 500], [48.5, 12.5, 300], [120.5, 16.5, 500], [119.5, 32.5, 500], [137.5, 6.5, 500], [20.5, 15.5, 700]]) {
       s.hero.x = x
       s.hero.y = y
       for (let k = 0; k < sec; k++) { t++; for (const r of play(s, 1, () => { s.hero.invuln = 1; s.hero.hp = 6 })) said.push({ ...r, t }) }

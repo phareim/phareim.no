@@ -15,10 +15,10 @@ export const ASIDES: readonly AsideDef[] = [
   { id: 'luna.fountain', who: 'luna', map: 'overworld', near: { x: 21, y: 13, r: 4.6 }, when: NOW, line: 'THEY THROW MONEY IN IT.' },
   { id: 'luna.beach', who: 'luna', map: 'overworld', near: { x: 29.5, y: 32, r: 5 }, when: NOW, line: 'NOBODY HERE IS RUNNING.' },
   // (The market's string of lamps over its fountain. In her room the lights spelled.)
-  { id: 'luna.market', who: 'luna', map: 'overworld', near: { x: 79, y: 14.5, r: 4.6 }, when: NOW, line: 'SO MANY LIGHTS. NO WORDS.' },
-  { id: 'luna.lake', who: 'luna', map: 'overworld', near: { x: 88, y: 40, r: 12.6 }, when: NOW, line: 'THERE ARE TWO OF EVERYTHING.' },
+  { id: 'luna.market', who: 'luna', map: 'overworld', near: { x: 119, y: 14.5, r: 4.6 }, when: NOW, line: 'SO MANY LIGHTS. NO WORDS.' },
+  { id: 'luna.lake', who: 'luna', map: 'overworld', near: { x: 128, y: 40, r: 12.6 }, when: NOW, line: 'THERE ARE TWO OF EVERYTHING.' },
   // (Two of the ten letters over the door burn, and from here a phone shows them: `render/paper/zones/coast/graves.ts`. With the sun home they all do.)
-  { id: 'luna.front', who: 'luna', map: 'overworld', near: { x: 97.5, y: 4.6, r: 2.9 }, when: { ...NOW, notFlag: 'item:prism' }, line: 'IT SAYS ON. IT IS NOT.' },
+  { id: 'luna.front', who: 'luna', map: 'overworld', near: { x: 137.5, y: 4.6, r: 2.9 }, when: { ...NOW, notFlag: 'item:prism' }, line: 'IT SAYS ON. IT IS NOT.' },
   // ---- Luna, in the Shrine ----
   { id: 'luna.book', who: 'luna', map: 'shrine', near: { x: 26.5, y: 44.5, r: 4 }, when: { ...NOW, flag: 'read.book' }, soon: true, line: 'HE ONLY MISSED ONE.' },
   { id: 'luna.shrine', who: 'luna', map: 'shrine', cell: '1,3', when: NOW, line: 'IT HUMS. LIKE MY ROOM.' },

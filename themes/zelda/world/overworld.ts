@@ -1,5 +1,5 @@
 /**
- * The overworld: one 104×48 map the camera scrolls over freely. The town
+ * The overworld: one 144×48 map the camera scrolls over freely. The town
  * (PHAREIM.NO, phareim.no's front door) fills the west 40 columns: Petter's
  * house with his name on the roof, the terrace on top of it (the front page) and the stairs down through it
  * (`stairs.ts`), the arcade, the fountain, the NEW LOOK
@@ -24,7 +24,7 @@ import type { MapDef, Mark, TalkAsk, TalkBranch } from '../types'
 import { INTRO } from './intro'
 import { gateWarp, LEFT_BEHIND } from './gates'
 
-/** The town is the first 40 columns; everything east of it is the old overworld, shifted by this much. */
+/** The town is the first 40 columns; everything east of it is the coast, including the expanded woods. */
 export const TOWN_W = 40
 
 /** The Keeper's own share in it, and what became of it: he tells the first once the king is down, the second when the sun has set. */
@@ -88,7 +88,7 @@ const worn = (was: string, felt: string, found = false): Mark => ({
 })
 
 /** The middle of the sun that shines in Mirror Lake, tiles. */
-export const LAKE_SUN = { x: 93, y: 35.7 } as const
+export const LAKE_SUN = { x: 133, y: 35.7 } as const
 
 export const OVERWORLD: MapDef = {
   id: 'overworld',
@@ -97,69 +97,69 @@ export const OVERWORLD: MapDef = {
   look: 'coast',
   track: 'overworld',
   rows: [
-    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTƧTTTTTTTTTTTTTTTTTTTTTT####################################',
-    'TTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,TTTTTTTTTTTTTtRtTTTTTTTTTTTTTTTTTTTTT#T:..................:T######II#####',
-    'TTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,TTTTTTTTTTTT:.Ʒ;;:TTTT.ł.TTTTTTT.:.TT#..HHHHHHH....HHHHHHH..#####IVVI####',
-    'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHHTTTTTTTTTTT..Ɓ,...TTTT□□□TTTTTTT.5.TT#..HHHHHHH....HHHHHHH..#####IW.I####',
-    'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHH....:..TTTT:..4..Œ:.....;;..TTTT...TT#t.HHHMHHH.t..HHHMHHH.t######RR#####',
-    'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHH.:.ZZZ.TTTT..:.....TTTTT;;;..TTTTRTTT#..HHHBHHH....HHHÛHHH..##T:...,..:T#',
-    'TTHHHHHHHHHtHHHHHHHHHH,,HHHHHHHt.ZZķZZTTTTT:......Į.TTTT;;..TTTT.TTT#.....E....:.N...,.....##.Āz.ā,.Ă..#',
-    'TTHHHHßHHHH.HHHHHpHHHH,,HHHŁHHH...:..:TTTTTT........;TTTT...TTT;.;TT#.t,,,,,,,,,,,,,,,,,,t.##..ň..,....#',
-    'TTTT,¤¤¤Ð,,,,,,,,,,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TT#..,:,,,,,,,,,,,,,,:,..##.ă..Ą,.ą.g#',
-    'TTT..........::,,,,,,,,,,,,,,::......TTTTTTT...TTTT;;TTT.....TT.;.TT#..,,,,,t~~~~t,,,,,,,..##z....,....#',
-    'TT..HHHHHHHHH:,,,@,,,,,,2,3,,,...:....TTTTT;..;..TTTTTTT..d.....;......,,,,,,~~~~,,,,y,,,..##.Ć..ć,.Ĉ..#',
-    'TT..HHHHHHHHH,,,,,t~~~~t,,,,,,t...T...TTTTT;;...;TTTTTTTT.......;......,,,,,,~~~~,,,,,,,,..##:....,....#',
-    'TT..HHHHHHHHH,,,,,,~~~~,,,,,,,........TTTTTT;...;.Ħ.TTTTTTTTT;;TTTTT#..,,,,,t~~~~t,,,,,,,....,,,,,,.,,,,',
-    'TT.tHHHHHHHHHt,,8,,~~~~,,,,,,,........TT...TTa.;;...TTTTTTTT;;;;TTTT#..,:,,,,,,,,,Ж,,,,:,.......+...,,,,',
-    'TT..HHHHUHHHH,,,,,t~~~~tu,,,,,,,.v:..ΩTT.Đ.TT...d..;TTTTTT;;*;;TTTTT#.t,,,,,,,k,,,,,,,,,,t.##.ĉ..Ċ..ċ..#',
-    'TT..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.....;;TTTT;;*;*;TTTTT#T..:nn..,,,,...nn:..T.##.....ō....#',
-    'TTT..........,,,,,,,,,,,9,,,,,,,,,,,,,,,,,,,,,T..TTTT;;;;;;;*;TTTTTT#TT*....:,,,,:....*..TT##T.Č..č..Ď.#',
-    'TTTT.........:,,,,,,,,,,,,,:........TTTTTTTT,,...TTTTTTTTTTTTTTTTTTT#TTT*...,,,,,,....*TTTT##T.........#',
-    'TT...........::,,,,,,,,,,,::..........TTTTTT,,...TTTTTTTTTTTTTTTTTTT#TTTT..&.,,,,,...TTTTTT##TT.......T#',
-    'TT...:T....t.......,,,.......t...:T...TTTTTT,,..TTTTTTTTTTTTTTTTTTTT#TTTTTTTTTT,,TTTTTTTTTT##TT..*..*.T#',
-    'TT.............::..,,,0.::............TTTTTT,,..TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,TTTTTTTTTTT#TTT..z..TT#',
-    'TTTTTTTTTTTTTTTTTT.,,,.TTTTTTTTTTTTTTTTTTTTT,,...TTTTTTTTTT:.:TTTTTTTTTTTT:....,,.....:...TT#TT;;..;;TT#',
-    'TT......T.....HHH..........T.......T..TTTTTT,,.,..:TTTTTT*......*TTTTTTTT..j...,,......*...T#T;;;...;TT#',
-    'TT..T:......T.HHH::,,,:.:.....ZZZ.....TTTTT.,,.,.......................,,,,,,,,,,,..!......T#T;..q..;;T#',
-    'TT.*..;;.:*...HHH..,,,...*...*ZÞZ;:.*.TTTT.....,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..;.....;TT#',
-    'TTT.)........tnmnt.,,,t:ë..:..t......TTTTT..HHHHHH.,.:........;;;...t.qTT........,,,,,,,,,,,...;..;..TT#',
-    '<,**,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,HHHHHH.,..........;;;......TTT..*....,,..j...:TT#TTTTTTTTTT#',
-    '<,**,,,,,,,,,,,,,,,,,,J,,,,,,,,,,,,,,,,,,,,,HHHHHH.,...t..e...;;;......TTTTTTTTTT,,TTTTTTTTT############',
-    'TT.T...............t,t-Ǯ--------------TTTT,,HHHhHH.,.......:...........TTTTTTTTTT,,TTTTTTTTTTTTTTTTTTTTT',
-    'TT~~~~~~~~~~~~~~~~~~=Ŋ--ZZZ-----ZZZ---TTTT,,t......,.........*..*......TTT:.....,,...:..*....:....TTTTTT',
-    'TT~~~~~~~~~~~~~~~~~~=---ZØZ--ü--Z]Z---TTTT,,,,1....,............e......TT.....,,,,,,,,,,,,,,,,,,,,,,,,,,',
-    'TT~~~~~~~~~~~~~~~~~~=-t--------------tTTTT:?.o.....,.......:...........TT...,,...~~~~~~~~~~~~~~~~~.,,.,,',
-    'TT~~~~~~~~~~~~~~~~~~=------Æ-å-Å---Ș--TTTT....,,,,,,.....;;;;.....*....TT..,,..~~~~~~~~~~~~~~~~~~~~~,,.T',
-    'TT~~~~~~~~~~~~~~~~~~=--é----æ-ø-------TTTTT..,.................;;......TT..,..~~~~~~~~~~~~~~~~~~~~~~~,.T',
-    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~Ē~TTTTTT.,..:.....*.............:..TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
-    'TT~~~~~~~~~~~~~~~~~~ĳ~~~~~~~~~~~~~~~~~TTTTT..,.....*..*..e.............TT..,.~~~~~~~~~Ŏŏ..Ŧ.~~~~~~~~~,.T',
-    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTT...,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,===========.6...~~~~~~~~~,.T',
-    'TT~~~~~~~~~~~~~~~~~~Ƒ~~~~~~~~~~~~~~~~~TTTT:...;;;.......:.......;;.....,,,,,.~~~~~~~~~.....~~~~~~~~~~,.T',
-    'TT~~~~~~~~~~~~~~~~~~Ƥ~~~~~~~~~~~~~~~~~TTTT...;;;;;..rrr.....*..........TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
-    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT....;;;.rr.7.r....:.....e....TT../..~~~~~~~~~~~~~~~~~~~~~~~,.T',
-    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT........rr...r........*......TT..,,..~~~~~~~~~~~~~~~~~~~~~.,.T',
-    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT.:.......rrrr..........;;;...TT...,,...~~~~~~~~~~~~~~~~~...,.T',
-    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT..~~~.............:...;;;;...TT.....,,,,,,,,,,,,,,,,,,,,,,,,.T',
-    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT.~~~~~.....*.............:..TTT.:...`.......;;;......`...:...T',
-    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT..~~~.....:.......*.......TTTTT....*..j.......;;;....tA......T',
-    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTTT......TT.....TT......TTTTTTTTT#######################%#######',
-    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT#######################Q#######',
-    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT################################',
+    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTƧTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT####################################',
+    'TTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,TTTTTTTTTTTTTtRtTTTTTTTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTT.TTTTTTT#T:..................:T######II#####',
+    'TTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,TTTTTTTTTTTT:.Ʒ;;:TTTT.ł.TTTTTTT.:.TTTT.......TTTTTTT..TT;TT..TTTTT.....TTTTT#..HHHHHHH....HHHHHHH..#####IVVI####',
+    'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHHTTTTTTTTTTT..Ɓ,...TTTT□□□TTTTTTT.5.TTT.........TTTTT.....~..::.TTTT..Ǵ:.T;TTT#..HHHHHHH....HHHHHHH..#####IW.I####',
+    'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHH....:..TTTT:..4..Œ:.....;;..TTTT...TTT.........TT;.....~~~~~.;:.TTT....;...TT#t.HHHMHHH.t..HHHMHHH.t######RR#####',
+    'TTHHHHHHHHHTHHHHHHHHHH,,HHHHHHH.:.ZZZ.TTTT..:.....TTTTT;;;..TTTTRTTT..........T..a....~~~.~~.;.TTTT:.TT.:.TT#..HHHBHHH....HHHÛHHH..##T:...,..:T#',
+    'TTHHHHHHHHHtHHHHHHHHHH,,HHHHHHHt.ZZķZZTTTTT:......Į.TTTT;;..TTTT.TTT...........:...............TTTTTTTTT*TTT#.....E....:.N...,.....##.Āz.ā,.Ă..#',
+    'TTHHHHßHHHH.HHHHHpHHHH,,HHHŁHHH...:..:TTTTTT........;TTTT...TTT;.;TTT.t.....t.T.....T..........:.;.TTTT..:TT#.t,,,,,,,,,,,,,,,,,,t.##..ň..,....#',
+    'TTTT,¤¤¤Ð,,,,,,,,,,,,,,,,,,,,,,,......TTTTTTT..TTT;;;;TT..a..TT...TTT........TT.:..TT.........;..;...TT.TTTT#..,:,,,,,,,,,,,,,,:,..##.ă..Ą,.ą.g#',
+    'TTT..........::,,,,,,,,,,,,,,::......TTTTTTT...TTTT;;TTT.....TT.;.TT.ǳ:......TTT...TT..........,,,,,.:.:....#..,,,,,t~~~~t,,,,,,,..##z....,....#',
+    'TT..HHHHHHHHH:,,,@,,,,,,2,3,,,...:....TTTTT;..;..TTTTTTT..d,,,..;...,,,,,,,,...;.;............:....;,,,;.:.,...,,,,,,~~~~,,,,y,,,..##.Ć..ć,.Ĉ..#',
+    'TT..HHHHHHHHH,,,,,t~~~~t,,,,,,t...T...TTTTT;;...;TTTTTTTT.,,,...;...,.;.;:..,,,..;..:.t.....t.T.T.:;.:.,,,,,...,,,,,,~~~~,,,,,,,,..##:....,....#',
+    'TT..HHHHHHHHH,,,,,,~~~~,,,,,,,........TTTTTT;...;.Ħ.TTTTT,,,T;;TTTTTTTTT....:..,,,,,,,.......TTTTT...;......#..,,,,,t~~~~t,,,,,,,....,,,,,,.,,,,',
+    'TT.tHHHHHHHHHt,,8,,~~~~,,,,,,,........TT...TTa.;;...TTTT,,,T;;;;TTTTTTT............:.:;..TTTTTTT........TTTT#..,:,,,,,,,,,Ж,,,,:,.......+...,,,,',
+    'TT..HHHHUHHHH,,,,,t~~~~tu,,,,,,,.v:..ΩTT.Đ.TT...d..;TTT,,,;;*;;TTTTTTT.........T...T.T~.TTTTTTT.........TTTT#.t,,,,,,,k,,,,,,,,,,t.##.ĉ..Ċ..ċ..#',
+    'TT..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.....,,,,TT;;*;*;TTTTTT..........TTTT~~~~~~~TTTTT.........TTTT#T..:nn..,,,,...nn:..T.##.....ō....#',
+    'TTT..........,,,,,,,,,,,9,,,,,,,,,,,,,,,,,,,,,T..TTTT;;;;;;;*;TTTTTTTT..........T.T~~~~~~~T.TT..........TTTT#TT*....:,,,,:....*..TT##T.Č..č..Ď.#',
+    'TTTT.........:,,,,,,,,,,,,,:........TTTTTTTT,,...TTTTTTTTTTTTTTTTTTTT..............~~~~~~~:..............TTT#TTT*...,,,,,,....*TTTT##T.........#',
+    'TT...........::,,,,,,,,,,,::..........TTTTTT,,...TTTTTTTTTTTTTTTTTTTTT.t.....t.....;....;:.e....t.....t.TTTT#TTTT..&.,,,,,...TTTTTT##TT.......T#',
+    'TT...:T....t.......,,,.......t...:T...TTTTTT,,..TTTTTTTTTTTTTTTTTTTTTTTT..........;......;.............TTTTT#TTTTTTTTTT,,TTTTTTTTTT##TT..*..*.T#',
+    'TT.............::..,,,0.::............TTTTTT,,..TTTTTTTTTTTTTTTTTTTTTTTTTT..:.T:TT.;...;....;TTTT:....TTTTTTTTTTTTTTTTT,,TTTTTTTTTTT#TTT..z..TT#',
+    'TTTTTTTTTTTTTTTTTT.,,,.TTTTTTTTTTTTTTTTTTTTT,,...TTTTTTTTTT:.:TTTTTTTTTTTT.....TTTTT........TTTTT.;;..TTTTTTTTTTTT:....,,.....:...TT#TT;;..;;TT#',
+    'TT......T.....HHH..........T.......T..TTTTTT,,.,..:TTTTTT*......*TTT.TTT;;.....TTTTTT;;.....T.:.:......TTT.TTTTTT..j...,,......*...T#T;;;...;TT#',
+    'TT..T:......T.HHH::,,,:.:.....ZZZ.....TTTTT.,,.,..........................;...;.:.TTT.::;;....;,,,,...::.......,,,,,,,,,,,..!......T#T;..q..;;T#',
+    'TT.*..;;.:*...HHH..,,,...*...*ZÞZ;:.*.TTTT.....,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,....T.T:.T;...,,..::,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..;.....;TT#',
+    'TTT.)........tnmnt.,,,t:ë..:..t......TTTTT..HHHHHH.,.:........;;;.......;....;.,,,...;.;.;:,,...;......;;...t.qTT........,,,,,,,,,,,...;..;..TT#',
+    '<,**,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,HHHHHH.,..........;;;....;.T...:...;..,,,,,,,,,....TTTTT;:.;...T...TTT..*....,,..j...:TT#TTTTTTTTTT#',
+    '<,**,,,,,,,,,,,,,,,,,,J,,,,,,,,,,,,,,,,,,,,,HHHHHH.,...t..e...;;;...TTT.....:.T.....t..t.:..TTTTTTT...:..;TT...TTTTTTTTTT,,TTTTTTTTT############',
+    'TT.T...............t,t-Ǯ--------------TTTT,,HHHhHH.,.......:........TTT:...:;..~~~~~~==~~~~~~TTTTTT...d;:.TT...TTTTTTTTTT,,TTTTTTTTTTTTTTTTTTTTT',
+    'TT~~~~~~~~~~~~~~~~~~=Ŋ--ZZZ-----ZZZ---TTTT,,t......,.........*..*...TTT.......~~~~~~~==~~~~~~~~TTT:..;;..;.T...TTT:.....,,...:..*....:....TTTTTT',
+    'TT~~~~~~~~~~~~~~~~~~=---ZØZ--ü--Z]Z---TTTT,,,,1....,............e...TTT..e..;.~~~~~~~==~~~~~~~~~TTT.......TT...TT.....,,,,,,,,,,,,,,,,,,,,,,,,,,',
+    'TT~~~~~~~~~~~~~~~~~~=-t--------------tTTTT:?.o.....,.......:........TTT...;..~~~~~~~~==~~~~~~~~~TTT.......TT...TT...,,...~~~~~~~~~~~~~~~~~.,,.,,',
+    'TT~~~~~~~~~~~~~~~~~~=------Æ-å-Å---Ș--TTTT....,,,,,,.....;;;;.....*.TTTT;;...TT~~~~~~==~~~~~~~TTTTTT.....TTT...TT..,,..~~~~~~~~~~~~~~~~~~~~~,,.T',
+    'TT~~~~~~~~~~~~~~~~~~=--é----æ-ø-------TTTTT..,.................;;...TTTTT;....T..T..t;.t~....:..T.TT.:...TTT...TT..,..~~~~~~~~~~~~~~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~Ē~TTTTTT.,..:.....*.................;T.;;......,,,,,,,,,,,.....:........:..TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~ĳ~~~~~~~~~~~~~~~~~TTTTT..,.....*..*..e..........;.;.;..:..:,,,,.:.:....:.;,,,,;..:.;.......TT..,.~~~~~~~~~Ŏŏ..Ŧ.~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~=~~~~~~~~~~~~~~~~~TTTT...,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.....T;..TT..T;....,,,,,,,,,,,,,,,,,,===========.6...~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~Ƒ~~~~~~~~~~~~~~~~~TTTT:...;;;.......:.......;;..............;TTTTTTTTTTTTT....:..;...;:;...,,,,,.~~~~~~~~~.....~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~Ƥ~~~~~~~~~~~~~~~~~TTTT...;;;;;..rrr.....*.......;TT:..TT.......TTTTTTTT...........T...TT...TT..,.~~~~~~~~~~~~~~~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT....;;;.rr.7.r....:.....e.TTTTTTTT:.......TT:TTTT;.:..:..TTTTTTTTT...TT../..~~~~~~~~~~~~~~~~~~~~~~~,.T',
+    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT........rr...r........*...TTTTTTTT....e..;.:...;....:.;..TTTTTTTTT...TT..,,..~~~~~~~~~~~~~~~~~~~~~.,.T',
+    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT.:.......rrrr..........;;;TTTTTTTT;.......:..:...;.a....TTTTTTTTTT...TT...,,...~~~~~~~~~~~~~~~~~...,.T',
+    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT..~~~.............:...;;;;TTTTTTTTT:..:.......;..:.....TTTTTTTTTTT...TT.....,,,,,,,,,,,,,,,,,,,,,,,,.T',
+    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT.~~~~~.....*.............:TTTTTTTTTT.T.TT....ǵ...TTTTTTTTTTTTTTTTT..TTT.:...`.......;;;......`...:...T',
+    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT..~~~.....:.......*.......TTTTTTTTTTTTTTTT;....TTTTTTTTTTTTTTTTTTTTTTTT....*..j.......;;;....tA......T',
+    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTTT......TT.....TT......TTTTTTTTTTTTTTTTTTTTTT.TTTTTTTTTTTTTTTTTTTTTTTTTT#######################%#######',
+    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT#######################Q#######',
+    'TT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT################################',
   ],
   areas: [
     // The beach plays its own slow track while you are on the sand (first match wins).
     { name: 'THE BEACH', x: 21, y: 28, w: 17, h: 6, track: 'beach', entry: 'start' },
     { name: 'PHAREIM.NO', x: 0, y: 0, w: 40, h: 48, track: 'village', entry: 'start' },
-    { name: 'WHISPER WOODS', x: 40, y: 0, w: 28, h: 20, entry: 'woods' },
-    { name: 'NIGHT MARKET', x: 68, y: 0, w: 24, h: 20, track: 'village', entry: 'market' },
-    { name: 'HOLLOW GRAVES', x: 92, y: 0, w: 12, h: 28, entry: 'graves' },
+    { name: 'WHISPER WOODS', x: 40, y: 0, w: 68, h: 20, entry: 'woods' },
+    { name: 'NIGHT MARKET', x: 108, y: 0, w: 24, h: 20, track: 'village', entry: 'market' },
+    { name: 'HOLLOW GRAVES', x: 132, y: 0, w: 12, h: 28, entry: 'graves' },
     // Arriving without the blade, the Keeper calls you over and tells the story (once).
     {
-      name: 'HOME GLADE', x: 40, y: 20, w: 32, h: 28, entry: 'glade',
+      name: 'HOME GLADE', x: 40, y: 20, w: 72, h: 28, entry: 'glade',
       intro: { lines: INTRO, who: 'keeper', flag: 'intro', when: { notFlag: 'item:sword' } },
     },
-    { name: 'THE CROSSROADS', x: 72, y: 20, w: 20, h: 8, entry: 'crossroads' },
-    { name: 'MIRROR LAKE', x: 72, y: 28, w: 32, h: 20, entry: 'lake' },
+    { name: 'THE CROSSROADS', x: 112, y: 20, w: 20, h: 8, entry: 'crossroads' },
+    { name: 'MIRROR LAKE', x: 112, y: 28, w: 32, h: 20, entry: 'lake' },
   ],
   // The name on the roof of Petter's house, the library, the arcade's marquee, the newsstand's sign.
   decals: [
@@ -171,22 +171,22 @@ export const OVERWORLD: MapDef = {
     // The newsstand's roof: the wordmark of sleeper.phareim.md, over the stand's own NEWS board.
     { x: 15.5, y: 22.1, text: 'SLEEPER_', scale: 1, align: 'center', tone: 'rose' },
     // Night Market's second arcade hall, mirroring the Night Market Shop across the plaza.
-    { x: 85.5, y: 2.55, text: 'ARCADE II', scale: 2, align: 'center', tone: 'cyan' },
+    { x: 125.5, y: 2.55, text: 'ARCADE II', scale: 2, align: 'center', tone: 'cyan' },
   ],
   // Continue points per area (death puts you back at the last one visited),
   // the Keeper's hut door (stepping out of it), and where the town's doors put you back outside.
   entries: {
     hut: { x: 47.5, y: 28.5, dir: 'down', out: true },
     woods: { x: 47, y: 17.5, dir: 'up' },
-    market: { x: 80, y: 17.5, dir: 'up' },
-    graves: { x: 93.5, y: 12.5, dir: 'right' },
-    crossroads: { x: 80.5, y: 24.5, dir: 'right' },
-    lake: { x: 82, y: 29.5, dir: 'down' },
+    market: { x: 120, y: 17.5, dir: 'up' },
+    graves: { x: 133.5, y: 12.5, dir: 'right' },
+    crossroads: { x: 120.5, y: 24.5, dir: 'right' },
+    lake: { x: 122, y: 29.5, dir: 'down' },
     home: { x: 17.5, y: 8.5, dir: 'down' },
     library: { x: 27.5, y: 8.5, dir: 'down' },
     wildwood: { x: 1.5, y: 26.5, dir: 'right' },
     arcade: { x: 8.5, y: 15.5, dir: 'down' },
-    nightarcade: { x: 85.5, y: 6.5, dir: 'down' },
+    nightarcade: { x: 125.5, y: 6.5, dir: 'down' },
     // The VIP hall's door is roped off while nobody is logged in; the rope is the row in front of it, so out is a row further.
     vip: { x: 6.5, y: 9.5, dir: 'down' },
     // Back from the auth page: in front of the guard, who asked for the login.
@@ -194,9 +194,9 @@ export const OVERWORLD: MapDef = {
     // Back from the Paperwood through the gate: on the road just south of the warden (and clear for old saves without item:cassette).
     'gate-fell': { x: 45.5, y: 3.5, dir: 'down' },
     // The three gates that are healed over (docs/worlds/parked.md): a save made at one continues where it stood.
-    'gate-spore': { x: 81.5, y: 2.5, dir: 'down' },
-    'gate-sand': { x: 101.5, y: 12.5, dir: 'left' },
-    'gate-lawns': { x: 101.5, y: 37.5, dir: 'left' },
+    'gate-spore': { x: 121.5, y: 2.5, dir: 'down' },
+    'gate-sand': { x: 141.5, y: 12.5, dir: 'left' },
+    'gate-lawns': { x: 141.5, y: 37.5, dir: 'left' },
   },
   // The gate's lamps (their posts are lamp tiles; this is their glow on the ground).
   props: [
@@ -587,6 +587,10 @@ export const OVERWORLD: MapDef = {
     },
     '?': { tile: 'S', ent: { t: 'sign', lines: ["KEEPER'S HUT.   ↑ WHISPER WOODS   → NIGHT MARKET   ← PHAREIM.NO"] } },
     'h': { tile: 'D', ent: { t: 'warp', to: 'hut', entry: 'door' } },
+    // Four 5×3 stall sites between pairs of lamps, centred at (73,5), (89,9), (74,16), (99,16).
+    'ǳ': { tile: 'S', ent: { t: 'sign', lines: ['← TOWN    → NIGHT MARKET', 'FOUR PAIRS OF LAMPS. THE FIFTH PAIR IS A WOLF.'] } },
+    'Ǵ': { ent: { t: 'chest', id: 'ow.whisper.cache', item: 'bits20' } },
+    'ǵ': { tile: 'S', ent: { t: 'sign', lines: ['YOU HAVE REACHED THE END OF SIDE A.', '(SOMEONE HAS TAPED OVER THE SILENCE.)'], alt: { when: { view: 'iso' }, lines: ['SIDE B. A VERY SMALL VOICE COUNTS TO FOUR.', 'ONE. TWO. THREE. ... IS THIS ON?'] } } },
     '7': { ent: { t: 'chest', id: 'ow.rockring', item: 'bits20' } },
     // ---- Whisper Woods ----
     '4': { ent: { t: 'chest', id: 'ow.bombbag', item: 'bombBag' } },

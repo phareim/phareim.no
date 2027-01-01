@@ -36,26 +36,26 @@ const ORANGE: Papers = { lit: '#ffb060', body: '#ff8a3d', deep: '#b84a1e', glow:
 /** Where each opens over the fountain (tiles, and how high), how large it is cut (px from its middle), its paper, and the peg it hangs from. */
 interface Star { x: number; y: number; z: number; r: number; papers: Papers; peg: number }
 const STARS: Record<Exclude<RocketShape, 'small'>, Star> = {
-  ring: { x: 77.2, y: 9.6, z: 4.2, r: 30, papers: PINK, peg: 5.5 },
-  rays: { x: 81, y: 9.6, z: 3.7, r: 32, papers: CYAN, peg: 10.5 },
-  waffle: { x: 79, y: 9.6, z: 4.6, r: 31, papers: GOLD, peg: 15.5 },
-  carrot: { x: 80.8, y: 9.8, z: 4.4, r: 16, papers: ORANGE, peg: 20.5 },
-  sun: { x: 79, y: 9.2, z: 4.2, r: 22, papers: SUN, peg: 25.5 },
+  ring: { x: 117.2, y: 9.6, z: 4.2, r: 30, papers: PINK, peg: 5.5 },
+  rays: { x: 121, y: 9.6, z: 3.7, r: 32, papers: CYAN, peg: 10.5 },
+  waffle: { x: 119, y: 9.6, z: 4.6, r: 31, papers: GOLD, peg: 15.5 },
+  carrot: { x: 120.8, y: 9.8, z: 4.4, r: 16, papers: ORANGE, peg: 20.5 },
+  sun: { x: 119, y: 9.2, z: 4.2, r: 22, papers: SUN, peg: 25.5 },
 }
 const NIGHTLY = [PINK, CYAN, GOLD]
 /** What this midnight's is cut by: how long he has played. (Not by the minute: a day is twelve of them, and every star would be of the same paper.) */
 const seedOf = (s: GameState) => floor((s.elapsed - (s.newYear?.t ?? 0)) / 97) + 1
-const small = (s: GameState): Star => ({ x: 79, y: 9.8, z: 3.6, r: 16, papers: NIGHTLY[seedOf(s) % 3]!, peg: 15.5 })
+const small = (s: GameState): Star => ({ x: 119, y: 9.8, z: 3.6, r: 16, papers: NIGHTLY[seedOf(s) % 3]!, peg: 15.5 })
 const starOf = (shape: RocketShape, s: GameState): Star => (shape === 'small' ? small(s) : STARS[shape])
 
 /** The washing line (its middle), and where the carrot comes down. */
-const LINE = { x: 82.5, y: 13.5 } as const
-const PLANTED = { x: 81.1, y: 13.86 } as const
+const LINE = { x: 122.5, y: 13.5 } as const
+const PLANTED = { x: 121.1, y: 13.86 } as const
 /** The water: its sides, its far edge and its near one; and the row of it that is the sun's horizon. */
-const POOL = { x: 77.12, w: 3.76, y: 9.35, foot: 12.8 } as const
+const POOL = { x: 117.12, w: 3.76, y: 9.35, foot: 12.8 } as const
 const SEA = 11.2
 /** Where the hearts of the waffle come to lie, if nobody stands there. */
-const PLATES = [[76.2, 13.9], [77.7, 14.9], [78.9, 16.4], [81.6, 15.6], [83.3, 15], [76.1, 15.9], [83.1, 16.6], [80.5, 17.2]] as const
+const PLATES = [[116.2, 13.9], [117.7, 14.9], [118.9, 16.4], [121.6, 15.6], [123.3, 15], [116.1, 15.9], [123.1, 16.6], [120.5, 17.2]] as const
 
 // ---- what is cut -------------------------------------------------------------------------------------------------
 /** How far round from straight up (0 to a whole turn, clockwise), and how far out. */

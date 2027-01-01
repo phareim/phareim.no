@@ -169,7 +169,7 @@ describe('the chart\'s data', () => {
       if (coast) {
         const roads = passes.filter(p => p.to === coast)
         assert.deepEqual(roads.map(p => p.y).sort((a, b) => a - b), [12, 30])
-        for (const p of roads) assert.equal(p.x, id === 'eastwood' ? 0 : 103)
+        for (const p of roads) assert.equal(p.x, id === 'eastwood' ? 0 : 143)
       }
       const others = passes.filter(p => p.to !== coast)
       assert.equal(new Set(others.map(p => p.to)).size, others.length, id)

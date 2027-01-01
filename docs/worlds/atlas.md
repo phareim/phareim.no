@@ -4,7 +4,7 @@ Tile coordinates, x east, y south. The overworld's top-left is (0, 0). A map's p
 local = global − origin (`themes/zelda/world/atlas.ts`).
 
 ```
-        x -84          -49        0             47         104
+        x -84          -49        0             47         144
  y -72                  ┌────────────────────────┐
                         │      THE PAPERWOOD     │
   -12   ┌───────────────┴─────────┐ (woods)      │
@@ -18,8 +18,8 @@ local = global − origin (`themes/zelda/world/atlas.ts`).
 
 | Map id | Banner | Origin | Size | Look | Track |
 |---|---|---|---|---|---|
-| `overworld` | THE NEON COAST | (0, 0) | 104×48 | coast | overworld |
-| `eastwood` | THE EASTWOOD | (104, 0) | 64×48 | wild | forest |
+| `overworld` | THE NEON COAST | (0, 0) | 144×48 | coast | overworld |
+| `eastwood` | THE EASTWOOD | (144, 0) | 64×48 | wild | forest |
 | `wildwood` | THE WILDWOOD | (−84, −12) | 84×52 | wild | forest |
 | `paperwood` | THE PAPERWOOD | (−49, −72) | 96×60 | paper | paperwood |
 
@@ -27,13 +27,12 @@ The Paperwood comes with the far maps' chunk (`world/dungeons.ts`), so its size 
 lays it in fog before the map is there. Nobody may walk onto such a land over an edge, only through a warp, whose dark
 hides the wait; `tests/zelda-dungeon-chunk.test.mjs` holds its rim closed.
 
-The overworld's and the Wildwood's rows never change size: blown boulders, doors and explored tiles are saved by tile
-index. The Paperwood's last row lies at y −13, right above the Wildwood; between it and the coast's first row are
+Whisper Woods grew by 40 columns at x=68 on 2027-01-01. The coast save conversion lives in `engine/explore.ts`. The Paperwood's last row lies at y −13, right above the Wildwood; between it and the coast's first row are
 twelve rows of woods nobody walks, so Whisper Woods' road goes a little further than it looks.
 
 ## Ways between maps
 
-The Eastwood extends the diagram to the right (x 104–167). Walk east through Hollow Graves (rows 12–13)
+The Eastwood extends the diagram to the right (x 144–207). Walk east through Hollow Graves (rows 12–13)
 or along Mirror Lake (30–31). Both roads work in both directions. The six pairs of lanterns mark 5×3
 stall plots on the quiet loop (centres in `world/eastwood.ts`). Three bridges lead to the hunting grounds.
 

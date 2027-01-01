@@ -395,7 +395,7 @@ describe('the MAP page, painted', () => {
     const coast = farGone(game('overworld'))
     coast.flags[`chest:${Z.mapInfo(Z.WORLD, 'overworld').chestList[0].id}`] = true
     const words = said(coast)
-    for (const t of ['CHESTS 1/4', 'HEARTS 0/1', 'DOORS', 'PASSES']) assert.ok(words.includes(t), `${t} in ${words}`)
+    for (const t of ['CHESTS 1/5', 'HEARTS 0/1', 'DOORS', 'PASSES']) assert.ok(words.includes(t), `${t} in ${words}`)
 
     /** The painted colours inside the land's box. */
     const land = game => {

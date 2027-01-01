@@ -6,7 +6,7 @@
  */
 export const ATLAS: Record<string, { x: number; y: number; far?: { w: number; h: number } }> = {
   overworld: { x: 0, y: 0 },
-  eastwood: { x: 104, y: 0 },
+  eastwood: { x: 144, y: 0 },
   wildwood: { x: -84, y: -12 },
   paperwood: { x: -49, y: -72, far: { w: 96, h: 60 } },
 }

@@ -172,7 +172,7 @@ theme page (title screen, attract mode, the hut's back door THE WAY HOME)
 is in git history before the one-world merge.
 
 **Files.** `types.ts` is the contract. `world/` — maps as string grids with
-marker chars: `overworld.ts` (town + coast, 104×48), `town.ts` (the arcade
+marker chars: `overworld.ts` (town + coast, 144×48), `town.ts` (the arcade
 and Petter's house, `HIGH_SCORE_SIGN`), `interiors.ts` (hut, shop, cave),
 `shrine.ts`, `intro.ts` (the Keeper's story), tile behaviour (`tiles.ts`),
 `validate.ts`; the Wildwood: `wildwood.ts`, `lab1.ts`, `lab2.ts`, `luna.ts`, `asides.ts`,
@@ -1448,11 +1448,11 @@ they sign in, which gives the browser the account's profile
 (`composables/useAccount.ts`). The player's keys live in a slot of their own,
 which a new game leaves alone (see "The keys").
 
-**Never resize an existing map.** Bombed walls and opened doors are save
-flags keyed by tile index (`bomb:<map>:<idx>`, `door:<map>:<idx>`,
-`engine/map.ts`), so a map whose width or height changes opens the wrong
-tiles in every old save. New land goes in a new map behind a warp, the way
-the Wildwood did.
+**Coast saves** (2027-01-01). The expanded Whisper Woods adds 40 columns before Night Market at x=68.
+The path from town to the market stays on the same map. Earlier saves lack `coastWidth`. On load,
+`widenCoast` converts their 104-column tile flags and explored squares, including the square split by the
+new path. The next save records width 144. Future changes to existing map dimensions require a migration
+and an old-save round trip test. Separate regions like Eastwood can join the atlas at the edge.
 
 **Bits are the site wallet** (2026-09-26). The bits the hero finds and
 spends are the same bits Mini World uses (`composables/useWallet.ts`,

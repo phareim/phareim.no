@@ -28,13 +28,13 @@ export function prismRun(s, { Z, OX, inp, step, settle, walkTo, face, pressA, ki
   if (gate) gate(s)
   else s.flags.gateShut = true
   step(s)
-  walkTo(s, OX + 57, 5)
+  walkTo(s, OX + 97, 5)
   face(s, 'up')
   step(s, inp({ bPress: true }))
   for (let k = 0; k < 150; k++) { s.hero.invuln = 1; step(s) }
-  assert.equal(s.map.tiles[4 * s.map.w + OX + 57], '.')
-  walkTo(s, OX + 57, 3)
-  walkTo(s, OX + 57, 2, { map: 'overworld' })
+  assert.equal(s.map.tiles[4 * s.map.w + OX + 97], '.')
+  walkTo(s, OX + 97, 3)
+  walkTo(s, OX + 97, 2, { map: 'overworld' })
   for (let k = 0; k < 80; k++) step(s)
   assert.equal(s.map.id, 'shrine')
   // East room: clear it, key chest appears

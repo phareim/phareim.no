@@ -50,8 +50,8 @@ hero walks one tile out along its direction before control returns.
 checks shapes, warps, exits, and that every chest, item, NPC, warp and exit
 is reachable once locks and cracks have given way.
 
-**Overworld** (`overworld.ts`, 104×48, free-scrolling camera). The town fills
-columns 0–39; the old coast is shifted 40 east (`TOWN_W`). Seven areas (the Wildwood is a map of its own), each
+**Overworld** (`overworld.ts`, 144×48, free-scrolling camera). The town fills
+columns 0–39; Whisper Woods fills columns 40–107 north of Home Glade. Eight areas (the Wildwood is a map of its own), each
 with a banner, a music track and a continue point:
 
 | Area | Where | What |

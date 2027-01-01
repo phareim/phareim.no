@@ -118,6 +118,28 @@ const KEPT = {
 }
 
 describe('old saves', () => {
+  it('moves coast flags and fog once, including saves made indoors and the split chart square', () => {
+    const old = Z.toSave(Z.createGame(Z.WORLD, { seed: 1 }))
+    delete old.coastWidth
+    old.map = 'hut'
+    old.entry = Object.keys(Z.mapInfo(Z.WORLD, 'hut').entries)[0]
+    old.flags.push('bomb:overworld:513', 'bomb:overworld:584', 'door:shrine:513')
+    old.explored = {}
+    for (const x of [16, 64, 96]) Z.reveal(old, 'overworld', 104, 48, { x, y: 40, w: 1, h: 1 })
+    const load = data => Z.createGame(Z.WORLD, { save: Z.parseSave(copy(data)) })
+    const first = load(old)
+    for (const s of [first, load(Z.toSave(first))]) {
+      assert.equal(s.map.id, 'hut')
+      for (const flag of ['bomb:overworld:713', 'bomb:overworld:784', 'door:shrine:513']) assert.ok(s.flags[flag], flag)
+      assert.ok(!s.flags['bomb:overworld:513'])
+      for (const x of [16, 64, 108, 136]) assert.ok(Z.seenTile(s, 'overworld', 144, x, 40))
+      assert.ok(!Z.seenTile(s, 'overworld', 144, 88, 40))
+      Z.enterMap(Z.WORLD, s, 'overworld', 'graves', [])
+      for (const i of [713, 784]) assert.equal(s.map.tiles[i], '.')
+      assert.equal(s.map.tiles[714], 'R')
+    }
+  })
+
   it('a save made in any parked place continues on open ground at a place the world has', () => {
     const save = OLD.find(c => c.id === 'parked-lands').save
     // The places as the parked world had them (docs/worlds/parked.md), by where a save made there continues.

@@ -30,7 +30,7 @@ import { dirVec } from './util'
 import { TILE_INFO } from '../world/tiles'
 import { terrainLevel } from './terrain'
 import { resetPuzzleRoom } from './puzzles/index'
-import { cleanExplored, revealAround, reveal } from './explore'
+import { widenCoast, cleanExplored, revealAround, reveal } from './explore'
 import { BOOK_COMPLETE_FLAG, cleanKills, isBookComplete } from '../kills'
 import { ART_IDS, endMoves, resetMoves, stepSlow } from './moves'
 
@@ -51,7 +51,7 @@ export function createGame(
   world: World,
   opts: { seed?: number; save?: SaveData | null; demo?: boolean; at?: { map: string; entry: string } | null; session?: boolean } = {},
 ): GameState {
-  const save = opts.save ? rescueSave(world, opts.save) : null
+  const save = opts.save ? rescueSave(world, widenCoast(opts.save)) : null
   const at = opts.at && hasEntry(world, opts.at.map, opts.at.entry) ? opts.at : null
   const map = at ? at.map : save ? save.map : world.start.map
   const entry = at ? at.entry : save ? save.entry : world.start.entry
@@ -701,7 +701,7 @@ export function toSave(s: GameState): SaveData | null {
   // pedestal, to be taken again; else a tab closed here would keep the Prism and lose the ending.)
   const held = s.get?.item === 'prism' || (s.mode === 'finale' && s.finale?.set === 'won')
   return {
-    v: SAVE_VERSION,
+    v: SAVE_VERSION, coastWidth: 144,
     map: s.entry.map,
     entry: s.entry.entry,
     hp: s.hero.maxHp,
@@ -818,6 +818,7 @@ export function parseSave(raw: unknown): SaveData | null {
   const held = bItem(clean.selected)
   if (!held || (!(ART_IDS as readonly unknown[]).includes(clean.selected) && !held.owned(clean))) clean.selected = null
   return {
+    ...(r.coastWidth === 144 ? { coastWidth: 144 } : {}),
     v: SAVE_VERSION, map: r.map, entry: r.entry, hp: maxHp, maxHp,
     inv: clean, flags: extraFlags.length ? [...flags, ...extraFlags] : flags, rng: (r.rng as number) | 0, elapsed: Math.max(0, r.elapsed as number),
     ...(num(r.savedAt) && (r.savedAt as number) > 0 ? { savedAt: Math.floor(r.savedAt as number) } : {}),
