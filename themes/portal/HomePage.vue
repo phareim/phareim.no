@@ -95,7 +95,7 @@ let lastLinksOp = ''
 let lastNudgeOp = ''
 const lastLinkTf: string[] = []
 const lastLinkH: string[] = []
-const lastLinkMinW: string[] = []
+const lastLinkW: string[] = []
 
 function place(k: number, at: ((x: number, y: number, up: number) => { x: number; y: number }) | null) {
   if (!root.value || !copy.value || !links.value) return
@@ -122,7 +122,7 @@ function place(k: number, at: ((x: number, y: number, up: number) => { x: number
     const s = (kids[i] as HTMLElement).style
     if (tf !== lastLinkTf[i]) { s.transform = tf; lastLinkTf[i] = tf }
     if (h !== lastLinkH[i]) { s.height = h; lastLinkH[i] = h }
-    if (mw !== lastLinkMinW[i]) { s.minWidth = mw; lastLinkMinW[i] = mw }
+    if (mw !== lastLinkW[i]) { s.width = mw; lastLinkW[i] = mw }
   }
 }
 defineExpose({ place })
@@ -138,7 +138,7 @@ defineExpose({ place })
   overflow: hidden;
   pointer-events: none;
   color: var(--ink);
-  font-family: var(--font-person, system-ui, sans-serif);
+  font-family: var(--portal-copy);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -185,16 +185,16 @@ defineExpose({ place })
   position: absolute;
   inset: 0 0 auto;
   height: 42%;
-  background: linear-gradient(180deg, rgba(18, 11, 48, 0.6) 0%, rgba(18, 11, 48, 0.4) 70%, rgba(18, 11, 48, 0) 100%);
+  text-shadow: 0 1px 5px #100c2f80;
 }
 
 .site-wrap {
   position: relative;
   box-sizing: border-box;
   height: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: calc(var(--app-safe-top, 0px) + clamp(16px, 3.4vh, 32px)) calc(var(--app-safe-right, 0px) + clamp(20px, 4vw, 48px)) 0 calc(var(--app-safe-left, 0px) + clamp(20px, 4vw, 48px));
+  --edge: clamp(18px, 3.8vw, 6rem);
+  --top: calc(var(--app-safe-top, 0px) + clamp(10px, 3vh, 3rem));
+  padding: var(--top) calc(var(--app-safe-right, 0px) + var(--edge)) 0 calc(var(--app-safe-left, 0px) + var(--edge));
 }
 
 .site p,
@@ -204,28 +204,27 @@ defineExpose({ place })
 
 /* The first line is the page's own bar: whose site it is, and where. */
 .site .hp-eyebrow {
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 24px;
-  letter-spacing: -0.01em;
+  font-size: clamp(16px, min(1.9vw, 3.3vh), 2.5rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
 }
 
 .site .hp-meta {
   position: absolute;
-  top: calc(var(--app-safe-top, 0px) + clamp(16px, 3.4vh, 32px));
-  right: calc(var(--app-safe-right, 0px) + clamp(20px, 4vw, 48px));
-  font-size: 14px;
-  line-height: 24px;
-  color: var(--quiet);
-  font-variant-numeric: tabular-nums;
+  top: var(--top);
+  right: calc(var(--app-safe-right, 0px) + var(--edge));
+  font: 400 clamp(12px, min(1.3vw, 2.2vh), 1.6rem)/1.8 var(--portal-location);
+  letter-spacing: 0.075em;
 }
 
 .site h1 {
-  margin-top: clamp(20px, 6vh, 60px);
-  font-size: clamp(2.75rem, min(7.4vw, 11vh), 6.5rem);
-  font-weight: 500;
+  margin: clamp(14px, 3.2vh, 3rem) 0 0 -0.035em;
+  font-family: var(--portal-title);
+  font-size: min(8.1vw, 14.2vh);
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.055em;
   text-wrap: balance;
 }
 
@@ -234,20 +233,28 @@ defineExpose({ place })
 .site-spot-in { margin-top: clamp(8px, 2.4vh, 24px); }
 
 .site h2 {
+  font-family: var(--portal-title);
   font-size: clamp(2rem, min(4.6vw, 6.4vh), 3.25rem);
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
 .site .hp-lead {
-  max-width: 46em;
+  max-width: 36em;
   margin-top: clamp(10px, 2vh, 18px);
   font-size: clamp(1.0625rem, 1.7vw, 1.3125rem);
   font-weight: 400;
   line-height: 1.45;
   text-wrap: pretty;
+}
+
+.site-intro .hp-lead {
+  margin-top: 1.35vh;
+  font-size: clamp(16px, min(2.12vw, 3.72vh), 3rem);
+  line-height: 1.15;
+  letter-spacing: -0.026em;
 }
 
 .site .hp-handle {
@@ -270,6 +277,7 @@ defineExpose({ place })
 }
 
 .site-cta {
+  text-shadow: none;
   display: inline-block;
   margin-top: clamp(10px, 2vh, 18px);
   padding: 9px 16px;
@@ -308,17 +316,21 @@ defineExpose({ place })
   text-align: center;
   text-decoration: none;
   white-space: nowrap;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: clamp(11px, min(1.32vw, 2.3vh), 20px);
+  font-weight: 700;
   line-height: 20px;
   -webkit-tap-highlight-color: transparent;
 }
 
 .site--placed .site-link {
+  container-type: inline-size;
   position: absolute;
   top: 0;
   left: 0;
 }
+
+/* Keep the longest label within its sign's cell, including between phone sizes. */
+.site--placed .site-link span { font-size: min(1em, 15.5cqw); }
 
 .site-link span {
   padding: 1px 5px 2px;
@@ -432,11 +444,16 @@ defineExpose({ place })
   .site-cta { position: absolute; top: 22px; right: 0; margin: 0; padding: 7px 11px; font-size: 14px; line-height: 20px; }
 }
 
+@media (orientation: portrait) {
+  .site h1 { font-size: min(13.4vw, 11vh); margin-top: 5vh; }
+  .site-intro .hp-lead { font-size: min(4.5vw, 3.4vh); line-height: 1.3; }
+}
+
 @media (max-width: 620px) {
   .site-link { font-size: 10px; letter-spacing: -0.02em; }
   .site-link span { padding: 1px 2px 2px; }
   .site-links { gap: 9px; }
-  .site .hp-meta { font-size: 12px; max-width: 14em; text-align: right; line-height: 17px; }
+  .site .hp-meta { font-size: 11px; letter-spacing: 0.015em; }
 }
 
 @media (min-width: 621px) and (min-height: 880px) {
@@ -444,7 +461,7 @@ defineExpose({ place })
 }
 
 @media (max-width: 360px) {
-  .site h1 { margin-top: 12px; font-size: 2.5rem; }
+  .site h1 { margin-top: 3.6vh; }
   .site .hp-lead { margin-top: 6px; font-size: 15px; line-height: 1.35; }
   .site-link { font-size: 9px; letter-spacing: -0.02em; }
 }

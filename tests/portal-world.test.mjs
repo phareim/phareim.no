@@ -1,5 +1,5 @@
 // The town — phareim.no's front door, the west end of Neon Shrine's one
-// world: the world validates, the start view shows the name and two
+// world: the world validates, the town start view shows the home door and two
 // buildings on a phone and a desktop, the town has no enemies, the arcade's
 // cabinets are its ten games plus Adventure's, Pizza Rescue's, Nova's Solo Rescue's and Vector Horizon's links out, the two
 // DJs on the beach lead to Jam and the radio, every exit
@@ -572,13 +572,12 @@ describe('portal world', () => {
     assert.ok(!/mailto:|@[a-z0-9-]+\.[a-z]/i.test(text), 'the world carries an email address')
   })
 
-  it('shows the name and at least two buildings at the start, on a phone and on a desktop', () => {
+  it('frames the front door and at least two buildings on the square, with no neon on the house', () => {
     const s = P.createGame(W, { seed: 1 })
     const def = W.maps.overworld
-    const name = def.decals.find(d => d.text === 'PETTER HAREIM')
-    assert.ok(name.scale >= 2, `PETTER HAREIM scale ${name.scale} is too small`)
-    const nameW = (P.textWidth(name.text) * name.scale) / 16
-    const nameH = (7 * name.scale) / 16
+    const home = P.mapInfo(W, 'overworld').warps.find(w => w.to === 'home')
+    assert.ok(home, 'no door to the house')
+    assert.ok(!def.decals.some(d => d.text === 'PETTER HAREIM' || d.text === 'PHAREIM.NO'), 'the house still has roof lettering')
     // Building blocks: 4-connected runs of H (door tiles count as wall).
     const seen = new Set()
     const blocks = []
@@ -645,7 +644,7 @@ describe('portal world', () => {
       const visible = project(cssW, cssH, dpr)
       const rectInView = (x, z, w, h, y = 0) =>
         visible(x, z, y) && visible(x + w, z, y) && visible(x, z + h, y) && visible(x + w, z + h, y)
-      assert.ok(rectInView(name.x - nameW / 2, name.y, nameW, nameH, 1.5), `${label}: the name is cut off`)
+      assert.ok(rectInView(home.x, home.y, 1, 1) && rectInView(home.x, home.y, 1, 1, 1.5), `${label}: the front door is cut off`)
       // A building counts when at least two of its tiles (base or roof) show.
       const shown = blocks.filter(b => b.filter(([x, y]) => rectInView(x, y, 1, 1, 0) || rectInView(x, y, 1, 1, 1.5)).length >= 2)
       assert.ok(shown.length >= 2, `${label}: only ${shown.length} building(s) in view`)
@@ -987,7 +986,7 @@ describe('portal world', () => {
     const door = P.mapInfo(W, 'overworld').warps.find(w => w.to === 'library')
     assert.ok(door, 'no door to the library')
     assert.ok(door.x < TOWN_W, 'library is outside the town')
-    assert.ok(W.maps.overworld.decals.some(d => d.text === 'LIBRARY'), 'no LIBRARY sign on the roof')
+    assert.ok(!W.maps.overworld.decals.some(d => d.text === 'LIBRARY'), 'the library still has roof lettering')
     const def = W.maps.library
     assert.equal(def.ambient, 'library')
     // Bookshelves, sofas and patterned rugs for a cozy library vibe.

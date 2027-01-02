@@ -757,7 +757,7 @@ const input: GameInput = createInput({
 // ---- the front page (`world/stairs.ts`, `portal/HomePage.vue`) --------------------
 
 /** How the picture lies while the front page is up (`FrameUI.front`); `k` follows the hero down the stairs. */
-const front = { k: props.home ? 1 : 0, drop: 0.36, far: 1 }
+const front = { k: props.home ? 1 : 0, drop: 0.36, span: 12.5 }
 /** The next frame takes `k` as it is, without a glide: the hero has been put somewhere. */
 let frontSnap = true
 /** Walking by himself: down to the square, or up to the page. */
@@ -855,11 +855,13 @@ function tellFront(at: Place) { toldPlace = true; emit('front', front.k, at) }
 
 /** The page's measures by the screen's: how far the picture is let down, from how far off, and how wide the signs stand. */
 function fitFront(w: number, h: number) {
-  const tall = w < h
-  front.drop = tall ? 0.3 : h < 480 ? 0.42 : 0.37
-  front.far = 1.2
-  const across = tall ? 8.8 * front.far : Math.min(20.8, (11.3 * w) / Math.max(1, h)) * front.far
-  signs.gap = Math.min(2.4, (across + (tall ? 0.3 : -0.6)) / Math.max(1, SIGNS.length))
+  // Fit both doors on a desktop and the whole row of links on a phone. Use the same
+  // composition across changes of pixel scale, including when rotating a tablet.
+  const aspect = Math.max(0.25, w / Math.max(1, h))
+  front.span = Math.max(12.5, 12.2 / aspect)
+  front.drop = 0.356 + Math.max(0, 1 - aspect) * 0.14
+  // The back edge of the terrace is further away than the camera's focal plane.
+  signs.gap = Math.min(2.64, (front.span * aspect * 1.13) / Math.max(1, SIGNS.length))
 }
 
 // ---- views ---------------------------------------------------------------------

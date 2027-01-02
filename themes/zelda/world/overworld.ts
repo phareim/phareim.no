@@ -1,7 +1,7 @@
 /**
  * The overworld: one 144×48 map the camera scrolls over freely. The town
  * (PHAREIM.NO, phareim.no's front door) fills the west 40 columns: Petter's
- * house with his name on the roof, the terrace on top of it (the front page) and the stairs down through it
+ * house and the library with the terrace on top (the front page) and the stairs down through it
  * (`stairs.ts`), the arcade, the fountain, CHECK IN, the NEW LOOK
  * stall above the beach, the KODING KATA stand west of
  * Sleeper News (two nerds and their old computers; kata.phareim.no), the coast with
@@ -16,7 +16,7 @@
  * into the Paperwood (`paperwood.ts`). The pier ends at its last step: past the cape the sea is not recorded yet.
  *
  * The start stands out in the middle of the plaza (tile 17,10), facing Petter's
- * house, so the name and at least two buildings are in view on a phone and on a
+ * house, so its door and at least two buildings are in view on a phone and on a
  * desktop. tests/portal-world.test.mjs checks both. The town has no enemies.
  * Tile legend: types.ts. Marker chars are listed in `marks` below.
  */
@@ -161,11 +161,8 @@ export const OVERWORLD: MapDef = {
     { name: 'THE CROSSROADS', x: 112, y: 20, w: 20, h: 8, entry: 'crossroads' },
     { name: 'MIRROR LAKE', x: 112, y: 28, w: 32, h: 20, entry: 'lake' },
   ],
-  // The name on the roof of Petter's house, the library, the arcade's marquee, the newsstand's sign.
+  // Neon on the commercial roofs. The library has a wooden sign over its door.
   decals: [
-    { x: 17, y: 3.35, text: 'PETTER HAREIM', scale: 2, align: 'center', tone: 'cyan' },
-    { x: 17, y: 4.65, text: 'PHAREIM.NO', scale: 2, align: 'center', tone: 'gold' },
-    { x: 27.5, y: 3.85, text: 'LIBRARY', scale: 2, align: 'center', tone: 'amber' },
     { x: 8.5, y: 10.55, text: 'ARCADE', scale: 2, align: 'center', tone: 'rose' },
     { x: 6.5, y: 3.55, text: 'VIP', scale: 3, align: 'center', tone: 'gold' },
     // The newsstand's roof: the wordmark of sleeper.phareim.md, over the stand's own NEWS board.

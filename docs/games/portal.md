@@ -9,6 +9,14 @@ Facebook, phareim.md) is a link and a sign on the terrace; the link is the
 whole sign. Walk up to a sign and its text takes the place of the page's own;
 A opens it. Walking down the stairs takes the hero into the Neon Coast.
 A new profile needs a mark in `MARKS` (`zones/house.ts`); an unknown icon is a globe.
+
+The front page uses self-hosted Fraunces for the name, DM Sans for the copy
+and links, and IBM Plex Mono for the place. The three are local to the portal.
+The camera looks across the slate roofs towards the sea. A single background
+plane (`render/paper/terraceSky.ts`) carries the islands and town lights.
+Its shader moves the aurora, starlight and reflections, then blends back into
+the game's sky on the way downstairs. Reduced motion freezes the sky and smoke.
+
 **Beyond the terrace.** The A/B tape post stands beside the east road at the edge of town. In Whisper Woods the cream signs lead to Underskog, Flickr and Threads. Across the Mirror Lake bridge, the open book on the island table leads to Petter’s master’s thesis in NVA. Each asks before leaving. The links live in `world/overworld.ts` and their pixel art in `render/exits.ts`.
 
 
@@ -33,7 +41,7 @@ plain dusk sky.
 Coming back from a game (`portal.return`) lands in the town.
 
 The Neon Coast below is a small neon town you walk around in, and the west end
-of Neon Shrine's world. Petter's name is painted on the roof of his house.
+of Neon Shrine's world. Look for Petter's red house with the bike and the cat.
 The buildings lead to everything else on the site: the arcade (a cabinet
 per game, three more that leave for Nova & Rex: The Pizza Rescue on fighter.phareim.no, its
 sequel Nova's Solo Rescue on nova.phareim.no and Vector Horizon on space.phareim.no, the
@@ -346,9 +354,8 @@ LOG IN. Touch: tap a button; a tap beside the box closes it. The box is at
 most 360 px wide, centred above the bottom band.
 
 **The Library** (2026-12-06). A building on the north side of the square, east
-of Petter's house (10 tiles wide with `PETTER HAREIM`
-at scale 2 to make room; overworld cols 24–30, rows 3–7, `LIBRARY` in amber on
-the roof, door `Ł` at 27,7; the room is `LIBRARY` in `town.ts`, 17×11, back out
+of Petter's house (overworld cols 24–30, rows 3–7, a wooden Library sign over
+door `Ł` at 27,7; the room is `LIBRARY` in `town.ts`, 17×11, back out
 to entry `library`). Inside: warm reading-lamp lighting (`ambient: 'library'`
 plus amber/gold/cyan glows), four double bookshelves along the back wall with
 an unobstructed `LIBRARY` neon sign between them, framed prints, two velvet

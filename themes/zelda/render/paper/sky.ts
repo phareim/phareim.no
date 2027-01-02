@@ -12,6 +12,7 @@ import { lookOf } from '../looks/index'
 import type { MapKind } from '../../types'
 import { nightOf, type DayLook } from '../daylight'
 import { PAPER_PALETTE, PAPER_UNIFORMS } from './paperShader'
+import { terraceSky } from './terraceSky'
 
 export interface PaperSkyState {
   mapKind: MapKind
@@ -429,7 +430,8 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   // --- OUTDOOR PAPER THEATRE RIG (diorama-scaled tightly behind the map's north rim Z = 0) ---
   const outdoorGroup = new THREE.Group()
   outdoorGroup.name = 'paper-sky-outdoor'
-  root.add(outdoorGroup)
+  const terrace = terraceSky()
+  root.add(outdoorGroup, terrace.mesh)
 
   const wide = (SHEET_W * 3) / PX
   // Pre-baked Side A + Side B sky sheets blended on GPU via `uSideBMix`/`uFlipLine` (0 CPU repaints & 0 uploads on flip!).
@@ -625,11 +627,14 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
 
   function update(state: PaperSkyState): void {
     const isOverworld = state.mapKind === 'overworld'
-    outdoorGroup.visible = isOverworld
+    const words = isOverworld ? state.words ?? 0 : 0
+    outdoorGroup.visible = isOverworld && words < 1
     indoorGroup.visible = !isOverworld
 
     const poses = Math.max(1, state.poses ?? PAPER_PALETTE.defaultPoses)
     const poseT = state.reducedMotion ? 0 : Math.floor(state.time * poses) / poses
+    terrace.update(words, poseT)
+    if (words >= 1) return
     const sideB = Math.max(0, Math.min(1, state.sideMix ?? state.sideBMix ?? 0))
     const sideBStep = Math.round(sideB * 10)
 
@@ -672,7 +677,6 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
     const skyHorRaw = state.dayLook?.skyHorizon ?? ''
 
     const showReels = state.showReels !== false
-    const words = state.words ?? 0
     if (
       lookTag === lastOutLook &&
       Math.abs(state.focusX - lastOutFocusX) < 1e-4 &&
@@ -808,6 +812,7 @@ export function createPaperSky(skyGroup: THREE.Group): PaperSky {
   }
 
   function dispose(): void {
+    terrace.dispose()
     const zeroTex = (t: THREE.Texture) => {
       const img = t.image as HTMLCanvasElement | undefined
       if (img && typeof img.width === 'number') img.width = img.height = 0
