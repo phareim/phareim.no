@@ -1222,7 +1222,13 @@ describe('the Night Market arcade', () => {
         q.push([nx, ny])
       }
     }
-    for (const [x, y] of [[73, 5], [89, 9], [74, 16], [99, 16]]) {
+    const chef = placedExits().find(e => e.id === 'middag')
+    assert.deepEqual([chef.x, chef.y], [73, 6])
+    assert.ok(seen.has(key(73, 7)), 'Middag counter reachable from town without equipment')
+    for (let y = 4; y <= 6; y++) for (let x = 71; x <= 75; x++) {
+      assert.ok(P.solidTile(W, m, x, y, 'hero'), `can walk through the kitchen at ${x},${y}`)
+    }
+    for (const [x, y] of [[89, 9], [74, 16], [99, 16]]) {
       assert.ok(seen.has(key(x, y)), `Whisper Woods clearing ${x},${y} reachable without a map change or equipment`)
     }
     assert.ok(seen.has(key(door.x, door.y)), 'Night Market Arcade door is not reachable on foot from town start with zero locks')

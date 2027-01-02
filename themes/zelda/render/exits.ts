@@ -1790,7 +1790,7 @@ const BOOTHS: Record<string, BoothStyle> = {
 const boothStyle = (art?: string) => BOOTHS[art ?? ''] ?? BOOTHS.records!
 
 let speakerC: Canvas | null = null
-onForget(() => { chefC = boardC = kioskC = stallBackC = stallFrontC = kataBackC = kataFrontC = scopeC = termC = conC = speakerC = null })
+onForget(() => { kitchenC = boardC = kioskC = stallBackC = stallFrontC = kataBackC = kataFrontC = scopeC = termC = conC = speakerC = null })
 
 /** A wooden speaker box with a woven grille; the cone behind it breathes (live). */
 function speakerCanvas(): Canvas {
@@ -1893,7 +1893,7 @@ function lookTop(look: ExitLook): number {
     case 'sign': return 14
     case 'booth': return LIGHTS_TOP
     case 'stall': return STALL_H
-    case 'chef': return CHEF.length
+    case 'chef': return KITCHEN_H
     case 'profile': return 23
     case 'thesis': return 18
     case 'scope': return SCOPE_H
@@ -1935,13 +1935,123 @@ const CHEF = [
   '...khhk.khhk........',
   '...kkkk.kkkk........',
 ]
-let chefC: Canvas | null = null
-function drawChef(g: G, x: number, y: number) {
-  chefC ??= paintRows(CHEF, {
-    k: '#25152f', w: '#fffaff', b: '#a5bedd', h: '#512439', s: '#ffcb91', f: '#e98260',
-    r: '#ee324f', y: '#ffd35c', g: '#71d16c', c: '#ee773b', o: '#a83c31',
+const KITCHEN_W = 80
+const KITCHEN_H = 56
+const POT_X = 38
+const CHEF_FEET = 45
+let kitchenC: Canvas | null = null
+
+/** Five tiles of timber, with a striped canvas roof and a serving window. Only the steam moves. */
+function kitchen(): Canvas {
+  if (kitchenC) return kitchenC
+  const c = makeCanvas(KITCHEN_W, KITCHEN_H)
+  const g = c.getContext('2d')!
+  const ink = '#24152c', beam = '#814036', oak = '#c76b3e', light = '#ffb65b'
+  const cream = '#fff1be', red = '#e63646'
+  const box = (x: number, y: number, w: number, h: number, col: string) => r(g, col, x, y, w, h)
+
+  // Open window, plank wall and the two uprights.
+  box(6, 14, 68, 42, ink)
+  for (let x = 12; x < 68; x += 7) {
+    box(x, 21, 6, 21, '#492437')
+    box(x, 26, 1, 16, '#693040')
+  }
+  for (const x of [7, 68]) {
+    box(x, 19, 5, 35, beam)
+    box(x + 1, 20, 2, 33, oak)
+    box(x + 1, 23, 1, 16, light)
+    box(x, 37, 5, 2, ink)
+  }
+
+  // Red and vanilla awning. The stripes fan out towards the scalloped hem.
+  for (let y = 8; y <= 20; y++) {
+    const inset = Math.max(0, 15 - y)
+    const w = KITCHEN_W - inset * 2
+    box(inset, y, w, 1, ink)
+    if (y === 8) continue
+    for (let i = 0; i < 13; i++) {
+      const start = Math.round(i * (w - 2) / 13)
+      const end = Math.round((i + 1) * (w - 2) / 13)
+      const col = i % 2 ? (y < 16 ? cream : '#f8bf81') : (y < 16 ? red : '#ac1d48')
+      const cut = Math.max(0, y - 18)
+      box(inset + 1 + start + cut, y, end - start - 2 * cut, 1, y === 15 ? (i % 2 ? '#fffaff' : '#ff8170') : col)
+    }
+  }
+
+  // Enamel sign, brass tacks and two pendant lanterns.
+  box(15, 2, 50, 10, ink)
+  box(17, 0, 46, 14, ink)
+  box(16, 3, 48, 8, light)
+  box(18, 1, 44, 12, light)
+  box(19, 2, 42, 10, '#512036')
+  drawText(g, 'MIDDAG', Math.floor((KITCHEN_W - textWidth('MIDDAG')) / 2), 3, '#ffe962', '#af2f38')
+  for (const x of [5, 74]) {
+    box(x < 40 ? 20 : 59, 6, 2, 2, cream)
+    box(x, 20, 1, 5, ink)
+    box(x - 2, 23, 5, 11, ink)
+    box(x - 3, 25, 7, 7, '#c72c39')
+    box(x - 2, 25, 5, 7, '#ff852c')
+    box(x - 1, 25, 3, 6, '#fff68a')
+    box(x, 34, 1, 3, red)
+  }
+
+  // Spice jars on a shelf, a copper pan and a ladle on hooks.
+  box(13, 30, 15, 2, oak)
+  for (const [x, col] of [[14, '#80d488'], [19, '#ff7555'], [24, '#ffe777']] as const) {
+    box(x, 26, 3, 4, col)
+    box(x, 25, 3, 1, light)
+    box(x, 27, 1, 2, cream)
+  }
+  for (const x of [55, 62]) box(x, 21, 1, 7, light)
+  box(53, 27, 5, 3, '#96aec9')
+  box(54, 29, 3, 2, cream)
+  box(60, 26, 5, 7, oak)
+  box(59, 27, 7, 5, oak)
+  box(60, 27, 3, 2, light)
+  box(62, 31, 3, 1, beam)
+
+  const chef = paintRows(CHEF, {
+    k: ink, w: '#fffaff', b: '#a5bedd', h: '#512439', s: '#ffcb91', f: '#e98260',
+    r: red, y: '#ffd35c', g: '#71d16c', c: '#ee773b', o: '#a83c31',
   })
-  g.drawImage(chefC, x - 8, y - CHEF.length)
+  g.drawImage(chef, POT_X - 8, CHEF_FEET - CHEF.length)
+
+  // Serving board, stacked bowls, a checked towel and crates of fresh produce.
+  box(5, 42, 70, 4, ink)
+  box(6, 42, 68, 2, light)
+  box(6, 44, 68, 1, oak)
+  for (let x = 12; x < 68; x += 7) {
+    box(x, 46, 6, 8, beam)
+    box(x, 46, 6, 1, oak)
+    box(x + 1, 48, 1, 4, '#a55033')
+  }
+  for (const y of [39, 36]) {
+    box(19, y, 10, 1, cream)
+    box(20, y + 1, 8, 1, '#7bcdd3')
+    box(21, y + 2, 6, 1, '#5583a5')
+  }
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 12; x++) {
+    const checks = ((x >> 1) & 1) + ((y >> 1) & 1)
+    r(g, checks === 2 ? red : checks ? '#ff9781' : cream, 50 + x, 42 + y)
+  }
+  for (const x of [1, 64]) {
+    box(x, 46, 15, 10, ink)
+    for (let i = 0; i < 3; i++) {
+      const u = x + 1 + i * 4, v = i === 1 ? 41 : 43
+      box(u + 1, v - 2, 2, 3, '#70bb48')
+      box(u + 3, v - 3, 2, 3, '#b8e965')
+      box(u, v + 1, 5, 4, x === 1 ? red : '#ff872d')
+      box(u + 1, v, 3, 2, x === 1 ? '#ff7153' : '#ffcc43')
+    }
+    for (const y of [47, 51]) {
+      box(x + 1, y, 13, 3, oak)
+      box(x + 1, y, 13, 1, light)
+      box(x + 2, y + 1, 1, 1, beam)
+      box(x + 12, y + 1, 1, 1, beam)
+    }
+  }
+  kitchenC = c
+  return c
 }
 
 function drawSteam(g: G, x: number, y: number, t: number) {
@@ -2203,12 +2313,13 @@ export function queueExits(
         break
       }
       case 'chef': {
-        const feet = bottom - 3
+        const left = px - KITCHEN_W / 2
+        const top = bottom - KITCHEN_H
         items.push(
-          { x: e.x, y: e.y + 5 / T, actor: true, draw: () => drawChef(g, px, feet) },
-          { x: e.x, y: e.y + 5 / T, draw: () => drawSteam(g, px, feet, reduced ? 0 : t) },
+          { x: e.x, y: e.y + 0.5, big: true, actor: true, draw: () => g.drawImage(kitchen(), left, top) },
+          { x: e.x, y: e.y + 0.5 + 1 / T, draw: () => drawSteam(g, left + POT_X, top + CHEF_FEET, reduced ? 0 : t) },
         )
-        lights.push({ x: e.x + 0.35, y: e.y, r: 1.6, color: '#ffad56', a: 0.65 })
+        lights.push({ x: e.x, y: e.y, r: 3, color: '#ffad56', a: 0.8 })
         break
       }
       case 'profile':
