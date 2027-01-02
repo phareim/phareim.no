@@ -60,9 +60,13 @@ export const SIGNS: { icon: string; color: string }[] = []
 export const signs = { gap: 2.4, at: -1 }
 export const SIGN_Z = 1.2
 export const signX = (i: number) => STAIR_MID + (i - (SIGNS.length - 1) / 2) * signs.gap
-/** The sign the hero stands before, or -1. */
-export function signAt(x: number, z: number): number {
+/** While walking between two signs, keep the last one until the next takes over. */
+export function signAt(x: number, z: number, previous = -1): number {
   if (!onTerrace(x, z) || z > 1.95) return -1
-  for (let i = 0; i < SIGNS.length; i++) if (Math.abs(x - signX(i)) < signs.gap * 0.45) return i
+  const reach = signs.gap * 0.45
+  for (let i = 0; i < SIGNS.length; i++) if (Math.abs(x - signX(i)) < reach) return i
+  // Only an internal gap beside the previous sign can carry its text.
+  if (previous >= 0 && x > signX(0) && x < signX(SIGNS.length - 1)
+    && Math.abs(x - signX(previous)) < signs.gap) return previous
   return -1
 }

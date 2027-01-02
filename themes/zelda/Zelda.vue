@@ -835,7 +835,7 @@ function stepFront(dt: number) {
     if (on) clearReturn()
     emit('home', on)
   }
-  const at = map.id === 'overworld' ? signAt(hero.x, hero.y) : -1
+  const at = map.id === 'overworld' ? signAt(hero.x, hero.y, hero.vx ? signs.at : -1) : -1
   if (at !== signs.at) { signs.at = at; emit('sign', at) }
   ui.front = front.k > 0.001 ? front : null
 }

@@ -3,10 +3,10 @@
   <div ref="root" class="site" :class="{ 'site--placed': placed }" :inert="!active">
     <div class="site-sky" aria-hidden="true" />
     <div ref="copy" class="site-copy">
-      <div class="site-wrap">
+      <div class="site-wrap" :class="{ 'site-wrap--leaving': leaving }" :style="{ '--fade-out': fadeOutMs + 'ms' }">
         <!-- (The editable file's own markup: `homepage.html`.) -->
         <section class="site-intro" :class="{ 'site-intro--away': spot }" v-html="page.introHtml" />
-        <section class="site-spot" aria-live="polite">
+        <section class="site-spot" aria-live="polite" :inert="leaving">
           <div v-if="spot" :key="spot.id" class="site-spot-in" :style="{ '--accent': spot.accent }">
             <div v-html="spot.detailsHtml" />
             <a v-if="spot.href" class="site-cta" :href="spot.href" target="_blank" rel="noopener noreferrer">
@@ -83,7 +83,21 @@ const copy = ref<HTMLElement | null>(null)
 const links = ref<HTMLElement | null>(null)
 const nudge = ref<HTMLElement | null>(null)
 const placed = ref(false)
-const spot = computed(() => props.page.spots[props.at] ?? null)
+// The highlighted sign follows the hero immediately. Swap the words only at zero
+// opacity, using the latest destination if the hero changed direction mid-fade.
+const fadeOutMs = 120
+const target = computed(() => props.page.spots[props.at] ?? null)
+const spot = shallowRef(target.value)
+const leaving = computed(() => spot.value !== target.value)
+watch(leaving, (out, _, onCleanup) => {
+  if (!out) return
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    spot.value = target.value
+    return
+  }
+  const timer = window.setTimeout(() => { spot.value = target.value }, fadeOutMs)
+  onCleanup(() => window.clearTimeout(timer))
+})
 
 /** How high a sign stands over the terrace, tiles, and how much room a label takes above it, px. */
 const SIGN_H = 2.25
@@ -263,7 +277,19 @@ defineExpose({ place })
   color: var(--quiet);
 }
 
-.site-spot-in { animation: site-in 0.18s ease-out; }
+/* Keep the site name and location still while the text beneath them changes. */
+.site-wrap :is(.site-intro > :not(.hp-eyebrow, .hp-meta), .site-spot-in) {
+  transition: opacity 160ms ease-out;
+}
+
+.site-wrap--leaving :is(.site-intro > :not(.hp-eyebrow, .hp-meta), .site-spot-in) {
+  opacity: 0;
+  transition: opacity var(--fade-out) ease-in;
+}
+
+@starting-style {
+  .site-wrap :is(.site-intro > :not(.hp-eyebrow, .hp-meta), .site-spot-in) { opacity: 0; }
+}
 
 .site-spot .hp-tags {
   display: none;
@@ -293,10 +319,6 @@ defineExpose({ place })
 
 .site-cta:hover { background: #ffffff; }
 .site-cta:active { transform: scale(0.96); }
-
-@keyframes site-in {
-  from { opacity: 0; transform: translateY(6px); }
-}
 
 /* ---- The links: a row of words until the world is here, then each over its sign ---- */
 .site-links {
@@ -478,9 +500,9 @@ defineExpose({ place })
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .site-spot-in,
   .site-nudge-dot { animation: none; }
   .site--placed .site-nudge:not(.site-nudge--gone) { animation-duration: 0s; animation-delay: 0s; }
+  .site-wrap :is(.site-intro > :not(.hp-eyebrow, .hp-meta), .site-spot-in),
   .site-sky,
   .site-nudge,
   .site-cta { transition: none; }
