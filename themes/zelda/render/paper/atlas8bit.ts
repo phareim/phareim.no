@@ -22,7 +22,7 @@ import { atlasBeyond, beyondTile } from '../beyond'
 import { DECAL_COLOR, drawDecals } from '../decals'
 import { exitTiles } from '../exits'
 import { HANDMADE } from './handmade'
-import { printTerraceFront } from './terraceFront'
+import { printTownFront } from './townFront'
 import { drawFloorMarks } from '../floorMarks'
 import { foePic } from '../pics'
 import { makeCanvas } from '../sheet'
@@ -115,11 +115,13 @@ export interface BuildingBox {
   doorCols: number[]
   /** Which end of the terrace rests on this building, if any. */
   terrace?: 'home' | 'library'
+  /** The two halls on the west side of the square, identified by their doors. */
+  hall?: 'vip' | 'arcade'
 }
 
 const pitchOf = (b: BuildingBox) => Math.min(0.84, 0.4 + b.roofRows * 0.11)
-/** The two taller fronts support the terrace, with both ridges level with its deck. */
-export const eavesOf = (b: BuildingBox) => b.terrace ? TERRACE.y - pitchOf(b) : 1.72
+/** The four town roofs share the height of the terrace deck. */
+export const eavesOf = (b: BuildingBox) => b.terrace || b.hall ? TERRACE.y - pitchOf(b) : 1.72
 /** The ridge of a house's roof: how high, and how far south. (A house under three rows deep has a flat one.) */
 export function ridgeOf(b: BuildingBox): { y: number; z: number } {
   const depth = b.y1 + 1 - b.y0
@@ -839,6 +841,10 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     viewBlocks = []
 
     for (const b of buildings) {
+      if (map.id === 'overworld' && b.doorCols.length) {
+        const to = info.warps.find(w => w.y === b.y1 && b.doorCols.includes(w.x))?.to
+        if (to === 'vip' || to === 'arcade') b.hall = to
+      }
       for (let y = b.y0; y <= b.y1; y++) {
         for (let x = b.x0; x <= b.x1; x++) {
           buildingMask[y * cols + x] = 1
@@ -1362,7 +1368,7 @@ export function createPaperMapAtlas(world: World, s: GameState): PaperMapAtlas {
     // A line of ink round the roof and the front of each house: inside the cream edge its cards are cut with (`terrain.ts`).
     archBaseCtx.fillStyle = '#1a0f2a'
     if (kind === 'overworld') for (const b of buildings) {
-      if (b.terrace) printTerraceFront(archBaseCtx, b)
+      if (b.terrace || b.hall) printTownFront(archBaseCtx, b)
       const [x, w] = [b.x0 * T, (b.x1 + 1 - b.x0) * T]
       for (const [y0, y1] of [[b.y0, b.y0 + b.roofRows], [b.wallTopRow, b.y1 + 1]] as const) {
         const [y, h] = [y0 * T, (y1 - y0) * T]

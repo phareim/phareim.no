@@ -66,8 +66,9 @@ the arcade. `tests/portal-world.test.mjs` checks both.
   The northern lights keep to the right on wide screens and below the text on phones.
 - **North**: Petter's red house (door → `home` interior) and the blue-green
   library with a sign above the door. Both have plain slate roofs.
-- **West**: THE ARCADE, a big building with a neon marquee decal (door →
-  `arcade` interior).
+- **West**: VIP in gold above a velvet rope. Four clear rows separate it
+  from THE ARCADE, with its pink marquee and glowing cabinets in the windows.
+  Both have slate roofs and awnings over their double doors.
 - **East**: a road straight into Whisper Woods. Above the beach stands NEW LOOK (exit
   `look`, look `stall`, target `{ panel: 'look' }`): the hero's hair, clothes
   and colours are changed at its mirror (`docs/games/neon-shrine.md` → "The

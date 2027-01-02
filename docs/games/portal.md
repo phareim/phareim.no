@@ -121,6 +121,14 @@ session. Back from a URL through the browser's page cache, `pageshow`
 restarts at the exit; a theme exit that has not navigated after 2.5 s
 comes back too. TO TOWN, NEW GAME and a new quest clear `portal.return`.
 
+**West of the square.** The VIP hall and the arcade share the slate roofs and painted
+boards of the terrace houses. The gold sign, curtains and chandeliers mark VIP.
+The pink marquee and six lit screens mark the arcade. Its facade spans columns
+4–12, rows 13–17, with the door at 8,17 and the return on the pavement at 8,18.
+Rows 9–12 are clear between the rope and the arcade. The door destinations
+identify both halls for `render/paper/townFront.ts`, the awnings in `terrain.ts`
+and the arcade's rooftop figure in `zones/coast.ts`.
+
 **The arcade's layout** (2026-10-13). Four cabinets stand on the island
 between the two pillars (5,4 and 10,4), straight ahead of the door: Pizza
 Rescue (6,4) and its sequel Solo Rescue (7,4) side by side left of the

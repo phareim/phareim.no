@@ -1064,6 +1064,21 @@ describe('the VIP hall', () => {
     for (const [x, y] of rope) assert.equal(P.TILE_INFO[s.map.tiles[y * s.map.w + x]].solid, true)
   })
 
+  it('leaves room to walk past the rope and returns players to the pavement outside the arcade', () => {
+    const g = session()
+    const vip = door()
+    const arcade = P.mapInfo(W, 'overworld').warps.find(w => w.to === 'arcade')
+    for (let y = vip.y + 2; y <= vip.y + 5; y++) {
+      for (let x = vip.x - 1; x <= arcade.x; x++) {
+        assert.ok(!P.solidTile(W, g.s.map, x, y, 'hero'), `blocked approach at ${x},${y}`)
+      }
+    }
+    walkTo(g, vip.x, vip.y + 2)
+    goToMap(g, 'arcade')
+    goToMap(g, 'overworld')
+    assert.deepEqual([Math.floor(g.s.hero.x), Math.floor(g.s.hero.y)], [arcade.x, arcade.y + 1])
+  })
+
   it('is closed to a visitor who is not logged in: the rope holds and the guard asks for the login', () => {
     const g = session()
     const d = door()

@@ -971,6 +971,23 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       uvWallTR,
     )
 
+    if (b.hall && b.doorCols[0] !== undefined) {
+      // Project the striped lintel over the step, with a row of lights on its lip.
+      const l = b.doorCols[0] - 0.5
+      const r = l + 2
+      const v = b.wallTopRow
+      const y = yWall - 0.28
+      const z = z1 + 0.48
+      meshB.quad(
+        [l, yWall, z1], [l, y, z], [r, y, z], [r, yWall, z1], [0, 0.86, 0.5],
+        mapUV(a, l, v), mapUV(a, l, v + 5 / T), mapUV(a, r, v + 5 / T), mapUV(a, r, v),
+      )
+      meshB.quad(
+        [l, y, z], [l, y - 0.19, z], [r, y - 0.19, z], [r, y, z], [0, 0, 1],
+        mapUV(a, l, v + 5 / T), mapUV(a, l, v + 8 / T), mapUV(a, r, v + 8 / T), mapUV(a, r, v + 5 / T),
+      )
+    }
+
     // The sides are boarded (a texture of their own: the map's picture has nothing for them).
     const board = (z: number, y: number): [number, number] => [z, y / yWall]
     sideB.quad([x0, yWall, z0], [x0, yBase, z0], [x0, yBase, z1], [x0, yWall, z1], [-1, 0, 0], board(z0, yWall), board(z0, 0), board(z1, 0), board(z1, yWall))
@@ -1016,17 +1033,31 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
       const bLen = Math.hypot(backSpan, yPitch) || 1
       const nBack: [number, number, number] = [0, backSpan / bLen, -yPitch / bLen]
       const tileW = rx1 - rx0
-      roofBackB.quad(
-        [rx0, yWall, zEaveN],
-        [rx0, yRidge, zRidge],
-        [rx1, yRidge, zRidge],
-        [rx1, yWall, zEaveN],
-        nBack,
-        [0, 0],
-        [0, backSpan],
-        [tileW, backSpan],
-        [tileW, 0],
-      )
+      if (b.hall) {
+        // Repeat a clear strip of the front slate down the back, outside the neon sign.
+        const u = b.x0 + 4 / T
+        const v = b.y0 + 3 / T
+        for (let x = rx0; x < rx1; x += 0.5) {
+          const end = Math.min(x + 0.5, rx1)
+          const right = u + end - x
+          meshB.quad(
+            [x, yWall, zEaveN], [x, yRidge, zRidge], [end, yRidge, zRidge], [end, yWall, zEaveN],
+            nBack, mapUV(a, u, v + backSpan), mapUV(a, u, v), mapUV(a, right, v), mapUV(a, right, v + backSpan),
+          )
+        }
+      } else {
+        roofBackB.quad(
+          [rx0, yWall, zEaveN],
+          [rx0, yRidge, zRidge],
+          [rx1, yRidge, zRidge],
+          [rx1, yWall, zEaveN],
+          nBack,
+          [0, 0],
+          [0, backSpan],
+          [tileW, backSpan],
+          [tileW, 0],
+        )
+      }
 
       sideB.tri([x0, yRidge, zRidge], [x0, yWall, z0], [x0, yWall, z1], [-1, 0, 0], board(zRidge, yRidge), board(z0, yWall), board(z1, yWall))
       sideB.tri([x1, yRidge, zRidge], [x1, yWall, z1], [x1, yWall, z0], [1, 0, 0], board(zRidge, yRidge), board(z1, yWall), board(z0, yWall))

@@ -484,10 +484,11 @@ function dress(ctx: ZoneBuildContext): void {
   if (hut) glow(47, hut.z + 0.4, hut.y + 0.6, '#ffba48', 3, 0.5)
   const curl = cut(10, 14, smoke, null)
   const puffs = chim ? Array.from({ length: 3 }, () => float(curl, chimneyX, chim.y, chim.z - 0.1)) : []
-  const arcade = ctx.atlas.buildings.find(o => o.x0 <= 8 && o.x1 >= 8 && o.y0 <= 12 && o.y1 >= 12)
+  const arcade = ctx.atlas.buildings.find(o => o.hall === 'arcade')
   const top = arcade && ridgeOf(arcade)
-  const signs = top ? [false, true].map(s => float(cut(26, 24, invader(s)), 11.4, top.y - 0.1, top.z - 0.05)) : []
-  if (top) glow(11.4, top.z + 0.5, top.y + 0.7, '#ff2fa0', 3.4, 0.5)
+  const alienX = arcade ? arcade.x0 + 1.4 : 0
+  const signs = top ? [false, true].map(s => float(cut(26, 24, invader(s)), alienX, top.y - 0.1, top.z - 0.05)) : []
+  if (top) glow(alienX, top.z + 0.5, top.y + 0.7, '#ff2fa0', 3.4, 0.5)
   const arcade2 = ctx.atlas.buildings.find(o => o.x0 <= 125 && o.x1 >= 125 && o.y0 <= 3 && o.y1 >= 3)
   const top2 = arcade2 && ridgeOf(arcade2)
   const signs2 = top2 ? [false, true].map(s => float(cut(26, 24, joystick(s)), 125.5, top2.y - 0.1, top2.z - 0.05)) : []
