@@ -187,9 +187,9 @@ export interface MenuTabTarget { id: MenuPage; label: string; active: boolean; b
 /** Puts a world point (tiles; `z` tiles up off the ground) on the scene (logical px). */
 export type Place = (x: number, y: number, z?: number) => Vec
 export interface Vec { x: number; y: number }
-/** A queued thing (see `Item`); `hero` marks the hero's own. */
+/** Actors stand on their own feet. The hero also squashes on landing. */
 /** `tree`: the beach tree, which the 16-bit look paints as its own (`iso/flora.ts` `floraWithVisitor`, part 17). */
-export type SceneItem = Item & { hero?: boolean; tree?: boolean }
+export type SceneItem = Item & { actor?: boolean; hero?: boolean; tree?: boolean }
 
 /**
  * An effect in the world (tiles), drawn over the lit scene. `star`: an impact's four rays; `slash`: a cut across a
@@ -1583,11 +1583,13 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
     twinList = m.enemies
     queueProps(g, world, s, cx, cy, qw, qh, time, ui.reducedMotion, items, lights, flat)
     for (const it of items) it.big = true
-    if (!ui.attract && kind === 'overworld') {
-      queueWildlife(g, s, cx, cy, time, ui.reducedMotion, (dayOf(drawing)?.sun ?? 0.12) < 0.08, items)
+    if (!ui.attract) {
+      const firstActor = items.length
+      if (kind === 'overworld') queueWildlife(g, s, cx, cy, time, ui.reducedMotion, (dayOf(drawing)?.sun ?? 0.12) < 0.08, items)
+      queueLife({ g, s, cx, cy, time, reduced: ui.reducedMotion, sun: kind === 'overworld' ? dayOf(drawing)?.sun ?? 0.12 : -1, kind, look: def.look, items, lights })
+      queueLuna(g, s, cx, cy, items, lights)
+      for (let i = firstActor; i < items.length; i++) items[i]!.actor = true
     }
-    if (!ui.attract) queueLife({ g, s, cx, cy, time, reduced: ui.reducedMotion, sun: kind === 'overworld' ? dayOf(drawing)?.sun ?? 0.12 : -1, kind, look: def.look, items, lights })
-    if (!ui.attract) queueLuna(g, s, cx, cy, items, lights)
     if (!ui.attract && s.echo) {
       const e = s.echo
       items.push({ x: e.x, foot: 6 / T, y: e.y, draw: () => drawEcho(g, s, cx, cy, lights) })
@@ -1663,6 +1665,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
         x: n.x,
         foot: 6 / T,
         y: n.y,
+        actor: n.look !== 'tree' && n.look !== 'bonfire' && n.look !== 'boatlet',
         big: n.look === 'tree' || !!folkPic(n.look)?.big,
         ...(n.look === 'tree' ? { tree: true } : {}),
         ...(n.look === 'boatlet' ? { afloat: true } : {}),
@@ -1718,7 +1721,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       }
       if (roomed(kind) && e.cell !== s.zoneIndex && !(s.scroll && e.cell === s.scroll.index)) continue
       if (unseen(e, s)) continue
-      items.push({ x: e.x, foot: e.r + 1 / T, ay: e.y, y: e.kind === 'eye' ? e.y + 0.4 : e.y, big: BIG.has(e.kind), draw: () => drawEnemy(g, s, e, cx, cy, lights) })
+      items.push({ x: e.x, foot: e.r + 1 / T, ay: e.y, actor: true, y: e.kind === 'eye' ? e.y + 0.4 : e.y, big: BIG.has(e.kind), draw: () => drawEnemy(g, s, e, cx, cy, lights) })
       // The king's shards hurt where they are: each stands there by itself, and one behind him shows in front of him.
       if (e.kind === 'king' && e.ai.mode !== 'down') for (let i = 0; i < 4; i++) {
         if (!((e.ai.shards as number) & (1 << i))) continue
@@ -1741,7 +1744,7 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World): Rendere
       items.push({ x: o.x, foot: 5 / T, y: o.y, draw: () => { shadow(g, o.x * T - cx, o.y * T - cy + 4, 8); put(g, o.kind === 'rock' ? 'rock' : 'pot', o.x * T - cx, o.y * T - cy + 8 - o.z * T * 1.4) } })
     }
     if (!ui.attract && s.hero.x > -10 && !m.enemies.some(e => !e.dead && foePic(e.kind)?.hero?.(e, s))) {
-      items.push({ x: s.hero.x, foot: 6 / T, y: s.hero.y, hero: true, draw: () => drawHero(g, s, cx, cy, lights) })
+      items.push({ x: s.hero.x, foot: 6 / T, y: s.hero.y, actor: true, hero: true, draw: () => drawHero(g, s, cx, cy, lights) })
       // A crumb of the lip lets go under his feet, and is gone; if he stays, another.
       const lip = s.hero.lip
       const fell = lip && !ui.reducedMotion ? (lip.t % 1.7) * 2 : 1

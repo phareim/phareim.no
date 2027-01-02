@@ -10,7 +10,7 @@
  * corner tabs on wall boards, vertical fold-spine creases on wide folded props,
  * curved CRT glass sheen + live phosphor scanlines + 2 px neon halation spill onto
  * surrounding matte paper frames, and mounts them as upright 3D shadow-casting
- * standees slotted into corrugated-cardboard easel foot-tabs:
+ * standees with slotted cardboard feet for props:
  *   - Zero-readback 2D Command-Signature Recorder (`ScratchRecorder`): dry-runs
  *     `it.draw()` with origin-relative coordinates (immune to sub-pixel `cx/cy`
  *     jitter & bobbing `lift`) and 7-step quantized `globalAlpha`, serving 99.8%+
@@ -136,7 +136,7 @@ function createContactShadowTexture(): THREE.CanvasTexture {
 
 /**
  * Build a crisp 32×16 slotted corrugated-cardboard easel base tab texture once
- * for all upright grounded standees (warm kraft base, cream cut rim, dark centre slot).
+ * for upright props (warm kraft base, cream cut rim, dark centre slot).
  */
 function createFootTabTexture(): THREE.CanvasTexture {
   const w = 32
@@ -1397,7 +1397,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
   const flips = new Map<string, FlipState>()
   let lastMapId = ''
   let lastLiveEmissive = -1
-  // Tactile 110ms cardstock landing & roll squash state for the hero standee (bottom pinned in easel tab).
+  // Tactile 110ms cardstock landing & roll squash state for the hero standee (feet pinned to the ground).
   const SQUASH_S = 0.11
   let wasHeroAir = false
   let wasHeroRoll = false
@@ -2790,7 +2790,9 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
 
       const leftTiles = (trimX0 - capAx) / T
       const rightTiles = (trimX0 + trimW - capAx) / T
-      const footBiasPx = resolvedTranslucent ? 0 : resolvedPad
+      // Only two of the three padding rows are paper. Put the visible edge on
+      // the ground for actors (also the hand height in blow.ts), leaving props in their slots.
+      const footBiasPx = resolvedTranslucent ? 0 : it.actor ? 2 : resolvedPad
       const botTiles = (capAy - (trimY0 + trimH) + footBiasPx) / T
       const topTiles = (capAy - trimY0 + footBiasPx) / T
 
@@ -2859,16 +2861,17 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
       // 7. Batch ground-level contact shadow + slotted cardboard easel foot-tab into shared InstancedMeshes.
       if (!resolvedTranslucent && !it.wall && !it.tile && ek > 0.15) {
         ensureShadowCapacity(shadowCount + 1)
-        const airLift = Math.max(0, botTiles + (it.z ?? 0))
+        // Measure lift from the sprite itself, independent of the transparent margin.
+        const airLift = Math.max(0, (capAy - resolvedMinY - resolvedBoxH) / T + (it.z ?? 0))
         const airShrink = Math.max(0.35, 1 - airLift * 0.35)
-        const footW = Math.max(0.45, Math.min(3.6, (resolvedBoxW / T) * 0.88)) * airShrink
+        const footW = Math.max(0.45, Math.min(3.6, (resolvedBoxW / T) * (it.actor ? 1.18 : 0.88))) * airShrink
         const footD = Math.max(0.28, Math.min(1.1, footW * 0.42)) * airShrink
-        instPos.set(it.x + localCenterX + degaussShift, groundY + 0.01, zWorld - 0.02)
+        instPos.set(it.x + localCenterX + degaussShift, groundY + 0.01, it.actor ? zWorld : zWorld - 0.02)
         instScale.set(footW * scale, 1, footD * scale)
         instMatrix.compose(instPos, instQuat, instScale)
         shadowInstanced.setMatrixAt(shadowCount++, instMatrix)
 
-        if (ek > 0.25 && airLift < 0.14 && resolvedBoxW >= 8 && !it.afloat) {
+        if (!it.actor && ek > 0.25 && airLift < 0.14 && resolvedBoxW >= 8 && !it.afloat) {
           ensureFootTabCapacity(footTabCount + 1)
           const tabW = Math.max(0.46, Math.min(3.2, (resolvedBoxW / T) * 0.78))
           const tabD = Math.max(0.24, Math.min(0.56, tabW * 0.3))

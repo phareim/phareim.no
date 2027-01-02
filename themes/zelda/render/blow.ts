@@ -104,7 +104,7 @@ export interface Blow {
 
 /** His hand over his feet, px; how far a card's drawing stands over its own foot (its border), and how it leans (`paper/standees.ts`). */
 const HAND = 7
-const RAISED = 3
+const RAISED = 2
 const LEAN = Math.PI / 15
 
 /** Where his hand is on the picture, how wide and how high one px of his drawing is there, and whether he is a card (with its border round him). */
