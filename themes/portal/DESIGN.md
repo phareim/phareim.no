@@ -1,7 +1,7 @@
 # The Portal — design
 
 phareim.no is a small neon town you walk around in, drawn with the Neon
-Shrine engine and art, and its front page is a roof terrace in it. Petter's name is painted into the world. The
+Shrine engine and art, and its front page is a roof terrace in it. Petter's name sits over the night sky. The
 buildings lead to everything else on the site: an arcade hall with a cabinet
 per game, Petter's own house (who he is, where to find him), and a kiosk and
 signs for the public projects. It replaces the Player One theme (retired)
@@ -60,14 +60,12 @@ direction. At the start a phone (≈15×28 tiles) sees the name, the house and
 the newsstand; a desktop (≈18×11) sees the name, the house and the end of
 the arcade. `tests/portal-world.test.mjs` checks both.
 
-- **Start**: out in the middle of the plaza (tile 17,10), facing up at the
-  name, with the house door visible behind and the fountain opening right
-  beside.
-- **The name**: `PETTER HAREIM` as a scale-3 decal painted across the roof
-  of Petter's house, with `PHAREIM.NO` smaller under it. The most visible
-  thing on the first screen. Two rows of trees above keep it clear of the
-  radio widget on phones.
-- **North**: Petter's house, 15 wide, under the name (door → `home` interior).
+- **Start**: on the terrace, with six profile signs and a view of the fjord.
+  The stairs lead to the square beside the fountain.
+- **The name**: set once in Fraunces in the editable HTML over the sky.
+  The northern lights keep to the right on wide screens and below the text on phones.
+- **North**: Petter's red house (door → `home` interior) and the blue-green
+  library with a sign above the door. Both have plain slate roofs.
 - **West**: THE ARCADE, a big building with a neon marquee decal (door →
   `arcade` interior).
 - **East**: a road straight into Whisper Woods. Above the beach stands NEW LOOK (exit

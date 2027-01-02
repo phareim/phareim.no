@@ -6,7 +6,15 @@
  * the ending panel and the hidden link list live in Landing.vue.
  */
 
+@import "@fontsource/fraunces/latin-700.css";
+@import "@fontsource/dm-sans/latin-400.css";
+@import "@fontsource/dm-sans/latin-700.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+
 :root {
+  --portal-title: "Fraunces", Georgia, serif;
+  --portal-copy: "DM Sans", var(--font-person);
+  --portal-location: "IBM Plex Mono", var(--font-machine);
   --portal-bg: #0b0616;
   --portal-text: #e8f6ff;
   --portal-text-muted: rgba(232, 246, 255, 0.66);

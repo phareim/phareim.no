@@ -35,7 +35,7 @@ import {
   CUTOUT_PAD_X,
   TERRAIN_STEP_Y,
   TIER_Y,
-  EAVES_Y,
+  eavesOf,
   ridgeOf,
   type BuildingBox,
   type PaperMapAtlas,
@@ -952,7 +952,7 @@ export function createPaperTerrain(terrainGroup: THREE.Group): PaperTerrain {
     const z1 = b.y1 + 1
     const depth = z1 - z0
     const yBase = 0.0
-    const yWall = EAVES_Y
+    const yWall = eavesOf(b)
 
     // 1. South front facade (+Z): exact classic 2-row wall pixels (windows, neon sign M, doorway D!).
     const uvWallTL = mapUV(a, b.x0, b.wallTopRow)

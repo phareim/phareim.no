@@ -2391,10 +2391,15 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
     let prevWz = -Infinity
     let stackCount = 0
 
+    // From up on the terrace, a hovering item on the square can cover a front
+    // door. Stand the square's figures up as the player starts down the stairs.
+    const squareScale = ui.front ? smoothstep01((1 - ui.front.k) * 4) : 1
     for (let oi = 0; oi < ordered.length; oi++) {
       const ord = ordered[oi]!
       const it = ord.item
       const wz = ord.wz
+      const scale = it.hero ? 1 : squareScale
+      if (!scale) continue
       const cap = it.big ? BIG_CAP : SMALL_CAP
       const capW: number = cap.w
       const capH: number = cap.h
@@ -2837,7 +2842,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
         near = it.front / Math.max(1, slot.pivot.position.distanceTo(input.eye))
         slot.pivot.position.lerp(input.eye, near)
       }
-      slot.pivot.scale.setScalar(1 - near)
+      slot.pivot.scale.setScalar((1 - near) * scale)
 
       const tiltRad = lerp(-Math.PI * 0.495, it.wall ? (-3 * Math.PI) / 180 : -CARD_LEAN, ek)
       slot.pivot.rotation.set(tiltRad, flipYaw, 0)
@@ -2859,7 +2864,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
         const footW = Math.max(0.45, Math.min(3.6, (resolvedBoxW / T) * 0.88)) * airShrink
         const footD = Math.max(0.28, Math.min(1.1, footW * 0.42)) * airShrink
         instPos.set(it.x + localCenterX + degaussShift, groundY + 0.01, zWorld - 0.02)
-        instScale.set(footW, 1, footD)
+        instScale.set(footW * scale, 1, footD * scale)
         instMatrix.compose(instPos, instQuat, instScale)
         shadowInstanced.setMatrixAt(shadowCount++, instMatrix)
 
@@ -2868,7 +2873,7 @@ export function createPaperStandees(actorGroup: THREE.Group): PaperStandees {
           const tabW = Math.max(0.46, Math.min(3.2, (resolvedBoxW / T) * 0.78))
           const tabD = Math.max(0.24, Math.min(0.56, tabW * 0.3))
           instPos.set(it.x + localCenterX + degaussShift, groundY + 0.016, zWorld - 0.01)
-          instScale.set(tabW, 1, tabD)
+          instScale.set(tabW * scale, 1, tabD * scale)
           instMatrix.compose(instPos, instQuat, instScale)
           footTabInstanced.setMatrixAt(footTabCount++, instMatrix)
         }

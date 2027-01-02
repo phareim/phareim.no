@@ -454,7 +454,7 @@ export function createPaperStage(): PaperStage {
     // (A phone's rooms are tall enough to show their walls already.)
     const into = look && !isPortrait ? look : null
     if (into) paperDist *= into.far
-    if (front) paperDist *= lerp(1, front.far, front.k)
+    if (front) paperDist = lerp(paperDist, front.span * 0.5 / tanHalf, front.k)
     const dist = lerp(classicDist, paperDist, ek)
 
     // 3. Measure actual zoomed ground half-spans at k = 1 so camera clamping and north-horizon tilt
@@ -514,7 +514,9 @@ export function createPaperStage(): PaperStage {
         ? Math.max(32, clampedTilt - horizonRelax * northHorizon)
         : Math.min(72, clampedTilt + 3) - (into?.low ?? 0)
     // At k = 0 pitch to 88.5° (near straight top-down looking north, zero gimbal lock).
-    const pitchDeg = lerp(88.5, targetPitchDeg, ek)
+    // From the terrace, look across the roofs so both front doors are in view.
+    // Recover the town's normal pitch as the hero descends.
+    const pitchDeg = lerp(88.5, lerp(targetPitchDeg, 22 + 14 * Math.max(0, 1 - aspect), front?.k ?? 0), ek)
     const pitchRad = (pitchDeg * Math.PI) / 180
 
     const visibleVertSpan = 2 * dist * tanHalf

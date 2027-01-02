@@ -9,12 +9,12 @@
  */
 import * as THREE from 'three'
 import { dither, INK, Plate } from '../../foes/cutout'
-import { ridgeOf } from '../atlas8bit'
+import { eavesOf, ridgeOf } from '../atlas8bit'
 import { createPaperDepthMaterial, createPaperStandeeMaterial } from '../paperShader'
 import { DAY, DAY_LENGTH } from '../../../engine/day'
 import { SIGNS, SIGN_Z, STAIRS, STAIR_MID, TERRACE, signX, signs as front } from '../../../world/stairs'
 import { graves } from './coast/graves'
-import { SIGN_LIT, buildHouseTop, profileSign } from './house'
+import { SIGN_LIT, bicycle, buildHouseTop, geranium, librarySign, profileSign, stoopCat } from './house'
 import type { ZoneBuildContext, ZonePropModule } from './types'
 
 const PX = 16
@@ -156,7 +156,15 @@ const stairLantern: Draw = (p) => {
   post(p, 4, 10, 16)
   lantern(p, 5.5, 6, AMBER)
 }
-const puff = (r: number): Draw => p => p.disc(5, 5, r, r * 0.86, (x, y) => (dither(x, y, 0.3 + (y - 3) / 9) ? '#a99bc4' : '#e6dcec'), { shade: '#8a7aa8' })
+/** Overlapping curls without the dark cut-paper outline of solid things. */
+const smoke: Draw = p => {
+  for (let y = 0; y < 14; y++) {
+    const x = 3 + Math.round(2 * Math.sin(0.36 * y))
+    const w = y < 2 || y > 11 ? 3 : 5
+    p.dot(x, y, '#b6abc9', w)
+    p.dot(x + w - 1, y, '#887da7')
+  }
+}
 /** A cassette as long as a man, over the shop that sells them (`sideB`: flipped Side-B cyan/magenta label). */
 const cassette = (sideB: boolean): Draw => (p) => {
   post(p, 5, 18, 8)
@@ -337,7 +345,7 @@ function dress(ctx: ZoneBuildContext): void {
   let sx = 0
   let sy = 0
   let shelf = 0
-  const cut = (w: number, h: number, draw: Draw): Cut => {
+  const cut = (w: number, h: number, draw: Draw, edge: string | null = EDGE): Cut => {
     const p = new Plate(w + 4, h + 4, 2, 2)
     draw(p)
     if (sx + p.w > SHEET_W) { sx = 0; sy += shelf; shelf = 0 }
@@ -346,7 +354,7 @@ function dress(ctx: ZoneBuildContext): void {
       const x = i % p.w
       const y = Math.floor(i / p.w)
       const by = (a: number, b: number) => a >= 0 && b >= 0 && a < p.w && b < p.h && p.px[b * p.w + a]
-      const c1 = ink ?? (by(x - 1, y) || by(x + 1, y) || by(x, y - 1) || by(x, y + 1) ? EDGE : null)
+      const c1 = ink ?? (by(x - 1, y) || by(x + 1, y) || by(x, y - 1) || by(x, y + 1) ? edge : null)
       if (c1) pix[(sy + y) * SHEET_W + sx + x] = c1
     })
     sx += p.w
@@ -359,10 +367,10 @@ function dress(ctx: ZoneBuildContext): void {
   const still = new Map<string, Geo>()
   const loose: Array<{ geo: Geo; at: THREE.Vector3; mesh?: THREE.Mesh }> = []
   /** A figure with the middle of its foot at (x, y, z). */
-  const lay = (g: Geo, c: Cut, x: number, y: number, z: number) => {
-    const wide = c.w / PX / 2
-    const high = (c.h / PX) * TALL
-    const foot = y - 1 / PX
+  const lay = (g: Geo, c: Cut, x: number, y: number, z: number, scale = 1) => {
+    const wide = c.w * scale / PX / 2
+    const high = (c.h * scale / PX) * TALL
+    const foot = y - scale / PX
     const n = g.pos.length / 3
     const [ty, tz] = [foot + high * Math.cos(TILT), z - high * Math.sin(TILT)]
     g.pos.push(x - wide, ty, tz, x - wide, foot, z, x + wide, foot, z, x + wide, ty, tz)
@@ -370,11 +378,11 @@ function dress(ctx: ZoneBuildContext): void {
     g.uv.push(c.u, c.v, c.u, c.v + c.h, c.u + c.w, c.v + c.h, c.u + c.w, c.v)
     g.idx.push(n, n + 1, n + 2, n, n + 2, n + 3)
   }
-  const stand = (c: Cut, x: number, y: number, z: number) => {
+  const stand = (c: Cut, x: number, y: number, z: number, scale = 1) => {
     const key = `${x >> 4},${z >> 4}`
     let g = still.get(key)
     if (!g) still.set(key, (g = { pos: [], norm: [], uv: [], idx: [] }))
-    lay(g, c, x, y, z)
+    lay(g, c, x, y, z, scale)
   }
   const float = (c: Cut, x: number, y: number, z: number) => {
     const o: (typeof loose)[number] = { geo: { pos: [], norm: [], uv: [], idx: [] }, at: new THREE.Vector3(x, y, z) }
@@ -438,9 +446,26 @@ function dress(ctx: ZoneBuildContext): void {
     return r
   }
   const stack = cut(14, 20, chimney)
-  const chim = roof(17, 5, stack, 13.6)
+  const chimneyX = 13.6
+  const chim = roof(17, 5, stack, chimneyX)
   // The terrace on Petter's house, the front page's signs along the back of it, and the stairs down through the house
   buildHouseTop(ctx, glow)
+  // The brass and wood plaque stands just proud of the eaves. Keep the
+  // pavement clear of props at both portals, anchored to the real door tiles.
+  const pot = cut(10, 10, geranium, INK)
+  for (const b of ctx.atlas.buildings) {
+    if (!b.terrace || b.doorCols[0] === undefined) continue
+    const library = b.terrace === 'library'
+    const x = b.doorCols[0] + 0.5
+    const z = STAIRS.z1 + 0.3
+    if (library) stand(cut(41, 12, librarySign, INK), x, eavesOf(b) - 0.61, z + 0.06, 0.75)
+    else {
+      stand(cut(24, 16, bicycle, INK), x - 2.65, 0.05, z + 0.2, 0.8)
+      stand(cut(11, 8, stoopCat, INK), x + 0.88, 0.05, z + 0.15, 0.9)
+    }
+    stand(pot, x - 1.12, 0.05, z, 0.77)
+    stand(pot, x + (library ? 1.12 : 1.62), 0.05, z, 0.77)
+  }
   const boards = SIGNS.map(({ icon, color }, i) => [false, true].map(on => float(cut(22, 26, profileSign(icon, color, on)), signX(i), TERRACE.y, SIGN_Z)))
   const headLamp = cut(12, 26, stairLantern)
   // (Each stands in the gap between two signs, so it hides neither; its golden glow moves with it.)
@@ -457,7 +482,8 @@ function dress(ctx: ZoneBuildContext): void {
     : []
   const hut = roof(46, 26, cut(12, 18, prism), 47)
   if (hut) glow(47, hut.z + 0.4, hut.y + 0.6, '#ffba48', 3, 0.5)
-  const puffs = chim ? [2.6, 3.6, 4.4].map(r => float(cut(10, 10, puff(r)), 13.6, chim.y, chim.z - 0.1)) : []
+  const curl = cut(10, 14, smoke, null)
+  const puffs = chim ? Array.from({ length: 3 }, () => float(curl, chimneyX, chim.y, chim.z - 0.1)) : []
   const arcade = ctx.atlas.buildings.find(o => o.x0 <= 8 && o.x1 >= 8 && o.y0 <= 12 && o.y1 >= 12)
   const top = arcade && ridgeOf(arcade)
   const signs = top ? [false, true].map(s => float(cut(26, 24, invader(s)), 11.4, top.y - 0.1, top.z - 0.05)) : []
@@ -585,10 +611,9 @@ function dress(ctx: ZoneBuildContext): void {
     signs2.forEach((o, i) => { o.mesh!.visible = i === (t % 1.6 < 0.8 ? 0 : 1) })
     puffs.forEach((o, i) => {
       const k = (t * 0.2 + i / puffs.length) % 1
-      const rise = Math.sin(k * Math.PI * 0.5)
-      const s = k < 0.18 ? 0.55 + (k / 0.18) * 0.5 : k < 0.72 ? 1.05 + ((k - 0.18) / 0.54) * 0.1 : Math.max(0.25, 1.15 * (1 - (k - 0.72) / 0.28))
-      o.mesh!.position.set(o.at.x + px(k * k * 14 + Math.sin(k * 7.5 + i) * 1.8), o.at.y + 1.15 + px(rise * 26), o.at.z)
-      o.mesh!.scale.setScalar(s)
+      const spread = Math.min(1, (1 - k) * 4)
+      o.mesh!.position.set(o.at.x + px(k * k * 7 + Math.sin(k * 6 + t) * 1.5), o.at.y + 1 + px(k * 26), o.at.z)
+      o.mesh!.scale.set((0.65 + k) * spread, spread, 1)
       o.mesh!.visible = k < 0.94
     })
   })
