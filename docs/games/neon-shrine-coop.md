@@ -22,7 +22,7 @@ leave deletes it, with its line in `AGENTS.md`.
 
 | Crew | Area | Files | Since |
 |---|---|---|---|
-| Codex | Ground contact for walking paper figures | `render/paper/standees.ts` | 01-02 |
+| Codex | Ground contact for walking paper figures | `render/paper/standees.ts`, `render/renderer.ts` (actor flag), `render/blow.ts` (hand height), `docs/games/neon-shrine.md` | 01-02 |
 | Claude (second wave, the last one) | One painter for a rectangle of ground, and only what moved is painted again (P1a, P3, P1b) | `render/paper/{terrain,atlas8bit}.ts`, `zones/pw/stage.ts`, `tiles.ts` | 12-28 11:55 |
 | Claude (third wave, the last one) | **NEW YEAR** over the market (Q7), please before the 31st; with its critic | `render/newyear.ts`, `engine/{newyear,game}.ts`, `world/{overworld,interiors}.ts`, `audio.ts` | 12-28 12:27 |
 | Claude (fourth wave) | **The tape is eaten, and rewound**: dying and waking (G5's second half); **IS IT ON?**, the Dictaphone carries messages (S9); **ONCE**, a third word on the letter stones (Q5), and the dark room's seven lamps (G8.3) | `render/door.ts`, `Zelda.vue` (dying and CONTINUE), `audio.ts`; new `world/messages.ts`, `engine/{echo,hero}.ts`, `render/hud.ts` (the item box's dot); `world/{wildwood,shrine}.ts`, `render/once.ts`, `zones/rooms/shrineRooms.ts`, `tiles.ts` | 12-28 12:27 |
