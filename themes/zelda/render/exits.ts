@@ -22,11 +22,11 @@ import type { Dir, ExitLook, ExitSpot, GameState, World } from '../types'
 import { TILE } from '../types'
 import { mapInfo } from '../engine/index'
 import { drawText, textWidth, GLYPH_H } from '../../base/pixel/font'
-import { lookCanvases, makeCanvas, sprite } from './sheet'
+import { lookCanvases, makeCanvas, paintRows, sprite } from './sheet'
 import { DRAWN_LOOK, GIRL_LOOK, type HeroLook } from './heroLook'
 import { PAL } from './sprites'
 import type { Light } from './tiles'
-import type { Item } from './wild'
+import type { SceneItem as SortItem } from './renderer'
 import { around, hudFont, NEON_SKIN, NOTHING, type Box, type HudSkin } from './hud'
 import { BOOKTABLE_H, EASEL_H, GLOBE_H, indoorExits, LECTERN_H } from './exitsIndoor'
 import { keptMap, onForget } from '../../base/pixel/kept'
@@ -48,7 +48,7 @@ function r(g: G, c: string, x: number, y: number, w = 1, h = 1) {
 // ---------------------------------------------------------------------------
 
 /** Looks that bring their own sprite and replace the tile's painted object. */
-const OWN_SPRITE: ReadonlySet<ExitLook> = new Set<ExitLook>(['profile', 'thesis', 'cabinet', 'board', 'kiosk', 'terminal', 'console', 'stall', 'globe', 'booktable', 'lectern', 'easel'])
+const OWN_SPRITE: ReadonlySet<ExitLook> = new Set<ExitLook>(['chef', 'profile', 'thesis', 'cabinet', 'board', 'kiosk', 'terminal', 'console', 'stall', 'globe', 'booktable', 'lectern', 'easel'])
 const tileCache = new WeakMap<object, Map<number, ExitLook>>()
 
 /** Tile index → look, for exits whose sprite replaces the tile's object. */
@@ -1790,7 +1790,7 @@ const BOOTHS: Record<string, BoothStyle> = {
 const boothStyle = (art?: string) => BOOTHS[art ?? ''] ?? BOOTHS.records!
 
 let speakerC: Canvas | null = null
-onForget(() => { boardC = kioskC = stallBackC = stallFrontC = kataBackC = kataFrontC = scopeC = termC = conC = speakerC = null })
+onForget(() => { chefC = boardC = kioskC = stallBackC = stallFrontC = kataBackC = kataFrontC = scopeC = termC = conC = speakerC = null })
 
 /** A wooden speaker box with a woven grille; the cone behind it breathes (live). */
 function speakerCanvas(): Canvas {
@@ -1893,6 +1893,7 @@ function lookTop(look: ExitLook): number {
     case 'sign': return 14
     case 'booth': return LIGHTS_TOP
     case 'stall': return STALL_H
+    case 'chef': return CHEF.length
     case 'profile': return 23
     case 'thesis': return 18
     case 'scope': return SCOPE_H
@@ -1908,7 +1909,50 @@ function lookTop(look: ExitLook): number {
 // Drawing
 // ---------------------------------------------------------------------------
 
-type SortItem = Item
+// A white toque, a red neckerchief and a pot of soup. The steam has its own layer so it stays translucent.
+const CHEF = [
+  '.....kkkkk..........',
+  '..kkkwwwwwkkk.......',
+  '.kwwwbwwwbwwwk......',
+  '.kwwwwwwwwwwwk......',
+  '.kwwwbwwwwwbwk......',
+  '..kbbwwwwwwbk.......',
+  '...kbwwwwwwk........',
+  '...kbbbbbbbk........',
+  '...kkkkkkkkk........',
+  '...khssssshk........',
+  '..ksfkssskfsk.......',
+  '...kssfffssk........',
+  '...khhhshhhk........',
+  '....kfhhhfk.........',
+  '...krryyyrrk........',
+  '..kwwbrrrbwwkkkkkkk.',
+  '..kwbkwrwbkkyygyyyk.',
+  '..kffkwwkwkccccccckk',
+  '...kkbwwkwkocccccok.',
+  '...kbbbbbbkkoooookk.',
+  '...kkkkkkkkkkkkkkk..',
+  '...khhk.khhk........',
+  '...kkkk.kkkk........',
+]
+let chefC: Canvas | null = null
+function drawChef(g: G, x: number, y: number) {
+  chefC ??= paintRows(CHEF, {
+    k: '#25152f', w: '#fffaff', b: '#a5bedd', h: '#512439', s: '#ffcb91', f: '#e98260',
+    r: '#ee324f', y: '#ffd35c', g: '#71d16c', c: '#ee773b', o: '#a83c31',
+  })
+  g.drawImage(chefC, x - 8, y - CHEF.length)
+}
+
+function drawSteam(g: G, x: number, y: number, t: number) {
+  for (let i = 0; i < 2; i++) {
+    for (let j = 0; j < 5; j++) {
+      const age = (Math.floor(t * 5) + j * 2 + i) % 10
+      const drift = Math.round(Math.sin(age * 0.8 + i * 2))
+      r(g, age < 5 ? 'rgba(255,244,213,0.9)' : 'rgba(255,244,213,0.5)', x + 5 + i * 4 + drift, y - 10 - age, 1, 2)
+    }
+  }
+}
 
 // Small outdoor signs use the terrace's cream face, dark frame and coloured stripe.
 const profiles: Record<string, [string, string[]]> = {
@@ -2156,6 +2200,15 @@ export function queueExits(
           { x: e.x, y: e.y - 0.6, r: 1.4, color: glow, a: 0.6 },
           { x: e.x, y: e.y + 0.8, r: 1.8, color: glow, a: 0.35 },
         )
+        break
+      }
+      case 'chef': {
+        const feet = bottom - 3
+        items.push(
+          { x: e.x, y: e.y + 5 / T, actor: true, draw: () => drawChef(g, px, feet) },
+          { x: e.x, y: e.y + 5 / T, draw: () => drawSteam(g, px, feet, reduced ? 0 : t) },
+        )
+        lights.push({ x: e.x + 0.35, y: e.y, r: 1.6, color: '#ffad56', a: 0.65 })
         break
       }
       case 'profile':

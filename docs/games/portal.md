@@ -17,7 +17,7 @@ plane (`render/paper/terraceSky.ts`) carries the islands and town lights.
 Its shader moves the aurora, starlight and reflections, then blends back into
 the game's sky on the way downstairs. Reduced motion freezes the sky and smoke.
 
-**Beyond the terrace.** The A/B tape post stands beside the east road at the edge of town. In Whisper Woods the cream signs lead to Underskog, Flickr and Threads. Across the Mirror Lake bridge, the open book on the island table leads to Petter’s master’s thesis in NVA. Each asks before leaving. The links live in `world/overworld.ts` and their pixel art in `render/exits.ts`.
+**Beyond the terrace.** The A/B tape post stands beside the east road at the edge of town. In Whisper Woods the cream signs lead to Underskog, Flickr and Threads. The chef just east of the Underskog sign (43,14) offers recipes at [Middag](https://middag.phareim.no). Returning puts you back on the path facing the chef. Across the Mirror Lake bridge, the open book on the island table leads to Petter’s master’s thesis in NVA. Each asks before leaving. The links live in `world/overworld.ts` and their pixel art in `render/exits.ts`.
 
 
 **The stairs** (`themes/zelda/world/stairs.ts` has every measure: terrace,

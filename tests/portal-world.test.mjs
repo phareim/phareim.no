@@ -77,6 +77,7 @@ const EXPECTED = {
   kiosk: { map: 'overworld', to: { panel: 'news' }, look: 'kiosk' },
   radio: { map: 'overworld', to: { url: 'https://radio.phareim.no/?from=phareim' }, look: 'booth' },
   jam: { map: 'overworld', to: { url: 'https://jam.phareim.no' }, look: 'booth' },
+  middag: { map: 'overworld', to: { url: 'https://middag.phareim.no' }, look: 'chef' },
   underskog: { map: 'overworld', to: { url: 'https://underskog.no/medlem/phareim' }, look: 'profile' },
   flickr: { map: 'overworld', to: { url: 'https://www.flickr.com/photos/petterhareim/' }, look: 'profile' },
   threads: { map: 'overworld', to: { url: 'https://www.threads.com/@phareim' }, look: 'profile' },

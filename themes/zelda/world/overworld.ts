@@ -111,7 +111,7 @@ export const OVERWORLD: MapDef = {
     'TT....:...:..,,,,,t~~~~t,,,,,,....T...TTTTT;;...;TTTTTTTT.,,,...;...,.;.;:..,,,..;..:.t.....t.T.T.:;.:.,,,,,...,,,,,,~~~~,,,,,,,,..##:....,....#',
     'TT...........,,,,,,~~~~,,,,,,,ZZZ.....TTTTTT;...;.Ħ.TTTTT,,,T;;TTTTTTTTT....:..,,,,,,,.......TTTTT...;......#..,,,,,t~~~~t,,,,,,,....,,,,,,.,,,,',
     'TT..HHHHHHHHH,,,8,,~~~~,,,,,,,ZǼZ.....TT...TTa.;;...TTTT,,,T;;;;TTTTTTT............:.:;..TTTTTTT........TTTT#..,:,,,,,,,,,Ж,,,,:,.......+...,,,,',
-    'TT..HHHHHHHHH,,,,,t~~~~tu,,,,,,,.v:..ΩTT.Đ.TT...d..;TTT,,,;;*;;TTTTTTT.........T...T.T~.TTTTTTT.........TTTT#.t,,,,,,,k,,,,,,,,,,t.##.ĉ..Ċ..ċ..#',
+    'TT..HHHHHHHHH,,,,,t~~~~tu,,,,,,,.v:..ΩTT.Đ.ƇT...d..;TTT,,,;;*;;TTTTTTT.........T...T.T~.TTTTTTT.........TTTT#.t,,,,,,,k,,,,,,,,,,t.##.ĉ..Ċ..ċ..#',
     'TT..HHHHHHHHH,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.....,,,,TT;;*;*;TTTTTT..........TTTT~~~~~~~TTTTT.........TTTT#T..:nn..,,,,...nn:..T.##.....ō....#',
     'TTTtHHHHHHHHHt,,,,,,,,,,9,,,,,,,,,,,,,,,,,,,,,T..TTTT;;;;;;;*;TTTTTTTT..........T.T~~~~~~~T.TT..........TTTT#TT*....:,,,,:....*..TT##T.Č..č..Ď.#',
     'TT..HHHHUHHHH,,,,,,,,,,,,,,:........TTTTTTTT,,...TTTTTTTTTTTTTTTTTTTT..............~~~~~~~:..............TTT#TTT*...,,,,,,....*TTTT##T.........#',
@@ -452,6 +452,16 @@ export const OVERWORLD: MapDef = {
     J: { tile: 'S', ent: { t: 'sign', lines: ['THE NEON COAST.   ← SLEEPER NEWS   ↓ THE BEACH', "FOLLOW THE ROAD EAST TO THE KEEPER'S HUT."] } },
     u: { tile: 'S', ent: { t: 'sign', lines: ['THE FOUNTAIN. MAKE A WISH.', 'NO COINS, PLEASE. THOSE ARE FOR THE ARCADE.'] } },
     v: { tile: 'S', ent: { t: 'sign', lines: ["THE KEEPER'S HUT: EAST, THEN SOUTH.", 'THE SUN WON\'T SET. THE KEEPER IS LOOKING FOR SOMEONE TO GO GET IT BACK.'], alt: { when: { item: 'prism' }, lines: ["THE KEEPER'S HUT: EAST, THEN SOUTH.", 'THE SUN SETS AGAIN. SOMEBODY GOT IT BACK.'] } } },
+    'Ƈ': {
+      tile: 'Z', ent: {
+        t: 'exit', id: 'middag', look: 'chef', label: 'MIDDAG', side: 'down',
+        to: { url: 'https://middag.phareim.no' },
+        lines: [
+          'CHEF: THE KEEPER STILL OWES ME A SOUP BOWL.',
+          'CHEF: WANT TO SEE THE RECIPES ON MIDDAG?',
+        ],
+      },
+    },
     'Đ': {
       tile: 'Z', ent: {
         t: 'exit', id: 'underskog', look: 'profile', side: 'down', label: "UNDERSKOG",
