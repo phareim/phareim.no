@@ -22,7 +22,6 @@ leave deletes it, with its line in `AGENTS.md`.
 
 | Crew | Area | Files | Since |
 |---|---|---|---|
-| Codex (portal) | Fade profile text while crossing terrace signs | `themes/portal/HomePage.vue`, `themes/zelda/{Zelda.vue,world/stairs.ts}`, `tests/portal-homepage.test.mjs` | 01-02 13:30 |
 | Codex | VIP and Arcade facades and the space between them | world/overworld.ts, render/paper/{atlas8bit,terrain,zones/coast}.ts, portal tests and docs | 01-02 13:23 |
 | Claude (second wave, the last one) | One painter for a rectangle of ground, and only what moved is painted again (P1a, P3, P1b) | `render/paper/{terrain,atlas8bit}.ts`, `zones/pw/stage.ts`, `tiles.ts` | 12-28 11:55 |
 | Claude (third wave, the last one) | **NEW YEAR** over the market (Q7), please before the 31st; with its critic | `render/newyear.ts`, `engine/{newyear,game}.ts`, `world/{overworld,interiors}.ts`, `audio.ts` | 12-28 12:27 |

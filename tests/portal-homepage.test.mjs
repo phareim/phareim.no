@@ -69,6 +69,36 @@ describe('editable homepage (homepage.html)', () => {
     assert.equal(parsed.spots[0].accent, '#e08a4c')
   })
 
+  it('keeps one profile through each gap in both directions, but releases it off the row or when stopped', () => {
+    const { SIGNS, signs, signX, signAt } = stairsMod
+    const spots = parseHomepageHtml(readFileSync(resolve(root, 'homepage.html'), 'utf8')).spots
+    const original = SIGNS.slice()
+    SIGNS.splice(0, SIGNS.length, ...spots)
+    try {
+      for (const direction of [1, -1]) {
+        for (let i = 0; i < spots.length; i++) {
+          const next = i + direction
+          const mid = signX(i) + direction * signs.gap / 2
+          assert.equal(signAt(mid, 1.5), -1, 'standing in a gap')
+          assert.equal(signAt(mid, 2.5, i), -1, 'leaving the row')
+          if (!spots[next]) {
+            assert.equal(signAt(mid, 1.5, i), -1, 'walking past the outermost sign')
+            continue
+          }
+          let at = i
+          for (let step = 1; step <= 100; step++) {
+            at = signAt(signX(i) + direction * signs.gap * step / 100, 1.5, at)
+            assert.ok(at === i || at === next, 'no intro between signs')
+            if (step === 50) assert.equal(at, i, 'keep the previous profile until the next is reached')
+          }
+          assert.equal(at, next)
+        }
+      }
+    } finally {
+      SIGNS.splice(0, SIGNS.length, ...original)
+    }
+  })
+
   it('has a flight of stairs that goes step by step from the terrace, through the house, to the plaza', () => {
     const { STAIRS, STAIR_MID, TERRACE, HOME_SPOT, FOOT_SPOT, houseY, frontOf } = stairsMod
     const at = z => houseY('overworld', STAIR_MID, z)
